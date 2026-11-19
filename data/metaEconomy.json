@@ -408,6 +408,7 @@
   },
   "commerce": {
     "dailyAdLimit": 2,
+    "firstPackFactor": 2.5,
     "products": {
       "supply_personal": {
         "source": "payment",

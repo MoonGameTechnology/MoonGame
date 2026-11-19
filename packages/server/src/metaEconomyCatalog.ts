@@ -173,6 +173,8 @@ const schema = z
     commerce: z
       .object({
         dailyAdLimit: z.number().int().min(0).max(10),
+        /** The account's first pack of ◆ credits this many times its amount (TEC-10). */
+        firstPackFactor: z.number().min(1).max(5).optional(),
         products: z.record(
           id,
           z

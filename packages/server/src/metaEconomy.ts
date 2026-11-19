@@ -5,6 +5,7 @@ import { moduleQuotes, upgradeModule, selectModule, grantModuleBlueprint, module
 import type { ModuleUpgradeCommand } from '@void/protocol';
 import type { GameData } from '@void/shared-core';
 import { createHash, randomUUID } from 'node:crypto';
+import { packCredit, packRefund } from './firstPack';
 import { hashJson as gameDataHash, type ArsenalItem } from '@void/shared-core';
 import { CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD } from '@void/protocol';
 import type {
@@ -1256,11 +1257,8 @@ export class MetaEconomy {
             });
             account.itemSources[itemId] = { source, sourceId: command.commandId };
           }
-          if (product.sovereigns)
-            account.sovereigns = safeAdd(
-              account.sovereigns ?? 0,
-              product.sovereigns + (product.bonusSovereigns ?? 0),
-            );
+          // TEC-10: the account's first pack credits ×`firstPackFactor` (`firstPack.ts`).
+          if (product.sovereigns) account.sovereigns = safeAdd(account.sovereigns ?? 0, packCredit(account, product, command.commandId, this.deps.catalog.commerce.firstPackFactor));
           if (product.premiumSeason) {
             const season = this.deps.catalog.seasons.find(
               (row) => row.id === product.premiumSeason,
@@ -1364,7 +1362,7 @@ export class MetaEconomy {
         recoverable = false;
     }
     // Sovereigns already spent cannot be taken back automatically: a person reviews it.
-    const sovereigns = (product.sovereigns ?? 0) + (product.bonusSovereigns ?? 0);
+    const sovereigns = product.sovereigns ? packRefund(account, product, original.commandId) : 0;
     if ((account.sovereigns ?? 0) < sovereigns) recoverable = false;
     receipt.status = recoverable ? 'revoked' : 'review-required';
     if (recoverable) {
