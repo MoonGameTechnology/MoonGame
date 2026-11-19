@@ -23,8 +23,9 @@ describe('published Commerce content contract', () => {
         ...(product.sovereigns ? { sovereigns: product.sovereigns } : {}),
         ...(product.bonusSovereigns ? { bonusSovereigns: product.bonusSovereigns } : {}),
       });
+      // A rewarded product with its own count discloses its own limit (TEC-8).
       expect(offer.dailyLimit).toBe(
-        offer.source === 'rewarded_ad' ? meta.commerce.dailyAdLimit : undefined,
+        offer.source === 'rewarded_ad' ? (product.dailyAdLimit ?? meta.commerce.dailyAdLimit) : undefined,
       );
       expect(offer.available).toBe(false);
       expect(offer.price).toBeUndefined();

@@ -600,9 +600,9 @@ export class MetaEconomy {
   }
 
   /** Rewarded-ad supplies allowed today: premium adds its extra ones. */
-  private adLimit(account: MetaEconomyAccount, now: number): number {
+  private adLimit(account: MetaEconomyAccount, now: number, own?: number): number {
     return (
-      this.deps.catalog.commerce.dailyAdLimit +
+      (own ?? this.deps.catalog.commerce.dailyAdLimit) +
       (premiumActive(account, now) ? this.deps.catalog.store.premium.extraDailyAds : 0)
     );
   }
@@ -1228,8 +1228,8 @@ export class MetaEconomy {
           if (providerReceipt) reject('E_IDEMPOTENCY_CONFLICT');
           const source: MaterialSource = command.source === 'rewarded_ad' ? 'ad' : 'commerce';
           if (source === 'ad') {
-            const counter = `ads:${Math.floor(receipt.at / DAY)}`;
-            if ((account.counters[counter] ?? 0) >= this.adLimit(account, receipt.at))
+            const own = product.dailyAdLimit, counter = `ads:${own ? `${command.productId}:` : ''}${Math.floor(receipt.at / DAY)}`; // TEC-8: own limit, own count
+            if ((account.counters[counter] ?? 0) >= this.adLimit(account, receipt.at, own))
               reject('E_AD_LIMIT');
             account.counters[counter] = safeAdd(account.counters[counter] ?? 0, 1);
           }

@@ -53,6 +53,12 @@ export function adSupply(offers: readonly CommerceOffer[]): CommerceOffer | unde
   return offers.find((o) => o.source === 'rewarded_ad');
 }
 
+/** Все рекламные предложения витрины в порядке каталога: снабжение и карточка ускорения
+ *  (TEC-8) — у каждой свой дневной предел. */
+export function adOffers(offers: readonly CommerceOffer[]): CommerceOffer[] {
+  return offers.filter((o) => o.source === 'rewarded_ad');
+}
+
 /** Полка вкладки в порядке каталога. У «Суверенов» полки витрины нет. */
 export function shelf(store: readonly MetaStoreOfferView[], tab: ShopTab): MetaStoreOfferView[] {
   return tab === 'sovereigns' ? [] : store.filter((o) => o.category === tab);
