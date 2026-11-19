@@ -296,7 +296,7 @@ export class MetaEconomy {
         materials: Object.entries(this.deps.catalog.materials).map(([id, material]) => ({
           id,
           nameKey: material.nameKey,
-          ...totals(account, id),
+          ...totals(account, id), ...(material.card ? { card: { ...material.card } } : {}),
         })),
         recipes: Object.keys(this.deps.catalog.recipes).map((id) => this.recipeView(account, id)),
         supplyGoal: account.supplyGoal ?? null,

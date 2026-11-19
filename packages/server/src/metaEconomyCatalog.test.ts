@@ -20,6 +20,37 @@ describe('main-game meta content', () => {
       expect(() => parseMetaEconomyCatalog(catalog, data), path).toThrow('E_META_MATERIAL_PURPOSE');
     }
   });
+  it('cards (TEC-5): five, sold in sets 15% below the direct ◆ price, never crafting stock', () => {
+    const catalog = loadMetaEconomyCatalog(data);
+    const cards = Object.entries(catalog.materials).filter(([, m]) => m.purpose === 'card');
+    expect(cards.map(([id, m]) => [id, m.card])).toEqual([
+      ['card_speed_15m', { kind: 'speedup', hours: 0.25 }],
+      ['card_speed_1h', { kind: 'speedup', hours: 1 }],
+      ['card_speed_8h', { kind: 'speedup', hours: 8 }],
+      ['card_resources_1h', { kind: 'resources', hours: 1 }],
+      ['card_resources_4h', { kind: 'resources', hours: 4 }],
+    ]);
+    const perHour = (JSON.parse(readFileSync('data/timeValue.json', 'utf8')) as { sovereignsPerHour: number })
+      .sovereignsPerHour;
+    const sets = Object.values(catalog.store.offers).filter((o) =>
+      Object.keys(o.materials ?? {}).some((id) => catalog.materials[id]?.purpose === 'card'),
+    );
+    expect(sets.length).toBeGreaterThan(0);
+    for (const set of sets) {
+      const hours = Object.entries(set.materials!).reduce((h, [id, n]) => h + catalog.materials[id]!.card!.hours * n, 0);
+      expect(set.price).toBe(Math.ceil(hours * perHour * 0.85));
+    }
+    for (const path of ['recipe', 'match']) {
+      const broken = loadMetaEconomyCatalog(data);
+      if (path === 'recipe') broken.recipes.siege_platform!.ingredients.card_speed_1h = 1;
+      else broken.rewards.materials.card_speed_1h = 1;
+      expect(() => parseMetaEconomyCatalog(broken, data), path).toThrow('E_META_MATERIAL_PURPOSE');
+    }
+    const half = raw() as { materials: Record<string, Record<string, unknown>> };
+    delete half.materials.card_speed_1h!.card;
+    expect(() => parseMetaEconomyCatalog(half, data)).toThrow();
+  });
+
   it('ships five equipment and three corporation materials, eight modules and a complete seasonal track', () => {
     const catalog = loadMetaEconomyCatalog(data);
     expect(Object.values(catalog.materials).filter((m) => !m.purpose)).toHaveLength(5);
