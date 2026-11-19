@@ -24,6 +24,9 @@ export interface MetaMarketApiDeps {
    *  прежний общий лимит `MAX_META_LISTINGS`. */
   shelf?(accountId: string): Promise<ShelfView>;
   onChanged?(identity: Identity): Promise<void>;
+  /** Коридор цены карточки (TEC-9, `cardMarket.ts`): за пределами — `E_PRICE_BAND`; `null` —
+   *  это не карточка. Без него коридора нет. */
+  materialPriceBand?(materialId: string, quantity: number): { min: number; max: number } | null;
   /** Инъекция часов и лимитов для детерминированных тестов (как в `corpApi`). */
   now?: () => number;
   rateMax?: number;
@@ -254,6 +257,11 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
       ) {
         void reply.code(400);
         return { error: 'E_BAD_REQUEST' };
+      }
+      const band = deps.materialPriceBand?.(body.materialId, body.quantity);
+      if (band && (body.price < band.min || body.price > band.max)) {
+        void reply.code(400);
+        return { error: 'E_PRICE_BAND', min: band.min, max: band.max };
       }
       const result = await deps.market.listMaterials(
         identity.accountId,

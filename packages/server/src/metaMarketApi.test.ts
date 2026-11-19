@@ -300,8 +300,17 @@ describe('meta market material HTTP API', () => {
           : null,
       canTrade: async () => tradingAllowed,
       minimumAccountXp: 700,
+      // TEC-9: a «card» here is ferroalloys priced as a 1 h card — 4 ⌖ face value each.
+      materialPriceBand: (id, n) => (id === 'ferroalloys' && n === 7 ? { min: 14, max: 42 } : null),
     });
     try {
+      const band = await app.inject({
+        method: 'POST',
+        url: '/meta-market/material/list',
+        headers: { 'x-user': 'seller' },
+        payload: { materialId: 'ferroalloys', quantity: 7, price: 43, requestId: 'band' },
+      });
+      expect([band.statusCode, band.json()]).toEqual([400, { error: 'E_PRICE_BAND', min: 14, max: 42 }]);
       expect(
         (
           await app.inject({

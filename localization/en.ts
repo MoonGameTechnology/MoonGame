@@ -3607,6 +3607,7 @@ export const en: Record<string, string> = {
   'err.price-changed': 'the price changed, Sovereigns refunded',
   'err.speedup-budget': 'speed-up limit for this match is used up',
   'err.speedup-too-long': 'speed-up is longer than what is left',
+  'err.price-band': 'a card sells for 50–150% of its face value in ⌖',
   'err.no-match': 'match not found',
   'err.match-ended': 'the match is over',
   'err.unavailable': 'server unavailable',

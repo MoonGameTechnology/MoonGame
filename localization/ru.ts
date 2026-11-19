@@ -3614,6 +3614,7 @@ export const ru: Record<string, string> = {
   'err.price-changed': 'цена изменилась, Суверены возвращены',
   'err.speedup-budget': 'лимит ускорения в этой партии исчерпан',
   'err.speedup-too-long': 'ускорение длиннее остатка очереди',
+  'err.price-band': 'цена карточки — от 50 до 150% номинала в ⌖',
   'err.no-match': 'партия не найдена',
   'err.match-ended': 'партия окончена',
   'err.unavailable': 'сервер недоступен',

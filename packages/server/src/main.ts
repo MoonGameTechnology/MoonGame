@@ -31,6 +31,7 @@ import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from './metaEco
 import { registerMetaEconomyApi } from './metaEconomyApi';
 import { registerMatchSpeedupApi } from './matchSpeedup';
 import { MatchSovereignLedger } from './matchSovereigns';
+import { cardPriceBand } from './cardMarket';
 import { createMetaRewardDelivery } from './metaEconomyDelivery';
 import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
@@ -738,7 +739,7 @@ const server = createMultiplayerServer({
           // атомарной передачей и сжиганием комиссии. Пишущие маршруты под per-IP
           // лимитом (EC-0.3 wash-trading), фаусет по умолчанию выключен.
           registerMetaMarketApi(scope, { market: stores.metaMarket, identify,
-            onChanged: refreshAccountArsenal,
+            onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
             canTrade: async (accountId) => (await stores.commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
             minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => stores.commanderStore.xpOf(accountId)) });
           // Corp-arsenal rentals (ARS-6) — head/officer hands out a corp item.
