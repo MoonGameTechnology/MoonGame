@@ -31,7 +31,7 @@ import {
 } from './techTreeModel';
 import { techPhoneStripHtml, techSideHtml, type TechSheet } from './techTreeSide';
 import { data } from './gameData';
-import { speedupAct, speedupButton, type SpeedupButton } from './speedupButtons';
+import { cardButton, speedupAct, speedupButton, type SpeedupButton } from './speedupButtons';
 
 export {
   DAMAGE_SCOPE_LABEL,
@@ -189,7 +189,8 @@ function nodeModalHtml(m: TechModel, id: string): string {
         : `<button class="tt-mbtn wait btn-main" disabled>${affordable ? t('tech.action.slots-full') : t('tech.action.no-resources')}</button>`
       : st === 'res' && run
         ? `<button class="tt-mbtn wait btn-main" disabled>⏳ ${t('tech.action.running-clock', { n: liveTimerHtml(run.completesAt, 'clock') })}</button>` +
-          speedHtml(speedupButton(m.state, m.me, run.completesAt, 'tech', id))
+          speedHtml(speedupButton(m.state, m.me, run.completesAt, 'tech', id)) +
+          speedHtml(cardButton(m.state, m.me, run.completesAt, 'tech', id))
         : st === 'done'
           ? `<button class="tt-mbtn wait btn-main" disabled>✓ ${t('tech.action.done')}</button>`
           : '';

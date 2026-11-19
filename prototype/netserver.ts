@@ -1709,7 +1709,7 @@ const server = createMultiplayerServer({
       registerCorpMaterialsApi(app, new CorpMaterials({ store: metaEconomyStore, catalog: metaCatalog, corps: corpStore }), identifySession, process.env.CORPORATIONS_MAINTENANCE !== '1');
       registerMetaEconomyApi(app, { economy: metaEconomy, identify: identifySession, onChanged: refreshAccountArsenal,
         corpOf: (accountId) => corpStore.membershipOf(accountId) });
-      registerMatchSpeedupApi(app, { ledger: new MatchSovereignLedger(metaEconomyStore), identify: identifySession, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry });
+      registerMatchSpeedupApi(app, { ledger: new MatchSovereignLedger(metaEconomyStore), identify: identifySession, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
       registerMetaCommerce(app, metaEconomy, metaEconomyStore);
       registerCommerceOffersRoute(app);
       registerMetaMarketApi(app, { market: metaMarket, identify: identifySession,

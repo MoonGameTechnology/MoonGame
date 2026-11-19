@@ -6,7 +6,7 @@ vi.mock('./netSession', () => ({ serverMatchId: () => net.match }));
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('./toastStack', () => ({ toast: (msg: string) => toasts.push(msg) }));
 
-import { requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
+import { cardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
 
 type Reply = { status: number; body: Record<string, unknown> } | 'network';
 let replies: Reply[] = [];
@@ -19,9 +19,20 @@ beforeEach(() => {
   toasts.length = 0;
   net.match = 'm1';
   setSpeedupAuth(async () => ({ base: 'https://host', token: 'tok' }));
-  vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
-    expect(url).toBe('https://host/matches/m1/speedup');
-    sent.push(JSON.parse(init.body) as Record<string, unknown>);
+  vi.stubGlobal('fetch', async (url: string, init: { body?: string }) => {
+    if (url === 'https://host/meta-economy/me')
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          materials: [
+            { id: 'ferroalloys', tradable: 4, soulbound: 0 },
+            { id: 'card_speed_1h', tradable: 1, soulbound: 2, card: { kind: 'speedup', hours: 1 } },
+          ],
+        }),
+      };
+    expect(url).toMatch(/^https:\/\/host\/matches\/m1\/(speedup|card)$/);
+    sent.push({ path: url.split('/').pop(), ...(JSON.parse(init.body!) as Record<string, unknown>) });
     const reply = replies.shift() ?? { status: 200, body: { ok: true, sovereigns: 11 } };
     if (reply === 'network') throw new Error('offline');
     return { status: reply.status, json: async () => reply.body };
@@ -103,6 +114,32 @@ describe('speedup client (TEC-3.2)', () => {
     requestSpeedup({ kind: 'construction', seq: 9 }, 1);
     await settle();
     expect(sent[1]).toMatchObject({ requestId: sent[0]!.requestId, seq: 4 });
+  });
+
+  it('cards: read on entering the match, a card request names the card and the queue (TEC-6)', async () => {
+    net.match = 'm-cards';
+    vi.stubGlobal('fetch', async (url: string, init: { body?: string }) => {
+      if (url.endsWith('/meta-economy/me'))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            materials: [
+              { id: 'ferroalloys', tradable: 4, soulbound: 0 },
+              { id: 'card_speed_1h', tradable: 1, soulbound: 2, card: { kind: 'speedup', hours: 1 } },
+            ],
+          }),
+        };
+      sent.push({ path: url.split('/').pop(), ...(JSON.parse(init.body!) as Record<string, unknown>) });
+      return { status: 200, json: async () => ({ ok: true, sovereigns: 0, card: 'card_speed_1h' }) };
+    });
+    speedupPaid();
+    await settle();
+    expect(cardStock()).toEqual([{ id: 'card_speed_1h', kind: 'speedup', hours: 1, count: 3 }]);
+    requestCard('card_speed_1h', { kind: 'construction', seq: 4 }, 1);
+    await settle();
+    expect(sent.at(-1)).toMatchObject({ path: 'card', cardId: 'card_speed_1h', kind: 'construction', seq: 4 });
+    expect(sent.at(-1)).not.toHaveProperty('hours');
   });
 
   it('without a session nothing is sent', async () => {

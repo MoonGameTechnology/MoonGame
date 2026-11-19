@@ -221,3 +221,41 @@ describe('ресурсы за ◆ (TEC-4)', () => {
     expect(code(kernel.applyAction(state, buy(0.01, speedupPrice(state, 'p1', 0.01, data.timeValue, ctx(24 * HOUR))), ctx(24 * HOUR)))).toBe('E_BAD_PAYLOAD');
   });
 });
+
+describe('карточки в партии (TEC-6)', () => {
+  const card = (seq: number, hours: number) => act('card.speedup', { kind: 'construction', seq, hours });
+
+  it('ускоряет из бюджета K, но цену следующего часа за ◆ не поднимает', () => {
+    const { state, seq, at } = building(0, 24 * HOUR);
+    const sped = ok(kernel.applyAction(state, card(seq, 1), ctx(24 * HOUR)));
+    expect(sped.scheduled.find((e) => e.seq === seq)!.at).toBe(at - HOUR);
+    expect(sped.players.p1!.speedup).toEqual({ usedHours: 1, day: 1, dayHours: 0 });
+    expect(speedupPrice(sped, 'p1', 1, data.timeValue, ctx(24 * HOUR))).toBe(11);
+    expect(speedupLeftHours(sped, 'p1', data.timeValue, ctx(24 * HOUR))).toBe(11);
+  });
+
+  it('карточка длиннее остатка заканчивает очередь, бюджет — только за применённое', () => {
+    const { state, seq } = building(0, 24 * HOUR); // осталось 6 ч
+    const sped = ok(kernel.applyAction(state, card(seq, 8), ctx(24 * HOUR)));
+    expect(sped.scheduled.find((e) => e.seq === seq)!.at).toBe(24 * HOUR);
+    expect(sped.players.p1!.speedup?.usedHours).toBe(6);
+  });
+
+  it('бюджет, золото, чужая очередь — отказ', () => {
+    const { state, seq } = building(0, 6 * HOUR); // бюджет 3 ч
+    expect(code(kernel.applyAction(state, card(seq, 4), ctx(6 * HOUR)))).toBe('E_SPEEDUP_BUDGET');
+    const noGold = structuredClone(state);
+    noGold.match.goldActions = false;
+    expect(code(kernel.applyAction(noGold, card(seq, 1), ctx(6 * HOUR)))).toBe('E_GOLD_OFF');
+    expect(code(kernel.applyAction(state, card(seq + 50, 1), ctx(6 * HOUR)))).toBe('E_NOT_ACTIVE');
+  });
+
+  it('карточка ресурсов: ресурс на свои часы из бюджета K', () => {
+    const { state } = building(0, 24 * HOUR);
+    const before = state.players.p1!.resources.metal ?? 0;
+    const after = ok(kernel.applyAction(state, act('card.resources', { resource: 'metal', hours: 4 }), ctx(24 * HOUR)));
+    expect(after.players.p1!.resources.metal).toBe(before + 40);
+    expect(after.players.p1!.speedup).toEqual({ usedHours: 4, day: 1, dayHours: 0 });
+    expect(code(kernel.applyAction(state, act('card.resources', { resource: 'credits', hours: 1 }), ctx(24 * HOUR)))).toBe('E_BAD_PAYLOAD');
+  });
+});

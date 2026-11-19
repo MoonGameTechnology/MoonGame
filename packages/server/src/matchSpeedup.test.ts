@@ -6,6 +6,7 @@ import { readResourceOrder, readSpeedupOrder, registerMatchSpeedupApi, type Spee
 import { MemoryMetaEconomyStore } from './metaEconomyStore';
 import { MemoryMetaMarket } from './metaMarket';
 import { createDevMatch, loadShippedData } from './scenario';
+import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
 import { MemoryAccountStore, MemoryArsenalStore, MemoryDropStore } from './store';
 
 /**
@@ -15,6 +16,7 @@ import { MemoryAccountStore, MemoryArsenalStore, MemoryDropStore } from './store
  * factory (6 h).
  */
 const data = loadShippedData();
+const metaCatalog = loadMetaEconomyCatalog(data);
 const HOUR = 3_600_000;
 const T0 = 1_000;
 const apps: FastifyInstance[] = [];
@@ -77,12 +79,21 @@ async function fixture(
     },
     seatOf: (matchId, login) => accounts.seatOf(matchId, login),
     rooms: { get: (matchId) => (matchId === 'm1' ? wrapped : undefined) },
+    card: (cardId) => metaCatalog.materials[cardId]?.card ?? null,
     ...(options.rateMax !== undefined ? { rateMax: options.rateMax } : {}),
   });
   const post = (body: Record<string, unknown>, login = 'Pilot', match = 'm1', path = 'speedup') =>
     app.inject({ method: 'POST', url: `/matches/${match}/${path}`, headers: { 'x-login': login }, payload: body });
   const balance = async () => (await store.read('acc')).sovereigns ?? 0;
-  return { room, seq, at, order, post, balance };
+  const giveCards = (materialId: string, quantity: number) =>
+    store.transaction(['acc'], async (tx) => {
+      tx.account('acc').materials.push({
+        lotId: `lot-${materialId}`, materialId, quantity, soulbound: true, source: 'commerce', sourceId: 'shop', acquiredAt: 1,
+      });
+    });
+  const cards = async (materialId: string) =>
+    (await store.read('acc')).materials.filter((l) => l.materialId === materialId).reduce((n, l) => n + l.quantity, 0);
+  return { room, seq, at, order, post, balance, giveCards, cards };
 }
 
 const speed = (seq: number, hours: number, requestId = 'r1') => ({ requestId, kind: 'construction', seq, hours });
@@ -284,6 +295,52 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
     expect(readResourceOrder({ ...buy('metal', 2), extra: 1 })).toBeNull();
     expect(readResourceOrder(buy('metal', 0))).toBeNull();
     expect(readResourceOrder(buy('../x', 1))).toBeNull();
+  });
+});
+
+describe('POST /matches/:id/card (TEC-6)', () => {
+  const useCard = (cardId: string, extra: Record<string, unknown>, requestId = 'c1') => ({ requestId, cardId, ...extra });
+
+  it('a speed-up card hastens the order from the budget, without ◆ and without raising their price', async () => {
+    const f = await fixture();
+    await f.giveCards('card_speed_1h', 2);
+    const res = await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq }), 'Pilot', 'm1', 'card');
+    expect([res.statusCode, res.json()]).toEqual([200, { ok: true, sovereigns: 0, card: 'card_speed_1h' }]);
+    expect(f.order().at).toBe(f.at - HOUR);
+    expect(await f.cards('card_speed_1h')).toBe(1);
+    expect(await f.balance()).toBe(500);
+    // The next ◆ hour is still the first one of the day.
+    expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 11 });
+  });
+
+  it('a refused card comes back; a missing card moves nothing', async () => {
+    const f = await fixture();
+    expect((await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq }), 'Pilot', 'm1', 'card')).json()).toEqual({ error: 'E_NO_CARD' });
+    await f.giveCards('card_speed_1h', 1);
+    const res = await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq + 100 }, 'c2'), 'Pilot', 'm1', 'card');
+    expect([res.statusCode, res.json()]).toEqual([409, { error: 'E_NOT_ACTIVE', refunded: 0, card: 'card_speed_1h' }]);
+    expect(await f.cards('card_speed_1h')).toBe(1);
+    expect(f.order().at).toBe(f.at);
+  });
+
+  it('a resource card buys its hours of the chosen resource', async () => {
+    const f = await fixture();
+    await f.giveCards('card_resources_4h', 1);
+    const metal = f.room.state.players.green!.resources.metal ?? 0;
+    const res = await f.post(useCard('card_resources_4h', { resource: 'metal' }), 'Pilot', 'm1', 'card');
+    expect(res.json()).toEqual({ ok: true, sovereigns: 0, card: 'card_resources_4h' });
+    // 4 ЭЧ of metal = 4 × 22 / 0.65 = 135.4 → 135.
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 135);
+  });
+
+  it('not a card, or the wrong body for the card — 400', async () => {
+    const f = await fixture();
+    for (const body of [
+      useCard('ferroalloys', { resource: 'metal' }),
+      useCard('card_speed_1h', { resource: 'metal' }),
+      useCard('card_resources_1h', { kind: 'construction', seq: f.seq }),
+    ])
+      expect((await f.post(body, 'Pilot', 'm1', 'card')).statusCode).toBe(400);
   });
 });
 

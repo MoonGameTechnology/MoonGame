@@ -6,7 +6,7 @@ import {
   type GameData,
   type GameState,
 } from '../packages/shared-core/src/index';
-import { resourceOffer, speedupAnswerFinal, speedupOffer } from './speedupOffer';
+import { cardOffer, resourceCards, resourceOffer, speedupAnswerFinal, speedupOffer, type CardStock } from './speedupOffer';
 
 /** TEC-3.2: what the player is offered at a running queue. 10 ◆ per hour, +10% per hour,
  *  K = 1.5, the last 5 minutes free. */
@@ -108,6 +108,39 @@ describe('resourceOffer (TEC-4)', () => {
     const noGold = world();
     noGold.match.goldActions = false;
     expect(resourceOffer(noGold, 'p1', 'metal', ctx(24 * HOUR), true)).toBeNull();
+  });
+});
+
+describe('cards (TEC-6)', () => {
+  const stock: CardStock[] = [
+    { id: 'card_speed_15m', kind: 'speedup', hours: 0.25, count: 2 },
+    { id: 'card_speed_1h', kind: 'speedup', hours: 1, count: 1 },
+    { id: 'card_speed_8h', kind: 'speedup', hours: 8, count: 1 },
+    { id: 'card_resources_1h', kind: 'resources', hours: 1, count: 3 },
+    { id: 'card_resources_4h', kind: 'resources', hours: 4, count: 0 },
+  ];
+
+  it('the longest speed-up card that fits the queue, else the shortest', () => {
+    expect(cardOffer(world(), 'p1', 6, ctx(24 * HOUR), stock)?.id).toBe('card_speed_1h');
+    expect(cardOffer(world(), 'p1', 10, ctx(24 * HOUR), stock)?.id).toBe('card_speed_8h');
+    expect(cardOffer(world(), 'p1', 0.2, ctx(24 * HOUR), stock)?.id).toBe('card_speed_15m');
+  });
+
+  it('no card in the free minutes, without gold or budget, or without cards', () => {
+    expect(cardOffer(world(), 'p1', 4 / 60, ctx(24 * HOUR), stock)).toBeNull();
+    expect(cardOffer(world(3), 'p1', 6, ctx(6 * HOUR), stock)).toBeNull();
+    const noGold = world();
+    noGold.match.goldActions = false;
+    expect(cardOffer(noGold, 'p1', 6, ctx(24 * HOUR), stock)).toBeNull();
+    expect(cardOffer(world(), 'p1', 6, ctx(24 * HOUR), [])).toBeNull();
+  });
+
+  it('resource cards that fit the budget, with what they give', () => {
+    expect(resourceCards(world(), 'p1', 'metal', ctx(24 * HOUR), stock)).toEqual([
+      { id: 'card_resources_1h', kind: 'resources', hours: 1, count: 3, amount: 10 },
+    ]);
+    expect(resourceCards(world(2.5), 'p1', 'metal', ctx(6 * HOUR), stock)).toEqual([]);
+    expect(resourceCards(world(), 'p1', 'credits', ctx(24 * HOUR), stock)).toEqual([]);
   });
 });
 

@@ -5,12 +5,12 @@
  */
 import { hoursToMs, type GameState, type QueueRef } from '../../packages/shared-core/src/index';
 import { finishQueue } from '../../decisions/actions';
-import { speedupOffer } from '../../decisions/speedupOffer';
+import { cardOffer, speedupOffer } from '../../decisions/speedupOffer';
 import { t } from '../../localization/runtime';
 import { fmtEta } from './format';
 import { playerOrder } from './orderPipeline';
 import { ctx } from './protoKernel';
-import { requestSpeedup, speedupPaid } from './speedupClient';
+import { cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
 
 export interface SpeedupButton {
   act: string;
@@ -42,6 +42,27 @@ export function speedupButton(
   };
 }
 
+/** Кнопка карточки ускорения из инвентаря аккаунта (TEC-6) рядом с кнопкой за ◆. */
+export function cardButton(
+  s: GameState,
+  me: string,
+  at: number,
+  kind: 'build' | 'tech',
+  id: string,
+): SpeedupButton | undefined {
+  if (!speedupPaid()) return undefined;
+  const c = ctx(s.time, s);
+  const card = cardOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, cardStock());
+  if (!card) return undefined;
+  const name = t(`meta.card.${card.id.slice(5)}`);
+  return {
+    act: `card${kind}`,
+    arg: `${id}:${card.id}`,
+    label: t('speedup.card', { card: name, n: card.count }),
+    title: t('speedup.card.title', { card: name }),
+  };
+}
+
 const refOf = (kind: string, id: string): QueueRef | null =>
   kind === 'build'
     ? Number.isInteger(Number(id)) && id !== ''
@@ -53,12 +74,16 @@ const refOf = (kind: string, id: string): QueueRef | null =>
 
 /** Нажатие кнопки из {@link speedupButton}; `false` — это не она. */
 export function speedupAct(act: string, arg: string, me: string): boolean {
-  const m = /^(speed|finish)(build|tech)$/.exec(act);
+  const m = /^(speed|finish|card)(build|tech)$/.exec(act);
   if (!m) return false;
   const cut = arg.lastIndexOf(':');
-  const ref = refOf(m[2]!, m[1] === 'speed' ? arg.slice(0, cut) : arg);
+  const ref = refOf(m[2]!, m[1] === 'finish' ? arg : arg.slice(0, cut));
   if (!ref) return true;
   if (m[1] === 'finish') playerOrder(finishQueue(me, ref));
+  else if (m[1] === 'card') {
+    const card = cardStock().find((c) => c.id === arg.slice(cut + 1));
+    if (cut > 0 && card) requestCard(card.id, ref, card.hours);
+  }
   else {
     const hours = Number(arg.slice(cut + 1));
     if (cut > 0 && hours > 0) requestSpeedup(ref, hours);

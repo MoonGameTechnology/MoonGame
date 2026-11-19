@@ -80,6 +80,49 @@ export function resourceOffer(
   return { hours, amount, price: speedupPrice(state, me, hours, def, ctx), leftHours: floorMinutes(left, 10) };
 }
 
+/** Карточка в инвентаре аккаунта (TEC-6), как её отдаёт `GET /meta-economy/me`. */
+export interface CardStock {
+  id: string;
+  kind: 'speedup' | 'resources';
+  hours: number;
+  count: number;
+}
+
+/** Какую карточку ускорения предложить у очереди (TEC-6): самую длинную, что не длиннее
+ *  остатка (ничего не сгорит), а если все длиннее — самую короткую. Последние бесплатные
+ *  минуты, партия без золота и пустой бюджет — карточки не предлагаются. */
+export function cardOffer(
+  state: GameState,
+  me: string,
+  remainingHours: number,
+  ctx: Context,
+  cards: readonly CardStock[],
+): CardStock | null {
+  const def = ctx.data.timeValue;
+  if (!(remainingHours > 0) || finishesFree(remainingHours, def) || state.match.goldActions === false) return null;
+  if (!(speedupLeftHours(state, me, def, ctx) > 0)) return null;
+  const owned = cards.filter((c) => c.kind === 'speedup' && c.count > 0).sort((a, b) => a.hours - b.hours);
+  return [...owned].reverse().find((c) => c.hours <= remainingHours + 1e-9) ?? owned[0] ?? null;
+}
+
+/** Карточки ресурсов, которые можно применить сейчас: в бюджете и с ненулевой добычей. */
+export function resourceCards(
+  state: GameState,
+  me: string,
+  resource: string,
+  ctx: Context,
+  cards: readonly CardStock[],
+): Array<CardStock & { amount: number }> {
+  const def = ctx.data.timeValue;
+  if (state.match.goldActions === false || !Object.hasOwn(def.referenceHour, resource)) return [];
+  const left = speedupLeftHours(state, me, def, ctx);
+  return cards
+    .filter((c) => c.kind === 'resources' && c.count > 0 && c.hours <= left + 1e-9)
+    .map((c) => ({ ...c, amount: Math.floor(resourceForHours(resource, c.hours, def)) }))
+    .filter((c) => c.amount >= 1)
+    .sort((a, b) => a.hours - b.hours);
+}
+
 /** Ответ сервера окончательный (итог записан или ничего не списано) или запрос надо повторить
  *  тем же `requestId`: 503 и обрыв — итог неизвестен; 401 — сервер запрос не смотрел, а
  *  прежняя попытка под этим номером могла уже списать ◆. */

@@ -12,7 +12,7 @@
  * «когда вкладка имеет право ходить в сеть» (`decisions/hubAuth.ts`).
  */
 import type { QueueRef } from '../../packages/shared-core/src/index';
-import { speedupAnswerFinal } from '../../decisions/speedupOffer';
+import { speedupAnswerFinal, type CardStock } from '../../decisions/speedupOffer';
 import { refusalText } from '../../decisions/refusalText';
 import { t } from '../../localization/runtime';
 import { serverMatchId } from './netSession';
@@ -27,7 +27,7 @@ type AuthorizedBase = () => Promise<{ base: string; token: string } | null>;
  *  журнал ◆ и один бюджет на оба, поэтому и здесь одна очередь запроса. */
 interface Pending {
   requestId: string;
-  path: 'speedup' | 'resources';
+  path: 'speedup' | 'resources' | 'card';
   /** Тело запроса без номера. */
   body: Record<string, unknown>;
   hours: number;
@@ -55,7 +55,7 @@ function readPending(matchId: string): Pending | null {
       p &&
       typeof p.requestId === 'string' &&
       typeof p.hours === 'number' &&
-      (p.path === 'speedup' || p.path === 'resources') &&
+      (p.path === 'speedup' || p.path === 'resources' || p.path === 'card') &&
       p.body &&
       typeof p.body === 'object'
     )
@@ -72,12 +72,38 @@ function writePending(matchId: string, p: Pending | null): void {
   writeLocal(key(matchId), p ? JSON.stringify(p) : '');
 }
 
-/** Платная кнопка есть только в сетевой партии; вход в партию заодно дошлёт зависший запрос. */
+/** Карточки аккаунта (TEC-6): что лежит в инвентаре. Читаются при входе в партию и после
+ *  каждого окончательного ответа на карточку; пока не прочитаны — их нет, кнопок карточек тоже,
+ *  а панель подхватит их при следующей перерисовке. */
+let cards: CardStock[] = [];
+
+export function cardStock(): readonly CardStock[] {
+  return cards;
+}
+
+async function loadCards(): Promise<void> {
+  const auth = await authorized?.();
+  if (!auth) return;
+  try {
+    const res = await fetch(`${auth.base}/meta-economy/me`, { headers: { authorization: `Bearer ${auth.token}` } });
+    if (!res.ok) return;
+    const view = (await res.json()) as { materials?: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number } }> };
+    cards = (view.materials ?? [])
+      .filter((m) => m.card)
+      .map((m) => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, count: m.tradable + m.soulbound }));
+  } catch {
+    /* the cards stay as they were; the next answer reads them again */
+  }
+}
+
+/** Платная кнопка есть только в сетевой партии; вход в партию заодно дошлёт зависший запрос
+ *  и прочитает карточки аккаунта. */
 export function speedupPaid(): boolean {
   const matchId = serverMatchId();
   if (!matchId) return false;
   if (!resumed.has(matchId)) {
     resumed.add(matchId);
+    detach('cards', loadCards());
     if (readPending(matchId)) setTimeout(() => detach('speedup resume', send(matchId)), 0);
   }
   return true;
@@ -103,7 +129,13 @@ function report(p: Pending, answer: { status: number; body: Record<string, unkno
   const { body } = answer;
   if (answer.status === 200) {
     const n = Number(body.sovereigns);
-    toast(p.path === 'resources' ? t('rescard.buy.done', { n }) : t('speedup.done', { time: fmtEta(p.hours), n }));
+    toast(
+      p.path === 'card'
+        ? t('speedup.card.done', { card: t(`meta.card.${String(p.body.cardId).slice(5)}`) })
+        : p.path === 'resources'
+          ? t('rescard.buy.done', { n })
+          : t('speedup.done', { time: fmtEta(p.hours), n }),
+    );
     return;
   }
   const code = typeof body.error === 'string' ? body.error : 'E_NETWORK';
@@ -123,6 +155,7 @@ async function send(matchId: string): Promise<void> {
       if (speedupAnswerFinal(answer.status)) {
         writePending(matchId, null);
         report(p, answer);
+        if (p.path === 'card') detach('cards', loadCards());
         return;
       }
       if (answer.status === 401) {
@@ -168,4 +201,9 @@ export function requestSpeedup(ref: QueueRef, hours: number): void {
 /** Купить ресурс на `hours` эталонных часов (TEC-4). */
 export function requestResources(resource: string, hours: number): void {
   request('resources', { resource, hours }, hours);
+}
+
+/** Применить карточку `cardId` (TEC-6): к очереди `ref` или к ресурсу `resource`. */
+export function requestCard(cardId: string, target: QueueRef | { resource: string }, hours: number): void {
+  request('card', { cardId, ...target }, hours);
 }

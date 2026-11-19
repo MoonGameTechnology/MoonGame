@@ -160,7 +160,8 @@ import { createDevMatch, DEV_MODULES, MODULE_MANIFEST_VERSION, loadShippedData }
 // 123: порядок тот же, market 2.1.0 сверяет цену новой заявки с минимумом товара.
 // 124: espionage 3.2.0 — в новом матче нет стартовых агентов.
 // 125: missiles 1.2.0 and rocketMines 3.5.0 — researched speed, structural warheads and resonance.
-const PINNED_FOR_VERSION = '125';
+// 126: порядок тот же; speedup 1.2.0 — карточки ускорения и ресурсов (TEC-6).
+const PINNED_FOR_VERSION = '126';
 
 /** Граф модулей версии `PINNED_FOR_VERSION` — идентификаторы В ПОРЯДКЕ ВЫПОЛНЕНИЯ.
  *  Не алфавит и не набор: порядок здесь и есть предмет договора (инвариант #6). */
