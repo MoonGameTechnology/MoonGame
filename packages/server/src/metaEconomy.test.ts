@@ -519,6 +519,19 @@ describe('MetaEconomy season tempo', () => {
     expect((await f.service.readModel('alice')).seasons[0]!.dailyXp).toBe(season.dailyXp);
   });
 
+  it('an active day also earns a tradeable 1 h speed-up card, once (TEC-7)', async () => {
+    const f = setup();
+    const day = f.catalog.seasons[0]!.startsAt / DAY + 3;
+    await f.service.settleActiveDay('alice', day);
+    await f.service.settleActiveDay('alice', day);
+    await f.service.settleActiveDay('alice', day + 1);
+    const cards = (await f.store.read('alice')).materials.filter((l) => l.materialId === 'card_speed_1h');
+    expect(cards.map((l) => [l.quantity, l.soulbound, l.source, l.sourceId])).toEqual([
+      [1, false, 'match', `active-day:${day}`],
+      [1, false, 'match', `active-day:${day + 1}`],
+    ]);
+  });
+
   it('grants nothing before the season and rejects a malformed day', async () => {
     const f = setup();
     const season = f.catalog.seasons[0]!;

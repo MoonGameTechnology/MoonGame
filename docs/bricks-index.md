@@ -1615,7 +1615,7 @@
 | TEC-4 | ✅ | core srv proto | `docs/time-economy-roadmap.md` | Ресурсы за ◆ в партии |
 | TEC-5 | ✅ | srv data | `docs/time-economy-roadmap.md` | Карточки в инвентаре аккаунта |
 | TEC-6 | ✅ | core srv proto | `docs/time-economy-roadmap.md` | Применение карточки в партии |
-| TEC-7 | ⏳ | srv proto | `docs/time-economy-roadmap.md` | Дневные задания дают карточки |
+| TEC-7 | ✅ | srv data proto | `docs/time-economy-roadmap.md` | Дневные задания дают карточки |
 | TEC-8 | ✅ | srv data proto | `docs/time-economy-roadmap.md` | Реклама за карточку ускорения |
 | TEC-9 | ✅ | srv | `docs/time-economy-roadmap.md` | Заработанные карточки на аукционе |
 | TEC-10 | ✅ | srv data | `docs/time-economy-roadmap.md` | Цены пакетов ◆ в ₽ / $ / € и первая покупка |

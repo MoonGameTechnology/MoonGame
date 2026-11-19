@@ -154,6 +154,7 @@
   },
   "rewards": {
     "corporationMaterials": { "construction_blocks": 12, "engineering_kits": 5, "command_cores": 1 },
+    "activeDayCards": { "card_speed_1h": 1 },
     "materials": {
       "ferroalloys": 20,
       "technical_composites": 14,
