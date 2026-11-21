@@ -15,6 +15,7 @@ import {
   GUIDE_ASSAULT,
   GUIDE_HERO_MODULE,
   GUIDE_HULL,
+  GUIDE_QUEUE_TECH,
   GUIDE_TARGET,
   GUIDE_TECH,
   GUIDE_TROOPS,
@@ -24,6 +25,8 @@ import {
   guideHeroModules,
   guideLot,
   guideMineLevel,
+  guideNearestBody,
+  guideQueued,
   guideScenario,
   guideShipCount,
   guideTroopsAboard,
@@ -166,8 +169,13 @@ const COVER_GRACE_MS = 300;
 const NO_SPOT_RETRY_MS = 2000;
 let coveredSince = 0;
 let retryAt = 0;
+// The guide's own layer is not a window: its dimming, and on a «Далее» step the whole layer
+// that swallows presses, lie over everything (ONB-18: the star of a «Далее» step hid under
+// the world card, and the camera never moved it out).
 const mapAt = (x: number, y: number): boolean =>
-  document.elementsFromPoint(x, y).find((e) => !e.classList.contains('sl-dim'))?.id === 'map';
+  document
+    .elementsFromPoint(x, y)
+    .find((e) => !e.classList.contains('sl-dim') && e.id !== 'spotlight')?.id === 'map';
 /** The mark's middle and the ends of its cross are all open map. */
 const markClear = (p: Spot): boolean =>
   [
@@ -257,6 +265,9 @@ export function startGuidedMatch(): void {
     const planetBox = (id: string) =>
       box(live().planets[id] ? world(live().planets[id]!.position) : null);
     const dossier = (selector: string) => !!document.querySelector(`#codex.show ${selector}`);
+    const star = guideNearestBody(live(), home);
+    // Ссылка на следующую тему в открытом окошке фрегата, иначе её плитка на ветке.
+    const queueLink = `#tech .tt-modal [data-pick="${GUIDE_QUEUE_TECH}"]`;
     startFirstGoals(home); // ONB-7: the first-session checklist rides alongside the guide
     launchTour(
       buildFirstMatchTour({
@@ -283,6 +294,11 @@ export function startGuidedMatch(): void {
           researchDone() ||
           live().players[me()]?.technologies?.active?.some((r) => r.technology === GUIDE_TECH) ===
             true,
+        queueNodeOpen: () =>
+          !!windowEl('tech').querySelector(`.tt-modal[data-tech-modal="${GUIDE_QUEUE_TECH}"]`),
+        queueSelector: () =>
+          document.querySelector(queueLink) ? queueLink : `#tech [data-tech="${GUIDE_QUEUE_TECH}"]`,
+        queued: () => guideQueued(live(), me()),
         researchDone,
         catalogOpen: () => windowEl('constructor').classList.contains('show'),
         shipListOpen: () =>
@@ -304,6 +320,10 @@ export function startGuidedMatch(): void {
           mobileDraft.fleetIds.includes(guideFleet(live(), me())?.id ?? ''),
         capturedWorld: () => live().planets[GUIDE_TARGET]?.owner === me(),
         homeAnchor: () => planetBox(home),
+        starAnchor: () => (star ? planetBox(star) : null),
+        showStar: () => {
+          if (star) focusWorld(star);
+        },
         fleetSelector: () => {
           const f = guideFleet(live(), me());
           return f ? `[data-act="selfleet"][data-arg="${CSS.escape(f.id)}"]` : null;

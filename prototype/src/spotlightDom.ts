@@ -253,7 +253,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
         title: t(view.step.stageTitle ?? `training.stage.${view.stage.id}`),
       })
     : t('onb.tour.step', { k: view.index + 1, n: view.count });
-  o.copy.textContent = t(view.step.copy);
+  o.copy.textContent = t(view.step.copy, view.step.vars?.());
   // Плитки собираются заново только при смене набора: кадр перерисовывается 60 раз в
   // секунду, и пересборка каждый кадр начинала бы анимацию жеста с нуля.
   const gestures = view.step.gestures ?? [];
