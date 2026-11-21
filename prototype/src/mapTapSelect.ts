@@ -28,6 +28,7 @@ import { data } from './game';
 import { pcUi } from './graphicsPrefs';
 import { spyAt } from './mapSpies';
 import { openSpyFor, openSpyWindow } from './spyWindow';
+import { noteSpyPick } from './quickDock';
 import {
   mobileChoices,
   offerChoices,
@@ -105,8 +106,10 @@ function hangarBadgeTap(game: MapInputHost, mx: number, my: number, touch: boole
 function spyTap(mx: number, my: number, touch: boolean): boolean {
   const ids = spyAt(mx, my, touch);
   if (!ids?.length) return false;
-  if (ids.length === 1) openSpyFor(ids[0]!);
-  else openSpyWindow();
+  if (ids.length === 1) {
+    openSpyFor(ids[0]!);
+    noteSpyPick(ids[0]!); // телефон помнит шпиона для кнопки «↩» (`quickDock.ts`)
+  } else openSpyWindow();
   return true;
 }
 

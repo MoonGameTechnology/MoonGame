@@ -119,7 +119,8 @@ import {
 import { fleetCallsign, FLEET_KIND_KEY } from './fleetName';
 import { drawHangarBadges, hangarBadgeEdge, initMapHangars } from './mapHangars';
 import { parkedPickText } from './squadronCardView';
-import { aviationCount, aviationOpen, closeAviation, initAviation, renderAviation, toggleAviation } from './aviationPanel';
+import { aviationOpen, closeAviation, initAviation } from './aviationPanel';
+import { closeQuickSpies, initQuickDock, quickDockInset, quickSpiesOpen, renderQuickDock } from './quickDock';
 import { worldName } from './planetName';
 // «Производство» — экран заказа (REFM-13, ROS-3.1): окно целиком живёт в `shipyard.ts`, здесь
 // только проводка (host-хуки) и панель героев, которая переедет своим кирпичом.
@@ -896,7 +897,7 @@ const holographic = initHolographicUi({
   details: () => side.querySelector<HTMLElement>('[data-act="fleetinfo"]')?.click(),
   selectionKey: () =>
     (selStrike ? `strike:${selStrike}` : '') || (selSquadron ? `sq:${selSquadron}` : '') || selectedFleetIds().join('|') || panelFleet() || selPlanet || '',
-  rightInset: () => (aviationOpen() ? (document.getElementById('aviapanel')?.getBoundingClientRect().width ?? 0) + 24 : 0),
+  rightInset: quickDockInset,
   reveal: (dx, dy) => panByScreen(dx, dy, canvas.getBoundingClientRect()),
   selectionReach: () => (panelFleet() ? 32 : planetReach(selPlanet ? s.planets[selPlanet] : null, canvas.getBoundingClientRect(), VW)),
   selectionAnchor: () => {
@@ -1412,18 +1413,15 @@ initMapOverlays({
   aimSquadron,
 });
 initMapHangars({ world: () => s, me: () => ME, ctx: () => cx });
-// Список «◇ Авиация» (UIX-10.15): строка выделяет эскадру или её вылет и подводит камеру.
-initAviation({
-  world: () => s, me: () => ME, mobile: () => MOBILE,
+// Список «◇ Авиация» (UIX-10.15) и колонка быстрого доступа (`quickDock.ts`): строка или слот
+// выделяет эскадру, вылет или флот и подводит камеру.
+const quickHost = {
+  world: () => s, me: () => ME, mobile: () => MOBILE, inMatch, fleets: setFleetSelection,
   selected: () => !!(selStrike || selSquadron || selPlanet || selectedFleetIds().length),
-  pick: (row, at) => {
-    if (row.kind === 'aloft') pickStrike(row.strikeId);
-    else pickSquadron(row.squadronId);
-    if (at) centerOn(at, cam.scale);
-    invalidatePanel();
-    renderPanel();
-  },
-});
+  go: (at: { x: number; y: number } | null) => (at && centerOn(at, cam.scale), invalidatePanel(), renderPanel()),
+};
+initAviation({ ...quickHost, pick: (row, at) => (row.kind === 'aloft' ? pickStrike(row.strikeId) : pickSquadron(row.squadronId), quickHost.go(at)) });
+initQuickDock(quickHost);
 
 // Прицелы и цели — путь к цели, цели «Атаки» и «Штурма», круги каста и патруля, базы
 // перелёта — живут в `mapAim.ts` (REFM-233, часть 2). Мир, кадр, узлы карты, раскладку,
@@ -2161,8 +2159,6 @@ initTopBar({
   control: () =>
     perWorld('control', () => controlCounter(s, data, ME, controlLimitOf(s, ME), worldPlanets())),
   mobile: () => MOBILE,
-  aviation: () => (MOBILE ? null : { count: aviationCount(), open: aviationOpen() }),
-  toggleAviation,
   aiSeats: () => AI_PLAYERS.size,
   speedControl: () => devSpeedControl,
   lessonSpeed: lessonRunning,
@@ -3166,6 +3162,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'corp-sheet', isOpen: () => corp?.hubSheetOpen() ?? false, close: () => corp?.closeHubSheet() }, // inside the hub (z52), a building, levels, a member
   { id: 'pingpanel', isOpen: () => pings?.panelOpen() ?? false, close: () => pings?.closePanel() }, // z60
   { id: 'aviapanel', isOpen: aviationOpen, close: closeAviation }, // z44, на телефоне z30
+  { id: 'qd-spies', isOpen: quickSpiesOpen, close: closeQuickSpies }, // z44, шпионы колонки ПК
   { id: 'pingpop', isOpen: () => shown('pingpop'), close: () => pings?.closePop() }, // z45
   { id: 'splitdlg', isOpen: () => splitState !== null, close: () => { drop('splitState'); invalidatePanel(); } }, // z45
   // Всплывашка надбавок стоит над окном флота: Back закрывает её, а не выделение под ней.
@@ -3741,7 +3738,7 @@ function frame(nowReal: number, nativeGap: number) {
   // Строка статуса, шапка, плашки ресурсов и значки внимания — у владельца полосы (REFM-222).
   renderTopBar(missions);
   missionPanel.render(missions);
-  renderAviation();
+  renderQuickDock(); // колонка ПК, возврат к выделению телефона и список «◇ Авиация»
 
   // Служебное наложение (FPS, задержка, десинк) — `netOverlay.ts` (REFM-192): десинк
   // ПОКАЗЫВАЕТ строку сам, помимо галочки игрока, потому что иначе о нём некому сообщить;

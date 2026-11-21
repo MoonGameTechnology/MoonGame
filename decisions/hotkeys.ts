@@ -32,6 +32,9 @@
  *    кругу от выбранного.
  * 10. **«К столице» ведёт к столице, пока она твоя.** Потерянная — уже не дом: тогда камера
  *     идёт туда же, куда стартовый вид (`pickHome`), а без своих миров клавиша молчит.
+ * 11. **Alt+1…6 — закреплённые флоты колонки справа** (`quickDock.ts`, заказ владельца
+ *     2026-11-21) — единственное исключение из правила 4. Цифры без Alt заняты скоростью, а
+ *     Alt+цифра браузеру Windows ничего не значит. С Ctrl, ⌘ или Shift вместе с Alt — не наше.
  */
 
 /** Что делает клавиша. */
@@ -44,7 +47,10 @@ export type HotkeyAction =
   | 'production'
   | 'events'
   | 'messages'
-  | 'help';
+  | 'help'
+  | 'aviation'
+  | 'spies'
+  | 'pinned';
 
 export interface Hotkey {
   /** Строка раздела «Управление» (`controls.ts`), где клавиша описана для игрока. */
@@ -52,6 +58,8 @@ export interface Hotkey {
   readonly action: HotkeyAction;
   /** Места клавиш (`KeyboardEvent.code`, правило 1). Первое печатается на подсказке. */
   readonly codes: readonly string[];
+  /** Только вместе с Alt (правило 11). */
+  readonly alt?: true;
 }
 
 /** Порядок — как в разделе «Управление». */
@@ -69,10 +77,14 @@ export const HOTKEYS: readonly Hotkey[] = [
   { id: 'key-events', action: 'events', codes: ['KeyL'] },
   { id: 'key-messages', action: 'messages', codes: ['KeyM'] },
   { id: 'key-help', action: 'help', codes: ['F1'] },
+  { id: 'key-aviation', action: 'aviation', codes: ['KeyA'] },
+  { id: 'key-spies', action: 'spies', codes: ['KeyS'] },
+  { id: 'key-pinned', action: 'pinned', codes: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'], alt: true },
 ];
 
 /** Сколько кнопок скорости у клавиш 1–4. */
 export const SPEED_SLOTS = 4;
+
 
 /**
  * Слои выше окон (правило 5) — ступени лестницы «Назад» (`BACK_LAYERS` в
@@ -143,7 +155,7 @@ export interface HotkeyScene {
 
 /**
  * Судьба нажатия: `pass` — не наше, браузер делает своё; `swallow` — наше, но без действия
- * (правило 8); `act` — действие. `slot` — номер кнопки скорости у клавиш 1–4, у остальных 0.
+ * (правило 8); `act` — действие. `slot` — номер кнопки скорости у клавиш 1–4 или закреплённого флота у Alt+1…6, у остальных 0.
  */
 export type HotkeyStep =
   | { readonly do: 'pass' }
@@ -152,14 +164,20 @@ export type HotkeyStep =
 
 const PASS: HotkeyStep = { do: 'pass' };
 
-/** Клавиша этого места или `undefined`. */
-export function hotkeyOf(code: string): Hotkey | undefined {
-  return HOTKEYS.find((k) => k.codes.includes(code));
+/** Клавиша этого места (с Alt или без) или `undefined`. */
+export function hotkeyOf(code: string, alt = false): Hotkey | undefined {
+  return HOTKEYS.find((k) => !!k.alt === alt && k.codes.includes(code));
 }
 
 /** Что сделать с нажатием (правила 2–8). */
 export function hotkeyStep(press: KeyPress, scene: HotkeyScene): HotkeyStep {
   if (!scene.pc || !scene.inMatch || scene.typing) return PASS;
+  const pinned = press.alt && !press.ctrl && !press.meta && !press.shift ? hotkeyOf(press.code, true) : undefined;
+  if (pinned) {
+    if (scene.silentLayer) return PASS;
+    if (press.repeat) return { do: 'swallow' };
+    return { do: 'act', hotkey: pinned, slot: pinned.codes.indexOf(press.code) };
+  }
   if (press.ctrl || press.alt || press.meta) return PASS;
   const hotkey = hotkeyOf(press.code);
   if (!hotkey || scene.silentLayer) return PASS;

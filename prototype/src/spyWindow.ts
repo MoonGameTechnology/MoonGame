@@ -551,3 +551,17 @@ export function initSpyWindow(host: SpyWindowHost): void {
   document.getElementById('rail-spy')?.addEventListener('click', () => openSpyWindow());
   document.addEventListener('keydown', onKey);
 }
+
+/** Короткий список колонки быстрого доступа ПК (`quickDock.ts`): те же строки, что в окне,
+ *  и тот же счёт свободных — чтобы список и окно не разошлись. */
+export const spyQuick = {
+  shown: (): boolean => !!game && espionageShown(game.sectorZeroToolsHidden()),
+  count: (): { free: number; total: number } => {
+    const list = rows();
+    return { free: list.filter((r) => r.action === 'assign').length, total: list.length };
+  },
+  rowsHtml: (): string => rows().map(rowHtml).join(''),
+  has: (id: number): boolean => rows().some((r) => r.id === id),
+  name: (id: number): string => nameOf(id),
+  patch: (el: HTMLElement): void => patchLiveTimers(el, game.state().time, LIVE),
+};
