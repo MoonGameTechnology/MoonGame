@@ -35,6 +35,36 @@ export function guideCourseSet(s: GameState, me: string): boolean {
   );
 }
 
+/** The follow-up the lesson puts in the research queue while the frigate is researched: it
+ *  needs the frigate, so its «＋ В очередь» is on show whatever the free slots. */
+export const GUIDE_QUEUE_TECH = 'cruiser_design';
+
+/** The follow-up is in the queue, or the queue has already started it. */
+export function guideQueued(s: GameState, me: string): boolean {
+  const tech = s.players[me]?.technologies;
+  return (
+    !!tech &&
+    (!!tech.queue?.includes(GUIDE_QUEUE_TECH) ||
+      !!tech.active?.some((r) => r.technology === GUIDE_QUEUE_TECH) ||
+      tech.completed.includes(GUIDE_QUEUE_TECH))
+  );
+}
+
+/** The star or black hole nearest to the home world: the lesson shows it to explain that
+ *  bodies and their rings close the way. `null` on a map without one. */
+export function guideNearestBody(s: GameState, home: string): string | null {
+  const at = s.planets[home]?.position;
+  if (!at) return null;
+  let best: string | null = null;
+  let far = Infinity;
+  for (const p of Object.values(s.planets)) {
+    if (p.kind !== 'star' && p.kind !== 'black_hole') continue;
+    const d = Math.hypot(p.position.x - at.x, p.position.y - at.y);
+    if (d < far) [best, far] = [p.id, d];
+  }
+  return best;
+}
+
 /* ---------------------------------------------------------------------------------------
  * The second half of the lesson: the operation against a garrisoned world.
  *
@@ -90,8 +120,11 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
   if (!player) return next;
   // The bot-free lesson supplies its mandatory research, paid at the catalogue price.
   // Ordinary match treasuries and research prices stay unchanged.
-  for (const [resource, amount] of Object.entries(matchCost(next, data.technologies[GUIDE_TECH]?.cost) ?? {}))
-    player.resources[resource] = (player.resources[resource] ?? 0) + amount;
+  // The follow-up it queues is paid the same way, so the queue lesson leaves the treasury of
+  // the later chapters as it was.
+  for (const tech of [GUIDE_TECH, GUIDE_QUEUE_TECH])
+    for (const [resource, amount] of Object.entries(matchCost(next, data.technologies[tech]?.cost) ?? {}))
+      player.resources[resource] = (player.resources[resource] ?? 0) + amount;
   const done = player.technologies?.completed ?? [];
   player.technologies = {
     ...player.technologies,
