@@ -1,14 +1,13 @@
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { pinForArchitecture, stageLibc } from './prepare-libc.mjs';
+import { LIBC, stageLibc } from './prepare-libc.mjs';
 
 let work;
 let archive;
-let pin;
+const pin = { package: 'libc6', version: '2.41-12+deb13u5', architecture: 'amd64' };
 
 beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), 'void-libc-test-'));
@@ -19,7 +18,7 @@ beforeEach(() => {
     join(pkg, 'DEBIAN/control'),
     [
       'Package: libc6',
-      'Version: 2.41-12+deb13u4',
+      'Version: 2.41-12+deb13u5',
       'Architecture: amd64',
       'Maintainer: Test <test@example.invalid>',
       'Description: inert test fixture',
@@ -32,25 +31,18 @@ beforeEach(() => {
   writeFileSync(join(pkg, 'DEBIAN/md5sums'), 'fixture checksum inventory\n');
   archive = join(work, 'libc6.deb');
   execFileSync('dpkg-deb', ['--build', pkg, archive], { stdio: 'pipe' });
-  const bytes = readFileSync(archive);
-  pin = {
-    architecture: 'amd64',
-    version: '2.41-12+deb13u4',
-    size: bytes.length,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-  };
 });
 
 afterEach(() => rmSync(work, { recursive: true, force: true }));
 
-it('stages the verified library and its package inventory without maintainer scripts', () => {
+it('stages the library and replaces the base inventory entry without maintainer scripts', () => {
   const output = join(work, 'runtime');
   stageLibc(archive, output, pin);
   expect(readFileSync(join(output, 'usr/lib/x86_64-linux-gnu/libc.so.6'), 'utf8')).toBe(
     'patched fixture',
   );
   const status = readFileSync(join(output, 'var/lib/dpkg/status.d/libc6'), 'utf8');
-  expect(status).toContain('Version: 2.41-12+deb13u4');
+  expect(status).toContain('Version: 2.41-12+deb13u5');
   expect(status).toContain('Status: install ok installed');
   expect(readFileSync(join(output, 'var/lib/dpkg/status.d/libc6.md5sums'), 'utf8')).toBe(
     'fixture checksum inventory\n',
@@ -58,27 +50,24 @@ it('stages the verified library and its package inventory without maintainer scr
   expect(existsSync(join(output, 'DEBIAN'))).toBe(false);
 });
 
-it.each(['sha256', 'size', 'version', 'architecture'])(
+it.each(['package', 'version', 'architecture'])(
   'rejects a mismatched %s before installing any files',
   (field) => {
-    const wrong = {
-      sha256: '0'.repeat(64),
-      size: pin.size + 1,
-      version: '2.41-12+deb13u3',
-      architecture: 'arm64',
-    };
+    const wrong = { package: 'libc-bin', version: '2.41-12+deb13u4', architecture: 'arm64' };
     const output = join(work, 'runtime');
     expect(() => stageLibc(archive, output, { ...pin, [field]: wrong[field] })).toThrow();
     expect(existsSync(output)).toBe(false);
   },
 );
 
-it('pins a fixed Debian revision for every architecture supported by the base image', () => {
-  for (const architecture of ['amd64', 'arm64', 'armhf', 'ppc64el', 's390x']) {
-    const actual = pinForArchitecture(architecture);
-    expect(actual.architecture).toBe(architecture);
-    expect(actual.sha256).toMatch(/^[a-f0-9]{64}$/);
-    execFileSync('dpkg', ['--compare-versions', actual.version, 'ge', '2.41-12+deb13u4']);
-  }
-  expect(() => pinForArchitecture('unsupported')).toThrow();
+it('refuses to stage over an existing output', () => {
+  const output = join(work, 'runtime');
+  mkdirSync(output);
+  expect(() => stageLibc(archive, output, pin)).toThrow();
+  expect(existsSync(join(output, 'var'))).toBe(false);
+});
+
+it('pins the Debian revision that fixes the base image findings', () => {
+  expect(LIBC.package).toBe('libc6');
+  execFileSync('dpkg', ['--compare-versions', LIBC.version, 'ge', '2.41-12+deb13u5']);
 });
