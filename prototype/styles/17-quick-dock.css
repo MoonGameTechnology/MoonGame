@@ -57,20 +57,38 @@ body.holo-ui #aviapanel{right:84px;}
   border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6);}
 body.holo-ui #qd-spies.show{display:block;}
 #qd-spies .qd-spyrows{padding:6px 8px 2px;}
-#qd-spies .sp-row{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) auto;
-  grid-template-areas:'photo name time' 'photo line act';align-items:center;column-gap:8px;row-gap:2px;
-  padding:6px 8px;margin-bottom:5px;border:1px solid var(--sf-edge);border-radius:8px;background:var(--sf-card);
-  overflow:hidden;--st:var(--dim);}
-#qd-spies .sp-row .spy-photo{grid-area:photo;width:36px;height:36px;display:block;box-shadow:0 0 0 1px var(--st);}
-#qd-spies .sp-name{grid-area:name;color:#eafffb;font-size:var(--fs-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Строки — разметка окна шпионов (spyWindow.ts rowHtml), скошенные плашки 12-spies.css, но уже:
+   фото · имя над «занятие · место» и шкалой хода · таймер над кнопкой. */
+#qd-spies :is(.sp-row,.sp-ph){--edge:var(--sf-edge);--fill:var(--sf-card);border:1px solid var(--edge);border-radius:0;
+  background:linear-gradient(135deg,var(--edge) calc(var(--cut) * .7071 + 1px),transparent 0) border-box,
+    linear-gradient(315deg,var(--edge) calc(var(--cut) * .7071 + 1px),transparent 0) border-box,var(--fill) padding-box;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));}
+#qd-spies .sp-row{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;
+  grid-template-areas:'photo name time' 'photo line act' 'photo bar act';align-items:center;column-gap:8px;row-gap:2px;
+  padding:6px 8px;margin-bottom:5px;--cut:10px;--st:var(--dim);}
+#qd-spies .sp-row:hover{--edge:var(--sf-edge-hi);}
+#qd-spies .sp-ph{grid-area:photo;--cut:6px;--edge:var(--st,var(--cyan));--fill:var(--sf-inset);display:block;width:40px;height:40px;padding:1px;}
+#qd-spies .sp-ph .spy-photo{display:block;width:100%;height:100%;
+  clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);}
+#qd-spies .sp-ico{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+#qd-spies .sp-ship{flex:0 0 auto;width:16px;height:16px;transform:rotate(90deg);color:var(--cyan);}
+#qd-spies .sp-ship .h{fill:color-mix(in srgb,currentColor 22%,transparent);stroke:currentColor;stroke-width:1.2;stroke-dasharray:1.6 1.1;}
+#qd-spies .sp-ship :is(.d,.e){fill:none;stroke:currentColor;stroke-width:.8;opacity:.8;}
+#qd-spies .sp-name{grid-area:name;display:flex;align-items:center;gap:5px;min-width:0;color:var(--sf-hi);font-size:var(--fs-body);}
+#qd-spies .sp-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #qd-spies .sp-line{grid-area:line;display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--fs-caption);}
-#qd-spies .sp-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--st);}
 #qd-spies .sp-doing{color:var(--st);white-space:nowrap;}
 #qd-spies .sp-place{min-width:0;color:var(--sf-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #qd-spies .sp-place::before{content:'· ';color:var(--dim);}
-#qd-spies .sp-time{grid-area:time;justify-self:end;color:var(--amber);font-size:var(--fs-caption);white-space:nowrap;}
-#qd-spies .sp-act{grid-area:act;justify-self:end;margin:0;min-height:30px;padding:4px 10px;font-size:var(--fs-caption);}
-#qd-spies .sp-bar{position:absolute;left:0;bottom:0;height:2px;background:var(--st);}
+#qd-spies .sp-time{grid-area:time;justify-self:end;display:flex;align-items:center;gap:3px;color:var(--amber);
+  font-size:var(--fs-caption);font-variant-numeric:tabular-nums;white-space:nowrap;}
+#qd-spies .sp-act{grid-area:act;justify-self:end;display:inline-flex;align-items:center;gap:5px;margin:0;min-height:30px;
+  padding:0 10px;font-size:var(--fs-caption);white-space:nowrap;}
+#qd-spies .sp-track{grid-area:bar;position:relative;display:block;width:100%;height:3px;
+  background:color-mix(in srgb,var(--st) 22%,transparent);
+  -webkit-mask:repeating-linear-gradient(90deg,currentColor 0 14px,transparent 14px 17px);
+  mask:repeating-linear-gradient(90deg,currentColor 0 14px,transparent 14px 17px);}
+#qd-spies .sp-bar{position:absolute;left:0;top:0;bottom:0;background:var(--st);}
 #qd-spies .sp-st-rest,#qd-spies .sp-st-wait{--st:var(--grn);}
 #qd-spies .sp-st-travel{--st:var(--cyan);}
 #qd-spies .sp-st-work{--st:var(--amber);}
