@@ -48,11 +48,12 @@ COPY packages/action-layer/package.json packages/action-layer/
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-# The base still carries libc6 deb13u3. Stage Debian's fixed package separately:
-# bytes + architecture + version are checked before extraction; no package scripts run.
+# The base is behind on libc6. Stage Debian's fixed deb13u5 separately (SEC-39/SEC-44): apt
+# fetches the pinned version and accepts it only against Debian's signed index (this
+# digest-pinned builder's keyring); package, version and architecture are re-checked
+# before extraction; no package scripts run.
 RUN node deploy/runtime/prepare-libc.mjs /runtime-libc
-# Same for libssl3t64 deb13u2 (SEC-42): apt fetches the pinned deb13u3 and accepts it only
-# against Debian's signed index (this digest-pinned builder's keyring); no package scripts run.
+# Same for libssl3t64 deb13u2 (SEC-42): the pinned deb13u3, same apt check.
 RUN node deploy/runtime/prepare-libssl.mjs /runtime-libssl
 # Same for zlib1g +b1 (SEC-43): the pinned deb13u1 fixes CVE-2026-76844/85091 (HIGH) and
 # CVE-2026-27171 (MEDIUM), accepted only against Debian's signed index; no package scripts run.
@@ -112,8 +113,9 @@ RUN mkdir -p playtest-logs ruleset-keys && chmod 0700 playtest-logs ruleset-keys
 # tag on 2026-09-13 (SEC-40) — upstream has not rebuilt, so the pin is still the newest.
 # Read from its amd64 package inventory on 2026-09-13: libssl3t64 3.5.7-1~deb13u2,
 # libc6 2.41-12+deb13u3. The former already fixes the old openssl ignore group.
-# SEC-39 overlays the complete, SHA-256-pinned Debian libc6 deb13u4 package plus its
-# inventory, fixing CVE-2026-5450/5928 while keeping the runtime shell/package-manager free.
+# SEC-39 overlays the complete Debian libc6 package plus its inventory (deb13u4 fixed
+# CVE-2026-5450/5928; SEC-44 moved it to deb13u5 for 13 more glibc findings, 2026-11-21),
+# keeping the runtime shell/package-manager free.
 # SEC-42 overlays the complete Debian libssl3t64 3.5.7-1~deb13u3 package too (13 fixable
 # openssl CVEs, two HIGH), verified by apt against Debian's signed index instead of a repo
 # hash. On 2026-09-30 the tag already pointed at a rebuild (sha256:5ef534d3…) with libc6
