@@ -33,16 +33,19 @@ interface HolographicHost {
 }
 
 /** `aside` встаёт между приказами и «Подробнее»: окно флота консолью кладёт туда ⇅-меню
- *  десанта, и сетка окна ставит его поверх колонки «Десант». */
+ *  десанта, и сетка окна ставит его поверх колонки «Десант». `tools` — кнопки шапки перед
+ *  ✕ (📌 закрепа флота, `quickDock.ts`). */
 export function commandWindowHtml(
   commands: string,
   title: string,
   sub: string,
   details = true,
   aside = '',
+  tools = '',
 ): string {
   return (
     `<div class="holo-command-head"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div>` +
+    tools +
     `<button type="button" data-holo-action="close" class="holo-command-close btn-x" aria-label="${esc(t('card.close'))}">✕</button></div>` +
     `<div class="holo-command-body">${commands}</div>` +
     aside +

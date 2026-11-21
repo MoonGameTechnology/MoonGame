@@ -333,6 +333,10 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <!-- Список «◇ Авиация» (aviationPanel.ts): ПК — панель справа, телефон — лист и плавающая кнопка -->
 <div id="aviapanel" role="dialog" data-i18n-aria="avia.title"></div>
 <button id="avia-fab" type="button" hidden></button>
+<!-- Колонка быстрого доступа ПК и возврат к выделению на телефоне (quickDock.ts) -->
+<nav id="qdock" hidden></nav>
+<div id="qd-spies" role="dialog" data-i18n-aria="spy.win.title"></div>
+<button id="pick-back" type="button" hidden></button>
 <div id="tgted"></div>
 <div id="objtip"></div>
 <div id="splitdlg"></div>
