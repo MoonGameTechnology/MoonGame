@@ -1189,6 +1189,7 @@ export const en: Record<string, string> = {
   'spy.status.wait': 'Waiting',
   'spy.status.work': 'On assignment',
   'spy.task.cost': '⛁ {c}',
+  'spy.task.cost-micro': '⛁ {c} ▣ {m}',
   'spy.task.counter.desc': 'Guard the world until recalled: enemy spies +20% exposure, +15% death',
   'spy.task.counter.name': 'Counter-intelligence',
   'spy.task.delay.desc': 'Push the world’s next order back by 6–12 h',

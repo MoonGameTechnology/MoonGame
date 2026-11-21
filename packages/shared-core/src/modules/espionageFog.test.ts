@@ -35,7 +35,7 @@ const sure = pin('sure', 'espionage.chance', 1);
 const unseen = pin('unseen', 'espionage.detect', 0);
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 5000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 50_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x: number): Planet {
   return { id, owner, position: { x, y: 0 }, resources: {}, buildings: [], garrison: [], traits: [] };
@@ -91,7 +91,7 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     const k = kernel();
     const paid = ['B', 'N'].map((world) => {
       const r = ok(k.applyAction(fogged(), order(world, 'recon'), ctx(0)));
-      return 5000 - (r.state.players.p1!.resources.credits ?? 0);
+      return 50_000 - (r.state.players.p1!.resources.credits ?? 0);
     });
     expect(paid).toEqual([SPY_OP_COST.recon, SPY_OP_COST.recon]);
   });
@@ -156,7 +156,7 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     s.planets.B = { ...s.planets.B!, owner: null }; // abandoned since, in the fog
     const sent = ok(k.applyAction(s, order('B', 'sabotage'), ctx(0)));
     expect(ofType(sent.events, 'espionage.waiting')).toHaveLength(1);
-    expect(sent.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.sabotage);
+    expect(sent.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.sabotage);
   });
 
   it('a spy that got to a world knows whose it is: a move there opens the deeds, no recon needed', () => {

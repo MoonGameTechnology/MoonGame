@@ -21,6 +21,7 @@ import {
   identifiedNodes,
   MISSION_HOURS,
   SPY_OP_COST,
+  SPY_OP_MICRO,
   spyKnownOwner,
   spyRoster as spiesOf,
   spyTravelMs,
@@ -96,6 +97,8 @@ function nameOf(id: number): string {
 }
 const taskName = (task: SpyDoing) => t(`spy.task.${task}.name`);
 const costOf = (task: SpyTask) => (SPY_OP_COST as Readonly<Record<string, number>>)[task] ?? 0;
+/** Микроэлектроника сложного задания сверх кредитов (SPM-10); 0 — не берёт. */
+const microOf = (task: SpyTask) => (SPY_OP_MICRO as Readonly<Record<string, number>>)[task] ?? 0;
 
 /** Почему задание `task` нельзя дать шпиону `spy` на мире `planetId`. */
 function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock {
@@ -139,8 +142,15 @@ const photoHtml = (spy: number): string => `<span class="sp-ph">${spyPortraitSvg
 /** Имя и силуэт корабля шпиона — того же, что летит по карте (`spyShipOf`). */
 const nameHtml = (spy: number): string =>
   `<span>${esc(nameOf(spy))}</span>${spyShipSvg(spyShipOf(game.me(), spy, spyById(spy)?.gen ?? 0))}`;
-/** Цена и срок задания значками: кредиты и часы. */
-const priceHtml = (cost: number): string => `${curIc('credits')}<span>${cost > 0 ? cost : t('spy.task.free')}</span>`;
+/** Цена задания значками: кредиты и, у сложных заданий, микроэлектроника (SPM-10). */
+function priceHtml(task: SpyTask): string {
+  const cost = costOf(task);
+  const micro = microOf(task);
+  return (
+    `${curIc('credits')}<span>${cost > 0 ? cost : t('spy.task.free')}</span>` +
+    (micro > 0 ? `<span class="sp-me">${curIc('microelectronics')}<span>${micro}</span></span>` : '')
+  );
+}
 const hoursHtml = (label: string): string => `<span class="sp-hrs">${spyClockSvg()}${label}</span>`;
 
 /** Доля пройденного пути или дела, целые проценты; `null` — полосы нет. */
@@ -225,14 +235,13 @@ const isHot = (task: SpyTask): boolean => task !== 'relocate' && task !== 'count
 
 function cardHtml(task: SpyTask, spy: number): string {
   const block = blockOf(task, spy, target);
-  const cost = costOf(task);
   const time = task === 'relocate' ? '' : hoursHtml(t('fmt.hours', { n: MISSION_HOURS }));
   const key = `<kbd class="sp-key">${SPY_TASKS.indexOf(task) + 1}</kbd>`;
   return (
     `<button class="sp-card"${isHot(task) ? ' data-hot' : ''} data-spy-task="${task}"${block ? ' disabled' : ''}>` +
     `<span class="sp-top">${spyTaskIconSvg(task)}<b>${esc(taskName(task))}</b></span>` +
     `<span class="sp-desc">${esc(t(`spy.task.${task}.desc`))}</span>` +
-    `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(cost)}${time}`}${key}</span>` +
+    `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(task)}${time}`}${key}</span>` +
     `</button>`
   );
 }
@@ -260,9 +269,8 @@ function tilesHtml(spy: number): string {
     );
   }).join('');
   const block = blockOf(sel, spy, target);
-  const cost = costOf(sel);
   const chips =
-    `<span class="sp-chip">${priceHtml(cost)}</span>` +
+    `<span class="sp-chip">${priceHtml(sel)}</span>` +
     (sel === 'relocate' ? '' : hoursHtml(t('spy.task.hours', { n: MISSION_HOURS })));
   return (
     `<div class="sp-tiles">${tiles}</div>` +
@@ -299,7 +307,11 @@ function askHtml(): string {
   const odds = spyOddsFor(ask.planetId, ask.task);
   const facts = [
     tripText(ask.spy, ask.planetId),
-    costOf(ask.task) > 0 ? t('spy.task.cost', { c: costOf(ask.task) }) : '',
+    microOf(ask.task) > 0
+      ? t('spy.task.cost-micro', { c: costOf(ask.task), m: microOf(ask.task) })
+      : costOf(ask.task) > 0
+        ? t('spy.task.cost', { c: costOf(ask.task) })
+        : '',
     odds ? t('side.scan.odds', { s: oddsPct(odds.success), r: oddsPct(odds.risk) }) : '',
   ].filter(Boolean);
   return (

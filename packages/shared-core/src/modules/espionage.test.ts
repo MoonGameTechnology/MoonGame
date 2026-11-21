@@ -68,8 +68,8 @@ const neverKill: GameModule = {
   },
 };
 
-function player(id: string, credits = 500): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits } };
+function player(id: string, credits = 5000): Player {
+  return { id, name: id, faction: '', status: 'active', resources: { credits, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x = 0): Planet {
   return {
@@ -124,7 +124,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
 
   it('pays the fee, takes an agent and resolves nothing until the mission ends', () => {
     const r = okApply(kernel.applyAction(baseState(), spy('p1', recon()), ctx(0)));
-    expect(r.state.players.p1?.resources.credits).toBe(350); // 500 − 150 base fee
+    expect(r.state.players.p1?.resources.credits).toBe(3500); // 5000 − 1500 base fee
     expect(r.state.spies?.p1?.[0]).toEqual({
       id: 1,
       gen: 1,
@@ -181,7 +181,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
 
   it('a failed mission burns the fee, grants nothing, and reports to the actor only', () => {
     const r = mission([dudShot, neverDetect]);
-    expect(r.state.players.p1?.resources.credits).toBe(350); // spying is a gamble
+    expect(r.state.players.p1?.resources.credits).toBe(3500); // spying is a gamble
     expect(r.state.intel).toBeUndefined();
     expect(ofType(r.events, 'espionage.failed')).toEqual([
       {
@@ -265,7 +265,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
 
   it('keeps at most 8 grants per beneficiary (oldest evicted)', () => {
     const s = baseState();
-    s.players.p1!.resources.credits = 10_000;
+    s.players.p1!.resources.credits = 100_000;
     s.intel = {
       p1: Array.from({ length: 8 }, (_, i) => ({
         kind: 'planet' as const,
@@ -401,7 +401,7 @@ describe('espionage — the projection honors live recon windows only', () => {
 describe('espionage — the agent network (SPY-6)', () => {
   const rich = (): GameState => {
     const s = baseState();
-    s.players.p1!.resources.credits = 10_000;
+    s.players.p1!.resources.credits = 100_000;
     return s;
   };
 
@@ -483,7 +483,7 @@ describe('espionage — the agent network (SPY-6)', () => {
     // one recon agent per world (SPY-13): the third agent goes on a theft
     for (const payload of [recon('B'), recon('C'), { planetId: 'B', op: 'theft' }])
       s = okApply(k.applyAction(s, spy('p1', payload), ctx(0))).state;
-    expect(s.players.p1?.resources.credits).toBe(10_000 - 2 * 150 - 300);
+    expect(s.players.p1?.resources.credits).toBe(100_000 - 2 * 1500 - 3000);
     expect(s.spies?.p1?.map((a) => [a.id, a.mission, a.location])).toEqual([
       [1, 1, 'B'],
       [2, 2, 'C'],

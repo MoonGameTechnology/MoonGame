@@ -89,6 +89,7 @@
   background:var(--sf-inset);color:var(--rc-credits);font-variant-numeric:tabular-nums;}
 #spywin .sp-hrs{display:inline-flex;align-items:center;gap:4px;margin-left:6px;color:var(--sf-dim);}
 #spywin .sp-hrs .sp-ico{width:14px;height:14px;}
+#spywin .sp-me{display:inline-flex;align-items:center;gap:4px;margin-left:6px;color:var(--rc-microelectronics);}
 #spywin .sp-card .sp-why{color:var(--sf-dim);}
 #spywin .sp-key{--cut:4px;--edge:var(--line-hi);--fill:transparent;margin-left:auto;min-width:22px;padding:1px 6px;
   color:var(--ink);font:600 12px/1.3 var(--sf-font);text-align:center;}

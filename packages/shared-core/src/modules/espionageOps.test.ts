@@ -9,6 +9,8 @@ import {
   espionageModule,
   MISSION_HOURS,
   SPY_OP_COST,
+  SPY_OP_MICRO,
+  spyOpFee,
   SPY_SALARY,
   THEFT_CAP,
 } from './espionage';
@@ -75,7 +77,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
   return spyMap({
     ...s,
     players: {
-      p1: player('p1', { credits: 500 }),
+      p1: player('p1', { credits: 5000, microelectronics: 100 }),
       p2: player('p2', { credits: 10_000, metal: 300, food: 0 }),
     },
     planets: {
@@ -119,16 +121,19 @@ describe('SPY-12 — each operation has its own price', () => {
   const k = createKernel([constructionModule, technologyModule, espionageModule, instantSpies]);
 
   it('guarding is the cheapest, stealing research the dearest', () => {
+    // SPM-10 (owner 2026-11-21): ten times the first prices; a move costs what guarding does
     expect(SPY_OP_COST).toEqual({
-      relocate: 0, // moving to a world is free (SPY-23)
-      counter: 50,
-      recon: 150,
-      sabotage: 300,
-      delay: 300,
-      disrupt: 300,
-      theft: 300,
-      research: 400,
+      relocate: 500,
+      counter: 500,
+      recon: 1500,
+      sabotage: 3000,
+      delay: 3000,
+      disrupt: 3000,
+      theft: 3000,
+      research: 4000,
     });
+    // …and the attacking operations take microelectronics on top
+    expect(SPY_OP_MICRO).toEqual({ sabotage: 20, delay: 20, disrupt: 20, theft: 20, research: 40 });
     for (const op of [
       'counter',
       'recon',
@@ -140,17 +145,47 @@ describe('SPY-12 — each operation has its own price', () => {
     ] as const) {
       const r = k.applyAction(baseState(), spy(op), ctx(0));
       if (!r.ok) throw new Error(`${op}: ${r.code}`);
-      expect(r.state.players.p1!.resources.credits).toBe(500 - SPY_OP_COST[op]);
+      expect(r.state.players.p1!.resources).toEqual({
+        credits: 5000 - SPY_OP_COST[op],
+        microelectronics: 100 - (SPY_OP_MICRO[op] ?? 0),
+      });
+      expect(spyOpFee(op)).toEqual(
+        SPY_OP_MICRO[op]
+          ? { credits: SPY_OP_COST[op], microelectronics: SPY_OP_MICRO[op] }
+          : { credits: SPY_OP_COST[op] },
+      );
     }
+  });
+
+  it('a move pays its fee too', () => {
+    const r = k.applyAction(baseState(), spy('relocate'), ctx(0));
+    expect(r.ok && r.state.players.p1!.resources).toEqual({
+      credits: 5000 - SPY_OP_COST.relocate,
+      microelectronics: 100,
+    });
+  });
+
+  it('short of microelectronics, an attacking operation is refused free of charge; recon passes', () => {
+    const chipless = baseState();
+    chipless.players.p1!.resources.microelectronics = 19;
+    for (const op of ['sabotage', 'theft', 'research'] as const) {
+      const r = k.applyAction(chipless, spy(op), ctx(0));
+      expect(r.ok ? null : r.code).toBe('E_INSUFFICIENT');
+    }
+    const recon = k.applyAction(chipless, spy('recon'), ctx(0));
+    expect(recon.ok && recon.state.players.p1!.resources).toEqual({
+      credits: 5000 - SPY_OP_COST.recon,
+      microelectronics: 19,
+    });
   });
 
   it('a treasury short of THIS operation refuses it, free of charge, while a cheaper one passes', () => {
     const poor = baseState();
-    poor.players.p1!.resources.credits = 299;
+    poor.players.p1!.resources.credits = 2999;
     const dear = k.applyAction(poor, spy('theft'), ctx(0));
     expect(dear.ok ? null : dear.code).toBe('E_INSUFFICIENT');
     const cheap = k.applyAction(poor, spy('recon'), ctx(0));
-    expect(cheap.ok && cheap.state.players.p1!.resources.credits).toBe(299 - SPY_OP_COST.recon);
+    expect(cheap.ok && cheap.state.players.p1!.resources.credits).toBe(2999 - SPY_OP_COST.recon);
   });
 
   it('the espionage.cost hook still bends the base price', () => {
@@ -168,7 +203,7 @@ describe('SPY-12 — each operation has its own price', () => {
       spy('research'),
       ctx(0),
     );
-    expect(r.ok && r.state.players.p1!.resources.credits).toBe(500 - SPY_OP_COST.research / 2);
+    expect(r.ok && r.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.research / 2);
   });
 });
 
@@ -417,7 +452,7 @@ describe('SPY-9 — resource theft', () => {
     expect(loot.amount).toBeGreaterThanOrEqual(Math.floor(stock * 0.05));
     expect(loot.amount).toBeLessThanOrEqual(Math.min(THEFT_CAP, Math.floor(stock * 0.15)));
     expect(state.players.p2!.resources[loot.resource]).toBe(stock - loot.amount);
-    const before = loot.resource === 'credits' ? 500 - SPY_OP_COST.theft : 0; // the fee is paid in credits
+    const before = loot.resource === 'credits' ? 5000 - SPY_OP_COST.theft : 0; // the fee is paid in credits
     expect(state.players.p1!.resources[loot.resource]).toBe(before + loot.amount);
   });
 

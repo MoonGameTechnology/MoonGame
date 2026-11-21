@@ -67,7 +67,7 @@ const watchTurn: GameModule = {
 };
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 10_000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 100_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x: number, bureau = 0): Planet {
   return {
