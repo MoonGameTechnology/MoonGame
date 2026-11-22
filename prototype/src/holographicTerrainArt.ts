@@ -40,9 +40,6 @@ const ANIMATED = new Set([
   "ion_storm",
   "solar_flare",
   "rift",
-  "accretion_disk",
-  "black_hole",
-  ...Object.keys(RING_ART_COLORS),
 ]);
 
 /** Smooth interior coverage, including concave boundaries. Outside is transparent. */
@@ -483,6 +480,12 @@ function geometry(field: TerrainArtField): Geometry {
     geometryCache.delete(geometryCache.keys().next().value!);
   fieldCache.set(field, result);
   return result;
+}
+
+/** The field's texture strokes, in box-local 0…1 coordinates: the live ring light
+ *  (`ringLight.ts`) lights these very strokes again. */
+export function terrainLines(field: TerrainArtField): readonly Segment[] {
+  return geometry(field).lines;
 }
 
 /** All geometry stays in province-local coordinates, including through camera rebakes.
