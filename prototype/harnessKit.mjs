@@ -220,6 +220,12 @@ export async function pressSpeed(page, selector, { tap = false } = {}) {
     const open = () => document.body.classList.contains('phone-speed-open');
     // Кнопка скорости появляется кадром позже входа в партию.
     await toggle.waitFor({ state: 'visible' });
+    // На паузе одиночной партии кнопка — «▶ Продолжить» (decisions/phoneSpeed.ts, правило 4):
+    // нажатие продолжает, а ряд раскрывает уже следующее.
+    if (await toggle.evaluate((el) => el.hasAttribute('data-resume'))) {
+      await press(toggle);
+      await page.waitForFunction(() => !document.getElementById('phone-speed')?.hasAttribute('data-resume'));
+    }
     for (let attempt = 0; attempt < 3 && !(await page.evaluate(open)); attempt++) {
       await press(toggle);
       await page.waitForFunction(open, null, { timeout: 2000 }).catch(() => {});

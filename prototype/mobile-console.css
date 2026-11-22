@@ -573,6 +573,11 @@ body.mobile-ui #rail,
 body.mobile-ui #devline [data-solo-save] {
   display: none;
 }
+/* «▶ Продолжить» на паузе — сама кнопка скорости внизу (decisions/phoneSpeed.ts, правило 4):
+   второй такой же кнопке в строке статуса места нет. */
+body.mobile-ui.phone-speed-on #devline [data-solo-play] {
+  display: none;
+}
 #phone-nav,
 #phone-more {
   display: none;

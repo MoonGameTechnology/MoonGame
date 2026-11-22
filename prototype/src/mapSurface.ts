@@ -20,6 +20,7 @@ import { clipGlassSurface, drawGlassRim, drawGlassWave, drawTerrainField } from 
 import { selPlanet } from './interaction';
 import { drawCaptureFlashes } from './mapEffects';
 import { holographicFrame, livingBorders, mapView, provinceGeometry, provincePolygon, terrainFields } from './mapLayer';
+import { drawRingLights } from './ringLight';
 import { drawRingSpills } from './ringSpill';
 import { LOCK } from './mapPalette';
 
@@ -98,6 +99,8 @@ export function drawMapSurface(now: number, lod: MapLod): void {
       }
       // A ring's light spills past its border onto the provinces round it (`ringSpill.ts`).
       drawRingSpills(cx, terrainFields, provinceGeometry, sight, mapView.k, hologramTime);
+      // Light runs through the rings and into the hole on the same clock (`ringLight.ts`).
+      drawRingLights(cx, terrainFields, provinceGeometry, sight, mapView.k, hologramTime);
       cx.restore();
     }
     if (!game.still()) drawGlassWave(cx, holographicFrame, VW, VH, hologramTime, glowOn(), seen);
