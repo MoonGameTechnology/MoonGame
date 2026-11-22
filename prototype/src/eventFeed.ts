@@ -81,7 +81,7 @@ import { addFlak, flashLanding, flashMines, flashProvince, noticeFlash } from '.
 import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './mapFog';
 import { markUnread, pushMsg, pushOffer } from './messageLog';
 import { EVENT_LOG_MAX, isRepeat, LOG_LINES, pushBounded } from './noteLog';
-import { playerOrder, tellBuild, tellHero, tellSteward } from './orderPipeline';
+import { playerOrder, tellBuild, tellHero, tellIntro, tellSteward } from './orderPipeline';
 import type { RecapEvent } from './recap';
 import { sectorRunActive } from './sectorRun';
 import { counterLine, spyRepaint } from './spyLog';
@@ -137,10 +137,12 @@ const defectorHost: DefectorHost = {
   spyLog: (line, type, payload) => pushSpyLog(line, type, payload),
 };
 
-/** Пакет событий мира — лента и перебежчики (их значок держится по состоянию мира). */
+/** Пакет событий мира — лента, перебежчики (их значок держится по состоянию мира) и
+ *  вставки обучения, которые поднимает сам мир. */
 export function handleFeed(events: DomainEvent[]): void {
   handleEvents(events);
   defectorEvents(events, defectorHost);
+  tellIntro(events);
 }
 
 /** Поднять ленту: хуки игры. Зовётся из `main.ts` один раз, до первой строки ленты. */

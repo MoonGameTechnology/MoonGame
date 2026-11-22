@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../packages/shared-core/src/index';
 import {
+  GUIDE_QUEUE_TECH,
   GUIDE_TARGET,
   guideCourseSet,
   guideFleet,
   guideMineLevel,
+  guideNearestBody,
+  guideQueued,
   guideShipCount,
 } from './firstMatchGuide';
 
@@ -76,5 +79,38 @@ describe('first match progress', () => {
     fleet.movement.to = GUIDE_TARGET;
     fleet.movement.destination = 'drift';
     expect(guideCourseSet(s, 'p1')).toBe(false); // passing the target is not setting it as destination
+  });
+  it('counts the follow-up research as queued while it waits, runs or is done', () => {
+    const s = fresh();
+    const p1 = { id: 'p1', name: 'p1', faction: 'azure', resources: {} } as unknown as (typeof s.players)[string];
+    s.players.p1 = p1;
+    expect(guideQueued(s, 'p1')).toBe(false);
+    p1.technologies = { completed: [], queue: ['other'] };
+    expect(guideQueued(s, 'p1')).toBe(false);
+    p1.technologies.queue = [GUIDE_QUEUE_TECH];
+    expect(guideQueued(s, 'p1')).toBe(true);
+    p1.technologies = {
+      completed: [],
+      active: [{ technology: GUIDE_QUEUE_TECH, startedAt: 0, completesAt: 1 }],
+    } as never;
+    expect(guideQueued(s, 'p1')).toBe(true);
+    p1.technologies = { completed: [GUIDE_QUEUE_TECH] };
+    expect(guideQueued(s, 'p1')).toBe(true);
+  });
+  it('finds the star or black hole nearest to home, or none on a map without bodies', () => {
+    const s = fresh();
+    expect(guideNearestBody(s, 'home_1')).toBeNull();
+    const body = (id: string, kind: string, x: number) => ({
+      ...s.planets.home_1!,
+      id,
+      owner: null,
+      kind,
+      position: { x, y: 0 },
+    });
+    s.planets.far = body('far', 'star', 900);
+    s.planets.hole = body('hole', 'black_hole', -300);
+    s.planets.rock = body('rock', 'asteroid', 10);
+    expect(guideNearestBody(s, 'home_1')).toBe('hole');
+    expect(guideNearestBody(s, 'nowhere')).toBeNull();
   });
 });

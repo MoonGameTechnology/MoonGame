@@ -5,7 +5,7 @@
  * проверенный настоящим браузером на ПК и телефоне.
  *
  * Группы и порядок покрыты в `decisions/aviationList.test.ts`. Здесь вопрос другой — «игрок
- * находит все свои эскадры одним списком»: на ПК чип «◇ Авиация N» в строке статуса
+ * находит все свои эскадры одним списком»: на ПК кнопка «Авиация» колонки быстрого доступа справа
  * открывает панель справа, тап по строке выделяет эскадру, а панель остаётся рядом с её
  * карточкой; взлетевшая эскадра переезжает в группу «В полёте» и выделяется оттуда своим
  * вылетом. На телефоне — плавающая кнопка, пока ничего не выделено, лист на 56% экрана, и
@@ -116,12 +116,12 @@ try {
       const ids = await page.evaluate(() => window.__aviaTest.prepare());
       await frame();
 
-      // Вход: на ПК чип строки статуса, на телефоне плавающая кнопка, пока ничего не выделено.
-      const entry = phone ? page.locator('#avia-fab') : page.locator('#devline [data-avia-open]');
+      // Вход: на ПК кнопка колонки справа, на телефоне плавающая кнопка, пока ничего не выделено.
+      const entry = phone ? page.locator('#avia-fab') : page.locator('#qd-avia');
       await entry.waitFor({ state: 'visible' });
       assert.match(await entry.innerText(), /3/, 'на входе число эскадр');
       if (phone)
-        assert.equal(await page.locator('[data-avia-open]').count(), 0, 'чипа на телефоне нет');
+        assert.equal(await page.locator('#qdock').isVisible(), false, 'колонки на телефоне нет');
       await shot('1-vhod');
       await press(entry);
       await panel.waitFor({ state: 'visible' });

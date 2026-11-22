@@ -139,12 +139,16 @@ function heroShipSteps(d: OperationDeps, stage: Stage): SpotlightStep[] {
   };
   const orbit = () => fleet()?.location ?? '';
   const worldPicked = () => !!orbit() && ui.selectedWorld() === orbit();
+  // После удара — строка о заправке: эскадра садится в трюм и сколько-то стоит (SHU-6.17).
+  const refuel = stage === 'assault' ? (d.data.units[GUIDE_WING]?.stats.refuelMinutes ?? 0) : 0;
   return [
     step(stage, 'hero-world', null, () => picked() || row() || worldPicked(), {
       anchor: () => ui.anchor(orbit()),
       reveal: () => ui.show('hero'),
       gate: true,
-      copy: 'onb.guide.hero-world',
+      ...(refuel > 0
+        ? { copy: 'onb.guide.assault.hero-world', vars: () => ({ n: refuel }) }
+        : { copy: 'onb.guide.hero-world' }),
     }),
     ...(ui.mobile
       ? [

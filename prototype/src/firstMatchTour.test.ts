@@ -68,7 +68,9 @@ describe('guided first match', () => {
     advance('techOpen', 'research-tab');
     advance('spaceTabOpen', 'research-node');
     advance('techNodeOpen', 'research');
-    advance('researchStarted', 'research-wait');
+    advance('researchStarted', 'queue-node');
+    advance('queueNodeOpen', 'queue-add');
+    advance('queued', 'research-wait');
     advance('researchDone', 'research-close');
     facts.techOpen = false;
     tour.refresh();
@@ -107,6 +109,58 @@ describe('guided first match', () => {
     expect(result).toBeUndefined();
     tour.tap();
     expect(result?.completed).toBe(true);
+  });
+
+  it('holds the clock while the follow-up research goes into the queue', () => {
+    const { deps } = firstMatchFixture();
+    const steps = buildFirstMatchTour(deps);
+    const held = steps.filter((s) => s.holdClock).map((s) => s.id);
+    expect(held).toEqual(['queue-node', 'queue-add']);
+    expect(steps.find((s) => s.id === 'queue-add')?.target).toBe('#tech [data-q="cruiser_design"]');
+  });
+
+  it('shows the nearest star by camera before the frigate flies, and skips it on a map without one', () => {
+    const { facts, deps } = firstMatchFixture();
+    let shown = 0;
+    let onScreen = false;
+    const steps = buildFirstMatchTour({
+      ...deps,
+      starAnchor: () => (onScreen ? { left: 100, top: 100, width: 44, height: 44 } : null),
+      showStar: () => {
+        shown += 1;
+        onScreen = true;
+      },
+    });
+    const at = (tour: SpotlightTour) => steps[tour.index]!.id;
+    const tour = new SpotlightTour(steps, host);
+    tour.start();
+    // Every task done at once: the tour cascades to the windows it waits to see closed.
+    const toShipWait = (f: typeof facts, t: SpotlightTour, keep: (keyof typeof facts)[]) => {
+      for (const key of Object.keys(f) as (keyof typeof f)[]) if (!keep.includes(key)) f[key] = true;
+      t.tap();
+      t.tap();
+      t.refresh();
+      f.techOpen = false;
+      t.refresh();
+      f.catalogOpen = false;
+      t.refresh();
+    };
+    toShipWait(facts, tour, ['hasShip', 'fleetSelected']);
+    expect(at(tour)).toBe('ship-wait');
+    expect(shown).toBe(0);
+    facts.hasShip = true;
+    tour.refresh();
+    expect(at(tour)).toBe('stars');
+    expect(shown).toBe(1);
+    tour.tap();
+    expect(at(tour)).toBe('fleet');
+    // Без светила на карте — шаг пропущен, урок идёт дальше (`optional`).
+    const bare = firstMatchFixture();
+    const plain = buildFirstMatchTour(bare.deps);
+    const next = new SpotlightTour(plain, host);
+    next.start();
+    toShipWait(bare.facts, next, ['fleetSelected']);
+    expect(plain[next.index]!.id).toBe('fleet');
   });
 
   it('names every chapter, from the economy to the debrief', () => {

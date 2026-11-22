@@ -412,7 +412,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   (`decisions/bombardCommand.ts` и соседи). Интерфейс в целом — [hud-inmatch.md](hud-inmatch.md).
 - Эскадры: значок «◇ N» у мира и носителя (`mapHangars.ts`, `decisions/hangarBadge.ts`),
   список «◇ Авиация» (`aviationPanel.ts`); приказы эскадре — только в её карточке
-  (`squadronCardView.ts`), плитками, как у флота (`wingOrders.ts`); «Слить» — только у готовой базы.
+  (`squadronCardView.ts`), плитками, как у флота (`wingOrders.ts`); «Слить» — только у готовой базы. Быстрый доступ (`quickDock.ts`): ПК — колонка справа (авиация A, шпионы S, 6 флотов по 📌, Alt+1…6), телефон — «↩» к последнему выделенному.
 - «Производство» (`shipyard.ts`): открывается списком четырёх линий мира, каталог линии —
   по нажатию на неё (`decisions/productionSections.ts`), над каталогом очередь линии строками со сроком каждого заказа, свёрнутая до «+N»
   (`decisions/laneQueue.ts`); мир с простаивающей линией отмечен у выбора мира в шапке (`idleProductionLanes`);
@@ -457,10 +457,10 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   ошибки форм — `formFeedback.ts`; позднее пришедший ответ не стирает новую сессию.
 
 **Обучение.** Гайд-матч (`firstMatchTour.ts`, цели `firstGoals.ts`, операция
-`firstMatchOperation.ts`, ожидание таймеров на ×3600 — `decisions/lessonPace.ts`) и полигон
-Sector Zero (`trainingTour.ts`, 12 этапов); проводка — `guideFlow.ts`, справочник —
-`helpCenter.ts`, термины — `termTip.ts`; сводка «пока тебя не было» — `buildRecap`
-(`packages/shared-core/src/util/recap.ts`). План и шаги — [onboarding-roadmap.md](onboarding-roadmap.md).
+`firstMatchOperation.ts`, ожидание на ×3600 — `decisions/lessonPace.ts`) и полигон Sector Zero
+(`trainingTour.ts`, 12 этапов); проводка — `guideFlow.ts`, справочник — `helpCenter.ts`,
+вводные первого контакта — `intros.ts` и `introTrigger.ts`, термины — `termTip.ts`; «пока тебя
+не было» — `buildRecap` (`packages/shared-core/src/util/recap.ts`). План — [onboarding-roadmap.md](onboarding-roadmap.md).
 
 **Соло и ИИ.**
 - Ядро в браузере: `protoKernel.ts` на `GAME_MODULES`; ИИ мест — `ai.ts`, ход по фазам —

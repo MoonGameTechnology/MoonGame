@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { introFor } from './introTrigger';
+import { introFor, introForEvents } from './introTrigger';
 
 describe('обучающие вставки — какой приказ что объясняет', () => {
   it('первый курс в сетевой партии объясняет, что мир идёт без игрока', () => {
@@ -8,6 +8,11 @@ describe('обучающие вставки — какой приказ что �
 
   it('первое отступление объясняет отход', () => {
     expect(introFor('fleet.retreat', false, true)).toBe('retreat');
+  });
+
+  it('первый патруль объясняет круг и «Бить по радару»', () => {
+    expect(introFor('shuttle.patrol', false, true)).toBe('patrol');
+    expect(introFor('shuttle.patrol', false, false)).toBe('patrol');
   });
 
   it('СПИСОК ЗАКРЫТ: приказ без своей вставки не поднимает ничего', () => {
@@ -37,5 +42,19 @@ describe('обучающие вставки — только правда реж
 
   it('прочие вставки от режима не зависят', () => {
     expect(introFor('fleet.retreat', false, false)).toBe('retreat');
+  });
+});
+
+describe('обучающие вставки — пакет событий мира', () => {
+  const battle = [{ type: 'battle.resolved', payload: { phase: 'ground', location: 'w' } }];
+  const wounded = { planets: { w: { owner: 'me', garrison: [{ count: 2, hp: 3 }] } }, fleets: {} };
+
+  it('первый раненый наземный отряд после боя объясняет госпиталь', () => {
+    expect(introForEvents(battle, wounded, 'me', false)).toBe('hospital');
+  });
+
+  it('во время тура и без раненых — молчит', () => {
+    expect(introForEvents(battle, wounded, 'me', true)).toBeNull();
+    expect(introForEvents([], wounded, 'me', false)).toBeNull();
   });
 });
