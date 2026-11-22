@@ -163,7 +163,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 35 | `auto-rally` | `autoRally.ts` | `rally.point` | `planet.captured`, `unit.built` | — | — | — |
 | 36 | `diplomacy` | `diplomacy.ts` | `diplomacy.declare`, `coalition.create`, `diplomacy.decline`, `coalition.clock.rebase`, `coalition.leave`, `coalition.kick`, `coalition.edit`, `diplomacy.mapshare` | `coalition.departure.due`, `player.eliminated` | — | `diplomacy` | `diplomacy.changed`, `coalition.left`, `coalition.departure.scheduled`, `coalition.joined`, `diplomacy.offered`, `diplomacy.declined`, `coalition.updated`, `diplomacy.mapshare.changed`, `diplomacy.mapshare.offered` · sched: `coalition.departure.due` |
 | 37 | `espionage` | `espionage.ts` + `espionage/` | `espionage.spy`, `espionage.recall`, `espionage.cancel`, `espionage.defector.accept`, `espionage.defector.refuse` | `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.sweep`, `time.advanced`, `espionage.arrive`, `espionage.recruited`, `espionage.lurk`, `capital.designated` | `economy.production`, `economy.upkeep` | — | `espionage.sent`, `espionage.aborted`, `espionage.posted`, `espionage.failed`, `espionage.detected`, `espionage.exposed`, `espionage.succeeded`, `intel.stolen`, `intel.deepened`, `intel.lost`, `espionage.counter.caught`, `espionage.counter.lost`, `espionage.recalled`, `espionage.home`, `espionage.arrived`, `espionage.waiting`, `espionage.started`, `espionage.recruited`, `espionage.caught`, `espionage.cancelled`, `espionage.defector`, `espionage.defector.fled`, `espionage.defector.joined` · sched: `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.lurk`, `espionage.sweep` |
-| 38 | `spy-levels` | `spyLevels.ts` | — | `espionage.succeeded`, `intel.stolen`, `spyLevels.reconDay`, `espionage.detected`, `espionage.counter.caught` | `espionage.chance`, `espionage.detect`, `espionage.quality`, `espionage.speed` | — | `espionage.xp`, `espionage.levelUp` · sched: `spyLevels.reconDay` |
+| 38 | `spy-levels` | `spyLevels.ts` | — | `espionage.succeeded`, `espionage.failed`, `intel.stolen`, `spyLevels.reconDay`, `espionage.detected`, `espionage.counter.caught` | `espionage.chance`, `espionage.detect`, `espionage.hours`, `espionage.cost` | — | `espionage.xp`, `espionage.rankUp` · sched: `spyLevels.reconDay` |
 | 39 | `bot-diplomacy` | `botDiplomacy.ts` | — | `diplomacy.offered`, `diplomacy.changed`, `espionage.detected`, `player.eliminated`, `time.advanced` | — | `market.embargo` | `diplomacy.changed`, `diplomacy.declined` |
 | 40 | `market` | `market.ts` | `market.list`, `market.take`, `market.cancel` | — | — | — | `market.listed`, `market.traded`, `market.cancelled` |
 | 41 | `capital` | `capital.ts` | `capital.designate` | — | — | — | `capital.designated` |
@@ -202,13 +202,14 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `economy.upkeep` | `espionage` | `modules/economy.ts` (весь дневной счёт игрока, аргумент `playerId`; `espionage` добавляет зарплату шпионов) |
 | `espionage.agents` | — (шов, никто не регистрирует) | `util/spyLife.ts` |
 | `espionage.chance` | `spy-levels` | `modules/espionage.ts` |
-| `espionage.cost` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
+| `espionage.cost` | `spy-levels` | `modules/espionage.ts` |
 | `espionage.detect` | `spy-levels` | `modules/espionage.ts` |
 | `espionage.duration` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
+| `espionage.hours` | `spy-levels` | `modules/espionage.ts` (срок дела и шага слоя разведки, аргументы `playerId`, `spyId`, `kind`) |
 | `espionage.kill` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
-| `espionage.quality` | `spy-levels` | `util/spyDeeds.ts` |
+| `espionage.quality` | — (шов, никто не регистрирует) | `util/spyDeeds.ts` |
 | `espionage.salary` | — (шов, никто не регистрирует) | `modules/espionage/economy.ts` |
-| `espionage.speed` | `spy-levels` | `util/spyLife.ts` |
+| `espionage.speed` | — (шов, никто не регистрирует) | `util/spyLife.ts` |
 | `espionage.turn` | — (шов, никто не регистрирует) | `modules/espionage/defector.ts` |
 | `fleet.speed` | `sector` → `faction` → `hero` → `combat` → `technology` → `pve` → `forced-march` | `modules/movement.ts` |
 | `fort.garrisonCap` | `faction` | `modules/construction/kit.ts` |
@@ -292,9 +293,9 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `espionage.detected` | `espionage` | `spy-levels`, `bot-diplomacy` |
 | `espionage.disrupt.end` | `espionage`* | `espionage` |
 | `espionage.exposed` | `espionage` | — |
-| `espionage.failed` | `espionage` | — |
+| `espionage.failed` | `espionage` | `spy-levels` |
 | `espionage.home` | `espionage` | — |
-| `espionage.levelUp` | `spy-levels` | — |
+| `espionage.rankUp` | `spy-levels` | `prototype/src/eventFeed.ts` |
 | `espionage.lurk` | `espionage`* | `espionage` |
 | `espionage.posted` | `espionage` | — |
 | `espionage.recalled` | `espionage` | — |
@@ -305,7 +306,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `espionage.succeeded` | `espionage` | `spy-levels` |
 | `espionage.sweep` | `espionage`* | `espionage` |
 | `espionage.waiting` | `espionage` | — |
-| `espionage.xp` | `spy-levels` | — |
+| `espionage.xp` | `spy-levels` | `prototype/src/eventFeed.ts` |
 | `evac.delivered` | `missionFacts` | `operation` |
 | `extraction.completed` | `extraction` | — |
 | `extraction.delivered` | `extraction` | `victory` |

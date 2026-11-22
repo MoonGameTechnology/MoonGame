@@ -231,7 +231,7 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
   it('taken in: one of ours for good, on top of the network, with its experience', () => {
     const k0 = caught(3, [alwaysTurn]);
     const veteran = structuredClone(k0.state);
-    veteran.spyOffers!.p2![0]!.xp = 3;
+    veteran.spyOffers!.p2![0]!.lines = { theft: 3, counter: 1 };
     const r = okApply(answer(k0.k, veteran, 'accept'));
     expect(r.state.spyOffers).toBeUndefined();
     expect(r.state.spies?.p2?.find((s) => s.id === 4)).toEqual({
@@ -240,8 +240,13 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
       state: 'rest',
       location: 'B',
       defector: 'p1',
-      xp: 3,
+      lines: { theft: 3, counter: 1 },
     });
+    // SPM-2: an offer of an older save brings one pool — it comes over as recon experience.
+    const legacy = structuredClone(k0.state);
+    legacy.spyOffers!.p2![0]!.xp = 3;
+    const old = okApply(answer(k0.k, legacy, 'accept'));
+    expect(old.state.spies?.p2?.find((s) => s.id === 4)?.lines).toEqual({ recon: 3 });
     expect(ofType(r.events, 'espionage.defector.joined').map((e) => e.payload)).toEqual([
       { owner: 'p2', offerId: 1, from: 'p1', spyId: 4 },
     ]);

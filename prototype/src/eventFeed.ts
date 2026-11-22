@@ -63,7 +63,7 @@ import {
   renderDiplo,
   stanceRu,
 } from './diploWindow';
-import { tellSpyJourney } from './spyWindow';
+import { tellSpyGrowth, tellSpyJourney } from './spyWindow';
 import { syncCoalitions } from './coalitionWindow';
 import { isMine, seen, seenTail } from './eventVisibility';
 import { aaImpact } from './fireEffects';
@@ -399,6 +399,7 @@ export function handleEvents(events: DomainEvent[]) {
     const ordnanceKey = ordnanceLogKey(e.type, p, ME);
     if (ordnanceKey) note(t(ordnanceKey, { damage: Math.round(Number(p.damage) || 0) }));
     if (tellSpyJourney(e.type, p, note)) continue; // SPY-8/23: отправка и путь своего шпиона
+    if (tellSpyGrowth(e.type, p, note)) continue; // SPM-3: опыт и новый ранг своего шпиона
     switch (e.type) {
       case 'battle.started':
         // Видимость события — `eventVisibility.ts` (REFM-86): своё всегда, чужое только

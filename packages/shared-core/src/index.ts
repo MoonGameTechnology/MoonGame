@@ -92,6 +92,7 @@ export {
   type Spy,
   type SpyState,
   type SpyOp,
+  type SpyLine,
   type SpyWayPoint,
 } from './state/gameState';
 export {
@@ -838,16 +839,22 @@ export {
 } from './modules/trader';
 export { spyLevelsModule } from './modules/spyLevels';
 export {
-  SPY_LEVEL_STEPS,
-  SPY_LEVEL_THRESHOLDS,
-  SPY_MAX_LEVEL,
+  SPY_LINES,
+  SPY_RANK_THRESHOLDS,
+  SPY_MAX_RANK,
   SPY_XP,
   SPY_RECON_XP_HOURS,
-  SPY_LEVEL_BONUS,
-  spyLevel,
-  spyLevelBonus,
+  SPY_RANK_STEP,
+  SPY_GUARD_RANK_BONUS,
+  spyLineOf,
+  spyLineXp,
+  spyRank,
+  spyRanks,
+  spyRankSum,
+  spyOpRank,
+  spyRankFee,
+  spyRankTime,
   splitGuardXp,
-  type SpyLevel,
 } from './state/spyLevel';
 export {
   espionageModule,

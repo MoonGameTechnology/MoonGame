@@ -223,6 +223,7 @@ export function recruited(h: HandlerContext, owner: PlayerId, spy: Spy): void {
   clearOrder(spy);
   spy.gen += 1;
   delete spy.xp;
+  delete spy.lines;
   const home = spyHome(h.state, owner);
   spy.state = home ? 'rest' : 'hidden';
   spy.location = home ?? spy.location;
@@ -234,7 +235,7 @@ export function enlistDefector(
   h: HandlerContext,
   catcher: PlayerId,
   from: PlayerId,
-  xp: number | undefined,
+  lines: Spy['lines'],
 ): Spy {
   const list = rosterOf(h, catcher);
   const home = spyHome(h.state, catcher);
@@ -244,7 +245,7 @@ export function enlistDefector(
     state: home ? 'rest' : 'hidden',
     location: home ?? list[0]?.location ?? '',
     defector: from,
-    ...(xp ? { xp } : {}),
+    ...(lines ? { lines } : {}),
   };
   list.push(spy);
   return spy;

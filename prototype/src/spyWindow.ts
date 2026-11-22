@@ -2,8 +2,9 @@
  * Вкладка «Шпионаж» (заказ владельца 2026-11-10): своё окно во вторичном меню рядом с
  * «Дипломатией» и «Сообщениями».
  *
- *  1. Список шпионов: фото с галочками уровня, имя, где он, чем занят, таймер и одна
- *     кнопка — «Дать задание» свободному, «Отменить задание» занятому (`spyRoster.ts`).
+ *  1. Список шпионов: фото с суммой рангов, имя с кнопкой досье «i», где он, чем занят,
+ *     таймер и одна кнопка — «Дать задание» свободному, «Отменить задание» занятому
+ *     (`spyRoster.ts`).
  *  2. «Дать задание»: окно с фото и именем шпиона сверху и карточками заданий одного
  *     размера, от безобидного к агрессивному (`spyTasks.ts`).
  *  3. Задание выбрано: окна пропадают, игрок выбирает мир на карте. Пока идёт выбор,
@@ -11,6 +12,9 @@
  *     шпиона?»: «Да» отдаёт приказ, «Нет» возвращает к выбору мира.
  *  4. С карточки мира окно открывается с уже выбранным миром: задания, невозможные на нём,
  *     серые, а после задания сразу идёт вопрос, без выбора на карте.
+ *  5. «i» у имени (и тап по фото) открывает досье: ветки, ранги, опыт, что даёт ранг и что
+ *     откроется дальше (SPM-3, `spyDossier.ts`). Цена, срок и шанс задания — с рангом его
+ *     ветки у этого шпиона.
  *
  * Под списком остались окна разведки и журнал донесений (SPY-20), жившие раньше во
  * вкладке «Шпионаж» окна дипломатии. Правила шпионажа целиком в ядре: окно гасит только
@@ -20,14 +24,17 @@ import {
   coalitionOf,
   identifiedNodes,
   MISSION_HOURS,
-  SPY_OP_COST,
-  SPY_OP_MICRO,
   spyKnownOwner,
+  spyOpFee,
+  spyOpRank,
+  spyRankFee,
+  spyRankTime,
   spyRoster as spiesOf,
   spyTravelMs,
   type Action,
   type GameState,
   type IntelGrant,
+  type Spy,
 } from '../../packages/shared-core/src/index';
 import { cancelSpy, spyOn } from '../../decisions/actions';
 import { typingTarget } from './backGesture';
@@ -36,11 +43,14 @@ import { spyRoster, type RosterRow, type SpyRecordView, type SpyDoing } from '..
 import { SPY_JOURNEY_EVENTS, spyJourneyKey } from '../../decisions/spyJourney';
 import { SPY_TASKS, taskBlock, taskOfKey, type SpyTask, type TaskBlock } from '../../decisions/spyTasks';
 import { oddsPct } from '../../decisions/spyOdds';
+import { spyDossier, spyGrowthNews } from '../../decisions/spyRanks';
+import { dossierBodyHtml, dossierTitle, lineName, xpText } from './spyDossier';
+import { INFO_ICON } from './infoIcon';
 import { espionageShown } from '../../decisions/sectorZeroTools';
 import { spyFlashOf } from '../../decisions/spyMarks';
 import { flashSpy } from './mapSpies';
 import { t } from '../../localization/runtime';
-import { curIc, esc, gameStamp } from './format';
+import { curIc, esc, gameStamp, round1 } from './format';
 import { liveTimerHtml, patchLiveTimers, type LiveFormats } from './liveTimers';
 import { spyFaceIndexes, spyPortraitSvg } from './spyPortrait';
 import { spyClockSvg, spyShipSvg, spyTaskIconSvg } from '../../packages/client/src/spyTaskIcons';
@@ -63,16 +73,17 @@ export interface SpyWindowHost {
 
 let game: SpyWindowHost;
 
-/** Уровень шпиона (0–3, галочки на фото) по его опыту. Порог задаёт ветка ядра «уровни
- *  опыта шпионов»; до неё у каждого шпиона 0 галочек. */
-const spyLevel = (_xp: number): number => 0;
-
 /** Таймеры окна — целые часы вверх. */
 const HOUR = 3_600_000;
 const LIVE: LiveFormats = { hceil: (ms) => t('fmt.hours', { n: Math.ceil(ms / HOUR) }) };
 
-/** Шаг окна: список, карточки заданий, выбор мира на карте. */
-type Step = { kind: 'closed' } | { kind: 'roster' } | { kind: 'tasks'; spy: number } | { kind: 'pick'; spy: number; task: SpyTask };
+/** Шаг окна: список, карточки заданий, досье (`back` — куда вернёт «‹»), выбор мира на карте. */
+type Step =
+  | { kind: 'closed' }
+  | { kind: 'roster' }
+  | { kind: 'tasks'; spy: number }
+  | { kind: 'dossier'; spy: number; back: 'roster' | 'tasks' }
+  | { kind: 'pick'; spy: number; task: SpyTask };
 let step: Step = { kind: 'closed' };
 /** Плитка, выбранная на телефоне в окне заданий; `null` — по умолчанию (`tileTask`). */
 let tileSel: SpyTask | null = null;
@@ -89,16 +100,26 @@ function mySpies(): SpyRecordView[] {
 }
 const spyById = (id: number) => mySpies().find((s) => s.id === id);
 const rows = (): RosterRow[] => spyRoster(mySpies());
-const xpOf = (id: number) => spiesOf(game.state(), game.me()).find((s) => s.id === id)?.xp ?? 0;
+/** Запись шпиона ядра целиком — с опытом по веткам (SPM-2). */
+const recordOf = (id: number): Spy | undefined => spiesOf(game.state(), game.me()).find((s) => s.id === id);
+/** Ранг шпиона `spy` в ветке задания `task` (правило 5); у перехода ранга нет. */
+const rankOf = (spy: number, task: SpyTask): number => {
+  const r = recordOf(spy);
+  return r ? spyOpRank(r, task) : 0;
+};
 
 function nameOf(id: number): string {
   const row = rows().find((r) => r.id === id);
   return row ? t(`spy.callsign.${row.callsign}`) : '';
 }
 const taskName = (task: SpyDoing) => t(`spy.task.${task}.name`);
-const costOf = (task: SpyTask) => (SPY_OP_COST as Readonly<Record<string, number>>)[task] ?? 0;
+/** Цена задания этому шпиону: +15% за ранг ветки к каждой части (SPM-2, как `espionage.cost`). */
+const feeOf = (task: SpyTask, spy: number) => spyRankFee(spyOpFee(task), rankOf(spy, task));
+const costOf = (task: SpyTask, spy: number) => feeOf(task, spy).credits ?? 0;
 /** Микроэлектроника сложного задания сверх кредитов (SPM-10); 0 — не берёт. */
-const microOf = (task: SpyTask) => (SPY_OP_MICRO as Readonly<Record<string, number>>)[task] ?? 0;
+const microOf = (task: SpyTask, spy: number) => feeOf(task, spy).microelectronics ?? 0;
+/** Срок задания этому шпиону, часы до десятых: −4% за ранг ветки (SPM-2, `espionage.hours`). */
+const hoursOf = (task: SpyTask, spy: number) => round1(MISSION_HOURS * spyRankTime(rankOf(spy, task)));
 
 /** Почему задание `task` нельзя дать шпиону `spy` на мире `planetId`. */
 function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock {
@@ -137,15 +158,23 @@ function faceOf(spy: number): number {
   return spyFaceIndexes(list.map((r) => r.callsign))[list.findIndex((r) => r.id === spy)] ?? 0;
 }
 
-/** Фото шпиона в скошенной рамке цвета его занятия. */
-const photoHtml = (spy: number): string => `<span class="sp-ph">${spyPortraitSvg(faceOf(spy), spyLevel(xpOf(spy)))}</span>`;
+/** Фото шпиона в скошенной рамке цвета его занятия, в углу — сумма рангов; у «Мастера на все
+ *  руки» рамка золотая (SPM-3). Тап по фото открывает досье. */
+function photoHtml(spy: number): string {
+  const d = spyDossier(recordOf(spy) ?? {});
+  const sum = d.sum > 0 ? `<b class="sp-rk" title="${esc(t('spy.rank.sum', { n: d.sum }))}">${d.sum}</b>` : '';
+  return `<span class="sp-ph${d.allRounder ? ' sp-gold' : ''}" data-spy-info="${spy}">${spyPortraitSvg(faceOf(spy))}${sum}</span>`;
+}
+/** Кнопка досье «i» (правило 5). */
+const infoHtml = (spy: number): string =>
+  `<button type="button" class="btn-quiet sp-info" data-spy-info="${spy}" aria-label="${esc(t('spy.dossier.open'))}" title="${esc(t('spy.dossier.open'))}">${INFO_ICON}</button>`;
 /** Имя и силуэт корабля шпиона — того же, что летит по карте (`spyShipOf`). */
 const nameHtml = (spy: number): string =>
   `<span>${esc(nameOf(spy))}</span>${spyShipSvg(spyShipOf(game.me(), spy, spyById(spy)?.gen ?? 0))}`;
 /** Цена задания значками: кредиты и, у сложных заданий, микроэлектроника (SPM-10). */
-function priceHtml(task: SpyTask): string {
-  const cost = costOf(task);
-  const micro = microOf(task);
+function priceHtml(task: SpyTask, spy: number): string {
+  const cost = costOf(task, spy);
+  const micro = microOf(task, spy);
   return (
     `${curIc('credits')}<span>${cost > 0 ? cost : t('spy.task.free')}</span>` +
     (micro > 0 ? `<span class="sp-me">${curIc('microelectronics')}<span>${micro}</span></span>` : '')
@@ -176,7 +205,7 @@ function rowHtml(r: RosterRow): string {
   return (
     `<div class="sp-row sp-st-${r.status}" data-spy-row="${r.id}">` +
     photoHtml(r.id) +
-    `<b class="sp-name">${nameHtml(r.id)}</b>` +
+    `<b class="sp-name">${nameHtml(r.id)}${infoHtml(r.id)}</b>` +
     `<span class="sp-line"><span class="sp-doing">${esc(statusText(r))}</span>${place}</span>` +
     (r.until !== null ? `<span class="sp-time">${spyClockSvg()}${liveTimerHtml(r.until, 'hceil')}</span>` : '') +
     btn +
@@ -235,13 +264,13 @@ const isHot = (task: SpyTask): boolean => task !== 'relocate' && task !== 'count
 
 function cardHtml(task: SpyTask, spy: number): string {
   const block = blockOf(task, spy, target);
-  const time = task === 'relocate' ? '' : hoursHtml(t('fmt.hours', { n: MISSION_HOURS }));
+  const time = task === 'relocate' ? '' : hoursHtml(t('fmt.hours', { n: hoursOf(task, spy) }));
   const key = `<kbd class="sp-key">${SPY_TASKS.indexOf(task) + 1}</kbd>`;
   return (
     `<button class="sp-card"${isHot(task) ? ' data-hot' : ''} data-spy-task="${task}"${block ? ' disabled' : ''}>` +
     `<span class="sp-top">${spyTaskIconSvg(task)}<b>${esc(taskName(task))}</b></span>` +
     `<span class="sp-desc">${esc(t(`spy.task.${task}.desc`))}</span>` +
-    `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(task)}${time}`}${key}</span>` +
+    `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(task, spy)}${time}`}${key}</span>` +
     `</button>`
   );
 }
@@ -265,13 +294,13 @@ function tilesHtml(spy: number): string {
       `<button class="${cls}"${isHot(task) ? ' data-hot' : ''} data-spy-sel="${task}" aria-pressed="${task === sel}">` +
       spyTaskIconSvg(task) +
       `<span class="sp-tn">${esc(t(`spy.task.${task}.short`))}</span>` +
-      `<span class="sp-tp">${curIc('credits')}<span>${costOf(task)}</span></span></button>`
+      `<span class="sp-tp">${curIc('credits')}<span>${costOf(task, spy)}</span></span></button>`
     );
   }).join('');
   const block = blockOf(sel, spy, target);
   const chips =
-    `<span class="sp-chip">${priceHtml(sel)}</span>` +
-    (sel === 'relocate' ? '' : hoursHtml(t('spy.task.hours', { n: MISSION_HOURS })));
+    `<span class="sp-chip">${priceHtml(sel, spy)}</span>` +
+    (sel === 'relocate' ? '' : hoursHtml(t('spy.task.hours', { n: hoursOf(sel, spy) })));
   return (
     `<div class="sp-tiles">${tiles}</div>` +
     `<div class="sp-detail"${isHot(sel) ? ' data-hot' : ''}>` +
@@ -290,10 +319,24 @@ function tasksHtml(spy: number): string {
   return (
     `<div class="dpbox spbox"><div class="dp-head sp-head-who"><button class="b btn-second btn-cut sp-back" data-spy-back>‹</button>` +
     photoHtml(spy) +
-    `<span class="sp-who"><b class="sp-title">${nameHtml(spy)}</b><span class="sp-sub">${esc(sub)}</span></span>` +
+    `<span class="sp-who"><b class="sp-title">${nameHtml(spy)}${infoHtml(spy)}</b><span class="sp-sub">${esc(sub)}</span></span>` +
     `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
     `<div class="sp-cards">${SPY_TASKS.map((task) => cardHtml(task, spy)).join('')}</div>` +
     tilesHtml(spy) +
+    `</div>`
+  );
+}
+
+/** Досье шпиона (правило 5): шапка как у окна заданий, ниже четыре ветки. */
+function dossierHtml(spy: number): string {
+  const d = spyDossier(recordOf(spy) ?? {});
+  const sub = `${dossierTitle(d)} · ${t('spy.rank.sum', { n: d.sum })}`;
+  return (
+    `<div class="dpbox spbox sp-dossier-win"><div class="dp-head sp-head-who"><button class="b btn-second btn-cut sp-back" data-spy-back>‹</button>` +
+    photoHtml(spy) +
+    `<span class="sp-who"><b class="sp-title">${nameHtml(spy)}</b><span class="sp-sub">${esc(sub)}</span></span>` +
+    `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
+    dossierBodyHtml(d) +
     `</div>`
   );
 }
@@ -304,14 +347,12 @@ function askHtml(): string {
   if (ask.kind === 'cancel') {
     return `<div class="sp-ask"><p>${t('spy.ask.cancel', { name })}</p>${askButtons()}</div>`;
   }
-  const odds = spyOddsFor(ask.planetId, ask.task);
+  const odds = spyOddsFor(ask.planetId, ask.task, rankOf(ask.spy, ask.task));
+  const cost = costOf(ask.task, ask.spy);
+  const micro = microOf(ask.task, ask.spy);
   const facts = [
     tripText(ask.spy, ask.planetId),
-    microOf(ask.task) > 0
-      ? t('spy.task.cost-micro', { c: costOf(ask.task), m: microOf(ask.task) })
-      : costOf(ask.task) > 0
-        ? t('spy.task.cost', { c: costOf(ask.task) })
-        : '',
+    micro > 0 ? t('spy.task.cost-micro', { c: cost, m: micro }) : cost > 0 ? t('spy.task.cost', { c: cost }) : '',
     odds ? t('side.scan.odds', { s: oddsPct(odds.success), r: oddsPct(odds.risk) }) : '',
   ].filter(Boolean);
   return (
@@ -343,7 +384,15 @@ function render(): void {
   const win = document.getElementById('spywin');
   const bar = document.getElementById('spypick');
   if (!win || !bar) return;
-  const html = step.kind === 'roster' ? rosterHtml() : step.kind === 'tasks' ? tasksHtml(step.spy) : '';
+  if (step.kind === 'dossier' && !recordOf(step.spy)) step = { kind: 'roster' }; // шпиона больше нет в сети
+  const html =
+    step.kind === 'roster'
+      ? rosterHtml()
+      : step.kind === 'tasks'
+        ? tasksHtml(step.spy)
+        : step.kind === 'dossier'
+          ? dossierHtml(step.spy)
+          : '';
   // Вопрос «Да / Нет» всегда в окне: во время выбора мира окно держит только его.
   const full = html + askHtml();
   win.classList.toggle('show', full !== '');
@@ -379,6 +428,15 @@ export function openSpyFor(spyId: number): void {
   render();
 }
 
+/** Досье шпиона `spyId` (правило 5) — из колонки быстрого доступа ПК; «‹» ведёт в список. */
+export function openSpyDossier(spyId: number): void {
+  if (!espionageShown(game.sectorZeroToolsHidden())) return;
+  target = null;
+  ask = null;
+  step = { kind: 'dossier', spy: spyId, back: 'roster' };
+  render();
+}
+
 export function closeSpyWindow(): void {
   step = { kind: 'closed' };
   ask = null;
@@ -406,7 +464,7 @@ export function spyPickTap(planetId: string | null): void {
 export const spyWindow = {
   live: () => step.kind !== 'closed',
   pickOpen: () => step.kind === 'pick',
-  winOpen: () => step.kind === 'roster' || step.kind === 'tasks',
+  winOpen: () => step.kind === 'roster' || step.kind === 'tasks' || step.kind === 'dossier',
   close: () => closeSpyWindow(),
   refresh: () => refreshSpyWindow(),
   archive: () => spyArchive(),
@@ -461,6 +519,23 @@ export function tellSpyJourney(type: string, p: Record<string, unknown>, note: (
   }
   return true;
 }
+/** Рост своего шпиона (SPM-3, правило 9 `decisions/spyRanks.ts`): опыт за дело — тихой
+ *  строкой журнала шпионажа, новый ранг — строкой ленты с тостом и в журнал. `true`, если
+ *  событие об этом. */
+export function tellSpyGrowth(type: string, p: Record<string, unknown>, note: (text: string) => void): boolean {
+  if (type !== 'espionage.xp' && type !== 'espionage.rankUp') return false;
+  const news = spyGrowthNews(type, p, game.me());
+  if (!news) return true;
+  const who = nameOf(news.spyId) || t('log.spy.who');
+  if (news.key === 'log.spy.xp') {
+    pushSpyLog(t(news.key, { who, g: xpText(news.gained), line: lineName(news.line) }), type, p);
+    return true;
+  }
+  const line = t(news.key, { who, line: lineName(news.line), n: news.rank, title: t(`spy.rank.title.${news.rank}`) });
+  note(line);
+  pushSpyLog(line, type, p);
+  return true;
+}
 /** Архив для сейва схватки. */
 export function spyArchive(): SpyRecord[] {
   return [...spyLog];
@@ -504,7 +579,12 @@ function onClick(e: Event): void {
   if (tg.closest('[data-spy-no]')) return answer(false);
   if (tg.closest('[data-spy-pick-cancel]')) return closeSpyWindow();
   if (tg.closest('[data-spy-back]')) {
-    step = { kind: 'roster' };
+    step = step.kind === 'dossier' && step.back === 'tasks' ? { kind: 'tasks', spy: step.spy } : { kind: 'roster' };
+    return render();
+  }
+  const info = data('[data-spy-info]', 'spyInfo');
+  if (info && (step.kind === 'roster' || step.kind === 'tasks')) {
+    step = { kind: 'dossier', spy: Number(info), back: step.kind };
     return render();
   }
   const assign = data('[data-spy-assign]', 'spyAssign');

@@ -41,7 +41,9 @@ function cardHtml(host: DefectorHost, c: DefectorCard): string {
   return (
     `<div class="defector-card" data-offer="${c.offerId}">` +
     `<p>${esc(t('spy.defector.body', { who, at: host.placeName(c.planetId) }))}</p>` +
-    (c.xp > 0 ? `<p>${esc(t('spy.defector.xp', { l: c.level, n: c.xp }))}</p>` : '') +
+    (c.ranks.length
+      ? `<p>${esc(t('spy.defector.ranks', { list: c.ranks.map((r) => t('spy.rank.of-line', { line: t(`spy.line.${r.line}`), n: r.rank })).join(', ') }))}</p>`
+      : '') +
     `<p>${esc(t('spy.defector.left', { t: countdownHMS(c.leftMs) }))}</p>` +
     (c.full ? `<p>${esc(t('spy.defector.full', { n: MAX_SPY_ROSTER }))}</p>` : '') +
     `<div class="fortress-dialog-actions">` +

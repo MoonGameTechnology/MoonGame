@@ -100,7 +100,10 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '121'; // SPM-1: порядок тот же; `espionage` 2.4.0 — шпион
+export const MODULE_MANIFEST_VERSION = '122'; // SPM-2: порядок тот же; `spy-levels` 2.0.0 и
+// `espionage` 2.6.0 — опыт шпиона по четырём веткам (`Spy.lines`), ранг ветки задания меняет его
+// шанс, раскрытие, срок и цену. Партия на 121 копила один общий опыт, и реплей разошёлся бы.
+// export const MODULE_MANIFEST_VERSION = '121'; // SPM-1: порядок тот же; `espionage` 2.4.0 — шпион
 // хранит свой путь с временем каждого мира (`Spy.way`). Партия на 120 такого поля не писала, и
 // реплей разошёлся бы.
 // export const MODULE_MANIFEST_VERSION = '120'; // Дуэль: порядок тот же; `victory` 1.12.0 — партия на

@@ -37,7 +37,7 @@ import { pickSquadron, pickStrike, selFleet, selSquadron, selStrike } from './in
 import { fleetNode } from './mapFog';
 import { worldName } from './planetName';
 import { squadronCallsignOf } from './squadronPanel';
-import { openSpyFor, openSpyWindow, spyQuick, spyWindow } from './spyWindow';
+import { openSpyDossier, openSpyFor, openSpyWindow, spyQuick, spyWindow } from './spyWindow';
 
 /** Что колонке нужно от игры. */
 export interface QuickDockHost {
@@ -331,6 +331,11 @@ export function initQuickDock(h: QuickDockHost): void {
   spies.addEventListener('click', (ev) => {
     const el = ev.target as Element;
     if (el.closest('[data-qd-spies-close]')) return closeQuickSpies();
+    const info = el.closest<HTMLElement>('[data-spy-info]')?.dataset.spyInfo;
+    if (info) {
+      closeQuickSpies();
+      return openSpyDossier(Number(info));
+    }
     const assign = el.closest<HTMLElement>('[data-spy-assign]')?.dataset.spyAssign;
     if (assign) {
       closeQuickSpies();

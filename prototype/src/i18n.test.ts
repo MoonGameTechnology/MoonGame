@@ -207,6 +207,22 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     built_by: 'spyWindow.ts: SpyStatus → чем занят шпион; checked by spyWindow.test.ts',
   },
   {
+    prefix: 'spy.line.',
+    built_by: 'spyDossier.ts: SPY_LINES → имя ветки шпиона; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.rank.title.',
+    built_by: 'spyDossier.ts: ранг ветки 1–5 → звание; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.effect.',
+    built_by: 'spyDossier.ts: SpyRankEffect → что даёт ранг; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.ability.',
+    built_by: 'spyDossier.ts: ветка × ранг 3/5 → умение и его состояние; checked by spyWindow.test.ts',
+  },
+  {
     prefix: 'onb.guide.',
     built_by: 'firstMatchTour.ts: step id → copy; checked by tourCopy.test.ts',
   },

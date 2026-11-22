@@ -53,12 +53,12 @@
 | SPM-1a | ✅ | core | `docs/backlog.md` | Сетевой матч гасил задания против мира, где стоит шпион. |
 | SPM-1b | ✅ | proto | `docs/backlog.md` | Кнопки шпионажа игровые, а не телефонного приложения. |
 | SPM-1c | ✅ | proto | `docs/backlog.md` | Шпион заходил в узел промежуточного мира. |
-| SPM-2 | ⏳ | core | `docs/backlog.md` | Опыт по веткам вместо общего уровня. |
-| SPM-3 | 🔒 | proto | `docs/backlog.md` | Ветки в окне шпионажа. |
-| SPM-4 | 🔒 | core proto | `docs/backlog.md` | Умения 3-го ранга. |
-| SPM-5 | 🔒 | core proto | `docs/backlog.md` | Новые задания 5-го ранга. |
+| SPM-2 | ✅ | core | `docs/backlog.md` | Опыт по веткам вместо общего уровня. |
+| SPM-3 | ✅ | proto | `docs/backlog.md` | Ветки в окне шпионажа. |
+| SPM-4 | ⏳ | core proto | `docs/backlog.md` | Умения 3-го ранга. |
+| SPM-5 | ⏳ | core proto | `docs/backlog.md` | Новые задания 5-го ранга. |
 | SPM-6 | ⏳ | core | `docs/backlog.md` | Боты шпионят. |
-| SPM-7 | 🔒 | core proto | `docs/backlog.md` | Шпион следит за флотом. |
+| SPM-7 | ⏳ | core proto | `docs/backlog.md` | Шпион следит за флотом. |
 | SPM-8 | 🔒 | core proto | `docs/backlog.md` | Саботаж флота и охрана своего флота. |
 | SPM-9 | ⏳ | core proto | `docs/backlog.md` | «Остаться на этом слое». |
 | SPM-10 | ✅ | core proto | `docs/backlog.md` | Задания шпионов дороже, сложные берут микроэлектронику. |
