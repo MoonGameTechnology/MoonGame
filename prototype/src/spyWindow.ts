@@ -357,7 +357,7 @@ function askHtml(): string {
   ].filter(Boolean);
   return (
     `<div class="sp-ask"><p>${t('spy.ask.send', { name, at: esc(game.placeName(ask.planetId)), task: esc(taskName(ask.task)) })}</p>` +
-    (facts.length ? `<p class="sp-facts">${facts.join(' · ')}</p>` : '') +
+    (facts.length ? `<p class="sp-facts">${esc(facts.join(' · '))}</p>` : '') +
     askButtons() +
     `</div>`
   );
@@ -584,7 +584,8 @@ function onClick(e: Event): void {
   }
   const info = data('[data-spy-info]', 'spyInfo');
   if (info && (step.kind === 'roster' || step.kind === 'tasks')) {
-    step = { kind: 'dossier', spy: Number(info), back: step.kind };
+    const shown = recordOf(Number(info)); // номер — из сети игрока, а не из разметки
+    if (shown) step = { kind: 'dossier', spy: shown.id, back: step.kind };
     return render();
   }
   const assign = data('[data-spy-assign]', 'spyAssign');
