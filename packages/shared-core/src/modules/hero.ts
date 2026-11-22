@@ -679,7 +679,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '4.12.2',
+  version: '4.13.0',
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };

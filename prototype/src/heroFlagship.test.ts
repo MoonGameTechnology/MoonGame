@@ -9,6 +9,7 @@ function ready() {
   const s = newGame({ mapId: 'duel-1', seats: networkSeats('ffa', 'duel-1') });
   s.players.p1!.technologies!.completed = Object.keys(data.technologies);
   s.players.p1!.arsenal = { hulls: ['frigate', 'heavy_cruiser'], modules: ['ion_engine'] };
+  for (const res of Object.keys(s.players.p1!.resources)) s.players.p1!.resources[res] = 100_000; // the hull is paid at start
   const hero = Object.values(s.heroes!).find((h) => h.owner === 'p1')!;
   hero.modules = [];
   return { s, hero };
