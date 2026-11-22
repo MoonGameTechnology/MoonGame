@@ -138,7 +138,7 @@ body.holo-ui #devline{top:calc(var(--tbh) + 31px);left:auto;right:18px;width:aut
 body.holo-ui #devline .dl-donate{pointer-events:auto;}
 /* Задачи забега — кнопка панели задач (заказ владельца 2026-09-24): нажимается и на ПК. */
 body.holo-ui #devline .dl-missions{pointer-events:auto;}
-body.holo-ui #missionpanel{top:calc(var(--tbh) + 64px);}
+body.holo-ui :is(#missionpanel,#controlpanel){top:calc(var(--tbh) + 64px);}
 /* YAG-6.2: пауза забега на ПК — строка статуса глуха к нажатиям, кнопка паузы — нет. */
 body.holo-ui #fps{top:calc(var(--tbh) + 70px);right:18px;font-size:var(--fs-caption);}
 body.holo-ui #toasts{top:calc(var(--tbh) + 76px);max-width:min(560px,calc(var(--vpw) * .7));}
@@ -271,7 +271,7 @@ body.holo-ui #connect .mfmenu{max-height:calc(var(--vph) * .38);}
    и союзник забега, профиль, выбор места, заставка загрузки карты и список языков. Чат
    остаётся в масштабе 1: его перетаскивание и размер считает `chatWindow.ts` в экранных px. */
 @media (min-width:900px) and (hover:hover) and (pointer:fine){
-  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,#qd-spies,
+  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#controlpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,#qd-spies,
     #trader,#ally,#profile,#seatpick,#maploading,.locmenu,#key-memo){zoom:var(--pcz);}
   /* Окна, чей размер задаёт PC-блок `styles/08-pc.css` в vw/vh, — те же доли видимого окна. */
   body.holo-ui #scipick .twbox{width:calc(var(--vpw) * .534);max-height:calc(var(--vph) * .585);}

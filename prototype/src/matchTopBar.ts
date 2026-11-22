@@ -21,7 +21,8 @@ import {
 } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { capitalProgress, provinceShare } from '../../decisions/capitalProgress';
-import { controlTip, type ControlCounterView } from '../../decisions/controlCounter';
+import type { ControlCounterView } from '../../decisions/controlCounter';
+import { controlRoster } from '../../decisions/controlRoster';
 import { allyPanelView } from '../../decisions/allyPanel';
 import { devourSieges } from '../../decisions/devourSiege';
 import type { MissionRow } from '../../decisions/missionView';
@@ -45,7 +46,8 @@ import { LIVE_SLOT, liveTimerHtml, liveTipAttrs, patchLiveTimers } from './liveT
 import { RES_SVG } from './icons';
 import { leaveToShop, matchSovereigns } from './hubScreen';
 import { sovereignChipHtml } from './hubWallet';
-import { jumpToPing } from './mapCamera';
+import { initControlPanel, type ControlPanel } from './controlPanel';
+import { jumpTo, jumpToPing } from './mapCamera';
 import { fleetSeen, known, vision } from './mapFog';
 import { displayOf, speedbarRestartShown, speedbarShown, timeControlsShown } from './matchExits';
 import { unreadMsgs } from './messageLog';
@@ -146,6 +148,12 @@ let lastHudHtml = '';
 let lastAlertText = '';
 let lastMsgText = '';
 let lastRailAlert = '';
+
+/** Список планет чипа «⊙ Планеты N/M» (`controlPanel.ts`). */
+let controlPanel: ControlPanel;
+/** Открыт ли список планет — ступень лестницы «назад» в `main.ts`. */
+export const controlListOpen = (): boolean => controlPanel.isOpen();
+export const closeControlList = (): void => controlPanel.toggle(false);
 
 /** Строка статуса забыла себя: следующий кадр перерисует её целиком. */
 export function forgetStatusLine(): void {
@@ -383,10 +391,11 @@ export function renderTopBar(missions: MissionRow[]): void {
       `<i aria-hidden="true">${ALLY_EMBLEM}</i><span>${esc(t('ally.label'))}</span><b>${esc(t(`ally.step.${allyView.step}`))}</b></button>`
     : '';
   // BAL-19: планеты места и лимит управления сразу за часами. Сверх лимита чип красный, как
-  // фишка «Вне управления» в окне мира; нажатие объясняет правило числами.
+  // фишка «Вне управления» в окне мира; нажатие открывает список планет с правилом.
   const control = game.control();
+  controlPanel.render();
   const controlHtml = control
-    ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" title="${esc(t('hud.control.title'))}">` +
+    ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" aria-expanded="${controlPanel.isOpen()}" title="${esc(t('hud.control.title'))}">` +
       `<i aria-hidden="true">⊙</i><span>${esc(t('hud.control.label'))}</span><b>${control.planets}/${control.limit}</b></button>`
     : '';
   // Часы есть только в забеге: там они показывают, сколько забег идёт, в тех же реальных
@@ -724,6 +733,15 @@ function resumeSolo(): void {
 /** Поднять полосу: хуки игры, узлы шапки и обработчики. Зовётся из `main.ts` один раз. */
 export function initTopBar(host: TopBarHost): void {
   game = host;
+  controlPanel = initControlPanel({
+    root: $('controlpanel'),
+    view: () => game.control(),
+    rows: (limit) => controlRoster(game.world(), data, game.me(), limit),
+    placeName: (id) => game.placeName(id),
+    uncontrolledOutput: UNCONTROLLED_OUTPUT,
+    jump: (id) => jumpTo(id, 'goto'),
+    onToggle: forgetStatusLine,
+  });
   // Досье Роя.
   swarmDossierWin = $('swarm-dossier');
   swarmDossierDesktop = window.matchMedia?.(
@@ -789,11 +807,7 @@ export function initTopBar(host: TopBarHost): void {
       return;
     }
     if ((event.target as Element).closest('[data-control]')) {
-      const view = game.control();
-      if (view) {
-        const tip = controlTip(view, UNCONTROLLED_OUTPUT);
-        note(t(tip.key, tip.args));
-      }
+      controlPanel.toggle();
       return;
     }
   });

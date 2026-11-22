@@ -210,6 +210,7 @@ async function boot(
     nick: '',
     income: { credits: 12, metal: -3 } as Record<string, number>,
     control: null as ControlCounterView | null,
+    roster: null as Array<{ id: string; capital: boolean; controlled: boolean }> | null,
     mobile: false,
     aiSeats: 2,
     speedControl: true,
@@ -260,7 +261,11 @@ async function boot(
     note: (text: string, at?: unknown) => void rec.notes.push([text, at]),
     toast: (text: string) => void rec.toasts.push(text),
   }));
-  vi.doMock('./mapCamera', () => ({ jumpToPing: (id: string) => void rec.jumps.push(id) }));
+  vi.doMock('./mapCamera', () => ({
+    jumpToPing: (id: string) => void rec.jumps.push(id),
+    jumpTo: (id: string, kind: string) => void rec.jumps.push(`${kind}:${id}`),
+  }));
+  vi.doMock('../../decisions/controlRoster', () => ({ controlRoster: () => env.roster }));
   vi.doMock('./mapFog', () => ({
     fleetSeen: () => env.seen,
     known: () => false,
@@ -332,6 +337,7 @@ async function boot(
   });
   vi.stubGlobal('document', {
     getElementById: (id: string) => (id === 'spd-dev' && !opts.dev ? null : el(id)),
+    querySelector: () => null,
     querySelectorAll: (q: string) =>
       q === '[data-speed]' ? speedBtns : q === '[data-mult]' ? mults : [],
     createElement: () => new FakeTemplate(),
@@ -441,20 +447,30 @@ describe('строка статуса', () => {
     expect(el('devline-status').innerHTML).not.toContain('data-control');
   });
 
-  it('нажатие на чип управления объясняет правило числами', async () => {
-    const { el, env, rec } = await boot({ control: { planets: 7, limit: 5, over: 2 } });
+  it('нажатие на чип управления открывает список планет с правилом; строка ведёт к планете', async () => {
+    const { m, el, env, rec } = await boot({ control: { planets: 2, limit: 1, over: 1 } });
+    env.roster = [
+      { id: 'C', capital: true, controlled: true },
+      { id: 'P', capital: false, controlled: false },
+    ];
     const p = Math.round(UNCONTROLLED_OUTPUT * 100);
+    const panel = el('controlpanel');
     el('devline').click(hit('[data-control]'));
-    expect(rec.notes).toEqual([
-      [t('hud.control.tip.over', { n: 5, limit: 5, over: 2, p }), undefined],
-    ]);
-    env.control = { planets: 3, limit: 10, over: 0 };
+    expect(panel.hidden).toBe(false);
+    expect(panel.innerHTML).toContain(t('hud.control.tip.over', { n: 1, limit: 1, over: 1, p }));
+    expect(panel.innerHTML).toContain('data-control-go="C"');
+    expect(panel.innerHTML).toContain('<span class="mp-name">«P»</span>');
+    m.renderTopBar([]);
+    expect(el('devline-status').innerHTML).toContain('data-control="1" aria-expanded="true"');
+    panel.click(hit('[data-control-go]', { dataset: { controlGo: 'P' } }));
+    expect(panel.hidden).toBe(true);
+    expect(rec.jumps).toEqual(['goto:P']);
+    expect(rec.notes).toEqual([]);
+    // Ступень лестницы «назад» закрывает открытый список.
     el('devline').click(hit('[data-control]'));
-    expect(rec.notes[1]![0]).toBe(t('hud.control.tip', { n: 3, limit: 10, over: 0, p }));
-    // Лимит перестал действовать между кадром и нажатием — молча.
-    env.control = null;
-    el('devline').click(hit('[data-control]'));
-    expect(rec.notes).toHaveLength(2);
+    expect(m.controlListOpen()).toBe(true);
+    m.closeControlList();
+    expect(m.controlListOpen()).toBe(false);
   });
 
   it('волна стоит у часов: номер, всего и отсчёт до следующей', async () => {
