@@ -133,7 +133,7 @@ describe('SPY-12 — each operation has its own price', () => {
       research: 4000,
     });
     // …and the attacking operations take microelectronics on top
-    expect(SPY_OP_MICRO).toEqual({ sabotage: 20, delay: 20, disrupt: 20, theft: 20, research: 40 });
+    expect(SPY_OP_MICRO).toEqual({ sabotage: 40, delay: 40, disrupt: 40, theft: 40, research: 80 });
     for (const op of [
       'counter',
       'recon',
@@ -167,7 +167,7 @@ describe('SPY-12 — each operation has its own price', () => {
 
   it('short of microelectronics, an attacking operation is refused free of charge; recon passes', () => {
     const chipless = baseState();
-    chipless.players.p1!.resources.microelectronics = 19;
+    chipless.players.p1!.resources.microelectronics = 39;
     for (const op of ['sabotage', 'theft', 'research'] as const) {
       const r = k.applyAction(chipless, spy(op), ctx(0));
       expect(r.ok ? null : r.code).toBe('E_INSUFFICIENT');
@@ -175,7 +175,7 @@ describe('SPY-12 — each operation has its own price', () => {
     const recon = k.applyAction(chipless, spy('recon'), ctx(0));
     expect(recon.ok && recon.state.players.p1!.resources).toEqual({
       credits: 5000 - SPY_OP_COST.recon,
-      microelectronics: 19,
+      microelectronics: 39,
     });
   });
 
@@ -562,6 +562,7 @@ describe('SPY-17 — up to three agents on one world', () => {
     ]);
     let s = baseState();
     s.players.p1!.resources.credits = 10_000;
+    s.players.p1!.resources.microelectronics = 1000;
     for (const op of ops) {
       const r = k.applyAction(s, spy(op), ctx(0));
       if (!r.ok) throw new Error(`${op}: ${r.code}`);
@@ -596,6 +597,7 @@ describe('SPY-17 — up to three agents on one world', () => {
     const k = createKernel([constructionModule, technologyModule, espionageModule, instantSpies]);
     let s = baseState();
     s.players.p1!.resources.credits = 10_000;
+    s.players.p1!.resources.microelectronics = 1000;
     const four: GameModule = {
       id: 'four',
       version: '1.0.0',

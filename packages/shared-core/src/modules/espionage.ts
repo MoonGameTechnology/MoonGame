@@ -185,13 +185,13 @@ export const SPY_OP_COST: Readonly<Record<SpyOp, number>> = {
   research: 4000,
 };
 /** Microelectronics the hard operations — the attacking ones — take on top of credits
- *  (owner 2026-11-21, SPM-10). Recon, guarding and a move take none. */
+ *  (owner 2026-11-21, SPM-10; amounts chosen 2026-11-22). Recon, guarding and a move take none. */
 export const SPY_OP_MICRO: Readonly<Partial<Record<SpyOp, number>>> = {
-  sabotage: 20,
-  delay: 20,
-  disrupt: 20,
-  theft: 20,
-  research: 40,
+  sabotage: 40,
+  delay: 40,
+  disrupt: 40,
+  theft: 40,
+  research: 80,
 };
 /** The base fee of one `op` mission, before the `espionage.cost` pipeline. */
 export function spyOpFee(op: SpyOp): Record<string, number> {
