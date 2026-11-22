@@ -5,6 +5,7 @@
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
 //     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
+import { registrationControls, legalDialogs } from './registrationDocuments.mjs';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
@@ -407,7 +408,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
               ${passwordToggle('crpass2')}
             </div>
           </div>
-        </form>
+          ${registrationControls}</form>
         <div class="crow">
           <button id="crgo" class="cbtn btn-main" type="button" data-i18n="welcome.register.go"></button>
         </div>
@@ -509,13 +510,13 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
     <!-- /DEV TEST MODE -->
     <div class="cfoot">
       <a id="cl-imprint" data-i18n="welcome.imprint"></a>
-      <a id="cl-terms" data-i18n="welcome.terms"></a>
+      <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>
       <a id="cl-support" data-i18n="welcome.support"></a>
     </div>
   </div>
 </div>
-<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
+${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
      A GLOBAL fixed banner so it is seen from ANY screen — welcome, hub, or mid-match:
      the returning-player path lands in the hub and never visits #connect, which is
      where this used to live (and why players never saw their updates). -->
@@ -697,6 +698,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
         <button class="hub-tile" data-more="Поддержка" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
         <button class="hub-tile" data-more="Уведомления" type="button"><span class="ht-ic">◔</span><span data-i18n="hub.tile.notifications"></span></button>
         <button class="hub-tile" data-more="Чат" type="button"><span class="ht-ic">▭</span><span data-i18n="hub.tile.chat"></span></button>
+        <a class="hub-tile" href="#legal-terms" data-i18n="welcome.terms"></a><a class="hub-tile" href="#legal-rules" data-i18n="welcome.community-rules"></a>
         <a class="hub-tile" id="hub-privacy" data-i18n="welcome.privacy"></a>
         <button class="hub-tile wide" id="hub-logout" type="button"><span class="ht-ic">↩</span><span data-i18n="hub.tile.logout"></span></button>
       </div>

@@ -439,7 +439,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `--fs-*` в `prototype/styles/01-base.css`, палитра `--sf-*` (сторож — `surfaceTokens.test.ts`);
   единица дохода (в час или в сутки) — `decisions/rateUnit.ts`.
 
-**Хаб и аккаунт.**
+**Хаб и аккаунт.** При регистрации игрок принимает [соглашение и правила](legal/README.md). Сервер сохраняет редакцию и время принятия.
 - Вкладки Домой, Игры, Арсенал, Корпорация, Ещё (`hubScreen.ts`, `decisions/hubDoor.ts`);
   шапка с профилем и валютами — только на «Домой». Карьера — `meta.ts`
   ([account-level.md](account-level.md)); лента новостей — `newsScreen.ts`,

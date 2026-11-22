@@ -87,6 +87,7 @@ const SCHEMA_SQL = `
     );
     -- existing DBs predating recovery: add the optional recovery-email column in place
     ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_acceptance jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS session_nonce text NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS login_skeletons text[];

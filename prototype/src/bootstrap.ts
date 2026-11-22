@@ -9,7 +9,7 @@ import {
   suggestLocale,
 } from '../../localization/runtime';
 import { platformLocale } from '../../decisions/platformLocale';
-import { currentBuild } from './updater';
+import { currentBuild, isRuStoreBuild } from './updater';
 import {
   createPlatform,
   getPlatform,
@@ -145,7 +145,7 @@ function loaderReady(): Promise<YaGamesGlobal | undefined> {
  * сервис. Сток живёт до импорта игры, поэтому событие `session_started` уже доедет.
  */
 function telemetrySink(): ReturnType<typeof createBrowserTelemetrySink> | undefined {
-  if (__SECTOR_ZERO_ONLY__) return undefined;
+  if (__SECTOR_ZERO_ONLY__ || isRuStoreBuild()) return undefined;
   const sha = currentBuild()?.sha ?? '';
   const sink = createBrowserTelemetrySink({
     target: () => {
@@ -204,6 +204,7 @@ window.addEventListener('pagehide', () => {
 loaderReady()
   .then((yaGames) =>
     createPlatform({
+      analyticsEnabled: !isRuStoreBuild(),
       ...(telemetry ? { sink: (event, props) => telemetry.emit(event, props) } : {}),
       simulate: !__PLAYER_BUILD__,
       yaGames,

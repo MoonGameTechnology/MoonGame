@@ -215,7 +215,7 @@
 | `docs/security/pipeline.md` | DevSecOps-пайплайн — зачем эти сканеры и как с ними жить | Учебно-боевой слой безопасности в CI (GitHub Actions, .github/workflows/security.yml; |
 | `docs/security/privacy-policy-template.md` | Политика обработки персональных данных MoonGame | Проект 1.0-draft от 2026-10-27. НЕ ПУБЛИКОВАТЬ как действующую политику. |
 | `docs/security/rf-personal-data-readiness.md` | Персональные данные игры: защита и подготовка к запуску в РФ | Рабочий реестр обработки и критерии допуска Galactic War / Sector Zero к публичному релизу. Технические меры, решения оператора и доказательства проверяются ра… |
-| `docs/security/rustore-preparation.md` | Подготовка сетевой игры к RuStore | Обновлено: 2026-10-18. Это подготовка существующего player-клиента Void Dominion; |
+| `docs/security/rustore-preparation.md` | Подготовка сетевой игры к RuStore | Обновлено: 2026-11-22. Это подготовка существующего player-клиента Void Dominion; |
 | `docs/security/scanner-coverage-2026-07-26.md` | Отчёт: охват сканеров безопасности — 2026-07-26 | Глубокий анализ DevSecOps-пайплайна Void Dominion: инвентаризация сканеров, |
 | `docs/security/security-master-plan.md` | Security Master Plan — «самое безопасное приложение и игра» | Зонтичный план над тремя техническими треками безопасности проекта. Он не |
 | `docs/security/setup-github-secrets.md` | Настройка секретов и переменных в GitHub | Этот гайд поясняет, как правильно настроить CI/CD пайплайн в GitHub для безопасной работы. |

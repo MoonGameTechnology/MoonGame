@@ -3,24 +3,42 @@ import { requestAccountDeletion, sessionToken } from './accountSession';
 
 export function mountPrivacyLinks(): void {
   const url = (globalThis as { __BUILD__?: { privacyUrl?: string } }).__BUILD__?.privacyUrl;
-  for (const id of ['cl-privacy', 'hub-privacy']) {
+  for (const id of ['legal-terms', 'legal-rules']) {
+    const dialog = document.getElementById(id) as HTMLDialogElement | null;
+    dialog?.querySelector('button')?.addEventListener('click', () => dialog.close());
+    document.querySelectorAll(`a[href="#${id}"]`).forEach(link => {
+      link.addEventListener('click', event => { event.preventDefault(); dialog?.showModal(); });
+    });
+  }
+  for (const id of ['cl-privacy', 'cr-privacy', 'hub-privacy']) {
     const link = document.getElementById(id) as HTMLAnchorElement | null;
     if (!link) continue;
     if (url === 'privacy.html') {
+      link.hidden = false;
       link.href = url;
       link.addEventListener('click', event => {
         event.preventDefault();
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-label', t('welcome.privacy'));
-        dialog.style.cssText = 'width:90%;max-width:50rem;height:85%;padding:1rem';
-        const frame = document.createElement('iframe');
-        frame.src = url; frame.title = t('welcome.privacy'); frame.setAttribute('sandbox', '');
-        frame.style.cssText = 'display:block;width:100%;height:calc(100% - 3rem);border:0';
+        dialog.className = 'legal-document';
+        const heading = document.createElement('h2');
+        heading.textContent = t('welcome.privacy');
+        const body = document.createElement('div');
+        body.className = 'legal-body'; body.lang = 'ru'; body.tabIndex = 0;
+        body.setAttribute('role', 'status');
+        body.textContent = '…';
+        // Display only the text of the APK's verified local asset. Game CSP forbids frames.
+        void fetch(url, { redirect: 'error' }).then(async response => {
+          if (!response.ok) throw Error('E_POLICY_ASSET');
+          const text = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('pre')?.textContent;
+          if (!text) throw Error('E_POLICY_ASSET');
+          body.textContent = text;
+        }).catch(() => { body.textContent = t('privacy.read-error'); });
         const close = document.createElement('button'); close.type = 'button';
         close.textContent = t('privacy.close'); close.style.minHeight = '44px';
         close.addEventListener('click', () => dialog.close());
         dialog.addEventListener('close', () => dialog.remove());
-        dialog.append(frame, close); document.body.append(dialog); dialog.showModal();
+        dialog.append(heading, body, close); document.body.append(dialog); dialog.showModal();
       });
     } else link.hidden = true;
   }

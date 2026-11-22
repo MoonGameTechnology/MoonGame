@@ -1,6 +1,7 @@
 // Executed only in a CLEAN release workspace before cap add android.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { termsEdition } from '../prototype/registrationDocuments.mjs';
 import { validateRelease, policyDocument } from './rustore-config.mjs';
 const config = validateRelease(JSON.parse(readFileSync(process.env.RUSTORE_CONFIG_FILE, 'utf8')));
 if (existsSync('android')) throw Error('E_RUSTORE_DIRTY_ANDROID');
@@ -11,6 +12,7 @@ const auth = await fetch(new URL('/auth/status', config.server), { redirect: 'er
 if (!auth.ok) throw Error('E_RUSTORE_AUTH_HTTP');
 const status = await auth.json();
 if (status.enabled !== true || status.accountDeletion !== true) throw Error('E_RUSTORE_DELETION_UNAVAILABLE');
+if (status.registrationTerms !== termsEdition.sha256) throw Error('E_RUSTORE_REGISTRATION_TERMS');
 execFileSync(process.execPath, ['sync-www.mjs', 'player'], { stdio: 'inherit' });
 let html = readFileSync('www/index.html', 'utf8');
 if (!html.includes('</head>') || html.includes('window.__BUILD__')) throw Error('E_RUSTORE_BUILD_STAMP');

@@ -1,3 +1,4 @@
+import type { UserRecord } from './types';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { loginSkeletons } from '@void/protocol';
@@ -29,6 +30,7 @@ export async function createIdentity(
   login: string,
   passHash: string,
   email?: string,
+  receipt?: UserRecord['termsAcceptance'],
 ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }> {
   if (reservedBotLogin(login)) return { ok: false, code: 'E_LOGIN_TAKEN' };
   const skeletons = loginSkeletons(login);
@@ -54,9 +56,9 @@ export async function createIdentity(
     }
     const userId = randomUUID();
     await db.query(
-      `INSERT INTO users (id,login,pass_hash,email,registration_reward,login_skeletons)
-       VALUES ($1,$2,$3,$4,true,$5)`,
-      [userId, login, passHash, email?.toLowerCase() ?? null, skeletons],
+      `INSERT INTO users (id,login,pass_hash,email,registration_reward,login_skeletons,terms_acceptance)
+       VALUES ($1,$2,$3,$4,true,$5,$6)`,
+      [userId, login, passHash, email?.toLowerCase() ?? null, skeletons, receipt ?? null],
     );
     await db.query('COMMIT');
     return { ok: true, userId };
