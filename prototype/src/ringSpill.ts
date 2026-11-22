@@ -37,7 +37,7 @@ const TAU = Math.PI * 2;
 /** Ring kind → the colour its light spills in: the disk's amber, a star ring's class light. */
 const SPILL_COLOR: Readonly<Record<string, string>> = { accretion_disk: '#ffb26b', ...RING_ART_COLORS };
 
-interface Spill {
+export interface Spill {
   readonly body: SpillNode;
   /** The border's radius in map units. */
   readonly border: number;
@@ -63,6 +63,11 @@ function spillOf(nodes: readonly SpillNode[], id: string, kind: string): Spill |
     known.set(id, spill);
   }
   return spill;
+}
+
+/** The body and ring border of a ring province (`ringLight.ts` measures its light by it). */
+export function ringBorderOf(geo: SpillGeometry, field: { readonly id: string; readonly kind: string }): Spill | null {
+  return spillOf(geo.nodes, field.id, field.kind);
 }
 
 /** A repeatable 0…1 per integer: the motes keep their places from frame to frame. */
