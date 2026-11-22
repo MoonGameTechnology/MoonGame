@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from './registrationTerms';
 import { createPinnedStores } from './rulesets/persistence';
 import { matchCreationAccess } from './matchCreationAccess';
 import { CorpMaterials } from './corpMaterials';
@@ -610,7 +611,7 @@ const server = createMultiplayerServer({
   seatLock: SEAT_LOCK, // REL-5: nick+ticket identity; `?player=` alone is refused when on
   httpRoutes: (app) => {
     app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({
-      enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
+      ...publicRegistrationTerms(), enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
     }));
     // The open-matches feed is PUBLIC and read-only — browsing joinable matches precedes
     // login and works with or without auth. Joining still needs a session (SE-1.x).

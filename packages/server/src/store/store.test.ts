@@ -439,6 +439,20 @@ function receiptStoreContract(name: string, make: () => ReceiptStore, uniq: (p: 
 /** SE-1.x — login+password accounts, run against BOTH adapters. */
 function userStoreContract(name: string, make: () => UserStore, uniq: (p: string) => string): void {
   describe(`UserStore — ${name}`, () => {
+    it('stores the exact registration receipt without assigning one to an older account', async () => {
+      const store = make();
+      const login = uniq('terms-owner');
+      const receipt = { revision: '1.0', sha256: 'a'.repeat(64), acceptedAt: '2026-11-22T00:00:00.000Z' };
+      const created = await store.createUser(login, 'hash', undefined, receipt);
+      expect(created.ok).toBe(true);
+      expect((await store.findUser(login))?.termsAcceptance).toEqual(receipt);
+      await store.createUser(login, 'other-hash', undefined, { ...receipt, revision: '2' });
+      expect((await store.findUser(login))?.termsAcceptance).toEqual(receipt);
+      const older = uniq('earlier');
+      await store.createUser(older, 'hash');
+      expect((await store.findUser(older))?.termsAcceptance).toBeUndefined();
+    });
+
     it('reserves permanent bot handles in any case even before the roster is seeded', async () => {
       const store = make();
       for (const login of SYSTEM_BOT_NICKNAMES) {

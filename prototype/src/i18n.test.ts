@@ -481,7 +481,7 @@ describe('локализация — ключи', () => {
     const hay = [
       ...srcFiles().map(read),
       ...catalogFiles().map(read),
-      read('prototype/build.mjs'),
+      read('prototype/build.mjs'), read('prototype/registrationDocuments.mjs'),
     ].join('\n');
     const quoted = new Set([
       ...[...hay.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]!),

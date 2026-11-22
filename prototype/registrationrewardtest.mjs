@@ -24,6 +24,7 @@ const env = {
   PORT: String(port),
   HOST: '127.0.0.1',
   PROD: '0',
+  PUBLIC_RELEASE: '1',
   AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
   ALLOWED_ORIGINS: base,
   AUTH_RATE_MAX: '200',
@@ -72,6 +73,13 @@ try {
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
       const errors = [];
+      const storeBuild = locale === 'ru' && action === 'accept';
+      const telemetryRequests = [];
+      if (storeBuild) {
+        await page.addInitScript(() => { globalThis.__BUILD__ = { channel: 'rustore', privacyUrl: 'privacy.html' }; });
+        await page.route(base + '/privacy.html', route => route.fulfill({ contentType: 'text/html', body: '<pre>Synthetic policy for the release drill</pre>' }));
+        page.on('request', request => { if (new URL(request.url()).pathname === '/telemetry') telemetryRequests.push(request.method()); });
+      }
       page.on('pageerror', (error) => errors.push(error.message));
       await page.addInitScript((lang) => localStorage.setItem('vd.locale', lang), locale);
       await withDiagnostics(page, `registration-reward-${locale}-${action}`, async () => {
@@ -83,6 +91,21 @@ try {
         await page.fill('#crnick', login);
         await page.fill('#crpass', password);
         await page.fill('#crpass2', password);
+        assert.equal(await page.isChecked('#cr-accept'), false);
+        await page.click('#crgo');
+        await page.waitForFunction(() => document.activeElement?.id === 'cr-accept');
+        for (const id of ['legal-terms', 'legal-rules']) {
+          await page.click(`#cregister a[href="#${id}"]`);
+          assert.match(await page.locator(`#${id}:modal`).innerText(), /jorjeksonmaikle@gmail\.com/);
+          await page.locator(`#${id} button`).click();
+        }
+        assert.equal(await page.isChecked('#cr-accept'), false);
+        if (storeBuild) {
+          await page.click('#cr-privacy');
+          await page.locator('dialog:modal').getByText('Synthetic policy for the release drill').waitFor();
+          await page.locator('dialog:modal button').click();
+        }
+        await page.check('#cr-accept');
         const registration = page.waitForResponse(
           (r) => r.url() === base + '/auth/register' && r.request().method() === 'POST',
         );
@@ -214,6 +237,10 @@ try {
         );
         assert.match(await medal.innerText(), /III/);
         assert.equal(await medal.isEnabled(), true, 'medal remains in the profile collection');
+        if (storeBuild) {
+          assert.equal(await page.evaluate(() => localStorage.getItem('void.telemetry.install')), null);
+          assert.deepEqual(telemetryRequests, []);
+        }
         assert.deepEqual(errors, []);
         results.push({
           locale,

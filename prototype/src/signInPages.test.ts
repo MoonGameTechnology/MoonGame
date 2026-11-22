@@ -9,6 +9,7 @@
  * карточки. Каждый тест — свежая загрузка модуля над своей «страницей», своим хранилищем и
  * своим сервером. В конце — стык с `main.ts`.
  */
+import edition from '../../packages/protocol/src/registrationTerms.json';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,7 @@ const HTTP = 'http://srv.test:8080';
 /** Поле или блок страницы: всё, что модуль у них трогает. */
 class Node {
   value = '';
+  checked = false;
   type = 'password';
   ariaLabel = '';
   ariaInvalid: string | null = null;
@@ -334,7 +336,7 @@ describe('REFM-218 — приветствие', () => {
 
   it('с аккаунтами вход идёт с паролем карточки, пароль стирается, игрок в хабе', async () => {
     const { env } = await bootAccounts();
-    freshAccount();
+    server['/auth/login'] = () => reply(200, { token: 'jwt-new' });
     el('cwnick').value = 'Orion';
     el('cwpass').value = 'secret-pass';
     enter('cwpass');
@@ -446,7 +448,7 @@ describe('REFM-218 — приветствие', () => {
 
   it('отложенный до входа заход в партию доигрывается вместо хаба', async () => {
     const { acc, env } = await bootAccounts();
-    freshAccount();
+    server['/auth/login'] = () => reply(200, { token: 'jwt-new' });
     acc.pendingJoinAfterAuth.remember('m-7', 'p2', 'azure', ['sc-1']);
     el('cwnick').value = 'Orion';
     el('cwpass').value = 'secret-pass';
@@ -470,9 +472,19 @@ describe('REFM-218 — регистрация', () => {
     const booted = await bootAccounts();
     click('cnew');
     await settle();
+    el('cr-accept').checked = true;
     el('crnick').value = ' Orion ';
     return booted;
   }
+
+  it('требует явного принятия при каждой новой попытке регистрации', async () => {
+    const { env } = await onRegister();
+    click('crback'); click('cnew'); await settle();
+    expect(el('cr-accept').checked).toBe(false);
+    el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
+    enter('crpass2'); await settle();
+    expect([focused, env.status.at(-1), posted('/auth/register')]).toEqual(['cr-accept', t('welcome.terms-required'), []]);
+  });
 
   it('беда формы называет своё поле и в сеть не идёт', async () => {
     const { env } = await onRegister();
@@ -649,7 +661,7 @@ describe('REFM-218 — регистрация', () => {
     expect(env.nickAtServer).toEqual(['Orion']);
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
-      password: 'orbit-secret-pass',
+      password: 'orbit-secret-pass', acceptedTerms: edition.sha256,
       email: 'me@mail.test',
     });
     expect([cell.get('void.nick'), el('crpass').value, el('crpass2').value]).toEqual([
@@ -669,7 +681,7 @@ describe('REFM-218 — регистрация', () => {
     await settle();
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
-      password: 'orbit-secret-pass',
+      password: 'orbit-secret-pass', acceptedTerms: edition.sha256,
     });
   });
 
