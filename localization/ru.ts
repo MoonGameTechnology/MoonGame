@@ -1210,6 +1210,7 @@ export const ru: Record<string, string> = {
   'spy.status.wait': 'Ожидает',
   'spy.status.work': 'На задании',
   'spy.task.cost': '⛁ {c}',
+  'spy.task.cost-micro': '⛁ {c} ▣ {m}',
   'spy.task.counter.desc': 'Охранять мир до отзыва: чужим шпионам +20% к раскрытию и +15% к гибели',
   'spy.task.counter.name': 'Контрразведка',
   'spy.task.delay.desc': 'Сдвинуть ближайший заказ мира на 6–12 ч',

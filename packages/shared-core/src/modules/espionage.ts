@@ -170,19 +170,36 @@ const SPY_OPS: ReadonlySet<string> = new Set<SpyOp>([
   'counter',
 ]);
 
-/** Base price of one mission by operation (SPY-12): guarding is cheap, attacking is
- *  dear, as in the genre (SWW3 counter-ops $250 a day against $4000 for sabotage). The
- *  `espionage.cost` hook may still bend it per match. */
+/** Base price of one mission by operation, credits (SPY-12): guarding is cheap, attacking is
+ *  dear, as in the genre (SWW3 counter-ops $250 a day against $4000 for sabotage). Owner
+ *  2026-11-21 (SPM-10): ten times the first prices, and a move costs what guarding does.
+ *  The `espionage.cost` hook may still bend the fee per match. */
 export const SPY_OP_COST: Readonly<Record<SpyOp, number>> = {
-  relocate: 0,
-  counter: 50,
-  recon: 150,
-  sabotage: 300,
-  delay: 300,
-  disrupt: 300,
-  theft: 300,
-  research: 400,
+  relocate: 500,
+  counter: 500,
+  recon: 1500,
+  sabotage: 3000,
+  delay: 3000,
+  disrupt: 3000,
+  theft: 3000,
+  research: 4000,
 };
+/** Microelectronics the hard operations — the attacking ones — take on top of credits
+ *  (owner 2026-11-21, SPM-10; amounts chosen 2026-11-22). Recon, guarding and a move take none. */
+export const SPY_OP_MICRO: Readonly<Partial<Record<SpyOp, number>>> = {
+  sabotage: 40,
+  delay: 40,
+  disrupt: 40,
+  theft: 40,
+  research: 80,
+};
+/** The base fee of one `op` mission, before the `espionage.cost` pipeline. */
+export function spyOpFee(op: SpyOp): Record<string, number> {
+  const micro = SPY_OP_MICRO[op];
+  return micro
+    ? { credits: SPY_OP_COST[op], microelectronics: micro }
+    : { credits: SPY_OP_COST[op] };
+}
 /** Base success chance — the `espionage.chance` pipeline may bend it; the result
  *  is clamped so no stack of modifiers makes spying a certainty or an impossibility. */
 export const BASE_CHANCE = 0.6;
@@ -512,22 +529,16 @@ function orderSpy(action: Action, h: HandlerContext): void {
   if (spy === null || ms === null) return h.reject('E_NO_ROUTE');
   if (crowded(h, owner, op, planetId, spy)) return h.reject('E_BAD_TARGET');
 
-  if (op !== 'relocate') {
-    const fee = h.hook<Record<string, number>>(
-      'espionage.cost',
-      { credits: SPY_OP_COST[op] },
-      {
-        playerId: owner,
-        target,
-        kind: op,
-        spyId: spy.id,
-      },
-    );
-    if (!canAfford(actor.resources, fee)) return h.reject('E_INSUFFICIENT');
-    // Paid up front (owner's resolution 2026-11-10): what changes on the way is the
-    // spy's problem, and a failure burns the fee too — spying is a gamble.
-    payCost(actor.resources, fee);
-  }
+  const fee = h.hook<Record<string, number>>('espionage.cost', spyOpFee(op), {
+    playerId: owner,
+    target,
+    kind: op,
+    spyId: spy.id,
+  });
+  if (!canAfford(actor.resources, fee)) return h.reject('E_INSUFFICIENT');
+  // Paid up front (owner's resolution 2026-11-10): what changes on the way is the
+  // spy's problem, and a failure burns the fee too — spying is a gamble.
+  payCost(actor.resources, fee);
 
   const from = spy.location;
   spy.mission = nextMission(h.state, owner);
@@ -576,7 +587,7 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '2.4.0',
+  version: '2.5.0',
   setup(api) {
     registerEspionageEconomy(api);
 

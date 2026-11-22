@@ -52,7 +52,7 @@ function probe() {
 }
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 5000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 50_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x = 0): Planet {
   return {

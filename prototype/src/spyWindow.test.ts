@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasKey, t } from '../../localization/runtime';
-import type { Action, GameState } from '../../packages/shared-core/src/index';
+import { SPY_OP_COST, SPY_OP_MICRO, type Action, type GameState } from '../../packages/shared-core/src/index';
 import { SPY_CALLSIGNS, type SpyRecordView } from '../../decisions/spyRoster';
 import { SPY_TASKS } from '../../decisions/spyTasks';
 import { newGame, START_CANDIDATES } from './game';
@@ -233,6 +233,24 @@ describe('окно «Шпионаж»', () => {
     expect(key('Digit5')).toBe(true);
     expect(win.spyPicking()).toBe(true);
     expect(el('spypick').innerHTML).toContain(t(`spy.task.${SPY_TASKS[4]}.name`));
+  });
+
+  it('SPM-10: у сложного задания цена в кредитах и микроэлектронике, у тихого — только кредиты', async () => {
+    const { win, enemy } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    el('rail-spy').click();
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    const card = (task: string) => el('spywin').innerHTML.split(`data-spy-task="${task}"`)[1]!.split('</button>')[0]!;
+    expect(card('theft')).toContain(`<span>${SPY_OP_COST.theft}</span>`);
+    expect(card('theft')).toContain(`class="sp-me"`);
+    expect(card('theft')).toContain(`<span>${SPY_OP_MICRO.theft}</span>`);
+    expect(card('recon')).toContain(`<span>${SPY_OP_COST.recon}</span>`);
+    expect(card('recon')).not.toContain('sp-me');
+    expect(card('relocate')).toContain(`<span>${SPY_OP_COST.relocate}</span>`); // переезд больше не бесплатный
+    tap('spywin', { '[data-spy-task]': { spyTask: 'theft' } });
+    win.spyPickTap(enemy);
+    expect(el('spywin').innerHTML).toContain(
+      t('spy.task.cost-micro', { c: SPY_OP_COST.theft, m: SPY_OP_MICRO.theft! }),
+    );
   });
 
   it('ПК: цифра погашенного задания на выбранном мире ничего не делает', async () => {

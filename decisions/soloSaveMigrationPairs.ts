@@ -493,6 +493,10 @@ export const SPY_WAY_SOLO_MIGRATION = after(CAPITAL_SHARE_SOLO_MIGRATION, { toRu
 /** `station` 1.5.0: a fork fortress obeys its province kind — none in a province with a planet. */
 export const FORK_PLANET_SOLO_MIGRATION = after(SPY_WAY_SOLO_MIGRATION, { toRules: '0d65479baac99c' });
 
+/** `espionage` 2.5.0 (SPM-10): missions cost ten times the first prices, a move costs 500, and the
+ *  attacking operations take microelectronics too. Prices only — a saved spy flies on unchanged. */
+export const SPY_FEE_TENFOLD_SOLO_MIGRATION = after(FORK_PLANET_SOLO_MIGRATION, { toRules: '1f71774d03d3dd' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -541,4 +545,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CAPITAL_SHARE_SOLO_MIGRATION,
   SPY_WAY_SOLO_MIGRATION,
   FORK_PLANET_SOLO_MIGRATION,
+  SPY_FEE_TENFOLD_SOLO_MIGRATION,
 ];

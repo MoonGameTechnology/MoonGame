@@ -22,6 +22,8 @@ import type { StepOut } from './protoKernel';
 function funded(): GameState {
   const s = newGame();
   s.players['p1']!.resources.credits = 100_000;
+  // SPM-10: the attacking operations take microelectronics on top of credits
+  s.players['p1']!.resources.microelectronics = 1000;
   return s;
 }
 

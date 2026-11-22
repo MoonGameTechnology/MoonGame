@@ -36,7 +36,13 @@ const sure = pin('sure', 'espionage.chance', 1);
 const unseen = pin('unseen', 'espionage.detect', 0);
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 5000 } };
+  return {
+    id,
+    name: id,
+    faction: '',
+    status: 'active',
+    resources: { credits: 50_000, microelectronics: 1000 },
+  };
 }
 function planet(id: string, owner: string | null, x: number, links: string[]): Planet {
   return {
@@ -156,7 +162,7 @@ describe('SPY-23 — to the world, the deed, and home', () => {
   it('flies there, works 12 h after arrival, then flies back to the capital and rests', () => {
     const k = kernel(sure, unseen);
     const sent = ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0)));
-    expect(sent.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.theft); // paid up front
+    expect(sent.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.theft); // paid up front
     expect(spy1(sent.state)).toEqual({
       id: 1,
       gen: 1,
@@ -237,13 +243,17 @@ describe('SPY-23 — to the world, the deed, and home', () => {
       planetId: 'E',
       kind: 'theft',
     });
-    expect(there.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.theft);
+    expect(there.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.theft);
   });
 
-  it('relocate is free, waits on arrival, and the next order sets out from there', () => {
+  it('relocate costs its fee, waits on arrival, and the next order sets out from there', () => {
     const k = kernel(sure, unseen);
     const moved = ok(k.applyAction(baseState(), order('N', 'relocate'), ctx(0)));
-    expect(moved.state.players.p1!.resources.credits).toBe(5000);
+    // SPM-10 (owner 2026-11-21): a move is no longer free — credits only, no microelectronics
+    expect(moved.state.players.p1!.resources).toMatchObject({
+      credits: 50_000 - SPY_OP_COST.relocate,
+      microelectronics: 1000,
+    });
     const there = advance(k, moved.state, H_N);
     expect(spy1(there.state)).toMatchObject({ state: 'wait', location: 'N' });
     expect(ofType(there.events, 'espionage.arrived')[0]!.payload).toEqual({

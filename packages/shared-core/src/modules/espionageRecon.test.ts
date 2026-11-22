@@ -39,7 +39,7 @@ const neverKill = pin('never-kill', 'espionage.kill', () => 0);
 const alwaysKill = pin('always-kill', 'espionage.kill', () => 1);
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 10_000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 100_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x: number): Planet {
   return {
