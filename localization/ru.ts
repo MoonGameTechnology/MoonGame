@@ -616,6 +616,7 @@ export const ru: Record<string, string> = {
   'startup.failed.title': 'Не удалось запустить игру',
   'startup.failed.body': 'Попробуйте ещё раз. Если ошибка повторяется, пришлите код ниже разработчику.',
   'startup.retry': 'Повторить запуск',
+  'startup.server.use-default': 'Подключиться к основному серверу',
   'startup.server.connecting': 'Подключаемся к серверу…',
   'startup.server.unavailable': 'Сервер недоступен',
   'startup.server.retrying': 'Игра откроется автоматически, когда связь восстановится.',

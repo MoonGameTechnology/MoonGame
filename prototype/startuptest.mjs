@@ -202,6 +202,40 @@ try {
   } finally {
     await offline.close();
   }
+  // An obsolete saved server must not trap returning players. Switching back
+  // is explicit and retains the original launch URL and the player's settings.
+  const saved = await browser.newContext({ reducedMotion: 'reduce', locale: 'ru' });
+  try {
+    await saved.addInitScript(() => {
+      window.__BUILD__ = { server: location.origin };
+      localStorage.setItem('void.server', 'wss://old.example.invalid');
+      localStorage.setItem('void.nick', 'Orion');
+    });
+    const page = await saved.newPage();
+    let oldProbes = 0;
+    let primaryProbes = 0;
+    const requestUrl = 'http://127.0.0.1:' + server.address().port + '/player';
+    await page.route('**/ready', (route) => {
+      if (new URL(route.request().url()).hostname === 'old.example.invalid') {
+        oldProbes++;
+        return route.abort('connectionrefused');
+      }
+      primaryProbes++;
+      return route.fulfill({ json: { ready: true } });
+    });
+    await page.goto(requestUrl);
+    await page.locator('#server-wait button').waitFor({ state: 'visible' });
+    assert.equal(primaryProbes, 0);
+    await page.locator('#server-wait button').click();
+    await page.locator('#cnew').waitFor({ state: 'visible' });
+    assert(oldProbes > 0);
+    assert.equal(primaryProbes, 1);
+    assert.equal(page.url(), requestUrl);
+    assert.equal(await page.locator('#csrv').inputValue(), requestUrl.replace('http:', 'ws:').replace('/player', ''));
+    assert.equal(await page.evaluate(() => localStorage.getItem('void.nick')), 'Orion');
+  } finally {
+    await saved.close();
+  }
   assert.deepEqual(failures, []);
   console.log(
     'PASS startup: fresh/remembered entry, match, duplicate resize, rotation, return; alpha + player',

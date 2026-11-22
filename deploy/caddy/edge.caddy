@@ -74,6 +74,7 @@ handle_errors 502 503 504 {
         }
         root * /usr/share/moongame
         rewrite * /server-wait.html
+        templates
         file_server
     }
     handle {

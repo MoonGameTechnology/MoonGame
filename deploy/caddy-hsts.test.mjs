@@ -5,7 +5,21 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { LOCALE_SOURCES } from '../localization/bundles';
 import { withEdgeLogging } from './security/edge-logging.mjs';
+
+// The Caddy image builds from deploy/caddy alone. Regenerate its tiny catalogue
+// from the game's translations with: pnpm exec vitest run deploy/caddy-hsts.test.mjs -u
+it('ships the game translations for every edge waiting page', async () => {
+  const copy = Object.fromEntries(Object.entries(LOCALE_SOURCES).map(([lang, messages]) => [lang, {
+    'startup.server.unavailable': messages['startup.server.unavailable'],
+    'startup.server.retrying': messages['startup.server.retrying'],
+  }]));
+  await expect(JSON.stringify(copy, null, 2) + '\n').toMatchFileSnapshot(
+    fileURLToPath(new URL('./caddy/server-wait.json', import.meta.url)),
+  );
+});
 
 it.skipIf(!process.env.CADDY_BIN)('replaces upstream HSTS with one proxy policy, including proxy-generated responses', async () => {
   let available = true;
@@ -24,7 +38,9 @@ it.skipIf(!process.env.CADDY_BIN)('replaces upstream HSTS with one proxy policy,
   const dir = mkdtempSync(join(tmpdir(), 'caddy-hsts-'));
   const file = join(dir, 'Caddyfile');
   const source = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
-  writeFileSync(join(dir, 'server-wait.html'), readFileSync(new URL('./caddy/server-wait.html', import.meta.url)));
+  for (const asset of ['server-wait.html', 'server-wait.json']) {
+    writeFileSync(join(dir, asset), readFileSync(new URL('./caddy/' + asset, import.meta.url)));
+  }
   writeFileSync(file, withEdgeLogging(source
     .replace('reverse_proxy server:8788', `reverse_proxy 127.0.0.1:${upstream.address().port}`)
     .replace('log default {', 'admin off\n\tlog default {'), join(dir, 'access.log')).replace('/usr/share/moongame', dir));
@@ -52,6 +68,13 @@ it.skipIf(!process.env.CADDY_BIN)('replaces upstream HSTS with one proxy policy,
     expect(wait.status).toBe(503);
     expect(wait.headers.get('cache-control')).toBe('no-store');
     expect(await wait.text()).toContain('<meta http-equiv="refresh" content="10">');
+    for (const [lang, messages] of Object.entries(LOCALE_SOURCES)) {
+      const translated = await fetch(base + '/', { headers: { accept: 'text/html', 'accept-language': lang + '-XX,en;q=0.8' } });
+      const document = await translated.text();
+      expect(translated.status).toBe(503);
+      expect(document).toContain('<html lang="' + lang + '">');
+      expect(document).toContain(messages['startup.server.unavailable']);
+    }
     expect(await (await fetch(base + '/ready', html)).text()).toBe('ok');
     expect(await (await fetch(base + '/auth/status', html)).text()).toBe('ok');
     available = true;

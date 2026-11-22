@@ -1,5 +1,9 @@
+{{- $copy := include "server-wait.json" | fromJson -}}
+{{- $lang := lower (regexFind "(?i)^[a-z]+" (.Req.Header.Get "Accept-Language")) -}}
+{{- if not (hasKey $copy $lang) }}{{ $lang = "ru" }}{{ end -}}
+{{- $messages := get $copy $lang -}}
 <!doctype html>
-<html lang="ru">
+<html lang="{{ $lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,14 +15,12 @@
     main { max-width: 28rem; padding: 1.5rem; text-align: center; }
     h1 { margin: 0; font-size: 1.4rem; }
     p { margin: .7rem 0 0; }
-    [lang=en] { color: #a5bdc5; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Сервер недоступен</h1>
-    <p>Игра откроется автоматически, когда связь восстановится.</p>
-    <p lang="en">Server unavailable. The game will open automatically when the connection is restored.</p>
+    <h1>{{ index $messages "startup.server.unavailable" | html }}</h1>
+    <p>{{ index $messages "startup.server.retrying" | html }}</p>
   </main>
 </body>
 </html>

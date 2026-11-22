@@ -441,6 +441,7 @@ export const de: Record<string, string> = {
   'startup.failed.title': 'Spiel konnte nicht gestartet werden',
   'startup.failed.body': 'Versuchen Sie es erneut. Sollte der Fehler weiterhin auftreten, senden Sie den unten stehenden Code an den Entwickler.',
   'startup.retry': 'Erneut versuchen',
+  'startup.server.use-default': 'Standardserver verwenden',
   'startup.server.connecting': 'Verbindung zum Server wird hergestellt…',
   'startup.server.unavailable': 'Server nicht erreichbar',
   'startup.server.retrying': 'Das Spiel öffnet sich automatisch, sobald die Verbindung wiederhergestellt ist.',
