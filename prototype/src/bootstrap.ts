@@ -28,6 +28,7 @@ import { appLoadedProps } from '../../decisions/sessionAnalytics';
 import { anyToken } from '../../decisions/sessionStore';
 import { DEV_NOTICE_KEY, devNoticeAckValue, needsDevNotice } from '../../decisions/devNotice';
 import { readRaw, writeRaw } from './prefs';
+import { showStartupSplash } from './startupSplash';
 
 /** Сборка игрока (esbuild define). Дев-сборке нужна симуляция рекламы и покупок. */
 declare const __PLAYER_BUILD__: boolean;
@@ -58,6 +59,8 @@ document.body.classList.add('app-starting');
 document.addEventListener('submit', (e) => e.preventDefault());
 if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
 
+let splashFinished = Promise.resolve();
+
 /**
  * BOOT-1 — первый кадр сразу в новом виде (заказ владельца: «убрать вспышку старого
  * интерфейса при заходе на сайт»).
@@ -76,6 +79,7 @@ function revealBoot(): void {
   document.body.classList.toggle('holo-ui', holo);
   document.body.classList.remove('app-booting');
   offerDevNotice();
+  splashFinished = showStartupSplash();
 }
 
 /**
@@ -234,6 +238,7 @@ loaderReady()
     ]),
   )
   .then(() => import('./main'))
+  .then(() => splashFinished)
   .then(
     () => {
       document.body.classList.remove('app-starting');
@@ -263,6 +268,7 @@ loaderReady()
       // быть виден, покров его не прячет.
       document.body.classList.remove('app-booting');
       document.body.classList.add('app-startup-failed');
+      (document.getElementById('startup-splash') as HTMLDialogElement | null)?.close?.();
       // Модальное окно «в разработке» лежит в верхнем слое и делает фон инертным —
       // экран ошибки и его «Повторить» под ним были бы недоступны.
       (document.getElementById('dev-notice') as HTMLDialogElement | null)?.close?.();
