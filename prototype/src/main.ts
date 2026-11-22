@@ -425,7 +425,9 @@ import { tickScoutNews } from './scoutNews';
 import {
   PLAY_BASE,
   applyTimeSpeed,
+  closeControlList,
   closeSwarmDossier,
+  controlListOpen,
   forgetStatusLine,
   initTopBar,
   renderSpeedbar,
@@ -3202,6 +3204,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'phone-speed', isOpen: () => phoneSpeed.isOpen(), close: () => phoneSpeed.close() }, // z41
   // Панель задач забега: открыта чипом «Задачи», закрывается и Escape/Back (см. EXTRA_LAYERS).
   { id: 'missions', isOpen: () => missionPanel.isOpen(), close: () => missionPanel.toggle(false) }, // z44
+  { id: 'control-list', isOpen: controlListOpen, close: closeControlList }, // z44, список «⊙ Планеты»
   { id: 'side', isOpen: hasSelection, close: () => {
     if (mobileHud.expanded()) mobileHud.collapse();
     else clearSelection();

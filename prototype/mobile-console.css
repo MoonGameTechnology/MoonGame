@@ -921,10 +921,10 @@ body.mobile-ui
 body.mobile-ui #toasts {
   top: calc(var(--tbh) + 56px + env(safe-area-inset-top));
 }
-body.mobile-ui #missionpanel {
+body.mobile-ui :is(#missionpanel, #controlpanel) {
   top: calc(var(--tbh) + 52px + env(safe-area-inset-top));
 }
-body.mobile-ui #missionpanel .mp-close {
+body.mobile-ui :is(#missionpanel, #controlpanel) .mp-close {
   min-width: 44px;
   min-height: 44px;
 }

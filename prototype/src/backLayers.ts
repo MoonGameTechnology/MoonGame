@@ -73,6 +73,7 @@ export type LayerVerdict =
 // `missions` — панель задач забега (`#missionpanel`): раскрытость у неё атрибут `hidden`, а не
 // класс, и опись CSS её не видит. Без ветки в лестнице Escape её не закрывал (нашёл прогон
 // «потыкать все кнопки», 2026-09-25).
+// `control-list` — список планет чипа «⊙ Планеты N/M» (`#controlpanel`): тот же атрибут `hidden`.
 // `phone-more` — лист «Ещё» нижней панели телефона (`#phone-more`, UIX-3.1): узел создаёт
 // `phoneNav.ts`, открытость — атрибут `hidden`, стили — в `mobile-console.css`, вне описи.
 // `phone-speed` — раскрытый ряд скорости телефона (UIX-3.2): узел — полоса скорости, которая
@@ -89,6 +90,7 @@ export const EXTRA_LAYERS: readonly string[] = [
   'rail',
   'mobile-picker',
   'missions',
+  'control-list',
   'phone-more',
   'phone-speed',
 ];
