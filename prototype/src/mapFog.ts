@@ -16,6 +16,7 @@
  * миров (они считаются в кэше кадра) живут в `main.ts`; модуль получает их хуками
  * {@link initMapFog} — импорт оттуда был бы циклом.
  */
+import { trackingFleet } from '../../packages/shared-core/src/state/spyKnowledge';
 import {
   engagementOf,
   fleetNodeAt,
@@ -287,7 +288,7 @@ export function fleetSeen(f: Fleet): boolean {
 export function fleetKnown(f: Fleet): boolean {
   return fleetIdentified({
     net: game.net(),
-    spied: false,
+    spied: trackingFleet(game.world(), game.me(), f.id),
     local: () => fleetSeenHere(f),
   });
 }

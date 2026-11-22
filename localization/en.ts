@@ -4,6 +4,11 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in prototype/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  'spy.block.station': 'Station the spy at the target first',
+  'spy.carrier.destination': 'Destination',
+  'spy.carrier.observe': 'Report the position and composition of this fleet after 12 hours, until recalled.',
+  'spy.carrier.exit': 'Waiting to leave the fleet at its next port',
+  'spy.carrier.name': 'Fleet {id}',
   'controls.key-aviation.does': 'Aviation list',
   'controls.key-aviation.keys': 'A',
   'controls.key-pinned.does': 'Pinned fleet: select and show',
@@ -1219,8 +1224,8 @@ export const en: Record<string, string> = {
   'spy.task.hours': '{n} h of work',
   'spy.task.recon.desc': 'Reveal the world’s buildings, troops and fleets; a layer deeper every 12 h',
   'spy.task.recon.name': 'Reconnaissance',
-  'spy.task.relocate.desc': 'Fly to the world and wait there for the next assignment',
-  'spy.task.relocate.name': 'Relocate',
+  'spy.task.relocate.desc': 'Land on a world or board an identified fleet. Choose an operation after arrival.',
+  'spy.task.relocate.name': 'Infiltrate',
   'spy.task.research.desc': 'Steal one of the owner’s technologies you lack',
   'spy.task.research.name': 'Steal technology',
   'spy.task.sabotage.desc': 'Damage 3–5 of the world’s buildings by 10–20% of their hull',
@@ -1235,7 +1240,7 @@ export const en: Record<string, string> = {
   'spy.task.kind.hot': 'aggressive',
   'spy.task.kind.quiet': 'quiet',
   'spy.task.recon.short': 'Recon',
-  'spy.task.relocate.short': 'Relocate',
+  'spy.task.relocate.short': 'Infiltrate',
   'spy.task.research.short': 'Steal tech',
   'spy.task.sabotage.short': 'Sabotage',
   'spy.task.theft.short': 'Steal resources',

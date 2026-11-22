@@ -250,6 +250,15 @@ describe('REFM-231 — вопросы к туману', () => {
     expect(fog.fleetKnown(foe)).toBe(true);
   });
 
+  it('в соло бортовой пост открывает только свой флот', async () => {
+    const foe = fleet('f2', 'p2', 'E');
+    const { fog, env } = await boot(base((st) => (st.fleets = { f2: foe })));
+    fog.refreshVision();
+    env.world.spies = { p1: [{ id: 1, gen: 1, state: 'work', location: 'E', fleetId: 'f2', op: 'recon', posted: true }] };
+    expect(fog.fleetKnown(foe)).toBe(true);
+    expect(fog.fleetKnown({ ...foe, id: 'f3' })).toBe(false);
+  });
+
   it('бой виден по опознанному узлу или когда в нём дерусь я', async () => {
     const sides = (owner: string) => [
       { ref: { kind: 'fleet', fleetId: 'x' }, owner, role: 'attacker' },

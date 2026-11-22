@@ -45,7 +45,7 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'technology.queue': { technology: 'propulsion_1' },
   'technology.dequeue': { technology: 'propulsion_1' },
   'technology.queue.move': { technology: 'propulsion_1', to: 0 },
-  'espionage.spy': { planetId: 'home_p2', op: 'recon' },
+  'espionage.spy': { planetId: 'home_p2', op: 'relocate' },
   'espionage.recall': { planetId: 'home_p1' },
   'espionage.cancel': { spyId: 1 },
   'espionage.defector.accept': { offerId: 1 },

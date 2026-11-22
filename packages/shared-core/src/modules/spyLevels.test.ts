@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { espionageModule, MISSION_HOURS } from './espionage';
@@ -91,7 +92,7 @@ function play(
   let st = s;
   const events: DomainEvent[] = [];
   for (const a of actions) {
-    const r = k.applyAction(st, a, ctx(at));
+    const r = applyWithStationedAgent(k, st, a, ctx(at));
     if (!r.ok) throw new Error(`${a.type}: ${r.code}`);
     st = r.state;
     events.push(...r.events);
@@ -252,7 +253,7 @@ describe('spy level bonuses', () => {
     // Without `instantSpies`, so the journey asks the real speed pipeline.
     const speed = probe('espionage.speed');
     const k = createKernel([diplomacyModule, espionageModule, spyLevelsModule, speed.mod]);
-    const r = k.applyAction(seasoned(1), spy('p1', 'B', 'theft'), ctx(END));
+    const r = k.applyAction(seasoned(1), spy('p1', 'B', 'relocate'), ctx(END));
     if (!r.ok) throw new Error(r.code);
     expect(speed.seen[0]).toBeCloseTo(1.1);
   });

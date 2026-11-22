@@ -34,7 +34,10 @@ function worldOf(s: GameState, owner: string): string {
 
 /** Send one recon mission and let it resolve (SPY-23: the way there, 12h of work + slack). */
 function mission(s: GameState, planetId: string): StepOut {
-  const sent = order(s, spyOn('p1', planetId, 'recon'), s.time);
+  const move = order(s, spyOn('p1', planetId, 'relocate', 1), s.time);
+  expect(move.error).toBeUndefined();
+  const landed = advance(move.state, move.state.spies!.p1![0]!.arrivesAt!).state;
+  const sent = order(landed, spyOn('p1', planetId, 'recon', 1), landed.time);
   expect(sent.error).toBeUndefined();
   const newest = sent.state.spies!['p1']!.reduce((a, b) =>
     (b.mission ?? 0) > (a.mission ?? 0) ? b : a,
@@ -115,6 +118,8 @@ describe('espionage in the prototype kernel (SPY-8 playable)', () => {
     // SPY-24: deeds go only to a world the player knows — as if reconnoitred before.
     st = { ...st, scouted: { p1: { [target]: { owner: 'p2', at: st.time } } } };
     // SPY-13: one recon agent per world — the network goes on three different operations.
+    for (const id of [1, 2, 3]) st = order(st, spyOn('p1', target, 'relocate', id), st.time).state;
+    st = advance(st, st.spies!.p1![0]!.arrivesAt!).state;
     for (const op of ['recon', 'sabotage', 'theft'] as const) {
       const out = order(st, spyOn('p1', target, op), st.time);
       expect(out.error).toBeUndefined();

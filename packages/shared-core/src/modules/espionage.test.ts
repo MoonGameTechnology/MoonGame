@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createKernel } from '../kernel/kernel';
@@ -112,7 +113,7 @@ function mission(
   d: GameData = data,
 ): { state: GameState; events: GameEvent[] } {
   const k = createKernel([espionageModule, instantSpies, ...modules]);
-  const sent = okApply(k.applyAction(s, spy('p1', payload), ctx(at, d)));
+  const sent = okApply(applyWithStationedAgent(k, s, spy('p1', payload), ctx(at, d)));
   const done = k.advanceTo(sent.state, ctx(at + END, d));
   if (!done.ok) throw new Error(done.code);
   return { state: done.state, events: done.events };
@@ -123,7 +124,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
   const kernel = createKernel([espionageModule, instantSpies, sureShot]);
 
   it('pays the fee, takes an agent and resolves nothing until the mission ends', () => {
-    const r = okApply(kernel.applyAction(baseState(), spy('p1', recon()), ctx(0)));
+    const r = okApply(applyWithStationedAgent(kernel, baseState(), spy('p1', recon()), ctx(0)));
     expect(r.state.players.p1?.resources.credits).toBe(3500); // 5000 − 1500 base fee
     expect(r.state.spies?.p1?.[0]).toEqual({
       id: 1,
@@ -194,7 +195,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
 
   it('the mission resolves against whoever owns the world at its end', () => {
     const k = createKernel([espionageModule, instantSpies, dudShot, alwaysDetect, neverKill]);
-    const sent = okApply(k.applyAction(baseState(), spy('p1', recon()), ctx(0)));
+    const sent = okApply(applyWithStationedAgent(k, baseState(), spy('p1', recon()), ctx(0)));
     sent.state.planets.B!.owner = 'p3'; // the world changed hands mid-mission
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
@@ -203,7 +204,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
 
   it('a world the spy took (or that fell empty) aborts the mission: no rolls, the spy waits there', () => {
     const k = createKernel([espionageModule, instantSpies, sureShot]);
-    const sent = okApply(k.applyAction(baseState(), spy('p1', recon()), ctx(0)));
+    const sent = okApply(applyWithStationedAgent(k, baseState(), spy('p1', recon()), ctx(0)));
     sent.state.planets.B!.owner = 'p1';
     const rngBefore = sent.state.rng;
     const done = k.advanceTo(sent.state, ctx(END));
@@ -229,7 +230,7 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
     ['unknown world', { planetId: 'ghost', op: 'recon' }, 'E_NO_PLANET'],
     ['own world', { planetId: 'H', op: 'recon' }, 'E_BAD_TARGET'],
   ])('fail-secure: %s → %s', (_n, payload, code) => {
-    expect(errCode(kernel.applyAction(baseState(), spy('p1', payload), ctx(0)))).toBe(code);
+    expect(errCode(applyWithStationedAgent(kernel, baseState(), spy('p1', payload), ctx(0)))).toBe(code);
   });
 
   it('fail-secure: an unclaimed world has nobody to steal from (E_BAD_TARGET) — recon still goes (SPY-24)', () => {
@@ -237,14 +238,14 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
     s.planets.B!.owner = null;
     s.scouted = scoutedAll(s);
     const theft = { planetId: 'B', op: 'theft' };
-    expect(errCode(kernel.applyAction(s, spy('p1', theft), ctx(0)))).toBe('E_BAD_TARGET');
-    expect(kernel.applyAction(s, spy('p1', recon()), ctx(0)).ok).toBe(true);
+    expect(errCode(applyWithStationedAgent(kernel, s, spy('p1', theft), ctx(0)))).toBe('E_BAD_TARGET');
+    expect(applyWithStationedAgent(kernel, s, spy('p1', recon()), ctx(0)).ok).toBe(true);
   });
 
   it('rejects a mission the actor cannot pay for', () => {
     const s = baseState();
     s.players.p1!.resources.credits = 10;
-    expect(errCode(kernel.applyAction(s, spy('p1', recon()), ctx(0)))).toBe('E_INSUFFICIENT');
+    expect(errCode(applyWithStationedAgent(kernel, s, spy('p1', recon()), ctx(0)))).toBe('E_INSUFFICIENT');
   });
 
   // Status guards, mirroring the BF-32 block in diplomacy.test.ts: a DEFEATED
@@ -252,15 +253,15 @@ describe('espionage — sending an agent to a world (SPY-8)', () => {
   it('fail-secure: a defeated actor cannot spy (E_FORBIDDEN)', () => {
     const s = baseState();
     s.players.p1!.status = 'defeated';
-    expect(errCode(kernel.applyAction(s, spy('p1', recon()), ctx(0)))).toBe('E_FORBIDDEN');
+    expect(errCode(applyWithStationedAgent(kernel, s, spy('p1', recon()), ctx(0)))).toBe('E_FORBIDDEN');
   });
 
   it('fail-secure: a defeated owner is no target (E_NO_PLAYER) — recon still goes (SPY-24)', () => {
     const s = baseState();
     s.players.p2!.status = 'defeated';
     const theft = { planetId: 'B', op: 'theft' };
-    expect(errCode(kernel.applyAction(s, spy('p1', theft), ctx(0)))).toBe('E_NO_PLAYER');
-    expect(kernel.applyAction(s, spy('p1', recon()), ctx(0)).ok).toBe(true);
+    expect(errCode(applyWithStationedAgent(kernel, s, spy('p1', theft), ctx(0)))).toBe('E_NO_PLAYER');
+    expect(applyWithStationedAgent(kernel, s, spy('p1', recon()), ctx(0)).ok).toBe(true);
   });
 
   it('keeps at most 8 grants per beneficiary (oldest evicted)', () => {
@@ -482,20 +483,20 @@ describe('espionage — the agent network (SPY-6)', () => {
     let s = rich();
     // one recon agent per world (SPY-13): the third agent goes on a theft
     for (const payload of [recon('B'), recon('C'), { planetId: 'B', op: 'theft' }])
-      s = okApply(k.applyAction(s, spy('p1', payload), ctx(0))).state;
+      s = okApply(applyWithStationedAgent(k, s, spy('p1', payload), ctx(0))).state;
     expect(s.players.p1?.resources.credits).toBe(100_000 - 2 * 1500 - 3000);
     expect(s.spies?.p1?.map((a) => [a.id, a.mission, a.location])).toEqual([
       [1, 1, 'B'],
       [2, 2, 'C'],
       [3, 3, 'B'],
     ]);
-    expect(errCode(k.applyAction(s, spy('p1', { planetId: 'B', op: 'sabotage' }), ctx(0)))).toBe(
+    expect(errCode(applyWithStationedAgent(k, s, spy('p1', { planetId: 'B', op: 'sabotage' }), ctx(0)))).toBe(
       'E_NO_AGENT',
     );
     // a spy back home after its mission frees a slot again
     const later = k.advanceTo(s, ctx(END));
     if (!later.ok) throw new Error(later.code);
-    okApply(k.applyAction(later.state, spy('p1', recon()), ctx(END)));
+    okApply(applyWithStationedAgent(k, later.state, spy('p1', recon()), ctx(END)));
   });
 
   it('anti-leak: a rival never sees the spy network', () => {

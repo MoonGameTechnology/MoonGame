@@ -123,6 +123,7 @@ async function boot(over: Record<string, unknown> = {}) {
     kinds: {} as Record<string, string>,
     types: {} as Record<string, SectorType>,
     hidden: false,
+    inSight: true,
     pc: true,
     merge: null as { from: string } | null,
     memory: {} as Record<string, Snapshot>,
@@ -146,7 +147,7 @@ async function boot(over: Record<string, unknown> = {}) {
     memory: { get: (id: string) => env.memory[id] },
     surveyed: (id: string) => env.surveyed[id],
     myIntel: () => env.intel,
-    known: () => true,
+    known: () => env.inSight,
   }));
   vi.doMock('./stewardScreen', () => ({ stewardTechDone: () => env.stewardTech }));
   // Палитра держит свою связь с игрой и стойки; карточке нужен только цвет стороны.
@@ -349,6 +350,13 @@ describe('действия мира', () => {
     const { env, card } = await boot();
     env.intel = [{ kind: 'planet', target: 'N', until: env.s.time + 3 * HOUR }];
     expect(card('N')).toContain(t('side.world.spy-window'));
+  });
+
+  it('скрытый владелец не меняет показ шансов', async () => {
+    const { m, env } = await boot({ inSight: false });
+    expect(m.spyOddsFor('N', 'recon')).toBeNull();
+    env.s.planets.N!.owner = null;
+    expect(m.spyOddsFor('N', 'recon')).toBeNull();
   });
 
   it('шанс операции считается по известному: на чужом мире база ядра, на своём — нет', async () => {

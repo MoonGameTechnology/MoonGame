@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { instantSpies, spyMap } from '../testkit/spies';
@@ -109,7 +110,7 @@ function run(op: string, pins: GameModule[], s: GameState = baseState()) {
     instantSpies,
     ...pins,
   ]);
-  const sent = k.applyAction(s, spy(op), ctx(0));
+  const sent = applyWithStationedAgent(k, s, spy(op), ctx(0));
   if (!sent.ok) throw new Error(sent.code);
   const done = k.advanceTo(sent.state, ctx(END));
   if (!done.ok) throw new Error(done.code);
@@ -143,7 +144,7 @@ describe('SPY-12 — each operation has its own price', () => {
       'theft',
       'research',
     ] as const) {
-      const r = k.applyAction(baseState(), spy(op), ctx(0));
+      const r = applyWithStationedAgent(k, baseState(), spy(op), ctx(0));
       if (!r.ok) throw new Error(`${op}: ${r.code}`);
       expect(r.state.players.p1!.resources).toEqual({
         credits: 5000 - SPY_OP_COST[op],
@@ -158,7 +159,7 @@ describe('SPY-12 — each operation has its own price', () => {
   });
 
   it('a move pays its fee too', () => {
-    const r = k.applyAction(baseState(), spy('relocate'), ctx(0));
+    const r = applyWithStationedAgent(k, baseState(), spy('relocate'), ctx(0));
     expect(r.ok && r.state.players.p1!.resources).toEqual({
       credits: 5000 - SPY_OP_COST.relocate,
       microelectronics: 100,
@@ -169,10 +170,10 @@ describe('SPY-12 — each operation has its own price', () => {
     const chipless = baseState();
     chipless.players.p1!.resources.microelectronics = 39;
     for (const op of ['sabotage', 'theft', 'research'] as const) {
-      const r = k.applyAction(chipless, spy(op), ctx(0));
+      const r = applyWithStationedAgent(k, chipless, spy(op), ctx(0));
       expect(r.ok ? null : r.code).toBe('E_INSUFFICIENT');
     }
-    const recon = k.applyAction(chipless, spy('recon'), ctx(0));
+    const recon = applyWithStationedAgent(k, chipless, spy('recon'), ctx(0));
     expect(recon.ok && recon.state.players.p1!.resources).toEqual({
       credits: 5000 - SPY_OP_COST.recon,
       microelectronics: 39,
@@ -182,9 +183,9 @@ describe('SPY-12 — each operation has its own price', () => {
   it('a treasury short of THIS operation refuses it, free of charge, while a cheaper one passes', () => {
     const poor = baseState();
     poor.players.p1!.resources.credits = 2999;
-    const dear = k.applyAction(poor, spy('theft'), ctx(0));
+    const dear = applyWithStationedAgent(k, poor, spy('theft'), ctx(0));
     expect(dear.ok ? null : dear.code).toBe('E_INSUFFICIENT');
-    const cheap = k.applyAction(poor, spy('recon'), ctx(0));
+    const cheap = applyWithStationedAgent(k, poor, spy('recon'), ctx(0));
     expect(cheap.ok && cheap.state.players.p1!.resources.credits).toBe(2999 - SPY_OP_COST.recon);
   });
 
@@ -198,7 +199,7 @@ describe('SPY-12 — each operation has its own price', () => {
         }));
       },
     };
-    const r = createKernel([espionageModule, instantSpies, half]).applyAction(
+    const r = applyWithStationedAgent(createKernel([espionageModule, instantSpies, half]),
       baseState(),
       spy('research'),
       ctx(0),
@@ -266,7 +267,7 @@ describe('SPY-9 — sabotage', () => {
 
   it('without the construction module sabotage degrades to "nothing broke", not a crash', () => {
     const k = createKernel([espionageModule, instantSpies, sure, unseen, spared]);
-    const sent = k.applyAction(baseState(), spy('sabotage'), ctx(0));
+    const sent = applyWithStationedAgent(k, baseState(), spy('sabotage'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
@@ -324,7 +325,7 @@ describe('SPY-14 — queue sabotage', () => {
       unseen,
       spared,
     ]);
-    const sent = k.applyAction(building(20 * HOUR), spy('delay'), ctx(0));
+    const sent = applyWithStationedAgent(k, building(20 * HOUR), spy('delay'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const mid = k.advanceTo(sent.state, ctx(END));
     if (!mid.ok) throw new Error(mid.code);
@@ -344,7 +345,7 @@ describe('SPY-14 — queue sabotage', () => {
 
   it('without the construction module the delay is a no-op, not a crash', () => {
     const k = createKernel([espionageModule, instantSpies, sure, unseen, spared]);
-    const sent = k.applyAction(building(20 * HOUR), spy('delay'), ctx(0));
+    const sent = applyWithStationedAgent(k, building(20 * HOUR), spy('delay'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
@@ -365,7 +366,7 @@ describe('SPY-15 — economic sabotage', () => {
   ]);
   /** p2's metal over [from, to] of a world disrupted at the end of a mission sent at 0. */
   function metalOver(from: number, to: number, s = baseState()): number {
-    const sent = k.applyAction(s, spy('disrupt'), ctx(0));
+    const sent = applyWithStationedAgent(k, s, spy('disrupt'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const a = k.advanceTo(sent.state, ctx(from));
     if (!a.ok) throw new Error(a.code);
@@ -393,7 +394,7 @@ describe('SPY-15 — economic sabotage', () => {
   });
 
   it('the success reports the end, and the cut leaves the treasury itself alone', () => {
-    const sent = k.applyAction(baseState(), spy('disrupt'), ctx(0));
+    const sent = applyWithStationedAgent(k, baseState(), spy('disrupt'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
@@ -564,7 +565,7 @@ describe('SPY-17 — up to three agents on one world', () => {
     s.players.p1!.resources.credits = 10_000;
     s.players.p1!.resources.microelectronics = 1000;
     for (const op of ops) {
-      const r = k.applyAction(s, spy(op), ctx(0));
+      const r = applyWithStationedAgent(k, s, spy(op), ctx(0));
       if (!r.ok) throw new Error(`${op}: ${r.code}`);
       s = r.state;
     }
@@ -613,13 +614,13 @@ describe('SPY-17 — up to three agents on one world', () => {
       four,
     ]);
     for (const op of ['sabotage', 'theft', 'delay']) {
-      const r = k4.applyAction(s, spy(op), ctx(0));
+      const r = applyWithStationedAgent(k4, s, spy(op), ctx(0));
       if (!r.ok) throw new Error(r.code);
       s = r.state;
     }
-    const r = k4.applyAction(s, spy('research'), ctx(0));
+    const r = applyWithStationedAgent(k4, s, spy('research'), ctx(0));
     expect(r.ok ? null : r.code).toBe('E_BAD_TARGET');
-    expect(k.applyAction(s, spy('research'), ctx(0)).ok).toBe(false);
+    expect(applyWithStationedAgent(k, s, spy('research'), ctx(0)).ok).toBe(false);
   });
 });
 
