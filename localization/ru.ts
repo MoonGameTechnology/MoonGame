@@ -7,6 +7,11 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  'spy.block.station': 'Сначала доставьте шпиона к цели',
+  'spy.carrier.destination': 'Место внедрения',
+  'spy.carrier.observe': 'Через 12 часов агент начнёт передавать позицию и состав этого флота. Наблюдение длится до отзыва.',
+  'spy.carrier.exit': 'Ожидает высадки при следующей остановке флота',
+  'spy.carrier.name': 'Флот {id}',
   'controls.key-aviation.does': 'Список авиации',
   'controls.key-aviation.keys': 'A',
   'controls.key-pinned.does': 'Закреплённый флот: выбрать и показать',
@@ -1221,8 +1226,8 @@ export const ru: Record<string, string> = {
   'spy.task.hours': 'работа {n} ч',
   'spy.task.recon.desc': 'Открыть постройки, войска и флоты мира; каждые 12 ч слой глубже',
   'spy.task.recon.name': 'Разведка',
-  'spy.task.relocate.desc': 'Перелететь на мир и ждать там следующего задания',
-  'spy.task.relocate.name': 'Передислоцироваться',
+  'spy.task.relocate.desc': 'Высадиться на планете или попасть на борт опознанного флота. После прибытия выберите операцию.',
+  'spy.task.relocate.name': 'Внедриться',
   'spy.task.research.desc': 'Украсть одну технологию владельца, которой у вас нет',
   'spy.task.research.name': 'Кража технологий',
   'spy.task.sabotage.desc': 'Ранить 3–5 зданий мира на 10–20% прочности',
@@ -1237,7 +1242,7 @@ export const ru: Record<string, string> = {
   'spy.task.kind.hot': 'агрессивное',
   'spy.task.kind.quiet': 'тихое',
   'spy.task.recon.short': 'Разведка',
-  'spy.task.relocate.short': 'Перелёт',
+  'spy.task.relocate.short': 'Внедрение',
   'spy.task.research.short': 'Кража технологий',
   'spy.task.sabotage.short': 'Саботаж',
   'spy.task.theft.short': 'Кража ресурсов',

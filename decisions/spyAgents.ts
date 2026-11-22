@@ -43,7 +43,7 @@ export function spyAgents(roster: readonly Spy[]): SpyAgents {
       away.push({
         until: s.posted ? NO_END : (s.arrivesAt ?? NO_END),
         ...(s.op ? { op: s.op } : {}),
-        planetId: s.location,
+        ...(s.fleetId ? {} : { planetId: s.location }),
         ...(s.posted ? { posted: true as const } : {}),
       });
     else away.push({ until: s.arrivesAt ?? NO_END });

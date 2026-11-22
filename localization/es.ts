@@ -2,6 +2,14 @@
 // Полная 100% локализация игры (4 768 ключей).
 
 export const es: Record<string, string> = {
+  'spy.task.relocate.name': 'Infiltrarse',
+  'spy.task.relocate.short': 'Infiltración',
+  'spy.task.relocate.desc': 'Aterriza en un planeta o aborda una flota identificada. Elige una operación al llegar.',
+  'spy.block.station': 'Primero sitúa al espía en el objetivo',
+  'spy.carrier.destination': 'Destino',
+  'spy.carrier.observe': 'Tras 12 horas, el espía informa de la posición y composición de esta flota hasta su retirada.',
+  'spy.carrier.exit': 'Espera para desembarcar en el próximo puerto',
+  'spy.carrier.name': 'Flota {id}',
   'privacy.close': 'Cerrar política de privacidad',
   'account.delete.title': 'Eliminar cuenta',
   'account.delete.warning': 'Se eliminarán tu cuenta, perfil y progreso personal. Los resultados compartidos de partidas se anonimizarán. Tras la confirmación, se desactivará el inicio de sesión. Consulta la política de privacidad para ver los plazos de procesamiento y retención de copias de seguridad.',

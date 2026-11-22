@@ -82,31 +82,35 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
       const s = fogged();
       for (const world of ['B', 'N']) {
         const r = k.applyAction(s, order(world, op), ctx(0));
-        expect(code(r)).toBe('E_UNSCOUTED');
+        expect(code(r)).toBe('E_BAD_TARGET');
       }
     },
   );
 
-  it('recon goes to any world in the fog, held or unclaimed, at the same price', () => {
+  it('relocation goes to any world in the fog, held or unclaimed, at the same price', () => {
     const k = kernel();
     const paid = ['B', 'N'].map((world) => {
-      const r = ok(k.applyAction(fogged(), order(world, 'recon'), ctx(0)));
+      const r = ok(k.applyAction(fogged(), order(world, 'relocate'), ctx(0)));
       return 50_000 - (r.state.players.p1!.resources.credits ?? 0);
     });
-    expect(paid).toEqual([SPY_OP_COST.recon, SPY_OP_COST.recon]);
+    expect(paid).toEqual([SPY_OP_COST.relocate, SPY_OP_COST.relocate]);
   });
+
+  function stationed(k: ReturnType<typeof kernel>, state: GameState, world: string) {
+    return ok(k.applyAction(state, order(world, 'relocate'), ctx(0))).state;
+  }
 
   it('a world in sight takes an order as it is: the held one a deed, the unclaimed one none', () => {
     const k = kernel();
     const s = fogged();
     s.planets.N = planet('N', null, 60); // pulled into H's sight
-    expect(code(k.applyAction(s, order('S', 'sabotage'), ctx(0)))).toBe('ok');
+    expect(code(k.applyAction(stationed(k, s, 'S'), order('S', 'sabotage'), ctx(0)))).toBe('ok');
     expect(code(k.applyAction(s, order('N', 'sabotage'), ctx(0)))).toBe('E_BAD_TARGET');
   });
 
-  it('recon of a held world, recalled, leaves the owner known: a deed may follow out of sight', () => {
+  it('recon of a held world, recalled, leaves the owner known: a new deed still needs an agent there', () => {
     const k = kernel(sure, unseen);
-    const sent = ok(k.applyAction(fogged(), order('B', 'recon'), ctx(0)));
+    const sent = ok(k.applyAction(stationed(k, fogged(), 'B'), order('B', 'recon'), ctx(0)));
     const posted = k.advanceTo(sent.state, ctx(END));
     if (!posted.ok) throw new Error(posted.code);
     const recall: Action = {
@@ -119,12 +123,12 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     const back = ok(k.applyAction(posted.state, recall, ctx(END)));
     expect(back.state.scouted?.p1?.B).toEqual({ owner: 'p2', at: END });
     expect(back.state.intel?.p1 ?? []).toEqual([]); // the window closed with the recall
-    expect(code(k.applyAction(back.state, order('B', 'sabotage'), ctx(END)))).toBe('ok');
+    expect(code(k.applyAction(back.state, order('B', 'sabotage'), ctx(END)))).toBe('E_BAD_TARGET');
   });
 
   it('recon of an unclaimed world: no rolls, a plain look, the spy comes straight home', () => {
     const k = kernel();
-    const sent = ok(k.applyAction(fogged(), order('N', 'recon'), ctx(0)));
+    const sent = ok(k.applyAction(stationed(k, fogged(), 'N'), order('N', 'recon'), ctx(0)));
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
     expect(done.state.rng).toEqual(sent.state.rng);
@@ -142,7 +146,7 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     const k = kernel();
     const s = fogged();
     s.players.p2!.status = 'defeated';
-    const sent = ok(k.applyAction(s, order('B', 'recon'), ctx(0)));
+    const sent = ok(k.applyAction(stationed(k, s, 'B'), order('B', 'recon'), ctx(0)));
     const done = k.advanceTo(sent.state, ctx(END));
     if (!done.ok) throw new Error(done.code);
     expect(ofType(done.events, 'intel.stolen')[0]?.payload).toMatchObject({ target: 'p2' });
@@ -150,13 +154,13 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(done.state.rng).toEqual(sent.state.rng);
   });
 
-  it('what the spy found goes stale quietly: the order is taken, the spy meets the truth there', () => {
+  it('what the spy found goes stale quietly: memory is insufficient to order a deed', () => {
     const k = kernel();
     const s = { ...fogged(), scouted: { p1: { B: { owner: 'p2', at: 0 } } } };
     s.planets.B = { ...s.planets.B!, owner: null }; // abandoned since, in the fog
-    const sent = ok(k.applyAction(s, order('B', 'sabotage'), ctx(0)));
-    expect(ofType(sent.events, 'espionage.waiting')).toHaveLength(1);
-    expect(sent.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.sabotage);
+    const r = k.applyAction(s, order('B', 'sabotage'), ctx(0));
+    expect(code(r)).toBe('E_BAD_TARGET');
+    expect(s.players.p1!.resources.credits).toBe(50_000);
   });
 
   it('a spy that got to a world knows whose it is: a move there opens the deeds, no recon needed', () => {
@@ -191,8 +195,8 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
       },
     };
     expect(spyKnownOwner(s, 'p1', 'B', new Set())).toEqual({ owner: 'p2' });
-    expect(code(k.applyAction(s, order('B', 'recon'), ctx(0)))).toBe('E_BAD_TARGET');
-    expect(code(k.applyAction(s, order('B', 'counter'), ctx(0)))).toBe('ok');
+    expect(code(k.applyAction(stationed(k, s, 'B'), order('B', 'recon'), ctx(0)))).toBe('E_BAD_TARGET');
+    expect(code(k.applyAction(stationed(k, s, 'B'), order('B', 'counter'), ctx(0)))).toBe('ok');
   });
 
   it('the newer of the fog memory and the spy record says whose the world is', () => {
@@ -206,6 +210,101 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(spyKnownOwner(s, 'p1', 'B', none)).toEqual({ owner: 'p2' });
     expect(spyKnownOwner(s, 'p1', 'N', none)).toBeUndefined();
     expect(spyKnownOwner(s, 'p1', 'H', none)).toEqual({ owner: 'p1' });
+  });
+
+  it('boards one identified fleet and tracks only that fleet after a separate recon order', () => {
+    const k = kernel(unseen);
+    const s = fogged();
+    const fleet = { id: 'ship', owner: 'p2', location: 'S', movement: null, traits: [], units: [] };
+    s.fleets.ship = fleet;
+    s.fleets.other = { ...fleet, id: 'other', location: 'B' };
+    const atFleet = (op: string, id = 'ship') => ({
+      ...order('S', op), payload: { planetId: 'S', spyId: 1, fleetId: id, op },
+    });
+    expect(code(k.applyAction(s, atFleet('recon'), ctx()))).toBe('E_BAD_TARGET');
+    expect(code(k.applyAction(s, atFleet('relocate', 'other'), ctx()))).toBe('E_BAD_TARGET');
+    const landed = ok(k.applyAction(s, atFleet('relocate'), ctx())).state;
+    expect(landed.spies?.p1?.[0]).toMatchObject({ state: 'wait', fleetId: 'ship' });
+    expect(code(k.applyAction(landed, { ...order('S', 'sabotage'), payload: { planetId: 'S', op: 'sabotage', spyId: 1 } }, ctx()))).toBe('E_BAD_TARGET');
+    landed.fleets.ship!.location = 'B';
+    const docked = k.advanceTo(landed, ctx(1));
+    if (!docked.ok) throw new Error(docked.code);
+    expect(visibleState(docked.state, 'p1', data).fleets.ship).toBeUndefined();
+    const recon = { ...atFleet('recon'), payload: { planetId: 'B', fleetId: 'ship', spyId: 1, op: 'recon' } };
+    const working = ok(k.applyAction(docked.state, recon, ctx(1))).state;
+    expect(visibleState(working, 'p1', data).fleets.ship).toBeUndefined();
+    const finished = k.advanceTo(working, ctx(END + 1));
+    if (!finished.ok) throw new Error(finished.code);
+    const reported = finished.state;
+    const view = visibleState(reported, 'p1', data);
+    expect(view.fleets.ship?.id).toBe('ship');
+    expect(view.fleets.other).toBeUndefined();
+    expect(view.planets.B?.owner).toBeNull();
+    const cancel = { ...order('B', 'recon'), type: 'espionage.cancel', payload: { spyId: 1 } };
+    const back = ok(k.applyAction(reported, cancel, ctx(END + 1))).state;
+    expect(back.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
+    expect(visibleState(back, 'p1', data).fleets.ship).toBeUndefined();
+  });
+
+  it('recalling at sea stops tracking immediately and lands the agent at the next port', () => {
+    const k = kernel(unseen);
+    const s = fogged();
+    s.spies = { p1: [{ id: 1, gen: 1, mission: 10, state: 'work', location: 'S', fleetId: 'ship', op: 'recon', posted: true }] };
+    s.fleets.ship = { id: 'ship', owner: 'p2', location: null, edge: { from: 'S', to: 'B', t: 0.5 }, movement: null, traits: [], units: [] };
+    const cancel = { ...order('S', 'recon'), type: 'espionage.cancel', payload: { spyId: 1 } };
+    const recalled = ok(k.applyAction(s, cancel, ctx())).state;
+    expect(recalled.spies?.p1?.[0]).toMatchObject({ fleetId: 'ship', disembark: true });
+    expect(recalled.spies?.p1?.[0]?.posted).toBeUndefined();
+    expect(code(k.applyAction(recalled, cancel, ctx()))).toBe('E_BAD_TARGET');
+    recalled.fleets.ship!.location = 'B';
+    delete recalled.fleets.ship!.edge;
+    const docked = k.advanceTo(recalled, ctx(1));
+    if (!docked.ok) throw new Error(docked.code);
+    expect(docked.state.spies?.p1?.[0]).toMatchObject({ location: 'H', state: 'rest' });
+    expect(docked.state.spies?.p1?.[0]?.fleetId).toBeUndefined();
+  });
+
+  it('waits at the rendezvous world if the fleet leaves before boarding', () => {
+    const k = createKernel([espionageModule]);
+    const s = fogged();
+    s.fleets.ship = { id: 'ship', owner: 'p2', location: 'S', movement: null, traits: [], units: [] };
+    const a = { ...order('S', 'relocate'), payload: { planetId: 'S', spyId: 1, fleetId: 'ship', op: 'relocate' } };
+    const trip = ok(k.applyAction(s, a, ctx())).state;
+    trip.fleets.ship!.location = 'B';
+    const there = k.advanceTo(trip, ctx(trip.spies!.p1![0]!.arrivesAt!));
+    if (!there.ok) throw new Error(there.code);
+    expect(there.state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'S' });
+    expect(there.state.spies?.p1?.[0]?.fleetId).toBeUndefined();
+    expect(there.state.scouted?.p1?.B).toBeUndefined();
+  });
+
+  it('the same unknown world has identical travel times and waypoints regardless of its holder', () => {
+    const k = createKernel([espionageModule]);
+    const travel = (holder: string | null) => {
+      const s = fogged();
+      s.planets.B!.owner = holder;
+      const r = ok(k.applyAction(s, order('B', 'relocate'), ctx()));
+      return [r.events, r.state.spies?.p1?.[0]?.way];
+    };
+    expect(travel(null)).toEqual(travel('p2'));
+  });
+
+  it('a named spy cannot pay to reset the exposure timer on the same world', () => {
+    const k = kernel();
+    const s = stationed(k, fogged(), 'B');
+    const before = JSON.stringify(s);
+    const a = order('B', 'relocate');
+    const r = k.applyAction(s, { ...a, payload: { planetId: 'B', op: 'relocate', spyId: 1 } }, ctx(1));
+    expect(code(r)).toBe('E_BAD_TARGET');
+    expect(JSON.stringify(s)).toBe(before);
+  });
+
+  it('the last owner seen before leaving stays in memory', () => {
+    const k = kernel();
+    const s = stationed(k, fogged(), 'B');
+    s.planets.B!.owner = null;
+    const r = ok(k.applyAction(s, { ...order('N', 'relocate'), payload: { planetId: 'N', op: 'relocate', spyId: 1 } }, ctx(10)));
+    expect(r.state.scouted?.p1?.B).toEqual({ owner: null, at: 10 });
   });
 
   it('what the spies found is the spying player’s secret in the projection', () => {
