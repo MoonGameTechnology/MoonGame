@@ -29,6 +29,7 @@ import { anyToken } from '../../decisions/sessionStore';
 import { DEV_NOTICE_KEY, devNoticeAckValue, needsDevNotice } from '../../decisions/devNotice';
 import { readRaw, writeRaw } from './prefs';
 import { showStartupSplash } from './startupSplash';
+import { waitForStartupServer } from './startupServer';
 
 /** Сборка игрока (esbuild define). Дев-сборке нужна симуляция рекламы и покупок. */
 declare const __PLAYER_BUILD__: boolean;
@@ -78,7 +79,6 @@ function revealBoot(): void {
   document.body.classList.toggle('holo-available', holo);
   document.body.classList.toggle('holo-ui', holo);
   document.body.classList.remove('app-booting');
-  offerDevNotice();
   splashFinished = showStartupSplash();
 }
 
@@ -233,6 +233,7 @@ loaderReady()
   .then(() =>
     Promise.all([
       __SECTOR_ZERO_ONLY__ ? loadActiveLocale().then(revealBoot) : undefined,
+      __SECTOR_ZERO_ONLY__ ? undefined : waitForStartupServer(),
       // Удалённый конфиг баланса (`YAG-6.3`) — тоже ДО импорта игры: каталог собирается
       // один раз при импорте. Промис не отклоняется: нет флагов — числа поставки.
       getPlatform().config.flags().then(setRemoteFlags),
@@ -243,6 +244,7 @@ loaderReady()
   .then(
     () => {
       document.body.classList.remove('app-starting');
+      offerDevNotice();
       // PTM-1.2: игра загрузилась и отвечает — сколько это заняло и у кого.
       getPlatform().analytics.emit(
         'app_loaded',

@@ -182,6 +182,10 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
   <code id="startup-code"></code>
   <button id="startup-retry" type="button" data-i18n="startup.retry"></button>
 </section>
+<section id="server-wait" hidden role="status" aria-live="polite" aria-atomic="true">
+  <h1 data-i18n="startup.server.connecting"></h1>
+  <p hidden data-i18n="startup.server.retrying"></p>
+</section>
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>
