@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document, localStorage, CanvasRenderingContext2D, Event -- browser probes */
+/* global window, document, location, localStorage, CanvasRenderingContext2D, Event -- browser probes */
 /** Startup/resize regression on both shipped HTML profiles, with real touch input.
  * Run after pnpm run prototype: node prototype/startuptest.mjs
  * CPU slowdown makes hidden canvas work visible in the report; timings are diagnostic,
@@ -171,6 +171,70 @@ try {
     await sample('returned to hub', false);
     verify(`${profile} errors`, () => assert.deepEqual(errors, []));
     await context.close();
+  }
+  // APK with a baked server: initial outage, automatic retry, then ordinary sign-in
+  // in the same document. Authentication must not run against the unavailable host.
+  const offline = await browser.newContext({ reducedMotion: 'reduce', locale: 'ru' });
+  try {
+    await offline.addInitScript(() => { window.__BUILD__ = { server: location.origin }; });
+    const page = await offline.newPage();
+    let probes = 0;
+    let signInRequests = 0;
+    let navigations = 0;
+    await page.route('**/ready', (route) => {
+      probes++;
+      return route.fulfill({ status: probes === 1 ? 503 : 200, json: { ready: probes > 1 } });
+    });
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) navigations++;
+      if (new URL(request.url()).pathname === '/auth/status') signInRequests++;
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}/player`);
+    const waiting = page.locator('#server-wait');
+    await waiting.locator('p').waitFor({ state: 'visible' });
+    assert.equal(signInRequests, 0);
+    assert.equal(await page.locator('#cnew').isVisible(), false);
+    await waiting.waitFor({ state: 'hidden' });
+    await page.locator('#cnew').waitFor({ state: 'visible' });
+    assert.equal(probes, 2);
+    assert.equal(navigations, 1);
+    assert(signInRequests > 0);
+  } finally {
+    await offline.close();
+  }
+  // An obsolete saved server must not trap returning players. Switching back
+  // is explicit and retains the original launch URL and the player's settings.
+  const saved = await browser.newContext({ reducedMotion: 'reduce', locale: 'ru' });
+  try {
+    await saved.addInitScript(() => {
+      window.__BUILD__ = { server: location.origin };
+      localStorage.setItem('void.server', 'wss://old.example.invalid');
+      localStorage.setItem('void.nick', 'Orion');
+    });
+    const page = await saved.newPage();
+    let oldProbes = 0;
+    let primaryProbes = 0;
+    const requestUrl = 'http://127.0.0.1:' + server.address().port + '/player';
+    await page.route('**/ready', (route) => {
+      if (new URL(route.request().url()).hostname === 'old.example.invalid') {
+        oldProbes++;
+        return route.abort('connectionrefused');
+      }
+      primaryProbes++;
+      return route.fulfill({ json: { ready: true } });
+    });
+    await page.goto(requestUrl);
+    await page.locator('#server-wait button').waitFor({ state: 'visible' });
+    assert.equal(primaryProbes, 0);
+    await page.locator('#server-wait button').click();
+    await page.locator('#cnew').waitFor({ state: 'visible' });
+    assert(oldProbes > 0);
+    assert.equal(primaryProbes, 1);
+    assert.equal(page.url(), requestUrl);
+    assert.equal(await page.locator('#csrv').inputValue(), requestUrl.replace('http:', 'ws:').replace('/player', ''));
+    assert.equal(await page.evaluate(() => localStorage.getItem('void.nick')), 'Orion');
+  } finally {
+    await saved.close();
   }
   assert.deepEqual(failures, []);
   console.log(

@@ -5,6 +5,7 @@
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
 //     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
+import { startupScreens } from './startupScreens.mjs';
 import { registrationControls, legalDialogs } from './registrationDocuments.mjs';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
@@ -173,15 +174,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
 <title>${entry === 'sector-zero' ? 'Sector Zero' : 'Void Dominion — Sector Command'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
-<dialog id="startup-splash" data-i18n-aria="welcome.title" closedby="none">
-  <img alt="" width="432" height="432">
-</dialog>
-<section id="startup-error" hidden role="alert" aria-labelledby="startup-title">
-  <h1 id="startup-title" data-i18n="startup.failed.title"></h1>
-  <p data-i18n="startup.failed.body"></p>
-  <code id="startup-code"></code>
-  <button id="startup-retry" type="button" data-i18n="startup.retry"></button>
-</section>
+${startupScreens}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>

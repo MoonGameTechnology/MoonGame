@@ -295,8 +295,14 @@ const playerHtmlPath = served
   ? 'prototype/dist/served/player.html'
   : 'prototype/dist/void-dominion-player.html';
 const assets = served ? readAssetDir(servedAssetsDir) : undefined;
-const devHtml = existsSync(devHtmlPath) ? readFileSync(devHtmlPath, 'utf8') : undefined;
-const playerHtml = existsSync(playerHtmlPath) ? readFileSync(playerHtmlPath, 'utf8') : undefined;
+function gameDocument(path: string): string | undefined {
+  // A file export and a game served by this host otherwise have identical HTML.
+  return existsSync(path)
+    ? readFileSync(path, 'utf8').replace('<head>', '<head><meta name="void-game-server" content="same-origin">')
+    : undefined;
+}
+const devHtml = gameDocument(devHtmlPath);
+const playerHtml = gameDocument(playerHtmlPath);
 const indexHtml = playerHtml ?? devHtml;
 // ADM-1: пульт администратора — отдельный артефакт того же `pnpm run prototype`.
 const adminHtmlPath = 'prototype/dist/void-dominion-admin.html';
