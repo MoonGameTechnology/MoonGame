@@ -38,7 +38,7 @@ import { hourBucket } from './alerts';
 import { ALLY_EMBLEM } from './allyScreen';
 import { attentionTotal, countShown, myBattleCount, railBadge } from './attentionBadges';
 import { note, toast } from './eventFeed';
-import { clockHM, countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
+import { countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
 import { data } from './gameData';
 import { motionOn, pcUi } from './graphicsPrefs';
 import { LIVE_SLOT, liveTimerHtml, liveTipAttrs, patchLiveTimers } from './liveTimers';
@@ -389,9 +389,10 @@ export function renderTopBar(missions: MissionRow[]): void {
     ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" title="${esc(t('hud.control.title'))}">` +
       `<i aria-hidden="true">⊙</i><span>${esc(t('hud.control.label'))}</span><b>${control.planets}/${control.limit}</b></button>`
     : '';
-  // В забеге время суток ничего не значит (дня в шапке нет) — часы показывают, сколько
-  // забег идёт, в тех же реальных минутах, что и все его таймеры.
-  const clockHtml = `<span id="clock">${isSectorZeroRun() ? runClockText(s.time) : clockHM(s.time)}</span>`;
+  // Часы есть только в забеге: там они показывают, сколько забег идёт, в тех же реальных
+  // минутах, что и все его таймеры. В партии время суток уже читается с карточки дня (день и
+  // отсчёт до следующего), и вторые часы рядом дублировали её (аудит 2026-11-20, пункт 13).
+  const clockHtml = isSectorZeroRun() ? `<span id="clock">${runClockText(s.time)}</span>` : '';
   if (clockHtml !== lastClockHead) {
     devlineHead.innerHTML = clockHtml;
     lastClockHead = clockHtml;
@@ -403,7 +404,7 @@ export function renderTopBar(missions: MissionRow[]): void {
     siegeHtml +
     waveHtml +
     (!__PLAYER_BUILD__ && sectorDevActive ? `<span>${t('sandbox.dev.active')}</span>` : '') +
-    (soloSaveActive && !NET && game.speed() === 0
+    (soloResumable()
       ? `<button type="button" data-solo-play="1">${t('solo.save.play')}</button>`
       : '') +
     (soloSaveActive && !NET
@@ -703,7 +704,21 @@ export function renderSpeedbar(): void {
       dev: devRate,
     }),
     run ? null : timeMult,
+    soloResumable() ? resumeSolo : null,
   );
+}
+
+/** «▶ Продолжить» одиночной партии на паузе: в строке статуса, а на телефоне — кнопка скорости. */
+function soloResumable(): boolean {
+  return soloSaveActive && !NET && game.speed() === 0;
+}
+
+/** Продолжить одиночную партию с темпом «▶», без нагона времени паузы. */
+function resumeSolo(): void {
+  if (!soloSaveActive || NET) return;
+  game.setSpeed(Number($('spd-play').dataset.speed));
+  game.restartRealClock();
+  markSpeed();
 }
 
 /** Поднять полосу: хуки игры, узлы шапки и обработчики. Зовётся из `main.ts` один раз. */
@@ -754,11 +769,7 @@ export function initTopBar(host: TopBarHost): void {
   devlineTail = $('devline-status');
   $('devline').addEventListener('click', (event) => {
     if ((event.target as Element).closest('[data-solo-play]')) {
-      if (soloSaveActive && !NET) {
-        game.setSpeed(Number($('spd-play').dataset.speed));
-        game.restartRealClock();
-        markSpeed();
-      }
+      resumeSolo();
       return;
     }
     if ((event.target as Element).closest('[data-solo-save]')) {

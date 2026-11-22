@@ -403,15 +403,14 @@ afterEach(() => {
 });
 
 describe('строка статуса', () => {
-  it('часы — время суток, в забеге Sector Zero — сколько забег идёт', async () => {
+  it('часы только в забеге Sector Zero: в партии время суток уже на карточке дня', async () => {
     const { m, el } = await boot();
     m.renderTopBar([]);
-    expect(el('devline-head').innerHTML).toBe(`<span id="clock">${clockHM(DAY + 3 * HOUR)}</span>`);
+    expect(el('devline-head').innerHTML).toBe('');
     const run = await boot({ sectorZero: true });
     run.m.renderTopBar([]);
-    expect(run.el('devline-head').innerHTML).not.toBe(
-      `<span id="clock">${clockHM(DAY + 3 * HOUR)}</span>`,
-    );
+    expect(run.el('devline-head').innerHTML).toContain('id="clock"');
+    expect(run.el('devline-head').innerHTML).not.toContain(clockHM(DAY + 3 * HOUR));
   });
 
   it('чип задач несёт счёт закрытых и открытость панели; ни одной задачи — чипа нет', async () => {
@@ -523,7 +522,8 @@ describe('строка статуса', () => {
     m.renderTopBar([]);
     m.renderTopBar([]);
     expect(el('devline-status').htmlWrites).toBe(1);
-    expect(el('devline-head').htmlWrites).toBe(1);
+    // Часов в партии нет (они только в забеге): пустую голову строки писать нечего.
+    expect(el('devline-head').htmlWrites).toBe(0);
     m.forgetStatusLine();
     m.renderTopBar([]);
     expect(el('devline-status').htmlWrites).toBe(2);
@@ -826,14 +826,32 @@ describe('полоса скорости', () => {
     m.applyTimeSpeed(10);
     m.renderSpeedbar();
     expect(el('speedbar').classList.contains('spd-run')).toBe(false);
-    expect(rec.sync.at(-1)).toEqual([true, 'play', 10]);
+    expect(rec.sync.at(-1)).toEqual([true, 'play', 10, null]);
     env.toolsHidden = true;
     m.renderSpeedbar();
     expect(el('speedbar').classList.contains('spd-run')).toBe(true);
-    expect(rec.sync.at(-1)).toEqual([true, 'play', null]);
+    expect(rec.sync.at(-1)).toEqual([true, 'play', null, null]);
     env.inMatch = false;
     m.renderSpeedbar();
     expect(rec.sync.at(-1)![0]).toBe(false);
+  });
+
+  it('пауза одиночной партии отдаёт телефонной кнопке «продолжить»; нажатие снимает паузу', async () => {
+    const { m, env, rec } = await boot({ mobile: true, pc: false, soloSave: true });
+    m.applyTimeSpeed(10);
+    m.renderSpeedbar();
+    expect(rec.sync.at(-1)![3]).toBeNull();
+    env.speed = 0;
+    rec.speeds.length = 0;
+    m.renderSpeedbar();
+    const resume = rec.sync.at(-1)![3] as () => void;
+    expect(rec.sync.at(-1)![1]).toBe('pause');
+    resume();
+    expect(rec.speeds.at(-1)).toBeGreaterThan(0);
+    expect(rec.clockRestarts).toBe(1);
+    env.net = true;
+    m.renderSpeedbar();
+    expect(rec.sync.at(-1)![3]).toBeNull();
   });
 
   it('ПК без дев-управления временем прячет полосу: пустой коробки в углу карты нет', async () => {
