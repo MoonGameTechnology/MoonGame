@@ -80,7 +80,6 @@ try {
         });
     });
     const cdp = await context.newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     async function sample(label, visible) {
       const result = await page.evaluate(async () => {
         // Let layout and the previous interaction settle before sampling.
@@ -103,7 +102,18 @@ try {
           : assert.equal(result.strokes, 0, 'opaque entry screen does not paint the covered map'),
       );
     }
-    await page.goto(`http://127.0.0.1:${server.address().port}${profile}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}${profile}`, { waitUntil: 'domcontentloaded' });
+    const splash = page.locator('#startup-splash');
+    await page.waitForFunction(() => {
+      const img = document.querySelector('#startup-splash:modal img');
+      return img?.naturalWidth > 0;
+    });
+    await page.touchscreen.tap(195, 422);
+    await page.touchscreen.tap(8, 8);
+    await page.keyboard.press('Escape');
+    assert(await splash.isVisible(), 'touches and Escape do not skip the intro');
+    await splash.waitFor({ state: 'hidden', timeout: 10_000 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.locator('#cnew').waitFor({ state: 'visible' });
     await sample('welcome', false);
     if (!(await page.locator('#cwnick').isVisible())) await page.locator('#clogin').tap();
@@ -114,6 +124,7 @@ try {
     // A remembered commander follows a different boot path after an APK update.
     await page.reload();
     await page.locator('#cnew').waitFor({ state: 'visible' });
+    assert.equal(await splash.isVisible(), false, 'reload does not replay the intro');
     await sample('remembered startup', false);
     if (!(await page.locator('#cwnick').isVisible())) await page.locator('#clogin').tap();
     assert.equal(await page.locator('#cwnick').inputValue(), 'Startup probe');

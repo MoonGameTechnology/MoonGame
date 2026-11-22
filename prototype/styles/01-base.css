@@ -83,6 +83,11 @@ body.app-starting #map{visibility:hidden;}
    `holo-ui`) и без подписей, а через полсекунды — новый. Покров снимает `bootstrap.ts`,
    уже поставив классы консоли и подписи. */
 body.app-booting > *{visibility:hidden!important;}
+#startup-splash{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;border:0;padding:0;background:#000;color:#fff;overflow:hidden;}
+#startup-splash[open]{display:grid;place-items:center;}
+#startup-splash::backdrop{background:#000;}
+#startup-splash img{display:block;width:min(100%,100vh,540px);height:100%;object-fit:contain;}
 body.app-startup-failed > :not(#startup-error):not(#dev-badge){display:none!important;}
 /* AUD-29: the tab that lost Sector Zero to another tab looks like a stopped start, too. */
 #startup-error,#tab-taken{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;
