@@ -2,6 +2,14 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  'spy.task.relocate.name': 'Einschleusen',
+  'spy.task.relocate.short': 'Einschleusen',
+  'spy.task.relocate.desc': 'Auf einem Planeten landen oder eine identifizierte Flotte infiltrieren. Nach der Ankunft einen Auftrag wählen.',
+  'spy.block.station': 'Zuerst den Spion am Ziel stationieren',
+  'spy.carrier.destination': 'Einsatzziel',
+  'spy.carrier.observe': 'Nach 12 Stunden meldet der Spion Position und Zusammensetzung dieser Flotte bis zum Rückruf.',
+  'spy.carrier.exit': 'Wartet auf den nächsten Hafen zum Aussteigen',
+  'spy.carrier.name': 'Flotte {id}',
   'privacy.close': 'Datenschutzerklärung schließen',
   'account.delete.title': 'Konto löschen',
   'account.delete.warning': 'Ihr Konto, Profil und persönlicher Fortschritt werden gelöscht. Geteilte Spielergebnisse werden anonymisiert. Nach der Bestätigung wird die Anmeldung deaktiviert. Fristen zur Bearbeitung und Speicherung von Sicherungskopien finden Sie in der Datenschutzerklärung.',

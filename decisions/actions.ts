@@ -335,8 +335,8 @@ export const declareWar = (playerId: string, target: string, stance: DiplomaticS
   act(playerId, 'diplomacy.declare', { target, stance });
 /** Send a spy on an operation against a world, or to wait there (`relocate`) — the named
  *  spy, or the closest free one (SPY-8/9/22). */
-export const spyOn = (playerId: string, planetId: string, op: SpyOp, spyId?: number) =>
-  act(playerId, 'espionage.spy', spyId === undefined ? { planetId, op } : { planetId, op, spyId });
+export const spyOn = (playerId: string, planetId: string, op: SpyOp, spyId?: number, fleetId?: string) =>
+  act(playerId, 'espionage.spy', { planetId, op, ...(spyId !== undefined && { spyId }), ...(fleetId && { fleetId }) });
 /** Call a named spy off its order and home to the capital (SPY-23). */
 export const cancelSpy = (playerId: string, spyId: number) => act(playerId, 'espionage.cancel', { spyId });
 /** Answer a turned enemy agent asking to join (SPY-18): take it in, or turn it down — it flees. */

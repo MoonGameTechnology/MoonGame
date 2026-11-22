@@ -1,8 +1,10 @@
 import { hoursToMs } from '../action/types';
 import type { Action } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
-import { noteJourney, noteScouted, spyKnownOwner, unguardedBy } from '../state/spyKnowledge';
-import { identifiedNodes } from '../state/visibility';
+import { registerSpyTravel } from './espionage/travel';
+import { boardableFleet } from '../state/spyFleet';
+import { observeCarrier, registerSpyCarriers, recallFromCarrier } from './espionage/carriers';
+import { noteScouted, unguardedBy } from '../state/spyKnowledge';
 import { spyTurnBack } from '../state/spyTravel';
 import { getStance } from '../state/diplomacy';
 import { coalitionOf } from '../state/coalition';
@@ -23,7 +25,6 @@ import {
   nextMission,
   onWorld,
   reachHome,
-  recruited,
   rosterOf,
   setOff,
   settleHome,
@@ -127,12 +128,9 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  *
  * Named spies on the map (SPY-6/SPY-23, owner's resolution 2026-11-10): a player holds a
  * network of named spies (`state.spies`; `espionage.agents` pipeline, base 3), all resting
- * in the capital at the start. An order (`espionage.spy`, optionally naming `spyId`) takes a
- * free spy — resting at home, or waiting on a world — pays the fee up front and sends it
- * along the lanes to the world (`state/spyTravel.ts`: territory slows it). On arrival the
- * operation starts if it still can (target rules as at the order) and resolves
- * `MISSION_HOURS` later; otherwise the spy waits there for orders (`espionage.waiting`) —
- * `relocate` only ever waits. A waiting spy on a world it has reason to fear is checked
+ * in the capital at the start. A relocation pays for travel to a planet or a rendezvous
+ * with an identified fleet. On arrival the agent waits. A separate local order pays for
+ * the deed and starts its work clock. A waiting spy in hostile territory is checked
  * every `LURK_HOURS` at `LURK_FACTOR` of the odds. Done, failed, recalled or cancelled
  * (`espionage.cancel`), a spy flies home to the capital — and on to a new one if the capital
  * moved; with no capital at all it lies low (`hidden`): no orders, no risk, until there is
@@ -278,6 +276,7 @@ export const TURNED_HOURS = DEFECTOR_HOURS;
 export const MAX_SPY_ROSTER = MAX_ROSTER;
 
 interface SpyPayload {
+  fleetId?: string;
   planetId?: string;
   op?: string;
   spyId?: number;
@@ -337,13 +336,14 @@ function rollExposure(
   },
   baseDetectOdds: number,
   scale = 1,
+  atPlanet = true,
 ): {
   detected: boolean;
   killed: boolean;
   turned: boolean;
   guards: { owner: string; spyId: number }[];
 } {
-  const guards = guardsAgainst(h.state, a.planetId, a.spy);
+  const guards = atPlanet ? guardsAgainst(h.state, a.planetId, a.spy) : [];
   const watched = guards.length > 0;
   const args = {
     playerId: a.spy,
@@ -374,7 +374,7 @@ function rollExposure(
 /** `owner`'s spy at the end of a journey: home → it rests; out on an order → it starts
  *  the deed if it still can, else waits there for orders. */
 function arrive(h: HandlerContext, owner: string, spy: Spy): void {
-  noteJourney(h.state, owner, spy, h.ctx.now);
+  noteScouted(h.state, owner, spy.location, h.ctx.now);
   delete spy.way;
   if (spy.state === 'return') {
     if (reachHome(h, owner, spy, arrive))
@@ -383,6 +383,7 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
   }
   const op = spy.op!;
   if (op === 'relocate') {
+    if (spy.fleetId && !boardableFleet(h.state, h.ctx.data, owner, spy.location, spy.fleetId, true)) delete spy.fleetId;
     waitThere(h, owner, spy);
     h.emit('espionage.arrived', { owner, spyId: spy.id, planetId: spy.location });
     return;
@@ -411,7 +412,7 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
           s !== spy &&
           s.state === 'work' &&
           !s.posted &&
-          aggressive(s.op) &&
+          !s.fleetId && aggressive(s.op) &&
           s.location === spy.location,
       )
     : [];
@@ -479,11 +480,10 @@ function callOff(h: HandlerContext, owner: string, spy: Spy): void {
 function outcome(h: HandlerContext, owner: string, spy: Spy, killed: boolean): void {
   if (spy.posted && spy.op === 'recon') closeIntel(h, owner, spy.mission);
   if (killed) loseSpy(h, owner, spy);
-  else goHome(h, owner, spy, arrive);
+  else if (!spy.fleetId || !recallFromCarrier(h, owner, spy)) goHome(h, owner, spy, arrive);
 }
 
-/** `espionage.spy`: send a free spy — the one named, or else the closest — to a world on an
- *  operation, the fee paid up front (SPY-6/22/23). */
+/** Relocate a free spy or give a stationed spy an operation on its present target. */
 function orderSpy(action: Action, h: HandlerContext): void {
   const p = action.payload as SpyPayload;
   if (
@@ -501,33 +501,33 @@ function orderSpy(action: Action, h: HandlerContext): void {
   const planetId = p.planetId;
   const planet = h.state.planets[planetId];
   if (!planet) return h.reject('E_NO_PLANET');
-  // SPY-24: the order is checked against the owner the player KNOWS (`spyKnownOwner`). A
-  // world they do not see and no spy of theirs has been to takes only recon or a move:
-  // refusing or taking anything else there would tell them its hidden owner. What is
-  // really there, the spy meets on arrival.
-  const known =
-    op === 'relocate'
-      ? undefined
-      : spyKnownOwner(h.state, owner, planetId, identifiedNodes(h.state, owner, h.ctx.data));
-  if (op !== 'relocate' && op !== 'recon' && known === undefined) return h.reject('E_UNSCOUTED');
-  const target = known?.owner ?? null;
-  const refused = targetError(h, owner, op, target);
-  if (refused !== null) return h.reject(refused);
-
-  // SPY-6/22: the order needs a free spy — the one named, or else the one closest to
-  // the world (ties: the lowest id). Checked before the fee, so a refusal costs nothing.
-  const free = rosterOf(h, owner).filter(
+  const fleetId = p.fleetId;
+  if (fleetId !== undefined && (typeof fleetId !== 'string' || !fleetId)) return h.reject('E_BAD_PAYLOAD');
+  const candidates = rosterOf(h, owner).filter(
     (s) => isFree(s) && (p.spyId === undefined || s.id === p.spyId),
   );
-  if (free.length === 0) return h.reject('E_NO_AGENT');
+  if (!candidates.length) return h.reject('E_NO_AGENT');
+  const moving = op === 'relocate';
+  const free = candidates.filter((s) => {
+    if (moving) return !s.fleetId && (s.location !== planetId || fleetId !== undefined);
+    return s.location === planetId && s.fleetId === fleetId;
+  });
+  // Test the agent's presence before looking up anything about the remote target.
+  if (!free.length) return h.reject('E_BAD_TARGET');
+  if (fleetId !== undefined && (moving
+    ? !boardableFleet(h.state, h.ctx.data, owner, planetId, fleetId)
+    : op !== 'recon' || !h.state.fleets[fleetId])) return h.reject('E_BAD_TARGET');
+  const target = moving ? null : fleetId ? h.state.fleets[fleetId]!.owner : planet.owner;
+  const refused = targetError(h, owner, op, target);
+  if (refused !== null) return h.reject(refused);
   let spy: Spy | null = null;
   let ms: number | null = null;
   for (const s of free) {
-    const t = journeyMs(h, owner, s, s.location, planetId);
+    const t = moving ? journeyMs(h, owner, s, s.location, planetId) : 0;
     if (t !== null && (ms === null || t < ms)) [spy, ms] = [s, t];
   }
   if (spy === null || ms === null) return h.reject('E_NO_ROUTE');
-  if (crowded(h, owner, op, planetId, spy)) return h.reject('E_BAD_TARGET');
+  if (!fleetId && crowded(h, owner, op, planetId, spy)) return h.reject('E_BAD_TARGET');
 
   const fee = h.hook<Record<string, number>>('espionage.cost', spyOpFee(op), {
     playerId: owner,
@@ -540,7 +540,9 @@ function orderSpy(action: Action, h: HandlerContext): void {
   // spy's problem, and a failure burns the fee too — spying is a gamble.
   payCost(actor.resources, fee);
 
+  if (fleetId && !moving) return observeCarrier(h, owner, spy, MISSION_HOURS);
   const from = spy.location;
+  if (spy.state === 'wait') noteScouted(h.state, owner, from, h.ctx.now);
   spy.mission = nextMission(h.state, owner);
   spy.op = op;
   delete spy.posted;
@@ -554,6 +556,7 @@ function orderSpy(action: Action, h: HandlerContext): void {
     arrivesAt,
     ...(op === 'relocate' ? {} : { until: arrivesAt + hoursToMs(h.ctx, MISSION_HOURS) }),
   });
+  if (fleetId) spy.fleetId = fleetId;
   setOff(h, owner, spy, from, planetId, 'travel', ms, arrive);
 }
 
@@ -587,36 +590,24 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '2.5.0',
+  version: '3.0.0',
   setup(api) {
     registerEspionageEconomy(api);
+    registerSpyCarriers(api, arrive);
 
     api.onAction('espionage.spy', orderSpy);
 
-    api.on('espionage.arrive', (event, h) => {
-      const step = event.payload as SpyStep;
-      const spy = stepSpy(h.state, step);
-      if (!spy || (spy.state !== 'travel' && spy.state !== 'return')) return;
-      arrive(h, step.spy, spy);
-    });
-
-    api.on('espionage.recruited', (event, h) => {
-      const step = event.payload as SpyStep;
-      const spy = stepSpy(h.state, step);
-      if (spy?.state !== 'recruit') return;
-      recruited(h, step.spy, spy);
-      h.emit('espionage.recruited', { owner: step.spy, spyId: spy.id });
-    });
+    registerSpyTravel(api, arrive);
 
     // A waiting spy on a world whose owner it has reason to fear is checked as a working
     // one, at half the odds of being noticed (owner's resolution 2026-11-10).
     api.on('espionage.lurk', (event, h) => {
       const step = event.payload as SpyStep;
       const spy = stepSpy(h.state, step);
-      if (spy?.state !== 'wait') return;
+      if (!spy || (spy.state !== 'wait' && !(spy.fleetId && spy.state === 'work'))) return;
       const owner = step.spy;
       const planetId = spy.location;
-      const victim = hostileOwner(h, owner, 'recon', planetId);
+      const victim = spy.fleetId ? h.state.fleets[spy.fleetId]?.owner ?? null : hostileOwner(h, owner, 'recon', planetId);
       if (victim !== null && getStance(h.state, owner, victim) !== 'alliance') {
         const risk = { spy: owner, spyId: spy.id, victim, planetId, kind: 'wait', succeeded: true };
         const { detected, killed, turned, guards } = rollExposure(
@@ -624,6 +615,7 @@ export const espionageModule: GameModule = {
           risk,
           BASE_DETECT_SUCCESS,
           LURK_FACTOR,
+          !spy.fleetId || h.state.fleets[spy.fleetId]?.location === planetId,
         );
         if (detected) {
           exposed(h, victim, owner, planetId);
@@ -902,6 +894,8 @@ export const espionageModule: GameModule = {
       if (!spy || (spy.state !== 'travel' && spy.state !== 'wait' && spy.state !== 'work')) {
         return h.reject('E_BAD_TARGET');
       }
+      if (spy.disembark) return h.reject('E_BAD_TARGET');
+      if (spy.fleetId && spy.state !== 'travel' && recallFromCarrier(h, action.playerId, spy)) return;
       const planetId = spy.location;
       callOff(h, action.playerId, spy);
       h.emit('espionage.cancelled', { owner: action.playerId, spyId, planetId });
@@ -917,7 +911,7 @@ export const espionageModule: GameModule = {
       // A guard can be called off its way there too; a recon spy only once on post.
       const spy = (h.state.spies?.[action.playerId] ?? []).find(
         (s) =>
-          s.op === (recon ? 'recon' : 'counter') &&
+          !s.fleetId && s.op === (recon ? 'recon' : 'counter') &&
           s.location === planetId &&
           (s.state === 'travel' || s.state === 'work') &&
           (!recon || s.posted),

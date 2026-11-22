@@ -143,6 +143,23 @@ describe('SPM-1 — the espionage module keeps the way', () => {
     expect(spy1(there.state)!.way).toBeUndefined();
   });
 
+  it('records each visited world at passage even if the route or owner changes later', () => {
+    const k = kernel();
+    const s = baseState();
+    delete s.scouted;
+    const trip = ok(k.applyAction(s, act('espionage.spy', { planetId: 'E', op: 'relocate' }), ctx()));
+    const way = spy1(trip.state)!.way!;
+    trip.state.planets.H!.links = ['F'];
+    const mid = k.advanceTo(trip.state, ctx(way[1]!.t));
+    if (!mid.ok) throw new Error(mid.code);
+    expect(mid.state.scouted?.p1?.N).toEqual({ owner: null, at: way[1]!.t });
+    mid.state.planets.N!.owner = 'p2';
+    const end = k.advanceTo(mid.state, ctx(way[2]!.t));
+    if (!end.ok) throw new Error(end.code);
+    expect(end.state.scouted?.p1?.N).toEqual(mid.state.scouted?.p1?.N);
+    expect(end.state.scouted?.p1?.F).toBeUndefined();
+  });
+
   it('a spy called off on its way turns back along its lanes, then home', () => {
     const k = kernel();
     const sent = ok(
@@ -153,7 +170,9 @@ describe('SPM-1 — the espionage module keeps the way', () => {
       ),
     );
     const at = H_N + 1000; // past N, on the lane to E
-    const off = ok(k.applyAction(sent.state, act('espionage.cancel', { spyId: 1 }), ctx(at)));
+    const enRoute = k.advanceTo(sent.state, ctx(at));
+    if (!enRoute.ok) throw new Error(enRoute.code);
+    const off = ok(k.applyAction(enRoute.state, act('espionage.cancel', { spyId: 1 }), ctx(at)));
     const spy = spy1(off.state)!;
     expect(spy.state).toBe('return');
     expect(spy.way!.map((p) => p.at)).toEqual(['E', 'N', 'H']);

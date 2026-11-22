@@ -6,7 +6,7 @@ import { effectiveStat } from '../util/loadout';
 import { recordValues } from '../util/records';
 import { isForkSite } from './forkSite';
 import { withLandmarks } from './landmarks';
-import { spyStands } from './spyKnowledge';
+import { spyStands, trackingFleet } from './spyKnowledge';
 import { getStance, hasMapShare, offerInvolves } from './diplomacy';
 import { laneIsPublic } from './corridor';
 import { fleetNodeAt, fleetPositionAt } from './fleetPosition';
@@ -901,6 +901,7 @@ export function isVisibleTo(
   if (isMineFleet(fleet, data)) return mineFleetVisible(state, fleet, viewerId, data);
   // Ракета — по своей позиции, глазами блока зрения, и в окне шпионажа (SM-3.7b).
   if (isMissileFleet(fleet, data)) return missileVisible(state, fleet, viewerId, data);
+  if (trackingFleet(state, viewerId, fleet.id)) return true;
   const battle = fleet.battleId ? state.battles[fleet.battleId] : undefined;
   if (battle && fightsIn(battle, new Set(visionBloc(state, viewerId)))) return true;
   // A world intel window covers ships stationed there, not a whole outgoing lane.
@@ -1294,7 +1295,7 @@ function project(
         delete view.fleets[id];
       continue;
     }
-    if (engaged.fleets.has(id)) continue; // the enemy in YOUR battle is not a secret
+    if (engaged.fleets.has(id) || trackingFleet(state, viewerId, id)) continue;
     // All sight sources identify the actual ship position, including mid-lane.
     if (seenAt.has(id)) continue;
     if (seenAtNode(state, viewerId, state.fleets[id]!, identify, data)) continue; // stationed at an identified world

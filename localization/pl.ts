@@ -2,6 +2,14 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  'spy.task.relocate.name': 'Infiltruj',
+  'spy.task.relocate.short': 'Infiltracja',
+  'spy.task.relocate.desc': 'Wyląduj na planecie lub wejdź na pokład rozpoznanej floty. Po przybyciu wybierz operację.',
+  'spy.block.station': 'Najpierw umieść szpiega u celu',
+  'spy.carrier.destination': 'Cel infiltracji',
+  'spy.carrier.observe': 'Po 12 godzinach szpieg zacznie raportować pozycję i skład tej floty aż do odwołania.',
+  'spy.carrier.exit': 'Czeka na zejście z floty w następnym porcie',
+  'spy.carrier.name': 'Flota {id}',
   'privacy.close': 'Zamknij politykę prywatności',
   'account.delete.title': 'Usuń konto',
   'account.delete.warning': 'Twoje konto, profil i osobiste postępy zostaną usunięte. Wspólne wyniki meczów zostaną zanonimizowane. Po potwierdzeniu logowanie zostanie zablokowane. Okresy przetwarzania i przechowywania kopii zapasowych podano w polityce prywatności.',

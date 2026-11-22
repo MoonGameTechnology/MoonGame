@@ -1569,6 +1569,8 @@ describe('MatchRoom — event fog (personal/bilateral audiences, hero privacy)',
         h.emit('espionage.counter.lost', { owner, planetId: 'node1' });
         h.emit('espionage.detected', { owner, kind: 'recon', planetId: 'node1', spy: 'p3' });
         h.emit('espionage.started', { owner, spyId: 1, planetId: 'node1', kind: 'recon', until: 9 });
+        h.emit('espionage.timer.waypoint', { owner, spy: owner, spyId: 1, mission: 1, world: 'node1' });
+        h.emit('espionage.timer.fleetReport', { owner, spy: owner, spyId: 1, mission: 1 });
         h.emit('espionage.arrived', { owner, spyId: 1, planetId: 'node1' });
         h.emit('espionage.waiting', { owner, spyId: 1, planetId: 'node1', kind: 'theft' });
         h.emit('espionage.home', { owner, spyId: 1, planetId: 'node1' });
@@ -1761,7 +1763,7 @@ describe('MatchRoom — event fog (personal/bilateral audiences, hero privacy)',
     ];
     // Every entry of the server's list is exercised here, so a new one can't skip this test.
     expect([...OWNER_ONLY_EVENTS.keys()].sort()).toEqual([...intel].sort());
-    for (const type of intel) {
+    for (const type of [...intel, 'espionage.timer.waypoint', 'espionage.timer.fleetReport']) {
       expect(lastEvents(p1), type).toContain(type);
       expect(lastEvents(p2), type).not.toContain(type); // p2 identifies node1, still not news for p2
       expect(lastEvents(p3), type).not.toContain(type);
