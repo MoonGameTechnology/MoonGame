@@ -1446,7 +1446,7 @@ export interface Hero {
   /** Pending deployment; its destination and deadline survive save/restore. */
   /** Chosen reserve hull; absent keeps legacy archetype behavior. */
   flagship?: string;
-  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number };
+  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number; paid?: Record<string, number> }; // paid: hull price taken at start, refunded without a ship
   /** Rarity tier (e.g. `common` | `rare` | `legendary` | `main`) → `data.heroGrades`.
    *  Drives BOTH of the hero's budgets, and the core enforces them: how many abilities
    *  may be worn (`skillSlots`, HPR-1.2) and the bonus module bays on top of the hull

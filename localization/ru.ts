@@ -3828,6 +3828,8 @@ export const ru: Record<string, string> = {
   'hero.hq.slot-research': 'Дополнительные слоты открываются в технологиях командования.',
   'hero.hq.mobilize': 'Мобилизовать · {h}',
   'hero.hq.deploy': 'Развернуть',
+  'hero.hq.land-ally': 'Высадка у союзника',
+  'hero.hq.land-fleet': 'Высадка на флот',
   'hero.hq.deployed': '⚓ развёрнут',
   'hero.hq.deployed-count': 'Занято слотов: {a}/{c}',
   'hero.hq.empty': 'У вас пока нет героев.',

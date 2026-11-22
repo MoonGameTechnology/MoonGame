@@ -589,7 +589,9 @@ describe('верфь — окно', () => {
     expect(win.html()).toContain('×2');
   });
 
-  it.each(['boarding_translocation', 'diplomatic_landing'])('preserves map deployment targeting for %s', (ability) => {
+  // Owner 2026-11-22: «Мобилизовать» queues every hero on this world's line; the landing
+  // skill (ally world / own fleet) is its own button that picks the place on the map.
+  it.each(['boarding_translocation', 'diplomatic_landing'])('%s: «Мобилизовать» queues on the world, the skill button picks on the map', (ability) => {
     const s = rich();
     const hero = Object.values(s.heroes!).find(h => h.owner === 'p1')!;
     hero.abilities = [ability];
@@ -599,15 +601,18 @@ describe('верфь — окно', () => {
     const yard = initShipyard(hostOf({ root: () => win, state: () => s,
       order: action => void sent.push(action),
       heroClick: target => {
-        if (!target.closest('[data-hspawn]')) return null;
+        if (!target.closest('[data-hspawn-map]')) return null;
         targetPicker = true;
         return 'close';
       },
     }));
     yard.open('ships');
     win.fire(click('[data-hspawn]', { hspawn: hero.id }));
+    expect(targetPicker).toBe(false);
+    expect(sent.map(a => a.type)).toEqual(['hero.spawn']);
+    win.fire(click('[data-hspawn-map]', { hspawnMap: hero.id }));
     expect(targetPicker).toBe(true);
-    expect(sent).toEqual([]);
+    expect(sent).toHaveLength(1);
     expect(win.shown()).toBe(false);
   });
 

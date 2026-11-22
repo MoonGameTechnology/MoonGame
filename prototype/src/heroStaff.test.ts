@@ -523,6 +523,15 @@ describe('штаб героев — клики', () => {
     expect(notes.length).toBe(1);
   });
 
+  it('кнопка навыка высадки (союзник / свой флот) взводит выбор места на карте', () => {
+    const s = staffed();
+    const hero = ownHeroes(s, 'p1')[0]!;
+    const armed: string[] = [];
+    const staff = initHeroStaff(hostOf({ state: () => s, armSpawn: (h) => armed.push(h) }));
+    expect(staff.click(click('[data-hspawn-map]', { hspawnMap: hero.id }))).toBe('close');
+    expect(armed).toEqual([hero.id]);
+  });
+
   it('покупка узла уходит приказом в ядро и гасит досье', () => {
     const s = staffed();
     const hero = ownHeroes(s, 'p1')[0]!;

@@ -10,7 +10,10 @@ import {
   matchUnitHours,
   createKernel,
   heroModule,
+  matchUnitCost,
 } from '../../packages/shared-core/src/index';
+import { setStance } from '../../packages/shared-core/src/state/diplomacy';
+import { heroOnLane, mobilizationBusy } from '../../packages/shared-core/src/state/mobilization';
 import { initHeroStaff } from './heroStaff';
 import { liveText } from './liveTimers.fixture';
 import { techFx } from './techTree';
@@ -20,11 +23,57 @@ import { HOUR } from './time';
 function ready() {
   const state = newGame({ mapId: 'duel-1', seats: networkSeats('ffa', 'duel-1') });
   state.players.p1!.technologies!.completed.push('signal_corps', 'flagship_command');
+  // The hero's ship is paid at the start (owner 2026-11-22): enough for any test here.
+  for (const res of Object.keys(state.players.p1!.resources)) state.players.p1!.resources[res] = 100_000;
   const heroes = Object.values(state.heroes!).filter((h) => h.owner === 'p1');
   return { state, heroes, duration: matchUnitHours(state, data.units.hero!.buildTimeHours) * HOUR };
 }
 
+const price = (state: ReturnType<typeof newGame>) => matchUnitCost(state, data.units.hero!);
+
 describe('main-game hero mobilization', () => {
+  it('pays the hull price when the preparation starts and refuses without it', () => {
+    const { state, heroes } = ready();
+    const cost = price(state);
+    expect(Object.values(cost).some((v) => v > 0)).toBe(true);
+    const before = { ...state.players.p1!.resources };
+    const paid = order(state, spawnHero('p1', heroes[2]!.id, 'home_1'), state.time).state;
+    for (const [res, v] of Object.entries(cost))
+      expect(paid.players.p1!.resources[res]).toBeCloseTo(before[res]! - v, 6);
+    const broke = ready().state;
+    for (const res of Object.keys(broke.players.p1!.resources)) broke.players.p1!.resources[res] = 0;
+    expect(canOrder(broke, spawnHero('p1', heroes[2]!.id, 'home_1'))).toBe('E_INSUFFICIENT');
+  });
+
+  it('a hero landing at an allied world runs its own timer and leaves that line free', () => {
+    const { state, heroes } = ready();
+    const commander = heroes.find((h) => h.archetype === 'commander')!;
+    // p2's world is an allied world for this check.
+    const ally = Object.values(state.planets).find((p) => p.owner === 'p2')!;
+    setStance(state, 'p1', 'p2', 'alliance');
+    const result = order(state, spawnHero('p1', commander.id, ally.id), state.time);
+    expect(result.error).toBeUndefined();
+    const m = result.state.heroes![commander.id]!.mobilization!;
+    expect(m.queued).toBeUndefined();
+    expect(m.target).toBe(ally.id);
+    expect(mobilizationBusy(result.state, ally.id, data)).toBe(false);
+    expect(heroOnLane(result.state, result.state.heroes![commander.id]!, ally.id)).toBe(false);
+  });
+
+  it('returns the price when a started preparation ends without a ship', () => {
+    const { state, heroes } = ready();
+    const before = state.players.p1!.resources.metal!;
+    const pending = order(state, spawnHero('p1', heroes[2]!.id, 'home_1'), state.time).state;
+    expect(pending.players.p1!.resources.metal!).toBeLessThan(before);
+    // The tech that opens the hull is lost before completion: no ship, the price comes back.
+    pending.players.p1!.technologies!.completed = pending.players.p1!.technologies!.completed.filter(
+      (id) => id !== 'flagship_command',
+    );
+    const done = advance(pending, pending.heroes![heroes[2]!.id]!.mobilization!.readyAt).state;
+    expect(done.heroes![heroes[2]!.id]!.fleetId).toBeUndefined();
+    expect(done.players.p1!.resources.metal!).toBeGreaterThanOrEqual(before);
+  });
+
   it('starts with one place and opens the second and third through completed research', () => {
     const { state } = ready();
     expect(heroActiveCap(state, 'p1', data)).toBe(1);
@@ -44,7 +93,7 @@ describe('main-game hero mobilization', () => {
     expect(JSON.stringify(state)).toBe(before);
     const pending = result.state.heroes![hero.id]!;
     expect(pending.fleetId).toBeUndefined();
-    expect(pending.mobilization).toEqual({ target: 'home_1', startedAt: 0, readyAt: duration });
+    expect(pending.mobilization).toEqual({ target: 'home_1', startedAt: 0, readyAt: duration, paid: price(state) });
     const early = advance(result.state, duration - 1).state;
     expect(early.heroes![hero.id]!.fleetId).toBeUndefined();
     const done = advance(early, duration).state;

@@ -8,6 +8,7 @@ import {
   constructionModule,
   heroModule,
   activeHeroCount,
+  matchUnitCost,
 } from '../../packages/shared-core/src/index';
 
 function ready() {
@@ -88,7 +89,7 @@ describe('shared ground and hero mobilization', () => {
       'E_QUEUE_FULL',
     );
   });
-  it('an unpaid unit at the head cannot be bypassed by a free hero; cancelling wakes the hero once', () => {
+  it('an unpaid unit at the head cannot be bypassed by the hero behind it; cancelling wakes the hero once', () => {
     const { s, hero } = ready();
     let state = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
     state = order(state, buildUnit('p1', 'home_1', 'tank', 1), s.time).state;
@@ -102,6 +103,8 @@ describe('shared ground and hero mobilization', () => {
     if (!result.ok) return;
     state = result.state;
     expect(state.heroes![hero.id]!.mobilization?.queued).toBe(true);
+    // Enough for the hero's hull only: the hero is paid at its start, like any unit.
+    Object.assign(state.players.p1!.resources, matchUnitCost(state, data.units.hero!));
     const seq = state.planets.home_1!.buildQueue![0]!.id;
     const cancelled = kernel.applyAction(
       state,
