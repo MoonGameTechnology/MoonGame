@@ -497,6 +497,11 @@ export const FORK_PLANET_SOLO_MIGRATION = after(SPY_WAY_SOLO_MIGRATION, { toRule
  *  attacking operations take microelectronics too. Prices only — a saved spy flies on unchanged. */
 export const SPY_FEE_TENFOLD_SOLO_MIGRATION = after(FORK_PLANET_SOLO_MIGRATION, { toRules: '1f71774d03d3dd' });
 
+/** `hero` 4.13.0: a hero's mobilization pays its flagship's price at the start (optional
+ *  `mobilization.paid`, refunded without a ship); landing at an allied world takes no line.
+ *  A saved preparation without `paid` finishes as before. */
+export const HERO_PRICE_SOLO_MIGRATION = after(SPY_FEE_TENFOLD_SOLO_MIGRATION, { toRules: '000e49ff722a60' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -546,4 +551,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SPY_WAY_SOLO_MIGRATION,
   FORK_PLANET_SOLO_MIGRATION,
   SPY_FEE_TENFOLD_SOLO_MIGRATION,
+  HERO_PRICE_SOLO_MIGRATION,
 ];

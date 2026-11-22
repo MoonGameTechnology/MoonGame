@@ -3819,6 +3819,8 @@ export const en: Record<string, string> = {
   'hero.hq.slot-research': 'Unlock additional hero slots through command research.',
   'hero.hq.mobilize': 'Mobilize · {h}',
   'hero.hq.deploy': 'Deploy',
+  'hero.hq.land-ally': 'Land at an ally',
+  'hero.hq.land-fleet': 'Land on a fleet',
   'hero.hq.deployed': '⚓ deployed',
   'hero.hq.deployed-count': 'Occupied slots: {a}/{c}',
   'hero.hq.empty': 'You have no heroes yet.',
