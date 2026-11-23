@@ -217,8 +217,8 @@ function moduleCard(s: ArsenalState, id: string): string {
 
 function groupHead(icon: string, title: string, have: number, total: number): string {
   return (
-    `<h3 class="ar-group-h">${icon ? `<span aria-hidden="true">${icon}</span>` : ''}${esc(title)}` +
-    `<small${have === 0 ? ' class="zero"' : ''}>${t('arsenal.count', { n: have, m: total })}</small></h3>`
+    `<summary class="ar-group-h">${icon ? `<span aria-hidden="true">${icon}</span>` : ''}${esc(title)}` +
+    `<small${have === 0 ? ' class="zero"' : ''}>${t('arsenal.count', { n: have, m: total })}</small></summary>`
   );
 }
 
@@ -226,8 +226,8 @@ function moduleListHtml(s: ArsenalState, modules: readonly string[]): string {
   return moduleGroups(modules, data)
     .map(
       (g) =>
-        `<section class="ar-group">${groupHead(SLOT_ICON[g.slot] ?? '', t(MODULE_GROUP_KEY[g.slot] ?? g.slot), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
-        `<div class="ar-mgrid">${g.ids.map((id) => moduleCard(s, id)).join('')}</div></section>`,
+        `<details class="ar-group" data-ar-group="module-${esc(g.slot)}" open>${groupHead(SLOT_ICON[g.slot] ?? '', t(MODULE_GROUP_KEY[g.slot] ?? g.slot), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
+        `<div class="ar-mgrid">${g.ids.map((id) => moduleCard(s, id)).join('')}</div></details>`,
     )
     .join('');
 }
@@ -257,8 +257,8 @@ function hullListHtml(s: ArsenalState, hulls: readonly string[]): string {
   return hullGroups(hulls, data)
     .map(
       (g) =>
-        `<section class="ar-group">${groupHead('', t(HULL_GROUP_KEY[g.group]), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
-        `<div class="ar-hgrid">${g.ids.map((id) => hullCard(s, id)).join('')}</div></section>`,
+        `<details class="ar-group" data-ar-group="hull-${esc(g.group)}" open>${groupHead('', t(HULL_GROUP_KEY[g.group]), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
+        `<div class="ar-hgrid">${g.ids.map((id) => hullCard(s, id)).join('')}</div></details>`,
     )
     .join('');
 }
@@ -757,13 +757,22 @@ export function initArsenal(host: ArsenalHost): {
   /** The warrants on the head as last painted (the auction's answers repaint only a change). */
   let shownWarrants = 0;
 
+  const collapsedGroups = new Set<string>();
+
   function paint(): void {
     const s = state();
     shownWarrants = s.warrants ?? 0;
     const root = host.root();
     const detail = root.querySelector?.('.ar-detail');
     const keep = detail?.scrollTop ?? 0;
+    const groups = () => Array.from(root.querySelectorAll?.<HTMLDetailsElement>('details[data-ar-group]') ?? []);
+    for (const group of groups()) {
+      const key = group.dataset.arGroup!;
+      if (group.open) collapsedGroups.delete(key);
+      else collapsedGroups.add(key);
+    }
     root.innerHTML = arsenalHtml(s);
+    for (const group of groups()) group.open = !collapsedGroups.has(group.dataset.arGroup!);
     const fresh = root.querySelector?.('.ar-detail');
     if (fresh) fresh.scrollTop = keep;
     const sheet = host.sheet();
