@@ -1129,7 +1129,6 @@ function project(
     if (Object.keys(mine).length) view.missionFacts = mine;
     else delete view.missionFacts;
   }
-
   // Other players' private data: keep identity, drop treasury and research (incl. the
   // chosen research leader — its branch focus / +slot is strategic, not public). A posted
   // recon agent's deeper layers (SPY-13) keep the treasury and the research of its world's owner.
@@ -1146,6 +1145,7 @@ function project(
     delete player.steward;
     delete player.stewardLog;
     delete player.stewardHoldPoints;
+    delete player.heroSkillPresets;
     delete player.arsenal; // what an enemy CAN build is strategic intel (ARS-3)
     delete player.speedup; // how much a rival has paid to hurry is owner-private (TEC-3)
   }

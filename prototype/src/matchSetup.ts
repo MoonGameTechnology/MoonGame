@@ -10,6 +10,8 @@
  * re-exports it unchanged.
  */
 import {
+  applyHeroSkillPreset,
+  type HeroSkillPresets,
   createInitialState,
   buildStateFromMap,
   matchStart,
@@ -106,6 +108,7 @@ export interface SetupConfig {
   /** The player's hero roster (up to 3 loadouts), composed in the main menu. Absent →
    *  DEFAULT_HEROES. In-match instances / capital / respawn land in a later phase. */
   heroes?: HeroLoadout[];
+  heroSkillPresets?: HeroSkillPresets;
   /** The player's ship blueprints — a module loadout per hull class (the "Верфь"
    *  designer). Frozen at session start (GDD §2). Absent → DEFAULT_SHIP_LOADOUTS. */
   ships?: ShipLoadout[];
@@ -428,6 +431,8 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
       0,
       roster.findIndex((x) => x.grade === 'main'),
     );
+    const presets = (!seat.ai && setup.heroSkillPresets) || {};
+    players[seat.id]!.heroSkillPresets = structuredClone(presets);
     roster.forEach((loadout, i) => {
       const archetype = ARCHETYPE_OF_GRADE[loadout.grade] ?? 'commander';
       const def = data.heroes[archetype];
@@ -464,6 +469,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
         home: seat.start,
         ...(main && !researchStart ? { alive: true, fleetId: `${seat.id}-1` } : {}),
       };
+      applyHeroSkillPreset(heroes[heroId]!, presets, data);
     });
   }
   // Free-for-all seeds every pair at PEACE (not the core's war default): no marching

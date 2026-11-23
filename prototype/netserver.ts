@@ -65,7 +65,7 @@ import { createPushDispatcher } from '../packages/server/src/pushDispatch';
 import { MemoryPushStore, PostgresPushStore, type PushStore } from '../packages/server/src/store';
 import { MemoryPlayerActivityStore, PostgresPlayerActivityStore } from '../packages/server/src/playerActivity';
 import { registerPlayerActivityApi } from '../packages/server/src/playerActivityApi';
-import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from '../packages/server/src/profileStore';
+import { MemoryProfileStore, PostgresProfileStore, type ProfileStore, type HeroPresetStore } from '../packages/server/src/profileStore';
 import { creditProfileMatch } from '../packages/server/src/profileCredit';
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type BotAssignment, type BotIdentity } from '../packages/server/src/botRoster';
 import { botMatchLimit, startBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
@@ -350,7 +350,7 @@ let receiptStore: ReceiptStore;
 let userStore: UserStore;
 let friendStore: FriendStore;
 let commanderStore: CommanderStore;
-let profileStore: ProfileStore;
+let profileStore: ProfileStore & HeroPresetStore;
 let botStore: BotRosterStore;
 let registrationRewards: RegistrationRewardStore;
 let corpStore: CorpStore;
@@ -1702,7 +1702,7 @@ const server = createMultiplayerServer({
       });
       // MetaMarket (EC-3) — тот же слайс аукциона, что в проде: прото-хост не заводит
       // свою торговлю. Фаусет — из окружения, по умолчанию выключен.
-      registerArsenalApi(app, { store: arsenalStore, identify: identifySession });
+      registerArsenalApi(app, { store: arsenalStore, presets: { store: profileStore, data }, identify: identifySession });
       const refreshAccountArsenal = async (who: { accountId: string; login: string }): Promise<void> => {
         await syncAccountArsenal({ ...who, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
       };
@@ -1847,6 +1847,7 @@ const server = createMultiplayerServer({
             release: () => accountStore.releaseSeat(id, login),
             room,
             scientists: preferredScientists,
+            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId) } : {}),
           });
           if (!seat.ok) return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
           if (accountId) {

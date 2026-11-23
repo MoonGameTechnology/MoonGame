@@ -25,7 +25,7 @@ const browser = await launchBrowser();
 mkdirSync('.playwright-mcp', { recursive: true });
 const results = [];
 try {
-  for (const [locale, width, height] of [['ru', 1366, 900], ['en', 390, 844]]) {
+  for (const [locale, width, height] of [['ru', 1366, 900], ['en', 390, 844], ['ru', 360, 800]]) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
     await context.addInitScript((lang) => localStorage.setItem('vd.locale', lang), locale);
     const page = await context.newPage();
@@ -38,7 +38,19 @@ try {
       await page.locator('#cnew').click();
       await page.locator('[data-hub="arsenal"]').click();
       await page.locator('[data-ar-tab="heroes"]').click();
+      const heroes = page.locator('.ar-hero-roster');
+      if (width < 600) {
+        const tiles = await heroes.locator('button').evaluateAll((buttons) =>
+          buttons.slice(0, 3).map((button) => button.getBoundingClientRect().top));
+        assert.equal(tiles[0], tiles[1]);
+        assert(tiles[2] > tiles[0]);
+        assert(await heroes.evaluate((el) => el.scrollWidth <= el.clientWidth));
+        assert.equal(await page.locator('.ar-hero-detail').count(), 0);
+      }
       await page.locator('[data-ar-hero="commander"]').click();
+      const skill = page.locator('.ar-hero-skill').first();
+      await skill.locator('summary').click();
+      assert(await skill.locator('p').isVisible());
       assert(await page.locator('.ar-hero-skills').isVisible());
       assert((await page.locator('.ar-hero .hero-portrait').first().boundingBox()).width >= 40);
       assert.equal(await page.locator('[data-ar-hero-sector]').count(), 0);
@@ -46,6 +58,11 @@ try {
       const tabBox = await page.locator('[data-ar-tab="heroes"]').boundingBox();
       assert(tabBox.x + tabBox.width <= width);
       await page.screenshot({ path: `.playwright-mcp/hero-catalog-${locale}.png`, fullPage: true });
+      if (width < 600) {
+        await page.locator('.ar-sheet [data-ar-close]').click();
+        assert.equal(await page.locator('.ar-sheet').count(), 0);
+        assert(await page.locator('[data-ar-hero="commander"]').evaluate((el) => el === document.activeElement));
+      }
       await page.evaluate(() => window.__heroArsenalTest.seed());
       await page.evaluate(() => window.__heroArsenalTest.openSector('commander'));
       await page.locator('[data-prep="hero-tab"][data-id="ship"]').waitFor();

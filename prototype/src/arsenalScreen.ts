@@ -1,5 +1,7 @@
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
-import { arsenalHeroesHtml } from './arsenalHeroes';
+import { createHeroPresetClient } from './heroPresetClient';
+import type { HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
+import { arsenalHeroesHtml, arsenalHeroDetailHtml, replaceArsenalSkill } from './arsenalHeroes';
 /**
  * «Арсенал» — the hub tab over the account's persistent collection and its workshop (ARS-5,
  * REFM-5; переделан по макету, заказ владельца 2026-10-19 и «Делай» 2026-10-20).
@@ -161,6 +163,10 @@ export interface ArsenalState {
   module: string | undefined;
   hull: string | undefined;
   hero?: string;
+  presets?: HeroSkillPresets;
+  presetSlot?: number;
+  presetBusy?: boolean;
+  presetFailed?: boolean;
   confirm: ArsenalConfirm | null;
   /** A read problem, shown under the head. */
   status: { text: string; error: boolean } | null;
@@ -326,7 +332,7 @@ export function arsenalHtml(s: ArsenalState): string {
     `<div class="ar-head"><div><div class="ar-title"><h2>${t('hub.nav.arsenal')}</h2>` +
     `<span class="ar-wallet">${warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')}</span></div><p class="ar-rule">${t('arsenal.rule')}</p></div>` +
     `<div class="ar-tabs" role="tablist" aria-label="${esc(t('arsenal.tabs'))}">${tab('modules', 'arsenal.tab.modules', modules)}${tab('hulls', 'arsenal.tab.hulls', hulls)}<button type="button" class="ar-tab" role="tab" data-ar-tab="heroes" aria-selected="${s.tab === 'heroes'}">${t('arsenal.tab.heroes')}</button></div></div>`;
-  if (s.tab === 'heroes') return head + arsenalHeroesHtml(s.hero);
+  if (s.tab === 'heroes') return head + arsenalHeroesHtml(s.hero, s.wide, s);
   const list = s.tab === 'modules' ? moduleListHtml(s, modules) : hullListHtml(s, hulls);
   return (
     head +
@@ -615,6 +621,7 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
 
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
+  if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero, s);
   const { hulls, modules } = catalogOf(s);
   if (s.tab === 'modules')
     return s.module && modules.includes(s.module) ? moduleDetailHtml(s, s.module, hulls) : '';
@@ -648,6 +655,7 @@ export interface ArsenalHost {
   /** The auction wallet's last known balance (the home screen's number). */
   warrants?(): number;
   openHeroMatch?(): void;
+  heroPresetKey?(): string;
   /** The auction's sell form for this copy. */
   sell(itemId: string): void;
   /** «Снабжение» on its season (rewards are claimed there). */
@@ -659,9 +667,21 @@ export interface ArsenalHost {
   requestId?(): string;
 }
 
-/** Wire the tab up: paints, the cache, the shared economy session and the sheet. Call once
- *  at boot — it attaches the click delegates. */
-export function initArsenal(host: ArsenalHost): {
+const readStatus = (st: MetaEconomyStatus): ArsenalState['status'] => {
+  if (st.kind === 'loading') return { text: t('arsenal.loading'), error: false };
+  if (st.kind === 'unavailable') return { text: t('arsenal.unavailable'), error: true };
+  return null;
+};
+const actionNotice = (st: MetaEconomyStatus, acting: boolean): ArsenalState['notice'] => {
+  if (!acting) return null;
+  if (st.kind === 'pending') return { text: t('arsenal.pending'), error: false };
+  if (st.kind === 'done' && st.receipt?.moduleUpgrade?.success) return null;
+  if (st.kind === 'done') return st.key ? { text: t(st.key), error: false } : null;
+  if (st.kind === 'failed') return { text: t(st.key ?? 'arsenal.failed'), error: true };
+  return null;
+};
+
+interface ArsenalController {
   refresh(): Promise<void>;
   items(): readonly ArsenalItem[];
   /** Another commander signed in or out: drop the collection, as at boot. */
@@ -674,12 +694,18 @@ export function initArsenal(host: ArsenalHost): {
   isOpen(): boolean;
   /** Close the sheet: Back, or the hub left the tab. */
   close(): void;
-} {
+}
+
+/** Wire the tab up: paints, the cache, the shared economy session and the sheet. Call once
+ *  at boot — it attaches the click delegates. */
+export function initArsenal(host: ArsenalHost): ArsenalController {
   let items: ArsenalItem[] = [];
   let tab: ArsenalTab = 'modules';
   let module: string | undefined;
   let hull: string | undefined;
   let hero: string | undefined;
+  let presetSlot: number | undefined;
+  const presetClient = createHeroPresetClient(() => host.heroPresetKey?.() ?? 'vd.hero-skills.guest', () => host.authorizedBase(), () => paint());
   /** The player opened an item: the default (the goal, the first missing) no longer moves it. */
   let chosen = false;
   let confirm: ArsenalConfirm | null = null;
@@ -707,20 +733,6 @@ export function initArsenal(host: ArsenalHost): {
     ...(host.requestId ? { requestId: () => host.requestId!() } : {}),
   });
 
-  const readStatus = (st: MetaEconomyStatus): ArsenalState['status'] => {
-    if (st.kind === 'loading') return { text: t('arsenal.loading'), error: false };
-    if (st.kind === 'unavailable') return { text: t('arsenal.unavailable'), error: true };
-    return null;
-  };
-  const actionNotice = (st: MetaEconomyStatus): ArsenalState['notice'] => {
-    if (!acting) return null;
-    if (st.kind === 'pending') return { text: t('arsenal.pending'), error: false };
-    if (st.kind === 'done' && st.receipt?.moduleUpgrade?.success) return null;
-    if (st.kind === 'done') return st.key ? { text: t(st.key), error: false } : null;
-    if (st.kind === 'failed') return { text: t(st.key ?? 'arsenal.failed'), error: true };
-    return null;
-  };
-
   function state(): ArsenalState {
     const st = client.status();
     const live = forgotten ? null : client.view();
@@ -745,16 +757,17 @@ export function initArsenal(host: ArsenalHost): {
       module,
       hull,
       ...(hero ? { hero } : {}),
+      ...presetClient.state(),
+      ...(presetSlot === undefined ? {} : { presetSlot }),
       confirm,
       status: readStatus(st),
-      notice: actionNotice(st),
+      notice: actionNotice(st, acting),
       upgradeResult: acting && st.kind === 'done' ? st.receipt?.moduleUpgrade : undefined,
       wide,
       warrants: host.warrants?.() ?? 0,
     };
   }
 
-  /** The warrants on the head as last painted (the auction's answers repaint only a change). */
   let shownWarrants = 0;
 
   const collapsedGroups = new Set<string>();
@@ -793,9 +806,11 @@ export function initArsenal(host: ArsenalHost): {
 
   function open(kind: ArsenalTab, id: string, from?: string): void {
     tab = kind;
+    presetSlot = undefined;
     if (kind === 'modules') module = id;
+    else if (kind === 'heroes') hero = id;
     else hull = id;
-    chosen = true;
+    if (kind !== 'heroes') chosen = true;
     confirm = null;
     acting = false;
     if (!wide && !sheetOpen) {
@@ -812,6 +827,7 @@ export function initArsenal(host: ArsenalHost): {
   function close(): void {
     if (!sheetOpen) return;
     sheetOpen = false;
+    presetSlot = undefined;
     confirm = null;
     acting = false;
     paint();
@@ -841,12 +857,31 @@ export function initArsenal(host: ArsenalHost): {
     if (d.arTab) {
       tab = d.arTab === 'heroes' ? 'heroes' : d.arTab === 'hulls' ? 'hulls' : 'modules';
       sheetOpen = false;
+      presetSlot = undefined;
+      if (tab === 'heroes') detach('арсенал: навыки', presetClient.update());
       confirm = null;
       acting = false;
       return paint();
     }
-    if (d.arHero) { hero = d.arHero; return paint(); }
-    if (d.arHeroMatch !== undefined) return host.openHeroMatch?.();
+    if (d.arPresetRetry !== undefined) { detach('арсенал: навыки', presetClient.update()); return; }
+    if (d.arSkillSlot !== undefined && d.arForHero) {
+      hero = d.arForHero;
+      const index = Number(d.arSkillSlot);
+      presetSlot = presetSlot === index ? undefined : index;
+      return paint();
+    }
+    if (d.arSkillPick !== undefined && hero && presetSlot !== undefined) {
+      const slots = replaceArsenalSkill(hero, presetClient.state().presets, presetSlot, d.arSkillPick || null);
+      if (!slots) return;
+      presetSlot = undefined;
+      detach('арсенал: сохранить навыки', presetClient.update({ hero, slots }));
+      return;
+    }
+    if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
+    if (d.arHeroMatch !== undefined) {
+      close();
+      return host.openHeroMatch?.();
+    }
     if (d.arModule) return open('modules', d.arModule, byAttr('data-ar-module', d.arModule));
     if (d.arHull) return open('hulls', d.arHull, byAttr('data-ar-hull', d.arHull));
     if (d.arPick !== undefined) {
@@ -931,6 +966,7 @@ export function initArsenal(host: ArsenalHost): {
 
   /** Cache-first paint, then the server's view. A failed read keeps the cache. */
   async function refresh(): Promise<void> {
+    if (tab === 'heroes') detach('арсенал: навыки', presetClient.update());
     items = parseArsenalItems(host.readCache());
     acting = false;
     paint();
@@ -939,10 +975,10 @@ export function initArsenal(host: ArsenalHost): {
 
   return {
     refresh,
-    // A guest has no collection: the cache is not handed to the shipyard or the auction either.
     items: () => (client.status().kind === 'guest' ? [] : items),
-    // Until the next read the shipyard and the auction get nothing, not the previous account's.
     forget: () => {
+      presetClient.forget();
+      presetSlot = undefined;
       items = [];
       lastView = null;
       forgotten = true;

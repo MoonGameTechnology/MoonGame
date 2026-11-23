@@ -1,3 +1,4 @@
+import { applyHeroSkillPreset, heroSkillLayout } from '../util/heroSkillPreset';
 import { heroModuleSlots } from '../state/heroFlagship';
 export { heroModuleSlots } from '../state/heroFlagship';
 import { heroFlagshipUnit } from '../state/heroFlagship';
@@ -337,6 +338,7 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
         ...def.startPassives.filter((id) => h.ctx.data.heroPassives[id]?.slotted),
       ].slice(0, def.slots),
     };
+    if (player.heroSkillPresets) applyHeroSkillPreset(hero, player.heroSkillPresets, h.ctx.data);
     (h.state.heroes ??= {})[id] = hero;
     formHeroShip(h, hero, at);
     h.emit('hero.spawned', { owner: hero.owner, heroId: id, fleetId: hero.fleetId, at });
@@ -379,18 +381,6 @@ export function heroSkillSlots(hero: Hero, data: HandlerContext['ctx']['data']):
  *  wearing were the same thing — everything owned counts as worn, so old saves and
  *  replays behave exactly as before this field existed. `null` holes in the owned list
  *  (empty designer slots) are not abilities and never count. */
-/** Module bays the hero's SHIP offers: the hull's own typed slots plus the grade's
- *  `moduleSlots` bonus (§0.38 — hardware is equal across heroes, and only the main hero,
- *  the player's personal flagship, carries one bay more) plus the hero's own snapshot
- *  (`Hero.moduleSlots`, the Sector Zero hero stars). Unknown hull or grade ⇒ the part that
- *  IS known still counts; nothing here can crash a match (modulesystem.md). */
-
-
-/** The hero's ship as a `UnitStack`: the hull plus whatever hardware the hero carries.
- *  An empty set leaves the key ABSENT rather than writing `[]` — a stack's loadout is
- *  part of its merge identity, so an empty array would split stacks that used to merge
- *  and change old behaviour for heroes that own no modules. */
-
 export function equippedOf(hero: Hero): string[] {
   if (hero.equipped !== undefined) return hero.equipped;
   return (hero.abilities ?? []).filter((a): a is string => a !== null);
@@ -1018,10 +1008,7 @@ export const heroModule: GameModule = {
     // wearing became two things here: `Hero.abilities` is the pool the player has
     // collected, `Hero.equipped` is what fits in the rarity's budget and can be cast.
     //
-    // Reversible on purpose: a
-    // loadout the player cannot rearrange is a trap, and the whole point of slots is
-    // choosing between what you own. Costs nothing — the price was paid when the
-    // ability was earned.
+    // Switching an owned skill is free. The signature skill stays in its slot.
     api.onAction('hero.equip', (action, h) => {
       const { heroId, abilityId } = action.payload as { heroId?: string; abilityId?: string };
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
@@ -1076,6 +1063,8 @@ export const heroModule: GameModule = {
       if (hero.alive === false) return h.reject('E_HERO_DEAD');
       const equipped = equippedOf(hero);
       if (!equipped.includes(abilityId)) return h.reject('E_NOT_EQUIPPED');
+      if (h.state.players[hero.owner]?.heroSkillPresets && hero.archetype && heroSkillLayout(hero.archetype, h.ctx.data).innate === abilityId)
+        return h.reject('E_NO_ABILITY');
       // Writing the filtered list MATERIALISES `equipped` for a legacy hero: from here
       // on it says explicitly what is worn, which is exactly what taking a slot off
       // means. A hero grandfathered over its budget shrinks toward it, never past it.

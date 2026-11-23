@@ -189,8 +189,8 @@ export interface Player {
    *  Owner-private like the treasury (stripped from other players' views). LARS-1
    *  will complement this with the live server-side ownership read (LARS-0.2). */
   arsenal?: PlayerArsenal;
+  heroSkillPresets?: import('../util/heroSkillPreset').HeroSkillPresets;
 }
-
 
 /** A live Steward delegation on a player (see `Player.steward`). */
 export interface StewardState {

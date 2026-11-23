@@ -1,3 +1,4 @@
+import { heroPresetKey } from './heroPresetClient';
 import { connectToMatch } from './matchJoin';
 /**
  * Хозяин хаба (REFM-220): показ хаба и его вкладки, карьера по позывному,
@@ -535,6 +536,7 @@ export function initHubScreen(host: HubScreenHost): void {
     });
   if (!__SECTOR_ZERO_ONLY__)
     arsenal = initArsenal({
+      heroPresetKey: () => heroPresetKey(game.resolveServer()?.base, game.nick()),
       root: () => $('hp-arsenal'),
       sheet: () => $('arsenal-sheet'),
       narrow: () => $('hp-arsenal').clientWidth < ARSENAL_WIDE_MIN,

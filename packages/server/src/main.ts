@@ -472,6 +472,7 @@ const matchApi: MatchApiDeps = {
       release: () => accountStore.releaseSeat(matchId, nick),
       room,
       scientists: preferredScientists,
+      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId) } : {}),
     });
       if (!seat.ok)
         return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
@@ -702,7 +703,7 @@ const server = createMultiplayerServer({
           registerMedalApi(scope, { service: medalService, identify });
             }
           // Arsenal witryna (ARS-5) — read-only, session-gated: my own items only.
-          registerArsenalApi(scope, { store: stores.arsenalStore, identify });
+          registerArsenalApi(scope, { store: stores.arsenalStore, presets: { store: stores.profileStore, data }, identify });
           registerCorpMaterialsApi(scope, new CorpMaterials({ store: stores.metaEconomy, catalog: metaCatalog, corps: stores.corpStore }), identify, process.env.CORPORATIONS_MAINTENANCE !== '1');
           registerMetaEconomyApi(scope, {
             economy: metaEconomy,
