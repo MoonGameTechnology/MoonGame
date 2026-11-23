@@ -341,6 +341,7 @@ describe('REFM-236 — слушатели холста', () => {
       'pointerdown',
       'pointermove',
       'pointerup',
+      'touchend',
       'pointercancel',
       'lostpointercapture',
       'wheel',
@@ -349,6 +350,7 @@ describe('REFM-236 — слушатели холста', () => {
       'pointerleave',
       'contextmenu',
     ]);
+    expect(listeners.find((l) => l.type === 'touchend')!.options).toEqual({ passive: false });
     expect(listeners.find((l) => l.type === 'wheel')!.options).toEqual({ passive: false });
   });
 });
