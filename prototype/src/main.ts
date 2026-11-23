@@ -509,6 +509,7 @@ import {
   pruneSelection,
   selFleet,
   selFleets,
+  selFork,
   selPlanet,
   selStrike,
   selSquadron,
@@ -1880,15 +1881,12 @@ function updateMobileHud(): void {
   const fid = panelFleet();
   const f = fid ? s.fleets[fid] : null;
   const inspectable = f && fleetSeen(f);
-  const key = selStrike
-    ? `strike:${selStrike}`
-    : selSquadron
-    ? `sq:${selSquadron}`
-    : selPlanet && s.planets[selPlanet]
-      ? `planet:${selPlanet}`
-      : inspectable
-        ? `fleet:${fid}`
-        : selectedFleetIds().join('|');
+  const key =
+    (selFork && `fork:${selFork.province}:${selFork.trail}`) ||
+    (selStrike && `strike:${selStrike}`) ||
+    (selSquadron && `sq:${selSquadron}`) ||
+    (selPlanet && s.planets[selPlanet] && `planet:${selPlanet}`) ||
+    (inspectable && `fleet:${fid}`) || selectedFleetIds().join('|');
   const choices: MobileChoice[] = [];
   for (const pick of mobileChoices) {
     if (pick.kind === 'strike') {

@@ -142,7 +142,7 @@ body.mobile-ui #mobile-sheet #side {
   background: none;
   clip-path: none;
 }
-body.mobile-ui #mobile-sheet:not(.expanded):not(.aloft) #side {
+body.mobile-ui #mobile-sheet:not(.expanded, .aloft, .fork) #side {
   display: none !important;
 }
 body.mobile-ui #mobile-sheet #side::before {
