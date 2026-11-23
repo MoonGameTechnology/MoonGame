@@ -113,6 +113,15 @@ function spyTap(mx: number, my: number, touch: boolean): boolean {
   return true;
 }
 
+/** Выбор на pointerup может открыть окно прямо под пальцем. touchend ещё приходит
+ *  холсту, но последующий клик браузер уже адресует кнопке нового окна. */
+export function preventMapClickThrough(ev: TouchEvent): void {
+  const touch = ev.changedTouches[0];
+  if (touch && document.elementFromPoint(touch.clientX, touch.clientY) !== ev.currentTarget) {
+    ev.preventDefault();
+  }
+}
+
 /** Обычный тап — выбор того, что под ним. */
 export function plainTapSelect(
   game: MapInputHost,

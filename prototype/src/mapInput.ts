@@ -128,7 +128,7 @@ import {
 } from './mapCamera';
 import { battleKnown, fleetSeen } from './mapFog';
 import { playerOrder } from './orderPipeline';
-import { plainTapSelect } from './mapTapSelect';
+import { plainTapSelect, preventMapClickThrough } from './mapTapSelect';
 import { fromScreen } from './screenAnchor';
 import { spyPickTap, spyPicking } from './spyWindow';
 
@@ -210,6 +210,7 @@ export function initMapInput(host: MapInputHost): void {
   canvas.addEventListener('pointerdown', pointerDown);
   canvas.addEventListener('pointermove', pointerMove);
   canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('touchend', preventMapClickThrough, { passive: false });
   canvas.addEventListener('pointercancel', cancelPointer);
   canvas.addEventListener('lostpointercapture', cancelPointer);
   canvas.addEventListener('wheel', wheel, { passive: false });

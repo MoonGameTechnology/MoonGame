@@ -24,9 +24,22 @@ const hooks = `import { mapWasEntered as __mapWasEntered } from './mapLoading';
 import { spyOn as __spyOn } from '../../decisions/actions';
 import { cancelSpy as __cancelSpy } from '../../decisions/actions';
 import { spyPath as __spyPath } from '../../packages/shared-core/src/index';
+import { openSpyWindow as __openRoster } from './spyWindow';
+import { panBy as __panBy } from './mapCamera';
+import { fromScreen as __fromScreen } from './screenAnchor';
 import { HOUR as __HOUR } from './time';
 window.__spyMapTest = {
   prepared: () => inMatch() && __mapWasEntered && !mapPreparation.active,
+  stageHome: () => {
+    speed = 0;
+    centerOn(s.planets[s.capital[ME]].position, 3);
+    __openRoster();
+  },
+  alignHomeBadge: (point) => {
+    const h = __spyMarkHits().find((hit) => hit.kind === 'spot' && hit.spyIds.length === 3);
+    const at = __fromScreen(point, canvas.getBoundingClientRect(), VW, VH);
+    __panBy(at.x - h.x, at.y - h.y);
+  },
   // Шпион 1 летит к миру за три перехода, шпион 2 ждёт приказа у соседа, шпион 3 дома.
   // Часы стоят на 40% пути шпиона 1, камера между ним и целью.
   prepare: () => {
@@ -52,7 +65,7 @@ window.__spyMapTest = {
   },
   hits: () => {
     const r = canvas.getBoundingClientRect();
-    return __spyMarkHits().map((h) => ({ kind: h.kind, x: r.left + h.x, y: r.top + h.y, ids: [...h.spyIds] }));
+    return __spyMarkHits().map((h) => ({ kind: h.kind, ...toScreen(h, r, VW, VH), ids: [...h.spyIds] }));
   },
   // --- живой прогон: часы идут, шпионы летят по-настоящему ---
   liveStart: () => {
@@ -267,6 +280,27 @@ try {
       await page.goto(site.url + '/');
       await enterSkirmish(page, { tap: phone });
       await page.waitForFunction(() => window.__spyMapTest.prepared());
+      // Поставить значок трёх шпионов точно под будущей кнопкой «i» второго агента.
+      // Один жест открывает список; досье требует отдельного нажатия в том же месте.
+      await page.evaluate(() => window.__spyMapTest.stageHome());
+      const info = page.locator('#spywin button[data-spy-info="2"]');
+      const name = await page.locator('#spywin [data-spy-row="2"] .sp-name > span').innerText();
+      const box = await info.boundingBox();
+      assert.ok(box, 'кнопка досье второго шпиона видна в списке');
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.locator('#spywin [data-spy-close]').click();
+      await frame();
+      await page.evaluate((p) => window.__spyMapTest.alignHomeBadge(p), point);
+      await frame();
+      const badge = (await page.evaluate(() => window.__spyMapTest.hits())).find((h) => h.ids.length === 3);
+      assert.ok(badge && Math.hypot(badge.x - point.x, badge.y - point.y) < 2, 'значок попал под «i»');
+      await tapAt(point);
+      assert.ok(await info.isVisible(), 'после одного нажатия на значок остаётся список шпионов');
+      await tapAt(point);
+      const dossier = page.locator('#spywin .sp-dossier-win');
+      assert.equal(await dossier.locator('.sp-title > span').innerText(), name, 'открыто досье выбранного шпиона');
+      assert.equal(await dossier.locator('[data-spy-line]').count(), 4);
+      await page.locator('#spywin [data-spy-close]').click();
       await page.evaluate(() => window.__spyMapTest.prepare());
       await page.waitForFunction(() => window.__spyMapTest.hits().length > 0);
       await frame();
