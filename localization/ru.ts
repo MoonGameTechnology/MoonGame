@@ -3993,12 +3993,6 @@ export const ru: Record<string, string> = {
   // --- hub — Хаб (экран между матчами): шапка, карточки, плитки «Ещё», нижняя навигация.
   'hub.guest.title': 'Нужен аккаунт',
   'hub.guest.sign-in': 'Войти',
-  'hub.ad-preview.action': 'Проверить рекламу',
-  'hub.ad-preview.cancelled': 'Просмотр отменён',
-  'hub.ad-preview.earned': 'Просмотр завершён',
-  'hub.ad-preview.hint': 'Просмотр без игровой награды',
-  'hub.ad-preview.loading': 'Реклама загружается…',
-  'hub.ad-preview.unavailable': 'Реклама недоступна. Повторите позже.',
   'hub.ally.corp': 'Кабинет корпорации',
   'hub.avatar.title': 'Настроить портрет и медали',
   'hub.back-to-bots': '⟳ К выбору ботов',
