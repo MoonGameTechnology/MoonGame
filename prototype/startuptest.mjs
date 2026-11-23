@@ -108,6 +108,11 @@ try {
       const img = document.querySelector('#startup-splash:modal img');
       return img?.naturalWidth > 0;
     });
+    assert.equal(
+      await splash.evaluate((dialog) => window.getComputedStyle(dialog).outlineStyle),
+      'none',
+      'the focused splash has no visible outline',
+    );
     await page.touchscreen.tap(195, 422);
     await page.touchscreen.tap(8, 8);
     await page.keyboard.press('Escape');
