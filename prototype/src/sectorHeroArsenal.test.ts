@@ -40,7 +40,7 @@ it('закрытый герой и босс не получают доступ �
   expect(closed).not.toContain('SHIP-SHOULD-NOT-RENDER');
 });
 it('каталог хаба основной игры говорит о партии и не ведёт в Sector Zero', () => {
-  const result = arsenalHeroesHtml('commander');
+  const result = arsenalHeroesHtml('commander', true);
   expect(result).toContain('конкретной партии');
   expect(result).not.toContain('data-ar-hero-sector');
   expect(result).toContain('class="ar-hero-skills"');

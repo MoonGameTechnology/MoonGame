@@ -1,5 +1,5 @@
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
-import { arsenalHeroesHtml } from './arsenalHeroes';
+import { arsenalHeroesHtml, arsenalHeroDetailHtml } from './arsenalHeroes';
 /**
  * «Арсенал» — the hub tab over the account's persistent collection and its workshop (ARS-5,
  * REFM-5; переделан по макету, заказ владельца 2026-10-19 и «Делай» 2026-10-20).
@@ -326,7 +326,7 @@ export function arsenalHtml(s: ArsenalState): string {
     `<div class="ar-head"><div><div class="ar-title"><h2>${t('hub.nav.arsenal')}</h2>` +
     `<span class="ar-wallet">${warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')}</span></div><p class="ar-rule">${t('arsenal.rule')}</p></div>` +
     `<div class="ar-tabs" role="tablist" aria-label="${esc(t('arsenal.tabs'))}">${tab('modules', 'arsenal.tab.modules', modules)}${tab('hulls', 'arsenal.tab.hulls', hulls)}<button type="button" class="ar-tab" role="tab" data-ar-tab="heroes" aria-selected="${s.tab === 'heroes'}">${t('arsenal.tab.heroes')}</button></div></div>`;
-  if (s.tab === 'heroes') return head + arsenalHeroesHtml(s.hero);
+  if (s.tab === 'heroes') return head + arsenalHeroesHtml(s.hero, s.wide);
   const list = s.tab === 'modules' ? moduleListHtml(s, modules) : hullListHtml(s, hulls);
   return (
     head +
@@ -615,6 +615,7 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
 
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
+  if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero);
   const { hulls, modules } = catalogOf(s);
   if (s.tab === 'modules')
     return s.module && modules.includes(s.module) ? moduleDetailHtml(s, s.module, hulls) : '';
@@ -794,8 +795,9 @@ export function initArsenal(host: ArsenalHost): {
   function open(kind: ArsenalTab, id: string, from?: string): void {
     tab = kind;
     if (kind === 'modules') module = id;
+    else if (kind === 'heroes') hero = id;
     else hull = id;
-    chosen = true;
+    if (kind !== 'heroes') chosen = true;
     confirm = null;
     acting = false;
     if (!wide && !sheetOpen) {
@@ -845,8 +847,11 @@ export function initArsenal(host: ArsenalHost): {
       acting = false;
       return paint();
     }
-    if (d.arHero) { hero = d.arHero; return paint(); }
-    if (d.arHeroMatch !== undefined) return host.openHeroMatch?.();
+    if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
+    if (d.arHeroMatch !== undefined) {
+      close();
+      return host.openHeroMatch?.();
+    }
     if (d.arModule) return open('modules', d.arModule, byAttr('data-ar-module', d.arModule));
     if (d.arHull) return open('hulls', d.arHull, byAttr('data-ar-hull', d.arHull));
     if (d.arPick !== undefined) {

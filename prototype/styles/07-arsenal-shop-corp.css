@@ -587,19 +587,21 @@ span.ar-fchip{cursor:default;}
 .mi-reward{position:relative;overflow:hidden;display:grid;gap:10px;margin:12px 0;padding:20px;border:1px solid var(--gold,#e6bf70);border-radius:14px;background:radial-gradient(ellipse at top,rgba(232,187,90,.17),transparent 75%);animation:module-reward-enter .5s ease-out}.mi-reward>.mi-summary{justify-content:center}.mi-reward>strong,.mi-reward>b{text-align:center}.mi-reward .mi-art{width:68px;height:68px}.mi-spark{position:absolute;right:20px;top:18px;color:var(--gold,#e6bf70);font-size:28px;animation:module-spark 1.5s ease-out 2}
 @keyframes module-reward-enter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}@keyframes module-spark{0%{opacity:0;transform:scale(.5) rotate(-30deg)}45%{opacity:1;transform:scale(1.2)}100%{opacity:.4;transform:scale(1) rotate(40deg)}}
 @media(prefers-reduced-motion:reduce){.mi-reward,.mi-spark{animation:none}}
-.ar-heroes { display: grid; gap: 12px; min-width: 0; }
-.ar-hero-roster { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-.ar-hero-roster .ar-hero { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid #36585e; border-radius: 999px; background: #10232e; color: #edf2ed; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
-.ar-hero-roster .ar-hero[aria-pressed=true] { border-color: #92e0cb; box-shadow: inset 0 0 0 1px #92e0cb; }
-.ar-hero-roster .hero-portrait { width: 40px; height: 40px; border-radius: 50%; }
-.ar-hero-detail { border: 1px solid #36585e; border-radius: 14px; padding: 14px 16px; min-width: 0; }
-.ar-hero-detail h3 { margin: 0 0 4px; }
-.ar-hero-detail > p { margin: 0 0 12px; color: #adc4c9; line-height: 1.45; }
-.ar-hero-detail h4 { margin: 0 0 8px; }
-.ar-hero-skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
-.ar-hero-skill { padding: 10px 12px; border: 1px solid #36585e; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; }
-.ar-hero-skill h4 { margin: 0 0 4px; font-size: 14px; color: #92e0cb; }
-.ar-hero-skill p { margin: 0; color: #adc4c9; font-size: 13px; line-height: 1.4; }
+.ar-hero-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(132px,45%),1fr)); gap:8px; min-width:0; }
+.ar-hero { display:grid; justify-items:center; align-content:start; gap:6px; min-width:0; padding:12px 6px;
+  border:1px solid var(--sf-edge); border-radius:12px; background:var(--sf-card); color:var(--sf-hi);
+  font:inherit; text-align:center; overflow-wrap:anywhere; cursor:pointer; }
+.ar-hero:hover,.ar-hero[aria-pressed=true] { border-color:var(--sf-accent); background:var(--sf-sel); }
+.ar-hero .hero-portrait { width:72px; max-width:100%; }
+.ar-hero-detail header { display:flex; align-items:center; gap:12px; }
+.ar-hero-detail header .hero-portrait { width:56px; flex:none; }
+.ar-hero-detail h3,.ar-hero-detail h4 { margin:0; }
+.ar-hero-detail > p { margin:8px 0 16px; color:var(--sf-dim); line-height:1.45; }
+.ar-hero-skills { display:grid; gap:6px; margin-top:8px; }
+.ar-hero-skill { border:1px solid var(--sf-edge); border-radius:10px; overflow-wrap:anywhere; background:var(--sf-card); }
+.ar-hero-skill summary { padding:12px; cursor:pointer; font-weight:600; color:var(--sf-hi); }
+.ar-hero-skill p { margin:0; padding:0 12px 12px; color:var(--sf-dim); line-height:1.45; }
+@container arsenal (max-width:699px) { .ar-hero-roster { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .ar-hero-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .ar-hero-match p { flex: 1 1 220px; margin: 0; color: #adc4c9; font-size: 13px; line-height: 1.4; }
 .ar-hero-match button { min-height: 40px; padding: 8px 14px; }
