@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createKernel } from '../../kernel/kernel';
 import type { GameModule } from '../../kernel/module';
 import { economyModule } from '../economy';
-import { espionageModule, BASE_SPY_AGENTS } from '../espionage';
+import { espionageModule } from '../espionage';
 import { SPY_SALARY } from './economy';
 import { createInitialState, type GameState, type Player } from '../../state/gameState';
 import { parseGameData, type GameData } from '../../data/schemas';
@@ -22,7 +22,7 @@ const ctx = (now: number): Context => ({ now, data });
 function player(id: string, credits: number, extra: Partial<Player> = {}): Player {
   return { id, name: id, faction: 'x', status: 'active', resources: { credits }, ...extra };
 }
-function world(players: Player[]): GameState {
+function world(players: Player[], startingSpies: 0 | 3 = 3): GameState {
   const s = createInitialState({ seed: 'pay', version: { data: '0.1.0', manifest: '1' } });
   const planets: GameState['planets'] = {};
   for (const p of players)
@@ -37,6 +37,7 @@ function world(players: Player[]): GameState {
     };
   return {
     ...s,
+    match: { ...s.match, startingSpies },
     players: Object.fromEntries(players.map((p) => [p.id, p])),
     planets,
     capital: Object.fromEntries(players.map((p) => [p.id, `home-${p.id}`])),
@@ -53,9 +54,13 @@ function credits(s: GameState, k = kernel(), at = DAY): Record<string, number> {
 }
 
 describe('spy salary (owner, 2026-11-11)', () => {
-  it('a day of the base network costs its credits, before any order is given', () => {
+  it('charges no salary for a new empty network', () => {
+    expect(credits(world([player('p1', 1000)], 0)).p1).toBe(1000);
+  });
+
+  it('a day of the legacy network costs its credits, before any order is given', () => {
     expect(credits(world([player('p1', 1000)])).p1).toBeCloseTo(
-      1000 - BASE_SPY_AGENTS * SPY_SALARY,
+      1000 - 3 * SPY_SALARY,
       9,
     );
   });
@@ -104,7 +109,7 @@ describe('spy salary (owner, 2026-11-11)', () => {
         ),
     };
     expect(credits(world([player('p1', 1000)]), kernel([raise])).p1).toBeCloseTo(
-      1000 - (BASE_SPY_AGENTS + 1) * SPY_SALARY,
+      1000 - 4 * SPY_SALARY,
       9,
     );
     const broken: GameModule = {
@@ -113,7 +118,7 @@ describe('spy salary (owner, 2026-11-11)', () => {
       setup: (api) => api.hook<number>('espionage.salary', () => Number.NaN),
     };
     expect(credits(world([player('p1', 1000)]), kernel([broken])).p1).toBeCloseTo(
-      1000 - BASE_SPY_AGENTS * SPY_SALARY,
+      1000 - 3 * SPY_SALARY,
       9,
     );
   });

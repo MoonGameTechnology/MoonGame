@@ -2,7 +2,7 @@ import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { instantSpies, spyMap } from '../testkit/spies';
-import { BASE_SPY_AGENTS, espionageModule, MISSION_HOURS, TURNED_HOURS } from './espionage';
+import { espionageModule, MISSION_HOURS, TURNED_HOURS } from './espionage';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
 import { visibleState } from '../state/visibility';
 import { parseGameData, type GameData } from '../data/schemas';
@@ -195,14 +195,12 @@ describe('SPY-18 — a level-3 bureau turns the agent it would kill', () => {
       spy: 'p1',
     });
     // Not ours until we say so: the network is still three.
-    expect(sendable(k, state, 'p2', ['H', 'J', 'K', 'L'], END)).toBe(BASE_SPY_AGENTS);
+    expect(sendable(k, state, 'p2', ['H', 'J', 'K', 'L'], END)).toBe(3);
     // The spy: two free agents at once, the third back only after the recruit time.
     const later = k.advanceTo(state, ctx(END + TURNED_HOURS * HOUR));
     if (!later.ok) throw new Error(later.code);
-    expect(sendable(k, state, 'p1', ['P', 'Q', 'R'], END)).toBe(BASE_SPY_AGENTS - 1);
-    expect(sendable(k, later.state, 'p1', ['P', 'Q', 'R'], END + TURNED_HOURS * HOUR)).toBe(
-      BASE_SPY_AGENTS,
-    );
+    expect(sendable(k, state, 'p1', ['P', 'Q', 'R'], END)).toBe(2);
+    expect(sendable(k, later.state, 'p1', ['P', 'Q', 'R'], END + TURNED_HOURS * HOUR)).toBe(3);
   });
 
   it('the base chance is the bureau data: 0.3 at level 3, nothing below it', () => {
@@ -251,11 +249,11 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
     expect(ofType(r.events, 'espionage.defector.joined').map((e) => e.payload)).toEqual([
       { owner: 'p2', offerId: 1, from: 'p1', spyId: 4 },
     ]);
-    expect(sendable(k0.k, r.state, 'p2', ['H', 'J', 'K', 'L'], END)).toBe(BASE_SPY_AGENTS + 1);
+    expect(sendable(k0.k, r.state, 'p2', ['H', 'J', 'K', 'L'], END)).toBe(4);
     // Still ours long after the old day of service.
     const later = k0.k.advanceTo(r.state, ctx(at(10 * TURNED_HOURS)));
     if (!later.ok) throw new Error(later.code);
-    expect(later.state.spies?.p2).toHaveLength(BASE_SPY_AGENTS + 1);
+    expect(later.state.spies?.p2).toHaveLength(4);
   });
 
   it('a defector lost is not replaced: its place goes with it', () => {
@@ -272,7 +270,7 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
     const done = k0.k.advanceTo(sent.state, ctx(at(10 * MISSION_HOURS)));
     if (!done.ok) throw new Error(done.code);
     expect(done.state.spies?.p2?.some((s) => s.id === 4)).toBe(false);
-    expect(done.state.spies?.p2).toHaveLength(BASE_SPY_AGENTS);
+    expect(done.state.spies?.p2).toHaveLength(3);
   });
 
   it('turned down: it flees, the network stays three, its old master has it dead all the same', () => {

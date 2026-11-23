@@ -128,7 +128,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * matter — see below.
  *
  * Named spies on the map (SPY-6/SPY-23, owner's resolution 2026-11-10): a player holds a
- * network of named spies (`state.spies`; `espionage.agents` pipeline, base 3), all resting
+ * network of named spies (`state.spies`; `espionage.agents` pipeline, pinned starting count), all resting
  * in the capital at the start. A relocation pays for travel to a planet or a rendezvous
  * with an identified fleet. On arrival the agent waits. A separate local order pays for
  * the deed and starts its work clock. A waiting spy in hostile territory is checked
@@ -599,7 +599,7 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '3.1.0',
+  version: '3.2.0',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);

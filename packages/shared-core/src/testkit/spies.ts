@@ -36,7 +36,7 @@ export function spyMap(state: GameState): GameState {
     const owner = state.planets[id]!.owner;
     if (owner !== null && capital[owner] === undefined) capital[owner] = id;
   }
-  return { ...state, planets, capital, scouted: scoutedAll({ ...state, planets }) };
+  return { ...state, match: { ...state.match, startingSpies: 3 }, planets, capital, scouted: scoutedAll({ ...state, planets }) };
 }
 
 /** Every player's record of every world's owner, as the worlds are held now (SPY-24). */

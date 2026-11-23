@@ -1207,6 +1207,7 @@ export const en: Record<string, string> = {
   'spy.block.own-world': 'This is your world',
   'spy.btn.assign': 'Give an assignment',
   'spy.btn.cancel': 'Cancel assignment',
+  'spy.empty.bureau': 'Build a Counter-Intelligence Bureau to recruit your first spy.',
   'spy.empty': 'No spies',
   'spy.pick.cancel': 'Cancel assignment',
   'spy.pick.title': 'Pick a world · {task} · {name}',
@@ -2444,7 +2445,7 @@ export const en: Record<string, string> = {
   'dossier.building.starfort':
     'The hull of a void fortress: {hp} structure HP, {aa} against ships and {pd} against shuttles, damage to the node {d} lower. Grows with the fortress level.',
   'dossier.building.counterintel':
-    'Raises the chance to expose an enemy spy by {b} and to kill an exposed one by {k}. Covers every attempt against you.',
+    'In a new match, the first bureau you build recruits a spy. For all enemy operations, detection chance rises by {b} and the chance to kill a detected spy by {k}.',
   'dossier.building.counterintel.turn': 'With a {c} chance turns the spy instead of killing it: it asks to join you.',
   'dossier.building.tax-office':
     "Raises the world's credit take by {b}.",

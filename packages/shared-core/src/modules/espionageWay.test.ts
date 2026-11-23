@@ -42,6 +42,7 @@ function baseState(): GameState {
   const s = createInitialState({ seed: 'way', version: { data: '0.1.0', manifest: '1' } });
   const out: GameState = {
     ...s,
+    match: { ...s.match, startingSpies: 3 },
     players: { p1: player('p1'), p2: player('p2') },
     planets: {
       H: planet('H', 'p1', 0, ['N']),

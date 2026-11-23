@@ -30,7 +30,18 @@ import { fromScreen as __fromScreen } from './screenAnchor';
 import { HOUR as __HOUR } from './time';
 window.__spyMapTest = {
   prepared: () => inMatch() && __mapWasEntered && !mapPreparation.active,
+  openRoster: __openRoster,
+  beginBureau: () => {
+    speed = 0;
+    centerOn(s.planets[s.capital[ME]].position, 3);
+    return playerOrder(buildBuilding(ME, s.capital[ME], 'counterintel'));
+  },
   stageHome: () => {
+    // Three-agent selection fixture, after testing the real one-agent start.
+    s = structuredClone(s);
+    const first = s.spies[ME][0];
+    s.spies[ME] = [1, 2, 3].map((id) => ({ ...first, id }));
+    s.players[ME].resources.credits = 50_000;
     speed = 0;
     centerOn(s.planets[s.capital[ME]].position, 3);
     __openRoster();
@@ -69,6 +80,7 @@ window.__spyMapTest = {
   },
   // --- живой прогон: часы идут, шпионы летят по-настоящему ---
   liveStart: () => {
+    s.match.startingSpies = 3;
     speed = 0;
     s = structuredClone(s);
     s.players[ME].resources.credits = 50_000; // covers all insertions, the recon and upkeep
@@ -280,6 +292,19 @@ try {
       await page.goto(site.url + '/');
       await enterSkirmish(page, { tap: phone });
       await page.waitForFunction(() => window.__spyMapTest.prepared());
+      await page.evaluate(() => window.__spyMapTest.openRoster());
+      await page.locator('#spywin.show').waitFor();
+      assert.equal(await page.locator('#spywin [data-spy-row]').count(), 0, 'в новой игре нет агентов');
+      assert.ok(await page.getByText('Постройте бюро контрразведки, чтобы получить первого шпиона.', { exact: true }).isVisible());
+      assert.equal((await page.evaluate(() => window.__spyMapTest.hits())).length, 0, 'нет значка на карте');
+      await page.locator('#spywin [data-spy-close]').click();
+      assert.equal(await page.evaluate(() => window.__spyMapTest.beginBureau()), true);
+      await page.evaluate(() => window.__spyMapTest.go(2));
+      await page.waitForFunction(() => window.__spyMapTest.hits().some((h) => h.kind === 'spot' && h.ids.length === 1));
+      await page.evaluate(() => window.__spyMapTest.go(0));
+      await page.evaluate(() => window.__spyMapTest.openRoster());
+      assert.equal(await page.locator('#spywin [data-spy-row]').count(), 1, 'после постройки виден один агент');
+      await page.locator('#spywin [data-spy-close]').click();
       // Поставить значок трёх шпионов точно под будущей кнопкой «i» второго агента.
       // Один жест открывает список; досье требует отдельного нажатия в том же месте.
       await page.evaluate(() => window.__spyMapTest.stageHome());
