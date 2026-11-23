@@ -403,7 +403,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   прогноз — `decisions/battleForecast.ts`, окна экспедиции — `expeditionWindows.ts`, «Технологии» (дерево плиток) — `techTree.ts`.
 - От 720 px — консоль ПК и планшета (`holographicUi.ts`, окна — `floatingWindows.ts`, масштаб —
   `decisions/pcScale.ts`); уже — телефон (`mobileHud.ts`, «i» — окно сведений, панель —
-  `decisions/phoneNav.ts`, приказы — плитки-иконки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`).
+  `decisions/phoneNav.ts`). Тап по развилке сразу открывает компактную карточку с постройкой крепости.
+  Приказы — плитки-иконки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`.
 - Шапка матча (`matchTopBar.ts`): чип лимита (`decisions/controlCounter.ts`) открывает список планет
   в порядке управления (`decisions/controlRoster.ts`); карточки мира и флота (`worldFleetCard.ts`,
   `fleetCard.ts`), окно «i» мира только сообщает (`decisions/planetDossier.ts`); приказы флота видны,

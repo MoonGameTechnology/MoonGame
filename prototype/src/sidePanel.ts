@@ -328,8 +328,7 @@ export function revealMobileSelection(): void {
   const MOBILE = game.mobile();
   const VW = game.vw();
   const VH = game.vh();
-  // Пока игрок целится в карту (отход, удар, сбор), камера не уходит к выделению: лист,
-  // сменивший высоту под прицелом, уводил бы точку прицела с экрана (UIX-10.5).
+  // Под прицелом камеру не двигаем: это увело бы цель с экрана (UIX-10.5).
   if (
     !MOBILE ||
     !inMatch() ||
@@ -345,7 +344,8 @@ export function revealMobileSelection(): void {
   const fid = panelFleet();
   const f = fid ? s.fleets[fid] : null;
   const p = selPlanet ? s.planets[selPlanet] : null;
-  const anchor = f ? fleetAnchor(f) : p ? world(p.position) : null;
+  const fork = selFork && s.planets[selFork.province]?.roads?.trails[selFork.trail]?.fork;
+  const anchor = f ? fleetAnchor(f) : p ? world(p.position) : fork ? world(fork) : null;
   if (!anchor) return;
   const rect = el.getBoundingClientRect();
   // Верх окна — низ полосы ресурсов и плавающей строки статуса; нет окна — камера ждёт.

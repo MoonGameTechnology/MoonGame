@@ -51,6 +51,19 @@ function liftedButton(act: string): HTMLButtonElement {
 const liftedSource = (side: HTMLElement, act: string) =>
   side.querySelector<HTMLButtonElement>(`.pacts [data-act="${act}"]`);
 
+// Лист обновляется каждый кадр. Пишем в DOM только изменившиеся значения.
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+function setAttr(el: HTMLElement, name: string, value: string): void {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
 export function initMobileHud(host: MobileHudHost) {
   const sheet = document.createElement('section');
   sheet.id = 'mobile-sheet';
@@ -152,18 +165,6 @@ export function initMobileHud(host: MobileHudHost) {
   let title = '';
   let sub = '';
   let marks: { text: string; key: string; label: string }[] = [];
-  // Лист пишется каждый кадр (`update`), а запись того же значения не бесплатна: узел с
-  // заново записанным `hidden` браузер заново стилизует, а с заново записанным текстом —
-  // ещё и перекладывает. Поэтому пишется только сменившееся.
-  const setText = (el: HTMLElement, text: string): void => {
-    if (el.textContent !== text) el.textContent = text;
-  };
-  const setHidden = (el: HTMLElement, hidden: boolean): void => {
-    if (el.hidden !== hidden) el.hidden = hidden;
-  };
-  const setAttr = (el: HTMLElement, name: string, value: string): void => {
-    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-  };
   const expand = (next: boolean): void => {
     expanded = next;
     sheet.classList.toggle('expanded', expanded);
@@ -176,6 +177,7 @@ export function initMobileHud(host: MobileHudHost) {
   };
   // Only the handle owns sheet swipes. Scrolling content always stays native.
   grab.addEventListener('pointerdown', (ev) => {
+    if (grab.disabled) return;
     start = { x: ev.clientX, y: ev.clientY };
     swiped = false;
     grab.setPointerCapture(ev.pointerId);
@@ -285,6 +287,7 @@ export function initMobileHud(host: MobileHudHost) {
         sub = host.side.querySelector('.ptitle > span')?.textContent ?? '';
       choiceList = list;
       const choosing = list.length > 0;
+      const fork = key.startsWith('fork:');
       const html = list
         .map(
           (c, i) =>
@@ -300,6 +303,7 @@ export function initMobileHud(host: MobileHudHost) {
       sheet.classList.toggle('order-mode', mode);
       sheet.classList.toggle('more-open', more);
       sheet.classList.toggle('has-commands', host.commands.classList.contains('show'));
+      sheet.classList.toggle('fork', fork);
       // Эскадра в полёте (UIX-10.5, заказ владельца «кнопки приказов тоже у авиации сделать»)
       // и на стоянке (заказ 2026-11-09 «кнопки управления как для флота»): свёрнутый лист
       // показывает ряд приказов её карточки, как ряд команд у флота. Кнопки те же, что в
@@ -319,8 +323,9 @@ export function initMobileHud(host: MobileHudHost) {
         setAttr(worldTab, 'aria-selected', String(tab === 'world'));
       }
       setHidden(choices, !choosing);
-      setHidden(info, choosing);
-      if (grab.disabled !== choosing) grab.disabled = choosing;
+      const fixed = choosing || fork;
+      setHidden(info, fixed);
+      if (grab.disabled !== fixed) grab.disabled = fixed;
       setText(caption, choosing ? t('hud.mobile.choose') : title);
       setText(subtitle, choosing ? t('hud.mobile.choose-hint') : sub);
       badges.forEach((badge, i) => {
@@ -329,7 +334,7 @@ export function initMobileHud(host: MobileHudHost) {
         setHidden(badge, choosing || !mark?.text);
         if (mark) setAttr(badge, 'aria-label', mark.label);
       });
-      setAttr(grab, 'aria-label', `${title} — ${t('hud.mobile.details')}`);
+      setAttr(grab, 'aria-label', fork ? title : `${title} — ${t('hud.mobile.details')}`);
       setAttr(close, 'aria-label', expanded ? t('hud.mobile.collapse') : t('card.close'));
       const infoLabel = expanded ? t('hud.mobile.collapse') : t('hud.mobile.details');
       setAttr(info, 'aria-label', infoLabel);
