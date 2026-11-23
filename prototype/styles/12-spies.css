@@ -156,10 +156,10 @@
 /* Золото — цвет «◆ Суверенов», высшей награды игры: «Мастер на все руки» заказан владельцем золотым. */
 :is(#spywin,#qd-spies) .sp-ph.sp-gold{--edge:var(--cur-sovereigns);padding:2px;}
 :is(#spywin,#qd-spies) .sp-ph.sp-gold .sp-rk{border-color:var(--cur-sovereigns);color:var(--cur-sovereigns);}
-#spywin .sp-info{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+:is(#spywin,#qd-spies) .sp-info{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
   margin:0;padding:2px;}
-#spywin .sp-info svg{width:20px;height:20px;}
-#spywin .sp-info::after{content:'';position:absolute;inset:-10px;}
+:is(#spywin,#qd-spies) .sp-info svg{width:20px;height:20px;}
+:is(#spywin,#qd-spies) .sp-info::after{content:'';position:absolute;inset:-10px;}
 #spywin .sp-dossier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;overflow-y:auto;}
 #spywin .sp-br{display:flex;flex-direction:column;gap:6px;padding:10px 12px 12px;--cut:12px;color:var(--ink);}
 #spywin .sp-br-h{display:flex;align-items:center;gap:8px;color:var(--cyan);}

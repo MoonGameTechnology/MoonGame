@@ -123,6 +123,14 @@ try {
           return rank.width > 0 && rank.height > 0 && rank.left >= photo.left && rank.top >= photo.top
             && rank.right <= photo.right && rank.bottom <= photo.bottom;
         }), 'сумма рангов целиком помещается на портрете');
+        const info = page.locator('#qd-spies button[data-spy-info]').first();
+        const iconSize = await info.locator('svg').boundingBox();
+        assert.ok(iconSize && iconSize.width <= 21 && iconSize.height <= 21, 'значок досье помещается рядом с именем');
+        await info.click();
+        await page.locator('#spywin .sp-dossier').waitFor();
+        assert.equal(await page.locator('#spywin [data-spy-line]').count(), 4);
+        await page.locator('#spywin [data-spy-close]').click();
+        await page.locator('#qd-spy').click();
         await page.locator('#qd-spies [data-qd-spies-all]').click();
         await page.locator('#spywin.show').waitFor();
         assert.equal(await visible('#qd-spies'), false, 'короткий список закрылся');
