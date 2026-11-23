@@ -1,7 +1,14 @@
 import { hoursToMs } from '../../action/types';
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
-import type { SpyOffer } from '../../state/gameState';
+import type { Spy, SpyOffer } from '../../state/gameState';
+import { spyLineXp } from '../../state/spyLevel';
 import { enlistDefector, findSpy, finiteOr } from '../../util/spyLife';
+
+/** The lines a spy has grown in (SPM-2), or nothing for a recruit. */
+function grown(xp: ReturnType<typeof spyLineXp>): Spy['lines'] {
+  const lines = Object.fromEntries(Object.entries(xp).filter(([, n]) => n > 0));
+  return Object.keys(lines).length > 0 ? lines : undefined;
+}
 
 /**
  * Defectors (owner's resolution 2026-11-11): an enemy agent the catcher's bureau turns
@@ -59,13 +66,14 @@ function offerDefector(
   kind: string,
 ): void {
   const list = ((h.state.spyOffers ??= {})[catcher] ??= []);
-  const xp = findSpy(h.state, from, spyId)?.xp;
+  const caught = findSpy(h.state, from, spyId);
+  const lines = caught ? grown(spyLineXp(caught)) : undefined;
   const offer: SpyOffer = {
     id: Math.max(0, ...list.map((o) => o.id)) + 1,
     from,
     planetId,
     kind,
-    ...(xp ? { xp } : {}),
+    ...(lines ? { lines } : {}),
     at: h.ctx.now,
     until: h.ctx.now + hoursToMs(h.ctx, DEFECTOR_HOURS),
   };
@@ -126,7 +134,7 @@ export function registerDefectorActions(api: ModuleSetupApi): void {
     if (typeof offer === 'string') return h.reject(offer);
     if ((h.state.spies?.[owner]?.length ?? 0) >= MAX_ROSTER) return h.reject('E_BAD_TARGET');
     drop(h, owner, offer);
-    const spy = enlistDefector(h, owner, offer.from, offer.xp);
+    const spy = enlistDefector(h, owner, offer.from, grown(spyLineXp(offer)));
     h.emit('espionage.defector.joined', {
       owner,
       offerId: offer.id,

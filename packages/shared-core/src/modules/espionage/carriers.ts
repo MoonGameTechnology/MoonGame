@@ -1,6 +1,5 @@
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Spy } from '../../state/gameState';
-import { hoursToMs } from '../../action/types';
 import { goHome, loseSpy, stepSpy, type SpyStep } from '../../util/spyLife';
 
 function aboard(h: HandlerContext, visit: (owner: string, spy: Spy) => void): void {
@@ -14,11 +13,11 @@ function aboard(h: HandlerContext, visit: (owner: string, spy: Spy) => void): vo
 type Arrive = (h: HandlerContext, owner: string, spy: Spy) => void;
 
 /** Boarding starts the original exposure clock. Keep that clock while opening a report. */
-export function observeCarrier(h: HandlerContext, owner: string, spy: Spy, hours: number): void {
+export function observeCarrier(h: HandlerContext, owner: string, spy: Spy, durationMs: number): void {
   spy.state = 'work';
   spy.op = 'recon';
   spy.departedAt = h.ctx.now;
-  spy.arrivesAt = h.ctx.now + hoursToMs(h.ctx, hours);
+  spy.arrivesAt = h.ctx.now + durationMs;
   h.schedule(spy.arrivesAt, 'espionage.timer.fleetReport', {
     owner,
     spy: owner,

@@ -505,6 +505,11 @@ export const HERO_PRICE_SOLO_MIGRATION = after(SPY_FEE_TENFOLD_SOLO_MIGRATION, {
 /** Existing journeys finish their paid order. New deeds require a stationed agent. */
 export const SPY_FOOTHOLD_SOLO_MIGRATION = after(HERO_PRICE_SOLO_MIGRATION, { toRules: '0a81aeb705e9be' });
 
+/** `spy-levels` 2.0.0 and `espionage` 3.1.0 (SPM-2): experience by four lines (`Spy.lines`) with
+ *  five ranks each; the rank of a deed's line bends its chance, detection, time and price. A saved
+ *  spy's old pool (`Spy.xp`) belongs to its saved operation's line (or to recon at rest). */
+export const SPY_LINES_SOLO_MIGRATION = after(SPY_FOOTHOLD_SOLO_MIGRATION, { toRules: '1889f8bc1dafd5' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -556,4 +561,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SPY_FEE_TENFOLD_SOLO_MIGRATION,
   HERO_PRICE_SOLO_MIGRATION,
   SPY_FOOTHOLD_SOLO_MIGRATION,
+  SPY_LINES_SOLO_MIGRATION,
 ];

@@ -17,6 +17,11 @@ export type SpyOp =
  *    cannot be caught; it heads for the capital as soon as there is one again. */
 export type SpyState = 'rest' | 'travel' | 'wait' | 'work' | 'return' | 'recruit' | 'hidden';
 
+/** A line a spy gains experience in (SPM-0, owner's resolution 2026-11-20): Разведка
+ *  (`recon`), Диверсия (`sabotage`, `delay`, `disrupt`), Кража (`theft`, `research`),
+ *  Контрразведка (`counter`). */
+export type SpyLine = 'recon' | 'sabotage' | 'theft' | 'counter';
+
 /** One named spy of a player's network (`espionageModule`, SPY-23). */
 export interface Spy {
   /** Stable among the player's spies (1..N); a replacement keeps the slot's id. */
@@ -52,7 +57,11 @@ export interface Spy {
    *  from. It serves for good on top of the network, and its place is not refilled when it
    *  is lost. */
   defector?: string;
-  /** Experience (the spy-levels module; absent = 0). Reset for a replacement. */
+  /** Experience by line (the spy-levels module, SPM-2; absent line = 0). Reset for a
+   *  replacement. */
+  lines?: Partial<Record<SpyLine, number>>;
+  /** One pool of experience, as saves before SPM-2 kept it: read as the experience of one
+   *  line (`spyLineXp`) and replaced by `lines` at the spy's next award. */
   xp?: number;
   /** The way of the current journey (`travel` / `return`, SPM-1): the worlds it passes, the
    *  first where it sets out and the last `location`, each with the world-time it is there.
@@ -80,7 +89,9 @@ export interface SpyOffer {
   planetId: PlanetId;
   /** What it was doing there: an operation, or `wait`. */
   kind: string;
-  /** The experience it brings (absent = 0). */
+  /** The experience it brings, by line (SPM-2; absent = none). */
+  lines?: Partial<Record<SpyLine, number>>;
+  /** The experience an offer of a save before SPM-2 brings, in one pool. */
   xp?: number;
   /** World-time (ms) it was turned. */
   at: number;

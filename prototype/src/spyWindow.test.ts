@@ -3,8 +3,16 @@
  * на карте и вопрос «Да / Нет». Страница — заглушки элементов, как у окна дипломатии.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasKey, t } from '../../localization/runtime';
-import { SPY_OP_COST, SPY_OP_MICRO, type Action, type GameState } from '../../packages/shared-core/src/index';
+import { hasKey, LOCALE, t } from '../../localization/runtime';
+import {
+  SPY_LINES,
+  SPY_MAX_RANK,
+  SPY_OP_COST,
+  SPY_OP_MICRO,
+  type Action,
+  type GameState,
+} from '../../packages/shared-core/src/index';
+import { SPY_ABILITY_RANKS } from '../../decisions/spyRanks';
 import { SPY_CALLSIGNS, type SpyRecordView } from '../../decisions/spyRoster';
 import { SPY_TASKS } from '../../decisions/spyTasks';
 import { newGame, START_CANDIDATES } from './game';
@@ -133,6 +141,16 @@ describe('тексты окна заведены', () => {
       expect(hasKey(`spy.status.${st}`)).toBe(true);
     for (const b of ['here', 'unscouted', 'no-owner', 'owner-out', 'own-world', 'coalition'])
       expect(hasKey(`spy.block.${b}`)).toBe(true);
+  });
+
+  it('SPM-3: у каждой ветки имя и умения 3-го и 5-го ранга, у ранга — звание, у шага — подпись', () => {
+    for (const line of SPY_LINES) {
+      expect(hasKey(`spy.line.${line}`)).toBe(true);
+      for (const r of SPY_ABILITY_RANKS) expect(hasKey(`spy.ability.${line}.${r}`)).toBe(true);
+    }
+    for (let r = 1; r <= SPY_MAX_RANK; r++) expect(hasKey(`spy.rank.title.${r}`)).toBe(true);
+    for (const e of ['chance', 'detect', 'time', 'price', 'guard']) expect(hasKey(`spy.effect.${e}`)).toBe(true);
+    for (const st of ['soon', 'open']) expect(hasKey(`spy.ability.${st}`)).toBe(true);
   });
 });
 
@@ -335,6 +353,85 @@ describe('окно «Шпионаж»', () => {
     tap('spywin', { '[data-spy-cancel]': { spyCancel: '3' } });
     tap('spywin', { '[data-spy-yes]': {} });
     expect(env.orders.map(order)).toEqual([{ type: 'espionage.cancel', payload: { spyId: 3 } }]);
+  });
+
+  it('SPM-3: «i» открывает досье — четыре ветки с рангом, званием и опытом; «‹» ведёт назад', async () => {
+    await boot([{ id: 1, state: 'rest', location: 'cap', lines: { theft: 7.5, counter: 1 } } as SpyRecordView]);
+    el('rail-spy').click();
+    let html = el('spywin').innerHTML;
+    expect(html).toContain('data-spy-info="1"');
+    expect(html).toContain('<b class="sp-rk"'); // сумма рангов на фото: 3 + 1
+    expect(html).toContain('>4</b>');
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    html = el('spywin').innerHTML;
+    expect(html.match(/class="sp-br /g)).toHaveLength(4);
+    expect(html).toContain(t('spy.rank.sum', { n: 4 }));
+    expect(html).toContain(t('spy.rank.title.3')); // звание шпиона — по старшей ветке
+    expect(html).toContain(t('spy.rank.xp', { n: (7.5).toLocaleString(LOCALE), m: 10 }));
+    expect(html).toContain(t('spy.effect.price', { n: 45 }));
+    expect(html).toContain(t('spy.ability.locked', { n: 5 }));
+    expect(html).toContain(t('spy.ability.soon')); // 3-й ранг Кражи набран, умения в игре ещё нет
+    expect(html).toContain(t('spy.rank.per-rank')); // у ветки без ранга — что даёт один ранг
+    tap('spywin', { '[data-spy-back]': {} });
+    expect(el('spywin').innerHTML).toContain('data-spy-assign="1"');
+    // из окна заданий «‹» досье возвращает к заданиям
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    expect(el('spywin').innerHTML).toContain('class="sp-dossier"');
+    tap('spywin', { '[data-spy-back]': {} });
+    expect(el('spywin').innerHTML).toContain('class="sp-cards"');
+  });
+
+  it('SPM-3: новичок без сумм на фото; «Мастер на все руки» — в золотой рамке', async () => {
+    const { env } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    el('rail-spy').click();
+    expect(el('spywin').innerHTML).not.toContain('sp-rk');
+    env.s = {
+      ...env.s,
+      spies: { p1: [{ id: 1, state: 'rest', location: 'cap', lines: { recon: 6, sabotage: 6, theft: 6, counter: 6 } }] },
+    } as unknown as GameState;
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    const html = el('spywin').innerHTML;
+    expect(html).toContain('sp-ph sp-gold');
+    expect(html).toContain(t('spy.rank.all-rounder'));
+  });
+
+  it('SPM-2: цена, срок и шанс задания — с рангом его ветки у этого шпиона', async () => {
+    await boot([{ id: 1, state: 'wait', location: 'enemy', lines: { theft: 15 } } as SpyRecordView]);
+    el('rail-spy').click();
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    const card = (task: string) => el('spywin').innerHTML.split(`data-spy-task="${task}"`)[1]!.split('</button>')[0]!;
+    // 5-й ранг Кражи: +75% к цене каждой части, −20% ко времени; у Разведки ранга нет
+    expect(card('theft')).toContain(`<span>${SPY_OP_COST.theft * 1.75}</span>`);
+    expect(card('theft')).toContain(`<span>${SPY_OP_MICRO.theft! * 1.75}</span>`);
+    expect(card('theft')).toContain(t('fmt.hours', { n: 9.6 }));
+    expect(card('research')).toContain(`<span>${SPY_OP_COST.research * 1.75}</span>`);
+    expect(card('recon')).toContain(`<span>${SPY_OP_COST.recon}</span>`);
+    expect(card('recon')).toContain(t('fmt.hours', { n: 12 }));
+    tap('spywin', { '[data-spy-task]': { spyTask: 'theft' } });
+    expect(el('spywin').innerHTML).toContain(
+      t('spy.task.cost-micro', { c: SPY_OP_COST.theft * 1.75, m: SPY_OP_MICRO.theft! * 1.75 }),
+    );
+  });
+
+  it('SPM-3: опыт за дело — тихо в журнал, новый ранг — в ленту с тостом', async () => {
+    const { win, env } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    const notes: string[] = [];
+    const xp = { owner: 'p1', spyId: 1, line: 'theft', xp: 3, gained: 1, rank: 2 };
+    expect(win.tellSpyGrowth('espionage.xp', xp, (s) => notes.push(s))).toBe(true);
+    expect(notes).toEqual([]);
+    expect(win.spyArchive()[0]?.text).toBe(
+      t('log.spy.xp', { who: t('spy.callsign.0'), g: '1', line: t('spy.line.theft') }),
+    );
+    win.tellSpyGrowth('espionage.rankUp', { owner: 'p1', spyId: 1, line: 'theft', rank: 2 }, (s) => notes.push(s));
+    expect(notes).toEqual([
+      t('log.spy.rank-up', { who: t('spy.callsign.0'), line: t('spy.line.theft'), n: 2, title: t('spy.rank.title.2') }),
+    ]);
+    // чужой шпион — не новость, но и дальше ленте разбирать нечего
+    expect(win.tellSpyGrowth('espionage.xp', { ...xp, owner: 'p2' }, (s) => notes.push(s))).toBe(true);
+    expect(notes).toHaveLength(1);
+    expect(win.tellSpyGrowth('espionage.arrived', xp, (s) => notes.push(s))).toBe(false);
+    expect(env.notes).toEqual([]);
   });
 
   it('путь шпиона звучит в журнале его позывным и миром', async () => {

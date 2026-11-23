@@ -109,8 +109,9 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * After a sabotage, a theft or a research theft the spy flies home to the capital, as after
  * a failure; `espionage.succeeded` tells the spy what was done.
  *
- * Price, success chance and window length are value pipelines with base
- * defaults (`espionage.cost` / `espionage.chance` / `espionage.duration`), so
+ * Price, success chance, the time of a deed and window length are value pipelines with base
+ * defaults (`espionage.cost` / `espionage.chance` / `espionage.hours` / `espionage.duration`;
+ * `espionage.detect` also gets the guards on the world, SPM-2), so
  * tech, factions, buildings or counter-intelligence modules can bend them
  * without touching this module. Failure costs the fee too — spying is a
  * gamble; the failure event is addressed to the actor. A planet that has no
@@ -212,9 +213,16 @@ const BASE_DURATION_HOURS = 24;
  *  how many layers there are. Past the last one it keeps the watch (and the risk). */
 const RECON_LAYER_HOURS = 12;
 export const RECON_LAYERS = 4;
+/** How long `spyId` of `owner` spends on a deed of `kind` that takes `base` game-hours: the
+ *  `espionage.hours` pipeline (the spy-levels module shortens it by rank, SPM-2). A broken or
+ *  non-positive result keeps `base`: a pipeline must not make a deed instant. */
+function deedMs(h: HandlerContext, owner: string, spyId: number, kind: string, base: number): number {
+  const raw = h.hook<number>('espionage.hours', base, { playerId: owner, spyId, kind });
+  return hoursToMs(h.ctx, Number.isFinite(raw) && raw > 0 ? raw : base);
+}
 /** One recon layer's dig, ms: a better spy (`espionage.quality`) digs faster. */
 const reconStepMs = (h: HandlerContext, owner: string, spyId: number): number =>
-  hoursToMs(h.ctx, RECON_LAYER_HOURS) / spyQuality(h, owner, spyId, 'recon');
+  deedMs(h, owner, spyId, 'recon', RECON_LAYER_HOURS) / spyQuality(h, owner, spyId, 'recon');
 /** Base odds the VICTIM notices the attempt (`espionage.detect` pipeline bends them;
  *  the result is clamped to [0,1] — hooks may legitimately push to never/always). */
 export const BASE_DETECT_FAILED = 0.5; // a blown attempt leaves tracks
@@ -351,6 +359,7 @@ function rollExposure(
     target: a.victim,
     kind: a.kind,
     succeeded: a.succeeded,
+    guards,
   };
   const baseDetect =
     (baseDetectOdds +
@@ -403,7 +412,7 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
   spy.state = 'work';
   delete spy.from;
   spy.departedAt = h.ctx.now;
-  spy.arrivesAt = h.ctx.now + hoursToMs(h.ctx, MISSION_HOURS);
+  spy.arrivesAt = h.ctx.now + deedMs(h, owner, spy.id, op, MISSION_HOURS);
   // SPY-17: the aggressive spies of the owner at work on the world form one crew; each of
   // them resolves with the crew's size, however they leave it.
   const fellows = aggressive(op)
@@ -540,7 +549,7 @@ function orderSpy(action: Action, h: HandlerContext): void {
   // spy's problem, and a failure burns the fee too — spying is a gamble.
   payCost(actor.resources, fee);
 
-  if (fleetId && !moving) return observeCarrier(h, owner, spy, MISSION_HOURS);
+  if (fleetId && !moving) return observeCarrier(h, owner, spy, deedMs(h, owner, spy.id, op, MISSION_HOURS));
   const from = spy.location;
   if (spy.state === 'wait') noteScouted(h.state, owner, from, h.ctx.now);
   spy.mission = nextMission(h.state, owner);
@@ -554,7 +563,7 @@ function orderSpy(action: Action, h: HandlerContext): void {
     planetId,
     op,
     arrivesAt,
-    ...(op === 'relocate' ? {} : { until: arrivesAt + hoursToMs(h.ctx, MISSION_HOURS) }),
+    ...(op === 'relocate' ? {} : { until: arrivesAt + deedMs(h, owner, spy.id, op, MISSION_HOURS) }),
   });
   if (fleetId) spy.fleetId = fleetId;
   setOff(h, owner, spy, from, planetId, 'travel', ms, arrive);
@@ -590,7 +599,7 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '3.0.0',
+  version: '3.1.0',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);
@@ -609,7 +618,8 @@ export const espionageModule: GameModule = {
       const planetId = spy.location;
       const victim = spy.fleetId ? h.state.fleets[spy.fleetId]?.owner ?? null : hostileOwner(h, owner, 'recon', planetId);
       if (victim !== null && getStance(h.state, owner, victim) !== 'alliance') {
-        const risk = { spy: owner, spyId: spy.id, victim, planetId, kind: 'wait', succeeded: true };
+        const kind = spy.fleetId && spy.op === 'recon' ? 'recon' : 'wait';
+        const risk = { spy: owner, spyId: spy.id, victim, planetId, kind, succeeded: true };
         const { detected, killed, turned, guards } = rollExposure(
           h,
           risk,

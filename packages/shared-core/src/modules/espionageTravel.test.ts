@@ -221,17 +221,17 @@ describe('SPY-23 — to the world, the deed, and home', () => {
     });
   });
 
-  it('a speed pipeline (a spy level) shortens the way', () => {
+  it('an explicit speed pipeline shortens the way', () => {
     const fast = pin('fast', 'espionage.speed', 2);
     const sent = ok(kernel(fast).applyAction(baseState(), order('E', 'relocate'), ctx(0)));
     expect(spy1(sent.state)?.arrivesAt).toBe(Math.round(H_E / 2));
     expect(spyTravelMs(baseState(), { data }, 'p1', 1, 'E', 2)).toBe(Math.round(H_E / 2));
   });
 
-  it('uses the veteran agent’s speed in the default preview', () => {
+  it('uses the same travel time for recruits and veterans in the default preview', () => {
     const s = baseState();
-    s.spies = { p1: [{ id: 1, gen: 1, state: 'rest', location: 'H', xp: 9999 }] };
-    expect(spyTravelMs(s, { data }, 'p1', 1, 'E')).toBe(Math.round(H_E / 1.3));
+    s.spies = { p1: [{ id: 1, gen: 1, state: 'rest', location: 'H', xp: 9999, lines: { recon: 15 } }] };
+    expect(spyTravelMs(s, { data }, 'p1', 1, 'E')).toBe(H_E);
   });
 
   it('the match travel factor speeds spies like fleets', () => {

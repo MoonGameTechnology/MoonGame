@@ -466,10 +466,11 @@ function spyButtonHtml(): string {
 }
 
 /** SPY-19: the odds of operation `task` on this world, from what the player knows — their
- *  own aggressive wave on the way there, the owner's bureaus they see or remember and, for
- *  a theft or research, how developed the world is against the owner's known worlds
- *  (`decisions/spyOdds.ts`). `null` — the task rolls nothing, or the world has no owner. */
-export function spyOddsFor(planetId: string, task: SpyTask): SpyOdds | null {
+ *  own aggressive wave on the way there, the owner's bureaus they see or remember, for
+ *  a theft or research how developed the world is against the owner's known worlds, and
+ *  the sending spy's `rank` in the task's line (SPM-3) (`decisions/spyOdds.ts`). `null` —
+ *  the task rolls nothing, or the world has no owner. */
+export function spyOddsFor(planetId: string, task: SpyTask, rank = 0): SpyOdds | null {
   if (!hasOdds(task)) return null;
   const s = game.world();
   const ME = game.me();
@@ -486,7 +487,7 @@ export function spyOddsFor(planetId: string, task: SpyTask): SpyOdds | null {
     return bs ? [bs] : [];
   });
   const target = buildingsOf(planetId);
-  return spyOdds(wave + 1, knownBureau(owned.flat(), data), knownDevelopment(task, target, owned, data));
+  return spyOdds(wave + 1, knownBureau(owned.flat(), data), knownDevelopment(task, target, owned, data), rank);
 }
 
 const STANCE_KEY = {

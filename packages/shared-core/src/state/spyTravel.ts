@@ -3,7 +3,6 @@ import { hoursToMs, travelSpeedFactorOf } from '../action/types';
 import { coalitionOf } from './coalition';
 import { getStance } from './diplomacy';
 import type { GameState, PlanetId, PlayerId, Spy, SpyWayPoint } from './gameState';
-import { spyLevel, spyLevelBonus } from './spyLevel';
 import { spyKnownOwner } from './spyKnowledge';
 import { identifiedNodes } from './visibility';
 import { halfRoadLength } from './roads';
@@ -235,20 +234,19 @@ export function spyRoute(
 }
 
 /** How long spy `spyId` of `playerId` would travel to `planetId` (ms), for the client's
- *  preview; `speedFactor` stands in for the server-side `espionage.speed` pipeline (a spy's
- *  level). `null` — no such free spy, or no route. */
+ *  preview; `speedFactor` stands in for an explicit server-side `espionage.speed` override. `null` — no such free spy, or no route. */
 export function spyTravelMs(
   state: GameState,
   rules: Pick<Context, 'data' | 'config'>,
   playerId: PlayerId,
   spyId: number,
   planetId: PlanetId,
-  speedFactor?: number,
+  speedFactor = 1,
 ): number | null {
   const spy = spyRoster(state, playerId).find((s) => s.id === spyId);
   const at = spy ? spyStandsAt(spy) : null;
   const path = at === null ? null : spyPath(state, playerId, at, planetId, identifiedNodes(state, playerId, rules.data));
-  return path ? spyJourneyMs(rules, path.length, speedFactor ?? 1 + spyLevelBonus('speed', spyLevel(spy?.xp))) : null;
+  return path ? spyJourneyMs(rules, path.length, speedFactor) : null;
 }
 
 /** A player's capital, if it still stands: the designated world, while they own it. */
