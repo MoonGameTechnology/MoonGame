@@ -8,7 +8,6 @@ import {
 } from '../../decisions/actions';
 import type { YardHost, YardTab } from './shipyard';
 import type { BuildCategory } from './buildScreen';
-import { data } from './gameData';
 import { toggleLaneStrip } from './productionQueueView';
 import { speedupAct } from './speedupButtons';
 
@@ -40,13 +39,9 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
     return true;
   }
   const spawn = tg.closest<HTMLElement>('[data-hspawn]')?.dataset.hspawn;
+  // «Мобилизовать» always queues on this world's line (owner 2026-11-22); landing at an
+  // allied world or aboard a fleet is its own button (`data-hspawn-map`), armed by heroStaff.
   if (spawn && nav.planet) {
-    const hero = host.state().heroes?.[spawn];
-    const specialTarget = (hero?.abilities ?? []).some(id => {
-      const type = id ? data.heroAbilities[id]?.type : undefined;
-      return type === 'spawn_fleet' || type === 'spawn_allied';
-    });
-    if (specialTarget) return false; // heroStaff arms the existing map target picker.
     host.order(spawnHero(host.me(), spawn, nav.planet));
     nav.repaint();
     return true;

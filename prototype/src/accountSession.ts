@@ -19,10 +19,10 @@
  * (a revocable, expiring credential) lands in localStorage, keyed per server.
  */
 import { t } from '../../localization/runtime';
-import { mintedToken, passwordFrom, registerExtra } from '../../decisions/authRequest';
+import { passwordFrom, registerExtra } from '../../decisions/authRequest';
 import {
   authOutcome,
-  shouldRegister,
+  registrationOutcome,
   validLogin,
   validLoginPassword,
   type AuthOutcome,
@@ -200,14 +200,13 @@ export async function probeAuthMode(base: string): Promise<IdentityMode> {
 }
 
 /** A valid session JWT for this server, or null (with the status line explaining).
- *  Zero-friction identity: try LOGIN first; unknown-or-wrong is a uniform 401, so
- *  then try REGISTER — a fresh login creates the account (registration IS the first
- *  login), while a taken one (409) means the password was simply wrong. */
+ *  Only the registration form supplies the edition the player accepted. Login and
+ *  automatic session recovery must never create an account. */
 export async function ensureSession(
   base: string,
   login: string,
   passwordArg?: string,
-  emailArg?: string,
+  registration?: { terms: string; email?: string },
   feedback?: SessionFeedback,
 ): Promise<string | null> {
   const reject = (reason: SessionFailure, key: string): void => {
@@ -256,22 +255,19 @@ export async function ensureSession(
     return { status: res.status, token: body.token, error: body.error };
   };
   try {
-    const login1 = await call('/auth/login');
-    if (!canComplete() || (feedback && !feedback.isCurrent())) return null;
-    // Registration carries the optional recovery email (login never needs it).
-    // Почта уходит только в регистрацию и только если её ввели (`authRequest.ts`,
-    // правило 3): `email: ''` записал бы на учётку пустой адрес.
-    const extra = registerExtra(emailArg);
-    const reg = shouldRegister(login1) ? await call('/auth/register', extra) : undefined;
+    const reply = registration
+      ? await call('/auth/register', { ...registerExtra(registration.email), acceptedTerms: registration.terms })
+      : await call('/auth/login');
     if (!canComplete()) return null;
-    // Registration has already created the account. Accept its issued session
-    // even after field edits; only an error for the old values is stale.
-    if (!reg?.token && feedback && !feedback.isCurrent()) return null;
-    // Причину называет `authRules.ts` — там же правило «401 на входе + 409 на
-    // регистрации = неверный пароль», которое иначе свелось бы к «отказу регистрации».
-    const outcome = authOutcome(login1, reg);
-    // Пропуск — у входа, регистрация вторая (`authRequest.ts`, правило 4).
-    const token = mintedToken(login1, reg);
+    // Keep a successfully created account if a field was edited while the POST was in flight.
+    if (feedback && !(registration && reply.token) && !feedback.isCurrent()) return null;
+    if (registration && reply.error === 'E_TERMS_VERSION') {
+      reject('register-refused', 'welcome.terms-outdated');
+      return null;
+    }
+    const outcome = registration ? registrationOutcome(reply)
+      : reply.status === 401 ? 'wrong-password' : authOutcome(reply);
+    const token = reply.token;
     reportLogin(token ? (outcome === 'created' ? 'created' : 'ok') : outcome);
     if (token) {
       saveSession(localStorage, base, { login, token });

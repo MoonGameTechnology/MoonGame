@@ -1,6 +1,7 @@
 /** Progress facts for the bot-free duel-1 lesson. Count hulls, not fleet records:
  * construction can join an existing fleet. Only the named destination counts. */
-import { heroCooldownKey, matchCost, type GameData, type GameState } from '../packages/shared-core/src/index';
+import { heroCooldownKey, matchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
+import { heroFlagshipUnit } from '../packages/shared-core/src/state/heroFlagship';
 
 export const GUIDE_TARGET = 'shale';
 export const GUIDE_MAP = 'duel-1';
@@ -131,7 +132,13 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
     completed: [...new Set([...done, ...GUIDE_LESSON_TECHS])],
   };
   const hero = guideHero(next, me);
-  if (hero) hero.modules = [...GUIDE_HERO_START_MODULES];
+  if (hero) {
+    hero.modules = [...GUIDE_HERO_START_MODULES];
+    // The hero's ship is paid at the start of its mobilization; the lesson supplies that
+    // price too, so the later chapters keep the treasury they had.
+    for (const [resource, amount] of Object.entries(matchUnitCost(next, data.units[heroFlagshipUnit(hero, data)]) ?? {}))
+      player.resources[resource] = (player.resources[resource] ?? 0) + amount;
+  }
   next.players[GUIDE_GUILD] = {
     id: GUIDE_GUILD,
     name: GUIDE_GUILD_NAME,

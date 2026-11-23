@@ -88,6 +88,10 @@ body.mobile-ui #constructor.pw-production .pw-strip-more { min-height:44px; }
   #constructor.pw-production .cnbox.pw-cat-open .pw-lane-pane { display:none; }
   #constructor.pw-production .pw-cat-head > .pw-lane-back { display:inline-grid; place-items:center; }
   #constructor.pw-production .pw-cat-head > .pw-cat-close { display:none; }
+  #constructor.pw-production [data-lane="mobilization"] > .pw-cat-head { flex-wrap:wrap; gap:2px 4px; }
+  #constructor.pw-production [data-lane="mobilization"] > .pw-cat-head > b { font-size:13px; }
+  #constructor.pw-production .cnbox [data-lane="mobilization"] .pw-cat-head > .pw-subtabs { flex:1 0 auto; flex-wrap:wrap; max-width:100%; gap:2px; overflow:visible; }
+  #constructor.pw-production .cnbox [data-lane="mobilization"] .pw-subtabs .cn-tab { flex:1 0 auto; min-height:44px; padding:4px; }
 }
 /* «Развитие» героя плитками: на плитке только знак узла и цена, описание — окном поверх. */
 #constructor.pw-production #herobody .hx-rail { display:grid; gap:6px; }

@@ -371,7 +371,7 @@
   #devline .dl-control span{display:none;}
   #devline .dl-ally{font-size:var(--fs-caption);padding:2px 8px;margin-left:8px;}
   #devline .dl-ally span{display:none;}
-  #missionpanel{right:12px;left:12px;width:auto;}
+  #missionpanel,#controlpanel{right:12px;left:12px;width:auto;}
 
   /* phones: three tabs + ✕ no longer fit beside the window title — the tabs alone
      identify the window, so the «ДИПЛОМАТИЯ» caption yields its room to them */

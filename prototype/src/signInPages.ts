@@ -13,6 +13,7 @@
  * подключения и вход в партию живут в `main.ts`; модуль получает их хуками
  * {@link initSignInPages} — импорт оттуда был бы циклом.
  */
+import termsEdition from '../../packages/protocol/src/registrationTerms.json';
 import { t, LOCALE } from '../../localization/runtime';
 import { httpBase } from '../../decisions/matchQuery';
 import { resolveBase } from '../../decisions/serverAddress';
@@ -107,7 +108,7 @@ export function suggestCallsign(): string {
 // «Новый командир», which auto-suggests one). The chosen callsign is remembered
 // (`void.nick`) so the next visit auto-recognises you (the first-run gate above).
 // With accounts on the server (authMode) the same form carries a password and the
-// welcome card itself registers/logs in (registration IS the first login).
+// welcome card authenticates an existing account.
 let wLoginEl: HTMLElement;
 let wNickInput: HTMLInputElement;
 let wPassRowEl: HTMLElement;
@@ -136,9 +137,7 @@ function signInByCallsign(): void {
   );
 }
 let signingIn = false; // in-flight guard: Enter + click must not double-register
-/** Bytro-style welcome sign-in: register-or-login right on the greeting card, then
- *  land on the hub. Reuses ensureSession (login → 401 → register), so a fresh
- *  callsign creates the account and a known one just logs in. */
+/** Authenticate an existing callsign, then enter the hub or resume a pending join. */
 async function welcomeSignIn(nick: string): Promise<void> {
   if (signingIn) return; // a second Enter/click while the first runs would double-POST
   const problem = welcomeFeedback.validate();
@@ -201,14 +200,13 @@ export function fillWelcome(nick: string, password: 'show' | 'hide'): void {
 }
 
 // --- «Новый командир» → dedicated registration page (its own #connect stage) -------
-// Callsign + password + repeat, on a page of its own (no live game behind it). Registration
-// IS the first login (ensureSession: login → 401 → register), so a fresh callsign creates
-// the account. Password recovery has its own entry on the welcome/sign-in card.
+// A successful explicit registration also returns the new account's first session.
 let crNickInput: HTMLInputElement;
 let crMailInput: HTMLInputElement;
 let crPassInput: HTMLInputElement;
 let crPass2Input: HTMLInputElement;
 let registerFeedback: ReturnType<typeof initFormFeedback<RegisterField>>;
+const termsCheck = () => $('cr-accept') as HTMLInputElement;
 const registerFields = () => ({ nick: crNickInput, pass: crPassInput, pass2: crPass2Input, email: crMailInput });
 const registerDraft = () => ({
   nick: crNickInput.value,
@@ -217,6 +215,7 @@ const registerDraft = () => ({
   email: crMailInput.value,
 });
 function openRegister(): void {
+  termsCheck().checked = false;
   showStage('register');
   crNickInput.value = crNickInput.value.trim() || suggestCallsign();
   crPassInput.value = '';
@@ -236,6 +235,11 @@ async function submitRegister(): Promise<void> {
   }
   const payload = registerPayload(form);
   if (!payload) return;
+  if (!termsCheck().checked) {
+    game.status(t('welcome.terms-required'));
+    termsCheck().focus();
+    return;
+  }
   const nick = payload.nick;
   signingIn = true;
   try {
@@ -249,9 +253,9 @@ async function submitRegister(): Promise<void> {
     // Email is OPTIONAL — it exists only so the account can be recovered later; skipping it
     // just means no self-service reset. A malformed one is caught by the server (400).
     const revision = stageRevision;
-    const session = await ensureSession(srv.base, nick, payload.pass, payload.email, {
+    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256 }, {
       isActive: () => revision === stageRevision,
-      isCurrent: () => revision === stageRevision
+      isCurrent: () => revision === stageRevision && termsCheck().checked
         && Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
       reject: (reason, key) => {
         const field = reason === 'wrong-password' || reason === 'nick-rule' || reason === 'nickname-blocked' ? 'nick'

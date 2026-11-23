@@ -57,6 +57,8 @@ window.__spyMapTest = {
   // --- живой прогон: часы идут, шпионы летят по-настоящему ---
   liveStart: () => {
     speed = 0;
+    s = structuredClone(s);
+    s.players[ME].resources.credits = 50_000; // covers all insertions, the recon and upkeep
     const home = s.capital?.[ME] ?? Object.values(s.planets).find((p) => p.owner === ME).id;
     const far = Object.keys(s.planets)
       .sort()
@@ -205,9 +207,12 @@ async function live() {
 
     // 3. Разведка ничейного мира: прибытие вспыхивает, шпион на посту — значок у мира.
     await ev(() => window.__spyMapTest.go(0));
-    assert.equal(await ev((a) => window.__spyMapTest.send(3, a.near, 'recon'), ids), true);
+    assert.equal(await ev((a) => window.__spyMapTest.send(3, a.near, 'recon'), ids), false);
+    assert.equal(await ev((a) => window.__spyMapTest.send(3, a.near, 'relocate'), ids), true);
     const reconTrip = await ev(() => window.__spyMapTest.hoursLeft(3));
     await ev((v) => window.__spyMapTest.go(v), Math.max(reconTrip, 0.1) / 2);
+    await page.waitForFunction(() => window.__spyMapTest.spy(3).state === 'wait');
+    assert.equal(await ev((a) => window.__spyMapTest.send(3, a.near, 'recon'), ids), true);
     await page.waitForFunction(() => window.__spyMapTest.spy(3).state === 'work');
     assert.ok((await ev(() => window.__spyMapTest.flashes())).length > 0, 'прибытие вспыхнуло');
     await ev(() => window.__spyMapTest.go(0));

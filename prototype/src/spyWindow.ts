@@ -34,12 +34,12 @@ import {
   type Action,
   type GameState,
   type IntelGrant,
-  type Spy,
 } from '../../packages/shared-core/src/index';
+import { boardableFleet } from '../../packages/shared-core/src/state/spyFleet';
 import { cancelSpy, spyOn } from '../../decisions/actions';
 import { typingTarget } from './backGesture';
 import { pushSpyRecord, spyOpGlyph, spyRecordOf, type SpyRecord } from '../../decisions/spyArchive';
-import { spyRoster, type RosterRow, type SpyRecordView, type SpyDoing } from '../../decisions/spyRoster';
+import { spyRoster, type RosterRow, type SpyDoing } from '../../decisions/spyRoster';
 import { SPY_JOURNEY_EVENTS, spyJourneyKey } from '../../decisions/spyJourney';
 import { SPY_TASKS, taskBlock, taskOfKey, type SpyTask, type TaskBlock } from '../../decisions/spyTasks';
 import { oddsPct } from '../../decisions/spyOdds';
@@ -90,21 +90,19 @@ let tileSel: SpyTask | null = null;
 /** Мир, с карточки которого открыто окно (правило 4); `null` — открыто из меню. */
 let target: string | null = null;
 /** Открытый вопрос «Да / Нет». */
-let ask: { kind: 'send'; spy: number; task: SpyTask; planetId: string } | { kind: 'cancel'; spy: number } | null = null;
+let ask: { kind: 'send'; spy: number; task: SpyTask; planetId: string; fleetId?: string } | { kind: 'cancel'; spy: number } | null = null;
 
 // --- данные ------------------------------------------------------------------
 
 /** Шпионы игрока: реестр ядра или стартовая сеть в столице (`spyRoster` ядра, SPY-23). */
-function mySpies(): SpyRecordView[] {
+function mySpies() {
   return spiesOf(game.state(), game.me());
 }
 const spyById = (id: number) => mySpies().find((s) => s.id === id);
 const rows = (): RosterRow[] => spyRoster(mySpies());
-/** Запись шпиона ядра целиком — с опытом по веткам (SPM-2). */
-const recordOf = (id: number): Spy | undefined => spiesOf(game.state(), game.me()).find((s) => s.id === id);
 /** Ранг шпиона `spy` в ветке задания `task` (правило 5); у перехода ранга нет. */
 const rankOf = (spy: number, task: SpyTask): number => {
-  const r = recordOf(spy);
+  const r = spyById(spy);
   return r ? spyOpRank(r, task) : 0;
 };
 
@@ -121,8 +119,38 @@ const microOf = (task: SpyTask, spy: number) => feeOf(task, spy).microelectronic
 /** Срок задания этому шпиону, часы до десятых: −4% за ранг ветки (SPM-2, `espionage.hours`). */
 const hoursOf = (task: SpyTask, spy: number) => round1(MISSION_HOURS * spyRankTime(rankOf(spy, task)));
 
+function carriers(port: string): string[] {
+  const s = game.state();
+  return Object.keys(s.fleets).filter(id => boardableFleet(s, data, game.me(), port, id)).sort();
+}
+
+function taskDescription(task: SpyTask, spy: number): string {
+  return t(task === 'recon' && spyById(spy)?.fleetId ? 'spy.carrier.observe' : `spy.task.${task}.desc`);
+}
+
+function prepareOrder(task: SpyTask, spy: number, planetId: string): void {
+  const agent = spyById(spy);
+  const fleetId = task === 'relocate'
+    ? (agent?.location === planetId ? carriers(planetId)[0] : undefined)
+    : agent?.fleetId;
+  ask = { kind: 'send', spy, task, planetId, fleetId };
+}
+
+function shownTasks(spy: number): SpyTask[] {
+  return SPY_TASKS.filter(task => blockOf(task, spy, target) !== 'station');
+}
+
 /** Почему задание `task` нельзя дать шпиону `spy` на мире `planetId`. */
 function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock {
+  const agent = spyById(spy);
+  if (!agent || (agent.state !== 'rest' && agent.state !== 'wait')) return 'station';
+  if (agent.state === 'rest' && task !== 'relocate' && task !== 'counter') return 'station';
+  if (agent.fleetId) return task === 'recon' && (!planetId || planetId === agent.location) ? null : 'station';
+  if (task !== 'relocate') {
+    planetId ??= agent.location;
+    if (agent.location !== planetId) return 'station';
+  }
+  if (task === 'relocate' && planetId === agent.location && carriers(planetId).length) return null;
   const s = game.state();
   const me = game.me();
   // SPY-24: the card greys what the core would refuse, so it reads the owner as the player
@@ -144,11 +172,13 @@ function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock
 function statusText(r: RosterRow): string {
   if (r.status === 'travel' && r.task) return t('spy.status.travel', { task: taskName(r.task) });
   if (r.status === 'work' && r.task) return taskName(r.task);
+  if (spyById(r.id)?.disembark) return t('spy.carrier.exit');
   return t(`spy.status.${r.status}`);
 }
 
 function placeText(r: RosterRow): string {
-  const at = esc(game.placeName(r.location));
+  const fleetId = spyById(r.id)?.fleetId;
+  const at = esc(fleetId ? t('spy.carrier.name', { id: fleetId }) : game.placeName(r.location));
   return r.status === 'travel' || r.status === 'return' ? `→ ${at}` : at;
 }
 
@@ -161,7 +191,7 @@ function faceOf(spy: number): number {
 /** Фото шпиона в скошенной рамке цвета его занятия, в углу — сумма рангов; у «Мастера на все
  *  руки» рамка золотая (SPM-3). Тап по фото открывает досье. */
 function photoHtml(spy: number): string {
-  const d = spyDossier(recordOf(spy) ?? {});
+  const d = spyDossier(spyById(spy) ?? {});
   const sum = d.sum > 0 ? `<b class="sp-rk" title="${esc(t('spy.rank.sum', { n: d.sum }))}">${d.sum}</b>` : '';
   return `<span class="sp-ph${d.allRounder ? ' sp-gold' : ''}" data-spy-info="${spy}">${spyPortraitSvg(faceOf(spy))}${sum}</span>`;
 }
@@ -197,7 +227,7 @@ function rowHtml(r: RosterRow): string {
   const btn =
     r.action === 'assign'
       ? `<button class="b btn-main btn-cut sp-act" data-spy-assign="${r.id}">${spyTaskIconSvg('recon')}${t('spy.btn.assign')}</button>`
-      : r.action === 'cancel'
+      : r.action === 'cancel' && !spyById(r.id)?.disembark
         ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${r.id}">${t('spy.btn.cancel')}</button>`
         : '';
   const place = r.status === 'recruit' ? '' : `<span class="sp-place">${placeText(r)}</span>`;
@@ -269,7 +299,7 @@ function cardHtml(task: SpyTask, spy: number): string {
   return (
     `<button class="sp-card"${isHot(task) ? ' data-hot' : ''} data-spy-task="${task}"${block ? ' disabled' : ''}>` +
     `<span class="sp-top">${spyTaskIconSvg(task)}<b>${esc(taskName(task))}</b></span>` +
-    `<span class="sp-desc">${esc(t(`spy.task.${task}.desc`))}</span>` +
+    `<span class="sp-desc">${esc(taskDescription(task, spy))}</span>` +
     `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(task, spy)}${time}`}${key}</span>` +
     `</button>`
   );
@@ -282,13 +312,13 @@ function cardHtml(task: SpyTask, spy: number): string {
  * На ПК плиток не видно (CSS), там карточки с описаниями.
  */
 function tileTask(spy: number): SpyTask {
-  if (tileSel) return tileSel;
-  return (['recon', ...SPY_TASKS] as SpyTask[]).find((task) => !blockOf(task, spy, target)) ?? 'recon';
+  if (tileSel && shownTasks(spy).includes(tileSel)) return tileSel;
+  return (['recon', ...SPY_TASKS] as SpyTask[]).find((task) => !blockOf(task, spy, target)) ?? shownTasks(spy)[0] ?? 'relocate';
 }
 
 function tilesHtml(spy: number): string {
   const sel = tileTask(spy);
-  const tiles = SPY_TASKS.map((task) => {
+  const tiles = shownTasks(spy).map((task) => {
     const cls = `sp-tile${task === sel ? ' sp-on' : ''}${blockOf(task, spy, target) ? ' sp-off' : ''}`;
     return (
       `<button class="${cls}"${isHot(task) ? ' data-hot' : ''} data-spy-sel="${task}" aria-pressed="${task === sel}">` +
@@ -306,9 +336,9 @@ function tilesHtml(spy: number): string {
     `<div class="sp-detail"${isHot(sel) ? ' data-hot' : ''}>` +
     `<div class="sp-dh">${spyTaskIconSvg(sel)}<b>${esc(taskName(sel))}</b>` +
     `<span class="sp-tag">${t(isHot(sel) ? 'spy.task.kind.hot' : 'spy.task.kind.quiet')}</span></div>` +
-    `<p class="sp-dd">${esc(t(`spy.task.${sel}.desc`))}</p>` +
+    `<p class="sp-dd">${esc(taskDescription(sel, spy))}</p>` +
     (block ? `<p class="sp-why">${esc(t(`spy.block.${block}`))}</p>` : `<div class="sp-chips">${chips}</div>`) +
-    `<button class="b btn-main btn-cut sp-go" data-spy-go="${sel}"${block ? ' disabled' : ''}>${spyTaskIconSvg(sel)}${t(target ? 'spy.btn.send' : 'spy.btn.pick-world')}</button>` +
+    `<button class="b btn-main btn-cut sp-go" data-spy-go="${sel}"${block ? ' disabled' : ''}>${spyTaskIconSvg(sel)}${t(target || sel !== 'relocate' ? 'spy.btn.send' : 'spy.btn.pick-world')}</button>` +
     `</div>`
   );
 }
@@ -321,15 +351,17 @@ function tasksHtml(spy: number): string {
     photoHtml(spy) +
     `<span class="sp-who"><b class="sp-title">${nameHtml(spy)}${infoHtml(spy)}</b><span class="sp-sub">${esc(sub)}</span></span>` +
     `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
-    `<div class="sp-cards">${SPY_TASKS.map((task) => cardHtml(task, spy)).join('')}</div>` +
+    `<div class="sp-cards">${shownTasks(spy).map((task) => cardHtml(task, spy)).join('')}</div>` +
     tilesHtml(spy) +
+    (spyById(spy)?.fleetId ? `<p>${esc(t('spy.carrier.name', { id: spyById(spy)!.fleetId! }))}</p>` : '') +
+    (spyById(spy)?.state === 'wait' ? `<button class="b btn-second" data-spy-cancel="${spy}">${t('spy.ask.cancel', { name: esc(nameOf(spy)) })}</button>` : '') +
     `</div>`
   );
 }
 
 /** Досье шпиона (правило 5): шапка как у окна заданий, ниже четыре ветки. */
 function dossierHtml(spy: number): string {
-  const d = spyDossier(recordOf(spy) ?? {});
+  const d = spyDossier(spyById(spy) ?? {});
   const sub = `${dossierTitle(d)} · ${t('spy.rank.sum', { n: d.sum })}`;
   return (
     `<div class="dpbox spbox sp-dossier-win"><div class="dp-head sp-head-who"><button class="b btn-second btn-cut sp-back" data-spy-back>‹</button>` +
@@ -347,7 +379,14 @@ function askHtml(): string {
   if (ask.kind === 'cancel') {
     return `<div class="sp-ask"><p>${t('spy.ask.cancel', { name })}</p>${askButtons()}</div>`;
   }
-  const odds = spyOddsFor(ask.planetId, ask.task, rankOf(ask.spy, ask.task));
+  const agent = spyById(ask.spy);
+  const selected = ask.fleetId;
+  const options = ask.task === 'relocate' ? carriers(ask.planetId) : [];
+  const picker = options.length ? `<label>${t('spy.carrier.destination')} <select data-spy-carrier>` +
+    (agent?.location !== ask.planetId ? `<option value="">${esc(game.placeName(ask.planetId))}</option>` : '') +
+    options.map(id => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(t('spy.carrier.name', { id }))}</option>`).join('') +
+    '</select></label>' : '';
+  const odds = agent?.fleetId ? null : spyOddsFor(ask.planetId, ask.task, rankOf(ask.spy, ask.task));
   const cost = costOf(ask.task, ask.spy);
   const micro = microOf(ask.task, ask.spy);
   const facts = [
@@ -357,6 +396,7 @@ function askHtml(): string {
   ].filter(Boolean);
   return (
     `<div class="sp-ask"><p>${t('spy.ask.send', { name, at: esc(game.placeName(ask.planetId)), task: esc(taskName(ask.task)) })}</p>` +
+    picker +
     (facts.length ? `<p class="sp-facts">${esc(facts.join(' · '))}</p>` : '') +
     askButtons() +
     `</div>`
@@ -384,7 +424,14 @@ function render(): void {
   const win = document.getElementById('spywin');
   const bar = document.getElementById('spypick');
   if (!win || !bar) return;
-  if (step.kind === 'dossier' && !recordOf(step.spy)) step = { kind: 'roster' }; // шпиона больше нет в сети
+  if (step.kind === 'tasks' || step.kind === 'pick') {
+    const agent = spyById(step.spy);
+    if (!agent || (agent.state !== 'wait' && agent.state !== 'rest')) {
+      step = { kind: 'roster' };
+      ask = null;
+    }
+  }
+  if (step.kind === 'dossier' && !spyById(step.spy)) step = { kind: 'roster' }; // шпиона больше нет в сети
   const html =
     step.kind === 'roster'
       ? rosterHtml()
@@ -455,7 +502,7 @@ export function spyPickTap(planetId: string | null): void {
   if (!planetId) return;
   const block = blockOf(step.task, step.spy, planetId);
   if (block) return game.note(t(`spy.block.${block}`));
-  ask = { kind: 'send', spy: step.spy, task: step.task, planetId };
+  prepareOrder(step.task, step.spy, planetId);
   render();
 }
 
@@ -556,14 +603,15 @@ function answer(yes: boolean): void {
     return render();
   }
   if (!yes) return render(); // «Нет» — назад к выбору мира (или к карточкам, если мир уже был)
-  if (game.playerOrder(spyOn(game.me(), q.planetId, q.task, q.spy))) return closeSpyWindow();
+  if (game.playerOrder(spyOn(game.me(), q.planetId, q.task, q.spy, q.fleetId))) return closeSpyWindow();
   render();
 }
 
 function chooseTask(task: SpyTask, spy: number): void {
-  if (target) {
-    if (blockOf(task, spy, target)) return;
-    ask = { kind: 'send', spy, task, planetId: target };
+  const at = target ?? (task === 'relocate' ? null : spyById(spy)?.location);
+  if (blockOf(task, spy, at ?? null)) return;
+  if (at) {
+    prepareOrder(task, spy, at);
   } else {
     step = { kind: 'pick', spy, task };
   }
@@ -584,7 +632,7 @@ function onClick(e: Event): void {
   }
   const info = data('[data-spy-info]', 'spyInfo');
   if (info && (step.kind === 'roster' || step.kind === 'tasks')) {
-    const shown = recordOf(Number(info)); // номер — из сети игрока, а не из разметки
+    const shown = spyById(Number(info)); // номер — из сети игрока, а не из разметки
     if (shown) step = { kind: 'dossier', spy: shown.id, back: step.kind };
     return render();
   }
@@ -640,6 +688,10 @@ export function initSpyWindow(host: SpyWindowHost): void {
       document.body.appendChild(el);
     }
     el.addEventListener('click', onClick);
+    el.addEventListener('change', (event) => {
+      const select = event.target as HTMLSelectElement;
+      if (select.matches('[data-spy-carrier]') && ask?.kind === 'send') ask.fleetId = select.value || undefined;
+    });
   }
   document.getElementById('rail-spy')?.addEventListener('click', () => openSpyWindow());
   document.addEventListener('keydown', onKey);

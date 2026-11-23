@@ -89,9 +89,11 @@ it('verifies a player bundle larger than the default child-process output buffer
   // Keep asset bytes outside executable fixture source, just as unzip reads real APK assets.
   writeFileSync(join(bin, 'vk-rewarded-bridge.js'), readFileSync('mobile/native/vk-rewarded-bridge.js'));
   writeFileSync(join(bin, 'privacy.html'), policyHtml);
+  const terms = run(`import {legalDialogs,registrationControls} from './prototype/registrationDocuments.mjs';process.stdout.write(legalDialogs+registrationControls);`);
+  writeFileSync(join(bin, 'terms'), terms);
   const aapt = script('aapt', `const kind=process.argv[3]; console.log(kind==='badging' ? "package: name='org.moongame.rustore' versionCode='2' versionName='1.0'" : kind==='permissions' ? "uses-permission: name='android.permission.INTERNET'" : ${JSON.stringify(manifest)});`);
   const signer = script('apksigner', `console.log('Number of signers: 1'); console.log('Signer #1 certificate SHA-256 digest: ${cert}');`);
-  script('unzip', `const {readFileSync}=require('node:fs'); const {join}=require('node:path'); process.stdout.write(process.argv[4].endsWith('index.html') ? 'x'.repeat(20*1024*1024)+'"channel":"rustore","privacyUrl":"privacy.html"<script src="vk-rewarded-bridge.js"></script>' : process.argv[4].endsWith('vk-rewarded-bridge.js') ? readFileSync(join(__dirname,'vk-rewarded-bridge.js'),'utf8') : process.argv[4].endsWith('capacitor.config.json') ? JSON.stringify({appId:'org.moongame.rustore',webDir:'www',server:{androidScheme:process.env.RUSTORE_FIXTURE_INSECURE?'http':'https',cleartext:!!process.env.RUSTORE_FIXTURE_INSECURE}}) : readFileSync(join(__dirname,'privacy.html'),'utf8'));
+  script('unzip', `const {readFileSync}=require('node:fs'); const {join}=require('node:path'); process.stdout.write(process.argv[4].endsWith('index.html') ? 'x'.repeat(20*1024*1024)+readFileSync(join(__dirname,'terms'),'utf8')+'"channel":"rustore","privacyUrl":"privacy.html"<script src="vk-rewarded-bridge.js"></script>' : process.argv[4].endsWith('vk-rewarded-bridge.js') ? readFileSync(join(__dirname,'vk-rewarded-bridge.js'),'utf8') : process.argv[4].endsWith('capacitor.config.json') ? JSON.stringify({appId:'org.moongame.rustore',webDir:'www',server:{androidScheme:process.env.RUSTORE_FIXTURE_INSECURE?'http':'https',cleartext:!!process.env.RUSTORE_FIXTURE_INSECURE}}) : readFileSync(join(__dirname,'privacy.html'),'utf8'));
 `);
   const apk = join(dir, 'candidate.apk'); const configFile = join(dir, 'config.json');
   writeFileSync(apk, 'synthetic APK fixture'); writeFileSync(configFile, JSON.stringify(config));
@@ -146,4 +148,11 @@ it('verifies both apksigner 36 and 37 output without accepting extra or unknown 
     expect(() => invoke(output.replace(label, 'Unknown signer'))).toThrow();
     expect(() => invoke(output.replace('Number of signers: 1\n', ''))).toThrow();
   }
+});
+
+it('stages the dedicated network-only artifact and verifies no campaign UI in the APK', () => {
+  expect(readFileSync('mobile/prepare-rustore.mjs', 'utf8')).toContain("'sync-www.mjs', 'rustore'");
+  expect(readFileSync('mobile/verify-rustore.mjs', 'utf8')).toContain('E_RUSTORE_CAMPAIGN');
+  const stub = readFileSync('prototype/src/rustoreSectorShell.ts', 'utf8');
+  expect(stub).not.toContain("from './sectorZeroMenu'");
 });

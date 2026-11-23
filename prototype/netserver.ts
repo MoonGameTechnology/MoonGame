@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
@@ -294,8 +295,14 @@ const playerHtmlPath = served
   ? 'prototype/dist/served/player.html'
   : 'prototype/dist/void-dominion-player.html';
 const assets = served ? readAssetDir(servedAssetsDir) : undefined;
-const devHtml = existsSync(devHtmlPath) ? readFileSync(devHtmlPath, 'utf8') : undefined;
-const playerHtml = existsSync(playerHtmlPath) ? readFileSync(playerHtmlPath, 'utf8') : undefined;
+function gameDocument(path: string): string | undefined {
+  // A file export and a game served by this host otherwise have identical HTML.
+  return existsSync(path)
+    ? readFileSync(path, 'utf8').replace('<head>', '<head><meta name="void-game-server" content="same-origin">')
+    : undefined;
+}
+const devHtml = gameDocument(devHtmlPath);
+const playerHtml = gameDocument(playerHtmlPath);
 const indexHtml = playerHtml ?? devHtml;
 // ADM-1: пульт администратора — отдельный артефакт того же `pnpm run prototype`.
 const adminHtmlPath = 'prototype/dist/void-dominion-admin.html';
@@ -1607,7 +1614,7 @@ const server = createMultiplayerServer({
     registerAvaFeed(app, { service: avaService });
     // The client self-configures: accounts mode shows the password field + goes
     // через register/login+join-token; nick mode keeps the old handshake.
-    app.get('/auth/status', async () => ({ enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
+    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
     if (AUTH) {
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the

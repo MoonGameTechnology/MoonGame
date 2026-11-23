@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { espionageModule, MISSION_HOURS, SPY_OP_COST, SPY_OP_MICRO } from './espionage';
@@ -91,7 +92,7 @@ function play(
   let st = s;
   const events: DomainEvent[] = [];
   for (const a of actions) {
-    const r = k.applyAction(st, a, ctx(at));
+    const r = applyWithStationedAgent(k, st, a, ctx(at));
     if (!r.ok) throw new Error(`${a.type}: ${r.code}`);
     st = r.state;
     events.push(...r.events);
@@ -271,7 +272,7 @@ describe('rank steps on the deed of its line', () => {
     const k = kernel([hours.mod, pin('espionage.chance', 1), pin('espionage.detect', 0)]);
     const before = seasoned({ sabotage: 15 });
     const purse = { ...before.players.p1!.resources };
-    const r = k.applyAction(before, spy('p1', 'B', 'sabotage'), ctx(END));
+    const r = applyWithStationedAgent(k, before, spy('p1', 'B', 'sabotage'), ctx(END));
     if (!r.ok) throw new Error(r.code);
     expect(hours.seen[0]).toBeCloseTo(MISSION_HOURS * 0.8);
     expect(r.state.spies!.p1![0]!.arrivesAt).toBe(END + MISSION_HOURS * 0.8 * HOUR);

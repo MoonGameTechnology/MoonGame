@@ -295,6 +295,9 @@ export function pickFork(fork: { province: string; trail: number }): void {
   selPlanet = null;
   selFleet = null;
   selFleets = new Set();
+  inspectFleet = null;
+  mobileDraft = null;
+  mobileChoices = [];
 }
 
 /**

@@ -497,11 +497,18 @@ export const FORK_PLANET_SOLO_MIGRATION = after(SPY_WAY_SOLO_MIGRATION, { toRule
  *  attacking operations take microelectronics too. Prices only — a saved spy flies on unchanged. */
 export const SPY_FEE_TENFOLD_SOLO_MIGRATION = after(FORK_PLANET_SOLO_MIGRATION, { toRules: '1f71774d03d3dd' });
 
-/** `spy-levels` 2.0.0 and `espionage` 2.6.0 (SPM-2): experience by four lines (`Spy.lines`) with
+/** `hero` 4.13.0: a hero's mobilization pays its flagship's price at the start (optional
+ *  `mobilization.paid`, refunded without a ship); landing at an allied world takes no line.
+ *  A saved preparation without `paid` finishes as before. */
+export const HERO_PRICE_SOLO_MIGRATION = after(SPY_FEE_TENFOLD_SOLO_MIGRATION, { toRules: '000e49ff722a60' });
+
+/** Existing journeys finish their paid order. New deeds require a stationed agent. */
+export const SPY_FOOTHOLD_SOLO_MIGRATION = after(HERO_PRICE_SOLO_MIGRATION, { toRules: '0a81aeb705e9be' });
+
+/** `spy-levels` 2.0.0 and `espionage` 3.1.0 (SPM-2): experience by four lines (`Spy.lines`) with
  *  five ranks each; the rank of a deed's line bends its chance, detection, time and price. A saved
- *  spy keeps its one old pool (`Spy.xp`), read as the experience of its current operation's line
- *  (or of recon) until its next award writes the lines. */
-export const SPY_LINES_SOLO_MIGRATION = after(SPY_FEE_TENFOLD_SOLO_MIGRATION, { toRules: '1f6d5dee3adda8' });
+ *  spy's old pool (`Spy.xp`) belongs to its saved operation's line (or to recon at rest). */
+export const SPY_LINES_SOLO_MIGRATION = after(SPY_FOOTHOLD_SOLO_MIGRATION, { toRules: '1889f8bc1dafd5' });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
@@ -552,5 +559,7 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SPY_WAY_SOLO_MIGRATION,
   FORK_PLANET_SOLO_MIGRATION,
   SPY_FEE_TENFOLD_SOLO_MIGRATION,
+  HERO_PRICE_SOLO_MIGRATION,
+  SPY_FOOTHOLD_SOLO_MIGRATION,
   SPY_LINES_SOLO_MIGRATION,
 ];

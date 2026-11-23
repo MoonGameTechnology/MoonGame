@@ -1,5 +1,7 @@
 import { parseSoloSave, type SoloSave } from './soloSave';
-import { SOLO_MIGRATIONS } from './soloSaveMigrationPairs';
+import type { GameState, ScheduledEvent } from '../packages/shared-core/src/state/gameState';
+import { spyLineOf, spyLineXp } from '../packages/shared-core/src/state/spyLevel';
+import { SOLO_MIGRATIONS, SPY_FOOTHOLD_SOLO_MIGRATION, SPY_LINES_SOLO_MIGRATION } from './soloSaveMigrationPairs';
 
 export * from './soloSaveMigrationPairs';
 
@@ -32,6 +34,42 @@ export function parseCompatibleSoloSave(raw: string | null, rules: string): Solo
   return null;
 }
 
+/** Older saves carry the chosen flight path and arrival timer. Schedule intel only for
+ * intermediate ports still ahead; their owners will be observed when the events run. */
+function resumeSpyWaypoints(state: GameState): GameState {
+  const extra: ScheduledEvent[] = [];
+  let seq = state.scheduleSeq;
+  for (const owner of Object.keys(state.spies ?? {}).sort()) {
+    for (const spy of state.spies![owner]!) {
+      if ((spy.state !== 'travel' && spy.state !== 'return') || spy.mission === undefined) continue;
+      for (const point of spy.way?.slice(1, -1) ?? []) {
+        if (point.t <= state.time) continue;
+        const payload = { owner, spy: owner, spyId: spy.id, mission: spy.mission, world: point.at };
+        extra.push({ id: `evt:${seq}`, seq, at: point.t, type: 'espionage.timer.waypoint', payload });
+        seq++;
+      }
+    }
+  }
+  if (!extra.length) return state;
+  return { ...state, scheduleSeq: seq, scheduled: [...state.scheduled, ...extra].sort((a, b) => a.at - b.at || a.seq - b.seq) };
+}
+
+/** Assign the old pool before a later order can change which line the saved agent worked in. */
+function migrateSpyExperience(state: GameState): GameState {
+  if (!state.spies) return state;
+  const spies = Object.fromEntries(Object.entries(state.spies).map(([owner, roster]) => [
+    owner,
+    roster.map(spy => {
+      if (spy.xp === undefined || spy.lines) return spy;
+      const line = spyLineOf(spy.op) ?? 'recon';
+      const points = spyLineXp(spy)[line];
+      const { xp: _xp, ...agent } = spy;
+      return points > 0 ? { ...agent, lines: { [line]: points } } : agent;
+    }),
+  ]));
+  return { ...state, spies };
+}
+
 /** One pair: the save's own pins must name the pair's predecessor, and only they change. */
 function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave | null {
   const version = previous.state.version;
@@ -46,10 +84,13 @@ function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave 
     (version.dataHash !== undefined && version.dataHash !== migration.fromDataHash)
   )
     return null;
+  let state = previous.state;
+  if (migration === SPY_FOOTHOLD_SOLO_MIGRATION) state = resumeSpyWaypoints(state);
+  if (migration === SPY_LINES_SOLO_MIGRATION) state = migrateSpyExperience(state);
   return {
     ...previous,
     state: {
-      ...previous.state,
+      ...state,
       version: { ...version, data: migration.toData, dataHash: migration.toDataHash },
     },
   };

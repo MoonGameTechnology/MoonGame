@@ -425,7 +425,9 @@ import { tickScoutNews } from './scoutNews';
 import {
   PLAY_BASE,
   applyTimeSpeed,
+  closeControlList,
   closeSwarmDossier,
+  controlListOpen,
   forgetStatusLine,
   initTopBar,
   renderSpeedbar,
@@ -507,6 +509,7 @@ import {
   pruneSelection,
   selFleet,
   selFleets,
+  selFork,
   selPlanet,
   selStrike,
   selSquadron,
@@ -1878,15 +1881,12 @@ function updateMobileHud(): void {
   const fid = panelFleet();
   const f = fid ? s.fleets[fid] : null;
   const inspectable = f && fleetSeen(f);
-  const key = selStrike
-    ? `strike:${selStrike}`
-    : selSquadron
-    ? `sq:${selSquadron}`
-    : selPlanet && s.planets[selPlanet]
-      ? `planet:${selPlanet}`
-      : inspectable
-        ? `fleet:${fid}`
-        : selectedFleetIds().join('|');
+  const key =
+    (selFork && `fork:${selFork.province}:${selFork.trail}`) ||
+    (selStrike && `strike:${selStrike}`) ||
+    (selSquadron && `sq:${selSquadron}`) ||
+    (selPlanet && s.planets[selPlanet] && `planet:${selPlanet}`) ||
+    (inspectable && `fleet:${fid}`) || selectedFleetIds().join('|');
   const choices: MobileChoice[] = [];
   for (const pick of mobileChoices) {
     if (pick.kind === 'strike') {
@@ -2666,7 +2666,7 @@ initMatchBrowser({
 // входа и в меню Sector Zero. Выбор сохраняется, перезагрузка перестраивает все
 // рендеры на новом языке (кнопки живут только вне партии — терять нечего).
 for (const id of ['clang', 'sz-lang'])
-  mountLocaleMenu($(id), {
+  if ($(id)) mountLocaleMenu($(id), {
     current: () => LOCALE,
     pick: (locale) => {
       setLocale(locale);
@@ -3202,6 +3202,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'phone-speed', isOpen: () => phoneSpeed.isOpen(), close: () => phoneSpeed.close() }, // z41
   // Панель задач забега: открыта чипом «Задачи», закрывается и Escape/Back (см. EXTRA_LAYERS).
   { id: 'missions', isOpen: () => missionPanel.isOpen(), close: () => missionPanel.toggle(false) }, // z44
+  { id: 'control-list', isOpen: controlListOpen, close: closeControlList }, // z44, список «⊙ Планеты»
   { id: 'side', isOpen: hasSelection, close: () => {
     if (mobileHud.expanded()) mobileHud.collapse();
     else clearSelection();
@@ -4021,7 +4022,7 @@ askFrame();
 // партию ставит заставку первым же кадром, и Back взводится к кадру после нажатия, открывшего окно.
 const screenWatch = new MutationObserver(wakeOnInput(askFrame));
 for (const screen of [connectEl, hubEl, setupEl, $('sector-zero')])
-  screenWatch.observe(screen, { attributes: true, attributeFilter: ['style'] });
+  if (screen) screenWatch.observe(screen, { attributes: true, attributeFilter: ['style'] });
 
 // --- сохранение забега (PVR-0.3) --------------------------------------------
 // Страницу закрывают чаще, чем проходит такт записи, поэтому снимок берётся ещё и на

@@ -33,6 +33,10 @@ export interface Spy {
   location: PlanetId;
   /** Where a journey started (`travel` / `return`). */
   from?: PlanetId;
+  /** Fleet to meet at the destination, then the carrier once aboard. */
+  fleetId?: string;
+  /** Recall was requested between ports; leave the ship at its next stop. */
+  disembark?: true;
   /** World-time (ms) the current journey or deed started. */
   departedAt?: number;
   /** World-time (ms) the journey ends, the deed resolves, or the replacement arrives. */

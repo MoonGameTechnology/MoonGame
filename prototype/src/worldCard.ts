@@ -25,6 +25,7 @@ import {
   buildingLevel,
   capitalOf,
   orderLane,
+  spyKnownOwner,
   forkSiteId,
   hasShipyard,
   planetDevelopment,
@@ -473,7 +474,8 @@ export function spyOddsFor(planetId: string, task: SpyTask, rank = 0): SpyOdds |
   if (!hasOdds(task)) return null;
   const s = game.world();
   const ME = game.me();
-  const owner = s.planets[planetId]?.owner ?? memory.get(planetId)?.owner ?? null;
+  const owner = known(planetId) ? s.planets[planetId]?.owner :
+    (spyKnownOwner(s, ME, planetId, new Set()) ?? memory.get(planetId))?.owner;
   if (!owner || owner === ME) return null;
   const wave = myAgents(s, ME).away.filter(
     (a) => a.planetId === planetId && !a.posted && joinsWave(a.op),

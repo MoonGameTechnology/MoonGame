@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { espionageModule, MISSION_HOURS } from './espionage';
@@ -119,7 +120,7 @@ function play(
   let st = s;
   const events: DomainEvent[] = [];
   for (const a of actions) {
-    const r = k.applyAction(st, a, ctx(at));
+    const r = applyWithStationedAgent(k, st, a, ctx(at));
     if (!r.ok) throw new Error(`${a.type}: ${r.code}`);
     st = r.state;
     events.push(...r.events);
@@ -151,12 +152,12 @@ describe('SPY-11 — posting a counter-intelligence agent', () => {
   it('an unowned world cannot be guarded; one guard per world', () => {
     const k = kernel();
     expect(
-      (k.applyAction(baseState(), spy('p1', 'N', 'counter'), ctx(0)) as { code?: string }).code,
+      (applyWithStationedAgent(k, baseState(), spy('p1', 'N', 'counter'), ctx(0)) as { code?: string }).code,
     ).toBe('E_BAD_TARGET');
-    const once = k.applyAction(baseState(), spy('p1', 'A', 'counter'), ctx(0));
+    const once = applyWithStationedAgent(k, baseState(), spy('p1', 'A', 'counter'), ctx(0));
     if (!once.ok) throw new Error(once.code);
     expect(
-      (k.applyAction(once.state, spy('p1', 'A', 'counter'), ctx(0)) as { code?: string }).code,
+      (applyWithStationedAgent(k, once.state, spy('p1', 'A', 'counter'), ctx(0)) as { code?: string }).code,
     ).toBe('E_BAD_TARGET');
   });
 
@@ -251,7 +252,7 @@ describe('exposure declares no war (owner 2026-11-04, was SPY-11)', () => {
 
   it('without the diplomacy module exposure stays a report, not a crash', () => {
     const k = createKernel([espionageModule, instantSpies, ...caught]);
-    const sent = k.applyAction(baseState(), spy('p1', 'B', 'recon'), ctx(0));
+    const sent = applyWithStationedAgent(k, baseState(), spy('p1', 'B', 'recon'), ctx(0));
     if (!sent.ok) throw new Error(sent.code);
     const done = k.advanceTo(sent.state, ctx(END));
     expect(done.ok).toBe(true);
@@ -280,7 +281,7 @@ describe('SPY-11 — coalition protection', () => {
     ).state;
   }
 
-  it.each(hostileOps)('refuses %s within a real coalition before agent checks or payment', (op) => {
+  it.each(hostileOps)('refuses %s within a real coalition before payment', (op) => {
     const calls: string[] = [];
     const k = kernel([
       {
@@ -301,11 +302,11 @@ describe('SPY-11 — coalition protection', () => {
     const s = join(k, baseState());
     expect(coalitionOf(s, 'p1')?.members).toEqual(['p1', 'p2']);
     const before = JSON.parse(JSON.stringify(s)) as GameState;
-    expect(k.applyAction(s, spy('p1', 'B', op), ctx())).toMatchObject({
+    expect(applyWithStationedAgent(k, s, spy('p1', 'B', op), ctx())).toMatchObject({
       ok: false,
       code: 'E_BAD_TARGET',
     });
-    expect(calls).toEqual([]);
+    expect(calls).not.toContain('cost');
     expect(s).toEqual(before);
   });
 
@@ -340,11 +341,11 @@ describe('SPY-11 — coalition protection', () => {
       ] as const)
         for (const op of hostileOps)
           expect(
-            k.applyAction(pending, spy(actor, target, op), ctx(departureAt - 1)),
+            applyWithStationedAgent(k, pending, spy(actor, target, op), ctx(departureAt - 1)),
           ).toMatchObject({ ok: false, code: 'E_BAD_TARGET' });
       const departed = play(k, pending, [], departureAt, departureAt).state;
       expect(coalitionOf(departed, 'p2')).toBeNull();
-      expect(k.applyAction(departed, spy('p2', 'A', 'theft'), ctx(departureAt)).ok).toBe(true);
+      expect(applyWithStationedAgent(k, departed, spy('p2', 'A', 'theft'), ctx(departureAt)).ok).toBe(true);
     },
   );
 

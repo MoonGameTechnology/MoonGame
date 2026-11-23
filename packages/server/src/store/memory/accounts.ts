@@ -174,6 +174,7 @@ export class MemoryUserStore implements UserStore {
     login: string,
     passHash: string,
     email?: string,
+    receipt?: UserRecord['termsAcceptance'],
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
@@ -184,7 +185,7 @@ export class MemoryUserStore implements UserStore {
     const mail = email?.toLowerCase();
     if (mail && this.byEmail(mail)) return Promise.resolve({ ok: false, code: 'E_EMAIL_TAKEN' });
     const userId = randomUUID();
-    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(mail ? { email: mail } : {}) });
+    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}) });
     for (const skeleton of skeletons) this.skeletons.add(skeleton);
     return Promise.resolve({ ok: true, userId });
   }

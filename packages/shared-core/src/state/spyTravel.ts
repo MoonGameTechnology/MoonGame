@@ -3,6 +3,8 @@ import { hoursToMs, travelSpeedFactorOf } from '../action/types';
 import { coalitionOf } from './coalition';
 import { getStance } from './diplomacy';
 import type { GameState, PlanetId, PlayerId, Spy, SpyWayPoint } from './gameState';
+import { spyKnownOwner } from './spyKnowledge';
+import { identifiedNodes } from './visibility';
 import { halfRoadLength } from './roads';
 
 /**
@@ -22,13 +24,17 @@ export const SPY_SPEED = 640;
 export const SPY_NEUTRAL_FACTOR = 0.75;
 export const SPY_ENEMY_FACTOR = 0.5;
 
+const noSight: ReadonlySet<PlanetId> = new Set();
+
 /** The pace a spy of `playerId` keeps inside `planetId`'s province, as a share of its speed. */
 export function spyTerritoryFactor(
   state: GameState,
   playerId: PlayerId,
   planetId: PlanetId,
+  sight = noSight,
 ): number {
-  const owner = state.planets[planetId]?.owner ?? null;
+  const known = spyKnownOwner(state, playerId, planetId, sight) ?? state.fog?.[playerId]?.[planetId];
+  const owner = known?.owner ?? null;
   if (owner === null) return SPY_NEUTRAL_FACTOR;
   if (owner === playerId) return 1;
   const stance = getStance(state, playerId, owner);
@@ -38,10 +44,10 @@ export function spyTerritoryFactor(
 
 /** The lane `a → b` as a spy of `playerId` flies it: each half at the pace of the province it
  *  lies in (map units at full speed). */
-function spyLegLength(state: GameState, playerId: PlayerId, a: PlanetId, b: PlanetId): number {
+function spyLegLength(state: GameState, playerId: PlayerId, a: PlanetId, b: PlanetId, sight: ReadonlySet<PlanetId>): number {
   return (
-    halfRoadLength(state, a, b) / spyTerritoryFactor(state, playerId, a) +
-    halfRoadLength(state, b, a) / spyTerritoryFactor(state, playerId, b)
+    halfRoadLength(state, a, b) / spyTerritoryFactor(state, playerId, a, sight) +
+    halfRoadLength(state, b, a) / spyTerritoryFactor(state, playerId, b, sight)
   );
 }
 
@@ -57,6 +63,7 @@ export function spyPath(
   playerId: PlayerId,
   fromId: PlanetId,
   toId: PlanetId,
+  sight = noSight,
 ): { route: PlanetId[]; length: number } | null {
   if (!state.planets[fromId] || !state.planets[toId]) return null;
   if (fromId === toId) return { route: [], length: 0 };
@@ -101,7 +108,7 @@ export function spyPath(
       }
       const k = keyOf(next, at);
       if (done.has(k)) continue;
-      const leg = spyLegLength(state, playerId, at, next);
+      const leg = spyLegLength(state, playerId, at, next, sight);
       const nd = best + leg;
       const cur = dist.get(k);
       if (cur === undefined || nd < cur) {
@@ -142,12 +149,13 @@ export function spyWay(
   departedAt: number,
   arrivesAt: number,
   lead?: readonly SpyWayPoint[],
+  sight = noSight,
 ): SpyWayPoint[] {
   const way: SpyWayPoint[] = lead?.length
     ? lead.map((p) => ({ ...p }))
     : [{ at: from, t: departedAt }];
   const start = way[way.length - 1]!.t;
-  const path = spyPath(state, playerId, from, to);
+  const path = spyPath(state, playerId, from, to, sight);
   if (!path || path.route.length === 0) {
     if (way[way.length - 1]!.at !== to) way.push({ at: to, t: arrivesAt });
     else way[way.length - 1]!.t = arrivesAt;
@@ -156,7 +164,7 @@ export function spyWay(
   let prev = from;
   let flown = 0;
   for (const id of path.route) {
-    flown += spyLegLength(state, playerId, prev, id);
+    flown += spyLegLength(state, playerId, prev, id, sight);
     const share = path.length > 0 ? flown / path.length : 1;
     way.push({
       at: id,
@@ -226,8 +234,7 @@ export function spyRoute(
 }
 
 /** How long spy `spyId` of `playerId` would travel to `planetId` (ms), for the client's
- *  preview; `speedFactor` stands in for the server-side `espionage.speed` pipeline (a spy's
- *  level). `null` — no such free spy, or no route. */
+ *  preview; `speedFactor` stands in for an explicit server-side `espionage.speed` override. `null` — no such free spy, or no route. */
 export function spyTravelMs(
   state: GameState,
   rules: Pick<Context, 'data' | 'config'>,
@@ -238,7 +245,7 @@ export function spyTravelMs(
 ): number | null {
   const spy = spyRoster(state, playerId).find((s) => s.id === spyId);
   const at = spy ? spyStandsAt(spy) : null;
-  const path = at === null ? null : spyPath(state, playerId, at, planetId);
+  const path = at === null ? null : spyPath(state, playerId, at, planetId, identifiedNodes(state, playerId, rules.data));
   return path ? spyJourneyMs(rules, path.length, speedFactor) : null;
 }
 

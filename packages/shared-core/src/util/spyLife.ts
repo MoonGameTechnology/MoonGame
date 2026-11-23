@@ -11,7 +11,8 @@ import {
   spyWay,
   BASE_SPY_AGENTS,
 } from '../state/spyTravel';
-import { noteScouted } from '../state/spyKnowledge';
+import { identifiedNodes } from '../state/visibility';
+import { noteScouted, spyStands } from '../state/spyKnowledge';
 
 /**
  * The life of a named spy (SPY-23, owner's resolution 2026-11-10) — the espionage module's
@@ -92,6 +93,8 @@ export function nextMission(state: GameState, playerId: PlayerId): number {
 
 /** Forget what a spy was doing: the journey, the deed, the post. */
 function clearOrder(spy: Spy): void {
+  delete spy.fleetId;
+  delete spy.disembark;
   delete spy.from;
   delete spy.departedAt;
   delete spy.arrivesAt;
@@ -110,7 +113,7 @@ export function journeyMs(
   from: PlanetId,
   to: PlanetId,
 ): number | null {
-  const path = spyPath(h.state, owner, from, to);
+  const path = spyPath(h.state, owner, from, to, identifiedNodes(h.state, owner, h.ctx.data));
   if (!path) return null;
   const factor = finiteOr(
     h.hook<number>('espionage.speed', 1, { playerId: owner, spyId: spy.id }),
@@ -142,7 +145,13 @@ export function setOff(
   spy.location = to;
   spy.departedAt = now;
   spy.arrivesAt = now + ms;
-  spy.way = spyWay(h.state, owner, from, to, now, spy.arrivesAt, lead);
+  spy.way = spyWay(h.state, owner, from, to, now, spy.arrivesAt, lead, identifiedNodes(h.state, owner, h.ctx.data));
+  for (const point of spy.way.slice(1, -1)) {
+    if (point.t === now) noteScouted(h.state, owner, point.at, now);
+    else if (point.t > now) h.schedule(point.t, 'espionage.timer.waypoint', {
+      owner, spy: owner, spyId: spy.id, mission: spy.mission, world: point.at,
+    });
+  }
   if (ms <= 0) {
     arrive(h, owner, spy);
     return;
@@ -166,6 +175,8 @@ export function goHome(
   extraMs = 0,
   lead?: readonly SpyWayPoint[],
 ): void {
+  if (spyStands(spy)) noteScouted(h.state, owner, spy.location, h.ctx.now);
+  spy.state = 'return';
   clearOrder(spy);
   spy.mission = nextMission(h.state, owner);
   const home = spyHome(h.state, owner);
@@ -200,6 +211,7 @@ export function reachHome(
 export function loseSpy(h: HandlerContext, owner: PlayerId, spy: Spy): void {
   const list = h.state.spies?.[owner];
   if (!list) return;
+  if (spyStands(spy)) noteScouted(h.state, owner, spy.location, h.ctx.now);
   if (!ownSlot(spy)) {
     h.state.spies![owner] = list.filter((s) => s !== spy);
     return;
@@ -287,7 +299,7 @@ export function isFree(spy: Spy): boolean {
 /** Is `spy` busy on `planetId` — on its way there, waiting there or working there. */
 export function onWorld(spy: Spy, planetId: PlanetId): boolean {
   return (
-    spy.location === planetId &&
+    spy.fleetId === undefined && spy.location === planetId &&
     (spy.state === 'travel' || spy.state === 'wait' || spy.state === 'work')
   );
 }

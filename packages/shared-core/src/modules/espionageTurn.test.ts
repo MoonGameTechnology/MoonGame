@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { instantSpies, spyMap } from '../testkit/spies';
@@ -126,7 +127,7 @@ function caught(bureau: number, modules: GameModule[]) {
     ...modules,
   ]);
   const sent = okApply(
-    k.applyAction(
+    applyWithStationedAgent(k,
       baseState(bureau),
       act('p1', 'espionage.spy', { planetId: 'B', op: 'theft' }),
       ctx(0),
@@ -148,7 +149,7 @@ function sendable(
   let s = state;
   let sent = 0;
   for (const w of worlds) {
-    const r = k.applyAction(
+    const r = applyWithStationedAgent(k,
       s,
       act(playerId, 'espionage.spy', { planetId: w, op: 'recon' }, `spy:${w}:${now}`),
       ctx(now),
@@ -226,7 +227,7 @@ describe('SPY-18 — a level-3 bureau turns the agent it would kill', () => {
 describe("a defector waits for the answer (owner's resolution 2026-11-11)", () => {
   const at = (h: number) => END + h * HOUR;
   const answer = (k: ReturnType<typeof createKernel>, st: GameState, verb: string, offerId = 1) =>
-    k.applyAction(st, act('p2', `espionage.defector.${verb}`, { offerId }), ctx(END));
+    applyWithStationedAgent(k, st, act('p2', `espionage.defector.${verb}`, { offerId }), ctx(END));
 
   it('taken in: one of ours for good, on top of the network, with its experience', () => {
     const k0 = caught(3, [alwaysTurn]);
@@ -262,7 +263,7 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
     const r = okApply(answer(k0.k, k0.state, 'accept'));
     // p2 sends it on a theft onto p1's world, where the same pins kill it.
     const sent = okApply(
-      k0.k.applyAction(
+      applyWithStationedAgent(k0.k,
         r.state,
         act('p2', 'espionage.spy', { planetId: 'H', op: 'theft', spyId: 4 }),
         ctx(END),
@@ -297,9 +298,7 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
       { owner: 'p2', offerId: 1, from: 'p1', expired: true },
     ]);
     expect(
-      k0.k.applyAction(
-        after.state,
-        act('p2', 'espionage.defector.accept', { offerId: 1 }),
+      k0.k.applyAction(after.state, act('p2', 'espionage.defector.accept', { offerId: 1 }),
         ctx(at(TURNED_HOURS)),
       ),
     ).toMatchObject({ ok: false, code: 'E_BAD_TARGET' });
@@ -314,7 +313,7 @@ describe("a defector waits for the answer (owner's resolution 2026-11-11)", () =
       ['p2', 'accept', {}, 'E_BAD_PAYLOAD'],
     ];
     for (const [who, verb, payload, code] of cases) {
-      const r = k0.k.applyAction(
+      const r = applyWithStationedAgent(k0.k,
         k0.state,
         act(who, `espionage.defector.${verb}`, payload),
         ctx(END),

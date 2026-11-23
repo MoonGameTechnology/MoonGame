@@ -54,7 +54,10 @@ export interface AuthReply {
 export function authOutcome(login: AuthReply, register?: AuthReply): AuthOutcome {
   if (login.token) return 'ok';
   if (login.status !== 401) return login.status === 429 ? 'rate-limited' : 'login-refused';
-  if (!register) return 'login-refused';
+  return register ? registrationOutcome(register) : 'login-refused';
+}
+
+export function registrationOutcome(register: AuthReply): AuthOutcome {
   if (register.token) return 'created';
   if (register.error === 'E_EMAIL_TAKEN') return 'mail-taken';
   if (register.error === 'E_PASSWORD_POLICY') return 'password-rule';

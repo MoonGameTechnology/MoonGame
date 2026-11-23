@@ -129,12 +129,18 @@ const unescape_ = (lit: string): string =>
 
 /** Ключи, которых НЕТ в коде литералом — они собираются из идентификатора в рантайме.
  *  Каждая запись объясняет, кто их строит; иначе тест на сирот снесёт живой перевод. */
+const markupFiles = [
+  'prototype/build.mjs',
+  'prototype/registrationDocuments.mjs',
+  'prototype/startupScreens.mjs',
+];
+
 /** Ключи статичной разметки (`prototype/build.mjs`): `data-i18n="hub.play"` и
  *  атрибутные близнецы `-title` / `-ph` / `-aria`. Возвращает ЗНАЧЕНИЕ атрибута, а
  *  `null` — для старой формы без значения (ключ брался из текста узла): такой слот
  *  localizeStaticDom больше не переводит, поэтому он обязан всплыть как провал. */
 function staticMarkupKeys(): Array<string | null> {
-  const src = readFileSync(path.join(repoRoot, 'prototype/build.mjs'), 'utf8');
+  const src = markupFiles.map(read).join('\n');
   const out: Array<string | null> = [];
   for (const tag of src.match(/<[a-z]+\b[^>]*>/g) ?? [])
     for (const marker of ['data-i18n', 'data-i18n-title', 'data-i18n-ph', 'data-i18n-aria'])
@@ -497,7 +503,7 @@ describe('локализация — ключи', () => {
     const hay = [
       ...srcFiles().map(read),
       ...catalogFiles().map(read),
-      read('prototype/build.mjs'),
+      ...markupFiles.map(read),
     ].join('\n');
     const quoted = new Set([
       ...[...hay.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]!),

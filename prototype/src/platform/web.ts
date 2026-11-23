@@ -37,6 +37,8 @@ import { readLocal, writeLocal } from '../localStore';
 export interface WebPlatformOptions {
   /** Поднять управляемые реклама/покупки для разработки и тестов. В сборке игрока — `false`. */
   simulate?: boolean;
+  /** Turn off optional product events, including the in-memory event history. */
+  analyticsEnabled?: boolean;
   /** Очередь исходов для симуляции: берётся по одному на вызов, кончилась → `'ok'`.
    *  Так тест задаёт сценарий, не подменяя сам адаптер. */
   outcomes?: PlatformOutcome[];
@@ -67,7 +69,7 @@ export function createWebPlatform(options: WebPlatformOptions = {}): WebPlatform
     rewardedAds: simulate,
     interstitialAds: simulate,
     iap: simulate,
-    analytics: true, // собрать события мы умеем всегда, вопрос только куда их слать
+    analytics: options.analyticsEnabled !== false,
   };
 
   return {
@@ -110,6 +112,7 @@ export function createWebPlatform(options: WebPlatformOptions = {}): WebPlatform
     },
     analytics: {
       emit: (event, props) => {
+        if (!capabilities.analytics) return;
         events.push(props === undefined ? { event } : { event, props });
         options.sink?.(event, props);
       },

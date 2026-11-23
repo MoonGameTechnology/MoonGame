@@ -121,6 +121,16 @@ export const spyLevelsModule: GameModule = {
       h.schedule(h.ctx.now + hoursToMs(h.ctx, SPY_RECON_XP_HOURS), 'spyLevels.reconDay', step);
     });
 
+    // A fleet watch starts at its first report. Recall or loss invalidates the day below.
+    api.on('espionage.started', (event, h) => {
+      const p = event.payload as { owner: string; spyId: number; kind: string; until: number };
+      if (p.kind !== 'recon') return;
+      const spy = findSpy(h.state, p.owner, p.spyId);
+      if (!spy?.fleetId || spy.mission === undefined) return;
+      const step: SpyStep = { spy: p.owner, spyId: p.spyId, mission: spy.mission };
+      h.schedule(p.until + hoursToMs(h.ctx, SPY_RECON_XP_HOURS), 'spyLevels.reconDay', step);
+    });
+
     api.on('spyLevels.reconDay', (event, h) => {
       const step = event.payload as SpyStep;
       const spy = stepSpy(h.state, step);

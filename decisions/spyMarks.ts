@@ -130,7 +130,7 @@ export function spyMarks(
         until: spy.arrivesAt ?? way[way.length - 1]!.t,
       });
     } else if (spy.state === 'rest' || spy.state === 'wait' || spy.state === 'work') {
-      if (!spy.location) continue;
+      if (!spy.location || spy.fleetId) continue;
       const list = byWorld.get(spy.location) ?? [];
       list.push(spy.id);
       byWorld.set(spy.location, list);
