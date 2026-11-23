@@ -50,7 +50,6 @@ import { initShop } from './shopScreen';
 import { fillWelcome, showStage, suggestCallsign } from './signInPages';
 import { refreshHubDoor, restoreSolo, saveSolo, soloSaveActive } from './soloCheckpoint';
 import { readLocal, writeLocal } from './localStore';
-import { initNativeAdPreview } from './nativeAdPreview';
 
 declare const __SECTOR_ZERO_ONLY__: boolean;
 
@@ -496,7 +495,6 @@ function createHubNews() {
 }
 
 function initHubGameDoors(): void {
-  if (!__SECTOR_ZERO_ONLY__) initNativeAdPreview();
   $('hub-play').addEventListener('click', () => hubTab('games'));
   $('hub-solo').addEventListener('click', () => {
     leaveMatch();
