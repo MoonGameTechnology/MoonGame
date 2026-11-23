@@ -9,7 +9,7 @@ import {
   spyPath,
   spyRoster,
   spyWay,
-  BASE_SPY_AGENTS,
+  startingSpies,
 } from '../state/spyTravel';
 import { identifiedNodes } from '../state/visibility';
 import { noteScouted, spyStands } from '../state/spyKnowledge';
@@ -44,15 +44,27 @@ export function finiteOr(raw: number, base: number): number {
 /** The size of `playerId`'s own network: the `espionage.agents` pipeline over the base,
  *  floored and clamped to [0, MAX_NETWORK]. Turned agents (SPY-18) come on top of it. */
 export function networkSize(h: HandlerContext, playerId: PlayerId): number {
-  const raw = h.hook<number>('espionage.agents', BASE_SPY_AGENTS, { playerId });
+  const base = startingSpies(h.state);
+  const raw = h.hook<number>('espionage.agents', base, { playerId });
   return Number.isFinite(raw)
     ? Math.min(MAX_NETWORK, Math.max(0, Math.floor(raw)))
-    : BASE_SPY_AGENTS;
+    : base;
 }
 
 /** A spy of the network's own slots — neither a turned agent nor a defector taken in. */
 export function ownSlot(spy: Spy): boolean {
   return spy.turnedUntil === undefined && spy.defector === undefined;
+}
+
+/** A new named agent reports to the current capital, or lies low until there is one. */
+export function newHomeSpy(state: GameState, owner: PlayerId, roster: Spy[], fallback: PlanetId): Spy {
+  const home = spyHome(state, owner);
+  return {
+    id: Math.max(0, ...roster.map((spy) => spy.id)) + 1,
+    gen: 1,
+    state: home ? 'rest' : 'hidden',
+    location: home ?? fallback,
+  };
 }
 
 /** `playerId`'s registry, created on first use from the starting network and grown to the
@@ -61,15 +73,8 @@ export function rosterOf(h: HandlerContext, playerId: PlayerId): Spy[] {
   const size = networkSize(h, playerId);
   const all = (h.state.spies ??= {});
   const list = (all[playerId] ??= spyRoster(h.state, playerId, size).map((s) => ({ ...s })));
-  const home = spyHome(h.state, playerId);
   while (list.filter(ownSlot).length < size) {
-    const id = Math.max(0, ...list.map((s) => s.id)) + 1;
-    list.push({
-      id,
-      gen: 1,
-      state: home ? 'rest' : 'hidden',
-      location: home ?? list[0]?.location ?? '',
-    });
+    list.push(newHomeSpy(h.state, playerId, list, list[0]?.location ?? ''));
   }
   return list;
 }
@@ -250,12 +255,8 @@ export function enlistDefector(
   lines: Spy['lines'],
 ): Spy {
   const list = rosterOf(h, catcher);
-  const home = spyHome(h.state, catcher);
   const spy: Spy = {
-    id: Math.max(0, ...list.map((s) => s.id)) + 1,
-    gen: 1,
-    state: home ? 'rest' : 'hidden',
-    location: home ?? list[0]?.location ?? '',
+    ...newHomeSpy(h.state, catcher, list, list[0]?.location ?? ''),
     defector: from,
     ...(lines ? { lines } : {}),
   };

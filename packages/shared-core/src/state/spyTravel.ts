@@ -255,15 +255,18 @@ export function spyHome(state: GameState, playerId: PlayerId): PlanetId | null {
   return capital !== undefined && state.planets[capital]?.owner === playerId ? capital : null;
 }
 
-/** The base size of a player's spy network (SPY-6); the `espionage.agents` pipeline may
- *  bend it on the server. */
-export const BASE_SPY_AGENTS = 3;
+export { BASE_SPY_AGENTS } from './matchState';
+
+/** Legacy matches gave every player three agents, including before their first spy order. */
+export function startingSpies(state: GameState): number {
+  return state.match.startingSpies === 0 ? 0 : 3;
+}
 
 /**
  * A player's spies: the registry once they have given an order, otherwise the base network
  * as it stands at the start — `size` spies resting in the capital, or lying low without one.
  */
-export function spyRoster(state: GameState, playerId: PlayerId, size = BASE_SPY_AGENTS): Spy[] {
+export function spyRoster(state: GameState, playerId: PlayerId, size = startingSpies(state)): Spy[] {
   const own = state.spies?.[playerId];
   if (own) return own;
   const home = spyHome(state, playerId);

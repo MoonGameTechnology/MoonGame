@@ -2,7 +2,7 @@ import { hoursToMs } from '../../action/types';
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Spy, SpyOffer } from '../../state/gameState';
 import { spyLineXp } from '../../state/spyLevel';
-import { enlistDefector, findSpy, finiteOr } from '../../util/spyLife';
+import { enlistDefector, findSpy, finiteOr, ownSlot } from '../../util/spyLife';
 
 /** The lines a spy has grown in (SPM-2), or nothing for a recruit. */
 function grown(xp: ReturnType<typeof spyLineXp>): Spy['lines'] {
@@ -132,7 +132,10 @@ export function registerDefectorActions(api: ModuleSetupApi): void {
     const owner = action.playerId;
     const offer = offerOf(h, owner, action.payload);
     if (typeof offer === 'string') return h.reject(offer);
-    if ((h.state.spies?.[owner]?.length ?? 0) >= MAX_ROSTER) return h.reject('E_BAD_TARGET');
+    const roster = h.state.spies?.[owner] ?? [];
+    // Captured bureaus can turn agents before the player builds their own first bureau.
+    const reserved = h.state.match.startingSpies === 0 && !roster.some(ownSlot) ? 1 : 0;
+    if (roster.length + reserved >= MAX_ROSTER) return h.reject('E_BAD_TARGET');
     drop(h, owner, offer);
     const spy = enlistDefector(h, owner, offer.from, grown(spyLineXp(offer)));
     h.emit('espionage.defector.joined', {

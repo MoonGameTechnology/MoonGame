@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from '../packages/shared-core/src/index';
+import { createInitialState, spyRoster } from '../packages/shared-core/src/index';
 import { parseSoloSave, serializeSoloSave, type SoloSave } from './soloSave';
 import {
   CORP_FORMATS_SOLO_MIGRATION as corpFormats,
@@ -89,6 +89,7 @@ import {
   SPY_FOOTHOLD_SOLO_MIGRATION as spyFoothold,
   SPY_LINES_SOLO_MIGRATION as spyLines,
   MARKET_PRICE_FLOORS_SOLO_MIGRATION as marketFloors,
+  ZERO_STARTING_SPIES_SOLO_MIGRATION as zeroSpies,
   SOLO_MIGRATIONS,
   parseCompatibleSoloSave,
 } from './soloSaveMigration';
@@ -300,8 +301,18 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
     });
   });
 
+  it('preserves both implicit legacy agents and an existing spy on assignment', () => {
+    const save = at({ data: zeroSpies.fromData, dataHash: zeroSpies.fromDataHash });
+    delete save.state.match.startingSpies;
+    save.state.capital = { p1: 'A' };
+    const restore = () => parseCompatibleSoloSave(serializeSoloSave(save, zeroSpies.fromRules), zeroSpies.toRules)!.state;
+    expect(spyRoster(restore(), 'p1').map((spy) => spy.id)).toEqual([1, 2, 3]);
+    save.state.spies = { p1: [{ id: 2, gen: 3, state: 'wait', location: 'A', lines: { recon: 4 } }] };
+    expect(spyRoster(restore(), 'p1')).toEqual(save.state.spies.p1);
+  });
+
   it('starts every pair where the one before it ends', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies]);
     SOLO_MIGRATIONS.slice(1).forEach((pair, i) => {
       const before = SOLO_MIGRATIONS[i]!;
       expect([pair.fromRules, pair.fromData, pair.fromDataHash]).toEqual([

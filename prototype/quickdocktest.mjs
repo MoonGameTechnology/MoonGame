@@ -22,6 +22,7 @@ window.__qdTest = {
   prepared: () => inMatch() && __mapWasEntered && !mapPreparation.active,
   // Свой мир с портом и двумя эскадрами; свой флот у причала.
   prepare: () => {
+    s.match.startingSpies = 3;
     speed = 0;
     s = structuredClone(s);
     const home = Object.values(s.planets).find((p) => p.owner === ME);

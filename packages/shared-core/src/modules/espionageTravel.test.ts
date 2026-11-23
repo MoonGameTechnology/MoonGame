@@ -65,6 +65,7 @@ function baseState(): GameState {
   const s = createInitialState({ seed: 'travel', version: { data: '0.1.0', manifest: '1' } });
   return known({
     ...s,
+    match: { ...s.match, startingSpies: 3 },
     players: { p1: player('p1'), p2: player('p2') },
     planets: {
       G: planet('G', 'p1', -640, ['H']),
@@ -152,7 +153,7 @@ describe('SPY-23 — territory sets the pace', () => {
 });
 
 describe('SPY-23 — to the world, the deed, and home', () => {
-  it('starts at rest in the capital: three spies, ids 1–3', () => {
+  it('a match seeded with three agents starts them at rest in the capital, ids 1–3', () => {
     expect(spyRoster(baseState(), 'p1')).toEqual([
       { id: 1, gen: 1, state: 'rest', location: 'H' },
       { id: 2, gen: 1, state: 'rest', location: 'H' },

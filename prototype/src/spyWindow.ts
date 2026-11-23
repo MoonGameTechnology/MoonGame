@@ -283,7 +283,7 @@ function rosterHtml(): string {
     `<div class="dpbox spbox"><div class="dp-head"><b class="sp-title">${esc(head)}</b>${count}` +
     `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
     `<div class="dp-list sp-list">` +
-    (list.length ? list.map(rowHtml).join('') : `<div class="in-empty">${t('spy.empty')}</div>`) +
+    (list.length ? list.map(rowHtml).join('') : `<div class="in-empty">${game.state().match.startingSpies === 0 ? t('spy.empty.bureau') : t('spy.empty')}</div>`) +
     (target ? '' : intelHtml()) +
     `</div></div>`
   );

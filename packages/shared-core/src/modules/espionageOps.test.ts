@@ -4,7 +4,6 @@ import { createKernel } from '../kernel/kernel';
 import { instantSpies, spyMap } from '../testkit/spies';
 import {
   BASE_CHANCE,
-  BASE_SPY_AGENTS,
   DEVELOPMENT_CHANCE_BONUS,
   developmentShare,
   espionageModule,
@@ -405,7 +404,7 @@ describe('SPY-15 — economic sabotage', () => {
     });
     // Only the salary of p2's own spies leaves it (`SPY_SALARY` a day each).
     expect(done.state.players.p2!.resources.credits).toBeCloseTo(
-      10_000 - (BASE_SPY_AGENTS * SPY_SALARY * END) / (24 * HOUR),
+      10_000 - (3 * SPY_SALARY * END) / (24 * HOUR),
       6,
     );
   });

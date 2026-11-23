@@ -2,7 +2,7 @@ import type { MatchPricing } from './pricing';
 export type { MatchPricing } from './pricing';
 import type { UnitStack } from './unitStack';
 export type { UnitStack } from './unitStack';
-import type { MatchState } from './matchState';
+import { BASE_SPY_AGENTS, type MatchState } from './matchState';
 export type { MatchState } from './matchState';
 import type { PlayerArsenal } from './arsenal';
 export type { PlayerArsenal } from './arsenal';
@@ -1103,7 +1103,7 @@ export interface GameState {
    *  projection carries only their own grants — who spies on whom is never public. */
   intel?: Record<PlayerId, IntelGrant[]>;
   /** Each player's named spies (`espionageModule`, SPY-6/SPY-23). Created on the first
-   *  order; until then `spyRoster` reads the network as resting in the capital. PRIVATE like
+   *  recruitment or order; until then `spyRoster` uses the match starting count. PRIVATE like
    *  `intel`: a viewer's projection carries only their own network. */
   spies?: Record<PlayerId, Spy[]>;
   /** Turned enemy agents waiting for each player's answer (`SpyOffer`, owner's resolution
@@ -1807,7 +1807,7 @@ export function createInitialState(params: {
     version: params.version,
     time: params.time ?? 0,
     startedAt: params.time ?? 0,
-    match: { status: 'ongoing', winner: null, scores: {} },
+    match: { status: 'ongoing', winner: null, scores: {}, startingSpies: BASE_SPY_AGENTS },
     rng: seedRng(params.seed),
     players: {},
     planets: {},
