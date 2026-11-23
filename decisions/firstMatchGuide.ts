@@ -1,6 +1,6 @@
 /** Progress facts for the bot-free duel-1 lesson. Count hulls, not fleet records:
  * construction can join an existing fleet. Only the named destination counts. */
-import { heroCooldownKey, matchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
+import { heroCooldownKey, marketMinUnitPrice, matchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
 import { heroFlagshipUnit } from '../packages/shared-core/src/state/heroFlagship';
 
 export const GUIDE_TARGET = 'shale';
@@ -150,12 +150,20 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
     resources: { credits: 0, metal: 0, food: 0, energy: 0, microelectronics: 0 },
   };
   const seq = next.marketSeq ?? 0;
+  const guildLots = [
+    { side: 'sell', ...GUIDE_LOT_BUY },
+    { side: 'buy', ...GUIDE_LOT_SELL },
+  ] as const;
   next.market = [
     ...(next.market ?? []),
-    { id: `market:${seq + 1}`, side: 'sell', owner: GUIDE_GUILD, ...GUIDE_LOT_BUY },
-    { id: `market:${seq + 2}`, side: 'buy', owner: GUIDE_GUILD, ...GUIDE_LOT_SELL },
+    ...guildLots.map((lot, i) => ({
+      ...lot,
+      id: `market:${seq + i + 1}`,
+      owner: GUIDE_GUILD,
+      price: Math.max(lot.price, marketMinUnitPrice(data, lot.resource)),
+    })),
   ];
-  next.marketSeq = seq + 2;
+  next.marketSeq = seq + guildLots.length;
   return next;
 }
 

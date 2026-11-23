@@ -510,6 +510,11 @@ export const SPY_FOOTHOLD_SOLO_MIGRATION = after(HERO_PRICE_SOLO_MIGRATION, { to
  *  spy's old pool (`Spy.xp`) belongs to its saved operation's line (or to recon at rest). */
 export const SPY_LINES_SOLO_MIGRATION = after(SPY_FOOTHOLD_SOLO_MIGRATION, { toRules: '1889f8bc1dafd5' });
 
+/** Open orders keep their original escrow. The unit price floor applies when placing a new order. */
+export const MARKET_PRICE_FLOORS_SOLO_MIGRATION = after(SPY_LINES_SOLO_MIGRATION, {
+  toRules: '08fb372cc1522a', toData: '0.1.93', toDataHash: '00eb4c0e61b23d',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -562,4 +567,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   HERO_PRICE_SOLO_MIGRATION,
   SPY_FOOTHOLD_SOLO_MIGRATION,
   SPY_LINES_SOLO_MIGRATION,
+  MARKET_PRICE_FLOORS_SOLO_MIGRATION,
 ];

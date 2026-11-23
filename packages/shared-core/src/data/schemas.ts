@@ -1552,19 +1552,11 @@ export const GameModeDefSchema = z.object({
   trader: ModeTraderSchema.optional(),
 });
 
-/** Session-market rules that belong to CONTENT, not to the mechanic (CONV-9).
- *
- *  `goods` — what may be listed at all. The prototype kept this whitelist as a
- *  `MARKET_GOODS` constant inside its module, which made "what is tradable" a code
- *  change; the core traded any declared resource, which on the prototype's catalog
- *  would have opened credits-for-credits trading. Declaring it here settles both:
- *  a new tradable good is a data edit, and the currency simply isn't on the list.
- *
- *  An EMPTY list means "no whitelist" — every declared resource is tradable. That is
- *  the core's historical behaviour, so catalogs that say nothing keep working. */
+/** An empty goods list allows every declared resource. Older catalogs omit unit price floors. */
 export const MarketDefSchema = z
   .object({
     goods: z.array(z.string()).default([]),
+    minUnitPrices: z.record(z.string(), z.number().finite().min(1)).optional(),
   })
   .strict();
 
