@@ -13,6 +13,46 @@ import { bundleNetserver } from './bundle-netserver.mjs';
 // `docs/meta-economy.md`): в профиле — опыт квитанции плюс опыт третьей степени медали.
 const MEDAL_XP = JSON.parse(readFileSync('data/metaEconomy.json', 'utf8')).medals.grades['3'].xp;
 
+async function closeDocument(page, touch) {
+  const dialog = page.locator('dialog:modal');
+  const close = dialog.getByRole('button');
+  if (touch) {
+    const { width, height } = page.viewportSize();
+    const button = await close.boundingBox();
+    const body = dialog.locator('.legal-body');
+    const text = await body.boundingBox();
+    assert(
+      button && button.x >= 0 && button.y >= 0 &&
+        button.x + button.width <= width && button.y + button.height <= height,
+      'Close is fully on screen at opening',
+    );
+    assert(text && text.y >= 0 && text.y + text.height <= button.y, 'text fits above Close');
+    assert.equal(await body.evaluate(el => el.scrollTop), 0);
+    const session = await page.context().newCDPSession(page);
+    await body.evaluate(el => {
+      el.addEventListener('scrollend', () => { el.dataset.swipeEnded = 'true'; }, { once: true });
+    });
+    const x = text.x + text.width / 2;
+    for (let step = 0; step <= 6; step++) {
+      const y = text.y + text.height * (.8 - step * .1);
+      await session.send('Input.dispatchTouchEvent', {
+        type: step === 0 ? 'touchStart' : 'touchMove',
+        touchPoints: [{ x, y }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
+    await dialog.locator('.legal-body[data-swipe-ended]').waitFor({ timeout: 5000 });
+    assert(await body.evaluate(el => el.scrollTop > 0), 'a finger swipe scrolls the document');
+    assert.deepEqual(await close.boundingBox(), button, 'Close stays in place during a swipe');
+    // Tap the screen coordinates: a locator click can scroll an unreachable control into view.
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+  } else {
+    await close.click();
+  }
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 await bundleNetserver();
 const picker = createServer();
 await new Promise((resolve) => picker.listen(0, '127.0.0.1', resolve));
@@ -62,7 +102,7 @@ const results = [];
 try {
   for (const [locale, width, height] of [
     ['ru', 1366, 900],
-    ['en', 390, 844],
+    ['en', 360, 720],
   ]) {
     for (const action of ['accept', 'equip']) {
       const context = await browser.newContext({
@@ -73,11 +113,12 @@ try {
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
       const errors = [];
-      const storeBuild = locale === 'ru' && action === 'accept';
+      const storeBuild = action === 'accept';
       const telemetryRequests = [];
       if (storeBuild) {
         await page.addInitScript(() => { globalThis.__BUILD__ = { channel: 'rustore', privacyUrl: 'privacy.html' }; });
-        await page.route(base + '/privacy.html', route => route.fulfill({ contentType: 'text/html', body: '<pre>Synthetic policy for the release drill</pre>' }));
+        const policy = 'Synthetic policy for the release drill\n'.repeat(50);
+        await page.route(base + '/privacy.html', route => route.fulfill({ contentType: 'text/html', body: `<pre>${policy}</pre>` }));
         page.on('request', request => { if (new URL(request.url()).pathname === '/telemetry') telemetryRequests.push(request.method()); });
       }
       page.on('pageerror', (error) => errors.push(error.message));
@@ -97,13 +138,13 @@ try {
         for (const id of ['legal-terms', 'legal-rules']) {
           await page.click(`#cregister a[href="#${id}"]`);
           assert.match(await page.locator(`#${id}:modal`).innerText(), /jorjeksonmaikle@gmail\.com/);
-          await page.locator(`#${id} button`).click();
+          await closeDocument(page, width < 600);
         }
         assert.equal(await page.isChecked('#cr-accept'), false);
         if (storeBuild) {
           await page.click('#cr-privacy');
           await page.locator('dialog:modal').getByText('Synthetic policy for the release drill').waitFor();
-          await page.locator('dialog:modal button').click();
+          await closeDocument(page, width < 600);
         }
         await page.check('#cr-accept');
         const registration = page.waitForResponse(
