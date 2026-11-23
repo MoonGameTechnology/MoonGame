@@ -602,9 +602,9 @@ span.ar-fchip{cursor:default;}
 .ar-hero-skill summary { padding:12px; cursor:pointer; font-weight:600; color:var(--sf-hi); }
 .ar-hero-skill p { margin:0; padding:0 12px 12px; color:var(--sf-dim); line-height:1.45; }
 @container arsenal (max-width:699px) { .ar-hero-roster { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-.ar-hero-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
-.ar-hero-match p { flex: 1 1 220px; margin: 0; color: #adc4c9; font-size: 13px; line-height: 1.4; }
-.ar-hero-match button { min-height: 40px; padding: 8px 14px; }
+.ar-hero-match { display:grid; gap:12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--sf-edge); }
+.ar-hero-match p { margin:0; color:var(--sf-dim); font-size:var(--fs-caption); line-height:1.45; }
+.ar-hero-match button { width:100%; }
 .ar-heroes button:focus-visible { outline: 2px solid #d1f69a; outline-offset: 3px; }
 
 @media (max-width: 700px) {

@@ -20,18 +20,14 @@ export function arsenalHeroesHtml(selected: string | undefined, wide: boolean): 
 export function arsenalHeroDetailHtml(id: string | undefined): string {
   const hero = id && data.heroes[id];
   if (!hero || hero.boss) return '';
-  const skills = [...(hero.startAbilities ?? []), ...(hero.startPassives ?? [])]
-    .flatMap((key) => {
-      const def = data.heroAbilities[key] ?? data.heroPassives[key];
-      return def
-        ? [
-            `<details class="ar-hero-skill"><summary>${esc(tData(def.name))}</summary><p>${esc(t(def.description ?? ''))}</p></details>`,
-          ]
-        : [];
-    })
-    .join('');
+  const innate = hero.startPassives
+    ?.map((key) => data.heroPassives[key])
+    .find((passive) => passive && !passive.slotted);
+  const skill = innate
+    ? `<h4>${t('arsenal.heroes.skills')}</h4><div class="ar-hero-skills"><details class="ar-hero-skill"><summary>${esc(tData(innate.name))}</summary><p>${esc(t(innate.description ?? ''))}</p></details></div>`
+    : '';
   return `<article class="ar-hero-detail"><header>${heroPortraitHtml(id)}<h3 id="ar-dt-title">${esc(tData(hero.name))}</h3></header><p>${esc(t(hero.description ?? ''))}</p>
-      <h4>${t('arsenal.heroes.skills')}</h4><div class="ar-hero-skills">${skills}</div>
-      <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p><button type="button" data-ar-hero-match>${t('arsenal.heroes.open-match')}</button></div>
+      ${skill}
+      <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p><button type="button" class="btn-main" data-ar-hero-match>${t('arsenal.heroes.open-match')}</button></div>
     </article>`;
 }

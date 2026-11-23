@@ -1,9 +1,9 @@
 import { beforeAll, expect, it } from 'vitest';
 import { shippedGameData } from '../../data/bundle';
 import { freshSectorZeroProgress } from '../../decisions/sectorZeroProgress';
-import { setLocale } from '../../localization/runtime';
+import { setLocale, tData } from '../../localization/runtime';
 import { sectorHeroArsenalHtml, type HeroArsenalTab } from './sectorHeroArsenal';
-import { arsenalHeroesHtml } from './arsenalHeroes';
+import { arsenalHeroesHtml, arsenalHeroDetailHtml } from './arsenalHeroes';
 import { heroRewardHtml } from './heroRewards';
 
 const data = shippedGameData();
@@ -45,6 +45,16 @@ it('каталог хаба основной игры говорит о парт
   expect(result).not.toContain('data-ar-hero-sector');
   expect(result).toContain('class="ar-hero-skills"');
   expect(result).not.toContain('undefined');
+});
+it('показывает только постоянную врождённую способность архетипа', () => {
+  for (const [hero, expected] of Object.entries({
+    commander: 'rally_beacon', vanguard: 'vanguard_impulse', scientist: 'field_lab',
+    ravager: null, warden: null,
+  })) {
+    const html = arsenalHeroDetailHtml(hero);
+    expect(html.match(/class="ar-hero-skill"/g) ?? []).toHaveLength(expected ? 1 : 0);
+    if (expected) expect(html).toContain(`<summary>${tData(data.heroPassives[expected]!.name)}</summary>`);
+  }
 });
 it('звёзды показывают точный переход, умение показывает эффект без вымышленных звёзд', () => {
   const star = heroRewardHtml(

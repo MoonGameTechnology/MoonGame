@@ -911,7 +911,7 @@ export const en: Record<string, string> = {
   "hero-reward.upgraded": "Hero upgraded!",
   "hero-reward.skill": "Skill learned!",
   "hero-reward.slots": "Stars unlock ability and ship module slots.",
-  "arsenal.heroes.skills": "Innate abilities",
+  "arsenal.heroes.skills": "Innate ability",
   "arsenal.heroes.match": "Equipment and learned skills belong to the hero in a specific match.",
   "arsenal.heroes.open-match": "Choose a match",
   "hero-reward.skill-upgraded": "Skill upgraded!",

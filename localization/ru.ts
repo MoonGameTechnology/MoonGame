@@ -916,7 +916,7 @@ export const ru: Record<string, string> = {
   "hero-reward.upgraded": "Герой улучшен!",
   "hero-reward.skill": "Способность изучена!",
   "hero-reward.slots": "Звёзды открывают слоты способностей и модулей корабля.",
-  "arsenal.heroes.skills": "Врождённые способности",
+  "arsenal.heroes.skills": "Врождённая способность",
   "arsenal.heroes.match": "Оснащение и изученные способности принадлежат герою в конкретной партии.",
   "arsenal.heroes.open-match": "Выбрать партию",
   "hero-reward.skill-upgraded": "Способность улучшена!",
