@@ -21,6 +21,7 @@ for (const name of ['allowBackup', 'usesCleartextTraffic']) if (!new RegExp(`and
 const signatures = run(process.env.APKSIGNER ?? 'apksigner', ['verify', '--verbose', '--print-certs', apk]);
 verifySigningCertificate(signatures, config.certificateSha256);
 const html = run('unzip', ['-p', apk, 'assets/public/index.html']);
+if (/id=["'](?:hub-sector-zero|sector-zero|sz-[^"']*)["']/.test(html)) throw Error('E_RUSTORE_CAMPAIGN');
 verifyVkRewarded(html, run('unzip', ['-p', apk, 'assets/public/vk-rewarded-bridge.js']), manifest);
 if (!html.includes('"channel":"rustore"') || !html.includes('"privacyUrl":"privacy.html"')) throw Error('E_RUSTORE_CHANNEL');
 if (!html.includes(legalDialogs) || !html.includes(registrationControls)) throw Error('E_RUSTORE_TERMS_ASSET');

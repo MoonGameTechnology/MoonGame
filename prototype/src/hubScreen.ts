@@ -504,7 +504,7 @@ function initHubGameDoors(): void {
     openSetup('hub');
   });
   $('hub-solo-continue').addEventListener('click', restoreSolo);
-  $('hub-sector-zero').addEventListener('click', () => openSectorZero());
+  $('hub-sector-zero')?.addEventListener('click', () => openSectorZero());
   $('hub-proving-ground').addEventListener('click', () => startProvingGround());
 }
 
