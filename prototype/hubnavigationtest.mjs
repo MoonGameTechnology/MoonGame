@@ -40,6 +40,14 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
+      if (profile === 'player' && width === 320) {
+        // The sideloaded Android app exposes a rewarded-ad bridge to the player bundle.
+        await page.addInitScript(() => {
+          globalThis.__BUILD__ = { versionCode: 1 };
+          globalThis.VoidRewardedAds = { show: () => { throw new Error('Unexpected ad in hub'); } };
+        });
+        await page.route('**/player/latest.json', route => route.abort());
+      }
       await page.addInitScript(({ lang }) => {
         localStorage.setItem('void.nick', 'Navigator');
         localStorage.setItem('void.server', location.origin.replace(/^http/, 'ws'));
@@ -52,6 +60,7 @@ try {
         await enterHubByCallsign(page, 'Navigator', mobile);
         await page.locator('#hub').waitFor({ state: 'visible' });
         assert.equal(await page.locator('#hub .hub-banner').count(), 0);
+        assert.equal(await page.locator('#hub-ad-preview').count(), 0, 'ad diagnostics in the main hub');
         const games = page.locator('.hub-tab[data-hub="games"]');
         const nav = page.locator('.hub-nav');
         // The profile and wallet header belongs to «Домой» only (owner, 2026-11-05).
