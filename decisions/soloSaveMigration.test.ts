@@ -88,6 +88,7 @@ import {
   HERO_PRICE_SOLO_MIGRATION as heroPrice,
   SPY_FOOTHOLD_SOLO_MIGRATION as spyFoothold,
   SPY_LINES_SOLO_MIGRATION as spyLines,
+  MARKET_PRICE_FLOORS_SOLO_MIGRATION as marketFloors,
   SOLO_MIGRATIONS,
   parseCompatibleSoloSave,
 } from './soloSaveMigration';
@@ -287,8 +288,20 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
     expect(resumed.state.spies?.p1?.every(spy => spy.xp === undefined)).toBe(true);
   });
 
+  it('preserves existing lots and escrow when a solo save upgrades its market rules', () => {
+    const save = at({ data: marketFloors.fromData, dataHash: marketFloors.fromDataHash });
+    save.state.market = [{ id: 'market:1', side: 'buy', owner: 'p1', resource: 'metal', amount: 10, price: 2 }];
+    save.state.marketSeq = 1;
+    const raw = serializeSoloSave(save, marketFloors.fromRules);
+    const restored = parseCompatibleSoloSave(raw, marketFloors.toRules)!;
+    expect(restored.state).toEqual({
+      ...save.state,
+      version: { ...save.state.version, data: marketFloors.toData, dataHash: marketFloors.toDataHash },
+    });
+  });
+
   it('starts every pair where the one before it ends', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors]);
     SOLO_MIGRATIONS.slice(1).forEach((pair, i) => {
       const before = SOLO_MIGRATIONS[i]!;
       expect([pair.fromRules, pair.fromData, pair.fromDataHash]).toEqual([

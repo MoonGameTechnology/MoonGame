@@ -635,7 +635,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `factions.json` | семь фракций: четыре дома (azure, crimson, amber, violet), легаси-пара vanguard, swarm и NPC pirates |
 | `technologies.json` | технологии |
 | `modes.json` · `scoring.json` | 15 пресетов, включая `capital_duel` / `capital_2v2`; вес очков зданий для новых партий |
-| `market.json` | список товаров сессионной биржи (`goods`) |
+| `market.json` | товары сессионной биржи (`goods`) и минимальные цены за единицу (`minUnitPrices`) |
 | `scientists.json` | научные лидеры |
 | `heroes.json` | архетипы героев |
 | `heroAbilities.json` | способности героев |

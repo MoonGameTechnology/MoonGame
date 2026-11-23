@@ -50,7 +50,7 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'espionage.cancel': { spyId: 1 },
   'espionage.defector.accept': { offerId: 1 },
   'espionage.defector.refuse': { offerId: 1 },
-  'market.list': { side: 'sell', resource: 'metal', amount: 1, price: 1 },
+  'market.list': { side: 'sell', resource: 'metal', amount: 1, price: 5 },
   'market.take': { id: 'missing-lot', amount: 1 },
   'market.cancel': { id: 'missing-lot' },
   'trader.buy': { resource: 'metal', amount: 10 },

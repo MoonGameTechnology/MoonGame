@@ -71,6 +71,8 @@ describe('guided first match: every chapter is playable by real orders', () => {
     let s = lessonWorld();
     const start = s.time;
     const lot = { buy: guideLot(s, 'sell')!, sell: guideLot(s, 'buy')! };
+    expect(lot.buy.price).toBe(5);
+    expect(lot.sell.price).toBe(5);
     expect(guideHeroModules(s, ME)).toEqual(GUIDE_HERO_START_MODULES);
     // Both utility bays are taken: the cargo bay goes in only after a module comes out.
     const full = order(

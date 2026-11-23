@@ -824,6 +824,7 @@ export { defHasTrait, unitHasTrait, stacksHaveTrait } from './data/traits';
 export {
   marketModule,
   isTradable,
+  marketMinUnitPrice,
   MARKET_COMMISSION,
   type MarketEmbargoCapability,
 } from './modules/market';
