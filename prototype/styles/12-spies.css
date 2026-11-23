@@ -149,13 +149,13 @@
 
 /* Досье «i» (SPM-3): сумма рангов в углу фото, золотая рамка «Мастера на все руки», ветки.
    Деления ранга и полоса опыта — той же шкалой из делений, что ход пути в строке. */
-#spywin .sp-ph{position:relative;cursor:pointer;}
-#spywin .sp-rk{position:absolute;right:0;top:0;min-width:18px;height:18px;padding:0 4px;background:var(--sf-inset);
+:is(#spywin,#qd-spies) .sp-ph{position:relative;cursor:pointer;}
+:is(#spywin,#qd-spies) .sp-rk{position:absolute;right:0;top:0;min-width:18px;height:18px;padding:0 4px;background:var(--sf-inset);
   border-left:1px solid var(--grn-dim);border-bottom:1px solid var(--grn-dim);color:var(--grn);
   font:700 12px/17px var(--sf-font);font-variant-numeric:tabular-nums;text-align:center;}
 /* Золото — цвет «◆ Суверенов», высшей награды игры: «Мастер на все руки» заказан владельцем золотым. */
-#spywin .sp-ph.sp-gold{--edge:var(--cur-sovereigns);padding:2px;}
-#spywin .sp-ph.sp-gold .sp-rk{border-color:var(--cur-sovereigns);color:var(--cur-sovereigns);}
+:is(#spywin,#qd-spies) .sp-ph.sp-gold{--edge:var(--cur-sovereigns);padding:2px;}
+:is(#spywin,#qd-spies) .sp-ph.sp-gold .sp-rk{border-color:var(--cur-sovereigns);color:var(--cur-sovereigns);}
 #spywin .sp-info{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
   margin:0;padding:2px;}
 #spywin .sp-info svg{width:20px;height:20px;}

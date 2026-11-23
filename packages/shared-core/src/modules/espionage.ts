@@ -618,7 +618,8 @@ export const espionageModule: GameModule = {
       const planetId = spy.location;
       const victim = spy.fleetId ? h.state.fleets[spy.fleetId]?.owner ?? null : hostileOwner(h, owner, 'recon', planetId);
       if (victim !== null && getStance(h.state, owner, victim) !== 'alliance') {
-        const risk = { spy: owner, spyId: spy.id, victim, planetId, kind: 'wait', succeeded: true };
+        const kind = spy.fleetId && spy.op === 'recon' ? 'recon' : 'wait';
+        const risk = { spy: owner, spyId: spy.id, victim, planetId, kind, succeeded: true };
         const { detected, killed, turned, guards } = rollExposure(
           h,
           risk,

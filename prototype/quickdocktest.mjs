@@ -32,6 +32,8 @@ window.__qdTest = {
       { id: 'sq:' + ME + ':b', units: [{ unit: 'interceptor', count: 1 }] },
     ];
     delete home.sortie;
+    s.spies ??= {};
+    s.spies[ME] = [{ id: 1, gen: 1, state: 'rest', location: home.id, lines: { recon: 6, theft: 1 } }];
     const f = Object.values(s.fleets).find((x) => x.owner === ME && x.location);
     f.location = home.id;
     f.movement = null;
@@ -113,6 +115,14 @@ try {
         assert.equal(await visible('#aviapanel'), false, 'авиация закрылась');
         assert.ok((await page.locator('#qd-spies .sp-row').count()) > 0, 'в списке есть шпионы');
         await shot('3-shpiony');
+        const badge = page.locator('#qd-spies .sp-ph .sp-rk').first();
+        assert.equal(await badge.innerText(), '4');
+        assert.ok(await badge.evaluate(el => {
+          const rank = el.getBoundingClientRect();
+          const photo = el.parentElement.getBoundingClientRect();
+          return rank.width > 0 && rank.height > 0 && rank.left >= photo.left && rank.top >= photo.top
+            && rank.right <= photo.right && rank.bottom <= photo.bottom;
+        }), 'сумма рангов целиком помещается на портрете');
         await page.locator('#qd-spies [data-qd-spies-all]').click();
         await page.locator('#spywin.show').waitFor();
         assert.equal(await visible('#qd-spies'), false, 'короткий список закрылся');

@@ -247,6 +247,29 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(visibleState(back, 'p1', data).fleets.ship).toBeUndefined();
   });
 
+  it('applies the recon rank to exposure on an active fleet watch, including before its first report', () => {
+    function risk(recon: number, observe: boolean) {
+      const seen: number[] = [];
+      const k = kernel(spyLevelsModule, {
+        id: 'record-detection', version: '1.0.0',
+        setup(api) { api.hook<number>('espionage.detect', v => { seen.push(v); return 0; }); },
+      });
+      const s = fogged();
+      s.fleets.ship = { id: 'ship', owner: 'p2', location: 'S', movement: null, traits: [], units: [] };
+      s.spies = { p1: [{ id: 1, gen: 1, state: 'rest', location: 'H', lines: { recon } }] };
+      const target = { planetId: 'S', spyId: 1, fleetId: 'ship' };
+      const boarded = ok(k.applyAction(s, { ...order('S', 'relocate'), payload: { ...target, op: 'relocate' } }, ctx())).state;
+      const state = observe
+        ? ok(k.applyAction(boarded, { ...order('S', 'recon'), payload: { ...target, op: 'recon' } }, ctx(END - 1))).state
+        : boarded;
+      ok(k.advanceTo(state, ctx(END)));
+      expect(seen).toHaveLength(1);
+      return seen[0]!;
+    }
+    expect(risk(0, true)).toBe(risk(1, false));
+    expect(risk(0, true) - risk(1, true)).toBeCloseTo(0.03);
+  });
+
   it('a fleet watch uses its recon rank for the fee and first report, then earns XP only for full days on post', () => {
     const k = kernel(spyLevelsModule);
     const s = fogged();
