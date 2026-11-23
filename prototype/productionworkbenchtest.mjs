@@ -177,7 +177,27 @@ try {
     await page.locator('#constructor [data-pw-building="shipyard"]').first().click();
     assert.ok(await page.locator('#constructor [data-bw="shipyard"].pw-anchor').count());
     await openLane(page, 'mobilization');
+    const tabsFit = await page.locator('#constructor .pw-cat-head').evaluate(head => {
+      const tabs = head.querySelector('.pw-subtabs');
+      const bounds = head.getBoundingClientRect();
+      return tabs.scrollWidth <= tabs.clientWidth + 1 && [...tabs.children].every(tab => {
+        const rect = tab.getBoundingClientRect();
+        return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+      });
+    });
+    assert.ok(tabsFit, `mobilization tabs overflow at ${width}px (${locale})`);
     await page.locator('#constructor [data-ctab="heroes"]').click();
+    const slots = page.locator('#constructor .pw-hero-summary > .ha-ability-grid > .hx-bay');
+    const square = await slots.evaluateAll(tiles => tiles.length > 0 && tiles.every(tile => {
+      const { width, height } = tile.getBoundingClientRect();
+      return width > 0 && Math.abs(width - height) <= 1;
+    }));
+    assert.ok(square, `ability slots are not square at ${width}px (${locale})`);
+    const description = slots.locator('.pw-skill-description').first();
+    await description.locator('summary svg').click();
+    assert.equal(await description.getAttribute('open'), '');
+    await page.keyboard.press('Escape');
+    assert.equal(await description.getAttribute('open'), null);
     await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
     assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
     await page.evaluate(() => document.activeElement.blur());
@@ -187,6 +207,10 @@ try {
     await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
     assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
     await page.keyboard.press('Escape');
+    const equipped = slots.locator('[data-hunequip]');
+    const count = await equipped.count();
+    await equipped.first().click();
+    assert.equal(await equipped.count(), count - 1);
     await page.locator('#constructor [data-htab="ship"]').click();
     await page.locator('#constructor .pw-hero-equipment > summary').click();
     await page.locator('#constructor .pw-hardware-slot.off').first().click();
