@@ -179,6 +179,8 @@ export interface Player {
    *  `MAX_STEWARD_HOLD_POINTS`). Owner-private — a rival reading your anchors is
    *  targeting intel. Absent = no points. */
   stewardHoldPoints?: PlanetId[];
+  /** Учёт ускорения очередей за время (TEC-3, `util/speedup.ts`); владельцу, чужим не виден. */
+  speedup?: import('../util/speedup').SpeedupState;
   /** Arsenal snapshot (ARS-3): the catalog ids this seat OWNS and may build with —
    *  taken from the account's `ArsenalStore` when the session is assembled (AvA:
    *  at roster lock, GDD §2 «консервация»). While present, `unit.build` requires
@@ -291,7 +293,7 @@ export interface ScoutedWorld {
   at: number;
 }
 
-export type { Spy, SpyOffer, SpyOp, SpyState } from './spy';
+export type { Spy, SpyOffer, SpyOp, SpyState, SpyWayPoint } from './spy';
 
 export type MatchStatus = 'ongoing' | 'ended';
 export type MatchEndReason =
@@ -785,6 +787,9 @@ export interface Fleet {
   /** World-time (ms) this fleet last took damage. Gates shield regen: shields stay
    *  down for a delay after the last hit (shields-roadmap SH-1.1). Absent = never hit. */
   lastDamagedAt?: number;
+  /** ЗАРЯД (MSB-10): урон залпа без живой цели, ДО хука, до `until` (5 игровых минут);
+   *  разряжается в первом бою (`util/battleExchanges.ts`). Чужим не виден. Absent = нет. */
+  overcharge?: { damage: number; until: number };
   /** World-time (ms) until which this fleet's travel speed is boosted after a
    *  `fleet.retreat` — the disengaging fleet flees faster while `now < it`. Absent =
    *  no boost. Read by the `fleet.speed` hook. */
@@ -1441,7 +1446,7 @@ export interface Hero {
   /** Pending deployment; its destination and deadline survive save/restore. */
   /** Chosen reserve hull; absent keeps legacy archetype behavior. */
   flagship?: string;
-  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number };
+  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number; paid?: Record<string, number> }; // paid: hull price taken at start, refunded without a ship
   /** Rarity tier (e.g. `common` | `rare` | `legendary` | `main`) → `data.heroGrades`.
    *  Drives BOTH of the hero's budgets, and the core enforces them: how many abilities
    *  may be worn (`skillSlots`, HPR-1.2) and the bonus module bays on top of the hull
@@ -1627,9 +1632,10 @@ export interface Squadron {
    *  (событие ядра `shuttle.patrol.resume`). `at` — точка патруля у МИРА; у КОРАБЛЯ её
    *  нет: корабль ходит, и патруль встаёт над его живой позицией. Снимается вылетом по
    *  другому приказу, перегрузкой на другую базу, делёжом и слиянием эскадр; при слиянии
-   *  ФЛОТОВ трюм уезжает вместе с ним, и патруль встаёт над новым флотом.
+   *  ФЛОТОВ трюм уезжает вместе с ним, и патруль встаёт над новым флотом. `radar` —
+   *  правило целей патруля (SHU-6.18, {@link ShuttleStrike.patrol}): встанет с тем же.
    *  Undefined = эскадра ничего не держит. */
-  hold?: { at?: { x: number; y: number } };
+  hold?: { at?: { x: number; y: number }; radar?: true };
   /** ЗАПРАВКА (решение владельца 2026-11-17, заменила общий запас вылетов базы): севшая
    *  эскадра взлетит не раньше этого игрового мига — `refuelMinutes` её машин после
    *  посадки. Держится у самой эскадры, поэтому видна на её карточке и переезжает с ней
@@ -1709,8 +1715,17 @@ export interface ShuttleStrike {
    *  который игрок уже видел. Есть ровно у вылета с целью `point`.
    *
    *  `hold` — «ДЕРЖАТЬ ПАТРУЛЬ» (SHU-6.6): вернувшись, эскадра встанет снова сама
-   *  ({@link Squadron.hold}). Снимается отзывом: игрок вернул патруль домой. */
-  patrol?: { hours: number; radius: number; hold?: true };
+   *  ({@link Squadron.hold}). Снимается отзывом: игрок вернул патруль домой.
+   *
+   *  `radar` — ПРАВИЛО ЦЕЛЕЙ (SHU-6.18, резолюция владельца 2026-11-17): патруль бросается
+   *  на любую метку своего радара в круге. Нет поля — только на опознанную цель (дефолт
+   *  владельца): под меткой может стоять флот, ответка которого собьёт эскадру. */
+  patrol?: { hours: number; radius: number; hold?: true; radar?: true };
+  /** ПАТРУЛЬ, КУДА ВЕРНУТЬСЯ (SHU-6.18): удерживаемый патруль бросился на флот, и цель
+   *  вылета стала флотом, а точка патруля ушла из `to`. Здесь она и правило целей; на
+   *  посадке они становятся удержанием эскадры ({@link Squadron.hold}). Снимается отзывом,
+   *  новым приказом, перелётом и снятием «Держать». Нет поля — возвращаться некуда. */
+  rejoin?: { at: { x: number; y: number }; radar?: true };
   /** ПЕРЕЛЁТ (SHU-6.4): база, с которой эскадра ушла. Новая база её не приняла (пропала,
    *  сменила хозяина, нет места) — эскадра возвращается сюда. Поле снимается, как только
    *  она повернула назад: вторая неудача ведёт уже к ближайшей своей базе. У остальных

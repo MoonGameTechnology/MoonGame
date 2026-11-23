@@ -92,6 +92,7 @@ export {
   type Spy,
   type SpyState,
   type SpyOp,
+  type SpyWayPoint,
 } from './state/gameState';
 export {
   buildStateFromMap,
@@ -124,6 +125,8 @@ export {
   type MosaicSeed,
   type SealPlan,
 } from './state/mosaic';
+export { closedSky, crossesClosedSky, type ClosedSky } from './state/closedSky';
+export { isLandmark } from './state/landmarks';
 export {
   FORK_AT,
   FORK_DETOUR,
@@ -220,6 +223,7 @@ export {
   coalitionWallNow,
   coalitionGameTime,
   coalitionOf,
+  seedTeamCoalitions,
   type Coalition,
   type CoalitionClock,
   type CoalitionDeparture,
@@ -852,6 +856,8 @@ export {
   MISSION_HOURS,
   RECON_LAYERS,
   SPY_OP_COST,
+  SPY_OP_MICRO,
+  spyOpFee,
   BASE_CHANCE as SPY_BASE_CHANCE,
   CHANCE_MIN as SPY_CHANCE_MIN,
   CHANCE_MAX as SPY_CHANCE_MAX,
@@ -875,6 +881,9 @@ export {
   spyHome,
   spyStandsAt,
   spyTerritoryFactor,
+  spyTurnBack,
+  spyWay,
+  spyWayAt,
   SPY_SPEED,
   SPY_NEUTRAL_FACTOR,
   SPY_ENEMY_FACTOR,
@@ -885,6 +894,7 @@ export { botDiplomacyModule } from './modules/botDiplomacy';
 export {
   botFavour,
   botEmbargoes,
+  favourBelow,
   approvalView,
   FAVOUR_BASE,
   FAVOUR_EMBARGO,
@@ -935,3 +945,7 @@ export type {
 
 export { attacks, combatantKey } from './state/battle';
 export { inspectBattle, type BattleReadout, type BattleModifier } from './state/battleReadout';
+// The value of time (TEC-1) and paid queue speed-ups (TEC-3): the host prices a speed-up with
+// the same functions the core checks the price with (TEC-3.1).
+export { hasTimeValue, resourceForHours } from './util/timeValue';
+export { finishesFree, speedupLeftHours, speedupPrice, type QueueRef } from './util/speedup';

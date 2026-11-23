@@ -50,6 +50,8 @@ export function firstMatchFixture() {
     spaceTabOpen: false,
     techNodeOpen: false,
     researchStarted: false,
+    queueNodeOpen: false,
+    queued: false,
     researchDone: false,
     shipListOpen: false,
     shipCardOpen: false,
@@ -72,6 +74,9 @@ export function firstMatchFixture() {
     // Свёрнутые блоки «i» (UIX-10.12): открытые записаны здесь.
     foldOpen: (key) => folds.has(key),
     homeAnchor: () => null,
+    queueSelector: () => '#tech [data-tech="cruiser_design"]',
+    starAnchor: () => null,
+    showStar: () => {},
     fleetSelector: () => null,
     targetAnchor: () => null,
     showHome: () => {},

@@ -36,7 +36,13 @@ const sure = pin('sure', 'espionage.chance', 1);
 const unseen = pin('unseen', 'espionage.detect', 0);
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 5000 } };
+  return {
+    id,
+    name: id,
+    faction: '',
+    status: 'active',
+    resources: { credits: 50_000, microelectronics: 1000 },
+  };
 }
 function planet(id: string, owner: string | null, x: number, links: string[]): Planet {
   return {
@@ -123,6 +129,7 @@ describe('SPY-23 — territory sets the pace', () => {
     // N moves aside, so the way over it is longer; a straight way runs over p2's world X.
     s.planets.N!.position = { x: 640, y: 400 };
     s.planets.X = planet('X', 'p2', 640, ['H', 'E']);
+    s.scouted = scoutedAll(s);
     s.planets.H!.links = ['G', 'N', 'X'];
     s.planets.E!.links = ['N', 'F', 'X'];
     expect(spyPath(s, 'p1', 'H', 'E')?.route).toEqual(['N', 'E']);
@@ -136,8 +143,8 @@ describe('SPY-23 — territory sets the pace', () => {
     s.planets.N!.links = ['H'];
     s.planets.E!.links = ['F'];
     expect(spyPath(s, 'p1', 'H', 'E')).toBeNull();
-    expect(ok(kernel().applyAction(baseState(), order('E', 'theft'), ctx(0))).ok).toBe(true);
-    expect(kernel().applyAction(s, order('E', 'theft'), ctx(0))).toMatchObject({
+    expect(ok(kernel().applyAction(baseState(), order('E', 'relocate'), ctx(0))).ok).toBe(true);
+    expect(kernel().applyAction(s, order('E', 'relocate'), ctx(0))).toMatchObject({
       ok: false,
       code: 'E_NO_ROUTE',
     });
@@ -155,8 +162,8 @@ describe('SPY-23 — to the world, the deed, and home', () => {
 
   it('flies there, works 12 h after arrival, then flies back to the capital and rests', () => {
     const k = kernel(sure, unseen);
-    const sent = ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0)));
-    expect(sent.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.theft); // paid up front
+    const sent = ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0)));
+    expect(sent.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.relocate); // paid up front
     expect(spy1(sent.state)).toEqual({
       id: 1,
       gen: 1,
@@ -165,21 +172,27 @@ describe('SPY-23 — to the world, the deed, and home', () => {
       from: 'H',
       departedAt: 0,
       arrivesAt: H_E,
-      op: 'theft',
+      op: 'relocate',
       mission: 1,
+      way: [
+        { at: 'H', t: 0 },
+        { at: 'N', t: H_N },
+        { at: 'E', t: H_E },
+      ],
     });
     expect(ofType(sent.events, 'espionage.sent')[0]!.payload).toEqual({
       owner: 'p1',
       spyId: 1,
       planetId: 'E',
-      op: 'theft',
+      op: 'relocate',
       arrivesAt: H_E,
-      until: H_E + WORK,
     });
     // the preview agrees with the order
     expect(spyTravelMs(baseState(), { data }, 'p1', 1, 'E')).toBe(H_E);
 
-    const there = advance(k, sent.state, H_E);
+    const landed = advance(k, sent.state, H_E);
+    expect(spy1(landed.state)?.state).toBe('wait');
+    const there = ok(k.applyAction(landed.state, order('E', 'theft', 1), ctx(H_E)));
     expect(spy1(there.state)).toMatchObject({
       state: 'work',
       location: 'E',
@@ -210,9 +223,15 @@ describe('SPY-23 — to the world, the deed, and home', () => {
 
   it('a speed pipeline (a spy level) shortens the way', () => {
     const fast = pin('fast', 'espionage.speed', 2);
-    const sent = ok(kernel(fast).applyAction(baseState(), order('E', 'theft'), ctx(0)));
+    const sent = ok(kernel(fast).applyAction(baseState(), order('E', 'relocate'), ctx(0)));
     expect(spy1(sent.state)?.arrivesAt).toBe(Math.round(H_E / 2));
     expect(spyTravelMs(baseState(), { data }, 'p1', 1, 'E', 2)).toBe(Math.round(H_E / 2));
+  });
+
+  it('uses the veteran agent’s speed in the default preview', () => {
+    const s = baseState();
+    s.spies = { p1: [{ id: 1, gen: 1, state: 'rest', location: 'H', xp: 9999 }] };
+    expect(spyTravelMs(s, { data }, 'p1', 1, 'E')).toBe(Math.round(H_E / 1.3));
   });
 
   it('the match travel factor speeds spies like fleets', () => {
@@ -220,25 +239,24 @@ describe('SPY-23 — to the world, the deed, and home', () => {
     expect(spyTravelMs(baseState(), rules, 'p1', 1, 'E')).toBe(Math.round(H_E / 5));
   });
 
-  it('on arrival a deed that can no longer start waits there for orders — the fee stays paid', () => {
+  it('ownership changes in flight are checked only when the landed agent receives a deed', () => {
     const k = kernel(sure, unseen);
-    const sent = ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0)));
+    const sent = ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0)));
     sent.state.planets.E!.owner = 'p1'; // taken on the way
     const there = advance(k, sent.state, H_E);
     expect(spy1(there.state)).toEqual({ id: 1, gen: 1, state: 'wait', location: 'E', mission: 1 });
-    expect(ofType(there.events, 'espionage.waiting')[0]!.payload).toEqual({
-      owner: 'p1',
-      spyId: 1,
-      planetId: 'E',
-      kind: 'theft',
-    });
-    expect(there.state.players.p1!.resources.credits).toBe(5000 - SPY_OP_COST.theft);
+    expect(k.applyAction(there.state, order('E', 'theft', 1), ctx(H_E))).toMatchObject({ ok: false, code: 'E_BAD_TARGET' });
+    expect(there.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.relocate);
   });
 
-  it('relocate is free, waits on arrival, and the next order sets out from there', () => {
+  it('relocate costs its fee, waits on arrival, and the next order sets out from there', () => {
     const k = kernel(sure, unseen);
     const moved = ok(k.applyAction(baseState(), order('N', 'relocate'), ctx(0)));
-    expect(moved.state.players.p1!.resources.credits).toBe(5000);
+    // SPM-10 (owner 2026-11-21): a move is no longer free — credits only, no microelectronics
+    expect(moved.state.players.p1!.resources).toMatchObject({
+      credits: 50_000 - SPY_OP_COST.relocate,
+      microelectronics: 1000,
+    });
     const there = advance(k, moved.state, H_N);
     expect(spy1(there.state)).toMatchObject({ state: 'wait', location: 'N' });
     expect(ofType(there.events, 'espionage.arrived')[0]!.payload).toEqual({
@@ -247,7 +265,7 @@ describe('SPY-23 — to the world, the deed, and home', () => {
       planetId: 'N',
     });
     // from N, E is only the second lane away; an order without a spyId picks the closest spy
-    const next = ok(k.applyAction(there.state, order('E', 'theft'), ctx(H_N)));
+    const next = ok(k.applyAction(there.state, order('E', 'relocate'), ctx(H_N)));
     expect(spy1(next.state)).toMatchObject({
       state: 'travel',
       from: 'N',
@@ -277,14 +295,14 @@ describe('SPY-23 — to the world, the deed, and home', () => {
       ok: false,
       code: 'E_NO_AGENT',
     });
-    expect(ok(k.applyAction(sent.state, order('E', 'theft', 2), ctx(1))).ok).toBe(true);
+    expect(ok(k.applyAction(sent.state, order('E', 'relocate', 2), ctx(1))).ok).toBe(true);
   });
 });
 
 describe('SPY-23 — calling a spy off', () => {
   it('on its way, the spy turns back: home after as long as it had flown', () => {
     const k = kernel();
-    const sent = ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0)));
+    const sent = ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0)));
     const off = ok(
       k.applyAction(sent.state, act('p1', 'espionage.cancel', { spyId: 1 }), ctx(HOUR)),
     );
@@ -309,7 +327,7 @@ describe('SPY-23 — calling a spy off', () => {
     const k = kernel();
     const there = advance(
       k,
-      ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0))).state,
+      ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state,
       H_E,
     );
     const off = ok(
@@ -343,11 +361,9 @@ describe('SPY-23 — calling a spy off', () => {
 describe('SPY-23 — the capital moves, or falls', () => {
   it('a spy coming home to a former capital flies on to the new one', () => {
     const k = kernel(sure, unseen);
-    const done = advance(
-      k,
-      ok(k.applyAction(baseState(), order('E', 'theft'), ctx(0))).state,
-      H_E + WORK,
-    );
+    const landed = advance(k, ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state, H_E);
+    const theft = ok(k.applyAction(landed.state, order('E', 'theft'), ctx(H_E)));
+    const done = advance(k, theft.state, H_E + WORK);
     const moved = ok(
       k.applyAction(done.state, act('p1', 'capital.designate', { planetId: 'G' }), ctx(H_E + WORK)),
     );

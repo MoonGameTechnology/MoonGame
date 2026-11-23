@@ -25,7 +25,7 @@ import { data, HOUR, order, type StepOut } from './game';
 import type { HeroNews } from './heroNews';
 import { heroDisplayName } from './heroStaff';
 import { pruneSelection } from './interaction';
-import { introFor } from './introTrigger';
+import { introFor, introForEvents } from './introTrigger';
 import { NET, netClient, netWorld, reconnecting } from './netSession';
 import { isBuildAction, sandboxConfig } from './sandbox';
 import { stewMetrics, type StewardMetrics } from './stewardScreen';
@@ -166,6 +166,13 @@ export function settleOrder(type: string, error?: string): boolean {
   const intro = introFor(type, !!game.tour()?.active, NET);
   if (intro) game.intro(intro);
   return true;
+}
+
+/** Вставку, которую поднимает пакет событий мира (госпиталь после наземного боя), решает
+ *  `introTrigger.ts`; тур молчит так же, как для приказов. */
+export function tellIntro(events: readonly DomainEvent[]): void {
+  const intro = introForEvents(events, game.world(), game.me(), !!game.tour()?.active);
+  if (intro) game.intro(intro);
 }
 
 // Snapshot of my standing at delegation time, diffed on expiry for the morning report.

@@ -25,6 +25,7 @@ import { t } from '../../localization/runtime';
 import { HOTKEYS, SPEED_SLOTS, capOf, hotkeyStep, type HotkeyAction } from '../../decisions/hotkeys';
 import { typingTarget } from './backGesture';
 import { readBool, writeBool } from './prefs';
+import { pickPinned } from './quickDock';
 
 /** Сколько памятка стоит на экране. */
 export const MEMO_MS = 14_000;
@@ -40,6 +41,9 @@ const BUTTONS: Partial<Record<HotkeyAction, readonly string[]>> = {
   events: ['rail-log'],
   messages: ['rail-msgs'],
   help: ['rail-help'],
+  // Колонка быстрого доступа справа (`quickDock.ts`): клавиша — значком под курсором.
+  aviation: ['qd-avia'],
+  spies: ['qd-spy'],
 };
 
 /** Строки памятки: клавиша и ключ подписи. */
@@ -176,6 +180,8 @@ export function initPcHotkeys(host: PcHotkeysHost) {
       }
       case 'speed':
         return press(speedChips()[slot]);
+      case 'pinned':
+        return pickPinned(slot);
       default: {
         // Вкладка над картой и кнопка рельсы открывают одно окно: жмём одну, светим обе.
         const buttons = (BUTTONS[action] ?? []).map(byId).filter(shown);

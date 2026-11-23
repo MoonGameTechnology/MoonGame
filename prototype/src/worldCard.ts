@@ -25,12 +25,14 @@ import {
   buildingLevel,
   capitalOf,
   orderLane,
+  spyKnownOwner,
   forkSiteId,
   hasShipyard,
   planetDevelopment,
   uncontrolledPlanets,
   integrationShare,
   isIntegrating,
+  isLandmark,
 } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
@@ -51,6 +53,7 @@ import type { UnitCatalogTab } from './buildScreen';
 import { bombardVolleyAt } from './bombardClock';
 import { builtTileHtml } from './catalogTile';
 import { conveyorHtml as kitConveyorHtml } from './conveyorView';
+import { speedupButton } from './speedupButtons';
 import { controlLimitOf } from './economy';
 import { buildingName, cost, displayUnit, esc, resLine } from './format';
 import { data } from './gameData';
@@ -310,6 +313,7 @@ function conveyorHtml(planetId: string, lane: BuildLane): string {
             at: active.at,
             durationMs: buildDurationHours(active.payload) * HOUR,
             seq: active.seq,
+            offer: speedupButton(s, game.me(), active.at, 'build', String(active.seq)),
           }
         : null,
       queued: queued.map((q) => ({ label: esc(constructionLabel(q)), id: q.id })),
@@ -469,7 +473,8 @@ export function spyOddsFor(planetId: string, task: SpyTask): SpyOdds | null {
   if (!hasOdds(task)) return null;
   const s = game.world();
   const ME = game.me();
-  const owner = s.planets[planetId]?.owner ?? memory.get(planetId)?.owner ?? null;
+  const owner = known(planetId) ? s.planets[planetId]?.owner :
+    (spyKnownOwner(s, ME, planetId, new Set()) ?? memory.get(planetId))?.owner;
   if (!owner || owner === ME) return null;
   const wave = myAgents(s, ME).away.filter(
     (a) => a.planetId === planetId && !a.posted && joinsWave(a.op),
@@ -562,6 +567,14 @@ export function planetPanelHtml(p: Planet): string {
   const facets = [
     ...new Set([kindName, ptName, sec].filter((n): n is string => !!n).map((n) => tData(n))),
   ];
+  // ОРИЕНТИР (решение владельца 2026-11-21): звезда, чёрная дыра и их кольца видны всем с
+  // начала матча, но взаимодействия с ними нет — ни пинга, ни шпионов, ни гарнизона: в них
+  // нельзя ни войти, ни пролететь (`state/landmarks.ts`). Карточка говорит только, что это.
+  if (isLandmark(p.kind, data))
+    return (
+      cardHeader(ownerColor(null), placeName(p.id), facets.join(' · ')) +
+      `<div class="row dim">${t('side.landmark.hint')}</div>`
+    );
   // Счёт машин ангара — тот же, что у прежней вкладки «Эскадра» (`planetTabs.ts`, REFM-41).
   const here = Object.values(s.fleets).filter((f) => f.location === p.id && !isMineFleet(f, data));
   const counts = tabCounts(p, data, here);
@@ -697,6 +710,8 @@ export function forkPanelHtml(fork: { province: string; trail: number }): string
     }
   } else if (raise.blocked === 'not-owned') {
     h += `<div class="row dim">${esc(t('side.fork.not-owned'))}</div>`;
+  } else if (province?.kind === 'planet') {
+    h += `<div class="row dim">${esc(t('side.fork.planet'))}</div>`;
   }
   return h;
 }

@@ -31,13 +31,16 @@ import { t, tData } from '../../localization/runtime';
 import {
   repairStation,
   disarmRocketMine,
+  engagePatrol,
   holdPatrol,
   recallPatrol,
   releaseHold,
   setRocketMineMode,
   splitAloft,
 } from '../../decisions/actions';
+import { patrolToggles } from '../../decisions/aloftCard';
 import { canBuildHere } from '../../decisions/buildGate';
+import { sheetRevealPan } from '../../decisions/sheetReveal';
 import { fleetMachinePlaces } from '../../decisions/fleetHolds';
 import { changeSectorZeroProgress, sovereignRepairCost } from '../../decisions/sectorZeroProgress';
 import {
@@ -135,6 +138,7 @@ import { isSectorZeroRun } from './sectorRun';
 import { opensNow } from './sheetLift';
 import { splitDialogHtml, splitDialogLives, splitRows } from './splitDialog';
 import { splitOne } from './squadronPanel';
+import { speedupAct } from './speedupButtons';
 import { cursorTipPos } from './tipPlacement';
 import { arrivalHours } from './travelEta';
 import { toggleWingMore } from './wingOrders';
@@ -236,7 +240,6 @@ export function endSplitAwait(): void {
   splitAwait = null;
 }
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const inMatch = (): boolean => game.inMatch();
 const panelFleet = (): string | null => game.panelFleet();
 const objDossier = (key: string): Dossier | null => game.dossier(key);
@@ -345,13 +348,13 @@ export function revealMobileSelection(): void {
   const anchor = f ? fleetAnchor(f) : p ? world(p.position) : null;
   if (!anchor) return;
   const rect = el.getBoundingClientRect();
-  const top = topEl.getBoundingClientRect().bottom + 32;
+  // Верх окна — низ полосы ресурсов и плавающей строки статуса; нет окна — камера ждёт.
+  const status = document.getElementById('devline')?.getBoundingClientRect().bottom ?? 0;
+  const top = Math.max(topEl.getBoundingClientRect().bottom, status) + 32;
   const right = VH < 520 ? rect.left - 32 : VW - 28;
-  const bottom = VH < 520 ? VH - 28 : rect.top - 32;
-  panBy(
-    clamp(anchor.x, 28, Math.max(28, right)) - anchor.x,
-    clamp(anchor.y, top, Math.max(top, bottom)) - anchor.y,
-  );
+  const pan = sheetRevealPan(anchor, { top, left: 28, right, bottom: VH < 520 ? VH - 28 : rect.top - 32 });
+  if (!pan) return;
+  panBy(pan.dx, pan.dy);
   clampCam();
 }
 
@@ -738,6 +741,7 @@ function onSideClick(ev: MouseEvent): void {
   } else if (act === 'cancelbuild') {
     // The active order only — refunds the unbuilt share and pauses it (resumable).
     playerOrder(cancelConstruction(ME, selPlanet!, Number(arg)));
+  } else if (speedupAct(act ?? '', arg ?? '', ME)) { /* TEC-3.2: ускорить или закончить стройку — speedupButtons.ts */
   } else if (act === 'resumebuild') {
     playerOrder(resumeConstruction(ME, selPlanet!, Number(arg)));
   } else if (act === 'dequeue') {
@@ -804,11 +808,13 @@ function onSideClick(ev: MouseEvent): void {
     // `arg` — id ВЫЛЕТА: патруль уже не в ангаре, и адресуется он так же, как его
     // принимает ядро (`shuttle.recall { strikeId }`).
     playerOrder(recallPatrol(ME, arg));
-  } else if (act === 'wingkeep') {
-    // «Держать патруль» (SHU-6.6) — `arg` это id ВЫЛЕТА, как у «Вернуть». Новое
-    // состояние берётся из самого патруля: строка могла устареть между отрисовкой и тапом.
-    const held = (s.strikes ?? []).find((st) => st.id === arg)?.patrol?.hold === true;
-    if (playerOrder(holdPatrol(ME, arg, !held)) && !held) note(t('hint.wing-keep'));
+  } else if (act === 'wingkeep' || act === 'wingradar') {
+    // «Держать патруль» (SHU-6.6) и «Бить по радару» (SHU-6.18): `arg` — id ВЫЛЕТА, как у
+    // «Вернуть»; шлётся обратное тому, что стоит у самого вылета (`patrolToggles`).
+    const on = patrolToggles((s.strikes ?? []).find((x) => x.id === arg));
+    if (act === 'wingradar') {
+      if (playerOrder(engagePatrol(ME, arg, !on.radar))) note(on.radar ? t('hint.wing-radar-off') : t('hint.wing-radar-on'));
+    } else if (playerOrder(holdPatrol(ME, arg, !on.hold)) && !on.hold) note(t('hint.wing-keep'));
   } else if (act === 'wingrelease') {
     // Снять удержание с эскадры, которая ждёт дома перезарядки (правило 8
     // `squadronPanel.ts`): `arg` — id эскадры, база выводится из состояния.

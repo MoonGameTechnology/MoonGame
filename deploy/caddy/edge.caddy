@@ -51,4 +51,34 @@ log moongame_security {
         }
     }
 }
+# Only replace browser game documents. APIs, APKs and WebSockets keep their own errors.
+@game_navigation {
+    method GET
+    header Accept *text/html*
+    path / /index.html /game/* /dev /dev/game/*
+}
+intercept @game_navigation {
+    @unavailable status 502 503 504
+    handle_response @unavailable {
+        error 503
+    }
+}
+handle_errors 502 503 504 {
+    handle @game_navigation {
+        header {
+            Cache-Control "no-store"
+            Retry-After "10"
+            Referrer-Policy "no-referrer"
+            Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            X-Content-Type-Options "nosniff"
+        }
+        root * /usr/share/moongame
+        rewrite * /server-wait.html
+        templates
+        file_server
+    }
+    handle {
+        error {err.status_code}
+    }
+}
 # END MOONGAME SECURITY ACCESS

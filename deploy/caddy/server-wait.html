@@ -1,0 +1,26 @@
+{{- $copy := include "server-wait.json" | fromJson -}}
+{{- $lang := lower (regexFind "(?i)^[a-z]+" (.Req.Header.Get "Accept-Language")) -}}
+{{- if not (hasKey $copy $lang) }}{{ $lang = "ru" }}{{ end -}}
+{{- $messages := get $copy $lang -}}
+<!doctype html>
+<html lang="{{ $lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="10">
+  <title>Void Dominion</title>
+  <style>
+    :root { color-scheme: dark; background: #041016; color: #e2f0f4; font: 16px/1.5 system-ui, sans-serif; }
+    body { min-height: 100vh; min-height: 100dvh; margin: 0; display: grid; place-items: center; }
+    main { max-width: 28rem; padding: 1.5rem; text-align: center; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    p { margin: .7rem 0 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{{ index $messages "startup.server.unavailable" | html }}</h1>
+    <p>{{ index $messages "startup.server.retrying" | html }}</p>
+  </main>
+</body>
+</html>

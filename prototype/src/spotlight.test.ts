@@ -219,6 +219,31 @@ describe('SpotlightTour — missing target', () => {
     expect(h.last()?.step.id).toBe('c');
   });
 
+  it('focuses a map point before looking for it, so a tap step on it neither skips nor stops', () => {
+    let onScreen = false;
+    const steps: SpotlightStep[] = [
+      { id: 'a', target: '#a', copy: 'A', advance: { on: 'tap' } },
+      {
+        id: 'star',
+        target: null,
+        copy: 'S',
+        advance: { on: 'tap' },
+        anchor: () => (onScreen ? RECT : null),
+        focus: () => {
+          onScreen = true;
+        },
+      },
+    ];
+    const h = fakeHost({ '#a': RECT });
+    const tour = new SpotlightTour(steps, h.host);
+    tour.start();
+    expect(onScreen).toBe(false); // a later step's camera move waits for that step
+    tour.tap();
+    expect(tour.active).toBe(true);
+    expect(h.last()?.step.id).toBe('star');
+    expect(h.last()?.target).toEqual(RECT);
+  });
+
   it('safe-stops on a required step whose target is absent (no throw)', () => {
     const steps: SpotlightStep[] = [
       { id: 'a', target: '#a', copy: 'A', advance: { on: 'tap' } },

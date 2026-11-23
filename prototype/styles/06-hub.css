@@ -167,6 +167,9 @@
   font-size:26px;font-weight:300;color:var(--sf-accent);}
 #hub .hub-mode:hover{border-color:var(--sf-edge-hi);}
 #hub .hub-mode:active{transform:translateY(1px);}
+#hub #hub-ad-preview .hub-mode{border-color:var(--sf-accent);}
+#hub #hub-ad-preview .hub-mode:disabled{opacity:.6;cursor:wait;}
+#hub #hub-ad-preview p{margin:6px 4px 0;font-size:14px;line-height:1.4;color:var(--sf-text);}
 #hub .hub-discord{text-decoration:none;}
 #hub .hub-discord svg.ht-ic{width:22px;height:22px;}
 #hub .hub-discord:focus-visible{outline:2px solid var(--sf-accent);outline-offset:3px;}
@@ -696,6 +699,8 @@
 #hub .hub-empty{padding:54px 16px;text-align:center;color:var(--dim);font-size:14px;line-height:1.9;}
 #hub .hub-empty .he-ic{font-size:38px;color:var(--dim);display:block;margin-bottom:14px;
   text-shadow:0 0 16px rgba(53,214,230,.3);}
+#hub .hub-empty .he-sub{font-size:var(--fs-body);color:var(--dim);}
+#hub .hub-empty .he-signin{margin-top:14px;min-height:44px;padding:0 28px;}
 /* tile grid: auto-fill instead of a hard 1fr 1fr — phones still land on two columns,
    wider screens fill the row instead of stretching two giant tiles across it */
 #hub .hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;}

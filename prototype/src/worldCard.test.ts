@@ -123,6 +123,7 @@ async function boot(over: Record<string, unknown> = {}) {
     kinds: {} as Record<string, string>,
     types: {} as Record<string, SectorType>,
     hidden: false,
+    inSight: true,
     pc: true,
     merge: null as { from: string } | null,
     memory: {} as Record<string, Snapshot>,
@@ -146,7 +147,7 @@ async function boot(over: Record<string, unknown> = {}) {
     memory: { get: (id: string) => env.memory[id] },
     surveyed: (id: string) => env.surveyed[id],
     myIntel: () => env.intel,
-    known: () => true,
+    known: () => env.inSight,
   }));
   vi.doMock('./stewardScreen', () => ({ stewardTechDone: () => env.stewardTech }));
   // Палитра держит свою связь с игрой и стойки; карточке нужен только цвет стороны.
@@ -326,10 +327,36 @@ describe('действия мира', () => {
     }
   });
 
+  it('звезда, чёрная дыра и их кольца — только имя и род: ни пинга, ни шпионов, ни гарнизона', async () => {
+    const { env, card } = await boot();
+    expect(card('Z')).toContain('data-act="ping"');
+    expect(card('Z')).toContain('data-act="spyagents"');
+    const landmark = (kind: string, terrain?: string) =>
+      planet('S', null, { kind, planetType: undefined, ...(terrain ? { terrain } : {}) });
+    for (const kind of ['star', 'black_hole', 'dust_shell']) {
+      env.s.planets.S = landmark(kind);
+      const html = card('S');
+      // Из кнопок остаётся только крестик карточки.
+      expect(html.match(/data-act="[^"]*"/g)).toEqual(['data-act="close"']);
+      expect(html).not.toContain(t('side.neutral'));
+      expect(html).toContain(t('side.landmark.hint'));
+    }
+    env.types.S = { name: 'Star' } as SectorType;
+    env.s.planets.S = landmark('star', 'red_giant');
+    expect(sub(card('S'))).toBe(`${tData('Star')}·${tData('Red Giant')}`);
+  });
+
   it('открытое окно разведки видно на карточке отсчётом', async () => {
     const { env, card } = await boot();
     env.intel = [{ kind: 'planet', target: 'N', until: env.s.time + 3 * HOUR }];
     expect(card('N')).toContain(t('side.world.spy-window'));
+  });
+
+  it('скрытый владелец не меняет показ шансов', async () => {
+    const { m, env } = await boot({ inSight: false });
+    expect(m.spyOddsFor('N', 'recon')).toBeNull();
+    env.s.planets.N!.owner = null;
+    expect(m.spyOddsFor('N', 'recon')).toBeNull();
   });
 
   it('шанс операции считается по известному: на чужом мире база ядра, на своём — нет', async () => {

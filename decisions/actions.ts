@@ -132,6 +132,10 @@ export const redirectSquadron = (
  *  патруль не повернул домой, снять — всегда. */
 export const holdPatrol = (playerId: string, strikeId: string, on: boolean) =>
   act(playerId, 'shuttle.hold', { strikeId, on });
+/** Правило целей патруля в воздухе (SHU-6.18) — по id вылета: `radar` — бросаться на любую
+ *  метку радара в круге, иначе только на опознанную цель. */
+export const engagePatrol = (playerId: string, strikeId: string, radar: boolean) =>
+  act(playerId, 'shuttle.engage', { strikeId, radar });
 /** Снять «Держать патруль» с эскадры, которая ждёт дома перезарядки (SHU-6.6). Включить
  *  дома нечего: точку берут у патруля, для этого есть `patrolShuttle` с `hold`. */
 export const releaseHold = (
@@ -289,6 +293,12 @@ export const dequeueTech = (playerId: string, technology: string) =>
 /** RQ-1: переставить тему очереди на место `to` (с нуля). Выше своего предка — отказ. */
 export const moveQueuedTech = (playerId: string, technology: string, to: number) =>
   act(playerId, 'technology.queue.move', { technology, to });
+/** TEC-3: бесплатно закончить последние минуты своей очереди — заказ стройки по номеру
+ *  или идущее исследование. Остаток длиннее `freeFinishMinutes` — ядро откажет. */
+export const finishQueue = (
+  playerId: string,
+  ref: { kind: 'construction'; seq: number } | { kind: 'research'; technology: string },
+) => act(playerId, 'queue.finish', ref);
 /** «Хранитель»: hand this seat to the AI until game-time `until`, running `posture` —
  *  'defend' («Оборона», the safe default) or 'active_defend' («Активная оборона»,
  *  ST-3.3: + forecast-gated counterstrike and shuttle fire-watch on own soil).
@@ -325,8 +335,8 @@ export const declareWar = (playerId: string, target: string, stance: DiplomaticS
   act(playerId, 'diplomacy.declare', { target, stance });
 /** Send a spy on an operation against a world, or to wait there (`relocate`) — the named
  *  spy, or the closest free one (SPY-8/9/22). */
-export const spyOn = (playerId: string, planetId: string, op: SpyOp, spyId?: number) =>
-  act(playerId, 'espionage.spy', spyId === undefined ? { planetId, op } : { planetId, op, spyId });
+export const spyOn = (playerId: string, planetId: string, op: SpyOp, spyId?: number, fleetId?: string) =>
+  act(playerId, 'espionage.spy', { planetId, op, ...(spyId !== undefined && { spyId }), ...(fleetId && { fleetId }) });
 /** Call a named spy off its order and home to the capital (SPY-23). */
 export const cancelSpy = (playerId: string, spyId: number) => act(playerId, 'espionage.cancel', { spyId });
 /** Answer a turned enemy agent asking to join (SPY-18): take it in, or turn it down — it flees. */

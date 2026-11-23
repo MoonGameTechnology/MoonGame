@@ -1,4 +1,5 @@
 import { ModeVictorySchema, ScoringRulesSchema } from './victorySchema';
+import { TimeValueDefSchema } from './timeValueSchema';
 export { ModeVictorySchema } from './victorySchema';
 import { z } from 'zod';
 
@@ -799,6 +800,8 @@ export const SectorKindDefSchema = z.object({
    * прилетевший флот вступает в бой и бьёт по корпусу»).
    */
   bombardable: z.boolean().default(true),
+  /** Летает ли авиация над провинцией (владелец 2026-11-19); `false` — `state/closedSky.ts`. */
+  overflight: z.boolean().default(true),
   /** Province-centric build roster: the building ids raisable on this province type.
    *  Absent/undefined = ANY building (the permissive default, so kind-less / roster-less
    *  worlds keep building as before). Explicit `[]` = no construction here (empty /
@@ -1656,6 +1659,7 @@ export const GameDataSchema = z.object({
   /** Случайный промоушен (PERK-3.2). Ноль в любом поле = механики нет вовсе. */
   promotion: PromotionDefSchema.prefault({}),
   market: MarketDefSchema.prefault({}),
+  timeValue: TimeValueDefSchema.prefault({}),
 });
 
 export type MarketDef = z.infer<typeof MarketDefSchema>;

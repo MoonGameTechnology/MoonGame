@@ -372,8 +372,10 @@ try {
           window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`),
         );
       });
+      const readyProbe = devPage.waitForResponse((response) => response.url() === `${base}/ready`);
       await devPage.goto(`${base}/dev`);
       await waitForApp(devPage);
+      assert.deepEqual(await (await readyProbe).json(), { ready: true }, 'hosted game checks readiness at startup');
       // `waitForApp` ждёт снятия `app-starting`, а ставит его сам скрипт: не запустись он,
       // ждать было бы нечего. Покров BOOT-1 стоит в разметке, и снимает его только скрипт.
       assert.equal(

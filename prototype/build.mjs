@@ -5,11 +5,13 @@
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
 //     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
+import { startupScreens } from './startupScreens.mjs';
+import { registrationControls, legalDialogs } from './registrationDocuments.mjs';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
@@ -172,12 +174,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
 <title>${entry === 'sector-zero' ? 'Sector Zero' : 'Void Dominion — Sector Command'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
-<section id="startup-error" hidden role="alert" aria-labelledby="startup-title">
-  <h1 id="startup-title" data-i18n="startup.failed.title"></h1>
-  <p data-i18n="startup.failed.body"></p>
-  <code id="startup-code"></code>
-  <button id="startup-retry" type="button" data-i18n="startup.retry"></button>
-</section>
+${startupScreens}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>
@@ -222,6 +219,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
 <div id="missionpanel" role="dialog" data-i18n-aria="hud.missions.title" hidden></div>
+<div id="controlpanel" role="dialog" data-i18n-aria="hud.control.title" hidden></div>
 <!-- slim left rail: only the wired tools (each opens its window). More icons land here as
      features get wired. -->
 <div id="solo-replace" role="dialog" aria-modal="true" aria-labelledby="solo-replace-title">
@@ -263,7 +261,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <!-- steward («Хранитель») window — content rendered by renderSteward() in main.ts -->
 <div id="steward"><div class="twbox"><div class="lw-head"><b data-i18n="win.steward.title"></b><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="stewardbody"></div></div></div>
 <!-- окно боя: открывается тапом по значку боя на карте (battleScreen.ts) -->
-<div id="battlewin"><div class="twbox"><div class="lw-head"><div id="battlewinhead" class="bw-hd"><b data-i18n="battle.win.head"></b></div><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="battlewinbody"></div></div></div>
+<div id="battlewin"><div class="twbox"><div class="lw-head"><div id="battlewinhead" class="bw-hd"><b data-i18n="battle.win.head"></b></div><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="battlewinbody"></div><div id="battlewinsheet" hidden></div></div></div>
 <!-- heroes: the roster/штаб now lives INSIDE the «Производство» screen (Герои pane) -->
 <!-- scientist council picker (setup-time, before the start-point) — rendered by renderSciPick() -->
 <div id="scipick"><div class="twbox"><div class="lw-head"><b data-i18n="win.scipick.title"></b><button class="sp-cancel" type="button" data-i18n="win.scipick.close"></button></div><div id="scipickbody"></div></div></div>
@@ -292,7 +290,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
   <!--dev-only--><span class="sep" id="restart-sep" style="display:none"></span><button id="restart" data-i18n-title="speed.restart" style="display:none">⟳</button><span class="sep"></span><!--/dev-only--><button id="tomenu" class="spd-pc-hide" data-i18n-title="speed.exit">⌂</button>
 </div>
 <div id="cmdbar"></div>
-<div id="troopswin" role="dialog" aria-modal="true" aria-labelledby="troops-title" hidden><div class="troops-box"><header class="troops-head"><div><b id="troops-title" data-i18n="fleet.console.load"></b><span class="troops-fleet"></span></div><button type="button" class="btn-x" data-cmd="tcancel" data-i18n-aria="card.close">×</button></header><div class="troops-content"></div></div></div>
+<div id="troopswin" role="dialog" aria-modal="true" aria-labelledby="troops-title" hidden><div class="troops-box"><header class="troops-head"><div><b id="troops-title" data-i18n="fleet.console.load"></b><span class="troops-fleet"></span></div><button type="button" class="btn-x" data-cmd="tcancel" data-i18n-aria="card.close">✕</button></header><div class="troops-content"></div></div></div>
 <div id="codex"></div>
 <div id="codexhub"></div>
 <div id="intro"></div>
@@ -300,7 +298,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <div id="goals"></div>
 <aside id="pirate-intro" hidden>
   <b class="pe-title" data-i18n="pve.pirates.title"></b>
-  <button type="button" id="pirate-close" class="pe-close btn-x" data-i18n-aria="pve.pirates.hide">×</button>
+  <button type="button" id="pirate-close" class="pe-close btn-x" data-i18n-aria="pve.pirates.hide">✕</button>
   <p id="pirate-copy" class="pe-copy" aria-live="polite"></p>
   <button type="button" id="pirate-action" class="pe-action"></button>
 </aside>
@@ -333,6 +331,10 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <!-- Список «◇ Авиация» (aviationPanel.ts): ПК — панель справа, телефон — лист и плавающая кнопка -->
 <div id="aviapanel" role="dialog" data-i18n-aria="avia.title"></div>
 <button id="avia-fab" type="button" hidden></button>
+<!-- Колонка быстрого доступа ПК и возврат к выделению на телефоне (quickDock.ts) -->
+<nav id="qdock" hidden></nav>
+<div id="qd-spies" role="dialog" data-i18n-aria="spy.win.title"></div>
+<button id="pick-back" type="button" hidden></button>
 <div id="tgted"></div>
 <div id="objtip"></div>
 <div id="splitdlg"></div>
@@ -402,7 +404,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
               ${passwordToggle('crpass2')}
             </div>
           </div>
-        </form>
+          ${registrationControls}</form>
         <div class="crow">
           <button id="crgo" class="cbtn btn-main" type="button" data-i18n="welcome.register.go"></button>
         </div>
@@ -504,13 +506,13 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
     <!-- /DEV TEST MODE -->
     <div class="cfoot">
       <a id="cl-imprint" data-i18n="welcome.imprint"></a>
-      <a id="cl-terms" data-i18n="welcome.terms"></a>
+      <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>
       <a id="cl-support" data-i18n="welcome.support"></a>
     </div>
   </div>
 </div>
-<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
+${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
      A GLOBAL fixed banner so it is seen from ANY screen — welcome, hub, or mid-match:
      the returning-player path lands in the hub and never visits #connect, which is
      where this used to live (and why players never saw their updates). -->
@@ -692,6 +694,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
         <button class="hub-tile" data-more="Поддержка" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
         <button class="hub-tile" data-more="Уведомления" type="button"><span class="ht-ic">◔</span><span data-i18n="hub.tile.notifications"></span></button>
         <button class="hub-tile" data-more="Чат" type="button"><span class="ht-ic">▭</span><span data-i18n="hub.tile.chat"></span></button>
+        <a class="hub-tile" href="#legal-terms" data-i18n="welcome.terms"></a><a class="hub-tile" href="#legal-rules" data-i18n="welcome.community-rules"></a>
         <a class="hub-tile" id="hub-privacy" data-i18n="welcome.privacy"></a>
         <button class="hub-tile wide" id="hub-logout" type="button"><span class="ht-ic">↩</span><span data-i18n="hub.tile.logout"></span></button>
       </div>
@@ -747,7 +750,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
         <p class="smaphint shint" id="setuphint" data-i18n="setup.map-hint"></p>
-        <div class="sspeedsec solo-only">
+        <div class="sspeedsec solo-only" data-i18n-title="setup.speed.hint">
           <div class="sspeedlabel" data-i18n="setup.speed.label"></div>
           <p class="sspeedhint" data-i18n="setup.speed.hint"></p>
           <div id="setupspeed" class="sspeed">
@@ -881,8 +884,8 @@ writeFileSync('prototype/dist/void-dominion-player.html', playerHtml);
 const rustoreJs = (await build({ ...bundleOptions(true), plugins: [{
   name: 'rustore-without-campaign',
   setup(b) {
-    b.onResolve({ filter: /\/sectorZeroShell$/ }, () => ({ path: new URL('./src/rustoreSectorShell.ts', import.meta.url).pathname }));
-    b.onResolve({ filter: /\/comicArt$/ }, () => ({ path: new URL('./src/rustoreComicArt.ts', import.meta.url).pathname }));
+    b.onResolve({ filter: /\/sectorZeroShell$/ }, () => ({ path: resolve('prototype/src/rustoreSectorShell.ts') }));
+    b.onResolve({ filter: /\/comicArt$/ }, () => ({ path: resolve('prototype/src/rustoreComicArt.ts') }));
   },
 }] })).outputFiles[0].text;
 const rustoreHtml = stripDevMarkup(page(rustoreJs)).replace(/<!--campaign-only-->[\s\S]*?<!--\/campaign-only-->/g, '');

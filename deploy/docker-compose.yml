@@ -112,6 +112,7 @@ services:
       # PTM-0.2: salt of the analytics pseudonym in the match journal (≥32 chars). Unset ⇒
       # the journal carries no `actor`, so players can't be linked across matches and days.
       ANALYTICS_SALT: ${ANALYTICS_SALT:-}
+      PUBLIC_RELEASE: ${PUBLIC_RELEASE:-0}
       ACCOUNT_DELETION_ENABLED: ${ACCOUNT_DELETION_ENABLED:-0}
       # Push-уведомления игрокам (UIX-4.3/4.4): пара ключей VAPID и контакт отправителя
       # (`mailto:` или `https:`). Все три пусты ⇒ push выключен целиком: нет ни `/sw.js`, ни

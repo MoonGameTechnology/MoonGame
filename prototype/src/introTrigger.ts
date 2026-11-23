@@ -20,13 +20,16 @@
  *    убрать сообщение; там, где оно правда, оно осталось.
  */
 
+import { woundedAfterGroundBattle, type WoundedWorld } from '../../decisions/woundedAfterBattle';
+
 /** Ключ обучающей вставки. */
-export type IntroKey = 'asyncDelay' | 'retreat';
+export type IntroKey = 'asyncDelay' | 'retreat' | 'patrol' | 'hospital';
 
 /** Какой приказ какую вставку объясняет (правило 3). */
 const BY_ACTION: Record<string, IntroKey> = {
   'fleet.move': 'asyncDelay',
   'fleet.retreat': 'retreat',
+  'shuttle.patrol': 'patrol',
 };
 
 /** Вставки, правдивые только в сетевой партии (правило 4). */
@@ -41,4 +44,19 @@ export function introFor(actionType: string, tourActive: boolean, net: boolean):
   if (tourActive) return null;
   const key = BY_ACTION[actionType] ?? null;
   return key && NET_ONLY.has(key) && !net ? null : key;
+}
+
+/**
+ * Вставка, которую поднимает ПАКЕТ СОБЫТИЙ мира, а не приказ: госпиталь — в миг, когда у
+ * игрока впервые появился раненый наземный отряд (`decisions/woundedAfterBattle.ts`). Тур
+ * молчит так же (правило 2): урок кончается штурмом, и вставка дождётся настоящей партии.
+ */
+export function introForEvents(
+  events: readonly { readonly type: string; readonly payload: unknown }[],
+  state: WoundedWorld,
+  me: string,
+  tourActive: boolean,
+): IntroKey | null {
+  if (tourActive) return null;
+  return woundedAfterGroundBattle(events, state, me) ? 'hospital' : null;
 }

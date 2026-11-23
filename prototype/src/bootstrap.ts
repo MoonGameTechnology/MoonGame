@@ -9,7 +9,7 @@ import {
   suggestLocale,
 } from '../../localization/runtime';
 import { platformLocale } from '../../decisions/platformLocale';
-import { currentBuild } from './updater';
+import { currentBuild, isRuStoreBuild } from './updater';
 import {
   createPlatform,
   getPlatform,
@@ -28,6 +28,8 @@ import { appLoadedProps } from '../../decisions/sessionAnalytics';
 import { anyToken } from '../../decisions/sessionStore';
 import { DEV_NOTICE_KEY, devNoticeAckValue, needsDevNotice } from '../../decisions/devNotice';
 import { readRaw, writeRaw } from './prefs';
+import { showStartupSplash } from './startupSplash';
+import { waitForStartupServer } from './startupServer';
 
 /** Сборка игрока (esbuild define). Дев-сборке нужна симуляция рекламы и покупок. */
 declare const __PLAYER_BUILD__: boolean;
@@ -58,6 +60,8 @@ document.body.classList.add('app-starting');
 document.addEventListener('submit', (e) => e.preventDefault());
 if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
 
+let splashFinished = Promise.resolve();
+
 /**
  * BOOT-1 — первый кадр сразу в новом виде (заказ владельца: «убрать вспышку старого
  * интерфейса при заходе на сайт»).
@@ -75,7 +79,7 @@ function revealBoot(): void {
   document.body.classList.toggle('holo-available', holo);
   document.body.classList.toggle('holo-ui', holo);
   document.body.classList.remove('app-booting');
-  offerDevNotice();
+  splashFinished = showStartupSplash();
 }
 
 /**
@@ -145,7 +149,7 @@ function loaderReady(): Promise<YaGamesGlobal | undefined> {
  * сервис. Сток живёт до импорта игры, поэтому событие `session_started` уже доедет.
  */
 function telemetrySink(): ReturnType<typeof createBrowserTelemetrySink> | undefined {
-  if (__SECTOR_ZERO_ONLY__) return undefined;
+  if (__SECTOR_ZERO_ONLY__ || isRuStoreBuild()) return undefined;
   const sha = currentBuild()?.sha ?? '';
   const sink = createBrowserTelemetrySink({
     target: () => {
@@ -204,6 +208,7 @@ window.addEventListener('pagehide', () => {
 loaderReady()
   .then((yaGames) =>
     createPlatform({
+      analyticsEnabled: !isRuStoreBuild(),
       ...(telemetry ? { sink: (event, props) => telemetry.emit(event, props) } : {}),
       simulate: !__PLAYER_BUILD__,
       yaGames,
@@ -228,15 +233,18 @@ loaderReady()
   .then(() =>
     Promise.all([
       __SECTOR_ZERO_ONLY__ ? loadActiveLocale().then(revealBoot) : undefined,
+      __SECTOR_ZERO_ONLY__ ? undefined : waitForStartupServer(),
       // Удалённый конфиг баланса (`YAG-6.3`) — тоже ДО импорта игры: каталог собирается
       // один раз при импорте. Промис не отклоняется: нет флагов — числа поставки.
       getPlatform().config.flags().then(setRemoteFlags),
     ]),
   )
   .then(() => import('./main'))
+  .then(() => splashFinished)
   .then(
     () => {
       document.body.classList.remove('app-starting');
+      offerDevNotice();
       // PTM-1.2: игра загрузилась и отвечает — сколько это заняло и у кого.
       getPlatform().analytics.emit(
         'app_loaded',
@@ -263,6 +271,7 @@ loaderReady()
       // быть виден, покров его не прячет.
       document.body.classList.remove('app-booting');
       document.body.classList.add('app-startup-failed');
+      (document.getElementById('startup-splash') as HTMLDialogElement | null)?.close?.();
       // Модальное окно «в разработке» лежит в верхнем слое и делает фон инертным —
       // экран ошибки и его «Повторить» под ним были бы недоступны.
       (document.getElementById('dev-notice') as HTMLDialogElement | null)?.close?.();

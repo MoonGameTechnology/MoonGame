@@ -1,3 +1,4 @@
+import { createRegisteredUser, registrationReceipt } from './registrationTerms';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { SessionClaim, SessionTokenResult } from './auth';
@@ -235,12 +236,14 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms']);
     const email = parseRecoveryEmail((request.body as { email?: unknown } | null)?.email);
     if (!creds || email === null) {
       void reply.code(400);
       return { error: 'E_BAD_CREDENTIALS' as const };
     }
+    const receipt = registrationReceipt((request.body as { acceptedTerms?: unknown }).acceptedTerms, now());
+    if (receipt === false) return reply.code(400).send({ error: 'E_TERMS_VERSION' });
     // Login→register is also the wrong-password path for an existing account.
     // Preserve that verdict before applying rules intended only for a new identity.
     if (await deps.users.findUser(creds.login)) {
@@ -249,12 +252,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
     if (blockedPublicName(creds.login) || reservedStaffName(creds.login)) return reply.code(400).send({ error: 'E_NICKNAME_BLOCKED' });
     if (passwordIssue(creds.password)) return reply.code(400).send({ error: 'E_PASSWORD_POLICY' });
     const passHash = await hashPassword(creds.password, deps.scryptParams);
-    let created = await deps.users.createUser(creds.login, passHash, email);
-    // Recovery is optional. Do not expose whether a private address belongs to an
-    // existing account, and never reassign it: create the new account without it.
-    // Both paths return the same public account/token shape; the form explains this.
-    if (!created.ok && created.code === 'E_EMAIL_TAKEN')
-      created = await deps.users.createUser(creds.login, passHash);
+    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt);
     if (!created.ok) {
       void reply.code(409);
       return { error: created.code }; // E_LOGIN_TAKEN | E_EMAIL_TAKEN

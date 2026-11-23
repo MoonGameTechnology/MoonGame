@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from './registrationTerms';
 import { createPinnedStores } from './rulesets/persistence';
 import { matchCreationAccess } from './matchCreationAccess';
 import { CorpMaterials } from './corpMaterials';
@@ -28,8 +29,10 @@ import { salvageFromEvents } from './dropRoller';
 import { MetaEconomy } from './metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from './metaEconomyCatalog';
 import { registerMetaEconomyApi } from './metaEconomyApi';
+import { registerMatchSpeedupApi } from './matchSpeedup';
+import { MatchSovereignLedger } from './matchSovereigns';
 import { createMetaRewardDelivery } from './metaEconomyDelivery';
-import { commerceOffers } from './commerceCatalog';
+import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal';
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
@@ -608,7 +611,7 @@ const server = createMultiplayerServer({
   seatLock: SEAT_LOCK, // REL-5: nick+ticket identity; `?player=` alone is refused when on
   httpRoutes: (app) => {
     app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({
-      enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
+      ...publicRegistrationTerms(), enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
     }));
     // The open-matches feed is PUBLIC and read-only — browsing joinable matches precedes
     // login and works with or without auth. Joining still needs a session (SE-1.x).
@@ -707,10 +710,9 @@ const server = createMultiplayerServer({
             onChanged: refreshAccountArsenal,
             corpOf: (accountId) => stores.corpStore.membershipOf(accountId),
           });
-          scope.get('/commerce/offers', async (_request, reply) => {
-            reply.header('cache-control', 'no-store');
-            return { offers: commerceOffers() };
-          });
+          // TEC-3.1: a queue speed-up paid in ◆ — debited under a receipt, refunded on refusal.
+          registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry });
+          registerCommerceOffersRoute(scope);
             registerProfileApi(scope, {
               corporations: stores.corpStore,
               profiles: stores.profileStore,

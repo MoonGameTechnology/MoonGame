@@ -18,7 +18,7 @@ body.holo-ui{
   font-size:14px;
 }
 /* The bevel belongs to each window. The map's much larger rim is drawn in world coordinates. */
-body.holo-ui :is(#top,#side,#cmdbar,#holo-selection-window,#speedbar,#railtools,#chatwin,.twbox,.lwbox,.cnbox,.mkbox,
+body.holo-ui :is(#top,#side,#cmdbar,#holo-selection-window,#speedbar,#railtools,#qdock,#chatwin,.twbox,.lwbox,.cnbox,.mkbox,
   .dpbox,.pcbox,.setbox,.cxbox,.chbox,.rc-box,.rcbox,.sbox,.corpbox,.ep-box,.inbox){
   background:linear-gradient(155deg,var(--glass-sheen),transparent 42%),var(--glass);
   border:1px solid rgba(124,212,230,.46);border-radius:10px;clip-path:none;
@@ -138,7 +138,7 @@ body.holo-ui #devline{top:calc(var(--tbh) + 31px);left:auto;right:18px;width:aut
 body.holo-ui #devline .dl-donate{pointer-events:auto;}
 /* Задачи забега — кнопка панели задач (заказ владельца 2026-09-24): нажимается и на ПК. */
 body.holo-ui #devline .dl-missions{pointer-events:auto;}
-body.holo-ui #missionpanel{top:calc(var(--tbh) + 64px);}
+body.holo-ui :is(#missionpanel,#controlpanel){top:calc(var(--tbh) + 64px);}
 /* YAG-6.2: пауза забега на ПК — строка статуса глуха к нажатиям, кнопка паузы — нет. */
 body.holo-ui #fps{top:calc(var(--tbh) + 70px);right:18px;font-size:var(--fs-caption);}
 body.holo-ui #toasts{top:calc(var(--tbh) + 76px);max-width:min(560px,calc(var(--vpw) * .7));}
@@ -213,7 +213,9 @@ body.holo-ui #market .mkbox,body.holo-ui #logwin .lwbox,body.holo-ui #diplo .dpb
   width:min(740px,calc(var(--vpw) * .72));max-height:calc(var(--vph) - var(--tbh) - 176px);
 }
 /* TT-5: дерево технологий шире и выше прочих окон — ветка видна целиком. */
-body.holo-ui #tech .twbox{width:min(980px,calc(var(--vpw) * .9));height:calc(var(--vph) - var(--tbh) - 150px);max-height:none;}
+body.holo-ui #tech .twbox{width:min(980px,calc(var(--vpw) * .9));height:calc(var(--vph) - var(--tbh) - 100px);max-height:none;}
+/* Три ряда ветки помещаются и на 1366×768: окно до низа экрана, без лишнего отступа под деревом. */
+body.holo-ui #tech .tt-tree{padding-bottom:8px;}
 body.holo-ui #constructor .cnbox{width:min(960px,calc(var(--vpw) * .78));max-height:calc(var(--vph) - var(--tbh) - 176px);}
 body.holo-ui :is(.lw-head,.cn-head,.mk-head){min-height:48px;padding:12px 16px;background:rgba(14,40,54,.25);}
 body.holo-ui :is(.lw-head,.cn-head,.mk-head) b{font-size:14px;}
@@ -269,7 +271,7 @@ body.holo-ui #connect .mfmenu{max-height:calc(var(--vph) * .38);}
    и союзник забега, профиль, выбор места, заставка загрузки карты и список языков. Чат
    остаётся в масштабе 1: его перетаскивание и размер считает `chatWindow.ts` в экранных px. */
 @media (min-width:900px) and (hover:hover) and (pointer:fine){
-  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,
+  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#controlpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,#qd-spies,
     #trader,#ally,#profile,#seatpick,#maploading,.locmenu,#key-memo){zoom:var(--pcz);}
   /* Окна, чей размер задаёт PC-блок `styles/08-pc.css` в vw/vh, — те же доли видимого окна. */
   body.holo-ui #scipick .twbox{width:calc(var(--vpw) * .534);max-height:calc(var(--vph) * .585);}

@@ -1,10 +1,18 @@
 import { hoursToMs } from '../action/types';
 import type { HandlerContext } from '../kernel/module';
-import type { GameState, PlanetId, PlayerId, Spy, SpyOp } from '../state/gameState';
+import type { GameState, PlanetId, PlayerId, Spy, SpyOp, SpyWayPoint } from '../state/gameState';
 import { coalitionOf } from '../state/coalition';
 import { getStance } from '../state/diplomacy';
-import { spyHome, spyJourneyMs, spyPath, spyRoster, BASE_SPY_AGENTS } from '../state/spyTravel';
-import { noteScouted } from '../state/spyKnowledge';
+import {
+  spyHome,
+  spyJourneyMs,
+  spyPath,
+  spyRoster,
+  spyWay,
+  BASE_SPY_AGENTS,
+} from '../state/spyTravel';
+import { identifiedNodes } from '../state/visibility';
+import { noteScouted, spyStands } from '../state/spyKnowledge';
 
 /**
  * The life of a named spy (SPY-23, owner's resolution 2026-11-10) — the espionage module's
@@ -85,12 +93,15 @@ export function nextMission(state: GameState, playerId: PlayerId): number {
 
 /** Forget what a spy was doing: the journey, the deed, the post. */
 function clearOrder(spy: Spy): void {
+  delete spy.fleetId;
+  delete spy.disembark;
   delete spy.from;
   delete spy.departedAt;
   delete spy.arrivesAt;
   delete spy.op;
   delete spy.posted;
   delete spy.postedAt;
+  delete spy.way;
 }
 
 /** How long `spy` of `owner` flies `from` → `to` (ms), through the `espionage.speed` pipeline
@@ -102,7 +113,7 @@ export function journeyMs(
   from: PlanetId,
   to: PlanetId,
 ): number | null {
-  const path = spyPath(h.state, owner, from, to);
+  const path = spyPath(h.state, owner, from, to, identifiedNodes(h.state, owner, h.ctx.data));
   if (!path) return null;
   const factor = finiteOr(
     h.hook<number>('espionage.speed', 1, { playerId: owner, spyId: spy.id }),
@@ -114,7 +125,8 @@ export function journeyMs(
 /**
  * Put `spy` on the way to `to` (`kind` — out on an order, or home), `ms` from now. A journey
  * of no length ends at once — `arrive` runs before this returns — so a spy that already
- * stands where it is sent starts there without a scheduled step.
+ * stands where it is sent starts there without a scheduled step. The way it flies is fixed
+ * now (`Spy.way`), `lead` first — the lanes a spy turning back retraces.
  */
 export function setOff(
   h: HandlerContext,
@@ -125,6 +137,7 @@ export function setOff(
   kind: 'travel' | 'return',
   ms: number,
   arrive: (h: HandlerContext, owner: PlayerId, spy: Spy) => void,
+  lead?: readonly SpyWayPoint[],
 ): void {
   const now = h.ctx.now;
   spy.state = kind;
@@ -132,6 +145,13 @@ export function setOff(
   spy.location = to;
   spy.departedAt = now;
   spy.arrivesAt = now + ms;
+  spy.way = spyWay(h.state, owner, from, to, now, spy.arrivesAt, lead, identifiedNodes(h.state, owner, h.ctx.data));
+  for (const point of spy.way.slice(1, -1)) {
+    if (point.t === now) noteScouted(h.state, owner, point.at, now);
+    else if (point.t > now) h.schedule(point.t, 'espionage.timer.waypoint', {
+      owner, spy: owner, spyId: spy.id, mission: spy.mission, world: point.at,
+    });
+  }
   if (ms <= 0) {
     arrive(h, owner, spy);
     return;
@@ -144,8 +164,8 @@ export function setOff(
 }
 
 /** Send `spy` home to the capital from `from` (plus `extraMs` already owed on the way back —
- *  a spy called off mid-journey first turns back). No capital, or no way to it → it lies
- *  low where it is (`hidden`) until there is one. */
+ *  a spy called off mid-journey first turns back, retracing `lead`). No capital, or no way to
+ *  it → it lies low where it is (`hidden`) until there is one. */
 export function goHome(
   h: HandlerContext,
   owner: PlayerId,
@@ -153,7 +173,10 @@ export function goHome(
   arrive: (h: HandlerContext, owner: PlayerId, spy: Spy) => void,
   from: PlanetId = spy.location,
   extraMs = 0,
+  lead?: readonly SpyWayPoint[],
 ): void {
+  if (spyStands(spy)) noteScouted(h.state, owner, spy.location, h.ctx.now);
+  spy.state = 'return';
   clearOrder(spy);
   spy.mission = nextMission(h.state, owner);
   const home = spyHome(h.state, owner);
@@ -163,7 +186,7 @@ export function goHome(
     spy.location = from;
     return;
   }
-  setOff(h, owner, spy, from, home, 'return', ms + extraMs, arrive);
+  setOff(h, owner, spy, from, home, 'return', ms + extraMs, arrive, lead);
 }
 
 /** A spy at the end of its way home: in the capital it rests (→ `true`); the capital moved
@@ -188,6 +211,7 @@ export function reachHome(
 export function loseSpy(h: HandlerContext, owner: PlayerId, spy: Spy): void {
   const list = h.state.spies?.[owner];
   if (!list) return;
+  if (spyStands(spy)) noteScouted(h.state, owner, spy.location, h.ctx.now);
   if (!ownSlot(spy)) {
     h.state.spies![owner] = list.filter((s) => s !== spy);
     return;
@@ -274,7 +298,7 @@ export function isFree(spy: Spy): boolean {
 /** Is `spy` busy on `planetId` — on its way there, waiting there or working there. */
 export function onWorld(spy: Spy, planetId: PlanetId): boolean {
   return (
-    spy.location === planetId &&
+    spy.fleetId === undefined && spy.location === planetId &&
     (spy.state === 'travel' || spy.state === 'wait' || spy.state === 'work')
   );
 }

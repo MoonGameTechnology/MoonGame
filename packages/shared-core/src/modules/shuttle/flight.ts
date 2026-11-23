@@ -50,6 +50,7 @@ import {
 } from '../../util/combat';
 import { basePosition } from '../../state/strikePosition';
 import { distance } from '../../state/route';
+import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { hasMapShare } from '../../state/diplomacy';
 import { isCapturable } from '../../state/sectorKind';
@@ -382,11 +383,14 @@ function nearestBase(
   }
   let best: StrikeBase | null = null;
   let bestDist = Infinity;
+  const sky = closedSky(h.state, h.ctx.data);
   for (const c of candidates) {
     if (!c.at) continue;
     const d = distance(from, c.at);
     // Строго ближе: при равной дистанции остаётся тот, кто раньше в обходе.
     if (d > reach || d >= bestDist) continue;
+    // Перелёт и без приказа не идёт над звездой и её кольцом (`closedSky.ts`).
+    if (crossesClosedSky(sky, from, c.at)) continue;
     const spot = landingSpot(h, strike.owner, c.ref, strike.id);
     if (!spot || spot.room < need) continue;
     best = c.ref;
@@ -465,6 +469,18 @@ export function divert(
     });
     return;
   }
+  landElsewhere(h, strike, from, failed, dest);
+}
+
+/** Сесть не дома, а на `dest` — громко (`shuttle.diverted`): общий хвост `divert` и
+ *  возврата в обход закрытого неба (`turnHome`). */
+function landElsewhere(
+  h: HandlerContext,
+  strike: ShuttleStrike,
+  from: { x: number; y: number },
+  failed: StrikeBase,
+  dest: StrikeBase,
+): void {
   h.emit('shuttle.diverted', {
     strikeId: strike.id,
     owner: strike.owner,
@@ -478,6 +494,7 @@ export function divert(
   // был он, кончился: поле `patrol` есть только у вылета с целью-точкой.
   strike.target = { kind: 'base' };
   delete strike.patrol;
+  delete strike.rejoin;
   flyTo(h, strike, dest, from);
 }
 
@@ -486,11 +503,23 @@ export function divert(
  * эскадру: удар состоялся, погоня сорвалась, цель исчезла, патруль кончился. Дома не
  * стало, пока эскадра была в воздухе, — она ищет другую базу сразу, из точки разворота
  * (`divert`), а не летит в пустоту.
+ *
+ * Путь домой — тоже не над закрытым небом (`closedSky.ts`). Приказ проверил его на вылете,
+ * но носитель мог уйти за звезду, а погоня — увести эскадру в обход кольца. Тогда эскадра
+ * садится на ближайшую свою базу, путь к которой открыт (`nearestBase`, громко —
+ * `shuttle.diverted`). Такой базы нет — летит домой как есть: правило неба не повод
+ * терять машины.
  */
 export function turnHome(h: HandlerContext, strike: ShuttleStrike): void {
   const from = strike.at ?? strike.to;
   if (!landingSpot(h, strike.owner, strike.base, strike.id)) {
     return divert(h, strike, from, strike.base);
+  }
+  const home = basePosition(strike.base, h.state, h.ctx.now);
+  if (home && crossesClosedSky(closedSky(h.state, h.ctx.data), from, home)) {
+    const need = Math.max(1, stacksSize(strike.units, h.ctx.data));
+    const open = nearestBase(h, strike, from, need);
+    if (open) return landElsewhere(h, strike, from, strike.base, open);
   }
   flyTo(h, strike, strike.base, from);
 }
@@ -550,8 +579,8 @@ export function flightTime(
 
 /** То же время полёта без броска: `null` — эскадре нечем лететь. Нужно удержанию патруля
  *  (SHU-6.6), которое поднимает эскадру из события и обязано снять удержание, а не
- *  уронить событие. */
-function flightMs(
+ *  уронить событие, и броску патруля на цель (SHU-6.18) — тоже из события. */
+export function flightMs(
   h: HandlerContext,
   squad: Flyer,
   from: { x: number; y: number },
@@ -677,14 +706,14 @@ export function clearMine(
 }
 
 /**
- * УДАР ВЫЛЕТА ПО ФЛОТУ — урон, гибель цели и её ответка. Один на удар по прибытии и на
- * тик патруля (SHU-6.2): `share` — доля обычного удара (у удара 1, у тика ¼), и ответка
- * берётся той же долей. Две копии этих строк разъехались бы на первой правке урона.
+ * УДАР ВЫЛЕТА ПО ФЛОТУ — урон, гибель цели и её ответка. Один на удар приказом и на бросок
+ * патруля (SHU-6.18): оба долетают до цели и бьют полным ударом. Две копии этих строк
+ * разъехались бы на первой правке урона.
  */
-export function strikeFleet(h: HandlerContext, strike: ShuttleStrike, target: Fleet, share: number): void {
-  const power = strikePower(strike, h.ctx.data, 'fleet') * share;
+export function strikeFleet(h: HandlerContext, strike: ShuttleStrike, target: Fleet): void {
+  const power = strikePower(strike, h.ctx.data, 'fleet');
   // Ракета — воздушная цель (SM-3.7d): её бьёт `shuttleDamage`, ответки нет.
-  if (isMissileFleet(target, h.ctx.data)) return hitMissile(h, strike, target, strikeAirPower(strike, h.ctx.data) * share);
+  if (isMissileFleet(target, h.ctx.data)) return hitMissile(h, strike, target, strikeAirPower(strike, h.ctx.data));
   // Мину узнаём ДО удара: у добитого отряда не остаётся юнитов, по которым её узнать.
   const mine = isMineFleet(target, h.ctx.data);
   if (power > 0) {
@@ -721,7 +750,7 @@ export function strikeFleet(h: HandlerContext, strike: ShuttleStrike, target: Fl
     if (mine) clearMine(h, strike.owner, target.id, 'shuttle.mineCleared');
     else removeIfWiped(h, target.id);
   }
-  repelStrike(h, strike, returnFireAgainstFleet(target, h.ctx.data) * share, {
+  repelStrike(h, strike, returnFireAgainstFleet(target, h.ctx.data), {
     kind: 'fleet',
     id: target.id,
     owner: target.owner,
@@ -757,13 +786,16 @@ type PatrolRoute = {
  * приказ, на удержание (SHU-6.6) и на новую точку в воздухе (SHU-6.13): своя копия у
  * удержания разъехалась бы с приказом, и эскадра вставала бы сама туда, куда игрок её не
  * пустил бы. `from` — позиция базы: радиус меряется от неё, а не от эскадры. `to` —
- * `null`, если точки в приказе нет.
+ * `null`, если точки в приказе нет. `via` — откуда эскадра полетит на самом деле, если не
+ * с базы (из воздуха, SHU-6.13): над закрытым небом не ложится ни этот путь, ни путь
+ * домой.
  */
 export function patrolCheck(
   h: HandlerContext,
   from: { x: number; y: number } | null,
   squad: Flyer,
   to: { x: number; y: number } | null,
+  via?: { x: number; y: number },
 ): PatrolRoute | string {
   // Время и круг — по слабому звену; ноль хоть у одной машины — патрулировать нечем
   // (десантный челнок этих чисел не имеет).
@@ -776,19 +808,29 @@ export function patrolCheck(
   const range = squadronReach(squad, h.ctx.data);
   if (range <= 0) return 'E_NO_RANGE';
   if (distance(from, to) > range) return 'E_OUT_OF_RANGE';
+  // Над звездой, чёрной дырой и их кольцом патруль не встаёт и не пролетает (`closedSky.ts`):
+  // ни в точке, ни по пути домой, ни по пути туда из воздуха.
+  const sky = closedSky(h.state, h.ctx.data);
+  if (
+    crossesClosedSky(sky, to, to) ||
+    crossesClosedSky(sky, from, to) ||
+    (via !== undefined && crossesClosedSky(sky, via, to))
+  )
+    return 'E_SKY_CLOSED';
   const flight = flightMs(h, squad, from, to);
   if (flight === null) return 'E_NO_SPEED';
   return { plan, from, to, flight };
 }
 
-/** Поднять патруль — один взлёт на приказ и на удержание (SHU-6.6). */
+/** Поднять патруль — один взлёт на приказ и на удержание (SHU-6.6). `radar` — правило
+ *  целей (SHU-6.18): бросаться и на метку радара, а не только на опознанную цель. */
 export function takeOffPatrol(
   h: HandlerContext,
   owner: string,
   base: BaseView,
   ready: Ready,
   route: PatrolRoute,
-  hold: boolean,
+  rule: { hold: boolean; radar: boolean },
 ): void {
   const strike = launchFlight(h, owner, base, ready, {
     target: { kind: 'point' },
@@ -797,7 +839,11 @@ export function takeOffPatrol(
     // Путь к неподвижной точке идёт от места взлёта: с идущего носителя начало
     // отрезка иначе ехало бы вместе с ним (`ShuttleStrike.at`).
     at: { ...route.from },
-    patrol: hold ? { ...route.plan, hold: true } : route.plan,
+    patrol: {
+      ...route.plan,
+      ...(rule.hold ? { hold: true as const } : {}),
+      ...(rule.radar ? { radar: true as const } : {}),
+    },
   });
   scheduleFlight(h, strike, strike.arrivesAt, 'shuttle.arrived');
 }

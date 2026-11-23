@@ -1,6 +1,5 @@
 import type { GameState, PlanetId, PlayerId, Spy } from './gameState';
 import { coalitionOf } from './coalition';
-import { spyPath } from './spyTravel';
 
 /**
  * What a player knows of who holds a world, for spy orders (SPY-24, owner's report
@@ -22,6 +21,12 @@ import { spyPath } from './spyTravel';
  * Pure: the espionage module checks orders with it, a client may grey out its buttons with it.
  */
 
+/** Does `spy` stand on its world now — waiting there or at work: its owner knows who holds
+ *  that world, live (the fog projection shows that owner too, `visibility.ts`). */
+export function spyStands(spy: Spy): boolean {
+  return spy.fleetId === undefined && (spy.state === 'wait' || spy.state === 'work');
+}
+
 /** Whose `viewerId` takes `planetId` to be; `undefined` — the player does not know. */
 export function spyKnownOwner(
   state: Pick<GameState, 'planets' | 'fog' | 'scouted' | 'spies' | 'coalitions'>,
@@ -39,17 +44,16 @@ export function spyKnownOwner(
   )
     return live;
   const standing = (state.spies?.[viewerId] ?? []).some(
-    (s) => s.location === planetId && (s.state === 'wait' || s.state === 'work'),
+    (s) => s.location === planetId && spyStands(s),
   );
   if (standing) return live;
   const found = state.scouted?.[viewerId]?.[planetId];
   if (!found) return undefined;
   const seen = state.fog?.[viewerId]?.[planetId];
-  return { owner: seen && seen.at >= found.at ? seen.owner : found.owner };
+  return { owner: seen && seen.at > found.at ? seen.owner : found.owner };
 }
 
-/** Record that `viewerId`'s spy found `planetId` held by whoever holds it at `now`. Their own
- *  worlds are known anyway and take no record. */
+/** Remember the owner actually observed at this point in time. */
 export function noteScouted(
   state: GameState,
   viewerId: PlayerId,
@@ -57,21 +61,16 @@ export function noteScouted(
   now: number,
 ): void {
   const planet = state.planets[planetId];
-  if (!planet || planet.owner === viewerId) return;
+  if (!planet) return;
   ((state.scouted ??= {})[viewerId] ??= {})[planetId] = { owner: planet.owner, at: now };
-}
-
-/** A spy learns whose every world on its way is, the one it came to included — recon or not
- *  (owner's resolution 2026-11-11). The way is the spy's route as the lanes run now, each
- *  world noted as it is held at the end of the journey (`now`). */
-export function noteJourney(state: GameState, owner: PlayerId, spy: Spy, now: number): void {
-  const route =
-    spy.from === undefined ? [] : (spyPath(state, owner, spy.from, spy.location)?.route ?? []);
-  for (const id of new Set([...route, spy.location])) noteScouted(state, owner, id, now);
 }
 
 /** Nobody can catch a spy on a world held by `target`: unclaimed, or its owner is out of the
  *  game — recon there needs no rolls. */
 export function unguardedBy(state: Pick<GameState, 'players'>, target: PlayerId | null): boolean {
   return target === null || state.players[target]?.status !== 'active';
+}
+
+export function trackingFleet(state: GameState, viewerId: PlayerId, fleetId: string): boolean {
+  return !!state.spies?.[viewerId]?.some(s => s.fleetId === fleetId && s.state === 'work' && s.posted && s.op === 'recon');
 }

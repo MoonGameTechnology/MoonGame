@@ -2,6 +2,7 @@
  * signing key. Never a release candidate. Run from a clean mobile/ checkout with
  * JDK 21, Android SDK, openssl and unzip installed. No release secrets are read. */
 import assert from 'node:assert/strict';
+import { termsEdition } from '../prototype/registrationDocuments.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:https';
@@ -48,7 +49,7 @@ try {
     + 'Проверяется только упаковка документа, его контрольная сумма и инертное отображение. Учение не является юридическим заключением и не подтверждает готовность игры к модерации.\n';
   server = createServer({ key: readFileSync(join(dir, 'tls.key')), cert: readFileSync(env.NODE_EXTRA_CA_CERTS) }, (req, res) => {
     if (req.url === '/privacy.txt') { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end(policy); }
-    else if (req.url === '/auth/status') { res.setHeader('Content-Type', 'application/json'); res.end('{"enabled":true,"accountDeletion":true}'); }
+    else if (req.url === '/auth/status') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ enabled: true, accountDeletion: true, registrationTerms: termsEdition.sha256 })); }
     else { res.statusCode = 404; res.end(); }
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));

@@ -7,6 +7,7 @@ import {
   GUIDE_HERO_START_MODULE,
   GUIDE_HERO_START_MODULES,
   GUIDE_HULL,
+  GUIDE_QUEUE_TECH,
   GUIDE_TARGET,
   GUIDE_TECH,
   GUIDE_TROOP,
@@ -21,6 +22,7 @@ import {
   guideHeroFleet,
   guideHeroModules,
   guideLot,
+  guideQueued,
   guideStrikeFlying,
   guideTroopsAboard,
   guideTroopsHome,
@@ -89,7 +91,12 @@ describe('guided first match: every chapter is playable by real orders', () => {
     // Basics: mine, research, frigate, the free sector.
     s = act(s, 'building.upgrade', { planetId: HOME, building: 'mine' });
     s = act(s, 'technology.research', { technology: GUIDE_TECH });
+    // RQ-1: the follow-up goes into the queue while the frigate is researched; the scenario
+    // paid for it, so the queue starts it on its own without eating the operation's treasury.
+    s = act(s, 'technology.queue', { technology: GUIDE_QUEUE_TECH });
+    expect(guideQueued(s, ME)).toBe(true);
     s = until(s, (x) => !!x.players[ME]!.technologies?.completed.includes(GUIDE_TECH));
+    expect(s.players[ME]!.technologies?.active?.some((r) => r.technology === GUIDE_QUEUE_TECH)).toBe(true);
     s = act(s, 'unit.build', { planetId: HOME, unit: GUIDE_HULL });
     s = until(s, (x) => !!guideFleet(x, ME));
     s = act(s, 'fleet.move', { fleetId: guideFleet(s, ME)!.id, to: GUIDE_TARGET });

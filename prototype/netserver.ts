@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
@@ -12,9 +13,11 @@ import { MemoryDropStore } from '../packages/server/src/store';
 import { MetaEconomy } from '../packages/server/src/metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packages/server/src/metaEconomyCatalog';
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
+import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
+import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
 import { createMetaRewardDelivery } from '../packages/server/src/metaEconomyDelivery';
-import { commerceOffers } from '../packages/server/src/commerceCatalog';
+import { registerCommerceOffersRoute } from '../packages/server/src/commerceCatalog';
 import { registerMetaCommerce } from '../packages/server/src/metaCommerce';
 import { loadAvaMaps, loadDropTables, loadStarterArsenal, MODULE_MANIFEST_VERSION } from '../packages/server/src/scenario';
 import { skipIncompatibleMatch } from '../packages/server/src/matchRules';
@@ -292,8 +295,14 @@ const playerHtmlPath = served
   ? 'prototype/dist/served/player.html'
   : 'prototype/dist/void-dominion-player.html';
 const assets = served ? readAssetDir(servedAssetsDir) : undefined;
-const devHtml = existsSync(devHtmlPath) ? readFileSync(devHtmlPath, 'utf8') : undefined;
-const playerHtml = existsSync(playerHtmlPath) ? readFileSync(playerHtmlPath, 'utf8') : undefined;
+function gameDocument(path: string): string | undefined {
+  // A file export and a game served by this host otherwise have identical HTML.
+  return existsSync(path)
+    ? readFileSync(path, 'utf8').replace('<head>', '<head><meta name="void-game-server" content="same-origin">')
+    : undefined;
+}
+const devHtml = gameDocument(devHtmlPath);
+const playerHtml = gameDocument(playerHtmlPath);
 const indexHtml = playerHtml ?? devHtml;
 // ADM-1: пульт администратора — отдельный артефакт того же `pnpm run prototype`.
 const adminHtmlPath = 'prototype/dist/void-dominion-admin.html';
@@ -1605,7 +1614,7 @@ const server = createMultiplayerServer({
     registerAvaFeed(app, { service: avaService });
     // The client self-configures: accounts mode shows the password field + goes
     // через register/login+join-token; nick mode keeps the old handshake.
-    app.get('/auth/status', async () => ({ enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
+    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
     if (AUTH) {
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
@@ -1700,11 +1709,9 @@ const server = createMultiplayerServer({
       registerCorpMaterialsApi(app, new CorpMaterials({ store: metaEconomyStore, catalog: metaCatalog, corps: corpStore }), identifySession, process.env.CORPORATIONS_MAINTENANCE !== '1');
       registerMetaEconomyApi(app, { economy: metaEconomy, identify: identifySession, onChanged: refreshAccountArsenal,
         corpOf: (accountId) => corpStore.membershipOf(accountId) });
+      registerMatchSpeedupApi(app, { ledger: new MatchSovereignLedger(metaEconomyStore), identify: identifySession, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry });
       registerMetaCommerce(app, metaEconomy, metaEconomyStore);
-      app.get('/commerce/offers', async (_request, reply) => {
-        reply.header('cache-control', 'no-store');
-        return { offers: commerceOffers() };
-      });
+      registerCommerceOffersRoute(app);
       registerMetaMarketApi(app, { market: metaMarket, identify: identifySession,
         onChanged: refreshAccountArsenal,
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,

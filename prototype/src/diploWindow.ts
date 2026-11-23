@@ -50,6 +50,7 @@ import {
   FAVOUR_BASE,
   FAVOUR_EMBARGO,
   FAVOUR_WAR,
+  favourBelow,
   hasMapShare,
   hasMapShareOffer,
   HOUR,
@@ -388,11 +389,14 @@ export function seatBadge(id: string): { icon: string; tag: string } {
  *  past the embargo tick (won't trade on the market) and then the war tick (declares war).
  *  Only shown for AI seats — humans have no favour meter. */
 function favourBarHtml(bot: string): string {
+  // At war the meter has nothing left to warn about, and a full «friendly» bar beside
+  // «War» reads as a contradiction (UI audit 2026-11-20).
+  if (getStance(game.state(), game.me(), bot) === 'war') return '';
   const f = botFavour(game.state(), bot, game.me());
   const pct = clamp(f / FAVOUR_BASE, 0, 1) * 100;
   const embPct = (FAVOUR_EMBARGO / FAVOUR_BASE) * 100;
   const warPct = (FAVOUR_WAR / FAVOUR_BASE) * 100;
-  const tier = f < FAVOUR_WAR ? 'war' : f < FAVOUR_EMBARGO ? 'embargo' : 'ok';
+  const tier = favourBelow(f, FAVOUR_WAR) ? 'war' : favourBelow(f, FAVOUR_EMBARGO) ? 'embargo' : 'ok';
   const label =
     tier === 'war'
       ? t('comms.favour.brink')

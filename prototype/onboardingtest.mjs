@@ -52,6 +52,9 @@ const modes = process.argv.includes('--desktop')
 const opWait = (step) => /^[a-z]+\.(?:[a-z]+-wait|troops-aboard|flight|capture)$/.test(step);
 const shots = new Set([
   'mine-order',
+  'queue-node',
+  'queue-add',
+  'stars',
   'ship-order',
   'course',
   'done',
@@ -173,11 +176,13 @@ try {
         if (pass) await replay();
         else await page.locator('#ob-start').click();
         let last = '';
+        const seen = new Set();
         for (let guard = 0; guard < 160; guard++) {
           await page.locator('#spotlight').waitFor({ state: 'visible' });
           const step = await page.locator('#spotlight').getAttribute('data-step');
           assert.notEqual(step, last, `stuck at ${step}`);
           last = step;
+          seen.add(step);
           console.log(mode, step);
           // The lesson's ×300 rides on the speedbar on PC and on the phone's speed button.
           if (step === 'welcome')
@@ -197,7 +202,7 @@ try {
               await page.waitForTimeout(50);
               if ((await page.locator('#spotlight').getAttribute('data-step')) !== step) break;
             }
-          } else if (['welcome', 'nav', 'score', 'done'].includes(step)) {
+          } else if (['welcome', 'nav', 'stars', 'score', 'done'].includes(step)) {
             await page.locator('.sl-next').click();
             if (step === 'done') break;
           } else {
@@ -257,6 +262,13 @@ try {
         assert.ok(facts.mine >= 2);
         assert.ok(facts.ships >= 1);
         assert.ok(facts.tech.completed.includes('frigate_design'));
+        // The follow-up went into the queue and started on its own; the star was shown.
+        assert.ok(
+          facts.tech.completed.includes('cruiser_design') ||
+            (facts.tech.active ?? []).some((r) => r.technology === 'cruiser_design'),
+          'the queued research started by itself',
+        );
+        for (const id of ['queue-node', 'queue-add', 'stars']) assert.ok(seen.has(id), `no step ${id}`);
         assert.ok(facts.planets.includes('shale'));
         assert.deepEqual(facts.medal, [{ earned: true, claimed: [] }]);
         if (pass === 0) {

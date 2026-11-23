@@ -48,6 +48,20 @@
 | UIX-13.2 | ⏳ | docs | `docs/backlog.md` | Плейтест с секундомером до и после. |
 | CORP-20 | ⏳ | core srv proto | `docs/backlog.md` | Битва четырёх корпораций. |
 | CORP-21 | ⏳ | data | `docs/backlog.md` | Карта для битвы четырёх корпораций. |
+| SPM-0 | ✅ | docs | `docs/backlog.md` | Развилки решены владельцем (2026-11-20). |
+| SPM-1 | ✅ | core proto | `docs/backlog.md` | Шпион на карте. |
+| SPM-1a | ✅ | core | `docs/backlog.md` | Сетевой матч гасил задания против мира, где стоит шпион. |
+| SPM-1b | ✅ | proto | `docs/backlog.md` | Кнопки шпионажа игровые, а не телефонного приложения. |
+| SPM-1c | ✅ | proto | `docs/backlog.md` | Шпион заходил в узел промежуточного мира. |
+| SPM-2 | ⏳ | core | `docs/backlog.md` | Опыт по веткам вместо общего уровня. |
+| SPM-3 | 🔒 | proto | `docs/backlog.md` | Ветки в окне шпионажа. |
+| SPM-4 | 🔒 | core proto | `docs/backlog.md` | Умения 3-го ранга. |
+| SPM-5 | 🔒 | core proto | `docs/backlog.md` | Новые задания 5-го ранга. |
+| SPM-6 | ⏳ | core | `docs/backlog.md` | Боты шпионят. |
+| SPM-7 | 🔒 | core proto | `docs/backlog.md` | Шпион следит за флотом. |
+| SPM-8 | 🔒 | core proto | `docs/backlog.md` | Саботаж флота и охрана своего флота. |
+| SPM-9 | ⏳ | core proto | `docs/backlog.md` | «Остаться на этом слое». |
+| SPM-10 | ✅ | core proto | `docs/backlog.md` | Задания шпионов дороже, сложные берут микроэлектронику. |
 | A1 | ✅ |  | `docs/backlog-archive.md` | Проекция visibleState(state, viewerId, data) — identify (1 прыжок) + |
 | A1m | ✅ |  | `docs/backlog-archive.md` | Память последнего увиденного (вариант B): GameState.fog (per-player |
 | A2 | ✅ |  | `docs/backlog-archive.md` | радар-постройка с 3 уровнями |
@@ -1162,6 +1176,10 @@
 | MSB-7 | ✅ | core | `docs/multiside-combat-roadmap.md` | Зенитки и обстрел при N сторонах |
 | MSB-8 | ✅ | core | `docs/multiside-combat-roadmap.md` | Штурм не стоит, подмога не ждёт |
 | MSB-9 | ✅ | core proto | `docs/multiside-combat-roadmap.md` | Штурм не запирает флот: высадка по таймеру, потом плацдарм |
+| MSB-10 | ✅ | core | `docs/multiside-combat-roadmap.md` | Остаток залпа уходит в живые цели |
+| MSB-11 | ✅ | core | `docs/multiside-combat-roadmap.md` | Одна линия на державу |
+| MSB-12 | ✅ | proto | `docs/multiside-combat-roadmap.md` | Окно боя рядами |
+| MSB-13 | ✅ | core proto | `docs/multiside-combat-roadmap.md` | Линия флотов державы |
 | ONB-0 | ✅ | proto srv | `docs/onboarding-roadmap.md` | Состояние первого запуска + воронка [proto/srv] (proto) |
 | ONB-1 | ✅ | proto | `docs/onboarding-roadmap.md` | Движок гайд-марок (spotlight) ★ |
 | ONB-2 | ✅ | proto | `docs/onboarding-roadmap.md` | Гайдовый первый матч (соло без соперников) |
@@ -1170,6 +1188,8 @@
 | ONB-14 | ✅ | proto | `docs/onboarding-roadmap.md` | Отмеченный мир не прячется под окном |
 | ONB-15 | ✅ | proto | `docs/onboarding-roadmap.md` | Цель первой сессии на каждую главу урока |
 | ONB-16 | ✅ | srv proto data | `docs/onboarding-roadmap.md` | Награды за медали профиля |
+| ONB-17 | ✅ | proto | `docs/onboarding-roadmap.md` | Обучение по текущей игре |
+| ONB-18 | ✅ | proto | `docs/onboarding-roadmap.md` | Новые механики в уроке и вводные к ним |
 | TRN-7 | ✅ | proto | `docs/onboarding-roadmap.md` | Пошаговый полигон Sector Zero |
 | ONB-3 | ✅ | proto | `docs/onboarding-roadmap.md` | Just-in-time интро механик (прогрессивное раскрытие) |
 | ONB-4 | ✅ | proto | `docs/onboarding-roadmap.md` | Help/кодекс-хаб («?» везде) |
@@ -1563,6 +1583,8 @@
 | SHU-6.15 | ✅ | data | `docs/shuttles-roadmap.md` | Авиация медленнее, круг патруля меньше |
 | SHU-6.16 | ✅ | core proto | `docs/shuttles-roadmap.md` | Чужой вылет в полёте: глазами и радаром |
 | SHU-6.17 | ✅ | core data proto | `docs/shuttles-roadmap.md` | Заправка у эскадры вместо запаса вылетов базы |
+| SHU-6.18 | ✅ | core proto | `docs/shuttles-roadmap.md` | Патруль бросается на цель, круг патруля — радар |
+| SHU-6.19 | ✅ | core data proto | `docs/shuttles-roadmap.md` | Закрытое небо над звездой и чёрной дырой |
 | ST-3.1 | ✅ | core | `docs/steward-roadmap.md` | Ядро: доля потерь по прогнозу + трипваер «враг близко» |
 | ST-3.2 | ✅ | srv proto | `docs/steward-roadmap.md` | Драйвер: эвакуация под угрозой (поза defend) |
 | ST-3.3 | ✅ | core srv proto | `docs/steward-roadmap.md` | Поза «Активная оборона» — контрудар при приемлемых потерях |
@@ -1584,6 +1606,19 @@
 | TT-4.1 | 🔶 | data core | `docs/tech-tree-roadmap.md` | Слот учёного + выбор на старте |
 | TT-4.2 | 🔒 | data core | `docs/tech-tree-roadmap.md` | Капстоун: супер-юнит / особое здание (лейт-гейм) |
 | TT-4.3 | ✅ | data core | `docs/tech-tree-roadmap.md` | Учёный «+слот» |
+| TEC-0 | ✅ | docs | `docs/time-economy-roadmap.md` | Модель экономики времени и резолюции владельца |
+| TEC-1 | ✅ | data core | `docs/time-economy-roadmap.md` | Матрица времени: опоры в данных |
+| TEC-2 | ✅ | docs | `docs/time-economy-roadmap.md` | Сверка нынешних цен основной игры в ЭЧ |
+| TEC-3 | ✅ | core | `docs/time-economy-roadmap.md` | Ускорение очередей: правила ядра |
+| TEC-3.1 | ✅ | srv sec | `docs/time-economy-roadmap.md` | Списание ◆ за ускорение на сервере |
+| TEC-3.2 | ✅ | proto | `docs/time-economy-roadmap.md` | Кнопки ускорения и остаток бюджета |
+| TEC-4 | ✅ | core srv proto | `docs/time-economy-roadmap.md` | Ресурсы за ◆ в партии |
+| TEC-5 | ⏳ | srv data | `docs/time-economy-roadmap.md` | Карточки в инвентаре аккаунта |
+| TEC-6 | 🔒 | core proto | `docs/time-economy-roadmap.md` | Применение карточки в партии |
+| TEC-7 | 🔒 | srv proto | `docs/time-economy-roadmap.md` | Дневные задания дают карточки |
+| TEC-8 | 🔒 | srv proto | `docs/time-economy-roadmap.md` | Реклама за карточку ускорения |
+| TEC-9 | 🔒 | srv | `docs/time-economy-roadmap.md` | Заработанные карточки на аукционе |
+| TEC-11 | ⏳ | srv | `docs/time-economy-roadmap.md` | Телеметрия «часы до цели» |
 | VET-1 | ✅ | core | `docs/unit-medals-roadmap.md` | Вклад стека в залп перестаёт выбрасываться |
 | VET-2 | ✅ | core | `docs/unit-medals-roadmap.md` | Счётчики ветерана на стеке |
 | VET-3 | ✅ | core data | `docs/unit-medals-roadmap.md` | Грейды и пороги |

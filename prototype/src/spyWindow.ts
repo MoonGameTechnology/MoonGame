@@ -21,6 +21,7 @@ import {
   identifiedNodes,
   MISSION_HOURS,
   SPY_OP_COST,
+  SPY_OP_MICRO,
   spyKnownOwner,
   spyRoster as spiesOf,
   spyTravelMs,
@@ -28,17 +29,23 @@ import {
   type GameState,
   type IntelGrant,
 } from '../../packages/shared-core/src/index';
+import { boardableFleet } from '../../packages/shared-core/src/state/spyFleet';
 import { cancelSpy, spyOn } from '../../decisions/actions';
+import { typingTarget } from './backGesture';
 import { pushSpyRecord, spyOpGlyph, spyRecordOf, type SpyRecord } from '../../decisions/spyArchive';
-import { spyRoster, type RosterRow, type SpyRecordView, type SpyDoing } from '../../decisions/spyRoster';
+import { spyRoster, type RosterRow, type SpyDoing } from '../../decisions/spyRoster';
 import { SPY_JOURNEY_EVENTS, spyJourneyKey } from '../../decisions/spyJourney';
-import { SPY_TASKS, taskBlock, type SpyTask, type TaskBlock } from '../../decisions/spyTasks';
+import { SPY_TASKS, taskBlock, taskOfKey, type SpyTask, type TaskBlock } from '../../decisions/spyTasks';
 import { oddsPct } from '../../decisions/spyOdds';
 import { espionageShown } from '../../decisions/sectorZeroTools';
+import { spyFlashOf } from '../../decisions/spyMarks';
+import { flashSpy } from './mapSpies';
 import { t } from '../../localization/runtime';
-import { esc, gameStamp } from './format';
+import { curIc, esc, gameStamp } from './format';
 import { liveTimerHtml, patchLiveTimers, type LiveFormats } from './liveTimers';
 import { spyFaceIndexes, spyPortraitSvg } from './spyPortrait';
+import { spyClockSvg, spyShipSvg, spyTaskIconSvg } from '../../packages/client/src/spyTaskIcons';
+import { spyShipOf } from '../../packages/client/src/spyShipShapes';
 import { spyOddsFor } from './worldCard';
 import { ctx } from './game';
 import { data } from './gameData';
@@ -73,12 +80,12 @@ let tileSel: SpyTask | null = null;
 /** Мир, с карточки которого открыто окно (правило 4); `null` — открыто из меню. */
 let target: string | null = null;
 /** Открытый вопрос «Да / Нет». */
-let ask: { kind: 'send'; spy: number; task: SpyTask; planetId: string } | { kind: 'cancel'; spy: number } | null = null;
+let ask: { kind: 'send'; spy: number; task: SpyTask; planetId: string; fleetId?: string } | { kind: 'cancel'; spy: number } | null = null;
 
 // --- данные ------------------------------------------------------------------
 
 /** Шпионы игрока: реестр ядра или стартовая сеть в столице (`spyRoster` ядра, SPY-23). */
-function mySpies(): SpyRecordView[] {
+function mySpies() {
   return spiesOf(game.state(), game.me());
 }
 const spyById = (id: number) => mySpies().find((s) => s.id === id);
@@ -91,9 +98,41 @@ function nameOf(id: number): string {
 }
 const taskName = (task: SpyDoing) => t(`spy.task.${task}.name`);
 const costOf = (task: SpyTask) => (SPY_OP_COST as Readonly<Record<string, number>>)[task] ?? 0;
+/** Микроэлектроника сложного задания сверх кредитов (SPM-10); 0 — не берёт. */
+const microOf = (task: SpyTask) => (SPY_OP_MICRO as Readonly<Record<string, number>>)[task] ?? 0;
+
+function carriers(port: string): string[] {
+  const s = game.state();
+  return Object.keys(s.fleets).filter(id => boardableFleet(s, data, game.me(), port, id)).sort();
+}
+
+function taskDescription(task: SpyTask, spy: number): string {
+  return t(task === 'recon' && spyById(spy)?.fleetId ? 'spy.carrier.observe' : `spy.task.${task}.desc`);
+}
+
+function prepareOrder(task: SpyTask, spy: number, planetId: string): void {
+  const agent = spyById(spy);
+  const fleetId = task === 'relocate'
+    ? (agent?.location === planetId ? carriers(planetId)[0] : undefined)
+    : agent?.fleetId;
+  ask = { kind: 'send', spy, task, planetId, fleetId };
+}
+
+function shownTasks(spy: number): SpyTask[] {
+  return SPY_TASKS.filter(task => blockOf(task, spy, target) !== 'station');
+}
 
 /** Почему задание `task` нельзя дать шпиону `spy` на мире `planetId`. */
 function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock {
+  const agent = spyById(spy);
+  if (!agent || (agent.state !== 'rest' && agent.state !== 'wait')) return 'station';
+  if (agent.state === 'rest' && task !== 'relocate' && task !== 'counter') return 'station';
+  if (agent.fleetId) return task === 'recon' && (!planetId || planetId === agent.location) ? null : 'station';
+  if (task !== 'relocate') {
+    planetId ??= agent.location;
+    if (agent.location !== planetId) return 'station';
+  }
+  if (task === 'relocate' && planetId === agent.location && carriers(planetId).length) return null;
   const s = game.state();
   const me = game.me();
   // SPY-24: the card greys what the core would refuse, so it reads the owner as the player
@@ -115,11 +154,13 @@ function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock
 function statusText(r: RosterRow): string {
   if (r.status === 'travel' && r.task) return t('spy.status.travel', { task: taskName(r.task) });
   if (r.status === 'work' && r.task) return taskName(r.task);
+  if (spyById(r.id)?.disembark) return t('spy.carrier.exit');
   return t(`spy.status.${r.status}`);
 }
 
 function placeText(r: RosterRow): string {
-  const at = esc(game.placeName(r.location));
+  const fleetId = spyById(r.id)?.fleetId;
+  const at = esc(fleetId ? t('spy.carrier.name', { id: fleetId }) : game.placeName(r.location));
   return r.status === 'travel' || r.status === 'return' ? `→ ${at}` : at;
 }
 
@@ -128,6 +169,22 @@ function faceOf(spy: number): number {
   const list = rows();
   return spyFaceIndexes(list.map((r) => r.callsign))[list.findIndex((r) => r.id === spy)] ?? 0;
 }
+
+/** Фото шпиона в скошенной рамке цвета его занятия. */
+const photoHtml = (spy: number): string => `<span class="sp-ph">${spyPortraitSvg(faceOf(spy), spyLevel(xpOf(spy)))}</span>`;
+/** Имя и силуэт корабля шпиона — того же, что летит по карте (`spyShipOf`). */
+const nameHtml = (spy: number): string =>
+  `<span>${esc(nameOf(spy))}</span>${spyShipSvg(spyShipOf(game.me(), spy, spyById(spy)?.gen ?? 0))}`;
+/** Цена задания значками: кредиты и, у сложных заданий, микроэлектроника (SPM-10). */
+function priceHtml(task: SpyTask): string {
+  const cost = costOf(task);
+  const micro = microOf(task);
+  return (
+    `${curIc('credits')}<span>${cost > 0 ? cost : t('spy.task.free')}</span>` +
+    (micro > 0 ? `<span class="sp-me">${curIc('microelectronics')}<span>${micro}</span></span>` : '')
+  );
+}
+const hoursHtml = (label: string): string => `<span class="sp-hrs">${spyClockSvg()}${label}</span>`;
 
 /** Доля пройденного пути или дела, целые проценты; `null` — полосы нет. */
 function progressOf(r: RosterRow): number | null {
@@ -143,20 +200,20 @@ function progressOf(r: RosterRow): number | null {
 function rowHtml(r: RosterRow): string {
   const btn =
     r.action === 'assign'
-      ? `<button class="b btn-main sp-act" data-spy-assign="${r.id}">${t('spy.btn.assign')}</button>`
-      : r.action === 'cancel'
-        ? `<button class="b btn-second sp-act" data-spy-cancel="${r.id}">${t('spy.btn.cancel')}</button>`
+      ? `<button class="b btn-main btn-cut sp-act" data-spy-assign="${r.id}">${spyTaskIconSvg('recon')}${t('spy.btn.assign')}</button>`
+      : r.action === 'cancel' && !spyById(r.id)?.disembark
+        ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${r.id}">${t('spy.btn.cancel')}</button>`
         : '';
   const place = r.status === 'recruit' ? '' : `<span class="sp-place">${placeText(r)}</span>`;
   const pct = progressOf(r);
   return (
     `<div class="sp-row sp-st-${r.status}" data-spy-row="${r.id}">` +
-    spyPortraitSvg(faceOf(r.id), spyLevel(xpOf(r.id))) +
-    `<b class="sp-name">${esc(t(`spy.callsign.${r.callsign}`))}</b>` +
-    `<span class="sp-line"><i class="sp-dot"></i><span class="sp-doing">${esc(statusText(r))}</span>${place}</span>` +
-    (r.until !== null ? `<span class="sp-time">⏳ ${liveTimerHtml(r.until, 'hceil')}</span>` : '') +
+    photoHtml(r.id) +
+    `<b class="sp-name">${nameHtml(r.id)}</b>` +
+    `<span class="sp-line"><span class="sp-doing">${esc(statusText(r))}</span>${place}</span>` +
+    (r.until !== null ? `<span class="sp-time">${spyClockSvg()}${liveTimerHtml(r.until, 'hceil')}</span>` : '') +
     btn +
-    (pct !== null ? `<i class="sp-bar" style="width:${pct}%"></i>` : '') +
+    (pct !== null ? `<span class="sp-track"><i class="sp-bar" style="width:${pct}%"></i></span>` : '') +
     `</div>`
   );
 }
@@ -198,7 +255,7 @@ function rosterHtml(): string {
   const count = list.length ? `<span class="sp-count">${t('spy.win.free', { n: free, m: list.length })}</span>` : '';
   return (
     `<div class="dpbox spbox"><div class="dp-head"><b class="sp-title">${esc(head)}</b>${count}` +
-    `<button class="dp-close btn-x" data-spy-close>✕</button></div>` +
+    `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
     `<div class="dp-list sp-list">` +
     (list.length ? list.map(rowHtml).join('') : `<div class="in-empty">${t('spy.empty')}</div>`) +
     (target ? '' : intelHtml()) +
@@ -208,19 +265,16 @@ function rosterHtml(): string {
 
 /** Разведка и контрразведка тихие; остальные операции ядро считает агрессивными. */
 const isHot = (task: SpyTask): boolean => task !== 'relocate' && task !== 'counter' && task !== 'recon';
-const glyphOf = (task: SpyTask): string => (task === 'relocate' ? '🧭' : spyOpGlyph(task));
 
 function cardHtml(task: SpyTask, spy: number): string {
   const block = blockOf(task, spy, target);
-  const cost = costOf(task);
-  const price = cost > 0 ? t('spy.task.cost', { c: cost }) : t('spy.task.free');
-  const time = task === 'relocate' ? '' : ` · ${t('spy.task.hours', { n: MISSION_HOURS })}`;
+  const time = task === 'relocate' ? '' : hoursHtml(t('fmt.hours', { n: MISSION_HOURS }));
+  const key = `<kbd class="sp-key">${SPY_TASKS.indexOf(task) + 1}</kbd>`;
   return (
     `<button class="sp-card"${isHot(task) ? ' data-hot' : ''} data-spy-task="${task}"${block ? ' disabled' : ''}>` +
-    `<span class="sp-glyph" aria-hidden="true">${glyphOf(task)}</span>` +
-    `<b>${esc(taskName(task))}</b>` +
-    `<span class="sp-desc">${esc(t(`spy.task.${task}.desc`))}</span>` +
-    `<span class="sp-cost">${block ? esc(t(`spy.block.${block}`)) : `${price}${time}`}</span>` +
+    `<span class="sp-top">${spyTaskIconSvg(task)}<b>${esc(taskName(task))}</b></span>` +
+    `<span class="sp-desc">${esc(taskDescription(task, spy))}</span>` +
+    `<span class="sp-cost">${block ? `<span class="sp-why">${esc(t(`spy.block.${block}`))}</span>` : `${priceHtml(task)}${time}`}${key}</span>` +
     `</button>`
   );
 }
@@ -232,34 +286,33 @@ function cardHtml(task: SpyTask, spy: number): string {
  * На ПК плиток не видно (CSS), там карточки с описаниями.
  */
 function tileTask(spy: number): SpyTask {
-  if (tileSel) return tileSel;
-  return (['recon', ...SPY_TASKS] as SpyTask[]).find((task) => !blockOf(task, spy, target)) ?? 'recon';
+  if (tileSel && shownTasks(spy).includes(tileSel)) return tileSel;
+  return (['recon', ...SPY_TASKS] as SpyTask[]).find((task) => !blockOf(task, spy, target)) ?? shownTasks(spy)[0] ?? 'relocate';
 }
 
 function tilesHtml(spy: number): string {
   const sel = tileTask(spy);
-  const tiles = SPY_TASKS.map((task) => {
+  const tiles = shownTasks(spy).map((task) => {
     const cls = `sp-tile${task === sel ? ' sp-on' : ''}${blockOf(task, spy, target) ? ' sp-off' : ''}`;
     return (
       `<button class="${cls}"${isHot(task) ? ' data-hot' : ''} data-spy-sel="${task}" aria-pressed="${task === sel}">` +
-      `<span class="sp-glyph" aria-hidden="true">${glyphOf(task)}</span>` +
+      spyTaskIconSvg(task) +
       `<span class="sp-tn">${esc(t(`spy.task.${task}.short`))}</span>` +
-      `<span class="sp-tp">${t('spy.task.cost', { c: costOf(task) })}</span></button>`
+      `<span class="sp-tp">${curIc('credits')}<span>${costOf(task)}</span></span></button>`
     );
   }).join('');
   const block = blockOf(sel, spy, target);
-  const cost = costOf(sel);
   const chips =
-    `<span class="sp-chip">${cost > 0 ? t('spy.task.cost', { c: cost }) : t('spy.task.free')}</span>` +
-    (sel === 'relocate' ? '' : `<span class="sp-chip">${t('spy.task.hours', { n: MISSION_HOURS })}</span>`);
+    `<span class="sp-chip">${priceHtml(sel)}</span>` +
+    (sel === 'relocate' ? '' : hoursHtml(t('spy.task.hours', { n: MISSION_HOURS })));
   return (
     `<div class="sp-tiles">${tiles}</div>` +
     `<div class="sp-detail"${isHot(sel) ? ' data-hot' : ''}>` +
-    `<div class="sp-dh"><span aria-hidden="true">${glyphOf(sel)}</span><b>${esc(taskName(sel))}</b>` +
+    `<div class="sp-dh">${spyTaskIconSvg(sel)}<b>${esc(taskName(sel))}</b>` +
     `<span class="sp-tag">${t(isHot(sel) ? 'spy.task.kind.hot' : 'spy.task.kind.quiet')}</span></div>` +
-    `<p class="sp-dd">${esc(t(`spy.task.${sel}.desc`))}</p>` +
+    `<p class="sp-dd">${esc(taskDescription(sel, spy))}</p>` +
     (block ? `<p class="sp-why">${esc(t(`spy.block.${block}`))}</p>` : `<div class="sp-chips">${chips}</div>`) +
-    `<button class="b btn-main sp-go" data-spy-go="${sel}"${block ? ' disabled' : ''}>${t(target ? 'spy.btn.send' : 'spy.btn.pick-world')}</button>` +
+    `<button class="b btn-main btn-cut sp-go" data-spy-go="${sel}"${block ? ' disabled' : ''}>${spyTaskIconSvg(sel)}${t(target || sel !== 'relocate' ? 'spy.btn.send' : 'spy.btn.pick-world')}</button>` +
     `</div>`
   );
 }
@@ -268,12 +321,14 @@ function tilesHtml(spy: number): string {
 function tasksHtml(spy: number): string {
   const sub = target ? t('spy.win.target', { at: game.placeName(target) }) : statusText(rows().find((r) => r.id === spy)!);
   return (
-    `<div class="dpbox spbox"><div class="dp-head sp-head-who"><button class="b btn-second sp-back" data-spy-back>‹</button>` +
-    spyPortraitSvg(faceOf(spy), spyLevel(xpOf(spy))) +
-    `<span class="sp-who"><b class="sp-title">${esc(nameOf(spy))}</b><span class="sp-sub">${esc(sub)}</span></span>` +
-    `<button class="dp-close btn-x" data-spy-close>✕</button></div>` +
-    `<div class="sp-cards">${SPY_TASKS.map((task) => cardHtml(task, spy)).join('')}</div>` +
+    `<div class="dpbox spbox"><div class="dp-head sp-head-who"><button class="b btn-second btn-cut sp-back" data-spy-back>‹</button>` +
+    photoHtml(spy) +
+    `<span class="sp-who"><b class="sp-title">${nameHtml(spy)}</b><span class="sp-sub">${esc(sub)}</span></span>` +
+    `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
+    `<div class="sp-cards">${shownTasks(spy).map((task) => cardHtml(task, spy)).join('')}</div>` +
     tilesHtml(spy) +
+    (spyById(spy)?.fleetId ? `<p>${esc(t('spy.carrier.name', { id: spyById(spy)!.fleetId! }))}</p>` : '') +
+    (spyById(spy)?.state === 'wait' ? `<button class="b btn-second" data-spy-cancel="${spy}">${t('spy.ask.cancel', { name: esc(nameOf(spy)) })}</button>` : '') +
     `</div>`
   );
 }
@@ -284,14 +339,26 @@ function askHtml(): string {
   if (ask.kind === 'cancel') {
     return `<div class="sp-ask"><p>${t('spy.ask.cancel', { name })}</p>${askButtons()}</div>`;
   }
-  const odds = spyOddsFor(ask.planetId, ask.task);
+  const agent = spyById(ask.spy);
+  const selected = ask.fleetId;
+  const options = ask.task === 'relocate' ? carriers(ask.planetId) : [];
+  const picker = options.length ? `<label>${t('spy.carrier.destination')} <select data-spy-carrier>` +
+    (agent?.location !== ask.planetId ? `<option value="">${esc(game.placeName(ask.planetId))}</option>` : '') +
+    options.map(id => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(t('spy.carrier.name', { id }))}</option>`).join('') +
+    '</select></label>' : '';
+  const odds = agent?.fleetId ? null : spyOddsFor(ask.planetId, ask.task);
   const facts = [
     tripText(ask.spy, ask.planetId),
-    costOf(ask.task) > 0 ? t('spy.task.cost', { c: costOf(ask.task) }) : '',
+    microOf(ask.task) > 0
+      ? t('spy.task.cost-micro', { c: costOf(ask.task), m: microOf(ask.task) })
+      : costOf(ask.task) > 0
+        ? t('spy.task.cost', { c: costOf(ask.task) })
+        : '',
     odds ? t('side.scan.odds', { s: oddsPct(odds.success), r: oddsPct(odds.risk) }) : '',
   ].filter(Boolean);
   return (
     `<div class="sp-ask"><p>${t('spy.ask.send', { name, at: esc(game.placeName(ask.planetId)), task: esc(taskName(ask.task)) })}</p>` +
+    picker +
     (facts.length ? `<p class="sp-facts">${facts.join(' · ')}</p>` : '') +
     askButtons() +
     `</div>`
@@ -307,8 +374,8 @@ function tripText(spy: number, planetId: string): string {
   return t('spy.ask.trip', { n: Math.max(1, Math.ceil(ms / hourMs)) });
 }
 const askButtons = () =>
-  `<div class="sp-yesno"><button class="b" data-spy-yes>${t('spy.ask.yes')}</button>` +
-  `<button class="b btn-second" data-spy-no>${t('spy.ask.no')}</button></div>`;
+  `<div class="sp-yesno"><button class="b btn-main btn-cut" data-spy-yes>${t('spy.ask.yes')}</button>` +
+  `<button class="b btn-second btn-cut" data-spy-no>${t('spy.ask.no')}</button></div>`;
 
 // --- отрисовка ---------------------------------------------------------------
 
@@ -319,6 +386,13 @@ function render(): void {
   const win = document.getElementById('spywin');
   const bar = document.getElementById('spypick');
   if (!win || !bar) return;
+  if (step.kind === 'tasks' || step.kind === 'pick') {
+    const agent = spyById(step.spy);
+    if (!agent || (agent.state !== 'wait' && agent.state !== 'rest')) {
+      step = { kind: 'roster' };
+      ask = null;
+    }
+  }
   const html = step.kind === 'roster' ? rosterHtml() : step.kind === 'tasks' ? tasksHtml(step.spy) : '';
   // Вопрос «Да / Нет» всегда в окне: во время выбора мира окно держит только его.
   const full = html + askHtml();
@@ -328,7 +402,7 @@ function render(): void {
   const barHtml =
     step.kind === 'pick'
       ? `<span>${t('spy.pick.title', { task: esc(taskName(step.task)), name: esc(nameOf(step.spy)) })}</span>` +
-        `<button class="b btn-second" data-spy-pick-cancel>${t('spy.pick.cancel')}</button>`
+        `<button class="b btn-second btn-cut" data-spy-pick-cancel>${t('spy.pick.cancel')}</button>`
       : '';
   if (barHtml !== drawnBar) bar.innerHTML = drawnBar = barHtml;
   patchLiveTimers(win, game.state().time, LIVE);
@@ -340,6 +414,18 @@ export function openSpyWindow(planetId: string | null = null): void {
   target = planetId;
   step = { kind: 'roster' };
   ask = null;
+  render();
+}
+
+/** Тап по своему шпиону на карте (SPM-1): свободного — сразу к его заданиям, занятого — в
+ *  список, где у его строки кнопка отмены. */
+export function openSpyFor(spyId: number): void {
+  if (!espionageShown(game.sectorZeroToolsHidden())) return;
+  target = null;
+  ask = null;
+  const row = rows().find((r) => r.id === spyId);
+  step = row?.action === 'assign' ? { kind: 'tasks', spy: spyId } : { kind: 'roster' };
+  tileSel = null;
   render();
 }
 
@@ -361,7 +447,7 @@ export function spyPickTap(planetId: string | null): void {
   if (!planetId) return;
   const block = blockOf(step.task, step.spy, planetId);
   if (block) return game.note(t(`spy.block.${block}`));
-  ask = { kind: 'send', spy: step.spy, task: step.task, planetId };
+  prepareOrder(step.task, step.spy, planetId);
   render();
 }
 
@@ -391,6 +477,8 @@ export function refreshSpyWindow(): void {
 let spyLog: SpyRecord[] = [];
 export function pushSpyLog(text: string, type = '', payload: Record<string, unknown> = {}): void {
   spyLog = pushSpyRecord(spyLog, spyRecordOf(type, payload, game.state().time, text));
+  const flash = spyFlashOf(type, payload, game.me()); // SPM-1: вспышка у мира на карте
+  if (flash) flashSpy(game.state().planets[String(payload.planetId)]?.position, flash);
   refreshSpyWindow();
 }
 /** Строка ленты и журнала о пути своего шпиона (`decisions/spyJourney.ts`); `null` —
@@ -443,14 +531,15 @@ function answer(yes: boolean): void {
     return render();
   }
   if (!yes) return render(); // «Нет» — назад к выбору мира (или к карточкам, если мир уже был)
-  if (game.playerOrder(spyOn(game.me(), q.planetId, q.task, q.spy))) return closeSpyWindow();
+  if (game.playerOrder(spyOn(game.me(), q.planetId, q.task, q.spy, q.fleetId))) return closeSpyWindow();
   render();
 }
 
 function chooseTask(task: SpyTask, spy: number): void {
-  if (target) {
-    if (blockOf(task, spy, target)) return;
-    ask = { kind: 'send', spy, task, planetId: target };
+  const at = target ?? (task === 'relocate' ? null : spyById(spy)?.location);
+  if (blockOf(task, spy, at ?? null)) return;
+  if (at) {
+    prepareOrder(task, spy, at);
   } else {
     step = { kind: 'pick', spy, task };
   }
@@ -496,6 +585,19 @@ function onClick(e: Event): void {
   }
 }
 
+/** Правило 9 `spyTasks.ts`: на ПК цифра 1–8 в окне «Дать задание» нажимает карточку задания.
+ *  Остальные клавиши ПК над этим окном молчат (`HOTKEY_SILENT_LAYERS`), так что цифре не с кем
+ *  спорить. */
+function onKey(e: KeyboardEvent): void {
+  if (step.kind !== 'tasks' || ask) return;
+  const el = e.target as HTMLElement | null;
+  if (el && typingTarget(el.tagName, el.isContentEditable)) return;
+  const task = taskOfKey({ code: e.code, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat });
+  if (!task) return;
+  e.preventDefault();
+  chooseTask(task, step.spy);
+}
+
 /** Кнопка «Шпионаж» во вторичном меню (рядом с «Сообщениями», `build.mjs`), окно и полоса
  *  выбора мира. */
 export function initSpyWindow(host: SpyWindowHost): void {
@@ -508,6 +610,25 @@ export function initSpyWindow(host: SpyWindowHost): void {
       document.body.appendChild(el);
     }
     el.addEventListener('click', onClick);
+    el.addEventListener('change', (event) => {
+      const select = event.target as HTMLSelectElement;
+      if (select.matches('[data-spy-carrier]') && ask?.kind === 'send') ask.fleetId = select.value || undefined;
+    });
   }
   document.getElementById('rail-spy')?.addEventListener('click', () => openSpyWindow());
+  document.addEventListener('keydown', onKey);
 }
+
+/** Короткий список колонки быстрого доступа ПК (`quickDock.ts`): те же строки, что в окне,
+ *  и тот же счёт свободных — чтобы список и окно не разошлись. */
+export const spyQuick = {
+  shown: (): boolean => !!game && espionageShown(game.sectorZeroToolsHidden()),
+  count: (): { free: number; total: number } => {
+    const list = rows();
+    return { free: list.filter((r) => r.action === 'assign').length, total: list.length };
+  },
+  rowsHtml: (): string => rows().map(rowHtml).join(''),
+  has: (id: number): boolean => rows().some((r) => r.id === id),
+  name: (id: number): string => nameOf(id),
+  patch: (el: HTMLElement): void => patchLiveTimers(el, game.state().time, LIVE),
+};

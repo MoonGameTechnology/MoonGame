@@ -12,13 +12,13 @@
  */
 import { startPlayerActivity } from '../../packages/client/src/playerActivity';
 import { httpBase } from '../../decisions/matchQuery';
-import { defaultServerField, resolveAddress, resolveBase } from '../../decisions/serverAddress';
+import { resolveAddress, resolveBase } from '../../decisions/serverAddress';
 import { t } from '../../localization/runtime';
 import { sessionToken } from './accountSession';
 import { detach } from './detach';
 import { refreshMatches } from './matchBrowser';
 import { showStage, suggestCallsign } from './signInPages';
-import { bakedServer } from './updater';
+import { initialServerField } from './startupServer';
 import { readLocal } from './localStore';
 
 declare const __SECTOR_ZERO_ONLY__: boolean;
@@ -45,7 +45,7 @@ export function initConnectScreen(host: ConnectScreenHost): void {
   statusEl = document.getElementById('cstatus') as HTMLElement;
   // Запомненный сервер, затем вшитый в APK, затем свой адрес страницы (`serverAddress.ts`,
   // правило 8).
-  srvInput.value = defaultServerField(readLocal('void.server'), bakedServer(), location);
+  srvInput.value = initialServerField();
   // Remember the side you last commanded, so reopening the link drops you back onto
   // your own seat — the server maps nick→side, so a returning name resumes its own
   // faction (nick-login; full accounts in docs/persistence-accounts-roadmap.md).

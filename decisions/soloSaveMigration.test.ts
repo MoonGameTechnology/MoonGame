@@ -66,6 +66,27 @@ import {
   CAPTIVE_CARRIER_SOLO_MIGRATION as captiveCarrier,
   SQUADRON_REFUEL_SOLO_MIGRATION as squadronRefuel,
   ORBITAL_TIME_ORDER_SOLO_MIGRATION as orbitalTimeOrder,
+  PATROL_DIVE_SOLO_MIGRATION as patrolDive,
+  STAR_PROVINCE_SOLO_MIGRATION as starProvince,
+  VOLLEY_OVERFLOW_SOLO_MIGRATION as volleyOverflow,
+  LINE_PER_POWER_SOLO_MIGRATION as linePerPower,
+  ARREARS_INSTANT_SOLO_MIGRATION as arrearsInstant,
+  FOG_INSTANT_SOLO_MIGRATION as fogInstant,
+  BOT_FAVOUR_LINE_SOLO_MIGRATION as botFavourLine,
+  VOLLEY_STEP_SOLO_MIGRATION as volleyStep,
+  FLEET_LINE_SOLO_MIGRATION as fleetLine,
+  CLOSED_SKY_SOLO_MIGRATION as closedSky,
+  TIME_VALUE_SOLO_MIGRATION as timeValue,
+  SPEEDUP_SOLO_MIGRATION as speedup,
+  CELESTIAL_RINGS_SOLO_MIGRATION as celestialRings,
+  RESOURCE_PURCHASE_SOLO_MIGRATION as resourcePurchase,
+  FORTRESS_SKY_SOLO_MIGRATION as fortressSky,
+  CAPITAL_SHARE_SOLO_MIGRATION as capitalShare,
+  SPY_WAY_SOLO_MIGRATION as spyWay,
+  FORK_PLANET_SOLO_MIGRATION as forkPlanet,
+  SPY_FEE_TENFOLD_SOLO_MIGRATION as spyFeeTenfold,
+  HERO_PRICE_SOLO_MIGRATION as heroPrice,
+  SPY_FOOTHOLD_SOLO_MIGRATION as spyFoothold,
   SOLO_MIGRATIONS,
   parseCompatibleSoloSave,
 } from './soloSaveMigration';
@@ -239,8 +260,22 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
   };
   const shipped = { data: corpFormats.toData, dataHash: corpFormats.toDataHash, manifest: '1' };
 
+  it('resumes only future spy waypoints, preserving the paid order and its arrival timer', () => {
+    const s = at({ data: spyFoothold.fromData, dataHash: spyFoothold.fromDataHash });
+    const now = s.state.time;
+    s.state.spies = { p1: [{ id: 7, gen: 1, state: 'travel', location: 'D', from: 'A', mission: 8, op: 'sabotage',
+      way: [{ at: 'A', t: now - 20 }, { at: 'B', t: now - 10 }, { at: 'C', t: now + 10 }, { at: 'D', t: now + 20 }] }] };
+    const raw = serializeSoloSave(s, spyFoothold.fromRules);
+    const restored = parseCompatibleSoloSave(raw, spyFoothold.toRules)!;
+    expect(restored.state.spies).toEqual(s.state.spies);
+    expect(restored.state.scheduled.filter(e => e.type === 'espionage.timer.waypoint')).toEqual([
+      expect.objectContaining({ at: now + 10, payload: { owner: 'p1', spy: 'p1', spyId: 7, mission: 8, world: 'C' } }),
+    ]);
+    expect(parseCompatibleSoloSave(serializeSoloSave(restored, spyFoothold.toRules), spyFoothold.toRules)).toEqual(restored);
+  });
+
   it('starts every pair where the one before it ends', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold]);
     SOLO_MIGRATIONS.slice(1).forEach((pair, i) => {
       const before = SOLO_MIGRATIONS[i]!;
       expect([pair.fromRules, pair.fromData, pair.fromDataHash]).toEqual([
