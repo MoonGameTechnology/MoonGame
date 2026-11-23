@@ -2864,6 +2864,7 @@ if (bootReset) {
 // Экран и его состояние — у владельца, `setupScreen.ts` (REFM-212). Отсюда — только то,
 // что принадлежит игре: места матча, позывной, часы, опрос мест, экраны и старт.
 initSetupScreen({
+  serverBase: () => resolveServer()?.base,
   seats: SEAT_META,
   nick: () => nickInput.value,
   net: () => NET,

@@ -11,7 +11,7 @@ import {
 } from './playerActivity';
 import type { MatchRoom } from './matchRoom';
 import { prepareRuntimeDatabase } from './databaseSecurity';
-import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from './profileStore';
+import { MemoryProfileStore, PostgresProfileStore, type ProfileStore, type HeroPresetStore } from './profileStore';
 import { MemoryMetaMarket, PostgresMetaMarket, type MetaMarket } from './metaMarket';
 import {
   MemoryMetaEconomyStore,
@@ -88,7 +88,7 @@ import {
 export interface Stores {
   playerActivity: PlayerActivityStore;
   corporateServices?: ReturnType<typeof createCorporateServices>;
-  profileStore: ProfileStore;
+  profileStore: ProfileStore & HeroPresetStore;
   registrationRewards: RegistrationRewardStore;
   store: MatchStore;
   receiptStore: ReceiptStore;

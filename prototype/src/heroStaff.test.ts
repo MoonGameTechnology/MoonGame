@@ -573,7 +573,10 @@ describe('штаб героев — слоты под скиллы (HPR-1.2)', (
   }
 
   it('бюджет показан ЧИСЛОМ, а свободный слот — приглашением, а не дырой', () => {
-    const { html } = slotsPane();
+    const state = staffed();
+    const commander = Object.values(state.heroes!).find(h => h.owner === 'p1' && h.grade === 'main')!;
+    commander.equipped = ['rally_beacon', 'scan', 'rally'];
+    const { html } = slotsPane({ state: () => state });
     // «Слоты · 3/4» — пипсы перестают читаться после четырёх и не говорят, сколько осталось.
     expect(html).toMatch(/Слоты · \d+\/\d+/);
     expect(html).toContain('hx-bay');

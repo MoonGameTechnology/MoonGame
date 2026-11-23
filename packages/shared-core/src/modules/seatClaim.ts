@@ -1,3 +1,5 @@
+import { deepClone } from "../util/clone";
+import { applyHeroSkillPreset, validHeroPreset, type HeroSkillPresets } from '../util/heroSkillPreset';
 import type { GameModule, HandlerContext } from '../kernel/module';
 
 /**
@@ -72,7 +74,7 @@ export const seatClaimModule: GameModule = {
   version: '1.0.0',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
-      const payload = action.payload as { faction?: unknown; scientists?: unknown };
+      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets };
 
       const player = h.state.players[action.playerId];
       if (!player) return h.reject('E_UNKNOWN_PLAYER');
@@ -107,6 +109,16 @@ export const seatClaimModule: GameModule = {
 
       // Всё проверено — только теперь пишем. Частично применённая заявка была бы хуже
       // отказа: место числилось бы заявленным с половиной выбора.
+      if (payload.heroPresets !== undefined) {
+        const presets = payload.heroPresets;
+        if (!presets || typeof presets !== 'object' || Array.isArray(presets) ||
+            Object.entries(presets).some(([id, skills]) => !validHeroPreset(id, skills, h.ctx.data)))
+          return h.reject('E_BAD_PAYLOAD');
+        player.heroSkillPresets = deepClone(presets);
+        for (const hero of Object.values(h.state.heroes ?? {})) {
+          if (hero.owner === action.playerId) applyHeroSkillPreset(hero, presets, h.ctx.data);
+        }
+      }
       if (typeof faction === 'string') player.faction = faction;
       if (council !== undefined) player.scientists = council;
       player.claimedAt = h.ctx.now;
@@ -145,6 +157,7 @@ export const seatClaimModule: GameModule = {
       // Выбор снимается вместе с заявкой: место возвращается в оборот таким, каким его
       // застанет следующий игрок, а не с чужим советом и чужим домом.
       delete player.scientists;
+      delete player.heroSkillPresets;
       // Отметка «кресло освободилось вот сейчас» — из неё следующая заявка возьмёт
       // свой идентификатор действия (см. `freedAt` в `gameState.ts`). Без неё заявка
       // нового игрока дедуплится квитанцией старого и молча не применяется.
@@ -164,6 +177,7 @@ export const seatClaimModule: GameModule = {
       delete player.claimedAt;
       delete player.seated;
       delete player.scientists;
+      delete player.heroSkillPresets;
       player.freedAt = h.ctx.now; // та же отметка, что у `seat.release`
       // Событие СВОЁ, не `seat.released`: по логу должно быть видно, что место
       // освободили властью, а не по истечении окна (правило 8).

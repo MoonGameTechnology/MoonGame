@@ -25,6 +25,7 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
+  heroSkillLayout,
   effectiveStats,
   activeHeroCount,
   heroActiveCap,
@@ -243,7 +244,8 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
 
 
   const dossier = view.dossier ? heroDossierHtml(hero, view.dossier, res) : '';
-  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, fleet), dossier, deploy);
+  const innate = state.players[hero.owner]?.heroSkillPresets && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
+  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), dossier, deploy);
 }
 
 /** The skill tree tab as tiles (production window mockup, 2026-11-09): one rail per branch —
@@ -371,20 +373,27 @@ function wornOf(hero: HeroInst): string[] {
  *  · spawn-markers are perks, not slots: they ride in the pool and cost nothing to
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
-function heroAbilitiesHtml(hero: HeroInst, now: number, poolOpen = false): string {
+function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
   const dead = hero.alive === false;
   // Slots hold abilities AND slotted passives (PVR-6.16): one list, one budget.
   const owned = [
     ...(hero.abilities ?? []).filter((a): a is string => a !== null && !!data.heroAbilities[a]),
     ...(hero.passives ?? []).filter((p) => !!slottedPassive(p)),
   ];
-  const worn = wornOf(hero).filter((a) => !!data.heroAbilities[a] || !!slottedPassive(a));
+  const worn = wornOf(hero).filter((a) => a === innate || !!data.heroAbilities[a] || !!slottedPassive(a));
   const slots = skillSlotsOf(hero);
   const free = Math.max(0, slots - worn.length);
 
   // --- слоты: занятые отсеки + пустые приглашения ---------------------------
   const bays: string[] = [];
   for (const ab of worn) {
+    if (ab === innate && data.heroPassives[ab]) {
+      const effect = data.heroPassives[ab]!;
+      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(effect.name))}</span>` +
+        skillInformation(tData(effect.name), t(effect.description ?? '')) +
+        `</div><span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span></div>`);
+      continue;
+    }
     const pd = slottedPassive(ab);
     if (pd) {
       // A worn passive has nothing to cast: it simply acts while it sits here.
@@ -410,7 +419,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, poolOpen = false): strin
       `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}</span>` +
         `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>` +
         `<div class="hx-bayact">${cast}` +
-        `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>` +
+        (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>`) +
         `</div></div>`,
     );
   }
@@ -547,7 +556,7 @@ function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Rec
 
 /** The overview tab — archetype line, a stat strip (abilities / tree progress / ship bays)
  *  and the hero's live passive bonuses. */
-function heroOverviewHtml(hero: HeroInst, now: number, fleet?: GameState['fleets'][string]): string {
+function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string]): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
   const open = Object.entries(data.heroSkillTrees).filter(
@@ -599,7 +608,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, fleet?: GameState['fleets
     html += `<div class="hx-h">${t('hero.person.ship-stats')}</div><div class="hx-ov">` +
       statsRows.map(([key, value]) => `<div class="hx-ovc"><b>${esc(value)}</b><span>${t(key)}</span></div>`).join('') + '</div>';
   }
-  html += heroAbilitiesHtml(hero, now);
+  html += heroAbilitiesHtml(hero, now, innate);
   return html;
 }
 

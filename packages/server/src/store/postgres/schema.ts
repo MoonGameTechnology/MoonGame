@@ -495,6 +495,7 @@ const SCHEMA_SQL = `
       account_id text PRIMARY KEY,
       appearance jsonb NOT NULL
     );
+    ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS hero_presets jsonb NOT NULL DEFAULT '{}';
     CREATE TABLE IF NOT EXISTS profile_progress (
       account_id text NOT NULL,
       metric text NOT NULL,
