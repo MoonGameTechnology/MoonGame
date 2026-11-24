@@ -178,11 +178,19 @@ try {
 
       // Real player entry point: select, order and deliver each hull from the spaceport catalog.
       await t('stockPort', ids.home);
-      for (const hull of ['cruise_missile', 'shard_missile', 'nuclear_missile']) {
+      for (const [hull, ships, buildings] of [
+        ['cruise_missile', '100', '100'],
+        ['shard_missile', '75', '75'],
+        ['nuclear_missile', '110', '330'],
+      ]) {
         await t('openPort', ids.home);
         const tile = page.locator(`#constructor [data-cnhull="${hull}"]`);
         assert.equal(await tile.locator('xpath=ancestor::article//img').count(), 1);
         await press(tile);
+        const stats = page.locator('#constructor .pw-fit-stats');
+        await press(stats.locator('summary'));
+        assert.deepEqual(await stats.locator('.udmg-c b').allTextContents(), [ships, buildings, '—', '—', '—']);
+        await press(stats.locator('summary'));
         await press(page.locator('#constructor [data-cnbuild]'));
         assert.ok(await t('run', 25), 'production clock advanced');
         assert.ok((await t('stock', ids.home)).includes(hull), `delivered ${hull} to the hangar`);
