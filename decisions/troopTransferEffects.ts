@@ -16,7 +16,7 @@
  * 4. **Выключенное движение оставляет направление.** Капсулы стоят на ровных местах дуги
  *    со следом, обращённым к началу: и неподвижный рисунок говорит, куда идут войска.
  *    Всплесков без движения нет — им нечего отмечать.
- * 5. **Число капсул — от длины дуги.** На телефоне вдали дуга короче двадцати точек, и
+ * 5. **У обычной выгрузки число капсул зависит от длины дуги.** На телефоне вдали дуга короче двадцати точек, и
  *    три капсулы слиплись бы в одну черту.
  * 6. **Высадка кончается касанием.** Когда десант ступил на мир (`assault.ashore`), дуга
  *    штурма не гаснет молча: по миру расходится кольцо {@link LANDING_FLASH_MS} и вспыхивает
@@ -29,10 +29,11 @@ import type { TroopTransferKind as TransferKind } from './troopTransferTimers';
 export interface TransferLink {
   target: string;
   kind: TransferKind;
+  flights?: FlightWindow[];
 }
 type TransferFleet = Pick<
   Fleet,
-  'owner' | 'location' | 'movement' | 'loading' | 'unloading' | 'assaultLanding'
+  'owner' | 'location' | 'movement' | 'loading' | 'unloading' | 'assaultLanding' | 'landing'
 >;
 
 /** Один путь на флот и вид операции, независимо от числа типов перевозимых войск. */
@@ -45,16 +46,45 @@ export function activeTroopTransfers(
   const active = (claim: { startAt: number; doneAt: number }): boolean =>
     claim.startAt <= now && now < claim.doneAt;
   const links: TransferLink[] = [];
-  if (f.loading?.some((c) => c.from === f.location && c.count > 0 && active(c))) {
-    links.push({ target: f.location, kind: 'load' });
+  const loading: FlightWindow[] = [];
+  for (const c of f.loading ?? []) {
+    if (c.from !== f.location || c.count <= 0 || !active(c)) continue;
+    const group = loading.find((w) => w.startAt === c.startAt && w.doneAt === c.doneAt);
+    if (group) group.count += c.count;
+    else loading.push({ count: c.count, startAt: c.startAt, doneAt: c.doneAt });
   }
+  if (loading.length) links.push({ target: f.location, kind: 'load', flights: loading });
   if (f.unloading?.some((c) => c.to === f.location && c.count > 0 && active(c))) {
     links.push({ target: f.location, kind: 'unload' });
   }
   if (f.assaultLanding?.planetId === f.location && active(f.assaultLanding)) {
-    links.push({ target: f.location, kind: 'assault' });
+    const { troops, startAt, doneAt } = f.assaultLanding;
+    const count = troops
+      ? Object.values(troops).reduce((sum, n) => sum + n, 0)
+      : (f.landing ?? []).reduce((sum, stack) => sum + stack.count, 0);
+    if (count > 0)
+      links.push({ target: f.location, kind: 'assault', flights: [{ count, startAt, doneAt }] });
   }
   return links;
+}
+
+interface FlightWindow {
+  count: number;
+  startAt: number;
+  doneAt: number;
+}
+
+/** One departure per unit, one slot apart. A flight spans two slots, so only
+ * adjacent flights overlap even for large armies. The last arrival is at doneAt. */
+export function flightPositions(window: FlightWindow, now: number): number[] {
+  const { startAt, doneAt, count } = window;
+  if (count <= 0 || now < startAt || now >= doneAt || doneAt <= startAt) return [];
+  const slot = ((now - startAt) * (count + 1)) / (doneAt - startAt);
+  const positions = [];
+  for (let i = Math.max(0, Math.floor(slot) - 1); i <= Math.min(count - 1, slot); i++) {
+    positions.push((slot - i) / 2);
+  }
+  return positions;
 }
 
 interface Point {

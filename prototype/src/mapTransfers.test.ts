@@ -52,7 +52,10 @@ function paint(s: GameState, now = 1000): Array<[string, ...number[]]> {
 describe('отрисовка перевозок', () => {
   it('движется по часам; при выключенном движении остаётся неизменный видимый путь', () => {
     const s = scene([fleet('carrier')]);
-    expect(paint(s, 1000)).not.toEqual(paint(s, 1300));
+    const before = paint(s);
+    s.time += 100;
+    expect(paint(s)).not.toEqual(before);
+    expect(paint(s, 1000)).toEqual(paint(s, 1300));
     env.motion = false;
     const a = paint(s, 1000),
       b = paint(s, 1300);
