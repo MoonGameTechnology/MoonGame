@@ -434,6 +434,11 @@
           "control_circuits": 1,
           "energy_cells": 1
         }
+      },
+      "rewarded_speedup": {
+        "source": "rewarded_ad",
+        "materials": { "card_speed_15m": 1 },
+        "dailyAdLimit": 3
       }
     }
   }

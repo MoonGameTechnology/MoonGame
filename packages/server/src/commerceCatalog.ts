@@ -7,6 +7,7 @@ export const COMMERCE_PRODUCTS = [
   'module_shield_booster',
   'frontier_fleet_premium',
   'rewarded_supply',
+  'rewarded_speedup',
   'sovereigns_100',
   'sovereigns_330',
   'sovereigns_690',
@@ -33,7 +34,7 @@ export function commerceOffers(): CommerceOffer[] {
     return {
       productId,
       catalogVersion: COMMERCE_CATALOG_VERSION,
-      source: productId === 'rewarded_supply' ? 'rewarded_ad' : 'payment',
+      source: productId.startsWith('rewarded_') ? 'rewarded_ad' : 'payment',
       nameKey: `commerce.offer.${productId}.name`,
       contentsKey: `commerce.offer.${productId}.contents`,
       contents: {
@@ -58,11 +59,15 @@ export function commerceOffers(): CommerceOffer[] {
               },
             }
           : {}),
+        ...(productId === 'rewarded_speedup'
+          ? { materials: { card_speed_15m: 1 } as Record<string, number> }
+          : {}),
         ...(productId === 'module_shield_booster' ? { moduleId: 'shield_booster' } : {}),
         ...(productId === 'frontier_fleet_premium' ? { seasonId: 'frontier_fleet_2026' } : {}),
         ...(pack ? { sovereigns: pack[0], ...(pack[1] ? { bonusSovereigns: pack[1] } : {}) } : {}),
       },
       ...(productId === 'rewarded_supply' ? { dailyLimit: 2 } : {}),
+      ...(productId === 'rewarded_speedup' ? { dailyLimit: 3 } : {}),
       available: false,
       unavailableReason: 'E_COMMERCE_UNAVAILABLE',
     };

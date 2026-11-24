@@ -612,6 +612,22 @@ describe('MetaEconomy verified entitlements', () => {
     ).toEqual({ ok: false, code: 'E_ENTITLEMENT' });
   });
 
+  it('a video gives a personal 15-minute speed-up card, three a day on its own count (TEC-8)', async () => {
+    const f = setup();
+    const ad = (id: string) =>
+      f.service.applyEntitlement(f.entitlement(id, 'rewarded_speedup', { source: 'rewarded_ad' }));
+    for (const id of ['s1', 's2', 's3']) expect((await ad(id)).ok).toBe(true);
+    expect(await ad('s4')).toEqual({ ok: false, code: 'E_AD_LIMIT' });
+    // The supply videos keep their own two.
+    for (const id of ['p1', 'p2'])
+      expect(
+        (await f.service.applyEntitlement(f.entitlement(id, 'rewarded_supply', { source: 'rewarded_ad' }))).ok,
+      ).toBe(true);
+    const cards = (await f.store.read('alice')).materials.filter((l) => l.materialId === 'card_speed_15m');
+    expect(cards.reduce((n, l) => n + l.quantity, 0)).toBe(3);
+    expect(cards.every((l) => l.soulbound && l.source === 'ad')).toBe(true);
+  });
+
   it('revokes untouched paid resources and sends consumed value to review without taking earned assets', async () => {
     const f = setup();
     await f.credit(false, 2);

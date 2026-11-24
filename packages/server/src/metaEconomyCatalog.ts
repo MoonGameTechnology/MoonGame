@@ -183,6 +183,8 @@ const schema = z
               premiumSeason: id.optional(),
               sovereigns: amount.optional(),
               bonusSovereigns: amount.optional(),
+              /** A rewarded-ad product with its own daily limit, counted apart (TEC-8). */
+              dailyAdLimit: z.number().int().min(1).max(10).optional(),
             })
             .strict(),
         ),
@@ -310,6 +312,7 @@ export function parseMetaEconomyCatalog(
       throw new Error('E_META_AD_PRODUCT');
     }
     if (product.bonusSovereigns && !product.sovereigns) throw new Error('E_META_PRODUCT');
+    if (product.dailyAdLimit && product.source !== 'rewarded_ad') throw new Error('E_META_PRODUCT');
     if (product.sovereigns && (product.materials || product.module || product.premiumSeason))
       throw new Error('E_META_PRODUCT');
   }

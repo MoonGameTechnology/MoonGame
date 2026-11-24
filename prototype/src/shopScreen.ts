@@ -27,7 +27,7 @@ import type {
 } from '../../packages/protocol/src/metaEconomyView';
 import { t, tData } from '../../localization/runtime';
 import {
-  adSupply,
+  adOffers,
   buyState,
   defaultPick,
   discountOf,
@@ -132,8 +132,8 @@ function entries(s: ShopState): Entry[] {
     id: offer.id,
     offer,
   }));
-  const ad = s.tab === 'materials' ? adSupply(s.offers) : undefined;
-  if (ad) list.unshift({ kind: 'ad', id: ad.productId, offer: ad });
+  const ads = s.tab === 'materials' ? adOffers(s.offers) : [];
+  list.unshift(...ads.map((ad) => ({ kind: 'ad' as const, id: ad.productId, offer: ad })));
   return list;
 }
 
@@ -162,8 +162,21 @@ function storeTitle(view: MetaEconomyView, o: MetaStoreOfferView): string {
   return t(`shop.offer.${o.id}.name`);
 }
 
+/** Заголовок рекламного предложения: снабжение или карточка ускорения (TEC-8). */
+const adTitle = (offer: CommerceOffer): string =>
+  t(offer.productId === 'rewarded_speedup' ? 'shop.ad.speedup.name' : 'shop.ad.name');
+
+/** Сколько роликов осталось сегодня: у снабжения — общий счёт аккаунта, у карточки ускорения
+ *  свой предел (TEC-8), его витрина показывает как «до N в день». */
+const adLeft = (view: MetaEconomyView, offer: CommerceOffer): { n: number; m: number } | null =>
+  offer.productId === 'rewarded_speedup'
+    ? null
+    : view.ads
+      ? { n: Math.max(0, view.ads.limit - view.ads.used), m: view.ads.limit }
+      : null;
+
 function entryTitle(view: MetaEconomyView, e: Entry): string {
-  if (e.kind === 'ad') return t('shop.ad.name');
+  if (e.kind === 'ad') return adTitle(e.offer);
   return storeTitle(view, e.offer);
 }
 
@@ -235,8 +248,12 @@ function cardHtml(
   let sub = '';
   let price: string;
   if (e.kind === 'ad') {
-    const ads = view.ads;
-    if (ads) sub = t('shop.ad.left', { n: Math.max(0, ads.limit - ads.used), m: ads.limit });
+    const left = adLeft(view, e.offer);
+    sub = left
+      ? t('shop.ad.left', left)
+      : e.offer.dailyLimit
+        ? t('shop.ad.daily', { m: e.offer.dailyLimit })
+        : '';
     price = `<span class="sh-pill free">${t('shop.free')}</span>`;
   } else {
     const o = e.offer;
@@ -412,15 +429,13 @@ export function shopDetailHtml(s: ShopState): string {
   let note = '';
   let action: string;
   if (e.kind === 'ad') {
-    title = t('shop.ad.name');
+    title = adTitle(e.offer);
     lines = Object.entries(e.offer.contents.materials ?? {})
       .map(([m, q]) => line(materialName(view, m), `×${nfmt(q)}`))
       .join('');
-    if (view.ads)
-      lines += line(
-        t('shop.ad.today'),
-        t('shop.ad.count', { n: Math.max(0, view.ads.limit - view.ads.used), m: view.ads.limit }),
-      );
+    const left = adLeft(view, e.offer);
+    if (left) lines += line(t('shop.ad.today'), t('shop.ad.count', left));
+    else if (e.offer.dailyLimit) lines += line(t('shop.ad.today'), t('shop.ad.daily', { m: e.offer.dailyLimit }));
     note = t('shop.ad.note');
     action = `<button type="button" class="btn-main" disabled>${t('shop.ad.unavailable')}</button>`;
   } else {

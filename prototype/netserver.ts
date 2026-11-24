@@ -15,6 +15,7 @@ import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packag
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
 import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
 import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
+import { cardPriceBand } from '../packages/server/src/cardMarket';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
 import { createMetaRewardDelivery } from '../packages/server/src/metaEconomyDelivery';
 import { registerCommerceOffersRoute } from '../packages/server/src/commerceCatalog';
@@ -1724,7 +1725,7 @@ const server = createMultiplayerServer({
       registerMetaCommerce(app, metaEconomy, metaEconomyStore);
       registerCommerceOffersRoute(app);
       registerMetaMarketApi(app, { market: metaMarket, identify: identifySession,
-        onChanged: refreshAccountArsenal,
+        onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
         minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
       registerProfileApi(app, { corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, premium: (accountId) => metaEconomy.isPremium(accountId),
