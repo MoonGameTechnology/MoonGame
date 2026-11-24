@@ -71,6 +71,21 @@ it('stands clear of the orbit ring with its fleets, not 30 px from the planet ce
   expect(selectionGap(0)).toBe(30);
 });
 
+it('окно выбора не встаёт на колонку инструментов, ряд флотов и нижнюю полосу (аудит ПК 2026-11-24)', () => {
+  const view = { width: 1440, height: 900 };
+  const insets = { top: 140, left: 90, right: 80, bottom: 104 };
+  // Своя планета посреди экрана, окно слева от неё: раньше вставало на x 34 — на иконки.
+  const planet = selectionWindowPosition({ x: 720, y: 480 }, { width: 584, height: 390 }, view, insets, 60);
+  expect(planet.x).toBe(90);
+  expect(planet.y + 390).toBeLessThanOrEqual(900 - 104);
+  // Справа — не дальше ряда закреплённых флотов.
+  const east = selectionWindowPosition({ x: 600, y: 300 }, { width: 600, height: 300 }, view, insets);
+  expect(east.x + 600).toBeLessThanOrEqual(1440 - 80);
+  // Широкая консоль флота — по центру свободного поля и над нижней полосой.
+  const wide = selectionWindowPosition({ x: 700, y: 300 }, { width: 900, height: 380 }, view, insets);
+  expect(wide).toEqual({ x: 90 + Math.round((1440 - 90 - 80 - 900) / 2), y: 900 - 380 - 104 });
+});
+
 it('a wide horizontal window docks at the bottom instead of covering the map centre', () => {
   const view = { width: 1280, height: 800 };
   const wide = { width: 1040, height: 380 };

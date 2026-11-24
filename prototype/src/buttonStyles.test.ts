@@ -38,6 +38,7 @@ const SHEETS: Record<string, string> = {
   'mobile-strategy.css': read('../mobile-strategy.css'),
   'production-presentation.css': read('../production-presentation.css'),
   'production-lanes.css': read('../production-lanes.css'),
+  'pc-frame.css': read('../pc-frame.css'),
 };
 const STYLES = ['btn-main', 'btn-second', 'btn-quiet'];
 

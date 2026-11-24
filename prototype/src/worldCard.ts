@@ -352,19 +352,11 @@ function unitCatalogButton(tab: UnitCatalogTab): string {
     : '';
 }
 
-/** Кнопка «Пинг» карточки мира. Маркер коалиции делится с союзником-человеком, поэтому
- *  в одиночном забеге Sector Zero её нет (PVR-6.1). */
-function pingRowHtml(): string {
-  if (!toolShown('pings', sectorZeroToolsHidden())) return '';
-  return `<div class="row">${btn('ping', '', t('side.world.ping'), true)}</div>`;
-}
-
 /** Side-panel: a world outside sensor coverage — last-scan memory, or no telemetry. */
 export function unknownPlanetHtml(p: Planet): string {
   const ME = game.me();
   const NAME = game.names();
   const mem = memory.get(p.id);
-  const ping = pingRowHtml();
   if (mem) {
     // Мир в тумане показан последним снимком разведки (UIX-10.12) в том же порядке, что и
     // видимый: строка статуса (ник хозяина, возраст снимка, шпионаж), гарнизон, постройки.
@@ -399,19 +391,22 @@ export function unknownPlanetHtml(p: Planet): string {
     : '';
   // No «Снять выделение» on planet cards: it only clears FLEET selection (selPlanet
   // stays, the card would not even close) — the ✕ in the corner is the real close.
-  // SPY-24: recon is the one order a world never seen takes — it is what finds out whose it
-  // is; the spy window greys the rest (`decisions/spyTasks.ts`).
-  const spyRow = espionageShown(sectorZeroToolsHidden())
-    ? `<div class="row">${spyButtonHtml()}</div>`
-    : '';
+  // «Пинг» — маркер коалиции делится с союзником-человеком, поэтому в одиночном забеге
+  // Sector Zero его нет (PVR-6.1). SPY-24: recon is the one order a world never seen takes —
+  // it is what finds out whose it is; the spy window greys the rest (`decisions/spyTasks.ts`).
+  // Обе кнопки — одной строкой действий, как у разведанного мира (аудит ПК 2026-11-24:
+  // здесь они стояли столбиком, там — в ряд).
+  const acts: string[] = [];
+  if (toolShown('pings', sectorZeroToolsHidden())) acts.push(btn('ping', '', t('side.world.ping'), true));
+  if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
+  const actsRow = acts.length ? `<div class="pfacts"><div class="pacts">${acts.join('')}</div></div>` : '';
   return (
     cardHeader('#5f8f8c', placeName(p.id), t('side.notelemetry.title')) +
     `<div class="pscan">` +
     `<div class="row dim">${t('side.notelemetry.sub')}</div>` +
     typeRow +
     `<div class="hint">${t('side.notelemetry.hint')}</div>` +
-    ping +
-    spyRow +
+    actsRow +
     `</div>`
   );
 }
