@@ -603,6 +603,7 @@ export {
   serviceKey,
   SERVICE_MERGE_CAP,
 } from './util/stacks';
+export { auctionStartFloor } from './util/auctionPricing';
 export { buildModuleCopies, constructionModuleSnapshot } from './util/arsenalLoadout';
 export {
   effectiveStats,

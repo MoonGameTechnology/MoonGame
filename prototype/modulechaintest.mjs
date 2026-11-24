@@ -162,7 +162,12 @@ try {
       await page.locator('[data-mm-tab="sell"]').click();
       await page.locator('[data-mm-open^="item:"]').first().click();
       await page.locator('[data-mm-mode="bid"]').click();
-      await page.locator('[data-mm-price]').fill('120');
+      const startPrice = page.locator('[data-mm-price]');
+      assert.equal(await startPrice.inputValue(), '300');
+      await startPrice.fill('299');
+      await page.locator('[data-mm-auction-open]').click();
+      assert.equal((await f.market.auctionHouse().lots()).length, 0);
+      await startPrice.fill('300');
       await page.locator('[data-mm-hours="12"]').click();
       await page.locator('[data-mm-auction-open]').click();
       await page.locator('.mm-slot.used .mm-timer').waitFor();
@@ -189,6 +194,12 @@ try {
       await page.locator('[data-mm-tab="bids"]').click();
       await page.locator('[data-mm-open^="bid:"]').click();
       await page.screenshot({ path: resolve(out, `auction-bid-${width}.png`) });
+      const bidPrice = page.locator('[data-mm-bid-amount]');
+      assert.equal(await bidPrice.inputValue(), '300');
+      await bidPrice.fill('299');
+      await page.locator('[data-mm-bid]').click();
+      assert.equal((await f.market.auctionHouse().lots())[0].auction.bids, 0);
+      await bidPrice.fill('300');
       await page.locator('[data-mm-bid]').click();
       await page.locator('.mm-pill.lead').waitFor();
       await page.screenshot({ path: resolve(out, `auction-bids-${width}.png`) });

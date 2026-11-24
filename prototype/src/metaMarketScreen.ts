@@ -1,5 +1,5 @@
 import { moduleItemHtml } from './moduleProgression';
-import type { ArsenalItem } from '../../packages/shared-core/src/index';
+import { auctionStartFloor, type ArsenalItem } from '../../packages/shared-core/src/index';
 import type { MetaMaterialListing } from '../../packages/protocol/src/metaEconomy';
 import type { MetaMaterialView } from '../../packages/protocol/src/metaEconomyView';
 import { hasKey, t } from '../../localization/runtime';
@@ -302,10 +302,12 @@ function sellHtml(
       )
       .join('');
     const bid = ui.mode === 'bid';
+    const minPrice = bid ? auctionStartFloor(pick, data.modules[pick.defId]?.rarity) : 1;
+    const initialPrice = bid ? minPrice : 100;
     form = sheet(
       arsenalItemName(pick),
       itemIcon(pick),
-      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')} <input data-mm-price="${esc(pick.itemId)}" type="number" min="1" step="1" inputmode="numeric" value="100"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(100 - Math.ceil(100 * view.feeRate)) })}</small>${fullNote}<button type="button" class="mm-primary" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
+      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ' ⌖ ' + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) })}</small>${fullNote}<button type="button" class="mm-primary" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
     );
   } else if (pickMat)
     form = sheet(
@@ -387,8 +389,9 @@ type LotAction =
 
 /** Кнопка лота → запрос к серверу, или текст, почему введённое не годится. */
 function lotAction(el: HTMLButtonElement, root: HTMLElement, hours: number): LotAction | null {
-  const input = (attribute: string, id: string) =>
-    Number(root.querySelector<HTMLInputElement>(`[${attribute}="${CSS.escape(id)}"]`)?.value);
+  const field = (attribute: string, id: string) =>
+    root.querySelector<HTMLInputElement>(`[${attribute}="${CSS.escape(id)}"]`);
+  const input = (attribute: string, id: string) => Number(field(attribute, id)?.value);
   const positive = (value: number) => Number.isSafeInteger(value) && value > 0;
   let path: string;
   let body: Record<string, unknown>;
@@ -409,13 +412,16 @@ function lotAction(el: HTMLButtonElement, root: HTMLElement, hours: number): Lot
     body = { itemId: el.dataset.mmList, price };
   } else if (el.dataset.mmAuctionOpen) {
     const itemId = el.dataset.mmAuctionOpen;
-    const start = input('data-mm-price', itemId);
+    const priceField = field('data-mm-price', itemId);
+    const start = Number(priceField?.value);
+    if (!positive(start)) return { note: t('auction.invalid-amount') };
+    if (start < Number(priceField?.min)) return { note: t('err.bid-too-low') };
     const buyoutText =
       root
         .querySelector<HTMLInputElement>(`[data-mm-buyout-price="${CSS.escape(itemId)}"]`)
         ?.value.trim() ?? '';
     const buyout = buyoutText ? Number(buyoutText) : undefined;
-    if (!positive(start) || (buyout !== undefined && !(positive(buyout) && buyout > start))) {
+    if (buyout !== undefined && !(positive(buyout) && buyout > start)) {
       return { note: t('auction.invalid-buyout') };
     }
     path = '/meta-market/auction/open';
@@ -428,6 +434,8 @@ function lotAction(el: HTMLButtonElement, root: HTMLElement, hours: number): Lot
     if (!positive(amount)) {
       return { note: t('auction.invalid-amount') };
     }
+    if (el.dataset.mmBid && amount < Number(field('data-mm-bid-amount', listingId)?.min))
+      return { note: t('err.bid-too-low') };
     path = '/meta-market/auction/bid';
     body = { listingId, amount };
     idField = 'tradeId';
@@ -524,7 +532,7 @@ export function initMetaMarket(host: MetaMarketHost): {
       .forEach((el) =>
         drafts.set(
           [...el.attributes]
-            .filter((a) => a.name.startsWith('data-mm-'))
+            .filter((a) => a.name.startsWith('data-mm-') || a.name === 'data-price-mode')
             .map((a) => a.name + a.value)
             .join(''),
           el.value,
@@ -538,7 +546,7 @@ export function initMetaMarket(host: MetaMarketHost): {
       .forEach((el) => {
         const v = drafts.get(
           [...el.attributes]
-            .filter((a) => a.name.startsWith('data-mm-'))
+            .filter((a) => a.name.startsWith('data-mm-') || a.name === 'data-price-mode')
             .map((a) => a.name + a.value)
             .join(''),
         );
