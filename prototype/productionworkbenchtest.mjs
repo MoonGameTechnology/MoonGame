@@ -33,6 +33,14 @@ window.__productionSpaceportScene = () => {
   shipyard.render();
 };
 window.__productionSpaceportReset = () => { s = window.__spaceportBackup; shipyard.render(); };
+window.__productionReserve = (withPassive) => {
+  const hero = Object.values(s.heroes).find(h => h.owner === ME && h.grade === 'main');
+  const abilities = ['rally', 'scan', 'bulwark', 'decoy_signal'];
+  hero.abilities = [...new Set([...hero.abilities, ...abilities])];
+  hero.equipped = ['rally'];
+  if (withPassive) hero.passives = [...new Set([...(hero.passives ?? []), 'ballistic_model'])];
+  shipyard.render();
+};
 window.__spaceportOrdered = () => (s.planets[window.__spaceportWorld].buildQueue ?? []).some(q => q.building === 'spaceport') ||
   s.scheduled.some(e => e.type === 'construction.complete' && e.payload.building === 'spaceport' && e.payload.planetId === window.__spaceportWorld);
 window.__productionFixture = (ready = true) => {
@@ -176,6 +184,7 @@ try {
     await page.evaluate(() => window.__productionFixture(false));
     await page.locator('#constructor [data-pw-building="shipyard"]').first().click();
     assert.ok(await page.locator('#constructor [data-bw="shipyard"].pw-anchor').count());
+    await page.evaluate(withPassive => window.__productionReserve(withPassive), width === 320);
     await openLane(page, 'mobilization');
     const tabsFit = await page.locator('#constructor .pw-cat-head').evaluate(head => {
       const tabs = head.querySelector('.pw-subtabs');
@@ -211,6 +220,26 @@ try {
     const count = await equipped.count();
     await equipped.first().click();
     assert.equal(await equipped.count(), count - 1);
+    await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
+    const reserve = page.locator('#constructor .pw-hero-pool[open]');
+    const tiles = reserve.locator('.ha-ability-grid > .hx-row');
+    const aligned = await tiles.evaluateAll(cards => cards.length >= 4 && cards.every(card => {
+      const tile = card.getBoundingClientRect();
+      const info = card.querySelector('summary').getBoundingClientRect();
+      const action = card.querySelector('[data-hequip]').getBoundingClientRect();
+      return Math.abs(tile.width - tile.height) <= 1
+        && Math.abs(tile.width - cards[0].getBoundingClientRect().width) <= 1
+        && info.top >= tile.top && info.left >= tile.left && info.right <= tile.right
+        && info.bottom <= action.top && action.bottom <= tile.bottom && action.height >= 44;
+    }));
+    assert.ok(aligned, `reserve tiles or their tap targets overflow at ${width}px (${locale})`);
+    const scan = tiles.filter({ has: page.locator('[data-ab="scan"]') });
+    await scan.locator('summary svg').click();
+    await scan.locator('.pw-skill-description[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await scan.locator('[data-hequip]').click();
+    await slots.locator('[data-hunequip][data-ab="scan"]').waitFor();
+    assert.equal(await reserve.count(), 0);
     await page.locator('#constructor [data-htab="ship"]').click();
     await page.locator('#constructor .pw-hero-equipment > summary').click();
     await page.locator('#constructor .pw-hardware-slot.off').first().click();

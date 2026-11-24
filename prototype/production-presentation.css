@@ -96,7 +96,11 @@
 #constructor.pw-production .pw-hero-summary .hx-tag { grid-column:2; font-size:10px; }
 #constructor.pw-production .pw-hero-summary .hx-dstat { grid-column:2; margin:0; }
 #constructor.pw-production .pw-hero-summary .hx-traits { font-size:11px; gap:3px; margin:5px 0; }
-#constructor.pw-production #herobody .hx-bays.ha-ability-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)); max-width:460px; gap:4px; }
+#constructor.pw-production #herobody .hx-bays.ha-ability-grid,
+#constructor.pw-production #herobody .pw-hero-pool > .ha-ability-grid:has(> .hx-row) { grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)); gap:4px; }
+#constructor.pw-production #herobody .hx-bays.ha-ability-grid { max-width:460px; }
+/* A reserve with slotted passives also needs a line for the passive badge. */
+#constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(.hx-grow > .hx-badge) { grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr)); }
 /* Four reserve slots fit across a phone. Deployed abilities also need room for a cast button. */
 @container (min-width:335px) {
   #constructor.pw-production #herobody .hx-bays.ha-ability-grid:not(:has([data-hcast])) { grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -279,11 +283,16 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production #herobody .hx-h.pw-ability-heading { display:flex; align-items:center; justify-content:space-between; margin:6px 0 3px; }
 #constructor.pw-production .pw-ability-heading b { color:#e1f0f3; font-size:13px; }
 #constructor.pw-production .pw-ability-heading span { font-size:11px; color:#94afb9; }
-#constructor.pw-production #herobody .ha-ability-grid > .hx-bay { box-sizing:border-box; width:100%; aspect-ratio:1; min-height:0; gap:2px; padding:4px; }
-#constructor.pw-production #herobody .ha-ability-grid > .hx-bay > .hx-grow { position:relative; flex:1; display:grid; align-content:center; }
-#constructor.pw-production #herobody .ha-ability-grid > .hx-bay .hx-an { gap:2px; line-height:1.2; overflow-wrap:anywhere; }
-#constructor.pw-production #herobody .ha-ability-grid > .hx-bay .hero-pictogram { width:24px; height:24px; flex-basis:24px; }
-#constructor.pw-production .ha-ability-grid > .hx-bay .pw-skill-description:not([open]) > summary { inset:0; height:auto; min-height:0; width:auto; }
+#constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) { box-sizing:border-box; width:100%; aspect-ratio:1; min-height:0; gap:2px; padding:4px; }
+#constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) > .hx-grow { position:relative; flex:1; display:grid; align-content:center; }
+#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hx-an { gap:2px; line-height:1.2; overflow-wrap:anywhere; }
+#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hero-pictogram { width:24px; height:24px; flex-basis:24px; }
+#constructor.pw-production .ha-ability-grid .pw-skill-description:not([open]) > summary { inset:0; height:auto; min-height:0; width:auto; }
+#constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(> .hx-row) { grid-auto-rows:1fr; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-row { padding:3px; min-height:min-content; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-an { display:flex; flex-direction:column; align-items:center; text-align:center; font-size:11px; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-badge { justify-self:center; text-align:center; white-space:normal; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-btn { min-height:44px; }
 #constructor.pw-production #herobody .hx-bays .hx-bay.off { border-style:dashed; }
 #constructor.pw-production #herobody .hx-bays .hx-badge { padding:0; border:0; background:none; color:#99b7c4; font-size:8px; }
 #constructor.pw-production #herobody .hx-bays [data-hunequip] { border-radius:7px; top:-4px; right:-1px; height:26px; min-height:26px; }
