@@ -21,9 +21,9 @@ window.__productionResourceTick = (add = 123) => {
     resources: {...player.resources, credits: (player.resources.credits ?? 0) + add}}}};
   shipyard.refreshHeroes(); shipyard.refreshQueue();
 };
-window.__productionSpaceportScene = () => {
+window.__productionSpaceportScene = (unfunded) => {
   window.__spaceportBackup = structuredClone(s);
-  s.players[ME].resources = Object.fromEntries(data.resources.map(id => [id, 90000]));
+  s.players[ME].resources = Object.fromEntries(data.resources.map(id => [id, unfunded ? 0 : 90000]));
   s.players[ME].technologies = { completed: Object.keys(data.technologies) };
   const world = Object.values(s.planets).find(p => p.owner === ME);
   world.buildings = world.buildings.filter(b => b.type !== 'spaceport');
@@ -41,6 +41,7 @@ window.__productionReserve = (withPassive) => {
   if (withPassive) hero.passives = [...new Set([...(hero.passives ?? []), 'ballistic_model'])];
   shipyard.render();
 };
+window.__spaceportWaiting = () => (s.planets[window.__spaceportWorld].buildQueue ?? []).some(q => q.building === 'spaceport');
 window.__spaceportOrdered = () => (s.planets[window.__spaceportWorld].buildQueue ?? []).some(q => q.building === 'spaceport') ||
   s.scheduled.some(e => e.type === 'construction.complete' && e.payload.building === 'spaceport' && e.payload.planetId === window.__spaceportWorld);
 window.__productionFixture = (ready = true) => {
@@ -104,7 +105,8 @@ try {
     assert.ok(Math.abs(scrollAfter - scrollBefore) <= 2, `building scroll reset: ${scrollBefore} -> ${scrollAfter}`);
     // Телефон, 2026-11-16: «Построить» космопорт срабатывало с третьего касания — каталог
     // пересобирался каждую секунду. Начисление не трогает кнопку, а запас — без десятых.
-    await page.evaluate(() => window.__productionSpaceportScene());
+    const unfunded = width === 390 || width === 1440;
+    await page.evaluate(poor => window.__productionSpaceportScene(poor), unfunded);
     const go = page.locator('#constructor [data-bw-go="spaceport"]');
     await go.waitFor();
     await page.waitForTimeout(250); // past the scroll idle guard: ticks really refresh
@@ -116,6 +118,8 @@ try {
     assert.doesNotMatch(await page.locator('#constructor .pw-stock').innerText(), /\d[.,]\d/, 'stock shows tenths');
     if (width < 600) await go.tap(); else await go.click();
     assert.equal(await page.evaluate(() => window.__spaceportOrdered()), true, 'first tap did not order the spaceport');
+    assert.equal(await page.evaluate(() => window.__spaceportWaiting()), unfunded, 'spaceport waits for funding only when needed');
+    if (unfunded) assert.match(await page.locator('#constructor .pw-job.waiting').first().innerText(), /ждёт ресурсов|waiting for resources/i);
     assert.equal(await go.count(), 0, 'ordered spaceport still offers «Build»');
     await page.evaluate(() => window.__productionSpaceportReset());
     await openLane(page, 'ships');

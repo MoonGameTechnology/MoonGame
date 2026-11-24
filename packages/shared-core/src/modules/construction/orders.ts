@@ -1,5 +1,5 @@
 /** Стройка: приказы игрока. Вынесено из `../construction.ts` (SLIM). */
-import type { ModuleSetupApi } from '../../kernel/module';
+import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { BuildUnitPayload, CompletePayload } from '../../state/construction';
 import {
   type BuildingDamage,
@@ -20,8 +20,10 @@ import {
   requireUnlocked,
   slotsAt,
   startNextAfter,
+  startNextQueued,
   suppressed,
 } from './kit';
+import type { Planet } from '../../state/gameState';
 import { FORTRESS_CORE, buildingRepairQuote } from '../../state/fortress';
 import {
   GROUND_FACILITY,
@@ -31,7 +33,7 @@ import {
 } from '../../state/buildFacilities';
 import type { StructureDamage } from '../../util/structureDamage';
 import { allowedBuildings, isBuildable } from '../../state/sectorKind';
-import { buildingLevel, buildingMaxLevel } from '../../data/schemas';
+import { buildingMaxLevel } from '../../data/schemas';
 import { canAfford, payCost } from '../../util/treasury';
 import { hoursToMs } from '../../action/types';
 import { matchBuildingHours, matchCost } from '../../util/pricing';
@@ -41,6 +43,28 @@ import { scheduleCompletion } from './schedule';
 import { shuttleBayAt } from '../../state/shuttle';
 import { validateLoadout, withBonusSlots } from '../../util/loadout';
 import { worksFor } from '../../util/infestation';
+
+/** Admit a legal building order. A waiting head owns the lane even between retries. */
+function placeBuildingOrder(h: HandlerContext, planet: Planet, order: {
+  kind: 'building' | 'upgrade'; playerId: string; building: string; level?: number; uid?: string;
+}): void {
+  const spec = orderSpec(h.state, h.ctx.data, order);
+  if (!spec) return h.reject('E_UNKNOWN_BUILDING');
+  const resources = h.state.players[order.playerId]!.resources;
+  if (laneBusy(h, planet.id, 'buildings') || planet.buildQueue?.some(q => q.kind !== 'unit') ||
+      !canAfford(resources, spec.cost)) {
+    const code = enqueueOrder(h, planet, order);
+    if (code) return h.reject(code);
+    startNextQueued(h, planet, 'buildings');
+    return;
+  }
+  payCost(resources, spec.cost);
+  scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id });
+  h.emit('construction.started', {
+    kind: order.kind, planetId: planet.id, playerId: order.playerId, building: order.building,
+    ...(order.level !== undefined ? { level: order.level } : {}),
+  });
+}
 
 /** Возможности урона и задержки, ремонт, постройка и улучшение зданий. */
 export function registerBuildingOrders(api: ModuleSetupApi): void {
@@ -97,7 +121,7 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     if (typeof payload?.planetId !== 'string' || typeof payload?.building !== 'string') {
       return h.reject('E_BAD_PAYLOAD');
     }
-    const { planet, player } = ownedPlanet(h, action, payload.planetId);
+    const { planet } = ownedPlanet(h, action, payload.planetId);
     if (planet.fortress?.assembly?.from === 0) return h.reject('E_UNDER_CONSTRUCTION');
     const stopped = suppressed(h, planet.id);
     if (stopped) {
@@ -170,34 +194,7 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     ) {
       return h.reject('E_ALREADY_PAUSED'); // resume it instead of re-ordering fresh
     }
-    // BLD-1: полоса занята — заказ встаёт в очередь и стартует сам. Денег у него
-    // здесь не спрашивают: он сейчас и не стартует (правило 3).
-    if (laneBusy(h, planet.id, 'buildings')) {
-      const code = enqueueOrder(h, planet, {
-        kind: 'building',
-        playerId: action.playerId,
-        building: payload.building,
-      });
-      return code ? h.reject(code) : undefined;
-    }
-    const level1 = buildingLevel(def, 1);
-    const cost = matchCost(h.state, level1.cost);
-    if (!canAfford(player.resources, cost)) {
-      return h.reject('E_INSUFFICIENT');
-    }
-    payCost(player.resources, cost);
-    scheduleCompletion(h, matchBuildingHours(h.state, level1.buildTimeHours), {
-      kind: 'building',
-      planetId: planet.id,
-      playerId: action.playerId,
-      building: payload.building,
-    });
-    h.emit('construction.started', {
-      kind: 'building',
-      planetId: planet.id,
-      building: payload.building,
-      playerId: action.playerId,
-    });
+    placeBuildingOrder(h, planet, { kind: 'building', playerId: action.playerId, building: payload.building });
   });
 
   api.onAction('building.upgrade', (action, h) => {
@@ -205,7 +202,7 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     if (typeof payload?.planetId !== 'string' || typeof payload?.building !== 'string') {
       return h.reject('E_BAD_PAYLOAD');
     }
-    const { planet, player } = ownedPlanet(h, action, payload.planetId);
+    const { planet } = ownedPlanet(h, action, payload.planetId);
     if (planet.fortress?.assembly?.from === 0) return h.reject('E_UNDER_CONSTRUCTION');
     const stopped = suppressed(h, planet.id);
     if (stopped) {
@@ -239,36 +236,8 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     ) {
       return h.reject('E_ALREADY_PAUSED'); // resume it instead of re-ordering fresh
     }
-    if (laneBusy(h, planet.id, 'buildings')) {
-      const code = enqueueOrder(h, planet, {
-        kind: 'upgrade',
-        playerId: action.playerId,
-        building: instance.type,
-        level: nextLevel,
-        uid: instance.uid,
-      });
-      return code ? h.reject(code) : undefined;
-    }
-    const next = buildingLevel(def, nextLevel);
-    const cost = matchCost(h.state, next.cost);
-    if (!canAfford(player.resources, cost)) {
-      return h.reject('E_INSUFFICIENT');
-    }
-    payCost(player.resources, cost);
-    scheduleCompletion(h, matchBuildingHours(h.state, next.buildTimeHours), {
-      kind: 'upgrade',
-      planetId: planet.id,
-      playerId: action.playerId,
-      building: instance.type,
-      level: nextLevel,
-      uid: instance.uid,
-    });
-    h.emit('construction.started', {
-      kind: 'upgrade',
-      planetId: planet.id,
-      building: instance.type,
-      level: nextLevel,
-      playerId: action.playerId,
+    placeBuildingOrder(h, planet, {
+      kind: 'upgrade', playerId: action.playerId, building: instance.type, level: nextLevel, uid: instance.uid,
     });
   });
 }

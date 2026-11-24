@@ -106,10 +106,12 @@ describe('цены партии — ядро списывает, планиру�
     expect(completesAt(r.state, 'construction.complete')).toBe(4 * HOUR);
   });
 
-  it('не хватает на цену партии — отказ, хотя на цену каталога хватило бы', () => {
+  it('заказ ждёт полной цены партии, даже когда уже хватает на цену каталога', () => {
     const st = stateWith({ metal: 100 }, PRICING);
-    const r = kernel.applyAction(st, act('building.construct', { planetId: 'A', building: 'mine' }), ctx(0));
-    expect(r.ok ? 'ok' : r.code).toBe('E_INSUFFICIENT');
+    const waiting = ok(kernel.applyAction(st, act('building.construct', { planetId: 'A', building: 'mine' }), ctx(0))).state;
+    expect(waiting.planets.A?.buildQueue?.[0]?.building).toBe('mine');
+    expect(waiting.players.p1?.resources.metal).toBe(100);
+    expect(completesAt(waiting, 'construction.complete')).toBeUndefined();
   });
 
   it('улучшение — по цене и сроку партии', () => {

@@ -532,6 +532,8 @@ export const FACTION_CONTACT_SOLO_MIGRATION = after(MISSILE_RESEARCH_SOLO_MIGRAT
 /** TEC-6: rules only — `speedup` 1.2.0 applies account cards (`card.speedup`, `card.resources`). */
 export const CARDS_SOLO_MIGRATION = after(FACTION_CONTACT_SOLO_MIGRATION, { toRules: '00788c2d5669fa' });
 
+export const BUILD_QUEUE_SOLO_MIGRATION = after(CARDS_SOLO_MIGRATION, { toRules: '189adf09fc2dd1' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -589,4 +591,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   MISSILE_RESEARCH_SOLO_MIGRATION,
   FACTION_CONTACT_SOLO_MIGRATION,
   CARDS_SOLO_MIGRATION,
+  BUILD_QUEUE_SOLO_MIGRATION,
 ];

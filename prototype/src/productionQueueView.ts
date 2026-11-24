@@ -1,6 +1,7 @@
 import { holoIcon } from './holographicIcons';
 import { heroDisplayName } from './heroStaff';
-import { matchUnitHours, orderLane, type GameState } from '../../packages/shared-core/src/index';
+import { buildingLevel, matchCost, matchUnitHours, orderLane, type GameState } from '../../packages/shared-core/src/index';
+import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
 import { displayUnit, buildingName, esc } from './format';
@@ -109,6 +110,15 @@ function jobArt(job: Pick<LaneJob, 'unit' | 'building'>): string {
   return (job.unit ? catalogPortraitHtml('u', job.unit, data, 'thumb') : '') || BUILD_ICON[job.building ?? ''] || '';
 }
 
+function waitingLabel(state: GameState, world: string, lane: ProductionLane): string {
+  const head = lane === 'buildings' ? state.planets[world]?.buildQueue?.find(q => q.kind !== 'unit') : undefined;
+  const def = head?.building && data.buildings[head.building];
+  if (head && def && !canAfford(state.players[head.playerId]?.resources ?? {}, matchCost(state, buildingLevel(def, head.level ?? 1).cost))) {
+    return t('build.state.wait-res');
+  }
+  return t('build.state.waiting');
+}
+
 function laneCard(state: GameState, world: string, lane: ProductionLane, active: ProductionLane | null): string {
   const { jobs, paused } = laneJobs(state, world, lane);
   const run = jobs[0];
@@ -122,7 +132,7 @@ function laneCard(state: GameState, world: string, lane: ProductionLane, active:
     ? `<b>${esc(run.label)}</b>${bar}`
     : `<b class="pw-lane-free">${t(paused.length ? 'production.lane.paused' : 'production.lane.free')}</b>`;
   const end = run
-    ? `${run.at !== undefined ? liveTimerHtml(run.at, 'hms') : `<span>${t('build.state.waiting')}</span>`}${more > 0 ? `<span class="pw-lane-more">+${more}</span>` : ''}`
+    ? `${run.at !== undefined ? liveTimerHtml(run.at, 'hms') : `<span>${waitingLabel(state, world, lane)}</span>`}${more > 0 ? `<span class="pw-lane-more">+${more}</span>` : ''}`
     : holoIcon('plus-circle');
   return (
     `<button class="pw-lane-card${lane === active ? ' on' : ''}${run ? '' : ' idle'}" data-pw-lane="${lane}" aria-pressed="${lane === active}">` +
@@ -157,12 +167,14 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   }
   const { jobs, paused } = laneJobs(state, world, lane);
   if (!jobs.length && !paused.length) return `<p class="pw-strip-idle">${t('production.lane.idle')}</p>`;
-  const ready = laneReadyTimes(state.time, jobs);
+  // A waiting building at the head has no scheduled start. Its followers have no ETA either.
+  const pendingStart = lane === 'buildings' && jobs.length > 0 && jobs[0]!.at === undefined;
+  const ready = pendingStart ? [] : laneReadyTimes(state.time, jobs);
   const timer = (at: number | undefined): string => (at === undefined ? '<span></span>' : liveTimerHtml(at, 'hms'));
   const rows = jobs.map(
     (j, i) =>
       `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${esc(j.label)}</b>` +
-      timer(ready[i]) +
+      (pendingStart && i === 0 ? `<span>${waitingLabel(state, world, lane)}</span>` : timer(ready[i])) +
       (j.cancel ? `<button class="btn-x" ${j.cancel} aria-label="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}" title="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}">×</button>` : '<span></span>') +
       `${j.at !== undefined && j.duration ? `<progress max="100" value="${barPct(j.at, j.duration, state.time)}"></progress>` : ''}` +
       (j.speed || j.card

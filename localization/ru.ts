@@ -1045,6 +1045,7 @@ export const ru: Record<string, string> = {
   // --- callsign — Позывные ботов.
   'build.action.build': 'Строить',
   'build.action.no-res': 'Не хватает ресурсов',
+  'build.action.queue': 'В очередь',
   'build.action.upgrade': 'Улучшить',
   'build.lander.troop': 'Боец на борту',
   'build.cat.all': 'Все',
@@ -1066,6 +1067,7 @@ export const ru: Record<string, string> = {
   'build.state.max': 'Макс. уровень',
   'build.state.queued': 'строится',
   'build.state.upgrading': 'улучшается',
+  'build.state.wait-res': 'ждёт ресурсов',
   'build.state.waiting': 'в очереди',
   'build.tech.needs': 'Нужна технология {tech}',
   'callsign.comet': 'Комета',

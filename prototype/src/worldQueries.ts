@@ -161,12 +161,10 @@ export function enqueueBuild(planetId: string, order: QueuedBuild): boolean {
     );
     return false;
   }
-  // Тост «в очередь» — ПРЕДСКАЗАНИЕ клиента: полоса занята, значит ядро поставит заказ
-  // в ряд, а не начнёт его. Держать это предсказание можно ровно потому, что оно
-  // косметическое: правду показывает панель конвейера, которая читает состояние, и
-  // следующий снимок её поправит. Раньше тост был только в соло — в сети локальной
-  // очереди не было вовсе, и тап не отвечал игроку ничем.
-  const queued = !!activeConstruction(planetId, orderLane(data, { kind: order.kind, unit: order.id }));
+  // Предсказываем только тост. Сам заказ оплачивает и запускает ядро.
+  const lane = orderLane(data, { kind: order.kind, unit: order.id });
+  const queued = !!activeConstruction(planetId, lane) || (lane === 'buildings' &&
+    (coreQueue(planetId, lane).length > 0 || !afford(queuedCost(game.world(), data, planetId, order))));
   if (!game.playerOrder(queuedAction(planetId, order))) return false;
   if (queued) {
     game.note(t('queue.added', { what: queuedLabel(order), at: game.placeName(planetId) }));

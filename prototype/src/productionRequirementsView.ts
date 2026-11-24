@@ -2,7 +2,7 @@ import { productionRequirements, facilityLevel } from '../../decisions/productio
 import { buildingLevel, buildingMaxLevel, matchCost, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
-import { buildingName, displayUnit, esc, cost } from './format';
+import { buildingName, displayUnit, esc, cost, curIc } from './format';
 import { completedUnitSpend } from './economy';
 import { techOfferLabel, techWhyHtml } from './techOffer';
 import { INFO_ICON } from './infoIcon';
@@ -11,12 +11,23 @@ export function productionInfoButton(kind: 'unit' | 'building', id: string): str
   return `<button class="pw-info" data-pw-info="${kind}:${esc(id)}" aria-label="${esc(t('production.info'))}">${INFO_ICON}</button>`;
 }
 
+/** Fill live deficit labels without replacing the surrounding order controls. */
+export function refreshProductionShortages(root: HTMLElement, state: GameState, me: string): void {
+  const stock = state.players[me]?.resources ?? {};
+  for (const el of root.querySelectorAll<HTMLElement>('[data-pw-short]')) {
+    const missing = Math.max(0, Math.ceil(Number(el.dataset.price) - (stock[el.dataset.pwShort!] ?? 0)));
+    const text = String(missing);
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
+
 export function productionRequirementsHtml(
   state: GameState,
   me: string,
   world: string,
   kind: 'building' | 'unit',
   id: string,
+  liveShortage = false,
 ): string {
   const needs = productionRequirements(state, me, world, data, kind, id);
   const rows: string[] = [];
@@ -29,7 +40,13 @@ export function productionRequirementsHtml(
       ? completedUnitSpend(state, { unit: id, count: 1, modules: [] })
       : def && level < buildingMaxLevel(def) ? matchCost(state, buildingLevel(def, level + 1).cost) : {};
     const shortage = Object.fromEntries(Object.entries(price).map(([r,n]) => [r, Math.ceil(n - (state.players[me]?.resources[r] ?? 0))]).filter(([,n]) => Number(n) > 0));
-    if (Object.keys(shortage).length) resources = `<div class="pw-requirement-row"><span>${t('production.resources-required')} ${cost(shortage)}</span><button data-pw-income="${esc(world)}">${t('production.planet-income')} ›</button></div>`;
+    if (Object.keys(shortage).length) {
+      // Keep the button under the pointer while income changes the missing amount.
+      const amounts = liveShortage ? Object.keys(shortage).map(r =>
+        `<span class="rcost rc-${esc(r)}">${curIc(r)}<span data-pw-short="${esc(r)}" data-price="${price[r]}"></span></span>`,
+      ).join(' ') : cost(shortage);
+      resources = `<div class="pw-requirement-row"><span>${t('production.resources-required')} ${amounts}</span><button data-pw-income="${esc(world)}">${t('production.planet-income')} ›</button></div>`;
+    }
   }
   const arsenal = state.players[me]?.arsenal;
   if (

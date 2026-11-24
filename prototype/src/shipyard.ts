@@ -60,7 +60,6 @@ import {
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, displayUnit, cost as priceHtml, fmtDur, fmtEta } from './format';
-import { patchLiveTimers } from './liveTimers';
 import { hoursLeft, unitLaneOrders } from './buildProgress';
 import { HOUR } from './time';
 import { motionOn } from './graphicsPrefs';
@@ -818,7 +817,7 @@ export function initShipyard(host: YardHost) {
     if (paintedTab === painting) restoreDetails();
     const scroller = host.root().querySelector('#constructorbody');
     paintedTab = painting;
-    presentProduction(host.root()); patchLiveTimers(host.root(), state.time);
+    presentProduction(host.root()); refresh.liveValues();
     if (scroller && keep) scroller.scrollTop = keep;
     return true;
   }
