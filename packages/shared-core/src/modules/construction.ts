@@ -15,7 +15,7 @@ export type { BuildingHit, BuildingDamage, DelayedOrder, ConstructionDelay } fro
  *   - orders: `building.construct` / `building.upgrade` / `unit.build`, each
  *     paid up-front from the ordering player's treasury (`Player.resources`) and
  *     finished after `buildTimeHours` (timeScale-scaled) via a scheduled
- *     `construction.complete`. Fail-secure: an unaffordable / unauthorized order
+ *     `construction.complete`. Buildings and upgrades can wait unpaid. An unauthorized order
  *     is rejected and charges nothing (OWASP A10). Delivery is gated on still
  *     owning the planet — lose it mid-build and the investment is forfeited.
  *   - defense: each standing building toughens the garrison through the
@@ -42,7 +42,7 @@ export const constructionModule: GameModule = {
   // 1.14.0: a running unit build is parked when its world leaves control; resume re-asks (BAL-19).
   // 1.15.2: приостановленная постройка держит своё место в крепости (ponytail-аудит).
   // 1.16.0: возможность `construction.hasten` — ускорение идущего заказа (TEC-3).
-  version: '1.16.0',
+  version: '1.17.0',
   setup(api) {
     registerHasten(api);
     registerBuildingOrders(api);

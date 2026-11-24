@@ -1,4 +1,5 @@
 import type { GameState } from '../../packages/shared-core/src/index';
+import { refreshProductionShortages } from './productionRequirementsView';
 import { patchLiveTimers } from './liveTimers';
 import { refreshProductionStock } from './productionIncome';
 import { laneStripHtml, productionLanesHtml } from './productionQueueView';
@@ -97,7 +98,13 @@ export function initProductionRefresh(host: ProductionRefreshHost) {
     if (wait < 1000) early = setTimeout(refresh, wait + 30);
   };
 
+  const liveValues = (): void => {
+    const state = host.state(), root = host.root();
+    if (host.tab() === 'buildings') refreshProductionShortages(root, state, host.me());
+    patchLiveTimers(root, state.time);
+  };
   return {
+    liveValues,
     queueHtml,
     stripHtml,
     painted: () => {
@@ -142,7 +149,7 @@ export function initProductionRefresh(host: ProductionRefreshHost) {
         return;
       patch('#cn-queue', queueHtml);
       patch('.pw-lane-strip', stripHtml);
-      patchLiveTimers(root, host.state().time);
+      liveValues();
     },
   };
 }

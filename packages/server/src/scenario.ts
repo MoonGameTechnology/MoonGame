@@ -100,7 +100,8 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '127'; // TEC-6: порядок тот же; `speedup` 1.2.0 —
+export const MODULE_MANIFEST_VERSION = '128'; // construction 1.17.0: unfunded building orders wait in FIFO.
+// 127: TEC-6: порядок тот же; `speedup` 1.2.0 —
 // `card.speedup` и `card.resources`: карточки из инвентаря аккаунта тратят бюджет K без роста цены.
 // export const MODULE_MANIFEST_VERSION = '126'; // visibility 2.8.0: remember identified factions.
 // export const MODULE_MANIFEST_VERSION = '125'; // espionage 3.2.0: no free agents in new games.

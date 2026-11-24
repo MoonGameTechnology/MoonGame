@@ -54,7 +54,7 @@ import { invalidatePanel, renderPanel } from './sidePanel';
 import { PRODUCTION_UNITS } from './productionRoster';
 import { refusalText } from '../../decisions/refusalText';
 import { productionRequirementsHtml, productionUnlocksHtml } from './productionRequirementsView';
-import { enqueueBuild, myRes } from './worldQueries';
+import { afford, enqueueBuild, myRes } from './worldQueries';
 import { readLocal, writeLocal } from './localStore';
 
 /** Что справке нужно от игры. Мир, позывной, мета, досье и забег — в `main.ts`. */
@@ -191,7 +191,7 @@ function codexBuildBtn(kind: string, id: string): string {
       const code = canOrder(live(), upgradeBuilding(me(), p.id, id));
       if (code !== null) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
       const c = def ? matchCost(live(), buildingLevel(def, inst.level + 1).cost) : undefined;
-      return `<button class="cx-build" data-cx-upg="${id}"${code ? ' disabled' : ''}>${t('side.build.upgrade', { c: '' })}${cost(c, myRes())}</button>`;
+      return `<button class="cx-build" data-cx-upg="${id}">${afford(c) ? t('side.build.upgrade', { c: '' }) : t('build.action.queue') + ' · '}${cost(c, myRes())}</button>`;
     }
     const buildable = canBuildHere(p, id, data, feedsOnBiomass(live(), me(), data));
     // buildingLocked, а не только «уже стоит»: СТРОЯЩЕЕСЯ здание ещё не в p.buildings
@@ -200,7 +200,8 @@ function codexBuildBtn(kind: string, id: string): string {
     if (!buildable || game.buildingLocked(p.id, id)) return '';
     const code = canOrder(live(), buildBuilding(me(), p.id, id));
     if (code) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
-    return `<button class="cx-build" data-build="building:${id}">▣ ${t('codex.build-here')} · ${cost(matchCost(live(), data.buildings[id]?.cost), myRes())}</button>`;
+    const price = matchCost(live(), data.buildings[id]?.cost);
+    return `<button class="cx-build" data-build="building:${id}">▣ ${t(afford(price) ? 'codex.build-here' : 'build.action.queue')} · ${cost(price, myRes())}</button>`;
   }
   if (kind === 'u' && data.units[id]) {
     const code = canOrder(live(), buildUnit(me(), p.id, id, 1));

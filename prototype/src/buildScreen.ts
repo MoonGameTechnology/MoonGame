@@ -44,6 +44,7 @@ import {
   orderableTroops,
   orderHours,
 } from '../../decisions/landerTroops';
+import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { canBuildHere } from '../../decisions/buildGate';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { worldName } from './planetName';
@@ -128,8 +129,8 @@ export type BuildUpSt =
   | { up: 'max' }
   | { up: 'lock'; code: string };
 
-function upgradeState(code: string | null, waiting: boolean): BuildUpSt {
-  if (code === null) return { up: 'ready', affordable: true };
+function upgradeState(code: string | null, waiting: boolean, affordable: boolean): BuildUpSt {
+  if (code === null) return { up: 'ready', affordable };
   if (code === 'E_INSUFFICIENT') return { up: 'ready', affordable: false };
   if (code === 'E_MAX_LEVEL') return { up: 'max' };
   if (code === 'E_ALREADY_QUEUED' || code === 'E_ALREADY_PAUSED') return { up: 'queued', waiting };
@@ -174,6 +175,9 @@ export function buildRowState(
   // после постройки (`station.deploy`).
   if (node && mine.length === 0 && !canBuildHere(node, id, data, feedsOnBiomass(state, me, data)))
     return { st: 'hidden' };
+  const affordable = (level: number) => canAfford(
+    state.players[me]?.resources ?? {}, matchCost(state, buildingLevel(data.buildings[id]!, level).cost),
+  );
   const built = (): BuildRowSt => ({
     st: 'built',
     level: Math.max(...mine.map((b) => b.level)),
@@ -182,7 +186,7 @@ export function buildRowState(
       ? { up: 'queued', waiting: waiting('upgrade') }
       : Math.max(...mine.map((b) => b.level)) >= buildingMaxLevel(data.buildings[id]!)
         ? { up: 'max' }
-        : upgradeState(probe(upgradeBuilding(me, planetId, id)), waiting('upgrade')),
+        : upgradeState(probe(upgradeBuilding(me, planetId, id)), waiting('upgrade'), affordable(mine[0]!.level + 1)),
   });
   const code = probe(buildBuilding(me, planetId, id));
   // Все экземпляры уже стоят, а проба говорит «можно»: так отвечает сетевой матч, где
@@ -190,7 +194,7 @@ export function buildRowState(
   // сервер отказывал «уже построено». Предел экземпляров берём из данных.
   const full = mine.length >= (data.buildings[id]?.maxPerPlanet ?? 1);
   if (full && (code === null || code === 'E_INSUFFICIENT')) return built();
-  if (code === null) return { st: 'avail', affordable: true };
+  if (code === null) return { st: 'avail', affordable: affordable(1) };
   if (code === 'E_INSUFFICIENT') return { st: 'avail', affordable: false };
   if (code === 'E_ALREADY_QUEUED' || code === 'E_ALREADY_PAUSED')
     return { st: 'queued', waiting: waiting('building') };
@@ -219,8 +223,8 @@ function builtRight(
 ): string {
   const up = st.up;
   if (up.up === 'ready') {
-    const label = up.affordable ? t('build.action.upgrade') : t('build.action.no-res');
-    return `<button class="bw-take btn-main" data-bw-up="${id}"${up.affordable ? '' : ' disabled'}>▲ ${label}</button>`;
+    const label = up.affordable ? t('build.action.upgrade') : t('build.action.queue');
+    return `<button class="bw-take btn-main" data-bw-up="${id}">▲ ${label}</button>`;
   }
   if (up.up === 'queued') {
     const label = up.waiting ? t('build.state.waiting') : t('build.state.upgrading');
@@ -308,8 +312,8 @@ export function buildScreenHtml(
             ? ''
             : st.st === 'lock'
             ? `<span class="bw-st lock">🔒 ${esc(lockText(st.code))}</span>`
-            : `<button class="bw-take btn-main" data-bw-go="${id}"${st.affordable ? '' : ' disabled'}>▷ ${
-                st.affordable ? t('build.action.build') : t('build.action.no-res')
+            : `<button class="bw-take btn-main" data-bw-go="${id}">▷ ${
+                st.affordable ? t('build.action.build') : t('build.action.queue')
               }</button>`;
     // Эффект СВОЕГО уровня: построенное показывает, что даёт СЕЙЧАС, остальное — L1.
     const currentFx = p.fortress && id === 'starfort' ? t('fortress.core-effect', { n: buildingLevel(def, shownLvl).buildSlots })
@@ -334,7 +338,7 @@ export function buildScreenHtml(
           : st.up.up === 'max'
             ? 'built'
             : st.up.up;
-    const row = compact ? productionBuildingRow(state, planetId, id, st.st === 'built' ? st.level : 0, Math.min(nextLvl, maxLvl), name, right, foot, productionRequirementsHtml(state, me, planetId, 'building', id), p.buildings.filter(b => b.type === id).map(b => buildingRepairHtml(state, me, planetId, b, probe)).join('')) :
+    const row = compact ? productionBuildingRow(state, planetId, id, st.st === 'built' ? st.level : 0, Math.min(nextLvl, maxLvl), name, right, foot, productionRequirementsHtml(state, me, planetId, 'building', id, true), p.buildings.filter(b => b.type === id).map(b => buildingRepairHtml(state, me, planetId, b, probe)).join('')) :
       `<div class="bw-item st-${look}"${p.fortress && id === 'starfort' ? '' : ` data-bw="${id}"`}>` +
       `<div class="bw-ih"><span class="bw-ic">${BUILD_ICON[id] ?? '▣'}</span><b>${name}</b>${right}${productionInfoButton('building', id)}</div>` +
       productionRequirementsHtml(state, me, planetId, 'building', id) +
