@@ -79,14 +79,32 @@ export function openTranslation(original: string): void {
   const dialog = document.createElement('dialog');
   dialog.className = 'report-dialog';
   const names = new Intl.DisplayNames([target], { type: 'language' });
-  const option = (id: string) => `<option value="${esc(id)}">${esc(names.of(id) ?? id)}</option>`;
+  const option = (id: string) => new Option(names.of(id) ?? id, id);
   dialog.innerHTML = `<header><h2>${t('translate.title')}</h2><button type="button" class="btn-x" data-close aria-label="${t('card.close')}">×</button></header>
-    <blockquote></blockquote><label>${t('translate.source')}<select><option value="">${t('translate.choose')}</option>${['en', 'ru', 'de', 'es', 'pl', 'fr', 'uk', 'pt', 'it', 'tr', 'ja', 'ko', 'zh', 'ar', 'hi'].map(option).join('')}</select></label>
+    <blockquote></blockquote><label>${t('translate.source')}<select><option value="">${t('translate.choose')}</option></select></label>
     ${cap ? `<label><input type="checkbox"> ${t('translate.mobile')}</label>` : ''}
     <button type="button" data-run>${t(cap ? 'translate.google' : 'translate.act')}</button><p role="status"></p><p data-credit></p>`;
   const select = dialog.querySelector('select')!,
     go = dialog.querySelector<HTMLButtonElement>('[data-run]')!,
     out = dialog.querySelector<HTMLElement>('[role=status]')!;
+  for (const id of [
+    'en',
+    'ru',
+    'de',
+    'es',
+    'pl',
+    'fr',
+    'uk',
+    'pt',
+    'it',
+    'tr',
+    'ja',
+    'ko',
+    'zh',
+    'ar',
+    'hi',
+  ])
+    select.add(option(id));
   const credit = dialog.querySelector<HTMLElement>('[data-credit]')!;
   dialog.querySelector('blockquote')!.textContent = original;
   dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
@@ -153,8 +171,7 @@ export function openTranslation(original: string): void {
       )
         return;
       const source = language.split('-')[0]!;
-      if (!Array.from(select.options).some((o) => o.value === source))
-        select.insertAdjacentHTML('beforeend', option(source));
+      if (!Array.from(select.options).some((o) => o.value === source)) select.add(option(source));
       select.value = source;
       // Desktop may require a fresh user gesture to start a model download.
       if (cap && source === target) out.textContent = t('translate.same');
