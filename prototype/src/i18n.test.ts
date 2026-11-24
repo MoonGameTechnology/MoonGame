@@ -196,6 +196,9 @@ function shippedNames(): Array<[string, string]> {
 const DATA_KEY_GAPS = new Set<string>([]);
 
 const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
+  { prefix: 'report.reason.', built_by: 'Player report category selected in the form or returned by the server' },
+  { prefix: 'report.measure.', built_by: 'Game measure returned by the moderation ledger' },
+  { prefix: 'report.state.', built_by: 'Player-visible case state' },
   {
     prefix: 'spy.callsign.',
     built_by: 'spyWindow.ts: callsignIndex(id, gen) → позывной; checked by spyWindow.test.ts',

@@ -13,6 +13,11 @@ case "${1:-}" in --pending|--replay) ;; *) exit 2 ;; esac
 [[ "$ERASURE_LEDGER" = /* && -f "$ERASURE_LEDGER" && ! -L "$ERASURE_LEDGER" ]] || exit 1
 image="$(docker inspect --format '{{.Image}}' "${ERASURE_DOCKER_SERVER:-deploy-server-1}")"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+report_args=()
+report_volume="${ERASURE_REPORT_VOLUME:-deploy_report-data}"
+if docker volume inspect "$report_volume" >/dev/null 2>&1; then
+  report_args=(--mount "type=volume,src=$report_volume,dst=/app/report-data" --env REPORT_ERASURE_DB=/app/report-data/cases.sqlite)
+fi
 transport_args=()
 if [ -n "${ERASURE_DB_TLS_CA_FILE:-}" ]; then
   [[ "$ERASURE_DB_TLS_CA_FILE" = /* && -f "$ERASURE_DB_TLS_CA_FILE" && ! -L "$ERASURE_DB_TLS_CA_FILE" ]] || exit 1
@@ -23,7 +28,7 @@ fi
 # The root filesystem is read-only and no host ports or Docker socket are exposed.
 exec docker run --rm --pull never --read-only --user 0:0 \
   --network "$ERASURE_DOCKER_NETWORK" --env-file "$ERASURE_DOCKER_ENV" \
-  "${transport_args[@]}" \
+  "${transport_args[@]}" "${report_args[@]}" \
   --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE \
   --security-opt no-new-privileges:true --pids-limit 128 --memory 512m --cpus 0.5 \
   --mount "type=bind,src=$(dirname "$ERASURE_LEDGER"),dst=/erasure" \

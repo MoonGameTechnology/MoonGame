@@ -56,6 +56,7 @@ import { createCorporateServices } from '../packages/server/src/corporateTransac
 import { declareAvaWar } from '../packages/server/src/serverWiring';
 import { salvageFromEvents } from '../packages/server/src/dropRoller';
 import { DEFAULT_MAP_ID, MAP_IDS, mapPreset, victoryFor, type MapId } from './src/mapCatalog';
+import { registerPlayerReports } from '../packages/server/src/playerReportApi';
 import { registerProfileApi } from '../packages/server/src/profileApi';
 import { settleMedalRewards } from '../packages/server/src/medalRewards';
 // UIX-4.4 (часть 1): push до игроков — тот же приёмник подписки и та же рассылка «своё и
@@ -1744,9 +1745,8 @@ const server = createMultiplayerServer({
         corps: corpStore,
         identify: identifySession,
       });
-      // ADM-1: админский слайс — состав живой партии и снятие игрока с места. Тот же
-      // модуль, что у канонического хоста. Без `ADMIN_LOGINS` не монтируется вовсе:
-      // «администраторов не задали» — это ОТСУТСТВИЕ поверхности, а не открытая дверь.
+      registerPlayerReports(app,{identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
+        room:id=>registry.resolve(id)});
       registerAdminApi(app, {
         identify: identifySession,
         admins: ADMIN_LOGINS,

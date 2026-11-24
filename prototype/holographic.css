@@ -642,3 +642,7 @@ body.holo-ui .termtip{padding:11px 13px 12px;font-size:var(--fs-body);
   background:linear-gradient(155deg,var(--glass-sheen),transparent 42%),var(--sf-panel),var(--void);
   border:1px solid rgba(140,233,242,.6);box-shadow:0 14px 36px rgba(0,0,0,.55);}
 body.holo-ui .termtip b{font-size:var(--fs-body);}
+
+.report-dialog{box-sizing:border-box;width:min(30rem,94%);max-height:82%;overflow-y:auto;overscroll-behavior:contain;background:#10232f;color:#e3f3f7;border:1px solid #4a8593;border-radius:12px;padding:1rem}
+.report-dialog::backdrop{background:#020910cb}.report-dialog header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}.report-dialog h2{font-size:1.12rem;overflow-wrap:anywhere}.report-dialog label,.report-dialog small{display:block;margin:.75rem 0 .35rem}.report-dialog textarea,.report-dialog select{box-sizing:border-box;display:block;width:100%;max-width:100%;margin-top:.3rem;padding:.55rem;color:inherit;background:#0b1923;border:1px solid #456978}.report-dialog p{overflow-wrap:anywhere}.report-dialog button{padding:.5rem .75rem}
+.chat-translate{padding:.15rem .35rem;font-size:.8em;color:#83d4df}.report-dialog blockquote{margin:.65rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.report-dialog [role=status]{white-space:pre-wrap}

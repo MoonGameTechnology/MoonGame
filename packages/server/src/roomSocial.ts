@@ -223,6 +223,16 @@ export class RoomSocial {
     }
   }
 
+  async reportEvidence(readerSeat: string, reporter: string, authorSeat: string, author: string, messageId: string) {
+    const entry = await this.history.findMessage?.(this.host.id, messageId);
+    const reader = this.reader(readerSeat);
+    if (!entry || (reader.account && reader.account !== reporter) || entry.message.from !== authorSeat ||
+        (entry.authorAccount ? entry.authorAccount !== author : entry.sender !== this.seatKey(authorSeat)) ||
+        !readableChat(this.host.id, entry, { ...reader, account: reporter })) return null;
+    const {id, text, channel, at, sentAt} = entry.message;
+    return {id, text, channel, at, sentAt};
+  }
+
   private seatKey(id: string): string {
     const p = this.host.state().players[id];
     return JSON.stringify([id, p?.claimedAt ?? null, p?.freedAt ?? null]);
@@ -284,8 +294,9 @@ export class RoomSocial {
     this.chatWindow.record(playerId, wall);
     try {
       await this.relayChat(msg);
-    } catch {
-      this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_UNAVAILABLE' });
+    } catch (error) {
+      const code=error instanceof Error && error.message==='E_CHAT_MUTED' ? 'E_CHAT_MUTED':'E_UNAVAILABLE';
+      this.host.send(peer, { type: 'error', matchId: this.host.id, code });
       return;
     }
     try {

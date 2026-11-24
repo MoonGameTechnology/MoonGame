@@ -2230,7 +2230,7 @@ export class MatchRoom {
     this.send(peer, message);
   }
 
-  /** Host-only DM through the session chat (`RoomSocial.sendServerChat`). */
+  reportEvidence(...args: Parameters<RoomSocial['reportEvidence']>) { return this.social.reportEvidence(...args); }
   sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean | Promise<boolean> {
     return this.social.sendServerChat(from, to, rawText);
   }

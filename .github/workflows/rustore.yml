@@ -46,6 +46,7 @@ jobs:
           node patch-android.mjs
           node patch-rustore.mjs
           node patch-vk-rewarded.mjs
+          node patch-chat-translation.mjs
           cd android
           ./gradlew assembleRelease --no-daemon
       - name: Sign and verify APK

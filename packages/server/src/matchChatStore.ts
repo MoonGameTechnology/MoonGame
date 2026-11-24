@@ -1,3 +1,4 @@
+import { PgMeasures, MemoryMeasures, type MeasureStore } from './reportMeasures';
 import { createHash } from 'node:crypto';
 import type { ChatHistoryQuery, ChatMessage } from '@void/protocol';
 import type { Pool } from 'pg';
@@ -24,6 +25,8 @@ export interface ChatReader {
   allies: string[];
 }
 export interface MatchChatStore {
+  readonly measures?: MeasureStore;
+  findMessage?(match: string, id: string): ChatEntry | undefined | Promise<ChatEntry | undefined>;
   append(
     match: string,
     entry: ChatEntry,
@@ -55,8 +58,13 @@ function threadOf(m: ChatMessage, seat: string): string {
   return m.channel === 'dm' ? 'dm:' + (m.from === seat ? m.to : m.from) : m.channel;
 }
 export class MemoryMatchChat implements MatchChatStore {
+  readonly measures = new MemoryMeasures();
   private rooms = new Map<string, ChatEntry[]>();
+  findMessage(match: string, id: string): ChatEntry | undefined {
+    return this.rooms.get(match)?.find(e => e.message.id === id);
+  }
   append(match: string, entry: ChatEntry, author?: string, recipient?: string): void {
+    if (author && this.measures.muted(author)) throw Error('E_CHAT_MUTED');
     const rows = this.rooms.get(match) ?? [];
     rows.push({ ...entry, authorAccount: author, recipientAccount: recipient });
     this.rooms.set(match, rows);
@@ -94,14 +102,21 @@ export class MemoryMatchChat implements MatchChatStore {
 }
 
 export class PostgresMatchChat implements MatchChatStore {
-  constructor(private readonly pool: Pool) {}
+  readonly measures: PgMeasures;
+  constructor(private readonly pool: Pool) { this.measures=new PgMeasures(pool); }
+  async findMessage(match: string, id: string): Promise<ChatEntry | undefined> {
+    return (await this.pool.query<ChatEntry>(`SELECT message,sender_key AS sender,target_key AS target,audience,
+      author_account AS "authorAccount",recipient_account AS "recipientAccount" FROM match_chat WHERE match_id=$1 AND message_id=$2`, [match,id])).rows[0];
+  }
   async append(match: string, e: ChatEntry, author?: string, recipient?: string): Promise<void> {
-    await this.pool.query(
+    const saved=await this.pool.query(
       `INSERT INTO match_chat(match_id, message_id, from_seat, to_seat, channel, message,
           sender_key, target_key, audience, author_account, recipient_account)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,
          COALESCE($10,(SELECT u.id FROM seats s JOIN users u ON u.login=s.nick WHERE s.room=$1 AND s.player_id=$3)),
-         COALESCE($11,(SELECT u.id FROM seats s JOIN users u ON u.login=s.nick WHERE s.room=$1 AND s.player_id=$4)))`,
+         COALESCE($11,(SELECT u.id FROM seats s JOIN users u ON u.login=s.nick WHERE s.room=$1 AND s.player_id=$4))
+       WHERE NOT EXISTS (SELECT 1 FROM report_measures WHERE target=COALESCE($10,(SELECT u.id FROM seats s JOIN users u ON u.login=s.nick WHERE s.room=$1 AND s.player_id=$3))
+         AND measure IN ('mute1h','mute24h') AND mute_until>EXTRACT(EPOCH FROM clock_timestamp())*1000)`,
       [
         match,
         e.message.id,
@@ -116,6 +131,7 @@ export class PostgresMatchChat implements MatchChatStore {
         recipient ?? null,
       ],
     );
+    if (!saved.rowCount) throw Error('E_CHAT_MUTED');
   }
   async read(match: string, r: ChatReader, thread?: ChatHistoryQuery): Promise<ChatEntry[]> {
     // The cursor is an opaque id from THIS visible conversation. Never expose a
@@ -152,6 +168,7 @@ export class PostgresMatchChat implements MatchChatStore {
     return (await this.pool.query<ChatEntry>(sql, args)).rows;
   }
   async pruneEnded(before: number): Promise<void> {
+    await this.measures.prune();
     await this.pool.query(
       `DELETE FROM match_chat c USING matches m
       WHERE c.match_id=m.id AND m.status='ended' AND m.ended_at <= $1`,

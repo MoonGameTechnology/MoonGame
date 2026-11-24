@@ -24,6 +24,9 @@
 # (проверено запуском). Разбор и готовые команды — в шапке `docker-compose.release-tls.yml`
 # и в `deploy/README.md`.
 services:
+  moderation:
+    image: ${VOID_IMAGE:?verified game image required}
+    pull_policy: always
   server:
     # Digest ref, never a tag — a tag can be re-pointed after verification, which would
     # make the cosign check theatre. image.yml prints the exact line in its run summary.
