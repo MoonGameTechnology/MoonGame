@@ -1,6 +1,6 @@
 /** Local window geometry. Never reads selection, camera or simulation state. */
 import { t } from '../../localization/runtime';
-import type { HoloPoint, HoloRect } from './holographicLayout';
+import { windowInsets, type HoloPoint, type HoloRect, type WindowInsets } from './holographicLayout';
 
 const WINDOWS = [
   ['holo-selection-window', '', '.phead,.holo-command-head,.chlabel'],
@@ -11,6 +11,9 @@ const WINDOWS = [
   ['market', '.mkbox', '.lw-head'],
   ['constructor', '.cnbox', '.cn-head'],
   ['diplo', '.dpbox', '.dp-head'],
+  // Сведения по партии, как Дипломатия (аудит ПК 2026-11-24): плавают у правого края.
+  ['spywin', '.spbox', '.dp-head'],
+  ['coalwin', '.dpbox', '.dp-head'],
   ['playercard', '.pcbox', '.pc-head'],
   ['settings', '.setbox', '.pc-head'],
   ['codex', '.cxbox', '.cx-head'],
@@ -33,11 +36,13 @@ const CENTERED: ReadonlySet<string> = new Set(['constructor']);
 /** Центр экрана под хромом HUD: по горизонтали — середина, по вертикали — середина места
  *  ниже `top`. Не влезает — прижимается так же, как любое окно ({@link fitWindowPosition}). */
 export function centeredWindowPosition(
-  size: { width: number; height: number }, viewport: { width: number; height: number }, top = 12,
+  size: { width: number; height: number }, viewport: { width: number; height: number },
+  insets: number | Partial<WindowInsets> = 12,
 ): HoloPoint {
+  const { top } = windowInsets(insets);
   return fitWindowPosition(
     { x: (viewport.width - size.width) / 2, y: top + (viewport.height - top - size.height) / 2 },
-    size, viewport, top,
+    size, viewport, insets,
   );
 }
 
@@ -45,15 +50,18 @@ export function centeredWindowPosition(
  *  `top` is where the HUD chrome ends (resources, tabs, objectives): a window whose title
  *  slid under it could be neither dragged back nor used — owner's report 2026-09-25, the
  *  order window hid under the resource bar. A window taller than the room below the
- *  chrome stays at `top` and scrolls, instead of being pushed up under it. */
+ *  chrome stays at `top` and scrolls, instead of being pushed up under it. The other
+ *  insets keep it off the tool column, the pinned-fleet row and the bottom bar
+ *  ({@link WindowInsets}); a window wider than the room keeps its left edge in it. */
 export function fitWindowPosition(
   p: HoloPoint, size: { width: number; height: number }, viewport: { width: number; height: number },
-  top = 12,
+  insets: number | Partial<WindowInsets> = 12,
 ): HoloPoint {
+  const { top, left, right, bottom } = windowInsets(insets);
   const clamp = (n: number, min: number, max: number): number => Math.max(min, Math.min(n, Math.max(min, max)));
   return {
-    x: clamp(p.x, 12, viewport.width - size.width - 12),
-    y: clamp(p.y, top, viewport.height - size.height - 12),
+    x: clamp(p.x, left, viewport.width - size.width - right),
+    y: clamp(p.y, top, viewport.height - size.height - bottom),
   };
 }
 
@@ -64,13 +72,13 @@ export function fitWindowPosition(
  * 1,25 вставало бы на четверть дальше от угла, чем его поставили, и уезжало за край.
  */
 export function zoomedPlacement(
-  p: HoloPoint, viewportHeight: number, zoom: number,
+  p: HoloPoint, viewportHeight: number, zoom: number, bottom = 12,
 ): { left: number; top: number; room: number } {
   const z = zoom > 0 ? zoom : 1;
   return {
     left: Math.round(p.x / z),
     top: Math.round(p.y / z),
-    room: Math.max(80, (viewportHeight - p.y - 12) / z),
+    room: Math.max(80, (viewportHeight - p.y - bottom) / z),
   };
 }
 
@@ -138,7 +146,7 @@ export function initFloatingWindows() {
   let enabled = false;
   let viewport = { width: 1280, height: 720 };
   let viewZoom = 1;
-  let topInset = 12;
+  let insets: WindowInsets = windowInsets();
   let drag: { entry: WindowEntry; id: number; start: HoloPoint; origin: HoloPoint } | null = null;
   let releasedRoot: HTMLElement | null = null;
   const observer = typeof ResizeObserver !== 'undefined'
@@ -172,14 +180,14 @@ export function initFloatingWindows() {
   };
   /** Зум — самого узла (`currentCSSZoom`): окна вне списка зума остаются в масштабе 1. */
   const place = (node: HTMLElement, point: HoloPoint): void => {
-    const at = zoomedPlacement(point, viewport.height, node.currentCSSZoom || 1);
+    const at = zoomedPlacement(point, viewport.height, node.currentCSSZoom || 1, insets.bottom);
     node.style.setProperty('left', `${at.left}px`, 'important');
     node.style.setProperty('top', `${at.top}px`, 'important');
     node.style.setProperty('--holo-window-room', `${at.room}px`);
   };
   const apply = (entry: WindowEntry): void => {
     if (!entry.node || !entry.point || !entry.size) return;
-    const point = fitWindowPosition(entry.point, entry.size, viewport, topInset);
+    const point = fitWindowPosition(entry.point, entry.size, viewport, insets);
     entry.point = point;
     place(entry.node, point);
   };
@@ -280,11 +288,12 @@ export function initFloatingWindows() {
         x: Math.round(entry.point.x), y: Math.round(entry.point.y), ...entry.size,
       } : null;
     },
-    /** Where the HUD chrome ends. Visible windows are re-fitted when it moves: a window
-     *  already standing under a taller chrome must come out from under it. */
-    setTopInset(px: number): void {
-      if (px === topInset) return;
-      topInset = px;
+    /** Where the free map area ends ({@link WindowInsets}). Visible windows are re-fitted
+     *  when it moves: a window already standing under a taller chrome must come out from
+     *  under it; one that still fits stays exactly where it is. */
+    setInsets(next: WindowInsets): void {
+      if ((['top', 'left', 'right', 'bottom'] as const).every((k) => next[k] === insets[k])) return;
+      insets = next;
       for (const entry of entries) if (entry.visible) apply(entry);
     },
     /** The window switched layout (not information): an added column widens it, and the
@@ -345,7 +354,7 @@ export function initFloatingWindows() {
           if (CENTERED.has(entry.id)) {
             if (!entry.visible) entry.userPlaced = false;
             if (!entry.userPlaced && (!entry.visible || entry.refit || resized))
-              entry.point = centeredWindowPosition(entry.size, viewport, topInset);
+              entry.point = centeredWindowPosition(entry.size, viewport, insets);
           }
           // Growing/shrinking information must never drag a window after the fleet.
           // Only a user gesture, viewport resize or a new layout (`refit`) clamps the

@@ -470,7 +470,7 @@ body.holo-ui #codex .cxbox.sc-box{width:min(560px,calc(var(--vpw) * .84));}
    на своих узлах. Включает раскладку класс .fleet-console (`holographicUi.ts`). */
 body.holo-ui #holo-selection-window.fleet-console.has-info{
   width:min(1180px,calc(var(--vpw) - 110px));--holo-window-max-height:min(460px,calc(var(--vph) - 140px));
-  grid-template-columns:[orders] 348px [comp] minmax(0,1fr) [land] 300px [end];
+  grid-template-columns:[orders] 304px [comp] minmax(0,1fr) [land] 300px [end];
   grid-template-rows:[head] auto [main] minmax(0,1fr) [foot] auto [end];
 }
 body.holo-ui #holo-selection-window.fleet-console :is(#cmdbar,#side,#side .pscroll,#side .object-brief,#side .fconsole){
@@ -517,15 +517,15 @@ body.holo-ui #holo-selection-window.fleet-console .fc-vitals{grid-column:comp/en
 .fc-title b{font-size:14px;font-weight:600;color:var(--ink);}
 .fc-info{display:inline-flex;color:var(--dim);cursor:help;}
 .fc-info .holo-icon svg{width:16px;height:16px;}
-/* «Приказы»: высокие кнопки сеткой 3×N, значок над подписью. */
+/* «Приказы»: строки «значок + подпись» сеткой 2×N — как в окне приказов без консоли.
+   Плитки 105×76 со значком над подписью были крупнее всего в окне (аудит ПК 2026-11-24). */
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body{grid-column:orders;grid-row:2;
-  align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 14px 14px;
+  align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:12px 14px 14px;
   border-right:1px solid var(--line-hi);}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button{grid-column:auto;
-  flex-direction:column;justify-content:center;align-items:center;gap:7px;min-height:74px;padding:10px 3px 9px;
-  text-align:center;border-radius:6px;}
+  min-height:40px;border-radius:6px;}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci{flex:0 0 auto;}
-body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci svg{width:26px;height:26px;}
+body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci svg{width:20px;height:20px;}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .cl{font-size:var(--fs-body);line-height:1.2;}
 /* «Состав»: параметры 2×2 с разделителями, под ними — плитки кораблей. */
 body.holo-ui #holo-selection-window.fleet-console .fc-comp{grid-column:comp;grid-row:2;padding:12px 16px 14px;
@@ -542,8 +542,8 @@ body.holo-ui #holo-selection-window.fleet-console .fc-comp{grid-column:comp;grid
 .fc-stat[data-stat=def] .holo-icon{color:var(--cyan);}
 .fc-stat[data-stat=spd] .holo-icon{color:var(--amber);}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptiles{display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:0 0 6px;}
-body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile{min-width:0;min-height:98px;padding:8px 6px 7px;
+  grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0 0 6px;}
+body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile{min-width:0;min-height:0;padding:6px 6px 7px;
   gap:3px;border-radius:6px;}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile .pt-ic .uglyph{width:30px;height:30px;}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile .pt-n{max-width:100%;font-size:var(--fs-body);color:var(--ink);}
@@ -621,7 +621,7 @@ body.holo-ui:where(.holo-w980) #holo-selection-window.fleet-console .fc-vital{mi
 /* Пустой трюм — колонки «Десант» нет (`decisions/landColumn.ts`): окно уже на её ширину,
    ⇅ стоит в «Приказах» и открывает отдельное окно. */
 body.holo-ui #holo-selection-window.fleet-console.no-land.has-info{width:min(880px,calc(var(--vpw) - 110px));
-  grid-template-columns:[orders] 348px [comp] minmax(0,1fr) [end];}
+  grid-template-columns:[orders] 304px [comp] minmax(0,1fr) [end];}
 body.holo-ui #holo-selection-window.fleet-console.no-land .fc-comp{border-right:0;}
 body.holo-ui:where(.holo-w1100) #holo-selection-window.fleet-console.no-land.has-info{width:min(880px,calc(var(--vpw) - 36px));
   grid-template-columns:[orders] 232px [comp] minmax(0,1fr) [end];}

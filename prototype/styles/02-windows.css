@@ -37,7 +37,9 @@
 .set-ctl{display:flex;align-items:center;gap:10px;}
 .set-ctl input[type=range]{flex:1;accent-color:var(--cyan);height:22px;cursor:pointer;}
 .set-val{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;color:var(--cyan);font-weight:700;}
-.set-switch{position:relative;width:46px;height:24px;flex:0 0 auto;cursor:pointer;margin-right:auto;}
+/* «вкл/выкл» — сразу за переключателем, а не у другого края окна (аудит ПК 2026-11-24). */
+.set-switch{position:relative;width:46px;height:24px;flex:0 0 auto;cursor:pointer;}
+.set-switch + .set-val{text-align:left;}
 .set-switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;}
 .set-switch .sw-track{position:absolute;inset:0;border-radius:12px;border:1px solid var(--line-hi);
   background:rgba(6,18,22,.9);transition:border-color .18s,background .18s,box-shadow .18s;pointer-events:none;}

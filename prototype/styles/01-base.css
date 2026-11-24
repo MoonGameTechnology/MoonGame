@@ -812,7 +812,11 @@ body.hub-open #codex{z-index:54;}
 #codexhub .ch-item{display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer;text-align:left;
   border-radius:7px;border:1px solid var(--line-hi);background:rgba(3,12,16,.6);color:#dfeef2;font:600 var(--fs-body) var(--sf-font);font-variant-numeric:tabular-nums;}
 #codexhub .ch-item:active{background:rgba(53,214,230,.12);border-color:var(--cyan);}
-#codexhub .ch-item .ch-ic{color:var(--cyan);flex:0 0 auto;}
+/* Значок — в ячейке одного размера: рисунки кораблей и знаки пехоты разной ширины сдвигали
+   названия на разный отступ (аудит ПК 2026-11-24). */
+#codexhub .ch-item .ch-ic{color:var(--cyan);flex:0 0 24px;width:24px;height:24px;display:inline-flex;align-items:center;
+  justify-content:center;overflow:hidden;}
+#codexhub .ch-item .ch-ic :is(svg,img){max-width:24px;max-height:24px;}
 #codexhub .ch-empty{padding:24px 8px;text-align:center;color:var(--dim);font-size:var(--fs-body);}
 #codexhub .cx-close{margin-top:10px;}
 /* the always-present in-match «?» help button (rail tool) reuses the rail styles */

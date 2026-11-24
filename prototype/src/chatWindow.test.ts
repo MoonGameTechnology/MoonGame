@@ -154,6 +154,12 @@ describe('чат — границы и зажим геометрии', () => {
     expect(g.y).toBe(VH - g.h - 12);
     expect(clampGeom(g, VW, VH)).toEqual(g); // парковка сразу внутри границ
   });
+
+  it('на ПК встаёт рядом с колонкой инструментов и над памяткой клавиш (аудит 2026-11-24)', () => {
+    const g = initialGeom(VW, VH, { left: 90, bottom: 110 });
+    expect(g.x).toBe(90);
+    expect(g.y).toBe(VH - g.h - 110);
+  });
 });
 
 describe('чат — арифметика жеста', () => {

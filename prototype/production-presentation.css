@@ -203,7 +203,7 @@ body #constructor.pw-production { padding:0; }
 #constructor.pw-production .pw-hero-summary { position:relative; border-color:var(--hero-slot-line,#465168); }
 #constructor.pw-production #herobody .pw-hero-summary .hx-ident { box-shadow:none; }
 #constructor.pw-production #herobody .pw-hero-summary .hx-name { grid-row:2; padding-right:25px; }
-#constructor.pw-production #herobody .pw-hero-summary .hx-gtag { grid-row:1; padding:0; background:none; border:0; text-transform:uppercase; letter-spacing:.08em; }
+#constructor.pw-production #herobody .pw-hero-summary .hx-gtag { grid-row:1; padding:0; background:none; border:0; }
 #constructor.pw-production #herobody .pw-hero-summary .hx-role { grid-row:3; grid-column:2; color:#94afb9; font-size:11px; }
 #constructor.pw-production .pw-hero-status { grid-row:4; grid-column:2; font-size:11px; color:#70dfbd; }
 #constructor.pw-production .pw-hero-description { font-size:12px; line-height:1.45; color:#b7cad4; margin:6px 0; }

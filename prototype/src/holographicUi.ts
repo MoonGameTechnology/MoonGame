@@ -4,7 +4,7 @@ import { t } from '../../localization/runtime';
 import { esc } from './format';
 import { holoIcon, skinIcon, type HoloIcon } from './holographicIcons';
 import { motionOn, glowOn, uiScalePct } from './graphicsPrefs';
-import { supportsHolography, selectionGap, selectionWindowPosition, selectionThread, type HoloPoint } from './holographicLayout';
+import { supportsHolography, selectionGap, selectionWindowPosition, selectionThread, windowInsets, type HoloPoint, type WindowInsets } from './holographicLayout';
 import { initFloatingWindows } from './floatingWindows';
 import { narrowLayouts, pcScale } from '../../decisions/pcScale';
 import { fitColumns, fitLayout, type FitLayout } from '../../decisions/selectionWindowFit';
@@ -144,6 +144,11 @@ export function initHolographicUi(host: HolographicHost) {
   /** Where the HUD chrome ends: the resource bar, the tab row and the objectives/wave
    *  line on the right. Windows must not open or be dragged above it. */
   let chromeBottom = 12;
+  /** Поля, на которые окно не встаёт (`WindowInsets`): колонка инструментов слева, ряд
+   *  закреплённых флотов справа, полоса скорости и памятка клавиш снизу. */
+  let insets: WindowInsets = windowInsets();
+  /** Что из нижних и боковых полос видно сейчас (`layoutWindows`). */
+  let chromeBars = '';
   const measureChrome = (): void => {
     const nav = navigation?.getBoundingClientRect();
     if (nav && nav.width > 0)
@@ -154,7 +159,33 @@ export function initHolographicUi(host: HolographicHost) {
       if (r && r.width > 0 && r.height > 0) bottom = Math.max(bottom, Math.ceil(r.bottom + 10));
     }
     chromeBottom = bottom;
-    windows.setTopInset(enabled && inGame ? chromeBottom : 12);
+    const live = enabled && inGame;
+    const box = (id: string): DOMRect | null => {
+      const r = document.getElementById(id)?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 ? r : null;
+    };
+    // Колонка под курсором раскрывает подписи и становится шире: тогда поле слева прежнее.
+    const tools = document.getElementById('railtools');
+    const opened = typeof tools?.matches === 'function' && tools.matches(':hover, :focus-within');
+    const rail = opened ? null : box('railtools');
+    const dock = box('qdock');
+    // Вводная «впервые» (`#intro`) встаёт у низа поля над полосой скорости: окно над ней,
+    // а не под ней — иначе она закрывала низ окна (дерево технологий, производство).
+    const introRoot = document.getElementById('intro');
+    const intro = introRoot?.classList.contains('show')
+      ? introRoot.querySelector?.('.inbox')?.getBoundingClientRect()
+      : undefined;
+    const low = [box('speedbar'), box('key-memo'), intro && intro.height > 0 ? intro : null]
+      .flatMap((r) => (r ? [r.top] : []));
+    insets = live
+      ? {
+          top: chromeBottom,
+          left: rail ? Math.ceil(rail.right + 10) : insets.left,
+          right: dock ? Math.ceil(width - dock.left + 10) : 12,
+          bottom: low.length ? Math.ceil(height - Math.min(...low) + 10) : 12,
+        }
+      : windowInsets();
+    windows.setInsets(insets);
   };
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(measureChrome).observe(host.top);
@@ -214,6 +245,17 @@ export function initHolographicUi(host: HolographicHost) {
       measureChrome();
     },
     layoutWindows(): void {
+      // Памятка клавиш, вводная и ряд флотов появляются и пропадают сами: поля окон меряются
+      // заново, когда сменилось, что из них видно (без замера каждый кадр).
+      const bars = [
+        document.getElementById('key-memo')?.hidden,
+        document.getElementById('intro')?.classList.contains('show'),
+        document.getElementById('qdock')?.childElementCount,
+      ].join();
+      if (bars !== chromeBars) {
+        chromeBars = bars;
+        measureChrome();
+      }
       if (enabled) {
         const info = host.side.style.display !== 'none';
         const commands = host.commands.classList.contains('show');
@@ -263,7 +305,7 @@ export function initHolographicUi(host: HolographicHost) {
             measureChrome();
             windows.openAt('holo-selection-window', selectionWindowPosition(anchor,
               { width: box.width, height: box.height },
-              { width: width - (host.rightInset?.() ?? 0), height }, chromeBottom, host.selectionReach?.() ?? 0));
+              { width: width - (host.rightInset?.() ?? 0), height }, insets, host.selectionReach?.() ?? 0));
             revealPending = true;
           }
           selected = key;

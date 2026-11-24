@@ -22,6 +22,18 @@ describe('movable windows stay reachable without camera input', () => {
     // instead of being pushed up underneath it.
     expect(fitWindowPosition({ x: 130, y: 300 }, size, { width: 1024, height: 700 }, 176)).toEqual({ x: 130, y: 176 });
   });
+  it('не встаёт на колонку инструментов, ряд флотов и нижнюю полосу (аудит ПК 2026-11-24)', () => {
+    const insets = { top: 140, left: 90, right: 70, bottom: 110 };
+    // Утащили на колонку инструментов — окно встаёт рядом с ней, а не на неё.
+    expect(fitWindowPosition({ x: 20, y: 200 }, size, viewport, insets)).toEqual({ x: 90, y: 200 });
+    // К правому нижнему углу — над полосой скорости и левее ряда флотов.
+    expect(fitWindowPosition({ x: 1300, y: 900 }, size, viewport, insets)).toEqual({ x: 1400 - 410 - 70, y: 960 - 580 - 110 });
+    // По центру — середина места между полями по высоте.
+    expect(centeredWindowPosition({ width: 400, height: 300 }, { width: 1440, height: 900 }, insets).y).toBe(140 + (900 - 140 - 300) / 2);
+  });
+  it('место под окном кончается над нижней полосой', () => {
+    expect(zoomedPlacement({ x: 0, y: 300 }, 900, 1, 110).room).toBe(900 - 300 - 110);
+  });
 });
 
 describe('окно тянется за любой край (заказ владельца 2026-09-27)', () => {
