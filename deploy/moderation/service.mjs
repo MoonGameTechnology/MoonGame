@@ -138,7 +138,9 @@ function web(db) {
     if (path === '/case') return details(db, staff, data.id);
     if (
       path === '/act' &&
-      ['claim', 'upheld', 'dismissed', 'release', 'overturn'].includes(data.action) &&
+      ['claim', 'upheld', 'dismissed', 'release', 'overturn', 'take-review'].includes(
+        data.action,
+      ) &&
       Number.isSafeInteger(data.version)
     ) {
       const note = typeof data.note === 'string' ? data.note.trim() : '';

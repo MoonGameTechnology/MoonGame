@@ -20,6 +20,8 @@ export const pl: Record<string, string> = {
   "report.error": "Nie udało się połączyć z obsługą zgłoszeń. Spróbuj ponownie.",
   "report.evidence-gone": "Ta wiadomość jest już niedostępna. Możesz przesłać opis.",
   "report.limit": "Osiągnięto limit zgłoszeń. Spróbuj później.",
+  "report.list-unavailable": "Lista zgłoszeń jest chwilowo niedostępna.",
+  "report.measures-unavailable": "Lista decyzji moderatorów jest chwilowo niedostępna.",
   "report.empty": "Nie masz jeszcze zgłoszeń ani decyzji.",
   "report.loading": "Wczytywanie…",
   "report.prev": "Wstecz",

@@ -67,6 +67,52 @@ describe('player reporting', () => {
       await app.close();
     }
   });
+  it('keeps personal decisions readable when intake is offline and flags each unavailable source independently', async () => {
+    const app = Fastify();
+    const decision = {
+      id: 'case',
+      target: 'a',
+      measure: 'mute1h' as const,
+      reason: 'abuse',
+      at: 100,
+    };
+    const own = vi.fn(async () => [decision]);
+    let down = true;
+    registerPlayerReports(app, {
+      identify: async () => ({ accountId: 'a', login: 'Alpha' }),
+      seats: { seatedNicks: async () => [] },
+      users: { findUser: async () => null },
+      room: () => null,
+      measures: { own, apply: async () => {} },
+      intake: async (path) => {
+        if (path === '/pending') return { status: 200, data: { actions: [] } };
+        if (down) throw Error('E_UNAVAILABLE');
+        return { status: 200, data: { reports: [{ id: 'existing' }] } };
+      },
+    });
+    try {
+      const first = await app.inject('/me/reports');
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({
+        reports: [],
+        measures: [{ id: 'case', measure: 'mute1h', reason: 'abuse', at: 100 }],
+        reportsUnavailable: true,
+        measuresUnavailable: false,
+      });
+      expect(own).toHaveBeenCalledWith('a');
+      own.mockRejectedValue(Error('offline'));
+      expect((await app.inject('/me/reports')).statusCode).toBe(503);
+      down = false;
+      expect((await app.inject('/me/reports')).json()).toMatchObject({
+        reports: [{ id: 'existing' }],
+        measures: [],
+        reportsUnavailable: false,
+        measuresUnavailable: true,
+      });
+    } finally {
+      await app.close();
+    }
+  });
   it('only mutes the target and expires by wall clock', async () => {
     const chat = new MemoryMatchChat(),
       m: ChatEntry = {

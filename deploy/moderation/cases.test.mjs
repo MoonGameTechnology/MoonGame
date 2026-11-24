@@ -115,6 +115,32 @@ describe('report investigation', () => {
       db.close();
     }
   });
+  it('reassigns an upheld appeal after staff revocation without changing the decision time or granting early access', () => {
+    const db = openCases(':memory:');
+    try {
+      enroll(db, mod.name, mod.game_account);
+      const c = submit(db, make());
+      transition(db, mod, c.id, 1, 'claim', '');
+      transition(db, mod, c.id, 2, 'upheld', 'Evidence verified', 'mute24h', 1000);
+      const original = pending(db);
+      disable(db, mod.name);
+      const row = queue(db, other, 'upheld', 0)[0];
+      expect(row).toMatchObject({ id: c.id, owner: null, updated: 1000 });
+      expect(() => details(db, other, c.id)).toThrow('E_FORBIDDEN');
+      expect(() =>
+        transition(db, { ...other, game_account: 'b' }, c.id, row.version, 'take-review', ''),
+      ).toThrow('E_NOT_FOUND');
+      transition(db, other, c.id, row.version, 'take-review', '');
+      expect(pending(db)).toEqual(original);
+      const review = details(db, other, c.id);
+      expect(review.decision).toBe('Evidence verified');
+      expect(review.events.some((e) => e.actor === mod.name && e.event === 'upheld')).toBe(true);
+      transition(db, other, c.id, review.version, 'overturn', 'New evidence', 'none', 2000);
+      expect(pending(db)[0]).toMatchObject({ id: c.id, measure: 'withdrawn' });
+    } finally {
+      db.close();
+    }
+  });
   it('keeps intake and staff surfaces separate and retains the case across a cold restart', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vd-staff-')),
       config = {

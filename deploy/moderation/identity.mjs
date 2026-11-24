@@ -82,7 +82,9 @@ export function logout(db, header) {
 }
 export function disable(db, name) {
   transaction(db, () => {
-    const assigned = db.prepare("SELECT id FROM cases WHERE state='review' AND owner=?").all(name);
+    const assigned = db
+      .prepare("SELECT id FROM cases WHERE state IN ('review','upheld') AND owner=?")
+      .all(name);
     const at = Date.now();
     for (const row of assigned)
       db.prepare('INSERT INTO events(case_id,actor,event,at) VALUES(?,?,?,?)').run(
@@ -94,6 +96,10 @@ export function disable(db, name) {
     db.prepare(
       "UPDATE cases SET state='new',owner=NULL,version=version+1,updated=? WHERE state='review' AND owner=?",
     ).run(at, name);
+    // Keep the decision timestamp and delivery state when relinquishing a closed case.
+    db.prepare(
+      "UPDATE cases SET owner=NULL,version=version+1 WHERE state='upheld' AND owner=?",
+    ).run(name);
     db.prepare('UPDATE staff SET active=0 WHERE name=?').run(name);
     db.prepare('DELETE FROM sessions WHERE staff=?').run(name);
   });

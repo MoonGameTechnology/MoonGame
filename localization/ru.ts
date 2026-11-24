@@ -25,6 +25,8 @@ export const ru: Record<string, string> = {
   "report.error": "Не удалось связаться со службой жалоб. Попробуй ещё раз.",
   "report.evidence-gone": "Это сообщение уже недоступно. Можно отправить описание.",
   "report.limit": "Достигнут лимит жалоб. Попробуй позже.",
+  "report.list-unavailable": "Список жалоб временно недоступен.",
+  "report.measures-unavailable": "Список мер модерации временно недоступен.",
   "report.empty": "У тебя пока нет обращений и решений.",
   "report.loading": "Загрузка…",
   "report.prev": "Назад",

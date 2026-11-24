@@ -18,6 +18,7 @@ const labels = {
   revoked: 'Назначение отозвано',
   player: 'Игрок',
   measure: 'Назначена игровая мера',
+  'take-review': 'Дело передано на пересмотр',
   overturn: 'Решение отменено после пересмотра',
   withdrawn: 'Мера снята',
   none: 'Без игровой меры',
@@ -108,15 +109,22 @@ async function list() {
           date(row.created) +
           (row.related > 1 ? ' · Заявителей по этому эпизоду: ' + row.related : ''),
       ),
-      button(row.state === 'new' ? 'Взять в работу' : 'Открыть', async () => {
-        if (row.state === 'new') {
-          await call('/act', { id: row.id, version: row.version, action: 'claim' });
-          el('filter').value = 'review';
-          offset = 0;
-          await list();
-        }
-        await openCase(row.id);
-      }),
+      button(
+        row.state === 'new' ? 'Взять в работу' : !row.owner ? 'Взять на пересмотр' : 'Открыть',
+        async () => {
+          if (row.state === 'upheld' && !row.owner) {
+            await call('/act', { id: row.id, version: row.version, action: 'take-review' });
+            await list();
+          }
+          if (row.state === 'new') {
+            await call('/act', { id: row.id, version: row.version, action: 'claim' });
+            el('filter').value = 'review';
+            offset = 0;
+            await list();
+          }
+          await openCase(row.id);
+        },
+      ),
     );
     el('queue').append(item);
   }

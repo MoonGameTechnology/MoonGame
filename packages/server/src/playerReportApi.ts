@@ -103,18 +103,28 @@ export function registerPlayerReports(app: FastifyInstance, deps: Deps): void {
     const offset = Number((req.query as { offset?: string }).offset ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
-    try {
-      const r = await intake('/mine', { reporter: who.accountId, offset });
-      if (r.status !== 200) return reply.code(r.status).send(r.data);
-      const measures = ((await deps.measures?.own(who.accountId)) ?? []).map(
-        ({ id, measure, reason, at }) => ({ id, measure, reason, at }),
-      );
-      return reply
-        .header('Cache-Control', 'no-store')
-        .send({ ...(r.data as { reports: unknown[] }), measures });
-    } catch {
+    const [cases, ledger] = await Promise.allSettled([
+      intake('/mine', { reporter: who.accountId, offset }),
+      deps.measures?.own(who.accountId) ?? Promise.resolve([]),
+    ]);
+    const reportsUnavailable = cases.status === 'rejected' || cases.value.status !== 200;
+    const measuresUnavailable = ledger.status === 'rejected';
+    if (reportsUnavailable && (measuresUnavailable || !deps.measures))
       return reply.code(503).send({ error: 'E_UNAVAILABLE' });
-    }
+    const reports =
+      !reportsUnavailable && cases.status === 'fulfilled'
+        ? (cases.value.data as { reports: unknown[] }).reports
+        : [];
+    const measures =
+      ledger.status === 'fulfilled'
+        ? ledger.value.map(({ id, measure, reason, at }) => ({ id, measure, reason, at }))
+        : [];
+    return reply.header('Cache-Control', 'no-store').send({
+      reports,
+      measures,
+      reportsUnavailable,
+      measuresUnavailable,
+    });
   });
   app.post('/matches/:id/reports', { bodyLimit: 4096 }, async (req, reply) => {
     const who = await deps.identify(req);

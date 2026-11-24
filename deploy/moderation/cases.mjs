@@ -160,6 +160,15 @@ export function transition(
 ) {
   return transaction(db, () => {
     const row = allowed(db, staff, id);
+    if (action === 'take-review') {
+      if (row.state === 'upheld' && row.owner === staff.name && row.version === version + 1)
+        return { ok: true };
+      if (row.state !== 'upheld' || row.owner !== null || row.version !== version)
+        refuse(409, 'E_REPORT_CONFLICT');
+      db.prepare('UPDATE cases SET owner=?,version=version+1 WHERE id=?').run(staff.name, id);
+      audit(db, id, staff.name, 'take-review', now);
+      return { ok: true };
+    }
     if (action !== 'claim' && row.owner !== staff.name) refuse(403, 'E_FORBIDDEN');
     if (action === 'overturn') {
       if (!note || measure !== 'none') refuse(400, 'E_BAD_REQUEST');

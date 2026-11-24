@@ -22,6 +22,8 @@ export const en: Record<string, string> = {
   "report.error": "Could not reach player support. Try again.",
   "report.evidence-gone": "This message is no longer available. You can submit a description.",
   "report.limit": "Report limit reached. Try again later.",
+  "report.list-unavailable": "Your reports are temporarily unavailable.",
+  "report.measures-unavailable": "Your moderation decisions are temporarily unavailable.",
   "report.empty": "You have no reports or decisions yet.",
   "report.loading": "Loading…",
   "report.prev": "Previous",

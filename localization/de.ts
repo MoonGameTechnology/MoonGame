@@ -20,6 +20,8 @@ export const de: Record<string, string> = {
   "report.error": "Meldestelle nicht erreichbar. Versuche es erneut.",
   "report.evidence-gone": "Diese Nachricht ist nicht mehr verfügbar. Du kannst den Vorfall beschreiben.",
   "report.limit": "Meldelimit erreicht. Versuche es später erneut.",
+  "report.list-unavailable": "Deine Meldungen sind vorübergehend nicht verfügbar.",
+  "report.measures-unavailable": "Deine Moderationsentscheidungen sind vorübergehend nicht verfügbar.",
   "report.empty": "Du hast noch keine Meldungen oder Entscheidungen.",
   "report.loading": "Wird geladen…",
   "report.prev": "Zurück",

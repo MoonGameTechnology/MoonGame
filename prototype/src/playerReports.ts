@@ -102,7 +102,9 @@ export function openReports(
       busy = true;
       status.textContent = t('report.loading');
       try {
-        const { reports, measures } = await get('/me/reports?offset=' + offset);
+        const { reports, measures, reportsUnavailable, measuresUnavailable } = await get(
+          '/me/reports?offset=' + offset,
+        );
         area.replaceChildren();
         for (const m of measures ?? []) {
           const row = element(
@@ -159,7 +161,9 @@ export function openReports(
             };
             area.append(nav);
           }
-        status.textContent = reports.length || measures?.length ? '' : t('report.empty');
+        if (reportsUnavailable) status.textContent = t('report.list-unavailable');
+        else if (measuresUnavailable) status.textContent = t('report.measures-unavailable');
+        else status.textContent = reports.length || measures?.length ? '' : t('report.empty');
       } catch (e) {
         status.textContent =
           e instanceof TypeError

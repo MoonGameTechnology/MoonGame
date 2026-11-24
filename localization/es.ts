@@ -20,6 +20,8 @@ export const es: Record<string, string> = {
   "report.error": "No se pudo contactar con moderación. Inténtalo de nuevo.",
   "report.evidence-gone": "Este mensaje ya no está disponible. Puedes enviar una descripción.",
   "report.limit": "Has alcanzado el límite de denuncias. Inténtalo más tarde.",
+  "report.list-unavailable": "Tus denuncias no están disponibles por el momento.",
+  "report.measures-unavailable": "Las medidas de moderación no están disponibles por el momento.",
   "report.empty": "Aún no tienes denuncias ni decisiones.",
   "report.loading": "Cargando…",
   "report.prev": "Anterior",
