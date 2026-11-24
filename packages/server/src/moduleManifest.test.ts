@@ -159,7 +159,8 @@ import { createDevMatch, DEV_MODULES, MODULE_MANIFEST_VERSION, loadShippedData }
 // 122: порядок тот же; spy-levels 2.0.0, espionage 3.1.0 — опыт шпиона по веткам (SPM-2).
 // 123: порядок тот же, market 2.1.0 сверяет цену новой заявки с минимумом товара.
 // 124: espionage 3.2.0 — в новом матче нет стартовых агентов.
-const PINNED_FOR_VERSION = '124';
+// 125: missiles 1.2.0 and rocketMines 3.5.0 — researched speed, structural warheads and resonance.
+const PINNED_FOR_VERSION = '125';
 
 /** Граф модулей версии `PINNED_FOR_VERSION` — идентификаторы В ПОРЯДКЕ ВЫПОЛНЕНИЯ.
  *  Не алфавит и не набор: порядок здесь и есть предмет договора (инвариант #6). */

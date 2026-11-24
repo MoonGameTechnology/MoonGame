@@ -60,6 +60,14 @@ describe('урон юнита по целям', () => {
     expect(profile('interceptor').air).toBe(data.units.interceptor!.stats.shuttleDamage);
   });
 
+  it.each([
+    ['cruise_missile', 100, 100],
+    ['shard_missile', 75, 75],
+    ['nuclear_missile', 110, 330],
+  ] as const)('показывает урон боевой части %s по флоту и зданиям', (id, ships, buildings) => {
+    expect(profile(id)).toEqual({ ships, buildings, air: 0, vehicles: 0, infantry: 0 });
+  });
+
   it('шаттл без осадного урона бьёт мир полной атакой', () => {
     const def = data.units.bomber!;
     const row = unitDamageProfile(def, { ...def.stats, siegeDamage: 0 }).find(

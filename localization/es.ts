@@ -2,6 +2,15 @@
 // Полная 100% локализация игры (4 768 ключей).
 
 export const es: Record<string, string> = {
+  "data.shard-missile": "Misil de fragmentación",
+  "data.nuclear-missile": "Misil nuclear",
+  "data.shard-payloads": "Cargas de fragmentación",
+  "data.nuclear-payloads": "Cargas nucleares",
+  "data.orbital-resonance": "Resonancia orbital",
+  "tech.node.shard-payloads.desc": "Desbloquea el misil de fragmentación. Su explosión alcanza flotas en un radio mayor.",
+  "tech.node.nuclear-payloads.desc": "Desbloquea el misil nuclear. Inflige el triple de daño a los edificios que a las flotas.",
+  "tech.node.orbital-resonance.desc": "Alcanzar una flota estacionada en órbita también daña los edificios del mundo hostil que hay debajo.",
+  "dossier.unit.missile.desc": "Daño base a flotas: {damage}. Daño base a edificios: {structures}. Radio de explosión: {radius}. Alcance: {range}.",
   'spy.task.relocate.name': 'Infiltrarse',
   'spy.task.relocate.short': 'Infiltración',
   'spy.task.relocate.desc': 'Aterriza en un planeta o aborda una flota identificada. Elige una operación al llegar.',
@@ -4555,6 +4564,7 @@ export const es: Record<string, string> = {
   'tech.branch.shuttle': 'Lanzaderas',
   'tech.fx.damage': 'daño',
   'tech.fx.damage-ground': 'daño en combate terrestre',
+  'tech.fx.missile-speed': "velocidad de misiles",
   'tech.fx.damage-missile': 'daño de misiles',
   'tech.fx.damage-shuttle': 'daño de lanzaderas',
   'tech.fx.damage-space': 'daño en el espacio',
@@ -4583,7 +4593,7 @@ export const es: Record<string, string> = {
   'tech.node.signal-corps.desc': 'Cuerpo de señales: visión unificada del campo de batalla. +8% alcance de radar.',
   'tech.node.strike-vectors.desc': 'Vectores de ataque: trayectorias calculadas de lanzaderas. +8% daño de lanzaderas.',
   'tech.node.void-armadas.desc': 'Doctrina de grandes formaciones: +6% daño en el espacio, +6% velocidad de flota. Requiere 5 sectores propios.',
-  'tech.node.warhead-miniaturization.desc': 'Miniaturización de ojivas: andanada más densa por tonelada. +6% daño de misiles.',
+  'tech.node.warhead-miniaturization.desc': "Los misiles vuelan un 20% más rápido e infligen un 6% más de daño.",
   'tech.action.done': 'Investigado',
   'tech.action.no-resources': 'Recursos insuficientes',
   'tech.action.research': 'Investigar',

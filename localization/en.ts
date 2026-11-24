@@ -4,6 +4,15 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in prototype/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  "data.shard-missile": "Shard Missile",
+  "data.nuclear-missile": "Nuclear Missile",
+  "data.shard-payloads": "Shard Payloads",
+  "data.nuclear-payloads": "Nuclear Payloads",
+  "data.orbital-resonance": "Orbital Resonance",
+  "tech.node.shard-payloads.desc": "Unlocks the shard missile. Its blast reaches fleets across a wider area.",
+  "tech.node.nuclear-payloads.desc": "Unlocks the nuclear missile. It deals three times its fleet damage to buildings.",
+  "tech.node.orbital-resonance.desc": "Hitting a fleet stationed in orbit also damages buildings on the hostile world below.",
+  "dossier.unit.missile.desc": "Base damage to fleets: {damage}. Base damage to buildings: {structures}. Blast radius: {radius}. Launch range: {range}.",
   'spy.block.station': 'Station the spy at the target first',
   'spy.carrier.destination': 'Destination',
   'spy.carrier.observe': 'Report the position and composition of this fleet after 12 hours, until recalled.',
@@ -5498,6 +5507,7 @@ export const en: Record<string, string> = {
   'tech.fx.control-limit': '+{n} {n|planet|planets} under control',
   'tech.fx.army-upkeep': 'army upkeep',
   'tech.fx.damage-ground': 'ground combat damage',
+  'tech.fx.missile-speed': "missile speed",
   'tech.fx.damage-missile': 'missile damage',
   'tech.fx.damage-shuttle': 'shuttle damage',
   'tech.fx.damage-space': 'damage in space',
@@ -5538,8 +5548,7 @@ export const en: Record<string, string> = {
   'tech.node.strike-vectors.desc': 'Strike vectors: plotted shuttle approaches. +8% shuttle damage.',
   'tech.node.void-armadas.desc':
     'Grand-formation doctrine: +6% damage in space, +6% fleet speed. Requires 5 of your own sectors.',
-  'tech.node.warhead-miniaturization.desc':
-    'Warhead miniaturisation: a denser salvo per tonne. +6% missile damage.',
+  'tech.node.warhead-miniaturization.desc': "Missiles fly 20% faster and deal 6% more damage.",
 
   // --- tech — Дерево технологий: требования узла, рельса дней, состояния и действия.
   'tech.action.dequeue': 'Remove from queue',

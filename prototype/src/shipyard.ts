@@ -111,7 +111,7 @@ export function groundHullsOf(kind: 'infantry' | 'vehicle'): string[] {
 export function hullsOfTab(tab: YardTab): string[] {
   switch (tab) {
     case 'squads':
-      return YARD_SQUAD_HULLS;
+      return YARD_SQUAD_HULLS.filter((id) => data.units[id]);
     case 'infantry':
       return groundHullsOf('infantry');
     case 'vehicles':

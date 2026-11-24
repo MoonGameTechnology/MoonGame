@@ -2,6 +2,15 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  "data.shard-missile": "Splitterrakete",
+  "data.nuclear-missile": "Nuklearrakete",
+  "data.shard-payloads": "Splitterladungen",
+  "data.nuclear-payloads": "Nuklearladungen",
+  "data.orbital-resonance": "Orbitale Resonanz",
+  "tech.node.shard-payloads.desc": "Schaltet die Splitterrakete frei. Sie trifft Flotten in einem größeren Umkreis.",
+  "tech.node.nuclear-payloads.desc": "Schaltet die Nuklearrakete frei. Sie verursacht an Gebäuden dreimal so viel Schaden wie an Flotten.",
+  "tech.node.orbital-resonance.desc": "Ein Treffer gegen eine im Orbit stationierte Flotte beschädigt auch Gebäude der feindlichen Welt darunter.",
+  "dossier.unit.missile.desc": "Basisschaden an Flotten: {damage}, an Gebäuden: {structures}. Explosionsradius: {radius}. Reichweite: {range}.",
   'spy.task.relocate.name': 'Einschleusen',
   'spy.task.relocate.short': 'Einschleusen',
   'spy.task.relocate.desc': 'Auf einem Planeten landen oder eine identifizierte Flotte infiltrieren. Nach der Ankunft einen Auftrag wählen.',
@@ -4534,6 +4543,7 @@ export const de: Record<string, string> = {
   'tech.branch.shuttle': 'Shuttles',
   'tech.fx.damage': 'Schaden',
   'tech.fx.damage-ground': 'Bodenkampfschaden',
+  'tech.fx.missile-speed': "Raketengeschwindigkeit",
   'tech.fx.damage-missile': 'Raketenschaden',
   'tech.fx.damage-shuttle': 'Shuttle-Schaden',
   'tech.fx.damage-space': 'Schaden im Weltraum',
@@ -4562,7 +4572,7 @@ export const de: Record<string, string> = {
   'tech.node.signal-corps.desc': 'Signaltruppen: Ein einheitliches Lagebild der Schlacht. +8% Radarreichweite.',
   'tech.node.strike-vectors.desc': 'Angriffsvektoren: Berechnete Shuttle-Anflugkurse. +8% Shuttle-Schaden.',
   'tech.node.void-armadas.desc': 'Großverbands-Doktrin: +6% Schaden im Raum, +6% Flottengeschwindigkeit. Erfordert 5 eigene Sektoren.',
-  'tech.node.warhead-miniaturization.desc': 'Sprengkopf-Miniaturisierung: Dichte Salven pro Tonne. +6% Raketenschaden.',
+  'tech.node.warhead-miniaturization.desc': "Raketen fliegen 20% schneller und verursachen 6% mehr Schaden.",
   'tech.action.dequeue': 'Aus der Warteschlange',
   'tech.action.done': 'Erforscht',
   'tech.action.no-resources': 'Nicht genügend Ressourcen',

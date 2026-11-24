@@ -45,7 +45,7 @@ const data = parseGameData({
       signature: 0.1,
       traits: ['immobile', 'issued', 'mine', 'rocketMine'],
     },
-    missile: {
+    nuclear_missile: {
       faction: 'neutral',
       stats: { hp: 12, attack: 0, defense: 0, speed: 0 },
       signature: 13,
@@ -71,7 +71,7 @@ function world(): GameState {
       edge: { from: 'A', to: 'B', t: 0.5 },
     }),
     ships: fleet('ships', [{ unit: 'ship', count: 5 }], { location: 'B' }),
-    missile: fleet('missile', [{ unit: 'missile', count: 1 }], {
+    missile: fleet('missile', [{ unit: 'nuclear_missile', count: 1 }], {
       location: null,
       flight: { from: { x: 200, y: 200 }, to: { x: 400, y: 200 }, departedAt: 0, arrivesAt: 1000 },
     }),
@@ -88,7 +88,7 @@ describe('новый клиент рисует мину знаком мины, �
       { minX: 0, minY: 0, maxX: 700, maxY: 400 }, { data, now: 0, dpr: 1 });
     expect(drawMineShape).toHaveBeenCalledTimes(2);
     // Ракета (SM-3.7b) — тоже отряд, но стрелка с курсом к точке цели, а не корпус.
-    expect(drawMissile).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(drawMissile).mock.calls.map((call) => call[4])).toEqual(['nuclear_missile']);
     expect(drawShipShape).toHaveBeenCalledTimes(1);
     expect(vi.mocked(drawFleetCount).mock.calls.map((call) => call[3])).toEqual([5]);
   });

@@ -38,6 +38,11 @@ const data: GameData = parseGameData({
       buildTimeHours: 0,
       warhead: { damage: 100, blastRadius: 12 },
     },
+    heavy: {
+      faction: 'neutral', traits: ['shuttle', 'missile'],
+      stats: { attack: 0, defense: 0, speed: 240, hp: 12, strikeRange: 240 },
+      warhead: { damage: 100, blastRadius: 12, structureMultiplier: 3 },
+    },
     interceptor: {
       faction: 'x',
       traits: ['shuttle'],
@@ -51,6 +56,10 @@ const data: GameData = parseGameData({
       cost: { metal: 10 },
       buildTimeHours: 0,
     },
+  },
+  technologies: {
+    speed: { name: 'Speed', effects: { missileSpeedBonus: 0.2 } },
+    resonance: { name: 'Resonance', unlocks: { abilities: ['orbital_resonance'] } },
   },
   factions: {},
   buildings: {
@@ -162,6 +171,15 @@ describe('missile launch', () => {
     });
   });
 
+  it('uses researched speed for initial flight and subsequent guidance', () => {
+    const s = world();
+    s.players.p!.technologies = { completed: ['speed'] };
+    const launched = ok(s, 'missile.launch', launch());
+    const fleet = missiles(launched)[0]!;
+    expect(launched.ordnance!.guidance![fleet.id]!.speed).toBe(288);
+    expect(fleet.flight!.arrivesAt).toBeLessThan(missiles(ok(world(), 'missile.launch', launch()))[0]!.flight!.arrivesAt);
+  });
+
   it('refuses a target out of range, unseen, friendly, or another missile', () => {
     const far = world();
     far.fleets.target!.location = 'C';
@@ -240,6 +258,34 @@ describe('missile launch', () => {
     const hit = advance(s, HOUR).state;
     expect(hit.planets.B!.buildings[0]!.hp).toBeLessThan(500);
     expect(hit.fleets.target!.units[0]!.hp).toBe(300);
+  });
+
+  it.each([
+    { planet: true, resonance: false, buildingHp: 200 },
+    { planet: true, resonance: true, buildingHp: 200 },
+    { planet: false, resonance: false, buildingHp: 500 },
+    { planet: false, resonance: true, buildingHp: 200 },
+  ])('separates building and fleet damage ($planet, $resonance)', ({ planet, resonance, buildingHp }) => {
+    const s = world();
+    s.planets.A!.hangar![0]!.units[0]!.unit = 'heavy';
+    s.players.p!.technologies = { completed: resonance ? ['resonance'] : [] };
+    const target = planet ? { targetPlanetId: 'B' } : { targetFleetId: 'target' };
+    const hit = advance(ok(s, 'missile.launch', { planetId: 'A', squadronId: 'sq:p:1', ...target }), HOUR).state;
+    expect(hit.fleets.target!.units[0]!.hp).toBe(300);
+    expect(hit.planets.B!.buildings[0]!.hp).toBe(buildingHp);
+  });
+
+  it.each(['neutral', 'lane'])('does not relay a fleet hit to a %s world or a nearby world', (where) => {
+    const s = world();
+    s.players.p!.technologies = { completed: ['resonance'] };
+    if (where === 'neutral') s.planets.B!.owner = null;
+    else {
+      s.fleets.target!.location = null;
+      s.fleets.target!.edge = { from: 'A', to: 'B', t: 0.99 };
+    }
+    const hit = advance(ok(s, 'missile.launch', launch()), HOUR).state;
+    expect(hit.fleets.target!.units[0]!.hp).toBe(300);
+    expect(hit.planets.B!.buildings[0]!.hp).toBe(500);
   });
 
   it('launches from a carrier hold as well', () => {

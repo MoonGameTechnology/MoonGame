@@ -124,7 +124,7 @@ export const missilesModule: GameModule = {
   id: 'missiles',
   // 1.1.0: пуск над закрытым небом (звезда, чёрная дыра, их кольцо) отбит `E_SKY_CLOSED`.
   // 1.1.1: площадка крепости не клетка неба — не отъедает кольцо рядом (`closedSky.ts`).
-  version: '1.1.1',
+  version: '1.2.0',
   setup(api) {
     api.onAction('missile.launch', (action, h) => {
       const p = (action.payload ?? {}) as Record<string, unknown>;
@@ -150,9 +150,13 @@ export const missilesModule: GameModule = {
       if (crossesClosedSky(closedSky(h.state, h.ctx.data), base.position, target.at))
         return h.reject('E_SKY_CLOSED');
 
+      // Freeze researched speed at launch, including every subsequent guidance step.
+      const speedFactor = (h.state.players[action.playerId]?.technologies?.completed ?? []).reduce(
+        (factor, id) => factor + (h.ctx.data.technologies[id]?.effects.missileSpeedBonus ?? 0), 1,
+      );
       for (const { unit } of takeMissiles(base, squad, count)) {
         const def = h.ctx.data.units[unit];
-        const speed = def?.stats.speed ?? 0;
+        const speed = (def?.stats.speed ?? 0) * speedFactor;
         if (!def?.warhead || !(speed > 0) || !((def.stats.hp ?? 0) > 0))
           return h.reject('E_NOT_MISSILE'); // fail-secure: ракета без боевой части или хода
         const missile = spawnMissile(h, {

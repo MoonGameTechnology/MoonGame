@@ -2,6 +2,15 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  "data.shard-missile": "Rakieta odłamkowa",
+  "data.nuclear-missile": "Rakieta jądrowa",
+  "data.shard-payloads": "Ładunki odłamkowe",
+  "data.nuclear-payloads": "Ładunki jądrowe",
+  "data.orbital-resonance": "Rezonans orbitalny",
+  "tech.node.shard-payloads.desc": "Odblokowuje rakietę odłamkową. Jej wybuch razi floty w większym promieniu.",
+  "tech.node.nuclear-payloads.desc": "Odblokowuje rakietę jądrową. Zadaje ona budynkom trzy razy więcej obrażeń niż flotom.",
+  "tech.node.orbital-resonance.desc": "Trafienie floty stacjonującej na orbicie uszkadza też budynki wrogiego świata poniżej.",
+  "dossier.unit.missile.desc": "Bazowe obrażenia flot: {damage}, budynków: {structures}. Promień wybuchu: {radius}. Zasięg: {range}.",
   'spy.task.relocate.name': 'Infiltruj',
   'spy.task.relocate.short': 'Infiltracja',
   'spy.task.relocate.desc': 'Wyląduj na planecie lub wejdź na pokład rozpoznanej floty. Po przybyciu wybierz operację.',
@@ -4563,6 +4572,7 @@ export const pl: Record<string, string> = {
   'tech.branch.shuttle': 'Promy',
   'tech.fx.damage': 'obrażenia',
   'tech.fx.damage-ground': 'obrażenia w walce lądowej',
+  'tech.fx.missile-speed': "prędkość rakiet",
   'tech.fx.damage-missile': 'obrażenia rakiet',
   'tech.fx.damage-shuttle': 'obrażenia promów',
   'tech.fx.damage-space': 'obrażenia w kosmosie',
@@ -4591,7 +4601,7 @@ export const pl: Record<string, string> = {
   'tech.node.signal-corps.desc': 'Wojska łączności: spójny obraz pola walki. +8% do zasięgu radarów.',
   'tech.node.strike-vectors.desc': 'Wektory uderzeniowe: precyzyjne podejścia promów. +8% do obrażeń promów.',
   'tech.node.void-armadas.desc': 'Doktryna wielkich formacji: +6% do obrażeń w kosmosie i prędkości flot. Wymaga 5 własnych sektorów.',
-  'tech.node.warhead-miniaturization.desc': 'Miniaturyzacja głowic: gęstsza salwa przy tej samej masie. +6% do obrażeń rakiet.',
+  'tech.node.warhead-miniaturization.desc': "Rakiety latają o 20% szybciej i zadają o 6% więcej obrażeń.",
   'tech.action.dequeue': 'Usuń z kolejki',
   'tech.action.done': 'Zbadano',
   'tech.action.no-resources': 'Za mało surowców',

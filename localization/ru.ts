@@ -7,6 +7,15 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  "data.shard-missile": "Осколочная ракета",
+  "data.nuclear-missile": "Ядерная ракета",
+  "data.shard-payloads": "Осколочные заряды",
+  "data.nuclear-payloads": "Ядерные заряды",
+  "data.orbital-resonance": "Орбитальный резонанс",
+  "tech.node.shard-payloads.desc": "Открывает осколочную ракету. Она задевает флоты в большем радиусе.",
+  "tech.node.nuclear-payloads.desc": "Открывает ядерную ракету. Урон по зданиям втрое выше её урона по флотам.",
+  "tech.node.orbital-resonance.desc": "Попадание в стоящий на орбите флот также повреждает здания вражеского мира под ним.",
+  "dossier.unit.missile.desc": "Базовый урон по флотам: {damage}, по зданиям: {structures}. Радиус взрыва: {radius}. Дальность пуска: {range}.",
   'spy.block.station': 'Сначала доставьте шпиона к цели',
   'spy.carrier.destination': 'Место внедрения',
   'spy.carrier.observe': 'Через 12 часов агент начнёт передавать позицию и состав этого флота. Наблюдение длится до отзыва.',
@@ -5503,6 +5512,7 @@ export const ru: Record<string, string> = {
   'tech.fx.control-limit': '+{n} {n|планета|планеты|планет} под управлением',
   'tech.fx.army-upkeep': 'содержание армии',
   'tech.fx.damage-ground': 'урон в наземном бою',
+  'tech.fx.missile-speed': "скорость ракет",
   'tech.fx.damage-missile': 'урон ракет',
   'tech.fx.damage-shuttle': 'урон шаттлов',
   'tech.fx.damage-space': 'урон в космосе',
@@ -5543,8 +5553,7 @@ export const ru: Record<string, string> = {
   'tech.node.strike-vectors.desc': 'Ударные векторы: расчёт заходов шаттлов. +8% к урону шаттлов.',
   'tech.node.void-armadas.desc':
     'Доктрина больших соединений: +6% к урону в космосе и к скорости флотов. Требует 5 своих секторов.',
-  'tech.node.warhead-miniaturization.desc':
-    'Миниатюризация БЧ: плотнее залп на тот же тоннаж. +6% к урону ракет.',
+  'tech.node.warhead-miniaturization.desc': "Ракеты летят на 20% быстрее и наносят на 6% больше урона.",
 
   // --- tech — Дерево технологий: требования узла, рельса дней, состояния и действия.
   'tech.action.dequeue': 'Убрать из очереди',

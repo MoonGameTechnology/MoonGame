@@ -560,7 +560,7 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.4.0',
+  version: '3.5.0',
   setup(api) {
     api.onAction('fleet.deployRocketMine', (action, h) => {
       const p = action.payload as { fleetId?: string; mode?: string } | null;
@@ -792,12 +792,24 @@ export const rocketMinesModule: GameModule = {
       const to = aim ?? missile.flight!.to;
       const def = missileWarhead(missile, h.ctx.data);
       const warhead = h.state.ordnance?.warheads?.[missile.id];
-      const planetId = h.state.ordnance?.guidance?.[missile.id]?.planetId;
+      const guidance = h.state.ordnance?.guidance?.[missile.id];
+      let planetId = guidance?.planetId;
+      if (guidance?.fleetId && !missileModule(missile, h.ctx.data)) {
+        // Only a fleet actually stationed at a world can relay the hit to its buildings.
+        // Resolve before blastFleets removes a destroyed target. A nearby lane is not orbit.
+        const target = h.state.fleets[guidance.fleetId];
+        const player = h.state.players[missile.owner];
+        if (target?.location && getStance(h.state, missile.owner, target.owner) === 'war' &&
+            player?.technologies?.completed.some((id) =>
+              h.ctx.data.technologies[id]?.unlocks.abilities.includes('orbital_resonance')))
+          planetId = target.location;
+      }
       // Off the map first: the terminal point defense below hits a missile that is gone.
       endMissile(h, missile);
       if (!def || intercepted(h, missile)) return;
       blastFleets(h, missile, to, def.blastRadius, warhead ?? def.damage);
-      if (planetId !== undefined) strikePlanet(h, missile.owner, planetId, warhead ?? def.damage);
+      if (planetId !== undefined)
+        strikePlanet(h, missile.owner, planetId, (warhead ?? def.damage) * (def.structureMultiplier ?? 1));
       h.emit('rocketMine.detonated', { owner: missile.owner, missileId });
     });
     // Movement, loss or transfer invalidates installation permanently, even if the

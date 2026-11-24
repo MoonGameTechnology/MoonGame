@@ -518,6 +518,11 @@ export const MARKET_PRICE_FLOORS_SOLO_MIGRATION = after(SPY_LINES_SOLO_MIGRATION
 /** Old matches keep their implicit three agents before the first order and their stored roster thereafter. */
 export const ZERO_STARTING_SPIES_SOLO_MIGRATION = after(MARKET_PRICE_FLOORS_SOLO_MIGRATION, { toRules: '19fa1107a604ae' });
 
+/** Existing stocks and research IDs carry forward; new variants start unresearched. */
+export const MISSILE_RESEARCH_SOLO_MIGRATION = after(ZERO_STARTING_SPIES_SOLO_MIGRATION, {
+  toRules: '1f4d77d7d4b32c', toData: '0.1.94', toDataHash: '151a1005abc09f',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -572,4 +577,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SPY_LINES_SOLO_MIGRATION,
   MARKET_PRICE_FLOORS_SOLO_MIGRATION,
   ZERO_STARTING_SPIES_SOLO_MIGRATION,
+  MISSILE_RESEARCH_SOLO_MIGRATION,
 ];

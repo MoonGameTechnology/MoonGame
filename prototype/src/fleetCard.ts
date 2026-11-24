@@ -252,7 +252,7 @@ function missileCardHtml(f: Fleet): string {
   // Срок полёта — живой узел (`liveTimers.ts`): цифры в подписи пересобирали бы лист.
   const eta = t('missile.card.eta', { in: liveTimerHtml(card.arrivesAt, 'hms') });
   let html =
-    kitCardHeader(ownerColor(f.owner), t('data.missile'), '', { compact: pcUi(), subLive: eta }) +
+    kitCardHeader(ownerColor(f.owner), f.units[0] ? displayUnit(f.units[0].unit) : t('data.missile'), '', { compact: pcUi(), subLive: eta }) +
     `<div class="row hullrow" data-desc="stat:hull"><span class="hico">♥</span><span class="hbar"><i style="width:${pct}%"></i></span><b>${kfmt(card.hull.cur)}/${kfmt(card.hull.max)}</b></div>` +
     `<div class="row"><b>💥 ${esc(t('missile.card.blast', { r: card.blast }))}</b></div>`;
   if (card.damage !== null)

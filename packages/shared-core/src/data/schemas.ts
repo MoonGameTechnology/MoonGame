@@ -220,7 +220,11 @@ export const UnitDefSchema = z.object({
    *  modules (a partial object defaults the rest to 0). */
   slots: ShipSlotsSchema.default({ weapon: 0, defense: 0, utility: 0 }),
   /** Боевая часть ракеты из ангара; ракета мины берёт её из модуля мины. */
-  warhead: z.object({ damage: z.number().positive(), blastRadius: z.number().positive() }).optional(),
+  warhead: z.object({
+    damage: z.number().positive(),
+    blastRadius: z.number().positive(),
+    structureMultiplier: z.number().positive().optional(),
+  }).optional(),
 });
 
 /** One stack in a faction's starting loadout (a unit id + how many). */
@@ -645,6 +649,8 @@ export const TechnologyEffectsSchema = z.object({
   heroSlots: z.number().int().min(0).max(2).optional(),
   /** Planets added to the control limit (BAL-19); an integer, not a percentage. */
   controlLimit: z.number().int().nonnegative().optional(),
+  /** Additional flight speed for missiles launched from a hangar. */
+  missileSpeedBonus: z.number().nonnegative().optional(),
   /** Surcharge on the daily upkeep of the player's units (not buildings), e.g. 0.1 = +10%:
    *  the price of the viceroy's control-limit line (BAL-19). */
   armyUpkeep: z.number().nonnegative().optional(),

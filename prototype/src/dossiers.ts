@@ -220,6 +220,13 @@ export function unitDossier(id: string, pcUi: boolean): Dossier | null {
   const def = data.units[id];
   if (!def) return null;
   const st = def.stats;
+  if (def.warhead) {
+    const { damage, blastRadius, structureMultiplier = 1 } = def.warhead;
+    return { name: displayUnit(id), body: t('dossier.unit.missile.desc', {
+      damage: hl(damage), structures: hl(damage * structureMultiplier),
+      radius: hl(blastRadius), range: hl(st.strikeRange ?? 0),
+    }) };
+  }
   switch (id) {
     case 'pirate_skiff':
       return {
