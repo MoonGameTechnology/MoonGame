@@ -803,6 +803,7 @@ export const pl: Record<string, string> = {
   'cost.free': 'za darmo',
   'cost.short': 'brakuje {n}',
   'chat.coalition.empty': 'Czat koalicji jest pusty.<br>Oznacz prowincję znacznikiem 📍 lub napisz wiadomość.',
+  'chat.older': 'Pokaż wcześniejsze wiadomości',
   'chat.back': 'Wszystkie czaty',
   'chat.empty': 'Brak wiadomości.',
   'chat.dm.none': 'Brak wiadomości prywatnych. Aby napisać do gracza — kliknij ✉ w zakładce „Dyplomacja”.',

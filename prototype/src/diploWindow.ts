@@ -58,7 +58,7 @@ import {
 } from './game';
 import { grantLeftMs } from './intel';
 import { selPlanet } from './interaction';
-import { dispatchChat, markUnread, pushMsg, pushOffer, readMessages, sessionMessages } from './messageLog';
+import { requestChatPage, scrollback, dispatchChat, markUnread, pushMsg, pushOffer, readMessages, sessionMessages } from './messageLog';
 import { offerAffordance, offerClass, offerDisabled, offerMark } from './offerAffordance';
 import { pingRoute } from './relayIntake';
 import { seatBadgeOf, seatKind } from './seatBadge';
@@ -602,6 +602,7 @@ export const conversations = initConversations({
   state: () => game.state(),
   me: () => game.me(),
   messages: () => sessionMessages,
+  history: (key, recent) => scrollback.view(key, recent),
   nameOf: sessionName,
   seats: diploSeats,
   seatBadge,
@@ -643,7 +644,7 @@ export function renderDiplo(resetRosterScroll = false): void {
     body +
     `</div>`;
   restoreUi();
-  if (diploTab === 'msgs') scrollFeedToEnd();
+  if (diploTab === 'msgs') { requestChatPage(conversations.current()); renderDiploFeed(); scrollFeedToEnd(); }
 }
 /** An opened row near the list's bottom would hide its treaty buttons below the fold:
  *  scroll the list (only the list) until they show, never past the row's own top. */
@@ -669,6 +670,7 @@ export function refreshThreadDiplo(): void {
   const was = conversations.current();
   const listHtml = conversations.listHtml();
   if (conversations.current() !== was) return renderDiplo();
+  requestChatPage(was);
   const list = document.querySelector('#diplo .dp-cvlist');
   if (list) {
     const scrolled = list.scrollTop;
@@ -685,8 +687,20 @@ export function refreshThreadDiplo(): void {
 export function renderDiploFeed(): void {
   const feed = document.getElementById('dp-feed');
   if (!feed) return;
-  feed.innerHTML = conversations.feedInnerHtml();
-  feed.scrollTop = feed.scrollHeight;
+  const bottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 12;
+  const key = conversations.current();
+  const previous = scrollback.canLoad(key) ? `<button class="dp-older btn-quiet">${t('chat.older')}</button>` : '';
+  feed.innerHTML = previous + conversations.feedInnerHtml();
+  if (bottom) feed.scrollTop = feed.scrollHeight;
+}
+export function takeChatPage(query: import('../../packages/protocol/src/index').ChatHistoryQuery,
+  messages: import('../../packages/protocol/src/index').ChatMessage[], more: boolean): void {
+  if (!scrollback.accept(query, messages, more)) return;
+  const feed = document.getElementById('dp-feed');
+  if (!feed) return;
+  const height = feed.scrollHeight, top = feed.scrollTop;
+  renderDiploFeed();
+  feed.scrollTop = query.before ? top + feed.scrollHeight - height : feed.scrollHeight;
 }
 function scrollFeedToEnd(): void {
   const feed = document.getElementById('dp-feed');
@@ -879,6 +893,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       if (nick) return openSeatCard(nick);
       const ping = (tg.closest('.dp-line.ping') as HTMLElement | null)?.dataset.ping;
       if (ping) return game.jumpToPing(ping);
+      if (tg.closest('.dp-older')) return requestChatPage(conversations.current(), true);
       if (tg.closest('.dp-send')) return sendDiploMsg();
       const row = tg.closest('.dp-row') as HTMLElement | null;
       if (row?.dataset.seat) {

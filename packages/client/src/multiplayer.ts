@@ -1,3 +1,4 @@
+import type { ChatHistoryQuery } from '@void/protocol';
 import { applyDelta, hashStateJob, type Action, type DomainEvent, type GameState, type HashJob, type PlayerId, type SignatureContact, type StateDelta } from '@void/shared-core';
 import { createActionEnvelope, type ActionEnvelope } from '@void/action-layer';
 // NETA2-4: формы wire-контракта приходят из общего пакета. Импорт type-only — в бандл не
@@ -104,7 +105,8 @@ export interface MultiplayerClientHandlers {
    *  `onSnapshot`, so a handler reading the current state sees the post-delta world. */
   onEvents?(events: DomainEvent[]): void;
   /** A chat message we may read — live, or replayed on join (dedupe by `id`). */
-  onChatMessage?(message: MultiplayerChatMessage): void;
+  onChatMessage?(message: MultiplayerChatMessage, history?: boolean): void;
+  onChatPage?(query: ChatHistoryQuery, messages: MultiplayerChatMessage[], more: boolean): void;
   /** Seat lock (REL-5): the server minted a seat ticket for our nick on THIS join and
    *  will require it (`?ticket=`) on every later join. Fired once, from the welcome
    *  that carries it — persist it; the server keeps only a hash and cannot re-issue. */
@@ -157,6 +159,11 @@ interface InboundBase {
   reason?: 'cleared' | 'expired';
   events?: DomainEvent[];
   message?: MultiplayerChatMessage;
+  history?: boolean;
+  chatHistory?: boolean;
+  query?: ChatHistoryQuery;
+  messages?: MultiplayerChatMessage[];
+  more?: boolean;
   signatures?: SignatureContact[];
   remembered?: string[];
 }
@@ -174,6 +181,7 @@ function decode(raw: string): InboundBase | null {
 }
 
 export class MultiplayerClient {
+  chatHistory = false;
   private status: MultiplayerStatus = 'closed';
   /** Last known authoritative state; deltas are applied on top of it. */
   private lastState: GameState | null = null;
@@ -382,6 +390,9 @@ export class MultiplayerClient {
 
   /** Say something. The server stamps id/at, clamps the text, picks the recipients
    *  and echoes the message back to us via `onChatMessage` — render from the echo. */
+  requestChatHistory(query: ChatHistoryQuery): void {
+    if (this.chatHistory) this.socket.send(JSON.stringify({ type: 'chat.history', ...query }));
+  }
   sendChat(channel: ChatChannel, text: string, to?: PlayerId): void {
     this.socket.send(
       JSON.stringify(
@@ -405,6 +416,7 @@ export class MultiplayerClient {
       message.state
     ) {
       if (message.type === 'welcome') {
+        this.chatHistory = message.chatHistory === true;
         try { this.handlers.onRuleset?.(message.ruleset); }
         catch { this.handlers.onError?.('E_MATCH_RULES_MISMATCH'); return; }
       }
@@ -518,8 +530,12 @@ export class MultiplayerClient {
       this.handlers.onPingRemoved?.(message.pingId, message.reason ?? 'cleared');
       return;
     }
+    if (message.type === 'chat.page' && message.query && Array.isArray(message.messages)) {
+      this.handlers.onChatPage?.(message.query, message.messages, message.more === true);
+      return;
+    }
     if (message.type === 'chat.msg' && message.message) {
-      this.handlers.onChatMessage?.(message.message);
+      this.handlers.onChatMessage?.(message.message, message.history);
       return;
     }
     if (message.type === 'rejection' && message.actionId && message.code) {

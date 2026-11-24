@@ -15,6 +15,7 @@
  * вовсе (вкладку рисует хозяин, вставляя возвращённые строки).
  */
 import {
+  coalitionOf,
   getOffer,
   getStance,
   hasMapShareOffer,
@@ -40,6 +41,7 @@ export type SessionMsg = {
   pingKind?: PingMarkerKind;
   pingExpiresAt?: number;
   chatId?: string;
+  coalitionId?: string;
   realAt?: number;
   /** Строка предложения стойки (в личке): пока оно висит, строка — запрос с ответом. */
   offer?: DiplomaticStance;
@@ -62,6 +64,7 @@ export interface ConversationsHost {
   me(): string;
   /** Журнал сообщений сессии — им владеет `messageLog.ts` (читает ещё окно чата). */
   messages(): SessionMsg[];
+  history?(key: string, recent: SessionMsg[]): SessionMsg[];
   /** Имя места для показа (уже с фолбэком на id). */
   nameOf(id: string): string;
   /** Места, с которыми вообще возможна дипломатия/переписка. */
@@ -95,17 +98,24 @@ export function initConversations(host: ConversationsHost): {
 } {
   let convoOpen = COALITION; // открытая переписка (seat id или групповой канал)
 
-  /** Your coalition: you + everyone you're at `alliance` with. */
+  /** Older sessions can have alliances without an explicit coalition roster. */
   function coalitionMembers(): string[] {
     const me = host.me();
+    const state = host.state();
+    const coalition = coalitionOf(state, me);
+    if (coalition) return coalition.members;
     return [
       me,
-      ...host.seats().filter((id) => id !== me && getStance(host.state(), me, id) === 'alliance'),
+      ...host.seats().filter((id) => id !== me && getStance(state, me, id) === 'alliance' && !coalitionOf(state, id)),
     ];
   }
   /** Messages in a conversation: a group channel (coalition / session / global) collects
    *  everything addressed to it; a seat id = the 1:1 DM between you and them (either dir). */
   function convoMessages(key: string): SessionMsg[] {
+    const recent = recentMessages(key);
+    return host.history?.(key, recent) ?? recent;
+  }
+  function recentMessages(key: string): SessionMsg[] {
     const me = host.me();
     const sessionMessages = host.messages();
     if (GROUP_CHANNELS.has(key)) return sessionMessages.filter((m) => m.to === key);
@@ -133,7 +143,7 @@ export function initConversations(host: ConversationsHost): {
   /** Канал коалиции есть только у вступившего (`decisions/diploChats.ts`); открытый
    *  без него — уходит на канал сессии. */
   function coalitionShown(): boolean {
-    return coalitionChatShown(coalitionMembers().length);
+    return coalitionChatShown(coalitionMembers().length) || (!!coalitionOf(host.state(), host.me()) && convoMessages(COALITION).length > 0);
   }
   function settleOpen(): void {
     if (convoOpen === COALITION && !coalitionShown()) convoOpen = CH_SESSION;

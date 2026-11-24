@@ -1,20 +1,21 @@
 /**
- * Ally pings and session chat of one match room — ephemeral relays, never part of the
+ * Ally pings and session chat of one match room — server-side communication, outside the
  * deterministic core. Split out of `matchRoom.ts` (SLIM); the room owns the sockets,
  * the clock and the alliance test and hands them in as {@link RoomSocialHost}.
  */
 import { randomBytes } from 'node:crypto';
 import { censorChatText } from '@void/protocol';
-import type { GameData, GameState, PlayerId } from '@void/shared-core';
+import { coalitionOf, type GameData, type GameState, type PlayerId } from '@void/shared-core';
 import {
   CHAT_TEXT_MAX,
-  type ChatMessage,
+  type ChatMessage, type ChatHistoryQuery,
   type ClientChatSendMessage,
   type ClientPingPlaceMessage,
   type Ping,
   type ServerMessage,
 } from './protocol';
 import { InMemoryEphemeralStore, type EphemeralStore } from './ephemeral';
+import { CHAT_PAGE_SIZE, MemoryMatchChat, coalitionSeatKey, readableChat, type ChatReader, type ChatEntry, type MatchChatStore } from './matchChatStore';
 import { PerKeyWindow } from './rateLimit';
 import type { MatchRoomOptions, RoomPeer } from './matchRoomTypes';
 
@@ -32,12 +33,12 @@ const PING_RATE_WINDOW_MS = 2_000;
 const PING_RATE_MAX = 4;
 const PING_LABEL_MAX = 40;
 
-/** Session-chat tuning (ephemeral relay, same family as pings). The rate limit runs
+/** Session chat. The rate limit runs
  *  on WALL clock (flood protection must keep working while the lobby clock is
- *  frozen); the visible back-log is a bounded ring replayed to a (re)joining peer. */
+ *  frozen); rejoining peers get recent visible messages and can page back. */
 const CHAT_RATE_WINDOW_MS = 4_000;
 const CHAT_RATE_MAX = 6;
-const CHAT_HISTORY_MAX = 100;
+
 
 /** What the social relays need from their room. */
 export interface RoomSocialHost {
@@ -47,6 +48,7 @@ export interface RoomSocialHost {
   /** Match clock (stamps, ping expiry). */
   clock(): number;
   hasPlayer(playerId: PlayerId): boolean;
+  account(playerId: PlayerId): string | undefined;
   areAllied(a: PlayerId, b: PlayerId): boolean;
   readonly peers: ReadonlyMap<PlayerId, ReadonlySet<RoomPeer>>;
   send(peer: RoomPeer, message: ServerMessage): void;
@@ -65,17 +67,17 @@ export class RoomSocial {
   private readonly pingWindow = new PerKeyWindow<PlayerId>(PING_RATE_MAX, PING_RATE_WINDOW_MS);
   /** Per-player chat timestamps (WALL clock), for the chat rate limit. */
   private readonly chatWindow = new PerKeyWindow<PlayerId>(CHAT_RATE_MAX, CHAT_RATE_WINDOW_MS);
-  /** Bounded session-chat back-log, replayed to a (re)joining peer. Room-local and
-   *  ephemeral by design (dies with hibernation, like pings); a Redis-backed
-   *  EphemeralStore is the seam that would carry it across processes/restarts. */
-  private readonly chatHistory: ChatMessage[] = [];
+  private readonly history: MatchChatStore;
+  private tail: Promise<void> = Promise.resolve();
+  private readonly pageWindow = new PerKeyWindow<PlayerId>(12, 2_000);
   private readonly onChat?: (message: Readonly<ChatMessage>) => void;
   private readonly serverChatAllowed?: (playerId: PlayerId) => boolean;
 
   constructor(
     private readonly host: RoomSocialHost,
-    options: Pick<MatchRoomOptions, 'pingTtlMs' | 'ephemeral' | 'onChat' | 'serverChatAllowed'>,
+    options: Pick<MatchRoomOptions, 'pingTtlMs' | 'ephemeral' | 'onChat' | 'serverChatAllowed' | 'chatStore'>,
   ) {
+    this.history = options.chatStore ?? new MemoryMatchChat();
     this.onChat = options.onChat;
     this.serverChatAllowed = options.serverChatAllowed;
     this.pingTtlMs = options.pingTtlMs ?? PING_DEFAULT_TTL_MS;
@@ -221,18 +223,32 @@ export class RoomSocial {
     }
   }
 
-  // --- session chat (ephemeral relay; never part of the deterministic core) -----
-
-  /** `session` reaches every seat; `dm` exactly the two parties; `coalition` the
-   *  sender's CURRENT allies. Enforced HERE (server-side), like fog: a peer outside
-   *  the channel is never sent the message at all. */
-  private canSeeChat(recipient: PlayerId, message: ChatMessage): boolean {
-    if (message.channel === 'session') return true;
-    if (message.channel === 'dm') return recipient === message.from || recipient === message.to;
-    return this.host.areAllied(recipient, message.from);
+  private seatKey(id: string): string {
+    const p = this.host.state().players[id];
+    return JSON.stringify([id, p?.claimedAt ?? null, p?.freedAt ?? null]);
   }
+  private chatGroup(id: string) {
+    const state = this.host.state();
+    const coalition = coalitionOf(state, id);
+    const members = coalition?.members ?? Object.keys(state.players).filter(p => this.host.areAllied(id, p) && !coalitionOf(state, p));
+    return { id: coalition?.id, members };
+  }
+  private reader(id: string): ChatReader {
+    const seats = Object.keys(this.host.state().players);
+    const group = this.chatGroup(id);
+    return { seat: id, account: this.host.account(id), key: this.seatKey(id), coalitionId: group.id,
+      current: seats.map(p => this.seatKey(p)), allies: group.members.map(p => this.seatKey(p)) };
+  }
+  // Serialize database operations for this room. The memory adapter commits synchronously.
+  private ordered<T>(op: () => T | Promise<T>): T | Promise<T> {
+    if (this.history instanceof MemoryMatchChat) return op();
+    const result = this.tail.then(op);
+    this.tail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+  drain(): Promise<void> { return this.tail; }
 
-  handleChatSend(playerId: PlayerId, peer: RoomPeer, message: ClientChatSendMessage): void {
+  async handleChatSend(playerId: PlayerId, peer: RoomPeer, message: ClientChatSendMessage): Promise<void> {
     if (!this.host.hasPlayer(playerId)) {
       this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_FORBIDDEN' });
       return;
@@ -266,7 +282,12 @@ export class RoomSocial {
       msg.to = message.to;
     }
     this.chatWindow.record(playerId, wall);
-    this.relayChat(msg);
+    try {
+      await this.relayChat(msg);
+    } catch {
+      this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_UNAVAILABLE' });
+      return;
+    }
     try {
       this.onChat?.(Object.freeze({ ...msg }));
     } catch {
@@ -276,7 +297,7 @@ export class RoomSocial {
 
   /** Host-only DM, using the ordinary privacy, sanitization, flood limit and
    *  bounded reconnect history. Does not create peers or emit human joins. */
-  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean {
+  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean | Promise<boolean> {
     if (
       !this.serverChatAllowed?.(from) ||
       from === to ||
@@ -290,7 +311,7 @@ export class RoomSocial {
     const text = censorChatText(rawText, CHAT_TEXT_MAX);
     if (!text) return false;
     this.chatWindow.record(from, wall);
-    this.relayChat({
+    const saved = this.relayChat({
       id: `chat:${from}:${opaqueId()}`,
       from,
       to,
@@ -298,36 +319,66 @@ export class RoomSocial {
       text,
       at: this.host.clock(),
     });
-    return true;
+    return saved instanceof Promise ? saved.then(() => true, () => false) : true;
   }
 
-  private relayChat(msg: ChatMessage): void {
-    this.chatHistory.push(msg);
-    if (this.chatHistory.length > CHAT_HISTORY_MAX) this.chatHistory.shift();
-    for (const [pid, peers] of this.host.peers) {
-      if (!this.canSeeChat(pid, msg)) continue;
-      for (const p of peers) this.host.send(p, { type: 'chat.msg', matchId: this.host.id, message: msg });
-    }
-  }
-
-  /** On join: replay the visible back-log so a (re)connecting player has the talk.
-   *  Channel visibility is re-evaluated NOW — a fresh ally reads coalition history,
-   *  an ex-ally no longer does. The client dedupes by message id. */
-  sendVisibleChat(playerId: PlayerId, peer: RoomPeer): void {
-    for (const msg of this.chatHistory) {
-      if (this.canSeeChat(playerId, msg)) {
-        this.host.send(peer, { type: 'chat.msg', matchId: this.host.id, message: msg });
+  private relayChat(msg: ChatMessage): void | Promise<void> {
+    msg.sentAt = this.host.now();
+    const sender = this.seatKey(msg.from);
+    const target = msg.to ? this.seatKey(msg.to) : null;
+    const group = msg.channel === 'coalition' ? this.chatGroup(msg.from) : undefined;
+    if (group?.id) msg.coalitionId = group.id;
+    const audience = group ? group.members.map(id => coalitionSeatKey(this.host.id, this.seatKey(id), this.host.account(id))) : target ? [sender, target] : [];
+    const author = this.host.account(msg.from);
+    const recipient = msg.to ? this.host.account(msg.to) : undefined;
+    const entry = { message: msg, sender, target, audience, authorAccount: author, recipientAccount: recipient };
+    const deliver = () => {
+      for (const [id, peers] of this.host.peers) {
+        if (msg.channel !== 'session' && !readableChat(this.host.id, entry, this.reader(id))) continue;
+        for (const p of peers) this.host.send(p, { type: 'chat.msg', matchId: this.host.id, message: msg });
       }
-    }
+    };
+    return this.ordered(() => {
+      const saved = this.history.append(this.host.id, entry, author, recipient);
+      return saved instanceof Promise ? saved.then(deliver) : deliver();
+    });
   }
 
-  /** A released empire may be inherited by another account; private talk may not
-   *  (`MatchRoom.evict`). Drops every DM to or from the seat out of the back-log. */
-  forgetDirectMessages(playerId: PlayerId): void {
-    for (let i = this.chatHistory.length - 1; i >= 0; i -= 1) {
-      const message = this.chatHistory[i]!;
-      if (message.channel === 'dm' && (message.from === playerId || message.to === playerId))
-        this.chatHistory.splice(i, 1);
+  sendVisibleChat(id: string, peer: RoomPeer, thread?: ChatHistoryQuery): void {
+    if (thread) {
+      if (this.pageWindow.limited(id, this.host.now())) {
+        this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_RATE_LIMIT' });
+        return;
+      }
+      this.pageWindow.record(id, this.host.now());
     }
+    const reader = this.reader(id);
+    const deliver = (rows: ChatEntry[]) => {
+      if (!this.host.peers.get(id)?.has(peer)) return;
+      const current = this.reader(id);
+      if (current.key !== reader.key) return;
+      const messages = rows.filter(e => readableChat(this.host.id, e, current)).map(e => e.message);
+      if (thread) {
+        const query: ChatHistoryQuery = { channel: thread.channel, to: thread.to, before: thread.before };
+        if (thread.channel === 'coalition') query.coalitionId = reader.coalitionId;
+        this.host.send(peer, { type: 'chat.page', matchId: this.host.id, query,
+          messages: messages.slice(-CHAT_PAGE_SIZE), more: messages.length > CHAT_PAGE_SIZE });
+      } else {
+        for (const message of messages) this.host.send(peer, { type: 'chat.msg', history: true, matchId: this.host.id, message });
+      }
+    };
+    const result = this.ordered(() => {
+      const rows = this.history.read(this.host.id, reader, thread);
+      return rows instanceof Promise ? rows.then(deliver) : deliver(rows);
+    });
+    if (result instanceof Promise) void result.catch(() => {
+      if (this.host.peers.get(id)?.has(peer)) this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_UNAVAILABLE' });
+    });
+  }
+
+  forgetDirectMessages(id: string): void {
+    // PostgreSQL removes DMs in the same transaction as releasing the actual seat.
+    // A normal disconnect, archive cache eviction or shutdown retains the conversation.
+    if (this.history instanceof MemoryMatchChat) this.history.forgetSeat(this.host.id, id);
   }
 }

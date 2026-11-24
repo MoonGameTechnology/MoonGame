@@ -23,7 +23,7 @@ import {
   type MultiplayerPing,
   type MultiplayerSnapshot,
 } from '../../packages/client/src/index';
-import type { DomainEvent } from '../../packages/shared-core/src/index';
+import { coalitionOf, type DomainEvent } from '../../packages/shared-core/src/index';
 import { errorTarget, refusalKey } from '../../decisions/errorRoute';
 import {
   FRAME_WINDOW_EMPTY,
@@ -52,7 +52,8 @@ import { detach } from './detach';
 import { resetFogMemory } from './mapFog';
 import { getPlatform } from './platform/host';
 import { admittedEvents, wsClosedProps } from '../../decisions/sessionAnalytics';
-import { dropPing, takeChat, takePing } from './messageLog';
+import { renderDiploFeed, takeChatPage } from './diploWindow';
+import { resetChatLog, setChatCoalition, scrollback, dropPing, takeChat, takePing } from './messageLog';
 import { showStage } from './signInPages';
 import { WAIT_MARK, waitingBanner } from './snapshotIngest';
 import type { SoundId } from './sound';
@@ -211,6 +212,7 @@ export function countNetFrame(dt: number): void {
  *  становится недоставимой по существу: игрок вышел сам или цикл переподключения
  *  сдался. Копить приказы дальше значило бы доставить их в чужую партию. */
 function dropNetClient(): void {
+  if (netClient) resetChatLog();
   netClient = null;
   netSeat = null;
 }
@@ -316,6 +318,7 @@ function netClientFor(seat: string): MultiplayerClient {
         const plan = welcomePlan({ admitted: socketAdmitted, reconnecting, banner: game.banner() });
         game.setBanner(plan.banner);
         if (plan.admit) {
+          resetChatLog();
           reportAdmitted(reconnecting);
           // Server accepted us — NOW we're really in the match.
           socketAdmitted = true;
@@ -356,6 +359,7 @@ function netClientFor(seat: string): MultiplayerClient {
           snap.state.time,
           performance.now(),
         );
+        setChatCoalition(coalitionOf(snap.state, snap.playerId ?? seat)?.id);
         game.takeSnapshot(snap, plan);
         // No lobby (SES-2.1): sessions run from creation, a join lands in a live
         // world. `waiting` survives only for the transport's waitForPlayers mode
@@ -386,10 +390,10 @@ function netClientFor(seat: string): MultiplayerClient {
         dropPing(pingId);
         game.closePingPop();
       },
-      onChatMessage: (m: MultiplayerChatMessage) => {
-        takeChat(m);
-      },
+      onChatPage: takeChatPage,
+      onChatMessage: (m: MultiplayerChatMessage, history) => takeChat(m, history),
       onError: (code) => {
+        if (code === 'E_UNAVAILABLE' || code === 'E_RATE_LIMIT') { scrollback.retry(); renderDiploFeed(); }
         // Где игрок увидит отказ — `errorRoute.ts` (REFM-149): отказ устаревшего сокета
         // не наш, отказ после входа идёт тостом (экран подключения уже скрыт), отказ до
         // входа — в строку этого экрана, и причина называется словами, а не кодом.

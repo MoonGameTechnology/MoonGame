@@ -145,6 +145,7 @@ const reply = (status: number, body: unknown = {}) => ({
 async function boot(over: Partial<Env> = {}) {
   vi.resetModules();
   vi.doMock('./messageLog', () => ({
+    resetChatLog: vi.fn(), setChatCoalition: vi.fn(), scrollback: { retry: vi.fn() },
     takePing: (ping: unknown, node: string | null) => void log.pings.push([ping, node]),
     dropPing: (id: string) => void log.dropped.push(id),
     takeChat: (m: unknown) => void log.chats.push(m),

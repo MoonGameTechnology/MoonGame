@@ -51,7 +51,7 @@ import {
   openSeatCard,
   spyWindow,
   renderDiplo,
-  renderDiploFeed,
+  refreshThreadDiplo,
   seatBadge,
   worldsOf,
 } from './diploWindow';
@@ -1818,7 +1818,7 @@ const { objDossier, codexHtml } = createDossiers({
 /** Лента сообщений изменилась (`messageLog.ts`, снятие метки в `pingUi`): перерисовать
  *  открытый тред окна дипломатии и плавающий чат — строки показывают оба. */
 function repaintFeeds(): void {
-  if (diploOpen && diploTab === 'msgs') renderDiploFeed();
+  if (diploOpen && diploTab === 'msgs') refreshThreadDiplo();
   chatWin?.refreshIfVisible();
 }
 

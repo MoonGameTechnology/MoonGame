@@ -618,6 +618,7 @@ export interface DevMatchOptions {
   initialEndedAt?: number;
   initialCareer?: MatchSnapshot['career'];
   initialMatchRewardProgress?: MatchSnapshot['matchRewardProgress'];
+  chatStore?: import('./matchChatStore').MatchChatStore;
   initialSessionFactions?: MatchSnapshot['sessionFactions'];
   initialEconomyActivity?: MatchSnapshot['economyActivity'];
   matchRewardPolicy?: import('./matchRewardPolicy').MatchRewardPolicy;
@@ -767,7 +768,7 @@ export function createDevMatch(data: GameData, options: DevMatchOptions = {}): M
     timeScale: options.timeScale,
     initialCareer: options.initialCareer,
     initialMatchRewardProgress: options.initialMatchRewardProgress,
-    initialSessionFactions: options.initialSessionFactions,
+    chatStore: options.chatStore, initialSessionFactions: options.initialSessionFactions,
     initialEconomyActivity: options.initialEconomyActivity,
     matchRewardPolicy: options.matchRewardPolicy,
     initialCreatedAt: options.initialCreatedAt,

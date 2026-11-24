@@ -117,7 +117,10 @@ export class PostgresAccountStore implements AccountStore {
     // администратор увидел бы «снят» про уже другого человека. Билет лежит в той же
     // строке, поэтому уходит вместе с ней.
     const r = await this.pool.query<{ player_id: string }>(
-      `DELETE FROM seats WHERE room = $1 AND nick = $2 RETURNING player_id`,
+      `WITH freed AS (DELETE FROM seats WHERE room = $1 AND nick = $2 RETURNING room,player_id),
+         removed AS (DELETE FROM match_chat c USING freed f WHERE c.match_id=f.room AND c.channel='dm'
+           AND (c.from_seat=f.player_id OR c.to_seat=f.player_id))
+       SELECT player_id FROM freed`,
       [room, nick],
     );
     return (r.rows[0]?.player_id as PlayerId | undefined) ?? null;

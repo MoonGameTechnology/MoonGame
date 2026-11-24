@@ -19,6 +19,7 @@ const out = process.env.HARNESS_OUT ?? join(tmpdir(), 'void-harness', 'diplomacy
 mkdirSync(out, { recursive: true });
 const site = await serve(
   await instrumentedGame(`
+import { takeChatPage as deliverPage } from './diploWindow';
 import { isForkSite as probeFork } from '../../packages/shared-core/src/index';
 window.diploTest = {
   seed: () => {
@@ -34,6 +35,17 @@ window.diploTest = {
     refreshSeatNicks(location.origin,'probe','me',()=>renderDiplo(),true);
   },
   open: () => openDiplo('diplo'), refresh: () => renderDiplo(),
+  history: () => initMessageLog({
+    now: () => s.time, me: () => ME, changed: repaintFeeds, note, provinceName: placeName,
+    chat: () => ({ chatHistory: true, sendChat() {}, requestChatHistory(query) {
+      const rows = query.channel === 'dm' && query.to === 'p2'
+        ? Array.from({ length: query.before ? 5 : 50 }, (_, i) => {
+            const n = (query.before ? 0 : 5) + i;
+            return { id:'history-' + n, channel:'dm', from:'p2', to:ME, text:'msg-' + n, at:n, sentAt:1000+n };
+          }) : [];
+      queueMicrotask(() => deliverPage(query, rows, rows.length === 50));
+    } })
+  }),
   dm: () => { pushMsg(ME, 'Ready?', false, 'p2'); openDiplo('msgs'); },
   sight: () => { s.players[ME].knownFactions = {p2:'crimson'}; refreshOpenPlayerCard(); },
   many: () => {
@@ -97,6 +109,14 @@ try {
       if (width === 390 && locale === 'ru') await page.screenshot({path: join(out, 'session-nickname-ru.png')});
       await press('[data-convo="p2"]');
       assert.ok((await page.locator('.dp-thhead').innerText()).includes('Pilot 10'));
+      await page.evaluate(() => { window.diploTest.history(); window.diploTest.refresh(); });
+      await page.locator('#dp-feed .dp-line').filter({ hasText: 'msg-54' }).waitFor();
+      await page.locator('#dp-text').fill('draft');
+      await press('.dp-older');
+      assert.equal(await page.locator('#dp-feed .dp-line').filter({ hasText: /msg-0$/ }).count(), 1);
+      assert.equal(await page.locator('#dp-feed .dp-line').filter({ hasText: /msg-54$/ }).count(), 1);
+      assert.equal(await page.locator('#dp-text').inputValue(), 'draft');
+      assert.equal(await page.locator('.dp-older').count(), 0);
       await press('.dp-thhead [data-nickseat="p2"]');
       assert.equal(await page.locator('#playercard .pc-head b').innerText(), 'Pilot 10');
       assert.equal(await page.locator('#playercard .pc-k').filter({hasText: /Фракция|Faction/}).count(), 0);
