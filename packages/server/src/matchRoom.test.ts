@@ -13,6 +13,7 @@ import {
   type GameState,
   type Player,
 } from '@void/shared-core';
+import { currentProjection } from './rulesets/projection';
 import { OWNER_ONLY_EVENTS } from './eventFog';
 import { MatchRoom, type RoomObservation, type RoomPeer } from './matchRoom';
 import type { ServerMessage } from './protocol';
@@ -207,6 +208,41 @@ describe('MatchRoom — bare path keeps to the gate catalog', () => {
 });
 
 describe('MatchRoom', () => {
+  it('protects pre-contact factions on a pinned legacy projection and restores learned factions by seat tenure', () => {
+    const world = testState();
+    world.players.p2!.name = 'Crimson Hegemony';
+    world.players.p2!.faction = 'crimson';
+    const sightings = new Set<string>();
+    const projection = { ...currentProjection, visibleView(s: GameState, who: string, data: GameData) {
+      const projected = visibleView(s, who, data);
+      delete projected.view.players[who]!.knownFactions;
+      // The old runtime exposes every seat's identity even when it hides the owner's fleet.
+      for (const p of Object.values(s.players)) Object.assign(projected.view.players[p.id]!, { name: p.name, faction: p.faction });
+      if (sightings.has(who)) projected.view.fleets.scout = {
+        id: 'scout', owner: 'p2', location: null, movement: null, units: [], traits: [],
+      };
+      return projected;
+    } };
+    function login(who: string, saved?: MatchRoom['sessionFactionsSnapshot']) {
+      const host = new MatchRoom({ id: 'legacy', kernel: createKernel([]), initialState: structuredClone(world),
+        data: parseGameData({ ...testData(), factions: { crimson: { name: 'Crimson Hegemony', passives: {} } } }),
+        projection, initialSessionFactions: saved, now: () => 0 });
+      const peer = new MemoryPeer();
+      host.addPeer(who, peer);
+      const first = peer.messages[0]!;
+      if (first.type !== 'welcome') throw new Error('Expected welcome');
+      return { players: first.state.players, saved: host.sessionFactionsSnapshot };
+    }
+    expect(login('p1').players.p2).toMatchObject({ name: 'p2', faction: '' });
+    sightings.add('p1');
+    const seen = login('p1');
+    expect(seen.players.p1!.knownFactions).toEqual({ p2: 'crimson' });
+    sightings.clear();
+    expect(login('p1', seen.saved).players.p2!.faction).toBe('crimson');
+    world.players.p2!.claimedAt = 20;
+    expect(login('p1', seen.saved).players.p2!.faction).toBe('');
+    expect(world.players.p2!.name).toBe('Crimson Hegemony');
+  });
   it('sends one anonymous group contact and clears it in a delta after dispersion', () => {
     const data = parseGameData({ ...testData(),
       units: { scout: { faction: 'p2', signature: 1, stats: { attack: 1, defense: 1, speed: 1, hp: 10 } } },

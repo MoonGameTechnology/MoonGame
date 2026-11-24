@@ -83,6 +83,16 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps observer-specific faction contacts across partial saves and archive reads', async () => {
+      const store = make();
+      const first = snap(uniq('faction-contacts'), 1, state());
+      await store.save({ ...first, sessionFactions: { first: 'crimson' } });
+      await store.save({ ...first, seq: 2, sessionFactions: { second: 'azure' } });
+      await store.save({ ...first, seq: 3, status: 'ended' });
+      const expected = { first: 'crimson', second: 'azure' };
+      expect((await store.load(first.matchId))?.sessionFactions).toEqual(expected);
+      expect((await store.loadArchive!(first.matchId, 0, 1_000_000))?.sessionFactions).toEqual(expected);
+    });
     it('keeps the first authenticated rules pin and rejects conflicting version or engine updates', async () => {
       const store = make();
       const matchId = uniq('immutable-rules');

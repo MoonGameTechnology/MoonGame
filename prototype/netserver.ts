@@ -74,7 +74,7 @@ import { serverAiHeartbeat } from './src/serverAiClock';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
 import { botChatText } from '../scripts/botChatText';
-import type { Action, DomainEvent } from '../packages/shared-core/src/index';
+import type { Action, DomainEvent, GameState } from '../packages/shared-core/src/index';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves the prototype's OWN world over WebSocket so two browsers — or two phones
 // running the APK — can play the same session against one authoritative core.
@@ -159,7 +159,8 @@ import {
   data,
   networkSeats,
   networkSeatPlan,
-  networkStartsOf,
+  networkLayoutOf,
+  PLAYABLE_FACTIONS,
   parseNetworkMatchMode,
   seatAiDecision,
   stewardActive,
@@ -573,6 +574,10 @@ if (process.env.TRUST_PROXY === '1' && HOST_BIND !== '127.0.0.1' && HOST_BIND !=
 // New matches take their capacity and sides from the selected map: duel by default,
 // or four-player FFA. Legacy seating formats remain readable for existing sessions.
 const NETWORK_MODE = parseNetworkMatchMode(process.env.TEAMS);
+
+function availableSessionHouses(state: GameState, plan = networkLayoutOf(state, NETWORK_MODE)): string[] {
+  return plan.length ? [...new Set(plan.map(seat => seat.faction))] : [...PLAYABLE_FACTIONS];
+}
 const NET_SEATS = networkSeats(NETWORK_MODE, DEFAULT_MAP_ID);
 // MATCHES=N — сколько партий ЗАСЕЯТЬ на пустом сторе (default 1); тот же режим и та же
 // шкала времени у всех, браузер матчей показывает каждую. Это НЕ список партий хоста:
@@ -856,6 +861,7 @@ async function createHostedMatch(
     config: ruleset.config,
     initialCareer: restoredSnap?.career,
     initialMatchRewardProgress: restoredSnap?.matchRewardProgress,
+    initialSessionFactions: restoredSnap?.sessionFactions,
     initialEconomyActivity: restoredSnap?.economyActivity,
     ...(!ava ? { matchRewardPolicy: metaCatalog.finalMatch } : {}),
     careerAccounts: AUTH ? await nickSeatAccounts(accountStore, userStore, id)() : {},
@@ -919,6 +925,7 @@ async function createHostedMatch(
         createdAt: room.createdAt,
         endedAt: room.endedAt,
         clock: room.clockSnapshot,
+        sessionFactions: room.sessionFactionsSnapshot,
         economyActivity: room.economyActivitySnapshot,
         career: room.careerSnapshot,
         matchRewardProgress: room.matchRewardSnapshot,
@@ -1207,6 +1214,7 @@ const archiveViews = new ArchiveRoomCache({
     return new MatchRoom({
     id: snapshot.matchId, initialState: snapshot.state, initialSeq: snapshot.seq,
     initialCareer: snapshot.career, initialCreatedAt: snapshot.createdAt, initialEndedAt: snapshot.endedAt,
+    initialSessionFactions: snapshot.sessionFactions,
     initialClock: snapshot.clock, initiallyStarted: true, kernel: runtime.kernel, data: runtime.data, projection: runtime.projection,
     ruleset: snapshot.ruleset, rulesCatalog: publicRules(runtime, snapshot.state, snapshot.ruleset!.config),
     timeScale: snapshot.clock?.timeScale ?? 1,
@@ -1585,15 +1593,18 @@ const server = createMultiplayerServer({
         const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id);
         // The homeworld from the match's setup, never from live ownership (which would
         // retell every capture and loss to whoever reads the layout).
-        const starts = networkStartsOf(room.state, NETWORK_MODE);
+        const plan = networkLayoutOf(room.state, NETWORK_MODE);
+        const starts = new Map(plan.map(seat => [seat.id, seat.start]));
+        const houses = availableSessionHouses(room.state, plan);
         return {
           mapId: room.state.mapId ?? 'nexus',
+          houses,
           ended: room.state.match.status === 'ended',
           seats: Object.values(room.state.players).filter((p) => !p.npc).map((p) => ({
             playerId: p.id,
             name: nickOf.get(p.id) === null ? p.faction : p.name,
             faction: p.faction,
-            start: starts[p.id] ?? null,
+            start: starts.get(p.id) ?? null,
             taken: nickOf.has(p.id),
             nick: nickOf.get(p.id) ?? null,
           })),
@@ -1835,7 +1846,7 @@ const server = createMultiplayerServer({
             claimed: resolved ? room.state.players[resolved.playerId]?.claimedAt !== undefined : undefined,
             preferredFaction,
             // Дома ЭТОГО матча — тот же список, что уходит в `/matches/:id/seats`.
-            knownFactions: [...new Set(Object.values(room.state.players).filter((p) => !p.npc).map((p) => p.faction))],
+            knownFactions: availableSessionHouses(room.state),
           });
           // ENTRY-3: заявка идёт ДЕЙСТВИЕМ через редьюсер, а не записью в состояние —
           // мутация мимо редьюсера не попадает в лог и ломает реплей. Отказ на любом шаге

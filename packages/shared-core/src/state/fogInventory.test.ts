@@ -147,10 +147,11 @@ const GAME_STATE_EXPOSURE: Record<keyof GameState, Exposure> = {
 };
 
 /** Как поле `Player` ведёт себя в ЧУЖОЙ карточке (своя доезжает целиком). */
-const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private'> = {
+const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private' | 'filtered'> = {
   id: 'public',
-  name: 'public',
-  faction: 'public',
+  name: 'filtered', // A seat label derived from its house stays hidden before contact.
+  faction: 'filtered', // NPC factions are public; playable rivals require a sighting.
+  knownFactions: 'owner-private',
   status: 'public', // выбыл или играет — видно всем
   ai: 'public',
   npc: 'public',
@@ -251,6 +252,7 @@ function maximalState(): GameState {
         status: 'active',
         ai: false,
         npc: 'neutral',
+        knownFactions: { p2: 'x' },
         team: 'A',
         claimedAt: 0,
         seated: true,
@@ -275,6 +277,7 @@ function maximalState(): GameState {
         status: 'active',
         ai: true,
         npc: 'pirate',
+        knownFactions: { rival: 'CANARY_faction_report' },
         team: 'B',
         claimedAt: 0,
         seated: true,

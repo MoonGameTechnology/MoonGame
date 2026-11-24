@@ -1,3 +1,4 @@
+import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
 import { roomConfiguration } from './rulesets/roomConfig';
 import type { MatchRulesetBinding } from './rulesets/types';
@@ -238,6 +239,10 @@ export class MatchRoom {
   /** Durable write for strict commit-before-broadcast (see options.persist). */
   private readonly persist?: (snapshot: MatchSnapshot, receipt: StoredReceipt) => Promise<void>;
   /** Server-side participation evidence, never part of the deterministic state or wire view. */
+  private readonly factions: SessionFactions;
+  get sessionFactionsSnapshot(): MatchSnapshot['sessionFactions'] {
+    return this.factions.snapshot();
+  }
   private economyActivity: Record<string, string[]>;
   private matchRewardProgress: MatchRewardProgress | undefined;
   private readonly careerTracking: boolean;
@@ -332,6 +337,7 @@ export class MatchRoom {
     };
     this.kernel = options.kernel;
     this.data = options.data;
+    this.factions = new SessionFactions(options.initialSessionFactions);
     this.economyActivity = structuredClone(options.initialEconomyActivity ?? {});
     this.matchRewardProgress = structuredClone(options.initialMatchRewardProgress ??
       (options.matchRewardPolicy && options.initialSeq === undefined && options.initialState.match.status !== 'ended'
@@ -819,19 +825,8 @@ export class MatchRoom {
   /** What `playerId` may see right now: a clean visible `GameState` baseline
    *  (fog applied, internal memory stripped), the fog extras for the wire, and
    *  the identify set behind them (one coverage pass serves view + event fog). */
-  private viewFor(
-    playerId: PlayerId,
-    state: GameState = this.stateValue,
-  ): {
-    base: GameState;
-    signatures: SignatureContact[];
-    remembered: string[];
-    identified: Set<string>;
-  } {
-    const { view, identified } = this.projection.visibleView(state, playerId, this.data);
-    const { signatures, remembered, ...core } = view;
-    const base = this.hostFog ? this.hostFog(core as GameState, playerId) : (core as GameState);
-    return { base, signatures, remembered, identified };
+  private viewFor(playerId: PlayerId, state = this.stateValue) {
+    return this.factions.project(state, playerId, this.data, this.projection, this.hostFog, state === this.stateValue);
   }
 
   removePeer(playerId: PlayerId, peer: RoomPeer): void {
@@ -1848,6 +1843,7 @@ export class MatchRoom {
       ...(this.careerTracking
         ? { career: foldCareerEvents(this.career, events, this.stateValue, this.careerHumans) }
         : {}),
+      sessionFactions: this.sessionFactionsSnapshot,
       matchRewardProgress: foldMatchRewardProgress(this.matchRewardProgress, this.stateValue, state,
         events, this.careerHumans, this.data, order),
       economyActivity: captureMetaEconomyActivity(

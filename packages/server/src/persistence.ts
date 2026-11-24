@@ -239,6 +239,7 @@ export function snapshotOf(room: MatchRoom): MatchSnapshot {
     createdAt: room.createdAt,
     ...(room.endedAt !== undefined ? { endedAt: room.endedAt } : {}),
     state,
+    sessionFactions: room.sessionFactionsSnapshot,
     economyActivity: room.economyActivitySnapshot,
     career: room.careerSnapshot,
     matchRewardProgress: room.matchRewardSnapshot,

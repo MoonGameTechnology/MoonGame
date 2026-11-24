@@ -243,10 +243,10 @@ export function networkSeatPlan(mode: NetworkMatchMode, mapId: MapId): SeatConfi
  * пересказывал бы их тому, кто туман в игре не пробивает. `null` — у места нет мира в
  * раскладе или карта больше не известна каталогу.
  */
-export function networkStartsOf(
+export function networkLayoutOf(
   state: GameState,
   mode: NetworkMatchMode,
-): Record<string, string | null> {
+): SeatConfig[] {
   // Режим, с которым партия создана, в состоянии не записан, а `TEAMS` хоста мог смениться
   // после её создания. Поэтому `mode` — только первая догадка, а берётся самый полный
   // расклад, все места которого есть среди игроков партии. Сверяются только id мест: дом
@@ -264,6 +264,11 @@ export function networkStartsOf(
       plan = seats;
     }
   }
+  return plan;
+}
+
+export function networkStartsOf(state: GameState, mode: NetworkMatchMode): Record<string, string | null> {
+  const plan = networkLayoutOf(state, mode);
   const starts: Record<string, string | null> = {};
   for (const id of Object.keys(state.players)) {
     starts[id] = plan.find((seat) => seat.id === id)?.start ?? null;

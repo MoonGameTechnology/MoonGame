@@ -150,6 +150,7 @@ export function createMatchLoader(
       initialSeq: snap.seq,
       initialCareer: snap.career,
       initialMatchRewardProgress: snap.matchRewardProgress,
+      initialSessionFactions: snap.sessionFactions,
       initialEconomyActivity: snap.economyActivity,
       initialCreatedAt: snap.createdAt,
       initialEndedAt: snap.endedAt,
