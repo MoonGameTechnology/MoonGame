@@ -45,9 +45,13 @@ const metaLine = (lot: AuctionLot): string =>
   `<span>${lot.item.kind === 'module' && lot.item.form === 'instance' ? `${esc(t('rarity.' + tierOf(lot.item)))} ` : ''}${stars(lot.item)} · ${esc(lot.sellerLogin)}</span>`;
 
 /** Строка лота торгов; её же показывает «Мои → Ставки». */
+const bidsClosed = (lot: AuctionLot): boolean => lot.buyout !== undefined && lot.buyout < lot.minimum;
+
 export function lotRowHtml(lot: AuctionLot, now: number, tradeDisabled: string): string {
   const action = lot.mine
     ? `<span class="mm-pill">${t('auction.bid.mine')}</span>`
+    : bidsClosed(lot)
+      ? `<span class="mm-pill">${t('auction.bids-closed')}</span>`
     : lot.leading
       ? `<button type="button" class="mm-ghost" disabled>${t('auction.bid.leader')}</button>`
       : `<button type="button" class="mm-primary" data-mm-open="bid:${esc(lot.id)}"${tradeDisabled}>${t('auction.bid.place')}</button>`;
@@ -83,7 +87,7 @@ export function bidsHtml(
     ? `<div class="mm-lots">${shown.map((l) => lotRowHtml(l, now, tradeDisabled)).join('')}</div>`
     : `<p class="hub-empty">${t(lots.length ? 'auction.no-match' : 'auction.bids-empty')}</p>`;
   const lot = open?.startsWith('bid:')
-    ? lots.find((l) => l.id === open.slice(4) && !l.mine && !l.leading)
+    ? lots.find((l) => l.id === open.slice(4) && !l.mine && !l.leading && !bidsClosed(l))
     : undefined;
   if (!lot) return list;
   return (

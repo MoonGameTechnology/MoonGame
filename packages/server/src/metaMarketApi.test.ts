@@ -121,14 +121,19 @@ describe('meta market HTTP API', () => {
       (
         await post('seller', '/meta-market/auction/open', {
           itemId: 'lot-item',
-          start: 100,
+          start: 300,
           hours: 7,
         })
       ).statusCode,
     ).toBe(400);
+    const tooLow = await post('seller', '/meta-market/auction/open', {
+      itemId: 'lot-item', start: 299, hours: 12,
+    });
+    expect(tooLow.statusCode).toBe(400);
+    expect(tooLow.json()).toEqual({ error: 'E_BID_TOO_LOW' });
     const opened = await post('seller', '/meta-market/auction/open', {
       itemId: 'lot-item',
-      start: 100,
+      start: 300,
       buyout: 400,
       hours: 12,
     });
@@ -138,18 +143,18 @@ describe('meta market HTTP API', () => {
       (
         await post('bidder', '/meta-market/auction/bid', {
           listingId: id,
-          amount: 120,
+          amount: 320,
           tradeId: 'b1',
         })
       ).json(),
-    ).toMatchObject({ ok: true, balance: 380 });
+    ).toMatchObject({ ok: true, balance: 180 });
     const leader = (
       await app.inject({ url: '/meta-market', headers: { 'x-user': 'bidder' } })
     ).json() as { auctions: object[] };
     expect(leader.auctions[0]).toMatchObject({
       id,
-      current: 120,
-      minimum: 126,
+      current: 320,
+      minimum: 336,
       bids: 1,
       leading: true,
       mine: false,

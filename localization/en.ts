@@ -803,6 +803,7 @@ export const en: Record<string, string> = {
   'auction.quantity': 'Quantity',
   'auction.available': 'Available: {n}',
   'auction.blueprint': 'Blueprint',
+  'auction.bids-closed': 'Bidding closed',
   'auction.invalid-amount': 'Quantity and price must be positive whole numbers.',
   'err.auth': 'Sign in to your account.',
   'err.level-required': 'Trading unlocks after earning account experience.',

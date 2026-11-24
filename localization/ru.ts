@@ -807,6 +807,7 @@ export const ru: Record<string, string> = {
   'auction.quantity': 'Количество',
   'auction.available': 'В наличии: {n}',
   'auction.blueprint': 'Чертёж',
+  'auction.bids-closed': 'Приём ставок закрыт',
   'auction.invalid-amount': 'Количество и цена должны быть целыми положительными числами.',
   'err.auth': 'Нужен вход в аккаунт.',
   'err.level-required': 'Торговля откроется после накопления опыта аккаунта.',

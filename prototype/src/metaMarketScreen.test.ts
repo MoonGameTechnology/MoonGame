@@ -323,6 +323,12 @@ describe('meta market screen', () => {
       tab: 'bids',
       open: 'bid:a1',
     });
+    const closed = metaMarketHtml({ ...view, auctions: [{ ...lot, buyout: 150, minimum: 300 }] }, [], false, {
+      ...defaultMarketUi, tab: 'bids', open: 'bid:a1',
+    });
+    expect(closed).toContain(t('auction.bids-closed'));
+    expect(closed).not.toContain('data-mm-bid-amount=');
+    expect(closed).not.toContain('data-mm-buyout=');
     expect(sheet).toContain('data-mm-bid-amount="a1" type="number" min="126"');
     expect(sheet).toContain('data-mm-buyout="a1" data-mm-buyout-amount="900"');
     expect(sheet).toContain('class="mi-effects"');
@@ -371,6 +377,8 @@ describe('meta market screen', () => {
       { ...defaultMarketUi, tab: 'sell', open: 'item:c', mode: 'bid', hours: 48 },
     );
     expect(html).toContain('data-mm-auction-open="c"');
+    expect(html).toContain('data-price-mode="bid" type="number" min="300" step="1" inputmode="numeric" value="300"');
+    expect(html).toContain(t('auction.net', { n: '276' }));
     expect(html).toContain('data-mm-hours="48" aria-pressed="true"');
     expect(html).toContain('data-mm-cancel="m1"');
     expect(html).not.toContain('data-mm-open="item:on-auction"');

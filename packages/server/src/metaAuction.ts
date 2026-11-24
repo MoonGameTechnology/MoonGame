@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import type { ArsenalItem } from '@void/shared-core';
+import { z } from 'zod';
+import { auctionStartFloor, RaritySchema, type ArsenalItem } from '@void/shared-core';
+import rawModules from '../../../data/modules.json';
 import type { ArsenalStore } from './store';
 import type { MetaEconomyTransaction } from './metaEconomyStore';
 import type { MetaMarketLedgerEntry, MetaMarketListing, MetaMarketResult } from './metaMarket';
@@ -25,6 +27,10 @@ import { moveSource, PostgresMarketBase } from './marketTx';
  * 5. Имя лидера наружу не отдаётся: видно сумму, число ставок и «вы лидируете».
  * Комиссия та же, что у продажи по цене (`META_MARKET_FEE`), и так же сгорает.
  */
+
+const moduleTiers = z.record(z.string(), z.object({ rarity: RaritySchema.optional() })).parse(rawModules);
+type AuctionAsset = Pick<ArsenalItem, 'kind' | 'defId' | 'rarity'>;
+const floorFor = (item: AuctionAsset): number => auctionStartFloor(item, moduleTiers[item.defId]?.rarity);
 
 export const AUCTION_HOURS: readonly number[] = [12, 24, 48];
 export const BID_STEP_PERCENT = 5;
@@ -83,6 +89,12 @@ export function minimumBid(start: number, auction: AuctionState): number {
   return amount + Math.max(1, Math.ceil((amount * BID_STEP_PERCENT) / 100));
 }
 
+// A buyout may finish a lot before the full 5% increment, but never below its rarity floor.
+function payableMinimum(lot: AuctionListing): number {
+  const next = minimumBid(lot.price, lot.auction);
+  return Math.max(floorFor(lot.item), Math.min(next, lot.auction.buyout ?? next));
+}
+
 /** Конец торгов после ставки в момент `now` (правило 3). */
 export function extendedEnd(endsAt: number, now: number): number {
   return endsAt - now < SNIPE_WINDOW_MS ? now + SNIPE_WINDOW_MS : endsAt;
@@ -99,7 +111,7 @@ export function auctionView(lot: AuctionListing, viewer: string): AuctionLotView
     endsAt: a.endsAt,
     bids: a.bids,
     ...(a.leader ? { current: a.leader.amount } : {}),
-    minimum: minimumBid(lot.price, a),
+    minimum: payableMinimum(lot),
     leading: a.leader?.accountId === viewer,
     mine: lot.sellerId === viewer,
     createdAt: lot.createdAt,
@@ -192,6 +204,7 @@ export class MemoryMetaAuctions implements MetaAuctions {
       const item = await this.p.arsenal.get(itemId);
       if (!item || item.accountId !== accountId) return { ok: false, code: 'E_NOT_OWNER' };
       if (item.soulbound) return { ok: false, code: 'E_SOULBOUND' };
+      if (start < floorFor(item)) return { ok: false, code: 'E_BID_TOO_LOW' };
       if ([...this.p.lots.values()].some((x) => x.item.itemId === itemId))
         return { ok: false, code: 'E_ALREADY_LISTED' };
       if (this.p.sellerLots(accountId) >= limit) return { ok: false, code: 'E_ORDER_LIMIT' };
@@ -243,7 +256,7 @@ export class MemoryMetaAuctions implements MetaAuctions {
       if (lot.auction.leader?.accountId === accountId) return { ok: false, code: 'E_LEADING' };
       const buyout = lot.auction.buyout !== undefined && amount >= lot.auction.buyout;
       const pay = buyout ? lot.auction.buyout! : amount;
-      if (!buyout && pay < minimumBid(lot.price, lot.auction))
+      if (pay < payableMinimum(lot))
         return { ok: false, code: 'E_BID_TOO_LOW' };
       const balance = await this.p.wallet(accountId);
       if (balance < pay) return { ok: false, code: 'E_INSUFFICIENT' };
@@ -444,7 +457,14 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
       await c.query("SELECT pg_advisory_xact_lock(hashtext('meta_market_list'), hashtext($1))", [
         accountId,
       ]);
-      await c.query('SELECT item_id FROM arsenal WHERE item_id=$1 FOR UPDATE', [itemId]);
+      const locked = await c.query<Pick<AuctionRow, 'kind' | 'def_id' | 'progression'>>(
+        'SELECT kind,def_id,progression FROM arsenal WHERE item_id=$1 AND account_id=$2 AND NOT soulbound FOR UPDATE',
+        [itemId, accountId],
+      );
+      const item = locked.rows[0];
+      if (!item) return { ok: false, code: 'E_NOT_TRADABLE' };
+      if (start < floorFor({ kind: item.kind, defId: item.def_id, rarity: item.progression?.rarity }))
+        return { ok: false, code: 'E_BID_TOO_LOW' };
       const r = await c.query<{ id: string }>(
         `INSERT INTO meta_market_listings(id,seller_id,seller_login,item_id,price,created_at,ends_at,buyout,bids)
          SELECT $1,$2,$3,a.item_id,$4,$5,$6,$7,0 FROM arsenal a WHERE a.item_id=$8 AND a.account_id=$2 AND NOT a.soulbound
@@ -495,7 +515,7 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
       if (leader?.accountId === accountId) return { ok: false, code: 'E_LEADING' };
       const buyout = lot.auction.buyout !== undefined && amount >= lot.auction.buyout;
       const pay = buyout ? lot.auction.buyout! : amount;
-      if (!buyout && pay < minimumBid(lot.price, lot.auction))
+      if (pay < payableMinimum(lot))
         return { ok: false, code: 'E_BID_TOO_LOW' };
       const wallets = await this.lockWallets(c, [
         accountId,
