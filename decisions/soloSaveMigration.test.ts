@@ -90,6 +90,7 @@ import {
   SPY_LINES_SOLO_MIGRATION as spyLines,
   MARKET_PRICE_FLOORS_SOLO_MIGRATION as marketFloors,
   ZERO_STARTING_SPIES_SOLO_MIGRATION as zeroSpies,
+  MISSILE_RESEARCH_SOLO_MIGRATION as missileResearch,
   SOLO_MIGRATIONS,
   parseCompatibleSoloSave,
 } from './soloSaveMigration';
@@ -263,6 +264,16 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
   };
   const shipped = { data: corpFormats.toData, dataHash: corpFormats.toDataHash, manifest: '1' };
 
+  it('keeps existing missile stocks and completed research when introducing new types', () => {
+    const save = at({ data: missileResearch.fromData, dataHash: missileResearch.fromDataHash });
+    save.state.players.p1!.technologies = { completed: ['guidance_arrays', 'warhead_miniaturization'] };
+    const home = Object.values(save.state.planets)[0]!;
+    home.hangar = [{ id: 'existing', units: [{ unit: 'cruise_missile', count: 3 }] }];
+    const migrated = parseCompatibleSoloSave(serializeSoloSave(save, missileResearch.fromRules), missileResearch.toRules);
+    expect(migrated?.state.players.p1!.technologies).toEqual(save.state.players.p1!.technologies);
+    expect(migrated?.state.planets[home.id]!.hangar).toEqual(home.hangar);
+  });
+
   it('resumes only future spy waypoints, preserving the paid order and its arrival timer', () => {
     const s = at({ data: spyFoothold.fromData, dataHash: spyFoothold.fromDataHash });
     const now = s.state.time;
@@ -312,7 +323,7 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
   });
 
   it('starts every pair where the one before it ends', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch]);
     SOLO_MIGRATIONS.slice(1).forEach((pair, i) => {
       const before = SOLO_MIGRATIONS[i]!;
       expect([pair.fromRules, pair.fromData, pair.fromDataHash]).toEqual([

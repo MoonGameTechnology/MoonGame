@@ -209,7 +209,7 @@ export function drawMissiles(): void {
     const c = world(at);
     if (!visible(c, 120)) continue;
     const label = f.owner !== ME && cam.scale >= 0.8 ? t('mine.incoming') : undefined;
-    drawMissile(cx, c, world(f.flight.to), ownerColor(f.owner), label);
+    drawMissile(cx, c, world(f.flight.to), ownerColor(f.owner), f.units[0]?.unit, label);
   }
 }
 

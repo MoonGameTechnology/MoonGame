@@ -681,6 +681,77 @@
       "utility": 0
     }
   },
+  "shard_missile": {
+    "name": "Shard Missile",
+    "faction": "neutral",
+    "domain": "space",
+    "stats": {
+      "attack": 0,
+      "defense": 0,
+      "speed": 230,
+      "hp": 10,
+      "strikeRange": 240,
+      "cargoSize": 1
+    },
+    "line": "front",
+    "traits": [
+      "shuttle",
+      "missile"
+    ],
+    "signature": 13,
+    "cost": {
+      "metal": 80,
+      "credits": 60,
+      "microelectronics": 25
+    },
+    "buildTimeHours": 3,
+    "upkeep": {},
+    "warhead": {
+      "damage": 75,
+      "blastRadius": 42
+    },
+    "slots": {
+      "weapon": 0,
+      "defense": 0,
+      "utility": 0
+    }
+  },
+  "nuclear_missile": {
+    "name": "Nuclear Missile",
+    "faction": "neutral",
+    "domain": "space",
+    "stats": {
+      "attack": 0,
+      "defense": 0,
+      "speed": 160,
+      "hp": 16,
+      "strikeRange": 220,
+      "cargoSize": 1
+    },
+    "line": "front",
+    "traits": [
+      "shuttle",
+      "missile"
+    ],
+    "signature": 13,
+    "cost": {
+      "metal": 160,
+      "credits": 120,
+      "microelectronics": 65
+    },
+    "buildTimeHours": 5,
+    "upkeep": {},
+    "warhead": {
+      "damage": 110,
+      "blastRadius": 20,
+      "structureMultiplier": 3
+    },
+    "slots": {
+      "weapon": 0,
+      "defense": 0,
+      "utility": 0
+    }
+  },
   "garrison": {
     "name": "Garrison",
     "faction": "neutral",

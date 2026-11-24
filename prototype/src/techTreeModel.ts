@@ -45,6 +45,7 @@ export const techCost = (c: Record<string, number>, have?: Record<string, number
   Object.keys(c).length ? cost(c, have) : '';
 export const TECH_FX_LABEL: Record<string, string> = {
   productionBonus: 'tech.fx.production',
+  missileSpeedBonus: 'tech.fx.missile-speed',
   fleetSpeedBonus: 'tech.fx.fleet-speed',
   combatDamageBonus: 'tech.fx.damage',
   radarRangeBonus: 'tech.fx.radar',
@@ -117,6 +118,11 @@ export function techCondOk(state: GameState, me: string, c: TechCond): boolean {
   // при этом не ослаблен: неизвестный тип ядро тоже считает невыполненным.
   return conditionMet(c as Parameters<typeof conditionMet>[0], state, me, data);
 }
+function abilityLabel(id: string): string {
+  if (id === 'orbital_resonance') return t('data.orbital-resonance');
+  return id === 'steward' ? t('tech.grants.steward') : esc(id);
+}
+
 /** «+10% производство · открывает: Fort» — эффекты и анлоки узла одной строкой. */
 export function techFx(td: TechDefLike): string {
   const fx = Object.entries(td.effects ?? {})
@@ -140,7 +146,7 @@ export function techFx(td: TechDefLike): string {
   ]);
   if (grants.size) fx.push(t('tech.grants', { x: [...grants].join(', ') }));
   for (const a of td.unlocks?.abilities ?? [])
-    fx.push(t('tech.grants.ability', { x: a === 'steward' ? t('tech.grants.steward') : esc(a) }));
+    fx.push(t('tech.grants.ability', { x: abilityLabel(a) }));
   return fx.join(' · ');
 }
 
