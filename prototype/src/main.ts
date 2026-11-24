@@ -1597,7 +1597,7 @@ function renderMap(now: number) {
   drawPatrolRings(); // SHU-6.3: круг патруля и остаток висения — под значками вылетов
   drawSeenAircraft(); // SHU-6.10, SHU-6.16: чужие патрули и эскадры в полёте в моём обзоре
   drawStrikeTrails(now); // остаток SHU-3.1: вылет в воздухе виден на карте
-  drawTroopTransferEffects(s, ME, cx, hologramTime); // свои погрузки и высадки: световые капсулы
+  drawTroopTransferEffects(s, ME, cx, hologramTime, mapNow()); // свои погрузки и высадки: световые капсулы
   drawOrdnance(cx, mineView(), ME, world, cam.scale);
   drawMissiles(); // SM-3.7b: летящая ракета — отряд, но рисуется стрелкой с курсом
   mineControls.refresh();

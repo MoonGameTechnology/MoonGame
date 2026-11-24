@@ -10,6 +10,7 @@ export function chatLine(m: ChatMessage): SessionMsg {
     text: m.text,
     sys: false,
     chatId: m.id,
+    ...(m.coalitionId && { coalitionId: m.coalitionId }),
   };
 }
 
@@ -18,6 +19,19 @@ export function chatLine(m: ChatMessage): SessionMsg {
 export class ChatScrollback {
   private previews = new Map<string, SessionMsg>();
   private key = '';
+  private coalitionId?: string;
+  setCoalition(id?: string): boolean {
+    if (id === this.coalitionId) return false;
+    this.coalitionId = id;
+    this.previews.delete('coalition');
+    if (this.key === 'coalition') {
+      this.key = '';
+      this.lines = [];
+      this.before = undefined;
+      this.loaded = this.pending = this.more = false;
+    }
+    return true;
+  }
   private lines: SessionMsg[] = [];
   private before?: string;
   private loaded = false;
@@ -61,6 +75,7 @@ export class ChatScrollback {
   }
   accept(query: ChatHistoryQuery, messages: ChatMessage[], more: boolean): boolean {
     const key = query.channel === 'dm' ? query.to : query.channel;
+    if (query.channel === 'coalition' && query.coalitionId !== this.coalitionId) return false;
     if (this.key !== key || !this.pending || this.before !== query.before) return false;
     this.lines.unshift(...messages.map(chatLine));
     this.before = this.lines[0]?.chatId;

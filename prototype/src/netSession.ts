@@ -23,7 +23,7 @@ import {
   type MultiplayerPing,
   type MultiplayerSnapshot,
 } from '../../packages/client/src/index';
-import type { DomainEvent } from '../../packages/shared-core/src/index';
+import { coalitionOf, type DomainEvent } from '../../packages/shared-core/src/index';
 import { errorTarget, refusalKey } from '../../decisions/errorRoute';
 import {
   FRAME_WINDOW_EMPTY,
@@ -53,7 +53,7 @@ import { resetFogMemory } from './mapFog';
 import { getPlatform } from './platform/host';
 import { admittedEvents, wsClosedProps } from '../../decisions/sessionAnalytics';
 import { renderDiploFeed, takeChatPage } from './diploWindow';
-import { resetChatLog, scrollback, dropPing, takeChat, takePing } from './messageLog';
+import { resetChatLog, setChatCoalition, scrollback, dropPing, takeChat, takePing } from './messageLog';
 import { showStage } from './signInPages';
 import { WAIT_MARK, waitingBanner } from './snapshotIngest';
 import type { SoundId } from './sound';
@@ -359,6 +359,7 @@ function netClientFor(seat: string): MultiplayerClient {
           snap.state.time,
           performance.now(),
         );
+        setChatCoalition(coalitionOf(snap.state, snap.playerId ?? seat)?.id);
         game.takeSnapshot(snap, plan);
         // No lobby (SES-2.1): sessions run from creation, a join lands in a live
         // world. `waiting` survives only for the transport's waitForPlayers mode

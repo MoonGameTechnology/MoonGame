@@ -55,6 +55,22 @@ const chat = (over: Partial<MultiplayerChatMessage> = {}): MultiplayerChatMessag
   ...over,
 });
 
+it('clears only the former coalition conversation and ignores its delayed page after switching', async () => {
+  const log = await boot();
+  log.setChatCoalition('c1');
+  const old = chat({ channel: 'coalition', coalitionId: 'c1' });
+  log.takeChat(old);
+  log.takeChat(chat({ id: 'public' }));
+  log.scrollback.request('coalition', false, () => {});
+  expect(log.scrollback.accept({ channel: 'coalition', coalitionId: 'c1' }, [old], false)).toBe(true);
+  log.setChatCoalition('c2');
+  expect(log.sessionMessages.map(m => m.chatId)).toEqual(['public']);
+  expect(log.scrollback.view('coalition', [])).toEqual([]);
+  log.scrollback.request('coalition', false, () => {});
+  expect(log.scrollback.accept({ channel: 'coalition', coalitionId: 'c1' }, [old], false)).toBe(false);
+  expect(log.scrollback.accept({ channel: 'coalition', coalitionId: 'c2' }, [], false)).toBe(true);
+});
+
 describe('REFM-214 — своя строка', () => {
   it('штампуется временем мира, по умолчанию от меня, и перерисовывает ленты', async () => {
     const log = await boot();

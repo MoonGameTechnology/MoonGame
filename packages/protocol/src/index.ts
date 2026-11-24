@@ -118,9 +118,17 @@ export type ChatChannel = 'session' | 'coalition' | 'dm';
 export const CHAT_CHANNELS: readonly ChatChannel[] = ['session', 'coalition', 'dm'];
 export const CHAT_TEXT_MAX = 240;
 
-export interface ChatHistoryQuery { channel: ChatChannel; to?: PlayerId; before?: string }
+export interface ChatHistoryQuery {
+  channel: ChatChannel;
+  to?: PlayerId;
+  before?: string;
+  /** Response scope assigned by the server. */
+  coalitionId?: string;
+}
 
 export interface ChatMessage {
+  /** Server-assigned coalition at send time, when the match has explicit membership. */
+  coalitionId?: string;
   /** Original wall clock for the optional real-time chat display. */
   sentAt?: number;
   /** `chat:<from>:<random>` (server-assigned, opaque). */

@@ -5,7 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { censorChatText } from '@void/protocol';
-import type { GameData, GameState, PlayerId } from '@void/shared-core';
+import { coalitionOf, type GameData, type GameState, type PlayerId } from '@void/shared-core';
 import {
   CHAT_TEXT_MAX,
   type ChatMessage, type ChatHistoryQuery,
@@ -15,7 +15,7 @@ import {
   type ServerMessage,
 } from './protocol';
 import { InMemoryEphemeralStore, type EphemeralStore } from './ephemeral';
-import { CHAT_PAGE_SIZE, MemoryMatchChat, readableChat, type ChatReader, type ChatEntry, type MatchChatStore } from './matchChatStore';
+import { CHAT_PAGE_SIZE, MemoryMatchChat, coalitionSeatKey, readableChat, type ChatReader, type ChatEntry, type MatchChatStore } from './matchChatStore';
 import { PerKeyWindow } from './rateLimit';
 import type { MatchRoomOptions, RoomPeer } from './matchRoomTypes';
 
@@ -227,10 +227,17 @@ export class RoomSocial {
     const p = this.host.state().players[id];
     return JSON.stringify([id, p?.claimedAt ?? null, p?.freedAt ?? null]);
   }
+  private chatGroup(id: string) {
+    const state = this.host.state();
+    const coalition = coalitionOf(state, id);
+    const members = coalition?.members ?? Object.keys(state.players).filter(p => this.host.areAllied(id, p) && !coalitionOf(state, p));
+    return { id: coalition?.id, members };
+  }
   private reader(id: string): ChatReader {
     const seats = Object.keys(this.host.state().players);
-    return { seat: id, account: this.host.account(id), key: this.seatKey(id), current: seats.map(p => this.seatKey(p)),
-      allies: seats.filter(p => this.host.areAllied(id, p)).map(p => this.seatKey(p)) };
+    const group = this.chatGroup(id);
+    return { seat: id, account: this.host.account(id), key: this.seatKey(id), coalitionId: group.id,
+      current: seats.map(p => this.seatKey(p)), allies: group.members.map(p => this.seatKey(p)) };
   }
   // Serialize database operations for this room. The memory adapter commits synchronously.
   private ordered<T>(op: () => T | Promise<T>): T | Promise<T> {
@@ -319,13 +326,15 @@ export class RoomSocial {
     msg.sentAt = this.host.now();
     const sender = this.seatKey(msg.from);
     const target = msg.to ? this.seatKey(msg.to) : null;
-    const audience = msg.channel === 'coalition' ? this.reader(msg.from).allies : target ? [sender, target] : [];
+    const group = msg.channel === 'coalition' ? this.chatGroup(msg.from) : undefined;
+    if (group?.id) msg.coalitionId = group.id;
+    const audience = group ? group.members.map(id => coalitionSeatKey(this.host.id, this.seatKey(id), this.host.account(id))) : target ? [sender, target] : [];
     const author = this.host.account(msg.from);
     const recipient = msg.to ? this.host.account(msg.to) : undefined;
     const entry = { message: msg, sender, target, audience, authorAccount: author, recipientAccount: recipient };
     const deliver = () => {
       for (const [id, peers] of this.host.peers) {
-        if (msg.channel !== 'session' && !readableChat(entry, this.reader(id))) continue;
+        if (msg.channel !== 'session' && !readableChat(this.host.id, entry, this.reader(id))) continue;
         for (const p of peers) this.host.send(p, { type: 'chat.msg', matchId: this.host.id, message: msg });
       }
     };
@@ -348,9 +357,11 @@ export class RoomSocial {
       if (!this.host.peers.get(id)?.has(peer)) return;
       const current = this.reader(id);
       if (current.key !== reader.key) return;
-      const messages = rows.filter(e => readableChat(e, current)).map(e => e.message);
+      const messages = rows.filter(e => readableChat(this.host.id, e, current)).map(e => e.message);
       if (thread) {
-        this.host.send(peer, { type: 'chat.page', matchId: this.host.id, query: thread,
+        const query: ChatHistoryQuery = { channel: thread.channel, to: thread.to, before: thread.before };
+        if (thread.channel === 'coalition') query.coalitionId = reader.coalitionId;
+        this.host.send(peer, { type: 'chat.page', matchId: this.host.id, query,
           messages: messages.slice(-CHAT_PAGE_SIZE), more: messages.length > CHAT_PAGE_SIZE });
       } else {
         for (const message of messages) this.host.send(peer, { type: 'chat.msg', history: true, matchId: this.host.id, message });

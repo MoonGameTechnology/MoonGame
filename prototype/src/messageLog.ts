@@ -57,6 +57,10 @@ export function resetChatLog(): void {
   unreadMsgs = 0;
   scrollback = new ChatScrollback();
 }
+export function setChatCoalition(id?: string): void {
+  if (!scrollback.setCoalition(id)) return;
+  sessionMessages = sessionMessages.filter(m => m.to !== COALITION || (m.chatId && m.coalitionId === id));
+}
 export function requestChatPage(key: string, older = false): void {
   const net = game?.chat();
   if (net?.chatHistory && net.requestChatHistory) scrollback.request(key, older, q => net.requestChatHistory!(q));

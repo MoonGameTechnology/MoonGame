@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Fleet } from '../packages/shared-core/src/index';
 import {
   activeTroopTransfers,
+  flightPositions,
   landingBurst,
   podAlpha,
   podCount,
@@ -27,7 +28,12 @@ const fleet = {
     { ...claim, unit: 'tank', from: 'earth' },
   ],
   unloading: [{ ...claim, to: 'earth' }],
-  assaultLanding: { planetId: 'earth', startAt: 100, doneAt: 1000 },
+  assaultLanding: {
+    troops: { tank: 2, militia: 1 },
+    planetId: 'earth',
+    startAt: 100,
+    doneAt: 1000,
+  },
 } satisfies Pick<
   Fleet,
   'owner' | 'location' | 'movement' | 'loading' | 'unloading' | 'assaultLanding'
@@ -37,9 +43,9 @@ describe('транспортные потоки карты', () => {
   it('свои активные заявки: один путь на вид операции, без изменения мира', () => {
     const before = structuredClone(fleet);
     expect(activeTroopTransfers(fleet, 'p1', 100)).toEqual([
-      { target: 'earth', kind: 'load' },
+      { target: 'earth', kind: 'load', flights: [{ count: 4, startAt: 100, doneAt: 1000 }] },
       { target: 'earth', kind: 'unload' },
-      { target: 'earth', kind: 'assault' },
+      { target: 'earth', kind: 'assault', flights: [{ count: 3, startAt: 100, doneAt: 1000 }] },
     ]);
     expect(fleet).toEqual(before);
     expect(activeTroopTransfers(fleet, 'p2', 500)).toEqual([]);
@@ -70,6 +76,21 @@ describe('транспортные потоки карты', () => {
         500,
       ),
     ).toEqual([]);
+  });
+
+  it('каждый борт вылетает один раз и последний достигает цели к сроку', () => {
+    for (const count of [1, 2, 8, 200]) {
+      const window = { count, startAt: 100, doneAt: 100 + (count + 1) * 10 };
+      let launches = 0;
+      for (let now = window.startAt; now < window.doneAt; now += 10) {
+        const positions = flightPositions(window, now);
+        launches += positions.filter((p) => Math.abs(p) < 1e-8).length;
+        expect(positions.length).toBeLessThanOrEqual(2);
+      }
+      expect(launches).toBe(count);
+      expect(flightPositions(window, window.doneAt - 1)).toEqual([expect.closeTo(0.95)]);
+      expect(flightPositions(window, window.doneAt)).toEqual([]);
+    }
   });
 
   it('погрузка идёт к флоту, высадка и штурм к поверхности; встречные пути разведены', () => {

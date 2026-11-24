@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@void/protocol';
 import {
   CHAT_PAGE_SIZE,
+  coalitionSeatKey,
   MemoryMatchChat,
   PostgresMatchChat,
   type ChatEntry,
@@ -73,6 +74,15 @@ async function checkCoalition(store: MatchChatStore, match: string) {
   expect(
     await visible({ seat: 'red', key: 'r', current: reader.current, allies: ['b', 'r'] }),
   ).toEqual([]);
+  const named = { ...entry, audience: ['b', coalitionSeatKey(match, 'g', 'original')], message: { ...entry.message, id: match + '-named', coalitionId: 'c1' } };
+  await store.append(match, named);
+  // The author left, the original recipient stayed, and a third player joined later.
+  const stayed = { ...reader, account: 'original', coalitionId: 'c1', allies: ['g', 'r'], current: ['g', 'r'] };
+  expect((await visible(stayed)).map(e => e.message.id)).toEqual([named.message.id]);
+  expect((await store.read(match, stayed)).filter(e => e.message.channel === 'coalition')).toHaveLength(1);
+  expect(await visible({ ...stayed, account: 'new-occupant' })).toEqual([]);
+  expect(await visible({ ...stayed, seat: 'red', key: 'r' })).toEqual([]);
+  expect(await visible({ ...reader, coalitionId: 'c2' })).toEqual([]);
 }
 it('keeps an old DM preview and pages through the chosen conversation on a frozen match clock', async () => {
   const store = new MemoryMatchChat();

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ChatHistoryQuery, ChatMessage } from '@void/protocol';
 import type { Pool } from 'pg';
 import type { MatchStore } from './store/types';
@@ -16,6 +17,7 @@ export interface ChatEntry {
 }
 export interface ChatReader {
   seat: string;
+  coalitionId?: string;
   account?: string;
   key: string;
   current: string[];
@@ -34,15 +36,20 @@ export interface MatchChatStore {
     thread?: ChatHistoryQuery,
   ): ChatEntry[] | Promise<ChatEntry[]>;
 }
-export function readableChat(e: ChatEntry, r: ChatReader): boolean {
+/** A claimed coalition seat belongs to the account that occupied it at send time. */
+export function coalitionSeatKey(match: string, tenure: string, account?: string): string {
+  if (!account) return tenure;
+  return createHash('sha256').update(JSON.stringify([match, tenure, account])).digest('base64url');
+}
+export function readableChat(match: string, e: ChatEntry, r: ChatReader): boolean {
   if (e.message.channel === 'session') return true;
   if (e.message.from === r.seat && e.authorAccount && e.authorAccount !== r.account) return false;
   if (e.message.to === r.seat && e.recipientAccount && e.recipientAccount !== r.account)
     return false;
-  if (!e.audience.includes(r.key) || !r.current.includes(e.sender)) return false;
-  return e.message.channel === 'coalition'
-    ? r.allies.includes(e.sender)
-    : r.current.includes(e.target!);
+  if (!e.audience.includes(r.key) && !e.audience.includes(coalitionSeatKey(match, r.key, r.account))) return false;
+  if (e.message.channel === 'dm') return r.current.includes(e.sender) && r.current.includes(e.target!);
+  if (e.message.coalitionId !== r.coalitionId) return false;
+  return r.coalitionId !== undefined || r.allies.includes(e.sender);
 }
 function threadOf(m: ChatMessage, seat: string): string {
   return m.channel === 'dm' ? 'dm:' + (m.from === seat ? m.to : m.from) : m.channel;
@@ -55,7 +62,7 @@ export class MemoryMatchChat implements MatchChatStore {
     this.rooms.set(match, rows);
   }
   read(match: string, reader: ChatReader, thread?: ChatHistoryQuery): ChatEntry[] {
-    const visible = (this.rooms.get(match) ?? []).filter((e) => readableChat(e, reader));
+    const visible = (this.rooms.get(match) ?? []).filter((e) => readableChat(match, e, reader));
     if (thread) {
       const key = thread.channel === 'dm' ? 'dm:' + thread.to : thread.channel;
       const rows = visible.filter((e) => threadOf(e.message, reader.seat) === key);
@@ -114,26 +121,27 @@ export class PostgresMatchChat implements MatchChatStore {
     // The cursor is an opaque id from THIS visible conversation. Never expose a
     // global sequence whose gaps could reveal somebody else's private activity.
     const visible = `match_id=$1 AND (channel='session' OR
-      ($2=ANY(audience) AND sender_key=ANY($3::text[])
+      (audience && $2::text[]
         AND (from_seat<>$5 OR author_account IS NULL OR author_account=$6)
         AND (to_seat IS DISTINCT FROM $5 OR recipient_account IS NULL OR recipient_account=$6) AND
-        ((channel='coalition' AND sender_key=ANY($4::text[])) OR
-         (channel='dm' AND target_key=ANY($3::text[])))))`;
-    const args: unknown[] = [match, r.key, r.current, r.allies, r.seat, r.account ?? null];
+        ((channel='coalition' AND (message->>'coalitionId') IS NOT DISTINCT FROM $7::text
+           AND ($7 IS NOT NULL OR sender_key=ANY($4::text[]))) OR
+         (channel='dm' AND sender_key=ANY($3::text[]) AND target_key=ANY($3::text[])))))`;
+    const args: unknown[] = [match, [r.key, coalitionSeatKey(match, r.key, r.account)], r.current, r.allies, r.seat, r.account ?? null, r.coalitionId ?? null];
     const cols =
       'ordinal,message,sender_key AS sender,target_key AS target,audience,author_account AS "authorAccount",recipient_account AS "recipientAccount"';
     let sql: string;
     if (thread) {
-      const filter = `${visible} AND channel=$7 AND ($7<>'dm' OR
-        (from_seat=$5 AND to_seat=$8) OR (to_seat=$5 AND from_seat=$8))`;
+      const filter = `${visible} AND channel=$8 AND ($8<>'dm' OR
+        (from_seat=$5 AND to_seat=$9) OR (to_seat=$5 AND from_seat=$9))`;
       args.push(thread.channel, thread.to ?? null, thread.before ?? null, CHAT_PAGE_SIZE + 1);
       sql = `SELECT * FROM (SELECT ${cols} FROM match_chat WHERE ${filter}
-        AND ($9::text IS NULL OR ordinal < (SELECT ordinal FROM match_chat WHERE message_id=$9 AND ${filter}))
-        ORDER BY ordinal DESC LIMIT $10) AS page ORDER BY ordinal`;
+        AND ($10::text IS NULL OR ordinal < (SELECT ordinal FROM match_chat WHERE message_id=$10 AND ${filter}))
+        ORDER BY ordinal DESC LIMIT $11) AS page ORDER BY ordinal`;
     } else {
       // Send the normal reconnect window and one preview for older conversations.
       args.push(RECENT);
-      sql = `WITH recent AS (SELECT ${cols} FROM match_chat WHERE ${visible} ORDER BY ordinal DESC LIMIT $7),
+      sql = `WITH recent AS (SELECT ${cols} FROM match_chat WHERE ${visible} ORDER BY ordinal DESC LIMIT $8),
         previews AS (SELECT DISTINCT ON (channel,partner) ${cols},channel,
           CASE WHEN channel='dm' THEN CASE WHEN from_seat=$5 THEN to_seat ELSE from_seat END END AS partner
           FROM match_chat WHERE ${visible} ORDER BY channel,partner,ordinal DESC)

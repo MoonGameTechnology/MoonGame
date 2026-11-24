@@ -54,6 +54,7 @@ function makeRoom(
   opts: {
     teams?: Record<string, string>;
     alliance?: [string, string];
+    coalitions?: GameState['coalitions'];
     now?: () => number;
     chatStore?: MatchRoomOptions['chatStore'];
     onChat?: MatchRoomOptions['onChat'];
@@ -77,6 +78,7 @@ function makeRoom(
     home_red: planet('home_red', 'red', 900),
   };
   const state: GameState = { ...base, players, planets };
+  if (opts.coalitions) state.coalitions = opts.coalitions;
   if (opts.alliance) {
     state.diplomacy = { [pairKey(opts.alliance[0], opts.alliance[1])]: 'alliance' };
   }
@@ -254,6 +256,18 @@ describe('session chat relay', () => {
     // Still unique — the client dedupes by id.
     const ids = g.ofType('chat.msg').map((m) => m.message!.id);
     expect(new Set(ids).size).toBe(3);
+  });
+
+  it('routes and replays coalition messages to its actual roster, including an offline member', async () => {
+    const group = { id: 'c1', founder: 'green', members: ['green', 'blue'], emblem: 'star', description: '' };
+    const room = makeRoom({ coalitions: { c1: group }, alliance: ['green', 'red'] });
+    const green = new Peer(), red = new Peer(), blue = new Peer();
+    room.addPeer('green', green);
+    room.addPeer('red', red);
+    await room.receive('green', green, say('coalition', 'hold this position'));
+    room.addPeer('blue', blue);
+    expect(blue.ofType('chat.msg')[0]?.message).toMatchObject({ coalitionId: 'c1', text: 'hold this position' });
+    expect(red.chatTexts()).toEqual([]);
   });
 
   it('coalition reaches static-team allies and LIVE in-state alliances — never enemies', async () => {
