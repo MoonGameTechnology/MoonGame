@@ -9,6 +9,8 @@ import type { GameState } from '../../packages/shared-core/src/index';
 import type { TroopTransferKind } from '../../decisions/troopTransferTimers';
 import {
   activeTroopTransfers,
+  flightPositions,
+  type TransferLink,
   podAlpha,
   podCount,
   podCycle,
@@ -49,6 +51,8 @@ function drawStream(
   now: number,
   phase: number,
   moving: boolean,
+  flights: TransferLink['flights'],
+  gameTime: number,
 ): void {
   const length = arcLength(arc);
   const size = podScale(length);
@@ -73,10 +77,14 @@ function drawStream(
     cx.arc(arc.to.x, arc.to.y, 4.5 * size, 0, TAU);
     cx.stroke();
   }
-  for (let index = 0; index < pods; index++) {
-    const u = podCycle(now, phase / TAU, index, pods, moving);
+  const positions = flights
+    ? moving
+      ? flights.flatMap((w) => flightPositions(w, gameTime))
+      : [0.5]
+    : Array.from({ length: pods }, (_, i) => podCycle(now, phase / TAU, i, pods, moving));
+  for (const u of positions) {
     // Всплеск касания прошлого рейса этой капсулы — под капсулами.
-    const age = touchdownAge(u, moving);
+    const age = flights ? null : touchdownAge(u, moving);
     if (age !== null) {
       const ring = touchdownRing(age, size);
       cx.globalAlpha = ring.alpha;
@@ -106,8 +114,19 @@ function drawStream(
     // Сама капсула вытянута по ходу и несёт раскалённое ядро: это борт, а не искра.
     const dx = Math.cos(head.angle) * 1.8 * size;
     const dy = Math.sin(head.angle) * 1.8 * size;
+    if (flights) {
+      // Стреловидный силуэт транспорта по касательной к дуге.
+      cx.globalAlpha = alpha;
+      cx.beginPath();
+      cx.moveTo(head.x + 2.9 * dx, head.y + 2.9 * dy);
+      cx.lineTo(head.x - dx - 2.5 * dy, head.y - dy + 2.5 * dx);
+      cx.lineTo(head.x - 0.45 * dx, head.y - 0.45 * dy);
+      cx.lineTo(head.x - dx + 2.5 * dy, head.y - dy - 2.5 * dx);
+      cx.closePath();
+      cx.fill();
+    }
     cx.globalAlpha = alpha;
-    cx.lineWidth = 3.4 * size;
+    cx.lineWidth = (flights ? 1.8 : 3.4) * size;
     cx.beginPath();
     cx.moveTo(head.x - dx, head.y - dy);
     cx.lineTo(head.x + dx, head.y + dy);
@@ -131,13 +150,14 @@ export function drawTroopTransferEffects(
   viewer: string,
   cx: CanvasRenderingContext2D,
   now: number,
+  gameTime = s.time,
 ): void {
   let painted = 0;
   const moving = motionOn();
   cx.save();
   cx.lineCap = 'round';
   for (const fleet of Object.values(s.fleets)) {
-    const links = activeTroopTransfers(fleet, viewer, s.time);
+    const links = activeTroopTransfers(fleet, viewer, gameTime);
     if (!links.length) continue;
     const planet = s.planets[links[0]!.target];
     if (!planet) continue;
@@ -156,6 +176,8 @@ export function drawTroopTransferEffects(
         now,
         phaseOfId(fleet.id),
         moving,
+        link.flights,
+        gameTime,
       );
       if (++painted >= MAX_PATHS) {
         cx.restore();
