@@ -61,15 +61,14 @@ export interface EntryOffer {
 }
 
 /** Разложить места сервера в предложение экрана (правила 1–3). */
-export function entryOffer(seats: readonly MatchSeat[]): EntryOffer {
+export function entryOffer(seats: readonly MatchSeat[], offeredHouses?: readonly string[]): EntryOffer {
   const worlds: StartWorld[] = seats.map((s) => ({
     slot: s.playerId,
     planetId: s.start,
     faction: s.faction,
     taken: s.taken,
   }));
-  const houses: string[] = [];
-  for (const s of seats) if (!houses.includes(s.faction)) houses.push(s.faction);
+  const houses = [...new Set((offeredHouses ?? seats.map(s => s.faction)).filter(Boolean))];
   return { worlds, houses, free: worlds.filter((w) => !w.taken).length };
 }
 

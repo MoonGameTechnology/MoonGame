@@ -1252,6 +1252,7 @@ export const pl: Record<string, string> = {
   'comms.stance-changed': '🕊 {who}: relacje → {stance}',
   'comms.stance-changed.short': 'Postawa zmieniona: {stance}',
   'comms.tag.player': 'Gracz',
+  'comms.seat-name': 'Gracz {id}',
   'comms.war-declared': '⚔ {who} wypowiada ci wojnę!',
   'comms.you': 'Ty',
   'corp.ava.unavailable': 'Wojny korporacji nie są jeszcze dostępne na tym serwerze.',

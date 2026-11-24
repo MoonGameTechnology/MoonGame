@@ -1710,6 +1710,7 @@ export const ru: Record<string, string> = {
   'comms.stance-changed': '🕊 {who}: отношения → {stance}',
   'comms.stance-changed.short': 'Стойка изменена: {stance}',
   'comms.tag.player': 'Игрок',
+  'comms.seat-name': 'Игрок {id}',
   'comms.war-declared': '⚔ {who} объявил вам войну!',
   'comms.you': 'Вы',
 
@@ -2369,7 +2370,7 @@ export const ru: Record<string, string> = {
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
   'diplo.actions': 'Действия для {name}',
-  'diplo.search': 'Поиск по нику или дому',
+  'diplo.search': 'Поиск по нику',
   'diplo.results': 'Показано {shown} из {total}',
   'diplo.sort.name.asc': 'По имени: А–Я',
   'diplo.sort.name.desc': 'По имени: Я–А',

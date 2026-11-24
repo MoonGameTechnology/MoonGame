@@ -522,8 +522,15 @@ export const ZERO_STARTING_SPIES_SOLO_MIGRATION = after(MARKET_PRICE_FLOORS_SOLO
 export const MISSILE_RESEARCH_SOLO_MIGRATION = after(ZERO_STARTING_SPIES_SOLO_MIGRATION, {
   toRules: '1f4d77d7d4b32c', toData: '0.1.94', toDataHash: '151a1005abc09f',
 });
+
+/** Rules-only update. Older saves recover existing contacts from their own fog memory. */
+export const FACTION_CONTACT_SOLO_MIGRATION = after(MISSILE_RESEARCH_SOLO_MIGRATION, {
+  toRules: '06d392f8c9b650', toData: MISSILE_RESEARCH_SOLO_MIGRATION.toData,
+  toDataHash: MISSILE_RESEARCH_SOLO_MIGRATION.toDataHash,
+});
+
 /** TEC-6: rules only — `speedup` 1.2.0 applies account cards (`card.speedup`, `card.resources`). */
-export const CARDS_SOLO_MIGRATION = after(MISSILE_RESEARCH_SOLO_MIGRATION, { toRules: '178742c848f0e6' });
+export const CARDS_SOLO_MIGRATION = after(FACTION_CONTACT_SOLO_MIGRATION, { toRules: '00788c2d5669fa' });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
@@ -580,5 +587,6 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   MARKET_PRICE_FLOORS_SOLO_MIGRATION,
   ZERO_STARTING_SPIES_SOLO_MIGRATION,
   MISSILE_RESEARCH_SOLO_MIGRATION,
+  FACTION_CONTACT_SOLO_MIGRATION,
   CARDS_SOLO_MIGRATION,
 ];

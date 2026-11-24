@@ -385,6 +385,8 @@ export interface SeatView {
 
 /** A match's seating, as the host knows it — independent of who is asking. */
 export interface SeatLayout {
+  /** Factions offered by the map, independent of occupied players' choices. */
+  houses?: string[];
   mapId?: string;
   seats: SeatView[];
   /** The simulation is over: no chair here is claimable any more. */
@@ -414,14 +416,15 @@ export interface SeatsApiDeps {
  * could simply join and see the same thing.
  *
  * Once a session is closed to newcomers the very same payload becomes intel about
- * strangers: every player's callsign and faction, and `start` — the homeworld ids that
+ * strangers: every player's callsign, and `start` — the homeworld ids that
  * `visibleState()` keeps behind fog in the game itself. A match id is not a secret (it
  * rides in the `?join=` deep link, stays in the address bar during play and is listed by
  * `GET /matches/open`), so gating on «did you know the id» gated nothing. CORS does not
  * help either: it constrains a browser on a foreign page and is ignored by `curl`.
  *
  * So the route asks whether the caller may enter, and failing that, whether they are
- * already in: a match open for entry serves anyone; a closed one serves only a caller
+ * already in. Occupied rivals only expose their public nick. Factions available for picking
+ * are a separate map-level list. A match open for entry serves anyone; a closed one serves only a caller
  * who holds a seat in it. Open means a chair is really claimable — the entry window is
  * still up (SES-2.3), the session has not ended and some seat is free.
  *
@@ -432,12 +435,6 @@ export interface SeatsApiDeps {
  * to read their own running session where sessions do not exist.
  */
 export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void {
-  const participates = async (request: FastifyRequest, matchId: string): Promise<boolean> => {
-    const login = deps.identify ? (await deps.identify(request))?.login : nickOf(request);
-    if (!login) return false;
-    return (await deps.seatOf(matchId, login)) !== null;
-  };
-
   app.get('/matches/:id/seats', async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
     const login = deps.identify ? (await deps.identify(request))?.login ?? null : nickOf(request);
@@ -448,11 +445,15 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
     }
     const claimable =
       !layout.ended && layout.seats.some((seat) => !seat.taken) && (await deps.entryOpen(id));
-    if (!claimable && !(await participates(request, id))) {
+    const ownSeat = login ? await deps.seatOf(id, login) : null;
+    if (!claimable && ownSeat === null) {
       void reply.code(403);
       return { error: 'E_FORBIDDEN' as const };
     }
-    return { seats: layout.seats, ...(layout.mapId ? { mapId: layout.mapId } : {}) };
+    const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
+      ? { ...seat, name: seat.nick ?? '', faction: '' }
+      : seat);
+    return { seats, ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
 }
 

@@ -423,8 +423,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - Флот: погрузка и высадка — `troopsWindow.ts` (`decisions/armyTransferRows.ts`), плашки и дуги
   перевозки на карте (`decisions/troopTransferTimers.ts`, `mapTransfers.ts`), цепочка приказов
   `chainPlanner.ts`, шаттлы — `hangarPanel.ts`, `squadronPanel.ts`.
-- Дипломатия, коалиции (`coalitionWindow.ts`), метки (`pingUi.ts`,
-  [ping-system.md](ping-system.md)).
+- В сетевой дипломатии и личных сообщениях участник подписан своим ником. Первый опознанный флот или мир игрока открывает его фракцию в карточке этой сессии.
+- Коалиции — `coalitionWindow.ts`, метки — `pingUi.ts` и [ping-system.md](ping-system.md).
 - Вкладка «Шпионаж» (`spyWindow.ts`, кнопка рядом с «Дипломатией» и «Сообщениями», на
   телефоне — в «Ещё»): строка на шпиона — портрет с суммой рангов (`spyPortrait.ts`, 10 лиц), позывной с кораблём, «i» досье
   (SPM-3, `spyDossier.ts`, `decisions/spyRanks.ts`: ветки, ранги, опыт, умения 3-го и 5-го ранга), место, занятие, таймер

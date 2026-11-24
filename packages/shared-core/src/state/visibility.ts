@@ -1,3 +1,4 @@
+import { projectSessionFactions } from './sessionFactions';
 import { buildingLevel, type GameData, type UnitDef } from '../data/schemas';
 import { observedSwarm } from './swarmIntel';
 import { deepClone } from '../util/clone';
@@ -353,10 +354,11 @@ export function fleetsSeenByPosition(
   viewerId: PlayerId,
   data: GameData,
   eyes: readonly SightCircle[] = sightCircles(state, viewerId, data),
+  fleets: readonly Fleet[] = Object.values(state.fleets),
 ): Set<FleetId> {
   const seen = new Set<FleetId>();
   if (eyes.length === 0) return seen;
-  for (const fleet of Object.values(state.fleets)) {
+  for (const fleet of fleets) {
     if (fleet.owner === viewerId || isMineFleet(fleet, data) || isMissileFleet(fleet, data)) continue;
     const at = fleetPosition(state, fleet);
     const cloak = fleetCloak(state, fleet, data);
@@ -523,6 +525,7 @@ export function sensorCoverageOf(
   viewerIds: readonly PlayerId[],
   data: GameData,
   planets: readonly Planet[] = recordValues(state.planets),
+  eyesByViewer?: Map<PlayerId, SightCircle[]>,
 ): Map<PlayerId, Coverage> {
   const { xs, ys, cells } = planetGrid(planets);
   const blocs = viewerIds.map((viewerId) => visionBloc(state, viewerId));
@@ -586,6 +589,7 @@ export function sensorCoverageOf(
       if (seen[i] === 2) identify.add(id);
     }
     coverage.set(viewerId, { identify, radar });
+    eyesByViewer?.set(viewerId, blocs[v]!.flatMap(id => byOwner.get(id)!));
   });
   return coverage;
 }
@@ -1353,7 +1357,7 @@ function project(
     delete view.operation.counterattack;
   }
 
-  return view;
+  return projectSessionFactions(view, viewerId, data, view.remembered);
 }
 
 /** Planets of the projection: topology (id / position / links) stays, contents the viewer

@@ -584,7 +584,7 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
       /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer\);/,
     );
     expect(body('startNetSetupPoll', JOIN)).toContain(
-      'updateNetOffer(matchId, entryOffer(body.seats ?? []));',
+      'updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));',
     );
   });
 

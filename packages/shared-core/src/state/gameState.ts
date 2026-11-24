@@ -12,6 +12,7 @@ import type { Coalition, CoalitionClock } from './coalition';
 import type { SightRules } from './sensorView';
 import type { SeenSortie } from './aircraftSight';
 import type { Spy, SpyOffer } from './spy';
+import type { PlayerFaction } from './sessionFactions';
 export type { SightRules } from './sensorView';
 
 /**
@@ -100,10 +101,9 @@ export interface PausedConstructionSite {
   remainingCost: ResourceBag;
 }
 
-export interface Player {
+export interface Player extends PlayerFaction {
   id: PlayerId;
   name: string;
-  faction: string;
   status: 'active' | 'defeated';
   /** True for an AI-driven seat (bot). Absent = human. Game rules may key off it —
    *  e.g. diplomacy: a coalition (alliance) is between humans only, bots are not

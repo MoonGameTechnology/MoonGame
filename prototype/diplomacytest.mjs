@@ -34,6 +34,8 @@ window.diploTest = {
     refreshSeatNicks(location.origin,'probe','me',()=>renderDiplo(),true);
   },
   open: () => openDiplo('diplo'), refresh: () => renderDiplo(),
+  dm: () => { pushMsg(ME, 'Ready?', false, 'p2'); openDiplo('msgs'); },
+  sight: () => { s.players[ME].knownFactions = {p2:'crimson'}; refreshOpenPlayerCard(); },
   many: () => {
     for(let i=5;i<=50;i++) {const id='p'+i;s.players[id]={...s.players.p4,id};NAME[id]='House '+i;}
     renderDiplo();
@@ -82,13 +84,27 @@ try {
         window.diploTest.seed();
         window.diploTest.open();
       });
-      await page.locator('.dp-prof[data-prof="p2"]').waitFor();
+      await page.locator('.dp-prof[data-prof="p2"]').filter({ hasText: 'Pilot 10' }).waitFor();
       const press = (selector) =>
         phone ? page.locator(selector).tap() : page.locator(selector).click();
       const ids = () =>
         page
           .locator('#diplo .dp-row')
           .evaluateAll((rows) => rows.map((row) => row.dataset.rosterSeat));
+      await page.evaluate(() => window.diploTest.dm());
+      const dm = page.locator('[data-convo="p2"] .dp-cv-nm');
+      assert.ok((await dm.innerText()).includes('Pilot 10'));
+      if (width === 390 && locale === 'ru') await page.screenshot({path: join(out, 'session-nickname-ru.png')});
+      await press('[data-convo="p2"]');
+      assert.ok((await page.locator('.dp-thhead').innerText()).includes('Pilot 10'));
+      await press('.dp-thhead [data-nickseat="p2"]');
+      assert.equal(await page.locator('#playercard .pc-head b').innerText(), 'Pilot 10');
+      assert.equal(await page.locator('#playercard .pc-k').filter({hasText: /Фракция|Faction/}).count(), 0);
+      await page.evaluate(() => window.diploTest.sight());
+      assert.ok(await page.locator('#playercard .pc-v').filter({hasText: /Багровая гегемония|Crimson Hegemony/i}).isVisible());
+      if (width === 390 && locale === 'ru') await page.screenshot({path: join(out, 'session-player-contact-ru.png')});
+      await press('.pc-close');
+      await press('[data-tab="diplo"]');
       assert.deepEqual(await ids(), ['p1', 'p3', 'p2', 'p4']);
       if (phone) {
         // Phone: sorting and filters sit behind one button, closed until asked for.
@@ -133,9 +149,9 @@ try {
       await page.locator('[data-expand="p3"]').focus();
       await page.keyboard.press('Enter');
       assert.equal(await page.locator('[data-expand="p3"]').getAttribute('aria-expanded'), 'true');
-      assert.ok(await page.locator('.dp-actions').isVisible());
+      assert.ok(await page.locator('#diplo .dp-actions').isVisible());
       await page.keyboard.press('Enter');
-      assert.equal(await page.locator('.dp-actions').count(), 0);
+      assert.equal(await page.locator('#diplo .dp-actions').count(), 0);
       await press('[data-sort="name"]');
       await page.screenshot({ path: join(out, `diplomacy-${locale}-${width}.png`) });
       await page.evaluate(() => window.diploTest.many());

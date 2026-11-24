@@ -42,6 +42,8 @@ export interface MatchSnapshot {
   clock?: MatchClock;
   /** Immutable first observation per [playerId, claimedAt], outside GameState. */
   economyObservations?: Record<string, EconomyObservation>;
+  /** Viewer/subject seat tenures to the faction learned by that viewer. Outside replay state. */
+  sessionFactions?: Record<string, string>;
   /** Bounded verified activity IDs per [playerId, claimedAt, role], outside GameState. */
   economyActivity?: Record<string, string[]>;
 }

@@ -419,7 +419,7 @@ describe('ADDR-6 · seat layout API', () => {
     const app = seatsApp();
     const res = await app.inject({ method: 'GET', url: '/matches/m-1/seats' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ seats: SEATS });
+    expect(res.json()).toEqual({ seats: [{ ...SEATS[0], name: '', faction: '' }, SEATS[1]] });
     await app.close();
   });
 
