@@ -68,6 +68,8 @@ export const ACTION_TYPES = new Set([
   'queue.finish',
   'queue.speedup',
   'resources.buy',
+  'card.speedup',
+  'card.resources',
   'rally.point',
   'rocketMine.disarm',
   'rocketMine.mode',

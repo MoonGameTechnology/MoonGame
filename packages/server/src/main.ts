@@ -712,7 +712,7 @@ const server = createMultiplayerServer({
             corpOf: (accountId) => stores.corpStore.membershipOf(accountId),
           });
           // TEC-3.1: a queue speed-up paid in ◆ — debited under a receipt, refunded on refusal.
-          registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry });
+          registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
           registerCommerceOffersRoute(scope);
             registerProfileApi(scope, {
               corporations: stores.corpStore,

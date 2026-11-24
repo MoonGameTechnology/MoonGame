@@ -39,7 +39,7 @@ async function fixture(backend: Backend, balance = 100) {
     });
   await fund(acc, balance);
   const balanceOf = async (id = acc) => (await store.read(id)).sovereigns ?? 0;
-  return { ledger: new MatchSovereignLedger(store), fund, balanceOf, acc, other };
+  return { ledger: new MatchSovereignLedger(store), store, fund, balanceOf, acc, other };
 }
 
 const order = { kind: 'construction', seq: 7, hours: 2 };
@@ -137,6 +137,32 @@ for (const backend of ['memory', 'postgres'] as const) {
     it('settling a request that spent nothing is a host bug', async () => {
       const { ledger, balanceOf, acc } = await fixture(backend);
       await expect(ledger.settle(acc, 'm', 'nothing', { ok: false, code: 'E_NOT_ACTIVE' })).rejects.toThrow('E_NOTHING_SPENT');
+      expect(await balanceOf()).toBe(100);
+    });
+
+    it('a card (TEC-6): personal lots first, a refusal puts the same lot back, a retry takes none', async () => {
+      const { ledger, store, balanceOf, acc } = await fixture(backend);
+      const lot = (lotId: string, soulbound: boolean, quantity: number, acquiredAt: number) => ({
+        lotId, materialId: 'card_speed_1h', quantity, soulbound, source: soulbound ? 'commerce' : 'match', sourceId: lotId, acquiredAt,
+      }) as const;
+      await store.transaction([acc], async (tx) => {
+        tx.account(acc).materials.push(lot('earned', false, 1, 1), lot('bought', true, 2, 5));
+      });
+      const cards = async () => (await store.read(acc)).materials.map((l) => [l.lotId, l.quantity]);
+      const spend = (requestId: string, check = () => null as string | null) =>
+        ledger.spendCard(acc, { matchId: 'm', requestId, order: { card: 'card_speed_1h', requestId }, cardId: 'card_speed_1h', check });
+      expect(await spend('c1')).toMatchObject({ ok: true, amount: 0, card: { lotId: 'bought', quantity: 1, soulbound: true } });
+      expect(await spend('c1')).toMatchObject({ ok: true, card: { lotId: 'bought' } });
+      expect(await cards()).toEqual([['earned', 1], ['bought', 1]]);
+      expect(await ledger.settle(acc, 'm', 'c1', { ok: false, code: 'E_NOT_ACTIVE' })).toEqual({ ok: false, code: 'E_NOT_ACTIVE', refunded: 0, card: 'card_speed_1h' });
+      expect(await cards()).toEqual([['earned', 1], ['bought', 2]]);
+      await spend('c2');
+      await spend('c3');
+      expect(await spend('c4')).toMatchObject({ card: { lotId: 'earned', soulbound: false } });
+      expect(await spend('c5')).toEqual({ ok: false, code: 'E_NO_CARD' });
+      expect(await ledger.settle(acc, 'm', 'c4', { ok: true })).toEqual({ ok: true, amount: 0, card: 'card_speed_1h' });
+      expect(await spend('c6', () => 'E_GOLD_OFF')).toEqual({ ok: false, code: 'E_GOLD_OFF' });
+      expect(await cards()).toEqual([]);
       expect(await balanceOf()).toBe(100);
     });
 

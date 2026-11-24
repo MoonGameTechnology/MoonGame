@@ -242,6 +242,7 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     built_by: 'metaEconomyScreen.ts: server meta economy material catalog nameKey',
   },
   { prefix: 'meta.season.', built_by: 'metaEconomyScreen.ts: server season catalog nameKey' },
+  { prefix: 'meta.card.', built_by: 'metaEconomyScreen.ts: server card catalog nameKey (TEC-5)' },
   {
     prefix: 'meta.reward.',
     built_by: 'metaEconomyScreen.ts: server season milestone localization keys',

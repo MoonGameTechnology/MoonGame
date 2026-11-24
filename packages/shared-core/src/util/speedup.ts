@@ -90,8 +90,16 @@ export function speedupPrice(
   return Math.ceil(def.sovereignsPerHour * area - 1e-9);
 }
 
-/** Записать ускорение на `hours` в учёт игрока. */
-export function recordSpeedup(state: GameState, playerId: string, hours: number, ctx: Context): void {
+/** Записать ускорение на `hours` в учёт игрока. `paid: false` — карточка (TEC-6): она тратит
+ *  бюджет K, но не поднимает цену следующего часа за ◆ — рост цены про ◆, а карточка оплачена
+ *  заранее. */
+export function recordSpeedup(
+  state: GameState,
+  playerId: string,
+  hours: number,
+  ctx: Context,
+  paid = true,
+): void {
   const player = state.players[playerId];
   if (!player || !(hours > 0)) return;
   const day = matchDay(state, ctx);
@@ -99,7 +107,7 @@ export function recordSpeedup(state: GameState, playerId: string, hours: number,
   player.speedup = {
     usedHours: (player.speedup?.usedHours ?? 0) + hours,
     day,
-    dayHours: today + hours,
+    dayHours: today + (paid ? hours : 0),
   };
 }
 

@@ -17,9 +17,9 @@ import { t } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, fmtEta, flowPer, flowRate, resLine } from './format';
 import { controlLimitOf, incomeBreakdown } from './economy';
-import { resourceOffer } from '../../decisions/speedupOffer';
+import { resourceCards, resourceOffer, type CardStock } from '../../decisions/speedupOffer';
 import { ctx } from './protoKernel';
-import { requestResources, speedupPaid } from './speedupClient';
+import { cardStock, requestCard, requestResources, speedupPaid } from './speedupClient';
 
 /** Resources that can be traded on the in-game market (credits are the currency). */
 const TRADEABLE = new Set(['metal', 'food', 'energy', 'microelectronics']);
@@ -79,6 +79,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
       host.supply?.() ?? null,
       host.traderGoods?.()?.includes(resource) ?? false,
       resourceOffer(state, host.me(), resource, ctx(state.time, state), speedupPaid()),
+      speedupPaid() ? resourceCards(state, host.me(), resource, ctx(state.time, state), cardStock()) : [],
     );
   }
 
@@ -99,6 +100,13 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     if (supplyBtn) {
       if (!supplyBtn.disabled) host.onBuySupply?.();
       paint(current); // казна и остаток покупок — уже новые
+      return;
+    }
+    const cardBtn = tg.closest<HTMLElement>('[data-rc-card]');
+    if (cardBtn) {
+      const card = cardStock().find((c) => c.id === cardBtn.dataset.rcCard);
+      host.root()?.classList.remove('show');
+      if (card) requestCard(card.id, { resource: current }, card.hours);
       return;
     }
     const buyBtn = tg.closest<HTMLElement>('[data-rc-buyres]');
@@ -135,6 +143,7 @@ export function resourceCardHtml(
   supply: CardSupply | null = null,
   trader = false,
   purchase: CardPurchase | null = null,
+  cards: ReadonlyArray<CardStock & { amount: number }> = [],
 ): string {
   const player = state.players[me];
   const stock = Math.round(player?.resources?.[resource] ?? 0);
@@ -188,6 +197,7 @@ export function resourceCardHtml(
     <div class="rc-flow ${netCls}">${netStr}${esc(flowPer())}</div>
     ${supply ? supplyHtml(supply) : ''}
     ${purchase ? purchaseHtml(purchase) : ''}
+    ${cards.length ? cardsHtml(cards) : ''}
     ${market ? `<button class="rc-market ${canTrade ? '' : 'disabled'}" data-rc-market="${esc(resource)}">
       ${canTrade ? esc(t('rescard.market')) : esc(t('rescard.no-trade'))}
     </button>` : ''}
@@ -216,4 +226,16 @@ function purchaseHtml(p: CardPurchase): string {
   return `<div class="rc-sec">${esc(t('rescard.buy'))}</div>
     <button class="rc-buy" data-rc-buyres="${p.hours}">${esc(t('rescard.buy.button', { n: p.amount, price: p.price }))}</button>
     <div class="rc-note">${esc(t('rescard.buy.note', { left: fmtEta(p.leftHours) }))}</div>`;
+}
+
+/** Карточки ресурсов из инвентаря (TEC-6): по кнопке на номинал, без ◆. */
+function cardsHtml(cards: ReadonlyArray<CardStock & { amount: number }>): string {
+  return `<div class="rc-sec">${esc(t('rescard.cards'))}</div>${cards
+    .map(
+      (c) =>
+        `<button class="rc-buy" data-rc-card="${esc(c.id)}">${esc(
+          t('rescard.card.button', { n: c.amount, card: t(`meta.card.${c.id.slice(5)}`), count: c.count }),
+        )}</button>`,
+    )
+    .join('')}`;
 }

@@ -56,6 +56,9 @@ export interface SpeedupRooms {
 
 export interface MatchSpeedupApiDeps {
   ledger: MatchSovereignLedger;
+  /** A card of the meta catalog (TEC-6): what it does and for how many hours; `null` — the
+   *  id is not a card. Without it the card route is not mounted. */
+  card?(cardId: string): { kind: 'speedup' | 'resources'; hours: number } | null;
   identify(request: FastifyRequest): Promise<Identity | null>;
   /** The account's seat in the match (`AccountStore.seatOf`), by its login. */
   seatOf(matchId: string, login: string): Promise<string | null>;
@@ -70,11 +73,13 @@ interface SpeedupOrder {
   hours: number;
 }
 
-/** One order paid in ◆ from the budget K: a speed-up or a resource purchase (TEC-4). */
+/** One order from the budget K, paid in ◆ — a speed-up or a resource purchase (TEC-4) — or
+ *  by a card from the account (`card`, TEC-6). */
 interface PaidOrder {
   requestId: string;
   hours: number;
-  type: 'queue.speedup' | 'resources.buy';
+  type: 'queue.speedup' | 'resources.buy' | 'card.speedup' | 'card.resources';
+  card?: string;
   /** The order's own fields: the ledger fingerprints them with the seat and the hours, and
    *  the core action carries them with the hours and the price. */
   terms: Record<string, unknown>;
@@ -147,12 +152,30 @@ function quote(state: GameState, seat: string, order: PaidOrder, ctx: Context): 
 const refuse = (status: number, code: string): Answer => ({ status, body: { error: code } });
 
 function answerOf(outcome: MatchReplay): Answer {
-  if (outcome.ok) return { status: 200, body: { ok: true, sovereigns: outcome.amount } };
+  const card = 'card' in outcome && outcome.card ? { card: outcome.card } : {};
+  if (outcome.ok) return { status: 200, body: { ok: true, sovereigns: outcome.amount, ...card } };
   if (!('refunded' in outcome)) return refuse(409, outcome.code);
   return {
     status: outcome.code === 'E_RATE_LIMIT' ? 429 : 409,
-    body: { error: outcome.code, refunded: outcome.refunded },
+    body: { error: outcome.code, refunded: outcome.refunded, ...card },
   };
+}
+
+/** Why a card cannot be used here before it leaves the account: the core checks it again
+ *  (and the queue's remaining time, which only it knows). */
+function cardCheck(state: GameState, seat: string, order: PaidOrder, ctx: Context): string | null {
+  const def = ctx.data.timeValue;
+  if (state.match.status === 'ended') return 'E_MATCH_ENDED';
+  if (!hasTimeValue(def)) return 'E_NOT_AVAILABLE';
+  if (state.match.goldActions === false) return 'E_GOLD_OFF';
+  const left = speedupLeftHours(state, seat, def, ctx);
+  if (order.type === 'card.resources') {
+    const resource = String(order.terms.resource);
+    if (!Object.hasOwn(def.referenceHour, resource) || resourceForHours(resource, order.hours, def) < 1)
+      return 'E_BAD_REQUEST';
+    if (order.hours > left + 1e-9) return 'E_SPEEDUP_BUDGET';
+  } else if (!(left > 0)) return 'E_SPEEDUP_BUDGET';
+  return null;
 }
 
 async function pay(
@@ -166,7 +189,7 @@ async function pay(
   const request = {
     matchId,
     requestId: order.requestId,
-    order: { seat, ...order.terms, hours: order.hours },
+    order: { seat, ...order.terms, hours: order.hours, ...(order.card ? { card: order.card } : {}) },
   };
   const settled = await deps.ledger.replay(who.accountId, request);
   if (settled) return answerOf(settled);
@@ -174,16 +197,22 @@ async function pay(
   if (!room) return refuse(404, 'E_NO_MATCH');
   try {
     const ctx = room.liveContext();
-    const spent = await deps.ledger.spend(who.accountId, {
-      ...request,
-      quote: () => quote(room.state, seat, order, ctx),
-    });
+    const spent = order.card
+      ? await deps.ledger.spendCard(who.accountId, {
+          ...request,
+          cardId: order.card,
+          check: () => cardCheck(room.state, seat, order, ctx),
+        })
+      : await deps.ledger.spend(who.accountId, {
+          ...request,
+          quote: () => quote(room.state, seat, order, ctx),
+        });
     if (!spent.ok) return refuse(spent.code === 'E_BAD_REQUEST' ? 400 : 409, spent.code);
     const verdict = await room.submitServerAction(seat, {
       id: `${order.prefix}:${metaEconomyFingerprint([who.accountId, matchId, order.requestId]).slice(0, 32)}`,
       type: order.type,
       playerId: seat,
-      payload: { ...order.terms, hours: order.hours, price: spent.amount },
+      payload: { ...order.terms, hours: order.hours, ...(order.card ? {} : { price: spent.amount }) },
       issuedAt: ctx.now,
     });
     const code = verdict.ok ? undefined : (verdict.code ?? 'E_INTERNAL');
@@ -243,4 +272,19 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
     const o = readResourceOrder(body);
     return o && { requestId: o.requestId, hours: o.hours, type: 'resources.buy', terms: { resource: o.resource }, prefix: 'resources' };
   });
+  const card = deps.card;
+  if (card)
+    route('card', (body) => {
+      // `{ requestId, cardId, kind, seq | technology }` or `{ requestId, cardId, resource }`.
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) return null;
+      const { cardId, ...rest } = body as Record<string, unknown>;
+      const def = id(cardId) ? card(cardId) : null;
+      if (!def || typeof cardId !== 'string') return null;
+      if (def.kind === 'speedup') {
+        const o = readSpeedupOrder({ ...rest, hours: def.hours });
+        return o && { requestId: o.requestId, hours: def.hours, type: 'card.speedup', card: cardId, terms: { ...o.ref }, prefix: 'card' };
+      }
+      const o = readResourceOrder({ ...rest, hours: def.hours });
+      return o && { requestId: o.requestId, hours: def.hours, type: 'card.resources', card: cardId, terms: { resource: o.resource }, prefix: 'card' };
+    });
 }

@@ -53,7 +53,22 @@ const schema = z
   .object({
     version: z.string().min(1),
     finalMatch: matchRewardPolicySchema.optional(),
-    materials: z.record(id, z.object({ nameKey: z.string().min(1), purpose: z.literal('corporation').optional() }).strict()),
+    materials: z.record(
+      id,
+      z
+        .object({
+          nameKey: z.string().min(1),
+          purpose: z.enum(['corporation', 'card']).optional(),
+          /** A card (TEC-5): speeds a queue up or buys a resource for `hours` of the match's
+           *  reference hour, from the same budget K as ◆ (`docs/time-economy-roadmap.md`). */
+          card: z
+            .object({ kind: z.enum(['speedup', 'resources']), hours: z.number().positive().max(24) })
+            .strict()
+            .optional(),
+        })
+        .strict()
+        .refine((m) => (m.purpose === 'card') === (m.card !== undefined)),
+    ),
     recipes: z.record(
       id,
       z
@@ -188,15 +203,23 @@ export function parseMetaEconomyCatalog(
 ): MetaEconomyCatalog {
   const catalog = schema.parse(raw);
   const materialIds = Object.keys(catalog.materials);
-  const equipmentIds = materialIds.filter((key) => catalog.materials[key]!.purpose !== 'corporation');
+  const equipmentIds = materialIds.filter((key) => catalog.materials[key]!.purpose === undefined);
   const corporationIds = materialIds.filter((key) => catalog.materials[key]!.purpose === 'corporation');
   if (equipmentIds.length !== 5) throw new Error('E_META_MATERIALS');
-  const checkMaterials = (values: Record<string, number> | undefined, corporation = false): void => {
+  /** `cards` — the grant may hold cards: the store, Commerce and season rewards may, a recipe,
+   *  its salvage and the match payout may not (cards are not crafting stock). */
+  const checkMaterials = (
+    values: Record<string, number> | undefined,
+    corporation = false,
+    cards = false,
+  ): void => {
     if (values && Object.keys(values).some((key) => !Object.hasOwn(catalog.materials, key))) {
       throw new Error('E_META_MATERIAL');
     }
-    if (values && Object.keys(values).some((key) =>
-      (catalog.materials[key]!.purpose === 'corporation') !== corporation)) {
+    if (values && Object.keys(values).some((key) => {
+      const purpose = catalog.materials[key]!.purpose;
+      return purpose === 'card' ? !cards : (purpose === 'corporation') !== corporation;
+    })) {
       throw new Error('E_META_MATERIAL_PURPOSE');
     }
   };
@@ -266,7 +289,7 @@ export function parseMetaEconomyCatalog(
       levels.add(milestone.level);
       for (const reward of [milestone.free, milestone.premium]) {
         if (reward.materials && reward.goalMaterials) throw new Error('E_META_MILESTONE');
-        checkMaterials(reward.materials);
+        checkMaterials(reward.materials, false, true);
         checkModule(reward.module);
         reward.choices?.forEach(checkModule);
       }
@@ -276,7 +299,7 @@ export function parseMetaEconomyCatalog(
     }
   }
   for (const product of Object.values(catalog.commerce.products)) {
-    checkMaterials(product.materials);
+    checkMaterials(product.materials, false, true);
     checkModule(product.module);
     if (product.premiumSeason && !seasonIds.has(product.premiumSeason))
       throw new Error('E_META_PRODUCT');
@@ -338,7 +361,7 @@ export function parseMetaEconomyCatalog(
         throw new Error('E_META_STORE');
       corpStyles.add(look);
     }
-    checkMaterials(offer.materials);
+    checkMaterials(offer.materials, false, true);
     if (offer.premiumSeason && !seasonIds.has(offer.premiumSeason)) throw new Error('E_META_STORE');
   }
   return catalog;

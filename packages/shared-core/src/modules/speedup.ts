@@ -23,6 +23,11 @@
  *   того же бюджета K и по той же цене, что ускорение (решение владельца: один бюджет на
  *   всё, что сокращает путь за ◆): купить час металла и ускорить стройку на час — одна и
  *   та же трата.
+ * - `card.speedup` и `card.resources` (TEC-6) — то же по карточке из инвентаря аккаунта. Тоже
+ *   только хоста: карточку он списывает сам и возвращает при отказе. Цены нет; бюджет K тот же,
+ *   но рост цены за ◆ карточка не двигает. Карточка ускорения длиннее остатка очереди
+ *   заканчивает очередь, а лишнее сгорает: бюджет тратится только на применённые часы.
+ *   В партии без золота карточек нет, как и ◆: ускорение есть ускорение.
  */
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { Action } from '../action/types';
@@ -103,6 +108,56 @@ function buyResources(action: Action, h: HandlerContext): void {
   h.emit('resources.bought', { playerId: action.playerId, resource, amount, hours, sovereigns: price });
 }
 
+/** Общие проверки карточки: игрок, матрица, золото. `null` — можно. */
+function cardGate(action: Action, h: HandlerContext): string | null {
+  if (!h.state.players[action.playerId]) return 'E_FORBIDDEN';
+  if (!hasTimeValue(h.ctx.data.timeValue)) return 'E_NOT_AVAILABLE';
+  if (h.state.match.goldActions === false) return 'E_GOLD_OFF';
+  return null;
+}
+
+function cardSpeedup(action: Action, h: HandlerContext): void {
+  const p = (action.payload ?? {}) as Record<string, unknown>;
+  const ref = readRef(p);
+  const hours = p.hours;
+  if (!ref || typeof hours !== 'number' || !(hours > 0) || !Number.isFinite(hours)) {
+    return h.reject('E_BAD_PAYLOAD');
+  }
+  const gate = cardGate(action, h);
+  if (gate) return h.reject(gate);
+  const def = h.ctx.data.timeValue;
+  const owner = ownerOf(h, ref);
+  const remaining = owner?.remaining(h, action.playerId, ref) ?? null;
+  if (!owner || remaining === null || !(remaining > 0)) return h.reject('E_NOT_ACTIVE');
+  const applied = Math.min(hours, remaining);
+  if (applied > speedupLeftHours(h.state, action.playerId, def, h.ctx) + 1e-9) {
+    return h.reject('E_SPEEDUP_BUDGET');
+  }
+  if (!owner.hasten(h, action.playerId, ref, applied)) return h.reject('E_NOT_ACTIVE');
+  recordSpeedup(h.state, action.playerId, applied, h.ctx, false);
+  h.emit('queue.sped', { playerId: action.playerId, ...ref, hours: applied, sovereigns: 0, card: true });
+}
+
+function cardResources(action: Action, h: HandlerContext): void {
+  const p = (action.payload ?? {}) as Record<string, unknown>;
+  const { resource, hours } = p;
+  if (typeof resource !== 'string' || typeof hours !== 'number' || !(hours > 0) || !Number.isFinite(hours)) {
+    return h.reject('E_BAD_PAYLOAD');
+  }
+  const gate = cardGate(action, h);
+  if (gate) return h.reject(gate);
+  const def = h.ctx.data.timeValue;
+  const amount = Math.floor(resourceForHours(resource, hours, def));
+  if (!Object.hasOwn(def.referenceHour, resource) || amount < 1) return h.reject('E_BAD_PAYLOAD');
+  if (hours > speedupLeftHours(h.state, action.playerId, def, h.ctx) + 1e-9) {
+    return h.reject('E_SPEEDUP_BUDGET');
+  }
+  const player = h.state.players[action.playerId]!;
+  player.resources[resource] = (player.resources[resource] ?? 0) + amount;
+  recordSpeedup(h.state, action.playerId, hours, h.ctx, false);
+  h.emit('resources.bought', { playerId: action.playerId, resource, amount, hours, sovereigns: 0, card: true });
+}
+
 function finish(action: Action, h: HandlerContext): void {
   const ref = readRef((action.payload ?? {}) as Record<string, unknown>);
   if (!ref) return h.reject('E_BAD_PAYLOAD');
@@ -119,10 +174,13 @@ function finish(action: Action, h: HandlerContext): void {
 export const speedupModule: GameModule = {
   id: 'speedup',
   // 1.1.0: `resources.buy` — ресурсы за ◆ из того же бюджета K (TEC-4).
-  version: '1.1.0',
+  // 1.2.0: `card.speedup`, `card.resources` — карточки из инвентаря аккаунта (TEC-6).
+  version: '1.2.0',
   setup(api) {
     api.onAction('queue.speedup', speedup);
     api.onAction('resources.buy', buyResources);
+    api.onAction('card.speedup', cardSpeedup);
+    api.onAction('card.resources', cardResources);
     api.onAction('queue.finish', finish);
   },
 };
