@@ -60,6 +60,7 @@ export type ServerErrorCode =
   | 'E_PING_UNSEEN'
   | 'E_PING_BUILD'
   | 'E_PING_RATE'
+  | 'E_CHAT_MUTED'
   | 'E_CHAT_RATE'
   | 'E_CHAT_TARGET'
   | 'E_UNAVAILABLE'

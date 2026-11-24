@@ -37,7 +37,7 @@ import {
   type IntelGrant,
 } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
-import { COALITION, initConversations, type StampOpts } from './conversations';
+import { CH_SESSION, COALITION, initConversations, type StampOpts } from './conversations';
 import { diploIntent } from './diploClick';
 import { diploDelivery } from './diploDelivery';
 import { diffDiplomacy, STANCES } from './diploEvents';
@@ -64,10 +64,13 @@ import { pingRoute } from './relayIntake';
 import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
+import { mountChatTranslation } from './chatTranslation';
+import { openReports, type ReportSession } from './playerReports';
 import { initSpyWindow } from './spyWindow';
 
 /** Что окну нужно от игры. Мир, имена, цвета, приказы и карта живут в `main.ts`. */
 export interface DiploWindowHost {
+  reportSession?():ReportSession|null;
   /** Мир, который видит игрок (в сети — снимок сервера). */
   state(): GameState;
   /** Место игрока. */
@@ -201,6 +204,7 @@ function playerCardHtml(): string {
     // This card is the MATCH dossier (it dies with the session); the career one
     // lives in the account. One tap between them instead of two similar screens.
     `</div><button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` +
+    (game.net() && game.reportSession?.() ? `<button class="pc-reports">${t('report.mine')}</button>` : '') +
     `<button class="pc-close">${t('card.close')}</button>`
   );
 }
@@ -240,6 +244,7 @@ function seatCardHtml(id: string): string {
     `<div class="pc-sec">${t('card.diplomacy')}</div>` +
     seatDiploActionsHtml(id) +
     (game.seatNick(id) ? `<button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` : '') +
+    (game.net() && game.seatNick(id) && game.reportSession?.() ? `<button class="pc-reports">${t('report.player')}</button>` : '') +
     `<button class="pc-close">${t('card.close')}</button>`
   );
 }
@@ -752,11 +757,22 @@ function pingSelected(): void {
 export function initDiploWindow(host: DiploWindowHost): void {
   game = host;
   initSpyWindow(host);
+  mountChatTranslation();
   const playerCardEl = document.getElementById('playercard');
   if (playerCardEl) {
     playerCardEl.addEventListener('click', (e) => {
       const tg = e.target as HTMLElement;
       // Match dossier → career dossier: close this card, open the profile sheet.
+      if (tg.closest('.pc-reports') && game.reportSession) {
+        const seat = playerCardEl.dataset.seat;
+        const nick = seat && game.seatNick(seat);
+        if (seat && !nick) return;
+        if (seat && nick) {
+          const messages = [seat, CH_SESSION, COALITION].flatMap(conversations.messagesOf);
+          openReports(game.reportSession, { seat, nick }, messages);
+        } else openReports(game.reportSession);
+        return;
+      }
       if (tg.closest('.pc-dossier')) {
         const seat = playerCardEl.dataset.seat;
         // Логин — ник кресла: имя игрока в мире у сетевой партии — имя дома, и по нему

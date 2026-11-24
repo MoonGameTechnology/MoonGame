@@ -26,6 +26,7 @@ import { coalitionChatShown, shownDms } from '../../decisions/diploChats';
 import { pingGlyph, type PingMarkerKind } from '../../decisions/pingKind';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
+import { translateButton } from './chatTranslation';
 
 /** Сообщение сессии. `ping` (только коалиция) несёт id провинции → кликабельный
  *  маркер карты; `pingId` (только сеть) — серверный id, чтобы `ping.removed` нашёл
@@ -176,7 +177,7 @@ export function initConversations(host: ConversationsHost): {
     }
     if (m.sys)
       return `<div class="dp-line sys"><span class="dp-when">${stampTxt}</span>${esc(m.text)}</div>`;
-    return `<div class="dp-line${m.from === host.me() ? ' me' : ''}"><span class="dp-when">${stampTxt}</span>${nickHtml(m.from)}<b>:</b> ${esc(m.text)}</div>`;
+    return `<div class="dp-line${m.from === host.me() ? ' me' : ''}"><span class="dp-when">${stampTxt}</span>${nickHtml(m.from)}<b>:</b> ${esc(m.text)}${m.chatId ? translateButton(m.text) : ''}</div>`;
   }
   /** Строка предложения. Живое (висит и это последняя такая строка своей стороны) —
    *  запрос с ответом прямо в переписке; прошлое — просто строка истории. */

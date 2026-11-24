@@ -2,6 +2,7 @@ import { connectEl, connectShown, enterBrowse, initConnectScreen, nickInput, ref
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
 import { drawOrdnance } from '../../packages/client/src/ordnanceView';
+import { openReports, reportConnection } from './playerReports';
 import { rocketMinesUi } from './rocketMinesUi';
 import type { SoloSave } from '../../decisions/soloSave';
 import {
@@ -684,9 +685,8 @@ const chatWin = __SECTOR_ZERO_ONLY__
     );
 document.getElementById('rail-chat')?.addEventListener('click', () => chatWin?.toggle());
 
-// Окно дипломатии, карточки мест, вкладка разведки и составление реплики живут в
-// `diploWindow.ts` (REFM-214): `main.ts` читает открытое окно и вкладку живыми привязками,
-// открывает и закрывает их дверями. Мир, имена, цвета, приказы и карту окно получает хуками.
+const reportSession = () => reportConnection(resolveServer(), sessionRecord, NET ? netMatchId() : '');
+document.getElementById('hub-reports')?.addEventListener('click',()=>{if(reportSession())openReports(reportSession);else note(t('report.denied'));});
 initDiploWindow({
   state: () => s,
   me: () => ME,
@@ -711,9 +711,9 @@ initDiploWindow({
   openProfile: (login) => profile?.open(login),
   refreshChat: () => chatWin?.refreshIfVisible(),
   seatNick,
+  reportSession,
   refreshNicks: () => pullSeatNicks(),
 });
-// COAL-1: окно коалиций — кнопка полосы `#rail-coal`.
 initCoalitionWindow({ state: () => s, me: () => ME, names: () => NAME, ownerColor, playerOrder });
 
 /** Refresh open session surfaces when the server publishes a new callsign. */

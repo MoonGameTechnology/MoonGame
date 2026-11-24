@@ -102,6 +102,10 @@ const SCHEMA_SQL = `
       PRIMARY KEY(account_id,channel)
     );
     CREATE INDEX IF NOT EXISTS player_activity_seen_idx ON player_activity_channels(seen_ms);
+    CREATE TABLE IF NOT EXISTS report_measures (
+      id text PRIMARY KEY, target text NOT NULL REFERENCES users(id) ON DELETE CASCADE, measure text NOT NULL,
+      reason text NOT NULL, at_ms bigint NOT NULL, mute_until bigint NOT NULL);
+    CREATE INDEX IF NOT EXISTS report_measures_target_idx ON report_measures(target,mute_until);
     CREATE TABLE IF NOT EXISTS match_chat (
       ordinal bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,

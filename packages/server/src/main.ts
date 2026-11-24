@@ -57,6 +57,7 @@ import {
   authRateFromEnv,
   type RecoveryMailer,
 } from './authApi';
+import { registerPlayerReports } from './playerReportApi';
 import { registerAdminApi, adminLoginsFromEnv } from './adminApi';
 import { kickSeat } from './seatKick';
 import { registerCorpApi } from './corpApi';
@@ -800,9 +801,8 @@ const server = createMultiplayerServer({
             corps: stores.corpStore,
             identify,
           });
-          // ADM-1 — the operator's roster + kick, the SAME module the playtest host
-          // mounts. Authority is a login in ADMIN_LOGINS; empty ⇒ nothing is mounted
-          // at all (no admins named is an absent surface, not an open door).
+          registerPlayerReports(scope,{identify,seats:stores.accountStore,users:stores.userStore,measures:stores.chatStore.measures,
+            room:async id=> registry.get(id) ?? await registry.resolve?.(id)});
           registerAdminApi(scope, {
             identify,
             admins: ADMIN_LOGINS,
