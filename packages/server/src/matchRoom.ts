@@ -233,7 +233,7 @@ export class MatchRoom {
   private readonly snapshotBytes = new WeakMap<RoomPeer, number>();
   private readonly securityAudit?: SecurityAudit;
   private readonly observe?: (event: RoomObservation) => void;
-  /** Ally pings and session chat (ephemeral relays, never part of the core). */
+  /** Ally pings and match chat live outside the simulation. */
   private readonly social: RoomSocial;
   private readonly record?: (step: { at: number; action?: Action }) => void;
   /** Durable write for strict commit-before-broadcast (see options.persist). */
@@ -463,6 +463,7 @@ export class MatchRoom {
         id: this.id,
         now: () => this.now(),
         clock: () => this.clock(),
+        account: id => this.playerAccountId.get(id) ?? (this.careerHumans[id]?.claimedAt === (this.stateValue.players[id]?.claimedAt ?? null) ? this.careerHumans[id]?.accountId : undefined),
         hasPlayer: (playerId) => this.hasPlayer(playerId),
         areAllied: (a, b) => this.areAllied(a, b),
         peers: this.peers,
@@ -790,7 +791,7 @@ export class MatchRoom {
     const view = this.viewFor(playerId);
     this.lastVisible.set(playerId, view.base);
     this.send(peer, {
-      type: 'welcome',
+      type: 'welcome', chatHistory: true,
       ...(this.rulesCatalog ? { ruleset: this.rulesCatalog } : {}),
       matchId: this.id,
       playerId,
@@ -879,7 +880,7 @@ export class MatchRoom {
     this.admissionVersion += 1;
     // A released empire may be inherited by another account; private talk may not.
     // Ordinary disconnect/logout keeps the seat and does not take this path.
-    this.social.forgetDirectMessages(playerId);
+    if (code === 'E_KICKED') this.social.forgetDirectMessages(playerId);
     this.playerAccountId.delete(playerId);
     const playerPeers = this.peers.get(playerId);
     if (!playerPeers) return 0;
@@ -980,8 +981,9 @@ export class MatchRoom {
       await this.social.handlePingClear(playerId, peer, message.pingId);
       return;
     }
+    if (message.type === 'chat.history') return this.social.sendVisibleChat(playerId, peer, message);
     if (message.type === 'chat.send') {
-      this.social.handleChatSend(playerId, peer, message);
+      await this.social.handleChatSend(playerId, peer, message);
       return;
     }
     if (message.type === 'desync') {
@@ -1515,6 +1517,7 @@ export class MatchRoom {
    * taking its final snapshot. Internal batches may enqueue their next action only
    * after the previous commit, so the mailbox alone is not the whole drain. */
   async drain(): Promise<void> {
+    await this.social.drain();
     // An unexpected batch rejection is logged by detach; it must not skip saving
     // unrelated accepted actions or the world's final snapshot.
     await this.serverOrdersWork.catch(() => {});
@@ -2228,7 +2231,7 @@ export class MatchRoom {
   }
 
   /** Host-only DM through the session chat (`RoomSocial.sendServerChat`). */
-  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean {
+  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean | Promise<boolean> {
     return this.social.sendServerChat(from, to, rawText);
   }
 

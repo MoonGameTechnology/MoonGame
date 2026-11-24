@@ -26,6 +26,7 @@ import type {
 } from '../../packages/client/src/index';
 import type { DiplomaticStance } from '../../packages/shared-core/src/index';
 import { CH_GLOBAL, CH_SESSION, COALITION, type SessionMsg } from './conversations';
+import { ChatScrollback, chatLine } from './chatScrollback';
 import { relayIntake } from './relayIntake';
 
 /** Сколько последних строк держит лента. */
@@ -40,13 +41,26 @@ export interface MessageLogHost {
   /** Лента изменилась: перерисовать открытый тред окна дипломатии и плавающий чат. */
   changed(): void;
   /** Сетевой клиент, если матч сетевой: свою реплику тогда несёт сервер. */
-  chat(): Pick<MultiplayerClient, 'sendChat'> | null;
+  chat(): (Pick<MultiplayerClient, 'sendChat'> & Partial<Pick<MultiplayerClient, 'chatHistory' | 'requestChatHistory'>>) | null;
   note(text: string): void;
   /** Имя провинции — подпись метки, у которой своей нет. */
   provinceName(loc: string): string;
 }
 
 let game: MessageLogHost;
+let replayTimer: ReturnType<typeof setTimeout> | undefined;
+export let scrollback = new ChatScrollback();
+export function resetChatLog(): void {
+  clearTimeout(replayTimer);
+  replayTimer = undefined;
+  sessionMessages = [];
+  unreadMsgs = 0;
+  scrollback = new ChatScrollback();
+}
+export function requestChatPage(key: string, older = false): void {
+  const net = game?.chat();
+  if (net?.chatHistory && net.requestChatHistory) scrollback.request(key, older, q => net.requestChatHistory!(q));
+}
 
 /** Лента сессии: последние {@link LOG_CAP} строк, старые уходят первыми. */
 export let sessionMessages: SessionMsg[] = [];
@@ -57,10 +71,12 @@ export function initMessageLog(host: MessageLogHost): void {
   game = host;
 }
 
-function add(m: SessionMsg): void {
+function add(m: SessionMsg, replay = false): void {
   sessionMessages.push(m);
   if (sessionMessages.length > LOG_CAP) sessionMessages.shift();
-  game.changed();
+  if (!replay) { game.changed(); return; }
+  // A reconnect can deliver many separate WebSocket frames in the same paint.
+  replayTimer ??= setTimeout(() => { replayTimer = undefined; game.changed(); }, 16);
 }
 
 /** Своя строка ленты: реплика в соло, служебная строка дипломатии (`sys`, от собеседника),
@@ -116,13 +132,13 @@ export function dropPing(pingId: string): void {
  *  эха; серверный id отличает живую реплику от повтора при входе. Групповая строка несёт
  *  ключ канала в `to`, личка — настоящего адресата: тред из (from, to) выводит
  *  `conversations.ts`, как и в соло. */
-export function takeChat(m: MultiplayerChatMessage): void {
+export function takeChat(m: MultiplayerChatMessage, history = false): void {
   const known = sessionMessages.some((x) => x.chatId === m.id);
   if (relayIntake({ known, showable: true }) !== 'add') return;
-  const to =
-    m.channel === 'session' ? CH_SESSION : m.channel === 'coalition' ? COALITION : (m.to ?? m.from);
-  add({ at: m.at, from: m.from, to, text: m.text, sys: false, chatId: m.id, realAt: Date.now() });
-  if (m.from !== game.me()) unreadMsgs++;
+  const line = chatLine(m);
+  scrollback.note(m, game.me(), line);
+  add(line, history);
+  if (!history && m.from !== game.me()) unreadMsgs++;
 }
 
 /** Заменить ленту целиком — снятие своей метки в соло (`pingUi.ts`). Перерисовку зовёт

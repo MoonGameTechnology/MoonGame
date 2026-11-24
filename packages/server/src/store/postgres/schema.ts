@@ -102,6 +102,18 @@ const SCHEMA_SQL = `
       PRIMARY KEY(account_id,channel)
     );
     CREATE INDEX IF NOT EXISTS player_activity_seen_idx ON player_activity_channels(seen_ms);
+    CREATE TABLE IF NOT EXISTS match_chat (
+      ordinal bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+      message_id text UNIQUE NOT NULL, from_seat text NOT NULL, to_seat text, channel text NOT NULL,
+      message jsonb NOT NULL, sender_key text NOT NULL, target_key text, audience text[] NOT NULL,
+      author_account text REFERENCES users(id) ON DELETE CASCADE,
+      recipient_account text REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS match_chat_history_idx ON match_chat(match_id,ordinal DESC);
+    CREATE INDEX IF NOT EXISTS match_chat_thread_idx ON match_chat(match_id,channel,from_seat,to_seat,ordinal DESC);
+    CREATE INDEX IF NOT EXISTS match_chat_author_idx ON match_chat(author_account) WHERE author_account IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS match_chat_recipient_idx ON match_chat(recipient_account) WHERE recipient_account IS NOT NULL;
     CREATE TABLE IF NOT EXISTS player_activity_days (
       account_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       day date NOT NULL,

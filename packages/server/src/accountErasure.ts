@@ -180,6 +180,10 @@ export async function eraseAccountDatabase(pool: Pool, subject: ErasureSubject):
       'DELETE FROM corp_members WHERE account_id=$1 OR NOT EXISTS(SELECT 1 FROM corps WHERE corps.id=corp_members.corp_id)',
       [subject.accountId],
     );
+    await db.query(`DELETE FROM match_chat c USING seats s WHERE c.match_id=s.room
+      AND (s.nick=$1 OR lower(s.nick)=lower($2))
+      AND ((c.author_account IS NULL AND c.from_seat=s.player_id) OR
+        (c.recipient_account IS NULL AND c.channel='dm' AND c.to_seat=s.player_id))`, [subject.accountId, subject.login]);
     for (const sql of PERSONAL_ROWS) await db.query(sql, [subject.accountId]);
     // Hold the retired seat with an unregistrable identity: a new account cannot
     // inherit its empire by reusing the erased callsign. No ticket remains valid.

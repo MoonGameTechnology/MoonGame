@@ -137,7 +137,7 @@ interface BotSocialRoom {
     action: Action,
     isCurrent?: () => boolean,
   ): Promise<{ ok: boolean; code?: string }>;
-  sendServerChat(from: string, to: string, text: string): boolean;
+  sendServerChat(from: string, to: string, text: string): boolean | Promise<boolean>;
 }
 
 export interface BotSocialOptions {
@@ -282,7 +282,7 @@ export function createBotSocial(options: BotSocialOptions): {
     if (current()) {
       const variants = BOT_REPLY_VARIANTS[key];
       const variant = stableHash(JSON.stringify(['reply', bot, message.id])) % variants.length;
-      options.room.sendServerChat(bot, human, options.render(variants[variant]!, locale));
+      await options.room.sendServerChat(bot, human, options.render(variants[variant]!, locale));
     }
   };
 

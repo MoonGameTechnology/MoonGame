@@ -11,7 +11,7 @@ import { MatchRoom, type MatchRoomOptions, type RoomPeer } from './matchRoom';
 import { DEV_MODULES, loadShippedData } from './scenario';
 
 /**
- * Session chat is an EPHEMERAL server relay (same family as ally pings): the room
+ * Session chat is routed and stored outside the simulation. The room
  * stamps id/at, clamps the text and decides recipients server-side — `session`
  * reaches everyone, `coalition` the sender's live allies (static team OR an
  * in-state alliance), `dm` exactly the two parties. A bounded back-log replays to
@@ -55,6 +55,7 @@ function makeRoom(
     teams?: Record<string, string>;
     alliance?: [string, string];
     now?: () => number;
+    chatStore?: MatchRoomOptions['chatStore'];
     onChat?: MatchRoomOptions['onChat'];
     serverChatAllowed?: MatchRoomOptions['serverChatAllowed'];
   } = {},
@@ -86,6 +87,7 @@ function makeRoom(
     data,
     now: opts.now ?? (() => 0),
     teams: opts.teams,
+    chatStore: opts.chatStore,
     onChat: opts.onChat,
     serverChatAllowed: opts.serverChatAllowed,
   });
@@ -99,6 +101,19 @@ const say = (channel: string, text: string, to?: string): string =>
   );
 
 describe('session chat relay', () => {
+  it('reports an unavailable store before echo, fan-out or bot responses', async () => {
+    let called = false;
+    const room = makeRoom({ onChat: () => { called = true; },
+      chatStore: { append: async () => { throw new Error('storage offline'); }, read: () => [] } });
+    const a = new Peer(), b = new Peer();
+    room.addPeer('green', a);
+    room.addPeer('blue', b);
+    await room.receive('green', a, say('dm', 'do not echo before commit', 'blue'));
+    expect(a.ofType('error').at(-1)?.code).toBe('E_UNAVAILABLE');
+    expect(a.chatTexts()).toEqual([]);
+    expect(b.chatTexts()).toEqual([]);
+    expect(called).toBe(false);
+  });
   it('notifies only for accepted, sanitized human messages and isolates callback errors', async () => {
     const accepted: Readonly<{ text: string }>[] = [];
     const room = makeRoom({

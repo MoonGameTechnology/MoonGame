@@ -73,6 +73,7 @@ import { StaggeredAi } from './src/aiScheduler';
 import { serverAiHeartbeat } from './src/serverAiClock';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
+import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
 import { botChatText } from '../scripts/botChatText';
 import type { Action, DomainEvent, GameState } from '../packages/shared-core/src/index';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
@@ -456,6 +457,7 @@ const metaCatalog = loadMetaEconomyCatalog(data);
 const starterArsenal = loadStarterArsenal(data);
 let shuttingDown = false;
 const arsenalRefreshes = new Set<Promise<void>>();
+const chatStore = pool ? new PostgresMatchChat(pool) : new MemoryMatchChat();
 let refreshGrantedArsenal: (accountId: string) => Promise<void> = async () => {};
 // ARS-4: таблицы выпадения — и для доставки наград, и для осколков за бои битвы корпораций.
 const dropTables = loadDropTables(data);
@@ -728,11 +730,9 @@ async function createHostedMatch(
   // В битве корпораций пустые места сторон — боты оркестратора (`bot:<место>`): человеку
   // их не занять, и метка остаётся.
   if (!ava && !restoredSnap) for (const seat of Object.values(initialState.players)) if (!seat.npc) delete seat.ai;
-  // CORP-5: эти места всю битву играет ИИ хоста — есть кто-то в партии или нет.
   const avaBots = new Set(
     ava ? Object.values(initialState.players).filter((p) => p.ai && !p.npc).map((p) => p.id) : [],
   );
-  // Rehydrate idempotency receipts so a retried action stays deduped across a restart.
   const initialReceipts = await receiptStore.loadAll(id);
 
   // ARS-4, как у боевого входа: осколки победителю каждого боя битвы корпораций по павшему
@@ -828,7 +828,7 @@ async function createHostedMatch(
     data, projection: runtime.projection,
     ruleset,
     rulesCatalog: publicRules(runtime, initialState, ruleset.config),
-    onChat: (message) => botSocial?.onMessage(message),
+    chatStore, onChat: (message) => botSocial?.onMessage(message),
     serverChatAllowed: (seat) => botSeats.has(seat),
     now: () => Date.now(),
     // Born running: the clock anchors at the initial game time (fresh world: Day 1
@@ -1214,7 +1214,7 @@ const archiveViews = new ArchiveRoomCache({
     return new MatchRoom({
     id: snapshot.matchId, initialState: snapshot.state, initialSeq: snapshot.seq,
     initialCareer: snapshot.career, initialCreatedAt: snapshot.createdAt, initialEndedAt: snapshot.endedAt,
-    initialSessionFactions: snapshot.sessionFactions,
+    chatStore, initialSessionFactions: snapshot.sessionFactions,
     initialClock: snapshot.clock, initiallyStarted: true, kernel: runtime.kernel, data: runtime.data, projection: runtime.projection,
     ruleset: snapshot.ruleset, rulesCatalog: publicRules(runtime, snapshot.state, snapshot.ruleset!.config),
     timeScale: snapshot.clock?.timeScale ?? 1,
@@ -1275,8 +1275,7 @@ for (const id of roster.raise) {
 // Идущие битвы корпораций возвращаются битвами. Без учёток их некому играть — они ждут в
 // сторе запуска с AUTH.
 if (AUTH) for (const id of storedMatchIds.filter(isAvaMatchId)) await skipIncompatibleMatch(() => hostAvaMatch(id));
-// Unopened archives stay in the metadata catalog. Retire unwatched terminal hosts
-// only after their final durable write; every remaining room still consumes capacity.
+// Retire unwatched terminal hosts after their final write. Expire chat with the archive.
 let archiveSweeping = false;
 const archiveSweep = setInterval(() => {
   if (archiveSweeping || shuttingDown) return;
@@ -1288,6 +1287,7 @@ const archiveSweep = setInterval(() => {
     .finally(() => { archiveSweeping = false; });
 }, 60_000);
 archiveSweep.unref();
+const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);
 const restoredCount = hosted.filter((h) => h.restored).length;
 /**
@@ -2048,7 +2048,7 @@ const printSummary = (): void => {
 const shutdown = (): void => {
   if (shuttingDown) return;
   shuttingDown = true;
-  clearInterval(archiveSweep);
+  clearInterval(archiveSweep); stopChatPruning();
   stopAvaSweeps();
   printSummary();
   // M3: land the aggregated summary as the LAST JSONL line — the per-line log keeps

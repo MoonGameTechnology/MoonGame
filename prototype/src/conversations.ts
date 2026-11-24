@@ -62,6 +62,7 @@ export interface ConversationsHost {
   me(): string;
   /** Журнал сообщений сессии — им владеет `messageLog.ts` (читает ещё окно чата). */
   messages(): SessionMsg[];
+  history?(key: string, recent: SessionMsg[]): SessionMsg[];
   /** Имя места для показа (уже с фолбэком на id). */
   nameOf(id: string): string;
   /** Места, с которыми вообще возможна дипломатия/переписка. */
@@ -106,6 +107,10 @@ export function initConversations(host: ConversationsHost): {
   /** Messages in a conversation: a group channel (coalition / session / global) collects
    *  everything addressed to it; a seat id = the 1:1 DM between you and them (either dir). */
   function convoMessages(key: string): SessionMsg[] {
+    const recent = recentMessages(key);
+    return host.history?.(key, recent) ?? recent;
+  }
+  function recentMessages(key: string): SessionMsg[] {
     const me = host.me();
     const sessionMessages = host.messages();
     if (GROUP_CHANNELS.has(key)) return sessionMessages.filter((m) => m.to === key);

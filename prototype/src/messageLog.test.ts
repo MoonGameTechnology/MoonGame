@@ -260,14 +260,14 @@ describe('REFM-214 — проводка в main.ts', () => {
     expect(NETS).toContain('takePing(ping, game.pingProvince(ping.target));');
     expect(MAIN).toContain('pingProvince: (target) => provinceForPing(target, MAP),');
     expect(NETS).toContain('dropPing(pingId);');
-    expect(NETS).toContain('takeChat(m);');
+    expect(NETS).toContain('takeChat(m, history)');
   });
 
   it('любая правка ленты перерисовывает и окно дипломатии, и плавающий чат', () => {
     // Снятая метка оставалась строкой в плавающем чате: снятие перерисовывало только
     // тред окна дипломатии, а добавление — оба.
     const repaint = /\nfunction repaintFeeds\(\): void \{([\s\S]*?)\n\}/.exec(MAIN)?.[1] ?? '';
-    expect(repaint).toContain('renderDiploFeed();');
+    expect(repaint).toContain('refreshThreadDiplo();');
     expect(repaint).toContain('chatWin?.refreshIfVisible();');
     expect(MAIN).toMatch(/\n {2}changed: repaintFeeds,\n/);
     expect(MAIN).toMatch(/\n {6}onFeedChanged: repaintFeeds,\n/);
