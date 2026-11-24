@@ -61,25 +61,33 @@ describe.each([false, true])('fleet detection follows the ship (moving=%s)', (mo
   it('hides a distant scout even when its nearest world is identified', () => {
     const s = scene(0, 0.4);
     expect(isVisibleTo(s, 'p1', { fleetId: 'enemy' }, data)).toBe(false);
-    expect(visibleState(s, 'p1', data).fleets.enemy).toBeUndefined();
+    const view = visibleState(s, 'p1', data);
+    expect(view.fleets.enemy).toBeUndefined();
+    expect(view.players.p2!.faction).toBe('');
     expect(radarSignatures(s, 'p1', data)).toEqual([]);
   });
   it('identifies close scouts on opposite sides of a province boundary', () => {
     const s = scene(0.49, 0.51);
     expect(fleetsSeenByPosition(s, 'p1', data).has('enemy')).toBe(true);
     expect(isVisibleTo(s, 'p1', { fleetId: 'enemy' }, data)).toBe(true);
-    expect(visibleState(s, 'p1', data).fleets.enemy).toBeDefined();
+    const view = visibleState(s, 'p1', data);
+    expect(view.fleets.enemy).toBeDefined();
+    expect(view.players.p2!.faction).toBe('x');
     expect(radarSignatures(s, 'p1', data)).toEqual([]);
   });
   it('shows only a signature in the outer radar ring even near an identified world', () => {
     const s = scene(0, 0.15);
-    expect(visibleState(s, 'p1', data).fleets.enemy).toBeUndefined();
+    const view = visibleState(s, 'p1', data);
+    expect(view.fleets.enemy).toBeUndefined();
+    expect(view.players.p2!.faction).toBe('');
     expect(radarSignatures(s, 'p1', data)).toHaveLength(1);
   });
   it('keeps an allied scout visible through its own shared sight mid-lane', () => {
     const s = scene(0, 0.7);
     s.diplomacy = { [pairKey('p1', 'p2')]: 'alliance' };
     expect(isVisibleTo(s, 'p1', { fleetId: 'enemy' }, data)).toBe(true);
-    expect(visibleState(s, 'p1', data).fleets.enemy).toBeDefined();
+    const view = visibleState(s, 'p1', data);
+    expect(view.fleets.enemy).toBeDefined();
+    expect(view.players.p2!.faction).toBe('x');
   });
 });

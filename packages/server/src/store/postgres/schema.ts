@@ -22,6 +22,7 @@ const SCHEMA_SQL = `
     );
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS clock jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS economy_observations jsonb;
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS session_factions jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS economy_activity jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS career jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS match_reward_progress jsonb;

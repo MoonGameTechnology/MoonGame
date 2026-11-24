@@ -44,6 +44,8 @@ import {
   diploTab,
   fmtStamp,
   initDiploWindow,
+  refreshSessionIdentities,
+  refreshOpenPlayerCard,
   openDiplo,
   openPlayerCard,
   openSeatCard,
@@ -77,7 +79,7 @@ import {
   rttEma,
   serverMatchId,
 } from './netSession';
-import { refreshSeatNicks, seatNick } from './seatNicks';
+import { refreshSeatNicks, seatNick, syncSeatNames } from './seatNicks';
 import {
   closeSeatPicker,
   connectToMatch,
@@ -714,8 +716,7 @@ initDiploWindow({
 // COAL-1: окно коалиций — кнопка полосы `#rail-coal`.
 initCoalitionWindow({ state: () => s, me: () => ME, names: () => NAME, ownerColor, playerOrder });
 
-/** Ники соседей по сетевой партии — из расклада мест сервера (`decisions/seatNicks.ts`).
- *  В состоянии мира их нет: там имя дома. Пришли новые — перерисовать дипломатию. */
+/** Refresh open session surfaces when the server publishes a new callsign. */
 function pullSeatNicks(force = false): void {
   if (!NET) return;
   const srv = resolveServer();
@@ -725,7 +726,8 @@ function pullSeatNicks(force = false): void {
     netMatchId(),
     srv.nick,
     () => {
-      if (diploOpen && diploTab === 'diplo') renderDiplo();
+      syncPlayerNames(s);
+      refreshSessionIdentities();
     },
     force,
   );
@@ -776,6 +778,9 @@ initNetSession({
     // (`netWelcome.ts`, правило 6): живая дельта везёт её событиями, а первый вход
     // сравнивал бы мир партии с миром хаба или прошлой схватки.
     const diploShift = plan.catchUp && s !== snap.state && diffNetDiplomacy(s, snap.state);
+    const cardSeat = document.getElementById('playercard')?.dataset.seat;
+    const viewer = snap.playerId ?? ME;
+    const contactChanged = cardSeat && s.players[viewer]?.knownFactions?.[cardSeat] !== snap.state.players[viewer]?.knownFactions?.[cardSeat];
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
     s = snap.state;
     if (changedMap) installMapGeometry(s);
@@ -791,6 +796,7 @@ initNetSession({
     // stance chips and offer affordances (✓ accept / ⏳ pending) paint fresh.
     if (diploShift && diploOpen && diploTab === 'diplo') renderDiplo();
     if (snap.playerId) ME = snap.playerId;
+    if (contactChanged) refreshOpenPlayerCard();
     // FOG-13: зрение этого снимка, а не прошлого. События дельты едут в журнал сразу
     // после снимка, раньше первого кадра (`onEvents`), а сервер пропустил их по
     // опознанным узлам ЭТОГО снимка: и новая карта, и мир, открывшийся обычной
@@ -1318,17 +1324,12 @@ initGroupOrders({
   selectFleets: setFleetSelection,
 });
 
-/** Как места НАЗЫВАЮТСЯ на экране. Единственная воронка показа: в состоянии имя места —
- *  это имя дома из данных (английское, одно на всех игроков), а перевод у каждого свой,
- *  поэтому локализация происходит здесь, при переносе в карту показа (AUD-14). Всё, что
- *  читает `NAME[id]`, получает уже готовый к показу текст; ник живого игрока проходит
- *  насквозь — `houseDisplayName` переводит только известное имя дома. */
+/** Localized scenario names in solo play, public callsigns in a network session. */
 const NAME: Record<string, string> = Object.fromEntries(
   SEAT_META.map((m) => [m.id, houseDisplayName(m.name)]),
 );
 function syncPlayerNames(state: GameState): void {
-  for (const [id, player] of Object.entries(state.players))
-    NAME[id] = houseDisplayName(player.name);
+  syncSeatNames(NAME, state, NET, ME, NET ? resolveServer()?.nick : undefined);
 }
 function setFleetSelection(ids: string[]) {
   // Что значит выделение (только своё, один или группа, чужой на осмотр) — `pickFleets`.

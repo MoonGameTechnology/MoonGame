@@ -12,7 +12,7 @@ const data: GameData = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
   units: { cruiser: { faction: 'x', stats: { attack: 4, defense: 4, speed: 6, hp: 20 } } },
-  factions: {},
+  factions: { crimson: { name: 'Crimson Hegemony', passives: {} } },
   buildings: {},
   events: {},
 });
@@ -40,6 +40,26 @@ function baseState(): GameState {
 }
 
 describe('visibilityModule (fog-of-war memory, variant B)', () => {
+  it('reveals a rival faction to its observer and remembers it after sight is lost and the match reloads', () => {
+    const kernel = createKernel([visibilityModule]);
+    const s = baseState();
+    s.players.p2!.name = 'Crimson Hegemony II';
+    s.players.p2!.faction = 'crimson';
+    s.players.p3 = player('p3');
+    s.planets.B!.owner = null;
+    const hidden = visibleState(s, 'p1', data);
+    expect(hidden.players.p2).toMatchObject({ name: 'p2', faction: '' });
+    s.planets.B!.owner = 'p2';
+    const step = kernel.advanceTo(s, ctx(100));
+    if (!step.ok) throw new Error(step.code);
+    const learned = step.state;
+    expect(learned.players.p1!.knownFactions).toEqual({ p2: 'crimson' });
+    learned.planets.B!.owner = null;
+    const restored: GameState = JSON.parse(JSON.stringify(learned));
+    expect(visibleState(restored, 'p1', data).players.p2!.faction).toBe('crimson');
+    expect(visibleState(restored, 'p3', data).players.p2!.faction).toBe('');
+    expect(visibleState(restored, 'p3', data).players.p1!.knownFactions).toBeUndefined();
+  });
   it('snapshots identified worlds into per-player memory', () => {
     const kernel = createKernel([visibilityModule]);
     const r = kernel.advanceTo(baseState(), ctx(HOUR));
@@ -80,7 +100,7 @@ describe('радиусы зрения режима (решение владел�
     version: '0.1.0',
     resources: ['metal'],
     units: { cruiser: { faction: 'x', stats: { attack: 4, defense: 4, speed: 6, hp: 20 } } },
-    factions: {},
+    factions: { crimson: { name: 'Crimson Hegemony', passives: {} } },
     buildings: {},
     events: {},
     modes: { run: { name: 'Run', sight }, plain: { name: 'Plain' } },
@@ -105,7 +125,7 @@ describe('радиусы зрения режима (решение владел�
       version: '0.1.0',
       resources: ['metal'],
       units: { cruiser: { faction: 'x', stats: { attack: 4, defense: 4, speed: 6, hp: 20 } } },
-      factions: {},
+      factions: { crimson: { name: 'Crimson Hegemony', passives: {} } },
       buildings: {},
       events: {},
       modes: { run: { name: 'Run', sight: { world: 0, byKind, fleet: 90, radarScale: 2.5 } } },
@@ -131,7 +151,7 @@ describe('fleet scouting (A3) — a traveling fleet commits passed nodes to memo
     version: '0.1.0',
     resources: ['metal'],
     units: { scout: { faction: 'x', stats: { attack: 1, defense: 1, speed: 10, hp: 8 } } },
-    factions: {},
+    factions: { crimson: { name: 'Crimson Hegemony', passives: {} } },
     buildings: {},
     events: {},
   });
@@ -214,7 +234,7 @@ describe('обследование: тип провинции раскрывае
     version: '0.1.0',
     resources: ['metal'],
     units: { scout: { faction: 'x', stats: { attack: 1, defense: 1, speed: 10, hp: 8 } } },
-    factions: {},
+    factions: { crimson: { name: 'Crimson Hegemony', passives: {} } },
     buildings: {},
     events: {},
   });

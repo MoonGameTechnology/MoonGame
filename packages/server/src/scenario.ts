@@ -100,7 +100,8 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '125'; // espionage 3.2.0: no free agents in new games.
+export const MODULE_MANIFEST_VERSION = '126'; // visibility 2.8.0: remember identified factions.
+// export const MODULE_MANIFEST_VERSION = '125'; // espionage 3.2.0: no free agents in new games.
 // export const MODULE_MANIFEST_VERSION = '122'; // SPM-2: порядок тот же; `spy-levels` 2.0.0 и
 // `espionage` 3.1.0 — опыт шпиона по четырём веткам (`Spy.lines`), ранг ветки задания меняет его
 // шанс, раскрытие, срок и цену. Партия на 121 копила один общий опыт, и реплей разошёлся бы.
@@ -615,6 +616,7 @@ export interface DevMatchOptions {
   initialEndedAt?: number;
   initialCareer?: MatchSnapshot['career'];
   initialMatchRewardProgress?: MatchSnapshot['matchRewardProgress'];
+  initialSessionFactions?: MatchSnapshot['sessionFactions'];
   initialEconomyActivity?: MatchSnapshot['economyActivity'];
   matchRewardPolicy?: import('./matchRewardPolicy').MatchRewardPolicy;
   careerAccounts?: Record<string, string>;
@@ -763,6 +765,7 @@ export function createDevMatch(data: GameData, options: DevMatchOptions = {}): M
     timeScale: options.timeScale,
     initialCareer: options.initialCareer,
     initialMatchRewardProgress: options.initialMatchRewardProgress,
+    initialSessionFactions: options.initialSessionFactions,
     initialEconomyActivity: options.initialEconomyActivity,
     matchRewardPolicy: options.matchRewardPolicy,
     initialCreatedAt: options.initialCreatedAt,

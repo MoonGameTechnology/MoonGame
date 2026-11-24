@@ -279,7 +279,7 @@ export function initConversations(host: ConversationsHost): {
         ? t('chat.head.session', { n: Object.keys(host.state().players).length })
         : isCoal
           ? t('chat.head.coalition', { n: coalitionMembers().length })
-          : `${host.seatBadge(convoOpen).icon} ${esc(host.nameOf(convoOpen))}`;
+          : `${host.seatBadge(convoOpen).icon} <button class="dp-nick btn-quiet" data-nickseat="${esc(convoOpen)}" title="${t('chat.open-card')}">${esc(host.nameOf(convoOpen))}</button>`;
     const pingBtn = isCoal ? `<button class="dp-ping" title="${t('chat.ping')}">📍</button>` : '';
     // The composer is networked (chat.send relay): dispatchChat routes it — NET sends
     // to the server (rendered from the echo), solo appends locally.

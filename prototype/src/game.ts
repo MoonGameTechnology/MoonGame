@@ -42,6 +42,7 @@ export {
   networkSeats,
   networkSeatPlan,
   networkStartsOf,
+  networkLayoutOf,
   newGame,
   PLAYABLE_FACTIONS,
 } from './matchSetup';

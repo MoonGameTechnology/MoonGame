@@ -10,7 +10,8 @@ import type {
 } from '../state/gameState';
 import { sensorEntry, sensorExit } from '../state/sensorEntry';
 import { crossingT, laneRoad, subPolyline } from '../state/roads';
-import { sightCircles } from '../state/visibility';
+import { fleetsSeenByPosition, seenAtNode, sightCircles } from '../state/visibility';
+import { isForkSite } from '../state/forkSite';
 import { fleetPositionAt, legT } from '../state/fleetPosition';
 import { fleetNodeAt } from '../state/fleetPosition';
 import { isMineFleet, isMissileFleet } from '../state/minefields';
@@ -57,11 +58,43 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
   const active = Object.keys(state.players).filter((id) => state.players[id]?.status === 'active');
   // During time.advanced, state.time is committed after handlers finish.
   // Sensors must observe the end of this span, where the ships actually are now.
-  const coverage = sensorCoverageOf({ ...state, time: h.ctx.now }, active, h.ctx.data);
+  const nowState = { ...state, time: h.ctx.now };
+  const eyes = new Map<PlayerId, SightCircle[]>();
+  const coverage = sensorCoverageOf(nowState, active, h.ctx.data, undefined, eyes);
+  const ships = peekValues(state.fleets).filter(f => !peek(state.players, f.owner)?.npc &&
+    !isMineFleet(f, h.ctx.data) && !isMissileFleet(f, h.ctx.data));
   const swarm = swarmFleetIds(state);
   for (const playerId of active) {
     const memory: FogMemory = fog[playerId] ?? (fog[playerId] = {});
     const identified = coverage.get(playerId)!.identify;
+    const viewer = state.players[playerId]!;
+    if (!viewer.npc && state.match.status !== 'ended') {
+      const remember = (owner: string | null) => {
+        if (!owner || owner === playerId) return;
+        const rival = state.players[owner];
+        if (rival && !rival.npc && rival.faction && viewer.knownFactions?.[owner] !== rival.faction)
+          (viewer.knownFactions ??= {})[owner] = rival.faction;
+      };
+      // Pre-contact saves can still prove a meeting through their own last-seen planets.
+      if (!viewer.knownFactions) {
+        viewer.knownFactions = {};
+        for (const [id, seen] of Object.entries(memory))
+          if (!isForkSite(state.planets[id]) && seen.owner &&
+              seen.at >= (state.players[seen.owner]?.claimedAt ?? 0) && seen.at >= (viewer.claimedAt ?? 0)) remember(seen.owner);
+      }
+      for (const id of identified) {
+        const world = state.planets[id];
+        if (world && !isForkSite(world)) remember(world.owner);
+      }
+      const unseen = ships.filter(f => f.owner !== playerId &&
+        viewer.knownFactions?.[f.owner] !== peek(state.players, f.owner)?.faction);
+      if (unseen.length) {
+        const seen = fleetsSeenByPosition(nowState, playerId, h.ctx.data, eyes.get(playerId), unseen);
+        for (const f of unseen) {
+          if (seen.has(f.id) || seenAtNode(nowState, playerId, f, identified, h.ctx.data)) remember(f.owner);
+        }
+      }
+    }
     const contacts = observedSwarm(state, playerId, identified, h.ctx.now, swarm);
     if (Object.keys(contacts).length) {
       const intel = (state.swarmIntel ??= {});
@@ -199,7 +232,8 @@ export const visibilityModule: GameModule = {
   // 2.6.0 — круг висящего патруля — радар (SHU-6.18): опознаёт ближнюю долю, и миры под
   // дальним кольцом память больше не пишет. 2.7.0 — память тумана снимается в миг потери из
   // виду, а `surveyed.at` — миг пересечения границы, а не конец отрезка: нарезка не меняет итог.
-  version: '2.7.0',
+  // 2.8.0 — persist positively identified factions in each seat's private intelligence.
+  version: '2.8.0',
   setup(api) {
     // Continuous time advances refresh memory; captures and arrivals refresh it
     // immediately so a just-scouted world is remembered at once.
@@ -272,6 +306,13 @@ export const visibilityModule: GameModule = {
     api.on('time.advanced', (event, h) => {
       pinSight(h);
       refreshMemory(h, (event.payload as { from: number }).from);
+    });
+    api.on('seat.claimed', (event, h) => {
+      const { playerId } = event.payload as { playerId: string };
+      for (const [id, player] of Object.entries(h.state.players)) {
+        if (id === playerId) player.knownFactions = {};
+        else if (player.knownFactions) delete player.knownFactions[playerId];
+      }
     });
     api.on('planet.captured', (_event, h) => refreshMemory(h));
     api.on('fleet.arrived', (_event, h) => refreshMemory(h));

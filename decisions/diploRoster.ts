@@ -8,8 +8,7 @@ export interface DiploSortOrder {
 }
 export interface DiploParticipant {
   id: string;
-  house: string;
-  nick?: string;
+  name: string;
   kind: 'human' | 'ai';
   worlds: number;
   /** Your own seat has no diplomatic stance towards itself. */
@@ -21,11 +20,6 @@ export interface DiploRosterOptions {
   stances: ReadonlySet<DiplomaticStance>;
   kinds: ReadonlySet<'human' | 'ai'>;
   locale: string;
-}
-
-/** Sort/search by precisely the name the roster displays, never a bot's stale nickname. */
-export function diploDisplayName(row: DiploParticipant): string {
-  return (row.kind === 'human' && row.nick) || row.house;
 }
 
 /** A second press reverses the order; a new column starts in its useful direction. */
@@ -52,13 +46,13 @@ export function selectDiploRoster(
   const terms = fold(options.query.trim()).split(/\s+/).filter(Boolean);
   const compare = new Intl.Collator(options.locale, { numeric: true, sensitivity: 'base' }).compare;
   const byName = (a: DiploParticipant, b: DiploParticipant): number =>
-    compare(diploDisplayName(a), diploDisplayName(b));
+    compare(a.name, b.name);
   const direction = options.sort.direction === 'asc' ? 1 : -1;
   return participants
     .filter((row) => {
       if (options.stances.size && (!row.stance || !options.stances.has(row.stance))) return false;
       if (options.kinds.size && !options.kinds.has(row.kind)) return false;
-      const text = fold(`${diploDisplayName(row)} ${row.house}`);
+      const text = fold(row.name);
       return terms.every((term) => text.includes(term));
     })
     .sort((a, b) => {
