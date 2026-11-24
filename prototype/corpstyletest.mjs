@@ -162,7 +162,28 @@ try {
       assert.equal(standard.length, buildingCount);
 
       // Shop: all five tabs fit, the head buys Imperial Gothic in two taps and applies it.
-      await page.evaluate(() => document.getElementById('hub-shop').click());
+      await page.click('[data-hub="more"]');
+      await page.click('#hub-shop');
+      if (phone) {
+        await page.click('#hp-shop [data-sh-tab="modules"]');
+        await page.locator('#hp-shop .sh-card .sh-art small').first().waitFor();
+        const layout = await page.locator('#hp-shop').evaluate(panel => {
+          const bounds = panel.getBoundingClientRect();
+          const clipped = [...panel.querySelectorAll('.sh-card')].filter(card => {
+            const box = card.getBoundingClientRect();
+            return [...card.children].some(child => {
+              const part = child.getBoundingClientRect();
+              return part.left < box.left - 1 || part.right > box.right + 1;
+            });
+          });
+          return {
+            left: bounds.left, right: bounds.right, overflow: panel.scrollWidth - panel.clientWidth,
+            clippedCards: clipped.map(card => card.dataset.shPick),
+          };
+        });
+        assert.deepEqual(layout, { left: 0, right: width, overflow: 0, clippedCards: [] },
+          'both shop columns and their contents fit the full phone width');
+      }
       await page.click('#hp-shop [data-sh-tab="styles"]');
       const clipped = await page.$$eval('#hp-shop :is(.sh-tabs,.sh-tab)', (els) =>
         els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
