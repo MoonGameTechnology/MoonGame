@@ -113,6 +113,34 @@ describe('player reporting', () => {
       await app.close();
     }
   });
+  it('bounds traffic before identification and preserves a separate read budget for the reporter', async () => {
+    const app = Fastify();
+    const identify = vi.fn(async () => ({ accountId: 'a', login: 'Alpha' }));
+    registerPlayerReports(app, {
+      identify,
+      seats: { seatedNicks: async () => [] },
+      users: { findUser: async () => null },
+      room: () => null,
+      intake: async () => ({ status: 200, data: { reports: [] } }),
+    });
+    try {
+      const write = () => app.inject({ method: 'POST', url: '/matches/m/reports', payload: {} });
+      for (let i = 0; i < 30; i++) expect((await write()).statusCode).toBe(400);
+      expect((await write()).statusCode).toBe(429);
+      expect((await app.inject('/me/reports')).statusCode).toBe(200);
+      for (let i = 32; i < 120; i++) await write();
+      expect(identify).toHaveBeenCalledTimes(120);
+      const blocked = await app.inject('/me/reports');
+      expect(blocked.statusCode).toBe(429);
+      expect(blocked.headers['retry-after']).toBe('60');
+      expect(identify).toHaveBeenCalledTimes(120);
+      expect(
+        (await app.inject({ url: '/me/reports', remoteAddress: '192.0.2.1' })).statusCode,
+      ).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
   it('only mutes the target and expires by wall clock', async () => {
     const chat = new MemoryMatchChat(),
       m: ChatEntry = {

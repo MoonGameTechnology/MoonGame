@@ -54,19 +54,20 @@ describe('speedupOffer (TEC-3.2)', () => {
     expect(speedupOffer(world(), 'p1', 5 / 60, ctx(24 * HOUR), true)).toEqual({ kind: 'finish' });
   });
 
-  it('a step of one hour priced by the core', () => {
-    // A day in: budget 12 h. One hour at +10%: 10 × 1.05 → 11 ◆.
-    expect(speedupOffer(world(), 'p1', 6, ctx(24 * HOUR), true)).toEqual({
-      kind: 'buy',
-      hours: 1,
-      price: 11,
-      leftHours: 12,
-    });
+  it.each([1, 2, 24])('offers twelve real hours at room speed ×%i', (rate) => {
+    const offer = speedupOffer(world(), 'p1', 20 * rate, ctx(30 * rate * HOUR), true, rate);
+    expect(offer).toMatchObject({ kind: 'buy', hours: 12 * rate, realHours: 12, finish: false, leftHours: 15 });
   });
 
-  it('never sells the free tail: the step stops where the free minutes begin', () => {
-    const offer = speedupOffer(world(), 'p1', 0.5, ctx(24 * HOUR), true);
-    expect(offer).toMatchObject({ kind: 'buy', hours: 25 / 60 });
+  it('combines room-clock speed with the independently pinned kernel duration scale', () => {
+    const offer = speedupOffer(world(), 'p1', 80, { ...ctx(80 * HOUR), config: { timeScale: 2 } }, true, 3);
+    expect(offer).toMatchObject({ hours: 72, realHours: 12 });
+  });
+
+  it('finishes the remaining real time and prices only the part before the free tail', () => {
+    const offer = speedupOffer(world(), 'p1', 0.5, ctx(24 * HOUR), true, 2);
+    expect(offer).toMatchObject({ kind: 'buy', hours: 0.5 - 5 / 60, realHours: 0.25, price: 5, finish: true });
+    expect(speedupOffer(world(), 'p1', 5.1 / 60, ctx(24 * HOUR), true)).toMatchObject({ kind: 'buy', finish: true });
   });
 
   it('the step is capped by the budget and floored to a minute', () => {

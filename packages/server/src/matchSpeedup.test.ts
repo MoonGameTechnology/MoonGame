@@ -93,7 +93,7 @@ async function fixture(
     });
   const cards = async (materialId: string) =>
     (await store.read('acc')).materials.filter((l) => l.materialId === materialId).reduce((n, l) => n + l.quantity, 0);
-  return { room, seq, at, order, post, balance, giveCards, cards };
+  return { room, seq, at, order, post, balance, giveCards, cards, advance: (ms: number) => { wall += ms; } };
 }
 
 const speed = (seq: number, hours: number, requestId = 'r1') => ({ requestId, kind: 'construction', seq, hours });
@@ -108,6 +108,42 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     expect(await f.balance()).toBe(478);
     expect(f.order().at).toBe(f.at - 2 * HOUR);
     expect(f.room.state.players.green!.speedup).toMatchObject({ usedHours: 2, dayHours: 2 });
+  });
+
+  it('finishes a short order in one tap, charging only the live paid portion and replaying the receipt', async () => {
+    let loseFinish = true;
+    const f = await fixture({ submit: (real) => async (seat, action) => {
+      const result = await real(seat, action);
+      if (action.type === 'queue.finish' && loseFinish) { loseFinish = false; return { ok: false, code: 'E_INTERNAL' }; }
+      return result;
+    } });
+    const now = f.room.liveContext().now;
+    const hours = (f.at - now) / HOUR;
+    const request = { ...speed(f.seq, hours), maxPrice: 999, finish: true };
+    f.advance((hours - 1) * HOUR); // one hour remains, including five free minutes
+    expect((await f.post(request)).statusCode).toBe(503);
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10 });
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10 });
+    expect(await f.balance()).toBe(490);
+    expect(f.room.state.players.green!.speedup!.usedHours).toBeCloseTo(55 / 60);
+    expect(f.order()?.at ?? 0).toBeLessThanOrEqual(f.room.liveContext().now);
+  });
+
+  it('finishes for zero if the order has entered the free window in transit', async () => {
+    const f = await fixture();
+    f.advance(f.at - f.room.liveContext().now - 60_000);
+    const request = { ...speed(f.seq, 1), maxPrice: 10, finish: true };
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 0 });
+    expect(await f.balance()).toBe(500);
+    expect(f.order()?.at ?? 0).toBeLessThanOrEqual(f.room.liveContext().now);
+  });
+
+  it('refuses a price above the displayed amount or a finish beyond the approved duration', async () => {
+    const f = await fixture();
+    expect((await f.post({ ...speed(f.seq, 2), maxPrice: 21 })).json()).toEqual({ error: 'E_PRICE_CHANGED' });
+    expect((await f.post({ ...speed(f.seq, 1), maxPrice: 500, finish: true })).json()).toEqual({ error: 'E_PRICE_CHANGED' });
+    expect(await f.balance()).toBe(500);
+    expect(f.order().at).toBe(f.at);
   });
 
   it('a retry of the same request replays the answer without a second debit', async () => {
@@ -267,9 +303,9 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
     const f = await fixture();
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(buy('metal', 1), 'Pilot', 'm1', 'resources');
-    // 1 ЭЧ of metal = 22 / 0.65 = 33.8 → 33; the first hour of the day costs 11 ◆.
+    // 1 ЭЧ of metal = 22 / 0.54 = 40.7 → 40; the first hour of the day costs 11 ◆.
     expect([res.statusCode, res.json()]).toEqual([200, { ok: true, sovereigns: 11 }]);
-    expect(f.room.state.players.green!.resources.metal).toBe(metal + 33);
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 40);
     expect(await f.balance()).toBe(489);
     // The next speed-up hour is the second one of the day.
     expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 12 });
@@ -329,8 +365,8 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(useCard('card_resources_4h', { resource: 'metal' }), 'Pilot', 'm1', 'card');
     expect(res.json()).toEqual({ ok: true, sovereigns: 0, card: 'card_resources_4h' });
-    // 4 ЭЧ of metal = 4 × 22 / 0.65 = 135.4 → 135.
-    expect(f.room.state.players.green!.resources.metal).toBe(metal + 135);
+    // 4 ЭЧ of metal = 4 × 22 / 0.54 = 162.9 → 162.
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 162);
   });
 
   it('not a card, or the wrong body for the card — 400', async () => {

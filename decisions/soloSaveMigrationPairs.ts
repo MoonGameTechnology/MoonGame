@@ -534,6 +534,13 @@ export const CARDS_SOLO_MIGRATION = after(FACTION_CONTACT_SOLO_MIGRATION, { toRu
 
 export const BUILD_QUEUE_SOLO_MIGRATION = after(CARDS_SOLO_MIGRATION, { toRules: '189adf09fc2dd1' });
 
+/** Data 0.1.95 (TEC-1.1, owner 2026-11-24): energy weighs 0.16 in the value of time, metal 0.54 —
+ *  energy bought for ◆ no longer beats the session market's floor. Prices only: a saved world
+ *  plays on unchanged until its next purchase for ◆ or a resource card. */
+export const ENERGY_WEIGHT_SOLO_MIGRATION = after(BUILD_QUEUE_SOLO_MIGRATION, {
+  toRules: '0e50c65aaec581', toData: '0.1.95', toDataHash: '0adc74c8372392',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -592,4 +599,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FACTION_CONTACT_SOLO_MIGRATION,
   CARDS_SOLO_MIGRATION,
   BUILD_QUEUE_SOLO_MIGRATION,
+  ENERGY_WEIGHT_SOLO_MIGRATION,
 ];
