@@ -335,6 +335,29 @@ describe('session chat relay', () => {
     expect(g.ofType('error').some((m) => m.code === 'E_CHAT_TEXT')).toBe(true);
   });
 
+  it('shares the minute budget across all chat channels and peers of the same seat', async () => {
+    let wall = 0;
+    const room = makeRoom({ now: () => wall });
+    const first = new Peer(), second = new Peer(), blue = new Peer();
+    room.addPeer('green', first);
+    room.addPeer('green', second);
+    room.addPeer('blue', blue);
+    const channels = ['session', 'dm', 'coalition'] as const;
+    for (let i = 0; i < 20; i++) {
+      const channel = channels[i % channels.length]!;
+      await room.receive('green', i % 2 ? first : second, say(channel, String(i), channel === 'dm' ? 'blue' : undefined));
+      wall += 2_000;
+    }
+    expect(first.chatTexts()).toHaveLength(20);
+    await room.receive('green', second, say('dm', 'later', 'blue'));
+    expect(second.ofType('error').at(-1)?.code).toBe('E_CHAT_RATE');
+    await room.receive('blue', blue, say('session', 'answer'));
+    expect(blue.chatTexts()).toContain('answer');
+    wall = 60_000;
+    await room.receive('green', first, say('session', 'next'));
+    expect(second.chatTexts()).toContain('next');
+  });
+
   it('rate-limits a flood on the WALL clock (keeps working in a frozen lobby)', async () => {
     const room = makeRoom(); // now() is frozen at 0 — like a lobby-frozen match clock
     const g = new Peer();

@@ -31,6 +31,18 @@ export function toast(msg: string, at?: string): void {
   }, TOAST_LIFE_MS);
 }
 
+/** Payment results stay above the production/research window across content refreshes. */
+export function queueNotice(msg: string): void {
+  if (!document.querySelector('#constructor.show, #tech.show')) return toast(msg);
+  document.getElementById('queue-notice')?.remove();
+  const el = document.createElement('div');
+  el.id = 'queue-notice';
+  el.setAttribute('role', 'status');
+  document.body.appendChild(el);
+  el.textContent = msg;
+  window.setTimeout(() => el.remove(), TOAST_LIFE_MS);
+}
+
 /** Подсказка взведённого прицела («выберите точку патруля…»). Она нужна, пока игрок
  *  целится, и ни секундой дольше, поэтому живёт не по часам, а до `dropAimHint`; в журнал
  *  событий не пишется: это не событие матча. Новая подсказка сменяет прежнюю. */

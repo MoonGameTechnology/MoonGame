@@ -792,7 +792,7 @@ export class MatchRoom {
     this.lastVisible.set(playerId, view.base);
     this.send(peer, {
       type: 'welcome', chatHistory: true,
-      ...(this.rulesCatalog ? { ruleset: this.rulesCatalog } : {}),
+      ...(this.rulesCatalog ? { ruleset: { ...this.rulesCatalog, clockScale: this.clockAnchored ? this.clockScale : 1 } } : {}),
       matchId: this.id,
       playerId,
       seq: this.wireSeqOf(playerId),
