@@ -35,7 +35,7 @@ function native() {
 }
 export function translateButton(text: string): string {
   if (!native() && !host.Translator) return '';
-  return ` <button type="button" class="chat-translate" data-translate="${esc(text)}">${t('translate.act')}</button>`;
+  return ` <button type="button" class="chat-translate btn-quiet" data-translate="${esc(text)}">${t('translate.act')}</button>`;
 }
 async function detect(text: string, cap: Cap | undefined) {
   if (cap?.nativePromise)
@@ -80,10 +80,10 @@ export function openTranslation(original: string): void {
   dialog.className = 'report-dialog';
   const names = new Intl.DisplayNames([target], { type: 'language' });
   const option = (id: string) => new Option(names.of(id) ?? id, id);
-  dialog.innerHTML = `<header><h2>${t('translate.title')}</h2><button type="button" class="btn-x" data-close aria-label="${t('card.close')}">×</button></header>
+  dialog.innerHTML = `<header><h2>${t('translate.title')}</h2><button type="button" class="btn-x btn-cut" data-close aria-label="${t('card.close')}">×</button></header>
     <blockquote></blockquote><label>${t('translate.source')}<select><option value="">${t('translate.choose')}</option></select></label>
     ${cap ? `<label><input type="checkbox"> ${t('translate.mobile')}</label>` : ''}
-    <button type="button" data-run>${t(cap ? 'translate.google' : 'translate.act')}</button><p role="status"></p><p data-credit></p>`;
+    <button type="button" class="btn-main btn-cut" data-run>${t(cap ? 'translate.google' : 'translate.act')}</button><p role="status"></p><p data-credit></p>`;
   const select = dialog.querySelector('select')!,
     go = dialog.querySelector<HTMLButtonElement>('[data-run]')!,
     out = dialog.querySelector<HTMLElement>('[role=status]')!;
