@@ -214,15 +214,17 @@ describe('верфь — что игроку разрешено строить (
 
 describe('верфь — черновик заказа', () => {
   it('чужой для вкладки корпус подменяется своим, а обвес сбрасывается', () => {
-    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'] }), YARD_SQUAD_HULLS);
+    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'], count: 4 }), YARD_SQUAD_HULLS);
     expect(YARD_SQUAD_HULLS).toContain(d.hull);
     expect(d.modules).toEqual([]);
+    expect(d.count).toBe(1);
   });
 
   it('свой корпус и его обвес переживают нормализацию', () => {
-    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'] }), YARD_HULLS);
+    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'], count: 4 }), YARD_HULLS);
     expect(d.hull).toBe('cruiser');
     expect(d.modules).toEqual(['ion_engine']);
+    expect(d.count).toBe(4);
   });
 
   it('мир заказа проставляется сам — первый свой строительный', () => {

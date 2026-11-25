@@ -143,6 +143,17 @@
     "scoreValue": 4,
     "shuttleBay": 6
   },
+  "missile_silos": {
+    "name": "Missile Silos",
+    "cost": {
+      "metal": 240,
+      "credits": 140,
+      "microelectronics": 30
+    },
+    "buildTimeHours": 6,
+    "hp": 30,
+    "scoreValue": 4
+  },
   "radar": {
     "name": "Radar Array",
     "cost": {

@@ -69,11 +69,14 @@ window.__missileTest = {
   stockPort: (id) => {
     s = structuredClone(s);
     s.planets[id].hangar = [];
+    s.planets[id].buildings = s.planets[id].buildings.filter(b => b.type !== 'missile_silos');
     s.players[ME].resources = { credits: 20000, metal: 20000, microelectronics: 2000, energy: 2000, food: 2000 };
-    s.players[ME].technologies = { completed: ['spaceport_infrastructure', 'guidance_arrays', 'shard_payloads', 'nuclear_payloads'] };
+    s.players[ME].technologies = { completed: ['spaceport_infrastructure', 'missile_infrastructure', 'guidance_arrays', 'shard_payloads', 'nuclear_payloads'] };
   },
   openPort: (id) => shipyard.open('squads', id),
-  stock: (id) => (s.planets[id].hangar ?? []).flatMap((sq) => sq.units.map((u) => u.unit)),
+  openTree: () => techTree.open(),
+  stock: ({ id, hull }) => (s.planets[id].hangar ?? []).flatMap(sq => sq.units)
+    .reduce((n, u) => n + (u.unit === hull ? u.count : 0), 0),
   hits: () => {
     const r = canvas.getBoundingClientRect();
     return __hangarHits().map((h) => ({ x: r.left + h.x, y: r.top + h.y, ids: h.squadronIds }));
@@ -176,24 +179,43 @@ try {
       assert.ok(hp === null || hp.some((v) => v !== null), 'цель получила урон или погибла');
       await shot('4-popadanie');
 
-      // Real player entry point: select, order and deliver each hull from the spaceport catalog.
+      await t('openTree');
+      await press(page.locator('#tech [data-ttab="missile"]'));
+      const rows = page.locator('#tech .tt-row');
+      assert.equal(await rows.count(), 6);
+      assert.equal(await rows.locator('[data-tech]').count(), 8);
+      assert.ok(await rows.first().locator('[data-tech="missile_infrastructure"]').count());
+      await shot('5-derevo');
+      await press(rows.last().locator('[data-tech="orbital_resonance"]'));
+      assert.ok(await page.locator('#tech [data-tech-modal="orbital_resonance"]').isVisible());
+      await press(page.locator('#tech .tt-mx'));
+      await press(page.locator('#tech .tw-close'));
+
+      // Order a silo on the selected world from a locked missile's building link.
       await t('stockPort', ids.home);
-      for (const [hull, ships, buildings] of [
-        ['cruise_missile', '100', '100'],
-        ['shard_missile', '75', '75'],
-        ['nuclear_missile', '110', '330'],
-      ]) {
+      await t('openPort', ids.home);
+      const button = (hull) => page.locator(`#constructor [data-missile-order="${hull}"]`);
+      const types = ['cruise_missile', 'shard_missile', 'nuclear_missile'];
+      for (const hull of types) assert.ok(await button(hull).isDisabled(), hull);
+      await press(page.locator('#constructor [data-pw-building="missile_silos"]').first());
+      await press(page.locator('#constructor [data-bw-go="missile_silos"]'));
+      await t('openPort', ids.home);
+      assert.ok(await button(types[0]).isDisabled(), 'the silo under construction is insufficient');
+      assert.ok(await t('run', 25));
+      for (const hull of types) {
         await t('openPort', ids.home);
-        const tile = page.locator(`#constructor [data-cnhull="${hull}"]`);
-        assert.equal(await tile.locator('xpath=ancestor::article//img').count(), 1);
-        await press(tile);
-        const stats = page.locator('#constructor .pw-fit-stats');
-        await press(stats.locator('summary'));
-        assert.deepEqual(await stats.locator('.udmg-c b').allTextContents(), [ships, buildings, '—', '—', '—']);
-        await press(stats.locator('summary'));
-        await press(page.locator('#constructor [data-cnbuild]'));
-        assert.ok(await t('run', 25), 'production clock advanced');
-        assert.ok((await t('stock', ids.home)).includes(hull), `delivered ${hull} to the hangar`);
+        const card = button(hull).locator('xpath=ancestor::article');
+        assert.equal(await card.locator('img').count(), 1);
+        const count = hull === 'shard_missile' ? 2 : 1;
+        if (count > 1) await press(card.locator('[data-missile-step="+"]'));
+        if (shots && count > 1) {
+          await button(hull).scrollIntoViewIfNeeded();
+          await shot('6-proizvodstvo');
+        }
+        await press(button(hull));
+        assert.equal(await page.locator('#constructor.pw-fitting-open').count(), 0);
+        assert.ok(await t('run', 25));
+        assert.equal(await t('stock', { id: ids.home, hull }), count, hull);
       }
     });
     console.log(`Missile launch ${tag} passed.`);
