@@ -27,6 +27,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   hasTimeValue,
+  hoursToMs,
   resourceForHours,
   speedupLeftHours,
   speedupPrice,
@@ -35,6 +36,7 @@ import {
   type GameState,
   type QueueRef,
 } from '@void/shared-core';
+import { MAX_QUEUE_SPEEDUP_HOURS } from '@void/protocol';
 import type { Identity } from './matchApi';
 import { metaEconomyFingerprint } from './metaEconomy';
 import type { MatchQuote, MatchReplay, MatchSovereignLedger } from './matchSovereigns';
@@ -71,6 +73,8 @@ interface SpeedupOrder {
   requestId: string;
   ref: QueueRef;
   hours: number;
+  maxPrice?: number;
+  finish?: true;
 }
 
 /** One order from the budget K, paid in ◆ — a speed-up or a resource purchase (TEC-4) — or
@@ -80,6 +84,8 @@ interface PaidOrder {
   hours: number;
   type: 'queue.speedup' | 'resources.buy' | 'card.speedup' | 'card.resources';
   card?: string;
+  maxPrice?: number;
+  finishRef?: QueueRef;
   /** The order's own fields: the ledger fingerprints them with the seat and the hours, and
    *  the core action carries them with the hours and the price. */
   terms: Record<string, unknown>;
@@ -94,28 +100,37 @@ interface Answer {
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 /** Well past any real queue; the core refuses more than the queue has left anyway. */
-const MAX_HOURS = 1000;
+const MAX_HOURS = MAX_QUEUE_SPEEDUP_HOURS;
 /** The room's answers that leave unknown whether the order was applied. */
 const UNKNOWN = new Set(['E_UNAVAILABLE', 'E_INTERNAL']);
 
 const id = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
 
 /** The body is the order and nothing else: `{ requestId, kind, seq | technology, hours }`. */
-export function readSpeedupOrder(body: unknown): SpeedupOrder | null {
+export function readSpeedupOrder(body: unknown, paid = true): SpeedupOrder | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   const { requestId, kind, hours } = b;
   if (!id(requestId)) return null;
   if (typeof hours !== 'number' || !Number.isFinite(hours) || hours <= 0 || hours > MAX_HOURS)
     return null;
-  const keys = Object.keys(b).sort().join(',');
+  const options: Pick<SpeedupOrder, 'maxPrice' | 'finish'> = {};
+  if (paid && 'maxPrice' in b) {
+    if (typeof b.maxPrice !== 'number' || !Number.isSafeInteger(b.maxPrice) || b.maxPrice < 0) return null;
+    options.maxPrice = b.maxPrice;
+    if ('finish' in b) {
+      if (b.finish !== true) return null;
+      options.finish = true;
+    }
+  }
+  const keys = Object.keys(b).filter((k) => !Object.hasOwn(options, k)).sort().join(',');
   if (kind === 'construction' && keys === 'hours,kind,requestId,seq') {
     const seq = b.seq;
     if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) return null;
-    return { requestId, ref: { kind, seq }, hours };
+    return { requestId, ref: { kind, seq }, hours, ...options };
   }
   if (kind === 'research' && keys === 'hours,kind,requestId,technology' && id(b.technology))
-    return { requestId, ref: { kind, technology: b.technology }, hours };
+    return { requestId, ref: { kind, technology: b.technology }, hours, ...options };
   return null;
 }
 
@@ -131,11 +146,20 @@ export function readResourceOrder(body: unknown): { requestId: string; resource:
   return { requestId, resource, hours };
 }
 
+/** Deadline of the seat's order. Older saves may still carry the original single research slot. */
+function deadline(state: GameState, seat: string, ref: QueueRef): number | undefined {
+  if (ref.kind === 'construction') return state.scheduled.find((e) => e.seq === ref.seq &&
+    e.type === 'construction.complete' && (e.payload as { playerId?: string } | null)?.playerId === seat)?.at;
+  const active = state.players[seat]?.technologies?.active;
+  const slots = Array.isArray(active) ? active : active ? [active] : [];
+  return slots.find((s) => s.technology === ref.technology)?.completesAt;
+}
+
 /** The price of a fresh order, or why the room would refuse it before any ◆ move. The
  *  core checks all of this again; checking here keeps doomed orders off the ledger. */
 function quote(state: GameState, seat: string, order: PaidOrder, ctx: Context): MatchQuote {
   const def = ctx.data.timeValue;
-  const hours = order.hours;
+  let hours = order.hours;
   if (state.match.status === 'ended') return { ok: false, code: 'E_MATCH_ENDED' };
   if (!hasTimeValue(def)) return { ok: false, code: 'E_NOT_AVAILABLE' };
   if (order.type === 'resources.buy') {
@@ -144,9 +168,18 @@ function quote(state: GameState, seat: string, order: PaidOrder, ctx: Context): 
       return { ok: false, code: 'E_BAD_REQUEST' };
   }
   if (state.match.goldActions === false) return { ok: false, code: 'E_GOLD_OFF' };
+  if (order.finishRef) {
+    const at = deadline(state, seat, order.finishRef);
+    const remaining = at === undefined ? 0 : (at - Math.max(ctx.now, state.time)) / hoursToMs(ctx, 1);
+    if (!(remaining > 0)) return { ok: false, code: 'E_NOT_ACTIVE' };
+    hours = Math.max(0, remaining - def.freeFinishMinutes / 60);
+    if (hours > order.hours + 1e-9) return { ok: false, code: 'E_PRICE_CHANGED' };
+  }
   if (hours > speedupLeftHours(state, seat, def, ctx) + 1e-9)
     return { ok: false, code: 'E_SPEEDUP_BUDGET' };
-  return { ok: true, amount: speedupPrice(state, seat, hours, def, ctx) };
+  const amount = speedupPrice(state, seat, hours, def, ctx);
+  if (order.maxPrice !== undefined && amount > order.maxPrice) return { ok: false, code: 'E_PRICE_CHANGED' };
+  return order.finishRef ? { ok: true, amount, paidHours: hours } : { ok: true, amount };
 }
 
 const refuse = (status: number, code: string): Answer => ({ status, body: { error: code } });
@@ -189,34 +222,43 @@ async function pay(
   const request = {
     matchId,
     requestId: order.requestId,
-    order: { seat, ...order.terms, hours: order.hours, ...(order.card ? { card: order.card } : {}) },
+    order: { seat, ...order.terms, hours: order.hours, ...(order.card ? { card: order.card } : {}),
+      ...(order.maxPrice !== undefined ? { maxPrice: order.maxPrice } : {}), ...(order.finishRef ? { finish: true } : {}) },
   };
   const settled = await deps.ledger.replay(who.accountId, request);
   if (settled) return answerOf(settled);
   const room = deps.rooms.get(matchId) ?? (await deps.rooms.resolve?.(matchId));
   if (!room) return refuse(404, 'E_NO_MATCH');
   try {
-    const ctx = room.liveContext();
     const spent = order.card
       ? await deps.ledger.spendCard(who.accountId, {
           ...request,
           cardId: order.card,
-          check: () => cardCheck(room.state, seat, order, ctx),
+          check: () => cardCheck(room.state, seat, order, room.liveContext()),
         })
       : await deps.ledger.spend(who.accountId, {
           ...request,
-          quote: () => quote(room.state, seat, order, ctx),
+          quote: () => quote(room.state, seat, order, room.liveContext()),
         });
     if (!spent.ok) return refuse(spent.code === 'E_BAD_REQUEST' ? 400 : 409, spent.code);
-    const verdict = await room.submitServerAction(seat, {
-      id: `${order.prefix}:${metaEconomyFingerprint([who.accountId, matchId, order.requestId]).slice(0, 32)}`,
-      type: order.type,
-      playerId: seat,
-      payload: { ...order.terms, hours: order.hours, ...(order.card ? {} : { price: spent.amount }) },
-      issuedAt: ctx.now,
+    const hash = metaEconomyFingerprint([who.accountId, matchId, order.requestId]).slice(0, 32);
+    const hours = spent.paidHours ?? order.hours;
+    const finish = () => room.submitServerAction(seat, {
+      id: `finish:${hash}`, type: 'queue.finish', playerId: seat, payload: order.terms, issuedAt: room.liveContext().now,
+    });
+    const verdict = hours === 0 ? await finish() : await room.submitServerAction(seat, {
+      id: `${order.prefix}:${hash}`, type: order.type, playerId: seat,
+      payload: { ...order.terms, hours, ...(order.card ? {} : { price: spent.amount }) },
+      issuedAt: room.liveContext().now,
     });
     const code = verdict.ok ? undefined : (verdict.code ?? 'E_INTERNAL');
     if (code !== undefined && UNKNOWN.has(code)) return refuse(503, 'E_UNAVAILABLE');
+    if (verdict.ok && order.finishRef && hours > 0) {
+      // Both actions are receipted. A lost free-finish reply can be retried without a second debit.
+      // If the order is already gone or was extended out of the free window, the paid part still stands.
+      const tail = await finish();
+      if (!tail.ok && (UNKNOWN.has(tail.code ?? 'E_INTERNAL') || tail.code === 'E_RATE_LIMIT')) return refuse(503, 'E_UNAVAILABLE');
+    }
     const outcome = await deps.ledger.settle(
       who.accountId,
       matchId,
@@ -266,7 +308,8 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
   };
   route('speedup', (body) => {
     const o = readSpeedupOrder(body);
-    return o && { requestId: o.requestId, hours: o.hours, type: 'queue.speedup', terms: { ...o.ref }, prefix: 'speedup' };
+    return o && { requestId: o.requestId, hours: o.hours, type: 'queue.speedup', terms: { ...o.ref }, prefix: 'speedup',
+      ...(o.maxPrice !== undefined ? { maxPrice: o.maxPrice } : {}), ...(o.finish ? { finishRef: o.ref } : {}) };
   });
   route('resources', (body) => {
     const o = readResourceOrder(body);
@@ -281,7 +324,7 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
       const def = id(cardId) ? card(cardId) : null;
       if (!def || typeof cardId !== 'string') return null;
       if (def.kind === 'speedup') {
-        const o = readSpeedupOrder({ ...rest, hours: def.hours });
+        const o = readSpeedupOrder({ ...rest, hours: def.hours }, false);
         return o && { requestId: o.requestId, hours: def.hours, type: 'card.speedup', card: cardId, terms: { ...o.ref }, prefix: 'card' };
       }
       const o = readResourceOrder({ ...rest, hours: def.hours });

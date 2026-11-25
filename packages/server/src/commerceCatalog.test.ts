@@ -33,6 +33,27 @@ describe('published Commerce content contract', () => {
   });
 });
 
+describe('pack list prices (TEC-10)', () => {
+  it('every Sovereign pack lists RUB, USD and EUR, and a bigger pack is never dearer per ◆', () => {
+    const packs = commerceOffers().filter((o) => o.contents.sovereigns);
+    expect(packs).toHaveLength(6);
+    for (const currency of ['RUB', 'USD', 'EUR'] as const) {
+      const perSovereign = packs.map((o) => {
+        const price = o.listPrices!.find((p) => p.currency === currency)!.amountMinor;
+        return price / (o.contents.sovereigns! + (o.contents.bonusSovereigns ?? 0));
+      });
+      expect([...perSovereign].sort((a, b) => b - a)).toEqual(perSovereign);
+    }
+    expect(packs[0]!.listPrices).toEqual([
+      { amountMinor: 9900, currency: 'RUB' },
+      { amountMinor: 99, currency: 'USD' },
+      { amountMinor: 99, currency: 'EUR' },
+    ]);
+    // A list price is a reference: nothing is for sale until a provider is configured.
+    expect(packs.every((o) => o.price === undefined && !o.available)).toBe(true);
+  });
+});
+
 describe('GET /commerce/offers', () => {
   it('serves the catalog uncached', async () => {
     const app = Fastify();

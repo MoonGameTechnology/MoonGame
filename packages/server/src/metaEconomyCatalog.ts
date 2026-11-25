@@ -83,6 +83,8 @@ const schema = z
       .object({
         materials: quantities,
         corporationMaterials: z.record(id, amount).default({}),
+        /** Earned cards for a UTC day with the account's own orders in a match (TEC-7). */
+        activeDayCards: z.record(id, amount).default({}),
         stageFractions: z.array(z.number().gt(0).lt(1)).min(1).max(10),
         resultBonuses: z.array(
           z.object({ maxPlace: amount, percent: z.number().int().min(0).max(50) }).strict(),
@@ -173,6 +175,8 @@ const schema = z
     commerce: z
       .object({
         dailyAdLimit: z.number().int().min(0).max(10),
+        /** The account's first pack of ◆ credits this many times its amount (TEC-10). */
+        firstPackFactor: z.number().min(1).max(5).optional(),
         products: z.record(
           id,
           z
@@ -250,6 +254,8 @@ export function parseMetaEconomyCatalog(
       throw new Error('E_META_MATCH_MODULE');
   }
   checkMaterials(catalog.rewards.corporationMaterials, true);
+  if (Object.keys(catalog.rewards.activeDayCards).some((key) => catalog.materials[key]?.purpose !== 'card'))
+    throw new Error('E_META_MATERIAL_PURPOSE');
   if (corporationIds.some((key) => !catalog.rewards.corporationMaterials[key])) {
     throw new Error('E_META_UNUSED_MATERIAL');
   }
