@@ -203,9 +203,9 @@ function playerCardHtml(): string {
     row(t('card.losses'), kfmt(killStats.lost)) +
     // This card is the MATCH dossier (it dies with the session); the career one
     // lives in the account. One tap between them instead of two similar screens.
-    `</div><button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` +
-    (game.net() && game.reportSession?.() ? `<button class="pc-reports">${t('report.mine')}</button>` : '') +
-    `<button class="pc-close">${t('card.close')}</button>`
+    `</div><button type="button" class="pc-dossier btn-second btn-cut" title="${t('diplo.profile')}">${t('card.dossier')}</button>` +
+    (game.net() && game.reportSession?.() ? `<button type="button" class="pc-reports btn-second btn-cut">${t('report.mine')}</button>` : '') +
+    `<button type="button" class="pc-close btn-main btn-cut">${t('card.close')}</button>`
   );
 }
 export function openPlayerCard(): void {
@@ -243,9 +243,9 @@ function seatCardHtml(id: string): string {
     (favBar ? `<div class="pc-stats">${favBar}</div>` : '') +
     `<div class="pc-sec">${t('card.diplomacy')}</div>` +
     seatDiploActionsHtml(id) +
-    (game.seatNick(id) ? `<button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` : '') +
-    (game.net() && game.seatNick(id) && game.reportSession?.() ? `<button class="pc-reports">${t('report.player')}</button>` : '') +
-    `<button class="pc-close">${t('card.close')}</button>`
+    (game.seatNick(id) ? `<button type="button" class="pc-dossier btn-second btn-cut" title="${t('diplo.profile')}">${t('card.dossier')}</button>` : '') +
+    (game.net() && game.seatNick(id) && game.reportSession?.() ? `<button type="button" class="pc-reports btn-second btn-cut">${t('report.player')}</button>` : '') +
+    `<button type="button" class="pc-close btn-main btn-cut">${t('card.close')}</button>`
   );
 }
 export function openSeatCard(id: string): void {
