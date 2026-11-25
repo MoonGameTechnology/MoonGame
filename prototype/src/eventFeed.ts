@@ -88,7 +88,7 @@ import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
 import { squadronCallsignOf } from './squadronPanel';
 import { stewardMine } from './stewardLog';
-import { toast } from './toastStack';
+import { queueNotice, toast } from './toastStack';
 import { deathCount, lossOwner, recordLoss, tallyDeath } from './warTally';
 import { timeLeft } from './worldQueries';
 
@@ -401,6 +401,9 @@ export function handleEvents(events: DomainEvent[]) {
     if (tellSpyJourney(e.type, p, note)) continue; // SPY-8/23: отправка и путь своего шпиона
     if (tellSpyGrowth(e.type, p, note)) continue; // SPM-3: опыт и новый ранг своего шпиона
     switch (e.type) {
+      case 'queue.sped':
+        if (p.playerId === ME && p.free) queueNotice(t('speedup.finished'));
+        break;
       case 'battle.started':
         // Видимость события — `eventVisibility.ts` (REFM-86): своё всегда, чужое только
         // на опознанном узле. Сеть фогует события на сервере, и местная симуляция обязана
