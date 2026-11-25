@@ -3,7 +3,7 @@ import { shippedGameData } from '../../data/bundle';
 import { freshSectorZeroProgress } from '../../decisions/sectorZeroProgress';
 import { setLocale, tData } from '../../localization/runtime';
 import { sectorHeroArsenalHtml, type HeroArsenalTab } from './sectorHeroArsenal';
-import { arsenalHeroesHtml, arsenalHeroDetailHtml } from './arsenalHeroes';
+import { arsenalHeroDetailHtml } from './arsenalHeroes';
 import { heroRewardHtml } from './heroRewards';
 
 const data = shippedGameData();
@@ -40,7 +40,7 @@ it('закрытый герой и босс не получают доступ �
   expect(closed).not.toContain('SHIP-SHOULD-NOT-RENDER');
 });
 it('каталог хаба основной игры говорит о партии и не ведёт в Sector Zero', () => {
-  const result = arsenalHeroesHtml('commander', true);
+  const result = arsenalHeroDetailHtml('commander');
   expect(result).toContain('новой партии');
   expect(result).not.toContain('data-ar-hero-sector');
   expect(result).toContain('ar-skill-tiles ar-hero-skills');

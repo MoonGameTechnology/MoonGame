@@ -42,7 +42,7 @@ import { forkSiteInBattle } from '../../state/forkSite';
 import { hangarUsed, squadronReach, stacksSize, trimHangar } from '../../state/shuttle';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { indexServiceSites, serviceSitesForFleet } from '../../state/fortress';
-import { isAllied, isHostile } from '../../util/combat';
+import { isAllied } from '../../util/combat';
 import { recordValues } from '../../util/records';
 import { sumUnitStat } from '../../util/stacks';
 import { timeScaleOf } from '../../action/types';
@@ -260,7 +260,6 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
       const missile = Object.hasOwn(h.state.fleets, missileId) ? h.state.fleets[missileId] : undefined;
       if (!missile) return;
       if (strike.leg !== 'patrol' || strike.units.length === 0) continue;
-      if (strike.owner === missile.owner || !isHostile(h, strike.owner, missile.owner)) continue;
       patrolMissilePass(h, strike, missile, from, to);
     }
   });

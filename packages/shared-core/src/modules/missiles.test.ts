@@ -51,6 +51,7 @@ const data: GameData = parseGameData({
       traits: ['shuttle'],
       stats: {
         attack: 14,
+        shuttleDamage: 24,
         defense: 3,
         speed: 50,
         hp: 10,
@@ -276,6 +277,36 @@ describe('missile launch', () => {
     expect(getStance(r.state, 'p', 'q')).toBe('peace');
     expect(r.events).toContainEqual({ type: 'rocketMine.intercepted',
       payload: expect.objectContaining({ playerId: 'q', unobservedBy: 'p' }) });
+  });
+
+  it.each([
+    { route: 'enter', protects: 'planet', intercepted: true },
+    { route: 'tick', protects: 'fleet', intercepted: true },
+    { route: 'enter', protects: 'neither', intercepted: false },
+  ])('neutral shuttle patrol on $route defending $protects intercepts=$intercepted', ({ route, protects, intercepted }) => {
+    const s = world();
+    s.sight = { world: 0, fleet: 0, radarScale: 0 };
+    setStance(s, 'p', 'q', 'peace');
+    if (protects !== 'planet') s.planets.B!.owner = null;
+    if (protects !== 'fleet') delete s.fleets.target;
+    const order = { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' };
+    const launched = structuredClone(ok(s, 'missile.launch', order));
+    const tick = route === 'tick';
+    launched.strikes = [{
+      id: 'patrol:q', owner: 'q', base: { kind: 'planet', id: 'B' }, squadronId: 'sq:q',
+      units: [{ unit: 'interceptor', count: 1 }], target: { kind: 'point' },
+      to: { x: 200, y: 0 }, departedAt: 0, arrivesAt: HOUR * 4, leg: 'patrol',
+      patrol: { hours: 4, radius: tick ? 250 : 40, radar: true },
+    }];
+    if (tick) launched.scheduled.push({
+      id: 'patrol-tick', at: 1000, seq: launched.scheduled.reduce((n, e) => Math.max(n, e.seq), 0) + 1, type: 'shuttle.patrol.tick', payload: { strikeId: 'patrol:q' },
+    });
+    const r = advance(launched, HOUR);
+    const downed = r.events.filter(e => e.type === 'shuttle.missileDowned');
+    expect(downed).toHaveLength(intercepted ? 1 : 0);
+    if (intercepted) expect(downed[0]!.payload).toMatchObject({ owner: 'q', unobservedBy: 'p' });
+    expect(getStance(r.state, 'p', 'q')).toBe('peace');
+    expect(r.events.some(e => e.type === 'rocketMine.detonated')).toBe(!intercepted);
   });
 
   it('a damaged port does not launch', () => {

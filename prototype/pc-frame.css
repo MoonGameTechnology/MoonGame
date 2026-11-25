@@ -49,17 +49,16 @@ body.holo-ui #spywin .spbox{width:min(740px,calc(var(--vpw) * .72));max-height:c
 
 /* Один вид вкладок на ПК (аудит 2026-11-24). Было пять: квадратные кнопки (Настройки, Рынок,
    Дипломатия), «таблетки» (Новости), равные полосы во всю ширину (Игры), переключатель в рамке
-   (Арсенал), а в Настройках последняя вкладка растягивалась одна на весь второй ряд. Теперь
+   (Арсенал, теперь он устроен как аукцион), а в Настройках последняя вкладка растягивалась одна на весь второй ряд. Теперь
    вкладка — кнопка по своей подписи, выбранная — бирюзовой рамкой. Плитки веток в окне
    технологий — не вкладки, а карточки веток с прогрессом: они остаются. */
-body.holo-ui .ar-tabs{gap:6px;padding:0;border:0;background:none;}
-body.holo-ui :is(.set-tabs button,.dp-tab,.mk-tab,.nw-chip,#connect .mtab,.ar-tab){
+body.holo-ui :is(.set-tabs button,.dp-tab,.mk-tab,.nw-chip,#connect .mtab){
   flex:0 0 auto;min-height:36px;padding:0 14px;border:1px solid var(--line-hi);border-radius:6px;
   background:transparent;color:var(--dim);font:600 var(--fs-body)/1.2 var(--sf-font);box-shadow:none;}
-body.holo-ui :is(.set-tabs button,.dp-tab,.mk-tab,.nw-chip,#connect .mtab,.ar-tab):hover{
+body.holo-ui :is(.set-tabs button,.dp-tab,.mk-tab,.nw-chip,#connect .mtab):hover{
   border-color:var(--cyan-dim);color:var(--ink);}
 body.holo-ui :is(.set-tabs button.on,.dp-tab.on,.mk-tab.on,.nw-chip[aria-pressed="true"]:not(.mine),
-  #connect .mtab.active,.ar-tab[aria-selected="true"]){
+  #connect .mtab.active){
   border-color:var(--cyan);color:var(--cyan);background:rgba(53,214,230,.12);box-shadow:none;}
 
 /* Мелочи аудита ПК 2026-11-24. */
