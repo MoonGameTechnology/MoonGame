@@ -3,7 +3,7 @@ import { newMatchSummary, type Phrase } from '../../decisions/newMatchSettings';
 import { t, tData } from '../../localization/runtime';
 import { esc } from './format';
 import { MAP_IDS, fixedSideMode, mapPreset, victoryFor, type MapId } from './mapCatalog';
-import { drawOrder, lanes, mapViewBox } from './setupMap';
+import { mapPreviewSvg } from './mapPreview';
 
 /** Окно «Настройки матча»: кнопка «Создать» на странице «Матчи» открывает его, а партию
  *  создаёт только подтверждение здесь. Право создавать проверяет сервер на самом запросе. */
@@ -11,28 +11,13 @@ let chosen: MapId = MAP_IDS[0];
 
 const phrase = (p: Phrase): string => t(p.key, p.params);
 
-/** Мини-карта выбранной карты: трассы, миры и стартовые места. Только просмотр. */
-export function mapPreviewSvg(mapId: MapId): string {
-  const preset = mapPreset(mapId);
-  const order = drawOrder(preset.nodes, preset.starts);
-  const span = mapViewBox(preset.nodes, 0);
-  const r = Math.max(span.w, span.h) / 60;
-  const box = mapViewBox(preset.nodes, r * 2);
-  let svg = '';
-  for (const l of lanes(preset.nodes))
-    svg += `<line x1="${l.from.x}" y1="${l.from.y}" x2="${l.to.x}" y2="${l.to.y}" class="lane"/>`;
-  for (const n of order.plain)
-    svg += `<circle cx="${n.x}" cy="${n.y}" r="${n.sector === 'planet' ? r * 0.45 : r * 0.3}" class="node"/>`;
-  for (const n of order.candidates) svg += `<circle cx="${n.x}" cy="${n.y}" r="${r}" class="start"/>`;
-  return `<svg class="mcd-map" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${svg}</svg>`;
-}
-
 /** Сводка правил: те же режим и условия победы, с которыми хост поднимет партию. */
 export function matchSettingsHtml(mapId: MapId): string {
   // Режим — как его запишет `newGame`: команды карты, иначе режим из файла карты.
-  const modeId = fixedSideMode(mapId) ?? mapPreset(mapId).map?.mode;
+  const preset = mapPreset(mapId);
+  const modeId = fixedSideMode(mapId) ?? preset.map?.mode;
   const summary = newMatchSummary({
-    seats: mapPreset(mapId).starts.length,
+    seats: preset.starts.length,
     ...(modeId ? { modeId } : {}),
     victory: victoryFor({ mapId, ...(modeId ? { modeId } : {}) }),
   });
@@ -40,7 +25,7 @@ export function matchSettingsHtml(mapId: MapId): string {
   const item = (label: string, value: string): string =>
     `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`;
   return (
-    mapPreviewSvg(mapId) +
+    mapPreviewSvg(preset.nodes, preset.starts) +
     `<p class="mcd-info">${esc(t(`setup.map.${mapId}-info`))}</p>` +
     `<dl>` +
     item('browser.description.players', phrase(summary.players)) +
