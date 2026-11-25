@@ -38,6 +38,7 @@ const PING_LABEL_MAX = 40;
  *  frozen); rejoining peers get recent visible messages and can page back. */
 const CHAT_RATE_WINDOW_MS = 4_000;
 const CHAT_RATE_MAX = 6;
+const CHAT_MINUTE_MAX = 20;
 
 
 /** What the social relays need from their room. */
@@ -67,6 +68,7 @@ export class RoomSocial {
   private readonly pingWindow = new PerKeyWindow<PlayerId>(PING_RATE_MAX, PING_RATE_WINDOW_MS);
   /** Per-player chat timestamps (WALL clock), for the chat rate limit. */
   private readonly chatWindow = new PerKeyWindow<PlayerId>(CHAT_RATE_MAX, CHAT_RATE_WINDOW_MS);
+  private readonly minuteChatWindow = new PerKeyWindow<PlayerId>(CHAT_MINUTE_MAX, 60_000);
   private readonly history: MatchChatStore;
   private tail: Promise<void> = Promise.resolve();
   private readonly pageWindow = new PerKeyWindow<PlayerId>(12, 2_000);
@@ -258,6 +260,15 @@ export class RoomSocial {
   }
   drain(): Promise<void> { return this.tail; }
 
+  private chatLimited(player: PlayerId, now: number): boolean {
+    return this.chatWindow.limited(player, now) || this.minuteChatWindow.limited(player, now);
+  }
+
+  private recordChat(player: PlayerId, now: number): void {
+    this.chatWindow.record(player, now);
+    this.minuteChatWindow.record(player, now);
+  }
+
   async handleChatSend(playerId: PlayerId, peer: RoomPeer, message: ClientChatSendMessage): Promise<void> {
     if (!this.host.hasPlayer(playerId)) {
       this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_FORBIDDEN' });
@@ -267,7 +278,7 @@ export class RoomSocial {
     // need for flood protection (people talk in the lobby; a frozen window would
     // never expire and lock everyone out after CHAT_RATE_MAX lines).
     const wall = this.host.now();
-    if (this.chatWindow.limited(playerId, wall)) {
+    if (this.chatLimited(playerId, wall)) {
       this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_CHAT_RATE' });
       return;
     }
@@ -291,7 +302,7 @@ export class RoomSocial {
       }
       msg.to = message.to;
     }
-    this.chatWindow.record(playerId, wall);
+    this.recordChat(playerId, wall);
     try {
       await this.relayChat(msg);
     } catch (error) {
@@ -318,10 +329,10 @@ export class RoomSocial {
     )
       return false;
     const wall = this.host.now();
-    if (this.chatWindow.limited(from, wall)) return false;
+    if (this.chatLimited(from, wall)) return false;
     const text = censorChatText(rawText, CHAT_TEXT_MAX);
     if (!text) return false;
-    this.chatWindow.record(from, wall);
+    this.recordChat(from, wall);
     const saved = this.relayChat({
       id: `chat:${from}:${opaqueId()}`,
       from,

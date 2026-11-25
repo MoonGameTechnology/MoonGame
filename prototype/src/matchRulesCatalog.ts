@@ -6,6 +6,7 @@ export function useNetworkRules(rules?: MatchRulesCatalog): void {
   selected = rules;
   actions = rules ? new Set(rules.actions) : undefined;
 }
+export function networkClockScale(): number { return selected?.clockScale ?? 1; }
 export function networkConfig(): MatchConfig | undefined { return selected?.config; }
 /** Modern local reducers cannot veto valid commands belonging to another engine. */
 export function networkProbe(action: Action): string | null | undefined {

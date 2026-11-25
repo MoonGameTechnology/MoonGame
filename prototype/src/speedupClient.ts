@@ -17,7 +17,7 @@ import { refusalText } from '../../decisions/refusalText';
 import { t } from '../../localization/runtime';
 import { serverMatchId } from './netSession';
 import { readLocal, writeLocal } from './localStore';
-import { toast } from './toastStack';
+import { queueNotice } from './toastStack';
 import { fmtEta } from './format';
 import { detach } from './detach';
 
@@ -30,6 +30,7 @@ interface Pending {
   path: 'speedup' | 'resources' | 'card';
   /** Тело запроса без номера. */
   body: Record<string, unknown>;
+  /** Duration shown in the receipt, in real hours for a paid queue. */
   hours: number;
 }
 
@@ -129,18 +130,18 @@ function report(p: Pending, answer: { status: number; body: Record<string, unkno
   const { body } = answer;
   if (answer.status === 200) {
     const n = Number(body.sovereigns);
-    toast(
+    queueNotice(
       p.path === 'card'
         ? t('speedup.card.done', { card: t(`meta.card.${String(p.body.cardId).slice(5)}`) })
         : p.path === 'resources'
           ? t('rescard.buy.done', { n })
-          : t('speedup.done', { time: fmtEta(p.hours), n }),
+          : p.body.finish ? t('speedup.applied', { n }) : t('speedup.done', { time: fmtEta(p.hours), n }),
     );
     return;
   }
   const code = typeof body.error === 'string' ? body.error : 'E_NETWORK';
   const why = code === 'E_AUTH' ? t('speedup.sign-in') : refusalText(code);
-  toast(typeof body.refunded === 'number' ? `${why} · ${t('speedup.refunded', { n: body.refunded })}` : why);
+  queueNotice(typeof body.refunded === 'number' ? `${why} · ${t('speedup.refunded', { n: body.refunded })}` : why);
 }
 
 /** Отправить запрос партии, пока он не получит окончательный ответ (или не кончатся попытки). */
@@ -159,11 +160,11 @@ async function send(matchId: string): Promise<void> {
         return;
       }
       if (answer.status === 401) {
-        toast(t('speedup.sign-in'));
+        queueNotice(t('speedup.sign-in'));
         return;
       }
       if (attempt >= RETRY_MS.length) {
-        toast(t('speedup.pending'));
+        queueNotice(t('speedup.pending'));
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS[attempt]));
@@ -183,9 +184,10 @@ function request(path: Pending['path'], body: Record<string, unknown>, hours: nu
     (async () => {
       if (!readPending(matchId)) {
         if (!(await authorized?.())) {
-          toast(t('speedup.sign-in'));
+          queueNotice(t('speedup.sign-in'));
           return;
         }
+        if (inFlight || serverMatchId() !== matchId) return;
         writePending(matchId, { requestId: crypto.randomUUID(), path, body, hours });
       }
       await send(matchId);
@@ -194,8 +196,8 @@ function request(path: Pending['path'], body: Record<string, unknown>, hours: nu
 }
 
 /** Ускорить очередь `ref` на `hours` игровых часов. */
-export function requestSpeedup(ref: QueueRef, hours: number): void {
-  request('speedup', { ...ref, hours }, hours);
+export function requestSpeedup(ref: QueueRef, hours: number, maxPrice?: number, rate = 1, finish = false): void {
+  request('speedup', { ...ref, hours, ...(maxPrice !== undefined ? { maxPrice } : {}), ...(finish ? { finish } : {}) }, hours / rate);
 }
 
 /** Купить ресурс на `hours` эталонных часов (TEC-4). */
