@@ -22,7 +22,7 @@ import { metaEconomyFingerprint } from './metaEconomy';
 import type { MetaEconomyStore } from './metaEconomyStore';
 
 /** What the price of a fresh spend came to, or why there is none. */
-export type MatchQuote = { ok: true; amount: number } | { ok: false; code: string };
+export type MatchQuote = { ok: true; amount: number; paidHours?: number } | { ok: false; code: string };
 
 export interface MatchRequest {
   matchId: string;
@@ -40,7 +40,7 @@ export interface MatchSpend extends MatchRequest {
 /** A spend debits ◆ (`amount`) or one card (TEC-6): `card` is the lot it came from, one unit
  *  of it, so a refusal puts back exactly what was taken — its source and binding included. */
 export type MatchSpendResult =
-  | { ok: true; amount: number; card?: MaterialLot }
+  | { ok: true; amount: number; paidHours?: number; card?: MaterialLot }
   | { ok: false; code: string };
 
 /** A card spend: which card, and why the room would refuse before any card moves. */
@@ -101,12 +101,12 @@ export class MatchSovereignLedger {
         }
         const quote = spend.quote();
         if (!quote.ok) throw new Refusal(quote.code);
-        if (!Number.isSafeInteger(quote.amount) || quote.amount <= 0) throw new Refusal('E_BAD_REQUEST');
+        if (!Number.isSafeInteger(quote.amount) || quote.amount < 0 || (quote.amount === 0 && quote.paidHours !== 0)) throw new Refusal('E_BAD_REQUEST');
         const account = tx.account(accountId);
         const balance = account.sovereigns ?? 0;
         if (balance < quote.amount) throw new Refusal('E_SOVEREIGNS');
         account.sovereigns = balance - quote.amount;
-        const response: MatchSpendResult = { ok: true, amount: quote.amount };
+        const response: MatchSpendResult = quote;
         await tx.saveReceipt(receiptKey, fingerprint, response);
         return response;
       });

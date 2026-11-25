@@ -82,11 +82,16 @@ export function submit(db, input, now = Date.now()) {
       return duplicate;
     }
     if (reporter === target) refuse(400, 'E_BAD_REQUEST');
-    if (
-      db
-        .prepare('SELECT count(*) n FROM cases WHERE reporter=? AND created>?')
-        .get(reporter, now - DAY).n >= 10
-    )
+    const usage = db
+      .prepare(
+        `
+      SELECT count(*) AS daily, count(*) FILTER (WHERE created>?) AS recent,
+             count(*) FILTER (WHERE target=?) AS against_target
+      FROM cases WHERE reporter=? AND created>?
+    `,
+      )
+      .get(now - 10 * 60_000, target, reporter, now - DAY);
+    if (usage.daily >= 10 || usage.recent >= 3 || usage.against_target >= 2)
       refuse(429, 'E_RATE_LIMIT');
     const id = randomUUID();
     db.prepare(

@@ -4,11 +4,9 @@
  *
  * 1. **Последние минуты — даром.** Остаток не больше `freeFinishMinutes` — кнопка «Закончить»,
  *    ни ◆, ни бюджета (правило ядра `finishesFree`). Она есть в любой партии.
- * 2. **Платная кнопка — шагом в час, не больше бюджета.** Покупается `min(1 ч, остаток бюджета,
- *    остаток очереди − бесплатные минуты)`. Хвост в бесплатные минуты не продаётся: его
- *    закончит кнопка из правила 1, и игрок не платит за то, что получил бы даром. Шаг
- *    округлён вниз до минуты, чтобы подпись не менялась каждый кадр и сервер не отказал
- *    «больше остатка» из-за секунд, прошедших до нажатия.
+ * 2. **До 12 реальных часов за нажатие.** Когда укладывается весь остаток, последние
+ *    бесплатные минуты завершаются тем же нажатием. Оплачивается только доступная часть
+ *    из бюджета партии. Цены и запросы измеряются игровыми часами.
  * 3. **Платить можно только там, где есть кошелёк.** Сетевая партия с аккаунтом, золото не
  *    выключено (`goldActions`), матрица времени есть — иначе платной кнопки нет совсем, а не
  *    серой: игроку незачем видеть цену того, что здесь не продаётся.
@@ -19,14 +17,17 @@ import {
   finishesFree,
   speedupLeftHours,
   speedupPrice,
+  timeScaleOf,
   type Context,
   type GameState,
   resourceForHours,
 } from '../packages/shared-core/src/index';
 
+import { MAX_QUEUE_SPEEDUP_HOURS } from '../packages/protocol/src/index';
+
 export type SpeedupOffer =
   | { kind: 'finish' }
-  | { kind: 'buy'; hours: number; price: number; leftHours: number }
+  | { kind: 'buy'; hours: number; price: number; leftHours: number; realHours: number; finish: boolean }
   | { kind: 'none' };
 
 const MINUTE = 1 / 60;
@@ -43,20 +44,24 @@ export function speedupOffer(
   remainingHours: number,
   ctx: Context,
   paid: boolean,
+  clockScale = 1,
 ): SpeedupOffer {
   const def = ctx.data.timeValue;
   if (!(remainingHours > 0)) return { kind: 'none' };
   if (finishesFree(remainingHours, def)) return { kind: 'finish' };
   if (!paid || state.match.goldActions === false || !(def.sovereignsPerHour > 0)) return { kind: 'none' };
   const left = speedupLeftHours(state, me, def, ctx);
-  const tail = remainingHours - def.freeFinishMinutes * MINUTE;
-  const hours = floorMinutes(Math.min(1, left, tail), 1);
-  if (hours < MINUTE) return { kind: 'none' };
+  const rate = timeScaleOf(ctx) * clockScale;
+  const step = 12 * rate;
+  const paidRemainder = remainingHours - def.freeFinishMinutes * MINUTE;
+  const finish = remainingHours <= step && paidRemainder <= left && paidRemainder <= MAX_QUEUE_SPEEDUP_HOURS;
+  const hours = finish ? paidRemainder : floorMinutes(Math.min(step, left, paidRemainder, MAX_QUEUE_SPEEDUP_HOURS), 1);
+  if (!(hours > 0)) return { kind: 'none' };
   return {
-    kind: 'buy',
-    hours,
+    kind: 'buy', hours, finish,
+    realHours: (finish ? remainingHours : hours) / rate,
     price: speedupPrice(state, me, hours, def, ctx),
-    leftHours: floorMinutes(left, 10),
+    leftHours: floorMinutes(left / rate, 10),
   };
 }
 

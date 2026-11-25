@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const net = vi.hoisted(() => ({ match: 'm1' as string | null }));
 vi.mock('./netSession', () => ({ serverMatchId: () => net.match }));
 const toasts = vi.hoisted(() => [] as string[]);
-vi.mock('./toastStack', () => ({ toast: (msg: string) => toasts.push(msg) }));
+vi.mock('./toastStack', () => ({ queueNotice: (msg: string) => toasts.push(msg) }));
 
 import { cardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
 
@@ -91,6 +91,17 @@ describe('speedup client (TEC-3.2)', () => {
     await settle();
     expect(sent[4]).toMatchObject({ seq: 9 });
     expect(sent[4]!.requestId).not.toBe(sent[0]!.requestId);
+  });
+
+  it('shows real time for a ×24 receipt and sends only one order for two immediate taps', async () => {
+    const ref = { kind: 'construction', seq: 4 } as const;
+    requestSpeedup(ref, 288, 400, 24);
+    requestSpeedup(ref, 288, 400, 24);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ hours: 288, maxPrice: 400 });
+    expect(toasts[0]).toContain('12');
+    expect(toasts[0]).not.toContain('288');
   });
 
   it('a refusal is final and names the refund', async () => {

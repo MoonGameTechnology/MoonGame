@@ -27,6 +27,17 @@ const SOVEREIGN_PACKS: Partial<Record<CommerceProductId, [number, number]>> = {
   sovereigns_7800: [6000, 1800],
 };
 
+/** List prices of the packs in RUB / USD / EUR minor units (TEC-10, roadmap §0: the owner left
+ *  the choice to us — 100 ◆ = 99 ₽ = $0.99 = €0.99, bigger packs cheaper per ◆ by their gift). */
+const LIST_PRICES: Partial<Record<CommerceProductId, [number, number, number]>> = {
+  sovereigns_100: [9900, 99, 99],
+  sovereigns_330: [29900, 299, 299],
+  sovereigns_690: [59900, 599, 599],
+  sovereigns_1440: [119000, 1199, 1199],
+  sovereigns_3125: [249000, 2499, 2499],
+  sovereigns_7800: [599000, 5999, 5999],
+};
+
 /** No invented real-money prices: unconfigured products remain unavailable. */
 export function commerceOffers(): CommerceOffer[] {
   return COMMERCE_PRODUCTS.map((productId) => {
@@ -68,6 +79,14 @@ export function commerceOffers(): CommerceOffer[] {
       },
       ...(productId === 'rewarded_supply' ? { dailyLimit: 2 } : {}),
       ...(productId === 'rewarded_speedup' ? { dailyLimit: 3 } : {}),
+      ...(LIST_PRICES[productId]
+        ? {
+            listPrices: (['RUB', 'USD', 'EUR'] as const).map((currency, i) => ({
+              amountMinor: LIST_PRICES[productId]![i]!,
+              currency,
+            })),
+          }
+        : {}),
       available: false,
       unavailableReason: 'E_COMMERCE_UNAVAILABLE',
     };
