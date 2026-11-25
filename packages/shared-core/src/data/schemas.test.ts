@@ -49,7 +49,7 @@ const BUILD_GATE_SOURCE = readFileSync(
 describe('game data schema (docs/architecture.md §2)', () => {
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.95');
+    expect(data.version).toBe('0.1.96');
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');
     // PERK-3.1: надбавка ветерана В ШИПНУТОМ каталоге включена. Числом не прибиваем —
@@ -426,7 +426,6 @@ describe('game data schema (docs/architecture.md §2)', () => {
       'picket_design → unit:picket_frigate',
       'scout_design → unit:scout',
       'shard_payloads → unit:shard_missile',
-      'siege_doctrine → unit:siege_lance',
       'spaceport_infrastructure → building:spaceport',
       'special_operations → unit:special_forces',
       'strike_vectors → unit:heavy_striker',

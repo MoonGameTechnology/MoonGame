@@ -8,7 +8,6 @@
   { "kind": "hull", "defId": "shuttle_carrier" },
   { "kind": "hull", "defId": "interceptor" },
   { "kind": "hull", "defId": "landing_shuttle" },
-  { "kind": "hull", "defId": "siege_lance" },
   { "kind": "hull", "defId": "bomber" },
   { "kind": "hull", "defId": "heavy_striker" },
   { "kind": "hull", "defId": "cruise_missile" },

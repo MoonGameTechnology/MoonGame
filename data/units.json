@@ -126,28 +126,6 @@
     },
     "hullClass": "heavy"
   },
-  "siege_lance": {
-    "faction": "vanguard",
-    "stats": {
-      "attack": 18,
-      "defense": 2,
-      "speed": 5,
-      "hp": 14
-    },
-    "line": "rear",
-    "traits": [],
-    "abilities": [],
-    "signature": 5,
-    "cost": {
-      "metal": 260,
-      "credits": 140
-    },
-    "buildTimeHours": 5,
-    "upkeep": {
-      "credits": 96
-    },
-    "hullClass": "medium"
-  },
   "militia": {
     "faction": "vanguard",
     "domain": "ground",

@@ -457,7 +457,7 @@ describe('slot-based maps — team-aware start slots (corporation-wars.md §4)',
     });
     expect(state.players.p2!.arsenal).toBeUndefined(); // no snapshot → unrestricted
     // the seated copy is detached: mutating the caller's object never reaches the match
-    arsenal.hulls.push('siege_lance');
+    arsenal.hulls.push('frigate');
     expect(state.players.p1!.arsenal!.hulls).toEqual(['cruiser', 'scout_drone']);
   });
 
