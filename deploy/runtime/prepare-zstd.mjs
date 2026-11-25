@@ -1,8 +1,8 @@
 // SEC-45: install Debian's fixed libzstd1 in a build stage while distroless's own snapshot
-// is behind (its newest rebuild still ships 1.5.7+dfsg-1). Same scheme as SEC-43's zlib1g:
-// apt fetches exactly the pinned version and refuses it unless it matches Debian's signed
-// index; the package identity is re-checked here before extraction. Only package data and
-// its inventory enter the runtime.
+// is behind (it still ships 1.5.7+dfsg-1, CVE-2026-124851). Same scheme as SEC-42's
+// libssl3t64 and SEC-43's zlib1g: apt fetches exactly the pinned version and refuses it
+// unless it matches Debian's signed index; the package identity is re-checked here before
+// extraction. Only package data and its inventory enter the runtime.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {

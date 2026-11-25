@@ -58,8 +58,8 @@ RUN node deploy/runtime/prepare-libssl.mjs /runtime-libssl
 # Same for zlib1g +b1 (SEC-43): the pinned deb13u1 fixes CVE-2026-76844/85091 (HIGH) and
 # CVE-2026-27171 (MEDIUM), accepted only against Debian's signed index; no package scripts run.
 RUN node deploy/runtime/prepare-zlib.mjs /runtime-zlib
-# Same for libzstd1 (SEC-45): the pinned deb13u1 fixes CVE-2026-124851, accepted only
-# against Debian's signed index; no package scripts run.
+# Same for libzstd1 (SEC-45): the pinned 1.5.7+dfsg-1+deb13u1 fixes CVE-2026-124851, accepted
+# only against Debian's signed index; no package scripts run.
 RUN node deploy/runtime/prepare-zstd.mjs /runtime-zstd
 # DSA-6572-1 removes compromised roots. Rebuild the bundle from Debian's signed,
 # version-pinned archive; do not inherit the builder's extra/local trust anchors.
@@ -125,8 +125,8 @@ RUN mkdir -p playtest-logs ruleset-keys report-data report-intake && chmod 0700 
 # deb13u4 but still libssl3t64 deb13u2 — a bump alone would not have closed them.
 # SEC-43 overlays zlib1g 1:1.3.dfsg+really1.3.1-1+deb13u1 the same way: the tag's newest
 # rebuild (sha256:8ad9cc93…, checked 2026-11-07) still ships zlib1g +b1.
-# SEC-45 overlays libzstd1 1.5.7+dfsg-1+deb13u1 the same way: the tag's newest rebuild
-# (sha256:f991e86a…, checked 2026-11-25) still ships libzstd1 1.5.7+dfsg-1.
+# SEC-45 overlays libzstd1 1.5.7+dfsg-1+deb13u1 the same way (CVE-2026-124851, 2026-11-25):
+# the pinned base ships 1.5.7+dfsg-1.
 # On a base bump, compare actual package versions and remove each overlay once upstream
 # includes its fix; a scan with old suppressions cannot establish that a CVE was fixed.
 FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:4e4fb0ce55fd73901600796ef079a9490369d2515d7da31633a91608c82ca13b AS runtime

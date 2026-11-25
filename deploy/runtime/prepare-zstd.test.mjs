@@ -31,7 +31,7 @@ beforeEach(() => {
   );
   // Package maintainer scripts must never run or end up in the runtime layer.
   writeFileSync(join(pkg, 'DEBIAN/postinst'), '#!/bin/sh\nexit 99\n', { mode: 0o755 });
-  writeFileSync(join(pkg, 'usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7'), 'patched fixture');
+  writeFileSync(join(pkg, 'usr/lib/x86_64-linux-gnu/libzstd.so.1'), 'patched fixture');
   writeFileSync(join(pkg, 'DEBIAN/md5sums'), 'fixture checksum inventory\n');
   archive = join(work, 'libzstd1.deb');
   execFileSync('dpkg-deb', ['--build', pkg, archive], { stdio: 'pipe' });
@@ -42,7 +42,7 @@ afterEach(() => rmSync(work, { recursive: true, force: true }));
 it('stages the library and replaces the base inventory entry without maintainer scripts', () => {
   const output = join(work, 'runtime');
   stageZstd(archive, output, pin);
-  expect(readFileSync(join(output, 'usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7'), 'utf8')).toBe(
+  expect(readFileSync(join(output, 'usr/lib/x86_64-linux-gnu/libzstd.so.1'), 'utf8')).toBe(
     'patched fixture',
   );
   // distroless keeps this package as status.d/libzstd1 — the same name overwrites it.
@@ -76,7 +76,8 @@ it('refuses to stage over an existing output', () => {
   expect(existsSync(join(output, 'var'))).toBe(false);
 });
 
-it('pins the Debian revision that fixes the base image findings', () => {
+it('pins the Debian revision that fixes the base image finding', () => {
   expect(ZSTD.package).toBe('libzstd1');
+  // CVE-2026-124851: fixed in 1.5.7+dfsg-1+deb13u1 (Trivy «Fixed Version», 2026-11-25).
   execFileSync('dpkg', ['--compare-versions', ZSTD.version, 'ge', '1.5.7+dfsg-1+deb13u1']);
 });
