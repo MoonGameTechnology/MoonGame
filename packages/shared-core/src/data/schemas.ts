@@ -1,4 +1,5 @@
 import { ModeVictorySchema, ScoringRulesSchema } from './victorySchema';
+import { TimeValueDefSchema } from './timeValueSchema';
 export { ModeVictorySchema } from './victorySchema';
 import { z } from 'zod';
 
@@ -219,7 +220,11 @@ export const UnitDefSchema = z.object({
    *  modules (a partial object defaults the rest to 0). */
   slots: ShipSlotsSchema.default({ weapon: 0, defense: 0, utility: 0 }),
   /** Боевая часть ракеты из ангара; ракета мины берёт её из модуля мины. */
-  warhead: z.object({ damage: z.number().positive(), blastRadius: z.number().positive() }).optional(),
+  warhead: z.object({
+    damage: z.number().positive(),
+    blastRadius: z.number().positive(),
+    structureMultiplier: z.number().positive().optional(),
+  }).optional(),
 });
 
 /** One stack in a faction's starting loadout (a unit id + how many). */
@@ -644,6 +649,8 @@ export const TechnologyEffectsSchema = z.object({
   heroSlots: z.number().int().min(0).max(2).optional(),
   /** Planets added to the control limit (BAL-19); an integer, not a percentage. */
   controlLimit: z.number().int().nonnegative().optional(),
+  /** Additional flight speed for missiles launched from a hangar. */
+  missileSpeedBonus: z.number().nonnegative().optional(),
   /** Surcharge on the daily upkeep of the player's units (not buildings), e.g. 0.1 = +10%:
    *  the price of the viceroy's control-limit line (BAL-19). */
   armyUpkeep: z.number().nonnegative().optional(),
@@ -799,6 +806,8 @@ export const SectorKindDefSchema = z.object({
    * прилетевший флот вступает в бой и бьёт по корпусу»).
    */
   bombardable: z.boolean().default(true),
+  /** Летает ли авиация над провинцией (владелец 2026-11-19); `false` — `state/closedSky.ts`. */
+  overflight: z.boolean().default(true),
   /** Province-centric build roster: the building ids raisable on this province type.
    *  Absent/undefined = ANY building (the permissive default, so kind-less / roster-less
    *  worlds keep building as before). Explicit `[]` = no construction here (empty /
@@ -1549,19 +1558,11 @@ export const GameModeDefSchema = z.object({
   trader: ModeTraderSchema.optional(),
 });
 
-/** Session-market rules that belong to CONTENT, not to the mechanic (CONV-9).
- *
- *  `goods` — what may be listed at all. The prototype kept this whitelist as a
- *  `MARKET_GOODS` constant inside its module, which made "what is tradable" a code
- *  change; the core traded any declared resource, which on the prototype's catalog
- *  would have opened credits-for-credits trading. Declaring it here settles both:
- *  a new tradable good is a data edit, and the currency simply isn't on the list.
- *
- *  An EMPTY list means "no whitelist" — every declared resource is tradable. That is
- *  the core's historical behaviour, so catalogs that say nothing keep working. */
+/** An empty goods list allows every declared resource. Older catalogs omit unit price floors. */
 export const MarketDefSchema = z
   .object({
     goods: z.array(z.string()).default([]),
+    minUnitPrices: z.record(z.string(), z.number().finite().min(1)).optional(),
   })
   .strict();
 
@@ -1656,6 +1657,7 @@ export const GameDataSchema = z.object({
   /** Случайный промоушен (PERK-3.2). Ноль в любом поле = механики нет вовсе. */
   promotion: PromotionDefSchema.prefault({}),
   market: MarketDefSchema.prefault({}),
+  timeValue: TimeValueDefSchema.prefault({}),
 });
 
 export type MarketDef = z.infer<typeof MarketDefSchema>;

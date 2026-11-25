@@ -4,6 +4,9 @@
 import type { GameData } from '../../packages/shared-core/src/index';
 import { UNIT_SHAPE, type ShipShapeId } from '../../packages/client/src/shipShapes';
 import { unitShape } from '../../packages/client/src/shipGlyphs';
+import cruiseMissile from '../art/ships/cruise-missile.webp';
+import shardMissile from '../art/ships/shard-missile.webp';
+import nuclearMissile from '../art/ships/nuclear-missile.webp';
 import fighter from '../art/ships/fighter.webp';
 import scoutDrone from '../art/ships/scout-drone.webp';
 import strikeCraft from '../art/ships/strike-craft.webp';
@@ -66,6 +69,12 @@ const PORTRAITS: Partial<Record<ShipShapeId, string>> = {
   pirateCruiser,
 };
 
+const MISSILE_PORTRAITS: Readonly<Record<string, string>> = {
+  cruise_missile: cruiseMissile,
+  shard_missile: shardMissile,
+  nuclear_missile: nuclearMissile,
+};
+
 const GROUND_PORTRAITS: Readonly<Record<string, string>> = {
   militia,
   drop_infantry: dropInfantry,
@@ -110,6 +119,7 @@ export function portraitArt(
   // Until its catalogue entry is shipped, unknown module pages stay empty.
   const mine = kind === 'md' && (id === 'mine_layer' || id === 'rocket_mine_layer') && !!data.modules[id];
   const def = kind === 'u' ? data.units[id] : undefined;
+  if (def?.warhead && MISSILE_PORTRAITS[id]) return { key: id, src: MISSILE_PORTRAITS[id] };
   // The unmanned drone has its own portrait; Swarm owners keep their faction art.
   if (def?.domain === 'space' && id === 'scout_drone' && (ownerFaction ?? def.faction) !== 'swarm') {
     return { key: 'scoutDrone', src: scoutDrone };

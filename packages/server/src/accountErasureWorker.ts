@@ -1,4 +1,4 @@
-import { constants, createReadStream } from 'node:fs';
+import { constants, createReadStream, existsSync } from 'node:fs';
 import { open, readFile, readdir, lstat, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -246,6 +246,17 @@ export async function runAccountErasure(options: {
       continue;
     }
     await durableReplace(ledger, JSON.stringify(entries));
+    if (process.env.REPORT_ERASURE_DB && existsSync(process.env.REPORT_ERASURE_DB)) {
+      const { DatabaseSync } = await import('node:sqlite');
+      const db = new DatabaseSync(process.env.REPORT_ERASURE_DB);
+      try {
+        db.exec('PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA busy_timeout=5000');
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cases'").get()) {
+          db.prepare('DELETE FROM cases WHERE reporter=? OR target=?').run(entry.pending.accountId, entry.pending.accountId);
+          db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        }
+      } finally { db.close(); }
+    }
     await eraseAccountLogs(logDir, entry.pending, analyticsSalts);
     for (const pool of pools) await eraseAccountDatabase(pool, entry.pending);
     // A restored dump can predate the queue row itself. Recreate the reservation

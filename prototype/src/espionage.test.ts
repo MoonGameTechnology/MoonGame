@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   newGame,
+  buildBuilding,
+  cancelConstruction,
+  upgradeBuilding,
   order,
   spyOn,
   recallSpy,
@@ -9,7 +12,9 @@ import {
   FAVOUR_SPY_CAUGHT_HIT,
   HOUR,
 } from './game';
-import { getStance, type GameState } from '../../packages/shared-core/src/index';
+import { getStance, paidSpies, spyRoster, type GameState } from '../../packages/shared-core/src/index';
+import { answerDefector } from '../../decisions/actions';
+import { MAX_ROSTER } from '../../packages/shared-core/src/modules/espionage/defector';
 import type { StepOut } from './protoKernel';
 
 // The core espionageModule wired into the prototype kernel: `espionage.spy` sends an
@@ -21,7 +26,10 @@ import type { StepOut } from './protoKernel';
 /** A rich actor so repeated attempts never trip E_INSUFFICIENT. */
 function funded(): GameState {
   const s = newGame();
+  s.match.startingSpies = 3;
   s.players['p1']!.resources.credits = 100_000;
+  // SPM-10: the attacking operations take microelectronics on top of credits
+  s.players['p1']!.resources.microelectronics = 1000;
   return s;
 }
 
@@ -32,7 +40,10 @@ function worldOf(s: GameState, owner: string): string {
 
 /** Send one recon mission and let it resolve (SPY-23: the way there, 12h of work + slack). */
 function mission(s: GameState, planetId: string): StepOut {
-  const sent = order(s, spyOn('p1', planetId, 'recon'), s.time);
+  const move = order(s, spyOn('p1', planetId, 'relocate', 1), s.time);
+  expect(move.error).toBeUndefined();
+  const landed = advance(move.state, move.state.spies!.p1![0]!.arrivesAt!).state;
+  const sent = order(landed, spyOn('p1', planetId, 'recon', 1), landed.time);
   expect(sent.error).toBeUndefined();
   const newest = sent.state.spies!['p1']!.reduce((a, b) =>
     (b.mission ?? 0) > (a.mission ?? 0) ? b : a,
@@ -43,6 +54,76 @@ function mission(s: GameState, planetId: string): StepOut {
 }
 
 describe('espionage in the prototype kernel (SPY-8 playable)', () => {
+  it('starts every new seat empty and refuses an order from an unowned agent', () => {
+    const state = newGame();
+    for (const playerId of Object.keys(state.players)) {
+      expect(spyRoster(state, playerId)).toEqual([]);
+      expect(paidSpies(state, playerId)).toEqual([]);
+    }
+    const result = order(state, spyOn('p1', worldOf(state, 'p2'), 'relocate', 1), state.time);
+    expect(result.error).toBe('E_NO_AGENT');
+    expect(spyRoster(result.state, 'p1')).toEqual([]);
+  });
+
+  it('grants one usable regular agent only when the first bureau finishes', () => {
+    const state = newGame();
+    const home = state.capital!.p1!;
+    state.players.p1!.resources.credits = 25_000; // Cover the bureau, the subsequent mission and rebuilding.
+    const build = buildBuilding('p1', home, 'counterintel');
+    const start = order(state, build, state.time);
+    expect(start.error).toBeUndefined();
+    const job = start.state.scheduled.find((event) => event.type === 'construction.complete')!;
+    const cancelled = order(start.state, cancelConstruction('p1', home, job.seq), start.state.time);
+    expect(cancelled.error).toBeUndefined();
+    expect(spyRoster(advance(cancelled.state, job.at).state, 'p1')).toEqual([]);
+    expect(spyRoster(advance(start.state, job.at - 1).state, 'p1')).toEqual([]);
+
+    const done = advance(start.state, job.at);
+    const regular = [{ id: 1, gen: 1, state: 'rest', location: home }];
+    expect(spyRoster(done.state, 'p1')).toEqual(regular);
+    expect(paidSpies(done.state, 'p1')).toEqual(regular);
+    expect(spyRoster(done.state, 'p2')).toEqual([]);
+    expect(done.events.filter((event) => event.type === 'espionage.recruited')).toEqual([
+      { type: 'espionage.recruited', payload: { owner: 'p1', spyId: 1 } },
+    ]);
+    const dispatch = order(done.state, spyOn('p1', worldOf(state, 'p2'), 'relocate', 1), job.at);
+    expect(dispatch.error).toBeUndefined();
+
+    const upgrade = order(done.state, upgradeBuilding('p1', home, 'counterintel'), job.at);
+    expect(upgrade.error).toBeUndefined();
+    const upgraded = advance(upgrade.state, upgrade.state.scheduled.find((e) => e.type === 'construction.complete')!.at);
+    expect(spyRoster(upgraded.state, 'p1')).toEqual(regular);
+    expect(upgraded.events.some((e) => e.type === 'espionage.recruited')).toBe(false);
+
+    // Rebuild after destruction while the first agent is on a mission.
+    const rebuilding = structuredClone(dispatch.state);
+    rebuilding.planets[home]!.buildings = rebuilding.planets[home]!.buildings.filter((b) => b.type !== 'counterintel');
+    rebuilding.players.p1!.resources.credits = 1000;
+    const second = order(rebuilding, build, rebuilding.time);
+    expect(second.error).toBeUndefined();
+    const rebuilt = advance(second.state, second.state.scheduled.find((e) => e.type === 'construction.complete')!.at);
+    expect(spyRoster(rebuilt.state, 'p1')).toHaveLength(1);
+    expect(rebuilt.events.some((e) => e.type === 'espionage.recruited')).toBe(false);
+  });
+
+  it('keeps room for the bureau agent when a captured bureau has already turned enemy spies', () => {
+    const state = newGame();
+    const home = state.capital!.p1!;
+    const defectors = Array.from({ length: MAX_ROSTER - 1 }, (_, i) => ({
+      id: i + 1, gen: 1, state: 'rest' as const, location: home, defector: 'p2',
+    }));
+    state.spies = { p1: defectors };
+    state.spyOffers = { p1: [{ id: 1, from: 'p2', planetId: home, kind: 'wait', at: 0, until: 24 * HOUR }] };
+    expect(order(state, answerDefector('p1', 1, true), state.time).error).toBe('E_BAD_TARGET');
+    const start = order(state, buildBuilding('p1', home, 'counterintel'), state.time);
+    expect(start.error).toBeUndefined();
+    const job = start.state.scheduled.find((event) => event.type === 'construction.complete')!;
+    const done = advance(start.state, job.at);
+    expect(spyRoster(done.state, 'p1')).toEqual([
+      ...defectors, { id: MAX_ROSTER, gen: 1, state: 'rest', location: home },
+    ]);
+  });
+
   it('a recon mission on an enemy world grants a live window on it and burns the fee', () => {
     const before = funded();
     const target = worldOf(before, 'p2');
@@ -113,6 +194,8 @@ describe('espionage in the prototype kernel (SPY-8 playable)', () => {
     // SPY-24: deeds go only to a world the player knows — as if reconnoitred before.
     st = { ...st, scouted: { p1: { [target]: { owner: 'p2', at: st.time } } } };
     // SPY-13: one recon agent per world — the network goes on three different operations.
+    for (const id of [1, 2, 3]) st = order(st, spyOn('p1', target, 'relocate', id), st.time).state;
+    st = advance(st, st.spies!.p1![0]!.arrivesAt!).state;
     for (const op of ['recon', 'sabotage', 'theft'] as const) {
       const out = order(st, spyOn('p1', target, op), st.time);
       expect(out.error).toBeUndefined();

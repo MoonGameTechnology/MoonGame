@@ -49,11 +49,12 @@ import type { MetaState } from './meta';
 import { buildRecap } from './recap';
 import { catalogPortraitHtml } from './shipArt';
 import { shipCardHtml } from './shipCard';
+import { tourRunning } from './spotlightDom';
 import { invalidatePanel, renderPanel } from './sidePanel';
 import { PRODUCTION_UNITS } from './productionRoster';
 import { refusalText } from '../../decisions/refusalText';
 import { productionRequirementsHtml, productionUnlocksHtml } from './productionRequirementsView';
-import { enqueueBuild, myRes } from './worldQueries';
+import { afford, enqueueBuild, myRes } from './worldQueries';
 import { readLocal, writeLocal } from './localStore';
 
 /** Что справке нужно от игры. Мир, позывной, мета, досье и забег — в `main.ts`. */
@@ -190,7 +191,7 @@ function codexBuildBtn(kind: string, id: string): string {
       const code = canOrder(live(), upgradeBuilding(me(), p.id, id));
       if (code !== null) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
       const c = def ? matchCost(live(), buildingLevel(def, inst.level + 1).cost) : undefined;
-      return `<button class="cx-build" data-cx-upg="${id}"${code ? ' disabled' : ''}>${t('side.build.upgrade', { c: '' })}${cost(c, myRes())}</button>`;
+      return `<button class="cx-build" data-cx-upg="${id}">${afford(c) ? t('side.build.upgrade', { c: '' }) : t('build.action.queue') + ' · '}${cost(c, myRes())}</button>`;
     }
     const buildable = canBuildHere(p, id, data, feedsOnBiomass(live(), me(), data));
     // buildingLocked, а не только «уже стоит»: СТРОЯЩЕЕСЯ здание ещё не в p.buildings
@@ -199,7 +200,8 @@ function codexBuildBtn(kind: string, id: string): string {
     if (!buildable || game.buildingLocked(p.id, id)) return '';
     const code = canOrder(live(), buildBuilding(me(), p.id, id));
     if (code) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
-    return `<button class="cx-build" data-build="building:${id}">▣ ${t('codex.build-here')} · ${cost(matchCost(live(), data.buildings[id]?.cost), myRes())}</button>`;
+    const price = matchCost(live(), data.buildings[id]?.cost);
+    return `<button class="cx-build" data-build="building:${id}">▣ ${t(afford(price) ? 'codex.build-here' : 'build.action.queue')} · ${cost(price, myRes())}</button>`;
   }
   if (kind === 'u' && data.units[id]) {
     const code = canOrder(live(), buildUnit(me(), p.id, id, 1));
@@ -266,10 +268,10 @@ export function openCodexHub(): void {
   const box = document.getElementById('codexhub');
   if (!box) return;
   box.innerHTML =
-    `<div class="chbox"><div class="ch-head"><span class="cx-ic">?</span><b>${t('codex.hub.title')}</b></div>` +
+    `<div class="chbox"><div class="ch-head"><span class="cx-ic">?</span><b>${t('codex.hub.title')}</b>` +
+    `<button class="ch-close btn-x" id="ch-close" type="button" aria-label="${t('card.close')}">✕</button></div>` +
     `<input id="ch-search" class="ch-search" type="text" placeholder="${t('codex.hub.search.ph')}" aria-label="${t('codex.hub.search.aria')}">` +
-    `<div class="ch-body" id="ch-results"></div>` +
-    `<button class="cx-close" id="ch-close">${t('codex.hub.close')}</button></div>`;
+    `<div class="ch-body" id="ch-results"></div></div>`;
   const input = document.getElementById('ch-search') as HTMLInputElement | null;
   if (input) input.oninput = () => renderCodexResults(input.value);
   renderCodexResults('');
@@ -291,10 +293,20 @@ function showIntro(card: IntroCard): void {
   el.innerHTML =
     `<div class="inbox"><span class="in-ic">✦</span><div class="in-text"><b>${esc(t(card.titleKey))}</b>` +
     `<span>${esc(t(card.bodyKey))}</span></div><button class="in-ok">${t('onb.intro.ok')}</button></div>`;
+  // В хабе подсказка встаёт над его нижними вкладками: иначе первое нажатие по вкладке
+  // уходит в подсказку и только убирает её (аудит интерфейса 2026-11-20).
+  const nav = document.body.classList.contains('hub-open')
+    ? document.querySelector<HTMLElement>('#hub .hub-nav')
+    : null;
+  const navTop = nav?.offsetParent ? nav.getBoundingClientRect().top : 0;
+  if (el.style) el.style.paddingBottom = navTop > 0 ? `${Math.ceil(window.innerHeight - navTop + 8)}px` : '';
   el.classList.add('show');
 }
 // Panel-open hook: show the intro for `id` once (unless already seen / a veteran).
 export function maybeIntro(id: string): void {
+  // Во время урока окно объясняет сам урок, а вводная легла бы поверх его подсветки
+  // (ревизия обучения 2026-11-20). Не показанная — не прочитана: она дождётся настоящей партии.
+  if (tourRunning()) return;
   const seen = parseSeenIntros(readLocal(seenIntrosKey()));
   const veteran = game.loadMeta().xp > 0; // finished at least one match → knows the ropes
   const { card, seen: next } = resolveIntro(seen, id, { veteran });

@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
@@ -12,9 +13,12 @@ import { MemoryDropStore } from '../packages/server/src/store';
 import { MetaEconomy } from '../packages/server/src/metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packages/server/src/metaEconomyCatalog';
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
+import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
+import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
+import { cardPriceBand } from '../packages/server/src/cardMarket';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
 import { createMetaRewardDelivery } from '../packages/server/src/metaEconomyDelivery';
-import { commerceOffers } from '../packages/server/src/commerceCatalog';
+import { registerCommerceOffersRoute } from '../packages/server/src/commerceCatalog';
 import { registerMetaCommerce } from '../packages/server/src/metaCommerce';
 import { loadAvaMaps, loadDropTables, loadStarterArsenal, MODULE_MANIFEST_VERSION } from '../packages/server/src/scenario';
 import { skipIncompatibleMatch } from '../packages/server/src/matchRules';
@@ -52,6 +56,7 @@ import { createCorporateServices } from '../packages/server/src/corporateTransac
 import { declareAvaWar } from '../packages/server/src/serverWiring';
 import { salvageFromEvents } from '../packages/server/src/dropRoller';
 import { DEFAULT_MAP_ID, MAP_IDS, mapPreset, victoryFor, type MapId } from './src/mapCatalog';
+import { registerPlayerReports } from '../packages/server/src/playerReportApi';
 import { registerProfileApi } from '../packages/server/src/profileApi';
 import { settleMedalRewards } from '../packages/server/src/medalRewards';
 // UIX-4.4 (часть 1): push до игроков — тот же приёмник подписки и та же рассылка «своё и
@@ -62,7 +67,7 @@ import { createPushDispatcher } from '../packages/server/src/pushDispatch';
 import { MemoryPushStore, PostgresPushStore, type PushStore } from '../packages/server/src/store';
 import { MemoryPlayerActivityStore, PostgresPlayerActivityStore } from '../packages/server/src/playerActivity';
 import { registerPlayerActivityApi } from '../packages/server/src/playerActivityApi';
-import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from '../packages/server/src/profileStore';
+import { MemoryProfileStore, PostgresProfileStore, type ProfileStore, type HeroPresetStore } from '../packages/server/src/profileStore';
 import { creditProfileMatch } from '../packages/server/src/profileCredit';
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type BotAssignment, type BotIdentity } from '../packages/server/src/botRoster';
 import { botMatchLimit, startBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
@@ -70,8 +75,9 @@ import { StaggeredAi } from './src/aiScheduler';
 import { serverAiHeartbeat } from './src/serverAiClock';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
+import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
 import { botChatText } from '../scripts/botChatText';
-import type { Action, DomainEvent } from '../packages/shared-core/src/index';
+import type { Action, DomainEvent, GameState } from '../packages/shared-core/src/index';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves the prototype's OWN world over WebSocket so two browsers — or two phones
 // running the APK — can play the same session against one authoritative core.
@@ -156,7 +162,8 @@ import {
   data,
   networkSeats,
   networkSeatPlan,
-  networkStartsOf,
+  networkLayoutOf,
+  PLAYABLE_FACTIONS,
   parseNetworkMatchMode,
   seatAiDecision,
   stewardActive,
@@ -292,8 +299,14 @@ const playerHtmlPath = served
   ? 'prototype/dist/served/player.html'
   : 'prototype/dist/void-dominion-player.html';
 const assets = served ? readAssetDir(servedAssetsDir) : undefined;
-const devHtml = existsSync(devHtmlPath) ? readFileSync(devHtmlPath, 'utf8') : undefined;
-const playerHtml = existsSync(playerHtmlPath) ? readFileSync(playerHtmlPath, 'utf8') : undefined;
+function gameDocument(path: string): string | undefined {
+  // A file export and a game served by this host otherwise have identical HTML.
+  return existsSync(path)
+    ? readFileSync(path, 'utf8').replace('<head>', '<head><meta name="void-game-server" content="same-origin">')
+    : undefined;
+}
+const devHtml = gameDocument(devHtmlPath);
+const playerHtml = gameDocument(playerHtmlPath);
 const indexHtml = playerHtml ?? devHtml;
 // ADM-1: пульт администратора — отдельный артефакт того же `pnpm run prototype`.
 const adminHtmlPath = 'prototype/dist/void-dominion-admin.html';
@@ -341,7 +354,7 @@ let receiptStore: ReceiptStore;
 let userStore: UserStore;
 let friendStore: FriendStore;
 let commanderStore: CommanderStore;
-let profileStore: ProfileStore;
+let profileStore: ProfileStore & HeroPresetStore;
 let botStore: BotRosterStore;
 let registrationRewards: RegistrationRewardStore;
 let corpStore: CorpStore;
@@ -446,6 +459,7 @@ const metaCatalog = loadMetaEconomyCatalog(data);
 const starterArsenal = loadStarterArsenal(data);
 let shuttingDown = false;
 const arsenalRefreshes = new Set<Promise<void>>();
+const chatStore = pool ? new PostgresMatchChat(pool) : new MemoryMatchChat();
 let refreshGrantedArsenal: (accountId: string) => Promise<void> = async () => {};
 // ARS-4: таблицы выпадения — и для доставки наград, и для осколков за бои битвы корпораций.
 const dropTables = loadDropTables(data);
@@ -564,6 +578,10 @@ if (process.env.TRUST_PROXY === '1' && HOST_BIND !== '127.0.0.1' && HOST_BIND !=
 // New matches take their capacity and sides from the selected map: duel by default,
 // or four-player FFA. Legacy seating formats remain readable for existing sessions.
 const NETWORK_MODE = parseNetworkMatchMode(process.env.TEAMS);
+
+function availableSessionHouses(state: GameState, plan = networkLayoutOf(state, NETWORK_MODE)): string[] {
+  return plan.length ? [...new Set(plan.map(seat => seat.faction))] : [...PLAYABLE_FACTIONS];
+}
 const NET_SEATS = networkSeats(NETWORK_MODE, DEFAULT_MAP_ID);
 // MATCHES=N — сколько партий ЗАСЕЯТЬ на пустом сторе (default 1); тот же режим и та же
 // шкала времени у всех, браузер матчей показывает каждую. Это НЕ список партий хоста:
@@ -714,11 +732,9 @@ async function createHostedMatch(
   // В битве корпораций пустые места сторон — боты оркестратора (`bot:<место>`): человеку
   // их не занять, и метка остаётся.
   if (!ava && !restoredSnap) for (const seat of Object.values(initialState.players)) if (!seat.npc) delete seat.ai;
-  // CORP-5: эти места всю битву играет ИИ хоста — есть кто-то в партии или нет.
   const avaBots = new Set(
     ava ? Object.values(initialState.players).filter((p) => p.ai && !p.npc).map((p) => p.id) : [],
   );
-  // Rehydrate idempotency receipts so a retried action stays deduped across a restart.
   const initialReceipts = await receiptStore.loadAll(id);
 
   // ARS-4, как у боевого входа: осколки победителю каждого боя битвы корпораций по павшему
@@ -814,7 +830,7 @@ async function createHostedMatch(
     data, projection: runtime.projection,
     ruleset,
     rulesCatalog: publicRules(runtime, initialState, ruleset.config),
-    onChat: (message) => botSocial?.onMessage(message),
+    chatStore, onChat: (message) => botSocial?.onMessage(message),
     serverChatAllowed: (seat) => botSeats.has(seat),
     now: () => Date.now(),
     // Born running: the clock anchors at the initial game time (fresh world: Day 1
@@ -847,6 +863,7 @@ async function createHostedMatch(
     config: ruleset.config,
     initialCareer: restoredSnap?.career,
     initialMatchRewardProgress: restoredSnap?.matchRewardProgress,
+    initialSessionFactions: restoredSnap?.sessionFactions,
     initialEconomyActivity: restoredSnap?.economyActivity,
     ...(!ava ? { matchRewardPolicy: metaCatalog.finalMatch } : {}),
     careerAccounts: AUTH ? await nickSeatAccounts(accountStore, userStore, id)() : {},
@@ -910,6 +927,7 @@ async function createHostedMatch(
         createdAt: room.createdAt,
         endedAt: room.endedAt,
         clock: room.clockSnapshot,
+        sessionFactions: room.sessionFactionsSnapshot,
         economyActivity: room.economyActivitySnapshot,
         career: room.careerSnapshot,
         matchRewardProgress: room.matchRewardSnapshot,
@@ -1198,6 +1216,7 @@ const archiveViews = new ArchiveRoomCache({
     return new MatchRoom({
     id: snapshot.matchId, initialState: snapshot.state, initialSeq: snapshot.seq,
     initialCareer: snapshot.career, initialCreatedAt: snapshot.createdAt, initialEndedAt: snapshot.endedAt,
+    chatStore, initialSessionFactions: snapshot.sessionFactions,
     initialClock: snapshot.clock, initiallyStarted: true, kernel: runtime.kernel, data: runtime.data, projection: runtime.projection,
     ruleset: snapshot.ruleset, rulesCatalog: publicRules(runtime, snapshot.state, snapshot.ruleset!.config),
     timeScale: snapshot.clock?.timeScale ?? 1,
@@ -1258,8 +1277,7 @@ for (const id of roster.raise) {
 // Идущие битвы корпораций возвращаются битвами. Без учёток их некому играть — они ждут в
 // сторе запуска с AUTH.
 if (AUTH) for (const id of storedMatchIds.filter(isAvaMatchId)) await skipIncompatibleMatch(() => hostAvaMatch(id));
-// Unopened archives stay in the metadata catalog. Retire unwatched terminal hosts
-// only after their final durable write; every remaining room still consumes capacity.
+// Retire unwatched terminal hosts after their final write. Expire chat with the archive.
 let archiveSweeping = false;
 const archiveSweep = setInterval(() => {
   if (archiveSweeping || shuttingDown) return;
@@ -1271,6 +1289,7 @@ const archiveSweep = setInterval(() => {
     .finally(() => { archiveSweeping = false; });
 }, 60_000);
 archiveSweep.unref();
+const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);
 const restoredCount = hosted.filter((h) => h.restored).length;
 /**
@@ -1576,15 +1595,18 @@ const server = createMultiplayerServer({
         const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id);
         // The homeworld from the match's setup, never from live ownership (which would
         // retell every capture and loss to whoever reads the layout).
-        const starts = networkStartsOf(room.state, NETWORK_MODE);
+        const plan = networkLayoutOf(room.state, NETWORK_MODE);
+        const starts = new Map(plan.map(seat => [seat.id, seat.start]));
+        const houses = availableSessionHouses(room.state, plan);
         return {
           mapId: room.state.mapId ?? 'nexus',
+          houses,
           ended: room.state.match.status === 'ended',
           seats: Object.values(room.state.players).filter((p) => !p.npc).map((p) => ({
             playerId: p.id,
             name: nickOf.get(p.id) === null ? p.faction : p.name,
             faction: p.faction,
-            start: starts[p.id] ?? null,
+            start: starts.get(p.id) ?? null,
             taken: nickOf.has(p.id),
             nick: nickOf.get(p.id) ?? null,
           })),
@@ -1605,7 +1627,7 @@ const server = createMultiplayerServer({
     registerAvaFeed(app, { service: avaService });
     // The client self-configures: accounts mode shows the password field + goes
     // через register/login+join-token; nick mode keeps the old handshake.
-    app.get('/auth/status', async () => ({ enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
+    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
     if (AUTH) {
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
@@ -1693,20 +1715,18 @@ const server = createMultiplayerServer({
       });
       // MetaMarket (EC-3) — тот же слайс аукциона, что в проде: прото-хост не заводит
       // свою торговлю. Фаусет — из окружения, по умолчанию выключен.
-      registerArsenalApi(app, { store: arsenalStore, identify: identifySession });
+      registerArsenalApi(app, { store: arsenalStore, presets: { store: profileStore, data }, identify: identifySession });
       const refreshAccountArsenal = async (who: { accountId: string; login: string }): Promise<void> => {
         await syncAccountArsenal({ ...who, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
       };
       registerCorpMaterialsApi(app, new CorpMaterials({ store: metaEconomyStore, catalog: metaCatalog, corps: corpStore }), identifySession, process.env.CORPORATIONS_MAINTENANCE !== '1');
       registerMetaEconomyApi(app, { economy: metaEconomy, identify: identifySession, onChanged: refreshAccountArsenal,
         corpOf: (accountId) => corpStore.membershipOf(accountId) });
+      registerMatchSpeedupApi(app, { ledger: new MatchSovereignLedger(metaEconomyStore), identify: identifySession, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
       registerMetaCommerce(app, metaEconomy, metaEconomyStore);
-      app.get('/commerce/offers', async (_request, reply) => {
-        reply.header('cache-control', 'no-store');
-        return { offers: commerceOffers() };
-      });
+      registerCommerceOffersRoute(app);
       registerMetaMarketApi(app, { market: metaMarket, identify: identifySession,
-        onChanged: refreshAccountArsenal,
+        onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
         minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
       registerProfileApi(app, { corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, premium: (accountId) => metaEconomy.isPremium(accountId),
@@ -1725,9 +1745,8 @@ const server = createMultiplayerServer({
         corps: corpStore,
         identify: identifySession,
       });
-      // ADM-1: админский слайс — состав живой партии и снятие игрока с места. Тот же
-      // модуль, что у канонического хоста. Без `ADMIN_LOGINS` не монтируется вовсе:
-      // «администраторов не задали» — это ОТСУТСТВИЕ поверхности, а не открытая дверь.
+      registerPlayerReports(app,{identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
+        room:id=>registry.resolve(id)});
       registerAdminApi(app, {
         identify: identifySession,
         admins: ADMIN_LOGINS,
@@ -1828,7 +1847,7 @@ const server = createMultiplayerServer({
             claimed: resolved ? room.state.players[resolved.playerId]?.claimedAt !== undefined : undefined,
             preferredFaction,
             // Дома ЭТОГО матча — тот же список, что уходит в `/matches/:id/seats`.
-            knownFactions: [...new Set(Object.values(room.state.players).filter((p) => !p.npc).map((p) => p.faction))],
+            knownFactions: availableSessionHouses(room.state),
           });
           // ENTRY-3: заявка идёт ДЕЙСТВИЕМ через редьюсер, а не записью в состояние —
           // мутация мимо редьюсера не попадает в лог и ломает реплей. Отказ на любом шаге
@@ -1840,6 +1859,7 @@ const server = createMultiplayerServer({
             release: () => accountStore.releaseSeat(id, login),
             room,
             scientists: preferredScientists,
+            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId) } : {}),
           });
           if (!seat.ok) return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
           if (accountId) {
@@ -2029,7 +2049,7 @@ const printSummary = (): void => {
 const shutdown = (): void => {
   if (shuttingDown) return;
   shuttingDown = true;
-  clearInterval(archiveSweep);
+  clearInterval(archiveSweep); stopChatPruning();
   stopAvaSweeps();
   printSummary();
   // M3: land the aggregated summary as the LAST JSONL line — the per-line log keeps

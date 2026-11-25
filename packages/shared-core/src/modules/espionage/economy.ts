@@ -1,7 +1,7 @@
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { ResourceBag } from '../../data/schemas';
 import type { GameState, PlayerId, Spy } from '../../state/gameState';
-import { BASE_SPY_AGENTS, spyRoster } from '../../state/spyTravel';
+import { spyRoster } from '../../state/spyTravel';
 import { finiteOr, networkSize } from '../../util/spyLife';
 import { DISRUPT_FACTOR } from '../../util/spyDeeds';
 
@@ -15,7 +15,7 @@ export const SPY_SALARY = 24;
  *  work or lying low; a slot whose spy was killed or turned (`recruit`) is empty until the
  *  replacement arrives. A turned enemy agent (SPY-18) is paid by the side it now serves.
  *  Map inhabitants and defeated players hire nobody. */
-export function paidSpies(state: GameState, playerId: PlayerId, size = BASE_SPY_AGENTS): Spy[] {
+export function paidSpies(state: GameState, playerId: PlayerId, size?: number): Spy[] {
   const player = state.players[playerId];
   if (!player || player.npc !== undefined || player.status !== 'active') return [];
   return spyRoster(state, playerId, size).filter((spy) => spy.state !== 'recruit');

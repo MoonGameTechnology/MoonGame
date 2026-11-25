@@ -104,6 +104,22 @@ beforeEach(() => setLocale('ru'));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('main-game supply screen', () => {
+  it('shows cards in their own block, not among the materials (TEC-5)', () => {
+    const view = fixture();
+    expect(metaEconomyHtml(view)).not.toContain('Карточки');
+    view.materials.push({
+      id: 'card_speed_1h',
+      nameKey: 'meta.card.speed_1h',
+      tradable: 0,
+      soulbound: 5,
+      card: { kind: 'speedup', hours: 1 },
+    });
+    const html = metaEconomyHtml(view);
+    const cards = html.indexOf('Карточки');
+    expect(cards).toBeGreaterThan(0);
+    expect(html.indexOf('Ускорение 1 ч')).toBeGreaterThan(cards);
+  });
+
   it('separates personal material balances and leaves the workshop to the arsenal', () => {
     const html = metaEconomyHtml(fixture());
     expect(html).toContain('Торгуемые <b>5</b>');

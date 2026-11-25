@@ -63,7 +63,7 @@ import {
   renderDiplo,
   stanceRu,
 } from './diploWindow';
-import { tellSpyJourney } from './spyWindow';
+import { tellSpyGrowth, tellSpyJourney } from './spyWindow';
 import { syncCoalitions } from './coalitionWindow';
 import { isMine, seen, seenTail } from './eventVisibility';
 import { aaImpact } from './fireEffects';
@@ -81,14 +81,14 @@ import { addFlak, flashLanding, flashMines, flashProvince, noticeFlash } from '.
 import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './mapFog';
 import { markUnread, pushMsg, pushOffer } from './messageLog';
 import { EVENT_LOG_MAX, isRepeat, LOG_LINES, pushBounded } from './noteLog';
-import { playerOrder, tellBuild, tellHero, tellSteward } from './orderPipeline';
+import { playerOrder, tellBuild, tellHero, tellIntro, tellSteward } from './orderPipeline';
 import type { RecapEvent } from './recap';
 import { sectorRunActive } from './sectorRun';
 import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
 import { squadronCallsignOf } from './squadronPanel';
 import { stewardMine } from './stewardLog';
-import { toast } from './toastStack';
+import { queueNotice, toast } from './toastStack';
 import { deathCount, lossOwner, recordLoss, tallyDeath } from './warTally';
 import { timeLeft } from './worldQueries';
 
@@ -137,10 +137,12 @@ const defectorHost: DefectorHost = {
   spyLog: (line, type, payload) => pushSpyLog(line, type, payload),
 };
 
-/** Пакет событий мира — лента и перебежчики (их значок держится по состоянию мира). */
+/** Пакет событий мира — лента, перебежчики (их значок держится по состоянию мира) и
+ *  вставки обучения, которые поднимает сам мир. */
 export function handleFeed(events: DomainEvent[]): void {
   handleEvents(events);
   defectorEvents(events, defectorHost);
+  tellIntro(events);
 }
 
 /** Поднять ленту: хуки игры. Зовётся из `main.ts` один раз, до первой строки ленты. */
@@ -397,7 +399,11 @@ export function handleEvents(events: DomainEvent[]) {
     const ordnanceKey = ordnanceLogKey(e.type, p, ME);
     if (ordnanceKey) note(t(ordnanceKey, { damage: Math.round(Number(p.damage) || 0) }));
     if (tellSpyJourney(e.type, p, note)) continue; // SPY-8/23: отправка и путь своего шпиона
+    if (tellSpyGrowth(e.type, p, note)) continue; // SPM-3: опыт и новый ранг своего шпиона
     switch (e.type) {
+      case 'queue.sped':
+        if (p.playerId === ME && p.free) queueNotice(t('speedup.finished'));
+        break;
       case 'battle.started':
         // Видимость события — `eventVisibility.ts` (REFM-86): своё всегда, чужое только
         // на опознанном узле. Сеть фогует события на сервере, и местная симуляция обязана

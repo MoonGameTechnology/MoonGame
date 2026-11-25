@@ -5,6 +5,7 @@ import { moduleQuotes, upgradeModule, selectModule, grantModuleBlueprint, module
 import type { ModuleUpgradeCommand } from '@void/protocol';
 import type { GameData } from '@void/shared-core';
 import { createHash, randomUUID } from 'node:crypto';
+import { packCredit, packRefund } from './firstPack';
 import { hashJson as gameDataHash, type ArsenalItem } from '@void/shared-core';
 import { CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD } from '@void/protocol';
 import type {
@@ -296,7 +297,7 @@ export class MetaEconomy {
         materials: Object.entries(this.deps.catalog.materials).map(([id, material]) => ({
           id,
           nameKey: material.nameKey,
-          ...totals(account, id),
+          ...totals(account, id), ...(material.card ? { card: { ...material.card } } : {}),
         })),
         recipes: Object.keys(this.deps.catalog.recipes).map((id) => this.recipeView(account, id)),
         supplyGoal: account.supplyGoal ?? null,
@@ -600,9 +601,9 @@ export class MetaEconomy {
   }
 
   /** Rewarded-ad supplies allowed today: premium adds its extra ones. */
-  private adLimit(account: MetaEconomyAccount, now: number): number {
+  private adLimit(account: MetaEconomyAccount, now: number, own?: number): number {
     return (
-      this.deps.catalog.commerce.dailyAdLimit +
+      (own ?? this.deps.catalog.commerce.dailyAdLimit) +
       (premiumActive(account, now) ? this.deps.catalog.store.premium.extraDailyAds : 0)
     );
   }
@@ -1162,7 +1163,7 @@ export class MetaEconomy {
   }
 
   /** Season tempo in real time: one UTC day with the account's own orders in a match
-   *  grants the pass's `dailyXp` once, however many matches it played that day. */
+   *  grants the pass's `dailyXp` and the day's cards once, however many matches it played. */
   settleActiveDay(accountId: string, day: number): Promise<MetaCommandResult> {
     if (!Number.isSafeInteger(day) || day < 0 || day * DAY > Number.MAX_SAFE_INTEGER) {
       return Promise.resolve({ ok: false, code: 'E_META_FACTS' });
@@ -1172,15 +1173,11 @@ export class MetaEconomy {
       metaEconomyFingerprint(['active-day', day]),
       'season-day',
       { day },
-      (tx, account, receipt) =>
-        this.progressSeason(
-          tx,
-          { accountId, occurredAt: day * DAY },
-          account,
-          (season) => season.dailyXp ?? 0,
-          {},
-          receipt,
-        ),
+      (tx, account, receipt) => {
+        // TEC-7: the day also earns cards — tradeable, like anything earned in a match.
+        this.grantMaterials(account, this.deps.catalog.rewards.activeDayCards, false, 'match', `active-day:${day}`, day * DAY, receipt);
+        return this.progressSeason(tx, { accountId, occurredAt: day * DAY }, account, (season) => season.dailyXp ?? 0, {}, receipt);
+      },
     );
   }
 
@@ -1228,8 +1225,8 @@ export class MetaEconomy {
           if (providerReceipt) reject('E_IDEMPOTENCY_CONFLICT');
           const source: MaterialSource = command.source === 'rewarded_ad' ? 'ad' : 'commerce';
           if (source === 'ad') {
-            const counter = `ads:${Math.floor(receipt.at / DAY)}`;
-            if ((account.counters[counter] ?? 0) >= this.adLimit(account, receipt.at))
+            const own = product.dailyAdLimit, counter = `ads:${own ? `${command.productId}:` : ''}${Math.floor(receipt.at / DAY)}`; // TEC-8: own limit, own count
+            if ((account.counters[counter] ?? 0) >= this.adLimit(account, receipt.at, own))
               reject('E_AD_LIMIT');
             account.counters[counter] = safeAdd(account.counters[counter] ?? 0, 1);
           }
@@ -1256,11 +1253,8 @@ export class MetaEconomy {
             });
             account.itemSources[itemId] = { source, sourceId: command.commandId };
           }
-          if (product.sovereigns)
-            account.sovereigns = safeAdd(
-              account.sovereigns ?? 0,
-              product.sovereigns + (product.bonusSovereigns ?? 0),
-            );
+          // TEC-10: the account's first pack credits ×`firstPackFactor` (`firstPack.ts`).
+          if (product.sovereigns) account.sovereigns = safeAdd(account.sovereigns ?? 0, packCredit(account, product, command.commandId, this.deps.catalog.commerce.firstPackFactor));
           if (product.premiumSeason) {
             const season = this.deps.catalog.seasons.find(
               (row) => row.id === product.premiumSeason,
@@ -1364,7 +1358,7 @@ export class MetaEconomy {
         recoverable = false;
     }
     // Sovereigns already spent cannot be taken back automatically: a person reviews it.
-    const sovereigns = (product.sovereigns ?? 0) + (product.bonusSovereigns ?? 0);
+    const sovereigns = product.sovereigns ? packRefund(account, product, original.commandId) : 0;
     if ((account.sovereigns ?? 0) < sovereigns) recoverable = false;
     receipt.status = recoverable ? 'revoked' : 'review-required';
     if (recoverable) {

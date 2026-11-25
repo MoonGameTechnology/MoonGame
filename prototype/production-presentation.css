@@ -96,7 +96,15 @@
 #constructor.pw-production .pw-hero-summary .hx-tag { grid-column:2; font-size:10px; }
 #constructor.pw-production .pw-hero-summary .hx-dstat { grid-column:2; margin:0; }
 #constructor.pw-production .pw-hero-summary .hx-traits { font-size:11px; gap:3px; margin:5px 0; }
-#constructor.pw-production #herobody .hx-bays.ha-ability-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+#constructor.pw-production #herobody .hx-bays.ha-ability-grid,
+#constructor.pw-production #herobody .pw-hero-pool > .ha-ability-grid:has(> .hx-row) { grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr)); gap:4px; }
+#constructor.pw-production #herobody .hx-bays.ha-ability-grid { max-width:460px; }
+/* A reserve with slotted passives also needs a line for the passive badge. */
+#constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(.hx-grow > .hx-badge) { grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr)); }
+/* Four reserve slots fit across a phone. Deployed abilities also need room for a cast button. */
+@container (min-width:335px) {
+  #constructor.pw-production #herobody .hx-bays.ha-ability-grid:not(:has([data-hcast])) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
 #constructor.pw-production #herobody .hx-bays .hx-bay { display:flex; flex-direction:column; gap:4px; min-width:0; border:1px solid #465168; border-radius:8px; background:#091c28; }
 #constructor.pw-production #herobody .hx-bays .hx-note { font-size:10px; }
 #constructor.pw-production #herobody .hx-bays .hx-an { display:flex; flex-direction:column; align-items:center; text-align:center; font-size:10px; gap:4px; }
@@ -195,7 +203,7 @@ body #constructor.pw-production { padding:0; }
 #constructor.pw-production .pw-hero-summary { position:relative; border-color:var(--hero-slot-line,#465168); }
 #constructor.pw-production #herobody .pw-hero-summary .hx-ident { box-shadow:none; }
 #constructor.pw-production #herobody .pw-hero-summary .hx-name { grid-row:2; padding-right:25px; }
-#constructor.pw-production #herobody .pw-hero-summary .hx-gtag { grid-row:1; padding:0; background:none; border:0; text-transform:uppercase; letter-spacing:.08em; }
+#constructor.pw-production #herobody .pw-hero-summary .hx-gtag { grid-row:1; padding:0; background:none; border:0; }
 #constructor.pw-production #herobody .pw-hero-summary .hx-role { grid-row:3; grid-column:2; color:#94afb9; font-size:11px; }
 #constructor.pw-production .pw-hero-status { grid-row:4; grid-column:2; font-size:11px; color:#70dfbd; }
 #constructor.pw-production .pw-hero-description { font-size:12px; line-height:1.45; color:#b7cad4; margin:6px 0; }
@@ -275,9 +283,17 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production #herobody .hx-h.pw-ability-heading { display:flex; align-items:center; justify-content:space-between; margin:6px 0 3px; }
 #constructor.pw-production .pw-ability-heading b { color:#e1f0f3; font-size:13px; }
 #constructor.pw-production .pw-ability-heading span { font-size:11px; color:#94afb9; }
-#constructor.pw-production #herobody .hx-bays .hx-bay { min-height:108px; height:108px; padding:16px 4px 6px; }
+#constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) { box-sizing:border-box; width:100%; aspect-ratio:1; min-height:0; gap:2px; padding:4px; }
+#constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) > .hx-grow { position:relative; flex:1; display:grid; align-content:center; }
+#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hx-an { gap:2px; line-height:1.2; overflow-wrap:anywhere; }
+#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hero-pictogram { width:24px; height:24px; flex-basis:24px; }
+#constructor.pw-production .ha-ability-grid .pw-skill-description:not([open]) > summary { inset:0; height:auto; min-height:0; width:auto; }
+#constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(> .hx-row) { grid-auto-rows:1fr; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-row { padding:3px; min-height:min-content; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-an { display:flex; flex-direction:column; align-items:center; text-align:center; font-size:11px; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-badge { justify-self:center; text-align:center; white-space:normal; }
+#constructor.pw-production #herobody .pw-hero-pool .hx-btn { min-height:44px; }
 #constructor.pw-production #herobody .hx-bays .hx-bay.off { border-style:dashed; }
-#constructor.pw-production #herobody .hx-bays .hx-bayact { min-height:27px; }
 #constructor.pw-production #herobody .hx-bays .hx-badge { padding:0; border:0; background:none; color:#99b7c4; font-size:8px; }
 #constructor.pw-production #herobody .hx-bays [data-hunequip] { border-radius:7px; top:-4px; right:-1px; height:26px; min-height:26px; }
 #constructor.pw-production .pw-hero-summary > .pw-hero-pool:not([open]) { position:absolute; width:0; height:0; padding:0; border:0; overflow:hidden; }
@@ -294,7 +310,6 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production .pw-flagship-picker .pw-flagship-choice { display:block; color:#68dce3; font-size:11px; margin-top:4px; min-height:30px; padding:4px 40px 4px 0; }
 #constructor.pw-production .pw-flagship-picker .pw-flagship .ship-art { height:94px; margin:0; border:0; }
 #constructor.pw-production .pw-flagship-picker [data-hflagapply] { display:block; --sf-primary: #36cdd9; --sf-primary-hi: #70e3e9; --sf-accent: #5adce5; --sf-hi: #042029; --sf-glow: none; }
-@media(max-width:350px) { #constructor.pw-production #herobody .hx-bays.ha-ability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-height:500px) {
   body #constructor.pw-production { inset:0; padding:0; }
   body #constructor.pw-production .cnbox { width:100%; height:100%; max-height:100%; border-radius:0; padding:6px 8px; }
@@ -473,6 +488,22 @@ body #codex.pw-entity-card .cxbox { width:min(550px,100%); max-height:100%; disp
 #constructor.pw-production .pw-catalog-visual .pw-requirement-row { font-size:11px; }
 #constructor.pw-production .pw-catalog-visual .pw-requirement-row button { min-height:36px; }
 @media(max-width:700px) { #constructor.pw-production .pw-catalog-visual > .ship-art { height:115px; } }
+/* Каталог ровными рядами (заказ владельца 2026-11-25: «кривизна»). Карточки ряда были разной
+ * высоты — сетка ставила их по верху, а плашка условий над картинкой у одной карточки в одну
+ * строку, у соседней в четыре, — и «Оснастить» стояли лесенкой. Теперь карточка — подсетка
+ * ряда каталога: картинка, название, цена и кнопки у соседей на одной высоте, картинка тянется
+ * под плашку условий, а не обрывается над ней. Без subgrid — хотя бы равная высота и кнопки
+ * внизу карточки. */
+#constructor.pw-production .cn-hulls:has(> .pw-catalog-tile) { align-items:stretch; }
+#constructor.pw-production .pw-catalog-tile { display:flex; flex-direction:column; }
+#constructor.pw-production .pw-catalog-tile > .pw-catalog-actions { margin-top:auto; }
+#constructor.pw-production .pw-catalog-visual > .ship-art { height:auto; min-height:140px; }
+@media(max-width:700px) { #constructor.pw-production .pw-catalog-visual > .ship-art { min-height:115px; } }
+@supports (grid-template-rows: subgrid) {
+  #constructor.pw-production .pw-catalog-tile { display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:0; }
+  #constructor.pw-production .pw-catalog-tile > b { align-self:start; }
+  #constructor.pw-production .pw-catalog-tile > .pw-catalog-actions { align-self:end; }
+}
 /* ПК: плитки и карточки на стекле окна тоже стекло. Сплошные заливки выше закрывали карту,
  * и ползунок «Непрозрачность окон» на «Производство» не действовал (как у окна боя —
  * та же доля `--holo-window-alpha`). Всплывающие поверх окна диалоги остаются сплошными. */
@@ -489,6 +520,11 @@ body.holo-ui #constructor.pw-production :is(.pw-catalog-tile .pw-catalog-actions
 #constructor.pw-production .pw-bays .cn-bay .cn-tx::after,
 #constructor.pw-production #herobody .hx-bays [data-hunequip]::after,
 #constructor.pw-production .pw-hardware-remove::after { content:''; position:absolute; inset:-11px; pointer-events:auto; }
+#constructor.pw-production #herobody .ha-ability-grid [data-hunequip]::after { inset:-4px -4px auto auto; width:44px; height:44px; }
+@container (min-width:335px) and (max-width:399px) {
+  /* Keep the center of a compact tile available for its description. */
+  #constructor.pw-production #herobody .ha-ability-grid:not(:has([data-hcast])) [data-hunequip]::after { width:34px; }
+}
 /* Отсек узкий (80px): крестик меньше и ближе к углу, чтобы не касаться значка модуля. */
 #constructor.pw-production .pw-bays .cn-bay .cn-tx { top:3px; right:3px; width:20px; min-width:20px; height:20px; min-height:20px; font-size:12px; }
 /* Оснащение по макету владельца 2026-11-17 (https://claude.ai/artifact/9RKCiZGredC9kUtLB3J2jd):

@@ -83,7 +83,8 @@ const tap = (root: string, hits: Record<string, Record<string, string>>, id = ''
 
 function stubPage(): void {
   page = new Map();
-  vi.stubGlobal('document', { getElementById: el });
+  // Окно «Шпионаж» слушает цифры 1–8 на документе (SPM-1b); здесь клавиши не нажимаются.
+  vi.stubGlobal('document', { getElementById: el, addEventListener: () => {} });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.stubGlobal('location', { pathname: '/', href: '' });
   vi.stubGlobal('__PLAYER_BUILD__', false);
@@ -185,7 +186,7 @@ async function boot() {
 
 /** Имена мест в ростере по порядку строк. */
 const rosterNames = (): string[] =>
-  [...el('diplo').innerHTML.matchAll(/class="dp-name">([^ <]+)/g)].map((m) => m[1]!);
+  [...el('diplo').innerHTML.matchAll(/class="dp-prof"[^>]*>([^<]+)/g)].map((m) => m[1]!);
 
 describe('REFM-214 — окно и вкладки', () => {
   it('дверь открывает окно на вкладке; крестик и подложка закрывают', async () => {
@@ -283,10 +284,10 @@ describe('ник игрока в ростере', () => {
     const html = el('diplo').innerHTML;
     expect(html.indexOf('data-prof="p3"')).toBeLessThan(html.indexOf('data-prof="p1"'));
   });
-  it('без ника строка как прежде: имя дома, без ссылки', async () => {
+  it('без сетевого ника одиночный участник сохраняет сценарное имя', async () => {
     const { win } = await boot();
     win.openDiplo('diplo');
-    expect(el('diplo').innerHTML).not.toContain('dp-prof');
+    expect(el('diplo').innerHTML).toContain('data-prof="p3"');
     expect(rosterNames()).toContain('Вега');
   });
 
@@ -296,26 +297,44 @@ describe('ник игрока в ростере', () => {
     expect(env.nickPulls).toBe(1);
   });
 
-  it('ник человека идёт первым и кликабелен, у бота ника нет', async () => {
+  it('публичный ник участника показывается без названия дома', async () => {
     const { win, env } = await boot();
     env.nicks = { p1: 'orion', p2: 'bot-nick', p3: 'vega_42' };
     win.openDiplo('diplo');
     const html = el('diplo').innerHTML;
     expect(html).toContain('<button class="dp-prof" data-prof="p3"');
-    expect(html).toContain('>vega_42</button> <em>Вега · ');
-    expect(html).not.toContain('data-prof="p2"');
+    expect(html).toContain('>vega_42</button>');
+    expect(html).not.toContain('Вега');
+    expect(html).toContain('>bot-nick</button>');
   });
 
-  it('клик по нику открывает профиль игрока и не раскрывает строку; свой — свой профиль', async () => {
+  it('ник открывает карточку в матче, из неё доступен профиль аккаунта', async () => {
     const { win, env } = await boot();
     env.nicks = { p1: 'orion', p3: 'vega_42' };
     win.openDiplo('diplo');
     tap('diplo', { '.dp-prof': { prof: 'p3' }, '.dp-row': { seat: 'p3' } });
+    expect(el('playercard').dataset.seat).toBe('p3');
+    tap('playercard', { '.pc-dossier': {} });
     tap('diplo', { '.dp-prof': { prof: 'p1' } });
+    tap('playercard', { '.pc-dossier': {} });
     expect(env.profiles).toEqual(['vega_42', undefined]);
     expect(el('diplo').innerHTML).not.toContain('class="dp-actions"');
   });
 
+  it('личка использует ник до и после контакта, а фракция появляется только в карточке', async () => {
+    const { win, env } = await boot();
+    env.nicks.p3 = 'Pilot <42>';
+    win.conversations.open('p3');
+    expect(win.conversations.listHtml()).toContain('Pilot &lt;42&gt;');
+    expect(win.conversations.threadHtml()).toContain('Pilot &lt;42&gt;');
+    win.openSeatCard('p3');
+    expect(el('playercard').innerHTML).not.toContain('Amber Concord');
+    env.s.players.p1!.knownFactions = { p3: 'amber' };
+    win.refreshOpenPlayerCard();
+    expect(el('playercard').innerHTML).toContain('Amber Concord');
+    expect(el('playercard').innerHTML).toContain('Pilot &lt;42&gt;');
+    expect(win.conversations.listHtml()).not.toContain('Вега');
+  });
   it('досье карточки места ведёт в профиль по нику, а не по имени дома', async () => {
     const { win, env } = await boot();
     env.nicks = { p3: 'vega_42' };
@@ -397,13 +416,13 @@ describe('REFM-214 — карточки', () => {
     expect(env.orders).toEqual([]);
   });
 
-  it('досье ведёт в профиль аккаунта: чужое по логину места, своё без логина', async () => {
+  it('при отсутствии ника нельзя открыть профиль по имени дома, своё досье доступно', async () => {
     const { win, env } = await boot();
     win.openSeatCard('p3');
     tap('playercard', { '.pc-dossier': {} });
     win.openPlayerCard();
     tap('playercard', { '.pc-dossier': {} });
-    expect(env.profiles).toEqual(['Vega', undefined]);
+    expect(env.profiles).toEqual([undefined]);
     expect(el('playercard').classes.has('show')).toBe(false);
   });
 

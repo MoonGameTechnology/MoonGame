@@ -1,3 +1,4 @@
+export * from './util/heroSkillPreset';
 export { playablePlayerIds } from './state/playableSeats';
 /**
  * @void/shared-core — the deterministic, data-driven simulation core.
@@ -92,6 +93,8 @@ export {
   type Spy,
   type SpyState,
   type SpyOp,
+  type SpyLine,
+  type SpyWayPoint,
 } from './state/gameState';
 export {
   buildStateFromMap,
@@ -124,6 +127,8 @@ export {
   type MosaicSeed,
   type SealPlan,
 } from './state/mosaic';
+export { closedSky, crossesClosedSky, type ClosedSky } from './state/closedSky';
+export { isLandmark } from './state/landmarks';
 export {
   FORK_AT,
   FORK_DETOUR,
@@ -220,6 +225,7 @@ export {
   coalitionWallNow,
   coalitionGameTime,
   coalitionOf,
+  seedTeamCoalitions,
   type Coalition,
   type CoalitionClock,
   type CoalitionDeparture,
@@ -260,6 +266,7 @@ export { knownOwner } from './state/knownOwner';
 export { knownClosed } from './state/rightOfWay';
 export type { SeenSortie } from './state/aircraftSight';
 export { signatureSize, fleetSignalStrength, radarThreshold, SIG_MEDIUM, SIG_LARGE, SIGNAL_CLUSTER_RADIUS } from './state/radarSignals';
+export { projectSessionFactions } from './state/sessionFactions';
 export { viewSightCircles, sharedRadarSources, type SensorView, type RadarFootprint } from './state/sensorView';
 export type {
   Coverage,
@@ -597,6 +604,7 @@ export {
   serviceKey,
   SERVICE_MERGE_CAP,
 } from './util/stacks';
+export { auctionStartFloor } from './util/auctionPricing';
 export { buildModuleCopies, constructionModuleSnapshot } from './util/arsenalLoadout';
 export {
   effectiveStats,
@@ -819,6 +827,7 @@ export { defHasTrait, unitHasTrait, stacksHaveTrait } from './data/traits';
 export {
   marketModule,
   isTradable,
+  marketMinUnitPrice,
   MARKET_COMMISSION,
   type MarketEmbargoCapability,
 } from './modules/market';
@@ -834,16 +843,22 @@ export {
 } from './modules/trader';
 export { spyLevelsModule } from './modules/spyLevels';
 export {
-  SPY_LEVEL_STEPS,
-  SPY_LEVEL_THRESHOLDS,
-  SPY_MAX_LEVEL,
+  SPY_LINES,
+  SPY_RANK_THRESHOLDS,
+  SPY_MAX_RANK,
   SPY_XP,
   SPY_RECON_XP_HOURS,
-  SPY_LEVEL_BONUS,
-  spyLevel,
-  spyLevelBonus,
+  SPY_RANK_STEP,
+  SPY_GUARD_RANK_BONUS,
+  spyLineOf,
+  spyLineXp,
+  spyRank,
+  spyRanks,
+  spyRankSum,
+  spyOpRank,
+  spyRankFee,
+  spyRankTime,
   splitGuardXp,
-  type SpyLevel,
 } from './state/spyLevel';
 export {
   espionageModule,
@@ -852,6 +867,8 @@ export {
   MISSION_HOURS,
   RECON_LAYERS,
   SPY_OP_COST,
+  SPY_OP_MICRO,
+  spyOpFee,
   BASE_CHANCE as SPY_BASE_CHANCE,
   CHANCE_MIN as SPY_CHANCE_MIN,
   CHANCE_MAX as SPY_CHANCE_MAX,
@@ -875,6 +892,9 @@ export {
   spyHome,
   spyStandsAt,
   spyTerritoryFactor,
+  spyTurnBack,
+  spyWay,
+  spyWayAt,
   SPY_SPEED,
   SPY_NEUTRAL_FACTOR,
   SPY_ENEMY_FACTOR,
@@ -885,6 +905,7 @@ export { botDiplomacyModule } from './modules/botDiplomacy';
 export {
   botFavour,
   botEmbargoes,
+  favourBelow,
   approvalView,
   FAVOUR_BASE,
   FAVOUR_EMBARGO,
@@ -935,3 +956,7 @@ export type {
 
 export { attacks, combatantKey } from './state/battle';
 export { inspectBattle, type BattleReadout, type BattleModifier } from './state/battleReadout';
+// The value of time (TEC-1) and paid queue speed-ups (TEC-3): the host prices a speed-up with
+// the same functions the core checks the price with (TEC-3.1).
+export { hasTimeValue, resourceForHours } from './util/timeValue';
+export { finishesFree, speedupLeftHours, speedupPrice, type QueueRef } from './util/speedup';

@@ -76,6 +76,17 @@ describe('spyOdds — шанс на кнопке операции (SPY-19)', () 
     expect(knownDevelopment('sabotage', rich, [rich], data)).toBe(0);
   });
 
+  it('правило 9: ранг ветки задания — +3% успеха и −3% раскрытия за ранг', () => {
+    const o = spyOdds(1, 0, 0, 5);
+    expect(oddsPct(o.success)).toBe(75);
+    // 0.75 × (0.25 − 0.15) + 0.25 × (0.5 − 0.15)
+    expect(o.risk).toBeCloseTo(0.1625);
+    expect(spyOdds(1, 0, 0, 0)).toEqual(spyOdds(1, 0));
+    // зажим ядра: успех не выше 95%, раскрытие не ниже нуля
+    expect(spyOdds(3, 0, 1, 5).success).toBe(0.95);
+    expect(spyOdds(1, -1, 0, 5).risk).toBe(0);
+  });
+
   it('правило 8: постройки цели неизвестны или пусты — бонуса нет', () => {
     expect(knownDevelopment('theft', null, [[{ type: 'mine', level: 1 }]], data)).toBe(0);
     expect(knownDevelopment('theft', [], [], data)).toBe(0);

@@ -1,3 +1,4 @@
+import { MemoryMatchChat, PostgresMatchChat, startChatPruning, type MatchChatStore } from './matchChatStore';
 import {
   MemoryRegistrationRewardStore,
   PostgresRegistrationRewardStore,
@@ -11,7 +12,7 @@ import {
 } from './playerActivity';
 import type { MatchRoom } from './matchRoom';
 import { prepareRuntimeDatabase } from './databaseSecurity';
-import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from './profileStore';
+import { MemoryProfileStore, PostgresProfileStore, type ProfileStore, type HeroPresetStore } from './profileStore';
 import { MemoryMetaMarket, PostgresMetaMarket, type MetaMarket } from './metaMarket';
 import {
   MemoryMetaEconomyStore,
@@ -88,9 +89,10 @@ import {
 export interface Stores {
   playerActivity: PlayerActivityStore;
   corporateServices?: ReturnType<typeof createCorporateServices>;
-  profileStore: ProfileStore;
+  profileStore: ProfileStore & HeroPresetStore;
   registrationRewards: RegistrationRewardStore;
   store: MatchStore;
+  chatStore: MatchChatStore;
   receiptStore: ReceiptStore;
   /** Nick→seat identity. Durable (Postgres) alongside the match itself, so a returning
    *  nick resumes its own side after a restart — not just the match state (review #6). */
@@ -152,6 +154,8 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
     const economy = new MemoryMetaEconomyStore(memoryArsenal, memoryDrops, market);
     market.setEconomy(economy);
     const users = new MemoryUserStore();
+    const chatStore = new MemoryMatchChat();
+    const stopChatPruning = startChatPruning(chatStore, memoryMatches);
     const profiles = new MemoryProfileStore();
     const commanders = new MemoryCommanderStore();
     // One feed for both writers: the corp store announces a corp's own facts into it.
@@ -163,7 +167,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
       profileStore: profiles,
       registrationRewards: new MemoryRegistrationRewardStore(users, profiles, commanders),
       store: memoryMatches,
-      receiptStore: new MemoryReceiptStore(),
+      chatStore, receiptStore: new MemoryReceiptStore(),
       accountStore: new MemoryAccountStore(),
       userStore: users,
       corpStore: new MemoryCorpStore(feed, results),
@@ -183,7 +187,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
       friendStore: new MemoryFriendStore(),
       pushStore: new MemoryPushStore(),
       kind: 'memory',
-      close: () => Promise.resolve(),
+      close: () => { stopChatPruning(); return Promise.resolve(); },
     };
   }
   // Dynamic import so the memory path never loads `pg` (also kept `external` in
@@ -191,6 +195,9 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
   const { Pool } = await import('pg');
   const pool = new Pool({ connectionString: url });
   await prepareRuntimeDatabase(pool, env);
+  const chatStore = new PostgresMatchChat(pool);
+  const matchStore = new PostgresMatchStore(pool);
+  const stopChatPruning = startChatPruning(chatStore, matchStore);
   const market = new PostgresMetaMarket(pool, undefined, faucet);
   const economy = new PostgresMetaEconomyStore(pool);
   market.setEconomy(economy);
@@ -199,8 +206,8 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
     corporateServices: createCorporateServices(pool),
     profileStore: new PostgresProfileStore(pool),
     registrationRewards: new PostgresRegistrationRewardStore(pool),
-    store: new PostgresMatchStore(pool),
-    receiptStore: new PostgresReceiptStore(pool),
+    store: matchStore,
+    chatStore, receiptStore: new PostgresReceiptStore(pool),
     accountStore: new PostgresAccountStore(pool), // shares the pool; closed by pool.end()
     userStore: new PostgresUserStore(pool),
     corpStore: new PostgresCorpStore(pool),
@@ -220,7 +227,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
     friendStore: new PostgresFriendStore(pool),
     pushStore: new PostgresPushStore(pool),
     kind: 'postgres',
-    close: () => pool.end(),
+    close: () => { stopChatPruning(); return pool.end(); },
   };
 }
 
@@ -239,6 +246,7 @@ export function snapshotOf(room: MatchRoom): MatchSnapshot {
     createdAt: room.createdAt,
     ...(room.endedAt !== undefined ? { endedAt: room.endedAt } : {}),
     state,
+    sessionFactions: room.sessionFactionsSnapshot,
     economyActivity: room.economyActivitySnapshot,
     career: room.careerSnapshot,
     matchRewardProgress: room.matchRewardSnapshot,

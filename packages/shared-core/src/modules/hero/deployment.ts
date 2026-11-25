@@ -10,7 +10,9 @@ import { mobilizationBusy, mobilizationHead, queuedHeroCount } from '../../state
 import { orderLane } from '../../state/buildLane';
 import { battleAt } from '../../state/battle';
 import { isBombarded } from '../../state/orbit';
-import { matchUnitHours } from '../../util/pricing';
+import { matchUnitCost, matchUnitHours } from '../../util/pricing';
+import { canAfford, payCost, refundCost } from '../../util/treasury';
+import type { ResourceBag } from '../../data/schemas';
 
 type Destination = { at: string; beside?: string } | { code: string };
 interface DeploymentBodies {
@@ -101,7 +103,17 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       deploy(h, hero, target);
       return;
     }
-    if (h.state.planets[at]) {
+    // The hero's ship is paid like any unit on the line (owner 2026-11-22): at the moment the
+    // preparation really starts, never while it waits.
+    const price = heroPrice(h, hero);
+    const ownWorld = h.state.planets[at]?.owner === hero.owner;
+    if (ownWorld) {
+      if (
+        !mobilizationBusy(h.state, at, h.ctx.data) &&
+        mobilizationHead(h.state, at, h.ctx.data) === null &&
+        !affordable(h, hero, price)
+      )
+        return h.reject('E_INSUFFICIENT');
       const waiting =
         (h.state.planets[at]!.buildQueue ?? []).filter(
           (q) => orderLane(h.ctx.data, q) === 'mobilization',
@@ -115,13 +127,32 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
         orderId: h.state.scheduleSeq++,
       };
       pump(h, at);
-    } else start(h, hero, at); // spawn_fleet retains its existing destination contract
+      return;
+    }
+    // An allied world (`spawn_allied`) or an own fleet (`spawn_fleet`) is the skill's own
+    // landing: its own timer, nobody's line.
+    if (!affordable(h, hero, price)) return h.reject('E_INSUFFICIENT');
+    start(h, hero, at, price);
   });
 
-  function start(h: HandlerContext, hero: Hero, at: string): void {
+  function heroPrice(h: HandlerContext, hero: Hero): ResourceBag {
+    return matchUnitCost(h.state, h.ctx.data.units[bodies.heroShipUnit(h, hero)]) ?? {};
+  }
+  function affordable(h: HandlerContext, hero: Hero, price: ResourceBag): boolean {
+    const player = h.state.players[hero.owner];
+    return player !== undefined && canAfford(player.resources, price);
+  }
+  /** A paid preparation that ends without a ship returns its price. */
+  function refund(h: HandlerContext, hero: Hero, paid: ResourceBag | undefined): void {
+    const player = h.state.players[hero.owner];
+    if (player && paid) refundCost(player.resources, paid);
+  }
+
+  function start(h: HandlerContext, hero: Hero, at: string, price: ResourceBag): void {
+    payCost(h.state.players[hero.owner]!.resources, price);
     const hours = h.ctx.data.units[bodies.heroShipUnit(h, hero)]?.buildTimeHours || 10;
     const readyAt = h.ctx.now + hoursToMs(h.ctx, matchUnitHours(h.state, hours));
-    hero.mobilization = { target: at, startedAt: h.ctx.now, readyAt };
+    hero.mobilization = { target: at, startedAt: h.ctx.now, readyAt, paid: price };
     h.schedule(readyAt, 'hero.mobilization.complete', { heroId: hero.id, readyAt });
     h.emit('hero.mobilization.started', { owner: hero.owner, heroId: hero.id, at, readyAt });
   }
@@ -160,11 +191,16 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       pump(h, planetId);
       return;
     }
-    if (battleAt(h.state, planetId) || isBombarded(h.state, planetId, h.ctx.data)) {
+    const price = heroPrice(h, hero);
+    if (
+      battleAt(h.state, planetId) ||
+      isBombarded(h.state, planetId, h.ctx.data) ||
+      !affordable(h, hero, price) // an unpaid head waits, like a unit's (construction kit)
+    ) {
       retry(h, planetId);
       return;
     }
-    start(h, hero, planetId);
+    start(h, hero, planetId, price);
   }
   api.on('hero.mobilization.pump', (event, h) => {
     const planetId = (event.payload as { planetId?: string })?.planetId;
@@ -176,6 +212,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     for (const hero of Object.values(h.state.heroes ?? {})) {
       if (hero.mobilization?.target !== planetId || !('code' in destination(h, hero, planetId)))
         continue;
+      refund(h, hero, hero.mobilization.paid);
       delete hero.mobilization;
       h.state.scheduled = h.state.scheduled.filter(
         (e) =>
@@ -233,6 +270,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       'code' in target ||
       activeHeroCount(h.state, hero.owner) >= heroActiveCap(h.state, hero.owner, h.ctx.data)
     ) {
+      refund(h, hero, pending.paid);
       h.emit('hero.mobilization.cancelled', { owner: hero.owner, heroId });
       pump(h, pending.target);
       return;

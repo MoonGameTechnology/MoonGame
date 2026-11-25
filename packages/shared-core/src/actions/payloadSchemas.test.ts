@@ -39,6 +39,7 @@ const CLIENT_ACTION_TYPES = [
   'construction.resume',
   'technology.research',
   'technology.boost',
+  'queue.finish',
   'technology.queue',
   'technology.dequeue',
   'technology.queue.move',
@@ -146,6 +147,8 @@ describe('SV-1.2 · action payload schemas', () => {
       ['diplomacy.mapshare', { target: 'p2', on: false }], // расторгнуть / отозвать
       ['coalition.create', {}],
       ['espionage.spy', { planetId: 'home_b', op: 'recon' }],
+      ['espionage.spy', { planetId: 'home_b', op: 'relocate', fleetId: 'f2', spyId: 65 }],
+      ['espionage.cancel', { spyId: 1000 }],
       ['espionage.spy', { planetId: 'home_b', op: 'sabotage' }],
       ['espionage.spy', { planetId: 'home_b', op: 'research' }],
       ['espionage.spy', { planetId: 'home_a', op: 'counter' }], // SPY-11: your own world too

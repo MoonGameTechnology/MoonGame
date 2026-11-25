@@ -1,3 +1,4 @@
+import edition from '../../protocol/src/registrationTerms.json';
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { decodeJwt } from 'jose';
@@ -64,6 +65,27 @@ const post = (
   server.inject({ method: 'POST', url, payload: body as object });
 
 describe('SE-1.x · /auth/register + /auth/login', () => {
+  it('requires the served edition for public registrations and preserves the receipt on email collision', async () => {
+    vi.stubEnv('PUBLIC_RELEASE', '1');
+    try {
+      const users = new MemoryUserStore();
+      const server = authApp({ users, now: () => 123_000 });
+      const creds = { login: 'TestPilot', password: 'orbit-secret-pass', email: 'pilot@example.test' };
+      for (const extra of [{}, { acceptedTerms: null }, { acceptedTerms: 'stale' }]) {
+        const res = await post(server, '/auth/register', { ...creds, ...extra });
+        expect(res.json()).toEqual({ error: 'E_TERMS_VERSION' });
+        expect(await users.findUser(creds.login)).toBeNull();
+      }
+      await users.createUser('LegacyPilot', await hashPassword(creds.password, FAST), creds.email);
+      expect((await post(server, '/auth/login', { login: 'LegacyPilot', password: creds.password })).statusCode).toBe(200);
+      expect((await users.findUser('LegacyPilot'))?.termsAcceptance).toBeUndefined();
+      expect((await post(server, '/auth/register', { ...creds, acceptedTerms: edition.sha256 })).statusCode).toBe(201);
+      const account = await users.findUser(creds.login);
+      expect(account?.email).toBeUndefined();
+      expect(account?.termsAcceptance).toEqual({ revision: edition.revision, sha256: edition.sha256, acceptedAt: new Date(123_000).toISOString() });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it.each(['moderator', 'administrator', 'op-admin', 'аdmin123', 'поддержка', 'МODERATOR', 'МОДЕРАТОР', 'OFFIϹIAL', 'MODERAT0R', 'ADMⅠN', 'opߺadmin'])('refuses new staff-like callsign %s', async (login) => {
     const server = authApp();
     const response = await post(server, '/auth/register', { login, password: 'a quiet audit orbit 2026' });

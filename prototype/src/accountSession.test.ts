@@ -167,7 +167,7 @@ describe('REFM-215 — вход или регистрация', () => {
   it('вход пустил — сессия записана за позывным, регистрации и строки в ленте нет', async () => {
     const { acc, env } = await boot();
     server = () => reply(200, { token: 'T-old' });
-    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', 'a@b.c')).toBe('T-old');
+    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass')).toBe('T-old');
     expect(calls.map((c) => c.url)).toEqual([`${HTTP}/auth/login`]);
     expect(calls[0]!.init?.method).toBe('POST');
     expect(sent('/auth/login')).toEqual({ login: 'Ivan', password: 'secret-pass' });
@@ -176,25 +176,25 @@ describe('REFM-215 — вход или регистрация', () => {
     expect(env.status).toEqual([]);
   });
 
-  it('новый позывной: 401 на входе → регистрация с почтой и «Аккаунт создан»', async () => {
+  it('новый позывной: явная регистрация с почтой и «Аккаунт создан»', async () => {
     const { acc, env } = await boot();
     server = (url) =>
       url.endsWith('/auth/login') ? reply(401, {}) : reply(201, { token: 'T-new' });
-    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', 'a@b.c')).toBe('T-new');
+    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', { email: 'a@b.c', terms: 'test-edition' })).toBe('T-new');
     expect(sent('/auth/register')).toEqual({
       login: 'Ivan',
       password: 'secret-pass',
-      email: 'a@b.c',
+      email: 'a@b.c', acceptedTerms: 'test-edition',
     });
     expect(acc.sessionToken(BASE)).toBe('T-new');
     expect(env.notes).toEqual(['✔ ' + t('acc.created')]);
   });
 
-  it('401 на входе и 409 на регистрации — неверный пароль; почты не ввели — поля нет', async () => {
+  it('401 при входе — ошибка пароля, без скрытой регистрации', async () => {
     const { acc, env } = await boot();
     server = (url) => (url.endsWith('/auth/login') ? reply(401) : reply(409, {}));
     expect(await acc.ensureSession(BASE, 'Ivan', 'wrong-pass')).toBeNull();
-    expect(sent('/auth/register')).toEqual({ login: 'Ivan', password: 'wrong-pass' });
+    expect(calls.map(c => c.url)).toEqual([`${HTTP}/auth/login`]);
     expect(env.status).toEqual([t('acc.bad-pass')]);
     expect(cell.has(sessionKey(BASE))).toBe(false);
   });

@@ -21,6 +21,7 @@ const GAME =
 const SHEETS: Record<string, string> = {
   'styles/*.css': GAME,
   'holographic.css': read('../holographic.css'),
+  'pc-frame.css': read('../pc-frame.css'),
   'bridge-shell.css': read('../bridge-shell.css'),
   'mobile-console.css': read('../mobile-console.css'),
   'mobile-strategy.css': read('../mobile-strategy.css'),
@@ -91,7 +92,7 @@ const ACRONYMS: Record<'ru' | 'en', ReadonlySet<string>> = {
   ru: new Set('ИИ ПКО ПВО ЛС ОП КД ЛКМ ПКМ ПК НПЗ ОЗ ПРО БЧ АТК ЗАЩ СКР МБ'.split(' ')),
   en: new Set([
     ...'AI HP XP CD HQ DM AA PD PVE PVP FFA DEV FPS PC APK VPN MB'.split(' '),
-    ...'ATK DEF SPD II III IV VI VOID DOMINION SECTOR ZERO'.split(' '),
+    ...'ATK DEF SPD II III IV VI VII VIII VOID DOMINION SECTOR ZERO'.split(' '),
   ]),
 };
 const CAPS_WORD: Record<'ru' | 'en', RegExp> = {

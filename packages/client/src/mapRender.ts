@@ -316,7 +316,7 @@ export function renderMap(
     // A flying missile is a fleet too (SM-3.7b), flying straight at a point: an arrow on
     // its course, no hull and no ship count.
     if (isMissileFleet(f, opts.data)) {
-      if (f.flight) drawMissile(g, c, worldToScreen(f.flight.to, cam, vp, bounds), col);
+      if (f.flight) drawMissile(g, c, worldToScreen(f.flight.to, cam, vp, bounds), col, f.units[0]?.unit);
       continue;
     }
     if (ambushOf(state, f)) drawAmbushMark(g, c.x, c.y, col);

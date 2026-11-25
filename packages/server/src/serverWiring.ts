@@ -35,7 +35,7 @@ export interface MatchLoaderDeps {
   /** Account cosmetics consume only committed terminal snapshots; also reconciles a restart. */
   onTerminalState?: (matchId: string, state: GameState) => Promise<void>;
   stores: Pick<Stores, 'store' | 'receiptStore'> &
-    Partial<Pick<Stores, 'profileStore' | 'accountStore' | 'userStore'>>;
+    Partial<Pick<Stores, 'chatStore' | 'profileStore' | 'accountStore' | 'userStore'>>;
   careerAccounts?(matchId: string): Promise<Record<string, string>>;
   data: GameData;
   rulesets?: MatchRulesets;
@@ -150,6 +150,7 @@ export function createMatchLoader(
       initialSeq: snap.seq,
       initialCareer: snap.career,
       initialMatchRewardProgress: snap.matchRewardProgress,
+      chatStore: stores.chatStore, initialSessionFactions: snap.sessionFactions,
       initialEconomyActivity: snap.economyActivity,
       initialCreatedAt: snap.createdAt,
       initialEndedAt: snap.endedAt,

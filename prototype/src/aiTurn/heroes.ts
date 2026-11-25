@@ -15,6 +15,7 @@ import {
   slotUsage,
   isRocketMineFleet,
   rocketMinelayer,
+  matchUnitCost,
   type Hero,
   type Player,
 } from '../../../packages/shared-core/src/index';
@@ -84,6 +85,8 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
     for (const x of roster) {
       if (room <= 0) break;
       if (deployed(x) || x.mobilization || (x.cooldowns?.respawn ?? 0) > state.time) continue;
+      // The hero's ship is paid at the start of its preparation, like any unit.
+      if (!affordableCost(matchUnitCost(state, data.units[heroFlagshipUnit(x, data)]))) continue;
       out.push(spawnHero(ai, x.id, base.id));
       spawning.add(x.id);
       room -= 1;

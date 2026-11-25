@@ -147,10 +147,11 @@ const GAME_STATE_EXPOSURE: Record<keyof GameState, Exposure> = {
 };
 
 /** Как поле `Player` ведёт себя в ЧУЖОЙ карточке (своя доезжает целиком). */
-const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private'> = {
+const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private' | 'filtered'> = {
   id: 'public',
-  name: 'public',
-  faction: 'public',
+  name: 'filtered', // A seat label derived from its house stays hidden before contact.
+  faction: 'filtered', // NPC factions are public; playable rivals require a sighting.
+  knownFactions: 'owner-private',
   status: 'public', // выбыл или играет — видно всем
   ai: 'public',
   npc: 'public',
@@ -170,7 +171,9 @@ const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private'> = {
   steward: 'owner-private', // «спит — можно бить»
   stewardLog: 'owner-private',
   stewardHoldPoints: 'owner-private', // якоря обороны — наводка
+  heroSkillPresets: 'owner-private',
   arsenal: 'owner-private', // что соперник МОЖЕТ построить
+  speedup: 'owner-private', // сколько соперник заплатил за ускорение (TEC-3)
 };
 
 /** Ключи, которых нет в `GameState`, — их ДОБАВЛЯЕТ сама проекция. */
@@ -249,6 +252,7 @@ function maximalState(): GameState {
         status: 'active',
         ai: false,
         npc: 'neutral',
+        knownFactions: { p2: 'x' },
         team: 'A',
         claimedAt: 0,
         seated: true,
@@ -261,7 +265,9 @@ function maximalState(): GameState {
         steward: { posture: 'defend', until: 500 },
         stewardLog: [{ at: 50, kind: 'hold', node: 'A' }],
         stewardHoldPoints: ['A'],
+        heroSkillPresets: { commander: ['rally'] },
         arsenal: { hulls: ['scout'], modules: [] },
+        speedup: { usedHours: 2, day: 1, dayHours: 2 },
       },
       // Соперник: те же поля, засеянные канарейками.
       [RIVAL]: {
@@ -271,6 +277,7 @@ function maximalState(): GameState {
         status: 'active',
         ai: true,
         npc: 'pirate',
+        knownFactions: { rival: 'CANARY_faction_report' },
         team: 'B',
         claimedAt: 0,
         seated: true,
@@ -283,7 +290,9 @@ function maximalState(): GameState {
         steward: { posture: 'CANARY_posture', until: 900 },
         stewardLog: [{ at: 60, kind: 'evac', node: 'CANARY_node' }],
         stewardHoldPoints: ['CANARY_hold'],
+        heroSkillPresets: { commander: ['CANARY_skill'] },
         arsenal: { hulls: ['CANARY_hull'], modules: [] },
+        speedup: { usedHours: 77, day: 7, dayHours: 7 },
       },
     },
     planets: {

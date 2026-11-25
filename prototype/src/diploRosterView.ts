@@ -1,5 +1,4 @@
 import {
-  diploDisplayName,
   type DiploParticipant,
   type DiploRosterOptions,
   type DiploSort,
@@ -33,12 +32,7 @@ function orderLabel(view: DiploRosterOptions): string {
 }
 
 function nameHtml(row: DiploParticipant, tag: string): string {
-  const nick = row.kind === 'human' && row.nick;
-  if (!nick) return `<span class="dp-name">${esc(row.house)} <em>${tag}</em></span>`;
-  return (
-    `<span class="dp-name"><button class="dp-prof" data-prof="${esc(row.id)}" title="${t('diplo.profile')}">${esc(nick)}</button>` +
-    ` <em>${esc(row.house)} · ${tag}</em></span>`
-  );
+  return `<span class="dp-name"><button class="dp-prof" data-prof="${esc(row.id)}" title="${t('chat.open-card')}">${esc(row.name)}</button> <em>${tag}</em></span>`;
 }
 
 /** The list, its search and controls are one surface; treaty actions remain with diploWindow. */
@@ -60,7 +54,7 @@ export function diploRosterHtml(view: RosterView): string {
       const badge = view.badge(row.id);
       const stance =
         row.stance === null
-          ? `<span class="dp-tag">${t('comms.you')}</span>`
+          ? '<span class="dp-tag"></span>' // «Вы» уже стоит в подписи имени
           : `<span class="dp-stance" style="color:${view.stanceCol(row.stance)};border-color:${view.stanceCol(row.stance)}">${view.stanceLabel(row.stance)}</span>`;
       return (
         `<div class="dp-row${expanded ? ' open' : ''}${isMe ? ' me' : ''}" data-roster-seat="${esc(row.id)}"${isMe ? '' : ` data-seat="${esc(row.id)}"`}>` +
@@ -70,7 +64,7 @@ export function diploRosterHtml(view: RosterView): string {
         stance +
         (isMe
           ? ''
-          : `<button class="dp-expand btn-quiet" data-expand="${esc(row.id)}" aria-expanded="${expanded}" aria-label="${esc(t('diplo.actions', { name: diploDisplayName(row) }))}">${expanded ? '▴' : '▾'}</button>`) +
+          : `<button class="dp-expand btn-quiet" data-expand="${esc(row.id)}" aria-expanded="${expanded}" aria-label="${esc(t('diplo.actions', { name: row.name }))}">${expanded ? '▴' : '▾'}</button>`) +
         (!isMe && row.kind === 'ai' ? view.favour(row.id) : '') +
         `</div>` +
         (expanded ? view.actions(row.id) : '')

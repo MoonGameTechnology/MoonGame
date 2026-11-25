@@ -1,3 +1,4 @@
+import { publicRegistrationTerms } from './registrationTerms';
 import { createPinnedStores } from './rulesets/persistence';
 import { matchCreationAccess } from './matchCreationAccess';
 import { CorpMaterials } from './corpMaterials';
@@ -28,8 +29,11 @@ import { salvageFromEvents } from './dropRoller';
 import { MetaEconomy } from './metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from './metaEconomyCatalog';
 import { registerMetaEconomyApi } from './metaEconomyApi';
+import { registerMatchSpeedupApi } from './matchSpeedup';
+import { MatchSovereignLedger } from './matchSovereigns';
+import { cardPriceBand } from './cardMarket';
 import { createMetaRewardDelivery } from './metaEconomyDelivery';
-import { commerceOffers } from './commerceCatalog';
+import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal';
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
@@ -53,6 +57,7 @@ import {
   authRateFromEnv,
   type RecoveryMailer,
 } from './authApi';
+import { registerPlayerReports } from './playerReportApi';
 import { registerAdminApi, adminLoginsFromEnv } from './adminApi';
 import { kickSeat } from './seatKick';
 import { registerCorpApi } from './corpApi';
@@ -469,6 +474,7 @@ const matchApi: MatchApiDeps = {
       release: () => accountStore.releaseSeat(matchId, nick),
       room,
       scientists: preferredScientists,
+      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId) } : {}),
     });
       if (!seat.ok)
         return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
@@ -608,7 +614,7 @@ const server = createMultiplayerServer({
   seatLock: SEAT_LOCK, // REL-5: nick+ticket identity; `?player=` alone is refused when on
   httpRoutes: (app) => {
     app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({
-      enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
+      ...publicRegistrationTerms(), enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1',
     }));
     // The open-matches feed is PUBLIC and read-only — browsing joinable matches precedes
     // login and works with or without auth. Joining still needs a session (SE-1.x).
@@ -699,7 +705,7 @@ const server = createMultiplayerServer({
           registerMedalApi(scope, { service: medalService, identify });
             }
           // Arsenal witryna (ARS-5) — read-only, session-gated: my own items only.
-          registerArsenalApi(scope, { store: stores.arsenalStore, identify });
+          registerArsenalApi(scope, { store: stores.arsenalStore, presets: { store: stores.profileStore, data }, identify });
           registerCorpMaterialsApi(scope, new CorpMaterials({ store: stores.metaEconomy, catalog: metaCatalog, corps: stores.corpStore }), identify, process.env.CORPORATIONS_MAINTENANCE !== '1');
           registerMetaEconomyApi(scope, {
             economy: metaEconomy,
@@ -707,10 +713,9 @@ const server = createMultiplayerServer({
             onChanged: refreshAccountArsenal,
             corpOf: (accountId) => stores.corpStore.membershipOf(accountId),
           });
-          scope.get('/commerce/offers', async (_request, reply) => {
-            reply.header('cache-control', 'no-store');
-            return { offers: commerceOffers() };
-          });
+          // TEC-3.1: a queue speed-up paid in ◆ — debited under a receipt, refunded on refusal.
+          registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
+          registerCommerceOffersRoute(scope);
             registerProfileApi(scope, {
               corporations: stores.corpStore,
               profiles: stores.profileStore,
@@ -735,7 +740,7 @@ const server = createMultiplayerServer({
           // атомарной передачей и сжиганием комиссии. Пишущие маршруты под per-IP
           // лимитом (EC-0.3 wash-trading), фаусет по умолчанию выключен.
           registerMetaMarketApi(scope, { market: stores.metaMarket, identify,
-            onChanged: refreshAccountArsenal,
+            onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
             canTrade: async (accountId) => (await stores.commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
             minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => stores.commanderStore.xpOf(accountId)) });
           // Corp-arsenal rentals (ARS-6) — head/officer hands out a corp item.
@@ -796,9 +801,8 @@ const server = createMultiplayerServer({
             corps: stores.corpStore,
             identify,
           });
-          // ADM-1 — the operator's roster + kick, the SAME module the playtest host
-          // mounts. Authority is a login in ADMIN_LOGINS; empty ⇒ nothing is mounted
-          // at all (no admins named is an absent surface, not an open door).
+          registerPlayerReports(scope,{identify,seats:stores.accountStore,users:stores.userStore,measures:stores.chatStore.measures,
+            room:async id=> registry.get(id) ?? await registry.resolve?.(id)});
           registerAdminApi(scope, {
             identify,
             admins: ADMIN_LOGINS,

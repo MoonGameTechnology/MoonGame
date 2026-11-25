@@ -1,11 +1,13 @@
 /** РЫНОК В ХОДЕ БОТА (SLIM-3): свои лоты по таблице цен и одна выгодная чужая сделка. */
 import {
   MARKET_COMMISSION,
+  marketMinUnitPrice,
   botEmbargoes,
   type MarketSide,
   type Player,
 } from '../../../packages/shared-core/src/index';
 import { marketList, marketTake } from '../../../decisions/actions';
+import { data } from '../gameData';
 import type { AiTurn } from './turn';
 
 /**
@@ -23,12 +25,24 @@ import type { AiTurn } from './turn';
  * (`ECON-7`), но производится фабрикатором, которого у соперника может не быть, — то есть
  * ровно тот случай, когда у одного излишек, а у другого нехватка.
  */
-const TRADE_BOOK: Record<string, { keep: number; bid?: number; ask?: number }> = {
+type TradeQuote = { keep: number; bid?: number; ask?: number };
+const TRADE_BOOK: Record<string, TradeQuote> = {
   metal: { keep: 80, bid: 3 },
   microelectronics: { keep: 40, bid: 3, ask: 2 },
   food: { keep: 120, ask: 2 },
   energy: { keep: 120, ask: 2 },
 };
+function quote(good: string): TradeQuote | undefined {
+  const base = TRADE_BOOK[good];
+  if (!base) return;
+  const floor = marketMinUnitPrice(data, good);
+  return {
+    keep: base.keep,
+    bid: base.bid === undefined ? undefined : Math.max(base.bid, floor),
+    ask: base.ask === undefined ? undefined : Math.max(base.ask, floor),
+  };
+}
+
 /** Столько кредитов бот НЕ тратит на рынке — казна нужна стройке и войскам. */
 const TRADE_CREDIT_FLOOR = 300;
 
@@ -46,7 +60,7 @@ export function marketOrders(bot: AiTurn, pl: Player): void {
   // `resources` зависит от истории начислений, и один сид разыгрался бы по-разному.
   const goods = Object.keys(TRADE_BOOK);
   for (const good of goods) {
-    const book = TRADE_BOOK[good]!;
+    const book = quote(good)!;
     const have = stock(good);
     // NPC на слабом профиле получает прежний набор лотов: излишки на продажу и заявка на
     // металл. Заявка на микроэлектронику — из блока AI-BAL, она у обычных мест.
@@ -83,7 +97,7 @@ export function marketOrders(bot: AiTurn, pl: Player): void {
   for (const lot of skilled ? lots : []) {
     if (lot.owner === ai || lot.amount <= 0) continue;
     if (botEmbargoes(state, lot.owner, ai)) continue;
-    const book = TRADE_BOOK[lot.resource];
+    const book = quote(lot.resource);
     if (!book) continue;
     const have = stock(lot.resource);
     let qty: number;

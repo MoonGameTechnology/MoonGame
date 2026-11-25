@@ -25,11 +25,13 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
+  heroSkillLayout,
   effectiveStats,
   activeHeroCount,
   heroActiveCap,
   HERO_ACTIVE_CAP,
   matchUnitHours,
+  matchUnitCost,
   heroModuleSlots,
   knownSkillNodes,
   moduleAllowed,
@@ -44,6 +46,8 @@ import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, cost, fmtHrs, displayUnit } from './format';
 import { liveTimerHtml } from './liveTimers';
+import { techNeed } from '../../decisions/techNeed';
+import { techOfferLabel, techWhyHtml } from './techOffer';
 import {
   castHeroAbility,
   unlockHeroSkill,
@@ -217,7 +221,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     ? `<span class="hx-dead">${t('hero.hq.dead')}</span>`
     : fleet
       ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>`
-      : `<button class="hx-btn btn-main" data-hspawn="${hero.id}" ${active >= cap ? 'disabled' : ''}>${esc(deployLabel)}</button>`;
+      : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
   const summary = `<div class="pw-hero-stats"><div><small>${t('production.flagship')}</small><b>${esc(displayUnit(heroHullOf(hero)))}</b></div><div><small>${t('production.abilities')}</small><b>${wornOf(hero).length} / ${skillSlotsOf(hero)}</b></div><div><small>${t('production.status')}</small><b>${statusLabel}</b></div></div>`;
   const portrait = heroPortraitHtml(hero.archetype);
   const gradeKey = heroGradeKey(hero.grade);
@@ -240,7 +244,8 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
 
 
   const dossier = view.dossier ? heroDossierHtml(hero, view.dossier, res) : '';
-  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, fleet), dossier, deploy);
+  const innate = state.players[hero.owner]?.heroSkillPresets && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
+  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), dossier, deploy);
 }
 
 /** The skill tree tab as tiles (production window mockup, 2026-11-09): one rail per branch —
@@ -302,6 +307,27 @@ function skillSlotsOf(hero: HeroInst): number {
 /** The hull the hero's ship is made of — mirrors the core's `heroShipUnit`. */
 function heroHullOf(hero: HeroInst): string { return heroFlagshipUnit(hero, data); }
 
+/** The reserve hero's actions (owner 2026-11-22). «Мобилизовать» queues the hero on the
+ *  selected world's mobilization line like any unit and shows the hull's price, paid at the
+ *  start. Landing at an allied world / aboard an own fleet is the hero's own skill: a separate
+ *  button that picks the place on the map and takes nobody's line. A missing technology
+ *  replaces the buttons with the same requirement row the unit cards show. */
+function heroDeployActions(state: GameState, me: string, hero: HeroInst, label: string, full: boolean, res: Bag): string {
+  const hull = heroHullOf(hero);
+  const need = techNeed(state, me, data, 'unit', hull);
+  if (need)
+    return `<div class="pw-requirements" role="status"><div class="pw-requirement-row">${techWhyHtml(need)}<button data-bw-tech="${esc(need.offer)}">${techOfferLabel(need)}</button></div></div>`;
+  const price = state.techRules?.ruleset === 'main' ? matchUnitCost(state, data.units[hull]) ?? {} : {};
+  const priced = Object.values(price).some((v) => v > 0) ? ` · ${cost(price, res)}` : '';
+  const off = full ? ' disabled' : '';
+  const perks = (hero.abilities ?? []).map((a) => (a !== null ? data.heroAbilities[a]?.type : undefined));
+  const land = (['spawn_allied', 'spawn_fleet'] as const)
+    .filter((type) => perks.includes(type))
+    .map((type) => `<button class="hx-btn btn-second" data-hspawn-map="${esc(hero.id)}"${off}>${t(type === 'spawn_allied' ? 'hero.hq.land-ally' : 'hero.hq.land-fleet')}</button>`)
+    .join('');
+  return `<button class="hx-btn btn-main" data-hspawn="${esc(hero.id)}"${off}>${esc(label)}${priced}</button>${land}`;
+}
+
 /** Module bays of the hero's ship — the core's own `heroModuleSlots`, not a copy: the
  *  hull's typed slots, the grade's bonus (§0.38 — only the main hero has one) and the
  *  hero's Sector Zero star bays. A mirror here would miss whatever the core adds next, as it
@@ -347,20 +373,27 @@ function wornOf(hero: HeroInst): string[] {
  *  · spawn-markers are perks, not slots: they ride in the pool and cost nothing to
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
-function heroAbilitiesHtml(hero: HeroInst, now: number, poolOpen = false): string {
+function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
   const dead = hero.alive === false;
   // Slots hold abilities AND slotted passives (PVR-6.16): one list, one budget.
   const owned = [
     ...(hero.abilities ?? []).filter((a): a is string => a !== null && !!data.heroAbilities[a]),
     ...(hero.passives ?? []).filter((p) => !!slottedPassive(p)),
   ];
-  const worn = wornOf(hero).filter((a) => !!data.heroAbilities[a] || !!slottedPassive(a));
+  const worn = wornOf(hero).filter((a) => a === innate || !!data.heroAbilities[a] || !!slottedPassive(a));
   const slots = skillSlotsOf(hero);
   const free = Math.max(0, slots - worn.length);
 
   // --- слоты: занятые отсеки + пустые приглашения ---------------------------
   const bays: string[] = [];
   for (const ab of worn) {
+    if (ab === innate && data.heroPassives[ab]) {
+      const effect = data.heroPassives[ab]!;
+      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(effect.name))}</span>` +
+        skillInformation(tData(effect.name), t(effect.description ?? '')) +
+        `</div><span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span></div>`);
+      continue;
+    }
     const pd = slottedPassive(ab);
     if (pd) {
       // A worn passive has nothing to cast: it simply acts while it sits here.
@@ -386,7 +419,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, poolOpen = false): strin
       `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}</span>` +
         `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>` +
         `<div class="hx-bayact">${cast}` +
-        `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>` +
+        (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>`) +
         `</div></div>`,
     );
   }
@@ -523,7 +556,7 @@ function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Rec
 
 /** The overview tab — archetype line, a stat strip (abilities / tree progress / ship bays)
  *  and the hero's live passive bonuses. */
-function heroOverviewHtml(hero: HeroInst, now: number, fleet?: GameState['fleets'][string]): string {
+function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string]): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
   const open = Object.entries(data.heroSkillTrees).filter(
@@ -575,7 +608,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, fleet?: GameState['fleets
     html += `<div class="hx-h">${t('hero.person.ship-stats')}</div><div class="hx-ov">` +
       statsRows.map(([key, value]) => `<div class="hx-ovc"><b>${esc(value)}</b><span>${t(key)}</span></div>`).join('') + '</div>';
   }
-  html += heroAbilitiesHtml(hero, now);
+  html += heroAbilitiesHtml(hero, now, innate);
   return html;
 }
 
@@ -714,9 +747,9 @@ export function initHeroStaff(host: HeroStaffHost): {
       host.order(castHeroAbility(host.me(), heroId, abilityId));
       return 'repaint';
     }
-    const spawnBtn = tg.closest('[data-hspawn]') as HTMLElement | null;
+    const spawnBtn = (tg.closest('[data-hspawn-map]') ?? tg.closest('[data-hspawn]')) as HTMLElement | null;
     if (spawnBtn) {
-      const heroId = spawnBtn.dataset.hspawn!;
+      const heroId = spawnBtn.dataset.hspawnMap ?? spawnBtn.dataset.hspawn!;
       host.armSpawn(heroId);
       const hero = host.state().heroes?.[heroId];
       const perks = (hero?.abilities ?? []).map((a) =>

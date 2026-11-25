@@ -42,6 +42,8 @@ export interface MatchSnapshot {
   clock?: MatchClock;
   /** Immutable first observation per [playerId, claimedAt], outside GameState. */
   economyObservations?: Record<string, EconomyObservation>;
+  /** Viewer/subject seat tenures to the faction learned by that viewer. Outside replay state. */
+  sessionFactions?: Record<string, string>;
   /** Bounded verified activity IDs per [playerId, claimedAt, role], outside GameState. */
   economyActivity?: Record<string, string[]>;
 }
@@ -179,6 +181,7 @@ export interface UserRecord {
   userId: string;
   /** Durable eligibility; absent/false for accounts predating the registration reward. */
   registrationReward?: boolean;
+  termsAcceptance?: { revision: string; sha256: string; acceptedAt: string };
   /** The login as the user typed it at registration (display form). Uniqueness is
    *  CASE-INSENSITIVE — `Vasya` and `vasya` are the same account. */
   login: string;
@@ -207,6 +210,7 @@ export interface UserStore {
     login: string,
     passHash: string,
     email?: string,
+    receipt?: UserRecord['termsAcceptance'],
   ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }>;
   findUser(login: string): Promise<UserRecord | null>;
   /** Look up by recovery email (case-insensitive). Null when no account carries it — the

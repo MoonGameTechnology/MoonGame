@@ -3,8 +3,16 @@
  * на карте и вопрос «Да / Нет». Страница — заглушки элементов, как у окна дипломатии.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasKey, t } from '../../localization/runtime';
-import type { Action, GameState } from '../../packages/shared-core/src/index';
+import { hasKey, LOCALE, t } from '../../localization/runtime';
+import {
+  SPY_LINES,
+  SPY_MAX_RANK,
+  SPY_OP_COST,
+  SPY_OP_MICRO,
+  type Action,
+  type GameState,
+} from '../../packages/shared-core/src/index';
+import { SPY_ABILITY_RANKS } from '../../decisions/spyRanks';
 import { SPY_CALLSIGNS, type SpyRecordView } from '../../decisions/spyRoster';
 import { SPY_TASKS } from '../../decisions/spyTasks';
 import { newGame, START_CANDIDATES } from './game';
@@ -26,6 +34,14 @@ interface El {
 }
 
 let page: Map<string, El>;
+/** Слушатели клавиш документа (цифры 1–8 окна заданий). */
+let keys: Array<(ev: unknown) => void>;
+const key = (code: string, mods: Record<string, boolean> = {}): boolean => {
+  let prevented = false;
+  for (const fn of keys)
+    fn({ code, ctrlKey: false, altKey: false, metaKey: false, repeat: false, target: null, ...mods, preventDefault: () => (prevented = true) });
+  return prevented;
+};
 function stub(id: string): El {
   const on = new Map<string, Array<(ev: unknown) => void>>();
   const el: El = {
@@ -58,7 +74,12 @@ const tap = (root: string, hits: Record<string, Record<string, string>>): void =
 
 function stubPage(): void {
   page = new Map();
-  vi.stubGlobal('document', { getElementById: el });
+  keys = [];
+  vi.stubGlobal('document', {
+    getElementById: el,
+    querySelector: () => null,
+    addEventListener: (type: string, fn: (ev: unknown) => void) => void (type === 'keydown' && keys.push(fn)),
+  });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.stubGlobal('location', { pathname: '/', href: '' });
   vi.stubGlobal('__PLAYER_BUILD__', false);
@@ -90,7 +111,7 @@ async function boot(spies: SpyRecordView[], opts?: { fog?: boolean }) {
   // SPY-24: the enemy capital is out of sight; a spy of p1 has been there, so p1 knows it.
   if (!opts?.fog) s.scouted = { p1: { [enemy]: { owner: 'p2', at: s.time } } };
   const env = {
-    s: { ...s, spies: { p1: spies } } as GameState,
+    s: { ...s, spies: { p1: spies.map(a => ({ ...a, location: a.location === 'cap' ? mine : a.location === 'enemy' ? enemy : a.location })) } } as GameState,
     orders: [] as Action[],
     notes: [] as string[],
     accept: true,
@@ -120,6 +141,16 @@ describe('тексты окна заведены', () => {
       expect(hasKey(`spy.status.${st}`)).toBe(true);
     for (const b of ['here', 'unscouted', 'no-owner', 'owner-out', 'own-world', 'coalition'])
       expect(hasKey(`spy.block.${b}`)).toBe(true);
+  });
+
+  it('SPM-3: у каждой ветки имя и умения 3-го и 5-го ранга, у ранга — звание, у шага — подпись', () => {
+    for (const line of SPY_LINES) {
+      expect(hasKey(`spy.line.${line}`)).toBe(true);
+      for (const r of SPY_ABILITY_RANKS) expect(hasKey(`spy.ability.${line}.${r}`)).toBe(true);
+    }
+    for (let r = 1; r <= SPY_MAX_RANK; r++) expect(hasKey(`spy.rank.title.${r}`)).toBe(true);
+    for (const e of ['chance', 'detect', 'time', 'price', 'guard']) expect(hasKey(`spy.effect.${e}`)).toBe(true);
+    for (const st of ['soon', 'open']) expect(hasKey(`spy.ability.${st}`)).toBe(true);
   });
 });
 
@@ -164,22 +195,15 @@ describe('окно «Шпионаж»', () => {
     expect(html).toContain(t('spy.windows.empty'));
   });
 
-  it('телефон: плитка выбирает задание, кнопка панели ведёт к выбору мира', async () => {
+  it('телефон: из столицы выбирается внедрение, до прибытия саботаж скрыт', async () => {
     const { win } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
     el('rail-spy').click();
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
-    let html = el('spywin').innerHTML;
-    expect(html.match(/class="sp-tile[ "]/g)).toHaveLength(SPY_TASKS.length);
-    expect(html).toContain('data-spy-go="recon"'); // по умолчанию разведка
-    expect(html).toContain(t('spy.btn.pick-world'));
-    tap('spywin', { '[data-spy-sel]': { spySel: 'theft' } });
-    html = el('spywin').innerHTML;
-    expect(html).toContain('data-spy-go="theft"');
-    expect(html).toContain(t('spy.task.kind.hot'));
-    expect(win.spyPicking()).toBe(false); // выбор плитки ещё не отправляет
-    tap('spywin', { '[data-spy-go]': { spyGo: 'theft' } });
+    expect(el('spywin').innerHTML).not.toContain('data-spy-sel="sabotage"');
+    tap('spywin', { '[data-spy-sel]': { spySel: 'relocate' } });
+    expect(el('spywin').innerHTML).toContain('data-spy-go="relocate"');
+    tap('spywin', { '[data-spy-go]': { spyGo: 'relocate' } });
     expect(win.spyPicking()).toBe(true);
-    expect(el('spypick').innerHTML).toContain(t('spy.task.theft.name'));
   });
 
   it('из меню: задание → выбор мира на карте → «Нет» к выбору → «Да» отдаёт приказ', async () => {
@@ -187,9 +211,9 @@ describe('окно «Шпионаж»', () => {
     el('rail-spy').click();
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
     const cards = el('spywin').innerHTML;
-    expect(cards.match(/class="sp-card"/g)).toHaveLength(SPY_TASKS.length);
+    expect(cards.match(/class="sp-card"/g)).toHaveLength(2);
     expect(cards).not.toContain('disabled'); // мир ещё не выбран
-    tap('spywin', { '[data-spy-task]': { spyTask: 'theft' } });
+    tap('spywin', { '[data-spy-task]': { spyTask: 'relocate' } });
     expect(el('spywin').classes.has('show')).toBe(false);
     expect(el('spypick').classes.has('show')).toBe(true);
     expect(el('spypick').innerHTML).toContain('data-spy-pick-cancel');
@@ -203,25 +227,67 @@ describe('окно «Шпионаж»', () => {
     win.spyPickTap(enemy);
     tap('spywin', { '[data-spy-yes]': {} });
     expect(env.orders.map(order)).toEqual([
-      { type: 'espionage.spy', payload: { spyId: 1, planetId: enemy, op: 'theft' } },
+      { type: 'espionage.spy', payload: { spyId: 1, planetId: enemy, op: 'relocate' } },
     ]);
     expect(win.spyPicking()).toBe(false);
     expect(el('spypick').classes.has('show')).toBe(false);
   });
 
-  it('SPY-24: мир в тумане, где не бывал свой шпион, — только разведка и переезд', async () => {
+  it('ПК: цифра 1–8 нажимает карточку по порядку, номер виден на карточке, в списке цифры молчат', async () => {
+    const { win } = await boot([{ id: 1, state: 'wait', location: 'enemy' }]);
+    el('rail-spy').click();
+    expect(key('Digit5')).toBe(false); // список шпионов: заданий нет
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    const cards = el('spywin').innerHTML;
+    SPY_TASKS.forEach((_, i) => expect(cards).toContain(`<kbd class="sp-key">${i + 1}</kbd>`));
+    expect(key('Digit5', { ctrlKey: true })).toBe(false);
+    expect(win.spyPicking()).toBe(false);
+    expect(key('Digit5')).toBe(true);
+    expect(win.spyPicking()).toBe(false);
+    expect(el('spywin').innerHTML).toContain('data-spy-yes');
+  });
+
+  it('SPM-10: у сложного задания цена в кредитах и микроэлектронике, у тихого — только кредиты', async () => {
+    const { win, enemy } = await boot([{ id: 1, state: 'wait', location: 'enemy' }]);
+    el('rail-spy').click();
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    const card = (task: string) => el('spywin').innerHTML.split(`data-spy-task="${task}"`)[1]!.split('</button>')[0]!;
+    expect(card('theft')).toContain(`<span>${SPY_OP_COST.theft}</span>`);
+    expect(card('theft')).toContain(`class="sp-me"`);
+    expect(card('theft')).toContain(`<span>${SPY_OP_MICRO.theft}</span>`);
+    expect(card('recon')).toContain(`<span>${SPY_OP_COST.recon}</span>`);
+    expect(card('recon')).not.toContain('sp-me');
+    expect(card('relocate')).toContain(`<span>${SPY_OP_COST.relocate}</span>`); // переезд больше не бесплатный
+    tap('spywin', { '[data-spy-task]': { spyTask: 'theft' } });
+    win.spyPickTap(enemy);
+    expect(el('spywin').innerHTML).toContain(
+      t('spy.task.cost-micro', { c: SPY_OP_COST.theft, m: SPY_OP_MICRO.theft! }),
+    );
+  });
+
+  it('ПК: цифра погашенного задания на выбранном мире ничего не делает', async () => {
+    const { win, enemy } = await boot([{ id: 1, state: 'rest', location: 'cap' }], { fog: true });
+    win.openSpyWindow(enemy);
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    key(`Digit${SPY_TASKS.indexOf('theft') + 1}`); // мир в тумане: кража погашена
+    expect(el('spywin').innerHTML).not.toContain('data-spy-yes');
+    key('Digit1');
+    expect(el('spywin').innerHTML).toContain('data-spy-yes');
+  });
+
+  it('SPY-24: мир в тумане, где не бывал свой шпион, — сначала только переезд', async () => {
     const { win, enemy } = await boot([{ id: 1, state: 'rest', location: 'cap' }], { fog: true });
     win.openSpyWindow(enemy);
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
     const cards = el('spywin').innerHTML;
-    expect(cards).toContain('data-spy-task="theft" disabled');
-    expect(cards).toContain('data-spy-task="counter" disabled');
-    expect(cards).not.toContain('data-spy-task="recon" disabled');
+    expect(cards).not.toContain('data-spy-task="theft"');
+    expect(cards).not.toContain('data-spy-task="counter"');
+    expect(cards).not.toContain('data-spy-task="recon"');
     expect(cards).not.toContain('data-spy-task="relocate" disabled');
   });
 
   it('хозяин мира выбыл — только разведка и переезд: остальное ядро отвергнет (E_NO_PLAYER)', async () => {
-    const { win, env, enemy } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    const { win, env, enemy } = await boot([{ id: 1, state: 'wait', location: 'enemy' }]);
     env.s.players.p2!.status = 'defeated';
     win.openSpyWindow(enemy);
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
@@ -230,16 +296,16 @@ describe('окно «Шпионаж»', () => {
     expect(cards).toContain('data-spy-task="counter" disabled');
     expect(cards).toContain(t('spy.block.owner-out'));
     expect(cards).not.toContain('data-spy-task="recon" disabled');
-    expect(cards).not.toContain('data-spy-task="relocate" disabled');
+
   });
 
   it('невозможный мир объясняется в ленте, а «Отменить выдачу» закрывает выбор', async () => {
     const { win, env, mine } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
     el('rail-spy').click();
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
-    tap('spywin', { '[data-spy-task]': { spyTask: 'sabotage' } });
+    tap('spywin', { '[data-spy-task]': { spyTask: 'relocate' } });
     win.spyPickTap(mine);
-    expect(env.notes).toEqual([t('spy.block.own-world')]);
+    expect(env.notes).toEqual([t('spy.block.here')]);
     expect(el('spywin').innerHTML).not.toContain('data-spy-yes');
     tap('spypick', { '[data-spy-pick-cancel]': {} });
     expect(win.spyPicking()).toBe(false);
@@ -251,14 +317,27 @@ describe('окно «Шпионаж»', () => {
     win.openSpyWindow(mine);
     tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
     const cards = el('spywin').innerHTML;
-    expect(cards).toContain('data-spy-task="sabotage" disabled');
+    expect(cards).not.toContain('data-spy-task="sabotage"');
     expect(cards).not.toContain('data-spy-task="counter" disabled');
-    expect(cards).not.toContain('data-spy-task="relocate" disabled');
+    expect(cards).toContain('data-spy-task="relocate" disabled');
     tap('spywin', { '[data-spy-task]': { spyTask: 'counter' } });
     expect(win.spyPicking()).toBe(false);
     tap('spywin', { '[data-spy-yes]': {} });
     expect(env.orders.map(order)).toEqual([
       { type: 'espionage.spy', payload: { spyId: 1, planetId: mine, op: 'counter' } },
+    ]);
+  });
+
+  it('выбирает конкретный флот в порту и передаёт его идентификатор с приказом', async () => {
+    const { win, env, mine } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    env.s.fleets.target = { id: 'target', owner: 'p2', location: mine, movement: null, traits: [], units: [] };
+    win.openSpyWindow(mine);
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    tap('spywin', { '[data-spy-task]': { spyTask: 'relocate' } });
+    expect(el('spywin').innerHTML).toContain('data-spy-carrier');
+    tap('spywin', { '[data-spy-yes]': {} });
+    expect(env.orders.map(order)).toEqual([
+      { type: 'espionage.spy', payload: { spyId: 1, planetId: mine, op: 'relocate', fleetId: 'target' } },
     ]);
   });
 
@@ -274,6 +353,85 @@ describe('окно «Шпионаж»', () => {
     tap('spywin', { '[data-spy-cancel]': { spyCancel: '3' } });
     tap('spywin', { '[data-spy-yes]': {} });
     expect(env.orders.map(order)).toEqual([{ type: 'espionage.cancel', payload: { spyId: 3 } }]);
+  });
+
+  it('SPM-3: «i» открывает досье — четыре ветки с рангом, званием и опытом; «‹» ведёт назад', async () => {
+    await boot([{ id: 1, state: 'rest', location: 'cap', lines: { theft: 7.5, counter: 1 } } as SpyRecordView]);
+    el('rail-spy').click();
+    let html = el('spywin').innerHTML;
+    expect(html).toContain('data-spy-info="1"');
+    expect(html).toContain('<b class="sp-rk"'); // сумма рангов на фото: 3 + 1
+    expect(html).toContain('>4</b>');
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    html = el('spywin').innerHTML;
+    expect(html.match(/class="sp-br /g)).toHaveLength(4);
+    expect(html).toContain(t('spy.rank.sum', { n: 4 }));
+    expect(html).toContain(t('spy.rank.title.3')); // звание шпиона — по старшей ветке
+    expect(html).toContain(t('spy.rank.xp', { n: (7.5).toLocaleString(LOCALE), m: 10 }));
+    expect(html).toContain(t('spy.effect.price', { n: 45 }));
+    expect(html).toContain(t('spy.ability.locked', { n: 5 }));
+    expect(html).toContain(t('spy.ability.soon')); // 3-й ранг Кражи набран, умения в игре ещё нет
+    expect(html).toContain(t('spy.rank.per-rank')); // у ветки без ранга — что даёт один ранг
+    tap('spywin', { '[data-spy-back]': {} });
+    expect(el('spywin').innerHTML).toContain('data-spy-assign="1"');
+    // из окна заданий «‹» досье возвращает к заданиям
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    expect(el('spywin').innerHTML).toContain('class="sp-dossier"');
+    tap('spywin', { '[data-spy-back]': {} });
+    expect(el('spywin').innerHTML).toContain('class="sp-cards"');
+  });
+
+  it('SPM-3: новичок без сумм на фото; «Мастер на все руки» — в золотой рамке', async () => {
+    const { env } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    el('rail-spy').click();
+    expect(el('spywin').innerHTML).not.toContain('sp-rk');
+    env.s = {
+      ...env.s,
+      spies: { p1: [{ id: 1, state: 'rest', location: 'cap', lines: { recon: 6, sabotage: 6, theft: 6, counter: 6 } }] },
+    } as unknown as GameState;
+    tap('spywin', { '[data-spy-info]': { spyInfo: '1' } });
+    const html = el('spywin').innerHTML;
+    expect(html).toContain('sp-ph sp-gold');
+    expect(html).toContain(t('spy.rank.all-rounder'));
+  });
+
+  it('SPM-2: цена, срок и шанс задания — с рангом его ветки у этого шпиона', async () => {
+    await boot([{ id: 1, state: 'wait', location: 'enemy', lines: { theft: 15 } } as SpyRecordView]);
+    el('rail-spy').click();
+    tap('spywin', { '[data-spy-assign]': { spyAssign: '1' } });
+    const card = (task: string) => el('spywin').innerHTML.split(`data-spy-task="${task}"`)[1]!.split('</button>')[0]!;
+    // 5-й ранг Кражи: +75% к цене каждой части, −20% ко времени; у Разведки ранга нет
+    expect(card('theft')).toContain(`<span>${SPY_OP_COST.theft * 1.75}</span>`);
+    expect(card('theft')).toContain(`<span>${SPY_OP_MICRO.theft! * 1.75}</span>`);
+    expect(card('theft')).toContain(t('fmt.hours', { n: 9.6 }));
+    expect(card('research')).toContain(`<span>${SPY_OP_COST.research * 1.75}</span>`);
+    expect(card('recon')).toContain(`<span>${SPY_OP_COST.recon}</span>`);
+    expect(card('recon')).toContain(t('fmt.hours', { n: 12 }));
+    tap('spywin', { '[data-spy-task]': { spyTask: 'theft' } });
+    expect(el('spywin').innerHTML).toContain(
+      t('spy.task.cost-micro', { c: SPY_OP_COST.theft * 1.75, m: SPY_OP_MICRO.theft! * 1.75 }),
+    );
+  });
+
+  it('SPM-3: опыт за дело — тихо в журнал, новый ранг — в ленту с тостом', async () => {
+    const { win, env } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
+    const notes: string[] = [];
+    const xp = { owner: 'p1', spyId: 1, line: 'theft', xp: 3, gained: 1, rank: 2 };
+    expect(win.tellSpyGrowth('espionage.xp', xp, (s) => notes.push(s))).toBe(true);
+    expect(notes).toEqual([]);
+    expect(win.spyArchive()[0]?.text).toBe(
+      t('log.spy.xp', { who: t('spy.callsign.0'), g: '1', line: t('spy.line.theft') }),
+    );
+    win.tellSpyGrowth('espionage.rankUp', { owner: 'p1', spyId: 1, line: 'theft', rank: 2 }, (s) => notes.push(s));
+    expect(notes).toEqual([
+      t('log.spy.rank-up', { who: t('spy.callsign.0'), line: t('spy.line.theft'), n: 2, title: t('spy.rank.title.2') }),
+    ]);
+    // чужой шпион — не новость, но и дальше ленте разбирать нечего
+    expect(win.tellSpyGrowth('espionage.xp', { ...xp, owner: 'p2' }, (s) => notes.push(s))).toBe(true);
+    expect(notes).toHaveLength(1);
+    expect(win.tellSpyGrowth('espionage.arrived', xp, (s) => notes.push(s))).toBe(false);
+    expect(env.notes).toEqual([]);
   });
 
   it('путь шпиона звучит в журнале его позывным и миром', async () => {

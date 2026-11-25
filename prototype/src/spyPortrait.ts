@@ -1,23 +1,12 @@
 /**
  * Портрет шпиона во вкладке «Шпионаж»: одно из десяти нарисованных лиц
- * (`spyPortraitArt.ts`, заказ владельца 2026-11-17) и галочки уровня в правом верхнем
- * углу (заказ 2026-11-10). Лицо выбирается по номеру позывного, так что один шпион везде
- * выглядит одинаково; позывных больше десяти, и на 11-м лица идут по кругу. Скругление
- * кадра — `border-radius` у `.spy-photo` (`styles/12-spies.css`).
+ * (`spyPortraitArt.ts`, заказ владельца 2026-11-17). Лицо выбирается по номеру позывного, так
+ * что один шпион везде выглядит одинаково; позывных больше десяти, и на 11-м лица идут по
+ * кругу. Сумму рангов в углу и золотую рамку «Мастера на все руки» (SPM-3) кладёт поверх
+ * окно (`spyWindow.ts`): это текст, а не рисунок. Скругление кадра — `border-radius` у
+ * `.spy-photo` (`styles/12-spies.css`).
  */
 import { SPY_FACES } from './spyPortraitArt';
-
-/** Галочки уровня (0–3) в правом верхнем углу портрета (кадр 96×96). */
-function levelMarks(level: number): string {
-  let out = '';
-  for (let i = 0; i < level; i++) {
-    const x = 84 - i * 16;
-    out +=
-      `<circle cx="${x}" cy="12" r="7.5" fill="#0f2a1c" stroke="#5fe39a" stroke-width="1.5"/>` +
-      `<path d="M${x - 3.9} 12.3l2.7 2.8 5.1-5.7" fill="none" stroke="#5fe39a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
-  return out;
-}
 
 /** Номер лица для позывного `callsign`. */
 export const spyFaceIndex = (callsign: number): number =>
@@ -38,14 +27,9 @@ export function spyFaceIndexes(callsigns: readonly number[]): number[] {
   });
 }
 
-/** Портрет: лицо `face` (из `spyFaceIndexes`) и уровень `level` (галочки). */
-export function spyPortraitSvg(face: number, level: number): string {
-  return (
-    `<svg class="spy-photo" viewBox="0 0 96 96" aria-hidden="true">` +
-    SPY_FACES[spyFaceIndex(face)]!() +
-    levelMarks(Math.max(0, Math.min(3, Math.floor(level)))) +
-    `</svg>`
-  );
+/** Портрет: лицо `face` (из `spyFaceIndexes`). */
+export function spyPortraitSvg(face: number): string {
+  return `<svg class="spy-photo" viewBox="0 0 96 96" aria-hidden="true">${SPY_FACES[spyFaceIndex(face)]!()}</svg>`;
 }
 
 /** Значок кнопки «Шпионы» на карточке мира: силуэт в шляпе цветом текста. */

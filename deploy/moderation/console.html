@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Жалобы игроков · Void Dominion</title
+  ><link rel="stylesheet" href="/console.css" />
+  <main>
+    <h1>Жалобы игроков</h1>
+    <form id="login">
+      <label>Имя модератора<input name="name" autocomplete="username" required /></label
+      ><label
+        >Персональный ключ<input
+          name="key"
+          type="password"
+          autocomplete="current-password"
+          required /></label
+      ><label
+        >Код из приложения<input
+          name="code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          required /></label
+      ><button>Войти</button>
+    </form>
+    <section id="workspace" hidden>
+      <header>
+        <label
+          >Статус<select id="filter">
+            <option value="new">Новые</option>
+            <option value="review">У меня в работе</option>
+            <option value="upheld">Подтверждённые для пересмотра</option>
+            <option value="dismissed">Отклонённые мной</option>
+          </select></label
+        ><button id="refresh">Обновить</button><button id="logout">Выйти</button>
+      </header>
+      <form id="lookup">
+        <label>Номер назначенного вам дела<input name="id" maxlength="36" required /></label>
+        <button>Открыть по номеру</button>
+      </form>
+      <div id="queue"></div>
+      <nav><button id="prev">Назад</button><button id="next">Дальше</button></nav>
+      <article id="detail" hidden></article>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="/console.js"></script>
+</html>

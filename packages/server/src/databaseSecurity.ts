@@ -5,7 +5,7 @@ import { migrate, schemaFingerprint } from './store/postgres';
 
 /** This database is dedicated to the game. Never grant DML on arbitrary public tables. */
 export const APP_TABLES = [
-  'matches',
+  'matches', 'match_chat', 'report_measures',
   'seats',
   'receipts',
   'users',

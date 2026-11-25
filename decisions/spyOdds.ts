@@ -21,6 +21,9 @@
  *    развитости цели от самого развитого ИЗВЕСТНОГО мира того же владельца. Постройки цели
  *    неизвестны или у владельца не видно ни одной постройки — бонуса нет: строка не обещает
  *    того, чего игрок не видит.
+ * 9. **Ранг ветки задания** (SPM-3, модуль `spy-levels`): каждый ранг даёт `SPY_RANK_STEP` —
+ *    +3% к успеху до зажима и −3% к раскрытию после успеха и после провала. Ранги охранников
+ *    цели игрок не видит, их надбавки в расчёте нет (как и самого поста, правило 4).
  */
 import { aggressive } from '../packages/shared-core/src/util/spyLife';
 import {
@@ -34,6 +37,7 @@ import {
   SPY_DETECT_FAILED,
   SPY_DETECT_SUCCESS,
   SPY_DEVELOPMENT_BONUS,
+  SPY_RANK_STEP,
   type GameData,
   type SpyOp,
 } from '../packages/shared-core/src/index';
@@ -45,14 +49,16 @@ export interface SpyOdds {
   risk: number;
 }
 
-/** Правила 1–3, 5 и 8. `crew` — сколько агентов пойдёт волной вместе с этим (1–3),
+/** Правила 1–3, 5, 8 и 9. `crew` — сколько агентов пойдёт волной вместе с этим (1–3),
  *  `bureau` — известный бонус бюро цели к раскрытию, `development` — доля развитости цели
- *  (0..1, только для кражи и исследования). Развитость двигает успех, но не раскрытие. */
-export function spyOdds(crew: number, bureau: number, development = 0): SpyOdds {
+ *  (0..1, только для кражи и исследования), `rank` — ранг шпиона в ветке задания (0–5).
+ *  Развитость двигает успех, но не раскрытие. */
+export function spyOdds(crew: number, bureau: number, development = 0, rank = 0): SpyOdds {
   const bonus = SPY_CREW_BONUS * (Math.min(MAX_AGENTS_PER_WORLD, Math.max(1, crew)) - 1);
-  const base = SPY_BASE_CHANCE + bonus + SPY_DEVELOPMENT_BONUS * development;
+  const base = SPY_BASE_CHANCE + bonus + SPY_DEVELOPMENT_BONUS * development + SPY_RANK_STEP.chance * rank;
   const success = Math.min(SPY_CHANCE_MAX, Math.max(SPY_CHANCE_MIN, base));
-  const detect = (base: number) => Math.min(1, Math.max(0, base + bureau + bonus));
+  const hide = SPY_RANK_STEP.detect * rank;
+  const detect = (base: number) => Math.min(1, Math.max(0, base + bureau + bonus - hide));
   return { success, risk: success * detect(SPY_DETECT_SUCCESS) + (1 - success) * detect(SPY_DETECT_FAILED) };
 }
 

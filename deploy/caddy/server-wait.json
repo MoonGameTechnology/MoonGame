@@ -1,0 +1,22 @@
+{
+  "ru": {
+    "startup.server.unavailable": "Сервер недоступен",
+    "startup.server.retrying": "Игра откроется автоматически, когда связь восстановится."
+  },
+  "en": {
+    "startup.server.unavailable": "Server unavailable",
+    "startup.server.retrying": "The game will open automatically when the connection is restored."
+  },
+  "de": {
+    "startup.server.unavailable": "Server nicht erreichbar",
+    "startup.server.retrying": "Das Spiel öffnet sich automatisch, sobald die Verbindung wiederhergestellt ist."
+  },
+  "pl": {
+    "startup.server.unavailable": "Serwer niedostępny",
+    "startup.server.retrying": "Gra otworzy się automatycznie po przywróceniu połączenia."
+  },
+  "es": {
+    "startup.server.unavailable": "Servidor no disponible",
+    "startup.server.retrying": "El juego se abrirá automáticamente cuando se restablezca la conexión."
+  }
+}

@@ -14,7 +14,8 @@
 import type { Action, GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { esc, curIc } from './format';
-import { MARKET_COMMISSION } from '../../packages/shared-core/src/index';
+import { data } from './gameData';
+import { MARKET_COMMISSION, marketMinUnitPrice } from '../../packages/shared-core/src/index';
 import { marketList, marketTake, marketCancel } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
 
@@ -65,7 +66,11 @@ export function marketBoxHtml(
     const mine = l.owner === me;
     // ECON-4: получатель кредитов получает net (5% сгорает) — в биде это исполнитель.
     const takerNet = Math.floor(l.amount * l.price * (1 - MARKET_COMMISSION));
-    const qp = `<span class="mk-qp"><b>${l.amount}</b> ${curIc(l.resource)} @ ${l.price} ${curIc('credits')}${
+    // Поля лота приходят из состояния: в разметку они идут числом и экранированным id.
+    const amount = Number(l.amount);
+    const price = Number(l.price);
+    const id = esc(String(l.id));
+    const qp = `<span class="mk-qp"><b>${amount}</b> ${curIc(l.resource)} @ ${price} ${curIc('credits')}${
       bid && !mine
         ? ` <span class="mk-net">→ ${takerNet} ${curIc('credits')}</span>`
         : ''
@@ -73,7 +78,7 @@ export function marketBoxHtml(
     const who = `<span class="mk-who">${mine ? t('market.own-lot') : nameOf(l.owner)}</span>`;
     let btn: string;
     if (mine) {
-      btn = `<button class="mk-btn btn-second danger" data-mkcancel="${l.id}">${t('market.cancel')}</button>`;
+      btn = `<button class="mk-btn btn-second danger" data-mkcancel="${id}">${t('market.cancel')}</button>`;
     } else {
       // «Купить»/«Продать» исполняет лот ЦЕЛИКОМ (`marketTake` без количества), и ядро
       // проверяет весь лот: кнопка, горящая при деньгах на одну штуку, вела к отказу.
@@ -81,7 +86,7 @@ export function marketBoxHtml(
         l.side === 'sell'
           ? (res.credits ?? 0) >= l.amount * l.price
           : (res[l.resource] ?? 0) >= l.amount;
-      btn = `<button class="mk-btn btn-second" data-mktake="${l.id}"${can ? '' : ' disabled'}>${l.side === 'sell' ? t('market.buy') : t('market.sell')}</button>`;
+      btn = `<button class="mk-btn btn-second" data-mktake="${id}"${can ? '' : ' disabled'}>${l.side === 'sell' ? t('market.buy') : t('market.sell')}</button>`;
     }
     return `<div class="mk-row ${bid ? 'buy' : ''}">${qp}${who}${btn}</div>`;
   };
@@ -92,10 +97,11 @@ export function marketBoxHtml(
   const stock =
     `<div class="mk-lbl" style="margin-bottom:8px">${t('market.in-treasury')}: ${curIc(tab)} <b style="color:var(--ink)">${Math.round(res[tab] ?? 0)}</b>` +
     ` · ${curIc('credits')} <b style="color:var(--ink)">${Math.round(res.credits ?? 0)}</b></div>`;
+  const minPrice = marketMinUnitPrice(data, tab);
   const form =
     `<div class="mk-form"><div class="mk-seg">${seg('sell', t('market.sell'))}${seg('buy', t('market.buy'))}</div>` +
     `<label class="mk-lbl" for="mk-amt">${t('market.qty')}</label><input class="mk-in" id="mk-amt" type="number" inputmode="numeric" min="1" value="10">` +
-    `<label class="mk-lbl" for="mk-price">${t('market.price')}</label><input class="mk-in" id="mk-price" type="number" inputmode="decimal" min="1" value="3">` +
+    `<label class="mk-lbl" for="mk-price">${t('market.price', { min: minPrice })}</label><input class="mk-in" id="mk-price" type="number" inputmode="decimal" min="${minPrice}" step="any" value="${minPrice}">` +
     `<button class="mk-go btn-main" data-mkgo>${t('market.place')}</button></div>` +
     `<div class="mk-lbl" id="mk-net"></div>`;
   const askList = asks.length
@@ -108,8 +114,8 @@ export function marketBoxHtml(
     `<div class="mkbox"><div class="lw-head"><b>${t('market.title')}</b><button class="mk-close btn-x" aria-label="${esc(t('card.close'))}" style="margin-left:auto">✕</button></div>` +
     `<div class="mk-tabs">${MARKET_RES.map((r) => tabBtn(r.key, t(r.label))).join('')}</div>` +
     `<div id="marketbody">${stock}${form}` +
-    `<div class="mk-sec">${t('market.side.sell')} · ${asks.length}</div>${askList}` +
-    `<div class="mk-sec buy">${t('market.side.buy')} · ${bids.length}</div>${bidList}</div></div>`
+    `<div class="mk-sec">${t('market.side.sell')}${asks.length ? ` · ${asks.length}` : ''}</div>${askList}` +
+    `<div class="mk-sec">${t('market.side.buy')}${bids.length ? ` · ${bids.length}` : ''}</div>${bidList}</div></div>`
   );
 }
 
@@ -140,14 +146,21 @@ export function initMarket(host: MarketHost): { open: (resource?: string) => voi
   const field = (id: string): number =>
     Number((host.root().querySelector(`#${id}`) as HTMLInputElement | null)?.value) || 0;
 
+  const validOrder = (amount: number, price: number): boolean =>
+    Number.isFinite(amount) && amount >= 1 && Number.isFinite(price) && price >= marketMinUnitPrice(data, tab);
+
   function paint(): void {
     const root = host.root();
     root.innerHTML = marketBoxHtml(host.state(), host.me(), tab, formSide);
     // The «к получению» line follows the inputs live, so it is bound after each paint
     // (the box is re-rendered wholesale, taking its inputs with it).
     const netEl = root.querySelector('#mk-net');
+    const place = root.querySelector<HTMLButtonElement>('[data-mkgo]');
     const updNet = (): void => {
-      if (netEl) netEl.textContent = netNoteText(formSide, field('mk-amt'), field('mk-price'));
+      const amount = field('mk-amt');
+      const price = field('mk-price');
+      if (place) place.disabled = !validOrder(amount, price);
+      if (netEl) netEl.textContent = netNoteText(formSide, amount, price);
     };
     updNet();
     root.querySelector('#mk-amt')?.addEventListener('input', updNet);
@@ -174,8 +187,9 @@ export function initMarket(host: MarketHost): { open: (resource?: string) => voi
     }
     if (tg.closest('[data-mkgo]')) {
       const amt = Math.floor(field('mk-amt'));
-      const price = Math.max(0, field('mk-price'));
-      if (amt > 0) host.order(marketList(host.me(), formSide, tab, amt, price));
+      const price = field('mk-price');
+      if (!validOrder(amt, price)) return;
+      host.order(marketList(host.me(), formSide, tab, amt, price));
       paint();
       return;
     }

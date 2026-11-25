@@ -30,7 +30,7 @@ body:not(.mobile-ui) #constructor.pw-production .cnbox > .pw-context .pw-stock {
 #constructor.pw-production .pw-lane-art .ship-art img { width:100%; height:100%; object-fit:cover; }
 #constructor.pw-production .pw-lane-art .holo-icon svg { width:22px; height:22px; }
 #constructor.pw-production .pw-lane-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
-#constructor.pw-production .pw-lane-text > small { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#39d4df; }
+#constructor.pw-production .pw-lane-text > small { font-size:var(--fs-caption); font-weight:600; color:#39d4df; } /* без КАПСа и разрядки: канон текста (UIX-11.1), аудит ПК 2026-11-24 */
 #constructor.pw-production .pw-lane-text > b { display:-webkit-box; overflow:hidden; font-size:13px; line-height:1.25; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:break-word; }
 #constructor.pw-production .pw-lane-text > b.pw-lane-free { color:#e2b45c; }
 #constructor.pw-production .pw-lane-text > progress { width:100%; height:3px; margin-top:2px; appearance:none; border:0; border-radius:2px; background:#1e3e4a; color:#39d4df; }
@@ -70,6 +70,10 @@ body:not(.mobile-ui) #constructor.pw-production .cnbox > .pw-context .pw-stock {
 #constructor.pw-production .pw-lane-strip .pw-job > progress { grid-column:2/4; grid-row:2; width:100%; height:3px; margin:0 0 3px; appearance:none; border:0; border-radius:2px; background:#1e3e4a; }
 #constructor.pw-production .pw-lane-strip .pw-job > progress::-webkit-progress-bar { background:#1e3e4a; }
 #constructor.pw-production .pw-lane-strip .pw-job > progress::-webkit-progress-value { background:#39d4df; }
+/* TEC-3.2: «Закончить» / «⏩ 1 ч · 11 ◆» — третьей строкой идущего заказа, справа. */
+#constructor.pw-production .pw-lane-strip .pw-job.run > .pw-speeds { grid-column:2/5; grid-row:3; justify-self:end; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:0 0 3px; }
+#constructor.pw-production .pw-lane-strip .pw-speeds > .pw-speed { height:28px; padding:0 10px; font-size:12px; border:1px solid #376270; border-radius:7px; background:#0d2630; color:#39d4df; }
+body.mobile-ui #constructor.pw-production .pw-lane-strip .pw-speeds > .pw-speed { height:44px; }
 #constructor.pw-production .pw-strip-more { display:flex; align-items:center; gap:8px; min-height:32px; margin:0; padding:2px 10px; font-size:12px; color:#94afb9; text-align:left; background:transparent; border:1px dashed #24434f; border-radius:8px; cursor:pointer; }
 #constructor.pw-production .pw-strip-more > b { margin-right:auto; color:#e1f0f3; font-weight:600; }
 #constructor.pw-production .pw-strip-more > .pn-timer { font-variant-numeric:tabular-nums; }
@@ -85,6 +89,10 @@ body.mobile-ui #constructor.pw-production .pw-strip-more { min-height:44px; }
   #constructor.pw-production .cnbox.pw-cat-open .pw-lane-pane { display:none; }
   #constructor.pw-production .pw-cat-head > .pw-lane-back { display:inline-grid; place-items:center; }
   #constructor.pw-production .pw-cat-head > .pw-cat-close { display:none; }
+  #constructor.pw-production [data-lane="mobilization"] > .pw-cat-head { flex-wrap:wrap; gap:2px 4px; }
+  #constructor.pw-production [data-lane="mobilization"] > .pw-cat-head > b { font-size:13px; }
+  #constructor.pw-production .cnbox [data-lane="mobilization"] .pw-cat-head > .pw-subtabs { flex:1 0 auto; flex-wrap:wrap; max-width:100%; gap:2px; overflow:visible; }
+  #constructor.pw-production .cnbox [data-lane="mobilization"] .pw-subtabs .cn-tab { flex:1 0 auto; min-height:44px; padding:4px; }
 }
 /* «Развитие» героя плитками: на плитке только знак узла и цена, описание — окном поверх. */
 #constructor.pw-production #herobody .hx-rail { display:grid; gap:6px; }

@@ -498,12 +498,13 @@ describe('construction module — fail-secure validation (OWASP A01/A10)', () =>
   const base = () =>
     stateWith({ players: [player('p1', { metal: 100 })], planets: [planet('A', 'p1')] });
 
-  it('rejects an unaffordable order and charges nothing', () => {
+  it('queues an unaffordable building and charges nothing', () => {
     const kernel = createKernel([constructionModule]);
     const st = stateWith({ players: [player('p1', { metal: 10 })], planets: [planet('A', 'p1')] });
     const r = kernel.applyAction(st, construct('mine'), ctx(0)); // mine costs 50
-    expect(errCode(r)).toBe('E_INSUFFICIENT');
-    expect(st.players.p1?.resources.metal).toBe(10); // untouched
+    const queued = okApply(r).state;
+    expect(queued.planets.A?.buildQueue?.[0]?.building).toBe('mine');
+    expect(queued.players.p1?.resources.metal).toBe(10);
   });
 
   it('rejects building on a planet you do not own', () => {

@@ -66,6 +66,14 @@ window.__missileTest = {
     centerOn(home.position, Math.max(cam.scale, 1.6));
     return { home: home.id, sq: 'sq:' + ME + ':m', foe: foe.id };
   },
+  stockPort: (id) => {
+    s = structuredClone(s);
+    s.planets[id].hangar = [];
+    s.players[ME].resources = { credits: 20000, metal: 20000, microelectronics: 2000, energy: 2000, food: 2000 };
+    s.players[ME].technologies = { completed: ['spaceport_infrastructure', 'guidance_arrays', 'shard_payloads', 'nuclear_payloads'] };
+  },
+  openPort: (id) => shipyard.open('squads', id),
+  stock: (id) => (s.planets[id].hangar ?? []).flatMap((sq) => sq.units.map((u) => u.unit)),
   hits: () => {
     const r = canvas.getBoundingClientRect();
     return __hangarHits().map((h) => ({ x: r.left + h.x, y: r.top + h.y, ids: h.squadronIds }));
@@ -167,11 +175,31 @@ try {
       const hp = await t('hp', ids.foe);
       assert.ok(hp === null || hp.some((v) => v !== null), 'цель получила урон или погибла');
       await shot('4-popadanie');
+
+      // Real player entry point: select, order and deliver each hull from the spaceport catalog.
+      await t('stockPort', ids.home);
+      for (const [hull, ships, buildings] of [
+        ['cruise_missile', '100', '100'],
+        ['shard_missile', '75', '75'],
+        ['nuclear_missile', '110', '330'],
+      ]) {
+        await t('openPort', ids.home);
+        const tile = page.locator(`#constructor [data-cnhull="${hull}"]`);
+        assert.equal(await tile.locator('xpath=ancestor::article//img').count(), 1);
+        await press(tile);
+        const stats = page.locator('#constructor .pw-fit-stats');
+        await press(stats.locator('summary'));
+        assert.deepEqual(await stats.locator('.udmg-c b').allTextContents(), [ships, buildings, '—', '—', '—']);
+        await press(stats.locator('summary'));
+        await press(page.locator('#constructor [data-cnbuild]'));
+        assert.ok(await t('run', 25), 'production clock advanced');
+        assert.ok((await t('stock', ids.home)).includes(hull), `delivered ${hull} to the hangar`);
+      }
     });
     console.log(`Missile launch ${tag} passed.`);
     await context.close();
   }
-  console.log('Missile smoke passed: badge, card, salvo aim, launch, hit — desktop and phone.');
+  console.log('Missile smoke passed: three hulls built and delivered, badge, card, salvo aim, launch, hit — desktop and phone.');
 } finally {
   await browser.close();
   await site.close();

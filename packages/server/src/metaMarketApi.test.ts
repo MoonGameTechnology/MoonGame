@@ -121,14 +121,19 @@ describe('meta market HTTP API', () => {
       (
         await post('seller', '/meta-market/auction/open', {
           itemId: 'lot-item',
-          start: 100,
+          start: 300,
           hours: 7,
         })
       ).statusCode,
     ).toBe(400);
+    const tooLow = await post('seller', '/meta-market/auction/open', {
+      itemId: 'lot-item', start: 299, hours: 12,
+    });
+    expect(tooLow.statusCode).toBe(400);
+    expect(tooLow.json()).toEqual({ error: 'E_BID_TOO_LOW' });
     const opened = await post('seller', '/meta-market/auction/open', {
       itemId: 'lot-item',
-      start: 100,
+      start: 300,
       buyout: 400,
       hours: 12,
     });
@@ -138,18 +143,18 @@ describe('meta market HTTP API', () => {
       (
         await post('bidder', '/meta-market/auction/bid', {
           listingId: id,
-          amount: 120,
+          amount: 320,
           tradeId: 'b1',
         })
       ).json(),
-    ).toMatchObject({ ok: true, balance: 380 });
+    ).toMatchObject({ ok: true, balance: 180 });
     const leader = (
       await app.inject({ url: '/meta-market', headers: { 'x-user': 'bidder' } })
     ).json() as { auctions: object[] };
     expect(leader.auctions[0]).toMatchObject({
       id,
-      current: 120,
-      minimum: 126,
+      current: 320,
+      minimum: 336,
       bids: 1,
       leading: true,
       mine: false,
@@ -295,8 +300,17 @@ describe('meta market material HTTP API', () => {
           : null,
       canTrade: async () => tradingAllowed,
       minimumAccountXp: 700,
+      // TEC-9: a «card» here is ferroalloys priced as a 1 h card — 4 ⌖ face value each.
+      materialPriceBand: (id, n) => (id === 'ferroalloys' && n === 7 ? { min: 14, max: 42 } : null),
     });
     try {
+      const band = await app.inject({
+        method: 'POST',
+        url: '/meta-market/material/list',
+        headers: { 'x-user': 'seller' },
+        payload: { materialId: 'ferroalloys', quantity: 7, price: 43, requestId: 'band' },
+      });
+      expect([band.statusCode, band.json()]).toEqual([400, { error: 'E_PRICE_BAND', min: 14, max: 42 }]);
       expect(
         (
           await app.inject({

@@ -73,6 +73,7 @@ export interface MatchRoomOptions {
   initialCareer?: CareerLedger;
   initialMatchRewardProgress?: MatchRewardProgress;
   matchRewardPolicy?: MatchRewardPolicy;
+  initialSessionFactions?: MatchSnapshot['sessionFactions'];
   initialEconomyActivity?: MatchSnapshot['economyActivity'];
   careerAccounts?: Record<string, string>;
   /** Attach `hashState(view)` to snapshots so the client can detect desync: every full
@@ -101,6 +102,7 @@ export interface MatchRoomOptions {
    *  swap a Redis-backed impl in to share it across server processes (the seam from
    *  docs/tech-stack.md — no room-logic change). */
   ephemeral?: EphemeralStore;
+  chatStore?: import('./matchChatStore').MatchChatStore;
   /** Player-action deny-list (AVA-8): a WIRE rule applied in `receive` to both the
    *  bare and the gated path — return a stable reject code to refuse that action
    *  TYPE from players, or null/undefined to allow it. Server-internal drivers

@@ -60,8 +60,10 @@ export type ServerErrorCode =
   | 'E_PING_UNSEEN'
   | 'E_PING_BUILD'
   | 'E_PING_RATE'
+  | 'E_CHAT_MUTED'
   | 'E_CHAT_RATE'
   | 'E_CHAT_TARGET'
+  | 'E_UNAVAILABLE'
   | 'E_CHAT_TEXT'
   // ADM-1: администратор снял игрока с места. Приезжает ОТДЕЛЬНЫМ кодом, а не молчаливым
   // закрытием сокета: иначе клиент показал бы «связь потеряна» и вечно переподключался бы
@@ -107,7 +109,7 @@ export interface Ping {
 }
 
 /**
- * Chat message — ephemeral session talk relayed by the room (like pings, never part
+ * Chat message — session talk relayed by the room (like pings, never part
  * of the deterministic GameState). `session` reaches every seat, `coalition` the
  * sender's live allies, `dm` exactly the sender + `to`. The room stamps `id`/`at`
  * and clamps `text`; recipients are decided SERVER-side, like fog — a peer outside
@@ -117,7 +119,19 @@ export type ChatChannel = 'session' | 'coalition' | 'dm';
 export const CHAT_CHANNELS: readonly ChatChannel[] = ['session', 'coalition', 'dm'];
 export const CHAT_TEXT_MAX = 240;
 
+export interface ChatHistoryQuery {
+  channel: ChatChannel;
+  to?: PlayerId;
+  before?: string;
+  /** Response scope assigned by the server. */
+  coalitionId?: string;
+}
+
 export interface ChatMessage {
+  /** Server-assigned coalition at send time, when the match has explicit membership. */
+  coalitionId?: string;
+  /** Original wall clock for the optional real-time chat display. */
+  sentAt?: number;
   /** `chat:<from>:<random>` (server-assigned, opaque). */
   id: string;
   from: PlayerId;
@@ -284,6 +298,7 @@ export type ClientMessage =
   | ClientStartMessage
   | ClientPingPlaceMessage
   | ClientPingClearMessage
+  | ({ type: 'chat.history' } & ChatHistoryQuery)
   | ClientChatSendMessage
   | ClientDesyncMessage
   | ClientPerfMessage;
@@ -314,6 +329,9 @@ export interface HashField {
   hash?: string;
 }
 
+/** Maximum game hours in a single paid queue order. */
+export const MAX_QUEUE_SPEEDUP_HOURS = 1000;
+
 /** Public read-only catalog for this world; never executable code or credentials. */
 export interface MatchRulesCatalog {
   id: string;
@@ -321,11 +339,14 @@ export interface MatchRulesCatalog {
   data: import('@void/shared-core').GameData;
   config: MatchConfig;
   actions: string[];
+  /** Running room-clock milliseconds per wall millisecond, independent of config.timeScale. */
+  clockScale?: number;
   view?: { fortressDeployCost?: import('@void/shared-core').ResourceBag };
 }
 
 export interface ServerWelcomeMessage extends VisibilityFields, LobbyField, HashField {
   type: 'welcome';
+  chatHistory?: boolean;
   ruleset?: MatchRulesCatalog;
   matchId: string;
   playerId: PlayerId;
@@ -409,6 +430,7 @@ export interface ServerPingRemovedMessage {
 /** A chat message this recipient may read (live, or replayed on join). */
 export interface ServerChatMessage {
   type: 'chat.msg';
+  history?: boolean;
   matchId: string;
   message: ChatMessage;
 }
@@ -422,6 +444,7 @@ export type ServerMessage =
   | ServerErrorMessage
   | ServerPingAddedMessage
   | ServerPingRemovedMessage
+  | { type: 'chat.page'; matchId: string; query: ChatHistoryQuery; messages: ChatMessage[]; more: boolean }
   | ServerChatMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -509,6 +532,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     return typeof decoded.pingId === 'string'
       ? { type: 'ping.clear', pingId: decoded.pingId }
       : { type: 'ping.clear' };
+  }
+  if (decoded.type === 'chat.history' && CHAT_CHANNELS.includes(decoded.channel as ChatChannel) &&
+      (decoded.channel === 'dm' ? typeof decoded.to === 'string' && decoded.to.length <= 128 : decoded.to === undefined) &&
+      (decoded.before === undefined || (typeof decoded.before === 'string' && decoded.before.length <= 200))) {
+    return { type: 'chat.history', channel: decoded.channel as ChatChannel,
+      ...(typeof decoded.to === 'string' ? { to: decoded.to } : {}),
+      ...(typeof decoded.before === 'string' ? { before: decoded.before } : {}) };
   }
   if (decoded.type === 'chat.send' && isChatSend(decoded)) {
     const message: ClientChatSendMessage = {

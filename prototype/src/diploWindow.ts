@@ -37,7 +37,7 @@ import {
   type IntelGrant,
 } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
-import { COALITION, initConversations, type StampOpts } from './conversations';
+import { CH_SESSION, COALITION, initConversations, type StampOpts } from './conversations';
 import { diploIntent } from './diploClick';
 import { diploDelivery } from './diploDelivery';
 import { diffDiplomacy, STANCES } from './diploEvents';
@@ -50,6 +50,7 @@ import {
   FAVOUR_BASE,
   FAVOUR_EMBARGO,
   FAVOUR_WAR,
+  favourBelow,
   hasMapShare,
   hasMapShareOffer,
   HOUR,
@@ -57,16 +58,19 @@ import {
 } from './game';
 import { grantLeftMs } from './intel';
 import { selPlanet } from './interaction';
-import { dispatchChat, markUnread, pushMsg, pushOffer, readMessages, sessionMessages } from './messageLog';
+import { requestChatPage, scrollback, dispatchChat, markUnread, pushMsg, pushOffer, readMessages, sessionMessages } from './messageLog';
 import { offerAffordance, offerClass, offerDisabled, offerMark } from './offerAffordance';
 import { pingRoute } from './relayIntake';
 import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
+import { mountChatTranslation } from './chatTranslation';
+import { openReports, type ReportSession } from './playerReports';
 import { initSpyWindow } from './spyWindow';
 
 /** Что окну нужно от игры. Мир, имена, цвета, приказы и карта живут в `main.ts`. */
 export interface DiploWindowHost {
+  reportSession?():ReportSession|null;
   /** Мир, который видит игрок (в сети — снимок сервера). */
   state(): GameState;
   /** Место игрока. */
@@ -151,6 +155,9 @@ export {
 // --- player card (tap the top-left crest) ------------------------------------
 /** Your dossier in this session: faction, worlds, fleets, score, and the treasury.
  *  Opened by tapping the crest in the top-left corner. */
+function sessionName(id: string): string {
+  return game.seatNick(id) ?? game.names()[id] ?? id;
+}
 function playerCardHtml(): string {
   const s = game.state();
   const ME = game.me();
@@ -158,7 +165,7 @@ function playerCardHtml(): string {
   const SCORE_LIMIT = game.scoreLimit();
   const killStats = game.killStats();
   const pl = s.players[ME];
-  const name = NAME[ME] ?? houseDisplayName(pl?.name ?? ME);
+  const name = game.seatNick(ME) ?? NAME[ME] ?? houseDisplayName(pl?.name ?? ME);
   // H3: the LIVE faction (chosen at setup, stamped on the player) — name + its passive.
   const fid = pl?.faction ?? game.seats.find((m) => m.id === ME)?.faction ?? '';
   const fdef = data.factions[fid];
@@ -196,7 +203,8 @@ function playerCardHtml(): string {
     row(t('card.losses'), kfmt(killStats.lost)) +
     // This card is the MATCH dossier (it dies with the session); the career one
     // lives in the account. One tap between them instead of two similar screens.
-    `</div><button class="pc-dossier">${t('card.dossier')}</button>` +
+    `</div><button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` +
+    (game.net() && game.reportSession?.() ? `<button class="pc-reports">${t('report.mine')}</button>` : '') +
     `<button class="pc-close">${t('card.close')}</button>`
   );
 }
@@ -214,7 +222,7 @@ export function openPlayerCard(): void {
 function seatCardHtml(id: string): string {
   const s = game.state();
   const ME = game.me();
-  const NAME = game.names();
+  const faction = s.players[ME]?.knownFactions?.[id];
   const bdg = seatBadge(id);
   const col = game.ownerColor(id);
   const st = getStance(s, ME, id);
@@ -223,18 +231,20 @@ function seatCardHtml(id: string): string {
     `<div class="pc-row"><span class="pc-k">${k}</span><span class="pc-v">${v}</span></div>`;
   return (
     `<div class="pc-head"><span class="pc-dia" style="background:${col};box-shadow:0 0 10px ${col}"></span>` +
-    `<b>${esc(NAME[id] ?? id)}</b><span class="pc-tag">${esc(bdg.tag)}</span></div>` +
+    `<b>${esc(sessionName(id))}</b><span class="pc-tag">${esc(bdg.tag)}</span></div>` +
     `<div class="pc-stats">` +
     row(
       t('card.stances'),
       `<span class="dp-stance" style="color:${game.stanceCol(st)};border-color:${game.stanceCol(st)}">${stanceRu(st)}</span>`,
     ) +
+    (faction ? row(t('card.faction'), esc(tData(data.factions[faction]?.name ?? faction))) : '') +
     row(t('card.worlds'), String(worldsOf(id))) +
     `</div>` +
     (favBar ? `<div class="pc-stats">${favBar}</div>` : '') +
     `<div class="pc-sec">${t('card.diplomacy')}</div>` +
     seatDiploActionsHtml(id) +
-    (!isAiSeat(id) ? `<button class="pc-dossier">${t('card.dossier')}</button>` : '') +
+    (game.seatNick(id) ? `<button class="pc-dossier" title="${t('diplo.profile')}">${t('card.dossier')}</button>` : '') +
+    (game.net() && game.seatNick(id) && game.reportSession?.() ? `<button class="pc-reports">${t('report.player')}</button>` : '') +
     `<button class="pc-close">${t('card.close')}</button>`
   );
 }
@@ -388,11 +398,14 @@ export function seatBadge(id: string): { icon: string; tag: string } {
  *  past the embargo tick (won't trade on the market) and then the war tick (declares war).
  *  Only shown for AI seats — humans have no favour meter. */
 function favourBarHtml(bot: string): string {
+  // At war the meter has nothing left to warn about, and a full «friendly» bar beside
+  // «War» reads as a contradiction (UI audit 2026-11-20).
+  if (getStance(game.state(), game.me(), bot) === 'war') return '';
   const f = botFavour(game.state(), bot, game.me());
   const pct = clamp(f / FAVOUR_BASE, 0, 1) * 100;
   const embPct = (FAVOUR_EMBARGO / FAVOUR_BASE) * 100;
   const warPct = (FAVOUR_WAR / FAVOUR_BASE) * 100;
-  const tier = f < FAVOUR_WAR ? 'war' : f < FAVOUR_EMBARGO ? 'embargo' : 'ok';
+  const tier = favourBelow(f, FAVOUR_WAR) ? 'war' : favourBelow(f, FAVOUR_EMBARGO) ? 'embargo' : 'ok';
   const label =
     tier === 'war'
       ? t('comms.favour.brink')
@@ -573,7 +586,7 @@ function diploRoster(): string {
   for (const p of Object.values(s.planets))
     if (p.owner && !isForkSite(p)) worlds[p.owner] = (worlds[p.owner] ?? 0) + 1;
   const all: DiploParticipant[] = diploSeats().map((id) => ({
-    id, house: game.names()[id] ?? id, nick: game.seatNick(id),
+    id, name: sessionName(id),
     kind: isAiSeat(id) ? 'ai' : 'human', worlds: worlds[id] ?? 0,
     stance: id === game.me() ? null : getStance(s, game.me(), id),
   }));
@@ -594,7 +607,8 @@ export const conversations = initConversations({
   state: () => game.state(),
   me: () => game.me(),
   messages: () => sessionMessages,
-  nameOf: (id) => game.names()[id] ?? id,
+  history: (key, recent) => scrollback.view(key, recent),
+  nameOf: sessionName,
   seats: diploSeats,
   seatBadge,
   fmtStamp,
@@ -604,6 +618,21 @@ export const conversations = initConversations({
   stanceLabel: stanceRu,
 });
 
+/** The seat lookup arrives after welcome. Keep an open conversation's draft and focus. */
+export function refreshSessionIdentities(): void {
+  if (diploOpen && diploTab === 'msgs') {
+    refreshThreadDiplo();
+    const heading = document.querySelector('#diplo .dp-thhead [data-nickseat]');
+    if (heading) heading.textContent = sessionName(conversations.current());
+  } else if (diploOpen) renderDiplo();
+  refreshOpenPlayerCard();
+  game.refreshChat();
+}
+export function refreshOpenPlayerCard(): void {
+  const el = document.getElementById('playercard');
+  if (!el?.classList.contains('show')) return;
+  el.innerHTML = `<div class="pcbox">${el.dataset.seat ? seatCardHtml(el.dataset.seat) : playerCardHtml()}</div>`;
+}
 export function renderDiplo(resetRosterScroll = false): void {
   const el = document.getElementById('diplo');
   if (!el) return;
@@ -620,7 +649,7 @@ export function renderDiplo(resetRosterScroll = false): void {
     body +
     `</div>`;
   restoreUi();
-  if (diploTab === 'msgs') scrollFeedToEnd();
+  if (diploTab === 'msgs') { requestChatPage(conversations.current()); renderDiploFeed(); scrollFeedToEnd(); }
 }
 /** An opened row near the list's bottom would hide its treaty buttons below the fold:
  *  scroll the list (only the list) until they show, never past the row's own top. */
@@ -646,6 +675,7 @@ export function refreshThreadDiplo(): void {
   const was = conversations.current();
   const listHtml = conversations.listHtml();
   if (conversations.current() !== was) return renderDiplo();
+  requestChatPage(was);
   const list = document.querySelector('#diplo .dp-cvlist');
   if (list) {
     const scrolled = list.scrollTop;
@@ -662,8 +692,20 @@ export function refreshThreadDiplo(): void {
 export function renderDiploFeed(): void {
   const feed = document.getElementById('dp-feed');
   if (!feed) return;
-  feed.innerHTML = conversations.feedInnerHtml();
-  feed.scrollTop = feed.scrollHeight;
+  const bottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 12;
+  const key = conversations.current();
+  const previous = scrollback.canLoad(key) ? `<button class="dp-older btn-quiet">${t('chat.older')}</button>` : '';
+  feed.innerHTML = previous + conversations.feedInnerHtml();
+  if (bottom) feed.scrollTop = feed.scrollHeight;
+}
+export function takeChatPage(query: import('../../packages/protocol/src/index').ChatHistoryQuery,
+  messages: import('../../packages/protocol/src/index').ChatMessage[], more: boolean): void {
+  if (!scrollback.accept(query, messages, more)) return;
+  const feed = document.getElementById('dp-feed');
+  if (!feed) return;
+  const height = feed.scrollHeight, top = feed.scrollTop;
+  renderDiploFeed();
+  feed.scrollTop = query.before ? top + feed.scrollHeight - height : feed.scrollHeight;
 }
 function scrollFeedToEnd(): void {
   const feed = document.getElementById('dp-feed');
@@ -715,16 +757,28 @@ function pingSelected(): void {
 export function initDiploWindow(host: DiploWindowHost): void {
   game = host;
   initSpyWindow(host);
+  mountChatTranslation();
   const playerCardEl = document.getElementById('playercard');
   if (playerCardEl) {
     playerCardEl.addEventListener('click', (e) => {
       const tg = e.target as HTMLElement;
       // Match dossier → career dossier: close this card, open the profile sheet.
+      if (tg.closest('.pc-reports') && game.reportSession) {
+        const seat = playerCardEl.dataset.seat;
+        const nick = seat && game.seatNick(seat);
+        if (seat && !nick) return;
+        if (seat && nick) {
+          const messages = [seat, CH_SESSION, COALITION].flatMap(conversations.messagesOf);
+          openReports(game.reportSession, { seat, nick }, messages);
+        } else openReports(game.reportSession);
+        return;
+      }
       if (tg.closest('.pc-dossier')) {
         const seat = playerCardEl.dataset.seat;
         // Логин — ник кресла: имя игрока в мире у сетевой партии — имя дома, и по нему
         // профиль открывался бы пустым.
-        const login = seat ? (game.seatNick(seat) ?? game.state().players[seat]?.name) : undefined;
+        const login = seat ? game.seatNick(seat) : undefined;
+        if (seat && !login) return;
         playerCardEl.classList.remove('show');
         delete playerCardEl.dataset.seat;
         game.openProfile(login);
@@ -776,11 +830,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       if (tg.id === 'diplo' || tg.closest('.dp-close')) return closeDiplo();
       // Ник в строке — профиль игрока, а не раскрытие строки под ним.
       const prof = (tg.closest('.dp-prof') as HTMLElement | null)?.dataset.prof;
-      if (prof) {
-        const nick = game.seatNick(prof);
-        if (nick) game.openProfile(prof === game.me() ? undefined : nick);
-        return;
-      }
+      if (prof) return openSeatCard(prof);
       const tab = (tg.closest('.dp-tab') as HTMLElement | null)?.dataset.tab;
       if (tab) {
         diploTab = tab as 'diplo' | 'msgs';
@@ -859,6 +909,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       if (nick) return openSeatCard(nick);
       const ping = (tg.closest('.dp-line.ping') as HTMLElement | null)?.dataset.ping;
       if (ping) return game.jumpToPing(ping);
+      if (tg.closest('.dp-older')) return requestChatPage(conversations.current(), true);
       if (tg.closest('.dp-send')) return sendDiploMsg();
       const row = tg.closest('.dp-row') as HTMLElement | null;
       if (row?.dataset.seat) {

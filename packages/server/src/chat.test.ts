@@ -11,7 +11,7 @@ import { MatchRoom, type MatchRoomOptions, type RoomPeer } from './matchRoom';
 import { DEV_MODULES, loadShippedData } from './scenario';
 
 /**
- * Session chat is an EPHEMERAL server relay (same family as ally pings): the room
+ * Session chat is routed and stored outside the simulation. The room
  * stamps id/at, clamps the text and decides recipients server-side — `session`
  * reaches everyone, `coalition` the sender's live allies (static team OR an
  * in-state alliance), `dm` exactly the two parties. A bounded back-log replays to
@@ -54,7 +54,9 @@ function makeRoom(
   opts: {
     teams?: Record<string, string>;
     alliance?: [string, string];
+    coalitions?: GameState['coalitions'];
     now?: () => number;
+    chatStore?: MatchRoomOptions['chatStore'];
     onChat?: MatchRoomOptions['onChat'];
     serverChatAllowed?: MatchRoomOptions['serverChatAllowed'];
   } = {},
@@ -76,6 +78,7 @@ function makeRoom(
     home_red: planet('home_red', 'red', 900),
   };
   const state: GameState = { ...base, players, planets };
+  if (opts.coalitions) state.coalitions = opts.coalitions;
   if (opts.alliance) {
     state.diplomacy = { [pairKey(opts.alliance[0], opts.alliance[1])]: 'alliance' };
   }
@@ -86,6 +89,7 @@ function makeRoom(
     data,
     now: opts.now ?? (() => 0),
     teams: opts.teams,
+    chatStore: opts.chatStore,
     onChat: opts.onChat,
     serverChatAllowed: opts.serverChatAllowed,
   });
@@ -99,6 +103,19 @@ const say = (channel: string, text: string, to?: string): string =>
   );
 
 describe('session chat relay', () => {
+  it('reports an unavailable store before echo, fan-out or bot responses', async () => {
+    let called = false;
+    const room = makeRoom({ onChat: () => { called = true; },
+      chatStore: { append: async () => { throw new Error('storage offline'); }, read: () => [] } });
+    const a = new Peer(), b = new Peer();
+    room.addPeer('green', a);
+    room.addPeer('blue', b);
+    await room.receive('green', a, say('dm', 'do not echo before commit', 'blue'));
+    expect(a.ofType('error').at(-1)?.code).toBe('E_UNAVAILABLE');
+    expect(a.chatTexts()).toEqual([]);
+    expect(b.chatTexts()).toEqual([]);
+    expect(called).toBe(false);
+  });
   it('notifies only for accepted, sanitized human messages and isolates callback errors', async () => {
     const accepted: Readonly<{ text: string }>[] = [];
     const room = makeRoom({
@@ -241,6 +258,18 @@ describe('session chat relay', () => {
     expect(new Set(ids).size).toBe(3);
   });
 
+  it('routes and replays coalition messages to its actual roster, including an offline member', async () => {
+    const group = { id: 'c1', founder: 'green', members: ['green', 'blue'], emblem: 'star', description: '' };
+    const room = makeRoom({ coalitions: { c1: group }, alliance: ['green', 'red'] });
+    const green = new Peer(), red = new Peer(), blue = new Peer();
+    room.addPeer('green', green);
+    room.addPeer('red', red);
+    await room.receive('green', green, say('coalition', 'hold this position'));
+    room.addPeer('blue', blue);
+    expect(blue.ofType('chat.msg')[0]?.message).toMatchObject({ coalitionId: 'c1', text: 'hold this position' });
+    expect(red.chatTexts()).toEqual([]);
+  });
+
   it('coalition reaches static-team allies and LIVE in-state alliances — never enemies', async () => {
     // green+blue allied through the diplomacy stance map (no static teams at all)
     const room = makeRoom({ alliance: ['green', 'blue'] });
@@ -304,6 +333,29 @@ describe('session chat relay', () => {
 
     await room.receive('green', g, say('session', '   '));
     expect(g.ofType('error').some((m) => m.code === 'E_CHAT_TEXT')).toBe(true);
+  });
+
+  it('shares the minute budget across all chat channels and peers of the same seat', async () => {
+    let wall = 0;
+    const room = makeRoom({ now: () => wall });
+    const first = new Peer(), second = new Peer(), blue = new Peer();
+    room.addPeer('green', first);
+    room.addPeer('green', second);
+    room.addPeer('blue', blue);
+    const channels = ['session', 'dm', 'coalition'] as const;
+    for (let i = 0; i < 20; i++) {
+      const channel = channels[i % channels.length]!;
+      await room.receive('green', i % 2 ? first : second, say(channel, String(i), channel === 'dm' ? 'blue' : undefined));
+      wall += 2_000;
+    }
+    expect(first.chatTexts()).toHaveLength(20);
+    await room.receive('green', second, say('dm', 'later', 'blue'));
+    expect(second.ofType('error').at(-1)?.code).toBe('E_CHAT_RATE');
+    await room.receive('blue', blue, say('session', 'answer'));
+    expect(blue.chatTexts()).toContain('answer');
+    wall = 60_000;
+    await room.receive('green', first, say('session', 'next'));
+    expect(second.chatTexts()).toContain('next');
   });
 
   it('rate-limits a flood on the WALL clock (keeps working in a frozen lobby)', async () => {

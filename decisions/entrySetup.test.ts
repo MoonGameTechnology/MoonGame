@@ -36,6 +36,15 @@ describe('entryOffer (ENTRY-2)', () => {
     expect(entryOffer(SEATS).houses).toEqual(['azure', 'crimson', 'amber']);
   });
 
+  it('скрытая фракция занятого места не ограничивает выбор для нового игрока', () => {
+    const offer = entryOffer([
+      seat({ playerId: 'p1', faction: '', taken: true }),
+      seat({ playerId: 'p2', faction: 'azure' }),
+    ], ['azure', 'crimson']);
+    expect(offer.houses).toEqual(['azure', 'crimson']);
+    expect(offer.worlds[0]?.faction).toBe('');
+  });
+
   it('считает свободные миры', () => {
     expect(entryOffer(SEATS).free).toBe(3);
     expect(entryOffer(SEATS.map((s) => ({ ...s, taken: true }))).free).toBe(0);

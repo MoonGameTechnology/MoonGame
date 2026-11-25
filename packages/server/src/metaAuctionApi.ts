@@ -87,7 +87,7 @@ export function registerMetaAuctionRoutes(
       );
       if (!result.ok)
         void reply.code(
-          result.code === 'E_BAD_PRICE' || result.code === 'E_BAD_DURATION' ? 400 : 409,
+          result.code === 'E_BAD_PRICE' || result.code === 'E_BAD_DURATION' || result.code === 'E_BID_TOO_LOW' ? 400 : 409,
         );
       return result.ok
         ? { ok: true, listing: auctionView(result.listing, identity.accountId) }

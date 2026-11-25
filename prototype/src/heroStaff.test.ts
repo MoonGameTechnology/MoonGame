@@ -523,6 +523,15 @@ describe('штаб героев — клики', () => {
     expect(notes.length).toBe(1);
   });
 
+  it('кнопка навыка высадки (союзник / свой флот) взводит выбор места на карте', () => {
+    const s = staffed();
+    const hero = ownHeroes(s, 'p1')[0]!;
+    const armed: string[] = [];
+    const staff = initHeroStaff(hostOf({ state: () => s, armSpawn: (h) => armed.push(h) }));
+    expect(staff.click(click('[data-hspawn-map]', { hspawnMap: hero.id }))).toBe('close');
+    expect(armed).toEqual([hero.id]);
+  });
+
   it('покупка узла уходит приказом в ядро и гасит досье', () => {
     const s = staffed();
     const hero = ownHeroes(s, 'p1')[0]!;
@@ -564,7 +573,10 @@ describe('штаб героев — слоты под скиллы (HPR-1.2)', (
   }
 
   it('бюджет показан ЧИСЛОМ, а свободный слот — приглашением, а не дырой', () => {
-    const { html } = slotsPane();
+    const state = staffed();
+    const commander = Object.values(state.heroes!).find(h => h.owner === 'p1' && h.grade === 'main')!;
+    commander.equipped = ['rally_beacon', 'scan', 'rally'];
+    const { html } = slotsPane({ state: () => state });
     // «Слоты · 3/4» — пипсы перестают читаться после четырёх и не говорят, сколько осталось.
     expect(html).toMatch(/Слоты · \d+\/\d+/);
     expect(html).toContain('hx-bay');

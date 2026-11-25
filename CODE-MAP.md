@@ -133,11 +133,11 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 5 | `control` | `control.ts` | — | `capital.designated`, `planet.captured` | `economy.production`, `construction.requirement` | — | `control.changed` |
 | 6 | `integration` | `integration.ts` | — | `planet.captured`, `integration.complete`, `planet.destroyed` | `economy.production`, `construction.requirement` | — | sched: `integration.complete` |
 | 7 | `hunger` | `hunger.ts` | — | — | `combat.damage` | — | — |
-| 8 | `economy` | `economy.ts` | — | `time.advanced` | — | — | — |
+| 8 | `economy` | `economy.ts` | — | `time.advanced` | `time.stop` | — | — |
 | 9 | `movement` | `movement.ts` | `fleet.move`, `fleet.stop` | `fleet.split`, `fleet.arrival`, `diplomacy.changed`, `fleet.paceChanged` | — | `fleet.course`, `fleet.reconcileVisibility` | `fleet.halted`, `fleet.leg`, `fleet.parked`, `fleet.departed`, `fleet.fork`, `fleet.arrived`, `fleet.transit`, `fleet.stranded` · sched: `fleet.arrival` |
 | 10 | `hero` | `hero.ts` + `hero/` | `hero.ability`, `hero.spawn`, `hero.skill.unlock`, `hero.equip`, `hero.unequip`, `hero.install`, `hero.uninstall`, `hero.flagship`, `hero.mobilization.cancel` | `fleet.arrived`, `fleet.departed`, `fleet.bombard`, `battle.started`, `planet.captured`, `hero.siege.due`, `hero.path.expire`, `unit.died`, `fleet.destroyed`, `fleet.transit`, `fleet.fork`, `hero.respawn`, `hero.mobilization.complete`, `hero.mobilization.pump` | `fleet.speed`, `combat.damage`, `salvage.share` | `hero.casualty` | `hero.spawned`, `hero.recruited`, `hero.died`, `hero.siege.broken`, `hero.path.created`, `hero.path.expired`, `planet.destroyed`, `hero.siege.started`, `hero.siege.done`, `hero.ability.used`, `hero.respawned`, `hero.skill.unlocked`, `hero.equipped`, `hero.unequipped`, `hero.installed`, `hero.uninstalled`, `hero.mobilization.started`, `hero.mobilization.cancelled`, `hero.flagship.changed`, `construction.queue.pump` · sched: `hero.mobilization.complete`, `hero.mobilization.pump`, `hero.respawn`, `hero.path.expire`, `hero.siege.due` |
 | 11 | `heroEffects` | `heroEffects.ts` | — | — | `combat.damage.parallel`, `combat.damage` | `hero.effect.recall`, `hero.effect.aura`, `hero.effect.reveal`, `hero.effect.jump`, `hero.effect.decoy` | `hero.recalled`, `hero.jumped`, `hero.decoyed`, `hero.aura`, `hero.revealed` |
-| 12 | `orbital` | `orbital.ts` | `fleet.orbit`, `fleet.bombard` | `fleet.arrived`, `time.advanced` | — | — | `aa.fired`, `planet.bombarded`, `fleet.orbit`, `fleet.bombard` |
+| 12 | `orbital` | `orbital.ts` | `fleet.orbit`, `fleet.bombard` | `fleet.arrived`, `time.advanced`, `time.stopped` | `time.stop` | — | `aa.fired`, `planet.bombarded`, `fleet.orbit`, `fleet.bombard` |
 | 13 | `combat` | `combat.ts` | `fleet.assault`, `fleet.retreat`, `battle.retreat`, `battle.attack` | `fleet.arrived`, `fleet.transit`, `diplomacy.changed`, `fleet.intercept`, `fleet.meet`, `player.eliminated`, `assault.landed`, `fleet.departed`, `beachhead.landed`, `combat.clocks.restore`, `combat.tick`, `fleet.launched`, `fleet.split`, `fleet.joined`, `hero.spawned`, `hero.respawned`, `pve.wave.spawned` | `fleet.speed` | `battle.pullIn`, `battle.standUp` | `battle.started`, `battle.joined`, `assault.landing`, `assault.interrupted`, `assault.cancelled`, `assault.ashore`, `beachhead.landed`, `planet.captured`, `fleet.destroyed`, `battle.resolved`, `fleet.retreated`, `combat.round` · sched: `combat.tick`, `combat.clocks.restore`, `assault.landed` |
 | 14 | `veteran` | `veteran.ts` | — | — | `combat.damage`, `combat.mitigation` | — | — |
 | 15 | `intercept` | `intercept.ts` | — | `fleet.leg`, `fleet.parked`, `battle.started` | — | — | sched: `fleet.intercept`, `fleet.meet` |
@@ -162,8 +162,8 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 34 | `promotion` | `promotion.ts` | — | `unit.built` | `combat.damage` | — | — |
 | 35 | `auto-rally` | `autoRally.ts` | `rally.point` | `planet.captured`, `unit.built` | — | — | — |
 | 36 | `diplomacy` | `diplomacy.ts` | `diplomacy.declare`, `coalition.create`, `diplomacy.decline`, `coalition.clock.rebase`, `coalition.leave`, `coalition.kick`, `coalition.edit`, `diplomacy.mapshare` | `coalition.departure.due`, `player.eliminated` | — | `diplomacy` | `diplomacy.changed`, `coalition.left`, `coalition.departure.scheduled`, `coalition.joined`, `diplomacy.offered`, `diplomacy.declined`, `coalition.updated`, `diplomacy.mapshare.changed`, `diplomacy.mapshare.offered` · sched: `coalition.departure.due` |
-| 37 | `espionage` | `espionage.ts` + `espionage/` | `espionage.spy`, `espionage.recall`, `espionage.cancel`, `espionage.defector.accept`, `espionage.defector.refuse` | `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.sweep`, `time.advanced`, `espionage.arrive`, `espionage.recruited`, `espionage.lurk`, `capital.designated` | `economy.production`, `economy.upkeep` | — | `espionage.sent`, `espionage.aborted`, `espionage.posted`, `espionage.failed`, `espionage.detected`, `espionage.exposed`, `espionage.succeeded`, `intel.stolen`, `intel.deepened`, `intel.lost`, `espionage.counter.caught`, `espionage.counter.lost`, `espionage.recalled`, `espionage.home`, `espionage.arrived`, `espionage.waiting`, `espionage.started`, `espionage.recruited`, `espionage.caught`, `espionage.cancelled`, `espionage.defector`, `espionage.defector.fled`, `espionage.defector.joined` · sched: `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.lurk`, `espionage.sweep` |
-| 38 | `spy-levels` | `spyLevels.ts` | — | `espionage.succeeded`, `intel.stolen`, `spyLevels.reconDay`, `espionage.detected`, `espionage.counter.caught` | `espionage.chance`, `espionage.detect`, `espionage.quality`, `espionage.speed` | — | `espionage.xp`, `espionage.levelUp` · sched: `spyLevels.reconDay` |
+| 37 | `espionage` | `espionage.ts` + `espionage/` | `espionage.spy`, `espionage.recall`, `espionage.cancel`, `espionage.defector.accept`, `espionage.defector.refuse` | `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.sweep`, `time.advanced`, `building.constructed`, `espionage.arrive`, `espionage.recruited`, `espionage.lurk`, `capital.designated` | `economy.production`, `economy.upkeep` | — | `espionage.sent`, `espionage.aborted`, `espionage.posted`, `espionage.failed`, `espionage.detected`, `espionage.exposed`, `espionage.succeeded`, `intel.stolen`, `intel.deepened`, `intel.lost`, `espionage.counter.caught`, `espionage.counter.lost`, `espionage.recalled`, `espionage.home`, `espionage.arrived`, `espionage.waiting`, `espionage.started`, `espionage.recruited`, `espionage.caught`, `espionage.cancelled`, `espionage.defector`, `espionage.defector.fled`, `espionage.defector.joined` · sched: `espionage.resolve`, `espionage.deepen`, `espionage.disrupt.end`, `espionage.lurk`, `espionage.sweep` |
+| 38 | `spy-levels` | `spyLevels.ts` | — | `espionage.succeeded`, `espionage.failed`, `intel.stolen`, `espionage.started`, `spyLevels.reconDay`, `espionage.detected`, `espionage.counter.caught` | `espionage.chance`, `espionage.detect`, `espionage.hours`, `espionage.cost` | — | `espionage.xp`, `espionage.rankUp` · sched: `spyLevels.reconDay` |
 | 39 | `bot-diplomacy` | `botDiplomacy.ts` | — | `diplomacy.offered`, `diplomacy.changed`, `espionage.detected`, `player.eliminated`, `time.advanced` | — | `market.embargo` | `diplomacy.changed`, `diplomacy.declined` |
 | 40 | `market` | `market.ts` | `market.list`, `market.take`, `market.cancel` | — | — | — | `market.listed`, `market.traded`, `market.cancelled` |
 | 41 | `capital` | `capital.ts` | `capital.designate` | — | — | — | `capital.designated` |
@@ -202,19 +202,20 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `economy.upkeep` | `espionage` | `modules/economy.ts` (весь дневной счёт игрока, аргумент `playerId`; `espionage` добавляет зарплату шпионов) |
 | `espionage.agents` | — (шов, никто не регистрирует) | `util/spyLife.ts` |
 | `espionage.chance` | `spy-levels` | `modules/espionage.ts` |
-| `espionage.cost` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
+| `espionage.cost` | `spy-levels` | `modules/espionage.ts` |
 | `espionage.detect` | `spy-levels` | `modules/espionage.ts` |
 | `espionage.duration` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
+| `espionage.hours` | `spy-levels` | `modules/espionage.ts` (срок дела и шага слоя разведки, аргументы `playerId`, `spyId`, `kind`) |
 | `espionage.kill` | — (шов, никто не регистрирует) | `modules/espionage.ts` |
-| `espionage.quality` | `spy-levels` | `util/spyDeeds.ts` |
+| `espionage.quality` | — (шов, никто не регистрирует) | `util/spyDeeds.ts` |
 | `espionage.salary` | — (шов, никто не регистрирует) | `modules/espionage/economy.ts` |
-| `espionage.speed` | `spy-levels` | `util/spyLife.ts` |
+| `espionage.speed` | — (шов, никто не регистрирует) | `util/spyLife.ts` |
 | `espionage.turn` | — (шов, никто не регистрирует) | `modules/espionage/defector.ts` |
 | `fleet.speed` | `sector` → `faction` → `hero` → `combat` → `technology` → `pve` → `forced-march` | `modules/movement.ts` |
 | `fort.garrisonCap` | `faction` | `modules/construction/kit.ts` |
 | `research.slots` | `scientist` | `modules/technology.ts` |
 | `salvage.share` | `hero` → `loadoutEffects` | `modules/salvage.ts` |
-| `time.stop` | `visibility` → `rocketMines` | `kernel/kernel.ts` (режет отрезок `advanceTo` шагом `time.stopped`) |
+| `time.stop` | `economy` → `orbital` → `visibility` → `rocketMines` | `kernel/kernel.ts` (режет отрезок `advanceTo` шагом `time.stopped`) |
 | `victory.score` | — (шов, никто не регистрирует) | `modules/victory.ts` |
 
 Хуки без регистраций — **швы для будущих модулей**: их зовут, но никто не регистрирует, и
@@ -247,7 +248,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `battle.resolved` | `combat` | `salvage`, `victory`, `fleet-ops`, `operation` |
 | `battle.started` | `combat`, `fleet-ops` | `hero`, `intercept`, `rocketMines`, `cloak-field` |
 | `beachhead.landed` | `combat`, `shuttle` | `combat` |
-| `building.constructed` | `construction` | `station`, `swarmNet` |
+| `building.constructed` | `construction` | `station`, `swarmNet`, `espionage` |
 | `building.destroyed` | `construction` | `station`, `swarmNet` |
 | `building.upgraded` | `construction` | `station` |
 | `capital.designated` | `capital` | `control`, `espionage` |
@@ -292,20 +293,20 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `espionage.detected` | `espionage` | `spy-levels`, `bot-diplomacy` |
 | `espionage.disrupt.end` | `espionage`* | `espionage` |
 | `espionage.exposed` | `espionage` | — |
-| `espionage.failed` | `espionage` | — |
+| `espionage.failed` | `espionage` | `spy-levels` |
 | `espionage.home` | `espionage` | — |
-| `espionage.levelUp` | `spy-levels` | — |
+| `espionage.rankUp` | `spy-levels` | `prototype/src/eventFeed.ts` |
 | `espionage.lurk` | `espionage`* | `espionage` |
 | `espionage.posted` | `espionage` | — |
 | `espionage.recalled` | `espionage` | — |
 | `espionage.recruited` | `espionage` | `espionage` |
 | `espionage.resolve` | `espionage`* | `espionage` |
 | `espionage.sent` | `espionage` | — |
-| `espionage.started` | `espionage` | — |
+| `espionage.started` | `espionage` | `spy-levels` |
 | `espionage.succeeded` | `espionage` | `spy-levels` |
 | `espionage.sweep` | `espionage`* | `espionage` |
 | `espionage.waiting` | `espionage` | — |
-| `espionage.xp` | `spy-levels` | — |
+| `espionage.xp` | `spy-levels` | `prototype/src/eventFeed.ts` |
 | `evac.delivered` | `missionFacts` | `operation` |
 | `extraction.completed` | `extraction` | — |
 | `extraction.delivered` | `extraction` | `victory` |
@@ -464,7 +465,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `technology.research.started` | `technology` | — |
 | `technology.researched` | `technology` | — |
 | `time.advanced` | kernel (`advanceTo`) | `economy`, `orbital`, `salvage`, `construction`, `technology`, `steward`, `pve`, `fleetBrood`, `missionFacts`, `victory`, `espionage`, `bot-diplomacy`, `standing-orders`, `shuttle`, `forced-march`, `effects`, `visibility`, `minefield`, `rocketMines`, `extraction`, `operation`, `captive`, `station` |
-| `time.stopped` | kernel (`advanceTo`, по хуку `time.stop`) | `rocketMines` |
+| `time.stopped` | kernel (`advanceTo`, по хуку `time.stop`) | `orbital`, `rocketMines` |
 | `trader.bought` | `trader` | — |
 | `trader.sold` | `trader` | — |
 | `trader.swapped` | `trader` | — |
@@ -489,7 +490,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `state/matchState.ts` · `state/capitalVictory.ts` | `MatchState`, `capitalVictoryStatus` | результат, закреплённый вес зданий и публичные цели столиц |
 | `state/buildFromMap.ts` | `buildStateFromMap(map, data, opts)` | посев матча из карты |
 | `state/diplomacy.ts` | `getStance`, `setStance`, `pairKey`, `DEFAULT_STANCE` | дипломатия |
-| `state/botFavour.ts` | `botFavour`, `botEmbargoes`, `FAVOUR_*` | шкала расположения ботов (счётчик `approval` сеет прототип) |
+| `state/botFavour.ts` | `botFavour`, `botEmbargoes`, `favourBelow`, `FAVOUR_*` | шкала расположения ботов (счётчик `approval` сеет прототип) |
 | `data/schemas.ts` · `data/victorySchema.ts` | `GameDataSchema`, `parseGameData`, `ModeVictorySchema`, `ScoringRulesSchema` | zod-схемы контента и правил победы |
 | `data/mapSchema.ts` | `MatchMapSchema`, `MatchMap`, `avaShape`, `MapSlot` | zod-схемы карт |
 | `action/types.ts` | `Action`, `Context`, `MatchConfig`, `VictoryConfig`, `timeScaleOf` | типы действий |
@@ -634,7 +635,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `factions.json` | семь фракций: четыре дома (azure, crimson, amber, violet), легаси-пара vanguard, swarm и NPC pirates |
 | `technologies.json` | технологии |
 | `modes.json` · `scoring.json` | 15 пресетов, включая `capital_duel` / `capital_2v2`; вес очков зданий для новых партий |
-| `market.json` | список товаров сессионной биржи (`goods`) |
+| `market.json` | товары сессионной биржи (`goods`) и минимальные цены за единицу (`minUnitPrices`) |
 | `scientists.json` | научные лидеры |
 | `heroes.json` | архетипы героев |
 | `heroAbilities.json` | способности героев |

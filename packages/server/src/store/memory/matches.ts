@@ -74,6 +74,8 @@ export class MemoryMatchStore implements MatchStore {
       }
       return clone({
         ...snapshot,
+        ...((snapshot.sessionFactions ?? prev?.sessionFactions)
+          ? { sessionFactions: { ...prev?.sessionFactions, ...snapshot.sessionFactions } } : {}),
         ...(ruleset ? { ruleset } : {}),
         ...((snapshot.matchRewardProgress ?? prev?.matchRewardProgress)
           ? { matchRewardProgress: snapshot.matchRewardProgress ?? prev?.matchRewardProgress } : {}),

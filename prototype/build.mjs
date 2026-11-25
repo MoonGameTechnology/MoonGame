@@ -5,15 +5,16 @@
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
 //     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
+import { startupScreens } from './startupScreens.mjs';
+import { registrationControls, legalDialogs } from './registrationDocuments.mjs';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
-
 // One persistent site link for the hub's download button and its offline-rendered QR.
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
@@ -137,7 +138,7 @@ const css = `\n${GAME_SHEETS.map(
 /** Все листы одной строкой: платформенная цель пишет их файлом, остальные — инлайном. */
 const allCss = () =>
   `${cursorCss()}\n${heatPointers(
-    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${sectorZeroCss}\n${productionPresentationCss}\n${productionLanesCss}`,
+    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${sectorZeroCss}\n${productionPresentationCss}\n${productionLanesCss}\n${readFileSync(new URL('./pc-frame.css', import.meta.url), 'utf8')}`,
   )}`;
 
 /**
@@ -172,12 +173,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
 <title>${entry === 'sector-zero' ? 'Sector Zero' : 'Void Dominion — Sector Command'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
-<section id="startup-error" hidden role="alert" aria-labelledby="startup-title">
-  <h1 id="startup-title" data-i18n="startup.failed.title"></h1>
-  <p data-i18n="startup.failed.body"></p>
-  <code id="startup-code"></code>
-  <button id="startup-retry" type="button" data-i18n="startup.retry"></button>
-</section>
+${startupScreens}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>
@@ -222,6 +218,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
 <div id="missionpanel" role="dialog" data-i18n-aria="hud.missions.title" hidden></div>
+<div id="controlpanel" role="dialog" data-i18n-aria="hud.control.title" hidden></div>
 <!-- slim left rail: only the wired tools (each opens its window). More icons land here as
      features get wired. -->
 <div id="solo-replace" role="dialog" aria-modal="true" aria-labelledby="solo-replace-title">
@@ -263,7 +260,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <!-- steward («Хранитель») window — content rendered by renderSteward() in main.ts -->
 <div id="steward"><div class="twbox"><div class="lw-head"><b data-i18n="win.steward.title"></b><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="stewardbody"></div></div></div>
 <!-- окно боя: открывается тапом по значку боя на карте (battleScreen.ts) -->
-<div id="battlewin"><div class="twbox"><div class="lw-head"><div id="battlewinhead" class="bw-hd"><b data-i18n="battle.win.head"></b></div><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="battlewinbody"></div></div></div>
+<div id="battlewin"><div class="twbox"><div class="lw-head"><div id="battlewinhead" class="bw-hd"><b data-i18n="battle.win.head"></b></div><button class="tw-close btn-x" data-i18n-aria="card.close">✕</button></div><div id="battlewinbody"></div><div id="battlewinsheet" hidden></div></div></div>
 <!-- heroes: the roster/штаб now lives INSIDE the «Производство» screen (Герои pane) -->
 <!-- scientist council picker (setup-time, before the start-point) — rendered by renderSciPick() -->
 <div id="scipick"><div class="twbox"><div class="lw-head"><b data-i18n="win.scipick.title"></b><button class="sp-cancel" type="button" data-i18n="win.scipick.close"></button></div><div id="scipickbody"></div></div></div>
@@ -292,7 +289,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
   <!--dev-only--><span class="sep" id="restart-sep" style="display:none"></span><button id="restart" data-i18n-title="speed.restart" style="display:none">⟳</button><span class="sep"></span><!--/dev-only--><button id="tomenu" class="spd-pc-hide" data-i18n-title="speed.exit">⌂</button>
 </div>
 <div id="cmdbar"></div>
-<div id="troopswin" role="dialog" aria-modal="true" aria-labelledby="troops-title" hidden><div class="troops-box"><header class="troops-head"><div><b id="troops-title" data-i18n="fleet.console.load"></b><span class="troops-fleet"></span></div><button type="button" class="btn-x" data-cmd="tcancel" data-i18n-aria="card.close">×</button></header><div class="troops-content"></div></div></div>
+<div id="troopswin" role="dialog" aria-modal="true" aria-labelledby="troops-title" hidden><div class="troops-box"><header class="troops-head"><div><b id="troops-title" data-i18n="fleet.console.load"></b><span class="troops-fleet"></span></div><button type="button" class="btn-x" data-cmd="tcancel" data-i18n-aria="card.close">✕</button></header><div class="troops-content"></div></div></div>
 <div id="codex"></div>
 <div id="codexhub"></div>
 <div id="intro"></div>
@@ -300,7 +297,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <div id="goals"></div>
 <aside id="pirate-intro" hidden>
   <b class="pe-title" data-i18n="pve.pirates.title"></b>
-  <button type="button" id="pirate-close" class="pe-close btn-x" data-i18n-aria="pve.pirates.hide">×</button>
+  <button type="button" id="pirate-close" class="pe-close btn-x" data-i18n-aria="pve.pirates.hide">✕</button>
   <p id="pirate-copy" class="pe-copy" aria-live="polite"></p>
   <button type="button" id="pirate-action" class="pe-action"></button>
 </aside>
@@ -333,6 +330,10 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <!-- Список «◇ Авиация» (aviationPanel.ts): ПК — панель справа, телефон — лист и плавающая кнопка -->
 <div id="aviapanel" role="dialog" data-i18n-aria="avia.title"></div>
 <button id="avia-fab" type="button" hidden></button>
+<!-- Колонка быстрого доступа ПК и возврат к выделению на телефоне (quickDock.ts) -->
+<nav id="qdock" hidden></nav>
+<div id="qd-spies" role="dialog" data-i18n-aria="spy.win.title"></div>
+<button id="pick-back" type="button" hidden></button>
 <div id="tgted"></div>
 <div id="objtip"></div>
 <div id="splitdlg"></div>
@@ -402,7 +403,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
               ${passwordToggle('crpass2')}
             </div>
           </div>
-        </form>
+          ${registrationControls}</form>
         <div class="crow">
           <button id="crgo" class="cbtn btn-main" type="button" data-i18n="welcome.register.go"></button>
         </div>
@@ -504,13 +505,13 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
     <!-- /DEV TEST MODE -->
     <div class="cfoot">
       <a id="cl-imprint" data-i18n="welcome.imprint"></a>
-      <a id="cl-terms" data-i18n="welcome.terms"></a>
+      <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>
       <a id="cl-support" data-i18n="welcome.support"></a>
     </div>
   </div>
 </div>
-<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
+${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driven by updater.ts).
      A GLOBAL fixed banner so it is seen from ANY screen — welcome, hub, or mid-match:
      the returning-player path lands in the hub and never visits #connect, which is
      where this used to live (and why players never saw their updates). -->
@@ -523,7 +524,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
     <button id="ub-later" class="ub-later" type="button" data-i18n="upd.later"></button>
   </div>
 </div>
-<section id="sector-zero" aria-labelledby="sz-title"${entry === 'sector-zero' ? ' style="display:flex"' : ''}>
+<!--campaign-only--><section id="sector-zero" aria-labelledby="sz-title"${entry === 'sector-zero' ? ' style="display:flex"' : ''}>
   <div class="sz-shell">
     <div class="sz-topline"><span class="sz-mark" data-i18n="sector-zero.title"></span><div class="sz-topactions"><button id="sz-lang" class="sz-lang" type="button"></button><button id="sz-settings" class="sz-gear" type="button"><span class="sz-gear-ic" aria-hidden="true">⚙</span><span data-i18n="hub.tile.settings"></span></button></div></div>
     <div class="sz-main" id="sz-home">
@@ -614,7 +615,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
     <div id="sz-album-screen" hidden></div>
     <div class="sz-bottomline"><span data-i18n="sector-zero.title"></span><span aria-hidden="true">00 / ∞</span></div>
   </div>
-</section>
+</section><!--/campaign-only-->
 <!-- data-panel — видимая вкладка (hubScreen.ts ставит её при каждом переходе); с неё же
      CSS прячет шапку профиля и валют вне «Домой». -->
 <div id="hub" data-panel="home">
@@ -657,7 +658,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
       <div class="hub-sec" data-i18n="hub.modes"></div>
       <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>
       <button id="hub-play" class="hub-mode" type="button"><b data-i18n="hub.play"></b><span data-i18n="hub.play.desc"></span></button>
-      <button id="hub-sector-zero" class="hub-mode" type="button"><b data-i18n="sector-zero.enter"></b><span data-i18n="hub.sector-zero.desc"></span></button>
+      <!--campaign-only--><button id="hub-sector-zero" class="hub-mode" type="button"><b data-i18n="sector-zero.enter"></b><span data-i18n="hub.sector-zero.desc"></span></button><!--/campaign-only-->
       <!-- M2.15: полигон основной игры — все области и весь каталог, старт песочницей -->
       <button id="hub-proving-ground" hidden style="display:none" class="hub-mode" type="button"><b data-i18n="hub.proving-ground"></b><span data-i18n="hub.proving-ground.desc"></span></button>
       <!-- ADDR-4: свои партии — главный экран, а не вкладка обозревателя. -->
@@ -690,8 +691,9 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
         <button class="hub-tile" id="hub-delete-account" hidden type="button"><span class="ht-ic">◉</span><span data-i18n="account.delete.title"></span></button>
         <button class="hub-tile" ${external ? 'data-more="Сообщество"' : 'id="hub-community"'} type="button"><span class="ht-ic">◍</span><span data-i18n="hub.tile.community"></span></button>
         <button class="hub-tile" data-more="Поддержка" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
-        <button class="hub-tile" data-more="Уведомления" type="button"><span class="ht-ic">◔</span><span data-i18n="hub.tile.notifications"></span></button>
+        <button class="hub-tile" data-more="Уведомления" type="button"><span class="ht-ic">⍾</span><span data-i18n="hub.tile.notifications"></span></button>
         <button class="hub-tile" data-more="Чат" type="button"><span class="ht-ic">▭</span><span data-i18n="hub.tile.chat"></span></button>
+        <a class="hub-tile" href="#legal-terms" data-i18n="welcome.terms"></a><a class="hub-tile" href="#legal-rules" data-i18n="welcome.community-rules"></a>
         <a class="hub-tile" id="hub-privacy" data-i18n="welcome.privacy"></a>
         <button class="hub-tile wide" id="hub-logout" type="button"><span class="ht-ic">↩</span><span data-i18n="hub.tile.logout"></span></button>
       </div>
@@ -700,6 +702,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
       <div class="hub-sec" data-i18n="hub.tile.community"></div>
       ${external ? '' : `
       <div class="hub-grid">
+        <button class="hub-tile" id="hub-reports"><span class="ht-ic" aria-hidden="true">⚑</span><span data-i18n="report.mine"></span></button>
         <a class="hub-tile hub-discord" id="hub-discord" href="https://discord.gg/DywYCufkK" target="_blank" rel="noopener noreferrer" data-i18n-title="hub.discord.desc"><svg class="ht-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.85a13.7 13.7 0 0 0-.63 1.3 18.4 18.4 0 0 0-5.5 0 13 13 0 0 0-.64-1.3 19.7 19.7 0 0 0-4.93 1.52C.6 9.05-.25 13.6.18 18.1a19.9 19.9 0 0 0 6.04 3.05c.49-.66.92-1.36 1.3-2.1a12.9 12.9 0 0 1-2.04-.98l.5-.39a14.2 14.2 0 0 0 12.07 0l.5.39c-.65.39-1.33.71-2.05.98.38.74.81 1.44 1.3 2.1a19.8 19.8 0 0 0 6.04-3.05c.5-5.2-.86-9.71-3.52-13.73ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.95-2.42 2.16-2.42s2.18 1.1 2.16 2.42c0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.22 0 2.18 1.1 2.16 2.42 0 1.34-.94 2.42-2.16 2.42Z"/></svg><span data-i18n="hub.discord"></span></a>
       </div>`}
     </div>
@@ -747,7 +750,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
         <p class="smaphint shint" id="setuphint" data-i18n="setup.map-hint"></p>
-        <div class="sspeedsec solo-only">
+        <div class="sspeedsec solo-only" data-i18n-title="setup.speed.hint">
           <div class="sspeedlabel" data-i18n="setup.speed.label"></div>
           <p class="sspeedhint" data-i18n="setup.speed.hint"></p>
           <div id="setupspeed" class="sspeed">
@@ -877,6 +880,16 @@ const playerHtml = stripDevMarkup(page(playerJs));
 const sectorZeroHtml = stripDevMarkup(page(playerJs, 'sector-zero'));
 writeFileSync('prototype/dist/void-dominion.html', devHtml);
 writeFileSync('prototype/dist/void-dominion-player.html', playerHtml);
+// Separate store artifact: never repurpose the ordinary site/player build.
+const rustoreJs = (await build({ ...bundleOptions(true), plugins: [{
+  name: 'rustore-without-campaign',
+  setup(b) {
+    b.onResolve({ filter: /\/sectorZeroShell$/ }, () => ({ path: resolve('prototype/src/rustoreSectorShell.ts') }));
+    b.onResolve({ filter: /\/comicArt$/ }, () => ({ path: resolve('prototype/src/rustoreComicArt.ts') }));
+  },
+}] })).outputFiles[0].text;
+const rustoreHtml = stripDevMarkup(page(rustoreJs)).replace(/<!--campaign-only-->[\s\S]*?<!--\/campaign-only-->/g, '');
+writeFileSync('prototype/dist/void-dominion-rustore.html', rustoreHtml);
 writeFileSync('prototype/dist/sector-zero.html', sectorZeroHtml);
 // Файл потока — рядом с однофайловыми страницами: его забирают GitHub Pages и APK (сайт
 // Cloudflare берёт свою копию из `served/assets`). Поток прошлой сборки удаляется: страница его уже не позовёт.

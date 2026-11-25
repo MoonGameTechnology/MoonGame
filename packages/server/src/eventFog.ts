@@ -110,7 +110,7 @@ export function eventVisibleTo(
   // Hero events are strictly owner-only: their payloads carry the hero's node
   // (`at`) and fleet, which the fog projection deliberately hides from everyone
   // else — an identified-node match must NOT reveal them.
-  if (event.type.startsWith('hero.')) return p.owner === playerId;
+  if (event.type.startsWith('hero.') || event.type.startsWith('espionage.timer.')) return p.owner === playerId;
   // Intel events: owner-only too, for the same reason. Each names its player under its
   // own key (OWNER_ONLY_EVENTS).
   const ownerKey = OWNER_ONLY_EVENTS.get(event.type);

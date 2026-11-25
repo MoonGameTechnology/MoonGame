@@ -88,7 +88,12 @@
     "technology_archives": { "nameKey": "meta.material.technology_archives" },
     "construction_blocks": { "nameKey": "meta.material.construction_blocks", "purpose": "corporation" },
     "engineering_kits": { "nameKey": "meta.material.engineering_kits", "purpose": "corporation" },
-    "command_cores": { "nameKey": "meta.material.command_cores", "purpose": "corporation" }
+    "command_cores": { "nameKey": "meta.material.command_cores", "purpose": "corporation" },
+    "card_speed_15m": { "nameKey": "meta.card.speed_15m", "purpose": "card", "card": { "kind": "speedup", "hours": 0.25 } },
+    "card_speed_1h": { "nameKey": "meta.card.speed_1h", "purpose": "card", "card": { "kind": "speedup", "hours": 1 } },
+    "card_speed_8h": { "nameKey": "meta.card.speed_8h", "purpose": "card", "card": { "kind": "speedup", "hours": 8 } },
+    "card_resources_1h": { "nameKey": "meta.card.resources_1h", "purpose": "card", "card": { "kind": "resources", "hours": 1 } },
+    "card_resources_4h": { "nameKey": "meta.card.resources_4h", "purpose": "card", "card": { "kind": "resources", "hours": 4 } }
   },
   "recipes": {
     "siege_platform": {
@@ -149,6 +154,7 @@
   },
   "rewards": {
     "corporationMaterials": { "construction_blocks": 12, "engineering_kits": 5, "command_cores": 1 },
+    "activeDayCards": { "card_speed_1h": 1 },
     "materials": {
       "ferroalloys": 20,
       "technical_composites": 14,
@@ -368,6 +374,21 @@
         "price": 200,
         "materials": { "technology_archives": 1 }
       },
+      "cards_speed_1h_x5": {
+        "category": "materials",
+        "price": 43,
+        "materials": { "card_speed_1h": 5 }
+      },
+      "cards_speed_8h": {
+        "category": "materials",
+        "price": 68,
+        "materials": { "card_speed_8h": 1 }
+      },
+      "cards_resources_4h_x3": {
+        "category": "materials",
+        "price": 102,
+        "materials": { "card_resources_4h": 3 }
+      },
       "corp_style_imperial_gothic": {
         "category": "styles",
         "price": 490,
@@ -388,6 +409,7 @@
   },
   "commerce": {
     "dailyAdLimit": 2,
+    "firstPackFactor": 2.5,
     "products": {
       "supply_personal": {
         "source": "payment",
@@ -414,6 +436,11 @@
           "control_circuits": 1,
           "energy_cells": 1
         }
+      },
+      "rewarded_speedup": {
+        "source": "rewarded_ad",
+        "materials": { "card_speed_15m": 1 },
+        "dailyAdLimit": 3
       }
     }
   }

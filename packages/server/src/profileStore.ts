@@ -1,3 +1,4 @@
+import type { HeroSkillPresets } from '@void/shared-core';
 import type { Pool } from 'pg';
 import type { PlayerCareer } from '@void/protocol';
 import { mergeCareer, settleCareer } from './playerCareer';
@@ -12,6 +13,10 @@ import {
 export interface ProfileCredit {
   accountId: string;
   progress: ProfileProgress;
+}
+export interface HeroPresetStore {
+  heroPresets(accountId: string): Promise<HeroSkillPresets>;
+  saveHeroPreset(accountId: string, hero: string, skills: (string | null)[]): Promise<void>;
 }
 export interface ProfileStore {
   career?(accountId: string): Promise<PlayerCareer | null>;
@@ -40,6 +45,13 @@ export class MemoryProfileStore implements ProfileStore {
       );
       this.careerCredits.add(key);
     }
+  }
+  private readonly presets = new Map<string, HeroSkillPresets>();
+  async heroPresets(id: string): Promise<HeroSkillPresets> {
+    return structuredClone(this.presets.get(id) ?? {});
+  }
+  async saveHeroPreset(id: string, hero: string, skills: (string | null)[]): Promise<void> {
+    this.presets.set(id, { ...this.presets.get(id), [hero]: [...skills] });
   }
   private readonly looks = new Map<string, ProfileAppearance>();
   private readonly counters = new Map<string, ProfileProgress>();
@@ -120,6 +132,17 @@ export class PostgresProfileStore implements ProfileStore {
     } finally {
       client.release();
     }
+  }
+  async heroPresets(id: string): Promise<HeroSkillPresets> {
+    const r = await this.pool.query<{ hero_presets: HeroSkillPresets }>(
+      'SELECT hero_presets FROM player_profiles WHERE account_id=$1', [id]);
+    return r.rows[0]?.hero_presets ?? {};
+  }
+  async saveHeroPreset(id: string, hero: string, skills: (string | null)[]): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO player_profiles(account_id,appearance,hero_presets) VALUES($1,$2::jsonb,$3::jsonb)
+       ON CONFLICT(account_id) DO UPDATE SET hero_presets=player_profiles.hero_presets || EXCLUDED.hero_presets`,
+      [id, JSON.stringify(defaultAppearance()), JSON.stringify({ [hero]: skills })]);
   }
   async appearance(id: string): Promise<ProfileAppearance> {
     const r = await this.pool.query<{ appearance: ProfileAppearance }>(

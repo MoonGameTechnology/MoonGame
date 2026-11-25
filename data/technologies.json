@@ -281,24 +281,67 @@
       ]
     }
   },
+  "shard_payloads": {
+    "name": "Shard Payloads",
+    "description": "tech.node.shard-payloads.desc",
+    "branch": "missile",
+    "tier": 2,
+    "cost": {
+      "credits": 600,
+      "metal": 480,
+      "microelectronics": 60
+    },
+    "researchTimeHours": 8,
+    "dayGate": 3,
+    "prerequisites": [
+      "guidance_arrays"
+    ],
+    "unlocks": {
+      "units": [
+        "shard_missile"
+      ]
+    }
+  },
+  "nuclear_payloads": {
+    "name": "Nuclear Payloads",
+    "description": "tech.node.nuclear-payloads.desc",
+    "branch": "missile",
+    "tier": 3,
+    "cost": {
+      "credits": 900,
+      "metal": 780,
+      "microelectronics": 150
+    },
+    "researchTimeHours": 12,
+    "dayGate": 5,
+    "prerequisites": [
+      "shard_payloads"
+    ],
+    "unlocks": {
+      "units": [
+        "nuclear_missile"
+      ]
+    }
+  },
   "warhead_miniaturization": {
     "name": "Warhead Miniaturization",
     "description": "tech.node.warhead-miniaturization.desc",
     "branch": "missile",
     "damageScope": "missile",
-    "tier": 2,
+    "tier": 4,
     "cost": {
       "credits": 780,
       "metal": 720,
       "microelectronics": 90
     },
     "researchTimeHours": 12,
-    "dayGate": 5,
+    "dayGate": 7,
     "prerequisites": [
-      "guidance_arrays"
+      "nuclear_payloads"
     ],
     "effects": {
-      "combatDamageBonus": 0.06
+      "combatDamageBonus": 0.06,
+      "missileSpeedBonus": 0.2
     }
   },
   "saturation_barrage": {
@@ -306,7 +349,7 @@
     "description": "tech.node.saturation-barrage.desc",
     "branch": "missile",
     "damageScope": "missile",
-    "tier": 3,
+    "tier": 5,
     "cost": {
       "credits": 1560,
       "metal": 1200,
@@ -319,6 +362,27 @@
     ],
     "effects": {
       "combatDamageBonus": 0.1
+    }
+  },
+  "orbital_resonance": {
+    "name": "Orbital Resonance",
+    "description": "tech.node.orbital-resonance.desc",
+    "branch": "missile",
+    "tier": 5,
+    "cost": {
+      "credits": 1380,
+      "metal": 960,
+      "microelectronics": 210
+    },
+    "researchTimeHours": 18,
+    "dayGate": 10,
+    "prerequisites": [
+      "warhead_miniaturization"
+    ],
+    "unlocks": {
+      "abilities": [
+        "orbital_resonance"
+      ]
     }
   },
   "signal_corps": {

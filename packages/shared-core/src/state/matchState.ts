@@ -7,6 +7,9 @@ import type {
   PlayerReward,
 } from './gameState';
 
+/** Free agents per player in newly created matches. */
+export const BASE_SPY_AGENTS = 0;
+
 export interface MatchState {
   status: MatchStatus;
   winner: PlayerId | null;
@@ -16,6 +19,8 @@ export interface MatchState {
   endedAt?: number;
   reason?: MatchEndReason;
   scores: Record<PlayerId, MatchScore>;
+  /** Free agents at match creation. Snapshots predating this rule started with three. */
+  startingSpies?: 0 | 3;
   /** Pinned at creation. Absent in legacy snapshots means the original unscaled scoring. */
   buildingScoreDivisor?: number;
   /** Pinned at creation: may players use actions paid in Sovereigns (account premium

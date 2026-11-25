@@ -25,12 +25,14 @@ import {
   buildingLevel,
   capitalOf,
   orderLane,
+  spyKnownOwner,
   forkSiteId,
   hasShipyard,
   planetDevelopment,
   uncontrolledPlanets,
   integrationShare,
   isIntegrating,
+  isLandmark,
 } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
@@ -51,6 +53,7 @@ import type { UnitCatalogTab } from './buildScreen';
 import { bombardVolleyAt } from './bombardClock';
 import { builtTileHtml } from './catalogTile';
 import { conveyorHtml as kitConveyorHtml } from './conveyorView';
+import { speedupButton } from './speedupButtons';
 import { controlLimitOf } from './economy';
 import { buildingName, cost, displayUnit, esc, resLine } from './format';
 import { data } from './gameData';
@@ -310,6 +313,7 @@ function conveyorHtml(planetId: string, lane: BuildLane): string {
             at: active.at,
             durationMs: buildDurationHours(active.payload) * HOUR,
             seq: active.seq,
+            offer: speedupButton(s, game.me(), active.at, 'build', String(active.seq)),
           }
         : null,
       queued: queued.map((q) => ({ label: esc(constructionLabel(q)), id: q.id })),
@@ -348,19 +352,11 @@ function unitCatalogButton(tab: UnitCatalogTab): string {
     : '';
 }
 
-/** Кнопка «Пинг» карточки мира. Маркер коалиции делится с союзником-человеком, поэтому
- *  в одиночном забеге Sector Zero её нет (PVR-6.1). */
-function pingRowHtml(): string {
-  if (!toolShown('pings', sectorZeroToolsHidden())) return '';
-  return `<div class="row">${btn('ping', '', t('side.world.ping'), true)}</div>`;
-}
-
 /** Side-panel: a world outside sensor coverage — last-scan memory, or no telemetry. */
 export function unknownPlanetHtml(p: Planet): string {
   const ME = game.me();
   const NAME = game.names();
   const mem = memory.get(p.id);
-  const ping = pingRowHtml();
   if (mem) {
     // Мир в тумане показан последним снимком разведки (UIX-10.12) в том же порядке, что и
     // видимый: строка статуса (ник хозяина, возраст снимка, шпионаж), гарнизон, постройки.
@@ -395,19 +391,22 @@ export function unknownPlanetHtml(p: Planet): string {
     : '';
   // No «Снять выделение» on planet cards: it only clears FLEET selection (selPlanet
   // stays, the card would not even close) — the ✕ in the corner is the real close.
-  // SPY-24: recon is the one order a world never seen takes — it is what finds out whose it
-  // is; the spy window greys the rest (`decisions/spyTasks.ts`).
-  const spyRow = espionageShown(sectorZeroToolsHidden())
-    ? `<div class="row">${spyButtonHtml()}</div>`
-    : '';
+  // «Пинг» — маркер коалиции делится с союзником-человеком, поэтому в одиночном забеге
+  // Sector Zero его нет (PVR-6.1). SPY-24: recon is the one order a world never seen takes —
+  // it is what finds out whose it is; the spy window greys the rest (`decisions/spyTasks.ts`).
+  // Обе кнопки — одной строкой действий, как у разведанного мира (аудит ПК 2026-11-24:
+  // здесь они стояли столбиком, там — в ряд).
+  const acts: string[] = [];
+  if (toolShown('pings', sectorZeroToolsHidden())) acts.push(btn('ping', '', t('side.world.ping'), true));
+  if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
+  const actsRow = acts.length ? `<div class="pfacts"><div class="pacts">${acts.join('')}</div></div>` : '';
   return (
     cardHeader('#5f8f8c', placeName(p.id), t('side.notelemetry.title')) +
     `<div class="pscan">` +
     `<div class="row dim">${t('side.notelemetry.sub')}</div>` +
     typeRow +
     `<div class="hint">${t('side.notelemetry.hint')}</div>` +
-    ping +
-    spyRow +
+    actsRow +
     `</div>`
   );
 }
@@ -462,14 +461,16 @@ function spyButtonHtml(): string {
 }
 
 /** SPY-19: the odds of operation `task` on this world, from what the player knows — their
- *  own aggressive wave on the way there, the owner's bureaus they see or remember and, for
- *  a theft or research, how developed the world is against the owner's known worlds
- *  (`decisions/spyOdds.ts`). `null` — the task rolls nothing, or the world has no owner. */
-export function spyOddsFor(planetId: string, task: SpyTask): SpyOdds | null {
+ *  own aggressive wave on the way there, the owner's bureaus they see or remember, for
+ *  a theft or research how developed the world is against the owner's known worlds, and
+ *  the sending spy's `rank` in the task's line (SPM-3) (`decisions/spyOdds.ts`). `null` —
+ *  the task rolls nothing, or the world has no owner. */
+export function spyOddsFor(planetId: string, task: SpyTask, rank = 0): SpyOdds | null {
   if (!hasOdds(task)) return null;
   const s = game.world();
   const ME = game.me();
-  const owner = s.planets[planetId]?.owner ?? memory.get(planetId)?.owner ?? null;
+  const owner = known(planetId) ? s.planets[planetId]?.owner :
+    (spyKnownOwner(s, ME, planetId, new Set()) ?? memory.get(planetId))?.owner;
   if (!owner || owner === ME) return null;
   const wave = myAgents(s, ME).away.filter(
     (a) => a.planetId === planetId && !a.posted && joinsWave(a.op),
@@ -481,7 +482,7 @@ export function spyOddsFor(planetId: string, task: SpyTask): SpyOdds | null {
     return bs ? [bs] : [];
   });
   const target = buildingsOf(planetId);
-  return spyOdds(wave + 1, knownBureau(owned.flat(), data), knownDevelopment(task, target, owned, data));
+  return spyOdds(wave + 1, knownBureau(owned.flat(), data), knownDevelopment(task, target, owned, data), rank);
 }
 
 const STANCE_KEY = {
@@ -562,6 +563,14 @@ export function planetPanelHtml(p: Planet): string {
   const facets = [
     ...new Set([kindName, ptName, sec].filter((n): n is string => !!n).map((n) => tData(n))),
   ];
+  // ОРИЕНТИР (решение владельца 2026-11-21): звезда, чёрная дыра и их кольца видны всем с
+  // начала матча, но взаимодействия с ними нет — ни пинга, ни шпионов, ни гарнизона: в них
+  // нельзя ни войти, ни пролететь (`state/landmarks.ts`). Карточка говорит только, что это.
+  if (isLandmark(p.kind, data))
+    return (
+      cardHeader(ownerColor(null), placeName(p.id), facets.join(' · ')) +
+      `<div class="row dim">${t('side.landmark.hint')}</div>`
+    );
   // Счёт машин ангара — тот же, что у прежней вкладки «Эскадра» (`planetTabs.ts`, REFM-41).
   const here = Object.values(s.fleets).filter((f) => f.location === p.id && !isMineFleet(f, data));
   const counts = tabCounts(p, data, here);
@@ -697,6 +706,8 @@ export function forkPanelHtml(fork: { province: string; trail: number }): string
     }
   } else if (raise.blocked === 'not-owned') {
     h += `<div class="row dim">${esc(t('side.fork.not-owned'))}</div>`;
+  } else if (province?.kind === 'planet') {
+    h += `<div class="row dim">${esc(t('side.fork.planet'))}</div>`;
   }
   return h;
 }

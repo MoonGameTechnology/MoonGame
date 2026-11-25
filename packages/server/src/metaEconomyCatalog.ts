@@ -53,7 +53,22 @@ const schema = z
   .object({
     version: z.string().min(1),
     finalMatch: matchRewardPolicySchema.optional(),
-    materials: z.record(id, z.object({ nameKey: z.string().min(1), purpose: z.literal('corporation').optional() }).strict()),
+    materials: z.record(
+      id,
+      z
+        .object({
+          nameKey: z.string().min(1),
+          purpose: z.enum(['corporation', 'card']).optional(),
+          /** A card (TEC-5): speeds a queue up or buys a resource for `hours` of the match's
+           *  reference hour, from the same budget K as ◆ (`docs/time-economy-roadmap.md`). */
+          card: z
+            .object({ kind: z.enum(['speedup', 'resources']), hours: z.number().positive().max(24) })
+            .strict()
+            .optional(),
+        })
+        .strict()
+        .refine((m) => (m.purpose === 'card') === (m.card !== undefined)),
+    ),
     recipes: z.record(
       id,
       z
@@ -68,6 +83,8 @@ const schema = z
       .object({
         materials: quantities,
         corporationMaterials: z.record(id, amount).default({}),
+        /** Earned cards for a UTC day with the account's own orders in a match (TEC-7). */
+        activeDayCards: z.record(id, amount).default({}),
         stageFractions: z.array(z.number().gt(0).lt(1)).min(1).max(10),
         resultBonuses: z.array(
           z.object({ maxPlace: amount, percent: z.number().int().min(0).max(50) }).strict(),
@@ -158,6 +175,8 @@ const schema = z
     commerce: z
       .object({
         dailyAdLimit: z.number().int().min(0).max(10),
+        /** The account's first pack of ◆ credits this many times its amount (TEC-10). */
+        firstPackFactor: z.number().min(1).max(5).optional(),
         products: z.record(
           id,
           z
@@ -168,6 +187,8 @@ const schema = z
               premiumSeason: id.optional(),
               sovereigns: amount.optional(),
               bonusSovereigns: amount.optional(),
+              /** A rewarded-ad product with its own daily limit, counted apart (TEC-8). */
+              dailyAdLimit: z.number().int().min(1).max(10).optional(),
             })
             .strict(),
         ),
@@ -188,15 +209,23 @@ export function parseMetaEconomyCatalog(
 ): MetaEconomyCatalog {
   const catalog = schema.parse(raw);
   const materialIds = Object.keys(catalog.materials);
-  const equipmentIds = materialIds.filter((key) => catalog.materials[key]!.purpose !== 'corporation');
+  const equipmentIds = materialIds.filter((key) => catalog.materials[key]!.purpose === undefined);
   const corporationIds = materialIds.filter((key) => catalog.materials[key]!.purpose === 'corporation');
   if (equipmentIds.length !== 5) throw new Error('E_META_MATERIALS');
-  const checkMaterials = (values: Record<string, number> | undefined, corporation = false): void => {
+  /** `cards` — the grant may hold cards: the store, Commerce and season rewards may, a recipe,
+   *  its salvage and the match payout may not (cards are not crafting stock). */
+  const checkMaterials = (
+    values: Record<string, number> | undefined,
+    corporation = false,
+    cards = false,
+  ): void => {
     if (values && Object.keys(values).some((key) => !Object.hasOwn(catalog.materials, key))) {
       throw new Error('E_META_MATERIAL');
     }
-    if (values && Object.keys(values).some((key) =>
-      (catalog.materials[key]!.purpose === 'corporation') !== corporation)) {
+    if (values && Object.keys(values).some((key) => {
+      const purpose = catalog.materials[key]!.purpose;
+      return purpose === 'card' ? !cards : (purpose === 'corporation') !== corporation;
+    })) {
       throw new Error('E_META_MATERIAL_PURPOSE');
     }
   };
@@ -225,6 +254,8 @@ export function parseMetaEconomyCatalog(
       throw new Error('E_META_MATCH_MODULE');
   }
   checkMaterials(catalog.rewards.corporationMaterials, true);
+  if (Object.keys(catalog.rewards.activeDayCards).some((key) => catalog.materials[key]?.purpose !== 'card'))
+    throw new Error('E_META_MATERIAL_PURPOSE');
   if (corporationIds.some((key) => !catalog.rewards.corporationMaterials[key])) {
     throw new Error('E_META_UNUSED_MATERIAL');
   }
@@ -266,7 +297,7 @@ export function parseMetaEconomyCatalog(
       levels.add(milestone.level);
       for (const reward of [milestone.free, milestone.premium]) {
         if (reward.materials && reward.goalMaterials) throw new Error('E_META_MILESTONE');
-        checkMaterials(reward.materials);
+        checkMaterials(reward.materials, false, true);
         checkModule(reward.module);
         reward.choices?.forEach(checkModule);
       }
@@ -276,7 +307,7 @@ export function parseMetaEconomyCatalog(
     }
   }
   for (const product of Object.values(catalog.commerce.products)) {
-    checkMaterials(product.materials);
+    checkMaterials(product.materials, false, true);
     checkModule(product.module);
     if (product.premiumSeason && !seasonIds.has(product.premiumSeason))
       throw new Error('E_META_PRODUCT');
@@ -287,6 +318,7 @@ export function parseMetaEconomyCatalog(
       throw new Error('E_META_AD_PRODUCT');
     }
     if (product.bonusSovereigns && !product.sovereigns) throw new Error('E_META_PRODUCT');
+    if (product.dailyAdLimit && product.source !== 'rewarded_ad') throw new Error('E_META_PRODUCT');
     if (product.sovereigns && (product.materials || product.module || product.premiumSeason))
       throw new Error('E_META_PRODUCT');
   }
@@ -338,7 +370,7 @@ export function parseMetaEconomyCatalog(
         throw new Error('E_META_STORE');
       corpStyles.add(look);
     }
-    checkMaterials(offer.materials);
+    checkMaterials(offer.materials, false, true);
     if (offer.premiumSeason && !seasonIds.has(offer.premiumSeason)) throw new Error('E_META_STORE');
   }
   return catalog;

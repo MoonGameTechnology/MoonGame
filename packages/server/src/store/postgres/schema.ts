@@ -22,6 +22,7 @@ const SCHEMA_SQL = `
     );
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS clock jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS economy_observations jsonb;
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS session_factions jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS economy_activity jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS career jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS match_reward_progress jsonb;
@@ -87,6 +88,7 @@ const SCHEMA_SQL = `
     );
     -- existing DBs predating recovery: add the optional recovery-email column in place
     ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_acceptance jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS session_nonce text NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS login_skeletons text[];
@@ -100,6 +102,22 @@ const SCHEMA_SQL = `
       PRIMARY KEY(account_id,channel)
     );
     CREATE INDEX IF NOT EXISTS player_activity_seen_idx ON player_activity_channels(seen_ms);
+    CREATE TABLE IF NOT EXISTS report_measures (
+      id text PRIMARY KEY, target text NOT NULL REFERENCES users(id) ON DELETE CASCADE, measure text NOT NULL,
+      reason text NOT NULL, at_ms bigint NOT NULL, mute_until bigint NOT NULL);
+    CREATE INDEX IF NOT EXISTS report_measures_target_idx ON report_measures(target,mute_until);
+    CREATE TABLE IF NOT EXISTS match_chat (
+      ordinal bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      match_id text NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+      message_id text UNIQUE NOT NULL, from_seat text NOT NULL, to_seat text, channel text NOT NULL,
+      message jsonb NOT NULL, sender_key text NOT NULL, target_key text, audience text[] NOT NULL,
+      author_account text REFERENCES users(id) ON DELETE CASCADE,
+      recipient_account text REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS match_chat_history_idx ON match_chat(match_id,ordinal DESC);
+    CREATE INDEX IF NOT EXISTS match_chat_thread_idx ON match_chat(match_id,channel,from_seat,to_seat,ordinal DESC);
+    CREATE INDEX IF NOT EXISTS match_chat_author_idx ON match_chat(author_account) WHERE author_account IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS match_chat_recipient_idx ON match_chat(recipient_account) WHERE recipient_account IS NOT NULL;
     CREATE TABLE IF NOT EXISTS player_activity_days (
       account_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       day date NOT NULL,
@@ -494,6 +512,7 @@ const SCHEMA_SQL = `
       account_id text PRIMARY KEY,
       appearance jsonb NOT NULL
     );
+    ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS hero_presets jsonb NOT NULL DEFAULT '{}';
     CREATE TABLE IF NOT EXISTS profile_progress (
       account_id text NOT NULL,
       metric text NOT NULL,

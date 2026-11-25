@@ -419,20 +419,18 @@ describe('окно построек — разметка', () => {
     expect(row).not.toContain('data-bw-up');
   });
 
-  it('без казны «Улучшить» гаснет, а не исчезает — причина видна', () => {
+  it('без казны можно поставить улучшение в очередь', () => {
     const poor = newGame();
     poor.players.p1!.resources = {};
     const row = rowOf(html(poor, home(poor)), 'mine');
-    expect(row).toContain('data-bw-up="mine" disabled');
-    expect(row).toContain('Не хватает ресурсов');
+    expect(row).toContain('data-bw-up="mine">▲ В очередь');
   });
 
-  it('безденежному кнопка гаснет, а не исчезает — причина видна', () => {
+  it('без казны можно поставить постройку в очередь', () => {
     const poor = newGame();
     poor.players.p1!.resources = {};
     const out = html(poor, home(poor));
-    expect(out).toContain('data-bw-go="fort" disabled');
-    expect(out).toContain('Не хватает ресурсов');
+    expect(out).toContain('data-bw-go="fort">▷ В очередь');
   });
 
   it('уровень — у стоящего здания и словами, у нестоящего уровня нет', () => {

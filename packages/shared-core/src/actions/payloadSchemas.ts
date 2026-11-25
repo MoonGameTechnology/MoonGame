@@ -105,6 +105,12 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   'technology.research': z.object({ technology: id }),
   // SES-3: sink the premium resource into one ACTIVE research (diminishing returns)
   'technology.boost': z.object({ technology: id }),
+  // TEC-3: бесплатно закончить последние минуты своей очереди (стройка по номеру или
+  // идущее исследование). Платное `queue.speedup` — только хоста, схемы у него нет.
+  'queue.finish': z.union([
+    z.object({ kind: z.literal('construction'), seq: z.number().int().nonnegative() }),
+    z.object({ kind: z.literal('research'), technology: id }),
+  ]),
   // RQ-1: research queue — append, remove (with dependants), move to index `to`
   'technology.queue': z.object({ technology: id }),
   'technology.dequeue': z.object({ technology: id }),
@@ -115,14 +121,15 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   // espionage.ts — send an agent on an operation against one world (SPY-8)
   'espionage.spy': z.object({
     planetId: id,
+    fleetId: id.optional(),
     op: z.enum(['relocate', 'recon', 'sabotage', 'delay', 'disrupt', 'theft', 'research', 'counter']),
-    spyId: z.number().int().min(1).max(64).optional(),
+    spyId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
   }),
   // SPY-23: call a named spy off its order and home to the capital
-  'espionage.cancel': z.object({ spyId: z.number().int().min(1).max(64) }),
+  'espionage.cancel': z.object({ spyId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) }),
   // a turned enemy agent asks to join (SPY-18): take it in, or turn it down and it flees
-  'espionage.defector.accept': z.object({ offerId: z.number().int().min(1).max(64) }),
-  'espionage.defector.refuse': z.object({ offerId: z.number().int().min(1).max(64) }),
+  'espionage.defector.accept': z.object({ offerId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) }),
+  'espionage.defector.refuse': z.object({ offerId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) }),
   // SPY-11: call a counter-intelligence agent off its post (or off its way there);
   // SPY-13: `op: 'recon'` calls a posted recon agent off instead
   'espionage.recall': z.object({ planetId: id, op: z.enum(['counter', 'recon']).optional() }),

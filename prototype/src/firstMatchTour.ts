@@ -2,6 +2,7 @@
  * The host supplies live facts; a click or an unrelated order cannot complete a task.
  * The starter scout cannot capture provinces, so research and build a frigate first.
  * After the first sector the lesson goes on to the operation (`firstMatchOperation.ts`). */
+import { GUIDE_QUEUE_TECH } from '../../decisions/firstMatchGuide';
 import { mapGestures } from '../../decisions/mapGestures';
 import { buildOperationSteps, type OperationDeps } from './firstMatchOperation';
 import type { Rect, SpotlightStep } from './spotlight';
@@ -23,6 +24,12 @@ export interface FirstMatchDeps {
   /** The frigate's node card is open, so its «Research» button is on screen. */
   techNodeOpen: () => boolean;
   researchStarted: () => boolean;
+  /** The follow-up's card is open: its «＋ В очередь» is on screen. */
+  queueNodeOpen: () => boolean;
+  /** Where the follow-up is pressed: its link in the open frigate card, else its tile. */
+  queueSelector: () => string;
+  /** The follow-up stands in the research queue (or has started from it). */
+  queued: () => boolean;
   researchDone: () => boolean;
   /** Раздел кораблей окна «Построить» открыт: фрегат виден. */
   shipListOpen: () => boolean;
@@ -36,6 +43,10 @@ export interface FirstMatchDeps {
   coursePicked: () => boolean;
   capturedWorld: () => boolean;
   homeAnchor: () => Rect | null;
+  /** The star (or black hole) nearest home, as drawn this frame; `null` off screen. */
+  starAnchor: () => Rect | null;
+  /** Camera only: bring that star into view. */
+  showStar: () => void;
   fleetSelector: () => string | null;
   targetAnchor: () => Rect | null;
   showHome: () => void;
@@ -102,6 +113,15 @@ export function buildFirstMatchTour(d: FirstMatchDeps): SpotlightStep[] {
     // Узел открывает окошко, «Исследовать» живёт в нём (TT-5).
     step('research-node', '#tech [data-tech="frigate_design"]', () => d.techNodeOpen() || d.researchStarted()),
     step('research', '#tech [data-go="frigate_design"]', d.researchStarted),
+    // RQ-1: пока фрегат исследуется, следующая тема встаёт в очередь и начнётся сама. Часы
+    // стоят: тема урока исследуется за секунды, и иначе очередь стала бы не нужна раньше,
+    // чем игрок до неё дойдёт (ревизия обучения 2026-11-20).
+    step('queue-node', null, () => d.queueNodeOpen() || d.queued(), {
+      selector: d.queueSelector,
+      gate: true,
+      holdClock: true,
+    }),
+    step('queue-add', `#tech [data-q="${GUIDE_QUEUE_TECH}"]`, d.queued, { holdClock: true }),
     step('research-wait', '#tech [data-tech="frigate_design"]', d.researchDone, { gate: false }),
     step('research-close', '#tech .tw-close', () => !d.techOpen()),
   ];
@@ -114,6 +134,9 @@ export function buildFirstMatchTour(d: FirstMatchDeps): SpotlightStep[] {
     step('ship-order', '#codex [data-build="unit:frigate"]', d.shipOrdered, { inDialog: true }),
     step('catalog-close', '#constructor .cn-close', () => !d.catalogOpen()),
     step('ship-wait', null, d.hasShip),
+    // Звёзды, чёрные дыры и их кольца непроходимы: камера сама показывает ближайшую звезду.
+    // Карты без светил шаг пропускают (`optional`), урок не обрывается.
+    { ...tap('stars'), anchor: d.starAnchor, focus: d.showStar, reveal: d.showStar, optional: true },
     step('fleet', null, d.fleetSelected, {
       selector: d.fleetSelector,
       reveal: d.showFleet,

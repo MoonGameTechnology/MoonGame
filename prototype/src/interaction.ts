@@ -20,6 +20,7 @@
  */
 import type { AllyOrderKind } from '../../decisions/allyPanel';
 import {
+  AIMS,
   type Flag,
   type Reason,
   armDisarms,
@@ -197,6 +198,14 @@ function isArmed(flag: Flag): boolean {
   return value !== false && value !== null;
 }
 
+/** Взведён прицел, который подтверждают тапом по КАРТЕ: все, кроме слияния звеньев (оно
+ *  на карточке базы). Телефон сворачивает под него окно сведений (`mobileHud.ts`): окно во
+ *  весь экран закрывало карту, и «Удар» или «Отступить» из сведений целились в тёмное окно
+ *  (ревизия обучения 2026-11-20). */
+export function mapAimArmed(): boolean {
+  return AIMS.some((flag) => flag !== 'squadMerge' && isArmed(flag));
+}
+
 /** Погасить один флаг: прицел исполнен или снят, окно закрыто. */
 export function drop(flag: Flag): void {
   WRITE[flag](null);
@@ -286,6 +295,9 @@ export function pickFork(fork: { province: string; trail: number }): void {
   selPlanet = null;
   selFleet = null;
   selFleets = new Set();
+  inspectFleet = null;
+  mobileDraft = null;
+  mobileChoices = [];
 }
 
 /**

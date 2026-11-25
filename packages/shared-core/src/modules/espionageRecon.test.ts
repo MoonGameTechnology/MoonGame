@@ -1,3 +1,4 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { instantSpies, spyMap } from '../testkit/spies';
@@ -39,7 +40,7 @@ const neverKill = pin('never-kill', 'espionage.kill', () => 0);
 const alwaysKill = pin('always-kill', 'espionage.kill', () => 1);
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 10_000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 100_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x: number): Planet {
   return {
@@ -85,7 +86,7 @@ const ofType = (events: GameEvent[], type: string) => events.filter((e) => e.typ
 function posted(modules: GameModule[], to: number, s = baseState()) {
   const k = createKernel([espionageModule, instantSpies, sureShot, ...modules]);
   const sent = okApply(
-    k.applyAction(s, act('p1', 'espionage.spy', { planetId: 'B', op: 'recon' }), ctx(0)),
+    applyWithStationedAgent(k, s, act('p1', 'espionage.spy', { planetId: 'B', op: 'recon' }), ctx(0)),
   );
   const r = k.advanceTo(sent.state, ctx(to));
   if (!r.ok) throw new Error(r.code);
@@ -163,7 +164,7 @@ describe('SPY-13 — recon accumulates layers while the agent stays on post', ()
   it('fail-secure: no recall of a recon agent still on its way, nor of one by the counter path', () => {
     const k = createKernel([espionageModule, instantSpies, sureShot, neverDetect]);
     const sent = okApply(
-      k.applyAction(
+      applyWithStationedAgent(k,
         baseState(),
         act('p1', 'espionage.spy', { planetId: 'B', op: 'recon' }),
         ctx(0),
@@ -171,9 +172,7 @@ describe('SPY-13 — recon accumulates layers while the agent stays on post', ()
     );
     expect(
       errCode(
-        k.applyAction(
-          sent.state,
-          act('p1', 'espionage.recall', { planetId: 'B', op: 'recon' }),
+        k.applyAction(sent.state, act('p1', 'espionage.recall', { planetId: 'B', op: 'recon' }),
           ctx(1),
         ),
       ),
@@ -184,9 +183,7 @@ describe('SPY-13 — recon accumulates layers while the agent stays on post', ()
     ).toBe('E_BAD_TARGET');
     expect(
       errCode(
-        k.applyAction(
-          state,
-          act('p1', 'espionage.recall', { planetId: 'B', op: 'theft' }),
+        k.applyAction(state, act('p1', 'espionage.recall', { planetId: 'B', op: 'theft' }),
           ctx(END + 1),
         ),
       ),
@@ -197,7 +194,7 @@ describe('SPY-13 — recon accumulates layers while the agent stays on post', ()
     const { k, state } = posted([neverDetect], END + 1);
     expect(
       errCode(
-        k.applyAction(
+        applyWithStationedAgent(k,
           state,
           act('p1', 'espionage.spy', { planetId: 'B', op: 'recon' }),
           ctx(END + 1),
@@ -236,7 +233,7 @@ describe('SPY-13 — recon accumulates layers while the agent stays on post', ()
     // p3 spies on B, where p1 (no ally of p3) has a recon agent posted
     const k = createKernel([espionageModule, instantSpies, sureShot, probe]);
     const sent = okApply(
-      k.applyAction(
+      applyWithStationedAgent(k,
         state,
         act('p3', 'espionage.spy', { planetId: 'B', op: 'theft' }),
         ctx(END + 1),

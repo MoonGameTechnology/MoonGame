@@ -51,6 +51,7 @@ import {
 import { heroAboard } from './heroCasts';
 import { commandIcon } from './holographicIcons';
 import { commandWindowHtml } from './holographicUi';
+import { pinButtonHtml } from './quickDock';
 import { unitIconHtml } from './icons';
 import {
   aiming,
@@ -118,6 +119,12 @@ export function initCmdBar(host: CmdBarHost): void {
   cmdbar = document.getElementById('cmdbar')!;
 }
 
+/** Подпись и описание приказа для памятки плитки на телефоне (`cmdMemo.ts`): плитка там
+ *  без подписи, и удержание показывает их окном поверх листа. */
+function memoData(label: string, desc?: string): string {
+  return ` data-label="${esc(label)}"${desc ? ` data-hint="${esc(desc)}"` : ''}`;
+}
+
 /** Total count across a stack of units (ships, garrison or landing troops). */
 const sumUnits = (stacks: ReadonlyArray<{ count: number }>): number =>
   stacks.reduce((a, s) => a + s.count, 0);
@@ -143,10 +150,10 @@ function cmdBtn(
   const look = `${cmd === 'move' ? 'btn-main' : 'btn-second'}${cls ? ` ${cls}` : ''}`;
   if (disabled && why) {
     const reason = t(why);
-    return `<button data-cmd="${cmd}" class="${look}" title="${esc(`${label} — ${reason}`)}" aria-label="${esc(`${label} — ${reason}`)}" aria-disabled="true" data-why="${esc(why)}"><span class="ci" aria-hidden="true">${commandIcon(cmd, icon)}</span><span class="cl">${esc(label)}</span></button>`;
+    return `<button data-cmd="${cmd}" class="${look}" title="${esc(`${label} — ${reason}`)}" aria-label="${esc(`${label} — ${reason}`)}" aria-disabled="true" data-why="${esc(why)}"${memoData(label, desc)}><span class="ci" aria-hidden="true">${commandIcon(cmd, icon)}</span><span class="cl">${esc(label)}</span></button>`;
   }
   const tip = desc ? `${label} — ${desc}` : label;
-  return `<button data-cmd="${cmd}" class="${look}" title="${esc(tip)}" aria-label="${esc(tip)}" ${disabled ? 'disabled' : ''}><span class="ci" aria-hidden="true">${commandIcon(cmd, icon)}</span><span class="cl">${esc(label)}</span></button>`;
+  return `<button data-cmd="${cmd}" class="${look}" title="${esc(tip)}" aria-label="${esc(tip)}"${memoData(label, desc)} ${disabled ? 'disabled' : ''}><span class="ci" aria-hidden="true">${commandIcon(cmd, icon)}</span><span class="cl">${esc(label)}</span></button>`;
 }
 
 /** CHAIN-UX: полоска режима «Приказ» — живёт в ноде #cmdbar (все четыре
@@ -551,33 +558,8 @@ export function renderCmdBar(): void {
           .join('') +
         `</div><span class="retr-hint">${t('cmd.retreat.hint')}</span></div>`
       : '');
-  if (game.holo()) {
-    // Пустой набор группы — это режим, а не «0 флотов».
-    const title = lone
-      ? fleetCallsign(lone.id)
-      : ids.length === 0 && pickMode
-        ? t('cmd.multiselect')
-        : t('cmd.selection.many', { n: ids.length });
-    // Имя места — то же, что на листе (`placeName`): в прицеле «Курса» лист спрятан, и
-    // шапка окна показывала id узла («home_a»), плейтест 2026-10-09, PT-04.
-    const loneNode = lone ? fleetNode(lone) : null;
-    const sub = lone
-      ? [
-          loneNode ? game.placeName(loneNode) : '',
-          t(...fleetCounts(sumUnits(lone.units), sumUnits(lone.landing ?? []), true)),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
-    html = commandWindowHtml(
-      (consoleOn
-        ? `<div class="fc-title fc-orders"><b>${esc(t('fleet.console.orders'))}</b></div>`
-        : '') + html,
-      title,
-      sub,
-      !!lone && !aiming && !merging && !pickMode,
-    );
-  }
+  if (game.holo())
+    html = holoWindowHtml(html, lone, ids.length, { consoleOn, details: !!lone && !aiming && !merging && !pickMode });
   if (html !== lastCmdHtml) {
     const hadPop = cmdbar.querySelector('.cmdpop') !== null;
     cmdbar.innerHTML = html;
@@ -590,6 +572,40 @@ export function renderCmdBar(): void {
   }
   patchLiveTimers(cmdbar, game.world().time);
   cmdbar.classList.add('show');
+}
+
+/**
+ * Окно выбора на ПК: шапка с позывным одиночного флота (или числом в наборе) и местом,
+ * 📌 закрепа в колонке справа у своего одиночного (`quickDock.ts`), ряд приказов и
+ * «Подробнее». Имя места — то же, что на листе (`placeName`): в прицеле «Курса» лист
+ * спрятан, и шапка окна показывала id узла («home_a»), плейтест 2026-10-09, PT-04.
+ */
+function holoWindowHtml(
+  html: string,
+  lone: Fleet | null,
+  count: number,
+  opts: { consoleOn: boolean; details: boolean },
+): string {
+  // Пустой набор группы — это режим, а не «0 флотов».
+  const title = lone
+    ? fleetCallsign(lone.id)
+    : count === 0 && pickMode
+      ? t('cmd.multiselect')
+      : t('cmd.selection.many', { n: count });
+  const loneNode = lone ? fleetNode(lone) : null;
+  const sub = lone
+    ? [loneNode ? game.placeName(loneNode) : '', t(...fleetCounts(sumUnits(lone.units), sumUnits(lone.landing ?? []), true))]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return commandWindowHtml(
+    (opts.consoleOn ? `<div class="fc-title fc-orders"><b>${esc(t('fleet.console.orders'))}</b></div>` : '') + html,
+    title,
+    sub,
+    opts.details,
+    '',
+    lone && lone.owner === game.me() ? pinButtonHtml(lone.id) : '',
+  );
 }
 
 function renderTroopsMenu(input: TroopsInput | null): void {

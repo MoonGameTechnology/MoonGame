@@ -21,9 +21,9 @@ window.__productionResourceTick = (add = 123) => {
     resources: {...player.resources, credits: (player.resources.credits ?? 0) + add}}}};
   shipyard.refreshHeroes(); shipyard.refreshQueue();
 };
-window.__productionSpaceportScene = () => {
+window.__productionSpaceportScene = (unfunded) => {
   window.__spaceportBackup = structuredClone(s);
-  s.players[ME].resources = Object.fromEntries(data.resources.map(id => [id, 90000]));
+  s.players[ME].resources = Object.fromEntries(data.resources.map(id => [id, unfunded ? 0 : 90000]));
   s.players[ME].technologies = { completed: Object.keys(data.technologies) };
   const world = Object.values(s.planets).find(p => p.owner === ME);
   world.buildings = world.buildings.filter(b => b.type !== 'spaceport');
@@ -33,6 +33,15 @@ window.__productionSpaceportScene = () => {
   shipyard.render();
 };
 window.__productionSpaceportReset = () => { s = window.__spaceportBackup; shipyard.render(); };
+window.__productionReserve = (withPassive) => {
+  const hero = Object.values(s.heroes).find(h => h.owner === ME && h.grade === 'main');
+  const abilities = ['rally', 'scan', 'bulwark', 'decoy_signal'];
+  hero.abilities = [...new Set([...hero.abilities, ...abilities])];
+  hero.equipped = ['rally'];
+  if (withPassive) hero.passives = [...new Set([...(hero.passives ?? []), 'ballistic_model'])];
+  shipyard.render();
+};
+window.__spaceportWaiting = () => (s.planets[window.__spaceportWorld].buildQueue ?? []).some(q => q.building === 'spaceport');
 window.__spaceportOrdered = () => (s.planets[window.__spaceportWorld].buildQueue ?? []).some(q => q.building === 'spaceport') ||
   s.scheduled.some(e => e.type === 'construction.complete' && e.payload.building === 'spaceport' && e.payload.planetId === window.__spaceportWorld);
 window.__productionFixture = (ready = true) => {
@@ -96,7 +105,8 @@ try {
     assert.ok(Math.abs(scrollAfter - scrollBefore) <= 2, `building scroll reset: ${scrollBefore} -> ${scrollAfter}`);
     // Телефон, 2026-11-16: «Построить» космопорт срабатывало с третьего касания — каталог
     // пересобирался каждую секунду. Начисление не трогает кнопку, а запас — без десятых.
-    await page.evaluate(() => window.__productionSpaceportScene());
+    const unfunded = width === 390 || width === 1440;
+    await page.evaluate(poor => window.__productionSpaceportScene(poor), unfunded);
     const go = page.locator('#constructor [data-bw-go="spaceport"]');
     await go.waitFor();
     await page.waitForTimeout(250); // past the scroll idle guard: ticks really refresh
@@ -108,6 +118,8 @@ try {
     assert.doesNotMatch(await page.locator('#constructor .pw-stock').innerText(), /\d[.,]\d/, 'stock shows tenths');
     if (width < 600) await go.tap(); else await go.click();
     assert.equal(await page.evaluate(() => window.__spaceportOrdered()), true, 'first tap did not order the spaceport');
+    assert.equal(await page.evaluate(() => window.__spaceportWaiting()), unfunded, 'spaceport waits for funding only when needed');
+    if (unfunded) assert.match(await page.locator('#constructor .pw-job.waiting').first().innerText(), /ждёт ресурсов|waiting for resources/i);
     assert.equal(await go.count(), 0, 'ordered spaceport still offers «Build»');
     await page.evaluate(() => window.__productionSpaceportReset());
     await openLane(page, 'ships');
@@ -176,8 +188,29 @@ try {
     await page.evaluate(() => window.__productionFixture(false));
     await page.locator('#constructor [data-pw-building="shipyard"]').first().click();
     assert.ok(await page.locator('#constructor [data-bw="shipyard"].pw-anchor').count());
+    await page.evaluate(withPassive => window.__productionReserve(withPassive), width === 320);
     await openLane(page, 'mobilization');
+    const tabsFit = await page.locator('#constructor .pw-cat-head').evaluate(head => {
+      const tabs = head.querySelector('.pw-subtabs');
+      const bounds = head.getBoundingClientRect();
+      return tabs.scrollWidth <= tabs.clientWidth + 1 && [...tabs.children].every(tab => {
+        const rect = tab.getBoundingClientRect();
+        return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+      });
+    });
+    assert.ok(tabsFit, `mobilization tabs overflow at ${width}px (${locale})`);
     await page.locator('#constructor [data-ctab="heroes"]').click();
+    const slots = page.locator('#constructor .pw-hero-summary > .ha-ability-grid > .hx-bay');
+    const square = await slots.evaluateAll(tiles => tiles.length > 0 && tiles.every(tile => {
+      const { width, height } = tile.getBoundingClientRect();
+      return width > 0 && Math.abs(width - height) <= 1;
+    }));
+    assert.ok(square, `ability slots are not square at ${width}px (${locale})`);
+    const description = slots.locator('.pw-skill-description').first();
+    await description.locator('summary svg').click();
+    assert.equal(await description.getAttribute('open'), '');
+    await page.keyboard.press('Escape');
+    assert.equal(await description.getAttribute('open'), null);
     await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
     assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
     await page.evaluate(() => document.activeElement.blur());
@@ -187,6 +220,30 @@ try {
     await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
     assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
     await page.keyboard.press('Escape');
+    const equipped = slots.locator('[data-hunequip]');
+    const count = await equipped.count();
+    await equipped.first().click();
+    assert.equal(await equipped.count(), count - 1);
+    await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
+    const reserve = page.locator('#constructor .pw-hero-pool[open]');
+    const tiles = reserve.locator('.ha-ability-grid > .hx-row');
+    const aligned = await tiles.evaluateAll(cards => cards.length >= 4 && cards.every(card => {
+      const tile = card.getBoundingClientRect();
+      const info = card.querySelector('summary').getBoundingClientRect();
+      const action = card.querySelector('[data-hequip]').getBoundingClientRect();
+      return Math.abs(tile.width - tile.height) <= 1
+        && Math.abs(tile.width - cards[0].getBoundingClientRect().width) <= 1
+        && info.top >= tile.top && info.left >= tile.left && info.right <= tile.right
+        && info.bottom <= action.top && action.bottom <= tile.bottom && action.height >= 44;
+    }));
+    assert.ok(aligned, `reserve tiles or their tap targets overflow at ${width}px (${locale})`);
+    const scan = tiles.filter({ has: page.locator('[data-ab="scan"]') });
+    await scan.locator('summary svg').click();
+    await scan.locator('.pw-skill-description[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await scan.locator('[data-hequip]').click();
+    await slots.locator('[data-hunequip][data-ab="scan"]').waitFor();
+    assert.equal(await reserve.count(), 0);
     await page.locator('#constructor [data-htab="ship"]').click();
     await page.locator('#constructor .pw-hero-equipment > summary').click();
     await page.locator('#constructor .pw-hardware-slot.off').first().click();

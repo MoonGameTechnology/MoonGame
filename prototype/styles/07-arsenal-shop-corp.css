@@ -64,9 +64,13 @@
 .ar-list{display:flex;flex-direction:column;gap:16px;min-width:0;}
 .ar-group-h{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line);
   font-size:var(--fs-heading);font-weight:600;color:var(--sf-head);}
+.ar-group-h{min-height:44px;cursor:pointer;list-style:none;}
+.ar-group-h::-webkit-details-marker{display:none;}
+.ar-group-h::after{content:"";margin-left:auto;margin-right:6px;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);}
+.ar-group[open]>.ar-group-h::after{transform:rotate(45deg);}
 .ar-group-h small{font-size:var(--fs-caption);font-weight:500;color:var(--sf-dim);padding:2px 8px;border-radius:999px;border:1px solid var(--sf-edge);}
 .ar-group-h small.zero{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,transparent);}
-.ar-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:10px;}
+.ar-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,45%),1fr));gap:10px;}
 .ar-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px;}
 .ar-mc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:start;min-height:72px;padding:10px;
   border-radius:12px;border:1px solid var(--sf-edge);background:var(--sf-card);color:var(--sf-text);text-align:left;cursor:pointer;
@@ -82,6 +86,8 @@
 .ar-tag{grid-column:3;grid-row:1;white-space:nowrap;font-size:var(--fs-caption);font-weight:600;line-height:18px;padding:1px 8px;
   border-radius:999px;border:1px solid var(--sf-edge-hi);background:var(--sf-inset);color:var(--sf-hi);}
 .ar-tag.goal{border-color:var(--sf-accent);color:var(--sf-accent);}
+.ar-mgrid .ar-mc{display:flex;flex-direction:column;align-items:flex-start;gap:6px;overflow-wrap:anywhere;}
+.ar-mgrid .ar-mc-sub>span:not(.ar-rw),.ar-mgrid .ar-get{display:none;}
 .ar-mc.miss{border-style:dashed;background:var(--sf-card-off);}
 .ar-mc.miss .ar-mc-ic{filter:grayscale(1);opacity:.55;background:transparent;box-shadow:inset 0 0 0 1px var(--sf-edge);}
 .ar-mc.miss .ar-mc-nm{color:var(--sf-text);}
@@ -174,7 +180,7 @@ span.ar-fchip{cursor:default;}
   .ar-goal-ic{width:46px;height:46px;font-size:23px;}
   .ar-goal-act{min-width:0;}
   .ar-guest{grid-template-columns:1fr;}
-  .ar-mgrid{grid-template-columns:1fr;gap:8px;}
+  .ar-mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .ar-hgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .ar-hc-b{padding:8px 10px 10px;gap:5px;}
 }
@@ -242,6 +248,7 @@ span.ar-fchip{cursor:default;}
 .sh-card[aria-pressed="true"]{border-color:var(--sf-edge-hi);background:var(--sf-sel);}
 :is(.sh-card,.sh-tab):focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px;}
 .sh-card.off{border-style:dashed;background:var(--sf-card-off);}
+.sh-card .sh-art{max-width:100%;flex-wrap:wrap;}
 .sh-tag{position:absolute;top:8px;right:8px;font-size:var(--fs-caption);font-weight:600;line-height:18px;padding:1px 8px;
   border-radius:999px;border:1px solid var(--cur-sovereigns);color:var(--cur-sovereigns);background:var(--sf-inset);}
 .sh-art{display:flex;align-items:center;gap:4px;min-height:40px;}
@@ -326,22 +333,14 @@ span.ar-fchip{cursor:default;}
   .sh-tab{flex:0 0 auto;justify-content:flex-start;}
 }
 @container shop (max-width:520px){
-  /* all tabs side by side, icon over label: the narrow strip used to hide «Материалы» off-screen.
-     A column is never narrower than its label: equal when the strip has room, otherwise each
-     label keeps its own width instead of being cut. */
-  .sh-tabs{display:grid;grid-template-columns:repeat(5,minmax(min-content,1fr));}
+  .sh-tabs{gap:2px;padding:2px;}
   .sh-tab{flex-direction:column;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--fs-caption);}
 }
-@container shop (max-width:320px){
-  /* the smallest phones (320 px): the five labels fit only without gaps; a wide fallback font
-     (DejaVu Sans, where neither Inter nor Roboto is installed) wraps the strip into two rows
-     instead of cutting a label */
-  .sh-tabs{display:flex;flex-wrap:wrap;gap:0;padding:2px;}
-  .sh-tab{flex:1 0 auto;padding:6px 0;}
-}
 @container shop (max-width:699px){
+  .sh-tabs,.sh-price{flex-wrap:wrap;}
   .sh-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-  .sh-card{min-height:128px;padding:10px;}
+  .sh-card{min-width:0;min-height:128px;padding:10px;overflow-wrap:anywhere;}
+  .sh-tag{position:static;align-self:flex-end;}
   .sh-guest{grid-template-columns:1fr;}
   .sh-prem ul{grid-template-columns:1fr;}
 }
@@ -352,6 +351,9 @@ span.ar-fchip{cursor:default;}
 .mm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--glass)}.mm-tabs button{min-width:0;min-height:40px;padding:1px 4px;overflow-wrap:anywhere;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600}.mm-tabs button[aria-current=page]{background:var(--sf-primary);color:var(--ink);box-shadow:inset 0 0 0 1px var(--cyan)}
 .mm-tools input{width:100%;min-height:42px;background:var(--glass);color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:10px}
 .mm-cats{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.mm-cats::-webkit-scrollbar{display:none}.mm-cats button{flex:1 0 auto;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:1px solid transparent;border-radius:10px;background:none;color:var(--dim);font-size:12px}.mm-cats button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.mm-cats button[aria-pressed=true]{color:var(--cyan);border-color:var(--line-hi);background:rgba(53,214,230,.08)}
+/* Семь категорий аукциона — сеткой в четыре колонки, все видны: лента с прокруткой резала
+   «Материалы» у края без намёка, что дальше есть ещё (аудит интерфейса 2026-11-20). */
+.mm-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.mm-cats button{min-width:0}
 .mm-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.mm-tile,.mm-orb{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--ink);text-align:left;font-size:12px}
 .mm-ic{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rar,var(--cyan)) 26%,transparent),rgba(4,16,25,.9) 72%);border:1px solid color-mix(in srgb,var(--rar,var(--cyan)) 50%,transparent)}
 #hp-auction .r-simple{--rar:var(--rar-simple)}#hp-auction .r-unique{--rar:var(--rar-unique)}#hp-auction .r-mythic{--rar:var(--rar-mythic)}#hp-auction .r-legendary{--rar:var(--rar-legendary)}
@@ -378,12 +380,12 @@ span.ar-fchip{cursor:default;}
    хаба. На ПК и планшете прокручивался .hub-body, и док уезжал под край окна. */
 #hub[data-panel=auction] .hub-body{min-height:0;overflow:hidden}
 #hp-auction{height:100%;min-width:0}
-/* Телефон: вся ширина аукциону; safe-area оставляет место только реальному вырезу;
-   категории по-прежнему листаются. */
+/* Телефон: витрины занимают ширину между вырезами экрана. */
 @media (max-width:719px), ((pointer:coarse) and (max-height:519px)){
-  #hub[data-panel=auction] .hub-body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);}
-  #hp-auction{scrollbar-width:none;}
-  #hp-auction::-webkit-scrollbar{display:none;}
+  #hub:is([data-panel=auction],[data-panel=shop]) .hub-body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);}
+  :is(#hp-auction,#hp-shop){scrollbar-width:none;}
+  :is(#hp-auction,#hp-shop)::-webkit-scrollbar{display:none;}
+  .sh-head{padding-inline:4px;}
   .mm-tabs button{min-height:44px;}
 }
 .mm-tools{display:flex;gap:8px}.mm-tools input{flex:1;min-width:0}.mm-tools select{min-height:42px;background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:13px}
@@ -578,25 +580,41 @@ span.ar-fchip{cursor:default;}
 .mi-reward{position:relative;overflow:hidden;display:grid;gap:10px;margin:12px 0;padding:20px;border:1px solid var(--gold,#e6bf70);border-radius:14px;background:radial-gradient(ellipse at top,rgba(232,187,90,.17),transparent 75%);animation:module-reward-enter .5s ease-out}.mi-reward>.mi-summary{justify-content:center}.mi-reward>strong,.mi-reward>b{text-align:center}.mi-reward .mi-art{width:68px;height:68px}.mi-spark{position:absolute;right:20px;top:18px;color:var(--gold,#e6bf70);font-size:28px;animation:module-spark 1.5s ease-out 2}
 @keyframes module-reward-enter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}@keyframes module-spark{0%{opacity:0;transform:scale(.5) rotate(-30deg)}45%{opacity:1;transform:scale(1.2)}100%{opacity:.4;transform:scale(1) rotate(40deg)}}
 @media(prefers-reduced-motion:reduce){.mi-reward,.mi-spark{animation:none}}
-.ar-heroes { display: grid; gap: 12px; min-width: 0; }
-.ar-hero-roster { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-.ar-hero-roster .ar-hero { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 4px; border: 1px solid #36585e; border-radius: 999px; background: #10232e; color: #edf2ed; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
-.ar-hero-roster .ar-hero[aria-pressed=true] { border-color: #92e0cb; box-shadow: inset 0 0 0 1px #92e0cb; }
-.ar-hero-roster .hero-portrait { width: 40px; height: 40px; border-radius: 50%; }
-.ar-hero-detail { border: 1px solid #36585e; border-radius: 14px; padding: 14px 16px; min-width: 0; }
-.ar-hero-detail h3 { margin: 0 0 4px; }
-.ar-hero-detail > p { margin: 0 0 12px; color: #adc4c9; line-height: 1.45; }
-.ar-hero-detail h4 { margin: 0 0 8px; }
-.ar-hero-skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
-.ar-hero-skill { padding: 10px 12px; border: 1px solid #36585e; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; }
-.ar-hero-skill h4 { margin: 0 0 4px; font-size: 14px; color: #92e0cb; }
-.ar-hero-skill p { margin: 0; color: #adc4c9; font-size: 13px; line-height: 1.4; }
-.ar-hero-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
-.ar-hero-match p { flex: 1 1 220px; margin: 0; color: #adc4c9; font-size: 13px; line-height: 1.4; }
-.ar-hero-match button { min-height: 40px; padding: 8px 14px; }
+.ar-hero-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(132px,45%),1fr)); gap:8px; min-width:0; }
+.ar-hero { display:grid; justify-items:center; align-content:start; gap:6px; min-width:0; padding:12px 6px;
+  border:1px solid var(--sf-edge); border-radius:12px; background:var(--sf-card); color:var(--sf-hi);
+  font:inherit; text-align:center; overflow-wrap:anywhere; cursor:pointer; }
+.ar-hero:hover,.ar-hero[aria-pressed=true] { border-color:var(--sf-accent); background:var(--sf-sel); }
+.ar-hero .hero-portrait { width:72px; max-width:100%; }
+.ar-hero-detail header { display:flex; align-items:center; gap:12px; }
+.ar-hero-detail header .hero-portrait { width:56px; flex:none; }
+.ar-hero-detail h3,.ar-hero-detail h4 { margin:0; }
+.ar-hero-detail > p { margin:8px 0 16px; color:var(--sf-dim); line-height:1.45; }
+.ar-skill-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(90px,44%),1fr)); gap:6px; margin:8px 0; }
+.ar-skill-tiles > :is(button,.ar-fixed-skill) { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; min-width:0; padding:7px 4px; min-height:66px; background:var(--sf-card); border:1px solid var(--sf-edge);
+  border-radius:9px; text-align:center; color:var(--sf-hi); font:inherit; font-size:var(--fs-caption); overflow-wrap:anywhere; }
+.ar-skill-tiles > button { cursor:pointer; }
+.ar-skill-tiles .hero-pictogram { width:24px; height:24px; }
+.ar-skill-tiles [aria-expanded=true] { border-color:var(--sf-accent); }
+.ar-fixed-skill summary { display:grid; justify-items:center; gap:4px; }
+.ar-skill-tiles > .ar-fixed-skill[open] { grid-column:1/-1; }
+.ar-fixed-skill small { color:var(--sf-dim); }
+.ar-skill-picker { padding:10px; background:var(--sf-inset); border-radius:10px; }
+.ar-hero-skills { display:grid; gap:6px; margin-top:8px; }
+.ar-hero-skill { border:1px solid var(--sf-edge); border-radius:10px; overflow-wrap:anywhere; background:var(--sf-card); }
+.ar-hero-skill summary { padding:12px; cursor:pointer; font-weight:600; color:var(--sf-hi); }
+.ar-hero-skill p { margin:0; padding:0 12px 12px; color:var(--sf-dim); line-height:1.45; }
+@container arsenal (max-width:699px) { .ar-hero-roster { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.ar-hero-match { display:grid; gap:12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--sf-edge); }
+.ar-hero-match p { margin:0; color:var(--sf-dim); font-size:var(--fs-caption); line-height:1.45; }
+.ar-hero-match button { justify-self:start; min-height:44px; padding-inline:16px; }
 .ar-heroes button:focus-visible { outline: 2px solid #d1f69a; outline-offset: 3px; }
 
 @media (max-width: 700px) {
+  .ar-skill-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ar-skill-tiles > :is(button,.ar-fixed-skill) { min-height:74px; }
+  .ar-hero-skill summary { padding:4px; }
   .ar-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; box-sizing: border-box; }
   .ar-tab { min-width: 0; min-height: 58px; padding: 6px 3px; flex-direction: column; justify-content: center; gap: 3px; white-space: normal; }
   .ar-tab small { padding: 1px 5px; }

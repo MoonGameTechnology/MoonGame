@@ -42,6 +42,7 @@ export {
   networkSeats,
   networkSeatPlan,
   networkStartsOf,
+  networkLayoutOf,
   newGame,
   PLAYABLE_FACTIONS,
 } from './matchSetup';
@@ -154,6 +155,7 @@ export {
   FAVOUR_HEAL_PER_DAY,
   botFavour,
   botEmbargoes,
+  favourBelow,
 } from '../../packages/shared-core/src/index';
 export { approvalView } from './botFavour';
 

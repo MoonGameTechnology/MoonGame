@@ -1,6 +1,7 @@
+import { applyWithStationedAgent } from '../testkit/spies';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
-import { espionageModule, MISSION_HOURS } from './espionage';
+import { espionageModule, MISSION_HOURS, SPY_OP_COST, SPY_OP_MICRO } from './espionage';
 import { diplomacyModule } from './diplomacy';
 import { spyLevelsModule } from './spyLevels';
 import { seedRng } from '../rng/rng';
@@ -11,7 +12,7 @@ import type { Action, Context, DomainEvent } from '../action/types';
 import type { GameModule } from '../kernel/module';
 import { instantSpies, spyMap } from '../testkit/spies';
 
-// Spy experience and levels (owner's resolution 2026-11-10).
+// Spy experience by line and ranks (SPM-2, owner's resolution 2026-11-20).
 
 const data: GameData = parseGameData({
   version: '0.1.0',
@@ -47,7 +48,7 @@ function probe(hook: string) {
 }
 
 function player(id: string): Player {
-  return { id, name: id, faction: '', status: 'active', resources: { credits: 5000 } };
+  return { id, name: id, faction: '', status: 'active', resources: { credits: 50_000, microelectronics: 1000 } };
 }
 function planet(id: string, owner: string | null, x = 0): Planet {
   return {
@@ -91,7 +92,7 @@ function play(
   let st = s;
   const events: DomainEvent[] = [];
   for (const a of actions) {
-    const r = k.applyAction(st, a, ctx(at));
+    const r = applyWithStationedAgent(k, st, a, ctx(at));
     if (!r.ok) throw new Error(`${a.type}: ${r.code}`);
     st = r.state;
     events.push(...r.events);
@@ -100,22 +101,23 @@ function play(
   if (!done.ok) throw new Error(done.code);
   return { state: done.state, events: [...events, ...done.events] };
 }
-const xpOf = (s: GameState, owner: string, id = 1) =>
-  s.spies?.[owner]?.find((x) => x.id === id)?.xp;
+const linesOf = (s: GameState, owner: string, id = 1) =>
+  s.spies?.[owner]?.find((x) => x.id === id)?.lines;
 
 describe('spy experience — deeds', () => {
-  it('a successful theft, sabotage or disruption is worth 1 point and level 1', () => {
-    for (const op of ['theft', 'sabotage', 'disrupt', 'delay', 'research']) {
+  it('a successful deed is worth 1 point of its line and rank 1 there', () => {
+    const lineOf = { theft: 'theft', research: 'theft', sabotage: 'sabotage', disrupt: 'sabotage', delay: 'sabotage' } as const;
+    for (const op of ['theft', 'sabotage', 'disrupt', 'delay', 'research'] as const) {
       const k = kernel([pin('espionage.chance', 1), pin('espionage.detect', 0)]);
       const { state, events } = play(k, baseState(), [spy('p1', 'B', op)], 0, END);
-      expect(xpOf(state, 'p1')).toBe(1);
-      expect(ofType(events, 'espionage.levelUp').map((e) => e.payload)).toEqual([
-        { owner: 'p1', spyId: 1, level: 1 },
+      expect(linesOf(state, 'p1')).toEqual({ [lineOf[op]]: 1 });
+      expect(ofType(events, 'espionage.rankUp').map((e) => e.payload)).toEqual([
+        { owner: 'p1', spyId: 1, line: lineOf[op], rank: 1 },
       ]);
     }
   });
 
-  it('a failure gives nothing, and a spy killed on its deed takes nothing home', () => {
+  it('a failure the spy walks away from is worth 0.3; a spy killed on its deed takes nothing home', () => {
     // The core never lets the odds fall below 5%: look at the seeds whose roll failed.
     let failures = 0;
     for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
@@ -129,7 +131,7 @@ describe('spy experience — deeds', () => {
       );
       if (ofType(failed.events, 'espionage.failed').length === 0) continue;
       failures++;
-      expect(xpOf(failed.state, 'p1')).toBeUndefined();
+      expect(linesOf(failed.state, 'p1')).toEqual({ theft: 0.3 });
     }
     expect(failures).toBeGreaterThan(0);
     const killed = play(
@@ -139,28 +141,54 @@ describe('spy experience — deeds', () => {
       0,
       END,
     );
-    expect(xpOf(killed.state, 'p1')).toBeUndefined();
+    expect(linesOf(killed.state, 'p1')).toBeUndefined();
+  });
+
+  it('points are kept to hundredths: 0.3 never drifts', () => {
+    const k = kernel([pin('espionage.chance', 0), pin('espionage.detect', 0)]);
+    let s = baseState();
+    let failed = 0;
+    let done = 0;
+    for (let i = 0; i < 10; i++) {
+      const r = play(k, s, [spy('p1', 'B', 'sabotage')], i * END, (i + 1) * END);
+      failed += ofType(r.events, 'espionage.failed').length;
+      done += ofType(r.events, 'espionage.succeeded').length;
+      s = r.state;
+    }
+    expect(failed + done).toBe(10);
+    // Plain float sums of 0.3 drift (0.3 × 10 = 2.9999999999999996 — under rank 2).
+    expect(linesOf(s, 'p1')).toEqual({ sabotage: Math.round((failed * 3 + done * 10)) / 10 });
+  });
+
+  it('a save before SPM-2: the old pool moves into the line at the first award', () => {
+    const k = kernel([pin('espionage.chance', 1), pin('espionage.detect', 0)]);
+    const s = play(k, baseState(), [spy('p1', 'B', 'theft')], 0, END).state;
+    delete s.spies!.p1![0]!.lines;
+    s.spies!.p1![0]!.xp = 2;
+    const after = play(k, s, [spy('p1', 'B', 'sabotage')], END, 2 * END).state;
+    expect(after.spies!.p1![0]!.xp).toBeUndefined();
+    expect(linesOf(after, 'p1')).toEqual({ recon: 2, sabotage: 1 });
   });
 });
 
 describe('spy experience — recon', () => {
-  it('0.25 for every full day on post; an unfinished day earns nothing', () => {
+  it('0.25 of Разведка for every full day on post; an unfinished day earns nothing', () => {
     const k = kernel([pin('espionage.chance', 1), pin('espionage.detect', 0)]);
     const posted = play(k, baseState(), [spy('p1', 'B', 'recon')], 0, END + 24 * HOUR - 1);
-    expect(xpOf(posted.state, 'p1')).toBeUndefined();
+    expect(linesOf(posted.state, 'p1')).toBeUndefined();
     const day = k.advanceTo(posted.state, ctx(END + 24 * HOUR));
     if (!day.ok) throw new Error(day.code);
-    expect(xpOf(day.state, 'p1')).toBe(0.25);
+    expect(linesOf(day.state, 'p1')).toEqual({ recon: 0.25 });
     const three = k.advanceTo(day.state, ctx(END + 72 * HOUR));
     if (!three.ok) throw new Error(three.code);
-    expect(xpOf(three.state, 'p1')).toBe(0.75);
+    expect(linesOf(three.state, 'p1')).toEqual({ recon: 0.75 });
   });
 
   it('a spy caught before the day is out keeps what it earned and gets no more', () => {
     const k = kernel([pin('espionage.chance', 1), pin('espionage.detect', 0)]);
     const day = play(k, baseState(), [spy('p1', 'B', 'recon')], 0, END + 30 * HOUR);
-    expect(xpOf(day.state, 'p1')).toBe(0.25);
-    // From now on every check exposes it (but leaves it alive): the next deepen, at 36h.
+    expect(linesOf(day.state, 'p1')).toEqual({ recon: 0.25 });
+    // From now on every check exposes it (but leaves it alive): the next deepen.
     const caught = createKernel([
       diplomacyModule,
       espionageModule,
@@ -171,19 +199,19 @@ describe('spy experience — recon', () => {
     ]);
     const after = caught.advanceTo(day.state, ctx(END + 96 * HOUR));
     if (!after.ok) throw new Error(after.code);
-    expect(xpOf(after.state, 'p1')).toBe(0.25);
+    expect(linesOf(after.state, 'p1')).toEqual({ recon: 0.25 });
   });
 });
 
-describe('spy experience — counter-intelligence', () => {
-  /** p2's and its ally p3's guards stand on B (p2's guard with `veteran` points); p1 steals there. */
+describe('spy experience — Контрразведка', () => {
+  /** p2's and its ally p3's guards stand on B (p2's guard with `veteran` points of Контрразведка); p1 steals there. */
   function guarded(veteran: number) {
     const s = baseState();
     setStance(s, 'p2', 'p3', 'alliance');
     const k = kernel();
     const posted = play(k, s, [spy('p2', 'B', 'counter'), spy('p3', 'B', 'counter')], 0, END);
     const st = posted.state;
-    st.spies!.p2![0]!.xp = veteran;
+    st.spies!.p2![0]!.lines = { counter: veteran, recon: 9 };
     return st;
   }
   const raid = (mods: GameModule[], s: GameState) =>
@@ -197,20 +225,20 @@ describe('spy experience — counter-intelligence', () => {
 
   it('a kill (1 point) is split: the veteran 0.75, the recruit 0.25 — allies count too', () => {
     const { state } = raid([pin('espionage.kill', 1)], guarded(5));
-    expect(xpOf(state, 'p2')).toBe(5.75);
-    expect(xpOf(state, 'p3')).toBe(0.25);
+    expect(linesOf(state, 'p2')).toEqual({ counter: 5.75, recon: 9 });
+    expect(linesOf(state, 'p3')).toEqual({ counter: 0.25 });
   });
 
   it('a catch (0.5) goes all to the veteran', () => {
     const { state } = raid([pin('espionage.kill', 0)], guarded(5));
-    expect(xpOf(state, 'p2')).toBe(5.5);
-    expect(xpOf(state, 'p3')).toBeUndefined();
+    expect(linesOf(state, 'p2')).toEqual({ counter: 5.5, recon: 9 });
+    expect(linesOf(state, 'p3')).toBeUndefined();
   });
 
   it('a turn is worth 1.25: 1 and 0.25', () => {
     const { state } = raid([pin('espionage.kill', 1), pin('espionage.turn', 1)], guarded(5));
-    expect(xpOf(state, 'p2')).toBe(6);
-    expect(xpOf(state, 'p3')).toBe(0.25);
+    expect(linesOf(state, 'p2')).toEqual({ counter: 6, recon: 9 });
+    expect(linesOf(state, 'p3')).toEqual({ counter: 0.25 });
   });
 
   it('a catch with no guard on the world gives nobody experience', () => {
@@ -220,40 +248,56 @@ describe('spy experience — counter-intelligence', () => {
   });
 });
 
-describe('spy level bonuses', () => {
-  /** p1's spy 1 with `xp` points. */
-  function seasoned(xp: number): GameState {
+describe('rank steps on the deed of its line', () => {
+  /** p1's spy 1, at home, with these `lines`. */
+  function seasoned(lines: Record<string, number>): GameState {
     const k = kernel([pin('espionage.chance', 1), pin('espionage.detect', 0)]);
     const s = play(k, baseState(), [spy('p1', 'B', 'theft')], 0, END).state; // spy 1 exists, home
-    s.spies!.p1![0]!.xp = xp;
+    s.spies!.p1![0]!.lines = lines;
     return s;
   }
 
-  it('each level adds 5% to success and takes 5% off detection', () => {
+  it('each rank adds 3% to success and takes 3% off detection — only on its own line', () => {
     const chance = probe('espionage.chance');
     const detect = probe('espionage.detect');
     const mods = [chance.mod, detect.mod, pin('espionage.chance', 1)];
-    play(kernel(mods), seasoned(7), [spy('p1', 'B', 'theft')], END, 2 * END);
-    play(kernel(mods), seasoned(0), [spy('p1', 'B', 'theft')], END, 2 * END);
+    play(kernel(mods), seasoned({ theft: 15, sabotage: 15 }), [spy('p1', 'B', 'theft')], END, 2 * END);
+    play(kernel(mods), seasoned({ sabotage: 15 }), [spy('p1', 'B', 'theft')], END, 2 * END);
     expect(chance.seen[0]! - chance.seen[1]!).toBeCloseTo(0.15);
     expect(detect.seen[1]! - detect.seen[0]!).toBeCloseTo(0.15);
   });
 
-  it('each level adds 10% to quality and to speed', () => {
-    const quality = probe('espionage.quality');
-    play(
-      kernel([pin('espionage.chance', 1), quality.mod]),
-      seasoned(3),
-      [spy('p1', 'B', 'theft')],
-      END,
-      2 * END,
-    );
-    expect(quality.seen[0]).toBeCloseTo(1.2);
-    // Without `instantSpies`, so the journey asks the real speed pipeline.
-    const speed = probe('espionage.speed');
-    const k = createKernel([diplomacyModule, espionageModule, spyLevelsModule, speed.mod]);
-    const r = k.applyAction(seasoned(1), spy('p1', 'B', 'theft'), ctx(END));
+  it('each rank takes 4% off the time of the deed and adds 15% to its price', () => {
+    const hours = probe('espionage.hours');
+    const k = kernel([hours.mod, pin('espionage.chance', 1), pin('espionage.detect', 0)]);
+    const before = seasoned({ sabotage: 15 });
+    const purse = { ...before.players.p1!.resources };
+    const r = applyWithStationedAgent(k, before, spy('p1', 'B', 'sabotage'), ctx(END));
     if (!r.ok) throw new Error(r.code);
-    expect(speed.seen[0]).toBeCloseTo(1.1);
+    expect(hours.seen[0]).toBeCloseTo(MISSION_HOURS * 0.8);
+    expect(r.state.spies!.p1![0]!.arrivesAt).toBe(END + MISSION_HOURS * 0.8 * HOUR);
+    const left = r.state.players.p1!.resources;
+    expect(purse.credits! - left.credits!).toBe(Math.round(SPY_OP_COST.sabotage * 1.75));
+    expect(purse.microelectronics! - left.microelectronics!).toBe(Math.round(SPY_OP_MICRO.sabotage! * 1.75));
+  });
+
+  it('a guard of Контрразведка raises the odds a hostile spy is detected by 0.02 a rank', () => {
+    function odds(counter: number) {
+      const s = baseState();
+      const posted = play(kernel(), s, [spy('p2', 'B', 'counter')], 0, END).state;
+      if (counter > 0) posted.spies!.p2![0]!.lines = { counter };
+      const detect = probe('espionage.detect');
+      play(kernel([detect.mod, pin('espionage.chance', 1)]), posted, [spy('p1', 'B', 'theft')], END, 2 * END);
+      return detect.seen[0]!;
+    }
+    expect(odds(15) - odds(0)).toBeCloseTo(0.1);
+  });
+
+  it('a move costs its plain fee whatever the ranks', () => {
+    const before = seasoned({ recon: 15, theft: 15 });
+    const purse = before.players.p1!.resources.credits!;
+    const r = kernel().applyAction(before, spy('p1', 'B', 'relocate'), ctx(END));
+    if (!r.ok) throw new Error(r.code);
+    expect(purse - r.state.players.p1!.resources.credits!).toBe(SPY_OP_COST.relocate);
   });
 });

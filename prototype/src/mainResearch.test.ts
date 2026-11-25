@@ -30,10 +30,10 @@ describe('main-game research progression', () => {
     expect(JSON.parse(JSON.stringify(s)).techRules).toEqual(s.techRules);
   });
 
-  it('has 56 nodes, six branches, valid unlock references and no prerequisite cycles', () => {
+  it('has 59 nodes, six branches, valid unlock references and no prerequisite cycles', () => {
     const s = fresh();
     const ids = Object.keys(data.technologies).filter((id) => !data.technologies[id]!.grantOnly && techInMatch(s, id, data));
-    expect(ids).toHaveLength(56); // BAL-19: три узла лимита в «Командовании» и три — линия Наместника
+    expect(ids).toHaveLength(59);
     expect(new Set(ids.map((id) => data.technologies[id]!.branch)).size).toBe(6);
     const visit = (id: string, chain: string[] = []) => {
       expect(chain, id).not.toContain(id);
@@ -49,6 +49,32 @@ describe('main-game research progression', () => {
     ids.forEach((id) => visit(id));
     const html = TECH_BRANCHES.map((b) => techTreeHtml(s, 'p1', b.key, null)).join('');
     for (const id of ids.filter((id) => id !== 'scout_design')) expect(html).toContain(`data-tech="${id}"`);
+  });
+
+  it('opens the three missile hulls before damage, flight speed and orbital resonance', () => {
+    const s = fresh();
+    s.time += 20 * 24 * HOUR;
+    const player = s.players.p1!;
+    const progression = [
+      ['guidance_arrays', 'cruise_missile'],
+      ['shard_payloads', 'shard_missile'],
+      ['nuclear_payloads', 'nuclear_missile'],
+    ] as const;
+    const lock = (id: string) => technologyLock(data.technologies[id]!, s, 'p1', data, id);
+    for (const [tech, unit] of progression) {
+      expect(technologiesUnlocking(data, 'unit', unit, s)).toEqual([tech]);
+      expect(lock('warhead_miniaturization')).not.toBeNull();
+      expect(lock(tech)).toBeNull();
+      player.technologies!.completed.push(tech);
+    }
+    expect(lock('warhead_miniaturization')).toBeNull();
+    expect(lock('orbital_resonance')).not.toBeNull();
+    player.technologies!.completed.push('warhead_miniaturization');
+    expect(lock('saturation_barrage')).toBeNull();
+    expect(lock('orbital_resonance')).toBeNull();
+    const basic = data.units.cruise_missile!.warhead!;
+    expect(data.units.shard_missile!.warhead!.blastRadius).toBeGreaterThan(basic.blastRadius);
+    expect(data.units.nuclear_missile!.warhead!.structureMultiplier).toBe(3);
   });
 
   it('gates every ordinary human unit independently in the authoritative construction hook', () => {

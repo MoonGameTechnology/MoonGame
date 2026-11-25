@@ -129,12 +129,18 @@ const unescape_ = (lit: string): string =>
 
 /** Ключи, которых НЕТ в коде литералом — они собираются из идентификатора в рантайме.
  *  Каждая запись объясняет, кто их строит; иначе тест на сирот снесёт живой перевод. */
+const markupFiles = [
+  'prototype/build.mjs',
+  'prototype/registrationDocuments.mjs',
+  'prototype/startupScreens.mjs',
+];
+
 /** Ключи статичной разметки (`prototype/build.mjs`): `data-i18n="hub.play"` и
  *  атрибутные близнецы `-title` / `-ph` / `-aria`. Возвращает ЗНАЧЕНИЕ атрибута, а
  *  `null` — для старой формы без значения (ключ брался из текста узла): такой слот
  *  localizeStaticDom больше не переводит, поэтому он обязан всплыть как провал. */
 function staticMarkupKeys(): Array<string | null> {
-  const src = readFileSync(path.join(repoRoot, 'prototype/build.mjs'), 'utf8');
+  const src = markupFiles.map(read).join('\n');
   const out: Array<string | null> = [];
   for (const tag of src.match(/<[a-z]+\b[^>]*>/g) ?? [])
     for (const marker of ['data-i18n', 'data-i18n-title', 'data-i18n-ph', 'data-i18n-aria'])
@@ -190,6 +196,9 @@ function shippedNames(): Array<[string, string]> {
 const DATA_KEY_GAPS = new Set<string>([]);
 
 const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
+  { prefix: 'report.reason.', built_by: 'Player report category selected in the form or returned by the server' },
+  { prefix: 'report.measure.', built_by: 'Game measure returned by the moderation ledger' },
+  { prefix: 'report.state.', built_by: 'Player-visible case state' },
   {
     prefix: 'spy.callsign.',
     built_by: 'spyWindow.ts: callsignIndex(id, gen) → позывной; checked by spyWindow.test.ts',
@@ -207,6 +216,22 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     built_by: 'spyWindow.ts: SpyStatus → чем занят шпион; checked by spyWindow.test.ts',
   },
   {
+    prefix: 'spy.line.',
+    built_by: 'spyDossier.ts: SPY_LINES → имя ветки шпиона; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.rank.title.',
+    built_by: 'spyDossier.ts: ранг ветки 1–5 → звание; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.effect.',
+    built_by: 'spyDossier.ts: SpyRankEffect → что даёт ранг; checked by spyWindow.test.ts',
+  },
+  {
+    prefix: 'spy.ability.',
+    built_by: 'spyDossier.ts: ветка × ранг 3/5 → умение и его состояние; checked by spyWindow.test.ts',
+  },
+  {
     prefix: 'onb.guide.',
     built_by: 'firstMatchTour.ts: step id → copy; checked by tourCopy.test.ts',
   },
@@ -220,6 +245,7 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     built_by: 'metaEconomyScreen.ts: server meta economy material catalog nameKey',
   },
   { prefix: 'meta.season.', built_by: 'metaEconomyScreen.ts: server season catalog nameKey' },
+  { prefix: 'meta.card.', built_by: 'metaEconomyScreen.ts: server card catalog nameKey (TEC-5)' },
   {
     prefix: 'meta.reward.',
     built_by: 'metaEconomyScreen.ts: server season milestone localization keys',
@@ -481,7 +507,7 @@ describe('локализация — ключи', () => {
     const hay = [
       ...srcFiles().map(read),
       ...catalogFiles().map(read),
-      read('prototype/build.mjs'),
+      ...markupFiles.map(read),
     ].join('\n');
     const quoted = new Set([
       ...[...hay.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]!),

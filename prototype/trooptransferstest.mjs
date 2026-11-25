@@ -18,7 +18,7 @@ import { centerOn as __transferCenterOn } from './mapCamera';
 import { noticeFlashes as __transferFlashes } from './mapEffects';
 import { loadArmy as __loadArmy, unloadArmy as __unloadArmy, assaultFleet as __assaultFleet, moveFleet as __moveFleet } from './game';
 window.__transferTest = {
-  stage() {
+  stage(scale) {
     const staged = structuredClone(s);
     const home = Object.values(staged.planets).find(p => p.owner === ME && p.kind === 'planet');
     const away = Object.values(staged.planets).find(p => p.id !== home.id && p.kind === 'planet');
@@ -43,7 +43,7 @@ window.__transferTest = {
     playerOrder(__unloadArmy(ME,'unloading','militia',1));
     playerOrder(__assaultFleet(ME,'assault'));
     playerOrder(__assaultFleet(ME,'assault2'));
-    __transferCenterOn(home.position,2.4);
+    __transferCenterOn(home.position,scale);
     return {home:home.id,away:away.id,loading:s.fleets.loading.loading?.length,
       unloading:s.fleets.unloading.unloading?.length,assault:!!s.fleets.assault.assaultLanding};
   },
@@ -98,7 +98,9 @@ try {
           await page.addStyleTag({ content: '#toasts{visibility:hidden!important}' });
           await enterSkirmish(page, { tap: phone });
           await page.locator('#maploading').waitFor({ state: 'hidden' });
-          const staged = await page.evaluate(() => window.__transferTest.stage());
+          // Compact map labels are icon-only on phones. Zoom in to verify the localized titles.
+          const labelZoom = phone ? 8 : 2.4;
+          const staged = await page.evaluate((z) => window.__transferTest.stage(z), labelZoom);
           assert.ok(staged.loading && staged.unloading && staged.assault, JSON.stringify(staged));
           await page.locator('#maploading').waitFor({ state: 'hidden' });
           const title = (ru, en) => (locale === 'ru' ? ru : en).toUpperCase();
@@ -142,7 +144,7 @@ try {
           await page.evaluate(() => window.__transferTest.cancel());
           rows = rowsOf(await paint());
           assert.ok(!rows.some((r) => r.title === load || r.title === unload));
-          await page.evaluate((id) => window.__transferTest.look(id), staged.away);
+          await page.evaluate(([id, z]) => window.__transferTest.look(id, z), [staged.away, labelZoom]);
           await page.waitForFunction(
             (text) => window.__transferPaint.some((r) => r.text === text),
             assault,

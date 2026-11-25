@@ -12,6 +12,7 @@
  * экране, своё место, имена, пульс чипа союзника, окна, пауза забега и кнопка скорости телефона
  * живут в `main.ts`; модуль получает их хуками {@link initTopBar}: импорт оттуда был бы циклом.
  */
+import { LESSON_WAIT_SPEED } from '../../decisions/lessonPace';
 import type { GameState } from '../../packages/shared-core/src/index';
 import {
   identifiedNodes,
@@ -19,8 +20,9 @@ import {
   UNCONTROLLED_OUTPUT,
 } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
-import { capitalProgress } from '../../decisions/capitalProgress';
-import { controlTip, type ControlCounterView } from '../../decisions/controlCounter';
+import { capitalProgress, provinceShare } from '../../decisions/capitalProgress';
+import type { ControlCounterView } from '../../decisions/controlCounter';
+import { controlRoster } from '../../decisions/controlRoster';
 import { allyPanelView } from '../../decisions/allyPanel';
 import { devourSieges } from '../../decisions/devourSiege';
 import type { MissionRow } from '../../decisions/missionView';
@@ -37,14 +39,15 @@ import { hourBucket } from './alerts';
 import { ALLY_EMBLEM } from './allyScreen';
 import { attentionTotal, countShown, myBattleCount, railBadge } from './attentionBadges';
 import { note, toast } from './eventFeed';
-import { clockHM, countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
+import { countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
 import { data } from './gameData';
 import { motionOn, pcUi } from './graphicsPrefs';
 import { LIVE_SLOT, liveTimerHtml, liveTipAttrs, patchLiveTimers } from './liveTimers';
 import { RES_SVG } from './icons';
 import { leaveToShop, matchSovereigns } from './hubScreen';
 import { sovereignChipHtml } from './hubWallet';
-import { jumpToPing } from './mapCamera';
+import { initControlPanel, type ControlPanel } from './controlPanel';
+import { jumpTo, jumpToPing } from './mapCamera';
 import { fleetSeen, known, vision } from './mapFog';
 import { displayOf, speedbarRestartShown, speedbarShown, timeControlsShown } from './matchExits';
 import { unreadMsgs } from './messageLog';
@@ -106,10 +109,6 @@ export interface TopBarHost {
   /** Планеты места и лимит управления (`decisions/controlCounter.ts`) — памятка кадра;
    *  `null`, где лимит не действует. */
   control(): ControlCounterView | null;
-  /** Список «◇ Авиация» (UIX-10.15): число своих эскадр и открыт ли он; `null` — чипа нет
-   *  (телефон держит свою плавающую кнопку). */
-  aviation(): { count: number; open: boolean } | null;
-  toggleAviation(): void;
   /** Телефонная раскладка. */
   mobile(): boolean;
   /** Сколько мест ведёт локальный ИИ. */
@@ -149,6 +148,12 @@ let lastHudHtml = '';
 let lastAlertText = '';
 let lastMsgText = '';
 let lastRailAlert = '';
+
+/** Список планет чипа «⊙ Планеты N/M» (`controlPanel.ts`). */
+let controlPanel: ControlPanel;
+/** Открыт ли список планет — ступень лестницы «назад» в `main.ts`. */
+export const controlListOpen = (): boolean => controlPanel.isOpen();
+export const closeControlList = (): void => controlPanel.toggle(false);
 
 /** Строка статуса забыла себя: следующий кадр перерисует её целиком. */
 export function forgetStatusLine(): void {
@@ -386,35 +391,29 @@ export function renderTopBar(missions: MissionRow[]): void {
       `<i aria-hidden="true">${ALLY_EMBLEM}</i><span>${esc(t('ally.label'))}</span><b>${esc(t(`ally.step.${allyView.step}`))}</b></button>`
     : '';
   // BAL-19: планеты места и лимит управления сразу за часами. Сверх лимита чип красный, как
-  // фишка «Вне управления» в окне мира; нажатие объясняет правило числами.
+  // фишка «Вне управления» в окне мира; нажатие открывает список планет с правилом.
   const control = game.control();
+  controlPanel.render();
   const controlHtml = control
-    ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" title="${esc(t('hud.control.title'))}">` +
+    ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" aria-expanded="${controlPanel.isOpen()}" title="${esc(t('hud.control.title'))}">` +
       `<i aria-hidden="true">⊙</i><span>${esc(t('hud.control.label'))}</span><b>${control.planets}/${control.limit}</b></button>`
     : '';
-  // UIX-10.15: «◇ Авиация N» — вход в список своих эскадр, пока они есть.
-  const avia = game.aviation();
-  const aviaHtml =
-    avia && avia.count > 0
-      ? `<button type="button" class="dl-control dl-avia" data-avia-open="1" aria-expanded="${avia.open}" title="${esc(t('avia.title'))}">` +
-        `<i aria-hidden="true">◇</i><span>${esc(t('avia.title'))}</span><b>${avia.count}</b></button>`
-      : '';
-  // В забеге время суток ничего не значит (дня в шапке нет) — часы показывают, сколько
-  // забег идёт, в тех же реальных минутах, что и все его таймеры.
-  const clockHtml = `<span id="clock">${isSectorZeroRun() ? runClockText(s.time) : clockHM(s.time)}</span>`;
+  // Часы есть только в забеге: там они показывают, сколько забег идёт, в тех же реальных
+  // минутах, что и все его таймеры. В партии время суток уже читается с карточки дня (день и
+  // отсчёт до следующего), и вторые часы рядом дублировали её (аудит 2026-11-20, пункт 13).
+  const clockHtml = isSectorZeroRun() ? `<span id="clock">${runClockText(s.time)}</span>` : '';
   if (clockHtml !== lastClockHead) {
     devlineHead.innerHTML = clockHtml;
     lastClockHead = clockHtml;
   }
   const statusHtml =
     controlHtml +
-    aviaHtml +
     missionHtml +
     allyHtml +
     siegeHtml +
     waveHtml +
     (!__PLAYER_BUILD__ && sectorDevActive ? `<span>${t('sandbox.dev.active')}</span>` : '') +
-    (soloSaveActive && !NET && game.speed() === 0
+    (soloResumable()
       ? `<button type="button" data-solo-play="1">${t('solo.save.play')}</button>`
       : '') +
     (soloSaveActive && !NET
@@ -652,6 +651,32 @@ export function applyTimeSpeed(mult: number, fastMult: number = mult * 3): void 
     x.classList.toggle('on', Number((x as HTMLElement).dataset.mult) === mult);
 }
 
+/** Темп урока до ожидания: пока ожидание идёт, тут прежний «×N», иначе null. */
+let lessonPaceBack: number | null = null;
+/**
+ * Ожидание урока на ×3600 (`decisions/lessonPace.ts`): шаг, где игрок только ждёт таймер,
+ * поднимает темп, следующий шаг возвращает прежний. Пауза и темп, выбранные игроком, его:
+ * на паузе ожидание не ускоряется, а свой «×N», выбранный во время ожидания, остаётся.
+ */
+export function paceLessonWait(waiting: boolean): void {
+  if (waiting === (lessonPaceBack !== null)) return;
+  if (waiting) {
+    if (game.speed() === 0 || timeMult >= LESSON_WAIT_SPEED) return;
+    lessonPaceBack = timeMult;
+    applyTimeSpeed(LESSON_WAIT_SPEED);
+    return;
+  }
+  const back = lessonPaceBack!;
+  lessonPaceBack = null;
+  if (timeMult !== LESSON_WAIT_SPEED) return;
+  const paused = game.speed() === 0;
+  applyTimeSpeed(back);
+  if (paused) {
+    game.setSpeed(0);
+    markSpeed();
+  }
+}
+
 /** Кадр полосы скорости: перезапуск, управление временем и кнопка скорости телефона. */
 export function renderSpeedbar(): void {
   // Player build: the button (and the skirmish it restarts into) doesn't exist.
@@ -688,12 +713,35 @@ export function renderSpeedbar(): void {
       dev: devRate,
     }),
     run ? null : timeMult,
+    soloResumable() ? resumeSolo : null,
   );
+}
+
+/** «▶ Продолжить» одиночной партии на паузе: в строке статуса, а на телефоне — кнопка скорости. */
+function soloResumable(): boolean {
+  return soloSaveActive && !NET && game.speed() === 0;
+}
+
+/** Продолжить одиночную партию с темпом «▶», без нагона времени паузы. */
+function resumeSolo(): void {
+  if (!soloSaveActive || NET) return;
+  game.setSpeed(Number($('spd-play').dataset.speed));
+  game.restartRealClock();
+  markSpeed();
 }
 
 /** Поднять полосу: хуки игры, узлы шапки и обработчики. Зовётся из `main.ts` один раз. */
 export function initTopBar(host: TopBarHost): void {
   game = host;
+  controlPanel = initControlPanel({
+    root: $('controlpanel'),
+    view: () => game.control(),
+    rows: (limit) => controlRoster(game.world(), data, game.me(), limit),
+    placeName: (id) => game.placeName(id),
+    uncontrolledOutput: UNCONTROLLED_OUTPUT,
+    jump: (id) => jumpTo(id, 'goto'),
+    onToggle: forgetStatusLine,
+  });
   // Досье Роя.
   swarmDossierWin = $('swarm-dossier');
   swarmDossierDesktop = window.matchMedia?.(
@@ -739,11 +787,7 @@ export function initTopBar(host: TopBarHost): void {
   devlineTail = $('devline-status');
   $('devline').addEventListener('click', (event) => {
     if ((event.target as Element).closest('[data-solo-play]')) {
-      if (soloSaveActive && !NET) {
-        game.setSpeed(Number($('spd-play').dataset.speed));
-        game.restartRealClock();
-        markSpeed();
-      }
+      resumeSolo();
       return;
     }
     if ((event.target as Element).closest('[data-solo-save]')) {
@@ -762,16 +806,8 @@ export function initTopBar(host: TopBarHost): void {
       game.openAlly();
       return;
     }
-    if ((event.target as Element).closest('[data-avia-open]')) {
-      game.toggleAviation();
-      return;
-    }
     if ((event.target as Element).closest('[data-control]')) {
-      const view = game.control();
-      if (view) {
-        const tip = controlTip(view, UNCONTROLLED_OUTPUT);
-        note(t(tip.key, tip.args));
-      }
+      controlPanel.toggle();
       return;
     }
   });
@@ -797,9 +833,19 @@ export function initTopBar(host: TopBarHost): void {
     if (!(ev.target as Element).closest('.dstat')) return;
     const s = game.world();
     const ME = game.me();
-    if (ctx(s.time, s).config?.victory?.capitalCapture) {
+    const victory = ctx(s.time, s).config?.victory;
+    if (victory?.capitalCapture) {
       const capitals = capitalProgress(s, ME);
-      note(t('hud.capital.tip', { n: capitals.captured, total: capitals.total }));
+      // Доля карты — вторая дорога к победе, если карта её называет (дуэль — 90%).
+      const share = victory.dominationPercent;
+      note(share === undefined
+        ? t('hud.capital.tip', { n: capitals.captured, total: capitals.total })
+        : t('hud.capital.tip-share', {
+          n: capitals.captured,
+          total: capitals.total,
+          p: Math.round(share * 100),
+          m: Math.floor(provinceShare(s, ME, data) * 100),
+        }));
       return;
     }
     const mine = Object.values(s.planets).filter((p) => p.owner === ME);

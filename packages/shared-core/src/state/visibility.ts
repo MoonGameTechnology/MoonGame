@@ -1,3 +1,4 @@
+import { projectSessionFactions } from './sessionFactions';
 import { buildingLevel, type GameData, type UnitDef } from '../data/schemas';
 import { observedSwarm } from './swarmIntel';
 import { deepClone } from '../util/clone';
@@ -5,6 +6,8 @@ import { peekValues } from '../util/draft';
 import { effectiveStat } from '../util/loadout';
 import { recordValues } from '../util/records';
 import { isForkSite } from './forkSite';
+import { withLandmarks } from './landmarks';
+import { spyStands, trackingFleet } from './spyKnowledge';
 import { getStance, hasMapShare, offerInvolves } from './diplomacy';
 import { laneIsPublic } from './corridor';
 import { fleetNodeAt, fleetPositionAt } from './fleetPosition';
@@ -351,10 +354,11 @@ export function fleetsSeenByPosition(
   viewerId: PlayerId,
   data: GameData,
   eyes: readonly SightCircle[] = sightCircles(state, viewerId, data),
+  fleets: readonly Fleet[] = Object.values(state.fleets),
 ): Set<FleetId> {
   const seen = new Set<FleetId>();
   if (eyes.length === 0) return seen;
-  for (const fleet of Object.values(state.fleets)) {
+  for (const fleet of fleets) {
     if (fleet.owner === viewerId || isMineFleet(fleet, data) || isMissileFleet(fleet, data)) continue;
     const at = fleetPosition(state, fleet);
     const cloak = fleetCloak(state, fleet, data);
@@ -521,6 +525,7 @@ export function sensorCoverageOf(
   viewerIds: readonly PlayerId[],
   data: GameData,
   planets: readonly Planet[] = recordValues(state.planets),
+  eyesByViewer?: Map<PlayerId, SightCircle[]>,
 ): Map<PlayerId, Coverage> {
   const { xs, ys, cells } = planetGrid(planets);
   const blocs = viewerIds.map((viewerId) => visionBloc(state, viewerId));
@@ -584,6 +589,7 @@ export function sensorCoverageOf(
       if (seen[i] === 2) identify.add(id);
     }
     coverage.set(viewerId, { identify, radar });
+    eyesByViewer?.set(viewerId, blocs[v]!.flatMap(id => byOwner.get(id)!));
   });
   return coverage;
 }
@@ -899,6 +905,7 @@ export function isVisibleTo(
   if (isMineFleet(fleet, data)) return mineFleetVisible(state, fleet, viewerId, data);
   // Ракета — по своей позиции, глазами блока зрения, и в окне шпионажа (SM-3.7b).
   if (isMissileFleet(fleet, data)) return missileVisible(state, fleet, viewerId, data);
+  if (trackingFleet(state, viewerId, fleet.id)) return true;
   const battle = fleet.battleId ? state.battles[fleet.battleId] : undefined;
   if (battle && fightsIn(battle, new Set(visionBloc(state, viewerId)))) return true;
   // A world intel window covers ships stationed there, not a whole outgoing lane.
@@ -995,9 +1002,12 @@ export function viewCoverage(
 ): Coverage {
   if (state.match.status !== 'ended') {
     const sensors = state.sensorView;
-    return sensors?.viewerId === viewerId
-      ? coverageInCircles(planets, sensors.circles)
-      : sensorCoverage(state, viewerId, data, planets);
+    const live =
+      sensors?.viewerId === viewerId
+        ? coverageInCircles(planets, sensors.circles)
+        : sensorCoverage(state, viewerId, data, planets);
+    // Stars, black holes and their rings are on every map from the start (`landmarks.ts`).
+    return withLandmarks(live, planets, data);
   }
   return {
     identify: new Set(planets.map((p) => p.id)),
@@ -1123,7 +1133,6 @@ function project(
     if (Object.keys(mine).length) view.missionFacts = mine;
     else delete view.missionFacts;
   }
-
   // Other players' private data: keep identity, drop treasury and research (incl. the
   // chosen research leader — its branch focus / +slot is strategic, not public). A posted
   // recon agent's deeper layers (SPY-13) keep the treasury and the research of its world's owner.
@@ -1140,7 +1149,9 @@ function project(
     delete player.steward;
     delete player.stewardLog;
     delete player.stewardHoldPoints;
+    delete player.heroSkillPresets;
     delete player.arsenal; // what an enemy CAN build is strategic intel (ARS-3)
+    delete player.speedup; // how much a rival has paid to hurry is owner-private (TEC-3)
   }
   // Scoreboard: each player's live planet/fleet/unit totals aggregate territory
   // the viewer can't see, so an enemy's `scores` line is fog-sensitive intel
@@ -1233,9 +1244,132 @@ function project(
   // SHU-6.10, SHU-6.16: чужой патруль и чужая эскадра в полёте в обзоре — своими списками.
   writeSeenAircraft(view, state, viewerId, data);
 
-  // Planets: keep topology (id/position/links) but strip contents you can't see.
-  // A world you have seen before shows its remembered snapshot (variant B);
-  // one never identified shows nothing.
+  projectPlanets(view, state, viewerId, identify, depth);
+  delete view.fog; // memory is authoritative-internal — never shipped raw
+  // The seeded RNG stream (sfc32 a/b/c/d) is the world's dice: a client holding it can
+  // roll every upcoming combat round / dark event before the server does — the sharpest
+  // hidden-information leak there is. Authoritative-internal like `fog`; `hashState`
+  // never reads it, so the desync digest is unaffected.
+  //
+  // ВНИМАНИЕ на будущее. Здесь стояло обоснование «ядро крутит только сервер, сетевой
+  // клиент лишь рисует снапшоты и applyAction не зовёт». Оно ПРОТУХЛО (RULES-1): клиент
+  // зовёт `canApply`, чтобы погасить недоступные приказы, то есть гоняет те же
+  // обработчики на этой самой проекции. Резать поток всё равно правильно — но ядро
+  // обязано переживать его отсутствие, а не падать: `runStep` подставляет `AbsentRng`
+  // и отвечает `E_NO_RNG` тому, кто до костей дотянулся (kernel.ts). Не «чините» это
+  // место, возвращая клиенту поток.
+  delete (view as Partial<GameState>).rng;
+
+  // PVR-4.2: память Роя снимается целиком. Это не «серверная кухня», а правило игры:
+  // §3.4 требует, чтобы игрок узнавал вывод противника из ЖУРНАЛА адаптаций (PVR-4.5),
+  // где подтверждённый факт отделён от гипотезы, — а не читал счётчик наблюдений прямо
+  // из состояния. Отдать его клиенту значило бы выдать и то, чего Рой ещё не показал.
+  delete (view as Partial<GameState>).swarmMemory;
+  // PVR-4.3: идущий проект адаптации снимается по той же причине, что и память.
+  // §3.9: игрок узнаёт об уровне ПОСЛЕ того, как тот проявился в завершённом бою, а не
+  // из состояния. Видимый счётчик «до перехватчика осталось 4 часа» — это разведка,
+  // которой не было.
+  delete (view as Partial<GameState>).swarmAdapts;
+  // AUD-20: рецепт Роя — то же знание о проекте, только законченном. Игрок видит ответ
+  // в бою (журнал), а не читает уровень из состояния.
+  delete (view as Partial<GameState>).swarmRecipes;
+  // Сеть Роя: что знает каждая его часть — это его память, а не разведка игрока. Сами
+  // узлы (ретрансляторы во флотах, центры на мирах) видны обычным туманом.
+  delete (view as Partial<GameState>).swarmNet;
+
+  // Fleets: own + identified enemy stay; radar-only enemy → a coarse signature;
+  // everything else is removed entirely.
+  const seenAt = fleetsSeenByPosition(state, viewerId, data);
+  view.signatures = radarSignatures(state, viewerId, data, identify, seenAt);
+  const engaged = engagementOf(state, viewerId);
+  let eyes: SightCircle[] | undefined;
+  for (const id of Object.keys(view.fleets).sort()) {
+    const fleet = view.fleets[id];
+    if (!fleet || fleet.owner === viewerId || state.match.status === 'ended') continue;
+    // Чужая мина — только вблизи; шпионаж, бой и опознанный узел её не раскрывают (SM-3.6).
+    if (isMineFleet(fleet, data)) {
+      const original = state.fleets[id];
+      if (!original || !mineFleetVisible(state, original, viewerId, data)) delete view.fleets[id];
+      continue;
+    }
+    // Ракета (SM-3.7b) — глазами по её позиции; под одним радаром она — отметка выше.
+    if (isMissileFleet(fleet, data)) {
+      const original = state.fleets[id];
+      if (!original || !missileVisible(state, original, viewerId, data, (eyes ??= sightCircles(state, viewerId, data))))
+        delete view.fleets[id];
+      continue;
+    }
+    if (engaged.fleets.has(id) || trackingFleet(state, viewerId, id)) continue;
+    // All sight sources identify the actual ship position, including mid-lane.
+    if (seenAt.has(id)) continue;
+    if (seenAtNode(state, viewerId, state.fleets[id]!, identify, data)) continue; // stationed at an identified world
+    delete view.fleets[id];
+  }
+  // SHU-6.6: удержание патруля у чужого корабля — намерение, как и у мира выше. Режется у
+  // всех оставшихся чужих флотов разом: опознанный, вскрытый шпионом и стоящий в моём бою
+  // показывают ангар, но не планы.
+  for (const fleet of Object.values(view.fleets)) {
+    if (fleet.owner === viewerId) continue;
+    for (const squad of fleet.hangar ?? []) hideSquadronPlans(squad);
+    // Счётчик вылетов носителя — как у порта выше: по нему читался бы скрытый удар.
+    delete fleet.sortie;
+    // Маршрут чужого флота — тоже намерение, как цепочки приказов: виден текущий участок
+    // (откуда, куда, когда пришёл и придёт, где на нём встанет — `startT`/`endT`), но не
+    // оставшиеся прыжки, не конечная цель, не точка стоянки в её конце и не то, куда флот
+    // пойдёт после боя (`resume`).
+    delete fleet.resume;
+    // Намерение слиться (`mergeInto`, MRG-1) — тот же план: выдало бы, к кому флот идёт.
+    delete fleet.mergeInto;
+    // Заряд (остаток прошлого залпа, резолюция 2026-11-17) — тоже план: выдал бы, сколько
+    // урона флот принесёт в следующий бой.
+    delete fleet.overcharge;
+    if (fleet.movement) {
+      delete fleet.movement.path;
+      delete fleet.movement.destination;
+      delete fleet.movement.parkT;
+    }
+  }
+  // Battles you cannot see, and enemy timers from the schedule (it leaks future
+  // events) — but KEEP the viewer's own pending events: their construction/production/
+  // arrivals are their own information, and the client renders the build queue + ETAs
+  // from them. (A blanket strip is why the build queue showed nothing in net mode.)
+  for (const id of Object.keys(view.battles)) {
+    const battle = view.battles[id];
+    if (battle && !identify.has(battle.location) && !engaged.battles.has(id)) delete view.battles[id];
+  }
+  // SPY-13, layer 3: the orders now under way on a spied world (`construction.complete`)
+  // are its build queue's head — the same plans the layer opens.
+  view.scheduled = view.scheduled.filter(
+    (e) =>
+      scheduledOwnedBy(e, viewerId, state) ||
+      (e.type === 'construction.complete' &&
+        depth.queues.has(String((e.payload as { planetId?: unknown } | null)?.planetId))),
+  );
+
+  // Контракт операции (PVR-8.3): очаги, пороги и факты разгрома — правила главы, их видят
+  // все. Флоты соединений — только те, что зритель видит и так: учёт идёт и за частями,
+  // отделёнными в тумане, и их id рассказали бы, что враг разделился и когда.
+  // Контрудар (PVR-8.4) — замысел врага: когда и куда он двинет уцелевшее, игрок узнаёт по
+  // наблюдаемому курсу, а не из состояния.
+  if (view.operation) {
+    for (const force of Object.values(view.operation.forces))
+      force.fleets = force.fleets.filter((id) => view.fleets[id] !== undefined);
+    delete view.operation.counterattack;
+  }
+
+  return projectSessionFactions(view, viewerId, data, view.remembered);
+}
+
+/** Planets of the projection: topology (id / position / links) stays, contents the viewer
+ *  cannot see are stripped. A world seen before shows its remembered snapshot (variant B);
+ *  one never identified shows nothing. Lifted out of `project` (SLIM-6). */
+function projectPlanets(
+  view: VisibleState,
+  state: GameState,
+  viewerId: PlayerId,
+  identify: ReadonlySet<PlanetId>,
+  depth: IntelDepth,
+): void {
   const remembered: PlanetId[] = [];
   const memory = state.fog?.[viewerId];
   const surveyed = state.surveyed?.[viewerId];
@@ -1246,6 +1380,7 @@ function project(
   // Мир → владельцы плацдармов, стоящих СТОРОНАМИ этих боёв: берег, оставшийся на земле без
   // боя (после перемирия или ничьей), в бою не участвует и остаётся в тумане (замечание Codex
   // на #1417).
+  const spiedOn = new Set((state.spies?.[viewerId] ?? []).filter(spyStands).map((spy) => spy.location));
   const engagedBattles = engagementOf(state, viewerId).battles;
   const groundFights = new Map<PlanetId, Set<PlayerId>>();
   for (const b of Object.values(state.battles)) {
@@ -1356,6 +1491,12 @@ function project(
       if (found?.kind === undefined) delete planet.kind;
       else planet.kind = found.kind;
     }
+    // SPM-1 (owner's report 2026-11-20): a world the viewer's own spy stands on — waiting
+    // there or at work — is one whose holder they know, live, as the core checks spy
+    // orders by it (`spyKnownOwner`). Its owner only: contents still take a scan. Without
+    // it a network client read the fog's «nobody» and greyed every task against the world
+    // its spy had just reached.
+    if (spiedOn.has(planet.id)) planet.owner = state.planets[planet.id]!.owner;
     // Свой наземный бой: его стороны — живые. Хозяин, гарнизон и плацдармы боя — то, с чем и
     // против кого зритель дерётся прямо сейчас; постройки, склады и посторонние берега мира
     // остаются в тумане.
@@ -1372,114 +1513,4 @@ function project(
   }
   remembered.sort();
   view.remembered = remembered;
-  delete view.fog; // memory is authoritative-internal — never shipped raw
-  // The seeded RNG stream (sfc32 a/b/c/d) is the world's dice: a client holding it can
-  // roll every upcoming combat round / dark event before the server does — the sharpest
-  // hidden-information leak there is. Authoritative-internal like `fog`; `hashState`
-  // never reads it, so the desync digest is unaffected.
-  //
-  // ВНИМАНИЕ на будущее. Здесь стояло обоснование «ядро крутит только сервер, сетевой
-  // клиент лишь рисует снапшоты и applyAction не зовёт». Оно ПРОТУХЛО (RULES-1): клиент
-  // зовёт `canApply`, чтобы погасить недоступные приказы, то есть гоняет те же
-  // обработчики на этой самой проекции. Резать поток всё равно правильно — но ядро
-  // обязано переживать его отсутствие, а не падать: `runStep` подставляет `AbsentRng`
-  // и отвечает `E_NO_RNG` тому, кто до костей дотянулся (kernel.ts). Не «чините» это
-  // место, возвращая клиенту поток.
-  delete (view as Partial<GameState>).rng;
-
-  // PVR-4.2: память Роя снимается целиком. Это не «серверная кухня», а правило игры:
-  // §3.4 требует, чтобы игрок узнавал вывод противника из ЖУРНАЛА адаптаций (PVR-4.5),
-  // где подтверждённый факт отделён от гипотезы, — а не читал счётчик наблюдений прямо
-  // из состояния. Отдать его клиенту значило бы выдать и то, чего Рой ещё не показал.
-  delete (view as Partial<GameState>).swarmMemory;
-  // PVR-4.3: идущий проект адаптации снимается по той же причине, что и память.
-  // §3.9: игрок узнаёт об уровне ПОСЛЕ того, как тот проявился в завершённом бою, а не
-  // из состояния. Видимый счётчик «до перехватчика осталось 4 часа» — это разведка,
-  // которой не было.
-  delete (view as Partial<GameState>).swarmAdapts;
-  // AUD-20: рецепт Роя — то же знание о проекте, только законченном. Игрок видит ответ
-  // в бою (журнал), а не читает уровень из состояния.
-  delete (view as Partial<GameState>).swarmRecipes;
-  // Сеть Роя: что знает каждая его часть — это его память, а не разведка игрока. Сами
-  // узлы (ретрансляторы во флотах, центры на мирах) видны обычным туманом.
-  delete (view as Partial<GameState>).swarmNet;
-
-  // Fleets: own + identified enemy stay; radar-only enemy → a coarse signature;
-  // everything else is removed entirely.
-  const seenAt = fleetsSeenByPosition(state, viewerId, data);
-  view.signatures = radarSignatures(state, viewerId, data, identify, seenAt);
-  const engaged = engagementOf(state, viewerId);
-  let eyes: SightCircle[] | undefined;
-  for (const id of Object.keys(view.fleets).sort()) {
-    const fleet = view.fleets[id];
-    if (!fleet || fleet.owner === viewerId || state.match.status === 'ended') continue;
-    // Чужая мина — только вблизи; шпионаж, бой и опознанный узел её не раскрывают (SM-3.6).
-    if (isMineFleet(fleet, data)) {
-      const original = state.fleets[id];
-      if (!original || !mineFleetVisible(state, original, viewerId, data)) delete view.fleets[id];
-      continue;
-    }
-    // Ракета (SM-3.7b) — глазами по её позиции; под одним радаром она — отметка выше.
-    if (isMissileFleet(fleet, data)) {
-      const original = state.fleets[id];
-      if (!original || !missileVisible(state, original, viewerId, data, (eyes ??= sightCircles(state, viewerId, data))))
-        delete view.fleets[id];
-      continue;
-    }
-    if (engaged.fleets.has(id)) continue; // the enemy in YOUR battle is not a secret
-    // All sight sources identify the actual ship position, including mid-lane.
-    if (seenAt.has(id)) continue;
-    if (seenAtNode(state, viewerId, state.fleets[id]!, identify, data)) continue; // stationed at an identified world
-    delete view.fleets[id];
-  }
-  // SHU-6.6: удержание патруля у чужого корабля — намерение, как и у мира выше. Режется у
-  // всех оставшихся чужих флотов разом: опознанный, вскрытый шпионом и стоящий в моём бою
-  // показывают ангар, но не планы.
-  for (const fleet of Object.values(view.fleets)) {
-    if (fleet.owner === viewerId) continue;
-    for (const squad of fleet.hangar ?? []) hideSquadronPlans(squad);
-    // Счётчик вылетов носителя — как у порта выше: по нему читался бы скрытый удар.
-    delete fleet.sortie;
-    // Маршрут чужого флота — тоже намерение, как цепочки приказов: виден текущий участок
-    // (откуда, куда, когда пришёл и придёт, где на нём встанет — `startT`/`endT`), но не
-    // оставшиеся прыжки, не конечная цель, не точка стоянки в её конце и не то, куда флот
-    // пойдёт после боя (`resume`).
-    delete fleet.resume;
-    // Намерение слиться (`mergeInto`, MRG-1) — тот же план: выдало бы, к кому флот идёт.
-    delete fleet.mergeInto;
-    if (fleet.movement) {
-      delete fleet.movement.path;
-      delete fleet.movement.destination;
-      delete fleet.movement.parkT;
-    }
-  }
-  // Battles you cannot see, and enemy timers from the schedule (it leaks future
-  // events) — but KEEP the viewer's own pending events: their construction/production/
-  // arrivals are their own information, and the client renders the build queue + ETAs
-  // from them. (A blanket strip is why the build queue showed nothing in net mode.)
-  for (const id of Object.keys(view.battles)) {
-    const battle = view.battles[id];
-    if (battle && !identify.has(battle.location) && !engaged.battles.has(id)) delete view.battles[id];
-  }
-  // SPY-13, layer 3: the orders now under way on a spied world (`construction.complete`)
-  // are its build queue's head — the same plans the layer opens.
-  view.scheduled = view.scheduled.filter(
-    (e) =>
-      scheduledOwnedBy(e, viewerId, state) ||
-      (e.type === 'construction.complete' &&
-        depth.queues.has(String((e.payload as { planetId?: unknown } | null)?.planetId))),
-  );
-
-  // Контракт операции (PVR-8.3): очаги, пороги и факты разгрома — правила главы, их видят
-  // все. Флоты соединений — только те, что зритель видит и так: учёт идёт и за частями,
-  // отделёнными в тумане, и их id рассказали бы, что враг разделился и когда.
-  // Контрудар (PVR-8.4) — замысел врага: когда и куда он двинет уцелевшее, игрок узнаёт по
-  // наблюдаемому курсу, а не из состояния.
-  if (view.operation) {
-    for (const force of Object.values(view.operation.forces))
-      force.fleets = force.fleets.filter((id) => view.fleets[id] !== undefined);
-    delete view.operation.counterattack;
-  }
-
-  return view;
 }

@@ -2,6 +2,7 @@ import { connectEl, connectShown, enterBrowse, initConnectScreen, nickInput, ref
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
 import { drawOrdnance } from '../../packages/client/src/ordnanceView';
+import { openReports, reportConnection } from './playerReports';
 import { rocketMinesUi } from './rocketMinesUi';
 import type { SoloSave } from '../../decisions/soloSave';
 import {
@@ -44,12 +45,14 @@ import {
   diploTab,
   fmtStamp,
   initDiploWindow,
+  refreshSessionIdentities,
+  refreshOpenPlayerCard,
   openDiplo,
   openPlayerCard,
   openSeatCard,
   spyWindow,
   renderDiplo,
-  renderDiploFeed,
+  refreshThreadDiplo,
   seatBadge,
   worldsOf,
 } from './diploWindow';
@@ -77,7 +80,7 @@ import {
   rttEma,
   serverMatchId,
 } from './netSession';
-import { refreshSeatNicks, seatNick } from './seatNicks';
+import { refreshSeatNicks, seatNick, syncSeatNames } from './seatNicks';
 import {
   closeSeatPicker,
   connectToMatch,
@@ -119,7 +122,8 @@ import {
 import { fleetCallsign, FLEET_KIND_KEY } from './fleetName';
 import { drawHangarBadges, hangarBadgeEdge, initMapHangars } from './mapHangars';
 import { parkedPickText } from './squadronCardView';
-import { aviationCount, aviationOpen, closeAviation, initAviation, renderAviation, toggleAviation } from './aviationPanel';
+import { aviationOpen, closeAviation, initAviation } from './aviationPanel';
+import { closeQuickSpies, initQuickDock, quickDockInset, quickSpiesOpen, renderQuickDock } from './quickDock';
 import { worldName } from './planetName';
 // «Производство» — экран заказа (REFM-13, ROS-3.1): окно целиком живёт в `shipyard.ts`, здесь
 // только проводка (host-хуки) и панель героев, которая переедет своим кирпичом.
@@ -392,9 +396,9 @@ import {
   stanceCol,
   youColor,
 } from './mapPalette';
-import { cam, centerOn, clampCam, defaultView, easeCam, focusWorld, frameMap, initMapCamera, insets, jumpTo, jumpToPing, mapBounds, setView, world, worldDist } from './mapCamera';
+import { cam, centerOn, clampCam, defaultView, panByScreen, easeCam, focusWorld, frameMap, initMapCamera, insets, jumpTo, jumpToPing, mapBounds, setView, world, worldDist } from './mapCamera';
 import { fleetSeen, forgetVision, initMapFog, known, memory, myIntel, refreshVision, restoreFogMemory, vision, type Vision } from './mapFog';
-import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, selectedFleetIds, spinOrbits, strikeWorldPos } from './fleetGeometry';
+import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, planetReach, selectedFleetIds, spinOrbits, strikeWorldPos } from './fleetGeometry';
 import { drawRadarContacts, drawRadarCoverage, drawRadarRange, drawScanSweep, IDENTIFY_REACH_FRACTION, initMapRadar, netSignatures, planetRadar, radarSweepSources, takeNetSignatures, updateRadarContacts, type RadarSources } from './mapRadar';
 import { apply, initOrderPipeline, playerOrder } from './orderPipeline';
 import {
@@ -424,7 +428,9 @@ import { tickScoutNews } from './scoutNews';
 import {
   PLAY_BASE,
   applyTimeSpeed,
+  closeControlList,
   closeSwarmDossier,
+  controlListOpen,
   forgetStatusLine,
   initTopBar,
   renderSpeedbar,
@@ -506,6 +512,7 @@ import {
   pruneSelection,
   selFleet,
   selFleets,
+  selFork,
   selPlanet,
   selStrike,
   selSquadron,
@@ -678,9 +685,8 @@ const chatWin = __SECTOR_ZERO_ONLY__
     );
 document.getElementById('rail-chat')?.addEventListener('click', () => chatWin?.toggle());
 
-// Окно дипломатии, карточки мест, вкладка разведки и составление реплики живут в
-// `diploWindow.ts` (REFM-214): `main.ts` читает открытое окно и вкладку живыми привязками,
-// открывает и закрывает их дверями. Мир, имена, цвета, приказы и карту окно получает хуками.
+const reportSession = () => reportConnection(resolveServer(), sessionRecord, NET ? netMatchId() : '');
+document.getElementById('hub-reports')?.addEventListener('click',()=>{if(reportSession())openReports(reportSession);else note(t('report.denied'));});
 initDiploWindow({
   state: () => s,
   me: () => ME,
@@ -705,13 +711,12 @@ initDiploWindow({
   openProfile: (login) => profile?.open(login),
   refreshChat: () => chatWin?.refreshIfVisible(),
   seatNick,
+  reportSession,
   refreshNicks: () => pullSeatNicks(),
 });
-// COAL-1: окно коалиций — кнопка полосы `#rail-coal`.
 initCoalitionWindow({ state: () => s, me: () => ME, names: () => NAME, ownerColor, playerOrder });
 
-/** Ники соседей по сетевой партии — из расклада мест сервера (`decisions/seatNicks.ts`).
- *  В состоянии мира их нет: там имя дома. Пришли новые — перерисовать дипломатию. */
+/** Refresh open session surfaces when the server publishes a new callsign. */
 function pullSeatNicks(force = false): void {
   if (!NET) return;
   const srv = resolveServer();
@@ -721,7 +726,8 @@ function pullSeatNicks(force = false): void {
     netMatchId(),
     srv.nick,
     () => {
-      if (diploOpen && diploTab === 'diplo') renderDiplo();
+      syncPlayerNames(s);
+      refreshSessionIdentities();
     },
     force,
   );
@@ -772,6 +778,9 @@ initNetSession({
     // (`netWelcome.ts`, правило 6): живая дельта везёт её событиями, а первый вход
     // сравнивал бы мир партии с миром хаба или прошлой схватки.
     const diploShift = plan.catchUp && s !== snap.state && diffNetDiplomacy(s, snap.state);
+    const cardSeat = document.getElementById('playercard')?.dataset.seat;
+    const viewer = snap.playerId ?? ME;
+    const contactChanged = cardSeat && s.players[viewer]?.knownFactions?.[cardSeat] !== snap.state.players[viewer]?.knownFactions?.[cardSeat];
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
     s = snap.state;
     if (changedMap) installMapGeometry(s);
@@ -787,6 +796,7 @@ initNetSession({
     // stance chips and offer affordances (✓ accept / ⏳ pending) paint fresh.
     if (diploShift && diploOpen && diploTab === 'diplo') renderDiplo();
     if (snap.playerId) ME = snap.playerId;
+    if (contactChanged) refreshOpenPlayerCard();
     // FOG-13: зрение этого снимка, а не прошлого. События дельты едут в журнал сразу
     // после снимка, раньше первого кадра (`onEvents`), а сервер пропустил их по
     // опознанным узлам ЭТОГО снимка: и новая карта, и мир, открывшийся обычной
@@ -893,12 +903,12 @@ const holographic = initHolographicUi({
     invalidatePanel();
     renderCmdBar();
   },
-  details: () => {
-    side.querySelector<HTMLElement>('[data-act="fleetinfo"]')?.click();
-  },
+  details: () => side.querySelector<HTMLElement>('[data-act="fleetinfo"]')?.click(),
   selectionKey: () =>
     (selStrike ? `strike:${selStrike}` : '') || (selSquadron ? `sq:${selSquadron}` : '') || selectedFleetIds().join('|') || panelFleet() || selPlanet || '',
-  rightInset: () => (aviationOpen() ? (document.getElementById('aviapanel')?.getBoundingClientRect().width ?? 0) + 24 : 0),
+  rightInset: quickDockInset,
+  reveal: (dx, dy) => panByScreen(dx, dy, canvas.getBoundingClientRect()),
+  selectionReach: () => (panelFleet() ? 32 : planetReach(selPlanet ? s.planets[selPlanet] : null, canvas.getBoundingClientRect(), VW)),
   selectionAnchor: () => {
     const fid = panelFleet();
     const fleet = fid && s.fleets[fid];
@@ -1314,17 +1324,12 @@ initGroupOrders({
   selectFleets: setFleetSelection,
 });
 
-/** Как места НАЗЫВАЮТСЯ на экране. Единственная воронка показа: в состоянии имя места —
- *  это имя дома из данных (английское, одно на всех игроков), а перевод у каждого свой,
- *  поэтому локализация происходит здесь, при переносе в карту показа (AUD-14). Всё, что
- *  читает `NAME[id]`, получает уже готовый к показу текст; ник живого игрока проходит
- *  насквозь — `houseDisplayName` переводит только известное имя дома. */
+/** Localized scenario names in solo play, public callsigns in a network session. */
 const NAME: Record<string, string> = Object.fromEntries(
   SEAT_META.map((m) => [m.id, houseDisplayName(m.name)]),
 );
 function syncPlayerNames(state: GameState): void {
-  for (const [id, player] of Object.entries(state.players))
-    NAME[id] = houseDisplayName(player.name);
+  syncSeatNames(NAME, state, NET, ME, NET ? resolveServer()?.nick : undefined);
 }
 function setFleetSelection(ids: string[]) {
   // Что значит выделение (только своё, один или группа, чужой на осмотр) — `pickFleets`.
@@ -1412,18 +1417,15 @@ initMapOverlays({
   aimSquadron,
 });
 initMapHangars({ world: () => s, me: () => ME, ctx: () => cx });
-// Список «◇ Авиация» (UIX-10.15): строка выделяет эскадру или её вылет и подводит камеру.
-initAviation({
-  world: () => s, me: () => ME, mobile: () => MOBILE,
+// Список «◇ Авиация» (UIX-10.15) и колонка быстрого доступа (`quickDock.ts`): строка или слот
+// выделяет эскадру, вылет или флот и подводит камеру.
+const quickHost = {
+  world: () => s, me: () => ME, mobile: () => MOBILE, inMatch, fleets: setFleetSelection,
   selected: () => !!(selStrike || selSquadron || selPlanet || selectedFleetIds().length),
-  pick: (row, at) => {
-    if (row.kind === 'aloft') pickStrike(row.strikeId);
-    else pickSquadron(row.squadronId);
-    if (at) centerOn(at, cam.scale);
-    invalidatePanel();
-    renderPanel();
-  },
-});
+  go: (at: { x: number; y: number } | null) => (at && centerOn(at, cam.scale), invalidatePanel(), renderPanel()),
+};
+initAviation({ ...quickHost, pick: (row, at) => (row.kind === 'aloft' ? pickStrike(row.strikeId) : pickSquadron(row.squadronId), quickHost.go(at)) });
+initQuickDock(quickHost);
 
 // Прицелы и цели — путь к цели, цели «Атаки» и «Штурма», круги каста и патруля, базы
 // перелёта — живут в `mapAim.ts` (REFM-233, часть 2). Мир, кадр, узлы карты, раскладку,
@@ -1595,7 +1597,7 @@ function renderMap(now: number) {
   drawPatrolRings(); // SHU-6.3: круг патруля и остаток висения — под значками вылетов
   drawSeenAircraft(); // SHU-6.10, SHU-6.16: чужие патрули и эскадры в полёте в моём обзоре
   drawStrikeTrails(now); // остаток SHU-3.1: вылет в воздухе виден на карте
-  drawTroopTransferEffects(s, ME, cx, hologramTime); // свои погрузки и высадки: световые капсулы
+  drawTroopTransferEffects(s, ME, cx, hologramTime, mapNow()); // свои погрузки и высадки: световые капсулы
   drawOrdnance(cx, mineView(), ME, world, cam.scale);
   drawMissiles(); // SM-3.7b: летящая ракета — отряд, но рисуется стрелкой с курсом
   mineControls.refresh();
@@ -1617,7 +1619,7 @@ function renderMap(now: number) {
   drawOrbitRings(now, detail); // кольцо орбиты у мира со стоящим флотом
   drawBattleTracers(now); // трассы огня между строями боя
   drawFleets(now, lod); // флоты: корпус доминанта, счёт, трюм, рамка выбора, портреты героев
-  drawHangarBadges(lod); // «◇ N» под своей базой с эскадрами: тап выделяет эскадру
+  drawHangarBadges(lod, now); // «◇ N» у базы с эскадрами; свои шпионы — корабли и «🕵 N» (SPM-1)
   drawRadarContacts(now); // swept enemy signatures — last-known ghosts until repainted
 
   // 7. Верхний слой: рамка выделения, метки, цели, радиусы и прицелы.
@@ -1816,7 +1818,7 @@ const { objDossier, codexHtml } = createDossiers({
 /** Лента сообщений изменилась (`messageLog.ts`, снятие метки в `pingUi`): перерисовать
  *  открытый тред окна дипломатии и плавающий чат — строки показывают оба. */
 function repaintFeeds(): void {
-  if (diploOpen && diploTab === 'msgs') renderDiploFeed();
+  if (diploOpen && diploTab === 'msgs') refreshThreadDiplo();
   chatWin?.refreshIfVisible();
 }
 
@@ -1880,15 +1882,12 @@ function updateMobileHud(): void {
   const fid = panelFleet();
   const f = fid ? s.fleets[fid] : null;
   const inspectable = f && fleetSeen(f);
-  const key = selStrike
-    ? `strike:${selStrike}`
-    : selSquadron
-    ? `sq:${selSquadron}`
-    : selPlanet && s.planets[selPlanet]
-      ? `planet:${selPlanet}`
-      : inspectable
-        ? `fleet:${fid}`
-        : selectedFleetIds().join('|');
+  const key =
+    (selFork && `fork:${selFork.province}:${selFork.trail}`) ||
+    (selStrike && `strike:${selStrike}`) ||
+    (selSquadron && `sq:${selSquadron}`) ||
+    (selPlanet && s.planets[selPlanet] && `planet:${selPlanet}`) ||
+    (inspectable && `fleet:${fid}`) || selectedFleetIds().join('|');
   const choices: MobileChoice[] = [];
   for (const pick of mobileChoices) {
     if (pick.kind === 'strike') {
@@ -2161,8 +2160,6 @@ initTopBar({
   control: () =>
     perWorld('control', () => controlCounter(s, data, ME, controlLimitOf(s, ME), worldPlanets())),
   mobile: () => MOBILE,
-  aviation: () => (MOBILE ? null : { count: aviationCount(), open: aviationOpen() }),
-  toggleAviation,
   aiSeats: () => AI_PLAYERS.size,
   speedControl: () => devSpeedControl,
   lessonSpeed: lessonRunning,
@@ -2670,7 +2667,7 @@ initMatchBrowser({
 // входа и в меню Sector Zero. Выбор сохраняется, перезагрузка перестраивает все
 // рендеры на новом языке (кнопки живут только вне партии — терять нечего).
 for (const id of ['clang', 'sz-lang'])
-  mountLocaleMenu($(id), {
+  if ($(id)) mountLocaleMenu($(id), {
     current: () => LOCALE,
     pick: (locale) => {
       setLocale(locale);
@@ -2868,6 +2865,7 @@ if (bootReset) {
 // Экран и его состояние — у владельца, `setupScreen.ts` (REFM-212). Отсюда — только то,
 // что принадлежит игре: места матча, позывной, часы, опрос мест, экраны и старт.
 initSetupScreen({
+  serverBase: () => resolveServer()?.base,
   seats: SEAT_META,
   nick: () => nickInput.value,
   net: () => NET,
@@ -3166,6 +3164,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'corp-sheet', isOpen: () => corp?.hubSheetOpen() ?? false, close: () => corp?.closeHubSheet() }, // inside the hub (z52), a building, levels, a member
   { id: 'pingpanel', isOpen: () => pings?.panelOpen() ?? false, close: () => pings?.closePanel() }, // z60
   { id: 'aviapanel', isOpen: aviationOpen, close: closeAviation }, // z44, на телефоне z30
+  { id: 'qd-spies', isOpen: quickSpiesOpen, close: closeQuickSpies }, // z44, шпионы колонки ПК
   { id: 'pingpop', isOpen: () => shown('pingpop'), close: () => pings?.closePop() }, // z45
   { id: 'splitdlg', isOpen: () => splitState !== null, close: () => { drop('splitState'); invalidatePanel(); } }, // z45
   // Всплывашка надбавок стоит над окном флота: Back закрывает её, а не выделение под ней.
@@ -3205,6 +3204,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'phone-speed', isOpen: () => phoneSpeed.isOpen(), close: () => phoneSpeed.close() }, // z41
   // Панель задач забега: открыта чипом «Задачи», закрывается и Escape/Back (см. EXTRA_LAYERS).
   { id: 'missions', isOpen: () => missionPanel.isOpen(), close: () => missionPanel.toggle(false) }, // z44
+  { id: 'control-list', isOpen: controlListOpen, close: closeControlList }, // z44, список «⊙ Планеты»
   { id: 'side', isOpen: hasSelection, close: () => {
     if (mobileHud.expanded()) mobileHud.collapse();
     else clearSelection();
@@ -3741,7 +3741,7 @@ function frame(nowReal: number, nativeGap: number) {
   // Строка статуса, шапка, плашки ресурсов и значки внимания — у владельца полосы (REFM-222).
   renderTopBar(missions);
   missionPanel.render(missions);
-  renderAviation();
+  renderQuickDock(); // колонка ПК, возврат к выделению телефона и список «◇ Авиация»
 
   // Служебное наложение (FPS, задержка, десинк) — `netOverlay.ts` (REFM-192): десинк
   // ПОКАЗЫВАЕТ строку сам, помимо галочки игрока, потому что иначе о нём некому сообщить;
@@ -4024,7 +4024,7 @@ askFrame();
 // партию ставит заставку первым же кадром, и Back взводится к кадру после нажатия, открывшего окно.
 const screenWatch = new MutationObserver(wakeOnInput(askFrame));
 for (const screen of [connectEl, hubEl, setupEl, $('sector-zero')])
-  screenWatch.observe(screen, { attributes: true, attributeFilter: ['style'] });
+  if (screen) screenWatch.observe(screen, { attributes: true, attributeFilter: ['style'] });
 
 // --- сохранение забега (PVR-0.3) --------------------------------------------
 // Страницу закрывают чаще, чем проходит такт записи, поэтому снимок берётся ещё и на

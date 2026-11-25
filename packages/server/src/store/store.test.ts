@@ -83,6 +83,16 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps observer-specific faction contacts across partial saves and archive reads', async () => {
+      const store = make();
+      const first = snap(uniq('faction-contacts'), 1, state());
+      await store.save({ ...first, sessionFactions: { first: 'crimson' } });
+      await store.save({ ...first, seq: 2, sessionFactions: { second: 'azure' } });
+      await store.save({ ...first, seq: 3, status: 'ended' });
+      const expected = { first: 'crimson', second: 'azure' };
+      expect((await store.load(first.matchId))?.sessionFactions).toEqual(expected);
+      expect((await store.loadArchive!(first.matchId, 0, 1_000_000))?.sessionFactions).toEqual(expected);
+    });
     it('keeps the first authenticated rules pin and rejects conflicting version or engine updates', async () => {
       const store = make();
       const matchId = uniq('immutable-rules');
@@ -439,6 +449,20 @@ function receiptStoreContract(name: string, make: () => ReceiptStore, uniq: (p: 
 /** SE-1.x — login+password accounts, run against BOTH adapters. */
 function userStoreContract(name: string, make: () => UserStore, uniq: (p: string) => string): void {
   describe(`UserStore — ${name}`, () => {
+    it('stores the exact registration receipt without assigning one to an older account', async () => {
+      const store = make();
+      const login = uniq('terms-owner');
+      const receipt = { revision: '1.0', sha256: 'a'.repeat(64), acceptedAt: '2026-11-22T00:00:00.000Z' };
+      const created = await store.createUser(login, 'hash', undefined, receipt);
+      expect(created.ok).toBe(true);
+      expect((await store.findUser(login))?.termsAcceptance).toEqual(receipt);
+      await store.createUser(login, 'other-hash', undefined, { ...receipt, revision: '2' });
+      expect((await store.findUser(login))?.termsAcceptance).toEqual(receipt);
+      const older = uniq('earlier');
+      await store.createUser(older, 'hash');
+      expect((await store.findUser(older))?.termsAcceptance).toBeUndefined();
+    });
+
     it('reserves permanent bot handles in any case even before the roster is seeded', async () => {
       const store = make();
       for (const login of SYSTEM_BOT_NICKNAMES) {

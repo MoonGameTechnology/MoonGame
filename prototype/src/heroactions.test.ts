@@ -8,6 +8,7 @@ import {
   installHeroModule,
   data,
 } from './game';
+import { unequipHeroAbility, equipHeroAbility } from '../../decisions/actions';
 import type { GameState, Hero } from '@void/shared-core';
 
 // Integration proof: the CORE hero engine (heroModule HERO-3..9) runs end-to-end against
@@ -58,6 +59,10 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
       'E_NOT_EQUIPPED',
     );
 
+    expect(order(s, unequipHeroAbility('p1', main.id, 'rally_beacon'), s.time).error).toBe('E_NO_ABILITY');
+    const freed = order(s, unequipHeroAbility('p1', main.id, 'rally'), s.time);
+    expect(freed.error).toBeUndefined();
+    s = freed.state;
     for (const node of ['neural_lace', 'overclocked_helm']) {
       const r = order(s, unlockHeroSkill('p1', main.id, node), s.time);
       expect(r.error).toBeUndefined();
@@ -128,6 +133,11 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
 
     unlock('neural_lace');
     unlock('overclocked_helm'); // сам коридор — тоже узел дерева
+    const freed = order(s, unequipHeroAbility('p1', main.id, 'rally'), s.time);
+    expect(freed.error).toBeUndefined();
+    const fitted = order(freed.state, equipHeroAbility('p1', main.id, 'corridor'), s.time);
+    expect(fitted.error).toBeUndefined();
+    s = fitted.state;
     expect(tierOfCast(s)).toBe(1); // одноразовый личный коридор
 
     unlock('corridor_sustained');

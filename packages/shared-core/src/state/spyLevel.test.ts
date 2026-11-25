@@ -1,25 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { SPY_LEVEL_THRESHOLDS, spyLevel, spyLevelBonus, splitGuardXp } from './spyLevel';
+import {
+  SPY_RANK_THRESHOLDS,
+  spyLineOf,
+  spyLineXp,
+  spyOpRank,
+  spyRank,
+  spyRankFee,
+  spyRankSum,
+  spyRankTime,
+  splitGuardXp,
+} from './spyLevel';
 
-describe('spyLevel', () => {
-  it('needs new points per level: totals 1 / 3 / 7', () => {
-    expect(SPY_LEVEL_THRESHOLDS).toEqual([1, 3, 7]);
-    expect([0, 0.75, 1, 2.75, 3, 6.75, 7, 50].map(spyLevel)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+describe('spyRank (SPM-2)', () => {
+  it('five ranks at 1 / 3 / 6 / 10 / 15 points of a line', () => {
+    expect(SPY_RANK_THRESHOLDS).toEqual([1, 3, 6, 10, 15]);
+    expect([0, 0.99, 1, 2.9, 3, 6, 9.99, 10, 15, 99].map(spyRank)).toEqual([0, 0, 1, 1, 2, 3, 3, 4, 5, 5]);
   });
 
   it('reads broken input as a recruit', () => {
-    expect(spyLevel(undefined)).toBe(0);
-    expect(spyLevel(Number.NaN)).toBe(0);
-    expect(spyLevel(-1)).toBe(0);
+    expect(spyRank(undefined)).toBe(0);
+    expect(spyRank(Number.NaN)).toBe(0);
+    expect(spyRank(-1)).toBe(0);
   });
 });
 
-describe('spyLevelBonus', () => {
-  it('grows by level and stops at 3', () => {
-    expect(spyLevelBonus('chance', 0)).toBe(0);
-    expect(spyLevelBonus('chance', 3)).toBeCloseTo(0.15);
-    expect(spyLevelBonus('speed', 2)).toBeCloseTo(0.2);
-    expect(spyLevelBonus('quality', 9)).toBeCloseTo(0.3);
+describe('spy lines', () => {
+  it('every operation trains its line, a move trains none', () => {
+    expect(['recon', 'sabotage', 'delay', 'disrupt', 'theft', 'research', 'counter', 'relocate'].map(spyLineOf)).toEqual([
+      'recon',
+      'sabotage',
+      'sabotage',
+      'sabotage',
+      'theft',
+      'theft',
+      'counter',
+      null,
+    ]);
+  });
+
+  it('a save before SPM-2 keeps its one pool in the line of the operation, else in Разведка', () => {
+    expect(spyLineXp({ xp: 4, op: 'delay' })).toEqual({ recon: 0, sabotage: 4, theft: 0, counter: 0 });
+    expect(spyLineXp({ xp: 4 })).toEqual({ recon: 4, sabotage: 0, theft: 0, counter: 0 });
+    expect(spyLineXp({ xp: 4, lines: { theft: 1 } })).toEqual({ recon: 0, sabotage: 0, theft: 1, counter: 0 });
+    expect(spyLineXp({ lines: { theft: Number.NaN, counter: -2, recon: 3 } })).toEqual({
+      recon: 3,
+      sabotage: 0,
+      theft: 0,
+      counter: 0,
+    });
+  });
+
+  it('the portrait shows the sum of ranks; a deed takes the rank of its line', () => {
+    const spy = { lines: { recon: 15, theft: 6, counter: 1 } };
+    expect(spyRankSum(spy)).toBe(9);
+    expect(spyOpRank(spy, 'research')).toBe(3);
+    expect(spyOpRank(spy, 'sabotage')).toBe(0);
+    expect(spyOpRank(spy, 'relocate')).toBe(0);
+  });
+});
+
+describe('rank steps', () => {
+  it('+15% to the price a rank, every part in whole units', () => {
+    expect(spyRankFee({ credits: 300 }, 5)).toEqual({ credits: 525 });
+    expect(spyRankFee({ credits: 3000, microelectronics: 40 }, 1)).toEqual({ credits: 3450, microelectronics: 46 });
+    expect(spyRankFee({ credits: 3000 }, 0)).toEqual({ credits: 3000 });
+    expect(spyRankFee({ credits: 3000 }, 9)).toEqual({ credits: 5250 });
+  });
+
+  it('−4% of the time a rank: 0.8 of it at rank 5', () => {
+    expect(spyRankTime(0)).toBe(1);
+    expect(spyRankTime(5)).toBeCloseTo(0.8);
+    expect(spyRankTime(Number.NaN)).toBe(1);
   });
 });
 

@@ -2,7 +2,7 @@ import type { MatchPricing } from './pricing';
 export type { MatchPricing } from './pricing';
 import type { UnitStack } from './unitStack';
 export type { UnitStack } from './unitStack';
-import type { MatchState } from './matchState';
+import { BASE_SPY_AGENTS, type MatchState } from './matchState';
 export type { MatchState } from './matchState';
 import type { PlayerArsenal } from './arsenal';
 export type { PlayerArsenal } from './arsenal';
@@ -12,6 +12,7 @@ import type { Coalition, CoalitionClock } from './coalition';
 import type { SightRules } from './sensorView';
 import type { SeenSortie } from './aircraftSight';
 import type { Spy, SpyOffer } from './spy';
+import type { PlayerFaction } from './sessionFactions';
 export type { SightRules } from './sensorView';
 
 /**
@@ -100,10 +101,9 @@ export interface PausedConstructionSite {
   remainingCost: ResourceBag;
 }
 
-export interface Player {
+export interface Player extends PlayerFaction {
   id: PlayerId;
   name: string;
-  faction: string;
   status: 'active' | 'defeated';
   /** True for an AI-driven seat (bot). Absent = human. Game rules may key off it —
    *  e.g. diplomacy: a coalition (alliance) is between humans only, bots are not
@@ -179,6 +179,8 @@ export interface Player {
    *  `MAX_STEWARD_HOLD_POINTS`). Owner-private — a rival reading your anchors is
    *  targeting intel. Absent = no points. */
   stewardHoldPoints?: PlanetId[];
+  /** Учёт ускорения очередей за время (TEC-3, `util/speedup.ts`); владельцу, чужим не виден. */
+  speedup?: import('../util/speedup').SpeedupState;
   /** Arsenal snapshot (ARS-3): the catalog ids this seat OWNS and may build with —
    *  taken from the account's `ArsenalStore` when the session is assembled (AvA:
    *  at roster lock, GDD §2 «консервация»). While present, `unit.build` requires
@@ -187,8 +189,8 @@ export interface Player {
    *  Owner-private like the treasury (stripped from other players' views). LARS-1
    *  will complement this with the live server-side ownership read (LARS-0.2). */
   arsenal?: PlayerArsenal;
+  heroSkillPresets?: import('../util/heroSkillPreset').HeroSkillPresets;
 }
-
 
 /** A live Steward delegation on a player (see `Player.steward`). */
 export interface StewardState {
@@ -291,7 +293,7 @@ export interface ScoutedWorld {
   at: number;
 }
 
-export type { Spy, SpyOffer, SpyOp, SpyState } from './spy';
+export type { Spy, SpyLine, SpyOffer, SpyOp, SpyState, SpyWayPoint } from './spy';
 
 export type MatchStatus = 'ongoing' | 'ended';
 export type MatchEndReason =
@@ -785,6 +787,9 @@ export interface Fleet {
   /** World-time (ms) this fleet last took damage. Gates shield regen: shields stay
    *  down for a delay after the last hit (shields-roadmap SH-1.1). Absent = never hit. */
   lastDamagedAt?: number;
+  /** ЗАРЯД (MSB-10): урон залпа без живой цели, ДО хука, до `until` (5 игровых минут);
+   *  разряжается в первом бою (`util/battleExchanges.ts`). Чужим не виден. Absent = нет. */
+  overcharge?: { damage: number; until: number };
   /** World-time (ms) until which this fleet's travel speed is boosted after a
    *  `fleet.retreat` — the disengaging fleet flees faster while `now < it`. Absent =
    *  no boost. Read by the `fleet.speed` hook. */
@@ -1098,7 +1103,7 @@ export interface GameState {
    *  projection carries only their own grants — who spies on whom is never public. */
   intel?: Record<PlayerId, IntelGrant[]>;
   /** Each player's named spies (`espionageModule`, SPY-6/SPY-23). Created on the first
-   *  order; until then `spyRoster` reads the network as resting in the capital. PRIVATE like
+   *  recruitment or order; until then `spyRoster` uses the match starting count. PRIVATE like
    *  `intel`: a viewer's projection carries only their own network. */
   spies?: Record<PlayerId, Spy[]>;
   /** Turned enemy agents waiting for each player's answer (`SpyOffer`, owner's resolution
@@ -1441,7 +1446,7 @@ export interface Hero {
   /** Pending deployment; its destination and deadline survive save/restore. */
   /** Chosen reserve hull; absent keeps legacy archetype behavior. */
   flagship?: string;
-  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number };
+  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number; paid?: Record<string, number> }; // paid: hull price taken at start, refunded without a ship
   /** Rarity tier (e.g. `common` | `rare` | `legendary` | `main`) → `data.heroGrades`.
    *  Drives BOTH of the hero's budgets, and the core enforces them: how many abilities
    *  may be worn (`skillSlots`, HPR-1.2) and the bonus module bays on top of the hull
@@ -1802,7 +1807,7 @@ export function createInitialState(params: {
     version: params.version,
     time: params.time ?? 0,
     startedAt: params.time ?? 0,
-    match: { status: 'ongoing', winner: null, scores: {} },
+    match: { status: 'ongoing', winner: null, scores: {}, startingSpies: BASE_SPY_AGENTS },
     rng: seedRng(params.seed),
     players: {},
     planets: {},

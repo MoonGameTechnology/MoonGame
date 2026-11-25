@@ -54,6 +54,12 @@ export interface SpotlightStep {
   selector?: () => string | null;
   /** Bring the target back into view without issuing a game order. */
   reveal?: () => void;
+  /** Bring the target into view on its own as the step starts, before it is looked for: a
+   *  map point the player is not looking at yet (a star to read about) is shown, not hunted
+   *  for. Camera only, never an order. */
+  focus?: () => void;
+  /** Live values of the copy's `{name}` slots (a duration taken from the game data). */
+  vars?: () => Record<string, string | number>;
   /** Keep the instruction visible inside the build dossier. */
   inDialog?: boolean;
   /** Allow hiding the hint while keeping progress tracking active. */
@@ -248,6 +254,7 @@ export class SpotlightTour {
     if (i > this.reached) this.reached = i;
     const step = this.current;
     try { this.observer?.enter(step, i); } catch { /* Observation never blocks the guide. */ }
+    step.focus?.();
     // A step whose selector isn't in the DOM right now can't be highlighted. For a
     // `tap` step there's nothing to wait for BUT the (missing) target, so `optional`
     // slides past it and a required one safe-stops (never a hole over nothing, never

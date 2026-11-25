@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Fastify, { type FastifyRequest } from 'fastify';
+import { loadShippedData } from './scenario';
+import { MemoryProfileStore } from './profileStore';
 import { registerArsenalApi } from './arsenalApi';
 import { MemoryArsenalStore } from './store';
 import type { Identity } from './matchApi';
@@ -56,4 +58,21 @@ describe('arsenal HTTP API', () => {
     expect(body.items.map((i) => i.itemId)).toEqual(['starter:acc-alice:hull:cruiser']);
     await app.close();
   });
+});
+
+it('keeps each loadout with its account and rejects fixed, duplicate or over-budget skills', async () => {
+  const app = Fastify();
+  registerArsenalApi(app, {
+    store: new MemoryArsenalStore(), identify: identifyByHeader,
+    presets: { store: new MemoryProfileStore(), data: loadShippedData() },
+  });
+  const url = '/arsenal/hero-skills/commander';
+  for (const payload of [['rally_beacon'], ['scan', 'scan'], ['rally', 'scan', 'bulwark', null], ['corridor']]) {
+    expect((await app.inject({ method: 'POST', url, headers: as('alice'), payload })).statusCode).toBe(400);
+  }
+  expect((await app.inject({ method: 'POST', url, headers: as('alice'), payload: [null, 'scan'] })).statusCode).toBe(200);
+  expect((await app.inject({ url: '/arsenal/hero-skills', headers: as('alice') })).json()).toEqual({ commander: [null, 'scan'] });
+  expect((await app.inject({ url: '/arsenal/hero-skills', headers: as('bob') })).json()).toEqual({});
+  expect((await app.inject({ url: '/arsenal/hero-skills' })).statusCode).toBe(401);
+  await app.close();
 });

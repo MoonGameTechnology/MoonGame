@@ -39,7 +39,7 @@ export const STAR_SIZE = {
 };
 
 /** Kind → the terrain that kind of province stands on in a star's ring. */
-const TERRAIN_OF = {
+export const TERRAIN_OF = {
   solar_flare: 'solar_flare_zone',
   asteroid: 'asteroid_field',
   dead_world: 'depleted_system',
@@ -63,7 +63,7 @@ export const STAR_RING = {
 /** Plain kinds a star may re-kind. Graveyards and debris fields are one of a kind on the
  *  big maps, and a dense cluster is an area's prize: none of them moves. */
 const PLAIN = new Set(['asteroid', 'nebula', 'dead_world', 'ion_storm', 'dense_nebula', 'solar_flare']);
-const STORY = ['recruitHero', 'rendezvous', 'vault', 'captive', 'transit'];
+export const STORY = ['recruitHero', 'rendezvous', 'vault', 'captive', 'transit'];
 
 const isSeat = (map, sector) =>
   sector.owner !== null && sector.owner !== undefined && (map.slots?.[sector.owner] || map.players?.[sector.owner]);
@@ -165,7 +165,103 @@ export function layStars(map, placements, neighbours, { ring: withRing = true } 
   return map;
 }
 
+/**
+ * Once a star stands inside its impassable ring (`celestial-rings.mjs`), its first ring of
+ * places is what borders that ring from outside, and the push brought new provinces there. A
+ * neutral world among them takes the class's world, as the star's own neighbours did in
+ * `layStars`: a seat's side, an inhabitant, a prize or a story keeps its province, and the
+ * map's last world of a type keeps its type. Plain kinds stay as they are: a kind sets a
+ * province's lane budget, and the ring was laid on the lanes as they stood.
+ */
+export function markRingWorlds(map, stars, near) {
+  const types = new Map();
+  for (const s of Object.values(map.sectors))
+    if (s.planetType !== undefined) types.set(s.planetType, (types.get(s.planetType) ?? 0) + 1);
+  const seatSide = new Set();
+  for (const [id, s] of Object.entries(map.sectors))
+    if (isSeat(map, s)) for (const n of [id, ...(near.get(id) ?? [])]) seatSide.add(n);
+  for (const id of [...stars].sort()) {
+    const { world } = STAR_RING[map.sectors[id].terrain];
+    if (!world) continue;
+    const ring = new Set(near.get(id) ?? []);
+    const first = [...new Set([...ring].flatMap((r) => near.get(r) ?? []))].filter((n) => n !== id && !ring.has(n));
+    for (const n of first.sort()) {
+      const s = map.sectors[n];
+      if (s.kind !== 'planet' || s.planetType === world || seatSide.has(n) || (s.owner ?? null)) continue;
+      if (STORY.some((k) => s[k] !== undefined) || (s.buildings ?? []).length || (s.garrison ?? []).length) continue;
+      if (s.planetType !== undefined) {
+        if ((types.get(s.planetType) ?? 0) <= 1) continue;
+        types.set(s.planetType, types.get(s.planetType) - 1);
+      }
+      s.planetType = world;
+      types.set(world, (types.get(world) ?? 0) + 1);
+    }
+  }
+  return map;
+}
+
 function angle(c, s) {
   const a = Math.atan2(s.position.y - c.position.y, s.position.x - c.position.x);
   return a < 0 ? a + 2 * Math.PI : a;
+}
+
+/**
+ * Sets a new star behind each side of a map (owner 2026-11-19: «Добавь сзади столиц по
+ * звездам», «Пусть разные типы звёзд будут с разных сторон»; then the 2 на 2 and the FFA maps
+ * the same way). A side is one capital or a team's capitals; its star stands `steps` map steps
+ * past the side's middle, on the line from the middle of all the sides, away from the rest. On
+ * a map of two sides each star stands where the other does with the map turned half round, so
+ * both sides keep the same space round them; only the class differs. `placements` is
+ * `[[capitalId | capitalIds, starId, class, nudge?], …]`; `nudge` (`[dx, dy]`) moves a star a
+ * little off that place, as the generators nudge a province's twin, where the sides' start
+ * districts would otherwise come out copies of each other. Each star joins the area of its
+ * side's first capital. Its ring (`celestial-rings.mjs`) is laid after, and may step it a
+ * little further out. Returns the middle of the sides (what the far sides of the systems turn
+ * round).
+ */
+export function setStarsBehind(map, placements, step, steps) {
+  const mean = (ps) => ({
+    x: ps.reduce((t, p) => t + p.x, 0) / ps.length,
+    y: ps.reduce((t, p) => t + p.y, 0) / ps.length,
+  });
+  const sides = placements.map(([capitals]) => mean([capitals].flat().map((id) => map.sectors[id].position)));
+  const mid = mean(sides);
+  placements.forEach(([capitals, id, cls, [dx, dy] = [0, 0]], i) => {
+    if (map.sectors[id]) throw new Error(`${map.id}: ${id} already stands`);
+    if (!STAR_RING[cls]) throw new Error(`${map.id}: unknown star class ${cls}`);
+    const side = sides[i];
+    const len = Math.hypot(side.x - mid.x, side.y - mid.y);
+    const position = {
+      x: Math.round(side.x + ((side.x - mid.x) / len) * steps * step) + dx,
+      y: Math.round(side.y + ((side.y - mid.y) / len) * steps * step) + dy,
+    };
+    map.sectors[id] = { position, kind: 'star', terrain: cls, buildings: [], garrison: [] };
+    const region = (map.regions ?? []).find((r) => r.sectors.includes([capitals].flat()[0]));
+    if (region) region.sectors.push(id);
+  });
+  return mid;
+}
+
+/**
+ * Sets the provinces on the far side of each star (owner 2026-11-19: provinces round each
+ * star, as on the duel): the ring then stands among provinces, not at the edge of the map, and
+ * a road runs behind the star. `rim` is `{ starId: [[x, y, kind, terrain], …] }`, the ids
+ * `${starId}_rim_${n}`; `turn` (`{ starId: otherStarId }`) gives a star the far side of another
+ * turned half round `mid`, so the two sides of a mirror map keep the same space. Each province
+ * joins its star's area.
+ */
+export function setRimBehind(map, rim, mid, turn = {}) {
+  const sides = Object.entries(rim);
+  for (const [star, from] of Object.entries(turn))
+    sides.push([star, rim[from].map(([x, y, ...k]) => [Math.round(2 * mid.x - x), Math.round(2 * mid.y - y), ...k])]);
+  for (const [star, places] of sides) {
+    const region = (map.regions ?? []).find((r) => r.sectors.includes(star));
+    places.forEach(([x, y, kind, terrain], i) => {
+      const id = `${star}_rim_${i + 1}`;
+      if (map.sectors[id]) throw new Error(`${map.id}: ${id} already stands`);
+      map.sectors[id] = { position: { x, y }, kind, terrain };
+      if (region) region.sectors.push(id);
+    });
+  }
+  return map;
 }

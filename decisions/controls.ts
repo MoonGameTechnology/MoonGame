@@ -73,6 +73,14 @@ export const CONTROLS: readonly ControlRow[] = [
   },
   { id: 'key-help', device: 'pc', keys: 'controls.key-help.keys', does: 'controls.key-help.does' },
   {
+    id: 'key-aviation',
+    device: 'pc',
+    keys: 'controls.key-aviation.keys',
+    does: 'controls.key-aviation.does',
+  },
+  { id: 'key-spies', device: 'pc', keys: 'controls.key-spies.keys', does: 'controls.key-spies.does' },
+  { id: 'key-pinned', device: 'pc', keys: 'controls.key-pinned.keys', does: 'controls.key-pinned.does' },
+  {
     id: 'quick-build',
     device: 'pc',
     keys: 'controls.quick-build.keys',

@@ -1,12 +1,14 @@
 /** Presentation adapter for the existing HUD. Commands and windows keep their hosts. */
+import { initGameSelect } from './gameSelect';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import { holoIcon, skinIcon, type HoloIcon } from './holographicIcons';
 import { motionOn, glowOn, uiScalePct } from './graphicsPrefs';
-import { supportsHolography, selectionWindowPosition, selectionThread, type HoloPoint } from './holographicLayout';
+import { supportsHolography, selectionGap, selectionWindowPosition, selectionThread, windowInsets, type HoloPoint, type WindowInsets } from './holographicLayout';
 import { initFloatingWindows } from './floatingWindows';
 import { narrowLayouts, pcScale } from '../../decisions/pcScale';
 import { fitColumns, fitLayout, type FitLayout } from '../../decisions/selectionWindowFit';
+import { windowRevealPan } from '../../decisions/sheetReveal';
 
 /** Где CSS зумит интерфейс (PC-блок `prototype/styles/08-pc.css`): ПК с мышью от 900 px.
  *  Масштаб считается только там — иначе `--vph` поделили бы на зум, которого у слоёв нет. */
@@ -24,20 +26,27 @@ interface HolographicHost {
   /** Ширина, которую у правого края держит другая панель (список «◇ Авиация»): окно выбора
    *  открывается левее неё, и оба окна живут вместе. */
   rightInset?(): number;
+  /** Сдвинуть карту на (dx, dy) экранных px: окно открылось поверх своего объекта. */
+  reveal?(dx: number, dy: number): void;
+  /** Радиус в экранных px того, что рисуется вокруг выбранного (кольцо орбиты с флотами). */
+  selectionReach?(): number;
 }
 
 /** `aside` встаёт между приказами и «Подробнее»: окно флота консолью кладёт туда ⇅-меню
- *  десанта, и сетка окна ставит его поверх колонки «Десант». */
+ *  десанта, и сетка окна ставит его поверх колонки «Десант». `tools` — кнопки шапки перед
+ *  ✕ (📌 закрепа флота, `quickDock.ts`). */
 export function commandWindowHtml(
   commands: string,
   title: string,
   sub: string,
   details = true,
   aside = '',
+  tools = '',
 ): string {
   return (
     `<div class="holo-command-head"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div>` +
-    `<button type="button" data-holo-action="close" class="holo-command-close btn-x" aria-label="${esc(t('card.close'))}">×</button></div>` +
+    tools +
+    `<button type="button" data-holo-action="close" class="holo-command-close btn-x" aria-label="${esc(t('card.close'))}">✕</button></div>` +
     `<div class="holo-command-body">${commands}</div>` +
     aside +
     (details
@@ -47,6 +56,8 @@ export function commandWindowHtml(
 }
 
 export function initHolographicUi(host: HolographicHost) {
+  // Выпадающие списки — игровые, а не окно системы (заказ владельца 2026-11-19).
+  initGameSelect();
   const navigation = document.querySelector<HTMLElement>('.holo-nav');
   const back = document.getElementById('holo-back');
   if (back) back.innerHTML = holoIcon('caret-left');
@@ -91,6 +102,7 @@ export function initHolographicUi(host: HolographicHost) {
   let height = 720;
   let scale = 1;
   let selected = '';
+  let revealPending = false;
   /** Раскладка окна выбора в прошлом кадре: сменилась — окно возвращают в экран. */
   let selectionLayout = '';
   let productionLayout = '';
@@ -132,6 +144,11 @@ export function initHolographicUi(host: HolographicHost) {
   /** Where the HUD chrome ends: the resource bar, the tab row and the objectives/wave
    *  line on the right. Windows must not open or be dragged above it. */
   let chromeBottom = 12;
+  /** Поля, на которые окно не встаёт (`WindowInsets`): колонка инструментов слева, ряд
+   *  закреплённых флотов справа, полоса скорости и памятка клавиш снизу. */
+  let insets: WindowInsets = windowInsets();
+  /** Что из нижних и боковых полос видно сейчас (`layoutWindows`). */
+  let chromeBars = '';
   const measureChrome = (): void => {
     const nav = navigation?.getBoundingClientRect();
     if (nav && nav.width > 0)
@@ -142,7 +159,33 @@ export function initHolographicUi(host: HolographicHost) {
       if (r && r.width > 0 && r.height > 0) bottom = Math.max(bottom, Math.ceil(r.bottom + 10));
     }
     chromeBottom = bottom;
-    windows.setTopInset(enabled && inGame ? chromeBottom : 12);
+    const live = enabled && inGame;
+    const box = (id: string): DOMRect | null => {
+      const r = document.getElementById(id)?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 ? r : null;
+    };
+    // Колонка под курсором раскрывает подписи и становится шире: тогда поле слева прежнее.
+    const tools = document.getElementById('railtools');
+    const opened = typeof tools?.matches === 'function' && tools.matches(':hover, :focus-within');
+    const rail = opened ? null : box('railtools');
+    const dock = box('qdock');
+    // Вводная «впервые» (`#intro`) встаёт у низа поля над полосой скорости: окно над ней,
+    // а не под ней — иначе она закрывала низ окна (дерево технологий, производство).
+    const introRoot = document.getElementById('intro');
+    const intro = introRoot?.classList.contains('show')
+      ? introRoot.querySelector?.('.inbox')?.getBoundingClientRect()
+      : undefined;
+    const low = [box('speedbar'), box('key-memo'), intro && intro.height > 0 ? intro : null]
+      .flatMap((r) => (r ? [r.top] : []));
+    insets = live
+      ? {
+          top: chromeBottom,
+          left: rail ? Math.ceil(rail.right + 10) : insets.left,
+          right: dock ? Math.ceil(width - dock.left + 10) : 12,
+          bottom: low.length ? Math.ceil(height - Math.min(...low) + 10) : 12,
+        }
+      : windowInsets();
+    windows.setInsets(insets);
   };
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(measureChrome).observe(host.top);
@@ -202,6 +245,17 @@ export function initHolographicUi(host: HolographicHost) {
       measureChrome();
     },
     layoutWindows(): void {
+      // Памятка клавиш, вводная и ряд флотов появляются и пропадают сами: поля окон меряются
+      // заново, когда сменилось, что из них видно (без замера каждый кадр).
+      const bars = [
+        document.getElementById('key-memo')?.hidden,
+        document.getElementById('intro')?.classList.contains('show'),
+        document.getElementById('qdock')?.childElementCount,
+      ].join();
+      if (bars !== chromeBars) {
+        chromeBars = bars;
+        measureChrome();
+      }
       if (enabled) {
         const info = host.side.style.display !== 'none';
         const commands = host.commands.classList.contains('show');
@@ -251,7 +305,8 @@ export function initHolographicUi(host: HolographicHost) {
             measureChrome();
             windows.openAt('holo-selection-window', selectionWindowPosition(anchor,
               { width: box.width, height: box.height },
-              { width: width - (host.rightInset?.() ?? 0), height }, chromeBottom));
+              { width: width - (host.rightInset?.() ?? 0), height }, insets, host.selectionReach?.() ?? 0));
+            revealPending = true;
           }
           selected = key;
         }
@@ -267,7 +322,17 @@ export function initHolographicUi(host: HolographicHost) {
       // Window coordinates only respond to the user's drag/keys and viewport resize.
       windows.sync(enabled, width, height, scale);
       const box = enabled && inGame ? windows.bounds('holo-selection-window') : null;
-      const anchor = box ? host.selectionAnchor() : null;
+      let anchor = box ? host.selectionAnchor() : null;
+      // Окно открылось поверх своего объекта: карта один раз подвигается, окно стоит.
+      if (revealPending && box && anchor) {
+        const room = { width: width - (host.rightInset?.() ?? 0), height };
+        const pan = windowRevealPan(anchor, box, room, chromeBottom, selectionGap(host.selectionReach?.() ?? 0));
+        if (pan && host.reveal) {
+          host.reveal(pan.dx, pan.dy);
+          anchor = host.selectionAnchor();
+        }
+      }
+      revealPending = false;
       const line = box && anchor && anchor.x >= 0 && anchor.y >= 0 && anchor.x <= width && anchor.y <= height
         ? selectionThread(anchor, box) : null;
       thread.style.display = line ? 'block' : 'none';

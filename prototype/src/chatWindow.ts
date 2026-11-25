@@ -153,11 +153,33 @@ export function clampGeom(geom: ChatGeom, vw: number, vh: number): ChatGeom {
   };
 }
 
-/** Геометрия окна при первом открытии: паркуемся в левый нижний угол. */
-export function initialGeom(vw: number, vh: number): ChatGeom {
+/** Геометрия окна при первом открытии: паркуемся в левый нижний угол. `left` и `bottom` —
+ *  что у этого угла уже занято на ПК (колонка инструментов, памятка клавиш): окно встаёт
+ *  рядом, а не на них (аудит ПК 2026-11-24). */
+export function initialGeom(vw: number, vh: number, { left, bottom } = { left: 12, bottom: 12 }): ChatGeom {
   const w = Math.min(DEFAULT_CHAT_GEOM.w, Math.max(CHAT_MIN_W, Math.floor(vw / 2)));
   const h = Math.min(DEFAULT_CHAT_GEOM.h, Math.max(CHAT_MIN_H, Math.floor(vh / 2)));
-  return { w, h, x: 12, y: Math.max(CHAT_TOP_Y, vh - h - 12) };
+  return { w, h, x: Math.min(left, Math.max(0, vw - w)), y: Math.max(CHAT_TOP_Y, vh - h - bottom) };
+}
+
+/** Что занято у левого нижнего угла на ПК: правый край колонки инструментов (свёрнутой —
+ *  под курсором она раскрыта подписями) и верх памятки клавиш. На телефоне — ничего. */
+function parkingInsets(): { left: number; bottom: number } {
+  if (typeof document === 'undefined' || !document.body.classList.contains('holo-ui')) return { left: 12, bottom: 12 };
+  const tools = document.getElementById('railtools');
+  const rail = tools?.getBoundingClientRect();
+  // Первая видимая кнопка колонки (скрытые — нулевой высоты): по ней ширина свёрнутой колонки.
+  const button = Array.from(tools?.querySelectorAll?.('button') ?? [])
+    .map((b) => b.getBoundingClientRect())
+    .find((r) => r.height > 0);
+  const left = !rail || rail.width <= 0
+    ? 12
+    : typeof tools?.matches === 'function' && tools.matches(':hover, :focus-within') && button
+      ? Math.ceil(rail.left + button.height + 20)
+      : Math.ceil(rail.right + 10);
+  const memo = document.getElementById('key-memo')?.getBoundingClientRect();
+  const bottom = memo && memo.height > 0 ? Math.ceil(window.innerHeight - memo.top + 10) : 12;
+  return { left, bottom };
 }
 
 /** Разобранный кэш настроек. `placed` = в кэше была геометрия, значит первое
@@ -599,7 +621,7 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
     min = false;
     const { w: vw, h: vh } = vp();
     if (!placed) {
-      geom = initialGeom(vw, vh);
+      geom = initialGeom(vw, vh, parkingInsets());
       placed = true;
       save();
     }

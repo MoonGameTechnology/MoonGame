@@ -1,3 +1,4 @@
+import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
 import { roomConfiguration } from './rulesets/roomConfig';
 import type { MatchRulesetBinding } from './rulesets/types';
@@ -232,12 +233,16 @@ export class MatchRoom {
   private readonly snapshotBytes = new WeakMap<RoomPeer, number>();
   private readonly securityAudit?: SecurityAudit;
   private readonly observe?: (event: RoomObservation) => void;
-  /** Ally pings and session chat (ephemeral relays, never part of the core). */
+  /** Ally pings and match chat live outside the simulation. */
   private readonly social: RoomSocial;
   private readonly record?: (step: { at: number; action?: Action }) => void;
   /** Durable write for strict commit-before-broadcast (see options.persist). */
   private readonly persist?: (snapshot: MatchSnapshot, receipt: StoredReceipt) => Promise<void>;
   /** Server-side participation evidence, never part of the deterministic state or wire view. */
+  private readonly factions: SessionFactions;
+  get sessionFactionsSnapshot(): MatchSnapshot['sessionFactions'] {
+    return this.factions.snapshot();
+  }
   private economyActivity: Record<string, string[]>;
   private matchRewardProgress: MatchRewardProgress | undefined;
   private readonly careerTracking: boolean;
@@ -332,6 +337,7 @@ export class MatchRoom {
     };
     this.kernel = options.kernel;
     this.data = options.data;
+    this.factions = new SessionFactions(options.initialSessionFactions);
     this.economyActivity = structuredClone(options.initialEconomyActivity ?? {});
     this.matchRewardProgress = structuredClone(options.initialMatchRewardProgress ??
       (options.matchRewardPolicy && options.initialSeq === undefined && options.initialState.match.status !== 'ended'
@@ -457,6 +463,7 @@ export class MatchRoom {
         id: this.id,
         now: () => this.now(),
         clock: () => this.clock(),
+        account: id => this.playerAccountId.get(id) ?? (this.careerHumans[id]?.claimedAt === (this.stateValue.players[id]?.claimedAt ?? null) ? this.careerHumans[id]?.accountId : undefined),
         hasPlayer: (playerId) => this.hasPlayer(playerId),
         areAllied: (a, b) => this.areAllied(a, b),
         peers: this.peers,
@@ -648,6 +655,12 @@ export class MatchRoom {
     return this.kernel.canApplyAll(state, actions, this.context(now));
   }
 
+  /** TEC-3.1: the reducer's context at the live world clock — a host prices an order paid
+   *  in ◆ with the same data, scale and clock the reducer will check that price against. */
+  liveContext(): Context {
+    return this.context(this.clock());
+  }
+
   get sequence(): number {
     return this.seq;
   }
@@ -778,8 +791,8 @@ export class MatchRoom {
     const view = this.viewFor(playerId);
     this.lastVisible.set(playerId, view.base);
     this.send(peer, {
-      type: 'welcome',
-      ...(this.rulesCatalog ? { ruleset: this.rulesCatalog } : {}),
+      type: 'welcome', chatHistory: true,
+      ...(this.rulesCatalog ? { ruleset: { ...this.rulesCatalog, clockScale: this.clockAnchored ? this.clockScale : 1 } } : {}),
       matchId: this.id,
       playerId,
       seq: this.wireSeqOf(playerId),
@@ -813,19 +826,8 @@ export class MatchRoom {
   /** What `playerId` may see right now: a clean visible `GameState` baseline
    *  (fog applied, internal memory stripped), the fog extras for the wire, and
    *  the identify set behind them (one coverage pass serves view + event fog). */
-  private viewFor(
-    playerId: PlayerId,
-    state: GameState = this.stateValue,
-  ): {
-    base: GameState;
-    signatures: SignatureContact[];
-    remembered: string[];
-    identified: Set<string>;
-  } {
-    const { view, identified } = this.projection.visibleView(state, playerId, this.data);
-    const { signatures, remembered, ...core } = view;
-    const base = this.hostFog ? this.hostFog(core as GameState, playerId) : (core as GameState);
-    return { base, signatures, remembered, identified };
+  private viewFor(playerId: PlayerId, state = this.stateValue) {
+    return this.factions.project(state, playerId, this.data, this.projection, this.hostFog, state === this.stateValue);
   }
 
   removePeer(playerId: PlayerId, peer: RoomPeer): void {
@@ -878,7 +880,7 @@ export class MatchRoom {
     this.admissionVersion += 1;
     // A released empire may be inherited by another account; private talk may not.
     // Ordinary disconnect/logout keeps the seat and does not take this path.
-    this.social.forgetDirectMessages(playerId);
+    if (code === 'E_KICKED') this.social.forgetDirectMessages(playerId);
     this.playerAccountId.delete(playerId);
     const playerPeers = this.peers.get(playerId);
     if (!playerPeers) return 0;
@@ -979,8 +981,9 @@ export class MatchRoom {
       await this.social.handlePingClear(playerId, peer, message.pingId);
       return;
     }
+    if (message.type === 'chat.history') return this.social.sendVisibleChat(playerId, peer, message);
     if (message.type === 'chat.send') {
-      this.social.handleChatSend(playerId, peer, message);
+      await this.social.handleChatSend(playerId, peer, message);
       return;
     }
     if (message.type === 'desync') {
@@ -1514,6 +1517,7 @@ export class MatchRoom {
    * taking its final snapshot. Internal batches may enqueue their next action only
    * after the previous commit, so the mailbox alone is not the whole drain. */
   async drain(): Promise<void> {
+    await this.social.drain();
     // An unexpected batch rejection is logged by detach; it must not skip saving
     // unrelated accepted actions or the world's final snapshot.
     await this.serverOrdersWork.catch(() => {});
@@ -1842,6 +1846,7 @@ export class MatchRoom {
       ...(this.careerTracking
         ? { career: foldCareerEvents(this.career, events, this.stateValue, this.careerHumans) }
         : {}),
+      sessionFactions: this.sessionFactionsSnapshot,
       matchRewardProgress: foldMatchRewardProgress(this.matchRewardProgress, this.stateValue, state,
         events, this.careerHumans, this.data, order),
       economyActivity: captureMetaEconomyActivity(
@@ -2225,8 +2230,8 @@ export class MatchRoom {
     this.send(peer, message);
   }
 
-  /** Host-only DM through the session chat (`RoomSocial.sendServerChat`). */
-  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean {
+  reportEvidence(...args: Parameters<RoomSocial['reportEvidence']>) { return this.social.reportEvidence(...args); }
+  sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean | Promise<boolean> {
     return this.social.sendServerChat(from, to, rawText);
   }
 

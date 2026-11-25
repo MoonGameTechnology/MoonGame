@@ -1,4 +1,4 @@
-import type { Action, GameState } from '@void/shared-core';
+import type { Action, GameState, HeroSkillPresets } from '@void/shared-core';
 
 /**
  * Что вход делает с МЕСТОМ и ДОМОМ игрока (ENTRY-1).
@@ -154,6 +154,7 @@ export async function admitSeat(args: {
   release: () => Promise<unknown>;
   room: ClaimRoom | null | undefined;
   scientists?: readonly string[] | undefined;
+  heroPresets?: () => Promise<HeroSkillPresets>;
 }): Promise<SeatAdmission> {
   const refuse = async (
     error: 'E_MATCH_FULL' | 'E_UNKNOWN_FACTION' | 'E_CLAIM_REFUSED',
@@ -165,11 +166,16 @@ export async function admitSeat(args: {
   const { claim, room } = args;
   if (!claim.ok) return refuse(claim.code);
   if (!claim.claim || !room) return { ok: true, playerId: claim.playerId };
+  let heroPresets: HeroSkillPresets | undefined;
+  if (args.heroPresets) {
+    try { heroPresets = await args.heroPresets(); }
+    catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
+  }
   const action = seatClaimAction(
     args.matchId,
     claim.playerId,
     room.state.time,
-    { ...claim.claim, ...(args.scientists !== undefined ? { scientists: args.scientists } : {}) },
+    { ...claim.claim, ...(heroPresets ? { heroPresets } : {}), ...(args.scientists !== undefined ? { scientists: args.scientists } : {}) },
     // Поколение кресла: без него заявка нового владельца дедуплится квитанцией
     // предыдущего и молча не применяется (см. `seatClaimAction`).
     room.state.players[claim.playerId]?.freedAt,
@@ -203,10 +209,11 @@ export function seatClaimAction(
   matchId: string,
   playerId: string,
   gameTime: number,
-  choice: { faction?: string; scientists?: readonly string[] },
+  choice: { faction?: string; scientists?: readonly string[]; heroPresets?: HeroSkillPresets },
   freedAt?: number,
 ): Action {
-  const payload: { faction?: string; scientists?: string[] } = {};
+  const payload: { faction?: string; scientists?: string[]; heroPresets?: HeroSkillPresets } = {};
+  if (choice.heroPresets) payload.heroPresets = choice.heroPresets;
   if (choice.faction !== undefined) payload.faction = choice.faction;
   if (choice.scientists !== undefined) payload.scientists = [...choice.scientists];
   return {

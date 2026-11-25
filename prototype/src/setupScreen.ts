@@ -16,6 +16,7 @@
  * живыми привязками ({@link setupEl}, {@link sciWin}): их прячут старт партии, реестр слоёв
  * Back и вход в сеть.
  */
+import { heroPresetKey, readHeroPresets } from './heroPresetClient';
 import { t, tData } from '../../localization/runtime';
 import {
   reconcileSelection,
@@ -65,6 +66,7 @@ export interface SetupScreenHost {
   seats: ReadonlyArray<{ id: string; name: string; faction: string; color: string }>;
   /** Позывной из поля входа — имя главного героя. */
   nick(): string;
+  serverBase?(): string | undefined;
   /** Идёт сетевая партия: её часы ведёт сервер. */
   net(): boolean;
   /** Остановить локальный мир под экраном. */
@@ -532,6 +534,7 @@ export function buildSetupConfig(): SetupConfig {
     mapId: setupMapId,
     seats,
     ...(setupScientists.length ? { scientists: [...setupScientists] } : {}),
+    heroSkillPresets: readHeroPresets(heroPresetKey(game.serverBase?.(), game.nick())),
     heroes: setupHeroes.map((h) => ({
       name: heroName(h),
       grade: h.grade,

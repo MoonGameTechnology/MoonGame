@@ -10,7 +10,7 @@ describe('spyPortraitSvg', () => {
     expect(spyFaceIndex(0)).toBe(0);
     expect(spyFaceIndex(10)).toBe(0);
     expect(spyFaceIndex(13)).toBe(3);
-    expect(spyPortraitSvg(3, 0)).toContain(SPY_FACES[3]!());
+    expect(spyPortraitSvg(3)).toContain(SPY_FACES[3]!());
   });
 
   it('gives live spies different faces: a clash takes the next free one', () => {
@@ -20,17 +20,13 @@ describe('spyPortraitSvg', () => {
     expect(spyFaceIndexes([])).toEqual([]);
   });
 
-  it('keeps the same face for the same callsign and adds a check per level, capped at 3', () => {
-    const count = (html: string) => (html.match(/<circle[^>]*stroke="#5fe39a"/g) ?? []).length;
-    expect(count(spyPortraitSvg(1, 0))).toBe(0);
-    expect(count(spyPortraitSvg(1, 2))).toBe(2);
-    expect(count(spyPortraitSvg(1, 9))).toBe(3);
-    const face = spyPortraitSvg(1, 0).replace(/<circle[^>]*stroke="#5fe39a"[^>]*\/>|<path d="M[\d. -]+l[^"]+" fill="none" stroke="#5fe39a"[^>]*\/>/g, '');
-    expect(spyPortraitSvg(1, 3)).toContain(face.slice(0, face.length - 6));
+  it('draws the face alone: the rank sum is text the window lays over it (SPM-3)', () => {
+    expect(spyPortraitSvg(1)).toBe(`<svg class="spy-photo" viewBox="0 0 96 96" aria-hidden="true">${SPY_FACES[1]!()}</svg>`);
+    expect(spyPortraitSvg(11)).toBe(spyPortraitSvg(1));
   });
 
   it('uses no ids: the portrait is inlined twice on one page', () => {
     for (const f of SPY_FACES) expect(f()).not.toMatch(/\sid=/);
-    expect(spyPortraitSvg(0, 3)).not.toMatch(/\sid=/);
+    expect(spyPortraitSvg(0)).not.toMatch(/\sid=/);
   });
 });

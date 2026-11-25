@@ -1,9 +1,9 @@
 import { beforeAll, expect, it } from 'vitest';
 import { shippedGameData } from '../../data/bundle';
 import { freshSectorZeroProgress } from '../../decisions/sectorZeroProgress';
-import { setLocale } from '../../localization/runtime';
+import { setLocale, tData } from '../../localization/runtime';
 import { sectorHeroArsenalHtml, type HeroArsenalTab } from './sectorHeroArsenal';
-import { arsenalHeroesHtml } from './arsenalHeroes';
+import { arsenalHeroesHtml, arsenalHeroDetailHtml } from './arsenalHeroes';
 import { heroRewardHtml } from './heroRewards';
 
 const data = shippedGameData();
@@ -40,11 +40,23 @@ it('закрытый герой и босс не получают доступ �
   expect(closed).not.toContain('SHIP-SHOULD-NOT-RENDER');
 });
 it('каталог хаба основной игры говорит о партии и не ведёт в Sector Zero', () => {
-  const result = arsenalHeroesHtml('commander');
-  expect(result).toContain('конкретной партии');
+  const result = arsenalHeroesHtml('commander', true);
+  expect(result).toContain('новой партии');
   expect(result).not.toContain('data-ar-hero-sector');
-  expect(result).toContain('class="ar-hero-skills"');
+  expect(result).toContain('ar-skill-tiles ar-hero-skills');
   expect(result).not.toContain('undefined');
+});
+it('показывает только постоянную врождённую способность архетипа', () => {
+  for (const [hero, expected] of Object.entries({
+    commander: 'rally_beacon', vanguard: 'vanguard_impulse', scientist: 'field_lab',
+    ravager: 'annihilate', warden: 'bulwark',
+  })) {
+    const html = arsenalHeroDetailHtml(hero);
+    expect(html.match(/class="ar-hero-skill ar-fixed-skill"/g) ?? []).toHaveLength(1);
+    expect(html).toContain(`<b>${tData((data.heroPassives[expected] ?? data.heroAbilities[expected])!.name)}</b>`);
+    const total = ({ commander: 4, ravager: 3, vanguard: 2, warden: 1, scientist: 1 } as Record<string, number>)[hero]!;
+    expect(html.match(/data-ar-skill-slot=/g) ?? []).toHaveLength(total - 1);
+  }
 });
 it('звёзды показывают точный переход, умение показывает эффект без вымышленных звёзд', () => {
   const star = heroRewardHtml(

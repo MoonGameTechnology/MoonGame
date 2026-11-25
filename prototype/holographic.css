@@ -18,7 +18,7 @@ body.holo-ui{
   font-size:14px;
 }
 /* The bevel belongs to each window. The map's much larger rim is drawn in world coordinates. */
-body.holo-ui :is(#top,#side,#cmdbar,#holo-selection-window,#speedbar,#railtools,#chatwin,.twbox,.lwbox,.cnbox,.mkbox,
+body.holo-ui :is(#top,#side,#cmdbar,#holo-selection-window,#speedbar,#railtools,#qdock,#chatwin,.twbox,.lwbox,.cnbox,.mkbox,
   .dpbox,.pcbox,.setbox,.cxbox,.chbox,.rc-box,.rcbox,.sbox,.corpbox,.ep-box,.inbox){
   background:linear-gradient(155deg,var(--glass-sheen),transparent 42%),var(--glass);
   border:1px solid rgba(124,212,230,.46);border-radius:10px;clip-path:none;
@@ -138,7 +138,7 @@ body.holo-ui #devline{top:calc(var(--tbh) + 31px);left:auto;right:18px;width:aut
 body.holo-ui #devline .dl-donate{pointer-events:auto;}
 /* Задачи забега — кнопка панели задач (заказ владельца 2026-09-24): нажимается и на ПК. */
 body.holo-ui #devline .dl-missions{pointer-events:auto;}
-body.holo-ui #missionpanel{top:calc(var(--tbh) + 64px);}
+body.holo-ui :is(#missionpanel,#controlpanel){top:calc(var(--tbh) + 64px);}
 /* YAG-6.2: пауза забега на ПК — строка статуса глуха к нажатиям, кнопка паузы — нет. */
 body.holo-ui #fps{top:calc(var(--tbh) + 70px);right:18px;font-size:var(--fs-caption);}
 body.holo-ui #toasts{top:calc(var(--tbh) + 76px);max-width:min(560px,calc(var(--vpw) * .7));}
@@ -213,7 +213,9 @@ body.holo-ui #market .mkbox,body.holo-ui #logwin .lwbox,body.holo-ui #diplo .dpb
   width:min(740px,calc(var(--vpw) * .72));max-height:calc(var(--vph) - var(--tbh) - 176px);
 }
 /* TT-5: дерево технологий шире и выше прочих окон — ветка видна целиком. */
-body.holo-ui #tech .twbox{width:min(980px,calc(var(--vpw) * .9));height:calc(var(--vph) - var(--tbh) - 150px);max-height:none;}
+body.holo-ui #tech .twbox{width:min(980px,calc(var(--vpw) * .9));height:calc(var(--vph) - var(--tbh) - 100px);max-height:none;}
+/* Три ряда ветки помещаются и на 1366×768: окно до низа экрана, без лишнего отступа под деревом. */
+body.holo-ui #tech .tt-tree{padding-bottom:8px;}
 body.holo-ui #constructor .cnbox{width:min(960px,calc(var(--vpw) * .78));max-height:calc(var(--vph) - var(--tbh) - 176px);}
 body.holo-ui :is(.lw-head,.cn-head,.mk-head){min-height:48px;padding:12px 16px;background:rgba(14,40,54,.25);}
 body.holo-ui :is(.lw-head,.cn-head,.mk-head) b{font-size:14px;}
@@ -269,7 +271,7 @@ body.holo-ui #connect .mfmenu{max-height:calc(var(--vph) * .38);}
    и союзник забега, профиль, выбор места, заставка загрузки карты и список языков. Чат
    остаётся в масштабе 1: его перетаскивание и размер считает `chatWindow.ts` в экранных px. */
 @media (min-width:900px) and (hover:hover) and (pointer:fine){
-  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,
+  body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#controlpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,#qd-spies,
     #trader,#ally,#profile,#seatpick,#maploading,.locmenu,#key-memo){zoom:var(--pcz);}
   /* Окна, чей размер задаёт PC-блок `styles/08-pc.css` в vw/vh, — те же доли видимого окна. */
   body.holo-ui #scipick .twbox{width:calc(var(--vpw) * .534);max-height:calc(var(--vph) * .585);}
@@ -468,7 +470,7 @@ body.holo-ui #codex .cxbox.sc-box{width:min(560px,calc(var(--vpw) * .84));}
    на своих узлах. Включает раскладку класс .fleet-console (`holographicUi.ts`). */
 body.holo-ui #holo-selection-window.fleet-console.has-info{
   width:min(1180px,calc(var(--vpw) - 110px));--holo-window-max-height:min(460px,calc(var(--vph) - 140px));
-  grid-template-columns:[orders] 348px [comp] minmax(0,1fr) [land] 300px [end];
+  grid-template-columns:[orders] 304px [comp] minmax(0,1fr) [land] 300px [end];
   grid-template-rows:[head] auto [main] minmax(0,1fr) [foot] auto [end];
 }
 body.holo-ui #holo-selection-window.fleet-console :is(#cmdbar,#side,#side .pscroll,#side .object-brief,#side .fconsole){
@@ -515,15 +517,15 @@ body.holo-ui #holo-selection-window.fleet-console .fc-vitals{grid-column:comp/en
 .fc-title b{font-size:14px;font-weight:600;color:var(--ink);}
 .fc-info{display:inline-flex;color:var(--dim);cursor:help;}
 .fc-info .holo-icon svg{width:16px;height:16px;}
-/* «Приказы»: высокие кнопки сеткой 3×N, значок над подписью. */
+/* «Приказы»: строки «значок + подпись» сеткой 2×N — как в окне приказов без консоли.
+   Плитки 105×76 со значком над подписью были крупнее всего в окне (аудит ПК 2026-11-24). */
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body{grid-column:orders;grid-row:2;
-  align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 14px 14px;
+  align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:12px 14px 14px;
   border-right:1px solid var(--line-hi);}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button{grid-column:auto;
-  flex-direction:column;justify-content:center;align-items:center;gap:7px;min-height:74px;padding:10px 3px 9px;
-  text-align:center;border-radius:6px;}
+  min-height:40px;border-radius:6px;}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci{flex:0 0 auto;}
-body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci svg{width:26px;height:26px;}
+body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .ci svg{width:20px;height:20px;}
 body.holo-ui #holo-selection-window.fleet-console #cmdbar .holo-command-body > button .cl{font-size:var(--fs-body);line-height:1.2;}
 /* «Состав»: параметры 2×2 с разделителями, под ними — плитки кораблей. */
 body.holo-ui #holo-selection-window.fleet-console .fc-comp{grid-column:comp;grid-row:2;padding:12px 16px 14px;
@@ -540,8 +542,8 @@ body.holo-ui #holo-selection-window.fleet-console .fc-comp{grid-column:comp;grid
 .fc-stat[data-stat=def] .holo-icon{color:var(--cyan);}
 .fc-stat[data-stat=spd] .holo-icon{color:var(--amber);}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptiles{display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:0 0 6px;}
-body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile{min-width:0;min-height:98px;padding:8px 6px 7px;
+  grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0 0 6px;}
+body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile{min-width:0;min-height:0;padding:6px 6px 7px;
   gap:3px;border-radius:6px;}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile .pt-ic .uglyph{width:30px;height:30px;}
 body.holo-ui #holo-selection-window.fleet-console .fc-comp .ptile .pt-n{max-width:100%;font-size:var(--fs-body);color:var(--ink);}
@@ -619,7 +621,7 @@ body.holo-ui:where(.holo-w980) #holo-selection-window.fleet-console .fc-vital{mi
 /* Пустой трюм — колонки «Десант» нет (`decisions/landColumn.ts`): окно уже на её ширину,
    ⇅ стоит в «Приказах» и открывает отдельное окно. */
 body.holo-ui #holo-selection-window.fleet-console.no-land.has-info{width:min(880px,calc(var(--vpw) - 110px));
-  grid-template-columns:[orders] 348px [comp] minmax(0,1fr) [end];}
+  grid-template-columns:[orders] 304px [comp] minmax(0,1fr) [end];}
 body.holo-ui #holo-selection-window.fleet-console.no-land .fc-comp{border-right:0;}
 body.holo-ui:where(.holo-w1100) #holo-selection-window.fleet-console.no-land.has-info{width:min(880px,calc(var(--vpw) - 36px));
   grid-template-columns:[orders] 232px [comp] minmax(0,1fr) [end];}
@@ -640,3 +642,7 @@ body.holo-ui .termtip{padding:11px 13px 12px;font-size:var(--fs-body);
   background:linear-gradient(155deg,var(--glass-sheen),transparent 42%),var(--sf-panel),var(--void);
   border:1px solid rgba(140,233,242,.6);box-shadow:0 14px 36px rgba(0,0,0,.55);}
 body.holo-ui .termtip b{font-size:var(--fs-body);}
+
+.report-dialog{box-sizing:border-box;width:min(30rem,94%);max-height:82%;overflow-y:auto;overscroll-behavior:contain;background:#10232f;color:#e3f3f7;border:1px solid #4a8593;border-radius:12px;padding:1rem}
+.report-dialog::backdrop{background:#020910cb}.report-dialog header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}.report-dialog h2{font-size:1.12rem;overflow-wrap:anywhere}.report-dialog label,.report-dialog small{display:block;margin:.75rem 0 .35rem}.report-dialog textarea,.report-dialog select{box-sizing:border-box;display:block;width:100%;max-width:100%;margin-top:.3rem;padding:.55rem;color:inherit;background:#0b1923;border:1px solid #456978}.report-dialog p{overflow-wrap:anywhere}.report-dialog button{padding:.5rem .75rem}
+.chat-translate{padding:.15rem .35rem;font-size:.8em;color:#83d4df}.report-dialog blockquote{margin:.65rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.report-dialog [role=status]{white-space:pre-wrap}

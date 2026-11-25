@@ -10,6 +10,8 @@
  * re-exports it unchanged.
  */
 import {
+  applyHeroSkillPreset,
+  type HeroSkillPresets,
   createInitialState,
   buildStateFromMap,
   matchStart,
@@ -26,6 +28,7 @@ import {
   type Player,
   type Fleet,
   FAVOUR_BASE,
+  seedTeamCoalitions,
 } from '../../packages/shared-core/src/index';
 import { data } from './gameData';
 import { botCouncil } from './botCouncil';
@@ -105,6 +108,7 @@ export interface SetupConfig {
   /** The player's hero roster (up to 3 loadouts), composed in the main menu. Absent →
    *  DEFAULT_HEROES. In-match instances / capital / respawn land in a later phase. */
   heroes?: HeroLoadout[];
+  heroSkillPresets?: HeroSkillPresets;
   /** The player's ship blueprints — a module loadout per hull class (the "Верфь"
    *  designer). Frozen at session start (GDD §2). Absent → DEFAULT_SHIP_LOADOUTS. */
   ships?: ShipLoadout[];
@@ -239,10 +243,10 @@ export function networkSeatPlan(mode: NetworkMatchMode, mapId: MapId): SeatConfi
  * пересказывал бы их тому, кто туман в игре не пробивает. `null` — у места нет мира в
  * раскладе или карта больше не известна каталогу.
  */
-export function networkStartsOf(
+export function networkLayoutOf(
   state: GameState,
   mode: NetworkMatchMode,
-): Record<string, string | null> {
+): SeatConfig[] {
   // Режим, с которым партия создана, в состоянии не записан, а `TEAMS` хоста мог смениться
   // после её создания. Поэтому `mode` — только первая догадка, а берётся самый полный
   // расклад, все места которого есть среди игроков партии. Сверяются только id мест: дом
@@ -260,6 +264,11 @@ export function networkStartsOf(
       plan = seats;
     }
   }
+  return plan;
+}
+
+export function networkStartsOf(state: GameState, mode: NetworkMatchMode): Record<string, string | null> {
+  const plan = networkLayoutOf(state, mode);
   const starts: Record<string, string | null> = {};
   for (const id of Object.keys(state.players)) {
     starts[id] = plan.find((seat) => seat.id === id)?.start ?? null;
@@ -427,6 +436,8 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
       0,
       roster.findIndex((x) => x.grade === 'main'),
     );
+    const presets = (!seat.ai && setup.heroSkillPresets) || {};
+    players[seat.id]!.heroSkillPresets = structuredClone(presets);
     roster.forEach((loadout, i) => {
       const archetype = ARCHETYPE_OF_GRADE[loadout.grade] ?? 'commander';
       const def = data.heroes[archetype];
@@ -463,6 +474,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
         home: seat.start,
         ...(main && !researchStart ? { alive: true, fleetId: `${seat.id}-1` } : {}),
       };
+      applyHeroSkillPreset(heroes[heroId]!, presets, data);
     });
   }
   // Free-for-all seeds every pair at PEACE (not the core's war default): no marching
@@ -540,7 +552,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
   // deepClone); cast past GameState's shape. The market's own keys are NOT seeded here
   // anymore: с CONV-9 книга — это ядерный `state.market`, и модуль заводит её сам при
   // первой заявке (`??= []`), как и до сведения делало ядро.
-  return {
+  const world = {
     ...base,
     mapId: preset.id,
     match: { ...base.match, buildingScoreDivisor: data.scoring.buildingDivisor },
@@ -558,4 +570,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
     shipLoadouts,
     capital,
   } as GameState;
+  // «Команда = коалиция» (2026-11-21): each side of a team mode is one coalition.
+  seedTeamCoalitions(world);
+  return world;
 }

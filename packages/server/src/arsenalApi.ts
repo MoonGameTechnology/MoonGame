@@ -1,3 +1,5 @@
+import { validHeroPreset, type GameData } from '@void/shared-core';
+import type { HeroPresetStore } from './profileStore';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Identity } from './matchApi';
 import type { ArsenalStore } from './store';
@@ -16,6 +18,7 @@ import type { ArsenalStore } from './store';
 
 export interface ArsenalApiDeps {
   store: ArsenalStore;
+  presets?: { store: HeroPresetStore; data: GameData };
   identify(request: FastifyRequest): Promise<Identity | null>;
 }
 
@@ -29,6 +32,20 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
     return who;
   };
 
+  const presets = deps.presets;
+  if (presets) {
+    app.get('/arsenal/hero-skills', async (req, reply) => {
+      const who = await identified(req, reply);
+      return who ? await presets.store.heroPresets(who.accountId) : { error: 'E_AUTH' };
+    });
+    app.post<{ Params: { hero: string } }>('/arsenal/hero-skills/:hero', async (req, reply) => {
+      const who = await identified(req, reply);
+      if (!who) return { error: 'E_AUTH' };
+      if (!validHeroPreset(req.params.hero, req.body, presets.data)) return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
+      await presets.store.saveHeroPreset(who.accountId, req.params.hero, req.body);
+      return { ok: true };
+    });
+  }
   app.get('/arsenal/me', async (request, reply) => {
     const who = await identified(request, reply);
     if (!who) return { error: 'E_AUTH' as const };

@@ -3,13 +3,14 @@ import { MAX_SPY_ROSTER } from '../packages/shared-core/src/index';
 import { defectorCards, defectorNews } from './spyDefector';
 import type { GameState } from '../packages/shared-core/src/index';
 
-const offer = (id: number, until: number, xp?: number) => ({
+const offer = (id: number, until: number, lines?: Record<string, number>, xp?: number) => ({
   id,
   from: 'p1',
   planetId: 'B',
   kind: 'theft',
   at: 0,
   until,
+  ...(lines ? { lines } : {}),
   ...(xp ? { xp } : {}),
 });
 const world = (offers: ReturnType<typeof offer>[]) =>
@@ -26,11 +27,27 @@ describe('перебежчик — карточки окна', () => {
     expect(cards.map((c) => c.offerId)).toEqual([2, 1, 3]);
   });
 
-  it('правило 3: опыт и остаток — числа; срок вышел — ноль, а не минус', () => {
-    expect(defectorCards(world([offer(1, 100, 3.5)]), 'me', 40)).toEqual([
-      { offerId: 1, from: 'p1', planetId: 'B', xp: 3.5, level: 2, leftMs: 60, full: false },
+  it('правило 3: ранги по веткам и остаток — числа; срок вышел — ноль, а не минус', () => {
+    expect(defectorCards(world([offer(1, 100, { counter: 6, recon: 3.5, theft: 0.5 })]), 'me', 40)).toEqual([
+      {
+        offerId: 1,
+        from: 'p1',
+        planetId: 'B',
+        ranks: [
+          { line: 'recon', rank: 2 },
+          { line: 'counter', rank: 3 },
+        ],
+        leftMs: 60,
+        full: false,
+      },
     ]);
-    expect(defectorCards(world([offer(1, 100)]), 'me', 200)[0]).toMatchObject({ xp: 0, level: 0, leftMs: 0 });
+    expect(defectorCards(world([offer(1, 100)]), 'me', 200)[0]).toMatchObject({ ranks: [], leftMs: 0 });
+  });
+
+  it('правило 3: перебежчик старого сейва приносит один пул опыта — он в Разведке', () => {
+    expect(defectorCards(world([offer(1, 100, undefined, 3.5)]), 'me', 0)[0]?.ranks).toEqual([
+      { line: 'recon', rank: 2 },
+    ]);
   });
 });
 
