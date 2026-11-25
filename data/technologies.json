@@ -60,11 +60,6 @@
     "prerequisites": [
       "orbital_logistics"
     ],
-    "unlocks": {
-      "units": [
-        "siege_lance"
-      ]
-    },
     "effects": {
       "combatDamageBonus": 0.08
     }

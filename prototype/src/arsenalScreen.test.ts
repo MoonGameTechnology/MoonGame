@@ -173,7 +173,7 @@ describe('арсенал — список', () => {
       /data-ar-tab="modules" aria-selected="true">Модули<small>\d+ из 18<\/small>/,
     );
     expect(html).toContain(
-      'data-ar-tab="hulls" aria-selected="false">Корабли<small>15 из 15</small>',
+      'data-ar-tab="hulls" aria-selected="false">Корабли<small>14 из 14</small>',
     );
   });
 

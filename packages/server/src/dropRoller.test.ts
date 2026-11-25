@@ -25,7 +25,7 @@ const tables: DropTables = {
     { maxPlace: 999, chance: 0.1 },
   ],
   pool: [
-    { kind: 'hull', defId: 'siege_lance', weight: 1 },
+    { kind: 'hull', defId: 'heavy_cruiser', weight: 1 },
     { kind: 'module', defId: 'targeting_array', weight: 3 },
   ],
   salvage: { default: 1, perUnit: { cruiser: 2 } },
@@ -76,7 +76,7 @@ describe('drop tables (ARS-4)', () => {
   });
 
   it('pickFromPool respects weights across the roll range', () => {
-    expect(pickFromPool(tables.pool, 0.1).defId).toBe('siege_lance'); // first quarter
+    expect(pickFromPool(tables.pool, 0.1).defId).toBe('heavy_cruiser'); // first quarter
     expect(pickFromPool(tables.pool, 0.5).defId).toBe('targeting_array');
     expect(pickFromPool(tables.pool, 0.999).defId).toBe('targeting_array');
   });
@@ -169,7 +169,7 @@ describe('awardMatchDrops (ARS-4)', () => {
     // One nudged weight is the whole difference: the pool that produced the roll differs.
     const nudged = deps({
       pool: [
-        { kind: 'hull', defId: 'siege_lance', weight: 1 },
+        { kind: 'hull', defId: 'heavy_cruiser', weight: 1 },
         { kind: 'module', defId: 'targeting_array', weight: 4 },
       ],
     });

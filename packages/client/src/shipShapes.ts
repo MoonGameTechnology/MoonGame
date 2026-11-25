@@ -102,7 +102,6 @@ export const UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
   cruiser: 'cruiser',
   heavy_cruiser: 'heavyCruiser',
   siege: 'dreadnought',
-  siege_lance: 'dreadnought',
   hero: 'dreadnought',
   // Owner decision 2026-09-26: the carrier and the landing ship are one hull, the
   // Carrier; the freighter is its picture and the dropship art belongs to the landing
@@ -129,10 +128,11 @@ export const SWARM_UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
   frigate: 'swarmFlock',
   picket_frigate: 'swarmFlock',
   cruiser: 'swarmHunter',
-  heavy_cruiser: 'swarmHunter',
+  // SIEGE-2: the Destroyer form passed from the removed siege lance to the heavy cruiser,
+  // so every form of the owner's Swarm sheet still has a hull.
+  heavy_cruiser: 'swarmDestroyer',
   landing_shuttle: 'swarmDevourer',
   siege: 'swarmDestroyer',
-  siege_lance: 'swarmDestroyer',
   shuttle_carrier: 'swarmSporeCarrier',
   swarm_brood_mother: 'swarmMatriarch',
   hero: 'swarmLeviathan',
