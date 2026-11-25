@@ -49,7 +49,8 @@ const BUILD_GATE_SOURCE = readFileSync(
 describe('game data schema (docs/architecture.md §2)', () => {
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.98');
+    expect(data.version).toBe('0.1.99');
+    expect(data.units.cruise_missile!.warhead!.damage).toBe(30);
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');
     // PERK-3.1: надбавка ветерана В ШИПНУТОМ каталоге включена. Числом не прибиваем —

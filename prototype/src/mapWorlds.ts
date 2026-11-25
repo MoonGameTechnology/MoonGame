@@ -23,6 +23,7 @@ import { layoutRegionLabels, regionLabelAlpha, regionLabels } from '../../decisi
 import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
 import { fleetAnchor } from './fleetGeometry';
+import { clearWorldLabels, drawWorldLabel } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { fxBlur, fxBreath } from './graphicsPrefs';
@@ -139,7 +140,7 @@ function drawRegionLabels(lod: MapLod): void {
  *  frame, so there is no save() here: each leaves ~0.8 KB on the browser's heap that only
  *  a major GC frees. The marker puts back its alpha and text alignment; the stroke, fill,
  *  line width and font stay changed, and whatever is drawn next sets its own. */
-function drawFogMarker(c: { x: number; y: number }, lod: MapLod, kind: string | undefined): void {
+function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod, kind: string | undefined): void {
   const cx = game.ctx();
   if (lod.detail === 0) {
     drawSchematicNode(cx, c, lod.markerRadius);
@@ -160,7 +161,7 @@ function drawFogMarker(c: { x: number; y: number }, lod: MapLod, kind: string | 
   if (type) {
     cx.textAlign = 'left';
     cx.fillStyle = 'rgba(150,210,205,0.45)';
-    cx.fillText(tData(type.name), c.x + 10, c.y + 3);
+    drawWorldLabel(cx, id, tData(type.name), c.x + 10, c.y + 3);
   }
   cx.globalAlpha = globalAlpha;
   cx.textAlign = textAlign;
@@ -230,7 +231,7 @@ function drawOwnWorldNames(lod: MapLod): void {
       if (!visible(c, 10)) continue;
       cx.fillStyle = ownerColor(ME);
       cx.font = '700 12px ui-monospace,Menlo,monospace';
-      cx.fillText(placeName(n.id), c.x + lod.markerRadius + 6, c.y - 1);
+      drawWorldLabel(cx, n.id, placeName(n.id), c.x + lod.markerRadius + 6, c.y - 1);
     }
     cx.restore();
   }
@@ -297,6 +298,7 @@ function drawCelestial(
 }
 
 export function drawWorlds(now: number, lod: MapLod): void {
+  clearWorldLabels();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -398,7 +400,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
     if (view === 'unexplored') {
-      drawFogMarker(c, lod, surveyed(n.id)?.kind);
+      drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
       continue;
     }
     // A world scouted and then out of sight keeps the look it was scouted with: drawn from
@@ -530,7 +532,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       // An asteroid field is a minor sector — de-emphasised (dim, smaller).
       cx.fillStyle = look.owner ? rgba(col, 0.72) : 'rgba(150,190,196,0.5)';
       cx.font = '600 10px ui-monospace,Menlo,monospace';
-      cx.fillText(placeName(n.id), c.x + 16, c.y - 1);
+      drawWorldLabel(cx, n.id, placeName(n.id), c.x + 16, c.y - 1);
       cx.fillStyle = 'rgba(150,210,205,0.38)';
       cx.font = '9px ui-monospace,Menlo,monospace';
       cx.fillText(tData(sectorTypeOf(n.id)?.name ?? 'Asteroid Field'), c.x + 16, c.y + 11);
@@ -810,7 +812,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.5)';
       cx.font = '600 10px ui-monospace,Menlo,monospace';
     }
-    cx.fillText(placeName(n.id), c.x + R + 12, c.y - 1);
+    drawWorldLabel(cx, n.id, placeName(n.id), c.x + R + 12, c.y - 1);
     // A remembered quiet sector still says its data is old: the dimming alone is easy to miss.
     if (line.do === 'stats' || (stale && detail > 0)) {
       const icons = look.buildings.map((b) => BUILD_ICON[b.type] ?? '▪').join('');
