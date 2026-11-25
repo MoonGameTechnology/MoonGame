@@ -3,12 +3,13 @@
  * и разбор нажатия. Стройка (конвейер мира) и исследование (окошко узла) рисуют её каждый
  * своей разметкой, а предложение и приказ — отсюда, одни на оба места.
  */
-import { hoursToMs, type GameState, type QueueRef } from '../../packages/shared-core/src/index';
+import { hoursToMs, timeScaleOf, type GameState, type QueueRef } from '../../packages/shared-core/src/index';
 import { finishQueue } from '../../decisions/actions';
 import { cardOffer, speedupOffer } from '../../decisions/speedupOffer';
 import { t } from '../../localization/runtime';
 import { fmtEta } from './format';
 import { playerOrder } from './orderPipeline';
+import { networkClockScale } from './matchRulesCatalog';
 import { ctx } from './protoKernel';
 import { cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
 
@@ -29,16 +30,19 @@ export function speedupButton(
   id: string,
 ): SpeedupButton | undefined {
   const c = ctx(s.time, s);
-  const offer = speedupOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, speedupPaid());
+  const offer = speedupOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, speedupPaid(), networkClockScale());
   if (offer.kind === 'finish')
     return { act: `finish${kind}`, arg: id, label: `✓ ${t('speedup.finish')}`, title: t('speedup.finish.title') };
   if (offer.kind !== 'buy') return undefined;
-  const time = fmtEta(offer.hours);
+  const time = fmtEta(offer.realHours);
+  // The server recalculates a shorter order at purchase time. Whole-minute bounds keep
+  // passive refreshes from replacing the touch target for every elapsed millisecond.
+  const limit = offer.finish ? Math.ceil(offer.hours * 60) / 60 : offer.hours;
   return {
     act: `speed${kind}`,
-    arg: `${id}:${offer.hours}`,
-    label: t('speedup.buy', { time, n: offer.price }),
-    title: t('speedup.buy.title', { time, n: offer.price, left: fmtEta(offer.leftHours) }),
+    arg: JSON.stringify([id, limit, offer.price, timeScaleOf(c) * networkClockScale(), offer.finish]),
+    label: offer.finish ? t('speedup.finish-paid', { time, n: offer.price }) : t('speedup.buy', { time, n: offer.price }),
+    title: offer.finish ? t('speedup.finish-paid.title', { time }) : t('speedup.buy.title', { time, n: offer.price, left: fmtEta(offer.leftHours) }),
   };
 }
 
@@ -76,6 +80,12 @@ const refOf = (kind: string, id: string): QueueRef | null =>
 export function speedupAct(act: string, arg: string, me: string): boolean {
   const m = /^(speed|finish|card)(build|tech)$/.exec(act);
   if (!m) return false;
+  if (m[1] === 'speed') {
+    const [id, hours, maxPrice, rate, finish] = JSON.parse(arg) as [string, number, number, number, boolean];
+    const ref = refOf(m[2]!, id);
+    if (ref) requestSpeedup(ref, hours, maxPrice, rate, finish);
+    return true;
+  }
   const cut = arg.lastIndexOf(':');
   const ref = refOf(m[2]!, m[1] === 'finish' ? arg : arg.slice(0, cut));
   if (!ref) return true;
@@ -83,10 +93,6 @@ export function speedupAct(act: string, arg: string, me: string): boolean {
   else if (m[1] === 'card') {
     const card = cardStock().find((c) => c.id === arg.slice(cut + 1));
     if (cut > 0 && card) requestCard(card.id, ref, card.hours);
-  }
-  else {
-    const hours = Number(arg.slice(cut + 1));
-    if (cut > 0 && hours > 0) requestSpeedup(ref, hours);
   }
   return true;
 }
