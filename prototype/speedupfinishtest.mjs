@@ -87,6 +87,17 @@ try {
       assert.equal(await page.locator('#constructor .pw-speed[data-pw-speed="speedbuild"]').count(), 0, 'платной кнопки в схватке нет');
       await page.screenshot({ path: `.playwright-mcp/speedup-finish-${tag}.png` });
       await (phone ? finish.tap() : finish.click());
+      const notice = page.locator('#queue-notice[role="status"]');
+      await notice.waitFor({ state: 'visible' });
+      assert.ok(await page.locator('#constructor.show').isVisible());
+      assert.equal(await notice.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        // elementsFromPoint omits pointer-transparent receipts; enable hit testing only for this check.
+        el.style.pointerEvents = 'auto';
+        const onTop = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
+        el.style.removeProperty('pointer-events');
+        return onTop;
+      }), true, 'результат виден поверх открытого производства');
       // Срок заказа сдвинут на «сейчас»; здание встаёт с ходом мира — снимаем паузу.
       await page.evaluate(() => document.getElementById('spd-play').click());
       await page.waitForFunction((id) => window.__speedTest.built(id), home);
