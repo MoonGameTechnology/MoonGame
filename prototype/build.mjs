@@ -4,14 +4,16 @@
 //   dist/void-dominion.html        — dev client, today's full behavior;
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
-//     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
+//     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped; the
+//     Sector Zero entry (<!--campaign-only-->) is cut from the game page too.
 import { startupScreens } from './startupScreens.mjs';
+import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
 import { registrationControls, legalDialogs } from './registrationDocuments.mjs';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { basename } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
@@ -92,9 +94,10 @@ const bundle = async (playerBuild) => (await build(bundleOptions(playerBuild))).
  * Поток расчёта лежит там же (`assets/sim-worker-…js`), исходника строкой документ не несёт.
  * Однофайловые сборки остаются как были: их открывают с диска и кладут в APK.
  */
-const bundleServed = async (playerBuild) => {
+const bundleServed = async (playerBuild, plugins = []) => {
   const res = await build({
     ...bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false),
+    plugins,
     loader: { '.webp': 'file', '.svg': 'file' },
     assetNames: 'assets/[name]-[hash]',
     entryNames: playerBuild ? 'player' : 'dev',
@@ -656,7 +659,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button id="ob-skip" class="ob-later" type="button" data-i18n="hub.onboard.skip"></button>
       </div>
       <div class="hub-sec" data-i18n="hub.modes"></div>
-      <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>
+      <!--dev-only--><button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button><!--/dev-only-->
       <button id="hub-play" class="hub-mode" type="button"><b data-i18n="hub.play"></b><span data-i18n="hub.play.desc"></span></button>
       <!--campaign-only--><button id="hub-sector-zero" class="hub-mode" type="button"><b data-i18n="sector-zero.enter"></b><span data-i18n="hub.sector-zero.desc"></span></button><!--/campaign-only-->
       <!-- M2.15: полигон основной игры — все области и весь каталог, старт песочницей -->
@@ -798,9 +801,6 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
 ${external ? '<script src="assets/app.js"></script>' : `<script>${js}</script>`}
 </body></html>`;
 
-// Player artifact: drop every <!--dev-only--> … <!--/dev-only--> fence. The matching
-// JS is already compiled out by the define, so no handler is left pointing at a hole.
-const stripDevMarkup = (html) => html.replace(/<!--dev-only-->[\s\S]*?<!--\/dev-only-->/g, '');
 
 // --- ADM-1: пульт администратора — ОТДЕЛЬНАЯ страница -----------------------
 // Отдельный артефакт, а не вкладка в игре: то, что раздаётся игрокам, не должно
@@ -874,21 +874,17 @@ const devJs = await bundle(false);
 const devHtml = page(devJs);
 writeFileSync('prototype/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));
 const playerJs = await bundle(true);
-const playerHtml = stripDevMarkup(page(playerJs));
+// Страница игры для игроков — без Sector Zero (`buildStrip.mjs`): оболочка кампании заменена
+// заглушкой, как у RuStore; его собственные страницы ниже берут полный `playerJs`.
+const gameJs = (await build({ ...bundleOptions(true), plugins: [withoutCampaign] })).outputFiles[0].text;
+const playerHtml = stripCampaign(stripDevMarkup(page(gameJs)));
 // A direct menu entry for review and offline play, still using the shared client.
 // It keeps the full player bundle: only the platform archive is cut to Sector Zero (YAG-1.1c).
 const sectorZeroHtml = stripDevMarkup(page(playerJs, 'sector-zero'));
 writeFileSync('prototype/dist/void-dominion.html', devHtml);
 writeFileSync('prototype/dist/void-dominion-player.html', playerHtml);
-// Separate store artifact: never repurpose the ordinary site/player build.
-const rustoreJs = (await build({ ...bundleOptions(true), plugins: [{
-  name: 'rustore-without-campaign',
-  setup(b) {
-    b.onResolve({ filter: /\/sectorZeroShell$/ }, () => ({ path: resolve('prototype/src/rustoreSectorShell.ts') }));
-    b.onResolve({ filter: /\/comicArt$/ }, () => ({ path: resolve('prototype/src/rustoreComicArt.ts') }));
-  },
-}] })).outputFiles[0].text;
-const rustoreHtml = stripDevMarkup(page(rustoreJs)).replace(/<!--campaign-only-->[\s\S]*?<!--\/campaign-only-->/g, '');
+// Separate store artifact: never repurpose the ordinary site/player build (same game bundle).
+const rustoreHtml = stripCampaign(stripDevMarkup(page(gameJs)));
 writeFileSync('prototype/dist/void-dominion-rustore.html', rustoreHtml);
 writeFileSync('prototype/dist/sector-zero.html', sectorZeroHtml);
 // Файл потока — рядом с однофайловыми страницами: его забирают GitHub Pages и APK (сайт
@@ -921,10 +917,12 @@ const writeServedAssets = (files) => {
 };
 const servedDev = await bundleServed(false);
 const servedPlayer = await bundleServed(true);
+const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedPlayer.assets);
+writeServedAssets(servedGame.assets);
 writeFileSync(`prototype/dist/served/assets/${simWorkerFile}`, simWorkerSource);
-const servedPlayerHtml = stripDevMarkup(page(servedPlayer.js));
+const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js)));
 writeFileSync('prototype/dist/served/dev.html', page(servedDev.js));
 writeFileSync('prototype/dist/served/player.html', servedPlayerHtml);
 // Sector Zero для сайта Cloudflare (`stage-site.mjs`): однофайловая страница переросла его

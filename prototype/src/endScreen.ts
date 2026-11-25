@@ -24,6 +24,7 @@ import { data } from './gameData';
 import { esc } from './format';
 import { RUN_WIN_BONUS, type RunSummary } from '../../decisions/sectorZeroProgress';
 import { adRefusalKey, type AdOutcome, type AdPlacement } from '../../decisions/adPlacements';
+import { PLAYER_BUILD } from './playerBuild';
 
 /** Что игрок выбрал на панели: сыграть ещё или уйти в меню. */
 /** `replay` — новая попытка той же главы Sector Zero, мимо меню (итоги забега). */
@@ -132,10 +133,11 @@ export function endScreenHtml(
       : '';
   const note = view.note ? `<p class="es-note" role="status">${esc(view.note)}</p>` : '';
   // Формулировка «ещё раз» честна по режиму: соло перезапускает схватку, сеть — открывает
-  // браузер матчей (пересадить тот же стол клиент не может).
+  // браузер матчей (пересадить тот же стол клиент не может). В боевой сборке одиночной
+  // схватки нет (заказ 2026-11-25) — «ещё» после обучения тоже браузер матчей.
   const againLabel = end.training
     ? t('training.end.again')
-    : end.runReward !== undefined ? t('sector-zero.end.prepare') : view.net ? t('end.new-match') : t('end.play-again');
+    : end.runReward !== undefined ? t('sector-zero.end.prepare') : view.net || PLAYER_BUILD ? t('end.new-match') : t('end.play-again');
   return (
     `<div class="es-box">` +
     `<div class="es-head ${cls}">${head}</div>` +

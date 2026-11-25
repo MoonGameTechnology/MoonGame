@@ -22,6 +22,7 @@ import { data } from './game';
 import { mapNodesFromState, mapPreset } from './mapCatalog';
 import { kernel as soloKernel } from './protoKernel';
 import { soloSaveStore } from './soloSaveLocal';
+import { PLAYER_BUILD } from './playerBuild';
 
 /** Что слоту нужно от игры. Мир, темп, установка партии и экраны живут в `main.ts`. */
 export interface SoloCheckpointHost {
@@ -148,6 +149,8 @@ export function refreshHubDoor(): void {
         ? 'empty'
         : 'unreadable',
     game.newcomer(),
+    // Боевая сборка — только сеть (заказ 2026-11-25): одиночного «Продолжить» в ней нет.
+    !PLAYER_BUILD,
   );
   const button = $('hub-solo-continue') as HTMLButtonElement;
   button.hidden = door.kind !== 'continue' && door.kind !== 'broken';

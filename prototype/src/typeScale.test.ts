@@ -30,6 +30,8 @@ const SHEETS: Record<string, string> = {
   'styles/*.css': GAME,
   'holographic.css': read('../holographic.css'),
   'pc-frame.css': read('../pc-frame.css'),
+  'production-presentation.css': read('../production-presentation.css'),
+  'production-lanes.css': read('../production-lanes.css'),
   'bridge-shell.css': read('../bridge-shell.css'),
   'mobile-console.css': read('../mobile-console.css'),
   'mobile-strategy.css': read('../mobile-strategy.css'),
