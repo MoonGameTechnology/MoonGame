@@ -650,7 +650,7 @@
     "buildTimeHours": 2,
     "upkeep": {},
     "warhead": {
-      "damage": 100,
+      "damage": 30,
       "blastRadius": 12,
       "productionBuilding": "missile_silos"
     },

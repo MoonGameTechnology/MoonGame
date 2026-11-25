@@ -61,7 +61,7 @@ describe('урон юнита по целям', () => {
   });
 
   it.each([
-    ['cruise_missile', 100, 100],
+    ['cruise_missile', 30, 30],
     ['shard_missile', 75, 75],
     ['nuclear_missile', 110, 330],
   ] as const)('показывает урон боевой части %s по флоту и зданиям', (id, ships, buildings) => {

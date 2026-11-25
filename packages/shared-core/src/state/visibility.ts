@@ -1,7 +1,6 @@
 import { projectSessionFactions } from './sessionFactions';
 import { buildingLevel, type GameData, type UnitDef } from '../data/schemas';
 import { observedSwarm } from './swarmIntel';
-import { deepClone } from '../util/clone';
 import { peekValues } from '../util/draft';
 import { effectiveStat } from '../util/loadout';
 import { recordValues } from '../util/records';
@@ -13,7 +12,8 @@ import { laneIsPublic } from './corridor';
 import { fleetNodeAt, fleetPositionAt } from './fleetPosition';
 import { hideSquadronPlans } from './shuttle';
 import { patrolRadarCircles, patrolRadarSources } from './patrolRadar';
-import { emptyOrdnance, inRadius, isMissileFleet, rocketMineModule } from './ordnance';
+export { visibleOrdnance } from './ordnance';
+import { projectOrdnance, inRadius, isMissileFleet, rocketMineModule } from './ordnance';
 import { cloakedReach, eyeReach, fleetCloak } from './cloak';
 import { fleetSightBonus } from './fleetSight';
 import { visibleMinefields, isMineFleet, mineDetectionRange, mineFleetVisible } from './minefields';
@@ -398,7 +398,7 @@ export function missileVisible(
   data: GameData,
   circles: readonly SightCircle[] = sightCircles(state, viewerId, data),
 ): boolean {
-  if (fleet.owner === viewerId) return true;
+  if (fleet.owner === viewerId) return !fleet.flight?.blindLaunch;
   const at = fleetPosition(state, fleet);
   return !!at && circles.some((c) => inRadius(at, c, c.identify));
 }
@@ -900,7 +900,7 @@ export function isVisibleTo(
   const fleet = state.fleets[target.fleetId];
   if (!fleet) return false;
   if (state.match.status === 'ended') return true;
-  if (fleet.owner === viewerId) return true;
+  if (fleet.owner === viewerId) return !fleet.flight?.blindLaunch;
   // Мина видна только вблизи — ни опознанный узел, ни круг мины её не раскрывают (SM-3.6).
   if (isMineFleet(fleet, data)) return mineFleetVisible(state, fleet, viewerId, data);
   // Ракета — по своей позиции, глазами блока зрения, и в окне шпионажа (SM-3.7b).
@@ -1015,30 +1015,6 @@ export function viewCoverage(
   };
 }
 
-/** One visibility boundary reused by networking and the local map/UI. */
-export function visibleOrdnance(state: GameState, viewerId: PlayerId): GameState['ordnance'] {
-  if (!state.ordnance) return undefined;
-  {
-    const cloned = deepClone(state.ordnance);
-    const ord = emptyOrdnance();
-    const source = state.ordnance;
-    if (source.serials[viewerId] !== undefined) ord.serials[viewerId] = source.serials[viewerId]!;
-    if (source.cooldowns[viewerId] !== undefined) ord.cooldowns[viewerId] = source.cooldowns[viewerId]!;
-    ord.installations = cloned.installations.filter((m) => m.owner === viewerId);
-    // The standing mine itself is a fleet (SM-3.7a) and passes the fleet fog («только
-    // вблизи»); its doctrine, next scan and warhead stay with its owner.
-    for (const [id, control] of Object.entries(cloned.controls ?? {}))
-      if (state.fleets[id]?.owner === viewerId) (ord.controls ??= {})[id] = control;
-    // The flying missile is a fleet too (SM-3.7b) and passes the ordinary fog; its warhead
-    // stays with its owner. No special warning reaches the target (owner's resolution
-    // 2026-10-06): a target without eyes learns of the missile by the hit.
-    for (const [id, warhead] of Object.entries(cloned.warheads ?? {}))
-      if (state.fleets[id]?.owner === viewerId) (ord.warheads ??= {})[id] = warhead;
-    if (Object.keys(ord.controls ?? {}).length || Object.keys(ord.warheads ?? {}).length || ord.installations.length || Object.keys(ord.serials).length || Object.keys(ord.cooldowns).length) return ord;
-    return undefined;
-  }
-}
-
 /** Strip every other player's intel windows, spies and reconnoitred worlds from `view` —
  *  and the key entirely when the viewer has none: no empty-map blip in third-party deltas. */
 function keepOwnSpying(view: GameState, viewerId: PlayerId): void {
@@ -1064,9 +1040,7 @@ function project(
   const identify = spied.size ? new Set([...coverage.identify, ...spied]) : coverage.identify;
   const depth = intelDepth(state, viewerId);
   const view = withProjectedSensors(state, viewerId, data) as VisibleState;
-  const ord = visibleOrdnance(state, viewerId);
-  if (ord) view.ordnance = ord;
-  else delete view.ordnance;
+  projectOrdnance(view, state, viewerId);
   // EVT-2 bookkeeping is SERVER-SIDE ONLY. It is keyed by node and priced from what
   // died there, so shipping it would report a battle's toll on worlds the viewer
   // cannot see — including ones they have never scouted. The player learns what they

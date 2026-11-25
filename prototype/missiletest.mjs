@@ -28,7 +28,7 @@ import { hangarHits as __hangarHits } from './mapHangars';
 import { fleetAnchor as __fleetAnchor } from './fleetGeometry';
 import { canOrder as __canOrder, kernel as __kernel } from './protoKernel';
 import { launchMissiles as __launch } from '../../decisions/actions';
-import { setStance as __setStance, isMissileFleet as __isMissileFleet } from '../../packages/shared-core/src/index';
+import { setStance as __setStance, getStance as __getStance, isVisibleTo as __isVisibleTo, isMissileFleet as __isMissileFleet } from '../../packages/shared-core/src/index';
 window.__missileTest = {
   prepared: () => inMatch() && __mapWasEntered && !mapPreparation.active,
   // Свой мир с портом и тремя ракетами в ангаре; в 120 восточнее стоит чужой флот, с хозяином
@@ -69,22 +69,59 @@ window.__missileTest = {
     centerOn(home.position, Math.max(cam.scale, 1.6));
     return { home: home.id, sq: 'sq:' + ME + ':m', foe: foe.id };
   },
-  prepareHold: (home) => {
+  prepareHold: () => {
     s = structuredClone(s);
     const carrier = Object.values(s.fleets).find(f => f.owner === ME && f.location);
     carrier.units = [{ unit: 'shuttle_carrier', count: 1 }];
     carrier.hangar = [
-      { id: 'missile-hold', units: [{ unit: 'nuclear_missile', count: 1 }] },
+      { id: 'missile-hold', units: [{ unit: 'cruise_missile', count: 4 }] },
       { id: 'wing-hold', units: [{ unit: 'interceptor', count: 1 }] },
     ];
-    carrier.location = home;
+    const target = Object.values(s.planets).find(p => !p.owner && p.kind === 'planet');
+    const foe = Object.keys(s.players).find(id => id !== ME);
+    __setStance(s, ME, foe, 'peace');
+    target.owner = foe;
+    target.buildings = [{ type: 'mine', level: 3, hp: __hpOfLevel('mine', 3) }];
+    carrier.location = target.id;
     carrier.battleId = null;
     carrier.movement = null;
     clearSelection();
     invalidatePanel();
     renderPanel();
-    centerOn(s.planets[home].position, 2.2);
+    centerOn(target.position, 2.2);
+    return { id: target.id, hp: target.buildings[0].hp };
   },
+  prepareBlindHold: () => {
+    s = structuredClone(s);
+    // Place the same carrier just outside sensor range of an unexplored planet.
+    const carrier = Object.values(s.fleets).find(f => f.hangar?.some(q => q.id === 'missile-hold'));
+    s.sight = { world: 0, fleet: 0, radarScale: 0 };
+    const target = Object.values(s.planets).find(p => !p.owner && p.kind === 'planet' && p.links.length &&
+      !__isVisibleTo(s, ME, { planetId: p.id }, data));
+    const neighbour = s.planets[target.links[0]];
+    const length = Math.hypot(neighbour.position.x - target.position.x, neighbour.position.y - target.position.y);
+    carrier.location = null;
+    carrier.edge = { from: target.id, to: neighbour.id, t: Math.min(0.5, 70 / length) };
+    const foe = Object.keys(s.players).find(id => id !== ME);
+    __setStance(s, ME, foe, 'peace');
+    target.owner = foe;
+    target.buildings = [{ type: 'mine', level: 3, hp: __hpOfLevel('mine', 3) }];
+    clearSelection();
+    invalidatePanel();
+    renderPanel();
+    centerOn(target.position, 1.5);
+    return { id: target.id, blind: !__isVisibleTo(s, ME, { planetId: target.id }, data) };
+  },
+  blindMissiles: () => Object.values(s.fleets).filter(f => f.flight?.blindLaunch).length,
+  planetAt: (id) => {
+    const pos = world(s.planets[id].position);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + pos.x, y: r.top + pos.y };
+  },
+  flight: () => Object.values(s.ordnance?.guidance ?? {}),
+  warheads: () => Object.values(s.ordnance?.warheads ?? {}),
+  relation: id => __getStance(s, ME, s.planets[id].owner),
+  structureHp: id => s.planets[id].buildings[0]?.hp ?? 0,
   stockPort: (id) => {
     s = structuredClone(s);
     s.planets[id].hangar = [];
@@ -208,7 +245,7 @@ try {
       assert.ok(hp === null || hp.some((v) => v !== null), 'цель получила урон или погибла');
       await shot('4-popadanie');
 
-      await t('prepareHold', ids.home);
+      const target = await t('prepareHold');
       const wing = await marker('aircraft', 'wing-hold');
       const rocket = await marker('missile', 'missile-hold');
       assert.ok(wing.x < rocket.x, 'separate icons on a mixed carrier');
@@ -217,6 +254,37 @@ try {
       await frame();
       assert.equal((await t('sel')).squadron, 'missile-hold');
       assert.equal(await page.locator('#side [data-act="msllaunch"]').count(), 1);
+
+      // Fire from the compact carrier card at the name printed beside the planet.
+      await press(page.locator('#side [data-act="msllaunch"]'));
+      await frame();
+      assert.ok(await page.locator('#toasts .aim-hint').isVisible());
+      const targetWorld = await t('planetAt', target.id);
+      // The phone at overview zoom shows only the marker. At desktop detail zoom its
+      // name is drawn to the right, past the marker's ordinary pick radius.
+      await tapAt({ x: targetWorld.x + (phone ? 0 : 40), y: targetWorld.y - 2 });
+      await frame();
+      assert.deepEqual(await t('warheads'), [30], 'one basic missile fired at the planet');
+      assert.equal(await t('relation', target.id), 'war');
+      const guidance = await t('flight');
+      assert.equal(guidance[0]?.planetId, target.id, JSON.stringify(guidance));
+      assert.ok(await t('run', 1));
+      assert.equal(await t('missiles'), 0);
+      assert.ok(await t('structureHp', target.id) < target.hp, 'the rocket damaged a building');
+
+      const hidden = await t('prepareBlindHold');
+      assert.ok(hidden.blind, 'the planet is outside identification range');
+      await frame();
+      await tapAt(await marker('missile', 'missile-hold'));
+      await frame();
+      await press(page.locator('#side [data-act="msllaunch"]'));
+      await frame();
+      await tapAt(await t('planetAt', hidden.id));
+      await frame();
+      assert.equal(await t('blindMissiles'), 1, 'a tap on the fogged planet fires');
+      assert.equal(await t('relation', hidden.id), 'peace', 'launch does not reveal the hidden owner');
+      assert.ok(await t('run', 1));
+      assert.equal(await t('relation', hidden.id), 'war', 'diplomacy changes at impact');
 
       await t('openTree');
       await press(page.locator('#tech [data-ttab="missile"]'));

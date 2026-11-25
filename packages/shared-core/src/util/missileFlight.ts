@@ -9,6 +9,7 @@
  * Промах один: цель-флот ушла дальше дальности ракеты от точки пуска. Каждую игровую
  * минуту полёт перестраивается на живую позицию цели; так делает и погоня челноков.
  */
+import { getStance, stanceToRelation, type DiplomacyCapability } from '../state/diplomacy';
 import type { HandlerContext } from '../kernel/module';
 import type { Context } from '../action/types';
 import { hoursToMs, travelSpeedFactorOf } from '../action/types';
@@ -39,6 +40,33 @@ function flightMs(
   return Math.max(1, Math.ceil(hoursToMs(ctx, Math.max(minHours, hours))));
 }
 
+export function engageMissileTarget(
+  h: HandlerContext,
+  shooter: string,
+  owner: string,
+  cause: 'missile.launch' | 'missile.impact',
+): boolean {
+  const relation = stanceToRelation(getStance(h.state, shooter, owner));
+  if (relation === 'hostile') return true;
+  if (relation !== 'neutral' || h.state.players[shooter]?.status !== 'active' ||
+      h.state.players[owner]?.status !== 'active') return false;
+  return h.capability<DiplomacyCapability>('diplomacy')?.declareWar?.(h, shooter, owner, cause) ?? false;
+}
+
+/** Keep the simulation and the defender's reports intact. The firing player cannot
+ * distinguish a hit, an interception or an empty destination in an unobserved strike. */
+export function missileReportContext(h: HandlerContext, missile: Fleet): HandlerContext {
+  if (!missile.flight?.blindLaunch) return h;
+  return {
+    ...h,
+    emit(type, payload) {
+      // Both parties receive the diplomatic consequence of an actual hit.
+      if (type === 'diplomacy.changed') h.emit(type, payload);
+      else h.emit(type, { ...(payload as Record<string, unknown>), unobservedBy: missile.owner });
+    },
+  };
+}
+
 /** Следующий шаг полёта, если до попадания он ещё успевает. */
 export function scheduleMissileStep(h: HandlerContext, missile: Fleet): void {
   const step = missileFlightStep(h.ctx);
@@ -58,6 +86,7 @@ export function spawnMissile(
     stack: UnitStack;
     speed: number;
     minFlightHours: number;
+    blindLaunch?: boolean;
     warhead: number;
     guidance?: Omit<MissileGuidance, 'origin' | 'speed'>;
   },
@@ -70,7 +99,8 @@ export function spawnMissile(
     location: null,
     movement: null,
     edge: null,
-    flight: { from: { ...spec.from }, to: { ...spec.to }, departedAt: h.ctx.now, arrivesAt },
+    flight: { from: { ...spec.from }, to: { ...spec.to }, departedAt: h.ctx.now, arrivesAt,
+      ...(spec.blindLaunch ? { blindLaunch: true } : {}) },
     units: [spec.stack],
     landing: [],
     traits: [],
@@ -116,6 +146,6 @@ export function retargetMissile(h: HandlerContext, missile: Fleet, aim: RoadPoin
   if (!fl || !g || (fl.to.x === aim.x && fl.to.y === aim.y)) return;
   const from = flightPointAt(fl, h.ctx.now);
   const arrivesAt = h.ctx.now + flightMs(h.ctx, from, aim, g.speed, 0);
-  missile.flight = { from: { ...from }, to: { ...aim }, departedAt: h.ctx.now, arrivesAt };
+  missile.flight = { ...fl, from: { ...from }, to: { ...aim }, departedAt: h.ctx.now, arrivesAt };
   h.schedule(arrivesAt, MISSILE_IMPACT_EVENT, { missileId: missile.id });
 }

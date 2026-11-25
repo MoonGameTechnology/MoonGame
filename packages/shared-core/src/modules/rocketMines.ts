@@ -26,13 +26,15 @@ import type { MissileFlew } from './shuttle';
 import { isCorridorEdge } from '../state/corridor';
 import { laneRoad, polylineLength } from '../state/roads';
 import { distance } from '../state/route';
-import { getStance } from '../state/diplomacy';
+import { getStance, stanceToRelation } from '../state/diplomacy';
 import { sightCircles, type SightCircle } from '../state/visibility';
 import { detectSignals, fleetSignalStrength, type SignalEmitter } from '../state/radarSignals';
 import { requireOwnedUnengagedFleet } from '../util/fleet';
 import {
+  engageMissileTarget,
   guidedAim,
   missileFlightStep,
+  missileReportContext,
   retargetMissile,
   scheduleMissileStep,
   spawnMissile,
@@ -395,23 +397,26 @@ function rescheduleFor(h: HandlerContext, fleetId: string): void {
 
 /** Finite volleys along the flight, with the same reload pool as shuttle PD. They wear down
  *  the missile's hull (its unit, SM-3.7b) — the same hull shuttles hit. */
-function intercepted(h: HandlerContext, m: Fleet): boolean {
+function intercepted(
+  h: HandlerContext,
+  m: Fleet,
+  targetPlanetId = h.state.ordnance?.guidance?.[m.id]?.planetId,
+): boolean {
   const flight = m.flight;
   const stack = m.units.find((st) => st.count > 0);
   const unit = stack && h.ctx.data.units[stack.unit];
   const full = unit && stack ? (effectiveStats(unit, stack, h.ctx.data).hp ?? 0) * stack.count : 0;
-  if (!flight || !stack || !(full > 0) || !missileWarhead(m, h.ctx.data)) return true;
+  const warhead = missileWarhead(m, h.ctx.data);
+  if (!flight || !stack || !(full > 0) || !warhead) return true;
   let hp = stack.hp ?? full;
   const position = flightPointAt(flight, h.ctx.now);
   for (const f of Object.values(h.state.fleets).sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    if (
-      f.battleId ||
-      getStance(h.state, m.owner, f.owner) !== 'war' ||
-      (f.pdCooldownUntil ?? 0) > h.ctx.now
-    )
-      continue;
+    if (f.battleId || (f.pdCooldownUntil ?? 0) > h.ctx.now) continue;
+    // Neutral fleets defend themselves when they are inside the predicted blast radius.
+    const relation = stanceToRelation(getStance(h.state, m.owner, f.owner));
+    if (relation !== 'hostile' && !(flight.blindLaunch && relation === 'neutral')) continue;
     const at = fleetPositionAt(h.state, f, h.ctx.now);
-    if (!at) continue;
+    if (!at || (relation === 'neutral' && !inRadius(at, flight.to, warhead.blastRadius))) continue;
     const power = inRadius(at, position, fleetPDRange(f, h.ctx.data))
       ? fleetPointDefense(f, h.ctx.data)
       : 0;
@@ -441,10 +446,11 @@ function intercepted(h: HandlerContext, m: Fleet): boolean {
   for (const planet of Object.values(h.state.planets)) {
     if (
       !planet.owner ||
-      getStance(h.state, m.owner, planet.owner) !== 'war' ||
       !inRadius(planet.position, flight.to, PD_RANGE)
     )
       continue;
+    const relation = stanceToRelation(getStance(h.state, m.owner, planet.owner));
+    if (relation !== 'hostile' && !(flight.blindLaunch && relation === 'neutral' && targetPlanetId === planet.id)) continue;
     const power = planetPointDefense(planet, h.ctx.data);
     hp -= hookedDamage(h, power, {
       phase: 'pointDefense',
@@ -491,9 +497,12 @@ function blastFleets(
     // Мина и ракета взрывом не ранятся, как и прицелом не выбираются: мину снимают
     // челноки (SM-3.6), ракету — ПРО и челноки (SM-3.7b).
     if (isOrdnanceFleet(fleet, h.ctx.data)) continue;
-    if (getStance(h.state, missile.owner, fleet.owner) !== 'war') continue;
     const at = fleetPositionAt(h.state, fleet, h.ctx.now);
     if (!at || !inRadius(at, to, radius)) continue;
+    const hostile = missile.flight?.blindLaunch
+      ? engageMissileTarget(h, missile.owner, fleet.owner, 'missile.impact')
+      : getStance(h.state, missile.owner, fleet.owner) === 'war';
+    if (!hostile) continue;
     const damage = hookedDamage(h, warhead, {
       phase: 'missile',
       location: fleetNodeAt(h.state, fleet, h.ctx.now) ?? '',
@@ -560,7 +569,7 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.5.0',
+  version: '3.6.0',
   setup(api) {
     api.onAction('fleet.deployRocketMine', (action, h) => {
       const p = action.payload as { fleetId?: string; mode?: string } | null;
@@ -756,6 +765,7 @@ export const rocketMinesModule: GameModule = {
       const { missileId } = event.payload as { missileId: string };
       const missile = missileFleet(h, missileId);
       if (!missile) return;
+      h = missileReportContext(h, missile);
       if (intercepted(h, missile)) return endMissile(h, missile);
       // Пройденный за шаг отрезок — тем, кто ловит ракету на влёте (SM-3.7d: патруль челноков
       // стреляет, когда ракета входит в его круг). Начало — точка прошлого шага или пуск.
@@ -776,6 +786,7 @@ export const rocketMinesModule: GameModule = {
       const { missileId } = event.payload as { missileId: string };
       const missile = missileFleet(h, missileId);
       if (!missile || missile.flight!.arrivesAt !== h.ctx.now) return;
+      h = missileReportContext(h, missile);
       // Последний отрезок — от последнего шага до цели: влёт в круг патруля в последнюю минуту
       // (или весь полёт короче минуты) тоже встречает выстрел, и до попадания (Codex на #1644).
       const fl = missile.flight!;
@@ -806,10 +817,13 @@ export const rocketMinesModule: GameModule = {
       }
       // Off the map first: the terminal point defense below hits a missile that is gone.
       endMissile(h, missile);
-      if (!def || intercepted(h, missile)) return;
+      if (!def || intercepted(h, missile, planetId)) return;
       blastFleets(h, missile, to, def.blastRadius, warhead ?? def.damage);
-      if (planetId !== undefined)
+      if (planetId !== undefined) {
+        const owner = h.state.planets[planetId]?.owner;
+        if (fl.blindLaunch && owner) engageMissileTarget(h, missile.owner, owner, 'missile.impact');
         strikePlanet(h, missile.owner, planetId, (warhead ?? def.damage) * (def.structureMultiplier ?? 1));
+      }
       h.emit('rocketMine.detonated', { owner: missile.owner, missileId });
     });
     // Movement, loss or transfer invalidates installation permanently, even if the

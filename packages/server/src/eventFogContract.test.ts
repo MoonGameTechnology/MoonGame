@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { OWNER_ONLY_EVENTS, PUBLIC_EVENTS } from './eventFog';
+import { eventVisibleTo, OWNER_ONLY_EVENTS, PUBLIC_EVENTS, redactEvent } from './eventFog';
 
 /**
  * AUD-2 — the fog-routing contract, enforced.
@@ -276,4 +276,13 @@ describe('fog routing contract — every emitted event must be addressable', () 
     const stale = [...OWNER_ONLY_EVENTS.keys()].filter((type) => !sites.some((s) => s.type === type));
     expect(stale).toEqual([]);
   });
+});
+
+
+it('withholds blind missile outcomes from the shooter while notifying the defender', () => {
+  const payload = { owner: 'shooter', playerId: 'defender', missileId: 'm', unobservedBy: 'shooter' };
+  const event = { type: 'rocketMine.intercepted', payload };
+  expect(eventVisibleTo(event, 'shooter', new Set(), new Set(), {})).toBe(false);
+  expect(eventVisibleTo(event, 'defender', new Set(), new Set(), {})).toBe(true);
+  expect(redactEvent(event).payload).toEqual({ owner: 'shooter', playerId: 'defender', missileId: 'm' });
 });

@@ -560,6 +560,12 @@ export const SCOUT_OPTICS_SOLO_MIGRATION = after(SIEGE_LANCE_SOLO_MIGRATION, {
   toRules: '1f4c51c2b49262', toData: '0.1.98', toDataHash: '144eee8eaf5dae',
 });
 
+/** Lower starting cruise missile damage. Existing stock uses the new catalogue on launch.
+ * Missiles already in flight carry the warhead recorded when they were fired. */
+export const CRUISE_DAMAGE_SOLO_MIGRATION = after(SCOUT_OPTICS_SOLO_MIGRATION, {
+  toRules: '13cc383a9fcac8', toData: '0.1.99', toDataHash: '1836a4b31eb580',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -622,4 +628,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   MISSILE_SILOS_SOLO_MIGRATION,
   SIEGE_LANCE_SOLO_MIGRATION,
   SCOUT_OPTICS_SOLO_MIGRATION,
+  CRUISE_DAMAGE_SOLO_MIGRATION,
 ];
