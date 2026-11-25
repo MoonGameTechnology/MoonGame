@@ -128,7 +128,9 @@ export const SWARM_UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
   frigate: 'swarmFlock',
   picket_frigate: 'swarmFlock',
   cruiser: 'swarmHunter',
-  heavy_cruiser: 'swarmHunter',
+  // SIEGE-2: the Destroyer form passed from the removed siege lance to the heavy cruiser,
+  // so every form of the owner's Swarm sheet still has a hull.
+  heavy_cruiser: 'swarmDestroyer',
   landing_shuttle: 'swarmDevourer',
   siege: 'swarmDestroyer',
   shuttle_carrier: 'swarmSporeCarrier',

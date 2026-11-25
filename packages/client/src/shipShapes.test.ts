@@ -30,20 +30,21 @@ describe('approved ship hulls', () => {
     expect(svg).toContain('stroke-dasharray');
   });
 
-  it('gives the seven Swarm forms distinct silhouettes without reskinning ground cargo', () => {
+  it('gives the eight Swarm forms distinct silhouettes without reskinning ground cargo', () => {
     const forms = [
       ['scout_drone', 'swarmScout'],
       ['frigate', 'swarmFlock'],
       ['cruiser', 'swarmHunter'],
       ['landing_shuttle', 'swarmDevourer'],
       ['shuttle_carrier', 'swarmSporeCarrier'],
+      ['heavy_cruiser', 'swarmDestroyer'],
       ['swarm_brood_mother', 'swarmMatriarch'],
       ['hero', 'swarmLeviathan'],
     ] as const;
     for (const [unit, shape] of forms) {
       expect(unitShape(data.units[unit]!, unit, 'swarm')).toBe(shape);
     }
-    expect(new Set(forms.map(([, shape]) => SHIP_SHAPES[shape].hull)).size).toBe(7);
+    expect(new Set(forms.map(([, shape]) => SHIP_SHAPES[shape].hull)).size).toBe(8);
     expect(unitShape(data.units.tank!, 'tank', 'swarm')).toBeNull();
     expect(unitGlyphSvg(data.units.tank!, { ownerFaction: 'swarm', color: '#fff' })).toBe('');
     expect(dominantUnit([{ unit: 'unknown', count: 1 }], data)).toBeNull();

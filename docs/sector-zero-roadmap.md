@@ -347,7 +347,7 @@ Sector Zero дорастает до неё добавлением полей
 | Охотник | `cruiser` |
 | Поглотитель | `landing_shuttle`; fallback для нового транспортного корпуса |
 | Носитель спор | `strike_carrier` |
-| Разрушитель | `siege`, `siege_lance` |
+| Разрушитель | `heavy_cruiser` (с SIEGE-2; раньше `siege`, `siege_lance`) |
 | Матка | `shuttle_carrier` |
 | Левиафан | `hero` |
 
