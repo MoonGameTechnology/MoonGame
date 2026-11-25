@@ -1,21 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { badgeAt, badgeTap, hangarBadge, parkedState } from './hangarBadge';
+import { shippedGameData } from '../data/bundle';
+import { badgeAt, badgeTap, hangarBadges, parkedState } from './hangarBadge';
 
-describe('hangarBadge', () => {
-  it('no squadrons → no badge', () => {
-    expect(hangarBadge({ squadronIds: [], blocked: 'empty', refueling: 0 })).toBeNull();
+const data = shippedGameData();
+const sq = (id: string, unit: string, readyAt?: number) => ({
+  id,
+  readyAt,
+  units: [{ unit, count: 2 }],
+});
+
+describe('hangarBadges', () => {
+  it('only shows occupied groups and keeps each group in hangar order', () => {
+    expect(hangarBadges([], 'empty', 0, data)).toEqual([]);
+    for (const unit of ['cruise_missile', 'shard_missile', 'nuclear_missile']) {
+      const salvo = sq('m', unit, 90);
+      expect(hangarBadges([salvo], null, 0, data)).toEqual([
+        { kind: 'missile', squadronIds: ['m'], ready: true },
+      ]);
+      const mixed = [salvo, sq('a', 'interceptor', 90), sq('n', unit), sq('b', 'bomber', 90)];
+      expect(hangarBadges(mixed, null, 0, data)).toEqual([
+        { kind: 'aircraft', squadronIds: ['a', 'b'], ready: false },
+        { kind: 'missile', squadronIds: ['m', 'n'], ready: true },
+      ]);
+      expect(hangarBadges(mixed, 'busy', 100, data).every((b) => !b.ready)).toBe(true);
+    }
   });
-
-  it('one badge per base, counted, ready when some squadron can launch', () => {
-    expect(hangarBadge({ squadronIds: ['a', 'b'], blocked: null, refueling: 1 })).toEqual({
-      count: 2,
-      ready: true,
-      squadronIds: ['a', 'b'],
-    });
-    expect(hangarBadge({ squadronIds: ['a', 'b'], blocked: null, refueling: 2 })?.ready).toBe(
-      false,
-    );
-    expect(hangarBadge({ squadronIds: ['a'], blocked: 'busy', refueling: 0 })?.ready).toBe(false);
+  it('lights the aircraft badge as soon as one wing is ready', () => {
+    expect(
+      hangarBadges([sq('a', 'interceptor', 90), sq('b', 'interceptor')], null, 0, data),
+    ).toEqual([{ kind: 'aircraft', squadronIds: ['a', 'b'], ready: true }]);
   });
 });
 

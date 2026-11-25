@@ -408,7 +408,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   в порядке управления (`decisions/controlRoster.ts`); карточки мира и флота (`worldFleetCard.ts`,
   `fleetCard.ts`), окно «i» мира только сообщает (`decisions/planetDossier.ts`); приказы флота видны,
   если ядро их примет (`decisions/bombardCommand.ts`). Интерфейс — [hud-inmatch.md](hud-inmatch.md).
-- Эскадры: значок «◇ N» у мира и носителя (`mapHangars.ts`, `decisions/hangarBadge.ts`),
+- Эскадры: значок «◇ N» для авиации и отдельный силуэт ракеты со счётчиком ракетных эскадр у мира и носителя (`mapHangars.ts`, `decisions/hangarBadge.ts`),
   список «◇ Авиация» (`aviationPanel.ts`); приказы эскадре — только в её карточке
   (`squadronCardView.ts`), плитками, как у флота (`wingOrders.ts`); «Слить» — только у готовой базы. Быстрый доступ (`quickDock.ts`): ПК — колонка справа (авиация A, шпионы S, 6 флотов по 📌, Alt+1…6), телефон — «↩» к последнему выделенному.
 - «Производство» (`shipyard.ts`): открывается списком четырёх линий мира, каталог линии —

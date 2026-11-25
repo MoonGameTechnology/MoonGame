@@ -1,3 +1,10 @@
+import {
+  hasMissiles,
+  squadronRefueling,
+  type GameData,
+  type Squadron,
+} from '../packages/shared-core/src/index';
+
 /**
  * ЭСКАДРА НА СТОЯНКЕ — какой значок у базы на карте и что пишет её карточка (концепт
  * «Управление эскадрой», заказ владельца 2026-11-08).
@@ -6,12 +13,9 @@
  * было только из «i» мира или из трюма в карточке носителя. Теперь у своей базы с
  * эскадрами стоит значок ангара, тап по нему выделяет эскадру, и у неё своя карточка.
  *
- * 1. **Значок один на базу, а не на эскадру.** На карте на сто игроков отдельные значки
- *    забили бы экран; число эскадр в значке, имена — в карточке и в списке выбора.
- * 2. **Цвет говорит, можно ли лететь прямо сейчас.** Запаса вылетов у базы нет (решение
- *    владельца 2026-11-17): севшая эскадра сама заправляется, а базе мешает только бой
- *    носителя. Значок яркий, когда хоть одна эскадра места может взлететь, и серый с
- *    жёлтой точкой, когда все заправляются или носитель в бою.
+ * 1. На базе у авиации и ракет отдельные значки. Каждый считает эскадры своего типа.
+ * 2. Значок готов, когда доступна хотя бы одна эскадра за ним. Самолёты ждут
+ *    заправки, ракеты могут стартовать сразу; бой носителя блокирует обе группы.
  * 3. **Порядок эскадр — порядок ангара.** Он одинаков на всех клиентах, и первый тап по
  *    значку с одной эскадрой выделяет именно её, без догадок.
  * 4. **Чужих значков нет.** Состав чужого порта скрыт туманом; значок рисуется только у
@@ -25,32 +29,31 @@
 /** Почему база не может поднять вылет; `null` — может (то же, что `HangarBlock`). */
 export type BaseBlock = 'empty' | 'busy' | null;
 
-/** Что значок знает о месте. */
-export interface HangarSpotFacts {
-  /** Живые эскадры места в порядке ангара. */
-  squadronIds: readonly string[];
-  blocked: BaseBlock;
-  /** Сколько из них ещё заправляется. */
-  refueling: number;
-}
-
-/** Значок ангара у базы. */
 export interface HangarBadge {
-  count: number;
-  /** База готова поднять вылет (правило 2). */
+  kind: 'aircraft' | 'missile';
   ready: boolean;
-  /** Эскадры места в порядке ангара (правило 3). */
-  squadronIds: readonly string[];
+  squadronIds: string[];
 }
 
-/** Значок места; `null` — эскадр нет, и значка нет (правило 1). */
-export function hangarBadge(spot: HangarSpotFacts): HangarBadge | null {
-  if (spot.squadronIds.length === 0) return null;
-  return {
-    count: spot.squadronIds.length,
-    ready: spot.blocked === null && spot.refueling < spot.squadronIds.length,
-    squadronIds: spot.squadronIds,
-  };
+/** Live squadrons, in hangar order. Aviation goes first so guided wing selection
+ * keeps its anchor when missiles share the base. */
+export function hangarBadges(
+  squadrons: readonly Squadron[],
+  blocked: BaseBlock,
+  now: number,
+  data: GameData,
+): HangarBadge[] {
+  const aircraft: HangarBadge = { kind: 'aircraft', ready: false, squadronIds: [] };
+  const missiles: HangarBadge = { kind: 'missile', ready: false, squadronIds: [] };
+  for (const sq of squadrons) {
+    const isMissile = hasMissiles(sq, data);
+    const badge = isMissile ? missiles : aircraft;
+    badge.squadronIds.push(sq.id);
+    badge.ready ||= isMissile
+      ? blocked !== 'busy'
+      : blocked === null && !squadronRefueling(sq, now);
+  }
+  return [aircraft, missiles].filter((badge) => badge.squadronIds.length > 0);
 }
 
 /** Что пишет строка состояния эскадры на стоянке (правило 5). */
