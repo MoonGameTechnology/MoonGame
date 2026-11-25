@@ -149,7 +149,10 @@
       "metal": 50
     },
     "allowed": {
-      "domain": "space"
+      "domain": "space",
+      "units": [
+        "scout"
+      ]
     }
   },
   "ion_engine": {
