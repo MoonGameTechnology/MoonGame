@@ -32,10 +32,15 @@ export function facilityLevel(
   const def = data.buildings[building];
   const target = data.units[unit];
   if (!def || !target) return null;
+  const silo = target.warhead?.productionBuilding;
+  if (silo === building) return 1;
   for (let level = 1; level <= buildingMaxLevel(def); level++) {
     const candidate = {
       ...planet,
-      buildings: [{ type: building, level, hp: buildingLevel(def, level).hp }],
+      buildings: [
+        { type: building, level, hp: buildingLevel(def, level).hp },
+        ...(silo ? [{ type: silo, level: 1, hp: 1 }] : []),
+      ],
     };
     if (
       !unitBuildSiteBlocker(candidate, target, data) &&
@@ -66,7 +71,9 @@ export function productionRequirements(
   result.facilityCode =
     unitBuildSiteBlocker(planet, unit, data) ?? unitYardLevelBlocker(planet, unit, data);
   if (!result.facilityCode) return result;
+  const silo = unit.warhead?.productionBuilding;
   for (const building of Object.keys(data.buildings)) {
+    if (silo && ((result.facilityCode === 'E_NO_MISSILE_SILO') !== (building === silo))) continue;
     if (!canBuildHere(planet, building, data, feedsOnBiomass(state, me, data))) continue;
     const level = facilityLevel(data, planet, building, id);
     if (level !== null) result.facilities.push({ building, level });

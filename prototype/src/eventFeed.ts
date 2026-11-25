@@ -371,6 +371,7 @@ export function handleEvents(events: DomainEvent[]) {
   const s = game.world();
   const ME = game.me();
   const NAME = game.names();
+  events = events.filter(e => (e.payload as { unobservedBy?: string } | undefined)?.unobservedBy !== ME);
   // Бои, начавшиеся и кончившиеся в этом пакете: в `s` их уже нет, и «мой ли он» отвечают
   // стороны из самих событий — тем же правилом, что сервер раздаёт их (замечание Codex на
   // #1417: мгновенный бой союзника на неопознанном узле журнал отбрасывал целиком).

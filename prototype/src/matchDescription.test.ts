@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t, tData } from '../../localization/runtime';
+import duel from '../../data/maps/duel-1.json';
+import ffa from '../../data/maps/ffa-20.json';
+import retired from '../../data/maps/ava-duel-1.json';
 import type { MatchRow } from './matchBrowser';
 import { isMatchDescriptionOpen, matchDescriptionHtml, openMatchDescription } from './matchDescription';
 import { fmtJoinWindow } from './matchRow';
@@ -21,6 +24,22 @@ const match: MatchRow = {
 };
 
 describe('match description', () => {
+  it.each([duel, ffa, retired])('draws the public layout of $id under the title', (map) => {
+    const html = matchDescriptionHtml({ ...match, mapId: map.id }, 'Map');
+    const preview = html.match(/<\/h2>(<svg .*?<\/svg>)<dl>/s)?.[1] ?? '';
+    expect(preview).toContain('role="img"');
+    expect(preview.match(/<circle /g)).toHaveLength(Object.keys(map.sectors).length);
+    expect(preview).toContain('<line ');
+    expect(preview).not.toContain('class="start"');
+  });
+
+  it('keeps the details usable for a map absent from the local catalog', () => {
+    const html = matchDescriptionHtml({ ...match, mapId: 'another-map' }, 'Another map');
+    expect(html).not.toContain('class="mcd-map"');
+    expect(html).toContain('Another map</h2>');
+    expect(html).toContain('data-description-close');
+  });
+
   it('describes capital capture without score, domination or a score-based deadline', () => {
     const html = matchDescriptionHtml({ ...match, modeId: 'capital_2v2', rules: {
       victory: { ...match.rules.victory, capitalCapture: true, endsAt: 1000 },
@@ -41,7 +60,7 @@ describe('match description', () => {
 
   it('the title is the map name, and no row repeats it (UIX-10.4)', () => {
     const html = matchDescriptionHtml(match, 'Team map');
-    expect(html).toContain('<h2 id="match-description-title">Team map</h2>');
+    expect(html).toMatch(/<h2 [^>]+>Team map<\/h2>/);
     // «Двое на двое» under «2 на 2» only restated the map's format.
     expect(html).not.toContain(tData('team_2v2'));
     expect(html).not.toContain(t('browser.description.mode'));

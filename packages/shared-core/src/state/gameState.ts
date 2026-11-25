@@ -1,3 +1,5 @@
+import type { FleetFlight } from './ordnance';
+export type { FleetFlight } from './ordnance';
 import type { MatchPricing } from './pricing';
 export type { MatchPricing } from './pricing';
 import type { UnitStack } from './unitStack';
@@ -661,16 +663,6 @@ export interface FleetEdge {
   from: PlanetId;
   to: PlanetId;
   t: number;
-}
-
-/** A missile's straight flight (SM-3.7b): from the launching mine to the signal's
- *  point, off the lane graph — a missile needs no lanes. Evenly from `departedAt` to
- *  `arrivesAt`; the position is clamped to the ends outside that window. */
-export interface FleetFlight {
-  from: RoadPoint;
-  to: RoadPoint;
-  departedAt: number;
-  arrivesAt: number;
 }
 
 /** The target of an interrupted march (`Fleet.resume`, ROADS-8) — the same two shapes a

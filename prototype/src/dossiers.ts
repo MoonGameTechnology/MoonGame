@@ -714,6 +714,8 @@ export function createDossiers(host: DossierHost): {
         cxRow(t('codex.row.slot'), tData(def.slot)),
         cxRow(t('codex.row.cost'), cost(matchCost(host.state(), def.cost), treasury())),
       ];
+      if (def.allowed?.units.length)
+        rows.push(cxRow(t('arsenal.fits'), def.allowed.units.map((hull) => esc(displayUnit(hull))).join(', ')));
       for (const [k, v] of Object.entries(def.effects?.stats ?? {}))
         rows.push(cxRow(tData(k), String(v)));
       return (

@@ -1,4 +1,5 @@
 /** Челноки: вылет и его исход — мощь удара, высадка, перелёт, посадка, ракеты и мины. Разрезан из `../shuttle.ts` (SLIM). */
+import { missileReportContext } from '../../util/missileFlight';
 import {
   type BaseView,
   type Flyer,
@@ -663,6 +664,7 @@ function downMissile(h: HandlerContext, strike: ShuttleStrike, missileId: string
  */
 export function hitMissile(h: HandlerContext, strike: ShuttleStrike, missile: Fleet, power: number): void {
   if (power <= 0) return;
+  h = missileReportContext(h, missile);
   const dealt = hookedDamage(h, power, {
     phase: 'intercept',
     location: '',

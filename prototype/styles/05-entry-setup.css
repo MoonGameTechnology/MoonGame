@@ -241,11 +241,14 @@
 #match-create-dialog .mcd-maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
 #match-create-dialog .mcd-chip{min-width:0;min-height:44px;padding:6px 12px;border-radius:12px;font:14px/1.3 var(--sf-font);
   overflow-wrap:anywhere;}
-#match-create-dialog .mcd-map{width:100%;height:180px;display:block;margin-top:14px;border:1px solid var(--sf-edge);border-radius:12px;
+.mcd-map{box-sizing:border-box;width:100%;height:180px;display:block;margin-top:14px;border:1px solid var(--sf-edge);border-radius:12px;
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sf-accent) 8%,transparent),transparent 70%),var(--sf-inset);}
-#match-create-dialog .mcd-map .lane{stroke:#1d3640;stroke-width:3;}
-#match-create-dialog .mcd-map .node{fill:#2c5460;}
-#match-create-dialog .mcd-map .start{fill:color-mix(in srgb,var(--sf-accent) 30%,transparent);stroke:var(--sf-accent);stroke-width:4;}
+.mcd-map .lane{stroke:#1d3640;stroke-width:3;}
+.mcd-map .node{fill:#2c5460;}
+.mcd-map .start{fill:color-mix(in srgb,var(--sf-accent) 30%,transparent);stroke:var(--sf-accent);stroke-width:4;}
+#match-description .mcd-map{height:clamp(116px,24dvh,180px);margin-top:10px;}
+#match-description .mcd-map .lane{vector-effect:non-scaling-stroke;stroke-width:.75px;stroke:#345461;}
+#match-description .mcd-map .node{fill:#81b2be;}
 #match-create-dialog .mcd-info{margin:10px 0 0;color:var(--sf-dim);font-size:14px;}
 #match-create-dialog dl{margin:10px 0 18px;}
 #match-create-dialog dl > div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;

@@ -359,8 +359,13 @@ if (soloBootCheck) {
   await click('cwgo');
   assert.equal(getEl('hub').style.display, 'flex');
   const valid = savedAtBoot !== '{broken';
-  assert.equal(getEl('hub-solo-continue').disabled, !valid);
-  if (valid) {
+  if (process.argv.includes('--player')) {
+    // Боевая сборка — только сеть (заказ 2026-11-25): одиночное сохранение не дверь хаба
+    // (`decisions/hubDoor.ts`, правило 5), но и не удаляется — его откроет тестовая сборка.
+    assert.equal(getEl('hub-solo-continue').hidden, true, 'the player build offers no solo Continue');
+    assert.equal(storage.get('void.solo.v1'), savedAtBoot, 'the save is kept for a test build');
+  } else assert.equal(getEl('hub-solo-continue').disabled, !valid);
+  if (valid && !process.argv.includes('--player')) {
     const expected = JSON.parse(savedAtBoot).payload;
     await click('hub-solo-continue');
     assert.deepEqual(JSON.parse(mod.exports.state()), expected.state);

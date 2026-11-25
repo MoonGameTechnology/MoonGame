@@ -126,28 +126,6 @@
     },
     "hullClass": "heavy"
   },
-  "siege_lance": {
-    "faction": "vanguard",
-    "stats": {
-      "attack": 18,
-      "defense": 2,
-      "speed": 5,
-      "hp": 14
-    },
-    "line": "rear",
-    "traits": [],
-    "abilities": [],
-    "signature": 5,
-    "cost": {
-      "metal": 260,
-      "credits": 140
-    },
-    "buildTimeHours": 5,
-    "upkeep": {
-      "credits": 96
-    },
-    "hullClass": "medium"
-  },
   "militia": {
     "faction": "vanguard",
     "domain": "ground",
@@ -672,8 +650,9 @@
     "buildTimeHours": 2,
     "upkeep": {},
     "warhead": {
-      "damage": 100,
-      "blastRadius": 12
+      "damage": 30,
+      "blastRadius": 12,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,
@@ -708,7 +687,8 @@
     "upkeep": {},
     "warhead": {
       "damage": 75,
-      "blastRadius": 42
+      "blastRadius": 42,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,
@@ -744,7 +724,8 @@
     "warhead": {
       "damage": 110,
       "blastRadius": 20,
-      "structureMultiplier": 3
+      "structureMultiplier": 3,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,

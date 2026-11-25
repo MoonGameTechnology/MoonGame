@@ -103,7 +103,21 @@ export const SYSTEM_BOT_NICKNAMES: readonly string[] = Object.freeze([
   'PebbleCrusher',
   'black_tea',
   'OopsAllLasers',
+  ...extraHandles(),
 ]);
+
+// Keep both dictionaries fixed: each pair's position identifies a permanent profile.
+function extraHandles(): string[] {
+  const first = [
+    'Amber', 'Birch', 'Cobalt', 'Dusk', 'Echo', 'Fern', 'Ginger', 'Hazel', 'Indigo', 'Jade',
+    'Kite', 'Lunar', 'Marble', 'Nimbus', 'Opal', 'Pine', 'Quartz', 'River', 'Sable', 'Tundra',
+  ];
+  const last = [
+    'Acorn', 'Beacon', 'Cricket', 'Drifter', 'Finch', 'Glider', 'Heron', 'Ibis', 'Juniper', 'Kestrel',
+    'Lantern', 'Marten', 'Newt', 'Otter', 'Puffin', 'Robin', 'Swift', 'Thistle', 'Wren', 'Yarrow',
+  ];
+  return last.flatMap((_, row) => first.map((word, col) => word + last[(row + col) % last.length]));
+}
 
 const RESERVED = new Set(SYSTEM_BOT_NICKNAMES.flatMap(loginSkeletons));
 

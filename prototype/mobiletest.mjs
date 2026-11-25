@@ -13,6 +13,7 @@ import {
   launchBrowser,
   pressSpeed,
   serve,
+  waitForApp,
 } from './harnessKit.mjs';
 import { checkMobileStrategy } from './mobileStrategyTest.mjs';
 
@@ -406,6 +407,15 @@ try {
 
   for (const route of ['/built', '/player']) {
     await p.goto(`http://127.0.0.1:${server.address().port}${route}`);
+    // Боевая сборка — только сеть (заказ 2026-11-25): на телефоне она доходит до хаба без
+    // одиночной схватки; собранную партию на телефоне проверяет тестовая сборка `/built`.
+    if (route === '/player') {
+      await waitForApp(p);
+      await p.locator('#cnew').tap();
+      await p.locator('#hub-play').waitFor({ state: 'visible' });
+      assert.equal(await p.locator('#hub-solo').count(), 0, 'в боевой сборке нет одиночной схватки');
+      continue;
+    }
     await enterSkirmish(p, { tap: true });
     // Вид телефона встаёт, когда партия уже отрисована, — кадром позже входа: ждём, а не снимаем.
     await p.locator('body.mobile-ui').waitFor({ state: 'attached' });

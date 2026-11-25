@@ -2,7 +2,7 @@
  * РАКЕТЫ ИЗ АНГАРА (решения владельца 2026-11-09).
  *
  * 1. Ракета строится в порту и встаёт в ангар эскадрой, как челнок.
- * 2. Пуск — `missile.launch`: из порта или трюма, по видимому враждебному флоту или миру,
+ * 2. Пуск — `missile.launch`: из порта или трюма, по видимому флоту или координатам мира,
  *    в дальности ракеты; залп тратит столько ракет, сколько пущено.
  * 3. Ракета самонаводящаяся: идёт за флотом и попадает, где бы он ни был, пока он не дальше
  *    дальности от точки пуска. Дальше — промах (`missile.missed`). По миру промаха нет, и
@@ -11,6 +11,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createKernel } from '../kernel/kernel';
+import { diplomacyModule } from './diplomacy';
+import { visibleState } from '../state/visibility';
 import { movementModule } from './movement';
 import { constructionModule } from './construction';
 import { shuttleModule } from './shuttle';
@@ -18,7 +20,7 @@ import { rocketMinesModule } from './rocketMines';
 import { missilesModule } from './missiles';
 import { createInitialState, type Fleet, type GameState } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
-import { setStance } from '../state/diplomacy';
+import { getStance, setStance } from '../state/diplomacy';
 import { isMissileFleet } from '../state/ordnance';
 import { deepFreeze } from '../util/clone';
 
@@ -29,6 +31,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     ship: { faction: 'x', stats: { attack: 1, defense: 0, speed: 60, hp: 400 } },
+    defense: { faction: 'x', stats: { attack: 1, defense: 1, speed: 60, hp: 100, pointDefense: 90 } },
     cruise: {
       faction: 'neutral',
       traits: ['shuttle', 'missile'],
@@ -48,6 +51,7 @@ const data: GameData = parseGameData({
       traits: ['shuttle'],
       stats: {
         attack: 14,
+        shuttleDamage: 24,
         defense: 3,
         speed: 50,
         hp: 10,
@@ -70,6 +74,7 @@ const data: GameData = parseGameData({
 });
 
 const kernel = createKernel([
+  diplomacyModule,
   movementModule,
   constructionModule,
   shuttleModule,
@@ -195,7 +200,7 @@ describe('missile launch', () => {
       code: 'E_NO_TARGET',
     });
     const peace = world();
-    setStance(peace, 'p', 'q', 'peace');
+    setStance(peace, 'p', 'q', 'alliance');
     expect(act(peace, 'missile.launch', launch())).toMatchObject({
       ok: false,
       code: 'E_NOT_HOSTILE',
@@ -203,7 +208,105 @@ describe('missile launch', () => {
     const neutral = world();
     expect(
       act(neutral, 'missile.launch', { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'C' }),
-    ).toMatchObject({ ok: false, code: 'E_NOT_HOSTILE' });
+    ).toMatchObject({ ok: false, code: 'E_OUT_OF_RANGE' });
+  });
+
+  it.each(['targetFleetId', 'targetPlanetId'])('declares war once for a valid salvo at an identified neutral %s', key => {
+    const s = world();
+    setStance(s, 'p', 'q', 'peace');
+    const order = { planetId: 'A', squadronId: 'sq:p:1', [key]: key === 'targetFleetId' ? 'target' : 'B', count: 2 };
+    const r = act(s, 'missile.launch', order);
+    if (!r.ok) throw new Error(r.code);
+    expect(getStance(r.state, 'p', 'q')).toBe('war');
+    expect(r.events.filter(e => e.type === 'diplomacy.changed')).toHaveLength(1);
+    expect(missiles(r.state)).toHaveLength(2);
+    expect(act(s, 'missile.launch', { ...order, count: 4 })).toMatchObject({ ok: false, code: 'E_NOT_ENOUGH' });
+    expect(getStance(s, 'p', 'q')).toBe('peace');
+  });
+
+  it.each([null, 'q'])('accepts the same blind launch at coordinates regardless of owner (%s)', owner => {
+    const s = world();
+    s.sight = { world: 0, fleet: 0, radarScale: 1 };
+    s.planets.B!.owner = owner;
+    setStance(s, 'p', 'q', 'peace');
+    if (!owner) delete s.fleets.target;
+    const order = { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' };
+    const r = act(s, 'missile.launch', order);
+    if (!r.ok) throw new Error(r.code);
+    const [rocket] = missiles(r.state);
+    expect(rocket!.flight?.blindLaunch).toBe(true);
+    expect(r.state.planets.A!.hangar![0]!.units[0]!.count).toBe(2);
+    const view = visibleState(r.state, 'p', data);
+    expect(view.fleets[rocket!.id]).toBeUndefined();
+    expect(view.ordnance?.warheads?.[rocket!.id]).toBeUndefined();
+    expect(r.events.filter(e => e.type === 'diplomacy.changed')).toEqual([]);
+    const hit = advance(r.state, HOUR);
+    expect(hit.state.planets.B!.buildings[0]!.hp).toBe(owner ? 400 : 500);
+    expect(getStance(hit.state, 'p', 'q')).toBe(owner ? 'war' : 'peace');
+    const declarations = hit.events.filter(e => e.type === 'diplomacy.changed');
+    expect(declarations).toHaveLength(owner ? 1 : 0);
+    if (owner) expect(declarations[0]!.payload).toEqual({ a: 'p', b: owner, stance: 'war', from: 'peace', cause: 'missile.impact' });
+    expect(hit.events.filter(e => ['rocketMine.hit', 'rocketMine.detonated', 'fleet.destroyed'].includes(e.type))
+      .every(e => (e.payload as { unobservedBy?: string }).unobservedBy === 'p')).toBe(true);
+  });
+
+  it.each(['peace', 'war', 'alliance'] as const)(
+    'resolves the current occupant and diplomatic stance (%s) at blind impact', stance => {
+      const s = world();
+      s.sight = { world: 0, fleet: 0, radarScale: 1 };
+      s.planets.B!.owner = null;
+      const order = { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' };
+      const launched = structuredClone(ok(s, 'missile.launch', order));
+      setStance(launched, 'p', 'q', stance);
+      const hit = advance(launched, HOUR);
+      const declarations = hit.events.filter(e => e.type === 'diplomacy.changed');
+      expect(declarations).toHaveLength(stance === 'peace' ? 1 : 0);
+      expect(getStance(hit.state, 'p', 'q')).toBe(stance === 'alliance' ? 'alliance' : 'war');
+      expect(hit.state.fleets.target!.units[0]!.hp ?? 400).toBe(stance === 'alliance' ? 400 : 300);
+      expect(hit.state.planets.B!.buildings[0]!.hp).toBe(500);
+    },
+  );
+
+  it('a hidden defender can intercept without reporting it to the firing player', () => {
+    const s = world();
+    s.sight = { world: 0, fleet: 0, radarScale: 1 };
+    setStance(s, 'p', 'q', 'peace');
+    s.fleets.target!.units = [{ unit: 'defense', count: 1 }];
+    const r = advance(ok(s, 'missile.launch', { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' }), HOUR);
+    expect(r.state.planets.B!.buildings[0]!.hp).toBe(500);
+    expect(getStance(r.state, 'p', 'q')).toBe('peace');
+    expect(r.events).toContainEqual({ type: 'rocketMine.intercepted',
+      payload: expect.objectContaining({ playerId: 'q', unobservedBy: 'p' }) });
+  });
+
+  it.each([
+    { route: 'enter', protects: 'planet', intercepted: true },
+    { route: 'tick', protects: 'fleet', intercepted: true },
+    { route: 'enter', protects: 'neither', intercepted: false },
+  ])('neutral shuttle patrol on $route defending $protects intercepts=$intercepted', ({ route, protects, intercepted }) => {
+    const s = world();
+    s.sight = { world: 0, fleet: 0, radarScale: 0 };
+    setStance(s, 'p', 'q', 'peace');
+    if (protects !== 'planet') s.planets.B!.owner = null;
+    if (protects !== 'fleet') delete s.fleets.target;
+    const order = { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' };
+    const launched = structuredClone(ok(s, 'missile.launch', order));
+    const tick = route === 'tick';
+    launched.strikes = [{
+      id: 'patrol:q', owner: 'q', base: { kind: 'planet', id: 'B' }, squadronId: 'sq:q',
+      units: [{ unit: 'interceptor', count: 1 }], target: { kind: 'point' },
+      to: { x: 200, y: 0 }, departedAt: 0, arrivesAt: HOUR * 4, leg: 'patrol',
+      patrol: { hours: 4, radius: tick ? 250 : 40, radar: true },
+    }];
+    if (tick) launched.scheduled.push({
+      id: 'patrol-tick', at: 1000, seq: launched.scheduled.reduce((n, e) => Math.max(n, e.seq), 0) + 1, type: 'shuttle.patrol.tick', payload: { strikeId: 'patrol:q' },
+    });
+    const r = advance(launched, HOUR);
+    const downed = r.events.filter(e => e.type === 'shuttle.missileDowned');
+    expect(downed).toHaveLength(intercepted ? 1 : 0);
+    if (intercepted) expect(downed[0]!.payload).toMatchObject({ owner: 'q', unobservedBy: 'p' });
+    expect(getStance(r.state, 'p', 'q')).toBe('peace');
+    expect(r.events.some(e => e.type === 'rocketMine.detonated')).toBe(!intercepted);
   });
 
   it('a damaged port does not launch', () => {

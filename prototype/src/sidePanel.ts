@@ -378,8 +378,7 @@ export function renderPanel(): void {
     // ловила клик вместо карты (плейтест 2026-10-09, PT-01).
     aiming:
       aiming ||
-      !!strikeAim?.patrol ||
-      !!strikeAim?.relocate ||
+      !!(strikeAim?.patrol || strikeAim?.relocate || strikeAim?.missile) ||
       !!retreatAim ||
       !!rallyAim ||
       (MOBILE && (assaultAim || engageAim || !!heroAim || !!strikeAim || !!heroSpawnAim)),

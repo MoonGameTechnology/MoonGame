@@ -214,15 +214,17 @@ describe('верфь — что игроку разрешено строить (
 
 describe('верфь — черновик заказа', () => {
   it('чужой для вкладки корпус подменяется своим, а обвес сбрасывается', () => {
-    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'] }), YARD_SQUAD_HULLS);
+    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'], count: 4 }), YARD_SQUAD_HULLS);
     expect(YARD_SQUAD_HULLS).toContain(d.hull);
     expect(d.modules).toEqual([]);
+    expect(d.count).toBe(1);
   });
 
   it('свой корпус и его обвес переживают нормализацию', () => {
-    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'] }), YARD_HULLS);
+    const d = normalizeDraft(rich(), 'p1', draftOf({ modules: ['ion_engine'], count: 4 }), YARD_HULLS);
     expect(d.hull).toBe('cruiser');
     expect(d.modules).toEqual(['ion_engine']);
+    expect(d.count).toBe(4);
   });
 
   it('мир заказа проставляется сам — первый свой строительный', () => {
@@ -1488,11 +1490,13 @@ describe('производство — редкость и уровень про
     // Плитка пишет, что получит корабль (2026-11-17), а целые статы ядро округляет: трюм
     // 6 × 1.05 у корабля — те же 6, поэтому звезду видно на обзоре (20 × 1.05 = 21).
     const s = seat({ long_range_optics: 1 });
-    const d = normalizeDraft(s, 'p1', draftOf({ hull: 'frigate', modules: [], slot: 2 }), YARD_HULLS);
+    const d = normalizeDraft(s, 'p1', draftOf({ hull: 'scout', modules: [], slot: 0 }), YARD_HULLS);
     const html = loadoutPaneHtml(s, 'p1', d, YARD_HULLS, view);
     const c = card(html, 'long_range_optics');
     expect(c).toContain('★</span>');
     const sight = data.modules.long_range_optics!.effects.stats.sightRange!;
     expect(c).toContain(`+${Math.round(sight * 1.05)} `);
+    const frigate = normalizeDraft(s, 'p1', draftOf({ hull: 'frigate', modules: [], slot: 2 }), YARD_HULLS);
+    expect(loadoutPaneHtml(s, 'p1', frigate, YARD_HULLS, view)).not.toContain('data-cnmod="long_range_optics"');
   });
 });

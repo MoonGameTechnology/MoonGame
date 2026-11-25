@@ -107,6 +107,7 @@ export function eventVisibleTo(
   if (event.type === 'time.advanced' || event.type.startsWith('match.')) return true;
   if (PUBLIC_EVENTS.has(event.type)) return true;
   const p = (event.payload ?? {}) as Record<string, unknown>;
+  if (p.unobservedBy === playerId) return false;
   // Hero events are strictly owner-only: their payloads carry the hero's node
   // (`at`) and fleet, which the fog projection deliberately hides from everyone
   // else — an identified-node match must NOT reveal them.
@@ -142,10 +143,13 @@ export function eventVisibleTo(
  *  an opponent's hidden loadout value (`lossCost`) or otherwise hidden contributors
  *  (`damageShares`). Every other event passes as it is. */
 export function redactEvent(event: DomainEvent): DomainEvent {
-  if (event.type !== 'unit.died' || !event.payload || typeof event.payload !== 'object')
-    return event;
+  if (!event.payload || typeof event.payload !== 'object' ||
+      (event.type !== 'unit.died' && !('unobservedBy' in event.payload))) return event;
   const payload = { ...event.payload } as Record<string, unknown>;
-  delete payload.lossCost;
-  delete payload.damageShares;
+  delete payload.unobservedBy;
+  if (event.type === 'unit.died') {
+    delete payload.lossCost;
+    delete payload.damageShares;
+  }
   return { ...event, payload };
 }

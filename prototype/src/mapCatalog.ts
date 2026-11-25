@@ -87,29 +87,44 @@ function authoredMap(id: string): unknown {
 export const SEAT_ROWS_MAX = 10;
 export const seatsByCount = (id: string): boolean => mapPreset(id).starts.length > SEAT_ROWS_MAX;
 
+/** Static layout shared by match setup and read-only previews. */
+export function authoredMapNodes(map: MatchMap): MapNode[] {
+  const nodes: MapNode[] = Object.entries(map.sectors).map(([id, sector]) => ({
+    id,
+    owner: null,
+    x: sector.position.x,
+    y: sector.position.y,
+    sector: sector.kind,
+    type: sector.planetType,
+    links: [],
+  }));
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  for (const [a, b] of matchMapEdges(map, data).paths) {
+    byId.get(a)!.links.push(b);
+    byId.get(b)!.links.push(a);
+  }
+  return nodes;
+}
+
 /** Frozen authored content; instantiate the large retired graph only when requested. */
 export function mapPreset(id: string = 'nexus'): MapPreset {
+  const preset = findMapPreset(id);
+  if (!preset) throw new Error('E_UNKNOWN_MAP');
+  return preset;
+}
+
+export function findMapPreset(id: string): MapPreset | undefined {
   const cached = PRESETS.get(id);
   if (cached) return cached;
   if (isCurrentMap(id)) {
     const content = authoredMap(id);
-    if (!content) throw new Error('E_UNKNOWN_MAP');
+    if (!content) return undefined;
     const map = parseMatchMap(content);
     if (validateMatchMap(map, data).length) throw new Error('E_INVALID_MAP');
-    const edges = matchMapEdges(map, data);
-    const nodes: MapNode[] = Object.entries(map.sectors).map(([id, sector]) => ({
-      id,
-      owner: null,
-      x: sector.position.x,
-      y: sector.position.y,
-      sector: sector.kind,
-      type: sector.planetType,
-      links: edges.paths.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])),
-    }));
     const preset: MapPreset = {
       id: id as MapId,
       map,
-      nodes,
+      nodes: authoredMapNodes(map),
       boundary: [],
       scoreLimit: SCORE_LIMITS[id as MapId],
       starts: Object.keys(map.slots).map((slot) =>
@@ -119,7 +134,7 @@ export function mapPreset(id: string = 'nexus'): MapPreset {
     PRESETS.set(id, preset);
     return preset;
   }
-  if (id !== 'frontier-50' && id !== 'frontier-100') throw new Error('E_UNKNOWN_MAP');
+  if (id !== 'frontier-50' && id !== 'frontier-100') return undefined;
   // Условие, а не ранний `throw`: сборщик выкидывает НЕДОСТИЖИМУЮ ветку вместе с тем, что
   // в ней импортировано, а код после `throw` для него всё ещё ссылается на карты.
   const content =
@@ -128,7 +143,7 @@ export function mapPreset(id: string = 'nexus'): MapPreset {
       : id === 'frontier-50'
         ? frontier50
         : frontier100;
-  if (!content) throw new Error('E_UNKNOWN_MAP');
+  if (!content) return undefined;
   // Keep local province/route distances close to the old map while reducing its area.
   const radius = id === 'frontier-50' ? 3200 : 4500;
   const nodes: MapNode[] = content.points.map(([x, y], i) => ({

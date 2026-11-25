@@ -2,6 +2,7 @@ import { t, tData } from '../../localization/runtime';
 import { modeRepeatsMap } from '../../decisions/matchCard';
 import type { MatchRow } from './matchBrowser';
 import { esc, gameStamp } from './format';
+import { matchMapPreview } from './mapPreview';
 import { fmtJoinWindow, joinWindow } from './matchRow';
 
 /** Действие владельца строки в «Описании»: «В архив» или «Восстановить» (UIX-10.4). На
@@ -59,7 +60,8 @@ export function matchDescriptionHtml(match: MatchRow, mapName: string, action?: 
   // A running match is the normal state; only an ended one says so.
   const progress = t('browser.day', { n: match.days }) + (match.status === 'ended' ? ` · ${t('browser.finished')}` : '');
   return (
-    `<h2 id="match-description-title">${esc(mapName)}</h2>` +
+    `<h2 id="match-description-title" tabindex="-1" autofocus>${esc(mapName)}</h2>` +
+    matchMapPreview(match.mapId) +
     `<dl>` +
     (mode ? item('browser.description.mode', mode) : '') +
     item('browser.description.players', t('browser.description.seats', { s: match.players.seated, c: match.players.capacity })) +

@@ -83,6 +83,14 @@ describe('profile customization decisions', () => {
       parsePlayerProfile({ ...raw, kind: undefined, recentMatches: undefined }),
     ).not.toHaveProperty('kind');
   });
+  it('accepts a simulated subtotal only within a bot’s total matches', () => {
+    const profile = { ...defaultAppearance(), login: 'roster', xp: 150, progress: { matches: 3 } };
+    for (const startingMatches of [-1, 1.5, 4, '2'])
+      expect(parsePlayerProfile({ ...profile, kind: 'bot', startingMatches })).toBeNull();
+    expect(parsePlayerProfile({ ...profile, startingMatches: 2 })).toBeNull();
+    expect(parsePlayerProfile({ ...profile, kind: 'bot', startingMatches: 2 })?.startingMatches).toBe(2);
+  });
+
   it('rejects malformed, unbounded or URL-based bot history', () => {
     const match = {
       matchId: 'm-finished',

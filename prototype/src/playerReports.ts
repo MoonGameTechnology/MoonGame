@@ -58,7 +58,7 @@ export function openReports(
     element('h2', target ? t('report.against', { nick: target.nick }) : t('report.mine')),
   );
   const close = element('button', '×');
-  close.className = 'btn-x';
+  close.className = 'btn-x btn-cut';
   close.setAttribute('aria-label', t('card.close'));
   close.onclick = () => dialog.close();
   head.append(close);
@@ -146,12 +146,15 @@ export function openReports(
                 row.id,
             ),
           );
-        if (offset > 0 || reports.length === 25)
+        if (offset > 0 || reports.length === 25) {
+          const pages = element('div');
+          pages.className = 'report-pages';
           for (const [delta, key] of [
             [-25, 'report.prev'],
             [25, 'report.next'],
           ] as const) {
             const nav = element('button', t(key));
+            nav.className = 'btn-second btn-cut';
             nav.disabled = delta < 0 ? offset === 0 : reports.length < 25;
             nav.onclick = () => {
               if (!busy) {
@@ -159,8 +162,10 @@ export function openReports(
                 detach('load own reports', list());
               }
             };
-            area.append(nav);
+            pages.append(nav);
           }
+          area.append(pages);
+        }
         if (reportsUnavailable) status.textContent = t('report.list-unavailable');
         else if (measuresUnavailable) status.textContent = t('report.measures-unavailable');
         else status.textContent = reports.length || measures?.length ? '' : t('report.empty');
@@ -198,6 +203,7 @@ export function openReports(
   field(form, 'report.detail', detail);
   const send = element('button', t('report.send'));
   send.type = 'submit';
+  send.className = 'btn-main btn-cut';
   form.append(send);
   area.append(form);
   let stamp = '',

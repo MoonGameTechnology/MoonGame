@@ -33,20 +33,8 @@ function skillLabel(key: string): string {
   return heroPictogram(passive ? 'passives' : 'abilities', key) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
-/** Каталог не выдаёт героя аккаунту: в Galactic War состав определяется партией. */
-export function arsenalHeroesHtml(selected: string | undefined, wide: boolean, view: PresetView = {}): string {
-  const roster = Object.entries(data.heroes).filter(([, hero]) => !hero.boss);
-  const id = roster.some(([id]) => id === selected) ? selected! : roster[0]?.[0];
-  const cards = roster
-    .map(
-      ([key, def]) =>
-        `<button type="button" class="ar-hero" data-ar-hero="${esc(key)}" ${wide ? `aria-pressed="${key === id}"` : 'aria-haspopup="dialog"'}>${heroPortraitHtml(key)}<b>${esc(tData(def.name))}</b></button>`,
-    )
-    .join('');
-  return `<div class="ar-main ar-heroes"><div class="ar-hero-roster" role="tabpanel">${cards}</div>` +
-    (wide && id ? `<aside class="ar-detail">${arsenalHeroDetailHtml(id, view)}</aside>` : '') + '</div>';
-}
-
+/** Подробности героя арсенала. Каталог не выдаёт героя аккаунту: в Galactic War состав
+ *  определяется партией. Плитки героев рисует `arsenalStock.ts`. */
 export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView = {}): string {
   const hero = id && data.heroes[id];
   if (!id || !hero || hero.boss) return '';

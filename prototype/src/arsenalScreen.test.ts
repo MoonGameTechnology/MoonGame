@@ -166,45 +166,76 @@ describe('арсенал — имена и источники', () => {
 });
 
 describe('арсенал — список', () => {
-  it('сверху правило верфи, во вкладках счёт коллекции', () => {
-    const html = arsenalHtml(state());
-    expect(html).toContain('В сетевой партии верфь строит только то, что есть в арсенале.');
-    expect(html).toMatch(
-      /data-ar-tab="modules" aria-selected="true">Модули<small>\d+ из 18<\/small>/,
+  const cards = (): MetaEconomyView['materials'] => [
+    { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 3, soulbound: 2, card: { kind: 'speedup', hours: 1 } },
+    { id: 'card_speed_15m', nameKey: 'meta.card.speed_15m', tradable: 0, soulbound: 0, card: { kind: 'speedup', hours: 0.25 } },
+    { id: 'card_resources_4h', nameKey: 'meta.card.resources_4h', tradable: 0, soulbound: 3, card: { kind: 'resources', hours: 4 } },
+  ];
+  const withCards = () => view({ materials: [...view().materials, ...cards()] });
+  /** One tile's markup by its data attribute. */
+  const tile = (html: string, attr: string): string =>
+    html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`))?.[0] ?? '';
+
+  it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
+    const html = arsenalHtml(state({ view: withCards() }));
+    expect(html).toContain('<h2><small>Коллекция аккаунта</small>Арсенал</h2>');
+    expect(html).toContain('data-ar-search value="" placeholder="Модуль, корабль, герой или карточка"');
+    expect(html).toContain('Цифра в углу: сколько у вас.');
+    const dock = html.slice(html.indexOf('<nav class="ar-cats"'));
+    expect(dock.match(/data-ar-cat="([a-z]+)"/g)).toEqual(
+      ['all', 'cards', 'weapon', 'defense', 'utility', 'hulls', 'heroes', 'materials'].map((c) => `data-ar-cat="${c}"`),
     );
-    expect(html).toContain(
-      'data-ar-tab="hulls" aria-selected="false">Корабли<small>15 из 15</small>',
-    );
+    expect(dock).toContain('data-ar-cat="all" aria-pressed="true"');
+    expect(dock).toContain('Карточки<small>8</small>');
+    expect(dock).toMatch(/Оружие<small>\d+ из \d+<\/small>/);
+    expect(dock).toContain('Корабли<small>14 из 14</small>');
   });
 
   it('в шапке — фиолетовая плашка Варрантов с дверью в аукцион, как на главном экране', () => {
     const html = arsenalHtml(state({ warrants: 1250 }));
     expect(html).toMatch(
-      /<div class="ar-title"><h2>Арсенал<\/h2><span class="ar-wallet"><button type="button" class="tw-cur tw-warrants" data-ar-auction [^>]*>/,
+      /<\/h2><span class="ar-wallet"><button type="button" class="tw-cur tw-warrants" data-ar-auction [^>]*>/,
     );
     expect(html).toContain(
       '<i aria-hidden="true">⌖</i>1.3k<span class="hw-go" aria-hidden="true">Аукцион</span>',
     );
-    // Плашка в общей шапке: видна и на вкладке героев.
-    expect(arsenalHtml(state({ tab: 'heroes' }))).toContain('data-ar-auction');
+    // Плашка в общей шапке: видна и в разделе героев.
+    expect(arsenalHtml(state({ category: 'heroes', tab: 'heroes' }))).toContain('data-ar-auction');
   });
 
-  it('модули разложены по отсекам, недостающий — пунктиром с прогрессом материалов', () => {
-    const html = arsenalHtml(state());
-    const order = ['Оружие', 'Защита', 'Системы'].map((g) => html.indexOf(`</span>${g}<small`));
+  it('«Все» идёт по ряду разделов: карточки, модули по отсекам, корабли, герои, материалы', () => {
+    const html = arsenalHtml(state({ view: withCards(), wide: false }));
+    const at = (attr: string): number => html.indexOf(attr);
+    const order = [
+      at('data-ar-stock="card_speed_1h"'),
+      at('data-ar-module="targeting_array"'),
+      at('data-ar-module="shield_booster"'),
+      at('data-ar-module="cargo_bay"'),
+      at('data-ar-hull="cruiser"'),
+      at('data-ar-hero="commander"'),
+      at('data-ar-stock="ferroalloys"'),
+    ];
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html).toContain('class="ar-mc r-unique miss goal" data-ar-module="tractor_beam"');
-    expect(html).toContain('Материалы 28/35');
-    expect(html).toContain('Хватает материалов'); // осадная платформа: сервер разрешает сборку
-    expect(html).toContain('+2 атака');
   });
 
-  it('копии сведены в одну карточку со счётом, цель помечена', () => {
+  it('недостающий модуль — пунктиром с тем, как его получить; цель помечена', () => {
+    const html = arsenalHtml(state());
+    const goal = tile(html, 'data-ar-module="tractor_beam"');
+    expect(goal).toContain('class="ar-tile ar-mc r-unique miss goal"');
+    expect(goal).toContain('<span class="ar-tag goal">Цель</span>');
+    expect(goal).toContain('Материалы 28/35');
+    expect(goal).not.toContain('class="ar-n"');
+    expect(tile(html, 'data-ar-module="siege_platform"')).toContain('Хватает материалов');
+    expect(arsenalDetailHtml(state({ module: 'targeting_array' }))).toContain('+2 атака');
+  });
+
+  it('копии сведены в одну плитку, их число — в углу, как у аукциона', () => {
     const html = arsenalHtml(state());
     expect(html.match(/data-ar-module="targeting_array"/g)).toHaveLength(1);
-    expect(html).toContain('<span class="ar-tag">×2</span>');
-    expect(html).toContain('<span class="ar-tag goal">Цель</span>');
+    const owned = tile(html, 'data-ar-module="targeting_array"');
+    expect(owned).toContain('<b class="ar-n">2</b>');
+    expect(owned).toContain('<span class="ar-sub ar-rw">Уникальный</span>');
   });
 
   it('цель мастерской: материалы, прогресс и сборка, погашенная без материалов', () => {
@@ -226,16 +257,61 @@ describe('арсенал — список', () => {
     expect(arsenalHtml(state({ guest: true, view: null, canSignIn: false }))).not.toContain(
       'data-ar-sign-in',
     );
+    expect(arsenalHtml(state({ guest: true, view: null, category: 'cards' }))).toContain(
+      'Карточки и материалы видны после входа.',
+    );
   });
 
-  it('корабли — портретами и группами «Производства», с отсеками', () => {
-    const html = arsenalHtml(state({ tab: 'hulls' }));
-    for (const g of ['Боевые корабли', 'Поддержка', 'Шаттлы']) expect(html).toContain(`${g}<small`);
+  it('корабли — портретами, с числом отсеков; без цели мастерской', () => {
+    const html = arsenalHtml(state({ category: 'hulls', tab: 'hulls', wide: false }));
     expect(html).toContain('data-ar-hull="cruiser"');
     expect(html).toContain('ship-art');
-    expect(html).toContain('Универсальный 4');
+    expect(html).toContain('4 отсека');
     expect(html).toContain('Без отсеков');
+    expect(html).not.toContain('data-ar-module');
     expect(html).not.toContain('Цель мастерской');
+  });
+
+  it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, ни одной — пунктир', () => {
+    const html = arsenalHtml(state({ view: withCards(), category: 'cards', wide: false }));
+    expect(html).not.toContain('data-ar-module');
+    expect(html).toContain('Цифра в углу: сколько у вас. Карточку применяют в партии');
+    const speed = tile(html, 'data-ar-stock="card_speed_1h"');
+    expect(speed).toContain('class="ar-face speedup"');
+    expect(speed).toContain('<b>1 ч</b>');
+    expect(speed).toContain('<b class="ar-n">5</b>');
+    const none = tile(html, 'data-ar-stock="card_speed_15m"');
+    expect(none).toContain('miss');
+    expect(none).toContain('<b>15 мин</b>');
+    expect(none).toContain('Нет');
+    expect(tile(html, 'data-ar-stock="card_resources_4h"')).toContain('class="ar-dots"');
+    expect(arsenalHtml(state({ view: withCards() }))).toContain('data-ar-stock="card_speed_1h"');
+  });
+
+  it('подробности карточки и материала: что даёт, сколько и каких, во что идёт, продажа', () => {
+    const card = arsenalDetailHtml(state({ view: withCards(), tab: 'stock', stock: 'card_speed_1h' }));
+    expect(card).toContain('Ускорение 1 ч');
+    expect(card).toContain('Карточка ускорения');
+    expect(card).toContain('−1 ч у стройки или исследования');
+    expect(card).toContain('У вас 5');
+    expect(card).toContain('<span>Торгуемые</span><b>3</b>');
+    expect(card).toContain('<span>Личные</span><b>2</b>');
+    expect(card).toContain('data-ar-auction');
+    const personal = arsenalDetailHtml(state({ view: withCards(), tab: 'stock', stock: 'card_resources_4h' }));
+    expect(personal).toContain('Выработка за 4 ч, ресурс на выбор');
+    expect(personal).not.toContain('data-ar-auction'); // личные не продаются
+    const mat = arsenalDetailHtml(state({ tab: 'stock', stock: 'ferroalloys' }));
+    expect(mat).toContain('Идёт в сборку');
+    expect(mat).toContain('data-ar-module="tractor_beam"');
+  });
+
+  it('поиск сужает раздел; пусто — так и сказано', () => {
+    const html = arsenalHtml(state({ query: 'ЩИТ', wide: false }));
+    expect(html).toContain('data-ar-module="shield_booster"');
+    expect(html).not.toContain('data-ar-hull');
+    expect(html).not.toContain('data-ar-module="targeting_array"');
+    expect(html).toContain('value="ЩИТ"');
+    expect(arsenalHtml(state({ query: 'щит', category: 'weapon', wide: false }))).toContain('Ничего не найдено.');
   });
 
   it('на ПК подробности стоят рядом со списком, на телефоне — нет', () => {
@@ -417,12 +493,17 @@ describe('арсенал — подробности корабля', () => {
 
 // --- wiring ---------------------------------------------------------------------------
 
-type Fake = HTMLElement & { fire: (dataset: Record<string, string>, disabled?: boolean) => void };
+type Fake = HTMLElement & {
+  fire: (dataset: Record<string, string>, disabled?: boolean) => void;
+  /** Type into the search line: an `input` event from the field that carries `data-ar-search`. */
+  type: (value: string) => void;
+};
 
 /** Node has no DOM: the tab paints innerHTML and delegates clicks, so a stand-in with those
  *  two is the whole contract. `fire` clicks a button carrying the given data attributes. */
 function fakeEl(): Fake {
   let handler: ((ev: unknown) => void) | null = null;
+  let input: ((ev: unknown) => void) | null = null;
   const classes = new Set<string>();
   const el = {
     innerHTML: '',
@@ -430,11 +511,13 @@ function fakeEl(): Fake {
       toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
       contains: (c: string) => classes.has(c),
     },
-    addEventListener: (_type: string, h: (ev: unknown) => void) => {
-      handler = h;
+    addEventListener: (type: string, h: (ev: unknown) => void) => {
+      if (type === 'input') input = h;
+      else handler = h;
     },
     fire: (dataset: Record<string, string>, disabled = false) =>
       handler?.({ target: { closest: () => ({ dataset, disabled }) } }),
+    type: (value: string) => input?.({ target: { dataset: { arSearch: '' }, value } }),
   };
   return el as unknown as Fake;
 }
@@ -498,6 +581,36 @@ describe('арсенал — вкладка', () => {
     expect(host.root().innerHTML).toContain('Арсенал хранится в аккаунте');
     host.root().fire({ arSignIn: '' });
     expect(signIn).toHaveBeenCalledOnce();
+  });
+
+  it('разделы и поиск: подробности идут за разделом, поиск сужает раздел, а не сбрасывает', async () => {
+    server(undefined, {
+      materials: [
+        ...view().materials,
+        { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 1, soulbound: 0, card: { kind: 'speedup', hours: 1 } },
+      ],
+    });
+    const host = hostOf();
+    await initArsenal(host).refresh();
+    host.root().fire({ arCat: 'cards' });
+    let html = host.root().innerHTML;
+    expect(html).toContain('data-ar-cat="cards" aria-pressed="true"');
+    expect(html).not.toContain('class="ar-tile ar-mc');
+    expect(html).toContain('<aside class="ar-detail"><div class="ar-dt"><div class="ar-dt-head"><span class="ar-dt-card">');
+    host.root().fire({ arCat: 'weapon' });
+    host.root().type('луч');
+    html = host.root().innerHTML;
+    expect(html).toContain('data-ar-cat="weapon" aria-pressed="true"');
+    expect(html).toContain('value="луч"');
+    expect(html.match(/class="ar-tile /g)).toHaveLength(1);
+    expect(html).toContain('data-ar-module="tractor_beam" aria-pressed="true"');
+    // Модуль из подробностей материала лежит вне раздела: «Все», и открыт именно он.
+    host.root().fire({ arCat: 'materials' });
+    host.root().fire({ arModule: 'siege_platform' });
+    html = host.root().innerHTML;
+    expect(html).toContain('data-ar-cat="all" aria-pressed="true"');
+    expect(html).toContain('value=""');
+    expect(html).toContain('data-ar-module="siege_platform" aria-pressed="true"');
   });
 
   it('плашка Варрантов в шапке открывает аукцион; ответ аукциона перерисует только новое число', async () => {

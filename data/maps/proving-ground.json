@@ -39,6 +39,10 @@
           "level": 1
         },
         {
+          "type": "missile_silos",
+          "level": 1
+        },
+        {
           "type": "radar",
           "level": 3
         },
@@ -1308,10 +1312,6 @@
         },
         {
           "unit": "heavy_cruiser",
-          "count": 2
-        },
-        {
-          "unit": "siege_lance",
           "count": 2
         },
         {
