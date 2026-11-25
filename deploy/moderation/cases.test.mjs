@@ -81,15 +81,48 @@ describe('report investigation', () => {
   it('applies daily intake limit; missing evidence and a game-integrity report cannot mute chat', () => {
     const db = openCases(':memory:');
     try {
-      const c = submit(db, make({ reason: 'cheating', evidence: null }));
+      const now = DAY;
+      const c = submit(db, make({ reason: 'cheating', evidence: null }), now);
       transition(db, mod, c.id, 1, 'claim', '');
       expect(() => transition(db, mod, c.id, 2, 'upheld', 'reviewed', 'mute24h')).toThrow(
         'E_REPORT_EVIDENCE',
       );
-      for (let i = 0; i < 9; i++) submit(db, make({ fingerprint: String(i).padStart(64, '0') }));
-      expect(() => submit(db, make({ fingerprint: 'f'.repeat(64) }))).toThrow('E_RATE_LIMIT');
+      const nextCase = (i) =>
+        make({ target: 'target-' + i, fingerprint: String(i).padStart(64, '0') });
+      for (let i = 1; i < 10; i++) submit(db, nextCase(i), now + i * 3_600_000);
+      expect(() => submit(db, nextCase(10), now + 10 * 3_600_000)).toThrow('E_RATE_LIMIT');
+      expect(submit(db, nextCase(10), now + DAY).state).toBe('new');
     } finally {
       db.close();
+    }
+  });
+  it('keeps short and target quotas across restart, preserving independent witnesses and retries', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vd-report-quota-'));
+    const file = join(dir, 'cases.sqlite');
+    let db = openCases(file);
+    const distinct = (key, extra = {}) => make({ fingerprint: key.repeat(64), ...extra });
+    try {
+      const first = distinct('1', { nick: "O'Neil", detail: "Signal <1> & O'Neil" });
+      const receipt = submit(db, first, 0);
+      expect(ownCases(db, first.reporter, 0)[0].nick).toBe(first.nick);
+      transition(db, mod, receipt.id, 1, 'claim', '');
+      expect(details(db, mod, receipt.id).detail).toBe(first.detail);
+      submit(db, distinct('2', { reason: 'other', match: 'elsewhere' }), 1);
+      db.close();
+      db = openCases(file);
+      expect(submit(db, first, 2)).toEqual({ ...receipt, state: 'review' });
+      expect(submit(db, { ...first, request: randomUUID() }, 2).id).toBe(receipt.id);
+      const third = distinct('3');
+      expect(() => submit(db, third, 2)).toThrow('E_RATE_LIMIT');
+      expect(submit(db, { ...third, reporter: 'witness' }, 2).state).toBe('new');
+      submit(db, distinct('4', { target: 'other' }), 3);
+      const fourth = distinct('5', { target: 'another' });
+      expect(() => submit(db, fourth, 599_999)).toThrow('E_RATE_LIMIT');
+      expect(submit(db, fourth, 600_000).state).toBe('new');
+      expect(submit(db, third, DAY).state).toBe('new');
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
   it('checks the staff key and a one-time code and revokes already-open sessions and claims', () => {

@@ -19,8 +19,11 @@ import { arsenalSnapshotOf } from './arsenal';
 const data = loadShippedData();
 const DAY = 86_400_000;
 
-function setup(onEvent?: MetaEconomyDeps['onEvent']) {
+/** `firstPack` — keep the first-pack bonus (TEC-10). Off by default: the other tests fund
+ *  accounts with packs and count in plain pack amounts. */
+function setup(onEvent?: MetaEconomyDeps['onEvent'], firstPack = false) {
   const catalog = loadMetaEconomyCatalog(data);
+  if (!firstPack) delete catalog.commerce.firstPackFactor;
   let time = catalog.seasons[0]!.startsAt + DAY;
   const arsenal = new MemoryArsenalStore();
   const drops = new MemoryDropStore();
@@ -516,6 +519,19 @@ describe('MetaEconomy season tempo', () => {
     expect((await f.service.readModel('alice')).seasons[0]!.dailyXp).toBe(season.dailyXp);
   });
 
+  it('an active day also earns a tradeable 1 h speed-up card, once (TEC-7)', async () => {
+    const f = setup();
+    const day = f.catalog.seasons[0]!.startsAt / DAY + 3;
+    await f.service.settleActiveDay('alice', day);
+    await f.service.settleActiveDay('alice', day);
+    await f.service.settleActiveDay('alice', day + 1);
+    const cards = (await f.store.read('alice')).materials.filter((l) => l.materialId === 'card_speed_1h');
+    expect(cards.map((l) => [l.quantity, l.soulbound, l.source, l.sourceId])).toEqual([
+      [1, false, 'match', `active-day:${day}`],
+      [1, false, 'match', `active-day:${day + 1}`],
+    ]);
+  });
+
   it('grants nothing before the season and rejects a malformed day', async () => {
     const f = setup();
     const season = f.catalog.seasons[0]!;
@@ -756,7 +772,7 @@ describe('MetaEconomy Sovereign store', () => {
   });
 
   it('refunds an unspent Sovereign pack and sends a spent one to review', async () => {
-    const f = setup();
+    const f = setup(undefined, true);
     const refundOf = (original: EntitlementCommandV1, id: string) =>
       f.entitlement(id, original.productId, {
         kind: 'revoke',
@@ -766,6 +782,8 @@ describe('MetaEconomy Sovereign store', () => {
       });
     const unspent = f.entitlement('unspent', 'sovereigns_100');
     await f.service.applyEntitlement(unspent);
+    // The first pack credited 250 (×2.5); its refund takes back exactly that.
+    expect((await f.service.readModel('alice')).sovereigns).toBe(250);
     expect(await f.service.applyEntitlement(refundOf(unspent, 'r1'))).toMatchObject({
       ok: true,
       receipt: { status: 'revoked' },
@@ -779,6 +797,14 @@ describe('MetaEconomy Sovereign store', () => {
       receipt: { status: 'review-required' },
     });
     expect((await f.service.readModel('alice')).sovereigns).toBe(330 - 149);
+  });
+
+  it('only the first pack of an account credits ×2.5 (TEC-10)', async () => {
+    const f = setup(undefined, true);
+    await f.service.applyEntitlement(f.entitlement('first', 'sovereigns_100'));
+    await f.service.applyEntitlement(f.entitlement('second', 'sovereigns_100'));
+    await f.service.applyEntitlement(f.entitlement('third', 'sovereigns_330'));
+    expect((await f.service.readModel('alice')).sovereigns).toBe(250 + 100 + 330);
   });
 
   it('premium gives daily Sovereigns once a day and one more rewarded supply, only while it runs', async () => {
