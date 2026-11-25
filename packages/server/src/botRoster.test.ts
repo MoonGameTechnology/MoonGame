@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { blockedPublicName, validLogin } from '@void/protocol';
+import { blockedPublicName, loginSkeletons, validLogin } from '@void/protocol';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from './store/postgres';
@@ -33,12 +33,13 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
       await store.ensureRoster();
     });
 
-    it('seeds 100 stable identities with no invented XP and resolves login case-insensitively', async () => {
-      expect(SYSTEM_BOT_ROSTER).toHaveLength(100);
-      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.id)).size).toBe(100);
-      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.login.toLowerCase())).size).toBe(100);
-      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.seed)).size).toBe(100);
+    it('seeds 500 stable identities with no invented XP and resolves login case-insensitively', async () => {
+      expect(SYSTEM_BOT_ROSTER).toHaveLength(500);
+      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.id)).size).toBe(BOT_ROSTER_SIZE);
+      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.login.toLowerCase())).size).toBe(BOT_ROSTER_SIZE);
+      expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.seed)).size).toBe(BOT_ROSTER_SIZE);
       expect(SYSTEM_BOT_ROSTER.map((b) => b.login)).toEqual(SYSTEM_BOT_NICKNAMES);
+      expect(SYSTEM_BOT_ROSTER[99]).toMatchObject({ id: 'system-bot:100', login: 'OopsAllLasers' });
       expect(SYSTEM_BOT_NICKNAMES).toContain('babkavtspkax');
       expect(new Set(SYSTEM_BOT_ROSTER.map((b) => b.login[0]!.toLowerCase())).size).toBeGreaterThan(5);
       for (const bot of SYSTEM_BOT_ROSTER) {
@@ -104,8 +105,8 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
       expect(same[0]).toEqual(same[1]);
     });
 
-    it('caps allocation at 100 identities and never releases a live assignment merely because time passed', async () => {
-      const seats = Array.from({ length: 105 }, (_, i) => `p${i + 1}`);
+    it('caps allocation at 500 identities and never releases a live assignment merely because time passed', async () => {
+      const seats = Array.from({ length: BOT_ROSTER_SIZE + 5 }, (_, i) => `p${i + 1}`);
       const all = await store.assign('long-match', seats, 1000, 0);
       expect(all).toHaveLength(BOT_ROSTER_SIZE);
       expect(await store.assign('later-match', ['p1'], 100, 8_000_000_000_000)).toEqual([]);
@@ -179,11 +180,11 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
     });
 
     it('a delayed finish or abandon of an old match cannot release a profile reused by a new match', async () => {
-      const seats = Array.from({ length: 100 }, (_, i) => `p${i + 1}`);
-      const old = await store.assign('old-match', seats, 100, 1);
+      const seats = Array.from({ length: BOT_ROSTER_SIZE }, (_, i) => `p${i + 1}`);
+      const old = await store.assign('old-match', seats, BOT_ROSTER_SIZE, 1);
       const results = old.map((seat) => result(seat, { outcome: 'draw', xp: 0, place: null }));
       await store.finishMatch('old-match', results, 2);
-      const current = await store.assign('current-match', seats, 100, 3);
+      const current = await store.assign('current-match', seats, BOT_ROSTER_SIZE, 3);
       expect(new Set(current.map((s) => s.botId))).toEqual(new Set(old.map((s) => s.botId)));
       await store.finishMatch('old-match', results, 4);
       await store.abandonMatch('old-match');
@@ -208,8 +209,8 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
     it('returns bounded history newest first without inventing losses from a draw', async () => {
       const all = await store.assign(
         'holders',
-        Array.from({ length: 100 }, (_, i) => `p${i}`),
-        100,
+        Array.from({ length: BOT_ROSTER_SIZE }, (_, i) => `p${i}`),
+        BOT_ROSTER_SIZE,
         1,
       );
       await store.finishMatch(
@@ -222,8 +223,8 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
         const match = `history-${i}`;
         const seats = await store.assign(
           match,
-          Array.from({ length: 100 }, (_, n) => `p${n}`),
-          100,
+          Array.from({ length: BOT_ROSTER_SIZE }, (_, n) => `p${n}`),
+          BOT_ROSTER_SIZE,
           3 + i,
         );
         await store.finishMatch(
@@ -291,7 +292,7 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
 rosterContract('MemoryBotRosterStore', () => new MemoryBotRosterStore());
 
 // The PostgreSQL adapter runs the same contract, including actual concurrent transactions.
-// An isolated random schema keeps the fixed 100 identities out of other tests' tables.
+// An isolated random schema keeps the fixed 500 identities out of other tests' tables.
 const DB = process.env.DATABASE_URL;
 describe.skipIf(!DB)('PostgresBotRosterStore', () => {
   const schema = `bot_roster_test_${randomUUID().replaceAll('-', '')}`;
@@ -414,7 +415,21 @@ describe.skipIf(!DB)('PostgresBotRosterStore', () => {
     expect((await pool.query('SELECT * FROM users ORDER BY id')).rows).toEqual(users);
     expect((await pool.query('SELECT * FROM account_deletions')).rows).toEqual(tombstones);
     expect((await pool.query('SELECT * FROM seats')).rows).toEqual(seats);
-    expect((await pool.query('SELECT count(*)::integer AS n FROM bot_roster_identities')).rows[0]?.n).toBe(100);
+    expect((await pool.query('SELECT count(*)::integer AS n FROM bot_roster_identities')).rows[0]?.n).toBe(BOT_ROSTER_SIZE);
+  });
+
+  it('reserves different fallback names for new handles owned by humans', async () => {
+    for (const bot of SYSTEM_BOT_ROSTER.slice(100, 102))
+      await pool.query('INSERT INTO users(id,login,pass_hash) VALUES($1,$2,$3)', [bot.login, bot.login, 'fixture']);
+    const lookalike = SYSTEM_BOT_ROSTER[102]!.login.replace('C', '\u0421');
+    await pool.query('INSERT INTO users(id,login,login_skeletons,pass_hash) VALUES($1,$2,$3,$4)',
+      ['confusable', lookalike, loginSkeletons(lookalike), 'fixture']);
+    const store = new PostgresBotRosterStore(pool);
+    await store.ensureRoster();
+    await store.ensureRoster();
+    expect((await store.findByLogin('~103'))?.id).toBe('system-bot:103');
+    expect((await store.findByLogin('~101'))?.id).toBe('system-bot:101');
+    expect((await store.findByLogin('~102'))?.id).toBe('system-bot:102');
   });
 
   it('keeps a previously customized natural handle instead of resetting a permanent profile', async () => {
@@ -454,6 +469,6 @@ describe.skipIf(!DB)('PostgresBotRosterStore', () => {
     expect((await pool.query('SELECT count(*)::integer AS n FROM users')).rows[0]?.n).toBe(0);
     expect(
       (await pool.query('SELECT count(*)::integer AS n FROM bot_roster_identities')).rows[0]?.n,
-    ).toBe(100);
+    ).toBe(BOT_ROSTER_SIZE);
   });
 });

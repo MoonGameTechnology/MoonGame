@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { setLocale } from '../../localization/runtime';
+import { setLocale, t } from '../../localization/runtime';
 import { EMPTY_STATS, type MetaStats } from './meta';
 import { defaultAppearance } from '../../packages/protocol/src/playerProfile';
 import { PORTRAITS } from './profileArt';
@@ -135,7 +135,8 @@ describe('публичный профиль и устаревшие ответы
       json: async () => ({
         ...publicData('~Orion'),
         kind: 'bot',
-        progress: { matches: 3, wins: 1 },
+        startingMatches: 2,
+        progress: { matches: 5, wins: 1, explored: 41, worlds: 11, buildings: 24 },
         recentMatches,
       }),
     }));
@@ -151,8 +152,10 @@ describe('публичный профиль и устаревшие ответы
       /pf-bot-badge|Командир под управлением ИИ|AI-controlled commander|>ИИ<|>AI</,
     );
     expect(html).toContain('value="70"');
-    expect(html).toContain(pfCell(copy.matches, '3'));
+    expect(html).toContain(pfCell(copy.matches, '5'));
     expect(html).toContain(pfCell(copy.wins, '1'));
+    expect(html).toContain(t('profile.history.starting', { n: 2 }));
+    expect(html).toContain(pfCell(t('profile.metric.worlds'), '11'));
     expect(html).toContain(copy.history);
     expect([...html.matchAll(/class="pf-history-main"/g)]).toHaveLength(3);
     for (const result of copy.results) expect(html).toContain(`<b>${result}</b>`);

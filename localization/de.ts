@@ -2514,6 +2514,7 @@ export const de: Record<string, string> = {
   'province.training-1.asteroid-pass': 'Asteroid Pass',
   'province.training-1.station': 'Observation Station',
   'profile.history.draw': 'Unentschieden',
+  'profile.history.starting': 'Die Statistik enthält {n} simulierte Trainingspartien. Der Verlauf zeigt auf dem Server abgeschlossene Partien.',
   'profile.history.empty': 'Noch kein Spielverlauf vorhanden.',
   'profile.history.loss': 'Niederlage',
   'profile.history.map': 'Karte: {map}',
