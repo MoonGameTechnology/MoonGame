@@ -6,7 +6,7 @@
  *
  * Правила пуска и самонаведения покрыты в `packages/shared-core/src/modules/missiles.test.ts`.
  * Здесь вопрос другой — «игрок пускает ракеты из ангара»: у своей базы с ракетами значок
- * «◇», тап по нему открывает карточку ракетной эскадры с «Пуск» и «Залп» и без удара,
+ * ракеты, тап по нему открывает карточку ракетной эскадры с «Пуск» и «Залп» и без удара,
  * патруля и перелёта; «Залп» взводит прицел, тап по чужому флоту пускает ракеты, и они
  * долетают и бьют цель.
  *
@@ -39,7 +39,10 @@ window.__missileTest = {
     const home = Object.values(s.planets).find((p) => p.owner === ME);
     home.buildings = home.buildings.filter((b) => b.type !== 'spaceport');
     home.buildings.push({ type: 'spaceport', level: 1, hp: __hpOfLevel('spaceport', 1) });
-    home.hangar = [{ id: 'sq:' + ME + ':m', units: [{ unit: 'cruise_missile', count: 3 }] }];
+    home.hangar = [
+      { id: 'sq:' + ME + ':m', units: [{ unit: 'cruise_missile', count: 3 }] },
+      { id: 'wing-port', units: [{ unit: 'interceptor', count: 1 }] },
+    ];
     delete home.sortie;
     const foe = Object.values(s.fleets).find((x) => x.owner !== ME && s.players[x.owner]);
     __setStance(s, ME, foe.owner, 'war');
@@ -66,6 +69,22 @@ window.__missileTest = {
     centerOn(home.position, Math.max(cam.scale, 1.6));
     return { home: home.id, sq: 'sq:' + ME + ':m', foe: foe.id };
   },
+  prepareHold: (home) => {
+    s = structuredClone(s);
+    const carrier = Object.values(s.fleets).find(f => f.owner === ME && f.location);
+    carrier.units = [{ unit: 'shuttle_carrier', count: 1 }];
+    carrier.hangar = [
+      { id: 'missile-hold', units: [{ unit: 'nuclear_missile', count: 1 }] },
+      { id: 'wing-hold', units: [{ unit: 'interceptor', count: 1 }] },
+    ];
+    carrier.location = home;
+    carrier.battleId = null;
+    carrier.movement = null;
+    clearSelection();
+    invalidatePanel();
+    renderPanel();
+    centerOn(s.planets[home].position, 2.2);
+  },
   stockPort: (id) => {
     s = structuredClone(s);
     s.planets[id].hangar = [];
@@ -79,7 +98,7 @@ window.__missileTest = {
     .reduce((n, u) => n + (u.unit === hull ? u.count : 0), 0),
   hits: () => {
     const r = canvas.getBoundingClientRect();
-    return __hangarHits().map((h) => ({ x: r.left + h.x, y: r.top + h.y, ids: h.squadronIds }));
+    return __hangarHits().map((h) => ({ x: r.left + h.x, y: r.top + h.y, kind: h.kind, ids: h.squadronIds }));
   },
   foeAt: (id) => {
     const a = __fleetAnchor(s.fleets[id]);
@@ -146,10 +165,17 @@ try {
       await enterSkirmish(page, { tap: phone });
       await page.waitForFunction(() => window.__missileTest.prepared());
       const ids = await t('prepare');
-      await page.waitForFunction(() => window.__missileTest.hits().length > 0);
-      const [badge] = await t('hits');
-      assert.deepEqual(badge.ids, [ids.sq], 'значок ангара несёт ракетную эскадру');
-
+      const marker = async (kind, squadron) => {
+        await page.waitForFunction(([k, id]) =>
+          window.__missileTest.hits().some(h => h.kind === k && h.ids.includes(id)), [kind, squadron]);
+        const hit = (await t('hits')).find(h => h.kind === kind && h.ids.includes(squadron));
+        assert.deepEqual(hit.ids, [squadron]);
+        return hit;
+      };
+      const aircraft = await marker('aircraft', 'wing-port');
+      const badge = await marker('missile', ids.sq);
+      assert.ok(aircraft.x < badge.x, 'separate icons on a mixed port');
+      await shot('0-znachki-porta');
       await tapAt(badge);
       await frame();
       assert.equal((await t('sel')).squadron, ids.sq, 'тап по значку выделил ракеты');
@@ -170,7 +196,10 @@ try {
       await tapAt(foe);
       await frame();
       assert.equal(await t('missiles'), 3, 'залп: три ракеты в полёте');
-      assert.equal(await t('left', ids.sq), 0, 'ангар опустел');
+      assert.equal(await t('left', ids.sq), 0, 'в ангаре закончились ракеты');
+      const remaining = await t('hits');
+      assert.ok(!remaining.some(h => h.ids.includes(ids.sq)));
+      assert.ok(remaining.some(h => h.kind === 'aircraft' && h.ids.includes('wing-port')));
       await shot('3-v-polyote');
 
       assert.ok(await t('run', 1), 'мир шагнул на час');
@@ -178,6 +207,16 @@ try {
       const hp = await t('hp', ids.foe);
       assert.ok(hp === null || hp.some((v) => v !== null), 'цель получила урон или погибла');
       await shot('4-popadanie');
+
+      await t('prepareHold', ids.home);
+      const wing = await marker('aircraft', 'wing-hold');
+      const rocket = await marker('missile', 'missile-hold');
+      assert.ok(wing.x < rocket.x, 'separate icons on a mixed carrier');
+      await shot('4b-znachki-nositelya');
+      await tapAt(rocket);
+      await frame();
+      assert.equal((await t('sel')).squadron, 'missile-hold');
+      assert.equal(await page.locator('#side [data-act="msllaunch"]').count(), 1);
 
       await t('openTree');
       await press(page.locator('#tech [data-ttab="missile"]'));
