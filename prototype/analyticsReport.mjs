@@ -27,6 +27,7 @@ import {
   tutorialAttempts,
   utcDay,
 } from './analytics.mjs';
+import { timeEconomyLines } from './timeEconomyAnalytics.mjs';
 
 function parseArgs(argv) {
   const out = { dir: 'playtest-logs', from: undefined, to: undefined, person: undefined, gone: 7 };
@@ -174,4 +175,5 @@ if (ts.length) {
     out.push(`  ${r.person.padEnd(18)} ${pct(r.rejectRate).padStart(5)} из ${r.actions}  ${r.codes.map(([c, n]) => `${c}×${n}`).join(', ')}`);
 }
 out.push('', 'Лента одного тестера: pnpm run analytics -- --person <id>');
+out.push(...timeEconomyLines(match));
 console.log(out.join('\n'));

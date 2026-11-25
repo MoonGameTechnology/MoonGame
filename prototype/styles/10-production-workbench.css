@@ -391,6 +391,24 @@ body:not(.hub-open) #codex {
 #tech {
   z-index: 49;
 }
+/* Queue receipts stay mounted during workbench repaints; they never intercept a tap. */
+#queue-notice {
+  position: fixed;
+  z-index: 50;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 1px solid var(--line-hi);
+  border-radius: 6px;
+  background: #071b24;
+  color: var(--fg);
+  text-align: center;
+  pointer-events: none;
+}
 #constructor .pw-content {
   min-width: 0;
 }
