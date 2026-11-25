@@ -46,6 +46,9 @@ export interface CommerceOffer {
   available: boolean;
   unavailableReason?: 'E_COMMERCE_UNAVAILABLE';
   price?: { amountMinor: number; currency: string };
+  /** The pack's list price per currency (TEC-10, `docs/time-economy-roadmap.md` §0), in minor
+   *  units. A reference, not a charge: `price` stays absent until a provider sells it. */
+  listPrices?: Array<{ amountMinor: number; currency: 'RUB' | 'USD' | 'EUR' }>;
 }
 
 export type CommerceOrderState =

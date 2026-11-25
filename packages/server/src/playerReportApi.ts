@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Measure, MeasureStore } from './reportMeasures';
 import { detach } from './detach';
 import type { MatchRoom } from './matchRoom';
@@ -95,11 +95,22 @@ export function registerPlayerReports(app: FastifyInstance, deps: Deps): void {
       clearInterval(timer);
     });
   }
-  const limited = slidingWindowIpLimiter({ now: Date.now, max: 30, windowMs: 60_000 });
-  app.get('/me/reports', async (req, reply) => {
+  const perMinute = (max: number) =>
+    slidingWindowIpLimiter({ now: Date.now, max, windowMs: 60_000 });
+  const ipLimited = perMinute(120);
+  const readLimited = perMinute(30);
+  const writeLimited = perMinute(30);
+  // Fastify resolves the client through the configured trusted proxy. Reject before
+  // body parsing and token lookup, including callers without a usable account.
+  const onRequest = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (ipLimited(req.ip))
+      return reply.header('Retry-After', '60').code(429).send({ error: 'E_RATE_LIMIT' });
+  };
+  app.get('/me/reports', { onRequest }, async (req, reply) => {
     const who = await deps.identify(req);
     if (!who) return reply.code(401).send({ error: 'E_UNAUTHORIZED' });
-    if (limited(who.accountId)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    if (readLimited(who.accountId))
+      return reply.header('Retry-After', '60').code(429).send({ error: 'E_RATE_LIMIT' });
     const offset = Number((req.query as { offset?: string }).offset ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
@@ -126,10 +137,11 @@ export function registerPlayerReports(app: FastifyInstance, deps: Deps): void {
       measuresUnavailable,
     });
   });
-  app.post('/matches/:id/reports', { bodyLimit: 4096 }, async (req, reply) => {
+  app.post('/matches/:id/reports', { bodyLimit: 4096, onRequest }, async (req, reply) => {
     const who = await deps.identify(req);
     if (!who) return reply.code(401).send({ error: 'E_UNAUTHORIZED' });
-    if (limited(who.accountId)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    if (writeLimited(who.accountId))
+      return reply.header('Retry-After', '60').code(429).send({ error: 'E_RATE_LIMIT' });
     const { id: match } = req.params as { id: string };
     const {
       seat,
