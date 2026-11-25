@@ -82,16 +82,12 @@ function seasonHtml(season: MetaSeasonView, busy: boolean): string {
 export function metaEconomyHtml(view: MetaEconomyView, busy = false): string {
   const tile = (m: MetaEconomyView['materials'][number]): string =>
     `<article class="me-card"><h4>${esc(t(m.nameKey))}</h4><div class="me-amounts"><span>${t('supply.tradable')} <b>${nfmt(m.tradable)}</b></span><span>${t('supply.personal')} <b>${nfmt(m.soulbound)}</b></span></div></article>`;
+  // Карточки ускорения и ресурсов (TEC-5) живут в «Арсенале», своей вкладкой (решение
+  // владельца 2026-11-25): это часть коллекции аккаунта, а не сырьё мастерской.
   const materials = view.materials.filter((m) => !m.card).map(tile).join('');
-  // Карточки ускорения и ресурсов (TEC-5) — своим блоком: это не сырьё для мастерской, их
-  // применяют в партии из бюджета ускорения.
-  const cards = view.materials.filter((m) => m.card).map(tile).join('');
   return (
     `<header class="me-head"><div><h2>${t('supply.title')}</h2><p class="me-hint">${t('supply.subtitle')}</p></div>${button('data-me-refresh', t('supply.retry'), busy)}</header>` +
     `<section class="me-section"><h3>${t('supply.materials')}</h3><div class="me-grid">${materials}</div></section>` +
-    (cards
-      ? `<section class="me-section"><h3>${t('supply.cards')}</h3><p class="me-hint">${t('supply.cards.hint')}</p><div class="me-grid">${cards}</div></section>`
-      : '') +
     `<section class="me-section"><h3>${t('supply.season')}</h3>${view.seasons.map((s) => seasonHtml(s, busy)).join('')}</section>`
   );
 }

@@ -37,13 +37,14 @@ try {
       await waitForApp(page);
       await page.locator('#cnew').click();
       await page.locator('[data-hub="arsenal"]').click();
-      await page.locator('[data-ar-tab="heroes"]').click();
-      const heroes = page.locator('.ar-hero-roster');
+      await page.locator('[data-ar-cat="heroes"]').click();
+      const heroes = page.locator('.ar-grid');
       if (width < 600) {
+        // Телефон: четыре плитки в ряд, как в разделах аукциона; пятый герой — на втором.
         const tiles = await heroes.locator('button').evaluateAll((buttons) =>
-          buttons.slice(0, 3).map((button) => button.getBoundingClientRect().top));
-        assert.equal(tiles[0], tiles[1]);
-        assert(tiles[2] > tiles[0]);
+          buttons.slice(0, 5).map((button) => button.getBoundingClientRect().top));
+        assert.equal(tiles[0], tiles[3]);
+        assert(tiles[4] > tiles[0]);
         assert(await heroes.evaluate((el) => el.scrollWidth <= el.clientWidth));
         assert.equal(await page.locator('.ar-hero-detail').count(), 0);
       }
@@ -55,7 +56,7 @@ try {
       assert((await page.locator('.ar-hero .hero-portrait').first().boundingBox()).width >= 40);
       assert.equal(await page.locator('[data-ar-hero-sector]').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-      const tabBox = await page.locator('[data-ar-tab="heroes"]').boundingBox();
+      const tabBox = await page.locator('[data-ar-cat="heroes"]').boundingBox();
       assert(tabBox.x + tabBox.width <= width);
       await page.screenshot({ path: `.playwright-mcp/hero-catalog-${locale}.png`, fullPage: true });
       if (width < 600) {
