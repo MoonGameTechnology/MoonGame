@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
-import { setLocale } from '../../localization/runtime';
+import { setLocale, t } from '../../localization/runtime';
 import { newGame, data } from './game';
 import { buildingLevel, type GameState } from '../../packages/shared-core/src/index';
 import {
@@ -332,6 +332,10 @@ describe('codex — карточка полной информации', () => {
     expect(codexHtml('m', 'nonesuch')).toBe('');
     expect(codexHtml('md', 'nonesuch')).toBe('');
     expect(codexHtml('hf', 'nonesuch')).toBe('');
+  });
+
+  it('карточка дальней оптики указывает единственный совместимый корпус', () => {
+    expect(codexHtml('md', 'long_range_optics')).toContain(cxRow(t('arsenal.fits'), t('data.scout')));
   });
 
   it('карточка здания: имя, цена, срок и уровни', () => {

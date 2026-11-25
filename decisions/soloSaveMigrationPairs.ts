@@ -554,6 +554,12 @@ export const SIEGE_LANCE_SOLO_MIGRATION = after(MISSILE_SILOS_SOLO_MIGRATION, {
   toRules: '0c4c7a54ca10d0', toData: '0.1.97', toDataHash: '14465cc1a21c7c',
 });
 
+/** Data 0.1.98 restricts new optics fittings to scouts. Existing stacks and queued
+ *  builds keep their modules and sight bonus when a solo save resumes. */
+export const SCOUT_OPTICS_SOLO_MIGRATION = after(SIEGE_LANCE_SOLO_MIGRATION, {
+  toRules: '1f4c51c2b49262', toData: '0.1.98', toDataHash: '144eee8eaf5dae',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -615,4 +621,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   ENERGY_WEIGHT_SOLO_MIGRATION,
   MISSILE_SILOS_SOLO_MIGRATION,
   SIEGE_LANCE_SOLO_MIGRATION,
+  SCOUT_OPTICS_SOLO_MIGRATION,
 ];
