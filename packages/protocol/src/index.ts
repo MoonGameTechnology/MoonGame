@@ -329,6 +329,9 @@ export interface HashField {
   hash?: string;
 }
 
+/** Maximum game hours in a single paid queue order. */
+export const MAX_QUEUE_SPEEDUP_HOURS = 1000;
+
 /** Public read-only catalog for this world; never executable code or credentials. */
 export interface MatchRulesCatalog {
   id: string;
@@ -336,6 +339,8 @@ export interface MatchRulesCatalog {
   data: import('@void/shared-core').GameData;
   config: MatchConfig;
   actions: string[];
+  /** Running room-clock milliseconds per wall millisecond, independent of config.timeScale. */
+  clockScale?: number;
   view?: { fortressDeployCost?: import('@void/shared-core').ResourceBag };
 }
 

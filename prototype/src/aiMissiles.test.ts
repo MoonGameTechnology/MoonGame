@@ -90,7 +90,10 @@ const hullOf = (units: { unit: string; count: number }[]): number =>
 
 describe('ракетная доктрина строит ракеты', () => {
   it('на войне ракетная доктрина заказывает крылатую ракету', () => {
-    const built = only(orders(withPort(game2())), 'unit.build').map(
+    const s = withPort(game2());
+    expect(only(orders(withPort(game2())), 'unit.build').some(a => (a.payload as { unit: string }).unit === 'cruise_missile')).toBe(false);
+    home(s).buildings.push({ type: 'missile_silos', level: 1, hp: data.buildings.missile_silos!.hp });
+    const built = only(orders(s), 'unit.build').map(
       (a) => (a.payload as { unit: string }).unit,
     );
     expect(built).toContain('cruise_missile');

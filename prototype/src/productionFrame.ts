@@ -3,11 +3,13 @@
  * (заказ владельца 2026-11-09 «сначала линии»). Разметка чистая; что в каталоге, решает
  * `shipyard.ts`, какие разделы у линии — `decisions/productionSections.ts`.
  */
+import { displayUnit, esc } from './format';
+import { data } from './gameData';
 import { holoIcon } from './holographicIcons';
 import { t } from '../../localization/runtime';
 import { LANE_NAME } from './productionQueueView';
 import { LANE_SECTIONS, laneOfSection, type ProductionLane } from '../../decisions/productionSections';
-import type { YardTab } from './shipyard';
+import type { YardDraft, YardTab } from './shipyard';
 
 /** Подвкладки каталога линии; какие из них у какой линии — `LANE_SECTIONS`. */
 export const YARD_TABS: [YardTab, string][] = [
@@ -62,5 +64,36 @@ export function yardBoxHtml(
     (frame.context ?? '') +
     templates +
     `<div class="pw-work"><div class="pw-lane-pane"><nav id="cn-queue" class="pw-lane-list">${queue}</nav>${frame.orders ?? ''}</div>${catalog}</div>${order}</div>`
+  );
+}
+
+/** Последний отправленный заказ окна: вкладка и черновик, каким он ушёл в ядро. */
+export interface LastOrder {
+  tab: YardTab;
+  draft: YardDraft;
+}
+
+/**
+ * Кнопка «Как в прошлый раз» в шапке окна (UIX-7.3): собирает последний заказ заново —
+ * вкладку, корпус, модули, число и мир. Пока окно и так стоит на этом заказе, кнопки нет:
+ * повторить его можно самой «Построить».
+ */
+export function repeatOrderHtml(last: LastOrder | null, tab: YardTab, draft: YardDraft): string {
+  if (!last) return '';
+  const d = last.draft;
+  const same =
+    last.tab === tab &&
+    d.hull === draft.hull &&
+    d.count === draft.count &&
+    d.planet === draft.planet &&
+    d.troop === draft.troop &&
+    d.modules.length === draft.modules.length &&
+    d.modules.every((id, i) => id === draft.modules[i]);
+  if (same) return '';
+  const what = `${esc(displayUnit(d.hull))} ×${d.count}`;
+  const label = `${t('yard.again')}: ${what}`;
+  return (
+    `<button class="cn-again btn-quiet" data-cnagain${data.units[d.hull]?.warhead ? ' data-direct-order' : ''} aria-label="${label}" title="${label}">` +
+    `<span aria-hidden="true">↻</span> <span class="cn-ag-k">${t('yard.again')}:</span> ${what}</button>`
   );
 }

@@ -651,7 +651,8 @@
     "upkeep": {},
     "warhead": {
       "damage": 100,
-      "blastRadius": 12
+      "blastRadius": 12,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,
@@ -686,7 +687,8 @@
     "upkeep": {},
     "warhead": {
       "damage": 75,
-      "blastRadius": 42
+      "blastRadius": 42,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,
@@ -722,7 +724,8 @@
     "warhead": {
       "damage": 110,
       "blastRadius": 20,
-      "structureMultiplier": 3
+      "structureMultiplier": 3,
+      "productionBuilding": "missile_silos"
     },
     "slots": {
       "weapon": 0,

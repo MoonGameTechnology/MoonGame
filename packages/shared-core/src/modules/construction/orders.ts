@@ -28,7 +28,8 @@ import { FORTRESS_CORE, buildingRepairQuote } from '../../state/fortress';
 import {
   GROUND_FACILITY,
   hasGroundFacility,
-  hasShipyard,
+  missileProductionBlocker,
+  unitBuildSiteBlocker,
   unitYardLevelBlocker,
 } from '../../state/buildFacilities';
 import type { StructureDamage } from '../../util/structureDamage';
@@ -40,7 +41,6 @@ import { matchBuildingHours, matchCost } from '../../util/pricing';
 import { mobilizationHead } from '../../state/mobilization';
 import { orderLane } from '../../state/buildLane';
 import { scheduleCompletion } from './schedule';
-import { shuttleBayAt } from '../../state/shuttle';
 import { validateLoadout, withBonusSlots } from '../../util/loadout';
 import { worksFor } from '../../util/infestation';
 
@@ -274,28 +274,8 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       return h.reject('E_NOT_BUILDABLE');
     }
     requireUnlocked(h, action.playerId, 'unit', payload.unit, planet.id);
-    // Челнок строится В КОСМОПОРТЕ и остаётся в нём. Порт — только ворота (SHU-1.1):
-    // ноль вместимости читается как «порта нет», а предела нет вовсе — космопорт
-    // держит сколько угодно машин (SHU-5.1, резолюция владельца 2026-09-26).
-    const isShuttle = def.traits.includes('shuttle');
-    if (isShuttle && shuttleBayAt(planet, h.ctx.data) <= 0) {
-      return h.reject('E_NO_PORT');
-    }
-    if (!isShuttle && def.domain === 'space' && !hasShipyard(planet, h.ctx.data)) {
-      return h.reject('E_NO_SHIPYARD');
-    }
-    // Класс корпуса против размера стапеля (решение владельца 15). Отдельный код от
-    // `E_NO_SHIPYARD`: «верфи нет» и «верфь мала» игроку говорят разное — первое лечится
-    // постройкой, второе прокачкой, и подменять их значило бы отправить его строить
-    // вторую верфь там, где нужна та же, но выше.
-    const yardBlock = unitYardLevelBlocker(planet, def, h.ctx.data);
-    if (yardBlock) return h.reject(yardBlock);
-    // Наземный юнит идёт в СВОЁ здание: пехота в казармы, техника на завод
-    // (ROS-1.1). Отказ называет недостающее здание, а не «наземное производство» —
-    // игроку из кода отказа должно быть видно, что именно строить.
-    if (def.domain === 'ground' && !hasGroundFacility(planet, h.ctx.data, def.kind)) {
-      return h.reject(GROUND_FACILITY[def.kind].code);
-    }
+    const facility = unitBuildSiteBlocker(planet, def, h.ctx.data) ?? unitYardLevelBlocker(planet, def, h.ctx.data);
+    if (facility) return h.reject(facility);
     // ДЕСАНТНЫЙ ЧЕЛНОК строится сразу с бойцом внутри (SHU-5.2, резолюция владельца
     // 2026-09-26): игрок выбирает наземный юнит, платит за челнок и за него, и условия
     // постройки бойца — открытие технологией и его здание на ЭТОМ мире — те же, что у
@@ -485,6 +465,9 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     } else if (site.kind === 'unit' && typeof site.unit === 'string') {
       // Resuming starts the build again, so it passes the order's gate (BAL-19).
       requireUnlocked(h, action.playerId, 'unit', site.unit, planet.id);
+      const def = h.ctx.data.units[site.unit];
+      const facility = def && missileProductionBlocker(planet, def);
+      if (facility) return h.reject(facility);
     }
     // BLD-1: возобновление — это СТАРТ, а полоса одна. В очередь его не ставим:
     // приостановленная стройка уже хранит свой прогресс и остаток цены отдельно

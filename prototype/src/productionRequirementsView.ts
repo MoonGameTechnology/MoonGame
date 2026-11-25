@@ -28,6 +28,7 @@ export function productionRequirementsHtml(
   kind: 'building' | 'unit',
   id: string,
   liveShortage = false,
+  count = 1,
 ): string {
   const needs = productionRequirements(state, me, world, data, kind, id);
   const rows: string[] = [];
@@ -37,7 +38,7 @@ export function productionRequirementsHtml(
     const def = data.buildings[id];
     const level = Math.max(0, ...planet.buildings.filter(b => b.type === id).map(b => b.level));
     const price = kind === 'unit' && data.units[id]
-      ? completedUnitSpend(state, { unit: id, count: 1, modules: [] })
+      ? completedUnitSpend(state, { unit: id, count, modules: [] })
       : def && level < buildingMaxLevel(def) ? matchCost(state, buildingLevel(def, level + 1).cost) : {};
     const shortage = Object.fromEntries(Object.entries(price).map(([r,n]) => [r, Math.ceil(n - (state.players[me]?.resources[r] ?? 0))]).filter(([,n]) => Number(n) > 0));
     if (Object.keys(shortage).length) {

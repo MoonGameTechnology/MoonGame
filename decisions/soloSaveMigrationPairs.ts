@@ -541,12 +541,17 @@ export const ENERGY_WEIGHT_SOLO_MIGRATION = after(BUILD_QUEUE_SOLO_MIGRATION, {
   toRules: '0e50c65aaec581', toData: '0.1.95', toDataHash: '0adc74c8372392',
 });
 
-/** Data 0.1.96 (owner 2026-11-25): the `siege_lance` hull is gone from the catalogue, its
+/** Existing research, paid construction and hangar stock carry over. New missile orders need silos. */
+export const MISSILE_SILOS_SOLO_MIGRATION = after(ENERGY_WEIGHT_SOLO_MIGRATION, {
+  toRules: '1317b684199803', toData: '0.1.96', toDataHash: '1e8f7e8675a8fd',
+});
+
+/** Data 0.1.97 (owner 2026-11-25): the `siege_lance` hull is gone from the catalogue, its
  *  unlock in `siege_doctrine`, the starter arsenal, the salvage table and the proving ground.
  *  No solo save holds one: the production roster never offered it and the proving ground is
  *  not saved, so a save of the previous release reads as is. */
-export const SIEGE_LANCE_SOLO_MIGRATION = after(ENERGY_WEIGHT_SOLO_MIGRATION, {
-  toRules: '15ce9bd1b09842', toData: '0.1.96', toDataHash: '1700aa0573261e',
+export const SIEGE_LANCE_SOLO_MIGRATION = after(MISSILE_SILOS_SOLO_MIGRATION, {
+  toRules: '0c4c7a54ca10d0', toData: '0.1.97', toDataHash: '14465cc1a21c7c',
 });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
@@ -608,5 +613,6 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CARDS_SOLO_MIGRATION,
   BUILD_QUEUE_SOLO_MIGRATION,
   ENERGY_WEIGHT_SOLO_MIGRATION,
+  MISSILE_SILOS_SOLO_MIGRATION,
   SIEGE_LANCE_SOLO_MIGRATION,
 ];

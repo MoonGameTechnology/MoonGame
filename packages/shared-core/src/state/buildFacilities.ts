@@ -74,6 +74,12 @@ export function hasGroundFacility(planet: Planet, data: GameData, kind: UnitDef[
   return hasCapability(planet, data, GROUND_FACILITY[kind].capability);
 }
 
+export function missileProductionBlocker(planet: Planet, def: UnitDef): 'E_NO_MISSILE_SILO' | null {
+  const building = def.warhead?.productionBuilding;
+  return building && !planet.buildings.some(b => b.type === building && b.hp > 0)
+    ? 'E_NO_MISSILE_SILO' : null;
+}
+
 /**
  * ГДЕ ЭТОТ ЮНИТ ВООБЩЕ МОЖНО ЗАЛОЖИТЬ — тот же гейт зданий, что применяет `unit.build`,
  * вынесенный наружу чистой функцией. Возвращает код отказа или `null`, если мир годится.
@@ -90,7 +96,9 @@ export function unitBuildSiteBlocker(
   planet: Planet,
   def: UnitDef,
   data: GameData,
-): 'E_NO_PORT' | 'E_NO_SHIPYARD' | 'E_NO_BARRACKS' | 'E_NO_FACTORY' | null {
+): 'E_NO_PORT' | 'E_NO_SHIPYARD' | 'E_NO_BARRACKS' | 'E_NO_FACTORY' | 'E_NO_MISSILE_SILO' | null {
+  const missile = missileProductionBlocker(planet, def);
+  if (missile) return missile;
   if (def.traits.includes('shuttle')) {
     return shuttleBayAt(planet, data) > 0 ? null : 'E_NO_PORT';
   }
