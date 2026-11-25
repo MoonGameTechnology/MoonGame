@@ -51,6 +51,7 @@ import { fmtJoinWindow, joinWindow, rowAction, type MatchRules, type MatchTab } 
 import { openSetup } from './setupScreen';
 import { canCreateOnlineMatch, forgetMatchCreation, initMatchCreation, refreshMatchCreation } from './matchCreation';
 import { readLocal, writeLocal } from './localStore';
+import { PLAYER_BUILD } from './playerBuild';
 
 /** Что обозревателю нужно от игры. Живёт в `main.ts`. */
 export interface MatchBrowserHost {
@@ -455,6 +456,8 @@ function renderMatches(): void {
     tab: activeTab,
     rows: rows.length,
     hiddenByFilter: все.length - rows.length,
+    // Одиночная схватка — только в тестовых сборках (заказ 2026-11-25, правило 7).
+    solo: !PLAYER_BUILD,
   });
   // Карточка «Сервер не отвечает» с адресом — `browserFallback.ts`, правило 4. Она и есть
   // сообщение о беде, поэтому то же в строке статуса гасится (правило 5).

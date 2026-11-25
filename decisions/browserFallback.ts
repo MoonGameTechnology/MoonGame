@@ -32,6 +32,8 @@
  *    рядом с сообщением. Одиночная игра отвечала бы на вопрос, которого он не задавал.
  *    Беда связи важнее: сервер, который не ответил, называется бедой связи даже если
  *    фильтр в это время что-то скрывал бы — иначе игрок крутил бы фильтры вместо адреса.
+ * 7. **Нет одиночной схватки — нет и пути в неё.** Боевая сборка — только сеть (заказ
+ *    владельца 2026-11-25): там, где тестовая сборка зовёт в одиночную игру, путь пустой.
  */
 
 /** Вкладки страницы матчей. */
@@ -77,6 +79,8 @@ export interface BrowserState {
   /** Сколько строк этой вкладки скрыл фильтр (BRW-3). Нет поля ⇒ фильтра нет —
    *  вкладки «Мои» и «Архив» он не трогает, да и панель там не показывается. */
   hiddenByFilter?: number;
+  /** Есть ли в сборке одиночная схватка (правило 7). Нет поля ⇒ есть. */
+  solo?: boolean;
 }
 
 /** Пустая вкладка при пришедшем списке: у каждой своё сообщение и свой путь (правило 1). */
@@ -87,8 +91,13 @@ const EMPTY: Readonly<Record<BrowserTab, Fallback>> = {
   corporate: { kind: 'empty', message: 'browser.empty.corporate', next: null },
 };
 
-/** Что показать вместо списка (правила 1–3, 6). */
+/** Что показать вместо списка (правила 1–3, 6, 7). */
 export function fallbackFor(st: BrowserState): Fallback {
+  const plan = fallbackPlan(st);
+  return plan.kind === 'empty' && plan.next === 'solo' && st.solo === false ? { ...plan, next: null } : plan;
+}
+
+function fallbackPlan(st: BrowserState): Fallback {
   if (!st.loaded) {
     return st.failed
       ? { kind: 'empty', message: 'browser.server-down', next: 'solo' }

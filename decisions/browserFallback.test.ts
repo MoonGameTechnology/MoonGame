@@ -90,3 +90,17 @@ describe('фильтр спрятал всё (BRW-3)', () => {
     );
   });
 });
+
+describe('без одиночной схватки (правило 7, заказ 2026-11-25)', () => {
+  it('пустая «Доступные» и беда связи не зовут в одиночную игру', () => {
+    expect(fallbackFor({ loaded: true, failed: false, rows: 0, tab: 'available', solo: false })).toEqual({
+      kind: 'empty', message: 'browser.empty.available', next: null,
+    });
+    expect(fallbackFor({ loaded: false, failed: true, rows: 0, tab: 'available', solo: false })).toEqual({
+      kind: 'empty', message: 'browser.server-down', next: null,
+    });
+  });
+  it('другие пути остаются: «Мои» по-прежнему ведут на «Доступные»', () => {
+    expect(fallbackFor({ loaded: true, failed: false, rows: 0, tab: 'active', solo: false })).toMatchObject({ next: 'available' });
+  });
+});

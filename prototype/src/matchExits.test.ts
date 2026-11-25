@@ -31,6 +31,11 @@ describe('bannerOffersRestart', () => {
   it('offers nothing when there is no match status at all', () => {
     expect(bannerOffersRestart(false, undefined)).toBe(false);
   });
+
+  // Боевая сборка — только сеть (заказ 2026-11-25): «к ботам» вело бы в одиночную схватку.
+  it('offers nothing in a build without single-player skirmish', () => {
+    expect(bannerOffersRestart(false, 'ended', false)).toBe(false);
+  });
 });
 
 describe('BANNER_FORGOTTEN', () => {

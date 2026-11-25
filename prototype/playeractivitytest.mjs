@@ -51,13 +51,16 @@ try {
     const channel = packets[0].body.channel;
     assert.match(channel, /^[a-f0-9]{32}$/);
     assert(packets.every((p) => p.body.channel === channel));
-    const sectorEntry = page.waitForResponse(
-      (r) => r.url() === site.url + '/activity/pulse' && r.request().postDataJSON().sectorZero === true,
-      { timeout: 10_000 },
-    );
-    await page.locator('#hub-sector-zero').click();
-    await sectorEntry;
-    assert.equal(packets.filter((p) => p.body.sectorZero).length, 1);
+    // Вход в Sector Zero есть только в тестовой сборке (заказ 2026-11-25): боевая — без него.
+    if (!phone) {
+      const sectorEntry = page.waitForResponse(
+        (r) => r.url() === site.url + '/activity/pulse' && r.request().postDataJSON().sectorZero === true,
+        { timeout: 10_000 },
+      );
+      await page.locator('#hub-sector-zero').click();
+      await sectorEntry;
+      assert.equal(packets.filter((p) => p.body.sectorZero).length, 1);
+    } else assert.equal(await page.locator('#hub-sector-zero').count(), 0);
     // A loaded CI runner can take over a second to deliver a pulse to the route, so the
     // visibility steps wait for the packet itself instead of a fixed pause.
     const lastPulse = async (active) => {
@@ -92,7 +95,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `PASS ${phone ? 'phone player' : 'desktop alpha'}: immediate login and Sector Zero entry, padded address, foreground/background, stable channel, offline observation`,
+      `PASS ${phone ? 'phone player' : 'desktop alpha'}: immediate login${phone ? ', no Sector Zero entry' : ' and Sector Zero entry'}, padded address, foreground/background, stable channel, offline observation`,
     );
   }
 } finally {

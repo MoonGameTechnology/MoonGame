@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { launchBrowser, serve, waitForApp, enterHubByCallsign } from './harnessKit.mjs';
 const html = readFileSync('prototype/dist/void-dominion-rustore.html', 'utf8');
 assert.doesNotMatch(html, /id=["'](?:sector-zero|hub-sector-zero|sz-[^"']*)["']/);
-assert.match(readFileSync('prototype/dist/void-dominion-player.html', 'utf8'), /id="hub-sector-zero"/);
+// Sector Zero вырезан и со страницы игры для игроков (заказ 2026-11-25); тестовая сборка его несёт.
+assert.doesNotMatch(readFileSync('prototype/dist/void-dominion-player.html', 'utf8'), /id="hub-sector-zero"/);
+assert.match(readFileSync('prototype/dist/void-dominion.html', 'utf8'), /id="hub-sector-zero"/);
 const site = await serve({ '/': html });
 const browser = await launchBrowser();
 try {

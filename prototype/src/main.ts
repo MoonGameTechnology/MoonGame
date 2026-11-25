@@ -3528,7 +3528,7 @@ initSectorZeroShell({
   },
   back: () => {
     openHub();
-    $('hub-sector-zero').focus({ preventScroll: true });
+    document.getElementById('hub-sector-zero')?.focus({ preventScroll: true });
   },
   openSettings,
   note,
@@ -3794,7 +3794,7 @@ function frame(nowReal: number, nativeGap: number) {
   // на ТЕЛЕФОНЕ узел полосы скорости не гасится никогда: её ряд раскрывает кнопка скорости
   // (UIX-3.2), и погашенный узел не раскрылся бы.
   if (banner) {
-    const html = bannerOffersRestart(NET, s.match?.status)
+    const html = bannerOffersRestart(NET, s.match?.status, !__PLAYER_BUILD__)
       ? `<div class="bn-text">${esc(banner)}</div><button class="bn-btn" data-restart>${t('hub.back-to-bots')}</button>`
       : `<div class="bn-text">${esc(banner)}</div>`;
     if (html !== lastBannerHtml) {
