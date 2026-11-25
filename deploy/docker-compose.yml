@@ -139,7 +139,7 @@ services:
       # Persistent system profiles gradually fill ordinary PvP rooms (AUTH required).
       # Lowering these limits never evicts bots from matches already in progress.
       BOT_FILL_PERCENT: ${BOT_FILL_PERCENT:-0}
-      BOT_ACTIVE_LIMIT: ${BOT_ACTIVE_LIMIT:-20}
+      BOT_ACTIVE_LIMIT: ${BOT_ACTIVE_LIMIT:-500}
       BOT_JOIN_MIN_MS: ${BOT_JOIN_MIN_MS:-300000}
       BOT_JOIN_MAX_MS: ${BOT_JOIN_MAX_MS:-900000}
       # Durable matches: snapshots to the postgres service over the compose network.

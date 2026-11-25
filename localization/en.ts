@@ -3085,6 +3085,7 @@ export const en: Record<string, string> = {
 
   // --- queue — Очередь стройки: постановка, улучшение, отказы.
   'profile.history.draw': 'Draw',
+  'profile.history.starting': 'Totals include {n} simulated training matches. The history lists matches completed on the server.',
   'profile.history.empty': 'No match history yet.',
   'profile.history.loss': 'Defeat',
   'profile.history.map': 'Map: {map}',

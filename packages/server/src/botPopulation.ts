@@ -24,7 +24,7 @@ export function botPopulationConfig(env: Record<string, string | undefined>): Bo
   };
   const config = {
     fillPercent: count('BOT_FILL_PERCENT', 0, 0, 35),
-    activeLimit: count('BOT_ACTIVE_LIMIT', 20, 0, BOT_ROSTER_SIZE),
+    activeLimit: count('BOT_ACTIVE_LIMIT', BOT_ROSTER_SIZE, 0, BOT_ROSTER_SIZE),
     joinMinMs: count('BOT_JOIN_MIN_MS', 300_000, 1_000, 3_600_000),
     joinMaxMs: count('BOT_JOIN_MAX_MS', 900_000, 1_000, 3_600_000),
   };

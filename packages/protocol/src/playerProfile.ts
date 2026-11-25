@@ -74,6 +74,8 @@ export interface PlayerProfile extends ProfileAppearance {
   premium?: boolean;
   /** Absent on human profiles, including a human's temporary AI substitute. */
   kind?: 'bot';
+  /** Simulated matches included in a roster bot’s opening record. */
+  startingMatches?: number;
   /** At most BOT_PROFILE_HISTORY_LIMIT results, newest first; only supplied for bots. */
   recentMatches?: BotProfileMatch[];
 }

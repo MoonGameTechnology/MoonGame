@@ -2518,6 +2518,7 @@ export const pl: Record<string, string> = {
   'province.training-1.asteroid-pass': 'Przesmyk asteroidów',
   'province.training-1.station': 'Stacja obserwacyjna',
   'profile.history.draw': 'Remis',
+  'profile.history.starting': 'Statystyki obejmują symulowane mecze treningowe ({n}). Historia pokazuje mecze zakończone na serwerze.',
   'profile.history.empty': 'Historia meczów jest na razie pusta.',
   'profile.history.loss': 'Porażka',
   'profile.history.map': 'Mapa: {map}',

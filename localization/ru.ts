@@ -3091,6 +3091,7 @@ export const ru: Record<string, string> = {
 
   // --- queue — Очередь стройки: постановка, улучшение, отказы.
   'profile.history.draw': 'Ничья',
+  'profile.history.starting': 'В статистику входят тренировочные партии бота ({n}). В истории показаны матчи, завершённые на сервере.',
   'profile.history.empty': 'История матчей пока пуста.',
   'profile.history.loss': 'Поражение',
   'profile.history.map': 'Карта: {map}',

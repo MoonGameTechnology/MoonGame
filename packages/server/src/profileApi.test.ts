@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 import { Pool } from 'pg';
-import { defaultAppearance, medalGrade } from '@void/protocol';
+import { PROFILE_MEDALS, defaultAppearance, medalGrade } from '@void/protocol';
 import { registerProfileApi, type ProfileApiDeps } from './profileApi';
+import { botStartingCareer } from './botStartingCareer';
 import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from './profileStore';
 import { MemoryCommanderStore, MemoryUserStore, MemoryCorpStore, migrate } from './store';
 import { creditProfileMatch } from './profileCredit';
@@ -122,13 +123,23 @@ describe('persistent bot public profiles', () => {
         headers: { authorization: 'Alice' },
       });
       expect(view.statusCode).toBe(200);
+      const opening = botStartingCareer(bot.seed);
+      const progress = {
+        ...opening.progress,
+        matches: opening.progress.matches + 24,
+        wins: opening.progress.wins + 12,
+        explored: opening.progress.explored + 72,
+      };
+      const medals = PROFILE_MEDALS.filter(({ id }) => medalGrade(id, progress));
       expect(view.json()).toEqual({
         kind: 'bot',
         login: bot.login,
         portrait: bot.portrait,
-        xp: bot.xp,
-        progress: { matches: 24, wins: 12, explored: 72 },
-        slots: ['first', 'map', 'service', ...Array(12).fill(null)],
+        xp: opening.xp + bot.xp,
+        startingMatches: opening.progress.matches,
+        statistics: { matches: progress.matches, wins: progress.wins },
+        progress,
+        slots: defaultAppearance().slots.map((_, i) => medals[i]?.id ?? null),
         recentMatches: [
           {
             matchId: result.matchId,
@@ -166,7 +177,7 @@ describe('persistent bot public profiles', () => {
       await app.close();
     }
   });
-  it('starts without medals and never redirects user reads or writes to a bot', async () => {
+  it('keeps opening medals out of human accounts and never redirects user reads or writes to a bot', async () => {
     const bots = roster();
     // Even a resolver that returns the bot for a real login cannot take over that profile.
     bots.findByLogin.mockImplementation(async () => ({ ...bot, xp: 0 }));
@@ -179,8 +190,10 @@ describe('persistent bot public profiles', () => {
           headers: { authorization: 'Alice' },
         })
       ).json();
-      expect(fresh.progress).toEqual({});
-      expect(fresh.slots).toEqual(defaultAppearance().slots);
+      expect(fresh.progress).toEqual(botStartingCareer(bot.seed).progress);
+      expect(fresh.slots.filter(Boolean)).toEqual(
+        PROFILE_MEDALS.filter(({ id }) => medalGrade(id, fresh.progress)).map(({ id }) => id),
+      );
       expect(fresh.recentMatches).toEqual([]);
       bots.findByLogin.mockClear();
       await profiles.credit('human', [{ accountId: alice, progress: { matches: 15, wins: 7 } }]);

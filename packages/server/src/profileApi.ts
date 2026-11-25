@@ -12,6 +12,7 @@ import type { Identity } from './matchApi';
 import type { CommanderStore, UserStore, CorpStore } from './store';
 import type { ProfileStore } from './profileStore';
 import type { RegistrationRewardStore } from './registrationRewardStore';
+import { botProfileTotals } from './botStartingCareer';
 import type { BotRosterStore } from './botRoster';
 import { slidingWindowIpLimiter } from './rateLimit';
 
@@ -86,17 +87,17 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     if (!login || !deps.bots) return reply.code(404).send({ error: 'E_NO_PROFILE' });
     const bot = await deps.bots.findByLogin(login);
     if (!bot) return reply.code(404).send({ error: 'E_NO_PROFILE' });
-    const [progress, history] = await Promise.all([
+    const [earnedProgress, history] = await Promise.all([
       deps.profiles.progress(bot.id),
       deps.bots.recentMatches(bot.id, BOT_PROFILE_HISTORY_LIMIT),
     ]);
-    const earned = PROFILE_MEDALS.filter((medal) => medalGrade(medal.id, progress) !== null);
+    const totals = botProfileTotals(bot.seed, bot.xp, earnedProgress);
+    const earned = PROFILE_MEDALS.filter((medal) => medalGrade(medal.id, totals.progress) !== null);
     const profile: PlayerProfile = {
       kind: 'bot',
       login: bot.login,
       portrait: bot.portrait,
-      xp: bot.xp,
-      progress,
+      ...totals,
       slots: defaultAppearance().slots.map((_, i) => earned[i]?.id ?? null),
       // Project explicitly: server-only bot/seat identifiers never cross the public API.
       recentMatches: history.slice(0, BOT_PROFILE_HISTORY_LIMIT).map((match) => ({

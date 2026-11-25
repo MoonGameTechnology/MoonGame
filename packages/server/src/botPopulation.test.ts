@@ -10,6 +10,7 @@ import {
   recoverBotPopulation,
   settleBotMatch,
 } from './botPopulation';
+import { botProfileTotals, botStartingCareer } from './botStartingCareer';
 import { MemoryProfileStore } from './profileStore';
 import { seatClaimAction, seatConfirmAction } from './joinSeat';
 import { createDevMatch, loadShippedData } from './scenario';
@@ -83,11 +84,13 @@ function ended(matchId: string, state: GameState): MatchSnapshot {
 
 describe('persistent bot population admission', () => {
   it('defaults to opt-in and validates the ratio, global cap and real-time interval', () => {
-    expect(botPopulationConfig({})).toEqual({ ...CONFIG, fillPercent: 0 });
+    expect(botPopulationConfig({})).toEqual({ ...CONFIG, fillPercent: 0, activeLimit: 500 });
     expect(botPopulationConfig({ BOT_FILL_PERCENT: '35', BOT_ACTIVE_LIMIT: '100' })).toEqual({
       ...CONFIG,
       activeLimit: 100,
     });
+    expect(botPopulationConfig({ BOT_ACTIVE_LIMIT: '500' }).activeLimit).toBe(500);
+    expect(() => botPopulationConfig({ BOT_ACTIVE_LIMIT: '501' })).toThrow('E_BOT_CONFIG');
     for (const raw of ['36', '-1', '1.5', 'NaN', '', ' 2', '1e2'])
       expect(() => botPopulationConfig({ BOT_FILL_PERCENT: raw })).toThrow('E_BOT_CONFIG');
     expect(() => botPopulationConfig({ BOT_JOIN_MIN_MS: '0' })).toThrow('E_BOT_CONFIG');
@@ -272,9 +275,16 @@ describe('bot results and restart recovery', () => {
     expect(await w.bots.activeMatchIds()).toEqual([]);
     for (const seat of seats) {
       const won = seat.playerId === 'p6';
-      expect(await w.profiles.progress(seat.botId)).toMatchObject({ matches: 1 });
-      expect((await w.profiles.progress(seat.botId)).wins ?? 0).toBe(won ? 1 : 0);
-      expect((await w.bots.findByLogin(seat.login))?.xp).toBe(won ? 120 : 80);
+      const earned = await w.profiles.progress(seat.botId);
+      const bot = (await w.bots.findByLogin(seat.login))!;
+      expect(earned).toMatchObject({ matches: 1 });
+      expect(earned.wins ?? 0).toBe(won ? 1 : 0);
+      expect(bot.xp).toBe(won ? 120 : 80);
+      const opening = botStartingCareer(bot.seed);
+      expect(botProfileTotals(bot.seed, bot.xp, earned)).toMatchObject({
+        xp: opening.xp + (won ? 120 : 80),
+        statistics: { matches: opening.progress.matches + 1, wins: opening.progress.wins + Number(won) },
+      });
       expect(await w.bots.recentMatches(seat.botId)).toEqual([
         expect.objectContaining({
           matchId: w.id,
