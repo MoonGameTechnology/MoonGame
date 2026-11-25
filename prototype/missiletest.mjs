@@ -207,7 +207,7 @@ try {
         const card = button(hull).locator('xpath=ancestor::article');
         assert.equal(await card.locator('img').count(), 1);
         const count = hull === 'shard_missile' ? 2 : 1;
-        if (count > 1) await press(card.locator('[data-cncount="+"]'));
+        if (count > 1) await press(card.locator('[data-missile-step="+"]'));
         if (shots && count > 1) {
           await button(hull).scrollIntoViewIfNeeded();
           await shot('6-proizvodstvo');

@@ -241,6 +241,7 @@ export function normalizeDraft(
   const next = { ...draft, modules: [...draft.modules] };
   if (owned.length && !owned.includes(next.hull)) {
     next.hull = owned[0]!;
+    next.count = 1;
     next.modules = [];
   }
   // Мир проверяется ПОД ВЫБРАННЫЙ КОРПУС: переключение вкладки меняет и требование к
@@ -893,7 +894,7 @@ export function initShipyard(host: YardHost) {
     }
     const hull = (tg.closest('.cn-hbtn') as HTMLElement | null)?.dataset.cnhull;
     if (hull) {
-      draft = { ...draft, hull, modules: host.preparedModules?.(hull) ?? [], slot: undefined, unfit: false };
+      draft = { ...draft, hull, count: hull === draft.hull ? draft.count : 1, modules: host.preparedModules?.(hull) ?? [], slot: undefined, unfit: false };
       paint();
       return;
     }
@@ -927,9 +928,10 @@ export function initShipyard(host: YardHost) {
       paint();
       return;
     }
-    const step = (tg.closest('[data-cncount]') as HTMLElement | null)?.dataset.cncount;
+    const missileStep = tg.closest<HTMLElement>('[data-missile-step]')?.dataset;
+    const step = missileStep?.missileStep ?? tg.closest<HTMLElement>('[data-cncount]')?.dataset.cncount;
     if (step) {
-      const missile = tg.closest<HTMLElement>('[data-missile-count]')?.dataset.missileCount;
+      const missile = missileStep?.missileCount;
       if (missile && draft.hull !== missile)
         draft = { planet: draft.planet, hull: missile, count: 1, modules: [] };
       const count = Math.max(1, Math.min(MAX_ORDER_COUNT, draft.count + (step === '+' ? 1 : -1)));

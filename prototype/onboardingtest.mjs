@@ -207,10 +207,16 @@ try {
             if (step === 'done') break;
           } else {
             if (['home', 'fleet', 'course'].includes(step) || step.includes('.')) {
-              const reveal = page.locator('.sl-reveal');
+              const reveal = page.locator(`#spotlight[data-step="${step}"] .sl-reveal`);
               if (await reveal.isVisible()) {
-                await reveal.click();
+                try {
+                  await reveal.click({ timeout: 2000 });
+                } catch (error) {
+                  // Selection may advance the guide between the visibility check and the click.
+                  if (await reveal.isVisible()) throw error;
+                }
                 await page.waitForTimeout(200);
+                if ((await page.locator('#spotlight').getAttribute('data-step')) !== step) continue;
               }
             }
             if (step === 'fleet') {

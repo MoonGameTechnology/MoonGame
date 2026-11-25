@@ -34,7 +34,7 @@ export function productionCatalogTile(state: GameState, me: string, world: strin
     (!ground && arsenal !== undefined && !arsenal.hulls.includes(id)) ||
     Object.entries(price).some(([key, n]) => n > (resources[key] ?? 0));
   const quantity = missile
-    ? `<div class="cn-step pw-missile-count" role="group" aria-label="${t('production.quantity')}"><button data-cncount="-" data-missile-count="${esc(id)}"${count <= 1 ? ' disabled' : ''}>−</button><span class="cn-sv">${count}</span><button data-cncount="+" data-missile-count="${esc(id)}"${count >= MAX_ORDER_COUNT ? ' disabled' : ''}>+</button></div>`
+    ? `<div class="cn-step pw-missile-count" role="group" aria-label="${t('production.quantity')}"><button data-missile-step="-" data-missile-count="${esc(id)}"${count <= 1 ? ' disabled' : ''}>−</button><span>${count}</span><button data-missile-step="+" data-missile-count="${esc(id)}"${count >= MAX_ORDER_COUNT ? ' disabled' : ''}>+</button></div>`
     : '';
   const action = `<button class="cn-hbtn${id === selected ? ' on' : ''}" ${missile ? 'data-missile-order' : 'data-cnhull'}="${esc(id)}"${blocked ? ' disabled' : ''}>${t(missile ? 'hud.build' : ground ? 'production.hire' : 'production.equip')}</button>`;
   const requirements = productionRequirementsHtml(state, me, world, 'unit', id, false, count);
