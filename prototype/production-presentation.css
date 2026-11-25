@@ -488,6 +488,22 @@ body #codex.pw-entity-card .cxbox { width:min(550px,100%); max-height:100%; disp
 #constructor.pw-production .pw-catalog-visual .pw-requirement-row { font-size:11px; }
 #constructor.pw-production .pw-catalog-visual .pw-requirement-row button { min-height:36px; }
 @media(max-width:700px) { #constructor.pw-production .pw-catalog-visual > .ship-art { height:115px; } }
+/* Каталог ровными рядами (заказ владельца 2026-11-25: «кривизна»). Карточки ряда были разной
+ * высоты — сетка ставила их по верху, а плашка условий над картинкой у одной карточки в одну
+ * строку, у соседней в четыре, — и «Оснастить» стояли лесенкой. Теперь карточка — подсетка
+ * ряда каталога: картинка, название, цена и кнопки у соседей на одной высоте, картинка тянется
+ * под плашку условий, а не обрывается над ней. Без subgrid — хотя бы равная высота и кнопки
+ * внизу карточки. */
+#constructor.pw-production .cn-hulls:has(> .pw-catalog-tile) { align-items:stretch; }
+#constructor.pw-production .pw-catalog-tile { display:flex; flex-direction:column; }
+#constructor.pw-production .pw-catalog-tile > .pw-catalog-actions { margin-top:auto; }
+#constructor.pw-production .pw-catalog-visual > .ship-art { height:auto; min-height:140px; }
+@media(max-width:700px) { #constructor.pw-production .pw-catalog-visual > .ship-art { min-height:115px; } }
+@supports (grid-template-rows: subgrid) {
+  #constructor.pw-production .pw-catalog-tile { display:grid; grid-row:span 4; grid-template-rows:subgrid; row-gap:0; }
+  #constructor.pw-production .pw-catalog-tile > b { align-self:start; }
+  #constructor.pw-production .pw-catalog-tile > .pw-catalog-actions { align-self:end; }
+}
 /* ПК: плитки и карточки на стекле окна тоже стекло. Сплошные заливки выше закрывали карту,
  * и ползунок «Непрозрачность окон» на «Производство» не действовал (как у окна боя —
  * та же доля `--holo-window-alpha`). Всплывающие поверх окна диалоги остаются сплошными. */
