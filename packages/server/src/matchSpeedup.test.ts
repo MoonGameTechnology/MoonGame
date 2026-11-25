@@ -267,9 +267,9 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
     const f = await fixture();
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(buy('metal', 1), 'Pilot', 'm1', 'resources');
-    // 1 ЭЧ of metal = 22 / 0.65 = 33.8 → 33; the first hour of the day costs 11 ◆.
+    // 1 ЭЧ of metal = 22 / 0.54 = 40.7 → 40; the first hour of the day costs 11 ◆.
     expect([res.statusCode, res.json()]).toEqual([200, { ok: true, sovereigns: 11 }]);
-    expect(f.room.state.players.green!.resources.metal).toBe(metal + 33);
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 40);
     expect(await f.balance()).toBe(489);
     // The next speed-up hour is the second one of the day.
     expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 12 });
@@ -329,8 +329,8 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(useCard('card_resources_4h', { resource: 'metal' }), 'Pilot', 'm1', 'card');
     expect(res.json()).toEqual({ ok: true, sovereigns: 0, card: 'card_resources_4h' });
-    // 4 ЭЧ of metal = 4 × 22 / 0.65 = 135.4 → 135.
-    expect(f.room.state.players.green!.resources.metal).toBe(metal + 135);
+    // 4 ЭЧ of metal = 4 × 22 / 0.54 = 162.9 → 162.
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 162);
   });
 
   it('not a card, or the wrong body for the card — 400', async () => {

@@ -3687,7 +3687,7 @@ export const en: Record<string, string> = {
   'meta.card.resources_1h': 'Resources 1 h',
   'meta.card.resources_4h': 'Resources 4 h',
   'supply.cards': 'Cards',
-  'supply.cards.hint': 'Used in a match from the speed-up budget; the resource is chosen when used',
+  'supply.cards.hint': 'Used in a match from the speed-up budget; the resource is chosen when used. A day with your orders in a match earns a 1 h speed-up you can sell on the market',
   'err.not-active': 'that work is no longer running',
   'err.not-queued': 'that technology is not in the queue',
   'err.not-colocated': 'the fleets are not in the same place',
