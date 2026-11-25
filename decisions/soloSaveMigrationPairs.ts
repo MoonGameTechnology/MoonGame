@@ -541,6 +541,11 @@ export const ENERGY_WEIGHT_SOLO_MIGRATION = after(BUILD_QUEUE_SOLO_MIGRATION, {
   toRules: '0e50c65aaec581', toData: '0.1.95', toDataHash: '0adc74c8372392',
 });
 
+/** Existing research, paid construction and hangar stock carry over. New missile orders need silos. */
+export const MISSILE_SILOS_SOLO_MIGRATION = after(ENERGY_WEIGHT_SOLO_MIGRATION, {
+  toRules: '1317b684199803', toData: '0.1.96', toDataHash: '1e8f7e8675a8fd',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -600,4 +605,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CARDS_SOLO_MIGRATION,
   BUILD_QUEUE_SOLO_MIGRATION,
   ENERGY_WEIGHT_SOLO_MIGRATION,
+  MISSILE_SILOS_SOLO_MIGRATION,
 ];

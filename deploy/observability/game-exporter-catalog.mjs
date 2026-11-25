@@ -123,6 +123,7 @@ export const REJECT_CODES = new Set([
   'E_NO_HERO',
   'E_IN_BATTLE',
   'E_NO_PORT',
+  'E_NO_MISSILE_SILO',
   'E_NO_SHIPYARD',
   'E_NO_BARRACKS',
   'E_NO_FACTORY',

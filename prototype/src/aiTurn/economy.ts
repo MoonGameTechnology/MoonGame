@@ -104,9 +104,12 @@ function incomeOrders(bot: AiTurn, home: HomeTurn): void {
   // то есть целый пласт боя выпал бы из измерения. Место в цепочке не случайное:
   // сперва чистые деньги (`refinery`), потом порт, который и торгует, и открывает
   // ангар, и только затем множитель с микроэлектроникой.
-  const incomeChain = ['refinery', 'spaceport', 'tax_office', 'fabricator'] as const;
+  const silo = army.warHulls?.map(id => data.units[id]?.warhead?.productionBuilding).find(Boolean);
+  const incomeChain = ['refinery', 'spaceport', 'tax_office', 'fabricator', ...(silo ? [silo] : [])];
   for (const b of incomeChain) {
-    if (has(b)) continue;
+    if (b === silo) {
+      if (base.buildings.some(x => x.type === b && x.hp > 0) || !home.buildAllowed(base.id, b)) continue;
+    } else if (has(b)) continue;
     if (affordable(b) && !pendingBuild(base.id, b)) out.push(buildBuilding(ai, base.id, b));
     break; // one link at a time — wait out the current one either way
   }

@@ -605,3 +605,6 @@ body.holo-ui #constructor.pw-production :is(.pw-catalog-tile .pw-catalog-actions
   #constructor.pw-production .pw-fitting-dialog:has(.pw-fit-side) .cn-order { grid-template-columns:auto minmax(0, 1fr) minmax(220px, 320px); }
   #constructor.pw-production .pw-fitting-dialog:has(.pw-fit-side) .cn-order > .cn-ogo { grid-column:3; grid-row:1; }
 }
+
+#constructor .pw-missile-count { display:flex; align-items:center; justify-content:space-between; margin:4px 0; }
+#constructor .pw-missile-count button { min-width:44px; min-height:44px; }

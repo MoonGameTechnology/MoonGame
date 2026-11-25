@@ -162,6 +162,7 @@ describe('BLD-2.1 — полоса юнита = его производстве�
     const LANE_OF_BLOCKER = {
       E_NO_SHIPYARD: 'ships',
       E_NO_PORT: 'shuttles',
+      E_NO_MISSILE_SILO: 'shuttles',
       E_NO_BARRACKS: 'mobilization',
       E_NO_FACTORY: 'mobilization',
     } as const;

@@ -1,4 +1,5 @@
 /** Стройка: общие правила — цены, требования, урон постройкам, очереди полос. Вынесено из `../construction.ts` (SLIM). */
+import { missileProductionBlocker } from '../../state/buildFacilities';
 import { type Action, hoursToMs } from '../../action/types';
 import { type BuildLane, UNIT_LANES, orderLane } from '../../state/buildLane';
 import type {
@@ -325,6 +326,8 @@ function queuedStillValid(h: HandlerContext, planet: Planet, q: QueuedConstructi
     return !!instance && instance.level === q.level - 1;
   }
   if (q.kind !== 'unit' || typeof q.unit !== 'string' || typeof q.count !== 'number') return false;
+  const def = h.ctx.data.units[q.unit];
+  if (def && missileProductionBlocker(planet, def)) return false;
   // The planet may have fallen beyond the control limit while the order waited (BAL-19).
   return h.hook<ConstructionRequirement>(
     'construction.requirement',

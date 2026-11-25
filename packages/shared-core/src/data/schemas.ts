@@ -224,6 +224,7 @@ export const UnitDefSchema = z.object({
     damage: z.number().positive(),
     blastRadius: z.number().positive(),
     structureMultiplier: z.number().positive().optional(),
+    productionBuilding: z.string().min(1).optional(),
   }).optional(),
 });
 

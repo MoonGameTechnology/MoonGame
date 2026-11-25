@@ -39,6 +39,10 @@
           "level": 1
         },
         {
+          "type": "missile_silos",
+          "level": 1
+        },
+        {
           "type": "radar",
           "level": 3
         },
