@@ -28,8 +28,8 @@
  *    и здесь, и в облаке, профиль выбирает игрок — любой из двух (`YAG-1.4`).
  *    Забег на другом устройстве продолжается ТЕМ ЖЕ миром из облака, а не пересобранным
  *    с карты главы (`AUD-24`): иначе вход со второго устройства стирал поражение.
- * 9. язык (`YAG-1.1d`): игрок скачивает файл только своего языка, и разметка подписана
- *    текстом, а не ключами, — и для русского, и для англоязычного игрока;
+ * 9. язык (`YAG-1.1d`): новый игрок получает английский даже при русском браузере и SDK;
+ *    ранее сохранённый выбор русского загружает только русский файл;
  * 10. темп забега (`matchExits.ts`, правило 6): полоса скорости несёт ‖ ▶ ▶▶ — и на ПК, и
  *    на телефоне (там её ряд раскрывает кнопка скорости, UIX-3.2), — а множителей ×1…×100
  *    в забеге нет.
@@ -243,12 +243,12 @@ try {
     await page.goto(origin + '/');
     await onSectorZeroMenu('запуск');
     assert.ok((await log()).includes('ready'), 'площадке сообщено «игра загружена»');
-    // YAG-1.1d: скачан только русский файл, и кнопки подписаны текстом, а не ключами.
-    assert.deepEqual(localeRequests, ['/assets/locale-ru.json'], 'скачан один язык — свой');
+    // Первый запуск не наследует русский язык ни браузера, ни SDK площадки.
+    assert.deepEqual(localeRequests, ['/assets/locale-en.json'], 'первый запуск скачивает английский файл');
     assert.equal(
       (await page.locator('#sz-new').textContent())?.trim(),
-      builtText('ru', 'sector-zero.new'),
-      'кнопка подписана по-русски',
+      builtText('en', 'sector-zero.new'),
+      'кнопка первого запуска подписана по-английски',
     );
     // YAG-2.2: облако пустое — профиль вошедшего игрока уходит туда сразу.
     await page.waitForFunction(() => window.__ya.writes.length > 0);
@@ -550,27 +550,27 @@ try {
   );
   await oldCloud.close();
 
-  // 9. Площадка говорит `en`, а браузер — по-русски: язык берётся у площадки (требование
-  // 2.14), и скачан только английский файл. Браузер нарочно другой: совпади они, проверка
-  // прошла бы и с игрой, которая площадку не слушает.
-  const english = await browser.newContext({ locale: 'ru-RU' });
-  const enPage = await english.newPage();
-  enPage.on('pageerror', (error) => errors.push(`pageerror (en): ${error.message}`));
-  enPage.on('console', (m) => m.type() === 'error' && errors.push(`console (en): ${m.text()}`));
-  await enPage.addInitScript(() => {
+  // 9. Сохранённый выбор игрока сильнее подсказки площадки: русская локаль загружается,
+  // хотя браузер русский, а SDK сообщает английский.
+  const savedRussian = await browser.newContext({ locale: 'ru-RU' });
+  const ruPage = await savedRussian.newPage();
+  ruPage.on('pageerror', (error) => errors.push(`pageerror (saved ru): ${error.message}`));
+  ruPage.on('console', (m) => m.type() === 'error' && errors.push(`console (saved ru): ${m.text()}`));
+  await ruPage.addInitScript(() => {
+    localStorage.setItem('vd.locale', 'ru');
     window.__yaLang = 'en';
   });
   localeRequests.length = 0;
-  await enPage.goto(origin + '/');
-  await waitForApp(enPage);
-  await enPage.locator('#sz-new').waitFor({ state: 'visible' });
-  assert.deepEqual(localeRequests, ['/assets/locale-en.json'], 'язык площадки — и только он');
+  await ruPage.goto(origin + '/');
+  await waitForApp(ruPage);
+  await ruPage.locator('#sz-new').waitFor({ state: 'visible' });
+  assert.deepEqual(localeRequests, ['/assets/locale-ru.json'], 'сохранённый выбор русского языка');
   assert.equal(
-    (await enPage.locator('#sz-new').textContent())?.trim(),
-    builtText('en', 'sector-zero.new'),
-    'кнопка подписана по-английски',
+    (await ruPage.locator('#sz-new').textContent())?.trim(),
+    builtText('ru', 'sector-zero.new'),
+    'сохранённый выбор подписывает кнопку по-русски',
   );
-  await english.close();
+  await savedRussian.close();
 
   // 10. Телефон: в забеге скорость — одна кнопка (UIX-3.2), её ряд несёт тот же темп без
   // множителей. Выхода ⌂ в ряду нет: он в листе «Ещё» нижней панели (UIX-3.1).

@@ -18,13 +18,13 @@
 //
 // Выбор языка хранится в localStorage ('vd.locale'); переключение перезагружает
 // страницу — каждый рендерер строится заново, поэтому DOM на старом языке не выживает.
-import { DEFAULT_LOCALE, dataKey, isLocaleId } from './index';
+import { DEFAULT_LOCALE, INITIAL_LOCALE, dataKey, isLocaleId } from './index';
 import type { LocaleId, Messages } from './index';
 
 // Потребителю рантайма нужны и подписи языков в переключателе — чтобы ему хватало
 // одного импорта, а не двух из соседних файлов.
 export type { LocaleId, Messages };
-export { LOCALE_LABEL, LOCALE_IDS, DEFAULT_LOCALE, isLocaleId } from './index';
+export { LOCALE_LABEL, LOCALE_IDS, DEFAULT_LOCALE, INITIAL_LOCALE, isLocaleId } from './index';
 
 const STORE_KEY = 'vd.locale';
 
@@ -45,28 +45,22 @@ function savedLocale(): LocaleId | null {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORE_KEY) : null;
     if (isLocaleId(saved)) return saved;
   } catch {
-    /* storage disabled — fall through to the browser language */
+    /* storage disabled — fall through to the first-run language */
   }
   return null;
 }
 
 function detect(): LocaleId {
-  const saved = savedLocale();
-  if (saved) return saved;
-  const nav = typeof navigator !== 'undefined' ? navigator.language : DEFAULT_LOCALE;
-  return nav?.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  return savedLocale() ?? INITIAL_LOCALE;
 }
 
 export let LOCALE: LocaleId = detect();
 
 /**
- * Язык, подсказанный окружением ПОСЛЕ старта рантайма — сегодня это площадка (`YAG-1.3`):
- * её SDK поднимается позже, чем `detect()` успевает выбрать язык по браузеру.
- *
- * Явный выбор игрока сильнее подсказки: переключил язык — площадка его не перебьёт.
- * Подсказка НЕ сохраняется, иначе она сама стала бы «выбором» и пережила смену языка на
- * площадке. Возвращает, сменился ли язык: вызывающему нужно перерисовать то, что уже
- * успело отрисоваться (`localizeStaticDom`).
+ * Применить необязательную подсказку интеграции без её сохранения. Начальный язык всегда
+ * `INITIAL_LOCALE`; подсказка не должна вызываться при запуске. Сейчас клиентский bootstrap
+ * не применяет язык браузера или площадки. Возвращает, сменился ли язык, чтобы вызывающий
+ * мог перерисовать уже отображённую статику (`localizeStaticDom`).
  */
 export function suggestLocale(id: LocaleId): boolean {
   if (savedLocale() !== null || id === LOCALE) return false;
