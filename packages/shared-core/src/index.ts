@@ -127,6 +127,7 @@ export {
   type MosaicSeed,
   type SealPlan,
 } from './state/mosaic';
+export { provinceSight } from './state/provinceSight';
 export { closedSky, crossesClosedSky, type ClosedSky } from './state/closedSky';
 export { isLandmark } from './state/landmarks';
 export {

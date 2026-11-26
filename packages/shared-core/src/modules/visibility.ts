@@ -16,7 +16,8 @@ import { fleetPositionAt, legT } from '../state/fleetPosition';
 import { fleetNodeAt } from '../state/fleetPosition';
 import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { observedSwarm, swarmFleetIds } from '../state/swarmIntel';
-import { sensorCoverageOf } from '../state/visibility';
+import { sensorCoverageOf, sightRulesOf } from '../state/visibility';
+import { provinceSight } from '../state/provinceSight';
 import { coverageInCircles, type SightCircle } from '../state/sensorView';
 import { peek, peekValues } from '../util/draft';
 
@@ -64,6 +65,7 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
   const ships = peekValues(state.fleets).filter(f => !peek(state.players, f.owner)?.npc &&
     !isMineFleet(f, h.ctx.data) && !isMissileFleet(f, h.ctx.data));
   const swarm = swarmFleetIds(state);
+  const observations = provinceSight(nowState, h.ctx.data, sightRulesOf(nowState).fleet, new Set(active), since);
   for (const playerId of active) {
     const memory: FogMemory = fog[playerId] ?? (fog[playerId] = {});
     const identified = coverage.get(playerId)!.identify;
@@ -100,8 +102,22 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
       const intel = (state.swarmIntel ??= {});
       intel[playerId] = { ...intel[playerId], ...contacts };
     }
+    const colours = observations.get(playerId);
+    if (colours) {
+      const previous = state.provinceOwners && peek(state.provinceOwners, playerId);
+      for (const [id, owner] of Object.entries(colours)) {
+        if (previous?.[id] !== owner)
+          ((state.provinceOwners ??= {})[playerId] ??= {})[id] = owner;
+      }
+    }
+    // A later full scan also supersedes an older border sighting.
+    const political = state.provinceOwners && peek(state.provinceOwners, playerId);
     for (const nodeId of identified) {
-      if (state.planets[nodeId]) memory[nodeId] = snapshot(state, nodeId, h.ctx.now);
+      if (!state.planets[nodeId]) continue;
+      const snap = snapshot(state, nodeId, h.ctx.now);
+      memory[nodeId] = snap;
+      if (political && Object.hasOwn(political, nodeId) && political[nodeId] !== snap.owner)
+        state.provinceOwners![playerId]![nodeId] = snap.owner;
     }
   }
   survey(h, active, since);
@@ -233,7 +249,8 @@ export const visibilityModule: GameModule = {
   // дальним кольцом память больше не пишет. 2.7.0 — память тумана снимается в миг потери из
   // виду, а `surveyed.at` — миг пересечения границы, а не конец отрезка: нарезка не меняет итог.
   // 2.8.0 — persist positively identified factions in each seat's private intelligence.
-  version: '2.8.0',
+  // 2.9.0 — direct fleet sight of a province boundary records its political owner.
+  version: '2.9.0',
   setup(api) {
     // Continuous time advances refresh memory; captures and arrivals refresh it
     // immediately so a just-scouted world is remembered at once.
@@ -309,6 +326,7 @@ export const visibilityModule: GameModule = {
     });
     api.on('seat.claimed', (event, h) => {
       const { playerId } = event.payload as { playerId: string };
+      if (h.state.provinceOwners) delete h.state.provinceOwners[playerId];
       for (const [id, player] of Object.entries(h.state.players)) {
         if (id === playerId) player.knownFactions = {};
         else if (player.knownFactions) delete player.knownFactions[playerId];

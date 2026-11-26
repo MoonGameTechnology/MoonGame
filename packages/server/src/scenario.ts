@@ -100,7 +100,8 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '130'; // shuttle 2.4.0: timed aircraft boarding.
+export const MODULE_MANIFEST_VERSION = '131'; // visibility 2.9.0: province ownership from direct fleet sight.
+// 130: shuttle 2.4.0: timed aircraft boarding.
 // 129: construction 1.18.0: local missile silos gate production.
 // 127: TEC-6: порядок тот же; `speedup` 1.2.0 —
 // `card.speedup` и `card.resources`: карточки из инвентаря аккаунта тратят бюджет K без роста цены.
@@ -622,6 +623,7 @@ export interface DevMatchOptions {
   initialMatchRewardProgress?: MatchSnapshot['matchRewardProgress'];
   chatStore?: import('./matchChatStore').MatchChatStore;
   initialSessionFactions?: MatchSnapshot['sessionFactions'];
+  initialSessionProvinceOwners?: MatchSnapshot['sessionProvinceOwners'];
   initialEconomyActivity?: MatchSnapshot['economyActivity'];
   matchRewardPolicy?: import('./matchRewardPolicy').MatchRewardPolicy;
   careerAccounts?: Record<string, string>;
@@ -771,6 +773,7 @@ export function createDevMatch(data: GameData, options: DevMatchOptions = {}): M
     initialCareer: options.initialCareer,
     initialMatchRewardProgress: options.initialMatchRewardProgress,
     chatStore: options.chatStore, initialSessionFactions: options.initialSessionFactions,
+    initialSessionProvinceOwners: options.initialSessionProvinceOwners,
     initialEconomyActivity: options.initialEconomyActivity,
     matchRewardPolicy: options.matchRewardPolicy,
     initialCreatedAt: options.initialCreatedAt,

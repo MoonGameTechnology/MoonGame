@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseGameData, type GameData } from '../data/schemas';
 import { createKernel } from '../kernel/kernel';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
+import { provinceSight } from '../state/provinceSight';
 import { visibleState } from '../state/visibility';
 import type { Context } from '../action/types';
 import { movementModule } from './movement';
@@ -40,6 +41,90 @@ function baseState(): GameState {
 }
 
 describe('visibilityModule (fog-of-war memory, variant B)', () => {
+  it('remembers the political owner at first border contact, before the fleet enters or identifies the world', () => {
+    const kernel = createKernel([visibilityModule]);
+    const step = (s: GameState, t: number) => {
+      const result = kernel.advanceTo(s, ctx(t));
+      if (!result.ok) throw new Error(result.code);
+      return result.state;
+    };
+    let s = baseState();
+    s.sight = { world: 0, fleet: 20, radarScale: 1 };
+    s.planets.B!.position.x = 200;
+    s.players.p3 = { ...player('p3'), npc: 'pirate' };
+    s.fleets.scout = { id: 'scout', owner: 'p1', location: null, movement: null,
+      edge: { from: 'A', to: 'B', t: 0.399 }, units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    s = step(s, 10);
+    expect(s.provinceOwners?.p1).not.toHaveProperty('B');
+    s.fleets.scout!.edge!.t = 0.4; // x=80; near border at 100, centre at 200
+    s = step(s, 20);
+    expect(visibleState(s, 'p1', data).provinceOwners).toEqual({ p1: { A: 'p1', B: 'p2' } });
+    expect(visibleState(s, 'p1', data).planets.B).toMatchObject({ owner: null, garrison: [], buildings: [] });
+    expect(s.fog?.p1?.B).toBeUndefined();
+    expect(s.surveyed?.p1?.B).toBeUndefined();
+    expect(visibleState(s, 'p3', data).provinceOwners).toBeUndefined();
+    s.fleets.scout!.edge!.t = 0;
+    s.planets.B!.owner = 'p3';
+    s = step(JSON.parse(JSON.stringify(s)), 30);
+    expect(s.provinceOwners?.p1?.B).toBe('p2');
+    s.fleets.scout!.edge!.t = 0.51; // inside, centre still out of sight
+    s = step(s, 40);
+    expect(s.provinceOwners?.p1?.B).toBe('p3');
+    s.planets.B!.owner = null;
+    s = step(s, 50);
+    expect(s.provinceOwners?.p1?.B).toBeNull();
+    // After withdrawal a newer identification of the centre also corrects the chart.
+    s.fleets.scout!.edge!.t = 0;
+    s.planets.B!.owner = 'p2';
+    s.sight!.world = 205;
+    s = step(s, 60);
+    expect(s.provinceOwners?.p1?.B).toBe('p2');
+  });
+
+  it('separates optics from radar, mines and missiles and uses an actual polygon corner', () => {
+    const radarData = parseGameData({ ...data, units: {
+      cruiser: { ...data.units.cruiser, radarRange: 300 },
+      mine: { ...data.units.cruiser, traits: ['mine'] }, rocket: { ...data.units.cruiser, traits: ['missile'] },
+    }, modules: { optics: { name: 'Optics', slot: 'utility', tag: 'horizontal', effects: { stats: { sightRange: 10 } } } } });
+    const s = baseState();
+    s.planets = {};
+    for (const [id, x, y] of [['A', 0, 0], ['B', 200, 0], ['C', 0, 200], ['D', 200, 200]] as const)
+      s.planets[id] = planet(id, 'p2', [], { position: { x, y } });
+    s.fleets.f = { id: 'f', owner: 'p1', location: null, movement: null, edge: { from: 'A', to: 'D', t: 0.42 },
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const observe = () => provinceSight(s, radarData, 20, new Set(['p1'])).get('p1');
+    expect(observe()).toEqual({ A: 'p2', B: 'p2', C: 'p2' }); // (84,84) to the corner (100,100) is >20
+    s.fleets.f.units[0]!.modules = ['optics'];
+    expect(observe()?.D).toBe('p2');
+    s.planets.berth = planet('berth', 'p2', [], { position: { x: 85, y: 85 }, stationHost: 'A' });
+    expect(observe()).not.toHaveProperty('berth');
+    for (const unit of ['mine', 'rocket']) {
+      s.fleets.f.units = [{ unit, count: 1 }];
+      expect(observe()).toBeUndefined();
+    }
+  });
+
+  it('records a fly-by between ticks with the same result on a split advance', () => {
+    const kernel = createKernel([visibilityModule]);
+    const s = baseState();
+    s.sight = { world: 0, fleet: 40, radarScale: 1 };
+    s.planets.A!.position = { x: 0, y: 0 };
+    s.planets.B!.position = { x: 150, y: 60 };
+    s.planets.C!.position = { x: 300, y: 0 };
+    s.fleets.scout = { id: 'scout', owner: 'p1', location: null,
+      movement: { from: 'A', to: 'C', departedAt: 0, arrivesAt: 100 },
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const step = (world: GameState, t: number) => {
+      const advanced = kernel.advanceTo(world, ctx(t));
+      if (!advanced.ok) throw new Error(advanced.code);
+      return advanced.state;
+    };
+    const whole = step(s, 100), split = step(step(s, 50), 100);
+    expect(whole.provinceOwners?.p1?.B).toBe('p2');
+    expect(whole.fog?.p1?.B).toBeUndefined();
+    expect(whole.provinceOwners).toEqual(split.provinceOwners);
+  });
+
   it('reveals a rival faction to its observer and remembers it after sight is lost and the match reloads', () => {
     const kernel = createKernel([visibilityModule]);
     const s = baseState();

@@ -334,6 +334,16 @@ export function mosaicBorders(seeds: readonly MosaicSeed[], edge?: MapEdge): Mos
   return mosaicBorderSegments(seeds, edge).map(({ a, b, length }) => ({ a, b, length }));
 }
 
+/** Iterate the same clipped power cells used for both political sight and shared borders. */
+export function* mosaicCells(seeds: readonly MosaicSeed[], edge?: MapEdge) {
+  const outline = mosaicClip(seeds, edge);
+  const sites = seeds.map((s) => ({ x: s.x, y: s.y, w: s.size * SEED_WEIGHT }));
+  clampPowerWeights(sites); // same capping the renderer applies — one mosaic, not two
+  for (let i = 0; i < seeds.length; i++) {
+    yield { index: i, ...cellOf(sites, outline, i) };
+  }
+}
+
 /** {@link mosaicBorders} with each border's edge kept — the ONE loop both read, so the
  *  borders a lane is derived from and the edge its road crosses cannot disagree. */
 export function mosaicBorderSegments(
@@ -341,16 +351,12 @@ export function mosaicBorderSegments(
   edge?: MapEdge,
 ): MosaicBorderSegment[] {
   const longest = new Map<string, { length: number; p: [number, number]; q: [number, number] }>();
-  const outline = mosaicClip(seeds, edge);
-  const sites = seeds.map((s) => ({ x: s.x, y: s.y, w: s.size * SEED_WEIGHT }));
-  clampPowerWeights(sites); // same capping the renderer applies — one mosaic, not two
-  for (let i = 0; i < seeds.length; i++) {
-    const cell = cellOf(sites, outline, i);
-    for (let k = 0; k < cell.poly.length; k++) {
-      const t = cell.tags[k]!;
+  for (const { index: i, poly, tags } of mosaicCells(seeds, edge)) {
+    for (let k = 0; k < poly.length; k++) {
+      const t = tags[k]!;
       if (t < 0) continue;
-      const p = cell.poly[k]!;
-      const q = cell.poly[(k + 1) % cell.poly.length]!;
+      const p = poly[k]!;
+      const q = poly[(k + 1) % poly.length]!;
       const dx = q[0] - p[0];
       const dy = q[1] - p[1];
       const len = Math.sqrt(dx * dx + dy * dy);

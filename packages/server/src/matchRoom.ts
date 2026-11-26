@@ -1,3 +1,4 @@
+import { SessionProvinceOwners } from './sessionProvinceOwners';
 import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
 import { roomConfiguration } from './rulesets/roomConfig';
@@ -239,6 +240,10 @@ export class MatchRoom {
   /** Durable write for strict commit-before-broadcast (see options.persist). */
   private readonly persist?: (snapshot: MatchSnapshot, receipt: StoredReceipt) => Promise<void>;
   /** Server-side participation evidence, never part of the deterministic state or wire view. */
+  private readonly provinceIntel: SessionProvinceOwners;
+  get sessionProvinceOwnersSnapshot(): MatchSnapshot['sessionProvinceOwners'] {
+    return this.provinceIntel.snapshot();
+  }
   private readonly factions: SessionFactions;
   get sessionFactionsSnapshot(): MatchSnapshot['sessionFactions'] {
     return this.factions.snapshot();
@@ -337,6 +342,7 @@ export class MatchRoom {
     };
     this.kernel = options.kernel;
     this.data = options.data;
+    this.provinceIntel = new SessionProvinceOwners(options.initialSessionProvinceOwners);
     this.factions = new SessionFactions(options.initialSessionFactions);
     this.economyActivity = structuredClone(options.initialEconomyActivity ?? {});
     this.matchRewardProgress = structuredClone(options.initialMatchRewardProgress ??
@@ -827,7 +833,10 @@ export class MatchRoom {
    *  (fog applied, internal memory stripped), the fog extras for the wire, and
    *  the identify set behind them (one coverage pass serves view + event fog). */
   private viewFor(playerId: PlayerId, state = this.stateValue) {
-    return this.factions.project(state, playerId, this.data, this.projection, this.hostFog, state === this.stateValue);
+    const live = state === this.stateValue;
+    const result = this.factions.project(state, playerId, this.data, this.projection, this.hostFog, live);
+    this.provinceIntel.project(state, result.base, playerId, this.data, live);
+    return result;
   }
 
   removePeer(playerId: PlayerId, peer: RoomPeer): void {
@@ -1847,6 +1856,7 @@ export class MatchRoom {
         ? { career: foldCareerEvents(this.career, events, this.stateValue, this.careerHumans) }
         : {}),
       sessionFactions: this.sessionFactionsSnapshot,
+      sessionProvinceOwners: this.sessionProvinceOwnersSnapshot,
       matchRewardProgress: foldMatchRewardProgress(this.matchRewardProgress, this.stateValue, state,
         events, this.careerHumans, this.data, order),
       economyActivity: captureMetaEconomyActivity(
