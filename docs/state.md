@@ -7,9 +7,9 @@
 > [до 2026-10-19](archive/state-2026-10-19.md), [до 2026-11-09](archive/state-2026-11-09.md).
 
 **Гейт:** `pnpm run check` (lint + typecheck + test + docs-check).
-**Последний полный локальный прогон: 16 178 тестов прошли**
-(246 skip; 1341 файл прошёл, 10 skip; на основе `main` `8ade52f`,
-без PostgreSQL; сборка прототипа проверена отдельно). CI и merge queue проверяют PR вместе с `main`.
+**Последний полный локальный прогон: 16 597 тестов прошли**
+(6 skip; 1358 файлов прошли, 2 skip; на основе `main` `e46b03c`,
+с PostgreSQL; сборка прототипа проверена отдельно). CI и merge queue проверяют PR вместе с `main`.
 
 **Быстрый старт сессии** (только указатели, факты живут в секциях):
 
@@ -451,8 +451,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - Арсенал как аукцион, карточки — своей вкладкой (`arsenalScreen.ts`, `decisions/arsenalShelf.ts`), снабжение
   и аукцион (`metaEconomyScreen.ts`, `metaMarketScreen.ts`), магазин (`shopScreen.ts`, `decisions/shopView.ts`).
   Фиатные пакеты закрыты заглушкой; премиум, модули, материалы и стили доступны за Суверены.
-- «Корпорация» (`corpHubView.ts`, `decisions/corpHub.ts`): база-сцена (`corpSprites.ts`,
-  `corpArt.ts`), битвы, состав, казна, настройки ([corporation-ui.md](corporation-ui.md)).
+- [«Корпорация»](corporation-ui.md) (`corpHubView.ts`, `decisions/corpHub.ts`) включает базу, битвы, состав, казну и настройки.
+  На базе (`corpSprites.ts`, `corpArt.ts`) у каждого уровня семи зданий свой рисунок в каждом из [пяти стилей](corporation-building-art.md).
 - Аккаунт — `accountSession.ts`, `accountDeletion.ts`, «Восстановить доступ» — `signInPages.ts`;
   ошибки форм — `formFeedback.ts`; позднее пришедший ответ не стирает новую сессию.
 

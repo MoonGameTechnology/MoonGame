@@ -1,0 +1,63 @@
+{
+  "generator": "OpenAI ImageGen",
+  "date": "2026-11-26",
+  "prompt": "Create a finished production TRANSPARENT RGBA GAME SPRITE ATLAS of isolated photorealistic sci-fi corporation base buildings, NOT a poster. Portrait image, exactly THREE equal-width columns and FOUR equal-height rows in a regular 3x4 grid, twelve visually separate cutout buildings. No titles/no labels/no text/no frame/no cell outlines anywhere. Imaginary cells: completely TRANSPARENT surrounding space, clearly separated horizontal and vertical gutters. No background, no terrain, no gradients, no floor or cast shadows. Each cutout must fit inside its own cell with generous clear margins on all four sides. Each cell center the entire building on the same baseline, show every edge and both sides. Camera perfectly straight front elevation at eye level, no isometry, no horizon; subtle depth with roof and ledges visible, identical horizontal viewing direction. Crisp small-scale building models with highly readable overall silhouette, believable industrial materials, painted miniature realism, cool directional studio light from upper left, medium value contrast. For upgrades keep the same central architecture each time but add real mass, useful annexes, another floor, not just ornament. Objects in ROWS 2–4 visibly grow in width and height from left to right; entire silhouettes always fit in their cell. Rows and columns must be EXACT. Row 1: left an imposing late-stage corporation HEADQUARTERS IV, center its even taller and wider upgrade HEADQUARTERS V with an additional administrative wing and command crown, right one freestanding public MONUMENT, an unmistakably sculptural tall art-object on a small plinth, not a building. Row 2: three progressive stages of an OPERATIONS CENTER (dispatch/control and communications), each has distinctive antenna or dish: I compact command installation, II gains a communications annex, III large complex with secondary arrays. Row 3: three progressive stages of a low rectangular WAREHOUSE, rugged freight handling: I one closed cargo shutter and two crates; II attached warehouse bay and loading apparatus; III broad three-bay industrial warehouse with further logistics equipment. Row 4: three progressive stages of a civic HALL OF FAME memorial museum: I main entrance and a gallery; II an added gallery and memorial sculpture; III a broad, taller ceremonial building with a central hall and two gallery wings. Never duplicate the same building across different rows. Use exactly twelve objects.",
+  "sheets": {
+    "soviet_retrofuturism": {
+      "file": "soviet-retrofuturism.png",
+      "prompt": "Architecture specifically SOVIET SPACE-AGE RETROFUTURISM, 1960s space program, pale weathered precast concrete, ribbed flying cantilever roofs, dark teal panoramic strip windows, thin oxidized scarlet ceramic inlays. Brutalist playful engineering silhouettes, splayed V supports, round saucer-like air traffic control rooms over horizontal wings. HQ uses a massive asymmetric cantilever command slab and raised round lookout on a tapered core, taller and stepped at V. Operations features a plainly visible parabolic dish and glazed round control room. Warehouse has concrete arched sawtooth roof and sliding freight doors. Hall of fame has rhythmic sculptural fins, red enamel reliefs, arched entry and folded shell canopy. Monument is a brushed titanium stylized rocket contrail curving diagonally upwards with a tiny orbiting sphere. Do NOT use golden Art Deco temples, imperial crowns, baroque decorations, official coats of arms, stars, letters, numbers or actual political insignia. Architectural forms should remain recognizable even in silhouette.",
+      "rects": {
+        "headquarters": [
+          [14, 96, 319, 360],
+          [332, 61, 704, 360]
+        ],
+        "monument": [
+          [806, 54, 1007, 361]
+        ],
+        "operations_center": [
+          [22, 503, 265, 696],
+          [309, 472, 654, 696],
+          [684, 431, 1076, 696]
+        ],
+        "warehouse": [
+          [11, 876, 279, 1016],
+          [292, 854, 651, 1015],
+          [659, 818, 1081, 1015]
+        ],
+        "hall_of_fame": [
+          [16, 1199, 264, 1372],
+          [277, 1164, 649, 1372],
+          [661, 1124, 1074, 1372]
+        ]
+      }
+    },
+    "imperial": {
+      "file": "imperial.png",
+      "prompt": "Architecture specifically IMPERIAL SPACE AGE / monumental Art Deco empire, strongly bilateral axial symmetry, honed ivory travertine on charcoal plinths, blackened metal, fine brushed antique brass, bronze portals, long stepped pilasters and amber slit windows. Restrained geometric 1930s-style stepped tower compositions, emphatically unlike round Soviet saucer halls or pointy Gothic churches. HQ is stately high tiered command tower, level V adds a second tall crown, flanking monumental wings and tall gold-edged central blade. Operations is an axial signal house with recessed amber radar arrays and faceted bronze antenna masts on stepped towers. Warehouse uses powerful square piers and secured bronze-edged rectangular loading bays, industrial gantries, integral stacked containers. Hall of Fame is a dignified processional hall with recessed portal, ranks of rectangular pilasters, bronze memorials and a broad stair, levels add twin formal wings. Monument is a freestanding slender faceted upright golden obelisk rising through an open angular brass frame on a stepped black stone plinth. NO actual emblems, text, insignia, domes, sharp gothic church spires, dish-shaped Soviet lookout towers. Architectural forms recognizable in silhouette.",
+      "rects": {
+        "headquarters": [
+          [41, 59, 290, 369],
+          [333, 57, 698, 369]
+        ],
+        "monument": [
+          [808, 46, 997, 368]
+        ],
+        "operations_center": [
+          [33, 447, 262, 727],
+          [311, 429, 611, 727],
+          [647, 412, 1058, 727]
+        ],
+        "warehouse": [
+          [23, 862, 259, 1017],
+          [283, 854, 621, 1017],
+          [631, 830, 1082, 1016]
+        ],
+        "hall_of_fame": [
+          [16, 1154, 280, 1361],
+          [293, 1142, 634, 1361],
+          [641, 1106, 1078, 1361]
+        ]
+      }
+    }
+  }
+}
