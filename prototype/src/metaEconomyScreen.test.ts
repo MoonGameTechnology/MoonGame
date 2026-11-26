@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import type { MetaEconomyView } from '../../packages/protocol/src/metaEconomyView';
-import { initMetaEconomy, metaEconomyHtml, type MetaEconomyHost } from './metaEconomyScreen';
+import { initMetaEconomy, metaEconomyHtml, seasonCardHtml, type MetaEconomyHost } from './metaEconomyScreen';
 
 function fixture(): MetaEconomyView {
   return {
@@ -118,26 +118,59 @@ describe('main-game supply screen', () => {
     expect(html).not.toContain('Ускорение 1 ч');
   });
 
-  it('separates personal material balances and leaves the workshop to the arsenal', () => {
-    const html = metaEconomyHtml(fixture());
-    expect(html).toContain('Торгуемые <b>5</b>');
-    expect(html).toContain('Личные <b>20</b>');
-    expect(html).toContain('Архивная дорожка');
-    expect(html).not.toContain('data-me-craft');
-    expect(html).not.toContain('data-me-salvage');
-    expect(html).not.toContain('data-me-goal');
-  });
-
-  it('names the daily season XP on the pass that receives it', () => {
+  it('is the season screen: level, XP to the next, the track and where XP comes from', () => {
     const view = fixture();
     view.seasons[0]!.dailyXp = 100;
-    const daily = '+100 опыта за каждый день с приказами в партии';
-    expect(metaEconomyHtml(view)).toContain(daily);
-    view.seasons[0]!.active = false;
-    expect(metaEconomyHtml(view)).not.toContain(daily);
-    delete view.seasons[0]!.dailyXp;
+    const html = metaEconomyHtml(view, false, 1);
+    expect(html).toContain('<b class="ss-badge">10</b>');
+    expect(html).toContain('Уровень 10 / 50');
+    expect(html).toContain('0 / 100 опыта до следующего');
+    expect(html).toContain('<ol class="ss-track">');
+    expect(html).toContain('День с приказами в партии</span><b>+100</b>');
+    // Materials and cards live in the arsenal now; the workshop too.
+    expect(html).not.toContain('Торгуемые');
+    expect(html).not.toContain('data-me-craft');
+  });
+
+  it('draws each cell from its grant: claimed, ready, locked by the pass; the medal by degree', () => {
+    const view = fixture();
+    const season = view.seasons[0]!;
+    season.archived = false;
+    season.milestones = [
+      { level: 9, free: 'meta.reward.warrants', premium: 'meta.reward.materials', freeClaimed: true, premiumClaimed: false, choices: [],
+        freeReward: { labelKey: 'meta.reward.warrants', warrants: 50 }, premiumReward: { labelKey: 'meta.reward.materials', materials: { ferroalloys: 6 } } },
+      { level: 25, free: 'meta.reward.medal', premium: 'meta.reward.warrants', freeClaimed: false, premiumClaimed: false, choices: [],
+        freeReward: { labelKey: 'meta.reward.medal', medal: 3 }, premiumReward: { labelKey: 'meta.reward.warrants', warrants: 100 } },
+    ];
+    const html = metaEconomyHtml(view, false, 1);
+    expect(html).toContain('class="ss-cell free claimed"');
+    expect(html).toContain('class="ss-cell premium locked"');
+    expect(html).toContain('<b class="ss-war">⌖</b></span><span class="ss-amt">50</span>');
+    expect(html).toContain('title="Медаль сезона III"');
+    expect(html).toContain('class="ss-cell free future big"');
+  });
+
+  it('the pass door: price and how many rewards it opens at once; gone once bought', () => {
+    const view = fixture();
+    view.store = [{ id: 'season_pass', category: 'premium', price: 690, premiumSeason: 'frontier', blocked: null } as never];
+    const html = metaEconomyHtml(view, false, 1);
+    expect(html).toContain('data-me-pass="season_pass"');
+    expect(html).toContain('690 ◆');
+    expect(html).toContain('откроет 1 награду сразу');
+    view.seasons[0]!.premium = true;
+    const bought = metaEconomyHtml(view, false, 1);
+    expect(bought).not.toContain('data-me-pass');
+    expect(bought).toContain('Флотский пропуск открыт');
+  });
+
+  it('the home card shows the level and the next big reward; none for an archived season', () => {
+    const view = fixture();
+    expect(seasonCardHtml(view, 1)).toBe('');
     view.seasons[0]!.archived = false;
-    expect(metaEconomyHtml(view)).not.toContain('за каждый день');
+    view.seasons[0]!.milestones.push({ level: 20, free: 'meta.reward.materials', premium: 'meta.reward.banner', freeClaimed: false, premiumClaimed: false, choices: [] });
+    const card = seasonCardHtml(view, 1);
+    expect(card).toContain('data-hub-season');
+    expect(card).toContain('Сезон: Пограничный флот');
   });
 
   it('sells nothing itself: purchases moved to the shop', () => {

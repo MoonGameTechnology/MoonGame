@@ -664,7 +664,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
       <!-- M2.15: полигон основной игры — все области и весь каталог, старт песочницей -->
       <button id="hub-proving-ground" hidden style="display:none" class="hub-mode" type="button"><b data-i18n="hub.proving-ground"></b><span data-i18n="hub.proving-ground.desc"></span></button>
       <!-- ADDR-4: свои партии — главный экран, а не вкладка обозревателя. -->
-      <div class="hub-sec" id="hub-mine-sec" data-i18n="hub.mine.section"></div>
+      <div id="hub-season"></div><div class="hub-sec" id="hub-mine-sec" data-i18n="hub.mine.section"></div>
       <div class="hm-list" id="hub-mine"></div>
       </div>
       </div>
