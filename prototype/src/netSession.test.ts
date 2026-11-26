@@ -815,7 +815,7 @@ describe('REFM-216 — стык с main.ts', () => {
     expect(snap).toMatch(/s = snap\.state;[\s\S]*refreshVision\(\);/);
     expect(snap).toContain('takeNetSignatures(radarContacts(snap.signatures));');
     expect(snap).toContain('pruneSelection(s.fleets, ME, s.strikes, s.planets);');
-    expect(snap).toContain('invalidatePanel();');
+    expect(snap).not.toContain('invalidatePanel();');
   });
 
   it('модуль не тянет `main.ts`', () => {

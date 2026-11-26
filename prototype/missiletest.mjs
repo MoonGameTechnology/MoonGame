@@ -268,6 +268,11 @@ try {
       assert.equal(await t('relation', target.id), 'war');
       const guidance = await t('flight');
       assert.equal(guidance[0]?.planetId, target.id, JSON.stringify(guidance));
+      await press(page.locator('#side [data-act="msllaunch"]'));
+      await frame();
+      await tapAt(targetWorld);
+      await frame();
+      assert.deepEqual(await t('warheads'), [30, 30], 'a second launch before the first impact');
       assert.ok(await t('run', 1));
       assert.equal(await t('missiles'), 0);
       assert.ok(await t('structureHp', target.id) < target.hp, 'the rocket damaged a building');
