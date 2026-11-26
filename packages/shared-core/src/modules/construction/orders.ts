@@ -292,6 +292,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     if (troopId !== undefined) {
       if (!troopDef) return h.reject('E_UNKNOWN_UNIT');
       if (troopDef.domain !== 'ground') return h.reject('E_NOT_GROUND');
+      if (def.landingPayloads && !def.landingPayloads.includes(troopId)) return h.reject('E_NOT_BUILDABLE');
       if (troopDef.traits.includes('issued') || troopDef.traits.includes('immobile')) {
         return h.reject('E_NOT_BUILDABLE');
       }

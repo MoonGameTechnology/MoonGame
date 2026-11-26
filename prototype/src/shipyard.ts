@@ -82,10 +82,10 @@ import {
 import { readRaw, writeRaw } from './prefs';
 import {
   isLander,
-  landerTroopCandidates,
-  orderableTroops,
+  orderableTroop,
   orderHours,
 } from '../../decisions/landerTroops';
+import { landerPayloads, payloadSelect, type LanderPayload } from './landerPayloads';
 import { unitDamageProfile } from '../../decisions/unitDamage';
 import { unitDamageHtml } from './unitDamageView';
 import { termHtml } from './termTip';
@@ -255,8 +255,9 @@ export function normalizeDraft(
 export interface YardView {
   youColor: string;
   arsenalItems: readonly ArsenalItem[];
-  /** Кого ядро примет бойцом десантного челнока на мире черновика (SHU-5.2). */
-  troops?: readonly string[];
+  /** Груз десантного челнока и условия его заказа на выбранном мире. */
+  payloads?: readonly LanderPayload[];
+  reason?: (code: string) => string;
   block?: string | null;
   blockText?: string;
   section?: YardTab;
@@ -425,19 +426,9 @@ export function loadoutPaneHtml(
         ),
       )
     : '';
-  // ДЕСАНТНЫЙ ЧЕЛНОК (SHU-5.2) строится с бойцом внутри: выбор бойца — здесь, его цена и
-  // срок — в полосе заказа. Список бойцов считает хозяин пробой ядра (`orderableTroops`).
-  const troopRow = !isLander(hullDef)
-    ? ''
-    : (view.troops ?? []).length
-      ? `<div class="cn-trow"><span class="cn-cl">${t('yard.cost.troop', { n: String(m.count) })}</span>` +
-        `<select class="cn-plan" id="cn-troop">${(view.troops ?? [])
-          .map(
-            (g) =>
-              `<option value="${esc(g)}"${g === draft.troop ? ' selected' : ''}>${esc(displayUnit(g))}</option>`,
-          )
-          .join('')}</select></div>`
-      : `<div class="cn-noplace">${t('yard.troop.none')}</div>`;
+  const troopRow = isLander(hullDef)
+    ? payloadSelect(view.payloads ?? [], draft.troop, m.count, view.reason ?? (() => ''))
+    : '';
   const stats =
     `<details class="cn-side pw-fit-stats"><summary>${t('yard.stats')}</summary>${bars}${damage}` +
     (m.hasSlots ? `<div class="cn-lock">🔒 <span>${t('yard.loadout.note')}</span></div>` : '') +
@@ -573,7 +564,7 @@ export function orderBarHtml(
   // Цена десантного челнока — челнок с модулями ПЛЮС бойцы, срок — дольший из двух (SHU-5.2).
   const lander = isLander(data.units[draft.hull]);
   const troop =
-    lander && draft.troop && (view.troops ?? []).includes(draft.troop) ? draft.troop : undefined;
+    lander && draft.troop && view.payloads?.some(c => c.id === draft.troop && orderableTroop(c.code)) ? draft.troop : undefined;
   const total: Record<string, number> = { ...ed.totalCost };
   for (const [r, n] of Object.entries((troop && matchCost(state, data.units[troop]?.cost)) || {}))
     total[r] = (total[r] ?? 0) + n * ed.count;
@@ -605,7 +596,8 @@ export function orderBarHtml(
     count: draft.count, max: MAX_ORDER_COUNT, world: draft.planet,
     worldName: draft.planet ? worldName(state, draft.planet) : t('yard.no-place'),
     price: priceHtml(total, res), time: fmtDur(matchUnitHours(state, orderHours(data, draft.hull, troop))),
-    queue, where: worlds.length ? '' : where, affordable, canBuild, block: view.block ? view.blockText ?? '' : '',
+    queue, where: worlds.length ? '' : where, affordable, canBuild,
+    block: lander && !troop ? t('yard.troop.none') : view.blockText ?? '',
   });
 }
 
@@ -704,9 +696,10 @@ export interface YardHost {
 /** Wire the window up: tabs, hull picking, fitting modules, the order. Call once at
  *  boot (it attaches the window's delegates); `open()` is what the rail button calls. */
 
-function orderView(host: YardHost, draft: YardDraft, hulls: string[], troopsFor: (d: YardDraft) => string[] | undefined, section: YardTab): { draft: YardDraft; body: string; order: string } {
+function orderView(host: YardHost, draft: YardDraft, hulls: string[], troopsFor: (d: YardDraft) => LanderPayload[] | undefined, section: YardTab): { draft: YardDraft; body: string; order: string } {
   draft = normalizeDraft(host.state(), host.me(), draft, hulls);
-  const troops = troopsFor(draft);
+  const payloads = troopsFor(draft);
+  const troops = payloads?.filter(c => orderableTroop(c.code)).map(c => c.id);
   // Боец, которого на этом мире больше нельзя посадить, сменяется первым годным —
   // тем же правилом, каким `normalizeDraft` возвращает на землю мир и корпус.
   if (troops && !(draft.troop && troops.includes(draft.troop)))
@@ -714,8 +707,8 @@ function orderView(host: YardHost, draft: YardDraft, hulls: string[], troopsFor:
   const view = {
     youColor: host.youColor(),
     arsenalItems: host.arsenalItems(),
-    block: host.probe?.(buildShip(host.me(), draft.planet, draft.hull, draft.count, draft.modules, draft.troop)),
-    ...(troops ? { troops } : {}),
+    block: payloads && !draft.troop ? null : host.probe?.(buildShip(host.me(), draft.planet, draft.hull, draft.count, draft.modules, draft.troop)),
+    payloads, reason: host.errText,
   };
   const presentation = { ...view, section, blockText: view.block ? host.errText(view.block) : '' };
   const body = loadoutPaneHtml(host.state(), host.me(), draft, hulls, presentation);
@@ -744,14 +737,9 @@ export function initShipyard(host: YardHost) {
 
   const hullsOf = (): string[] => hullsOfTab(tab);
   /** Бойцы десантного челнока для черновика (SHU-5.2); `undefined` — корпус не десантный. */
-  const troopsFor = (d: YardDraft): string[] | undefined => {
-    if (!isLander(data.units[d.hull])) return undefined;
-    const candidates = landerTroopCandidates(data);
-    if (!host.probe || !d.planet) return d.planet ? candidates : [];
-    return orderableTroops(candidates, (g) =>
-      host.probe!(buildShip(host.me(), d.planet, d.hull, 1, d.modules, g)),
-    );
-  };
+  const troopsFor = (d: YardDraft): LanderPayload[] | undefined =>
+    isLander(data.units[d.hull]) ? landerPayloads(host.state(), host.me(), d.planet, d.hull, g =>
+      host.probe?.(buildShip(host.me(), d.planet, d.hull, 1, d.modules, g)) ?? null) : undefined;
   const close = (): void => host.root().classList.remove('show', 'pw-fitting-open');
 
   /** `passive` — ежесекундное обновление: та же разметка (запас, очередь и таймеры правят на месте) не пересобирается. */
@@ -805,6 +793,10 @@ export function initShipyard(host: YardHost) {
   function submitDraft(): void {
     if (!draft.planet) return;
     const troop = isLander(data.units[draft.hull]) ? draft.troop : undefined;
+    if (isLander(data.units[draft.hull])) {
+      const choice = troopsFor(draft)?.find(candidate => candidate.id === troop);
+      if (!choice || !orderableTroop(choice.code)) return;
+    }
     const action = buildShip(host.me(), draft.planet, draft.hull, draft.count, draft.modules, troop);
     const planet = host.state().planets[draft.planet];
     const block = host.probe?.(action) ?? (planet ? unitBuildSiteBlocker(planet, data.units[draft.hull]!, data) : 'E_NO_PLANET');

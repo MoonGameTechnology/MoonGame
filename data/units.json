@@ -214,6 +214,37 @@
       "food": 10
     }
   },
+  "airborne_ifv": {
+    "faction": "vanguard",
+    "domain": "ground",
+    "line": "front",
+    "kind": "vehicle",
+    "stats": {
+      "attack": 15.4,
+      "defense": 9.8,
+      "attackVsInfantry": 15.4,
+      "attackVsVehicle": 9.1,
+      "defenseVsInfantry": 9.8,
+      "defenseVsVehicle": 6.3,
+      "speed": 28,
+      "hp": 32.2,
+      "buildingDamage": 2.1,
+      "cargoSize": 2
+    },
+    "traits": [
+      "ground"
+    ],
+    "signature": 2,
+    "cost": {
+      "metal": 120,
+      "credits": 30
+    },
+    "buildTimeHours": 4,
+    "upkeep": {
+      "credits": 32,
+      "food": 10
+    }
+  },
   "heavy_infantry": {
     "faction": "vanguard",
     "domain": "ground",
@@ -404,6 +435,7 @@
     }
   },
   "landing_shuttle": {
+    "landingPayloads": ["drop_infantry", "airborne_ifv"],
     "faction": "blue",
     "stats": {
       "attack": 0,

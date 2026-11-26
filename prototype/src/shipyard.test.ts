@@ -5,7 +5,7 @@ import { ru } from '../../localization/ru';
 import { en } from '../../localization/en';
 import { newGame, canOrder, order as applyOrder, HOUR } from './game';
 import { cost as priceHtml, fmtDur, fmtEta, displayUnit } from './format';
-import { act, buildShip } from '../../decisions/actions';
+import { act, buildShip, buildUnit } from '../../decisions/actions';
 import { data } from './gameData';
 import type { Action, ArsenalItem, GameState } from '../../packages/shared-core/src/index';
 import { matchUnitHours } from '../../packages/shared-core/src/index';
@@ -1045,14 +1045,14 @@ describe('верфь — десантный челнок с бойцом (SHU-5.
 
   it('ЦЕНА — челнок ПЛЮС боец: бойца выбирают в окне, итог и срок — в полосе заказа', () => {
     const s = withYards();
-    const d = normalizeDraft(s, 'p1', draftOf({ hull: 'landing_shuttle', troop: 'militia' }), YARD_SQUAD_HULLS);
-    const lander = { ...view, troops: ['militia'] };
+    const d = normalizeDraft(s, 'p1', draftOf({ hull: 'landing_shuttle', troop: 'drop_infantry' }), YARD_SQUAD_HULLS);
+    const lander = { ...view, payloads: [{ id: 'drop_infantry', code: null, research: null }] };
     expect(loadoutPaneHtml(s, 'p1', d, YARD_SQUAD_HULLS, lander)).toContain('id="cn-troop"');
     const total = { ...data.units.landing_shuttle!.cost };
-    for (const [r, n] of Object.entries(data.units.militia!.cost)) total[r] = (total[r] ?? 0) + n;
+    for (const [r, n] of Object.entries(data.units.drop_infantry!.cost)) total[r] = (total[r] ?? 0) + n;
     const bar = orderBarHtml(s, 'p1', d, YARD_SQUAD_HULLS, lander);
     expect(bar).toContain(priceHtml(total, s.players.p1!.resources));
-    const hours = Math.max(data.units.landing_shuttle!.buildTimeHours, data.units.militia!.buildTimeHours);
+    const hours = Math.max(data.units.landing_shuttle!.buildTimeHours, data.units.drop_infantry!.buildTimeHours);
     expect(bar).toContain(`class="cn-otime">${fmtDur(hours)}`);
     expect(bar).not.toMatch(/data-cnbuild disabled/);
   });
@@ -1060,9 +1060,53 @@ describe('верфь — десантный челнок с бойцом (SHU-5.
   it('НЕКОГО ПОСАДИТЬ — заказать нельзя, и это сказано словами', () => {
     const s = withYards();
     const d = normalizeDraft(s, 'p1', draftOf({ hull: 'landing_shuttle' }), YARD_SQUAD_HULLS);
-    const empty = { ...view, troops: [] };
+    const empty = { ...view, payloads: [] };
     expect(loadoutPaneHtml(s, 'p1', d, YARD_SQUAD_HULLS, empty)).toContain(t('yard.troop.none'));
     expect(orderBarHtml(s, 'p1', d, YARD_SQUAD_HULLS, empty)).toMatch(/data-cnbuild disabled/);
+  });
+
+  it('показывает обе технологии в сетевом выборе и проверяет десант при заказе', () => {
+    const locked = withYards();
+    locked.techRules = { ruleset: 'main', dayGates: true, exclude: [] };
+    locked.players.p1!.technologies = { completed: ['landing_design'] };
+    const home = Object.values(locked.planets).find(p => p.owner === 'p1' && p.buildings.some(b => b.type === 'barracks'))!;
+    home.buildings.push({ type: 'factory', level: 1, hp: data.buildings.factory!.hp });
+    const action = (id: string) => buildUnit('p1', home.id, 'landing_shuttle', 1, id);
+    let state = locked;
+    const orders: Action[] = [];
+    const win = fakeWin();
+    const yard = initShipyard(hostOf({ root: () => win, state: () => state,
+      order: a => void orders.push(a), probe: () => null }));
+    const open = () => {
+      yard.open('squads', home.id);
+      win.fire(click('.cn-hbtn', { cnhull: 'landing_shuttle' }));
+    };
+    open();
+    expect(win.html()).toMatch(/value="airborne_ifv" disabled>[^<]*Десантная бронетехника/);
+    expect(win.html()).toMatch(/value="drop_infantry" disabled>[^<]*Нужна технология/);
+    expect(win.html()).not.toMatch(/value="(?:militia|tank|pirate_tank)"/);
+    win.fire(click('[data-cnbuild]'));
+    expect(orders).toHaveLength(0);
+    expect(canOrder(state, action('airborne_ifv'))).toBe('E_TECH_LOCKED');
+    expect(canOrder(state, action('drop_infantry'))).toBe('E_TECH_LOCKED');
+    for (const id of ['tank', 'militia', 'pirate_tank']) {
+      expect(canOrder(state, action(id))).toBe('E_NOT_BUILDABLE');
+    }
+    state = structuredClone(locked);
+    state.players.p1!.technologies!.completed.push('airborne_armor');
+    open();
+    expect(win.html()).toContain('value="airborne_ifv" selected');
+    win.fire(click('[data-cnbuild]'));
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.payload).toMatchObject({ troop: 'airborne_ifv' });
+    expect(canOrder(state, orders[0]!)).toBeNull();
+    state = structuredClone(state);
+    state.planets[home.id]!.buildings = home.buildings.filter(b => b.type !== 'factory');
+    state.players.p1!.technologies!.completed.push('drop_training');
+    open();
+    expect(win.html()).toContain('value="drop_infantry" selected');
+    expect(canOrder(state, action('drop_infantry'))).toBeNull();
+    expect(canOrder(state, action('airborne_ifv'))).toBe('E_NO_FACTORY');
   });
 
   it('заказ уходит с бойцом, которого приняло ядро, и проходит его', () => {

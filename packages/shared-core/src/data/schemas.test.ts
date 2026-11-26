@@ -47,9 +47,21 @@ const BUILD_GATE_SOURCE = readFileSync(
 );
 
 describe('game data schema (docs/architecture.md §2)', () => {
+  it('allows only drop infantry and the airborne IFV in new landing shuttles', () => {
+    const { units, technologies } = parseGameData(loadShippedBundle());
+    expect(units.landing_shuttle!.landingPayloads).toEqual(['drop_infantry', 'airborne_ifv']);
+    expect(technologies.airborne_armor!.unlocks.units).toEqual(['airborne_ifv']);
+    const tank = units.tank!.stats;
+    const vehicle = units.airborne_ifv!.stats;
+    for (const stat of ['attack', 'attackVsInfantry', 'attackVsVehicle', 'defense', 'defenseVsInfantry',
+      'defenseVsVehicle', 'hp', 'buildingDamage', 'speed'] as const) {
+      expect(vehicle[stat], stat).toBeCloseTo(tank[stat]! * 0.7);
+    }
+  });
+
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.99');
+    expect(data.version).toBe('0.1.100');
     expect(data.units.cruise_missile!.warhead!.damage).toBe(30);
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');
@@ -411,6 +423,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
     // Main-game progression: every ordinary hull/troop and special building is researched.
     expect(gates).toEqual([
       'ai_stewardship → ability:steward',
+      'airborne_armor → unit:airborne_ifv',
       'area_interception → building:zonal_aa',
       'armored_warfare → unit:tank',
       'bomber_design → unit:bomber',

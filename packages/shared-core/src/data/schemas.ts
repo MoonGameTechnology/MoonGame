@@ -165,12 +165,12 @@ export const ShipSlotsSchema = z.object({
 });
 
 export const UnitDefSchema = z.object({
+  /** Allowed ground payloads on new lander orders. Older catalogues have no roster. */
+  landingPayloads: z.array(z.string().min(1)).optional(),
   faction: z.string(),
   stats: UnitStatsSchema,
-  /** Where the unit operates: `space` units crew fleets and fight in orbit;
-   *  `ground` units are the planetary army (garrison / transported as cargo /
-   *  the landing force in a ground assault). Fleets carry ground units up to
-   *  their ships' `cargoCapacity`. */
+  /** Space units crew fleets and fight in orbit. Ground units defend or assault worlds
+   * and travel as cargo up to their ships' `cargoCapacity`. */
   domain: z.enum(['space', 'ground']).default('space'),
   /** Род наземных войск (ROS-1.1): пехота строится в КАЗАРМАХ, техника — на ЗАВОДЕ.
    *  Читается только при `domain: 'ground'`; у космических корпусов поля нет смысла.
