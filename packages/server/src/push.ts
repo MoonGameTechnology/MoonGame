@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import type { PushSubscriptionRecord } from './store';
 import type { Recap } from '@void/shared-core';
 import type { PushNoticePayload } from './pushRule';

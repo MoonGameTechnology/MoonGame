@@ -497,7 +497,8 @@ function createHubNews() {
 
 function initHubGameDoors(): void {
   $('hub-play').addEventListener('click', () => hubTab('games'));
-  $('hub-solo').addEventListener('click', () => {
+  // Одиночная схватка — только в тестовых сборках (`<!--dev-only-->`, заказ 2026-11-25).
+  document.getElementById('hub-solo')?.addEventListener('click', () => {
     leaveMatch();
     showHub(false);
     openSetup('hub');

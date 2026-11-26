@@ -40,6 +40,7 @@ const hooks = `window.__keysTest = {
 const site = await serve({
   ...(await instrumentedGame(hooks)),
   '/player': builtPage('void-dominion-player.html'),
+  '/built': builtPage(),
 });
 const browser = await launchBrowser();
 const VIEW = { width: 1366, height: 768 };
@@ -270,12 +271,26 @@ try {
   });
   await page.close();
 
-  // 10. Игроцкая сборка: управления временем на ПК нет — нет и пробела; ✕ гасит памятку навсегда.
+  // 10. Без управления временем на ПК (как у игрока) нет и пробела; ✕ гасит памятку навсегда.
+  // Боевая сборка — только сеть (заказ 2026-11-25): одиночной схватки, где это проверялось,
+  // в ней больше нет. Её правило времени — тот же выключатель `void.devSpeed`, поэтому
+  // партия идёт в собранной тестовой сборке с выключенным управлением, как у игрока.
+  const boot = await browser.newPage({ viewport: VIEW });
+  watch(boot);
+  await withDiagnostics(boot, 'hotkeystest:player-hub', async () => {
+    await boot.goto(site.url + '/player');
+    await waitForApp(boot);
+    await boot.locator('#cnew').click();
+    await boot.locator('#hub-play').waitFor();
+    assert.equal(await boot.locator('#hub-solo').count(), 0, 'в боевой сборке нет одиночной схватки');
+  });
+  await boot.close();
   const player = await browser.newPage({ viewport: VIEW });
   player.setDefaultTimeout(10000);
   watch(player);
+  await player.addInitScript(() => localStorage.setItem('void.devSpeed', '0'));
   await withDiagnostics(player, 'hotkeystest:player', async () => {
-    await player.goto(site.url + '/player');
+    await player.goto(site.url + '/built');
     await enterSkirmish(player);
     await player.locator('#key-memo').waitFor();
     await player.mouse.click(1200, 420);

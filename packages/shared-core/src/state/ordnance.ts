@@ -1,8 +1,22 @@
 import type { GameData, RocketMineDef } from '../data/schemas';
-import type { Fleet, FleetEdge, RoadPoint } from './gameState';
+import type { Fleet, FleetEdge, GameState, PlayerId, RoadPoint } from './gameState';
 import { defHasTrait } from '../data/traits';
 import { isMineFleet, isMissileFleet, MINE_TRAIT } from './minefields';
 import { moduleStarMultiplier } from '../util/loadout';
+
+import { deepClone } from '../util/clone';
+
+/** A missile's straight flight (SM-3.7b): from the launching mine to the signal's
+ *  point, off the lane graph — a missile needs no lanes. Evenly from `departedAt` to
+ *  `arrivesAt`; the position is clamped to the ends outside that window. */
+export interface FleetFlight {
+  /** Fired at an unidentified planet. Its owner receives no remote combat telemetry. */
+  blindLaunch?: true;
+  from: RoadPoint;
+  to: RoadPoint;
+  departedAt: number;
+  arrivesAt: number;
+}
 
 export type RocketMineMode = 'any' | 'confirmed';
 
@@ -157,4 +171,38 @@ export function missileWarhead(
     if (own) return own;
   }
   return null;
+}
+
+/** A viewer's own mine controls, installations and tracked warheads. Guidance stays private. */
+export function visibleOrdnance(state: GameState, viewerId: PlayerId): OrdnanceState | undefined {
+  const source = state.ordnance;
+  if (!source) return undefined;
+  const ord = emptyOrdnance();
+  if (source.serials[viewerId] !== undefined) ord.serials[viewerId] = source.serials[viewerId]!;
+  if (source.cooldowns[viewerId] !== undefined) ord.cooldowns[viewerId] = source.cooldowns[viewerId]!;
+  ord.installations = deepClone(source.installations.filter(m => m.owner === viewerId));
+  for (const [id, control] of Object.entries(source.controls ?? {})) {
+    if (state.fleets[id]?.owner === viewerId) (ord.controls ??= {})[id] = deepClone(control);
+  }
+  for (const [id, warhead] of Object.entries(source.warheads ?? {})) {
+    const missile = state.fleets[id];
+    if (missile?.owner === viewerId && !missile.flight?.blindLaunch) (ord.warheads ??= {})[id] = warhead;
+  }
+  if (ord.installations.length || [ord.serials, ord.cooldowns, ord.controls ?? {}, ord.warheads ?? {}]
+    .some(entries => Object.keys(entries).length > 0)) return ord;
+  return undefined;
+}
+
+/** A blind shot is spent at launch. Removing the shooter's telemetry keeps the time of
+ *  interception private. Other players can see the missile through their normal sensors. */
+export function projectOrdnance(view: GameState, state: GameState, viewerId: PlayerId): void {
+  const ord = visibleOrdnance(state, viewerId);
+  if (ord) view.ordnance = ord;
+  else delete view.ordnance;
+  for (const id of Object.keys(state.ordnance?.warheads ?? {})) {
+    const missile = view.fleets[id];
+    if (!missile?.flight?.blindLaunch) continue;
+    if (missile.owner === viewerId) delete view.fleets[id];
+    else delete missile.flight.blindLaunch;
+  }
 }

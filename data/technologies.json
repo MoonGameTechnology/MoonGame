@@ -60,11 +60,6 @@
     "prerequisites": [
       "orbital_logistics"
     ],
-    "unlocks": {
-      "units": [
-        "siege_lance"
-      ]
-    },
     "effects": {
       "combatDamageBonus": 0.08
     }
@@ -261,6 +256,22 @@
       "fleetSpeedBonus": 0.06
     }
   },
+  "missile_infrastructure": {
+    "name": "Missile Infrastructure",
+    "description": "tech.node.missile-infrastructure.desc",
+    "branch": "missile",
+    "tier": 1,
+    "cost": {
+      "credits": 390,
+      "metal": 260
+    },
+    "researchTimeHours": 3,
+    "unlocks": {
+      "buildings": [
+        "missile_silos"
+      ]
+    }
+  },
   "guidance_arrays": {
     "name": "Guidance Arrays",
     "description": "tech.node.guidance-arrays.desc",
@@ -279,7 +290,10 @@
       "units": [
         "cruise_missile"
       ]
-    }
+    },
+    "prerequisites": [
+      "missile_infrastructure"
+    ]
   },
   "shard_payloads": {
     "name": "Shard Payloads",

@@ -18,7 +18,7 @@ import type { Fleet, Planet, RoadPoint, Squadron } from '../state/gameState';
 import { fleetPositionAt } from '../state/fleetPosition';
 import { distance } from '../state/route';
 import { closedSky, crossesClosedSky } from '../state/closedSky';
-import { getStance } from '../state/diplomacy';
+import { isForkSite } from '../state/forkSite';
 import { isVisibleTo } from '../state/visibility';
 import { isOrdnanceFleet, MISSILE_SALVO } from '../state/ordnance';
 import {
@@ -29,7 +29,7 @@ import {
   squadronSize,
 } from '../state/shuttle';
 import { requireOwnedUnengagedFleet } from '../util/fleet';
-import { spawnMissile } from '../util/missileFlight';
+import { engageMissileTarget, spawnMissile } from '../util/missileFlight';
 
 interface LaunchBase {
   id: string;
@@ -73,13 +73,14 @@ function launchBase(h: HandlerContext, playerId: string, p: Record<string, unkno
   };
 }
 
-/** Цель пуска: видимый враждебный флот или враждебный мир. Чужой флот за туманом — тот же
+/** Цель пуска: видимый флот или координаты мира. Чужой флот за туманом — тот же
  *  отказ, что отсутствующий: иначе перебор id выдавал бы флоты за туманом (A06). */
 function launchTarget(
   h: HandlerContext,
   playerId: string,
   p: Record<string, unknown>,
-): { fleetId: string; at: RoadPoint } | { planetId: string; at: RoadPoint } {
+): { fleetId: string; at: RoadPoint; owner: string } |
+   { planetId: string; at: RoadPoint; owner: string | null; blind: boolean } {
   const wantFleet = typeof p.targetFleetId === 'string';
   if (wantFleet === (typeof p.targetPlanetId === 'string')) return h.reject('E_BAD_PAYLOAD');
   if (wantFleet) {
@@ -88,16 +89,17 @@ function launchTarget(
       return h.reject('E_NO_TARGET');
     // Ракета — для кораблей: мину снимают челноки, ракету — ПВО и челноки.
     if (isOrdnanceFleet(fleet, h.ctx.data)) return h.reject('E_INVALID_TARGET');
-    if (getStance(h.state, playerId, fleet.owner) !== 'war') return h.reject('E_NOT_HOSTILE');
     const at = fleetPositionAt(h.state, fleet, h.ctx.now);
     if (!at) return h.reject('E_NO_TARGET_POSITION');
-    return { fleetId: fleet.id, at };
+    return { fleetId: fleet.id, at, owner: fleet.owner };
   }
   const planet = h.state.planets[p.targetPlanetId as string];
   if (!planet) return h.reject('E_NO_PLANET');
-  if (!planet.owner || getStance(h.state, playerId, planet.owner) !== 'war')
-    return h.reject('E_NOT_HOSTILE');
-  return { planetId: planet.id, at: planet.position };
+  const identified = isVisibleTo(h.state, playerId, { planetId: planet.id }, h.ctx.data) ||
+    (h.state.intel?.[playerId] ?? []).some(g => g.target === planet.id && g.until > h.ctx.now);
+  // Ordinary province centres are public coordinates. A hidden fork emplacement isn't.
+  if (!identified && isForkSite(planet)) return h.reject('E_NO_PLANET');
+  return { planetId: planet.id, at: planet.position, owner: identified ? planet.owner : null, blind: !identified };
 }
 
 /** Снять `count` ракет с эскадры, с хвоста стеков. Опустевшая эскадра исчезает. */
@@ -124,7 +126,7 @@ export const missilesModule: GameModule = {
   id: 'missiles',
   // 1.1.0: пуск над закрытым небом (звезда, чёрная дыра, их кольцо) отбит `E_SKY_CLOSED`.
   // 1.1.1: площадка крепости не клетка неба — не отъедает кольцо рядом (`closedSky.ts`).
-  version: '1.2.0',
+  version: '1.3.0',
   setup(api) {
     api.onAction('missile.launch', (action, h) => {
       const p = (action.payload ?? {}) as Record<string, unknown>;
@@ -150,6 +152,9 @@ export const missilesModule: GameModule = {
       if (crossesClosedSky(closedSky(h.state, h.ctx.data), base.position, target.at))
         return h.reject('E_SKY_CLOSED');
 
+      if (target.owner && !engageMissileTarget(h, action.playerId, target.owner, 'missile.launch'))
+        return h.reject('E_NOT_HOSTILE');
+
       // Freeze researched speed at launch, including every subsequent guidance step.
       const speedFactor = (h.state.players[action.playerId]?.technologies?.completed ?? []).reduce(
         (factor, id) => factor + (h.ctx.data.technologies[id]?.effects.missileSpeedBonus ?? 0), 1,
@@ -166,6 +171,7 @@ export const missilesModule: GameModule = {
           stack: { unit, count: 1 },
           speed,
           minFlightHours: 0,
+          blindLaunch: 'blind' in target && target.blind,
           warhead: def.warhead.damage,
           guidance: {
             ...('fleetId' in target ? { fleetId: target.fleetId } : { planetId: target.planetId }),
@@ -177,6 +183,7 @@ export const missilesModule: GameModule = {
           missileId: missile.id,
           baseId: base.id,
           baseKind: base.kind,
+          ...(missile.flight?.blindLaunch ? { blind: true } : {}),
         });
       }
     });

@@ -919,13 +919,8 @@ body.aim-mode #pirate-intro,body.chain-mode #pirate-intro,body.sheet-open #pirat
 .pc-row{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-body);padding:3px 0;border-bottom:1px solid rgba(14,59,64,.4);}
 .pc-row .pc-k{color:var(--dim);}
 .pc-row .pc-v{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;text-align:right;}
-.pc-close{margin-top:10px;width:100%;padding:9px;cursor:pointer;border-radius:6px;border:1px solid var(--cyan-dim);
-  background:rgba(53,214,230,.1);color:var(--cyan);font:600 var(--fs-body) var(--sf-font);font-variant-numeric:tabular-nums;}
-/* Match dossier → career dossier. Ghost weight: it leaves the match context, so it
-   must not compete with the card's own actions. */
-.pc-dossier{margin-top:10px;width:100%;padding:9px;cursor:pointer;border-radius:6px;border:1px solid var(--line-hi);
-  background:transparent;color:var(--dim);font:600 var(--fs-body) var(--sf-font);font-variant-numeric:tabular-nums;}
-.pc-dossier:active{border-color:var(--cyan);color:var(--cyan);}
+.pcbox > button{display:block;box-sizing:border-box;width:100%;min-height:44px;margin-top:8px;
+  padding:8px 12px;font-size:var(--fs-body);}
 /* resource card — tap a resource chip in the top bar */
 #rescard{position:fixed;inset:0;z-index:51;display:none;align-items:center;justify-content:center;padding:18px;
   background:rgba(1,5,9,.55);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}

@@ -84,7 +84,8 @@ function branchLineHtml(m: TechModel, tab: string): string {
     : gated
       ? `<span class="tt-lead closed">${t('tech.curator.none')}</span>`
       : '';
-  return `<div class="tt-bline"><span class="tt-bdesc">${b ? t(b.desc) : ''}</span>${leadLine}</div>`;
+  const description = tab === 'missile' && !m.techs.missile_infrastructure ? 'tech.branch.missile.legacy-desc' : b?.desc;
+  return `<div class="tt-bline"><span class="tt-bdesc">${description ? t(description) : ''}</span>${leadLine}</div>`;
 }
 
 /** Короткое состояние под именем плитки: срок, место в очереди, замок или ✓. */
@@ -487,6 +488,8 @@ export function initTechTree(host: TechHost): {
     const next = (tg.closest('.tt-tab') as HTMLElement | null)?.dataset.ttab;
     if (next) {
       if (next !== tab) {
+        const scroller = host.body().querySelector('.tt-scroll');
+        if (scroller) { scroller.scrollLeft = 0; scroller.scrollTop = 0; }
         tab = next;
         modalId = null;
       }

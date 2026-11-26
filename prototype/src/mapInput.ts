@@ -126,6 +126,7 @@ import {
   world,
   zoomAt,
 } from './mapCamera';
+import { missileWorldLabelAt } from './mapWorldLabels';
 import { battleKnown, fleetSeen } from './mapFog';
 import { playerOrder } from './orderPipeline';
 import { plainTapSelect, preventMapClickThrough } from './mapTapSelect';
@@ -240,20 +241,6 @@ export let selectionBox: { x1: number; y1: number; x2: number; y2: number } | nu
 /** Убежище пленного главы V (PVR-9.5), по которому уже предупредили: удар, губящий мир,
  *  по нему проходит со второго тапа (`captiveAtRisk`). Любой другой тап прицела сбрасывает. */
 let captiveWarned: string | null = null;
-
-/** Приказ эскадре из ангара по цели под пальцем: удар челноков или, когда прицел взвела
- *  ракетная карточка, пуск `missile` ракет (missiles-roadmap) — цель у них одна. */
-function hangarAimOrder(
-  from: Parameters<typeof strikeShuttle>[1],
-  squadronId: string,
-  target: Parameters<typeof strikeShuttle>[3],
-  missile: number | undefined,
-) {
-  const me = game.me();
-  return missile
-    ? launchMissiles(me, from, squadronId, target, missile)
-    : strikeShuttle(me, from, squadronId, target);
-}
 
 /**
  * Тап взведённого прицела ЭСКАДРЫ В ВОЗДУХЕ (SHU-6.14): цели те же, что у взлёта из ангара
@@ -437,19 +424,23 @@ function strikeTap(aim: NonNullable<typeof strikeAim>, mx: number, my: number, r
     return;
   }
   // Только то, что игрок видит: невидимую мину (SM-3.6) палец не находит (ревью #1411).
-  const foe = nearestHit(
-    hostileFleets(Object.values(s.fleets).filter(fleetSeen), ME),
-    fleetAnchor,
-    mx,
-    my,
-    rFleet,
-  );
-  const node = foe ? null : nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
+  const fleets = hostileFleets(Object.values(s.fleets).filter(fleetSeen), ME);
+  const foe = nearestHit(missile ? fleets.filter(f => !isOrdnanceFleet(f, data)) : fleets,
+    fleetAnchor, mx, my, rFleet);
+  const node = missile || !foe ? nearestHit(MAP, (nn) => world(nn), mx, my, rNode) : null;
+  // When a chevron overlaps a world on the phone, tapping the closer centre wins.
+  const planet = node && world(node);
+  const ship = foe && fleetAnchor(foe);
+  const pickPlanet = planet && (!ship ||
+    Math.hypot(mx - planet.x, my - planet.y) <= Math.hypot(mx - ship.x, my - ship.y));
+  const planetId = pickPlanet ? node!.id : missile && !foe ? missileWorldLabelAt(mx, my) : undefined;
   if (!game.squadronAt(squadronId)) {
-    game.note(t('hint.wing-empty')); // звено исчезло между наводкой и тапом
-  } else if (foe || node) {
-    const target = foe ? { targetFleetId: foe.id } : { targetPlanetId: node!.id };
-    playerOrder(hangarAimOrder(from, squadronId, target, missile));
+    game.note(t('hint.wing-empty'));
+  } else if (planetId || foe) {
+    const target = planetId ? { targetPlanetId: planetId } : { targetFleetId: foe!.id };
+    playerOrder(missile
+      ? launchMissiles(ME, from, squadronId, target, missile)
+      : strikeShuttle(ME, from, squadronId, target));
   } else {
     game.note(t('hint.wing-cancelled'));
   }

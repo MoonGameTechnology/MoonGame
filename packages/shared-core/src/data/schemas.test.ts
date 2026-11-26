@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseGameData, safeParseGameData, buildingLevel, buildingMaxLevel, TEAM_FORMATS } from './schemas';
 import { composeGameDataBundle } from './loadGameData';
-import { canEquip, moduleAllowed } from '../util/loadout';
+import { canEquip, moduleAllowed, validateLoadout } from '../util/loadout';
 import {
   DEFAULT_COALITION_FACTOR,
   DEFAULT_DOMINATION_PERCENT,
@@ -49,7 +49,8 @@ const BUILD_GATE_SOURCE = readFileSync(
 describe('game data schema (docs/architecture.md §2)', () => {
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.95');
+    expect(data.version).toBe('0.1.99');
+    expect(data.units.cruise_missile!.warhead!.damage).toBe(30);
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');
     // PERK-3.1: надбавка ветерана В ШИПНУТОМ каталоге включена. Числом не прибиваем —
@@ -190,6 +191,16 @@ describe('game data schema (docs/architecture.md §2)', () => {
         ok: false,
         code: 'E_NOT_ALLOWED',
       });
+    }
+  });
+
+  it('дальнюю оптику можно установить и заказать только на корпусе разведчика', () => {
+    const data = parseGameData(loadShippedBundle());
+    const optics = 'long_range_optics';
+    expect(canEquip('scout', data.units.scout!, [], optics, data)).toEqual({ ok: true });
+    for (const [id, hull] of Object.entries(data.units)) {
+      const expected = id === 'scout' ? { ok: true } : { ok: false, code: 'E_NOT_ALLOWED' };
+      expect(validateLoadout(id, hull, [optics], data), id).toEqual(expected);
     }
   });
 
@@ -419,6 +430,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
       'interceptor_design → unit:interceptor',
       'landing_design → unit:landing_shuttle',
       'militia_training → unit:militia',
+      'missile_infrastructure → building:missile_silos',
       'nuclear_payloads → unit:nuclear_missile',
       'orbital_defense_grid → building:orbital_aa',
       'orbital_defense_grid → building:station_defense',
@@ -426,7 +438,6 @@ describe('game data schema (docs/architecture.md §2)', () => {
       'picket_design → unit:picket_frigate',
       'scout_design → unit:scout',
       'shard_payloads → unit:shard_missile',
-      'siege_doctrine → unit:siege_lance',
       'spaceport_infrastructure → building:spaceport',
       'special_operations → unit:special_forces',
       'strike_vectors → unit:heavy_striker',

@@ -91,6 +91,11 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
       return null;
     statistics = { matches: Number(st.matches), wins: Number(st.wins) };
   }
+  const startingMatches = v.startingMatches;
+  if (startingMatches !== undefined && (
+    v.kind !== 'bot' || typeof startingMatches !== 'number' || !Number.isSafeInteger(startingMatches) ||
+    startingMatches < 0 || startingMatches > (progress.matches ?? 0)
+  )) return null;
   let corporation: PlayerProfile['corporation'];
   if (v.corporation === null) corporation = null;
   else if (v.corporation !== undefined) {
@@ -131,6 +136,7 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
     slots: appearance.slots.map((id) => (id && medalGrade(id, progress) ? id : null)),
     ...(v.premium === true ? { premium: true } : {}),
     ...(v.kind === 'bot' ? { kind: 'bot' as const } : {}),
+    ...(startingMatches !== undefined ? { startingMatches } : {}),
     ...(recentMatches !== undefined ? { recentMatches } : {}),
   };
 }

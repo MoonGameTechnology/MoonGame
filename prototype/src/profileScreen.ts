@@ -260,6 +260,7 @@ export function accountCareerHtml(profile: PlayerProfile, ready: boolean): strin
       : profile.corporation === null
         ? esc(t('profile.corporation.none'))
         : `<button type="button" class="btn-second pf-corporation" data-profile-corp="${esc(profile.corporation.id)}">${esc(profile.corporation.name)}</button>`;
+  const opening = ready ? profile.startingMatches : undefined;
   const combat = career?.pvp;
   const resources = combat
     ? [...new Set([...Object.keys(combat.destroyedCost), ...Object.keys(combat.lostCost)])].sort()
@@ -297,11 +298,17 @@ export function accountCareerHtml(profile: PlayerProfile, ready: boolean): strin
       t('profile.winrate'),
       stats?.matches ? `${Math.round((stats.wins / stats.matches) * 100)}%` : null,
     ) +
-    pfCell(t('profile.career.destroyed'), combat ? nfmt(combat.destroyed) : null) +
-    pfCell(t('profile.career.lost'), combat ? nfmt(combat.lost) : null) +
-    pfCell(t('profile.career.ratio'), combat ? ratio(combat.destroyed, combat.lost) : null) +
+    (opening !== undefined
+      ? pfCell(t('profile.metric.explored'), nfmt(profile.progress.explored ?? 0)) +
+        pfCell(t('profile.metric.worlds'), nfmt(profile.progress.worlds ?? 0)) +
+        pfCell(t('profile.metric.buildings'), nfmt(profile.progress.buildings ?? 0))
+      : pfCell(t('profile.career.destroyed'), combat ? nfmt(combat.destroyed) : null) +
+        pfCell(t('profile.career.lost'), combat ? nfmt(combat.lost) : null) +
+        pfCell(t('profile.career.ratio'), combat ? ratio(combat.destroyed, combat.lost) : null)) +
     `</div>` +
-    `<details class="pf-career-details"><summary>${esc(t('profile.career.details'))}</summary>${detail}<p class="pf-hint">${esc(t('profile.career.rules'))}</p></details>`
+    (opening !== undefined
+      ? `<p class="pf-hint">${esc(t('profile.history.starting', { n: opening }))}</p>`
+      : `<details class="pf-career-details"><summary>${esc(t('profile.career.details'))}</summary>${detail}<p class="pf-hint">${esc(t('profile.career.rules'))}</p></details>`)
   );
 }
 

@@ -104,9 +104,8 @@ beforeEach(() => setLocale('ru'));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('main-game supply screen', () => {
-  it('shows cards in their own block, not among the materials (TEC-5)', () => {
+  it('leaves cards to the arsenal: neither a block nor among the materials (TEC-5)', () => {
     const view = fixture();
-    expect(metaEconomyHtml(view)).not.toContain('Карточки');
     view.materials.push({
       id: 'card_speed_1h',
       nameKey: 'meta.card.speed_1h',
@@ -115,9 +114,8 @@ describe('main-game supply screen', () => {
       card: { kind: 'speedup', hours: 1 },
     });
     const html = metaEconomyHtml(view);
-    const cards = html.indexOf('Карточки');
-    expect(cards).toBeGreaterThan(0);
-    expect(html.indexOf('Ускорение 1 ч')).toBeGreaterThan(cards);
+    expect(html).not.toContain('Карточки');
+    expect(html).not.toContain('Ускорение 1 ч');
   });
 
   it('separates personal material balances and leaves the workshop to the arsenal', () => {

@@ -40,9 +40,11 @@
 /** Забытый кэш баннера: пустая разметка и есть «на экране ничего нет» (правило 2). */
 export const BANNER_FORGOTTEN = '';
 
-/** Правило 1: настоящий конец СОЛО-матча, а не сетевой статус. */
-export function bannerOffersRestart(net: boolean, matchStatus: string | undefined): boolean {
-  return !net && matchStatus === 'ended';
+/** Правило 1: настоящий конец СОЛО-матча, а не сетевой статус. `solo` — есть ли в сборке
+ *  одиночная схватка: боевая сборка — только сеть (заказ владельца 2026-11-25), и кнопке
+ *  «к ботам» там вести некуда. */
+export function bannerOffersRestart(net: boolean, matchStatus: string | undefined, solo = true): boolean {
+  return solo && !net && matchStatus === 'ended';
 }
 
 /** Правило 3: песочница без ботов — единственный режим, которому нужна кнопка в полосе. */

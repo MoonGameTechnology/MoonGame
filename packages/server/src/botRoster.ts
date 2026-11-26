@@ -1,4 +1,4 @@
-import { BOT_PROFILE_HISTORY_LIMIT } from '@void/protocol';
+import { BOT_PROFILE_HISTORY_LIMIT, loginSkeletons } from '@void/protocol';
 import type { Pool, PoolClient } from 'pg';
 import { SYSTEM_BOT_NICKNAMES } from './botNicknames';
 
@@ -61,7 +61,7 @@ export interface BotRosterStore {
   recentMatches(botId: string, limit?: number): Promise<BotMatchHistory[]>;
 }
 
-export const BOT_ROSTER_SIZE = 100;
+export const BOT_ROSTER_SIZE = SYSTEM_BOT_NICKNAMES.length;
 const MAX_HISTORY_LIMIT = 50;
 const MAX_TIMESTAMP = 8.64e15;
 
@@ -405,8 +405,7 @@ interface ResultRow {
   place: string | null;
 }
 
-/** Only one tiny roster lock is needed: the pool has exactly 100 identities. It
- *  protects the GLOBAL active cap, not merely individual rows, across rooms and hosts.
+/** A single roster lock protects the global cap across rooms and hosts.
  *  Assignments never expire; a process heartbeat cannot release a live participant. */
 export class PostgresBotRosterStore implements BotRosterStore {
   constructor(private readonly pool: Pool) {}
@@ -416,29 +415,30 @@ export class PostgresBotRosterStore implements BotRosterStore {
       // Registration and seat claims cannot race the cosmetic rename. Lock before
       // reading identities, and change roster + all exact owned seats atomically.
       await client.query('LOCK TABLE users, seats IN SHARE ROW EXCLUSIVE MODE');
+      const rows = await client.query<{ id: string; login: string }>(
+        'SELECT id, login FROM bot_roster_identities',
+      );
+      const current = new Map(rows.rows.map(({ id, login }) => [id, login]));
       for (const [index, bot] of SYSTEM_BOT_ROSTER.entries()) {
-        const legacy = `~${LEGACY_CALLSIGNS[index]}`;
-        const existing = await client.query<{ login: string }>(
-          'SELECT login FROM bot_roster_identities WHERE id=$1',
-          [bot.id],
-        );
+        const legacy = `~${LEGACY_CALLSIGNS[index] ?? index + 1}`;
+        const existing = current.get(bot.id);
         // Respect an already migrated/custom name, including after a restart.
-        if (existing.rows[0] && existing.rows[0].login !== legacy) continue;
+        if (existing !== undefined && existing !== legacy) continue;
         const conflict = await client.query(
           `SELECT 1 WHERE
-           EXISTS (SELECT 1 FROM users WHERE lower(login)=lower($1)) OR
+           EXISTS (SELECT 1 FROM users WHERE lower(login)=lower($1) OR login_skeletons && $3::text[]) OR
            EXISTS (SELECT 1 FROM account_deletions
              WHERE login_hash=encode(sha256(convert_to(lower($1::text),'UTF8')),'hex')) OR
            EXISTS (SELECT 1 FROM bot_roster_identities WHERE lower(login)=lower($1) AND id<>$2) OR
            EXISTS (SELECT 1 FROM seats s WHERE lower(s.nick)=lower($1)
              AND NOT EXISTS (SELECT 1 FROM bot_roster_assignments a
                WHERE a.bot_id=$2 AND a.match_id=s.room AND a.player_id=s.player_id))`,
-          [bot.login, bot.id],
+          [bot.login, bot.id, loginSkeletons(bot.login)],
         );
         // A pre-existing human/tombstone wins. Keep that bot's old reserved login
         // instead of blocking startup or taking another person's identity.
         const login = conflict.rowCount ? legacy : bot.login;
-        if (existing.rows[0]) {
+        if (existing !== undefined) {
           if (login === legacy) continue;
           await client.query(
             `UPDATE seats s SET nick=$1 FROM bot_roster_assignments a

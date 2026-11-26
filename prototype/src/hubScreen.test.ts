@@ -146,7 +146,10 @@ const shown = (id: string): boolean => env.els.get(id)?.style.display === 'flex'
 const active = (): string[] =>
   env.tabs.filter((b) => b.classList.contains('active')).map((b) => b.dataset.hub!);
 
-describe('REFM-220 · вкладки хаба', () => {
+// Каждый тест заново поднимает граф модулей хаба (`vi.resetModules` в `load`): на нагруженной
+// машине первый импорт не укладывался в 5 с по умолчанию, а недосчитанный тест оставлял свои
+// вызовы следующему. Запас — на импорт, проверки те же.
+describe('REFM-220 · вкладки хаба', { timeout: 30_000 }, () => {
   it('видна ровно одна панель; вкладка из «Ещё» подсвечивает «Ещё»', async () => {
     const hub = await load();
     hub.hubTab('rank');

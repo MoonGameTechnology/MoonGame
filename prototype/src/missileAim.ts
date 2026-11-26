@@ -5,7 +5,7 @@
  */
 import { t } from '../../localization/runtime';
 import { MISSILE_SALVO, type Squadron } from '../../packages/shared-core/src/index';
-import { note } from './eventFeed';
+import { aimHint } from './eventFeed';
 import { arm } from './interaction';
 
 export function armMissileAim(
@@ -17,5 +17,5 @@ export function armMissileAim(
   const all = found.sq.units.reduce((n, st) => n + Math.max(0, st.count), 0);
   const count = salvo ? Math.min(MISSILE_SALVO, all) : 1;
   arm('strikeAim', { from: found.base, squadronId, missile: count });
-  note(t('hint.missile-aim', { n: count }));
+  aimHint(t('hint.missile-aim', { n: count }));
 }

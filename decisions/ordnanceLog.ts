@@ -30,6 +30,7 @@ export function ordnanceLogKey(
   const missile = type.startsWith('missile.');
   if (!missile && !type.startsWith('rocketMine.')) return null;
   if (!payload || (payload.owner !== me && payload.playerId !== me)) return null;
+  if (type === 'missile.launched' && payload.blind) return 'missile.blind-launched';
   if (missile) return MISSILE_KEYS[type] ?? null;
   return (payload.mine === false ? MISSILE_KEYS[type] : undefined) ?? MINE_KEYS[type] ?? null;
 }

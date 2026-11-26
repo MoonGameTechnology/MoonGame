@@ -1,7 +1,24 @@
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
 import { createHeroPresetClient } from './heroPresetClient';
 import type { HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
-import { arsenalHeroesHtml, arsenalHeroDetailHtml, replaceArsenalSkill } from './arsenalHeroes';
+import { arsenalHeroDetailHtml, replaceArsenalSkill } from './arsenalHeroes';
+import { arsenalDockHtml, arsenalHeroIds, stockDetailHtml } from './arsenalStock';
+import { keepOpen, parseCategory, type ArsenalCategory } from '../../decisions/arsenalShelf';
+import {
+  bar,
+  catalogOf,
+  detailTab,
+  dockCounts,
+  goalRecipe,
+  moduleName,
+  RARITY_KEY,
+  rarityOf,
+  rarityText,
+  recipeOf,
+  shownEntries,
+  STARTER,
+  tileOf,
+} from './arsenalGrid';
 /**
  * «Арсенал» — the hub tab over the account's persistent collection and its workshop (ARS-5,
  * REFM-5; переделан по макету, заказ владельца 2026-10-19 и «Делай» 2026-10-20).
@@ -20,15 +37,15 @@ import { arsenalHeroesHtml, arsenalHeroDetailHtml, replaceArsenalSkill } from '.
  * only, it carries no actions.
  *
  * PC shows the detail beside the list; a narrow tab (phone) opens it as a sheet over the hub.
+ * Since 2026-11-25 the tab is laid out like the auction (`arsenalGrid.ts`): one grid of
+ * tiles, a search line, a dock of sections below; cards and materials live here too.
  */
 import { moduleCopyControls, moduleUpgradeConfirm, moduleItemEffects, moduleUpgradeResult, moduleItemHtml } from './moduleProgression';
 import type { ModuleUpgradeQuote } from '../../packages/protocol/src/metaEconomyView';
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 import type { MetaEconomyView, MetaRecipeView } from '../../packages/protocol/src/metaEconomyView';
-import { t, tData } from '../../localization/runtime';
-import { moduleGroups } from '../../decisions/moduleGroups';
+import { t } from '../../localization/runtime';
 import {
-  arsenalCatalog,
   canSell,
   copiesOf,
   defaultModule,
@@ -44,11 +61,9 @@ import {
   recipeProgress,
   seasonWays,
   type HullGroup,
-  type StarterEntry,
 } from '../../decisions/arsenalView';
 import { moduleOfferFor } from '../../decisions/shopView';
 import { warrantsChipHtml } from './hubWallet';
-import starterArsenal from '../../data/starterArsenal.json';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
@@ -76,19 +91,6 @@ const ORIGIN_KEY: Record<ArsenalItem['origin'], string> = {
   season: 'arsenal.origin.season',
 };
 
-const RARITY_KEY: Record<string, string> = {
-  simple: 'rarity.simple',
-  unique: 'rarity.unique',
-  mythic: 'rarity.mythic',
-  legendary: 'rarity.legendary',
-};
-
-const MODULE_GROUP_KEY: Record<string, string> = {
-  weapon: 'arsenal.group.weapon',
-  defense: 'arsenal.group.defense',
-  utility: 'arsenal.group.utility',
-};
-
 const HULL_GROUP_KEY: Record<HullGroup, string> = {
   line: 'arsenal.group.line',
   support: 'yard.tab.support',
@@ -108,28 +110,14 @@ export function arsenalItemName(item: ArsenalItem): string {
   return moduleName(item.defId);
 }
 
-const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
-const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
-const rarityText = (id: string): string => t(RARITY_KEY[rarityOf(id)] ?? 'rarity.simple');
 const effectsOf = (id: string): string[] =>
   Object.entries(data.modules[id]?.effects.stats ?? {}).map(([k, v]) => effectChip(k, v));
 const materialName = (view: MetaEconomyView, id: string): string =>
   t(view.materials.find((m) => m.id === id)?.nameKey ?? `meta.material.${id}`);
-const recipeOf = (view: MetaEconomyView | null, defId: string): MetaRecipeView | undefined =>
-  view?.recipes.find((r) => r.defId === defId);
-const goalRecipe = (view: MetaEconomyView | null): MetaRecipeView | undefined =>
-  view?.supplyGoal ? view.recipes.find((r) => r.id === view.supplyGoal) : undefined;
-const bar = (pct: number, ok = false): string =>
-  `<span class="ar-bar${ok ? ' ok' : ''}"><i style="width:${pct}%"></i></span>`;
 const off = (disabled: boolean): string => (disabled ? ' disabled' : '');
 /** Selector of the button that carries `attr="value"` (focus goes back to it). */
 const byAttr = (attr: string, value: string): string =>
   `[${attr}="${value.replace(/["\\]/g, '\\$&')}"]`;
-
-/** The starter kit every account receives (`data/starterArsenal.json`). */
-const STARTER: readonly StarterEntry[] = (
-  starterArsenal as Array<{ kind: string; defId: string }>
-).filter((s): s is StarterEntry => s.kind === 'hull' || s.kind === 'module');
 
 /** What a guest, or an account whose collection is still unknown, is shown. Display only. */
 export function starterPreview(): ArsenalItem[] {
@@ -144,7 +132,8 @@ export function starterPreview(): ArsenalItem[] {
   }));
 }
 
-export type ArsenalTab = 'modules' | 'hulls' | 'heroes';
+/** Which detail is open: a module, a ship, a hero, or a card / material («stock»). */
+export type ArsenalTab = 'modules' | 'hulls' | 'heroes' | 'stock';
 export type ArsenalConfirm =
   { kind: 'craft'; recipeId: string } | { kind: 'salvage'; itemId: string } | { kind: 'upgrade'; quote: ModuleUpgradeQuote };
 
@@ -163,6 +152,11 @@ export interface ArsenalState {
   module: string | undefined;
   hull: string | undefined;
   hero?: string;
+  /** The open card or material (`MetaMaterialView.id`). */
+  stock?: string;
+  /** The dock's section and the search line (`decisions/arsenalShelf.ts`); default «Все». */
+  category?: ArsenalCategory;
+  query?: string;
   presets?: HeroSkillPresets;
   presetSlot?: number;
   presetBusy?: boolean;
@@ -176,97 +170,6 @@ export interface ArsenalState {
   wide: boolean;
   /** The auction wallet, on the head's door to the auction (as on the home screen). */
   warrants?: number;
-}
-
-/** The catalog of this paint: the starter kit, the collection and what a reward can bring. */
-const catalogOf = (s: Pick<ArsenalState, 'items' | 'view'>) =>
-  arsenalCatalog({ starter: STARTER, items: s.items, obtainable: s.view?.drops?.pool, data });
-
-function moduleGetHtml(s: ArsenalState, id: string): string {
-  const line = (text: string, cls = ''): string => `<span class="ar-get${cls}">${esc(text)}</span>`;
-  if (s.guest) return line(t('arsenal.get.guest'));
-  if (!s.view) return '';
-  const recipe = recipeOf(s.view, id);
-  if (recipe) {
-    const p = recipeProgress(recipe);
-    if (p.ready) return line(t('arsenal.get.ready'), ' ready');
-    return `<span class="ar-get">${bar(percent(p.got, p.need))}${esc(t('arsenal.get.materials', { got: nfmt(p.got), need: nfmt(p.need) }))}</span>`;
-  }
-  if (s.view.drops && dropOdds(s.view.drops, id).share !== null) return line(t('arsenal.get.drop'));
-  if (seasonWays(s.view.seasons, id).length > 0) return line(t('arsenal.get.season'));
-  return line(t('arsenal.way.auction'));
-}
-
-function moduleCard(s: ArsenalState, id: string): string {
-  const own = owns(s.items, id);
-  const copy = buildModuleCopies(s.items).find((i) => i.defId === id);
-  const tier = copy?.rarity ?? rarityOf(id);
-  const copies = copiesOf(s.items, id).length;
-  const goal = !own && goalRecipe(s.view)?.defId === id;
-  const selected = s.wide && s.tab === 'modules' && s.module === id;
-  const tag = goal
-    ? `<span class="ar-tag goal">${t('arsenal.tag.goal')}</span>`
-    : copies > 1
-      ? `<span class="ar-tag">×${copies}</span>`
-      : '';
-  return (
-    `<button type="button" class="ar-mc r-${tier}${own ? '' : ' miss'}${goal ? ' goal' : ''}" data-ar-module="${esc(id)}" aria-pressed="${selected}">` +
-    `<span class="ar-mc-ic" aria-hidden="true">${moduleIcon(id)}</span><span class="ar-mc-nm">${esc(moduleName(id))}</span>` +
-    `<span class="ar-mc-sub"><span class="ar-rw">${t(RARITY_KEY[tier] ?? 'rarity.simple')}${copy?.grade ? ` · ★${copy.grade}` : ''}</span>${(copy ? moduleItemEffects(copy) : effectsOf(id))
-      .map((e) => `<span>${esc(e)}</span>`)
-      .join('')}</span>` +
-    (own ? '' : moduleGetHtml(s, id)) +
-    tag +
-    '</button>'
-  );
-}
-
-function groupHead(icon: string, title: string, have: number, total: number): string {
-  return (
-    `<summary class="ar-group-h">${icon ? `<span aria-hidden="true">${icon}</span>` : ''}${esc(title)}` +
-    `<small${have === 0 ? ' class="zero"' : ''}>${t('arsenal.count', { n: have, m: total })}</small></summary>`
-  );
-}
-
-function moduleListHtml(s: ArsenalState, modules: readonly string[]): string {
-  return moduleGroups(modules, data)
-    .map(
-      (g) =>
-        `<details class="ar-group" data-ar-group="module-${esc(g.slot)}" open>${groupHead(SLOT_ICON[g.slot] ?? '', t(MODULE_GROUP_KEY[g.slot] ?? g.slot), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
-        `<div class="ar-mgrid">${g.ids.map((id) => moduleCard(s, id)).join('')}</div></details>`,
-    )
-    .join('');
-}
-
-function pipsHtml(hull: string): string {
-  const bays = hullBays(hull, data);
-  if (!bays.length) return `<span class="ar-pip none">${t('arsenal.bays.zero')}</span>`;
-  return bays
-    .map(
-      (b) =>
-        `<span class="ar-pip"><i aria-hidden="true">${SLOT_ICON[b.slot] ?? ''}</i>${t(SLOT_KEY[b.slot] ?? b.slot)} ${b.count}</span>`,
-    )
-    .join('');
-}
-
-function hullCard(s: ArsenalState, id: string): string {
-  const own = owns(s.items, id);
-  const selected = s.wide && s.tab === 'hulls' && s.hull === id;
-  const art = catalogPortraitHtml('u', id, data, 'portrait') || '<span class="ar-noart"></span>';
-  return (
-    `<button type="button" class="ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" aria-pressed="${selected}">${art}` +
-    `<span class="ar-hc-b"><span class="ar-hc-nm">${esc(unitTitle(id))}</span><span class="ar-pips">${pipsHtml(id)}</span></span></button>`
-  );
-}
-
-function hullListHtml(s: ArsenalState, hulls: readonly string[]): string {
-  return hullGroups(hulls, data)
-    .map(
-      (g) =>
-        `<details class="ar-group" data-ar-group="hull-${esc(g.group)}" open>${groupHead('', t(HULL_GROUP_KEY[g.group]), g.ids.filter((id) => owns(s.items, id)).length, g.ids.length)}` +
-        `<div class="ar-hgrid">${g.ids.map((id) => hullCard(s, id)).join('')}</div></details>`,
-    )
-    .join('');
 }
 
 function guestHtml(s: ArsenalState): string {
@@ -321,26 +224,29 @@ function statusHtml(st: { text: string; error: boolean } | null, retry = false):
   );
 }
 
-/** The whole tab: head with the rule and the tabs, the goal (or guest) card, the list, and on
- *  a wide tab the detail beside it. */
+/** The whole tab, laid out like the auction: head with the wallet, the search line, the goal
+ *  (or guest) card, one grid of tiles, on a wide tab the detail beside it, the dock below. */
 export function arsenalHtml(s: ArsenalState): string {
-  const { hulls, modules } = catalogOf(s);
-  const tab = (id: ArsenalTab, key: string, list: readonly string[]): string =>
-    `<button type="button" class="ar-tab" role="tab" data-ar-tab="${id}" aria-selected="${s.tab === id}">${t(key)}` +
-    `<small>${t('arsenal.count', { n: list.filter((x) => owns(s.items, x)).length, m: list.length })}</small></button>`;
+  const category = s.category ?? 'all';
+  const tiles = shownEntries(s).map((e) => tileOf(s, e)).join('');
+  const stockShelf = category === 'cards' || category === 'materials';
+  const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const head =
-    `<div class="ar-head"><div><div class="ar-title"><h2>${t('hub.nav.arsenal')}</h2>` +
-    `<span class="ar-wallet">${warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')}</span></div><p class="ar-rule">${t('arsenal.rule')}</p></div>` +
-    `<div class="ar-tabs" role="tablist" aria-label="${esc(t('arsenal.tabs'))}">${tab('modules', 'arsenal.tab.modules', modules)}${tab('hulls', 'arsenal.tab.hulls', hulls)}<button type="button" class="ar-tab" role="tab" data-ar-tab="heroes" aria-selected="${s.tab === 'heroes'}">${t('arsenal.tab.heroes')}</button></div></div>`;
-  if (s.tab === 'heroes') return head + arsenalHeroesHtml(s.hero, s.wide, s);
-  const list = s.tab === 'modules' ? moduleListHtml(s, modules) : hullListHtml(s, hulls);
+    `<div class="ar-head"><h2><small>${t('arsenal.hub')}</small>${t('hub.nav.arsenal')}</h2>` +
+    `<span class="ar-wallet">${warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')}</span></div>` +
+    `<label class="ar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>` +
+    `<input type="search" data-ar-search value="${esc(s.query ?? '')}" placeholder="${esc(t('arsenal.search'))}" aria-label="${esc(t('arsenal.search'))}" autocomplete="off"></label>`;
+  const hint = category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
+  const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
     head +
     statusHtml(s.status, s.status?.error === true) +
-    (s.tab === 'modules' || s.guest ? goalHtml(s) : '') +
-    `<div class="ar-main"><div class="ar-list" role="tabpanel">${list}</div>` +
+    (moduleShelf || s.guest ? goalHtml(s) : '') +
+    hint +
+    `<div class="ar-main"><div class="ar-list" role="tabpanel">${tiles ? `<div class="ar-grid">${tiles}</div>` : empty}</div>` +
     (s.wide ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
-    '</div>'
+    '</div>' +
+    arsenalDockHtml(category, dockCounts(s))
   );
 }
 
@@ -621,7 +527,8 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
 
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
-  if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero, s);
+  if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero ?? arsenalHeroIds()[0], s);
+  if (s.tab === 'stock') return s.view && s.stock ? stockDetailHtml(s.view, s.stock) : '';
   const { hulls, modules } = catalogOf(s);
   if (s.tab === 'modules')
     return s.module && modules.includes(s.module) ? moduleDetailHtml(s, s.module, hulls) : '';
@@ -696,6 +603,54 @@ interface ArsenalController {
   close(): void;
 }
 
+/** The workshop's commands that need no navigation: module select and upgrade, craft after
+ *  its confirmation, the goal, salvage. Each re-checks the server's view before it goes. */
+function workshopClick(
+  d: DOMStringMap,
+  view: MetaEconomyView,
+  confirm: ArsenalConfirm | null,
+  ask: (next: ArsenalConfirm) => void,
+  act: (path: string, body: Record<string, unknown>, successKey?: string) => void,
+): void {
+    if (d.arSelect) return act('/meta-economy/module/select', { itemId: d.arSelect }, 'module.done');
+    if (d.arUpgrade) {
+      const quote = view.moduleUpgrades?.find((q) => q.itemId === d.arUpgrade && q.mode === d.arMode);
+      if (quote && !quote.reason) ask({ kind: 'upgrade', quote: structuredClone(quote) });
+      return;
+    }
+    if (d.arUpgradeDo !== undefined && confirm?.kind === 'upgrade') {
+      const q = confirm.quote;
+      return act('/meta-economy/module/upgrade', { itemId: q.itemId, mode: q.mode, grade: q.grade, rarity: q.rarity, ingredientIds: q.ingredientIds, allowSoulbound: q.binds });
+    }
+    if (d.arCraftDo) {
+      const recipe = view.recipes.find((r) => r.id === d.arCraftDo);
+      if (!recipe?.canCraft || confirm?.kind !== 'craft' || confirm.recipeId !== recipe.id) return;
+      return act(
+        '/meta-economy/craft',
+        { recipeId: recipe.id, allowSoulbound: recipe.requiresSoulbound },
+        'arsenal.craft.done',
+      );
+    }
+    if (d.arGoal) {
+      if (!view.recipes.some((r) => r.id === d.arGoal)) return;
+      return act('/meta-economy/supply-goal', { recipeId: d.arGoal });
+    }
+    if (d.arSalvage) {
+      if (!view.salvageableItemIds.includes(d.arSalvage)) return;
+      return ask({ kind: 'salvage', itemId: d.arSalvage });
+    }
+    if (d.arSalvageDo) {
+      const itemId = d.arSalvageDo;
+      if (
+        !view.salvageableItemIds.includes(itemId) ||
+        confirm?.kind !== 'salvage' ||
+        confirm.itemId !== itemId
+      )
+        return;
+      return act('/meta-economy/salvage', { itemId }, 'arsenal.salvage.done');
+    }
+}
+
 /** Wire the tab up: paints, the cache, the shared economy session and the sheet. Call once
  *  at boot — it attaches the click delegates. */
 export function initArsenal(host: ArsenalHost): ArsenalController {
@@ -704,6 +659,9 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
   let module: string | undefined;
   let hull: string | undefined;
   let hero: string | undefined;
+  let stock: string | undefined;
+  let category: ArsenalCategory = 'all';
+  let query = '';
   let presetSlot: number | undefined;
   const presetClient = createHeroPresetClient(() => host.heroPresetKey?.() ?? 'vd.hero-skills.guest', () => host.authorizedBase(), () => paint());
   /** The player opened an item: the default (the goal, the first missing) no longer moves it. */
@@ -747,6 +705,16 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     if (!chosen || !module || !modules.includes(module))
       module = defaultModule(modules, shown, goalRecipe(view)?.defId ?? null);
     if (!hull || !hulls.includes(hull)) hull = hulls[0];
+    // Rule 3 of `decisions/arsenalShelf.ts`: the detail follows the section.
+    const visible = shownEntries({ items: shown, view: shownView, category, query });
+    const keep = keepOpen(visible.find((e) => detailTab(e.kind) === tab && e.id === { modules: module, hulls: hull, heroes: hero, stock }[tab]), visible);
+    if (keep) {
+      tab = detailTab(keep.kind);
+      if (tab === 'modules') module = keep.id;
+      else if (tab === 'hulls') hull = keep.id;
+      else if (tab === 'heroes') hero = keep.id;
+      else stock = keep.id;
+    }
     return {
       items: shown,
       view: shownView,
@@ -756,7 +724,10 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       tab,
       module,
       hull,
+      category,
+      query,
       ...(hero ? { hero } : {}),
+      ...(stock ? { stock } : {}),
       ...presetClient.state(),
       ...(presetSlot === undefined ? {} : { presetSlot }),
       confirm,
@@ -770,22 +741,13 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
 
   let shownWarrants = 0;
 
-  const collapsedGroups = new Set<string>();
-
   function paint(): void {
     const s = state();
     shownWarrants = s.warrants ?? 0;
     const root = host.root();
     const detail = root.querySelector?.('.ar-detail');
     const keep = detail?.scrollTop ?? 0;
-    const groups = () => Array.from(root.querySelectorAll?.<HTMLDetailsElement>('details[data-ar-group]') ?? []);
-    for (const group of groups()) {
-      const key = group.dataset.arGroup!;
-      if (group.open) collapsedGroups.delete(key);
-      else collapsedGroups.add(key);
-    }
     root.innerHTML = arsenalHtml(s);
-    for (const group of groups()) group.open = !collapsedGroups.has(group.dataset.arGroup!);
     const fresh = root.querySelector?.('.ar-detail');
     if (fresh) fresh.scrollTop = keep;
     const sheet = host.sheet();
@@ -805,12 +767,20 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       : host.root().querySelector?.('.ar-detail');
 
   function open(kind: ArsenalTab, id: string, from?: string): void {
+    // A module opened from a material's chip may lie outside the section: show it. Checked
+    // before the selection moves, or the section rule would move it back to its first item.
+    if (!shownEntries(state()).some((e) => detailTab(e.kind) === kind && e.id === id)) {
+      category = 'all';
+      query = '';
+    }
     tab = kind;
     presetSlot = undefined;
     if (kind === 'modules') module = id;
     else if (kind === 'heroes') hero = id;
+    else if (kind === 'stock') stock = id;
     else hull = id;
-    if (kind !== 'heroes') chosen = true;
+    if (kind === 'heroes') detach('арсенал: навыки', presetClient.update());
+    if (kind === 'modules' || kind === 'hulls') chosen = true;
     confirm = null;
     acting = false;
     if (!wide && !sheetOpen) {
@@ -854,11 +824,11 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     if (!el || (el as HTMLButtonElement).disabled) return;
     const d = el.dataset;
     if (d.arClose !== undefined) return close();
-    if (d.arTab) {
-      tab = d.arTab === 'heroes' ? 'heroes' : d.arTab === 'hulls' ? 'hulls' : 'modules';
+    if (d.arCat) {
+      category = parseCategory(d.arCat);
       sheetOpen = false;
       presetSlot = undefined;
-      if (tab === 'heroes') detach('арсенал: навыки', presetClient.update());
+      if (category === 'heroes') detach('арсенал: навыки', presetClient.update());
       confirm = null;
       acting = false;
       return paint();
@@ -878,6 +848,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       return;
     }
     if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
+    if (d.arStock) return open('stock', d.arStock, byAttr('data-ar-stock', d.arStock));
     if (d.arHeroMatch !== undefined) {
       close();
       return host.openHeroMatch?.();
@@ -905,16 +876,6 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     }
     const view = client.view();
     if (client.busy() || !view) return;
-    if (d.arSelect) return act('/meta-economy/module/select', { itemId: d.arSelect }, 'module.done');
-    if (d.arUpgrade) {
-      const quote = view.moduleUpgrades?.find((q) => q.itemId === d.arUpgrade && q.mode === d.arMode);
-      if (quote && !quote.reason) ask({ kind: 'upgrade', quote: structuredClone(quote) });
-      return;
-    }
-    if (d.arUpgradeDo !== undefined && confirm?.kind === 'upgrade') {
-      const q = confirm.quote;
-      return act('/meta-economy/module/upgrade', { itemId: q.itemId, mode: q.mode, grade: q.grade, rarity: q.rarity, ingredientIds: q.ingredientIds, allowSoulbound: q.binds });
-    }
     if (d.arSell) {
       const item = items.find((i) => i.itemId === d.arSell);
       if (!item || !canSell(item)) return;
@@ -930,43 +891,27 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
         open('modules', recipe.defId, byAttr('data-ar-craft', recipe.id));
       return ask({ kind: 'craft', recipeId: recipe.id });
     }
-    if (d.arCraftDo) {
-      const recipe = view.recipes.find((r) => r.id === d.arCraftDo);
-      if (!recipe?.canCraft || confirm?.kind !== 'craft' || confirm.recipeId !== recipe.id) return;
-      return act(
-        '/meta-economy/craft',
-        { recipeId: recipe.id, allowSoulbound: recipe.requiresSoulbound },
-        'arsenal.craft.done',
-      );
-    }
-    if (d.arGoal) {
-      if (!view.recipes.some((r) => r.id === d.arGoal)) return;
-      return act('/meta-economy/supply-goal', { recipeId: d.arGoal });
-    }
-    if (d.arSalvage) {
-      if (!view.salvageableItemIds.includes(d.arSalvage)) return;
-      return ask({ kind: 'salvage', itemId: d.arSalvage });
-    }
-    if (d.arSalvageDo) {
-      const itemId = d.arSalvageDo;
-      if (
-        !view.salvageableItemIds.includes(itemId) ||
-        confirm?.kind !== 'salvage' ||
-        confirm.itemId !== itemId
-      )
-        return;
-      return act('/meta-economy/salvage', { itemId }, 'arsenal.salvage.done');
-    }
+    workshopClick(d, view, confirm, ask, act);
   }
 
   // Escape and Android Back close the sheet through the hub's layer ladder (`BACK_LAYERS`
   // in main.ts): a codex card opened from the sheet lies above it and closes first.
   host.root().addEventListener('click', onClick);
   host.sheet().addEventListener('click', onClick);
+  // The search line narrows the section as the player types; the repaint keeps the caret.
+  host.root().addEventListener('input', (ev: Event) => {
+    const input = ev.target as HTMLInputElement;
+    if (input.dataset?.arSearch === undefined) return;
+    query = input.value;
+    paint();
+    const fresh = host.root().querySelector?.<HTMLInputElement>('[data-ar-search]');
+    fresh?.focus({ preventScroll: true });
+    fresh?.setSelectionRange?.(query.length, query.length);
+  });
 
   /** Cache-first paint, then the server's view. A failed read keeps the cache. */
   async function refresh(): Promise<void> {
-    if (tab === 'heroes') detach('арсенал: навыки', presetClient.update());
+    if (tab === 'heroes' || category === 'heroes') detach('арсенал: навыки', presetClient.update());
     items = parseArsenalItems(host.readCache());
     acting = false;
     paint();

@@ -173,6 +173,8 @@ export function presentProduction(root: HTMLElement): void {
       root.classList.remove('pw-fitting-open');
       event.stopImmediatePropagation();
       root.querySelector<HTMLElement>('.cn-hbtn.on')?.focus();
+    } else if (target.closest('[data-missile-order],[data-direct-order]')) {
+      root.classList.remove('pw-fitting-open');
     } else if (target.closest('.cn-hbtn,[data-cntpluse],[data-cnagain]')) {
       positions.delete(root);
       focused.delete(root);

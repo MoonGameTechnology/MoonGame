@@ -7,7 +7,8 @@ import { builtPage, enterHubByCallsign, launchBrowser, serve, waitForApp, withDi
 
 const match = (matchId) => ({
   matchId, mapId: 'ffa-20', days: 5, status: 'running',
-  players: { seated: 3, capacity: 20 }, rules: { timeScale: 12 },
+  players: { seated: 3, capacity: 20 }, entryOpen: true,
+  rules: { timeScale: 12, victory: { scoreLimit: 3800, dominationPercent: 0.6 } },
 });
 const lists = { available: [match('12345678')], active: [match('87654321')], archived: [] };
 const routes = {
@@ -66,6 +67,16 @@ try {
         // The profile and wallet header belongs to «Домой» only (owner, 2026-11-05).
         const header = page.locator('#hub .hub-id');
         assert.equal(await header.isVisible(), true, 'the header stands on «Домой»');
+        await page.locator('#hub-mine .mdescription').first().click({ timeout: 10000 });
+        const description = page.locator('#match-description[open]');
+        const map = description.locator('svg.mcd-map');
+        assert.ok(await map.isVisible());
+        assert.equal(await description.evaluate(el => el.scrollTop), 0, 'the map opens at the top of the card');
+        assert.ok(await map.locator('.node').count() > 0 && await map.locator('.lane').count() > 0);
+        assert.ok(await description.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        if (profile === 'player' && width === 320)
+          await page.screenshot({ path: `${artifacts}/hub-match-map-320.png` });
+        await description.locator('[data-description-close]').click();
         await games.click();
         await page.locator('#mlist .mrow').first().waitFor();
         assert.equal(await header.isVisible(), false, 'no header on «Игры»');

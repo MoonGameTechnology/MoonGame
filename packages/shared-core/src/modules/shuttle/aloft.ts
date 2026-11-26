@@ -67,10 +67,10 @@ import {
 } from '../../state/shuttle';
 import { cloakedReach, fleetCloak } from '../../state/cloak';
 import type { SightCircle } from '../../state/sensorView';
-import { hookedDamage, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
+import { hookedDamage, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
 import { isForkSite } from '../../state/forkSite';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
-import { inRadius, isMissileFleet } from '../../state/ordnance';
+import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
 import { identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
 import { planetPointDefense } from '../../util/pointDefense';
 import { wearStructures } from '../../util/structureDamage';
@@ -155,6 +155,24 @@ function holdWait(h: HandlerContext, squad: Squadron, why: string): number | nul
   return null;
 }
 
+/** A patrol also defends a neutral player's world or ships against blind fire.
+ * Crossing an unrelated neutral patrol's airspace alone does not trigger a shot. */
+function patrolMayIntercept(h: HandlerContext, patrol: ShuttleStrike, missile: Fleet): boolean {
+  if (isHostile(h, patrol.owner, missile.owner)) return true;
+  const flight = missile.flight;
+  if (!flight?.blindLaunch || patrol.owner === missile.owner || isAllied(h, patrol.owner, missile.owner)) return false;
+  if (!inRadius(flight.to, patrol.to, patrol.patrol?.radius ?? 0)) return false;
+  const planetId = h.state.ordnance?.guidance?.[missile.id]?.planetId;
+  if (planetId && h.state.planets[planetId]?.owner === patrol.owner) return true;
+  const warhead = missileWarhead(missile, h.ctx.data);
+  if (!warhead) return false;
+  return Object.values(h.state.fleets).some(fleet => {
+    if (fleet.owner !== patrol.owner || isOrdnanceFleet(fleet, h.ctx.data)) return false;
+    const position = fleetPositionAt(h.state, fleet, h.ctx.now);
+    return position !== null && inRadius(position, flight.to, warhead.blastRadius);
+  });
+}
+
 /**
  * ТИК ПАТРУЛЯ (SHU-6.2; бросок — SHU-6.18, резолюция владельца 2026-11-17: «если в зону
  * патруля влетает цель, патруль устремляется в атаку, атакует и идёт на перезарядку в
@@ -215,7 +233,7 @@ export function patrolStrike(h: HandlerContext, strike: ShuttleStrike): boolean 
       if (pos) contacts.push({ id: st.id, pos });
     }
     for (const f of Object.values(h.state.fleets)) {
-      if (!isMissileFleet(f, data) || !isHostile(h, strike.owner, f.owner)) continue;
+      if (!isMissileFleet(f, data) || !patrolMayIntercept(h, strike, f)) continue;
       const pos = fleetPositionAt(h.state, f, now);
       if (pos) contacts.push({ id: f.id, pos });
     }
@@ -344,7 +362,7 @@ export function patrolMissilePass(
   const radius = strike.patrol?.radius ?? 0;
   if (radius <= 0) return;
   const near = nearestOnSegment(from, to, strike.to);
-  if (distance(near, strike.to) > radius) return;
+  if (distance(near, strike.to) > radius || !patrolMayIntercept(h, strike, missile)) return;
   const rule = patrolRule(h, strike);
   if (distance(from, strike.to) <= radius && rule({ id: missile.id, pos: from })) return;
   if (!rule({ id: missile.id, pos: near })) return;

@@ -121,17 +121,25 @@ try {
   assert.equal(new Set(allBots.map((seat) => seat.nick)).size, 11, 'identities never repeat');
   report('population-cap', { bootstrap: 0, first: 7, second: 4, activeLimit: 11 });
 
+  const openingCounts = new Set();
   for (const bot of allBots) {
     const profile = await request(`/profiles?login=${encodeURIComponent(bot.nick)}`);
-    assert.deepEqual(Object.keys(profile).sort(), ['kind', 'login', 'portrait', 'progress', 'recentMatches', 'slots', 'xp']);
+    assert.deepEqual(Object.keys(profile).sort(), ['kind', 'login', 'portrait', 'progress', 'recentMatches', 'slots', 'startingMatches', 'statistics', 'xp']);
     assert.equal(profile.kind, 'bot');
     assert.equal(profile.login, bot.nick);
-    assert.equal(profile.xp, 0);
-    assert.deepEqual(profile.progress, {});
+    const { matches, wins } = profile.statistics;
+    assert.equal(profile.startingMatches, matches);
+    assert.equal(profile.progress.matches, matches);
+    assert.equal(profile.progress.wins, wins);
+    assert.ok(wins >= 0 && wins <= matches);
+    assert.ok(profile.xp >= 40 * matches + 160 * wins);
+    assert.ok(profile.xp <= 140 * matches + 160 * wins);
+    openingCounts.add(matches);
     assert.deepEqual(profile.recentMatches, []);
-    assert.ok(profile.slots.every((slot) => slot === null));
+    assert.equal(profile.slots.includes('first'), wins > 0);
     assert.ok(!JSON.stringify(profile).includes('system-bot:'), 'public profiles contain no private system ID');
   }
+  assert.ok(openingCounts.size > 1);
   const refused = await request('/auth/register', {
     method: 'POST', body: JSON.stringify({ login: allBots[0].nick, password }),
   }, 409);
@@ -139,7 +147,7 @@ try {
   const empty = await request('/metrics');
   assert.equal(empty.connections, 0);
   assert.equal((await request('/metrics/summary')).joins, 0);
-  report('profiles-and-identity', { checked: allBots.length, earnedXp: 0, inventedHistory: false, humanConnections: 0 });
+  report('profiles-and-identity', { checked: allBots.length, distinctOpeningCounts: openingCounts.size, serverResults: 0, humanConnections: 0 });
 
   const owned = new Map([
     [first.matchId, new Set(botSeats(firstLayout).map((seat) => seat.playerId))],
