@@ -89,8 +89,25 @@ Host `publish.mjs` каждые5мин опрашивает только фик�
 целым ID из одного снимка релиза, с `Accept: application/octet-stream`. Ожидаемые
 `browser_download_url` по-прежнему проверяются на точный репозиторий, канал и имя;
 произвольные URL из ответа не используются. Это исключает смешивание файлов при
-смене rolling tag и зависимость от кеша/504 его browser download-ссылок. Авторизация
-GitHub и новые секреты на VPS не нужны.
+смене rolling tag и зависимость от кеша/504 его browser download-ссылок. Для приватного
+репозитория нужен fine-grained PAT: owner `MoonGameTechnology`, только репозиторий
+`MoonGame`, Repository permissions → `Contents: Read-only` (Metadata read включается
+автоматически). Не выдавать Packages, Actions или запись. GitHub указывает `Contents`
+read как доступ для чтения release metadata и assets.
+
+Сохранить токен на VPS скрытым интерактивным вводом (не вставлять его в чат и не добавлять
+в аргументы команды):
+
+```bash
+sudo install -d -o root -g root -m 0700 /etc/moongame-apk-publish
+sudo bash -c 'set -eu; umask 077; IFS= read -r -s -p "Fine-grained GitHub token: " token </dev/tty; printf "\\n"; test -n "$token"; printf "%s" "$token" > /etc/moongame-apk-publish/github-token; chmod 0600 /etc/moongame-apk-publish/github-token; unset token'
+```
+
+`LoadCredential` передаёт токен publisher’у только на время запуска. Он добавляется к
+запросам GitHub API только для двух release lanes в этом репозитории; при redirect на CDN
+заголовок авторизации не пересылается. Отсутствующая учётная запись даёт
+`E_APK_GITHUB_CREDENTIAL`, недостаточный/отозванный доступ — `E_APK_GITHUB_AUTH`. Код
+publisher и downloader работают без root, токен не даёт права менять репозиторий или образы.
 
 HTTPS redirects ограничены GitHub/CDN allowlist, JSON≤64KiB/metadata≤32KiB,
 APK≤128MiB, timeout90s на скачивание. До switch проверяются подпись манифеста, SHA-256,
