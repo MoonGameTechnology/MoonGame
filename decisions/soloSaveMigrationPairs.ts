@@ -566,6 +566,11 @@ export const CRUISE_DAMAGE_SOLO_MIGRATION = after(SCOUT_OPTICS_SOLO_MIGRATION, {
   toRules: '13cc383a9fcac8', toData: '0.1.99', toDataHash: '1836a4b31eb580',
 });
 
+/** Only new shuttle orders use the restricted payload list. Old cargo stays aboard. */
+export const AIRBORNE_PAYLOAD_SOLO_MIGRATION = after(CRUISE_DAMAGE_SOLO_MIGRATION, {
+  toRules: '17a84da112e5e4', toData: '0.1.100', toDataHash: '12e3a7f9ab43be',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -629,4 +634,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SIEGE_LANCE_SOLO_MIGRATION,
   SCOUT_OPTICS_SOLO_MIGRATION,
   CRUISE_DAMAGE_SOLO_MIGRATION,
+  AIRBORNE_PAYLOAD_SOLO_MIGRATION,
 ];

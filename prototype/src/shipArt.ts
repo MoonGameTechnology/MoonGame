@@ -32,6 +32,7 @@ import militia from '../art/units/militia.webp';
 import dropInfantry from '../art/units/drop-infantry.webp';
 import heavyInfantry from '../art/units/heavy-infantry.webp';
 import specialForces from '../art/units/special-forces.webp';
+import airborneIfv from '../art/units/airborne-ifv.webp';
 import tank from '../art/units/tank.webp';
 import garrison from '../art/units/garrison.webp';
 import swarmLander from '../art/units/swarm-lander.webp';
@@ -81,6 +82,7 @@ const GROUND_PORTRAITS: Readonly<Record<string, string>> = {
   heavy_infantry: heavyInfantry,
   special_forces: specialForces,
   tank,
+  airborne_ifv: airborneIfv,
   garrison,
   swarm_lander: swarmLander,
   pirate_boarder: pirateBoarder,

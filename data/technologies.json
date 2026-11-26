@@ -713,6 +713,29 @@
       ]
     }
   },
+  "airborne_armor": {
+    "name": "Airborne Armor",
+    "description": "tech.node.airborne-armor.desc",
+    "ruleset": "main",
+    "branch": "ground",
+    "tier": 3,
+    "cost": {
+      "credits": 540,
+      "metal": 390,
+      "microelectronics": 60
+    },
+    "researchTimeHours": 6,
+    "prerequisites": [
+      "drop_training",
+      "vehicle_works"
+    ],
+    "dayGate": 1,
+    "unlocks": {
+      "units": [
+        "airborne_ifv"
+      ]
+    }
+  },
   "special_operations": {
     "name": "Special Operations",
     "description": "tech.node.special-operations.desc",

@@ -13,11 +13,15 @@ import { data } from './gameData';
 import { esc } from './format';
 
 /** «🔒 Нужна технология «X»» — несколько открывающих называются через «или», как у крепости. */
-export function techWhyHtml(need: TechNeed): string {
+export function techWhyText(need: TechNeed): string {
   const names = need.needs
     .map((id) => `«${tData(data.technologies[id]?.name ?? id)}»`)
     .join(t('side.fortress.or'));
-  return `<div class="bw-why">🔒 ${esc(t('build.tech.needs', { tech: names }))}</div>`;
+  return t('build.tech.needs', { tech: names });
+}
+
+export function techWhyHtml(need: TechNeed): string {
+  return `<div class="bw-why">🔒 ${esc(techWhyText(need))}</div>`;
 }
 
 /** Подпись кнопки — где технология сейчас: идёт уже — «Исследуется», стоит в очереди — её

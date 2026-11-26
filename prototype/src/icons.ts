@@ -72,6 +72,7 @@ export const UNIT_ICON: Record<string, string> = {
   heavy_infantry: '◆', // the armoured line
   special_forces: '✱', // the elite few
   tank: '▮', // the heavy armour block
+  airborne_ifv: '▰',
   drop_infantry: '⇓', // сброшенная с орбиты пехота — стрелка вниз, а не ещё один клин
   garrison: '⊓', // гарнизон форта: не клин и не строй — укрытие, из которого не выходят
   pirate_boarder: '▿',

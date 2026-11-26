@@ -131,7 +131,7 @@ describe('SHU-5.6 — десантный челнок с бойцом', () => {
     const order = only(aiOrders(s, 'p2', 'expand', 'strong'), 'unit.build').find(
       (a) => (a.payload as { unit: string }).unit === 'landing_shuttle',
     );
-    expect((order?.payload as { troop?: string }).troop).toBeTruthy();
+    expect(['drop_infantry', 'airborne_ifv']).toContain((order?.payload as { troop?: string }).troop);
     passes(s, order!);
   });
 });

@@ -17,6 +17,6 @@ export const YARD_SQUAD_HULLS = [
 /** Наземный ростер экрана — тот же набор, что предлагает панель мира. РАЗДЕЛЯЕТ его по
  *  вкладкам не второй список, а ДАННЫЕ (`UnitDef.kind`, ROS-1.1): новый род войск или
  *  переезд корпуса из пехоты в технику решается юнитом, а не правкой интерфейса. */
-export const YARD_GROUND_HULLS = ['militia', 'heavy_infantry', 'special_forces', 'tank'];
+export const YARD_GROUND_HULLS = ['militia', 'heavy_infantry', 'special_forces', 'tank', 'airborne_ifv'];
 
 export const PRODUCTION_UNITS = [...YARD_HULLS, ...YARD_SQUAD_HULLS, ...YARD_GROUND_HULLS];

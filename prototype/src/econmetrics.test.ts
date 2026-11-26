@@ -8,7 +8,7 @@ import { buildShip } from '../../decisions/actions';
 describe('completed-unit spending in the economy report', () => {
   it.each([
     { unit: 'cruiser', modules: ['targeting_array'], troop: undefined },
-    { unit: 'landing_shuttle', modules: [], troop: 'heavy_infantry' },
+    { unit: 'landing_shuttle', modules: [], troop: 'drop_infantry' },
   ])('matches actual payment for two $unit including fittings or troops', (order) => {
     const state = newGame();
     state.pricing = {

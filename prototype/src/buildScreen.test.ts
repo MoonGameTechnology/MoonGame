@@ -489,8 +489,9 @@ describe('окно юнитов — десантный челнок строит
   it('ВМЕСТО ОДНОЙ КНОПКИ — по кнопке на бойца, которого ядро примет на этом мире', () => {
     const { s, pid } = staged(true);
     const out = unitScreenHtml(s, 'p1', pid, ['landing_shuttle'], probe(s), lockText);
-    expect(out).toContain('data-unit-troop="militia"');
-    // Танку нужен завод, а его на мире нет — такого бойца не предлагают.
+    expect(out).toContain('data-unit-troop="drop_infantry"');
+    expect(out).not.toContain('data-unit-troop="airborne_ifv"');
+    expect(out).not.toContain('data-unit-troop="militia"');
     expect(out).not.toContain('data-unit-troop="tank"');
     // Каждая предложенная кнопка — приказ, который ядро и правда примет.
     for (const m of out.matchAll(/data-unit-troop="([^"]+)"/g)) {
