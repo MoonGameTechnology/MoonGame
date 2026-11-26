@@ -27,12 +27,12 @@ import {
   type ChainStep,
 } from '../../packages/shared-core/src/index';
 import { garrisonUnderAssault } from '../../packages/shared-core/src/util/fleet';
-import { t } from '../../localization/runtime';
+import { hasKey, t } from '../../localization/runtime';
 import { assaultSteps } from '../../decisions/assaultOrder';
 import { bombardCommandAvailable } from '../../decisions/bombardCommand';
 import { afterLoadSteps, splitByLoading, type DeferredOrder } from '../../decisions/loadingOrders';
 import { mergePlan } from '../../decisions/mergeOrders';
-import { refusalText as errText } from '../../decisions/refusalText';
+import { refusalKeyOf, refusalText as errText } from '../../decisions/refusalText';
 import { laneEnds, warConfirmPlan } from '../../decisions/warOrders';
 import { assaultPlan } from './assaultDispatch';
 import { esc } from './format';
@@ -381,6 +381,20 @@ export function bombardFleetsFor(fleetIds: readonly string[], on: boolean): stri
         canOrder(s, bombardFleet(ME, f.id, on)) === null,
     )
     .map((f) => f.id);
+}
+
+/** Почему бомбардировку не включить (ключ локали), когда цель под флотом ЕСТЬ
+ *  (`bombardCommandAvailable`), а ядро отказывает, — бой, вражеская орбита и т. п.
+ *  (`decisions/orderGate.ts`: приказ есть — кнопка видна с причиной). `null` — нечего сказать. */
+export function bombardBlockFor(fleetIds: readonly string[]): string | null {
+  const s = game.world();
+  const ME = game.me();
+  for (const f of livingFleets(fleetIds)) {
+    if (!bombardCommandAvailable(s, f, ME, data, true)) continue;
+    const code = canOrder(s, bombardFleet(ME, f.id, true));
+    if (code) return hasKey(refusalKeyOf(code)) ? refusalKeyOf(code) : 'order.why.not-now';
+  }
+  return null;
 }
 
 /**

@@ -9,6 +9,7 @@ import { cardOffer, speedupOffer } from '../../decisions/speedupOffer';
 import { t } from '../../localization/runtime';
 import { fmtEta } from './format';
 import { playerOrder } from './orderPipeline';
+import { toast } from './toastStack';
 import { networkClockScale } from './matchRulesCatalog';
 import { ctx } from './protoKernel';
 import { cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
@@ -18,6 +19,8 @@ export interface SpeedupButton {
   arg: string;
   label: string;
   title: string;
+  /** Приказ есть, но сейчас не пройдёт: кнопка помечена, нажатие называет причину. */
+  gated?: true;
 }
 
 /** Кнопка для очереди, которая закончится в `at`: `kind` — стройка (`build`) или наука
@@ -33,6 +36,9 @@ export function speedupButton(
   const offer = speedupOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, speedupPaid(), networkClockScale());
   if (offer.kind === 'finish')
     return { act: `finish${kind}`, arg: id, label: `✓ ${t('speedup.finish')}`, title: t('speedup.finish.title') };
+  // Бюджет на сутки исчерпан: кнопка видна, нажатие объясняет, когда он вырастет.
+  if (offer.kind === 'spent')
+    return { act: 'speedwhy', arg: id, label: t('speedup.spent'), title: t('speedup.spent.why'), gated: true };
   if (offer.kind !== 'buy') return undefined;
   const time = fmtEta(offer.realHours);
   // The server recalculates a shorter order at purchase time. Whole-minute bounds keep
@@ -78,6 +84,7 @@ const refOf = (kind: string, id: string): QueueRef | null =>
 
 /** Нажатие кнопки из {@link speedupButton}; `false` — это не она. */
 export function speedupAct(act: string, arg: string, me: string): boolean {
+  if (act === 'speedwhy') return (toast(t('speedup.spent.why')), true);
   const m = /^(speed|finish|card)(build|tech)$/.exec(act);
   if (!m) return false;
   if (m[1] === 'speed') {

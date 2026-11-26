@@ -680,14 +680,67 @@ describe('ангар', () => {
     expect(v.parkedPickText('sq:404', { world: env.s, me: 'p1' })).toBeNull();
   });
 
-  it('карточка эскадры: перелёт — только когда есть куда', async () => {
+  it('карточка эскадры: перелёт без базы виден помеченным, с базой — готов', async () => {
     const { env } = await boot();
     const v = await import('./squadronCardView');
     const card = () => v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
-    expect(card()).toContain(act('wingstrike', 'sq:1'));
-    expect(card()).not.toContain('data-act="wingrelocate"');
+    expect(card()).toContain(`${act('wingstrike', 'sq:1')} title="${t('cmd.wing.strike')}">`);
+    expect(card()).toContain(`${act('wingrelocate', 'sq:1')} title="${t('cmd.wing.relocate')} — ${t('order.why.no-base')}" aria-disabled="true" data-why="order.why.no-base"`);
     env.relocate = true;
-    expect(card()).toContain(act('wingrelocate', 'sq:1'));
+    expect(card()).toContain(`${act('wingrelocate', 'sq:1')} title="${t('cmd.wing.relocate')}">`);
+  });
+
+  // Заказ владельца 2026-11-26 («нет кнопки погрузки в трюм»): «На борт» видна, когда у мира
+  // есть свой носитель, а мешающее условие называет нажатие.
+  it('«На борт»: нет носителя — кнопки нет; есть и влезает — готова', async () => {
+    const { env } = await boot();
+    const v = await import('./squadronCardView');
+    const card = () => v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
+    // Трюм под шаттлы есть и у крейсеров: стенд держит у мира крейсера F1 — убираем его.
+    delete env.s.fleets.F1;
+    expect(card()).not.toContain('data-act="sqload"');
+    env.s.fleets.K = fleet('K', 'p1', 'A', [{ unit: 'shuttle_carrier', count: 1 }]);
+    expect(card()).toContain(`${act('sqload', 'sq:1')} title="${t('cmd.wing.load')}">`);
+  });
+
+  it('«На борт»: не хватает мест — помечена и называет числа', async () => {
+    const { env } = await boot();
+    const v = await import('./squadronCardView');
+    // Трюм носителя занят десантом так, что свободно одно место, а эскадре нужно два.
+    const bay = data.units.shuttle_carrier!.stats.cargoCapacity ?? 0;
+    delete env.s.fleets.F1;
+    env.s.fleets.K = fleet('K', 'p1', 'A', [{ unit: 'shuttle_carrier', count: 1 }], {
+      landing: [{ unit: 'militia', count: bay - 1 }],
+    });
+    const html = v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
+    const vars = JSON.stringify({ need: 2, free: 1 }).replace(/"/g, '&quot;');
+    expect(html).toContain(
+      `${act('sqload', 'sq:1')} title="${t('cmd.wing.load')} — ${t('order.why.no-room', { need: 2, free: 1 })}" aria-disabled="true" data-why="order.why.no-room" data-why-vars="${vars}"`,
+    );
+  });
+
+  it('«На борт»: два носителя у мира и носитель в бою — каждый со своей причиной', async () => {
+    const { env } = await boot();
+    const v = await import('./squadronCardView');
+    const card = () => v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
+    delete env.s.fleets.F1;
+    env.s.fleets.K = fleet('K', 'p1', 'A', [{ unit: 'shuttle_carrier', count: 1 }]);
+    env.s.fleets.K2 = fleet('K2', 'p1', 'A', [{ unit: 'shuttle_carrier', count: 1 }]);
+    expect(card()).toContain('data-why="order.why.many-carriers"');
+    delete env.s.fleets.K2;
+    env.s.fleets.K!.battleId = 'b1';
+    expect(card()).toContain('data-why="order.why.carrier-battle"');
+  });
+
+  it('заправка: приказы вылета видны помеченными и называют срок', async () => {
+    const { env } = await boot();
+    const v = await import('./squadronCardView');
+    env.s.planets.A!.hangar![0] = { ...sq('sq:1'), readyAt: env.s.time + 2 * HOUR };
+    const html = v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
+    expect(html).toMatch(new RegExp(`${act('wingstrike', 'sq:1')} title="[^"]*" aria-disabled="true" data-why="order.why.refuel"`));
+    // Деление заправке не мешает и стоит раньше помеченных.
+    const orders = html.slice(html.indexOf('wing-orders'));
+    expect(orders.indexOf(act('wingsplit', 'sq:1'))).toBeLessThan(orders.indexOf(act('wingstrike', 'sq:1')));
   });
 
   it('патрули своей базы стоят над ангаром: имя выделяет вылет, приказы — в его карточке', async () => {

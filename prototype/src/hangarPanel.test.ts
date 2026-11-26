@@ -198,7 +198,7 @@ describe('перегрузка предлагается и со стороны �
 describe('перегрузка с носителем — в карточке эскадры (UIX-10.14)', () => {
   const src = readFileSync(new URL('./squadronCardView.ts', import.meta.url), 'utf8');
   const at = src.indexOf('function transferOrder(');
-  const body = src.slice(at, at + 1200);
+  const body = src.slice(at, at + 2000);
 
   it('тело кнопки найдено: пустой срез прошёл бы любые проверки ниже', () => {
     expect(at).toBeGreaterThan(0);
@@ -209,8 +209,9 @@ describe('перегрузка с носителем — в карточке э�
   });
 
   it('кнопки адресуют ЭСКАДРУ: обработчик сам находит носитель и порт', () => {
-    expect(body).toContain("wingOrder('load', 'sqload', card.id)");
-    expect(body).toContain("wingOrder('unload', 'squnload', card.id)");
+    // Через ворота (`decisions/orderGate.ts`): помеченная кнопка адресует ту же эскадру.
+    expect(body).toContain("gatedOrder('load', 'sqload', card.id, gate)");
+    expect(body).toContain("gatedOrder('unload', 'squnload', card.id, gate)");
   });
 
   it('в «i» мира перегрузки больше нет', () => {

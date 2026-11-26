@@ -130,7 +130,8 @@ import { termBody } from './termTip';
 import { restRouteHours } from './travelEta';
 import { unitGlyphSvg } from './unitGlyphs';
 import { veteranTag } from './veteranChevrons';
-import { wingOrder, wingOrdersHtml } from './wingOrders';
+import { gatedOrder, wingOrder, wingOrdersHtml } from './wingOrders';
+import { aloftSquadronGates } from '../../decisions/orderGate';
 import { hangarSectionHtml, unitRows } from './worldCard';
 import { planet } from './worldQueries';
 import { fortressStatusHtml } from './fortressView';
@@ -1110,17 +1111,26 @@ export function aloftPanelHtml(st: ShuttleStrike): string {
   // Повернувшая домой бить снова не может (правило 3): без строки игрок искал бы кнопку.
   if (card.returning) h += `<div class="row dim">${esc(t('side.aloft.returning'))}</div>`;
   const id = card.strikeId;
+  // Ворота (`decisions/orderGate.ts`): повернувшая домой и без базы для перелёта — кнопки
+  // видны помеченными, нажатие называет причину.
+  const gates = aloftSquadronGates({
+    returning: card.returning,
+    patrolKind: card.patrolKind,
+    cargo: card.cargo.length > 0,
+    relocateSpots: card.canRelocate ? 1 : 0,
+    canSplit: card.canSplit,
+  });
   const orders = [
-    card.canStrike && wingOrder('strike', 'aloftstrike', id),
-    card.canPatrol && wingOrder('patrol', 'aloftpatrol', id),
-    card.canRelocate && wingOrder('relocate', 'aloftrelocate', id),
-    card.canSplit && wingOrder('split', 'aloftsplit', id),
+    gatedOrder('strike', 'aloftstrike', id, gates.strike),
+    gatedOrder('patrol', 'aloftpatrol', id, gates.patrol),
+    gatedOrder('relocate', 'aloftrelocate', id, gates.relocate),
+    gatedOrder('split', 'aloftsplit', id, gates.split),
     // «Держать» — переключатель: горит, пока патруль держится; нажатие снимает.
     card.hold !== null && wingOrder('keep', 'wingkeep', id, card.hold),
     // Правило целей (SHU-6.18): горит — бросается и на метку радара, погашен — только на
     // опознанную цель (дефолт владельца).
     card.radar !== null && wingOrder('radar', 'wingradar', id, card.radar),
-    card.canRecall && wingOrder('recall', 'wingrecall', id),
+    gatedOrder('recall', 'wingrecall', id, gates.recall),
   ];
   return h + wingOrdersHtml(orders, id);
 }

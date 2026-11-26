@@ -32,6 +32,7 @@ import {
 import { techPhoneStripHtml, techSideHtml, type TechSheet } from './techTreeSide';
 import { data } from './gameData';
 import { cardButton, speedupAct, speedupButton, type SpeedupButton } from './speedupButtons';
+import { explainGated } from './wingOrders';
 
 export {
   DAMAGE_SCOPE_LABEL,
@@ -143,7 +144,7 @@ function linkChip(m: TechModel, id: string, from: string, mark: string, cls: str
 /** Кнопка ускорения идущей темы (TEC-3.2); предлагать нечего — пусто. */
 const speedHtml = (b: SpeedupButton | undefined): string =>
   b
-    ? `<button class="tt-mq btn-second" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}">${esc(b.label)}</button>`
+    ? `<button class="tt-mq btn-second${b.gated ? ' gated' : ''}" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
     : '';
 
 function nodeModalHtml(m: TechModel, id: string): string {
@@ -433,6 +434,7 @@ export function initTechTree(host: TechHost): {
     // «Исследовать» есть и в окошке узла (.tt-mbtn), и в строке очереди (.tt-qgo) —
     // спрашиваем по САМОМУ приказу (data-go), а не по классу кнопки.
     const speed = tg.closest<HTMLElement>('[data-speedact]');
+    if (speed && explainGated(speed)) return; // помеченная: памятка с причиной, окно не закрываем
     if (speed && speedupAct(speed.dataset.speedact!, speed.dataset.speedarg ?? '', host.me())) {
       modalId = null;
       repaint();

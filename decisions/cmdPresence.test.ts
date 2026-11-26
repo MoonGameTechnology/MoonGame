@@ -56,6 +56,8 @@ describe('cmdPresence — удар по миру под флотом (прави
     expect(cmdShown(пусто).bombard).toBe(false);
     expect(cmdShown(с({ bombardReady: true })).bombard).toBe(true);
     expect(cmdShown(с({ bombarding: true })).bombard).toBe(true);
+    // Цель есть, ядро отказывает — кнопка видна серой с причиной (orderGate).
+    expect(cmdShown(с({ bombardBlocked: true })).bombard).toBe(true);
   });
 });
 
