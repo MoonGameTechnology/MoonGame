@@ -168,7 +168,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 40 | `market` | `market.ts` | `market.list`, `market.take`, `market.cancel` | — | — | — | `market.listed`, `market.traded`, `market.cancelled` |
 | 41 | `capital` | `capital.ts` | `capital.designate` | — | — | — | `capital.designated` |
 | 42 | `standing-orders` | `standingOrders.ts` | `order.auto`, `order.retreat`, `order.chain`, `chain.stamp` | `time.advanced` | — | — | — |
-| 43 | `shuttle` | `shuttle.ts` + `shuttle/` | `shuttle.strike`, `shuttle.patrol`, `shuttle.recall`, `shuttle.redirect`, `shuttle.hold`, `shuttle.relocate`, `shuttle.split`, `shuttle.merge`, `shuttle.load`, `shuttle.unload` | `shuttle.arrived`, `shuttle.patrol.resume`, `shuttle.chase`, `shuttle.patrol.tick`, `time.advanced`, `planet.captured`, `station.destroyed`, `pd.reload` | — | `missile.flew` | `shuttle.repelled`, `beachhead.landed`, `planet.captured`, `shuttle.landed`, `shuttle.lost`, `shuttle.diverted`, `shuttle.launched`, `fleet.destroyed`, `shuttle.missileDowned`, `shuttle.hit`, `shuttle.mineCleared`, `pd.mineCleared`, `shuttle.hold.ended`, `shuttle.intercepted`, `planet.bombarded`, `squadron.split`, `squadron.merged`, `shuttle.loaded`, `shuttle.unloaded`, `pd.fired`, `career.casualty` · sched: `shuttle.arrived`, `shuttle.chase`, `shuttle.patrol.tick`, `shuttle.patrol.resume`, `pd.reload` |
+| 43 | `shuttle` | `shuttle.ts` + `shuttle/` | `shuttle.strike`, `shuttle.patrol`, `shuttle.recall`, `shuttle.redirect`, `shuttle.hold`, `shuttle.relocate`, `shuttle.split`, `shuttle.merge`, `shuttle.load`, `shuttle.unload` | `shuttle.load.done`, `fleet.departed`, `shuttle.arrived`, `shuttle.patrol.resume`, `shuttle.chase`, `shuttle.patrol.tick`, `time.advanced`, `planet.captured`, `station.destroyed`, `pd.reload` | — | `missile.flew` | `shuttle.repelled`, `beachhead.landed`, `planet.captured`, `shuttle.landed`, `shuttle.lost`, `shuttle.diverted`, `shuttle.launched`, `fleet.destroyed`, `shuttle.missileDowned`, `shuttle.hit`, `shuttle.mineCleared`, `pd.mineCleared`, `shuttle.hold.ended`, `shuttle.intercepted`, `planet.bombarded`, `squadron.split`, `squadron.merged`, `shuttle.loaded`, `shuttle.unloaded`, `pd.fired`, `career.casualty` · sched: `shuttle.load.done`, `shuttle.arrived`, `shuttle.chase`, `shuttle.patrol.tick`, `shuttle.patrol.resume`, `pd.reload` |
 | 44 | `forced-march` | `forcedMarch.ts` | `fleet.forcemarch` | `time.advanced`, `fleet.arrived` | `fleet.speed` | — | `fleet.paceChanged` |
 | 45 | `instant-repair` | `instantRepair.ts` | `fleet.instantRepair`, `fleet.premiumRepair` | — | — | — | `fleet.instantRepaired` |
 | 46 | `effects` | `effects.ts` | — | `planet.captured`, `time.advanced` | — | — | `effect.applied` |
@@ -317,7 +317,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `fleet.bombard` | `orbital` | `hero` |
 | `fleet.brood.cycle` | `fleetBrood`* | `fleetBrood` |
 | `fleet.brood.grown` | `fleetBrood` | — |
-| `fleet.departed` | `movement` | `hero`, `combat`, `army`, `swarmNet` |
+| `fleet.departed` | `movement` | `hero`, `combat`, `army`, `swarmNet`, `shuttle` |
 | `fleet.destroyed` | `combat`, `shuttle`, `minefield`, `rocketMines` | `hero`, `station`, `swarmNet`, `swarmAdapt`, `victory`, `rocketMines`, `rendezvous`, `extraction`, `operation`, `captive` |
 | `fleet.fork` | `movement` | `hero` |
 | `fleet.halted` | `movement` | — |
@@ -425,6 +425,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `shuttle.intercepted` | `shuttle` | `pve` |
 | `shuttle.landed` | `shuttle` | — |
 | `shuttle.launched` | `shuttle` | `cloak-field` |
+| `shuttle.load.done` | `shuttle` (sched) | `shuttle` |
 | `shuttle.loaded` | `shuttle` | — |
 | `shuttle.lost` | `shuttle` | `pve` |
 | `shuttle.mineCleared` | `shuttle` | — |

@@ -159,14 +159,19 @@ export function drawTroopTransferEffects(
   for (const fleet of Object.values(s.fleets)) {
     const links = activeTroopTransfers(fleet, viewer, gameTime);
     if (!links.length) continue;
-    const planet = s.planets[links[0]!.target];
-    if (!planet) continue;
-    const center = world(planet.position);
-    if (!visible(center, 140)) continue;
     const ship = fleetAnchor(fleet);
     if (!ship || !visible(ship, 40)) continue;
     for (const link of links) {
-      const arc = transferArc(center, ship, link.kind);
+      const planet = s.planets[link.target];
+      if (!planet) continue;
+      const center = world(planet.position);
+      if (!visible(center, 140)) continue;
+      // At a fork both icons share the same map coordinate. Launch from the visible
+      // edge of the fortress so boarding still has a path to the docked ship.
+      const port = planet.fortress && link.kind === 'load' && Math.hypot(center.x - ship.x, center.y - ship.y) < 12
+        ? { x: center.x - 20, y: center.y + 10 }
+        : center;
+      const arc = transferArc(port, ship, link.kind);
       if (!arc) continue;
       drawStream(
         cx,

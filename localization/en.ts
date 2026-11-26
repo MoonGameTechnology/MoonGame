@@ -4805,6 +4805,7 @@ export const en: Record<string, string> = {
   'onb.guide.aviation.wing-wait': 'Wait for the striker and the hero\'s mobilization.',
   'onb.guide.aviation.wing-badge': 'Press the «◇» badge by the world name: the hangar with the striker.',
   'onb.guide.aviation.load': 'Press Aboard: the target is beyond striker range, the hero\'s ship carries it.',
+  'onb.guide.aviation.boarding-wait': 'Wait for the striker to board. The arc on the map shows its progress.',
   'onb.guide.landing.troops': 'Press Troops: troops board the hold from your home world.',
   'onb.guide.landing.troops-max': 'Press Max by the militia: as many as fit go into the hold.',
   'onb.guide.landing.troops-ok': 'Press Load. Loading takes an hour.',

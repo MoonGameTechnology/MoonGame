@@ -5,6 +5,7 @@
 import {
   getStance,
   fleetPositionAt,
+  aircraftLoadingClaim,
   fleetHoldFree,
   fleetShuttleBay,
   shuttleBayAt,
@@ -138,7 +139,7 @@ function loadCarrier(bot: AiTurn): HoldPick {
         (sq) =>
           sq.units.some((st) => STRIKE_SHUTTLES.includes(st.unit as never) && st.count > 0) &&
           squadronSize(sq) > 0 &&
-          stacksSize(sq.units, data) <= room,
+          stacksSize(sq.units, data) <= room && !aircraftLoadingClaim(state, dock.id, sq.id),
       );
       if (!liftable) return [];
       const prior = priorFor(f.id);
@@ -170,6 +171,8 @@ function openSorties(bot: AiTurn, home: HomeTurn, holdPick: HoldPick): Sorties {
   // приказов выше, и без этой памяти второй приказ отбивался бы ядром.
   const launched = new Set<string>();
   const taken = new Set<string>(holdPick ? [holdPick.squadronId] : []);
+  for (const fleet of Object.values(state.fleets))
+    if (fleet.owner === ai) for (const claim of fleet.aircraftLoading ?? []) taken.add(claim.squadronId);
   // ═══ ОТКУДА ПОДНИМАТЬ ═══
   // БАЗА ВЫЛЕТА — ЛЮБАЯ СВОЯ, а не один дом. Пока бот умел только домашний порт, удар
   // не доезжал до войны вовсе: радиус челнока 120–150, а чужие миры так близко к дому

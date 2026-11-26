@@ -641,6 +641,18 @@ describe('ангар', () => {
 
   // Приказы эскадры на стоянке — в её карточке (`squadronCardView.ts`); она читает те же
   // подменённые выбор и прицел, поэтому проверяется здесь.
+  it('во время погрузки карточка эскадры показывает живой таймер и убирает приказы вылета', async () => {
+    const { env } = await boot();
+    const end = env.s.time + HOUR / 2;
+    env.s.fleets.F1!.aircraftLoading = [{ from: 'A', squadronId: 'sq:1', count: 2, volume: 2, startAt: env.s.time, doneAt: end }];
+    const v = await import('./squadronCardView');
+    const html = v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' });
+    expect(html).toContain(t('map.transfer.load'));
+    expect(html).toContain(String(end));
+    expect(html).not.toContain(act('wingmerge', 'sq:1'));
+    expect(v.squadronTransfer(env.s, 'p1', 'sq:1', true)).toBeNull();
+  });
+
   it('карточка эскадры: слияние — источник ждёт выбора, соседка его принимает', async () => {
     const { env } = await boot();
     const v = await import('./squadronCardView');

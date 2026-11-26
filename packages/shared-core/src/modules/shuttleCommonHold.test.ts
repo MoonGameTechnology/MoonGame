@@ -179,7 +179,10 @@ describe('SHU-5.1 — общий трюм', () => {
     const s = world();
     s.planets.HOME!.hangar = [{ id: 'sq:h', units: [{ unit: 'heavy_striker', count: 1 }] }];
     // Свободно 2 — тяжёлый влезает ровно.
-    const loaded = apply(s, loadSquad('sq:h'));
+    const boarding = apply(s, loadSquad('sq:h'));
+    expect(fleetHoldFree(boarding, boarding.fleets.CR!, data)).toBe(0);
+    expect(code(boarding, loadTroops(1))).toBe('E_NO_CAPACITY');
+    const loaded = advance(boarding, 0.5);
     expect(hangarSize(loaded.fleets.CR!, data)).toBe(4);
     expect(fleetHoldFree(loaded, loaded.fleets.CR!, data)).toBe(0);
     // С пехотой на лишнем месте (свободно 1) — уже нет.

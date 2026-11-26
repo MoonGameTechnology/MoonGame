@@ -378,7 +378,9 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     // Эскадра командуется со своей карточки: её открывает значок ангара у мира (UIX-10.14).
     step('aviation', 'wing-badge', null, () => !!ui.selectedSquadron() || guideWingsAboard(w(), me) > 0, { anchor: () => ui.hangar(home), reveal: () => ui.show(home), gate: true }),
     ...details('aviation', 'wing-details'),
-    step('aviation', 'load', '[data-act="sqload"]', () => guideWingsAboard(w(), me) > 0),
+    step('aviation', 'load', '[data-act="sqload"]', () =>
+      !!guideHeroFleet(w(), me)?.aircraftLoading?.length || guideWingsAboard(w(), me) > 0),
+    step('aviation', 'boarding-wait', null, () => guideWingsAboard(w(), me) > 0),
 
     // Troops into the hold, then the flight.
     ...heroShipSteps(d, 'landing'),

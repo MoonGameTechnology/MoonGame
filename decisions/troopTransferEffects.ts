@@ -33,7 +33,7 @@ export interface TransferLink {
 }
 type TransferFleet = Pick<
   Fleet,
-  'owner' | 'location' | 'movement' | 'loading' | 'unloading' | 'assaultLanding' | 'landing'
+  'owner' | 'location' | 'movement' | 'loading' | 'aircraftLoading' | 'unloading' | 'assaultLanding' | 'landing'
 >;
 
 /** Один путь на флот и вид операции, независимо от числа типов перевозимых войск. */
@@ -42,18 +42,25 @@ export function activeTroopTransfers(
   viewer: string,
   now: number,
 ): TransferLink[] {
-  if (f.owner !== viewer || !f.location || f.movement) return [];
+  if (f.owner !== viewer || f.movement) return [];
   const active = (claim: { startAt: number; doneAt: number }): boolean =>
     claim.startAt <= now && now < claim.doneAt;
   const links: TransferLink[] = [];
-  const loading: FlightWindow[] = [];
-  for (const c of f.loading ?? []) {
-    if (c.from !== f.location || c.count <= 0 || !active(c)) continue;
-    const group = loading.find((w) => w.startAt === c.startAt && w.doneAt === c.doneAt);
-    if (group) group.count += c.count;
-    else loading.push({ count: c.count, startAt: c.startAt, doneAt: c.doneAt });
-  }
-  if (loading.length) links.push({ target: f.location, kind: 'load', flights: loading });
+  const addFlight = (target: string, claim: FlightWindow) => {
+    if (claim.count <= 0 || !active(claim)) return;
+    let link = links.find((entry) => entry.target === target && entry.kind === 'load');
+    if (!link) {
+      link = { kind: 'load', target, flights: [] };
+      links.push(link);
+    }
+    const flights = link.flights!;
+    const group = flights.find((w) => w.startAt === claim.startAt && w.doneAt === claim.doneAt);
+    if (group) group.count += claim.count;
+    else flights.push({ count: claim.count, startAt: claim.startAt, doneAt: claim.doneAt });
+  };
+  for (const c of f.loading ?? []) if (f.location === c.from) addFlight(c.from, c);
+  for (const c of f.aircraftLoading ?? []) addFlight(c.from, c);
+  if (!f.location) return links; // A carrier docked at a fork can have aircraft boarding there.
   if (f.unloading?.some((c) => c.to === f.location && c.count > 0 && active(c))) {
     links.push({ target: f.location, kind: 'unload' });
   }

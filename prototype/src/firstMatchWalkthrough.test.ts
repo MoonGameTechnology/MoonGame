@@ -178,6 +178,9 @@ describe('guided first match: every chapter is playable by real orders', () => {
     const hero = guideHeroFleet(s, ME)!.id;
     const squadron = s.planets[HOME]!.hangar![0]!.id;
     s = act(s, 'shuttle.load', { fleetId: hero, squadronId: squadron });
+    expect(guideWingsAboard(s, ME)).toBe(0);
+    expect(at()).toBe('aviation.boarding-wait');
+    s = until(s, (x) => guideWingsAboard(x, ME) > 0);
     expect(guideWingsAboard(s, ME)).toBe(1);
 
     // Landing: troops aboard, the flight.

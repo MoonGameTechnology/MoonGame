@@ -184,11 +184,27 @@ export function fleetShuttleBay(fleet: Fleet, data: GameData): number {
   );
 }
 
+/** A ground lift and an aircraft boarding order both use the match clock. */
+export const LOAD_HOURS = 1;
+export const AIRCRAFT_LOAD_HOURS = LOAD_HOURS / 2;
+
+export function aircraftLoadingPlaces(fleet: Fleet): number {
+  return fleet.aircraftLoading?.reduce((total, claim) => total + claim.volume, 0) ?? 0;
+}
+
+export function aircraftLoadingClaim(state: GameState, portId: string, squadronId: string) {
+  for (const fleet of Object.values(state.fleets)) {
+    const claim = fleet.aircraftLoading?.find((c) => c.from === portId && c.squadronId === squadronId);
+    if (claim) return claim;
+  }
+  return undefined;
+}
+
 /** Свободные места трюма флота прямо сейчас: всё, что не занято наземкой, заявками на
  *  погрузку, эскадрами в ангаре и эскадрами в полёте (SHU-5.1). Этим числом меряют и
  *  погрузку десанта, и погрузку шаттлов — одно число на один трюм. */
 export function fleetHoldFree(state: GameState, fleet: Fleet, data: GameData): number {
-  return fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - strikesReserved(state, fleet.id, data);
+  return fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - strikesReserved(state, fleet.id, data) - aircraftLoadingPlaces(fleet);
 }
 
 /** Все МАШИНЫ базы одним списком — ангар без деления на эскадры (SHU-4.2).

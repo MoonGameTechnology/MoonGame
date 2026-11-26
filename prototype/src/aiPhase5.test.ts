@@ -96,7 +96,11 @@ describe('SHU-5.6 — шаттлы в трюме корабля', () => {
       if (a.type === 'shuttle.load') expect(r.ok, r.ok ? '' : r.code).toBe(true);
       if (r.ok) st = r.state;
     }
-    return st;
+    const pending = Object.values(st.fleets).flatMap((f) => f.aircraftLoading ?? []);
+    if (!pending.length) return st;
+    const done = kernel.advanceTo(st, ctx(Math.max(...pending.map((c) => c.doneAt))));
+    if (!done.ok) throw new Error(done.code);
+    return done.state;
   };
   const carrierOf = (s: GameState, squadronId: string) =>
     Object.values(s.fleets).find((f) => (f.hangar ?? []).some((q) => q.id === squadronId));

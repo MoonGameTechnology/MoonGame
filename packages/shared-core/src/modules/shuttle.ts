@@ -30,6 +30,7 @@
  * `shuttle.repelled` — ответка ЦЕЛИ в момент удара (ROS-2.2), и только она бывает
  * у планеты. Каналы разные, счёт сбитых машин один — `absorbIntoStrike`.
  */
+import { registerTransfers } from './shuttle/transfer';
 import type { GameModule } from '../kernel/module';
 import { registerLaunchOrders, registerSquadronOrders } from './shuttle/orders';
 import { registerFlightEvents, registerBaseUpkeep } from './shuttle/events';
@@ -76,12 +77,13 @@ export const shuttleModule: GameModule = {
   //        целью за ними срывается, запасная база ищется в обход (`state/closedSky.ts`).
   // 2.3.1: площадка крепости (развилка, причал) не клетка неба — не отъедает кольцо рядом;
   //        путь домой над закрытым небом — посадка на ближайшую открытую базу (`turnHome`).
-  version: '2.3.2',
+  version: '2.4.0',
   setup(api) {
     // Порядок регистрации — прежний порядок в одном `setup`: несколько правил висят на
     // `time.advanced`, и их очередь в ядре задаётся именно им.
     registerLaunchOrders(api);
     registerSquadronOrders(api);
+    registerTransfers(api);
     registerFlightEvents(api);
     registerBaseUpkeep(api);
     registerAirDefense(api);

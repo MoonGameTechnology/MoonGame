@@ -32,7 +32,8 @@ import { cardHeader } from './panelKit';
 import { worldName } from './planetName';
 import { HOUR } from './time';
 import { wingOrder, wingOrdersHtml, type WingOrder } from './wingOrders';
-import { refuelNoteHtml, unitRows } from './worldCard';
+import { liveTimerHtml } from './liveTimers';
+import { unitRows } from './worldCard';
 import {
   mergeTargets,
   SQUADRON_KIND_KEY,
@@ -55,7 +56,7 @@ type Spot =
 function spotOf(s: GameState, me: string, id: string): Spot | null {
   for (const p of Object.values(s.planets)) {
     if (p.owner !== me || !(p.hangar ?? []).some((q) => q.id === id)) continue;
-    const view = planetHangar(p, data);
+    const view = planetHangar(p, data, s);
     return view ? { kind: 'port', planet: p, view } : null;
   }
   for (const f of Object.values(s.fleets)) {
@@ -76,6 +77,8 @@ function stateText(
   sq: Squadron | undefined,
   deps: SquadronCardDeps,
 ): { text: string; readyAt?: number } {
+  const boarding = sq && spot.view.boarding?.get(sq.id);
+  if (boarding !== undefined) return { text: `${t('map.transfer.load')} ${LEFT}`, readyAt: boarding };
   const st = parkedState(spot.view.blocked, sq?.readyAt, deps.world.time);
   // Ракеты не заправляются: им важно одно — не в бою ли база.
   if (sq && hasMissiles(sq, data))
@@ -88,7 +91,7 @@ function stateText(
 /** То же разметкой: срок — живой отсчёт. */
 function stateHtml(spot: Spot, sq: Squadron | undefined, deps: SquadronCardDeps): string {
   const { text, readyAt } = stateText(spot, sq, deps);
-  return readyAt === undefined ? esc(text) : refuelNoteHtml(readyAt);
+  return readyAt === undefined ? esc(text) : esc(text).replace(LEFT, liveTimerHtml(readyAt));
 }
 
 /** Строка под именем (разметка): где стоит и можно ли лететь. */
@@ -174,6 +177,7 @@ export function parkedSquadronHtml(id: string, deps: SquadronCardDeps): string |
     // словами, а сжатое «Бета·вылетов» слипалось (тест владельца 2026-11-15).
     cardHeader(ownerColor(deps.me), title, '', { subLive: notes.join(' · ') }) +
     unitRows(card.stacks);
+  if (spot.view.boarding?.has(id)) return h + siblingsHtml(spot.view, id, false, deps.world.time);
   // Плитка есть, только если приказ пройдёт сейчас: готовность базы у удара, патруля и
   // перелёта общая (`canStrike`), и серая плитка здесь обещала бы то, чего нет.
   const ready = card.canStrike;
@@ -227,7 +231,7 @@ function siblingsHtml(view: HangarView, id: string, merging: boolean, now: numbe
  *  в порт мира, где стоит носитель. `null` — перегружать некуда. */
 export function squadronTransfer(s: GameState, me: string, id: string, up: boolean): Action | null {
   const spot = spotOf(s, me, id);
-  if (!spot) return null;
+  if (!spot || spot.view.boarding?.has(id)) return null;
   const carrier =
     spot.kind === 'port'
       ? dockedCarrier(Object.values(s.fleets), spot.planet.id, me, data)?.id

@@ -404,7 +404,7 @@ describe('SHU-6.6 — что снимает удержание у эскадры
         },
       },
     };
-    const loaded = apply(s, act('shuttle.load', { fleetId: 'CV', squadronId: 'sq:s' }));
+    const loaded = until(apply(s, act('shuttle.load', { fleetId: 'CV', squadronId: 'sq:s' })), 6.5);
     // Заправка переезжает вместе с эскадрой: она у машин, а не у базы.
     expect(hangarOf(loaded, 'CV')).toEqual([{ ...sq('sq:s', 'sentry', 2), readyAt: 10 * H }]);
     expect(until(loaded, 12).strikes ?? []).toHaveLength(0);

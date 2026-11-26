@@ -742,6 +742,8 @@ export interface Fleet {
    *  but they are promised to this fleet and become `landing` when the hour is up.
    *  Absent/empty = nothing being winched aboard. */
   loading?: LoadingClaim[];
+  /** Squadrons stay at the source port until boarding finishes. Volume reserves shared cargo places. */
+  aircraftLoading?: Array<{ from: string; squadronId: string; count: number; volume: number; startAt: number; doneAt: number }>;
   /** Выгрузки на свой/союзный мир в работе ({@link UnloadingClaim}). Пусто/нет — никто не
    *  сходит на берег. */
   unloading?: UnloadingClaim[];

@@ -648,7 +648,7 @@ export function planetPanelHtml(p: Planet): string {
   h += buildingsFoldHtml(p.buildings, incomeOf);
   // Эскадра порта (SHU-3.1) — свёрнутым блоком, вместе с приказами звеньев: вылет — дело
   // эскадры, а не стройки мира, и окна «Построить» у него нет.
-  const port = planetHangar(p, data);
+  const port = planetHangar(p, data, s);
   // Пустой порт — блока нет: показывать нечего. Перегрузка с носителем и прочие приказы —
   // в карточке самой эскадры (UIX-10.14).
   if (hasHangar(port) && counts.shuttle > 0)

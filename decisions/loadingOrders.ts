@@ -30,6 +30,7 @@ import type { ChainStep } from '../packages/shared-core/src/index';
 export interface LoadingFleetLike {
   id: string;
   loading?: readonly { doneAt: number }[];
+  aircraftLoading?: readonly { doneAt: number }[];
   unloading?: readonly { doneAt: number }[];
   /** Идущая высадка штурмом (правило 7). */
   assaultLanding?: { doneAt: number };
@@ -37,7 +38,7 @@ export interface LoadingFleetLike {
 
 /** Ждёт ли флот конца погрузки, выгрузки или высадки (правила 1, 7). */
 export function isLoadingBusy(f: LoadingFleetLike): boolean {
-  return (f.loading?.length ?? 0) > 0 || (f.unloading?.length ?? 0) > 0 || !!f.assaultLanding;
+  return !!f.aircraftLoading?.length || (f.loading?.length ?? 0) > 0 || (f.unloading?.length ?? 0) > 0 || !!f.assaultLanding;
 }
 
 /** Разбор выбора: кого спросить, кто летит сразу, сколько минут ждать и высаживается ли
@@ -56,7 +57,7 @@ export function splitByLoading(
       continue;
     }
     busy.push(f.id);
-    for (const c of [...(f.loading ?? []), ...(f.unloading ?? [])]) doneAt = Math.max(doneAt, c.doneAt);
+    for (const c of [...(f.loading ?? []), ...(f.aircraftLoading ?? []), ...(f.unloading ?? [])]) doneAt = Math.max(doneAt, c.doneAt);
     if (f.assaultLanding) {
       landing = true;
       doneAt = Math.max(doneAt, f.assaultLanding.doneAt);

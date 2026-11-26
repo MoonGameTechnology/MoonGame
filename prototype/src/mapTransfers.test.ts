@@ -64,6 +64,20 @@ describe('отрисовка перевозок', () => {
     expect(a.filter((c) => c[0] === 'lineTo').length).toBeGreaterThan(0);
   });
 
+  it('рисует тот же рейс для каждой машины, сжатый до половины срока наземной погрузки', () => {
+    const ground = scene([fleet('carrier')]);
+    const carrier = { ...fleet('carrier'), loading: [], aircraftLoading: [
+      { from: 'earth', squadronId: 'wing', volume: 2, count: 1, startAt: 0, doneAt: 500 },
+    ] };
+    const air = scene([carrier]);
+    air.time = ground.time / 2;
+    expect(paint(air)).toEqual(paint(ground));
+    air.time += 50;
+    expect(paint(air)).not.toEqual(paint(ground));
+    air.time = 500;
+    expect(paint(air).some(([call]) => call === 'quadraticCurveTo')).toBe(false);
+  });
+
   it('не рисует чужие, завершённые и отсутствующие заявки', () => {
     const s = scene([fleet('enemy', 'p2')]);
     expect(paint(s).filter((c) => c[0] === 'quadraticCurveTo')).toHaveLength(0);

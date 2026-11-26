@@ -344,6 +344,8 @@ export {
   hasMissiles,
   isMissileStack,
   squadronSize,
+  aircraftLoadingClaim,
+  aircraftLoadingPlaces,
   trimCargo,
   squadronCargoUsed,
   // Остаток SHU-3.1: круг взведённого прицела рисуется ТОЙ ЖЕ дальностью, по которой

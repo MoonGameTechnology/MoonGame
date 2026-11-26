@@ -15,7 +15,7 @@ import {
 import { garrisonUnderAssault, requireOwnedIdleFleet } from '../util/fleet';
 import { isAllied } from '../util/combat';
 import { hasMapShare } from '../state/diplomacy';
-import { fleetHoldFree } from '../state/shuttle';
+import { fleetHoldFree, LOAD_HOURS } from '../state/shuttle';
 
 export type LoadFirst = NonNullable<LoadingClaim['first']>;
 
@@ -53,7 +53,7 @@ interface TransferPayload {
  * ONE hour per ORDER, not per unit — the shipped behaviour of the copy this ports
  * (`makeLoads` gave every record the same deadline, whatever the count).
  */
-export const LOAD_HOURS = 1;
+export { LOAD_HOURS };
 
 /** Выгрузка на свой или союзный мир — столько же, сколько погрузка (решение владельца
  *  2026-09-26: «на союзном или своём мире — одинаково с погрузкой по времени»). Модель та

@@ -43,6 +43,7 @@
  */
 import type { GameData, GameState, Fleet, Planet, Squadron, UnitStack } from '../../packages/shared-core/src/index';
 import {
+  aircraftLoadingPlaces,
   fleetShuttleBay,
   hangarMachines,
   hangarSize,
@@ -62,6 +63,8 @@ export interface HangarView {
    *  это строка про порт над составом корабля. Место называет себя само, чтобы разметке
    *  не приходилось угадывать по косвенным признакам. */
   kind: 'port' | 'hold';
+  /** Squadron deadlines from the docked carriers at this port. */
+  boarding?: Map<string, number>;
   /** ЭСКАДРЫ места (SHU-4.2) — то, чем адресуются приказы: вылет, перегрузка, делёж.
    *  Панель со списком соединений придёт в SHU-4.3; пока отсюда берётся id. */
   squadrons: Squadron[];
@@ -116,14 +119,22 @@ function view(
 }
 
 /** Ангар КОСМОПОРТА мира. `null` — порта нет, блока в панели быть не должно. */
-export function planetHangar(planet: Planet, data: GameData): HangarView | null {
-  return view(
+export function planetHangar(planet: Planet, data: GameData, state?: GameState): HangarView | null {
+  const port = view(
     data,
     'port',
     planet,
     // Порт — только ворота: стоит — держит сколько угодно (SHU-5.1).
     shuttleBayAt(planet, data) > 0 ? Infinity : 0,
   );
+  if (port?.used && state) {
+    for (const fleet of Object.values(state.fleets)) {
+      for (const claim of fleet.aircraftLoading ?? []) {
+        if (claim.from === planet.id) (port.boarding ??= new Map()).set(claim.squadronId, claim.doneAt);
+      }
+    }
+  }
+  return port;
 }
 
 /**
@@ -143,7 +154,9 @@ export function fleetHangar(fleet: Fleet, data: GameData, state?: GameState): Ha
   const busy = !!fleet.battleId;
   const bay = fleetShuttleBay(fleet, data);
   const aloft = state ? fleetAloftPlaces(state, fleet, data) : 0;
-  return view(data, 'hold', fleet, bay, busy, aloft);
+  const hold = view(data, 'hold', fleet, bay, busy, aloft);
+  if (hold) hold.free = Math.max(0, hold.free - aircraftLoadingPlaces(fleet));
+  return hold;
 }
 
 /** Что можно перегрузить между портом мира и стоящим у него носителем (правило 4). */
@@ -162,7 +175,7 @@ export function transferOffer(
   if (!opts.docked || !opts.mine || !hasHangar(port) || !hasHangar(hold)) {
     return { load: false, unload: false };
   }
-  return { load: port.used > 0 && hold.free > 0, unload: hold.used > 0 && port.free > 0 };
+  return { load: transferPick(port, hold) !== null, unload: hold.used > 0 && port.free > 0 };
 }
 
 /**
@@ -207,9 +220,10 @@ export function transferPick(
   to: HangarView | null,
 ): { squadronId: string; count: number } | null {
   if (!hasHangar(from) || !hasHangar(to)) return null;
-  const sq = from.squadrons[0];
+  const index = from.squadrons.findIndex((sq) => !from.boarding?.has(sq.id));
+  const sq = from.squadrons[index];
   if (!sq) return null;
   const count = sq.units.reduce((n, st) => n + st.count, 0);
   // Влезает ли — по МЕСТАМ (SHU-5.1), а не по штукам: ядро меряет трюм `cargoSize`.
-  return count > 0 && (from.sizes[0] ?? count) <= to.free ? { squadronId: sq.id, count } : null;
+  return count > 0 && (from.sizes[index] ?? count) <= to.free ? { squadronId: sq.id, count } : null;
 }

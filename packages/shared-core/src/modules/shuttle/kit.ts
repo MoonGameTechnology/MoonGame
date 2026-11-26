@@ -13,6 +13,7 @@ import type { HandlerContext } from '../../kernel/module';
 import type { HookedDamage } from '../../util/combat';
 import { MS_PER_HOUR } from '../../util/time';
 import {
+  aircraftLoadingClaim,
   fleetShuttleBay,
   portDisabled,
   shuttleBayAt,
@@ -296,6 +297,7 @@ export function requireSquadron(h: HandlerContext, base: BaseView, id: unknown):
   if (typeof id !== 'string') return h.reject('E_BAD_PAYLOAD');
   const sq = base.hangar.find((q) => q.id === id);
   if (!sq) return h.reject('E_NO_SQUADRON');
+  if (base.ref.kind === 'planet' && aircraftLoadingClaim(h.state, base.ref.id, sq.id)) return h.reject('E_FLEET_BUSY');
   return sq;
 }
 

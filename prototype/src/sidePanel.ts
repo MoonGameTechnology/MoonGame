@@ -858,7 +858,7 @@ function onSideClick(ev: MouseEvent): void {
     const selected = selPlanet ? s.planets[selPlanet] : undefined;
     const at = f && selected?.fortress && fleetAtStation(s, f, selected) ? selected
       : f?.location ? s.planets[f.location] : undefined;
-    const portView = at ? planetHangar(at, data) : null;
+    const portView = at ? planetHangar(at, data, s) : null;
     const holdView = f ? fleetHangar(f, data, s) : null;
     const up = act === 'wingload';
     const pick = transferPick(up ? portView : holdView, up ? holdView : portView);

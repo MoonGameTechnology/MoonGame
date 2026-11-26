@@ -173,6 +173,7 @@ export function mergeTargets(
       (sq) =>
         size(sq) > 0 &&
         sq.id !== fromId &&
+        !view.boarding?.has(sq.id) &&
         hasMissiles(sq, data) === kind &&
         !(now !== undefined && squadronRefueling(sq, now)),
     )

@@ -12,7 +12,7 @@ import type { Fleet } from '../packages/shared-core/src/index';
 export type TroopTransferKind = 'load' | 'unload' | 'assault';
 type TransferFleet = Pick<
   Fleet,
-  'id' | 'owner' | 'location' | 'loading' | 'unloading' | 'assaultLanding'
+  'id' | 'owner' | 'location' | 'loading' | 'aircraftLoading' | 'unloading' | 'assaultLanding'
 >;
 
 export interface TroopTransferRow {
@@ -44,7 +44,6 @@ export function troopTransferTimers(
     kind: TroopTransferKind,
     claim: { startAt: number; doneAt: number },
   ) => {
-    if (f.location !== target) return;
     let rows = targets.get(target);
     if (!rows) targets.set(target, (rows = new Map()));
     const row = rows.get(kind);
@@ -57,9 +56,10 @@ export function troopTransferTimers(
   };
   for (const f of fleets) {
     if (f.owner !== viewer) continue;
-    for (const c of f.loading ?? []) add(f, c.from, 'load', c);
-    for (const c of f.unloading ?? []) add(f, c.to, 'unload', c);
-    if (f.assaultLanding) add(f, f.assaultLanding.planetId, 'assault', f.assaultLanding);
+    for (const c of f.loading ?? []) if (f.location === c.from) add(f, c.from, 'load', c);
+    for (const c of f.aircraftLoading ?? []) add(f, c.from, 'load', c);
+    for (const c of f.unloading ?? []) if (f.location === c.to) add(f, c.to, 'unload', c);
+    if (f.assaultLanding && f.assaultLanding.planetId === f.location) add(f, f.assaultLanding.planetId, 'assault', f.assaultLanding);
   }
   const order: TroopTransferKind[] = ['load', 'unload', 'assault'];
   return [...targets].map(([target, rows]) => ({
