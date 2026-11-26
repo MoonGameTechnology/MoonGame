@@ -58,8 +58,8 @@ Zero touch не значит «никогда». Значит «никогда �
 | `main` защищён, изменения только через PR и merge queue | `.github/workflows/automerge.yml`, `pr-merge-rule.md` |
 | Гейт качества с Postgres в CI | `.github/workflows/ci.yml` |
 | Сканеры безопасности | `.github/workflows/security.yml` |
-| Образ собирается в CI, блокирующий Trivy и smoke, push в GHCR (`:main`, `:sha-<12>`) | `.github/workflows/image.yml` |
-| Keyless cosign-подпись по дайджесту + SLSA provenance | `.github/workflows/image.yml` |
+| Образ собирается раз в сутки или вручную из `main`, проходит блокирующие Trivy и smoke, публикуется в GHCR (`:main`, `:sha-<12>`) | `.github/workflows/image.yml` |
+| Keyless cosign-подпись по дайджесту, проверка подписи перед выкладкой | `.github/workflows/image.yml`, `deploy/verify-image.sh` |
 | Деплой проверяет подпись: только дайджест, только `image.yml@refs/heads/main` | `deploy/verify-image.sh` |
 | Обновление: verify → pull → up → `/health` → откат на `.last-good-image` | `deploy/update.sh` |
 | Production-миграции выполняет отдельный migrator до запуска DML-runtime | `deploy/update.sh`, `packages/server/src/databaseAdmin.ts` |
@@ -67,6 +67,12 @@ Zero touch не значит «никогда». Значит «никогда �
 | Доставка на хост: таймер раз в 5 минут, окно тихих часов, подписи пары → pull → миграция → up → readiness → откат, журнал выкаток | `deploy/autoupdate.sh`, `deploy/install-autodeploy.sh` |
 | Очистка локального кэша: пять последних ревизий сервера/Caddy, сохранение checkpoint и образов всех контейнеров | `deploy/prune-images.sh`, общий замок и таймер `deploy/autoupdate.sh`; [правила хранения](../../deploy/README.md#очистка-старых-образов) |
 | Клиент выкатывает Cloudflare Workers Builds на push в `main` | `wrangler.jsonc` |
+
+GitHub Artifact Attestations отключены: на Free/Pro/Team GitHub разрешает их для публичных
+репозиториев, а для приватных нужен Enterprise Cloud. Подпись cosign остаётся обязательной
+и проверяется сервером; неподписанный образ не выкатывается. Merge через Actions-token не
+создаёт push-событие, поэтому для немедленной выкладки образ запускают кнопкой `Run workflow`;
+иначе его соберёт суточное расписание.
 
 Клиент уже zero touch. У сервера есть обе половины: собрать, проверить, подписать и
 доставить на машину. Нижняя включается на хосте один раз (одна команда от root), до
