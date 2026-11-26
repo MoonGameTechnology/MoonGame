@@ -703,6 +703,16 @@ describe('ангар', () => {
     expect(card()).toContain(`${act('sqload', 'sq:1')} title="${t('cmd.wing.load')}">`);
   });
 
+  it('«На борт»: второй флот с трюмом в пути грузу не мешает — кандидаты те же, что у ядра', async () => {
+    const { env } = await boot();
+    const v = await import('./squadronCardView');
+    // Крейсер F1 стенда стоит у мира, но улетает: ядро (`dockedCarrier`) его не берёт.
+    env.s.fleets.F1!.movement = { to: 'C' } as never;
+    env.s.fleets.K = fleet('K', 'p1', 'A', [{ unit: 'shuttle_carrier', count: 1 }]);
+    const html = v.parkedSquadronHtml('sq:1', { world: env.s, me: 'p1' })!;
+    expect(html).toContain(`${act('sqload', 'sq:1')} title="${t('cmd.wing.load')}">`);
+  });
+
   it('«На борт»: не хватает мест — помечена и называет числа', async () => {
     const { env } = await boot();
     const v = await import('./squadronCardView');

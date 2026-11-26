@@ -12,7 +12,7 @@
  * взведено слияние, имя становится «сюда».
  */
 import type { Action, GameState, Planet, Squadron } from '../../packages/shared-core/src/index';
-import { hasMissiles, MISSILE_SALVO } from '../../packages/shared-core/src/index';
+import { fleetShuttleBay, hasMissiles, MISSILE_SALVO } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { parkedState } from '../../decisions/hangarBadge';
 import {
@@ -140,9 +140,10 @@ function boardsText(sq: Squadron): string {
   return t('avia.ships', { n: sq.units.reduce((n, st) => n + st.count, 0) });
 }
 
-/** Носитель ли флот: несёт трюм под шаттлы (Σ `cargoCapacity` > 0), занят он или нет. */
-const carries = (f: GameState['fleets'][string]): boolean =>
-  f.units.some((st) => st.count > 0 && (data.units[st.unit]?.stats.cargoCapacity ?? 0) > 0);
+/** Носитель ли флот: у него есть трюм под шаттлы, занят он или нет. Тот же источник, что у
+ *  ангара (`fleetHangar`): трюм дают и корпуса, и модули — у корабля героя он модульный. */
+const carries = (f: GameState['fleets'][string], s: GameState): boolean =>
+  hasHangar(fleetHangar(f, data, s));
 
 /** Перегрузка ЭТОЙ эскадры между портом и своим носителем у мира. Ядро возит соединение
  *  целиком; кнопка видна, когда носитель у мира есть, а мешающее условие — бой, путь, второй
@@ -151,17 +152,20 @@ function transferOrder(spot: Spot, card: SquadronCard, deps: SquadronCardDeps): 
   const s = deps.world;
   let gate: OrderGate;
   if (spot.kind === 'port') {
-    const here = Object.values(s.fleets).filter(
-      (f) => f.owner === deps.me && f.location === spot.planet.id && carries(f),
+    const mine = Object.values(s.fleets).filter(
+      (f) => f.owner === deps.me && f.location === spot.planet.id && carries(f, s),
     );
-    const ship = here.length === 1 ? here[0]! : null;
-    // Ровно один носитель — тот же, кого спросит ядро (`dockedCarrier`); его свободные места.
-    const docked = ship && dockedCarrier([ship], spot.planet.id, deps.me, data);
-    const hold = docked ? fleetHangar(docked, data, s) : null;
+    // Кандидаты ядра (`dockedCarrier`): стоят, не в бою, с местом в трюме. Причина «флотов
+    // несколько» — только среди них: занятый или полный флот у мира грузу не мешает.
+    const idle = mine.filter((f) => !f.movement && !f.battleId && fleetShuttleBay(f, data) > 0);
+    const ship = dockedCarrier(idle, spot.planet.id, deps.me, data);
+    const hold = ship ? fleetHangar(ship, data, s) : null;
+    // Свободного нет — объясняем по первому флоту с трюмом: бой, путь или полный трюм.
+    const busy = idle.length === 0 ? mine[0] : undefined;
     gate = loadGate({
-      carriers: here.length,
-      carrierBattle: !!ship?.battleId,
-      carrierMoving: !!ship?.movement,
+      carriers: idle.length > 1 ? idle.length : mine.length > 0 ? 1 : 0,
+      carrierBattle: !!busy?.battleId,
+      carrierMoving: !!busy?.movement,
       need: card.places,
       free: hasHangar(hold) ? hold.free : 0,
     });
