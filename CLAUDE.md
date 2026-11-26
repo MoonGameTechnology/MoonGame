@@ -61,7 +61,9 @@ pnpm run format       # Prettier --write
 `pnpm run check` is the gate CI mirrors. Its docs-check (`scripts/docs-check.mjs`) is the
 executable part of «verify docs against reality»: `.md` links in `docs/`, backlog zones,
 brick statuses, live `🔒(ID)` blockers and the generated indexes. `main` is protected:
-changes land via PR with green required checks and the merge queue. Workflows in
+changes land via PR with green required checks and the merge queue (the repo is private
+and has no queue since 2026-11-26: `automerge.yml` merges a fresh green PR itself via
+`.github/scripts/direct-merge.mjs`, see `docs/pr-merge-rule.md`). Workflows in
 `.github/workflows/`: `ci.yml` (the gate against a service Postgres), `security.yml` (the
 scanners), `image.yml` (the signed prod image), `android.yml` (the APK). Required checks and
 the queue — `CONTRIBUTING.md`; scanners and image signing — `docs/security/pipeline.md`.

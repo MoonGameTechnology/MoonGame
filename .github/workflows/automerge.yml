@@ -28,6 +28,13 @@ name: Auto-merge
 # (`pull_request`) дефолтом был бы merge-ref, а это уже код автора PR рядом с write-токеном.
 # Плюс явная проверка на форк: чужой код в очередь автоматом не поедет, ему нужен человек.
 #
+# БЕЗ ОЧЕРЕДИ (решение владельца 2026-11-26). Репозиторий стал приватным, и merge queue у
+# него нет: `enqueuePullRequest` отвечает «Merge queues are not enabled». Тогда для PR в
+# ветку по умолчанию работу очереди делает `.github/scripts/direct-merge.mjs`: отставший
+# PR — подтянуть `main` и перезапустить обязательные чеки, свежий и зелёный — влить и
+# запустить то, что раньше запускал push в `main`. Вернётся очередь — вернётся и прежний
+# путь: скрипт зовётся, только когда `mergeQueue` для базы пуст.
+#
 # ПРЕДУСЛОВИЕ. `workflow_run` срабатывает только для версии файла на ветке по умолчанию —
 # правка начинает действовать после того, как влилась в `main`, а не на своём же PR.
 
@@ -101,6 +108,9 @@ jobs:
       # очередь двигает ref (очередь заводит свою временную ветку от нашего имени), и это
       # требует записи.
       contents: write
+      # Без очереди: запуск обязательных чеков на ветке после подтягивания `main` и
+      # сборок после слияния (`direct-merge.mjs`) — это `workflow_dispatch`.
+      actions: write
     # Отсекаем всё, что ставить в очередь нельзя или незачем: чужие форки, черновики и
     # прогоны не по PR (`push` в ветку, `merge_group` самой очереди — оба гоняют те же
     # воркфлоу, но PR к ним не привязан).
@@ -118,7 +128,8 @@ jobs:
        github.event.pull_request.draft == false &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'pull_request' &&
+       (github.event.workflow_run.event == 'pull_request' ||
+        github.event.workflow_run.event == 'workflow_dispatch') &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     steps:
       # ЕДИНСТВЕННЫЙ checkout здесь — и он НАМЕРЕННО не может достать код PR.
@@ -141,6 +152,7 @@ jobs:
           PR_FROM_EVENT: ${{ github.event.pull_request.number }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
 
@@ -241,18 +253,8 @@ jobs:
             echo "PR #$PR: state=$STATE, draft=$DRAFT — пропускаем"
             exit 0
           fi
-          if [ "$STATUS" != 'CLEAN' ] && [ "$STATUS" != 'UNSTABLE' ]; then
-            echo "PR #$PR: mergeStateStatus=$STATUS после $ATTEMPT попыт(ок) — не готов"
-            explain "$STATUS"
-            exit 0
-          fi
 
-          # У СТЕКОВОГО PR база — не `main`, а другая ветка, и очереди у неё нет: мутация
-          # падает с `No merge queue found for branch '<base>'`, а джоба краснеет на ровном
-          # месте. Это не ошибка, а нормальное состояние — база станет `main`, когда нижний
-          # PR вольётся (GitHub перецелит автоматически), и тогда же PR поедет. Проверяем
-          # ЧТЕНИЕМ, а не отловом текста ошибки: `mergeQueue` возвращает null, если очереди
-          # для ветки нет.
+          # Есть ли очередь у базы — ЧТЕНИЕМ: `mergeQueue` возвращает null, если её нет.
           HAS_QUEUE=$(
             gh api graphql \
               -f query='
@@ -264,6 +266,22 @@ jobs:
               -F owner="${REPO%/*}" -F name="${REPO#*/}" -F branch="$BASE" \
               -q '.data.repository.mergeQueue != null'
           )
+          if [ "$HAS_QUEUE" != 'true' ] && [ "$BASE" = "$DEFAULT" ]; then
+            # Без очереди (см. шапку): решает и вливает direct-merge.mjs.
+            PR="$PR" STATE="$STATUS" BASE="$BASE" node .github/scripts/direct-merge.mjs
+            case "$STATUS" in CLEAN|UNSTABLE|BEHIND) ;; *) explain "$STATUS" ;; esac
+            exit 0
+          fi
+          if [ "$STATUS" != 'CLEAN' ] && [ "$STATUS" != 'UNSTABLE' ]; then
+            echo "PR #$PR: mergeStateStatus=$STATUS после $ATTEMPT попыт(ок) — не готов"
+            explain "$STATUS"
+            exit 0
+          fi
+
+          # У СТЕКОВОГО PR база — не `main`, а другая ветка, и очереди у неё нет: мутация
+          # падала бы с `No merge queue found for branch '<base>'`. Это не ошибка, а
+          # нормальное состояние — база станет `main`, когда нижний PR вольётся (GitHub
+          # перецелит автоматически), и тогда же PR поедет.
           if [ "$HAS_QUEUE" != 'true' ]; then
             echo "PR #$PR: у базовой ветки '$BASE' нет merge queue (стековый PR) — ставить некуда, ждём смены базы"
             explain NO_QUEUE
@@ -293,9 +311,16 @@ jobs:
       # комментирует — оно только читает список PR и зовёт `enqueuePullRequest`.
       pull-requests: write
       contents: write
+      # Без очереди подметание вливает через direct-merge.mjs (см. шапку).
+      actions: write
     steps:
-      # Здесь НЕТ checkout: джоба не исполняет ничего из репозитория, только два запроса
-      # к API. Меньше поверхности — меньше поводов для разбора у zizmor.
+      # Тот же checkout, что у `enqueue`: только `main` и только `.github/scripts`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
       - name: enqueue everything green that nothing is left to wake
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -310,6 +335,21 @@ jobs:
           # код в очередь автоматом не поедет. `UNSTABLE` берём наравне с `CLEAN` по той же
           # причине, что и там: информационные сканеры краснеют штатно (чужие CVE в
           # caddy/gosu), а обязательные всё равно перепроверит очередь на своей ветке.
+          HAS_QUEUE=$(
+            gh api graphql \
+              -f query='
+                query($owner:String!, $name:String!, $branch:String!) {
+                  repository(owner:$owner, name:$name) {
+                    mergeQueue(branch:$branch) { id }
+                  }
+                }' \
+              -F owner="${REPO%/*}" -F name="${REPO#*/}" -F branch="$BASE" \
+              -q '.data.repository.mergeQueue != null'
+          )
+          # Без очереди (см. шапку) берём и отставших: их подтягивает direct-merge.mjs.
+          ALSO='UNSTABLE'
+          [ "$HAS_QUEUE" != 'true' ] && ALSO='BEHIND'
+          export ALSO
           CANDIDATES="$(
             gh api graphql \
               -f query='
@@ -328,8 +368,9 @@ jobs:
                   | select(.isDraft == false)
                   | select(.isCrossRepository == false)
                   | select(.mergeQueueEntry == null)
-                  | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE")
-                  | "\(.id) \(.number)"'
+                  | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE"
+                           or .mergeStateStatus == $ENV.ALSO)
+                  | "\(.id) \(.number) \(.mergeStateStatus)"'
           )"
 
           if [ -z "$CANDIDATES" ]; then
@@ -339,7 +380,21 @@ jobs:
 
           # `|| true` на мутации: один упавший PR (гонка — его успели поставить между
           # чтением и записью) не должен ронять подметание остальных.
-          echo "$CANDIDATES" | while read -r ID NUM; do
+          if [ "$HAS_QUEUE" != 'true' ]; then
+            # Вливаем всех свежих и зелёных; подтягиваем `main` не больше чем в ОДИН
+            # отставший PR за прогон, иначе каждое слияние запускало бы полный CI на всех
+            # открытых PR разом. `|| true` — один сбой не роняет остальных.
+            NO_UPDATE=0
+            echo "$CANDIDATES" | while read -r ID NUM STATUS; do
+              OUT="$(PR="$NUM" STATE="$STATUS" NO_UPDATE="$NO_UPDATE" \
+                       node .github/scripts/direct-merge.mjs 2>&1)" || true
+              echo "$OUT"
+              case "$OUT" in *ACTION=update*) NO_UPDATE=1 ;; esac
+            done
+            exit 0
+          fi
+
+          echo "$CANDIDATES" | while read -r ID NUM STATUS; do
             echo "PR #$NUM зелёный и вне очереди — ставлю"
             gh api graphql \
               -f query='
