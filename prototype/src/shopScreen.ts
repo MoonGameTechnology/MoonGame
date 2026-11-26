@@ -512,6 +512,8 @@ export function initShop(host: ShopHost): {
   refresh(): Promise<void>;
   /** Тихо перечитать аккаунт ради кошелька хаба (вкладка может быть скрыта). */
   sync(): Promise<void>;
+  /** A match purchase settled. Read the account again even if an older request is still running. */
+  walletChanged(): void;
   /** Открыть раздел и, если задан, товар (хаб показывает вкладку сам). */
   show(tab: ShopTab, pick?: string): void;
   sovereigns(): number | null;
@@ -531,9 +533,13 @@ export function initShop(host: ShopHost): {
   let acting: 'detail' | 'daily' | false = false;
   let lastView: MetaEconomyView | null = null;
 
+  let walletReadQueued = false;
   const client = createMetaEconomyClient({
     authorizedBase: () => host.authorizedBase(),
-    paint: () => paint(),
+    paint: () => {
+      paint();
+      if (walletReadQueued && !client.busy()) walletChanged();
+    },
     // Нарисовать до того, как принять ответ: битая вложенность не заменит рабочий вид.
     accept: (view, offers) => {
       void shopHtml({ ...state(), view, offers, wide: true });
@@ -722,12 +728,18 @@ export function initShop(host: ShopHost): {
   const refresh = async (): Promise<void> => {
     acting = false;
     await client.refresh();
-    host.accountChanged(client.view());
+    if (!client.busy()) host.accountChanged(client.view());
   };
+
+  function walletChanged(): void {
+    walletReadQueued = client.busy();
+    if (!walletReadQueued) detach('match wallet', refresh());
+  }
 
   return {
     refresh,
     sync: refresh,
+    walletChanged,
     show: (next, id) => {
       tab = next;
       pick = id;
