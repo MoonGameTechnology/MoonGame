@@ -168,16 +168,18 @@ const evaluate = (expression, event, output, cancelled = false, ref = 'refs/head
   });
 
 describe('workflow wiring and required-check isolation', () => {
-  it('keeps all event triggers and separates cancellation groups', () => {
+  // Приватный репозиторий с 2000 минут Actions (решение владельца 2026-11-26): весь проект
+  // проверяется дважды в неделю и вручную, на push и PR прогонов нет — их минуты съедали
+  // лимит за сутки. Гейт PR — pre-push хук (docs/pr-merge-rule.md).
+  it('runs twice a week and on demand only, and separates cancellation groups', () => {
     for (const text of workflows) {
-      expect(text).toContain("branches: ['**', '!main']");
-      expect(text).toMatch(/^ {2}pull_request:/m);
-      expect(text).toMatch(/^ {2}merge_group:/m);
-      expect(text).toMatch(/^ {2}workflow_dispatch:/m);
+      const on = text.slice(text.indexOf('\non:'), text.indexOf('\nconcurrency:'));
+      expect(on).toContain("- cron: '23 2 * * 1,4'");
+      expect(on).toMatch(/^ {2}workflow_dispatch:/m);
+      expect(on).not.toMatch(/^ {2}(push|pull_request|merge_group):/m);
       expect(text).toContain('${{ github.event_name }}');
       expect(text).toContain("cancel-in-progress: ${{ github.event_name != 'merge_group' }}");
     }
-    expect(workflows[1]).toContain("- cron: '17 5 * * 1'");
   });
 
   it('every heavy job honors the policy, while a failed policy cannot skip required checks', () => {

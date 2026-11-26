@@ -1,11 +1,10 @@
 name: Code scanning inventory
 
 # Default-branch code only, read-only token, no triggering-PR input is executed.
-on: # zizmor: ignore[dangerous-triggers] -- trusted checkout and read-only permissions
+# Приватный репозиторий без Advanced Security (2026-11-26): алертов Code Scanning нет,
+# выгрузка — только вручную.
+on:
   workflow_dispatch:
-  workflow_run:
-    workflows: [Security scan]
-    types: [completed]
 
 permissions: {}
 

@@ -1,84 +1,78 @@
 #!/usr/bin/env node
-// Вливает зелёный PR в `main`, когда у репозитория НЕТ merge queue (приватный репозиторий
-// без тарифа с очередью, решение владельца 2026-11-26). Делает то же, что делала очередь:
-// вливает только «свежий main + PR», проверенный обязательными чеками.
+// Вливает PR в `main` без merge queue и без CI на PR (решения владельца 2026-11-26).
+//
+// ПОЧЕМУ ТАК. Репозиторий приватный на бесплатном тарифе: очереди нет, минут Actions 2000 в
+// месяц, а один push в PR тратил ~95 минут. Поэтому `CI` и `Security scan` идут дважды в
+// неделю по расписанию, а тесты на PR гоняет pre-push хук (`pnpm run check`), который ещё и
+// отказывает в пуше ветки без свежего `origin/main`. Значит, хук проверил ровно связку
+// «свежий main + PR», если PR не отстал. Этот скрипт и следит, чтобы не отстал.
+//
+// РЕШЕНИЕ (`decide`):
+//   wait   — конфликт, черновик, недосчитанное состояние или правило ветки;
+//   behind — `main` ушёл вперёд: НЕ вливаем, пишем в PR «подтяни main». Агент подписан на
+//            свой PR, комментарий его будит; он подтягивает `main`, хук гоняет гейт на новой
+//            связке, push будит авто-мерж снова;
+//   leak   — Gitleaks нашёл секрет в дереве PR: не вливаем, пишем в PR;
+//   merge  — вливаем merge-коммитом с `sha` (запушили после чтения — GitHub откажет).
+// Слияния идут по одному: у `automerge.yml` одна concurrency-группа на все PR, поэтому два
+// PR не вольются на один и тот же `main`.
 //
 //   node .github/scripts/direct-merge.mjs
 //
-// Env: GH_TOKEN, REPO=owner/name, PR=<номер>, STATE=<mergeStateStatus из automerge>,
-// BASE=<ветка по умолчанию>, NO_UPDATE=1 — не подтягивать `main` (см. `decide`).
-// Последняя строка вывода — `ACTION=<merge|update|wait>`, её читает подметание.
-//
-// ТРИ ИСХОДА.
-//   merge  — головной коммит содержит свежий `main`, каждый обязательный чек на НЁМ
-//            зелёный: вливаем с `sha` (если автор успел запушить — GitHub откажет).
-//   update — PR отстал от `main`, конфликтов нет, обязательные чеки зелёные: подтягиваем `main` в ветку PR и
-//            запускаем `CI` и `Security scan` вручную на новом коммите. Пуш токеном
-//            Actions новых прогонов не порождает, поэтому запуск явный; их завершение
-//            снова разбудит automerge, и он вольёт PR уже по первому исходу.
-//   wait   — что-то не готово (чек красный или ещё идёт, конфликт): ничего не делаем.
-//
-// ПОСЛЕ СЛИЯНИЯ. Push в `main`, сделанный токеном Actions, тоже не запускает воркфлоу:
-// без явного запуска не собрался бы образ прода (`image.yml`), сайт (`pages.yml`) и APK
-// (`android.yml`). Запускаем их на `main` сами.
-//
-// Pure Node (global fetch), без зависимостей — как why-not-merging.mjs.
+// Env: GH_TOKEN, REPO=owner/name, PR=<номер>, STATE=<mergeStateStatus>, BASE=<ветка по
+// умолчанию>. Gitleaks — тот же образ по дайджесту, что в security.yml; нужен docker.
 
-/** Обязательные чеки (CONTRIBUTING.md, «Required-чеки»). Ранний push-прогон ветки зовёт
- *  те же джобы с префиксом «Branch — »; их успех тоже засчитывается. */
-export const REQUIRED_CHECKS = [
-  'lint · typecheck · test · audit',
-  'SAST patterns (Semgrep)',
-  'Secrets — tree (Gitleaks)',
-  'SCA — osv.dev (OSV-Scanner)',
-  'Vuln + IaC — files (Trivy fs)',
-  'Vuln — built image base OS (Trivy image)',
-];
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-/** Воркфлоу, которые запускал push в `main`. */
-export const AFTER_MERGE = ['image.yml', 'pages.yml', 'android.yml'];
-/** Воркфлоу с обязательными чеками: их запускаем на ветке после подтягивания `main`. */
-export const CHECK_WORKFLOWS = ['ci.yml', 'security.yml'];
+export const GITLEAKS =
+  'zricethezav/gitleaks@sha256:75bdb2b2f4db213cde0b8295f13a88d6b333091bbfbf3012a4e083d00d31caba';
+export const MARKER = '<!-- void-automerge-why -->';
 
-const OK = new Set(['success', 'neutral', 'skipped']);
+/** Состояния, в которых GitHub сам дал бы влить PR. */
+const MERGEABLE = new Set(['CLEAN', 'UNSTABLE', 'BEHIND', 'HAS_HOOKS']);
 
-/** Состояние одного обязательного чека по ПОСЛЕДНЕМУ прогону каждого из двух имён. */
-export function checkState(name, runs) {
-  const latest = (n) =>
-    runs
-      .filter((r) => r.name === n)
-      .sort((a, b) => String(b.started_at ?? '').localeCompare(String(a.started_at ?? '')))[0];
-  const found = [latest(name), latest(`Branch — ${name}`)].filter(Boolean);
-  if (found.length === 0) return 'missing';
-  if (found.some((r) => r.status !== 'completed')) return 'pending';
-  if (found.some((r) => !OK.has(r.conclusion))) return 'failed';
-  return found.some((r) => r.conclusion === 'success') ? 'passed' : 'failed';
+/** `leak` — null, пока Gitleaks не запускали (его зовут, только если остальное готово). */
+export function decide({ state, behindBy, leak = null }) {
+  if (state === 'DIRTY') return { action: 'wait', reason: 'конфликт с `main`' };
+  if (!MERGEABLE.has(state)) return { action: 'wait', reason: `mergeStateStatus=${state}` };
+  if (behindBy > 0) return { action: 'behind', reason: `\`main\` впереди на ${behindBy}` };
+  if (leak === true) return { action: 'leak', reason: 'Gitleaks нашёл секрет в дереве PR' };
+  if (leak === null) return { action: 'scan', reason: 'нужен Gitleaks' };
+  return { action: 'merge', reason: 'свежий `main` + PR, секретов нет' };
 }
 
-/**
- * Решение по PR. `state` — mergeStateStatus, `behindBy` — на сколько коммитов `main`
- * впереди головы PR, `runs` — check runs головного коммита, `noUpdate` — не подтягивать
- * `main` (подметание подтягивает за прогон один PR, иначе каждое слияние запускало бы
- * полный CI на всех открытых PR сразу).
- */
-export function decide({ state, behindBy, runs, required = REQUIRED_CHECKS, noUpdate = false }) {
-  if (state === 'DIRTY') return { action: 'wait', reason: 'конфликт с main' };
-  if (!['CLEAN', 'UNSTABLE', 'BEHIND'].includes(state))
-    return { action: 'wait', reason: `mergeStateStatus=${state}` };
-  // Чеки — раньше отставания: красный или недопроверенный PR подтягивать незачем, это
-  // лишний полный прогон CI, а автору всё равно чинить.
-  const bad = required
-    .map((name) => ({ name, s: checkState(name, runs) }))
-    .filter((c) => c.s !== 'passed');
-  if (bad.length > 0)
-    return { action: 'wait', reason: bad.map((c) => `${c.name}: ${c.s}`).join('; ') };
-  if (behindBy > 0) {
-    const reason = `main впереди на ${behindBy}`;
-    return noUpdate
-      ? { action: 'wait', reason: `${reason}, подтянется позже` }
-      : { action: 'update', reason };
-  }
-  return { action: 'merge', reason: 'свежий main + PR, обязательные чеки зелёные' };
+/** Текст комментария в PR для исхода, который ждёт автора; null — комментировать нечего. */
+export function comment(d, sha) {
+  const head = `${MARKER}\n### 🚦 Авто-мерж\n\n`;
+  const at = `\n\n_Проверено на \`${sha.slice(0, 7)}\`._`;
+  if (d.action === 'behind')
+    return (
+      head +
+      `⏸ ${d.reason}. PR вливается только поверх свежего \`main\`: подтяни его ` +
+      '(`git fetch origin main && git merge origin/main`) и запушь — pre-push хук прогонит ' +
+      'гейт на новой связке, и PR вольётся сам.' +
+      at
+    );
+  if (d.action === 'leak')
+    return (
+      head +
+      `⛔ ${d.reason}. Убери его из ветки и смени (ротируй) сам секрет; известный публичный ` +
+      'фикстур — в `.gitleaks.toml` с обоснованием. Отчёт — в логе прогона авто-мержа.' +
+      at
+    );
+  if (d.action === 'wait' && d.reason.startsWith('конфликт'))
+    return head + `⏸ ${d.reason}: подтяни \`main\`, разреши конфликт и запушь.` + at;
+  if (d.action === 'wait')
+    return (
+      head +
+      `⏸ ${d.reason}. Обычно это правило ветки (ruleset ждёт чеков, которых на PR больше ` +
+      'нет, или ревью) — Settings → Rules для `main`.' +
+      at
+    );
+  return null;
 }
 
 async function main() {
@@ -87,29 +81,36 @@ async function main() {
   const pr = Number(process.env.PR ?? 0);
   const state = process.env.STATE ?? '';
   const base = process.env.BASE ?? 'main';
-  const noUpdate = process.env.NO_UPDATE === '1';
   const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
   if (!token || !repo.includes('/') || !pr) {
     console.error('direct-merge: нет GH_TOKEN / REPO / PR — нечего делать');
     return;
   }
+  const headers = {
+    authorization: `Bearer ${token}`,
+    accept: 'application/vnd.github+json',
+    'x-github-api-version': '2022-11-28',
+  };
   const gh = async (path, init = {}) => {
     const r = await fetch(`${API}/repos/${repo}${path}`, {
       ...init,
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-        ...(init.body ? { 'content-type': 'application/json' } : {}),
-      },
+      headers: { ...headers, ...(init.body ? { 'content-type': 'application/json' } : {}) },
     });
     const text = await r.text();
     if (!r.ok)
       throw new Error(`${init.method ?? 'GET'} ${path}: ${r.status} ${text.slice(0, 300)}`);
     return text ? JSON.parse(text) : null;
   };
-  const dispatch = (file, ref) =>
-    gh(`/actions/workflows/${file}/dispatches`, { method: 'POST', body: JSON.stringify({ ref }) });
+  // Один sticky-комментарий на PR (маркер прежнего комментария «почему не вливается»). Тот же
+  // текст не переписываем — правка будит подписанного агента впустую.
+  const say = async (body) => {
+    const list = await gh(`/issues/${pr}/comments?per_page=100`);
+    const mine = list.find((c) => c.body?.startsWith(MARKER));
+    if (mine?.body === body) return;
+    if (mine)
+      await gh(`/issues/comments/${mine.id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
+    else await gh(`/issues/${pr}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+  };
 
   const p = await gh(`/pulls/${pr}`);
   if (p.state !== 'open' || p.draft || p.base.ref !== base || p.head.repo?.full_name !== repo) {
@@ -118,42 +119,59 @@ async function main() {
   }
   const sha = p.head.sha;
   const cmp = await gh(`/compare/${encodeURIComponent(base)}...${sha}`);
-  const runs = [];
-  for (let page = 1; page <= 5; page++) {
-    const r = await gh(`/commits/${sha}/check-runs?per_page=100&page=${page}`);
-    runs.push(...r.check_runs);
-    if (r.check_runs.length < 100) break;
-  }
-  const d = decide({ state, behindBy: cmp.behind_by, runs, noUpdate });
-  console.log(`PR #${pr} @ ${sha.slice(0, 7)}: ${d.action} — ${d.reason}`);
-  process.on('exit', () => console.log(`ACTION=${d.action}`));
-
-  if (d.action === 'update') {
-    await gh(`/pulls/${pr}/update-branch`, {
-      method: 'PUT',
-      body: JSON.stringify({ expected_head_sha: sha }),
-    });
-    // GitHub подтягивает асинхронно (202): запущенный раньше времени CI проверил бы
-    // старую голову. Ждём новый головной коммит, до двух минут.
-    let moved = false;
-    for (let i = 0; i < 24 && !moved; i++) {
-      await new Promise((ok) => setTimeout(ok, Number(process.env.POLL_MS ?? 5000)));
-      moved = (await gh(`/pulls/${pr}`)).head.sha !== sha;
+  let d = decide({ state, behindBy: cmp.behind_by });
+  if (d.action === 'scan') {
+    // Дерево PR — архивом по API: ни git-истории, ни исполнения кода PR, только чтение
+    // файлов сканером. Конфиг `.gitleaks.toml` берётся из дерева PR, как в security.yml.
+    const dir = mkdtempSync(join(tmpdir(), 'pr-'));
+    try {
+      const r = await fetch(`${API}/repos/${repo}/tarball/${sha}`, { headers });
+      if (!r.ok) throw new Error(`tarball ${sha}: ${r.status}`);
+      writeFileSync(join(dir, 'pr.tgz'), Buffer.from(await r.arrayBuffer()));
+      const src = join(dir, 'src');
+      mkdirSync(src);
+      execFileSync('tar', ['xzf', join(dir, 'pr.tgz'), '-C', src, '--strip-components=1']);
+      let rc = 0;
+      try {
+        execFileSync(
+          'docker',
+          [
+            'run',
+            '--rm',
+            '-v',
+            `${src}:/src:ro`,
+            '-w',
+            '/src',
+            GITLEAKS,
+            'detect',
+            '--source=/src',
+            '--no-git',
+            '--redact',
+            '--no-banner',
+          ],
+          { stdio: 'inherit' },
+        );
+      } catch (e) {
+        rc = e.status ?? -1;
+      }
+      // 1 — находка; любой другой ненулевой код — сбой скана, и это не «чисто» (fail-secure).
+      if (rc !== 0 && rc !== 1) throw new Error(`gitleaks: сбой скана, код ${rc}`);
+      d = decide({ state, behindBy: cmp.behind_by, leak: rc === 1 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-    if (!moved) throw new Error(`PR #${pr}: голова не сменилась после подтягивания main`);
-    for (const f of CHECK_WORKFLOWS) await dispatch(f, p.head.ref);
-    console.log(`PR #${pr}: main подтянут, ${CHECK_WORKFLOWS.join(' и ')} запущены на ветке`);
-  } else if (d.action === 'merge') {
+  }
+  console.log(`PR #${pr} @ ${sha.slice(0, 7)}: ${d.action} — ${d.reason}`);
+  if (d.action === 'merge') {
     await gh(`/pulls/${pr}/merge`, {
       method: 'PUT',
       body: JSON.stringify({ merge_method: 'merge', sha }),
     });
     console.log(`PR #${pr} влит в ${base}`);
-    for (const f of AFTER_MERGE) {
-      // Один несработавший запуск не должен прятать остальные.
-      await dispatch(f, base).catch((e) => console.error(`запуск ${f} не удался: ${e.message}`));
-    }
+    return;
   }
+  const body = comment(d, sha);
+  if (body) await say(body);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

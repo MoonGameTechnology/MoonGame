@@ -21,16 +21,10 @@ name: Play in browser (GitHub Pages)
 # (the browser "auto-update": nothing to update — the link IS the current version).
 # This workflow deploys on every push to main. Actions are SHA-pinned (SD-6.1 / F-16).
 
+# Приватный репозиторий на бесплатном тарифе (2026-11-26): GitHub Pages для него
+# недоступен, игра в браузере живёт на Cloudflare. Публикация — только вручную.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'prototype/**'
-      - 'packages/shared-core/**'
-      - 'packages/client/**'
-      - 'data/**'
-      - '.github/workflows/pages.yml'
 
 permissions:
   contents: read

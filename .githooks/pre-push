@@ -10,24 +10,53 @@
 # является «публикацией», так что цена уместна.
 #
 # ЛЮК. `git push --no-verify` пропускает хук — сознательно: хук помогает, а не запирает
-# (аварийный пуш недописанной ветки на другую машину бывает нужен). Ветку всё равно
-# встретит CI: с этого же изменения `ci.yml` бежит на push в ЛЮБУЮ ветку.
+# (аварийный пуш недописанной ветки на другую машину бывает нужен). CI на push и PR больше
+# нет (2026-11-26, приватный репозиторий): такую ветку поймает только плановый прогон
+# `CI` дважды в неделю — пользуйся люком лишь для черновиков.
 #
 # Ставится не вручную: `prepare` в package.json прописывает core.hooksPath=.githooks
 # при каждом `pnpm install`.
 set -euo pipefail
 
 # Пуш пустой ссылки (удаление ветки) проверять нечего.
+pushed=()
 if [ -t 0 ]; then
   refs_present=1
 else
   refs_present=0
-  while read -r _local_ref local_sha _remote_ref _remote_sha; do
-    [ "$local_sha" = "0000000000000000000000000000000000000000" ] || refs_present=1
+  while read -r _local_ref local_sha remote_ref _remote_sha; do
+    [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+    refs_present=1
+    pushed+=("$remote_ref $local_sha")
   done
 fi
 if [ "$refs_present" -eq 0 ]; then
   exit 0
+fi
+
+# СВЕЖИЙ MAIN (решение владельца 2026-11-26). CI на PR больше нет, а авто-мерж вливает PR,
+# только если в нём есть свежий `main` (`.github/scripts/direct-merge.mjs`). Значит, гейт
+# ниже обязан проверить именно связку «свежий main + ветка» — иначе два параллельных PR,
+# зелёные каждый сам по себе, вместе сломают `main`. Поэтому ветку без свежего
+# `origin/main` хук не пушит. Не достучались до origin — предупреждаем и не мешаем: авто-мерж
+# всё равно не вольёт отставший PR.
+remote="${1:-origin}"
+if git fetch --quiet "$remote" main 2>/dev/null; then
+  for entry in "${pushed[@]}"; do
+    ref="${entry%% *}"
+    sha="${entry##* }"
+    [ "$ref" = "refs/heads/main" ] && continue
+    case "$ref" in refs/heads/*) ;; *) continue ;; esac
+    if ! git merge-base --is-ancestor FETCH_HEAD "$sha"; then
+      echo >&2 "pre-push: в ${ref#refs/heads/} нет свежего $remote/main — пуш остановлен."
+      echo >&2 "  Подтяни: git fetch $remote main && git merge FETCH_HEAD"
+      echo >&2 "  Гейт должен пройти на связке «свежий main + ветка»: иначе параллельные PR"
+      echo >&2 "  ломают main (docs/pr-merge-rule.md). Пропустить — git push --no-verify."
+      exit 1
+    fi
+  done
+else
+  echo >&2 "pre-push: не удалось получить $remote/main — свежесть ветки не проверена"
 fi
 
 echo "pre-push: pnpm run check (пропустить — git push --no-verify)"

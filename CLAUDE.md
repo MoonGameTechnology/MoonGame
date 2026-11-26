@@ -61,9 +61,11 @@ pnpm run format       # Prettier --write
 `pnpm run check` is the gate CI mirrors. Its docs-check (`scripts/docs-check.mjs`) is the
 executable part of «verify docs against reality»: `.md` links in `docs/`, backlog zones,
 brick statuses, live `🔒(ID)` blockers and the generated indexes. `main` is protected:
-changes land via PR with green required checks and the merge queue (the repo is private
-and has no queue since 2026-11-26: `automerge.yml` merges a fresh green PR itself via
-`.github/scripts/direct-merge.mjs`, see `docs/pr-merge-rule.md`). Workflows in
+changes land via PR. Since 2026-11-26 the repo is private on the free plan (2000 Actions
+minutes, no merge queue): CI and scanners run twice a week, not on PRs; the pre-push hook
+runs the gate and refuses a branch without fresh `origin/main`; `automerge.yml` merges a
+ready PR only if it contains fresh `main` and Gitleaks is clean, one at a time
+(`docs/pr-merge-rule.md`). Workflows in
 `.github/workflows/`: `ci.yml` (the gate against a service Postgres), `security.yml` (the
 scanners), `image.yml` (the signed prod image), `android.yml` (the APK). Required checks and
 the queue — `CONTRIBUTING.md`; scanners and image signing — `docs/security/pipeline.md`.
@@ -195,9 +197,10 @@ tData('Metal Mine')             // ИМЯ игровых данных → клю
 - **Publication.** On any request to push/publish/create a PR, follow the `publish-pr`
   skill: one write transport (in hosted sessions the connected GitHub API/app; after one
   auth or MCP transport failure, no retry), a final sync with fresh `main` right before the
-  PR, the preflight, a draft while edits are expected. **Never enable generic auto-merge or
-  enqueue a normal PR by hand**: `.github/workflows/automerge.yml` queues eligible ready PRs
-  after required checks, and a queued branch is frozen (`docs/pr-merge-rule.md`).
+  PR, the preflight, a draft while edits are expected. **Never merge a normal PR by hand or enable
+  generic auto-merge**: `.github/workflows/automerge.yml` merges ready PRs that contain fresh
+  `main`; a PR left behind gets an «подтяни main» comment — merge `origin/main` and push
+  (`docs/pr-merge-rule.md`).
 - **Subscribe to every PR you open, right after opening it** (`subscribe_pr_activity`),
   and stay on it until it is merged or closed. Owning a PR means driving it to green:
   on a CI failure either push a fix or reply in the thread with the concrete blocker —

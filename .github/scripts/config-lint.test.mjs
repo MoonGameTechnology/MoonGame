@@ -15,9 +15,9 @@ const finding = {
 };
 
 describe('configuration scanners', () => {
-  it('keeps the weekly default-branch rescan and includes every new scanner in aggregation', () => {
+  it('keeps the twice-weekly default-branch rescan and includes every new scanner in aggregation', () => {
     const workflow = readFileSync('.github/workflows/security.yml', 'utf8');
-    expect(workflow).toMatch(/schedule:\s*\n(?:\s*#[^\n]*\n)*\s*- cron: '17 5 \* \* 1'/);
+    expect(workflow).toMatch(/schedule:\s*\n(?:\s*#[^\n]*\n)*\s*- cron: '23 2 \* \* 1,4'/);
     expect(workflow).toContain('  workflow_dispatch:');
     for (const key of ['actionlint', 'shellcheck', 'hadolint']) {
       const job = workflow.split(`\n  ${key}:`)[1].split(/\n {2}[a-z]/)[0];

@@ -48,9 +48,15 @@ name: Release image (GHCR + cosign)
 #
 # Actions are SHA-pinned (SD-6.1 / F-16); checkouts don't persist credentials.
 
+# Приватный репозиторий с лимитом минут (2026-11-26): слияние авто-мержем идёт токеном
+# Actions и push-событий не порождает, а сборка на каждое слияние съела бы лимит. Поэтому
+# образ собирается раз в сутки (и вручную — «Run workflow»); автодеплой прода подхватит его
+# в своё окно.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '41 0 * * *'
   workflow_dispatch:
 
 concurrency:
