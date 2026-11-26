@@ -67,7 +67,7 @@ try {
     const active = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
     const chips = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll('#speedbar .spd-mult-pc .spdmini')].map((c) => (c.classList.contains('on') ? 1 : 0)).join(''),
+        [...document.querySelectorAll('#speedbar .spd-mult .spdmini')].map((c) => (c.classList.contains('on') ? 1 : 0)).join(''),
       );
     /** Убрать открытое и вернуть фокус карте — как игрок, щелчком по карте. Щелчок по площади
      *  провинции выбирает её мир, и лист мира под мышью съел бы протяжку: его тоже закрыть. */
@@ -128,7 +128,7 @@ try {
       ['T', 'B', 'L', 'M', 'F1'],
     );
     assert.match(await page.locator('#spd-pause').getAttribute('title'), / \((Space|Пробел)\)$/, 'подсказка «‖»');
-    const chipTitles = await page.evaluate(() => [...document.querySelectorAll('#speedbar .spd-mult-pc .spdmini')].map((c) => c.title));
+    const chipTitles = await page.evaluate(() => [...document.querySelectorAll('#speedbar .spd-mult .spdmini')].map((c) => c.title));
     chipTitles.forEach((title, i) => assert.match(title, new RegExp(` \\(${i + 1}\\)$`), `подсказка «${title}»`));
 
     // 3. Окна: T, B, L, M, F1 — те же окна, что у кнопок рельсы. Первая клавиша гасит памятку.

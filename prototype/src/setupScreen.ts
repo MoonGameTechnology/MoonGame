@@ -132,7 +132,8 @@ let setupFaction = 'azure'; // H3: the house the HUMAN plays; AI seats take the 
 // normal play pace; the launch maps it onto the speedbar (applyTimeSpeed). ×100 is a
 // single-player-only sandbox pace — in net mode the server owns the clock, so this list
 // (and the in-match pace chips) only ever affect the local sim (see `frame()`'s `!NET` guard).
-const SETUP_SPEEDS = [1, 2, 5, 10, 50, 100];
+/** Тот же ряд, что в полосе скорости партии (`build.mjs`): ×3600 — час в секунду для проверок. */
+const SETUP_SPEEDS = [1, 10, 100, 3600];
 export let setupSpeed = 10;
 
 // Pick your homeworld on a mini-map and choose how many AI rivals join, then

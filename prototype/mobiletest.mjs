@@ -350,7 +350,7 @@ try {
   await p.locator('[data-mobile="close"]').tap();
   await pause();
   await pressSpeed(p, '#spd-fast', { tap: true });
-  await pressSpeed(p, '.spd-mult-legacy [data-mult="100"]', { tap: true });
+  await pressSpeed(p, '.spd-mult [data-mult="100"]', { tap: true });
   await p.waitForFunction(
     (id) => (window.__mobileTest.state().fleets[id].landing ?? []).length > 0,
     trooper.id,

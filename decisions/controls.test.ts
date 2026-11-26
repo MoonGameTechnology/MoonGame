@@ -78,8 +78,8 @@ const PROOF: Record<string, () => void> = {
   },
   'key-speed': () => {
     key('key-speed', 'speed', ['Digit1', 'Digit2', 'Digit3', 'Digit4']);
-    expect(hotkeys).toContain("'#speedbar .spd-mult-pc .spdmini'");
-    expect(build).toMatch(/<span class="spd-mult-pc">(<button class="spdmini" data-mult="\d+"[^>]*>[^<]+<\/button>){4}<\/span>/);
+    expect(hotkeys).toContain("'#speedbar .spd-mult .spdmini'");
+    expect(build).toMatch(/<span class="spd-mult">(<button class="spdmini" data-mult="\d+"[^>]*>[^<]+<\/button>){4}<\/span>/);
   },
   'key-next-fleet': () => {
     key('key-next-fleet', 'next-fleet', ['Tab']);

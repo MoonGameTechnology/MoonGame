@@ -112,8 +112,8 @@ describe('rule 6 in the markup', () => {
   const css = gameCss();
   const hidden = /\.spd\.spd-run ([^{]+)\{display:none;\}/.exec(css)?.[1] ?? '';
 
-  it('hides the pace multipliers of both sets, but keeps the pause — it lives here now', () => {
-    for (const part of ['.spd-mult-legacy', '.spd-mult-pc', '.spddiv']) expect(hidden).toContain(part);
+  it('hides the pace multipliers, but keeps the pause — it lives here now', () => {
+    for (const part of ['.spd-mult', '.spddiv']) expect(hidden).toContain(part);
     expect(hidden).not.toContain('#spd-pause');
   });
 
@@ -161,8 +161,14 @@ describe('одна запись скорости (UIX-5.2)', () => {
   ];
 
   it('подпись каждого чипа — «×» и его множитель', () => {
-    expect(chips.length).toBe(14); // полоса: 4 телефона + 4 ПК; настройка матча: 6
+    expect(chips.length).toBe(8); // полоса партии: 4; настройка матча: те же 4
     for (const [, mult, label] of chips) expect(label).toBe(`×${mult}`);
+  });
+
+  it('один ряд везде: полоса партии на ПК и телефоне и настройка матча — ×1 ×10 ×100 ×3600', () => {
+    const mults = chips.map(([, mult]) => Number(mult));
+    expect(mults.slice(0, 4)).toEqual([1, 10, 100, 3600]);
+    expect(mults.slice(4)).toEqual([1, 10, 100, 3600]);
   });
 });
 

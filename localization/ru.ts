@@ -5535,11 +5535,11 @@ export const ru: Record<string, string> = {
 
   // --- speed — Панель времени: подсказки множителей, перезапуска и выхода.
   'speed.exit': 'Выход в меню',
-  'speed.mult.half-hour': 'полчаса в секунду',
   'speed.mult.hour': 'час в секунду',
+  'speed.mult.ten': '10 секунд в секунду',
+  'speed.mult.hundred': '100 секунд в секунду',
   'speed.mult.lesson': 'урок: 5 минут в секунду',
   'speed.mult.real': 'реальное время',
-  'speed.mult.two-hours': 'два часа в секунду',
   'speed.restart': 'Перезапуск — к выбору ботов',
   'speed.toggle': 'Скорость времени',
 

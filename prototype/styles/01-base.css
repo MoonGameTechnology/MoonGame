@@ -454,12 +454,11 @@ body.sheet-open #speedbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .spd .sep{width:1px;height:18px;background:var(--line-hi);margin:0 4px;flex:0 0 auto;}
 /* забег Sector Zero (matchExits.ts, правило 6): только пауза и его темп — ‖ ▶ ▶▶, на ПК и
    на телефоне (в дев-забеге ещё ▶▶▶). Множители сбили бы темп забега. */
-.spd.spd-run .spddiv,.spd.spd-run .spd-mult-legacy,.spd.spd-run .spd-mult-pc{display:none;}
+.spd.spd-run .spddiv,.spd.spd-run .spd-mult{display:none;}
 .spd.spd-run #spd-fast{display:inline-block;}
-/* speed-multiplier sets: mobile keeps the legacy chips, PC swaps in 1/30/60/120. The
-   wrappers are display:contents so their buttons flow in the speedbar flex row. */
-.spd .spd-mult-legacy{display:contents;}
-.spd .spd-mult-pc{display:none;}
+/* один ряд множителей на ПК и телефоне (×1 ×10 ×100 ×3600): обёртка display:contents,
+   и кнопки встают в ряд полосы скорости. */
+.spd .spd-mult{display:contents;}
 #cmdbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:26;display:none;align-items:center;
   gap:6px;padding:6px 8px;background:rgba(3,12,16,.88);border:1px solid var(--line-hi);border-radius:3px;
   box-shadow:0 0 22px rgba(40,200,210,.14);}

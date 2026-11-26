@@ -5529,11 +5529,11 @@ export const en: Record<string, string> = {
 
   // --- speed — Панель времени: подсказки множителей, перезапуска и выхода.
   'speed.exit': 'Exit to menu',
-  'speed.mult.half-hour': 'half an hour per second',
   'speed.mult.hour': 'an hour per second',
+  'speed.mult.ten': '10 seconds per second',
+  'speed.mult.hundred': '100 seconds per second',
   'speed.mult.lesson': 'lesson: 5 minutes per second',
   'speed.mult.real': 'real time',
-  'speed.mult.two-hours': 'two hours per second',
   'speed.restart': 'Restart — back to bot selection',
   'speed.toggle': 'Time speed',
 

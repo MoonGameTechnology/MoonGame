@@ -73,7 +73,7 @@ const shown = (el: HTMLElement | null | undefined): el is HTMLElement => !!el &&
 const capFor = (action: HotkeyAction): string =>
   capOf(HOTKEYS.find((k) => k.action === action)!.codes[0]!, t('key.space'));
 const speedChips = (): HTMLElement[] =>
-  [...document.querySelectorAll<HTMLElement>('#speedbar .spd-mult-pc .spdmini')].slice(0, SPEED_SLOTS);
+  [...document.querySelectorAll<HTMLElement>('#speedbar .spd-mult .spdmini')].slice(0, SPEED_SLOTS);
 
 export function initPcHotkeys(host: PcHotkeysHost) {
   // --- подсказки кнопок (правило 2) ---------------------------------------------------------
