@@ -221,7 +221,7 @@ describe('MetaEconomy settlement', () => {
     expect(observer).toHaveBeenCalledTimes(1);
     expect(observer.mock.calls[0]).toHaveLength(1);
     if (first.ok) expect(first.receipt.dropOdds).toMatchObject({ chance: 0.6, pity: 0 });
-    expect(await f.market.balance('alice')).toBe(20);
+    expect(await f.market.balance('alice')).toBe(70); // + ⌖ of the season track's even levels
   });
   it('includes stages in the final finite budget and durably returns the same receipt', async () => {
     const f = setup();
@@ -247,7 +247,7 @@ describe('MetaEconomy settlement', () => {
       technology_archives: 1,
     });
     expect(before.operations.match_1?.seasonXp).toBe(260);
-    expect(await f.market.balance('alice')).toBe(20);
+    expect(await f.market.balance('alice')).toBe(70); // + ⌖ of the season track's even levels
     expect(
       before.materials
         .filter((lot) => lot.source === 'match')
@@ -278,10 +278,10 @@ describe('MetaEconomy settlement', () => {
     await f.service.settle(f.final());
     expect(await f.arsenal.listOf('alice')).toHaveLength(0);
     for (let i = 2; i <= 6; i++) await f.service.settle(f.final(`match_${i}`));
-    expect(await f.market.balance('alice')).toBe(100);
+    expect(await f.market.balance('alice')).toBe(300); // + ⌖ of the season track's even levels
     f.setTime(f.final().occurredAt + DAY);
     await f.service.settle(f.final('match_7'));
-    expect(await f.market.balance('alice')).toBe(120);
+    expect(await f.market.balance('alice')).toBe(320); // + ⌖ of the season track's even levels
   });
 
   it('rejects forged shape and ineligible participation without reserving a receipt', async () => {
@@ -335,8 +335,8 @@ describe('MetaEconomy manufacturing', () => {
     expect(listed.ok).toBe(true);
     if (!listed.ok) return;
     expect((await f.market.buy('bob', listed.listing.id, 'purchase')).ok).toBe(true);
-    expect(await f.market.balance('alice')).toBe(49);
-    expect(await f.market.balance('bob')).toBe(30);
+    expect(await f.market.balance('alice')).toBe(99); // + ⌖ of the season track's even levels
+    expect(await f.market.balance('bob')).toBe(80); // + ⌖ of the season track's even levels
     expect(arsenalSnapshotOf(await f.arsenal.listOf('bob')).modules).toContain('shield_booster');
     expect(await f.arsenal.listOf('alice')).toEqual([]);
   });
@@ -503,6 +503,62 @@ describe('MetaEconomy season', () => {
         defId: 'targeting_array',
       }),
     ).toEqual({ ok: false, code: 'E_SEASON_CHOICE' });
+  });
+});
+
+describe('MetaEconomy season track (2026-11-26)', () => {
+  it('pays the season medal III and II on the free track, I only at 50 with the pass, once', async () => {
+    const f = setup();
+    const season = f.catalog.seasons[0]!;
+    const maxXp = (season.levels - 1) * season.xpPerLevel;
+    await f.service.selectPass('alice', { requestId: 'select', seasonId: season.id });
+    await f.store.transaction(['alice'], async (tx) => {
+      tx.account('alice').season[season.id]!.xp = maxXp - 10;
+    });
+    await f.service.settle(f.final());
+    let account = await f.store.read('alice');
+    const grades = f.catalog.medals.grades;
+    expect(account.counters[`medal:season_${season.id}:3`]).toBe(1);
+    expect(account.counters[`medal:season_${season.id}:2`]).toBe(1);
+    expect(account.counters[`medal:season_${season.id}:1`]).toBeUndefined();
+    expect(account.sovereigns).toBe(grades[3].sovereigns + grades[2].sovereigns);
+    expect(account.cosmetics).toEqual(
+      expect.arrayContaining([`medal:${season.id}:3`, `medal:${season.id}:2`]),
+    );
+    // The pass bought at the end opens the whole premium track at once, the medal I with it.
+    await f.store.transaction(['alice'], async (tx) => {
+      tx.account('alice').sovereigns = 1000;
+    });
+    expect((await f.service.buyOffer('alice', { requestId: 'pass', offerId: 'season_frontier_fleet' })).ok).toBe(true);
+    account = await f.store.read('alice');
+    expect(account.counters[`medal:season_${season.id}:1`]).toBe(1);
+    expect(account.cosmetics).toContain(`medal:${season.id}:1`);
+    expect(account.cosmetics).toContain('frontier_portrait_frame');
+    expect(account.sovereigns).toBe(1000 - 690 + grades[1].sovereigns);
+  });
+
+  it('turns XP past the last level into supply crates instead of losing it', async () => {
+    const f = setup();
+    const season = f.catalog.seasons[0]!;
+    const maxXp = (season.levels - 1) * season.xpPerLevel;
+    await f.service.selectPass('alice', { requestId: 'select', seasonId: season.id });
+    await f.store.transaction(['alice'], async (tx) => {
+      const progress = tx.account('alice').season[season.id]!;
+      progress.xp = maxXp;
+      progress.overflowXp = season.overflow!.xp - 1;
+    });
+    const before = (await f.store.read('alice')).materials;
+    const settled = await f.service.settle(f.final());
+    expect(settled.ok).toBe(true);
+    const progress = (await f.store.read('alice')).season[season.id]!;
+    expect(progress.xp).toBe(maxXp);
+    expect(progress.overflowXp).toBeGreaterThan(season.overflow!.xp);
+    expect(progress.claimed).toContain('overflow:1');
+    expect(progress.claimed).not.toContain('overflow:0');
+    const view = (await f.service.readModel('alice')).seasons[0]!;
+    expect(view.overflow).toMatchObject({ xp: season.overflow!.xp, crates: Math.floor(progress.overflowXp! / season.overflow!.xp) });
+    expect(view.milestones[0]!.freeReward).toEqual(season.milestones[0]!.free);
+    expect((await f.store.read('alice')).materials).not.toEqual(before);
   });
 });
 
