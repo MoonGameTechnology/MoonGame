@@ -1641,7 +1641,6 @@
 | YAG-1.1d | ✅ | proto | `docs/yandex-games-roadmap.md` | В архиве — тексты одного языка 2026-09-24 |
 | YAG-1.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | YandexGamesAdapter: инициализация и жизненный цикл 2026-09-22 |
 | YAG-1.2a | ✅ | proto | `docs/yandex-games-roadmap.md` | Разметка геймплея на забеге 2026-09-22 |
-| YAG-1.3 | ✅ | proto | `docs/yandex-games-roadmap.md` | Язык от площадки |
 | YAG-1.4 | 🔶 | proto | `docs/yandex-games-roadmap.md` | Гость и повышение до аккаунта площадки 2026-09-23 |
 | YAG-2.1 | ✅ | proto | `docs/yandex-games-roadmap.md` | PortableMetaSave: компактный дескриптор забега 2026-09-23 |
 | YAG-2.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | PlatformSave в адаптере Яндекса 2026-09-24 |
