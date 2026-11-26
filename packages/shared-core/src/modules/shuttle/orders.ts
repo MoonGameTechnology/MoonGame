@@ -1,6 +1,6 @@
 /** Челноки: приказы игрока (`shuttle.*`). Разрезан из `../shuttle.ts` (SLIM). */
 import type { ModuleSetupApi } from '../../kernel/module';
-import type { Fleet, Planet, Squadron } from '../../state/gameState';
+import type { Squadron } from '../../state/gameState';
 import type { HandlerContext } from '../../kernel/module';
 import {
   aimPosition,
@@ -34,15 +34,12 @@ import {
   scheduleFlight,
 } from './kit';
 import {
-  fleetHoldFree,
-  shuttleBayAt,
   squadronFerryRange,
   squadronReach,
-  squadronSize,
   stacksSize,
 } from '../../state/shuttle';
 import { ownFleet } from '../../util/combat';
-import { requireOwnedStationaryFleet } from '../../util/fleet';
+import { startAircraftLoading } from './transfer';
 import { serviceSitesForFleet } from '../../state/fortress';
 
 /** Вылеты: удар, патруль, «Домой», новая цель в воздухе, «Держать патруль». */
@@ -290,6 +287,15 @@ export function registerSquadronOrders(api: ModuleSetupApi): void {
     const dest = relocateDest(h, action.playerId, p);
     // На свою же базу — не перелёт, а пустой расход вылета.
     if (dest.kind === base.ref.kind && dest.id === base.ref.id) return h.reject('E_BAD_PAYLOAD');
+    // Rebasing between a docked ship and its port is the same boarding operation.
+    if (base.ref.kind === 'planet' && dest.kind === 'fleet') {
+      const fleet = h.state.fleets[dest.id]!;
+      const port = serviceSitesForFleet(h.state, fleet).find((site) => site.id === base.ref.id);
+      if (port) {
+        startAircraftLoading(h, fleet, port, squad);
+        return;
+      }
+    }
     const spot = landingSpot(h, action.playerId, dest);
     if (!spot || spot.room < stacksSize(squad.units, h.ctx.data)) return h.reject('E_NO_CAPACITY');
 
@@ -343,90 +349,4 @@ export function registerSquadronOrders(api: ModuleSetupApi): void {
   });
 
   api.onAction('shuttle.merge', mergeSquadrons);
-
-  /**
-   * `shuttle.load` / `shuttle.unload { fleetId, squadronId }` — перегрузка ЭСКАДРЫ
-   * между космопортом мира и СТОЯЩИМ ТАМ ЖЕ носителем (SHU-2.1; с SHU-4.2 ездит
-   * соединение целиком, а не россыпь машин). Ровно тот же шов, что у наземной армии
-   * (`army.load`/`army.unload`): челнок строится в порту, но воевать вдали от своих
-   * миров может только с борта.
-   *
-   * Эскадра переезжает ПОД СВОИМ ИМЕНЕМ: перегрузка — смена базы, а не роспуск
-   * соединения. Груз в трюме едет вместе с ней — он стоит на её бортах.
-   *
-   * Обе стороны — СВОИ. Порт союзника не донор и не гараж: «помощь» иначе означала бы
-   * вывоз чужой обороны, ровно как у `army.load`.
-   */
-  const transfer = (
-    action: { playerId: string; payload: unknown },
-    h: HandlerContext,
-  ): { fleet: Fleet; planet: Planet; squadronId: string } => {
-    const p = action.payload as { fleetId?: string; squadronId?: string; planetId?: string };
-    if (typeof p?.fleetId !== 'string' || typeof p?.squadronId !== 'string') {
-      return h.reject('E_BAD_PAYLOAD');
-    }
-    const fleet = requireOwnedStationaryFleet(h, p.fleetId, action.playerId);
-    const ports = serviceSitesForFleet(h.state, fleet).filter((site) => site.owner === action.playerId);
-    if (!p.planetId && fleet.location && h.state.planets[fleet.location]?.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-    const planet = p.planetId ? ports.find((site) => site.id === p.planetId)
-      : ports.find((site) => site.id === fleet.location) ?? ports.find((site) => shuttleBayAt(site, h.ctx.data) > 0);
-    if (!planet) return h.reject('E_NO_PLANET');
-    if (planet.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-    return { fleet, planet, squadronId: p.squadronId };
-  };
-
-  /** Переезд эскадры между двумя ангарами одного узла. Форма ангара одна, поэтому и
-   *  правило одно: своя копия на каждую сторону разъехалась бы. */
-  const moveSquadron = (
-    h: HandlerContext,
-    from: { hangar?: Squadron[] },
-    to: { hangar?: Squadron[] },
-    squadronId: string,
-    freeSpace: number,
-  ): Squadron => {
-    const squad = (from.hangar ?? []).find((q) => q.id === squadronId);
-    if (!squad) return h.reject('E_NO_SQUADRON');
-    if (stacksSize(squad.units, h.ctx.data) > freeSpace) return h.reject('E_NO_CAPACITY');
-    from.hangar = (from.hangar ?? []).filter((q) => q.id !== squadronId);
-    // «Держать патруль» (SHU-6.6) держится над СВОЕЙ базой: на новой базе точки нет.
-    delete squad.hold;
-    to.hangar = [...(to.hangar ?? []), squad];
-    return squad;
-  };
-
-  api.onAction('shuttle.load', (action, h: HandlerContext) => {
-    const { fleet, planet, squadronId } = transfer(action, h);
-    const squad = moveSquadron(
-      h,
-      planet,
-      fleet,
-      squadronId,
-      fleetHoldFree(h.state, fleet, h.ctx.data),
-    );
-    h.emit('shuttle.loaded', {
-      fleetId: fleet.id,
-      planetId: planet.id,
-      squadronId: squad.id,
-      count: squadronSize(squad),
-      owner: action.playerId,
-    });
-  });
-
-  api.onAction('shuttle.unload', (action, h: HandlerContext) => {
-    const { fleet, planet, squadronId } = transfer(action, h);
-    const squad = moveSquadron(
-      h,
-      fleet,
-      planet,
-      squadronId,
-      shuttleBayAt(planet, h.ctx.data) > 0 ? Infinity : 0,
-    );
-    h.emit('shuttle.unloaded', {
-      fleetId: fleet.id,
-      planetId: planet.id,
-      squadronId: squad.id,
-      count: squadronSize(squad),
-      owner: action.playerId,
-    });
-  });
 }

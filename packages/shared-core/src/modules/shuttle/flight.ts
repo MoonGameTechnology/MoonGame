@@ -37,6 +37,7 @@ import {
   squadronRefueling,
   squadronSize,
   stacksSize,
+  aircraftLoadingPlaces,
   strikesReserved,
   trimCargo,
 } from '../../state/shuttle';
@@ -353,7 +354,8 @@ export function landingSpot(
   const bay =
     ref.kind === 'fleet' ? base.bay - strikesReserved(h.state, ref.id, h.ctx.data, except) : base.bay;
   if (bay <= 0) return null;
-  return { base, bay, room: bay - hangarSize({ hangar: base.hangar }, h.ctx.data) };
+  const boarding = ref.kind === 'fleet' ? aircraftLoadingPlaces(h.state.fleets[ref.id]!) : 0;
+  return { base, bay, room: bay - hangarSize({ hangar: base.hangar }, h.ctx.data) - boarding };
 }
 
 /**

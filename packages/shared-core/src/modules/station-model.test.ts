@@ -394,8 +394,10 @@ describe('separate fortress model', () => {
       const index = indexServiceSites(state);
       expect(serviceSitesForFleet(state, state.fleets.cv!, undefined, index).map((p) => p.id)).toContain(pid);
       state = ok(carrierKernel.applyAction(state, action('shuttle.load', { fleetId: 'cv', squadronId: 'sq:port', planetId: pid }), ctx(6 * H))).state;
+      expect(state.fleets.cv?.aircraftLoading?.[0]?.from).toBe(pid);
+      state = ok(carrierKernel.advanceTo(state, ctx(6.5 * H))).state;
       expect(state.fleets.cv?.hangar?.[0]?.id).toBe('sq:port');
-      state = ok(carrierKernel.applyAction(state, action('shuttle.unload', { fleetId: 'cv', squadronId: 'sq:port', planetId: pid }), ctx(6 * H))).state;
+      state = ok(carrierKernel.applyAction(state, action('shuttle.unload', { fleetId: 'cv', squadronId: 'sq:port', planetId: pid }), ctx(6.5 * H))).state;
       expect(state.planets[pid]?.hangar?.[0]?.id).toBe('sq:port');
       state = ok(carrierKernel.advanceTo(state, ctx(7 * H))).state;
       expect(state.fleets.cv?.units[0]?.hp).toBe(60);

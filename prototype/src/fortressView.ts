@@ -18,7 +18,7 @@ export function fortressServicesHtml(state: GameState, site: Planet, me: string,
   hasShipyard: boolean;
 }): string {
   let html = view.hasShipyard ? view.production('ships') : '';
-  const port = planetHangar(site, data);
+  const port = planetHangar(site, data, state);
   if (hasHangar(port)) html += view.hangar(port) + view.production('shuttle');
   const carrier = Object.values(state.fleets).find((fleet) => fleet.owner === me && !fleet.battleId &&
     fleetAtStation(state, fleet, site) && hasHangar(fleetHangar(fleet, data, state)));

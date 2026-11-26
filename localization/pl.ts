@@ -3915,6 +3915,7 @@ export const pl: Record<string, string> = {
   'onb.guide.aviation.bomber': 'Zamów myśliwiec szturmowy: atakuje on wrogi garnizon z powietrza.',
   'onb.guide.aviation.wing-wait': 'Myśliwiec jest w budowie. Po ukończeniu trafi do hangaru kosmoportu.',
   'onb.guide.aviation.load': 'Naciśnij „Na pokład”: cel leży poza zasięgiem myśliwca, przetransportuje go okręt bohatera.',
+  'onb.guide.aviation.boarding-wait': 'Poczekaj, aż myśliwiec znajdzie się na pokładzie. Łuk na mapie pokazuje postęp załadunku.',
   'onb.guide.landing.troops': 'Naciśnij „Desant”: wojska zostaną załadowane do ładowni ze świata macierzystego.',
   'onb.guide.landing.troops-max': 'Naciśnij ▲ przy milicji: do ładowni wejdzie maksymalna możliwa liczba jednostek.',
   'onb.guide.landing.troops-ok': 'Naciśnij „Potwierdź”. Załadunek potrwa godzinę gry.',

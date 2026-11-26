@@ -99,6 +99,12 @@ window.__hangarTest = {
   },
   sel: () => ({ squadron: selSquadron, strike: selStrike, choices: mobileChoices.length }),
   strikeOf: (sq) => (s.strikes ?? []).find((st) => st.squadronId === sq)?.id ?? null,
+  finishBoarding: (carrier, squadron) => {
+    const load = s.fleets[carrier]?.aircraftLoading?.find((q) => q.squadronId === squadron);
+    if (!load || load.doneAt <= s.time) return false;
+    apply(advance(s, load.doneAt));
+    return true;
+  },
   where: (sq) => {
     for (const p of Object.values(s.planets)) if ((p.hangar ?? []).some((q) => q.id === sq)) return 'port';
     for (const f of Object.values(s.fleets)) if ((f.hangar ?? []).some((q) => q.id === sq)) return 'hold';
@@ -207,6 +213,9 @@ try {
 
       // На борт носителя и обратно — выбор держится на той же эскадре.
       await press(page.locator(`#side [data-act="sqload"][data-arg="${ids.a}"]`));
+      await frame();
+      assert.equal(await page.evaluate((q) => window.__hangarTest.where(q), ids.a), 'port');
+      assert.equal(await page.evaluate(({ carrier, a }) => window.__hangarTest.finishBoarding(carrier, a), ids), true);
       await frame();
       assert.equal(await page.evaluate((q) => window.__hangarTest.where(q), ids.a), 'hold');
       assert.equal((await sel()).squadron, ids.a, 'выбор пережил погрузку');

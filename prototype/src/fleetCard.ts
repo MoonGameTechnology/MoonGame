@@ -767,7 +767,7 @@ function fleetWingOffer(f: Fleet, hold: HangarView | null): TransferOffer {
   const s = game.world();
   const ME = game.me();
   const at = f.location ? s.planets[f.location] : undefined;
-  return transferOffer(at ? planetHangar(at, data) : null, hold, {
+  return transferOffer(at ? planetHangar(at, data, s) : null, hold, {
     docked: !!at && !f.movement && at.owner === ME,
     mine: f.owner === ME,
   });

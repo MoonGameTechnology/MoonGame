@@ -37,7 +37,7 @@ import { isHostile, ownFleet } from '../util/combat';
 import { fleetForOrder, garrisonUnderAssault, nextFleetSeq } from '../util/fleet';
 import { sumUnitStat, takeFromStacks, loadoutKey } from '../util/stacks';
 import { emplacedFleet, fuseFleets, inheritFleetClocks } from '../util/fleetMerge';
-import { hangarSize, strikesReserved } from '../state/shuttle';
+import { hangarSize, strikesReserved, aircraftLoadingPlaces } from '../state/shuttle';
 import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { isVisibleTo } from '../state/visibility';
 import type { BattlePullIn } from './combat';
@@ -436,7 +436,7 @@ export const fleetOpsModule: GameModule = {
       // Шаттлы едут в том же трюме (SHU-5.1) и остаются с флотом, который сохраняет
       // имя, — вместе с местами эскадр, ушедших в вылет: садиться они будут сюда же.
       const keptShuttles =
-        hangarSize(fleet, h.ctx.data) + strikesReserved(h.state, fleet.id, h.ctx.data);
+        hangarSize(fleet, h.ctx.data) + strikesReserved(h.state, fleet.id, h.ctx.data) + aircraftLoadingPlaces(fleet);
       if (cargoOf(keptLandingPreview) + keptShuttles > capacityOf(keptShipsPreview)) {
         return h.reject('E_NO_CAPACITY');
       }

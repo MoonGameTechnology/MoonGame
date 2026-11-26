@@ -3907,6 +3907,7 @@ export const es: Record<string, string> = {
   'onb.guide.aviation.bomber': 'Encarga un caza de asalto: golpea a la guarnición desde el aire.',
   'onb.guide.aviation.wing-wait': 'El caza de asalto se está fabricando. Al completarse pasará al hangar del espaciopuerto.',
   'onb.guide.aviation.load': 'Pulsa «A bordo»: el objetivo queda fuera de su alcance, lo transportará el héroe.',
+  'onb.guide.aviation.boarding-wait': 'Espera a que el caza suba a bordo. El arco del mapa muestra el progreso del embarque.',
   'onb.guide.landing.troops': 'Pulsa «Desembarco»: las tropas suben a la bodega desde el mundo natal.',
   'onb.guide.landing.troops-max': 'Pulsa ▲ junto a la milicia: subirán a la bodega tantos como quepan.',
   'onb.guide.landing.troops-ok': 'Pulsa «Confirmar». El embarque tomará una hora.',

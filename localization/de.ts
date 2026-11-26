@@ -3894,6 +3894,7 @@ export const de: Record<string, string> = {
   'onb.guide.aviation.bomber': 'Bestellen Sie einen Angriffs-Striker: Er bombardiert Garnisonen aus der Luft.',
   'onb.guide.aviation.wing-wait': 'Der Striker wird gebaut. Nach Fertigstellung wartet er im Hangar des Raumhafens.',
   'onb.guide.aviation.load': 'Drücken Sie „An Bord“: Der Striker reicht nicht bis zum Ziel, das Schiff des Helden transportiert ihn.',
+  'onb.guide.aviation.boarding-wait': 'Warten Sie, bis der Striker an Bord ist. Der Bogen auf der Karte zeigt den Fortschritt.',
   'onb.guide.landing.troops': 'Drücken Sie „Landungstruppen“: Truppen werden von der Heimatwelt in den Laderaum verlegt.',
   'onb.guide.landing.troops-max': 'Drücken Sie ▲ bei der Miliz: Es steigen so viele ein, wie hineinpassen.',
   'onb.guide.landing.troops-ok': 'Drücken Sie „Bestätigen“. Das Beladen dauert eine Stunde.',

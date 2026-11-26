@@ -58,6 +58,8 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
   // Шаттлы в трюме едут вместе с кораблями (SHU-5.1): без этой строки эскадры
   // сплавленного флота исчезали бы молча вместе с его записью.
   if (from.hangar?.length) into.hangar = [...(into.hangar ?? []), ...from.hangar];
+  if (from.aircraftLoading?.length)
+    (into.aircraftLoading ??= []).push(...from.aircraftLoading);
   // Heroes are bound by fleetId: the hero UNIT rides into the merged fleet, so
   // the hero ENTITY must follow — a stale fleetId would orphan it (and
   // hero.spawn could then mint a duplicate free flagship).

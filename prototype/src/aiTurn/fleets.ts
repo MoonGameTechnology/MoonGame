@@ -234,7 +234,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   if (f.owner !== ai || f.location == null || f.movement || f.battleId) return;
   // Высадка штурмом и выгрузка идут по таймеру (решение владельца 2026-09-26): флот стоит,
   // пока десант не сошёл, — любой приказ ему был бы отказом, а курс отменил бы выгрузку.
-  if (f.assaultLanding || (f.unloading ?? []).length > 0) return;
+  if (f.assaultLanding || f.aircraftLoading?.length || (f.unloading ?? []).length > 0) return;
   if (skipMove.has(f.id)) return;
   // ═══ СИЛЬНЫЙ БОТ (AI-BAL-3): десант и штурм ═══
   // Игровой бот не делает НИ ТОГО, НИ ДРУГОГО, и вот почему вторая фаза захвата

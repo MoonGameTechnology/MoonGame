@@ -184,11 +184,25 @@ export function fleetShuttleBay(fleet: Fleet, data: GameData): number {
   );
 }
 
+/** A ground lift and an aircraft boarding order both use the match clock. */
+export const LOAD_HOURS = 1;
+export const AIRCRAFT_LOAD_HOURS = LOAD_HOURS / 2;
+
+export function aircraftLoadingPlaces(fleet: Fleet): number {
+  return fleet.aircraftLoading?.reduce((total, claim) => total + claim.volume, 0) ?? 0;
+}
+
+export function aircraftLoadingCarrier(state: GameState, portId: string, squadronId: string): Fleet | undefined {
+  return Object.values(state.fleets).find((fleet) =>
+    fleet.aircraftLoading?.some((c) => c.from === portId && c.squadronId === squadronId),
+  );
+}
+
 /** Свободные места трюма флота прямо сейчас: всё, что не занято наземкой, заявками на
  *  погрузку, эскадрами в ангаре и эскадрами в полёте (SHU-5.1). Этим числом меряют и
  *  погрузку десанта, и погрузку шаттлов — одно число на один трюм. */
 export function fleetHoldFree(state: GameState, fleet: Fleet, data: GameData): number {
-  return fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - strikesReserved(state, fleet.id, data);
+  return fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - strikesReserved(state, fleet.id, data) - aircraftLoadingPlaces(fleet);
 }
 
 /** Все МАШИНЫ базы одним списком — ангар без деления на эскадры (SHU-4.2).
@@ -322,9 +336,10 @@ export function basedMachine(
   modules?: readonly string[],
   stars?: Record<string, number>,
   rarity?: Record<string, string>,
+  available: (id: string) => boolean = () => true,
 ): Squadron[] {
   const out = hangar.map((q) => ({ ...q, units: q.units.map((st) => ({ ...st })) }));
-  const home = out.find((q) => q.units.some((st) => st.unit === unit));
+  const home = out.find((q) => q.units.some((st) => st.unit === unit) && available(q.id));
   if (home) {
     addUnits(home.units, unit, count, modules, stars, rarity);
     return out;
@@ -346,6 +361,7 @@ export function basedLander(
   count: number,
   troop: string,
   freshId: string,
+  available: (id: string) => boolean = () => true,
 ): Squadron[] {
   const out = hangar.map((q) => ({
     ...q,
@@ -357,7 +373,8 @@ export function basedLander(
       q.units.length > 0 &&
       q.units.every((st) => st.unit === unit) &&
       (q.cargo ?? []).length > 0 &&
-      (q.cargo ?? []).every((c) => c.unit === troop),
+      (q.cargo ?? []).every((c) => c.unit === troop) &&
+      available(q.id),
   );
   if (home) {
     addUnits(home.units, unit, count);

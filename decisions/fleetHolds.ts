@@ -4,6 +4,7 @@
  * moves it aboard; animation progress never changes custody or free space. Unloading is
  * the mirror: the troops going ashore stay in `used` until the snapshot moves them out. */
 import {
+  aircraftLoadingPlaces,
   fleetHoldFree,
   fleetShuttleBay,
   hangarSize,
@@ -89,7 +90,7 @@ function hold(
 export function fleetAloftPlaces(state: GameState, fleet: Fleet, data: GameData): number {
   return Math.max(
     0,
-    fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - fleetHoldFree(state, fleet, data),
+    fleetShuttleBay(fleet, data) - hangarSize(fleet, data) - fleetHoldFree(state, fleet, data) - aircraftLoadingPlaces(fleet),
   );
 }
 
@@ -97,7 +98,7 @@ export function fleetAloftPlaces(state: GameState, fleet: Fleet, data: GameData)
  * plus those out on a sortie. A split leaves them all with the fleet that keeps its name,
  * which is what the core checks the kept half against. */
 export function fleetMachinePlaces(state: GameState, fleet: Fleet, data: GameData): number {
-  return hangarSize(fleet, data) + fleetAloftPlaces(state, fleet, data);
+  return hangarSize(fleet, data) + fleetAloftPlaces(state, fleet, data) + aircraftLoadingPlaces(fleet);
 }
 
 /** A timed lift as the fleet stores it (`loading` and `unloading` claims). */
@@ -122,20 +123,22 @@ export function fleetHolds(fleet: Fleet, data: GameData, aloft = 0): FleetHold[]
   const unloading = windows(fleet.unloading);
   const leaving = unloading.reduce((n, w) => n + w.volume, 0);
   const machines = hangarSize(fleet, data) + aloft;
+  const boarding = aircraftLoadingPlaces(fleet);
   const meters: FleetHold[] = [];
   if (capacity > 0 || used > 0 || reserved > 0)
     meters.push(
       hold(
         'troops',
         used,
-        Math.max(0, capacity - machines),
+        Math.max(0, capacity - machines - boarding),
         reserved,
         loading,
         leaving,
         unloading,
       ),
     );
-  if (machines > 0) meters.push(hold('hangar', machines, fleetShuttleBay(fleet, data)));
+  if (machines > 0 || boarding > 0)
+    meters.push(hold('hangar', machines, fleetShuttleBay(fleet, data), boarding, fleet.aircraftLoading));
   return meters;
 }
 
