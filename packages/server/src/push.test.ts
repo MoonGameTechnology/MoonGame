@@ -2,11 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Recap } from '@void/shared-core';
 
 const sendNotification = vi.fn();
+// web-push 4 is an ES module with named exports only (no default export).
 vi.mock('web-push', () => ({
-  default: {
-    setVapidDetails: vi.fn(),
-    sendNotification: (...args: unknown[]) => sendNotification(...args),
-  },
+  setVapidDetails: vi.fn(),
+  sendNotification: (...args: unknown[]) => sendNotification(...args),
 }));
 
 const { digestPushPayload, sendPush, vapidFromEnv } = await import('./push');
