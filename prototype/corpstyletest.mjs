@@ -5,8 +5,8 @@
  * database created next to the given local `*_test` one (CORP_STYLE_TEST_DATABASE_URL) and
  * dropped after. Sovereigns are sold only through a payment provider the host does not have,
  * so the head's balance is written straight into the store; everything after that is the
- * host's own doing. In the browser — a desktop and two phones — the head buys Imperial
- * Gothic in the shop's styles tab, applies it, sees the base redrawn, goes from the
+ * host's own doing. In the browser — a desktop and two phones — the head buys a different
+ * architectural style in each viewport, applies it, sees the base redrawn, goes from the
  * corporation's style sheet to the shop for High-tech and applies the standard style back.
  * Over HTTP a member can neither buy nor apply, and the style stays with the corporation
  * when the head hands over. */
@@ -96,7 +96,7 @@ async function account(name) {
 }
 
 /** The base's pictures on the panorama, in drawing order: the file plus the atlas window
- *  it is cut from, since one atlas holds every style of a building. */
+ *  it is cut from, since several pictures can share an atlas. */
 const panorama = (page) =>
   page.$$eval('#hp-corp .cb-lot image', (images) =>
     images.map((image) => `${image.getAttribute('href')}#${image.parentElement?.getAttribute('viewBox') ?? ''}`));
@@ -112,7 +112,11 @@ try {
 
   let firstHead;
   let firstCorp;
-  for (const [locale, width, height] of [['ru', 1280, 900], ['ru', 320, 640], ['en', 390, 844]]) {
+  for (const [locale, width, height, styleId, styleName] of [
+    ['ru', 1280, 900, 'imperial_gothic', 'Имперская готика'],
+    ['ru', 320, 640, 'soviet_retrofuturism', 'Советский футуризм'],
+    ['en', 390, 844, 'imperial', 'Imperial'],
+  ]) {
     const tag = `${locale}-${width}`;
     const head = await account(`Stylist${width}`);
     const { corpId } = await request('/corps', { token: head.token, body: { name: `Style ${tag} ${suffix}` } }, 201);
@@ -161,7 +165,7 @@ try {
       const standard = await panorama(page);
       assert.equal(standard.length, buildingCount);
 
-      // Shop: all five tabs fit, the head buys Imperial Gothic in two taps and applies it.
+      // Shop: all five tabs fit, the head buys the selected style in two taps and applies it.
       await page.click('[data-hub="more"]');
       await page.click('#hub-shop');
       if (phone) {
@@ -188,11 +192,11 @@ try {
       const clipped = await page.$$eval('#hp-shop :is(.sh-tabs,.sh-tab)', (els) =>
         els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
       assert.deepEqual(clipped, [], 'every shop tab and its label fit');
-      await page.click('#hp-shop [data-sh-pick="corp_style_imperial_gothic"]');
+      await page.click(`#hp-shop [data-sh-pick="corp_style_${styleId}"]`);
       const detail = page.locator(phone ? '#shop-sheet .ar-sheet-body' : '#hp-shop .sh-detail');
-      await detail.locator('[data-sh-buy="corp_style_imperial_gothic"]').click();
-      await detail.locator('[data-sh-buy-do="corp_style_imperial_gothic"]').click();
-      await detail.locator('[data-sh-apply="imperial_gothic"]').click();
+      await detail.locator(`[data-sh-buy="corp_style_${styleId}"]`).click();
+      await detail.locator(`[data-sh-buy-do="corp_style_${styleId}"]`).click();
+      await detail.locator(`[data-sh-apply="${styleId}"]`).click();
       await detail.locator('button[disabled]').filter({ hasText: locale === 'ru' ? 'Применён' : 'Applied' }).waitFor();
       await page.screenshot({ path: `.playwright-mcp/corp-style-${tag}-shop.png` });
       const me = await request('/meta-economy/me', { token: head.token });
@@ -205,11 +209,11 @@ try {
       // The base is redrawn in the applied style.
       await corpTab();
       await settings();
-      await appearance.filter({ hasText: locale === 'ru' ? 'Имперская готика' : 'Imperial Gothic' }).waitFor();
+      await appearance.filter({ hasText: styleName }).waitFor();
       await baseTab();
-      const gothic = await panorama(page);
-      assert.equal(gothic.length, buildingCount);
-      assert.ok(gothic.every((href, i) => href !== standard[i]), 'every building is drawn in the new style');
+      const styled = await panorama(page);
+      assert.equal(styled.length, buildingCount);
+      assert.ok(styled.every((href, i) => href !== standard[i]), 'every building is drawn in the new style');
       await page.screenshot({ path: `.playwright-mcp/corp-style-${tag}-base.png` });
 
       // The style sheet sends an unbought style to the shop and applies a bought one.
