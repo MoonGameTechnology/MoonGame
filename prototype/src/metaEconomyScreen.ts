@@ -1,14 +1,34 @@
 /**
- * Main-game supply screen: materials and the season. All grants and affordability decisions
- * belong to Meta. The workshop (craft, goal, salvage) lives in the arsenal next to the module
- * it makes, and purchases in «Магазин» (`shopScreen.ts`), both by the owner's order of
- * 2026-10-20; every screen has its own instance of the shared session client.
+ * «Сезон» хаба (макет владельца 2026-11-26, резолюция в `docs/economy-roadmap.md`): шапка с
+ * уровнем и опытом, дверь в «Флотский пропуск», дорожка из двух рядов с наградой на каждом
+ * уровне, контракты недели и откуда берётся опыт. Экран заменил «Снабжение»: материалы и
+ * карточки живут в Арсенале, мастерская — там же, покупки — в «Магазине».
+ *
+ * Награды выдаёт сервер сам при достижении уровня; экран показывает, что получено и что
+ * впереди, и только выбор чертежа просит у игрока решения. Какой сезон показать и в каком
+ * состоянии ячейка — `decisions/seasonTrack.ts`. Карточка сезона на главном экране хаба
+ * рисуется отсюда же, из того же ответа сервера.
  */
-import type { MetaEconomyView, MetaSeasonView } from '../../packages/protocol/src/metaEconomyView';
+import type {
+  MetaEconomyView,
+  MetaSeasonRewardView,
+  MetaSeasonView,
+} from '../../packages/protocol/src/metaEconomyView';
 import { t, tData } from '../../localization/runtime';
+import {
+  bigLevel,
+  cellState,
+  currentSeason,
+  daysLeft,
+  levelProgress,
+  nextBig,
+  premiumBacklog,
+  rewardKind,
+} from '../../decisions/seasonTrack';
 import { esc, nfmt } from './format';
 import { data } from './gameData';
 import { detach } from './detach';
+import { cardTime } from './arsenalStock';
 import { bindGuestSignIn, guestGateHtml } from './guestGate';
 import {
   createMetaEconomyClient,
@@ -23,86 +43,201 @@ const CONTRACT_KEYS: Record<string, string> = {
   defense: 'supply.contract.defense',
   objectives: 'supply.contract.objectives',
 };
+const MEDAL_GRADE: Record<number, string> = { 1: 'I', 2: 'II', 3: 'III' };
 
-const moduleName = (defId: string): string => tData(data.modules[defId]?.name ?? defId);
+const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const ICON = {
+  materials: svg('<path d="M12 2.5l7 6-7 13-7-13z"/><path d="M5 8.5h14M12 2.5v19"/>'),
+  module: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
+  choice: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  cosmetic: svg('<circle cx="12" cy="9" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>'),
+  medal: svg('<path d="M8 2.5l4 6 4-6"/><circle cx="12" cy="15" r="6"/><path d="M12 12v6M10 15h4"/>'),
+  goal: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+  crown: svg('<path d="M4 9l4 3 4-7 4 7 4-3-2 10H6z"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  bolt: svg('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'),
+};
+
 const button = (attributes: string, label: string, disabled: boolean): string =>
   `<button type="button" ${attributes}${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
 
-function seasonHtml(season: MetaSeasonView, busy: boolean): string {
-  const contracts = season.contracts
-    .filter((c) => c.available)
-    .map(
-      (c) =>
-        `<div class="me-row"><span>${esc(t(CONTRACT_KEYS[c.metric] ?? 'supply.contracts'))}</span><b>${esc(t('supply.contract.progress', { progress: c.progress, target: c.target, xp: c.xp }))}</b></div>`,
-    )
-    .join('');
-  const milestones = season.milestones
+/** The reward's icon and short caption, from its main part (`rewardKind`). */
+function rewardFace(view: MetaEconomyView, grant: MetaSeasonRewardView): { icon: string; amount: string } {
+  const card = (id: string): boolean => view.materials.some((m) => m.id === id && m.card);
+  const r = rewardKind(grant, card);
+  if (r.kind === 'warrants') return { icon: '<b class="ss-war">⌖</b>', amount: nfmt(r.amount ?? 0) };
+  if (r.kind === 'medal') return { icon: ICON.medal, amount: MEDAL_GRADE[r.amount ?? 3] ?? '' };
+  if (r.kind === 'card') {
+    const material = view.materials.find((m) => m.id === r.card);
+    const speed = material?.card?.kind !== 'resources';
+    const face = speed
+      ? `<span class="ss-card">${ICON.bolt}</span>`
+      : '<span class="ss-card res"><span class="ar-dots"><i class="rc-metal"></i><i class="rc-energy"></i><i class="rc-food"></i><i class="rc-credits"></i></span></span>';
+    return { icon: face, amount: material?.card ? cardTime(material.card.hours) : `×${r.amount ?? 1}` };
+  }
+  if (r.kind === 'materials') return { icon: ICON.materials, amount: r.amount ? `×${nfmt(r.amount)}` : '' };
+  if (r.kind === 'choice') return { icon: ICON.choice, amount: `1/${r.amount ?? 1}` };
+  return { icon: ICON[r.kind], amount: '' };
+}
+
+/** One cell of the track: its state decides the frame, the mark in the corner the rest. */
+function cellHtml(
+  view: MetaEconomyView,
+  season: MetaSeasonView,
+  milestone: MetaSeasonView['milestones'][number],
+  track: 'free' | 'premium',
+): string {
+  // A server before 2026-11-26 sends only the label (and the free module or choice).
+  const grant = (track === 'free' ? milestone.freeReward : milestone.premiumReward) ??
+    (track === 'free'
+      ? { labelKey: milestone.free, ...(milestone.module ? { module: milestone.module } : {}), ...(milestone.choices.length ? { choices: milestone.choices } : {}) }
+      : { labelKey: milestone.premium });
+  const state = cellState(season, milestone, track);
+  const face = rewardFace(view, grant);
+  const big = bigLevel(milestone) ? ' big' : '';
+  const mark = state === 'claimed' ? ICON.check : state === 'locked' ? ICON.lock : '';
+  const name = t(grant.labelKey) + (grant.medal ? ` ${MEDAL_GRADE[grant.medal]}` : '');
+  return (
+    `<span class="ss-cell ${track} ${state}${big}" title="${esc(name)}" aria-label="${esc(t('season.cell', { level: milestone.level, name }))}">` +
+    `<span class="ss-ic">${face.icon}</span><span class="ss-amt">${esc(face.amount)}</span>` +
+    (mark ? `<i class="ss-mk">${mark}</i>` : '') +
+    '</span>'
+  );
+}
+
+function trackHtml(view: MetaEconomyView, season: MetaSeasonView): string {
+  const rows = season.milestones
     .map((m) => {
-      const choice = m.choices.length > 0 && !m.freeClaimed;
-      const choose = choice
-        ? `<select class="me-select" data-me-choice="${esc(season.id)}:${m.level}" aria-label="${esc(t(m.free))}"${busy ? ' disabled' : ''}>` +
-          m.choices
-            .map((defId) => `<option value="${esc(defId)}">${esc(moduleName(defId))}</option>`)
-            .join('') +
-          '</select>' +
-          button(
-            `data-me-claim="${esc(season.id)}" data-me-level="${m.level}"`,
-            t('supply.season.claim'),
-            busy || season.level < m.level,
-          )
-        : '';
-      const freeStatus = m.freeClaimed ? t('supply.season.claimed') : t('supply.season.locked');
-      const premiumStatus = m.premiumClaimed
-        ? t('supply.season.claimed')
-        : t('supply.season.locked');
+      const now = m.level === season.level ? ' now' : m.level < season.level ? ' past' : '';
+      const big = bigLevel(m) ? ' big' : '';
       return (
-        `<article class="me-card me-level"><h4>${esc(t('supply.season.level', { level: m.level, max: season.levels }))}</h4>` +
-        `<p class="me-hint">${t('supply.season.free')}</p><b>${esc(t(m.free))}</b>${choose || `<span class="me-hint">${freeStatus}</span>`}` +
-        `<p class="me-hint">${t('supply.season.premium')}</p><b>${esc(t(m.premium))}</b><span class="me-hint">${premiumStatus}</span></article>`
+        `<li class="ss-lv${now}${big}">${cellHtml(view, season, m, 'free')}` +
+        `<b class="ss-n">${m.level}</b>${cellHtml(view, season, m, 'premium')}</li>`
       );
     })
     .join('');
   return (
-    `<section class="me-section"><div class="me-head"><h3>${esc(t(season.nameKey))}</h3>` +
-    button(
-      `data-me-season="${esc(season.id)}"`,
-      season.active ? t('supply.season.active') : t('supply.season.select'),
-      busy || season.active,
-    ) +
-    `</div><div class="me-amounts"><b>${esc(t('supply.season.level', { level: season.level, max: season.levels }))}</b><span>${esc(t('supply.season.xp', { xp: nfmt(season.xp) }))}</span></div>` +
-    (season.archived ? `<p class="me-hint">${t('supply.season.archive')}</p>` : '') +
-    (season.dailyXp && (season.active || !season.archived)
-      ? `<p class="me-hint">${esc(t('supply.season.daily', { xp: nfmt(season.dailyXp) }))}</p>`
-      : '') +
-    `<h4>${t('supply.contracts')}</h4>${contracts}<p class="me-hint">${t('supply.season.auto')}</p>` +
-    `<details><summary>${t('supply.season.rewards')}</summary><div class="me-track">${milestones}</div></details></section>`
+    `<section class="ss-trackbox" aria-label="${esc(t('season.track'))}">` +
+    `<div class="ss-legend"><span>${t('season.free')}</span><span class="ss-legend-p">${ICON.crown}${t('season.pass')}</span></div>` +
+    `<ol class="ss-track">${rows}</ol></section>`
   );
 }
 
-export function metaEconomyHtml(view: MetaEconomyView, busy = false): string {
-  const tile = (m: MetaEconomyView['materials'][number]): string =>
-    `<article class="me-card"><h4>${esc(t(m.nameKey))}</h4><div class="me-amounts"><span>${t('supply.tradable')} <b>${nfmt(m.tradable)}</b></span><span>${t('supply.personal')} <b>${nfmt(m.soulbound)}</b></span></div></article>`;
-  // Карточки ускорения и ресурсов (TEC-5) живут в «Арсенале», своей вкладкой (решение
-  // владельца 2026-11-25): это часть коллекции аккаунта, а не сырьё мастерской.
-  const materials = view.materials.filter((m) => !m.card).map(tile).join('');
+/** The blueprint choice: the only reward that waits for the player's decision. */
+function choiceHtml(season: MetaSeasonView, busy: boolean): string {
+  return season.milestones
+    .filter((m) => m.choices.length > 0 && !m.freeClaimed && season.level >= m.level)
+    .map(
+      (m) =>
+        `<div class="ss-choice"><span>${esc(t('season.choice', { level: m.level }))}</span>` +
+        `<select class="me-select" data-me-choice="${esc(season.id)}:${m.level}" aria-label="${esc(t(m.free))}"${busy ? ' disabled' : ''}>` +
+        m.choices.map((defId) => `<option value="${esc(defId)}">${esc(tData(data.modules[defId]?.name ?? defId))}</option>`).join('') +
+        '</select>' +
+        button(`class="btn-main" data-me-claim="${esc(season.id)}" data-me-level="${m.level}"`, t('supply.season.claim'), busy) +
+        '</div>',
+    )
+    .join('');
+}
+
+function contractsHtml(season: MetaSeasonView): string {
+  const open = season.contracts.filter((c) => c.available);
+  const rows = [...open.filter((c) => !c.completed), ...open.filter((c) => c.completed)]
+    .map((c) => {
+      const pct = Math.round((100 * Math.min(c.progress, c.target)) / c.target);
+      return (
+        `<div class="ss-row${c.completed ? ' done' : ''}"><div class="ss-row-t"><span>${esc(t(CONTRACT_KEYS[c.metric] ?? 'supply.contracts'))}</span>` +
+        `<b>${c.completed ? t('season.done') : `${nfmt(c.progress)} / ${nfmt(c.target)}`}</b></div>` +
+        `<span class="ss-bar"><i style="width:${pct}%"></i></span><span class="ss-xp">+${nfmt(c.xp)}</span></div>`
+      );
+    })
+    .join('');
   return (
-    `<header class="me-head"><div><h2>${t('supply.title')}</h2><p class="me-hint">${t('supply.subtitle')}</p></div>${button('data-me-refresh', t('supply.retry'), busy)}</header>` +
-    `<section class="me-section"><h3>${t('supply.materials')}</h3><div class="me-grid">${materials}</div></section>` +
-    `<section class="me-section"><h3>${t('supply.season')}</h3>${view.seasons.map((s) => seasonHtml(s, busy)).join('')}</section>`
+    `<section class="ss-panel ss-contracts"><h3>${t('season.contracts')}</h3>${rows}` +
+    `<p class="me-hint">${t('season.contracts.hint')}</p></section>`
+  );
+}
+
+function sourcesHtml(season: MetaSeasonView): string {
+  const row = (label: string, value: string): string =>
+    `<div class="ss-src"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+  return (
+    `<section class="ss-panel ss-sources"><h3>${t('season.sources')}</h3>` +
+    (season.dailyXp ? row(t('season.source.day'), `+${nfmt(season.dailyXp)}`) : '') +
+    row(t('season.source.match'), t('season.source.match.value')) +
+    row(t('season.source.contracts'), t('season.source.contracts.value')) +
+    (season.overflow
+      ? row(t('season.source.overflow', { n: nfmt(season.overflow.xp) }), t('season.overflow.got', { n: season.overflow.crates }))
+      : '') +
+    '</section>'
+  );
+}
+
+/** The whole screen for the season `currentSeason` picks. */
+export function metaEconomyHtml(view: MetaEconomyView, busy = false, now = Date.now()): string {
+  const season = currentSeason(view.seasons);
+  if (!season) return `<p class="hub-empty">${t('supply.unavailable')}</p>`;
+  const p = levelProgress(season);
+  const pct = p.need ? Math.round((100 * p.got) / p.need) : 100;
+  const offer = view.store?.find((o) => o.premiumSeason === season.id);
+  const backlog = premiumBacklog(season);
+  const pass = season.premium
+    ? `<span class="ss-pass on">${ICON.crown}${t('season.pass.on')}</span>`
+    : offer
+      ? `<button type="button" class="ss-pass" data-me-pass="${esc(offer.id)}">${ICON.crown}<span><b>${t('season.pass')}</b>` +
+        `<small>${t('season.pass.backlog', { n: backlog })}</small></span><b class="ss-price">${nfmt(offer.price)} ◆</b></button>`
+      : '';
+  const head =
+    `<header class="ss-head"><div class="ss-title"><small>${esc(t('season.days-left', { n: daysLeft(season, now) }))}</small><h2>${esc(t(season.nameKey))}</h2></div>` +
+    `<div class="ss-lvl"><b class="ss-badge">${season.level}</b><div class="ss-lvl-t"><span>${t('supply.season.level', { level: season.level, max: season.levels })}</span>` +
+    `<span>${esc(t(p.crate ? 'season.crate-progress' : 'season.xp', { got: nfmt(p.got), need: nfmt(p.need) }))}</span>` +
+    `<span class="ss-bar"><i style="width:${pct}%"></i></span></div></div>${pass}` +
+    (!season.active && !season.archived ? button(`class="btn-second" data-me-season="${esc(season.id)}"`, t('supply.season.select'), busy) : '') +
+    '</header>';
+  return (
+    head +
+    (season.archived ? `<p class="me-hint">${t('supply.season.archive')}</p>` : '') +
+    choiceHtml(season, busy) +
+    trackHtml(view, season) +
+    `<div class="ss-bottom">${contractsHtml(season)}${sourcesHtml(season)}</div>`
+  );
+}
+
+/** The season card on the hub's home screen: level, what waits, the next big reward. */
+export function seasonCardHtml(view: MetaEconomyView, now = Date.now()): string {
+  const season = currentSeason(view.seasons);
+  if (!season || season.archived) return '';
+  const p = levelProgress(season);
+  const pct = p.need ? Math.round((100 * p.got) / p.need) : 100;
+  const big = nextBig(season);
+  const grant = big?.freeReward;
+  return (
+    `<button type="button" class="ss-home" data-hub-season>` +
+    `<span class="ss-home-top"><b class="ss-badge">${season.level}</b><span><b>${esc(t('season.home', { name: t(season.nameKey) }))}</b>` +
+    `<small>${esc(t('season.days-left', { n: daysLeft(season, now) }))}</small></span></span>` +
+    `<span class="ss-bar"><i style="width:${pct}%"></i></span>` +
+    (big && grant ? `<small>${esc(t('season.home.next', { level: big.level, name: t(grant.labelKey) }))}</small>` : '') +
+    '</button>'
   );
 }
 
 export interface MetaEconomyHost {
   root(): HTMLElement;
+  /** The home screen's slot for the season card; absent — no card. */
+  homeCard?(): HTMLElement | null;
   authorizedBase(): Promise<MetaSession | null>;
   changed(): Promise<void>;
   requestId?(): string;
   /** Можно ли войти отсюда (сервер с аккаунтами) и как. Без них гость видит причину. */
   canSignIn?(): boolean;
   signIn?(): void;
+  /** «Магазин» на товаре пропуска. */
+  openPass?(offerId: string): void;
+  /** The home card was tapped: open this screen. */
+  openSeason?(): void;
 }
 
-/** The supply screen's words for the shared client's state. */
+/** The season screen's words for the shared client's state. */
 function statusLine(status: MetaEconomyStatus): { text: string; error: boolean } {
   switch (status.kind) {
     case 'loading':
@@ -135,8 +270,10 @@ export function initMetaEconomy(host: MetaEconomyHost): { refresh(): Promise<voi
   const paint = (): void => {
     const view = client.view();
     const busy = client.busy();
+    const card = host.homeCard?.();
+    if (card) card.innerHTML = view ? seasonCardHtml(view) : '';
     if (client.status().kind === 'guest') {
-      host.root().innerHTML = guestGateHtml('⚒', t('supply.auth'), host.canSignIn?.() ?? false);
+      host.root().innerHTML = guestGateHtml('⚑', t('supply.auth'), host.canSignIn?.() ?? false);
       return;
     }
     const status = statusLine(client.status());
@@ -147,20 +284,31 @@ export function initMetaEconomy(host: MetaEconomyHost): { refresh(): Promise<voi
       statusHtml +
       (view
         ? metaEconomyHtml(view, busy)
-        : `<div class="hub-empty">${t('supply.title')}<br>${button('data-me-refresh', t('supply.retry'), busy)}</div>`);
+        : `<div class="hub-empty">${t('supply.title')}<br>${button('class="btn-second" data-me-refresh', t('supply.retry'), busy)}</div>`);
+    // The wide track scrolls sideways: open it on the current level, not on level 1.
+    const track = host.root().querySelector?.<HTMLElement>('.ss-track');
+    const now = track?.querySelector?.<HTMLElement>('.ss-lv.now');
+    if (track && now) track.scrollLeft = Math.max(0, now.offsetLeft - track.offsetLeft - track.clientWidth / 2);
   };
   if (host.signIn) bindGuestSignIn(host.root(), host.signIn);
+  host.homeCard?.()?.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest?.('[data-hub-season]')) host.openSeason?.();
+  });
   host.root().addEventListener('click', (event) => {
     const el = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!el || el.disabled || client.busy()) return;
     if (el.hasAttribute('data-me-refresh')) {
-      detach('снабжение: обновление', client.refresh());
+      detach('сезон: обновление', client.refresh());
       return;
     }
     if (!client.view()) return;
+    if (el.dataset.mePass) {
+      host.openPass?.(el.dataset.mePass);
+      return;
+    }
     if (el.dataset.meSeason) {
       detach(
-        'снабжение: дорожка сезона',
+        'сезон: дорожка',
         client.mutate('/meta-economy/season/select', { seasonId: el.dataset.meSeason }),
       );
       return;
@@ -173,7 +321,7 @@ export function initMetaEconomy(host: MetaEconomyHost): { refresh(): Promise<voi
         .querySelector<HTMLSelectElement>(`[data-me-choice="${CSS.escape(seasonId)}:${level}"]`);
       if (select?.value)
         detach(
-          'снабжение: выбор награды',
+          'сезон: выбор награды',
           client.mutate('/meta-economy/season/claim', { seasonId, level, defId: select.value }),
         );
     }

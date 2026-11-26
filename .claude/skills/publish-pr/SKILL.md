@@ -88,7 +88,6 @@ checkpoint**, а не выполнять задачу заново.
 - нет ли уже remote-ветки для этой задачи;
 - нет ли уже открытого PR с тем же head;
 - если PR есть — переиспользуй его, не создавай дубль;
-- если PR уже в merge queue, ветку не обновляй: queued head считается замороженным.
 
 Если remote-ветка ещё не существует и terminal push недоступен — используй раздел 4,
 **но только если GitHub connector/API transport исправен**. После transport-level ошибки
@@ -172,15 +171,18 @@ remote commit: источник истины здесь — итоговое д�
 - draft только если ещё ожидаются изменения;
 - если задача закончена — ready PR.
 
-## 7. Merge queue
+## 7. Слияние (с 2026-11-26 без merge queue)
 
-Не вызывай generic auto-merge и не вызывай `enqueuePullRequest` вручную.
+Не вливай PR руками и не включай generic auto-merge.
 
-`.github/workflows/automerge.yml` сам поставит eligible ready PR в merge queue после
-required checks. Очередь повторно проверит «свежий main + PR».
+`.github/workflows/automerge.yml` сам вливает ready PR, если в нём есть свежий `main` и
+Gitleaks чист, по одному. CI на PR нет: гейт — pre-push хук, и ветку без свежего
+`origin/main` он не пушит, поэтому перед push всегда `git fetch origin main && git merge
+FETCH_HEAD`.
 
 Если PR не едет:
-1. прочитай sticky-комментарий «🚦 Почему этот PR не вливается»;
+1. прочитай sticky-комментарий «🚦 Авто-мерж» — «`main` впереди» значит подтянуть `main`
+   и запушить;
 2. открой `docs/pr-merge-rule.md`;
 3. исправь названный blocker один раз или сообщи владельцу точную причину.
 

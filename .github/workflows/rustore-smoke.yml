@@ -1,17 +1,10 @@
 name: RuStore profile smoke
+# Приватный репозиторий без merge queue и с лимитом минут (2026-11-26): смоук идёт
+# вместе с остальной проверкой проекта дважды в неделю и вручную — «Run workflow».
 on:
-  pull_request:
-    paths:
-      - 'mobile/**'
-      - 'scripts/rustoreRelease.test.ts'
-      - 'prototype/build.mjs'
-      - 'prototype/rustoreprofiletest.mjs'
-      - 'prototype/src/rustore*.ts'
-      - 'prototype/src/main.ts'
-      - 'prototype/src/hubScreen.ts'
-      - '.github/workflows/rustore*.yml'
-      - 'pnpm-lock.yaml'
-  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * 1,4'
 permissions:
   contents: read
 concurrency:

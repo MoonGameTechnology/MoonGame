@@ -99,16 +99,14 @@ name: Security scan
 # published against the pinned base surfaces as a failed run within a week, not
 # whenever the next commit lands.
 
-# Keep push/PR/queue triggers intact (AUD-9); deduplicate expensive jobs below.
-# Fork PRs retain their scans with GitHub's reduced token permissions.
+# ПРИВАТНЫЙ РЕПОЗИТОРИЙ (решение владельца 2026-11-26). На бесплатном тарифе у
+# приватного репозитория 2000 минут Actions в месяц, а один push в PR тратил ~95 минут.
+# Поэтому весь проект проверяется ДВАЖДЫ В НЕДЕЛЮ по расписанию (и вручную — «Run
+# workflow»), а не на каждом PR. Гейт перед слиянием — pre-push хук `pnpm run check`.
 on:
-  push:
-    branches: ['**', '!main']
-  pull_request:
-  merge_group:
   schedule:
-    # Monday 05:17 UTC / 08:17 Moscow, on the default branch. Delivery may be delayed.
-    - cron: '17 5 * * 1'
+    # Понедельник и четверг, 02:23 UTC, на ветке по умолчанию. Delivery may be delayed.
+    - cron: '23 2 * * 1,4'
   workflow_dispatch:
 
 concurrency:

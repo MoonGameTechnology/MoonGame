@@ -9,15 +9,15 @@ name: CI
 # checkout sets `persist-credentials: false` (the job only reads) — same hardening as
 # security.yml, self-flagged by its zizmor job.
 
-# Keep triggers unchanged: filtering queue push events previously stopped checks
-# (AUD-9). A small read-only job skips duplicate WORK, not event delivery.
-# PR/merge_group remain canonical; a branch without an open PR still gets feedback.
+# ПРИВАТНЫЙ РЕПОЗИТОРИЙ (решение владельца 2026-11-26). На бесплатном тарифе у
+# приватного репозитория 2000 минут Actions в месяц, а один push в PR тратил ~95 минут.
+# Поэтому весь проект проверяется ДВАЖДЫ В НЕДЕЛЮ по расписанию (и вручную — «Run
+# workflow»), а не на каждом PR. Гейт перед слиянием — pre-push хук `pnpm run check`.
 on:
   workflow_dispatch:
-  push:
-    branches: ['**', '!main']
-  pull_request:
-  merge_group:
+  schedule:
+    # Понедельник и четверг, 02:23 UTC, на ветке по умолчанию. Тот же час у Security scan.
+    - cron: '23 2 * * 1,4'
 
 concurrency:
   # Events must not cancel one another. Repeated queue attempts also keep running.

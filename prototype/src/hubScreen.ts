@@ -200,6 +200,7 @@ export function hubTab(tab: string): void {
   // Суверены на той же плашке: баланс знает только сервер, гостю остаётся знак без числа.
   if (tab === 'home' && shop) detach('хаб: кошелёк Суверенов', shop.sync());
   if (tab === 'home' && news) detach('хаб: лента новостей', news.refresh());
+  if (tab === 'home' && metaEconomy) detach('хаб: карточка сезона', metaEconomy.refresh());
   if (tab === 'friends' && friends) detach('хаб: друзья', friends.refresh()); // roster + presence are server truth
   if (tab === 'rank' && rank) detach('хаб: рейтинг', rank.refresh()); // places are computed server-side (RANK-1)
   if (tab === 'arsenal' && arsenal) detach('хаб: арсенал', arsenal.refresh()); // cache paints now, server refresh trails
@@ -608,6 +609,12 @@ export function initHubScreen(host: HubScreenHost): void {
   if (!__SECTOR_ZERO_ONLY__)
     metaEconomy = initMetaEconomy({
       root: () => $('hp-supply'),
+      homeCard: () => document.getElementById('hub-season'),
+      openSeason: () => hubTab('supply'),
+      openPass: (offerId) => {
+        shop?.show('premium', offerId);
+        hubTab('shop');
+      },
       authorizedBase: hubAuthorizedBase,
       canSignIn: hubCanSignIn,
       signIn: hubSignIn,

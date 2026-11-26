@@ -1,352 +1,112 @@
 name: Auto-merge
 
-# ЗАЧЕМ. `main` идёт через merge queue, и последнее звено цепочки «PR → сканеры →
-# зелено → очередь → мердж» до сих пор было ручным: зелёный PR ждал, пока человек нажмёт
-# «Merge when ready». Этот воркфлоу нажимает её за человека.
+# ЗАЧЕМ. Последнее звено «PR → гейт → слияние»: готовый PR вливается без человека.
 #
-# ЧТО ЭТО НЕ ДЕЛАЕТ. Гейт не обходится ничем: в очередь попадает только PR, который GitHub
-# сам считает готовым (`mergeStateStatus == CLEAN` — required-чеки зелёные, конфликтов нет,
-# ревью собрано). Дальше очередь ПЕРЕПРОВЕРЯЕТ его на временной ветке «свежий main + PR» и
-# вливает, только если и там всё зелено. Красный PR просто не ставится.
+# КАК ТЕПЕРЬ (решения владельца 2026-11-26). Репозиторий стал приватным на бесплатном
+# тарифе: merge queue нет («Merge queues are not enabled»), минут Actions 2000 в месяц, а
+# один push в PR тратил ~95 минут. Поэтому:
+#   - `CI` и `Security scan` идут дважды в неделю по расписанию, на PR их нет;
+#   - тесты на PR гоняет pre-push хук (`.githooks/pre-push`, `pnpm run check`) и отказывает
+#     в пуше ветки, в которой нет свежего `origin/main`;
+#   - этот воркфлоу вливает PR, только если в нём есть свежий `main` (то есть хук проверил
+#     именно связку «main + PR») и Gitleaks не нашёл секретов в его дереве. Отставший PR
+#     получает комментарий «подтяни main» — он будит подписанного на PR агента;
+#   - слияния идут строго по одному (одна concurrency-группа на все PR): два PR не
+#     вольются на один и тот же `main`, второй увидит, что отстал.
+# Решение и слияние — `.github/scripts/direct-merge.mjs` (тест рядом). Правило целиком —
+# docs/pr-merge-rule.md. Прежняя версия с merge queue — в истории этого файла.
 #
-# ПОЧЕМУ НЕ `gh pr merge --auto`. Так было раньше, и под очередью это не работает: `--auto`
-# зовёт `enablePullRequestAutoMerge`, а кнопка «Merge when ready» — совсем другую мутацию,
-# `enqueuePullRequest`. Авто-мердж включался, PR зеленел и всё равно стоял, пока его не
-# ставили в очередь руками. Зовём ту мутацию, которую зовёт кнопка.
+# БЕЗОПАСНОСТЬ. Триггер — `pull_request`, не `pull_request_target`: у PR из форка токен
+# только на чтение, и такие PR отсечены в `if`. Код PR не выкачивается и не исполняется:
+# checkout прибит к ветке по умолчанию и сужен до `.github/scripts`, а дерево PR скрипт
+# берёт архивом по API и только читает его Gitleaks'ом в контейнере по дайджесту.
 #
-# ПОЧЕМУ `workflow_run`, А НЕ `pull_request`. Ставить в очередь можно только ПОСЛЕ того, как
-# required-чеки отчитались; на открытии PR они ещё красные. `workflow_run` даёт ровно этот
-# момент — «прогон завершился». Подписаны оба воркфлоу, дающих required-чеки: какой из них
-# закончит последним, тот и поставит PR в очередь, а первый увидит `mergeStateStatus` не
-# `CLEAN` и тихо выйдет. Заведёшь required-чек в новом воркфлоу — допиши его сюда.
-#
-# БЕЗОПАСНОСТЬ. `workflow_run` запускается в контексте базовой ветки и с write-правами —
-# тот же класс граблей, что `pull_request_target`. Код PR здесь не выкачивается и не
-# исполняется НИКОГДА: единственный checkout прибит к ветке по умолчанию явным `ref` и
-# сужен `sparse-checkout`'ом до `.github/scripts` — то есть исполняется только то, что уже
-# влито в `main` и прошло ревью. Явный `ref` тут не перестраховка: у второго триггера
-# (`pull_request`) дефолтом был бы merge-ref, а это уже код автора PR рядом с write-токеном.
-# Плюс явная проверка на форк: чужой код в очередь автоматом не поедет, ему нужен человек.
-#
-# ПРЕДУСЛОВИЕ. `workflow_run` срабатывает только для версии файла на ветке по умолчанию —
-# правка начинает действовать после того, как влилась в `main`, а не на своём же PR.
+# ПРЕДУСЛОВИЕ. `pull_request` берёт этот файл из ветки PR, `schedule` — из `main`: правка
+# действует на PR, в которых она уже есть.
 
-# ПОДАВЛЕНИЕ zizmor/dangerous-triggers. Правило категорично: «workflow_run is almost always
-# used insecurely». По умолчанию это верно, поэтому подавляем точечно и с разбором, а не
-# правилом целиком. Опасность `workflow_run` — в трёх вещах, и здесь закрыта каждая:
-#   1. checkout кода PR и его исполнение с базовым токеном — checkout здесь есть, но он
-#      прибит к ветке по умолчанию явным `ref` и сужен до `.github/scripts`, так что код
-#      PR им недостижим в принципе (см. комментарий у самого шага);
-#   2. доверие артефактам вызвавшего прогона — ничего не скачивается;
-#   3. инъекция через `${{ }}` прямо в `run:` — все поля события идут через `env:`, а в
-#      скрипте используются только как закавыченные переменные (`"$HEAD_BRANCH"`).
-# Плюс явная отсечка форков в `if` джобы. Права токена — `pull-requests: write` и
-# `contents: read`; единственная мутация — поставить в очередь PR, который САМ GitHub
-# признал `CLEAN`, после чего очередь перепроверяет его на своей ветке. Заменить триггер
-# нечем: `check_suite` не приходит на чек-сьюты, созданные Actions, а `status` не видит
-# check runs — оба не дают нужного момента «required-чеки отчитались».
-on: # zizmor: ignore[dangerous-triggers]
-  workflow_run:
-    workflows: [CI, Security scan]
-    types: [completed]
-  # Черновик, помеченный готовым, нового прогона CI не порождает (`ready_for_review` не
-  # входит в типы по умолчанию у `pull_request`), так что без этой подписки такой PR
-  # остался бы вне очереди навсегда. Чеки к этому моменту уже зелёные.
+on:
+  # Каждый push в готовый PR, открытие и перевод из черновика. Черновики отсечены в `if` —
+  # пропущенная джоба минут не тратит.
   pull_request:
-    types: [ready_for_review]
-  # ПОДМЕТАНИЕ ЗАСТРЯВШИХ. Оба триггера выше — событийные, и у них общий изъян: разбудив
-  # воркфлоу, они дают ему ОДИН шанс. Джоба `enqueue` читает `mergeStateStatus` циклом
-  # ~100 с и, не дождавшись `CLEAN`/`UNSTABLE`, выходит с кодом 0 — а будить её больше
-  # нечем, потому что прогоны, на которые она подписана, уже закончились. PR остаётся
-  # зелёным и вечно вне очереди (живые примеры: #485 простоял семь часов, #500 — четыре).
-  #
-  # Хуже того, событийный заход отравляет собственное чтение: пока джоба работает, на
-  # головном коммите PR висит её НЕЗАВЕРШЁННЫЙ чек `enqueue when green`, и состояние не
-  # успевает стать пригодным до конца её же цикла. Прогон по расписанию к коммиту PR не
-  # привязан и чек-рана на нём не создаёт — он видит состояние чистым, без себя в нём.
+    types: [opened, reopened, synchronize, ready_for_review]
+  # ПОДМЕТАНИЕ. Событие могло потеряться: из одной concurrency-группы GitHub держит одну
+  # ждущую копию, а более старую ждущую отменяет. Раз в три часа подбирается всё готовое.
   schedule:
-    # Дважды в час, на нечётной минуте: GitHub роняет cron-прогоны, поставленные на пик
-    # (:00 — худший вариант), а тихо не выполнившееся подметание — это fail-open.
-    - cron: '11,41 * * * *'
+    - cron: '11 */3 * * *'
+  workflow_dispatch:
 
 concurrency:
-  # `CI` и `Security scan` заканчиваются почти одновременно, и оба будят этот воркфлоу.
-  # Без сериализации обе копии прочитали бы «в очереди не стоит» и обе позвали бы
-  # `enqueuePullRequest` — вторая упала бы с ошибкой на уже поставленном PR. Ключ по имени
-  # ветки: у PR она одна. Отменять НЕ надо (`cancel-in-progress: false`) — вторая копия
-  # должна дождаться первую и увидеть уже созданную запись очереди, а не умереть.
-  group: automerge-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+  # ОДНА группа на все PR (см. шапку): слияния по одному. Не отменять идущий прогон.
+  group: automerge
   cancel-in-progress: false
 
-# НИЧЕГО по умолчанию: права выдаются ПОДЖОБНО (ниже), потому что джобы здесь просят
-# разное. Пока джоба была одна, права уровня воркфлоу совпадали с её собственными и разницы
-# не было; со второй джобой тот же блок стал раздавать ей лишнее — zizmor справедливо
-# пометил это как `excessive-permissions`. Пустой блок ещё и делает добавление третьей
-# джобы безопасным по умолчанию: она не унаследует записи молча.
 permissions: {}
 
 jobs:
-  enqueue:
-    name: enqueue when green
+  merge:
+    name: merge when fresh
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      # Постановка в очередь — мутация pull request'а. Плюс объяснялка «почему не
-      # вливается» пишется комментарием в PR.
-      pull-requests: write
-      # Комментарий в PR идёт через issues-API (PR — это issue), поэтому нужно и это право.
-      issues: write
-      # `write`, а НЕ `read`. Рассуждение «слияние выполняет очередь, а не наш токен,
-      # значит хватит чтения» — неверное, проверено на живом прогоне: `enqueuePullRequest`
-      # вернул `FORBIDDEN` / «Resource not accessible by integration». Постановка в
-      # очередь двигает ref (очередь заводит свою временную ветку от нашего имени), и это
-      # требует записи.
+      # Слияние PR пишет в ветку по умолчанию.
       contents: write
-    # Отсекаем всё, что ставить в очередь нельзя или незачем: чужие форки, черновики и
-    # прогоны не по PR (`push` в ветку, `merge_group` самой очереди — оба гоняют те же
-    # воркфлоу, но PR к ним не привязан).
-    #
-    # КРАСНЫЕ ПРОГОНЫ ЗДЕСЬ БОЛЬШЕ НЕ ОТСЕКАЮТСЯ, и это осознанно. Раньше стояло
-    # `conclusion == 'success'`, из-за чего джоба вообще не запускалась, когда прогон упал
-    # или был отменён, — то есть в САМОМ ЧАСТОМ случае «PR не вливается, потому что что-то
-    # красное» отчёта не появлялось вовсе. Ровно на этом встал PR #485: обязательный чек
-    # `lint · typecheck · test · audit` был отменён (столкновение в concurrency-группе),
-    # автомерж пропустился, и причина осталась только в списке чеков.
-    # Теперь джоба запускается и на красном — но НИЧЕГО не мержит: постановка в очередь
-    # по-прежнему требует `CLEAN`/`UNSTABLE`, а на красном она только пишет диагноз.
+      pull-requests: write
+      # Комментарий «подтяни main» идёт через issues-API (PR — это issue).
+      issues: write
     if: >-
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.draft == false &&
-       github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.draft == false &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     steps:
-      # ЕДИНСТВЕННЫЙ checkout здесь — и он НАМЕРЕННО не может достать код PR.
-      # `ref` прибит к ветке по умолчанию явно, а не оставлен на дефолт: у `workflow_run`
-      # дефолт и так безопасен, но у второго нашего триггера (`pull_request`) дефолтом
-      # был бы merge-ref, то есть код автора PR — с write-токеном это классическая дыра.
-      # `sparse-checkout` сужает выкачку до каталога со скриптами: исполняем только то,
-      # что уже влито в `main` и прошло ревью.
+      # Единственный checkout — `main`, только `.github/scripts`: исполняем то, что уже влито.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
-      - name: enqueue
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: |
-          set -euo pipefail
-
-          if [ "$EVENT" = 'pull_request' ]; then
-            PR="$PR_FROM_EVENT"
-          else
-            # У `workflow_run` номера PR в событии нет (поле `pull_requests` пустое чаще,
-            # чем хотелось бы), поэтому ищем открытый PR по имени ветки прогона.
-            PR="$(gh pr list --repo "$REPO" --state open --head "$HEAD_BRANCH" \
-                    --json number -q '.[0].number // empty')"
-          fi
-          if [ -z "$PR" ]; then
-            echo "открытого PR для ветки '$HEAD_BRANCH' нет — ставить нечего"
-            exit 0
-          fi
-
-          # Идемпотентность и все предусловия — одним ЧТЕНИЕМ состояния, а не глушением
-          # ошибки мутации: так «уже в очереди» не смешивается с «очередь не настроена».
-          #
-          # ПОЧЕМУ ЦИКЛ, А НЕ ОДНО ЧТЕНИЕ. Здесь была авария, из-за которой зелёные PR
-          # висели часами. `mergeStateStatus` GitHub считает АСИНХРОННО, и сразу после
-          # того, как позеленел последний чек, он ещё какое-то время отдаёт `BLOCKED`.
-          # Нас будит ровно это событие — завершение прогона, — поэтому одно чтение
-          # попадало в окно пересчёта, воркфлоу писал «ждём следующего прогона» и выходил
-          # с кодом 0. А следующего прогона НЕ БЫЛО: оба воркфлоу уже закончились, будить
-          # больше некому. Живой пример — PR #485: в 20:36:11 прочитано `BLOCKED`, при
-          # том что все чеки были зелёными с 20:35:58, и PR простоял так семь часов, имея
-          # `mergeable_state: clean`.
-          # Поэтому нечёткие состояния (`BLOCKED`, `UNKNOWN`) перечитываются с паузами.
-          # Остальные — `BEHIND`, `DIRTY`, `DRAFT` — настоящие, их перечитывать незачем.
-          ATTEMPT=0
-          # Перечитывать имеет смысл только после ЗЕЛЁНОГО прогона: там состояние может
-          # быть ещё не досчитано. Если разбудивший нас прогон красный или отменён, ждать
-          # нечего — состояние не «догонит», и мы идём сразу писать диагноз, а не тратим
-          # две минуты раннера на заведомо безнадёжный цикл.
-          MAX_ATTEMPTS=6
-          if [ -n "$RUN_CONCLUSION" ] && [ "$RUN_CONCLUSION" != 'success' ]; then
-            echo "разбудивший прогон завершился как '$RUN_CONCLUSION' — перечитывать нечего, сразу диагноз"
-            MAX_ATTEMPTS=1
-          fi
-          while :; do
-            ATTEMPT=$((ATTEMPT + 1))
-            read -r ID STATE DRAFT STATUS BASE QUEUED <<<"$(
-              gh api graphql \
-                -f query='
-                  query($owner:String!, $name:String!, $number:Int!) {
-                    repository(owner:$owner, name:$name) {
-                      pullRequest(number:$number) {
-                        id state isDraft mergeStateStatus baseRefName
-                        mergeQueueEntry { position }
-                      }
-                    }
-                  }' \
-                -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$PR" \
-                -q '.data.repository.pullRequest
-                    | "\(.id) \(.state) \(.isDraft) \(.mergeStateStatus) \(.baseRefName) \(.mergeQueueEntry != null)"'
-            )"
-            echo "PR #$PR: попытка $ATTEMPT/$MAX_ATTEMPTS — mergeStateStatus=$STATUS, queued=$QUEUED"
-            [ "$QUEUED" = 'true' ] && break
-            [ "$STATE" != 'OPEN' ] && break
-            [ "$DRAFT" = 'true' ] && break
-            # Пропускаем и CLEAN, и UNSTABLE. UNSTABLE значит «влить можно, ОБЯЗАТЕЛЬНЫЕ
-            # чеки зелёные, но какой-то НЕобязательный красный» — а у нас информационные
-            # сканеры (CodeQL, TruffleHog, zizmor, Trivy по сторонним образам) красными
-            # бывают штатно: в caddy/gosu висят HIGH-CVE, которые чинятся только апстримом.
-            # Требуй мы строго CLEAN — один такой чек остановил бы авто-постановку для ВСЕХ
-            # PR, и клик вернулся бы ровно там, где по замыслу ничего блокировать не должно.
-            # Риска нет: очередь всё равно перепроверяет обязательные чеки на своей ветке и
-            # не вольёт красное, а GitHub и сам разрешает ставить UNSTABLE-PR кнопкой.
-            { [ "$STATUS" = 'CLEAN' ] || [ "$STATUS" = 'UNSTABLE' ]; } && break
-            { [ "$STATUS" != 'BLOCKED' ] && [ "$STATUS" != 'UNKNOWN' ]; } && break
-            [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ] && break
-            sleep 20
-          done
-
-          # Дальше каждый отказ ОБЪЯСНЯЕТСЯ в самом PR, а не одной строкой в логе джобы,
-          # которую надо ещё догадаться открыть. Скрипт разбирает, что именно красное,
-          # и отделяет находку сканера от упавшего скрипта или сбоя раннера.
-          explain() {
-            # `PR` — переменная ШЕЛЛА (её вычисляет блок выше), а не из `env:`, поэтому в
-            # окружение процесса она сама не попадает и её надо передать явно. Без этого
-            # скрипт видел пустой PR и выходил по своей же защите «нет GH_TOKEN / REPO / PR»
-            # — то есть диагноз молчал ровно там, где он и нужен. Поймано на живом прогоне
-            # (PR #485, run 30974727591): цикл честно отработал 6 попыток, а комментарий не
-            # появился. `GH_TOKEN` и `REPO` приходят из `env:` шага и экспортированы, но
-            # перечислены здесь же — чтобы список входов скрипта читался в одном месте.
-            PR="$PR" REPO="$REPO" GH_TOKEN="$GH_TOKEN" \
-            STATE="$1" ATTEMPTS="$ATTEMPT" RESOLVED="${2:-}" \
-              node .github/scripts/why-not-merging.mjs || true
-          }
-
-          if [ "$QUEUED" = 'true' ]; then
-            echo "PR #$PR уже в очереди — нечего делать"
-            explain "$STATUS" 1
-            exit 0
-          fi
-          if [ "$STATE" != 'OPEN' ] || [ "$DRAFT" = 'true' ]; then
-            echo "PR #$PR: state=$STATE, draft=$DRAFT — пропускаем"
-            exit 0
-          fi
-          if [ "$STATUS" != 'CLEAN' ] && [ "$STATUS" != 'UNSTABLE' ]; then
-            echo "PR #$PR: mergeStateStatus=$STATUS после $ATTEMPT попыт(ок) — не готов"
-            explain "$STATUS"
-            exit 0
-          fi
-
-          # У СТЕКОВОГО PR база — не `main`, а другая ветка, и очереди у неё нет: мутация
-          # падает с `No merge queue found for branch '<base>'`, а джоба краснеет на ровном
-          # месте. Это не ошибка, а нормальное состояние — база станет `main`, когда нижний
-          # PR вольётся (GitHub перецелит автоматически), и тогда же PR поедет. Проверяем
-          # ЧТЕНИЕМ, а не отловом текста ошибки: `mergeQueue` возвращает null, если очереди
-          # для ветки нет.
-          HAS_QUEUE=$(
-            gh api graphql \
-              -f query='
-                query($owner:String!, $name:String!, $branch:String!) {
-                  repository(owner:$owner, name:$name) {
-                    mergeQueue(branch:$branch) { id }
-                  }
-                }' \
-              -F owner="${REPO%/*}" -F name="${REPO#*/}" -F branch="$BASE" \
-              -q '.data.repository.mergeQueue != null'
-          )
-          if [ "$HAS_QUEUE" != 'true' ]; then
-            echo "PR #$PR: у базовой ветки '$BASE' нет merge queue (стековый PR) — ставить некуда, ждём смены базы"
-            explain NO_QUEUE
-            exit 0
-          fi
-
-          gh api graphql \
-            -f query='
-              mutation($id:ID!) {
-                enqueuePullRequest(input:{pullRequestId:$id}) {
-                  mergeQueueEntry { position }
-                }
-              }' \
-            -F id="$ID"
-          echo "PR #$PR поставлен в очередь: очередь перепроверит его на «свежий main + PR» и вольёт"
-          # Схлопываем объяснялку в одну строку, если она висела с прошлого прогона.
-          explain "$STATUS" 1
-
-  sweep:
-    name: sweep stranded PRs
-    # Только по расписанию: событийные заходы обслуживает джоба выше, и запускать обе на
-    # одно событие незачем.
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      # Тот же набор, что у `enqueue`, МИНУС `issues: write`: подметание ничего не
-      # комментирует — оно только читает список PR и зовёт `enqueuePullRequest`.
-      pull-requests: write
-      contents: write
-    steps:
-      # Здесь НЕТ checkout: джоба не исполняет ничего из репозитория, только два запроса
-      # к API. Меньше поверхности — меньше поводов для разбора у zizmor.
-      - name: enqueue everything green that nothing is left to wake
+      - name: merge fresh PRs one by one
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           BASE: ${{ github.event.repository.default_branch }}
+          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
 
-          # Отбор делает САМ GitHub: база фильтруется аргументом запроса (у стекового PR
-          # база другая, очереди у неё нет и ставить туда некуда), остальное — предикатами.
-          # `isCrossRepository == false` — та же отсечка форков, что и в джобе выше: чужой
-          # код в очередь автоматом не поедет. `UNSTABLE` берём наравне с `CLEAN` по той же
-          # причине, что и там: информационные сканеры краснеют штатно (чужие CVE в
-          # caddy/gosu), а обязательные всё равно перепроверит очередь на своей ветке.
-          CANDIDATES="$(
-            gh api graphql \
-              -f query='
-                query($owner:String!, $name:String!, $base:String!) {
-                  repository(owner:$owner, name:$name) {
-                    pullRequests(states:OPEN, baseRefName:$base, first:50) {
-                      nodes {
-                        id number isDraft isCrossRepository mergeStateStatus
-                        mergeQueueEntry { position }
-                      }
-                    }
-                  }
-                }' \
-              -F owner="${REPO%/*}" -F name="${REPO#*/}" -F base="$BASE" \
-              -q '.data.repository.pullRequests.nodes[]
-                  | select(.isDraft == false)
-                  | select(.isCrossRepository == false)
-                  | select(.mergeQueueEntry == null)
-                  | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE")
-                  | "\(.id) \(.number)"'
-          )"
+          # `mergeStateStatus` GitHub досчитывает асинхронно: сразу после push он `UNKNOWN`.
+          # Перечитываем недосчитанное до ~2 минут; остальное — настоящий ответ.
+          state_of() {
+            local s=UNKNOWN i
+            for i in 1 2 3 4 5 6; do
+              s="$(gh api graphql \
+                -f query='query($owner:String!, $name:String!, $number:Int!) {
+                  repository(owner:$owner, name:$name) { pullRequest(number:$number) { mergeStateStatus } } }' \
+                -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$1" \
+                -q '.data.repository.pullRequest.mergeStateStatus')"
+              [ "$s" != 'UNKNOWN' ] && break
+              sleep 20
+            done
+            echo "$s"
+          }
 
-          if [ -z "$CANDIDATES" ]; then
-            echo 'застрявших зелёных PR нет — подметать нечего'
-            exit 0
+          if [ -n "$PR_FROM_EVENT" ]; then
+            PRS="$PR_FROM_EVENT"
+          else
+            # Подметание: все открытые не-черновики в ветку по умолчанию из этого репозитория,
+            # старые первыми — кто дольше ждёт, тот и вливается первым.
+            PRS="$(gh pr list --repo "$REPO" --base "$BASE" --state open --limit 100 \
+                     --json number,isDraft,isCrossRepository \
+                     -q 'map(select(.isDraft == false and .isCrossRepository == false))
+                         | sort_by(.number) | .[].number')"
           fi
+          [ -z "$PRS" ] && { echo 'готовых PR нет'; exit 0; }
 
-          # `|| true` на мутации: один упавший PR (гонка — его успели поставить между
-          # чтением и записью) не должен ронять подметание остальных.
-          echo "$CANDIDATES" | while read -r ID NUM; do
-            echo "PR #$NUM зелёный и вне очереди — ставлю"
-            gh api graphql \
-              -f query='
-                mutation($id:ID!) {
-                  enqueuePullRequest(input:{pullRequestId:$id}) {
-                    mergeQueueEntry { position }
-                  }
-                }' \
-              -F id="$ID" || echo "PR #$NUM поставить не вышло — разберётся следующее подметание"
+          # Один упавший PR не роняет остальных: ошибка видна в логе, PR подберёт следующий
+          # заход. После слияния остальные отстанут — скрипт сам это увидит и попросит
+          # подтянуть `main`, а не вольёт их поверх непроверенной связки.
+          for PR in $PRS; do
+            STATE="$(state_of "$PR")"
+            echo "PR #$PR: mergeStateStatus=$STATE"
+            PR="$PR" STATE="$STATE" node .github/scripts/direct-merge.mjs || echo "PR #$PR: сбой, разберётся следующий заход"
           done
