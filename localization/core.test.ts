@@ -36,10 +36,9 @@ describe('рантайм без подключённых текстов', () => 
   });
 });
 
-// YAG-1.3: площадка сообщает язык игрока ПОСЛЕ старта рантайма — `detect()` к этому
-// моменту уже выбрал язык по браузеру. Подсказка площадки обязана уступать явному выбору
-// игрока и не превращаться в него сама.
-describe('подсказка языка от площадки (YAG-1.3)', () => {
+// First-run locale is fixed to English. Browser language does not override it, while
+// an explicit locale stored by the language picker remains authoritative.
+describe('язык первого запуска', () => {
   /** Хранилище, которое видит свежий экземпляр рантайма. В node своего нет. */
   const withStorage = async (saved: string | null) => {
     const store = new Map<string, string>(saved === null ? [] : [['vd.locale', saved]]);
@@ -51,39 +50,28 @@ describe('подсказка языка от площадки (YAG-1.3)', () => 
     return { core, store };
   };
 
-  it('явного выбора нет — подсказка принимается, и рантайм сообщает о смене', async () => {
+  it('новая установка использует английский независимо от языка браузера', async () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     const { core } = await withStorage(null);
-    expect(core.LOCALE).toBe('ru');
-    expect(core.suggestLocale('en')).toBe(true);
     expect(core.LOCALE).toBe('en');
     vi.unstubAllGlobals();
   });
 
-  it('подсказка не сохраняется: иначе она стала бы «выбором» и пережила смену языка на площадке', async () => {
-    vi.stubGlobal('navigator', { language: 'ru-RU' });
-    const { core, store } = await withStorage(null);
-    core.suggestLocale('en');
-    expect(store.has('vd.locale')).toBe(false);
-    vi.unstubAllGlobals();
-  });
-
-  it('игрок уже выбрал язык сам — подсказка площадки его не перебивает', async () => {
+  it('сохранённый выбор русского языка сохраняется при старте', async () => {
     vi.stubGlobal('navigator', { language: 'en-US' });
     const { core } = await withStorage('ru');
-    expect(core.suggestLocale('en')).toBe(false);
     expect(core.LOCALE).toBe('ru');
     vi.unstubAllGlobals();
   });
 
-  it('подсказка совпала с уже выбранным языком — смены нет, перерисовывать нечего', async () => {
-    vi.stubGlobal('navigator', { language: 'en-US' });
-    const { core } = await withStorage(null);
-    expect(core.suggestLocale('en')).toBe(false);
+  it('сохранённый выбор английского языка сохраняется при старте', async () => {
+    vi.stubGlobal('navigator', { language: 'ru-RU' });
+    const { core } = await withStorage('en');
+    expect(core.LOCALE).toBe('en');
     vi.unstubAllGlobals();
   });
 
-  it('хранилище недоступно — подсказка всё равно работает, а не падает', async () => {
+  it('если хранилище недоступно, стартует английская локаль', async () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     vi.stubGlobal('localStorage', {
       getItem: () => {
@@ -94,7 +82,6 @@ describe('подсказка языка от площадки (YAG-1.3)', () => 
       },
     });
     const core = await freshCore();
-    expect(core.suggestLocale('en')).toBe(true);
     expect(core.LOCALE).toBe('en');
     vi.unstubAllGlobals();
   });

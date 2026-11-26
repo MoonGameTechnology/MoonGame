@@ -6,9 +6,7 @@ import {
   LOCALE,
   LOCALE_LABEL,
   registerMessages,
-  suggestLocale,
 } from '../../localization/runtime';
-import { platformLocale } from '../../decisions/platformLocale';
 import { currentBuild, isRuStoreBuild } from './updater';
 import {
   createPlatform,
@@ -219,16 +217,8 @@ loaderReady()
   )
   .then((platform) => {
     setPlatform(platform);
-    // Язык площадки (`YAG-1.3`, требование 2.14) — ДО импорта игры: её рендереры строятся
-    // один раз и на том языке, что стоит в момент импорта, а переключение языка в игре
-    // вообще перезагружает страницу. Статика выше уже отрисована на языке браузера —
-    // сменился язык, перерисовываем её. Явный выбор игрока подсказка не перебивает.
-    const locale = platformLocale(platform.language);
-    // YAG-1.1d: в архиве тексты ещё не скачаны — подписывать нечем; язык качается
-    // следующим шагом, уже ПОСЛЕ подсказки площадки: ровно тот, на котором игра запустится.
-    if (__SECTOR_ZERO_ONLY__) {
-      if (locale) suggestLocale(locale);
-    } else if (locale && suggestLocale(locale)) labelStaticDom();
+    // Язык первого запуска задаётся локализацией. Подсказки браузера и площадки его
+    // не меняют; сохранённый выбор игрока рантайм применил до запуска клиента.
   })
   .then(() =>
     Promise.all([
