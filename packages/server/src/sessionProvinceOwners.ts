@@ -1,37 +1,56 @@
-import { provinceSight, sightRulesOf, type GameData, type GameState } from '@void/shared-core';
+import { provinceSight, sightRulesOf, type GameData, type GameState, type Player } from '@void/shared-core';
 import type { MatchSnapshot } from './store';
 
-/** Older capsules do not record border sightings. Keep what their viewers actually saw
- * outside the pinned simulation, including across reconnects and room reloads. */
+type Ledger = MatchSnapshot['sessionProvinceOwners'];
+
+function seatKey(seat: Player): string {
+  return JSON.stringify([seat.id, seat.claimedAt ?? null, seat.freedAt ?? null]);
+}
+
+function lastOwner(state: GameState, viewer: string, id: string, observation: { at: number; owner: string | null }) {
+  const scan = state.fog?.[viewer]?.[id];
+  return scan && scan.at > observation.at ? scan.owner : observation.owner;
+}
+
+/** Older capsules do not record border sightings. Keep them at committed world updates,
+ * independent of who has a socket open, outside the pinned simulation. */
 export class SessionProvinceOwners {
-  private records: NonNullable<MatchSnapshot['sessionProvinceOwners']>;
-  constructor(saved?: MatchSnapshot['sessionProvinceOwners']) {
-    this.records = saved ?? {};
+  constructor(private records: Ledger) {}
+
+  snapshot(): Ledger {
+    return this.records;
   }
-  snapshot(): MatchSnapshot['sessionProvinceOwners'] {
-    return Object.keys(this.records).length ? this.records : undefined;
-  }
-  project(state: GameState, view: GameState, viewer: string, data: GameData, remember: boolean): void {
-    const seat = state.players[viewer];
-    if (state.provinceOwners || seat?.status !== 'active' || state.match.status === 'ended') return;
-    const key = JSON.stringify([viewer, seat.claimedAt ?? null, seat.freedAt ?? null]);
-    const previous = this.records[key] ?? {};
-    const visible = provinceSight(state, data, sightRulesOf(state).fleet, new Set([viewer])).get(viewer);
-    const owners: Record<string, string | null> = {};
-    const scans = state.fog?.[viewer];
-    for (const [id, obs] of Object.entries(previous)) {
-      if (obs.at > state.time) continue;
-      const scan = scans?.[id];
-      owners[id] = scan && scan.at > obs.at ? scan.owner : obs.owner;
-    }
-    let next: typeof previous | undefined;
-    for (const [id, owner] of Object.entries(visible ?? {})) {
-      if (remember && owners[id] !== owner) {
-        (next ??= { ...previous })[id] = { at: state.time, owner };
+  /** A prospective save may fail. Build its ledger without changing the live room. */
+  at(state: GameState, data: GameData): Ledger {
+    if (state.provinceOwners || state.match.status === 'ended') return this.records;
+    const viewers = new Set(Object.values(state.players).filter(p => !p.npc && p.status === 'active').map(p => p.id));
+    const seen = provinceSight(state, data, sightRulesOf(state).fleet, viewers);
+    let updated: Ledger;
+    for (const [viewer, visible] of seen) {
+      const key = seatKey(state.players[viewer]!);
+      const prior = this.records?.[key];
+      let changes: typeof prior;
+      for (const [id, owner] of Object.entries(visible)) {
+        const old = prior?.[id];
+        if (old && old.at <= state.time && lastOwner(state, viewer, id, old) === owner) continue;
+        (changes ??= { ...prior })[id] = { at: state.time, owner };
       }
-      owners[id] = owner;
+      if (changes) (updated ??= { ...this.records })[key] = changes;
     }
-    if (next) this.records = { ...this.records, [key]: next };
+    return updated ?? this.records;
+  }
+  commit(state: GameState, data: GameData): void {
+    this.records = this.at(state, data);
+  }
+  project(state: GameState, view: GameState, viewer: string, data: GameData, live: boolean): void {
+    const seat = state.players[viewer];
+    if (state.provinceOwners || !seat || state.match.status === 'ended') return;
+    const record = (live ? this.records : this.at(state, data))?.[seatKey(seat)];
+    if (!record) return;
+    const owners: Record<string, string | null> = {};
+    for (const [id, obs] of Object.entries(record)) {
+      if (obs.at <= state.time) owners[id] = lastOwner(state, viewer, id, obs);
+    }
     if (Object.keys(owners).length) view.provinceOwners = { [viewer]: owners };
   }
 }

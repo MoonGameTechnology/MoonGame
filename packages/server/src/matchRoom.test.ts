@@ -261,6 +261,20 @@ describe('MatchRoom', () => {
       if (welcome.type !== 'welcome') throw new Error('Expected welcome');
       return { view: welcome.state, saved: host.sessionProvinceOwnersSnapshot };
     }
+    // A disconnected seat observes the fly-in on the room clock too.
+    const moving = structuredClone(s);
+    moving.fleets.f!.movement = { from: 'A', to: 'B', departedAt: 0, arrivesAt: 100 };
+    delete moving.fleets.f!.edge;
+    let now = 0;
+    const offline = new MatchRoom({ id: 'no-peers', kernel: createKernel([]), initialState: moving,
+      data: testData(), now: () => now });
+    now = 40;
+    offline.tick();
+    const saved = offline.sessionProvinceOwnersSnapshot;
+    s.time = offline.state.time;
+    s.fleets.f!.edge!.t = 0;
+    expect(open('p1', saved).view.provinceOwners?.p1?.B).toBe('p2');
+    s.fleets.f!.edge!.t = 0.4;
     const first = open('p1');
     expect(first.view.provinceOwners?.p1?.B).toBe('p2');
     expect(first.view.planets.B).toMatchObject({ owner: null, garrison: [] });
