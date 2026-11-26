@@ -577,6 +577,9 @@ export const AIRCRAFT_LOADING_SOLO_MIGRATION = after(AIRBORNE_PAYLOAD_SOLO_MIGRA
   toRules: '0b1e03b25fc919', toData: '0.1.100', toDataHash: '12e3a7f9ab43be',
 });
 
+/** Existing saves learn political owners on their next observation. */
+export const PROVINCE_SIGHT_SOLO_MIGRATION = after(AIRCRAFT_LOADING_SOLO_MIGRATION, { toRules: '06ca7efdbf578c' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -642,4 +645,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CRUISE_DAMAGE_SOLO_MIGRATION,
   AIRBORNE_PAYLOAD_SOLO_MIGRATION,
   AIRCRAFT_LOADING_SOLO_MIGRATION,
+  PROVINCE_SIGHT_SOLO_MIGRATION,
 ];

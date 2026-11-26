@@ -74,6 +74,8 @@ export class MemoryMatchStore implements MatchStore {
       }
       return clone({
         ...snapshot,
+        ...((snapshot.sessionProvinceOwners ?? prev?.sessionProvinceOwners)
+          ? { sessionProvinceOwners: { ...prev?.sessionProvinceOwners, ...snapshot.sessionProvinceOwners } } : {}),
         ...((snapshot.sessionFactions ?? prev?.sessionFactions)
           ? { sessionFactions: { ...prev?.sessionFactions, ...snapshot.sessionFactions } } : {}),
         ...(ruleset ? { ruleset } : {}),

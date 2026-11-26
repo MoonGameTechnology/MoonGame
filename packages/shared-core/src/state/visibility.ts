@@ -1073,6 +1073,9 @@ function project(
   // показал бы, где летали корабли соседа.
   if (view.surveyed?.[viewerId]) view.surveyed = { [viewerId]: view.surveyed[viewerId]! };
   else delete view.surveyed;
+  const owners = state.provinceOwners?.[viewerId];
+  if (owners && Object.keys(owners).length) view.provinceOwners = { [viewerId]: { ...owners } };
+  else delete view.provinceOwners;
 
   // PVR-4.5: журнал адаптаций — знание ИГРОКА, поэтому фильтруется по зрителю тем же
   // правилом, что досье: своё видно, чужое снято целиком. Чужой журнал показал бы, что

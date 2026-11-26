@@ -93,6 +93,15 @@ function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: stri
       expect((await store.load(first.matchId))?.sessionFactions).toEqual(expected);
       expect((await store.loadArchive!(first.matchId, 0, 1_000_000))?.sessionFactions).toEqual(expected);
     });
+    it('retains legacy political sightings across partial saves, including an observed unclaimed province', async () => {
+      const store = make(), first = snap(uniq('political-map'), 1, state());
+      await store.save({ ...first, sessionProvinceOwners: { one: { A: { owner: 'p2', at: 10 } } } });
+      await store.save({ ...first, seq: 2, sessionProvinceOwners: { two: { A: { owner: null, at: 20 } } } });
+      await store.save({ ...first, seq: 3, status: 'ended' });
+      const expected = { one: { A: { owner: 'p2', at: 10 } }, two: { A: { owner: null, at: 20 } } };
+      expect((await store.load(first.matchId))?.sessionProvinceOwners).toEqual(expected);
+      expect((await store.loadArchive!(first.matchId, 0, 1_000_000))?.sessionProvinceOwners).toEqual(expected);
+    });
     it('keeps the first authenticated rules pin and rejects conflicting version or engine updates', async () => {
       const store = make();
       const matchId = uniq('immutable-rules');

@@ -19,6 +19,7 @@ export interface MatchRow {
   clock: MatchSnapshot['clock'] | null;
   economy_observations: MatchSnapshot['economyObservations'] | null;
   session_factions: MatchSnapshot['sessionFactions'] | null;
+  session_province_owners: MatchSnapshot['sessionProvinceOwners'] | null;
   economy_activity: MatchSnapshot['economyActivity'] | null;
   career: MatchSnapshot['career'] | null;
   match_reward_progress: MatchSnapshot['matchRewardProgress'] | null;
@@ -56,7 +57,7 @@ export class PostgresMatchStore implements MatchStore {
 
   async load(matchId: string): Promise<MatchSnapshot | null> {
     const r = await this.pool.query<MatchRow>(
-      `SELECT id, data_version, session_factions, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at FROM matches WHERE id = $1`,
+      `SELECT id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at FROM matches WHERE id = $1`,
       [matchId],
     );
     const row = r.rows[0];
@@ -65,7 +66,7 @@ export class PostgresMatchStore implements MatchStore {
 
   async loadArchive(matchId: string, since: number, maxBytes: number): Promise<MatchSnapshot | null> {
     const r = await this.pool.query<MatchRow>(
-      `SELECT id, data_version, session_factions, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at
+      `SELECT id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at
        FROM matches WHERE id=$1 AND status='ended' AND ended_at>$2 AND archive_state_bytes<=$3`,
       [matchId, new Date(since), maxBytes],
     );
@@ -91,6 +92,7 @@ export class PostgresMatchStore implements MatchStore {
       state: row.state, // pg parses jsonb → JS object
       ...(row.clock ? { clock: row.clock } : {}),
       ...(row.economy_observations ? { economyObservations: row.economy_observations } : {}),
+      ...(row.session_province_owners ? { sessionProvinceOwners: row.session_province_owners } : {}),
       ...(row.session_factions ? { sessionFactions: row.session_factions } : {}),
       ...(row.economy_activity ? { economyActivity: row.economy_activity } : {}),
     };
@@ -126,8 +128,8 @@ export class PostgresMatchStore implements MatchStore {
     // Optimistic by seq: only overwrite when our snapshot is at least as new as the
     // stored one (the WHERE on the upsert path drops a stale late write).
     const result = await query.query(
-      `INSERT INTO matches (id, data_version, session_factions, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, ended_at, created_at, archive_meta, archive_state_bytes, match_reward_progress, updated_at)
-       VALUES ($1, $2, $17::jsonb, $3, $4, $5, $6, $16::jsonb, $7::jsonb, $8::jsonb, $10::jsonb, $11, COALESCE($12, now()), $13::jsonb, $14, $15::jsonb, now())
+      `INSERT INTO matches (id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, ended_at, created_at, archive_meta, archive_state_bytes, match_reward_progress, updated_at)
+       VALUES ($1, $2, $17::jsonb, $18::jsonb, $3, $4, $5, $6, $16::jsonb, $7::jsonb, $8::jsonb, $10::jsonb, $11, COALESCE($12, now()), $13::jsonb, $14, $15::jsonb, now())
        ON CONFLICT (id) DO UPDATE SET
          data_version = EXCLUDED.data_version,
          seq          = EXCLUDED.seq,
@@ -135,6 +137,8 @@ export class PostgresMatchStore implements MatchStore {
          state        = EXCLUDED.state,
          clock        = EXCLUDED.clock,
          ruleset      = COALESCE(matches.ruleset, EXCLUDED.ruleset),
+         session_province_owners = CASE WHEN EXCLUDED.session_province_owners IS NULL THEN matches.session_province_owners
+           ELSE COALESCE(matches.session_province_owners, '{}'::jsonb) || EXCLUDED.session_province_owners END,
          session_factions = CASE WHEN EXCLUDED.session_factions IS NULL THEN matches.session_factions
            ELSE COALESCE(matches.session_factions, '{}'::jsonb) || EXCLUDED.session_factions END,
          career       = EXCLUDED.career,
@@ -196,6 +200,7 @@ export class PostgresMatchStore implements MatchStore {
         snapshot.matchRewardProgress ? JSON.stringify(snapshot.matchRewardProgress) : null,
         snapshot.ruleset ? JSON.stringify(snapshot.ruleset) : null,
         snapshot.sessionFactions ? JSON.stringify(snapshot.sessionFactions) : null,
+        snapshot.sessionProvinceOwners ? JSON.stringify(snapshot.sessionProvinceOwners) : null,
       ],
     );
     return result.rowCount === 1;

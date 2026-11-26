@@ -362,12 +362,14 @@ export function forgetMapBake(): void {
 
 
 /** The owner of node `id` AS THE VIEWER MAY KNOW IT: live when identified (or fog
- *  off), last-known from memory when only remembered, unknown otherwise. The
+ *  off), otherwise the last border sighting or full scan. The
  *  political fill and its cache signature both read THIS, never the raw truth —
  *  the map must not repaint a hidden capture (an intel leak the fog exists to stop). */
 export function knownOwner(id: string): string | null {
   const s = game.world();
   if (known(id)) return s.planets[id]?.owner ?? null;
+  const owners = s.provinceOwners?.[game.me()];
+  if (owners && Object.hasOwn(owners, id)) return owners[id]!;
   return memory.ownerOf(id);
 }
 /** Знание игрока о мирах для подписи выпечки: сверяется каждым кадром без строки по всем
