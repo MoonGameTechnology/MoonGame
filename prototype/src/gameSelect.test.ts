@@ -3,7 +3,8 @@ import { gameCss } from '../gameSheets.mjs';
 
 /** z-index правила с этим селектором в собранных листах игры. */
 function layerOf(css: string, selector: string): number {
-  const at = css.search(new RegExp(`(^|[}\\s,])${selector.replace(/[.#]/g, '\\$&')}\\s*\\{`));
+  const escaped = selector.replace(/[\\^$.*+?()[\]{}|#-]/g, '\\$&');
+  const at = css.search(new RegExp(`(^|[}\\s,])${escaped}\\s*\\{`));
   expect(at, selector).toBeGreaterThanOrEqual(0);
   const body = css.slice(css.indexOf('{', at), css.indexOf('}', at));
   return Number(/z-index:\s*(\d+)/.exec(body)?.[1]);
