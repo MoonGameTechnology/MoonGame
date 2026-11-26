@@ -235,7 +235,7 @@ export async function hubAuthorizedBase(): Promise<{ base: string; token: string
 }
 
 // Ускорение за ◆ из партии ходит в сеть по тому же правилу, что и вкладки хаба (TEC-3.2).
-setSpeedupAuth(hubAuthorizedBase);
+setSpeedupAuth(hubAuthorizedBase, () => shop?.walletChanged());
 
 export let friends: ReturnType<typeof initFriends> | null = null;
 

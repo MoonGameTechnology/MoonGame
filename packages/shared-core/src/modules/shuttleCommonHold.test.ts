@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { shuttleModule } from './shuttle';
 import { armyModule } from './army';
+import { constructionModule } from './construction';
 import { fleetOpsModule } from './fleetOps';
 import {
   createInitialState,
@@ -38,6 +39,10 @@ const data: GameData = parseGameData({
       traits: ['shuttle'],
       stats: { attack: 12, defense: 3, speed: 100, hp: 10, strikeRange: 180, cargoSize: 1 },
     },
+    lander: {
+      faction: 'x', traits: ['shuttle', 'lander'],
+      stats: { attack: 1, defense: 1, speed: 100, hp: 10, cargoSize: 1 },
+    },
     heavy_striker: {
       faction: 'x',
       traits: ['shuttle'],
@@ -50,7 +55,7 @@ const data: GameData = parseGameData({
   events: {},
 });
 
-const kernel = createKernel([armyModule, fleetOpsModule, shuttleModule]);
+const kernel = createKernel([armyModule, constructionModule, fleetOpsModule, shuttleModule]);
 const at = (s: GameState): Context => ({ now: s.time, data });
 const player = (id: string): Player => ({ id, name: id, faction: 'x', status: 'active', resources: {} });
 const planet = (id: string, owner: string | null, x: number, over: Partial<Planet> = {}): Planet => ({
@@ -218,6 +223,37 @@ describe('SHU-5.1 — общий трюм', () => {
     expect(code(s, act('fleet.split', { fleetId: 'CR', take: [{ unit: 'cruiser', count: 1 }] }))).toBe(
       'E_NO_CAPACITY',
     );
+  });
+
+  it('a boarding order follows the carrier into a merged fleet with its original deadline', () => {
+    const s = world();
+    s.fleets.CR2 = fleetAt('CR2', 'p1', 'HOME');
+    const loading = apply(s, loadSquad('sq:9'));
+    const merged = apply(advance(loading, 0.25), act('fleet.merge', { from: 'CR', into: 'CR2' }));
+    expect(merged.fleets.CR2!.aircraftLoading).toEqual(loading.fleets.CR!.aircraftLoading);
+    const finished = advance(merged, 0.25);
+    expect(finished.fleets.CR2!.hangar?.map((q) => q.id)).toContain('sq:9');
+    expect(finished.fleets.CR2!.aircraftLoading).toBeUndefined();
+  });
+
+  it.each(['bomber', 'lander'])('production keeps new %s units in port while a squadron boards', (unit) => {
+    const s = world();
+    const troop = unit === 'lander' ? 'infantry' : undefined;
+    s.planets.HOME!.hangar = [{
+      id: 'sq:9', units: [{ unit, count: 1 }],
+      ...(troop ? { cargo: [{ unit: troop, count: 1 }] } : {}),
+    }];
+    s.scheduled.push({
+      id: 'evt:0', seq: 0, type: 'construction.complete', at: 600_000,
+      payload: { planetId: 'HOME', playerId: 'p1', kind: 'unit', unit, count: 4, troop },
+    });
+    s.scheduleSeq = 1;
+    const finished = advance(apply(s, loadSquad('sq:9')), 0.5);
+    const boarded = finished.fleets.CR!.hangar?.find((q) => q.id === 'sq:9');
+    expect(boarded?.units).toEqual([{ unit, count: 1 }]);
+    expect(finished.planets.HOME!.hangar).toHaveLength(1);
+    expect(finished.planets.HOME!.hangar![0]!.units).toEqual([{ unit, count: 4 }]);
+    if (troop) expect(boarded?.cargo).toEqual([{ unit: troop, count: 1 }]);
   });
 
   it('флоты сливаются — шаттлы переезжают вместе с кораблями, а не пропадают', () => {

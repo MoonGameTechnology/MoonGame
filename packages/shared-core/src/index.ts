@@ -344,7 +344,7 @@ export {
   hasMissiles,
   isMissileStack,
   squadronSize,
-  aircraftLoadingClaim,
+  aircraftLoadingCarrier,
   aircraftLoadingPlaces,
   trimCargo,
   squadronCargoUsed,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /** TEC-3.2: the speed-up request keeps its id until a final answer. */
 const net = vi.hoisted(() => ({ match: 'm1' as string | null }));
 vi.mock('./netSession', () => ({ serverMatchId: () => net.match }));
+const walletChanged = vi.fn();
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('./toastStack', () => ({ queueNotice: (msg: string) => toasts.push(msg) }));
 
@@ -18,7 +19,8 @@ beforeEach(() => {
   sent.length = 0;
   toasts.length = 0;
   net.match = 'm1';
-  setSpeedupAuth(async () => ({ base: 'https://host', token: 'tok' }));
+  walletChanged.mockClear();
+  setSpeedupAuth(async () => ({ base: 'https://host', token: 'tok' }), walletChanged);
   vi.stubGlobal('fetch', async (url: string, init: { body?: string }) => {
     if (url === 'https://host/meta-economy/me')
       return {
@@ -61,6 +63,7 @@ describe('speedup client (TEC-3.2)', () => {
     expect(sent[0]).toMatchObject({ kind: 'construction', seq: 4, hours: 1 });
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toContain('11');
+    expect(walletChanged).toHaveBeenCalledTimes(1);
   });
 
   it('an unknown answer is retried under the SAME request id', async () => {
@@ -69,6 +72,7 @@ describe('speedup client (TEC-3.2)', () => {
     await settle();
     expect(sent).toHaveLength(3);
     expect(new Set(sent.map((b) => b.requestId)).size).toBe(1);
+    expect(walletChanged).toHaveBeenCalledTimes(1);
     expect(sent[0]).toMatchObject({ kind: 'research', technology: 'optics', hours: 0.5 });
   });
 
@@ -81,6 +85,7 @@ describe('speedup client (TEC-3.2)', () => {
     requestSpeedup({ kind: 'construction', seq: 4 }, 1);
     await settle();
     expect(sent).toHaveLength(3);
+    expect(walletChanged).not.toHaveBeenCalled();
     expect(toasts.at(-1)).toBeTruthy(); // «повторим при следующем входе»
     requestSpeedup({ kind: 'construction', seq: 9 }, 1);
     await settle();
@@ -110,6 +115,23 @@ describe('speedup client (TEC-3.2)', () => {
     await settle();
     expect(sent).toHaveLength(1);
     expect(toasts[0]).toContain('11');
+    expect(walletChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reread the wallet on a free finish', async () => {
+    replies = [{ status: 200, body: { ok: true, sovereigns: 0 } }];
+    requestSpeedup({ kind: 'construction', seq: 4 }, 1, 0, 1, true);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(walletChanged).not.toHaveBeenCalled();
+  });
+
+  it('reconciles an insufficient balance reported by the server', async () => {
+    replies = [{ status: 409, body: { error: 'E_SOVEREIGNS' } }];
+    requestSpeedup({ kind: 'construction', seq: 4 }, 1);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(walletChanged).toHaveBeenCalledTimes(1);
   });
 
   it('a lost session keeps the request for later instead of forgetting a possible debit', async () => {
@@ -151,6 +173,7 @@ describe('speedup client (TEC-3.2)', () => {
     await settle();
     expect(sent.at(-1)).toMatchObject({ path: 'card', cardId: 'card_speed_1h', kind: 'construction', seq: 4 });
     expect(sent.at(-1)).not.toHaveProperty('hours');
+    expect(walletChanged).not.toHaveBeenCalled();
   });
 
   it('without a session nothing is sent', async () => {

@@ -4,14 +4,14 @@
  *
  * Показываются только известные балансы; нулём неизвестный баланс не подменяется:
  *  - Суверены — та же золотая стеклянная плашка с «+» (`.dl-donate`), дверь в магазин
- *    «Снабжения» (решение владельца 2026-10-15: «магазин не скрывай»). Пока у основной
- *    игры нет авторитетного кошелька, на плашке нет числа — только знак и «+».
+ *    «Снабжения». Число — точный баланс из ответа аккаунта. Пока он неизвестен,
+ *    видны только знак и «+».
  *  - Варранты ⌖ — кошелёк аукциона, а клавиша при нём и есть дверь в аукцион: валюта и место,
  *    где её тратят, в одной кнопке. Число — последний ответ сервера; без входа 0, как в шапке
  *    самого аукциона.
  */
 import { t } from '../../localization/runtime';
-import { kfmt } from './format';
+import { kfmt, nfmt } from './format';
 import { SOV_SVG } from './icons';
 
 export interface HubWallet {
@@ -21,7 +21,7 @@ export interface HubWallet {
 
 /** Золотая плашка Суверенов — одна на хаб и строку статуса партии; `attr` — её метка нажатия. */
 export function sovereignChipHtml(n: number | null, attr: string): string {
-  const sov = n === null ? null : kfmt(n);
+  const sov = n === null ? null : nfmt(n);
   return (
     `<button type="button" class="dl-donate" ${attr} title="${t('hub.sovereigns')}" aria-label="${sov === null ? t('donate.open') : t('donate.aria', { n: sov })}">` +
     `<i aria-hidden="true">${SOV_SVG}</i>${sov === null ? '' : `<b>${sov}</b>`}<em aria-hidden="true">+</em>` +

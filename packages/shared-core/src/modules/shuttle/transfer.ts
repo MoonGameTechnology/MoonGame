@@ -5,7 +5,7 @@ import { serviceSitesForFleet } from '../../state/fortress';
 import type { Fleet, Planet, Squadron } from '../../state/gameState';
 import {
   AIRCRAFT_LOAD_HOURS,
-  aircraftLoadingClaim,
+  aircraftLoadingCarrier,
   fleetHoldFree,
   hasMissiles,
   shuttleBayAt,
@@ -20,7 +20,7 @@ export function startAircraftLoading(
   port: Planet,
   squad: Squadron,
 ): void {
-  if (fleet.battleId || fleet.assaultLanding || aircraftLoadingClaim(h.state, port.id, squad.id))
+  if (fleet.battleId || fleet.assaultLanding || aircraftLoadingCarrier(h.state, port.id, squad.id))
     return h.reject('E_FLEET_BUSY');
   const count = squadronSize(squad);
   const volume = stacksSize(squad.units, h.ctx.data);
@@ -35,7 +35,8 @@ export function startAircraftLoading(
     startAt: h.ctx.now,
     doneAt,
   });
-  h.schedule(doneAt, 'shuttle.load.done', { fleetId: fleet.id, owner: fleet.owner });
+  // The port and squadron survive a carrier merge. The claim follows the ships.
+  h.schedule(doneAt, 'shuttle.load.done', { portId: port.id, squadronId: squad.id, owner: fleet.owner });
 }
 
 function moveSquadron(from: Fleet | Planet, to: Fleet | Planet, squad: Squadron): void {
@@ -90,8 +91,8 @@ export function registerTransfers(api: ModuleSetupApi): void {
   });
 
   api.on('shuttle.load.done', (event, h) => {
-    const { fleetId } = event.payload as { fleetId: string };
-    const fleet = h.state.fleets[fleetId];
+    const { portId, squadronId } = event.payload as { portId: string; squadronId: string };
+    const fleet = aircraftLoadingCarrier(h.state, portId, squadronId);
     if (!fleet?.aircraftLoading?.length) return;
     const due = fleet.aircraftLoading.filter((claim) => claim.doneAt <= h.ctx.now);
     if (!due.length) return;

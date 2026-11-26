@@ -35,15 +35,17 @@ interface Pending {
 }
 
 let authorized: AuthorizedBase | null = null;
+let walletChanged: (() => void) | undefined;
 let inFlight = false;
 const resumed = new Set<string>();
 /** The tab's own copy: storage may refuse writes, and the request still must not be lost. */
 const memory = new Map<string, Pending>();
 const RETRY_MS = [1000, 3000];
 
-/** Хаб отдаёт сюда свой ответ на «есть ли авторизованный адрес». */
-export function setSpeedupAuth(fn: AuthorizedBase): void {
+/** Хаб предоставляет авторизацию и перечитывает кошелёк после расчёта за приказ. */
+export function setSpeedupAuth(fn: AuthorizedBase, onWalletChanged?: () => void): void {
   authorized = fn;
+  walletChanged = onWalletChanged;
 }
 
 const key = (matchId: string): string => `void.speedup.pending:${matchId}`;
@@ -157,6 +159,14 @@ async function send(matchId: string): Promise<void> {
         writePending(matchId, null);
         report(p, answer);
         if (p.path === 'card') detach('cards', loadCards());
+        else if (
+          (answer.status === 200 && typeof answer.body.sovereigns === 'number' && answer.body.sovereigns > 0) ||
+          (typeof answer.body.refunded === 'number' && answer.body.refunded > 0) ||
+          answer.body.error === 'E_SOVEREIGNS'
+        ) {
+          // The receipt contains the price, including on replay. Only the account knows the balance.
+          walletChanged?.();
+        }
         return;
       }
       if (answer.status === 401) {

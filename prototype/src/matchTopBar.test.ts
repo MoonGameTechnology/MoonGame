@@ -511,13 +511,15 @@ describe('строка статуса', () => {
     expect(status).toContain('class="dl-donate" data-donate="1"');
     expect(status).toContain(`aria-label="${t('donate.open')}"`);
     expect(status).not.toMatch(/dl-donate[^]*<b>/);
-    env.sovereigns = 1250;
-    m.renderTopBar([]);
-    expect(el('devline-status').innerHTML).toContain('<b>1.3k</b>');
+    for (const balance of [1251, 1250, 0]) {
+      env.sovereigns = balance;
+      m.renderTopBar([]);
+      expect(el('devline-status').innerHTML).toContain(`<b>${balance.toLocaleString('ru-RU')}</b>`);
+    }
     env.toolsHidden = true;
     m.renderTopBar([]);
     expect(el('devline-status').innerHTML).not.toContain('data-donate');
-    expect(rec.wallet).toBe(3);
+    expect(rec.wallet).toBe(5);
   });
 
   it('сохранение одиночной партии: «сохранить» всегда, «продолжить» — только на паузе', async () => {

@@ -17,7 +17,7 @@ import {
   syncIssuedGarrison,
 } from './kit';
 import { addUnits } from '../../util/stacks';
-import { basedLander, basedMachine } from '../../state/shuttle';
+import { aircraftLoadingCarrier, basedLander, basedMachine } from '../../state/shuttle';
 import { buildingLevel } from '../../data/schemas';
 import { completionModuleSnapshot } from '../../util/arsenalLoadout';
 import { coverPoints, worldDamageReduction } from '../../util/worldCover';
@@ -178,6 +178,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
         // модуля челноков нельзя вовсе — модули общаются только через шину.
         const seq = (h.state.squadronSeq ?? 0) + 1;
         h.state.squadronSeq = seq;
+        const available = (id: string) => !aircraftLoadingCarrier(h.state, planet.id, id);
         // Десантный челнок встаёт В СВОЮ эскадру вместе с бойцом (SHU-5.2): челнок без
         // бойца — это не челнок, а корпус без смысла, поэтому заказ без `troop` сюда
         // не доходит (отбит на приказе).
@@ -188,6 +189,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
             p.count,
             p.troop,
             `sq:${p.playerId}:${seq}`,
+            available,
           );
         } else
           planet.hangar = basedMachine(
@@ -198,6 +200,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
             p.modules,
             stars,
             rarity,
+            available,
           );
       } else if (planet.fortress && built?.domain === 'space') {
         const sequence = (h.state.fleetSeq ?? 0) + 1;

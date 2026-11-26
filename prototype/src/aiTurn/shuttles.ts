@@ -5,7 +5,7 @@
 import {
   getStance,
   fleetPositionAt,
-  aircraftLoadingClaim,
+  aircraftLoadingCarrier,
   fleetHoldFree,
   fleetShuttleBay,
   shuttleBayAt,
@@ -139,7 +139,7 @@ function loadCarrier(bot: AiTurn): HoldPick {
         (sq) =>
           sq.units.some((st) => STRIKE_SHUTTLES.includes(st.unit as never) && st.count > 0) &&
           squadronSize(sq) > 0 &&
-          stacksSize(sq.units, data) <= room && !aircraftLoadingClaim(state, dock.id, sq.id),
+          stacksSize(sq.units, data) <= room && !aircraftLoadingCarrier(state, dock.id, sq.id),
       );
       if (!liftable) return [];
       const prior = priorFor(f.id);

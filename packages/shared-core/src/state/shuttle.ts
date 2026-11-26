@@ -192,12 +192,10 @@ export function aircraftLoadingPlaces(fleet: Fleet): number {
   return fleet.aircraftLoading?.reduce((total, claim) => total + claim.volume, 0) ?? 0;
 }
 
-export function aircraftLoadingClaim(state: GameState, portId: string, squadronId: string) {
-  for (const fleet of Object.values(state.fleets)) {
-    const claim = fleet.aircraftLoading?.find((c) => c.from === portId && c.squadronId === squadronId);
-    if (claim) return claim;
-  }
-  return undefined;
+export function aircraftLoadingCarrier(state: GameState, portId: string, squadronId: string): Fleet | undefined {
+  return Object.values(state.fleets).find((fleet) =>
+    fleet.aircraftLoading?.some((c) => c.from === portId && c.squadronId === squadronId),
+  );
 }
 
 /** Свободные места трюма флота прямо сейчас: всё, что не занято наземкой, заявками на
@@ -338,9 +336,10 @@ export function basedMachine(
   modules?: readonly string[],
   stars?: Record<string, number>,
   rarity?: Record<string, string>,
+  available: (id: string) => boolean = () => true,
 ): Squadron[] {
   const out = hangar.map((q) => ({ ...q, units: q.units.map((st) => ({ ...st })) }));
-  const home = out.find((q) => q.units.some((st) => st.unit === unit));
+  const home = out.find((q) => q.units.some((st) => st.unit === unit) && available(q.id));
   if (home) {
     addUnits(home.units, unit, count, modules, stars, rarity);
     return out;
@@ -362,6 +361,7 @@ export function basedLander(
   count: number,
   troop: string,
   freshId: string,
+  available: (id: string) => boolean = () => true,
 ): Squadron[] {
   const out = hangar.map((q) => ({
     ...q,
@@ -373,7 +373,8 @@ export function basedLander(
       q.units.length > 0 &&
       q.units.every((st) => st.unit === unit) &&
       (q.cargo ?? []).length > 0 &&
-      (q.cargo ?? []).every((c) => c.unit === troop),
+      (q.cargo ?? []).every((c) => c.unit === troop) &&
+      available(q.id),
   );
   if (home) {
     addUnits(home.units, unit, count);
