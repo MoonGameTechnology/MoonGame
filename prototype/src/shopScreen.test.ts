@@ -9,6 +9,10 @@ import type {
 import { CORP_ART_BUILDINGS, corpArt } from './corpArt';
 import { initShop, shopDetailHtml, shopHtml, type ShopHost, type ShopState } from './shopScreen';
 
+import { requestResources, setSpeedupAuth } from './speedupClient';
+vi.mock('./netSession', () => ({ serverMatchId: () => 'm1' }));
+vi.mock('./toastStack', () => ({ queueNotice: vi.fn() }));
+
 beforeAll(() => setLocale('ru'));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -401,6 +405,42 @@ function server(
 }
 
 describe('магазин — вкладка', () => {
+  it('shows the account balance after a match resource purchase even when an older read is still in flight', async () => {
+    const host = hostOf();
+    const shop = initShop(host);
+    setSpeedupAuth(host.authorizedBase, shop.walletChanged);
+
+    let balance = 1251;
+    let reads = 0;
+    let posts = 0;
+    let finishOldRead: (() => void) | undefined;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url.endsWith('/matches/m1/resources') && init.method === 'POST') {
+        posts++;
+        balance--;
+        return { ...response({ ok: true, sovereigns: 1 }), status: 200 };
+      }
+      if (url.endsWith('/meta-economy/me')) {
+        const snapshot = view({ sovereigns: balance });
+        if (++reads === 2) await new Promise<void>(resolve => { finishOldRead = resolve; });
+        return response(snapshot);
+      }
+      return response(url.endsWith('/commerce/offers') ? { offers: [] } : { corp: null });
+    });
+
+    await shop.sync();
+    expect(shop.sovereigns()).toBe(1251);
+    const oldRead = shop.sync();
+    await vi.waitFor(() => expect(finishOldRead).toBeDefined());
+    requestResources('metal', 4);
+    await vi.waitFor(() => expect(posts).toBe(1));
+    finishOldRead!();
+    await oldRead;
+    await vi.waitFor(() => expect(shop.sovereigns()).toBe(1250));
+    expect(reads).toBe(3);
+    expect(posts).toBe(1);
+  });
+
   it.each([true, false])('фиатный товар не открывает шторку и не отправляет покупку (narrow=%s)', async (narrow) => {
     const posts = server();
     const host = hostOf({ narrow: () => narrow });
