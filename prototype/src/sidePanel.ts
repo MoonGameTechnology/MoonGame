@@ -141,7 +141,7 @@ import { splitOne } from './squadronPanel';
 import { speedupAct } from './speedupButtons';
 import { cursorTipPos } from './tipPlacement';
 import { arrivalHours } from './travelEta';
-import { toggleWingMore } from './wingOrders';
+import { explainGated, toggleWingMore } from './wingOrders';
 import { forkPanelHtml, planetPanelHtml, unknownPlanetHtml } from './worldCard';
 import { openSpyWindow } from './spyWindow';
 import { toggleDossierBlock } from './dossierFolds';
@@ -698,6 +698,7 @@ function onSideClick(ev: MouseEvent): void {
     openCodex(bEl.dataset.codex); // a build/ground tile → full specs (+ Build here)
     return;
   }
+  if (explainGated(bEl)) return; // помеченная кнопка: памятка с причиной, а не приказ (orderGate)
   const act = bEl.dataset.act;
   const arg = bEl.dataset.arg ?? '';
   if (act === 'close') {

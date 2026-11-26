@@ -818,8 +818,10 @@ describe('эскадра в воздухе', () => {
     expect(row.length).toBeLessThan(html.length);
     for (const a of ['aloftstrike', 'aloftpatrol', 'aloftsplit', 'wingrecall'])
       expect(row).toContain(order(a, 'S1'));
-    // Сесть некуда — перелёта нет; патруля нет — нечего и держать.
-    expect(html).not.toContain(act('aloftrelocate'));
+    // Сесть некуда — перелёт виден помеченным и называет причину (orderGate, заказ владельца
+    // 2026-11-26); готовые приказы стоят раньше него. Патруля нет — нечего и держать.
+    expect(row).toContain(`${order('aloftrelocate', 'S1')} title="${t('cmd.wing.relocate')} — ${t('order.why.no-base')}" aria-disabled="true" data-why="order.why.no-base"`);
+    expect(row.indexOf(act('aloftrelocate'))).toBeGreaterThan(row.indexOf(act('wingrecall')));
     expect(html).not.toContain(act('wingkeep'));
     expect(html).not.toContain(t('side.aloft.returning'));
   });
@@ -894,8 +896,9 @@ describe('эскадра в воздухе', () => {
       new RegExp(`^${t('side.aloft.order.home', { name: worldName(env.s, 'A') })} · <span class="pn-timer"`),
     );
     expect(html).toContain(`<div class="row dim">${t('side.aloft.returning')}</div>`);
+    // Бить, патрулировать и отзывать нельзя, но кнопки видны и называют причину.
     for (const a of ['aloftstrike', 'aloftpatrol', 'wingrecall'])
-      expect(html).not.toContain(act(a));
+      expect(html).toMatch(new RegExp(`${order(a, 'H1')} title="[^"]*" aria-disabled="true" data-why="order.why.returning"`));
   });
 
   it('перелёт на корабль — по имени флота; кнопка — когда игре есть куда сесть', async () => {
@@ -906,12 +909,12 @@ describe('эскадра в воздухе', () => {
       base: { kind: 'fleet', id: 'F1' },
     });
     expect(m.aloftPanelHtml(st)).toContain(t('side.aloft.order.relocate', { name: 'Флот «F1»' }));
-    expect(m.aloftPanelHtml(st)).not.toContain(act('aloftrelocate'));
+    expect(m.aloftPanelHtml(st)).toContain(`${order('aloftrelocate', 'H2')} title="${t('cmd.wing.relocate')} — ${t('order.why.no-base')}" aria-disabled="true"`);
     env.relocate = true;
-    expect(m.aloftPanelHtml(st)).toContain(order('aloftrelocate', 'H2'));
+    expect(m.aloftPanelHtml(st)).toContain(`${order('aloftrelocate', 'H2')} title="${t('cmd.wing.relocate')}">`);
   });
 
-  it('одну машину делить нечего; без кнопок ряда нет', async () => {
+  it('одну машину делить нечего; у повернувшей домой одиночки все приказы помечены', async () => {
     const { m } = await boot();
     expect(
       m.aloftPanelHtml(strike('S5', { units: [{ unit: 'interceptor', count: 1 }] })),
@@ -919,8 +922,12 @@ describe('эскадра в воздухе', () => {
     const lone = m.aloftPanelHtml(
       strike('H3', { leg: 'back', units: [{ unit: 'interceptor', count: 1 }] }),
     );
-    expect(lone).not.toMatch(/data-act="(?:aloft|wing)/);
-    expect(lone.endsWith(`<div class="row dim">${t('side.aloft.returning')}</div>`)).toBe(true);
+    expect(lone).not.toContain(act('aloftsplit'));
+    expect(lone).toContain(`<div class="row dim">${t('side.aloft.returning')}</div>`);
+    // Готового приказа нет ни одного: каждая плитка ряда (кроме «Ещё») — с причиной.
+    const tiles = lone.match(/data-act="(?:aloft|wing)(?!more)[a-z]*"[^>]*>/g) ?? [];
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) expect(tile).toContain('aria-disabled="true"');
   });
 });
 

@@ -24,7 +24,7 @@ export interface ConveyorView {
     at: number;
     durationMs: number;
     seq: number;
-    offer?: { act: string; arg: string; label: string; title: string };
+    offer?: { act: string; arg: string; label: string; title: string; gated?: true };
   } | null;
   /** Очередь после активной, в порядке исполнения. */
   /** Ждущие заказы. `id` — номер, которым заказ отменяют: с BLD-1 очередь живёт
@@ -71,7 +71,8 @@ export function conveyorHtml(
       `</div>`;
     if (a.offer) {
       const o = a.offer;
-      html += `<button class="conv-speed btn-second" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(o.title)}">${esc(o.label)}</button>`;
+      const gated = o.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : '';
+      html += `<button class="conv-speed btn-second${o.gated ? ' gated' : ''}" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(o.title)}"${gated}>${esc(o.label)}</button>`;
     }
     html += bar(` class="conv-fill" data-at="${a.at}" data-dur="${a.durationMs}"`);
   } else if (view.waitingCost !== null) {

@@ -76,8 +76,8 @@ describe('speedupOffer (TEC-3.2)', () => {
     expect(offer).toMatchObject({ kind: 'buy', hours: 9 / 60, leftHours: 0 });
   });
 
-  it('nothing to sell when the budget is spent, gold is off or there is no wallet', () => {
-    expect(speedupOffer(world(3), 'p1', 6, ctx(6 * HOUR), true)).toEqual({ kind: 'none' });
+  it('a spent budget is said, not hidden; gold off or no wallet sells nothing', () => {
+    expect(speedupOffer(world(3), 'p1', 6, ctx(6 * HOUR), true)).toEqual({ kind: 'spent' });
     const noGold = world();
     noGold.match.goldActions = false;
     expect(speedupOffer(noGold, 'p1', 6, ctx(24 * HOUR), true)).toEqual({ kind: 'none' });

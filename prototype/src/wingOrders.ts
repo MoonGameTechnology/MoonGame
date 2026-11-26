@@ -11,8 +11,10 @@
  */
 import { t } from '../../localization/runtime';
 import { wingOrderRow } from '../../decisions/wingOrderRow';
+import { READY, readyFirst, type OrderGate, type OrderWhy } from '../../decisions/orderGate';
 import { esc } from './format';
 import { skinIcon, type HoloIcon } from './holographicIcons';
+import { showGateTip } from './gateTip';
 
 /** Один приказ ряда. `glyph` — значок простой обложки, `icon` — голографической. */
 export interface WingOrder {
@@ -23,6 +25,9 @@ export interface WingOrder {
   label: string;
   /** Переключатель включён (патруль держится, бьёт по радару) — плитка горит, как «Бомбардировка» флота. */
   on?: boolean;
+  /** Приказ есть, но сейчас не пройдёт (`decisions/orderGate.ts`): плитка помечена, нажатие
+   *  называет причину вместо приказа. */
+  why?: OrderWhy;
 }
 
 /** Вид приказа: значок голографической обложки, значок простой, ключ подписи. Подпись — без
@@ -58,6 +63,41 @@ export function wingOrder(
   return { act, arg, icon, glyph, label: t(key, vars), ...(on === undefined ? {} : { on }) };
 }
 
+/** Приказ по воротам `gate`: скрыт — `null`, готов — обычная плитка, заблокирован — помеченная
+ *  плитка с причиной. */
+export function gatedOrder(
+  kind: WingOrderKind,
+  act: string,
+  arg: string,
+  gate: OrderGate,
+  vars?: Record<string, number>,
+): WingOrder | null {
+  if (gate === null) return null;
+  const o = wingOrder(kind, act, arg, undefined, vars);
+  return gate === READY ? o : { ...o, why: gate };
+}
+
+/** Текст причины, если нажата помеченная плитка (`aria-disabled` + `data-why`); иначе `null`. */
+export function blockedWhyText(el: HTMLElement): string | null {
+  if (!el.dataset?.why || el.getAttribute?.('aria-disabled') !== 'true') return null;
+  let vars: Record<string, string | number> | undefined;
+  try {
+    vars = el.dataset.whyVars ? (JSON.parse(el.dataset.whyVars) as Record<string, string | number>) : undefined;
+  } catch {
+    vars = undefined;
+  }
+  return t(el.dataset.why, vars);
+}
+
+/** Нажата помеченная кнопка — показать памятку с причиной у неё и вернуть `true` (приказа
+ *  нет); обычная — `false`. Общая для плиток эскадры, ряда команд флота и ускорения. */
+export function explainGated(el: HTMLElement): boolean {
+  const why = blockedWhyText(el);
+  if (why === null) return false;
+  showGateTip(el, why);
+  return true;
+}
+
 /** Какой ряд раскрыт кнопкой «Ещё»: id эскадры или вылета. */
 let moreFor: string | null = null;
 
@@ -67,10 +107,18 @@ export function toggleWingMore(key: string): void {
 }
 
 function tile(o: WingOrder, mark: '' | 'extra' | 'wing-more'): string {
-  const cls = `btn-second${o.on ? ' on' : ''}${mark ? ` ${mark}` : ''}`;
+  const cls = `btn-second${o.on ? ' on' : ''}${o.why ? ' gated' : ''}${mark ? ` ${mark}` : ''}`;
   const pressed = o.on === undefined ? '' : ` aria-pressed="${o.on}"`;
+  // Заблокированная плитка нажимается (как «Разделить» флота): `disabled` проглотил бы
+  // нажатие, а на телефоне подсказки мыши нет — причину скажет нажатие.
+  const reason = o.why ? t(o.why.key, o.why.vars) : '';
+  const gated = o.why
+    ? ` aria-disabled="true" data-why="${esc(o.why.key)}"` +
+      (o.why.vars ? ` data-why-vars="${esc(JSON.stringify(o.why.vars))}"` : '')
+    : '';
+  const title = reason ? `${o.label} — ${reason}` : o.label;
   return (
-    `<button type="button" class="${cls}" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(o.label)}"${pressed}>` +
+    `<button type="button" class="${cls}" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(title)}"${pressed}${gated}>` +
     `<span class="ci" aria-hidden="true">${skinIcon(o.icon, o.glyph)}</span><span class="cl">${esc(o.label)}</span></button>`
   );
 }
@@ -78,7 +126,8 @@ function tile(o: WingOrder, mark: '' | 'extra' | 'wing-more'): string {
 /** Ряд приказов карточки; `key` — id эскадры или вылета, для кнопки «Ещё». Пустые места
  *  (`false`, `null`) — приказы, которых сейчас нет. Без приказов — ''. */
 export function wingOrdersHtml(list: readonly (WingOrder | false | null)[], key: string): string {
-  const orders = list.filter((o): o is WingOrder => !!o);
+  // Готовые раньше помеченных: на свёрнутом листе видны первые две плитки.
+  const orders = readyFirst(list.filter((o): o is WingOrder => !!o), (o) => !!o.why);
   if (orders.length === 0) return '';
   const row = wingOrderRow(orders.length);
   const open = row.more && moreFor === key;

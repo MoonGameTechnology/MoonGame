@@ -44,6 +44,7 @@ import { pcUi } from './graphicsPrefs';
 import {
   assaultHereTarget,
   autoRetreatAt,
+  bombardBlockFor,
   bombardFleetsFor,
   isAutoAssault,
   troopsInputFor,
@@ -395,6 +396,7 @@ export function renderCmdBar(): void {
   const hereTarget = assaultHereTarget(ids);
   const bombardOn = bombardFleetsFor(ids, false).length > 0;
   const bombardReady = !bombardOn && bombardFleetsFor(ids, true).length > 0;
+  const bombardWhy = bombardOn || bombardReady ? null : bombardBlockFor(ids); // orderGate
   const shown = cmdShown({
     stoppable: anyStoppable,
     castHero: !!castHero,
@@ -405,6 +407,7 @@ export function renderCmdBar(): void {
     assaultHere: hereTarget !== null,
     bombardReady,
     bombarding: bombardOn,
+    bombardBlocked: !!bombardWhy,
     // «Слить» и «Десант» — по составу (правило 3б): нет напарника или некого грузить —
     // нет и кнопки.
     mergeable: mergeOk,
@@ -444,8 +447,9 @@ export function renderCmdBar(): void {
           '⊗',
           t('cmd.bombard'),
           bombardOn ? 'on ctx' : 'ctx',
-          false,
+          !!bombardWhy,
           bombardOn ? t('cmd.bombard.stop.hint') : t('cmd.bombard.hint'),
+          bombardWhy,
         )
       : '') +
     cmdBtn('target', '◎', t('cmd.target'), '', false, t('cmd.target.hint')) +

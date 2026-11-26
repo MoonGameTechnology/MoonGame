@@ -28,7 +28,10 @@ import { MAX_QUEUE_SPEEDUP_HOURS } from '../packages/protocol/src/index';
 export type SpeedupOffer =
   | { kind: 'finish' }
   | { kind: 'buy'; hours: number; price: number; leftHours: number; realHours: number; finish: boolean }
-  | { kind: 'none' };
+  | { kind: 'none' }
+  /** Ускорять есть что, но суточный бюджет K исчерпан: кнопка видна с причиной
+   *  (`decisions/orderGate.ts`, заказ владельца 2026-11-26). */
+  | { kind: 'spent' };
 
 const MINUTE = 1 / 60;
 const floorMinutes = (hours: number, step: number): number =>
@@ -56,7 +59,7 @@ export function speedupOffer(
   const paidRemainder = remainingHours - def.freeFinishMinutes * MINUTE;
   const finish = remainingHours <= step && paidRemainder <= left && paidRemainder <= MAX_QUEUE_SPEEDUP_HOURS;
   const hours = finish ? paidRemainder : floorMinutes(Math.min(step, left, paidRemainder, MAX_QUEUE_SPEEDUP_HOURS), 1);
-  if (!(hours > 0)) return { kind: 'none' };
+  if (!(hours > 0)) return left < MINUTE ? { kind: 'spent' } : { kind: 'none' };
   return {
     kind: 'buy', hours, finish,
     realHours: (finish ? remainingHours : hours) / rate,

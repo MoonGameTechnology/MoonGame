@@ -195,18 +195,35 @@ try {
         );
       }
 
-      // Заправка: строка состояния ведёт отсчёт, взлёта и слияния нет, погрузка и делёж есть.
+      // Заправка: строка состояния ведёт отсчёт. Взлёт и слияние ВИДНЫ, но помечены (заказ
+      // владельца 2026-11-26, decisions/orderGate.ts); погрузка и делёж готовы.
       await page.evaluate((q) => window.__hangarTest.fuel(q, 25), ids.a);
       await frame();
       if (phone && !(await page.locator('#side [data-act="wingsplit"]').isVisible()))
         await page.locator('#mobile-sheet .mobile-info').tap();
       assert.equal(await page.locator('#side .phead .pn-timer').count(), 1, 'отсчёт заправки в строке');
-      for (const [act, n] of [['wingstrike', 0], ['wingpatrol', 0], ['wingmerge', 0], ['sqload', 1], ['wingsplit', 1]])
-        assert.equal(
-          await page.locator(`#side [data-act="${act}"][data-arg="${ids.a}"]`).count(),
-          n,
-          `на заправке ${act}: ${n}`,
-        );
+      for (const [act, gated] of [['wingstrike', true], ['wingpatrol', true], ['wingmerge', true], ['sqload', false], ['wingsplit', false]]) {
+        const btn = page.locator(`#side [data-act="${act}"][data-arg="${ids.a}"]`);
+        assert.equal(await btn.count(), 1, `на заправке ${act} видна`);
+        assert.equal(await btn.getAttribute('aria-disabled'), gated ? 'true' : null, `на заправке ${act} помечена: ${gated}`);
+      }
+      // Помеченная нажимается и называет причину, а эскадра остаётся в порту.
+      const strikeBtn = page.locator(`#side [data-act="wingstrike"][data-arg="${ids.a}"]`);
+      if (!(await strikeBtn.isVisible()) && phone) await page.locator('#side .wing-more').first().tap();
+      assert.equal(await strikeBtn.getAttribute('data-why'), 'order.why.refuel');
+      const dashed = await strikeBtn.evaluate((el) => window.getComputedStyle(el).borderStyle);
+      assert.ok(dashed.includes('dashed'), `пунктир у помеченной: ${dashed}`);
+      // Playwright считает aria-disabled выключенной; игрок её нажимает — жмём силой.
+      await (phone ? strikeBtn.tap({ force: true }) : strikeBtn.click({ force: true }));
+      await frame();
+      assert.equal(await page.evaluate((q) => window.__hangarTest.where(q), ids.a), 'port', 'помеченная не запустила удар');
+      const why = await strikeBtn.getAttribute('title');
+      const reason = why.slice(why.indexOf(' — ') + 3);
+      // Памятка встаёт у кнопки (gateTip.ts) — и на телефоне, где лента под окном сведений спрятана.
+      const tip = page.locator('#gate-tip');
+      assert.ok(await tip.isVisible(), 'памятка видна');
+      assert.ok((await tip.innerText()).includes(reason), `памятка называет причину: ${reason}`);
+      await shot('3c-pamyatka');
       await shot('3b-zapravka');
       await page.evaluate((q) => window.__hangarTest.fuel(q, 0), ids.a);
       await frame();

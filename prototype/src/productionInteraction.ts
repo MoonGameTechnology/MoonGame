@@ -10,6 +10,7 @@ import type { YardHost, YardTab } from './shipyard';
 import type { BuildCategory } from './buildScreen';
 import { toggleLaneStrip } from './productionQueueView';
 import { speedupAct } from './speedupButtons';
+import { explainGated } from './wingOrders';
 
 interface Navigation {
   planet: string;
@@ -23,6 +24,7 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
   if (income) { host.openInfo?.(`income:${income}`, income); return true; }
   if (tg.closest('[data-pw-strip-more]')) { toggleLaneStrip(); nav.repaint(); return true; }
   const speed = tg.closest<HTMLElement>('[data-pw-speed]');
+  if (speed && explainGated(speed)) return true; // помеченная: памятка с причиной (orderGate)
   if (speed && speedupAct(speed.dataset.pwSpeed ?? '', speed.dataset.pwSpeedarg ?? '', host.me())) { nav.repaint(); return true; }
   const cancel = tg.closest<HTMLElement>('[data-pw-cancel]')?.dataset.pwCancel;
   const resume = tg.closest<HTMLElement>('[data-pw-resume]')?.dataset.pwResume;

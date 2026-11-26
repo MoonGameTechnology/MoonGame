@@ -181,7 +181,7 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
         ? `<span class="pw-speeds">${[j.speed, j.card]
             .map((b) =>
               b
-                ? `<button class="pw-speed" data-pw-speed="${esc(b.act)}" data-pw-speedarg="${esc(b.arg)}" title="${esc(b.title)}">${esc(b.label)}</button>`
+                ? `<button class="pw-speed${b.gated ? ' gated' : ''}" data-pw-speed="${esc(b.act)}" data-pw-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
                 : '',
             )
             .join('')}</span>`

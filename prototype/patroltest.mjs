@@ -365,14 +365,18 @@ try {
 
         // Новый вылет — новый выбор: игрок тапает его на карте.
         await page.evaluate((id) => window.__patrolTest.pickStrike(id), again.id);
-        // «Вернуть» разворачивает эскадру домой, снимает удержание, и кнопка уходит из панели.
+        // «Вернуть» разворачивает эскадру домой и снимает удержание; кнопка остаётся помеченной
+        // с причиной «уже повернула домой» (decisions/orderGate.ts, заказ владельца 2026-11-26).
         const recall = await open(page.locator(`[data-act="wingrecall"][data-arg="${again.id}"]`));
         await press(recall);
         const [back] = await page.evaluate(() => window.__patrolTest.patrols());
         assert.equal(back?.leg, 'back', 'патруль повернул домой');
         assert.equal(back?.hold, false, 'вернул игрок — встать снова сам патруль не должен');
         assert.deepEqual(await page.evaluate(() => window.__patrolTest.marks()), []);
-        await recall.waitFor({ state: 'detached' });
+        await page.waitForFunction(
+          (id) => document.querySelector(`[data-act="wingrecall"][data-arg="${id}"]`)?.getAttribute('data-why') === 'order.why.returning',
+          again.id,
+        );
 
         // Эскадра дома и ждёт с удержанием — карточка отпускает её своей кнопкой.
         await page.evaluate((id) => window.__patrolTest.leg(id), back.id);

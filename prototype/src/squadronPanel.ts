@@ -85,6 +85,9 @@ export interface SquadronCard {
   /** Эскадра УМЕЕТ патрулировать (правило 6). Кнопка доступна, когда готова база —
    *  `canStrike`. */
   canPatrol: boolean;
+  /** Машины умеют патрулировать (есть радиус и срок) — приказ у эскадры есть, даже когда
+   *  сейчас его отобьёт десант на борту (`decisions/orderGate.ts`). */
+  patrolKind: boolean;
   /** Есть своя база, куда звено перелетит (правило 7). Кнопка доступна, когда готова
    *  база, — `canStrike`. */
   canRelocate: boolean;
@@ -135,6 +138,7 @@ export function squadronCards(
       cargo,
       canStrike: opts.mine && !missiles && free,
       canPatrol: opts.mine && !missiles && plan.hours > 0 && plan.radius > 0 && cargo.length === 0,
+      patrolKind: plan.hours > 0 && plan.radius > 0,
       canRelocate: opts.mine && !missiles && (opts.relocate?.(sq) ?? false),
       canSplit: opts.mine && splitOne(sq) !== null,
       // Сводятся только готовые: пока эта эскадра или все её пары заправляются, плитки нет

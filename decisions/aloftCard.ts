@@ -70,6 +70,8 @@ export interface AloftCard {
   returning: boolean;
   canStrike: boolean;
   canPatrol: boolean;
+  /** Машины умеют патрулировать — приказ есть, даже когда его отобьёт возврат или десант. */
+  patrolKind: boolean;
   canRecall: boolean;
   canRelocate: boolean;
   canSplit: boolean;
@@ -138,6 +140,7 @@ export function aloftCard(
     returning,
     canStrike: !returning, // правило 3
     canPatrol: !returning && plan.hours > 0 && plan.radius > 0 && cargo.length === 0, // правило 4
+    patrolKind: plan.hours > 0 && plan.radius > 0,
     canRecall: !returning,
     canRelocate: opts.relocate, // правило 6
     canSplit: opts.split,

@@ -12,9 +12,15 @@
  * взведено слияние, имя становится «сюда».
  */
 import type { Action, GameState, Planet, Squadron } from '../../packages/shared-core/src/index';
-import { hasMissiles, MISSILE_SALVO } from '../../packages/shared-core/src/index';
+import { fleetShuttleBay, hasMissiles, MISSILE_SALVO } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { parkedState } from '../../decisions/hangarBadge';
+import {
+  loadGate,
+  parkedSquadronGates,
+  unloadGate,
+  type OrderGate,
+} from '../../decisions/orderGate';
 import { fleetCallsign } from './fleetName';
 import { esc, fmtEta } from './format';
 import { data, loadShuttle, unloadShuttle } from './game';
@@ -31,7 +37,7 @@ import { ownerColor } from './mapPalette';
 import { cardHeader } from './panelKit';
 import { worldName } from './planetName';
 import { HOUR } from './time';
-import { wingOrder, wingOrdersHtml, type WingOrder } from './wingOrders';
+import { gatedOrder, wingOrder, wingOrdersHtml, type WingOrder } from './wingOrders';
 import { liveTimerHtml } from './liveTimers';
 import { unitRows } from './worldCard';
 import {
@@ -134,21 +140,67 @@ function boardsText(sq: Squadron): string {
   return t('avia.ships', { n: sq.units.reduce((n, st) => n + st.count, 0) });
 }
 
-/** Перегрузка ЭТОЙ эскадры между портом и стоящим у мира своим носителем. Ядро возит
- *  соединение целиком, поэтому приказ есть, только когда на той стороне хватит места. */
+/** Носитель ли флот: у него есть трюм под шаттлы, занят он или нет. Тот же источник, что у
+ *  ангара (`fleetHangar`): трюм дают и корпуса, и модули — у корабля героя он модульный. */
+const carries = (f: GameState['fleets'][string], s: GameState): boolean =>
+  hasHangar(fleetHangar(f, data, s));
+
+/** Перегрузка ЭТОЙ эскадры между портом и своим носителем у мира. Ядро возит соединение
+ *  целиком; кнопка видна, когда носитель у мира есть, а мешающее условие — бой, путь, второй
+ *  носитель, нехватка мест — называет нажатие (`decisions/orderGate.ts`). */
 function transferOrder(spot: Spot, card: SquadronCard, deps: SquadronCardDeps): WingOrder | null {
   const s = deps.world;
+  let gate: OrderGate;
   if (spot.kind === 'port') {
-    const ship = dockedCarrier(Object.values(s.fleets), spot.planet.id, deps.me, data);
+    const mine = Object.values(s.fleets).filter(
+      (f) => f.owner === deps.me && f.location === spot.planet.id && carries(f, s),
+    );
+    // Кандидаты ядра (`dockedCarrier`): стоят, не в бою, с местом в трюме. Причина «флотов
+    // несколько» — только среди них: занятый или полный флот у мира грузу не мешает.
+    const idle = mine.filter((f) => !f.movement && !f.battleId && fleetShuttleBay(f, data) > 0);
+    const ship = dockedCarrier(idle, spot.planet.id, deps.me, data);
     const hold = ship ? fleetHangar(ship, data, s) : null;
-    if (!ship || !hasHangar(hold) || hold.free < card.places) return null;
-    return wingOrder('load', 'sqload', card.id);
+    // Свободного нет — объясняем по первому флоту с трюмом: бой, путь или полный трюм.
+    const busy = idle.length === 0 ? mine[0] : undefined;
+    gate = loadGate({
+      carriers: idle.length > 1 ? idle.length : mine.length > 0 ? 1 : 0,
+      carrierBattle: !!busy?.battleId,
+      carrierMoving: !!busy?.movement,
+      need: card.places,
+      free: hasHangar(hold) ? hold.free : 0,
+    });
+    return gatedOrder('load', 'sqload', card.id, gate);
   }
   const f = s.fleets[spot.fleetId];
-  const at = f?.location ? s.planets[f.location] : undefined;
-  if (!f || !at || f.movement || f.battleId || at.owner !== deps.me) return null;
-  if (!hasHangar(planetHangar(at, data))) return null;
-  return wingOrder('unload', 'squnload', card.id);
+  if (!f) return null;
+  const at = f.location ? s.planets[f.location] : undefined;
+  gate = unloadGate({
+    battle: !!f.battleId,
+    moving: !!f.movement,
+    atOwnWorld: !!at && at.owner === deps.me,
+    port: !!at && hasHangar(planetHangar(at, data)),
+  });
+  return gatedOrder('unload', 'squnload', card.id, gate);
+}
+
+/** Факты стоянки для ворот приказов (`decisions/orderGate.ts`): бой базы, остаток заправки
+ *  строкой, куда лететь, с кем сливаться и чем отделять. */
+function parkedGates(spot: Spot, card: SquadronCard, deps: SquadronCardDeps) {
+  const sq = squadronOf(spot, deps, card.id);
+  const from = spot.kind === 'port' ? { planetId: spot.planet.id } : { fleetId: spot.fleetId };
+  const now = deps.world.time;
+  return parkedSquadronGates({
+    missiles: card.missiles,
+    baseBattle: spot.view.blocked === 'busy',
+    refuelLeft: card.refuelAt === null ? null : fmtEta((card.refuelAt - now) / HOUR),
+    patrolKind: card.patrolKind,
+    cargo: card.cargo.length > 0,
+    relocateSpots: sq ? squadronRelocateSpots(sq, from).length : 0,
+    machines: card.machines,
+    mixedCargo: new Set(card.cargo.map((c) => c.unit)).size > 1,
+    mergePartners: mergeTargets(spot.view, card.id, data).length,
+    mergeReady: mergeTargets(spot.view, card.id, data, now).length,
+  });
 }
 
 /** Карточка своей эскадры на стоянке; `null` — такой эскадры у места больше нет. */
@@ -178,23 +230,22 @@ export function parkedSquadronHtml(id: string, deps: SquadronCardDeps): string |
     cardHeader(ownerColor(deps.me), title, '', { subLive: notes.join(' · ') }) +
     unitRows(card.stacks);
   if (spot.view.boarding?.has(id)) return h + siblingsHtml(spot.view, id, false, deps.world.time);
-  // Плитка есть, только если приказ пройдёт сейчас: готовность базы у удара, патруля и
-  // перелёта общая (`canStrike`), и серая плитка здесь обещала бы то, чего нет.
-  const ready = card.canStrike;
+  // Ворота приказов (`decisions/orderGate.ts`): приказ, которого у эскадры нет, скрыт; тот,
+  // что есть, но сейчас не пройдёт, виден помеченным, и нажатие называет причину.
+  const gates = parkedGates(spot, card, deps);
   const merging = squadMerge?.from === card.id;
-  // Ракеты пускаются, пока база не в бою: заправка им не нужна.
-  const launch = card.missiles && spot.view.blocked !== 'busy';
   const salvo = Math.min(MISSILE_SALVO, card.machines);
+  const mergeOrder = gatedOrder('merge', 'wingmerge', id, gates.merge);
   const orders = [
-    launch && wingOrder('launch', 'msllaunch', id),
-    launch && salvo > 1 && wingOrder('salvo', 'mslsalvo', id, undefined, { n: salvo }),
-    ready && wingOrder('strike', 'wingstrike', id),
-    ready && card.canPatrol && wingOrder('patrol', 'wingpatrol', id),
-    ready && card.canRelocate && wingOrder('relocate', 'wingrelocate', id),
+    gatedOrder('launch', 'msllaunch', id, gates.launch),
+    salvo > 1 && gatedOrder('salvo', 'mslsalvo', id, gates.launch, { n: salvo }),
+    gatedOrder('strike', 'wingstrike', id, gates.strike),
+    gatedOrder('patrol', 'wingpatrol', id, gates.patrol),
+    gatedOrder('relocate', 'wingrelocate', id, gates.relocate),
     transferOrder(spot, card, deps),
-    card.canSplit && wingOrder('split', 'wingsplit', id),
+    gatedOrder('split', 'wingsplit', id, gates.split),
     // Слияние взведено — плитка горит, повторное нажатие его снимает.
-    card.canMerge && wingOrder('merge', 'wingmerge', id, merging),
+    mergeOrder && { ...mergeOrder, on: merging },
     // Держит патруль и ждёт дома заправки: плитка горит, нажатие отпускает.
     card.hold && wingOrder('keep', 'wingrelease', id, true),
   ];

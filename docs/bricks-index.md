@@ -46,6 +46,7 @@
 | TRN-6 | ⏳ | proto docs | `docs/backlog.md` | Матрица «механика → упражнение → результат» (§14.4, §14.10). |
 | UIX-8.2 | 🔶 | proto | `docs/backlog.md` | Настройка матча и совет учёных. |
 | UIX-13.2 | ⏳ | docs | `docs/backlog.md` | Плейтест с секундомером до и после. |
+| UIX-18.1 | ✅ | proto | `docs/backlog.md` | Приказ есть, но не пройдёт — кнопка видна с причиной. |
 | CORP-20 | ⏳ | core srv proto | `docs/backlog.md` | Битва четырёх корпораций. |
 | CORP-21 | ⏳ | data | `docs/backlog.md` | Карта для битвы четырёх корпораций. |
 | SPM-0 | ✅ | docs | `docs/backlog.md` | Развилки решены владельцем (2026-11-20). |

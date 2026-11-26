@@ -748,6 +748,12 @@ button.b{border-radius:2px;padding:5px 10px;margin:3px 4px 2px 0;font-size:var(-
 .btn-quiet:is(:disabled,[aria-disabled="true"]){border-color:transparent;background:none;}
 /* Серая кнопка с причиной нажимается: нажатие говорит, почему нельзя (cmdBtn, why). */
 :is(.btn-main,.btn-second,.btn-quiet)[aria-disabled="true"]{cursor:help;}
+/* Приказ есть, но сейчас не пройдёт (decisions/orderGate.ts, заказ владельца 2026-11-26):
+   пунктирная рамка и замок в углу — кнопка не сломана, её держит условие; нажатие называет его. */
+:is(.btn-main,.btn-second,.btn-quiet,.pw-speed)[aria-disabled="true"]:is([data-why],.gated){
+  position:relative;border-style:dashed;opacity:.72;cursor:help;}
+:is(.btn-main,.btn-second,.btn-quiet,.pw-speed)[aria-disabled="true"]:is([data-why],.gated)::after{
+  content:'🔒';position:absolute;top:2px;right:4px;font-size:var(--fs-caption);line-height:1;opacity:.9;pointer-events:none;}
 :is(.btn-main,.btn-second,.btn-quiet):focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px;}
 /* Крестик ✕ — закрыть окно, панель, плашку или убрать строку списка. Заказ владельца
    2026-10-12: «все кнопки крестик обвести красным, чтоб выделялись из общего фона». Вид у всех
