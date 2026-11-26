@@ -9,6 +9,7 @@ User=moon-apk
 Group=moon-apk
 ExecStart=/usr/bin/node /opt/moongame-ops/deploy/apk/publish.mjs
 Environment=APK_PUBLIC_DIR=/var/lib/moongame-apk/public
+LoadCredential=github-token:/etc/moongame-apk-publish/github-token
 StateDirectory=moongame-apk
 StateDirectoryMode=0755
 TimeoutStartSec=420
