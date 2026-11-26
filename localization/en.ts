@@ -4163,6 +4163,10 @@ export const en: Record<string, string> = {
   'meta.reward.engineering': 'Personal engineering pack',
   'meta.reward.guardian_skin': 'Guardian appearance',
   'meta.reward.visual_set': 'Season visual set',
+  'meta.reward.warrants': 'Warrants',
+  'meta.reward.medal': 'Season medal',
+  'meta.reward.portrait_frame': 'Portrait frame',
+  'meta.reward.crate': 'Supply crate',
   'commerce.offer.supply_personal.name': 'Personal materials pack',
   'commerce.offer.supply_personal.contents':
     'Personal materials; items made from them remain personal.',

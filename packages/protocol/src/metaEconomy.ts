@@ -18,6 +18,8 @@ export interface MetaSeasonState {
   claimed: string[];
   choices: Record<string, string>;
   contracts: Record<string, number>;
+  /** Season XP earned past the last level; each `overflow.xp` of it is one supply crate. */
+  overflowXp?: number;
 }
 
 export interface MetaOperationState {

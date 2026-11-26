@@ -97,7 +97,7 @@ describe('deferred rewards for active eliminated players', () => {
       participation: true,
       finalReward: { reason: 'eliminated', score: 601, kills: 37 },
     });
-    expect(await f.market.balance('alice')).toBe(12);
+    expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
   });
 
   it('reuses the committed seed/facts across a failed settlement, restart, delayed sweep and repeated read', async () => {
@@ -114,7 +114,7 @@ describe('deferred rewards for active eliminated players', () => {
     expect(view.finalReady).toBe(true);
     await f.delivery().sweep();
     expect(await f.service.matchRewards('alice', 'match')).toEqual(view);
-    expect(await f.market.balance('alice')).toBe(12);
+    expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
   });
 
   it('stores a reason for an abandoned player and never pays for a previous account tenure', async () => {
@@ -142,6 +142,6 @@ describe('deferred rewards for active eliminated players', () => {
     f.catalog.finalMatch!.baseWarrants = 200;
     ledger.players[rewardPlayerKey('p1', 0)]!.lastOrderAt = 99 * f.hour;
     await f.delivery().deliver(f.snapshot);
-    expect(await f.market.balance('alice')).toBe(12);
+    expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
   });
 });

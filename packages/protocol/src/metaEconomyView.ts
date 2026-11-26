@@ -28,6 +28,20 @@ export interface MetaRecipeView {
   salvage: Array<{ materialId: string; quantity: number }>;
 }
 
+/** What one cell of the season track grants, as the catalog says (2026-11-26): the season
+ *  screen draws its icon and amount from it. */
+export interface MetaSeasonRewardView {
+  labelKey: string;
+  materials?: Record<string, number>;
+  module?: string;
+  choices?: string[];
+  cosmetic?: string;
+  goalMaterials?: boolean;
+  warrants?: number;
+  /** A degree of the season medal: 3 = III, 2 = II, 1 = I. */
+  medal?: 1 | 2 | 3;
+}
+
 export interface MetaSeasonView {
   id: string;
   nameKey: string;
@@ -61,7 +75,13 @@ export interface MetaSeasonView {
     choices: string[];
     /** The module a free reward grants outright (not a choice); absent otherwise. */
     module?: string;
+    /** The full grant of each track; absent from a server before 2026-11-26. */
+    freeReward?: MetaSeasonRewardView;
+    premiumReward?: MetaSeasonRewardView;
   }>;
+  /** Past the last level: a crate per `xp` of season XP; `crates` granted, `progress` toward
+   *  the next one. Absent when the season has no overflow. */
+  overflow?: { xp: number; reward: MetaSeasonRewardView; crates: number; progress: number };
 }
 
 /** The end-of-match drop tables as the server rolls them, so the arsenal can disclose

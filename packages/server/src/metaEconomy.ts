@@ -33,6 +33,7 @@ import type {
   MetaStoreOfferView,
   MetaSupplyGoalCommand,
 } from '@void/protocol';
+import { grantSeasonMedal, seasonLevel, seasonView } from './metaSeasonTrack';
 import { chanceForPlace, pickFromPool, rollStream, type DropTables } from './dropRoller';
 import type {
   MetaEconomyCatalog,
@@ -304,43 +305,7 @@ export class MetaEconomy {
         items,
         salvageableItemIds,
         cosmetics: [...account.cosmetics],
-        seasons: this.deps.catalog.seasons.map((season) => {
-          const progress = account.season[season.id];
-          const endsAt = season.startsAt + season.durationDays * DAY;
-          return {
-            id: season.id,
-            nameKey: season.nameKey,
-            startsAt: season.startsAt,
-            endsAt,
-            levels: season.levels,
-            xpPerLevel: season.xpPerLevel,
-            ...(season.dailyXp ? { dailyXp: season.dailyXp } : {}),
-            xp: progress?.xp ?? 0,
-            level: this.seasonLevel(season, progress),
-            premium: progress?.premium ?? false,
-            active: account.activeSeasonId === season.id,
-            started: progress !== undefined,
-            archived: now >= endsAt,
-            contracts: season.contracts.map((contract) => ({
-              id: contract.id,
-              metric: contract.metric,
-              target: contract.target,
-              progress: progress?.contracts[contract.id] ?? 0,
-              xp: contract.xp,
-              available: now >= season.startsAt + (contract.week - 1) * 7 * DAY,
-              completed: progress?.claimed.includes(`contract:${contract.id}`) ?? false,
-            })),
-            milestones: season.milestones.map((milestone) => ({
-              level: milestone.level,
-              free: milestone.free.labelKey,
-              premium: milestone.premium.labelKey,
-              freeClaimed: progress?.claimed.includes(`free:${milestone.level}`) ?? false,
-              premiumClaimed: progress?.claimed.includes(`premium:${milestone.level}`) ?? false,
-              choices: milestone.free.choices ?? [],
-              ...(milestone.free.module ? { module: milestone.free.module } : {}),
-            })),
-          };
-        }),
+        seasons: this.deps.catalog.seasons.map((season) => seasonView(season, account, now)),
         drops: this.deps.catalog.finalMatch ? {
           pityAfter: 0,
           byPlace: [{ maxPlace: 999, chance: this.deps.catalog.finalMatch.moduleChance }],
@@ -832,7 +797,7 @@ export class MetaEconomy {
   }
 
   private seasonLevel(season: MetaSeasonDefinition, progress?: MetaSeasonState): number {
-    return progress ? Math.min(season.levels, 1 + Math.floor(progress.xp / season.xpPerLevel)) : 0;
+    return seasonLevel(season, progress);
   }
 
   private startSeason(
@@ -936,6 +901,8 @@ export class MetaEconomy {
     }
     if (reward.cosmetic && !account.cosmetics.includes(reward.cosmetic))
       account.cosmetics.push(reward.cosmetic);
+    if (reward.warrants) await tx.creditWarrants(accountId, reward.warrants, 'season_reward', sourceId, at);
+    if (reward.medal) await grantSeasonMedal(tx, accountId, account, this.deps.catalog.medals, season.id, reward.medal, at);
   }
 
   private async grantMilestones(
@@ -1007,10 +974,23 @@ export class MetaEconomy {
     }
     const previousXp = progress.xp;
     const maxXp = (season.levels - 1) * season.xpPerLevel;
-    progress.xp = Math.min(maxXp, safeAdd(previousXp, earnedXp));
+    const total = safeAdd(previousXp, earnedXp);
+    progress.xp = Math.min(maxXp, total);
     receipt.seasonXp = progress.xp - previousXp;
     receipt.seasonCompleted = previousXp < maxXp && progress.xp === maxXp;
     await this.grantMilestones(tx, facts.accountId, account, season, receipt.at);
+    // Past the last level the XP is not lost: every `overflow.xp` is one supply crate.
+    if (season.overflow && total > maxXp) {
+      const before = progress.overflowXp ?? 0;
+      progress.overflowXp = safeAdd(before, total - maxXp);
+      receipt.seasonXp = safeAdd(receipt.seasonXp, total - maxXp);
+      for (let n = Math.floor(before / season.overflow.xp) + 1; n <= Math.floor(progress.overflowXp / season.overflow.xp); n++) {
+        const key = `overflow:${n}`;
+        if (progress.claimed.includes(key)) continue;
+        await this.grantSeasonReward(tx, facts.accountId, account, season, season.levels + n, 'free', season.overflow.reward, receipt.at);
+        progress.claimed.push(key);
+      }
+    }
   }
 
   settle(facts: MatchRewardFacts): Promise<MetaCommandResult> {
