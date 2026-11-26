@@ -59,6 +59,8 @@ import imperialEngineeringComplex1 from '../art/corp/imperial/engineering_comple
 import imperialEngineeringComplex2 from '../art/corp/imperial/engineering_complex-2.webp';
 import imperialEngineeringComplex3 from '../art/corp/imperial/engineering_complex-3.webp';
 import expansion from '../art/corp/expansion/manifest.json';
+import sovietExpansion from '../art/corp/expansion/soviet-retrofuturism.webp';
+import imperialExpansion from '../art/corp/expansion/imperial.webp';
 import extraHeadquarters from '../art/corp/expansion/headquarters.webp';
 import warehouse from '../art/corp/expansion/warehouse.webp';
 import hall from '../art/corp/expansion/hall_of_fame.webp';
@@ -83,6 +85,7 @@ type Sheets = Readonly<Record<string, { w: number; h: number; box: readonly (rea
 interface StyleArt {
   nameKey: string;
   folder: string;
+  expansionAtlas?: string;
   levels: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -115,11 +118,10 @@ const STYLES: Readonly<Record<string, StyleArt>> = {
       engineering_complex: [techEngineeringComplex1, techEngineeringComplex2, techEngineeringComplex3],
     },
   },
-  // Листы владельца рисуют в этих стилях только штаб I–III, центр снабжения и инженерный
-  // комплекс; штаб IV–V и здания дополнения стоят в стандартном виде (corpArt).
   soviet_retrofuturism: {
     nameKey: 'corp.style.soviet-retrofuturism',
     folder: 'soviet-retrofuturism',
+    expansionAtlas: sovietExpansion,
     levels: {
       headquarters: [sovietHeadquarters1, sovietHeadquarters2, sovietHeadquarters3],
       supply_center: [sovietSupplyCenter1, sovietSupplyCenter2, sovietSupplyCenter3],
@@ -129,6 +131,7 @@ const STYLES: Readonly<Record<string, StyleArt>> = {
   imperial: {
     nameKey: 'corp.style.imperial',
     folder: 'imperial',
+    expansionAtlas: imperialExpansion,
     levels: {
       headquarters: [imperialHeadquarters1, imperialHeadquarters2, imperialHeadquarters3],
       supply_center: [imperialSupplyCenter1, imperialSupplyCenter2, imperialSupplyCenter3],
@@ -172,12 +175,11 @@ export function corpArt(id: string, level: number, style: string = CORP_STYLE_ST
   const art = styleArt(style);
   const knownStyle = Object.hasOwn(STYLES, style) ? style : CORP_STYLE_STANDARD;
   const atlas = expansion as Readonly<Record<string, Readonly<Record<string, readonly Omit<CorpArt, 'src'>[]>>>>;
-  // Стиль без рисунков дополнения строит эти здания стандартными.
-  const extras = (atlas[knownStyle] ?? atlas[CORP_STYLE_STANDARD])?.[id];
+  const extras = atlas[knownStyle]?.[id];
   if (extras && (id !== 'headquarters' || level >= 4)) {
     const sprites: Readonly<Record<string, string>> = { headquarters: extraHeadquarters, warehouse, hall_of_fame: hall, operations_center: operations, monument };
     const frame = extras[Math.min(Math.max(Math.trunc(level) - (id === 'headquarters' ? 4 : 1), 0), extras.length - 1)];
-    const src = sprites[id];
+    const src = art.expansionAtlas ?? sprites[id];
     return frame && src ? { ...frame, src: atlasSrc(src) } : null;
   }
   const levels = art.levels[id];

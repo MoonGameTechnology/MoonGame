@@ -40,8 +40,7 @@ import { buildBuilding, buildUnit, upgradeBuilding } from '../../decisions/actio
 import {
   isLander,
   landerCost,
-  landerTroopCandidates,
-  orderableTroops,
+  orderableTroop,
   orderHours,
 } from '../../decisions/landerTroops';
 import { canAfford } from '../../packages/shared-core/src/util/treasury';
@@ -49,6 +48,7 @@ import { canBuildHere } from '../../decisions/buildGate';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { worldName } from './planetName';
 import { buildingRepairHtml } from './fortressView';
+import { landerPayloads } from './landerPayloads';
 import { techNeed, type TechNeed } from '../../decisions/techNeed';
 import { techOfferLabel, techWhyHtml } from './techOffer';
 
@@ -432,8 +432,7 @@ function unitArt(state: GameState, me: string, id: string): string {
 /**
  * Строка ДЕСАНТНОГО ЧЕЛНОКА (SHU-5.2): он строится сразу с бойцом внутри, поэтому
  * вместо одной кнопки «Строить» — по кнопке на каждого бойца, которого ядро примет на
- * этом мире, с ценой «челнок + боец». Кого можно посадить, решает ядро пробой приказа
- * (`orderableTroops`); некого — строка заперта кодом первого кандидата своей фракции.
+ * этом мире, с ценой «челнок + боец». Закрытые варианты показывают причину отказа.
  */
 function landerRowHtml(
   state: GameState,
@@ -446,13 +445,11 @@ function landerRowHtml(
   art: string,
 ): string {
   const def = data.units[id]!;
-  const candidates = landerTroopCandidates(data);
   const order = (g: string): Action => buildUnit(me, planetId, id, 1, g);
-  const troops = orderableTroops(candidates, (g) => probe(order(g)));
-  // A faction-exclusive troop must not hide an otherwise available human shuttle.
-  const first = candidates.find((g) => probe(order(g)) !== 'E_FORBIDDEN') ?? candidates[0];
-  const code = troops.length === 0 ? (first ? probe(order(first)) : 'E_NOT_BUILDABLE') : null;
-  if (code === 'E_FORBIDDEN' || code === 'E_NO_PLANET') return '';
+  const choices = landerPayloads(state, me, planetId, id, g => probe(order(g)));
+  const first = choices[0]?.id;
+  const code = choices.some(c => orderableTroop(c.code)) ? null : choices[0]?.code ?? 'E_NOT_BUILDABLE';
+  if (!choices.length || code === 'E_NO_PLANET') return '';
   // Заперт сам челнок — ведём к его технологии; челнок открыт, а некого посадить — к
   // технологии первого бойца: того самого, чьим отказом заперта строка.
   const tech = techLock(
@@ -465,9 +462,13 @@ function landerRowHtml(
     `</div>` +
     (tech?.why ?? '');
   const fx = `<div class="bw-fx">⚔ ${def.stats.attack} · 🛡 ${def.stats.defense} · ♥ ${def.stats.hp}</div>`;
-  const pick = troops
-    .map((g) => {
-      const short = probe(order(g)) !== null; // E_INSUFFICIENT: цена видна, кнопка серая
+  const pick = choices
+    .map(({ id: g, code: blocker, research }) => {
+      if (research) return `<div class="bw-foot"><span>${esc(displayUnit(g))}</span>${techWhyHtml(research)}</div>`;
+      if (blocker && !orderableTroop(blocker)) {
+        return `<div class="bw-foot"><span>${esc(displayUnit(g))}</span><span class="bw-st lock">🔒 ${esc(lockText(blocker))}</span></div>`;
+      }
+      const short = blocker !== null; // E_INSUFFICIENT: цена видна, кнопка серая
       const hours = matchUnitHours(state, orderHours(data, id, g));
       return (
         `<div class="bw-foot"><button class="bw-take btn-main" data-unit-go="${esc(id)}" data-unit-troop="${esc(g)}"${short ? ' disabled' : ''}>▷ ${unitIcon(g, data)} ${esc(displayUnit(g))}</button>` +

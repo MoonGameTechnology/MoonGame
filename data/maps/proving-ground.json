@@ -105,6 +105,10 @@
           "count": 3
         },
         {
+          "unit": "airborne_ifv",
+          "count": 3
+        },
+        {
           "unit": "heavy_infantry",
           "count": 3
         },

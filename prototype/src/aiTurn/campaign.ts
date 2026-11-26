@@ -66,11 +66,6 @@ const REPAIR_MODULE = 'repair_bay';
  *  хватало на штурм. */
 const CARRIER_CAP = 2;
 
-/** Кандидаты в бойцы десантного челнока (SHU-5.2), от самого ударного — общее правило
- *  `/decisions/landerTroops.ts`. Строить ли их на ЭТОМ мире — спрашивается у ядра
- *  (`canOrder`) в момент заказа. */
-const GROUND_BY_ATTACK: readonly string[] = landerTroopCandidates(data);
-
 /** Сколько НАЗЕМНЫХ юнитов стоит в гарнизоне мира (корабли в гарнизоне не в счёт). */
 function groundCount(p: Planet): number {
   return p.garrison.reduce((n, s) => n + (data.units[s.unit]?.domain === 'ground' ? s.count : 0), 0);
@@ -356,7 +351,7 @@ export function strongCampaign(bot: AiTurn, home: HomeTurn): void {
     // этом мире — правило владельца №3 «максимум силы наземных юнитов» решается на
     // заказе, грузить трюм перед вылетом больше нечем. Некого строить — челнока нет.
     if (isLander(data.units[unit])) {
-      const troop = GROUND_BY_ATTACK.find(
+      const troop = landerTroopCandidates(data, data.units[unit]!).find(
         (g) =>
           affordableUnit(unit, 1, g) &&
           canOrder(state, buildUnit(ai, base.id, unit, 1, g)) === null,

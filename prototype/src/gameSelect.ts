@@ -13,9 +13,12 @@ import { selectPopupPlacement } from '../../decisions/selectPopup';
 const SKIP = '[data-native-select]';
 
 /** Поле под точкой нажатия: живое, видимое, не отключённое. */
-function selectAt(x: number, y: number): HTMLSelectElement | null {
+function selectAt(x: number, y: number, target: EventTarget | null): HTMLSelectElement | null {
+  if (!(target instanceof Element) || target.closest('button, a[href], input, textarea')) return null;
   for (const select of Array.from(document.querySelectorAll<HTMLSelectElement>('select'))) {
-    if (select.disabled || select.matches(SKIP)) continue;
+    // The select ignores pointer events. Its wrapper receives a genuine tap; a
+    // button above a clipped select must keep its own click.
+    if (select.disabled || select.matches(SKIP) || !select.parentElement?.contains(target)) continue;
     const r = select.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) continue;
     if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return select;
@@ -109,7 +112,7 @@ export function initGameSelect(): void {
     'click',
     (ev) => {
       if (open || ev.button > 0) return;
-      const select = selectAt(ev.clientX, ev.clientY);
+      const select = selectAt(ev.clientX, ev.clientY, ev.target);
       if (!select) return;
       ev.preventDefault();
       ev.stopPropagation();
