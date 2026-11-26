@@ -21,6 +21,7 @@ import { missilesModule } from './missiles';
 import { createInitialState, type Fleet, type GameState } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
 import { getStance, setStance } from '../state/diplomacy';
+import { fleetHoldFree } from '../state/shuttle';
 import { isMissileFleet } from '../state/ordnance';
 import { deepFreeze } from '../util/clone';
 
@@ -31,6 +32,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     ship: { faction: 'x', stats: { attack: 1, defense: 0, speed: 60, hp: 400 } },
+    carrier: { faction: 'x', stats: { attack: 1, defense: 0, speed: 60, hp: 400, cargoCapacity: 3 } },
     defense: { faction: 'x', stats: { attack: 1, defense: 1, speed: 60, hp: 100, pointDefense: 90 } },
     cruise: {
       faction: 'neutral',
@@ -174,6 +176,26 @@ describe('missile launch', () => {
       ok: false,
       code: 'E_NOT_ENOUGH',
     });
+  });
+
+  it('releases hold space on launch, allowing a course and another shot before impact', () => {
+    const start = world();
+    start.fleets.carrier = {
+      ...start.fleets.target!, id: 'carrier', owner: 'p', location: 'A',
+      units: [{ unit: 'carrier', count: 1 }], hangar: start.planets.A!.hangar,
+    };
+    delete start.planets.A!.hangar;
+    const shot = { fleetId: 'carrier', squadronId: 'sq:p:1', targetPlanetId: 'B' };
+    const free = (s: GameState) => fleetHoldFree(s, s.fleets.carrier!, data);
+    expect(free(start)).toBe(0);
+    const first = ok(start, 'missile.launch', shot);
+    expect(free(first)).toBe(1);
+    const moving = ok(first, 'fleet.move', { fleetId: 'carrier', to: 'B' });
+    const second = ok(moving, 'missile.launch', shot);
+    expect(second.fleets.carrier!.movement).toBeTruthy();
+    expect(second.time).toBe(start.time);
+    expect(free(second)).toBe(2);
+    expect(missiles(second)).toHaveLength(2);
   });
 
   it('uses researched speed for initial flight and subsequent guidance', () => {
