@@ -449,7 +449,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   вкладкой. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
   (`GET /matches/capabilities`).
 - Арсенал как аукцион, карточки — своей вкладкой (`arsenalScreen.ts`, `decisions/arsenalShelf.ts`), снабжение
-  и аукцион (`metaEconomyScreen.ts`, `metaMarketScreen.ts`), магазин (`shopScreen.ts`, `decisions/shopView.ts`).
+  и аукцион с полкой «Карточки» и коридором цены карточки (`metaEconomyScreen.ts`, `metaMarketScreen.ts`, TEC-9.1), магазин (`shopScreen.ts`, `decisions/shopView.ts`).
   Фиатные пакеты закрыты заглушкой; премиум, модули, материалы и стили доступны за Суверены.
 - [«Корпорация»](corporation-ui.md) (`corpHubView.ts`, `decisions/corpHub.ts`) включает базу, битвы, состав, казну и настройки.
   На базе (`corpSprites.ts`, `corpArt.ts`) у каждого уровня семи зданий свой рисунок в каждом из [пяти стилей](corporation-building-art.md).

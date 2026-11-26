@@ -9,7 +9,7 @@
  */
 
 export type AuctionCategory =
-  'all' | 'weapon' | 'defense' | 'utility' | 'hull' | 'blueprint' | 'material';
+  'all' | 'weapon' | 'defense' | 'utility' | 'hull' | 'blueprint' | 'material' | 'card';
 
 /** Порядок кнопок на полосе категорий. */
 export const AUCTION_CATEGORIES: readonly AuctionCategory[] = [
@@ -20,7 +20,15 @@ export const AUCTION_CATEGORIES: readonly AuctionCategory[] = [
   'hull',
   'blueprint',
   'material',
+  // Карточки ускорений и ресурсов (TEC-5): материалы с номиналом — своя полка, чтобы игрок
+  // находил их, не листая сырьё (заказ владельца 2026-11-26). Восьмая кнопка ровняет сетку 4+4.
+  'card',
 ];
+
+/** Категория материала аккаунта: карточка (есть номинал) или сырьё. */
+export function materialCategory(material: { card?: unknown }): 'material' | 'card' {
+  return material.card ? 'card' : 'material';
+}
 
 export interface CategorizedItem {
   kind: 'module' | 'hull';

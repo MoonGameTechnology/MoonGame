@@ -1622,6 +1622,7 @@
 | TEC-7 | ✅ | srv data proto | `docs/time-economy-roadmap.md` | Дневные задания дают карточки |
 | TEC-8 | ✅ | srv data proto | `docs/time-economy-roadmap.md` | Реклама за карточку ускорения |
 | TEC-9 | ✅ | srv | `docs/time-economy-roadmap.md` | Заработанные карточки на аукционе |
+| TEC-9.1 | ✅ | proto | `docs/time-economy-roadmap.md` | Полка «Карточки» на аукционе |
 | TEC-10 | ✅ | srv data | `docs/time-economy-roadmap.md` | Цены пакетов ◆ в ₽ / $ / € и первая покупка |
 | TEC-11 | ✅ | srv | `docs/time-economy-roadmap.md` | [tools] — Телеметрия «часы до цели» |
 | VET-1 | ✅ | core | `docs/unit-medals-roadmap.md` | Вклад стека в залп перестаёт выбрасываться |
