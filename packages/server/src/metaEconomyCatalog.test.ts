@@ -57,8 +57,21 @@ describe('main-game meta content', () => {
     expect(Object.values(catalog.materials).filter((m) => m.purpose === 'corporation')).toHaveLength(3);
     expect(Object.keys(catalog.recipes)).toHaveLength(8);
     expect(catalog.seasons[0]).toMatchObject({ durationDays: 56, levels: 50 });
-    expect(catalog.seasons[0]!.milestones.map((row) => row.level)).toEqual([1, 10, 20, 30, 40, 50]);
-    expect(catalog.seasons[0]!.contracts).toHaveLength(8);
+    // A reward on every level of both tracks (owner, 2026-11-26), three contracts a week.
+    const season = catalog.seasons[0]!;
+    expect(season.milestones.map((row) => row.level)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
+    expect(season.contracts).toHaveLength(24);
+    for (let week = 1; week <= 8; week++)
+      expect(season.contracts.filter((c) => c.week === week)).toHaveLength(3);
+    // The season medal: III mid-track and II at the end for everyone, I only with the pass at 50.
+    const medals = season.milestones.flatMap((row) =>
+      (['free', 'premium'] as const).filter((t) => row[t].medal).map((t) => [row.level, t, row[t].medal]),
+    );
+    expect(medals).toEqual([[25, 'free', 3], [50, 'free', 2], [50, 'premium', 1]]);
+    // No ship liveries: the idea is not ripe (owner, 2026-11-26). No Sovereigns on the track.
+    expect(JSON.stringify(season.milestones)).not.toContain('livery');
+    expect(JSON.stringify(season.milestones)).not.toContain('sovereigns');
+    expect(season.overflow).toMatchObject({ xp: 400 });
   });
 
   it('rejects dangling material/module references and salvage multiplication', () => {

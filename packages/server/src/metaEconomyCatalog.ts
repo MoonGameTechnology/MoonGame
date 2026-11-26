@@ -18,6 +18,11 @@ const grant = z
     choices: z.array(id).min(1).optional(),
     cosmetic: id.optional(),
     goalMaterials: z.boolean().optional(),
+    /** Warrants ⌖ to the auction wallet (season track, 2026-11-26). */
+    warrants: amount.optional(),
+    /** A degree of the season medal (3 = III, mid-season; 1 = I, the whole season with the
+     *  pass): it pays as a profile medal of that degree, once per account. */
+    medal: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   })
   .strict();
 
@@ -144,6 +149,9 @@ const schema = z
             /** Season XP for each UTC day the account gives its own orders in a match. */
             dailyXp: amount.optional(),
             milestones: z.array(z.object({ level: amount, free: grant, premium: grant }).strict()),
+            /** Past the last level: every `xp` of season XP is one more `reward` (a supply
+             *  crate), so the XP of a finished track is not lost. */
+            overflow: z.object({ xp: amount, reward: grant }).strict().optional(),
             contracts: z.array(
               z
                 .object({
@@ -301,6 +309,11 @@ export function parseMetaEconomyCatalog(
         checkModule(reward.module);
         reward.choices?.forEach(checkModule);
       }
+    }
+    if (season.overflow) {
+      const reward = season.overflow.reward;
+      if (reward.module || reward.choices || reward.medal || reward.cosmetic) throw new Error('E_META_MILESTONE');
+      checkMaterials(reward.materials, false, true);
     }
     if (new Set(season.contracts.map((contract) => contract.id)).size !== season.contracts.length) {
       throw new Error('E_META_CONTRACT');

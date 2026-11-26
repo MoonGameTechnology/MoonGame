@@ -4172,6 +4172,10 @@ export const ru: Record<string, string> = {
   'meta.reward.engineering': 'Личный инженерный набор',
   'meta.reward.guardian_skin': 'Оформление Хранителя',
   'meta.reward.visual_set': 'Визуальный комплект сезона',
+  'meta.reward.warrants': 'Варранты',
+  'meta.reward.medal': 'Медаль сезона',
+  'meta.reward.portrait_frame': 'Рамка портрета',
+  'meta.reward.crate': 'Ящик снабжения',
   'commerce.offer.supply_personal.name': 'Личный набор материалов',
   'commerce.offer.supply_personal.contents':
     'Личные материалы; собранные из них предметы тоже личные.',

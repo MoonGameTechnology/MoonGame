@@ -64,7 +64,7 @@ describe('final match rewards', () => {
       },
     });
     expect((await f.store.read('alice')).sovereigns).toBe(300);
-    expect(await f.market.balance('alice')).toBe(12);
+    expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
     expect(
       (await f.store.read('alice')).materials
         .filter((m) => m.source === 'match')
@@ -126,7 +126,7 @@ describe('final match rewards', () => {
     expect((await f.arsenal.listOf('alice')).filter((item) => item.origin === 'drop')).toHaveLength(
       1,
     );
-    expect(await f.market.balance('alice')).toBe(12);
+    expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
     expect(
       await f.service.settle({ ...facts, finalReward: { ...facts.finalReward!, kills: 100 } }),
     ).toEqual({ ok: false, code: 'E_IDEMPOTENCY_CONFLICT' });
