@@ -1,6 +1,9 @@
 /**
  * Stage the public web site that Cloudflare serves (`wrangler.jsonc` → `assets.directory`).
  *
+ * Sector Zero has no page here: it is put aside from production (owner, 2026-11-25) and
+ * lives only in the test build (`index.html` = `dev.html`).
+ *
  * Run after `pnpm run prototype`: it picks ONLY the pages meant for players out of
  * `prototype/dist/`. The rest of that folder must not go public — the admin client
  * (`void-dominion-admin.html`), the platform archive (`yandex/`, it expects the Yandex SDK
@@ -32,7 +35,6 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Published path → built file in `served`. */
 const PAGES = {
   'index.html': 'dev.html',
-  'sector-zero.html': 'sector-zero.html',
   'player.html': 'player.html',
 };
 

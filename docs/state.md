@@ -367,8 +367,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 **Сборка и страницы.**
 - `pnpm run prototype` (`prototype/build.mjs`) пишет в `prototype/dist/` дев `void-dominion.html`,
-  `void-dominion-player.html`, `void-dominion-admin.html`, `sector-zero.html` и его дев-вариант,
-  `served/`, `yandex/`; в сборке игрока нет тест-режима, песочницы, дев-забега.
+  `void-dominion-player.html`, `void-dominion-admin.html`, тестовую `sector-zero-dev.html`, `served/`,
+  `yandex/`; в сборке игрока нет тест-режима, песочницы, дев-забега и Sector Zero (отложен от прода).
 - Хост `prototype/netserver.ts`: игрок на `/` и `/game/:matchId`, дев на `/dev`; из `dist/served/`
   арт идёт файлами `/assets/<имя>`, однофайловые HTML открываются с диска и едут в APK.
 - `src/bootstrap.ts` до импорта `main.ts` поднимает площадку, язык и флаги баланса; плашка
