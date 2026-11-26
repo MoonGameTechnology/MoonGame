@@ -283,12 +283,11 @@ ${startupScreens}
 <div id="toasts"></div>
 <div id="speedbar" class="spd">
   <!-- time controls. PC: shown only via the developer «speed control» toggle (whole
-       bar hidden otherwise); ⌂/▶▶ are PC-hidden (exit lives in the rail). Mobile is
-       frozen: keeps ⌂/▶▶ and the legacy ×1/×10/×50/×100 chips; PC swaps in ×1/×1800/×3600/×7200
-       (data-mult = real wall-clock multiplier: 1800=½h·s, 3600=1h·s, 7200=2h·s). One notation
-       «×N» everywhere, N = the real multiplier (UIX-5.2): the PC chips used to read 30×/60×/120×,
-       which looked close to the phone's ×100 while running 18–72 times faster. -->
-  <span id="spd-ctl"><button id="spd-pause" data-speed="0" data-i18n-title="hud.run.pause" data-i18n-aria="hud.run.pause">‖</button><button id="spd-play" data-speed="1" class="on">▶</button><button id="spd-fast" class="spd-pc-hide" data-speed="3">▶▶</button><!--dev-only--><button id="spd-dev" type="button" data-speed="0" hidden>▶▶▶</button><!--/dev-only--><span class="spddiv"></span><button id="spd-lesson" class="spdmini" data-mult="300" data-i18n-title="speed.mult.lesson" style="display:none">×300</button><span class="spd-mult-legacy"><button class="spdmini" data-mult="1" data-i18n-title="speed.mult.real">×1</button><button class="spdmini" data-mult="10">×10</button><button class="spdmini" data-mult="50">×50</button><button class="spdmini" data-mult="100">×100</button></span><span class="spd-mult-pc"><button class="spdmini" data-mult="1" data-i18n-title="speed.mult.real">×1</button><button class="spdmini" data-mult="1800" data-i18n-title="speed.mult.half-hour">×1800</button><button class="spdmini" data-mult="3600" data-i18n-title="speed.mult.hour">×3600</button><button class="spdmini" data-mult="7200" data-i18n-title="speed.mult.two-hours">×7200</button></span><span class="sep"></span></span>
+       bar hidden otherwise); ⌂/▶▶ are PC-hidden (exit lives in the rail). One row of
+       multipliers on PC, on the phone and in the match setup: ×1 ×10 ×100 ×3600 (data-mult =
+       real wall-clock multiplier, 3600 = an hour per second for testing long timers; owner's
+       call 2026-11-25). One notation «×N» everywhere, N = the real multiplier (UIX-5.2). -->
+  <span id="spd-ctl"><button id="spd-pause" data-speed="0" data-i18n-title="hud.run.pause" data-i18n-aria="hud.run.pause">‖</button><button id="spd-play" data-speed="1" class="on">▶</button><button id="spd-fast" class="spd-pc-hide" data-speed="3">▶▶</button><!--dev-only--><button id="spd-dev" type="button" data-speed="0" hidden>▶▶▶</button><!--/dev-only--><span class="spddiv"></span><button id="spd-lesson" class="spdmini" data-mult="300" data-i18n-title="speed.mult.lesson" style="display:none">×300</button><span class="spd-mult"><button class="spdmini" data-mult="1" data-i18n-title="speed.mult.real">×1</button><button class="spdmini" data-mult="10" data-i18n-title="speed.mult.ten">×10</button><button class="spdmini" data-mult="100" data-i18n-title="speed.mult.hundred">×100</button><button class="spdmini" data-mult="3600" data-i18n-title="speed.mult.hour">×3600</button></span><span class="sep"></span></span>
   <!--dev-only--><span class="sep" id="restart-sep" style="display:none"></span><button id="restart" data-i18n-title="speed.restart" style="display:none">⟳</button><span class="sep"></span><!--/dev-only--><button id="tomenu" class="spd-pc-hide" data-i18n-title="speed.exit">⌂</button>
 </div>
 <div id="cmdbar"></div>
@@ -758,11 +757,9 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
           <p class="sspeedhint" data-i18n="setup.speed.hint"></p>
           <div id="setupspeed" class="sspeed">
             <button class="spdchip" type="button" data-spd="1">×1</button>
-            <button class="spdchip" type="button" data-spd="2">×2</button>
-            <button class="spdchip" type="button" data-spd="5">×5</button>
             <button class="spdchip" type="button" data-spd="10">×10</button>
-            <button class="spdchip" type="button" data-spd="50">×50</button>
             <button class="spdchip" type="button" data-spd="100">×100</button>
+            <button class="spdchip" type="button" data-spd="3600">×3600</button>
           </div>
         </div>
         <button id="setup-network-create" class="snetnew btn-second solo-only" type="button" data-i18n="setup.network.create" style="display:none" disabled></button>

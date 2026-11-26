@@ -298,7 +298,7 @@ async function check(label, run) {
   await page.locator('.rc-close').click();
 
   // Горячие клавиши ПК (UIX-9.1) нажимают кнопки этого режима. В забеге нет «Производства»,
-  // почты и кнопок ×1…×7200 — B, M и 2 молчат; пробел ставит паузу и продолжает с прежним
+  // почты и кнопок ×1…×3600 — B, M и 2 молчат; пробел ставит паузу и продолжает с прежним
   // темпом и там, и в схватке.
   const layers = () => page.evaluate(() => window.__szTest.layers());
   const pace = await page.evaluate(() => window.__szTest.speed());

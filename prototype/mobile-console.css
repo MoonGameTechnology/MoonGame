@@ -540,13 +540,13 @@ body.mobile-ui.phone-speed-open:not(.sheet-open, .aim-mode, .chain-mode) #speedb
 body.mobile-ui #spd-ctl {
   display: contents;
 }
-body.mobile-ui #speedbar:not(.spd-run) .spd-mult-legacy {
+body.mobile-ui #speedbar:not(.spd-run) .spd-mult {
   display: flex;
   gap: 5px;
 }
 body.mobile-ui
   #speedbar
-  :is(#spd-pause, #spd-play, #spd-fast, #spd-dev, .spd-mult-legacy, .spd-mult-legacy button) {
+  :is(#spd-pause, #spd-play, #spd-fast, #spd-dev, .spd-mult, .spd-mult button) {
   flex: 1 1 0;
 }
 body.mobile-ui #speedbar :is(.sep, .spddiv, #tomenu) {

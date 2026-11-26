@@ -122,11 +122,9 @@
   #emblempick .ep-box{width:min(340px,61vw);}
   #corp .corpbox{width:53.4vw;max-height:61vh;}
   #railtools #rail-settings,#railtools #rail-exit{display:grid;}
-  /* speedbar on PC: exit (⌂) lives in the rail and ▶▶ is dropped; the multiplier set
-     swaps to ×1/×1800/×3600/×7200. (The whole bar's show/hide rides the dev toggle in main.ts.) */
+  /* speedbar on PC: exit (⌂) lives in the rail and ▶▶ is dropped; the multipliers are the
+     same row as on the phone. (The whole bar's show/hide rides the dev toggle in main.ts.) */
   .spd .spd-pc-hide{display:none;}
-  .spd .spd-mult-legacy{display:none;}
-  .spd .spd-mult-pc{display:contents;}
   /* забег (правило 6): ⌂ на ПК спрятан, и черте перед ним разделять нечего */
   .spd.spd-run .sep{display:none;}
   /* base (portrait) bottom-sheet panel + the bars it lifts (замер --sheeth, 22.5vh —

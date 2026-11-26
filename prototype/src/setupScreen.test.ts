@@ -203,10 +203,14 @@ describe('REFM-212 — заход на экран', () => {
   it('темп открывается последним выбранным, а чужое число — дефолтом ×10', async () => {
     const { screen } = await boot();
     screen.openSetup();
-    tap('setupspeed', { 'data-spd': '50' });
-    expect(cell.get('void.setupSpeed')).toBe('50');
+    tap('setupspeed', { 'data-spd': '3600' });
+    expect(cell.get('void.setupSpeed')).toBe('3600');
     screen.openSetup();
-    expect(screen.setupSpeed).toBe(50);
+    expect(screen.setupSpeed).toBe(3600);
+    // Прежний ×50 из старого ряда — уже чужое число.
+    cell.set('void.setupSpeed', '50');
+    screen.openSetup();
+    expect(screen.setupSpeed).toBe(10);
     cell.set('void.setupSpeed', '7');
     screen.openSetup();
     expect(screen.setupSpeed).toBe(10);

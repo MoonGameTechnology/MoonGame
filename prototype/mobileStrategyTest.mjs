@@ -283,7 +283,7 @@ export async function checkMobileStrategy(browser, url) {
         .map((b) => {
           const r = b.getBoundingClientRect();
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          const group = b.closest('.spd-mult-legacy') ? 'mult' : 'tempo';
+          const group = b.closest('.spd-mult') ? 'mult' : 'tempo';
           return { label: b.textContent, group, covered: !b.contains(hit), ...r.toJSON() };
         });
       for (const probe of probes) probe.remove();
