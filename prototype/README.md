@@ -11,13 +11,14 @@ Open the built file in any browser — no server needed:
 ```bash
 pnpm run prototype          # самодостаточные HTML-файлы игровых экранов
 # then open prototype/dist/void-dominion.html
-# Sector Zero: prototype/dist/sector-zero.html
+# Sector Zero (только тест): prototype/dist/sector-zero-dev.html
 ```
 
 Ядро, UI и ресурсы вшиты esbuild в каждый игровой HTML; сервер для локального
-запуска не нужен. `sector-zero.html` открывает собственное меню с продолжением,
-подготовкой корабельных сетов, героями и навыками. Это прямой вход общего клиента,
-а не окончательная изолированная сборка продукта.
+запуска не нужен. `sector-zero-dev.html` открывает собственное меню Sector Zero с
+продолжением, подготовкой корабельных сетов, героями и навыками. Sector Zero отложен
+от прода (решение владельца 2026-11-25): игроцких страниц у него нет, только эта
+тестовая и архив площадки для робота CI.
 
 ### How to play
 
@@ -48,8 +49,8 @@ a natural future addition to the core).
 - `src/smoke.ts` — Node scenario test of the wiring (`node` + esbuild).
 - `uitest.mjs` — headless DOM smoke test of the UI bundle.
 - `build.mjs` — собирает `src/bootstrap.ts`: `dist/void-dominion.html` (dev),
-  `dist/void-dominion-player.html` (игрок) и `dist/sector-zero.html` (тот же профиль
-  игрока со своим стартовым экраном). Отдельный `src/admin.ts` собирается в
+  `dist/void-dominion-player.html` (игрок, без Sector Zero) и тестовую
+  `dist/sector-zero-dev.html` (стартовый экран Sector Zero). Отдельный `src/admin.ts` собирается в
   `dist/void-dominion-admin.html`.
 - `src/sectorZeroMenu.ts`, `src/sectorZeroPreparation.ts`, `sector-zero.css` —
   главное меню Sector Zero и подготовка между забегами; чистая логика профиля —

@@ -21,8 +21,11 @@ it('боевая страница игры без одиночной схват�
   expect(BUILD).toContain('const playerHtml = stripCampaign(stripDevMarkup(page(gameJs)));');
   expect(BUILD).toContain('const servedGame = await bundleServed(true, [withoutCampaign]);');
   expect(BUILD).toContain('const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js)));');
-  // Свои страницы Sector Zero — на полной сборке.
-  expect(BUILD).toContain("const sectorZeroHtml = stripDevMarkup(page(playerJs, 'sector-zero'));");
+  // Игроцких страниц Sector Zero нет (решение 2026-11-25 «физически отложить от прода»):
+  // ни однофайловой, ни серверной для сайта — только тестовая `sector-zero-dev.html`.
+  expect(BUILD).not.toContain("'prototype/dist/sector-zero.html'");
+  expect(BUILD).not.toContain("'prototype/dist/served/sector-zero.html'");
+  expect(BUILD).toContain("writeFileSync('prototype/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));");
   // Тестовая (дев) страница — целиком.
   expect(BUILD).toContain('const devHtml = page(devJs);');
 });

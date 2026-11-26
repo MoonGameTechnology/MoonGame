@@ -8,8 +8,9 @@ export const stripDevMarkup = (html) =>
 
 /** Боевая страница игры — только сеть (заказ владельца 2026-11-25): одиночная схватка
  *  остаётся в тестовых сборках (`<!--dev-only-->` у кнопки хаба), а вход в Sector Zero
- *  (<!--campaign-only-->) вырезается со страницы игры, как уже у RuStore. Свои страницы
- *  Sector Zero (`sector-zero.html`, архив площадки) собираются отдельно и не режутся. */
+ *  (<!--campaign-only-->) вырезается со страницы игры, как уже у RuStore. Игроцких страниц
+ *  Sector Zero нет вовсе (решение владельца 2026-11-25 «физически отложить от прода»):
+ *  остались тестовые `sector-zero-dev.html` и архив площадки для робота CI. */
 export const stripCampaign = (html) =>
   html.replace(/<!--campaign-only-->[\s\S]*?<!--\/campaign-only-->/g, '');
 

@@ -873,20 +873,16 @@ mkdirSync('prototype/dist', { recursive: true });
 const devJs = await bundle(false);
 const devHtml = page(devJs);
 writeFileSync('prototype/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));
-const playerJs = await bundle(true);
 // Страница игры для игроков — без Sector Zero (`buildStrip.mjs`): оболочка кампании заменена
-// заглушкой, как у RuStore; его собственные страницы ниже берут полный `playerJs`.
+// заглушкой, как у RuStore. Своих игроцких страниц Sector Zero нет (решение владельца
+// 2026-11-25 «физически отложить от прода»): его проверяют `sector-zero-dev.html` и архив площадки.
 const gameJs = (await build({ ...bundleOptions(true), plugins: [withoutCampaign] })).outputFiles[0].text;
 const playerHtml = stripCampaign(stripDevMarkup(page(gameJs)));
-// A direct menu entry for review and offline play, still using the shared client.
-// It keeps the full player bundle: only the platform archive is cut to Sector Zero (YAG-1.1c).
-const sectorZeroHtml = stripDevMarkup(page(playerJs, 'sector-zero'));
 writeFileSync('prototype/dist/void-dominion.html', devHtml);
 writeFileSync('prototype/dist/void-dominion-player.html', playerHtml);
 // Separate store artifact: never repurpose the ordinary site/player build (same game bundle).
 const rustoreHtml = stripCampaign(stripDevMarkup(page(gameJs)));
 writeFileSync('prototype/dist/void-dominion-rustore.html', rustoreHtml);
-writeFileSync('prototype/dist/sector-zero.html', sectorZeroHtml);
 // Файл потока — рядом с однофайловыми страницами: его забирают GitHub Pages и APK (сайт
 // Cloudflare берёт свою копию из `served/assets`). Поток прошлой сборки удаляется: страница его уже не позовёт.
 for (const name of readdirSync('prototype/dist')) {
@@ -895,9 +891,6 @@ for (const name of readdirSync('prototype/dist')) {
 writeFileSync(`prototype/dist/${simWorkerFile}`, simWorkerSource);
 console.log(
   `wrote prototype/dist/${simWorkerFile} (` + (simWorkerSource.length / 1024).toFixed(0) + ' KB)',
-);
-console.log(
-  'wrote prototype/dist/sector-zero.html (' + (sectorZeroHtml.length / 1024).toFixed(0) + ' KB)',
 );
 console.log(
   'wrote prototype/dist/void-dominion.html (' + (devHtml.length / 1024).toFixed(0) + ' KB)',
@@ -916,26 +909,18 @@ const writeServedAssets = (files) => {
     writeFileSync(`prototype/dist/served/assets/${basename(file.path)}`, file.contents);
 };
 const servedDev = await bundleServed(false);
-const servedPlayer = await bundleServed(true);
 const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
-writeServedAssets(servedPlayer.assets);
 writeServedAssets(servedGame.assets);
 writeFileSync(`prototype/dist/served/assets/${simWorkerFile}`, simWorkerSource);
 const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js)));
 writeFileSync('prototype/dist/served/dev.html', page(servedDev.js));
 writeFileSync('prototype/dist/served/player.html', servedPlayerHtml);
-// Sector Zero для сайта Cloudflare (`stage-site.mjs`): однофайловая страница переросла его
-// лимит в 25 МиБ на файл, поэтому сайт берёт её отсюда, с картинками в `assets/`.
-writeFileSync(
-  'prototype/dist/served/sector-zero.html',
-  stripDevMarkup(page(servedPlayer.js, 'sector-zero')),
-);
 console.log(
   'wrote prototype/dist/served/ (player.html ' +
     (servedPlayerHtml.length / 1024).toFixed(0) +
     ' KB + ' +
-    servedPlayer.assets.length +
+    servedGame.assets.length +
     ' картинок в assets/)',
 );
 // --- Платформенная цель (`YAG-1.1b`): index.html в корне + assets/ рядом ---------
