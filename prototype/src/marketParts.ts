@@ -20,6 +20,7 @@ const GLYPH: Record<AuctionCategory | 'lock' | 'up' | 'clock', string> = {
   hull: '<path d="M12 2l4 7v9l-4 4-4-4V9z"/><path d="M8 13l-4 3v3l4-1M16 13l4 3v3l-4-1"/>',
   blueprint: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   material: '<path d="M12 2l7 6-7 14-7-14z"/><path d="M5 8h14M12 2v20"/>',
+  card: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M13 7l-3 5h4l-3 5"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   up: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -37,6 +38,7 @@ export const CAT_KEY: Record<AuctionCategory, string> = {
   hull: 'auction.cat.hull',
   blueprint: 'auction.cat.blueprint',
   material: 'auction.cat.material',
+  card: 'auction.cat.card',
 };
 export const TAB_KEY = {
   buy: 'auction.tab.buy',

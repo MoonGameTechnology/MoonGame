@@ -79,3 +79,13 @@ describe('auction house decisions', () => {
     ]);
   });
 });
+
+describe('полка карточек (заказ владельца 2026-11-26)', () => {
+  it('карточка — своя категория, сырьё остаётся материалом; кнопок ровно восемь', async () => {
+    const { AUCTION_CATEGORIES, materialCategory } = await import('./auctionHouse');
+    expect(materialCategory({ card: { kind: 'speedup', hours: 1 } })).toBe('card');
+    expect(materialCategory({})).toBe('material');
+    expect(AUCTION_CATEGORIES).toHaveLength(8);
+    expect(AUCTION_CATEGORIES.at(-1)).toBe('card');
+  });
+});

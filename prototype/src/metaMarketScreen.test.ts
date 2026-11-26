@@ -437,4 +437,53 @@ describe('meta market screen', () => {
     expect(mine).toContain(t('auction.order.frozen', { n: '80' }));
     expect(mine).toContain('data-mm-order-cancel="o1"');
   });
+
+  // Продажа карточек (заказ владельца 2026-11-26): своя полка «Карточки», значок карточки,
+  // форма ставит номинал и называет коридор цены TEC-9.
+  describe('карточки на аукционе', () => {
+    const view = {
+      balance: 50,
+      feeRate: 0.08,
+      listings: [],
+      materialListings: [
+        { id: 'm1', sellerId: 'x', sellerLogin: 'Rival', materialId: 'card_speed_1h', quantity: 1, price: 5, createdAt: 1 },
+      ],
+      materials: [
+        { id: 'ferroalloys', nameKey: 'meta.material.ferroalloys', tradable: 3, soulbound: 0 },
+        { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 2, soulbound: 0, card: { kind: 'speedup' as const, hours: 1 } },
+      ],
+    };
+
+    it('полка «Карточки» показывает карточки и не показывает сырьё; «Материалы» — наоборот', () => {
+      const cards = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell', cat: 'card' });
+      expect(cards).toContain('data-mm-open="mat:card_speed_1h"');
+      expect(cards).not.toContain('data-mm-open="mat:ferroalloys"');
+      const raw = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell', cat: 'material' });
+      expect(raw).toContain('data-mm-open="mat:ferroalloys"');
+      expect(raw).not.toContain('data-mm-open="mat:card_speed_1h"');
+      // В «Купить» тоже по полкам.
+      const buy = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'buy', cat: 'card' });
+      expect(buy).toContain('data-mm-open="mat:card_speed_1h"');
+      expect(buy).not.toContain('data-mm-open="mat:ferroalloys"');
+    });
+
+    it('кнопка полки «Карточки» есть на полосе категорий', () => {
+      const html = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell' });
+      expect(html).toContain(`data-mm-cat="card" aria-pressed="false">`);
+      expect(html).toContain(t('auction.cat.card'));
+    });
+
+    it('форма продажи карточки: номинал по умолчанию и коридор за штуку', () => {
+      const html = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell', open: 'mat:card_speed_1h' });
+      // 1 ч × 4 ⌖ за час: номинал 4, коридор 2–6 (data/timeValue.json).
+      expect(html).toContain(t('auction.card.band', { min: '2', max: '6', face: '4' }));
+      expect(html).toContain('data-mm-material-price="card_speed_1h" type="number" min="1" step="1" inputmode="numeric" value="4"');
+      expect(html).toContain('data-mm-material-list="card_speed_1h" data-mm-card-hours="1"');
+      expect(html).toContain(t('auction.card.price'));
+      // У сырья — прежняя форма без коридора.
+      const raw = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell', open: 'mat:ferroalloys' });
+      expect(raw).not.toContain('data-mm-card-hours');
+      expect(raw).toContain('value="100"');
+    });
+  });
 });

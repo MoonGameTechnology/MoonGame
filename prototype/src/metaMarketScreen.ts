@@ -16,10 +16,12 @@ import {
   frozenWarrants,
   groupOffers,
   inCategory,
+  materialCategory,
   shelfSlots,
   type AuctionCategory,
   type OfferGroup,
 } from '../../decisions/auctionHouse';
+import { cardDefaultPrice, cardFaceValue, cardMarketBand } from '../../decisions/cardMarketBand';
 import { arsenalItemName } from './arsenalScreen';
 import { data } from './gameData';
 import {
@@ -88,6 +90,11 @@ export interface MetaMarketHost {
 const empty: MarketView = { balance: 0, feeRate: 0.08, listings: [] };
 const materialLabel = (view: MarketView, id: string): string =>
   t(view.materials?.find((m) => m.id === id)?.nameKey ?? `meta.material.${id}`);
+/** Материал по id: карточка или сырьё решает полку и значок (`materialCategory`). Лот без
+ *  описи у игрока — сырьё, как и раньше. */
+const materialOf = (view: MarketView, id: string): { card?: MetaMaterialView['card'] } =>
+  view.materials?.find((m) => m.id === id) ?? {};
+const materialIcon = (m: { card?: unknown }): string => CAT_ICON[materialCategory(m)];
 
 /** Что открыто на экране: вкладка, категория, поиск и раскрытая карточка
  *  (плитка «Купить» по ключу типа или предмет склада `item:`/`mat:`). */
@@ -133,7 +140,8 @@ function buyOffers(view: MarketView, ui: MarketUi): BuyOffer[] {
   const materials: BuyOffer[] = (view.materialListings ?? [])
     .filter(
       (l) =>
-        inCategory(ui.cat, 'material') && matches(ui.search, materialLabel(view, l.materialId)),
+        inCategory(ui.cat, materialCategory(materialOf(view, l.materialId))) &&
+        matches(ui.search, materialLabel(view, l.materialId)),
     )
     .map((l) => ({
       id: l.id,
@@ -148,7 +156,7 @@ function buyOffers(view: MarketView, ui: MarketUi): BuyOffer[] {
 /** Плитка каталога: число предложений и самая низкая цена, или «нет в продаже». */
 function tileHtml(view: MarketView, key: string, group?: OfferGroup<BuyOffer>): string {
   const sample = key.startsWith('mat:') ? null : orderSample(key);
-  const icon = sample ? itemIcon(sample) : CAT_ICON.material;
+  const icon = sample ? itemIcon(sample) : materialIcon(materialOf(view, key.slice(4)));
   const tier = sample ? tierOf(sample) : 'simple';
   const name = sample ? nameOf(key) : materialLabel(view, key.slice(4));
   const price = group
@@ -166,7 +174,7 @@ function catalogKeys(view: MarketView, ui: MarketUi): string[] {
       return inCategory(ui.cat, itemCat(sample)) && matches(ui.search, nameOf(key));
     });
   const materials = (view.materials ?? [])
-    .filter((m) => inCategory(ui.cat, 'material') && matches(ui.search, t(m.nameKey)))
+    .filter((m) => inCategory(ui.cat, materialCategory(m)) && matches(ui.search, t(m.nameKey)))
     .map((m) => `mat:${m.id}`);
   return [...modules, ...materials];
 }
@@ -202,7 +210,7 @@ function buyHtml(view: MarketView, ui: MarketUi, disabled: string, tradeDisabled
     grid +
     sheet(
       name,
-      sample ? itemIcon(sample) : CAT_ICON.material,
+      sample ? itemIcon(sample) : materialIcon(materialOf(view, open.key.slice(4))),
       `${offers}${sample ? orderFormHtml(open.key, open.group ? open.group.lowest - 1 : 100, tradeDisabled) : ''}`,
     )
   );
@@ -234,7 +242,7 @@ function sellHtml(
         disabled,
       );
     const l = myMaterials[index - myItems.length]!;
-    return `<div class="mm-slot used"><span class="mm-ic" aria-hidden="true">${CAT_ICON.material}</span><span class="mm-pill">${t('auction.shelf.fixed')}</span><span class="mm-nm">${esc(materialLabel(view, l.materialId))} ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" data-mm-material-cancel="${esc(l.id)}"${disabled}>${t('auction.cancel')}</button></div>`;
+    return `<div class="mm-slot used"><span class="mm-ic" aria-hidden="true">${materialIcon(materialOf(view, l.materialId))}</span><span class="mm-pill">${t('auction.shelf.fixed')}</span><span class="mm-nm">${esc(materialLabel(view, l.materialId))} ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" data-mm-material-cancel="${esc(l.id)}"${disabled}>${t('auction.cancel')}</button></div>`;
   };
   const more = view.shelf?.lockedXp.length ?? 0;
   const shelfHtml = `<section class="mm-shelf"><h3>${t('auction.shelf', { n: used, max: Math.max(open, used) })}${more ? `<small>${t('auction.shelf.more', { n: more })}</small>` : ''}</h3><div class="mm-slots">${slots
@@ -256,7 +264,7 @@ function sellHtml(
       matches(ui.search, arsenalItemName(i)),
   );
   const materials = (view.materials ?? []).filter(
-    (m) => m.tradable > 0 && inCategory(ui.cat, 'material') && matches(ui.search, t(m.nameKey)),
+    (m) => m.tradable > 0 && inCategory(ui.cat, materialCategory(m)) && matches(ui.search, t(m.nameKey)),
   );
   // С замком: стартовый набор и прочее непродаваемое — видно, но не выставляется.
   const lock = `<i class="mm-lk">${glyph('lock')}</i>`;
@@ -268,10 +276,10 @@ function sellHtml(
           `<div class="mm-orb bound r-${esc(tierOf(i))}"><span class="mm-ic" aria-hidden="true">${itemIcon(i)}${lock}</span><span class="mm-nm">${esc(arsenalItemName(i))}</span></div>`,
       ),
     ...(view.materials ?? [])
-      .filter((m) => m.tradable === 0 && m.soulbound > 0 && inCategory(ui.cat, 'material'))
+      .filter((m) => m.tradable === 0 && m.soulbound > 0 && inCategory(ui.cat, materialCategory(m)))
       .map(
         (m) =>
-          `<div class="mm-orb bound"><span class="mm-ic" aria-hidden="true">${CAT_ICON.material}${lock}<b class="mm-count">${nfmt(m.soulbound)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></div>`,
+          `<div class="mm-orb bound"><span class="mm-ic" aria-hidden="true">${materialIcon(m)}${lock}<b class="mm-count">${nfmt(m.soulbound)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></div>`,
       ),
   ].join('');
   const stock = [
@@ -281,7 +289,7 @@ function sellHtml(
     ),
     ...materials.map(
       (m) =>
-        `<button type="button" class="mm-orb" data-mm-open="mat:${esc(m.id)}"><span class="mm-ic" aria-hidden="true">${CAT_ICON.material}<b class="mm-count">${nfmt(m.tradable)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></button>`,
+        `<button type="button" class="mm-orb" data-mm-open="mat:${esc(m.id)}"><span class="mm-ic" aria-hidden="true">${materialIcon(m)}<b class="mm-count">${nfmt(m.tradable)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></button>`,
     ),
     bound,
   ].join('');
@@ -309,12 +317,23 @@ function sellHtml(
       itemIcon(pick),
       `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ' ⌖ ' + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) })}</small>${fullNote}<button type="button" class="mm-primary" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
     );
-  } else if (pickMat)
+  } else if (pickMat) {
+    // Карточка (TEC-9): цена лота — в коридоре 50–150% номинала; форма ставит номинал и
+    // называет коридор за штуку, проверка при выставлении — `lotAction`.
+    const card = pickMat.card;
+    const wph = data.timeValue.warrantsPerHour;
+    const band = card ? cardMarketBand(card.hours, 1, wph) : null;
+    const price = card ? cardDefaultPrice(card.hours, 1, wph) : 100;
+    const cardNote = band
+      ? `<p class="mm-note">${t('auction.card.band', { min: nfmt(band.min), max: nfmt(band.max), face: nfmt(cardFaceValue(card!.hours, 1, wph)) })}</p>`
+      : '';
+    const hoursAttr = card ? ` data-mm-card-hours="${card.hours}"` : '';
     form = sheet(
       t(pickMat.nameKey),
-      CAT_ICON.material,
-      `<span class="mm-fee">${t('auction.available', { n: nfmt(pickMat.tradable) })}</span><label class="mm-field">${t('auction.quantity')} <input data-mm-quantity="${esc(pickMat.id)}" type="number" min="1" max="${pickMat.tradable}" step="1" inputmode="numeric" value="1"></label><label class="mm-field">${t('auction.price')} <input data-mm-material-price="${esc(pickMat.id)}" type="number" min="1" step="1" inputmode="numeric" value="100"></label>${fullNote}<button type="button" class="mm-primary" data-mm-material-list="${esc(pickMat.id)}"${listDisabled}>${t('auction.list')}</button>`,
+      materialIcon(pickMat),
+      `<span class="mm-fee">${t('auction.available', { n: nfmt(pickMat.tradable) })}</span>${cardNote}<label class="mm-field">${t('auction.quantity')} <input data-mm-quantity="${esc(pickMat.id)}" type="number" min="1" max="${pickMat.tradable}" step="1" inputmode="numeric" value="1"></label><label class="mm-field">${t(card ? 'auction.card.price' : 'auction.price')} <input data-mm-material-price="${esc(pickMat.id)}" type="number" min="1" step="1" inputmode="numeric" value="${price}"></label>${fullNote}<button type="button" class="mm-primary" data-mm-material-list="${esc(pickMat.id)}"${hoursAttr}${listDisabled}>${t('auction.list')}</button>`,
     );
+  }
   return `${shelfHtml}<h3 class="mm-sec mm-rule">${t('auction.stock')}</h3><p class="mm-hint">${t('auction.stock.hint')}</p>${stock ? `<div class="mm-stock">${stock}</div>` : `<p class="hub-empty">${t('auction.no-items')}</p>`}${form}`;
 }
 
@@ -465,6 +484,13 @@ function lotAction(el: HTMLButtonElement, root: HTMLElement, hours: number): Lot
     const price = input('data-mm-material-price', materialId);
     if (!positive(quantity) || !positive(price)) {
       return { note: t('auction.invalid-amount') };
+    }
+    // Карточка: коридор цены за весь лот (TEC-9) — назвать его до отправки, а не ждать отказа.
+    const hours = Number(el.dataset.mmCardHours);
+    if (hours > 0) {
+      const band = cardMarketBand(hours, quantity, data.timeValue.warrantsPerHour);
+      if (price < band.min || price > band.max)
+        return { note: t('auction.card.out-of-band', { min: nfmt(band.min), max: nfmt(band.max), n: quantity }) };
     }
     path = '/meta-market/material/list';
     body = { materialId, quantity, price };
