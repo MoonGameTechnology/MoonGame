@@ -239,11 +239,12 @@ export class MatchRoom {
   private readonly record?: (step: { at: number; action?: Action }) => void;
   /** Durable write for strict commit-before-broadcast (see options.persist). */
   private readonly persist?: (snapshot: MatchSnapshot, receipt: StoredReceipt) => Promise<void>;
-  /** Server-side participation evidence, never part of the deterministic state or wire view. */
+  /** Province ownership remembered for seats of a match that predates the political-intel rules. */
   private readonly provinceIntel: SessionProvinceOwners;
   get sessionProvinceOwnersSnapshot(): MatchSnapshot['sessionProvinceOwners'] {
     return this.provinceIntel.snapshot();
   }
+  /** Server-side participation evidence, never part of the deterministic state or wire view. */
   private readonly factions: SessionFactions;
   get sessionFactionsSnapshot(): MatchSnapshot['sessionFactions'] {
     return this.factions.snapshot();
