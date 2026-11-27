@@ -116,6 +116,10 @@ describe('meta market screen', () => {
     expect(html).not.toContain('data-mm-open="item:paid"');
     expect(html).toContain('data-mm-open="mat:ferroalloys"');
     expect(html).not.toContain('data-mm-open="mat:energy_cells"');
+    // Привязанное к аккаунту на складе не показывается вовсе, даже плиткой с замком
+    // (решение владельца 2026-11-27): его нельзя выставить, а место оно занимало.
+    expect(html).not.toContain(t('meta.material.energy_cells'));
+    expect(html.match(/class="ar-tile/g)).toHaveLength(2);
     const material = metaMarketHtml(
       {
         balance: 0,
