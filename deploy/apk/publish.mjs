@@ -1,4 +1,4 @@
-// Host-only pull publisher. No HTTP listener, SSH key, GitHub token or Docker API.
+// Host-only pull publisher. No HTTP listener, SSH key, GitHub write token or Docker API.
 import { mkdir, readFile, writeFile, rename, symlink, unlink, readdir, rm, statfs } from 'node:fs/promises';
 import { openSync, closeSync, writeSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -15,7 +15,7 @@ const DISK_RESERVE = 6 * 1024 ** 3;
 const STAGING_METADATA = 1024 * 1024;
 
 /** Manual redirects keep an asset's Location from reaching arbitrary hosts. */
-export async function download(url, limit, { fetchImpl = fetch, destination } = {}) {
+export async function download(url, limit, { fetchImpl = fetch, destination, token } = {}) {
   const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), 90000);
   let descriptor;
   try {
@@ -24,13 +24,23 @@ export async function download(url, limit, { fetchImpl = fetch, destination } = 
       if (u.protocol !== 'https:' || !ALLOWED.has(u.hostname) || u.username || u.password || (u.port && u.port !== '443')) throw new Error('E_APK_SOURCE');
       const assetApi = u.origin === 'https://api.github.com' &&
         /^\/repos\/MoonGameTechnology\/MoonGame\/releases\/assets\/[1-9][0-9]*$/.test(u.pathname);
+      const releaseApi = u.origin === 'https://api.github.com' &&
+        /^\/repos\/MoonGameTechnology\/MoonGame\/releases\/(?:tags\/(?:alpha|player)|assets\/[1-9][0-9]*)$/.test(u.pathname);
+      const headers = { Accept: u.hostname==='api.github.com' && !assetApi ? 'application/vnd.github+json':'application/octet-stream', 'User-Agent':'MoonGame-APK-publisher' };
+      // Private release metadata/assets need a narrowly-scoped read token. Rebuild headers
+      // on every redirect so credentials are never forwarded to GitHub's asset CDN.
+      if (token && releaseApi) headers.Authorization = `Bearer ${token}`;
       const res = await fetchImpl(u.href, { redirect:'manual', credentials:'omit', signal:abort.signal,
-        headers: { Accept: u.hostname==='api.github.com' && !assetApi ? 'application/vnd.github+json':'application/octet-stream', 'User-Agent':'MoonGame-APK-publisher' } });
+        headers });
       if ([301,302,303,307,308].includes(res.status)) {
         const location = res.headers.get('location'); await res.body?.cancel();
         if (!location) throw new Error('E_APK_SOURCE'); url = new URL(location,u).href; continue;
       }
-      if (!res.ok || !res.body) throw new Error('E_APK_SOURCE');
+      if (!res.ok || !res.body) {
+        await res.body?.cancel();
+        if (releaseApi && [401,403,404].includes(res.status)) throw new Error('E_APK_GITHUB_AUTH');
+        throw new Error('E_APK_SOURCE');
+      }
       const length = res.headers.get('content-length');
       if (length && Number(length)>limit) { await res.body.cancel(); throw new Error('E_APK_SIZE'); }
       if (destination) descriptor = openSync(destination, 'wx', 0o644);
@@ -92,8 +102,9 @@ export async function installRelease({ root, lane, signed, acquire, verify=verif
     return true;
   } finally { await rm(stage,{recursive:true,force:true}); await unlink(pointer).catch(()=>{}); }
 }
-export async function syncLane(root,lane,{ get=download, publicKey=distribution.manifestPublicKey, verify=verifyApk, statfsImpl=statfs }={}) {
-  const release=JSON.parse((await get(`${REPO}/releases/tags/${lane}`,65536)).body.toString('utf8'));
+export async function syncLane(root,lane,{ get=download, publicKey=distribution.manifestPublicKey, verify=verifyApk, statfsImpl=statfs, token }={}) {
+  const request=(url,limit,options={})=>get(url,limit,{...options,token});
+  const release=JSON.parse((await request(`${REPO}/releases/tags/${lane}`,65536)).body.toString('utf8'));
   if(release.tag_name!==lane || !Array.isArray(release.assets))throw new Error('E_APK_RELEASE');
   const asset=(name)=>release.assets.find(a=>a?.name===name);
   const metadata=asset('version.json'),apk=asset(apkName(lane));
@@ -115,24 +126,30 @@ export async function syncLane(root,lane,{ get=download, publicKey=distribution.
     return `${REPO}/releases/assets/${asset.id}`;
   };
   const metadataUrl=assetUrl(metadata,'version.json'),apkUrl=assetUrl(apk,apkName(lane));
-  const signed=JSON.parse((await get(metadataUrl,32768)).body.toString('utf8'));
-  return installRelease({root,lane,signed,publicKey,verify,statfsImpl,acquire:destination=>get(apkUrl,MAX_APK,{destination})});
+  const signed=JSON.parse((await request(metadataUrl,32768)).body.toString('utf8'));
+  return installRelease({root,lane,signed,publicKey,verify,statfsImpl,acquire:destination=>request(apkUrl,MAX_APK,{destination})});
 }
 async function main() {
   const root=process.env.APK_PUBLIC_DIR;
   if(process.argv.length!==2 || !root || resolve(root)!==root || root==='/')throw new Error('E_APK_CONFIG');
+  const credentialsDir=process.env.CREDENTIALS_DIRECTORY;
+  if(!credentialsDir)throw new Error('E_APK_GITHUB_CREDENTIAL');
+  let token;
+  try { token=(await readFile(join(credentialsDir,'github-token'),'utf8')).trim(); }
+  catch { throw new Error('E_APK_GITHUB_CREDENTIAL'); }
+  if(!/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token))throw new Error('E_APK_GITHUB_CREDENTIAL');
   await mkdir(root,{recursive:true,mode:0o755});
   let failed=false;
   for(const lane of Object.keys(LANES)) {
-    try { const changed=await syncLane(root,lane);process.stdout.write(`${lane}: ${changed?'published':'unchanged'}\n`); }
+    try { const changed=await syncLane(root,lane,{token});process.stdout.write(`${lane}: ${changed?'published':'unchanged'}\n`); }
     catch(e) {
       failed=true;
       // Only stable codes, never network response text, paths or credentials.
-      const code=e?.message==='E_APK_DISK'?'E_APK_DISK':'E_APK_PUBLISH';
+      const code=e?.message==='E_APK_DISK'?'E_APK_DISK':e?.message==='E_APK_GITHUB_CREDENTIAL'?'E_APK_GITHUB_CREDENTIAL':e?.message==='E_APK_GITHUB_AUTH'?'E_APK_GITHUB_AUTH':'E_APK_PUBLISH';
       process.stderr.write(`${lane}: ${code}\n`);
     }
   }
   if(failed)process.exitCode=1;
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
-  main().catch(()=>{process.stderr.write('E_APK_PUBLISH\n');process.exitCode=1;});
+  main().catch(e=>{const code=['E_APK_GITHUB_CREDENTIAL','E_APK_GITHUB_AUTH'].includes(e?.message)?e.message:'E_APK_PUBLISH';process.stderr.write(`${code}\n`);process.exitCode=1;});
