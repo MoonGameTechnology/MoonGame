@@ -28,7 +28,7 @@ import {
 import { esc, nfmt } from './format';
 import { data } from './gameData';
 import { detach } from './detach';
-import { cardTime } from './arsenalStock';
+import { cardTime } from './shelfKit';
 import { bindGuestSignIn, guestGateHtml } from './guestGate';
 import {
   createMetaEconomyClient,

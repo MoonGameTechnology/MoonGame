@@ -36,7 +36,7 @@ describe('meta market screen', () => {
       },
       [tradable, bound],
     );
-    expect(html).toContain('⌖ 420');
+    expect(html).toContain('<i aria-hidden="true">⌖</i>420');
     // «Купить»: одна плитка на тип, продавцы — после нажатия на неё.
     expect(html).toContain('data-mm-open="module:instance:ion_engine"');
     expect(html).not.toContain('data-mm-buy="lot"');
@@ -155,7 +155,7 @@ describe('meta market screen', () => {
       { ...defaultMarketUi, open: 'mat:ferroalloys' },
     );
     expect(html).toContain('data-mm-material-buy="buy" disabled');
-    expect(html).toContain('data-mm-material-cancel="mine">');
+    expect(html).toContain('data-mm-material-cancel="mine" class="btn-second">');
     expect(html).toContain(t('err.level-required'));
   });
 
@@ -208,7 +208,7 @@ describe('meta market screen', () => {
     await market.refresh();
     expect(root.innerHTML).toContain('data-mm-price="drop-b"');
     expect(scrolled).toEqual(['[data-mm-price="drop-b"]']);
-    expect(root.innerHTML).toContain('aria-current="page">' + t('auction.tab.sell'));
+    expect(root.innerHTML).toContain('aria-current="page" aria-pressed="true">' + t('auction.tab.sell'));
     expect(focused).toEqual([]);
     await market.refresh();
     expect(scrolled).toHaveLength(1);
@@ -276,7 +276,7 @@ describe('meta market screen', () => {
     expect(defense).toContain('data-mm-open="module:instance:shield_booster"');
     expect(defense).toContain(t('auction.from', { n: '9' }));
     // Каталог показывает и то, чего никто не продаёт.
-    expect(defense).toContain(t('auction.none'));
+    expect(defense).toContain(t('auction.none.short'));
     expect(metaMarketHtml(view, [], false, { ...defaultMarketUi, cat: 'weapon' })).not.toContain(
       'data-mm-open="module:instance:shield_booster"',
     );

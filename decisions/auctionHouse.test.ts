@@ -86,6 +86,26 @@ describe('полка карточек (заказ владельца 2026-11-26)
     expect(materialCategory({ card: { kind: 'speedup', hours: 1 } })).toBe('card');
     expect(materialCategory({})).toBe('material');
     expect(AUCTION_CATEGORIES).toHaveLength(8);
-    expect(AUCTION_CATEGORIES.at(-1)).toBe('card');
+    expect(AUCTION_CATEGORIES[1]).toBe('card');
+  });
+});
+
+describe('одна дизайн-система витрин (заказ владельца 2026-11-27)', () => {
+  it('общие разделы аукциона стоят на тех же местах, что в «Арсенале»', async () => {
+    const { AUCTION_CATEGORIES } = await import('./auctionHouse');
+    const { ARSENAL_CATEGORIES } = await import('./arsenalShelf');
+    const same: Record<string, string> = {
+      all: 'all',
+      card: 'cards',
+      weapon: 'weapon',
+      defense: 'defense',
+      utility: 'utility',
+      hull: 'hulls',
+      material: 'materials',
+    };
+    for (const [auction, arsenal] of Object.entries(same))
+      expect(AUCTION_CATEGORIES.indexOf(auction as never), auction).toBe(
+        ARSENAL_CATEGORIES.indexOf(arsenal as never),
+      );
   });
 });

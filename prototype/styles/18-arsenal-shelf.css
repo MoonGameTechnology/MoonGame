@@ -1,13 +1,14 @@
-/* «Арсенал» по образцу аукциона (макет владельца 2026-11-25): шапка с кошельком, строка
-   поиска, одна сетка плиток одного размера, ряд разделов снизу. Плитка как у аукциона:
-   рисунок в квадрате, число в углу — сколько у игрока, пунктир — предмета ещё нет.
-   Карточки ускорения и ресурсов нарисованы картой, чтобы их было видно среди модулей.
-   Раскладку решает ширина вкладки (контейнер arsenal): на телефоне 4 плитки в ряд. */
-#hp-arsenal .ar-head{display:flex;align-items:center;gap:12px;}
-#hp-arsenal .ar-head h2{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:2px;
+/* ДИЗАЙН-СИСТЕМА ВИТРИН ХАБА: «Арсенал» и «Аукцион» (макет владельца 2026-11-25, один вид
+   на оба экрана — заказ 2026-11-27). Шапка с кошельком, строка поиска, одна сетка плиток
+   одного размера, ряд разделов снизу. Плитка: рисунок в квадрате, число в углу — сколько
+   (у игрока или предложений), пунктир — предмета нет. Карточки ускорения и ресурсов нарисованы
+   картой. Разметку пишет `prototype/src/shelfKit.ts`; классы `ar-*` общие для обоих экранов.
+   Раскладку решает ширина вкладки (контейнер shelf): на телефоне 4 плитки в ряд. */
+:is(#hp-arsenal,#hp-auction) .ar-head{display:flex;align-items:center;gap:12px;}
+:is(#hp-arsenal,#hp-auction) .ar-head h2{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:2px;
   font-size:var(--fs-title);font-weight:700;line-height:1.2;color:var(--sf-hi);}
-#hp-arsenal .ar-head h2 small{font-size:var(--fs-caption);font-weight:500;color:var(--sf-dim);}
-#hp-arsenal .ar-wallet{display:flex;}
+:is(#hp-arsenal,#hp-auction) .ar-head h2 small{font-size:var(--fs-caption);font-weight:500;color:var(--sf-dim);}
+:is(#hp-arsenal,#hp-auction) .ar-wallet{display:flex;}
 .ar-search{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--line-hi);
   border-radius:10px;background:var(--sf-inset);color:var(--sf-dim);}
 .ar-search:focus-within{border-color:var(--sf-accent);}
@@ -20,18 +21,18 @@
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;}
 
 /* Плитка. */
-:is(#hp-arsenal,#arsenal-sheet) .ar-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:6px;
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:6px;
   border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--sf-text);text-align:left;
   font:var(--fs-caption)/1.25 var(--sf-font);cursor:pointer;}
-:is(#hp-arsenal,#arsenal-sheet) :is(.ar-hc,.ar-hero,.ar-sc){--rar:var(--cyan-dim);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) :is(.ar-hc,.ar-hero,.ar-sc){--rar:var(--cyan-dim);}
 .ar-art{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:10px;
   border:1px solid color-mix(in srgb,var(--rar) 50%,transparent);
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rar) 26%,transparent),var(--sf-inset) 72%);}
 .ar-ic{font-size:34px;line-height:1;}
 .ar-art > svg{width:42%;height:42%;fill:none;stroke:var(--rar);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
-#hp-arsenal .ar-art > .ship-art,#hp-arsenal .ar-art > .ar-noart{width:100%;height:100%;margin:0;border:0;border-radius:0;
+:is(#hp-arsenal,#hp-auction) .ar-art > :is(.ship-art,.ar-noart){width:100%;height:100%;margin:0;border:0;border-radius:0;
   max-height:none;background:none;}
-#hp-arsenal .ar-art > .ship-art img{object-fit:cover;}
+:is(#hp-arsenal,#hp-auction) .ar-art > .ship-art img{object-fit:cover;}
 #hp-arsenal .ar-hero .ar-art .hero-portrait{width:100%;height:100%;}
 .ar-n{position:absolute;top:3px;left:6px;font-size:var(--fs-caption);font-weight:700;line-height:1.2;color:var(--sf-hi);
   font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;}
@@ -44,18 +45,18 @@
 .ar-tile .ar-get{display:flex;flex-direction:column;gap:4px;}
 .ar-tile .ar-get .ar-bar{height:3px;}
 .ar-tile .ar-get.ready{color:var(--grn);}
-:is(#hp-arsenal,#arsenal-sheet) .ar-tile.miss{border-style:dashed;border-color:var(--line-hi);background:var(--sf-card-off);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile.miss{border-style:dashed;border-color:var(--line-hi);background:var(--sf-card-off);}
 .ar-tile.miss .ar-art{border-style:dashed;border-color:var(--line-hi);background:var(--sf-inset);}
 .ar-tile.miss :is(.ar-ic,.ar-art > svg,.ar-face,.ship-art){filter:grayscale(1);opacity:.55;}
-:is(#hp-arsenal,#arsenal-sheet) .ar-tile.goal{border-color:color-mix(in srgb,var(--sf-accent) 70%,transparent);}
-:is(#hp-arsenal,#arsenal-sheet) .ar-tile:hover{border-color:var(--sf-edge-hi);}
-:is(#hp-arsenal,#arsenal-sheet) .ar-tile[aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile.goal{border-color:color-mix(in srgb,var(--sf-accent) 70%,transparent);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile:hover{border-color:var(--sf-edge-hi);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile[aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);
   box-shadow:inset 0 0 0 1px var(--sf-accent);}
 :is(.ar-tile,.ar-cat,.ar-fchip,.ar-mchip):focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px;}
 :is(.ar-fchip,.ar-mchip):hover{border-color:var(--sf-edge-hi);}
 
 /* Карточка — картой: молния и срок у ускорения, точки четырёх ресурсов у карточки ресурсов. */
-:is(#hp-arsenal,#arsenal-sheet) .ar-sc.card{--rar:var(--line-hi);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-sc.card{--rar:var(--line-hi);}
 .ar-face{--kind:var(--sf-accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   width:58%;height:80%;border:1px solid color-mix(in srgb,var(--kind) 75%,transparent);border-radius:8px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--kind) 26%,var(--sf-inset)),var(--sf-inset) 72%);
@@ -85,7 +86,7 @@
   font:500 var(--fs-body)/1.2 var(--sf-font);}
 .ar-cat:hover{color:var(--sf-text);}
 .ar-cat svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
-.ar-cat span{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow-wrap:anywhere;}
+.ar-cat span{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow-wrap:break-word;}
 .ar-cat small{font-size:var(--fs-caption);color:var(--dim);font-variant-numeric:tabular-nums;}
 .ar-cat[aria-pressed="true"]{border-color:var(--line-hi);background:var(--sf-sel);color:var(--sf-accent);}
 .ar-cat[aria-pressed="true"] small{color:var(--sf-accent);}
@@ -94,9 +95,9 @@
 /* Короткий раздел не поднимает ряд разделов к середине: список занимает свободную высоту. */
 #hp-arsenal .ar-main{flex:1 0 auto;}
 
-@container arsenal (max-width:699px){
+@container shelf (max-width:699px){
   .ar-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
-  :is(#hp-arsenal,#arsenal-sheet) .ar-tile{gap:4px;padding:4px;}
+  :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile{gap:4px;padding:4px;}
   .ar-ic{font-size:26px;}
   /* Узкая плитка не вмещает длинное слово («Перехватная»): перенос по слогам языка
      страницы, а не обрыв на последней букве. */

@@ -33,12 +33,20 @@ import {
   itemCat,
   itemIcon,
   itemKey,
+  materialIcon,
   matches,
   sheet,
   stars,
   tierOf,
 } from './marketParts';
 import { detach } from './detach';
+import {
+  shelfDockHtml,
+  shelfHeadHtml,
+  shelfSearchHtml,
+  shelfSegHtml,
+  shelfTileHtml,
+} from './shelfKit';
 import {
   auctionTermsHtml,
   BID_SORTS,
@@ -94,7 +102,6 @@ const materialLabel = (view: MarketView, id: string): string =>
  *  описи у игрока — сырьё, как и раньше. */
 const materialOf = (view: MarketView, id: string): { card?: MetaMaterialView['card'] } =>
   view.materials?.find((m) => m.id === id) ?? {};
-const materialIcon = (m: { card?: unknown }): string => CAT_ICON[materialCategory(m)];
 
 /** Что открыто на экране: вкладка, категория, поиск и раскрытая карточка
  *  (плитка «Купить» по ключу типа или предмет склада `item:`/`mat:`). */
@@ -153,16 +160,23 @@ function buyOffers(view: MarketView, ui: MarketUi): BuyOffer[] {
   return [...items, ...materials];
 }
 
-/** Плитка каталога: число предложений и самая низкая цена, или «нет в продаже». */
+/** Плитка каталога — плитка витрины, как в арсенале: число в углу — сколько предложений,
+ *  строка под именем — самая низкая цена; нет в продаже — пунктир. */
 function tileHtml(view: MarketView, key: string, group?: OfferGroup<BuyOffer>): string {
   const sample = key.startsWith('mat:') ? null : orderSample(key);
-  const icon = sample ? itemIcon(sample) : materialIcon(materialOf(view, key.slice(4)));
-  const tier = sample ? tierOf(sample) : 'simple';
-  const name = sample ? nameOf(key) : materialLabel(view, key.slice(4));
-  const price = group
-    ? `<span class="mm-from">${t('auction.from', { n: nfmt(group.lowest) })}</span>`
-    : `<span class="mm-from out">${t('auction.none')}</span>`;
-  return `<button type="button" class="mm-tile r-${esc(tier)}${group ? '' : ' out'}" data-mm-open="${esc(key)}"><span class="mm-ic" aria-hidden="true">${icon}<b class="mm-count">${group?.offers.length ?? 0}</b></span><span class="mm-nm">${esc(name)}</span>${sample?.form === 'blueprint' ? `<small>${t('auction.blueprint')}</small>` : ''}${price}</button>`;
+  const mat = sample ? null : materialOf(view, key.slice(4));
+  return shelfTileHtml({
+    cls: `r-${esc(sample ? tierOf(sample) : 'simple')}${mat?.card ? ' card' : ''}`,
+    attrs: `data-mm-open="${esc(key)}" aria-haspopup="dialog"`,
+    art: sample ? itemIcon(sample) : materialIcon(mat!),
+    n: group?.offers.length,
+    badge: sample?.form === 'blueprint' ? `<span class="ar-tag">${t('auction.blueprint')}</span>` : '',
+    name: esc(sample ? nameOf(key) : materialLabel(view, key.slice(4))),
+    sub: group
+      ? `<span class="ar-sub mm-price">${t('auction.from', { n: nfmt(group.lowest) })}</span>`
+      : `<span class="ar-sub">${t('auction.none.short')}</span>`,
+    miss: !group,
+  });
 }
 
 /** Каталог «Купить»: каждый тип модуля и каждый материал игрока, даже без предложений. */
@@ -187,17 +201,17 @@ function offerRowHtml(
 ): string {
   if (offer.kind === 'material') {
     const l = offer.lot;
-    return `<div class="mm-offer"><span>${esc(l.sellerLogin)} · ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-material-cancel' : 'data-mm-material-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled}>${l.mine ? t('auction.cancel') : t('auction.buy')}</button></div>`;
+    return `<div class="mm-offer"><span>${esc(l.sellerLogin)} · ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-material-cancel' : 'data-mm-material-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button></div>`;
   }
   const l = offer.lot;
-  return `<div class="mm-offer r-${esc(tierOf(l.item))}"><span>${esc(l.sellerLogin)} · ${l.item.kind === 'module' && l.item.form === 'instance' ? esc(t('rarity.' + tierOf(l.item))) : ''} ${stars(l.item)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-cancel' : 'data-mm-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled}>${l.mine ? t('auction.cancel') : t('auction.buy')}</button>${effectsLine(l.item)}</div>`;
+  return `<div class="mm-offer r-${esc(tierOf(l.item))}"><span>${esc(l.sellerLogin)} · ${l.item.kind === 'module' && l.item.form === 'instance' ? esc(t('rarity.' + tierOf(l.item))) : ''} ${stars(l.item)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-cancel' : 'data-mm-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button>${effectsLine(l.item)}</div>`;
 }
 
 function buyHtml(view: MarketView, ui: MarketUi, disabled: string, tradeDisabled: string): string {
   const groups = groupOffers(buyOffers(view, ui), (o) => o.key);
   const tiles = catalogTiles(catalogKeys(view, ui), groups);
   const grid = tiles.length
-    ? `<p class="mm-hint">${t('auction.buy.hint')}</p><div class="mm-tiles">${tiles.map((x) => tileHtml(view, x.key, x.group)).join('')}</div>`
+    ? `<p class="ar-hint">${t('auction.buy.hint')}</p><div class="ar-grid">${tiles.map((x) => tileHtml(view, x.key, x.group)).join('')}</div>`
     : `<p class="hub-empty">${t('auction.no-match')}</p>`;
   const open = tiles.find((x) => x.key === ui.open);
   if (!open) return grid;
@@ -230,10 +244,27 @@ function sellHtml(
   const used = myItems.length + myMaterials.length + myAuctions.length;
   const open = view.shelf?.open ?? used;
   const slots = shelfSlots(used, Math.max(open, used), view.shelf?.lockedXp ?? []);
+  // Лот на полке — плитка витрины: бирка «Цена» в углу, цена под именем, «Снять лот» внизу.
+  const fixedTile = (art: string, name: string, cls: string, price: number, cancel: string): string =>
+    shelfTileHtml({
+      tag: 'div',
+      cls: `mm-slot used ${cls}`,
+      art,
+      badge: `<span class="ar-tag">${t('auction.shelf.fixed')}</span>`,
+      name,
+      sub: `<span class="ar-sub mm-price">⌖ ${nfmt(price)}</span>`,
+      foot: `<button type="button" class="btn-second" ${cancel}${disabled}>${t('auction.cancel')}</button>`,
+    });
   const lotTile = (index: number): string => {
     if (index < myItems.length) {
       const l = myItems[index]!;
-      return `<div class="mm-slot used r-${esc(tierOf(l.item))}"><span class="mm-ic" aria-hidden="true">${itemIcon(l.item)}</span><span class="mm-pill">${t('auction.shelf.fixed')}</span><span class="mm-nm">${esc(arsenalItemName(l.item))} ${stars(l.item)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" data-mm-cancel="${esc(l.id)}"${disabled}>${t('auction.cancel')}</button></div>`;
+      return fixedTile(
+        itemIcon(l.item),
+        `${esc(arsenalItemName(l.item))} ${stars(l.item)}`,
+        `r-${esc(tierOf(l.item))}`,
+        l.price,
+        `data-mm-cancel="${esc(l.id)}"`,
+      );
     }
     if (index >= myItems.length + myMaterials.length)
       return shelfAuctionTile(
@@ -242,16 +273,27 @@ function sellHtml(
         disabled,
       );
     const l = myMaterials[index - myItems.length]!;
-    return `<div class="mm-slot used"><span class="mm-ic" aria-hidden="true">${materialIcon(materialOf(view, l.materialId))}</span><span class="mm-pill">${t('auction.shelf.fixed')}</span><span class="mm-nm">${esc(materialLabel(view, l.materialId))} ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" data-mm-material-cancel="${esc(l.id)}"${disabled}>${t('auction.cancel')}</button></div>`;
+    const m = materialOf(view, l.materialId);
+    return fixedTile(
+      materialIcon(m),
+      `${esc(materialLabel(view, l.materialId))} ×${nfmt(l.quantity)}`,
+      m.card ? 'card' : '',
+      l.price,
+      `data-mm-material-cancel="${esc(l.id)}"`,
+    );
   };
+  // Пустое место — пунктирная плитка того же размера: свободное ждёт лота, закрытое
+  // называет уровень, на котором откроется.
+  const emptySlot = (cls: string, icon: 'up' | 'lock', text: string): string =>
+    `<div class="ar-tile miss mm-slot ${cls}"><span class="ar-art" aria-hidden="true">${glyph(icon)}</span><span class="ar-nm">${text}</span></div>`;
   const more = view.shelf?.lockedXp.length ?? 0;
-  const shelfHtml = `<section class="mm-shelf"><h3>${t('auction.shelf', { n: used, max: Math.max(open, used) })}${more ? `<small>${t('auction.shelf.more', { n: more })}</small>` : ''}</h3><div class="mm-slots">${slots
+  const shelfHtml = `<section class="mm-shelf"><h3 class="mm-sec">${t('auction.shelf', { n: used, max: Math.max(open, used) })}${more ? `<small>${t('auction.shelf.more', { n: more })}</small>` : ''}</h3><div class="ar-grid">${slots
     .map((s) =>
       s.state === 'used'
         ? lotTile(s.index)
         : s.state === 'free'
-          ? `<div class="mm-slot free">${glyph('up')}${t('auction.shelf.free')}</div>`
-          : `<div class="mm-slot locked">${glyph('lock')}${t('auction.shelf.locked', { n: accountLevel(s.xp).level })}</div>`,
+          ? emptySlot('free', 'up', t('auction.shelf.free'))
+          : emptySlot('locked', 'lock', t('auction.shelf.locked', { n: accountLevel(s.xp).level })),
     )
     .join('')}</div></section>`;
   const full = view.shelf !== undefined && used >= view.shelf.open;
@@ -267,29 +309,50 @@ function sellHtml(
     (m) => m.tradable > 0 && inCategory(ui.cat, materialCategory(m)) && matches(ui.search, t(m.nameKey)),
   );
   // С замком: стартовый набор и прочее непродаваемое — видно, но не выставляется.
-  const lock = `<i class="mm-lk">${glyph('lock')}</i>`;
+  const lock = `<span class="ar-tag mm-lk">${glyph('lock')}</span>`;
   const bound = [
     ...mine
       .filter((i) => !canSell(i) && inCategory(ui.cat, itemCat(i)))
-      .map(
-        (i) =>
-          `<div class="mm-orb bound r-${esc(tierOf(i))}"><span class="mm-ic" aria-hidden="true">${itemIcon(i)}${lock}</span><span class="mm-nm">${esc(arsenalItemName(i))}</span></div>`,
+      .map((i) =>
+        shelfTileHtml({
+          tag: 'div',
+          cls: `bound r-${esc(tierOf(i))}`,
+          art: itemIcon(i),
+          badge: lock,
+          name: esc(arsenalItemName(i)),
+        }),
       ),
     ...(view.materials ?? [])
       .filter((m) => m.tradable === 0 && m.soulbound > 0 && inCategory(ui.cat, materialCategory(m)))
-      .map(
-        (m) =>
-          `<div class="mm-orb bound"><span class="mm-ic" aria-hidden="true">${materialIcon(m)}${lock}<b class="mm-count">${nfmt(m.soulbound)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></div>`,
+      .map((m) =>
+        shelfTileHtml({
+          tag: 'div',
+          cls: `bound${m.card ? ' card' : ''}`,
+          art: materialIcon(m),
+          n: m.soulbound,
+          badge: lock,
+          name: esc(t(m.nameKey)),
+        }),
       ),
   ].join('');
   const stock = [
-    ...items.map(
-      (i) =>
-        `<button type="button" class="mm-orb r-${esc(tierOf(i))}" data-mm-open="item:${esc(i.itemId)}"><span class="mm-ic" aria-hidden="true">${itemIcon(i)}</span><span class="mm-nm">${esc(arsenalItemName(i))} ${stars(i)}</span>${i.form === 'blueprint' ? `<small>${t('auction.blueprint')}</small>` : ''}</button>`,
+    ...items.map((i) =>
+      shelfTileHtml({
+        cls: `r-${esc(tierOf(i))}`,
+        attrs: `data-mm-open="item:${esc(i.itemId)}" aria-haspopup="dialog"`,
+        art: itemIcon(i),
+        badge: i.form === 'blueprint' ? `<span class="ar-tag">${t('auction.blueprint')}</span>` : '',
+        name: `${esc(arsenalItemName(i))} ${stars(i)}`,
+      }),
     ),
-    ...materials.map(
-      (m) =>
-        `<button type="button" class="mm-orb" data-mm-open="mat:${esc(m.id)}"><span class="mm-ic" aria-hidden="true">${materialIcon(m)}<b class="mm-count">${nfmt(m.tradable)}</b></span><span class="mm-nm">${esc(t(m.nameKey))}</span></button>`,
+    ...materials.map((m) =>
+      shelfTileHtml({
+        cls: m.card ? 'card' : '',
+        attrs: `data-mm-open="mat:${esc(m.id)}" aria-haspopup="dialog"`,
+        art: materialIcon(m),
+        n: m.tradable,
+        name: esc(t(m.nameKey)),
+      }),
     ),
     bound,
   ].join('');
@@ -315,7 +378,7 @@ function sellHtml(
     form = sheet(
       arsenalItemName(pick),
       itemIcon(pick),
-      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ' ⌖ ' + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) })}</small>${fullNote}<button type="button" class="mm-primary" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
+      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ' ⌖ ' + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) })}</small>${fullNote}<button type="button" class="btn-main" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
     );
   } else if (pickMat) {
     // Карточка (TEC-9): цена лота — в коридоре 50–150% номинала; форма ставит номинал и
@@ -331,10 +394,10 @@ function sellHtml(
     form = sheet(
       t(pickMat.nameKey),
       materialIcon(pickMat),
-      `<span class="mm-fee">${t('auction.available', { n: nfmt(pickMat.tradable) })}</span>${cardNote}<label class="mm-field">${t('auction.quantity')} <input data-mm-quantity="${esc(pickMat.id)}" type="number" min="1" max="${pickMat.tradable}" step="1" inputmode="numeric" value="1"></label><label class="mm-field">${t(card ? 'auction.card.price' : 'auction.price')} <input data-mm-material-price="${esc(pickMat.id)}" type="number" min="1" step="1" inputmode="numeric" value="${price}"></label>${fullNote}<button type="button" class="mm-primary" data-mm-material-list="${esc(pickMat.id)}"${hoursAttr}${listDisabled}>${t('auction.list')}</button>`,
+      `<span class="mm-fee">${t('auction.available', { n: nfmt(pickMat.tradable) })}</span>${cardNote}<label class="mm-field">${t('auction.quantity')} <input data-mm-quantity="${esc(pickMat.id)}" type="number" min="1" max="${pickMat.tradable}" step="1" inputmode="numeric" value="1"></label><label class="mm-field">${t(card ? 'auction.card.price' : 'auction.price')} <input data-mm-material-price="${esc(pickMat.id)}" type="number" min="1" step="1" inputmode="numeric" value="${price}"></label>${fullNote}<button type="button" class="btn-main" data-mm-material-list="${esc(pickMat.id)}"${hoursAttr}${listDisabled}>${t('auction.list')}</button>`,
     );
   }
-  return `${shelfHtml}<h3 class="mm-sec mm-rule">${t('auction.stock')}</h3><p class="mm-hint">${t('auction.stock.hint')}</p>${stock ? `<div class="mm-stock">${stock}</div>` : `<p class="hub-empty">${t('auction.no-items')}</p>`}${form}`;
+  return `${shelfHtml}<h3 class="mm-sec">${t('auction.stock')}</h3><p class="ar-hint">${t('auction.stock.hint')}</p>${stock ? `<div class="ar-grid">${stock}</div>` : `<p class="hub-empty">${t('auction.no-items')}</p>`}${form}`;
 }
 
 /** «Мои»: лидирующие ставки (заморожены до конца торгов) и свои заказы. */
@@ -345,18 +408,20 @@ function mineHtml(
   disabled: string,
   tradeDisabled: string,
 ): string {
-  const seg = (['bids', 'orders'] as const)
-    .map(
-      (k) =>
-        `<button type="button" data-mm-seg="${k}" aria-pressed="${ui.mineSeg === k}">${t(k === 'bids' ? 'auction.mine.bids' : 'auction.mine.orders')}</button>`,
-    )
-    .join('');
+  const seg = shelfSegHtml(
+    (['bids', 'orders'] as const).map((k) => ({
+      attr: `data-mm-seg="${k}"`,
+      label: t(k === 'bids' ? 'auction.mine.bids' : 'auction.mine.orders'),
+      pressed: ui.mineSeg === k,
+    })),
+    t('auction.tab.mine'),
+  );
   const lead = (view.auctions ?? []).filter((l) => l.leading);
   const body =
     ui.mineSeg === 'orders'
       ? myOrdersHtml(view.orders ?? [], view.orderLimit ?? 10, disabled)
-      : `<p class="mm-hint">${t('auction.mine.bids.hint')}</p>${lead.length ? `<div class="mm-lots">${lead.map((l) => lotRowHtml(l, now, tradeDisabled)).join('')}</div>` : `<p class="hub-empty">${t('auction.mine.bids.empty')}</p>`}`;
-  return `<div class="mm-seg" role="group">${seg}</div>${body}`;
+      : `<p class="ar-hint">${t('auction.mine.bids.hint')}</p>${lead.length ? `<div class="mm-lots">${lead.map((l) => lotRowHtml(l, now, tradeDisabled)).join('')}</div>` : `<p class="hub-empty">${t('auction.mine.bids.empty')}</p>`}`;
+  return `${seg}${body}`;
 }
 
 export function metaMarketHtml(
@@ -368,16 +433,28 @@ export function metaMarketHtml(
 ): string {
   const disabled = busy ? ' disabled' : '';
   const tradeDisabled = busy || view.canTrade === false ? ' disabled' : '';
-  const tabs = (['buy', 'bids', 'sell', 'mine'] as const)
-    .map(
-      (tab) =>
-        `<button type="button" data-mm-tab="${tab}"${ui.tab === tab ? ' aria-current="page"' : ''}>${t(TAB_KEY[tab])}</button>`,
-    )
-    .join('');
-  const cats = AUCTION_CATEGORIES.map(
-    (c) =>
-      `<button type="button" data-mm-cat="${c}" aria-pressed="${ui.cat === c}">${CAT_ICON[c]}${t(CAT_KEY[c])}</button>`,
-  ).join('');
+  // Режим витрины — строкой сегментов под шапкой; низ, как у «Арсенала», отдан ряду разделов.
+  const tabs = shelfSegHtml(
+    (['buy', 'bids', 'sell', 'mine'] as const).map((tab) => ({
+      attr: `data-mm-tab="${tab}"${ui.tab === tab ? ' aria-current="page"' : ''}`,
+      label: t(TAB_KEY[tab]),
+      pressed: ui.tab === tab,
+    })),
+    t('auction.modes'),
+  );
+  // «Мои» — ставки и заказы, разделы там ничего не делят: ряда нет.
+  const dock =
+    ui.tab === 'mine'
+      ? ''
+      : shelfDockHtml(
+          AUCTION_CATEGORIES.map((c) => ({
+            attr: `data-mm-cat="${c}"`,
+            icon: CAT_ICON[c],
+            label: t(CAT_KEY[c]),
+            pressed: ui.cat === c,
+          })),
+          t('auction.cats'),
+        );
   const gate =
     view.canTrade === false
       ? `<p class="mm-fee">${view.minimumAccountXp === undefined ? t('err.level-required') : t('auction.level-required', { n: accountLevel(view.minimumAccountXp).level })}</p>`
@@ -389,7 +466,7 @@ export function metaMarketHtml(
       : '';
   const tools =
     ui.tab === 'buy' || ui.tab === 'bids'
-      ? `<div class="mm-tools"><input type="search" data-mm-filter="search" value="${esc(ui.search)}" placeholder="${esc(t('auction.search'))}" aria-label="${esc(t('auction.search'))}">${sort}</div>`
+      ? `<div class="mm-tools">${shelfSearchHtml('data-mm-filter="search"', ui.search, 'auction.search')}${sort}</div>`
       : '';
   const body =
     ui.tab === 'buy'
@@ -399,7 +476,8 @@ export function metaMarketHtml(
         : ui.tab === 'mine'
           ? mineHtml(view, ui, now, disabled, tradeDisabled)
           : sellHtml(view, mine, ui, disabled, tradeDisabled, now);
-  return `<header class="mm-head"><h2><small>${t('auction.hub')}</small>${t('auction.title')}</h2><div class="mm-wallet"><b>⌖ ${nfmt(view.balance)}</b>${frozen ? `<small>${t('auction.order.frozen', { n: nfmt(frozen) })}</small>` : ''}</div></header>${gate}<div class="mm-body">${tools}${body}</div><div class="mm-dock"><nav class="mm-cats" aria-label="${esc(t('auction.cats'))}">${cats}</nav><nav class="mm-tabs">${tabs}</nav></div>`;
+  const wallet = `<span class="tw-cur tw-warrants"><i aria-hidden="true">⌖</i>${nfmt(view.balance)}</span>${frozen ? `<small>${t('auction.order.frozen', { n: nfmt(frozen) })}</small>` : ''}`;
+  return `${shelfHeadHtml('auction.hub', 'auction.title', wallet)}${tabs}${gate}<div class="mm-body">${tools}${body}</div>${dock}`;
 }
 
 type LotAction =
