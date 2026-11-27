@@ -176,24 +176,30 @@ export function initApkUpdater(): void {
     if (bar) bar.style.display = 'block'; // override the stylesheet's display:none
   };
 
-  let checking = false;
+  let pendingCheck: Promise<UpdateCheck> | null = null;
+  const getCheck = (): Promise<UpdateCheck> => {
+    if (!pendingCheck) {
+      pendingCheck = checkForUpdateDetailed().finally(() => { pendingCheck = null; });
+    }
+    return pendingCheck;
+  };
   const runCheck = async (manual: boolean, out?: HTMLElement | null): Promise<void> => {
-    if (checking) return;
-    checking = true;
-    try {
-      const r = await checkForUpdateDetailed();
-      if (r.kind === 'update') showUpdate();
-      if (manual && out) {
-        const prev = out.textContent;
-        out.textContent = t('upd.checking', { msg: updateMessage(r) });
-        out.style.color = r.kind === 'offline' || r.kind === 'http' ? 'var(--amber)' : '';
-        window.setTimeout(() => {
-          out.textContent = prev;
-          out.style.color = '';
-        }, 8000);
-      }
-    } finally {
-      checking = false;
+    const previous = manual && out ? { text: out.textContent ?? '', color: out.style.color } : null;
+    if (manual && out) {
+      out.textContent = t('upd.preparing');
+      out.style.color = 'var(--amber)';
+    }
+    const r = await getCheck();
+    if (r.kind === 'update') showUpdate();
+    if (manual && out) {
+      const resultText = t('upd.checking', { msg: updateMessage(r) });
+      out.textContent = resultText;
+      out.style.color = r.kind === 'offline' || r.kind === 'http' ? 'var(--amber)' : '';
+      window.setTimeout(() => {
+        if (out.textContent !== resultText) return;
+        out.textContent = previous?.text ?? '';
+        out.style.color = previous?.color ?? '';
+      }, 8000);
     }
   };
 
