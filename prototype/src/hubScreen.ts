@@ -778,8 +778,11 @@ export function initHubScreen(host: HubScreenHost): void {
   // The hub avatar now opens the account portrait and medal editor.
   const emblemPick = document.getElementById('emblempick');
   document.getElementById('hubav')?.addEventListener('click', () => profile?.open());
-  // Both the portrait and identity strip open the same saved profile.
-  document.querySelector('#hub .hub-who')?.addEventListener('click', () => profile?.open());
+  // The identity strip opens the saved profile; nested links and buttons keep their own action.
+  document.querySelector('#hub .hub-who')?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    profile?.open();
+  });
   document
     .getElementById('ep-close')
     ?.addEventListener('click', () => emblemPick?.classList.remove('show'));
