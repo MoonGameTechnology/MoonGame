@@ -1026,6 +1026,14 @@ function keepOwnSpying(view: GameState, viewerId: PlayerId): void {
   }
 }
 
+/** Последний увиденный владелец провинций — знание ИГРОКА, как `surveyed`: зрителю уходит
+ *  только своя память, пустая не передаётся. */
+function keepOwnProvinceOwners(view: GameState, state: GameState, viewerId: PlayerId): void {
+  const owners = state.provinceOwners?.[viewerId];
+  if (owners && Object.keys(owners).length) view.provinceOwners = { [viewerId]: { ...owners } };
+  else delete view.provinceOwners;
+}
+
 /** The projection body, over a precomputed coverage (see `visibleView`). */
 function project(
   state: GameState,
@@ -1073,6 +1081,7 @@ function project(
   // показал бы, где летали корабли соседа.
   if (view.surveyed?.[viewerId]) view.surveyed = { [viewerId]: view.surveyed[viewerId]! };
   else delete view.surveyed;
+  keepOwnProvinceOwners(view, state, viewerId);
 
   // PVR-4.5: журнал адаптаций — знание ИГРОКА, поэтому фильтруется по зрителю тем же
   // правилом, что досье: своё видно, чужое снято целиком. Чужой журнал показал бы, что

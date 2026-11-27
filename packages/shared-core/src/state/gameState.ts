@@ -1035,6 +1035,8 @@ export interface GameState {
    *  survey carries the type only (owner 2026-10-23). Maintained by `visibilityModule`;
    *  `visibleState` ships the viewer's own record and keeps the surveyed type on the map. */
   surveyed?: Record<PlayerId, Record<PlanetId, ProvinceSurvey>>;
+  /** Last observed political colour per seat and province. A border observation contains only ownership. */
+  provinceOwners?: Record<PlayerId, Record<PlanetId, PlayerId | null>>;
   /** Per-observer last identified Swarm fleet composition; persists with this match. */
   swarmIntel?: Record<PlayerId, Record<FleetId, SwarmContact>>;
   /** Hero instances, keyed by instance id (`Hero.id`), maintained by `heroModule`.

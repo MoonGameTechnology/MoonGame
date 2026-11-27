@@ -44,6 +44,8 @@ export interface MatchSnapshot {
   economyObservations?: Record<string, EconomyObservation>;
   /** Viewer/subject seat tenures to the faction learned by that viewer. Outside replay state. */
   sessionFactions?: Record<string, string>;
+  /** Political observations for seats in rooms running a pre-province-sight capsule. */
+  sessionProvinceOwners?: Record<string, Record<string, { owner: string | null; at: number }>>;
   /** Bounded verified activity IDs per [playerId, claimedAt, role], outside GameState. */
   economyActivity?: Record<string, string[]>;
 }

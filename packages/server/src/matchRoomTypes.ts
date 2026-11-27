@@ -74,6 +74,7 @@ export interface MatchRoomOptions {
   initialMatchRewardProgress?: MatchRewardProgress;
   matchRewardPolicy?: MatchRewardPolicy;
   initialSessionFactions?: MatchSnapshot['sessionFactions'];
+  initialSessionProvinceOwners?: MatchSnapshot['sessionProvinceOwners'];
   initialEconomyActivity?: MatchSnapshot['economyActivity'];
   careerAccounts?: Record<string, string>;
   /** Attach `hashState(view)` to snapshots so the client can detect desync: every full

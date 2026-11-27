@@ -248,6 +248,23 @@ describe('REFM-232 — статический слой карты', () => {
     expect(ml.provinceGeometry).not.toBe(geo);
   });
 
+  it('repaints a hidden province from viewer-specific political intel without identifying its centre', async () => {
+    const { ml, env, fog } = await boot();
+    const id = Object.keys(env.world.planets).find(id => !fog.known(id))!;
+    ml.blitStaticLayer(1000);
+    const before = ml.provinceGeometry;
+    env.world.provinceOwners = { p1: { [id]: 'p2' } };
+    newWorld(env);
+    ml.blitStaticLayer(1016);
+    expect(ml.knownOwner(id)).toBe('p2');
+    expect(ml.provinceGeometry).not.toBe(before);
+    expect(fog.known(id)).toBe(false);
+    expect(fog.memory.has(id)).toBe(false);
+    env.world.provinceOwners = { p1: { [id]: null }, p2: { [id]: 'p2' } };
+    newWorld(env);
+    expect(ml.knownOwner(id)).toBeNull();
+  });
+
   it('туман: местность — какой её знает игрок, скрытая смена не перерисовывает карту', async () => {
     const { ml, fog, env, home } = await boot({ holo: true });
     const hidden = Object.values(env.world.planets).find((p) => !fog.known(p.id))!;

@@ -1,3 +1,4 @@
+import { SessionProvinceOwners } from './sessionProvinceOwners';
 import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
 import { roomConfiguration } from './rulesets/roomConfig';
@@ -238,6 +239,11 @@ export class MatchRoom {
   private readonly record?: (step: { at: number; action?: Action }) => void;
   /** Durable write for strict commit-before-broadcast (see options.persist). */
   private readonly persist?: (snapshot: MatchSnapshot, receipt: StoredReceipt) => Promise<void>;
+  /** Province ownership remembered for seats of a match that predates the political-intel rules. */
+  private readonly provinceIntel: SessionProvinceOwners;
+  get sessionProvinceOwnersSnapshot(): MatchSnapshot['sessionProvinceOwners'] {
+    return this.provinceIntel.snapshot();
+  }
   /** Server-side participation evidence, never part of the deterministic state or wire view. */
   private readonly factions: SessionFactions;
   get sessionFactionsSnapshot(): MatchSnapshot['sessionFactions'] {
@@ -337,6 +343,8 @@ export class MatchRoom {
     };
     this.kernel = options.kernel;
     this.data = options.data;
+    this.provinceIntel = new SessionProvinceOwners(options.initialSessionProvinceOwners);
+    this.provinceIntel.commit(this.stateValue, this.data);
     this.factions = new SessionFactions(options.initialSessionFactions);
     this.economyActivity = structuredClone(options.initialEconomyActivity ?? {});
     this.matchRewardProgress = structuredClone(options.initialMatchRewardProgress ??
@@ -827,7 +835,10 @@ export class MatchRoom {
    *  (fog applied, internal memory stripped), the fog extras for the wire, and
    *  the identify set behind them (one coverage pass serves view + event fog). */
   private viewFor(playerId: PlayerId, state = this.stateValue) {
-    return this.factions.project(state, playerId, this.data, this.projection, this.hostFog, state === this.stateValue);
+    const live = state === this.stateValue;
+    const result = this.factions.project(state, playerId, this.data, this.projection, this.hostFog, live);
+    this.provinceIntel.project(state, result.base, playerId, this.data, live);
+    return result;
   }
 
   removePeer(playerId: PlayerId, peer: RoomPeer): void {
@@ -1371,6 +1382,7 @@ export class MatchRoom {
       plan.events, this.careerHumans, this.data, order);
     this.career = foldCareerEvents(this.career, plan.events, this.stateValue, this.careerHumans);
     this.stateValue = plan.state;
+    this.provinceIntel.commit(plan.state, this.data);
     if (plan.state.match.status === 'ended') this.endedAtValue ??= endedAt ?? this.now();
     if (plan.kind === 'applied') this.record?.({ at: plan.at, action }); // RPL-2: только УСПЕШНЫЕ
     if (plan.events.length > 0 || plan.kind === 'applied') {
@@ -1588,6 +1600,7 @@ export class MatchRoom {
       r.events, this.careerHumans, this.data);
     this.career = foldCareerEvents(this.career, r.events, this.stateValue, this.careerHumans);
     this.stateValue = r.state;
+    this.provinceIntel.commit(r.state, this.data);
     if (r.state.match.status === 'ended') this.endedAtValue ??= this.now();
     // RPL-2: actual boundaries, or the request horizon for a same-instant finish.
     // A no-op advance is not a boundary; a terminal event still needs replaying.
@@ -1847,6 +1860,7 @@ export class MatchRoom {
         ? { career: foldCareerEvents(this.career, events, this.stateValue, this.careerHumans) }
         : {}),
       sessionFactions: this.sessionFactionsSnapshot,
+      sessionProvinceOwners: this.provinceIntel.at(state, this.data),
       matchRewardProgress: foldMatchRewardProgress(this.matchRewardProgress, this.stateValue, state,
         events, this.careerHumans, this.data, order),
       economyActivity: captureMetaEconomyActivity(

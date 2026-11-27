@@ -243,6 +243,49 @@ describe('MatchRoom', () => {
     expect(login('p1', seen.saved).players.p2!.faction).toBe('');
     expect(world.players.p2!.name).toBe('Crimson Hegemony');
   });
+  it('sends only the political sighting from a pinned match and restores the last colour after reconnect', () => {
+    const s = testState();
+    s.sight = { world: 0, fleet: 20, radarScale: 1 };
+    for (const [id, owner, x] of [['A', 'p1', 0], ['B', 'p2', 200]] as const) {
+      s.planets[id] = { id, owner, position: { x, y: 0 }, links: [], traits: [], resources: {},
+        buildings: [], garrison: [{ unit: 'scout', count: 25 }] };
+    }
+    s.fleets.f = { id: 'f', owner: 'p1', location: null, movement: null, edge: { from: 'A', to: 'B', t: 0.4 },
+      units: [{ unit: 'scout', count: 1 }], traits: [] };
+    function open(who: string, saved?: MatchRoom['sessionProvinceOwnersSnapshot']) {
+      const host = new MatchRoom({ id: 'political', kernel: createKernel([]), initialState: structuredClone(s),
+        data: testData(), initialSessionProvinceOwners: saved, now: () => 0 });
+      const peer = new MemoryPeer();
+      host.addPeer(who, peer);
+      const welcome = peer.messages[0]!;
+      if (welcome.type !== 'welcome') throw new Error('Expected welcome');
+      return { view: welcome.state, saved: host.sessionProvinceOwnersSnapshot };
+    }
+    // A disconnected seat observes the fly-in on the room clock too.
+    const moving = structuredClone(s);
+    moving.fleets.f!.movement = { from: 'A', to: 'B', departedAt: 0, arrivesAt: 100 };
+    delete moving.fleets.f!.edge;
+    let now = 0;
+    const offline = new MatchRoom({ id: 'no-peers', kernel: createKernel([]), initialState: moving,
+      data: testData(), now: () => now });
+    now = 40;
+    offline.tick();
+    const saved = offline.sessionProvinceOwnersSnapshot;
+    s.time = offline.state.time;
+    s.fleets.f!.edge!.t = 0;
+    expect(open('p1', saved).view.provinceOwners?.p1?.B).toBe('p2');
+    s.fleets.f!.edge!.t = 0.4;
+    const first = open('p1');
+    expect(first.view.provinceOwners?.p1?.B).toBe('p2');
+    expect(first.view.planets.B).toMatchObject({ owner: null, garrison: [] });
+    s.fleets.f!.edge!.t = 0;
+    s.planets.B!.owner = null;
+    expect(open('p1', first.saved).view.provinceOwners?.p1?.B).toBe('p2');
+    expect(open('p2', first.saved).view.provinceOwners).toBeUndefined();
+    s.players.p1!.claimedAt = 1;
+    expect(open('p1', first.saved).view.provinceOwners?.p1?.B).toBeUndefined();
+  });
+
   it('sends one anonymous group contact and clears it in a delta after dispersion', () => {
     const data = parseGameData({ ...testData(),
       units: { scout: { faction: 'p2', signature: 1, stats: { attack: 1, defense: 1, speed: 1, hp: 10 } } },
