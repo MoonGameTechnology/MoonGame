@@ -64,6 +64,7 @@ import {
 } from '../../decisions/arsenalView';
 import { moduleOfferFor } from '../../decisions/shopView';
 import { warrantsChipHtml } from './hubWallet';
+import { shelfHeadHtml, shelfSearchHtml } from './shelfKit';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
@@ -232,10 +233,8 @@ export function arsenalHtml(s: ArsenalState): string {
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const head =
-    `<div class="ar-head"><h2><small>${t('arsenal.hub')}</small>${t('hub.nav.arsenal')}</h2>` +
-    `<span class="ar-wallet">${warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')}</span></div>` +
-    `<label class="ar-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>` +
-    `<input type="search" data-ar-search value="${esc(s.query ?? '')}" placeholder="${esc(t('arsenal.search'))}" aria-label="${esc(t('arsenal.search'))}" autocomplete="off"></label>`;
+    shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
+    shelfSearchHtml('data-ar-search', s.query ?? '', 'arsenal.search');
   const hint = category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (

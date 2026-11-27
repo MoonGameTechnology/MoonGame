@@ -113,7 +113,7 @@ try {
       // Фиолетовая плашка Варрантов в шапке арсенала — та же дверь в аукцион, что на главном экране.
       await page.screenshot({ path: resolve(out, `arsenal-head-${width}.png`) });
       await page.locator('#hp-arsenal .ar-head [data-ar-auction]').click();
-      await page.locator('#hp-auction .mm-dock').waitFor();
+      await page.locator('#hp-auction .ar-cats').waitFor();
       await page.evaluate(() => window.moduleChain.showArsenal());
       await page.locator('[data-ar-module="cargo_bay"]').click();
       await page.locator('[data-ar-select="target"]').click();
@@ -176,7 +176,7 @@ try {
       // размер считаем без зума хаба ПК (--pcz).
       const bigIcon = await page.evaluate(() =>
         Math.max(
-          ...[...document.querySelectorAll('#hp-auction .mm-ic')].map(
+          ...[...document.querySelectorAll('#hp-auction .ar-art')].map(
             (el) =>
               el.getBoundingClientRect().width /
               (Number(getComputedStyle(document.querySelector('#hub')).zoom) || 1),
@@ -186,7 +186,7 @@ try {
       if (bigIcon > 120) throw new Error(`auction icon is ${Math.round(bigIcon)} px wide`);
       // Док вкладок и категорий виден без прокрутки: прокручивается сам аукцион, а не хаб.
       const dockBottom = await page.evaluate(
-        () => document.querySelector('#hp-auction .mm-dock').getBoundingClientRect().bottom,
+        () => document.querySelector('#hp-auction .ar-cats').getBoundingClientRect().bottom,
       );
       if (dockBottom > height + 1)
         throw new Error(`auction dock ends at ${dockBottom} > ${height}`);
@@ -205,7 +205,7 @@ try {
       await page.screenshot({ path: resolve(out, `auction-bids-${width}.png`) });
       // Заказ: bob заказывает модуль, видит заморозку во вкладке «Мои» и отменяет заказ.
       await page.locator('[data-mm-tab="mine"]').click();
-      await page.locator('.mm-seg [aria-pressed="true"]').waitFor();
+      await page.locator('[data-mm-seg][aria-pressed="true"]').waitFor();
       await page.screenshot({ path: resolve(out, `auction-mine-bids-${width}.png`) });
       await page.locator('[data-mm-tab="buy"]').click();
       await page.locator('[data-mm-cat="all"]').click();

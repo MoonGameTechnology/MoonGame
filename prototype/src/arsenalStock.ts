@@ -17,14 +17,12 @@ import { ARSENAL_CATEGORIES, type ArsenalCategory } from '../../decisions/arsena
 import { glyph } from './marketParts';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
+import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
-const BOLT = '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>';
 const CAT_ICON: Record<ArsenalCategory, string> = {
   all: glyph('all'),
-  cards: svg(
-    '<rect x="6.5" y="3.5" width="11" height="17" rx="2"/><path d="M12.5 7.5l-3 5h3l-1 4 3-5h-3z"/>',
-  ),
+  cards: glyph('card'),
   weapon: glyph('weapon'),
   defense: glyph('defense'),
   utility: glyph('utility'),
@@ -50,28 +48,16 @@ export function arsenalDockHtml(
   category: ArsenalCategory,
   counts: Partial<Record<ArsenalCategory, string>>,
 ): string {
-  const buttons = ARSENAL_CATEGORIES.map(
-    (c) =>
-      `<button type="button" class="ar-cat" data-ar-cat="${c}" aria-pressed="${c === category}">${CAT_ICON[c]}` +
-      `<span>${t(CAT_KEY[c])}${counts[c] ? `<small>${esc(counts[c]!)}</small>` : ''}</span></button>`,
-  ).join('');
-  return `<nav class="ar-cats" aria-label="${esc(t('arsenal.tabs'))}">${buttons}</nav>`;
-}
-
-/** Срок карточки на её лице: «15 мин», «1 ч». */
-export function cardTime(hours: number): string {
-  return hours >= 1
-    ? t('arsenal.card.hours', { n: nfmt(hours) })
-    : t('arsenal.card.minutes', { n: Math.round(hours * 60) });
-}
-
-/** Лицо карточки: молния и срок у ускорения, точки ресурсов и срок у карточки ресурсов. */
-function cardFace(card: NonNullable<MetaMaterialView['card']>, big = false): string {
-  const mark =
-    card.kind === 'speedup'
-      ? svg(BOLT)
-      : '<span class="ar-dots" aria-hidden="true"><i class="rc-metal"></i><i class="rc-energy"></i><i class="rc-food"></i><i class="rc-credits"></i></span>';
-  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}">${mark}<b>${esc(cardTime(card.hours))}</b></span>`;
+  return shelfDockHtml(
+    ARSENAL_CATEGORIES.map((c) => ({
+      attr: `data-ar-cat="${c}"`,
+      icon: CAT_ICON[c],
+      label: t(CAT_KEY[c]),
+      count: counts[c],
+      pressed: c === category,
+    })),
+    t('arsenal.tabs'),
+  );
 }
 
 const have = (m: MetaMaterialView): number => m.tradable + m.soulbound;

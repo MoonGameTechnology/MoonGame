@@ -2,15 +2,15 @@
    каталог модулей и кораблей и карточка выбранного рядом с ним, на телефоне шторкой снизу.
    Раскладку решает ширина самой вкладки (контейнер arsenal), а не окна: на ПК хаб идёт
    колонкой под зумом. Вкладка прокручивается сама, поэтому карточка справа держится на виду. */
-#hp-arsenal{height:100%;overflow-y:auto;overscroll-behavior:contain;gap:12px;container:arsenal / size;}
-:is(#hp-arsenal,#arsenal-sheet){--rar:var(--sf-dim);color:var(--sf-text);}
-:is(#hp-arsenal,#arsenal-sheet) .r-simple{--rar:var(--rar-simple);}
-:is(#hp-arsenal,#arsenal-sheet) .r-unique{--rar:var(--rar-unique);}
-:is(#hp-arsenal,#arsenal-sheet) .r-mythic{--rar:var(--rar-mythic);}
-:is(#hp-arsenal,#arsenal-sheet) .r-legendary{--rar:var(--rar-legendary);}
-:is(#hp-arsenal,#arsenal-sheet) :is(.btn-main,.btn-second,.btn-quiet){min-height:44px;padding:0 16px;border-radius:10px;
+#hp-arsenal{height:100%;overflow-y:auto;overscroll-behavior:contain;gap:12px;container:arsenal shelf / size;}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction){--rar:var(--sf-dim);color:var(--sf-text);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-simple{--rar:var(--rar-simple);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-unique{--rar:var(--rar-unique);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-mythic{--rar:var(--rar-mythic);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-legendary{--rar:var(--rar-legendary);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) :is(.btn-main,.btn-second,.btn-quiet){min-height:44px;padding:0 16px;border-radius:10px;
   font-size:var(--fs-body);}
-:is(#hp-arsenal,#arsenal-sheet) .btn-quiet{padding:0 6px;}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .btn-quiet{padding:0 6px;}
 /* Дверь в аукцион — та же фиолетовая плашка Варрантов, что на главном экране (hubWallet.ts). */
 .ar-status{margin:0;color:var(--sf-dim);line-height:1.5;}
 .ar-status.error{color:var(--red);}
@@ -138,7 +138,7 @@ span.ar-fchip{cursor:default;}
 @media (prefers-reduced-motion:reduce){.ar-sheet{animation:none;}}
 /* Палец: цели от 44 px (UIX-1.3). */
 @media (pointer:coarse){
-  :is(#hp-arsenal,#arsenal-sheet) :is(.ar-fchip,.ar-mchip,.ar-tagline){min-height:44px;}
+  :is(#hp-arsenal,#arsenal-sheet,#hp-auction) :is(.ar-fchip,.ar-mchip,.ar-tagline){min-height:44px;}
 }
 /* «Магазин» хаба (заказ владельца 2026-10-20, макет одобрен): разделы, полка и карточка
    товара рядом, на телефоне шторкой (те же .ar-sheet, что у Арсенала). Раскладку решает
@@ -283,73 +283,17 @@ span.ar-fchip{cursor:default;}
 }
 #shop-sheet{position:fixed;inset:0;z-index:5;display:none;}
 #shop-sheet.open{display:block;}
-#hp-auction{overflow-y:auto;gap:10px;padding-bottom:0}
-.mm-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(53,214,230,.05)}.mm-head div{display:flex;flex-direction:column;gap:3px;min-width:0}.mm-head strong{color:var(--cyan);font-size:18px}.mm-head small,.mm-fee{color:var(--dim);font-size:var(--fs-caption)}.mm-head>b{color:var(--cur-warrants);font-variant-numeric:tabular-nums;white-space:nowrap}
-.mm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--glass)}.mm-tabs button{min-width:0;min-height:40px;padding:1px 4px;overflow-wrap:anywhere;border:0;border-radius:9px;background:none;color:var(--dim);font-weight:600}.mm-tabs button[aria-current=page]{background:var(--sf-primary);color:var(--ink);box-shadow:inset 0 0 0 1px var(--cyan)}
-.mm-tools input{width:100%;min-height:42px;background:var(--glass);color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:10px}
-.mm-cats{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.mm-cats::-webkit-scrollbar{display:none}.mm-cats button{flex:1 0 auto;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:1px solid transparent;border-radius:10px;background:none;color:var(--dim);font-size:12px}.mm-cats button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.mm-cats button[aria-pressed=true]{color:var(--cyan);border-color:var(--line-hi);background:rgba(53,214,230,.08)}
-/* Семь категорий аукциона — сеткой в четыре колонки, все видны: лента с прокруткой резала
-   «Материалы» у края без намёка, что дальше есть ещё (аудит интерфейса 2026-11-20). */
-.mm-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.mm-cats button{min-width:0}
-.mm-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.mm-tile,.mm-orb{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--ink);text-align:left;font-size:12px}
-.mm-ic{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rar,var(--cyan)) 26%,transparent),rgba(4,16,25,.9) 72%);border:1px solid color-mix(in srgb,var(--rar,var(--cyan)) 50%,transparent)}
-#hp-auction .r-simple{--rar:var(--rar-simple)}#hp-auction .r-unique{--rar:var(--rar-unique)}#hp-auction .r-mythic{--rar:var(--rar-mythic)}#hp-auction .r-legendary{--rar:var(--rar-legendary)}
-.mm-count{position:absolute;top:3px;left:6px;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}.mm-nm{line-height:1.25;overflow-wrap:anywhere}.mm-tile small,.mm-orb small{color:var(--dim);font-size:12px}.mm-from{color:var(--cur-warrants);font-variant-numeric:tabular-nums}.mm-stars{color:var(--amber);letter-spacing:-1px}
-.mm-shelf{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--sf-panel)}.mm-shelf h3,.mm-sec{margin:0;color:var(--cyan);font-size:var(--fs-heading)}
-.mm-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:7px}.mm-slot{min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border:1px dashed var(--line-hi);border-radius:10px;color:var(--dim);font-size:12px;text-align:center}.mm-slot.used{border-style:solid;border-color:var(--line);background:var(--glass);justify-content:flex-start;align-items:stretch;color:var(--ink)}.mm-slot.used .mm-ic{font-size:24px}.mm-slot.used b{color:var(--cur-warrants);font-variant-numeric:tabular-nums}.mm-slot.locked{border-style:solid;border-color:transparent;background:rgba(255,255,255,.035)}.mm-slot button{min-height:32px;border:1px solid var(--line-hi);border-radius:8px;background:none;color:var(--dim)}
-.mm-stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px 8px}.mm-orb{border:0;background:none;padding:0;align-items:center;text-align:center;font-size:12px;color:var(--dim)}.mm-orb .mm-ic{width:min(100%,76px);border-radius:50%;font-size:26px}
-.mm-scrim{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6)}.mm-sheet{width:100%;max-width:520px;max-height:85dvh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));border:1px solid var(--sf-panel-edge);border-bottom:0;border-radius:18px 18px 0 0;background:var(--sf-panel);color:var(--ink)}.mm-sheet header{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}.mm-sheet header .mm-ic{font-size:24px}
-.mm-offer{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--glass);font-size:13px}.mm-offer b{color:var(--cur-warrants);font-variant-numeric:tabular-nums}
-.mm-eff{grid-column:1/-1;color:var(--dim);font-size:12px;line-height:1.35}
-.mm-offer button,.mm-primary{min-height:40px;padding:0 14px;border:1px solid var(--cyan-dim);border-radius:8px;background:rgba(53,214,230,.1);color:var(--cyan)}.mm-primary{background:var(--sf-primary);color:var(--ink)}.mm-offer button:disabled,.mm-primary:disabled,.mm-slot button:disabled{opacity:.45}
-.mm-lots{display:flex;flex-direction:column;gap:8px}.mm-lot{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--glass)}.mm-lot.lead{border-color:color-mix(in srgb,var(--up) 55%,transparent)}.mm-lot .mm-ic{font-size:26px}.mm-lot-info{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:var(--dim)}.mm-lot-info b{color:var(--ink);font-size:14px;overflow-wrap:anywhere}.mm-lot-info span b{color:var(--cur-warrants);font-size:14px;font-variant-numeric:tabular-nums}.mm-lot-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.mm-timer{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}.mm-timer.hot{color:var(--amber)}.mm-pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;background:rgba(53,214,230,.12);color:var(--cyan)}.mm-pill.lead{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)}
-.mm-kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;color:var(--dim);font-size:13px}.mm-kv dd{margin:0;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
-.mm-chips{display:flex;flex-wrap:wrap;gap:6px}.mm-chips button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--glass);color:var(--dim)}.mm-chips button[aria-pressed=true]{border-color:var(--cyan);color:var(--ink);background:rgba(53,214,230,.14)}.mm-ghost{min-height:40px;border:1px solid var(--line-hi);border-radius:8px;background:none;color:var(--dim)}
-.mm-field{display:grid;gap:4px;color:var(--dim);font-size:var(--fs-caption)}.mm-field input,.mm-field select{min-height:42px;background:#07131b;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:16px}
-.mm-order{display:grid;gap:8px;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}.mm-order h4{margin:0;font-size:14px;color:var(--ink)}.mm-ghost{padding:0 14px}#hp-auction .mm-tiles+.mm-ghost,#hp-auction .hub-empty+.mm-ghost,#hp-auction .mm-lots+.mm-ghost{width:100%;margin-top:10px}
-/* Аукцион по макету 2026-11-03: шапка с замороженным, нижний док категорий и вкладок, контурные значки. */
-#hp-auction .mm-head{padding:10px 12px}#hp-auction .mm-head h2{margin:0;color:var(--ink);font-size:20px}#hp-auction .mm-head h2 small{display:block;color:var(--dim);font-size:12px;font-weight:500}
-.mm-wallet{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.mm-wallet b{color:var(--cur-warrants);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:4px 10px;border:1px solid color-mix(in srgb,var(--cur-warrants) 45%,transparent);border-radius:999px;background:color-mix(in srgb,var(--cur-warrants) 10%,transparent)}.mm-wallet small{color:var(--dim);font-size:12px}
-.mm-body{display:flex;flex-direction:column;gap:10px;flex:1 0 auto;padding-bottom:10px}
-.mm-dock{position:sticky;bottom:0;z-index:3;flex:none;margin:auto 0 0;display:flex;flex-direction:column;gap:4px;padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(3,12,23,.96);border-top:1px solid var(--line)}
 /* Один скроллер — сам аукцион, док вкладок и категорий прилипает к низу окна над навигацией
    хаба. На ПК и планшете прокручивался .hub-body, и док уезжал под край окна. */
 #hub[data-panel=auction] .hub-body{min-height:0;overflow:hidden}
-#hp-auction{height:100%;min-width:0}
-/* Телефон: витрины занимают ширину между вырезами экрана. */
+/* Телефон: магазин занимает ширину между вырезами экрана; аукцион держит поля арсенала —
+   одна дизайн-система витрин (2026-11-27). */
 @media (max-width:719px), ((pointer:coarse) and (max-height:519px)){
-  #hub:is([data-panel=auction],[data-panel=shop]) .hub-body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);}
+  #hub[data-panel=shop] .hub-body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);}
   :is(#hp-auction,#hp-shop){scrollbar-width:none;}
   :is(#hp-auction,#hp-shop)::-webkit-scrollbar{display:none;}
   .sh-head{padding-inline:4px;}
-  .mm-tabs button{min-height:44px;}
 }
-.mm-tools{display:flex;gap:8px}.mm-tools input{flex:1;min-width:0}.mm-tools select{min-height:42px;background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:13px}
-.mm-hint{margin:0;color:var(--dim);font-size:12px;line-height:1.45}
-.mm-ic svg{width:58%;height:58%;stroke:var(--rar,var(--cyan));fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--rar,var(--cyan)) 60%,transparent))}
-.mm-tiles{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.mm-tile .mm-nm{min-height:2.5em}.mm-tile.out .mm-ic{filter:saturate(.25) brightness(.75)}.mm-from.out{color:var(--dim);font-size:12px}
-.mm-rule{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px}.mm-rule::before,.mm-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line-hi),transparent)}
-.mm-shelf h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mm-shelf h3 small{color:var(--dim);font-size:12px;font-weight:400}
-.mm-slot{min-height:0;aspect-ratio:3/4}.mm-slot.used{aspect-ratio:auto}.mm-slot>svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.mm-slot .mm-pill{align-self:center}
-/* Вкладка «Продать» ровно (заказ владельца 2026-11-26): на телефоне три колонки, а не четыре
-   по 72 px, где «Конструкционные» рвалось посередине; плитки полки одной высоты; имя — до двух
-   строк с переносом по слогам (lang ставит локаль); цена и кнопка прижаты вниз, кнопка в строку. */
-.mm-slots{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));grid-auto-rows:1fr}
-.mm-slot,.mm-slot.used{aspect-ratio:auto;min-height:132px}
-.mm-slot.used{gap:5px}.mm-slot.used .mm-ic{width:62%;align-self:center}
-.mm-slot.used .mm-nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:normal;hyphens:auto;min-height:2.5em}
-.mm-slot.used b{margin-top:auto}.mm-slot.used button{white-space:nowrap;padding:0 6px}
-.mm-stock{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}.mm-orb .mm-nm{overflow-wrap:normal;hyphens:auto}
-/* Док непрозрачный: сквозь полупрозрачный просвечивали «Мой склад» и подсказка под ним. */
-.mm-dock{background:#030c17;box-shadow:0 -8px 14px rgba(3,12,23,.9)}
-.mm-orb .mm-ic{width:100%}.mm-orb .mm-count{top:auto;left:auto;right:6%;bottom:4%;font-size:12px;background:#030810;border:1px solid var(--line);border-radius:6px;padding:0 4px}.mm-orb.bound{opacity:.6}
-.mm-lk{position:absolute;left:4%;bottom:4%;width:20px;height:20px;border-radius:50%;background:#030810;border:1px solid var(--line-hi);display:grid;place-items:center}.mm-ic .mm-lk svg{width:12px;height:12px;stroke:var(--dim);filter:none}
-#hp-auction .mm-lot{grid-template-columns:64px minmax(0,1fr) auto}#hp-auction .mm-lot .mm-ic{width:64px}.mm-lot .mm-ghost:disabled{opacity:.6}.mm-lot-info .mm-pill{font-style:normal}
-.mm-timer{display:inline-flex;align-items:center;gap:4px}.mm-timer svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}.mm-pill.bid{background:color-mix(in srgb,var(--cur-warrants) 18%,transparent);color:var(--cur-warrants)}
-.mm-seg{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--glass)}.mm-seg button{flex:1;min-height:36px;border:0;border-radius:999px;background:none;color:var(--dim)}.mm-seg button[aria-pressed=true]{background:rgba(53,214,230,.22);color:var(--ink)}
-.mm-stepper{display:grid;grid-template-columns:44px 1fr 44px;gap:6px}.mm-stepper button{min-height:44px;border:1px solid var(--line-hi);border-radius:10px;background:#07131b;color:var(--ink);font-size:18px}.mm-stepper input{min-width:0;text-align:center;font-size:17px;color:var(--cur-warrants);background:#07131b;border:1px solid var(--line-hi);border-radius:10px;padding:9px;font-variant-numeric:tabular-nums}
-.mm-note{margin:0;padding:6px 10px;border-left:2px solid var(--cur-warrants);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--cur-warrants) 7%,transparent);color:var(--dim);font-size:12px;line-height:1.45}
 .me-hint{margin:0;color:var(--dim);font-size:var(--fs-caption);line-height:1.45}.me-error{color:#ef9b9b}.me-select{width:100%;padding:8px;background:#07131b;color:var(--ink);border:1px solid var(--line);border-radius:6px}
 #hub .hub-nav{flex:0 0 auto;display:flex;border-top:1px solid var(--line-hi);background:rgba(2,9,13,.94);
   padding-bottom:env(safe-area-inset-bottom,0);}

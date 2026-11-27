@@ -37,7 +37,7 @@ export const nameOf = (key: string): string => {
 
 /** Поля заказа в шторке плитки «Купить»; `key` — тип предмета плитки. */
 export function orderFormHtml(key: string, price: number, disabled: string): string {
-  return `<section class="mm-order"><h4>${t('auction.order.title')}</h4><label class="mm-field">${t('auction.order.price')} <input data-mm-order-price="${esc(key)}" type="number" min="1" step="1" inputmode="numeric" value="${Math.max(1, price)}"></label><label class="mm-field">${t('auction.order.quantity')} <input data-mm-order-qty="${esc(key)}" type="number" min="1" max="${MAX_ORDER_QUANTITY}" step="1" inputmode="numeric" value="1"></label><p class="mm-fee">${t('auction.order.hold')}</p><button type="button" class="mm-ghost" data-mm-order="${esc(key)}"${disabled}>${t('auction.order.place')}</button></section>`;
+  return `<section class="mm-order"><h4>${t('auction.order.title')}</h4><label class="mm-field">${t('auction.order.price')} <input data-mm-order-price="${esc(key)}" type="number" min="1" step="1" inputmode="numeric" value="${Math.max(1, price)}"></label><label class="mm-field">${t('auction.order.quantity')} <input data-mm-order-qty="${esc(key)}" type="number" min="1" max="${MAX_ORDER_QUANTITY}" step="1" inputmode="numeric" value="1"></label><p class="mm-fee">${t('auction.order.hold')}</p><button type="button" class="btn-second" data-mm-order="${esc(key)}"${disabled}>${t('auction.order.place')}</button></section>`;
 }
 
 /** Вкладка «Мои»: открытые заказы с заморозкой и отменой. */
@@ -45,7 +45,7 @@ export function myOrdersHtml(orders: readonly MyOrder[], limit: number, disabled
   const rows = orders
     .map((o) => {
       const sample = orderSample(o.key);
-      return `<article class="mm-lot r-${sample ? esc(tierOf(sample)) : 'simple'}"><span class="mm-ic" aria-hidden="true">${sample ? itemIcon(sample) : CAT_ICON.all}</span><div class="mm-lot-info"><b>${esc(nameOf(o.key))}</b><span>${t('auction.order.progress', { filled: o.filled, quantity: o.quantity, price: nfmt(o.price) })}</span><span>${t('auction.order.frozen', { n: nfmt(o.price * (o.quantity - o.filled)) })}</span></div><div class="mm-lot-side"><button type="button" class="mm-ghost" data-mm-order-cancel="${esc(o.id)}"${disabled}>${t('auction.order.cancel')}</button></div></article>`;
+      return `<article class="mm-lot r-${sample ? esc(tierOf(sample)) : 'simple'}"><span class="ar-art" aria-hidden="true">${sample ? itemIcon(sample) : CAT_ICON.all}</span><div class="mm-lot-info"><b>${esc(nameOf(o.key))}</b><span>${t('auction.order.progress', { filled: o.filled, quantity: o.quantity, price: nfmt(o.price) })}</span><span>${t('auction.order.frozen', { n: nfmt(o.price * (o.quantity - o.filled)) })}</span></div><div class="mm-lot-side"><button type="button" class="btn-second" data-mm-order-cancel="${esc(o.id)}"${disabled}>${t('auction.order.cancel')}</button></div></article>`;
     })
     .join('');
   return `<h3 class="mm-sec">${t('auction.orders', { n: orders.length, max: limit })}</h3>${rows ? `<div class="mm-lots">${rows}</div>` : `<p class="hub-empty">${t('auction.orders.empty')}</p>`}`;
