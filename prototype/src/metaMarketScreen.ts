@@ -308,33 +308,9 @@ function sellHtml(
   const materials = (view.materials ?? []).filter(
     (m) => m.tradable > 0 && inCategory(ui.cat, materialCategory(m)) && matches(ui.search, t(m.nameKey)),
   );
-  // С замком: стартовый набор и прочее непродаваемое — видно, но не выставляется.
-  const lock = `<span class="ar-tag mm-lk">${glyph('lock')}</span>`;
-  const bound = [
-    ...mine
-      .filter((i) => !canSell(i) && inCategory(ui.cat, itemCat(i)))
-      .map((i) =>
-        shelfTileHtml({
-          tag: 'div',
-          cls: `bound r-${esc(tierOf(i))}`,
-          art: itemIcon(i),
-          badge: lock,
-          name: esc(arsenalItemName(i)),
-        }),
-      ),
-    ...(view.materials ?? [])
-      .filter((m) => m.tradable === 0 && m.soulbound > 0 && inCategory(ui.cat, materialCategory(m)))
-      .map((m) =>
-        shelfTileHtml({
-          tag: 'div',
-          cls: `bound${m.card ? ' card' : ''}`,
-          art: materialIcon(m),
-          n: m.soulbound,
-          badge: lock,
-          name: esc(t(m.nameKey)),
-        }),
-      ),
-  ].join('');
+  // Привязанное к аккаунту (стартовый набор, личные материалы) не продаётся — на складе
+  // аукциона его нет вовсе (решение владельца 2026-11-27): плитка, которую нельзя нажать,
+  // только занимала место. Где оно лежит — «Арсенал».
   const stock = [
     ...items.map((i) =>
       shelfTileHtml({
@@ -354,7 +330,6 @@ function sellHtml(
         name: esc(t(m.nameKey)),
       }),
     ),
-    bound,
   ].join('');
   const listDisabled = full ? ' disabled' : tradeDisabled;
   let form = '';

@@ -900,7 +900,7 @@ export const en: Record<string, string> = {
   'auction.hub': 'Hub exchange',
   'auction.shelf.more': '{n} more {n|slot|slots} with account level',
   'auction.shelf.fixed': 'Price',
-  'auction.stock.hint': 'Tap an item to list it at a price or for bids. Locked: starter kit, not for sale.',
+  'auction.stock.hint': 'Tap an item to list it at a price or for bids.',
   'auction.bid.leader': 'Leader',
   'auction.bid.less': '5% less',
   'auction.bid.more': '5% more',

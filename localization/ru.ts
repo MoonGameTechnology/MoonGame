@@ -904,7 +904,7 @@ export const ru: Record<string, string> = {
   'auction.hub': 'Биржа хаба',
   'auction.shelf.more': 'ещё {n} {n|место|места|мест} за уровень аккаунта',
   'auction.shelf.fixed': 'Цена',
-  'auction.stock.hint': 'Нажмите предмет, чтобы выставить его по цене или на торги. С замком: стартовый набор, он не продаётся.',
+  'auction.stock.hint': 'Нажмите предмет, чтобы выставить его по цене или на торги.',
   'auction.bid.leader': 'Лидер',
   'auction.bid.less': 'Меньше на 5%',
   'auction.bid.more': 'Больше на 5%',
