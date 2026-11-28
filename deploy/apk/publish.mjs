@@ -64,7 +64,8 @@ export async function download(url, limit, { fetchImpl = fetch, destination, tok
  *  certificate changed, and only its versionCode matters here. */
 function currentManifest(text,lane,publicKey) {
   const value=JSON.parse(text);
-  return typeof value?.payload==='string' ? openSignedManifest(value,lane,publicKey,CURRENT_SIGNERS).manifest : validateManifest(value,lane,CURRENT_SIGNERS);
+  const origins = [distribution.origin, "https://77-221-140-87.sslip.io"];
+  return typeof value?.payload==='string' ? openSignedManifest(value,lane,publicKey,CURRENT_SIGNERS,origins).manifest : validateManifest(value,lane,CURRENT_SIGNERS,origins);
 }
 /** Commit immutable files first, then switch ONE pointer shared by JSON and APK. */
 export async function installRelease({ root, lane, signed, acquire, verify=verifyApk, checkSpace=true, statfsImpl=statfs, publicKey=distribution.manifestPublicKey }) {

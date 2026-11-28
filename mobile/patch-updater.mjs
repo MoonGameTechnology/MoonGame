@@ -80,6 +80,26 @@ public class MainActivity extends BridgeActivity {
         // Exposed to the bundled web app (local content only) as window.VoidNative.
         WebView webView = this.bridge.getWebView();
         webView.addJavascriptInterface(new UpdaterBridge(this, webView), "VoidNative");
+        captureDiscordReturn(getIntent());
+    }
+
+    private String discordReturn;
+
+    private void captureDiscordReturn(Intent intent) {
+        Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || !"averion".equals(uri.getScheme())
+                || !"discord".equals(uri.getAuthority()) || !"/return".equals(uri.getPath())
+                || uri.toString().length() > 4096) return;
+        synchronized (this) { discordReturn = uri.getEncodedQuery(); }
+        intent.setData(null);
+        this.bridge.getWebView().evaluateJavascript("window.dispatchEvent(new Event('void-discord-return'))", null);
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureDiscordReturn(intent);
     }
 
     public static class UpdaterBridge {
@@ -94,6 +114,25 @@ public class MainActivity extends BridgeActivity {
         UpdaterBridge(Activity activity, WebView webView) {
             this.activity = activity;
             this.webView = webView;
+        }
+
+        @JavascriptInterface
+        public void startDiscord(String challenge) {
+            if (challenge == null || !SHA256.matcher(challenge).matches()) return;
+            Uri url = Uri.parse("${distribution.origin}/auth/discord").buildUpon()
+                    .appendQueryParameter("app", activity.getPackageName())
+                    .appendQueryParameter("challenge", challenge).build();
+            activity.runOnUiThread(() -> activity.startActivity(new Intent(Intent.ACTION_VIEW, url)));
+        }
+
+        @JavascriptInterface
+        public String takeDiscordReturn() {
+            MainActivity host = (MainActivity) activity;
+            synchronized (host) {
+                String query = host.discordReturn;
+                host.discordReturn = null;
+                return query;
+            }
         }
 
         /** Download, check against the signed digest, then hand to the system installer. */
@@ -234,6 +273,17 @@ public class MainActivity extends BridgeActivity {
 // --- 1b. AndroidManifest.xml + file_paths.xml (installer permission, cache provider) ---
 {
   let xml = localOnlyCleartext(read(manifestPath));
+  if (!xml.includes('android:scheme="averion"')) {
+    const activity = /(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)/;
+    if (!activity.test(xml)) throw Error('E_ANDROID_DISCORD_ACTIVITY');
+    xml = xml.replace(activity, '$1' + `
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="averion" android:host="discord" android:path="/return"/>
+      </intent-filter>`);
+  }
   writeFileSync(manifestPath, xml);
   writeFileSync(here('./android/app/src/main/res/xml/void_network_security.xml'), NETWORK_SECURITY_XML);
   const permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />';

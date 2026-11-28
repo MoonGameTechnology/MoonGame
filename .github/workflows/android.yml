@@ -450,7 +450,7 @@ jobs:
             else
               echo "3. Launch — single-player works fully offline. Rotates freely (phone / tablet)."
             fi
-            echo "New APKs check https://77-221-140-87.sslip.io/downloads/android/$RELEASE_TAG/latest.json; legacy APKs use this release for the migration update."
+            echo "New APKs check https://playaverion.com/downloads/android/$RELEASE_TAG/latest.json; legacy APKs use this release for the migration update."
             echo
             echo "Release-signed sideload build (not from a store). For multiplayer, point the"
             echo "connect screen at a host running pnpm dev:proto-server (see docs/multiplayer.md)."

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLabel, checkForUpdate, checkForUpdateDetailed, currentBuild, isNewer, isTrustedApkUrl, openSignedVersion, parseVersion, VERSION_URL, type UpdateInfo } from './updater';
 const g = globalThis as { __BUILD__?: unknown };
-const root = 'https://77-221-140-87.sslip.io/downloads/android';
+const root = 'https://playaverion.com/downloads/android';
 const apkSha256 = 'a'.repeat(64);
 const manifest = (versionCode = 42) => ({ versionCode, versionName: 'alpha-deadbee', sha: 'deadbee',
   apkUrl: `${root}/alpha/${versionCode}-deadbee/void-dominion-alpha.apk`, notes: 'Changes', apkSha256 });
@@ -32,7 +32,7 @@ describe('site APK version contract', () => {
   it('rejects malformed JSON values', () => { for (const x of [null, [], 'version']) expect(parseVersion(x)).toBeNull(); });
   it('allows only HTTPS APK paths at the configured server', () => {
     expect(isTrustedApkUrl(manifest().apkUrl)).toBe(true);
-    for (const url of [manifest().apkUrl.replace('https:', 'http:'), manifest().apkUrl+'?x=1', manifest().apkUrl+'#x', 'https://77-221-140-87.sslip.io.evil.test/a.apk', 'https://user@77-221-140-87.sslip.io/downloads/android/alpha/42-deadbee/void-dominion-alpha.apk']) expect(isTrustedApkUrl(url)).toBe(false);
+    for (const url of [manifest().apkUrl.replace('https:', 'http:'), manifest().apkUrl+'?x=1', manifest().apkUrl+'#x', 'https://playaverion.com.evil.test/a.apk', 'https://user@playaverion.com/downloads/android/alpha/42-deadbee/void-dominion-alpha.apk']) expect(isTrustedApkUrl(url)).toBe(false);
   });
 });
 describe('signed by CI, not trusted because of the host', () => {

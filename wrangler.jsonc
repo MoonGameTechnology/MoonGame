@@ -11,7 +11,7 @@
   // skipped it and failed on a missing `prototype/dist/site`.
   // GAME_SERVER: the match server the site sends players to (scripts/siteServer.mjs).
   "build": {
-    "command": "GAME_SERVER=wss://77-221-140-87.sslip.io pnpm run site",
+    "command": "GAME_SERVER=wss://playaverion.com pnpm run site",
   },
   "assets": {
     // Staged by `scripts/stage-site.mjs`: only the player-facing pages of prototype/dist.

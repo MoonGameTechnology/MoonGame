@@ -85,7 +85,7 @@ describe('порог молчаливых проверок', () => {
 describe('download uses a fresh signed release', () => {
   it('uses the release checked at click time and its matching digest', async () => {
     const { beginVerifiedUpdate } = await import('./apkUpdate');
-    const latest = { ...info, versionCode: 43, apkUrl: 'https://77-221-140-87.sslip.io/downloads/android/alpha/43-deadbee/void-dominion-alpha.apk', apkSha256: 'b'.repeat(64) };
+    const latest = { ...info, versionCode: 43, apkUrl: 'https://playaverion.com/downloads/android/alpha/43-deadbee/void-dominion-alpha.apk', apkSha256: 'b'.repeat(64) };
     const installed: string[][] = [];
     let checks = 0;
     await beginVerifiedUpdate({ check: async () => { checks++; return { kind: 'update', local: 41, info: latest }; }, install: (url, hash) => { installed.push([url, hash]); }, status: () => {} });
