@@ -362,7 +362,7 @@ let authProbe: Promise<void> = Promise.resolve();
 // applies to first visits only (a remembered nick skipped the welcome card above).
 /** AC-1.1: клик по Discord. Проверяем /auth/status в момент клика и уходим на
  *  серверный OAuth-flow; на телефоне authorize-ссылку перехватывает приложение Discord. */
-const discordBridge = () => (window as unknown as {VoidNative?: {
+const discordBridge = () => (globalThis as unknown as {VoidNative?: {
   startDiscord?(challenge: string): void; takeDiscordReturn?(): string | null;
 }}).VoidNative;
 const hex = (bytes: Uint8Array) => Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
@@ -373,8 +373,6 @@ async function finishNativeDiscord(): Promise<void> {
   if (!query || !verifier) return;
   const params = new URLSearchParams(query);
   if (params.has('error')) return;
-  const step = resolveBase(game.serverField(), location.protocol === 'https:');
-  if (step.kind !== 'ok' || httpBase(step.base) !== 'https://playaverion.com') return;
   try {
     const response = await fetch('https://playaverion.com/auth/discord/mobile', {
       method:'POST', headers:{'content-type':'application/json'},
@@ -384,7 +382,7 @@ async function finishNativeDiscord(): Promise<void> {
     const result = await response.json();
     if (typeof result.login !== 'string' || typeof result.token !== 'string') throw Error();
     if (localStorage.getItem(verifierKey) !== verifier) return;
-    saveSession(localStorage, step.base, {login:result.login,token:result.token});
+    saveSession(localStorage, 'wss://playaverion.com', {login:result.login,token:result.token});
     writeLocal('void.nick', result.login);
     localStorage.removeItem(verifierKey);
     location.reload();
@@ -480,8 +478,11 @@ export function initSignInPages(host: SignInPagesHost): void {
   // AC-1.1: возврат из Discord OAuth — сессия сохраняется ДО загрузочной ветки:
   // обычный remember-me (resumeSession по сохранённому позывному) сам откроет хаб.
   consumeOAuthRedirect();
-  window.addEventListener('void-discord-return', () => { detach('discord: возврат в приложение', finishNativeDiscord()); });
-  detach('discord: возврат в приложение', finishNativeDiscord());
+  if (discordBridge()?.takeDiscordReturn) {
+    const resume = () => detach('discord: возврат в приложение', finishNativeDiscord());
+    window.addEventListener('void-discord-return', resume);
+    resume();
+  }
   welcomeStageEl = $('cwelcome');
   registerStageEl = $('cregister');
   recoverStageEl = $('crecover');
