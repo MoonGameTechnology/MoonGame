@@ -1,3 +1,4 @@
+import { CAPITAL_SEAT, capitalSiteBlocker } from '../../state/capitol';
 /** Стройка: события завершения и войны. Вынесено из `../construction.ts` (SLIM). */
 import type { ModuleSetupApi } from '../../kernel/module';
 import type { CompletePayload } from '../../state/construction';
@@ -120,7 +121,16 @@ export function registerCompletion(api: ModuleSetupApi): void {
     const p = (event.payload ?? {}) as { planetId?: unknown };
     if (typeof p.planetId !== 'string') return;
     const planet = h.state.planets[p.planetId];
-    if (planet?.buildQueue) delete planet.buildQueue;
+    if (!planet) return;
+    const isCapitol = (type: string | undefined) => !!type && h.ctx.data.buildings[type]?.traits.includes(CAPITAL_SEAT);
+    planet.buildings = planet.buildings.filter(b => !isCapitol(b.type));
+    if (planet.pausedConstruction) planet.pausedConstruction = planet.pausedConstruction.filter(b => !isCapitol(b.building));
+    h.state.scheduled = h.state.scheduled.filter(e => {
+      if (e.type !== 'construction.complete') return true;
+      const order = e.payload as CompletePayload;
+      return order.planetId !== planet.id || !isCapitol(order.building);
+    });
+    if (planet.buildQueue) delete planet.buildQueue;
   });
 
   function landCompletion(h: HandlerContext, planet: Planet, p: CompletePayload): void {
@@ -134,6 +144,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
         return; // cap reached (e.g. a duplicate queued order) → no-op
       }
       const def = h.ctx.data.buildings[p.building];
+      if (def?.traits.includes(CAPITAL_SEAT) && (!p.playerId || capitalSiteBlocker(h.ctx, h.state, p.playerId, planet))) return;
       const hp = def ? buildingLevel(def, 1).hp : 0;
       const uid = `b:${planet.id}:${p.building}:${h.ctx.now}:${p.seq ?? 0}`;
       planet.buildings.push({ uid, type: p.building, level: 1, hp });

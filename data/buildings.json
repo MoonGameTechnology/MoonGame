@@ -1,4 +1,12 @@
 {
+  "capitol": {
+    "name": "Capitol",
+    "cost": { "metal": 250, "credits": 120 },
+    "buildTimeHours": 12,
+    "hp": 25,
+    "scoreValue": 0,
+    "traits": ["capitalSeat"]
+  },
   "mine_t1": {
     "name": "Metal Extractor I",
     "cost": {

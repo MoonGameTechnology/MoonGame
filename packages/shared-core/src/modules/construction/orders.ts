@@ -1,5 +1,6 @@
+import { CAPITAL_SEAT, capitalSiteBlocker } from '../../state/capitol';
 /** Стройка: приказы игрока. Вынесено из `../construction.ts` (SLIM). */
-import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
+import type { ActionHandler, HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { BuildUnitPayload, CompletePayload } from '../../state/construction';
 import {
   type BuildingDamage,
@@ -116,7 +117,7 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     h.emit('building.repaired', { planetId: planet.id, building: instance.type, uid: instance.uid, owner: planet.owner });
   });
 
-  api.onAction('building.construct', (action, h) => {
+  const orderBuilding: ActionHandler = (action, h) => {
     const payload = action.payload as Partial<ConstructBuildingPayload>;
     if (typeof payload?.planetId !== 'string' || typeof payload?.building !== 'string') {
       return h.reject('E_BAD_PAYLOAD');
@@ -133,6 +134,10 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     }
     // Retirement affects new intent only. Existing production, accepted queue
     // entries, paid completions and paused sites retain their original contract.
+    if (def.traits.includes(CAPITAL_SEAT)) {
+      const reason = capitalSiteBlocker(h.ctx, h.state, action.playerId, planet);
+      if (reason) return h.reject(reason);
+    }
     if (def.retired) {
       return h.reject('E_BUILDING_RETIRED');
     }
@@ -195,7 +200,9 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
       return h.reject('E_ALREADY_PAUSED'); // resume it instead of re-ordering fresh
     }
     placeBuildingOrder(h, planet, { kind: 'building', playerId: action.playerId, building: payload.building });
-  });
+  };
+  api.onAction('building.construct', orderBuilding);
+  api.provideCapability<ActionHandler>('construction.orderBuilding', orderBuilding);
 
   api.onAction('building.upgrade', (action, h) => {
     const payload = action.payload as Partial<ConstructBuildingPayload & { uid?: string }>;

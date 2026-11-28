@@ -190,6 +190,11 @@ describe('полигон — песочница игрока', () => {
       expect([b.type, b.level]).toEqual([b.type, 1 + (data.buildings[b.type]!.upgrades?.length ?? 0)]);
   });
 
+  it('the starting bureau supplies a usable agent in the authored Capitol', () => {
+    expect(state.capital?.[ME]).toBe(capital.id);
+    expect(state.spies?.[ME]).toMatchObject([{ state: 'rest', location: capital.id }]);
+  });
+
   it('все технологии открыты, ресурсов с запасом', () => {
     const me = state.players[ME]!;
     expect(me.technologies?.completed).toEqual(Object.keys(data.technologies).sort());

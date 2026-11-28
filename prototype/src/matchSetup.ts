@@ -1,3 +1,4 @@
+import { seedCapitols } from '../../packages/shared-core/src/state/capitol';
 /**
  * Match setup — seat/setup config types and `newGame`, the pure builder that
  * turns a `SetupConfig` into a playable `GameState`. Extracted from `game.ts`
@@ -570,6 +571,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
     shipLoadouts,
     capital,
   } as GameState;
+  seedCapitols(world, data);
   // «Команда = коалиция» (2026-11-21): each side of a team mode is one coalition.
   seedTeamCoalitions(world);
   return world;

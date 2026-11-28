@@ -262,16 +262,16 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
       const state = observe
         ? ok(k.applyAction(boarded, { ...order('S', 'recon'), payload: { ...target, op: 'recon' } }, ctx(END - 1))).state
         : boarded;
-      ok(k.advanceTo(state, ctx(END)));
-      expect(seen).toHaveLength(1);
-      return seen[0]!;
+      ok(k.advanceTo(state, ctx(2 * END - 1)));
+      return seen;
     }
-    expect(risk(0, true)).toBe(risk(1, false));
-    expect(risk(0, true) - risk(1, true)).toBeCloseTo(0.03);
+    expect(risk(1, false)).toEqual([]);
+    expect(risk(0, true)).toHaveLength(1);
+    expect(risk(0, true)[0]! - risk(1, true)[0]!).toBeCloseTo(0.03);
   });
 
   it('a fleet watch uses its recon rank for the fee and first report, then earns XP only for full days on post', () => {
-    const k = kernel(spyLevelsModule);
+    const k = kernel(spyLevelsModule, unseen);
     const s = fogged();
     s.fleets.ship = { id: 'ship', owner: 'p2', location: 'S', movement: null, traits: [], units: [] };
     s.spies = { p1: [{ id: 1, gen: 1, mission: 7, state: 'wait', location: 'S', fleetId: 'ship', lines: { recon: 15 } }] };
@@ -284,8 +284,22 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(report.spies!.p1![0]).toMatchObject({ posted: true, lines: { recon: 15 } });
     const day = reportAt + 24 * HOUR;
     expect(ok(k.advanceTo(report, ctx(day))).state.spies!.p1![0]!.lines).toEqual({ recon: 15.25 });
-    const recalled = ok(k.applyAction(report, { ...action, type: 'espionage.cancel', payload: { spyId: 1 } }, ctx(day - 1))).state;
+    const recalled = ok(k.applyAction(ok(k.advanceTo(report, ctx(day - 1))).state, { ...action, type: 'espionage.cancel', payload: { spyId: 1 } }, ctx(day - 1))).state;
     expect(ok(k.advanceTo(recalled, ctx(day))).state.spies!.p1![0]!.lines).toEqual({ recon: 15 });
+  });
+
+  it('ends an active fleet watch if the fleet owner joins the same coalition', () => {
+    const k = kernel(spyLevelsModule, unseen);
+    const s = fogged();
+    s.fleets.ship = { id: 'ship', owner: 'p2', location: 'S', movement: null, traits: [], units: [] };
+    s.spies = { p1: [{ id: 1, gen: 1, state: 'wait', location: 'S', fleetId: 'ship' }] };
+    const recon = { ...order('S', 'recon'), payload: { planetId: 'S', spyId: 1, fleetId: 'ship', op: 'recon' } };
+    const working = ok(k.applyAction(s, recon, ctx())).state;
+    working.coalitions = { c: { id: 'c', founder: 'p1', members: ['p1', 'p2'], emblem: 'star', description: '' } };
+    const after = ok(k.advanceTo(working, ctx(END + 48 * HOUR)));
+    expect(after.state.spies!.p1![0]).toMatchObject({ state: 'wait', fleetId: 'ship' });
+    expect(after.state.spies!.p1![0]!.lines).toBeUndefined();
+    expect(after.events.filter(e => e.type === 'espionage.aborted')).toHaveLength(1);
   });
 
   it('recalling at sea stops tracking immediately and lands the agent at the next port', () => {

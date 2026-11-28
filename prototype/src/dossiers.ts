@@ -176,6 +176,8 @@ export function buildingDossier(id: string, level: number): Dossier | null {
         name,
         body: t('dossier.building.metal-station', { m: out(metal), per }),
       };
+    case 'capitol':
+      return { name, body: t('dossier.building.capitol') };
     case 'tax_office':
       return {
         name,

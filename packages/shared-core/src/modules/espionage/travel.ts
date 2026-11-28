@@ -1,7 +1,7 @@
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Spy } from '../../state/gameState';
 import { noteScouted } from '../../state/spyKnowledge';
-import { newHomeSpy, ownSlot, recruited, rosterOf, stepSpy, type SpyStep } from '../../util/spyLife';
+import { recruited, rosterOf, staffFirstBureau, stepSpy, type SpyStep } from '../../util/spyLife';
 
 /** Travel, the first bureau agent, and replacements for lost agents. */
 export function registerSpyTravel(
@@ -31,12 +31,9 @@ export function registerSpyTravel(
     if (building !== 'counterintel' || h.state.match.startingSpies !== 0) return;
     const player = h.state.players[owner];
     if (player?.status !== 'active' || player.npc || h.state.planets[planetId]?.owner !== owner) return;
-    const list = rosterOf(h, owner);
-    // A dead or turned regular remains in its slot while a replacement is recruited.
-    if (list.some(ownSlot)) return;
-    const spy = newHomeSpy(h.state, owner, list, planetId);
-    list.push(spy);
-    h.emit('espionage.recruited', { owner, spyId: spy.id });
+    rosterOf(h, owner);
+    const spy = staffFirstBureau(h.state, owner, planetId);
+    if (spy) h.emit('espionage.recruited', { owner, spyId: spy.id });
   });
 
   api.on('espionage.recruited', (event, h) => {

@@ -15,6 +15,7 @@ import type { GameData } from '../../packages/shared-core/src/index';
 /** Producer buildings echo their resource's glyph (`TECH_CUR` in `format.ts`) — keep
  *  the two in sync when the resource family changes. */
 export const BUILD_ICON: Record<string, string> = {
+  capitol: '★',
   mine: '❒',
   refinery: '◇',
   tax_office: '⛁',

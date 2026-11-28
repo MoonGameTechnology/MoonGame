@@ -57,7 +57,7 @@ export function worldOrdersHtml(s: GameState, me: string, pid: string): string {
       !!ctx(s.time, s).config?.victory?.capitalCapture,
     ) === 'designate'
   )
-    out.push(orderButton('capital', '', pid, t('side.world.make-capital')));
+    out.push(orderButton('capital', '', pid, t(data.buildings.capitol ? 'side.world.build-capitol' : 'side.world.make-capital')));
   // Точка удержания (ST-2.1): лимит гасит кнопку, но снять точку можно всегда.
   const points = s.players[me]?.stewardHoldPoints ?? [];
   const hold = holdOffer(
