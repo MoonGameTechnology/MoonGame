@@ -60,6 +60,16 @@ function rankOf(h: HandlerContext, args: unknown): number {
   return spy && typeof kind === 'string' ? spyOpRank(spy, kind) : 0;
 }
 
+function guardBonus(h: HandlerContext, args: unknown): number {
+  const guards = (args as { guards?: { owner: string; spyId: number }[] } | undefined)?.guards ?? [];
+  let guard = 0;
+  for (const g of guards) {
+    const mine = findSpy(h.state, g.owner, g.spyId);
+    if (mine) guard = Math.max(guard, spyRank(spyLineXp(mine).counter));
+  }
+  return SPY_GUARD_RANK_BONUS * guard;
+}
+
 function award(h: HandlerContext, owner: PlayerId, spyId: number, line: SpyLine, points: number): void {
   const spy = findSpy(h.state, owner, spyId);
   if (!spy || points <= 0) return;
@@ -77,21 +87,16 @@ const DEEDS: ReadonlySet<string> = new Set(['theft', 'research', 'sabotage', 'de
 
 export const spyLevelsModule: GameModule = {
   id: 'spy-levels',
-  version: '2.0.0',
+  version: '2.1.0',
   setup(api) {
     api.hook<number>(
       'espionage.chance',
       (v, args, h) => v + SPY_RANK_STEP.chance * rankOf(h, args),
     );
     api.hook<number>('espionage.detect', (v, args, h) => {
-      const guards = (args as { guards?: { owner: string; spyId: number }[] } | undefined)?.guards ?? [];
-      let guard = 0;
-      for (const g of guards) {
-        const mine = findSpy(h.state, g.owner, g.spyId);
-        if (mine) guard = Math.max(guard, spyRank(spyLineXp(mine).counter));
-      }
-      return v - SPY_RANK_STEP.detect * rankOf(h, args) + SPY_GUARD_RANK_BONUS * guard;
+      return v - SPY_RANK_STEP.detect * rankOf(h, args) + guardBonus(h, args);
     });
+    api.hook<number>('espionage.kill', (v, args, h) => v + guardBonus(h, args));
     api.hook<number>('espionage.hours', (v, args, h) => v * spyRankTime(rankOf(h, args)));
     api.hook<Record<string, number>>('espionage.cost', (fee, args, h) =>
       spyRankFee(fee, rankOf(h, args)),

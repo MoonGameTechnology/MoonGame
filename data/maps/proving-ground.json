@@ -23,6 +23,10 @@
       "owner": "p1",
       "buildings": [
         {
+          "type": "capitol",
+          "level": 1
+        },
+        {
           "type": "mine",
           "level": 3
         },

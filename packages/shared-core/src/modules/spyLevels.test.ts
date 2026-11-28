@@ -223,6 +223,16 @@ describe('spy experience — Контрразведка', () => {
       2 * END,
     );
 
+  it('only the strongest posted counter rank raises mortality after detection', () => {
+    const chances: number[] = [];
+    for (const xp of [0, 15]) {
+      const kill = probe('espionage.kill');
+      raid([kill.mod], guarded(xp));
+      chances.push(kill.seen[0]!);
+    }
+    expect(chances[1]! - chances[0]!).toBeCloseTo(0.10); // five ranks, two points each
+  });
+
   it('a kill (1 point) is split: the veteran 0.75, the recruit 0.25 — allies count too', () => {
     const { state } = raid([pin('espionage.kill', 1)], guarded(5));
     expect(linesOf(state, 'p2')).toEqual({ counter: 5.75, recon: 9 });

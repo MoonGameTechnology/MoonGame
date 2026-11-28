@@ -1,3 +1,5 @@
+import { staffFirstBureau } from '../util/spyLife';
+import { seedCapitols } from './capitol';
 import type { GameData } from '../data/schemas';
 import { buildingLevel } from '../data/schemas';
 import { hashGameDataBundle } from '../data/loadGameData';
@@ -901,6 +903,10 @@ export function buildStateFromMap(map: MatchMap, data: GameData, options: BuildF
       ? { captive: { hideout: hideoutId, zone: map.sectors[hideoutId]!.captive!.zone } }
       : {}),
   };
+  seedCapitols(built, data);
+  for (const p of Object.values(built.planets)) {
+    if (p.owner && p.buildings.some(b => b.type === 'counterintel')) staffFirstBureau(built, p.owner, p.id);
+  }
   // A team mode seats each side in one coalition from the first minute.
   seedTeamCoalitions(built);
   return built;

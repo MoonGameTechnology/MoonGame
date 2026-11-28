@@ -3,7 +3,7 @@ import type { Action } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { registerSpyTravel } from './espionage/travel';
 import { boardableFleet } from '../state/spyFleet';
-import { observeCarrier, registerSpyCarriers, recallFromCarrier } from './espionage/carriers';
+import { endFriendlyWatch, observeCarrier, registerSpyCarriers, recallFromCarrier, waitThere } from './espionage/carriers';
 import { noteScouted, unguardedBy } from '../state/spyKnowledge';
 import { spyTurnBack } from '../state/spyTravel';
 import { getStance } from '../state/diplomacy';
@@ -131,8 +131,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * network of named spies (`state.spies`; `espionage.agents` pipeline, pinned starting count), all resting
  * in the capital at the start. A relocation pays for travel to a planet or a rendezvous
  * with an identified fleet. On arrival the agent waits. A separate local order pays for
- * the deed and starts its work clock. A waiting spy in hostile territory is checked
- * every `LURK_HOURS` at `LURK_FACTOR` of the odds. Done, failed, recalled or cancelled
+ * the deed and starts its work clock. Waiting is safe. Done, failed, recalled or cancelled
  * (`espionage.cancel`), a spy flies home to the capital — and on to a new one if the capital
  * moved; with no capital at all it lies low (`hidden`): no orders, no risk, until there is
  * one. No free spy → `E_NO_AGENT`, nothing paid; a killed spy's slot is refilled in
@@ -144,7 +143,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * guards every mission against its owner, not only against its own world.
  *
  * Death on exposure (SPY-7): a DETECTED agent also rolls death (`espionage.kill`
- * pipeline; base 0.5 plus the victim's strongest `spyKillBonus`, clamped to [0,1]).
+ * pipeline; base 0.1 plus the victim's strongest `spyKillBonus`, clamped to [0,1]).
  * A killed agent is lost even after a success (the stolen window stays open). A
  * detected agent that survives escapes like an undetected one. Success, detect and
  * kill are drawn for every resolved mission, so the RNG stream shape stays
@@ -231,12 +230,11 @@ export const BASE_DETECT_SUCCESS = 0.25; // a clean theft is noticed rarer
  *  first (fail-secure bound: state must not grow without limit). */
 const MAX_GRANTS = 8;
 export { BASE_SPY_AGENTS } from '../state/spyTravel';
-/** SPY-23: how often a spy waiting on a world it has reason to fear is checked, game-hours,
- *  and how its odds of being noticed compare with a working spy's (owner, 2026-11-10). */
-const LURK_HOURS = 12;
-const LURK_FACTOR = 0.5;
+/** Exposure cadence for active fleet observation, in game-hours. */
+const FLEET_WATCH_HOURS = 12;
+const FLEET_WATCH_FACTOR = 0.5;
 /** Base odds a DETECTED agent dies (`espionage.kill` pipeline, clamped to [0,1]). */
-const BASE_KILL = 0.5;
+const BASE_KILL = 0.1;
 /** SPY-21: what the most developed world of its civilisation adds to the success of a theft
  *  or a research theft; a less developed one adds its share of it. */
 export const DEVELOPMENT_CHANCE_BONUS = 0.2;
@@ -329,9 +327,9 @@ function crowded(
 }
 
 /** The detection and death rolls of a spy at risk on `planetId` (on arrival, at every
- *  recon layer, every `LURK_HOURS` of waiting): both always drawn, so the RNG stream's
+ *  recon layer, during active fleet observation): both always drawn, so the RNG stream's
  *  shape does not depend on the outcome; a turn roll only for a killed spy (SPY-18). The
- *  odds scale by `scale` (½ for a waiting spy) after the bureau and the guards are added. */
+ *  odds scale by `scale` (½ on a fleet watch) after the bureau and the guards are added. */
 function rollExposure(
   h: HandlerContext,
   a: {
@@ -393,7 +391,7 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
   const op = spy.op!;
   if (op === 'relocate') {
     if (spy.fleetId && !boardableFleet(h.state, h.ctx.data, owner, spy.location, spy.fleetId, true)) delete spy.fleetId;
-    waitThere(h, owner, spy);
+    waitThere(spy);
     h.emit('espionage.arrived', { owner, spyId: spy.id, planetId: spy.location });
     return;
   }
@@ -405,7 +403,7 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
     crowded(h, owner, op, spy.location, spy)
   ) {
     const planetId = spy.location;
-    waitThere(h, owner, spy);
+    waitThere(spy);
     h.emit('espionage.waiting', { owner, spyId: spy.id, planetId, kind: op });
     return;
   }
@@ -453,23 +451,6 @@ function arrive(h: HandlerContext, owner: string, spy: Spy): void {
     kind: op,
     until: spy.arrivesAt,
   });
-}
-
-/** `spy` stays on its world, free for the next order. On a world it has reason to fear it
- *  is checked for every `LURK_HOURS` (owner's resolution 2026-11-10). */
-function waitThere(h: HandlerContext, owner: string, spy: Spy): void {
-  spy.state = 'wait';
-  delete spy.from;
-  delete spy.departedAt;
-  delete spy.arrivesAt;
-  delete spy.op;
-  delete spy.posted;
-  delete spy.postedAt;
-  h.schedule(h.ctx.now + hoursToMs(h.ctx, LURK_HOURS), 'espionage.lurk', {
-    spy: owner,
-    spyId: spy.id,
-    mission: spy.mission!,
-  } satisfies SpyStep);
 }
 
 /** Call `spy` off whatever it does and send it home: a posted recon spy's intel closes, a
@@ -549,7 +530,13 @@ function orderSpy(action: Action, h: HandlerContext): void {
   // spy's problem, and a failure burns the fee too — spying is a gamble.
   payCost(actor.resources, fee);
 
-  if (fleetId && !moving) return observeCarrier(h, owner, spy, deedMs(h, owner, spy.id, op, MISSION_HOURS));
+  if (fleetId && !moving) {
+    spy.mission = nextMission(h.state, owner);
+    h.schedule(h.ctx.now + hoursToMs(h.ctx, FLEET_WATCH_HOURS), 'espionage.lurk', {
+      spy: owner, spyId: spy.id, mission: spy.mission,
+    } satisfies SpyStep);
+    return observeCarrier(h, owner, spy, deedMs(h, owner, spy.id, op, MISSION_HOURS));
+  }
   const from = spy.location;
   if (spy.state === 'wait') noteScouted(h.state, owner, from, h.ctx.now);
   spy.mission = nextMission(h.state, owner);
@@ -599,7 +586,7 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '3.2.0',
+  version: '3.3.0',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);
@@ -608,24 +595,24 @@ export const espionageModule: GameModule = {
 
     registerSpyTravel(api, arrive);
 
-    // A waiting spy on a world whose owner it has reason to fear is checked as a working
-    // one, at half the odds of being noticed (owner's resolution 2026-11-10).
+    // Old saves can carry a pending check for a now safely parked spy.
     api.on('espionage.lurk', (event, h) => {
       const step = event.payload as SpyStep;
       const spy = stepSpy(h.state, step);
-      if (!spy || (spy.state !== 'wait' && !(spy.fleetId && spy.state === 'work'))) return;
+      if (spy?.state !== 'work' || spy.op !== 'recon' || !spy.fleetId) return;
       const owner = step.spy;
+      if (endFriendlyWatch(h, owner, spy)) return;
       const planetId = spy.location;
-      const victim = spy.fleetId ? h.state.fleets[spy.fleetId]?.owner ?? null : hostileOwner(h, owner, 'recon', planetId);
+      const victim = h.state.fleets[spy.fleetId]?.owner ?? null;
       if (victim !== null && getStance(h.state, owner, victim) !== 'alliance') {
-        const kind = spy.fleetId && spy.op === 'recon' ? 'recon' : 'wait';
+        const kind = 'recon';
         const risk = { spy: owner, spyId: spy.id, victim, planetId, kind, succeeded: true };
         const { detected, killed, turned, guards } = rollExposure(
           h,
           risk,
           BASE_DETECT_SUCCESS,
-          LURK_FACTOR,
-          !spy.fleetId || h.state.fleets[spy.fleetId]?.location === planetId,
+          FLEET_WATCH_FACTOR,
+          h.state.fleets[spy.fleetId]?.location === planetId,
         );
         if (detected) {
           exposed(h, victim, owner, planetId);
@@ -638,7 +625,7 @@ export const espionageModule: GameModule = {
           });
           h.emit('espionage.detected', {
             owner: victim,
-            kind: 'wait',
+            kind,
             planetId,
             spy: owner,
             ...(guards.length > 0 ? { guards } : {}),
@@ -647,7 +634,7 @@ export const espionageModule: GameModule = {
           return;
         }
       }
-      h.schedule(h.ctx.now + hoursToMs(h.ctx, LURK_HOURS), 'espionage.lurk', step);
+      h.schedule(h.ctx.now + hoursToMs(h.ctx, FLEET_WATCH_HOURS), 'espionage.lurk', step);
     });
 
     api.on('espionage.resolve', (event, h) => {
@@ -662,7 +649,7 @@ export const espionageModule: GameModule = {
       const victim = hostileOwner(h, owner, op, planetId);
       if (victim === null) {
         // The world is no longer a target: no damage or RNG draws; the spy waits there.
-        waitThere(h, owner, spy);
+        waitThere(spy);
         h.emit('espionage.aborted', { owner, spyId: spy.id, planetId, kind: op });
         return;
       }
@@ -876,7 +863,10 @@ export const espionageModule: GameModule = {
       for (const { owner: rival, spy: guard } of postedOn(h.state, planetId)) {
         if (rival === owner || getStance(h.state, owner, rival) !== 'war') continue;
         const caught = h.rng.nextFloat() < COUNTER_CATCH * spyQuality(h, owner, mine.id, 'counter');
-        const killed = h.rng.nextFloat() < BASE_KILL + COUNTER_KILL_BONUS && caught;
+        const baseKill = BASE_KILL + COUNTER_KILL_BONUS + counterIntelOf(h.ctx.data, h.state, owner, 'spyKillBonus');
+        const kill = h.hook<number>('espionage.kill', baseKill, { playerId: rival, spyId: guard.id,
+          target: owner, kind: 'counter', guards: [{ owner, spyId: mine.id }] });
+        const killed = h.rng.nextFloat() < Math.min(1, Math.max(0, finiteOr(kill, baseKill))) && caught;
         if (!caught) continue;
         outcome(h, rival, guard, killed);
         h.emit('espionage.counter.caught', {

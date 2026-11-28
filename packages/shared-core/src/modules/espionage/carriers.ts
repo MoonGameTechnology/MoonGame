@@ -1,6 +1,28 @@
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
+import { coalitionOf } from '../../state/coalition';
 import type { Spy } from '../../state/gameState';
 import { goHome, loseSpy, stepSpy, type SpyStep } from '../../util/spyLife';
+
+/** A parked spy waits safely for the owner's next order. */
+export function waitThere(spy: Spy): void {
+  spy.state = 'wait';
+  delete spy.from;
+  delete spy.departedAt;
+  delete spy.arrivesAt;
+  delete spy.op;
+  delete spy.posted;
+  delete spy.postedAt;
+}
+
+/** A fleet that joined the observer's coalition can no longer be an espionage target. */
+export function endFriendlyWatch(h: HandlerContext, owner: string, spy: Spy): boolean {
+  if (spy.op !== 'recon' || !spy.fleetId) return false;
+  const target = h.state.fleets[spy.fleetId]?.owner;
+  if (!target || !coalitionOf(h.state, owner)?.members.includes(target)) return false;
+  waitThere(spy);
+  h.emit('espionage.aborted', { owner, spyId: spy.id, planetId: spy.location, kind: 'recon' });
+  return true;
+}
 
 function aboard(h: HandlerContext, visit: (owner: string, spy: Spy) => void): void {
   for (const owner of Object.keys(h.state.spies ?? {}).sort()) {
@@ -12,7 +34,7 @@ function aboard(h: HandlerContext, visit: (owner: string, spy: Spy) => void): vo
 
 type Arrive = (h: HandlerContext, owner: string, spy: Spy) => void;
 
-/** Boarding starts the original exposure clock. Keep that clock while opening a report. */
+/** Start a fleet report once the owner explicitly orders observation. */
 export function observeCarrier(h: HandlerContext, owner: string, spy: Spy, durationMs: number): void {
   spy.state = 'work';
   spy.op = 'recon';
@@ -59,6 +81,7 @@ export function registerSpyCarriers(api: ModuleSetupApi, arrive: Arrive): void {
     const spy = stepSpy(h.state, step);
     if (spy?.state !== 'work' || !spy.fleetId || spy.op !== 'recon' || !h.state.fleets[spy.fleetId])
       return;
+    if (endFriendlyWatch(h, step.spy, spy)) return;
     spy.posted = true;
     spy.postedAt = h.ctx.now;
     delete spy.arrivesAt;
@@ -83,11 +106,17 @@ export function registerSpyCarriers(api: ModuleSetupApi, arrive: Arrive): void {
       if (spy.fleetId === fleetId) loseSpy(h, owner, spy);
     });
   });
+  api.on('coalition.joined', (_, h) => {
+    aboard(h, (owner, spy) => endFriendlyWatch(h, owner, spy));
+  });
   api.on('time.advanced', (_, h) => {
     aboard(h, (owner, spy) => {
       const fleet = h.state.fleets[spy.fleetId!];
       if (!fleet) loseSpy(h, owner, spy);
-      else if (fleet.location) dock(h, owner, spy, fleet.location);
+      else {
+        endFriendlyWatch(h, owner, spy);
+        if (fleet.location) dock(h, owner, spy, fleet.location);
+      }
     });
   });
 }

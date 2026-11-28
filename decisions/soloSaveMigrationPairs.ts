@@ -580,6 +580,11 @@ export const AIRCRAFT_LOADING_SOLO_MIGRATION = after(AIRBORNE_PAYLOAD_SOLO_MIGRA
 /** Existing saves learn political owners on their next observation. */
 export const PROVINCE_SIGHT_SOLO_MIGRATION = after(AIRCRAFT_LOADING_SOLO_MIGRATION, { toRules: '06ca7efdbf578c' });
 
+/** Parked agents ignore old exposure timers. Established saved colonies can build the new seat. */
+export const CAPITOL_SOLO_MIGRATION = after(PROVINCE_SIGHT_SOLO_MIGRATION, {
+  toData: '0.1.101', toDataHash: '1f8ef600280275', toRules: '11778e9d8b1db9',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -646,4 +651,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   AIRBORNE_PAYLOAD_SOLO_MIGRATION,
   AIRCRAFT_LOADING_SOLO_MIGRATION,
   PROVINCE_SIGHT_SOLO_MIGRATION,
+  CAPITOL_SOLO_MIGRATION,
 ];

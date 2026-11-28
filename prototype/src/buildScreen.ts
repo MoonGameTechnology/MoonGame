@@ -1,3 +1,5 @@
+import { CAPITAL_SEAT, capitalSiteBlocker } from '../../packages/shared-core/src/state/capitol';
+import { ctx } from './protoKernel';
 import { productionBuildingRow } from './productionBuildingRow';
 /**
  * BUILD-1 — окно построек мира (макет владельца): полноэкранный список зданий,
@@ -175,6 +177,8 @@ export function buildRowState(
   // после постройки (`station.deploy`).
   if (node && mine.length === 0 && !canBuildHere(node, id, data, feedsOnBiomass(state, me, data)))
     return { st: 'hidden' };
+  if (node && !mine.length && data.buildings[id]?.traits.includes(CAPITAL_SEAT) &&
+      capitalSiteBlocker(ctx(state.time, state), state, me, node)) return { st: 'hidden' };
   const affordable = (level: number) => canAfford(
     state.players[me]?.resources ?? {}, matchCost(state, buildingLevel(data.buildings[id]!, level).cost),
   );
