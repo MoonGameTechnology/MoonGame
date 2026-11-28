@@ -9,7 +9,7 @@
 #connect{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;
   overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:20px;background:radial-gradient(125% 105% at 50% 38%,#04141c 0%,#02080e 58%,#01040a 100%);}
-#connect .cbox{width:min(520px,94vw);background:var(--glass);border:1px solid var(--line-hi);
+#connect .cbox{width:100%;background:var(--glass);border:1px solid var(--line-hi);
   border-radius:12px;padding:22px 20px;box-shadow:0 0 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(53,214,230,.06);}
 #connect .ctitle{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--cyan);}
 #connect .ctitle .dia{width:12px;height:12px;transform:rotate(45deg);background:var(--cyan);box-shadow:0 0 10px var(--cyan);}
@@ -279,7 +279,7 @@
    they carry no height of their own — the padding here RESERVES their strip inside the
    wrap. Without it they hang outside the scroll area and get cut off (the chip slid
    under the browser's bookmarks bar). Same pixels as the old top:-46px / bottom:-50px. */
-#connect .cwrap{position:relative;width:min(520px,94vw);margin:auto;padding:46px 0 50px;}
+#connect .cwrap{position:relative;width:min(520px,100%);min-width:0;margin:auto;padding:46px 0 50px;}
 #connect .clang{position:absolute;top:0;right:0;display:flex;align-items:center;gap:7px;
   padding:7px 13px;background:rgba(3,12,16,.72);border:1px solid var(--line-hi);border-radius:7px;
   color:var(--dim);font:var(--fs-caption) var(--sf-font);font-variant-numeric:tabular-nums;cursor:pointer;}
@@ -589,6 +589,7 @@
 #updbar .ub-go:active{background:rgba(53,214,230,.3);}
 #updbar .ub-later{flex:none;padding:11px 16px;border-radius:8px;border:1px solid var(--line-hi);
   background:transparent;color:var(--dim);font-size:var(--fs-body);cursor:pointer;}
+#connect .cbuild{display:contents;}
 #connect .cupd{flex:none;width:100%;margin-top:10px;padding:9px 10px;border:1px dashed var(--line-hi);border-radius:8px;
   background:transparent;color:var(--dim);font-size:var(--fs-body);cursor:pointer;}
 #connect .cupd:active{background:rgba(53,214,230,.12);}
@@ -734,6 +735,37 @@
   #connect .cdiv{margin:13px 0 11px;}
   #connect .csoc{width:46px;height:46px;}
   #connect .cstack{margin-top:14px;}
+}
+
+/* Fit the welcome actions, APK build and legal links into a short portrait screen.
+   Longer forms and the keyboard can still use the entry screen's vertical scroll. */
+@media (max-width:600px) and (max-height:840px){
+  #connect[data-stage="welcome"]{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));}
+  #connect .clang{margin-bottom:6px;}
+  #connect[data-stage="welcome"] .cbox{padding:12px 14px;}
+  #connect .ccrest{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:14px;margin:6px 0 12px;}
+  #connect .ccrest .ring{width:32px;height:32px;}
+  #connect .ccrest .ring::before{inset:-4px;}
+  #connect .ccrest .ring .dia{width:18px;height:18px;}
+  #connect .ccrest .wm{font-size:var(--fs-title);letter-spacing:3px;white-space:normal;}
+  #cwelcome .csub{margin:0 0 10px;}
+  #connect .cdiv{margin:8px 0;}
+  #connect .capk{margin-top:4px;min-height:44px;}
+  #connect .cstack,#connect .clink,#connect .cstat:not(:empty){margin-top:4px;}
+  #connect .cupd{margin-top:6px;min-height:44px;}
+  #connect .cver,#connect .cfoot{margin-top:4px;}
+}
+@media (max-width:600px) and (max-height:640px){
+  #connect[data-stage="welcome"] .cbox{padding-block:8px;}
+  #connect .cfoot{row-gap:2px;}
+  #connect .csignin-options{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;}
+  #connect .cdiv{display:block;margin:0;}
+  #connect .csocial{gap:6px;}
+  #connect .csoc{width:44px;height:44px;}
+  #connect[data-stage="welcome"] .cbuild{display:flex;align-items:center;justify-content:center;gap:8px;}
+  #connect .cupd{flex:1;min-width:0;padding:4px 8px;}
+  #connect .cver{overflow-wrap:anywhere;}
 }
 
 /* Native APK download: measured bytes, indeterminate while preparing/checking. */

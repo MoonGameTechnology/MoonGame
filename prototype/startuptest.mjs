@@ -213,10 +213,13 @@ try {
   }
   // An obsolete saved server must not trap returning players. Switching back
   // is explicit and retains the original launch URL and the player's settings.
-  const saved = await browser.newContext({ reducedMotion: 'reduce', locale: 'ru' });
+  const saved = await browser.newContext({
+    reducedMotion: 'reduce', locale: 'ru', viewport: { width: 360, height: 718 }, isMobile: true, hasTouch: true,
+  });
   try {
     await saved.addInitScript(() => {
-      window.__BUILD__ = { server: location.origin };
+      window.__BUILD__ = { server: location.origin, versionCode: 1, versionName: 'player-12345678' };
+      localStorage.setItem('vd.locale', 'ru');
       localStorage.setItem('void.server', 'wss://old.example.invalid');
       localStorage.setItem('void.nick', 'Orion');
     });
@@ -224,6 +227,8 @@ try {
     let oldProbes = 0;
     let primaryProbes = 0;
     const requestUrl = 'http://127.0.0.1:' + server.address().port + '/player';
+    await page.route('**/latest.json*', (route) => route.fulfill({ status: 404 }));
+    await page.route('**/auth/status', (route) => route.fulfill({ json: { enabled: true, discord: true } }));
     await page.route('**/ready', (route) => {
       if (new URL(route.request().url()).hostname === 'old.example.invalid') {
         oldProbes++;
@@ -242,6 +247,25 @@ try {
     assert.equal(page.url(), requestUrl);
     assert.equal(await page.locator('#csrv').inputValue(), requestUrl.replace('http:', 'ws:').replace('/player', ''));
     assert.equal(await page.evaluate(() => localStorage.getItem('void.nick')), 'Orion');
+    // The APK welcome has more rows than the web version. Include the account recovery
+    // action, a nonempty status, the updater and the legal links in the actual scrollport.
+    await page.locator('#cwrecover').waitFor();
+    await page.locator('#cupd').waitFor();
+    await page.locator('#cgoogle').tap();
+    assert(await page.locator('#cstatus').innerText());
+    const entry = page.locator('#connect');
+    for (const viewport of [{ width: 360, height: 718 }, { width: 320, height: 640 }]) {
+      await page.setViewportSize(viewport);
+      const overflow = await entry.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+      assert.deepEqual(overflow, [0, 0], `APK welcome at ${viewport.width}×${viewport.height}`);
+    }
+    // A short viewport (e.g. the keyboard) must still let the player reach both ends of registration.
+    await page.locator('#cnew').tap();
+    await page.setViewportSize({ width: 320, height: 360 });
+    await page.locator('#crgo').scrollIntoViewIfNeeded();
+    assert(await entry.evaluate((el) => el.scrollTop > 0 && el.scrollWidth === el.clientWidth));
+    await page.locator('#crback').tap();
+    await page.locator('#clogin').waitFor();
   } finally {
     await saved.close();
   }
