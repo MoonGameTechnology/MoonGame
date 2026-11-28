@@ -1105,9 +1105,9 @@ export const ru: Record<string, string> = {
   'arsenal.card.resources.use': 'Применяется в партии: нажмите ресурс в верхней строке. Тратит бюджет ускорения партии.',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Вход через Apple — скоро · (гость)',
+  'auth.apple.soon': 'Вход через Apple пока недоступен',
   'auth.commander': 'Командир',
-  'auth.google.soon': 'Вход через Google — скоро · (гость)',
+  'auth.google.soon': 'Вход через Google пока недоступен',
   'auth.need-mail': 'Введите почту',
   'auth.need-name': 'Введите имя командира',
   'auth.pass-mismatch': 'Пароли не совпадают',

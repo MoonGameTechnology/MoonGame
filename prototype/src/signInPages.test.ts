@@ -459,11 +459,14 @@ describe('REFM-218 — приветствие', () => {
     expect(env.hub).toEqual([]);
   });
 
-  it('вход через соцсети пока ведёт в хаб с пометкой «скоро»', async () => {
+  it('заглушки соцсетей — только статус «пока недоступно», БЕЗ входа в игру', async () => {
     const { env } = await boot();
     click('cgoogle');
     click('capple');
-    expect(env.hub).toEqual([t('auth.google.soon'), t('auth.apple.soon')]);
+    // Раньше openHub вёл в хаб с пометкой — игрок оказывался в игре под случайным
+    // позывным. Теперь только строка статуса, навигации нет (разбор владельца 2026-11-28).
+    expect(env.hub).toEqual([]);
+    expect(env.status).toEqual([t('auth.google.soon'), t('auth.apple.soon')]);
   });
 });
 

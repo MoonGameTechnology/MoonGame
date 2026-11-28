@@ -1090,9 +1090,9 @@ export const zh: Record<string, string> = {
   'arsenal.card.resources.use': '在对局中使用：点击顶栏的资源。消耗对局的加速预算。',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Apple 登录——即将开放 ·（游客）',
+  'auth.apple.soon': 'Apple 登录即将推出',
   'auth.commander': '指挥官',
-  'auth.google.soon': 'Google 登录——即将开放 ·（游客）',
+  'auth.google.soon': 'Google 登录即将推出',
   'auth.need-mail': '请输入邮箱',
   'auth.need-name': '请输入指挥官名',
   'auth.pass-mismatch': '两次密码不一致',
