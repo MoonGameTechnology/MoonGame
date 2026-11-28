@@ -84,6 +84,12 @@ services:
       # if HOST=0.0.0.0 and AUTH_JWT_SECRET is empty.
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
       RESET_BASE_URL: ${RESET_BASE_URL:-}
+      # Discord OAuth (AC-1.1): все три — из Discord Developer Portal; без полного
+      # набора /auth/discord не монтируется, а /auth/status отвечает discord:false.
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}
+      DISCORD_CLIENT_ORIGIN: ${DISCORD_CLIENT_ORIGIN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_TLS_MODE: ${SMTP_TLS_MODE:-implicit}
