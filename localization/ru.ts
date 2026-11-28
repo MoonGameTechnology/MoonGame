@@ -5823,6 +5823,7 @@ export const ru: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Войти через Apple',
   'welcome.discord': 'Войти через Discord',
+  'welcome.android.download': 'Скачать APK для Android',
   'auth.discord.soon': 'Вход через Discord пока недоступен',
   'auth.discord.failed': 'Не удалось войти через Discord. Попробуй ещё раз.',
   'welcome.back': '‹ назад',
