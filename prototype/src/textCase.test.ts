@@ -126,7 +126,11 @@ describe('строки локали — обычным регистром (UIX-1
   });
 
   it('названия языков в меню — обычным регистром', () => {
-    const caps = Object.values(LOCALE_LABEL).filter((label) => label === label.toUpperCase());
+    // В письменностях без регистра (한국어, 日本語, 简体中文) toUpperCase — тождество:
+    // такая подпись не может быть «в верхнем регистре» по определению, её не считаем.
+    const caps = Object.values(LOCALE_LABEL).filter(
+      (label) => label === label.toUpperCase() && label !== label.toLowerCase(),
+    );
     expect(caps).toEqual([]);
   });
 });

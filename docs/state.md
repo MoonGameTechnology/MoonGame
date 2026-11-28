@@ -136,7 +136,7 @@ prototype/             то, во что играют: клиент и игро�
   styles/              листы CSS игры; номер в имени листа — его место в каскаде
   *.mjs                харнесы: selfplay.mjs, perf.mjs, report.mjs, смоуки *test.mjs
 decisions/             чистые решения обоих клиентов, тест рядом (README.md)
-localization/          ru.ts, en.ts, de.ts, pl.ts, es.ts (ключ → текст), core.ts, runtime.ts
+localization/          ru.ts, en.ts, de.ts, pl.ts, es.ts, ko.ts, ja.ts, zh.ts (ключ → текст), core.ts, runtime.ts
 data/                  контент *.json, manifest.json (версия), bundle.ts (сборка), maps/
 scripts/               docs-check.mjs (гейт доков), server.ts (вход сервера пакета), генераторы
 deploy/                Compose, Caddy, бэкап и восстановление, обновление, проверка образа
