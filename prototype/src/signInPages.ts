@@ -573,8 +573,11 @@ export function initSignInPages(host: SignInPagesHost): void {
   wNickInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') signInByCallsign();
   });
-  $('cgoogle').addEventListener('click', () => game.openHub(t('auth.google.soon')));
-  $('capple').addEventListener('click', () => game.openHub(t('auth.apple.soon')));
+  // Заглушки (AC-1.1: Google/Apple не готовы): НЕ ведём в гостевой режим — только
+  // строка статуса. Гостевой вход со случайным позывным из соц-кнопки игрок читал
+  // как «сломалось» (разбор владельца 2026-11-28).
+  $('cgoogle').addEventListener('click', () => game.status(t('auth.google.soon')));
+  $('capple').addEventListener('click', () => game.status(t('auth.apple.soon')));
   $('cdiscord').addEventListener('click', () => detach('discord: вход', startDiscordSignIn()));
 
   $('crgo').addEventListener('click', () => detach('регистрация: отправка', submitRegister()));
