@@ -44,7 +44,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 
-import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
+import { enterHubByCallsign, launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 
 const NICK = 'SmokeNet';
 /** Первая попытка дозвона — через секунду (`reconnectCycle.ts`); ждём втрое дольше. */
@@ -348,18 +348,8 @@ try {
     assert.equal(await overlay(), 'none', 'поверх хаба не легла карточка входа');
     console.log('✓ выход: игрок в хабе, сокет закрыт, сервер видит уход, дозвона нет');
 
-    // The same three maps are offered locally and online. Archived maps remain readable,
-    // but the picker no longer offers them for a new match.
-    // Настройка схватки рисует карты сегментами (UIX-16.1) — их и считаем.
-    await page.click('#hub-solo');
-    await page.locator('#setupmaps [data-map]').first().waitFor({ state: 'visible' });
-    assert.deepEqual(await page.locator('#setupmaps [data-map]').evaluateAll(
-      (chips) => chips.map((chip) => chip.getAttribute('data-map')),
-    ), ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-20', 'ffa-50']);
-    await page.click('#setupcancel');
-    assert.equal(await page.locator('#hub-sector-zero').isVisible(), true);
+    assert.equal(await page.locator('#hub-solo').count(), 0);
     assert.equal(await page.locator('#hub-proving-ground').isVisible(), false);
-    console.log('✓ карты: меню предлагает 1 на 1, FFA на 4, 20 и 50 игроков, 2 на 2 и 3 на 3');
 
     // --- дев-клиент ---------------------------------------------------------------------
     // Его отдаёт тот же сервер, но другим маршрутом, и политика ему нужна своя — по его
@@ -383,6 +373,15 @@ try {
         false,
         'скрипт дев-клиента выполнился и снял покров',
       );
+      // Локальные карты доступны в полном клиенте на /dev.
+      await enterHubByCallsign(devPage, NICK);
+      await devPage.click('#hub-solo');
+      const maps = devPage.locator('#setupmaps [data-map]');
+      await maps.first().waitFor({ state: 'visible' });
+      assert.deepEqual(await maps.evaluateAll(chips => chips.map(chip => chip.getAttribute('data-map'))),
+        ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-20', 'ffa-50']);
+      await devPage.click('#setupcancel');
+      assert.equal(await devPage.locator('#hub-sector-zero').isVisible(), true);
       const devCsp = await devPage.evaluate(() => window.__csp);
       assert.deepEqual(
         devCsp.filter((v) => v !== 'script-src eval'),

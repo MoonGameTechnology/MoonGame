@@ -307,7 +307,7 @@ export const ko: Record<string, string> = {
   'data.integrated-industry': '통합 산업 체계',
   'tech.node.deep-range-network.desc': '레이더 사거리 +12%.',
   'data.deep-range-network': '원거리 탐지망',
-  'auth.recovery-mail.subject': 'Void Dominion — 비밀번호 초기화',
+  'auth.recovery-mail.subject': 'Averion — 비밀번호 초기화',
   'auth.recovery-mail.text': '비밀번호 초기화 링크(15분간 유효):\n{link}\n\n요청하지 않으셨다면 이 메일은 무시해 주세요.',
   'setup.network.create': '온라인 게임 만들기',
   'setup.network.creating': '만드는 중…',
@@ -5709,7 +5709,7 @@ export const ko: Record<string, string> = {
   'welcome.community-rules': '커뮤니티 규칙',
   'welcome.terms-required': '계정을 만들려면 이용 약관에 동의해 주세요.',
   'welcome.terms-outdated': '약관이 변경됐어요. 가입 전에 게임을 업데이트해 주세요.',
-  'welcome.title': 'VOID DOMINION',
+  'welcome.title': 'AVERION',
   'welcome.testmode': '🧪 테스트 · 개발자 모드',
   'welcome.update-check': '업데이트 확인',
 

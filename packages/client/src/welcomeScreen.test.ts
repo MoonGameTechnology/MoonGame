@@ -12,7 +12,7 @@ import {
 describe('createWelcomeModel', () => {
   it('describes the screen from the default strings', () => {
     const m = createWelcomeModel();
-    expect(m.title).toBe('VOID DOMINION');
+    expect(m.title).toBe('AVERION');
     expect(m.tagline).toBe(defaultStrings.tagline);
     expect(m.language).toBe(LOCALE);
     expect(m.legal.map((l) => l.id)).toEqual(['imprint', 'terms', 'privacy', 'support']);

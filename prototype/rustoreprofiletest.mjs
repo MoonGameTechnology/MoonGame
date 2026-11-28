@@ -19,6 +19,9 @@ try {
     await page.addInitScript(() => { window.__BUILD__ = { channel: 'rustore', versionCode: 1 }; });
     await page.goto(site.url);
     await waitForApp(page);
+    assert.equal(await page.title(), 'Averion:Galactic War');
+    assert.equal(await page.locator('#cwelcome .wm').innerText(), 'AVERION');
+    assert.equal(await page.locator('#capk,#hub-android-download,#hub-android-qr').count(), 0);
     await enterHubByCallsign(page, 'RuStoreTester');
     assert.equal(await page.locator('#hub-sector-zero,#sector-zero,[id^="sz-"]').count(), 0);
     await page.locator('#hub-play').click();

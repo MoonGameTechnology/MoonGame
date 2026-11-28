@@ -314,7 +314,7 @@ export const ru: Record<string, string> = {
   "data.integrated-industry": "Единый промышленный комплекс",
   "tech.node.deep-range-network.desc": "Дальность радаров +12%.",
   "data.deep-range-network": "Сеть дальнего обнаружения",
-  'auth.recovery-mail.subject': 'Void Dominion — сброс пароля',
+  'auth.recovery-mail.subject': 'Averion — сброс пароля',
   'auth.recovery-mail.text': 'Ссылка для сброса пароля (действует 15 минут):\n{link}\n\nЕсли вы не запрашивали сброс — проигнорируйте это письмо.',
   "setup.network.create": "Создать сетевую игру",
   "setup.network.creating": "Создание…",
@@ -5872,7 +5872,7 @@ export const ru: Record<string, string> = {
   'welcome.community-rules': 'Правила сообщества',
   'welcome.terms-required': 'Чтобы создать аккаунт, примите пользовательское соглашение.',
   'welcome.terms-outdated': 'Редакция соглашения изменилась. Обновите игру перед регистрацией.',
-  'welcome.title': 'VOID DOMINION',
+  'welcome.title': 'AVERION',
   'welcome.testmode': '🧪 Тесты · режим разработчика',
   'welcome.update-check': 'Проверить обновления',
 

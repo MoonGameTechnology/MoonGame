@@ -311,7 +311,7 @@ export const en: Record<string, string> = {
   "data.integrated-industry": "Integrated Industry",
   "tech.node.deep-range-network.desc": "Radar range +12%.",
   "data.deep-range-network": "Deep Range Network",
-  'auth.recovery-mail.subject': 'Void Dominion — password reset',
+  'auth.recovery-mail.subject': 'Averion — password reset',
   'auth.recovery-mail.text': 'Password reset link (valid for 15 minutes):\n{link}\n\nIf you did not request a reset, ignore this email.',
   "setup.network.create": "Create online game",
   "setup.network.creating": "Creating…",
@@ -5867,7 +5867,7 @@ export const en: Record<string, string> = {
   'welcome.community-rules': 'Community rules',
   'welcome.terms-required': 'Accept the user agreement to create an account.',
   'welcome.terms-outdated': 'The agreement has changed. Update the game before registering.',
-  'welcome.title': 'VOID DOMINION',
+  'welcome.title': 'AVERION',
   'welcome.testmode': '🧪 Tests · developer mode',
   'welcome.update-check': 'Check for updates',
 

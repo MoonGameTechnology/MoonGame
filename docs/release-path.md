@@ -25,7 +25,7 @@
 
 | # | Решение | Что разблокирует | Что уже готово |
 | --- | --- | --- | --- |
-| 1 | **Название:** Averion или Void Dominion | Витрины, имя и `appId` релизных APK, домен, сообщество | Тексты витрины (`store-description.md`), `README.md` с обоими вариантами |
+| 1 | **Название утверждено:** Averion | Витрины, имя и `appId` релизных APK, домен, сообщество | Основная игра для RuStore — Averion:Galactic War (`com.playaverion.galacticwar`); см. `store-description.md` |
 | 2 | **Подать Sector Zero в Яндекс Игры:** черновик в консоли, архив, чек-лист, решение про строку «Рой учится», номер счётчика Метрики | Первый настоящий выход к игрокам | Карточка RU/EN и чек-лист — [`yandex-games-card.md`](yandex-games-card.md), архив — `pnpm run prototype` |
 | 3 | **Оператор и условия:** кто (физлицо, ИП, компания), контакт, название/домены, получатели/страны/сроки, возраст; утвердить комплект. Владелец пока отложил реквизиты и выбрал целевую 12+ | Публичный запуск сети, RuStore; после технической приёмки | [Проект комплекта](legal/README.md), [реестр ПДн](security/rf-personal-data-readiness.md), [подготовка к RuStore](security/rustore-preparation.md) |
 | 4 | **Хранилище бэкапов вне VPS:** S3-совместимый bucket по HTTPS с versioning и ключи для отдельного worker | SE-3.5 и `BACKUP_POLICY=required` вместо отложенной политики | Доставка подписанных бэкапов — [`deploy/backup-repository/README.md`](../deploy/backup-repository/README.md) |

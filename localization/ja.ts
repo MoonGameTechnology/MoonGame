@@ -307,7 +307,7 @@ export const ja: Record<string, string> = {
   'data.integrated-industry': '統合産業',
   'tech.node.deep-range-network.desc': 'レーダー射程+12%。',
   'data.deep-range-network': '遠距離探知網',
-  'auth.recovery-mail.subject': 'Void Dominion — パスワードリセット',
+  'auth.recovery-mail.subject': 'Averion — パスワードリセット',
   'auth.recovery-mail.text': 'パスワードリセット用リンク（15分間有効）：\n{link}\n\nリセットをリクエストしていない場合は、このメールを無視してください。',
   'setup.network.create': 'ネット対戦を作成',
   'setup.network.creating': '作成中…',
@@ -5709,7 +5709,7 @@ export const ja: Record<string, string> = {
   'welcome.community-rules': 'コミュニティルール',
   'welcome.terms-required': 'アカウント作成には利用規約への同意が必要です。',
   'welcome.terms-outdated': '利用規約が改訂されました。登録前にアップデートしてください。',
-  'welcome.title': 'VOID DOMINION',
+  'welcome.title': 'AVERION',
   'welcome.testmode': '🧪 テスト · 開発者モード',
   'welcome.update-check': 'アップデートを確認',
 
