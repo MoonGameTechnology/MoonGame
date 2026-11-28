@@ -1270,6 +1270,7 @@ export const ko: Record<string, string> = {
   'avia.ships': '기체 {n}기',
   'avia.empty': '비행대 없음',
   'side.squad.port': '{name} 항구 정밀 중',
+  'side.squad.empty-boards': '빈 수송정 ×{n}',
   'side.squad.hold': '\'{name}\' 탑승 중',
   'side.squad.ready': '준비 완료',
   'side.squad.busy': '모함 전투 중',

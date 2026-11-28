@@ -39,7 +39,7 @@ import { worldName } from './planetName';
 import { HOUR } from './time';
 import { gatedOrder, wingOrder, wingOrdersHtml, type WingOrder } from './wingOrders';
 import { liveTimerHtml } from './liveTimers';
-import { unitRows } from './worldCard';
+import { squadronTilesHtml } from './squadronTiles';
 import {
   mergeTargets,
   SQUADRON_KIND_KEY,
@@ -228,7 +228,7 @@ export function parkedSquadronHtml(id: string, deps: SquadronCardDeps): string |
     // Точки строки состояния — с пробелами и на ПК: «В порту Бета · готова» читается
     // словами, а сжатое «Бета·вылетов» слипалось (тест владельца 2026-11-15).
     cardHeader(ownerColor(deps.me), title, '', { subLive: notes.join(' · ') }) +
-    unitRows(card.stacks);
+    squadronTilesHtml(card.stacks, card.cargo, deps.world.players[deps.me]?.faction);
   if (spot.view.boarding?.has(id)) return h + siblingsHtml(spot.view, id, false, deps.world.time);
   // Ворота приказов (`decisions/orderGate.ts`): приказ, которого у эскадры нет, скрыт; тот,
   // что есть, но сейчас не пройдёт, виден помеченным, и нажатие называет причину.

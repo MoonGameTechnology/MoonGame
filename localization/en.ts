@@ -1283,6 +1283,7 @@ export const en: Record<string, string> = {
   'avia.ships': '{n} {n|craft|craft}',
   'avia.empty': 'No squadrons',
   'side.squad.port': 'In port at {name}',
+  'side.squad.empty-boards': 'Empty ×{n}',
   'side.squad.hold': 'Aboard “{name}”',
   'side.squad.ready': 'ready',
   'side.squad.busy': 'carrier in battle',

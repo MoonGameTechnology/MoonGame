@@ -120,3 +120,42 @@ body.mobile-ui #side .wing-orders > button .ci svg{width:22px;height:22px;fill:c
    листом «Авиация» кнопка скорости не просвечивает. */
 body.mobile-ui #mobile-sheet.aloft #side .aloft-acts.wing-sibs{grid-template-columns:repeat(2,minmax(0,1fr));}
 body.mobile-ui:has(#aviapanel.show) #phone-speed{display:none;}
+
+#side .sq-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+#side .sq-tile {
+  min-width: 0;
+  border: 1px solid var(--line, #34515c);
+  border-radius: 9px;
+  background: #0b202b;
+  overflow: hidden;
+}
+#side .sq-tile button {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  min-height: 74px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+}
+#side .sq-tile button:focus-visible { outline-offset: -3px; }
+#side .sq-tile b { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#side .sq-silhouette { line-height: 0; }
+#side .sq-count { color: var(--cyan, #5fe0d0); font-weight: 700; }
+#side .sq-cargo { display: grid; gap: 4px; padding: 7px 10px; background: #112e36; overflow-wrap: anywhere; }
+#side .sq-cargo small, #side .sq-empty { color: var(--dim); }
+#side .sq-load { font-size: var(--fs-caption); }
+#side .sq-load i { font-style: normal; }
+#side .sq-tiles > .sq-cargo { grid-column: 1 / -1; border-radius: 6px; }

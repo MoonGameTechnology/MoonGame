@@ -1285,6 +1285,7 @@ export const ru: Record<string, string> = {
   'avia.ships': '{n} {n|борт|борта|бортов}',
   'avia.empty': 'Эскадр нет',
   'side.squad.port': 'В порту {name}',
+  'side.squad.empty-boards': 'Без десанта ×{n}',
   'side.squad.hold': 'На борту «{name}»',
   'side.squad.ready': 'готова',
   'side.squad.busy': 'носитель в бою',

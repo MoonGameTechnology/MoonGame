@@ -2,6 +2,7 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  "side.squad.empty-boards": "Leer ×{n}",
   "report.player": "Spieler melden",
   "report.mine": "Meine Meldungen und Entscheidungen",
   "report.against": "{nick} melden",

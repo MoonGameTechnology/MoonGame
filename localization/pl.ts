@@ -2,6 +2,7 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  "side.squad.empty-boards": "Bez desantu ×{n}",
   "report.player": "Zgłoś gracza",
   "report.mine": "Moje zgłoszenia i decyzje",
   "report.against": "Zgłoś gracza {nick}",

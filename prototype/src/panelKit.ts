@@ -113,12 +113,7 @@ export function unitRows(
     .map((st) => {
       const v = view(st.unit);
       const key = `u:${esc(st.unit)}`;
-      const badges = (medals?.(st) ?? [])
-        .map(
-          (m) =>
-            `<span class="umedal g${m.grade}" title="${esc(m.title)}" aria-label="${esc(m.title)}">${m.glyph}</span>`,
-        )
-        .join('');
+      const badges = medalBadgesHtml(medals?.(st) ?? []);
       return (
         `<button class="asset-row unit" data-codex="${key}" data-desc="${key}" data-name="${esc(v.name)}">` +
         `<span class="bicon">${v.icon}</span>` +
@@ -130,4 +125,11 @@ export function unitRows(
     })
     .join('');
   return `<div class="blist">${rows}</div>`;
+}
+
+/** Награды стека на строке состава и на плитке эскадры. */
+export function medalBadgesHtml(badges: readonly MedalBadge[]): string {
+  return badges.map(m =>
+    `<span class="umedal g${m.grade}" title="${esc(m.title)}" aria-label="${esc(m.title)}">${m.glyph}</span>`,
+  ).join('');
 }

@@ -132,7 +132,8 @@ import { unitGlyphSvg } from './unitGlyphs';
 import { veteranTag } from './veteranChevrons';
 import { gatedOrder, wingOrder, wingOrdersHtml } from './wingOrders';
 import { aloftSquadronGates } from '../../decisions/orderGate';
-import { hangarSectionHtml, unitRows } from './worldCard';
+import { hangarSectionHtml } from './worldCard';
+import { squadronTilesHtml } from './squadronTiles';
 import { planet } from './worldQueries';
 import { fortressStatusHtml } from './fortressView';
 import { canOrder } from './game';
@@ -1106,8 +1107,7 @@ export function aloftPanelHtml(st: ShuttleStrike): string {
     ...(card.hull !== null ? [esc(t('side.wing.hull', { p: card.hull }))] : []),
   ];
   // Точки с пробелами и на ПК — как у эскадры на стоянке (`squadronCardView.ts`).
-  const sub = { subLive: notes.join(' · ') };
-  let h = kitCardHeader(ownerColor(ME), strikeTitle(st), '', sub) + unitRows(card.stacks);
+  let h = kitCardHeader(ownerColor(ME), strikeTitle(st), '', { subLive: notes.join(' · ') }) + squadronTilesHtml(card.stacks, card.cargo, game.world().players[st.owner]?.faction);
   // Повернувшая домой бить снова не может (правило 3): без строки игрок искал бы кнопку.
   if (card.returning) h += `<div class="row dim">${esc(t('side.aloft.returning'))}</div>`;
   const id = card.strikeId;
