@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { registerDiscordOAuth, discordLoginCandidate, discordOAuthFromEnv } from './discordOAuth';
@@ -152,4 +153,22 @@ describe('Discord OAuth — конфиг env', () => {
       discordOAuthFromEnv({ DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: 's', DISCORD_REDIRECT_URI: ENV_CFG.redirectUri }),
     ).toEqual({ clientId: '1', clientSecret: 's', redirectUri: ENV_CFG.redirectUri });
   });
+});
+
+it('returns the Discord authorization to the initiating Android package and checks its verifier before exchange', async () => {
+  const { app, calls } = host();
+  const verifier = 'ab'.repeat(32);
+  const challenge = createHash('sha256').update(verifier).digest('hex');
+  const begin = await app.inject('/auth/discord?app=com.voiddominion.player&challenge=' + challenge);
+  const state = new URL(begin.headers.location!).searchParams.get('state')!;
+  const landing = await app.inject('/auth/discord/callback?code=c1&state=' + state);
+  expect(landing.statusCode).toBe(200);
+  expect(landing.body).toContain('package=com.voiddominion.player');
+  expect(calls).toHaveLength(0);
+  const redeem = (v: string) => app.inject({ method:'POST', url:'/auth/discord/mobile', payload:{code:'c1',state,verifier:v} });
+  expect((await redeem('00'.repeat(32))).statusCode).toBe(400);
+  expect(calls).toHaveLength(0);
+  const result = await redeem(verifier);
+  expect(result.statusCode).toBe(200);
+  expect(result.json().login).toBe('Nebula-Fox');
 });

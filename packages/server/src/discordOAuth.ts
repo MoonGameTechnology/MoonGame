@@ -1,5 +1,5 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { blockedPublicName, reservedStaffName, validLogin } from '@void/protocol';
 import { hashPassword } from './password';
 import { publicRegistrationTerms, registrationReceipt } from './registrationTerms';
@@ -61,9 +61,11 @@ const STATE_TTL_MS = 10 * 60_000;
 const STATE_MAX_SKEW_MS = 60_000;
 
 /** Подписанный state: base64url({n, e}) + '.' + hmac. Секрет наружу не выходит. */
-function mintState(secret: string, now: number): string {
+type MobileFlow = { app: 'com.voiddominion.player' | 'com.voiddominion.prototype'; challenge: string };
+
+function mintState(secret: string, now: number, mobile?: MobileFlow): string {
   const payload = Buffer.from(
-    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS }),
+    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS, mobile }),
   ).toString('base64url');
   return `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 }
@@ -112,27 +114,49 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
   const fetchFn = deps.fetchFn ?? fetch;
   const clientBase = deps.clientOrigin.replace(/\/+$/, '');
 
-  app.get('/auth/discord', async (_request, reply) => {
+  app.get('/auth/discord', async (request, reply) => {
+    const { app, challenge } = request.query as Partial<MobileFlow>;
+    let mobile: MobileFlow | undefined;
+    if (app || challenge) {
+      if ((app !== 'com.voiddominion.player' && app !== 'com.voiddominion.prototype') || typeof challenge !== 'string' || !/^[a-f0-9]{64}$/.test(challenge)) return reply.code(400).send();
+      mobile = { app, challenge };
+    }
     const url = new URL(AUTHORIZE_URL);
     url.searchParams.set('client_id', deps.clientId);
     url.searchParams.set('redirect_uri', deps.redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'identify');
-    url.searchParams.set('state', mintState(deps.stateSecret, now()));
+    url.searchParams.set('state', mintState(deps.stateSecret, now(), mobile));
     return reply.redirect(url.toString(), 302);
   });
 
-  app.get('/auth/discord/callback', async (request: FastifyRequest, reply) => {
-    const q = request.query as { code?: unknown; state?: unknown; error?: unknown };
-    // Игрок отказал на экране Discord — это не сбой, а возврат с заметкой.
-    if (typeof q.error === 'string') {
-      return reply.redirect(`${clientBase}/#discord=denied`, 302);
-    }
-    const fail = (): string => `${clientBase}/#discord=error`;
+  async function callback(request: FastifyRequest, reply: FastifyReply) {
+    const redeem = request.method === 'POST';
+    const q = (redeem ? request.body : request.query) as { code?: unknown; state?: unknown; error?: unknown; verifier?: unknown } | null;
+    const fail = () => redeem ? reply.code(400).send({error:'E_DISCORD_AUTH'}) : reply.redirect(`${clientBase}/#discord=error`, 302);
     try {
-      if (typeof q.code !== 'string' || !q.code || !verifyState(deps.stateSecret, q.state, now())) {
-        return reply.redirect(fail(), 302);
+      if (!redeem && q?.error && !verifyState(deps.stateSecret, q.state, now())) return reply.redirect(`${clientBase}/#discord=denied`, 302);
+      if (!q || typeof q.state !== 'string' || !verifyState(deps.stateSecret, q.state, now())) return fail();
+      const { mobile } = JSON.parse(Buffer.from(q.state.split('.')[0]!, 'base64url').toString()) as {mobile?: MobileFlow};
+      if (mobile && !redeem) {
+        if (!q.error && (typeof q.code !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(q.code))) return fail();
+        const params = new URLSearchParams({state:q.state, ...(q.error ? {error:'denied'} : {code:String(q.code)})});
+        const link = `intent://discord/return?${params}#Intent;scheme=averion;package=${mobile.app};end`;
+        // Chrome may require a fresh tap before launching another app after an OAuth redirect.
+        const launch = "location.replace(document.querySelector('a').href)";
+        const hash = createHash('sha256').update(launch).digest('base64');
+        return reply.header('Cache-Control','no-store').header('Referrer-Policy','no-referrer')
+          .header('Content-Security-Policy',`default-src 'none'; frame-ancestors 'none'; base-uri 'none'; script-src 'sha256-${hash}'`)
+          .type('text/html').send(
+          `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Averion</title><h1>Averion</h1><p><a href="${link.replaceAll('&','&amp;')}">Вернуться в игру / Return to game</a></p><script>${launch}</script></html>`);
       }
+      if (redeem && (!mobile || typeof q.verifier !== 'string' || !/^[a-f0-9]{64}$/.test(q.verifier) ||
+          createHash('sha256').update(q.verifier).digest('hex') !== mobile.challenge)) return fail();
+      if (q.error) return redeem ? fail() : reply.redirect(`${clientBase}/#discord=denied`, 302);
+      if (typeof q.code !== 'string' || !q.code) return fail();
+      const success = (token: string, login: string) => redeem
+        ? reply.header('Cache-Control','no-store').send({token, login})
+        : reply.redirect(`${clientBase}/#session=${encodeURIComponent(token)}&login=${encodeURIComponent(login)}&via=discord`,302);
       const tokenRes = await fetchFn(TOKEN_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
@@ -144,34 +168,31 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
           redirect_uri: deps.redirectUri,
         }).toString(),
       });
-      if (!tokenRes.ok) return reply.redirect(fail(), 302);
+      if (!tokenRes.ok) return fail();
       const tokenBody = (await tokenRes.json()) as { access_token?: unknown };
       if (typeof tokenBody.access_token !== 'string' || !tokenBody.access_token) {
-        return reply.redirect(fail(), 302);
+        return fail();
       }
       const meRes = await fetchFn(ME_URL, {
         headers: { authorization: `Bearer ${tokenBody.access_token}`, accept: 'application/json' },
       });
-      if (!meRes.ok) return reply.redirect(fail(), 302);
+      if (!meRes.ok) return fail();
       const profile = (await meRes.json()) as Partial<DiscordProfile>;
       if (typeof profile.id !== 'string' || !/^\d{6,32}$/.test(profile.id) ||
           typeof profile.username !== 'string') {
-        return reply.redirect(fail(), 302);
+        return fail();
       }
 
       const existing = await deps.users.findByDiscordId(profile.id);
       if (existing) {
         const token = await deps.signSession(existing.userId, existing.login, sessionFingerprint(existing));
-        return reply.redirect(
-          `${clientBase}/#session=${encodeURIComponent(token)}&login=${encodeURIComponent(existing.login)}&via=discord`,
-          302,
-        );
+        return success(token, existing.login);
       }
 
       // Новый аккаунт: логин из ника, суффикс при занятости (ограниченный перебор,
       // финальный запасной — по самому discord id, он уникален по определению).
       const receipt = registrationReceipt(publicRegistrationTerms().registrationTerms, now());
-      if (receipt === false) return reply.redirect(fail(), 302);
+      if (receipt === false) return fail();
       const base = discordLoginCandidate(profile as DiscordProfile);
       const candidates = [
         base,
@@ -194,20 +215,19 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
             }
           }
           const token = await deps.signSession(created.userId, login, pwFingerprint(passHash));
-          return reply.redirect(
-            `${clientBase}/#session=${encodeURIComponent(token)}&login=${encodeURIComponent(login)}&via=discord`,
-            302,
-          );
+          return success(token, login);
         }
         // E_LOGIN_TAKEN — пробуем следующий суффикс.
       }
-      return reply.redirect(fail(), 302);
+      return fail();
     } catch {
       // Детали сбоя (сеть Discord, store) остаются в серверных логах хоста, игроку —
       // одинаковый нейтральный исход, без утечки внутренностей (fail-secure).
-      return reply.redirect(fail(), 302);
+      return fail();
     }
-  });
+  }
+  app.get('/auth/discord/callback', callback);
+  app.post('/auth/discord/mobile', {bodyLimit:4096}, callback);
 }
 
 /** Конфиг из env; `null` — Discord-вход не настроен, маршруты не монтируются. */

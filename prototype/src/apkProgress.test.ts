@@ -89,7 +89,7 @@ it('wires actual native events to the bar, blocks duplicate downloads, and reset
     local: 1,
     info: {
       apkUrl:
-        'https://77-221-140-87.sslip.io/downloads/android/alpha/2-deadbee/void-dominion-alpha.apk',
+        'https://playaverion.com/downloads/android/alpha/2-deadbee/void-dominion-alpha.apk',
       apkSha256: 'a'.repeat(64),
     },
   });

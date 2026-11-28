@@ -362,6 +362,33 @@ let authProbe: Promise<void> = Promise.resolve();
 // applies to first visits only (a remembered nick skipped the welcome card above).
 /** AC-1.1: клик по Discord. Проверяем /auth/status в момент клика и уходим на
  *  серверный OAuth-flow; на телефоне authorize-ссылку перехватывает приложение Discord. */
+const discordBridge = () => (globalThis as unknown as {VoidNative?: {
+  startDiscord?(challenge: string): void; takeDiscordReturn?(): string | null;
+}}).VoidNative;
+const hex = (bytes: Uint8Array) => Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
+const verifierKey = 'void.discord.pending';
+async function finishNativeDiscord(): Promise<void> {
+  const query = discordBridge()?.takeDiscordReturn?.();
+  const verifier = localStorage.getItem(verifierKey);
+  if (!query || !verifier) return;
+  const params = new URLSearchParams(query);
+  if (params.has('error')) return;
+  try {
+    const response = await fetch('https://playaverion.com/auth/discord/mobile', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body:JSON.stringify({code:params.get('code'), state:params.get('state'), verifier})
+    });
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (typeof result.login !== 'string' || typeof result.token !== 'string') throw Error();
+    if (localStorage.getItem(verifierKey) !== verifier) return;
+    saveSession(localStorage, 'wss://playaverion.com', {login:result.login,token:result.token});
+    writeLocal('void.nick', result.login);
+    localStorage.removeItem(verifierKey);
+    location.reload();
+  } catch { game.status(t('auth.discord.failed')); }
+}
+
 async function startDiscordSignIn(): Promise<void> {
   const step = resolveBase(game.serverField(), location.protocol === 'https:');
   if (step.kind !== 'ok') return;
@@ -370,6 +397,14 @@ async function startDiscordSignIn(): Promise<void> {
     const res = await fetch(`${base}/auth/status`, { headers: { accept: 'application/json' } });
     const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
     if (body?.discord === true) {
+      const bridge = discordBridge();
+      if (bridge?.startDiscord && base === 'https://playaverion.com') {
+        const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+        const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+        localStorage.setItem(verifierKey,verifier);
+        bridge.startDiscord(hex(new Uint8Array(digest)));
+        return;
+      }
       location.assign(`${base}/auth/discord`);
       return;
     }
@@ -443,6 +478,11 @@ export function initSignInPages(host: SignInPagesHost): void {
   // AC-1.1: возврат из Discord OAuth — сессия сохраняется ДО загрузочной ветки:
   // обычный remember-me (resumeSession по сохранённому позывному) сам откроет хаб.
   consumeOAuthRedirect();
+  if (discordBridge()?.takeDiscordReturn) {
+    const resume = () => detach('discord: возврат в приложение', finishNativeDiscord());
+    window.addEventListener('void-discord-return', resume);
+    resume();
+  }
   welcomeStageEl = $('cwelcome');
   registerStageEl = $('cregister');
   recoverStageEl = $('crecover');

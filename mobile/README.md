@@ -46,9 +46,9 @@ The public download source is our VPS over HTTPS, configured once in
 `mobile/distribution.json`:
 
 - **Player client** (`com.voiddominion.player`):
-  https://77-221-140-87.sslip.io/downloads/android/player/latest.apk
+  https://playaverion.com/downloads/android/player/latest.apk
 - **Dev client** (`com.voiddominion.prototype`):
-  https://77-221-140-87.sslip.io/downloads/android/alpha/latest.apk
+  https://playaverion.com/downloads/android/alpha/latest.apk
 
 The hub header offers the player APK next to the game mark in every browser except
 iPhone/iPad (iOS cannot install it); on a mouse PC, hovering the button opens a locally
