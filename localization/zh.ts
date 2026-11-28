@@ -5660,6 +5660,7 @@ export const zh: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': '使用Apple登录',
   'welcome.discord': '通过 Discord 登录',
+  'welcome.android.download': '下载 Android APK',
   'auth.discord.soon': '暂时无法通过 Discord 登录',
   'auth.discord.failed': '通过 Discord 登录失败，请重试。',
   'welcome.back': '‹ 返回',

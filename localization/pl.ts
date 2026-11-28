@@ -4748,6 +4748,7 @@ export const pl: Record<string, string> = {
   'upd.unverified': '✗ wersja na serwerze nie przeszła weryfikacji podpisu',
   'welcome.apple': 'Zaloguj się przez Apple',
   'welcome.discord': 'Zaloguj się przez Discord',
+  'welcome.android.download': 'Pobierz APK na Androida',
   'auth.discord.soon': 'Logowanie przez Discord jest obecnie niedostępne',
   'auth.discord.failed': 'Logowanie przez Discord nie powiodło się. Spróbuj ponownie.',
   'welcome.back': '‹ wstecz',

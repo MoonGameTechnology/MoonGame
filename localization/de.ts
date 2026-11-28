@@ -4712,6 +4712,7 @@ export const de: Record<string, string> = {
   'upd.unverified': '✗ Version auf dem Server hat die Signaturprüfung nicht bestanden',
   'welcome.apple': 'Mit Apple anmelden',
   'welcome.discord': 'Mit Discord anmelden',
+  'welcome.android.download': 'Android-APK herunterladen',
   'auth.discord.soon': 'Discord-Anmeldung ist derzeit nicht verfügbar',
   'auth.discord.failed': 'Discord-Anmeldung fehlgeschlagen. Erneut versuchen.',
   'welcome.back': '‹ Zurück',

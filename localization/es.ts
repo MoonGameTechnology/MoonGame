@@ -4728,6 +4728,7 @@ export const es: Record<string, string> = {
   'upd.unverified': '✗ la versión en el servidor no superó la verificación de firma',
   'welcome.apple': 'Iniciar sesión con Apple',
   'welcome.discord': 'Iniciar sesión con Discord',
+  'welcome.android.download': 'Descargar APK para Android',
   'auth.discord.soon': 'El inicio de sesión con Discord no está disponible',
   'auth.discord.failed': 'No se pudo iniciar sesión con Discord. Inténtalo de nuevo.',
   'welcome.back': '‹ volver',

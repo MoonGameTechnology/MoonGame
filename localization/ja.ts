@@ -5660,6 +5660,7 @@ export const ja: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Apple でサインイン',
   'welcome.discord': 'Discordでログイン',
+  'welcome.android.download': 'Android版APKをダウンロード',
   'auth.discord.soon': '現在Discordログインは利用できません',
   'auth.discord.failed': 'Discordでのログインに失敗しました。もう一度お試しください。',
   'welcome.back': '‹ 戻る',

@@ -311,6 +311,10 @@
 #connect .csoc{width:52px;height:52px;border-radius:50%;border:1px solid var(--line-hi);background:rgba(3,12,16,.72);
   display:grid;place-items:center;cursor:pointer;color:var(--ink);font:700 17px system-ui,sans-serif;}
 #connect .csoc:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(53,214,230,.3);color:var(--cyan);}
+#connect .capk{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin-top:16px;
+  color:var(--dim);font-size:var(--fs-body);text-decoration:none;}
+#connect .capk:hover{color:var(--cyan);}
+#connect .capk svg{width:16px;height:16px;}
 #connect .cstack{display:flex;flex-direction:column;gap:10px;margin-top:18px;}
 #connect .cback{align-self:flex-start;padding:0;margin-bottom:8px;font-size:var(--fs-body);}
 #connect .cfoot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;
