@@ -1270,6 +1270,7 @@ export const zh: Record<string, string> = {
   'avia.ships': '{n} 架',
   'avia.empty': '没有中队',
   'side.squad.port': '停靠 {name} 港',
+  'side.squad.empty-boards': '空载 ×{n}',
   'side.squad.hold': '搭载于「{name}」',
   'side.squad.ready': '就绪',
   'side.squad.busy': '母舰交战中',

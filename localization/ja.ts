@@ -1270,6 +1270,7 @@ export const ja: Record<string, string> = {
   'avia.ships': '航空機 {n} 機',
   'avia.empty': '中隊なし',
   'side.squad.port': '{name} の港に待機中',
+  'side.squad.empty-boards': '空き ×{n}',
   'side.squad.hold': '「{name}」に搭載中',
   'side.squad.ready': '発進可能',
   'side.squad.busy': '空母が戦闘中',
