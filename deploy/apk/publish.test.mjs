@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createManifest, validateManifest, distribution, signManifest, openSignedManifest } from '../../mobile/apk-manifest.mjs';
-import { download, installRelease, syncLane } from './publish.mjs';
+import { download, installRelease, syncLane, validGithubToken } from './publish.mjs';
 import { apkIngress } from './ingress.mjs';
 const { Response } = globalThis;
 const bytes=Buffer.from('APK fixture bytes');const sha=createHash('sha256').update(bytes).digest('hex');
@@ -210,4 +210,14 @@ it('recovers staging left by a killed publisher without deleting the current rel
   expect((await readdir(join(root,'player'))).some(x=>x.startsWith('.incoming-'))).toBe(false);
   expect(await readlink(join(root,'player/current'))).toBe('1-deadbee');
  } finally {await rm(root,{recursive:true,force:true});}
+});
+
+describe('формат токена чтения релизов', () => {
+  it('принимает fine-grained PAT и классический/OAuth с правом чтения, мусор — нет', () => {
+    expect(validGithubToken(`github_pat_${'A'.repeat(40)}`)).toBe(true);
+    expect(validGithubToken(`ghp_${'A'.repeat(36)}`)).toBe(true);
+    expect(validGithubToken(`gho_${'A'.repeat(36)}`)).toBe(true);
+    for (const bad of ['', 'ghp_short', 'gho_', 'personal access token', 'github_pat_'])
+      expect(validGithubToken(bad)).toBe(false);
+  });
 });

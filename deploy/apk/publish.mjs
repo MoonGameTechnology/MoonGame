@@ -131,6 +131,12 @@ export async function syncLane(root,lane,{ get=download, publicKey=distribution.
   const signed=JSON.parse((await request(metadataUrl,32768)).body.toString('utf8'));
   return installRelease({root,lane,signed,publicKey,verify,statfsImpl,acquire:destination=>request(apkUrl,MAX_APK,{destination})});
 }
+/** Токен чтения релизов. Рекомендованный — fine-grained PAT (Contents:Read на один
+ *  репозиторий). Принимаем и классический/OAuth токен с тем же правом чтения: на хосте
+ *  уже есть такой для GHCR, и ожидание нового PAT не должно останавливать раздачу. */
+export function validGithubToken(token) {
+  return /^(?:github_pat_[A-Za-z0-9_]{20,250}|gh[po]_[A-Za-z0-9]{20,250})$/.test(token);
+}
 async function main() {
   const root=process.env.APK_PUBLIC_DIR;
   if(process.argv.length!==2 || !root || resolve(root)!==root || root==='/')throw new Error('E_APK_CONFIG');
@@ -139,7 +145,7 @@ async function main() {
   let token;
   try { token=(await readFile(join(credentialsDir,'github-token'),'utf8')).trim(); }
   catch { throw new Error('E_APK_GITHUB_CREDENTIAL'); }
-  if(!/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token))throw new Error('E_APK_GITHUB_CREDENTIAL');
+  if(!validGithubToken(token))throw new Error('E_APK_GITHUB_CREDENTIAL');
   await mkdir(root,{recursive:true,mode:0o755});
   let failed=false;
   for(const lane of Object.keys(LANES)) {
