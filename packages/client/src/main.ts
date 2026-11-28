@@ -21,6 +21,7 @@ import { nearestPlanet, myFleetAt } from './matchInput';
 import { browserIo, createSession, JOIN_REASON_KEY, type NetSession } from './session';
 import { startPlayerActivity } from './playerActivity';
 import { anyToken } from '../../../decisions/sessionStore';
+import { startDiscordOAuth, consumeOAuthCallback } from './oauthDiscord';
 import { httpBase } from '../../../decisions/matchQuery';
 import { browserUpdateIo, watchForUpdate } from './appUpdate';
 import { indexedDbStore, isRestorable, rememberLatest } from './snapshotCache';
@@ -128,7 +129,7 @@ function render(model: WelcomeModel): void {
     model.providers
       .map(
         (p) =>
-          `<button class="btn stub" data-act="signIn" data-provider="${p.id}" title="${p.available ? '' : t('client.provider.soon')}">${esc(p.label)}</button>`,
+          `<button class="btn${p.available ? '' : ' stub'}" data-act="signIn" data-provider="${p.id}" title="${p.available ? '' : t('client.provider.soon')}">${esc(p.label)}</button>`,
       )
       .join('') +
     `</div>` +
@@ -221,6 +222,7 @@ function wire(model: WelcomeModel): void {
         break;
       case 'signIn': {
         const provider = target.dataset.provider;
+        if (provider === 'discord') { void startDiscordOAuth({ base: serverBase, status: setStatus }); break; }
         if (provider) {
           setStatus(statusText(resolveWelcomeAction({ kind: 'signIn', provider: provider as AuthProviderId }, model)));
         }
@@ -1002,6 +1004,10 @@ const welcome = createWelcomeModel();
 render(welcome);
 wire(welcome);
 showEngine();
+
+// AC-1.1: возврат из Discord OAuth — сессия уже сохранена, ведём сразу в партии.
+const oauthLogin = consumeOAuthCallback({ base: serverBase, status: setStatus });
+if (oauthLogin) { setStatus(t('client.auth.hello', { nick: oauthLogin })); void showMatches(); }
 
 // CP1.1 deep-link: `?join=<url-encoded ws url>` connects straight to a live match (a shared
 // invite, or the dev proto-server). The ws url is encoded so its own ?query survives.

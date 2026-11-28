@@ -284,6 +284,17 @@ durable reducer; реплика об успехе появляется посл�
 это проверка ранней ускоренной партии, а не предел вместимости VPS. CPU сценария чата
 в сетевом smoke также включает запуск и работу всего хоста, не стоимость одной реплики.
 
+## Вход через Discord (AC-1.1)
+
+Включается тремя переменными (все обязательны, иначе flow не монтируется):
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` из Discord Developer Portal и
+`DISCORD_REDIRECT_URI=https://<домен>/auth/discord/callback` — тот же адрес должен быть
+добавлен в OAuth2 → Redirects приложения Discord. Origin клиента по умолчанию — первый
+`ALLOWED_ORIGINS`; при другом клиентском домене задай `DISCORD_CLIENT_ORIGIN`.
+`/auth/status` отвечает `discord: true`, когда flow смонтирован, — по этому флагу
+клиенты показывают кнопку. Секрет живёт только в `server.env`, в репозиторий не
+коммитится.
+
 ## Почта восстановления пароля
 
 `RESET_BASE_URL=https://play.example.com` включает recovery только вместе с SMTP:

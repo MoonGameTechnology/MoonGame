@@ -31,6 +31,7 @@ export async function createIdentity(
   passHash: string,
   email?: string,
   receipt?: UserRecord['termsAcceptance'],
+  external?: { discordId?: string },
 ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }> {
   if (reservedBotLogin(login)) return { ok: false, code: 'E_LOGIN_TAKEN' };
   const skeletons = loginSkeletons(login);
@@ -56,9 +57,9 @@ export async function createIdentity(
     }
     const userId = randomUUID();
     await db.query(
-      `INSERT INTO users (id,login,pass_hash,email,registration_reward,login_skeletons,terms_acceptance)
-       VALUES ($1,$2,$3,$4,true,$5,$6)`,
-      [userId, login, passHash, email?.toLowerCase() ?? null, skeletons, receipt ?? null],
+      `INSERT INTO users (id,login,pass_hash,email,registration_reward,login_skeletons,terms_acceptance,discord_id)
+       VALUES ($1,$2,$3,$4,true,$5,$6,$7)`,
+      [userId, login, passHash, email?.toLowerCase() ?? null, skeletons, receipt ?? null, external?.discordId ?? null],
     );
     await db.query('COMMIT');
     return { ok: true, userId };

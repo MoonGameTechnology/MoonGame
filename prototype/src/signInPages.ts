@@ -20,6 +20,7 @@ import { resolveBase } from '../../decisions/serverAddress';
 import { saveSession } from '../../decisions/sessionStore';
 import { validLogin, validLoginPassword } from '../../decisions/authRules';
 import { authMode, ensureSession, notifySessionChanged, pendingJoinAfterAuth, probeAuthMode } from './accountSession';
+import { authStatusUrl } from './identityProbe';
 import { detach } from './detach';
 import { getPlatform } from './platform/host';
 import { revealSignup } from './identityProbe';
@@ -359,10 +360,65 @@ let authProbe: Promise<void> = Promise.resolve();
 // The probe ALWAYS runs and is awaited by the welcome buttons (cnew / sign-in), so
 // an early tap can't race /auth/status into the guest branch; revealing the form
 // applies to first visits only (a remembered nick skipped the welcome card above).
+/** AC-1.1: клик по Discord. Проверяем /auth/status в момент клика и уходим на
+ *  серверный OAuth-flow; на телефоне authorize-ссылку перехватывает приложение Discord. */
+async function startDiscordSignIn(): Promise<void> {
+  const step = resolveBase(game.serverField(), location.protocol === 'https:');
+  if (step.kind !== 'ok') return;
+  const base = httpBase(step.base);
+  try {
+    const res = await fetch(`${base}/auth/status`, { headers: { accept: 'application/json' } });
+    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
+    if (body?.discord === true) {
+      location.assign(`${base}/auth/discord`);
+      return;
+    }
+    game.status(t('auth.discord.soon'));
+  } catch {
+    game.status(t('client.auth.offline'));
+  }
+}
+
+/** Возврат из Discord OAuth (AC-1.1): сервер привёз сессию ФРАГМЕНТОМ
+ *  (`#session=…&login=…`), чтобы токен не осел в access-логах прокси. Сохраняем её в
+ *  sessionStore, запоминаем позывной (стартовый resumeSession подхватит сам) и стираем
+ *  fragment из адресной строки. Ошибки flow превращаются в строку статуса. */
+export function consumeOAuthRedirect(): void {
+  if (typeof location === 'undefined') return;
+  const hash = new URLSearchParams((location.hash ?? '').replace(/^#/, ''));
+  if (!hash.has('session') && !hash.has('discord')) return;
+  if (hash.get('discord') === 'error') game.status(t('auth.discord.failed'));
+  const token = hash.get('session');
+  const login = hash.get('login');
+  if (token && login) {
+    const step = resolveBase(game.serverField(), location.protocol === 'https:');
+    if (step.kind === 'ok') saveSession(localStorage, step.base, { login, token });
+    writeLocal('void.nick', login);
+    game.setNick(login);
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+/** AC-1.1: видимость кнопки Discord — по флагу /auth/status (fail-closed: любой сбой
+ *  пробы прячет кнопку, а не ведёт игрока на несуществующий flow). */
+async function probeDiscordButton(base: string): Promise<void> {
+  const el = $('cdiscord');
+  if (!el) return;
+  try {
+    const res = await fetch(authStatusUrl(base));
+    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
+    el.style.display = body?.discord === true ? '' : 'none';
+  } catch {
+    el.style.display = 'none';
+  }
+}
+
 export function startAuthProbe(base: string): void {
   authProbe = (async () => {
     if (!base) return;
     await probeAuthMode(base);
+    // AC-1.1: кнопка Discord видна, только когда сервер реально сконфигурировал OAuth.
+    detach('discord: проба доступности', probeDiscordButton(base));
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
@@ -384,6 +440,9 @@ export function startAuthProbe(base: string): void {
  *  из `main.ts` один раз, до загрузочного блока. */
 export function initSignInPages(host: SignInPagesHost): void {
   game = host;
+  // AC-1.1: возврат из Discord OAuth — сессия сохраняется ДО загрузочной ветки:
+  // обычный remember-me (resumeSession по сохранённому позывному) сам откроет хаб.
+  consumeOAuthRedirect();
   welcomeStageEl = $('cwelcome');
   registerStageEl = $('cregister');
   recoverStageEl = $('crecover');
@@ -516,6 +575,7 @@ export function initSignInPages(host: SignInPagesHost): void {
   });
   $('cgoogle').addEventListener('click', () => game.openHub(t('auth.google.soon')));
   $('capple').addEventListener('click', () => game.openHub(t('auth.apple.soon')));
+  $('cdiscord').addEventListener('click', () => detach('discord: вход', startDiscordSignIn()));
 
   $('crgo').addEventListener('click', () => detach('регистрация: отправка', submitRegister()));
   crNickInput.addEventListener('keydown', (e) => {

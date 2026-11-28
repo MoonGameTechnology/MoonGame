@@ -197,6 +197,9 @@ export interface UserRecord {
    *  accounts created before recovery shipped, and on any registration that skipped it —
    *  such an account simply has no self-service password reset. */
   email?: string;
+  /** Discord user id (OAuth2 `identify` subject, AC-1.1). Unique when present; absent
+   *  on password-only accounts. Login comes from the Discord username at creation. */
+  discordId?: string;
 }
 
 /** Accounts for login+password auth. Lookup is case-insensitive on `login` (and on
@@ -213,8 +216,12 @@ export interface UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
+    external?: { discordId?: string },
   ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }>;
   findUser(login: string): Promise<UserRecord | null>;
+  /** Look up by Discord OAuth subject (AC-1.1). Null when no account carries it — the
+   *  callback treats null as "create the account". */
+  findByDiscordId(discordId: string): Promise<UserRecord | null>;
   /** Look up by recovery email (case-insensitive). Null when no account carries it — the
    *  recover route treats null and found identically (anti-enumeration). */
   findUserByEmail(email: string): Promise<UserRecord | null>;

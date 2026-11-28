@@ -5659,6 +5659,9 @@ export const ko: Record<string, string> = {
 
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Apple로 로그인',
+  'welcome.discord': 'Discord로 로그인',
+  'auth.discord.soon': '지금은 Discord 로그인을 사용할 수 없어요',
+  'auth.discord.failed': 'Discord 로그인에 실패했어요. 다시 시도하세요.',
   'welcome.back': '‹ 뒤로',
   'welcome.browse.tab.active': '내 매치',
   'welcome.browse.tab.archived': '아카이브',

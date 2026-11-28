@@ -253,10 +253,19 @@ export class PostgresUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
+    external?: { discordId?: string },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
-    return createIdentity(this.pool, login, passHash, email, receipt);
+    return createIdentity(this.pool, login, passHash, email, receipt, external);
+  }
+
+  async findByDiscordId(discordId: string): Promise<UserRecord | null> {
+    const r = await this.pool.query<UserRow>(
+      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance, discord_id FROM users WHERE discord_id = $1 AND deletion_requested_at IS NULL`,
+      [discordId],
+    );
+    return rowToUser(r.rows[0]);
   }
 
   // Each lookup is a FULLY-LITERAL query (no string interpolation into SQL — the WHERE
@@ -328,6 +337,7 @@ interface UserRow {
   email: string | null;
   registration_reward: boolean;
   terms_acceptance: UserRecord['termsAcceptance'] | null;
+  discord_id?: string | null;
 }
 
 function rowToUser(row: UserRow | undefined): UserRecord | null {
@@ -340,5 +350,6 @@ function rowToUser(row: UserRow | undefined): UserRecord | null {
     registrationReward: row.registration_reward,
     ...(row.terms_acceptance && { termsAcceptance: row.terms_acceptance }),
     ...(row.email ? { email: row.email } : {}),
+    ...(row.discord_id ? { discordId: row.discord_id } : {}),
   };
 }

@@ -5817,6 +5817,9 @@ export const en: Record<string, string> = {
 
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Sign in with Apple',
+  'welcome.discord': 'Sign in with Discord',
+  'auth.discord.soon': 'Discord sign-in is unavailable right now',
+  'auth.discord.failed': 'Discord sign-in failed. Try again.',
   'welcome.back': '‹ back',
   'welcome.browse.tab.active': 'My matches',
   'welcome.browse.tab.archived': 'Archive',

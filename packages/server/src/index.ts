@@ -106,6 +106,9 @@ export {
   type RecoveryMail,
   type RecoveryMailer,
 } from './authApi';
+// AC-1.1 — Discord OAuth2 (identify): регистрация/вход, сессия фрагментом клиенту.
+export { registerDiscordOAuth, discordOAuthFromEnv, discordLoginCandidate } from './discordOAuth';
+export type { DiscordOAuthDeps } from './discordOAuth';
 // EC-3 · MetaMarket — аукцион мета-предметов. Экспортируется, чтобы прото-хост монтировал
 // ТОТ ЖЕ слой, что прод (одна реализация торговли, а не две — как у friends/corp).
 export {
