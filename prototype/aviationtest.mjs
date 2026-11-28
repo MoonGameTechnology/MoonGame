@@ -54,6 +54,17 @@ window.__aviaTest = {
     centerOn(home.position, Math.max(cam.scale, 2.2));
     return { home: home.id, a: 'sq:' + ME + ':a', b: 'sq:' + ME + ':b', c: 'sq:' + ME + ':c' };
   },
+  loadShuttles: (id, flight) => {
+    s = structuredClone(s);
+    const sq = flight ? s.strikes.find(st => st.id === id)
+      : Object.values(s.fleets).flatMap(f => f.hangar ?? []).find(q => q.id === id);
+    sq.units = [{ unit: 'landing_shuttle', count: 3 }];
+    sq.cargo = [{ unit: 'drop_infantry', count: 1 }, { unit: 'airborne_ifv', count: 1 }];
+    if (flight) pickStrike(id);
+    else pickSquadron(id);
+    invalidatePanel();
+    renderPanel();
+  },
   clear: () => {
     clearSelection();
     invalidatePanel();
@@ -93,6 +104,8 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     const press = (locator) => (phone ? locator.tap() : locator.click());
+    const intro = page.locator('#intro.show .in-ok');
+    await page.addLocatorHandler(intro, () => press(intro));
     const frame = () =>
       page.evaluate(
         () =>
@@ -202,6 +215,20 @@ try {
         { squadron: null, strike: flight },
         'строка вылета выделяет его',
       );
+      for (const [id, flying] of [[flight, true], [ids.c, false]]) {
+        await page.evaluate(([q, airborne]) => window.__aviaTest.loadShuttles(q, airborne), [id, flying]);
+        await frame();
+        const tile = page.locator('#side .sq-tile').first();
+        if (phone && !(await tile.isVisible())) await press(page.locator('#mobile-sheet .mobile-info'));
+        await tile.waitFor({ state: 'visible' });
+        assert.equal(await tile.locator('[data-codex="u:landing_shuttle"] svg').count(), 1);
+        assert.equal(await tile.locator('.sq-count').innerText(), '×3');
+        for (const unit of ['airborne_ifv', 'drop_infantry'])
+          assert.match(await tile.locator('[data-cargo-unit="' + unit + '"]').innerText(), /×1/);
+        assert.match(await tile.locator('.sq-empty').innerText(), /×1/);
+        assert.ok(await tile.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await shot(flying ? '5-gruz-v-polyote' : '6-gruz-v-tryume');
+      }
     });
     console.log(`Aviation list ${tag} passed.`);
     await context.close();
