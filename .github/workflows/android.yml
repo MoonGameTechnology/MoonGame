@@ -12,8 +12,9 @@ name: Android APK (prototype)
 # resolves tag/asset from the baked __PLAYER_BUILD__ define).
 # Runs on GitHub's ubuntu runner, which has the Android SDK preinstalled. On main it
 # also publishes each APK to its rolling prerelease for a stable download link.
-# The build job hands the protected main publication job the UNSIGNED release APK as a
-# same-run artifact; branch builds compile only and never see a key.
+# Branch builds compile the unsigned release only. On main the protected publication job
+# rebuilds the same unsigned release itself (no artifact storage — the quota was hit on
+# 2026-11-28) and signs it; branch builds never see a key.
 #
 # Signing. The build job produces an UNSIGNED, non-debuggable release APK and never sees
 # a key. Only the protected main publication job signs it, with the private release
@@ -66,7 +67,6 @@ jobs:
             app_id: com.voiddominion.prototype
             release_tag: alpha
             asset: void-dominion-alpha.apk
-            artifact: void-dominion-debug-apk
             release_title: Void Dominion — Alpha (rolling, dev client)
           - profile: player
             html: void-dominion-player.html
@@ -74,7 +74,6 @@ jobs:
             app_id: com.voiddominion.player
             release_tag: player
             asset: void-dominion-player.apk
-            artifact: void-dominion-player-apk
             release_title: Void Dominion — Player (rolling)
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
@@ -205,13 +204,6 @@ jobs:
             exit 1
           fi
 
-      - name: Upload APK candidate
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.artifact }}
-          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-
   publish-apk:
     name: Publish signed site APK (${{ matrix.profile }})
     if: github.ref == 'refs/heads/main'
@@ -232,7 +224,6 @@ jobs:
             app_id: com.voiddominion.prototype
             release_tag: alpha
             asset: void-dominion-alpha.apk
-            artifact: void-dominion-debug-apk
             release_title: Void Dominion — Alpha (rolling, dev client)
           - profile: player
             html: void-dominion-player.html
@@ -240,7 +231,6 @@ jobs:
             app_id: com.voiddominion.player
             release_tag: player
             asset: void-dominion-player.apk
-            artifact: void-dominion-player-apk
             release_title: Void Dominion — Player (rolling)
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
@@ -288,11 +278,57 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Download the APK built by this main workflow run
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ matrix.artifact }}
-          path: unsigned
+      # Квота Actions artifact storage исчерпана (2026-11-28): publish НЕ получает APK
+      # через артефакты, а собирает unsigned release сам — как и до появления артефактной
+      # передачи. Подпись по-прежнему только здесь, ключом из android-release.
+      - name: Build the prototype (self-contained HTML, both profiles)
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run prototype
+
+      - name: Stage web assets + install Capacitor
+        working-directory: mobile
+        run: |
+          mkdir -p www
+          cp "../prototype/dist/${HTML}" www/index.html
+          cp ../prototype/dist/sim-worker-*.js www/
+          node inject-build.mjs www/index.html "$VOID_VC" "$VOID_SHA" "$VOID_SERVER"
+          node -e "
+            const fs = require('node:fs');
+            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+            cfg.appId = process.env.APP_ID;
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2) + '\\n');
+            console.log('profile', process.env.PROFILE, '→ appId', cfg.appId);
+          "
+          npm ci
+
+      - name: Generate the Android project
+        working-directory: mobile
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Brand the app (icon + splash) and enable rotation
+        working-directory: mobile
+        run: |
+          npx capacitor-assets generate --android
+          node patch-android.mjs
+          node patch-updater.mjs
+          node patch-vk-rewarded.mjs
+          node patch-chat-translation.mjs
+
+      - name: Assemble release APK (unsigned)
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Assert the APK is a non-debuggable release build
+        run: |
+          APK=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          if "$ANDROID_HOME/build-tools/$BT/aapt" dump badging "$APK" | grep -q '^application-debuggable'; then
+            echo "::error::The release APK is debuggable. Refusing to ship."
+            exit 1
+          fi
 
       # The ONE invariant one-tap updates depend on: every build is signed by the SAME
       # release certificate, the one pinned as `signerSha256` in mobile/distribution.json.
@@ -317,7 +353,7 @@ jobs:
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           APKSIGNER="$ANDROID_HOME/build-tools/$BT/apksigner"
           mkdir -p release
-          "$ANDROID_HOME/build-tools/$BT/zipalign" -P 16 -f 4 unsigned/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/$BT/zipalign" -P 16 -f 4 mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           "$APKSIGNER" sign --ks "$KEYSTORE_FILE" --ks-key-alias void-release \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
             --out release/app-release.apk "$RUNNER_TEMP/aligned.apk"
@@ -375,17 +411,6 @@ jobs:
             sign-blob --yes "$APK" \
             --output-signature "$APK.sig" \
             --output-certificate "$APK.cert"
-
-      - name: Upload signed release files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.artifact }}-release
-          path: |
-            release/app-release.apk
-            release/app-release.apk.sig
-            release/app-release.apk.cert
-            version.json
-          if-no-files-found: error
 
       # A stable, shareable download link per lane: keep one rolling prerelease per tag
       # ("alpha" = dev client, "player" = player client) whose asset URL never changes,
