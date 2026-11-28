@@ -24,6 +24,7 @@ import { hashPassword, verifyPassword, passwordWork, type ScryptParams } from '.
 // SE-1.x — the login+password HTTP API: registration, login, uniform failures,
 // rate limiting, and the session gate on the match API.
 
+const oldApkTerms = '22025c1259698346f208efd4baee16f163e7afca88d0b9b70879572f55ca6889';
 const FAST: ScryptParams = { N: 2 ** 12, r: 8, p: 1 };
 const KEY = hmacSecret('test-secret');
 const SIGN = { key: KEY, algorithm: 'HS256', issuer: 'test', audience: 'session' };
@@ -71,7 +72,7 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
       const users = new MemoryUserStore();
       const server = authApp({ users, now: () => 123_000 });
       const creds = { login: 'TestPilot', password: 'orbit-secret-pass', email: 'pilot@example.test' };
-      for (const extra of [{}, { acceptedTerms: null }, { acceptedTerms: 'stale' }]) {
+      for (const extra of [{}, { acceptedTerms: null }, { acceptedTerms: 'stale' }, { acceptedTerms: oldApkTerms }]) {
         const res = await post(server, '/auth/register', { ...creds, ...extra });
         expect(res.json()).toEqual({ error: 'E_TERMS_VERSION' });
         expect(await users.findUser(creds.login)).toBeNull();
@@ -83,6 +84,21 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
       const account = await users.findUser(creds.login);
       expect(account?.email).toBeUndefined();
       expect(account?.termsAcceptance).toEqual({ revision: edition.revision, sha256: edition.sha256, acceptedAt: new Date(123_000).toISOString() });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('records the edition actually shown in an installed playtest APK', async () => {
+    vi.stubEnv('PUBLIC_RELEASE', '0');
+    try {
+      const users = new MemoryUserStore();
+      const server = authApp({ users, now: () => 123_000 });
+      const response = await post(server, '/auth/register', {
+        login: 'ReturningPilot', password: 'orbit-secret-pass', acceptedTerms: oldApkTerms,
+      });
+      expect(response.statusCode).toBe(201);
+      expect((await users.findUser('ReturningPilot'))?.termsAcceptance).toEqual({
+        revision: '1.0', sha256: oldApkTerms, acceptedAt: new Date(123_000).toISOString(),
+      });
     } finally { vi.unstubAllEnvs(); }
   });
 

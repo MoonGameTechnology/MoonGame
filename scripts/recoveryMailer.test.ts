@@ -17,8 +17,8 @@ it('keeps recipient locales and literal reset links independent across overlappi
       to: `player${index}@example.test`, template: 'password-reset', locale, params: { link },
     }));
     expect(sent.map((message) => message.subject)).toEqual([
-      'Void Dominion — password reset', 'Void Dominion — сброс пароля',
-      'Void Dominion — сброс пароля', 'Void Dominion — сброс пароля',
+      'Averion — password reset', 'Averion — сброс пароля',
+      'Averion — сброс пароля', 'Averion — сброс пароля',
     ]);
     expect(sent[0]!.text).toContain('valid for 15 minutes');
     expect(sent[1]!.text).toContain('15 минут');

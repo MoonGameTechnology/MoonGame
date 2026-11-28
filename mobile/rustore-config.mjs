@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+export const rustoreAppName = 'Averion:Galactic War';
+
 export function validateRelease(config, now = Date.now()) {
   const fail = () => { throw Error('E_RUSTORE_RELEASE_CONFIG'); };
   if (config?.commerceMode !== 'disabled') fail();

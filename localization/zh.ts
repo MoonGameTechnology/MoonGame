@@ -307,7 +307,7 @@ export const zh: Record<string, string> = {
   'data.integrated-industry': '一体化工业',
   'tech.node.deep-range-network.desc': '雷达范围 +12%。',
   'data.deep-range-network': '远程探测网络',
-  'auth.recovery-mail.subject': 'Void Dominion — 重置密码',
+  'auth.recovery-mail.subject': 'Averion — 重置密码',
   'auth.recovery-mail.text': '密码重置链接（15 分钟内有效）：\n{link}\n\n如果不是你请求重置，请忽略这封邮件。',
   'setup.network.create': '创建联机对局',
   'setup.network.creating': '创建中…',
@@ -5709,7 +5709,7 @@ export const zh: Record<string, string> = {
   'welcome.community-rules': '社区规则',
   'welcome.terms-required': '注册账号前请先接受用户协议。',
   'welcome.terms-outdated': '用户协议版本已更新。注册前请先更新游戏。',
-  'welcome.title': 'VOID DOMINION',
+  'welcome.title': 'AVERION',
   'welcome.testmode': '🧪 测试 · 开发者模式',
   'welcome.update-check': '检查更新',
 

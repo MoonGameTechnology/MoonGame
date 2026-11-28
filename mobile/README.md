@@ -36,8 +36,8 @@ store-ready APK exists or change the existing dev/player release lanes below.
 builds the actual release profile with an ephemeral signing key and explicitly
 synthetic configuration. Requires locked dependencies, JDK 21, Android SDK/build-tools,
 `openssl` and `unzip`. It restores `capacitor.config.json` and deletes test keys/APK;
-only `dist/rustore-smoke.json` is retained. The PR/merge-group workflow runs this
-without release credentials. This verifies packaging, not device installation or
+only `dist/rustore-smoke.json` is retained locally. The scheduled and manual
+workflow records this JSON in the run summary and log using synthetic credentials. This verifies packaging, not device installation or
 approval to publish. See [the drill report](../docs/reviews/rustore-release-drill-2026-10-18.md).
 
 ## Install on a phone (easiest)

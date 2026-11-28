@@ -174,7 +174,7 @@ const page = (js, entry = 'void-dominion', external = false) => `<!doctype html>
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Void Dominion — Sector Command'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
+<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion:Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
@@ -352,7 +352,7 @@ ${startupScreens}
       <div id="cwelcome">
         <div class="ccrest">
           <div class="ring"><span class="dia"></span></div>
-          <div class="wm">VOID DOMINION</div>
+          <div class="wm" data-i18n="welcome.title"></div>
           <div class="wtag" data-i18n="welcome.tagline"></div>
         </div>
         <p class="csub" data-i18n="welcome.sub"></p>
@@ -365,7 +365,7 @@ ${startupScreens}
             <button id="capple" class="csoc" type="button" data-i18n-title="welcome.apple" data-i18n-aria="welcome.apple"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.4 12.9c0-2.3 1.9-3.4 2-3.4-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.1-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.8-1.2 1.2-2.4 1.2-2.4s-2.3-.9-2.3-3zM14.3 6.3c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.3-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.1z"/></svg></button>
           </div>
         </div>
-        ${external ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
+        ${external || entry === 'rustore' ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
         <!-- No single-player entry here: the welcome card is the pre-auth screen, and
              an unauthenticated visitor must not be able to start matches from it. The
              skirmish setup lives behind the login, in the hub. -->
@@ -632,7 +632,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div class="hub-who">
       <div class="hub-profile-title">
       <div class="hub-name" id="hub-name">Командир</div>
-    ${external ? '' : `<div class="hub-apk" id="hub-android">
+    ${external || entry === 'rustore' ? '' : `<div class="hub-apk" id="hub-android">
       <a id="hub-android-download" class="hub-apk-btn" href="${androidDownloadUrl}" data-i18n-aria="hub.android.download">
         <svg class="hub-apk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
         <span class="hub-apk-lbl" data-i18n="hub.android.download"></span>
@@ -814,7 +814,7 @@ const adminPage = (js) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>Void Dominion — Admin</title><style>${adminCss}</style></head>
+<title>Averion — Admin</title><style>${adminCss}</style></head>
 <body>
 <h1 data-i18n="admin.title"></h1>
 <p class="sub" data-i18n="admin.subtitle"></p>
@@ -884,7 +884,7 @@ const playerHtml = stripCampaign(stripDevMarkup(page(gameJs)));
 writeFileSync('prototype/dist/void-dominion.html', devHtml);
 writeFileSync('prototype/dist/void-dominion-player.html', playerHtml);
 // Separate store artifact: never repurpose the ordinary site/player build (same game bundle).
-const rustoreHtml = stripCampaign(stripDevMarkup(page(gameJs)));
+const rustoreHtml = stripCampaign(stripDevMarkup(page(gameJs, 'rustore')));
 writeFileSync('prototype/dist/void-dominion-rustore.html', rustoreHtml);
 // Файл потока — рядом с однофайловыми страницами: его забирают GitHub Pages и APK (сайт
 // Cloudflare берёт свою копию из `served/assets`). Поток прошлой сборки удаляется: страница его уже не позовёт.

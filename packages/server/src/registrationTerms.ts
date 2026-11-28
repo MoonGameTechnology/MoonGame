@@ -1,14 +1,22 @@
 import edition from '../../protocol/src/registrationTerms.json';
 import type { UserRecord, UserStore } from './store/types';
 
+// Installed playtest APKs display and submit the last edition under the former name.
+const previousPlaytestEdition = {
+  revision: '1.0',
+  sha256: '22025c1259698346f208efd4baee16f163e7afca88d0b9b70879572f55ca6889',
+};
+
 export function publicRegistrationTerms(): { registrationTerms?: string } {
   return process.env.PUBLIC_RELEASE === '1' ? { registrationTerms: edition.sha256 } : {};
 }
 
 export function registrationReceipt(value: unknown, now: number): UserRecord['termsAcceptance'] | false {
-  if (value === undefined && !publicRegistrationTerms().registrationTerms) return undefined;
-  if (value !== edition.sha256) return false;
-  return { revision: edition.revision, sha256: edition.sha256, acceptedAt: new Date(now).toISOString() };
+  const playtest = !publicRegistrationTerms().registrationTerms;
+  if (value === undefined && playtest) return undefined;
+  const accepted = playtest && value === previousPlaytestEdition.sha256 ? previousPlaytestEdition : edition;
+  if (value !== accepted.sha256) return false;
+  return { ...accepted, acceptedAt: new Date(now).toISOString() };
 }
 
 export async function createRegisteredUser(users: UserStore, login: string, passHash: string,

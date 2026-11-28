@@ -37,10 +37,14 @@ jobs:
         run: |
           pnpm run smoke:browser:install
           node prototype/rustoreprofiletest.mjs
-      - name: Upload verification only (no APK or keys)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rustore-synthetic-verification
-          path: mobile/dist/rustore-smoke.json
-          if-no-files-found: error
-          retention-days: 14
+      - name: Record APK verification in the run summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=mobile/dist/rustore-smoke.json
+          jq -e '.syntheticOnly == true and .releaseApproval == false' "$report" > /dev/null
+          {
+            printf '### RuStore synthetic APK verification\n\n```json\n'
+            jq . "$report"
+            printf '```\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

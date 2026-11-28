@@ -21,7 +21,7 @@ describe('рантайм без подключённых текстов', () => 
     const core = await freshCore();
     const { bakedLocale } = await import('./bundles');
     core.registerMessages(core.LOCALE, bakedLocale(core.LOCALE));
-    expect(core.t('welcome.title')).toBe('VOID DOMINION');
+    expect(core.t('welcome.title')).toBe('AVERION');
   });
 
   it('игрок с одной локалью видит текст источника — фолбэк в неё запечён', async () => {

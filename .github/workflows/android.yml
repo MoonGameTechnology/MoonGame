@@ -67,14 +67,14 @@ jobs:
             app_id: com.voiddominion.prototype
             release_tag: alpha
             asset: void-dominion-alpha.apk
-            release_title: Void Dominion — Alpha (rolling, dev client)
+            release_title: Averion — Alpha (rolling, dev client)
           - profile: player
             html: void-dominion-player.html
             vn_prefix: player
             app_id: com.voiddominion.player
             release_tag: player
             asset: void-dominion-player.apk
-            release_title: Void Dominion — Player (rolling)
+            release_title: Averion — Player (rolling)
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:
@@ -224,14 +224,14 @@ jobs:
             app_id: com.voiddominion.prototype
             release_tag: alpha
             asset: void-dominion-alpha.apk
-            release_title: Void Dominion — Alpha (rolling, dev client)
+            release_title: Averion — Alpha (rolling, dev client)
           - profile: player
             html: void-dominion-player.html
             vn_prefix: player
             app_id: com.voiddominion.player
             release_tag: player
             asset: void-dominion-player.apk
-            release_title: Void Dominion — Player (rolling)
+            release_title: Averion — Player (rolling)
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:

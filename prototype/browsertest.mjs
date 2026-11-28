@@ -163,8 +163,8 @@ try {
   const snapshot = textOf(await send('tools/call', { name: 'browser_snapshot', arguments: {} }));
 
   // 1. The bundle must actually be the game, not an error page.
-  if (!/Void Dominion/i.test(nav + snapshot)) {
-    failure = 'страница загрузилась, но это не игра (нет заголовка Void Dominion)';
+  if (!/Averion/i.test(nav + snapshot)) {
+    failure = 'страница загрузилась, но это не игра (нет заголовка Averion)';
   }
   // 2. The welcome card must render its localized controls — catches a boot chain
   //    that dies silently and leaves an empty shell (and missing i18n).
