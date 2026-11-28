@@ -1,4 +1,5 @@
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
+import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
@@ -1630,19 +1631,20 @@ const server = createMultiplayerServer({
     registerAvaFeed(app, { service: avaService });
     // The client self-configures: accounts mode shows the password field + goes
     // через register/login+join-token; nick mode keeps the old handshake.
-    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1' }));
+    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0]) }));
     if (AUTH) {
+      const onRegistered = async (accountId: string) => {
+        try { await registrationRewards.ensure(accountId); }
+        catch { process.stderr.write(`registration reward deferred for ${accountId}\n`); }
+        await grantStarterArsenal(arsenalStore, accountId, starterArsenal, Date.now());
+      };
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
       // session JWT the join route below authenticates.
       registerAuthApi(app, {
         securityAudit,
         users: userStore,
-        onRegistered: async (accountId) => {
-          try { await registrationRewards.ensure(accountId); }
-          catch { process.stderr.write(`registration reward deferred for ${accountId}\n`); }
-          await grantStarterArsenal(arsenalStore, accountId, starterArsenal, Date.now());
-        },
+        onRegistered,
         sendRecoveryMail: recoveryMailer(mailerFromEnv()),
         signSession: authCfg.signSession!,
         verifySession: authCfg.verifySession!,
@@ -1666,6 +1668,7 @@ const server = createMultiplayerServer({
             }
           : {}),
       });
+      mountDiscordOAuth(app, { users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».

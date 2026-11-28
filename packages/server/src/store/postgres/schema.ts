@@ -93,6 +93,8 @@ const SCHEMA_SQL = `
     ALTER TABLE users ADD COLUMN IF NOT EXISTS session_nonce text NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS login_skeletons text[];
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_id text;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_discord_idx ON users(discord_id) WHERE discord_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS users_login_skeletons_idx ON users USING gin(login_skeletons);
     CREATE TABLE IF NOT EXISTS player_activity_channels (
       account_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,

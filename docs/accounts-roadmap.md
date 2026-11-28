@@ -116,6 +116,19 @@ Postgres, контракты в `store.test.ts`).
 **Подзадачи:** OIDC-flow (Google/Apple); валидация id-token (issuer/aud/exp, пиннинг алгоритма); создание/линковка аккаунта по subject; CSRF/state в flow.
 **Готово, когда:** пользователь входит через провайдера; аккаунт создаётся/линкуется безопасно.
 
+**Первый провайдер — Discord (реализовано, 2026-11-28).** OAuth2 `identify`:
+`packages/server/src/discordOAuth.ts` — `GET /auth/discord` (302 на discord.com с
+HMAC-подписанным state, TTL 10 минут) и `GET /auth/discord/callback` (обмен code →
+`@me` → аккаунт по `discord_id` → сессия). Сессия возвращается ФРАГМЕНТОМ
+(`#session=…&login=…`), не query — токен не оседает в access-логах прокси. Аккаунт
+создаётся с логином из Discord-ника (LOGIN_RE + суффикс при занятости), случайным
+неизвестным паролем и общим грантом новичка (ARS-2); принятие условий — как у
+`/auth/register`. Миграция `users.discord_id` (unique, nullable). Клиенты: кнопка
+Discord на welcome-экране прототипа и PWA; видна/активна, когда `/auth/status`
+отвечает `discord: true`. Включается env: `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` /
+`DISCORD_REDIRECT_URI` (+ необязательный `DISCORD_CLIENT_ORIGIN`, по умолчанию первый
+`ALLOWED_ORIGINS`). Google/Apple остаются впереди — кирпич не закрыт.
+
 ### AC-1.2 · Email magic-link (без пароля) `[srv][sec]` ⏳ — M
 **Цель:** запасной вход без пароля.
 **Подзадачи:** одноразовая ссылка с TTL/nonce; транзакционная почта (см. operations); анти-перебор/rate-limit.

@@ -175,6 +175,7 @@ export class MemoryUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
+    external?: { discordId?: string },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
@@ -185,9 +186,16 @@ export class MemoryUserStore implements UserStore {
     const mail = email?.toLowerCase();
     if (mail && this.byEmail(mail)) return Promise.resolve({ ok: false, code: 'E_EMAIL_TAKEN' });
     const userId = randomUUID();
-    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}) });
+    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}), ...(external?.discordId ? { discordId: external.discordId } : {}) });
     for (const skeleton of skeletons) this.skeletons.add(skeleton);
     return Promise.resolve({ ok: true, userId });
+  }
+
+  findByDiscordId(discordId: string): Promise<UserRecord | null> {
+    for (const rec of this.byLogin.values()) {
+      if (rec.discordId === discordId && !rec.deletionRequestedAt) return Promise.resolve(rec);
+    }
+    return Promise.resolve(null);
   }
 
   findUser(login: string): Promise<UserRecord | null> {
