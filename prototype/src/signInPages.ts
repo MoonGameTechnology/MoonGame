@@ -480,8 +480,8 @@ export function initSignInPages(host: SignInPagesHost): void {
   // AC-1.1: возврат из Discord OAuth — сессия сохраняется ДО загрузочной ветки:
   // обычный remember-me (resumeSession по сохранённому позывному) сам откроет хаб.
   consumeOAuthRedirect();
-  window.addEventListener('void-discord-return', () => { void finishNativeDiscord(); });
-  void finishNativeDiscord();
+  window.addEventListener('void-discord-return', () => { detach('discord: возврат в приложение', finishNativeDiscord()); });
+  detach('discord: возврат в приложение', finishNativeDiscord());
   welcomeStageEl = $('cwelcome');
   registerStageEl = $('cregister');
   recoverStageEl = $('crecover');
