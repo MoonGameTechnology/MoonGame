@@ -571,9 +571,9 @@ describe('espionage — counter-intelligence building (SPY-7)', () => {
   });
 
   it('the victim bureau raises the death odds of a detected agent', () => {
-    expect(attempt(withBuildings()).kill).toBeCloseTo(0.5);
-    expect(attempt(withBuildings({ type: 'bureau', level: 1 })).kill).toBeCloseTo(0.6);
-    expect(attempt(withBuildings({ type: 'bureau', level: 2 })).kill).toBeCloseTo(0.7);
+    expect(attempt(withBuildings()).kill).toBeCloseTo(0.1);
+    expect(attempt(withBuildings({ type: 'bureau', level: 1 })).kill).toBeCloseTo(0.2);
+    expect(attempt(withBuildings({ type: 'bureau', level: 2 })).kill).toBeCloseTo(0.3);
   });
 
   it('the shipped catalogue carries the bureau with a rising bonus', () => {

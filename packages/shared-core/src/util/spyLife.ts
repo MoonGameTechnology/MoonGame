@@ -67,6 +67,18 @@ export function newHomeSpy(state: GameState, owner: PlayerId, roster: Spy[], fal
   };
 }
 
+/** Staff a player's first standing bureau once, including a bureau supplied by a scenario. */
+export function staffFirstBureau(state: GameState, owner: string, planetId: string): Spy | undefined {
+  const player = state.players[owner];
+  if (state.match.startingSpies !== 0 || player?.status !== 'active' || player.npc ||
+      state.planets[planetId]?.owner !== owner) return;
+  const list = ((state.spies ??= {})[owner] ??= []);
+  if (list.some(ownSlot)) return;
+  const spy = newHomeSpy(state, owner, list, planetId);
+  list.push(spy);
+  return spy;
+}
+
 /** `playerId`'s registry, created on first use from the starting network and grown to the
  *  network's current size (a new spy starts at home). A shrunk network keeps its spies. */
 export function rosterOf(h: HandlerContext, playerId: PlayerId): Spy[] {

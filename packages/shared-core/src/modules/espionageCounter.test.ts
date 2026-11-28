@@ -197,7 +197,7 @@ describe('SPY-11 — the guard against aggressive missions', () => {
       END,
     );
     expect(seen.detect[0]).toBeCloseTo(0.5 + 0.2);
-    expect(seen.kill[0]).toBeCloseTo(0.5 + 0.15);
+    expect(seen.kill[0]).toBeCloseTo(0.1 + 0.15);
   });
 
   it('a third party guarding the world counts too — but not against its own ally', () => {

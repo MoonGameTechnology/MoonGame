@@ -272,6 +272,7 @@ try {
       deviceScaleFactor: shots ? 2 : 1,
       locale: 'ru-RU',
     });
+    await context.addInitScript(() => window.localStorage.setItem('vd.locale', 'ru'));
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     const tapAt = (p) => (phone ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));

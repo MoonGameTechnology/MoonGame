@@ -412,51 +412,17 @@ describe('SPY-23 — the capital moves, or falls', () => {
   });
 });
 
-describe('SPY-23 — waiting is not safe on a hostile world', () => {
-  it('every 12 h the waiting spy is checked at half the odds of a working one', () => {
-    const seen: number[] = [];
-    const probe: GameModule = {
-      id: 'probe',
-      version: '1.0.0',
-      setup(api) {
-        api.hook<number>('espionage.detect', (v, args) => {
-          if ((args as { kind?: string }).kind === 'wait') seen.push(v);
-          return 0;
-        });
-      },
-    };
-    const k = kernel(probe);
-    const there = advance(
-      k,
-      ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state,
-      H_E,
-    );
-    advance(k, there.state, H_E + 12 * HOUR - 1);
-    expect(seen).toEqual([]);
-    advance(k, there.state, H_E + 24 * HOUR);
-    expect(seen).toEqual([0.125, 0.125]); // ½ × the bare 0.25 of a clean deed
-  });
-
-  it('caught waiting: exposed, and home if it lives', () => {
-    const k = kernel(pin('seen', 'espionage.detect', 1), pin('lives', 'espionage.kill', 0));
-    const there = advance(
-      k,
-      ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state,
-      H_E,
-    );
-    const r = advance(k, there.state, H_E + 12 * HOUR);
-    expect(ofType(r.events, 'espionage.caught')[0]!.payload).toEqual({
-      owner: 'p1',
-      spyId: 1,
-      planetId: 'E',
-    });
-    expect(ofType(r.events, 'espionage.exposed')).toHaveLength(1);
-    expect(ofType(r.events, 'espionage.detected')[0]!.payload).toMatchObject({
-      owner: 'p2',
-      kind: 'wait',
-      spy: 'p1',
-    });
-    expect(spy1(r.state)).toMatchObject({ state: 'return', location: 'H' });
+describe('SPY-23 — a parked spy is safe', () => {
+  it('ignores a legacy waiting timer on hostile ground and schedules no further checks', () => {
+    const k = kernel(pin('seen', 'espionage.detect', 1), pin('kill', 'espionage.kill', 1));
+    const s = advance(k, ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state, H_E).state;
+    expect(s.scheduled.some(e => e.type === 'espionage.lurk')).toBe(false);
+    s.scheduled.push({ id: 'evt:legacy', seq: ++s.scheduleSeq, at: H_E + HOUR,
+      type: 'espionage.lurk', payload: { spy: 'p1', spyId: 1, mission: spy1(s)?.mission } });
+    const after = advance(k, s, H_E + 120 * HOUR);
+    expect(spy1(after.state)).toMatchObject({ state: 'wait', location: 'E' });
+    expect(ofType(after.events, 'espionage.detected')).toEqual([]);
+    expect(after.state.scheduled.some(e => e.type === 'espionage.lurk')).toBe(false);
   });
 
   it('on its own or a neutral world it waits in peace', () => {

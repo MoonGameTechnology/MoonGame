@@ -664,9 +664,8 @@ export interface WorldModel {
    *  drawing a remembered world as a live one lies about a garrison the player never
    *  saw (`panelSelect.ts`, rule 3). */
   remembered: boolean;
-  /** What the panel may offer about the capital / the Steward's hold point —
-   *  decided by `decisions/worldOrders.ts`, shared with the prototype. */
   capital: CapitalOffer;
+  buildCapitol?: boolean;
   hold: HoldOffer;
 }
 
@@ -706,6 +705,7 @@ export function createWorldModel(
     // `stewardUnlocked`), а не переписываются: обе зависят от игровых ДАННЫХ и молча
     // разъехались бы на первом новом типе мира или новой технологии.
     capital: worldCapitalOffer(state, viewerId, planet, data),
+    ...(data?.buildings?.capitol ? { buildCapitol: true } : {}),
     // Крепость на развилке — не мир: точкой удержания её ядро не принимает (`steward` 1.1.0),
     // но старую точку на ней снять можно.
     hold: holdOffer(
