@@ -8,6 +8,9 @@ import { ru } from './ru';
 import { de } from './de';
 import { pl } from './pl';
 import { es } from './es';
+import { ko } from './ko';
+import { ja } from './ja';
+import { zh } from './zh';
 
 // Гейт для неполных переводов (de/pl/es). ru/en держит prototype/src/i18n.test.ts
 // строже: там наборы ключей обязаны совпадать. Здесь недостающий ключ — норма
@@ -21,6 +24,9 @@ const PARTIAL: readonly [LocaleId, Messages][] = [
   ['de', de],
   ['pl', pl],
   ['es', es],
+  ['ko', ko],
+  ['ja', ja],
+  ['zh', zh],
 ];
 
 /** Имена подстановок строки: `{n}` и `{n|форма|…}` дают `n`. */

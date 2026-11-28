@@ -18,5 +18,17 @@
   "es": {
     "startup.server.unavailable": "Servidor no disponible",
     "startup.server.retrying": "El juego se abrirá automáticamente cuando se restablezca la conexión."
+  },
+  "ko": {
+    "startup.server.unavailable": "서버에 접속할 수 없어요",
+    "startup.server.retrying": "연결이 복구되면 게임이 자동으로 열려요."
+  },
+  "ja": {
+    "startup.server.unavailable": "サーバーに接続できません",
+    "startup.server.retrying": "接続が回復すると、自動的にゲームが開きます。"
+  },
+  "zh": {
+    "startup.server.unavailable": "服务器不可用",
+    "startup.server.retrying": "连接恢复后游戏将自动打开。"
   }
 }

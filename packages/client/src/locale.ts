@@ -23,6 +23,9 @@ export const LOCALE_CHUNKS: Record<LocaleId, () => Promise<{ default: Messages }
   de: () => import('virtual:void-locale/de'),
   pl: () => import('virtual:void-locale/pl'),
   es: () => import('virtual:void-locale/es'),
+  ko: () => import('virtual:void-locale/ko'),
+  ja: () => import('virtual:void-locale/ja'),
+  zh: () => import('virtual:void-locale/zh'),
 };
 
 /** Fetch the active locale's chunk and hand its texts to the shared runtime. Must be
