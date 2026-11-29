@@ -96,7 +96,9 @@ function rays(cx: CanvasRenderingContext2D, x: number, y: number, r0: number, rg
 function waves(cx: CanvasRenderingContext2D, x: number, y: number, r0: number, r1: number, rgb: string, n: number, t: number, speed: number, a: number): void {
   cx.lineWidth = 1;
   for (let k = 0; k < n; k++) {
-    const f = ((k + t * speed) % n) / n;
+    // A star's position can offset its clock below zero, even while game time advances.
+    const cycle = (k + t * speed) / n;
+    const f = cycle - Math.floor(cycle);
     cx.strokeStyle = `rgba(${rgb},${a * (1 - f)})`;
     cx.beginPath();
     cx.arc(x, y, r0 + (r1 - r0) * f, 0, TAU);
