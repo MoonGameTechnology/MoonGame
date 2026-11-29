@@ -3885,7 +3885,7 @@ export const en: Record<string, string> = {
   'hero.ability.annihilate.desc': 'Turns a planet within 500 into a dead world.',
   'hero.ability.annihilate.name': 'Annihilate',
   'hero.ability.boarding-translocation.desc':
-    'Passive. The hero deploys as a separate fleet next to any of your fleets. A fleet in transit is not a landing point.',
+    'Passive. The hero deploys in a separate fleet beside yours. Your fleet must be stationary at the chosen node when mobilization starts and ends.',
   'hero.ability.bulwark.desc':
     'A temporary shield: +15% defense to your fleets within 42 of the hero for 2 hours. The command net widens the radius to 220, then 334.',
   'hero.ability.bulwark.name': 'Bulwark',

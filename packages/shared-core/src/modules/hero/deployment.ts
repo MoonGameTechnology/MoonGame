@@ -151,7 +151,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     // An allied world (`spawn_allied`) or an own fleet (`spawn_fleet`) is the skill's own
     // landing: its own timer, nobody's line.
     if (!affordable(h, hero, price)) return h.reject('E_INSUFFICIENT');
-    start(h, hero, at, price);
+    start(h, hero, at, price, target.beside !== undefined ? target.at : undefined);
   });
 
   function heroPrice(h: HandlerContext, hero: Hero): ResourceBag {
@@ -167,11 +167,14 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     if (player && paid) refundCost(player.resources, paid);
   }
 
-  function start(h: HandlerContext, hero: Hero, at: string, price: ResourceBag): void {
+  function start(h: HandlerContext, hero: Hero, at: string, price: ResourceBag, landingNode?: PlanetId): void {
     payCost(h.state.players[hero.owner]!.resources, price);
     const hours = h.ctx.data.units[bodies.heroShipUnit(h, hero)]?.buildTimeHours || 10;
     const readyAt = h.ctx.now + hoursToMs(h.ctx, matchUnitHours(h.state, hours));
-    hero.mobilization = { target: at, startedAt: h.ctx.now, readyAt, paid: price };
+    hero.mobilization = {
+      target: at, startedAt: h.ctx.now, readyAt, paid: price,
+      ...(landingNode !== undefined ? { landingNode } : {}),
+    };
     h.schedule(readyAt, 'hero.mobilization.complete', { heroId: hero.id, readyAt });
     h.emit('hero.mobilization.started', { owner: hero.owner, heroId: hero.id, at, readyAt });
   }
@@ -287,6 +290,8 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       occupied ||
       !required.allowed ||
       'code' in target ||
+      // Older accepted fleet orders have no recorded node and finish under their original terms.
+      (pending.landingNode !== undefined && (target.beside !== pending.target || target.at !== pending.landingNode)) ||
       activeHeroCount(h.state, hero.owner) >= heroActiveCap(h.state, hero.owner, h.ctx.data)
     ) {
       refund(h, hero, pending.paid);

@@ -3816,7 +3816,7 @@ export const ja: Record<string, string> = {
   'hero.person.ship-stats': 'モジュール装着時の旗艦ステータス',
   'hero.ability.annihilate.desc': '射程500以内の惑星を死のワールドに変える。',
   'hero.ability.annihilate.name': '湮滅',
-  'hero.ability.boarding-translocation.desc': 'パッシブ。ヒーローは自分の任意のフリートの隣に別フリートとして展開される。移動中のフリートは降り立つ地点にはならない。',
+  'hero.ability.boarding-translocation.desc': 'パッシブ。英雄は自分の艦隊のそばに別の艦隊として出現する。命令を出す時と動員が完了する時には、指定した艦隊が選んだ地点に停泊している必要がある。',
   'hero.ability.bulwark.desc': '一時シールド: ヒーローから42以内の自フリートの防御+15%、2時間。指揮ネットで半径は220、さらに334へ拡大。',
   'hero.ability.bulwark.name': 'バスティオン',
   'hero.ability.corridor.desc': '射程300以内のワールドへの回廊: ヒーローのフリートの速度+50%。通行できるのはヒーローの軍のみで、到着すると閉じる。改良で6時間維持、その後は敵を含む全員に開く。',

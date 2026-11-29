@@ -60,6 +60,40 @@ describe('main-game hero mobilization', () => {
     expect(heroOnLane(result.state, result.state.heroes![commander.id]!, ally.id)).toBe(false);
   });
 
+  it('binds fleet deployment to the ordered node and refunds once if the marker relocates', () => {
+    const { state, heroes, duration } = ready();
+    const hero = heroes.find(h => h.archetype === 'ravager')!;
+    const marker = Object.values(state.fleets).find(f => f.owner === 'p1')!;
+    const original = marker.location!;
+    const start = order(state, spawnHero('p1', hero.id, marker.id), state.time);
+    expect(start.error).toBeUndefined();
+    expect(start.state.heroes![hero.id]!.mobilization!.landingNode).toBe(original);
+
+    // End the preparation on identical snapshots with only the host position changed.
+    // Using the hero module isolates the refund from income and other fleet movement.
+    const kernel = createKernel([heroModule]);
+    const finish = (snapshot: typeof state) => {
+      const done = kernel.advanceTo(snapshot, { now: duration, data });
+      if (!done.ok) throw new Error(done.code);
+      return done;
+    };
+    const parked = finish(start.state);
+    expect(parked.state.heroes![hero.id]!.location).toBe(original);
+    expect(parked.state.heroes![hero.id]!.alive).toBe(true);
+    const moved = structuredClone(start.state);
+    moved.fleets[marker.id]!.location = 'world_3';
+    const cancelled = finish(moved);
+    expect(cancelled.events.filter(e => e.type === 'hero.mobilization.cancelled')).toHaveLength(1);
+    expect(cancelled.state.heroes![hero.id]!.mobilization).toBeUndefined();
+    expect(cancelled.state.heroes![hero.id]!.fleetId).toBeUndefined();
+    expect(cancelled.state.players.p1!.resources).toEqual(state.players.p1!.resources);
+    expect(finish(cancelled.state).state.players.p1!.resources).toEqual(state.players.p1!.resources);
+
+    // A paid order restored from the previous release already promised the fleet as its target.
+    delete moved.heroes![hero.id]!.mobilization!.landingNode;
+    expect(finish(moved).state.heroes![hero.id]!.location).toBe('world_3');
+  });
+
   it('returns the price when a started preparation ends without a ship', () => {
     const { state, heroes } = ready();
     const before = state.players.p1!.resources.metal!;

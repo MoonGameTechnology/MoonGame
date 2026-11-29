@@ -3159,7 +3159,7 @@ export const pl: Record<string, string> = {
   'hero.person.ship-stats': 'Parametry okrętu flagowego z modułami',
   'hero.ability.annihilate.desc': 'Zamienia planetę w zasięgu do 500 w martwy świat.',
   'hero.ability.annihilate.name': 'Anihilacja',
-  'hero.ability.boarding-translocation.desc': 'Pasywna. Bohater pojawia się jako osobna flota obok dowolnej własnej floty. Flota w drodze nie służy za punkt desantu.',
+  'hero.ability.boarding-translocation.desc': 'Pasywna. Bohater pojawia się jako osobna flota obok jednej z twoich flot. Wybrana flota musi stać w tym samym węźle w chwili wydania rozkazu i po zakończeniu mobilizacji.',
   'hero.ability.bulwark.desc': 'Tymczasowa tarcza: +15% do obrony własnych flot w promieniu 42 od bohatera na 2 godz. Sieć dowodzenia zwiększa promień do 220 i 334.',
   'hero.ability.bulwark.name': 'Bastion',
   'hero.ability.corridor.desc': 'Korytarz do świata w zasięgu do 300: +50% do prędkości flot bohatera. Przejść może tylko armia bohatera, po jej przybyciu korytarz znika. Ulepszenia utrzymują go przez 6 godz., otwierając dla wszystkich.',

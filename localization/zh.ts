@@ -3816,7 +3816,7 @@ export const zh: Record<string, string> = {
   'hero.person.ship-stats': '含模块的旗舰属性',
   'hero.ability.annihilate.desc': '将 500 距离内的一颗行星化为死寂世界。',
   'hero.ability.annihilate.name': '湮灭',
-  'hero.ability.boarding-translocation.desc': '被动。英雄以独立舰队的形式空降在你的任意舰队旁。正在途中的舰队不能作为着陆点。',
+  'hero.ability.boarding-translocation.desc': '被动。英雄以独立舰队的形式部署在己方一支舰队旁。下达命令时和动员完成时，该舰队都必须停在选定的节点。',
   'hero.ability.bulwark.desc': '临时护盾：2 小时内，半径 42 内你的舰队防御 +15%。有指挥网络时半径扩展到 220，再扩到 334。',
   'hero.ability.bulwark.name': '壁垒',
   'hero.ability.corridor.desc': '通向 300 距离内世界的航道：英雄舰队速度 +50%。只有英雄的军团可通行，军团抵达后即关闭。升级可让它保持 6 小时，随后对所有人开放，包括敌方。',

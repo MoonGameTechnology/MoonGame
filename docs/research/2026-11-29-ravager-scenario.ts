@@ -23,7 +23,7 @@ function advance(state: GameState, now: number): GameState {
   return result.state;
 }
 
-function scenario(hull: string, departure: number) {
+function scenario(hull: string, departure: number | null) {
   let state = buildStateFromMap(map, data, { slots: {
     slot_1: { playerId: 'a', name: 'A', heroes: ['ravager'] },
     slot_2: { playerId: 'b', name: 'B' },
@@ -41,12 +41,12 @@ function scenario(hull: string, departure: number) {
   if (hull === 'picket_frigate') player.technologies!.completed.push('picket_design');
   const fit = validateLoadout(hull, data.units[hull]!, modules, data);
   if (!fit.ok) throw new Error(fit.code);
-  // The cheap variant reuses the starting scout. All markers begin outside cast range.
+  // A stationary forward picket is the control. The cheap moving variant reuses the starting scout.
   const markerId = hull === 'scout'
     ? Object.values(state.fleets).find(f => f.owner === 'a' && f.units.some(u => u.unit === 'scout'))!.id
     : 'marker';
   state.fleets[markerId] = {
-    id: markerId, owner: 'a', location: 'north_rim_6', movement: null, traits: [],
+    id: markerId, owner: 'a', location: departure === null ? 'world_3' : 'north_rim_6', movement: null, traits: [],
     units: [{ unit: hull, count: 1, modules }],
   };
   let sequence = 0;
@@ -60,16 +60,19 @@ function scenario(hull: string, departure: number) {
   if (!spawn.ok) throw new Error(spawn.code);
   state = spawn.state;
   const readyAt = state.heroes![hero.id]!.mobilization!.readyAt;
-  state = advance(state, departure * hour);
-  const move = order('fleet.move', { fleetId: markerId, to: 'world_3' });
-  if (!move.ok) throw new Error(move.code);
-  state = move.state;
-  const arrives = state.fleets[markerId]!.movement!.arrivesAt;
+  let arrivedAt = state.time;
+  if (departure !== null) {
+    state = advance(state, departure * hour);
+    const move = order('fleet.move', { fleetId: markerId, to: 'world_3' });
+    if (!move.ok) throw new Error(move.code);
+    state = move.state;
+    arrivedAt = state.fleets[markerId]!.movement!.arrivesAt;
+  }
   state = advance(state, readyAt);
   const cast = order('hero.ability', { heroId: hero.id, abilityId: 'annihilate', target: 'home_2' });
 
   return {
-    hull, departureHours: departure, parkedBeforeSpawnSeconds: Math.round((readyAt - arrives) / 1000),
+    hull, departureHours: departure, parkedBeforeSpawnSeconds: Math.round((readyAt - arrivedAt) / 1000),
     deployed: state.heroes![hero.id]!.alive === true,
     result: cast.ok ? cast.state.planets.home_2!.kind : cast.code,
     capitalWinner: cast.ok ? capitalVictoryStatus(cast.state, config.modeId).winner : null,
@@ -77,6 +80,7 @@ function scenario(hull: string, departure: number) {
 }
 
 console.table([
+  scenario('picket_frigate', null),
   scenario('picket_frigate', 28.75),
   scenario('picket_frigate', 29),
   scenario('scout', 30),
