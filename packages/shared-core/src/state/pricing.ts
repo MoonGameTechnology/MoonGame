@@ -7,6 +7,8 @@ export interface MatchPricing {
   shipCost?: Record<string, number>;
   /** Множитель сроков постройки и исследования. Нет ⇒ ×1. */
   hours?: number;
+  /** Construction and upgrade price multiplier for new matches. */
+  buildingCost?: number;
   /** Additional construction/upgrade/repair multiplier, pinned at match creation. */
   buildingHours?: number;
   /** Additional unit production/mobilization multiplier. No field means ×1. */

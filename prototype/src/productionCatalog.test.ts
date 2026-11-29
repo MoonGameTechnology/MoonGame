@@ -19,7 +19,7 @@ describe('production presentation with pinned match pricing', () => {
 
   it('compact building rows keep the core quote, next output and building multiplier', () => {
     const state = newGame();
-    state.pricing = { hours: 2, unitHours: 2, buildingHours: 3 };
+    state.pricing = { hours: 2, unitHours: 2, buildingHours: 3, buildingCost: 1.5 };
     state.players.p1!.resources = Object.fromEntries(data.resources.map(id => [id, 90000]));
     const world = Object.values(state.planets).find(p => p.owner === 'p1')!;
     const mine = world.buildings.find(b => b.type === 'mine')!;
@@ -28,7 +28,7 @@ describe('production presentation with pinned match pricing', () => {
     const level = buildingLevel(data.buildings.mine!, 2);
     const row = html.split('data-bw="mine"')[1]!.split('</article>')[0]!;
     expect(row).toContain(resChip('metal', level.produces.metal!, { per: 'h' }));
-    expect(row).toContain(cost(matchCost(state, level.cost)));
+    expect(row).toContain(cost(matchCost(state, level.cost, 'building')));
     expect(row).toContain(fmtDur(level.buildTimeHours * 6));
     expect(row).not.toContain('class="bw-fx"');
   });

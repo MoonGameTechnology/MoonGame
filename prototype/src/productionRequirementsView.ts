@@ -39,7 +39,7 @@ export function productionRequirementsHtml(
     const level = Math.max(0, ...planet.buildings.filter(b => b.type === id).map(b => b.level));
     const price = kind === 'unit' && data.units[id]
       ? completedUnitSpend(state, { unit: id, count, modules: [] })
-      : def && level < buildingMaxLevel(def) ? matchCost(state, buildingLevel(def, level + 1).cost) : {};
+      : def && level < buildingMaxLevel(def) ? matchCost(state, buildingLevel(def, level + 1).cost, 'building') : {};
     const shortage = Object.fromEntries(Object.entries(price).map(([r,n]) => [r, Math.ceil(n - (state.players[me]?.resources[r] ?? 0))]).filter(([,n]) => Number(n) > 0));
     if (Object.keys(shortage).length) {
       // Keep the button under the pointer while income changes the missing amount.

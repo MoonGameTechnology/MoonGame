@@ -113,7 +113,7 @@ function jobArt(job: Pick<LaneJob, 'unit' | 'building'>): string {
 function waitingLabel(state: GameState, world: string, lane: ProductionLane): string {
   const head = lane === 'buildings' ? state.planets[world]?.buildQueue?.find(q => q.kind !== 'unit') : undefined;
   const def = head?.building && data.buildings[head.building];
-  if (head && def && !canAfford(state.players[head.playerId]?.resources ?? {}, matchCost(state, buildingLevel(def, head.level ?? 1).cost))) {
+  if (head && def && !canAfford(state.players[head.playerId]?.resources ?? {}, matchCost(state, buildingLevel(def, head.level ?? 1).cost, 'building'))) {
     return t('build.state.wait-res');
   }
   return t('build.state.waiting');

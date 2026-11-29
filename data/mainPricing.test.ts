@@ -41,6 +41,7 @@ describe('цены основной игры', () => {
   it('новые партии: здания и улучшения ×2, юниты ×2, исследования без новой надбавки', () => {
     for (const map of mainMaps) {
       const pricing = MatchPricingSchema.parse(map.json.pricing);
+      expect(pricing.buildingCost, map.file).toBe(1.5);
       expect(pricing.buildingHours, map.file).toBe(2);
       expect(pricing.unitHours, map.file).toBe(2);
       const state = { pricing };
@@ -56,14 +57,16 @@ describe('цены основной игры', () => {
     }
   });
 
-  it('the opening metal budget buys either two cruisers or one cruiser and a mine upgrade', () => {
+  it('the opening metal budget buys two cruisers or a mine upgrade, and more income is needed to combine them', () => {
     const pricing = MatchPricingSchema.parse(mainMaps[0]!.json.pricing);
     const state = { pricing };
     const start = matchStart(pricing, { metal: 320 }).metal!;
     const cruiser = matchUnitCost(state, data.units.cruiser!).metal!;
-    const upgrade = matchCost(state, buildingLevel(data.buildings.mine!, 2).cost).metal!;
+    const upgrade = matchCost(state, buildingLevel(data.buildings.mine!, 2).cost, 'building').metal!;
     expect(2 * cruiser).toBeLessThanOrEqual(start);
-    expect(cruiser + upgrade).toBeLessThanOrEqual(start);
+    expect(upgrade).toBe(315);
+    expect(upgrade).toBeLessThanOrEqual(start);
+    expect(cruiser + upgrade).toBeGreaterThan(start);
     expect(2 * cruiser + upgrade).toBeGreaterThan(start);
     expect(matchUnitCost(state, data.units.heavy_cruiser!).metal! + upgrade).toBeGreaterThan(start);
   });

@@ -180,7 +180,7 @@ export function buildRowState(
   if (node && !mine.length && data.buildings[id]?.traits.includes(CAPITAL_SEAT) &&
       capitalSiteBlocker(ctx(state.time, state), state, me, node)) return { st: 'hidden' };
   const affordable = (level: number) => canAfford(
-    state.players[me]?.resources ?? {}, matchCost(state, buildingLevel(data.buildings[id]!, level).cost),
+    state.players[me]?.resources ?? {}, matchCost(state, buildingLevel(data.buildings[id]!, level).cost, 'building'),
   );
   const built = (): BuildRowSt => ({
     st: 'built',
@@ -329,7 +329,7 @@ export function buildScreenHtml(
     const fx = st.st === 'built' && lv && Object.keys(lv.produces ?? {}).length
       ? `${resLine(buildingLevel(def, st.level).produces, { per: 'h' })} → <span class="pw-better">${resLine(lv.produces, { per: 'h' })}</span>` : currentFx;
     const foot = lv
-      ? `<div class="bw-foot"><span>${st.st === 'built' ? `<i class="bw-next">▲ ${t('build.level.next', { n: nextLvl })}</i> ` : ''}${cost(matchCost(state, lv.cost), compact ? undefined : res)}</span>` +
+      ? `<div class="bw-foot"><span>${st.st === 'built' ? `<i class="bw-next">▲ ${t('build.level.next', { n: nextLvl })}</i> ` : ''}${cost(matchCost(state, lv.cost, 'building'), compact ? undefined : res)}</span>` +
         `<span class="bw-dur">${fmtDur(matchBuildingHours(state, lv.buildTimeHours))}</span></div>`
       : '';
     // Рамка строки — что с ней можно сделать: улучшаемое горит, как доступное к стройке.

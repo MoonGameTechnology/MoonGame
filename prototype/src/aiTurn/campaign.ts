@@ -267,7 +267,7 @@ export function strongCampaign(bot: AiTurn, home: HomeTurn): void {
         return q.kind === 'upgrade' && q.planetId === base.id && q.building === 'shipyard';
       });
       if (yard && def && !upgrading && yard.level < buildingMaxLevel(def)) {
-        const cost = matchCost(state, buildingLevel(def, yard.level + 1).cost);
+        const cost = matchCost(state, buildingLevel(def, yard.level + 1).cost, 'building');
         const order = upgradeBuilding(ai, base.id, 'shipyard');
         if (
           Object.keys(cost).every(

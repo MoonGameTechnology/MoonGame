@@ -30,7 +30,7 @@ function developed(): GameState {
   }
   const mine = home.buildings.find((b) => b.type === 'mine')!;
   mine.level = 1;
-  const upgrade = matchCost(state, buildingLevel(data.buildings.mine!, 2).cost);
+  const upgrade = matchCost(state, buildingLevel(data.buildings.mine!, 2).cost, 'building');
   const hull = matchUnitCost(state, data.units.cruiser!);
   state.players.p2!.resources = {
     credits: 100_000,
