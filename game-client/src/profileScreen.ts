@@ -46,6 +46,7 @@ import {
   type ProfileTab,
   type StudioState,
 } from './profileStudio';
+import { lessonBadgesHtml } from './lessonQualifications';
 import { PORTRAITS } from './profileArt';
 
 /** One medal as the server reports it: an id plus display text. */
@@ -409,7 +410,7 @@ export function initProfile(host: ProfileHost): {
         face: PORTRAITS[custom.portrait - 1],
         ...(custom.premium ? { premium: true } : {}),
       };
-      const studio = profileStudioHtml(custom, state, profileCareerHtml(view, preview));
+      const studio = profileStudioHtml(custom, state, profileCareerHtml(view, preview) + lessonBadgesHtml(view.nick));
       root.innerHTML = profileHtml({ ...view, studio }) + profileSaveBarHtml(state);
     } else {
       root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div></div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;

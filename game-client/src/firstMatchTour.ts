@@ -144,8 +144,11 @@ export function buildFirstMatchTour(d: FirstMatchDeps): SpotlightStep[] {
     }),
     step('move', '[data-cmd="move"]', d.moveArmed),
     step('course', null, () => d.courseSet() || d.coursePicked(), {
-      anchor: d.targetAnchor,
-      reveal: d.showTarget,
+      focus: () => { if (d.moveArmed()) d.showTarget(); },
+      anchor: () => d.moveArmed() ? d.targetAnchor() : null,
+      selector: () => d.moveArmed() ? null : d.fleetSelected() ? '[data-cmd="move"]' : d.fleetSelector(),
+      reveal: () => d.moveArmed() ? d.showTarget() : d.showFleet(),
+      instruction: () => d.moveArmed() ? 'onb.guide.course' : 'gw.again',
       gate: true,
     }),
     ...(d.cardLayout() ? [step('course-confirm', '[data-cmd="mobile-send"]', d.courseSet)] : []),

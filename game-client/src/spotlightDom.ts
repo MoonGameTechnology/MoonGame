@@ -183,7 +183,13 @@ function gestureTile(g: MapGesture): string {
   );
 }
 
+let expandedStep: SpotlightStep | null = null;
+let displayedStep: SpotlightStep | null = null;
 function paint(o: Overlay, view: SpotlightView | null): void {
+  displayedStep = view?.step ?? null;
+  if (!view) expandedStep = null;
+  const compact = !!view?.step.subtle && !!view.target && expandedStep !== view.step && !view.collapsed;
+  o.root.classList.toggle('sl-quiet', compact);
   const dossierOpen = !view?.step.inDialog && document.getElementById('codex')?.classList.contains('show');
   // Map destinations must stay tappable even when a battle toast arrives above them.
   o.root.classList.toggle('sl-map', !!view && !view.collapsed && !dossierOpen && !!view.step.anchor);
@@ -194,8 +200,13 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   }
   // Свёрнутая подсказка: оверлея нет вовсе (экран свободен), остаётся кнопка
   // «Подсказка». Шаг при этом засчитывается по делу — движок продолжает опрос.
-  o.chip.style.display = view.collapsed ? 'block' : 'none';
-  o.chip.textContent = t('onb.tour.reopen');
+  o.chip.style.display = view.collapsed || compact ? 'block' : 'none';
+  const chip = o.chip.getBoundingClientRect();
+  const hitsChip = compact && view.target && chip.left < view.target.left + view.target.width &&
+    chip.right > view.target.left && chip.top < view.target.top + view.target.height && chip.bottom > view.target.top;
+  if (!compact) o.chip.style.left = '';
+  else if (hitsChip) o.chip.style.left = chip.left > window.innerWidth / 2 ? '12px' : '';
+  o.chip.textContent = t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
   if (view.collapsed) {
     o.root.style.display = 'none';
     return;
@@ -253,7 +264,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
         title: t(view.step.stageTitle ?? `training.stage.${view.stage.id}`),
       })
     : t('onb.tour.step', { k: view.index + 1, n: view.count });
-  o.copy.textContent = t(view.step.copy, view.step.vars?.());
+  o.copy.textContent = t(view.step.instruction?.() ?? view.step.copy, view.step.vars?.());
   // Плитки собираются заново только при смене набора: кадр перерисовывается 60 раз в
   // секунду, и пересборка каждый кадр начинала бы анимацию жеста с нуля.
   const gestures = view.step.gestures ?? [];
@@ -418,10 +429,14 @@ export function startTour(
   for (const type of handEvents) document.addEventListener(type, touched, { capture: true, passive: true });
   const host: SpotlightHost = {
     locate: (sel) => {
-      const node = Array.from(document.querySelectorAll(sel)).find((el) => {
+      let node = Array.from(document.querySelectorAll(sel)).find((el) => {
         const rect = el.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;
       });
+      // A technology card covers the tree until closed. Highlight its actual close
+      // control instead of a tile behind the modal when another card is needed.
+      const card = node?.closest('#tech')?.querySelector('.tt-modal');
+      if (node && card && !card.contains(node)) node = card.querySelector('.tt-mx') ?? node;
       if (!node) return null;
       const r = node.getBoundingClientRect();
       // A detached / display:none node reports a zero box — treat as absent.
@@ -447,7 +462,7 @@ export function startTour(
       paint(o, view);
       map?.pace?.(view?.step ?? null);
       // Folded, or hidden over an open dossier: nothing is marked on screen then.
-      if (view?.target && view.step.anchor && o.root.style.display === 'block')
+      if (view?.target && view.step.anchor?.() && o.root.style.display === 'block')
         map?.keepClear(view.target);
     },
   };
@@ -467,7 +482,7 @@ export function startTour(
   o.skip.onclick = () => tour.skip();
   o.skipStage.onclick = () => tour.skipStage();
   o.fold.onclick = () => tour.collapse();
-  o.chip.onclick = () => tour.reopen();
+  o.chip.onclick = () => { expandedStep = displayedStep; tour.reopen(); };
 
   /** Снять тур, что бы ни сломалось, и главное — УБРАТЬ оверлей с экрана (RESIL-2). */
   const abort = (err: unknown): void => {

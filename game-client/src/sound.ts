@@ -159,6 +159,7 @@ export function patchPeakBudget(p: SoundPatch): number {
 // ---------------------------------------------------------------------------
 
 export interface SoundApi {
+  lessonAmbience?(active: boolean): void;
   play(id: SoundId): void;
   enabled(): boolean;
   setEnabled(on: boolean): void;
@@ -315,8 +316,36 @@ export function initSound(store: Store | null): SoundApi {
     }
   }
 
+  let inLesson = false;
+  let bed: { gain: GainNode; voices: OscillatorNode[] } | null = null;
   return {
+    lessonAmbience(active) {
+      inLesson = active;
+      if (!active) {
+        if (!bed || !ctx) return;
+        const { gain, voices } = bed;
+        bed = null;
+        gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+        for (const voice of voices) voice.stop(ctx.currentTime + 0.4);
+        voices[0]!.onended = () => gain.disconnect();
+        return;
+      }
+      if (bed || !ensure() || !ctx || !master) return;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(master);
+      const voices = [73.42, 110, 146.96].map(frequency => {
+        const oscillator = ctx!.createOscillator();
+        oscillator.frequency.value = frequency;
+        oscillator.connect(gain);
+        oscillator.start();
+        return oscillator;
+      });
+      gain.gain.setTargetAtTime(0.04 * readNum('void.lessonAmbience', 45, 0, 100, store) / 100, ctx.currentTime, 1.2);
+      bed = { gain, voices };
+    },
     play(id) {
+      if (inLesson && id === 'tap') return;
       try {
         // Combat is automatic. A locked context could queue a whole battle for the next tap.
         const recorded = isDefenseSound(id);

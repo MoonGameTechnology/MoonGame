@@ -579,7 +579,7 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
     // The lesson's own world (guideScenario) is laid over the setup the door prepared.
     expect(guided.indexOf('const setup = buildSetupConfig();')).toBeGreaterThan(door);
     expect(
-      guided.indexOf('game.startMatch(setup, false, (st) => guideScenario(st,'),
+      guided.indexOf('game.startMatch(setup, false,'),
     ).toBeGreaterThan(door);
   });
 

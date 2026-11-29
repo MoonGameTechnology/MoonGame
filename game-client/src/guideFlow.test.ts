@@ -94,6 +94,9 @@ let env: Env;
 async function load(world: () => GameState) {
   vi.resetModules();
   env = stubBrowser();
+  vi.doMock('./galacticLessons', () => ({
+    chooseLesson: () => env.calls.push('chooseLesson'),
+  }));
   vi.doMock('./spotlightDom', () => ({
     startTour: (steps: unknown[], end?: TourEnd) => {
       const tour = { steps, end, stopped: false };
@@ -163,6 +166,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  vi.doUnmock('./galacticLessons');
   vi.doUnmock('./spotlightDom');
   vi.doUnmock('./setupScreen');
   for (const m of [
@@ -283,7 +287,7 @@ describe('REFM-221 · ведомый первый матч и цели', () => {
     env.store.clear();
     env.els.get('ob-start')!.click();
     expect(onboard()).toMatchObject({ started: true });
-    expect(env.calls).toContain('prepareGuidedSetup');
+    expect(env.calls).toContain('chooseLesson');
   });
 
   it('список сворачивается в лоток и обратно по нажатию шапки', async () => {

@@ -46,6 +46,9 @@ export interface SpotlightStep {
   id: string;
   /** Training simulation pauses while the player reads or finds this control. */
   holdClock?: boolean;
+  /** Show the target ring first; the player can request the full instruction. */
+  subtle?: boolean;
+  instruction?: () => string;
   /** CSS selector of the element to highlight, or `null` for a centred bubble. */
   target: string | null;
   /** Live canvas target, in screen coordinates. Recomputed after camera movement. */
