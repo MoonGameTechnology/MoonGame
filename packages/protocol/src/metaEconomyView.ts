@@ -177,6 +177,7 @@ export interface MetaEconomyView {
 export interface MetaCommandReceipt {
   /** Final match calculation, including a durable zero-award eligibility decision. */
   matchReward?: {
+    heroTokens?: { hero: string; count: number };
     version: number;
     reason: 'active' | 'eliminated' | 'inactive' | 'no-contribution';
     score: number;

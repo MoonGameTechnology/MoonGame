@@ -1,4 +1,4 @@
-import { validHeroPreset, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
+import { validHeroPreset, type HeroSkillPresets, type GalacticHeroProgress } from '../../packages/shared-core/src/util/heroSkillPreset';
 import { data } from './gameData';
 import { readLocal, writeLocal } from './localStore';
 import type { MetaSession } from './metaEconomyClient';
@@ -22,7 +22,8 @@ export function createHeroPresetClient(key: () => string, session: () => Promise
   let saving = false;
   let failed = false;
   let values: HeroSkillPresets = {};
-  const update = async (change?: { hero: string; slots: (string | null)[] }) => {
+  let progress: GalacticHeroProgress | undefined;
+  const update = async (change?: { hero: string; slots: (string | null)[] } | { hero: string; from: number }) => {
     if (saving || (change && busy)) return;
     saving = !!change;
     const revision = ++generation;
@@ -35,18 +36,30 @@ export function createHeroPresetClient(key: () => string, session: () => Promise
       const auth = await session();
       if (!current()) return;
       let next = readHeroPresets(owner);
+      let nextProgress = change ? progress : undefined;
       if (auth) {
-        const path = '/arsenal/hero-skills' + (change ? '/' + encodeURIComponent(change.hero) : '');
-        const response = await fetch(auth.base + path, {
-          method: change ? 'POST' : 'GET',
-          headers: { authorization: 'Bearer ' + auth.token, ...(change ? { 'content-type': 'application/json' } : {}) },
-          ...(change ? { body: JSON.stringify(change.slots) } : {}),
-        });
-        if (!response.ok) throw new Error('E_NETWORK');
-        if (!change) next = parse(await response.json());
+        const headers = { authorization: 'Bearer ' + auth.token };
+        const path = auth.base + '/arsenal/';
+        if (change) {
+          const upgrade = 'from' in change;
+          const response = await fetch(path + (upgrade ? 'hero-stars/' : 'hero-skills/') + encodeURIComponent(change.hero), {
+            method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+            body: JSON.stringify(upgrade ? { from: change.from } : change.slots),
+          });
+          if (!response.ok) throw new Error('E_NETWORK');
+          if (upgrade) nextProgress = await response.json() as GalacticHeroProgress;
+        } else {
+          const [skills, stars] = await Promise.all([
+            fetch(path + 'hero-skills', { headers }), fetch(path + 'hero-stars', { headers }),
+          ]);
+          if (!skills.ok || (!stars.ok && stars.status !== 404)) throw new Error('E_NETWORK');
+          next = parse(await skills.json());
+          if (stars.ok) nextProgress = await stars.json() as GalacticHeroProgress;
+        }
       }
       if (!current()) return;
-      if (change) next[change.hero] = [...change.slots];
+      progress = nextProgress;
+      if (change && 'slots' in change) next[change.hero] = [...change.slots];
       values = next;
       writeLocal(owner, JSON.stringify(values));
     } catch {
@@ -57,7 +70,7 @@ export function createHeroPresetClient(key: () => string, session: () => Promise
   };
   return {
     update,
-    state: () => ({ presets: values, presetBusy: busy, presetFailed: failed }),
-    forget: () => { generation++; saving = false; busy = false; failed = false; values = {}; },
+    state: () => ({ ...(progress ? { heroProgress: progress } : {}), presets: values, presetBusy: busy, presetFailed: failed }),
+    forget: () => { generation++; saving = false; busy = false; failed = false; values = {}; progress = undefined; },
   };
 }

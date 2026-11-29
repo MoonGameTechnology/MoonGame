@@ -1,6 +1,7 @@
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Hero, PlanetId } from '../../state/gameState';
 import { hoursToMs } from '../../action/types';
+import { canDemobilizeHero } from '../../state/heroFlagship';
 import { bossFallen } from '../../state/heroes';
 import { activeHeroCount, heroActiveCap } from '../../state/heroDeployment';
 import { isForkSite } from '../../state/forkSite';
@@ -69,7 +70,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     const { heroId } = (event.payload ?? {}) as { heroId?: string };
     if (typeof heroId !== 'string') return;
     const hero = h.state.heroes?.[heroId];
-    if (!hero || hero.alive || hero.mobilization) return;
+    if (!hero || hero.stars !== undefined || hero.alive || hero.mobilization) return;
     if (!requirement(h, hero).allowed) return;
     const owner = hero.owner;
     if (activeHeroCount(h.state, owner) >= heroActiveCap(h.state, owner, h.ctx.data)) return;
@@ -80,6 +81,24 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     if (at === undefined) return;
     const fleetId = bodies.formHeroShip(h, hero, at);
     h.emit('hero.respawned', { owner, heroId, fleetId, at });
+  });
+
+  api.onAction('hero.demobilize', (action, h) => {
+    const { heroId } = action.payload as { heroId: string };
+    const hero = h.state.heroes?.[heroId];
+    if (!hero) return h.reject('E_NO_HERO');
+    if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+    const fleet = hero.fleetId ? h.state.fleets[hero.fleetId] : undefined;
+    if (!fleet || !fleet.location || !canDemobilizeHero(h.state, hero)) return h.reject('E_FLEET_BUSY');
+    const ship = fleet.units.findIndex(s => s.count === 1 && (s.heroId === hero.id ||
+      (!hero.flagship && !s.heroId && s.unit === bodies.heroShipUnit(h, hero))));
+    if (ship < 0) return h.reject('E_NO_HERO');
+    fleet.units.splice(ship, 1);
+    if (!fleet.units.length) delete h.state.fleets[fleet.id];
+    hero.location = fleet.location;
+    delete hero.fleetId;
+    delete hero.alive;
+    h.emit('hero.demobilized', { owner: hero.owner, heroId, at: hero.location });
   });
 
   api.onAction('hero.spawn', (action, h) => {

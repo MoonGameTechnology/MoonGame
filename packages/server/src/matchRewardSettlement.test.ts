@@ -202,3 +202,16 @@ describe('final match rewards', () => {
     expect(await f.service.settle(facts)).toMatchObject({ ok: true });
   });
 });
+
+it.each([1, 3] as const)('pays %i named tokens once to a hero with stars left to earn', async count => {
+  const f = fixture();
+  await f.store.transaction(['alice'], async tx => {
+    tx.account('alice').heroProgress = { commander: { stars: 4, tokens: 0 }, vanguard: { stars: 1, tokens: 10 } };
+  });
+  const facts = f.facts();
+  facts.finalReward!.heroTokenCount = count;
+  const [first, retry] = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+  expect(retry).toEqual(first);
+  expect(first).toMatchObject({ receipt: { matchReward: { heroTokens: { hero: 'ravager', count } } } });
+  expect((await f.store.read('alice')).heroProgress!.ravager).toEqual({ stars: 1, tokens: count });
+});

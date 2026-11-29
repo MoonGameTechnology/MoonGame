@@ -773,6 +773,7 @@ export {
   heroModule,
   abilityRange,
   heroModuleSlots,
+  canDemobilizeHero,
   HERO_ACTIVE_CAP,
   cooldownKey as heroCooldownKey,
   equippedOf as heroEquipped,

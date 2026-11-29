@@ -47,6 +47,8 @@ export function matchRewardsHtml(
     warrants += receipt.warrants ?? 0;
     sovereigns += receipt.sovereignsGranted ?? 0;
     calculation ??= receipt.matchReward;
+    const token = receipt.matchReward?.heroTokens;
+    if (token) finds.push(tData(data.heroes[token.hero]?.name ?? token.hero) + ' · ' + t('hero.star.tokens', { n: token.count }));
     if (receipt.drop) {
       const name =
         receipt.drop.kind === 'hull'

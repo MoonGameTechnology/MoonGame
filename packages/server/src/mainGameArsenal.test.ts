@@ -87,6 +87,9 @@ describe('ordinary match arsenal integration', () => {
     expect(next.players.blue!.arsenal).toEqual(full);
     expect(next.players.red!.arsenal).toBeUndefined();
     expect(next.fleets).toEqual(initial.fleets);
+    const heroes = Object.values(next.heroes!).filter(hero => hero.owner === 'green');
+    expect(heroes.map(hero => hero.archetype).sort()).toEqual(['commander', 'ravager', 'vanguard', 'warden']);
+    expect(heroes.every(hero => hero.stars === 1 && hero.equipped?.length === 1)).toBe(true);
     next.players.green!.arsenal!.hulls.push('other');
     expect(next.players.blue!.arsenal).toEqual(full);
   });

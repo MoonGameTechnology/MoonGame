@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, networkSeats } from './matchSetup';
 import { data } from './gameData';
 import { order, advance, canOrder } from './protoKernel';
-import { spawnHero, researchTech } from '../../decisions/actions';
+import { spawnHero, researchTech, demobilizeHero, equipHeroAbility, unequipHeroAbility } from '../../decisions/actions';
 import {
   activeHeroCount,
   heroActiveCap,
@@ -204,5 +204,51 @@ describe('main-game hero mobilization', () => {
       note: () => {}, armCast: () => {}, armSpawn: () => {} });
     expect(staff.paneHtml()).toContain(`data-hspawn="${hero.id}"`);
     expect(canOrder(state, spawnHero('p1', hero.id, 'home_1'))).toBeNull();
+  });
+});
+
+describe('Galactic War reserve loadout', () => {
+  it('locks skills through mobilization and deployment, then recalls only the flagship', () => {
+    const { state, heroes, duration } = ready();
+    const hero = heroes.find(h => h.archetype === 'commander')!;
+    hero.stars = 2;
+    hero.equipped = ['rally_beacon', 'scan'];
+    const remove = unequipHeroAbility('p1', hero.id, 'scan');
+    const deploy = spawnHero('p1', hero.id, 'home_1');
+    const queued = order(state, deploy, state.time).state;
+    expect(canOrder(queued, remove)).toBe('E_HERO_MOBILIZING');
+    const field = advance(queued, duration).state;
+    expect(canOrder(field, remove)).toBe('E_HERO_DEPLOYED');
+    const fleet = field.fleets[field.heroes![hero.id]!.fleetId!]!;
+    fleet.units.push({ unit: 'cruiser', count: 2 });
+    const recall = demobilizeHero('p1', hero.id);
+    fleet.loading = [{ from: 'home_1', unit: 'infantry', count: 1, startAt: duration, doneAt: duration + 1 }];
+    expect(canOrder(field, recall)).toBe('E_FLEET_BUSY');
+    delete fleet.loading;
+    expect(canOrder(field, demobilizeHero('p2', hero.id))).toBe('E_FORBIDDEN');
+    const reserve = order(field, recall, duration).state;
+    expect(reserve.fleets[fleet.id]!.units).toEqual([{ unit: 'cruiser', count: 2 }]);
+    expect(reserve.heroes![hero.id]!.fleetId).toBeUndefined();
+    expect(canOrder(reserve, unequipHeroAbility('p1', hero.id, 'rally_beacon'))).toBe('E_NO_ABILITY');
+    const refitted = order(reserve, remove, duration).state;
+    expect(refitted.heroes![hero.id]!.equipped).toEqual(['rally_beacon']);
+    expect(canOrder(refitted, equipHeroAbility('p1', hero.id, 'scan'))).toBeNull();
+  });
+
+  it('lets a casualty refit during recovery and waits for a new mobilization order', () => {
+    const { state, heroes } = ready();
+    const hero = heroes.find(h => h.archetype === 'commander')!;
+    hero.stars = 2;
+    hero.alive = false;
+    hero.cooldowns.respawn = state.time + HOUR;
+    hero.equipped = ['rally_beacon'];
+    const refit = order(state, equipHeroAbility('p1', hero.id, 'scan'), state.time);
+    expect(refit.error).toBeUndefined();
+    const deploy = spawnHero('p1', hero.id, 'home_1');
+    expect(canOrder(refit.state, deploy)).toBe('E_RESPAWN_COOLDOWN');
+    const recovered = advance(refit.state, HOUR).state;
+    expect(recovered.heroes![hero.id]!.fleetId).toBeUndefined();
+    expect(canOrder(recovered, deploy)).toBeNull();
+    expect(recovered.heroes![hero.id]!.equipped).toEqual(['rally_beacon', 'scan']);
   });
 });

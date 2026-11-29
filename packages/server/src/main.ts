@@ -38,7 +38,7 @@ import { registerMetaCommerce } from './metaCommerce';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal';
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
 import { snapshotOf } from './persistence';
-import { admitSeat, seatClaim } from './joinSeat';
+import { accountHeroStars, admitSeat, seatClaim } from './joinSeat';
 import { checkProductionReadiness, configFromEnv } from './serverConfig';
 import { isMetricsReaderRequest, metricsReaderTokenFromEnv, operatorTokenFromEnv } from './operatorAccess';
 import { createAvaRoom, createMatchLoader, declareAvaWar } from './serverWiring';
@@ -475,7 +475,7 @@ const matchApi: MatchApiDeps = {
       release: () => accountStore.releaseSeat(matchId, nick),
       room,
       scientists: preferredScientists,
-      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId) } : {}),
+      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId), heroStars: () => accountHeroStars(stores.metaEconomy, accountId) } : {}),
     });
       if (!seat.ok)
         return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
@@ -705,7 +705,7 @@ const server = createMultiplayerServer({
           registerMedalApi(scope, { service: medalService, identify });
             }
           // Arsenal witryna (ARS-5) — read-only, session-gated: my own items only.
-          registerArsenalApi(scope, { store: stores.arsenalStore, presets: { store: stores.profileStore, data }, identify });
+          registerArsenalApi(scope, { store: stores.arsenalStore, economy: stores.metaEconomy, presets: { store: stores.profileStore, data }, identify });
           registerCorpMaterialsApi(scope, new CorpMaterials({ store: stores.metaEconomy, catalog: metaCatalog, corps: stores.corpStore }), identify, process.env.CORPORATIONS_MAINTENANCE !== '1');
           registerMetaEconomyApi(scope, {
             economy: metaEconomy,

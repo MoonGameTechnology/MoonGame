@@ -145,3 +145,20 @@ describe('deferred rewards for active eliminated players', () => {
     expect(await f.market.balance('alice')).toBe(62); // 12 for the match + 50 ⌖ of the season track's level 2
   });
 });
+
+it.each([
+  { winners: ['p2'], count: 1 },
+  { winners: ['p1'], count: 3 },
+  { winners: ['p2', 'p1'], count: 3 },
+])('grants the correct named token award for winners $winners', async ({ winners, count }) => {
+  const f = fixture();
+  f.finish();
+  const state = f.snapshot.state;
+  state.heroes = { h: { id: 'h', archetype: 'commander', owner: 'p1', stars: 1, location: 'home', cooldowns: {} } };
+  state.match.winner = winners[0]!;
+  state.match.winners = winners;
+  f.snapshot.matchRewardProgress!.players[rewardPlayerKey('p1', 0)]!.lastOrderAt = 99 * f.hour;
+  await f.delivery().deliver(f.snapshot);
+  const view = await f.service.matchRewards('alice', 'match');
+  expect(view.receipts[0]?.matchReward?.heroTokens).toMatchObject({ count });
+});

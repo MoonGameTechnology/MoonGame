@@ -1,6 +1,6 @@
-import { applyHeroSkillPreset, heroSkillLayout } from '../util/heroSkillPreset';
+import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout } from '../util/heroSkillPreset';
 import { heroModuleSlots } from '../state/heroFlagship';
-export { heroModuleSlots } from '../state/heroFlagship';
+export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
 import { heroFlagshipUnit } from '../state/heroFlagship';
 import { registerHeroFlagship } from './hero/flagship';
 import { carriesHeroFlagship, heroShipStack, rememberHeroModule } from '../util/heroLoadout';
@@ -338,7 +338,8 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
         ...def.startPassives.filter((id) => h.ctx.data.heroPassives[id]?.slotted),
       ].slice(0, def.slots),
     };
-    if (player.heroSkillPresets) applyHeroSkillPreset(hero, player.heroSkillPresets, h.ctx.data);
+    if (Object.values(h.state.heroes ?? {}).some(other => other.owner === fleet.owner && other.stars !== undefined)) hero.stars = 1;
+    if (player.heroSkillPresets || hero.stars !== undefined) applyHeroSkillPreset(hero, player.heroSkillPresets ?? {}, h.ctx.data);
     (h.state.heroes ??= {})[id] = hero;
     formHeroShip(h, hero, at);
     h.emit('hero.spawned', { owner: hero.owner, heroId: id, fleetId: hero.fleetId, at });
@@ -358,23 +359,17 @@ function chargeOrReject(h: HandlerContext, playerId: PlayerId, cost: ResourceBag
   payCost(player.resources, cost);
 }
 
-/** Extend the hero's instance loadout with a grant (skill-tree nodes, HERO-7). Deduped — a grant the hero already carries changes nothing, so
- *  no source can stack the same passive/ability twice. */
-/** Fallback skill-slot budget for a hero the rarity system doesn't cover yet — no
- *  `grade`, or a grade the shipped catalogue doesn't know. Base default, never a
- *  crash (modulesystem.md): a hero-less-rarity match keeps working on one slot. */
-const DEFAULT_SKILL_SLOTS = 1;
+function heroForSkillChange(h: HandlerContext, owner: PlayerId, heroId: string): Hero {
+  const hero = h.state.heroes?.[heroId];
+  if (!hero) return h.reject('E_NO_HERO');
+  if (hero.owner !== owner) return h.reject('E_FORBIDDEN');
+  const error = heroSkillChangeError(hero);
+  if (error) return h.reject(error);
+  return hero;
+}
 
-/** How many abilities `hero` may keep EQUIPPED at once (HPR-1.2).
- *
- *  Read from the hero's RARITY (`Hero.grade` → `data.heroGrades[].skillSlots`), which
- *  is the resolution of 2026-09-07: slots under skills come from rarity, while the
- *  archetype's `slots` stays the budget for FITTINGS. The two are different budgets
- *  with confusingly similar numbers — see `HeroGradeDefSchema`. */
 export function heroSkillSlots(hero: Hero, data: HandlerContext['ctx']['data']): number {
-  const grade = hero.grade;
-  if (grade === undefined) return DEFAULT_SKILL_SLOTS;
-  return data.heroGrades[grade]?.skillSlots ?? DEFAULT_SKILL_SLOTS;
+  return availableHeroSkillSlots(hero, data);
 }
 
 /** What the hero actually WEARS. Absent `equipped` ⇒ legacy loadout, where owning and
@@ -430,7 +425,7 @@ function killHero(h: HandlerContext, hero: Hero): void {
     const respawnAt = after(h, HERO_RESPAWN_HOURS);
     hero.cooldowns = hero.cooldowns ?? {};
     hero.cooldowns.respawn = respawnAt;
-    h.schedule(respawnAt, 'hero.respawn', { heroId: hero.id });
+    if (hero.stars === undefined) h.schedule(respawnAt, 'hero.respawn', { heroId: hero.id });
   }
   breakSiege(h, hero, 'died');
   h.emit('hero.died', { owner: hero.owner, heroId: hero.id, at: h.ctx.now });
@@ -669,7 +664,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '4.13.0',
+  version: '4.14.0',
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -1000,7 +995,7 @@ export const heroModule: GameModule = {
       chargeOrReject(h, action.playerId, def.cost);
 
       hero.skills = [...skills, node];
-      applyGrants(hero, def.grants, heroSkillSlots(hero, h.ctx.data));
+      applyGrants(hero, def.grants, heroSkillChangeError(hero) ? undefined : heroSkillSlots(hero, h.ctx.data));
       h.emit('hero.skill.unlocked', { owner: action.playerId, heroId, node, grants: def.grants });
     });
 
@@ -1014,16 +1009,14 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      if (hero.alive === false) return h.reject('E_HERO_DEAD');
+      const hero = heroForSkillChange(h, action.playerId, heroId);
       // Wearing what you don't own is the one thing this action must never allow —
       // otherwise the whole collection axis (drops, auction, ownership) is bypassed.
       // A slotted passive (PVR-6.16) is owned from `passives` and worn like an ability.
       const owned =
         (hero.abilities ?? []).includes(abilityId) || (hero.passives ?? []).includes(abilityId);
       if (!owned) return h.reject('E_NOT_OWNED');
+      if (hero.stars !== undefined && h.ctx.data.heroAbilities[abilityId]?.type.startsWith('spawn_')) return h.reject('E_NO_ABILITY');
       const equipped = equippedOf(hero);
       const slots = heroSkillSlots(hero, h.ctx.data);
       // Same generic slots+items gate as ship modules (SHIP-4),
@@ -1057,13 +1050,10 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      if (hero.alive === false) return h.reject('E_HERO_DEAD');
+      const hero = heroForSkillChange(h, action.playerId, heroId);
       const equipped = equippedOf(hero);
       if (!equipped.includes(abilityId)) return h.reject('E_NOT_EQUIPPED');
-      if (h.state.players[hero.owner]?.heroSkillPresets && hero.archetype && heroSkillLayout(hero.archetype, h.ctx.data).innate === abilityId)
+      if ((hero.stars !== undefined || h.state.players[hero.owner]?.heroSkillPresets) && hero.archetype && heroSkillLayout(hero.archetype, h.ctx.data).innate === abilityId)
         return h.reject('E_NO_ABILITY');
       // Writing the filtered list MATERIALISES `equipped` for a legacy hero: from here
       // on it says explicitly what is worn, which is exactly what taking a slot off

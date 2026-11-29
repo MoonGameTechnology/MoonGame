@@ -25,7 +25,7 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
-  heroSkillLayout,
+  availableHeroSkillSlots, heroSkillLayout, heroSkillChangeError, canDemobilizeHero,
   effectiveStats,
   activeHeroCount,
   heroActiveCap,
@@ -54,6 +54,7 @@ import {
   installHeroModule,
   uninstallHeroModule,
   equipHeroAbility,
+  demobilizeHero,
   unequipHeroAbility,
 } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
@@ -217,10 +218,15 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const deployLabel = state.techRules?.ruleset === 'main'
     ? t('hero.hq.mobilize', { h: fmtHrs(matchUnitHours(state, data.units[heroHullOf(hero)]?.buildTimeHours || 10)) })
     : t('hero.hq.deploy');
-  const deploy = mobilizing ? `<span class="hx-note">${mobilizing}</span>` : dead && (state.techRules?.ruleset !== 'main' || (hero.cooldowns.respawn ?? 0) > state.time)
-    ? `<span class="hx-dead">${t('hero.hq.dead')}</span>`
+  const canRecall = fleet && hero.stars !== undefined && canDemobilizeHero(state, hero);
+  const recall = fleet && hero.stars !== undefined
+    ? `<button class="hx-btn btn-second" data-hrecall="${esc(hero.id)}" ${canRecall ? '' : 'disabled'}>${t('hero.hq.recall')}</button>`
+      + (canRecall ? '' : `<small class="hx-note">${t('hero.hq.recall-requirements')}</small>`)
+    : '';
+  const deploy = mobilizing ? `<span class="hx-note">${mobilizing}</span>` : dead && ((hero.stars === undefined && state.techRules?.ruleset !== 'main') || (hero.cooldowns.respawn ?? 0) > state.time)
+    ? `<span class="hx-dead">${t('hero.hq.dead')}${hero.stars !== undefined && hero.cooldowns.respawn ? ' · ' + liveTimerHtml(hero.cooldowns.respawn, 'hms') : ''}</span>`
     : fleet
-      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>`
+      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>` + recall
       : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
   const summary = `<div class="pw-hero-stats"><div><small>${t('production.flagship')}</small><b>${esc(displayUnit(heroHullOf(hero)))}</b></div><div><small>${t('production.abilities')}</small><b>${wornOf(hero).length} / ${skillSlotsOf(hero)}</b></div><div><small>${t('production.status')}</small><b>${statusLabel}</b></div></div>`;
   const portrait = heroPortraitHtml(hero.archetype);
@@ -244,7 +250,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
 
 
   const dossier = view.dossier ? heroDossierHtml(hero, view.dossier, res) : '';
-  const innate = state.players[hero.owner]?.heroSkillPresets && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
+  const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
   return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), dossier, deploy);
 }
 
@@ -296,12 +302,8 @@ function heroTreeHtml(hero: HeroInst): string {
   return html + `</div>`;
 }
 
-/** Skill-slot budget of a hero — the rarity's `skillSlots`, mirroring the core's
- *  `heroSkillSlots`. Unknown/absent grade degrades to one slot, exactly as there. */
 function skillSlotsOf(hero: HeroInst): number {
-  const grade = hero.grade;
-  if (grade === undefined) return 1;
-  return data.heroGrades[grade]?.skillSlots ?? 1;
+  return availableHeroSkillSlots(hero, data);
 }
 
 /** The hull the hero's ship is made of — mirrors the core's `heroShipUnit`. */
@@ -375,6 +377,7 @@ function wornOf(hero: HeroInst): string[] {
  */
 function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
   const dead = hero.alive === false;
+  const locked = !!heroSkillChangeError(hero);
   // Slots hold abilities AND slotted passives (PVR-6.16): one list, one budget.
   const owned = [
     ...(hero.abilities ?? []).filter((a): a is string => a !== null && !!data.heroAbilities[a]),
@@ -401,7 +404,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(pd.name))}</span>` +
           `${skillInformation(tData(pd.name), t(pd.description ?? ''))}</div>` +
           `<div class="hx-bayact"><span class="hx-badge on">${t('hero.tree.passive')}</span>` +
-          `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>` +
+          `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>` +
           `</div></div>`,
       );
       continue;
@@ -419,12 +422,19 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
       `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}</span>` +
         `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>` +
         `<div class="hx-bayact">${cast}` +
-        (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>×</button>`) +
+        (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>`) +
         `</div></div>`,
     );
   }
   for (let i = 0; i < free; i += 1) {
     bays.push(`<button class="hx-bay off" data-htab="abilities">${t('hero.slot.empty')}</button>`);
+  }
+
+  if (hero.stars !== undefined) {
+    const ceiling = hero.grade ? data.heroGrades[hero.grade]?.skillSlots ?? 1 : 1;
+    for (let star = slots + 1; star <= ceiling; star++) {
+      bays.push(`<div class="hx-bay off">🔒 ${t('hero.slot.required-stars', { n: star })}</div>`);
+    }
   }
 
   // --- пул: чем владеет, но не носит ----------------------------------------
@@ -436,7 +446,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     if (pd) {
       const action =
         free > 0
-          ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
+          ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
           : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
       poolHtml +=
         `<div class="hx-row${free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
@@ -450,7 +460,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     const action = perk
       ? `<span class="hx-badge">${t('hero.abil.deploy-perk')}</span>`
       : free > 0
-        ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
+        ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
         : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
     poolHtml +=
       `<div class="hx-row${perk || free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
@@ -767,6 +777,11 @@ export function initHeroStaff(host: HeroStaffHost): {
     if (skillBtn) {
       host.order(unlockHeroSkill(host.me(), skillBtn.dataset.hskill!, skillBtn.dataset.node!));
       view = { ...view, dossier: null }; // the node is bought — dismiss its dossier
+      return 'repaint';
+    }
+    const recall = tg.closest<HTMLElement>('[data-hrecall]')?.dataset.hrecall;
+    if (recall) {
+      host.order(demobilizeHero(host.me(), recall));
       return 'repaint';
     }
     const equipBtn = tg.closest('[data-hequip]') as HTMLElement | null;

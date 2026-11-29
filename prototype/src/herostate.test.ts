@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { newGame, capitalOf, data, order } from './game';
 import { DEFAULT_SETUP } from './matchSetup';
 import { seatClaimAction } from '../../packages/server/src/joinSeat';
+import { initializeOrdinaryArsenal } from '../../packages/server/src/mainGameArsenal';
 import { unequipHeroAbility } from '../../decisions/actions';
 import { DEFAULT_HEROES, heroSlots } from './heroes';
 
@@ -93,4 +94,19 @@ it('locks exactly the signature in the existing grade budget for every starter',
     expect(order(state, unequipHeroAbility('p1', hero.id, fixed!), state.time).error).toBe('E_NO_ABILITY');
     if (ordinary) expect(order(state, unequipHeroAbility('p1', hero.id, ordinary), state.time).error).toBeUndefined();
   }
+});
+
+it('applies account stars only on admission and retains the match loadout after reload', () => {
+  const match = initializeOrdinaryArsenal(newGame(), data);
+  const hero = Object.values(match.heroes!).find(h => h.owner === 'p1' && h.archetype === 'commander')!;
+  expect(hero.stars).toBe(1);
+  expect(hero.equipped).toEqual(['rally_beacon']);
+  const claim = seatClaimAction('demo', 'p1', 0, {
+    heroStars: { commander: 2 }, heroPresets: { commander: ['scan', 'bulwark'] },
+  });
+  const joined = order(match, claim, 0);
+  expect(joined.error).toBeUndefined();
+  expect(JSON.parse(JSON.stringify(joined.state.heroes![hero.id]))).toMatchObject({
+    stars: 2, equipped: ['rally_beacon', 'scan'],
+  });
 });

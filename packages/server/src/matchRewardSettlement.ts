@@ -1,3 +1,5 @@
+import { galacticHeroGrade, galacticHeroIds } from '@void/shared-core';
+import grades from '../../../data/heroGrades.json';
 import { createHash } from 'node:crypto';
 import type { MetaCommandReceipt, MetaEconomyAccount } from '@void/protocol';
 import type { MetaEconomyTransaction } from './metaEconomyStore';
@@ -60,6 +62,22 @@ export async function settleFinalMatch(
     veteranMaterials,
     moduleChance: policy.moduleChance,
   };
+  if (eligible && reward.heroTokenCount) {
+    const candidates = galacticHeroIds.filter(id => {
+      const grade = galacticHeroGrade(id) as keyof typeof grades;
+      const cap = grades[grade].skillSlots;
+      const { stars, tokens } = account.heroProgress?.[id] ?? { stars: 1, tokens: 0 };
+      let needed = 0;
+      for (let star = stars; star < cap; star++) needed += star * 10;
+      return tokens < needed;
+    });
+    if (candidates.length) {
+      const id = candidates[Math.floor(rng(reward.seed + ':hero')() * candidates.length)]!;
+      const progress = ((account.heroProgress ??= {})[id] ??= { stars: 1, tokens: 0 });
+      progress.tokens = safeAdd(progress.tokens, reward.heroTokenCount);
+      receipt.matchReward.heroTokens = { hero: id, count: reward.heroTokenCount };
+    }
+  }
   receipt.sovereignsGranted = sovereigns;
   receipt.warrants = baseWarrants + killWarrants;
   if (sovereigns > 0) account.sovereigns = safeAdd(account.sovereigns ?? 0, sovereigns);

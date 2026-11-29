@@ -1455,6 +1455,19 @@ describe('hero — death and respawn', () => {
     };
   }
 
+  it('keeps a Galactic War casualty in reserve after recovery until the player deploys again', () => {
+    const initial = arena();
+    initial.heroes!['hero:p1']!.stars = 1;
+    const start = okApply(kernel.applyAction(initial, act('arrive', 'p1', { fleetId: 'F' }), kctx(0)));
+    const dead = okAdvance(kernel.advanceTo(start.state, kctx(2 * HOUR)));
+    const casualty = dead.state.heroes!['hero:p1']!;
+    expect(casualty.alive).toBe(false);
+    expect(casualty.cooldowns.respawn).toBeGreaterThan(2 * HOUR);
+    expect(dead.state.scheduled.some(e => e.type === 'hero.respawn')).toBe(false);
+    const ready = okAdvance(kernel.advanceTo(dead.state, kctx(30 * HOUR)));
+    expect(ready.state.heroes!['hero:p1']!.fleetId).toBeUndefined();
+  });
+
   it('kills the hero, schedules a respawn, then re-forms it at home', () => {
     const started = okApply(kernel.applyAction(arena(), act('arrive', 'p1', { fleetId: 'F' }), kctx(0)));
     const dead = okAdvance(kernel.advanceTo(started.state, kctx(2 * HOUR)));

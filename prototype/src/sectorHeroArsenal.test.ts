@@ -75,3 +75,16 @@ it('звёзды показывают точный переход, умение 
   expect(skill).toContain('Способность изучена!');
   expect(skill).not.toContain('★');
 });
+
+it('opens one configurable skill at two stars and prices the next one in named tokens', () => {
+  const detail = arsenalHeroDetailHtml('commander', {
+    heroProgress: { commander: { stars: 2, tokens: 19 } },
+  });
+  expect(detail.match(/data-ar-skill-slot=/g)).toHaveLength(1);
+  expect(detail).toContain('★ 2 / 4');
+  expect(detail).toMatch(/data-ar-star="commander"[^>]+disabled/);
+  const funded = arsenalHeroDetailHtml('commander', {
+    heroProgress: { commander: { stars: 2, tokens: 20 } },
+  });
+  expect(funded).toMatch(/data-ar-star="commander" data-from="2">/);
+});

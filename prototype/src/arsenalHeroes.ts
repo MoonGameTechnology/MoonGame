@@ -1,12 +1,13 @@
 import { t, tData } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { data } from './gameData';
-import { heroSkillLayout, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
+import { heroSkillLayout, nextHeroStarCost, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
 import { heroPictogram } from './heroPictograms';
 import { esc } from './format';
 
 interface PresetView {
   presets?: HeroSkillPresets;
+  heroProgress?: import('../../packages/shared-core/src/util/heroSkillPreset').GalacticHeroProgress;
   presetSlot?: number;
   presetBusy?: boolean;
   presetFailed?: boolean;
@@ -45,12 +46,18 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     ? `<details class="ar-hero-skill ar-fixed-skill"><summary>${skillLabel(locked)}<small>🔒 ${t('arsenal.heroes.skills')}</small></summary><p>${esc(t((data.heroPassives[locked] ?? data.heroAbilities[locked])!.description ?? ''))}</p></details>`
     : '';
   const disabled = view.presetBusy || view.presetFailed ? ' disabled' : '';
-  const tiles = slots.map((key, index) =>
+  const progress = view.heroProgress ? view.heroProgress[id] ?? { stars: 1, tokens: 0 } : undefined;
+  const open = progress ? Math.min(layout.slots, progress.stars) - Number(!!locked) : layout.removable;
+  const cost = progress ? nextHeroStarCost(progress.stars, layout.slots) : undefined;
+  const starPanel = progress ? `<div class="ar-hero-match"><b>★ ${progress.stars} / ${layout.slots}</b> · ${t('hero.star.tokens', { n: progress.tokens })}${cost === undefined ? '' : ` <button class="btn-second" data-ar-star="${esc(id)}" data-from="${progress.stars}"${disabled || progress.tokens < cost ? ' disabled' : ''}>${t('hero.star.raise', { n: cost })}</button>`}</div>` : '';
+  const tiles = slots.map((key, index) => index >= open
+    ? `<div class="ar-hero-skill">🔒 ${t('hero.slot.required-stars', { n: index + Number(!!locked) + 1 })}</div>`
+    :
     `<button type="button" data-ar-for-hero="${esc(id)}" data-ar-skill-slot="${index}" aria-expanded="${view.presetSlot === index}"${disabled}>` +
     (key ? skillLabel(key) : `<span aria-hidden="true">＋</span><b>${t('hero.slot.empty')}</b>`) + '</button>').join('');
   const index = view.presetSlot;
   let picker = '';
-  if (index !== undefined && index >= 0 && index < slots.length) {
+  if (index !== undefined && index >= 0 && index < open) {
     const choices = layout.pool.filter(key => key !== slots[index]).map(key =>
       `<button type="button" data-ar-skill-pick="${esc(key)}"${disabled}>${skillLabel(key)}</button>`).join('');
     const current = slots[index];
@@ -60,7 +67,7 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     picker = `<div class="ar-skill-picker">${description}<h4>${t('hero.slot.pool')}</h4><div class="ar-skill-tiles">${choices || `<p>${t('hero.abil.empty')}</p>`}</div>${remove}</div>`;
   }
   return `<article class="ar-hero-detail"><header>${heroPortraitHtml(id)}<h3 id="ar-dt-title">${esc(tData(hero.name))}</h3></header><p>${esc(t(hero.description ?? ''))}</p>
-      <h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
+      ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
       ${view.presetFailed ? `<p role="status">${t('arsenal.failed')} <button class="btn-second" data-ar-preset-retry aria-label="${esc(t('arsenal.heroes.retry'))}">↻</button></p>` : ''}
       <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p><button type="button" class="btn-second" data-ar-hero-match>${t('arsenal.heroes.open-match')} <span aria-hidden="true">→</span></button></div>
     </article>`;
