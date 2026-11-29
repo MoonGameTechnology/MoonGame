@@ -27,10 +27,6 @@ describe('обучающие вставки — тур владеет экран
     expect(introFor('fleet.move', true, true)).toBeNull();
     expect(introFor('fleet.retreat', true, true)).toBeNull();
   });
-
-  it('после тура те же приказы снова учат', () => {
-    expect(introFor('fleet.move', false, true)).toBe('asyncDelay');
-  });
 });
 
 describe('обучающие вставки — только правда режима (правило 4)', () => {

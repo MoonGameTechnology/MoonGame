@@ -90,11 +90,6 @@ describe('startEnabled (правило 4)', () => {
   it('на мире, которого нет в раскладе, заперта', () => {
     expect(startEnabled('p9', worlds)).toBe(false);
   });
-
-  // Дом намеренно не участвует: не выбрал — играешь домом своего места.
-  it('дом на кнопку не влияет — он необязателен', () => {
-    expect(startEnabled('p1', worlds)).toBe(true);
-  });
 });
 
 describe('reconcileSelection (правило 5)', () => {

@@ -291,15 +291,23 @@ describe('REFM-227 — нажатия ряда', () => {
     expect(env.notes).toContain(t('hint.pick-merge'));
   });
 
-  it('«Стоп» уходит только тем, кому его разрешает ядро — стоящему в группе ничего', async () => {
-    const { game, fleet, select, put, press, fly } = await boot();
+  it('«Стоп» останавливает движущиеся флоты выделения и исчезает из ряда', async () => {
+    const { game, fleet, cb, page, env, select, put, press, fly } = await boot();
     put(twin(fleet, 'x'));
     put(twin(fleet, 'y'));
     fly(fleet.id);
     fly('x');
     select(fleet.id, 'x', 'y');
+    cb.renderCmdBar();
+    expect(page.bar.innerHTML).toContain('data-cmd="stop"');
     press('stop');
     expect(orders()).toEqual([game.stopFleet('p1', fleet.id), game.stopFleet('p1', 'x')].map(bare));
+    for (const id of [fleet.id, 'x']) {
+      expect(env.world.fleets[id]!.movement).toBeNull();
+      expect(env.world.fleets[id]!.edge?.from).toBe(fleet.location);
+    }
+    expect(env.world.fleets.y!.location).toBe(fleet.location);
+    expect(page.bar.innerHTML).not.toContain('data-cmd="stop"');
   });
 
   it('«Штурм» без мыши уходит с ближней орбиты сразу, на телефоне — взводит прицел', async () => {

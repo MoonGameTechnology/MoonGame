@@ -74,7 +74,10 @@ try {
       await page.screenshot({ path: `.playwright-mcp/hero-ship-${locale}.png`, fullPage: true });
       await page.locator('[data-prep="hero-tab"][data-id="tree"]').click();
       for (const skill of ['neural_lace', 'overclocked_helm', 'corridor_sustained']) {
-        await page.locator(`[data-prep="skill-node"][data-id="${skill}"]`).click();
+        const tile = page.locator(`[data-prep="skill-node"][data-id="${skill}"]`);
+        await tile.click();
+        assert.equal(await tile.getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('.sz-tree-card h3').innerText(), await tile.locator('b').innerText());
         await page.locator(`[data-prep="skill"][data-id="${skill}"]`).click();
         await page.locator('#hero-reward[open]').waitFor();
         assert((await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.skills)).includes(skill));

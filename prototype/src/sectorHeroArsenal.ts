@@ -143,11 +143,7 @@ export function sectorHeroArsenalHtml(
     return `${out}</div>`;
   }
 
-  /**
-   * «Развитие»: дерево навыков линиями (`skillTreeLayout` + `academyTree.ts`) и карточка
-   * выбранного узла с покупкой. Изученное, доступное и закрытое различимы без текста; что
-   * именно не хватает закрытому, называет карточка.
-   */
+  /** Плитки навыков и карточка выбранного навыка с ценой и недостающими предпосылками. */
   function skillTree(p: SectorZeroProgress, hero: SectorHero): string {
     const data = h.data;
     const ids = Object.keys(data.heroSkillTrees).filter((id) =>

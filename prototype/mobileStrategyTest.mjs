@@ -38,6 +38,32 @@ async function checkProductionWindow(page, { fits, touchTarget, dismissIntro }) 
   await page.evaluate(() => window.__mobileTest.relockTech());
 }
 
+/** List and cancel metal with the viewport shortened as when the phone keyboard opens. */
+async function checkMarketOrder(page, touchTarget) {
+  await page.locator('[data-mtab="metal"]').tap();
+  const priceInput = page.locator('#mk-price');
+  const minPrice = Number(await priceInput.getAttribute('min'));
+  assert(minPrice > 0, 'metal has a minimum listing price');
+  const price = minPrice + 1;
+  await page.locator('#mk-amt').fill('5');
+  await priceInput.fill(String(price));
+  await page.setViewportSize({ width: 390, height: 480 });
+  assert.equal(await page.locator('#mk-amt').inputValue(), '5');
+  assert.equal(await priceInput.inputValue(), String(price));
+  await page.locator('[data-mkgo]').scrollIntoViewIfNeeded();
+  await touchTarget('[data-mkgo]');
+  await page.locator('[data-mkgo]').tap();
+  await page.waitForFunction(
+    (price) => window.__mobileTest.state().market.some((l) => l.amount === 5 && l.price === price),
+    price,
+  );
+  await page.locator('[data-mkcancel]').first().tap();
+  await page.waitForFunction(() => window.__mobileTest.state().market.length === 0);
+  await page.keyboard.press('Escape');
+  assert(!(await page.locator('#market').isVisible()));
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 /** Real phone layouts and actions through the existing controllers/reducer. */
 export async function checkMobileStrategy(browser, url) {
   const page = await browser.newPage({
@@ -255,7 +281,8 @@ export async function checkMobileStrategy(browser, url) {
   const phoneSpeed = async (locale) => {
     const pill = page.locator('#phone-speed');
     const row = page.locator('#speedbar');
-    const paused = new RegExp(`^‖ ${locale === 'ru' ? 'Пауза' : 'Pause'}$`);
+    const playing = /^▶ ×(1|10|100|3600)$/;
+    const resume = locale === 'ru' ? /^▶ Продолжить$/ : /^▶ Resume$/;
     // Надпись кнопки обновляет кадр, а не нажатие, — её ждут, а не читают сразу.
     const pillReads = async (text, what) => {
       try {
@@ -264,9 +291,11 @@ export async function checkMobileStrategy(browser, url) {
         assert.fail(what + ': ' + JSON.stringify(await pill.textContent()));
       }
     };
-    await pillReads(paused, 'the speed button shows the pause');
+    await pillReads(resume, 'the paused match offers Resume');
     assert(!(await row.isVisible()), 'the speed row is folded into its button');
     await touchTarget('#phone-speed');
+    await pill.tap();
+    await pillReads(playing, 'resuming restores the speed control');
     await pill.tap();
     await fits('#speedbar');
     assert(!(await page.locator('#tomenu').isVisible()), 'no ⌂ in the phone speed row');
@@ -298,7 +327,7 @@ export async function checkMobileStrategy(browser, url) {
     });
     assert.deepEqual(
       layout.buttons.map((b) => b.label),
-      ['‖', '▶', '▶▶', '×1', '×10', '×50', '×100'],
+      ['‖', '▶', '▶▶', '×1', '×10', '×100', '×3600'],
     );
     for (const b of layout.buttons) {
       assert(!b.covered, 'speed button is not covered: ' + JSON.stringify(b));
@@ -323,7 +352,7 @@ export async function checkMobileStrategy(browser, url) {
     );
     await page.locator('#spd-play').tap();
     assert(!(await row.isVisible()), 'choosing a speed folds the row');
-    await pillReads(/^▶ ×(1|10|50|100)$/, 'the button shows the new speed');
+    await pillReads(playing, 'the button shows the new speed');
     await pill.tap();
     await page.keyboard.press('Escape');
     assert(!(await row.isVisible()), 'Back folds the row');
@@ -331,7 +360,7 @@ export async function checkMobileStrategy(browser, url) {
     await page.locator('#phone-nav [data-phone-tab="map"]').tap();
     assert(!(await row.isVisible()), 'a tap elsewhere folds the row');
     await pressSpeed(page, '#spd-pause', { tap: true });
-    await pillReads(paused, 'the button shows the pause again');
+    await pillReads(resume, 'pausing offers Resume again');
   };
   try {
     for (const locale of ['ru', 'en']) {
@@ -387,25 +416,8 @@ export async function checkMobileStrategy(browser, url) {
         }
       }
     }
-    // Real local market action, with a shortened viewport as when a keyboard opens.
     await open('market');
-    await page.locator('[data-mtab="metal"]').tap();
-    await page.locator('#mk-amt').fill('5');
-    await page.locator('#mk-price').fill('3');
-    await page.setViewportSize({ width: 390, height: 480 });
-    assert.equal(await page.locator('#mk-amt').inputValue(), '5');
-    assert.equal(await page.locator('#mk-price').inputValue(), '3');
-    await page.locator('[data-mkgo]').scrollIntoViewIfNeeded();
-    await touchTarget('[data-mkgo]');
-    await page.locator('[data-mkgo]').tap();
-    await page.waitForFunction(() =>
-      window.__mobileTest.state().market.some((l) => l.amount === 5 && l.price === 3),
-    );
-    await page.locator('[data-mkcancel]').first().tap();
-    await page.waitForFunction(() => window.__mobileTest.state().market.length === 0);
-    await page.keyboard.press('Escape');
-    assert(!(await page.locator('#market').isVisible()));
-    await page.setViewportSize({ width: 390, height: 844 });
+    await checkMarketOrder(page, touchTarget);
     await open('tech');
     await page.locator('[data-ttab="space"]').tap();
     const before = await page.evaluate(
@@ -433,7 +445,9 @@ export async function checkMobileStrategy(browser, url) {
       'MOBILE_STRATEGY_PASS RU/EN, 320px, landscape, top bar row 1, two-line resource chips, bottom bar and More over toasts, speed button and its row, all tabs, dossiers, keyboard-size viewport, market/research actions and desktop restoration',
     );
   } catch (error) {
-    await page.screenshot({ path: 'prototype/dist/mobile-strategy-failure.png' });
+    await page.screenshot({ path: 'prototype/dist/mobile-strategy-failure.png' }).catch((screenshotError) => {
+      console.warn('Could not capture the failed mobile strategy check:', screenshotError.message);
+    });
     throw error;
   } finally {
     await page.close();
