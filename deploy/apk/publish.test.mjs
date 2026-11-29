@@ -207,6 +207,7 @@ it('renders a public CORS/no-cache file-only ingress with stable aliases',()=>{
   expect(site).toContain('Access-Control-Allow-Origin "*"');
   expect(site).toContain('Cache-Control "no-store"');
   expect(site).toContain('current/{re.apkAlias.2}');
+  expect(site).toContain('header @apk Content-Disposition "attachment; filename=Averion-Galactic-War.apk"');
   expect(site).not.toContain('browse');
   expect(()=>apkIngress('/data/../private')).toThrow();
 });

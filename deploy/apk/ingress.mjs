@@ -13,7 +13,7 @@ export function apkIngress(root='/srv/moongame-apk') {
         rewrite @alias /{re.apkAlias.1}/current/{re.apkAlias.2}
         @apk path *.apk
         header @apk Content-Type application/vnd.android.package-archive
-        header @apk Content-Disposition "attachment; filename=void-dominion.apk"
+        header @apk Content-Disposition "attachment; filename=Averion-Galactic-War.apk"
         file_server {
             root ${root}
         }
