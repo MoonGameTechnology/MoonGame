@@ -58,9 +58,9 @@ function addInvested(pool: Pool, state: Pick<GameState, 'pricing'>, data: GameDa
   const def = data.buildings[b.type];
   if (!def) return;
   // Цена партии, а не каталога: обломки — доля того, что за здание заплачено.
-  addBag(pool, matchCost(state, def.cost));
+  addBag(pool, matchCost(state, def.cost, 'building'));
   const paidUpgrades = Math.max(0, Math.floor(b.level) - 1);
-  for (const up of (def.upgrades ?? []).slice(0, paidUpgrades)) addBag(pool, matchCost(state, up.cost));
+  for (const up of (def.upgrades ?? []).slice(0, paidUpgrades)) addBag(pool, matchCost(state, up.cost, 'building'));
 }
 
 /** Hand `pool × share` to each winner, split between them. Splitting (rather than

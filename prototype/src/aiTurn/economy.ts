@@ -72,7 +72,7 @@ function keepLightsOn(bot: AiTurn, home: HomeTurn): void {
       );
     });
     if (queued) continue;
-    const cost = matchCost(state, data.buildings[b]?.cost) ?? {};
+    const cost = matchCost(state, data.buildings[b]?.cost, 'building') ?? {};
     if (!Object.keys(cost).every((r) => (pl.resources[r] ?? 0) >= (cost[r] ?? 0) + pad(r, 60))) continue;
     const site = [
       base,
@@ -124,7 +124,7 @@ function incomeOrders(bot: AiTurn, home: HomeTurn): void {
     yard.level < buildingMaxLevel(yardDef) &&
     incomeChain.every(has)
   ) {
-    const cost = matchCost(state, buildingLevel(yardDef, yard.level + 1).cost);
+    const cost = matchCost(state, buildingLevel(yardDef, yard.level + 1).cost, 'building');
     const order = upgradeBuilding(ai, base.id, 'shipyard');
     if (
       Object.keys(cost).every((r) => (pl.resources[r] ?? 0) >= (cost[r] ?? 0) + pad(r, 60)) &&
@@ -191,7 +191,7 @@ function mineOrders(bot: AiTurn, home: HomeTurn): void {
         )
       )
         continue;
-      const cost = matchCost(state, buildingLevel(data.buildings.mine, mine.level + 1).cost);
+      const cost = matchCost(state, buildingLevel(data.buildings.mine, mine.level + 1).cost, 'building');
       if (
         (pl.resources.metal ?? 0) >=
         (cost.metal ?? 0) + 2 * (hull.metal ?? 0) + pad('metal', ORDER_RESERVE.metal ?? 0)
@@ -253,7 +253,7 @@ function leaderInvest(bot: AiTurn, home: HomeTurn): void {
         const inst = base.buildings.find((x) => x.type === b);
         if (!def || !inst || inst.level >= buildingMaxLevel(def)) continue;
         if (pendingUpgrade(base.id, b)) continue;
-        const cost = matchCost(state, buildingLevel(def, inst.level + 1).cost);
+        const cost = matchCost(state, buildingLevel(def, inst.level + 1).cost, 'building');
         if (!Object.keys(cost).every((r) => (pl.resources[r] ?? 0) >= (cost[r] ?? 0) + pad(r, 60)))
           continue;
         const order = upgradeBuilding(ai, base.id, b);

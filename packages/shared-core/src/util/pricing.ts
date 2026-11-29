@@ -26,21 +26,24 @@ function validFactor(f: number | undefined): number {
 
 /** Цена в этой партии: каждая строка каталога × множитель своего ресурса, вверх до
  *  целого (дробной цены у игрока не бывает). Без цен партии — тот же объект. */
-export function matchCost(state: Pick<GameState, 'pricing'>, cost: ResourceBag): ResourceBag;
+export function matchCost(state: Pick<GameState, 'pricing'>, cost: ResourceBag, category?: 'building'): ResourceBag;
 export function matchCost(
   state: Pick<GameState, 'pricing'>,
   cost: ResourceBag | undefined,
+  category?: 'building',
 ): ResourceBag | undefined;
 export function matchCost(
   state: Pick<GameState, 'pricing'>,
   cost: ResourceBag | undefined,
+  category?: 'building',
 ): ResourceBag | undefined {
   const table = state.pricing?.cost;
-  if (!cost || !table) return cost;
+  const premium = category === 'building' ? validFactor(state.pricing?.buildingCost) : 1;
+  if (!cost || (!table && premium === 1)) return cost;
   const out: ResourceBag = {};
   for (const res of Object.keys(cost)) {
     const amount = cost[res] ?? 0;
-    out[res] = amount > 0 ? Math.ceil(amount * factor(table, res)) : amount;
+    out[res] = amount > 0 ? Math.ceil(amount * factor(table, res) * premium) : amount;
   }
   return out;
 }

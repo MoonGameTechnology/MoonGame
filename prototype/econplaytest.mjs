@@ -97,7 +97,7 @@ function runMatch(seed, n) {
       if (e.type === 'building.constructed' || e.type === 'building.upgraded') {
         const owner = p.owner ?? ownerOfPlanet(state, p.planetId);
         if (owner && spend[owner]) {
-          const cost = matchCost(state, buildingCost(p.building, p.level ?? 1));
+          const cost = matchCost(state, buildingCost(p.building, p.level ?? 1), 'building');
           for (const [r, v] of Object.entries(cost))
             spend[owner].building[r] = (spend[owner].building[r] ?? 0) + v;
           built[owner][p.building] = (built[owner][p.building] ?? 0) + 1;

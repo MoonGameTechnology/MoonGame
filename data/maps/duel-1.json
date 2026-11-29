@@ -800,6 +800,7 @@
       "credits": 3
     },
     "hours": 2,
+    "buildingCost": 1.5,
     "buildingHours": 2,
     "unitHours": 2,
     "start": {

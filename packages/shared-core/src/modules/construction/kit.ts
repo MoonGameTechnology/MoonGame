@@ -86,13 +86,13 @@ export function orderSpec(
     const def = data.buildings[p.building];
     if (!def) return null;
     const level1 = buildingLevel(def, 1);
-    return { hours: matchBuildingHours(state, level1.buildTimeHours), cost: matchCost(state, level1.cost) };
+    return { hours: matchBuildingHours(state, level1.buildTimeHours), cost: matchCost(state, level1.cost, 'building') };
   }
   if (p.kind === 'upgrade' && typeof p.building === 'string' && typeof p.level === 'number') {
     const def = data.buildings[p.building];
     if (!def) return null;
     const next = buildingLevel(def, p.level);
-    return { hours: matchBuildingHours(state, next.buildTimeHours), cost: matchCost(state, next.cost) };
+    return { hours: matchBuildingHours(state, next.buildTimeHours), cost: matchCost(state, next.cost, 'building') };
   }
   if (p.kind === 'unit' && typeof p.unit === 'string' && typeof p.count === 'number') {
     const def = data.units[p.unit];

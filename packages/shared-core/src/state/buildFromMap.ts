@@ -673,11 +673,12 @@ export function buildStateFromMap(map: MatchMap, data: GameData, options: BuildF
   }
 
   if (map.pricing) {
-    const { cost, shipCost, hours, buildingHours, unitHours, start } = map.pricing;
+    const { cost, shipCost, hours, buildingCost, buildingHours, unitHours, start } = map.pricing;
     base.pricing = {
       ...(cost ? { cost: { ...cost } } : {}),
       ...(shipCost ? { shipCost: { ...shipCost } } : {}),
       ...(hours !== undefined ? { hours } : {}),
+      ...(buildingCost !== undefined ? { buildingCost } : {}),
       ...(buildingHours !== undefined ? { buildingHours } : {}),
       ...(unitHours !== undefined ? { unitHours } : {}),
       ...(start ? { start: { ...start } } : {}),

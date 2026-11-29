@@ -190,7 +190,7 @@ function codexBuildBtn(kind: string, id: string): string {
       if (inst.level >= max) return '';
       const code = canOrder(live(), upgradeBuilding(me(), p.id, id));
       if (code !== null) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
-      const c = def ? matchCost(live(), buildingLevel(def, inst.level + 1).cost) : undefined;
+      const c = def ? matchCost(live(), buildingLevel(def, inst.level + 1).cost, 'building') : undefined;
       return `<button class="cx-build" data-cx-upg="${id}">${afford(c) ? t('side.build.upgrade', { c: '' }) : t('build.action.queue') + ' · '}${cost(c, myRes())}</button>`;
     }
     const buildable = canBuildHere(p, id, data, feedsOnBiomass(live(), me(), data));
@@ -200,7 +200,7 @@ function codexBuildBtn(kind: string, id: string): string {
     if (!buildable || game.buildingLocked(p.id, id)) return '';
     const code = canOrder(live(), buildBuilding(me(), p.id, id));
     if (code) return `<div class="pw-order-block">${esc(refusalText(code))}</div>`;
-    const price = matchCost(live(), data.buildings[id]?.cost);
+    const price = matchCost(live(), data.buildings[id]?.cost, 'building');
     return `<button class="cx-build" data-build="building:${id}">▣ ${t(afford(price) ? 'codex.build-here' : 'build.action.queue')} · ${cost(price, myRes())}</button>`;
   }
   if (kind === 'u' && data.units[id]) {

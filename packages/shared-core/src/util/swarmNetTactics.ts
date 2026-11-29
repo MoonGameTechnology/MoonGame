@@ -44,6 +44,7 @@
  *    средства: бесплатного узла и охраны за спиной нет. Починка важнее цепочки к фронту.
  *    Цепочку, которую не дотянуть (разрыв лейна длиннее связи), Рой не начинает.
  */
+import { matchCost } from './pricing';
 import type { FleetId, GameState, Planet, PlanetId, PlayerId } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { buildingLevel } from '../data/schemas';
@@ -374,7 +375,7 @@ export function swarmNetPlan(state: GameState, data: GameData, npc: PlayerId): S
     centerBuilding &&
     !standing &&
     !queued((p) => p.kind === 'building' && p.building === centerBuilding) &&
-    affords(data.buildings[centerBuilding]!.cost)
+    affords(matchCost(state, data.buildings[centerBuilding]!.cost, 'building'))
   ) {
     plan.builds.push({ planetId: yard.id, building: centerBuilding });
   }

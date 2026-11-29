@@ -42,7 +42,7 @@ export function openHome(bot: AiTurn, base: Planet, pl: Player): HomeTurn {
       return q.kind === 'building' && q.planetId === planetId && q.building === b;
     });
   const affordable = (b: string): boolean => {
-    const cost = matchCost(state, data.buildings[b]?.cost) ?? {};
+    const cost = matchCost(state, data.buildings[b]?.cost, 'building') ?? {};
     return Object.keys(cost).every((r) => (pl.resources[r] ?? 0) >= (cost[r] ?? 0) + pad(r, 60));
   };
   /** Разрешает ли ЯДРО это здание здесь и сейчас, если отвлечься от денег.

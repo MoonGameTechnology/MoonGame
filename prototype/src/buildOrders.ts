@@ -58,10 +58,10 @@ export function queuedCost(
     const n = q.count ?? 1;
     return n === 1 ? per : Object.fromEntries(Object.entries(per).map(([r, v]) => [r, v * n]));
   }
-  if (q.kind === 'building') return matchCost(state, data.buildings[q.id]?.cost);
+  if (q.kind === 'building') return matchCost(state, data.buildings[q.id]?.cost, 'building');
   // Апгрейд: цена перехода с ТЕКУЩЕГО уровня постройки (см. шапку про смещение).
   const inst = state.planets[planetId]?.buildings.find((b) => b.type === q.id);
-  return inst ? matchCost(state, data.buildings[q.id]?.upgrades[inst.level - 1]?.cost) : undefined;
+  return inst ? matchCost(state, data.buildings[q.id]?.upgrades[inst.level - 1]?.cost, 'building') : undefined;
 }
 
 /**

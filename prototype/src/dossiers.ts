@@ -664,7 +664,7 @@ export function createDossiers(host: DossierHost): {
       // Цена и срок — ЭТОГО уровня: вход для L1, апгрейд для L2+ (то же поле, из
       // которого платит ядро, — buildingLevel сводит их одинаково).
       const rows = [
-        cxRow(t('codex.row.cost'), resourceComparisonHtml(matchCost(host.state(), lv.cost), matchCost(host.state(), ref.cost), undefined, true)),
+        cxRow(t('codex.row.cost'), resourceComparisonHtml(matchCost(host.state(), lv.cost, 'building'), matchCost(host.state(), ref.cost, 'building'), undefined, true)),
         cxRow(t('codex.row.build-time'), comparisonHtml(matchBuildingHours(host.state(), lv.buildTimeHours ?? 0), matchBuildingHours(host.state(), ref.buildTimeHours ?? 0), t('codex.value.hours', { n: matchBuildingHours(host.state(), lv.buildTimeHours ?? 0) }), true)),
         cxRow(t('codex.row.hp'), comparisonHtml(lv.hp ?? 0, ref.hp ?? 0)),
       ];
