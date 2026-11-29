@@ -28,7 +28,7 @@ import { isCorridorEdge } from '../state/corridor';
 import { laneRoad, polylineLength } from '../state/roads';
 import { distance } from '../state/route';
 import { getStance, stanceToRelation } from '../state/diplomacy';
-import { sightCircles, type SightCircle } from '../state/visibility';
+import { isVisibleTo, sightCircles, type SightCircle } from '../state/visibility';
 import { detectSignals, fleetSignalStrength, type SignalEmitter } from '../state/radarSignals';
 import { requireOwnedUnengagedFleet } from '../util/fleet';
 import {
@@ -395,6 +395,17 @@ function rescheduleFor(h: HandlerContext, fleetId: string): void {
   }
 }
 
+function missileDefenseShot(
+  h: HandlerContext, missile: Fleet, owner: string, source: { fleetId: string } | { planetId: string },
+  from: RoadPoint, to: RoadPoint, destroyed: boolean,
+): void {
+  // Only the defender and an attacker who can identify the firing position may see the trace.
+  const observed = !missile.flight?.blindLaunch && isVisibleTo(h.state, missile.owner, source, h.ctx.data);
+  h.emit('missileDefense.fired', {
+    owner, playerId: observed ? missile.owner : owner, fromPoint: { ...from }, toPoint: { ...to }, destroyed,
+  });
+}
+
 /** Finite volleys along the flight, with the same reload pool as shuttle PD. They wear down
  *  the missile's hull (its unit, SM-3.7b) — the same hull shuttles hit. */
 function intercepted(
@@ -429,6 +440,7 @@ function intercepted(
       attackerFleet: f.id,
     });
     hp -= dealt;
+    missileDefenseShot(h, m, f.owner, { fleetId: f.id }, at, position, hp <= 0);
     f.pdCooldownUntil = h.ctx.now + fittedCycleMs(f.units, 'pointDefense', h.ctx);
     if (hp <= 0) {
       h.emit('rocketMine.intercepted', {
@@ -458,6 +470,7 @@ function intercepted(
       attacker: planet.owner,
       defender: m.owner,
     });
+    if (power > 0) missileDefenseShot(h, m, planet.owner, { planetId: planet.id }, planet.position, position, hp <= 0);
     if (hp <= 0) {
       h.emit('rocketMine.intercepted', {
         owner: m.owner,

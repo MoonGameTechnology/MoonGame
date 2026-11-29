@@ -127,6 +127,19 @@ const arcAt = (calls: Call[], c: XY, r: number) =>
 const FAR = { x: 1e7, y: 1e7 };
 
 describe('REFM-234 — залпы огня', () => {
+  it.each([false, true])('ПРО сначала летит и только потом вспыхивает; кольцо при уничтожении=%s', async destroyed => {
+    const { fx, env, frame, home, next } = await boot();
+    fx.addFlak({ tier: 'missileDefense', from: home.position, to: next.position, at: env.now, destroyed });
+    env.now += 100;
+    fx.drawFlak();
+    expect(frame.named('stroke')).toHaveLength(1);
+    expect(frame.named('arc')).toHaveLength(0);
+    frame.calls.length = 0;
+    env.now += 350;
+    fx.drawFlak();
+    expect(frame.named('arc')).toHaveLength(destroyed ? 2 : 1);
+  });
+
   it('залп: трасса от источника к цели видом своего тира и вспышка у цели; погасший уходит из очереди', async () => {
     const { fx, env, frame, home, next, at } = await boot();
     for (const tier of ['orbital', 'close', 'intercept', 'pointDefense', 'strike'] as FlakTier[]) {
@@ -315,8 +328,8 @@ describe('REFM-234 — стык вспышек с main.ts', () => {
     expect(MAIN).not.toMatch(/\b(aaShots|captureFlashes|mineFlashes|goFlash|noticeFlashes)\b/);
     expect(MAIN).not.toMatch(/\bfunction (drawFlak|drawCaptureFlashes|drawMineFlashes|drawGoFlash|drawNoticeFlashes|noticeFlash)\(/);
     expect(FEED).not.toMatch(/\b(aaShots|captureFlashes|mineFlashes|goFlash|noticeFlashes)\b/);
-    // Четыре тира огня из событий: ПКО, перехват, корабельное ПВО, удар шаттлов.
-    expect(FEED.match(/\baddFlak\(\{/g)).toHaveLength(4);
+    // Источники визуальных залпов: ПКО, перехват, корабельное ПВО, удар шаттлов и ПРО.
+    expect(FEED.match(/\baddFlak\(\{/g)).toHaveLength(5);
     // Захват — событие и предпросмотр волны в инструментах разработчика.
     expect(FEED.match(/\bflashProvince\(/g)).toHaveLength(1);
     expect(MAIN.match(/\bflashProvince\(/g)).toHaveLength(1);

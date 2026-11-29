@@ -397,6 +397,10 @@ export function handleEvents(events: DomainEvent[]) {
   const nowMs = Date.now();
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
+    if (e.type === 'missileDefense.fired') {
+      showMissileDefense(p, ME);
+      continue;
+    }
     const ordnanceKey = ordnanceLogKey(e.type, p, ME);
     if (ordnanceKey) note(t(ordnanceKey, { damage: Math.round(Number(p.damage) || 0) }));
     if (tellSpyJourney(e.type, p, note)) continue; // SPY-8/23: отправка и путь своего шпиона
@@ -1264,4 +1268,12 @@ export function resetEventFeed(): void {
   strays.clear();
   logLines.length = 0; // fresh log — drop notes from the menu-background match
   eventLog.length = 0; // ONB-5: the return digest belongs to THIS match only
+}
+
+function showMissileDefense(p: Record<string, unknown>, me: string): void {
+  if (p.owner !== me && p.playerId !== me) return;
+  const from = p.fromPoint as { x: number; y: number } | undefined;
+  const to = p.toPoint as typeof from;
+  if (!from || !to || ![from.x, from.y, to.x, to.y].every(Number.isFinite)) return;
+  addFlak({ tier: 'missileDefense', from, to, destroyed: p.destroyed === true, at: performance.now() });
 }

@@ -21,10 +21,11 @@ const data = parseGameData({
   version: '1',
   resources: ['metal'],
   factions: {},
-  buildings: {},
+  buildings: { zonal_aa: { name: 'Area Defense', cost: {}, buildTimeHours: 0, hp: 30, pointDefense: 90 } },
   events: {},
   units: {
     ship: { faction: 'x', stats: { hp: 100, attack: 1, defense: 1, speed: 100 }, signature: 1 },
+    light_guard: { faction: 'x', stats: { hp: 100, attack: 1, defense: 1, speed: 100, pointDefense: 1 } },
     guard: {
       faction: 'x',
       stats: { hp: 100, attack: 1, defense: 1, speed: 100, pointDefense: 90 },
@@ -1400,4 +1401,39 @@ describe('a flying missile is a fleet without orders (SM-3.7b)', () => {
     );
     expect(r).toMatchObject({ ok: false, code: 'E_NO_ROCKET_MINELAYER' });
   });
+});
+
+it.each([false, true])('captures the actual missile-defense volley and impact position (blind=%s)', blind => {
+  const s = world();
+  s.fleets.target!.units = [{ unit: 'guard', count: 1 }];
+  const launch = armed(s);
+  const flight = missiles(launch)[0]!.flight!;
+  if (blind) flight.blindLaunch = true;
+  const result = kernel.advanceTo(launch, { now: launch.time + HOUR / 60, data });
+  if (!result.ok) throw Error(result.code);
+  const shot = result.events.find(e => e.type === 'missileDefense.fired');
+  expect(shot?.payload).toMatchObject({
+    owner: launch.fleets.target!.owner, destroyed: true,
+    fromPoint: { x: expect.any(Number), y: 0 }, toPoint: { x: expect.any(Number), y: 0 },
+    ...(blind ? { unobservedBy: 'p', playerId: launch.fleets.target!.owner } : {}),
+  });
+  expect(missiles(result.state)).toHaveLength(0);
+});
+
+it('shows a nonlethal ship volley, then the planetary intercept after the missile leaves the map', () => {
+  const s = world();
+  s.fleets.target!.units = [{ unit: 'light_guard', count: 1 }];
+  s.planets.C = {
+    ...structuredClone(s.planets.B!), id: 'C', owner: 'q', position: { x: 278, y: 0 },
+    buildings: [{ type: 'zonal_aa', hp: 30, level: 1 }], links: [],
+  };
+  const launch = armed(s);
+  const result = kernel.advanceTo(launch, { now: missiles(launch)[0]!.flight!.arrivesAt, data });
+  if (!result.ok) throw Error(result.code);
+  const shots = result.events.filter(e => e.type === 'missileDefense.fired');
+  expect(shots.map(e => e.payload)).toEqual([
+    expect.objectContaining({ owner: 'q', destroyed: false }),
+    expect.objectContaining({ owner: 'q', fromPoint: { x: 278, y: 0 }, destroyed: true }),
+  ]);
+  expect(missiles(result.state)).toHaveLength(0);
 });
