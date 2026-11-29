@@ -53,6 +53,27 @@ describe('verified atomic site publication',()=>{
       expect(await install(2)).toBe(false);
     } finally {await rm(root,{recursive:true,force:true});}
   });
+  it('finishes interrupted retention on an identical release without downloading again', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'apk-retention-'));
+    const lane = 'player';
+    const dir = join(root, lane);
+    const options = { root, lane, signed: signed(manifest(9)), publicKey, acquire, verify, checkSpace: false };
+    try {
+      await installRelease(options);
+      // Model a stopped publisher just after switching current, before pruning the ninth build.
+      for (let version = 1; version <= 8; version++) await mkdir(join(dir, version + '-deadbee'));
+      const retry = { ...options, acquire: () => { throw Error('unexpected APK download'); } };
+      expect(await installRelease(retry)).toBe(false);
+      expect((await readdir(dir)).sort()).toEqual([
+        '2-deadbee', '3-deadbee', '4-deadbee', '5-deadbee', '6-deadbee',
+        '7-deadbee', '8-deadbee', '9-deadbee', 'current',
+      ]);
+      expect(await readlink(join(dir, 'current'))).toBe('9-deadbee');
+      expect(await readFile(join(dir, 'current/latest.apk'))).toEqual(bytes);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it.each(['interrupted','digest','signature'])('keeps previous APK+JSON when %s fails',async(kind)=>{
     const root=await mkdtemp(join(tmpdir(),'apk-failure-'));
     try {
@@ -195,7 +216,11 @@ it('keeps a verified legacy release unchanged but refuses any unmanifested newer
  try {
   await installRelease({root,lane:'player',signed:signed(),publicKey,acquire,verify,checkSpace:false});
   const legacy=vc=>({get:async()=>({body:Buffer.from(JSON.stringify({tag_name:'player',body:`<!-- void:versionCode=${vc} void:sha=deadbee -->`,assets:[]}))})});
+  // A restored current pointer can name a build older than the other directories.
+  for (let version = 2; version <= 9; version++) await mkdir(join(root, 'player', version + '-deadbee'));
   expect(await syncLane(root,'player',{...legacy(1),publicKey})).toBe(false);
+  expect(await readFile(join(root, 'player/current/latest.apk'))).toEqual(bytes);
+  expect(await readdir(join(root, 'player'))).not.toContain('2-deadbee');
   await expect(syncLane(root,'player',{...legacy(2),publicKey})).rejects.toThrow('E_APK_RELEASE');
   expect(await readlink(join(root,'player/current'))).toBe('1-deadbee');
  } finally {await rm(root,{recursive:true,force:true});}

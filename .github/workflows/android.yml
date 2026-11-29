@@ -13,8 +13,7 @@ name: Android APK (prototype)
 # Runs on GitHub's ubuntu runner, which has the Android SDK preinstalled. On main it
 # also publishes each APK to its rolling prerelease for a stable download link.
 # Branch builds compile the unsigned release only. On main the protected publication job
-# rebuilds the same unsigned release itself (no artifact storage — the quota was hit on
-# 2026-11-28) and signs it; branch builds never see a key.
+# builds and signs both profiles directly. Neither job uploads Actions artifacts.
 #
 # Signing. The build job produces an UNSIGNED, non-debuggable release APK and never sees
 # a key. Only the protected main publication job signs it, with the private release
@@ -55,6 +54,7 @@ concurrency:
 
 jobs:
   build-apk:
+    if: github.ref != 'refs/heads/main'
     name: Assemble release APK (${{ matrix.profile }})
     runs-on: ubuntu-latest
     strategy:
@@ -65,16 +65,10 @@ jobs:
             html: void-dominion.html
             vn_prefix: alpha
             app_id: com.voiddominion.prototype
-            release_tag: alpha
-            asset: void-dominion-alpha.apk
-            release_title: Averion — Alpha (rolling, dev client)
           - profile: player
             html: void-dominion-player.html
             vn_prefix: player
             app_id: com.voiddominion.player
-            release_tag: player
-            asset: void-dominion-player.apk
-            release_title: Averion — Player (rolling)
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:
@@ -82,16 +76,12 @@ jobs:
       HTML: ${{ matrix.html }}
       VN_PREFIX: ${{ matrix.vn_prefix }}
       APP_ID: ${{ matrix.app_id }}
-      RELEASE_TAG: ${{ matrix.release_tag }}
-      ASSET: ${{ matrix.asset }}
-      RELEASE_TITLE: ${{ matrix.release_title }}
       # The game server the APK's address field starts on until the player connects
       # elsewhere (mobile/inject-build.mjs → decisions/serverAddress.ts, rule 8): the
       # playtest server. Its ALLOWED_ORIGINS must include the APK origin http://localhost.
       VOID_SERVER: https://playaverion.com
     steps:
       - name: Assert the release signing keys are unavailable to branch builds
-        if: github.ref != 'refs/heads/main'
         env:
           # Pass booleans only: the keys themselves must never enter a build process.
           REPOSITORY_SIGNING_SECRET_PRESENT: ${{ secrets.APK_MANIFEST_SIGNING_KEY != '' }}

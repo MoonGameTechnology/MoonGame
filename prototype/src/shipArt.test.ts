@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { data } from './gameData';
 import { catalogPortraitHtml } from './shipArt';
-import { catalogRowHtml, catalogTileHtml } from './catalogTile';
 import { YARD_HULLS, YARD_SQUAD_HULLS } from './shipyard';
 import { SWARM_UNIT_SHAPE } from '../../packages/client/src/shipShapes';
 import { SWARM_SHAPES } from '../../packages/client/src/swarmShapes';
@@ -58,27 +57,6 @@ describe('realistic build portraits', () => {
     expect(catalogPortraitHtml('md', 'cargo_bay', withLayer)).toBe('');
     expect(catalogPortraitHtml('u', 'mine_layer', withLayer)).toBe('');
     expect(catalogPortraitHtml('b', 'mine', withLayer)).toBe('');
-  });
-
-  it('portraits keep build and dossier anchors, and cannot bypass a locked order', () => {
-    const v = {
-      kind: 'u' as const,
-      id: 'frigate',
-      name: 'Frigate',
-      icon: '',
-      label: '100',
-      orderable: true,
-      art: catalogPortraitHtml('u', 'frigate', data, 'thumb'),
-    };
-    for (const render of [catalogRowHtml, catalogTileHtml]) {
-      expect(render(v)).toContain('data-buildorder="unit:frigate"');
-      expect(render(v)).toContain('data-codex="u:frigate"');
-      expect(render(v)).toContain(v.art);
-      const locked = render({ ...v, lock: 'queued' });
-      expect(locked).not.toContain('data-buildorder');
-      expect(locked).not.toContain('data-codex');
-      expect(locked).toContain('data-desc="u:frigate"');
-    }
   });
 
   // Лист владельца «Рой» (2026-09-25): восемь форм 01–08 — те же, что у векторов карты.

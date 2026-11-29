@@ -1,8 +1,8 @@
 // Host-only pull publisher. No HTTP listener, SSH key, GitHub write token or Docker API.
-import { mkdir, readFile, writeFile, rename, symlink, unlink, readdir, rm, statfs } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, symlink, unlink, readdir, realpath, rm, statfs } from 'node:fs/promises';
 import { openSync, closeSync, writeSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateManifest, openSignedManifest, LANES, apkName, distribution, CURRENT_SIGNERS } from '../../mobile/apk-manifest.mjs';
 import { verifyApk } from '../../mobile/apk-verify.mjs';
@@ -67,6 +67,18 @@ function currentManifest(text,lane,publicKey) {
   const origins = [distribution.origin, "https://77-221-140-87.sslip.io"];
   return typeof value?.payload==='string' ? openSignedManifest(value,lane,publicKey,CURRENT_SIGNERS,origins).manifest : validateManifest(value,lane,CURRENT_SIGNERS,origins);
 }
+
+// Keep the active release and the seven most recent other builds in this lane.
+async function pruneBuilds(dir) {
+  const active = basename(await realpath(join(dir, 'current')));
+  const entries = await readdir(dir, { withFileTypes: true });
+  const previous = entries
+    .filter(entry => entry.isDirectory() && entry.name !== active && /^\d+-[a-f0-9]{7,40}$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
+  for (const name of previous.slice(7)) await rm(join(dir, name), { recursive: true, force: true });
+}
+
 /** Commit immutable files first, then switch ONE pointer shared by JSON and APK. */
 export async function installRelease({ root, lane, signed, acquire, verify=verifyApk, checkSpace=true, statfsImpl=statfs, publicKey=distribution.manifestPublicKey }) {
   // Clients verify the same signature; the host refuses to publish what they would refuse.
@@ -80,6 +92,7 @@ export async function installRelease({ root, lane, signed, acquire, verify=verif
   catch(e) { if(e.code!=='ENOENT')throw new Error('E_APK_CURRENT', { cause:e }); }
   if(current && m.versionCode<=current.versionCode) {
     if(m.versionCode===current.versionCode && m.apkSha256!==current.apkSha256)throw new Error('E_APK_VERSION_REUSE');
+    await pruneBuilds(dir);
     return false;
   }
   if(checkSpace) {
@@ -99,9 +112,7 @@ export async function installRelease({ root, lane, signed, acquire, verify=verif
     await rm(join(dir,target),{recursive:true,force:true});
     await rename(stage,join(dir,target));
     await symlink(target,pointer);await rename(pointer,join(dir,'current'));
-    // At most eight published builds per lane; current is always retained.
-    const builds=(await readdir(dir)).filter(x=>/^\d+-[a-f0-9]{7,40}$/.test(x)).sort((a,b)=>Number(b.split('-')[0])-Number(a.split('-')[0]));
-    for(const old of builds.slice(8)) if(old!==target)await rm(join(dir,old),{recursive:true,force:true});
+    await pruneBuilds(dir);
     return true;
   } finally { await rm(stage,{recursive:true,force:true}); await unlink(pointer).catch(()=>{}); }
 }
@@ -118,7 +129,10 @@ export async function syncLane(root,lane,{ get=download, publicKey=distribution.
     const current=currentManifest(await readFile(join(root,lane,'current/latest.json'),'utf8'),lane,publicKey);
     const vc=/void:versionCode=(\d+)/.exec(release.body||'');
     const sha=/void:sha=([a-f0-9]{7,40})/.exec(release.body||'');
-    if(vc && sha && Number(vc[1])===current.versionCode && sha[1]===current.sha)return false;
+    if(vc && sha && Number(vc[1])===current.versionCode && sha[1]===current.sha) {
+      await pruneBuilds(join(root, lane));
+      return false;
+    }
     throw new Error('E_APK_RELEASE');
   }
   const assetUrl=(asset,name)=>{
