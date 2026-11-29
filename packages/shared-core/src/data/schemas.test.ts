@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseGameData, safeParseGameData, buildingLevel, buildingMaxLevel, TEAM_FORMATS } from './schemas';
 import { composeGameDataBundle } from './loadGameData';
+import { fleetSightBonus } from '../state/fleetSight';
 import { canEquip, moduleAllowed, validateLoadout } from '../util/loadout';
 import {
   DEFAULT_COALITION_FACTOR,
@@ -61,7 +62,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.103');
+    expect(data.version).toBe('0.1.104');
     expect(data.units.cruise_missile!.warhead!.damage).toBe(30);
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');
@@ -206,12 +207,17 @@ describe('game data schema (docs/architecture.md §2)', () => {
     }
   });
 
-  it('дальнюю оптику можно установить и заказать только на корпусе разведчика', () => {
+  it('дальнюю оптику можно заказать на разведчике и установить вместе с радаром на дозорном фрегате', () => {
     const data = parseGameData(loadShippedBundle());
     const optics = 'long_range_optics';
     expect(canEquip('scout', data.units.scout!, [], optics, data)).toEqual({ ok: true });
+    const picket = data.units.picket_frigate!;
+    const modules = ['radar_module', optics];
+    expect(canEquip('picket_frigate', picket, ['radar_module'], optics, data)).toEqual({ ok: true });
+    expect(validateLoadout('picket_frigate', picket, modules, data)).toEqual({ ok: true });
+    expect(fleetSightBonus({ units: [{ unit: 'picket_frigate', count: 1, modules }] }, data)).toBe(20);
     for (const [id, hull] of Object.entries(data.units)) {
-      const expected = id === 'scout' ? { ok: true } : { ok: false, code: 'E_NOT_ALLOWED' };
+      const expected = ['scout', 'picket_frigate'].includes(id) ? { ok: true } : { ok: false, code: 'E_NOT_ALLOWED' };
       expect(validateLoadout(id, hull, [optics], data), id).toEqual(expected);
     }
   });

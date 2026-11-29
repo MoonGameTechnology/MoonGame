@@ -152,7 +152,8 @@
     "allowed": {
       "domain": "space",
       "units": [
-        "scout"
+        "scout",
+        "picket_frigate"
       ]
     }
   },

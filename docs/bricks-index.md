@@ -64,7 +64,7 @@
 | SPM-9 | ⏳ | core proto | `docs/backlog.md` | «Остаться на этом слое». |
 | SPM-10 | ✅ | core proto | `docs/backlog.md` | Задания шпионов дороже, сложные берут микроэлектронику. |
 | SIEGE-2 | ✅ | data proto cli | `docs/backlog.md` | Корпуса «Осадная пика» в игре нет. |
-| SCOUT-OPTICS | ✅ | data | `docs/backlog.md` | Модуль «Дальняя оптика» устанавливается только на корпус |
+| SCOUT-OPTICS | ✅ | data | `docs/backlog.md` | «Дальняя оптика» доступна разведчику и дозорному фрегату. |
 | A1 | ✅ |  | `docs/backlog-archive.md` | Проекция visibleState(state, viewerId, data) — identify (1 прыжок) + |
 | A1m | ✅ |  | `docs/backlog-archive.md` | Память последнего увиденного (вариант B): GameState.fog (per-player |
 | A2 | ✅ |  | `docs/backlog-archive.md` | радар-постройка с 3 уровнями |
