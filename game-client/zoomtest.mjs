@@ -126,15 +126,26 @@ try {
       if (profile === 'player') await page.evaluate(() => window.__zoomTest.playerBoard());
       else for (const id of ['hub-solo', 'setupgo']) await page.locator('#' + id).tap();
       await page.locator('#maploading').waitFor({ state: 'hidden' });
-      if (profile === 'player' && compatibility) {
+      if (profile === 'player') {
         // Sample a small copy of the presented canvas. Reading the real context
         // would change browser heuristics on the very path under test.
         const painted = await page.evaluate(async () => {
+          const lost = window.__mapLayer.activeCanvas;
+          const lostContext = lost.getContext('2d');
+          lostContext.save();
+          lostContext.resetTransform();
+          lostContext.clearRect(0, 0, lost.width, lost.height);
+          lostContext.restore();
+          lostContext.isContextLost = () => true;
+          lost.dispatchEvent(new window.Event('contextlost'));
+          for (let i = 0; i < 60 && window.__mapLayer.activeCanvas === lost; i++)
+            await new Promise(requestAnimationFrame);
+          let visible = window.__mapLayer.activeCanvas !== lost;
           const canvas = document.getElementById('map');
           const copy = document.createElement('canvas');
           copy.width = 48; copy.height = 64;
           const ctx = copy.getContext('2d', { willReadFrequently: true });
-          for (let frame = 0; frame < 12; frame++) {
+          for (let frame = 0; visible && frame < 12; frame++) {
             await new Promise(requestAnimationFrame);
             ctx.clearRect(0, 0, copy.width, copy.height);
             ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
@@ -145,11 +156,13 @@ try {
               const rgb = data[i] + data[i + 1] + data[i + 2];
               lo = Math.min(lo, rgb); hi = Math.max(hi, rgb);
             }
-            if (hi - lo < 30) return false;
+            visible = hi - lo >= 30;
           }
-          return true;
+          delete lostContext.isContextLost;
+          lost.dispatchEvent(new window.Event('contextrestored'));
+          return visible;
         });
-        assert(painted, 'large map presents visible detail on successive frames');
+        assert(painted, 'large map switches to its spare and presents detail on successive frames after loss');
       }
       // Changing the stored preference must not replace the live canvas/context or game.
       await page.evaluate(() => window.__zoomTest.settings());

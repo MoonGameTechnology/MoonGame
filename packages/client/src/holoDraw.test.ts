@@ -20,6 +20,22 @@ describe('holographic sprite context recovery', () => {
     clearHolographicSprites();
     vi.unstubAllGlobals();
   });
+  it('keeps planets visible and avoids repeated allocations when sprite contexts are unavailable', () => {
+    const createElement = vi.fn(() => ({ getContext: () => null }));
+    vi.stubGlobal('document', { createElement });
+    const target = { globalAlpha: 1, save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(),
+      arc: vi.fn(), stroke: vi.fn(), drawImage: vi.fn() };
+    const ctx = target as unknown as CanvasRenderingContext2D;
+    prepareSphere(ctx, 2, '#35d6e6');
+    for (let i = 0; i < 4; i++) {
+      blitGlow(ctx, 2, '#35d6e6', 20, 30, 6, 1);
+      blitSphere(ctx, 2, '#35d6e6', 20, 30, 6);
+    }
+    expect(createElement).toHaveBeenCalledTimes(2);
+    expect(target.drawImage).not.toHaveBeenCalled();
+    expect(target.arc).toHaveBeenCalledWith(20, 30, 6, 0, 2 * Math.PI);
+    expect(target.stroke).toHaveBeenCalledTimes(4);
+  });
   it.each([blitGlow, blitSphere])(
     'composes sprite opacity with the current LOD layer and restores it without save()',
     (draw) => {
