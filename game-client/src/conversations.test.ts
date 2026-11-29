@@ -36,7 +36,7 @@ function hostOf(over: Partial<ConversationsHost> = {}): ConversationsHost {
     seatBadge: () => ({ icon: '◆', tag: 'tag' }),
     fmtStamp: (at) => `T${at}`,
     ownerColor: () => '#0ff',
-    threadDiploHtml: (id) => `<div class="tdip-${id}"></div>`,
+    mapOffersHtml: () => '',
     offerControlsHtml: (seat, st, mine) => (mine ? `<i>wait-${st}</i>` : `<i>answer-${seat}-${st}</i>`),
     stanceLabel: (st) => `[${st}]`,
     ...over,
@@ -224,9 +224,10 @@ describe('конверсации — список и заголовок', () => 
 
   it('в личке есть дипломатия, в групповом канале — нет', () => {
     const c = initConversations(hostOf());
-    expect(c.threadHtml()).not.toContain('tdip-');
+    expect(c.threadHtml()).not.toContain('data-diplomacy=');
     c.open('p2');
-    expect(c.threadHtml()).toContain('tdip-p2');
+    expect(c.threadHtml()).toContain('data-diplomacy="p2"');
+    expect(c.threadHtml()).toContain('dp-relation');
   });
 
   it('открытая переписка подсвечена в списке', () => {

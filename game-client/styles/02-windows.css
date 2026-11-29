@@ -157,7 +157,6 @@
 .cw-leave{border:1px solid var(--line);color:var(--dim);}
 .cw-leave.sure{border-color:#ff6b6b;color:#ff8f8f;}
 /* COAL-1: дипломатия внутри лички — висящие предложения и кнопки нового */
-.dp-tdip{border-top:1px solid var(--line-hi);padding:7px 10px;display:flex;flex-direction:column;gap:6px;}
 .dp-offer{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:var(--fs-caption);color:var(--ink);
   border:1px solid var(--line);border-radius:7px;padding:6px 8px;}
 .dp-offer span{flex:1 1 140px;}
@@ -165,7 +164,6 @@
 .dp-offer.out{color:var(--dim);}
 .dp-dec{padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--dim);
   font:700 var(--fs-caption) var(--sf-font);cursor:pointer;}
-.dp-propose{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:var(--fs-caption);color:var(--dim);}
 .dp-cvnone{font-size:var(--fs-caption);color:var(--dim);padding:8px 6px;line-height:1.5;}
 #diplo .dpbox{display:flex;flex-direction:column;width:min(460px,96vw);max-height:88vh;background:var(--glass);
   border:1px solid var(--cyan);border-radius:10px;overflow:hidden;

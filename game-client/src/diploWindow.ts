@@ -65,6 +65,7 @@ import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
 import { marketGoods } from '../../packages/shared-core/src/data/marketGoods';
+import { openChatDiplomacy } from './chatDiplomacy';
 import { openTreatyDialog } from './treatyDialog';
 import { mountChatTranslation } from './chatTranslation';
 import { openReports, type ReportSession } from './playerReports';
@@ -359,7 +360,7 @@ function proposeStance(target: string, to: DiplomaticStance): void {
     game.note(t('comms.bots-no-coalition'));
     return;
   }
-  const block = to === 'alliance' ? allianceBar(target) : coalitionTreatyLocked(s, ME, target) ? 'err.coalition-leaving' : null;
+  const block = stanceBlock(target, to);
   if (block) { game.note(t(block)); return; }
   // diplomacy.declare escalates / files the offer / commits a matching counter-offer;
   // feedback comes back uniformly via handleEvents (solo and NET alike).
@@ -496,6 +497,27 @@ function allianceBar(id: string): string | null {
   return coalitionInviteBlock(s, ME, id);
 }
 /** Кнопки стоек и договора карт для места — общие у ростера, карточки и лички. */
+function stanceBlock(id: string, stance: DiplomaticStance): string | null {
+  return stance === 'alliance' ? allianceBar(id) : coalitionTreatyLocked(game.state(), game.me(), id) ? 'err.coalition-leaving' : null;
+}
+function showDiplomacy(seat: string, warOnly = false): void {
+  if (warOnly) {
+    const block = stanceBlock(seat, 'war');
+    if (block) { game.note(t(block)); return; }
+  }
+  openChatDiplomacy({
+    state: () => game.state(), me: () => game.me(), name: sessionName, stanceLabel: stanceRu, stanceBlock,
+    declare: (target, stance) => {
+      proposeStance(target, stance);
+      if (warOnly) {
+        refreshOpenPlayerCard();
+        if (diploOpen && diploTab === 'diplo') renderDiplo();
+      }
+    },
+    maps: toggleMapShare,
+    treaty: (target, op) => openTreatyDialog(game, target, marketGoods(data), sessionName(target), op),
+  }, seat, warOnly);
+}
 function stanceButtonsHtml(id: string): string {
   const s = game.state();
   const ME = game.me();
@@ -503,7 +525,7 @@ function stanceButtonsHtml(id: string): string {
   const st = getStance(s, ME, id);
   return (
     STANCES.map((sk) => {
-      const barKey = sk === 'alliance' ? allianceBar(id) : coalitionTreatyLocked(s, ME, id) ? 'err.coalition-leaving' : null;
+      const barKey = stanceBlock(id, sk);
       const barred = barKey !== null;
       // Чей ход — `offerAffordance.ts` (REFM-201), та же формула, что у кнопки карт.
       // ЗДЕСЬ подавитель — запрет: предложить коалицию боту нельзя вовсе, поэтому и
@@ -519,16 +541,12 @@ function stanceButtonsHtml(id: string): string {
     }).join('') + mapShareBtnHtml(id)
   );
 }
-/**
- * COAL-1: дипломатия внутри лички над полем ввода: висящий обмен картами (карточка с
- * «принять/отказаться» или «ждём ответа») и кнопки нового предложения. Предложение
- * СТОЙКИ сюда не выводится: оно стоит запросом в самой переписке (`offerControlsHtml`).
- */
-function threadDiploHtml(id: string): string {
+/** Предложение обмена картами и ответ в ленте личной переписки. */
+function mapOffersHtml(id: string): string {
   const s = game.state();
   const ME = game.me();
   if (!s.players[id] || id === ME) return '';
-  const who = esc(game.names()[id] ?? id);
+  const who = esc(sessionName(id));
   const cards: string[] = [];
   const incoming = (what: string, accept: string, kind: 'stance' | 'map'): string =>
     `<div class="dp-offer in"><span>${t('diplo.offer.in', { who, what })}</span>` +
@@ -548,10 +566,7 @@ function threadDiploHtml(id: string): string {
       `<div class="dp-offer out">⏳ ${t('diplo.offer.out', { what: t('comms.mapshare') })}</div>`,
     );
   }
-  return (
-    `<div class="dp-tdip">${cards.join('')}` +
-    `<div class="dp-propose"><span>${t('diplo.offer.make')}</span>${stanceButtonsHtml(id)}</div></div>`
-  );
+  return cards.join('');
 }
 /** Ответ на висящее предложение стойки прямо в строке переписки: входящее — «принять /
  *  отказаться» (те же кнопки и запреты, что в ростере), своё — «ждём ответа». */
@@ -616,7 +631,7 @@ export const conversations = initConversations({
   seatBadge,
   fmtStamp,
   ownerColor: (owner) => game.ownerColor(owner),
-  threadDiploHtml,
+  mapOffersHtml,
   offerControlsHtml,
   stanceLabel: stanceRu,
 });
@@ -686,8 +701,9 @@ export function refreshThreadDiplo(): void {
     const fresh = document.querySelector('#diplo .dp-cvlist');
     if (fresh) fresh.scrollTop = scrolled;
   }
-  const box = document.querySelector('#diplo .dp-tdip');
-  if (box) box.outerHTML = threadDiploHtml(conversations.current());
+  const relation = document.querySelector('#diplo .dp-relation');
+  if (relation) relation.textContent = stanceRu(getStance(game.state(), game.me(), was));
+  document.querySelector('dialog.dp-menu[open]')?.dispatchEvent(new Event('diplo-refresh'));
   // Запросы в самой переписке тоже живые: принятое или отозванное гасит свои кнопки.
   renderDiploFeed();
 }
@@ -800,6 +816,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       // перерисовать после — дело экрана, и здесь это сама карточка (правило 1).
       const intent = diploIntent(tg);
       if (intent && intent.kind !== 'message') {
+        if (intent.kind === 'stance' && intent.stance === 'war') return showDiplomacy(intent.seat, true);
         if (intent.kind === 'stance') proposeStance(intent.seat, intent.stance as DiplomaticStance);
         else if (intent.kind === 'map') toggleMapShare(intent.seat);
         refreshSeatCard(seat);
@@ -830,6 +847,8 @@ export function initDiploWindow(host: DiploWindowHost): void {
   if (diploEl) {
     diploEl.addEventListener('click', (e) => {
       const tg = e.target as HTMLElement;
+      const menuSeat = tg.closest<HTMLElement>('[data-diplomacy]')?.dataset.diplomacy;
+      if (menuSeat) return showDiplomacy(menuSeat);
       const treaty = tg.closest<HTMLElement>('[data-treaty]');
       if (treaty) {
         const seat = conversations.current();
@@ -881,7 +900,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       const dec = tg.closest('[data-decline]') as HTMLElement | null;
       if (dec?.dataset.seat) {
         declineFrom(dec.dataset.seat, dec.dataset.decline);
-        renderDiplo();
+        refreshThreadDiplo();
         return;
       }
       // Тот же разбор, что и у карточки игрока (`diploClick.ts`, REFM-139) — а перерисовку
@@ -889,9 +908,11 @@ export function initDiploWindow(host: DiploWindowHost): void {
       // ветвей сохранён (правило 3).
       const intent = diploIntent(tg);
       if (intent && intent.kind !== 'message') {
+        if (intent.kind === 'stance' && intent.stance === 'war') return showDiplomacy(intent.seat, true);
         if (intent.kind === 'stance') proposeStance(intent.seat, intent.stance as DiplomaticStance);
         else if (intent.kind === 'map') toggleMapShare(intent.seat);
-        renderDiplo();
+        if (diploTab === 'msgs') refreshThreadDiplo();
+        else renderDiplo();
         return;
       }
       if (intent?.kind === 'message') {
