@@ -106,12 +106,13 @@ async function boot() {
   const palette = await import('./mapPalette');
   palette.initMapPalette({ world: () => env.world, me: () => 'p1', ctx: () => frame.ctx, dpr: () => 1 } as never);
   const fx = await import('./mapEffects');
-  fx.initMapEffects({ world: () => env.world, ctx: () => frame.ctx });
+  const sound = vi.fn();
+  fx.initMapEffects({ sound, world: () => env.world, ctx: () => frame.ctx });
   const home = Object.values(world.planets).find((p) => p.owner === 'p1')!;
   const next = world.planets[home.links![0]!]!;
   /** Экранная точка мира. */
   const at = (p: XY) => camera.world(p);
-  return { fx, camera, palette, env, frame, view, home, next, at };
+  return { sound, fx, camera, palette, env, frame, view, home, next, at };
 }
 
 /** Есть ли дуга радиуса `r` с центром в `c` (с точностью до 1e-6). */
@@ -127,6 +128,20 @@ const arcAt = (calls: Call[], c: XY, r: number) =>
 const FAR = { x: 1e7, y: 1e7 };
 
 describe('REFM-234 — залпы огня', () => {
+  it('озвучивает видимый залп один раз и хлопок только при уничтожении', async () => {
+    const { fx, env, home, next, sound } = await boot();
+    for (const [tier, destroyed] of [['pointDefense', false], ['missileDefense', false], ['missileDefense', true]] as const) {
+      fx.addFlak({ tier, from: home.position, to: next.position, at: env.now, destroyed });
+      fx.drawFlak(); fx.drawFlak();
+      env.now += 400;
+      fx.drawFlak(); fx.drawFlak();
+      fx.clearFlak();
+    }
+    fx.addFlak({ tier: 'missileDefense', from: FAR, to: FAR, destroyed: true, at: env.now });
+    fx.drawFlak();
+    expect(sound.mock.calls.flat()).toEqual(['flakBurst', 'interceptorLaunch', 'interceptorLaunch', 'interceptorHit']);
+  });
+
   it.each([false, true])('ПРО сначала летит и только потом вспыхивает; кольцо при уничтожении=%s', async destroyed => {
     const { fx, env, frame, home, next } = await boot();
     fx.addFlak({ tier: 'missileDefense', from: home.position, to: next.position, at: env.now, destroyed });

@@ -13,8 +13,8 @@ import {
 const IDS = Object.keys(SOUND_PATCHES) as SoundId[];
 
 describe('патчи — инварианты ненавязчивости', () => {
-  it('каталог покрывает все шесть жестов, и у каждого есть анти-трель зазор', () => {
-    expect(IDS.sort()).toEqual(['close', 'error', 'radar', 'send', 'start', 'tap']);
+  it('каталог покрывает интерфейс и оборонительные залпы, и у каждого есть анти-трель зазор', () => {
+    expect(IDS.sort()).toEqual(['close', 'error', 'flakBurst', 'interceptorHit', 'interceptorLaunch', 'radar', 'send', 'start', 'tap']);
     for (const id of IDS) expect(SOUND_MIN_GAP[id]).toBeGreaterThan(0);
   });
 
@@ -28,7 +28,7 @@ describe('патчи — инварианты ненавязчивости', () 
   });
 
   it('пинг развёртки — самый тихий в каталоге: игрок его не вызывал', () => {
-    // Единственный звук, который звучит САМ, без жеста игрока. Поэтому его пик обязан
+    // Развёртка работает постоянно. Поэтому пик радара обязан
     // быть ниже любого звука-ответа, а зазор — длиннее: иначе рабочий радар с полудюжиной
     // контактов превращает фон приборной панели в трель.
     const radar = patchPeakBudget(SOUND_PATCHES.radar);

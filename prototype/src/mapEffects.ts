@@ -16,8 +16,9 @@ import { rgba } from '../../packages/client/src/holoDraw';
 import { toBake } from '../../decisions/mapLayerView';
 import { LANDING_FLASH_MS, landingBurst } from '../../decisions/troopTransferEffects';
 import { AA_SHOTS_MAX, capShots } from './fireEffects';
+import type { DefenseSound } from './sound';
 import { drawFlakShot } from './drawFlakShot';
-import { FLAK_LIFE_MS, type FlakTier } from './flakTiers';
+import { FLAK_LIFE_MS, INTERCEPT_ARRIVAL, type FlakTier } from './flakTiers';
 import { fadeOf, flashDone, flashProgress, growRadius, noticeRing, waveRadius } from './flashFx';
 import { fxBlur, motionOn } from './graphicsPrefs';
 import { visible, world } from './mapCamera';
@@ -30,6 +31,7 @@ export interface MapEffectsHost {
   world(): GameState;
   /** Контекст канваса карты. */
   ctx(): CanvasRenderingContext2D;
+  sound(id: DefenseSound): void;
 }
 
 let game: MapEffectsHost;
@@ -50,6 +52,7 @@ export interface FlakShot {
   // расходится только вид (`flakTiers.ts`), поэтому второй копии этого блока не заводим.
   tier: FlakTier;
   destroyed?: boolean;
+  audioPhase?: 'launch' | 'impact';
 }
 
 // Orbital-AA volleys to visualize (H2): map-space endpoints captured at event time
@@ -104,6 +107,14 @@ export function drawFlak(): void {
       const b = world(shot.to);
       if (!visible(a, 160) && !visible(b, 160)) continue;
       const k = flashProgress(nowMs, shot.at, FLAK_LIFE_MS);
+      if (!shot.audioPhase && (shot.tier === 'pointDefense' || shot.tier === 'missileDefense')) {
+        shot.audioPhase = 'launch';
+        if (k < INTERCEPT_ARRIVAL) game.sound(shot.tier === 'pointDefense' ? 'flakBurst' : 'interceptorLaunch');
+      }
+      if (shot.tier === 'missileDefense' && shot.destroyed && k >= INTERCEPT_ARRIVAL && shot.audioPhase !== 'impact') {
+        shot.audioPhase = 'impact';
+        game.sound('interceptorHit');
+      }
       drawFlakShot(cx, shot.tier, a, b, k, fxBlur, shot.destroyed);
 
     }

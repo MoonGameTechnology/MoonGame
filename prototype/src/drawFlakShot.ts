@@ -1,5 +1,5 @@
 import { rgba } from '../../packages/client/src/holoDraw';
-import { FLAK_LIFE_MS, flakBurstRadius, flakDashOffset, flakLook, type FlakTier } from './flakTiers';
+import { FLAK_LIFE_MS, INTERCEPT_ARRIVAL, flakBurstRadius, flakDashOffset, flakLook, type FlakTier } from './flakTiers';
 import { fadeOf } from './flashFx';
 import type { XY } from './fireEffects';
 
@@ -10,7 +10,7 @@ export function drawFlakShot(cx: CanvasRenderingContext2D, tier: FlakTier, a: XY
   const missile = tier === 'missileDefense';
   // At a planet the terminal approach can project onto the very same pixel.
   const origin = missile && Math.hypot(a.x - b.x, a.y - b.y) < 3 ? { x: a.x - 8, y: a.y + 8 } : a;
-  const arrival = 0.45;
+  const arrival = INTERCEPT_ARRIVAL;
   const tip = missile ? Math.min(1, progress / arrival) : 1;
   const tail = missile ? Math.max(0, Math.min(1, progress / arrival - 0.38)) : 0;
   const impact = missile ? Math.max(0, (progress - arrival) / (1 - arrival)) : progress;

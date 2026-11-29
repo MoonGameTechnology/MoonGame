@@ -69,6 +69,7 @@ export interface FlakLook {
 
 /** Жизнь трассы в миллисекундах — одна на все тиры. */
 export const FLAK_LIFE_MS = 700;
+export const INTERCEPT_ARRIVAL = 0.45;
 /** Делитель хода штриха: чем меньше, тем быстрее ползёт трасса (правило 4). */
 const DASH_SPEED = 12;
 
