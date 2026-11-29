@@ -52,6 +52,7 @@ function authApp(options: AuthAppOptions = {}): FastifyInstance {
     users: new MemoryUserStore(),
     signSession: (accountId, login, pwfp) =>
       signSessionToken({ accountId, login, pwfp }, SIGN, { ttlSeconds: 3600 }),
+    verifySession: (token) => verifySessionToken(token, VERIFY),
     scryptParams: FAST,
     ...options,
   });
@@ -583,6 +584,67 @@ describe('SE-1.x · session gate on the match API', () => {
     });
     expect(after.statusCode).toBe(401);
     expect(after.json()).toEqual({ error: 'E_AUTH' });
+  });
+});
+
+describe('/auth/change-password', () => {
+  const login = 'ChangingPilot';
+  const currentPassword = 'current orbital password';
+  const newPassword = 'future orbital password';
+  const path = '/auth/change-password';
+
+  async function setup() {
+    const users = new MemoryUserStore();
+    const revoked = vi.fn(async () => {});
+    const server = authApp({ users, onPasswordChanged: revoked });
+    const user = await users.createUser(login, await hashPassword(currentPassword, FAST));
+    if (!user.ok) throw new Error("Expected a test account");
+    return { server, users, user, revoked };
+  }
+
+  const tokenOf = async (server: FastifyInstance) => {
+    const response = await post(server, '/auth/login', { login, password: currentPassword });
+    expect(response.statusCode).toBe(200);
+    return (response.json() as { token: string }).token;
+  };
+
+  const change = (server: FastifyInstance, token?: string, body = { currentPassword, newPassword }) =>
+    server.inject({ method: 'POST', url: path, payload: body,
+      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+    });
+
+  it('authenticates the old password, rotates sessions and accepts the new password for login', async () => {
+    const { users, user, revoked, server } = await setup();
+    const token = await tokenOf(server);
+    expect((await change(server)).statusCode).toBe(401);
+    expect((await change(server, token, { currentPassword: newPassword, newPassword })).statusCode).toBe(401);
+    expect((await change(server, token, { currentPassword, newPassword: 'short' })).statusCode).toBe(400);
+    expect((await change(server, token, { currentPassword, newPassword: currentPassword })).json()).toEqual({ error: 'E_PASSWORD_UNCHANGED' });
+    expect(revoked).not.toHaveBeenCalled();
+
+    const result = await change(server, token);
+    expect(result.statusCode).toBe(200);
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.json()).toMatchObject({ accountId: user.userId, login });
+    const fresh = await verifySessionToken(result.json().token, VERIFY);
+    expect(fresh.ok && await liveSession(fresh.claim, users)).toMatchObject({ accountId: user.userId });
+    expect((await change(server, token)).statusCode).toBe(401);
+    expect((await post(server, '/auth/login', { login, password: currentPassword })).statusCode).toBe(401);
+    expect((await post(server, '/auth/login', { login, password: newPassword })).statusCode).toBe(200);
+    expect(revoked).toHaveBeenCalledExactlyOnceWith(user.userId);
+  });
+
+  it('rejects a password write if logout revokes the authorizing session before the write', async () => {
+    const { users, user, revoked, server } = await setup();
+    const token = await tokenOf(server);
+    const update = users.setPasswordIfCurrent.bind(users);
+    vi.spyOn(users, 'setPasswordIfCurrent').mockImplementationOnce(async (...args) => {
+      await users.revokeSessions(user.userId);
+      return update(...args);
+    });
+    expect((await change(server, token)).statusCode).toBe(409);
+    expect((await post(server, '/auth/login', { login, password: currentPassword })).statusCode).toBe(200);
+    expect(revoked).not.toHaveBeenCalled();
   });
 });
 

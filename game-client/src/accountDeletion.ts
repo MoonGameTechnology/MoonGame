@@ -45,7 +45,7 @@ export function mountPrivacyLinks(): void {
 }
 
 export function mountAccountDeletion(base: () => string | null, accepted: () => void, allowed: () => boolean = () => true): () => Promise<void> {
-  const button = document.getElementById('hub-delete-account');
+  const button = document.getElementById('set-delete-account');
   let generation = 0;
   const refresh = async (): Promise<void> => {
     const current = ++generation;
@@ -55,7 +55,7 @@ export function mountAccountDeletion(base: () => string | null, accepted: () => 
     try {
       const response = await fetch(`${server.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:').replace(/\/$/, '')}/auth/status`, { signal: AbortSignal.timeout(5000) });
       const status = response.ok ? await response.json() as { enabled?: unknown; accountDeletion?: unknown } : null;
-      if (current === generation && server === base() && sessionToken(server) && allowed())
+      if (current === generation && button.isConnected && server === base() && sessionToken(server) && allowed())
         button.hidden = !(status?.enabled === true && status.accountDeletion === true);
     } catch { /* Leave hidden until capability can be confirmed. */ }
   };

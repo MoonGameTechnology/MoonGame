@@ -4,6 +4,10 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  "settings.tab.account": "Account",
+  "account.password.hint": "Enter your current password. Changing it signs you out on other devices.",
+  "account.password.unchanged": "Choose a password different from your current one.",
+  "account.password.failed": "Could not confirm the password change. Check your connection and try again.",
   'diplo.menu.consent': "Needs agreement from {who}",
   'diplo.menu.self': "Your decisions",
   'diplo.menu.new': "Draft a treaty",
@@ -4247,7 +4251,6 @@ export const en: Record<string, string> = {
   'hub.solo.desc': 'Against bots, time can be sped up',
   'hub.sovereigns': 'Sovereigns — the donate currency',
   'hub.status.online': 'Online',
-  'hub.tile.supply': 'Season',
   'hub.tile.shop': 'Store',
   'meta.material.construction_blocks': 'Construction blocks',
   'meta.material.engineering_kits': 'Engineering kits',

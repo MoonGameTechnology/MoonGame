@@ -6,18 +6,21 @@ import { serve, launchBrowser } from './harnessKit.mjs';
 const bundle = await build({ stdin: { contents: `
 import { mountAccountDeletion, mountPrivacyLinks } from './game-client/src/accountDeletion';
 import { saveSession } from './decisions/sessionStore';
-import './localization/runtime';
+import { setLocale } from './localization/runtime';
+import { mountPasswordChange } from './game-client/src/passwordChange';
+setLocale('ru');
 window.__BUILD__ = { channel: 'rustore', privacyUrl: 'privacy.html' };
 saveSession(localStorage, 'ws://game.test', { token: 'synthetic-token', login: 'pilot' });
 mountPrivacyLinks();
 window.currentServer = 'ws://game.test';
 window.deletionAllowed = true;
+mountPasswordChange(() => window.currentServer);
 window.refreshDeletion = mountAccountDeletion(() => window.currentServer, () => { window.accepted = true; }, () => window.deletionAllowed);
 void window.refreshDeletion();
 `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', platform: 'browser' });
-const visibilityRule = gameCss().match(/#hub #hub-delete-account\[hidden\]\{[^}]+\}/)?.[0];
+const visibilityRule = gameCss().match(/#set-delete-account\[hidden\],[^\n]+\{display:none;\}/)?.[0];
 assert.ok(visibilityRule);
-const site = await serve({ '/privacy.html': '<pre>Проверенная политика</pre>', '/': `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>#hub .hub-tile{display:flex}${visibilityRule}</style></head><body><a id="cl-privacy">Политика</a><a id="cr-privacy" hidden>Политика</a><div id="hub"><button class="hub-tile" id="hub-delete-account">Удалить аккаунт</button></div><script>${bundle.outputFiles[0].text}</script></body></html>` });
+const site = await serve({ '/privacy.html': '<pre>Проверенная политика</pre>', '/': `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>#settings .btn-second{display:flex}${visibilityRule}</style></head><body><a id="cl-privacy">Политика</a><a id="cr-privacy" hidden>Политика</a><div id="settings"><button type="button" id="set-change-password">Сменить пароль</button><button class="btn-second" id="set-delete-account">Удалить аккаунт</button></div><script>${bundle.outputFiles[0].text}</script></body></html>` });
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ru-RU' });
@@ -36,9 +39,9 @@ try {
   });
   await page.goto(site.url);
   available = false; await page.evaluate(() => window.refreshDeletion());
-  assert.equal(await page.locator('#hub-delete-account').isHidden(), true);
+  assert.equal(await page.locator('#set-delete-account').isHidden(), true);
   available = true; await page.evaluate(() => window.refreshDeletion());
-  await page.locator('#hub-delete-account').click();
+  await page.locator('#set-delete-account').click();
   const dialog = page.getByRole('dialog'); await dialog.waitFor();
   assert.equal(await dialog.getByRole('heading').textContent(), 'Удалить аккаунт');
   const password = dialog.locator('input[type=password]'); await password.fill('secret phrase');
@@ -64,10 +67,34 @@ try {
   await page.getByRole('button', { name: 'Закрыть политику' }).click();
   await page.locator('dialog').waitFor({ state: 'detached' });
 
+  await page.route('http://game.test/auth/change-password', async route => {
+    assert.equal(await route.request().headerValue('authorization'), 'Bearer synthetic-token');
+    const credentials = route.request().postDataJSON();
+    assert.equal(credentials.newPassword, 'a stronger orbital password');
+    const accepted = credentials.currentPassword === 'secret phrase';
+    return route.fulfill({ status: accepted ? 200 : 401, json: accepted
+      ? { login: 'pilot', token: 'rotated-token' } : { error: 'E_AUTH' } });
+  });
+  await page.reload();
+  await page.locator('#set-change-password').click();
+  await dialog.locator('[name=currentPassword]').fill('incorrect passphrase');
+  await dialog.locator('[name=newPassword]').fill('a stronger orbital password');
+  await dialog.locator('[name=confirmPassword]').fill('a different orbital password');
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await dialog.getByText('Пароли не совпадают').waitFor();
+  await dialog.locator('[name=confirmPassword]').fill('a stronger orbital password');
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await dialog.getByText('Проверьте текущий пароль и сеанс входа.').waitFor();
+  await dialog.locator('[name=currentPassword]').fill('secret phrase');
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await dialog.getByText('Пароль изменён').waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('void.session.ws://game.test')).token), 'rotated-token');
+  await dialog.getByRole('button', { name: 'Закрыть' }).click();
+
   // A confirmation belongs to the account/server for which the dialog opened.
   for (const change of ['account', 'server', 'permission']) {
     await page.reload();
-    await page.locator('#hub-delete-account').click();
+    await page.locator('#set-delete-account').click();
     await page.getByRole('dialog').waitFor();
     await page.getByRole('dialog').locator('input[type=password]').fill('secret phrase');
     await page.getByRole('dialog').getByRole('checkbox').check();
@@ -85,7 +112,7 @@ try {
 
   // Another tab can sign in while an already confirmed deletion awaits the server.
   await page.reload();
-  await page.locator('#hub-delete-account').click();
+  await page.locator('#set-delete-account').click();
   await page.getByRole('dialog').locator('input[type=password]').fill('secret phrase');
   await page.getByRole('dialog').getByRole('checkbox').check();
   holdDeletion = true;
@@ -101,5 +128,5 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('void.session.ws://game.test')).token), 'other-token');
   assert.equal(await page.evaluate(() => window.accepted), undefined);
   assert.deepEqual(errors, []);
-  console.log('Account deletion mobile dialog: confirmation, visibility, retry, privacy link and account/server changes before and during deletion passed.');
+  console.log('Mobile account dialogs: password change and session rotation, deletion confirmation and retry, account changes, and privacy passed.');
 } finally { await browser.close(); site.server.close(); }

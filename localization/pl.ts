@@ -2,6 +2,10 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  "settings.tab.account": "Konto",
+  "account.password.hint": "Wpisz obecne hasło. Po jego zmianie nastąpi wylogowanie na innych urządzeniach.",
+  "account.password.unchanged": "Nowe hasło musi się różnić od obecnego.",
+  "account.password.failed": "Nie udało się potwierdzić zmiany hasła. Sprawdź połączenie i spróbuj ponownie.",
   'diplo.menu.consent': "Wymaga zgody gracza {who}",
   'diplo.menu.self': "Twoje decyzje",
   'diplo.menu.new': "Przygotuj traktat",
@@ -3455,7 +3459,6 @@ export const pl: Record<string, string> = {
   'hub.solo.desc': 'Przeciwko botom, czas można przyspieszać',
   'hub.sovereigns': 'Suwereny — waluta premium',
   'hub.status.online': 'Online',
-  'hub.tile.supply': 'Sezon',
   'hub.tile.shop': 'Sklep',
   'meta.material.construction_blocks': 'Bloki konstrukcyjne',
   'meta.material.engineering_kits': 'Zestawy inżynieryjne',

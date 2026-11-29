@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  "settings.tab.account": "Konto",
+  "account.password.hint": "Gib dein aktuelles Passwort ein. Nach der Änderung wirst du auf anderen Geräten abgemeldet.",
+  "account.password.unchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+  "account.password.failed": "Die Passwortänderung konnte nicht bestätigt werden. Prüfe deine Verbindung und versuche es erneut.",
   'diplo.menu.consent': "Zustimmung von {who} nötig",
   'diplo.menu.self': "Ihre Entscheidungen",
   'diplo.menu.new': "Vertrag entwerfen",
@@ -3452,7 +3456,6 @@ export const de: Record<string, string> = {
   'hub.solo.desc': 'Gegen Bots, Zeit kann beschleunigt werden',
   'hub.sovereigns': 'Souveräne — Premiumwährung',
   'hub.status.online': 'Online',
-  'hub.tile.supply': 'Saison',
   'hub.tile.shop': 'Shop',
   'meta.material.construction_blocks': 'Konstruktionsblöcke',
   'meta.material.engineering_kits': 'Ingenieursätze',

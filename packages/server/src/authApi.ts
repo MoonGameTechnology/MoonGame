@@ -95,7 +95,7 @@ export interface AuthApiDeps {
   resetBaseUrl?: string;
   /** Required when recovery is enabled. Never logs reset bearers. */
   sendRecoveryMail?: RecoveryMailer;
-  /** Runs after a password change has been committed (today, `/auth/reset`): the host
+  /** Runs after a new password has been committed: the host
    *  closes the account's open game connections (`revokeAccountConnections`) — a session
    *  revoked by the new password must not keep issuing orders over a socket it opened
    *  earlier. Awaited before the response; a throw is logged and swallowed (the password
@@ -192,6 +192,44 @@ function parseCreds(body: unknown, fields: readonly string[]): Creds | null {
     return null;
   }
   return { login, password };
+}
+
+async function finishPasswordChange(deps: AuthApiDeps, request: FastifyRequest, user: UserRecord, passHash: string) {
+  try {
+    await deps.onPasswordChanged?.(user.userId);
+  } catch {
+    request.log.error({ code: 'E_REVOKE_CONNECTIONS' }, 'password change: revoking connections failed');
+  }
+  // Keep the verified nonce: a concurrent logout can invalidate this response's token.
+  const token = await deps.signSession(user.userId, user.login, sessionFingerprint({ ...user, passHash }));
+  deps.securityAudit?.identify(request, user.userId);
+  return { accountId: user.userId, login: user.login, token };
+}
+
+async function changePassword(deps: AuthApiDeps, verify: NonNullable<AuthApiDeps['verifySession']>,
+  rateLimited: (ip: string) => boolean, request: FastifyRequest, reply: FastifyReply) {
+  reply.header('Cache-Control', 'no-store');
+  if (rateLimited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+  const body = closedInput(request.body, ['currentPassword', 'newPassword']) ? request.body : {};
+  const { currentPassword, newPassword } = body;
+  if (typeof currentPassword !== 'string' || !validLoginPassword(currentPassword) ||
+      typeof newPassword !== 'string' || !validLoginPassword(newPassword))
+    return reply.code(400).send({ error: 'E_BAD_CREDENTIALS' });
+  if (passwordIssue(newPassword)) return reply.code(400).send({ error: 'E_PASSWORD_POLICY' });
+
+  const header = request.headers.authorization;
+  const verified = header?.startsWith('Bearer ') ? await verify(header.slice(7).trim()) : null;
+  const found = verified?.ok ? await deps.users.findById(verified.claim.accountId) : null;
+  if (!found || !verified?.ok || sessionFingerprint(found) !== verified.claim.pwfp)
+    return reply.code(401).send({ error: 'E_AUTH' });
+  const user = { ...found };
+  if (!(await verifyPassword(currentPassword, user.passHash)))
+    return reply.code(401).send({ error: 'E_AUTH' });
+  if (currentPassword === newPassword) return reply.code(400).send({ error: 'E_PASSWORD_UNCHANGED' });
+  const passHash = await hashPassword(newPassword, deps.scryptParams);
+  if (!(await deps.users.setPasswordIfCurrent(user.userId, user.passHash, passHash, { nonce: user.sessionNonce })))
+    return reply.code(409).send({ error: 'E_SESSION_CHANGED' });
+  return finishPasswordChange(deps, request, user, passHash);
 }
 
 export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
@@ -325,6 +363,9 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
 
   if (deps.verifySession) {
     const verify = deps.verifySession;
+    app.post('/auth/change-password', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(
+      (request, reply) => changePassword(deps, verify, rateLimited, request, reply),
+    ));
     app.post('/auth/delete-account', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       if (rateLimited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
@@ -507,25 +548,11 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
         return { error: 'E_AUTH' as const };
       }
       // Capture before scrypt yields: the memory adapter can return a live record.
-      const expectedHash = user.passHash;
+      const snapshot = { ...user };
       const passHash = await hashPassword(password, deps.scryptParams);
-      if (!(await deps.users.setPasswordIfCurrent(user.userId, expectedHash, passHash))) {
-        void reply.code(401);
-        return { error: 'E_AUTH' as const };
-      }
-      // Sessions are revoked by the fingerprint check; open sockets are not — close them.
-      if (deps.onPasswordChanged) {
-        try {
-          await deps.onPasswordChanged(user.userId);
-        } catch {
-          request.log.error({ code: 'E_REVOKE_CONNECTIONS' }, 'password change: revoking connections failed');
-        }
-      }
-      // Reset IS a login: hand back a fresh session (stamped with the NEW password's
-      // fingerprint, so it survives while every pre-reset session is now revoked).
-      const sessionToken = await deps.signSession(user.userId, user.login, sessionFingerprint({ ...user, passHash }));
-      deps.securityAudit?.identify(request, user.userId);
-      return { accountId: user.userId, login: user.login, token: sessionToken };
+      if (!(await deps.users.setPasswordIfCurrent(snapshot.userId, snapshot.passHash, passHash)))
+        return reply.code(401).send({ error: 'E_AUTH' });
+      return finishPasswordChange(deps, request, snapshot, passHash);
     }));
   }
 }

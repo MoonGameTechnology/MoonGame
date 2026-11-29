@@ -508,6 +508,18 @@ function userStoreContract(name: string, make: () => UserStore, uniq: (p: string
       expect((await store.findById(created.userId))?.passHash).toBe(['a', 'b', 'c'][results.indexOf(true)]);
       expect(await store.setPasswordIfCurrent(uniq('missing'), 'old', 'new')).toBe(false);
     });
+    it('guards authenticated password changes against logout, including an empty legacy nonce', async () => {
+      const store = make();
+      const created = await store.createUser(uniq('change-race'), 'original');
+      if (!created.ok) throw new Error('expected account');
+      expect(await store.setPasswordIfCurrent(created.userId, 'original', 'first', { nonce: undefined })).toBe(true);
+      await store.revokeSessions(created.userId);
+      expect(await store.setPasswordIfCurrent(created.userId, 'first', 'stale', { nonce: undefined })).toBe(false);
+      const current = await store.findById(created.userId);
+      expect(current?.passHash).toBe('first');
+      expect(await store.setPasswordIfCurrent(created.userId, 'first', 'second', { nonce: current?.sessionNonce })).toBe(true);
+    });
+
     it('creates an account and finds it case-insensitively', async () => {
       const store = make();
       const login = uniq('Ada');

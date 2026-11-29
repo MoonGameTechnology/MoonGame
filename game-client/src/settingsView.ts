@@ -40,6 +40,9 @@ import {
   windowAlpha,
   windowOpacityPct,
 } from './graphicsPrefs';
+import { sessionToken } from './accountSession';
+import { mountAccountDeletion } from './accountDeletion';
+import { mountPasswordChange } from './passwordChange';
 import { hubAuthorizedBase, news } from './hubScreen';
 import { translationSettings } from './chatTranslation';
 import { setTranslationTarget, setTranslationMobileData } from './chatTranslationPrefs';
@@ -71,6 +74,8 @@ export interface RenderProbe {
 
 /** Что окну настроек даёт игра. */
 export interface SettingsViewHost {
+  accountBase?(): string | null;
+  accountDeleted?(): void;
   ownPings(): boolean;
   setOwnPings(on: boolean): void;
   sound: SoundApi;
@@ -172,10 +177,16 @@ export function initSettingsView(host: SettingsViewHost): void {
   root = document.getElementById('settings') as HTMLElement;
   applyWindowOpacity();
   const snd = host.sound;
+  const accountBase = (): string | null => host.accountBase?.() ?? null;
+  const hasAccount = (): boolean => {
+    const base = accountBase();
+    return base !== null && !!sessionToken(base);
+  };
   settings = initSettings({
     root: () => root,
     view: () => ({
       locale: LOCALE,
+      account: !__SECTOR_ZERO_ONLY__ && hasAccount(),
       translation: __SECTOR_ZERO_ONLY__ ? undefined : translationSettings(),
       ...(!__SECTOR_ZERO_ONLY__ && news ? { news: news.preferences.html() } : {}),
       sweepOpacity,
@@ -215,6 +226,14 @@ export function initSettingsView(host: SettingsViewHost): void {
     setTranslationMobileData,
     setLocale: (locale) => { setLocale(locale); location.reload(); },
     mountNews: (root) => news?.preferences.mount(root),
+    ...(__SECTOR_ZERO_ONLY__ ? {} : { mountAccount: () => {
+      mountPasswordChange(accountBase);
+      const refresh = mountAccountDeletion(accountBase, () => {
+        root.classList.remove('show');
+        host.accountDeleted?.();
+      });
+      refresh().catch(() => undefined);
+    } }),
     setSweepOpacity,
     setWindowOpacity: (v) => {
       setWindowOpacity(Math.round(v * 100));
