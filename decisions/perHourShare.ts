@@ -30,8 +30,11 @@ export function isPerHourShare(stat: string): boolean {
   return PER_HOUR_SHARE_STATS.has(stat);
 }
 
-/** Доля в час → проценты в час, до десятых: 0.05 → 5, 0.019 → 1.9. Округление только
- *  для показа — матч считает по неокруглённому. */
+/** Keep small early-star bonuses visible without exposing floating point noise. */
+export function roundedModuleStat(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function perHourPercent(share: number): number {
-  return Math.round(share * 1000) / 10;
+  return roundedModuleStat(share * 100);
 }

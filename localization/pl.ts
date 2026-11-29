@@ -506,6 +506,7 @@ export const pl: Record<string, string> = {
   "module-cycle.pulse-time": "Przeładowanie impulsu",
   "module-cycle.shield-time": "Czas przed ładowaniem osłony",
   "module-cycle.mine-time": "Przygotowanie następnego pola minowego",
+  "module-cycle.min-sec": "{m} min {s} s",
   "module-cycle.minutes": "{n} min",
   "module-cycle.pulse": "Impuls radaru",
   "module-cycle.rocket": "Rakieta",

@@ -596,6 +596,11 @@ export const MODULE_CYCLES_SOLO_MIGRATION = after(HERO_RESERVE_SOLO_MIGRATION, {
   toData: '0.1.102', toDataHash: '19c7f31f927244', toRules: '1025448a9e5407',
 });
 
+// Only star bonuses change. Equipped items, their grades and existing deadlines stay valid.
+export const PROGRESSIVE_STARS_SOLO_MIGRATION = after(MODULE_CYCLES_SOLO_MIGRATION, {
+  toData: '0.1.103', toDataHash: '138c633cf55de6', toRules: '0f1452ff1c3ccb',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -666,4 +671,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SPY_RETRY_SOLO_MIGRATION,
   HERO_RESERVE_SOLO_MIGRATION,
   MODULE_CYCLES_SOLO_MIGRATION,
+  PROGRESSIVE_STARS_SOLO_MIGRATION,
 ];

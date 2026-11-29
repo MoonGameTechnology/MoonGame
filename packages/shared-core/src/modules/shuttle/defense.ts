@@ -1,11 +1,10 @@
 /** Челноки: зональное ПВО и перехват. Разрезан из `../shuttle.ts` (SLIM). */
-import { fittedCycleMinutes } from '../../util/moduleCycles';
+import { fittedCycleMs } from '../../util/moduleCycles';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
   type BaseView,
   absorbIntoStrike,
   fleetBase,
-  hourMs,
   interceptReach,
   nearestHostileStrike,
   planetBase,
@@ -137,7 +136,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
         applyDamageToSide(h, { kind: 'fleet', fleetId: mine.id }, dealt, data, at, undefined, undefined, fleet.owner);
         clearMine(h, fleet.owner, mine.id, 'pd.mineCleared');
       }
-      fleet.pdCooldownUntil = h.ctx.now + hourMs(h) * (fittedCycleMinutes(fleet.units, 'pointDefense', data) / 60);
+      fleet.pdCooldownUntil = h.ctx.now + fittedCycleMs(fleet.units, 'pointDefense', h.ctx);
       if (mineTargets.some((m) => h.state.fleets[m.id])) {
         h.schedule(fleet.pdCooldownUntil, 'pd.reload', { fleetId: fleet.id });
       }

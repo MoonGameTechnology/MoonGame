@@ -684,6 +684,7 @@ export const ru: Record<string, string> = {
   "module-cycle.pulse-time": "Перезарядка импульса",
   "module-cycle.shield-time": "Пауза восстановления щита",
   "module-cycle.mine-time": "Подготовка следующего поля",
+  "module-cycle.min-sec": "{m} мин {s} с",
   "module-cycle.minutes": "{n} мин",
   "module-cycle.pulse": "Импульс радара",
   "module-cycle.rocket": "Ракета",

@@ -44,6 +44,7 @@ import { splitSupport } from '../../decisions/supportShips';
 import { moduleGroups } from '../../decisions/moduleGroups';
 import { slotCallouts, type SlotCallout } from '../../decisions/slotCallouts';
 import { moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
+import { roundedModuleStat } from '../../decisions/perHourShare';
 import { effectChip, STAT_KEY } from './moduleEffect';
 import { fitStripHtml, swapChipsHtml } from './productionFitStats';
 import {
@@ -177,12 +178,10 @@ const STAT_TERM: Record<string, string> = {
 export function statBarHtml(line: LoadoutStatLine, max: number): string {
   const basePct = max > 0 ? Math.min(100, (line.base / max) * 100) : 0;
   const deltaPct = max > 0 ? Math.min(100 - basePct, (Math.max(0, line.delta) / max) * 100) : 0;
-  // Звёзды модулей дают дробный вклад (×1.1): число — до десятых, иначе «+5.3999999999».
-  const r = (v: number): number => Math.round(v * 10) / 10;
   const val =
     line.delta !== 0
-      ? `${r(line.base)} <span class="dim">→</span> <b>${r(line.effective)}</b> <span class="cn-up">${line.delta > 0 ? '+' : ''}${r(line.delta)}</span>`
-      : `<b>${r(line.effective)}</b>`;
+      ? `${roundedModuleStat(line.base)} <span class="dim">→</span> <b>${roundedModuleStat(line.effective)}</b> <span class="cn-up">${line.delta > 0 ? '+' : ''}${roundedModuleStat(line.delta)}</span>`
+      : `<b>${roundedModuleStat(line.effective)}</b>`;
   return (
     `<div class="cn-stat"><div class="cn-srow"><span class="cn-snm">${STAT_TERM[line.stat] ? termHtml(STAT_TERM[line.stat]!, line.label) : esc(line.label)}</span><span class="cn-sval">${val}</span></div>` +
     `<div class="cn-strack"><span class="cn-sbar" style="width:${basePct}%"></span><span class="cn-sdelta" style="width:${deltaPct}%"></span></div></div>`

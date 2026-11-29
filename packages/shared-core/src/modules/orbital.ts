@@ -1,4 +1,4 @@
-import { fittedCycleMinutes } from '../util/moduleCycles';
+import { fittedCycleMs } from '../util/moduleCycles';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { BuildingInstance, Fleet, UnitStack } from '../state/gameState';
 import type { GameData } from '../data/schemas';
@@ -267,7 +267,7 @@ function fireFlak(h: HandlerContext, battery: FlakBattery, q: number, instant: n
 
 /** Time to prepare a stationary volley, shortened by the fitted siege platform. */
 function bombardInterval(h: HandlerContext, fleet: Fleet): number {
-  return hoursToMs(h.ctx, fittedCycleMinutes(fleet.units, 'siegeDamage', h.ctx.data) / 60);
+  return fittedCycleMs(fleet.units, 'siegeDamage', h.ctx);
 }
 
 function armBombard(h: HandlerContext, fleet: Fleet): void {

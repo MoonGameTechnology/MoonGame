@@ -671,6 +671,7 @@ export const ja: Record<string, string> = {
   "module-cycle.pulse-time": "レーダーパルスの再充電",
   "module-cycle.shield-time": "シールド再充電の待機時間",
   "module-cycle.mine-time": "次の機雷原の準備",
+  "module-cycle.min-sec": "{m}分{s}秒",
   "module-cycle.minutes": "{n}分",
   "module-cycle.pulse": "レーダーパルス",
   "module-cycle.rocket": "ミサイル",

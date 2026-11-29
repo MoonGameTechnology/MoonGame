@@ -671,6 +671,7 @@ export const ko: Record<string, string> = {
   "module-cycle.pulse-time": "레이더 펄스 재충전",
   "module-cycle.shield-time": "보호막 충전 대기",
   "module-cycle.mine-time": "다음 기뢰밭 준비",
+  "module-cycle.min-sec": "{m}분 {s}초",
   "module-cycle.minutes": "{n}분",
   "module-cycle.pulse": "레이더 펄스",
   "module-cycle.rocket": "미사일",

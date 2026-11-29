@@ -3,10 +3,10 @@
  * (`arsenalScreen.ts`): игрок, выбравший модуль в арсенале за «+4 атака», находит его на
  * верфи под той же подписью.
  */
-import { MODULE_CYCLE_MINUTES, moduleCycleMinutes } from '../../packages/shared-core/src/util/moduleCycles';
-import type { ModuleDef } from '../../packages/shared-core/src/data/schemas';
+import { MODULE_CYCLE_MINUTES, moduleCycleSeconds } from '../../packages/shared-core/src/util/moduleCycles';
+import type { GameData, ModuleDef } from '../../packages/shared-core/src/data/schemas';
 import { t } from '../../localization/runtime';
-import { isPercentStat, isPerHourShare, perHourPercent } from '../../decisions/perHourShare';
+import { isPercentStat, isPerHourShare, perHourPercent, roundedModuleStat } from '../../decisions/perHourShare';
 
 // Short stat labels for module-effect chips («+4 атака», «+15 щит»). Нет ключа — `t()`
 // отдаёт его как есть («+8 pointDefense»), поэтому сторож в `shipyard.test.ts` сверяет
@@ -36,13 +36,13 @@ export const STAT_KEY: Record<string, string> = {
   mineHit: 'stat.mine-hit',
 };
 
-/** Число стата без знака: доля в час — процентом («5%/ч»), прочее — до десятых. */
+/** Число стата без знака: доля в час — процентом («5%/ч»), прочее — до сотых. */
 const statAmount = (k: string, v: number): string | number =>
   isPerHourShare(k)
     ? t('loadout.stat.share-per-hour', { n: perHourPercent(v) })
     : isPercentStat(k)
       ? t('loadout.stat.percent', { n: perHourPercent(v) })
-      : Math.round(v * 10) / 10;
+      : roundedModuleStat(v);
 
 /** Чип эффекта модуля: доля в час — процентом («+5%/ч»), прочее — как есть. */
 export const effectChip = (k: string, v: number): string =>
@@ -58,11 +58,17 @@ export const CYCLE_LABEL = {
   shield: 'module-cycle.shield-time', mineCharge: 'module-cycle.mine-time',
 } as const;
 
-export function moduleCycleChips(def: ModuleDef, stars: number, next?: number): string[] {
+export function formatCycleSeconds(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return remainder ? t('module-cycle.min-sec', { m: minutes, s: remainder }) : t('module-cycle.minutes', { n: minutes });
+}
+
+export function moduleCycleChips(def: ModuleDef, data: GameData, stars: number, next?: number): string[] {
   const lines: string[] = [];
   for (const stat of Object.keys(CYCLE_LABEL) as (keyof typeof CYCLE_LABEL)[]) {
     if ((def.effects.stats[stat] ?? 0) <= 0) continue;
-    const duration = (level: number) => t('module-cycle.minutes', { n: moduleCycleMinutes(MODULE_CYCLE_MINUTES[stat], level) });
+    const duration = (level: number) => formatCycleSeconds(moduleCycleSeconds(MODULE_CYCLE_MINUTES[stat], level, data));
     const value = next === undefined ? duration(stars) : `${duration(stars)} → ${duration(next)}`;
     lines.push(`${t(CYCLE_LABEL[stat])} · ${value}`);
   }

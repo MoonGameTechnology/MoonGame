@@ -1,4 +1,4 @@
-import { fittedCycleMinutes, MODULE_CYCLE_MINUTES } from '../util/moduleCycles';
+import { fittedCycleMs, MODULE_CYCLE_MINUTES } from '../util/moduleCycles';
 import { captureCasualtyCost } from '../util/casualtyCost';
 /**
  * Минный заградитель (SM-3.4) и мина как неподвижный отряд (SM-3.6).
@@ -333,7 +333,7 @@ export const minefieldModule: GameModule = {
         stack,
       };
       h.schedule(readyAt, 'mines.armed', { fleetId, readyAt });
-      m.readyAt[fleetId] = h.ctx.now + hoursToMs(h.ctx, fittedCycleMinutes([stack], 'mineCharge', h.ctx.data) / 60);
+      m.readyAt[fleetId] = h.ctx.now + fittedCycleMs([stack], 'mineCharge', h.ctx);
       (m.ownerReadyAt ??= {})[fleet.owner] = m.readyAt[fleetId]!;
       h.emit('mines.installing', { fleetId, owner: fleet.owner, readyAt });
     });

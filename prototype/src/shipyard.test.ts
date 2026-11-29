@@ -1525,21 +1525,21 @@ describe('производство — редкость и уровень про
     expect(html).toContain('--rar:var(--rar-unique)');
     expect(html).toContain('★★</span>');
     expect(html).toContain(moduleGradeHtml('unique', 2));
-    // ★2 = ×1.1 на вклад модуля и на параметр уникальной ступени: +1.1 скорости, +0.6 защиты.
-    expect(html).toContain(`+1.1 ${t(STAT_KEY.speed!)}`);
-    expect(html).toContain(`+0.6 ${t(STAT_KEY.defense!)}`);
+    // ★2 = ×1,06 на двигатель и на параметр уникальной ступени.
+    expect(html).toContain(`+1.06 ${t(STAT_KEY.speed!)}`);
+    expect(html).toContain(`+0.53 ${t(STAT_KEY.defense!)}`);
   });
 
   it('забег: карточка звёздного модуля в колонке отсека — с его звёздами и числом', () => {
     // Плитка пишет, что получит корабль (2026-11-17), а целые статы ядро округляет: трюм
-    // 6 × 1.05 у корабля — те же 6, поэтому звезду видно на обзоре (20 × 1.05 = 21).
+    // 6 × 1,02 у корабля — те же 6, поэтому звезду проверяем на дробном обзоре.
     const s = seat({ long_range_optics: 1 });
     const d = normalizeDraft(s, 'p1', draftOf({ hull: 'scout', modules: [], slot: 0 }), YARD_HULLS);
     const html = loadoutPaneHtml(s, 'p1', d, YARD_HULLS, view);
     const c = card(html, 'long_range_optics');
     expect(c).toContain('★</span>');
     const sight = data.modules.long_range_optics!.effects.stats.sightRange!;
-    expect(c).toContain(`+${Math.round(sight * 1.05)} `);
+    expect(c).toContain(`+${sight * 1.02} `);
     const frigate = normalizeDraft(s, 'p1', draftOf({ hull: 'frigate', modules: [], slot: 2 }), YARD_HULLS);
     expect(loadoutPaneHtml(s, 'p1', frigate, YARD_HULLS, view)).not.toContain('data-cnmod="long_range_optics"');
   });

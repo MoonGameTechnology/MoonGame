@@ -73,19 +73,29 @@ export function moduleStarMultiplier(star: number, data: GameData): number {
   return mult;
 }
 
-/** Effective per-ship stats = base `def.stats` + Σ flat additive deltas from each
- *  installed module. Unknown module ids are skipped (base-default, never crash),
- *  exactly as `sumUnitStat` skips unknown units. No modules (undefined/empty) →
- *  a fresh copy of `def.stats`, byte-for-byte the base.
- *
- *  Звёздность модуля (`stack.moduleStars`, SZE-1.1) множит ВКЛАД САМОГО МОДУЛЯ, а не
- *  характеристику корпуса: ★ на пушке усиливает пушку, а голый корабль остаётся голым.
- *  ★0 / отсутствующая карта звёзд → прежняя сумма байт-в-байт. */
 const CYCLE_POWER_STATS = new Set(['pointDefense', 'missileDefense', 'siegeDamage', 'shield', 'hullRepair', 'radarPulseRange']);
-export function statStarMultiplier(key: string, multiplier: number, stars: number): number {
+export function statStarMultiplier(key: string, multiplier: number): number {
   if (key === 'mineCharge') return 1;
-  return CYCLE_POWER_STATS.has(key) ? Math.min(multiplier, 1 + 0.05 * Math.min(6, stars)) : multiplier;
+  return CYCLE_POWER_STATS.has(key) ? 1 + Math.min(0.30, (multiplier - 1) / 2) : multiplier;
 }
+/** Вклад модуля на звезде `star` и ступени `rarity` — базовые дельты и параметры
+ *  редкости (SZE-5.1), помноженные на множитель звезды: тот же счёт, что в `effectiveStats`. */
+export function moduleContribution(
+  id: string,
+  star: number,
+  data: GameData,
+  rarity?: string,
+): Record<string, number> {
+  const mult = moduleStarMultiplier(star, data);
+  const def = data.modules[id];
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(def?.effects.stats ?? {})) out[key] = value * statStarMultiplier(key, mult);
+  if (def && rarity)
+    for (const [key, value] of Object.entries(moduleRarityBonus(def, rarity)))
+      out[key] = (out[key] ?? 0) + value * statStarMultiplier(key, mult);
+  return out;
+}
+
 const STATION_COMBAT_STATS = new Set([
   'hp', 'shield', 'attack', 'defense', 'attackVsInfantry', 'attackVsVehicle',
   'defenseVsInfantry', 'defenseVsVehicle', 'aaDamage', 'siegeDamage', 'pointDefense', 'missileDefense',
@@ -113,6 +123,14 @@ function stationFrame(stats: Record<string, number>, scale: number | undefined, 
   return stats;
 }
 
+/** Effective per-ship stats = base `def.stats` + Σ flat additive deltas from each
+ *  installed module. Unknown module ids are skipped (base-default, never crash),
+ *  exactly as `sumUnitStat` skips unknown units. No modules (undefined/empty) →
+ *  a fresh copy of `def.stats`, byte-for-byte the base.
+ *
+ *  Звёздность модуля (`stack.moduleStars`, SZE-1.1) множит ВКЛАД САМОГО МОДУЛЯ, а не
+ *  характеристику корпуса: ★ на пушке усиливает пушку, а голый корабль остаётся голым.
+ *  ★0 / отсутствующая карта звёзд → прежняя сумма байт-в-байт. */
 export function effectiveStats(
   def: UnitDef,
   stack: Pick<UnitStack, 'modules' | 'moduleStars' | 'moduleRarity' | 'stationScale'>,
@@ -129,14 +147,14 @@ export function effectiveStats(
     const star = stars?.[id] ?? 0;
     const mult = star > 0 ? moduleStarMultiplier(star, data) : 1;
     for (const [k, v] of Object.entries(m.effects.stats)) {
-      out[k] = (out[k] ?? 0) + v * statStarMultiplier(k, mult, star) * stationModuleScale(k, stack.stationScale);
+      out[k] = (out[k] ?? 0) + v * statStarMultiplier(k, mult) * stationModuleScale(k, stack.stationScale);
     }
     // Параметры редкости (SZE-5.1) — такой же вклад модуля, поэтому и звезда их множит:
     // «редкость даёт параметр, звёздность усиливает параметры».
     const rarity = stack.moduleRarity?.[id];
     if (rarity !== undefined)
       for (const [k, v] of Object.entries(moduleRarityBonus(m, rarity))) {
-        out[k] = (out[k] ?? 0) + v * statStarMultiplier(k, mult, star) * stationModuleScale(k, stack.stationScale);
+        out[k] = (out[k] ?? 0) + v * statStarMultiplier(k, mult) * stationModuleScale(k, stack.stationScale);
       }
   }
   for (const k of WHOLE_STATS) if (out[k] !== undefined) out[k] = Math.round(out[k]);
@@ -164,7 +182,7 @@ export function effectiveStat(
     const m = data.modules[id];
     if (!m) continue;
     const star = stars?.[id] ?? 0;
-    const mult = star > 0 ? statStarMultiplier(key, moduleStarMultiplier(star, data), star) : 1;
+    const mult = star > 0 ? statStarMultiplier(key, moduleStarMultiplier(star, data)) : 1;
     const v = ownStat(m.effects.stats, key);
     if (v !== undefined) value = (value ?? 0) + v * mult * stationModuleScale(key, stack.stationScale);
     const rarity = stack.moduleRarity?.[id];

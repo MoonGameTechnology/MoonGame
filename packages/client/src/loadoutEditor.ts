@@ -27,8 +27,7 @@ import {
   loadoutCost,
   matchCost,
   matchUnitCost,
-  moduleRarityBonus,
-  moduleStarMultiplier,
+  moduleContribution,
   RARITIES,
   withBonusSlots,
 } from '@void/shared-core';
@@ -191,21 +190,6 @@ function rarityOn(id: string, data: GameData, boosts: ModuleBoosts): Rarity {
   return raised !== undefined && RARITIES.indexOf(raised) > RARITIES.indexOf(base) ? raised : base;
 }
 
-/** What one module adds to a ship on this seat — the same sum `effectiveStats` makes:
- *  catalog deltas plus raised-rarity parameters, both times the star multiplier. */
-function contributionOn(id: string, data: GameData, boosts: ModuleBoosts): Record<string, number> {
-  const m = data.modules[id];
-  if (!m) return {};
-  const star = boosts.moduleStars?.[id] ?? 0;
-  const mult = star > 0 ? moduleStarMultiplier(star, data) : 1;
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(m.effects.stats)) out[k] = v * mult;
-  const raised = boosts.moduleRarity?.[id];
-  if (raised !== undefined)
-    for (const [k, v] of Object.entries(moduleRarityBonus(m, raised))) out[k] = (out[k] ?? 0) + v * mult;
-  return out;
-}
-
 function affordable(cost: ResourceBag, resources: ResourceBag): boolean {
   return Object.entries(cost).every(([res, amt]) => (resources[res] ?? 0) >= amt);
 }
@@ -266,7 +250,7 @@ function buildModel(
         name: m.name,
         slot: m.slot,
         tag: m.tag,
-        effect: contributionOn(id, data, boosts),
+        effect: moduleContribution(id, starOf(id), data, boosts.moduleRarity?.[id]),
         rarity: rarityOn(id, data, boosts),
         star: starOf(id),
         cost: matchCost(match, m.cost),
