@@ -173,7 +173,7 @@ body.mobile-ui #tech .tt-tree { padding: 8px 8px 14px; }
 body.mobile-ui #tech .tt-row { gap: 8px; margin-bottom: 18px; }
 /* Четыре темы в ряд на всю ширину листа: узкая плитка резала имена многоточием. */
 body.mobile-ui #tech .tt-item { width: calc((100% - 24px) / 4); max-width: 92px; padding: 7px 3px 6px; }
-body.mobile-ui #tech .tt-item b { font-size:var(--fs-caption); }
+body.mobile-ui #tech .tt-item b { font-size:var(--fs-caption); overflow-wrap: anywhere; }
 body.mobile-ui #tech .tt-ico { width: 40px; height: 40px; }
 body.mobile-ui #tech .tt-mwin {
   width: calc(100% - 8px);

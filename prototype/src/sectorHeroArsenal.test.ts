@@ -9,11 +9,11 @@ import { heroRewardHtml } from './heroRewards';
 const data = shippedGameData();
 beforeAll(() => setLocale('ru'));
 const p = freshSectorZeroProgress(data);
-const html = (tab: HeroArsenalTab) =>
+const html = (tab: HeroArsenalTab, skill: string | null = null) =>
   sectorHeroArsenalHtml(
     p,
     data,
-    { heroId: 'commander', tab, skill: null, fx: null },
+    { heroId: 'commander', tab, skill, fx: null },
     () => '<div data-test-ship></div>',
   );
 it('корабль открыт в карточке своего героя, рядом способности и развитие', () => {
@@ -25,8 +25,18 @@ it('врождённые узлы уже изучены, закрытые име
   const result = html('tree');
   expect(result).toContain('class="ha-skills"');
   expect(result).toMatch(/ha-skill owned[^>]+data-id="void_attunement"/);
+  expect(result).toMatch(/ha-skill open[^>]+data-id="neural_lace"/);
   expect(result).toMatch(/ha-skill locked[^>]+data-id="overclocked_helm"/);
   expect(result).toMatch(/data-prep="skill"[^>]+disabled/);
+});
+it('выбранная закрытая плитка открывает карточку своего навыка и называет предпосылку', () => {
+  const result = html('tree', 'overclocked_helm');
+  const selected = [...result.matchAll(/data-prep="skill-node" data-id="([^"]+)" aria-pressed="true"/g)];
+  expect(selected.map((match) => match[1])).toEqual(['overclocked_helm']);
+  expect(result).toContain(`<h3>${tData(data.heroSkillTrees.overclocked_helm!.name)}</h3>`);
+  const prerequisite = result.match(/<p class="sz-prereq">([^<]+)<\/p>/)?.[1];
+  expect(prerequisite).toContain(tData(data.heroSkillTrees.neural_lace!.name));
+  expect(result).toMatch(/data-prep="skill" data-id="overclocked_helm"[^>]* disabled/);
 });
 it('закрытый герой и босс не получают доступ к оснащению', () => {
   const boss = Object.keys(data.heroes).find((id) => data.heroes[id]!.boss)!;
