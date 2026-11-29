@@ -1,4 +1,4 @@
-# Void Dominion — Android APK (Capacitor)
+# Averion — Android APK (Capacitor)
 
 Packages the **prototype** (`prototype/dist/void-dominion.html`, a self-contained
 offline HTML game) into an installable Android APK by wrapping it in a Capacitor
@@ -19,8 +19,8 @@ saves and account sessions. `server.cleartext` is disabled and `patch-updater.mj
 an exception for the exact `localhost` asset host. External multiplayer endpoints must
 use HTTPS/WSS. The server's existing native Origin allowlist remains valid.
 See [Android Network Security Configuration](https://developer.android.com/privacy-and-security/security-config).
-Mobile changes also build read-only APK candidates on pull requests; release publication
-and its signing secret remain restricted to protected main.
+On branches, the Android workflow checks that both APKs compile as release builds.
+On `main`, the protected publication job builds and signs each profile once.
 
 ## Sector Zero on RuStore — release plan
 
@@ -128,20 +128,6 @@ pointer shared by JSON and the stable APK link only after all checks pass. No
 SSH deploy credential or public upload endpoint is required. Old releases remain
 usable during failed publication. See the [publication runbook](../deploy/apk/README.md).
 
-> Authenticity caveat: the debug keystore is committed (public), so the signature proves
-> only "built by this pipeline's key", not a secret identity. Fine for an alpha; a real
-> (secret) release keystore is the Play-Store step.
-
-## Get the APK as a CI artifact (any branch build)
-
-Each run also uploads both APKs as artifacts (handy for `claude/*` branch builds that
-don't publish a release):
-
-1. Actions tab → "Android APK (prototype)" → open the run (or **Run workflow**).
-2. Download the **`void-dominion-debug-apk`** (dev client) or
-   **`void-dominion-player-apk`** (player client) artifact.
-3. Sideload `app-debug.apk` (enable "install from unknown sources").
-
 ## Build locally (needs JDK 21 + Android SDK)
 
 ```bash
@@ -174,9 +160,7 @@ Requirements: JDK 21, Android SDK (set `ANDROID_HOME`), and accepted SDK license
 - Brand art lives in `assets/` (`icon-only` / `icon-foreground` / `icon-background`
   at 1024², `splash` / `splash-dark` at 2732²); regenerate with the scratch
   generator if the crest changes. `@capacitor/assets` fans them out to every density.
-- App id `com.voiddominion.prototype`, name "Void Dominion".
-- CI action versions are tag-pinned for now; SHA-pin them with the pipeline-hardening
-  brick (SD-6.1) alongside the other workflows.
+- The local dev profile uses app ID `com.voiddominion.prototype` and display name "Averion".
 
 
 ## Канал RuStore
