@@ -58,6 +58,7 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   'battle.attack': z.object({ battleId: id, side: id.optional() }),
   'battle.retreat': z.object({ battleId: id, to: id }),
   // minefield.ts (SM-3.4): поставить минное поле на узле, где стоит флот
+  'fleet.radarPulse': z.object({ fleetId: id }),
   'fleet.layMines': z.object({ fleetId: id }),
   // army.ts
   'army.prepare': z.object({ fleetId: id }),

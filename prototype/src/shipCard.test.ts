@@ -38,6 +38,13 @@ describe('карточка корабля — разметка (заказ вл�
     expect(html).not.toMatch(/>targeting_array</);
   });
 
+  it('lists missile interception, aircraft interception, weak return fire and the fitted reload separately', () => {
+    const html = card({ unit: 'frigate', count: 1, modules: ['point_defense_array'], moduleStars: { point_defense_array: 6 } });
+    for (const key of ['module-cycle.missile', 'shipcard.stat.pd', 'module-cycle.return', 'module-cycle.pd-time'])
+      expect(html).toContain(t(key));
+    expect(html).toContain(t('module-cycle.minutes', { n: 15 }));
+  });
+
   it('пустой отсек виден пустым, с типом слота', () => {
     const html = card({ unit: 'cruiser', count: 1 });
     expect(html.match(/class="cn-bay empty"/g)?.length).toBe(3);

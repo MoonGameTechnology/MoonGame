@@ -103,6 +103,7 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'order.retreat': { fleetId: 'p1_1', on: true, at: 0.3, to: 'home_p1' },
   'fleet.forcemarch': { fleetId: 'p1_1', on: true },
   'fleet.instantRepair': { fleetId: 'p1_1' },
+  'fleet.radarPulse': { fleetId: 'p1_1' },
   'fleet.layMines': { fleetId: 'p1_1' },
   'order.chain': { fleetId: 'p1_1', steps: [] },
 };

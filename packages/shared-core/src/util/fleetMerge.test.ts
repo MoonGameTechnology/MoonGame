@@ -116,13 +116,13 @@ describe('fleet clocks survive split and merge', () => {
 
   it('point-defense reload rides with the ships, the later deadline wins', () => {
     let s = world('p1');
-    s.fleets.A = fleet('A', { pdCooldownUntil: 20 * MIN });
+    s.fleets.A = fleet('A', { pdCooldownUntil: 20 * MIN, radarPulseReadyAt: 30 * MIN, lastCombatExitAt: 2 * MIN });
     s.fleets.S = fleet('S', { pdCooldownUntil: 5 * MIN });
     s = act(s, 'fleet.split', { fleetId: 'A', take: [{ unit: 'ship', count: 1 }] });
     const part = Object.values(s.fleets).find((f) => f.id !== 'A' && f.id !== 'S')!;
-    expect(part.pdCooldownUntil).toBe(20 * MIN);
+    expect(part).toMatchObject({ pdCooldownUntil: 20 * MIN, radarPulseReadyAt: 30 * MIN, lastCombatExitAt: 2 * MIN });
     s = act(s, 'fleet.merge', { from: 'A', into: 'S' });
-    expect(s.fleets.S!.pdCooldownUntil).toBe(20 * MIN);
+    expect(s.fleets.S).toMatchObject({ pdCooldownUntil: 20 * MIN, radarPulseReadyAt: 30 * MIN, lastCombatExitAt: 2 * MIN });
   });
 
   it('a cloak break is stamped only on a fleet that carries the field', () => {

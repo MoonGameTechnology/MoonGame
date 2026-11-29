@@ -612,6 +612,7 @@ export { buildModuleCopies, constructionModuleSnapshot } from './util/arsenalLoa
 export {
   effectiveStats,
   moduleStarMultiplier,
+  statStarMultiplier,
   moduleRarityBonus,
   slotUsage,
   moduleAllowed,

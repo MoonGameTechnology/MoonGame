@@ -79,7 +79,8 @@
     "tag": "horizontal",
     "effects": {
       "stats": {
-        "radarRange": 180
+        "radarRange": 180,
+        "radarPulseRange": 120
       }
     },
     "cost": {
@@ -304,14 +305,16 @@
         "hp": 4
       },
       "legendary": {
-        "pointDefense": 2
+        "pointDefense": 2,
+        "missileDefense": 2
       }
     },
     "slot": "defense",
     "tag": "vertical",
     "effects": {
       "stats": {
-        "pointDefense": 4
+        "pointDefense": 4,
+        "missileDefense": 4
       }
     },
     "cost": {
@@ -702,7 +705,8 @@
     "effects": {
       "stats": {
         "attack": 12,
-        "pointDefense": 12
+        "pointDefense": 12,
+        "missileDefense": 12
       }
     },
     "cost": {},
@@ -720,7 +724,8 @@
     "effects": {
       "stats": {
         "attack": 20,
-        "pointDefense": 20
+        "pointDefense": 20,
+        "missileDefense": 20
       }
     },
     "cost": {},
@@ -738,7 +743,8 @@
     "effects": {
       "stats": {
         "attack": 30,
-        "pointDefense": 30
+        "pointDefense": 30,
+        "missileDefense": 30
       }
     },
     "cost": {},

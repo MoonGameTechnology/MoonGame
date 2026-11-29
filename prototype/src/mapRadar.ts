@@ -34,7 +34,7 @@ import { drawSightFrontier } from './drawSightFrontier';
 import { fleetPos, selectedFleetIds } from './fleetGeometry';
 import { data } from './gameData';
 import { fxBlur, fxBreath } from './graphicsPrefs';
-import { selPlanet } from './interaction';
+import { selFleet, selPlanet } from './interaction';
 import { visible, world, worldDist } from './mapCamera';
 import { known, seesDetails, vision } from './mapFog';
 import { LOCK, TAU } from './mapPalette';
@@ -294,6 +294,21 @@ export function drawRadarContacts(now: number): void {
     if (!visible(pos, 120)) continue;
     drawSignatureAt(pos, m.size, contactAlpha(age), now, m.air === true);
   }
+  // A pulse is one observation: keep its markers fixed until the next scan is available.
+  const selected = selFleet ? s.fleets[selFleet] : undefined;
+  if (selected?.owner !== game.me() || !selected.radarPulse || (selected.radarPulseReadyAt ?? 0) <= s.time) return;
+  const cx = game.ctx();
+  cx.save();
+  cx.fillStyle = '#ffd98a';
+  cx.font = '600 11px system-ui';
+  cx.textAlign = 'center';
+  for (const contact of selected.radarPulse.contacts) {
+    const at = world(contact);
+    if (!visible(at, 80)) continue;
+    const label = t(contact.kind === 'missile' ? 'module-cycle.rocket' : 'module-cycle.flight');
+    cx.fillText('⌖ ' + label, at.x, at.y - 12);
+  }
+  cx.restore();
 }
 
 // --- radar / signatures ------------------------------------------------------

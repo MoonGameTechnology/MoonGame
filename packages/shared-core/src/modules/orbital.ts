@@ -1,3 +1,4 @@
+import { fittedCycleMinutes } from '../util/moduleCycles';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { BuildingInstance, Fleet, UnitStack } from '../state/gameState';
 import type { GameData } from '../data/schemas';
@@ -264,10 +265,13 @@ function fireFlak(h: HandlerContext, battery: FlakBattery, q: number, instant: n
   return true;
 }
 
-/** Start a fleet's bombardment clock: the first volley lands one game hour from now,
- *  like the first strike of a melee attack order (`battle.attack`). */
+/** Time to prepare a stationary volley, shortened by the fitted siege platform. */
+function bombardInterval(h: HandlerContext, fleet: Fleet): number {
+  return hoursToMs(h.ctx, fittedCycleMinutes(fleet.units, 'siegeDamage', h.ctx.data) / 60);
+}
+
 function armBombard(h: HandlerContext, fleet: Fleet): void {
-  fleet.bombardNextAt = h.ctx.now + hourIntervalMs(h.ctx);
+  fleet.bombardNextAt = h.ctx.now + bombardInterval(h, fleet);
 }
 
 /** Every bombardment volley due by `to` — before it, or also on it when `closed` — in
@@ -281,13 +285,13 @@ function dueBombardVolleys(
   to: number,
   closed: boolean,
 ): Array<{ at: number; fleet: Fleet }> {
-  const hourMs = hourIntervalMs(h.ctx);
   const due: Array<{ at: number; fleet: Fleet }> = [];
   for (const f of recordValues(h.state.fleets)) {
     if (!f.bombarding) {
       if (f.bombardNextAt !== undefined) delete f.bombardNextAt;
       continue;
     }
+    const hourMs = bombardInterval(h, f);
     if (f.bombardNextAt === undefined) f.bombardNextAt = from + hourMs;
     for (let at = f.bombardNextAt; closed ? at <= to : at < to; at += hourMs) due.push({ at, fleet: f });
   }
@@ -329,7 +333,7 @@ function runOrbitalSpan(h: HandlerContext, from: number, to: number): void {
     // or no longer shelling): its later volleys do not land.
     if (h.state.fleets[fleet.id] !== fleet || !fleet.bombarding) continue;
     fireBombardVolley(h, fleet);
-    fleet.bombardNextAt = at + hourMs;
+    fleet.bombardNextAt = at + bombardInterval(h, fleet);
   }
 }
 
@@ -345,7 +349,7 @@ function runOrbitalInstant(h: HandlerContext, at: number): void {
   for (const { at: due, fleet } of dueBombardVolleys(h, at, at, true)) {
     if (h.state.fleets[fleet.id] !== fleet || !fleet.bombarding) continue;
     fireBombardVolley(h, fleet);
-    fleet.bombardNextAt = due + hourMs;
+    fleet.bombardNextAt = due + bombardInterval(h, fleet);
   }
 }
 
@@ -358,8 +362,9 @@ function nextVolleyAt(h: HandlerContext, from: number, limit: number): number {
   let next = Infinity;
   for (const f of recordValues(h.state.fleets)) {
     if (!f.bombarding) continue;
-    let at = f.bombardNextAt ?? from + hourMs;
-    while (at <= from) at += hourMs;
+    const interval = bombardInterval(h, f);
+    let at = f.bombardNextAt ?? from + interval;
+    while (at <= from) at += interval;
     if (at < next) next = at;
   }
   const flakAt = (Math.floor(from / quarterMs) + 1) * quarterMs;
@@ -429,12 +434,20 @@ export const orbitalModule: GameModule = {
   // 1.9.0: каждый залп — свой шаг мира: хук `time.stop` режет отрезок на следующем залпе, а
   //        залп на конце отрезка ложится на `time.stopped`, когда ремонт и щиты всех модулей
   //        за отрезок уже начислены. Залпы и ремонт идут вперемешку при любой нарезке.
-  version: '1.9.0',
+  version: '1.10.0',
   setup(api) {
     // A single orbit (GDD §7.4): arriving = stationed in orbit, not bombarding
     // until ordered. Registered BEFORE the melee module in the manifest, so this
     // runs first on `fleet.arrived` — the same stamp-then-engage sequence the
     // old single handler had (invariant #6: order = module array order).
+    api.on('fleet.leg', (event, h) => {
+      const { fleetId } = event.payload as { fleetId: string };
+      const f = h.state.fleets[fleetId];
+      if (f?.bombarding) {
+        f.bombarding = false;
+        delete f.bombardNextAt;
+      }
+    });
     api.on('fleet.arrived', (event, h) => {
       const { fleetId } = event.payload as { fleetId: string };
       const fleet = h.state.fleets[fleetId];

@@ -1,3 +1,4 @@
+import { fittedCycleMinutes } from '../util/moduleCycles';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { GameData, RocketMineDef } from '../data/schemas';
 import type { Fleet, RoadPoint } from '../state/gameState';
@@ -43,11 +44,10 @@ import { wearStructures } from '../util/structureDamage';
 import { effectiveStats } from '../util/loadout';
 import { applyDamageToSide, hookedDamage, removeIfWiped } from '../util/combat';
 import {
-  fleetPointDefense,
+  fleetMissileDefense,
   fleetPDRange,
   planetPointDefense,
   PD_RANGE,
-  PD_COOLDOWN_MINUTES,
 } from '../util/pointDefense';
 import { canAfford, payCost } from '../util/treasury';
 import { recordValues } from '../util/records';
@@ -418,7 +418,7 @@ function intercepted(
     const at = fleetPositionAt(h.state, f, h.ctx.now);
     if (!at || (relation === 'neutral' && !inRadius(at, flight.to, warhead.blastRadius))) continue;
     const power = inRadius(at, position, fleetPDRange(f, h.ctx.data))
-      ? fleetPointDefense(f, h.ctx.data)
+      ? fleetMissileDefense(f, h.ctx.data)
       : 0;
     if (power <= 0) continue;
     const dealt = hookedDamage(h, power, {
@@ -429,7 +429,7 @@ function intercepted(
       attackerFleet: f.id,
     });
     hp -= dealt;
-    f.pdCooldownUntil = h.ctx.now + hoursToMs(h.ctx, PD_COOLDOWN_MINUTES / 60);
+    f.pdCooldownUntil = h.ctx.now + hoursToMs(h.ctx, fittedCycleMinutes(f.units, 'pointDefense', h.ctx.data) / 60);
     if (hp <= 0) {
       h.emit('rocketMine.intercepted', {
         owner: m.owner,
@@ -569,7 +569,7 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.6.0',
+  version: '3.7.0',
   setup(api) {
     api.onAction('fleet.deployRocketMine', (action, h) => {
       const p = action.payload as { fleetId?: string; mode?: string } | null;

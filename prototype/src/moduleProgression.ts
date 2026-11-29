@@ -1,7 +1,6 @@
+import { contribution } from '../../decisions/sectorZeroWorkshop';
 import {
   buildModuleCopies,
-  moduleStarMultiplier,
-  moduleRarityBonus,
   type ArsenalItem,
 } from '../../packages/shared-core/src/index';
 import type {
@@ -11,20 +10,15 @@ import type {
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { effectChip } from './moduleEffect';
+import { effectChip, moduleCycleChips } from './moduleEffect';
 import { moduleIcon } from './moduleIcons';
 
 export function moduleItemEffects(item: ArsenalItem): string[] {
   const def = data.modules[item.defId];
   if (!def || item.kind !== 'module') return [];
-  const stats = { ...def.effects.stats };
-  for (const [k, v] of Object.entries(
-    moduleRarityBonus(def, item.rarity ?? def.rarity ?? 'simple'),
-  ))
-    stats[k] = (stats[k] ?? 0) + v;
-  return Object.entries(stats).map(([k, v]) =>
-    effectChip(k, v * moduleStarMultiplier(item.grade ?? 0, data)),
-  );
+  const stars = item.grade ?? 0;
+  const stats = contribution(item.defId, stars, data, item.rarity ?? def.rarity ?? 'simple');
+  return [...Object.entries(stats).map(([key, value]) => effectChip(key, value)), ...moduleCycleChips(def, stars)];
 }
 export function moduleItemHtml(item: ArsenalItem): string {
   if (item.kind !== 'module') return '';

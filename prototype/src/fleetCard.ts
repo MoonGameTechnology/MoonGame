@@ -15,6 +15,8 @@
  * живут в `main.ts`; модуль получает их хуками {@link initFleetCard}: импорт оттуда был бы
  * циклом.
  */
+import { fleetRadarRowHtml } from './fleetRadarView';
+import { fleetPointDefense } from '../../packages/shared-core/src/util/pointDefense';
 import type { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
 import {
   COMBAT_UNIT_CAP, combatEfficiency,
@@ -85,7 +87,7 @@ import {
   type TroopRow,
   type VitalView,
 } from './fleetConsole';
-import { effectsShown, fleetEffects, pointDefenseTotal, type EffectTag } from './fleetEffects';
+import { effectsShown, fleetEffects, type EffectTag } from './fleetEffects';
 import { fleetVolleyAt } from './bombardClock';
 import { fleetHoldsHtml } from './fleetHoldView';
 import { fleetSummary, hullPct, LIMP_PCT, stackPools } from './fleetSummary';
@@ -536,7 +538,7 @@ export function fleetPanelHtml(f: Fleet): string {
   }
   if (f.owner === ME)
     h += fleetHoldsHtml(fleetHolds(f, data, fleetAloftPlaces(s, f, data)));
-  h += fleetMinesRowHtml(f);
+  h += fleetMinesRowHtml(f) + fleetRadarRowHtml(f, s, ME, data);
   // Aggregate combat weight — БОЕВОЙ вес, как его считает ядро: effectiveStats +
   // доля корпуса и эффективность состава. Скорость — базовая скорость флота (мин по
   // корпусам, лимп <30% учтён). У своего флота ход уже включает форс-марш, и метка
@@ -705,10 +707,7 @@ function fleetMinesRowHtml(f: Fleet): string {
 function fleetEffectsHtml(f: Fleet, boosted: boolean, nTr: number): string {
   const s = game.world();
   const ME = game.me();
-  const pd = pointDefenseTotal(f.units, (st) => {
-    const def = data.units[st.unit];
-    return def ? (effectiveStats(def, st, data).pointDefense ?? 0) : null;
-  });
+  const pd = fleetPointDefense(f, data);
   const tags = fleetEffects(
     {
       owner: f.owner,
@@ -732,7 +731,9 @@ function fleetEffectsHtml(f: Fleet, boosted: boolean, nTr: number): string {
   const volleyAt = fleetVolleyAt(s, f, ME);
   let h = `<div class="sec">${t('effect.title')}</div><div class="row effects">`;
   for (const tag of tags) {
-    if (tag.kind === 'bombarding' && volleyAt !== null) {
+    if (tag.kind === 'point-defense' && f.owner === ME && (f.pdCooldownUntil ?? 0) > s.time) {
+      h += `<span class="effect-tag">${effectTagText(tag)} · ${liveTimerHtml(f.pdCooldownUntil!, 'hms')}</span>`;
+    } else if (tag.kind === 'bombarding' && volleyAt !== null) {
       const tip = liveTipAttrs(volleyAt, 'hms', t('side.world.bombard-next', { t: LIVE_SLOT }));
       h += `<span class="effect-tag pn-tip"${tip}>${effectTagText(tag)} · ${liveTimerHtml(volleyAt, 'hms')}</span>`;
     } else if (tag.kind === 'cloak' && tag.brokenUntil !== null) {
@@ -1010,7 +1011,7 @@ function fleetConsoleHtml(f: Fleet): string {
     ) +
     statGridHtml(stats) +
     fleetEffectsHtml(f, boosted, nTr) +
-    fleetMinesRowHtml(f) +
+    fleetMinesRowHtml(f) + fleetRadarRowHtml(f, s, ME, data) +
     fleetTilesHtml(f, f.units, true) +
     fleetRouteHtml(f, boosted) +
     (f.battleId ? fleetBattleRowHtml(f.battleId) : '') +

@@ -215,6 +215,7 @@ export {
   forceMarchFleet,
   instantRepairFleet,
   layMinesFleet,
+  pulseFleetRadar,
   premiumRepairFleet,
   buySupply,
   abandonRun,
