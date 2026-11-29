@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ko: Record<string, string> = {
+  "settings.tab.account": "계정",
+  "account.password.hint": "현재 비밀번호를 입력하세요. 변경하면 다른 기기에서 로그아웃됩니다.",
+  "account.password.unchanged": "현재 비밀번호와 다른 비밀번호를 선택하세요.",
+  "account.password.failed": "비밀번호 변경을 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
   'diplo.menu.consent': "{who}의 동의 필요",
   'diplo.menu.self': "직접 결정",
   'diplo.menu.new': "조약 작성",
@@ -4148,7 +4152,6 @@ export const ko: Record<string, string> = {
   'hub.solo.desc': '봇 상대, 시간 가속 가능',
   'hub.sovereigns': '수베린 — 결제 통화',
   'hub.status.online': '온라인',
-  'hub.tile.supply': '시즌',
   'hub.tile.shop': '상점',
   'meta.material.construction_blocks': '구조 블록',
   'meta.material.engineering_kits': '엔지니어링 키트',

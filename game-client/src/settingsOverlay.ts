@@ -79,6 +79,7 @@ export interface SettingsView {
   locale?: LocaleId;
   translation?: { target: TranslationTarget; mobileData?: boolean };
   news?: string;
+  account?: boolean;
 }
 
 /** Палитры соперников: id и ключ подписи. Порядок — порядок кнопок. */
@@ -131,7 +132,7 @@ function rangeRow(
 /** Вкладки окна (UX-SET-1, заказ владельца 2026-09-23: «разнеси по вкладкам звук,
  *  графику и т. д.»). Справка по управлению жила отдельно и раньше — таблица клавиш
  *  длинная и в общем списке прятала под собой кнопку «Готово» (UX-KEYS-1). */
-export type SettingsTab = 'sound' | 'graphics' | 'map' | 'controls' | 'game' | 'push' | 'news';
+export type SettingsTab = 'sound' | 'graphics' | 'map' | 'controls' | 'game' | 'push' | 'news' | 'account';
 
 /** Вкладки по порядку кнопок; первая — та, на которой окно открывается. Каждая настройка
  *  живёт ровно в одной вкладке (сторож в тесте), иначе её было бы две правды на экране. */
@@ -157,6 +158,7 @@ export function tabsFor(view: SettingsView): ReadonlyArray<{ id: SettingsTab; ke
     ...(view.rateUnit || view.matchId || view.locale ? [GAME_TAB] : []),
     ...(view.news !== undefined ? [{ id: 'news' as const, key: 'news.title' }] : []),
     ...(view.push ? [PUSH_TAB] : []),
+    ...(view.account ? [{ id: 'account' as const, key: 'settings.tab.account' }] : []),
   ];
 }
 
@@ -255,6 +257,9 @@ function tabHtml(
       return pushHtml(view.push);
     case 'news':
       return view.news ?? '';
+    case 'account':
+      return `<div class="set-row"><button type="button" class="btn-second" id="set-change-password">${t('welcome.reset.go')}</button>` +
+        `<button type="button" class="btn-second" id="set-delete-account" hidden>${t('account.delete.title')}</button></div>`;
   }
 }
 
@@ -428,6 +433,7 @@ export interface SettingsHost {
   setTranslationMobileData?(on: boolean): void;
   setLocale?(locale: LocaleId): void;
   mountNews?(root: HTMLElement): void;
+  mountAccount?(): void;
   /** Непрозрачность окон, 0..1 (есть только там, где есть {@link SettingsView.windowOpacity}). */
   setWindowOpacity?(v: number): void;
   /** Размер интерфейса, доля 0,8..1,5 (есть только там, где есть {@link SettingsView.uiScale}). */
@@ -486,6 +492,7 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
 
   function render(): void {
     const v = host.view();
+    tab = tabOf(tab, tabsFor(v));
     host.root().innerHTML = settingsBoxHtml(
       v,
       typeof host.renderingReport === 'function',
@@ -493,6 +500,7 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
       barSlot,
     );
     host.mountNews?.(host.root());
+    if (tab === 'account') host.mountAccount?.();
     q<HTMLSelectElement>('set-language')?.addEventListener('change', e => {
       const locale = LOCALE_IDS.find(id => id === (e.target as HTMLSelectElement).value);
       if (locale && locale !== v.locale) host.setLocale?.(locale);

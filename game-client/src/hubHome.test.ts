@@ -26,6 +26,11 @@ const HOME = between('<div class="hub-panel" id="hp-home">', '<div class="hub-pa
 const MORE = between('<div class="hub-panel" id="hp-more"', '<div class="hub-note"');
 const NAV = between('<nav class="hub-nav">', '</nav>');
 
+it('keeps the season on Home and account deletion under Settings', () => {
+  expect(MORE).not.toMatch(/id="hub-(supply|delete-account)"/);
+  expect(HOME).toContain('id="hub-season"');
+});
+
 describe('главный экран хаба (UIX-10.1)', () => {
   it('дверь стоит над режимами: «Продолжить», за ней обучение, потом список', () => {
     const cont = HOME.indexOf('<button id="hub-solo-continue" class="hub-door"');

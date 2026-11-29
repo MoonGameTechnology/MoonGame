@@ -413,3 +413,34 @@ export async function requestAccountDeletion(base: string, password: string): Pr
     return 'pending';
   } catch { return sessionToken(base) === token ? 'failed' : 'superseded'; }
 }
+
+/** Replace only the session that authorized this password change. */
+export async function requestPasswordChange(base: string, currentPassword: string, newPassword: string):
+  Promise<'changed' | 'password' | 'policy' | 'unchanged' | 'limited' | 'superseded' | 'failed'> {
+  const session = sessionRecord(base);
+  if (!session || !validLoginPassword(currentPassword)) return 'password';
+  try {
+    const response = await fetch(`${httpBase(base)}/auth/change-password`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${session.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const payload = await response.json().catch(() => null) as {
+      login?: unknown; token?: unknown; error?: unknown;
+    } | null;
+    if (sessionToken(base) !== session.token) return 'superseded';
+    if (response.status === 401 || response.status === 409) return 'password';
+    if (response.status === 429) return 'limited';
+    if (response.status === 400 && payload?.error === 'E_PASSWORD_POLICY') return 'policy';
+    if (response.status === 400 && payload?.error === 'E_PASSWORD_UNCHANGED') return 'unchanged';
+    if (response.status !== 200 || payload?.login !== session.login ||
+        typeof payload.token !== 'string' || !payload.token) return 'failed';
+    saveSession(localStorage, base, { login: session.login, token: payload.token });
+    pendingJoinToken = null;
+    notifySessionChanged();
+    return 'changed';
+  } catch {
+    return sessionToken(base) === session.token ? 'failed' : 'superseded';
+  }
+}

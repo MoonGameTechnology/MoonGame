@@ -7,6 +7,10 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  "settings.tab.account": "Аккаунт",
+  "account.password.hint": "Введите текущий пароль. После смены пароля вход на других устройствах потребуется заново.",
+  "account.password.unchanged": "Новый пароль должен отличаться от текущего.",
+  "account.password.failed": "Не удалось подтвердить смену пароля. Проверьте соединение и попробуйте снова.",
   'diplo.menu.consent': "Нужно согласие {who}",
   'diplo.menu.self': "Вы решаете сами",
   'diplo.menu.new': "Составить договор",
@@ -4256,7 +4260,6 @@ export const ru: Record<string, string> = {
   'hub.solo.desc': 'Против ботов, время можно ускорять',
   'hub.sovereigns': 'Суверены — донат-валюта',
   'hub.status.online': 'В сети',
-  'hub.tile.supply': 'Сезон',
   'hub.tile.shop': 'Магазин',
   'meta.material.construction_blocks': 'Конструкционные блоки',
   'meta.material.engineering_kits': 'Инженерные комплекты',

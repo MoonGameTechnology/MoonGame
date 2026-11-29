@@ -191,7 +191,7 @@ export class SecurityAudit {
       code = 'E_BAD_REQUEST';
     } else if (['/auth/login', '/auth/register'].includes(route) && [200, 201].includes(status))
       event = 'auth.success';
-    else if (route === '/auth/reset' && status === 200) event = 'auth.change';
+    else if (['/auth/reset', '/auth/change-password'].includes(route) && status === 200) event = 'auth.change';
     else if (route === '/auth/logout' && status === 204) event = 'auth.logout';
     else if (route === '/auth/delete-account' && status === 202) event = 'auth.delete';
     else if (

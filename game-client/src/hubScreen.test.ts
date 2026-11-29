@@ -121,7 +121,6 @@ async function load() {
       env.calls.push('enterBrowse');
     },
     halt: log('halt'),
-    refreshAccountDeletion: async () => {},
     openNewsSettings: () => {},
   };
   hub.initHubScreen(host);

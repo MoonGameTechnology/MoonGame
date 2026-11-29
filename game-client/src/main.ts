@@ -213,7 +213,7 @@ import {
 } from './worldCard';
 import { PRODUCTION_UNITS } from './productionRoster';
 import { tileLock, type TileLock } from './catalogTile';
-import { mountAccountDeletion, mountPrivacyLinks } from './accountDeletion';
+import { mountPrivacyLinks } from './accountDeletion';
 import { initMissionPanel } from './missionPanel';
 import { orbitSeats, type OrbitSeats } from '../../decisions/orbitSeats';
 import { pirateEncounter } from '../../decisions/pirateEncounter';
@@ -2618,7 +2618,6 @@ initHubScreen({
     speed = 0;
   },
   openNewsSettings: () => openSettings('news'),
-  refreshAccountDeletion: () => refreshAccountDeletion(), // объявлен ниже, у страниц входа
 });
 
 // Страницы входа — у своего владельца (`signInPages.ts`, REFM-218): приветствие и вход
@@ -2678,15 +2677,15 @@ for (const a of Array.from(document.querySelectorAll('.cfoot a:not([href])'))) {
   });
 }
 
-const refreshAccountDeletion = mountAccountDeletion(() => resolveServer()?.base ?? null, () => {
-  leaveMatch(); showHub(false); showConnect(true); showStage('welcome');
-  statusEl.textContent = t('account.delete.pending');
-}, () => !__SECTOR_ZERO_ONLY__ && authMode === 'accounts');
-
 // Окно настроек — у владельца проводки, `settingsView.ts` (REFM-248): снимок для окна и двери
 // обратно, прозрачность окон, диагностика рендера и окно согласия на push. Отсюда — свои пинги,
 // звук, темп, экран, нижняя панель телефона, единица дохода, канвас и счётчик кадров.
 initSettingsView({
+  accountBase: () => authMode === 'accounts' ? resolveServer()?.base ?? null : null,
+  accountDeleted: () => {
+    leaveMatch(); showHub(false); showConnect(true); showStage('welcome');
+    statusEl.textContent = t('account.delete.pending');
+  },
   ownPings: () => showOwnPings,
   setOwnPings: setShowOwnPings,
   sound: snd,

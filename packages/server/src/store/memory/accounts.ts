@@ -236,9 +236,12 @@ export class MemoryUserStore implements UserStore {
     return Promise.resolve();
   }
 
-  setPasswordIfCurrent(userId: string, expectedHash: string, passHash: string): Promise<boolean> {
+  setPasswordIfCurrent(userId: string, expectedHash: string, passHash: string, session?: {
+    nonce: UserRecord['sessionNonce'];
+  }): Promise<boolean> {
     for (const rec of this.byLogin.values()) {
-      if (rec.userId === userId && rec.passHash === expectedHash && !rec.deletionRequestedAt) {
+      if (rec.userId === userId && rec.passHash === expectedHash && !rec.deletionRequestedAt &&
+          (!session || rec.sessionNonce === session.nonce)) {
         rec.passHash = passHash;
         return Promise.resolve(true);
       }

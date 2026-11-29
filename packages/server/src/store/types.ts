@@ -236,8 +236,10 @@ export interface UserStore {
   setPassword(userId: string, passHash: string): Promise<void>;
   /** Atomically revoke every session and join token without changing the password. */
   revokeSessions(userId: string): Promise<void>;
-  /** Atomic single-use reset: update only while the hash is still the one verified. */
-  setPasswordIfCurrent(userId: string, expectedHash: string, passHash: string): Promise<boolean>;
+  /** Update against the verified hash and, for authenticated changes, the session nonce. */
+  setPasswordIfCurrent(userId: string, expectedHash: string, passHash: string, session?: {
+    nonce: UserRecord['sessionNonce'];
+  }): Promise<boolean>;
   close?(): Promise<void>;
 }
 

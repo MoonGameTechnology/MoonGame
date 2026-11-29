@@ -74,7 +74,6 @@ export interface HubScreenHost {
   /** Мир встаёт: темп 0 (одиночная партия сохранена перед хабом). */
   halt(): void;
   /** Перечитать, может ли сервер удалить аккаунт. */
-  refreshAccountDeletion(): Promise<void>;
   openNewsSettings(): void;
 }
 
@@ -427,7 +426,6 @@ export function openHub(note = ''): void {
   refreshHubDoor(); // после позывного: пройденное обучение помнится по нику (`onboardKey`)
   detach('хаб: сверка командира с сервером', syncCommanderFromServer()); // account-backed XP → local mirror (accounts mode only)
   detach('хаб: портрет аккаунта', syncProfileAppearance());
-  detach('account deletion capability', game.refreshAccountDeletion());
   // The tutorial claim goes first: its medal is then paid by the same hub entry.
   detach(
     'tutorial medal claim and medal rewards',
@@ -765,7 +763,6 @@ export function initHubScreen(host: HubScreenHost): void {
   document.getElementById('hub-rank')?.addEventListener('click', () => hubTab('rank'));
   document.getElementById('hub-friends')?.addEventListener('click', () => hubTab('friends'));
   document.getElementById('hub-auction')?.addEventListener('click', () => hubTab('auction'));
-  document.getElementById('hub-supply')?.addEventListener('click', () => hubTab('supply'));
   document.getElementById('hub-shop')?.addEventListener('click', () => hubTab('shop'));
   document.getElementById('hub-community')?.addEventListener('click', () => hubTab('community'));
   for (const tile of Array.from(document.querySelectorAll('#hp-more .hub-tile[data-more]'))) {

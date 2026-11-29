@@ -252,6 +252,16 @@ describe('настройки — разметка', () => {
 
   // UX-SET-1 (заказ владельца 2026-09-23): звук, графика, карта и управление — вкладками,
   // и первой открывается «Звук».
+  it('shows account actions only in the signed-in account tab', () => {
+    expect(settingsBoxHtml(viewOf())).not.toContain('set-tab-account');
+    const view = { ...viewOf(), account: true };
+    expect(settingsBoxHtml(view)).toContain('set-tab-account');
+    expect(settingsBoxHtml(view)).not.toContain('set-change-password');
+    const account = settingsBoxHtml(view, false, 'account');
+    expect(account).toContain('id="set-change-password"');
+    expect(account).toContain('id="set-delete-account" hidden');
+  });
+
   it('вкладки: Звук · Графика · Карта · Управление, первой — «Звук»', () => {
     expect(SETTINGS_TABS.map((x) => x.id)).toEqual(['sound', 'graphics', 'map', 'controls']);
     const html = settingsBoxHtml(viewOf());

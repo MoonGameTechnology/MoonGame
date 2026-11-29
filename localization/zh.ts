@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const zh: Record<string, string> = {
+  "settings.tab.account": "账户",
+  "account.password.hint": "请输入当前密码。更改后，其他设备将退出登录。",
+  "account.password.unchanged": "请选择与当前密码不同的新密码。",
+  "account.password.failed": "无法确认密码是否已更改。请检查连接后重试。",
   'diplo.menu.consent': "需要 {who} 同意",
   'diplo.menu.self': "由你决定",
   'diplo.menu.new': "拟定条约",
@@ -4148,7 +4152,6 @@ export const zh: Record<string, string> = {
   'hub.solo.desc': '对抗机器人，可加速时间',
   'hub.sovereigns': '主权币 —— 充值货币',
   'hub.status.online': '在线',
-  'hub.tile.supply': '赛季',
   'hub.tile.shop': '商店',
   'meta.material.construction_blocks': '结构构件',
   'meta.material.engineering_kits': '工程套件',

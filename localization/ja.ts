@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ja: Record<string, string> = {
+  "settings.tab.account": "アカウント",
+  "account.password.hint": "現在のパスワードを入力してください。変更すると他の端末からログアウトします。",
+  "account.password.unchanged": "現在とは異なるパスワードを選んでください。",
+  "account.password.failed": "パスワードの変更を確認できませんでした。接続を確認してもう一度お試しください。",
   'diplo.menu.consent': "{who}の同意が必要",
   'diplo.menu.self': "自分で決める",
   'diplo.menu.new': "条約を作成",
@@ -4148,7 +4152,6 @@ export const ja: Record<string, string> = {
   'hub.solo.desc': 'ボット対戦、時間の短縮が可能',
   'hub.sovereigns': 'ソブリン — 課金通貨',
   'hub.status.online': 'オンライン',
-  'hub.tile.supply': 'シーズン',
   'hub.tile.shop': 'ストア',
   'meta.material.construction_blocks': '構造材ブロック',
   'meta.material.engineering_kits': '工学キット',

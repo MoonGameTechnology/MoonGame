@@ -320,10 +320,12 @@ export class PostgresUserStore implements UserStore {
     userId: string,
     expectedHash: string,
     passHash: string,
+    session?: { nonce: UserRecord['sessionNonce'] },
   ): Promise<boolean> {
     const result = await this.pool.query(
-      `UPDATE users SET pass_hash = $3 WHERE id = $1 AND pass_hash = $2 AND deletion_requested_at IS NULL`,
-      [userId, expectedHash, passHash],
+      `UPDATE users SET pass_hash = $3 WHERE id = $1 AND pass_hash = $2 AND deletion_requested_at IS NULL
+        AND (NOT $4::boolean OR session_nonce = $5)`,
+      [userId, expectedHash, passHash, !!session, session?.nonce ?? ''],
     );
     return result.rowCount === 1;
   }
