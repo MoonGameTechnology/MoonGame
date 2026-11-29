@@ -1,7 +1,7 @@
 /**
  * SND-1 — синтезированные звуки интерфейса: «тёмный космос + космическая опера».
  *
- * Ни одного аудиофайла: каждый звук — ПАТЧ, данные для крошечного WebAudio-синта
+ * Залпы обороны используют записи в общем микшере. Звуки интерфейса — патчи для WebAudio-синта
  * (осцилляторы + шум → ловпасс → огибающая → общее «космическое» эхо). Патчи —
  * чистые данные, и именно их держат тесты: «ненавязчивость» здесь не вкус, а
  * инварианты (короткие длительности, потолок громкости, мягкие атаки без щелчков).
@@ -25,8 +25,14 @@
 // молчаливый провал записи) живут в одном месте — здесь только СВОИ ключи и умолчания.
 import { readBool, readNum, writeBool, writeRaw, type PrefStore } from './prefs';
 
-export type DefenseSound = 'flakBurst' | 'interceptorLaunch' | 'interceptorHit';
-export type SoundId = DefenseSound | 'tap' | 'close' | 'error' | 'send' | 'radar' | 'start';
+import defenseClips from '../assets/defense-audio.json';
+export type DefenseSound = keyof typeof defenseClips;
+type UiSound = 'tap' | 'close' | 'error' | 'send' | 'radar' | 'start';
+export type SoundId = DefenseSound | UiSound;
+
+function isDefenseSound(id: SoundId): id is DefenseSound {
+  return Object.prototype.hasOwnProperty.call(defenseClips, id);
+}
 
 export interface SoundVoice {
   /** Форма волны; 'noise' — белый шум (шорох/выдох консоли). */
@@ -73,28 +79,7 @@ export const SOUND_MIN_GAP: Record<SoundId, number> = {
   interceptorHit: 0.42,
 };
 
-export const SOUND_PATCHES: Record<SoundId, SoundPatch> = {
-  flakBurst: {
-    echo: 0.035,
-    voices: [0, 0.059, 0.119].flatMap(at => [
-      { at, wave: 'noise', f0: 1, gain: 0.082, attack: 0.0025, decay: 0.036, lp: 3500, lp1: 850 },
-      { at, wave: 'triangle', f0: 320, f1: 115, gain: 0.062, attack: 0.003, decay: 0.036 },
-    ]),
-  },
-  interceptorLaunch: {
-    echo: 0.08,
-    voices: [
-      { wave: 'sine', f0: 510, f1: 1570, gain: 0.12, attack: 0.13, decay: 0.16 },
-      { wave: 'noise', f0: 1, gain: 0.07, attack: 0.032, decay: 0.18, lp: 2200, lp1: 4200 },
-    ],
-  },
-  interceptorHit: {
-    echo: 0.12,
-    voices: [
-      { wave: 'triangle', f0: 360, f1: 80, gain: 0.21, attack: 0.004, decay: 0.19 },
-      { wave: 'noise', f0: 1, gain: 0.19, attack: 0.003, decay: 0.13, lp: 3500, lp1: 480 },
-    ],
-  },
+export const SOUND_PATCHES: Record<UiSound, SoundPatch> = {
   // Консольный блип: короткое глиссандо вниз + суб-тень октавами ниже.
   tap: {
     echo: 0.16,
@@ -215,6 +200,7 @@ export function initSound(store: Store | null): SoundApi {
   let noiseBuf: AudioBuffer | null = null;
   let dead = false; // среда без WebAudio — навсегда молчим, не пробуя снова
   const lastAt = new Map<SoundId, number>();
+  const recordings = new Map<DefenseSound, AudioBuffer>();
 
   function ensure(): boolean {
     // `paused` здесь наравне с `dead` и `!on`, и это не перестраховка: ниже стоит
@@ -261,6 +247,26 @@ export function initSound(store: Store | null): SoundApi {
       ctx = null;
       return false;
     }
+  }
+
+  // Short PCM recordings are decoded on first use. No network or asynchronous
+  // decoder sits between the map event and its transient.
+  function playRecording(id: DefenseSound, context: AudioContext, output: GainNode): void {
+    let buffer = recordings.get(id);
+    if (!buffer) {
+      const pcm = atob(defenseClips[id]);
+      buffer = context.createBuffer(1, pcm.length / 2, 24000);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < channel.length; i++) {
+        const word = pcm.charCodeAt(2 * i) | (pcm.charCodeAt(2 * i + 1) << 8);
+        channel[i] = (word >= 32768 ? word - 65536 : word) / 32768;
+      }
+      recordings.set(id, buffer);
+    }
+    const shot = context.createBufferSource();
+    shot.buffer = buffer;
+    shot.connect(output);
+    shot.start(context.currentTime);
   }
 
   function voiceSource(v: SoundVoice, t0: number, cents: number): AudioScheduledSourceNode {
@@ -313,12 +319,14 @@ export function initSound(store: Store | null): SoundApi {
     play(id) {
       try {
         // Combat is automatic. A locked context could queue a whole battle for the next tap.
-        if ((id === 'flakBurst' || id === 'interceptorLaunch' || id === 'interceptorHit') && ctx?.state !== 'running') return;
+        const recorded = isDefenseSound(id);
+        if (recorded && ctx?.state !== 'running') return;
         if (!ensure()) return;
         const now = ctx!.currentTime;
         const prev = lastAt.get(id) ?? -1;
         if (now - prev < SOUND_MIN_GAP[id]) return;
         lastAt.set(id, now);
+        if (recorded) return playRecording(id, ctx!, master!);
         const p = SOUND_PATCHES[id];
         for (const v of p.voices) spawn(v, now, p.echo);
       } catch {

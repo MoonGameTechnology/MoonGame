@@ -1,21 +1,20 @@
 // SND-1: «ненавязчивость» — не вкус, а инварианты патчей. Тесты держат именно их:
 // короткие жесты, потолок громкости, мягкие атаки, рабочие настройки без WebAudio.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   initSound,
   patchDuration,
   patchPeakBudget,
   SOUND_MIN_GAP,
   SOUND_PATCHES,
-  type SoundId,
 } from './sound';
 
-const IDS = Object.keys(SOUND_PATCHES) as SoundId[];
+const IDS = Object.keys(SOUND_PATCHES) as (keyof typeof SOUND_PATCHES)[];
 
 describe('патчи — инварианты ненавязчивости', () => {
   it('каталог покрывает интерфейс и оборонительные залпы, и у каждого есть анти-трель зазор', () => {
-    expect(IDS.sort()).toEqual(['close', 'error', 'flakBurst', 'interceptorHit', 'interceptorLaunch', 'radar', 'send', 'start', 'tap']);
-    for (const id of IDS) expect(SOUND_MIN_GAP[id]).toBeGreaterThan(0);
+    expect(Object.keys(SOUND_MIN_GAP).sort()).toEqual([...IDS, 'flakBurst', 'interceptorHit', 'interceptorLaunch'].sort());
+    for (const gap of Object.values(SOUND_MIN_GAP)) expect(gap).toBeGreaterThan(0);
   });
 
   it('жесты короткие: тап/закрытие/пинг < 0.35с, отказ < 0.6с, флориш < 1.6с, фанфара < 2.2с', () => {
@@ -186,7 +185,7 @@ describe('setPaused — на паузе площадки синт молчит �
     stop(): void {}
   }
   const makeCtx = () => {
-    const calls = { suspend: 0, resume: 0 };
+    const calls = { suspend: 0, resume: 0, samples: [] as Float32Array[], sources: [] as FakeNode[] };
     const node = (): FakeNode => new FakeNode();
     const ctx = {
       calls,
@@ -198,8 +197,16 @@ describe('setPaused — на паузе площадки синт молчит �
       createDelay: node,
       createBiquadFilter: node,
       createOscillator: node,
-      createBufferSource: node,
-      createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+      createBufferSource: () => {
+        const source = node();
+        calls.sources.push(source);
+        return source;
+      },
+      createBuffer: (_channels: number, frames: number) => {
+        const data = new Float32Array(frames);
+        calls.samples.push(data);
+        return { getChannelData: () => data };
+      },
       suspend(): Promise<void> {
         calls.suspend++;
         ctx.state = 'suspended';
@@ -213,6 +220,41 @@ describe('setPaused — на паузе площадки синт молчит �
     };
     return ctx;
   };
+
+  it('decodes distinct recordings once and plays through the shared settings', () => {
+    const ctx = makeCtx();
+    vi.stubGlobal('AudioContext', function () { return ctx; });
+    try {
+      const api = initSound(null);
+      api.play('flakBurst');
+      expect(ctx.calls.samples).toHaveLength(0);
+      api.play('tap');
+      const offset = ctx.calls.sources.length;
+      for (const id of ['flakBurst', 'interceptorLaunch', 'interceptorHit'] as const) {
+        api.play(id);
+        api.play(id); // same-frame repeats are coalesced
+      }
+      const clips = ctx.calls.samples.slice(1); // first buffer is UI noise
+      expect(clips).toHaveLength(3);
+      expect(new Set(clips.map(clip => clip.length)).size).toBe(3);
+      for (const clip of clips) {
+        expect(clip.length).toBeGreaterThan(12000);
+        expect(clip.some(value => value > 0.25)).toBe(true);
+        expect(clip.some(value => value < -0.25)).toBe(true);
+      }
+      expect(ctx.calls.sources.length - offset).toBe(3);
+      ctx.currentTime = 2;
+      api.play('flakBurst');
+      expect(ctx.calls.sources.at(-1)?.buffer).toBe(ctx.calls.sources[offset]?.buffer);
+      expect(ctx.calls.samples).toHaveLength(4);
+      api.setEnabled(false);
+      ctx.currentTime = 4;
+      api.play('interceptorHit');
+      expect(ctx.calls.sources.length - offset).toBe(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('пауза приостанавливает контекст, а play() его НЕ возвращает к жизни', () => {
     const ctx = makeCtx();
