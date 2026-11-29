@@ -19,38 +19,17 @@ import {
   shuttleBayAt,
   squadronRefuelMinutes,
 } from '../../state/shuttle';
-import { addUnits, cappedUnitStat } from '../../util/stacks';
+import { addUnits } from '../../util/stacks';
 import { basePosition, strikePosition } from '../../state/strikePosition';
 import { captureCasualtyCost } from '../../util/casualtyCost';
 import { distance } from '../../state/route';
-import { fleetPointDefense } from '../../util/pointDefense';
+import { fleetAirReturnFire } from '../../util/pointDefense';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { timeScaleOf } from '../../action/types';
 
-/** Доля огня цели-ФЛОТА, которой она огрызается на удар челноков (ROS-2.2, §0.2).
- *  Символическая по замыслу: без зенитки удар почти безнаказан, и платит игрок
- *  именно за зенитку, а не за то, что у него вообще есть корабли. */
-const RETURN_FIRE_FRACTION = 0.05;
-
-/**
- * ОТВЕТНЫЙ УРОН по вылету в момент удара (ROS-2.2, заказ владельца п. 4).
- *
- * Одна формула на обе цели, и обе половины считаются тем же счётом, что и везде:
- *  · пушки — `cappedUnitStat` (в упор бьёт не весь рой, а COMBAT_UNIT_CAP стволов,
- *    ровно как в бою, при бомбардировке и на дистанции), взятые долей;
- *  · зенитка — полный Σ `pointDefense`, тем же несокращённым счётом, каким его уже
- *    считает залп зонального ПВО по трассе. Две арифметики для одного стата разошлись
- *    бы на первой же правке.
- *
- * У ПЛАНЕТЫ пушечной половины нет вовсе: голому миру ответить челноку нечем — стреляют
- * только зенитные установки, которые игрок построил.
- */
-export function returnFireAgainstFleet(target: Fleet, data: GameData): number {
-  return (
-    cappedUnitStat(target.units, data, 'attack') * RETURN_FIRE_FRACTION +
-    fleetPointDefense(target, data)
-  );
-}
+/** A direct shuttle strike draws only the target's short-range gun response.
+ * The zonal battery has already had its independent opportunity to fire. */
+export const returnFireAgainstFleet = fleetAirReturnFire;
 
 /** Как часто идущая ПОГОНЯ пересчитывает координаты цели и правит курс (SHU-4.4), в
  *  минутах игрового времени. Шесть — компромисс, а не круглое число: реже, и быстрая

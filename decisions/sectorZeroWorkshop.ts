@@ -21,6 +21,7 @@
 import {
   moduleRarityBonus,
   moduleStarMultiplier,
+  statStarMultiplier,
   type GameData,
   type Rarity,
 } from '../packages/shared-core/src/index';
@@ -70,10 +71,10 @@ export function contribution(
   const mult = moduleStarMultiplier(star, data);
   const def = data.modules[id];
   const out: Record<string, number> = {};
-  for (const [key, value] of Object.entries(def?.effects.stats ?? {})) out[key] = value * mult;
+  for (const [key, value] of Object.entries(def?.effects.stats ?? {})) out[key] = value * statStarMultiplier(key, mult, star);
   if (def && rarity)
     for (const [key, value] of Object.entries(moduleRarityBonus(def, rarity)))
-      out[key] = (out[key] ?? 0) + value * mult;
+      out[key] = (out[key] ?? 0) + value * statStarMultiplier(key, mult, star);
   return out;
 }
 

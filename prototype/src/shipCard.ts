@@ -21,6 +21,8 @@ import { isPercentStat, isPerHourShare, perHourPercent } from '../../decisions/p
 import { unitDamageHtml } from './unitDamageView';
 import { chevronsSvg } from './veteranChevrons';
 
+import { CYCLE_LABEL } from './moduleEffect';
+
 /** Чем карточка рисует корпус и модуль. */
 export interface ShipCardHooks {
   /** Арт корпуса (пусто — арта нет). */
@@ -44,6 +46,10 @@ const STAT_LABEL: Record<string, string> = {
   sightRange: 'loadout.stat.sight',
   cargoCapacity: 'loadout.stat.cargo',
   pointDefense: 'shipcard.stat.pd',
+  missileDefense: 'module-cycle.missile',
+  airReturn: 'module-cycle.return',
+  radarPulseRange: 'module-cycle.range',
+  ...Object.fromEntries(Object.entries(CYCLE_LABEL).map(([key, label]) => [key + 'Cycle', label])),
   siegeDamage: 'loadout.stat.siege',
   shuttleDamage: 'loadout.stat.air-damage',
   cloak: 'loadout.stat.cloak',
@@ -56,6 +62,7 @@ const STAT_LABEL: Record<string, string> = {
 
 /** Значение для глаза: доли в час (щит, ремонт корпуса) — процентом в час, прочее — до десятых. */
 function value(stat: string, v: number): string {
+  if (stat.endsWith('Cycle')) return t('module-cycle.minutes', { n: v });
   if (isPerHourShare(stat)) return t('loadout.stat.share-per-hour', { n: perHourPercent(v) });
   if (isPercentStat(stat)) return t('loadout.stat.percent', { n: perHourPercent(v) });
   return String(Math.round(v * 10) / 10);

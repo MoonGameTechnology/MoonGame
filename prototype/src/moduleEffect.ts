@@ -3,6 +3,8 @@
  * (`arsenalScreen.ts`): игрок, выбравший модуль в арсенале за «+4 атака», находит его на
  * верфи под той же подписью.
  */
+import { MODULE_CYCLE_MINUTES, moduleCycleMinutes } from '../../packages/shared-core/src/util/moduleCycles';
+import type { ModuleDef } from '../../packages/shared-core/src/data/schemas';
 import { t } from '../../localization/runtime';
 import { isPercentStat, isPerHourShare, perHourPercent } from '../../decisions/perHourShare';
 
@@ -18,6 +20,8 @@ export const STAT_KEY: Record<string, string> = {
   cargoCapacity: 'stat.cargo',
   radarRange: 'stat.radar',
   sightRange: 'stat.sight',
+  missileDefense: 'module-cycle.missile',
+  radarPulseRange: 'module-cycle.range',
   pointDefense: 'stat.point-defense',
   siegeDamage: 'stat.siege',
   shuttleDamage: 'stat.air-damage',
@@ -47,3 +51,20 @@ export const effectChip = (k: string, v: number): string =>
 /** Изменение стата со знаком («−2 атака», «+6 корпус») — плитка модуля в окне оснащения. */
 export const deltaChip = (k: string, v: number): string =>
   `${v < 0 ? '−' : '+'}${statAmount(k, Math.abs(v))} ${t(STAT_KEY[k] ?? k)}`;
+
+export const CYCLE_LABEL = {
+  pointDefense: 'module-cycle.pd-time', siegeDamage: 'module-cycle.siege-time',
+  hullRepair: 'module-cycle.repair-time', radarPulseRange: 'module-cycle.pulse-time',
+  shield: 'module-cycle.shield-time', mineCharge: 'module-cycle.mine-time',
+} as const;
+
+export function moduleCycleChips(def: ModuleDef, stars: number, next?: number): string[] {
+  const lines: string[] = [];
+  for (const stat of Object.keys(CYCLE_LABEL) as (keyof typeof CYCLE_LABEL)[]) {
+    if ((def.effects.stats[stat] ?? 0) <= 0) continue;
+    const duration = (level: number) => t('module-cycle.minutes', { n: moduleCycleMinutes(MODULE_CYCLE_MINUTES[stat], level) });
+    const value = next === undefined ? duration(stars) : `${duration(stars)} → ${duration(next)}`;
+    lines.push(`${t(CYCLE_LABEL[stat])} · ${value}`);
+  }
+  return lines;
+}

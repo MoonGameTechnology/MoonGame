@@ -1,3 +1,4 @@
+import { moduleCycleChips } from './moduleEffect';
 import { t, tData } from '../../localization/runtime';
 import {
   canEquip,
@@ -80,6 +81,8 @@ const stats: Record<string, string> = {
   cargoCapacity: 'loadout.stat.cargo',
   radarRange: 'loadout.stat.radar',
   sightRange: 'loadout.stat.sight',
+  missileDefense: 'module-cycle.missile',
+  radarPulseRange: 'module-cycle.range',
   pointDefense: 'data.area-defense-array',
   shieldRegen: 'loadout.stat.shield-regen',
   hullRepair: 'loadout.stat.hull-repair',
@@ -111,7 +114,7 @@ const effectText = (values: Record<string, number>): string =>
     .map(([key, value]) => `${esc(t(stats[key] ?? key))} ${statValue(key, value, true)}`)
     .join(' · ');
 /** Порядок строк сравнения — тот же, что у полосы статов корабля. */
-const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak'];
+const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'missileDefense', 'radarPulseRange', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak'];
 /**
  * «Было → станет» списком (PVR-6.5): одна разметка на корабль и на улучшение модуля. Прибавка
  * зелёная, потеря красная — цвет несёт смысл, а число рядом дублирует его для тех, кто
@@ -463,7 +466,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         ? `<p class="sz-forge-shards">${t('sector-zero.forge.shards', { n: row.shards, cap: row.pity })}${row.shards >= row.pity - 1 ? ` · ${t('sector-zero.forge.sure')}` : ''}</p>`
         : '';
     const star = row.next
-      ? `${oddsHtml(row.chance, row.warrants)}${deltaHtml(statDeltas(row.now, row.next, STAT_ORDER), true)}${shards}${button('forge', row.id, label, !row.can)}`
+      ? `${oddsHtml(row.chance, row.warrants)}${deltaHtml(statDeltas(row.now, row.next, STAT_ORDER), true)}${moduleCycleChips(h.data.modules[row.id]!, row.star, row.star + 1).map(line => `<small>${esc(line)}</small>`).join('')}${shards}${button('forge', row.id, label, !row.can)}`
       : `<p class="sz-forge-gain">${t('sector-zero.forge.cap')}</p>`;
     const rarity = rarityOffered(p, row.id, h.data) ? rarityHtml(row, p) : '';
     return `<div class="sz-upgrade"><p class="sz-upgrade-title">${t('sector-zero.forge.title')}</p>${star}${rarity}</div>`;

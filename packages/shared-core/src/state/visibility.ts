@@ -1296,17 +1296,15 @@ function project(
     for (const squad of fleet.hangar ?? []) hideSquadronPlans(squad);
     // Счётчик вылетов носителя — как у порта выше: по нему читался бы скрытый удар.
     delete fleet.sortie;
-    // Маршрут чужого флота — тоже намерение, как цепочки приказов: виден текущий участок
-    // (откуда, куда, когда пришёл и придёт, где на нём встанет — `startT`/`endT`), но не
-    // оставшиеся прыжки, не конечная цель, не точка стоянки в её конце и не то, куда флот
-    // пойдёт после боя (`resume`).
+    // The current leg is observable; later waypoints and post-battle orders are private.
     delete fleet.resume;
     // Намерение слиться (`mergeInto`, MRG-1) — тот же план: выдало бы, к кому флот идёт.
     delete fleet.mergeInto;
     delete fleet.aircraftLoading;
-    // Заряд (остаток прошлого залпа, резолюция 2026-11-17) — тоже план: выдал бы, сколько
-    // урона флот принесёт в следующий бой.
+    // Offensive reserves and radar readings are private to the fleet's owner.
     delete fleet.overcharge;
+    delete fleet.radarPulse;
+    delete fleet.radarPulseReadyAt;
     if (fleet.movement) {
       delete fleet.movement.path;
       delete fleet.movement.destination;

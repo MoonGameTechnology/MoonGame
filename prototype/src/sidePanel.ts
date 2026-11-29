@@ -81,6 +81,7 @@ import {
   HOUR,
   instantRepairFleet,
   layMinesFleet,
+  pulseFleetRadar,
   loadShuttle,
   mergeSquadron,
   premiumRepairFleet,
@@ -710,8 +711,7 @@ function onSideClick(ev: MouseEvent): void {
   } else if (act === 'openbuild') {
     game.buildWin().open(selPlanet!);
   } else if (act === 'openunits') {
-    // Вкладка панели и вкладка окна — одно и то же слово, но пришло оно из разметки:
-    // сужаем строку до ростера, который окно умеет показывать.
+    // Narrow the tab received from markup to a roster the window can show.
     if (selPlanet && (arg === 'ground' || arg === 'ships' || arg === 'shuttle'))
       game.buildWin().open(selPlanet, arg);
   } else if (selPlanet && WORLD_ORDERS.has(act ?? '')) {
@@ -876,10 +876,10 @@ function onSideClick(ev: MouseEvent): void {
     if (arg) game.battleWindow().open(arg);
   } else if (act === 'retreat') {
     armRetreat(selFleet!);
-  } else if (act === 'laymines') {
-    playerOrder(layMinesFleet(ME, arg || selFleet!));
+  } else if (act === 'radarpulse' || act === 'laymines') {
+    const order = act === 'radarpulse' ? pulseFleetRadar : layMinesFleet;
+    playerOrder(order(ME, arg || selFleet!));
   } else if (act === 'rmmode') {
-    // Ракетная мина (SM-3.7a) выделена общим путём: режим пуска — ей самой.
     if (selFleet && (arg === 'any' || arg === 'confirmed'))
       playerOrder(setRocketMineMode(ME, selFleet, arg));
   } else if (act === 'rmdisarm') {

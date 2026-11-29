@@ -781,6 +781,11 @@ export interface Fleet {
   /** World-time (ms) this fleet last took damage. Gates shield regen: shields stay
    *  down for a delay after the last hit (shields-roadmap SH-1.1). Absent = never hit. */
   lastDamagedAt?: number;
+  /** The hull repair bay needs uninterrupted time outside combat. */
+  lastCombatExitAt?: number;
+  radarPulseReadyAt?: number;
+  /** Last classified aircraft/missile contacts. Exclusive to the scanning player. */
+  radarPulse?: { at: number; contacts: { kind: 'missile' | 'shuttle'; x: number; y: number }[] };
   /** ЗАРЯД (MSB-10): урон залпа без живой цели, ДО хука, до `until` (5 игровых минут);
    *  разряжается в первом бою (`util/battleExchanges.ts`). Чужим не виден. Absent = нет. */
   overcharge?: { damage: number; until: number };
@@ -794,14 +799,7 @@ export interface Fleet {
    *  field. Absent = the fleet stood still when the fight found it (an ambush, a parked
    *  fleet) or it was not a road battle. */
   resume?: FleetResume;
-  // ЗДЕСЬ БЫЛИ `freePosition`/`freeMovement`/`homeBase` — свободный полёт «крыла как
-  // флота» (SQ-1.1). Сняты в SHU-2.2 вместе с остальной старой машинерией: с SHU-1.1
-  // челнок живёт в `Planet.hangar`/`Fleet.hangar` и в `Fleet.units` не попадает ниоткуда
-  // (сторож — правило 5 в `shuttleHangar.test.ts`), поэтому полей никто не выставлял, а
-  // читатели получали `undefined` и молча шли по ветке «обычный флот».
-  /** Point-defense cooldown: world-time (ms) until which this fleet's PD system
-   *  is recharging after a volley. Absent/0 = ready to fire. PD fires reactively
-   *  when an enemy shuttle enters range, then cools down for 20 game-minutes. */
+  /** World-time deadline shared by the fleet's zonal air and missile defence. */
   pdCooldownUntil?: number;
 }
 

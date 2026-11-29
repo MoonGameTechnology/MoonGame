@@ -591,6 +591,11 @@ export const SPY_RETRY_SOLO_MIGRATION = after(CAPITOL_SOLO_MIGRATION, { toRules:
 export const HERO_RESERVE_SOLO_MIGRATION = after(SPY_RETRY_SOLO_MIGRATION, { toRules: '1d8827c6ce26ec' });
 
 
+// Fleet clocks and the last radar scan are optional. Existing volleys keep their deadlines.
+export const MODULE_CYCLES_SOLO_MIGRATION = after(HERO_RESERVE_SOLO_MIGRATION, {
+  toData: '0.1.102', toDataHash: '19c7f31f927244', toRules: '1025448a9e5407',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -660,4 +665,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CAPITOL_SOLO_MIGRATION,
   SPY_RETRY_SOLO_MIGRATION,
   HERO_RESERVE_SOLO_MIGRATION,
+  MODULE_CYCLES_SOLO_MIGRATION,
 ];

@@ -192,14 +192,10 @@ describe('ROS-2.2 — зональное ПВО: вот за что платят
     expect(repelled(events)?.downed).toBe(4);
   });
 
-  it('модуль корабля считается ТЕМ ЖЕ статом, что и здание — и стреляет ДВАЖДЫ', () => {
-    // Корабельная зенитка бьёт по вылету в ДВУХ разных местах, и это не дубль:
-    // на трассе — реактивным залпом (SHU-1.2, `pd.fired`), в момент удара — ответкой.
-    // Каналы разные, стат один; сложи их в один — и модуль потеряет половину смысла.
+  it('uses the zonal battery once and only deck guns on direct shuttle impact', () => {
     const { events } = run(world({ defenders: [['escort', 1]] }), strike({ targetFleetId: 'E1' }));
     expect(pdDamage(events)).toBe(40);
-    // Ответка: доля пушек (20 × 5% = 1) плюс та же зенитка.
-    expect(repelled(events)?.damage).toBeCloseTo(41 * (1 - 48 / 200), 10);
+    expect(repelled(events)?.damage).toBeCloseTo(1 * (1 - 48 / 200), 10);
   });
 
   it('разрушенная ударом зенитка не успевает ответить', () => {

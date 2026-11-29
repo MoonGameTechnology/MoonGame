@@ -15,6 +15,10 @@ export function inheritFleetClocks(h: HandlerContext, target: Fleet, source: Fle
     b === undefined ? a : a === undefined ? b : Math.max(a, b);
   const damaged = later(target.lastDamagedAt, source.lastDamagedAt);
   if (damaged !== undefined) target.lastDamagedAt = damaged;
+  const exit = later(target.lastCombatExitAt, source.lastCombatExitAt);
+  if (exit !== undefined) target.lastCombatExitAt = exit;
+  const radar = later(target.radarPulseReadyAt, source.radarPulseReadyAt);
+  if (radar !== undefined) target.radarPulseReadyAt = radar;
   const pd = later(target.pdCooldownUntil, source.pdCooldownUntil);
   if (pd !== undefined) target.pdCooldownUntil = pd;
   // Срыв поля пишется только флоту, который его несёт (`cloakField`).

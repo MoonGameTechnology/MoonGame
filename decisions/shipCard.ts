@@ -36,6 +36,8 @@ import {
   type SlotCounts,
   type UnitStack,
 } from '../packages/shared-core/src/index';
+import { DIRECT_AIR_RETURN_SHARE } from '../packages/shared-core/src/util/pointDefense';
+import { fittedCycleMinutes, MODULE_CYCLE_MINUTES } from '../packages/shared-core/src/util/moduleCycles';
 import { unitDamageProfile, type UnitDamageRow } from './unitDamage';
 
 /** Один отсек корпуса и то, что в нём стоит. */
@@ -87,6 +89,8 @@ export const SHIP_CARD_STATS = [
   'sightRange',
   'cargoCapacity',
   'pointDefense',
+  'missileDefense',
+  'radarPulseRange',
   'siegeDamage',
   'retreatPull',
   'salvageBonus',
@@ -186,6 +190,16 @@ export function shipCardModel(
     if (ALWAYS.has(stat) || b !== 0 || Math.abs(e - b) > EPS) {
       stats.push({ stat, base: b, effective: e, delta: e - b });
     }
+  }
+  if (def.domain === 'space' && !def.traits?.includes('shuttle')) {
+    const direct = (eff.attack ?? 0) * DIRECT_AIR_RETURN_SHARE;
+    const bare = (base.attack ?? 0) * DIRECT_AIR_RETURN_SHARE;
+    if (direct > 0) stats.push({ stat: 'airReturn', base: bare, effective: direct, delta: direct - bare });
+  }
+  for (const stat of Object.keys(MODULE_CYCLE_MINUTES) as (keyof typeof MODULE_CYCLE_MINUTES)[]) {
+    if (!stack.modules?.some((id) => (data.modules[id]?.effects.stats[stat] ?? 0) > 0)) continue;
+    const minutes = fittedCycleMinutes([stack], stat, data);
+    stats.push({ stat: stat + 'Cycle', base: minutes, effective: minutes, delta: 0 });
   }
   return { unit: stack.unit, count: stack.count, bays, stats, damage: unitDamageProfile(def, eff) };
 }

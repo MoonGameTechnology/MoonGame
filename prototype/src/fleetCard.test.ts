@@ -488,6 +488,19 @@ describe('свой флот', () => {
     expect(html).not.toContain(act('instantrepair'));
   });
 
+  it('shows the active radar only to the owner and labels a snapshot during reload', async () => {
+    const { env, card, put } = await boot();
+    const picket = fleet('P', 'p1', 'A', [{ unit: 'picket_frigate', count: 1, modules: ['radar_module'] }]);
+    put(picket);
+    expect(card('P')).toContain(act('radarpulse'));
+    picket.radarPulseReadyAt = env.s.time + HOUR;
+    picket.radarPulse = { at: env.s.time, contacts: [{ kind: 'missile', x: 5, y: 7 }] };
+    expect(card('P')).toContain(`${act('radarpulse')} data-arg="P" disabled`);
+    expect(card('P')).toContain(t('module-cycle.rocket') + ' (5, 7)');
+    picket.owner = 'p2';
+    expect(card('P')).not.toContain(act('radarpulse'));
+  });
+
   it('заградитель ставит мины, пока поле не ставится; на перезарядке — отсчёт', async () => {
     const { env, card, put } = await boot();
     put(fleet('F3', 'p1', 'Z', [{ unit: 'frigate', count: 1, modules: ['mine_layer'] }]));

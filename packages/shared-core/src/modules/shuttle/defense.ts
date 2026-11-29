@@ -1,4 +1,5 @@
 /** Челноки: зональное ПВО и перехват. Разрезан из `../shuttle.ts` (SLIM). */
+import { fittedCycleMinutes } from '../../util/moduleCycles';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
   type BaseView,
@@ -13,7 +14,7 @@ import {
 } from './kit';
 import type { Fleet } from '../../state/gameState';
 import type { HandlerContext } from '../../kernel/module';
-import { PD_COOLDOWN_MINUTES, fleetPDRange, fleetPointDefense } from '../../util/pointDefense';
+import { fleetPDRange, fleetPointDefense } from '../../util/pointDefense';
 import { hangarMachines, hullShare, squadronRefueling } from '../../state/shuttle';
 import { applyDamageToSide, hookedDamage, isHostile } from '../../util/combat';
 import { cappedUnitStat } from '../../util/stacks';
@@ -31,9 +32,9 @@ export function registerAirDefense(api: ModuleSetupApi): void {
   /**
    * ТОЧЕЧНАЯ ОБОРОНА — единственная контрмера челнокам (SHU-1.2; полный перехват с
    * подъёмом своих перехватчиков — SHU-1.3). Реактивно, на `time.advanced`: флот с
-   * `pointDefense` вне боя и вне перезарядки бьёт по ЧУЖИМ ВЫЛЕТАМ, проходящим в его
+   * `pointDefense` вне боя и вне перезарядки бьёт по ВРАЖДЕБНЫМ ВЫЛЕТАМ, проходящим в его
    * радиусе, и сбивает их машины. Один залп делится поровну между всеми целями в
-   * радиусе, затем 20 игровых минут перезарядки.
+   * радиусе, затем 15–20 игровых минут перезарядки по звёздам модуля.
    *
    * Раньше здесь целями были «флоты-крылья» — сущность, которой в новой модели нет.
    * Цель сменилась вместе с моделью, механика (радиус, кулдаун, деление залпа) — та же.
@@ -66,7 +67,6 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       }
       return seen;
     };
-    const cooldownMs = (PD_COOLDOWN_MINUTES / 60) * hourMs(h);
 
     for (const fleet of recordValues(h.state.fleets)) {
       const pd = fleetPointDefense(fleet, data);
@@ -78,7 +78,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       const range = fleetPDRange(fleet, data);
 
       const targets = strikes.filter((st) => {
-        if (st.owner === fleet.owner || st.units.length === 0) return false;
+        if (st.units.length === 0 || !isHostile(h, fleet.owner, st.owner)) return false;
         const p = strikePosition(st, h.state, h.ctx.now);
         return !!p && distance(myPos, p) <= range;
       });
@@ -137,7 +137,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
         applyDamageToSide(h, { kind: 'fleet', fleetId: mine.id }, dealt, data, at, undefined, undefined, fleet.owner);
         clearMine(h, fleet.owner, mine.id, 'pd.mineCleared');
       }
-      fleet.pdCooldownUntil = h.ctx.now + cooldownMs;
+      fleet.pdCooldownUntil = h.ctx.now + hourMs(h) * (fittedCycleMinutes(fleet.units, 'pointDefense', data) / 60);
       if (mineTargets.some((m) => h.state.fleets[m.id])) {
         h.schedule(fleet.pdCooldownUntil, 'pd.reload', { fleetId: fleet.id });
       }

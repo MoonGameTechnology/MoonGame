@@ -1,3 +1,4 @@
+import { fittedCycleMinutes } from '../../util/moduleCycles';
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Fleet, Planet, UnitStack } from '../../state/gameState';
 import { timeScaleOf } from '../../action/types';
@@ -127,7 +128,11 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
     //     stationed over a FRIENDLY world (base rate + a repair building's healRate),
     //     and hull damage drags the fleet's speed (route.ts) until mended.
     const SHIELD_REGEN = 0.06; // shield-pool fraction restored per game-hour
-    const SHIELD_REGEN_DELAY = MS_PER_HOUR; // shields stay down this long after a hit
+    const activeHours = (since: number | undefined, delayMinutes: number): number => {
+      if (since === undefined) return hours;
+      const ready = since + (MS_PER_HOUR / scale) * (delayMinutes / 60);
+      return Math.max(0, to - Math.max(from, ready)) * scale / MS_PER_HOUR;
+    };
     for (const fleet of recordValues(h.state.fleets)) {
       if (fleet.battleId) continue; // a fleet in combat regenerates nothing
       // Решение владельца 17: пока на узле идёт бой, док не чинит — даже флот, который
@@ -150,10 +155,6 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
         }
       }
 
-      // Shields regen only over the part of this span past the post-damage delay.
-      const shieldFrom = Math.max(from, (fleet.lastDamagedAt ?? -Infinity) + SHIELD_REGEN_DELAY);
-      const shieldHours = shieldFrom < to ? ((to - shieldFrom) / MS_PER_HOUR) * scale : 0;
-
       // SM-3.3 «Ремонтный тендер»: лучший `fleetHullRepair` во флоте чинит корпуса ВСЕХ
       // его стеков — там же и так же, как собственный `repair_bay` чинит свой стек.
       // Складывается с доком и с `hullRepair`: это разные источники. Нет тендера — 0.
@@ -168,10 +169,13 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
         if (stack.hp !== undefined && !fortressSiteOf(h.state, fleet.id)) {
           const eff = effectiveStats(unitDef, stack, data);
           const fullHp = stack.count * (eff.hp ?? 0);
-          const rate = hullRate + (eff.hullRepair ?? 0) + tender;
+          const since = Math.max(fleet.lastCombatExitAt ?? -Infinity, fleet.lastDamagedAt ?? -Infinity);
+          const repairHours = activeHours(since, fittedCycleMinutes([stack], 'hullRepair', data));
+          const innate = unitDef.stats.hullRepair ?? 0;
+          const gain = (hullRate + tender + innate) * hours + ((eff.hullRepair ?? 0) - innate) * repairHours;
           if (fullHp <= 0 || stack.hp >= fullHp) stack.hp = undefined;
-          else if (rate > 0) {
-            const cur = Math.min(fullHp, stack.hp + rate * hours * fullHp);
+          else if (gain > 0) {
+            const cur = Math.min(fullHp, stack.hp + gain * fullHp);
             stack.hp = cur >= fullHp ? undefined : cur;
           }
         }
@@ -185,6 +189,7 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
         if (stack.shieldHp !== undefined) {
           const eff = effectiveStats(unitDef, stack, data);
           const fullShield = stack.count * (eff.shield ?? 0);
+          const shieldHours = activeHours(fleet.lastDamagedAt, fittedCycleMinutes([stack], 'shield', data));
           const shieldRate = SHIELD_REGEN + (eff.shieldRegen ?? 0);
           if (fullShield <= 0 || stack.shieldHp >= fullShield) stack.shieldHp = undefined;
           else if (shieldHours > 0) {
