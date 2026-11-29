@@ -2,6 +2,7 @@ import { hasFixedSides, playablePlayerIds, type GameData, type GameState } from 
 import { BOT_ROSTER_SIZE, type BotAssignment, type BotRosterStore } from './botRoster';
 import { admitSeat, seatClaim, seatConfirmAction, type ClaimRoom } from './joinSeat';
 import { matchProfileProgress } from './profileCredit';
+import { seatKickAction } from './seatKick';
 import type { ProfileStore } from './profileStore';
 import type { AccountStore, MatchSnapshot, MatchStore } from './store';
 
@@ -32,7 +33,12 @@ export function botPopulationConfig(env: Record<string, string | undefined>): Bo
   return config;
 }
 
+function mapAllowsRosterBots(mapId: string | undefined): boolean {
+  return mapId === 'ffa-20' || mapId === 'ffa-50';
+}
+
 export function botMatchLimit(state: GameState, fillPercent: number): number {
+  if (!mapAllowsRosterBots(state.mapId)) return 0;
   return Math.floor(
     (playablePlayerIds(state).length * Math.max(0, Math.min(35, fillPercent))) / 100,
   );
@@ -109,6 +115,27 @@ export function botFillSeats(
     .slice(0, count);
 }
 
+/** Runs before the restored room is published. Free the durable claim before releasing
+ * its account-store binding, then remove the roster entry so neither seat is restored.
+ * If the binding is already gone, retry only the roster step and leave any new owner alone. */
+async function clearExcludedBots(
+  matchId: string, room: ClaimRoom, assignments: readonly BotAssignment[], bots: BotRosterStore, accounts: AccountStore,
+): Promise<void> {
+  for (const assignment of assignments) {
+    const seat = await accounts.seatOf(matchId, assignment.login);
+    if (seat && seat !== assignment.playerId) throw new Error('E_BOT_SEAT_CONFLICT');
+    if (seat) {
+      const player = room.state.players[seat];
+      if (!player || player.npc) throw new Error('E_BOT_SEAT_CONFLICT');
+      const action = seatKickAction(matchId, seat, player.claimedAt, room.state.time);
+      const kicked = await room.submitServerAction(seat, action);
+      if (!kicked.ok && kicked.code !== 'E_SEAT_UNCLAIMED') throw new Error('E_BOT_SEAT_RELEASE');
+      await accounts.releaseSeat(matchId, assignment.login);
+    }
+    await bots.cancelUnclaimedAssignment(matchId, assignment.botId);
+  }
+}
+
 /** Repairs persisted assignments, then admits at most ONE new bot per call unless
  * restored is true (startup repair only). Caller serializes arrivals. Claims and confirms
  * use the same durable authoritative actions as a human seat; no synthetic socket,
@@ -128,6 +155,10 @@ export async function prepareBotPopulation(args: {
   if (room.state.match.status === 'ended') return assignments;
   if (assignments.length && !(await bots.activeMatchIds()).includes(matchId))
     throw new Error('E_BOT_ASSIGNMENT_INACTIVE');
+  if (!mapAllowsRosterBots(room.state.mapId)) {
+    await clearExcludedBots(matchId, room, assignments, bots, accounts);
+    return [];
+  }
   const admit = async (assignment: BotAssignment): Promise<void> => {
     const player = room.state.players[assignment.playerId];
     if (!player || player.npc) throw new Error('E_BOT_SEAT_CONFLICT');

@@ -44,7 +44,7 @@ export interface BotRosterStore {
     activeLimit: number,
     now: number,
   ): Promise<BotAssignment[]>;
-  /** Caller has proved this bot never acquired the account-store seat. */
+  /** Caller has proved this bot holds no account-store seat in this match. */
   cancelUnclaimedAssignment(matchId: string, botId: string): Promise<void>;
   activeMatchIds(): Promise<string[]>;
   /** Every assignment needs a result or an explicit unplayed declaration from a

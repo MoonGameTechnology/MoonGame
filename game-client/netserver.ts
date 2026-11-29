@@ -1156,7 +1156,7 @@ async function createHostedMatch(
       ),
   });
 
-  const botArrivals = AUTH && !ava ? startBotArrivals({
+  const botArrivals = AUTH && !ava && botMatchLimit(room.state, BOT_POPULATION.fillPercent) > 0 ? startBotArrivals({
     config: BOT_POPULATION,
     canJoin: () => !aiStopped && room.state.match.status !== 'ended' && registry.entryOpen(id) &&
       botSeats.size < botMatchLimit(room.state, BOT_POPULATION.fillPercent),

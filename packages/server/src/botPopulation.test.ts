@@ -33,7 +33,7 @@ async function fixture(id = 'bots') {
     id,
     now: () => 0,
     players: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'],
-    mapId: 'test-map',
+    mapId: 'ffa-20',
     persist: (snapshot) => matches.save(snapshot),
   });
   const prepare = (restored = false) =>
@@ -124,10 +124,79 @@ describe('persistent bot population admission', () => {
       const state = createDevMatch(data, {
         now: () => 0,
         players: Array.from({ length: size! }, (_, i) => `p${i}`),
+        mapId: 'ffa-20',
       }).state;
       expect(botMatchLimit(state, 35)).toBe(expected);
       expect(botMatchLimit(state, 100)).toBe(expected);
     }
+  });
+
+  it.each([
+    ['duel-1', 0],
+    ['ffa-4', 0],
+    ['team-2v2', 0],
+    ['team-3v3', 0],
+    ['frontier-100', 0],
+    [undefined, 0],
+    ['ffa-20', 7],
+    ['ffa-50', 17],
+  ] as const)('limits roster bots on %s to %i', async (mapId, expected) => {
+    const { room } = await fixture();
+    const state = structuredClone(room.state);
+    state.mapId = mapId;
+    state.players = Object.fromEntries(Array.from({ length: mapId === 'ffa-50' ? 50 : 20 }, (_, i) =>
+      [`p${i}`, state.players.p1!]));
+    expect(botMatchLimit(state, 35)).toBe(expected);
+    expect(botFillSeats(state, data, new Set(), 35)).toHaveLength(expected);
+  });
+
+  it('keeps FFA-4 empty of roster bots on new admissions and after a restore', async () => {
+    const w = await fixture();
+    const legacy = createDevMatch(data, {
+      id: w.id,
+      now: () => 0,
+      players: ['p1', 'p2', 'p3', 'p4'],
+      mapId: 'ffa-20',
+    });
+    const args = { ...w, matchId: w.id, room: legacy, data, config: CONFIG, restored: false, now: NOW };
+    const [bot] = await prepareBotPopulation(args);
+    expect(bot?.playerId).toBe('p4');
+    expect(legacy.state.players.p4?.seated).toBe(true);
+
+    const room = createDevMatch(data, {
+      id: w.id,
+      now: () => 0,
+      initialState: { ...legacy.state, mapId: 'ffa-4' },
+      initialSeq: legacy.sequence,
+      persist: (snapshot) => w.matches.save(snapshot),
+    });
+    expect(botMatchLimit(room.state, 35)).toBe(0);
+    expect(botFillSeats(room.state, data, new Set(), 35)).toEqual([]);
+    await expect(prepareBotPopulation({ ...args, room, restored: true })).resolves.toEqual([]);
+    expect((await w.matches.load(w.id))?.state.players.p4?.claimedAt).toBeUndefined();
+    expect(room.state.players.p4?.seated).toBeUndefined();
+    expect(await w.accounts.seatOf(w.id, bot!.login)).toBeNull();
+    expect(await w.bots.assignments(w.id)).toEqual([]);
+    expect(await w.accounts.resolveSeat(w.id, 'alice', ['p4'])).toMatchObject({ playerId: 'p4' });
+    await expect(prepareBotPopulation({ ...args, room })).resolves.toEqual([]);
+    expect(await w.accounts.seatOf(w.id, 'alice')).toBe('p4');
+  });
+
+  it('clears an orphaned FFA-4 reservation without kicking the human who owns its seat', async () => {
+    const w = await fixture();
+    const room = createDevMatch(data, {
+      id: w.id,
+      now: () => 0,
+      initialState: { ...w.room.state, mapId: 'ffa-4' },
+    });
+    await w.bots.assign(w.id, ['p4'], CONFIG.activeLimit, NOW);
+    await w.accounts.resolveSeat(w.id, 'alice', ['p4']);
+    const submit = vi.spyOn(room, 'submitServerAction');
+    await expect(prepareBotPopulation({
+      ...w, matchId: w.id, room, data, config: CONFIG, restored: true, now: NOW,
+    })).resolves.toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+    expect(await w.accounts.seatOf(w.id, 'alice')).toBe('p4');
   });
 
   it('admits at most one bot per attempt and never exceeds seven on a 20-seat map', async () => {
@@ -136,6 +205,7 @@ describe('persistent bot population admission', () => {
       id: w.id,
       now: () => 0,
       players: Array.from({ length: 20 }, (_, i) => `p${i}`),
+      mapId: 'ffa-20',
     });
     const args = { ...w, matchId: w.id, room, data, config: CONFIG, restored: false, now: NOW };
     for (let n = 1; n <= 9; n++)
@@ -288,7 +358,7 @@ describe('bot results and restart recovery', () => {
       expect(await w.bots.recentMatches(seat.botId)).toEqual([
         expect.objectContaining({
           matchId: w.id,
-          mapId: 'test-map',
+          mapId: 'ffa-20',
           endedAt: NOW - 1000,
           outcome: won ? 'win' : 'loss',
         }),
