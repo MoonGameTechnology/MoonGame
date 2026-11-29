@@ -64,6 +64,9 @@ import {
   type OnboardState,
   parseOnboardState,
 } from './onboarding';
+import { lessonScenario, type GalacticLesson } from '../../decisions/galacticLessons';
+import { chooseLesson, lessonSteps } from './galacticLessons';
+import { recordLesson } from './lessonQualifications';
 import { HUD_ORIENTATION_TOUR } from './onboardingTour';
 import { buildSetupConfig, prepareGuidedSetup } from './setupScreen';
 import { invalidatePanel, renderPanel } from './sidePanel';
@@ -81,6 +84,7 @@ declare const __PLAYER_BUILD__: boolean;
 export interface GuideFlowHost {
   /** Мир на экране. */
   world(): GameState;
+  lessonAmbience?(on: boolean): void;
   /** Своё место. */
   me(): string;
   /** Позывной из поля хаба, без пробелов по краям; пустой — гость. */
@@ -235,6 +239,7 @@ export const lessonRunning = (): boolean => guidedLesson;
 /** Новая партия — уже не урок (installMatch); startGuidedMatch поднимает флаг после неё. */
 export function forgetLesson(): void {
   guidedLesson = false;
+  game.lessonAmbience?.(false);
 }
 export function maybeStartPendingTour(): void {
   if (!pendingGuide || NET) return;
@@ -246,7 +251,7 @@ export function maybeStartPendingTour(): void {
 const myWorldCount = (): number =>
   Object.values(live().planets).filter((p) => p.owner === me() && !isForkSite(p)).length;
 // ONB-2: start a bot-free solo sandbox and arm the guided first match over its HUD.
-export function startGuidedMatch(): void {
+export function startGuidedMatch(lesson?: GalacticLesson): void {
   prepareGuidedSetup(); // a bot-free solo sandbox on a deterministic homeworld
   pendingGuide = () => {
     const home = Object.values(live().planets).find(
@@ -268,9 +273,8 @@ export function startGuidedMatch(): void {
     const star = guideNearestBody(live(), home);
     // Ссылка на следующую тему в открытом окошке фрегата, иначе её плитка на ветке.
     const queueLink = `#tech .tt-modal [data-pick="${GUIDE_QUEUE_TECH}"]`;
-    startFirstGoals(home); // ONB-7: the first-session checklist rides alongside the guide
-    launchTour(
-      buildFirstMatchTour({
+    if (!lesson) startFirstGoals(home); // ONB-7: the first-session checklist rides alongside the guide
+    const steps = buildFirstMatchTour({
         mouse: pcUi,
         homeOpened: () => selPlanet === home,
         cardLayout: () => game.mobile(),
@@ -369,8 +373,19 @@ export function startGuidedMatch(): void {
             },
           }),
         },
-      }),
-      onGuidedTourEnded,
+      });
+    launchTour(
+      lesson ? lessonSteps(lesson, steps, { world: live, me: me(), home, data, selected: () => selPlanet, show: focusWorld, anchor: planetBox }) : steps,
+      lesson ? result => {
+        game.lessonAmbience?.(false);
+        if (!result.completed) return;
+        const complete = recordLesson(game.callsign(), lesson);
+        chooseLesson(game.callsign(), startGuidedMatch, lesson);
+        if (complete) {
+          saveOnboard({ ...loadOnboard(), completed: true });
+          game.tutorialEnded({ completed: true, assaultWon: true });
+        }
+      } : onGuidedTourEnded,
       0,
       'main',
     );
@@ -380,9 +395,10 @@ export function startGuidedMatch(): void {
   // installMatch → maybeStartPendingTour runs the guide; the scenario adds the operation's
   // hero refit, granted technologies and the guild's market lots.
   const setup = buildSetupConfig();
-  game.startMatch(setup, false, (st) => guideScenario(st, setup.seats[0]!.id, data));
+  game.startMatch(setup, false, (st) => lesson ? lessonScenario(st, setup.seats[0]!.id, data, lesson) : guideScenario(st, setup.seats[0]!.id, data));
   // The bot-free lesson accelerates the real construction, research and travel clocks.
   guidedLesson = true;
+  game.lessonAmbience?.(!!lesson);
   applyTimeSpeed(LESSON_SPEED);
   note(t('onb.tour.speed'));
 }
@@ -508,7 +524,7 @@ function beginOnboarding(): void {
   saveOnboard(markStarted(loadOnboard()));
   const nudge = document.getElementById('onboard-nudge');
   if (nudge) nudge.style.display = 'none';
-  startGuidedMatch();
+  chooseLesson(game.callsign(), startGuidedMatch);
 }
 
 /** Поднять обучение: хуки игры, шов `window.__vdTour` для e2e и слушатели — список целей,

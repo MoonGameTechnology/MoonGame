@@ -1,0 +1,3 @@
+# Registration consent revisions hash the exact UTF-8 text.
+/localization/legal/terms-ru.txt text eol=lf
+/localization/legal/community-ru.txt text eol=lf

@@ -13,7 +13,7 @@ import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
@@ -937,11 +937,8 @@ rmSync('game-client/dist/yandex', { recursive: true, force: true });
 mkdirSync('game-client/dist/yandex/assets', { recursive: true });
 let platformBytes = 0;
 for (const file of platformFiles) {
-  // esbuild отдаёт абсолютные пути; кладём их под dist/yandex, сохраняя assets/.
-  const rel = file.path.slice(file.path.indexOf('dist/yandex/') + 'dist/yandex/'.length);
-  const out = `game-client/dist/yandex/${rel}`;
-  mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true });
-  writeFileSync(out, file.contents);
+  mkdirSync(dirname(file.path), { recursive: true });
+  writeFileSync(file.path, file.contents);
   platformBytes += file.contents.byteLength;
 }
 // YAG-1.1d: тексты — по файлу на язык; игрок скачивает только свой.

@@ -175,6 +175,7 @@ try {
       for (let pass = 0; pass < 2; pass++) {
         if (pass) await replay();
         else await page.locator('#ob-start').click();
+        await page.locator('[data-lesson="full"]').click();
         let last = '';
         const seen = new Set();
         for (let guard = 0; guard < 160; guard++) {

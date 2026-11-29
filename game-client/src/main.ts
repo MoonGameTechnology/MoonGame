@@ -1289,11 +1289,9 @@ initOrderPipeline({
   forward: forwardToSim,
 });
 
-// Обучение — у владельца, `guideFlow.ts` (REFM-221): лаунчер туров, флаг «обучение
-// пройдено», ведомый первый матч и список целей первой сессии. Отсюда — мир, своё место,
-// позывной, раскладка, мета-прогресс, переходы хаба, старт партии, лист телефона, рынок и
-// медаль за обучение.
+// Состояние матча, экраны и звук для обучения Galactic War (REFM-221).
 initGuideFlow({
+  lessonAmbience: on => snd.lessonAmbience?.(on),
   world: () => s,
   me: () => ME,
   callsign: () => nickInput.value.trim(),
