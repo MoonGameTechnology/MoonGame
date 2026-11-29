@@ -6,13 +6,12 @@
  * Действует ЛУЧШИЙ носитель (`bestFleetStat`), а не сумма: два одинаковых модуля механику
  * не удваивают.
  */
-import { hoursToMs } from '../action/types';
 import { fleetPositionAt } from '../state/fleetPosition';
 import type { Fleet } from '../state/gameState';
 import { strikePosition } from '../state/strikePosition';
 import { inRadius, isMissileFleet } from '../state/ordnance';
 import { requireOwnedUnengagedFleet } from '../util/fleet';
-import { fittedCycleMinutes } from '../util/moduleCycles';
+import { fittedCycleMs } from '../util/moduleCycles';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { bestFleetStat } from '../util/loadout';
 import { isAllied, isHostile } from '../util/combat';
@@ -60,7 +59,7 @@ export const loadoutEffectsModule: GameModule = {
       }
       contacts.sort((a, b) => a.x - b.x || a.y - b.y || (a.kind === b.kind ? 0 : a.kind === 'missile' ? -1 : 1));
       fleet.radarPulse = { at: h.ctx.now, contacts };
-      fleet.radarPulseReadyAt = h.ctx.now + hoursToMs(h.ctx, fittedCycleMinutes(fleet.units, 'radarPulseRange', h.ctx.data) / 60);
+      fleet.radarPulseReadyAt = h.ctx.now + fittedCycleMs(fleet.units, 'radarPulseRange', h.ctx);
     });
 
     // SM-3.1. Отступающий из боя флот платит дороже, если среди ВРАЖДЕБНЫХ ему сторон

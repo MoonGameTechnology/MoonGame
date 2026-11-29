@@ -5,8 +5,8 @@ import { createKernel } from '../kernel/kernel';
 import { setStance } from '../state/diplomacy';
 import { createInitialState, type Fleet, type GameState, type ShuttleStrike } from '../state/gameState';
 import { visibleState } from '../state/visibility';
-import { effectiveStats } from '../util/loadout';
-import { fittedCycleMinutes } from '../util/moduleCycles';
+import { effectiveStats, moduleContribution, effectiveStat } from '../util/loadout';
+import { fittedCycleSeconds, MODULE_CYCLE_MINUTES } from '../util/moduleCycles';
 import { fleetAirReturnFire, fleetMissileDefense, fleetPointDefense } from '../util/pointDefense';
 import { constructionModule } from './construction';
 import { loadoutEffectsModule } from './loadoutEffects';
@@ -54,8 +54,8 @@ function flight(owner: string, x: number): ShuttleStrike {
 
 describe('fitted ship module cycles', () => {
   it('shares one 20-to-15 minute battery clock and ignores allied flights', () => {
-    const deadlines = [20, 19, 18, 17, 16, 15.5, 15];
-    for (const [star, minutes] of deadlines.entries()) {
+    const deadlines = [1200, 1190, 1170, 1140, 1090, 1020, 900];
+    for (const [star, seconds] of deadlines.entries()) {
       const s = world('point_defense_array', star);
       s.strikes = [flight('ally', 12)];
       const idle = advance(s, 1);
@@ -63,8 +63,47 @@ describe('fitted ship module cycles', () => {
       idle.state.strikes!.push(flight('enemy', 12));
       const fired = advance(idle.state, 2);
       expect(fired.events.filter((e) => e.type === 'pd.fired').map(e => e.payload)).toMatchObject([{ targetOwner: 'enemy' }]);
-      expect(fired.state.fleets.F!.pdCooldownUntil).toBe((2 + minutes) * minute);
-      expect(advance(fired.state, 2 + minutes - 0.1).events.some(e => e.type === 'pd.fired')).toBe(false);
+      expect(fired.state.fleets.F!.pdCooldownUntil).toBe(2 * minute + seconds * 1000);
+      expect(advance(fired.state, 2 + seconds / 60 - 0.1).events.some(e => e.type === 'pd.fired')).toBe(false);
+    }
+  });
+
+  it('makes every next star save more time for every fitted cycle', () => {
+    const modules = { pointDefense: 'point_defense_array', radarPulseRange: 'radar_module',
+      shield: 'shield_booster', hullRepair: 'repair_bay', siegeDamage: 'siege_platform', mineCharge: 'mine_layer' };
+    for (const stat of Object.keys(MODULE_CYCLE_MINUTES) as (keyof typeof modules)[]) {
+      const base = MODULE_CYCLE_MINUTES[stat] * 60;
+      const id = modules[stat];
+      let previous = base;
+      let lastSaving = 0;
+      for (let star = 1; star <= 6; star++) {
+        const seconds = fittedCycleSeconds(world(id, star).fleets.F!.units, stat, data);
+        const saving = previous - seconds;
+        expect(saving).toBeGreaterThan(lastSaving);
+        lastSaving = saving;
+        previous = seconds;
+      }
+      expect(previous).toBe(base * 0.75);
+    }
+  });
+
+  it('uses increasing power gains in the workshop and on the fitted ship', () => {
+    for (const [id, key, gains] of [
+      ['radar_module', 'radarPulseRange', [1, 2, 3, 5, 7, 12]],
+      ['radar_module', 'radarRange', [2, 4, 6, 10, 14, 24]],
+    ] as const) {
+      const modBase = data.modules[id]!.effects.stats[key]!;
+      expect(modBase).toBeGreaterThan(0);
+      let totalGain = 0;
+      for (let star = 0; star <= gains.length; star++) {
+        totalGain += gains[star - 1] ?? 0;
+        const bonus = modBase * (1 + totalGain / 100);
+        const stack = world(id, star).fleets.F!.units[0]!;
+        const unit = data.units[stack.unit]!;
+        expect(moduleContribution(id, star, data)[key]).toBeCloseTo(bonus);
+        expect(effectiveStats(unit, stack, data)[key]).toBeCloseTo((unit.stats[key] ?? 0) + bonus);
+        expect(effectiveStat(unit, stack, data, key)).toBe(effectiveStats(unit, stack, data)[key]);
+      }
     }
   });
 
@@ -141,6 +180,6 @@ describe('fitted ship module cycles', () => {
     if (!laid.ok) throw new Error(laid.code);
     expect(laid.state.minefields?.readyAt.F).toBe(270 * minute);
     expect(laid.state.minefields?.installations?.F?.stack.count).toBe(4);
-    expect(fittedCycleMinutes([{ ...stack, modules: [] }], 'mineCharge', data)).toBe(360);
+    expect(fittedCycleSeconds([{ ...stack, modules: [] }], 'mineCharge', data)).toBe(360 * 60);
   });
 });

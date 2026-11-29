@@ -18,7 +18,7 @@ export function moduleItemEffects(item: ArsenalItem): string[] {
   if (!def || item.kind !== 'module') return [];
   const stars = item.grade ?? 0;
   const stats = contribution(item.defId, stars, data, item.rarity ?? def.rarity ?? 'simple');
-  return [...Object.entries(stats).map(([key, value]) => effectChip(key, value)), ...moduleCycleChips(def, stars)];
+  return [...Object.entries(stats).map(([key, value]) => effectChip(key, value)), ...moduleCycleChips(def, data, stars)];
 }
 export function moduleItemHtml(item: ArsenalItem): string {
   if (item.kind !== 'module') return '';

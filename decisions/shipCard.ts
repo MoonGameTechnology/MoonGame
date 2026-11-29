@@ -37,7 +37,7 @@ import {
   type UnitStack,
 } from '../packages/shared-core/src/index';
 import { DIRECT_AIR_RETURN_SHARE } from '../packages/shared-core/src/util/pointDefense';
-import { fittedCycleMinutes, MODULE_CYCLE_MINUTES } from '../packages/shared-core/src/util/moduleCycles';
+import { fittedCycleSeconds, MODULE_CYCLE_MINUTES } from '../packages/shared-core/src/util/moduleCycles';
 import { unitDamageProfile, type UnitDamageRow } from './unitDamage';
 
 /** Один отсек корпуса и то, что в нём стоит. */
@@ -198,7 +198,7 @@ export function shipCardModel(
   }
   for (const stat of Object.keys(MODULE_CYCLE_MINUTES) as (keyof typeof MODULE_CYCLE_MINUTES)[]) {
     if (!stack.modules?.some((id) => (data.modules[id]?.effects.stats[stat] ?? 0) > 0)) continue;
-    const minutes = fittedCycleMinutes([stack], stat, data);
+    const minutes = fittedCycleSeconds([stack], stat, data) / 60;
     stats.push({ stat: stat + 'Cycle', base: minutes, effective: minutes, delta: 0 });
   }
   return { unit: stack.unit, count: stack.count, bays, stats, damage: unitDamageProfile(def, eff) };

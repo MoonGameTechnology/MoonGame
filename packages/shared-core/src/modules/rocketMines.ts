@@ -1,4 +1,4 @@
-import { fittedCycleMinutes } from '../util/moduleCycles';
+import { fittedCycleMs } from '../util/moduleCycles';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { GameData, RocketMineDef } from '../data/schemas';
 import type { Fleet, RoadPoint } from '../state/gameState';
@@ -429,7 +429,7 @@ function intercepted(
       attackerFleet: f.id,
     });
     hp -= dealt;
-    f.pdCooldownUntil = h.ctx.now + hoursToMs(h.ctx, fittedCycleMinutes(f.units, 'pointDefense', h.ctx.data) / 60);
+    f.pdCooldownUntil = h.ctx.now + fittedCycleMs(f.units, 'pointDefense', h.ctx);
     if (hp <= 0) {
       h.emit('rocketMine.intercepted', {
         owner: m.owner,

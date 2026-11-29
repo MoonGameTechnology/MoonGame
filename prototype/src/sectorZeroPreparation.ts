@@ -27,7 +27,7 @@ import {
 } from '../../decisions/sectorZeroProgress';
 import { contribution, workshopRows, type WorkshopRow } from '../../decisions/sectorZeroWorkshop';
 import { starRow } from '../../decisions/itemRarity';
-import { isPercentStat, isPerHourShare } from '../../decisions/perHourShare';
+import { roundedModuleStat, isPercentStat, isPerHourShare } from '../../decisions/perHourShare';
 import { moduleLadder, profileRarity, raiseCheck, rarityOffered, RARITY_COPIES } from '../../decisions/moduleRarity';
 import { statDeltas, type StatDelta } from '../../decisions/itemCompare';
 import { adRefusalKey, type AdOutcome, type AdPlacement } from '../../decisions/adPlacements';
@@ -95,9 +95,9 @@ const stats: Record<string, string> = {
   cloak: 'loadout.stat.cloak',
 };
 /** Вклад звёздного модуля — дробный (6 × 1.1 в плавающей точке даёт 6.6000000000000005),
- *  поэтому показываем округлённым до десятых. Округление ТОЛЬКО для показа: считает
+ *  поэтому показываем округлённым до сотых. Округление ТОЛЬКО для показа: считает
  *  матч по неокруглённому, иначе HUD и бой разошлись бы. */
-const num = (value: number): string => String(Math.round(value * 10) / 10);
+const num = (value: number): string => String(roundedModuleStat(value));
 /** Значение стата для показа; `signed` — со знаком «+», как у прибавки. */
 const statValue = (key: string, value: number, signed = false): string => {
   const sign = signed && value > 0 ? '+' : '';
@@ -466,7 +466,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         ? `<p class="sz-forge-shards">${t('sector-zero.forge.shards', { n: row.shards, cap: row.pity })}${row.shards >= row.pity - 1 ? ` · ${t('sector-zero.forge.sure')}` : ''}</p>`
         : '';
     const star = row.next
-      ? `${oddsHtml(row.chance, row.warrants)}${deltaHtml(statDeltas(row.now, row.next, STAT_ORDER), true)}${moduleCycleChips(h.data.modules[row.id]!, row.star, row.star + 1).map(line => `<small>${esc(line)}</small>`).join('')}${shards}${button('forge', row.id, label, !row.can)}`
+      ? `${oddsHtml(row.chance, row.warrants)}${deltaHtml(statDeltas(row.now, row.next, STAT_ORDER), true)}${moduleCycleChips(h.data.modules[row.id]!, h.data, row.star, row.star + 1).map(line => `<small>${esc(line)}</small>`).join('')}${shards}${button('forge', row.id, label, !row.can)}`
       : `<p class="sz-forge-gain">${t('sector-zero.forge.cap')}</p>`;
     const rarity = rarityOffered(p, row.id, h.data) ? rarityHtml(row, p) : '';
     return `<div class="sz-upgrade"><p class="sz-upgrade-title">${t('sector-zero.forge.title')}</p>${star}${rarity}</div>`;

@@ -43,6 +43,9 @@ describe('карточка корабля — разметка (заказ вл�
     for (const key of ['module-cycle.missile', 'shipcard.stat.pd', 'module-cycle.return', 'module-cycle.pd-time'])
       expect(html).toContain(t(key));
     expect(html).toContain(t('module-cycle.minutes', { n: 15 }));
+    const first = card({ unit: 'cruiser', count: 1, modules: ['point_defense_array'], moduleStars: { point_defense_array: 1 } });
+    expect(first).toContain(t('module-cycle.min-sec', { m: 19, s: 50 }));
+    expect(first).toContain('4.04');
   });
 
   it('пустой отсек виден пустым, с типом слота', () => {

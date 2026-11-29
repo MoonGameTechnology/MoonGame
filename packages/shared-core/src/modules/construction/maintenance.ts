@@ -1,4 +1,4 @@
-import { fittedCycleMinutes } from '../../util/moduleCycles';
+import { fittedCycleMs } from '../../util/moduleCycles';
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Fleet, Planet, UnitStack } from '../../state/gameState';
 import { timeScaleOf } from '../../action/types';
@@ -128,9 +128,9 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
     //     stationed over a FRIENDLY world (base rate + a repair building's healRate),
     //     and hull damage drags the fleet's speed (route.ts) until mended.
     const SHIELD_REGEN = 0.06; // shield-pool fraction restored per game-hour
-    const activeHours = (since: number | undefined, delayMinutes: number): number => {
+    const activeHours = (since: number | undefined, delayMs: number): number => {
       if (since === undefined) return hours;
-      const ready = since + (MS_PER_HOUR / scale) * (delayMinutes / 60);
+      const ready = since + delayMs;
       return Math.max(0, to - Math.max(from, ready)) * scale / MS_PER_HOUR;
     };
     for (const fleet of recordValues(h.state.fleets)) {
@@ -170,7 +170,7 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
           const eff = effectiveStats(unitDef, stack, data);
           const fullHp = stack.count * (eff.hp ?? 0);
           const since = Math.max(fleet.lastCombatExitAt ?? -Infinity, fleet.lastDamagedAt ?? -Infinity);
-          const repairHours = activeHours(since, fittedCycleMinutes([stack], 'hullRepair', data));
+          const repairHours = activeHours(since, fittedCycleMs([stack], 'hullRepair', h.ctx));
           const innate = unitDef.stats.hullRepair ?? 0;
           const gain = (hullRate + tender + innate) * hours + ((eff.hullRepair ?? 0) - innate) * repairHours;
           if (fullHp <= 0 || stack.hp >= fullHp) stack.hp = undefined;
@@ -189,7 +189,7 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
         if (stack.shieldHp !== undefined) {
           const eff = effectiveStats(unitDef, stack, data);
           const fullShield = stack.count * (eff.shield ?? 0);
-          const shieldHours = activeHours(fleet.lastDamagedAt, fittedCycleMinutes([stack], 'shield', data));
+          const shieldHours = activeHours(fleet.lastDamagedAt, fittedCycleMs([stack], 'shield', h.ctx));
           const shieldRate = SHIELD_REGEN + (eff.shieldRegen ?? 0);
           if (fullShield <= 0 || stack.shieldHp >= fullShield) stack.shieldHp = undefined;
           else if (shieldHours > 0) {

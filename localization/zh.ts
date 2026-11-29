@@ -671,6 +671,7 @@ export const zh: Record<string, string> = {
   "module-cycle.pulse-time": "雷达脉冲冷却时间",
   "module-cycle.shield-time": "护盾充能等待时间",
   "module-cycle.mine-time": "下一片雷区的准备时间",
+  "module-cycle.min-sec": "{m}分{s}秒",
   "module-cycle.minutes": "{n}分钟",
   "module-cycle.pulse": "雷达脉冲",
   "module-cycle.rocket": "导弹",

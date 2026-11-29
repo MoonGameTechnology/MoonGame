@@ -1,3 +1,5 @@
+import { timeScaleOf, type Context } from '../action/types';
+import { moduleStarMultiplier } from './loadout';
 import type { GameData } from '../data/schemas';
 import type { UnitStack } from '../state/gameState';
 
@@ -15,11 +17,12 @@ export function moduleCycleStars(stacks: readonly UnitStack[], stat: string, dat
   return best;
 }
 
-/** The first four stars each save 5% of the base cycle, the last two 2.5% each. */
-export function moduleCycleMinutes(base: number, stars: number): number {
-  stars = Math.max(0, Math.min(6, Math.floor(stars)));
-  const discount = 2 * Math.min(stars, 4) + Math.max(0, stars - 4);
-  return base * (40 - discount) / 40;
+/** A full +60% star ladder saves 25% of the cycle. Keep the deadline in whole
+ * game seconds so the HUD and the simulation agree at the instant it expires. */
+export function moduleCycleSeconds(baseMinutes: number, stars: number, data: GameData): number {
+  const bonus = moduleStarMultiplier(stars, data) - 1;
+  const discount = 0.25 * Math.min(1, bonus / 0.60);
+  return Math.round(baseMinutes * 60 * (1 - discount));
 }
 
 export const MODULE_CYCLE_MINUTES = {
@@ -27,8 +30,12 @@ export const MODULE_CYCLE_MINUTES = {
   mineCharge: 360,
 } as const;
 
-export function fittedCycleMinutes(
+export function fittedCycleSeconds(
   stacks: readonly UnitStack[], stat: keyof typeof MODULE_CYCLE_MINUTES, data: GameData,
 ): number {
-  return moduleCycleMinutes(MODULE_CYCLE_MINUTES[stat], moduleCycleStars(stacks, stat, data));
+  return moduleCycleSeconds(MODULE_CYCLE_MINUTES[stat], moduleCycleStars(stacks, stat, data), data);
+}
+
+export function fittedCycleMs(stacks: readonly UnitStack[], stat: keyof typeof MODULE_CYCLE_MINUTES, ctx: Context): number {
+  return fittedCycleSeconds(stacks, stat, ctx.data) * 1000 / timeScaleOf(ctx);
 }
