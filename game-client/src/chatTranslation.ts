@@ -1,6 +1,7 @@
 import { detach } from './detach';
 import { LOCALE, t } from '../../localization/runtime';
 import { esc } from './format';
+import { CHAT_LANGUAGES, translationMobileData, translationTarget } from './chatTranslationPrefs';
 
 interface Cap {
   getPlatform?(): string;
@@ -32,6 +33,14 @@ function native() {
   return c?.getPlatform?.() === 'android' && c.isPluginAvailable?.('ChatTranslation')
     ? c
     : undefined;
+}
+export function translationSettings() {
+  const cap = native();
+  if (!cap && !host.Translator) return undefined;
+  return {
+    target: translationTarget(),
+    mobileData: cap ? translationMobileData() : undefined,
+  };
 }
 export function translateButton(text: string): string {
   if (!native() && !host.Translator) return '';
@@ -74,72 +83,55 @@ async function translate(
   }
 }
 export function openTranslation(original: string): void {
-  const cap = native(),
-    target = LOCALE;
+  const cap = native();
+  const target = translationTarget() || LOCALE;
+  const names = new Intl.DisplayNames([LOCALE], { type: 'language' });
+  const option = (id: string) => new Option(names.of(id) ?? id, id);
   const dialog = document.createElement('dialog');
   dialog.className = 'report-dialog';
-  const names = new Intl.DisplayNames([target], { type: 'language' });
-  const option = (id: string) => new Option(names.of(id) ?? id, id);
   dialog.innerHTML = `<header><h2>${t('translate.title')}</h2><button type="button" class="btn-x btn-cut" data-close aria-label="${t('card.close')}">×</button></header>
-    <blockquote></blockquote><label>${t('translate.source')}<select><option value="">${t('translate.choose')}</option></select></label>
-    ${cap ? `<label><input type="checkbox"> ${t('translate.mobile')}</label>` : ''}
-    <button type="button" class="btn-main btn-cut" data-run>${t(cap ? 'translate.google' : 'translate.act')}</button><p role="status"></p><p data-credit></p>`;
-  const select = dialog.querySelector('select')!,
-    go = dialog.querySelector<HTMLButtonElement>('[data-run]')!,
-    out = dialog.querySelector<HTMLElement>('[role=status]')!;
-  for (const id of [
-    'en',
-    'ru',
-    'de',
-    'es',
-    'pl',
-    'fr',
-    'uk',
-    'pt',
-    'it',
-    'tr',
-    'ja',
-    'ko',
-    'zh',
-    'ar',
-    'hi',
-  ])
-    select.add(option(id));
+    <blockquote></blockquote><p role="status"></p><p data-credit></p>
+    <details><summary>${t('translate.source')}</summary><label><select aria-label="${t('translate.source')}"><option value="">${t('translate.choose')}</option></select></label></details>
+    <button type="button" class="btn-main btn-cut" data-run hidden>${t(cap ? 'translate.google' : 'translate.act')}</button>`;
+  const select = dialog.querySelector('select')!;
+  const details = dialog.querySelector('details')!;
+  const retry = dialog.querySelector<HTMLButtonElement>('[data-run]')!;
+  const out = dialog.querySelector<HTMLElement>('[role=status]')!;
   const credit = dialog.querySelector<HTMLElement>('[data-credit]')!;
+  for (const id of CHAT_LANGUAGES) select.add(option(id));
   dialog.querySelector('blockquote')!.textContent = original;
   dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
+  let revision = 0;
   const show = async () => {
+    const request = ++revision;
     const source = select.value;
+    retry.hidden = true;
+    out.removeAttribute('lang');
+    credit.replaceChildren();
     if (!source) {
       out.textContent = t('translate.choose');
+      details.open = true;
       return;
     }
-    credit.textContent = '';
     if (source === target) {
-      out.textContent = t('translate.same');
+      out.textContent = t('translate.same', { language: names.of(target) ?? target });
       return;
     }
-    go.disabled = true;
-    select.disabled = true;
-    out.textContent = t('translate.loading');
+    const mobileData = translationMobileData();
+    out.textContent = cap && !mobileData ? t('translate.loading-wifi') : t('translate.loading');
     try {
-      const translated = await translate(
-        original,
-        source,
-        target,
-        !!dialog.querySelector('input')?.checked,
-        cap,
-      );
-      if (!translated) throw Error('E_TRANSLATION');
-      out.textContent = translated;
+      const result = await translate(original, source, target, mobileData, cap);
+      if (!dialog.open || request !== revision) return;
+      if (!result) throw Error('E_TRANSLATION');
+      out.textContent = result;
       out.lang = target;
       credit.textContent = t('translate.machine');
       if (cap) {
-        const link = document.createElement('a'),
-          badge = document.createElement('img');
+        const link = document.createElement('a');
+        const badge = document.createElement('img');
         link.href = 'https://translate.google.com/';
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -148,37 +140,32 @@ export function openTranslation(original: string): void {
         link.append(badge);
         credit.append(document.createElement('br'), link);
       }
-    } catch {
-      out.textContent = t('translate.failed');
-    } finally {
-      go.disabled = false;
-      select.disabled = false;
+    } catch (error) {
+      if (!dialog.open || request !== revision) return;
+      out.textContent =
+        error instanceof DOMException && error.name === 'NotAllowedError'
+          ? t('translate.confirm')
+          : t('translate.failed');
+      retry.hidden = false;
     }
   };
-  let manuallyChosen = false;
-  select.onchange = () => {
-    manuallyChosen = true;
-  };
-  go.onclick = () => detach('translate chat message', show());
-  void detect(original, cap)
-    .then((language) => {
-      if (
-        !dialog.isConnected ||
-        manuallyChosen ||
-        !language ||
-        language === 'und' ||
-        !/^([a-z]{2,3})(-[a-zA-Z]{2,8})*$/.test(language)
-      )
-        return;
-      const source = language.split('-')[0]!;
-      if (!Array.from(select.options).some((o) => o.value === source)) select.add(option(source));
-      select.value = source;
-      // Desktop may require a fresh user gesture to start a model download.
-      if (cap && source === target) out.textContent = t('translate.same');
-    })
-    .catch(() => {
-      if (dialog.isConnected && !select.value) out.textContent = t('translate.choose');
-    });
+  const run = () => detach('translate chat message', show());
+  select.onchange = run;
+  retry.onclick = run;
+  out.textContent = t('translate.detecting');
+  detach(
+    'detect chat language',
+    (async () => {
+      const language = await detect(original, cap).catch(() => undefined);
+      if (!dialog.open || revision !== 0) return;
+      const source = /^([a-z]{2,3})(?:-[a-z0-9]{1,8})*$/i.exec(language ?? '')?.[1]?.toLowerCase();
+      if (source && source !== 'und') {
+        if (!Array.from(select.options).some((o) => o.value === source)) select.add(option(source));
+        select.value = source;
+      }
+      await show();
+    })(),
+  );
 }
 export function mountChatTranslation(): void {
   document.addEventListener(

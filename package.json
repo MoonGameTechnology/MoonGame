@@ -52,6 +52,7 @@
     "smoke:bots:chat": "node game-client/botsocialtest.mjs",
     "perf:bots": "node game-client/bot-scheduler-perf.mjs",
     "perf:bots:load": "node game-client/bot-load-perf.mjs",
+    "smoke:chat-translation": "pnpm run build:game && node game-client/chattranslationtest.mjs",
     "smoke:news": "pnpm run build:game && node game-client/newstest.mjs",
     "smoke:production": "pnpm run build:game && node game-client/productionworkbenchtest.mjs",
     "smoke:browser": "node game-client/browsertest.mjs",

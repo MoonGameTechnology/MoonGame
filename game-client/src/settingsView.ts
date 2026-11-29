@@ -41,6 +41,8 @@ import {
   windowOpacityPct,
 } from './graphicsPrefs';
 import { hubAuthorizedBase, news } from './hubScreen';
+import { translationSettings } from './chatTranslation';
+import { setTranslationTarget, setTranslationMobileData } from './chatTranslationPrefs';
 import { LOCALE, setLocale } from '../../localization/runtime';
 import { cam } from './mapCamera';
 import { backgroundContextEvents, bgx, mapContextEvents } from './mapLayer';
@@ -174,6 +176,7 @@ export function initSettingsView(host: SettingsViewHost): void {
     root: () => root,
     view: () => ({
       locale: LOCALE,
+      translation: __SECTOR_ZERO_ONLY__ ? undefined : translationSettings(),
       ...(!__SECTOR_ZERO_ONLY__ && news ? { news: news.preferences.html() } : {}),
       sweepOpacity,
       ownPings: game.ownPings(),
@@ -208,6 +211,8 @@ export function initSettingsView(host: SettingsViewHost): void {
       // Номер сетевой партии — его копируют и отправляют друзьям (FRIENDS-2).
       ...(serverMatchId() ? { matchId: serverMatchId()! } : {}),
     }),
+    setTranslationTarget,
+    setTranslationMobileData,
     setLocale: (locale) => { setLocale(locale); location.reload(); },
     mountNews: (root) => news?.preferences.mount(root),
     setSweepOpacity,

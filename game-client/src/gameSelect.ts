@@ -91,7 +91,9 @@ export function initGameSelect(): void {
       ev.preventDefault();
       close(false);
     });
-    document.body.append(scrim, list);
+    // A modal dialog makes everything outside it inert, including a list on body.
+    const popupHost = select.closest('dialog[open]') ?? document.body;
+    popupHost.append(scrim, list);
     // Окно с полем не перерисовывается, пока список открыт (`productionRefresh.ts`).
     select.setAttribute('data-gsel-open', '');
     const current = list.querySelector<HTMLButtonElement>('.gsel-opt.on') ?? list.querySelector('button');
