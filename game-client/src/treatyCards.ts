@@ -27,8 +27,9 @@ function terms(side: TreatySide, place: (id: string) => string): string {
     lines.push(`${side.payment.amount} ${t('hud.resource.' + side.payment.resource)}`);
   return lines.map((line) => `<div>${esc(line)}</div>`).join('') || '—';
 }
-export function treatyCard(row: Treaty, me: string, place: (id: string) => string): string {
+export function treatyCard(row: Treaty, me: string, place: (id: string) => string, otherName: string): string {
   const mine = row.from === me;
+  const status = row.status === 'pending' ? (mine ? t('diplo.menu.wait', { who: otherName }) : t('diplo.menu.your-turn')) : t(statusKey[row.status]);
   const btn = (op: string, key: string) => treatyButton(op, t(key), row.id);
   const controls =
     row.status === 'active'
@@ -40,7 +41,7 @@ export function treatyCard(row: Treaty, me: string, place: (id: string) => strin
           : btn('accept', 'diplo.offer.accept') +
             btn('counter', 'treaty.counter') +
             btn('decline', 'diplo.offer.decline');
-  return `<article class="tr-card"><header><strong>${t('treaty.title')} №${row.id}</strong><small>${t(statusKey[row.status])}</small></header>
+  return `<article class="tr-card"><header><strong>${t('treaty.title')} №${row.id}</strong><small>${esc(status)}</small></header>
     <dl><dt>${t('treaty.receive')}</dt><dd>${terms(mine ? row.request : row.give, place)}</dd>
     <dt>${t('treaty.give')}</dt><dd>${terms(mine ? row.give : row.request, place)}</dd></dl>
     <footer>${row.give.passage || row.request.passage ? btn('map', 'treaty.map') : ''}${controls}</footer></article>`;

@@ -23,9 +23,8 @@ import {
   type DiplomaticStance,
   type GameState,
 } from '../../packages/shared-core/src/index';
-import { supportsMatchAction } from './matchRulesCatalog';
 import { treatyHistory } from '../../packages/shared-core/src/state/treaties';
-import { treatyButton, treatyCard } from './treatyCards';
+import { treatyCard } from './treatyCards';
 import { coalitionChatShown, shownDms } from '../../decisions/diploChats';
 import { pingGlyph, type PingMarkerKind } from '../../decisions/pingKind';
 import { t } from '../../localization/runtime';
@@ -81,9 +80,8 @@ export interface ConversationsHost {
   fmtStamp(at: number, opts?: StampOpts): string;
   /** Политический цвет стороны — тот же, которым покрашена карта. */
   ownerColor(id: string): string;
-  /** COAL-1: дипломатия внутри лички — висящие предложения с «принять/отказаться» и
-   *  кнопки нового предложения. Разметку даёт окно дипломатии: кнопки у них общие. */
-  threadDiploHtml(id: string): string;
+  /** Висящий обмен картами и ответ на него в ленте личных сообщений. */
+  mapOffersHtml(id: string): string;
   /** Ответ на живое предложение в ленте лички: входящее — «принять/отказаться»,
    *  своё — «ждём ответа». Кнопки у окна дипломатии общие с ростером. */
   offerControlsHtml(seat: string, stance: DiplomaticStance, mine: boolean): string;
@@ -218,7 +216,7 @@ export function initConversations(host: ConversationsHost): {
     );
     if (dm) {
       const items = lines.map((html, i) => ({ at: msgs[i]!.at, html }));
-      for (const row of treatyHistory(s, me, key)) items.push({at: row.at, html: treatyCard(row, me, host.placeName ?? (id => id))});
+      for (const row of treatyHistory(s, me, key)) items.push({at: row.at, html: treatyCard(row, me, host.placeName ?? (id => id), host.nameOf(key))});
       items.sort((a,b) => a.at - b.at);
       lines.splice(0, lines.length, ...items.map(item => item.html));
     }
@@ -226,6 +224,10 @@ export function initConversations(host: ConversationsHost): {
     // последние 300 строк) всё равно ждёт ответа: запрос встаёт в конец переписки.
     if (liveIn !== null && !inShown) lines.push(offerLineHtml(null, key, liveIn, false, true));
     if (liveOut !== null && !outShown) lines.push(offerLineHtml(null, key, liveOut, true, true));
+    if (dm) {
+      const maps = host.mapOffersHtml(key);
+      if (maps) lines.push(maps);
+    }
     if (lines.length) return lines.join('');
     const hint =
       key === COALITION
@@ -299,12 +301,13 @@ export function initConversations(host: ConversationsHost): {
   function convoThreadHtml(): string {
     settleOpen();
     const isCoal = convoOpen === COALITION;
+    const dm = !GROUP_CHANNELS.has(convoOpen) && convoOpen !== host.me() && !!host.state().players[convoOpen];
     const title =
       convoOpen === CH_SESSION
         ? t('chat.head.session', { n: Object.keys(host.state().players).length })
         : isCoal
           ? t('chat.head.coalition', { n: coalitionMembers().length })
-          : `${host.seatBadge(convoOpen).icon} <button class="dp-nick btn-quiet" data-nickseat="${esc(convoOpen)}" title="${t('chat.open-card')}">${esc(host.nameOf(convoOpen))}</button>`;
+          : `${host.seatBadge(convoOpen).icon} <button class="dp-nick btn-quiet" data-nickseat="${esc(convoOpen)}" title="${t('chat.open-card')}">${esc(host.nameOf(convoOpen))}</button>${dm ? `<small class="dp-relation">${esc(host.stanceLabel(getStance(host.state(), host.me(), convoOpen)))}</small>` : ''}`;
     const pingBtn = isCoal ? `<button class="dp-ping" title="${t('chat.ping')}">📍</button>` : '';
     // The composer is networked (chat.send relay): dispatchChat routes it — NET sends
     // to the server (rendered from the echo), solo appends locally.
@@ -312,9 +315,8 @@ export function initConversations(host: ConversationsHost): {
     return (
       `<div class="dp-thread">` +
       // «←» видна только на телефоне: там список чатов и переписка — два экрана.
-      `<div class="dp-thhead"><button class="dp-back btn-quiet" aria-label="${t('chat.back')}">←</button><span>${title}</span>${GROUP_CHANNELS.has(convoOpen) || !supportsMatchAction('diplomacy.treaty') ? '' : treatyButton('list', t('treaty.list'))}</div>` +
+      `<div class="dp-thhead"><button class="dp-back btn-quiet" aria-label="${t('chat.back')}">←</button><span class="dp-peer">${title}</span>${dm ? `<button type="button" class="dp-diplomacy" data-diplomacy="${esc(convoOpen)}" aria-haspopup="dialog">${t('card.diplomacy')}</button>` : ''}</div>` +
       `<div class="dp-feed" id="dp-feed">${convoFeedInnerHtml(convoOpen)}</div>` +
-      (GROUP_CHANNELS.has(convoOpen) ? '' : host.threadDiploHtml(convoOpen)) +
       compose +
       `</div>`
     );

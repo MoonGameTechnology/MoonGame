@@ -678,4 +678,25 @@ body.holo-ui .termtip b{font-size:var(--fs-body);}
 .tr-map .selected {fill:#65e4d3;stroke:#e9ffff;vector-effect:non-scaling-stroke}
 .tr-provinces {max-height:160px;overflow:auto}
 .tr-provinces label {display:flex;align-items:center;gap:7px;min-height:44px;margin:0}
-.dp-thhead [data-treaty] {margin-inline-start:auto;flex-shrink:0}
+.dp-thhead {display:flex;align-items:center;gap:8px}
+.dp-peer {flex:1;min-width:0;overflow-wrap:anywhere}
+.dp-peer [data-nickseat] {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.dp-relation,.dp-menu header small,.dp-menu button small {display:block;color:#a6ccc5;font-weight:400}
+.dp-relation {font-size:var(--fs-caption)}
+.dp-diplomacy,.dp-menu button {font:inherit;color:inherit;min-height:44px;cursor:pointer}
+.dp-diplomacy,.dp-menu footer button {border:1px solid #50747d;border-radius:8px;background:#13303b;padding:6px 12px}
+.dp-diplomacy {margin-inline-start:auto;max-width:50%;white-space:normal;color:#afebe3}
+.dp-menu {width:min(calc(var(--vpw,100%) * .94),420px);padding:0;overflow-wrap:anywhere}
+.dp-menu header,.dp-menu h2,.dp-menu p,.dp-menu footer {padding:10px 16px;margin:0}
+.dp-menu header {flex-wrap:nowrap;border-bottom:1px solid #304d58;background:#132a35}
+.dp-menu header button {flex:none;width:44px}
+.dp-menu h2 {font-size:1.15em}
+.dp-menu section {padding:4px 16px 12px}
+.dp-menu h3 {font-size:.9em;font-weight:600;color:#aec5cd;margin:3px 0}
+.dp-menu [data-choice] {border:0;border-bottom:1px solid #304650;width:100%;background:transparent;text-align:start;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px}
+.dp-menu [data-choice] small {margin-top:3px}
+.dp-menu [data-choice]:disabled {cursor:default;color:#a3b3b8}
+.dp-menu [data-choice=history] {padding:10px 16px;color:#96e2d7;background:#142c36}
+.dp-menu [data-choice=set-war],.dp-menu [data-confirm=set-war] {color:#ffb5ad}
+.dp-menu footer {display:flex;flex-wrap:wrap;gap:8px}
+.dp-menu footer [data-confirm=set-war] {border-color:#af655f;background:#42282a}

@@ -1,6 +1,6 @@
 import { t } from '../../localization/runtime';
 import { treatyOrder, setResourceEmbargo } from '../../decisions/actions';
-import { getStance, type GameState, type Action } from '../../packages/shared-core/src/index';
+import type { GameState, Action } from '../../packages/shared-core/src/index';
 import {
   embargoMode,
   treatyHistory,
@@ -138,15 +138,12 @@ export function openTreatyDialog(
         button('save', 'treaty.apply'),
     );
   } else {
-    const peaceful = getStance(state, me, seat) !== 'war';
-    const pending = history.find((r) => r.status === 'pending');
     paint(
       t('treaty.list'),
-      `<nav>${peaceful && !pending ? button('new', 'treaty.new') : ''}${button('embargo', 'treaty.embargo')}</nav>` +
-        (peaceful ? '' : `<p>${t('comms.mapshare.war')}</p>`) +
+      (history.length ? '' : `<p>${t('diplo.menu.empty')}</p>`) +
         [...history]
           .reverse()
-          .map((r) => treatyCard(r, me, place))
+          .map((r) => treatyCard(r, me, place, name))
           .join(''),
     );
   }
