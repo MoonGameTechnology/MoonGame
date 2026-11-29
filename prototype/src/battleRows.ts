@@ -57,6 +57,7 @@ export interface SchemeOptions {
   replies?: boolean;
   openLanes?: ReadonlySet<Lane>;
   retreats?: readonly string[];
+  roundLoss?: (side: Side) => number | undefined;
 }
 
 export interface SchemeLayout {
@@ -194,6 +195,8 @@ function tileHtml(side: Side, view: BattleView, options: SchemeOptions, layout: 
       : side.role === 'attacker'
         ? `<span class="bw-ft-t" title="${esc(t('battle.win.next-attack'))}">⚔<b class="pn-timer" data-at="${side.nextAttackAt ?? ''}">…</b></span>`
         : `<span class="bw-ft-t def" title="${esc(t('battle.win.response'))}">🛡</span>`;
+  const lost = options.roundLoss?.(side);
+  const lossLabel = lost === undefined ? '' : t('battle.win.round-loss', { n: lost });
   const fleetId = sideFleetId(side);
   const charge = side.mine && fleetId ? view.charge?.(fleetId) : null;
   const cls = [
@@ -205,7 +208,7 @@ function tileHtml(side: Side, view: BattleView, options: SchemeOptions, layout: 
   ]
     .filter(Boolean)
     .join(' ');
-  const label = [sideName(side, view), ownerLabel(side, view), side.mine ? t('battle.win.you') : '']
+  const label = [sideName(side, view), ownerLabel(side, view), side.mine ? t('battle.win.you') : '', lossLabel]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -218,6 +221,7 @@ function tileHtml(side: Side, view: BattleView, options: SchemeOptions, layout: 
       ? `<span class="bw-ft-sh" title="${esc(t('battle.win.shield'))}"></span>`
       : '') +
     `<span class="bw-ft-n">${count ? `×${count}` : '—'}</span></span>` +
+    (lost === undefined ? '' : `<small class="bw-ft-loss" data-loss="${lost}" title="${esc(lossLabel)}">${esc(t('battle.win.loss-short', { n: lost }))}</small>`) +
     (charge
       ? `<span class="bw-ft-charge" title="${esc(t('battle.win.charge', { n: Math.round(charge.damage), m: Math.round(OVERCHARGE_HOURS * 60) }))}">⚡</span>`
       : '') +

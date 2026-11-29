@@ -15,7 +15,8 @@ import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
 import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
-import { drawShipShape } from '../../packages/client/src/shipShapes';
+import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
+import { mapHullCount, rememberFightingFleet } from './mapOutcomes';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
 import { battleBadgePoint } from '../../decisions/battleTap';
@@ -281,12 +282,13 @@ export function drawFleets(now: number, lod: MapLod): void {
       continue;
     const A = fleetAnchor(f);
     if (!A || !visible(A, pad)) continue;
+    if (f.battleId) rememberFightingFleet(f, A);
     const col = ownerColor(f.owner);
     // ROADS-4: флот на развилке — засада (`ambushOf` спрашивает у ядра, стоит ли он РОВНО на
     // ней): пунктирный ромб цвета владельца под корпусом.
     if (ambushOf(s, f)) drawAmbushMark(cx, A.x, A.y, rgba(col, 0.85));
     // Aircraft aboard never inflate the combat hull count.
-    const { ships } = emblemTally(f.units, [], isShuttle);
+    const ships = mapHullCount(f.id, emblemTally(f.units, [], isShuttle).ships, now);
     // Фаза от ХЭША идентификатора, а не от его длины (`pulseFx.ts`, правило 2): у
     // «p1-1» и «p2-3» длина одна, и все флоты матча заводили двигатели в такт.
     const engine = fxBreath(now, { period: 120, base: 0.55, amp: 0.45, phase: phaseOfId(f.id) });
@@ -296,16 +298,14 @@ export function drawFleets(now: number, lod: MapLod): void {
       const target = s.planets[f.location];
       if (target) {
         const pc = world(target.position);
-        const spark = fxBreath(now, { period: 90, base: 0.45, amp: 0.55, phase: phaseOfId(f.id) });
-        cx.strokeStyle = rgba('#ffb15f', 0.3 + 0.3 * spark);
-        cx.lineWidth = 1.2 + spark;
-        cx.shadowColor = '#ffb15f';
-        cx.shadowBlur = fxBlur(12);
+        cx.strokeStyle = rgba('#ffb15f', 0.32);
+        cx.lineWidth = 1;
+        cx.setLineDash([3, 4]);
         cx.beginPath();
         cx.moveTo(A.x, A.y);
         cx.lineTo(pc.x, pc.y);
         cx.stroke();
-        unglow();
+        cx.setLineDash([]);
       }
     }
 
@@ -327,6 +327,7 @@ export function drawFleets(now: number, lod: MapLod): void {
 
     const dom = dominantUnit(f.units, data);
     const shape = (dom && unitShape(dom.def, dom.unit, s.players[f.owner]?.faction)) || 'cruiser';
+    const readiness = fortressReadiness(s, f.id);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S');
     // На удалении остаётся внешний контур ТОГО ЖЕ корпуса. Внутренняя детализация,
@@ -342,7 +343,7 @@ export function drawFleets(now: number, lod: MapLod): void {
       cx.translate(-12, -12);
       cx.fillStyle = rgba(col, 0.28);
       cx.strokeStyle = rgba(col, 0.95);
-      drawShipShape(cx, shape, false);
+      drawAssemblyHull(cx, shape, false, readiness);
       cx.globalAlpha = alpha;
       atScreen();
     }
@@ -389,7 +390,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     cx.translate(-12, -12);
     cx.fillStyle = rgba(col, 0.24);
     cx.strokeStyle = rgba(col, 0.95);
-    drawShipShape(cx, shape, true);
+    drawAssemblyHull(cx, shape, true, readiness);
     atScreen();
 
     if (f.owner === ME && chainStepsOf(f.id)) {

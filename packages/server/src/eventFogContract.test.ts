@@ -286,3 +286,12 @@ it('withholds blind missile outcomes from the shooter while notifying the defend
   expect(eventVisibleTo(event, 'defender', new Set(), new Set(), {})).toBe(true);
   expect(redactEvent(event).payload).toEqual({ owner: 'shooter', playerId: 'defender', missileId: 'm' });
 });
+
+
+it('keeps yard launches private and discloses damaged building types only at identified worlds', () => {
+  const launch = { type: 'ship.launched', payload: { planetId: 'P', owner: 'builder', fleetId: 'F' } };
+  expect(eventVisibleTo(launch, 'observer', new Set(['P']), new Set(), {})).toBe(false);
+  const shot = { type: 'planet.bombarded', payload: { planetId: 'P', fleetId: 'F', buildingsHit: ['mine'] } };
+  expect(redactEvent(shot, new Set()).payload).toEqual({ planetId: 'P', fleetId: 'F' });
+  expect(redactEvent(shot, new Set(['P']))).toEqual(shot);
+});

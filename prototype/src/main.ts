@@ -184,6 +184,7 @@ import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawEnga
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
 import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
+import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
 import { drawTroopTransferEffects } from './mapTransfers';
 import { drawMapSurface, initMapSurface, markSelection } from './mapSurface';
@@ -1609,16 +1610,15 @@ function renderMap(now: number) {
   drawFlak(); // H2: трассы огня ПКО, перехвата, корабельного ПВО и ударов шаттлов
 
   // 5. Миры: дальномер выбранного, засветка развёртки под метками, сами узлы.
-  // selected sector: its radar detection radius (a physical circle in map space →
-  // an axis-aligned ellipse on screen because the fit projection is non-uniform).
+  // Selected sensor range follows the map projection.
   drawRadarRange(now);
   drawSweepAfterglow(lod); // засветка узлов там, где прошёл луч развёртки
   drawWorlds(now, lod); // миры: имена своих на схеме, области, узлы, туман, подписи, крепости развилок
 
-  // 6. Флоты: орбиты, трассы огня между строями, корпуса и портреты; контакты радара поверх.
   drawOrbitRings(now, detail); // кольцо орбиты у мира со стоящим флотом
   drawBattleTracers(now); // трассы огня между строями боя
   drawFleets(now, lod); // флоты: корпус доминанта, счёт, трюм, рамка выбора, портреты героев
+  drawMapOutcomes(s, cx, now);
   drawHangarBadges(lod, now); // «◇ N» у базы с эскадрами; свои шпионы — корабли и «🕵 N» (SPM-1)
   drawRadarContacts(now); // swept enemy signatures — last-known ghosts until repainted
 

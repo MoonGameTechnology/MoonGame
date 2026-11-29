@@ -479,6 +479,8 @@ export const de: Record<string, string> = {
   'battle.win.hull': 'Rumpf',
   'battle.win.phase.ground': 'Bodenphase',
   'battle.win.phase.orbit': 'Orbitalphase',
+  'battle.win.loss-short': 'Verluste {n}',
+  'battle.win.round-loss': 'Rundenverluste · {n}',
   'battle.win.shield': 'Schild',
   'battle.win.sides': 'Parteien — {n}',
   'map-loading.background': 'Hintergrund wird vorbereitet',

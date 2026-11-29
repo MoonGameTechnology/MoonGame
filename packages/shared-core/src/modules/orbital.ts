@@ -403,11 +403,14 @@ function fireBombardVolley(h: HandlerContext, f: Fleet): void {
     fireOnGarrison(h, planet, hookedDamage(h, troops.total, hit), f.owner, troops.weights);
   }
   if (power > 0) {
+    const before = planet.buildings.map(building => ({ building, hp: building.hp }));
     const structuresApplied = wearStructures(h, planetId, shelling, planet.owner, { hit, factor });
     h.emit('planet.bombarded', { planetId, power: shelling, owner: planet.owner, by: f.owner,
-      fleetId: f.id, hit, factor, structuresApplied });
+      fleetId: f.id, hit, factor, structuresApplied,
+      buildingsHit: before.filter(({ building, hp }) => building.hp < hp).map(({ building }) => building.type) });
+  } else if (troops.total > 0) {
+    h.emit('bombard.volley', { planetId, owner: planet.owner, fleetId: f.id });
   }
-
 }
 
 /**

@@ -15,7 +15,7 @@ import { isForkSite, fortressFleetId, effectiveStats } from '../../packages/shar
 import { rgba } from '../../packages/client/src/holoDraw';
 import { mapRegions } from '../../packages/client/src/gameData';
 import { drawSchematicNode, type MapLod } from '../../packages/client/src/mapLod';
-import { drawShipShape } from '../../packages/client/src/shipShapes';
+import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
 import { t, tData } from '../../localization/runtime';
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { isCelestialRing } from '../../decisions/celestialRing';
@@ -328,7 +328,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     col: string,
     buildings: readonly Pick<BuildingInstance, 'type' | 'level'>[],
     R: number,
-    hull?: { hp: number; max: number },
+    readiness = 1, hull?: { hp: number; max: number },
   ): void => {
     cx.save();
     cx.strokeStyle = rgba(col, 0.7);
@@ -364,7 +364,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
         cx.shadowBlur = fxBlur(8);
         cx.fillStyle = rgba(col, 0.24);
         cx.translate(c.x - 12, c.y - 12);
-        drawShipShape(cx, 'station', detail > 0.5);
+        drawAssemblyHull(cx, 'station', detail > 0.5, readiness);
         cx.restore();
       }
       // A remembered core has no strength: the scan saw the fortress, not its damage.
@@ -762,7 +762,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.fill();
       cx.restore();
     } else if (['void_station', 'pirate_base', 'neutral_base'].includes(sector)) {
-      drawStationArt(c, col, look.buildings, R);
+      drawStationArt(c, col, look.buildings, R, stale ? 1 : fortressReadiness(s, fortressFleetId(p.id)));
     } else {
       // Fallback for any other non-planet type: small hexagon marker
       const kc = sectorTypeOf(n.id)?.color ?? col;
@@ -841,7 +841,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       const body = p.fortress ? s.fleets[fortressFleetId(p.id)]?.units[0] : undefined;
       const def = body ? data.units[body.unit] : undefined;
       const max = body && def ? effectiveStats(def, body, data).hp ?? 0 : 0;
-      drawStationArt(c, ownerColor(p.owner), p.buildings, R * 0.7, body && max > 0 ? { hp: body.hp ?? max, max } : undefined);
+      drawStationArt(c, ownerColor(p.owner), p.buildings, R * 0.7, fortressReadiness(s, fortressFleetId(p.id)), body && max > 0 ? { hp: body.hp ?? max, max } : undefined);
       if (selPlanet === p.id) targetBrackets(c.x, c.y, R, now);
     }
     if (selFork) {

@@ -420,6 +420,8 @@ describe('orbital — bombardment effects (GDD §7.4)', () => {
     const r = okAdvance(kernel.advanceTo(st, at(2 * HOUR)));
     expect(r.state.players.p2?.resources.metal ?? 0).toBe(0); // production frozen
     const mine = r.state.planets.P?.buildings.find((b) => b.type === 'mine');
+    expect(r.events.filter(e => e.type === 'planet.bombarded').map(e => e.payload))
+      .toEqual([expect.objectContaining({ buildingsHit: ['mine'] }), expect.objectContaining({ buildingsHit: ['mine'] })]);
     expect(mine?.hp).toBeLessThan(20); // 10 attack × 0.5 × 2h = 10 structural damage
   });
 

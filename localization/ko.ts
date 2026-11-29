@@ -622,6 +622,8 @@ export const ko: Record<string, string> = {
   'battle.win.hull': '내구도',
   'battle.win.phase.ground': '지상 국면',
   'battle.win.phase.orbit': '궤도 국면',
+  'battle.win.loss-short': '손실 {n}',
+  'battle.win.round-loss': '이번 라운드 손실 · {n}',
   'battle.win.shield': '방어막',
   'battle.win.sides': '진영 — {n}',
   'battle.win.all-fleets': '전체 함대',

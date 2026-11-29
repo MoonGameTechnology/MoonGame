@@ -66,6 +66,7 @@ import {
 import { tellSpyGrowth, tellSpyJourney } from './spyWindow';
 import { syncCoalitions } from './coalitionWindow';
 import { isMine, seen, seenTail } from './eventVisibility';
+import { receiveMapOutcomes } from './mapOutcomes';
 import { aaImpact } from './fireEffects';
 import { flakTier } from './flakTiers';
 import { fleetAnchor, fleetPos, strikeBasePos, strikeWorldPos } from './fleetGeometry';
@@ -372,9 +373,8 @@ export function handleEvents(events: DomainEvent[]) {
   const ME = game.me();
   const NAME = game.names();
   events = events.filter(e => (e.payload as { unobservedBy?: string } | undefined)?.unobservedBy !== ME);
-  // Бои, начавшиеся и кончившиеся в этом пакете: в `s` их уже нет, и «мой ли он» отвечают
-  // стороны из самих событий — тем же правилом, что сервер раздаёт их (замечание Codex на
-  // #1417: мгновенный бой союзника на неопознанном узле журнал отбрасывал целиком).
+  receiveMapOutcomes(s, ME, events);
+  // Instant battles may already have left the snapshot; their events identify the sides.
   const flash = flashBattles(events, s);
   const flashSeen = (id: unknown): boolean =>
     typeof id === 'string' && inVisionBloc(s, ME, flash.get(id) ?? []);

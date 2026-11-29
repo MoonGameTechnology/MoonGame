@@ -34,6 +34,7 @@ export const OWNER_ONLY_EVENTS: ReadonlyMap<string, 'owner' | 'playerId'> = new 
   ['building.repair.started', 'owner'],
   ['station.repair.started', 'owner'],
   ['unit.built', 'owner'],
+  ['ship.launched', 'owner'],
   ['army.load.cancelled', 'owner'],
   ['army.unload.cancelled', 'owner'],
   ['construction.queued', 'playerId'],
@@ -139,13 +140,15 @@ export function eventVisibleTo(
   return false;
 }
 
-/** Career telemetry is server-only: even a visible casualty (`unit.died`) must not reveal
- *  an opponent's hidden loadout value (`lossCost`) or otherwise hidden contributors
- *  (`damageShares`). Every other event passes as it is. */
-export function redactEvent(event: DomainEvent): DomainEvent {
-  if (!event.payload || typeof event.payload !== 'object' ||
-      (event.type !== 'unit.died' && !('unobservedBy' in event.payload))) return event;
-  const payload = { ...event.payload } as Record<string, unknown>;
+/** Strip server-only telemetry and observations outside this peer's identified worlds. */
+export function redactEvent(event: DomainEvent, identified?: ReadonlySet<string>): DomainEvent {
+  if (!event.payload || typeof event.payload !== 'object') return event;
+  const raw = event.payload as Record<string, unknown>;
+  const hideBuildings = event.type === 'planet.bombarded' && 'buildingsHit' in raw &&
+    !(typeof raw.planetId === 'string' && identified?.has(raw.planetId));
+  if (event.type !== 'unit.died' && !hideBuildings && !('unobservedBy' in raw)) return event;
+  const payload = { ...raw };
+  if (hideBuildings) delete payload.buildingsHit;
   delete payload.unobservedBy;
   if (event.type === 'unit.died') {
     delete payload.lossCost;

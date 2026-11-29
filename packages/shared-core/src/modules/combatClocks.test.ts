@@ -100,6 +100,22 @@ function attack(s: GameState, playerId: string, now: number, side?: string) {
 }
 
 describe('personal attack clocks', () => {
+  it('reports actual shield absorption separately from hull and ground casualties', () => {
+    const orbital = fixture();
+    const shieldData = parseGameData({ ...data, units: { ...data.units,
+      ship: { ...data.units.ship!, stats: { ...data.units.ship!.stats, shield: 100 } } } });
+    const shot = kernel.advanceTo(orbital, { now: hour, data: shieldData });
+    if (!shot.ok) throw Error(shot.code);
+    expect(shot.events.find(e => e.type === 'combat.round')?.payload).toMatchObject({
+      sides: [{ impact: { shield: true, hull: false, lost: 0 } }, { impact: { shield: true, hull: false, lost: 0 } }],
+    });
+    const ground = fixture(true);
+    ground.planets.P!.garrison[0]!.hp = 1;
+    const round = advance(kernel, ground, hour).events.find(e => e.type === 'combat.round');
+    expect(round?.payload).toMatchObject({ sides: [
+      { impact: { lost: 0 } }, { impact: { shield: false, hull: true, lost: 1 } },
+    ] });
+  });
   it.each([false, true])(
     'defense has no clock; switching starts its own cycle (ground=%s)',
     (ground) => {

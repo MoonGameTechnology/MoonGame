@@ -16,6 +16,7 @@ import { peekValues } from '../util/draft';
 import { isCapturable } from '../state/sectorKind';
 import { attacks, attackerOf, defenderOf, landingBattleOf, shipsEngaged } from '../state/battle';
 import type { FleetCourse } from './movement';
+import { roundImpact, roundVitals } from '../util/roundImpact';
 import { battleExchanges, dischargeOvercharges } from '../util/battleExchanges';
 import { orderBattleAttack, roundIntervalMs, scheduleTick } from '../util/battleClocks';
 import { queueBattleClockRestore, restoreBattleClocks, retainBattleAfterRetreat, roadBattleSides } from '../util/battleContinuity';
@@ -1526,15 +1527,10 @@ export const combatModule: GameModule = {
         return;
       }
 
+      const before = battle.sides.map(side => roundVitals(h, side.ref));
       const incoming = battleExchanges(h, battle, due);
 
-      // Полезная нагрузка события — единственная двойственность боя, которая уезжает ПО
-      // ШИНЕ наружу, и у неё есть чужой потребитель: `construction.ts` берёт
-      // `dmgToDefender` и стачивает им постройки штурмуемого мира. Поэтому число это —
-      // СУММА всего, что легло на обороняющегося, а не вклад одного нападающего из пяти:
-      // иначе форт крошился бы по одной пятой урона, и разошлось бы это МОЛЧА.
-      // Пары `attacker`/`defender` тут хватает ровно потому, что обороняющийся в бою
-      // один; полный расклад по сторонам едет рядом, в `sides` (его читает MSB-6).
+      // Construction consumes the defender's total incoming damage. Impact describes actual pool losses.
       h.emit('combat.round', {
         battleId,
         round: battle.round,
@@ -1545,7 +1541,8 @@ export const combatModule: GameModule = {
         dmgToAttacker: incoming.get(attacker) ?? 0,
         dmgToDefender: incoming.get(defender) ?? 0,
         structuresApplied: true,
-        sides: battle.sides.map((side) => ({
+        sides: battle.sides.map((side, index) => ({
+          impact: roundImpact(before[index]!, roundVitals(h, side.ref)),
           owner: side.owner,
           role: attacks(side) ? 'attacker' : 'defender',
           damage: incoming.get(side) ?? 0,
