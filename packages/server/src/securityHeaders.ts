@@ -125,6 +125,7 @@ export function securityHeaders(options: SecurityHeaderOptions = {}): Record<str
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    "media-src 'self' data:",
     // Правило 3: свой origin плюс любой wss — ссылка `?join=` ведёт на чужой сервер.
     "connect-src 'self' wss:",
     "base-uri 'none'",

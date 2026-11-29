@@ -4456,7 +4456,7 @@ export const pl: Record<string, string> = {
   'settings.palette.warm': 'ciepła',
   'settings.snd.title': 'Dźwięk',
   'settings.snd.ui': 'Dźwięki gry',
-  'settings.snd.ui.hint': 'Interfejs, radar, obrona przeciwlotnicza i przeciwrakietowa',
+  'settings.snd.ui.hint': 'Muzyka menu głównego oraz dźwięki interfejsu, radaru, obrony przeciwlotniczej i przeciwrakietowej',
   'settings.snd.vol': 'Głośność',
   'settings.sweep': 'Wiązka radaru',
   'settings.sweep.hint': 'obracająca się wiązka na mapie — tylko efekt wizualny, nie wpływa na wykrywanie',

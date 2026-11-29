@@ -5302,7 +5302,7 @@ export const ko: Record<string, string> = {
   'settings.palette.warm': '따뜻한 색',
   'settings.snd.title': '소리',
   'settings.snd.ui': '게임 효과음',
-  'settings.snd.ui.hint': '인터페이스, 레이더, 대공 및 미사일 방어 사격음',
+  'settings.snd.ui.hint': '메인 메뉴 음악, 인터페이스, 레이더, 대공 및 미사일 방어 사격음',
   'settings.snd.vol': '볼륨',
   'settings.sweep': '레이더 스캔',
   'settings.sweep.hint': '지도에서 도는 빔 — 시각 연출일 뿐 탐지에는 영향 없어요',

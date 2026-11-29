@@ -5302,7 +5302,7 @@ export const ja: Record<string, string> = {
   'settings.palette.warm': 'ウォーム',
   'settings.snd.title': 'サウンド',
   'settings.snd.ui': 'ゲーム効果音',
-  'settings.snd.ui.hint': '操作音、レーダー、対空・対ミサイル防衛の射撃音',
+  'settings.snd.ui.hint': 'メインメニューの音楽、操作音、レーダー、対空・対ミサイル防衛の射撃音',
   'settings.snd.vol': '音量',
   'settings.sweep': 'レーダースイープ',
   'settings.sweep.hint': 'マップ上の回転ビーム — 視覚のみ。探知には影響しません',

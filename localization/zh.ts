@@ -5302,7 +5302,7 @@ export const zh: Record<string, string> = {
   'settings.palette.warm': '暖色',
   'settings.snd.title': '声音',
   'settings.snd.ui': '游戏音效',
-  'settings.snd.ui.hint': '界面、雷达、防空及反导射击音效',
+  'settings.snd.ui.hint': '主菜单音乐及界面、雷达、防空和反导射击音效',
   'settings.snd.vol': '音量',
   'settings.sweep': '雷达扫描',
   'settings.sweep.hint': '地图上旋转的雷达波束——仅视觉效果，不影响探测',

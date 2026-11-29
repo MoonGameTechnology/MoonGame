@@ -5474,7 +5474,7 @@ export const en: Record<string, string> = {
   'settings.palette.warm': 'warm',
   'settings.snd.title': 'Sound',
   'settings.snd.ui': 'Game sounds',
-  'settings.snd.ui.hint': 'Interface, radar, anti-air and missile defence',
+  'settings.snd.ui.hint': 'Main menu music, interface, radar, anti-air and missile defence sounds',
   'settings.snd.vol': 'Volume',
   'settings.sweep': 'Radar sweep',
   'settings.sweep.hint': 'the rotating beam on the map — visual only, does not affect detection',

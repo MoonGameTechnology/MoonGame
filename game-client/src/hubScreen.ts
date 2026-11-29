@@ -58,6 +58,7 @@ declare const __SECTOR_ZERO_ONLY__: boolean;
 export interface HubScreenHost {
   /** Позывной из поля экрана входа, как набран. */
   nick(): string;
+  menuMusic?(visible: boolean): void;
   /** Записать позывной в поле. */
   setNick(nick: string): void;
   /** Адрес сервера из поля, как набран. */
@@ -116,6 +117,7 @@ export function showHub(show: boolean): void {
   // Справочник, открытый из хаба (карточка арсенала, плитка «Справка»), встаёт ПОВЕРХ хаба:
   // в партии его слой ниже, а у хаба выше, и раньше он открывался за ним (`game-client/styles/`).
   document.body.classList.toggle('hub-open', show);
+  game?.menuMusic?.(show);
 }
 
 /** The red marker on «Корпорация» stays true while the hub is up on any tab: a light read

@@ -4435,7 +4435,7 @@ export const de: Record<string, string> = {
   'settings.palette.warm': 'Warm',
   'settings.snd.title': 'Audio',
   'settings.snd.ui': 'Spielgeräusche',
-  'settings.snd.ui.hint': 'Oberfläche, Radar, Flug- und Raketenabwehr',
+  'settings.snd.ui.hint': 'Musik im Hauptmenü sowie Klänge für Oberfläche, Radar, Flug- und Raketenabwehr',
   'settings.snd.vol': 'Lautstärke',
   'settings.sweep': 'Radarstrahl',
   'settings.sweep.hint': 'rotierender Strahl auf der Karte — rein optisch, beeinflusst Aufklärung nicht',
