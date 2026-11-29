@@ -334,8 +334,8 @@ describe('codex — карточка полной информации', () => {
     expect(codexHtml('hf', 'nonesuch')).toBe('');
   });
 
-  it('карточка дальней оптики указывает единственный совместимый корпус', () => {
-    expect(codexHtml('md', 'long_range_optics')).toContain(cxRow(t('arsenal.fits'), t('data.scout')));
+  it('карточка дальней оптики указывает оба совместимых корпуса', () => {
+    expect(codexHtml('md', 'long_range_optics')).toContain(cxRow(t('arsenal.fits'), [t('data.scout'), t('data.picket-frigate')].join(', ')));
   });
 
   it('карточка здания: имя, цена, срок и уровни', () => {

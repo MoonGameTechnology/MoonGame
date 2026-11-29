@@ -1540,6 +1540,8 @@ describe('производство — редкость и уровень про
     expect(c).toContain('★</span>');
     const sight = data.modules.long_range_optics!.effects.stats.sightRange!;
     expect(c).toContain(`+${sight * 1.02} `);
+    const picket = normalizeDraft(s, 'p1', draftOf({ hull: 'picket_frigate', modules: ['radar_module'], slot: 2 }), YARD_HULLS);
+    expect(card(loadoutPaneHtml(s, 'p1', picket, YARD_HULLS, view), 'long_range_optics')).toContain(`+${sight * 1.02} `);
     const frigate = normalizeDraft(s, 'p1', draftOf({ hull: 'frigate', modules: [], slot: 2 }), YARD_HULLS);
     expect(loadoutPaneHtml(s, 'p1', frigate, YARD_HULLS, view)).not.toContain('data-cnmod="long_range_optics"');
   });

@@ -601,6 +601,11 @@ export const PROGRESSIVE_STARS_SOLO_MIGRATION = after(MODULE_CYCLES_SOLO_MIGRATI
   toData: '0.1.103', toDataHash: '138c633cf55de6', toRules: '0f1452ff1c3ccb',
 });
 
+// The catalog now permits optics on a second hull. Saved fleets and build queues already fit.
+export const PICKET_OPTICS_SOLO_MIGRATION = after(PROGRESSIVE_STARS_SOLO_MIGRATION, {
+  toData: '0.1.104', toDataHash: '0c658822c7bc46', toRules: '07ac53f58eb3e5',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -672,4 +677,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   HERO_RESERVE_SOLO_MIGRATION,
   MODULE_CYCLES_SOLO_MIGRATION,
   PROGRESSIVE_STARS_SOLO_MIGRATION,
+  PICKET_OPTICS_SOLO_MIGRATION,
 ];
