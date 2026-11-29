@@ -406,9 +406,10 @@ describe('espionage — the agent network (SPY-6)', () => {
     return s;
   };
 
-  it('an unnoticed failure sends the spy home; a killed one is replaced in 24h', () => {
+  it('an unnoticed failure keeps the spy stationed; a killed one is replaced in 24h', () => {
     const a = mission([dudShot, neverDetect], rich());
-    expect(a.state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H', gen: 1 });
+    expect(a.state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'B', gen: 1 });
+    expect(ofType(a.events, 'espionage.detected')).toHaveLength(0);
     expect(ofType(a.events, 'espionage.failed')[0]?.payload).not.toHaveProperty('agentLost');
 
     const b = mission([dudShot, alwaysDetect, alwaysKill], rich());
@@ -469,7 +470,7 @@ describe('espionage — the agent network (SPY-6)', () => {
 
   it('no detection, no death — even with the kill hook pinned to 1', () => {
     const r = mission([dudShot, neverDetect, alwaysKill], rich());
-    expect(r.state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
+    expect(r.state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'B' });
   });
 
   it('the kill roll is drawn even when nothing was detected (stable RNG shape)', () => {

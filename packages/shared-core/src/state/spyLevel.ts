@@ -45,7 +45,7 @@ export const SPY_XP = {
   /** A successful theft, research theft, sabotage, queue delay or economic disruption. */
   deed: 1,
   /** A failed one the spy walked away from alive. */
-  failed: 0.3,
+  failed: 1.5,
   /** Every completed `SPY_RECON_XP_HOURS` a recon spy survives on post; an unfinished
    *  span cut short by capture or recall earns nothing, an earned step is never lost. */
   reconStep: 0.25,

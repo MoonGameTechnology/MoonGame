@@ -100,7 +100,8 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '132'; // Capitol succession and safe spy waiting.
+export const MODULE_MANIFEST_VERSION = '133'; // Espionage footholds after failure and updated experience.
+// 132: Capitol succession and safe spy waiting.
 // 131: visibility 2.9.0: province ownership from direct fleet sight.
 // 130: shuttle 2.4.0: timed aircraft boarding.
 // 129: construction 1.18.0: local missile silos gate production.

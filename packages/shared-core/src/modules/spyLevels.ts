@@ -87,7 +87,7 @@ const DEEDS: ReadonlySet<string> = new Set(['theft', 'research', 'sabotage', 'de
 
 export const spyLevelsModule: GameModule = {
   id: 'spy-levels',
-  version: '2.1.0',
+  version: '2.2.0',
   setup(api) {
     api.hook<number>(
       'espionage.chance',
