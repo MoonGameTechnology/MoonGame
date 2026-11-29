@@ -35,7 +35,7 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     calls: [],
     host: null,
     push: null,
-    pushView: null,
+    pushView: { state: 'unsupported', kinds: [], failed: false },
     shown: false,
     listeners: new Map(),
     vars: new Map(),
@@ -194,12 +194,12 @@ describe('REFM-248 · снимок окна', () => {
     let snap = env.host!.view();
     expect(snap.phoneBar).toEqual(['map', 'fleets']);
     expect(snap.rateUnit).toBe('hour');
-    expect(snap.push).toBeUndefined();
+    expect(snap.push?.state).toBe('unsupported');
     expect(snap.windowOpacity).toBe(0.8);
     expect(snap.mapSharp).toBe(true); // экран с плотностью 3 есть что понижать
-    env.pushView = { enabled: false };
+    env.pushView = { state: 'off', kinds: [], failed: false };
     snap = env.host!.view();
-    expect(snap.push).toEqual({ enabled: false });
+    expect(snap.push).toEqual(env.pushView);
   });
 
   it('ПК без телефонной раскладки — без панели; архив площадки — без единицы дохода и push', async () => {
@@ -208,6 +208,7 @@ describe('REFM-248 · снимок окна', () => {
     expect(snap.phoneBar).toBeUndefined();
     expect(snap.rateUnit).toBeUndefined();
     expect(env.push).toBeNull();
+    expect(snap.push).toBeUndefined();
   });
 });
 

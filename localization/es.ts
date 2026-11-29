@@ -4462,6 +4462,7 @@ export const es: Record<string, string> = {
   'settings.push.on.hint': 'Mientras estás ausente',
   'settings.push.kinds': 'Notificar sobre',
   'settings.push.blocked': 'Las notificaciones están bloqueadas en el navegador. Permítelas en ajustes del sitio.',
+  'settings.push.unsupported': 'Las notificaciones no están disponibles aquí. Para recibir notificaciones, abre {site} en un navegador compatible, inicia sesión con la misma cuenta y elige Más → Notificaciones.',
   'settings.push.guest': 'Inicia sesión para activar las notificaciones.',
   'settings.push.failed': 'No se pudieron activar las notificaciones.',
   'settings.rate': 'Ingresos de recursos',

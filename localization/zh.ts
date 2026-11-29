@@ -5316,6 +5316,7 @@ export const zh: Record<string, string> = {
   'settings.push.on.hint': '当你不在游戏时',
   'settings.push.kinds': '通知内容',
   'settings.push.blocked': '浏览器已阻止通知。请在网站设置中允许通知。',
+  'settings.push.unsupported': '此处无法接收通知。要接收通知，请在支持通知的浏览器中打开 {site}，登录同一账号，然后选择“更多”→“通知”。',
   'settings.push.guest': '请登录账号以开启通知。',
   'settings.push.failed': '无法开启通知。',
   'settings.rate': '资源收入',

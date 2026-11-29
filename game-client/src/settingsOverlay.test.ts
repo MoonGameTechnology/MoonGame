@@ -773,7 +773,7 @@ describe('настройки — уведомления (UIX-4.4)', () => {
     ...over,
   });
 
-  it('вкладка есть только там, где браузер умеет push, и стоит последней', () => {
+  it('вкладка есть в сетевой игре и отсутствует в сборке без push', () => {
     expect(settingsBoxHtml(viewOf())).not.toContain('data-settab="push"');
     const html = settingsBoxHtml(viewOf({ push: push() }));
     expect(html).toContain(`>${t('settings.tab.push')}</button>`);

@@ -5316,6 +5316,7 @@ export const ja: Record<string, string> = {
   'settings.push.on.hint': 'ゲーム外にいる間に送信',
   'settings.push.kinds': '通知内容',
   'settings.push.blocked': 'ブラウザで通知がブロックされています。サイト設定から許可してください。',
+  'settings.push.unsupported': 'ここでは通知を利用できません。通知を受け取るには、通知に対応したブラウザーで {site} を開き、同じアカウントでサインインして「その他」→「通知」を選んでください。',
   'settings.push.guest': '通知を有効にするにはサインインしてください。',
   'settings.push.failed': '通知を有効にできませんでした。',
   'settings.rate': '資源収入',

@@ -25,6 +25,7 @@ import { esc } from './format';
 import { CHAT_LANGUAGES, type TranslationTarget } from './chatTranslationPrefs';
 import { PUSH_KIND_LABEL, PUSH_KINDS, type PushKind } from '../../decisions/pushNotice';
 import { RATE_UNITS, RATE_WORD_KEY, type RateUnit } from '../../decisions/rateUnit';
+import distribution from '../../mobile/distribution.json';
 import type { PushView } from './pushSetup';
 import { matchNumberText } from '../../decisions/matchNumber';
 import { FRAME_RATES, isFrameRate, type FrameRate } from '../../decisions/frameRate';
@@ -68,7 +69,7 @@ export interface SettingsView {
   uiScale?: number;
   /** Окна на местах нижней панели телефона (UIX-3.3). Нет — нет и редактора: у ПК панели нет. */
   phoneBar?: readonly PhoneItemId[];
-  /** Push-уведомления (UIX-4.4). Нет — браузер их не умеет, и вкладки нет. */
+  /** Push-уведомления (UIX-4.4). Отсутствует в сборке без сетевой игры. */
   push?: PushView;
   /** Доход ресурсов в час или в сутки (`decisions/rateUnit.ts`). Нет — нет и вкладки «Игра»:
    *  в сборке одного Sector Zero скорость всегда читается за минуту забега. */
@@ -148,7 +149,7 @@ const DEFAULT_TAB: SettingsTab = SETTINGS_TABS[0]!.id;
 /** «Игра» — единица дохода ресурсов; есть там, где есть {@link SettingsView.rateUnit}. */
 export const GAME_TAB: { id: SettingsTab; key: string } = { id: 'game', key: 'settings.tab.game' };
 
-/** «Уведомления» (UIX-4.4) — последней и только там, где браузер умеет push. */
+/** «Уведомления» (UIX-4.4) в сетевой игре. */
 export const PUSH_TAB: { id: SettingsTab; key: string } = { id: 'push', key: 'settings.tab.push' };
 
 /** Вкладки этого окна: постоянные плюс «Игра» и «Уведомления», когда они есть. */
@@ -303,7 +304,9 @@ function gameHtml(view: SettingsView): string {
 /** «Уведомления» (UIX-4.4): общий выключатель и четыре вида. Без входа и при запрете в
  *  браузере выключателей нет — есть только то, что игроку сделать. */
 function pushHtml(push: PushView | undefined): string {
-  if (!push || push.state === 'unsupported') return '';
+  if (!push) return '';
+  if (push.state === 'unsupported')
+    return `<p class="set-bar-hint">${t('settings.push.unsupported', { site: new URL(distribution.origin).hostname })}</p>`;
   if (push.state === 'guest') return `<p class="set-bar-hint">${t('settings.push.guest')}</p>`;
   if (push.state === 'blocked') return `<p class="set-bar-hint">${t('settings.push.blocked')}</p>`;
   const on = push.state === 'on';

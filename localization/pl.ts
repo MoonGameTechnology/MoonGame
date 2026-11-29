@@ -4470,6 +4470,7 @@ export const pl: Record<string, string> = {
   'settings.push.on.hint': 'Gdy jesteś poza grą',
   'settings.push.kinds': 'Powiadamiaj o',
   'settings.push.blocked': 'Powiadomienia są zablokowane w przeglądarce. Zezwól na nie w ustawieniach witryny.',
+  'settings.push.unsupported': 'Powiadomienia są tutaj niedostępne. Aby otrzymywać powiadomienia, otwórz {site} w przeglądarce obsługującej powiadomienia, zaloguj się na to samo konto i wybierz Więcej → Powiadomienia.',
   'settings.push.guest': 'Zaloguj się na konto, aby włączyć powiadomienia.',
   'settings.push.failed': 'Nie udało się włączyć powiadomień.',
   'settings.rate': 'Przychód surowców',

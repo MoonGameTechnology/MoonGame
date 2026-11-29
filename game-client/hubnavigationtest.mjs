@@ -107,6 +107,20 @@ try {
           assert.equal(await header.isVisible(), tab === 'home', `header on «${tab}»`);
           assert.equal(await page.locator('#connect').isVisible(), false);
           if (tab === 'more') {
+            const note = page.locator('#hub-note');
+            const before = await note.textContent();
+            await page.locator('#hub-notifications').click();
+            assert.equal(await note.textContent(), before, 'notifications must not trigger the placeholder');
+            const settings = page.locator('#settings.show');
+            assert.equal(await settings.getByRole('tab', { selected: true }).getAttribute('id'), 'set-tab-push');
+            const panel = settings.getByRole('tabpanel');
+            if (profile === 'player' && width === 320) {
+              assert.match(await panel.innerText(), /playaverion\.com/);
+              assert.equal(await panel.getByRole('checkbox').count(), 0);
+            } else {
+              assert.ok((await panel.innerText()).trim().length > 0);
+            }
+            await settings.locator('#set-close').click();
             // A page opened from «Ещё» keeps «Ещё» lit and has no header either.
             await page.locator('#hub-rank').click();
             assert.equal(await page.locator('#hub').getAttribute('data-panel'), 'rank');
