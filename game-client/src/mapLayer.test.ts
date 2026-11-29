@@ -546,9 +546,31 @@ describe('REFM-232 — статический слой карты', () => {
     // В движении — тоже, их здесь немного (LIVE_RING_BUDGET).
     camera.panBy(5, 0);
     frame.calls.length = 0;
-    ml.blitStaticLayer(now + 16);
+    ml.blitStaticLayer((now += 16));
     expect(ml.mapSettled).toBe(false);
     expect(drawn(frame).filter((d) => d.src === rings[0]).length).toBeGreaterThan(0);
+
+    // A restored thumbnail keeps its dimensions but has lost all of its pixels.
+    const erased = rings[0] as FakeCanvas;
+    erased.fire('contextrestored');
+    bg.calls.length = 0;
+    ml.blitStaticLayer((now += SETTLE_MS));
+    const replacement = drawn(bg)[1]!.src as FakeCanvas;
+    expect(replacement).not.toBe(erased);
+    expect(arcs(replacement)).toBe(1);
+
+    // If the browser cannot allocate another sprite, every visible node still gets a ring.
+    const create = vi.spyOn(document, 'createElement').mockImplementation(() => {
+      const c = fakeCanvas();
+      const context = c.getContext();
+      c.getContext = () => c.width === replacement.width && c.height === replacement.height ? null : context;
+      return c as unknown as HTMLCanvasElement;
+    });
+    replacement.fire('contextlost');
+    bg.calls.length = 0;
+    ml.blitStaticLayer(now + 16);
+    expect(arcs(bg)).toBe(onScreen);
+    create.mockRestore();
   });
 
   it('медленное устройство: отдаление в жесте открывает подложку, а не перепекает карту', async () => {
@@ -647,8 +669,30 @@ describe('REFM-232 — статический слой карты', () => {
     expect(ml.provinceGeometry).not.toBe(geo);
   });
 
-  it('потерянный контекст выпечки: карта рисуется прямо в кадр', async () => {
-    const { ml, frame, layer, drawn } = await boot();
+  it('rebuilds the active layer once on the healthy spare when its backing store is lost', async () => {
+    const { ml, layer, spare, frame, bg, drawn } = await boot();
+    vi.stubGlobal('performance', { now: () => 0 });
+    ml.blitStaticLayer(1000);
+    layer.lost = true;
+    layer.fire('contextlost');
+    ml.blitStaticLayer(1000 + SETTLE_MS);
+    expect(drawn(bg).some(d => d.src === spare)).toBe(true);
+    const rebuilt = ml.provinceGeometry;
+    for (let i = 1; i <= 4; i++) {
+      frame.calls.length = 0;
+      ml.blitStaticLayer(1000 + SETTLE_MS + 16 * i);
+      expect(ml.provinceGeometry).toBe(rebuilt);
+      expect(drawn(frame).map(d => d.src)).toEqual([bg]);
+    }
+    layer.lost = false;
+    layer.fire('contextrestored');
+    ml.blitStaticLayer(2000);
+    expect(ml.provinceGeometry).toBe(rebuilt);
+  });
+
+  it('потеряны оба контекста выпечки: карта рисуется прямо в кадр', async () => {
+    const { ml, frame, layer, spare, drawn } = await boot();
+    spare.lost = true;
     // Часы стоят: выпечка ничего не стоит, устройство быстрое. По настоящим часам загруженная
     // машина гейта делала его медленным, и кольца обзора рисовал бы кадр (правило 8).
     vi.stubGlobal('performance', { now: () => 0 });

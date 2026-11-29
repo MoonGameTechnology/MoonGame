@@ -17,6 +17,7 @@ globalThis.__mapLayer = {
   set swapBakeJob(fn) { swapBakeJob = fn; },
   get bakeJob() { return bakeJob; },
   get terrainRefine() { return terrainRefine; },
+  get activeCanvas() { return mapLayer; },
   get mapLayerBakes() { return mapLayerBakes; },
   get mapLayerGeometry() { return mapLayerGeometry; },
   get mapLayerScroll() { return mapLayerScroll; },

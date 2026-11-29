@@ -70,6 +70,7 @@ import { forkMarks, roadStrokes, type ForkMark, type NetPoint } from '../../deci
 import type { TerrainEnvironment } from '../../decisions/terrainEnvironment';
 import { hasOwnTerrainArt, knownEnvironment, projectTerrainTile, terrainArtCentre, terrainKnowledge, TerrainEnvironmentSceneCache } from './terrainEnvironmentView';
 import { gridGap, gridLines, gridOffset } from './backdropGrid';
+import { OverviewRingSprites } from './overviewRingSprites';
 import { canvasCompatibilityOptions } from './canvasCompatibility';
 import { SECTOR_TYPES, type MapNode } from './game';
 import { data } from './gameData';
@@ -246,6 +247,7 @@ const UNDER_PAD = TERRAIN_PAD + 2;
 /** Rule 8: what the last whole bake cost this device, its raster included, ms. */
 let bakeCostMs = 0;
 let bgComposite = ''; // what `bg` holds: which map bake, at which offset, over which sky
+const ringSprites = new OverviewRingSprites(mapContextOptions, () => { bgComposite = ''; });
 let camSeen = ''; // projection of the previous frame, to notice the camera moving
 let camMovedAt = -Infinity;
 /** Provinces as the frame and input read them: the geometry of the last bake handed over
@@ -279,6 +281,7 @@ export function invalidateMapSurfaces(): void {
   terrainRefine = -1;
   terrainRaster.clear();
   clearHolographicSprites();
+  ringSprites.clear();
 }
 // Offscreen contexts can also be lost independently. Their events do not bubble
 // through document, so observe the actual cached surfaces.
@@ -1170,10 +1173,14 @@ function prepareFloors(): boolean {
   return false;
 }
 
-/** Rule 7: the bake in the background is complete, and it becomes the map layer. */
-function swapBakeJob(job: BakeJob): void {
+function swapMapCanvases(): void {
   [mapLayer, mapSpare] = [mapSpare, mapLayer];
   [mapLayerX, mapSpareX] = [mapSpareX, mapLayerX];
+}
+
+/** Rule 7: the bake in the background is complete, and it becomes the map layer. */
+function swapBakeJob(job: BakeJob): void {
+  swapMapCanvases();
   bakeJob = null;
   publishMapGeometry(job.geo);
   mapLayerGeometry = job.geo;
@@ -1309,23 +1316,6 @@ function showMapLayer(g: CanvasRenderingContext2D, view: LayerTransform, plan: U
   }
 }
 
-/** One ring of the overview per radius and pixel density, drawn as a bake draws it. */
-const ringSprites = new Map<string, HTMLCanvasElement>();
-function ringSprite(radius: number, dpr: number): HTMLCanvasElement {
-  const key = `${radius}:${dpr}`;
-  let sprite = ringSprites.get(key);
-  if (!sprite) {
-    sprite = document.createElement('canvas');
-    sprite.width = sprite.height = Math.ceil((2 * radius + 2) * dpr);
-    const g = sprite.getContext('2d') as CanvasRenderingContext2D;
-    const c = sprite.width / dpr / 2;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawSchematicNode(g, { x: c, y: c }, radius);
-    ringSprites.set(key, sprite);
-  }
-  return sprite;
-}
-
 /**
  * Rule 8: the overview's node rings that the bake shown under `view` does not carry, drawn into
  * `g` at the current camera's size, so a stretched bake does not swell them. A sprite a ring on
@@ -1352,16 +1342,19 @@ function drawLiveRings(g: CanvasRenderingContext2D, geo: MapLayerGeometry, view:
   if (!settled)
     for (const n of geo.nodes) if (shown(a * n.x + x0, a * n.y + y0) && ++onScreen > LIVE_RING_BUDGET) break;
   if (!liveRingsShown(geo.rings, settled, onScreen)) return;
-  const sprite = ringSprite(radius, DPR);
-  const half = sprite.width / 2;
+  const sprite = ringSprites.get(radius, DPR);
+  const half = sprite ? sprite.width / 2 : 0;
+  const scale = sprite ? 1 : DPR;
   g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.setTransform(scale, 0, 0, scale, 0, 0);
   g.globalAlpha = 1 - lod.art;
   g.globalCompositeOperation = 'source-over';
   for (const n of geo.nodes) {
     const x = a * n.x + x0;
     const y = a * n.y + y0;
-    if (shown(x, y)) g.drawImage(sprite, Math.round(x * DPR - half), Math.round(y * DPR - half));
+    if (!shown(x, y)) continue;
+    if (sprite) g.drawImage(sprite, Math.round(x * DPR - half), Math.round(y * DPR - half));
+    else drawSchematicNode(g, { x, y }, radius);
   }
   g.restore();
 }
@@ -1397,19 +1390,25 @@ export function blitStaticLayer(now: number): void {
   // Rule 9: the underlay shows the map only as it is now.
   const underlay = underContent === content && !mapUnderX.isContextLost?.();
   if (mapLayerX.isContextLost?.()) {
-    // No offscreen map to reuse: paint it straight into the frame.
-    mapSettled = false;
     cancelBakeJob();
-    cx.save();
-    paintSky(cx);
-    const geo = measureMapLayer();
-    publishMapGeometry(geo);
-    terrainFields = paintMapLayer(cx, { x0: 0, y0: 0, x1: VW, y1: VH }, !settled, false, geo);
-    drawLiveRings(cx, geo, { k: 1, tx: 0, ty: 0 }, true);
-    cx.restore();
-    mapLayerAt = here;
-    mapView = { k: 1, tx: 0, ty: 0 };
-    return;
+    mapLayerContent = '';
+    bgComposite = '';
+    if (mapSpareX.isContextLost?.()) {
+      // Neither offscreen context is available: paint straight into the frame.
+      mapSettled = false;
+      cx.save();
+      paintSky(cx);
+      const geo = measureMapLayer();
+      publishMapGeometry(geo);
+      terrainFields = paintMapLayer(cx, { x0: 0, y0: 0, x1: VW, y1: VH }, !settled, false, geo);
+      drawLiveRings(cx, geo, { k: 1, tx: 0, ty: 0 }, true);
+      cx.restore();
+      mapLayerAt = here;
+      mapView = { k: 1, tx: 0, ty: 0 };
+      return;
+    }
+    // The spare may hold unfinished bands. Rebuild it before using it as the active layer.
+    swapMapCanvases();
   }
   let view = layerTransform(mapLayerAt, here);
   const frameNow = (): MapLayerFrame => ({
