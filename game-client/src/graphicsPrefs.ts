@@ -118,8 +118,6 @@ let mapSlow = readBool(MAP_SLOW_KEY, false);
 export const mapSharpChosen = (): boolean | null => mapSharpChoice;
 /** Кадры однажды сказали, что устройство слабое (правило 2). */
 export const mapSlowSeen = (): boolean => mapSlow;
-/** Вердикт «слабое», каким его прочтёт следующий запуск: хранилище могло не принять запись. */
-export const mapSlowStored = (): boolean => readBool(MAP_SLOW_KEY, false);
 export const mapSharpOn = (): boolean => mapSharp(mapSharpChoice, mapSlow);
 export function setMapSharp(v: boolean): void {
   mapSharpChoice = v;

@@ -3556,11 +3556,8 @@ const trainingScenarioHost: TrainingScenarioHost = {
   },
 };
 
-// Слабое устройство (`decisions/mapSharpness.ts`): кадры матча судят его, пока вердикту есть что
-// поменять — чёткость, движение или режим отрисовки, которых игрок не выбирал, — а вердикта нет.
-// Судов два: все кадры и отдельно кадры жеста (правило 1). Слабое — карта сразу переходит на
-// пиксель на точку, голограмма замирает, режим отрисовки ждёт следующего запуска (правило 6), и
-// это запоминается.
+// Кадры матча и жеста оценивают чёткость и движение, пока игрок не выбрал их вручную.
+// Режим совместимости выбирается раньше — при создании холста.
 const sharpGaps: Record<FramePool, number[]> = { all: [], gesture: [] }; // the gaps judged so far
 let sharpFrom = -1; // when the gaps start counting, after the warm-up; -1 — the map is not shown
 const sharpFine = { all: false, gesture: false }; // the courts that found the device fine

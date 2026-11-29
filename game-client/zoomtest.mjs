@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { resolveChromium } from '../scripts/chromium.mjs';
 import { LIFT_BOOT_VEIL } from './harnessKit.mjs';
+import { withoutCampaign } from './buildStrip.mjs';
 import { mapLayerBridge } from './mapLayerBridge.mjs';
 
 const require = createRequire(import.meta.url);
@@ -23,6 +24,8 @@ const bridge = `
 // decisions/mapLayerView.ts), and is not one of them.
 // The bake lives in the map layer (REFM-232): mapLayerBridge appends its handles there.
 // Перенос выпечки — у слоя карты (REFM-232); \`main.ts\` его больше не читает (REFM-235).
+import { networkSeats as __networkSeats } from './matchSetup';
+import { maxScaleForBounds } from '../../packages/client/src/camera';
 import { mapView as __mapView } from './mapLayer';
 // Пальцы на карте — у ввода (REFM-236); \`main.ts\` их больше не импортирует (REFM-225).
 import { pointers as __pointers } from './mapInput';
@@ -34,6 +37,12 @@ globalThis.__mapLayer.bakeMapLayer = (...args) => { zoomBakes++; return zoomBake
 window.__zoomTest = {
   settings() { openSettings(); },
   report() { return __mapRenderingReport(); },
+  playerBoard() {
+    const mapId = 'ffa-50';
+    showHub(false);
+    startMatch({ mapId, seats: __networkSeats('ffa', mapId) }, false);
+  },
+  maxScale() { return maxScaleForBounds(mapBounds()); },
   scene(scale) { speed=0; clearSelection(); const b=mapBounds(); centerOn({x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2},scale); },
   resetBakes() { zoomBakes=0; },
   sharp() { return __mapView.k === 1 && !globalThis.__mapLayer.bakeJob; },
@@ -50,7 +59,7 @@ for (const player of [false, true]) {
       loader: 'ts',
     },
     bundle: true,
-    plugins: [mapLayerBridge],
+    plugins: player ? [withoutCampaign, mapLayerBridge] : [mapLayerBridge],
     write: false,
     format: 'iife',
     platform: 'browser',
@@ -85,7 +94,7 @@ const browser = await launch();
 const near = (actual, expected, label) =>
   assert(Math.abs(actual - expected) < 0.0001, `${label}: ${actual} vs ${expected}`);
 try {
-  for (const profile of ['alpha', 'player'])
+  for (const profile of ['player', 'alpha'])
     for (const compatibility of [false, true]) {
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 },
@@ -96,18 +105,52 @@ try {
           'Mozilla/5.0 (Linux; Android 15; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/151.0.7922.199 Mobile Safari/537.36',
       });
       const errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
       page.on('console', (m) => {
         if (m.type() === 'error' && /frame fail/.test(m.text())) errors.push(m.text());
       });
       await page.addInitScript((enabled) => {
         localStorage.setItem('vd.locale', 'ru');
-        localStorage.setItem('void.canvasCompatibility', enabled ? '1' : '0');
+        if (!enabled) localStorage.setItem('void.canvasCompatibility', '0');
+        localStorage.setItem('void.frameRate', '120');
+        for (const key of ['motion', 'glowFx', 'starfield', 'mapSharp']) {
+          localStorage.setItem('void.' + key, '1');
+        }
       }, compatibility);
       await page.goto(`http://127.0.0.1:${server.address().port}/${profile}`);
       await page.addScriptTag({ url: `/${profile}.js` });
-      for (const id of ['cnew', 'hub-solo', 'setupgo']) await page.locator('#' + id).tap();
+      assert.deepEqual(errors, [], 'game initializes before map interaction');
+      await page.locator('#cnew').tap();
+      // The player build has no solo setup button. Use the published 50-seat board
+      // locally so gesture checks do not depend on a production server or account.
+      if (profile === 'player') await page.evaluate(() => window.__zoomTest.playerBoard());
+      else for (const id of ['hub-solo', 'setupgo']) await page.locator('#' + id).tap();
       await page.locator('#maploading').waitFor({ state: 'hidden' });
+      if (profile === 'player' && compatibility) {
+        // Sample a small copy of the presented canvas. Reading the real context
+        // would change browser heuristics on the very path under test.
+        const painted = await page.evaluate(async () => {
+          const canvas = document.getElementById('map');
+          const copy = document.createElement('canvas');
+          copy.width = 48; copy.height = 64;
+          const ctx = copy.getContext('2d', { willReadFrequently: true });
+          for (let frame = 0; frame < 12; frame++) {
+            await new Promise(requestAnimationFrame);
+            ctx.clearRect(0, 0, copy.width, copy.height);
+            ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+            const { data } = ctx.getImageData(0, 0, copy.width, copy.height);
+            let lo = 765, hi = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              if (!data[i + 3]) continue;
+              const rgb = data[i] + data[i + 1] + data[i + 2];
+              lo = Math.min(lo, rgb); hi = Math.max(hi, rgb);
+            }
+            if (hi - lo < 30) return false;
+          }
+          return true;
+        });
+        assert(painted, 'large map presents visible detail on successive frames');
+      }
       // Changing the stored preference must not replace the live canvas/context or game.
       await page.evaluate(() => window.__zoomTest.settings());
       // The renderer switch and report live on the Graphics tab (UX-SET-1); the window
@@ -115,6 +158,13 @@ try {
       await page.locator('#set-tab-graphics').click();
       const originalReport = JSON.parse(await page.evaluate(() => window.__zoomTest.report()));
       assert.equal(originalReport.compatibility.active, compatibility);
+      if (compatibility) {
+        assert.equal(originalReport.compatibility.chosen, null);
+        page.once('dialog', dialog => dialog.dismiss());
+        await page.locator('#set-render-compat').click();
+        assert(await page.locator('#set-render-compat').isChecked());
+        page.once('dialog', dialog => dialog.accept());
+      }
       await page.locator('#set-render-compat').setChecked(!compatibility);
       const pendingReport = JSON.parse(await page.evaluate(() => window.__zoomTest.report()));
       assert.equal(pendingReport.compatibility.active, compatibility);
@@ -136,14 +186,17 @@ try {
         await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
         await settle();
       };
+      const maxScale = await page.evaluate(() => window.__zoomTest.maxScale());
+      const startScale = maxScale / 1.5;
       for (const viewport of [
         { width: 390, height: 844 },
         { width: 844, height: 390 },
       ]) {
         await page.setViewportSize(viewport);
         await settle();
-        await page.evaluate(() => window.__zoomTest.scene(4));
+        await page.evaluate(scale => window.__zoomTest.scene(scale), startScale);
         await settle();
+        await page.waitForFunction(() => window.__zoomTest.sharp(), null, { timeout: 30000 });
         const before = await read();
         const mid = { x: viewport.width / 2, y: viewport.height / 2 };
         const pair = (distance, dx = 0, dy = 0) => [
@@ -156,15 +209,15 @@ try {
         for (const distance of [96, 128, 160, 192, 160, 128, 96, 80]) {
           await touch('touchMove', pair(distance));
           const current = await read();
-          const scale = Math.min(6, (4 * distance) / 80);
+          const scale = Math.min(maxScale, (startScale * distance) / 80);
           near(current.camera.scale, scale, 'gesture scale relative to its starting distance');
           near(
-            ((mid.x - before.camera.x) / 4) * scale + current.camera.x,
+            ((mid.x - before.camera.x) / startScale) * scale + current.camera.x,
             mid.x,
             'horizontal anchor',
           );
           near(
-            ((mid.y - before.camera.y) / 4) * scale + current.camera.y,
+            ((mid.y - before.camera.y) / startScale) * scale + current.camera.y,
             mid.y,
             'vertical anchor',
           );
@@ -184,7 +237,7 @@ try {
         await page.waitForFunction(() => window.__zoomTest.sharp(), null, { timeout: 10000 });
         assert((await read()).bakes <= 1, 'the settled map sharpens in the background');
 
-        await page.evaluate(() => window.__zoomTest.scene(6));
+        await page.evaluate(scale => window.__zoomTest.scene(scale), maxScale);
         await settle();
         const capped = await read();
         await touch('touchStart', pair(100));
@@ -193,7 +246,7 @@ try {
             dy = 3 * step;
           await touch('touchMove', pair(100, dx, dy));
           const next = await read();
-          near(next.camera.scale, 6, 'two-finger pan keeps max zoom');
+          near(next.camera.scale, maxScale, 'two-finger pan keeps max zoom');
           near(next.camera.x, capped.camera.x + dx, 'two-finger pan x');
           near(next.camera.y, capped.camera.y + dy, 'two-finger pan y');
         }
@@ -205,7 +258,7 @@ try {
         const dragged = await read();
         near(dragged.camera.x, one.camera.x + 12, 'pinch-to-drag x');
         near(dragged.camera.y, one.camera.y + 10, 'pinch-to-drag y');
-        near(dragged.camera.scale, 6, 'pinch-to-drag scale');
+        near(dragged.camera.scale, maxScale, 'pinch-to-drag scale');
         await touch('touchEnd', []);
         assert.equal((await read()).pointers, 0);
 
@@ -232,6 +285,9 @@ try {
       const finalReport = JSON.parse(await page.evaluate(() => window.__zoomTest.report()));
       assert.equal(finalReport.canvas.attributes.willReadFrequently, compatibility);
       assert.equal(finalReport.background.attributes.willReadFrequently, compatibility);
+      for (const effect of ['motion', 'glow', 'starfield', 'sharp']) assert.equal(finalReport.graphics[effect], true);
+      assert.equal(finalReport.canvas.contextLost, false);
+      assert.equal(finalReport.background.contextLost, false);
       assert.equal(finalReport.frameErrors, 0);
       await page.close();
     }

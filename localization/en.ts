@@ -5354,8 +5354,8 @@ export const en: Record<string, string> = {
   'settings.gfx.motion.hint':
     'breathing of markers, glows and engines; off freezes them without hiding them; a weak device turns it off by itself',
   'settings.gfx.render-compat': 'Rendering compatibility',
-  'settings.gfx.render-compat.hint':
-    'requests software map rendering; may lower FPS; applies after restart; a weak device turns it on by itself',
+  'settings.gfx.render-compat.hint': 'On by default on Android. Software map rendering may reduce FPS. Changes apply after restarting the game.',
+  'settings.gfx.render-compat.disable-confirm': 'Turn off rendering compatibility? On large maps with animated layers, the map may flicker and the game may freeze. The change applies after restart.',
   'settings.gfx.render-compat.pending': 'Change pending restart',
   'settings.gfx.render-report': 'Rendering report',
   'settings.gfx.render-report.hint':

@@ -383,8 +383,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `decisions/livingBorderLayer.ts`); растры рельефа — на холстах процессора
   (`terrainRasterCache.ts`); до первого кадра карту порциями готовит `mapLoading.ts`.
 - Слабое устройство: вердикт по медиане кадров снимает чёткость и «Движение слоёв»
-  (`decisions/mapSharpness.ts`), на Android включает «Совместимость отрисовки»
-  (`canvasCompatibility.ts`); тумблеры «Графики» сильнее вердикта. Лимит FPS —
+  (`decisions/mapSharpness.ts`), на Android «Совместимость отрисовки» включена с первого запуска
+  (`canvasCompatibility.ts`), отключение требует подтверждения; тумблеры «Графики» сильнее вердикта. Лимит FPS —
   `decisions/frameRate.ts`; за полноэкранным меню мир стоит, кадр раз в 200 мс
   (`decisions/simClock.ts`, сторож — `menuIdle.test.ts`). «Отчёт об отрисовке» — чёрный ящик
   зависаний (`decisions/renderBlackBox.ts`).

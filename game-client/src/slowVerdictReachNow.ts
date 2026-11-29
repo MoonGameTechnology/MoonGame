@@ -4,7 +4,6 @@
  * вердикту есть что менять.
  */
 import { slowVerdictReach, type SlowVerdictReach } from '../../decisions/mapSharpness';
-import { canvasCompatibilityChosen, canvasCompatibilitySupported } from './canvasCompatibility';
 import { mapSharpChosen, motionChosen, reducedMotionAsked } from './graphicsPrefs';
 
 export const slowVerdictReachNow = (screenDpr: number): SlowVerdictReach =>
@@ -13,6 +12,4 @@ export const slowVerdictReachNow = (screenDpr: number): SlowVerdictReach =>
     mapSharpChosen(),
     motionChosen(),
     reducedMotionAsked(),
-    canvasCompatibilityChosen(),
-    canvasCompatibilitySupported(),
   );
