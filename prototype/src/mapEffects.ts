@@ -17,6 +17,7 @@ import { toBake } from '../../decisions/mapLayerView';
 import { LANDING_FLASH_MS, landingBurst } from '../../decisions/troopTransferEffects';
 import { AA_SHOTS_MAX, capShots } from './fireEffects';
 import type { DefenseSound } from './sound';
+import { clearMapOutcomes } from './mapOutcomes';
 import { drawFlakShot } from './drawFlakShot';
 import { FLAK_LIFE_MS, INTERCEPT_ARRIVAL, type FlakTier } from './flakTiers';
 import { fadeOf, flashDone, flashProgress, growRadius, noticeRing, waveRadius } from './flashFx';
@@ -76,6 +77,7 @@ export function addFlak(shot: FlakShot): void {
 /** Очистить залпы: они принадлежат прежней партии. */
 export function clearFlak(): void {
   aaShots.length = 0;
+  clearMapOutcomes();
 }
 
 /** Зажечь перекрашенную провинцию цветом нового хозяина; повторный захват начинает волну

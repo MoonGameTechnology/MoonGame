@@ -162,13 +162,19 @@ export const autoRallyModule: GameModule = {
       if (stack.count <= 0) planet.garrison.splice(planet.garrison.indexOf(stack), 1);
       // Точка сбора: заказ вылетает к ней своим флотом. Курс не дан — флот этого заказа
       // разбирается обратно, и корабли ложатся на орбиту, как без точки.
+      const launched = (fleetId: string): void => {
+        if (def.domain === 'space') h.emit('ship.launched', { owner: p.owner, planetId: planet.id, unit: p.unit, count: take, fleetId });
+      };
       const to = rallyPointOf(h.state, p.owner, planet.id);
       if (to !== null) {
         const wave = newRallyFleet(h, p.owner, planet.id);
         addUnits(wave.units, p.unit, take, mods, stack.moduleStars, stack.moduleRarity, stack);
         const course = h.capability<FleetCourse>('fleet.course');
         // Обхода закрытой границы нет — флот долетает до неё и встаёт (RALLY-2).
-        if (course?.({ fleetId: wave.id, playerId: p.owner, to, stopAtBorder: true }, h) === null) return;
+        if (course?.({ fleetId: wave.id, playerId: p.owner, to, stopAtBorder: true }, h) === null) {
+          launched(wave.id);
+          return;
+        }
         delete h.state.fleets[wave.id];
       }
       let rally = Object.values(h.state.fleets).find(
@@ -189,6 +195,7 @@ export const autoRallyModule: GameModule = {
       // которая ставится ИМЕННО при постройке, дыра стала видимой: корабль терял её в ту
       // же секунду, как авто-сбор поднимал его во флот.
       addUnits(rally.units, p.unit, take, mods, stack.moduleStars, stack.moduleRarity, stack);
+      launched(rally.id);
       // Корабль поднялся на орбиту, где стоит враг, — бой, как у прибывшего (баг 2026-11-02).
       h.capability<BattleStandUp>('battle.standUp')?.(rally.id, planet.id, h);
     });

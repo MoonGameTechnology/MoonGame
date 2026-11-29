@@ -622,6 +622,8 @@ export const zh: Record<string, string> = {
   'battle.win.hull': '舰体',
   'battle.win.phase.ground': '地面阶段',
   'battle.win.phase.orbit': '轨道阶段',
+  'battle.win.loss-short': '损失 {n}',
+  'battle.win.round-loss': '本轮损失 · {n}',
   'battle.win.shield': '护盾',
   'battle.win.sides': '参战方——{n}',
   'battle.win.all-fleets': '全部舰队',

@@ -635,6 +635,8 @@ export const ru: Record<string, string> = {
   'battle.win.hull': 'корпус',
   'battle.win.phase.ground': 'Наземная фаза',
   'battle.win.phase.orbit': 'Орбитальная фаза',
+  'battle.win.loss-short': 'Потери {n}',
+  'battle.win.round-loss': 'Потери за раунд · {n}',
   'battle.win.shield': 'щит',
   'battle.win.sides': 'стороны — {n}',
   'battle.win.all-fleets': 'Все флоты',

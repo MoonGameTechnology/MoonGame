@@ -1621,6 +1621,7 @@ describe('MatchRoom — event fog (personal/bilateral audiences, hero privacy)',
         h.emit('building.repair.started', { planetId: 'node1', building: 'mine', owner, cost: { metal: 40 }, doneAt: 9000 });
         h.emit('station.repair.started', { planetId: 'node1', owner, cost: { metal: 60 }, doneAt: 12000 });
         h.emit('unit.built', { planetId: 'node1', unit: 'fighter', count: 3, owner });
+        h.emit('ship.launched', { planetId: 'node1', fleetId: 'f1', unit: 'cruiser', count: 2, owner });
         h.emit('army.load.cancelled', { fleetId: 'f1', planetId: 'node1', unit: 'infantry', count: 2, owner });
         h.emit('army.unload.cancelled', { fleetId: 'f1', planetId: 'node1', unit: 'infantry', count: 2, owner });
         h.emit('construction.queued', { planetId: 'node1', id: 7, kind: 'unit', playerId, unit: 'fighter', count: 3 });
@@ -1798,6 +1799,7 @@ describe('MatchRoom — event fog (personal/bilateral audiences, hero privacy)',
       'building.repair.started',
       'station.repair.started',
       'unit.built',
+      'ship.launched',
       'army.load.cancelled',
       'army.unload.cancelled',
       // FOG-15: the projection strips these from a rival's identified world, so the event

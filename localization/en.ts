@@ -631,6 +631,8 @@ export const en: Record<string, string> = {
   'battle.win.hull': 'hull',
   'battle.win.phase.ground': 'Ground phase',
   'battle.win.phase.orbit': 'Orbital phase',
+  'battle.win.loss-short': 'Losses {n}',
+  'battle.win.round-loss': 'Round losses · {n}',
   'battle.win.shield': 'shield',
   'battle.win.sides': 'sides — {n}',
   'battle.win.all-fleets': 'All fleets',

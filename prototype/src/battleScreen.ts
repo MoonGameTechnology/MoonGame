@@ -29,6 +29,7 @@
  *    решения, поэтому видна она; остальное раскрывается нажатием.
  */
 import { t } from '../../localization/runtime';
+import { groundRoundLoss } from './groundRoundFeedback';
 import { esc, displayUnit, fmtHrs, kfmt, runClockShown } from './format';
 import { runRealSeconds } from '../../decisions/runClock';
 import type { EngageForecastCard } from '../../decisions/engageForecast';
@@ -300,7 +301,8 @@ export function battleWindowHtml(
   options: BattleWindowOptions = {},
 ): string {
   if (!m) return `<p class="bw-empty">${esc(t('battle.win.empty'))}</p>`;
-  const opts = { ...options, retreats };
+  const opts = { ...options, retreats, roundLoss: (side: Side) => m.phase === 'ground'
+    ? groundRoundLoss(m.id, m.sides.indexOf(side), side.owner, m.round) : undefined };
   const layout = schemeLayout(m, view, opts);
   const arrows = schemeArrows(m, view, opts, layout);
   const ground = m.phase === 'ground';

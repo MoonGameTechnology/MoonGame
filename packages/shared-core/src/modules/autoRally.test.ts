@@ -148,7 +148,10 @@ const rallyFleets = (s: GameState): Fleet[] =>
 
 describe('autoRally module', () => {
   it('sends a freshly built ship to orbit as a rally fleet', () => {
-    const s = built(stateWith(), 'cruiser', 2);
+    const ordered = okApply(kernel.applyAction(stateWith(), build('cruiser', 2), ctx(0)));
+    const { state: s, events } = okAdvance(kernel.advanceTo(ordered.state, ctx(HOUR)));
+    expect(events.filter(e => e.type === 'ship.launched')).toEqual([{ type: 'ship.launched',
+      payload: { owner: 'p1', planetId: 'A', unit: 'cruiser', count: 2, fleetId: rallyFleets(s)[0]!.id } }]);
     expect(s.planets.A?.garrison).toEqual([]); // it did not stay planetside
     const rally = rallyFleets(s);
     expect(rally).toHaveLength(1);

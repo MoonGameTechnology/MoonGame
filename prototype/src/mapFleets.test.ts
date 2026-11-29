@@ -500,11 +500,10 @@ describe('REFM-235 — флоты на карте', () => {
     fleets.drawFleets(700, LOD());
     const B = geo.fleetAnchor(fleet('p1-1'))!;
     const pc = at(next.position);
-    const spark = breath(f, 700, 90, 0.45, 0.55);
     const ray = frame.calls.findIndex((c) => c.name === 'moveTo' && near(c.args[0] as number, B.x) && near(c.args[1] as number, B.y));
     expect(call(frame.calls.slice(ray), 'lineTo', pc.x, pc.y)).toBeTruthy();
     const beam = frame.calls.slice(ray).find((c) => c.name === 'stroke')!;
-    expect([beam.stroke, beam.width]).toEqual([rgba('#ffb15f', 0.3 + 0.3 * spark), 1.2 + spark]);
+    expect([beam.stroke, beam.width]).toEqual([rgba('#ffb15f', 0.32), 1]);
     expect(frame.named('arc').some((c) => near(c.args[3] as number, 0) && (c.args[2] as number) < 2.5)).toBe(false);
   });
 

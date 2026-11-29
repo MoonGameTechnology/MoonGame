@@ -1,0 +1,103 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
+import { clearMapOutcomes, drawMapOutcomes, mapHullCount, receiveMapOutcomes } from './mapOutcomes';
+import { groundRoundLoss } from './groundRoundFeedback';
+import { paintMapOutcome } from './paintMapOutcome';
+
+const visible = vi.hoisted(() => ({ node: true, fleet: true, motion: false }));
+vi.mock('./mapFog', () => ({
+  known: () => visible.node,
+  fleetSeen: () => visible.fleet,
+  battleKnown: () => visible.node,
+}));
+vi.mock('./mapCamera', () => ({
+  visible: () => true,
+  world: (p: unknown) => p,
+  unworld: (p: unknown) => p,
+}));
+vi.mock('./fleetGeometry', () => ({ fleetAnchor: () => ({ x: 21, y: 34 }) }));
+vi.mock('./graphicsPrefs', () => ({ motionOn: () => visible.motion }));
+vi.mock('./paintMapOutcome', () => ({ LAUNCH_ARRIVAL: 0.68, paintMapOutcome: vi.fn() }));
+const state = {
+  fleets: { f: { id: 'f', location: 'p', owner: 'blue' } },
+  planets: { p: { id: 'p', position: { x: 10, y: 10 } } },
+  battles: {},
+  players: {},
+} as unknown as GameState;
+const ctx = {} as CanvasRenderingContext2D;
+const shot: DomainEvent = {
+  type: 'planet.bombarded',
+  payload: { planetId: 'p', fleetId: 'f', buildingsHit: ['mine'] },
+};
+
+beforeEach(() => {
+  visible.node = visible.fleet = true;
+  visible.motion = false;
+  clearMapOutcomes();
+  vi.clearAllMocks();
+});
+
+it('uses the visible firing fleet and the actual target, and checks current fog again at draw time', () => {
+  receiveMapOutcomes(state, 'blue', [shot]);
+  drawMapOutcomes(state, ctx, performance.now());
+  expect(paintMapOutcome).toHaveBeenCalledWith(
+    ctx,
+    { kind: 'bombard', glyphs: '❒' },
+    { x: 21, y: 34 },
+    { x: 10, y: 10 },
+    expect.any(Number),
+    false,
+  );
+  visible.fleet = false;
+  drawMapOutcomes(state, ctx, performance.now());
+  expect(paintMapOutcome).toHaveBeenCalledTimes(1);
+});
+
+it('never replays a hidden volley once the viewer gains sight or an expired one after resume', () => {
+  visible.node = false;
+  receiveMapOutcomes(state, 'blue', [shot]);
+  visible.node = true;
+  drawMapOutcomes(state, ctx, performance.now());
+  receiveMapOutcomes(state, 'blue', [shot]);
+  drawMapOutcomes(state, ctx, performance.now() + 2000);
+  expect(paintMapOutcome).not.toHaveBeenCalled();
+});
+
+it('records zero separately from missing intel and clears loss figures across matches', () => {
+  const event = {
+    type: 'combat.round',
+    payload: {
+      phase: 'ground',
+      battleId: 'b',
+      round: 3,
+      location: 'p',
+      sides: [
+        { owner: 'blue', impact: { lost: 0 } },
+        { owner: null, impact: { lost: 2 } },
+      ],
+    },
+  };
+  receiveMapOutcomes(state, 'blue', [event]);
+  expect(groundRoundLoss('b', 0, 'blue', 3)).toBe(0);
+  expect(groundRoundLoss('b', 1, null, 3)).toBe(2);
+  expect(groundRoundLoss('b', 1, 'blue', 3)).toBeUndefined();
+  expect(groundRoundLoss('b', 1, null, 4)).toBeUndefined();
+  clearMapOutcomes();
+  expect(groundRoundLoss('b', 1, null, 3)).toBeUndefined();
+});
+
+it('adds launched hulls to the receiving badge on arrival and shows the total immediately with reduced motion', () => {
+  visible.motion = true;
+  receiveMapOutcomes(state, 'blue', [
+    {
+      type: 'ship.launched',
+      payload: { planetId: 'p', owner: 'blue', fleetId: 'f', count: 2, unit: 'scout' },
+    },
+  ]);
+  const now = performance.now();
+  expect(mapHullCount('f', 7, now)).toBe(5);
+  expect(mapHullCount('another', 7, now)).toBe(7);
+  expect(mapHullCount('f', 7, now + 1000)).toBe(7);
+  visible.motion = false;
+  expect(mapHullCount('f', 7, now)).toBe(7);
+});

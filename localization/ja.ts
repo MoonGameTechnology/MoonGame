@@ -622,6 +622,8 @@ export const ja: Record<string, string> = {
   'battle.win.hull': '耐久',
   'battle.win.phase.ground': '地上フェーズ',
   'battle.win.phase.orbit': '軌道フェーズ',
+  'battle.win.loss-short': '損失 {n}',
+  'battle.win.round-loss': 'このラウンドの損失 · {n}',
   'battle.win.shield': 'シールド',
   'battle.win.sides': '陣営 — {n}',
   'battle.win.all-fleets': '全艦隊',

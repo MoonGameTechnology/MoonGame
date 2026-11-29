@@ -120,3 +120,14 @@
   #battlewin .twbox{width:min(600px,calc(96vw / var(--pcz,1.5)));max-height:calc(var(--vph) * .92);}
   #battlewin.has-sheet .twbox{width:min(980px,calc(96vw / var(--pcz,1.5)));}
 }
+
+.bw-ft-loss {
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #ffd4ac;
+  background: #422a22;
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+.bw-ft-loss[data-loss="0"] { color: #b9cdd2; background: #17303a; }
+#battlewinbody .bw-ft.dead:has(.bw-ft-loss) { opacity: .8; }
