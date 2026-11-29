@@ -22,7 +22,7 @@ import {
  * Why it lives on the SERVER and not in a core module (ADR `docs/explanations/05`):
  * NPC tactics are search-and-heuristics, they change often, and they must never be
  * part of the replay contract. So this stays a PURE FUNCTION over `(state, data)`
- * that RETURNS intents — the same shape `prototype/src/ai.ts` `aiOrders` has. The
+ * that RETURNS intents — the same shape `game-client/src/ai.ts` `aiOrders` has. The
  * orders then go through `submitServerAction` like any other action: same gate, same
  * reducer, same receipts. The engine never learns that an AI exists.
  *

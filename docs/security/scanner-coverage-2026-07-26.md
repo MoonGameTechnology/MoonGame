@@ -47,7 +47,7 @@
 **Дополнительно:**
 - `ci.yml`: OSV-Scanner по lockfile'ам (дублирует osv-джобу — defense-in-depth).
 - `android.yml`: `cosign sign-blob` (keyless OIDC) — подпись APK.
-- `bearer.yml`: конфиг для Bearer SAST (исключает `prototype/`), но **нет джобы**
+- `bearer.yml`: конфиг для Bearer SAST (исключает `game-client/`), но **нет джобы**
   в `security.yml` — мёртвый конфиг (см. G-7). _Файл удалён 2026-08-04 — поправка
   в G-7._
 
@@ -234,7 +234,7 @@ template-injection). `permissions: {}` по умолчанию, каждая д�
 > Против «добавить джобу» три довода, каждый проверен, а не предположен:
 > 1. **Находок нет.** Аудит `audit-2026-06-27.md` (§ про `innerHTML`) зафиксировал
 >    единственный класс находок Bearer на этой кодовой базе — CWE-79 на `innerHTML`
->    в `prototype/`, уже экранированных через `escapeHtml`. Ровно этот путь конфиг
+>    в `game-client/`, уже экранированных через `escapeHtml`. Ровно этот путь конфиг
 >    и исключал. На боевой поверхности (`shared-core`, `server`, `action-layer`,
 >    `client`) Bearer не находил ничего.
 > 2. **SAST-движка уже два** — Semgrep (паттерны, блокирующий) и CodeQL (поток

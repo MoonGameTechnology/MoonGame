@@ -1,14 +1,14 @@
-name: Android APK (prototype)
+name: Android APK (Averion)
 
-# Builds release APKs of the prototype by wrapping the self-contained
-# prototype HTML in a Capacitor WebView (branded icon/splash, rotates freely).
-# TWO APKs from one matrix (см. prototype/build.mjs — профили клиента):
+# Builds release APKs of the game client by wrapping the self-contained
+# game client HTML in a Capacitor WebView (branded icon/splash, rotates freely).
+# TWO APKs from one matrix (см. game-client/build.mjs — профили клиента):
 #   • dev    — the full dev client (test mode, single-player, time controls);
 #     rolling "alpha" release, appId com.voiddominion.prototype (как раньше).
 #   • player — the player client (no dev affordances; match browser is the main
 #     path); rolling "player" release, appId com.voiddominion.player — свой
 #     applicationId, so a host can install BOTH side by side.
-# Each APK's in-app updater checks ITS OWN release lane (prototype/src/updater.ts
+# Each APK's in-app updater checks ITS OWN release lane (game-client/src/updater.ts
 # resolves tag/asset from the baked __PLAYER_BUILD__ define).
 # Runs on GitHub's ubuntu runner, which has the Android SDK preinstalled. On main it
 # also publishes each APK to its rolling prerelease for a stable download link.
@@ -33,7 +33,7 @@ on:
     # Only the protected main publication job receives the release key.
     branches: [main, claude/project-thread-asxd8m]
     paths:
-      - 'prototype/**'
+      - 'game-client/**'
       - 'mobile/**'
       - 'localization/**'
       - 'decisions/**'
@@ -103,7 +103,7 @@ jobs:
 
       # Build identity baked into BOTH the APK and the release: versionCode = commit count
       # (monotonic, so every rolling build is a strictly newer update), versionName/sha for
-      # display. The in-app updater (prototype/src/updater.ts) compares these integers.
+      # display. The in-app updater (game-client/src/updater.ts) compares these integers.
       - name: Compute build version
         run: |
           VC=$(git rev-list --count HEAD)
@@ -130,18 +130,18 @@ jobs:
           # fails with "invalid source release: 21".
           java-version: '21'
 
-      - name: Build the prototype (self-contained HTML, both profiles)
+      - name: Build the game client (self-contained HTML, both profiles)
         run: |
           pnpm install --frozen-lockfile
-          pnpm run prototype
+          pnpm run build:game
 
       - name: Stage web assets + install Capacitor
         working-directory: mobile
         run: |
           mkdir -p www
-          cp "../prototype/dist/${HTML}" www/index.html
+          cp "../game-client/dist/${HTML}" www/index.html
           # The solo sim worker the page starts from a file next to it (build.mjs).
-          cp ../prototype/dist/sim-worker-*.js www/
+          cp ../game-client/dist/sim-worker-*.js www/
           # Bake window.__BUILD__ into the packaged HTML so the APK knows its own version.
           node inject-build.mjs www/index.html "$VOID_VC" "$VOID_SHA" "$VOID_SERVER"
           # The player APK gets its own applicationId so it installs SIDE BY SIDE with
@@ -244,7 +244,7 @@ jobs:
 
       # Build identity baked into BOTH the APK and the release: versionCode = commit count
       # (monotonic, so every rolling build is a strictly newer update), versionName/sha for
-      # display. The in-app updater (prototype/src/updater.ts) compares these integers.
+      # display. The in-app updater (game-client/src/updater.ts) compares these integers.
       - name: Compute build version
         run: |
           VC=$(git rev-list --count HEAD)
@@ -271,17 +271,17 @@ jobs:
       # Квота Actions artifact storage исчерпана (2026-11-28): publish НЕ получает APK
       # через артефакты, а собирает unsigned release сам — как и до появления артефактной
       # передачи. Подпись по-прежнему только здесь, ключом из android-release.
-      - name: Build the prototype (self-contained HTML, both profiles)
+      - name: Build the game client (self-contained HTML, both profiles)
         run: |
           pnpm install --frozen-lockfile
-          pnpm run prototype
+          pnpm run build:game
 
       - name: Stage web assets + install Capacitor
         working-directory: mobile
         run: |
           mkdir -p www
-          cp "../prototype/dist/${HTML}" www/index.html
-          cp ../prototype/dist/sim-worker-*.js www/
+          cp "../game-client/dist/${HTML}" www/index.html
+          cp ../game-client/dist/sim-worker-*.js www/
           node inject-build.mjs www/index.html "$VOID_VC" "$VOID_SHA" "$VOID_SERVER"
           node -e "
             const fs = require('node:fs');
@@ -426,7 +426,7 @@ jobs:
               echo "Rolling alpha — the latest dev-client APK built from main (${VOID_SHA})."
             fi
             echo
-            # Machine-readable marker the in-app updater parses (prototype/src/updater.ts):
+            # Machine-readable marker the in-app updater parses (game-client/src/updater.ts):
             # it compares this versionCode against the installed build's baked one.
             echo "<!-- void:versionCode=${VOID_VC} void:sha=${VOID_SHA} -->"
             echo "Build: ${VOID_VN} · versionCode ${VOID_VC}."
@@ -443,7 +443,7 @@ jobs:
             echo "New APKs check https://playaverion.com/downloads/android/$RELEASE_TAG/latest.json; legacy APKs use this release for the migration update."
             echo
             echo "Release-signed sideload build (not from a store). For multiplayer, point the"
-            echo "connect screen at a host running pnpm dev:proto-server (see docs/multiplayer.md)."
+            echo "connect screen at a host running pnpm dev:game-server (see docs/multiplayer.md)."
             if [ -f "$ASSET.sig" ] && [ -f "$ASSET.cert" ]; then
               echo
               echo "Build provenance (SEC-7): verify these exact bytes came from this repo's CI —"

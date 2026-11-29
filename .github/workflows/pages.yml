@@ -1,6 +1,6 @@
 name: Play in browser (GitHub Pages)
 
-# Builds the self-contained prototype HTML and publishes it to GitHub Pages, so the
+# Builds the self-contained game client HTML and publishes it to GitHub Pages, so the
 # game can be tried in a browser with no install at https://moongametechnology.github.io/MoonGame/.
 # (Адрес проектных Pages — это ИМЯ РЕПОЗИТОРИЯ: `…github.io/<repo>/`. Раньше здесь и в
 # доках стояло `/Nygame/` — такого репозитория нет, ссылка вела бы в 404 даже после
@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build prototype + deploy to Pages
+    name: Build game client + deploy to Pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -55,17 +55,17 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: Build the self-contained prototype
+      - name: Build the self-contained game client
         run: |
           pnpm install --frozen-lockfile
-          pnpm run prototype
+          pnpm run build:game
 
-      - name: Stage the site (prototype HTML as index.html)
+      - name: Stage the site (game client HTML as index.html)
         run: |
           mkdir -p _site
-          cp prototype/dist/void-dominion.html _site/index.html
+          cp game-client/dist/void-dominion.html _site/index.html
           # The solo sim worker the page starts from a file next to it (build.mjs).
-          cp prototype/dist/sim-worker-*.js _site/
+          cp game-client/dist/sim-worker-*.js _site/
 
       # Pages must EXIST before this job can publish, and `configure-pages` below cannot
       # always create it: `enablement: true` needs rights the workflow token does not

@@ -26,7 +26,7 @@ export interface TileHp {
 }
 
 /** Ниже этой доли полоска красная — тот же порог, с которого корабль хромает
- *  (`LIMP_PCT` в `prototype/src/fleetSummary.ts`). */
+ *  (`LIMP_PCT` в `game-client/src/fleetSummary.ts`). */
 export const TILE_HP_LOW_PCT = 30;
 
 /** Плитка по пулу корпуса стека (`stackPools(...).hull`): остаток зажат в `0..max`. */

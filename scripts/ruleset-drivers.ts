@@ -1,11 +1,11 @@
 /** Automation with gameplay consequences belongs to the same source revision. */
 import type { GameState } from '../packages/shared-core/src/index';
 import { SWARM_MEMORY_WINDOW } from '../packages/shared-core/src/index';
-import { data } from '../prototype/src/gameData';
-import { aiOrders } from '../prototype/src/ai';
-import { botBehaviorOrders } from '../prototype/src/botBehavior';
-import { aiOrderSlices } from '../prototype/src/aiOrderSlices';
-import { serverAutoRetreatActions, serverAutoAssaultActions, serverChainActions } from '../prototype/src/serverDrivers';
+import { data } from '../game-client/src/gameData';
+import { aiOrders } from '../game-client/src/ai';
+import { botBehaviorOrders } from '../game-client/src/botBehavior';
+import { aiOrderSlices } from '../game-client/src/aiOrderSlices';
+import { serverAutoRetreatActions, serverAutoAssaultActions, serverChainActions } from '../game-client/src/serverDrivers';
 import { chainStamp } from '../decisions/actions';
 import { pveOrders } from '../packages/server/src/pveOrchestrator';
 import { standingOrderTickActions } from '../packages/server/src/standingOrderDriver';

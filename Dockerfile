@@ -1,6 +1,6 @@
-# Deploys the Void Dominion playable multiplayer server, which hosts the world's
+# Deploys the Averion multiplayer server, which hosts the world's
 # authoritative state AND serves the game HTML (the player
-# client at `/`, the dev client at `/dev` — see prototype/build.mjs). One
+# client at `/`, the dev client at `/dev` — see game-client/build.mjs). One
 # deploy gives a permanent URL: both players just open it (the connect overlay
 # auto-fills the same-origin wss://). Production requires PostgreSQL, hardened
 # runtime grants, authentication and the host recovery preflight; incomplete
@@ -9,7 +9,7 @@
 #   bash deploy/launch.sh --build   # after provisioning deploy/server.env
 #   See deploy/README.md for the supported production deployment.
 #
-# Multi-stage: a full node:26-slim builder installs deps and bakes the prototype HTML,
+# Multi-stage: a full node:26-slim builder installs deps and bakes the game client HTML,
 # then a distroless runtime carries only the installed /app and runs `node` as non-root.
 # Distroless drops the entire Debian userland (perl, pam, bsdutils, gpg, apt, …) that the
 # Node-only server never touches — that base-OS layer was the source of nearly all the
@@ -64,7 +64,7 @@ RUN node deploy/runtime/prepare-zstd.mjs /runtime-zstd
 # DSA-6572-1 removes compromised roots. Rebuild the bundle from Debian's signed,
 # version-pinned archive; do not inherit the builder's extra/local trust anchors.
 RUN node deploy/runtime/prepare-ca.mjs /runtime-ca
-RUN pnpm run prototype # bake dist/void-dominion{,-player}.html (player at /, dev at /dev)
+RUN pnpm run build:game # bake dist/void-dominion{,-player}.html (player at /, dev at /dev)
 
 # Bake the server bundle HERE instead of at container startup. Two reasons, and the
 # second one is the important one:
@@ -79,7 +79,7 @@ RUN pnpm run prototype # bake dist/void-dominion{,-player}.html (player at /, de
 # `node_modules/.pnpm/@typescript+typescript-linux-x64/.../tsc` (blocked PR #489). The
 # vulnerability was in a compiler that has no business being in production at all.
 ARG GIT_SHA
-RUN GIT_SHA=${GIT_SHA} node prototype/bundle-netserver.mjs
+RUN GIT_SHA=${GIT_SHA} node game-client/bundle-netserver.mjs
 
 # Drop devDependencies from the tree that gets copied into the runtime stage: re-resolve
 # node_modules with --prod, which removes the root's toolchain (esbuild, typescript,
@@ -168,7 +168,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD ["/nodejs/bin/node", "deploy/healthcheck.mjs"]
 # Apply this to every default container command, including one-off migration jobs.
 ENTRYPOINT ["/nodejs/bin/node", "--use-openssl-ca"]
-# Runs the PRE-BUILT bundle, not prototype/netserver.mjs: that one bundles on startup and
+# Runs the PRE-BUILT bundle, not game-client/netserver.mjs: that one bundles on startup and
 # therefore needs esbuild, which no longer ships in this image. The bundle reads $PORT the
 # same way (platforms like Render/Fly inject their own).
 CMD ["packages/server/dist/proto-server.mjs"]

@@ -23,7 +23,7 @@ const NON_DETERMINISTIC_MATH = [
 export default tseslint.config(
   {
     // The multiplayer test client and the mobile (Capacitor) wrapper are throwaway
-    // demo / build glue; not part of the core or its gate. `prototype/` is NOT in
+    // demo / build glue; not part of the core or its gate. `game-client/` is NOT in
     // this list any more (REFM-0.1): it is the players' playable client, so it gets
     // the same lint as the packages — the zone's Node scripts just need their
     // globals (see the block at the bottom).
@@ -139,14 +139,14 @@ export default tseslint.config(
     // выглядит как «я подумал об этом», а на деле просто прячет промис от линтера.
     //
     // Граница по ПРОЦЕССУ здесь была временной и снята в RESIL-1: браузерный
-    // `prototype/src/**` под правилом тоже. Цена там другая — вкладку отклонение не
+    // `game-client/src/**` под правилом тоже. Цена там другая — вкладку отклонение не
     // роняет, — но она есть: тихо проглоченный сбой («нажал, и ничего») разбирается по
     // пустой консоли. Исход называет `detach()`: серверный — `packages/server/src/detach.ts`
-    // (строка в stderr), браузерный — `prototype/src/detach.ts` (строка в консоли вкладки).
+    // (строка в stderr), браузерный — `game-client/src/detach.ts` (строка в консоли вкладки).
     // Правило типозависимое (`projectService`), поэтому линт этих файлов заметно дороже —
     // причина не расширять список дальше без нужды.
-    files: ['packages/server/src/**/*.ts', 'prototype/netserver.ts', 'prototype/src/**/*.ts'],
-    ignores: ['packages/server/src/**/*.test.ts', 'prototype/src/**/*.test.ts'],
+    files: ['packages/server/src/**/*.ts', 'game-client/netserver.ts', 'game-client/src/**/*.ts'],
+    ignores: ['packages/server/src/**/*.test.ts', 'game-client/src/**/*.test.ts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -157,7 +157,7 @@ export default tseslint.config(
   {
     // CI / repo-automation scripts run on Node — give them the Node globals they use
     // (the determinism rules above never apply here; this is build glue, not the core).
-    // `prototype/*.mjs` joins them (REFM-0.1): the zone's build/host/harness scripts
+    // `game-client/*.mjs` joins them (REFM-0.1): the zone's build/host/harness scripts
     // (build, netserver, host, doctor, perf, selfplay, browsertest, …) are the same
     // kind of Node glue. The zone's TypeScript is linted by the shared config above —
     // typescript-eslint turns `no-undef` off for .ts (tsc owns that check), so the
@@ -165,7 +165,7 @@ export default tseslint.config(
     files: [
       '.github/**/*.{mjs,js}',
       'scripts/**/*.{mjs,js}',
-      'prototype/**/*.{mjs,js}',
+      'game-client/**/*.{mjs,js}',
       // `deploy/*.mjs` — тесты скриптов эксплуатации (OPS-1), та же Node-глюкода.
       'deploy/**/*.{mjs,js}',
       // `desktop/*.mjs` — Electron main process and its staging script (Node glue).

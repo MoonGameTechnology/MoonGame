@@ -139,13 +139,13 @@ checkout и его полный commit. Установите зависимос�
 
 ```ts
 import { createKernel, GAME_MODULES, FORTRESS_DEPLOY_COST, hashGameDataBundle, resolveMatchConfig, type GameState, type MatchConfig } from '/path/to/launch-source/packages/shared-core/src/index';
-import { data } from '/path/to/launch-source/prototype/src/gameData';
-import { victoryFor } from '/path/to/launch-source/prototype/src/mapCatalog';
+import { data } from '/path/to/launch-source/game-client/src/gameData';
+import { victoryFor } from '/path/to/launch-source/game-client/src/mapCatalog';
 import { captureKernel } from '/path/to/current-builder/packages/server/src/rulesets/captureKernel';
-import { aiOrders } from '/path/to/launch-source/prototype/src/ai';
-import { botBehaviorOrders } from '/path/to/launch-source/prototype/src/botBehavior';
-import { aiOrderSlices } from '/path/to/launch-source/prototype/src/aiOrderSlices';
-import { serverAutoRetreatActions, serverAutoAssaultActions, serverChainActions } from '/path/to/launch-source/prototype/src/serverDrivers';
+import { aiOrders } from '/path/to/launch-source/game-client/src/ai';
+import { botBehaviorOrders } from '/path/to/launch-source/game-client/src/botBehavior';
+import { aiOrderSlices } from '/path/to/launch-source/game-client/src/aiOrderSlices';
+import { serverAutoRetreatActions, serverAutoAssaultActions, serverChainActions } from '/path/to/launch-source/game-client/src/serverDrivers';
 import { chainStamp } from '/path/to/launch-source/decisions/actions';
 import { pveOrders } from '/path/to/launch-source/packages/server/src/pveOrchestrator';
 import { SWARM_MEMORY_WINDOW } from '/path/to/launch-source/packages/shared-core/src/index';
@@ -174,7 +174,7 @@ export const drivers={
 };
 
 import {coalitionWallNow,effectiveVictoryRules,flashBattles,getStance,identifiedNodes,inVisionBloc,visibleView} from '/path/to/launch-source/packages/shared-core/src/index';
-import {approvalView} from '/path/to/launch-source/prototype/src/botFavour';
+import {approvalView} from '/path/to/launch-source/game-client/src/botFavour';
 export const projection={hostFog:approvalView,coalitionWallNow,effectiveVictoryRules,flashBattles,getStance,identifiedNodes,inVisionBloc,visibleView};
 ```
 

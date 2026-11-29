@@ -2,7 +2,7 @@
  * Bot favour (approval) scale — a bot's opinion of each other seat on a 0..100
  * meter, seeded neutral-friendly: pure functions over `GameState` reading its
  * `approval` extension field. The ledger is seeded by the host that runs bots
- * (`prototype/src/matchSetup.ts`); without it every reader answers the neutral
+ * (`game-client/src/matchSetup.ts`); without it every reader answers the neutral
  * default and `botDiplomacyModule` stays inert. Lived in the prototype (REFP-6)
  * until SLIM-4 moved bot diplomacy into the one module list.
  */

@@ -1,6 +1,6 @@
 // Keep the game OUT from under Android's system bars inside the APK.
 //
-// The prototype page asks for `viewport-fit=cover` so a phone BROWSER can paint under a
+// The game client page asks for `viewport-fit=cover` so a phone BROWSER can paint under a
 // notch, and its phone layout steps controls inside `env(safe-area-inset-*)`. Inside the
 // APK that same tag has a much bigger effect: Capacitor 8's SystemBars plugin sees it and,
 // on WebView 140+, stretches the WebView edge to edge, under the status bar and under the
@@ -18,7 +18,7 @@
 // Pure string functions, applied by patch-android.mjs to the generated android/ project
 // after `cap sync`; tested in system-bars.test.mjs.
 
-/** Near the page's darkest background stop (#01040a, prototype/build.mjs `body`). A
+/** Near the page's darkest background stop (#01040a, game-client/build.mjs `body`). A
  *  framework colour reference, because windowBackground takes a reference, not a literal. */
 export const BAR_BACKGROUND = '@android:color/black';
 

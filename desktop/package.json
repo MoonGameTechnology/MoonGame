@@ -2,7 +2,7 @@
   "name": "void-dominion-desktop",
   "private": true,
   "version": "0.0.0",
-  "description": "Electron wrapper that runs the Sector Zero platform build (prototype/dist/yandex) as a PC app. Standalone — not part of the pnpm workspace.",
+  "description": "Electron wrapper that runs the Sector Zero platform build (game-client/dist/yandex) as a PC app. Standalone — not part of the pnpm workspace.",
   "main": "main.mjs",
   "scripts": {
     "www": "node sync-www.mjs",

@@ -4,8 +4,8 @@
  * Sector Zero has no page here: it is put aside from production (owner, 2026-11-25) and
  * lives only in the test build (`index.html` = `dev.html`).
  *
- * Run after `pnpm run prototype`: it picks ONLY the pages meant for players out of
- * `prototype/dist/`. The rest of that folder must not go public — the admin client
+ * Run after `pnpm run build:game`: it picks ONLY the pages meant for players out of
+ * `game-client/dist/`. The rest of that folder must not go public — the admin client
  * (`void-dominion-admin.html`), the platform archive (`yandex/`, it expects the Yandex SDK
  * at `/sdk.js`) and the screenshots the browser harnesses leave behind.
  *
@@ -26,8 +26,8 @@ import {
 import { headersFile } from './siteHeaders.mjs';
 import { bakeServer, parseServer } from './siteServer.mjs';
 
-const served = 'prototype/dist/served';
-const site = 'prototype/dist/site';
+const served = 'game-client/dist/served';
+const site = 'game-client/dist/site';
 
 /** Cloudflare refuses the whole upload if any one asset is larger than this. */
 const MAX_FILE_BYTES = 25 * 1024 * 1024;

@@ -9,7 +9,7 @@ import { loadShippedData, DEV_MODULES } from './scenario';
  * prototype's tuned numbers (resource-economy.md §4's "3–8h payback" rule of
  * thumb, and the Phase-0 finding that canonical credits had NO income loop at
  * all before FND-1/FND-2). Deliberately narrow: this is a floor, not a full
- * balance suite — `prototype/econplaytest.mjs` (ECON-6) owns curve-tuning.
+ * balance suite — `game-client/econplaytest.mjs` (ECON-6) owns curve-tuning.
  */
 
 const HOUR = 3_600_000;

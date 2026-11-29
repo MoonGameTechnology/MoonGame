@@ -4,7 +4,7 @@
  * so ships ordered in one queue pool into a single fleet. Ground troops (and
  * immobile emplacements) stay planetside as before.
  *
- * Was the last mechanic the playable prototype held alone (`prototype/src/
+ * Was the last mechanic the playable prototype held alone (`game-client/src/
  * autoRally.ts`, CONV-8 left it there because the block only merged mechanics
  * implemented TWICE). This is the port to the canon (CONV-10): without it a
  * player moving from the prototype host to `packages/server` would silently lose

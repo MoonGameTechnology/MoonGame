@@ -27,7 +27,7 @@ PTM-2.1. Центральный raw ingest ждёт lifecycle PTM-3.1; нова�
 
 ## 0. Текущее состояние (сверено с кодом 2026-10-14)
 
-**Что уже есть и работает на проде.** Контейнер запускает `prototype/netserver.ts`
+**Что уже есть и работает на проде.** Контейнер запускает `game-client/netserver.ts`
 (`Dockerfile`: `CMD ["packages/server/dist/proto-server.mjs"]`). Его поток наблюдений
 `RoomObservation` (`packages/server/src/matchRoomTypes.ts`) пишется в JSONL
 (до PTM-0.1 — `playtest-logs/proto-<время старта>.jsonl`; `netserver.ts`, функция `observe`) и лежит на
@@ -37,11 +37,11 @@ FPS/RTT/память (`client_perf`, протокол `perf`), экономич�
 (`economy`), аномально медленные рассылки и обработка. `MetricsAggregator`
 (`packages/server/src/metrics.ts`) держит агрегаты; оператор видит их по
 `/metrics/summary` (только loopback или `Bearer $METRICS_TOKEN`). Отчёт по журналу —
-`pnpm run metrics` (`prototype/report.mjs`). Отдельно идёт выборочный security-поток
+`pnpm run metrics` (`game-client/report.mjs`). Отдельно идёт выборочный security-поток
 (`packages/server/src/securityAudit.ts`, SE-8.1): он для атак, не для продуктовых метрик.
 
 **Клиент уже генерирует события поведения**, словарь один на все площадки
-(`PLATFORM_EVENTS` в `prototype/src/platform/types.ts`): `session_started`,
+(`PLATFORM_EVENTS` в `game-client/src/platform/types.ts`): `session_started`,
 `onboarding_step`, `pve_started`, `pve_completed`, `pve_failed`, `rewarded_ad_offered`,
 `rewarded_ad_completed`, `meta_unlock` эмитятся; `iap_*` ждут покупок.
 
@@ -157,7 +157,7 @@ FPS/RTT/память (`client_perf`, протокол `perf`), экономич�
 > `playtest-logs/match-YYYY-MM-DD.jsonl`, запись через ограниченную очередь с асинхронным
 > сбросом, потери считаются. `netserver.ts` пишет через него, сводку — раз в 10 минут и на
 > остановке (со счётчиками журнала), `/metrics/recent` читает файл текущего дня.
-> `pnpm run metrics -- --day D --match id` (`prototype/reportSelect.mjs`): без `--match`
+> `pnpm run metrics -- --day D --match id` (`game-client/reportSelect.mjs`): без `--match`
 > печатает список партий файла. Тесты: `dailyJsonl.test.ts`, `reportSelect.test.mjs`.
 
 **Цель:** журнал на проде можно разобрать по одной партии и за один день, и падение процесса
@@ -209,7 +209,7 @@ FPS/RTT/память (`client_perf`, протокол `perf`), экономич�
 лимиты 30 запросов в минуту на адрес, 15 на установку и 3000 на весь сервер (429); при
 `ALLOWED_ORIGINS` чужой сайт получает 403. Псевдоним ставится только по действующей сессии;
 сбой её проверки оставляет события анонимными, а не теряет их. Клиент —
-`prototype/src/platform/telemetrySink.ts` (пакет раз в 5 секунд, один повтор, очередь до 200,
+`game-client/src/platform/telemetrySink.ts` (пакет раз в 5 секунд, один повтор, очередь до 200,
 на `pagehide` — маяк без токена, вместе с пакетом в полёте) и адрес приёмника
 `decisions/telemetryEndpoint.ts` (по правилу поля «сервер»; текущее значение поля важнее
 запомненного адреса). Адрес и сессия снимаются одной парой на пакет, пакет режется по числу
@@ -259,7 +259,7 @@ FPS/RTT/память (`client_perf`, протокол `perf`), экономич�
 **Сделано (2026-10-14).** Правила — `decisions/clientErrorReport.ts`: тип из короткого
 списка (иначе `Error`, не-ошибка — `NonError`), место `app:строка:колонка` для своей страницы и
 `ext:…` для чужого кода, без адреса; склейка по `kind|name|where`, не больше 5 разных за
-загрузку. Проводка — `prototype/src/platform/errorReporter.ts`, ставится в `bootstrap.ts` до
+загрузку. Проводка — `game-client/src/platform/errorReporter.ts`, ставится в `bootstrap.ts` до
 загрузки игры: отчёт ждёт 5 секунд и уходит со счётчиком `n`, на `pagehide` дописывается до
 маяка. Поле `build` уже есть в конверте пакета (PTM-1.1). Проверено в браузере: десять
 одинаковых `throw` дали одно событие с `n: 10` и без текста сообщения.
@@ -282,8 +282,8 @@ FPS/RTT/память (`client_perf`, протокол `perf`), экономич�
 («План измерения»): когорта по дню первого запуска в UTC, считаются только завершённые окна.
 **Готово, когда:** на синтетическом журнале с известными ответами отчёт совпадает с ними
 (тест), на реальном журнале теста — читается за минуту.
-**Сделано (2026-10-14).** Расчёты — чистые функции `prototype/analytics.mjs` (тест на
-синтетическом журнале с известными ответами), печать — `prototype/analyticsReport.mjs`;
+**Сделано (2026-10-14).** Расчёты — чистые функции `game-client/analytics.mjs` (тест на
+синтетическом журнале с известными ответами), печать — `game-client/analyticsReport.mjs`;
 флаги `--from`/`--to` (дни UTC), `--dir`, `--gone` (дней тишины до «ушёл», по умолчанию 7) и
 `--person <id>` — лента одного тестера. Человек — его `actor`, а до входа — установка;
 анонимные шаги загрузки страницы, на которой потом вошли, считаются вошедшему, а загрузка без
@@ -437,5 +437,5 @@ bfcache, а завершённая попытка не открывается п
 Ошибки транспорта и закрытие приложения могут терять события, клиентские наблюдения
 не являются доказательством выполнения курса и не начисляют награды.
 
-Проверки: `prototype/src/onboardingTelemetry.test.ts`, `prototype/tutorialAnalytics.test.mjs`,
+Проверки: `game-client/src/onboardingTelemetry.test.ts`, `game-client/tutorialAnalytics.test.mjs`,
 существующие `smoke:onboarding` и `smoke:training` проверяют эмиссию в настоящем браузере.

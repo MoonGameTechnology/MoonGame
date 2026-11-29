@@ -43,15 +43,15 @@ Grafana не заменяет служебные дела, модерацию и
 
 | Источник | Что действительно есть | Ограничение для нового пульта |
 | --- | --- | --- |
-| `Dockerfile`, `CODE-MAP.md` | Production запускает `proto-server.mjs`, собранный из `prototype/netserver.ts` | Проверять этот entrypoint; `packages/server/src/main.ts` — другой хост |
+| `Dockerfile`, `CODE-MAP.md` | Production запускает `proto-server.mjs`, собранный из `game-client/netserver.ts` | Проверять этот entrypoint; `packages/server/src/main.ts` — другой хост |
 | `packages/server/src/wsServer.ts` | `/health` с версией, `/ready` с readiness; операторский `/metrics` возвращает JSON `{matches,connections}` | Это не Prometheus endpoint; readiness отдельно от liveness |
-| `prototype/netserver.ts` | `/metrics/summary`, `/metrics/health`, `/metrics/recent` | Агрегатор общий для процесса; per-match live API пока отсутствует |
+| `game-client/netserver.ts` | `/metrics/summary`, `/metrics/health`, `/metrics/recent` | Агрегатор общий для процесса; per-match live API пока отсутствует |
 | `packages/server/src/metrics.ts` | Действия/отказы, desync/dead letter/overflow, count/total/max/avg таймингов и размеров, FPS/RTT | Нет histogram buckets; p95 из avg/max восстановить нельзя; counters сбрасываются при рестарте |
 | `packages/server/src/dailyJsonl.ts` | Bounded очередь/дневной объём, суточные JSONL, written/dropped/failed и очистка своего префикса | Не filesystem quota; очистка при flush, общий lifecycle/все derived copies ещё требуют приёмки |
 | `packages/server/src/securityAudit.ts`, `deploy/security/` | Security v2, постоянный том, requestId/HMAC, host detector/CLI, heartbeat/loss, erasure | Локальная история изменяема Game/root; нет transactional outbox/off-host SIEM. [Runbook](../deploy/security/README.md) |
-| `prototype/netserver.ts` | Summary каждые 10 минут, `run` отделяет рестарты; частые timing/broadcast пишутся выборочно | Нельзя трактовать выборочный JSONL как полную гистограмму задержек |
+| `game-client/netserver.ts` | Summary каждые 10 минут, `run` отделяет рестарты; частые timing/broadcast пишутся выборочно | Нельзя трактовать выборочный JSONL как полную гистограмму задержек |
 | `packages/server/src/telemetryApi.ts`, `packages/protocol/src/telemetry.ts` | `POST /telemetry`: словарь, лимиты, серверный actor, счётчики приёмника | Клиентские данные недоверенные; install не равен человеку; окно activeInstalls — 5 минут |
-| `prototype/analytics.mjs`, `prototype/analyticsReport.mjs`, `prototype/report.mjs` | Разбор воронки, связи, когорт и игровых журналов, дедуп клиентских событий | Сейчас CLI, а не постоянно работающая БД аналитики или веб-сервис |
+| `game-client/analytics.mjs`, `game-client/analyticsReport.mjs`, `game-client/report.mjs` | Разбор воронки, связи, когорт и игровых журналов, дедуп клиентских событий | Сейчас CLI, а не постоянно работающая БД аналитики или веб-сервис |
 | `packages/server/src/operatorAccess.ts`, `deploy/Caddyfile` | Метрики только direct loopback без forwarding или bearer; публичный Caddy блокирует `/metrics` и `/metrics/*` | Контейнерный exporter использует серверный секрет; браузеру его не передавать |
 | `deploy/docker-compose.yml`, TLS/observability overlays | Тома БД/журналов, Caddy; opt-in закрытый Grafana/Prometheus/Loki/Alloy bootstrap и provisioning (OBS-0.2) | VPS rollout, Game/host/DB wiring, dashboards и удалённый сборщик ещё не приняты |
 
@@ -196,7 +196,7 @@ install, session, matchId, playerId, IP, URL с query, eventId или текст
 ### Поведение и состояния партий
 
 В первом выпуске фоновый report worker переиспользует семантику
-`prototype/analytics.mjs`: дедуп по install/eventId, actor присваивает сервер,
+`game-client/analytics.mjs`: дедуп по install/eventId, actor присваивает сервер,
 общий браузер не склеивает разных людей. Выводит только агрегаты последних 24 ч
 и доступных закрытых UTC-окон. Профиль с 7 днями raw даёт D1; D7/D30 показываются
 unavailable, пока не согласованы хранение минимум 8/31 полного UTC-дня плюс

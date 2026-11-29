@@ -7,7 +7,7 @@
  * `clockDriver.ts`'s own doc comment flags this exact gap ("the prototype host reads
  * [onTick's `progressed`] to skip its AI/standing-order drivers on a stalled tick").
  *
- * Port of the prototype's `serverAutoAssaultActions` (`prototype/src/serverDrivers.ts`,
+ * Port of the prototype's `serverAutoAssaultActions` (`game-client/src/serverDrivers.ts`,
  * REFP-24), adapted to canon's action set.
  *
  * **Дежурного вылета (CC-4) здесь больше нет** (SHU-6.6, резолюция владельца

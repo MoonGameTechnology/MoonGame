@@ -8,7 +8,7 @@
 // It does three things:
 //   1. MainActivity.java — replace with a version that exposes
 //      window.VoidNative.installVerified(url, sha256). The web layer calls it only with a
-//      manifest whose Ed25519 signature it has verified (prototype/src/updater.ts). The
+//      manifest whose Ed25519 signature it has verified (game-client/src/updater.ts). The
 //      native side downloads the APK itself into the app's private cache, compares the
 //      SHA-256 of the bytes it got with the signed one, checks the package name and only
 //      then opens the system installer. The digest check is what makes a compromised

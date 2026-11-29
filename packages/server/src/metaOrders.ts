@@ -17,7 +17,7 @@ import { moveSource, PostgresMarketBase } from './marketTx';
  * 4. Свой лот заказ не покупает; торговый лот (со ставками) — тоже: у него свой исход.
  * Комиссия та же, что у обычной продажи (`META_MARKET_FEE`), и так же сгорает.
  *
- * Тип — ключ `kind:form:defId` (как плитка «Купить» в `prototype/src/marketParts.ts`):
+ * Тип — ключ `kind:form:defId` (как плитка «Купить» в `game-client/src/marketParts.ts`):
  * заказ на «Ионный двигатель» берёт любую продаваемую копию этого модуля.
  */
 

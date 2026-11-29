@@ -473,7 +473,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
     // Тот же класс дефекта, что CONV-15 поймал у `buildTimeHours`: `cost` и
     // `researchTimeHours` необязательны, схема подставляет `{}` и `0`, и технология без
     // них исследуется даром в тот же миг. У шести `meta_*` это НАМЕРЕННО — прототип
-    // выдаёт их уже завершёнными за узлы прокачки командира (`prototype/src/meta.ts`) и
+    // выдаёт их уже завершёнными за узлы прокачки командира (`game-client/src/meta.ts`) и
     // прячет из окна исследований по префиксу. Любая другая бесплатная технология —
     // забытые числа, а не задумка, и увидит её сначала игрок, а не ревьюер.
     const data = parseGameData(loadShippedBundle());
@@ -777,7 +777,7 @@ describe('hero archetypes + abilities (HERO-1, docs/heroes.md)', () => {
   });
 
   it('the two live abilities map to the engine built-in effect types', () => {
-    // The prototype marks exactly corridor/annihilate as live (prototype/src/heroes.ts);
+    // The prototype marks exactly corridor/annihilate as live (game-client/src/heroes.ts);
     // the core wires exactly temp_lane/annihilate. Guard the pairing so catalog↔engine
     // drift (a "live" ability with an unwired type ⇒ E_NO_EFFECT at cast) is caught here.
     const data = parseGameData(loadShippedBundle());

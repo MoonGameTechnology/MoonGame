@@ -79,8 +79,8 @@
 ## Интеграция в основную игру
 
 HTML остаётся автономным дизайн-макетом с демонстрационными RU/EN и прогрессом.
-Основной клиент использует эти же неизменённые WebP через `prototype/src/profileArt.ts`,
-а интерфейс — `profileScreen.ts`, `profileStudio.ts` и `prototype/profile.css`.
+Основной клиент использует эти же неизменённые WebP через `game-client/src/profileArt.ts`,
+а интерфейс — `profileScreen.ts`, `profileStudio.ts` и `game-client/profile.css`.
 Весь игровой текст перенесён в ключи `localization/ru.ts` и `en.ts` общего рантайма.
 
 Рабочий профиль хранит числовой индекс `portrait` и 15 позиций `medalId | null`.

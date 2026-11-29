@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { join, sep } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { SDK_STUB, START_URL, resolveRequest } from './routes.mjs';
-import { createPlatform } from '../prototype/src/platform/host';
+import { createPlatform } from '../game-client/src/platform/host';
 
 const ROOT = join(sep, 'opt', 'game', 'www');
 

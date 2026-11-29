@@ -131,14 +131,14 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src ghcr.io/google/osv-scanner@sha256:36dea1baa2b34df3ee911d712e6a774eff04cc8b25789e0e6837d40759afaeab \
             --lockfile=pnpm-lock.yaml --lockfile=mobile/package-lock.json
 
-      # M2 perf report (metrics-roadmap): CPU frame cost of the prototype's render
+      # M2 perf report (metrics-roadmap): CPU frame cost of the game client's render
       # loop (idle/pan/zoom) against the p95 budget. Non-blocking by design — the
       # report shows up in the job log for review; flip to PERF_STRICT=1 to gate.
       - name: Perf report (non-blocking)
         run: pnpm run perf
         continue-on-error: true
 
-      # Lint and tsc cover prototype/. The real browser additionally verifies the
+      # Lint and tsc cover game-client/. The real browser additionally verifies the
       # built bundle, DOM, console and rejected promises. Both setup and test failures
       # block this required CI job; an unavailable browser is not a passing check.
       - name: Browser smoke
@@ -156,17 +156,17 @@ jobs:
       - name: Site APK update and desktop download smoke
         run: |
           pnpm run smoke:browser:install
-          pnpm run prototype
+          pnpm run build:game
           pnpm run smoke:apk-site
 
       - name: Hub navigation smoke
-        run: node prototype/hubnavigationtest.mjs
+        run: node game-client/hubnavigationtest.mjs
 
       - name: Army transfer window smoke
-        run: node prototype/troopselectiontest.mjs
+        run: node game-client/troopselectiontest.mjs
 
       - name: Corporation identity smoke
-        run: node prototype/corptest.mjs --identity-only
+        run: node game-client/corptest.mjs --identity-only
 
       # The rest of the corporation flows: the base, corporation battles, the style and
       # backdrop shop, building materials and the news window. All must pass. Continue
@@ -182,7 +182,7 @@ jobs:
         run: |
           failed=0
           for smoke in corptest avatest corpstyletest corpmaterialstest newstest; do
-            if ! node "prototype/$smoke.mjs"; then
+            if ! node "game-client/$smoke.mjs"; then
               echo "::error title=Corporation flows smoke::$smoke упал — смотри лог шага"
               failed=1
             fi
@@ -198,7 +198,7 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-      # YAG-1.1c: робот играет в СОБРАННЫЙ архив площадки (`prototype/dist/yandex/`) —
+      # YAG-1.1c: робот играет в СОБРАННЫЙ архив площадки (`game-client/dist/yandex/`) —
       # запуск, забег, «Продолжить», ролик за награду, закрытые двери по ссылке. Архив
       # собран с `__SECTOR_ZERO_ONLY__`, и его кода не повторяет ни одна другая сборка:
       # смоук выше открывает `void-dominion.html`. Поза та же — не блокирует, а сбой
@@ -206,14 +206,14 @@ jobs:
       - name: Player foreground activity smoke
         run: |
           pnpm run smoke:browser:install
-          pnpm run prototype
+          pnpm run build:game
           pnpm run smoke:player-activity
 
       # The tutorial follows live controls; unit tests cannot catch a moved catalogue
       # or a hidden phone button. Use the Chromium and bundle prepared above.
       - name: Guided onboarding smoke
         id: onboarding
-        run: node prototype/onboardingtest.mjs
+        run: node game-client/onboardingtest.mjs
 
       - name: Onboarding failure screenshots
         if: failure() && steps.onboarding.outcome == 'failure'
@@ -225,7 +225,7 @@ jobs:
 
       - name: Sector Zero guided training smoke
         id: training
-        run: node prototype/trainingtest.mjs
+        run: node game-client/trainingtest.mjs
 
       - name: Training failure screenshots
         if: failure() && steps.training.outcome == 'failure'
@@ -259,8 +259,8 @@ jobs:
             echo "::warning title=Sector Zero smoke::смоук не смог установиться (Chromium недоступен) — забег НЕ проверялся"
             exit 1
           fi
-          if [ ! -f prototype/dist/sector-zero-dev.html ] && ! pnpm run prototype; then
-            echo "::error title=Sector Zero smoke::сборка прототипа упала — смотри лог шага"
+          if [ ! -f game-client/dist/sector-zero-dev.html ] && ! pnpm run build:game; then
+            echo "::error title=Sector Zero smoke::сборка игрового клиента упала — смотри лог шага"
             exit 1
           fi
           if ! pnpm run smoke:sector-zero; then
@@ -271,7 +271,7 @@ jobs:
 
       # REFM-204: сетевая партия — вход позывным, приказ, обрыв с дозвоном, выход ‹ в хаб.
       # Страховка распила `main.ts`: сетевую проводку (сокет, дозвон, выход) не видит ни
-      # один другой робот. Собирает прототип сам и поднимает прото-сервер на свободном
+      # один другой робот. Собирает игровой клиент сам и поднимает прото-сервер на свободном
       # порту; `DATABASE_URL` этой джобы он серверу не передаёт — мир каждый раз новый.
       # Поза та же — не блокирует, сбой всплывает аннотацией.
       - name: Network match smoke (non-blocking)
@@ -297,8 +297,8 @@ jobs:
             echo "::warning title=Retreat smoke::смоук не смог установиться (Chromium недоступен) — отступление НЕ проверялось"
             exit 1
           fi
-          if [ ! -f prototype/dist/void-dominion.html ] && ! pnpm run prototype; then
-            echo "::error title=Retreat smoke::сборка прототипа упала — смотри лог шага"
+          if [ ! -f game-client/dist/void-dominion.html ] && ! pnpm run build:game; then
+            echo "::error title=Retreat smoke::сборка игрового клиента упала — смотри лог шага"
             exit 1
           fi
           if ! pnpm run smoke:retreat; then
@@ -313,8 +313,8 @@ jobs:
             echo "::warning title=Relocate smoke::смоук не смог установиться (Chromium недоступен) — перелёт шаттлов НЕ проверялся"
             exit 1
           fi
-          if [ ! -f prototype/dist/void-dominion.html ] && ! pnpm run prototype; then
-            echo "::error title=Relocate smoke::сборка прототипа упала — смотри лог шага"
+          if [ ! -f game-client/dist/void-dominion.html ] && ! pnpm run build:game; then
+            echo "::error title=Relocate smoke::сборка игрового клиента упала — смотри лог шага"
             exit 1
           fi
           if ! pnpm run smoke:relocate; then
@@ -331,8 +331,8 @@ jobs:
             echo "::warning title=Aloft smoke::смоук не смог установиться (Chromium недоступен) — эскадра в воздухе НЕ проверялась"
             exit 1
           fi
-          if [ ! -f prototype/dist/void-dominion.html ] && ! pnpm run prototype; then
-            echo "::error title=Aloft smoke::сборка прототипа упала — смотри лог шага"
+          if [ ! -f game-client/dist/void-dominion.html ] && ! pnpm run build:game; then
+            echo "::error title=Aloft smoke::сборка игрового клиента упала — смотри лог шага"
             exit 1
           fi
           if ! pnpm run smoke:aloft; then

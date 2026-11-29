@@ -112,7 +112,7 @@ P = collections.OrderedDict([
     # крепче Приюта главы IV: замер ядром с эшелонами (2026-11-02) — весь стартовый десант экспедиции
     # (3 ополченца + 4 тяжёлых пехотинца) убежище не берёт, с одним новым пехотинцем из
     # казарм берёт уверенно; союзник по приказу «Атаковать» собирает свой десант и берёт
-    # убежище сам (`data/pveFifthMission.test.ts`, `prototype/src/chapterFiveRun.test.ts`).
+    # убежище сам (`data/pveFifthMission.test.ts`, `game-client/src/chapterFiveRun.test.ts`).
     ('hideout',       (-760, -80, 'planet', 'empty_space', 'covenant',
                        [{'unit': 'militia', 'count': 4}, {'unit': 'heavy_infantry', 'count': 2}],
                        [])),

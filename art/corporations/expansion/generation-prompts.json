@@ -2,9 +2,9 @@
   "generator": "built-in image_gen",
   "date": "2026-10-29",
   "references": [
-    "prototype/art/corp/standard/headquarters-3.webp",
-    "prototype/art/corp/high-tech/headquarters-3.webp",
-    "prototype/art/corp/imperial-gothic/headquarters-3.webp"
+    "game-client/art/corp/standard/headquarters-3.webp",
+    "game-client/art/corp/high-tech/headquarters-3.webp",
+    "game-client/art/corp/imperial-gothic/headquarters-3.webp"
   ],
   "sheets": [
     {

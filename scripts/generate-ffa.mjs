@@ -33,7 +33,7 @@
  *
  * Bounded repair, no silent weakening (concept §6): terrain that cannot carry its lanes is
  * opened one step, inhabitants go only where the hop rules hold, and the script FAILS
- * when a contract cannot be met. `prototype/src/ffaMap.test.ts` checks the same contracts
+ * when a contract cannot be met. `game-client/src/ffaMap.test.ts` checks the same contracts
  * on the committed maps.
  */
 import { writeFileSync, readFileSync } from 'node:fs';
@@ -897,7 +897,7 @@ function finish(seats, cfg, g) {
   for (const [id, host] of sys ? layOutskirts(content, sys, systems, neighbours) : [])
     AREA[id] = AREA[host];
 
-  // ── contracts (prototype/src/ffaMap.test.ts holds the same on the committed file) ──
+  // ── contracts (game-client/src/ffaMap.test.ts holds the same on the committed file) ──
   const map = core.parseMatchMap(content);
   const issues = core.validateMatchMap(map, data);
   if (issues.length) throw new Error(`${cfg.id}: ${issues.slice(0, 8)}`);

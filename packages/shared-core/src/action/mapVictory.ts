@@ -2,7 +2,7 @@ import { DEFAULT_SCORE_LIMIT } from '../modules/victory';
 
 /**
  * The victory rules of each catalogued map — ONE table for every host. The local
- * simulation and the players' host read it through `prototype/src/mapCatalog.ts`, the
+ * simulation and the players' host read it through `game-client/src/mapCatalog.ts`, the
  * canonical server when it raises a match (`createMatchLoader`). The same numbers once
  * stood in two places and parted the HUD's progress bar from the real end of a match;
  * a host without the table judged a corporations battle on a team map by the core's

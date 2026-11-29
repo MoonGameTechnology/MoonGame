@@ -2,7 +2,7 @@
  * signing key. Never a release candidate. Run from a clean mobile/ checkout with
  * JDK 21, Android SDK, openssl and unzip installed. No release secrets are read. */
 import assert from 'node:assert/strict';
-import { termsEdition } from '../prototype/registrationDocuments.mjs';
+import { termsEdition } from '../game-client/registrationDocuments.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:https';

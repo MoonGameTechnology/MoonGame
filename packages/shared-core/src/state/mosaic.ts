@@ -43,7 +43,7 @@ export interface MosaicBorder {
 }
 
 /** Weight multiplier: a world's `size` → area in world units². Shared with the renderer
- *  (`prototype/src/provinceMap.ts`), because a power diagram's SHAPE depends on weights
+ *  (`game-client/src/provinceMap.ts`), because a power diagram's SHAPE depends on weights
  *  being in the same units as distance² — a second copy of this number would silently
  *  draw a different mosaic than the one the rules are derived from. */
 export const SEED_WEIGHT = 9000;

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { t, tData, lookup, hasKey, LOCALE } from './runtime';
 
 // Тест ОБЩЕГО рантайма локализации (LOC-5): раньше он существовал дважды —
-// `prototype/src/i18n.ts` и `packages/client/src/i18n.ts`, — и проверялся только со
-// стороны клиента. Сами ключи и значения держит гейт `prototype/src/i18n.test.ts`;
+// `game-client/src/i18n.ts` и `packages/client/src/i18n.ts`, — и проверялся только со
+// стороны клиента. Сами ключи и значения держит гейт `game-client/src/i18n.test.ts`;
 // здесь — только поведение поиска и подстановки.
 
 describe('рантайм локализации — t/lookup/tData', () => {

@@ -66,7 +66,7 @@ export function countdown(until: number, now: number): string {
 }
 
 /** Ключи полос — ЛИТЕРАЛАМИ, а не `t(`hud.${kind}`)`: сканер осиротевших переводов
- *  (`prototype/src/i18n.test.ts`) ищет ключи текстом, и собранный из шаблона он не видит
+ *  (`game-client/src/i18n.test.ts`) ищет ключи текстом, и собранный из шаблона он не видит
  *  — перевод выглядел бы мёртвым и был бы удалён при следующей чистке локали. */
 const BAR_LABEL: Record<'hull' | 'shield', string> = {
   hull: 'hud.hull',

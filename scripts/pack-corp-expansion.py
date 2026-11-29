@@ -11,7 +11,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'art/corporations/expansion'
-DEST = ROOT / 'prototype/art/corp/expansion'
+DEST = ROOT / 'game-client/art/corp/expansion'
 STYLES = ['standard', 'high_tech', 'imperial_gothic']
 
 

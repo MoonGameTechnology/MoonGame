@@ -6,14 +6,14 @@ import { longPressAction, pressIntent, type PressInput } from './pressIntent';
 import { rightClickAct } from './rightClick';
 
 const src = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
-const main = src('../prototype/src/main.ts');
-const build = src('../prototype/build.mjs');
-const hotkeys = src('../prototype/src/pcHotkeys.ts');
-const dock = src('../prototype/src/quickDock.ts');
+const main = src('../game-client/src/main.ts');
+const build = src('../game-client/build.mjs');
+const hotkeys = src('../game-client/src/pcHotkeys.ts');
+const dock = src('../game-client/src/quickDock.ts');
 // Жесты карты (перетаскивание, колесо, двойной клик, щипок) — у ввода на холсте (REFM-236).
-const input = src('../prototype/src/mapInput.ts');
+const input = src('../game-client/src/mapInput.ts');
 // Правый клик по плитке листа — у хозяина боковой панели (REFM-225).
-const panel = src('../prototype/src/sidePanel.ts');
+const panel = src('../game-client/src/sidePanel.ts');
 const press = (over: Partial<PressInput>): PressInput => ({
   touch: false,
   shift: false,
@@ -65,9 +65,9 @@ const PROOF: Record<string, () => void> = {
     expect(panel).toContain("side.addEventListener('contextmenu'");
     expect(panel).toContain("closest('[data-buildorder]')");
   },
-  back: () => expect(src('../prototype/src/backGesture.ts')).toContain("key === 'Escape'"),
+  back: () => expect(src('../game-client/src/backGesture.ts')).toContain("key === 'Escape'"),
   'panel-move': () => {
-    const windows = src('../prototype/src/floatingWindows.ts');
+    const windows = src('../game-client/src/floatingWindows.ts');
     expect(windows).toContain('ArrowLeft');
     expect(windows).toContain('e.shiftKey ? 30 : 10');
   },

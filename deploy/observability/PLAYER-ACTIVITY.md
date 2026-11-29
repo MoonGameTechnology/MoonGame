@@ -10,7 +10,7 @@
 входят. Разные аккаунты одного человека различить нельзя. Начало сбора сохраняется
 в БД; прежняя история не выдумывается.
 
-Клиенты `prototype/` (браузер и APK) и `packages/client` отправляют
+Клиенты `game-client/` (браузер и APK) и `packages/client` отправляют
 `POST /activity/pulse` раз в30с с действующей сессией при видимом приложении.
 Скрытие, pagehide и выход закрывают случайный канал страницы. Тело≤256байт:
 channel (32hex), возрастающий sequence и active. Личность/время ставит сервер.
@@ -76,7 +76,7 @@ instance. Идентификаторов игроков в Prometheus нет. Da
 
 Проверки: `playerActivity.test.ts` (union, UTC, offline, reorder, persistence,
 erasure, auth), `player-activity.test.mjs` (allowlist/caps/stale/provisioning),
-`pnpm run smoke:player-activity` после `pnpm run prototype` (desktop/phone браузеры).
+`pnpm run smoke:player-activity` после `pnpm run build:game` (desktop/phone браузеры).
 On-host Grafana проверяется через HTTPS+mTLS+login с fixture frames, подменёнными
 **только в браузере проверки**, без записи в рабочий Prometheus.
 

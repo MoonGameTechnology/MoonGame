@@ -125,21 +125,21 @@ HS-04 записывается «заблокирован», а не «прой�
 
 ## 7. Автоматические проверки и пробелы
 
-В исходном PR есть `prototype/src/heroMobilization.test.ts` (11 тестов):
+В исходном PR есть `game-client/src/heroMobilization.test.ts` (11 тестов):
 базовые лимиты, срок/неизменность входа, резервирование/повторные приказы,
 две подготовки, JSON round trip, потеря мира, старый лимит, завершение исследования,
 масштаб времени, HTML таймера и повторный ручной запуск после кулдауна.
 Это покрытие частей сценариев, **не доказательство всей таблицы**.
 
-Связанные наборы: `prototype/src/mainResearch.test.ts`,
-`prototype/src/firstMatchWalkthrough.test.ts`, `decisions/soloSaveMigration.test.ts`,
+Связанные наборы: `game-client/src/mainResearch.test.ts`,
+`game-client/src/firstMatchWalkthrough.test.ts`, `decisions/soloSaveMigration.test.ts`,
 `packages/shared-core/src/modules/hero.test.ts`.
 Пути с новым тестом существуют в PR #1944; до его включения в проверяемый checkout
 узкий запуск не считается валидной проверкой механики.
 
 ```bash
 corepack pnpm install --frozen-lockfile
-corepack pnpm exec vitest run prototype/src/heroMobilization.test.ts prototype/src/mainResearch.test.ts prototype/src/firstMatchWalkthrough.test.ts decisions/soloSaveMigration.test.ts packages/shared-core/src/modules/hero.test.ts
+corepack pnpm exec vitest run game-client/src/heroMobilization.test.ts game-client/src/mainResearch.test.ts game-client/src/firstMatchWalkthrough.test.ts decisions/soloSaveMigration.test.ts packages/shared-core/src/modules/hero.test.ts
 corepack pnpm run check
 ```
 

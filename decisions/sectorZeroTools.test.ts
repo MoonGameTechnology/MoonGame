@@ -11,7 +11,7 @@ import {
   type SessionTool,
 } from './sectorZeroTools';
 
-const MARKUP = readFileSync(new URL('../prototype/build.mjs', import.meta.url), 'utf8');
+const MARKUP = readFileSync(new URL('../game-client/build.mjs', import.meta.url), 'utf8');
 const TOOLS = Object.keys(SECTOR_ZERO_ABSENT_TOOLS) as SessionTool[];
 
 describe('PVR-6.1 — инструменты мультиплеера не едут в забег Sector Zero', () => {

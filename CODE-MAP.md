@@ -1,4 +1,4 @@
-# CODE-MAP.md — карта модулей Void Dominion
+# CODE-MAP.md — карта модулей Averion
 
 > Индекс-справочник навигации по коду. Сверено из исходников (grep по `api.onAction`/
 > `api.on`/`api.hook`/`api.provideCapability`/`h.emit`), не из памяти. Обновлять при
@@ -27,11 +27,11 @@
 
 | Что запускается | Кто это на самом деле | Когда |
 |---|---|---|
-| `packages/server/dist/proto-server.mjs` | **прод**: `Dockerfile` `CMD`; собирается на этапе build из `prototype/netserver.ts` (`RUN … node prototype/bundle-netserver.mjs` в `Dockerfile`) | контейнер, `moongame`/compose |
-| `prototype/netserver.mjs` | тот же хост для разработки: собирает бандл и запускает его | `pnpm dev:proto-server` |
-| `prototype/host.mjs` | одной командой для живого теста: собирает HTML, поднимает хост на 0.0.0.0 и печатает LAN-адрес для друзей | `pnpm host` |
+| `packages/server/dist/proto-server.mjs` | **прод**: `Dockerfile` `CMD`; собирается на этапе build из `game-client/netserver.ts` (`RUN … node game-client/bundle-netserver.mjs` в `Dockerfile`) | контейнер, `moongame`/compose |
+| `game-client/netserver.mjs` | тот же хост для разработки: собирает бандл и запускает его | `pnpm dev:game-server` |
+| `game-client/host.mjs` | одной командой для живого теста: собирает HTML, поднимает хост на 0.0.0.0 и печатает LAN-адрес для друзей | `pnpm host` |
 | `scripts/server.ts` → `packages/server/src/main.ts:startServer` | **канонический** сервер пакета (Fastify + WS + persist + clockDriver); `packages/server/dev.mjs` собирает внешний entry, который инъецирует почтовый адаптер. В проде пока НЕ запускается | `pnpm dev:server` |
-| `prototype/build.mjs` | сборка играбельного клиента в один HTML (`prototype/dist/*.html`) | `pnpm prototype` |
+| `game-client/build.mjs` | сборка играбельного клиента в один HTML (`game-client/dist/*.html`) | `pnpm run build:game` |
 | `packages/client` (Vite) | PWA-оболочка: welcome + живая карта + `?join=` | `pnpm --filter @void/client dev` |
 | `packages/server/src/rulesets/` · `scripts/ruleset-entry.ts` | реестр исходных kernel/data/config/проекций; сборка капсулы для обоих хостов, HMAC-пин матча и операторское доказательство старого запуска | при создании и восстановлении каждой сетевой комнаты |
 | `deploy/backup.sh` / `deploy/restore.sh` | отдельные задания PostgreSQL backup/restore; опциональный подписанный age-комплект `.vdbak` | backup/restore worker |
@@ -39,7 +39,7 @@
 | `deploy/observability/game-exporter.mjs` | отдельный bounded JSON→Prometheus collector; источники и HTTP listener только literal loopback, без чтения GameState/JSONL/БД | локальный процесс, [runbook](deploy/observability/GAME-EXPORTER.md); Compose wiring отдельно |
 
 **Практическое следствие.** Правку серверного поведения, которая должна доехать до
-игроков, кладут в `prototype/netserver.ts` (или в общий код `packages/server/src/**`,
+игроков, кладут в `game-client/netserver.ts` (или в общий код `packages/server/src/**`,
 который он импортирует напрямую по относительному пути). Правка ТОЛЬКО в
 `packages/server/src/main.ts` до прода сегодня не доезжает.
 
@@ -50,12 +50,12 @@ Recovery-письма обоих хостов форматирует `scripts/re
 Постоянные боты игрового хоста: `packages/server/src/botRoster.ts` — 500 системных
 профилей, атомарные назначения и история; `botStartingCareer.ts` — стартовые показатели; `botNicknames.ts` — ники и их резервирование;
 `botPopulation.ts` — посадка, реальные
-итоги и восстановление. Подключение — `prototype/netserver.ts`, публичная карточка —
-`profileApi.ts` → `decisions/playerProfile.ts` → `prototype/src/profileScreen.ts`.
+итоги и восстановление. Подключение — `game-client/netserver.ts`, публичная карточка —
+`profileApi.ts` → `decisions/playerProfile.ts` → `game-client/src/profileScreen.ts`.
 Серверная карьера: `playerCareer.ts` — private ledger снимка, `profileStore.ts` —
 однократное начисление после durable завершения; `decisions/playerCareer.ts` —
 проверка публичного контракта и уровень аккаунта.
-`prototype/src/botBehavior.ts` выбирает стратегию и политику переговоров по постоянному seed;
+`game-client/src/botBehavior.ts` выбирает стратегию и политику переговоров по постоянному seed;
 `packages/server/src/botSocial.ts` отвечает на принятые личные сообщения, а
 `scripts/botChatText.ts` форматирует английские реплики без изменения протокола.
 Реальный HTTP/WS: `pnpm run smoke:bots:chat`; CPU/RSS: `pnpm run perf:bots:load`.
@@ -80,11 +80,10 @@ Recovery-письма обоих хостов форматирует `scripts/re
 ошибки измерения сохраняется в pressure marker и status. `guard.service` выделяет ресурсы
 самой проверке; пороги диска и правила восстановления описаны в [ранбуке](deploy/resources/README.md).
 
-## prototype/ — играбельный клиент и хост плейтестов
+## game-client/ — играбельный клиент и хост плейтестов
 
-> Это не «прототип, который выкинут»: `prototype/` — то, во что играют игроки сегодня, и
-> он линтуется наравне с пакетами (`REFM-0.1`). Клиент `packages/client` — направление на
-> будущее (PWA), но полный внутриматчевый интерфейс пока здесь.
+> `game-client/` содержит интерфейс матчей Averion и игровой хост для сайта и APK.
+> `packages/client` предоставляет общие компоненты и отдельную PWA-оболочку.
 
 | файл | роль |
 |---|---|
@@ -93,7 +92,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `src/main.ts` | клиент целиком: карта, HUD, панели, ввод. Большой (см. блок `REFM` в бэклоге) |
 | `src/setupScreen.ts` · `src/matchJoin.ts` · `src/accountSession.ts` | выбор домов и мест из предложения сетевой сессии, опрос списка, вход и разбор отказов; поздний ответ сохраняет новый аккаунт |
 | `src/matchCreation.ts` · `decisions/matchCreation.ts` | подтверждение права создания сессий; обе кнопки скрыты до серверного разрешения, привязанного к аккаунту и серверу |
-| `src/protoKernel.ts` | сборка ядра прототипа на общем `GAME_MODULES` + `canOrder`/`canOrderAll` — проба правил с памятью ответов |
+| `src/protoKernel.ts` | сборка ядра игрового клиента на общем `GAME_MODULES` + `canOrder`/`canOrderAll` — проба правил с памятью ответов |
 | `src/rocketMinesUi.ts` · `minestest.mjs` | карточка ракетной мины и браузерный smoke; `packages/client/src/ordnanceView.ts` рисует отфильтрованные мины и ракеты |
 | `src/diploWindow.ts` · `src/diploRosterView.ts` · `diplomacytest.mjs` | окно дипломатии, поиск и список участников; сортировка/фильтры — `decisions/diploRoster.ts`, браузерная проверка — `pnpm smoke:diplomacy` |
 | `src/techTree.ts` · `src/techTreeModel.ts` · `src/techTreeSide.ts` · `src/techIcons.ts` | окно «Технологии»: плитки веток, дерево плиток с линиями и окошко узла; модель науки игрока; колонка слотов, очереди и совета (на телефоне — полоса и выдвижные панели); значки. Ряды дерева и вид значка — `decisions/techTreeLayout.ts` |
@@ -295,7 +294,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `espionage.exposed` | `espionage` | — |
 | `espionage.failed` | `espionage` | `spy-levels` |
 | `espionage.home` | `espionage` | — |
-| `espionage.rankUp` | `spy-levels` | `prototype/src/eventFeed.ts` |
+| `espionage.rankUp` | `spy-levels` | `game-client/src/eventFeed.ts` |
 | `espionage.lurk` | `espionage`* | `espionage` |
 | `espionage.posted` | `espionage` | — |
 | `espionage.recalled` | `espionage` | — |
@@ -306,7 +305,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `espionage.succeeded` | `espionage` | `spy-levels` |
 | `espionage.sweep` | `espionage`* | `espionage` |
 | `espionage.waiting` | `espionage` | — |
-| `espionage.xp` | `spy-levels` | `prototype/src/eventFeed.ts` |
+| `espionage.xp` | `spy-levels` | `game-client/src/eventFeed.ts` |
 | `evac.delivered` | `missionFacts` | `operation` |
 | `extraction.completed` | `extraction` | — |
 | `extraction.delivered` | `extraction` | `victory` |
@@ -491,7 +490,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `state/matchState.ts` · `state/capitalVictory.ts` | `MatchState`, `capitalVictoryStatus` | результат, закреплённый вес зданий и публичные цели столиц |
 | `state/buildFromMap.ts` | `buildStateFromMap(map, data, opts)` | посев матча из карты |
 | `state/diplomacy.ts` | `getStance`, `setStance`, `pairKey`, `DEFAULT_STANCE` | дипломатия |
-| `state/botFavour.ts` | `botFavour`, `botEmbargoes`, `favourBelow`, `FAVOUR_*` | шкала расположения ботов (счётчик `approval` сеет прототип) |
+| `state/botFavour.ts` | `botFavour`, `botEmbargoes`, `favourBelow`, `FAVOUR_*` | шкала расположения ботов (счётчик `approval` сеет игровой клиент) |
 | `data/schemas.ts` · `data/victorySchema.ts` | `GameDataSchema`, `parseGameData`, `ModeVictorySchema`, `ScoringRulesSchema` | zod-схемы контента и правил победы |
 | `data/mapSchema.ts` | `MatchMapSchema`, `MatchMap`, `avaShape`, `MapSlot` | zod-схемы карт |
 | `action/types.ts` | `Action`, `Context`, `MatchConfig`, `VictoryConfig`, `timeScaleOf` | типы действий |
@@ -681,8 +680,8 @@ Recovery-письма обоих хостов форматирует `scripts/re
 
 Fortress lifecycle and repair quotes: `packages/shared-core/src/state/fortress.ts`;
 conserved hull/internal damage shared by live combat and forecasts:
-`packages/shared-core/src/util/fortressDamage.ts`. Prototype controls:
-`prototype/src/fortressDialog.ts`, `prototype/src/fortressView.ts`, `buildScreen.ts`.
+`packages/shared-core/src/util/fortressDamage.ts`. Game controls:
+`game-client/src/fortressDialog.ts`, `game-client/src/fortressView.ts`, `buildScreen.ts`.
 
 Owned helpers keep the module graph unchanged: `modules/station/lifecycle.ts`
 registers station assembly/repairs; `modules/construction/maintenance.ts` registers

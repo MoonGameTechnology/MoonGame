@@ -65,7 +65,7 @@ RuStore использует отдельный `void-dominion-rustore.html`: б
 
 1. Развернуть миграцию обеих БД штатным механизмом. Подготовить отдельный
    закреплённый checkout с зависимостями Node 22 / pnpm. Он должен соответствовать
-   схеме работающего сервера. Выполнить `node prototype/bundle-netserver.mjs`: эта
+   схеме работающего сервера. Выполнить `node game-client/bundle-netserver.mjs`: эта
    штатная сборка создаёт также `packages/server/dist/account-erasure.mjs`. Не использовать
    checkout, изменяемый во время задачи.
    Старые `meta_economy_receipts` без `account_ids` блокируют готовность и очистку:
@@ -170,8 +170,8 @@ RuStore использует отдельный `void-dominion-rustore.html`: б
 или одобрение магазина. Не определять требования РФ одной кнопкой согласия:
 основания обработки и обязанности оператора проверяются отдельно.
 
-Проверки: `pnpm run check` с отдельным PostgreSQL, `pnpm run prototype`,
-`node prototype/accountdeletiontest.mjs` (Chromium; форма на экране 390×844).
+Проверки: `pnpm run check` с отдельным PostgreSQL, `pnpm run build:game`,
+`node game-client/accountdeletiontest.mjs` (Chromium; форма на экране 390×844).
 Локальные тесты используют отдельные синтетические БД, проверяют очередь, отказ
 по паролю/сессии/хранилищу, повторное удаление, чужие данные и shared-device события.
 Повторяемое учение на отдельном Docker/PostgreSQL: `node deploy/account-erasure-drill.mjs`

@@ -7,8 +7,8 @@ export default defineConfig({
     setupFiles: ['./localization/vitest.setup.ts', './packages/server/src/testDatabase.setup.ts'],
     include: [
       'packages/**/src/**/*.test.ts',
-      'prototype/src/**/*.test.ts',
-      // Общий рантайм локализации живёт рядом с текстами, вне packages/ и prototype/.
+      'game-client/src/**/*.test.ts',
+      // Общий рантайм локализации живёт рядом с текстами, вне packages/ и game-client/.
       'localization/**/*.test.ts',
       // Шипнутый каталог для браузерных потребителей — та же схема, что у локализации:
       // модуль общий на прототип и клиент, поэтому живёт рядом с данными (data/bundle.ts).
@@ -25,7 +25,7 @@ export default defineConfig({
       // установщика в `deploy/update.sh` — файл репозитория можно наконец проверить.
       'deploy/**/*.test.mjs',
       // Отчёты по журналам плейтеста (PTM-0.1): чистые хелперы рядом со скриптом отчёта.
-      'prototype/*.test.mjs',
+      'game-client/*.test.mjs',
       // Маршруты схемы `app://` ПК-обёртки (Electron): чистая функция без Electron.
       'desktop/*.test.mjs',
       // Правки сгенерированного Android-проекта APK (системные панели): чистые функции.

@@ -13,7 +13,7 @@
 с нормализованными колонками status/data_version/seq + `state` JSONB, оптимистическая запись по `seq`)
 и `PostgresReceiptStore` (`packages/server/src/store/postgres.ts`), с in-memory-фоллбэком без
 `DATABASE_URL`. Прото-хост восстанавливает матч на старте и сохраняет снапшот дебаунсом
-(`prototype/netserver.ts`: restore-on-boot + `matchStore.save`). Отложенные события уже двигаются
+(`game-client/netserver.ts`: restore-on-boot + `matchStore.save`). Отложенные события уже двигаются
 не только на действие/sync: планировщик **v1** — одно-процессная будилка `tick()`/`msUntilNextEvent()`
 (`matchRoom.ts` + петля таймера в `netserver.ts`) гоняет мир, пока все оффлайн. Покрыто тестами
 (`store.test.ts` контракты memory/Postgres, `restart.test.ts` drain+resume). `GameState` —
@@ -32,7 +32,7 @@ CR-0.2 реплей) · `secure-environment-roadmap.md` (SE-3 Postgres-хард�
 
 ### PE-0.1 · Схема и load/save `GameState` `[srv]` ✅ — L
 **Цель:** матч переживает рестарт. **Бирка F2.**
-✅ уже в коде: `packages/server/src/store/postgres.ts` (`migrate()` создаёт таблицу `matches` с колонками `id`/`data_version`/`seq`/`status` + `state jsonb` и индексом по статусу; `PostgresMatchStore.load/save` с оптимистической записью по `seq`); прото-хост зовёт restore/save в `prototype/netserver.ts`; контракты в `store.test.ts`.
+✅ уже в коде: `packages/server/src/store/postgres.ts` (`migrate()` создаёт таблицу `matches` с колонками `id`/`data_version`/`seq`/`status` + `state jsonb` и индексом по статусу; `PostgresMatchStore.load/save` с оптимистической записью по `seq`); прото-хост зовёт restore/save в `game-client/netserver.ts`; контракты в `store.test.ts`.
 **Подзадачи:** таблица матчей (`id`, `data_version`, `seq`, `state JSONB`, таймстемпы); **JSONB-дисциплина** — запрашиваемые/индексируемые поля (статус, игроки, версия, время хода) в **нормализованные колонки**, JSONB только для opaque-состояния (не свалка — иначе full-scan убьёт перф); load/save через match-actor; оптимистическая блокировка по `seq` (анти-конкурентная запись); индексы по статусу/игрокам.
 **Готово, когда:** матч сохраняется и точно восстанавливается после рестарта; конкурентная запись отбивается.
 
@@ -69,7 +69,7 @@ CR-0.2 реплей) · `secure-environment-roadmap.md` (SE-3 Postgres-хард�
 
 ### PE-2.1 · Будилка по `scheduled`-событиям `[srv]` — v1 ✅ (одно-процессная), v2 ⏳ — L
 **Цель:** «флот прибудет через N ч» срабатывает даже когда все оффлайн. **Бирка F3.**
-✅ v1 уже в коде: одно-процессная будилка — `MatchRoom.tick()` + `MatchRoom.msUntilNextEvent()` (`packages/server/src/matchRoom.ts`) плюс петля таймера в `prototype/netserver.ts` (одно pending-`setTimeout` на ближайшее событие, cap на overflow `setTimeout`, dead-letter упавших через ядро). ⏳ v2 (осталось): распределённый/durable планировщик — job-queue на Postgres (**pg-boss по умолчанию**) вместо in-memory-таймера на процесс.
+✅ v1 уже в коде: одно-процессная будилка — `MatchRoom.tick()` + `MatchRoom.msUntilNextEvent()` (`packages/server/src/matchRoom.ts`) плюс петля таймера в `game-client/netserver.ts` (одно pending-`setTimeout` на ближайшее событие, cap на overflow `setTimeout`, dead-letter упавших через ядро). ⏳ v2 (осталось): распределённый/durable планировщик — job-queue на Postgres (**pg-boss по умолчанию**) вместо in-memory-таймера на процесс.
 **Подзадачи (v2):** **pg-boss по умолчанию** (очередь на самом Postgres — минус одна инфра-зависимость; BullMQ/Redis берём только если Redis уже нужен для горячего состояния/кэша) с задачами по серверному времени; пробуждение match-actor на due-событие; **idempotent** обработка; dead-letter упавших (мир не зависает). **(Решение зафиксировано — `sprint-1.md`.)**
 **Готово, когда:** отложенное событие исполняется в срок без активности игроков; падение — в dead-letter.
 

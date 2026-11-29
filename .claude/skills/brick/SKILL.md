@@ -27,7 +27,7 @@ description: Ритуал «взять кирпичик» из docs/backlog.md �
   критерий, превращай его в тест.
 
 Зоны (легенда в backlog): `[core]` `packages/shared-core/src/modules` (+`data`) · `[act]`
-`action-layer` · `[srv]` `server` · `[cli]` `client` · `[proto]` `prototype` · `[data]`
+`action-layer` · `[srv]` `server` · `[cli]` `client` · `[proto]` `game-client` · `[data]`
 `data/*.json` · `[docs]` `docs` · `[sec]` CI/сканеры · `[ops]` эксплуатация/хостинг.
 Словарь зон машинно проверяется гейтом: он продублирован в `ZONES` в
 `scripts/docs-check.mjs`. Новая зона добавляется в **оба** места, иначе `pnpm run check`
@@ -42,7 +42,7 @@ description: Ритуал «взять кирпичик» из docs/backlog.md �
 Описание кирпича могло устареть относительно кода (репозиторий живёт быстрее текста).
 Перед первой правкой:
 
-- прочитай соответствующий раздел `docs/state.md` (§5 — модули ядра, §7 — прототип,
+- прочитай соответствующий раздел `docs/state.md` (§5 — модули ядра, §7 — игровой клиент,
   §9 — статус этапов) и **исходники, которые собираешься трогать**;
 - проверь, не закрыт ли кирпич фактически другим PR'ом (тогда задача — отметить ✅,
   а не писать код заново).
@@ -104,7 +104,7 @@ pnpm run check   # = lint + typecheck + test + docs-check
 не мерджим.
 
 Полезное рядом: `pnpm test`, `pnpm run lint`, `pnpm run typecheck`, `pnpm run format`,
-`pnpm run prototype` (собрать `prototype/dist/void-dominion.html`),
+`pnpm run build:game` (собрать `game-client/dist/void-dominion.html`),
 `pnpm run dev:proto-server`, `pnpm run doctor`.
 
 ## 6. Финальный ритуал — самое забываемое

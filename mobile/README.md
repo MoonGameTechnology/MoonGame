@@ -1,6 +1,6 @@
 # Averion — Android APK (Capacitor)
 
-Packages the **prototype** (`prototype/dist/void-dominion.html`, a self-contained
+Packages the **Averion game client** (`game-client/dist/void-dominion.html`, a self-contained
 offline HTML game) into an installable Android APK by wrapping it in a Capacitor
 WebView. No hosting needed — the HTML ships inside the app. The app is **branded**
 (diamond crest icon + splash) and **rotates freely** — the responsive layout serves
@@ -8,9 +8,9 @@ phones in portrait and tablets / landscape with the wider framing. Standalone pr
 (not in the pnpm workspace); uses `npm`.
 
 This is `cross-platform-roadmap.md` CP6.2 (Capacitor route — pulled forward ahead of
-the CP6.1 TWA route to enable the multiplayer-via-APK test). The wrapped prototype
+the CP6.1 TWA route to enable the multiplayer-via-APK test). The wrapped game client
 now ships **net mode**: its connect overlay can join a live session served by
-`pnpm dev:proto-server`. See `docs/multiplayer.md` → "Two phones, one session" for
+`pnpm dev:game-server`. See `docs/multiplayer.md` → "Two phones, one session" for
 the friend-test runbook (server + `wss://` tunnel → sideload → both connect).
 
 The alpha/player WebView keeps `http://localhost`, preserving the existing origin-scoped
@@ -59,7 +59,7 @@ installed APKs, whose hardcoded updater cannot be changed without installing a n
 
 The two APKs have **different application ids**, so a host can install both side by
 side; each updates from its own release lane (the in-app updater picks the lane baked
-into the build — `prototype/src/updater.ts`).
+into the build — `game-client/src/updater.ts`).
 
 On the phone: open the direct link → download → open the APK → allow "install from
 unknown sources" if prompted → launch. In the **dev** APK single-player runs fully
@@ -133,7 +133,7 @@ usable during failed publication. See the [publication runbook](../deploy/apk/RE
 ```bash
 cd mobile
 npm install
-npm run www          # builds the prototype and stages www/index.html
+npm run www          # builds the game client and stages www/index.html
 npx cap add android  # generates the native android/ project (first time only)
 npm run apk          # sync → brand (icon/splash + landscape) → ./gradlew assembleDebug
 # → android/app/build/outputs/apk/debug/app-debug.apk

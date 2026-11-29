@@ -1,6 +1,6 @@
 # Sector Zero — ПК-версия (Electron)
 
-Пробная обёртка: запускает **архив площадки** (`prototype/dist/yandex/` — Sector Zero, один
+Пробная обёртка: запускает **архив площадки** (`game-client/dist/yandex/` — Sector Zero, один
 язык файлом, ассеты рядом) в окне Electron, чтобы посмотреть, как игра ведёт себя на ПК.
 Отдельный проект (не в pnpm workspace), как `mobile/`; ставится через `npm`.
 
@@ -36,7 +36,7 @@ npm run pack:linux   # out/Sector Zero-linux-x64/
 
 Тег лоадера `<script async src="/sdk.js" onload="initSDK()">` остаётся в архиве как есть —
 его требует модерация площадки. На ПК SDK нет, и обёртка отвечает на `/sdk.js` лоадером-
-заглушкой: `window.YaGames.init()` возвращает `null`, и `prototype/src/platform/host.ts`
+заглушкой: `window.YaGames.init()` возвращает `null`, и `game-client/src/platform/host.ts`
 молча выбирает веб-адаптер (реклама и покупки `unavailable`, в отчёт об ошибках ничего не
 уходит). Код игры и разметка архива не меняются.
 

@@ -14,7 +14,7 @@
  *    или чужой корабль этап не засчитывает.
  *
  * Чистые функции состояния: ни DOM, ни часов. Что показать в подсказке и куда указать —
- * цепочка `prototype/src/trainingTour.ts`.
+ * цепочка `game-client/src/trainingTour.ts`.
  */
 import type { GameData, GameState, PlayerId } from '../packages/shared-core/src/index';
 

@@ -28,7 +28,7 @@ const executablePath = resolveChromium();
 
 // `--isolated` keeps the profile in memory: an MCP browsing session must never
 // leave cookies/localStorage behind that a later run could silently inherit
-// (the prototype stores seat tickets and session JWTs in localStorage).
+// (the game client stores seat tickets and session JWTs in localStorage).
 const args = [cli, '--headless', '--isolated', '--browser', 'chromium'];
 if (executablePath) args.push('--executable-path', executablePath);
 args.push(...process.argv.slice(2));

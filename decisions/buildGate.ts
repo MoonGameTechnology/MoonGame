@@ -1,7 +1,7 @@
 // MIG-10: МОЖНО ЛИ ПОСТАВИТЬ ЗДЕСЬ ЭТО ЗДАНИЕ — один ответ на все кнопки стройки.
 //
 // ЗАЧЕМ ОТДЕЛЬНЫЙ МОДУЛЬ. Правило было, актора у него не было: `sectorAllowsBuilding`
-// в `prototype/src/main.ts` переписывал ворота `building.construct` РУКАМИ, и копия
+// в `game-client/src/main.ts` переписывал ворота `building.construct` РУКАМИ, и копия
 // была неполной по построению. Ядро спрашивает три вещи — `buildable` вида, ростер
 // вида, `onlyOn` самого здания, — а падение клиента к рукописному списку `BUILDABLE`
 // знало 11 зданий из 20 шипнутых. Ответы совпадали ПО СОВПАДЕНИЮ: добывающая станция
@@ -19,7 +19,7 @@
 // астероид астероидом, пока ядро уже считало его крепостью со своим ростером. Решение
 // смотрит на живое состояние — расходиться с ним нечему.
 //
-// Лежит в `/decisions`, а не в `prototype/src`: кнопку стройки рисуют оба клиента.
+// Лежит в `/decisions`, а не в `game-client/src`: кнопку стройки рисуют оба клиента.
 import { allowedBuildings, isBuildable } from '../packages/shared-core/src/index';
 import type { GameData, Planet } from '../packages/shared-core/src/index';
 import { isInfected } from '../packages/shared-core/src/util/infestation';

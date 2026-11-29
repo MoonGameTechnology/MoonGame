@@ -12,8 +12,8 @@ seed воспроизводит матч байт-в-байт, а сотня м�
 ## 0. Сначала — какой контент ты меряешь
 
 Каталог контента ОДИН — **`data/*.json`** (`data/manifest.json` + фрагменты). Прежний
-рукописный каталог прототипа `prototypeData.ts` удалён (CONV-12b): прототип читает тот же
-бандл через `prototype/src/gameData.ts` → `data/bundle.ts`, сервер — с диска через
+рукописный каталог игрового клиента `prototypeData.ts` удалён (CONV-12b): игровой клиент читает тот же
+бандл через `game-client/src/gameData.ts` → `data/bundle.ts`, сервер — с диска через
 `packages/shared-core/src/data/loadGameData.ts`. Поэтому **все харнесы** (`selfplay.mjs`,
 `econplaytest.mjs`, `netserver.ts`) и играбельный клиент видят правку `data/*.json` сразу.
 Новый фрагмент обязан попасть в ОБА сборщика (`loadGameData.ts` и `data/bundle.ts`) — это
@@ -21,7 +21,7 @@ seed воспроизводит матч байт-в-байт, а сотня м�
 
 Фракций в бандле СЕМЬ: четыре дома `azure/crimson/amber/violet`, легаси-пара
 `vanguard` / `swarm` и NPC `pirates`; за стол (и в замер) садятся только четыре дома —
-`PLAYABLE_FACTIONS` в `prototype/src/matchSetup.ts`.
+`PLAYABLE_FACTIONS` в `game-client/src/matchSetup.ts`.
 
 Если вывод `selfplay` обязан был измениться, а не изменился, — ищи, читает ли поле хоть
 кто-то (модуль ядра или `ai.ts`), а не «тот ли файл».
@@ -41,7 +41,7 @@ pnpm run selfplay 120 base 28 duel-1 # ОСНОВНАЯ игра: её цены 
 28 дней: на 14 днях бот не успевает до поздних техов и челноков, и замер показывает
 перекос, которого в полной партии нет. История замеров — `docs/balance-history.md`.
 
-`prototype/selfplay.mjs`: два AI-места на **реальном ядре**, headless, без сервера и DOM.
+`game-client/selfplay.mjs`: два AI-места на **реальном ядре**, headless, без сервера и DOM.
 Цикл повторяет драйвер netserver — `kernel.advanceTo` + `aiOrders` каждые 2 игровых часа.
 Фэйрнесс встроена: старты меняются на `i % 2`, фракции на `(i >> 1) % 2`, так что «по слоту»,
 «по фракции» и «по старту» разделяются чисто. Конфиг матча (AI-BAL-6): сессия ФИКСИРОВАНА —
@@ -90,22 +90,22 @@ pnpm run selfplay 120 base 28 duel-1 # ОСНОВНАЯ игра: её цены 
 ## 3. Экономика: кривые ресурсов
 
 ```bash
-node prototype/econplaytest.mjs            # 40 игровых дней, 4 места, сиды sp-0..2, поза expand
-node prototype/econplaytest.mjs 60 6 5     # 60 дней, 6 мест, 5 сидов
-node prototype/econplaytest.mjs 40 4 3 defend  # мирные строители (поза aiOrders)
+node game-client/econplaytest.mjs            # 40 игровых дней, 4 места, сиды sp-0..2, поза expand
+node game-client/econplaytest.mjs 60 6 5     # 60 дней, 6 мест, 5 сидов
+node game-client/econplaytest.mjs 40 4 3 defend  # мирные строители (поза aiOrders)
 ```
 
-`prototype/econplaytest.mjs` тем же драйвером снимает почасовой `economySnapshot` и печатает:
+`game-client/econplaytest.mjs` тем же драйвером снимает почасовой `economySnapshot` и печатает:
 запас на конец матча (median/mean/peak по игрокам), **стоки** (сколько ушло в постройки,
 юниты, рынок), **arrears-часы** (сколько часов игрок жил в долгах — прокси brownout'а) и
 **кривую запаса по дням**. «Пилит вверх» на кривой = ресурс копится и его не на что тратить.
 Победа по очкам здесь намеренно отодвинута (`scoreLimit = 100_000_000`), чтобы мерить
-steady-state, а не гонку. Побочно пишет `prototype/econ-playtest-result.json` (в `.gitignore`).
+steady-state, а не гонку. Побочно пишет `game-client/econ-playtest-result.json` (в `.gitignore`).
 
 ## 4. Живой матч, а не боты
 
-`pnpm run metrics [файл]` (`prototype/report.mjs`) читает JSONL плейтеста из `playtest-logs/`
-(пишет `prototype/netserver.ts`; без аргумента берётся свежайший `.jsonl`). Даёт микс действий
+`pnpm run metrics [файл]` (`game-client/report.mjs`) читает JSONL плейтеста из `playtest-logs/`
+(пишет `game-client/netserver.ts`; без аргумента берётся свежайший `.jsonl`). Даёт микс действий
 по типам/игрокам, реджекты по кодам, **контроль во времени** (таймлайн `planet.captured`),
 desync'и и латентности. Это про поведение живых игроков и здоровье сервера — используй, когда
 надо проверить, повторяют ли люди то, что показали боты. `pnpm run perf` — это про CPU кадра,
@@ -126,7 +126,7 @@ desync'и и латентности. Это про поведение живых
 - **технология обязательна** → `technologies.*.effects` + `researchTimeHours` / `cost`.
 
 Важная ловушка: **«мёртвый контент» чаще означает, что его не строит ИИ**, а не что он плохой.
-Прежде чем нерфить/бафать, проверь `aiOrders` в `prototype/src/ai.ts` — умеет ли бот
+Прежде чем нерфить/бафать, проверь `aiOrders` в `game-client/src/ai.ts` — умеет ли бот
 вообще заказывать эту сущность. Если не умеет, правильный вывод — «харнес не покрывает», а не
 «контент сломан».
 
@@ -151,14 +151,14 @@ desync'и и латентности. Это про поведение живых
 ## 7. Зона, гейт, оформление
 
 Балансная правка — это изменение контента, зона **`[data]`** по словарю `docs/backlog.md`
-(`data/*.json`; правка бота `prototype/src/ai.ts` — зона `[proto]`). Контентные зоны почти
+(`data/*.json`; правка бота `game-client/src/ai.ts` — зона `[proto]`). Контентные зоны почти
 не пересекаются с кодом, поэтому такой PR редко конфликтует с чужой работой — но зона всё равно
 одна на кирпичик.
 
 Перед PR обязательно `pnpm run check` (lint + typecheck + test + docs-check). Тесты **пиннят
 конкретные числа контента**, и это by design — например `packages/shared-core/src/data/schemas.test.ts`
 держит содержание крейсера и урон ПВО (`orbital_aa`), `packages/shared-core/src/data/factions.test.ts` —
-закреплённый список из семи фракций, а `prototype/src/factions.test.ts` — что за стол садятся
+закреплённый список из семи фракций, а `game-client/src/factions.test.ts` — что за стол садятся
 четыре дома и что +12% экономики `azure` реально двигает казну. Красный тест после балансной правки — это не «сломанный тест», а вопрос:
 изменение намеренное (тогда обнови пин в том же PR) или ты задел то, чего не собирался.
 

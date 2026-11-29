@@ -119,12 +119,12 @@ D/E и G/H, отсутствие связей P и ошибок браузера
 Источники контрактов:
 
 - [Планировщик среды](../../decisions/terrainEnvironment.test.ts).
-- [Разведка, кэш сцены и проекция прототипа](../../prototype/src/terrainEnvironmentView.test.ts).
+- [Разведка, кэш сцены и проекция прототипа](../../game-client/src/terrainEnvironmentView.test.ts).
 - [Общий painter](../../packages/client/src/terrainEnvironmentDraw.test.ts).
 - [Интеграция клиента](../../packages/client/src/mapRenderEnvironment.test.ts).
-- [Растровый кэш](../../prototype/src/terrainRasterCache.test.ts).
+- [Растровый кэш](../../game-client/src/terrainRasterCache.test.ts).
 - [Дороги и маркеры развилок](../../decisions/roadNetwork.test.ts).
-- [A/B-прогон симуляции всех трёх карт](../../prototype/src/terrainSimulation.test.ts).
+- [A/B-прогон симуляции всех трёх карт](../../game-client/src/terrainSimulation.test.ts).
 
 ## Производительность
 

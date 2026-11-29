@@ -4,7 +4,7 @@
  * Список берётся у ядра (`technologiesUnlocking`) — его и сверяем, а не свою таблицу: решение
  * не должно ни назвать технологию, которая ничего не открывает, ни промолчать о той, без
  * которой ядро отбивает заказ. Сам паритет с отказом `E_TECH_LOCKED` настоящего приказа
- * держит тест окна стройки (`prototype/src/buildScreen.test.ts`) — там есть ядро прототипа.
+ * держит тест окна стройки (`game-client/src/buildScreen.test.ts`) — там есть ядро прототипа.
  */
 import { describe, expect, it } from 'vitest';
 import { techNeed } from './techNeed';

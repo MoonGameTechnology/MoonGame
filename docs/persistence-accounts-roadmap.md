@@ -36,7 +36,7 @@
 
 Ещё **in-memory / отсутствует** (см. фазы ниже): durable-стор квитанций идемпотентности
 есть и **подключён к обоим живым хостам** (`store/postgres.ts` `PostgresReceiptStore`;
-`main.ts` и `prototype/netserver.ts` прокидывают `loadAll`→`MatchRoom.initialReceipts`
+`main.ts` и `game-client/netserver.ts` прокидывают `loadAll`→`MatchRoom.initialReceipts`
 и пишут квитанции — см. PA-1.2 ✅); одно-процессная «будилка» отложенных событий тоже
 есть (PA-4.1 v1: `clockDriver.ts` в `main.ts` + таймер в `netserver.ts`),
 распределённой (pg-boss) — нет; event-log не персистится; **настоящая аутентификация есть**
@@ -125,7 +125,7 @@ seats(room, nick, player_id, joined_at, ticket_hash, PRIMARY KEY(room,nick))
 across рестартов; TTL/компактизация.
 **Сделано:** `ReceiptStore` (memory/Postgres) подключён к обоим хостам — на старте
 `loadAll`→`MatchRoom.initialReceipts`, квитанции пишутся на каждое действие (`main.ts`,
-`prototype/netserver.ts`); дедуп повтора после рестарта покрыт `f8-persistence.test.ts`.
+`game-client/netserver.ts`); дедуп повтора после рестарта покрыт `f8-persistence.test.ts`.
 **Готово, когда:** ✅ повтор действия после рестарта возвращает кэш, не применяется снова.
 
 ### PA-1.3 · Миграции сейв-формата `[data][core]` 🔒(CR-0.1) — M · **(= PE-1.2)**

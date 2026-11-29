@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy/serve.sh — one command to (re)build and (re)start the Void Dominion
-# prototype server on a VPS, in a detached tmux session that survives SSH logout.
+# game client server on a VPS, in a detached tmux session that survives SSH logout.
 #
 #   bash deploy/serve.sh            # pull (if a token is set) + install + (re)start
 #

@@ -36,7 +36,7 @@ jobs:
       - name: Network-only RuStore browser smoke
         run: |
           pnpm run smoke:browser:install
-          node prototype/rustoreprofiletest.mjs
+          node game-client/rustoreprofiletest.mjs
       - name: Record APK verification in the run summary
         shell: bash
         run: |

@@ -35,7 +35,7 @@
 
 | Тип владельца | Что в коде |
 | --- | --- |
-| **Основной (мейн)** | `grade: 'main'`, 4 слота, зовётся позывным игрока — **только в прототипе** (`prototype/src/heroes.ts`) |
+| **Основной (мейн)** | `grade: 'main'`, 4 слота, зовётся позывным игрока — **только в прототипе** (`game-client/src/heroes.ts`) |
 | **Герои по редкости** | `HERO_GRADES` common/rare/legendary = 1/2/3 слота — тоже только в прототипе |
 | **Учёные** | ✅ **есть и работают**, но ОТДЕЛЬНОЙ сущностью: `data/scientists.json`, совет до 2, хук `research.slots`, гейты `has_scientist`. По функции — ровно «пассивки + открывают ветки» |
 | **Губернатор** | ❌ только в `gdd.md` §6.2 (Адмирал / Губернатор / Генерал), кода нет |
@@ -53,7 +53,7 @@
 
 - **ядро** берёт их от АРХЕТИПА — `data/heroes.json`: `commander` 4, `ravager` 3,
   `vanguard` 2, `warden` 1; именно это число ограничивает `hero.fit`;
-- **прототип** берёт их от РЕДКОСТИ — `HERO_GRADES` 1/2/3/4 (`prototype/src/heroes.ts`).
+- **прототип** берёт их от РЕДКОСТИ — `HERO_GRADES` 1/2/3/4 (`game-client/src/heroes.ts`).
 
 Ядро при этом редкость НОСИТ, но не применяет — `gameState.ts`: *«Rarity tier … Drives the
 client roster's module-slot count; the core carries it but does not enforce slots»*.
@@ -88,7 +88,7 @@ client roster's module-slot count; the core carries it but does not enforce slot
 
 - **Предрасположенность** — 0 совпадений по всему репозиторию.
 - **Герой как предмет аккаунта.** Герой сегодня — экземпляр архетипа внутри матча, а не
-  собственность. Комментарий `prototype/src/heroes.ts` помечает это прямо: *«Grade is an
+  собственность. Комментарий `game-client/src/heroes.ts` помечает это прямо: *«Grade is an
   intrinsic property of a hero … the player doesn't pick it; **until a hero acquisition/
   collection system lands**, the roster is a fixed set of default heroes»*.
 - **Пустая болванка.** Герой рождается со `startAbilities`/`startPassives` из архетипа —

@@ -1293,7 +1293,7 @@ export const HeroArchetypeDefSchema = z.object({
 /** Session-end reward scale (SES-2 first slice, GDD §3.4) — the data knob for the
  *  XP table `victoryModule` reports on `match.ended`. XP per player =
  *  `xpParticipation + min(xpScoreCap, floor(score / xpScoreDivisor)) + (won ? xpWin : 0)`.
- *  Defaults mirror the prototype's meta formula (`prototype/src/meta.ts matchXp`:
+ *  Defaults mirror the prototype's meta formula (`game-client/src/meta.ts matchXp`:
  *  участие 40 + счёт до 100 + победа 160). GDD leaves smooth-vs-league place
  *  scaling open — the reported `place` is the substrate either maps onto. */
 export const RewardsDefSchema = z.object({

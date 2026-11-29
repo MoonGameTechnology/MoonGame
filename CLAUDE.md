@@ -16,7 +16,7 @@ navigation» in `AGENTS.md`.
 
 ## What this is
 
-Void Dominion — a mobile, **real-time**, massively-multiplayer space grand strategy
+Averion:Galactic War — a mobile, **real-time**, massively-multiplayer space grand strategy
 (Bytro-style genre, original everything). Real-time means continuous wall-clock time
 that runs 24/7 even while the player is offline — **not turn-based**; "asynchronous"
 describes the play pattern (drop in, issue orders that take real hours, drop out). The
@@ -32,19 +32,19 @@ Monorepo (pnpm workspaces):
   per-session `clientSeq`; stable `E_*` codes.
 - `packages/server` — the authoritative server (`MatchRoom`, Postgres store, offline
   scheduler, JWT auth; switched by env `AUTH_JWT_SECRET`, `GATE=1`, `ALLOWED_ORIGINS`).
-  Players actually reach the prototype host `prototype/netserver.ts`, which carries the same
+  Players connect to the game host `game-client/netserver.ts`, which carries the same
   slice: the Docker image runs it as `packages/server/dist/proto-server.mjs`.
-- `packages/client` — the PWA-first client meant to replace the prototype (decision record:
-  `docs/cross-platform-roadmap.md`). Players still play `prototype/`. `mobile/` — the thin
-  Capacitor wrapper (APK).
+- `game-client/` — the shipping Averion game client for browsers and the Android APK.
+  The `/dev` route serves its test build. The product name is Averion:Galactic War.
+- `packages/client` — shared client components and a separate PWA shell
+  (`docs/cross-platform-roadmap.md`). `mobile/` packages the game with Capacitor.
 - `packages/protocol` — the server↔client wire contract, declared ONCE (NETA2-4). The client
   imports it and never `@void/server`, so no server code reaches the browser bundle.
 - `decisions/` — **корневая папка, НЕ пакет**: чистые решения, общие обоим клиентам
   («что показать вместо списка», «можно ли нажимать кнопку»): чистая функция + типы + тест
   рядом, без DOM, сети и таймеров (`decisions/README.md`). Клиенты импортируют её
   относительным путём, как `/localization`. **Заводя клиентское решение, клади его СЮДА, а
-  не внутрь `prototype/src`**: решение внутри прототипа улучшает ровно тот клиент, который
-  планируется заменить. Правила МИРА сюда не кладут: они в `packages/shared-core`.
+  не внутрь `game-client/src`**: оба клиента используют общее решение. Правила МИРА сюда не кладут: они в `packages/shared-core`.
 - `data/` — game content as JSON. `docs/` — design docs.
 
 ## Commands
@@ -150,7 +150,7 @@ version, old saves), `add-game-content` (data).
 **Правило: в коде нет человекочитаемого текста. В коде есть КЛЮЧ.** Весь текст, который
 видит игрок, живёт в корневой папке `/localization`: одна локаль = один файл (`ru.ts` —
 источник, `en.ts`, `de.ts`, `pl.ts`, `es.ts`), плоская карта `ключ → текст`. Рантайм один
-на прототип и клиент — `localization/core.ts`; своей копии `t()` не заводи. Порядок работы,
+на игровой клиент и PWA — `localization/core.ts`; своей копии `t()` не заводи. Порядок работы,
 канон формулировок и что ловит каждый тест гейта — скилл `localization`: он нужен на ЛЮБУЮ
 задачу, где игрок что-то читает, даже если слово «локализация» не прозвучало.
 
@@ -162,7 +162,7 @@ tData('Metal Mine')             // ИМЯ игровых данных → клю
 ```
 
 - **Новый текст = сначала ключ в `ru.ts` + `en.ts`, потом `t('ключ')` в коде.** Гейт
-  (`prototype/src/i18n.test.ts`) роняет сборку на ключе, которого нет в обеих локалях, и на
+  (`game-client/src/i18n.test.ts`) роняет сборку на ключе, которого нет в обеих локалях, и на
   русском литерале внутри `t()`: такая строка доехала бы до игрока как есть.
 - **Формат ключа:** `домен.сущность.аспект`, kebab-case внутри сегмента.
 - **Слово при числе — формами в строке локали** (`{n|корабль|корабля|кораблей}`), а не

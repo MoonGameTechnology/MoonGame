@@ -99,7 +99,7 @@
 
 ## ONB-0 · Состояние первого запуска + воронка `[proto/srv]` ✅ (proto)
 
-> **Сделано (proto).** Чистая per-nick модель `prototype/src/onboarding.ts`
+> **Сделано (proto).** Чистая per-nick модель `game-client/src/onboarding.ts`
 > (`OnboardState {started, stepReached, completed, skipped}`, fail-secure
 > `parseOnboardState`, идемпотентные `markStarted/reachStep/markCompleted/markSkipped`,
 > `isOnboarded`, `welcomeMode` new/returning) + 17 юнит-тестов. Хранится в `localStorage`
@@ -135,7 +135,7 @@ brand-new / returning; хуки воронки (докуда дошёл), что
 
 ## ONB-1 · Движок гайд-марок (spotlight) `[proto]` ★ ✅
 
-> **Сделано.** Чистый движок `prototype/src/spotlight.ts` (DOM-free стейт-машина +
+> **Сделано.** Чистый движок `game-client/src/spotlight.ts` (DOM-free стейт-машина +
 > геометрия: `frameRects`/`placeBubble`) + браузерный адаптер `spotlightDom.ts`
 > (`startTour`) + data-цепочка `onboardingTour.ts` над реальными HUD-селекторами.
 > Оверлей z-50 (поверх HUD, ниже критичных модалок): 4 dim-панели по bounding-box узла
@@ -341,7 +341,7 @@ I — 60 ◆, 120 ⌖, 400 XP. `medals.sovereignsOnly` (медали, котор
 повтор опыт второй раз не даёт.
 
 Клиент спрашивает выплату при каждом входе в хаб, после заявки медали урока
-(`prototype/src/medalRewards.ts`, разбор ответа — `decisions/medalRewards.ts`). Окно
+(`game-client/src/medalRewards.ts`, разбор ответа — `decisions/medalRewards.ts`). Окно
 «Награды за медали» перечисляет степени с суммами и итог, ждёт, пока закроется окно награды
 за регистрацию или урок, и перечитывает опыт и кошельки. Выплата, пришедшая после выхода из
 хаба, показывается при следующем входе.
@@ -349,7 +349,7 @@ I — 60 ◆, 120 ⌖, 400 XP. `medals.sovereignsOnly` (медали, котор
 **Проверки:** `medalRewards.test.ts` (сервер: выплата и повтор, сбой экономики без двойного
 опыта, маршрут), `metaEconomy.test.ts`, `metaEconomyCatalog.test.ts`,
 `playerProfile.test.ts` (protocol), `decisions/medalRewards.test.ts`,
-`prototype/src/medalRewards.test.ts`; `smoke:registration-reward` и `smoke:corporation`
+`game-client/src/medalRewards.test.ts`; `smoke:registration-reward` и `smoke:corporation`
 проходят окно на ПК и телефоне (новый аккаунт получает 10 ◆ за медаль регистрации).
 
 ---
@@ -469,7 +469,7 @@ I — 60 ◆, 120 ⌖, 400 XP. `medals.sovereignsOnly` (медали, котор
 
 ## ONB-3 · Just-in-time интро механик (прогрессивное раскрытие) `[proto]` ✅
 
-> **Сделано.** Чистый `prototype/src/intros.ts`: `INTROS` — 6 карточек первого контакта
+> **Сделано.** Чистый `game-client/src/intros.ts`: `INTROS` — 6 карточек первого контакта
 > `{id, title, body, trigger}` (технологии, рынок, Хранитель, верфь, дипломатия) из готовой
 > обучающей копии; fail-secure `parseSeenIntros`, идемпотентные `markIntroSeen`/`hasSeenIntro`,
 > `resolveIntro(seen, id, {veteran}) → {card, seen}` — показывает ровно раз, ветерану suppress
@@ -513,7 +513,7 @@ panelOpen|firstAvailable|firstFail, copy }`.
 
 ## ONB-4 · Help/кодекс-хаб («?» везде) `[proto]` ✅
 
-> **Сделано.** Чистый индекс `prototype/src/codexIndex.ts` — `buildCodexIndex(data)`
+> **Сделано.** Чистый индекс `game-client/src/codexIndex.ts` — `buildCodexIndex(data)`
 > флэттит все юниты/здания в `CodexEntry[]` (`key` для deep-link, `title`, `category`,
 > `tags`) + `GLOSSARY` из 7 терминов-статей (async, туман, upkeep, орбита/высадка, трассы,
 > очки, коалиц-порог); `searchCodex(entries, query, textOf?)` — матч по заголовку+тегам,
@@ -555,7 +555,7 @@ per-panel «?» → deep-link в статью. RU/EN.
 > (seen-флаг, ветеран-suppress). **Только в сетевой партии** (заказ владельца 2026-09-24:
 > «убрать сообщение "мир идёт без вас"»; `introTrigger.ts`, правило 4): в соло-схватке мир
 > на выходе замирает и пропущенное не догоняет, а забег Sector Zero без игрока встаёт на
-> паузу (YAG-6.2) — карточка там обещала то, чего нет. (2) **Сводка возвращения:** чистый `prototype/src/recap.ts`
+> паузу (YAG-6.2) — карточка там обещала то, чего нет. (2) **Сводка возвращения:** чистый `game-client/src/recap.ts`
 > — `buildRecap(events, since)` фильтрует окно офлайна, группирует attention-first, считает
 > «требуют внимания» по emoji-маркерам (`⚔🚩☠💥`, язык-независимо); 5 юнит-тестов. main.ts:
 > `note()` зеркалит структурный `eventLog` (bounded 80, чистится на новый матч); оверлей
@@ -623,7 +623,7 @@ tier-порядок, щиты, клапан 240 раундов) без хук-к
 
 ## ONB-7 · Цели первой сессии / чек-лист успеха `[proto]` ✅
 
-> **Сделано.** Чистый `prototype/src/firstGoals.ts`: `FIRST_GOALS` (по цели на главу урока,
+> **Сделано.** Чистый `game-client/src/firstGoals.ts`: `FIRST_GOALS` (по цели на главу урока,
 > [ONB-15](#onb-15--цель-первой-сессии-на-каждую-главу-урока-proto-)), `metGoals(signals) → Set` (каждая цель по своему сигналу),
 > `mergeDone` (монотонно), `goalsComplete`. main.ts: `startFirstGoals()` в
 > `pendingGuide` снимает baseline (миры/уровни шахт/корпуса фрегатов/очки), сворачиваемый оверлей
@@ -658,7 +658,7 @@ tier-порядок, щиты, клапан 240 раундов) без хук-к
 контакте с «Альянсами»/вызовами.
 
 **Статус.** Реализовано поверх готового AvA-цикла (`ava-lifecycle-roadmap.md`, AVA-1..9 +
-AVA-C1/C2) и существующего ONB-3-движка (`prototype/src/intros.ts`). Два новых разовых
+AVA-C1/C2) и существующего ONB-3-движка (`game-client/src/intros.ts`). Два новых разовых
 интро: `corp` (первый `openCorp()` — что такое корпорация и вкладка «Войны») и `ava`
 (первое переключение на вкладку «Войны» — готовность сторон и вызов). Ветеран (XP > 0)
 помечается тихо, без показа карточки, как и остальные ONB-3-интро.

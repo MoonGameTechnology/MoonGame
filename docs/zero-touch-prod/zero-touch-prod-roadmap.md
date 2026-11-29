@@ -50,7 +50,7 @@ git, описание хоста как кода, хост с Caddy под аг�
 его коммита.
 **Сделано (2026-10-09):** `buildVersion()` (`packages/server/src/buildVersion.ts`) пропускает
 только hex-sha от 7 до 40 знаков и отдаёт первые 12; всё прочее из `GIT_SHA` отбрасывается,
-а не печатается. Оба входа (`main.ts` и `prototype/netserver.ts`, который и крутит образ)
+а не печатается. Оба входа (`main.ts` и `game-client/netserver.ts`, который и крутит образ)
 передают версию в `/health`; без `GIT_SHA` ответ прежний `{ ok: true }`. Смоук в
 `image.yml` (`SMOKE_VERSION`) не пускает в GHCR образ, чей `/health` не называет его коммит.
 

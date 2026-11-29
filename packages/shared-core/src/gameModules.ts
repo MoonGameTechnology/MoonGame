@@ -62,7 +62,7 @@ import { speedupModule } from './modules/speedup';
 
 /**
  * ОДИН СПИСОК МОДУЛЕЙ ИГРЫ (SLIM-4) — состав и порядок ядра для ОБОИХ хостов: прототипа
- * (`prototype/src/protoKernel.ts`; его крутит прод-хост `prototype/netserver.ts`) и
+ * (`game-client/src/protoKernel.ts`; его крутит прод-хост `game-client/netserver.ts`) и
  * канонического сервера (`packages/server/src/scenario.ts`). Порядок массива — порядок
  * выполнения (инвариант #6), он пишется в `kernel.manifest`.
  *

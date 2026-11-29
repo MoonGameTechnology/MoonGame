@@ -57,7 +57,7 @@
 ## Фаза 0 · Модель
 
 ### CC-0.1 · Схема цепочки + каталог блоков `[core][data]` ✅ (частично, прототип) — M
-**Сделано (prototype/src/game.ts):** цепочка = `QStep[]` на флот в `state.orders`
+**Сделано (game-client/src/game.ts):** цепочка = `QStep[]` на флот в `state.orders`
 (JSONB-сериализуемо, шаги `move|orbit|assault|load|unload|bombard|wait|repeat` + служебные
 штампы `until`/`blocked`); валидация — ручной type guard `isQStep` (fail-secure) + срез
 клиентских штампов в `order.enqueue`; лимиты `MAX_CHAIN_STEPS`=32, `wait`≤`MAX_WAIT_HOURS`.
@@ -82,7 +82,7 @@ in-core перенос драйвера остаётся опцией при п�
 действия; **fail-secure превзойдён:** невалидный шаг не скипается молча, а **блокирует
 цепочку с причиной** (`step.blocked`, `order.block`, событие `order.blocked` владельцу;
 `order.retry`/✕/живой приказ снимают блок) — мир не виснет, план не деградирует втихую.
-Тесты: `prototype/src/orderqueue.test.ts`.
+Тесты: `game-client/src/orderqueue.test.ts`.
 
 ## Фаза 2 · Триггеры `[core]`
 

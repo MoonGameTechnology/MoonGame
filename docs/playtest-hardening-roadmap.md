@@ -21,7 +21,7 @@
 **почти готово**: `TRUST_PROXY` → Fastify trustProxy (`main.ts:297`), Origin-allowlist
 на WS-upgrade (`wsServer.ts:195`), cookies не используются (ломаться нечему), клиент
 уже авто-апгрейдит `ws://`→`wss://` на https-странице. Дыра: Docker-образ запускает
-`prototype/netserver.mjs`, а тот **не проводит** `allowedOrigins`/`trustProxy` в
+`game-client/netserver.mjs`, а тот **не проводит** `allowedOrigins`/`trustProxy` в
 `createMultiplayerServer` (`netserver.ts:511-528`) — env-переменные в compose сейчас
 ничего не включают.
 

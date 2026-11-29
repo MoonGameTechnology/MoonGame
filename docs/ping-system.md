@@ -43,7 +43,7 @@
 `packages/client/src/multiplayer.ts` отправляет `placePing()` / `clearPing()` и передаёт
 серверные события в `onPingAdded` / `onPingRemoved`. Прототип подключает их в `main.ts`.
 
-`prototype/src/pingUi.ts` держит композер, список и попап маркера; `decisions/pingKind.ts`
+`game-client/src/pingUi.ts` держит композер, список и попап маркера; `decisions/pingKind.ts`
 задаёт три доступных вида и их значки. Выбранный вид проходит через сообщение сессии
 (`messageLog.ts` / `conversations.ts`) в список (`pingPanel.ts`) и карту (`mapMarks.ts`).
 Старые строки без типа остаются обычной меткой. Описание ограничено 80 символами.
@@ -64,9 +64,9 @@
 - `packages/server/src/pings.test.ts`: видимость союзникам, туман, права удаления,
   повторное удаление отсутствующего ID только для запросившего, однопозиционный меч,
   обязательный `to` для движения, TTL и ограничение частоты.
-- `prototype/src/pingUi.test.ts` и соседние тесты сообщений/списка: выбор вида, удаление
+- `game-client/src/pingUi.test.ts` и соседние тесты сообщений/списка: выбор вида, удаление
   нескольких своих ID без чужих, фильтрация просроченного и ожидание серверного ответа.
-- `pnpm smoke:pings` (`prototype/pingtest.mjs`, после сборки прототипа): настоящий браузер,
+- `pnpm smoke:pings` (`game-client/pingtest.mjs`, после сборки прототипа): настоящий браузер,
   ПК и тач, три вида меток и удаление кнопками списка и попапа.
 
 Направления дальнейшего развития — [open-questions-visuals-content-pings.md](archive/open-questions-visuals-content-pings.md).

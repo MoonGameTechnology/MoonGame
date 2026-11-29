@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createInitialState, createKernel, GAME_MODULES, type GameState } from '../packages/shared-core/src/index';
-import { data } from '../prototype/src/gameData';
+import { data } from '../game-client/src/gameData';
 import { drivers } from './ruleset-drivers';
 
 it('keeps a queued flight waiting while auto-assault is landing troops', () => {
