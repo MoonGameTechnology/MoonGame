@@ -117,7 +117,7 @@ describe('spy experience — deeds', () => {
     }
   });
 
-  it('a failure the spy walks away from is worth 0.3; a spy killed on its deed takes nothing home', () => {
+  it('a failure the spy walks away from is worth 1.5; a spy killed on its deed takes nothing home', () => {
     // The core never lets the odds fall below 5%: look at the seeds whose roll failed.
     let failures = 0;
     for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
@@ -131,7 +131,7 @@ describe('spy experience — deeds', () => {
       );
       if (ofType(failed.events, 'espionage.failed').length === 0) continue;
       failures++;
-      expect(linesOf(failed.state, 'p1')).toEqual({ theft: 0.3 });
+      expect(linesOf(failed.state, 'p1')).toEqual({ theft: 1.5 });
     }
     expect(failures).toBeGreaterThan(0);
     const killed = play(
@@ -144,7 +144,7 @@ describe('spy experience — deeds', () => {
     expect(linesOf(killed.state, 'p1')).toBeUndefined();
   });
 
-  it('points are kept to hundredths: 0.3 never drifts', () => {
+  it('successes and survived failures accumulate in the same skill', () => {
     const k = kernel([pin('espionage.chance', 0), pin('espionage.detect', 0)]);
     let s = baseState();
     let failed = 0;
@@ -156,8 +156,40 @@ describe('spy experience — deeds', () => {
       s = r.state;
     }
     expect(failed + done).toBe(10);
-    // Plain float sums of 0.3 drift (0.3 × 10 = 2.9999999999999996 — under rank 2).
-    expect(linesOf(s, 'p1')).toEqual({ sabotage: Math.round((failed * 3 + done * 10)) / 10 });
+    expect(linesOf(s, 'p1')).toEqual({ sabotage: failed * 1.5 + done });
+  });
+
+  it('an undetected rookie can retry from the same world with the newly earned rank', () => {
+    const chances = probe('espionage.chance');
+    const k = kernel([chances.mod]);
+    // First attempt fails unnoticed. The retry rolls 0.6268, between rookie and rank-one odds.
+    const s = { ...baseState(), rng: seedRng('retry-186') };
+    const order = (op: string) => ({
+      ...spy('p1', 'B', op), payload: { planetId: 'B', op, spyId: 1 },
+    });
+    const apply = (state: GameState, op: string, now: number) => {
+      const placed = k.applyAction(state, order(op), ctx(now));
+      if (!placed.ok) throw new Error(placed.code);
+      return placed.state;
+    };
+    const advance = (state: GameState, now: number) => {
+      const done = k.advanceTo(state, ctx(now));
+      if (!done.ok) throw new Error(done.code);
+      return done;
+    };
+    const onSite = apply(s, 'relocate', 0);
+    const failed = advance(apply(onSite, 'sabotage', 0), END);
+    expect(ofType(failed.events, 'espionage.rankUp')[0]?.payload).toMatchObject({ spyId: 1, line: 'sabotage', rank: 1 });
+    expect(failed.state.spies!.p1![0]).toMatchObject({ state: 'wait', location: 'B', lines: { sabotage: 1.5 } });
+    const retry = apply(failed.state, 'sabotage', END);
+    expect(retry.players.p1!.resources.credits).toBeLessThan(failed.state.players.p1!.resources.credits!);
+    const finish = retry.spies!.p1![0]!.arrivesAt!;
+    expect(finish - END).toBeCloseTo(END * 0.96);
+    const retried = advance(retry, finish);
+    expect(ofType(retried.events, 'espionage.succeeded')).toHaveLength(1);
+    expect(linesOf(retried.state, 'p1')).toEqual({ sabotage: 2.5 });
+    expect(chances.seen).toHaveLength(2);
+    expect(chances.seen[1]! - chances.seen[0]!).toBeCloseTo(0.03);
   });
 
   it('a save before SPM-2: the old pool moves into the line at the first award', () => {

@@ -131,7 +131,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * network of named spies (`state.spies`; `espionage.agents` pipeline, pinned starting count), all resting
  * in the capital at the start. A relocation pays for travel to a planet or a rendezvous
  * with an identified fleet. On arrival the agent waits. A separate local order pays for
- * the deed and starts its work clock. Waiting is safe. Done, failed, recalled or cancelled
+ * the deed and starts its work clock. Waiting is safe, including after an undetected failure. Recalled or cancelled
  * (`espionage.cancel`), a spy flies home to the capital — and on to a new one if the capital
  * moved; with no capital at all it lies low (`hidden`): no orders, no risk, until there is
  * one. No free spy → `E_NO_AGENT`, nothing paid; a killed spy's slot is refilled in
@@ -586,7 +586,7 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '3.3.0',
+  version: '3.4.0',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);
@@ -696,7 +696,8 @@ export const espionageModule: GameModule = {
       if (detected) exposed(h, victim, owner, planetId);
 
       if (!succeeded) {
-        outcome(h, owner, spy, killed);
+        if (detected) outcome(h, owner, spy, killed);
+        else waitThere(spy);
         // Addressed to the actor (`owner` routes the event through the fog filter).
         h.emit('espionage.failed', {
           owner,
