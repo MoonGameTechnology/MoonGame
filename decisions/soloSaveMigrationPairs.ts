@@ -611,6 +611,9 @@ export const TACTICAL_BALANCE_SOLO_MIGRATION = after(PICKET_OPTICS_SOLO_MIGRATIO
   toData: '0.1.105', toDataHash: '10fe72aa603531', toRules: '012ae772347c25',
 });
 
+/** Treaty ledgers are optional. Existing solo games begin with their current diplomatic relations. */
+export const PROVINCE_TREATIES_SOLO_MIGRATION = after(TACTICAL_BALANCE_SOLO_MIGRATION, { toRules: '0dcf104bdf189e' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -684,4 +687,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PROGRESSIVE_STARS_SOLO_MIGRATION,
   PICKET_OPTICS_SOLO_MIGRATION,
   TACTICAL_BALANCE_SOLO_MIGRATION,
+  PROVINCE_TREATIES_SOLO_MIGRATION,
 ];

@@ -24,6 +24,8 @@ export const ACTION_TYPES = new Set([
   'coalition.leave',
   'diplomacy.decline',
   'diplomacy.declare',
+  'diplomacy.embargo',
+  'diplomacy.treaty',
   'diplomacy.mapshare',
   'espionage.cancel',
   'espionage.defector.accept',

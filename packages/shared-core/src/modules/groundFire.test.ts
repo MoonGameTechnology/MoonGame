@@ -275,7 +275,13 @@ describe('удар шаттлов по миру бьёт его войска (RO
 
   it('по войскам не враждебного мира огонь не идёт', () => {
     const s = raid([['militia', 3]]);
-    expect(garrisonHp(struck({ ...s, diplomacy: { 'p1|p2': 'peace' } }), 'B')).toBe(42);
+    const diplomacy = { 'p1|p2': 'peace' } as const;
+    expect(shuttleKernel.applyAction({ ...s, diplomacy }, strikeB, ctx(0))).toMatchObject({ok:false,code:'E_NOT_HOSTILE'});
+    const flight = shuttleKernel.applyAction(s, strikeB, ctx(0));
+    if (!flight.ok) throw new Error(flight.code);
+    const arrival = okAdvance(shuttleKernel.advanceTo({ ...flight.state, diplomacy }, ctx(HOUR)));
+    expect(garrisonHp(arrival.state, 'B')).toBe(42);
+    expect(arrival.events.some(e => e.type === 'planet.bombarded')).toBe(false);
   });
 
   it('последнего бойца с воздуха не добить', () => {

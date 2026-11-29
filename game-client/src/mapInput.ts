@@ -95,7 +95,7 @@ import {
   type MapNode,
 } from './game';
 import { pcUi } from './graphicsPrefs';
-import { orderMerge, tryAssaultGroup, tryMoveEdgeGroup, tryMoveGroup } from './groupOrders';
+import { tryShuttleWorld, orderMerge, tryAssaultGroup, tryMoveEdgeGroup, tryMoveGroup } from './groupOrders';
 import {
   aiming,
   allyAim,
@@ -291,7 +291,7 @@ function aloftAimTap(
   );
   const node = foe ? null : nearestHit(game.nodes(), (nn) => world(nn), mx, my, rNode);
   if (foe) playerOrder(redirectSquadron(ME, strikeId, { targetFleetId: foe.id }));
-  else if (node) playerOrder(redirectSquadron(ME, strikeId, { targetPlanetId: node.id }));
+  else if (node) tryShuttleWorld(redirectSquadron(ME, strikeId, { targetPlanetId: node.id }), node.id, !!s.strikes?.find(st => st.id === strikeId)?.cargo?.length);
   else game.note(t('hint.wing-cancelled'));
 }
 
@@ -438,9 +438,9 @@ function strikeTap(aim: NonNullable<typeof strikeAim>, mx: number, my: number, r
     game.note(t('hint.wing-empty'));
   } else if (planetId || foe) {
     const target = planetId ? { targetPlanetId: planetId } : { targetFleetId: foe!.id };
-    playerOrder(missile
-      ? launchMissiles(ME, from, squadronId, target, missile)
-      : strikeShuttle(ME, from, squadronId, target));
+    const order = missile ? launchMissiles(ME, from, squadronId, target, missile) : strikeShuttle(ME, from, squadronId, target);
+    if (!missile && planetId) tryShuttleWorld(order, planetId, !!game.squadronAt(squadronId)?.sq.cargo?.length);
+    else playerOrder(order);
   } else {
     game.note(t('hint.wing-cancelled'));
   }

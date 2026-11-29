@@ -62,6 +62,8 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'ally.order': { ally: 'p2', kind: 'scout', planet: 'home_p1' },
   'ally.cancel': { ally: 'p2' },
   'diplomacy.declare': { target: 'p2', stance: 'war' },
+  'diplomacy.treaty': { op: 'offer', target: 'p2', give: { passage: { provinces: null, landing: false } }, request: {} },
+  'diplomacy.embargo': { target: 'p2', changes: [{resource: 'metal', mode: 'sell'}] },
   'diplomacy.mapshare': { target: 'p2', on: true },
   'diplomacy.decline': { target: 'p2' },
   'coalition.create': {},

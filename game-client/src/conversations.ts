@@ -18,10 +18,14 @@ import {
   coalitionOf,
   getOffer,
   getStance,
+  offerKey,
   hasMapShareOffer,
   type DiplomaticStance,
   type GameState,
 } from '../../packages/shared-core/src/index';
+import { supportsMatchAction } from './matchRulesCatalog';
+import { treatyHistory } from '../../packages/shared-core/src/state/treaties';
+import { treatyButton, treatyCard } from './treatyCards';
 import { coalitionChatShown, shownDms } from '../../decisions/diploChats';
 import { pingGlyph, type PingMarkerKind } from '../../decisions/pingKind';
 import { t } from '../../localization/runtime';
@@ -61,6 +65,7 @@ export const GROUP_CHANNELS = new Set([COALITION, CH_SESSION, CH_GLOBAL]);
 export interface ConversationsHost {
   /** Состояние матча (читается заново на каждую отрисовку — оно заменяется, не мутируется). */
   state(): GameState;
+  placeName?(id: string): string;
   /** Чьё это место: место, за которое вы играете. */
   me(): string;
   /** Журнал сообщений сессии — им владеет `messageLog.ts` (читает ещё окно чата). */
@@ -135,6 +140,8 @@ export function initConversations(host: ConversationsHost): {
     const s = host.state();
     const me = host.me();
     return (
+      !!s.resourceEmbargoes?.[offerKey(me, id)] || !!s.resourceEmbargoes?.[offerKey(id, me)] ||
+      treatyHistory(s, me, id).length > 0 ||
       getOffer(s, me, id) !== null ||
       getOffer(s, id, me) !== null ||
       hasMapShareOffer(s, me, id) ||
@@ -209,6 +216,12 @@ export function initConversations(host: ConversationsHost): {
         ? offerLineHtml(m, key, m.offer, m.from === me, (i === lastIn && inShown) || (i === lastOut && outShown))
         : convoLineHtml(m),
     );
+    if (dm) {
+      const items = lines.map((html, i) => ({ at: msgs[i]!.at, html }));
+      for (const row of treatyHistory(s, me, key)) items.push({at: row.at, html: treatyCard(row, me, host.placeName ?? (id => id))});
+      items.sort((a,b) => a.at - b.at);
+      lines.splice(0, lines.length, ...items.map(item => item.html));
+    }
     // Предложение без своей строки (журнал сессии не переживает перезагрузку и держит
     // последние 300 строк) всё равно ждёт ответа: запрос встаёт в конец переписки.
     if (liveIn !== null && !inShown) lines.push(offerLineHtml(null, key, liveIn, false, true));
@@ -229,6 +242,7 @@ export function initConversations(host: ConversationsHost): {
   function convoListHtml(): string {
     settleOpen();
     // COAL-1: личка — только с тем, с кем есть переписка или предложение.
+    const pending = (id: string) => getOffer(host.state(), id, host.me()) !== null || treatyHistory(host.state(), host.me(), id).some(row => row.to === host.me() && row.status === 'pending');
     const dms = shownDms({
       others: host.seats().filter((id) => id !== host.me()),
       open: convoOpen,
@@ -237,8 +251,7 @@ export function initConversations(host: ConversationsHost): {
     }).sort(
       (a, b) =>
         // чат, где ждут МОЕГО ответа на предложение, — наверху: длинный список его не прячет
-        Number(getOffer(host.state(), b, host.me()) !== null) -
-          Number(getOffer(host.state(), a, host.me()) !== null) ||
+        Number(pending(b)) - Number(pending(a)) ||
         (convoLast(b)?.at ?? -1) - (convoLast(a)?.at ?? -1) ||
         host.nameOf(a).localeCompare(host.nameOf(b)),
     );
@@ -266,9 +279,10 @@ export function initConversations(host: ConversationsHost): {
           : '—';
         // Входящее предложение ждёт ответа — чат видно в списке сразу, не открывая его.
         const asked = getOffer(host.state(), id, host.me());
-        const ask = asked !== null;
+        const treaty = treatyHistory(host.state(), host.me(), id).some(row => row.to === host.me() && row.status === 'pending');
+        const ask = asked !== null || treaty;
         const flag = ask
-          ? `<span class="dp-cv-ask" title="${esc(t('diplo.offer.in', { who: host.nameOf(id), what: host.stanceLabel(asked) }))}">●</span>`
+          ? `<span class="dp-cv-ask" title="${esc(asked ? t('diplo.offer.in', { who: host.nameOf(id), what: host.stanceLabel(asked) }) : t('treaty.pending'))}">●</span>`
           : '';
         return (
           `<button class="dp-cv${convoOpen === id ? ' on' : ''}${ask ? ' ask' : ''}" data-convo="${id}">` +
@@ -298,7 +312,7 @@ export function initConversations(host: ConversationsHost): {
     return (
       `<div class="dp-thread">` +
       // «←» видна только на телефоне: там список чатов и переписка — два экрана.
-      `<div class="dp-thhead"><button class="dp-back btn-quiet" aria-label="${t('chat.back')}">←</button><span>${title}</span></div>` +
+      `<div class="dp-thhead"><button class="dp-back btn-quiet" aria-label="${t('chat.back')}">←</button><span>${title}</span>${GROUP_CHANNELS.has(convoOpen) || !supportsMatchAction('diplomacy.treaty') ? '' : treatyButton('list', t('treaty.list'))}</div>` +
       `<div class="dp-feed" id="dp-feed">${convoFeedInnerHtml(convoOpen)}</div>` +
       (GROUP_CHANNELS.has(convoOpen) ? '' : host.threadDiploHtml(convoOpen)) +
       compose +

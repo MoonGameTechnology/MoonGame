@@ -4,6 +4,7 @@
  */
 import type { GameState, PlanetId, PlayerId } from './gameState';
 import { getStance } from './diplomacy';
+import { grantsPassage } from './treaties';
 import { knownOwner } from './knownOwner';
 
 /** Is `owner`'s territory closed to `playerId` — a player it is at PEACE with (D2)? */
@@ -13,7 +14,8 @@ export function closedTo(state: GameState, playerId: PlayerId, owner: PlayerId |
 
 /** The world's REAL owner closes it to the mover — the rule the flight itself obeys. */
 export function trulyClosed(state: GameState, playerId: PlayerId, id: PlanetId): boolean {
-  return closedTo(state, playerId, state.planets[id]?.owner ?? null);
+  const owner = state.planets[id]?.owner ?? null;
+  return closedTo(state, playerId, owner) && !grantsPassage(state, owner, playerId, id);
 }
 
 /**
@@ -27,7 +29,6 @@ export function trulyClosed(state: GameState, playerId: PlayerId, id: PlanetId):
  * border the player cannot see is met in flight instead (`haltAtBorder`).
  */
 export function knownClosed(state: GameState, playerId: PlayerId, id: PlanetId): boolean {
-  return (
-    trulyClosed(state, playerId, id) && closedTo(state, playerId, knownOwner(state, playerId, id))
-  );
+  const owner = knownOwner(state, playerId, id);
+  return trulyClosed(state, playerId, id) && closedTo(state, playerId, owner) && !grantsPassage(state, owner, playerId, id);
 }

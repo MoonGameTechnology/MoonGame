@@ -12,6 +12,7 @@ import { legT } from '../state/fleetPosition';
 import { fleetTravelSpeed, planRoute, routeDistance } from '../state/route';
 import { forkAt, forkTAtStart, laneRoadLength, legEndT, snapToFork } from '../state/roads';
 import { corridorVeto, isCorridorEdge } from '../state/corridor';
+import { knownOwner } from '../state/knownOwner';
 import { knownClosed } from '../state/rightOfWay';
 
 /**
@@ -432,6 +433,28 @@ function planJourney(
   return best;
 }
 
+/** Name the visible border owners only when the same course has no legal detour. */
+export function courseBlockers(state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>): string[] {
+  let fleet = state.fleets[fleetId];
+  if (!fleet || fleet.battleId || (target.to !== undefined && fleet.location === target.to)) return [];
+  const mv = fleet.movement;
+  if (mv) {
+    if (isCorridorEdge(state, mv.from, mv.to)) return [];
+    fleet = { ...fleet, location: null, movement: null, edge: {
+      from: mv.from, to: mv.to, t: Math.min(1 - EPS, Math.max(EPS, legT(mv, state.time))),
+    } };
+  }
+  const routes = new RouteCache();
+  const payload = { fleetId, ...target };
+  const plan = planJourney(state, routes, fleet, payload);
+  if (!plan || 'error' in plan || rightOfWayPlan(state, routes, fleet, payload, fleet.owner, plan, false) !== 'E_NO_RIGHT_OF_WAY') return [];
+  const owners = new Set<string>();
+  for (const id of plan.hops) {
+    if (knownClosed(state, fleet.owner, id)) owners.add(knownOwner(state, fleet.owner, id)!);
+  }
+  return [...owners];
+}
+
 /**
  * Movement — a base module (docs/modulesystem.md). Turns the intent `fleet.move`
  * into a real-time journey along the lane graph: it routes with Dijkstra and
@@ -450,7 +473,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.10.0',
+  version: '1.11.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -658,6 +681,10 @@ export const movementModule: GameModule = {
       }
     };
     api.provideCapability('fleet.reconcileVisibility', reconcileVisibility);
+    api.on('diplomacy.treaty.changed', (event, h) => {
+      const { op } = event.payload as { op: string };
+      if (op === 'end' || op === 'accept') reconcileVisibility(h);
+    });
     api.on('diplomacy.changed', (_event, h) => reconcileVisibility(h));
 
     api.on('fleet.arrival', (event, h) => {

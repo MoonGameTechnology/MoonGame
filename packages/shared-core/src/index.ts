@@ -646,7 +646,7 @@ export {
 
 // Base modules (plugins) — opt-in via the manifest passed to createKernel.
 export { economyModule, BROWNOUT, pausedUpkeep } from './modules/economy';
-export { movementModule } from './modules/movement';
+export { courseBlockers, movementModule } from './modules/movement';
 export { combatModule } from './modules/combat';
 export { orbitalModule, BOMBARD_FRACTION } from './modules/orbital';
 export { interceptModule } from './modules/intercept';

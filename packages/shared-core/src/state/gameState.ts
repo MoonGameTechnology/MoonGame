@@ -1080,6 +1080,9 @@ export interface GameState {
    *  стойки), расторгается односторонне и рвётся сам при объявлении войны. Симметричен
    *  и ПУБЛИЧЕН, как `diplomacy`: кто с кем делится картой — не тайна. */
   mapShares?: Record<string, true>;
+  /** Private treaty history indexed by unordered pair, and trading restrictions by issuer and target. */
+  treaties?: Record<string, import('./treaties').Treaty[]>;
+  resourceEmbargoes?: Record<string, Record<string, import('./treaties').EmbargoMode>>;
   /** Стоящие ПРЕДЛОЖЕНИЯ обмена картами, ключ — направленный `offerKey` (`from>to`).
    *  Приватны для двух сторон, как `diplomacyOffers` — `visibleState` вырезает чужие
    *  переговоры. */

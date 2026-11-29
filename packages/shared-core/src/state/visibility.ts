@@ -1,3 +1,4 @@
+import { projectTreaties } from './treaties';
 import { projectSessionFactions } from './sessionFactions';
 import { buildingLevel, type GameData, type UnitDef } from '../data/schemas';
 import { observedSwarm } from './swarmIntel';
@@ -1163,6 +1164,7 @@ function project(
   // peace with whom. Keep only offers the viewer sends or receives; a map left
   // EMPTY after the strip is removed entirely — otherwise the undefined→{} flip
   // rides a third party's delta and leaks "someone made the match's first offer".
+  projectTreaties(view, viewerId);
   if (view.mapShareOffers) {
     // MAPSHARE-1: предложение обмена картами — переговоры двоих, как и стоечный оффер.
     for (const key of Object.keys(view.mapShareOffers)) {

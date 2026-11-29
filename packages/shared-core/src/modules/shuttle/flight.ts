@@ -46,7 +46,7 @@ import {
   applyDamageToSide,
   beachheadOf,
   hookedDamage,
-  isAllied,
+  mayLand,
   isHostile,
   removeIfWiped,
 } from '../../util/combat';
@@ -54,7 +54,6 @@ import { basePosition } from '../../state/strikePosition';
 import { distance } from '../../state/route';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { fleetPositionAt } from '../../state/fleetPosition';
-import { hasMapShare } from '../../state/diplomacy';
 import { isCapturable } from '../../state/sectorKind';
 import { isForkSite } from '../../state/forkSite';
 import { isMineFleet } from '../../state/minefields';
@@ -192,10 +191,7 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   const cargo = (strike.cargo ?? []).filter((st) => st.count > 0);
   const share = hullShare(strike.units, strike.damage, h.ctx.data);
   const owner = strike.owner;
-  const friendly =
-    planet.owner === owner ||
-    (planet.owner !== null &&
-      (isAllied(h, owner, planet.owner) || hasMapShare(h.state, owner, planet.owner)));
+  const friendly = mayLand(h, owner, planet.owner, planet.id);
   let landed = cargo;
   let mode: 'reinforce' | 'capture' | 'beachhead' | 'lost' = 'lost';
   // MSB-4: свой плацдарм на этом мире и чужие — разные случаи. Свой принимает

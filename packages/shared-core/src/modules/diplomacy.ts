@@ -1,3 +1,4 @@
+import { registerTreaties, closeTreaties } from './diplomacy/treaties';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { hasFixedSides } from '../action/matchMode';
 import type { DiplomaticStance } from '../state/gameState';
@@ -11,6 +12,7 @@ import {
   isBotPair,
   offerInvolves,
   offerKey,
+  pairKey,
   setMapShare,
   setMapShareOffer,
   setOffer,
@@ -147,6 +149,7 @@ function escalate(
   // Делиться разведкой и пускать войска к тому, кому только что объявил войну, —
   // противоречие, и держать такой договор значило бы отдавать врагу свою карту.
   if (stance === 'war') {
+    closeTreaties(h.state.treaties?.[pairKey(me, target)]);
     setMapShare(h.state, me, target, false);
     clearMapShareOffers(h.state, me, target);
   }
@@ -167,9 +170,10 @@ function fixedPair(h: HandlerContext, a: PlayerId, b: PlayerId): boolean {
 
 export const diplomacyModule: GameModule = {
   id: 'diplomacy',
-  // 1.7.0: delayed departures, founder kicks and a post-departure re-entry lock.
-  version: '1.7.0',
+  // 1.8.0: private province passage agreements and resource-specific embargoes.
+  version: '1.8.0',
   setup(api) {
+    registerTreaties(api);
     api.provideCapability<DiplomacyCapability>('diplomacy', {
       getRelation: (state, a, b) => stanceToRelation(getStance(state, a, b)),
       declareWar: (h, a, b, cause) => {
@@ -477,8 +481,7 @@ export const diplomacyModule: GameModule = {
     });
 
     // An eliminated player can never counter-declare, so their standing offers
-    // (sent OR received) would hang in state and in the counterparty's view
-    // forever — sweep them the moment the player falls.
+    // (sent or received) would hang forever in the counterparty's view.
     api.on('player.eliminated', (event, h) => {
       const playerId = (event.payload as { playerId?: string })?.playerId;
       if (typeof playerId !== 'string') return;

@@ -9,6 +9,7 @@ export function useNetworkRules(rules?: MatchRulesCatalog): void {
 export function networkClockScale(): number { return selected?.clockScale ?? 1; }
 export function networkConfig(): MatchConfig | undefined { return selected?.config; }
 /** Modern local reducers cannot veto valid commands belonging to another engine. */
+export function supportsMatchAction(type: string): boolean { return !actions || actions.has(type); }
 export function networkProbe(action: Action): string | null | undefined {
   if (!actions) return undefined;
   return actions.has(action.type) ? null : 'E_UNKNOWN_ACTION';

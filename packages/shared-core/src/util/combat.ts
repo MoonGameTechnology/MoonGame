@@ -1,3 +1,4 @@
+import { grantsLanding } from '../state/treaties';
 import { announceCasualty } from './casualties';
 import { captureCasualtyCost, partitionCasualtyCost } from './casualtyCost';
 import type { HandlerContext } from '../kernel/module';
@@ -188,6 +189,10 @@ export function isAllied(h: HandlerContext, a: string, b: string): boolean {
     return diplomacy.getRelation(h.state, a, b) === 'ally';
   }
   return getStance(h.state, a, b) === 'alliance';
+}
+
+export function mayLand(h: HandlerContext, guest: string, owner: string | null, province: string): boolean {
+  return grantsLanding(h.state, owner, guest, province, owner !== null && isAllied(h, guest, owner));
 }
 
 export function isHostile(h: HandlerContext, a: string, b: string): boolean {
