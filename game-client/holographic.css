@@ -651,3 +651,31 @@ body.holo-ui .termtip b{font-size:var(--fs-body);}
 .report-pages{display:flex;flex-wrap:wrap;gap:8px;}
 .report-pages button{flex:1 1 auto;}
 .chat-translate{padding:.15rem .35rem;font-size:var(--fs-caption);}.report-dialog blockquote{margin:.65rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.report-dialog [role=status]{white-space:pre-wrap}
+
+/* Bilateral treaty cards share the same layout in chat and in the agreement history. */
+.tr-card,.tr-dialog {box-sizing:border-box;color:var(--text,#d6edf0);background:#10212b;border:1px solid #42616a;border-radius:12px}
+.tr-card {padding:12px;margin:8px 0;overflow-wrap:anywhere;text-align:left}
+.tr-card header,.tr-dialog header,.tr-card footer,.tr-dialog nav {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tr-card header,.tr-dialog header {justify-content:space-between}
+.tr-card small,.tr-dialog small {color:#a9dad3}
+.tr-card dl {margin:10px 0}
+.tr-card dt {font-size:.85em;color:#a9c4cb}
+.tr-card dd {margin:2px 0 8px}
+.tr-dialog {color-scheme:dark;width:min(calc(var(--vpw,100%) * .96),540px);max-height:calc(var(--vph,100%) * .88);overflow:auto;overscroll-behavior:contain;padding:clamp(12px,calc(var(--vpw,100%) * .03),24px)}
+.tr-dialog::backdrop {background:#030b12cf}
+.tr-dialog header h2 {margin:0 0 8px;font-size:1.25em}
+.tr-dialog fieldset {margin:12px 0;padding:12px;border:1px solid #44616b;border-radius:8px;min-width:0}
+.tr-dialog label {display:block;margin:8px 0}
+.tr-dialog select,.tr-dialog input[type=number] {width:100%;min-height:44px;margin-top:4px;color:inherit;background:#0b1924;border:1px solid #55717a;border-radius:6px;padding:6px}
+[data-treaty] {white-space:normal;min-height:44px;border:1px solid #48727a;color:#e2f5f2;background:#142d39;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+[data-treaty=accept],[data-treaty=send],[data-treaty=save] {background:#174849;border-color:#64aca3}
+.tr-dialog [hidden] {display:none}
+.tr-dialog [role=alert] {color:#ffc29c;margin-bottom:0}
+.tr-map {display:block;width:100%;max-height:230px;background:#07141c;border-radius:6px}
+.tr-map line {stroke:#35525e;vector-effect:non-scaling-stroke}
+.tr-map circle {fill:#3c515c}
+.tr-map .eligible {fill:#8099a3}
+.tr-map .selected {fill:#65e4d3;stroke:#e9ffff;vector-effect:non-scaling-stroke}
+.tr-provinces {max-height:160px;overflow:auto}
+.tr-provinces label {display:flex;align-items:center;gap:7px;min-height:44px;margin:0}
+.dp-thhead [data-treaty] {margin-inline-start:auto;flex-shrink:0}

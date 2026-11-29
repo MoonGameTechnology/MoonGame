@@ -18,11 +18,12 @@
  */
 import type { Action, Fleet, GameState } from '../../packages/shared-core/src/index';
 import {
+  courseBlockers,
   fleetHoldFree,
   fleetShuttleBay,
   knownOwner,
   MAX_CHAIN_STEPS,
-  planRoute,
+  getStance,
   sumUnitStat,
   type ChainStep,
 } from '../../packages/shared-core/src/index';
@@ -33,7 +34,7 @@ import { bombardCommandAvailable } from '../../decisions/bombardCommand';
 import { afterLoadSteps, splitByLoading, type DeferredOrder } from '../../decisions/loadingOrders';
 import { mergePlan } from '../../decisions/mergeOrders';
 import { refusalKeyOf, refusalText as errText } from '../../decisions/refusalText';
-import { laneEnds, warConfirmPlan } from '../../decisions/warOrders';
+import { warConfirmPlan } from '../../decisions/warOrders';
 import { assaultPlan } from './assaultDispatch';
 import { esc } from './format';
 import {
@@ -41,7 +42,6 @@ import {
   bombardFleet,
   canOrder,
   canOrderAll,
-  canTraverse,
   data,
   declareWar,
   mergeFleet,
@@ -53,7 +53,7 @@ import {
   unloadArmy,
 } from './game';
 import { troopsPlan } from './interaction';
-import { fleetNode } from './mapFog';
+import { grantsLanding } from '../../packages/shared-core/src/state/treaties';
 import { NET } from './netSession';
 import { playerOrder } from './orderPipeline';
 import { isGroundUnit } from './planetSummary';
@@ -111,6 +111,7 @@ export interface WarPrompt {
   /** PC ШТУРМ command: confirm → the moved fleets also assault on arrival; the
    *  prompt reads as "this is a friendly faction's world — declare war?". */
   assault?: boolean;
+  shuttle?: { action: Action; cargo: boolean };
 }
 // A staged move that would cross territory of a player you're at PEACE with: held
 // until you confirm in the war-prompt (declaring war opens the route) or cancel.
@@ -183,7 +184,7 @@ export function troopsInputFor(fleetId: string): TroopsInput | null {
     docked: !f.movement && !f.battleId,
     worldMine: mine,
     carriesGround: carried.length > 0,
-    landingAllowed: () => canOrder(s, unloadArmy(ME, fleetId, carried[0]!.unit, 1)) === null,
+    landingAllowed: () => grantsLanding(s, knownOwner(s, ME, here.id), ME, here.id) && canOrder(s, unloadArmy(ME, fleetId, carried[0]!.unit, 1)) === null,
   });
   if (gate === 'closed') return null;
   const units = armyTransferRows(s, f, mine, data);
@@ -215,49 +216,19 @@ function blockerName(id: string): string {
   const name = game.world().players[id]?.name;
   return name !== undefined ? houseDisplayName(name) : (game.seatName(id) ?? id);
 }
-/** Distinct PEACE owners that make the move IMPOSSIBLE without a war — mirrors the
- *  kernel's D2 gate, including its detour: since the right-of-way fix the kernel
- *  reroutes AROUND peace-locked territory, so a blocker on the shortest path is not
- *  a blocker if a peaceful detour exists. Prompting war for it anyway (the pre-fix
- *  behaviour) pushed players into wars the move never needed. Empty ⇒ move is free. */
-/**
- * RULES-4. ЗАПЕРТ ЛИ ход миром — вердикт ядра по тому самому приказу, который сайт и
- * издаст. Решение принимает ядро; `peaceBlockers` ниже только НАЗЫВАЕТ виновников для
- * окна войны (в вердикте имён нет, там код — это «подача», а не правило).
- *
- * Что это чинит. `peaceBlockers` строит маршрут из ОДНОГО ближайшего узла
- * (`fleetNode`: t≤0.5 ? from : to), а ядро — из ОБОИХ концов ребра, на котором
- * припаркован флот (`originsOf`), выбирая самую дешёвую пару. Для припаркованного на
- * ребре флота это расходилось в обе стороны: клиент говорил «путь свободен» и приказ
- * ловил `E_NO_RIGHT_OF_WAY`, либо клиент требовал объявления войны там, где ядро
- * спокойно проехало бы другим концом.
- */
-function peaceBlocked(action: Action): boolean {
-  return canOrder(game.world(), action) === 'E_NO_RIGHT_OF_WAY';
+function shuttleBlocker(id: string, cargo: boolean): string | null {
+  const state = game.world();
+  const me = game.me();
+  const owner = knownOwner(state, me, id);
+  if (!owner || owner === me || getStance(state, owner, me) === 'war') return null;
+  if (cargo && grantsLanding(state, owner, me, id)) return null;
+  return owner;
 }
-/** Кого назвать в окне войны, когда ядро уже сказало «заперто». Список — объяснение,
- *  а не решение: вердикт выше принят ядром. */
-function peaceBlockers(fleet: Fleet, toId: string): string[] {
-  const from = fleetNode(fleet);
-  if (!from) return [];
-  const s = game.world();
-  const ME = game.me();
-  // FOG-LEAK: и закрыт, и виден — тем же правилом, каким ядро отбило приказ. Хозяин
-  // неразведанного мира в окно войны не попадает: соло держит полный мир, и настоящий
-  // владелец здесь назвал бы того, кого игрок не видел.
-  const locked = (owner: string | null): boolean => owner != null && !canTraverse(s, ME, owner);
-  const peaceLocked = (id: string): boolean =>
-    locked(s.planets[id]?.owner ?? null) && locked(knownOwner(s, ME, id));
-  // The same veto predicate the kernel replans with; planRoute exempts the
-  // destination, so a reachable-by-detour move reports at most the DESTINATION's
-  // owner (landing on their world genuinely needs the war declaration).
-  const route = planRoute(s, from, toId, peaceLocked) ?? planRoute(s, from, toId) ?? [toId];
-  const set = new Set<string>();
-  // A parked ship has not reached the routing node yet. Dijkstra omits it,
-  // but entering that endpoint may be exactly why the core rejected the move.
-  const entered = fleet.edge ? [from, ...route] : route;
-  for (const hop of entered) if (peaceLocked(hop)) set.add(s.planets[hop]!.owner!);
-  return [...set];
+export function tryShuttleWorld(action: Action, destId: string, cargo: boolean): void {
+  const owner = shuttleBlocker(destId, cargo);
+  if (!owner) { playerOrder(action); return; }
+  warPrompt = { fleetIds: [], destId, blockers: [owner], assault: true, shuttle: { action, cargo } };
+  renderWarPrompt();
 }
 /** Живые флоты из выбора: ссылка могла пережить сам флот (погиб, слился, доставлен). */
 function livingFleets(fleetIds: readonly string[]): Fleet[] {
@@ -272,10 +243,7 @@ export function tryMoveGroup(fleetIds: string[], destId: string, askLoading = tr
   const movers = moveMovers(livingFleets(fleetIds), destId);
   if (!movers.length) return;
   if (askLoading && stageLoadPrompt(movers, { kind: 'move', to: destId })) return;
-  const blockers = collectBlockers(movers, (id) =>
-    // ядро пропускает — объезд есть, виновников по этому флоту нет
-    peaceBlocked(moveFleet(ME, id, destId)) ? peaceBlockers(game.world().fleets[id]!, destId) : [],
-  );
+  const blockers = collectBlockers(movers, id => courseBlockers(game.world(), id, { to: destId }));
   if (blockers.length) {
     warPrompt = { fleetIds: movers, destId, blockers };
     renderWarPrompt();
@@ -293,16 +261,14 @@ export function tryAssaultGroup(fleetIds: string[], destId: string, askLoading =
   const movers = assaultMovers(livingFleets(fleetIds));
   if (!movers.length) return;
   if (askLoading && stageLoadPrompt(movers, { kind: 'assault', to: destId })) return;
-  const blockers = collectBlockers(movers, (id) =>
-    peaceBlocked(moveFleet(ME, id, destId)) ? peaceBlockers(s.fleets[id]!, destId) : [],
-  );
+  const blockers = collectBlockers(movers, id => courseBlockers(s, id, { to: destId }));
   // Штурм — не просто ход: даже по свободному маршруту нельзя высадиться на мир
   // НЕвраждебного игрока (ядро: `E_FORBIDDEN`). Спросить об этом ядро нельзя — флот
   // ещё не там, — поэтому владелец цели проверяется здесь и ТОЛЬКО здесь.
   // Владелец цели — тот, кого игрок ВИДИТ (FOG-LEAK): неразведанный мир окно войны не
   // называет; если он чужой, флот встретит границу в пути.
   const target = assaultTargetBlocker(knownOwner(s, ME, destId), ME, (owner) =>
-    canTraverse(s, ME, owner),
+    getStance(s, ME, owner) === 'war',
   );
   const all = target && !blockers.includes(target) ? [...blockers, target] : blockers;
   if (all.length) {
@@ -479,11 +445,7 @@ export function tryMoveEdgeGroup(
   const ME = game.me();
   if (askLoading && stageLoadPrompt(fleetIds, { kind: 'edge', edge })) return;
   // Марш упирается в ОБА конца лейна (`warOrders.ts`, REFM-59), а не только в «куда».
-  const blockers = collectBlockers(fleetIds, (id) => {
-    if (!peaceBlocked(moveFleetEdge(ME, id, edge))) return [];
-    const fleet = game.world().fleets[id]!;
-    return laneEnds(edge).flatMap((end) => peaceBlockers(fleet, end));
-  });
+  const blockers = collectBlockers(fleetIds, id => courseBlockers(game.world(), id, { toEdge: edge }));
   if (blockers.length) {
     warPrompt = { fleetIds: [...fleetIds], destId: edge.to, edge, blockers };
     renderWarPrompt();
@@ -500,16 +462,32 @@ export function confirmWarPrompt(): void {
   const wp = warPrompt;
   warPrompt = null;
   hideWarPrompt();
+  if (wp.shuttle) {
+    const owner = shuttleBlocker(wp.destId, wp.shuttle.cargo);
+    if (owner && !wp.blockers.includes(owner)) return tryShuttleWorld(wp.shuttle.action, wp.destId, wp.shuttle.cargo);
+    if (owner && !playerOrder(declareWar(ME, owner))) return;
+    playerOrder(wp.shuttle.action);
+    return;
+  }
+  const target = wp.edge ? { toEdge: wp.edge } : { to: wp.destId };
+  const blockers = collectBlockers(wp.fleetIds, id => courseBlockers(game.world(), id, target));
+  const owner = knownOwner(game.world(), ME, wp.destId);
+  if (wp.assault && owner && owner !== ME && getStance(game.world(), ME, owner) !== 'war' && !blockers.includes(owner)) blockers.push(owner);
+  if (blockers.some(id => !wp.blockers.includes(id))) {
+    warPrompt = { ...wp, blockers };
+    return renderWarPrompt();
+  }
+  wp.blockers = blockers;
   // Порядок шагов держит `warOrders.ts` (REFM-59): все объявления войны идут ПЕРВЫМИ,
   // иначе приказ упрётся в те же запертые лейны и будет отвергнут ядром.
   for (const step of warConfirmPlan(wp)) {
-    if (step.kind === 'declare-war') playerOrder(declareWar(ME, step.on));
+    if (step.kind === 'declare-war') { if (!playerOrder(declareWar(ME, step.on))) return; }
     else if (step.kind === 'assault') dispatchAssault([...step.fleetIds], step.destId);
     else if (step.kind === 'move-edge')
       for (const id of step.fleetIds) playerOrder(moveFleetEdge(ME, id, step.edge));
     else for (const id of step.fleetIds) playerOrder(moveFleet(ME, id, step.destId));
   }
-  game.note(t('log.war.declared'));
+  if (blockers.length) game.note(t('log.war.declared'));
 }
 /** Закрыть окно подтверждения приказа без приказа: и запрос войны, и окно погрузки. */
 export function cancelWarPrompt(): void {

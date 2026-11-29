@@ -121,6 +121,8 @@ const GAME_STATE_EXPOSURE: Record<keyof GameState, Exposure> = {
   heroSeq: 'stripped', // его поднимает и коридор, и корабль героя, вставший в тумане
   diplomacy: 'public', // кто с кем воюет — открытое знание
   diplomacyOffers: 'filtered', // а кто с кем ТОРГУЕТСЯ — дело двоих
+  treaties: 'filtered',
+  resourceEmbargoes: 'filtered',
   mapShares: 'public', // кто с кем делится картой — тоже открытое знание (MAPSHARE-1)
   mapShareOffers: 'filtered', // предложение обмена — переговоры двоих
   coalitions: 'public', // список коалиций, состав, эмблема и описание — открытые (COAL-1)
@@ -466,6 +468,8 @@ function maximalState(): GameState {
     topology: 3,
     heroSeq: 1,
     diplomacy: { [pairKey(VIEWER, RIVAL)]: 'war' },
+    treaties: { [pairKey(RIVAL, 'CANARY_third')]: [{ id: 1, at: 0, from: RIVAL, to: 'CANARY_third', give: { passage: { provinces: null, landing: false } }, request: {}, status: 'active' }] },
+    resourceEmbargoes: { [offerKey(RIVAL, 'CANARY_third')]: { metal: 'both' }, [offerKey(VIEWER, RIVAL)]: { metal: 'buy' } },
     diplomacyOffers: {
       [offerKey(VIEWER, RIVAL)]: 'peace', // зритель — сторона сделки, увидит
       [offerKey(RIVAL, 'CANARY_third')]: 'pact', // чужие переговоры

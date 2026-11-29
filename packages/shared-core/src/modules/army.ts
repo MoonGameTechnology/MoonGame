@@ -13,8 +13,7 @@ import {
   groundClaims,
 } from '../util/armySelection';
 import { garrisonUnderAssault, requireOwnedIdleFleet } from '../util/fleet';
-import { isAllied } from '../util/combat';
-import { hasMapShare } from '../state/diplomacy';
+import { mayLand } from '../util/combat';
 import { fleetHoldFree, LOAD_HOURS } from '../state/shuttle';
 
 export type LoadFirst = NonNullable<LoadingClaim['first']>;
@@ -60,13 +59,6 @@ export { LOAD_HOURS };
  *  же: заявка, а не опека — войска на борту, пока срок не вышел, и улёт её отменяет. */
 export const UNLOAD_HOURS = LOAD_HOURS;
 
-/** Пустит ли хозяин мира `planetId` войска `playerId` на свою землю (ALLY-LAND): свой мир,
- *  мир союзника и мир того, с кем обмен картами. */
-function mayLand(h: HandlerContext, playerId: string, host: string | null): boolean {
-  if (host === playerId) return true;
-  return host !== null && (isAllied(h, playerId, host) || hasMapShare(h.state, playerId, host));
-}
-
 /** Hold space this fleet's in-progress lifts have already spoken for. */
 function claimedCargo(fleet: Fleet, data: GameData): number {
   let n = 0;
@@ -89,7 +81,7 @@ function claimedCargo(fleet: Fleet, data: GameData): number {
  */
 export const armyModule: GameModule = {
   id: 'army',
-  version: '1.4.0',
+  version: '1.5.0',
   setup(api) {
     api.onAction('army.prepare', (action, h) => {
       const p = action.payload as { fleetId?: unknown } | undefined;
@@ -299,7 +291,7 @@ export const armyModule: GameModule = {
       // того, с кем заключён ОБМЕН КАРТАМИ (MAPSHARE-1) — оба права даны по взаимному
       // согласию, поэтому пускать чужие войска на свою землю никого не заставляют.
       // Мир, с чьим владельцем всего лишь мир/пакт без договора, по-прежнему закрыт.
-      if (!mayLand(h, action.playerId, planet.owner)) {
+      if (!mayLand(h, action.playerId, planet.owner, planet.id)) {
         return h.reject('E_FORBIDDEN');
       }
       // Высадка в ИДУЩИЙ наземный бой намеренно НЕ запрещена — в отличие от погрузки.
@@ -361,7 +353,7 @@ export const armyModule: GameModule = {
         }
         const planet = h.state.planets[claim.to];
         const docked = fleet.location === claim.to && !fleet.movement && !fleet.battleId;
-        if (!planet || !docked || !mayLand(h, fleet.owner, planet.owner)) continue;
+        if (!planet || !docked || !mayLand(h, fleet.owner, planet.owner, planet.id)) continue;
         const take = Math.min(claim.count, armyClaimCount(fleet.landing ?? [], claim));
         if (take <= 0) continue;
         const moved = takeArmySelection(fleet.landing ?? [], claim, take);

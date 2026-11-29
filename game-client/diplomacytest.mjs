@@ -20,6 +20,8 @@ mkdirSync(out, { recursive: true });
 const site = await serve(
   await instrumentedGame(`
 import { takeChatPage as deliverPage } from './diploWindow';
+import { order as probeOrder } from './protoKernel';
+import { act as probeAction } from '../../decisions/actions';
 import { isForkSite as probeFork } from '../../packages/shared-core/src/index';
 window.diploTest = {
   seed: () => {
@@ -35,6 +37,13 @@ window.diploTest = {
     refreshSeatNicks(location.origin,'probe','me',()=>renderDiplo(),true);
   },
   open: () => openDiplo('diplo'), refresh: () => renderDiplo(),
+  counter: () => {
+    const planet = Object.values(s.planets).find(p=>p.owner==='p2' && !probeFork(p));
+    const r = probeOrder(s,probeAction('p2','diplomacy.treaty',{op:'offer',target:ME,replaces:1,give:{passage:{provinces:[planet.id],landing:false}},request:{}}),s.time);
+    if (r.error) throw new Error(r.error);
+    s=r.state;
+    renderDiplo();
+  },
   history: () => initMessageLog({
     now: () => s.time, me: () => ME, changed: repaintFeeds, note, provinceName: placeName,
     chat: () => ({ chatHistory: true, sendChat() {}, requestChatHistory(query) {
@@ -109,12 +118,37 @@ try {
       if (width === 390 && locale === 'ru') await page.screenshot({path: join(out, 'session-nickname-ru.png')});
       await press('[data-convo="p2"]');
       assert.ok((await page.locator('.dp-thhead').innerText()).includes('Pilot 10'));
+      await press('[data-treaty="list"]');
+      await press('[data-treaty="new"]');
+      const side = page.locator('.tr-dialog fieldset').first();
+      await side.locator('[name=scope]').selectOption('selected');
+      await side.locator('[name=province]').first().check();
+      await press('[data-treaty="send"]');
+      await page.locator('#dp-feed .tr-card [data-treaty="withdraw"]').waitFor();
+      await press('#dp-feed [data-treaty="map"]');
+      assert.equal(await page.locator('.tr-dialog .tr-map .selected').count(), 1);
+      await press('.tr-dialog [data-treaty="close"]');
+      assert.ok((await page.locator('.dp-thhead').innerText()).includes('Pilot 10'));
+      await page.evaluate(() => window.diploTest.counter());
+      const incoming = page.locator('#dp-feed .tr-card').filter({has:page.locator('[data-treaty="accept"]')});
+      await incoming.scrollIntoViewIfNeeded();
+      if (width === 390 && locale === 'ru') await page.screenshot({ path: join(out, 'treaty-thread-ru.png') });
+      await press('#dp-feed [data-treaty="accept"]');
+      await page.locator('#dp-feed [data-treaty="end"]').waitFor();
+      await press('[data-treaty="list"]');
+      await press('.tr-dialog [data-treaty="embargo"]');
+      await page.locator('.tr-dialog [data-good="metal"]').selectOption('sell');
+      await press('.tr-dialog [data-treaty="save"]');
+      await press('[data-treaty="list"]');
+      await press('.tr-dialog [data-treaty="embargo"]');
+      assert.equal(await page.locator('.tr-dialog [data-good="metal"]').inputValue(),'sell');
+      await press('.tr-dialog [data-treaty="close"]');
       await page.evaluate(() => { window.diploTest.history(); window.diploTest.refresh(); });
       await page.locator('#dp-feed .dp-line').filter({ hasText: 'msg-54' }).waitFor();
       await page.locator('#dp-text').fill('draft');
       await press('.dp-older');
-      assert.equal(await page.locator('#dp-feed .dp-line').filter({ hasText: /msg-0$/ }).count(), 1);
-      assert.equal(await page.locator('#dp-feed .dp-line').filter({ hasText: /msg-54$/ }).count(), 1);
+      await page.locator('#dp-feed .dp-line').filter({ hasText: 'msg-0' }).waitFor();
+      assert.equal(await page.locator('#dp-feed .dp-line').filter({ hasText: 'msg-54' }).count(), 1);
       assert.equal(await page.locator('#dp-text').inputValue(), 'draft');
       assert.equal(await page.locator('.dp-older').count(), 0);
       await press('.dp-thhead [data-nickseat="p2"]');

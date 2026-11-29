@@ -67,7 +67,8 @@ import {
 } from '../../state/shuttle';
 import { cloakedReach, fleetCloak } from '../../state/cloak';
 import type { SightCircle } from '../../state/sensorView';
-import { hookedDamage, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
+import { hookedDamage, mayLand, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
+import { knownOwner } from '../../state/knownOwner';
 import { isForkSite } from '../../state/forkSite';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
 import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
@@ -422,6 +423,9 @@ export function strikeAimOf(
   // десантный вылет это транспорт, а не удар, и запрет «по своим не бьют» к нему
   // не относится. Признак — ГРУЗ В ТРЮМЕ (SHU-4.2 грузит его заранее, до приказа).
   const cargo = (squad.cargo ?? []).filter((st) => st.count > 0);
+  const seen = targetPlanet ? knownOwner(h.state, playerId, targetPlanet.id) : targetOwner;
+  if (seen && seen === targetOwner && seen !== playerId && !isHostile(h, playerId, seen) &&
+      !(targetPlanet && cargo.length && mayLand(h, playerId, seen, targetPlanet.id))) return h.reject('E_NOT_HOSTILE');
   if (targetOwner === playerId && cargo.length === 0) return h.reject('E_NOT_HOSTILE');
   // На площадку крепости на развилке десант не садится: это не мир, уйти оттуда нельзя, а
   // при гибели крепости войска остались бы у ничейного узла (замечание Codex на #1410).
@@ -462,10 +466,13 @@ export function resolveOutLeg(h: HandlerContext, strike: ShuttleStrike): void {
       if (strike.target.kind === 'fleet') {
         const target = h.state.fleets[strike.target.id];
         // Цель ушла с точки удара — челноки бьют пустоту и возвращаются ни с чем.
-        if (target && target.owner !== strike.owner) strikeFleet(h, strike, target);
+        if (target && isHostile(h, strike.owner, target.owner)) strikeFleet(h, strike, target);
       } else {
         const target = h.state.planets[strike.target.id];
-        if (target && target.owner !== strike.owner) {
+        if (target?.owner && !isHostile(h, strike.owner, target.owner)) {
+          const allowed = mayLand(h, strike.owner, target.owner, target.id);
+          if (!strike.cargo?.length || !allowed) return turnHome(h, strike);
+        } else if (target) {
           const power = strikePower(strike, h.ctx.data, 'planet');
           const hit = { phase: 'shuttle', location: target.id, attacker: strike.owner,
             defender: target.owner ?? '', ...strikeAttackerFleet(strike) };

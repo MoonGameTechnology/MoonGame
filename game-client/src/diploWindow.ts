@@ -64,6 +64,8 @@ import { pingRoute } from './relayIntake';
 import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
+import { marketGoods } from '../../packages/shared-core/src/data/marketGoods';
+import { openTreatyDialog } from './treatyDialog';
 import { mountChatTranslation } from './chatTranslation';
 import { openReports, type ReportSession } from './playerReports';
 import { initSpyWindow } from './spyWindow';
@@ -340,7 +342,7 @@ export function diffNetDiplomacy(prev: GameState, next: GameState): boolean {
     if (d.unread) markUnread();
   }
   // Перерисовку ростера решает вызывающий — ОДИН раз на всю пачку, а не на событие.
-  return events.length > 0;
+  return events.length > 0 || JSON.stringify([prev.treaties, prev.resourceEmbargoes]) !== JSON.stringify([next.treaties, next.resourceEmbargoes]);
 }
 
 /** Player-driven stance change toward `target`. Escalation (toward war) is
@@ -609,6 +611,7 @@ export const conversations = initConversations({
   messages: () => sessionMessages,
   history: (key, recent) => scrollback.view(key, recent),
   nameOf: sessionName,
+  placeName: id => game.placeName(id),
   seats: diploSeats,
   seatBadge,
   fmtStamp,
@@ -827,6 +830,12 @@ export function initDiploWindow(host: DiploWindowHost): void {
   if (diploEl) {
     diploEl.addEventListener('click', (e) => {
       const tg = e.target as HTMLElement;
+      const treaty = tg.closest<HTMLElement>('[data-treaty]');
+      if (treaty) {
+        const seat = conversations.current();
+        openTreatyDialog(game, seat, marketGoods(data), sessionName(seat), treaty.dataset.treaty!, treaty.dataset.id ? Number(treaty.dataset.id) : undefined);
+        return;
+      }
       if (tg.id === 'diplo' || tg.closest('.dp-close')) return closeDiplo();
       // Ник в строке — профиль игрока, а не раскрытие строки под ним.
       const prof = (tg.closest('.dp-prof') as HTMLElement | null)?.dataset.prof;

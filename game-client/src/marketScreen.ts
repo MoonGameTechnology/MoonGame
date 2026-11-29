@@ -15,6 +15,7 @@ import type { Action, GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { esc, curIc } from './format';
 import { data } from './gameData';
+import { goodsBlocked } from '../../packages/shared-core/src/state/treaties';
 import { MARKET_COMMISSION, marketMinUnitPrice } from '../../packages/shared-core/src/index';
 import { marketList, marketTake, marketCancel } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
@@ -79,6 +80,8 @@ export function marketBoxHtml(
     let btn: string;
     if (mine) {
       btn = `<button class="mk-btn btn-second danger" data-mkcancel="${id}">${t('market.cancel')}</button>`;
+    } else if (goodsBlocked(state, bid ? me : l.owner, bid ? l.owner : me, l.resource)) {
+      btn = `<button class="mk-btn btn-second" disabled>${t('treaty.embargo')}</button>`;
     } else {
       // «Купить»/«Продать» исполняет лот ЦЕЛИКОМ (`marketTake` без количества), и ядро
       // проверяет весь лот: кнопка, горящая при деньгах на одну штуку, вела к отказу.

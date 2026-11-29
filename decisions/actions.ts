@@ -18,6 +18,7 @@
  * уникальным в пределах ОДНОЙ загрузки клиента. Это не решение и не правило мира —
  * пространство имён для id, поэтому у каждой сборки оно своё и сходиться им не нужно.
  */
+import type { TreatyCommand, EmbargoChange } from '../packages/shared-core/src/state/treaties';
 import {
   getStance,
   type Action,
@@ -316,6 +317,8 @@ export const setHoldPoint = (playerId: string, planetId: string, on: boolean) =>
   act(playerId, 'steward.holdpoint', { planetId, on });
 /** Declare war on (or otherwise re-stance) another commander. */
 /** MAPSHARE-1: предложить / принять / расторгнуть договор об обмене картами. */
+export const treatyOrder = (playerId: string, payload: TreatyCommand) => act(playerId, 'diplomacy.treaty', payload);
+export const setResourceEmbargo = (playerId: string, target: string, changes: EmbargoChange[]) => act(playerId, 'diplomacy.embargo', { target, changes });
 export const shareMap = (playerId: string, target: string, on: boolean) =>
   act(playerId, 'diplomacy.mapshare', { target, on });
 /** COAL-1: отказаться от предложения стойки, которое сделал `target`. */

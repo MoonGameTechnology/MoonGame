@@ -1,3 +1,6 @@
+import { isTradable } from '../data/marketGoods';
+export { isTradable } from '../data/marketGoods';
+import { goodsBlocked } from '../state/treaties';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { GameData } from '../data/schemas';
 import type { GameState, MarketOrder, MarketSide } from '../state/gameState';
@@ -52,12 +55,6 @@ export const MARKET_COMMISSION = 0.15;
  *  stockpile into many tiny listings (A06 — resource-consumption by design). */
 const MAX_OPEN_ORDERS = 20;
 
-/** May `resource` be listed at all (rule 2)? Empty whitelist = everything declared. */
-export function isTradable(data: GameData, resource: string): boolean {
-  const goods = data.market.goods;
-  return goods.length > 0 ? goods.includes(resource) : data.resources.includes(resource);
-}
-
 export function marketMinUnitPrice(data: GameData, resource: string): number {
   return data.market.minUnitPrices?.[resource] ?? 1;
 }
@@ -91,7 +88,7 @@ function embargoed(h: HandlerContext, a: string, b: string): boolean {
 
 export const marketModule: GameModule = {
   id: 'market',
-  version: '2.1.0',
+  version: '2.2.0',
   setup(api) {
     api.onAction('market.list', (action, h) => {
       const p = action.payload as {
@@ -153,6 +150,8 @@ export const marketModule: GameModule = {
       const o = findOrder(h.state, p.id);
       if (!o) return h.reject('E_NO_ORDER');
       if (o.owner === action.playerId) return h.reject('E_OWN_ORDER'); // can't fill your own
+      const [seller, buyer] = o.side === 'sell' ? [o.owner, action.playerId] : [action.playerId, o.owner];
+      if (goodsBlocked(h.state, seller, buyer, o.resource)) return h.reject('E_EMBARGO');
       if (embargoed(h, o.owner, action.playerId)) return h.reject('E_EMBARGO'); // rule 4
       const taker = h.state.players[action.playerId];
       if (!taker || !h.state.players[o.owner]) return h.reject('E_FORBIDDEN');

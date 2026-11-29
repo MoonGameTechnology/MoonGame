@@ -47,6 +47,8 @@ const CLIENT_ACTION_TYPES = [
   'technology.queue.move',
   'diplomacy.declare',
   'diplomacy.decline',
+  'diplomacy.embargo',
+  'diplomacy.treaty',
   'diplomacy.mapshare',
   'coalition.create',
   'coalition.edit',

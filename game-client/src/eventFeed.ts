@@ -1247,6 +1247,7 @@ export function handleEvents(events: DomainEvent[]) {
   flushStrayLosses(nowMs);
   // COAL-1: предложения в открытой личке и окно коалиций читают состояние — раз на пакет.
   if (events.some((e) => e.type.startsWith('diplomacy.') || e.type.startsWith('coalition.'))) {
+    if (events.some(e => (e.type === 'diplomacy.treaty.changed' || e.type === 'diplomacy.embargo.changed') && (e.payload as { to?: string }).to === ME)) markUnread();
     refreshThreadDiplo();
     syncCoalitions();
   }

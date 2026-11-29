@@ -135,6 +135,8 @@ const ENTITY_RECORDS: ReadonlySet<string> = new Set<keyof GameState>([
   'surveyed',
   'provinceOwners',
   'heroes',
+  'treaties',
+  'resourceEmbargoes',
 ]);
 
 /**

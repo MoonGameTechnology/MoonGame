@@ -1,3 +1,4 @@
+import { treatySchema, embargoSchema } from '../state/treaties';
 import { z } from 'zod';
 import { TRADER_MAX_UNITS } from '../modules/trader';
 import { MAX_RESEARCH_QUEUE } from '../modules/technology';
@@ -176,6 +177,8 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   }),
   // MAPSHARE-1: договор об обмене картами — отдельное соглашение поверх лестницы
   // стоек (заключение по взаимному согласию, расторжение одностороннее).
+  'diplomacy.treaty': treatySchema,
+  'diplomacy.embargo': embargoSchema,
   'diplomacy.mapshare': z.object({ target: id, on: z.boolean() }),
   // Coalition founding, declined offers, membership and public presentation.
   'diplomacy.decline': z.object({ target: id }),
