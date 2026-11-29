@@ -160,7 +160,7 @@ Requirements: JDK 21, Android SDK (set `ANDROID_HOME`), and accepted SDK license
 - Brand art lives in `assets/` (`icon-only` / `icon-foreground` / `icon-background`
   at 1024², `splash` / `splash-dark` at 2732²); regenerate with the scratch
   generator if the crest changes. `@capacitor/assets` fans them out to every density.
-- The local dev profile uses app ID `com.voiddominion.prototype` and display name "Averion".
+- The local dev profile uses app ID `com.voiddominion.prototype` and display name "Averion:Galactic War".
 
 
 ## Канал RuStore
