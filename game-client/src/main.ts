@@ -1015,9 +1015,8 @@ setRateUnit(() => rateUnit);
 // звёздное поле, счётчик кадров и ПК-гейт. Здесь остаётся только то, что завязано на
 // сборку и на панель времени.
 // SND-1 — звуки интерфейса: синтезатор целиком в sound.ts, здесь только фабрика.
-// AudioContext создаётся лениво при первом play() (всегда внутри клика — autoplay
-// доволен); среда без WebAudio/localStorage — молча беззвучна, UI живёт как жил.
-const snd = initSound(prefStore());
+// Синт создаётся при первом жесте, музыка хаба следует его настройкам.
+const snd = initSound(prefStore(), document.querySelector<HTMLAudioElement>('#hub-music'));
 // Developer setting (PC): show the speedbar time controls (pause + speed multipliers).
 // Off for a normal player — the world runs at its launch pace, real-time-async; a dev
 // flips it on to pause / accelerate for testing. Defaults on in the dev client so its
@@ -2603,6 +2602,7 @@ if (!__PLAYER_BUILD__) {
 // портрет, сверка опыта, вход в хаб, его кнопки и корпорация. Отсюда — поля экрана входа,
 // его строка статуса и показ, обозреватель партий, темп и проверка удаления аккаунта.
 initHubScreen({
+  menuMusic: snd.showHubMusic,
   nick: () => nickInput.value,
   setNick: (nick) => {
     nickInput.value = nick;

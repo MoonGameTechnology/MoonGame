@@ -4448,7 +4448,7 @@ export const es: Record<string, string> = {
   'settings.palette.warm': 'cálida',
   'settings.snd.title': 'Sonido',
   'settings.snd.ui': 'Sonidos del juego',
-  'settings.snd.ui.hint': 'Interfaz, radar y defensa antiaérea y antimisiles',
+  'settings.snd.ui.hint': 'Música del menú principal y sonidos de interfaz, radar y defensa antiaérea y antimisiles',
   'settings.snd.vol': 'Volumen',
   'settings.sweep': 'Barrido de radar',
   'settings.sweep.hint': 'haz giratorio en el mapa: solo visual, no afecta a la detección',

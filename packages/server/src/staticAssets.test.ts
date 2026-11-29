@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { assetType, isWorkerAsset, readAssetDir } from './staticAssets';
 
-it('читает из каталога только картинки и поток расчёта, а не всё, что там лежит', () => {
+it('читает из каталога только ресурсы клиента и поток расчёта, а не всё, что там лежит', () => {
   const dir = mkdtempSync(join(tmpdir(), 'assets-'));
   try {
     const names = [
       'fighter-DYTR3J73.webp',
+      'imperial-march-abc123.webm',
       'medals-AB12.svg',
       'sim-worker-0a1b2c3d4e.js',
       '.env',
@@ -21,6 +22,7 @@ it('читает из каталога только картинки и пото
     const assets = readAssetDir(dir);
     expect([...assets.keys()].sort()).toEqual([
       'fighter-DYTR3J73.webp',
+      'imperial-march-abc123.webm',
       'medals-AB12.svg',
       'sim-worker-0a1b2c3d4e.js',
     ]);
@@ -39,6 +41,7 @@ it('поток расчёта узнаётся только по имени со
 
 it('тип содержимого — по расширению', () => {
   expect(assetType('a.webp')).toBe('image/webp');
+  expect(assetType('menu.webm')).toBe('audio/webm');
   expect(assetType('a.svg')).toBe('image/svg+xml');
   expect(assetType('sim-worker-0a1b.js')).toBe('text/javascript; charset=utf-8');
 });

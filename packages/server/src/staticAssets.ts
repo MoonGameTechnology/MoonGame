@@ -15,12 +15,13 @@ import { join } from 'node:path';
  * никогда не становится путём на диске, поэтому `..` и прочие обходы некуда подставить.
  */
 export const ASSET_TYPES: Readonly<Record<string, string>> = {
+  webm: 'audio/webm',
   webp: 'image/webp',
   svg: 'image/svg+xml',
   js: 'text/javascript; charset=utf-8',
 };
 
-const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*\.(webp|svg)$/;
+const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*\.(webp|svg|webm)$/;
 const WORKER_NAME = /^sim-worker-[0-9a-f]+\.js$/;
 
 /** Поток расчёта соло-мира, который отдаёт сборка (см. шапку). */

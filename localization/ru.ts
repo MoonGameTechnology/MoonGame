@@ -5479,7 +5479,7 @@ export const ru: Record<string, string> = {
   'settings.palette.warm': 'тёплая',
   'settings.snd.title': 'Звук',
   'settings.snd.ui': 'Звуки игры',
-  'settings.snd.ui.hint': 'Интерфейс, радар и огонь ПВО и ПРО',
+  'settings.snd.ui.hint': 'Музыка главного меню, звуки интерфейса, радара, ПВО и ПРО',
   'settings.snd.vol': 'Громкость',
   'settings.sweep': 'Радарная развёртка',
   'settings.sweep.hint': 'вращающийся луч на карте — только вид, не влияет на обнаружение',
