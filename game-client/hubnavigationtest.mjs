@@ -60,6 +60,8 @@ try {
         await waitForApp(page);
         await enterHubByCallsign(page, 'Navigator', mobile);
         await page.locator('#hub').waitFor({ state: 'visible' });
+        for (const selector of ['.hub-body', '#hp-home'])
+          assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).scrollbarWidth), 'none', selector);
         assert.equal(await page.locator('#hub .hub-banner').count(), 0);
         assert.equal(await page.locator('#hub-ad-preview').count(), 0, 'ad diagnostics in the main hub');
         const games = page.locator('.hub-tab[data-hub="games"]');
@@ -87,6 +89,7 @@ try {
         const bounds = await nav.boundingBox();
         assert.ok(bounds.y + bounds.height <= height + 1, 'navigation extends below the viewport');
         const body = await page.locator('#connect .mbody').boundingBox();
+        assert.equal(await page.locator('#connect .mbody').evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
         assert.ok(body.height > 30 && body.y + body.height <= bounds.y + 1, 'list overlaps navigation');
         assert.ok(await page.locator('#connect').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'browser overflows');
         if (!mobile)

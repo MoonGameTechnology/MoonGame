@@ -127,6 +127,8 @@
    стоит прямо на поле панели и у самого края экрана теснится. Заголовки разделов на узких полях
    отступают на 4px, чтобы не липнуть к краю. На ПК поля задаёт рамка окна (bridge-shell.css). */
 #hub .hub-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 12px;}
+#hub .hub-body,#hub .hub-body *{scrollbar-width:none;}
+#hub .hub-body::-webkit-scrollbar,#hub .hub-body *::-webkit-scrollbar{display:none;}
 #hub:is([data-panel=home],[data-panel=games]) .hub-body{padding-left:4px;padding-right:4px;}
 #hub .hub-panel{display:flex;flex-direction:column;gap:8px;}
 /* Живой обозреватель переносит connectScreen: внутри хаба это страница с общей
