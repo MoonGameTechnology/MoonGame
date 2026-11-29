@@ -7,6 +7,7 @@ const counter = z.number().int().min(0).max(1_000_000_000);
 export const finalRewardFactsSchema = z
   .object({
     policy: matchRewardPolicySchema,
+    heroTokenCount: z.union([z.literal(1), z.literal(3)]).optional(),
     reason: z.enum(['active', 'eliminated', 'inactive', 'no-contribution']),
     score: counter,
     kills: counter,

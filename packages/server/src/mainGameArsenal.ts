@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import {
-  playablePlayerIds,
+  playablePlayerIds, applyHeroSkillPreset, galacticHeroGrade, galacticHeroIds,
   type GameData,
   type GameState,
+  type Hero,
   type PlayerArsenal,
 } from '@void/shared-core';
 import { arsenalSnapshotOf } from './arsenal';
@@ -31,13 +32,39 @@ export function fullCatalogArsenal(data: Pick<GameData, 'units' | 'modules'>): P
  * claiming account's own arsenal before the join token is issued. */
 export function initializeOrdinaryArsenal(
   state: GameState,
-  data: Pick<GameData, 'units' | 'modules'>,
+  data: GameData,
 ): GameState {
   const next = structuredClone(state);
   const snapshot = fullCatalogArsenal(data);
   for (const playerId of playablePlayerIds(next)) {
     // NPC inhabitants retain their own roster.
     next.players[playerId]!.arsenal = structuredClone(snapshot);
+    const roster = Object.values(next.heroes ?? {}).filter(hero => hero.owner === playerId);
+    // The dedicated server seeds an anonymous commander. Expand that seed only in new matches.
+    const base = roster.length === 1 && !roster[0]!.archetype ? roster[0] : undefined;
+    if (base) {
+      for (const archetype of galacticHeroIds) {
+        const def = data.heroes[archetype];
+        if (!def || archetype === 'scientist') continue; // the scientist is rescued on the map
+        const hero: Hero = archetype === 'commander' ? base : {
+          id: base.id + ':' + archetype, owner: playerId, location: base.location, cooldowns: {},
+        };
+        hero.archetype = archetype;
+        hero.home = base.location;
+        hero.abilities = [...def.startAbilities];
+        hero.passives = [...def.startPassives];
+        next.heroes![hero.id] = hero;
+        if (hero !== base) roster.push(hero);
+      }
+    }
+    for (const hero of roster) {
+      if (!hero.archetype) continue;
+      const grade = galacticHeroGrade(hero.archetype);
+      if (!grade) continue;
+      hero.grade = grade;
+      hero.stars = 1;
+      applyHeroSkillPreset(hero, next.players[playerId]!.heroSkillPresets ?? {}, data);
+    }
   }
   return next;
 }

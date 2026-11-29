@@ -71,10 +71,10 @@ const COUNCIL_MAX = 2;
 
 export const seatClaimModule: GameModule = {
   id: 'seatClaim',
-  version: '1.0.0',
+  version: '1.1.0',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
-      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets };
+      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number> };
 
       const player = h.state.players[action.playerId];
       if (!player) return h.reject('E_UNKNOWN_PLAYER');
@@ -109,14 +109,20 @@ export const seatClaimModule: GameModule = {
 
       // Всё проверено — только теперь пишем. Частично применённая заявка была бы хуже
       // отказа: место числилось бы заявленным с половиной выбора.
-      if (payload.heroPresets !== undefined) {
-        const presets = payload.heroPresets;
+      if (payload.heroPresets !== undefined || payload.heroStars !== undefined) {
+        const presets = payload.heroPresets === undefined ? {} : payload.heroPresets;
         if (!presets || typeof presets !== 'object' || Array.isArray(presets) ||
             Object.entries(presets).some(([id, skills]) => !validHeroPreset(id, skills, h.ctx.data)))
           return h.reject('E_BAD_PAYLOAD');
         player.heroSkillPresets = deepClone(presets);
         for (const hero of Object.values(h.state.heroes ?? {})) {
-          if (hero.owner === action.playerId) applyHeroSkillPreset(hero, presets, h.ctx.data);
+          if (hero.owner !== action.playerId) continue;
+          if (hero.stars !== undefined && hero.archetype) {
+            const stars = payload.heroStars?.[hero.archetype] ?? 1;
+            if (!Number.isSafeInteger(stars) || stars < 1 || stars > (h.ctx.data.heroGrades[hero.grade ?? 'common']?.skillSlots ?? 1)) return h.reject('E_BAD_PAYLOAD');
+            hero.stars = stars;
+          }
+          applyHeroSkillPreset(hero, presets, h.ctx.data);
         }
       }
       if (typeof faction === 'string') player.faction = faction;

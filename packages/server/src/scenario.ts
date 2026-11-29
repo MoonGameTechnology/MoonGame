@@ -100,7 +100,7 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '133'; // Espionage footholds after failure and updated experience.
+export const MODULE_MANIFEST_VERSION = '134'; // Galactic War snapshots hero stars and refits heroes in reserve.
 // 132: Capitol succession and safe spy waiting.
 // 131: visibility 2.9.0: province ownership from direct fleet sight.
 // 130: shuttle 2.4.0: timed aircraft boarding.

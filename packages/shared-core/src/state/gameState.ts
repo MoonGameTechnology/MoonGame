@@ -1449,6 +1449,8 @@ export interface Hero {
    *  (`moduleSlots`, HPR-1.5.2 — the main hero's extra bay). Unknown/absent ⇒ base
    *  defaults, never a crash. */
   grade?: string;
+  /** Galactic War skill slots unlocked by stars; absent in legacy matches and Sector Zero. */
+  stars?: number;
   /** Ability "modules" the hero OWNS — the pool it may equip from. Filled by the
    *  archetype's `startAbilities` and by skill-tree / fitting grants. Owning is not
    *  wearing: what the hero can actually CAST is {@link Hero.equipped}. */

@@ -159,6 +159,7 @@ export interface ArsenalState {
   category?: ArsenalCategory;
   query?: string;
   presets?: HeroSkillPresets;
+  heroProgress?: import('../../packages/shared-core/src/util/heroSkillPreset').GalacticHeroProgress;
   presetSlot?: number;
   presetBusy?: boolean;
   presetFailed?: boolean;
@@ -833,6 +834,11 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       return paint();
     }
     if (d.arPresetRetry !== undefined) { detach('арсенал: навыки', presetClient.update()); return; }
+    if (d.arStar) {
+      presetSlot = undefined;
+      detach('арсенал: звезда героя', presetClient.update({ hero: d.arStar, from: Number(d.from) }));
+      return;
+    }
     if (d.arSkillSlot !== undefined && d.arForHero) {
       hero = d.arForHero;
       const index = Number(d.arSkillSlot);

@@ -141,6 +141,9 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
           const contribution = Math.max(points(), owned?.battles.length ?? 0, (owned?.kills ?? 0) > 0 ? 1 : 0);
           const finalReward = finalRewardFacts(ledger, owned, contribution,
             snapshot.clock?.timeScale ?? 1, state.match.endedAt ?? state.time);
+          if (Object.values(state.heroes ?? {}).some(hero => hero.stars !== undefined)) {
+            finalReward.heroTokenCount = state.match.winner === player || state.match.winners?.includes(player) ? 3 : 1;
+          }
           const final: MatchRewardFacts = { matchId, accountId, kind: 'final', place: reward.place,
             participation: finalReward.reason === 'active' || finalReward.reason === 'eliminated',
             seasonFacts: { ...progress }, finalReward, occurredAt: snapshot.endedAt ?? snapshot.clock?.wallTime ?? now() };

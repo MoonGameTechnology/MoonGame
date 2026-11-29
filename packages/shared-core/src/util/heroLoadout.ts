@@ -13,7 +13,7 @@ export function carriesHeroFlagship(state: GameState, fleetId: string): boolean 
 }
 
 export function heroShipStack(h: HandlerContext, hero: Hero, unit: string): UnitStack {
-  const stack: UnitStack = { unit, count: 1, ...(hero.flagship ? { heroId: hero.id } : {}) };
+  const stack: UnitStack = { unit, count: 1, ...(hero.flagship || hero.stars !== undefined ? { heroId: hero.id } : {}) };
   const mods = hero.modules;
   if (mods !== undefined && mods.length > 0) {
     stack.modules = [...mods];

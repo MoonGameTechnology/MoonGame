@@ -22,6 +22,7 @@ const CLIENT_ACTION_TYPES = [
   'hero.ability',
   'hero.flagship',
   'hero.mobilization.cancel',
+  'hero.demobilize',
   'hero.spawn',
   'hero.skill.unlock',
   'hero.equip',

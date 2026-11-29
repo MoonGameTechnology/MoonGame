@@ -488,6 +488,8 @@ export const unlockHeroSkill = (playerId: string, heroId: string, node: string) 
  *  Only outside the field — the core refuses a deployed hero (`E_HERO_DEPLOYED`). */
 export const selectHeroFlagship = (playerId: string, heroId: string, unit: string, modules: string[]) =>
   act(playerId, 'hero.flagship', { heroId, unit, modules });
+export const demobilizeHero = (playerId: string, heroId: string) =>
+  act(playerId, 'hero.demobilize', { heroId });
 export const cancelHeroMobilization = (playerId: string, heroId: string) =>
   act(playerId, 'hero.mobilization.cancel', { heroId });
 

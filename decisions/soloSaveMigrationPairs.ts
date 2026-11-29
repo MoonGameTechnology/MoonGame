@@ -587,6 +587,10 @@ export const CAPITOL_SOLO_MIGRATION = after(PROVINCE_SIGHT_SOLO_MIGRATION, {
 
 export const SPY_RETRY_SOLO_MIGRATION = after(CAPITOL_SOLO_MIGRATION, { toRules: '19654d1c93b1d4' });
 
+/** Account stars apply only to new Galactic War matches. Existing heroes keep their saved slots. */
+export const HERO_RESERVE_SOLO_MIGRATION = after(SPY_RETRY_SOLO_MIGRATION, { toRules: '1d8827c6ce26ec' });
+
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -655,4 +659,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PROVINCE_SIGHT_SOLO_MIGRATION,
   CAPITOL_SOLO_MIGRATION,
   SPY_RETRY_SOLO_MIGRATION,
+  HERO_RESERVE_SOLO_MIGRATION,
 ];

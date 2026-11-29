@@ -33,6 +33,7 @@ export interface MetaOperationState {
 }
 
 export interface MetaEconomyAccount {
+  heroProgress?: Record<string, { stars: number; tokens: number }>;
   moduleBlueprints?: Record<string, number>;
   materials: MaterialLot[];
   /** Sovereigns ◆: credited by verified Commerce and authoritative game rewards.

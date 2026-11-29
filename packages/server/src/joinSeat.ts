@@ -125,6 +125,11 @@ export type SeatAdmission =
       reason?: string;
     };
 
+export async function accountHeroStars(store: import('./metaEconomyStore').MetaEconomyStore, accountId: string) {
+  const progress = (await store.read(accountId)).heroProgress ?? {};
+  return Object.fromEntries(Object.entries(progress).map(([id, hero]) => [id, hero.stars]));
+}
+
 /**
  * Посадить игрока так, чтобы ОТКАЗ НЕ ОСТАВЛЯЛ ЗАНЯТОГО КРЕСЛА (плейтест 2026-10-09, PT-09).
  *
@@ -155,6 +160,7 @@ export async function admitSeat(args: {
   room: ClaimRoom | null | undefined;
   scientists?: readonly string[] | undefined;
   heroPresets?: () => Promise<HeroSkillPresets>;
+  heroStars?: () => Promise<Record<string, number>>;
 }): Promise<SeatAdmission> {
   const refuse = async (
     error: 'E_MATCH_FULL' | 'E_UNKNOWN_FACTION' | 'E_CLAIM_REFUSED',
@@ -167,6 +173,10 @@ export async function admitSeat(args: {
   if (!claim.ok) return refuse(claim.code);
   if (!claim.claim || !room) return { ok: true, playerId: claim.playerId };
   let heroPresets: HeroSkillPresets | undefined;
+  let heroStars: Record<string, number> | undefined;
+  if (args.heroStars && Object.values(room.state.heroes ?? {}).some(h => h.owner === claim.playerId && h.stars !== undefined)) {
+    try { heroStars = await args.heroStars(); } catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
+  }
   if (args.heroPresets) {
     try { heroPresets = await args.heroPresets(); }
     catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
@@ -175,7 +185,7 @@ export async function admitSeat(args: {
     args.matchId,
     claim.playerId,
     room.state.time,
-    { ...claim.claim, ...(heroPresets ? { heroPresets } : {}), ...(args.scientists !== undefined ? { scientists: args.scientists } : {}) },
+    { ...claim.claim, ...(heroStars ? { heroStars } : {}), ...(heroPresets ? { heroPresets } : {}), ...(args.scientists !== undefined ? { scientists: args.scientists } : {}) },
     // Поколение кресла: без него заявка нового владельца дедуплится квитанцией
     // предыдущего и молча не применяется (см. `seatClaimAction`).
     room.state.players[claim.playerId]?.freedAt,
@@ -209,10 +219,11 @@ export function seatClaimAction(
   matchId: string,
   playerId: string,
   gameTime: number,
-  choice: { faction?: string; scientists?: readonly string[]; heroPresets?: HeroSkillPresets },
+  choice: { faction?: string; scientists?: readonly string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number> },
   freedAt?: number,
 ): Action {
-  const payload: { faction?: string; scientists?: string[]; heroPresets?: HeroSkillPresets } = {};
+  const payload: { faction?: string; scientists?: string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number> } = {};
+  if (choice.heroStars) payload.heroStars = choice.heroStars;
   if (choice.heroPresets) payload.heroPresets = choice.heroPresets;
   if (choice.faction !== undefined) payload.faction = choice.faction;
   if (choice.scientists !== undefined) payload.scientists = [...choice.scientists];

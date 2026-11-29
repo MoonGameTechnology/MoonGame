@@ -3,7 +3,9 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import { loadShippedData } from './scenario';
 import { MemoryProfileStore } from './profileStore';
 import { registerArsenalApi } from './arsenalApi';
-import { MemoryArsenalStore } from './store';
+import { MemoryArsenalStore, MemoryDropStore } from './store';
+import { MemoryMetaEconomyStore } from './metaEconomyStore';
+import { MemoryMetaMarket } from './metaMarket';
 import type { Identity } from './matchApi';
 
 // The arsenal HTTP contract (ARS-5): session gate, and a caller only ever sees
@@ -74,5 +76,26 @@ it('keeps each loadout with its account and rejects fixed, duplicate or over-bud
   expect((await app.inject({ url: '/arsenal/hero-skills', headers: as('alice') })).json()).toEqual({ commander: [null, 'scan'] });
   expect((await app.inject({ url: '/arsenal/hero-skills', headers: as('bob') })).json()).toEqual({});
   expect((await app.inject({ url: '/arsenal/hero-skills' })).statusCode).toBe(401);
+  await app.close();
+});
+
+it('spends named tokens once per star, with a rarity cap and account isolation', async () => {
+  const app = Fastify();
+  const store = new MemoryArsenalStore();
+  const economy = new MemoryMetaEconomyStore(store, new MemoryDropStore(), new MemoryMetaMarket(store));
+  registerArsenalApi(app, { store, economy, identify: identifyByHeader,
+    presets: { store: new MemoryProfileStore(), data: loadShippedData() } });
+  await economy.transaction(['acc-alice'], async tx => {
+    tx.account('acc-alice').heroProgress = { commander: { stars: 1, tokens: 60 } };
+  });
+  const raise = (from: number, hero = 'commander', user = 'alice') =>
+    app.inject({ method: 'POST', url: '/arsenal/hero-stars/' + hero, headers: as(user), payload: { from } });
+  expect((await Promise.all([raise(1), raise(1)])).map(r => r.statusCode).sort()).toEqual([200, 409]);
+  expect((await raise(2)).json().commander).toEqual({ stars: 3, tokens: 30 });
+  expect((await raise(3)).json().commander).toEqual({ stars: 4, tokens: 0 });
+  expect((await raise(4)).statusCode).toBe(409);
+  expect((await raise(1, 'commander', 'bob')).statusCode).toBe(409);
+  expect((await raise(1, 'warden')).statusCode).toBe(409);
+  expect((await app.inject({ url: '/arsenal/hero-stars' })).statusCode).toBe(401);
   await app.close();
 });

@@ -177,7 +177,7 @@ import { isValidActionPayload } from '../packages/shared-core/src/actions/payloa
 import type { PlayerId } from '../packages/shared-core/src/index';
 import { MS_PER_DAY } from '../packages/shared-core/src/index';
 import { type Identity, registerMatchCapabilitiesApi } from '../packages/server/src/matchApi';
-import { admitSeat, seatClaim } from '../packages/server/src/joinSeat';
+import { accountHeroStars, admitSeat, seatClaim } from '../packages/server/src/joinSeat';
 import { expiredSeatClaims } from '../packages/server/src/seatExpiry';
 import { bootRoster, MAX_HOSTED_MATCHES } from '../packages/server/src/matchRoster';
 import {
@@ -1721,7 +1721,7 @@ const server = createMultiplayerServer({
       });
       // MetaMarket (EC-3) — тот же слайс аукциона, что в проде: прото-хост не заводит
       // свою торговлю. Фаусет — из окружения, по умолчанию выключен.
-      registerArsenalApi(app, { store: arsenalStore, presets: { store: profileStore, data }, identify: identifySession });
+      registerArsenalApi(app, { store: arsenalStore, economy: metaEconomyStore, presets: { store: profileStore, data }, identify: identifySession });
       const refreshAccountArsenal = async (who: { accountId: string; login: string }): Promise<void> => {
         await syncAccountArsenal({ ...who, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
       };
@@ -1865,7 +1865,7 @@ const server = createMultiplayerServer({
             release: () => accountStore.releaseSeat(id, login),
             room,
             scientists: preferredScientists,
-            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId) } : {}),
+            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId), heroStars: () => accountHeroStars(metaEconomyStore, accountId) } : {}),
           });
           if (!seat.ok) return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
           if (accountId) {
