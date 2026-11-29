@@ -22,6 +22,7 @@ import {
 } from '../../decisions/phoneNav';
 import { phoneIcon } from './phoneIcons';
 import { esc } from './format';
+import { CHAT_LANGUAGES, type TranslationTarget } from './chatTranslationPrefs';
 import { PUSH_KIND_LABEL, PUSH_KINDS, type PushKind } from '../../decisions/pushNotice';
 import { RATE_UNITS, RATE_WORD_KEY, type RateUnit } from '../../decisions/rateUnit';
 import type { PushView } from './pushSetup';
@@ -76,6 +77,7 @@ export interface SettingsView {
    *  с кнопкой «Скопировать номер» нет: копировать нечего. */
   matchId?: string;
   locale?: LocaleId;
+  translation?: { target: TranslationTarget; mobileData?: boolean };
   news?: string;
 }
 
@@ -262,20 +264,30 @@ function gameHtml(view: SettingsView): string {
   // Язык, номер сетевой партии и единица дохода.
   const language = view.locale ? `<label class="set-row set-language"><span class="set-lbl">${t('settings.language')}<span class="set-sub">${t('settings.language.reload')}</span></span>` +
     `<select id="set-language">${LOCALE_IDS.map(id => `<option value="${id}"${id === view.locale ? ' selected' : ''}>${LOCALE_LABEL[id]}</option>`).join('')}</select></label>` : '';
+  let translation = '';
+  if (view.locale && view.translation) {
+    const names = new Intl.DisplayNames([view.locale], { type: 'language' });
+    translation = `<label class="set-row set-language"><span class="set-lbl">${t('translate.target')}</span>` +
+      `<select id="set-translation-target"><option value="">${t('translate.interface')}</option>` +
+      CHAT_LANGUAGES.map(id => `<option value="${id}"${id === view.translation?.target ? ' selected' : ''}>${esc(names.of(id) ?? id)}</option>`).join('') +
+      '</select></label>';
+    if (view.translation.mobileData !== undefined)
+      translation += switchRow('translation-mobile', t('translate.mobile'), '', view.translation.mobileData);
+  }
   const match = view.matchId
     ? `<div class="set-row">` +
       `<div class="set-lbl">${t('settings.match.number')}<span class="set-sub">${esc(matchNumberText(view.matchId))}</span></div>` +
       `<div class="set-ctl"><button type="button" class="set-pal" id="set-copy-match">${t('hub.mine.copy')}</button></div>` +
       `</div>`
     : '';
-  if (!view.rateUnit) return language + match;
+  if (!view.rateUnit) return language + translation + match;
   const units = RATE_UNITS.map(
     (u) =>
       `<button type="button" class="set-pal${view.rateUnit === u ? ' on' : ''}" data-rate="${u}"` +
       ` aria-pressed="${view.rateUnit === u}">${t(RATE_WORD_KEY[u])}</button>`,
   ).join('');
   return (
-    language + match +
+    language + translation + match +
     `<div class="set-row">` +
     `<div class="set-lbl">${t('settings.rate')}<span class="set-sub">${t('settings.rate.hint')}</span></div>` +
     `<div class="set-ctl set-pals set-rate" role="group" aria-label="${t('settings.rate')}">${units}</div>` +
@@ -412,6 +424,8 @@ export interface SettingsHost {
   /** Снимок всех настроек на момент отрисовки. */
   view(): SettingsView;
   setSweepOpacity(v: number): void;
+  setTranslationTarget?(value: string): void;
+  setTranslationMobileData?(on: boolean): void;
   setLocale?(locale: LocaleId): void;
   mountNews?(root: HTMLElement): void;
   /** Непрозрачность окон, 0..1 (есть только там, где есть {@link SettingsView.windowOpacity}). */
@@ -483,6 +497,8 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
       const locale = LOCALE_IDS.find(id => id === (e.target as HTMLSelectElement).value);
       if (locale && locale !== v.locale) host.setLocale?.(locale);
     });
+    const target = q<HTMLSelectElement>('set-translation-target');
+    target?.addEventListener('change', () => host.setTranslationTarget?.(target.value));
     for (const b of Array.from(host.root().querySelectorAll<HTMLElement>('[data-settab]'))) {
       b.addEventListener('click', () => select(tabOf(b.dataset.settab, tabsFor(host.view()))));
       // Стрелки ходят по кругу, Home/End — к краям (образец WAI-ARIA «tabs»).
@@ -512,6 +528,7 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
         after?.(el.checked);
       });
     };
+    toggle('translation-mobile', on => host.setTranslationMobileData?.(on));
     toggle('ownpings', host.setOwnPings);
     toggle('glow', host.setGlow);
     toggle('map-sharp', (on) => host.setMapSharp?.(on));
