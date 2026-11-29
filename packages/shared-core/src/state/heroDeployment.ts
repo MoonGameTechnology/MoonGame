@@ -1,5 +1,17 @@
 import type { GameData } from '../data/schemas';
-import type { GameState, PlayerId } from './gameState';
+import type { GameState, PlanetId, PlayerId, ResourceBag } from './gameState';
+
+export interface HeroMobilization {
+  target: string;
+  /** For fleet targets, the node selected when the order was paid. */
+  landingNode?: PlanetId;
+  startedAt: number;
+  readyAt: number;
+  queued?: boolean;
+  orderId?: number;
+  /** Hull price deducted at start and refunded if the ship cannot deploy. */
+  paid?: ResourceBag;
+}
 
 /** Legacy/campaign ceiling; main-game command research opens the extra two places. */
 export const HERO_ACTIVE_CAP = 3;

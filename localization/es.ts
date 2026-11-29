@@ -3153,7 +3153,7 @@ export const es: Record<string, string> = {
   'hero.person.ship-stats': 'Estadísticas de la insignia con módulos',
   'hero.ability.annihilate.desc': 'Convierte un planeta a distancia de hasta 500 en un mundo muerto.',
   'hero.ability.annihilate.name': 'Aniquilación',
-  'hero.ability.boarding-translocation.desc': 'Pasiva. El héroe sale como flota separada junto a cualquier flota propia; una flota en tránsito no es punto de salida.',
+  'hero.ability.boarding-translocation.desc': 'Pasiva. El héroe se despliega en una flota aparte junto a la tuya. Tu flota debe estar detenida en el nodo elegido al iniciar y al terminar la movilización.',
   'hero.ability.bulwark.desc': 'Escudo temporal: +15% de defensa a flotas propias a distancia 42 por 2 h. La red de mando amplía el radio a 220 y 334.',
   'hero.ability.bulwark.name': 'Bastión',
   'hero.ability.corridor.desc': 'Corredor a un mundo a distancia de hasta 300: +50% velocidad a flotas del héroe. Solo para su ejército; cierra al llegar. Mejoras lo mantienen 6 h y lo abren a todos.',

@@ -3816,7 +3816,7 @@ export const ko: Record<string, string> = {
   'hero.person.ship-stats': '모듈 포함 기함 능력치',
   'hero.ability.annihilate.desc': '사거리 500 이내의 행성을 죽은 세계로 바꿔요.',
   'hero.ability.annihilate.name': '섬멸',
-  'hero.ability.boarding-translocation.desc': '패시브. 영웅이 아군 함대 옆에 별도 함대로 나타나요. 이동 중인 함대는 출현 지점이 안 돼요.',
+  'hero.ability.boarding-translocation.desc': '패시브. 영웅이 내 함대 옆에 별도 함대로 배치됩니다. 명령을 내릴 때와 동원이 끝날 때 해당 함대가 선택한 거점에 정차해 있어야 합니다.',
   'hero.ability.bulwark.desc': '임시 방벽: 2시간 동안 영웅 반경 42의 아군 함대 방어 +15%. 전투망이 있으면 반경이 220, 더는 334로 늘어나요.',
   'hero.ability.bulwark.name': '방벽',
   'hero.ability.corridor.desc': '사거리 300 이내 행성으로의 통로: 영웅 함대 속도 +50%. 영웅의 육군만 이용할 수 있고 도착하면 닫혀요. 업그레이드는 6시간 유지 후 적을 포함해 모두에게 열어요.',

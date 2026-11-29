@@ -104,7 +104,7 @@
   "heavy_cruiser": {
     "faction": "vanguard",
     "stats": {
-      "attack": 24,
+      "attack": 32,
       "defense": 21,
       "speed": 34,
       "hp": 90,

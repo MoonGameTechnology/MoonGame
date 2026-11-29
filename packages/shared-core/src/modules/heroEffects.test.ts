@@ -40,6 +40,10 @@ const data: GameData = parseGameData({
       range: 0,
       params: { combatBonus: 0.1, durationHours: 2, radius: 300 },
     },
+    bulwark: {
+      name: 'Бастион', type: 'aura', cooldownHours: 20, range: 0,
+      params: { defenseBonus: 0.15, durationHours: 2, radius: 42 },
+    },
     // a malformed aura (no bonus / no duration) — the provider must reject it.
     dud: { name: 'Dud', type: 'aura', cooldownHours: 5, range: 0, params: {} },
     // scan: a ranged (400) fog reveal — full-identify within radius 250 of the target for 3h.
@@ -304,6 +308,33 @@ describe('heroEffects — aura (rally/bulwark → time-boxed combat.damage)', ()
     const far = round(battleBase(700, LIVE)); // 700 > 300
     expect(far.dmgToDefender).toBe(20);
     expect(far.dmgToAttacker).toBeCloseTo(20 * (1 - far.dmgToDefender / 200), 10);
+  });
+
+  it('Bulwark at the radius boundary mitigates incoming fleet damage without raising the first shot', () => {
+    function castAt(heroAt: number): GameState {
+      const state = battleBase(heroAt, undefined);
+      state.heroes!['hero:p1:1']!.abilities = ['bulwark', 'rally'];
+      return okApply(battleKernel.applyAction(state,
+        act('hero.ability', 'p1', { heroId: 'hero:p1:1', abilityId: 'bulwark' }), ctx(0))).state;
+    }
+    const base = round(battleBase(42, undefined));
+    const covered = castAt(42);
+    const hit = round(covered);
+    expect(hit.dmgToDefender).toBe(base.dmgToDefender);
+    expect(hit.dmgToAttacker).toBeCloseTo(base.dmgToAttacker / 1.15, 10);
+    expect(round(castAt(43))).toEqual(base);
+    expect(errCode(battleKernel.applyAction(covered, rally, ctx(HOUR)))).toBe('E_COOLDOWN');
+
+    const missile = { phase: 'missile', location: 'P', attacker: 'p2', defender: 'p1' };
+    const incoming = { ...missile, defenderFleet: 'A' };
+    const checks = [
+      { name: 'combat.mitigation', base: 0.2, args: incoming },
+      { name: 'combat.mitigation', base: 0, args: missile },
+    ];
+    const pools = (now: number) => battleKernel.traceHooks(covered, checks, ctx(now))!.map(t => t.value);
+    expect(pools(HOUR)[0]).toBeCloseTo(0.35, 10);
+    expect(pools(HOUR)[1]).toBe(0);
+    expect(pools(2 * HOUR)).toEqual([0.2, 0]);
   });
 
   it('an EXPIRED aura contributes nothing (filtered by `until` at read time)', () => {

@@ -3156,7 +3156,7 @@ export const de: Record<string, string> = {
   'hero.person.ship-stats': 'Flaggschiff-Werte mit installierten Modulen',
   'hero.ability.annihilate.desc': 'Verwandelt einen Planeten im Umkreis von 500 in eine tote Welt.',
   'hero.ability.annihilate.name': 'Vernichten',
-  'hero.ability.boarding-translocation.desc': 'Passiv. Der Held rückt als separate Flotte neben einer beliebigen Ihrer Flotten aus. Eine Flotte im Transit kann nicht als Landepunkt dienen.',
+  'hero.ability.boarding-translocation.desc': 'Passiv. Der Held erscheint als eigene Flotte neben deiner Flotte. Diese muss zu Beginn und am Ende der Mobilisierung am gewählten Knoten stillstehen.',
   'hero.ability.bulwark.desc': 'Temporärer Schild: +15% Verteidigung für eigene Flotten im Umkreis von 42 um den Helden für 2 Stunden. Das Kommandogitter erweitert den Radius auf 220, dann auf 334.',
   'hero.ability.bulwark.name': 'Bollwerk',
   'hero.ability.corridor.desc': 'Ein Korridor zu einer Welt im Umkreis von 300: +50% Geschwindigkeit für die Flotten des Helden. Nur die Armee des Helden darf ihn nutzen, und er schließt sich bei Ankunft. Ausbauten halten ihn 6 Stunden offen und machen ihn für alle zugänglich, auch für Feinde.',

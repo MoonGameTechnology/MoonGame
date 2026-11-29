@@ -10,6 +10,7 @@ import type { PlayerArsenal } from './arsenal';
 export type { PlayerArsenal } from './arsenal';
 import { seedRng, type RngState } from '../rng/rng';
 import type { FleetChain } from './chain';
+import type { HeroMobilization } from './heroDeployment';
 import type { Coalition, CoalitionClock } from './coalition';
 import type { SightRules } from './sensorView';
 import type { SeenSortie } from './aircraftSight';
@@ -1437,10 +1438,9 @@ export interface Hero {
   cooldowns: Record<string, number>;
   /** False while the hero is dead and awaiting respawn; absent/true ⇒ alive. */
   alive?: boolean;
-  /** Pending deployment; its destination and deadline survive save/restore. */
   /** Chosen reserve hull; absent keeps legacy archetype behavior. */
   flagship?: string;
-  mobilization?: { target: string; startedAt: number; readyAt: number; queued?: boolean; orderId?: number; paid?: Record<string, number> }; // paid: hull price taken at start, refunded without a ship
+  mobilization?: HeroMobilization;
   /** Rarity tier (e.g. `common` | `rare` | `legendary` | `main`) → `data.heroGrades`.
    *  Drives BOTH of the hero's budgets, and the core enforces them: how many abilities
    *  may be worn (`skillSlots`, HPR-1.2) and the bonus module bays on top of the hull
@@ -1491,10 +1491,9 @@ export interface Hero {
   /** The fleet this hero commands (its ship) while deployed; cleared on death. Lets a
    *  death be attributed to the right hero when several share an owner. */
   fleetId?: FleetId;
-  /** Active time-boxed combat auras cast via `hero.effect.aura` (rally/bulwark) — each
-   *  adds `bonus` to the `combat.damage` of the owner's fleets within `radius` of the
-   *  hero's node until `until` (ms). Filtered by `until` at read time; pruned on cast. */
-  activeAuras?: { bonus: number; radius: number; until: number }[];
+  /** A live aura gives nearby own fleets outgoing damage, or incoming mitigation when
+   * defensive. Pre-existing untyped buffs keep the effect that was cast until expiry. */
+  activeAuras?: { bonus: number; radius: number; until: number; defensive?: true }[];
   /** Active time-boxed fog reveals cast via `hero.effect.reveal` (scan) — each lifts the
    *  fog to full-identify detail for every world within `radius` of `center` until `until`
    *  (ms), but only in the OWNER's own visibility projection. Filtered by `until` at read

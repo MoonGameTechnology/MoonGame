@@ -606,6 +606,11 @@ export const PICKET_OPTICS_SOLO_MIGRATION = after(PROGRESSIVE_STARS_SOLO_MIGRATI
   toData: '0.1.104', toDataHash: '0c658822c7bc46', toRules: '07ac53f58eb3e5',
 });
 
+// Paid fleet landings and live auras from the old rules keep their cast-time terms.
+export const TACTICAL_BALANCE_SOLO_MIGRATION = after(PICKET_OPTICS_SOLO_MIGRATION, {
+  toData: '0.1.105', toDataHash: '10fe72aa603531', toRules: '012ae772347c25',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -678,4 +683,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   MODULE_CYCLES_SOLO_MIGRATION,
   PROGRESSIVE_STARS_SOLO_MIGRATION,
   PICKET_OPTICS_SOLO_MIGRATION,
+  TACTICAL_BALANCE_SOLO_MIGRATION,
 ];
