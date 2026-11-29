@@ -25,7 +25,8 @@
 // молчаливый провал записи) живут в одном месте — здесь только СВОИ ключи и умолчания.
 import { readBool, readNum, writeBool, writeRaw, type PrefStore } from './prefs';
 
-export type SoundId = 'tap' | 'close' | 'error' | 'send' | 'radar' | 'start';
+export type DefenseSound = 'flakBurst' | 'interceptorLaunch' | 'interceptorHit';
+export type SoundId = DefenseSound | 'tap' | 'close' | 'error' | 'send' | 'radar' | 'start';
 
 export interface SoundVoice {
   /** Форма волны; 'noise' — белый шум (шорох/выдох консоли). */
@@ -67,9 +68,33 @@ export const SOUND_MIN_GAP: Record<SoundId, number> = {
   // трель — и он ЕДИНСТВЕННОЕ, что стоит между «радар работает» и «радар бесит».
   radar: 0.5,
   start: 1.0,
+  flakBurst: 0.30,
+  interceptorLaunch: 0.36,
+  interceptorHit: 0.42,
 };
 
 export const SOUND_PATCHES: Record<SoundId, SoundPatch> = {
+  flakBurst: {
+    echo: 0.035,
+    voices: [0, 0.059, 0.119].flatMap(at => [
+      { at, wave: 'noise', f0: 1, gain: 0.082, attack: 0.0025, decay: 0.036, lp: 3500, lp1: 850 },
+      { at, wave: 'triangle', f0: 320, f1: 115, gain: 0.062, attack: 0.003, decay: 0.036 },
+    ]),
+  },
+  interceptorLaunch: {
+    echo: 0.08,
+    voices: [
+      { wave: 'sine', f0: 510, f1: 1570, gain: 0.12, attack: 0.13, decay: 0.16 },
+      { wave: 'noise', f0: 1, gain: 0.07, attack: 0.032, decay: 0.18, lp: 2200, lp1: 4200 },
+    ],
+  },
+  interceptorHit: {
+    echo: 0.12,
+    voices: [
+      { wave: 'triangle', f0: 360, f1: 80, gain: 0.21, attack: 0.004, decay: 0.19 },
+      { wave: 'noise', f0: 1, gain: 0.19, attack: 0.003, decay: 0.13, lp: 3500, lp1: 480 },
+    ],
+  },
   // Консольный блип: короткое глиссандо вниз + суб-тень октавами ниже.
   tap: {
     echo: 0.16,
@@ -287,6 +312,8 @@ export function initSound(store: Store | null): SoundApi {
   return {
     play(id) {
       try {
+        // Combat is automatic. A locked context could queue a whole battle for the next tap.
+        if ((id === 'flakBurst' || id === 'interceptorLaunch' || id === 'interceptorHit') && ctx?.state !== 'running') return;
         if (!ensure()) return;
         const now = ctx!.currentTime;
         const prev = lastAt.get(id) ?? -1;
