@@ -85,35 +85,22 @@ describe('canvas compatibility after the slow-device verdict (decisions/mapSharp
     expect(mode.canvasCompatibilityRequested()).toBe(false);
   });
 
-  it('a verdict of this session asks the next start for the mode, not this one', async () => {
-    const values = storage();
+  it('starts a fresh Android phone in compatibility even with all visual effects enabled', async () => {
+    storage({ 'void.motion': '1', 'void.glowFx': '1', 'void.mapSharp': '1' });
     vi.stubGlobal('navigator', android);
     const mode = await import('./canvasCompatibility');
-    const prefs = await import('./graphicsPrefs');
-    expect(mode.canvasCompatibilityRequested()).toBe(false);
-    prefs.markMapSlow();
-    expect(mode.canvasCompatibilityRequested()).toBe(true);
-    expect(mode.canvasCompatibilityActive()).toBe(false);
-    expect(mode.canvasCompatibilityOptions()).toBeUndefined();
-
-    vi.resetModules();
-    storage(Object.fromEntries(values));
-    const next = await import('./canvasCompatibility');
-    expect(next.canvasCompatibilityActive()).toBe(true);
+    expect(mode.canvasCompatibilityChosen()).toBeNull();
+    expect(mode.canvasCompatibilityOptions()).toEqual({ willReadFrequently: true });
   });
 
-  it('a verdict the storage refused promises no change after restart', async () => {
+  it('keeps the Android default when an opt-out cannot be saved', async () => {
     vi.stubGlobal('localStorage', {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error('storage unavailable');
-      },
+      getItem: () => null, setItem: () => { throw new Error('storage unavailable'); },
     });
     vi.stubGlobal('navigator', android);
     const mode = await import('./canvasCompatibility');
-    const prefs = await import('./graphicsPrefs');
-    prefs.markMapSlow();
-    expect(prefs.mapSlowSeen()).toBe(true);
-    expect(mode.canvasCompatibilityRequested()).toBe(false);
+    mode.setCanvasCompatibility(false);
+    expect(mode.canvasCompatibilityChosen()).toBeNull();
+    expect(mode.canvasCompatibilityRequested()).toBe(true);
   });
 });

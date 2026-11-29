@@ -107,7 +107,7 @@ export function mapRenderingReport(): string {
       schema: 1,
       build: currentBuild(),
       userAgent: navigator.userAgent,
-      // `chosen: null` — игрок тумблер не трогал, режим решает вердикт «слабое».
+      // `chosen: null` — игрок тумблер не трогал, действует выбор по умолчанию для платформы.
       compatibility: {
         active,
         requested,

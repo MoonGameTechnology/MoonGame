@@ -541,7 +541,9 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
     const compatibility = q<HTMLInputElement>('set-render-compat');
     if (host.setRenderCompatibility) {
       compatibility?.addEventListener('change', () => {
-        host.setRenderCompatibility?.(compatibility.checked);
+        if (compatibility.checked || window.confirm(t('settings.gfx.render-compat.disable-confirm'))) {
+          host.setRenderCompatibility?.(compatibility.checked);
+        }
         // Хранилище может отклонить запись: показываем фактически сохранённый выбор.
         const current = host.view();
         compatibility.checked = current.renderCompatibility ?? false;

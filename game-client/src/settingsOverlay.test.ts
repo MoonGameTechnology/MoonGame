@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
 import { DEFAULT_PHONE_BAR, PHONE_PINNABLE } from '../../decisions/phoneNav';
 import {
@@ -477,8 +477,19 @@ describe('настройки — окно и обработчики', () => {
     expect(w.win.node('set-render-compat-pending')?.textContent).toBe(
       t('settings.gfx.render-compat.pending'),
     );
-    toggle.checked = false;
-    w.win.fire('set-render-compat');
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    vi.stubGlobal('window', { confirm });
+    try {
+      toggle.checked = false;
+      w.win.fire('set-render-compat');
+      expect(confirm).toHaveBeenCalledWith(t('settings.gfx.render-compat.disable-confirm'));
+      expect(toggle.checked).toBe(true);
+      expect(changes).toEqual([true]);
+      toggle.checked = false;
+      w.win.fire('set-render-compat');
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(changes).toEqual([true, false]);
     expect(w.win.node('set-render-compat-val')?.textContent).toBe(t('settings.off'));
     expect(w.win.node('set-render-compat-pending')?.textContent).toBe('');
