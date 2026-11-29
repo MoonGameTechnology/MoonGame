@@ -89,7 +89,7 @@ it('verifies a player bundle larger than the default child-process output buffer
   // Keep asset bytes outside executable fixture source, just as unzip reads real APK assets.
   writeFileSync(join(bin, 'vk-rewarded-bridge.js'), readFileSync('mobile/native/vk-rewarded-bridge.js'));
   writeFileSync(join(bin, 'privacy.html'), policyHtml);
-  const terms = run(`import {legalDialogs,registrationControls} from './prototype/registrationDocuments.mjs';process.stdout.write(legalDialogs+registrationControls);`);
+  const terms = run(`import {legalDialogs,registrationControls} from './game-client/registrationDocuments.mjs';process.stdout.write(legalDialogs+registrationControls);`);
   writeFileSync(join(bin, 'terms'), terms);
   const badging = [
     "package: name='org.moongame.rustore' versionCode='2' versionName='1.0'",
@@ -157,6 +157,6 @@ it('verifies both apksigner 36 and 37 output without accepting extra or unknown 
 it('stages the dedicated network-only artifact and verifies no campaign UI in the APK', () => {
   expect(readFileSync('mobile/prepare-rustore.mjs', 'utf8')).toContain("'sync-www.mjs', 'rustore'");
   expect(readFileSync('mobile/verify-rustore.mjs', 'utf8')).toContain('E_RUSTORE_CAMPAIGN');
-  const stub = readFileSync('prototype/src/rustoreSectorShell.ts', 'utf8');
+  const stub = readFileSync('game-client/src/rustoreSectorShell.ts', 'utf8');
   expect(stub).not.toContain("from './sectorZeroMenu'");
 });

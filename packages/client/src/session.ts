@@ -5,7 +5,7 @@
  * the `?join=<ws url>` deep link, i.e. an address somebody else had already produced.
  * Everything needed to produce it yourself (credential rules, the login→register order,
  * the seat exchange, how a client names itself when dialling) was already written and
- * tested — it just lived inside `prototype/src`, where this package cannot see it. MIG-1
+ * tested — it just lived inside `game-client/src`, where this package cannot see it. MIG-1
  * moved that chain to `/decisions`; this file is the first consumer.
  *
  * The split is deliberate and is the whole point of `/decisions`:

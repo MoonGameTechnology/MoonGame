@@ -87,7 +87,7 @@ await platform.ads.showRewardedAd({ placement: 'pve_result_bonus' });
 конкретной площадки.
 
 **Правило, которое это охраняет:** имя `YaGames`/`ysdk` не встречается нигде, кроме
-`prototype/src/platform/yandex.ts`. Держится не соглашением, а тестом-сторожем
+`game-client/src/platform/yandex.ts`. Держится не соглашением, а тестом-сторожем
 (`YAG-1.2`): он падает, если `shared-core` узнает про SDK или если в игровом коде появится
 `if (platform === 'yandex')`.
 
@@ -148,7 +148,7 @@ type PlatformSignIn = { status: PlatformOutcome; player: PlatformPlayer };
 НОВОГО `PlatformPlayer`, а не тот же самый с поднятым флагом. Именно поэтому в типе
 `PlatformSignIn` рядом со статусом стоит `player`.
 
-**Реализовано `YAG-1.4` (2026-09-23)** — `prototype/src/platform/types.ts` и оба адаптера.
+**Реализовано `YAG-1.4` (2026-09-23)** — `game-client/src/platform/types.ts` и оба адаптера.
 Три детали, которых в наброске выше не было: уже вошедшему окно не показывается вовсе;
 окно, закрывшееся «успехом» при всё ещё гостевом игроке, даёт `cancelled`, а не `ok`;
 двойной тап ждёт исхода ОДНОГО окна. Веб-адаптер входа не умеет (`canSignIn: false`) даже в

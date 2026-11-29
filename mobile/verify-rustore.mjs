@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { rustoreAppName, validateRelease, verifyPermissions, verifyPolicyDocument, verifySigningCertificate } from './rustore-config.mjs';
-import { legalDialogs, registrationControls } from '../prototype/registrationDocuments.mjs';
+import { legalDialogs, registrationControls } from '../game-client/registrationDocuments.mjs';
 import { verifyVkRewarded } from './patch-vk-rewarded.mjs';
 const config = validateRelease(JSON.parse(readFileSync(process.env.RUSTORE_CONFIG_FILE, 'utf8')));
 const apk = process.argv[2]; if (!apk) throw Error('E_RUSTORE_APK');

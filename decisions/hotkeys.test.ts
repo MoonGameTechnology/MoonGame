@@ -186,8 +186,8 @@ describe('hotkeys — горячие клавиши ПК (UIX-9.1)', () => {
 
   it('молчащие слои — ступени лестницы «Назад» выше окон, все и в её порядке', () => {
     // Лестница идёт сверху вниз; первая ступень окон — меню меток (z47).
-    const main = readFileSync(new URL('../prototype/src/main.ts', import.meta.url), 'utf8');
-    const native = readFileSync(new URL('../prototype/src/nativeBackLayers.ts', import.meta.url), 'utf8');
+    const main = readFileSync(new URL('../game-client/src/main.ts', import.meta.url), 'utf8');
+    const native = readFileSync(new URL('../game-client/src/nativeBackLayers.ts', import.meta.url), 'utf8');
     const ladder = main.slice(main.indexOf('const BACK_LAYERS: BackLayer[] = ['));
     const ids = [
       ...[...native.matchAll(/(?:heroRewardBackLayer\(|\bid: )'([^']+)'/g)].map((m) => m[1]),

@@ -10,7 +10,7 @@
 - `MetaEconomy` работает внутри Game-процесса; PostgreSQL-адаптер использует Game DB.
   Инвентарь, материалы, pity, кошелёк и receipts изменяются одной локальной транзакцией.
   Memory-адаптер сохраняет ту же атомарность, но не переживает перезапуск процесса.
-- `main.ts` и `prototype/netserver.ts` подключают одинаковые доменные API и доставку.
+- `main.ts` и `game-client/netserver.ts` подключают одинаковые доменные API и доставку.
   Commerce — отдельный процесс и отдельная БД; игровых stores и SQL-доступа к ним у него нет.
 - Сессионная экономика и `GameState` не содержат кошельков Meta; локальный Sector Zero сюда не доставляется.
 - «Широкий старт» (решение владельца 2026-10-15): в новой обычной партии с аутентификацией
@@ -173,7 +173,7 @@ Commerce (товары `sovereigns_*`: база плюс `bonusSovereigns`), е�
 `medal:<id>:<grade>` и зачисляет ◆ и ⌖ (`medal_reward` в журнале аукциона) одной
 транзакцией; опыт до неё зачисляет `medalRewards.ts`.
 
-Экран «Магазин» хаба (`prototype/src/shopScreen.ts`, решения — `decisions/shopView.ts`)
+Экран «Магазин» хаба (`game-client/src/shopScreen.ts`, решения — `decisions/shopView.ts`)
 показывает вкладки Суверены, Премиум, Модули, Материалы и Стили. Пакеты Суверенов и
 снабжение за рекламу берутся из `GET /commerce/offers` и пока недоступны: провайдера оплаты
 нет. Остальные вкладки продают витрину за ◆. Кнопку стиля решает `decisions/corpStyle.ts`
@@ -243,7 +243,7 @@ Webhook: `POST /commerce/webhooks/:provider`, исходные байты про
 
 ## Commerce: установка и запуск
 
-Нужны Node 22 и зависимости `pg`/`fastify`. Сборка из корня: `node prototype/bundle-netserver.mjs`.
+Нужны Node 22 и зависимости `pg`/`fastify`. Сборка из корня: `node game-client/bundle-netserver.mjs`.
 
 Администратор создаёт отдельную БД; пароли — через `\password`/secret manager. Пример без role membership:
 

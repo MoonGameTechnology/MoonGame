@@ -17,8 +17,8 @@ description: Добавление и правка игрового контен�
 
 ## 0. Каталог контента один — `data/*.json`
 
-Прежний рукописный каталог прототипа `prototype/src/prototypeData.ts` удалён (CONV-12b):
-прототип читает тот же бандл через `prototype/src/gameData.ts` → `data/bundle.ts`, сервер —
+Прежний рукописный каталог игрового клиента `prototype/src/prototypeData.ts` удалён (CONV-12b):
+игровой клиент читает тот же бандл через `game-client/src/gameData.ts` → `data/bundle.ts`, сервер —
 с диска через `packages/shared-core/src/data/loadGameData.ts`. Поэтому правку `data/*.json`
 сразу видят и сервер, и играбельный клиент, и все харнесы (`pnpm run selfplay`,
 `econplaytest`, `netserver`).
@@ -134,7 +134,7 @@ Id (ключ записи) — `snake_case`, как у всех существу
 `decisions/soloSaveMigrationPairs.ts` (по образцу последней пары: версии и отпечатки данных и
 правил «до» и «после», комментарий — что поменялось и почему старое сохранение читается
 без потерь). Без неё локальная схватка прошлого выпуска перестаёт загружаться; сторож —
-`prototype/src/soloSaveMigrationWiring.test.ts`, его падение показывает новые отпечатки
+`game-client/src/soloSaveMigrationWiring.test.ts`, его падение показывает новые отпечатки
 (`Received`), которые и вписываются в пару.
 
 ## 6. Новый top-level каталог (редко)

@@ -153,7 +153,7 @@ bash deploy/launch.sh --build
 
 ### Постоянные боты для заполнения карт
 
-На игровом хосте `prototype/netserver.ts` включите `BOT_FILL_PERCENT=35` и
+На игровом хосте `game-client/netserver.ts` включите `BOT_FILL_PERCENT=35` и
 `BOT_ACTIVE_LIMIT=500` с настроенным `AUTH_JWT_SECRET`. Compose передаёт эти параметры
 и `BOT_JOIN_MIN_MS`/`BOT_JOIN_MAX_MS`. Боты прибывают по одному каждые 5–15 реальных
 минут, первый тоже после паузы. Потолок — 35% исходных игровых мест с округлением вниз:

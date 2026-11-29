@@ -47,9 +47,9 @@ description: Аудит инварианта детерминизма симул
 ловят вызовы, но не смысл: порядок обхода `Record`, прямую запись в `state.scheduled`,
 нефинитные числа в стейте, перестановку модулей. Всё, что исполняется в ядре, живёт в
 `packages/shared-core/src`: с SLIM-4 оба хоста собирают ядро из одного `GAME_MODULES`
-(`gameModules.ts`), своих модулей у прототипа нет. Код вне ядра (`prototype/src`,
+(`gameModules.ts`), своих модулей у игрового клиента нет. Код вне ядра (`game-client/src`,
 `decisions/`) правилами детерминизма не покрыт: стейт он не правит, а шлёт действия.
-Исключение по смыслу — боты (`prototype/src/ai.ts` и соседи): self-play воспроизводим по
+Исключение по смыслу — боты (`game-client/src/ai.ts` и соседи): self-play воспроизводим по
 сиду, только пока они не читают `Math.random`/часы, и это проверяется глазами.
 
 ## Процедура
@@ -109,7 +109,7 @@ grep -rn "from 'node:\|require('node:" packages/shared-core/src --include=*.ts |
 событий одного инстанта; без него равные `at` дают произвольный порядок обработки.
 
 ```bash
-grep -rn "scheduled\.push\|scheduled\.sort\|scheduled\.splice" packages/shared-core/src prototype/src --include=*.ts | grep -v "\.test\.ts"
+grep -rn "scheduled\.push\|scheduled\.sort\|scheduled\.splice" packages/shared-core/src game-client/src --include=*.ts | grep -v "\.test\.ts"
 ```
 
 Ожидаемое единственное попадание — сортированная вставка в `kernel/kernel.ts`. Любая
@@ -147,7 +147,7 @@ dev-стеке и шипнутых данных, 48 игровых часов, �
 ## Что находкой НЕ является
 
 - `Date.now()`, `randomUUID`, `setTimeout` в `packages/server` и в UI-слое
-  (`prototype/src/main.ts`) — это хост вокруг ядра: он и обязан читать часы и подавать
+  (`game-client/src/main.ts`) — это хост вокруг ядра: он и обязан читать часы и подавать
   время в ядро через `Context.now`.
 - `Math.random`/`Date` в `*.test.ts` — правила их намеренно исключают.
 - Расхождение накопленных ресурсов в float-пыль при разном членении интервала: движок

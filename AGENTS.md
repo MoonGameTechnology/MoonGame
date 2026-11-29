@@ -13,6 +13,9 @@ Before starting any backlog brick, refresh the repository from `main` first:
 
 The detailed Git workflow remains in `CONTRIBUTING.md`.
 
+Averion:Galactic War is the game. Its shipping browser and Android client lives in
+`game-client/`. Refer to `/dev` as the test build of Averion.
+
 ## Fast navigation — use the indexes before broad search
 
 Do not start by searching the whole repository when an existing project map or generated index can
@@ -21,7 +24,7 @@ answer where to look.
 1. **`docs/state.md`** — first stop for what is already implemented and the current project
    snapshot. Check this before building something twice.
 2. **`CODE-MAP.md`** — first stop for where executable code lives and which entry point actually
-   runs in production, playtests, the prototype, server, and clients.
+   runs in production, playtests, the game client and the server.
 3. **`docs/bricks-index.md`** — first stop for “does a task for this already exist?”, its status,
    zone and source roadmap/backlog file. It carries no line number on purpose (WIKI-2): with one,
    the file conflicted in nearly every parallel PR. Find the brick in that file by its id.

@@ -1,4 +1,4 @@
-// Builds the prototype (self-contained HTML) and stages it as the Capacitor web
+// Builds the game client (self-contained HTML) and stages it as the Capacitor web
 // root (mobile/www/index.html). Paths are relative to this file, so it works
 // regardless of the current working directory.
 //
@@ -16,17 +16,17 @@ if (profile !== 'dev' && profile !== 'player' && profile !== 'rustore') {
 const htmlName = profile === 'rustore' ? 'void-dominion-rustore.html' : profile === 'player' ? 'void-dominion-player.html' : 'void-dominion.html';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const src = fileURLToPath(new URL(`../prototype/dist/${htmlName}`, import.meta.url));
+const src = fileURLToPath(new URL(`../game-client/dist/${htmlName}`, import.meta.url));
 const wwwDir = fileURLToPath(new URL('./www/', import.meta.url));
 const dest = fileURLToPath(new URL('./www/index.html', import.meta.url));
 
-execSync('node prototype/build.mjs', { cwd: root, stdio: 'inherit' });
+execSync('node game-client/build.mjs', { cwd: root, stdio: 'inherit' });
 if (profile === 'rustore') rmSync(wwwDir, { recursive: true, force: true });
 mkdirSync(wwwDir, { recursive: true });
 copyFileSync(src, dest);
-// The solo sim worker the page starts from a file next to it (prototype/build.mjs).
-const distDir = fileURLToPath(new URL('../prototype/dist/', import.meta.url));
+// The solo sim worker the page starts from a file next to it (game-client/build.mjs).
+const distDir = fileURLToPath(new URL('../game-client/dist/', import.meta.url));
 for (const name of readdirSync(distDir).filter((n) => /^sim-worker-[0-9a-f]+\.js$/.test(n))) {
   copyFileSync(distDir + name, wwwDir + name);
 }
-console.log(`staged mobile/www/index.html from the prototype build (${profile} client)`);
+console.log(`staged mobile/www/index.html from the game client build (${profile} client)`);

@@ -58,11 +58,11 @@ peers and that a peer reconstructs the exact authoritative state from `welcome` 
 deltas. The construction (data loader + `createDevMatch`) lives in
 `packages/server/src/scenario.ts`, reused by both the runner and the test.
 
-## Playing the real prototype together
+## Playing the real game client together
 
 The section above connects to a minimal core harness (`dev:server`, green/red). To
-play the **actual prototype** — the map, the HUD, the whole console — as a
-multiplayer session, use the prototype dev server. It hosts the prototype's _own_
+play the **actual game client** — the map, the HUD, the whole console — as a
+multiplayer session, use the game client dev server. It hosts the game client's _own_
 world (same `kernel` + `data` + `newGame()`), takes its seats from the map (the default
 `duel-1` has two chairs; a match created from the browser can pick any of the six maps,
 2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. Empty seats are
@@ -71,7 +71,7 @@ driven by server AI after the reconnect grace window.
 ### One command to host
 
 ```bash
-pnpm host        # builds the prototype HTML, serves it + the match on 0.0.0.0:8788
+pnpm host        # builds the game client HTML, serves it + the match on 0.0.0.0:8788
 ```
 
 It prints the URLs and detects your LAN IP, e.g.:
@@ -84,7 +84,7 @@ It prints the URLs and detects your LAN IP, e.g.:
    • Friends: open http://192.168.1.23:8788/  → enter unique callsigns → join
 ```
 
-(Under the hood that's `pnpm prototype` + `HOST=0.0.0.0 pnpm dev:proto-server`;
+(Under the hood that's `pnpm run build:game` + `HOST=0.0.0.0 pnpm dev:game-server`;
 `PORT=… pnpm host` changes the port.)
 
 `/` serves the **player client** (`dist/void-dominion-player.html`): no dev test
@@ -109,7 +109,7 @@ MATCHES=3 pnpm host          # seed three independent sessions in ONE process
 The map owns the seat count and the sides: `duel-1` 2, `ffa-4` 4, `team-2v2` 4,
 `team-3v3` 6, `ffa-20` 20, `ffa-50` 50. `TEAMS` (`ffa`, `1v1`…`5v5`, `pve`) is a legacy
 setting: it seats only the retired maps that old saved sessions still use
-(`networkSeats` in `prototype/src/matchSetup.ts`).
+(`networkSeats` in `game-client/src/matchSetup.ts`).
 
 `MATCHES=N` (default 1, up to 16) seeds N sessions on an EMPTY store — the first keeps
 the historical id `proto`, the rest get random eight-digit ids; after that the store,
@@ -135,7 +135,7 @@ expecting a new mode.
 
 ### Path B — same Wi-Fi, via the APK
 
-The Capacitor APK (`mobile/`) wraps this same prototype and ships net mode built in;
+The Capacitor APK (`mobile/`) wraps this same game client and ships net mode built in;
 the debug build allows cleartext (`usesCleartextTraffic`), so it connects over plain
 `ws://` on a LAN — no tunnel needed.
 
@@ -144,7 +144,7 @@ the debug build allows cleartext (`usesCleartextTraffic`), so it connects over p
    https://github.com/MoonGameTechnology/MoonGame/releases/download/player/void-dominion-player.apk
    (dev build with test tools: the `alpha` release, or the
    `void-dominion-debug-apk` / `void-dominion-player-apk` CI artifacts from
-   **Actions → "Android APK (prototype)"**).
+   **Actions → "Android APK (Averion)"**).
 3. Players sideload it. In the overlay each types `ws://<host-LAN-IP>:8788` (the
    host can use `ws://localhost:8788`), enters a unique callsign, and connects.
 
@@ -196,10 +196,10 @@ VirtualBox `10.0.2.x`). If you're still stuck, walk this top-to-bottom and stop 
 first failing step:
 
 1. **Launched the right way?** Use `pnpm host` (binds `0.0.0.0`); **never**
-   `pnpm dev:proto-server` for a LAN test (it binds `127.0.0.1` = loopback only,
+   `pnpm dev:game-server` for a LAN test (it binds `127.0.0.1` = loopback only,
    so only the host machine can connect — the literal "works for me, friend can't join").
    On Windows the POSIX prefix `HOST=0.0.0.0 pnpm …` is **ignored** — use `pnpm host`, or
-   PowerShell `$env:HOST='0.0.0.0'; $env:PORT='8788'; pnpm dev:proto-server`.
+   PowerShell `$env:HOST='0.0.0.0'; $env:PORT='8788'; pnpm dev:game-server`.
 
 2. **Did the port open?** On the host: `curl -sS http://localhost:8788/health` → expects
    `{"ok":true,…}`. If it refuses, read the console: an esbuild `[ERROR]` (no banner) means
@@ -249,7 +249,7 @@ they return.
 
 ### Net mode: one rule set
 
-Single-player, the prototype host and the production entry run the same kernel (one module
+Single-player, the game client host and the production entry run the same kernel (one module
 list, `GAME_MODULES`), so a rule that works offline works on the server:
 
 - **Capture:** orbit **near** → **assault**; walking into an undefended neutral sector takes
@@ -334,7 +334,7 @@ seats N players — each gets a homeworld (spread around the neutral `nexus`) an
 
 ### Accounts on the playable path (SES-2.5)
 
-With `AUTH_JWT_SECRET` set, the prototype host runs the FULL account flow — the same
+With `AUTH_JWT_SECRET` set, the game client host runs the FULL account flow — the same
 SE-1.x contour as the production entry: `POST /auth/register` / `/auth/login` (scrypt
 hashes, uniform 401 + decoy timing, per-IP rate limit) hand out a session JWT (days);
 `GET /matches/:id/join` (Bearer) exchanges it for a short-lived join token (15 min);
@@ -416,8 +416,8 @@ Broadcasts are entity-level deltas (changed entities per collection + removed id
 
 ## Important limitations before real production multiplayer
 
-- **Persistence:** ✅ a Postgres `GameState`+receipts store exists (`store/postgres.ts`) and is wired in **both** hosts (`packages/server/src/main.ts` via `createStores` + strict commit-before-broadcast, and the prototype host `netserver.ts`; opt-in via `DATABASE_URL`); durable matches survive restart.
-- **Scheduling:** ✅ a v1 offline scheduler exists — `MatchRoom.tick()`/`msUntilNextEvent()` + the shared single-process wakeup driver (`clockDriver.ts`; both hosts use `startClockDriver` — the prototype host's old inline `setTimeout` driver was removed in NETA2-6) fire due events with nobody connected. ⚠️ a durable, cross-process wake-up (pg-boss, v2 — NOT Redis/BullMQ) is needed for >1 server process.
+- **Persistence:** ✅ a Postgres `GameState`+receipts store exists (`store/postgres.ts`) and is wired in **both** hosts (`packages/server/src/main.ts` via `createStores` + strict commit-before-broadcast, and the game client host `netserver.ts`; opt-in via `DATABASE_URL`); durable matches survive restart.
+- **Scheduling:** ✅ a v1 offline scheduler exists — `MatchRoom.tick()`/`msUntilNextEvent()` + the shared single-process wakeup driver (`clockDriver.ts`; both hosts use `startClockDriver` — the game client host's old inline `setTimeout` driver was removed in NETA2-6) fire due events with nobody connected. ⚠️ a durable, cross-process wake-up (pg-boss, v2 — NOT Redis/BullMQ) is needed for >1 server process.
 - **Auth:** ✅ opt-in JWT join-token handshake (`auth.ts`, `?token=`; `?player=`/`?nick=` refused when enabled) + Origin allowlist. ⚠️ default-off for dev (`PROD=1` refuses to start without it); TLS terminates at Caddy or natively (`TLS_KEY_FILE`/`TLS_CERT_FILE`); OIDC identity on create/join is the remaining production step.
 - **Fog of war:** ✅ done — deltas are diffed per player against `visibleState(playerId)` and events are fog-filtered; nothing a player can't see leaves the server.
 - **Action gate:** ✅ `@void/action-layer` is wired (`MatchRoom.gate`, `GATE=1`): `action.v1` envelopes pass validate → payload schema → authorize → dedup → sequence before the reducer, and bare `action` is refused on a gated room. ✅ the client sends envelopes: `MultiplayerClient` flips to `action.v1` on the `welcome.gated` handshake (strict per-session `clientSeq`, reset on reconnect).

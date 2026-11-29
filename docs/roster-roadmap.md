@@ -91,10 +91,10 @@
 - `modules/construction.ts` — `hasCapability`/`capabilityAt` и гейты
   `enablesShipConstruction` / `enablesGroundConstruction`: разделение казарм и завода
   (п. 2) — третий и четвёртый флаг в готовом механизме, а не новый.
-- `prototype/src/shipyard.ts` — конструктор с вкладками, слотами модулей, счётчиком
+- `game-client/src/shipyard.ts` — конструктор с вкладками, слотами модулей, счётчиком
   количества и выбором планеты. «Производство» (п. 3) — это ОН, переименованный и
   дополненный двумя наземными вкладками, а не новый экран.
-- `prototype/src/planetSummary.ts` — `isShipUnit`/`isWingUnit`/`isGroundUnit`: одно место,
+- `game-client/src/planetSummary.ts` — `isShipUnit`/`isWingUnit`/`isGroundUnit`: одно место,
   где интерфейс решает, корабль перед ним или челнок (п. 8).
 
 ### 0.4 Проверено по коду, работы не требует
@@ -122,7 +122,7 @@
 `data.area-defense-array` = «Зональное ПВО»; тексты, где ПВО названо словом, а не ключом
 данных: `dossier.building.orbital-aa`, `build.fx.aa`, `codex.row.aa`, `data.aa`,
 `onb.intro.*`, подписи оверлея радиусов. Обе локали (`ru.ts` + `en.ts`) — иначе гейт
-`prototype/src/i18n.test.ts` красный.
+`game-client/src/i18n.test.ts` красный.
 **Осторожно:** ключ данных строится из `name` слагом (`dataKey()`), поэтому смена `name`
 ВСЕГДА меняет ключ; старый ключ обязан уйти, иначе останется сиротой.
 **Готово, когда:** в текстах игрока нет «орбитального ПВО» и «точечной обороны», гейт

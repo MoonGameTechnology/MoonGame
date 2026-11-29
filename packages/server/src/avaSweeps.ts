@@ -5,7 +5,7 @@ import type { AvaResultStore, AvaSessionStore } from './store';
 
 /**
  * The AvA background loop (CORP-5), shared by both hosts — `main.ts` and the players'
- * host `prototype/netserver.ts` — so a corporations battle lives the same life on each.
+ * host `game-client/netserver.ts` — so a corporations battle lives the same life on each.
  * No client is needed for any of it:
  *  - result delivery (AVA-8): every ended AvA match returns its corp-warehouse
  *    handouts (wear 1), settles the matchup and records the outcome; an ended snapshot

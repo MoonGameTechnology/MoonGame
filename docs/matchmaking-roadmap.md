@@ -9,7 +9,7 @@
 
 `victoryModule` живёт в ядре (`GameState.match`, scoreboard, `match.ended` по доминированию/
 уничтожению/лимиту/тайм-ауту) и стоит в общем списке `GAME_MODULES` обоих хостов; итог матча
-прототип показывает в `prototype/src/matchEnd.ts` по авторитетному `s.match.status`. Лобби нет
+прототип показывает в `game-client/src/matchEnd.ts` по авторитетному `s.match.status`. Лобби нет
 по решению SES-2.1: партия создаётся кнопкой (`POST /matches`) и живёт с момента создания;
 режим ручного старта (`manualStart` в `packages/server/src/matchRoom.ts`) остался в коде, но хосты
 его не включают. **Пер-игроковый архив** — `MatchRegistry` (`matchRegistry.ts`; HTTP `GET /matches` —
@@ -35,7 +35,7 @@ victoryModule) · `server-roadmap.md` (match-actor, lifecycle) · `persistence-r
 **Цель:** реальное завершение вместо фейка. **Бирка H1.**
 **Подзадачи:** включить `victoryModule` в кернел (прототип и сервер); баннер из `state.match`; завершение матча по `match.ended`.
 **Готово, когда:** матч реально завершается по условиям победы; фейковый `checkEnd` удалён.
-✅ уже в коде: `victoryModule` в `GAME_MODULES` обоих хостов; итог матча — `prototype/src/matchEnd.ts` из авторитетного `s.match.status` (фейка нет).
+✅ уже в коде: `victoryModule` в `GAME_MODULES` обоих хостов; итог матча — `game-client/src/matchEnd.ts` из авторитетного `s.match.status` (фейка нет).
 
 ---
 

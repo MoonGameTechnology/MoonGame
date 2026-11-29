@@ -22,7 +22,7 @@
  *    не кончает: режим полигона сценарный (`victory.scripted`), ядро исход не решает.
  *    Без единого мира игрок операцию проиграл.
  *
- * Чистые функции состояния: ни DOM, ни часов. Проводка — `prototype/src/trainingScenario.ts`.
+ * Чистые функции состояния: ни DOM, ни часов. Проводка — `game-client/src/trainingScenario.ts`.
  */
 import type { Fleet, GameState, MatchEndReason, PlayerId } from '../packages/shared-core/src/index';
 import { RUN_SPEED_NORMAL } from './runTempo';

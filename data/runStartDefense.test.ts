@@ -10,7 +10,7 @@
  * отнятые ранним штурмом (≈640 металла из ~780–860, `sector-zero-roadmap.md` PVR-2.4).
  *
  * Здесь закреплён СОСТАВ, а поведение — «дом переживает первый штурм» — держит прогон
- * забега (`prototype/src/pveRun.test.ts`).
+ * забега (`game-client/src/pveRun.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import { buildingLevel } from '../packages/shared-core/src/index';

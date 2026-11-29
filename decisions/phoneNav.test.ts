@@ -24,9 +24,9 @@ import {
 } from './phoneNav';
 import { SECTOR_ZERO_ABSENT_TOOLS, SECTOR_ZERO_ABSENT_TWINS } from './sectorZeroTools';
 
-const MARKUP = readFileSync(new URL('../prototype/build.mjs', import.meta.url), 'utf8');
+const MARKUP = readFileSync(new URL('../game-client/build.mjs', import.meta.url), 'utf8');
 // Строку статуса рисует верхняя полоса (`matchTopBar.ts`, REFM-222).
-const TOPBAR = readFileSync(new URL('../prototype/src/matchTopBar.ts', import.meta.url), 'utf8');
+const TOPBAR = readFileSync(new URL('../game-client/src/matchTopBar.ts', import.meta.url), 'utf8');
 
 /** Кнопки, которых нет: в обычной партии — торговца, досье Роя, сохранения и «Завершить». */
 const missing =

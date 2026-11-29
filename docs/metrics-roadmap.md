@@ -55,10 +55,10 @@
 
 | Метрика | Что показывает | Как снять | Цель |
 |---|---|---|---|
-| FPS idle / pan / zoom | плавность | headless-харнес (`fpsEma` + `prototype/perf.mjs`, не Playwright) | ≥ 50 (GPU — 60) |
+| FPS idle / pan / zoom | плавность | headless-харнес (`fpsEma` + `game-client/perf.mjs`, не Playwright) | ≥ 50 (GPU — 60) |
 | Frame time p95 | микролаги | те же замеры | < 20 мс |
 | Time-to-interactive | скорость загрузки | load → первый кадр | < 2 c |
-| Bundle size | вес сборки | вывод `pnpm prototype` (сейчас ~435 KB) | следить за ростом |
+| Bundle size | вес сборки | вывод `pnpm run build:game` (сейчас ~435 KB) | следить за ростом |
 | Память | утечки за матч | `performance.memory` сэмплом | стабильна |
 
 ### D · Производительность — сервер `[server][tools]`
@@ -130,7 +130,7 @@
 **Цель:** после каждого живого теста 2-х есть машинные + ручные данные.
 **Подзадачи:** (1) ✅ комната принимает `observe`-колбэк (наблюдение, не влияет на
 симуляцию) — `RoomObservation` для join/leave/lobby/action/end; прото-сервер
-(`prototype/netserver.ts`) пишет per-match **JSONL** в `playtest-logs/` и печатает
+(`game-client/netserver.ts`) пишет per-match **JSONL** в `playtest-logs/` и печатает
 сводку по `SIGINT`. (2) ✅ опция `emitStateHash` кладёт `hashState(view)` в каждый
 полный снапшот и в дельту игрока раз в 3 с; клиент (`MultiplayerClient.onPong` + сверка
 хеша) считает RTT и desync, прото-оверлей показывает **FPS · RTT · sync ✓ / desync ✗**. (3) ✅
@@ -158,7 +158,7 @@ observe-поток; прото-сервер пишет аномалии (мед�
 
 ### M2 · Клиентская перф-телеметрия + перф-гейт `[cli][tools]` — ✅ реализовано
 **Цель:** регресс FPS виден до мерджа.
-**Подзадачи:** (1) ✅ headless перф-харнес `prototype/perf.mjs` (`pnpm run perf`) —
+**Подзадачи:** (1) ✅ headless перф-харнес `game-client/perf.mjs` (`pnpm run perf`) —
 реальный рендер-цикл прототипа на fake-DOM (паттерн `uitest.mjs`, без новых
 зависимостей — НЕ Playwright, которого в репо и не было): CPU-стоимость кадра
 avg/p95/max в сценариях **idle / pan / zoom** (реальные pointer/wheel-хендлеры),
@@ -184,7 +184,7 @@ avg/p95/max в сценариях **idle / pan / zoom** (реальные pointe
 агрегатами `MetricsAggregator` при выключении (перед этим в JSONL едут только
 аномальные broadcast/timing — иначе отчёту неоткуда взять полные латентности);
 Postgres-стор — позже, со Stage 3 (см. `persistence-roadmap.md`). (2) ✅ скрипт
-`pnpm run metrics [файл]` (`prototype/report.mjs`, по умолчанию — свежайший лог):
+`pnpm run metrics [файл]` (`game-client/report.mjs`, по умолчанию — свежайший лог):
 длина матча + лобби, микс действий по типам/игрокам, реджекты по кодам, события,
 **контроль во времени** (таймлайн `planet.captured` — кто когда что взял), desync
 (с криком при ≠0), клиентские fps/rtt-сэмплы и долгие кадры, латентности submit/advance/broadcast
@@ -194,7 +194,7 @@ Postgres-стор — позже, со Stage 3 (см. `persistence-roadmap.md`).
 ### M4 · Балансная аналитика + self-play `[tools][core]` — ✅ реализовано
 **Цель:** баланс мерить без людей и быстро.
 **Подзадачи:** ✅ headless **self-play харнес** `pnpm run selfplay [N] [seed]`
-(`prototype/selfplay.mjs`) — AI vs AI на реальном ядре (тот же драйвер-цикл, что
+(`game-client/selfplay.mjs`) — AI vs AI на реальном ядре (тот же драйвер-цикл, что
 netserver: advance + `aiOrders` каждые 2 игровых часа), seeded и детерминированно
 (`SetupConfig.seed` прокинут в `newGame`, покрыто тестом); фэйрнесс — старты и
 фракции переставляются по индексу матча, так что win rate по слоту/фракции/старту

@@ -34,7 +34,7 @@ Void Dominion — real-time MMO 4X-стратегия с асинхронным 
   без `Math.random()` и `Date.now()` (ESLint enforced в `shared-core/src/**`).
 - Время приходит через `Context.now` (сервер передаёт).
 - RNG — seeded (`Rng`), locked golden-тестом (`rng.test.ts`).
-- AI (боты, steward, substitute) — на сервере (`prototype/src/ai.ts`,
+- AI (боты, steward, substitute) — на сервере (`game-client/src/ai.ts`,
   `packages/server/src/standingOrderDriver.ts`), генерирует действия и подаёт через
   `applyAction`. Ядро «не знает», что действие пришло от AI, а не от человека.
 

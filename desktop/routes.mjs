@@ -15,7 +15,7 @@ export const START_URL = `${SCHEME}://${HOST}/index.html`;
  * The Yandex Games loader tag (`<script async src="/sdk.js" onload="initSDK()">`) stays in
  * the page exactly as moderation requires. Off the platform there is no SDK, so `/sdk.js`
  * answers with a loader that has no platform behind it: `YaGames.init()` resolves `null`,
- * and `prototype/src/platform/host.ts` silently picks the web adapter (ads and purchases
+ * and `game-client/src/platform/host.ts` silently picks the web adapter (ads and purchases
  * `unavailable`).
  *
  * Why not a 404 or an empty script: `bootstrap.ts` waits for either `window.YaGames` or the

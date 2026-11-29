@@ -2,7 +2,7 @@
   "name": "void-dominion-mobile",
   "private": true,
   "version": "0.0.0",
-  "description": "Capacitor Android wrapper that packages the Void Dominion prototype (a self-contained HTML game) into an installable APK. Standalone — not part of the pnpm workspace.",
+  "description": "Capacitor Android wrapper that packages the Averion:Galactic War game client (a self-contained HTML game) into an installable APK. Standalone — not part of the pnpm workspace.",
   "scripts": {
     "postinstall": "node patch-capacitor-tar.mjs",
     "www": "node sync-www.mjs",

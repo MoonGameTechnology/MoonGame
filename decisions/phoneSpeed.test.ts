@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { speedFace, tempoOf } from './phoneSpeed';
 
-const MARKUP = readFileSync(new URL('../prototype/build.mjs', import.meta.url), 'utf8');
+const MARKUP = readFileSync(new URL('../game-client/build.mjs', import.meta.url), 'utf8');
 
 describe('кнопка скорости телефона (UIX-3.2)', () => {
   it('темп и множитель, как в ряду (правило 1)', () => {

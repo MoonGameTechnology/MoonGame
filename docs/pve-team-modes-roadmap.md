@@ -23,14 +23,14 @@
 - **Team-aware карты** (`data/mapSchema.ts`): `MatchMap.slots` с полем `team`,
   `avaShape(map)` → `{sides, slotsPerSide}`. `buildStateFromMap` сеет
   `alliance` внутри команды, `war`/`peace` между (`seedTeamDiplomacy`).
-- **`NetworkMatchMode`** (`prototype/src/matchSetup.ts`): `'ffa'` + все пять
+- **`NetworkMatchMode`** (`game-client/src/matchSetup.ts`): `'ffa'` + все пять
   форматов со сторонами (`1v1`..`5v5`, PVE-1.1) + `'pve'`, плюс `networkSeats(mode)`.
   Значение `'pve'` добавил чужой PR #759 — и это ДРУГАЯ ось, чем `modeId`:
   `networkSeats('pve')` сажает 2 человек против одного сильного бота (фракция
   `crimson`, `ai: true`), тогда как режим `pve_waves` — это волны Роя из
   `data/modes.json`. Два разных «PvE» с одним именем; Фаза 1 их не свела, а
   РАЗВЕЛА явно: рассадка — это `TEAMS`, правила победы — это `modeId`.
-- **Серверный AI** (`prototype/src/ai.ts`): `seatAiDecision`/`aiOrders` —
+- **Серверный AI** (`game-client/src/ai.ts`): `seatAiDecision`/`aiOrders` —
   pure-функция, генерирует действия, подаёт через `applyAction`.
 - **`schedule(at, type, payload)`** (`kernel/module.ts`) — планирование
   детерминированных будущих событий (реплеируемо).
@@ -50,7 +50,7 @@
 своему каталогу, где `modes` был пуст, и `pve_waves` назначить было нельзя. С CONV-12
 (шаг B, 2026-09-09) прототип читает шипнутый бандл, а с BRW-0 (2026-09-17) `POST /matches`
 принимает `modeId`, так что сетевая партия рождается в режиме `pve_waves`. На том же режиме
-идёт забег Sector Zero (`prototype/src/protoKernel.ts`).
+идёт забег Sector Zero (`game-client/src/protoKernel.ts`).
 
 ## Принципы (из `CLAUDE.md` + ADR)
 

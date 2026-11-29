@@ -13,7 +13,7 @@
 неинтересен (мало). Интересны вопросы **корректности**, а не масштаба (см. «Блокеры»).
 
 > **Два dev-сервера — важно не путать (исправление первой редакции).** Есть ДВА
-> входа: `prototype/netserver.ts` (`pnpm dev:proto-server` — **к нему подключается
+> входа: `game-client/netserver.ts` (`pnpm dev:game-server` — **к нему подключается
 > APK**) и `packages/server/src/main.ts` (`pnpm dev:server` — минимальный). Прото-сервер
 > **уже** имеет и персистентность (Memory/Postgres по `DATABASE_URL`, debounced-save),
 > и драйвер пробуждения (PA-4.1: `msUntilNextEvent`→`setTimeout`→`tick`, cap 1 ч), и

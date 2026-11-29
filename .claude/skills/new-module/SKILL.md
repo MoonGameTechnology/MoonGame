@@ -153,7 +153,7 @@ export const beaconModule: GameModule = {
 Экспортируй модуль из `packages/shared-core/src/index.ts` (секция «Base modules») и
 впиши в **один** список модулей игры — `GAME_MODULES` в
 `packages/shared-core/src/gameModules.ts` (SLIM-4). Его берут оба хоста: прод-хост
-игроков через `prototype/src/protoKernel.ts` и канонический сервер через
+игроков через `game-client/src/protoKernel.ts` и канонический сервер через
 `packages/server/src/scenario.ts`; своих списков у них больше нет.
 
 Позиция в массиве = приоритет исполнения (инвариант #6): в этом порядке идут
@@ -167,7 +167,7 @@ export const beaconModule: GameModule = {
   рядом — что поменялось) и перезакрепи список в `moduleManifest.test.ts`;
 - добавь пару соло-сохранений в `decisions/soloSaveMigrationPairs.ts`: новый граф модулей
   меняет отпечаток правил, и без пары локальная схватка прошлого выпуска перестанет
-  читаться. Сторож — `prototype/src/soloSaveMigrationWiring.test.ts`. То же нужно,
+  читаться. Сторож — `game-client/src/soloSaveMigrationWiring.test.ts`. То же нужно,
   когда модуль меняет правила без смены состава (поднял `version`).
 
 ## 10. Финал

@@ -178,7 +178,7 @@ soulbound/перегруз — стабильный отказ; снаряжён
 
 Сделано:
 - **Карточка стека:**
-  - модель — `decisions/shipCard.ts`, вид — `prototype/src/shipCard.ts`;
+  - модель — `decisions/shipCard.ts`, вид — `game-client/src/shipCard.ts`;
   - открывается тапом по плитке корабля (`data-shipcard="флот|стек"`);
   - наземные плитки ведут в справочник, как раньше.
 - **Язык конструктора** (`.cn-bay`, `.cn-stat`): корабль выглядит так же, как когда его собирали.
@@ -190,10 +190,10 @@ soulbound/перегруз — стабильный отказ; снаряжён
 - **Характеристики одного корабля:** «корпус → с оснащением» с приростом. Звёзды и редкость
   модулей считаются так же, как в бою (`effectiveStats` по стеку).
 - **Справочник корпуса** — кнопкой внизу карточки.
-- **Значки модулей** — общий `prototype/src/moduleIcons.ts`. Им же пользуется конструктор, а на
+- **Значки модулей** — общий `game-client/src/moduleIcons.ts`. Им же пользуется конструктор, а на
   плитке вместо подписей теперь значки.
 
-Проверено: `decisions/shipCard.test.ts` и `prototype/src/shipCard.test.ts`:
+Проверено: `decisions/shipCard.test.ts` и `game-client/src/shipCard.test.ts`:
 - отсеки, лишний модуль, вклад, звёзды и редкость, живые строки характеристик;
 - разметка;
 - сторож проводки плитки.
@@ -343,7 +343,7 @@ ctx.now + maxFreezeHours` (детерминированно через `Context.
 - Числа в этих кирпичах — **v0**, их проверит `balance-analysis`.
 - Кирпич готов, когда модуль открывается в Sector Zero тем же путём, что соседи: исследование
   `unlock-module` или пул `data/dropTables.json`. Кроме того, у модуля есть значок в
-  `prototype/src/moduleIcons.ts` и ключи имени и описания в `/localization` (канон TXT-0.1:
+  `game-client/src/moduleIcons.ts` и ключи имени и описания в `/localization` (канон TXT-0.1:
   в тексте названо число).
 - Новый стат модуля — это ключ `effects.stats`: `UnitStatsSchema` принимает любые числовые
   ключи (`.catchall`). Читается он **только** через `effectiveStats`, по инварианту выше.
@@ -483,7 +483,7 @@ SHIPART-6. Противник видит маркер только после п
 
 **Сторожа:** `modules/minefield.test.ts` (переписан под отряд), `modules/mineUnit.test.ts`
 (бой, захват, «Атака», челноки, запреты), `decisions/mineCard.test.ts`,
-`decisions/minefields.test.ts`; в браузере — `prototype/minestest.mjs` (мина встаёт отрядом,
+`decisions/minefields.test.ts`; в браузере — `game-client/minestest.mjs` (мина встаёт отрядом,
 карточка открывается, в выбор под приказы мина не попадает).
 
 **Доводка по ревью (замечания Codex на #1411, 2026-09-30).** Шесть находок, каждая закреплена
@@ -563,7 +563,7 @@ SHIPART-6. Противник видит маркер только после п
 **Сторожа:** `rocketMines.test.ts` (отряд, приказы, прицел не по минам, уборка
 управления, радар мины), `mineUnit.test.ts` (челноки снимают ракетную мину),
 `fogInventory.test.ts` (чужое управление вырезается), `decisions/rocketMineCard.test.ts`;
-в браузере — `prototype/minestest.mjs` (карточка в панели: режим и снятие).
+в браузере — `game-client/minestest.mjs` (карточка в панели: режим и снятие).
 
 #### SM-3.7b · ✅ 2026-10-06 Ракета — отряд без приказов, полёт по прямой, обычный туман `[core][data][proto]` — L
 
@@ -645,10 +645,10 @@ SHIPART-6. Противник видит маркер только после п
 мины, патруль и удар челноков), `victory.test.ts` (боеприпас не войско),
 `rendezvous.test.ts` (ракета не цель приказа союзнику), `seenPatrols.test.ts`,
 `fogInventory.test.ts`, `captive.test.ts`, `extraction.test.ts`, `hero.test.ts`,
-`prototype/src/radarContacts.test.ts`,
+`game-client/src/radarContacts.test.ts`,
 `decisions/fleetLost.test.ts`, `decisions/missileOnMap.test.ts`,
-`decisions/missileCard.test.ts`, `prototype/src/fleetOrigin.test.ts`,
-`packages/client/src/mapRenderMines.test.ts`; в браузере — `prototype/minestest.mjs`
+`decisions/missileCard.test.ts`, `game-client/src/fleetOrigin.test.ts`,
+`packages/client/src/mapRenderMines.test.ts`; в браузере — `game-client/minestest.mjs`
 (карточка ракеты; в выбор под приказы ракета не попадает).
 
 #### SM-3.7c · ✅ 2026-10-06 Челноки бьют ракету `[core]` — M
@@ -752,13 +752,13 @@ SHIPART-6. Противник видит маркер только после п
   (`state/visibility.ts`) умножает на `1 − cloak` радиус опознания кругов (`eyeReach`, кроме
   скана героя `reveal`) и дальность радара для отметки; опознанный мир флот под полем не
   выдаёт (`seenAtNode`), шпион на мире — выдаёт. Те же правила в `visibleState`,
-  `isVisibleTo`, `radarSignatures` и соло-тумане (`prototype/src/mapFog.ts`).
+  `isVisibleTo`, `radarSignatures` и соло-тумане (`game-client/src/mapFog.ts`).
 - Срыв: бой (`battleId`), обстрел (`bombarding`) и `CLOAK_BREAK_MS` = 1 ч после начала боя,
   каждого залпа боя, залпа обстрела и вылета шаттлов с борта (`Fleet.cloakBrokenUntil`,
   модуль `cloak-field` перед `auto-merge`, манифест 98). `planet.bombarded` несёт `fleetId`.
 - Метка «◌ Маскировка −N%» / «сорвана · таймер» — только на своём флоте
-  (`prototype/src/fleetEffects.ts` правило 7, `decisions/cloakTag.ts`).
-- Боты модуль не ставят (`prototype/src/aiTurn/heroes.ts`).
+  (`game-client/src/fleetEffects.ts` правило 7, `decisions/cloakTag.ts`).
+- Боты модуль не ставят (`game-client/src/aiTurn/heroes.ts`).
 - Данные 0.1.78, пара соло-сохранений `CLOAK_FIELD_SOLO_MIGRATION`; сторожа —
   `state/cloak.test.ts`, `data/cloakField.test.ts`, `aiHero.test.ts`.
 

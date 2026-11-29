@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 let game;
 beforeAll(async () => {
   // This is the same build entry and emitted file Docker CMD runs, not the alternate host.
-  await promisify(execFile)(process.execPath, ['prototype/bundle-netserver.mjs'], { cwd: root, timeout: 45000, maxBuffer: 65536 });
+  await promisify(execFile)(process.execPath, ['game-client/bundle-netserver.mjs'], { cwd: root, timeout: 45000, maxBuffer: 65536 });
 }, 50000);
 afterAll(async () => { if (game?.exitCode === null) { game.kill('SIGTERM'); await once(game, 'exit'); } });
 

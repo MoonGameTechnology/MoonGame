@@ -17,7 +17,7 @@ PvE-режим («кооп против ИИ / волны», `docs/game-modes-ro
 **Альтернативы:**
 
 - **A.** AI на сервере (`packages/server/src/pveOrchestrator.ts`). Сервер тикает
-  AI, генерирует действия (как `prototype/src/ai.ts`), подаёт через
+  AI, генерирует действия (как `game-client/src/ai.ts`), подаёт через
   `applyAction`. Ядро остаётся чистой функцией.
 - **B.** AI в ядре — модуль, который в `on('time.advanced')` принимает решения.
   Ломает детерминизм (AI-логика недетерминирована) и ADR 01.
@@ -33,7 +33,7 @@ PvE-режим («кооп против ИИ / волны», `docs/game-modes-ro
   кого атаковать.
 - Действия подаются через `applyAction` — та же шина, что и игроковые. Ядро «не
   знает», что действие от AI.
-- Паттерн — `prototype/src/ai.ts` (`seatAiDecision`/`aiOrders`): pure-функция,
+- Паттерн — `game-client/src/ai.ts` (`seatAiDecision`/`aiOrders`): pure-функция,
   читает state, возвращает список действий; сервер применяет.
 - NPC-игрок: `DEFAULT_STANCE = 'war'` со всеми (дипломатия не трогается).
 
@@ -51,7 +51,7 @@ PvE-режим («кооп против ИИ / волны», `docs/game-modes-ro
   нет, но реплей PvE-матча записывает действия NPC как обычные actions.
 - Server-authority (инвариант #5): NPC-действия проходят те же гейты, что и
   игроковые (если гейт включён).
-- Переиспользование: паттерн `aiOrders` уже отработан в `prototype/src/ai.ts`.
+- Переиспользование: паттерн `aiOrders` уже отработан в `game-client/src/ai.ts`.
 
 **Цена:**
 - Сервер должен тикать AI для NPC (дополнительная нагрузка на clockDriver).
@@ -90,5 +90,5 @@ PvE-режим («кооп против ИИ / волны», `docs/game-modes-ro
 **Совместимость:** ADR 01 (детерминизм ядра сохранён), ADR 02 (NPC-действия
 через шину), ADR 04 (NPC-действия fail-secure через те же коды).
 
-**Ссылки:** `docs/game-modes-roadmap.md` GM-4.6; `prototype/src/ai.ts`;
+**Ссылки:** `docs/game-modes-roadmap.md` GM-4.6; `game-client/src/ai.ts`;
 `packages/server/src/standingOrderDriver.ts`; ADR 06.

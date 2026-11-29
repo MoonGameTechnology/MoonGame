@@ -8,14 +8,14 @@
   "compatibility_date": "2026-09-25",
   // Wrangler runs this before it reads the assets directory, for `deploy` and `preview`
   // alike. The dashboard build command covers production builds only: preview builds
-  // skipped it and failed on a missing `prototype/dist/site`.
+  // skipped it and failed on a missing `game-client/dist/site`.
   // GAME_SERVER: the match server the site sends players to (scripts/siteServer.mjs).
   "build": {
     "command": "GAME_SERVER=wss://playaverion.com pnpm run site",
   },
   "assets": {
-    // Staged by `scripts/stage-site.mjs`: only the player-facing pages of prototype/dist.
-    "directory": "./prototype/dist/site",
+    // Staged by `scripts/stage-site.mjs`: only the player-facing pages of game-client/dist.
+    "directory": "./game-client/dist/site",
   },
   // `npx wrangler preview` requires this block. Empty: previews do not inherit production
   // settings, and the site has no bindings or vars that a preview would need in their place.

@@ -156,8 +156,8 @@ describe('приказ на реконнекте не теряется и не �
 // Проверяется ровно то, что делает очередь возможной, — один клиент на дозвоны и честный
 // сигнал об обрыве.
 describe('сетевой цикл держит один клиент на всё присутствие (NETA2-5)', () => {
-  const net = readFileSync('prototype/src/netSession.ts', 'utf8');
-  const main = readFileSync('prototype/src/main.ts', 'utf8');
+  const net = readFileSync('game-client/src/netSession.ts', 'utf8');
+  const main = readFileSync('game-client/src/main.ts', 'utf8');
 
   it('клиент создаётся В ОДНОМ месте — иначе дозвон снова выбросит очередь', () => {
     expect(net.match(/new MultiplayerClient\(/g)).toHaveLength(1);

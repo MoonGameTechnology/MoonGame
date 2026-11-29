@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseMatchMap, validateMatchMap, visibleState, type GameState } from '../packages/shared-core/src/index';
-import { kernel } from '../prototype/src/protoKernel';
-import { data } from '../prototype/src/gameData';
+import { kernel } from '../game-client/src/protoKernel';
+import { data } from '../game-client/src/gameData';
 import { pveChapter, pveModeId, pveObjectives, pveRescues, pveState } from '../packages/client/src/gameData';
 import { objectiveProgress, shownObjectives } from '../decisions/missionObjectives';
 import { missionTargets } from '../decisions/missionView';

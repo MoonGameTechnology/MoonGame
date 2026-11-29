@@ -118,9 +118,9 @@
 
 _Сверено с кодом 2026-11-09: ресурсы — `data/resources.json`; технологии — `techRules` карт
 в `data/maps/*.json` и `data/technologies.json`; учёные — `data/scientists.json` и
-`prototype/src/sciPick.ts`; корпуса верфи — `prototype/src/productionRoster.ts`; модули —
+`game-client/src/sciPick.ts`; корпуса верфи — `game-client/src/productionRoster.ts`; модули —
 `data/modules.json`; герои — `data/heroes.json`, `HERO_ROSTER_COUNT`; карты, места и пороги —
-`prototype/src/mapCatalog.ts`; сеть — `prototype/netserver.ts` и `deploy/README.md`
-(`AI_GRACE_MS`); корпорации, аукцион, арсенал — регистрация API в `prototype/netserver.ts`;
+`game-client/src/mapCatalog.ts`; сеть — `game-client/netserver.ts` и `deploy/README.md`
+(`AI_GRACE_MS`); корпорации, аукцион, арсенал — регистрация API в `game-client/netserver.ts`;
 Sector Zero — `data/maps/pve-*.json`, `decisions/chapterRoute.ts`; push — UIX-4.3/UIX-4.4 и ONB-5 в
-`docs/bricks-index.md`; магазин — `prototype/src/shopScreen.ts`; языки — `localization/index.ts`._
+`docs/bricks-index.md`; магазин — `game-client/src/shopScreen.ts`; языки — `localization/index.ts`._

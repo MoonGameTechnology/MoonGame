@@ -1,7 +1,7 @@
 // Executed only in a CLEAN release workspace before cap add android.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { termsEdition } from '../prototype/registrationDocuments.mjs';
+import { termsEdition } from '../game-client/registrationDocuments.mjs';
 import { validateRelease, policyDocument, rustoreAppName } from './rustore-config.mjs';
 const config = validateRelease(JSON.parse(readFileSync(process.env.RUSTORE_CONFIG_FILE, 'utf8')));
 if (existsSync('android')) throw Error('E_RUSTORE_DIRTY_ANDROID');

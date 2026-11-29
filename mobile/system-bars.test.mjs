@@ -12,7 +12,7 @@ describe('dropViewportCover', () => {
   });
 
   it('matches the tag the prototype build actually emits', () => {
-    const build = readFileSync(new URL('../prototype/build.mjs', import.meta.url), 'utf8');
+    const build = readFileSync(new URL('../game-client/build.mjs', import.meta.url), 'utf8');
     expect(build).toContain(VIEWPORT);
   });
 

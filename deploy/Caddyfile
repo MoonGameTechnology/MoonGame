@@ -54,7 +54,7 @@
 	# завести вторую версию политики, которая разъедется с первой.
 	# Apply after reverse_proxy so an HTTPS upstream cannot append a second HSTS policy.
 	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
-	# /metrics и /metrics/* — только для оператора (prototype/netserver.ts, wsServer.ts,
+	# /metrics и /metrics/* — только для оператора (game-client/netserver.ts, wsServer.ts,
 	# operatorAccess.ts): хвост журнала несёт события ДО тумана войны и экономику всех
 	# игроков, а голый /metrics — число живых сокетов, по которому видно, кто в сети.
 	# Сервер и сам отказывает чужим, а здесь путь закрыт ещё и на краю — второй слой,

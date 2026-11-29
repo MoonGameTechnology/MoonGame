@@ -2,7 +2,7 @@
  * Where is the Chromium that the browser tooling must drive?
  *
  * Shared by the MCP launcher (`scripts/mcp-browser.mjs`) and the browser smoke
- * (`prototype/browsertest.mjs`): the launcher needs the path to pass as
+ * (`game-client/browsertest.mjs`): the launcher needs the path to pass as
  * `--executable-path`, the smoke needs the same answer to decide whether its
  * `--install` step has anything left to download. Two copies of this order would
  * drift, and the drift is invisible — the smoke would fetch a browser the launcher

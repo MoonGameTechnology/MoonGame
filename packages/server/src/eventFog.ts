@@ -12,7 +12,7 @@ import type { DomainEvent, GameState, PlayerId } from '@void/shared-core';
  *  that player — modules call it `owner` or `playerId`, and `eventFogContract.test.ts` holds
  *  every emitter to the key written here.
  *
- *  · Construction and production (RECAP-FOG: the `own` class of `prototype/src/recapGate.ts`,
+ *  · Construction and production (RECAP-FOG: the `own` class of `game-client/src/recapGate.ts`,
  *    FOG-14). What an owner built, upgraded, produced or dropped from a loading order, an
  *    observer of the world learns from its fogged state (the building, the garrison), never
  *    as news: the client already hides a foreign one, so the server does not send it either.

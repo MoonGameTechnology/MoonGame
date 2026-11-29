@@ -194,7 +194,7 @@ Docker socket закрыт. Java verifier ограничен128MiB heap. Сос�
 
 ## Проверка
 
-`pnpm run smoke:apk-site` после `pnpm run prototype`: реальные desktop dev/player
+`pnpm run smoke:apk-site` после `pnpm run build:game`: реальные desktop dev/player
 хабы, RU/EN, скачивание через кнопку, декодирование фактически отрисованного QR,
 скрытие блока в телефоне/APK; новые/поддельные/equal/старые/offline версии обоих
 APK-лейнов, настоящая проверка подписи WebCrypto (harness вшивает свой тестовый ключ),

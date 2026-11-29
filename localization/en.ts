@@ -2,7 +2,7 @@
 //
 // A key missing here falls back to the Russian source (visible and honest), so an
 // untranslated string shows up in Russian rather than as a raw key. The locale
-// guard in prototype/src/i18n.test.ts fails on any key present in ru.ts but not here.
+// guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
   "data.capitol": "Capitol",
   "side.world.build-capitol": "Build Capitol",

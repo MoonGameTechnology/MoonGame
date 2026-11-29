@@ -96,7 +96,7 @@ Fixtures проверяют privacy, schema drift, units, no-samples, caps, redi
 timeout после headers, single-flight, stale и private secret. Fake-timer тесты
 проверяют зависшие headers и body: `source_up=0` готов к 1500 мс, до 2-секундного
 deadline потребителя. Live-тест собирает
-тот же `prototype/netserver.ts → packages/server/dist/proto-server.mjs`, который
+тот же `game-client/netserver.ts → packages/server/dist/proto-server.mjs`, который
 запускает Docker CMD: настоящий WebSocket join меняет gauges/counters, остановка
 Game убирает значения, рестарты Game/exporter не создают двойного счёта.
 Дополнительный live-сценарий проверяет все пять источников с reader и отказ

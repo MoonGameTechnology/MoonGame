@@ -36,7 +36,7 @@ Please include, where possible:
 
 - Server (`packages/server`), the action gate (`packages/action-layer`), the
   deterministic simulation (`packages/shared-core`), the client
-  (`packages/client`, `prototype/`), the Android wrapper (`mobile/`), and the
+  (`packages/client`, `game-client/`), the Android wrapper (`mobile/`), and the
   CI/CD workflows + infrastructure-as-code under `.github/` and `deploy/`.
 - Game-integrity issues: server-authority bypass, fog-of-war / hidden-state
   leaks, resource or item duplication, economy abuse, anti-bot / anti-alliance

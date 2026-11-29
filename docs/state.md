@@ -9,14 +9,14 @@
 **Гейт:** `pnpm run check` (lint + typecheck + test + docs-check).
 **Последний полный локальный прогон: 16 698 тестов прошли**
 (6 skip; 1366 файлов прошли, 2 skip; на основе `main` `2562560`,
-с PostgreSQL; сборка прототипа проверена отдельно). CI — дважды в неделю, PR — pre-push хук ([правило](pr-merge-rule.md)).
+с PostgreSQL; сборка игрового клиента проверена отдельно). CI — дважды в неделю, PR — pre-push хук ([правило](pr-merge-rule.md)).
 
 **Быстрый старт сессии** (только указатели, факты живут в секциях):
 
 - Правила, инварианты, локализация — корневой [CLAUDE.md](../CLAUDE.md); где какой код —
   [CODE-MAP.md](../CODE-MAP.md).
 - Что это — §1, ядро — §2, файлы — §3, состояние и модули — §4–§5, данные — §6.
-- Прототип (клиент игроков) — §7, метаигра — §8, статус и счётчики модулей — §9,
+- Игровой клиент — §7, метаигра — §8, статус и счётчики модулей — §9,
   команды и качество — §10, как возобновить работу — §11.
 - Готовность по этапам — [readiness.md](readiness.md); что держит выход к игрокам —
   [release-path.md](release-path.md).
@@ -39,14 +39,14 @@ Void Dominion (`@void/*`); основная игра называется Averio
 | **Sector Zero** | PvE-кампания против Роя: 6 глав, свой прогресс, своя сборка |
 
 Карты Galactic War — `duel-1`, `ffa-4`, `team-2v2`, `team-3v3`, `ffa-20`, `ffa-50`
-(`prototype/src/mapCatalog.ts`); у 1×1 и 2×2 режимы `capital_duel` / `capital_2v2` (захват
+(`game-client/src/mapCatalog.ts`); у 1×1 и 2×2 режимы `capital_duel` / `capital_2v2` (захват
 вражеских столиц), у остальных очковые пороги из одной таблицы ядра (`mapVictoryRules`).
 Главы Sector Zero — `data/maps/pve-1…6.json`, режим `pve_waves` (10 волн); архив под Яндекс
-Игры собирает `prototype/platformBuild.mjs`.
+Игры собирает `game-client/platformBuild.mjs`.
 
-**Где играют игроки.** Клиент игроков — `prototype/` (имя историческое). Его раздают образ
-сервера (`packages/server/dist/proto-server.mjs` — это `prototype/netserver.ts`, собранный
-`prototype/bundle-netserver.mjs`), сайт на Cloudflare (`wrangler.jsonc`), GitHub Pages
+**Где играют игроки.** Клиент игроков — `game-client/`. Его раздают образ
+сервера (`packages/server/dist/proto-server.mjs` — это `game-client/netserver.ts`, собранный
+`game-client/bundle-netserver.mjs`), сайт на Cloudflare (`wrangler.jsonc`), GitHub Pages
 (`pages.yml`) и два APK (`android.yml`: `alpha` и `player`). `packages/client` игрокам не
 отдаётся. Адреса и готовность по этапам — [readiness.md](readiness.md).
 
@@ -56,8 +56,8 @@ Void Dominion (`@void/*`); основная игра называется Averio
 | `packages/action-layer` | гейт `ActionGate` перед ядром: `action.v1`, квитанции, `clientSeq` |
 | `packages/protocol` | провод сервер↔клиент, объявленный один раз; клиент берёт из него типы |
 | `packages/server` | авторитетный сервер: `MatchRoom`, WS, Postgres, аккаунты, офлайн-часы |
-| `packages/client` | PWA-клиент (Vite): вход, обзор партий, место, HUD; догоняет прототип |
-| `prototype/` | клиент игроков: сборки dev, player и Sector Zero; хост `netserver.ts` |
+| `packages/client` | PWA-клиент (Vite): вход, обзор партий, место, HUD; догоняет игровой клиент |
+| `game-client/` | клиент игроков: сборки dev, player и Sector Zero; хост `netserver.ts` |
 | `decisions/` | чистые клиентские решения с тестом рядом, общие обоим клиентам; не пакет |
 | `localization/` | тексты игрока (`ru.ts` — источник, `en`, `de`, `pl`, `es`) и рантайм `core.ts` |
 | `data/` | контент в JSON, карты в `data/maps/`, версия бандла в `data/manifest.json` |
@@ -66,7 +66,7 @@ Void Dominion (`@void/*`); основная игра называется Averio
 | `deploy/` | Compose (сервер + Postgres), Caddy/TLS, preflight, бэкапы, автодеплой, мониторинг |
 | `docs/` | дизайн, роадмапы, бэклог, этот снимок |
 
-Серверных входов два, оба на общих частях `packages/server`: `prototype/netserver.ts`
+Серверных входов два, оба на общих частях `packages/server`: `game-client/netserver.ts`
 (`pnpm host`, его запускает образ) и `packages/server/src/main.ts` (`pnpm dev:server`).
 Правка только `main.ts` игроков не меняет.
 
@@ -127,12 +127,12 @@ packages/
   protocol/src/        index.ts: сообщения сервер↔клиент; inputPolicy.ts: правила ввода
   server/src/          matchRoom.ts, store/, auth, API (общие с прото-хостом); main.ts не в проде
   client/src/          PWA: main.ts, session.ts (вход), matchHud.ts + hudView.ts, multiplayer.ts
-prototype/             то, во что играют: клиент и игровой хост
+game-client/             то, во что играют: клиент и игровой хост
   src/main.ts          клиент: мир, кадр и проводка; окна — модули init*(host)
-  src/protoKernel.ts   ядро прототипа на GAME_MODULES и проба приказов canOrder
+  src/protoKernel.ts   ядро игрового клиента на GAME_MODULES и проба приказов canOrder
   src/matchSetup.ts    newGame: посев партии; src/game.ts — фасад реэкспортов
   netserver.ts         хост HTTP+WS; bundle-netserver.mjs → packages/server/dist/proto-server.mjs
-  build.mjs            сборка клиента в HTML-файлы prototype/dist/
+  build.mjs            сборка клиента в HTML-файлы game-client/dist/
   styles/              листы CSS игры; номер в имени листа — его место в каскаде
   *.mjs                харнесы: selfplay.mjs, perf.mjs, report.mjs, смоуки *test.mjs
 decisions/             чистые решения обоих клиентов, тест рядом (README.md)
@@ -311,7 +311,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 ## 6. Данные (`data/*.json`, версия `0.1.105`)
 
 Контент — данные: новая сущность или число — правка JSON, а не кода (скилл `add-game-content`).
-Имя в JSON английское, текст — ключ `data.<слаг>` в обеих локалях (`prototype/src/i18n.test.ts`).
+Имя в JSON английское, текст — ключ `data.<слаг>` в обеих локалях (`game-client/src/i18n.test.ts`).
 
 | Фрагмент бандла `GameData` | Что в нём | Записей |
 | --- | --- | --: |
@@ -359,17 +359,17 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   в партии делитель (новые — 3, старые снимки — 1).
 - **Баланс** — [balance-history.md](balance-history.md); основную игру меряют окном 28 дней.
 
-## 7. Прототип (`prototype/`)
+## 7. Игровой клиент (`game-client/`)
 
 Один код на соло, сеть и Sector Zero; сборки различают `__PLAYER_BUILD__` и `__SECTOR_ZERO_ONLY__`.
 Игроцкая страница игры — сеть и обучение: соло только в тестовых сборках, вход в Sector Zero вырезан
 (`buildStrip.mjs`, 2026-11-25). Правила экранов — в `decisions/` (тест рядом); здесь — кто чем владеет.
 
 **Сборка и страницы.**
-- `pnpm run prototype` (`prototype/build.mjs`) пишет в `prototype/dist/` дев `void-dominion.html`,
+- `pnpm run build:game` (`game-client/build.mjs`) пишет в `game-client/dist/` дев `void-dominion.html`,
   `void-dominion-player.html`, `void-dominion-admin.html`, тестовую `sector-zero-dev.html`, `served/`,
   `yandex/`; в сборке игрока нет тест-режима, песочницы, дев-забега и Sector Zero (отложен от прода).
-- Хост `prototype/netserver.ts`: игрок на `/` и `/game/:matchId`, дев на `/dev`; из `dist/served/`
+- Хост `game-client/netserver.ts`: игрок на `/` и `/game/:matchId`, дев на `/dev`; из `dist/served/`
   арт идёт файлами `/assets/<имя>`, однофайловые HTML открываются с диска и едут в APK.
 - `src/bootstrap.ts` до импорта `main.ts` поднимает площадку, язык и флаги баланса; плашка
   «игра в разработке» — `decisions/devNotice.ts`.
@@ -392,7 +392,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   [map-visual-continuity-rule.md](map-visual-continuity-rule.md)); мир вне обзора — снимок
   памяти с пометкой «старые данные» (`decisions/worldLook.ts`, `scanMemory.ts`).
 - Корабль — контур по фракции (`shipGlyphs.ts`), флот — силуэт доминанта с плашкой числа
-  (`decisions/fleetTally.ts`); портреты WebP — `shipArt.ts`, `prototype/art/`.
+  (`decisions/fleetTally.ts`); портреты WebP — `shipArt.ts`, `game-client/art/`.
 
 **Окна и HUD.**
 - `main.ts` — хозяин мира и проводки; интерфейс разнесён по модулям `init*(host)` с чистыми
@@ -436,7 +436,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   (SPM-1, `mapSpies.ts`, `decisions/spyMarks.ts`): корабль и пунктир — по дорогам флота (SPM-1c), «🕵 N» у мира.
 - Клавиши ПК — `decisions/hotkeys.ts`, `pcHotkeys.ts`; Back и Escape — `backLayers.ts`,
   `backGesture.ts`. Вид: размеры текста `typeScale` в `packages/client/src/theme.ts` =
-  `--fs-*` в `prototype/styles/01-base.css`, палитра `--sf-*` (сторож — `surfaceTokens.test.ts`);
+  `--fs-*` в `game-client/styles/01-base.css`, палитра `--sf-*` (сторож — `surfaceTokens.test.ts`);
   единица дохода (в час или в сутки) — `decisions/rateUnit.ts`.
 
 **Хаб и аккаунт.** При регистрации игрок принимает [соглашение и правила](legal/README.md). Сервер сохраняет редакцию и время принятия.
@@ -464,7 +464,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 **Соло и ИИ.**
 - Ядро в браузере: `protoKernel.ts` на `GAME_MODULES`; ИИ мест — `ai.ts`, ход по фазам —
-  `aiTurn/` (сверка правок бота — `prototype/aitrace.mjs`); карты — `mapCatalog.ts`.
+  `aiTurn/` (сверка правок бота — `game-client/aitrace.mjs`); карты — `mapCatalog.ts`.
 - Мир соло-схватки считает отдельный поток (`simWorker.ts`, `simLink.ts`, `simDriver.ts`,
   протокол `simProtocol.ts`): шаг ядра, затем `soloDrivers.ts` — ИИ и автоприказы. Забег,
   обучение, полигон и песочница считают в кадре.
@@ -521,14 +521,14 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   CI-ленты и Steam.
 
 **Локализация, пульт, телеметрия.**
-- Локали и гейт — §1 и скилл `localization`; прототип берёт все языки (`runtime.ts`).
+- Локали и гейт — §1 и скилл `localization`; игровой клиент берёт все языки (`runtime.ts`).
 - Пульт `src/admin.ts` — своя сборка на `/admin` (только с `ADMIN_LOGINS`).
 - События `TELEMETRY_EVENTS` (`packages/protocol/src/telemetry.ts`) уходят в `POST /telemetry`;
   сводка — `pnpm run analytics` ([телеметрия](playtest-telemetry-roadmap.md)). Активность
   игроков — `/metrics/activity` ([runbook](../deploy/observability/PLAYER-ACTIVITY.md)).
 
 **Харнесы и проверки.**
-- `prototype/uitest.mjs` (настоящий бандл на фейковом DOM/canvas) идёт в гейте через
+- `game-client/uitest.mjs` (настоящий бандл на фейковом DOM/canvas) идёт в гейте через
   `entryFlow.test.ts`.
 - `pnpm smoke:<имя>` — Chromium-харнесы на общей `harnessKit.mjs`; какие из них обязательны в
   CI — `.github/workflows/ci.yml`.
@@ -570,7 +570,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 [release-path.md](release-path.md). Здесь — состав ядра и технические долги.
 
 **60 модулей** на микроядре: столько файлов в `packages/shared-core/src/modules` (без тестов).
-Оба хоста собирают весь каталог одним списком (SLIM-4): `MODULES` прототипа и `DEV_MODULES`
+Оба хоста собирают весь каталог одним списком (SLIM-4): `MODULES` игрового клиента и `DEV_MODULES`
 канонического сервера — это `GAME_MODULES` из ядра.
 
 | Сборка | Модулей | Состав |
@@ -597,7 +597,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 ## 10. Команды и качество
 
-Гейт `pnpm run check` = `lint` + `typecheck` (пакеты, затем `tsc -p prototype`) + `test` +
+Гейт `pnpm run check` = `lint` + `typecheck` (пакеты, затем `tsc -p game-client`) + `test` +
 `docs-check`; его же гоняет хук `.githooks/pre-push`. Счётчик тестов — в шапке.
 
 Сторож размеров — `scripts/codeSize.test.ts` с бюджетом `scripts/code-size-budget.json` (правило —
@@ -605,8 +605,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 ```bash
 pnpm test               # Vitest; test:watch, test:coverage
-pnpm run prototype      # prototype/dist: dev/player HTML, Sector Zero, served/, yandex/, админка
-pnpm run site           # сборка + stage-site.mjs → prototype/dist/site (Cloudflare, GAME_SERVER)
+pnpm run build:game      # game-client/dist: dev/player HTML, Sector Zero, served/, yandex/, админка
+pnpm run site           # сборка + stage-site.mjs → game-client/dist/site (Cloudflare, GAME_SERVER)
 pnpm run host           # прото-сервер с клиентом для теста в LAN; doctor — виден ли порт снаружи
 pnpm run dev:server     # канонический сервер; dev:proto-server — прото-сервер; stack — Compose
 pnpm run rehearsal      # WS-репетиция: гейт, дубли, реконнект, рестарт, туман, хэш (env PLAYERS…)

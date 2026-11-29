@@ -61,7 +61,7 @@ golden-RNG и **replay-проверкой** (`RPL-1..4`), property/fuzz-тест
 (opaque reject-коды `SEC-A06-1`, cap ордеров `SEC-A06-2`).
 
 **Разрыв — «построено ≠ включено».** В коде auth, gate, TLS, `SEAT_LOCK` — opt-in:
-`pnpm host` / `prototype/netserver` без переменных пускает по нику **без пароля** и
+`pnpm host` / `game-client/netserver` без переменных пускает по нику **без пароля** и
 принимает bare-actions (readiness-gap #1). Compose-деплой включает `GATE`, `SEAT_LOCK` и
 `PROD=1` по умолчанию. Установщик `deploy/install-ubuntu.sh` генерирует
 `AUTH_JWT_SECRET` и пишет `GATE=1`, `SEAT_LOCK=1`, но ставит `PROD=0`.
@@ -133,7 +133,7 @@ CSP + Trusted Types + HSTS + SRI (`SE-7.1/7.2`, `SD-1.2`) + `eslint-plugin-no-un
 (`SD-2.2`) — **структурное устранение всего XSS-класса** (`MP-5`): DOM-XSS находки
 Code Scanning при Trusted Types невозможны by construction. Новый клиент
 (`packages/client`) — рождать сразу XSS-непробиваемым, не таща ручную защиту legacy-
-`prototype/`. GDPR/data-minimization (`SE-10.1`, **`MP-7`**): export/erasure, PII-firewall.
+`game-client/`. GDPR/data-minimization (`SE-10.1`, **`MP-7`**): export/erasure, PII-firewall.
 
 ### Tier 4 — Процесс и assurance
 

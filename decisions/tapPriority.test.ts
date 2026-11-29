@@ -125,7 +125,7 @@ describe('тап по карте — радиус ОДИН на прицел и 
     // Путь от КОРНЯ репозитория, как у соседа по папке (`netClientReuse.test.ts`):
     // после переезда в `/decisions` фикстура лежит не рядом, а в прототипе. Это
     // ЧТЕНИЕ файла, а не импорт, — правило папки такое различает намеренно.
-    const src = readFileSync('prototype/src/main.ts', 'utf8');
+    const src = readFileSync('game-client/src/main.ts', 'utf8');
     // именно та форма, что и стояла: `tapByTouch ? 30 : 24`
     expect(src).not.toMatch(/tapByTouch\s*\?\s*\d+\s*:\s*\d+/);
   });

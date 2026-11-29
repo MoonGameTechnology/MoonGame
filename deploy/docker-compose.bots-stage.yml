@@ -55,7 +55,7 @@ services:
     volumes:
       - type: bind
         source: ${STAGE_RELEASE_DIR:?Set the stage artifact directory}/client-dist
-        target: /app/prototype/dist
+        target: /app/game-client/dist
         read_only: true
         bind: { create_host_path: false }
       - type: bind

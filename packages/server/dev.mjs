@@ -1,5 +1,5 @@
 // Transpiles + bundles the dev server (TypeScript, importing the workspace's
-// `@void/shared-core` TS source) and runs it. Mirrors prototype/build.mjs so we
+// `@void/shared-core` TS source) and runs it. Mirrors game-client/build.mjs so we
 // reuse the repo's existing esbuild — no extra runtime dependency.
 // Run from the repo root: node packages/server/dev.mjs  (or: pnpm dev:server)
 import { build } from 'esbuild';

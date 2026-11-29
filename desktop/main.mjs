@@ -1,5 +1,5 @@
 // Electron main process: one window running the Sector Zero platform build
-// (`prototype/dist/yandex`, staged into `www/` by `sync-www.mjs`) from the `app://` scheme.
+// (`game-client/dist/yandex`, staged into `www/` by `sync-www.mjs`) from the `app://` scheme.
 // The page gets no Node access (sandbox + context isolation, no preload) — it is the
 // same web build players get on the platform, nothing more.
 import { app, BrowserWindow, protocol, session, shell } from 'electron';

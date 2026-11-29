@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getStance, playablePlayerIds, type GameState } from '../packages/shared-core/src/index';
 import { pveObjectives, pveState, shippedGameData, trainingState } from '../packages/client/src/gameData';
-import { data } from '../prototype/src/gameData';
-import { kernel } from '../prototype/src/protoKernel';
+import { data } from '../game-client/src/gameData';
+import { kernel } from '../game-client/src/protoKernel';
 import { objectiveProgress, shownObjectives } from '../decisions/missionObjectives';
 import { missionTargets } from '../decisions/missionView';
 import { retireDoneEncounters } from '../decisions/retiredEncounters';

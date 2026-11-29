@@ -17,7 +17,7 @@ right, on opaque paper with a title, captions and grid lines. For every style th
   core the later levels build around. All three share one canvas whose bottom is the ground
   line: a level-up never moves or rescales the building in the hub.
 
-Writes prototype/art/corp/<style>/<building>-<level>.webp and manifest.json with each image's
+Writes game-client/art/corp/<style>/<building>-<level>.webp and manifest.json with each image's
 size and the box of its drawn pixels (fractions of the image), which the hub uses as the click
 zone. Needs numpy and Pillow. Run from the repository root:
 
@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image
 
 SOURCE = Path('art/corporations/frontal')
-TARGET = Path('prototype/art/corp')
+TARGET = Path('game-client/art/corp')
 STYLES = ['standard', 'imperial-gothic', 'high-tech', 'soviet-retrofuturism', 'imperial']
 # Sprite width per building, about one and a half times its lot on the hub panorama
 # (corpSprites.ts).

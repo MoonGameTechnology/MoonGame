@@ -1,7 +1,7 @@
 // Bake the build identity into the packaged web content so the running APK knows which
-// build it is and can compare itself against the rolling release (prototype/src/updater.ts).
+// build it is and can compare itself against the rolling release (game-client/src/updater.ts).
 //
-// CI calls this AFTER copying the prototype HTML into www/index.html, passing the
+// CI calls this AFTER copying the game client HTML into www/index.html, passing the
 // monotonic versionCode (commit count) and the short SHA. It injects a tiny script that
 // sets `window.__BUILD__` before the app script runs. The browser / dev build never runs
 // this step, so it has no __BUILD__ and the updater stays dormant there.
