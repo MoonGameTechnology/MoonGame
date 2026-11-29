@@ -4449,6 +4449,7 @@ export const de: Record<string, string> = {
   'settings.push.on.hint': 'Während Sie abwesend sind',
   'settings.push.kinds': 'Benachrichtigen über',
   'settings.push.blocked': 'Benachrichtigungen sind im Browser blockiert. Erlauben Sie sie in den Website-Einstellungen.',
+  'settings.push.unsupported': 'Benachrichtigungen sind hier nicht verfügbar. Öffne {site} in einem Browser, der Benachrichtigungen unterstützt. Melde dich mit demselben Konto an und wähle „Mehr“ → „Benachrichtigungen“.',
   'settings.push.guest': 'Melden Sie sich an, um Benachrichtigungen zu aktivieren.',
   'settings.push.failed': 'Benachrichtigungen konnten nicht aktiviert werden.',
   'settings.rate': 'Ressourceneinkommen',

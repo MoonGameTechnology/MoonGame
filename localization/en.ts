@@ -5488,6 +5488,7 @@ export const en: Record<string, string> = {
   'settings.push.on.hint': 'While you are away',
   'settings.push.kinds': 'Notify about',
   'settings.push.blocked': 'Notifications are blocked in the browser. Allow them in the site settings.',
+  'settings.push.unsupported': 'Notifications are unavailable here. To receive notifications, open {site} in a browser that supports notifications, sign in to the same account and choose More → Notifications.',
   'settings.push.guest': 'Sign in to turn on notifications.',
   'settings.push.failed': 'Could not turn on notifications.',
   'settings.rate': 'Resource income',

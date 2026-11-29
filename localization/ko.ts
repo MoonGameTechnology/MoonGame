@@ -5316,6 +5316,7 @@ export const ko: Record<string, string> = {
   'settings.push.on.hint': '자리를 비운 동안',
   'settings.push.kinds': '알림 항목',
   'settings.push.blocked': '브라우저에서 알림이 차단돼 있어요. 사이트 설정에서 허용해 주세요.',
+  'settings.push.unsupported': '여기서는 알림을 받을 수 없습니다. 알림을 받으려면 알림을 지원하는 브라우저에서 {site}을 열고 같은 계정으로 로그인한 후 더보기 → 알림을 선택하세요.',
   'settings.push.guest': '알림을 켜려면 로그인해 주세요.',
   'settings.push.failed': '알림을 켜지 못했어요.',
   'settings.rate': '자원 수입',

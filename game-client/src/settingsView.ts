@@ -215,8 +215,7 @@ export function initSettingsView(host: SettingsViewHost): void {
       ...(pcUi() ? { uiScale: uiScalePct() / 100 } : {}),
       // Нижняя панель есть там, где телефонная раскладка (UIX-3.3); настраивают её и с хаба.
       ...(game.mobile() ? { phoneBar: game.phoneBar() } : {}),
-      // Push (UIX-4.4): вкладка есть там, где браузер умеет уведомления.
-      ...(push?.view() ? { push: push.view()! } : {}),
+      ...(push ? { push: push.view() } : {}),
       // В сборке одного Sector Zero скорость всегда за минуту забега — выбирать там нечего.
       ...(__SECTOR_ZERO_ONLY__ ? {} : { rateUnit: game.rateUnit() }),
       // Номер сетевой партии — его копируют и отправляют друзьям (FRIENDS-2).
@@ -282,6 +281,7 @@ export function initSettingsView(host: SettingsViewHost): void {
         },
       });
   (document.getElementById('hub-settings') as HTMLElement).addEventListener('click', () => openSettings());
+  document.getElementById('hub-notifications')?.addEventListener('click', () => openSettings('push'));
   (document.getElementById('hub-gear') as HTMLElement).addEventListener('click', () => openSettings());
   // Rail: settings are reachable mid-match too, not only from the hub's «Ещё» tab.
   document.getElementById('rail-settings')?.addEventListener('click', () => openSettings());

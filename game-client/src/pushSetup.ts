@@ -30,6 +30,7 @@ import {
   type PushSettingsState,
 } from '../../decisions/pushNotice';
 import { readRaw, writeRaw } from './prefs';
+import { currentBuild } from './updater';
 
 const ASKED_KEY = 'vd.push.asked';
 const KINDS_KEY = 'vd.push.kinds';
@@ -75,8 +76,8 @@ export interface PushView {
 }
 
 export interface PushControl {
-  /** Вкладка настроек; `undefined` — браузер push не умеет, вкладки нет. */
-  view(): PushView | undefined;
+  /** Состояние подписки для вкладки настроек. */
+  view(): PushView;
   /** Пакет событий сетевой партии: не пора ли спросить согласие. */
   onEvents(events: readonly { type: string; payload: unknown }[], seat: string): void;
   setEnabled(on: boolean): Promise<void>;
@@ -105,7 +106,8 @@ const permission = (): PushPermission =>
   typeof Notification === 'undefined' ? 'denied' : Notification.permission;
 
 export function initPush(host: PushHost): PushControl {
-  const supported = browserSupports();
+  // The packaged Android client runs on its own origin and has no native push provider.
+  const supported = currentBuild() === null && browserSupports();
   let signedIn = false;
   let subscribed = false;
   let failed = false;
@@ -234,7 +236,7 @@ export function initPush(host: PushHost): PushControl {
   });
 
   function onEvents(events: readonly { type: string; payload: unknown }[], seat: string): void {
-    if (asking || !isAskMoment(events, seat)) return;
+    if (!supported || asking || !isAskMoment(events, seat)) return;
     asking = true; // пока сверяем вход — и потом, один раз за запуск, даже без ответа
     // Вход сверяется здесь, а не на старте: в сетевую партию игрок входит уже после него.
     session().then((auth) => {
@@ -252,14 +254,11 @@ export function initPush(host: PushHost): PushControl {
   refresh().catch(() => undefined); // нет ответа — вкладка покажет «выключено»
 
   return {
-    view: () =>
-      supported
-        ? {
-            state: pushSettingsState({ supported, signedIn, permission: permission(), subscribed }),
-            kinds,
-            failed,
-          }
-        : undefined,
+    view: () => ({
+      state: pushSettingsState({ supported, signedIn, permission: permission(), subscribed }),
+      kinds,
+      failed,
+    }),
     onEvents,
     setEnabled,
     setKind,
