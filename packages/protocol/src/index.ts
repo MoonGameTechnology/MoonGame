@@ -221,6 +221,7 @@ export interface ClientActionEnvelopeMessage {
 
 export interface ClientPingMessage {
   type: 'ping';
+  foreground?: boolean;
   clientTime?: number;
 }
 
@@ -514,9 +515,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   if (decoded.type === 'ping') {
     // Require a FINITE clientTime (like the desync/perf branches) — a NaN/Infinity would
     // ride back in `pong.clientTime` and poison the client's `now - clientTime` RTT math.
-    return typeof decoded.clientTime === 'number' && Number.isFinite(decoded.clientTime)
-      ? { type: 'ping', clientTime: decoded.clientTime }
-      : { type: 'ping' };
+    return {
+      type: 'ping',
+      ...(typeof decoded.clientTime === 'number' && Number.isFinite(decoded.clientTime) ? { clientTime: decoded.clientTime } : {}),
+      ...(typeof decoded.foreground === 'boolean' ? { foreground: decoded.foreground } : {}),
+    };
   }
   if (decoded.type === 'start') {
     return { type: 'start' };

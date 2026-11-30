@@ -13,7 +13,7 @@ if (!badging.includes(`package: name='${config.appId}' versionCode='${config.ver
 if (!badging.split(/\r?\n/).includes(`application-label:'${rustoreAppName}'`)) throw Error('E_RUSTORE_APP_NAME');
 const permissions = [...run(aapt, ['dump', 'permissions', apk]).matchAll(/uses-permission(?:-sdk-23)?: name='([^']+)'/g)].map(m => m[1]);
 const manifest = run(aapt, ['dump', 'xmltree', apk, 'AndroidManifest.xml']);
-verifyPermissions(permissions, manifest, config.appId);
+verifyPermissions(permissions, manifest, config.appId, !!process.env.RUSTORE_PUSH_PROJECT_ID);
 if (manifest.includes('android:networkSecurityConfig')) throw Error('E_RUSTORE_NETWORK_POLICY_REVIEW');
 // Absent debuggable defaults to false in Android; AGP may omit it on release builds.
 for (const line of manifest.split('\n').filter(line => line.includes('android:debuggable')))

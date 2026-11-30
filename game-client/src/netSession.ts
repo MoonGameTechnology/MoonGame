@@ -165,6 +165,11 @@ export let reconnecting = false;
 let reconnectAttempts = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** Android can leave the socket connected when its Activity is backgrounded. */
+export function pingVisibility(): void {
+  if (socketAdmitted && netSock?.readyState === WebSocket.OPEN) netClient?.ping(performance.now(), !document.hidden);
+}
+
 export function initNetSession(host: NetSessionHost): void {
   game = host;
   // Long Animation Frames есть только в Chromium; где его нет, полей о блокировке в сэмпле нет.
@@ -332,8 +337,8 @@ function netClientFor(seat: string): MultiplayerClient {
           game.enter(snap.playerId, plan.fanfare);
           // Latency probe: ping every 2s with a client timestamp the pong echoes.
           if (pingTimer) clearInterval(pingTimer);
-          pingTimer = setInterval(() => netClient?.ping(performance.now()), 2000);
-          netClient?.ping(performance.now()); // seed an RTT reading immediately
+          pingTimer = setInterval(pingVisibility, 2000);
+          pingVisibility(); // seed an RTT reading immediately
           // Perf sample (M2): smoothed fps + rtt + JS-heap (Chrome-only field) + the
           // window's long frames, every 30s — cheap enough to never matter, useful on
           // every playtest. The window starts with the match, not with the hub before it.

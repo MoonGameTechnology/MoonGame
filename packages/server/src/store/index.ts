@@ -42,6 +42,7 @@ export type {
   OwnedArsenalItem,
   PushStore,
   PushSubscriptionRecord,
+  AndroidPushSubscription,
   ReceiptStore,
   SeatAssignment,
   StoredReceipt,

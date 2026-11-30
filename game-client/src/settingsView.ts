@@ -281,7 +281,6 @@ export function initSettingsView(host: SettingsViewHost): void {
         },
       });
   (document.getElementById('hub-settings') as HTMLElement).addEventListener('click', () => openSettings());
-  document.getElementById('hub-notifications')?.addEventListener('click', () => openSettings('push'));
   (document.getElementById('hub-gear') as HTMLElement).addEventListener('click', () => openSettings());
   // Rail: settings are reachable mid-match too, not only from the hub's «Ещё» tab.
   document.getElementById('rail-settings')?.addEventListener('click', () => openSettings());

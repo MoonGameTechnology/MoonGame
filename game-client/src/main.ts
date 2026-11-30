@@ -72,6 +72,7 @@ import {
   leaveNetwork,
   netAdmitted,
   netClient,
+  pingVisibility,
   netDesync,
   netDesyncCount,
   netMatchId,
@@ -2709,6 +2710,7 @@ initSettingsView({
 initAccountSession({
   sessionChanged: () => {
     forgetMatchCreation();
+    if (push?.view().android) push.refresh().catch(() => undefined);
     refreshActivity();
     arsenal?.forget();
   },
@@ -4026,6 +4028,7 @@ for (const screen of [connectEl, hubEl, setupEl, $('sector-zero')])
 addEventListener('pagehide', saveRun);
 addEventListener('pagehide', suspendSolo);
 document.addEventListener('visibilitychange', () => {
+  pingVisibility();
   if (document.visibilityState === 'hidden') suspendSolo();
 });
 addEventListener('visibilitychange', () => {

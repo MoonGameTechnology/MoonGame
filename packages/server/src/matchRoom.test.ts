@@ -471,6 +471,19 @@ describe('MatchRoom — observation & state hash (M0)', () => {
     return { r, events };
   }
 
+  it('counts foreground peers independently of connected sockets when a phone is backgrounded', async () => {
+    const { r, events } = observed();
+    const phone = new MemoryPeer(), pc = new MemoryPeer();
+    r.addPeer('p1', phone);
+    r.addPeer('p1', pc);
+    const hidden = JSON.stringify({ type: 'ping', foreground: false });
+    await r.receive('p1', phone, hidden);
+    await r.receive('p1', phone, hidden);
+    r.removePeer('p1', pc);
+    await r.receive('p1', phone, JSON.stringify({ type: 'ping', foreground: true }));
+    expect(events.filter(e => e.kind === 'push-visibility').map(e => e.foregroundPeers)).toEqual([1, 0, 1]);
+  });
+
   it('reports join, action (ok + reject) and leave to the observer', () => {
     const { r, events } = observed();
     const p1 = new MemoryPeer();

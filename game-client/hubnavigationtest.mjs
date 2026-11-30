@@ -107,11 +107,10 @@ try {
           assert.equal(await header.isVisible(), tab === 'home', `header on «${tab}»`);
           assert.equal(await page.locator('#connect').isVisible(), false);
           if (tab === 'more') {
-            const note = page.locator('#hub-note');
-            const before = await note.textContent();
-            await page.locator('#hub-notifications').click();
-            assert.equal(await note.textContent(), before, 'notifications must not trigger the placeholder');
+            assert.equal(await page.locator('#hp-more [data-i18n="hub.tile.notifications"], #hub-notifications').count(), 0);
+            await page.locator('#hub-settings').click();
             const settings = page.locator('#settings.show');
+            await settings.locator('[data-settab="push"]').click();
             assert.equal(await settings.getByRole('tab', { selected: true }).getAttribute('id'), 'set-tab-push');
             const panel = settings.getByRole('tabpanel');
             if (profile === 'player' && width === 320) {

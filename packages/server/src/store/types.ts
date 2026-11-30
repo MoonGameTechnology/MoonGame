@@ -928,7 +928,20 @@ export interface FriendStore {
   close?(): Promise<void>;
 }
 
+export interface AndroidPushSubscription {
+  projectId: string;
+  installation: string;
+  token: string;
+  binding: string;
+  kinds: PushKind[];
+}
+
 export interface PushStore {
+  saveAndroid(accountId: string, sub: AndroidPushSubscription): Promise<void>;
+  androidFor(accountId: string): Promise<AndroidPushSubscription[]>;
+  removeAndroid(accountId: string, installation: string, binding: string, token?: string): Promise<void>;
+  rotateAndroid(installation: string, binding: string, token: string): Promise<void>;
+  revokeAndroid(accountId: string): Promise<void>;
   save(accountId: string, sub: PushSubscriptionRecord): Promise<void>;
   /** Drop the subscription — an explicit unsubscribe, or the push service reported
    *  the endpoint gone (410/404) on a send attempt. */

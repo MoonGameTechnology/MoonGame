@@ -31,6 +31,7 @@ import {
 } from '../../decisions/pushNotice';
 import { readRaw, writeRaw } from './prefs';
 import { currentBuild } from './updater';
+import { androidPushBridge, initAndroidPush } from './androidPush';
 
 const ASKED_KEY = 'vd.push.asked';
 const KINDS_KEY = 'vd.push.kinds';
@@ -70,6 +71,7 @@ export interface PushHost {
 /** Что показать во вкладке «Уведомления». */
 export interface PushView {
   state: PushSettingsState;
+  android?: boolean;
   kinds: readonly PushKind[];
   /** Последняя попытка включить не удалась. */
   failed: boolean;
@@ -106,7 +108,8 @@ const permission = (): PushPermission =>
   typeof Notification === 'undefined' ? 'denied' : Notification.permission;
 
 export function initPush(host: PushHost): PushControl {
-  // The packaged Android client runs on its own origin and has no native push provider.
+  const native = androidPushBridge();
+  if (native) return initAndroidPush(host, native);
   const supported = currentBuild() === null && browserSupports();
   let signedIn = false;
   let subscribed = false;

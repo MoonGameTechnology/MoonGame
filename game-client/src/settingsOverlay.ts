@@ -308,10 +308,10 @@ function pushHtml(push: PushView | undefined): string {
   if (push.state === 'unsupported')
     return `<p class="set-bar-hint">${t('settings.push.unsupported', { site: new URL(distribution.origin).hostname })}</p>`;
   if (push.state === 'guest') return `<p class="set-bar-hint">${t('settings.push.guest')}</p>`;
-  if (push.state === 'blocked') return `<p class="set-bar-hint">${t('settings.push.blocked')}</p>`;
+  if (push.state === 'blocked') return `<p class="set-bar-hint">${push.android ? t('settings.push.android-blocked') : t('settings.push.blocked')}</p>`;
   const on = push.state === 'on';
   const failed = push.failed
-    ? `<p class="set-bar-hint" role="alert">${t('settings.push.failed')}</p>`
+    ? `<p class="set-bar-hint" role="alert">${push.android ? t('settings.push.android-failed') : t('settings.push.failed')}</p>`
     : '';
   const kinds = on
     ? `<div class="pc-sec">${t('settings.push.kinds')}</div>` +

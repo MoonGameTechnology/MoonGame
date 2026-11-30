@@ -48,6 +48,7 @@ import { resumeOutcome, type ResumeOutcome } from '../../decisions/sessionResume
 import { authStatusUrl, identityMode, type IdentityMode } from './identityProbe';
 import { createPendingJoin } from './pendingJoin';
 import { getPlatform } from './platform/host';
+import { androidPushBridge } from './androidPush';
 import { loginEvent, type LoginResult } from '../../decisions/sessionAnalytics';
 
 /** PTM-1.2: исход попытки войти — в аналитику (правила — `sessionAnalytics.ts`). */
@@ -180,6 +181,7 @@ export async function signOutEverywhere(base: string): Promise<boolean | null> {
     } catch { return sessionToken(base) === token ? false : null; }
   }
   clearSession(localStorage, base);
+  await androidPushBridge()?.disable().catch(() => undefined);
   notifySessionChanged();
   pendingJoinToken = null;
   return true;

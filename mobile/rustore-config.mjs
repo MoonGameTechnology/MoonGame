@@ -52,9 +52,15 @@ export function verifySigningCertificate(output, expectedHash) {
 /** AndroidX Core declares this package-local signature permission to protect
  * non-exported dynamic receivers on older Android versions. Never allow a
  * similarly named foreign permission or a weakened protectionLevel. */
-export function verifyPermissions(permissions, manifest, appId) {
+export function verifyPermissions(permissions, manifest, appId, push = false) {
   const internal = `${appId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`;
   const allowed = ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', internal];
+  if (push) {
+    if (!manifest.includes('AverionMessagingService') || !permissions.includes('android.permission.POST_NOTIFICATIONS'))
+      throw Error('E_RUSTORE_PUSH_MANIFEST');
+    allowed.push(...['POST_NOTIFICATIONS', 'WAKE_LOCK', 'RECEIVE_BOOT_COMPLETED', 'FOREGROUND_SERVICE']
+      .map(name => 'android.permission.' + name));
+  }
   if (!permissions.includes('android.permission.INTERNET') || permissions.some(p => !allowed.includes(p)))
     throw Error('E_RUSTORE_PERMISSIONS');
   const declarations = manifest.split(/(?=^\s*E: )/m).filter(block => /^\s*E: permission(?:\s|$)/m.test(block));

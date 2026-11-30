@@ -37,6 +37,8 @@ jobs:
           pnpm install --frozen-lockfile
           npm ci --prefix mobile
       - name: Build clean release profile
+        env:
+          RUSTORE_PUSH_PROJECT_ID: ${{ vars.RUSTORE_PUSH_STORE_PROJECT_ID }}
         working-directory: mobile
         run: |
           node prepare-rustore.mjs
@@ -47,11 +49,13 @@ jobs:
           node patch-rustore.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-rustore-push.mjs
           cd android
           ./gradlew assembleRelease --no-daemon
       - name: Sign and verify APK
         working-directory: mobile
         env:
+          RUSTORE_PUSH_PROJECT_ID: ${{ vars.RUSTORE_PUSH_STORE_PROJECT_ID }}
           KEYSTORE_BASE64: ${{ secrets.RUSTORE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RUSTORE_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RUSTORE_KEY_PASSWORD }}

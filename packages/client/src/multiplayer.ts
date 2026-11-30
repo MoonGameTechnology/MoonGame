@@ -357,8 +357,8 @@ export class MultiplayerClient {
     this.hashCheck = null;
   }
 
-  ping(clientTime: number): void {
-    this.socket.send(JSON.stringify({ type: 'ping', clientTime }));
+  ping(clientTime: number, foreground?: boolean): void {
+    this.socket.send(JSON.stringify({ type: 'ping', clientTime, foreground }));
   }
 
   /** Send a lightweight perf sample (M2): smoothed fps + optional rtt/mem and long-frame
