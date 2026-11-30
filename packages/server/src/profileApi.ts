@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   BOT_PROFILE_HISTORY_LIMIT,
-  GALACTIC_LESSONS, isGalacticLesson, type GalacticLesson,
+  academyComplete, isGalacticLesson, type GalacticLesson,
   PROFILE_MEDALS,
   defaultAppearance,
   medalGrade,
@@ -152,7 +152,7 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     await deps.medalRewards(who.accountId, lesson);
     await deps.profiles.credit('training:' + lesson, [{ accountId: who.accountId, progress: { [`lesson-${lesson}`]: 1 } }]);
     const progress = await deps.profiles.progress(who.accountId);
-    if (GALACTIC_LESSONS.every(id => progress[`lesson-${id}`]))
+    if (academyComplete(id => !!progress[`lesson-${id}`]))
       await deps.profiles.credit(`tutorial:${who.accountId}`, [{ accountId: who.accountId, progress: { tutorial: 1 } }]);
     reply.header('cache-control', 'no-store');
     return { lesson };

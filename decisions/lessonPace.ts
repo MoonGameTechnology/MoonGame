@@ -25,12 +25,18 @@ export interface PacedStep {
   target: string | null;
   anchor?: unknown;
   selector?: unknown;
+  watch?: boolean;
   advance: { on: string };
 }
 
 /** Игрок на этом шаге только ждёт: указать не на что, засчитает сам мир (правило 1). */
 export function lessonWaits(step: PacedStep | null | undefined): boolean {
   return (
-    !!step && step.target === null && !step.anchor && !step.selector && step.advance.on === 'state'
+    !!step &&
+    !step.watch &&
+    step.target === null &&
+    !step.anchor &&
+    !step.selector &&
+    step.advance.on === 'state'
   );
 }

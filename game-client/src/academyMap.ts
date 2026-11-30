@@ -1,0 +1,108 @@
+import {
+  buildStateFromMap,
+  parseMatchMap,
+  type GameData,
+} from '../../packages/shared-core/src/index';
+import type { AcademyAct } from '../../packages/protocol/src/training';
+import { GUIDE_ASSAULT } from '../../decisions/firstMatchGuide';
+import { LESSON_FLEET, LESSON_HOME } from '../../decisions/galacticLessons';
+import type { SeatConfig } from './matchSetup';
+
+/** One map per operation. Only its opening stock is supplied; every subsequent change
+ *  is made by the normal production, transport, combat or hero command. */
+export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) {
+  const defense = act === 'hold-yard';
+  const hero = act === 'flagship-support';
+  const map = parseMatchMap({
+    id: 'training-' + act,
+    seed: 'academy-' + act,
+    edge: 'hull',
+    techRules: {
+      ruleset: 'main',
+      starting: [
+        'scout_design',
+        ...(defense ? ['orbital_defense_grid', 'area_interception'] : []),
+        ...(hero ? ['signal_corps', 'flagship_command'] : []),
+      ],
+      exclude: [],
+      dayGates: true,
+    },
+    slots: {
+      pilot: {
+        team: 'A',
+        resources: { credits: 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
+      },
+    },
+    players: { patrol: { name: 'Pirates', faction: 'pirates', npc: 'pirate' } },
+    sectors: {
+      [LESSON_HOME]: {
+        position: { x: -58, y: 28 },
+        kind: 'planet',
+        planetType: 'terran',
+        owner: 'pilot',
+        buildings: [{ type: 'radar' }, { type: 'shipyard', level: 2 }],
+        garrison: [{ unit: 'militia', count: 4 }],
+      },
+      [GUIDE_ASSAULT]: {
+        position: { x: 55, y: -32 },
+        kind: 'planet',
+        planetType: 'terran',
+        owner: hero ? 'pilot' : 'patrol',
+        buildings: defense ? [{ type: 'spaceport' }] : [],
+        garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
+      },
+      relay: {
+        position: { x: 34, y: 142 },
+        kind: 'planet',
+        planetType: 'terran',
+        owner: defense ? 'pilot' : 'patrol',
+      },
+    },
+    fleets: defense
+      ? {
+          [LESSON_FLEET]: {
+            owner: 'pilot',
+            location: 'relay',
+            units: [{ unit: 'frigate', count: 5, modules: ['point_defense_array'] }],
+          },
+        }
+      : hero
+        ? {
+            [LESSON_FLEET]: {
+              owner: 'pilot',
+              location: GUIDE_ASSAULT,
+              units: [{ unit: 'frigate', count: 3 }],
+            },
+          }
+        : {},
+  });
+  const s = buildStateFromMap(map, data, {
+    slots: {
+      pilot: {
+        playerId: seat.id,
+        name: seat.name,
+        faction: seat.faction,
+        heroes: hero ? ['commander'] : [],
+      },
+    },
+  });
+  s.mapId = map.id;
+  s.intel = {
+    [seat.id]: [GUIDE_ASSAULT, 'relay'].map((target) => ({
+      kind: 'planet',
+      target,
+      until: s.time + 7 * 86400000,
+    })),
+  };
+  if (defense) {
+    s.planets[GUIDE_ASSAULT]!.hangar = [
+      { id: 'academy-raid', units: [{ unit: 'bomber', count: 1 }] },
+      { id: 'academy-salvo', units: [{ unit: 'cruise_missile', count: 3 }] },
+    ];
+  }
+  if (hero) {
+    const commander = Object.values(s.heroes!)[0]!;
+    commander.grade = 'main';
+  }
+  return s;
+}

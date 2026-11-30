@@ -1,5 +1,6 @@
 import {
-  GALACTIC_LESSONS,
+  PRACTICE_LESSONS,
+  isAcademyAct,
   type GalacticLesson,
   earnedMedalGrades,
   type MedalRewardGrant,
@@ -41,7 +42,7 @@ export async function settleMedalRewards(
   lesson?: GalacticLesson,
 ): Promise<MedalRewardGrant[]> {
   if (lesson) {
-    if (!(await deps.commanders.hasCredit(`medal-xp:${accountId}:tutorial:3`)))
+    if (isAcademyAct(lesson) || !(await deps.commanders.hasCredit(`medal-xp:${accountId}:tutorial:3`)))
       await creditLessonXp(deps, accountId, lesson);
     const result = await deps.economy.claimTrainingLesson(accountId, lesson);
     if (!result.ok) throw new Error(result.code);
@@ -67,7 +68,7 @@ export async function settleMedalRewards(
   for (const ref of unpaid) {
     if (ref.medalId === 'tutorial') {
       if (!(await deps.commanders.hasCredit(`medal-xp:${accountId}:tutorial:3`)))
-        for (const lesson of GALACTIC_LESSONS) await creditLessonXp(deps, accountId, lesson);
+        for (const lesson of PRACTICE_LESSONS) await creditLessonXp(deps, accountId, lesson);
       continue;
     }
     const { xp } = medalReward(deps.table, ref);

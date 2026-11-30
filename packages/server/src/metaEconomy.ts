@@ -1,6 +1,6 @@
 export { medalReward } from './trainingReward';
 import { tutorialRef, tutorialShare, medalReward } from './trainingReward';
-import { GALACTIC_LESSONS, type GalacticLesson } from '@void/protocol';
+import { PRACTICE_LESSONS, isAcademyAct, type GalacticLesson } from '@void/protocol';
 import { readMatchRewards } from './metaMatchRewards';
 import { finalRewardFactsSchema, type FinalRewardFacts } from './matchRewardFacts';
 import { settleFinalMatch } from './matchRewardSettlement';
@@ -595,7 +595,7 @@ export class MetaEconomy {
   /** An installment and the final medal share one locked wallet and one total budget. */
   claimTrainingLesson(accountId: string, lesson: GalacticLesson): Promise<MetaCommandResult> {
     return this.command(accountId, lesson, 'training-lesson', { lesson }, async (tx, account, receipt) => {
-      if (account.counters[medalCounter(tutorialRef)]) return;
+      if (!isAcademyAct(lesson) && account.counters[medalCounter(tutorialRef)]) return;
       const part = tutorialShare(this.deps.catalog.medals, lesson);
       const counter = 'training:' + lesson;
       account.counters[counter] = 1;
@@ -635,7 +635,7 @@ export class MetaEconomy {
           if (account.counters[counter]) continue;
           const grant = medalReward(this.deps.catalog.medals, ref);
           if (ref.medalId === 'tutorial') {
-            for (const lesson of GALACTIC_LESSONS) {
+            for (const lesson of PRACTICE_LESSONS) {
               if (!account.counters['training:' + lesson]) continue;
               const paid = tutorialShare(this.deps.catalog.medals, lesson);
               grant.sovereigns -= paid.sovereigns;

@@ -44,6 +44,7 @@ interface Overlay {
   /** Жест нажатия над запертой целью (`tourGate.ts`, правило 6). */
   press: HTMLElement;
   next: HTMLButtonElement;
+  hurry: HTMLButtonElement;
   skip: HTMLButtonElement;
   /** Этапное обучение (полигон, TRN-2): пропустить этап и свернуть подсказку. */
   skipStage: HTMLButtonElement;
@@ -119,7 +120,9 @@ function ensureOverlay(): Overlay {
   fold.type = 'button';
   const reveal = el('button', 'sl-reveal');
   reveal.type = 'button';
-  btns.append(skip, skipStage, fold, reveal, next);
+  const hurry = el('button', 'sl-hurry');
+  hurry.type = 'button';
+  btns.append(skip, skipStage, fold, reveal, hurry, next);
   bubble.append(arrow, count, copy, gest, btns);
   root.append(...dim, ring, press, bubble);
   const chip = el('button', 'sl-chip');
@@ -127,7 +130,7 @@ function ensureOverlay(): Overlay {
   chip.id = 'spotlight-chip';
   chip.style.display = 'none';
   document.body.append(root, chip);
-  overlay = { root, dim, ring, bubble, arrow, count, copy, gest, press, next, skip, skipStage, fold, reveal, chip };
+  overlay = { root, dim, ring, bubble, arrow, count, copy, gest, press, next, hurry, skip, skipStage, fold, reveal, chip };
   return overlay;
 }
 
@@ -201,12 +204,14 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   // Свёрнутая подсказка: оверлея нет вовсе (экран свободен), остаётся кнопка
   // «Подсказка». Шаг при этом засчитывается по делу — движок продолжает опрос.
   o.chip.style.display = view.collapsed || compact ? 'block' : 'none';
-  const chip = o.chip.getBoundingClientRect();
-  const hitsChip = compact && view.target && chip.left < view.target.left + view.target.width &&
-    chip.right > view.target.left && chip.top < view.target.top + view.target.height && chip.bottom > view.target.top;
-  if (!compact) o.chip.style.left = '';
-  else if (hitsChip) o.chip.style.left = chip.left > window.innerWidth / 2 ? '12px' : '';
   o.chip.textContent = t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
+  // For full-width controls switching sides still covers the button. Move the
+  // hint above the target instead; keep the default position everywhere else.
+  const defaultTop = innerHeight - 100 - o.chip.offsetHeight;
+  const overlaps = compact && view.target &&
+    view.target.left < innerWidth - 14 && view.target.left + view.target.width > innerWidth - 14 - o.chip.offsetWidth &&
+    view.target.top < innerHeight - 100 && view.target.top + view.target.height > defaultTop;
+  o.chip.style.bottom = overlaps && view.target ? Math.max(0, innerHeight - view.target.top + 8) + 'px' : '';
   if (view.collapsed) {
     o.root.style.display = 'none';
     return;
@@ -362,7 +367,7 @@ export interface TourMap {
   /** Every frame a map point is marked (`step.anchor`): keep it pressable (ONB-14). */
   keepClear(mark: Rect): void;
   /** Every frame: the step on screen (`null` once the tour is over), for the clock's pace. */
-  pace?(step: SpotlightStep | null): void;
+  pace?(step: SpotlightStep | null, fastForward?: boolean): void;
 }
 
 /**
@@ -420,6 +425,7 @@ export function startTour(
   // target back out (a catalogue on a slow machine): while the player has not touched
   // the screen during the step, a target left outside its panel is scrolled again, at
   // once, every half second. Once the player scrolls or presses, the panel is theirs.
+  let expedited: SpotlightStep | null = null;
   let scrolledFor: string | null = null;
   let scrollStart = 0;
   let scrollCheck = 0;
@@ -460,7 +466,11 @@ export function startTour(
     },
     render: (view) => {
       paint(o, view);
-      map?.pace?.(view?.step ?? null);
+      const step = view?.step ?? null;
+      const fastForward = !!step && step === expedited;
+      o.hurry.hidden = !step?.watch || fastForward;
+      o.hurry.textContent = t('gw.fast-forward');
+      map?.pace?.(step, fastForward);
       // Folded, or hidden over an open dossier: nothing is marked on screen then.
       if (view?.target && view.step.anchor?.() && o.root.style.display === 'block')
         map?.keepClear(view.target);
@@ -479,6 +489,7 @@ export function startTour(
   closeCurrent = close;
 
   o.next.onclick = () => tour.tap();
+  o.hurry.onclick = () => { expedited = displayedStep; tour.refresh(); };
   o.skip.onclick = () => tour.skip();
   o.skipStage.onclick = () => tour.skipStage();
   o.fold.onclick = () => tour.collapse();

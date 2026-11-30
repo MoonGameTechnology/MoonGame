@@ -198,6 +198,8 @@ const DATA_KEY_GAPS = new Set<string>([]);
 const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
   { prefix: 'gw.lesson.', built_by: 'lessonTitle(GalacticLesson)' },
   { prefix: 'gw.brief.', built_by: 'short lesson objectives keyed by GalacticLesson' },
+  { prefix: 'gw.survey.', built_by: 'inspect the objective of each academy act' },
+  { prefix: 'gw.result.', built_by: 'completed academy act outcome' },
   { prefix: 'report.reason.', built_by: 'Player report category selected in the form or returned by the server' },
   { prefix: 'report.measure.', built_by: 'Game measure returned by the moderation ledger' },
   { prefix: 'report.state.', built_by: 'Player-visible case state' },

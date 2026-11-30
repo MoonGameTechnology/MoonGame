@@ -1,4 +1,4 @@
-import { GALACTIC_LESSONS } from '@void/protocol';
+import { GALACTIC_LESSONS, PRACTICE_LESSONS } from '@void/protocol';
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { settleMedalRewards, type MedalRewardDeps } from './medalRewards';
@@ -96,7 +96,7 @@ describe('medal rewards', () => {
     expect((await f.market.balance(id)) - warrants).toBe(2);
     await f.profiles.credit('tutorial:' + id, [{ accountId: id, progress: { tutorial: 1 } }]);
     await Promise.all([pay('missile'), pay()]);
-    await Promise.all(GALACTIC_LESSONS.map(pay));
+    await Promise.all(PRACTICE_LESSONS.map(pay));
     expect(await f.commanders.xpOf(id)).toBe(50);
     expect((await f.economy.readModel(id)).sovereigns).toBe(10);
     expect((await f.market.balance(id)) - warrants).toBe(20);
@@ -128,7 +128,9 @@ describe('medal rewards', () => {
       for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
       await claim('navigation');
       expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
-      expect(await f.commanders.xpOf('pilot')).toBe(50);
+      expect(await f.commanders.xpOf('pilot')).toBe(65);
+      await Promise.all([claim('hold-yard'), claim('hold-yard')]);
+      expect((await f.economy.readModel('pilot')).sovereigns).toBe(13);
     } finally { await app.close(); }
   });
   it('a medal listed in medals.sovereignsOnly pays its Sovereigns only', () => {

@@ -6,6 +6,7 @@ const wait = { target: null, advance: { on: 'state' } };
 describe('lessonWaits (темп урока)', () => {
   it('шаг без цели, который засчитывает мир, — ожидание', () => {
     expect(lessonWaits(wait)).toBe(true);
+    expect(lessonWaits({ ...wait, watch: true })).toBe(false);
   });
 
   it('кнопка, точка карты и строка списка — действие игрока', () => {

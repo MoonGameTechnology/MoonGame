@@ -1,5 +1,6 @@
 import {
-  GALACTIC_LESSONS,
+  PRACTICE_LESSONS,
+  isAcademyAct,
   type GalacticLesson,
   type MedalRewardGrant,
   type MedalGradeRef,
@@ -21,8 +22,9 @@ export function medalReward(
 export const tutorialRef = { medalId: 'tutorial', grade: 3 } as const;
 export function tutorialShare(table: MetaEconomyCatalog['medals'], lesson: GalacticLesson) {
   const full = medalReward(table, tutorialRef);
-  const i = GALACTIC_LESSONS.indexOf(lesson);
-  const count = GALACTIC_LESSONS.length;
+  // The ten original installments are immutable. Acts award an additional first clear.
+  const i = isAcademyAct(lesson) ? 0 : PRACTICE_LESSONS.indexOf(lesson);
+  const count = PRACTICE_LESSONS.length;
   const part = (value: number) =>
     Math.floor((value * (i + 1)) / count) - Math.floor((value * i) / count);
   return { sovereigns: part(full.sovereigns), warrants: part(full.warrants), xp: part(full.xp) };
