@@ -30,6 +30,22 @@ body.mobile-ui #mobile-sheet.expanded:not(.order-mode):not(.choosing) #side {
 body.mobile-ui #mobile-sheet.expanded:not(.order-mode):not(.choosing) #side .pscroll {
   max-height: none;
 }
+/* A surveyed neutral world grows from the bottom as its garrison and folds grow. */
+body.mobile-ui #mobile-sheet.expanded:not(.order-mode):not(.choosing):has(.neutral-defenses) {
+  top: auto;
+  max-height: calc(100dvh - var(--phone-navh) - env(safe-area-inset-top) - 16px);
+}
+body.mobile-ui #mobile-sheet.expanded:has(.neutral-defenses) #side .pacts [data-act='ping'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  min-height: 44px;
+}
+body.mobile-ui #mobile-sheet.expanded:has(.neutral-defenses) .mobile-quick:not(:has(button:not([hidden]):not([data-mobile='ping']))),
+body.mobile-ui #mobile-sheet.expanded:has(.neutral-defenses) .mobile-quick [data-mobile='ping'] {
+  display: none;
+}
 @keyframes mobile-details-window-in {
   from {
     opacity: 0;

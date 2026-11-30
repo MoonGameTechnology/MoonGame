@@ -402,7 +402,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   прогноз — `decisions/battleForecast.ts`, окна экспедиции — `expeditionWindows.ts`, «Технологии» (дерево плиток) — `techTree.ts`.
 - От 720 px — консоль ПК и планшета (`holographicUi.ts`, окна — `floatingWindows.ts` в полях
   `WindowInsets`, каркас — `pc-frame.css`, масштаб — `decisions/pcScale.ts`); уже — телефон
-  (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). Тап по развилке — карточка
+  (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). У видимой нейтральной планеты окно растёт вместе с содержимым, гарнизон показан плитками, «Пинг» расположен рядом со «Шпионами». Тап по развилке — карточка
   с постройкой крепости. В двух строках шапки своего флота в пути видны отсчёт и игровой день с часом прибытия. Приказы — плитки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`.
 - Шапка матча (`matchTopBar.ts`): чип лимита (`decisions/controlCounter.ts`) открывает список планет
   в порядке управления (`decisions/controlRoster.ts`); карточки мира и флота (`worldFleetCard.ts`,
@@ -446,7 +446,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `decisions/newsFeed.ts`, `decisions/newsPreferences.ts`.
 - Сетевые партии открываются из вкладки «Игры»: «Мои партии» (`decisions/myMatches.ts`, карточка — `decisions/matchCard.ts`,
   описание — `matchDescription.ts`), личный архив (`seats.archived`), битвы корпораций отдельной вкладкой.
-  Журнал и сводка очищаются при новом входе в матч и сохраняются при автоматическом переподключении. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
+  На этом устройстве журнал и сводка сетевого матча восстанавливают увиденные события после перезапуска отдельно для каждого игрока и сессии. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
   (`GET /matches/capabilities`).
 - Арсенал и аукцион — одна дизайн-система витрин (`shelfKit.ts`, `styles/18-arsenal-shelf.css`; `arsenalScreen.ts`, `decisions/arsenalShelf.ts`),
   аукцион с полкой «Карточки» и коридором цены (`metaMarketScreen.ts`, TEC-9.1), снабжение (`metaEconomyScreen.ts`), магазин (`shopScreen.ts`, `decisions/shopView.ts`).

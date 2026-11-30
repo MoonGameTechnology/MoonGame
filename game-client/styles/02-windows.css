@@ -628,11 +628,16 @@ body:not(.mobile-ui) #dp-search::placeholder{color:transparent;}
 .drow .k{flex:none;width:64px;color:var(--dim);font-size:var(--fs-caption);}
 .drow .v{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;}
 .dlink{background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
-.dunits{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;}
-.dunit{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0;background:none;border:0;color:inherit;font:inherit;
-  text-align:left;cursor:pointer;}
-.dunit-t{display:flex;justify-content:space-between;gap:6px;font-size:var(--fs-body);}
-.dunit-t span{min-width:0;overflow-wrap:break-word;} /* имя юнита целиком, в две строки при нужде (аудит 2026-11-20) */
+.dunits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,92px),1fr));gap:6px;}
+.dunit{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px;border:1px solid var(--line);
+  border-radius:8px;background:#0c212b;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+.dunit:focus-visible{outline:2px solid var(--cyan);}
+.dunit .ship-art,.dunit-icon{width:100%;height:34px;flex:none;border-radius:4px;}
+.dunit .ship-art img{width:100%;height:100%;object-fit:contain;}
+.dunit-icon{display:grid;place-items:center;}
+.dunit-t{display:flex;align-items:baseline;justify-content:space-between;gap:3px;font-size:var(--fs-caption);}
+.dunit-t span{min-width:0;overflow-wrap:anywhere;}
+.dunit .dhp{margin-top:auto;}
 .dunit-t b{font-variant-numeric:tabular-nums;font-weight:600;}
 .dhp{height:4px;border-radius:2px;background:rgba(53,214,230,.15);overflow:hidden;}
 .dhp i{display:block;height:100%;background:var(--grn);}

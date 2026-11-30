@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document, CustomEvent */
+/* global window, document, CustomEvent, localStorage */
 // Both distribution paths against the real built UI; network/install bridge is
 // substituted, never a silent Android install or a contact to public GitHub.
 import assert from 'node:assert/strict';
@@ -12,6 +12,7 @@ const require=createRequire(import.meta.url);
 const {PNG}=createRequire(require.resolve('qrcode/package.json'))('pngjs');
 const config=JSON.parse(readFileSync('mobile/distribution.json','utf8'));
 const root=config.origin+config.basePath;
+const selectLanguage = (page, locale) => page.addInitScript(lang => localStorage.setItem('vd.locale', lang), locale);
 const link=root+'/player/latest.apk';
 const ANDROID_UA='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36';
 const IPHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
@@ -31,6 +32,7 @@ const errors=[];mkdirSync('.playwright-mcp',{recursive:true});
 try {
   for(const [profile,locale] of [['/','ru'],['/player','en']]) {
     const page=await browser.newPage({viewport:{width:1366,height:1000},locale});page.on('pageerror',e=>errors.push(e.message));
+    await selectLanguage(page, locale);
     await page.goto(pages.url+profile);await waitForApp(page);
     await enterHub(page,'APK download probe');
     // The button sits beside the callsign; hovering it on a mouse PC opens the QR.
@@ -51,6 +53,7 @@ try {
     // Android phone browser: compact button beside the callsign, fully on screen.
     for(const width of [390,360,320]) {
       const phone=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true,userAgent:ANDROID_UA,locale});phone.on('pageerror',e=>errors.push(e.message));
+      await selectLanguage(phone, locale);
       await phone.goto(pages.url+profile);await waitForApp(phone);
       await enterHub(phone,'APK phone probe',true);
       const btn=await phone.locator('.hub-id #hub-android-download').boundingBox(),nick=await phone.locator('#hub-name').boundingBox();
@@ -64,6 +67,7 @@ try {
     }
     // iOS cannot install an APK: no button that leads to a file nothing can open.
     const iphone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:IPHONE_UA,locale});
+    await selectLanguage(iphone, locale);
     await iphone.goto(pages.url+profile);await waitForApp(iphone);await enterHub(iphone,'APK iPhone probe',true);
     assert.equal(await iphone.locator('#hub-android').count(),0,'iPhone must not be offered an APK');
     await iphone.close();
@@ -71,6 +75,7 @@ try {
   for(const lane of ['alpha','player']) {
     for(const scenario of ['newer','stale','forged','equal','older','offline']) {
       const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:lane==='alpha'?'ru':'en'});page.on('pageerror',e=>errors.push(e.message));
+      await selectLanguage(page, lane === 'alpha' ? 'ru' : 'en');
       const vc=scenario==='newer'||scenario==='stale'||scenario==='forged'?43:scenario==='equal'?42:41;
       const apkSha256='c'.repeat(64);
       const apkUrl=`${root}/${lane}/${vc}-deadbee/void-dominion-${lane}.apk`;

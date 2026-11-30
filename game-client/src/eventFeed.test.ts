@@ -531,9 +531,9 @@ describe('REFM-230 — смена матча', () => {
       ev('unit.died', { battleId: 'b2', at: 'A', owner: 'p2', unit: 'frigate', count: 1 }),
     ]);
     expect(feed.killStats.destroyed).toBe(3);
-    const revision = feed.logVersion;
+    const revision = feed.logVersion();
     feed.resetEventFeed();
-    expect(feed.logVersion).toBeGreaterThan(revision);
+    expect(feed.logVersion()).toBeGreaterThan(revision);
     expect([feed.logLines, feed.eventLog, feed.killStats]).toEqual([
       [],
       [],

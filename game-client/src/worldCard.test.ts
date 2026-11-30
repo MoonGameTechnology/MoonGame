@@ -469,7 +469,7 @@ describe('окно «i» — только сведения (UIX-10.12)', () => {
     const { card } = await boot();
     const html = card('A');
     expect(html).toContain(`${t('side.dossier.garrison')} <b>4</b>`);
-    expect(html).toMatch(/data-codex="u:militia"[^>]*><span class="dunit-t"><span>[^<]+<\/span><b>×3<\/b>/);
+    expect(html).toMatch(/data-codex="u:militia"[^>]*>(?:(?!<\/button>)[\s\S])*?<span class="dunit-t"><span>[^<]+<\/span><b>×3<\/b>/);
     expect(html).toContain('<span class="dhp full">');
     expect(card('Z')).toContain(`${t('side.dossier.garrison')} <b>0</b>`);
   });

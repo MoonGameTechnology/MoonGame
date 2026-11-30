@@ -18,7 +18,8 @@ import { buildCategory } from './buildScreen';
 import { stackPools } from './fleetSummary';
 import { buildingName, displayUnit, esc, flowPer, resChip } from './format';
 import { data } from './gameData';
-import { BUILD_ICON } from './icons';
+import { catalogPortraitHtml } from './shipArt';
+import { BUILD_ICON, unitIcon } from './icons';
 import { foldHtml } from './dossierFolds';
 import { INFO_ICON } from './infoIcon';
 import { ownerColor } from './mapPalette';
@@ -98,6 +99,7 @@ export function garrisonGridHtml(stacks: readonly UnitStack[], extra = ''): stri
       const hp = tileHp(stackPools(st, data).hull);
       return (
         `<button class="dunit" data-codex="u:${esc(st.unit)}" data-desc="u:${esc(st.unit)}">` +
+        (catalogPortraitHtml('u', st.unit, data, 'thumb') || `<span class="dunit-icon" aria-hidden="true">${unitIcon(st.unit, data)}</span>`) +
         `<span class="dunit-t"><span>${esc(displayUnit(st.unit))}</span><b>×${st.count}</b></span>` +
         `<span class="dhp ${hpTone(hp.pct)}"><i style="width:${hp.pct}%"></i></span></button>`
       );
