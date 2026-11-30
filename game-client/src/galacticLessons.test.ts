@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { lessonScenario, type GalacticLesson } from '../../decisions/galacticLessons';
+import {
+  GALACTIC_LESSONS,
+  LESSON_FLEET,
+  lessonWon,
+  type GalacticLesson,
+} from '../../decisions/galacticLessons';
 import { data, newGame, order, advance } from './game';
-import { GUIDE_ASSAULT, GUIDE_TARGET, guideFleet } from '../../decisions/firstMatchGuide';
-import { hullFraction, type GameState } from '../../packages/shared-core/src/index';
+import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
+import { type GameState } from '../../packages/shared-core/src/index';
 
 function exercise(id: GalacticLesson) {
   const me = 'p1';
   const home = 'home_1';
-  const source = newGame({
+  let state = newGame({
+    trainingLesson: id,
     mapId: 'duel-1',
     seats: [{ id: me, name: 'Vega', faction: 'azure', start: home, ai: false, team: 'A' }],
   });
-  let state = lessonScenario(source, me, data, id);
-  const fleet = Object.values(state.fleets).find((f) => f.owner === me)!;
+  expect(lessonWon(id, state, me, data)).toBe(false);
   let sequence = 0;
   const act = (type: string, payload: unknown) => {
     const r = order(
@@ -25,59 +30,83 @@ function exercise(id: GalacticLesson) {
   };
   const until = (predicate: (s: GameState) => boolean) => {
     for (let i = 0; i < 480 && !predicate(state); i++)
-      state = advance(state, state.time + 900_000).state;
+      state = advance(state, state.time + 120_000).state;
     expect(predicate(state)).toBe(true);
   };
-  return { act, until, home, fleet: fleet.id, state: () => state };
+  return { act, until, home, fleet: LESSON_FLEET, state: () => state };
 }
 
 describe('Galactic War independent training maps', () => {
-  it('builds the actual asteroid rig and receives metal', () => {
-    const { act, until, fleet, state } = exercise('outpost');
-    act('fleet.move', { fleetId: fleet, to: GUIDE_TARGET });
-    until((s) => s.planets[GUIDE_TARGET]!.owner === 'p1');
-    act('building.construct', { planetId: GUIDE_TARGET, building: 'metal_station' });
-    until((s) => s.planets[GUIDE_TARGET]!.buildings.some((b) => b.type === 'metal_station'));
-    const before = state().players.p1!.resources.metal!;
-    until((s) => s.players.p1!.resources.metal! > before);
-  });
-  it('can research and use the new hull from a fresh map', () => {
-    const { act, until, home } = exercise('research');
-    act('technology.research', { technology: 'frigate_design' });
-    act('technology.queue', { technology: 'cruiser_design' });
-    until((s) => !!s.players.p1!.technologies!.completed.includes('frigate_design'));
-    act('unit.build', { planetId: home, unit: 'frigate' });
-  });
-  it('can engage the patrol and return for dock repairs', () => {
-    const { act, until, fleet, home } = exercise('repair');
-    act('fleet.engage', { fleetId: fleet, targetId: 'lesson_patrol' });
-    until((s) => !s.fleets.lesson_patrol);
-    act('fleet.move', { fleetId: fleet, to: home });
-    until(
-      (s) =>
-        guideFleet(s, 'p1')?.location === home && hullFraction(guideFleet(s, 'p1')!, data) >= 0.999,
-    );
-  });
-  it('launches both weapons from the prepared airbase', () => {
-    const { act, home } = exercise('air');
-    act('shuttle.strike', {
-      planetId: home,
-      squadronId: 'lesson-wing',
-      targetPlanetId: GUIDE_ASSAULT,
-    });
-    act('missile.launch', {
-      planetId: home,
-      squadronId: 'lesson-missile',
-      targetPlanetId: GUIDE_ASSAULT,
-    });
-  });
-  it('can load, fly and land on the defended world', () => {
-    const { act, until, fleet } = exercise('landing');
-    act('army.load', { fleetId: fleet, unit: 'militia', count: 8 });
-    until((s) => !!s.fleets[fleet]?.landing?.length);
-    act('fleet.move', { fleetId: fleet, to: GUIDE_ASSAULT });
-    until((s) => s.fleets[fleet]?.location === GUIDE_ASSAULT);
-    act('fleet.assault', { fleetId: fleet });
-    until((s) => s.planets[GUIDE_ASSAULT]!.owner === 'p1');
+  it.each(GALACTIC_LESSONS)('can complete %s from its own fresh map', (id) => {
+    const { act, until, home, fleet, state } = exercise(id);
+    expect(state().mapId).toBe('training-' + id);
+    for (const site of Object.values(state().planets)) {
+      expect(site.links?.length).toBeGreaterThan(0);
+      for (const link of site.links!) expect(state().planets[link]?.links).toContain(site.id);
+    }
+    const won = (s: GameState) => lessonWon(id, s, 'p1', data);
+    const move = (to: string) => {
+      act('fleet.move', { fleetId: fleet, to });
+      until((s) => s.fleets[fleet]?.location === to);
+    };
+    switch (id) {
+      case 'navigation':
+        move(GUIDE_TARGET);
+        break;
+      case 'mining':
+        act('building.construct', { planetId: GUIDE_TARGET, building: 'metal_station' });
+        break;
+      case 'science':
+        act('technology.research', { technology: 'frigate_design' });
+        break;
+      case 'shipyard':
+        act('unit.build', { planetId: home, unit: 'frigate' });
+        break;
+      case 'combat':
+        move(GUIDE_ASSAULT);
+        if (state().fleets.lesson_patrol)
+          act('fleet.engage', { fleetId: fleet, targetId: 'lesson_patrol' });
+        break;
+      case 'docking':
+        move(home);
+        break;
+      case 'sortie':
+        act('shuttle.strike', {
+          planetId: home,
+          squadronId: 'lesson-wing',
+          targetPlanetId: GUIDE_ASSAULT,
+        });
+        break;
+      case 'missile': {
+        const far = order(
+          state(),
+          {
+            id: 'far',
+            playerId: 'p1',
+            issuedAt: state().time,
+            type: 'missile.launch',
+            payload: { planetId: home, squadronId: 'lesson-missile', targetPlanetId: 'relay' },
+          },
+          state().time,
+        );
+        expect(far.error).toBe('E_OUT_OF_RANGE');
+        act('missile.launch', {
+          planetId: home,
+          squadronId: 'lesson-missile',
+          targetPlanetId: GUIDE_ASSAULT,
+        });
+        break;
+      }
+      case 'transport':
+        act('army.load', { fleetId: fleet, unit: 'militia', count: 4 });
+        until((s) => !!s.fleets[fleet]?.landing?.length);
+        move(GUIDE_ASSAULT);
+        act('army.unload', { fleetId: fleet, unit: 'militia', count: 4 });
+        break;
+      case 'assault':
+        act('fleet.assault', { fleetId: fleet });
+        break;
+    }
+    until(won);
   });
 });

@@ -64,9 +64,9 @@ import {
   type OnboardState,
   parseOnboardState,
 } from './onboarding';
-import { lessonScenario, type GalacticLesson } from '../../decisions/galacticLessons';
+import { lessonWon, type GalacticLesson } from '../../decisions/galacticLessons';
 import { chooseLesson, lessonSteps } from './galacticLessons';
-import { recordLesson } from './lessonQualifications';
+import { qualifications, recordLesson } from './lessonQualifications';
 import { HUD_ORIENTATION_TOUR } from './onboardingTour';
 import { buildSetupConfig, prepareGuidedSetup } from './setupScreen';
 import { invalidatePanel, renderPanel } from './sidePanel';
@@ -84,6 +84,7 @@ declare const __PLAYER_BUILD__: boolean;
 export interface GuideFlowHost {
   /** Мир на экране. */
   world(): GameState;
+  syncLessonProgress?(): void;
   lessonAmbience?(on: boolean): void;
   /** Своё место. */
   me(): string;
@@ -274,6 +275,16 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
     // Ссылка на следующую тему в открытом окошке фрегата, иначе её плитка на ветке.
     const queueLink = `#tech .tt-modal [data-pick="${GUIDE_QUEUE_TECH}"]`;
     if (!lesson) startFirstGoals(home); // ONB-7: the first-session checklist rides alongside the guide
+    const showFleet = (location: string) => {
+      focusWorld(location);
+      pickWorld(location);
+      invalidatePanel();
+      renderPanel();
+      if (game.mobile() && !game.panelExpanded())
+        document
+          .querySelector<HTMLButtonElement>('#mobile-sheet [data-mobile="details"]')
+          ?.click();
+    };
     const steps = buildFirstMatchTour({
         mouse: pcUi,
         homeOpened: () => selPlanet === home,
@@ -334,16 +345,7 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
         },
         targetAnchor: () => planetBox(GUIDE_TARGET),
         showHome: () => focusWorld(home),
-        showFleet: () => {
-          focusWorld(home);
-          pickWorld(home);
-          invalidatePanel();
-          renderPanel();
-          if (game.mobile() && !game.panelExpanded())
-            document
-              .querySelector<HTMLButtonElement>('#mobile-sheet [data-mobile="details"]')
-              ?.click();
-        },
+        showFleet: () => showFleet(home),
         showTarget: () => focusWorld(GUIDE_TARGET),
         operation: {
           world: live,
@@ -375,12 +377,18 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
         },
       });
     launchTour(
-      lesson ? lessonSteps(lesson, steps, { world: live, me: me(), home, data, selected: () => selPlanet, show: focusWorld, anchor: planetBox }) : steps,
+      lesson ? lessonSteps(lesson, steps, { world: live, me: me(), home, data, selected: () => selPlanet, show: focusWorld, showFleet, anchor: planetBox }) : steps,
       lesson ? result => {
         game.lessonAmbience?.(false);
         if (!result.completed) return;
+        if (!lessonWon(lesson, live(), me(), data)) {
+          chooseLesson(game.callsign(), startGuidedMatch);
+          return;
+        }
+        const first = !qualifications(game.callsign()).includes(lesson);
         const complete = recordLesson(game.callsign(), lesson);
-        chooseLesson(game.callsign(), startGuidedMatch, lesson);
+        game.syncLessonProgress?.();
+        chooseLesson(game.callsign(), startGuidedMatch, lesson, first);
         if (complete) {
           saveOnboard({ ...loadOnboard(), completed: true });
           game.tutorialEnded({ completed: true, assaultWon: true });
@@ -395,7 +403,8 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   // installMatch → maybeStartPendingTour runs the guide; the scenario adds the operation's
   // hero refit, granted technologies and the guild's market lots.
   const setup = buildSetupConfig();
-  game.startMatch(setup, false, (st) => lesson ? lessonScenario(st, setup.seats[0]!.id, data, lesson) : guideScenario(st, setup.seats[0]!.id, data));
+  if (lesson) game.startMatch({ ...setup, trainingLesson: lesson }, false);
+  else game.startMatch(setup, false, (st) => guideScenario(st, setup.seats[0]!.id, data));
   // The bot-free lesson accelerates the real construction, research and travel clocks.
   guidedLesson = true;
   game.lessonAmbience?.(!!lesson);

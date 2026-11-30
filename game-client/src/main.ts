@@ -345,7 +345,7 @@ import {
   shop,
   showBrowserHub,
   showHub,
-  tutorialMedal,
+  tutorialMedal, syncProfileAppearance,
 } from './hubScreen';
 // Жизненный цикл матча (REFM-219): установка, запуски, уход и выходы.
 import {
@@ -1080,7 +1080,7 @@ function installMapGeometry(state: GameState): void {
       : [];
   SCORE_LIMIT = scoreLimitFor(state);
   SECTOR_OF = Object.fromEntries(MAP.map((n) => [n.id, n.sector]));
-  frameMap(MAP);
+  frameMap(MAP, state.mapId);
   needMapPreparation();
   for (const p of Object.values(state.players)) if (p.npc) COLOR[p.id] = p.npc === 'pirate' ? '#f17457' : p.npc === 'swarm' ? '#8eb858' : '#b79bea';
 }
@@ -1307,6 +1307,7 @@ initGuideFlow({
   collapseSheet: () => mobileHud.collapse(),
   refreshSheet: () => updateMobileHud(),
   openMarket: (good) => market?.open(good),
+  syncLessonProgress: () => detach('training progress', syncProfileAppearance()),
   tutorialEnded: (run) => tutorialMedal?.award(run), // объявлена ниже, у наград хаба
   devUi: () => DEV_UI,
 });

@@ -1,3 +1,4 @@
+import { GALACTIC_LESSONS } from '@void/protocol';
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { settleMedalRewards, type MedalRewardDeps } from './medalRewards';
@@ -84,6 +85,52 @@ describe('medal rewards', () => {
     ]);
   });
 
+  it('splits the tutorial budget over first clears and the full operation, including concurrent retries', async () => {
+    const f = setup();
+    const id = 'pilot';
+    const warrants = await f.market.balance(id);
+    const pay = (lesson?: (typeof GALACTIC_LESSONS)[number]) => settleMedalRewards(f.deps, id, lesson);
+    await Promise.all([pay('navigation'), pay('navigation')]);
+    expect(await f.commanders.xpOf(id)).toBe(5);
+    expect((await f.economy.readModel(id)).sovereigns).toBe(1);
+    expect((await f.market.balance(id)) - warrants).toBe(2);
+    await f.profiles.credit('tutorial:' + id, [{ accountId: id, progress: { tutorial: 1 } }]);
+    await Promise.all([pay('missile'), pay()]);
+    await Promise.all(GALACTIC_LESSONS.map(pay));
+    expect(await f.commanders.xpOf(id)).toBe(50);
+    expect((await f.economy.readModel(id)).sovereigns).toBe(10);
+    expect((await f.market.balance(id)) - warrants).toBe(20);
+  });
+
+  it('recovers a legacy XP payment interrupted before the wallet credit', async () => {
+    const f = setup();
+    await f.commanders.creditMatch('medal-xp:pilot:tutorial:3', [{ accountId: 'pilot', xp: 50 }]);
+    await f.profiles.credit('tutorial:pilot', [{ accountId: 'pilot', progress: { tutorial: 1 } }]);
+    await settleMedalRewards(f.deps, 'pilot', 'assault');
+    await settleMedalRewards(f.deps, 'pilot');
+    expect(await f.commanders.xpOf('pilot')).toBe(50);
+    expect((await f.economy.readModel('pilot')).sovereigns).toBe(10);
+  });
+
+  it('accepts only named lessons for the authenticated account and awards the collection once', async () => {
+    const f = setup();
+    const app = Fastify();
+    registerProfileApi(app, {
+      profiles: f.profiles, users: new MemoryUserStore(), commanders: f.commanders,
+      medalRewards: (id, lesson) => settleMedalRewards(f.deps, id, lesson),
+      identify: async req => req.headers.authorization === 'Pilot' ? { accountId: 'pilot', login: 'pilot' } : null,
+    });
+    const claim = (id: string, auth = 'Pilot') => app.inject({ method: 'POST',
+      url: '/profiles/rewards/tutorial/' + id, headers: { authorization: auth } });
+    try {
+      expect((await claim('navigation', '')).statusCode).toBe(401);
+      expect((await claim('unknown')).statusCode).toBe(400);
+      for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
+      await claim('navigation');
+      expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
+      expect(await f.commanders.xpOf('pilot')).toBe(50);
+    } finally { await app.close(); }
+  });
   it('a medal listed in medals.sovereignsOnly pays its Sovereigns only', () => {
     const { grades } = setup().catalog.medals;
     const table = { grades, sovereignsOnly: ['tutorial'] };
@@ -107,6 +154,7 @@ describe('medal rewards', () => {
     const failing: MedalRewardDeps = {
       ...f.deps,
       economy: {
+        claimTrainingLesson: (id, lesson) => f.economy.claimTrainingLesson(id, lesson),
         unpaidMedals: (id, earned) => f.economy.unpaidMedals(id, earned),
         claimMedals: async () => ({ ok: false, code: 'E_META_LIMIT' }),
       },

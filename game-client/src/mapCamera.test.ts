@@ -270,6 +270,23 @@ describe('REFM-231 — стартовый вид', () => {
     expect(at.x).toBeCloseTo(middle(camera.insets()).x, 9);
   });
 
+  it('keeps the home and objective on the phone screen when a training hint reveals either one', async () => {
+    const sites = { home: home(-65, 25), target: home(86, -62), relay: home(268, 100) };
+    const { camera } = await boot({ vw: 390, vh: 844, mobile: true }, sites, 'training-missile');
+    camera.frameMap(Object.values(sites).map(p => p.position), 'training-missile');
+    camera.defaultView();
+    for (const id of ['target', 'home']) {
+      camera.focusWorld(id);
+      for (const site of Object.values(sites)) {
+        const p = camera.world(site.position);
+        expect(p.x).toBeGreaterThan(22);
+        expect(p.x + 100).toBeLessThan(390);
+        expect(p.y).toBeGreaterThan(100);
+        expect(p.y).toBeLessThan(720);
+      }
+    }
+  });
+
   it('домом считается свой мир, а без своих телефон тоже берёт общий план', async () => {
     const theirs = { ...home(500, 250), owner: 'p2' };
     const { camera } = await boot({ vw: 400, vh: 800, mobile: true }, { h: theirs });
@@ -372,7 +389,8 @@ describe('REFM-231 — стык с main.ts', () => {
       );
     }
     // Рамку ставят старт и смена карты; камеру целиком — щипок и подгонка под новое окно.
-    expect(MAIN.match(/\bframeMap\(MAP\);/g)).toHaveLength(2);
+    expect(MAIN).toContain('frameMap(MAP);');
+    expect(MAIN).toContain('frameMap(MAP, state.mapId);');
     expect(INPUT).toMatch(/\bsetView\(\s*camPinchAt\(/);
     expect(MAIN).toContain(
       'setView(reframePresentation(cam, previousViewport, insets(), mapBounds()));',

@@ -1,17 +1,17 @@
 import {
   GALACTIC_LESSONS,
+  TRAINING_BLOCKS,
+  LESSON_FLEET,
+  lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
-import {
-  GUIDE_ASSAULT,
-  GUIDE_TARGET,
-  guideBuildingOrdered,
-  guideFleet,
-} from '../../decisions/firstMatchGuide';
-import { hullFraction, type GameData, type GameState } from '../../packages/shared-core/src/index';
+import { GUIDE_ASSAULT, GUIDE_TARGET, guideBuildingOrdered } from '../../decisions/firstMatchGuide';
+import { type GameData, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { readLocal, writeLocal } from './localStore';
 import type { Rect, SpotlightStep } from './spotlight';
+import { aiming, mobileDraft, selFleet, selSquadron, strikeAim, troopsPlan } from './interaction';
+import { hangarBadgeRect } from './mapHangars';
 import { esc } from './format';
 import { qualifications, lessonTitle } from './lessonQualifications';
 
@@ -21,45 +21,54 @@ import repairArt from '../art/ships/cruiser.webp';
 import flightArt from '../art/ships/strike-craft.webp';
 import landingArt from '../art/ships/dropship.webp';
 
-const lessonDescription = { outpost: 'gw.desc.outpost', research: 'gw.desc.research', repair: 'gw.desc.repair', air: 'gw.desc.air', landing: 'gw.desc.landing' } as const;
-const lessonArt = {
-  outpost: outpostArt,
-  research: researchArt,
-  repair: repairArt,
-  air: flightArt,
-  landing: landingArt,
-};
-
+const blockArt = [outpostArt, researchArt, repairArt, flightArt, landingArt];
+const blockKeys = [
+  'gw.block.space',
+  'gw.block.industry',
+  'gw.block.fleet',
+  'gw.block.strikes',
+  'gw.block.troops',
+];
 export function chooseLesson(
   nick: string,
   start: (id?: GalacticLesson) => void,
   finished?: GalacticLesson,
+  first = false,
 ): void {
   const done = qualifications(nick);
   const dialog = document.createElement('dialog');
   dialog.className = 'gw-lessons';
   dialog.setAttribute('aria-labelledby', 'gw-lessons-title');
-  dialog.innerHTML = `<header class="gw-head"><div><span class="gw-brand">AVERION / GALACTIC WAR</span>
+  dialog.innerHTML = `<header class="gw-head"><div>
     <h2 id="gw-lessons-title">${esc(t('gw.lessons'))}</h2></div>
     <button class="btn-x gw-exit" aria-label="${esc(t('gw.close'))}">×</button></header>
-    <div class="gw-progress"><span>${esc(finished ? t('gw.earned', { name: t(lessonTitle[finished]) }) : t('gw.choice'))}</span>
-    <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.length }))} <b>${GALACTIC_LESSONS.map((id) => (done.includes(id) ? '◆' : '◇')).join(' ')}</b></span></div>
+    <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice'))}</span>
+    <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.length, total: GALACTIC_LESSONS.length }))}</span></div>
     <div class="gw-grid"></div>
     <footer><button data-lesson="full">${esc(t('gw.full'))} →</button>
     <label>${esc(t('gw.volume'))}<input type="range" min="0" max="100"></label></footer>`;
   const grid = dialog.querySelector('.gw-grid')!;
-  for (const id of GALACTIC_LESSONS) {
-    const tile = document.createElement('button');
-    tile.type = 'button';
-    tile.className = 'gw-tile';
-    tile.dataset.lesson = id;
-    const earned = done.includes(id);
-    tile.innerHTML = `<img alt="" src="${lessonArt[id]}"><span class="gw-text">
-      ${id === 'outpost' ? '<small>' + esc(t('gw.startHere')) + '</small>' : ''}
-      <strong>${esc(t(lessonTitle[id]))}</strong>
-      <span>${esc(t(lessonDescription[id]))}</span></span>
-      <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '↗'}</i>`;
-    grid.append(tile);
+  const selectedBlock = TRAINING_BLOCKS.find((group) =>
+    finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
+  );
+  for (const [i, block] of TRAINING_BLOCKS.entries()) {
+    const section = document.createElement('details');
+    section.open = block === (selectedBlock ?? TRAINING_BLOCKS[0]);
+    section.innerHTML = `<summary><img alt="" src="${blockArt[i]}"><strong>${esc(t(blockKeys[i]!))}</strong>
+      <span>${block.filter((id) => done.includes(id)).length} / ${block.length}</span></summary><div class="gw-pair"></div>`;
+    const pair = section.querySelector('.gw-pair')!;
+    for (const id of block) {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'gw-tile';
+      tile.dataset.lesson = id;
+      const earned = done.includes(id);
+      tile.innerHTML = `<span class="gw-text"><strong>${esc(t(lessonTitle(id)))}</strong>
+        <span>${esc(t('gw.brief.' + id))}</span></span>
+        <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
+      pair.append(tile);
+    }
+    grid.append(section);
   }
   const volume = dialog.querySelector('input')!;
   volume.value = readLocal('void.lessonAmbience') ?? '45';
@@ -84,6 +93,7 @@ interface LessonHost {
   data: GameData;
   selected(): string | null;
   show(id: string): void;
+  showFleet(location: string): void;
   anchor(id: string): Rect | null;
 }
 
@@ -92,8 +102,8 @@ export function lessonSteps(
   original: SpotlightStep[],
   h: LessonHost,
 ): SpotlightStep[] {
-  const own = () => Object.values(h.world().fleets).filter((f) => f.owner === h.me);
-  const at = (planet: string) => own().some((f) => f.location === planet);
+  const ship = () => h.world().fleets[LESSON_FLEET];
+  const won = () => lessonWon(id, h.world(), h.me, h.data);
   const target = GUIDE_ASSAULT;
   const step = (name: string, when: () => boolean, mark?: string): SpotlightStep => ({
     id: id + '.' + name.slice(3),
@@ -102,13 +112,6 @@ export function lessonSteps(
     advance: { on: 'state', when },
     collapsible: true,
     ...(mark ? { anchor: () => h.anchor(mark), reveal: () => h.show(mark) } : {}),
-  });
-  const action = (name: string, type: string): SpotlightStep => ({
-    id: id + '.' + name.slice(3),
-    copy: name,
-    target: null,
-    collapsible: true,
-    advance: { on: 'action', type },
   });
   const part = (ids: string[]) =>
     original
@@ -119,8 +122,52 @@ export function lessonSteps(
         gate: false,
         subtle: true,
       }));
-  if (id === 'outpost') {
-    let productionStart: number | undefined;
+  const location = () => ship()?.location ?? h.home;
+  const selectFleet = (): SpotlightStep => ({
+    ...step('gw.select-fleet', () => selFleet === LESSON_FLEET),
+    selector: () => `[data-act="selfleet"][data-arg="${LESSON_FLEET}"]`,
+    reveal: () => h.showFleet(location()),
+    focus: () => h.showFleet(location()),
+  });
+  const visibleSelector = (...selectors: string[]) =>
+    selectors.find((selector) =>
+      Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length),
+    ) ?? null;
+  // The same order bar appears in two different places on phones and desktops.
+  const command = (name: string) =>
+    visibleSelector(
+      `[data-cmd="${name}"]:not(:disabled)`,
+      '#mobile-sheet.expanded .mobile-close',
+      '[data-cmd="more"]',
+      '#mobile-sheet [data-mobile="details"]',
+    );
+  const flyTo = (name: string, destination: string): SpotlightStep[] => {
+    const arrived = () => ship()?.location === destination;
+    const flying = () =>
+      arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
+    const drafted = () =>
+      mobileDraft?.order === 'move' &&
+      mobileDraft.target.kind === 'planet' &&
+      mobileDraft.target.id === destination;
+    return [
+      {
+        ...step(name, () => aiming || drafted() || flying()),
+        id: id + '.move',
+        selector: () => command('move'),
+      },
+      { ...step(name, () => drafted() || flying(), destination), id: id + '.destination' },
+      { ...step(name, flying), id: id + '.confirm', selector: () => command('mobile-send') },
+      { ...step(name, arrived), id: id + '.arrival' },
+    ];
+  };
+  if (id === 'navigation')
+    return [
+      ...part(['fleet', 'move', 'course', 'course-confirm']).map((s) =>
+        s.id === 'fleet' ? { ...s, copy: 'gw.intro', subtle: false, focus: s.reveal } : s,
+      ),
+      step('gw.arrive', won),
+    ];
+  if (id === 'mining') {
     const station = step('gw.station', () =>
       guideBuildingOrdered(h.world(), GUIDE_TARGET, h.me, 'metal_station'),
     );
@@ -147,55 +194,82 @@ export function lessonSteps(
     };
     station.reveal = () => h.show(GUIDE_TARGET);
     station.focus = station.reveal;
-    const built = () =>
-      h.world().planets[GUIDE_TARGET]?.buildings.some((b) => b.type === 'metal_station') === true;
-    return [
-      ...part(['fleet', 'move', 'course', 'course-confirm']).map((s) =>
-        s.id === 'fleet' ? { ...s, copy: 'gw.intro', subtle: false, focus: s.reveal } : s,
-      ),
-      step('gw.arrive', () => h.world().planets[GUIDE_TARGET]?.owner === h.me, GUIDE_TARGET),
-      station,
-      step('gw.station-wait', built),
-      step('gw.metal', () => {
-        const metal = h.world().players[h.me]?.resources.metal ?? 0;
-        productionStart ??= metal;
-        return metal > productionStart;
-      }),
-    ];
+    return [station, step('gw.station-wait', won)];
   }
-  if (id === 'research')
+  if (id === 'science')
     return [
-      ...original
-        .filter((s) => s.stage === 'research')
-        .map((s) => ({ ...s, stage: undefined, gate: false, subtle: true })),
-      step('gw.home', () => h.selected() === h.home, h.home),
-      ...part(['yard', 'yard-ships', 'ship', 'ship-order', 'catalog-close', 'ship-wait']),
+      ...part(['tech-menu', 'tech', 'research-tab', 'research-node', 'research']),
+      step('gw.wait.science', won),
     ];
-  if (id === 'repair')
+  if (id === 'shipyard')
+    return [
+      step('gw.home', () => h.selected() === h.home, h.home),
+      ...part([
+        'details',
+        'yard',
+        'yard-ships',
+        'ship',
+        'ship-order',
+        'catalog-close',
+        'ship-wait',
+      ]),
+    ];
+  if (id === 'combat')
+    return [selectFleet(), ...flyTo('gw.intercept', target), step('gw.fight', won, target)];
+  if (id === 'docking') return [selectFleet(), ...flyTo('gw.dock', h.home), step('gw.mend', won)];
+  if (id === 'sortie' || id === 'missile') {
+    const base = () => h.world().planets[h.home]!;
+    const launched = () =>
+      id === 'sortie'
+        ? !base().hangar?.some((sq) => sq.units.some((u) => u.unit === 'bomber'))
+        : (base().hangar?.find((sq) => sq.id === 'lesson-missile')?.units[0]?.count ?? 0) < 2;
+    const instruction = id === 'sortie' ? 'gw.sortie' : 'gw.launch';
+    const orderSelector = id === 'sortie' ? '[data-act="wingstrike"]' : '[data-act="msllaunch"]';
     return [
       {
-        ...step('gw.fight', () => !h.world().fleets.lesson_patrol),
-        reveal: () => h.show(target),
-        focus: () => h.show(target),
+        ...step(instruction, () => !!selSquadron || !!strikeAim || launched() || won()),
+        id: id + '.hangar',
+        anchor: () => hangarBadgeRect(h.home),
+        reveal: () => h.show(h.home),
       },
-      step('gw.dock', () => guideFleet(h.world(), h.me)?.location === h.home, h.home),
-      step('gw.mend', () => {
-        const f = guideFleet(h.world(), h.me);
-        return !!f && f.location === h.home && hullFraction(f, h.data) >= 0.999;
-      }),
+      {
+        ...step(instruction, () => !!strikeAim || launched() || won()),
+        id: id + '.arm',
+        selector: () =>
+          document.querySelector(orderSelector)?.getBoundingClientRect().width
+            ? orderSelector
+            : '#mobile-sheet [data-mobile="details"]',
+      },
+      step(instruction, () => launched() || won(), target),
+      step(id === 'sortie' ? 'gw.wait.sortie' : 'gw.wait.missile', won),
     ];
-  if (id === 'air') return [action('gw.sortie', 'shuttle.strike'), action('gw.launch', 'missile.launch')];
-  return [
-    {
-      ...step('gw.load', () =>
-        own().some((f) => (f.landing ?? []).some((u) => u.unit === 'militia' && u.count >= 4)),
+  }
+  if (id === 'assault')
+    return [
+      selectFleet(),
+      {
+        ...step('gw.land', () => !!ship()?.assaultLanding || !!ship()?.battleId || won()),
+        selector: () => command('attack'),
+      },
+      { ...step('gw.land', won), id: 'assault.capture' },
+    ];
+  const transfer = (load: boolean): SpotlightStep => {
+    const name = load ? 'gw.load' : 'gw.unload';
+    return {
+      ...step(
+        name,
+        load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
       ),
-      reveal: () => h.show(h.home),
-    },
-    step('gw.fly', () => at(target), target),
-    {
-      ...step('gw.land', () => h.world().planets[target]?.owner === h.me),
-      reveal: () => h.show(target),
-    },
-  ];
+      selector: () => {
+        if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
+        if (!troopsPlan) return command('troops');
+        return visibleSelector(
+          '[data-cmd="tok"]:not(:disabled)',
+          `[data-cmd="tmax"][data-unit="militia"][data-dir="${load ? 1 : -1}"]:not(:disabled)`,
+          `[data-cmd="tdirection"][data-direction="${load ? 'load' : 'unload'}"]`,
+        );
+      },
+    };
+  };
+  return [selectFleet(), transfer(true), ...flyTo('gw.fly', target), transfer(false)];
 }

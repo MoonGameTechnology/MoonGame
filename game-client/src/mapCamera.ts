@@ -14,6 +14,7 @@
  * мира, окно дипломатии, вспышка) живут в `main.ts`; модуль получает их хуками
  * {@link initMapCamera} — импорт оттуда был бы циклом.
  */
+import { lessonForMap } from '../../packages/protocol/src/training';
 import type { GameState } from '../../packages/shared-core/src/index';
 import {
   worldToScreen as camWorldToScreen,
@@ -72,11 +73,19 @@ let MAXX = -Infinity;
 let MINY = Infinity;
 let MAXY = -Infinity;
 /** Рамка карты — границы её узлов. Ставит её установка геометрии карты: старт и смена карты. */
-export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>): void {
+export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?: string): void {
   MINX = Math.min(...nodes.map((n) => n.x));
   MAXX = Math.max(...nodes.map((n) => n.x));
   MINY = Math.min(...nodes.map((n) => n.y));
   MAXY = Math.max(...nodes.map((n) => n.y));
+  if (lessonForMap(mapId)) {
+    // Leave room for the orbital badges and labels while all three sites are in view.
+    const pad = Math.max(MAXX - MINX, MAXY - MINY) * 0.58;
+    MINX -= pad;
+    MAXX += pad;
+    MINY -= pad;
+    MAXY += pad;
+  }
 }
 // The play area: the screen rectangle the map lives in, inside the HUD insets. Mobile
 // no longer reserves the left rail (it folds into the drawer) → the map claims that
@@ -213,6 +222,12 @@ export function defaultView(): void {
   // Кого считать домом и когда приближаться к нему — `openingView.ts` (REFM-56).
   // Забег узнаётся по режиму матча: `s.pve` ядро заводит только на первом ходе часов.
   const s = game.world();
+  if (lessonForMap(s.mapId)) {
+    // Sector labels extend to the right of their marker on the phone HUD.
+    const labelSpace = game.mobile() ? (MAXX - MINX) * 0.055 : 0;
+    centerOn({ x: (MINX + MAXX) / 2 + labelSpace, y: (MINY + MAXY) / 2 }, 1.5);
+    return;
+  }
   const ME = game.me();
   const run = data.modes[matchMode() ?? '']?.pve !== undefined;
   const zoom = openingZoom({ phone: game.mobile(), console: game.console(), run });
@@ -295,7 +310,12 @@ export function jumpTo(id: string, kind: JumpKind): void {
   const pl = game.world().planets[id];
   const step = jumpStep(kind, !!pl, cam.scale);
   if (!pl || step.do !== 'jump') return;
-  centerOn(pl.position, step.scale);
+  if (kind === 'goto' && lessonForMap(game.world().mapId)) {
+    const p = world(pl.position);
+    const vp = insets();
+    if (p.x < vp.left + 22 || p.x > vp.right - 22 || p.y < vp.top || p.y > vp.bottom)
+      centerOn(pl.position, cam.scale);
+  } else centerOn(pl.position, step.scale);
   if (step.select) game.select(id);
   if (step.closeDiplo) game.closeDiplo();
   if (step.ring) game.ring(id);

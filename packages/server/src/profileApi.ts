@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   BOT_PROFILE_HISTORY_LIMIT,
+  GALACTIC_LESSONS, isGalacticLesson, type GalacticLesson,
   PROFILE_MEDALS,
   defaultAppearance,
   medalGrade,
@@ -27,7 +28,7 @@ export interface ProfileApiDeps {
   /** A running premium account (Meta): shown as the profile frame. */
   premium?(accountId: string): Promise<boolean>;
   /** Pays reached medal degrees not paid yet (`medalRewards.ts`). */
-  medalRewards?(accountId: string): Promise<MedalRewardGrant[]>;
+  medalRewards?(accountId: string, lesson?: GalacticLesson): Promise<MedalRewardGrant[]>;
   identify(request: FastifyRequest): Promise<Identity | null>;
 }
 
@@ -140,9 +141,22 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     await deps.profiles.save(who.accountId, appearance);
     return view(who.accountId, user.login);
   });
-  // The tutorial is played on the device, out of the server's sight: the claim names no
-  // count and the credit is a fixed 1 once per account. Its medal pays Sovereigns only,
-  // through the medal rewards below, never XP or Warrants.
+  // Solo lessons report only an allowlisted qualification. The account, reward and cap are server-owned.
+  app.post<{ Params: { lesson: string } }>('/profiles/rewards/tutorial/:lesson', { bodyLimit: 64 }, async (request, reply) => {
+    if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    const who = await deps.identify(request);
+    if (!who) return reply.code(401).send({ error: 'E_AUTH' });
+    const lesson = request.params.lesson;
+    if (!isGalacticLesson(lesson)) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+    if (!deps.medalRewards) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
+    await deps.medalRewards(who.accountId, lesson);
+    await deps.profiles.credit('training:' + lesson, [{ accountId: who.accountId, progress: { [`lesson-${lesson}`]: 1 } }]);
+    const progress = await deps.profiles.progress(who.accountId);
+    if (GALACTIC_LESSONS.every(id => progress[`lesson-${id}`]))
+      await deps.profiles.credit(`tutorial:${who.accountId}`, [{ accountId: who.accountId, progress: { tutorial: 1 } }]);
+    reply.header('cache-control', 'no-store');
+    return { lesson };
+  });
   app.post('/profiles/rewards/tutorial', { bodyLimit: 64 }, async (request, reply) => {
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const who = await deps.identify(request);

@@ -113,6 +113,10 @@ export class MemoryCommanderStore implements CommanderStore {
   private readonly xp = new Map<string, number>();
   private readonly credited = new Set<string>();
 
+  async hasCredit(matchId: string): Promise<boolean> {
+    return Promise.resolve(this.credited.has(matchId));
+  }
+
   creditMatch(
     matchId: string,
     rows: ReadonlyArray<{ accountId: string; xp: number }>,

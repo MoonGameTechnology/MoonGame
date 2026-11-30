@@ -1,62 +1,73 @@
-import { guideScenario, GUIDE_ASSAULT } from './firstMatchGuide';
-import type { GameData, GameState } from '../packages/shared-core/src/index';
+import {
+  GALACTIC_LESSONS,
+  TRAINING_BLOCKS,
+  type GalacticLesson,
+} from '../packages/protocol/src/training';
+import { GUIDE_TARGET, GUIDE_ASSAULT } from './firstMatchGuide';
+import { hullFraction, type GameState, type GameData } from '../packages/shared-core/src/index';
+export { GALACTIC_LESSONS, TRAINING_BLOCKS, type GalacticLesson };
+export const LESSON_HOME = 'home_1';
+export const LESSON_FLEET = 'lesson-fleet';
 
-export const GALACTIC_LESSONS = ['outpost', 'research', 'repair', 'air', 'landing'] as const;
-export type GalacticLesson = (typeof GALACTIC_LESSONS)[number];
-
-export function lessonScenario(
-  input: GameState,
-  me: string,
-  data: GameData,
-  lesson: GalacticLesson,
-): GameState {
-  const state = guideScenario(input, me, data);
-  const home = Object.values(state.planets).find((p) => p.owner === me && p.kind === 'planet')!;
-  const fleet = Object.values(state.fleets).find((f) => f.owner === me && f.location === home.id)!;
-  const target = state.planets[GUIDE_ASSAULT]!;
-  // Each exercise starts a fresh simulation. Weapons need a visible target inside real range.
-  if (lesson === 'air' || lesson === 'repair' || lesson === 'landing') {
-    target.position = { x: home.position.x + 95, y: home.position.y + 25 };
-  }
-  fleet.units = [
-    {
-      unit: lesson === 'landing' ? 'shuttle_carrier' : 'frigate',
-      count: lesson === 'repair' ? 4 : 1,
-    },
-  ];
-  if (lesson === 'repair') {
-    fleet.location = target.id;
-    fleet.units[0]!.hp = (data.units.frigate!.stats.hp ?? 1) * 3;
-    state.fleets.lesson_patrol = {
-      id: 'lesson_patrol',
-      owner: 'npc-guild',
-      location: target.id,
-      movement: null,
-      traits: [],
-      units: [{ unit: 'scout', count: 1 }],
-    };
-  }
-  if (lesson === 'air') {
-    home.buildings.push({ type: 'spaceport', level: 1, hp: data.buildings.spaceport!.hp });
-    home.hangar = [
-      { id: 'lesson-wing', units: [{ unit: 'bomber', count: 2 }] },
-      { id: 'lesson-missile', units: [{ unit: 'cruise_missile', count: 2 }] },
-    ];
-    target.owner = 'npc-guild';
-  }
-  if (lesson === 'landing') home.garrison = [{ unit: 'militia', count: 12 }];
-  const wallet = state.players[me]!.resources;
-  for (const resource of ['credits', 'metal', 'energy', 'microelectronics']) {
-    wallet[resource] = (wallet[resource] ?? 0) + 1800;
-  }
-  return state;
-}
-
+// Each of the old qualifications covered both lessons in one of the new blocks.
+const legacy = ['outpost', 'research', 'repair', 'air', 'landing'];
 export function readQualifications(raw: string | null): GalacticLesson[] {
   try {
     const ids: unknown = JSON.parse(raw ?? '[]');
-    return GALACTIC_LESSONS.filter((id) => Array.isArray(ids) && ids.includes(id));
+    if (!Array.isArray(ids)) return [];
+    const completed = new Set(ids);
+    TRAINING_BLOCKS.forEach((block, i) => {
+      if (completed.has(legacy[i])) for (const lesson of block) completed.add(lesson);
+    });
+    return GALACTIC_LESSONS.filter((id) => completed.has(id));
   } catch {
     return [];
+  }
+}
+
+/** Inspect the actual exercise outcome, also when the player skips a hint. */
+export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: GameData): boolean {
+  const site = s.planets[GUIDE_ASSAULT];
+  const ship = s.fleets[LESSON_FLEET];
+  switch (id) {
+    case 'navigation':
+      return s.planets[GUIDE_TARGET]?.owner === me;
+    case 'mining':
+      return s.planets[GUIDE_TARGET]?.buildings.some((b) => b.type === 'metal_station') === true;
+    case 'science':
+      return s.players[me]?.technologies?.completed.includes('frigate_design') === true;
+    case 'shipyard':
+      return Object.values(s.fleets).some(
+        (f) => f.owner === me && f.units.some((u) => u.unit === 'frigate' && u.count > 0),
+      );
+    case 'combat':
+      return !!ship && !s.fleets.lesson_patrol;
+    case 'docking':
+      return ship?.location === LESSON_HOME && hullFraction(ship, data) >= 0.999;
+    case 'sortie':
+      return (
+        !!site &&
+        site.garrison.reduce(
+          (hp, stack) => hp + (stack.hp ?? stack.count * data.units[stack.unit]!.stats.hp!),
+          0,
+        ) <
+          2 * data.units.militia!.stats.hp! &&
+        s.planets[LESSON_HOME]?.hangar?.some((sq) =>
+          sq.units.some((u) => u.unit === 'bomber' && u.count > 0),
+        ) === true
+      );
+    case 'missile':
+      return (
+        !!site &&
+        (site.buildings.find((b) => b.type === 'radar')?.hp ?? 0) < data.buildings.radar!.hp
+      );
+    case 'transport':
+      return (
+        !!site &&
+        site.owner === me &&
+        (site.garrison.find((u) => u.unit === 'militia')?.count ?? 0) >= 4
+      );
+    case 'assault':
+      return site?.owner === me;
   }
 }

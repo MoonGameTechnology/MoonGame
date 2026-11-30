@@ -149,6 +149,10 @@ export class PostgresAccountStore implements AccountStore {
 export class PostgresCommanderStore implements CommanderStore {
   constructor(private readonly pool: Pool) {}
 
+  async hasCredit(matchId: string): Promise<boolean> {
+    return !!(await this.pool.query('SELECT 1 FROM commander_credits WHERE match_id = $1', [matchId])).rowCount;
+  }
+
   async creditMatch(
     matchId: string,
     rows: ReadonlyArray<{ accountId: string; xp: number }>,
