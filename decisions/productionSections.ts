@@ -16,6 +16,7 @@ export type ProductionSection =
   | 'ships'
   | 'support'
   | 'squads'
+  | 'missiles'
   | 'infantry'
   | 'vehicles'
   | 'heroes';
@@ -27,7 +28,7 @@ export const PRODUCTION_LANES: readonly ProductionLane[] = ['buildings', 'ships'
 export const LANE_SECTIONS: Readonly<Record<ProductionLane, readonly ProductionSection[]>> = {
   buildings: ['buildings'],
   ships: ['ships', 'support'],
-  shuttles: ['squads'],
+  shuttles: ['squads', 'missiles'],
   mobilization: ['infantry', 'vehicles', 'heroes'],
 };
 

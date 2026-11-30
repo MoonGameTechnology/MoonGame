@@ -18,11 +18,20 @@ export const YARD_TABS: [YardTab, string][] = [
   // ROS-SUP-1: корабли не для линии боя — своя вкладка; признак в данных (`support`).
   ['support', 'yard.tab.support'],
   ['squads', 'yard.tab.squads'],
+  ['missiles', 'tech.branch.missile'],
   ['infantry', 'yard.tab.infantry'],
   ['vehicles', 'yard.tab.vehicles'],
   ['heroes', 'yard.tab.heroes'],
 ];
 const YARD_TAB_LABEL = Object.fromEntries(YARD_TABS) as Record<YardTab, string>;
+
+export function catalogTabs(lane: ProductionLane, tab: YardTab): string {
+  const sections = LANE_SECTIONS[lane];
+  if (sections.length < 2) return '';
+  return `<div class="cn-tabs pw-subtabs">${sections.map(k =>
+    `<button class="cn-tab${tab === k ? ' on' : ''}" data-ctab="${k}" aria-pressed="${tab === k}">${t(YARD_TAB_LABEL[k])}</button>`
+  ).join('')}</div>`;
+}
 
 /** Что окно показывает вокруг каталога: открытая линия (`null` — только список линий),
  *  очередь этой линии, строка мира с доходом и приказы мира под списком линий. */
@@ -48,10 +57,7 @@ export function yardBoxHtml(
   frame: ProductionFrame = {},
 ): string {
   const lane = frame.lane === undefined ? laneOfSection(tab) : frame.lane;
-  const tabBtn = (k: YardTab): string =>
-    `<button class="cn-tab${tab === k ? ' on' : ''}" data-ctab="${k}">${t(YARD_TAB_LABEL[k])}</button>`;
-  const sections = lane ? LANE_SECTIONS[lane] : [];
-  const sub = sections.length > 1 ? `<div class="cn-tabs pw-subtabs">${sections.map(tabBtn).join('')}</div>` : '';
+  const sub = lane && lane !== 'shuttles' ? catalogTabs(lane, tab) : '';
   // ← на телефоне (каталог закрывает список линий), ✕ на ПК (список стоит рядом).
   const back = (cls: string, key: string, mark: string): string =>
     `<button class="${cls}" data-pw-back aria-label="${t(key)}">${mark}</button>`;

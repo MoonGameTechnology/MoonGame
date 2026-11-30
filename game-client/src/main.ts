@@ -1907,6 +1907,7 @@ function updateMobileHud(): void {
     cmdMore,
     choices,
     selStrike || selSquadron ? null : (cardTabs()?.active ?? null),
+    f?.owner === ME && key === `fleet:${fid}` && selFleets.size <= 1 ? s.time : null,
   );
 }
 

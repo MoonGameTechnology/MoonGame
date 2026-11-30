@@ -1,6 +1,7 @@
 import { productionRequirements } from '../../decisions/productionRequirements';
 import { matchUnitHours, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
+import { catalogTabs } from './productionFrame';
 import { data } from './gameData';
 import { completedUnitSpend } from './economy';
 import { cost, displayUnit, esc, fmtDur } from './format';
@@ -11,11 +12,14 @@ export const MAX_ORDER_COUNT = 20;
 
 export function productionCatalogHeading(section?: string): string {
   const labels: Record<string, string> = {
-    ships: 'production.catalog.ships', support: 'yard.tab.support', squads: 'yard.tab.squads',
+    ships: 'production.catalog.ships', support: 'yard.tab.support',
     infantry: 'production.catalog.infantry', vehicles: 'production.catalog.vehicles',
   };
   const ground = section === 'infantry' || section === 'vehicles';
-  return `<header class="pw-catalog-heading"><h2>${t(labels[section ?? 'ships'] ?? 'production.catalog.ships')}</h2>${ground ? '' : `<button class="cn-tplbtn" data-cntpl>${t('production.templates')}</button>`}</header>`;
+  const title = section === 'squads' || section === 'missiles'
+    ? catalogTabs('shuttles', section)
+    : `<h2>${t(labels[section ?? 'ships'] ?? 'production.catalog.ships')}</h2>`;
+  return `<header class="pw-catalog-heading">${title}${ground ? '' : `<button class="cn-tplbtn" data-cntpl>${t('production.templates')}</button>`}</header>`;
 }
 
 /** Catalog cards use real match prices and the shared structural requirement readers. */

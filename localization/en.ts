@@ -4470,6 +4470,7 @@ export const en: Record<string, string> = {
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': 'Back',
   'hud.command-details': 'Fleet details',
+  'hud.mobile.arrives-in': 'In {t}',
   'hud.mobile.cancel': 'Cancel',
   'hud.mobile.choose': 'Choose an object',
   'hud.mobile.choose-hint': 'Several objects share this position',

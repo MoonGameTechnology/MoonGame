@@ -220,13 +220,48 @@ try {
   assert(ordered.movement || ordered.route?.length, 'Send reaches the real game action');
   assert.equal((await ui()).draft, null);
   if (await p.locator('#intro.show').isVisible()) await p.locator('#intro .in-ok').tap();
+  const head = sheet.locator('.mobile-sheet-head');
+  const grab = head.locator('.mobile-grab');
+  const remaining = grab.locator('.mobile-arrives-in');
+  const arrival = grab.locator('.mobile-arrives-at');
+  await remaining.waitFor();
+  const { at, now } = await p.evaluate(() => ({
+    at: Number(document.querySelector('#side .pn-eta').dataset.arrive),
+    now: window.__mobileTest.state().time,
+  }));
+  const minutesSeconds = new Date(Math.max(0, at - now)).toISOString().slice(14, 19);
+  assert((await remaining.innerText()).endsWith(Math.floor((at - now) / 3600000) + ':' + minutesSeconds));
+  assert((await arrival.innerText()).includes(new Date(at).toISOString().slice(11, 16)));
+  const movingSizes = new Map();
+  for (const width of [320, 390]) {
+    await p.setViewportSize({ width, height: 844 });
+    await pause();
+    const box = await head.boundingBox();
+    movingSizes.set(width, [box.width, box.height]);
+    for (const line of [remaining, arrival]) {
+      const lineBox = await line.boundingBox();
+      const titleBox = await grab.locator('b').boundingBox();
+      const infoBox = await head.locator('.mobile-info').boundingBox();
+      assert(lineBox.x >= titleBox.x + titleBox.width && lineBox.x + lineBox.width <= infoBox.x);
+      assert(lineBox.y >= box.y && lineBox.y + lineBox.height <= box.y + box.height);
+    }
+    console.log('FLEET_ARRIVAL', width, box.width, box.height, await remaining.innerText(), await arrival.innerText());
+    await p.screenshot({ path: `game-client/dist/mobile-fleet-arrival-${width}.png` });
+  }
   await sheet.locator('[data-cmd="stop"]').tap();
   await pause();
   assert.equal(
     (await p.evaluate((id) => window.__mobileTest.state().fleets[id], f.id)).movement,
     null,
   );
-  console.log('PASS confirmed Course and Stop reach the reducer');
+  for (const width of [320, 390]) {
+    await p.setViewportSize({ width, height: 844 });
+    await pause();
+    assert(!(await remaining.isVisible()) && !(await arrival.isVisible()));
+    const box = await head.boundingBox();
+    assert.deepEqual([box.width, box.height], movingSizes.get(width), 'arrival fits the original header');
+  }
+  console.log('PASS confirmed Course, arrival within the original header, and Stop');
 
   const stopped = await snapshot();
   // Прицел, взведённый при раскрытом «Ещё». После ATK-1 «Атака» — это `engage` (цель —

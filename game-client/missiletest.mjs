@@ -180,6 +180,8 @@ try {
       ...(process.env.MISSILE_LOCALE ? { locale: process.env.MISSILE_LOCALE } : {}),
     });
     const page = await context.newPage();
+    if (process.env.MISSILE_LOCALE)
+      await page.addInitScript((locale) => window.localStorage.setItem('vd.locale', locale), process.env.MISSILE_LOCALE);
     page.setDefaultTimeout(15000);
     const press = (locator) => (phone ? locator.tap() : locator.click());
     const tapAt = (p) => (phone ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
@@ -304,18 +306,30 @@ try {
       await press(page.locator('#tech .tw-close'));
 
       // Order a silo on the selected world from a locked missile's building link.
+      const openMissiles = async () => {
+        await t('openPort', ids.home);
+        assert.equal(await page.locator('#constructor [data-missile-order]').count(), 0);
+        await press(page.locator('#constructor [data-ctab="missiles"]'));
+        assert.equal(await page.locator('#constructor [data-cnhull="interceptor"]').count(), 0);
+      };
       await t('stockPort', ids.home);
-      await t('openPort', ids.home);
+      await openMissiles();
       const button = (hull) => page.locator(`#constructor [data-missile-order="${hull}"]`);
       const types = ['cruise_missile', 'shard_missile', 'nuclear_missile'];
+      await shot('kosmoport-rakety');
+      await press(page.locator('#constructor [data-ctab="squads"]'));
+      assert.ok(await page.locator('#constructor [data-cnhull="interceptor"]').isVisible());
+      assert.equal(await page.locator('#constructor [data-missile-order]').count(), 0);
+      await shot('kosmoport-shattly');
+      await press(page.locator('#constructor [data-ctab="missiles"]'));
       for (const hull of types) assert.ok(await button(hull).isDisabled(), hull);
       await press(page.locator('#constructor [data-pw-building="missile_silos"]').first());
       await press(page.locator('#constructor [data-bw-go="missile_silos"]'));
-      await t('openPort', ids.home);
+      await openMissiles();
       assert.ok(await button(types[0]).isDisabled(), 'the silo under construction is insufficient');
       assert.ok(await t('run', 25));
       for (const hull of types) {
-        await t('openPort', ids.home);
+        await openMissiles();
         const card = button(hull).locator('xpath=ancestor::article');
         assert.equal(await card.locator('img').count(), 1);
         const count = hull === 'shard_missile' ? 2 : 1;

@@ -4367,6 +4367,7 @@ export const zh: Record<string, string> = {
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '返回',
   'hud.command-details': '舰队详情',
+  'hud.mobile.arrives-in': '{t}后',
   'hud.mobile.cancel': '取消',
   'hud.mobile.choose': '选择一个目标',
   'hud.mobile.choose-hint': '该位置有多个物体',

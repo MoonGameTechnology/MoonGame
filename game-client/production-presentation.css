@@ -155,6 +155,9 @@ body #constructor.pw-production { padding:0; }
 #constructor.pw-production .pw-ground .pw-fitting-dialog .pw-bays,
 #constructor.pw-production .pw-ground .pw-fitting-tools { display:none; }
 #constructor.pw-production .pw-catalog-heading { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:6px; }
+#constructor.pw-production .pw-catalog-heading:has(.pw-subtabs) { flex-wrap:wrap; }
+#constructor.pw-production .pw-catalog-heading .pw-subtabs { display:flex; flex:1 1 auto; gap:4px; margin:0; }
+#constructor.pw-production .pw-catalog-heading .cn-tab { min-height:44px; }
 #constructor.pw-production .pw-catalog-heading h2 { font-size:15px; font-weight:700; margin:0; }
 #constructor.pw-production .pw-catalog-heading button { min-height:44px; font-size:12px; padding:7px 9px; background:#0a202c; color:#e1f0f3; border:1px solid #24434f; border-radius:9px; }
 #constructor.pw-production .pw-fit-stats > summary { display:flex; align-items:center; min-height:44px; font-size:12px; cursor:pointer; }

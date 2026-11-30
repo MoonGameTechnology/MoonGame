@@ -41,3 +41,41 @@ body.mobile-ui #mobile-sheet.expanded:not(.order-mode):not(.choosing) #side .psc
     animation: none;
   }
 }
+
+/* Two-line arrival readout in the fleet details handle. */
+.mobile-grab small {
+  display: none;
+}
+.mobile-grab.has-arrival {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: 6px;
+  align-items: baseline;
+}
+.mobile-grab.has-arrival > b,
+.mobile-grab.has-arrival > span {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mobile-grab.has-arrival > b,
+.mobile-grab .mobile-arrives-in {
+  grid-row: 1;
+}
+.mobile-grab.has-arrival > span,
+.mobile-grab .mobile-arrives-at {
+  grid-row: 2;
+}
+.mobile-grab.has-arrival small {
+  display: block;
+  grid-column: 2;
+  white-space: nowrap;
+  text-align: right;
+  font: var(--fs-caption)/1 var(--sf-font);
+  font-variant-numeric: tabular-nums;
+  color: #8dafbd;
+}
+.mobile-grab.has-arrival .mobile-arrives-in {
+  color: #8ee8e1;
+}

@@ -21,8 +21,8 @@ import type { visibleOrdnance } from '../../packages/shared-core/src/state/visib
 import {
   COMBAT_UNIT_CAP, combatEfficiency,
   effectiveStats,
-  estimateTravelHours,
   fleetBaseSpeed,
+  journeyDestination,
   fortressSiteOf,
   missingHull,
   previewBattle,
@@ -129,7 +129,7 @@ import { isSectorZeroRun } from './sectorRun';
 import { catalogPortraitHtml } from './shipArt';
 import { splitOne, SQUADRON_KIND_KEY, squadronCallsignOf, squadronCards } from './squadronPanel';
 import { termBody } from './termTip';
-import { restRouteHours } from './travelEta';
+import { estimatedRouteArrival } from './travelEta';
 import { unitGlyphSvg } from './unitGlyphs';
 import { veteranTag } from './veteranChevrons';
 import { gatedOrder, wingOrder, wingOrdersHtml } from './wingOrders';
@@ -805,18 +805,12 @@ function fleetHeroName(f: Fleet): string | null {
 function fleetRouteHtml(f: Fleet, boosted: boolean): string {
   const s = game.world();
   if (f.movement) {
-    // total travel-time estimate to the final destination (next-hop ETA from the
-    // authoritative schedule + the remaining route at base speed). The ETA ticks
-    // every frame, so it's a placeholder here (stable signature → no rebuild) and
-    // patched in place by updatePanelLive() — keeps the panel's buttons put.
-    const dest = f.movement.destination ?? f.movement.to;
-    // Гибкое время в пути: остаток маршрута за текущим лейном пересчитывается с
-    // учётом форс-марша (×1.5 с СЛЕДУЮЩЕГО лейна — текущий уже расписан
-    // авторитетно в arrivesAt, его не трогаем). Выключил буст — оценка удлиняется.
-    const rawRestH =
-      dest !== f.movement.to ? estimateTravelHours(s, ctx(s.time), f.movement.to, dest, f) : 0;
-    const restH = restRouteHours(rawRestH, boosted, FORCED_MARCH_MULT);
-    return `<div class="row">${t('side.fleet.enroute', { dest: `<b>${esc(placeName(dest))}</b>` })} <b class="pn-eta" data-arrive="${f.movement.arrivesAt}" data-rest="${restH}">…</b>${boosted ? ' <span class="dim">⚡</span>' : ''}</div>`;
+    const mv = f.movement;
+    const dest = journeyDestination(mv);
+    const arrivesAt = mv.path?.length || dest !== mv.to
+      ? estimatedRouteArrival(s, f, mv, ctx(s.time, s), boosted)
+      : mv.arrivesAt;
+    return `<div class="row">${t('side.fleet.enroute', { dest: `<b>${esc(placeName(dest))}</b>` })} <b class="pn-eta" data-fleet="${esc(f.id)}" data-arrive="${arrivesAt}"${arrivesAt > mv.arrivesAt ? ' data-estimated' : ''}>…</b>${boosted ? ' <span class="dim">⚡</span>' : ''}</div>`;
   }
   if (f.edge) {
     // ROADS-4: стоит ровно на развилке — засада, и строка говорит, что она сторожит.

@@ -4367,6 +4367,7 @@ export const ko: Record<string, string> = {
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '뒤로',
   'hud.command-details': '함대 상세',
+  'hud.mobile.arrives-in': '{t} 후',
   'hud.mobile.cancel': '취소',
   'hud.mobile.choose': '오브젝트 선택',
   'hud.mobile.choose-hint': '이 지점에는 오브젝트가 여러 개 있어요',

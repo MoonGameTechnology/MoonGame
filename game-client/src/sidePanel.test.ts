@@ -631,14 +631,13 @@ describe('REFM-225 — лист, кэш и живые сроки', () => {
   it('живые сроки правятся на месте каждый кадр, а лист не пересобирается', async () => {
     const { sp, game, inter, env, page, home, show, node } = await boot();
     const { barPct } = await import('./buildProgress');
-    const { arrivalHours } = await import('./travelEta');
     const { fmtEta } = await import('./format');
     const now = env.world.time;
     inter.pickWorld(home.id);
     show(
       `<div class="conv-fill" data-at="${now + 4 * game.HOUR}" data-dur="${4 * game.HOUR}"></div>` +
         `<span class="conv-time" data-at="${now + 4 * game.HOUR}"></span>` +
-        `<span class="pn-eta" data-arrive="${now + 3 * game.HOUR}" data-rest="2"></span>` +
+        `<span class="pn-eta" data-arrive="${now + 5 * game.HOUR}"></span>` +
         `<span class="pn-timer" data-at="${now + 2 * game.HOUR}"></span>`,
     );
     const live = () => [
@@ -650,7 +649,7 @@ describe('REFM-225 — лист, кэш и живые сроки', () => {
     const at = (time: number) => [
       `${barPct(now + 4 * game.HOUR, 4 * game.HOUR, time).toFixed(0)}%`,
       `T${now + 4 * game.HOUR}`,
-      fmtEta(arrivalHours(now + 3 * game.HOUR, time, game.HOUR, 2)),
+      fmtEta(Math.max(0, now + 5 * game.HOUR - time) / game.HOUR),
       // `.pn-timer` — общий живой отсчёт (`liveTimers.ts`), формат по умолчанию — `fmtEta`
       fmtEta((now + 2 * game.HOUR - time) / game.HOUR),
     ];

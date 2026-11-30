@@ -3640,6 +3640,7 @@ export const pl: Record<string, string> = {
   'hub.wallet.auction': 'Warrantów: {n}. Otwórz aukcję',
   'hud.back.title': 'Wstecz',
   'hud.command-details': 'Szczegóły floty',
+  'hud.mobile.arrives-in': 'Za {t}',
   'hud.mobile.cancel': 'Anuluj',
   'hud.mobile.choose': 'Wybierz obiekt',
   'hud.mobile.choose-hint': 'W tym punkcie znajduje się kilka obiektów',

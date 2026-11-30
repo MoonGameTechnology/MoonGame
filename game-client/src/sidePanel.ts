@@ -141,7 +141,6 @@ import { splitDialogHtml, splitDialogLives, splitRows } from './splitDialog';
 import { splitOne } from './squadronPanel';
 import { speedupAct } from './speedupButtons';
 import { cursorTipPos } from './tipPlacement';
-import { arrivalHours } from './travelEta';
 import { explainGated, toggleWingMore } from './wingOrders';
 import { forkPanelHtml, planetPanelHtml, unknownPlanetHtml } from './worldCard';
 import { openSpyWindow } from './spyWindow';
@@ -458,9 +457,7 @@ function updatePanelLive(): void {
     el.textContent = timeLeft(Number(el.dataset.at));
   }
   for (const el of Array.from(root.querySelectorAll('.pn-eta')) as HTMLElement[]) {
-    // То же правило, что и в карточке флота: `travelEta.ts` (REFM-67), без второй копии.
-    const totalH = arrivalHours(Number(el.dataset.arrive), s.time, HOUR, Number(el.dataset.rest));
-    el.textContent = fmtEta(totalH);
+    el.textContent = fmtEta(Math.max(0, Number(el.dataset.arrive) - s.time) / HOUR);
   }
   patchLiveTimers(root, s.time); // `.pn-timer` и прочие живые узлы (`liveTimers.ts`)
 }

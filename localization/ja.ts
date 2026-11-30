@@ -4367,6 +4367,7 @@ export const ja: Record<string, string> = {
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '戻る',
   'hud.command-details': '艦隊の詳細',
+  'hud.mobile.arrives-in': '{t}後',
   'hud.mobile.cancel': 'キャンセル',
   'hud.mobile.choose': 'オブジェクトを選択',
   'hud.mobile.choose-hint': 'この地点には複数のオブジェクトがあります',
