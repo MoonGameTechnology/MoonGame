@@ -73,7 +73,7 @@ import { fleetAnchor, fleetPos, strikeBasePos, strikeWorldPos } from './fleetGeo
 import { destroyHeard, reorgHeard, reorgKey, tradeHeard, tradeSide } from './fleetNews';
 import { costText, countdownHMS, displayUnit, TECH_CUR } from './format';
 import { defectorEvents, type DefectorHost } from './defectorDialog';
-import type { LogEntry } from './eventLogView';
+import { matchJournal } from './matchJournal';
 import { captureHeard, gainRepaint, researchHeard } from './gainNews';
 import { data } from './gameData';
 import { heroDiedNews, heroRespawnedNews } from './heroNews';
@@ -81,9 +81,8 @@ import { unworld } from './mapCamera';
 import { addFlak, flashLanding, flashMines, flashProvince, noticeFlash } from './mapEffects';
 import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './mapFog';
 import { markUnread, pushMsg, pushOffer } from './messageLog';
-import { EVENT_LOG_MAX, isRepeat, LOG_LINES, pushBounded } from './noteLog';
+import { isRepeat } from './noteLog';
 import { playerOrder, tellBuild, tellHero, tellIntro, tellSteward } from './orderPipeline';
-import type { RecapEvent } from './recap';
 import { sectorRunActive } from './sectorRun';
 import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
@@ -153,9 +152,9 @@ export function initEventFeed(host: EventFeedHost): void {
 
 /** Журнал матча — записи ленты с игровым временем (предел — `noteLog.ts`); разметку по дням
  *  строит `eventLogView.ts`. */
-export const logLines: LogEntry[] = [];
+export const logLines = matchJournal.lines;
 /** Номер правки журнала: экран пересобирает его разметку, только когда номер сменился. */
-export let logVersion = 0;
+export const logVersion = () => matchJournal.version;
 
 // Match-local losses and kills from battles involving this seat.
 export let killStats = { destroyed: 0, lost: 0 };
@@ -201,7 +200,7 @@ const STRAY_QUIET_MS = 3000;
 const STRAY_MAX_MS = 30_000;
 
 // ONB-5: a structured, bounded mirror of the event log — feeds the return digest.
-export const eventLog: RecapEvent[] = [];
+export const eventLog = matchJournal.recap;
 let lastNoteMsg = '';
 let lastNoteAtMs = 0;
 /** Append a line to the session log (bounded). Patches the feed if it's on screen.
@@ -216,9 +215,7 @@ export function note(msg: string, at?: string, opts?: { quiet?: boolean }) {
   lastNoteMsg = msg;
   lastNoteAtMs = nowMs;
   const time = game.world().time;
-  pushBounded(logLines, at ? { time, msg, at } : { time, msg }, LOG_LINES);
-  logVersion++;
-  pushBounded(eventLog, { at: game.world().time, text: msg, anchor: at }, EVENT_LOG_MAX);
+  matchJournal.record(at ? { time, msg, at } : { time, msg });
   if (!opts?.quiet) toast(msg, at);
 }
 
@@ -1267,9 +1264,7 @@ export function resetEventFeed(): void {
   lastNoteMsg = '';
   lastNoteAtMs = -Infinity;
   clearEventNotices();
-  logVersion++;
-  logLines.length = 0; // fresh log — drop notes from the menu-background match
-  eventLog.length = 0; // ONB-5: the return digest belongs to THIS match only
+  matchJournal.reset();
 }
 
 function showMissileDefense(p: Record<string, unknown>, me: string): void {

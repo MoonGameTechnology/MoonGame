@@ -3781,8 +3781,8 @@ function frame(nowReal: number, nativeGap: number) {
   // Свежие сверху, по дням (`eventLogView.ts`).
   tickScoutNews({ world: s, me: ME, names: NAME, placeName }, nowReal);
   flushStrayLosses();
-  if (logVersion !== lastLogVersion) {
-    lastLogVersion = logVersion;
+  if (logVersion() !== lastLogVersion) {
+    lastLogVersion = logVersion();
     logEl.innerHTML = eventLogHtml(logLines);
   }
   // Пути НАРУЖУ из матча — `matchExits.ts` (REFM-193): кнопка перезапуска в баннере только
