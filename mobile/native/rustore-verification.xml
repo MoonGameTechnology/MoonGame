@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+  <configuration>
+    <verify-metadata>true</verify-metadata>
+    <verify-signatures>false</verify-signatures>
+    <trusted-artifacts>
+      <!-- The new RuStore Maven source is limited to this group. Existing repositories retain their own policy. -->
+      <trust group="^(?!ru\.rustore\.sdk$).*$" regex="true"/>
+    </trusted-artifacts>
+  </configuration>
+  <components>
+    <component group="ru.rustore.sdk" name="core" version="10.5.0">
+      <artifact name="core-10.5.0.aar"><sha256 value="fbaf6d719ad37c0ba5fb1112beb1195ae88c6d11ff90612614fa170933e9c1a5"/></artifact>
+      <artifact name="core-10.5.0.pom"><sha256 value="e71760c66cab8f83d397144d080048bdd55dab1940ef20ba6b4bb81223334083"/></artifact>
+    </component>
+    <component group="ru.rustore.sdk" name="push-common" version="7.6.1">
+      <artifact name="push-common-7.6.1.aar"><sha256 value="fa4e62c6f4fef475bd56a7fdedf5f82f044343b339da59244694d521b78cdf16"/></artifact>
+      <artifact name="push-common-7.6.1.pom"><sha256 value="79dbe8c23dd2ccf3fcf53c9b40847590e7a5f30b960bdee91eee08e071618bcb"/></artifact>
+    </component>
+    <component group="ru.rustore.sdk" name="push-core" version="7.6.1">
+      <artifact name="push-core-7.6.1.aar"><sha256 value="b2b44b26a25b4a47fbf4a6730a69e0b5651ffe60bd185ce5c6d87c63328d7870"/></artifact>
+      <artifact name="push-core-7.6.1.pom"><sha256 value="24f374e9510d2bb4cc6fb52690c53a0bd9f978c6c9a927aeed2918d1bdc34e98"/></artifact>
+    </component>
+    <component group="ru.rustore.sdk" name="pushclient" version="7.6.1">
+      <artifact name="pushclient-7.6.1.aar"><sha256 value="472ef1951f4c8a98f9411209e3e2169ca78cbdd84948983d387af6958cd00319"/></artifact>
+      <artifact name="pushclient-7.6.1.pom"><sha256 value="63a4e8808de2d67f45ba18825c6b03594df84b9ed48b59166e2cd4ef1755cff4"/></artifact>
+    </component>
+    <component group="ru.rustore.sdk" name="reactive" version="10.5.0">
+      <artifact name="reactive-10.5.0.aar"><sha256 value="5b26ce74bac607141f89415edd8c6fcc46201563cba92a3bc0814cf6f4fe4263"/></artifact>
+      <artifact name="reactive-10.5.0.pom"><sha256 value="1c88eecaf8b42bc4d83d078b2185394d82fa3edddb9c171724817ada9a7fea0f"/></artifact>
+    </component>
+  </components>
+</verification-metadata>

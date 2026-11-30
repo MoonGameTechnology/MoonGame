@@ -1,5 +1,5 @@
 // The store edition uses its own console project. The site player APK can discover its public project ID at launch.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,10 +19,14 @@ if (project || appId === 'com.voiddominion.player') {
     if (!source.includes(needle)) throw Error('E_PUSH_PATCH: ' + file);
     writeFileSync(file, source.replace(needle, replacement));
   }
+  const metadata = join(root, 'android/gradle/verification-metadata.xml');
+  const approved = readFileSync(join(root, 'native/rustore-verification.xml'));
+  if (existsSync(metadata) && !readFileSync(metadata).equals(approved)) throw Error('E_PUSH_VERIFICATION_METADATA');
+  writeFileSync(metadata, approved);
   const repo = 'https://nexus-external.rustore.ru/repository/maven-rustore-exposed/';
   const marker = 'allprojects {\n    repositories {';
   insert(join(root, 'android/build.gradle'), marker,
-    marker + `\n        maven { url = uri('${repo}'); content { includeGroup 'ru.rustore.sdk' } }`, repo);
+    marker + `\n        maven { url = uri('${repo}'); content { includeGroup 'ru.rustore.sdk' }; metadataSources { mavenPom(); ignoreGradleMetadataRedirection() } }`, repo);
   const gradle = join(root, 'android/app/build.gradle');
   const sdk = "implementation 'ru.rustore.sdk:pushclient:7.6.1'";
   insert(gradle, 'dependencies {', 'dependencies {\n    ' + sdk, sdk);

@@ -122,6 +122,7 @@ export function initAndroidPush(host: PushHost, bridge: Bridge): PushControl {
       location.replace(target.href);
     }
   }
+  window.addEventListener('online', () => { enqueue(refresh).catch(() => undefined); });
   window.addEventListener('averion-push-open', () => { void opened().catch(() => undefined); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') enqueue(refresh).catch(() => undefined);
