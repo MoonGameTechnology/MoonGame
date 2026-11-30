@@ -3997,6 +3997,9 @@ export const zh: Record<string, string> = {
   'hero.tree.unlocked': '已学习',
 
   // --- friends — Вкладка «Друзья» в хабе: список, заявки, присутствие.
+  'friends.profile.add': '添加好友',
+  'friends.profile.accept': '接受申请',
+  'friends.profile.connected': '已是好友',
   'friends.act.accept': '接受',
   'friends.act.add': '添加',
   'friends.act.cancel': '撤回申请',
@@ -4121,7 +4124,6 @@ export const zh: Record<string, string> = {
   'hub.mine.more': '另有 {n} 个 —— 见对局列表',
   'hub.mine.section': '我的对局',
   'hub.mine.start': '开始对局',
-  'hub.modes': '模式',
   'hub.msgs.aria': '消息',
   'hub.nav.arsenal': '军械库',
   'hub.nav.corp': '军团',
@@ -4133,8 +4135,6 @@ export const zh: Record<string, string> = {
   'hub.onboard.skip': '跳过',
   'hub.onboard.start': '开始新手引导',
   'hub.onboard.sub': '第一支舰队、一颗星球和一场战斗 —— 几分钟即可体验',
-  'hub.play': '联机对战',
-  'hub.play.desc': '真实对手，对局以真实天数推进',
   'hub.sandbox.title': '沙盒',
   'solo.save.continue': '继续',
   'solo.save.continue.sub': '单人游戏 · {map} · 第 {day} 天',

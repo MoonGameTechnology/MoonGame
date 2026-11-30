@@ -4096,6 +4096,9 @@ export const en: Record<string, string> = {
   'hero.tree.unlocked': 'researched',
 
   // --- friends — the hub's Friends tab: roster, requests, presence.
+  'friends.profile.add': 'Add friend',
+  'friends.profile.accept': 'Accept request',
+  'friends.profile.connected': 'Friends',
   'friends.act.accept': 'Accept',
   'friends.act.add': 'Add',
   'friends.act.cancel': 'withdraw the request',
@@ -4220,7 +4223,6 @@ export const en: Record<string, string> = {
   'hub.mine.more': '{n} more — in the games list',
   'hub.mine.section': 'My matches',
   'hub.mine.start': 'Start a match',
-  'hub.modes': 'Modes',
   'hub.msgs.aria': 'Messages',
   'hub.nav.arsenal': 'Arsenal',
   'hub.nav.corp': 'Corporation',
@@ -4232,8 +4234,6 @@ export const en: Record<string, string> = {
   'hub.onboard.skip': 'Skip',
   'hub.onboard.start': 'Start tutorial',
   'hub.onboard.sub': 'Your first fleet, planet and battle in a couple of minutes',
-  'hub.play': 'Online',
-  'hub.play.desc': 'Real rivals, a match runs for days',
   'hub.sandbox.title': 'Sandbox',
   'solo.save.continue': 'Continue',
   'solo.save.continue.sub': 'Solo game · {map} · day {day}',

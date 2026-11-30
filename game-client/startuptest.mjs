@@ -124,7 +124,7 @@ try {
     if (!(await page.locator('#cwnick').isVisible())) await page.locator('#clogin').tap();
     await page.locator('#cwnick').fill('Startup probe');
     await page.locator('#cwgo').tap();
-    await page.locator('#hub-play').waitFor({ state: 'visible' });
+    await page.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
     await sample('hub', false);
     // A remembered commander follows a different boot path after an APK update.
     await page.reload();
@@ -134,7 +134,7 @@ try {
     if (!(await page.locator('#cwnick').isVisible())) await page.locator('#clogin').tap();
     assert.equal(await page.locator('#cwnick').inputValue(), 'Startup probe');
     await page.locator('#cwgo').tap();
-    await page.locator('#hub-play').waitFor({ state: 'visible' });
+    await page.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
     // Одиночная схватка — только в тестовых сборках (заказ 2026-11-25): партию с её настройкой
     // проверяет профиль /alpha, боевой /player доходит до хаба.
     if (profile === '/alpha') {
@@ -175,7 +175,7 @@ try {
     // Выход путём игрока: на телефоне — «Выход в меню» в листе «Ещё» нижней панели.
     await page.locator('#phone-nav [data-phone-tab="more"]').tap();
     await page.locator('#phone-more [data-phone-more="exit"]').tap();
-    await page.locator('#hub-play').waitFor({ state: 'visible' });
+    await page.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
     await sample('returned to hub', false);
     }
     verify(`${profile} errors`, () => assert.deepEqual(errors, []));

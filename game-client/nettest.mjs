@@ -218,7 +218,7 @@ async function exitToHub() {
 /** Из хаба в свою партию: «Активные» ведут занятое место прямо в игру, в том же документе. */
 async function rejoinFromHub() {
   const n = live().length;
-  await page.click('#hub-play');
+  await page.click('.hub-nav [data-hub="games"]');
   await page.click('.mtab[data-tab="active"]');
   await page.locator('#mlist .mrow .mbtn').first().click();
   await until('вход из «Активных»', () => live().length === n + 1 && welcomeOf(live()[n]), 20_000);
@@ -242,7 +242,7 @@ try {
     );
     await page.click('#cwgo');
     await page.locator('#hub').waitFor({ state: 'visible' });
-    await page.click('#hub-play');
+    await page.click('.hub-nav [data-hub="games"]');
     await page.locator('#mlist .mrow .mbtn').first().waitFor({ state: 'visible' });
     // Список карт фильтра закрыт, пока его не раскрыли, и не лежит поверх фильтра числа
     // игроков; кнопка обновлений — только в APK (PT-02).

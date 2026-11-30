@@ -5,7 +5,7 @@ import { PROFILE_MEDALS, defaultAppearance, medalGrade } from '@void/protocol';
 import { registerProfileApi, type ProfileApiDeps } from './profileApi';
 import { botStartingCareer } from './botStartingCareer';
 import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from './profileStore';
-import { MemoryCommanderStore, MemoryUserStore, MemoryCorpStore, migrate } from './store';
+import { MemoryCommanderStore, MemoryUserStore, MemoryCorpStore, MemoryFriendStore, migrate } from './store';
 import { creditProfileMatch } from './profileCredit';
 import { createInitialState } from '@void/shared-core';
 
@@ -58,6 +58,7 @@ describe.skipIf(!process.env.DATABASE_URL)('durable profile store', () => {
 async function fixture(
   option?: ProfileApiDeps['bots'] | ProfileApiDeps['premium'],
   corporations?: ProfileApiDeps['corporations'],
+  friends?: ProfileApiDeps['friends'],
 ) {
   const premium = typeof option === 'function' ? option : undefined;
   const bots = typeof option === 'object' ? option : undefined;
@@ -70,6 +71,7 @@ async function fixture(
   if (!alice.ok || !bob.ok) throw new Error('fixture');
   registerProfileApi(app, {
     profiles,
+    friends,
     corporations,
     users,
     commanders,
@@ -87,6 +89,25 @@ async function fixture(
   });
   return { app, profiles, commanders, alice: alice.userId, bob: bob.userId };
 }
+
+it('reports only the relation between the viewer and the player on the card', async () => {
+  const friends = new MemoryFriendStore();
+  const { app, alice, bob } = await fixture(undefined, undefined, friends);
+  const relation = async (viewer: string, login: string) =>
+    (await app.inject({ url: `/profiles?login=${login}`, headers: { authorization: viewer } })).json().friendship;
+  try {
+    expect(await relation('Alice', 'Alice')).toBeUndefined();
+    expect(await relation('Alice', 'Bob')).toEqual({ kind: 'none' });
+    await friends.request({ accountId: alice, login: 'Alice' }, { accountId: bob, login: 'Bob' }, 1);
+    expect(await relation('Alice', 'Bob')).toEqual({ kind: 'outgoing' });
+    expect(await relation('Bob', 'Alice')).toEqual({ kind: 'incoming', accountId: alice });
+    await friends.accept(bob, alice, 2);
+    expect(await relation('Alice', 'Bob')).toEqual({ kind: 'friend' });
+    expect(await relation('Bob', 'Alice')).toEqual({ kind: 'friend' });
+  } finally {
+    await app.close();
+  }
+});
 
 describe('persistent bot public profiles', () => {
   const bot = { id: 'bot-001', login: 'babkavtspkax', portrait: 19, seed: 71, xp: 245 };

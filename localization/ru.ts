@@ -4105,6 +4105,9 @@ export const ru: Record<string, string> = {
   'hero.tree.unlocked': 'изучено',
 
   // --- friends — Вкладка «Друзья» в хабе: список, заявки, присутствие.
+  'friends.profile.add': 'Добавить в друзья',
+  'friends.profile.accept': 'Принять заявку',
+  'friends.profile.connected': 'Уже в друзьях',
   'friends.act.accept': 'Принять',
   'friends.act.add': 'Добавить',
   'friends.act.cancel': 'отозвать заявку',
@@ -4229,7 +4232,6 @@ export const ru: Record<string, string> = {
   'hub.mine.more': 'Ещё {n} — в списке игр',
   'hub.mine.section': 'Мои партии',
   'hub.mine.start': 'Начать партию',
-  'hub.modes': 'Режимы',
   'hub.msgs.aria': 'Сообщения',
   'hub.nav.arsenal': 'Арсенал',
   'hub.nav.corp': 'Корпорация',
@@ -4241,8 +4243,6 @@ export const ru: Record<string, string> = {
   'hub.onboard.skip': 'Пропустить',
   'hub.onboard.start': 'Начать обучение',
   'hub.onboard.sub': 'Первый флот, планета и бой — пара минут',
-  'hub.play': 'Игра по сети',
-  'hub.play.desc': 'Живые соперники, партия идёт сутками',
   'hub.sandbox.title': 'Песочница',
   'solo.save.continue': 'Продолжить',
   'solo.save.continue.sub': 'Одиночная игра · {map} · день {day}',

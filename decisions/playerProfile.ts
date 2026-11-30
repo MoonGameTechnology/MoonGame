@@ -5,6 +5,7 @@ import {
   parseAppearance,
   medalGrade,
   type PlayerProfile,
+  type ProfileFriendship,
   type ProfileAppearance,
   type ProfileMedalId,
   type ProfileProgress,
@@ -46,6 +47,14 @@ function parseBotMatch(raw: unknown): BotProfileMatch | null {
     xp: row.xp,
     place: row.place,
   };
+}
+
+function parseFriendship(raw: unknown): ProfileFriendship | undefined {
+  if (!raw || typeof raw !== 'object' || !('kind' in raw)) return undefined;
+  if (raw.kind === 'incoming' && 'accountId' in raw && typeof raw.accountId === 'string' && raw.accountId)
+    return { kind: 'incoming', accountId: raw.accountId };
+  if (raw.kind === 'none' || raw.kind === 'outgoing' || raw.kind === 'friend') return { kind: raw.kind };
+  return undefined;
 }
 
 /** Strict read boundary for cached/network data; no arbitrary URL, CSS or grade. */
@@ -125,8 +134,10 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
       recentMatches.push(match);
     }
   }
+  const friendship = v.kind === 'bot' ? undefined : parseFriendship(v.friendship);
   return {
     ...appearance,
+    ...(friendship ? { friendship } : {}),
     ...(career !== undefined ? { career } : {}),
     ...(statistics !== undefined ? { statistics } : {}),
     ...(corporation !== undefined ? { corporation } : {}),

@@ -705,6 +705,7 @@ const server = createMultiplayerServer({
           registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
           registerCommerceOffersRoute(scope);
             registerProfileApi(scope, {
+              friends: stores.friendStore,
               corporations: stores.corpStore,
               profiles: stores.profileStore,
               registrationRewards: stores.registrationRewards,

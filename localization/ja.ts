@@ -3997,6 +3997,9 @@ export const ja: Record<string, string> = {
   'hero.tree.unlocked': '解放済み',
 
   // --- friends — Вкладка «Друзья» в хабе: список, заявки, присутствие.
+  'friends.profile.add': 'フレンド申請',
+  'friends.profile.accept': '申請を承認',
+  'friends.profile.connected': 'フレンド',
   'friends.act.accept': '承認',
   'friends.act.add': '追加',
   'friends.act.cancel': '申請を取り消す',
@@ -4121,7 +4124,6 @@ export const ja: Record<string, string> = {
   'hub.mine.more': '他{n}件 — ゲーム一覧',
   'hub.mine.section': 'マイマッチ',
   'hub.mine.start': 'マッチを開始',
-  'hub.modes': 'モード',
   'hub.msgs.aria': 'メッセージ',
   'hub.nav.arsenal': 'アーセナル',
   'hub.nav.corp': 'コーポレーション',
@@ -4133,8 +4135,6 @@ export const ja: Record<string, string> = {
   'hub.onboard.skip': 'スキップ',
   'hub.onboard.start': 'チュートリアルを開始',
   'hub.onboard.sub': '初フリート、惑星、戦闘 — 数分で体験',
-  'hub.play': 'オンライン戦',
-  'hub.play.desc': '生身の対戦相手、マッチは数日間の進行',
   'hub.sandbox.title': 'サンドボックス',
   'solo.save.continue': '続行',
   'solo.save.continue.sub': 'シングルプレイ · {map} · 第{day}日',

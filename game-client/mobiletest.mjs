@@ -447,7 +447,7 @@ try {
     if (route === '/player') {
       await waitForApp(p);
       await p.locator('#cnew').tap();
-      await p.locator('#hub-play').waitFor({ state: 'visible' });
+      await p.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
       assert.equal(await p.locator('#hub-solo').count(), 0, 'в боевой сборке нет одиночной схватки');
       continue;
     }
