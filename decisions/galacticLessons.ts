@@ -1,3 +1,4 @@
+import { landingFrigate, yardDefended, squadronSupported } from './academyOperations';
 import {
   GALACTIC_LESSONS,
   TRAINING_BLOCKS,
@@ -30,6 +31,16 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
   const site = s.planets[GUIDE_ASSAULT];
   const ship = s.fleets[LESSON_FLEET];
   switch (id) {
+    case 'first-landing':
+      return (
+        site?.owner === me &&
+        landingFrigate(s, me)?.location === GUIDE_ASSAULT &&
+        s.players[me]?.technologies?.completed.includes('frigate_design') === true
+      );
+    case 'hold-yard':
+      return yardDefended(s, data);
+    case 'flagship-support':
+      return squadronSupported(s, me);
     case 'navigation':
       return s.planets[GUIDE_TARGET]?.owner === me;
     case 'mining':

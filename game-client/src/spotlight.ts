@@ -46,6 +46,8 @@ export interface SpotlightStep {
   id: string;
   /** Training simulation pauses while the player reads or finds this control. */
   holdClock?: boolean;
+  /** Keep travel and incoming attacks visible at the act’s normal simulation speed. */
+  watch?: boolean;
   /** Show the target ring first; the player can request the full instruction. */
   subtle?: boolean;
   instruction?: () => string;

@@ -5,7 +5,16 @@ import {
   lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
-import { GUIDE_ASSAULT, GUIDE_TARGET, guideBuildingOrdered } from '../../decisions/firstMatchGuide';
+import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
+import { landingFrigate, raidRepelled } from '../../decisions/academyOperations';
+import {
+  GUIDE_ASSAULT,
+  GUIDE_TARGET,
+  guideBuildingOrdered,
+  guideHero,
+  guideHeroFleet,
+  guideUnitsOrdered,
+} from '../../decisions/firstMatchGuide';
 import { type GameData, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { readLocal, writeLocal } from './localStore';
@@ -43,11 +52,26 @@ export function chooseLesson(
     <h2 id="gw-lessons-title">${esc(t('gw.lessons'))}</h2></div>
     <button class="btn-x gw-exit" aria-label="${esc(t('gw.close'))}">×</button></header>
     <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice'))}</span>
-    <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.length, total: GALACTIC_LESSONS.length }))}</span></div>
-    <div class="gw-grid"></div>
+    <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.filter(isAcademyAct).length, total: ACADEMY_ACTS.length }))}</span></div>
+    ${isAcademyAct(finished) ? '<p class="gw-result">' + esc(t('gw.result.' + finished)) + '</p>' : ''}
+    <div class="gw-acts"></div>
+    <details class="gw-practice" ${finished && !isAcademyAct(finished) ? 'open' : ''}><summary>${esc(t('gw.practice'))}</summary><div class="gw-grid"></div></details>
     <footer><button data-lesson="full">${esc(t('gw.full'))} →</button>
     <label>${esc(t('gw.volume'))}<input type="range" min="0" max="100"></label></footer>`;
   const grid = dialog.querySelector('.gw-grid')!;
+  const addTile = (pair: Element, id: GalacticLesson, art?: string) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'gw-tile';
+    tile.dataset.lesson = id;
+    const earned = done.includes(id);
+    tile.innerHTML = `${art ? `<img alt="" src="${art}">` : ''}<span class="gw-text"><strong>${esc(t(lessonTitle(id)))}</strong>
+        <span>${esc(t('gw.brief.' + id))}</span></span>
+        <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
+    pair.append(tile);
+  };
+  const actArt = [landingArt, repairArt, researchArt];
+  ACADEMY_ACTS.forEach((id, i) => addTile(dialog.querySelector('.gw-acts')!, id, actArt[i]));
   const selectedBlock = TRAINING_BLOCKS.find((group) =>
     finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
   );
@@ -57,17 +81,7 @@ export function chooseLesson(
     section.innerHTML = `<summary><img alt="" src="${blockArt[i]}"><strong>${esc(t(blockKeys[i]!))}</strong>
       <span>${block.filter((id) => done.includes(id)).length} / ${block.length}</span></summary><div class="gw-pair"></div>`;
     const pair = section.querySelector('.gw-pair')!;
-    for (const id of block) {
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'gw-tile';
-      tile.dataset.lesson = id;
-      const earned = done.includes(id);
-      tile.innerHTML = `<span class="gw-text"><strong>${esc(t(lessonTitle(id)))}</strong>
-        <span>${esc(t('gw.brief.' + id))}</span></span>
-        <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
-      pair.append(tile);
-    }
+    for (const id of block) addTile(pair, id);
     grid.append(section);
   }
   const volume = dialog.querySelector('input')!;
@@ -102,15 +116,21 @@ export function lessonSteps(
   original: SpotlightStep[],
   h: LessonHost,
 ): SpotlightStep[] {
-  const ship = () => h.world().fleets[LESSON_FLEET];
+  const ship = () =>
+    id === 'first-landing'
+      ? landingFrigate(h.world(), h.me)
+      : id === 'flagship-support'
+        ? guideHeroFleet(h.world(), h.me)
+        : h.world().fleets[LESSON_FLEET];
   const won = () => lessonWon(id, h.world(), h.me, h.data);
   const target = GUIDE_ASSAULT;
   const step = (name: string, when: () => boolean, mark?: string): SpotlightStep => ({
-    id: id + '.' + name.slice(3),
+    id: id + '.' + name.replace(/^(?:gw\.|onb\.guide\.)/, ''),
     copy: name,
     target: null,
     advance: { on: 'state', when },
     collapsible: true,
+    subtle: isAcademyAct(id),
     ...(mark ? { anchor: () => h.anchor(mark), reveal: () => h.show(mark) } : {}),
   });
   const part = (ids: string[]) =>
@@ -124,8 +144,17 @@ export function lessonSteps(
       }));
   const location = () => ship()?.location ?? h.home;
   const selectFleet = (): SpotlightStep => ({
-    ...step('gw.select-fleet', () => selFleet === LESSON_FLEET),
-    selector: () => `[data-act="selfleet"][data-arg="${LESSON_FLEET}"]`,
+    ...step('gw.select-fleet', () => !!ship() && selFleet === ship()?.id),
+    subtle: true,
+    selector: () => {
+      const fleet = ship();
+      return fleet
+        ? visibleSelector(
+            `[data-act="selfleet"][data-arg="${CSS.escape(fleet.id)}"]`,
+            '#mobile-sheet:not(.expanded) [data-mobile="details"]',
+          )
+        : null;
+    },
     reveal: () => h.showFleet(location()),
     focus: () => h.showFleet(location()),
   });
@@ -155,11 +184,158 @@ export function lessonSteps(
         id: id + '.move',
         selector: () => command('move'),
       },
-      { ...step(name, () => drafted() || flying(), destination), id: id + '.destination' },
+      {
+        ...step(name, () => drafted() || flying(), destination),
+        id: id + '.destination',
+        anchor: () => (aiming ? h.anchor(destination) : null),
+        selector: () => (aiming ? null : command('move')),
+      },
       { ...step(name, flying), id: id + '.confirm', selector: () => command('mobile-send') },
-      { ...step(name, arrived), id: id + '.arrival' },
+      { ...step(name, arrived), id: id + '.arrival', watch: isAcademyAct(id) },
     ];
   };
+  const transfer = (load: boolean): SpotlightStep => {
+    const name = load ? 'gw.load' : 'gw.unload';
+    return {
+      ...step(
+        name,
+        load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
+      ),
+      selector: () => {
+        if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
+        if (!troopsPlan) return command('troops');
+        return visibleSelector(
+          '[data-cmd="tok"]:not(:disabled)',
+          `[data-cmd="tmax"][data-unit="militia"][data-dir="${load ? 1 : -1}"]:not(:disabled)`,
+          `[data-cmd="tdirection"][data-direction="${load ? 'load' : 'unload'}"]`,
+        );
+      },
+    };
+  };
+  const construct = (copy: string, at: string, building: string): SpotlightStep => ({
+    ...step(copy, () => guideBuildingOrdered(h.world(), at, h.me, building)),
+    subtle: true,
+    focus: () => h.show(at),
+    reveal: () => h.show(at),
+    anchor: () => (h.selected() !== at ? h.anchor(at) : null),
+    selector: () =>
+      h.selected() !== at
+        ? null
+        : visibleSelector(
+            `#constructor.show [data-bw-go="${building}"]`,
+            '#constructor.show [data-bwtab="*"]',
+            '#constructor.show [data-pw-lane="buildings"]',
+            '#constructor.show .pw-lane-back',
+            '[data-lift="openbuild"]',
+            '[data-act="openbuild"]',
+            '#mobile-sheet [data-mobile="details"]',
+          ),
+  });
+  const briefing: SpotlightStep = {
+    id: id + '.brief',
+    copy: 'gw.brief.' + id,
+    target: null,
+    advance: { on: 'tap' },
+    holdClock: true,
+  };
+  const survey: SpotlightStep = {
+    ...step('gw.survey.' + id, () => h.selected() === target, target),
+    subtle: false,
+    focus: () => h.show(target),
+  };
+  if (id === 'first-landing') {
+    const fitting = '#constructor.show.pw-fitting-open';
+    const ordered = () =>
+      !!ship() || guideUnitsOrdered(h.world(), h.home, h.me, 'frigate', 'cargo_bay') > 0;
+    return [
+      briefing,
+      survey,
+      ...part(['tech-menu', 'tech', 'research-tab', 'research-node', 'research']),
+      step(
+        'gw.wait.science',
+        () => !!h.world().players[h.me]?.technologies?.completed.includes('frigate_design'),
+      ),
+      ...part(['research-close']),
+      step('gw.home', () => h.selected() === h.home, h.home),
+      ...part(['details', 'yard', 'yard-ships']),
+      {
+        ...step(
+          'gw.fit-cargo',
+          () => !!visibleSelector(fitting + ' [data-cnrm="cargo_bay"]') || ordered(),
+        ),
+        selector: () =>
+          visibleSelector(
+            fitting + ' [data-cnmod="cargo_bay"]',
+            fitting + ' .cn-bay[data-cnsel="1"]',
+            fitting + ' [data-cnsel="1"]',
+            '#constructor.show [data-cnhull="frigate"]',
+          ),
+      },
+      {
+        ...step('onb.guide.ship-order', ordered),
+        id: id + '.order',
+        subtle: true,
+        target: fitting + ' [data-cnbuild]',
+      },
+      ...part(['catalog-close']),
+      step('onb.guide.ship-wait', () => !!ship()),
+      selectFleet(),
+      transfer(true),
+      ...flyTo('gw.fly', target),
+      {
+        ...step('gw.land', () => !!ship()?.assaultLanding || !!ship()?.battleId || won()),
+        selector: () => command('attack'),
+      },
+      { ...step('gw.land', won), id: id + '.capture', watch: true },
+    ];
+  }
+  if (id === 'hold-yard')
+    return [
+      briefing,
+      survey,
+      selectFleet(),
+      ...flyTo('gw.escort-yard', h.home),
+      { ...step('gw.raid', () => raidRepelled(h.world())), watch: true },
+      construct('gw.battery', h.home, 'zonal_aa'),
+      ...part(['catalog-close']),
+      step(
+        'gw.battery',
+        () => !!h.world().planets[h.home]?.buildings.some((b) => b.type === 'zonal_aa'),
+      ),
+      { ...step('gw.salvo', won), watch: true },
+    ];
+  if (id === 'flagship-support')
+    return [
+      briefing,
+      survey,
+      step('gw.home', () => h.selected() === h.home, h.home),
+      ...part([
+        'hero.production-more',
+        'hero.yard',
+        'hero.mobilization',
+        'hero.heroes',
+        'hero.pick',
+        'hero.ship',
+        'hero.equipment',
+      ]),
+      {
+        ...step('gw.engine', () => !!guideHero(h.world(), h.me)?.modules?.includes('ion_engine')),
+        selector: () =>
+          visibleSelector(
+            '[data-hinstall][data-mod="ion_engine"]',
+            '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]',
+          ),
+      },
+      ...part(['hero.equipment-close', 'hero.deploy', 'hero.close', 'hero.world']),
+      step('onb.guide.hero.world', () => !!ship()),
+      selectFleet(),
+      ...flyTo('gw.join', target),
+      { ...selectFleet(), id: id + '.escort-selected' },
+      {
+        ...step('gw.rally', won),
+        selector: () => visibleSelector('[data-cmd="castdo"][data-ab="rally"]') ?? command('cast'),
+      },
+    ];
   if (id === 'navigation')
     return [
       ...part(['fleet', 'move', 'course', 'course-confirm']).map((s) =>
@@ -167,35 +343,8 @@ export function lessonSteps(
       ),
       step('gw.arrive', won),
     ];
-  if (id === 'mining') {
-    const station = step('gw.station', () =>
-      guideBuildingOrdered(h.world(), GUIDE_TARGET, h.me, 'metal_station'),
-    );
-    station.anchor = () => (h.selected() !== GUIDE_TARGET ? h.anchor(GUIDE_TARGET) : null);
-    station.subtle = true;
-    station.selector = () => {
-      if (h.selected() !== GUIDE_TARGET) return null;
-      const options = [
-        '#constructor.show [data-bw-go="metal_station"]',
-        '#constructor.show [data-bwtab="*"]',
-        '#constructor.show [data-pw-lane="buildings"]',
-        '#constructor.show .pw-lane-back',
-        '[data-lift="openbuild"]',
-        '[data-act="openbuild"]',
-        '#mobile-sheet [data-mobile="details"]',
-      ];
-      return (
-        options.find((selector) =>
-          Array.from(document.querySelectorAll(selector)).some(
-            (el) => el.getBoundingClientRect().width > 0,
-          ),
-        ) ?? null
-      );
-    };
-    station.reveal = () => h.show(GUIDE_TARGET);
-    station.focus = station.reveal;
-    return [station, step('gw.station-wait', won)];
-  }
+  if (id === 'mining')
+    return [construct('gw.station', GUIDE_TARGET, 'metal_station'), step('gw.station-wait', won)];
   if (id === 'science')
     return [
       ...part(['tech-menu', 'tech', 'research-tab', 'research-node', 'research']),
@@ -253,23 +402,5 @@ export function lessonSteps(
       },
       { ...step('gw.land', won), id: 'assault.capture' },
     ];
-  const transfer = (load: boolean): SpotlightStep => {
-    const name = load ? 'gw.load' : 'gw.unload';
-    return {
-      ...step(
-        name,
-        load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
-      ),
-      selector: () => {
-        if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
-        if (!troopsPlan) return command('troops');
-        return visibleSelector(
-          '[data-cmd="tok"]:not(:disabled)',
-          `[data-cmd="tmax"][data-unit="militia"][data-dir="${load ? 1 : -1}"]:not(:disabled)`,
-          `[data-cmd="tdirection"][data-direction="${load ? 'load' : 'unload'}"]`,
-        );
-      },
-    };
-  };
   return [selectFleet(), transfer(true), ...flyTo('gw.fly', target), transfer(false)];
 }

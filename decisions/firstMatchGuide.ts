@@ -206,6 +206,7 @@ function pendingAt(s: GameState, home: string, me: string) {
           building?: string;
           unit?: string;
           count?: number;
+          modules?: string[];
         },
     )
     .filter((q) => q.planetId === home && q.playerId === me);
@@ -225,8 +226,8 @@ export function guideBuildingOrdered(
 }
 
 /** Units of a kind on order at home, not yet out of the yard. */
-export function guideUnitsOrdered(s: GameState, home: string, me: string, unit: string): number {
-  return pendingAt(s, home, me).reduce((n, q) => n + (q.unit === unit ? (q.count ?? 1) : 0), 0);
+export function guideUnitsOrdered(s: GameState, home: string, me: string, unit: string, module?: string): number {
+  return pendingAt(s, home, me).reduce((n, q) => n + (q.unit === unit && (!module || q.modules?.includes(module)) ? (q.count ?? 1) : 0), 0);
 }
 
 /** Militia standing in the home garrison (troops already aboard do not count twice). */

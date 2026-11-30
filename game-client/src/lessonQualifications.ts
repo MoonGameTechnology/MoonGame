@@ -3,6 +3,7 @@ import {
   readQualifications,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
+import { academyComplete } from '../../packages/protocol/src/training';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import { readLocal, writeLocal } from './localStore';
@@ -13,7 +14,7 @@ export function recordLesson(nick: string, lesson: GalacticLesson): boolean {
   const done = qualifications(nick);
   if (!done.includes(lesson)) done.push(lesson);
   writeLocal(key(nick), JSON.stringify(done));
-  return done.length === GALACTIC_LESSONS.length;
+  return academyComplete(id => done.includes(id));
 }
 
 /** Restore other-device clears, then submit only missing local qualifications (including legacy saves). */

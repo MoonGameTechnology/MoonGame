@@ -65,6 +65,9 @@ import {
   parseOnboardState,
 } from './onboarding';
 import { lessonWon, type GalacticLesson } from '../../decisions/galacticLessons';
+import { academyThreat } from '../../decisions/academyOperations';
+import { isAcademyAct } from '../../packages/protocol/src/training';
+import { playerOrder } from './orderPipeline';
 import { chooseLesson, lessonSteps } from './galacticLessons';
 import { qualifications, recordLesson } from './lessonQualifications';
 import { HUD_ORIENTATION_TOUR } from './onboardingTour';
@@ -159,7 +162,7 @@ export function launchTour(
     {
       keepClear: keepMarkClear,
       // Урок первого матча ждёт таймеры на ×3600, а не на ×300 (`decisions/lessonPace.ts`).
-      ...(guide === 'main' ? { pace: (step: SpotlightStep | null) => paceLessonWait(lessonWaits(step)) } : {}),
+      ...(guide === 'main' ? { pace: (step: SpotlightStep | null, fastForward = false) => paceLessonWait(fastForward || lessonWaits(step)) } : {}),
     },
     from,
     guide,
@@ -280,7 +283,8 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
       pickWorld(location);
       invalidatePanel();
       renderPanel();
-      if (game.mobile() && !game.panelExpanded())
+      if (game.mobile()) game.refreshSheet();
+      if (game.mobile() && !game.sheetExpanded('planet:' + location))
         document
           .querySelector<HTMLButtonElement>('#mobile-sheet [data-mobile="details"]')
           ?.click();
@@ -389,7 +393,7 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
         const complete = recordLesson(game.callsign(), lesson);
         game.syncLessonProgress?.();
         chooseLesson(game.callsign(), startGuidedMatch, lesson, first);
-        if (complete) {
+        if (complete && !isAcademyAct(lesson)) {
           saveOnboard({ ...loadOnboard(), completed: true });
           game.tutorialEnded({ completed: true, assaultWon: true });
         }
@@ -408,8 +412,8 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   // The bot-free lesson accelerates the real construction, research and travel clocks.
   guidedLesson = true;
   game.lessonAmbience?.(!!lesson);
-  applyTimeSpeed(LESSON_SPEED);
-  note(t('onb.tour.speed'));
+  applyTimeSpeed(isAcademyAct(lesson) ? 150 : LESSON_SPEED);
+  note(t(isAcademyAct(lesson) ? 'gw.lesson.' + lesson : 'onb.tour.speed'));
 }
 // Fold the finished guide into the flag (+funnel); first completion earns XP + a nudge.
 function onGuidedTourEnded(r: TourResult): void {
@@ -481,6 +485,10 @@ export function stopFirstGoals(): void {
 }
 // Called each frame while active: tick newly-met goals; all-done → praise + XP once.
 export function updateGoals(): void {
+  if (guidedLesson && !NET && activeTour?.active && live().mapId === 'training-hold-yard') {
+    const wave = academyThreat(live(), me());
+    if (wave) playerOrder(wave);
+  }
   if (!goalsActive) return;
   const next = mergeDone(goalsDone, metGoals(goalSignals()));
   // Перерисовка только при СДВИГЕ списка — `goalsPanel.ts` (REFM-183): панель

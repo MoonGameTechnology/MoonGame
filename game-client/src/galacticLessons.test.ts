@@ -5,9 +5,11 @@ import {
   lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
+import { academyThreat, landingFrigate, raidRepelled } from '../../decisions/academyOperations';
+import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
-import { type GameState } from '../../packages/shared-core/src/index';
+import { type GameState, type DomainEvent } from '../../packages/shared-core/src/index';
 
 function exercise(id: GalacticLesson) {
   const me = 'p1';
@@ -19,26 +21,31 @@ function exercise(id: GalacticLesson) {
   });
   expect(lessonWon(id, state, me, data)).toBe(false);
   let sequence = 0;
-  const act = (type: string, payload: unknown) => {
+  const events: DomainEvent[] = [];
+  const act = (type: string, payload: unknown, playerId = me) => {
     const r = order(
       state,
-      { id: 'lesson-' + ++sequence, playerId: me, issuedAt: state.time, type, payload },
+      { id: 'lesson-' + ++sequence, playerId, issuedAt: state.time, type, payload },
       state.time,
     );
     expect({ type, error: r.error }).toEqual({ type, error: undefined });
+    events.push(...r.events);
     state = r.state;
   };
   const until = (predicate: (s: GameState) => boolean) => {
-    for (let i = 0; i < 480 && !predicate(state); i++)
-      state = advance(state, state.time + 120_000).state;
+    for (let i = 0; i < 480 && !predicate(state); i++) {
+      const next = advance(state, state.time + 120_000);
+      events.push(...next.events);
+      state = next.state;
+    }
     expect(predicate(state)).toBe(true);
   };
-  return { act, until, home, fleet: LESSON_FLEET, state: () => state };
+  return { act, until, events, home, fleet: LESSON_FLEET, state: () => state };
 }
 
 describe('Galactic War independent training maps', () => {
   it.each(GALACTIC_LESSONS)('can complete %s from its own fresh map', (id) => {
-    const { act, until, home, fleet, state } = exercise(id);
+    const { act, until, events, home, fleet, state } = exercise(id);
     expect(state().mapId).toBe('training-' + id);
     for (const site of Object.values(state().planets)) {
       expect(site.links?.length).toBeGreaterThan(0);
@@ -50,6 +57,62 @@ describe('Galactic War independent training maps', () => {
       until((s) => s.fleets[fleet]?.location === to);
     };
     switch (id) {
+      case 'first-landing': {
+        act('technology.research', { technology: 'frigate_design' });
+        until((s) => !!s.players.p1?.technologies?.completed.includes('frigate_design'));
+        act('unit.build', { planetId: home, unit: 'frigate', modules: ['cargo_bay'] });
+        until((s) => !!landingFrigate(s, 'p1'));
+        const fleetId = landingFrigate(state(), 'p1')!.id;
+        act('army.load', { fleetId, unit: 'militia', count: 4 });
+        until((s) => s.fleets[fleetId]?.landing?.[0]?.count === 4);
+        act('fleet.move', { fleetId, to: GUIDE_ASSAULT });
+        until((s) => s.fleets[fleetId]?.location === GUIDE_ASSAULT);
+        expect(won(state())).toBe(false);
+        act('fleet.assault', { fleetId });
+        break;
+      }
+      case 'hold-yard': {
+        expect(academyThreat(state(), 'p1')).toBeUndefined();
+        move(home);
+        const launch = () => {
+          const threat = academyThreat(state(), 'p1')!;
+          expect(threat).toBeDefined();
+          act(threat.type, threat.payload, threat.playerId);
+          expect(academyThreat(state(), 'p1')).toBeUndefined();
+        };
+        launch();
+        until(raidRepelled);
+        expect(won(state())).toBe(false);
+        act('building.construct', { planetId: home, building: 'zonal_aa' });
+        until((s) => !!s.planets[home]?.buildings.some((b) => b.type === 'zonal_aa'));
+        launch();
+        // Same incoming salvo, same escort. Removing the new battery exposes the yard.
+        const unprotected = structuredClone(state());
+        unprotected.planets[home]!.buildings = unprotected.planets[home]!.buildings.filter(
+          (b) => b.type !== 'zonal_aa',
+        );
+        expect(
+          advance(unprotected, unprotected.time + 3 * 3600000).events.some(
+            (e) => e.type === 'rocketMine.detonated',
+          ),
+        ).toBe(true);
+        until(won);
+        expect(events.filter((e) => e.type === 'rocketMine.intercepted')).toHaveLength(3);
+        expect(events.some((e) => e.type === 'rocketMine.detonated')).toBe(false);
+        break;
+      }
+      case 'flagship-support': {
+        const heroId = guideHero(state(), 'p1')!.id;
+        act('hero.install', { heroId, moduleId: 'ion_engine' });
+        act('hero.spawn', { heroId, at: home });
+        until((s) => !!guideHeroFleet(s, 'p1'));
+        const fleetId = guideHeroFleet(state(), 'p1')!.id;
+        act('fleet.move', { fleetId, to: GUIDE_ASSAULT });
+        until((s) => guideHeroFleet(s, 'p1')?.location === GUIDE_ASSAULT);
+        expect(won(state())).toBe(false);
+        act('hero.ability', { heroId, abilityId: 'rally' });
+        break;
+      }
       case 'navigation':
         move(GUIDE_TARGET);
         break;

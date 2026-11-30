@@ -1,3 +1,5 @@
+import { isAcademyAct } from '../../packages/protocol/src/training';
+import { academyWorld } from './academyMap';
 import {
   buildStateFromMap,
   parseMatchMap,
@@ -62,6 +64,7 @@ const layouts = {
 const militia = (count: number) => [{ unit: 'militia', count }];
 
 export function trainingWorld(id: GalacticLesson, seat: SeatConfig, data: GameData) {
+  if (isAcademyAct(id)) return academyWorld(id, seat, data);
   const [base, objective, landmark] = layouts[id];
   const pos = ([x, y]: readonly [number, number]) => ({ x, y });
   const asteroid = id === 'navigation' || id === 'mining';

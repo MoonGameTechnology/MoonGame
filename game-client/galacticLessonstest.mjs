@@ -1,27 +1,87 @@
 /* global document, window, localStorage */
 import assert from 'node:assert/strict';
-import { instrumentedGame, launchBrowser, serve, waitForApp } from './harnessKit.mjs';
+import { readdirSync } from 'node:fs';
+import { builtPage, instrumentedGame, launchBrowser, serve, waitForApp } from './harnessKit.mjs';
 
+const operations = process.argv.includes('--acts');
+const worker =
+  operations &&
+  readdirSync('game-client/dist').find((file) => /^sim-worker-[a-f0-9]+\.js$/.test(file));
 const host = await serve(
-  await instrumentedGame(
-    'window.advanceLessonHour = () => apply(advance(s, s.time + 3 * 3600000));',
-  ),
+  operations
+    ? {
+        '/': builtPage('void-dominion-player.html'),
+        ...(worker ? { ['/' + worker]: { type: 'text/javascript', body: builtPage(worker) } } : {}),
+      }
+    : await instrumentedGame(
+        'window.advanceLessonHour = () => apply(advance(s, s.time + 3 * 3600000));',
+      ),
 );
+
+async function playAct(page, id) {
+  const overlay = page.locator('#spotlight');
+  const guide = page.locator('.sl-ring');
+  const tile = page.locator(`[data-lesson="${id}"]`);
+  await tile.click();
+  await overlay.waitFor();
+  const start = Date.now();
+  let previous;
+  let lastProgress = start;
+  while (!(await tile.isVisible())) {
+    const step = await overlay.getAttribute('data-step');
+    if (previous !== step) {
+      previous = step;
+      lastProgress = Date.now();
+      if (process.argv.includes('--trace')) console.log(id, step);
+    }
+    if (Date.now() - lastProgress > 150000) {
+      console.error(await page.locator('#mobile-sheet').innerText());
+      throw new Error(`No progress at ${step}`);
+    }
+    if (await page.locator('.sl-next').isVisible()) {
+      await page.locator('.sl-next').click();
+    } else if (process.argv.includes('--fast') && (await page.locator('.sl-hurry').isVisible())) {
+      await page.locator('.sl-hurry').click();
+    } else if (await guide.isVisible()) {
+      const box = await guide.boundingBox();
+      if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    } else if (await page.locator('.sl-reveal').isVisible()) {
+      await page.locator('.sl-reveal').click();
+    }
+    await page.waitForTimeout(600);
+  }
+  assert.match(await tile.innerText(), /✓/);
+  assert.ok((await page.locator('.gw-result').innerText()).trim());
+  console.log(id, page.viewportSize().width, Math.round((Date.now() - start) / 1000) + 's');
+}
 const browser = await launchBrowser();
 try {
-  for (const width of process.argv.includes('--phone') ? [390] : [1280, 390]) {
+  for (const width of process.argv.includes('--phone')
+    ? [390]
+    : process.argv.includes('--desktop')
+      ? [1280]
+      : [1280, 390]) {
     const page = await browser.newPage({
       viewport: { width, height: 840 },
       isMobile: width < 500,
       hasTouch: width < 500,
     });
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('vd.locale', 'ru'));
     await page.goto(host.url);
     await waitForApp(page, { timeout: 30000 });
     await page.locator('#cnew').click();
     await page.locator('#ob-start').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 11);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 14);
+    assert.equal(await page.locator('.gw-acts button:visible').count(), 3);
+    if (operations) {
+      for (const id of ['first-landing', 'hold-yard', 'flagship-support']) await playAct(page, id);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     if (process.argv.includes('--mockups')) {
       await page
         .locator('.gw-lessons img')
@@ -32,6 +92,7 @@ try {
       await page.close();
       continue;
     }
+    await page.locator('.gw-practice > summary').click();
     await page.locator('[data-lesson="navigation"]').click();
     const overlay = page.locator('#spotlight');
     const ring = page.locator('.sl-ring');
@@ -62,12 +123,17 @@ try {
       }
       await page.waitForTimeout(180);
     }
-    assert.match(await page.locator('.gw-lessons[open] [data-lesson="navigation"]').innerText(), /✓/);
+    assert.match(
+      await page.locator('.gw-lessons[open] [data-lesson="navigation"]').innerText(),
+      /✓/,
+    );
     const industry = page.locator('.gw-grid details').nth(1);
     await industry.locator('summary').click();
     await industry.locator('[data-lesson="science"]').click();
     await overlay.waitFor();
-    assert.ok(['tech', 'tech-menu', 'research-tab'].includes(await overlay.getAttribute('data-step')));
+    assert.ok(
+      ['tech', 'tech-menu', 'research-tab'].includes(await overlay.getAttribute('data-step')),
+    );
     await page.close();
   }
 } finally {
