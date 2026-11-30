@@ -531,7 +531,9 @@ describe('REFM-230 — смена матча', () => {
       ev('unit.died', { battleId: 'b2', at: 'A', owner: 'p2', unit: 'frigate', count: 1 }),
     ]);
     expect(feed.killStats.destroyed).toBe(3);
+    const revision = feed.logVersion;
     feed.resetEventFeed();
+    expect(feed.logVersion).toBeGreaterThan(revision);
     expect([feed.logLines, feed.eventLog, feed.killStats]).toEqual([
       [],
       [],
@@ -548,13 +550,14 @@ describe('REFM-230 — смена матча', () => {
     feed.handleEvents([ev('battle.resolved', { battleId: 'b2', location: 'A' })]);
     expect(lines()).toEqual([t('log.battle.end', { at: '«A»', res: t('log.battle.draw') })]);
     feed.resetEventFeed();
-    // Защита от повторов мерит реальное время, а не матч.
+    // Одинаковое первое событие нового матча должно быть видно сразу.
     feed.note('x');
     feed.resetEventFeed();
     feed.note('x');
+    expect(lines()).toEqual(['x']);
     env.clock += 2000;
     feed.note('x');
-    expect(lines()).toEqual(['x']);
+    expect(lines()).toEqual(['x', 'x']);
   });
 });
 
@@ -768,7 +771,9 @@ describe('REFM-230 — стык с main.ts', () => {
     expect(body).toMatch(/allyPulseUntil = performance\.now\(\) \+ 12_000;/);
     // Смена матча забывает журнал и память боёв старого.
     const install = /export function installMatch\([^)]*\): void \{([\s\S]*?)\n\}/.exec(LIFE)?.[1];
-    expect(install).toMatch(/\bresetEventFeed\(\);/);
+    expect(install).toContain('resetMatchReports();');
+    expect(MAIN).toMatch(/if \(fanfare\) \{\s*resetMatchReports\(\);/);
+    expect(LIFE).toMatch(/function resetMatchReports\(\): void \{\s*resetEventFeed\(\);/);
     for (const old of [
       /function handleEvents\(/,
       /function note\(/,

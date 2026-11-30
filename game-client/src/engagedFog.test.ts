@@ -62,6 +62,6 @@ describe('туман спрашивает о флоте и бое только �
     // id боёв (`battle:0`…) повторяются от матча к матчу (замечание Codex на #1417).
     expect(feed).toMatch(/myBattleLocs\.clear\(\);\n\s*engagedBattleIds\.clear\(\);/);
     const install = LIFE.slice(LIFE.indexOf('function installMatch('));
-    expect(install.slice(0, install.indexOf('\n}\n'))).toContain('resetEventFeed();');
+    expect(install.slice(0, install.indexOf('\n}\n'))).toContain('resetMatchReports();');
   });
 });

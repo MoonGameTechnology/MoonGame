@@ -89,7 +89,7 @@ import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
 import { squadronCallsignOf } from './squadronPanel';
 import { stewardMine } from './stewardLog';
-import { queueNotice, toast } from './toastStack';
+import { clearEventNotices, queueNotice, toast } from './toastStack';
 import { deathCount, lossOwner, recordLoss, tallyDeath } from './warTally';
 import { timeLeft } from './worldQueries';
 
@@ -157,10 +157,7 @@ export const logLines: LogEntry[] = [];
 /** Номер правки журнала: экран пересобирает его разметку, только когда номер сменился. */
 export let logVersion = 0;
 
-// Session war record (from `unit.died` events): enemy units you destroyed vs your own
-// units lost. Cumulative since the match started; reset on a new match. Only battles
-// YOU take part in are counted (tracked by location via battle.started/resolved), so
-// the AI's fights elsewhere don't inflate your tally.
+// Match-local losses and kills from battles involving this seat.
 export let killStats = { destroyed: 0, lost: 0 };
 const myBattleLocs = new Set<string>();
 
@@ -1257,8 +1254,7 @@ export function handleEvents(events: DomainEvent[]) {
 // rule — `captureOnArrivalModule` — so it applies on the authoritative server and
 // in single-player alike; the resulting `planet.captured` event is noted above.
 
-/** Смена матча: журнал, сводка возвращения, счёт войны и память боёв принадлежат СТАРОМУ
- *  матчу. Защита от повторов не сбрасывается: она мерит реальное время, а не матч. */
+/** Смена матча начинает новый журнал, сводку и учёт боёв. */
 export function resetEventFeed(): void {
   killStats = { destroyed: 0, lost: 0 };
   myBattleLocs.clear();
@@ -1267,6 +1263,11 @@ export function resetEventFeed(): void {
   battleBook.clear(); // рапорт о бое и очки — тоже старого матча
   lastBattlePoints = null;
   strays.clear();
+  announcedHits.clear();
+  lastNoteMsg = '';
+  lastNoteAtMs = -Infinity;
+  clearEventNotices();
+  logVersion++;
   logLines.length = 0; // fresh log — drop notes from the menu-background match
   eventLog.length = 0; // ONB-5: the return digest belongs to THIS match only
 }

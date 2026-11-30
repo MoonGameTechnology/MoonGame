@@ -88,7 +88,7 @@ function world(time: number): GameState {
 }
 const welcome = (extra: Record<string, unknown> = {}) => ({
   type: 'welcome',
-  matchId: 'm1',
+  matchId: 'proto',
   playerId: 'p2',
   seq: 1,
   serverTime: 0,
@@ -98,7 +98,7 @@ const welcome = (extra: Record<string, unknown> = {}) => ({
 /** Полный снимок без приветствия — пересинхронизация, не вход. */
 const resync = (seq: number, extra: Record<string, unknown> = {}) => ({
   type: 'state',
-  matchId: 'm1',
+  matchId: 'proto',
   seq,
   serverTime: 0,
   state: world(5_000 + seq * 1_000),
@@ -339,7 +339,7 @@ describe('REFM-216 — впуск и снимки', () => {
     const { net } = await boot();
     net.targetMatch('m1');
     net.connect();
-    lastWs().hear(welcome({ seatTicket: 'T9' }));
+    lastWs().hear(welcome({ matchId: 'm1', seatTicket: 'T9' }));
     expect(cell.get(`void.ticket.${BASE}|m1|Orion`)).toBe('T9');
   });
 
@@ -448,7 +448,7 @@ describe('REFM-216 — пинг и замер', () => {
     const s1 = world(6_000);
     lastWs().hear({
       type: 'delta',
-      matchId: 'm1',
+      matchId: 'proto',
       seq: 2,
       serverTime: 0,
       delta: diffState(s0, s1),
@@ -574,7 +574,7 @@ describe('REFM-216 — обрыв и переподключение', () => {
     b.net.targetMatch('m1');
     b.acc.holdJoinToken('J1');
     b.net.connect();
-    lastWs().hear(welcome());
+    lastWs().hear(welcome({ matchId: 'm1' }));
     lastWs().onclose?.();
     server = () => reply(200, { token: 'J2', playerId: 'p2' });
     await vi.advanceTimersByTimeAsync(1_000);
@@ -752,7 +752,7 @@ describe('REFM-216 — метки, чат и события', () => {
     const ev = { type: 'battle.resolved', at: 6_000 };
     lastWs().hear({
       type: 'delta',
-      matchId: 'm1',
+      matchId: 'proto',
       seq: 2,
       serverTime: 0,
       delta: diffState(s0, world(6_000)),

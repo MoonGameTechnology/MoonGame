@@ -445,8 +445,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   ([account-level.md](account-level.md)); лента новостей — `newsScreen.ts`,
   `decisions/newsFeed.ts`, `decisions/newsPreferences.ts`.
 - Сетевые партии открываются из вкладки «Игры»: «Мои партии» (`decisions/myMatches.ts`, карточка — `decisions/matchCard.ts`,
-  описание — `matchDescription.ts`), личный архив (`seats.archived`), битвы корпораций отдельной
-  вкладкой. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
+  описание — `matchDescription.ts`), личный архив (`seats.archived`), битвы корпораций отдельной вкладкой.
+  Журнал и сводка очищаются при новом входе в матч и сохраняются при автоматическом переподключении. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
   (`GET /matches/capabilities`).
 - Арсенал и аукцион — одна дизайн-система витрин (`shelfKit.ts`, `styles/18-arsenal-shelf.css`; `arsenalScreen.ts`, `decisions/arsenalShelf.ts`),
   аукцион с полкой «Карточки» и коридором цены (`metaMarketScreen.ts`, TEC-9.1), снабжение (`metaEconomyScreen.ts`), магазин (`shopScreen.ts`, `decisions/shopView.ts`).

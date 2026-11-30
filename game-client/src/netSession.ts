@@ -417,6 +417,7 @@ function netClientFor(seat: string): MultiplayerClient {
         game.status(key ? t(key) : t('net.error', { code }));
       },
     },
+    currentMatchId,
   );
   netClient = client;
   return client;

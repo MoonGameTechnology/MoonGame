@@ -5,6 +5,14 @@
 import { jumpToPing } from './mapCamera';
 import { TOAST_FADE_MS, TOAST_LIFE_MS, toastClass, toastOverflow, toastText } from './toastView';
 
+const EVENT_TOAST = '.toast:not(.defector-pending):not(.aim-hint)';
+
+/** Discard notices with text or camera anchors from the previous match. */
+export function clearEventNotices(): void {
+  document.getElementById('toasts')?.querySelectorAll(EVENT_TOAST).forEach(el => el.remove());
+  document.getElementById('queue-notice')?.remove();
+}
+
 /** Transient event toast over the map — feedback must not live only in a hidden
  *  log window. Tap dismisses; with a map anchor the tap also flies the camera
  *  there (the jumpToPing path). At most 3 stacked, ~5s life each. */
@@ -22,9 +30,8 @@ export function toast(msg: string, at?: string): void {
   host.appendChild(el);
   // Считаются и вытесняются только тосты: предупреждение о сохранении стоит над ними.
   // Значок перебежчика (`defectorDialog.ts`) стоит в стопке, но не тост: его не вытесняют.
-  const plain = '.toast:not(.defector-pending):not(.aim-hint)';
-  for (let extra = toastOverflow(host.querySelectorAll(plain).length); extra > 0; extra--)
-    host.querySelector(plain)?.remove();
+  for (let extra = toastOverflow(host.querySelectorAll(EVENT_TOAST).length); extra > 0; extra--)
+    host.querySelector(EVENT_TOAST)?.remove();
   window.setTimeout(() => {
     el.classList.add('out');
     window.setTimeout(() => el.remove(), TOAST_FADE_MS);
