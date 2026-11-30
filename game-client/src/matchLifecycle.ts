@@ -8,6 +8,7 @@
  * темп, пиратское знакомство, соло-драйверы, — модуль получает хуками
  * {@link initMatchLifecycle}: импорт из `main.ts` был бы циклом.
  */
+import { lessonForMap } from '../../packages/protocol/src/training';
 import { linkedAlly } from '../../decisions/allyPanel';
 import { httpBase } from '../../decisions/matchQuery';
 import { openMatchCreateDialog } from './matchCreateDialog';
@@ -262,8 +263,11 @@ export function installMatch(
   // Kept honest against the kernel: victoryModule ends on score (SCORE_LIMIT), on
   // elimination, or on domination — no "capital capture" victory exists.
   const waves = data.modes[modeId ?? '']?.pve?.waves;
+  const exercise = lessonForMap(state.mapId);
   note(
-    modeId !== undefined && modeId === trainingModeId()
+    exercise
+      ? t('gw.brief.' + exercise)
+      : modeId !== undefined && modeId === trainingModeId()
       ? t('training.goal') // полигон кончается взятием миров противника, а не очками
       : waves
         ? t('hud.goal.pve', { n: waves })

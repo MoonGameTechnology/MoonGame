@@ -1,3 +1,4 @@
+import { syncLessonQualifications } from './lessonQualifications';
 import { heroPresetKey } from './heroPresetClient';
 import { connectToMatch } from './matchJoin';
 /**
@@ -368,11 +369,13 @@ export async function syncProfileAppearance(): Promise<void> {
       headers: { authorization: `Bearer ${session.token}` },
     });
     if (!response.ok) return;
-    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown };
+    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown; progress?: Record<string, number> };
     const appearance = parseAppearance({ portrait: raw.portrait, slots: raw.slots });
     if (!appearance || key !== profileKey()) return;
     writeRaw(key, JSON.stringify(appearance));
     applyProfilePortrait(appearance.portrait);
+    if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
+      await Promise.all([syncCommanderFromServer(), shop?.sync(), metaMarket?.sync()]);
   } catch {
     /* Keep the previously saved portrait while offline. */
   }

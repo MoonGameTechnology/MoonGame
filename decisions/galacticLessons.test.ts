@@ -3,7 +3,7 @@ import { GALACTIC_LESSONS, readQualifications } from './galacticLessons';
 
 describe('Galactic War qualifications', () => {
   it('retains only distinct known qualifications', () => {
-    expect(readQualifications('["air","other","air"]')).toEqual(['air']);
+    expect(readQualifications('["air","other","air"]')).toEqual(['sortie', 'missile']);
     expect(readQualifications(null)).toEqual([]);
     expect(readQualifications('{')).toEqual([]);
     expect(readQualifications('{}')).toEqual([]);

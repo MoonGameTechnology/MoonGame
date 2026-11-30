@@ -712,7 +712,7 @@ const server = createMultiplayerServer({
               users: stores.userStore,
               commanders: stores.commanderStore,
               premium: (accountId) => metaEconomy.isPremium(accountId),
-              medalRewards: (accountId) =>
+              medalRewards: (accountId, lesson) =>
                 settleMedalRewards(
                   {
                     profiles: stores.profileStore,
@@ -721,7 +721,7 @@ const server = createMultiplayerServer({
                     table: metaCatalog.medals,
                     news: { users: stores.userStore, corps: stores.corpStore },
                   },
-                  accountId,
+                  accountId, lesson,
                 ),
               identify,
             });

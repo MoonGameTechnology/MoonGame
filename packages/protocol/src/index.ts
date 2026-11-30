@@ -1,3 +1,4 @@
+export * from "./training";
 export * from './ava';
 export type * from './corpBattles';
 export * from './corpInfrastructure';

@@ -1,3 +1,4 @@
+import type { GalacticLesson } from './training';
 /** Account cosmetics. No player-supplied grade or achievement counter crosses the write API. */
 export const PORTRAIT_COUNT = 40;
 export const MEDAL_SLOTS = 15;
@@ -22,7 +23,7 @@ export const PROFILE_MEDALS = [
   { id: 'tutorial', metric: 'tutorial', goals: [1] },
 ] as const;
 export type ProfileMedalId = (typeof PROFILE_MEDALS)[number]['id'];
-export type ProfileMetric = (typeof PROFILE_MEDALS)[number]['metric'];
+export type ProfileMetric = (typeof PROFILE_MEDALS)[number]['metric'] | `lesson-${GalacticLesson}`;
 export type ProfileProgress = Partial<Record<ProfileMetric, number>>;
 export type MedalGrade = 1 | 2 | 3;
 /** Registration grants only class III; higher classes have no invented unlock rules. */

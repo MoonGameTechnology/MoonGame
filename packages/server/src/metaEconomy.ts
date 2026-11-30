@@ -1,3 +1,6 @@
+export { medalReward } from './trainingReward';
+import { tutorialRef, tutorialShare, medalReward } from './trainingReward';
+import { GALACTIC_LESSONS, type GalacticLesson } from '@void/protocol';
 import { readMatchRewards } from './metaMatchRewards';
 import { finalRewardFactsSchema, type FinalRewardFacts } from './matchRewardFacts';
 import { settleFinalMatch } from './matchRewardSettlement';
@@ -108,18 +111,6 @@ export const medalCounter = (ref: MedalGradeRef): string => `medal:${ref.medalId
 /** A corporation's record in the economy store: its base styles live here (CORP-14). The
  *  prefix keeps it apart from every player's record. */
 export const corpEconomyKey = (corpId: string): string => `corp:${corpId}`;
-
-/** What one medal degree pays under the catalog (`medals`): a medal listed in
- *  `sovereignsOnly` pays its Sovereigns only. */
-export function medalReward(
-  table: MetaEconomyCatalog['medals'],
-  ref: MedalGradeRef,
-): MedalRewardGrant {
-  const pay = table.grades[ref.grade];
-  return table.sovereignsOnly.includes(ref.medalId)
-    ? { ...ref, sovereigns: pay.sovereigns, warrants: 0, xp: 0 }
-    : { ...ref, ...pay };
-}
 
 class MetaRejection extends Error {
   constructor(readonly code: string) {
@@ -601,6 +592,20 @@ export class MetaEconomy {
     );
   }
 
+  /** An installment and the final medal share one locked wallet and one total budget. */
+  claimTrainingLesson(accountId: string, lesson: GalacticLesson): Promise<MetaCommandResult> {
+    return this.command(accountId, lesson, 'training-lesson', { lesson }, async (tx, account, receipt) => {
+      if (account.counters[medalCounter(tutorialRef)]) return;
+      const part = tutorialShare(this.deps.catalog.medals, lesson);
+      const counter = 'training:' + lesson;
+      account.counters[counter] = 1;
+      account.sovereigns = safeAdd(account.sovereigns ?? 0, part.sovereigns);
+      if (part.warrants) await tx.creditWarrants(accountId, part.warrants, 'medal_reward', counter, receipt.at);
+      receipt.sovereignsGranted = part.sovereigns;
+      receipt.warrants = part.warrants;
+    });
+  }
+
   /** Medal degrees the account has reached but not been paid for yet. */
   async unpaidMedals(
     accountId: string,
@@ -629,6 +634,15 @@ export class MetaEconomy {
           const counter = medalCounter(ref);
           if (account.counters[counter]) continue;
           const grant = medalReward(this.deps.catalog.medals, ref);
+          if (ref.medalId === 'tutorial') {
+            for (const lesson of GALACTIC_LESSONS) {
+              if (!account.counters['training:' + lesson]) continue;
+              const paid = tutorialShare(this.deps.catalog.medals, lesson);
+              grant.sovereigns -= paid.sovereigns;
+              grant.warrants -= paid.warrants;
+              grant.xp -= paid.xp;
+            }
+          }
           account.counters[counter] = 1;
           sovereigns = safeAdd(sovereigns, grant.sovereigns);
           if (grant.warrants > 0) {

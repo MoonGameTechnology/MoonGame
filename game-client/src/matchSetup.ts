@@ -1,3 +1,5 @@
+import { trainingWorld } from './trainingMap';
+import type { GalacticLesson } from '../../decisions/galacticLessons';
 import { seedCapitols } from '../../packages/shared-core/src/state/capitol';
 /**
  * Match setup — seat/setup config types and `newGame`, the pure builder that
@@ -90,6 +92,7 @@ export interface SeatConfig {
   team?: string;
 }
 export interface SetupConfig {
+  trainingLesson?: GalacticLesson;
   mapId?: MapId;
   /** Режим партии (`data.modes`) — «во что играем»: `standard`, `pve_waves`, `duel`,
    *  `team_*`. НЕ путать с `NetworkMatchMode` ниже: тот описывает РАССАДКУ («кто за
@@ -278,6 +281,7 @@ export function networkStartsOf(state: GameState, mode: NetworkMatchMode): Recor
 }
 
 export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
+  if (setup.trainingLesson) return trainingWorld(setup.trainingLesson, setup.seats[0]!, data);
   const preset = mapPreset(setup.mapId);
   const seed = setup.seed ?? 'prototype-1';
   const inhabitants = new Set(Object.keys(preset.map?.players ?? {}));

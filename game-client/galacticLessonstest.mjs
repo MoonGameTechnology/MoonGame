@@ -21,7 +21,7 @@ try {
     await waitForApp(page, { timeout: 30000 });
     await page.locator('#cnew').click();
     await page.locator('#ob-start').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 6);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 11);
     if (process.argv.includes('--mockups')) {
       await page
         .locator('.gw-lessons img')
@@ -32,18 +32,14 @@ try {
       await page.close();
       continue;
     }
-    await page.locator('[data-lesson="outpost"]').click();
+    await page.locator('[data-lesson="navigation"]').click();
     const overlay = page.locator('#spotlight');
     const ring = page.locator('.sl-ring');
     for (let i = 0; i < 55 && !(await page.locator('.gw-lessons[open]').count()); i++) {
       await overlay.waitFor();
       const step = await overlay.getAttribute('data-step');
       console.log(width, step);
-      if (
-        step === 'outpost.arrive' ||
-        step === 'outpost.station-wait' ||
-        step === 'outpost.metal'
-      ) {
+      if (step === 'navigation.arrive') {
         await page.evaluate(() => window.advanceLessonHour());
       } else {
         if (!(await ring.isVisible()) && (await page.locator('.sl-reveal').isVisible()))
@@ -66,35 +62,12 @@ try {
       }
       await page.waitForTimeout(180);
     }
-    assert.match(await page.locator('.gw-lessons[open] [data-lesson="outpost"]').innerText(), /✓/);
-    await page.locator('[data-lesson="research"]').click();
+    assert.match(await page.locator('.gw-lessons[open] [data-lesson="navigation"]').innerText(), /✓/);
+    const industry = page.locator('.gw-grid details').nth(1);
+    await industry.locator('summary').click();
+    await industry.locator('[data-lesson="science"]').click();
     await overlay.waitFor();
-    for (let i = 0; i < 24; i++) {
-      const step = await overlay.getAttribute('data-step');
-      if (step === 'yard' || step === 'research.home') break;
-      if (step === 'research-wait') await page.evaluate(() => window.advanceLessonHour());
-      else {
-        if (!(await ring.isVisible()) && (await page.locator('.sl-reveal').isVisible()))
-          await page.locator('.sl-reveal').click();
-        await ring.waitFor();
-        await page.waitForTimeout(420);
-        const rect = await ring.boundingBox();
-        if (rect) {
-          const x = rect.x + rect.width / 2;
-          const y = rect.y + rect.height / 2;
-          if (process.argv.includes('--trace'))
-            console.log(
-              await page.evaluate(
-                ([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200),
-                [x, y],
-              ),
-            );
-          await page.mouse.click(x, y);
-        }
-      }
-      await page.waitForTimeout(180);
-    }
-    assert.ok(['yard', 'research.home'].includes(await overlay.getAttribute('data-step')));
+    assert.ok(['tech', 'tech-menu', 'research-tab'].includes(await overlay.getAttribute('data-step')));
     await page.close();
   }
 } finally {

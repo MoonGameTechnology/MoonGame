@@ -155,6 +155,7 @@ export interface AccountStore {
  *  store is the account-crediting layer the core comment points to — so a commander's
  *  level survives a new device, unlike the prototype's per-callsign localStorage. */
 export interface CommanderStore {
+  hasCredit(matchId: string): Promise<boolean>;
   /** Credit a finished match's rewards to accounts, EXACTLY ONCE per matchId (a
    *  durable idempotency marker guards a server restart re-observing the same end).
    *  Returns true if this call performed the credit, false if the match was already
