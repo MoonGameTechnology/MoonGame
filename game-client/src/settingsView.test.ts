@@ -127,6 +127,9 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     sound: {
       enabled: () => true,
       volume: () => 0.4,
+      musicVolume: () => 0.6,
+      setMusicVolume: log('music'),
+      setBlackHoleFocus: log('hole'),
       setEnabled: log('sound'),
       setVolume: log('volume'),
       play: log('play'),

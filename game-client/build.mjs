@@ -169,7 +169,7 @@ const matchTabs = () => `<div class="mtabs">
           <button class="mtab" type="button" data-tab="archived"><span data-i18n="welcome.browse.tab.archived"></span><i class="mcount"></i></button>
         </div>`;
 
-const page = (js, entry = 'void-dominion', external = false, musicUrl = inlineMusicUrl) => `<!doctype html>
+const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -177,7 +177,8 @@ const page = (js, entry = 'void-dominion', external = false, musicUrl = inlineMu
 <title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion:Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
-${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none" loop src="${musicUrl}"></audio>`}
+${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none" loop src="${loops.menu}"></audio>
+<audio id="black-hole-sound" preload="none" loop src="${loops.hole}"></audio>`}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>
@@ -869,11 +870,16 @@ const adminPage = (js) => `<!doctype html>
 </body></html>`;
 
 mkdirSync('game-client/dist', { recursive: true });
-const hubMusicBytes = readFileSync(new URL('./assets/imperial-march.webm', import.meta.url));
-const musicHash = createHash('sha256').update(hubMusicBytes).digest('hex').slice(0, 12);
-const musicFile = `imperial-march-${musicHash}.webm`;
-const servedMusicUrl = `/assets/${musicFile}`;
-const inlineMusicUrl = `data:audio/webm;base64,${hubMusicBytes.toString('base64')}`;
+function audioAsset(name) {
+  const bytes = readFileSync(new URL(`./assets/${name}.webm`, import.meta.url));
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+  const file = `${name}-${hash}.webm`;
+  return { bytes, file, url: `/assets/${file}`, inline: `data:audio/webm;base64,${bytes.toString('base64')}` };
+}
+const menu = audioAsset('imperial-march');
+const hole = audioAsset('black-hole');
+const inlineLoops = { menu: menu.inline, hole: hole.inline };
+const servedLoops = { menu: menu.url, hole: hole.url };
 const devJs = await bundle(false);
 const devHtml = page(devJs);
 writeFileSync('game-client/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));
@@ -917,9 +923,9 @@ const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedGame.assets);
 writeFileSync(`game-client/dist/served/assets/${simWorkerFile}`, simWorkerSource);
-writeFileSync(`game-client/dist/served/assets/${musicFile}`, hubMusicBytes);
-const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedMusicUrl)));
-writeFileSync('game-client/dist/served/dev.html', page(servedDev.js, 'void-dominion', false, servedMusicUrl));
+for (const asset of [menu, hole]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
+const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedLoops)));
+writeFileSync('game-client/dist/served/dev.html', page(servedDev.js, 'void-dominion', false, servedLoops));
 writeFileSync('game-client/dist/served/player.html', servedPlayerHtml);
 console.log(
   'wrote game-client/dist/served/ (player.html ' +

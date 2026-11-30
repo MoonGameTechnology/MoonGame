@@ -24,6 +24,7 @@ const viewOf = (over: Partial<SettingsView> = {}): SettingsView => ({
   frameRate: '60',
   soundOn: true,
   volume: 0.5,
+  musicVolume: 0.7,
   youColor: '#00ffcc',
   neutralColor: '#446677',
   palette: 'classic',
@@ -176,6 +177,7 @@ function wired(over: Partial<SettingsHost> = {}, view: SettingsView = viewOf()) 
     setFrameRate: (v) => calls.push(['frameRate', v]),
     setSound: (v) => calls.push(['snd', v]),
     setVolume: (v) => calls.push(['vol', v]),
+    setMusicVolume: (v) => calls.push(['music', v]),
     previewSound: () => previews++,
     setColors: (y, n, p) => calls.push(['colors', [y, n, p]]),
     resetColors: () => calls.push(['reset', true]),
@@ -270,7 +272,7 @@ describe('настройки — разметка', () => {
   });
 
   const HOME: Record<string, readonly string[]> = {
-    sound: ['set-snd', 'set-snd-vol'],
+    sound: ['set-snd', 'set-snd-vol', 'set-music-vol'],
     graphics: ['set-ui-scale', 'set-window-opacity', 'set-map-sharp', 'set-glow', 'set-starfield', 'set-motion', 'set-frame-rate', 'set-fps'],
     map: ['set-sweep', 'set-ownpings', 'set-colyou', 'set-colneutral', 'set-colreset'],
     controls: [],
@@ -602,6 +604,10 @@ describe('настройки — окно и обработчики', () => {
   it('громкость отдаётся долей и звучит предпросмотром', () => {
     const w = wired();
     w.api.open();
+    w.win.node('set-music-vol')!.value = '30';
+    w.win.fire('set-music-vol', 'input');
+    expect(w.calls).toContainEqual(['music', 0.3]);
+    expect(w.previews()).toBe(0);
     const n = w.win.node('set-snd-vol')!;
     n.value = '60';
     w.win.fire('set-snd-vol', 'input');

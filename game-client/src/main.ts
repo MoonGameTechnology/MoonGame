@@ -377,6 +377,7 @@ import { initChat } from './chatWindow';
 import { initResourceCard } from './resourceCard';
 // SND-1 — синтезированные звуки интерфейса (тёмный космос + космическая опера).
 import { initSound } from './sound';
+import { trackBlackHoleSound } from './blackHoleSound';
 // REFM-16 — клиентские настройки: одно правило чтения/записи на весь клиент вместо
 // восьми рукописных копий «нет ключа ⇒ умолчание» + try/catch вокруг setItem.
 import { prefStore, readBool, readRaw, writeBool, writeRaw } from './prefs';
@@ -1017,7 +1018,8 @@ setRateUnit(() => rateUnit);
 // сборку и на панель времени.
 // SND-1 — звуки интерфейса: синтезатор целиком в sound.ts, здесь только фабрика.
 // Синт создаётся при первом жесте, музыка хаба следует его настройкам.
-const snd = initSound(prefStore(), document.querySelector<HTMLAudioElement>('#hub-music'));
+const snd = initSound(prefStore(), document.querySelector('#hub-music'), document.querySelector('#black-hole-sound'));
+const updateBlackHoleSound = trackBlackHoleSound(snd.setBlackHoleFocus);
 // Developer setting (PC): show the speedbar time controls (pause + speed multipliers).
 // Off for a normal player — the world runs at its launch pace, real-time-async; a dev
 // flips it on to pause / accelerate for testing. Defaults on in the dev client so its
@@ -3681,6 +3683,7 @@ function frame(nowReal: number, nativeGap: number) {
   }
   refreshVision(); // fog projection for this frame; recomputed only when the world changes
   const preparingMap = prepareEnteringMap();
+  updateBlackHoleSound(MAP, !document.hidden && inMatch() && !preparingMap && (!NET || netAdmitted), dt);
   // Памятка клавиш ПК (UIX-9.1) ждёт конца подготовки карты: в кадре входа подготовка ещё
   // не началась, и памятка встала бы под заставку, отсчитывая свои секунды впустую.
   pcHotkeys.sync();

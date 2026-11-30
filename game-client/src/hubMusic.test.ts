@@ -21,7 +21,7 @@ it('streams only in the hub and keeps the playback position across screens and p
   sound.showHubMusic!(true);
   expect(audio.play).toHaveBeenCalledTimes(1);
   audio.currentTime = 42;
-  sound.setVolume(0.5);
+  sound.setMusicVolume(0.5);
   expect(audio.volume).toBeCloseTo(0.2);
   doc.hidden = true;
   doc.dispatchEvent(new Event('visibilitychange'));
@@ -37,7 +37,7 @@ it('streams only in the hub and keeps the playback position across screens and p
   expect(audio.paused).toBe(true);
   sound.setEnabled(true);
   sound.showHubMusic!(false);
-  sound.setVolume(1);
+  sound.setMusicVolume(1);
   doc.dispatchEvent(new Event('click'));
   expect(audio.paused).toBe(true);
   expect(audio.currentTime).toBe(42);
@@ -50,8 +50,35 @@ it('retries blocked autoplay on a gesture and honours a zero volume', async () =
   await Promise.resolve();
   doc.dispatchEvent(new Event('click'));
   expect(audio.paused).toBe(false);
-  sound.setVolume(0);
+  sound.setMusicVolume(0);
   expect(audio.paused).toBe(true);
   doc.dispatchEvent(new Event('keydown'));
   expect(audio.play).toHaveBeenCalledTimes(2);
+});
+
+it('mixes the hole loop by camera focus and effects volume independently of music', () => {
+  const menu = player().audio;
+  const hole = player().audio;
+  const sound = initSound(null, menu as unknown as HTMLAudioElement, hole as unknown as HTMLAudioElement);
+  sound.showHubMusic!(true);
+  sound.setMusicVolume(0.5);
+  sound.setVolume(0.8);
+  sound.setBlackHoleFocus(0.5);
+  expect(hole.volume).toBeCloseTo(0.16);
+  sound.setBlackHoleFocus(1);
+  expect(hole.play).toHaveBeenCalledTimes(1);
+  expect(hole.volume).toBeCloseTo(0.32);
+  sound.setMusicVolume(0);
+  expect(menu.paused).toBe(true);
+  expect(hole.paused).toBe(false);
+  sound.setVolume(0);
+  expect(hole.paused).toBe(true);
+  sound.setVolume(1);
+  expect(hole.paused).toBe(false);
+  sound.setPaused(true);
+  expect(hole.paused).toBe(true);
+  sound.setPaused(false);
+  expect(hole.paused).toBe(false);
+  sound.setBlackHoleFocus(0);
+  expect(hole.paused).toBe(true);
 });

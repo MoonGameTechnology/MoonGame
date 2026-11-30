@@ -52,6 +52,7 @@ export interface SettingsView {
   soundOn: boolean;
   /** Громкость звука, 0..1. */
   volume: number;
+  musicVolume: number;
   youColor: string;
   neutralColor: string;
   /** Выбранная палитра соперников (`classic` | `warm` | `cvd`). */
@@ -328,6 +329,7 @@ function pushHtml(push: PushView | undefined): string {
 function soundHtml(view: SettingsView): string {
   return (
     switchRow('snd', t('settings.snd.ui'), t('settings.snd.ui.hint'), view.soundOn) +
+    rangeRow('music-vol', t('settings.snd.music'), '', view.musicVolume) +
     rangeRow('snd-vol', t('settings.snd.vol'), '', view.volume)
   );
 }
@@ -454,6 +456,7 @@ export interface SettingsHost {
   setFrameRate(mode: FrameRate): void;
   setSound(v: boolean): void;
   setVolume(v: number): void;
+  setMusicVolume(v: number): void;
   /** Короткий отклик: включил звук или двигаешь громкость — слышно, что именно вышло. */
   previewSound(): void;
   /** Цвета сторон меняются втроём (свой / нейтральный / палитра) — одним вызовом. */
@@ -614,6 +617,13 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
     const scale = q<HTMLInputElement>('set-ui-scale');
     scale?.addEventListener('input', () => label('set-ui-scale', `${scale.value}%`));
     scale?.addEventListener('change', () => host.setUiScale?.(Number(scale.value) / 100));
+
+    const music = q<HTMLInputElement>('set-music-vol');
+    music?.addEventListener('input', () => {
+      const value = Number(music.value) / 100;
+      host.setMusicVolume(value);
+      label('set-music-vol', `${pct(value)}%`);
+    });
 
     const vol = q<HTMLInputElement>('set-snd-vol');
     vol?.addEventListener('input', () => {
