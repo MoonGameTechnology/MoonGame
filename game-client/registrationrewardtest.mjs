@@ -137,7 +137,10 @@ try {
         await page.waitForFunction(() => document.activeElement?.id === 'cr-accept');
         for (const id of ['legal-terms', 'legal-rules']) {
           await page.click(`#cregister a[href="#${id}"]`);
-          assert.match(await page.locator(`#${id}:modal`).innerText(), /jorjeksonmaikle@gmail\.com/);
+          const body = page.locator(`#${id}:modal .legal-body`);
+          assert.equal(await body.getAttribute('lang'), locale);
+          const file = id === 'legal-terms' ? 'terms' : 'community';
+          assert.equal((await body.innerText()).trim(), readFileSync(`localization/legal/${file}-${locale}.txt`, 'utf8').trim());
           await closeDocument(page, width < 600);
         }
         assert.equal(await page.isChecked('#cr-accept'), false);
