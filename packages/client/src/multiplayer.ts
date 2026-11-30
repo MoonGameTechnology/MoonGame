@@ -216,6 +216,7 @@ export class MultiplayerClient {
   constructor(
     private readonly socket: MultiplayerSocket,
     private readonly handlers: MultiplayerClientHandlers = {},
+    private readonly expectedMatchId?: string,
   ) {
     this.setStatus('connecting');
   }
@@ -409,6 +410,10 @@ export class MultiplayerClient {
       this.handlers.onError?.('E_BAD_MESSAGE');
       return;
     }
+    // A stale frame must never rebind the seat, patch another world's baseline,
+    // or send its events to the active journal. Unscoped handshake errors still pass.
+    const room = this.expectedMatchId ?? this.matchId;
+    if (room && message.matchId !== undefined && message.matchId !== room) return;
     if (
       (message.type === 'welcome' || message.type === 'state') &&
       message.matchId &&
@@ -467,7 +472,8 @@ export class MultiplayerClient {
       message.delta &&
       typeof message.seq === 'number' &&
       this.lastState &&
-      this.matchId
+      this.matchId &&
+      message.matchId === this.matchId
     ) {
       // Desync guard (CP1.4): deltas chain against OUR last applied view, and within
       // one connection the server delivers them in order — seq may legally skip

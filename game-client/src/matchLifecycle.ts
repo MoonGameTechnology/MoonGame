@@ -209,6 +209,14 @@ export function leaveFromEnd(which: EndAction, wasNet: boolean): void {
   }
 }
 
+/** A fresh world starts its own journal, scouting baseline and return digest. */
+export function resetMatchReports(): void {
+  resetEventFeed();
+  resetScoutNews();
+  resetThreatAlerts();
+  forgetAway();
+}
+
 // Install a ready GameState as the live match: reset all interaction state, queues,
 // camera and log, then hide the setup overlay. `aiPlayers` are the seats the local
 // sim drives. Shared by the normal skirmish and (via a hook) the dev test mode.
@@ -245,13 +253,10 @@ export function installMatch(
   forgetAdditive();
   if (chainMode) exitChainMode(); // режим «Приказ» не переживает смену матча
   forgetChainRoutes(); // маршруты принадлежат карте СТАРОГО матча
-  resetEventFeed(); // журнал, сводка возвращения и память боёв — у владельца ленты (REFM-230)
+  resetMatchReports();
   resetFogMemory(); // fog memory belongs to the OLD match — and its vision was written into it
   forgetRadarContacts();
-  resetThreatAlerts(); // тревоги и доклады союзника старого матча — у владельца полосы (REFM-222)
   clearFlak();
-  resetScoutNews(); // названные разведкой цели принадлежат старому матчу
-  forgetAway(); // reset the away-window baseline for the new match
   restoreSpyArchive(); // SPY-20: донесения старой партии — не о мирах этой
   // The match goal, written AFTER the wipe so it is the first line a player can read.
   // Kept honest against the kernel: victoryModule ends on score (SCORE_LIMIT), on

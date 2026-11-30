@@ -390,7 +390,7 @@ describe('REFM-241 — стык с main.ts', () => {
   it('новую подготовку заказывают дверью: вход с фанфарами, новая геометрия, новый матч', () => {
     expect(MAIN.match(/needMapPreparation\(\);/g)).toHaveLength(2);
     expect(LIFE.match(/needMapPreparation\(\);/g)).toHaveLength(1); // новый матч
-    expect(MAIN).toMatch(/if \(fanfare\) needMapPreparation\(\);/);
+    expect(MAIN).toMatch(/if \(fanfare\) \{[^}]*\bneedMapPreparation\(\);/);
     expect(MAIN).not.toMatch(/mapNeedsPreparation/);
   });
 

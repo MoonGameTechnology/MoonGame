@@ -350,6 +350,7 @@ import {
 // Жизненный цикл матча (REFM-219): установка, запуски, уход и выходы.
 import {
   initMatchLifecycle,
+  resetMatchReports,
   installMatch,
   leaveFromEnd,
   leaveMatch,
@@ -755,8 +756,11 @@ initNetSession({
   },
   resolveServer,
   enter: (playerId, fanfare) => {
-    if (fanfare) needMapPreparation();
-    if (fanfare) snd.play('start');
+    if (fanfare) {
+      resetMatchReports();
+      needMapPreparation();
+      snd.play('start');
+    }
     ME = playerId ?? ME;
     pullSeatNicks(true); // кто сидит в соседних креслах — для дипломатии
     disarm('match', MOBILE); // как в соло: выбор, прицелы и окна старой сессии гаснут одной строкой
@@ -766,13 +770,8 @@ initNetSession({
     forgetChainRoutes();
     showConnect(false);
     showHub(false); // hide the hub so inMatch() is true → Back works (BF-31)
-    // Экран настройки — по той же причине. Вход из обозревателя партий открывает
-    // партию в СВЕЖЕМ документе (`/game/<id>`), где этот экран никто не прятал: его
-    // инлайновый display пуст, `inMatch()` читал «настройка открыта», и ‹, Back и
-    // Escape «закрывали» её поверх живой партии вместо выхода (нашёл `smoke:net`).
+    // В свежем документе /game/<id> этот экран ещё открыт, и Back должен выйти из матча.
     setupEl.style.display = 'none';
-    // Тоста «подключён как …» нет: игрок и так видит свою партию, а служебная строка о
-    // соединении была шумом (плейтест 2026-10-17).
   },
   takeSnapshot: (snap, plan) => {
     // Дипломатию, пропущенную в обрыве, досказывает только переподключение

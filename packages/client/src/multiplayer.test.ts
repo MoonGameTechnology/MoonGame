@@ -114,6 +114,29 @@ describe('MultiplayerClient', () => {
     expect(order).toEqual(['snapshot', 'snapshot', 'events:artillery.fired', 'snapshot']);
   });
 
+  it('accepts only the dialled room before and after welcome, even with matching map and sequence', () => {
+    const times: number[] = [];
+    const seen: string[] = [];
+    const client = new MultiplayerClient(new FakeSocket(), {
+      onSnapshot: snap => times.push(snap.state.time),
+      onEvents: events => seen.push(...events.map(e => e.type)),
+    }, 'm');
+    const a = { ...baseState(10), time: 10 };
+    const b = { ...baseState(20), time: 20 };
+    const foreign = { matchId: 'other', seq: 1, state: b };
+    client.receive(JSON.stringify({ ...foreign, type: 'welcome' }));
+    client.receive(welcome(a));
+    const delta = { type: 'delta', seq: 1, delta: diffState(a, b), events: [{ type: 'battle.started' }] };
+    client.receive(JSON.stringify({ ...foreign, type: 'state' }));
+    client.receive(JSON.stringify({ ...delta, matchId: 'other' }));
+    client.receive(JSON.stringify(delta));
+    expect(times).toEqual([10]);
+    expect(seen).toEqual([]);
+    client.receive(JSON.stringify({ ...delta, matchId: 'm' }));
+    expect(times).toEqual([10, 20]);
+    expect(seen).toEqual(['battle.started']);
+  });
+
   it('surfaces rejections and errors, and ignores a delta before any baseline', () => {
     const socket = new FakeSocket();
     let rejected: [string, string] | null = null;
