@@ -641,10 +641,11 @@ export function planetPanelHtml(p: Planet): string {
     ? `<div class="row" style="color:var(--red)">🍽 ${t('side.fleet.hunger')}</div>`
     : '';
   const cover = facts.filter(inDefense).map(worldFactHtml).join(' ');
-  h += pcols([
+  const defenses = pcols([
     defenseHtml(game.radar(p), ME, cover, here, (f) => sumUnits(f.units)),
     garrisonGridHtml(p.garrison, starving),
   ]);
+  h += p.owner ? defenses : `<div class="neutral-defenses">${defenses}</div>`;
   h += buildingsFoldHtml(p.buildings, incomeOf);
   // Эскадра порта (SHU-3.1) — свёрнутым блоком, вместе с приказами звеньев: вылет — дело
   // эскадры, а не стройки мира, и окна «Построить» у него нет.
