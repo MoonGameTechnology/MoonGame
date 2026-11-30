@@ -18,6 +18,29 @@ const host = await serve(
       ),
 );
 
+// Players can inspect the destination while their ship is on its way. The next
+// order must lead from that planet's card back to the ship that carries the troops.
+async function inspectLandingWorld(page, point) {
+  await page.touchscreen.tap(point.x, point.y);
+  const choice = page.locator('.mobile-choices [data-mobile="choose"]').filter({ hasText: '◎' });
+  if (await choice.isVisible()) await choice.tap();
+  const waitForMark = (selector) =>
+    page.waitForFunction(
+      (selector) => {
+        const ring = document.querySelector('.sl-ring').getBoundingClientRect();
+        return document
+          .elementFromPoint(ring.x + ring.width / 2, ring.y + ring.height / 2)
+          ?.closest(selector);
+      },
+      selector,
+      { timeout: 5000 },
+    );
+  const details = '#mobile-sheet:not(.expanded) [data-mobile="details"]';
+  await waitForMark(details);
+  await page.locator(details).first().tap();
+  await waitForMark('#mobile-sheet [data-act="selfleet"]');
+}
+
 async function playAct(page, id) {
   const overlay = page.locator('#spotlight');
   const guide = page.locator('.sl-ring');
@@ -25,6 +48,9 @@ async function playAct(page, id) {
   await tile.click();
   await overlay.waitFor();
   const start = Date.now();
+  const inspect = id === 'first-landing' && page.viewportSize().width < 500;
+  let destination;
+  let inspected = false;
   let previous;
   let lastProgress = start;
   while (!(await tile.isVisible())) {
@@ -38,18 +64,39 @@ async function playAct(page, id) {
       console.error(await page.locator('#mobile-sheet').innerText());
       throw new Error(`No progress at ${step}`);
     }
+    if (inspect && !inspected && step === 'first-landing.arrival') {
+      const hurry = overlay.locator('.sl-hurry:visible');
+      if (process.argv.includes('--fast') && (await hurry.count())) await hurry.click();
+      await page.locator('#spotlight[data-step="first-landing.land"]').waitFor({ timeout: 150000 });
+      continue;
+    }
+    if (inspect && !inspected && step === 'first-landing.land') {
+      assert.ok(destination, 'map location used to issue the course');
+      await inspectLandingWorld(page, destination);
+      inspected = true;
+    }
     if (await page.locator('.sl-next').isVisible()) {
       await page.locator('.sl-next').click();
     } else if (process.argv.includes('--fast') && (await page.locator('.sl-hurry').isVisible())) {
       await page.locator('.sl-hurry').click();
     } else if (await guide.isVisible()) {
       const box = await guide.boundingBox();
-      if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      if (box) {
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        if (
+          inspect &&
+          (step === 'first-landing.destination' || step === 'first-landing.move') &&
+          (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id === 'map', point))
+        )
+          destination = point;
+        await page.mouse.click(point.x, point.y);
+      }
     } else if (await page.locator('.sl-reveal').isVisible()) {
       await page.locator('.sl-reveal').click();
     }
     await page.waitForTimeout(600);
   }
+  if (inspect) assert.ok(inspected, 'recovered the loaded ship from the planet card');
   assert.match(await tile.innerText(), /✓/);
   assert.ok((await page.locator('.gw-result').innerText()).trim());
   console.log(id, page.viewportSize().width, Math.round((Date.now() - start) / 1000) + 's');
