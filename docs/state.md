@@ -402,7 +402,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   прогноз — `decisions/battleForecast.ts`, окна экспедиции — `expeditionWindows.ts`, «Технологии» (дерево плиток) — `techTree.ts`.
 - От 720 px — консоль ПК и планшета (`holographicUi.ts`, окна — `floatingWindows.ts` в полях
   `WindowInsets`, каркас — `pc-frame.css`, масштаб — `decisions/pcScale.ts`); уже — телефон
-  (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). Тап по развилке — карточка
+  (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). У видимой нейтральной планеты окно растёт вместе с содержимым, гарнизон показан плитками, «Пинг» расположен рядом со «Шпионами». Тап по развилке — карточка
   с постройкой крепости. В двух строках шапки своего флота в пути видны отсчёт и игровой день с часом прибытия. Приказы — плитки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`.
 - Шапка матча (`matchTopBar.ts`): чип лимита (`decisions/controlCounter.ts`) открывает список планет
   в порядке управления (`decisions/controlRoster.ts`); карточки мира и флота (`worldFleetCard.ts`,
