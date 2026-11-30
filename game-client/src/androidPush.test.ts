@@ -11,7 +11,7 @@ it('enables Android push only by consent, syncs its four switches, and drops que
   vi.stubGlobal('location', { href: 'https://localhost/index.html', replace });
   let openedMatch = 'cold-match';
   const device = { installation: crypto.randomUUID(), binding: '', pendingRemoval: '',
-    projectId: 'site', permission: 'default' as PushPermission };
+    projectId: '', permission: 'default' as PushPermission };
   let serverKinds: string[] | null = null;
   let offline = false;
   const api = vi.fn(async (url: string, options?: RequestInit) => {
@@ -39,7 +39,10 @@ it('enables Android push only by consent, syncs its four switches, and drops que
   window.dispatchEvent(new Event('averion-push-open'));
   await Promise.resolve();
   expect(replace).toHaveBeenLastCalledWith('https://localhost/index.html?join=warm-match');
-  expect(push.view().state).toBe('guest');
+  expect(push.view().state).toBe('unsupported');
+  device.projectId = 'site';
+  window.dispatchEvent(new Event('online'));
+  await vi.waitFor(() => expect(push.view().state).toBe('guest'));
   base = 'https://playaverion.com';
   await push.refresh();
   expect(push.view().state).toBe('off');

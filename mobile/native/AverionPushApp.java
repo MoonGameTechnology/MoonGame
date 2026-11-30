@@ -14,32 +14,40 @@ import ru.rustore.sdk.pushclient.RuStorePushClient;
 
 // Android can start a cold process directly into the messaging service, before any Activity opens.
 public final class AverionPushApp extends Application {
-    static final CompletableFuture<String> project = new CompletableFuture<>();
+    private CompletableFuture<String> pending;
 
     @Override public void onCreate() {
         super.onCreate();
+        project();
+    }
+
+    // Share an in-flight lookup across callers. A later state query retries an empty result.
+    synchronized CompletableFuture<String> project() {
+        if (pending != null && (!pending.isDone() || !pending.getNow("").isEmpty())) return pending;
+        CompletableFuture<String> result = new CompletableFuture<>();
+        pending = result;
         String pinned = "__PROJECT_ID__";
         if (!pinned.isEmpty()) {
-            initialize(pinned);
-            return;
+            initialize(pinned, result);
+            return result;
         }
         SharedPreferences prefs = getSharedPreferences("averion-push", MODE_PRIVATE);
         String cached = prefs.getString("playerProject", "");
-        if (!cached.isEmpty()) initialize(cached);
-        // A subscribed device already has a cached ID and its SDK is ready before the service starts.
-        // Refresh a changed project for the next launch. On first install wait for discovery.
+        if (!cached.isEmpty()) initialize(cached, result);
+        // A subscribed device initializes immediately at cold start. Discover changes for the next launch.
         new Thread(() -> {
             String id = playerProject(prefs, cached);
-            if (cached.isEmpty()) new Handler(Looper.getMainLooper()).post(() -> initialize(id));
+            if (cached.isEmpty()) new Handler(Looper.getMainLooper()).post(() -> initialize(id, result));
         }, "averion-push-discovery").start();
+        return result;
     }
 
-    private void initialize(String id) {
+    private void initialize(String id, CompletableFuture<String> result) {
         try {
             if (!id.isEmpty()) RuStorePushClient.INSTANCE.init(this, id);
-            project.complete(id);
+            result.complete(id);
         } catch (Exception ex) {
-            project.complete("");
+            result.complete("");
         }
     }
 

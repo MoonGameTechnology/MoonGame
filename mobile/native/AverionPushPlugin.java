@@ -28,7 +28,8 @@ public final class AverionPushPlugin extends Plugin {
     }
 
     @PluginMethod public void state(PluginCall call) {
-        AverionPushApp.project.thenAccept(id -> resolveState(call, id));
+        AverionPushApp app = (AverionPushApp) getContext().getApplicationContext();
+        app.project().thenAccept(id -> resolveState(call, id));
     }
 
     private void resolveState(PluginCall call, String projectId) {
