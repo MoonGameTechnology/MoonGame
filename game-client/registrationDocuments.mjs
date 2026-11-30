@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 export const termsEdition = JSON.parse(read('../packages/protocol/src/registrationTerms.json'));
@@ -18,6 +18,15 @@ export const registrationControls = `<div class="registration-legal">
 </div>`;
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-export const legalDialogs = documents.map(([id, body, key]) =>
-  `<dialog id="legal-${id}" class="legal-document" aria-labelledby="legal-${id}-title"><h2 id="legal-${id}-title" data-i18n="${key}"></h2><div lang="ru" class="legal-body" tabindex="0">${escapeText(body)}</div><button type="button" data-i18n="hud.close"></button></dialog>`
-).join('');
+// Each shipped UI dictionary has both documents embedded for offline registration.
+const languages = readdirSync(new URL('../localization/', import.meta.url))
+  .filter(file => /^[a-z]{2}\.ts$/.test(file)).map(file => file.slice(0, -3)).sort();
+
+export const legalDialogs = documents.map(([id, original, key]) => {
+  const file = id === 'rules' ? 'community' : 'terms';
+  const texts = languages.map(lang => {
+    const body = lang === 'ru' ? original : read(`../localization/legal/${file}-${lang}.txt`);
+    return `<template lang="${lang}">${escapeText(body)}</template>`;
+  }).join('');
+  return `<dialog id="legal-${id}" class="legal-document" aria-labelledby="legal-${id}-title"><h2 id="legal-${id}-title" data-i18n="${key}"></h2><div class="legal-body" tabindex="0"></div><button type="button" data-i18n="hud.close"></button>${texts}</dialog>`;
+}).join('');

@@ -1,4 +1,4 @@
-import { t } from '../../localization/runtime';
+import { LOCALE, t } from '../../localization/runtime';
 import { requestAccountDeletion, sessionToken } from './accountSession';
 
 export function mountPrivacyLinks(): void {
@@ -7,7 +7,16 @@ export function mountPrivacyLinks(): void {
     const dialog = document.getElementById(id) as HTMLDialogElement | null;
     dialog?.querySelector('button')?.addEventListener('click', () => dialog.close());
     document.querySelectorAll(`a[href="#${id}"]`).forEach(link => {
-      link.addEventListener('click', event => { event.preventDefault(); dialog?.showModal(); });
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        const body = dialog?.querySelector<HTMLElement>('.legal-body');
+        const text = dialog?.querySelector<HTMLTemplateElement>(`template[lang="${LOCALE}"]`);
+        if (!dialog || !body || !text) return;
+        body.lang = LOCALE;
+        body.textContent = text.content.textContent;
+        dialog.showModal();
+        body.scrollTop = 0;
+      });
     });
   }
   for (const id of ['cl-privacy', 'cr-privacy', 'hub-privacy']) {
