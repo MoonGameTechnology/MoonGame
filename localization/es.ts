@@ -3634,6 +3634,7 @@ export const es: Record<string, string> = {
   'hub.wallet.auction': 'Títulos: {n}. Abrir subasta',
   'hud.back.title': 'Atrás',
   'hud.command-details': 'Detalles de flota',
+  'hud.mobile.arrives-in': 'En {t}',
   'hud.mobile.cancel': 'Cancelar',
   'hud.mobile.choose': 'Elige un objeto',
   'hud.mobile.choose-hint': 'Hay varios objetos en este punto',

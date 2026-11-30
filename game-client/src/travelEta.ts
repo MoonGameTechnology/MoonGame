@@ -16,6 +16,24 @@
  *    спала, сервер опередил) — просроченное прибытие это ноль, а не «минус два часа».
  */
 
+import {
+  estimateTravelHours, fleetTravelSpeed, FORCED_MARCH_MULT, hoursToMs, journeyDestination,
+  polylineLength, roadAhead, type Context, type Fleet, type FleetMovement, type GameState,
+} from '../../packages/shared-core/src/index';
+
+/** Estimate only the road beyond the scheduled leg, including forks and the final parking point. */
+export function estimatedRouteArrival(
+  state: GameState, fleet: Fleet, move: FleetMovement, rules: Context, boosted: boolean,
+): number {
+  const speed = fleetTravelSpeed(fleet, rules);
+  if (speed <= 0) return move.arrivesAt;
+  // Older records may name the destination without listing the remaining hops.
+  const remaining = move.path?.length
+    ? polylineLength(roadAhead(state, move, move.endT ?? 1)) / speed
+    : estimateTravelHours(state, rules, move.to, journeyDestination(move), fleet);
+  return move.arrivesAt + hoursToMs(rules, restRouteHours(remaining, boosted, FORCED_MARCH_MULT));
+}
+
 /**
  * Остаток маршрута ЗА текущим лейном, в часах (правила 2–3). `rawRestH` — сырая оценка
  * (`null`, если маршрута нет); `mult` — множитель форс-марша, применяется только здесь.

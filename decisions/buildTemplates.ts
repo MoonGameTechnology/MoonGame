@@ -85,7 +85,9 @@ export function parseTemplates(
           (m): m is string => typeof m === 'string' && Object.hasOwn(data.modules, m),
         )
       : [];
-    const tpl: BuildTemplate = { tab: r.tab, hull: r.hull, modules, count: clampCount(r.count) };
+    // Missiles used to share the shuttle catalog. Keep previously saved builds usable.
+    const tab = r.tab === 'squads' && data.units[r.hull]?.warhead ? 'missiles' : r.tab;
+    const tpl: BuildTemplate = { tab, hull: r.hull, modules, count: clampCount(r.count) };
     if (typeof r.name === 'string' && templateName(r.name)) tpl.name = templateName(r.name);
     if (typeof r.troop === 'string' && Object.hasOwn(data.units, r.troop)) tpl.troop = r.troop;
     if (!out.some((t) => sameTemplate(t, tpl) || sameName(t, tpl))) out.push(tpl);

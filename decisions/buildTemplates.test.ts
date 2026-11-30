@@ -11,7 +11,7 @@ import {
 } from './buildTemplates';
 
 const data = shippedGameData();
-const TABS = ['ships', 'support', 'squads', 'infantry', 'vehicles'];
+const TABS = ['ships', 'support', 'squads', 'missiles', 'infantry', 'vehicles'];
 const cruiser: BuildTemplate = {
   tab: 'ships',
   hull: 'cruiser',
@@ -23,6 +23,13 @@ describe('шаблоны заказа', () => {
   it('переживают запись и чтение', () => {
     const raw = JSON.stringify([cruiser]);
     expect(parseTemplates(raw, data, TABS)).toEqual([cruiser]);
+  });
+
+  it('переносит старый ракетный шаблон из шаттлов и сохраняет состав заказа', () => {
+    const old = { tab: 'squads', hull: 'shard_missile', count: 3, modules: [], name: 'Залп' };
+    const list = parseTemplates(JSON.stringify([old]), data, TABS);
+    expect(list).toEqual([{ ...old, tab: 'missiles' }]);
+    expect(parseTemplates(JSON.stringify(list), data, TABS)).toEqual(list);
   });
 
   it('мусор в хранилище не роняет окно', () => {

@@ -4479,6 +4479,7 @@ export const ru: Record<string, string> = {
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': 'Назад',
   'hud.command-details': 'Подробнее о флоте',
+  'hud.mobile.arrives-in': 'Через {t}',
   'hud.mobile.cancel': 'Отмена',
   'hud.mobile.choose': 'Выберите объект',
   'hud.mobile.choose-hint': 'В этой точке несколько объектов',

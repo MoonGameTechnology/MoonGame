@@ -1,6 +1,6 @@
 /** Phone presentation of the real selection/command hosts; no copied game actions. */
 import { t } from '../../localization/runtime';
-import { esc } from './format';
+import { countdownHMS, esc, gameStamp } from './format';
 import { INFO_ICON } from './infoIcon';
 import { mapAimArmed } from './interaction';
 import type { TapPick } from '../../decisions/tapCycle';
@@ -64,6 +64,25 @@ function setAttr(el: HTMLElement, name: string, value: string): void {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
+function fleetArrivalLabels(grab: HTMLButtonElement) {
+  const remaining = document.createElement('small');
+  const arrival = document.createElement('small');
+  remaining.className = 'mobile-arrives-in';
+  arrival.className = 'mobile-arrives-at';
+  grab.appendChild(remaining);
+  grab.appendChild(arrival);
+  return (route: DOMStringMap | undefined, key: string, now: number | null): string => {
+    const show = route !== undefined && now !== null && key === `fleet:${route.fleet}`;
+    grab.classList.toggle('has-arrival', show);
+    if (!show) return '';
+    const at = Number(route.arrive);
+    const approx = route.estimated === undefined ? '' : '≈';
+    setText(remaining, t('hud.mobile.arrives-in', { t: approx + countdownHMS(at - now) }));
+    setText(arrival, gameStamp(at));
+    return `, ${remaining.textContent}, ${arrival.textContent}`;
+  };
+}
+
 export function initMobileHud(host: MobileHudHost) {
   const sheet = document.createElement('section');
   sheet.id = 'mobile-sheet';
@@ -79,6 +98,7 @@ export function initMobileHud(host: MobileHudHost) {
   const subtitle = document.createElement('span');
   grab.appendChild(caption);
   grab.appendChild(subtitle);
+  const updateArrival = fleetArrivalLabels(grab);
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'mobile-close btn-x';
@@ -162,6 +182,7 @@ export function initMobileHud(host: MobileHudHost) {
   let swiped = false;
   let height = 0;
   let panelNode: ChildNode | null = null;
+  let routeEta: HTMLElement | null = null;
   let title = '';
   let sub = '';
   let marks: { text: string; key: string; label: string }[] = [];
@@ -263,6 +284,7 @@ export function initMobileHud(host: MobileHudHost) {
       more: boolean,
       list: MobileChoice[],
       tab: CardTab | null = null,
+      fleetTime: number | null = null,
     ): void {
       if (!active) return;
       if (key !== selected || (expanded && mapAimArmed())) {
@@ -272,6 +294,7 @@ export function initMobileHud(host: MobileHudHost) {
       }
       if (host.side.style.display !== 'none' && panelNode !== host.side.firstChild) {
         panelNode = host.side.firstChild;
+        routeEta = host.side.querySelector<HTMLElement>('.pn-eta');
         title =
           host.side.querySelector('.ptitle > :first-child')?.textContent?.replace(/ ▸$/, '') ?? '';
         marks = [...host.side.querySelectorAll<HTMLElement>('.phead .pbadge')]
@@ -328,13 +351,14 @@ export function initMobileHud(host: MobileHudHost) {
       if (grab.disabled !== fixed) grab.disabled = fixed;
       setText(caption, choosing ? t('hud.mobile.choose') : title);
       setText(subtitle, choosing ? t('hud.mobile.choose-hint') : sub);
+      const timing = updateArrival(mode || fixed ? undefined : routeEta?.dataset, key, fleetTime);
       badges.forEach((badge, i) => {
         const mark = marks[i];
         setText(badge, mark?.text ?? '');
         setHidden(badge, choosing || !mark?.text);
         if (mark) setAttr(badge, 'aria-label', mark.label);
       });
-      setAttr(grab, 'aria-label', fork ? title : `${title} — ${t('hud.mobile.details')}`);
+      setAttr(grab, 'aria-label', fork ? title : `${title}${timing} — ${t('hud.mobile.details')}`);
       setAttr(close, 'aria-label', expanded ? t('hud.mobile.collapse') : t('card.close'));
       const infoLabel = expanded ? t('hud.mobile.collapse') : t('hud.mobile.details');
       setAttr(info, 'aria-label', infoLabel);

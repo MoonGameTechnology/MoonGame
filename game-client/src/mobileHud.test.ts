@@ -4,6 +4,8 @@
  * заново стилизует, и на слабом телефоне это стоило пересчёта стилей в каждом кадре.
  */
 import { afterEach, expect, it, vi } from 'vitest';
+import { t } from '../../localization/runtime';
+import { DAY } from './time';
 import { initMobileHud, type MobileChoice } from './mobileHud';
 
 /** Узел страницы: ровно то, что лист трогает у DOM, и счёт записей в него. */
@@ -168,6 +170,30 @@ it('кадр без перемен ничего не переписывает в
     hud.update(...frame);
     expect(writes(), JSON.stringify(frame)).toBe(before);
   }
+});
+
+it('отсчёт меняется, время прибытия за полночь остаётся тем же, у другого флота метки нет', () => {
+  const { hud, side, made, writes } = boot();
+  const eta = new FakeEl();
+  eta.dataset = { fleet: 'f1', arrive: String(DAY + 60000), estimated: '' };
+  side.found['.pn-eta'] = eta;
+  const grab = made.find((e) => e.className === 'mobile-grab')!;
+  const remaining = made.find((e) => e.className === 'mobile-arrives-in')!;
+  const arrival = made.find((e) => e.className === 'mobile-arrives-at')!;
+  const render = (key: string, now: number | null) => hud.update(key, false, false, [], null, now);
+  render('fleet:f1', DAY - 1000);
+  expect(remaining.textContent).toBe(t('hud.mobile.arrives-in', { t: '≈0:01:01' }));
+  expect(arrival.textContent).toBe(t('fmt.stamp', { d: 2, hm: '00:01' }));
+  const stable = writes();
+  render('fleet:f1', DAY - 1000);
+  expect(writes()).toBe(stable);
+  render('fleet:f1', DAY);
+  expect(remaining.textContent).toBe(t('hud.mobile.arrives-in', { t: '≈0:01:00' }));
+  expect(arrival.textContent).toBe(t('fmt.stamp', { d: 2, hm: '00:01' }));
+  render('fleet:f2', DAY);
+  expect(grab.classList.contains('has-arrival')).toBe(false);
+  render('fleet:f1', null);
+  expect(grab.classList.contains('has-arrival')).toBe(false);
 });
 
 it('перемена по-прежнему доходит до листа', () => {

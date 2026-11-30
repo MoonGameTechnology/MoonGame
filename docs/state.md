@@ -403,7 +403,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - От 720 px — консоль ПК и планшета (`holographicUi.ts`, окна — `floatingWindows.ts` в полях
   `WindowInsets`, каркас — `pc-frame.css`, масштаб — `decisions/pcScale.ts`); уже — телефон
   (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). Тап по развилке — карточка
-  с постройкой крепости. Приказы — плитки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`.
+  с постройкой крепости. В двух строках шапки своего флота в пути видны отсчёт и игровой день с часом прибытия. Приказы — плитки с памяткой `cmdMemo.ts`, черновик — `mobileOrders.ts`.
 - Шапка матча (`matchTopBar.ts`): чип лимита (`decisions/controlCounter.ts`) открывает список планет
   в порядке управления (`decisions/controlRoster.ts`); карточки мира и флота (`worldFleetCard.ts`,
   `fleetCard.ts`), окно «i» мира только сообщает (`decisions/planetDossier.ts`); приказы флота видны,
@@ -412,7 +412,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   список «◇ Авиация» (`aviationPanel.ts`); приказы эскадре — только в её карточке
   (`squadronCardView.ts`), плитками, как у флота (`wingOrders.ts`); приказ есть, но не пройдёт — пунктир с замком и памятка причины (UIX-18.1). Быстрый доступ (`quickDock.ts`): ПК — колонка справа (авиация A, шпионы S, 6 флотов по 📌, Alt+1…6), телефон — «↩» к последнему выделенному.
 - «Производство» (`shipyard.ts`): открывается списком четырёх линий мира, каталог линии —
-  по нажатию на неё (`decisions/productionSections.ts`), над каталогом очередь линии строками со сроком каждого заказа, свёрнутая до «+N»
+  по нажатию на неё (в космопорте — «Шаттлы» и «Ракеты», `decisions/productionSections.ts`), над каталогом очередь линии строками со сроком каждого заказа, свёрнутая до «+N»
   (`decisions/laneQueue.ts`); мир с простаивающей линией отмечен у выбора мира в шапке (`idleProductionLanes`);
   шаблоны сборок (`decisions/buildTemplates.ts`), требования —
   `decisions/productionRequirements.ts` ([production-workbench.md](production-workbench.md)).

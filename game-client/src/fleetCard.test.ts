@@ -571,6 +571,23 @@ describe('свой флот', () => {
     expect(html).toContain('class="pn-eta"');
   });
 
+  it('срок до точки на следующем участке учитывает долю дороги и форс-марш', async () => {
+    const { card, env, put } = await boot();
+    const { ctx, FORCED_MARCH_MULT } = await import('./game');
+    const { fleetTravelSpeed } = await import('../../packages/shared-core/src/index');
+    env.s.planets.N!.position = { x: 100, y: 0 };
+    const firstLegEnd = env.s.time + HOUR;
+    const f = put(fleet('F3', 'p1', null, [{ unit: 'cruiser', count: 1 }], {
+      movement: { from: 'A', to: 'Z', path: ['N'], parkT: 0.25, departedAt: env.s.time, arrivesAt: firstLegEnd },
+    }));
+    const rest = 25 / fleetTravelSpeed(f, ctx(env.s.time, env.s)) * HOUR;
+    const at = () => Number(/data-arrive="([^"]+)"/.exec(card(f.id))?.[1]);
+    expect(card(f.id)).toContain('data-estimated');
+    expect(at()).toBeCloseTo(firstLegEnd + rest);
+    env.march.push(f.id);
+    expect(at()).toBeCloseTo(firstLegEnd + rest / FORCED_MARCH_MULT);
+  });
+
   it('на тропе — отрезок и доля пути', async () => {
     const { card, put } = await boot();
     put(

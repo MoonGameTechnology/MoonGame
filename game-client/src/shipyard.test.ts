@@ -429,7 +429,7 @@ describe('верфь — панель конструктора', () => {
 describe('верфь — окно', () => {
   it('открытая вкладка подсвечена, каркас на месте', () => {
     const html = yardBoxHtml('support', '<i>тело</i>');
-    expect(html).toContain('<button class="cn-tab on" data-ctab="support">');
+    expect(html).toContain('<button class="cn-tab on" data-ctab="support" aria-pressed="true">');
     expect(html).toContain('<div id="constructorbody"><div class="pw-content"><i>тело</i></div></div></section>');
     expect(html).toContain('<nav id="cn-queue" class="pw-lane-list"></nav>');
   });
@@ -943,6 +943,12 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
     expect([...inf, ...veh].sort()).toEqual([...YARD_GROUND_HULLS].sort());
     for (const id of inf) expect(data.units[id]?.kind).toBe('infantry');
     for (const id of veh) expect(data.units[id]?.kind).toBe('vehicle');
+  });
+
+  it('все ракеты отделены от авиации', () => {
+    const missiles = hullsOfTab('missiles');
+    expect(missiles.sort()).toEqual(['cruise_missile', 'nuclear_missile', 'shard_missile']);
+    expect(hullsOfTab('squads').some(id => missiles.includes(id))).toBe(false);
   });
 
   it('десантный челнок (ROS-1.5) заказывается на вкладке «Челноки», а не потерялся', () => {
