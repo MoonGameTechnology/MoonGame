@@ -172,7 +172,7 @@ export async function enterHubByCallsign(page, nick, tap = false) {
   if (!(await page.locator('#cwnick').isVisible())) await press(page.locator('#clogin'));
   await page.locator('#cwnick').fill(nick);
   await press(page.locator('#cwgo'));
-  await page.locator('#hub-play').waitFor({ state: 'visible' });
+  await page.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
 }
 
 /**

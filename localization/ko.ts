@@ -3997,6 +3997,9 @@ export const ko: Record<string, string> = {
   'hero.tree.unlocked': '습득 완료',
 
   // --- friends — Вкладка «Друзья» в хабе: список, заявки, присутствие.
+  'friends.profile.add': '친구 추가',
+  'friends.profile.accept': '요청 수락',
+  'friends.profile.connected': '친구',
   'friends.act.accept': '수락',
   'friends.act.add': '추가',
   'friends.act.cancel': '신청 철회',
@@ -4121,7 +4124,6 @@ export const ko: Record<string, string> = {
   'hub.mine.more': '{n}개 더 — 게임 목록에서',
   'hub.mine.section': '내 매치',
   'hub.mine.start': '매치 시작',
-  'hub.modes': '모드',
   'hub.msgs.aria': '게시판',
   'hub.nav.arsenal': '무기고',
   'hub.nav.corp': '코퍼레이션',
@@ -4133,8 +4135,6 @@ export const ko: Record<string, string> = {
   'hub.onboard.skip': '건너뛰기',
   'hub.onboard.start': '튜토리얼 시작',
   'hub.onboard.sub': '첫 함대, 행성, 전투 — 몇 분이면 끝나요',
-  'hub.play': '온라인 플레이',
-  'hub.play.desc': '실제 상대의 매치는 며칠에 걸쳐 진행돼요',
   'hub.sandbox.title': '샌드박스',
   'solo.save.continue': '이어하기',
   'solo.save.continue.sub': '싱글 플레이 · {map} · {day}일차',

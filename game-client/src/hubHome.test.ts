@@ -35,10 +35,11 @@ describe('главный экран хаба (UIX-10.1)', () => {
   it('дверь стоит над режимами: «Продолжить», за ней обучение, потом список', () => {
     const cont = HOME.indexOf('<button id="hub-solo-continue" class="hub-door"');
     const tutor = HOME.indexOf('<button id="ob-start" class="hub-door"');
-    const modes = HOME.indexOf('data-i18n="hub.modes"');
+    const season = HOME.indexOf('id="hub-season"');
     expect(cont).toBeGreaterThan(-1);
     expect(tutor).toBeGreaterThan(cont);
-    expect(modes).toBeGreaterThan(tutor);
+    expect(season).toBeGreaterThan(tutor);
+    expect(HOME).not.toMatch(/hub-play|data-i18n="hub.modes"/);
   });
 
   it('режимы списком: название и строка, чем режим отличается', () => {
@@ -47,7 +48,7 @@ describe('главный экран хаба (UIX-10.1)', () => {
         /<button id="([\w-]+)" class="hub-mode" type="button"><b data-i18n="([\w.-]+)"><\/b><span data-i18n="([\w.-]+)"><\/span><\/button>/g,
       ),
     ];
-    expect(modes.map((m) => m[1])).toEqual(['hub-solo', 'hub-play', 'hub-sector-zero']);
+    expect(modes.map((m) => m[1])).toEqual(['hub-solo', 'hub-sector-zero']);
     expect(HOME).toContain('id="hub-proving-ground" hidden style="display:none"');
     for (const [, , name, desc] of modes) {
       for (const loc of [ru, en]) {
@@ -55,8 +56,6 @@ describe('главный экран хаба (UIX-10.1)', () => {
         expect(loc[desc!]).not.toBe(loc[name!]);
       }
     }
-    // Капс «ИГРАТЬ СЕЙЧАС» ушёл вместе с прежней главной кнопкой.
-    expect(ru['hub.play']).toBe('Игра по сети');
   });
 
   it('пять вкладок: Домой, Игры, Арсенал, Корпорация, Ещё', () => {

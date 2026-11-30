@@ -108,7 +108,7 @@ try {
   await medals.waitFor({ state: 'visible' });
   await medals.locator('button').first().click();
   await medals.waitFor({ state: 'hidden' });
-  await page.click('#hub-play');
+  await page.click('.hub-nav [data-hub="games"]');
   await page.locator('#mlist .mrow .mbtn').first().click();
   await page.locator('#setup').waitFor({ state: 'visible' });
   await page.locator('#setupmap [data-cand]:not([data-taken])').first().click();

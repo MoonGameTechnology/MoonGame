@@ -24,7 +24,7 @@ try {
     assert.equal(await page.locator('#capk,#hub-android-download,#hub-android-qr').count(), 0);
     await enterHubByCallsign(page, 'RuStoreTester');
     assert.equal(await page.locator('#hub-sector-zero,#sector-zero,[id^="sz-"]').count(), 0);
-    await page.locator('#hub-play').click();
+    await page.locator('.hub-nav [data-hub="games"]').click();
     await page.locator('#cbrowse').waitFor({ state: 'visible' });
     assert.deepEqual(errors, []);
     console.log(`RuStore ${width}: boot, hub and match browser; no campaign`);

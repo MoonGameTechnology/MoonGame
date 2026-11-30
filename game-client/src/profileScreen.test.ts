@@ -90,6 +90,48 @@ describe('публичный профиль и устаревшие ответы
       authorizedBase: async () => ({ base: 'https://server', token: 'session' }),
     };
   }
+  it.each([
+    { kind: 'none', action: '/friends/request', body: { callsign: 'Other' }, label: 'friends.profile.add', result: 'friends.sent' },
+    { kind: 'incoming', action: '/friends/other-id/accept', body: {}, label: 'friends.profile.accept', result: 'friends.profile.connected' },
+  ])('sends one social action from the public profile ($kind)', async ({ kind, action, body, label, result }) => {
+    const root = fakeOverlay();
+    const friendsChanged = vi.fn();
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => url.includes('/friends/')
+        ? { ok: true }
+        : { ...publicData('Other'), friendship: { kind, accountId: 'other-id' } },
+    }));
+    vi.stubGlobal('fetch', fetcher);
+    initProfile({ ...host(root), friendsChanged }).open('Other');
+    await tick();
+    expect(root.html()).toContain(t(label));
+    const button = { closest: (selector: string) => selector === '[data-profile-friend]' ? button : null };
+    root.fire(button);
+    root.fire(button);
+    await tick();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledWith('https://server' + action, expect.objectContaining({
+      method: 'POST', body: JSON.stringify(body), headers: expect.objectContaining({ authorization: 'Bearer session' }),
+    }));
+    expect(root.html()).toContain(t(result));
+    expect(root.html()).not.toContain('data-profile-friend');
+    expect(friendsChanged).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a refused request actionable and displays the reason', async () => {
+    const root = fakeOverlay();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/friends/')
+      ? { ok: false, json: async () => ({ error: 'E_LIMIT' }) }
+      : { ok: true, json: async () => ({ ...publicData('Other'), friendship: { kind: 'none' } }) }));
+    initProfile(host(root)).open('Other');
+    await tick();
+    root.fire({ closest: (s: string) => s === '[data-profile-friend]' ? {} : null });
+    await tick();
+    expect(root.html()).toContain(t('friends.err.limit'));
+    expect(root.html()).toContain('data-profile-friend>');
+  });
+
   it('чужая карточка читает именно чужой профиль и не показывает валюту владельца', async () => {
     const fetcher = vi.fn(async () => ({ ok: true, json: async () => publicData('Other') }));
     vi.stubGlobal('fetch', fetcher);
@@ -101,7 +143,7 @@ describe('публичный профиль и устаревшие ответы
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(root.html()).toContain('Other');
     expect(root.html()).not.toMatch(/pf-cur|data-portrait=|data-ps="save"|9999|Owner/);
-    expect(root.html()).not.toMatch(/pf-bot-badge|pf-history|Последние матчи/);
+    expect(root.html()).not.toMatch(/pf-bot-badge|pf-history|Последние матчи|data-profile-friend/);
   });
   it.each([
     {

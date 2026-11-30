@@ -281,7 +281,7 @@ try {
     await boot.goto(site.url + '/player');
     await waitForApp(boot);
     await boot.locator('#cnew').click();
-    await boot.locator('#hub-play').waitFor();
+    await boot.locator('.hub-nav [data-hub="games"]').waitFor();
     assert.equal(await boot.locator('#hub-solo').count(), 0, 'в боевой сборке нет одиночной схватки');
   });
   await boot.close();

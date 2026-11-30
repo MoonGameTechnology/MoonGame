@@ -748,3 +748,19 @@
 
 .hero-reward-dialog .mr-module { overflow: hidden; }
 .hero-reward-dialog .mr-module .hero-portrait { width: 100%; height: 100%; }
+
+#profile .pf-friend {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--cyan);
+}
+#profile .pf-friend-state {
+  color: var(--sf-dim);
+  font-size: var(--fs-caption);
+}
+#profile .pf-friend, #profile .pf-friend-state {
+  flex: 0 1 auto;
+  text-align: center;
+}

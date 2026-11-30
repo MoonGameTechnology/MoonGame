@@ -9,7 +9,7 @@ import {
   type PlayerProfile,
 } from '@void/protocol';
 import type { Identity } from './matchApi';
-import type { CommanderStore, UserStore, CorpStore } from './store';
+import type { CommanderStore, UserStore, CorpStore, FriendStore } from './store';
 import type { ProfileStore } from './profileStore';
 import type { RegistrationRewardStore } from './registrationRewardStore';
 import { botProfileTotals } from './botStartingCareer';
@@ -18,6 +18,7 @@ import { slidingWindowIpLimiter } from './rateLimit';
 
 export interface ProfileApiDeps {
   profiles: ProfileStore;
+  friends?: Pick<FriendStore, 'edgesOf'>;
   corporations?: Pick<CorpStore, 'membershipOf' | 'getCorp'>;
   users: Pick<UserStore, 'findUser' | 'findById'>;
   commanders: Pick<CommanderStore, 'xpOf'>;
@@ -83,7 +84,21 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
         ? await deps.users.findById(who.accountId)
         : await deps.users.findUser(login);
     // Real accounts always retain their own profile, even if a roster has a colliding name.
-    if (user) return view(user.userId, user.login, user.userId === who.accountId);
+    if (user) {
+      const owner = user.userId === who.accountId;
+      if (owner || !deps.friends) return view(user.userId, user.login, owner);
+      const [profile, edges] = await Promise.all([
+        view(user.userId, user.login, false),
+        deps.friends.edgesOf(who.accountId).catch(() => null),
+      ]);
+      if (edges) {
+        const edge = edges.find(e => e.accountId === user.userId);
+        profile.friendship = edge?.kind === 'incoming'
+          ? { kind: 'incoming', accountId: edge.accountId }
+          : { kind: edge?.kind ?? 'none' };
+      }
+      return profile;
+    }
     if (!login || !deps.bots) return reply.code(404).send({ error: 'E_NO_PROFILE' });
     const bot = await deps.bots.findByLogin(login);
     if (!bot) return reply.code(404).send({ error: 'E_NO_PROFILE' });

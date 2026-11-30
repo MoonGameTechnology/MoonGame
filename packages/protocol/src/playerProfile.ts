@@ -62,7 +62,13 @@ export interface PlayerCareer {
   };
   modes: Record<string, { matches: number; wins: number }>;
 }
+export type ProfileFriendship =
+  | { kind: 'none' | 'outgoing' | 'friend' }
+  | { kind: 'incoming'; accountId: string };
+
 export interface PlayerProfile extends ProfileAppearance {
+  /** Relation to the signed-in viewer. Present only on other human players' cards. */
+  friendship?: ProfileFriendship;
   career?: PlayerCareer | null;
   statistics?: { matches: number; wins: number };
   corporation?: { id: string; name: string } | null;

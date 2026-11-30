@@ -497,7 +497,6 @@ function createHubNews() {
 }
 
 function initHubGameDoors(): void {
-  $('hub-play').addEventListener('click', () => hubTab('games'));
   // Одиночная схватка — только в тестовых сборках (`<!--dev-only-->`, заказ 2026-11-25).
   document.getElementById('hub-solo')?.addEventListener('click', () => {
     leaveMatch();
@@ -643,6 +642,9 @@ export function initHubScreen(host: HubScreenHost): void {
   if (!__SECTOR_ZERO_ONLY__)
     profile = initProfile({
       root: () => $('profile'),
+      friendsChanged: () => {
+        if (friends && hubEl.dataset.panel === 'friends') detach('friends roster', friends.refresh());
+      },
       identity: () => profileKey(),
       readAppearance: readProfileAppearance,
       writeAppearance: (value) => writeRaw(profileKey(), JSON.stringify(value)),

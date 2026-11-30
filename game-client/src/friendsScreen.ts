@@ -22,6 +22,7 @@
  * (`decisions/friendInvite.ts`), и сервер ещё раз проверит, что место в ней у вас есть.
  */
 import { t } from '../../localization/runtime';
+import { friendApi, friendErrorText } from './friendApi';
 import { esc } from './format';
 import { bindGuestSignIn, guestGateHtml } from './guestGate';
 import { detach } from './detach';
@@ -233,26 +234,6 @@ export interface FriendsHost {
   signIn?(): void;
 }
 
-/** Человекочитаемая причина отказа сервера — по СТАБИЛЬНОМУ коду, а не по тексту. */
-function failText(code: string): string {
-  switch (code) {
-    case 'E_NO_ACCOUNT':
-      return t('friends.err.no-account');
-    case 'E_SELF':
-      return t('friends.err.self');
-    case 'E_EXISTS':
-      return t('friends.err.exists');
-    case 'E_LIMIT':
-      return t('friends.err.limit');
-    case 'E_RATE_LIMITED':
-      return t('friends.err.too-fast');
-    case 'E_NOT_SEATED':
-      return t('friends.err.not-seated');
-    default:
-      return t('friends.err.generic');
-  }
-}
-
 export function initFriends(host: FriendsHost): { refresh: () => Promise<void> } {
   let rows: FriendRow[] = [];
   let invites: FriendInvite[] = [];
@@ -275,29 +256,12 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
       return 'E_GUEST';
     }
     signedIn = true;
-    try {
-      const res = await fetch(`${auth.base}${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: {
-          authorization: `Bearer ${auth.token}`,
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      const parsed = (await res.json().catch(() => null)) as {
-        rows?: unknown;
-        invites?: unknown;
-        hideMatches?: unknown;
-        error?: unknown;
-      } | null;
-      if (!res.ok) return typeof parsed?.error === 'string' ? parsed.error : 'E_HTTP';
-      if (Array.isArray(parsed?.rows)) rows = parsed.rows as FriendRow[];
-      if (Array.isArray(parsed?.invites)) invites = parsed.invites as FriendInvite[];
-      if (typeof parsed?.hideMatches === 'boolean') hideMatches = parsed.hideMatches;
-      return null;
-    } catch {
-      return 'E_OFFLINE';
-    }
+    const parsed = await friendApi(auth, path, body);
+    if (parsed.error) return parsed.error;
+    if (Array.isArray(parsed.rows)) rows = parsed.rows as FriendRow[];
+    if (Array.isArray(parsed.invites)) invites = parsed.invites as FriendInvite[];
+    if (typeof parsed.hideMatches === 'boolean') hideMatches = parsed.hideMatches;
+    return null;
   }
 
   async function refresh(): Promise<void> {
@@ -316,7 +280,7 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
       'друзья: заявка в друзья',
       (async () => {
         const err = await call('/friends/request', { callsign });
-        note = err ? failText(err) : t('friends.sent.ok', { who: callsign });
+        note = err ? friendErrorText(err) : t('friends.sent.ok', { who: callsign });
         if (!err) await call('/friends');
         paint();
       })(),
@@ -331,7 +295,7 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
       'друзья: приглашение в партию',
       (async () => {
         const err = await call(`/friends/${encodeURIComponent(accountId)}/invite`, { matchId });
-        note = err ? failText(err) : t('friends.invite.sent', { who });
+        note = err ? friendErrorText(err) : t('friends.invite.sent', { who });
         paint();
       })(),
     );
@@ -345,7 +309,7 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
       'друзья: скрывать мои партии',
       (async () => {
         const err = await call('/friends/privacy', { hideMatches: hide });
-        if (err) note = failText(err);
+        if (err) note = friendErrorText(err);
         else hideMatches = hide;
         paint(); // при отказе галочка вернётся к тому, что знает сервер
       })(),
@@ -392,7 +356,7 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
       'друзья: ответ на заявку',
       (async () => {
         const err = await call(`/friends/${encodeURIComponent(id)}/${act}`, {});
-        note = err ? failText(err) : '';
+        note = err ? friendErrorText(err) : '';
         await call('/friends'); // перечитываем список целиком: сервер — источник правды
         paint();
       })(),

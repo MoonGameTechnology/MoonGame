@@ -29,6 +29,7 @@ import { parseMedals, parseCorpRecord, parseMemberships, sortMembers, type CorpR
 import { corpEmblem } from './corpEmblems';
 import { accountLevel } from '../../decisions/playerCareer';
 import { detach } from './detach';
+import { friendApi, friendErrorText } from './friendApi';
 import {
   defaultAppearance,
   parseAppearance,
@@ -313,8 +314,19 @@ export function accountCareerHtml(profile: PlayerProfile, ready: boolean): strin
   );
 }
 
+function profileFriendHtml(relation: PlayerProfile['friendship'], busy: boolean): string {
+  if (!relation) return '';
+  if (relation.kind === 'friend' || relation.kind === 'outgoing') {
+    const label = relation.kind === 'friend' ? t('friends.profile.connected') : t('friends.sent');
+    return `<span class="pf-friend-state" role="status">${esc(label)}</span>`;
+  }
+  const label = relation.kind === 'incoming' ? t('friends.profile.accept') : t('friends.profile.add');
+  return `<button type="button" class="pf-friend btn-second" data-profile-friend${busy ? ' disabled' : ''}>${esc(label)}</button>`;
+}
+
 /** What the dossier needs from the shell. */
 export interface ProfileHost {
+  friendsChanged?(): void;
   /** Scope cache and pending requests to the selected server AND account. */
   identity?(): string;
   readAppearance?(): unknown;
@@ -332,6 +344,38 @@ export interface ProfileHost {
    *  server, no accounts, or no session token a prior join already stashed — the card
    *  must never prompt for a password just to LOOK at the dossier. */
   authorizedBase(): Promise<{ base: string; token: string } | null>;
+}
+
+function bindProfileTabKeys(root: HTMLElement, openTab: (tab: ProfileTab) => void): void {
+  // Arrow keys, Home and End walk the tabs (the WAI-ARIA tabs pattern); focus follows.
+  root.addEventListener('keydown', (ev) => {
+    const e = ev as KeyboardEvent;
+    const at = parseProfileTab(
+      (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-pstab]')?.dataset.pstab,
+    );
+    if (!at) return;
+    const i = PROFILE_TABS.indexOf(at);
+    const last = PROFILE_TABS.length - 1;
+    const to =
+      e.key === 'ArrowRight'
+        ? i === last
+          ? 0
+          : i + 1
+        : e.key === 'ArrowLeft'
+          ? i === 0
+            ? last
+            : i - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? last
+              : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    const next = PROFILE_TABS[to]!;
+    openTab(next);
+    (root.querySelector?.(`[data-pstab="${next}"]`) as HTMLElement | null)?.focus();
+  });
 }
 
 /** Wire the dossier up. Call once at boot (it attaches the overlay's click delegate);
@@ -413,7 +457,7 @@ export function initProfile(host: ProfileHost): {
       const studio = profileStudioHtml(custom, state, profileCareerHtml(view, preview) + lessonBadgesHtml(view.nick));
       root.innerHTML = profileHtml({ ...view, studio }) + profileSaveBarHtml(state);
     } else {
-      root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div></div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;
+      root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div>${profileFriendHtml(ready ? custom.friendship : undefined, saving)}</div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;
     }
     const body = root.querySelector?.('.pf-body');
     if (body) {
@@ -504,6 +548,27 @@ export function initProfile(host: ProfileHost): {
     paint();
   }
 
+  async function changeFriendship(): Promise<void> {
+    const relation = custom.friendship;
+    const n = generation;
+    if (!target || !ready || !auth || saving || !current(n) ||
+        (relation?.kind !== 'none' && relation?.kind !== 'incoming')) return;
+    const actor = identity;
+    const incoming = relation.kind === 'incoming';
+    saving = true;
+    notice = '';
+    paint();
+    const { error } = incoming
+      ? await friendApi(auth, `/friends/${encodeURIComponent(relation.accountId)}/accept`, {})
+      : await friendApi(auth, '/friends/request', { callsign: custom.login });
+    if (!error && actor === currentIdentity()) host.friendsChanged?.();
+    if (!current(n)) return;
+    if (!error) custom.friendship = { kind: incoming ? 'friend' : 'outgoing' };
+    else if (error === 'E_EXISTS' || error === 'E_NO_EDGE') await refresh(n);
+    else notice = friendErrorText(error);
+    if (current(n)) { saving = false; paint(); }
+  }
+
   async function save(): Promise<void> {
     if (!ready || saving || target !== undefined || !dirty()) return;
     const n = generation;
@@ -564,6 +629,10 @@ export function initProfile(host: ProfileHost): {
     const tg = ev.target as HTMLElement;
     if (tg.closest('[data-profile-corp-back]')) {
       close();
+      return;
+    }
+    if (tg.closest('[data-profile-friend]')) {
+      detach('profile friendship', changeFriendship());
       return;
     }
     const corpButton = tg.closest<HTMLElement>('[data-profile-corp]');
@@ -658,35 +727,7 @@ export function initProfile(host: ProfileHost): {
     paint();
   });
 
-  // Arrow keys, Home and End walk the tabs (the WAI-ARIA tabs pattern); focus follows.
-  host.root().addEventListener('keydown', (ev) => {
-    const e = ev as KeyboardEvent;
-    const at = parseProfileTab(
-      (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-pstab]')?.dataset.pstab,
-    );
-    if (!at) return;
-    const i = PROFILE_TABS.indexOf(at);
-    const last = PROFILE_TABS.length - 1;
-    const to =
-      e.key === 'ArrowRight'
-        ? i === last
-          ? 0
-          : i + 1
-        : e.key === 'ArrowLeft'
-          ? i === 0
-            ? last
-            : i - 1
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? last
-              : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    const next = PROFILE_TABS[to]!;
-    openTab(next);
-    (host.root().querySelector?.(`[data-pstab="${next}"]`) as HTMLElement | null)?.focus();
-  });
+  bindProfileTabKeys(host.root(), openTab);
 
   return {
     open: (login) => {
