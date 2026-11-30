@@ -49,6 +49,7 @@ import {
   takeJoinToken,
 } from './accountSession';
 import { detach } from './detach';
+import { matchJournal, journalStore } from './matchJournal';
 import { resetFogMemory } from './mapFog';
 import { getPlatform } from './platform/host';
 import { admittedEvents, wsClosedProps } from '../../decisions/sessionAnalytics';
@@ -254,6 +255,7 @@ function stopNetTimers(): void {
 export function leaveNetwork(): void {
   useMatchCatalog();
   useNetworkRules();
+  matchJournal.close();
   userClosed = true;
   NET = false;
   netAdmitted = false;
@@ -335,6 +337,11 @@ function netClientFor(seat: string): MultiplayerClient {
           // Authored maps reuse node IDs; intel belongs to this match, not the previous one.
           if (plan.fanfare) resetFogMemory();
           game.enter(snap.playerId, plan.fanfare);
+          const player = snap.playerId && snap.state.players[snap.playerId];
+          if (player) {
+            const key = JSON.stringify([seat, snap.playerId, player.claimedAt ?? null, player.freedAt ?? null]);
+            detach('restore match journal', matchJournal.open(key, journalStore));
+          }
           // Latency probe: ping every 2s with a client timestamp the pong echoes.
           if (pingTimer) clearInterval(pingTimer);
           pingTimer = setInterval(pingVisibility, 2000);
