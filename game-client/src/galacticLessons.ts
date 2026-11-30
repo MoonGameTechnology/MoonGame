@@ -19,7 +19,15 @@ import { type GameData, type GameState } from '../../packages/shared-core/src/in
 import { t } from '../../localization/runtime';
 import { readLocal, writeLocal } from './localStore';
 import type { Rect, SpotlightStep } from './spotlight';
-import { aiming, mobileDraft, selFleet, selSquadron, strikeAim, troopsPlan } from './interaction';
+import {
+  aiming,
+  mobileChoices,
+  mobileDraft,
+  selFleet,
+  selSquadron,
+  strikeAim,
+  troopsPlan,
+} from './interaction';
 import { hangarBadgeRect } from './mapHangars';
 import { esc } from './format';
 import { qualifications, lessonTitle } from './lessonQualifications';
@@ -111,17 +119,133 @@ interface LessonHost {
   anchor(id: string): Rect | null;
 }
 
-export function lessonSteps(
+const visibleSelector = (...selectors: string[]) =>
+  selectors.find((selector) =>
+    Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length),
+  ) ?? null;
+
+const command = (name: string) =>
+  visibleSelector(
+    `[data-cmd="${name}"]:not(:disabled)`,
+    '#mobile-sheet.expanded .mobile-close',
+    '[data-cmd="more"]:not(.on)',
+  );
+
+function fleetOrders(
   id: GalacticLesson,
-  original: SpotlightStep[],
   h: LessonHost,
-): SpotlightStep[] {
+  step: (name: string, when: () => boolean) => SpotlightStep,
+  won: () => boolean,
+) {
   const ship = () =>
     id === 'first-landing'
       ? landingFrigate(h.world(), h.me)
       : id === 'flagship-support'
         ? guideHeroFleet(h.world(), h.me)
         : h.world().fleets[LESSON_FLEET];
+  const location = () => ship()?.location ?? h.home;
+  const selected = () => !!ship() && selFleet === ship()?.id;
+  const fleetSelector = (): string | null => {
+    const f = ship();
+    if (!f) return null;
+    const choice = mobileChoices.findIndex((p) => p.kind === 'fleet' && p.id === f.id);
+    if (choice >= 0) return `#mobile-sheet [data-mobile="choose"][data-index="${choice}"]`;
+    const atOrbit = !!f.location && h.selected() === f.location;
+    return visibleSelector(
+      `[data-act="selfleet"][data-arg="${CSS.escape(f.id)}"]`,
+      atOrbit
+        ? '#mobile-sheet:not(.expanded) [data-mobile="details"]'
+        : '#mobile-sheet.expanded .mobile-close',
+    );
+  };
+  // An order belongs to a specific fleet. If the player inspects a planet (or
+  // another fleet), first guide them back to that ship through its orbit list.
+  const fleetStep = (
+    copy: string,
+    done: () => boolean,
+    control: () => string | null,
+    mark?: () => Rect | null,
+    show?: () => void,
+  ): SpotlightStep => ({
+    ...step(copy, done),
+    instruction: () => (selected() ? copy : 'gw.select-fleet'),
+    selector: () => (selected() ? control() : fleetSelector()),
+    anchor: () => {
+      if (selected()) return mark?.() ?? null;
+      const orbit = ship()?.location;
+      return orbit && h.selected() !== orbit && !fleetSelector() ? h.anchor(orbit) : null;
+    },
+    reveal: () => {
+      if (!selected()) h.showFleet(location());
+      else if (show) show();
+      else {
+        const selector = control();
+        if (selector) document.querySelector(selector)?.scrollIntoView({ block: 'nearest' });
+      }
+    },
+  });
+  const selectFleet = (): SpotlightStep => ({
+    ...fleetStep('gw.select-fleet', selected, () => null),
+    subtle: true,
+    focus: () => {
+      if (!selected()) h.showFleet(location());
+    },
+  });
+  const flyTo = (name: string, destination: string): SpotlightStep[] => {
+    const arrived = () => ship()?.location === destination;
+    const flying = () =>
+      arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
+    const drafted = () =>
+      mobileDraft?.order === 'move' &&
+      mobileDraft.fleetIds.includes(ship()?.id ?? '') &&
+      mobileDraft.target.kind === 'planet' &&
+      mobileDraft.target.id === destination;
+    // Arming, picking and confirming all recover if the player cancels the draft
+    // or changes selection between steps.
+    const courseStep = (phase: string, done: () => boolean): SpotlightStep => ({
+      ...fleetStep(
+        name,
+        done,
+        () => {
+          if (drafted()) return visibleSelector('[data-cmd="mobile-send"]:not(:disabled)');
+          return aiming ? null : command('move');
+        },
+        () => (aiming && !drafted() ? h.anchor(destination) : null),
+        () => h.show(destination),
+      ),
+      id: id + '.' + phase,
+    });
+    return [
+      courseStep('move', () => (selected() && aiming) || drafted() || flying()),
+      courseStep('destination', () => drafted() || flying()),
+      courseStep('confirm', flying),
+      { ...step(name, arrived), id: id + '.arrival', watch: isAcademyAct(id) },
+    ];
+  };
+  const transfer = (load: boolean): SpotlightStep => {
+    const name = load ? 'gw.load' : 'gw.unload';
+    return fleetStep(
+      name,
+      load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
+      () => {
+        if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
+        if (!troopsPlan) return command('troops');
+        return visibleSelector(
+          '[data-cmd="tok"]:not(:disabled)',
+          `[data-cmd="tmax"][data-unit="militia"][data-dir="${load ? 1 : -1}"]:not(:disabled)`,
+          `[data-cmd="tdirection"][data-direction="${load ? 'load' : 'unload'}"]`,
+        );
+      },
+    );
+  };
+  return { ship, selectFleet, fleetStep, flyTo, transfer };
+}
+
+export function lessonSteps(
+  id: GalacticLesson,
+  original: SpotlightStep[],
+  h: LessonHost,
+): SpotlightStep[] {
   const won = () => lessonWon(id, h.world(), h.me, h.data);
   const target = GUIDE_ASSAULT;
   const step = (name: string, when: () => boolean, mark?: string): SpotlightStep => ({
@@ -142,76 +266,7 @@ export function lessonSteps(
         gate: false,
         subtle: true,
       }));
-  const location = () => ship()?.location ?? h.home;
-  const selectFleet = (): SpotlightStep => ({
-    ...step('gw.select-fleet', () => !!ship() && selFleet === ship()?.id),
-    subtle: true,
-    selector: () => {
-      const fleet = ship();
-      return fleet
-        ? visibleSelector(
-            `[data-act="selfleet"][data-arg="${CSS.escape(fleet.id)}"]`,
-            '#mobile-sheet:not(.expanded) [data-mobile="details"]',
-          )
-        : null;
-    },
-    reveal: () => h.showFleet(location()),
-    focus: () => h.showFleet(location()),
-  });
-  const visibleSelector = (...selectors: string[]) =>
-    selectors.find((selector) =>
-      Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length),
-    ) ?? null;
-  // The same order bar appears in two different places on phones and desktops.
-  const command = (name: string) =>
-    visibleSelector(
-      `[data-cmd="${name}"]:not(:disabled)`,
-      '#mobile-sheet.expanded .mobile-close',
-      '[data-cmd="more"]',
-      '#mobile-sheet [data-mobile="details"]',
-    );
-  const flyTo = (name: string, destination: string): SpotlightStep[] => {
-    const arrived = () => ship()?.location === destination;
-    const flying = () =>
-      arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
-    const drafted = () =>
-      mobileDraft?.order === 'move' &&
-      mobileDraft.target.kind === 'planet' &&
-      mobileDraft.target.id === destination;
-    return [
-      {
-        ...step(name, () => aiming || drafted() || flying()),
-        id: id + '.move',
-        selector: () => command('move'),
-      },
-      {
-        ...step(name, () => drafted() || flying(), destination),
-        id: id + '.destination',
-        anchor: () => (aiming ? h.anchor(destination) : null),
-        selector: () => (aiming ? null : command('move')),
-      },
-      { ...step(name, flying), id: id + '.confirm', selector: () => command('mobile-send') },
-      { ...step(name, arrived), id: id + '.arrival', watch: isAcademyAct(id) },
-    ];
-  };
-  const transfer = (load: boolean): SpotlightStep => {
-    const name = load ? 'gw.load' : 'gw.unload';
-    return {
-      ...step(
-        name,
-        load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
-      ),
-      selector: () => {
-        if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
-        if (!troopsPlan) return command('troops');
-        return visibleSelector(
-          '[data-cmd="tok"]:not(:disabled)',
-          `[data-cmd="tmax"][data-unit="militia"][data-dir="${load ? 1 : -1}"]:not(:disabled)`,
-          `[data-cmd="tdirection"][data-direction="${load ? 'load' : 'unload'}"]`,
-        );
-      },
-    };
-  };
+  const { ship, selectFleet, fleetStep, flyTo, transfer } = fleetOrders(id, h, step, won);
   const construct = (copy: string, at: string, building: string): SpotlightStep => ({
     ...step(copy, () => guideBuildingOrdered(h.world(), at, h.me, building)),
     subtle: true,
@@ -282,10 +337,11 @@ export function lessonSteps(
       selectFleet(),
       transfer(true),
       ...flyTo('gw.fly', target),
-      {
-        ...step('gw.land', () => !!ship()?.assaultLanding || !!ship()?.battleId || won()),
-        selector: () => command('attack'),
-      },
+      fleetStep(
+        'gw.land',
+        () => !!ship()?.assaultLanding || !!ship()?.battleId || won(),
+        () => command('attack'),
+      ),
       { ...step('gw.land', won), id: id + '.capture', watch: true },
     ];
   }
@@ -331,10 +387,11 @@ export function lessonSteps(
       selectFleet(),
       ...flyTo('gw.join', target),
       { ...selectFleet(), id: id + '.escort-selected' },
-      {
-        ...step('gw.rally', won),
-        selector: () => visibleSelector('[data-cmd="castdo"][data-ab="rally"]') ?? command('cast'),
-      },
+      fleetStep(
+        'gw.rally',
+        won,
+        () => visibleSelector('[data-cmd="castdo"][data-ab="rally"]') ?? command('cast'),
+      ),
     ];
   if (id === 'navigation')
     return [
@@ -396,10 +453,11 @@ export function lessonSteps(
   if (id === 'assault')
     return [
       selectFleet(),
-      {
-        ...step('gw.land', () => !!ship()?.assaultLanding || !!ship()?.battleId || won()),
-        selector: () => command('attack'),
-      },
+      fleetStep(
+        'gw.land',
+        () => !!ship()?.assaultLanding || !!ship()?.battleId || won(),
+        () => command('attack'),
+      ),
       { ...step('gw.land', won), id: 'assault.capture' },
     ];
   return [selectFleet(), transfer(true), ...flyTo('gw.fly', target), transfer(false)];
