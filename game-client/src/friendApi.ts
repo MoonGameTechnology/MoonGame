@@ -5,6 +5,7 @@ export interface FriendSession { base: string; token: string }
 export interface FriendReply {
   error?: string;
   rows?: unknown;
+  incoming?: number;
   invites?: unknown;
   hideMatches?: unknown;
 }

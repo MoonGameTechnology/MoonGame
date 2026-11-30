@@ -166,6 +166,13 @@ export function registerFriendApi(app: FastifyInstance, deps: FriendApiDeps): vo
     return ago <= ONLINE_MS ? { kind: 'online' } : { kind: 'seen', agoMs: ago };
   };
 
+  app.get('/friends/attention', async (request, reply) => {
+    const who = await identified(request, reply);
+    if (!who) return { error: 'E_UNAUTHORIZED' };
+    const edges = await service.list(who.accountId);
+    return { incoming: edges.filter(edge => edge.kind === 'incoming').length };
+  });
+
   app.get('/friends', async (request, reply) => {
     const who = await identified(request, reply);
     if (!who) return { error: 'E_UNAUTHORIZED' };

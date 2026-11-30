@@ -220,6 +220,9 @@ export function friendsPanelHtml(
 
 /** Что вкладке нужно от хаба. */
 export interface FriendsHost {
+  identity?(): string;
+  attention?(count: number): void;
+  rosterVisible?(): boolean;
   openPlayer?(login: string): void;
   /** Панель вкладки (`#hp-friends`) — она же делегат кликов. */
   root(): HTMLElement;
@@ -234,7 +237,25 @@ export interface FriendsHost {
   signIn?(): void;
 }
 
-export function initFriends(host: FriendsHost): { refresh: () => Promise<void> } {
+export function initFriends(host: FriendsHost) {
+  let pollVersion = 0;
+  let rosterVersion = 0;
+  let viewer = host.identity?.();
+  async function pollAttention(): Promise<void> {
+    const identity = host.identity?.();
+    if (identity !== viewer) {
+      viewer = identity;
+      host.attention?.(0);
+    }
+    const version = ++pollVersion;
+    const auth = await host.authorizedBase();
+    const reply = auth ? await friendApi(auth, '/friends/attention') : { incoming: 0 };
+    if (version !== pollVersion || identity !== host.identity?.()) return;
+    if (typeof reply.incoming !== 'number') return;
+    host.attention?.(reply.incoming);
+    if (auth && host.rosterVisible?.() && reply.incoming !== rows.filter(row => row.kind === 'incoming').length)
+      await refresh();
+  }
   let rows: FriendRow[] = [];
   let invites: FriendInvite[] = [];
   let hideMatches = false;
@@ -250,7 +271,10 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
   /** Одно место, где экран говорит с сервером. Любой сбой — тихий: список остаётся
    *  прежним, потому что «не дозвонились» это не «друзей не стало». */
   async function call(path: string, body?: unknown): Promise<string | null> {
+    const identity = host.identity?.();
+    const version = path === '/friends' ? ++rosterVersion : rosterVersion;
     const auth = await host.authorizedBase();
+    if (identity !== host.identity?.()) return 'E_STALE';
     if (!auth) {
       signedIn = false;
       return 'E_GUEST';
@@ -258,7 +282,12 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
     signedIn = true;
     const parsed = await friendApi(auth, path, body);
     if (parsed.error) return parsed.error;
-    if (Array.isArray(parsed.rows)) rows = parsed.rows as FriendRow[];
+    if (identity !== host.identity?.() || (path === '/friends' && version !== rosterVersion)) return 'E_STALE';
+    if (Array.isArray(parsed.rows)) {
+      rows = parsed.rows as FriendRow[];
+      pollVersion++;
+      host.attention?.(rows.filter(row => row.kind === 'incoming').length);
+    }
     if (Array.isArray(parsed.invites)) invites = parsed.invites as FriendInvite[];
     if (typeof parsed.hideMatches === 'boolean') hideMatches = parsed.hideMatches;
     return null;
@@ -266,7 +295,8 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
 
   async function refresh(): Promise<void> {
     const err = await call('/friends');
-    if (err === 'E_GUEST') rows = [];
+    if (err === 'E_STALE') return;
+    if (err === 'E_GUEST') { rows = []; host.attention?.(0); }
     paint();
   }
 
@@ -363,5 +393,5 @@ export function initFriends(host: FriendsHost): { refresh: () => Promise<void> }
     );
   });
 
-  return { refresh };
+  return { refresh, pollAttention };
 }

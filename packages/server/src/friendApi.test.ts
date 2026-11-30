@@ -57,6 +57,20 @@ async function world(logins: string[], seats: Seats = {}) {
   return { app, ids, as, befriend, list, tick, service };
 }
 
+it('счётчик учитывает только входящие заявки, ожидающие ответа', async () => {
+  const w = await world(['Vasya', 'Petya', 'Lena']);
+  const attention = (login: string) => w.app.inject({ method: 'GET', url: '/friends/attention', headers: w.as(login) });
+  expect((await attention('Guest')).statusCode).toBe(401);
+  for (const login of ['Petya', 'Lena'])
+    await w.service.request({ accountId: w.ids[login]!, login }, 'Vasya');
+  expect((await attention('Petya')).json().incoming).toBe(0);
+  expect((await attention('Vasya')).json().incoming).toBe(2);
+  await w.service.accept(w.ids.Vasya!, w.ids.Petya!);
+  expect((await attention('Vasya')).json().incoming).toBe(1);
+  await w.service.drop(w.ids.Vasya!, w.ids.Lena!);
+  expect((await attention('Vasya')).json().incoming).toBe(0);
+});
+
 describe('FRIENDS-2 · войти к другу', () => {
   it('друг в партии — в присутствии её номер, по нему клиент войдёт', async () => {
     const w = await world(['Vasya', 'Petya'], { Petya: '48219370' });

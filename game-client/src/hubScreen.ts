@@ -108,7 +108,7 @@ export function showHub(show: boolean): void {
   if (!show) arsenal?.close();
   if (!show) shop?.close();
   if (!show) corp?.hideHub();
-  pollCorpAttention(show);
+  pollHubAttention(show);
   // Карточка справочника, открытая в партии (её кнопки строят на выбранном мире), в хаб не переходит.
   if (show) document.getElementById('codex')?.classList.remove('show');
   news?.setActive(show);
@@ -121,16 +121,18 @@ export function showHub(show: boolean): void {
 
 /** The red marker on «Корпорация» stays true while the hub is up on any tab: a light read
  *  every minute (the open corporation tab refreshes itself and skips it). */
-let corpAttentionTimer: ReturnType<typeof setInterval> | undefined;
-function pollCorpAttention(on: boolean): void {
-  if (corpAttentionTimer !== undefined) clearInterval(corpAttentionTimer);
-  corpAttentionTimer = undefined;
-  if (!on || !corp) return;
+let hubAttentionTimer: ReturnType<typeof setInterval> | undefined;
+function pollHubAttention(on: boolean): void {
+  if (hubAttentionTimer !== undefined) clearInterval(hubAttentionTimer);
+  hubAttentionTimer = undefined;
+  if (!on || (!corp && !friends)) return;
   const poll = (): void => {
-    if (document.visibilityState !== 'hidden') detach('хаб: внимание корпорации', corp!.pollAttention());
+    if (document.visibilityState === 'hidden') return;
+    if (corp) detach('хаб: внимание корпорации', corp.pollAttention());
+    if (friends) detach('хаб: заявки в друзья', friends.pollAttention());
   };
   poll();
-  corpAttentionTimer = setInterval(poll, 60_000);
+  hubAttentionTimer = setInterval(poll, 60_000);
 }
 
 const HUB_PANELS: Record<string, string> = {
@@ -508,13 +510,21 @@ function initHubGameDoors(): void {
   $('hub-proving-ground').addEventListener('click', () => startProvingGround());
 }
 
-export function initHubScreen(host: HubScreenHost): void {
-  game = host;
-  hubEl = $('hub');
-  hubNote = $('hub-note');
+function showFriendAttention(count: number): void {
+  for (const badge of document.querySelectorAll<HTMLElement>('.friend-attention')) {
+    badge.hidden = count === 0;
+    badge.textContent = String(count);
+    badge.setAttribute('aria-label', `${t('friends.incoming')}: ${count}`);
+  }
+}
+
+function initHubFriends(): void {
   if (!__SECTOR_ZERO_ONLY__)
     friends = initFriends({
       root: () => $('hp-friends'),
+      identity: profileKey,
+      rosterVisible: () => hubEl.dataset.panel === 'friends',
+      attention: showFriendAttention,
       authorizedBase: hubAuthorizedBase,
       canSignIn: hubCanSignIn,
       signIn: hubSignIn,
@@ -522,6 +532,13 @@ export function initHubScreen(host: HubScreenHost): void {
       myMatches: inviteTargets,
       joinMatch: joinByNumber,
     });
+}
+
+export function initHubScreen(host: HubScreenHost): void {
+  game = host;
+  hubEl = $('hub');
+  hubNote = $('hub-note');
+  initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
   // Доски считает сервер (`leaderboardApi.ts`): своё место — по ВСЕЙ популяции, а не по
   // присланной странице, поэтому клиент его вывести и не смог бы. Доступ — та же
@@ -643,7 +660,8 @@ export function initHubScreen(host: HubScreenHost): void {
     profile = initProfile({
       root: () => $('profile'),
       friendsChanged: () => {
-        if (friends && hubEl.dataset.panel === 'friends') detach('friends roster', friends.refresh());
+        if (friends && hubEl.style.display !== 'none')
+          detach('friends roster', hubEl.dataset.panel === 'friends' ? friends.refresh() : friends.pollAttention());
       },
       identity: () => profileKey(),
       readAppearance: readProfileAppearance,
