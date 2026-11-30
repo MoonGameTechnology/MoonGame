@@ -99,10 +99,24 @@ describe('initSound — настройки живут и без WebAudio (Node)'
     api.setEnabled(false);
     api.setVolume(0.25);
     expect(st.m.get('void.snd')).toBe('0');
-    expect(st.m.get('void.sndVol')).toBe('0.25');
+    expect(st.m.get('void.sfxVol')).toBe('0.25');
     const again = initSound(st);
     expect(again.enabled()).toBe(false);
     expect(again.volume()).toBe(0.25);
+    expect(again.musicVolume()).toBe(0.7);
+  });
+
+  it('inherits both levels from the old preference and then persists them independently', () => {
+    const st = fakeStore();
+    st.m.set('void.sndVol', '0.35');
+    const first = initSound(st);
+    expect([first.volume(), first.musicVolume()]).toEqual([0.35, 0.35]);
+    first.setVolume(0);
+    const next = initSound(st);
+    expect([next.volume(), next.musicVolume()]).toEqual([0, 0.35]);
+    next.setMusicVolume(0.8);
+    const last = initSound(st);
+    expect([last.volume(), last.musicVolume()]).toEqual([0, 0.8]);
   });
 
   it('ЧИСТЫЙ профиль (getItem → null): громкость 0.7, не 0 — Number(null) это 0', () => {
