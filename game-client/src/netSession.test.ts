@@ -27,6 +27,8 @@ const HTTP = 'http://srv.test:8080';
 /** Сокет браузера: всё, что трогает модуль. Закрытие не шлёт `close` само — его шлёт тест. */
 class FakeWs {
   static all: FakeWs[] = [];
+  static readonly OPEN = 1;
+  get readyState(): number { return this.closed ? 3 : FakeWs.OPEN; }
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
@@ -121,7 +123,7 @@ beforeEach(() => {
     removeItem: (k: string) => void cell.delete(k),
   });
   vi.stubGlobal('performance', { now: () => clock });
-  vi.stubGlobal('document', { getElementById: () => null });
+  vi.stubGlobal('document', { hidden: false, getElementById: () => null });
   vi.stubGlobal('fetch', async (url: string, init?: { headers?: Record<string, string> }) => {
     fetched.push({ url, auth: init?.headers?.authorization });
     return server(url);
@@ -286,7 +288,10 @@ describe('REFM-216 — впуск и снимки', () => {
     expect(env.snaps).toEqual([
       { seq: 1, time: 5_000, admit: true, fanfare: true, catchUp: false },
     ]);
-    expect(lastWs().sentOf('ping')).toEqual([{ type: 'ping', clientTime: 10_000 }]);
+    expect(lastWs().sentOf('ping')).toEqual([{ type: 'ping', clientTime: 10_000, foreground: true }]);
+    Object.defineProperty(document, 'hidden', { value: true });
+    net.pingVisibility();
+    expect(lastWs().sentOf('ping').at(-1)).toEqual({ type: 'ping', clientTime: 10_000, foreground: false });
   });
 
   it('следующий снимок — обновление мира, а не новый вход', async () => {

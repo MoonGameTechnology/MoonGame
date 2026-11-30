@@ -73,6 +73,7 @@ jobs:
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:
       PROFILE: ${{ matrix.profile }}
+      RUSTORE_PUSH_PROJECT_ID: ${{ matrix.profile == 'player' && vars.RUSTORE_PUSH_PLAYER_PROJECT_ID || '' }}
       HTML: ${{ matrix.html }}
       VN_PREFIX: ${{ matrix.vn_prefix }}
       APP_ID: ${{ matrix.app_id }}
@@ -176,6 +177,7 @@ jobs:
           node patch-updater.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-rustore-push.mjs
 
       # Release build type: not debuggable, no signing config, so Gradle leaves the APK
       # unsigned (app-release-unsigned.apk). The key is applied in publish-apk only.
@@ -226,6 +228,7 @@ jobs:
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:
       PROFILE: ${{ matrix.profile }}
+      RUSTORE_PUSH_PROJECT_ID: ${{ matrix.profile == 'player' && vars.RUSTORE_PUSH_PLAYER_PROJECT_ID || '' }}
       HTML: ${{ matrix.html }}
       VN_PREFIX: ${{ matrix.vn_prefix }}
       APP_ID: ${{ matrix.app_id }}
@@ -306,6 +309,7 @@ jobs:
           node patch-updater.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-rustore-push.mjs
 
       - name: Assemble release APK (unsigned)
         working-directory: mobile/android

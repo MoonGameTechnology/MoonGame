@@ -62,9 +62,7 @@ import { registerProfileApi } from '../packages/server/src/profileApi';
 import { settleMedalRewards } from '../packages/server/src/medalRewards';
 // UIX-4.4 (часть 1): push до игроков — тот же приёмник подписки и та же рассылка «своё и
 // срочное», что у канонического хоста; без VAPID в окружении не монтируется ничего.
-import { registerPushApi } from '../packages/server/src/pushApi';
-import { configureWebPush, sendPush, vapidFromEnv } from '../packages/server/src/push';
-import { createPushDispatcher } from '../packages/server/src/pushDispatch';
+import { configurePushDelivery } from '../packages/server/src/pushDelivery';
 import { MemoryPushStore, PostgresPushStore, type PushStore } from '../packages/server/src/store';
 import { MemoryPlayerActivityStore, PostgresPlayerActivityStore } from '../packages/server/src/playerActivity';
 import { registerPlayerActivityApi } from '../packages/server/src/playerActivityApi';
@@ -441,17 +439,7 @@ if (DATABASE_URL) {
 const matchRulesets = await createMatchRulesets(matchStore);
 matchStore = matchRulesets.pinNewMatches(matchStore);
 metaMarket.setEconomy(metaEconomyStore);
-// UIX-4.4 (часть 1): ключи VAPID из окружения. Нет ключей — нет ни маршрута ключа, ни
-// рассылки: подписаться было бы нечем, слать некому.
-const vapid = vapidFromEnv(process.env);
-if (vapid) configureWebPush(vapid);
-const pushDispatch = vapid
-  ? createPushDispatcher({
-      store: pushStore,
-      send: sendPush,
-      onError: (m) => process.stderr.write(`${m}\n`),
-    })
-  : null;
+const push = configurePushDelivery(pushStore, process.env);
 const metaCatalog = loadMetaEconomyCatalog(data);
 const starterArsenal = loadStarterArsenal(data);
 let shuttingDown = false;
@@ -757,7 +745,8 @@ async function createHostedMatch(
   let lastEconAt = initialState.time;
   const observe = (ev: RoomObservation): void => {
     metrics.observe(ev);
-    pushDispatch?.(id, ev); // UIX-4.3: своё и срочное — тем, кого нет в игре
+    push.observe?.(id, ev); // UIX-4.3: своё и срочное — тем, кого нет в игре
+    if (ev.kind === 'push-visibility' || ev.kind === 'push-owner') return;
     if (worthLogging(ev)) {
       matchLog.write(journalRecord(id, ev, actorOf));
     }
@@ -1407,7 +1396,7 @@ async function joinAvaBattle(
 // где push правда работает — есть ключи VAPID и вход в аккаунт (подписка привязана к нему);
 // иначе нет ни `/sw.js`, ни разрешения воркера в политике документа.
 const swPath = 'game-client/dist/sw.js';
-const serviceWorker = vapid && AUTH && existsSync(swPath) ? readFileSync(swPath, 'utf8') : undefined;
+const serviceWorker = push.webEnabled && AUTH && existsSync(swPath) ? readFileSync(swPath, 'utf8') : undefined;
 
 const server = createMultiplayerServer({
   securityAudit,
@@ -1645,10 +1634,14 @@ const server = createMultiplayerServer({
         signSession: authCfg.signSession!,
         verifySession: authCfg.verifySession!,
         accountDeletionEnabled: !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1',
-        onSessionsRevoked: (accountId) => { revokeAccountConnections(registry, accountId); },
-        // Новый пароль закрывает открытые игровые сокеты аккаунта во всех партиях.
-        onPasswordChanged: (accountId) => {
+        onSessionsRevoked: async (accountId) => {
           revokeAccountConnections(registry, accountId);
+          await pushStore.revokeAndroid(accountId);
+        },
+        // Новый пароль закрывает открытые игровые сокеты аккаунта во всех партиях.
+        onPasswordChanged: async (accountId) => {
+          revokeAccountConnections(registry, accountId);
+          await pushStore.revokeAndroid(accountId);
         },
         // Плейтест на десять человек часто приходит с ОДНОГО адреса (общий Wi-Fi, NAT
         // оператора), а первый вход стоит двух запросов — поэтому потолок задаётся
@@ -1734,13 +1727,7 @@ const server = createMultiplayerServer({
       registerProfileApi(app, { corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, premium: (accountId) => metaEconomy.isPremium(accountId),
         medalRewards: (accountId) => settleMedalRewards({ profiles: profileStore, commanders: commanderStore, economy: metaEconomy, table: metaCatalog.medals, news: { users: userStore, corps: corpStore } }, accountId),
         identify: identifySession });
-      // Web Push (ONB-5, UIX-4.4): подписка привязана к аккаунту сессии; маршрут ключа
-      // монтируется только при заданных VAPID.
-      registerPushApi(app, {
-        store: pushStore,
-        identify: identifySession,
-        ...(vapid ? { vapidPublicKey: vapid.publicKey } : {}),
-      });
+      push.register(app, identifySession);
       registerLeaderboardApi(app, {
         commanders: commanderStore,
         users: userStore,

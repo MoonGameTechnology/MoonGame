@@ -78,9 +78,7 @@ import { shelfByXp } from './auctionShelf';
 import { CorpArsenalService } from './corpArsenalService';
 import { registerCorpArsenalApi } from './corpArsenalApi';
 import { registerAvaWarApi } from './avaWarApi';
-import { registerPushApi } from './pushApi';
-import { configureWebPush, sendPush, vapidFromEnv } from './push';
-import { createPushDispatcher } from './pushDispatch';
+import { configurePushDelivery } from './pushDelivery';
 import { loadMedalCatalog } from './medalCatalog';
 import { AvaOrchestrator, avaDeniedAction } from './avaOrchestrator';
 import { createAvaSweeps } from './avaSweeps';
@@ -144,11 +142,6 @@ if (!readiness.ok) {
   process.exit(1);
 }
 
-// ONB-5: Web Push is opt-in — no VAPID_* env means no /push routes and no sends,
-// not a boot failure (graceful degradation, same posture as auth/gate above).
-const vapid = vapidFromEnv(process.env);
-if (vapid) configureWebPush(vapid);
-
 const data = loadShippedData();
 // ARS-2: the starter blueprint set, validated against the shipped catalogs at boot
 // (a template naming content that does not ship refuses to start — fail-secure).
@@ -156,6 +149,7 @@ const starterArsenal = loadStarterArsenal(data);
 // ARS-4: the F2P drop loop — chances/pool/pity/salvage are data, validated at boot.
 const dropTables = loadDropTables(data);
 const { stores, matchRulesets } = await createPinnedStores();
+const push = configurePushDelivery(stores.pushStore, process.env);
 const metaCatalog = loadMetaEconomyCatalog(data);
 let refreshGrantedArsenal: (accountId: string) => Promise<void> = async () => {};
 const metaEconomy = new MetaEconomy({ moduleData: data, store: stores.metaEconomy, catalog: metaCatalog, catalogHistory: loadMetaEconomyCatalogHistory(data), dropTables, now: Date.now,
@@ -215,17 +209,7 @@ const loadMatch = createMatchLoader({
   // read before that — a module bought mid-match becomes buildable without a new
   // match/snapshot (LARS-0.2: only the build catalog goes live).
   arsenalStore: stores.arsenalStore,
-  // UIX-4.3: the push trigger — own urgent news to a seat whose player is away. Only with
-  // VAPID configured: no keys ⇒ no subscriptions could exist, nothing to send.
-  ...(vapid
-    ? {
-        onObservation: createPushDispatcher({
-          store: stores.pushStore,
-          send: sendPush,
-          onError: (m) => process.stderr.write(`${m}\n`),
-        }),
-      }
-    : {}),
+  ...(push.observe ? { onObservation: push.observe } : {}),
   onStall: (matchId) =>
     process.stderr.write(
       `match ${matchId}: world clock stalled (a same-instant scheduling loop) — ` +
@@ -662,10 +646,14 @@ const server = createMultiplayerServer({
           signSession,
           verifySession,
           accountDeletionEnabled: process.env.ACCOUNT_DELETION_ENABLED === '1' && !!process.env.DATABASE_URL,
-          onSessionsRevoked: (accountId) => { revokeAccountConnections(registry, accountId); },
-          // A new password closes the account's open game sockets in every live match.
-          onPasswordChanged: (accountId) => {
+          onSessionsRevoked: async (accountId) => {
             revokeAccountConnections(registry, accountId);
+            await stores.pushStore.revokeAndroid(accountId);
+          },
+          // A new password closes the account's open game sockets in every live match.
+          onPasswordChanged: async (accountId) => {
+            revokeAccountConnections(registry, accountId);
+            await stores.pushStore.revokeAndroid(accountId);
           },
           // Retunable per deployment (`AUTH_RATE_MAX` / `AUTH_RATE_WINDOW_MS`): behind a
           // proxy every player shares one source address, so the default budget — sized
@@ -851,13 +839,7 @@ const server = createMultiplayerServer({
               return out;
             },
           });
-          // Web Push subscriptions (ONB-5) — session-gated like the rest; the /push/key
-          // route itself is only mounted when VAPID is configured.
-          registerPushApi(scope, {
-            store: stores.pushStore,
-            identify,
-            ...(vapid ? { vapidPublicKey: vapid.publicKey } : {}),
-          });
+          push.register(scope, identify);
         }
       });
     }

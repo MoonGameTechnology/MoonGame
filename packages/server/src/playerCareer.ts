@@ -29,7 +29,7 @@ export function careerOwners(state: GameState, accounts: Record<string, string>)
 }
 const competitive = (s: GameState): boolean =>
   !s.pve && !!s.mapId && !/training|tutorial|test|proving|pve|sector[-_]zero/i.test(s.mapId + ':' + (s.modeId ?? ''));
-function human(s: GameState, owners: CareerOwners, id: unknown): string | null {
+export function currentSeatAccount(s: GameState, owners: CareerOwners, id: unknown): string | null {
   if (typeof id !== 'string') return null;
   const p = s.players[id],
     owner = owners[id];
@@ -69,7 +69,7 @@ export function foldCareerEvents(
       damageShares?: Record<string, number>;
     } | null;
     if (!p || !Number.isSafeInteger(p.count) || Number(p.count) <= 0 || !p.lossCost) continue;
-    const victim = human(state, owners, p.owner);
+    const victim = currentSeatAccount(state, owners, p.owner);
     if (!victim) continue;
     const shares = Object.entries(
       p.damageShares ?? (typeof p.killedBy === 'string' ? { [p.killedBy]: 1 } : {}),
@@ -97,7 +97,7 @@ export function foldCareerEvents(
         .map(([r, n]) => [r, allocate(n)]),
     );
     for (let i = 0; i < shares.length; i++) {
-      const killer = human(state, owners, shares[i]![0]);
+      const killer = currentSeatAccount(state, owners, shares[i]![0]);
       if (!killer || killer === victim) continue;
       const killed = (next.players[killer] ??= combat()),
         lost = (next.players[victim] ??= combat());
@@ -117,7 +117,7 @@ export function settleCareer(
 ): Array<{ accountId: string; career: PlayerCareer }> {
   if (state.match.status !== 'ended' || !state.match.rewards || !competitive(state)) return [];
   const seats = Object.keys(owners).flatMap((id) => {
-    const accountId = human(state, owners, id);
+    const accountId = currentSeatAccount(state, owners, id);
     return accountId ? [{ id, accountId }] : [];
   });
   const ids = [

@@ -1,3 +1,4 @@
+import { RoomPushPresence } from './roomPushPresence';
 import { SessionProvinceOwners } from './sessionProvinceOwners';
 import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
@@ -226,6 +227,7 @@ export class MatchRoom {
   /** Fog for host extension keys (see options.hostFog). */
   private readonly hostFog?: (view: GameState, viewerId: PlayerId) => GameState;
   private readonly singlePeerPerPlayer: boolean;
+  private readonly pushPresence: RoomPushPresence;
   /** Аккаунт, подключённый ЭТИМ сокетом (может отсутствовать — дев-путь без аккаунтов).
    *  `WeakMap`, потому что живёт ровно столько же, сколько сам сокет. */
   private readonly peerAccountId = new WeakMap<RoomPeer, string | undefined>();
@@ -444,6 +446,7 @@ export class MatchRoom {
           }
         }
       : undefined;
+    this.pushPresence = new RoomPushPresence(this.observe, this.stateValue, this.careerHumans);
     this.record = options.record;
     this.persist = options.persist;
     this.gate = options.gate;
@@ -844,7 +847,8 @@ export class MatchRoom {
   removePeer(playerId: PlayerId, peer: RoomPeer): void {
     const playerPeers = this.peers.get(playerId);
     if (!playerPeers) return;
-    playerPeers.delete(peer);
+    if (!playerPeers.delete(peer)) return;
+    this.pushPresence.disconnected(playerId, playerPeers, peer);
     if (playerPeers.size === 0) {
       this.peers.delete(playerId);
       this.lastVisible.delete(playerId); // reclaim the per-player snapshot — no leak after a leave
@@ -893,6 +897,7 @@ export class MatchRoom {
     // Ordinary disconnect/logout keeps the seat and does not take this path.
     if (code === 'E_KICKED') this.social.forgetDirectMessages(playerId);
     this.playerAccountId.delete(playerId);
+    this.observe?.({ kind: 'push-owner', playerId });
     const playerPeers = this.peers.get(playerId);
     if (!playerPeers) return 0;
     let closed = 0;
@@ -960,16 +965,9 @@ export class MatchRoom {
       return;
     }
     if (message.type === 'ping') {
-      const pong =
-        message.clientTime === undefined
-          ? { type: 'pong' as const, matchId: this.id, serverTime: this.clock() }
-          : {
-              type: 'pong' as const,
-              matchId: this.id,
-              serverTime: this.clock(),
-              clientTime: message.clientTime,
-            };
-      this.send(peer, pong);
+      this.pushPresence.visibility(playerId, this.peers.get(playerId), peer, message.foreground);
+      this.send(peer, { type: 'pong', matchId: this.id, serverTime: this.clock(),
+        ...(message.clientTime !== undefined ? { clientTime: message.clientTime } : {}) });
       return;
     }
     if (message.type === 'start') {

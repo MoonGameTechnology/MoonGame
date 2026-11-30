@@ -55,7 +55,7 @@ export const APP_TABLES = [
   'bot_roster_assignments',
   'bot_roster_results',
   'registration_rewards',
-  'push_subscriptions',
+  'push_subscriptions', 'android_push_subscriptions',
   'friend_edges',
   'friend_privacy',
 ] as const;

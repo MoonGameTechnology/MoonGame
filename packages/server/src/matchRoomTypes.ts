@@ -232,6 +232,8 @@ export type RoomObservation =
    *  turns it into the analytics pseudonym (`analyticsActor.ts`) and drops it. */
   | { kind: 'join'; playerId: PlayerId; accountId?: string }
   | { kind: 'leave'; playerId: PlayerId }
+  | { kind: 'push-owner'; playerId: PlayerId; accountId?: string }
+  | { kind: 'push-visibility'; playerId: PlayerId; foregroundPeers: number }
   | { kind: 'lobby'; waiting: boolean }
   | {
       kind: 'action';

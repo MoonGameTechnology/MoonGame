@@ -589,6 +589,16 @@ const SCHEMA_SQL = `
     -- UIX-4.4: allowed push kinds, comma-separated; NULL = every kind (older rows).
     ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS kinds text;
 
+    CREATE TABLE IF NOT EXISTS android_push_subscriptions (
+      installation uuid PRIMARY KEY,
+      project_id text NOT NULL,
+      account_id text NOT NULL,
+      token text NOT NULL,
+      binding uuid NOT NULL,
+      kinds text[] NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS android_push_account_idx ON android_push_subscriptions(account_id);
+
     -- FRIENDS-1: the social graph — ONE row per pair, keyed on the SORTED pair, so
     -- «A→B» and «B→A» cannot become two rows. requested_by carries the direction
     -- (which side asked), accepted the status: a pending request and a friendship

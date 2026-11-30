@@ -15,6 +15,17 @@ const SUB = {
 async function roundTrip(store: PushStore): Promise<void> {
   await store.save('acc1', SUB);
   expect(await store.of('acc1')).toEqual(SUB);
+  const device = { installation: randomUUID(), binding: randomUUID(), token: 'before', projectId: 'site',
+    kinds: ['attacked' as const] };
+  await store.saveAndroid('acc1', device);
+  await store.rotateAndroid(device.installation, device.binding, 'after');
+  await store.removeAndroid('acc1', device.installation, device.binding, 'before');
+  expect(await store.androidFor('acc1')).toEqual([{ ...device, token: 'after' }]);
+  await store.saveAndroid('acc2', device);
+  expect(await store.androidFor('acc1')).toEqual([]);
+  await store.revokeAndroid('acc2');
+  expect(await store.androidFor('acc2')).toEqual([]);
+  expect(await store.of('acc1')).toEqual(SUB);
   await store.save('acc1', { ...SUB, kinds: ['attacked', 'researched'] });
   expect(await store.of('acc1')).toEqual({ ...SUB, kinds: ['attacked', 'researched'] });
   await store.save('acc1', { ...SUB, kinds: [] });
