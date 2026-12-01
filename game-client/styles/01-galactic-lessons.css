@@ -32,13 +32,24 @@
 #spotlight.sl-quiet{pointer-events:none;}
 #spotlight.sl-quiet :is(.sl-dim,.sl-press,.sl-bubble){display:none!important;}
 #spotlight.sl-quiet .sl-ring{pointer-events:none;}
+#spotlight .sl-ring[data-label]:not([data-label=""]){animation:none;}
+#spotlight .sl-ring[data-label]:not([data-label=""])::after{content:attr(data-label);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);color:#ffd98a;background:#13212c;border:1px solid var(--amber);border-radius:4px;padding:2px 6px;font:700 14px/1.3 system-ui;white-space:nowrap;}
 
 .gw-acts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));}
 .gw-acts .gw-tile{align-items:start;flex-direction:column;position:relative;padding:12px;}
 .gw-acts img{width:64px;height:42px;object-fit:contain;}
 .gw-acts i{position:absolute;top:12px;right:12px;}
 .gw-practice>summary{padding:12px 0;cursor:pointer;color:var(--muted);}
-.gw-result{color:var(--ink);border-inline-start:2px solid var(--accent);padding-inline-start:10px;}
+.gw-completed{width:min(440px,94vw);padding:clamp(16px,5vw,28px);}
+.gw-completed header small{color:var(--accent);font-weight:650;}
+.gw-completed h2{color:var(--ink);margin:.35em 0;font:700 clamp(23px,5vw,32px)/1.15 system-ui;}
+.gw-completed p{margin:12px 0 20px;line-height:1.55;}
+.gw-completed h3{margin:0 0 8px;font-size:15px;}
+.gw-completed dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;}
+.gw-completed dl div{display:grid;grid-template-rows:auto 1fr;align-content:start;gap:4px;padding:10px;border:1px solid #385261;border-radius:8px;}
+.gw-completed dt,.gw-completed .gw-repeat{font-size:13px;color:var(--muted);overflow-wrap:anywhere;}
+.gw-completed dd{grid-row:1;margin:0;font-size:22px;color:var(--accent);}
+.gw-completed>button{margin-top:20px;width:100%;min-height:44px;background:#1a3a47;border:1px solid #65969f;border-radius:8px;}
 @media(max-width:650px){.gw-acts{grid-template-columns:1fr;}.gw-acts .gw-tile{align-items:center;flex-direction:row;padding-inline-end:30px;}.gw-acts img{width:44px;flex:none;}}
 #spotlight .sl-hurry{border:1px solid var(--cyan);border-radius:6px;background:transparent;color:var(--ink);padding:5px 9px;cursor:pointer;}
 #spotlight .sl-hurry[hidden]{display:none;}

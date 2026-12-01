@@ -22,6 +22,7 @@
  *   - re-query the selector every `refresh()` so a panel that re-renders its
  *     nodes (and moves/recreates the target) keeps the highlight glued to it.
  */
+import type { DomainEvent } from '../../packages/shared-core/src/index';
 import type { MapGesture } from '../../decisions/mapGestures';
 
 /** A screen-space rectangle, as produced by `Element.getBoundingClientRect()`. */
@@ -46,6 +47,7 @@ export interface SpotlightStep {
   id: string;
   /** Training simulation pauses while the player reads or finds this control. */
   holdClock?: boolean;
+  onEvents?(events: readonly DomainEvent[]): void;
   /** Keep travel and incoming attacks visible at the act’s normal simulation speed. */
   watch?: boolean;
   /** Show the target ring first; the player can request the full instruction. */
@@ -55,6 +57,7 @@ export interface SpotlightStep {
   target: string | null;
   /** Live canvas target, in screen coordinates. Recomputed after camera movement. */
   anchor?: () => Rect | null;
+  markerLabel?: () => string;
   /** Selector whose identity is created during play (for example a newly built fleet). */
   selector?: () => string | null;
   /** Bring the target back into view without issuing a game order. */
@@ -261,7 +264,7 @@ export class SpotlightTour {
     if (i > this.reached) this.reached = i;
     const step = this.current;
     try { this.observer?.enter(step, i); } catch { /* Observation never blocks the guide. */ }
-    if (step.objectiveLabel) this.folded = false;
+    if (step.objectiveLabel || step.holdClock) this.folded = false;
     step.focus?.();
     // A step whose selector isn't in the DOM right now can't be highlighted. For a
     // `tap` step there's nothing to wait for BUT the (missing) target, so `optional`
