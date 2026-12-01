@@ -4976,7 +4976,7 @@ export const es: Record<string, string> = {
   'gw.brief.transport': "Transporta cuatro milicianos a tu otro planeta.",
   'gw.brief.assault': "Tu transporte está sobre el objetivo. Desembarca y captura el planeta.",
   'gw.lessons': "Mapas de entrenamiento",
-  'gw.choice': "Cada primera victoria otorga 1 soberano, 2 warrants y 5 PX. Elige el orden.",
+  'gw.choice': "La primera vez que completes cada acto recibirás {sovereigns} {sovereigns|soberano|soberanos}, {warrants} {warrants|warrant|warrants} y {xp} PX de comandante. Elige el orden de los actos.",
   'gw.count': "{n} de {total} completadas",
   'gw.earned': "Calificación obtenida · {name}",
   'gw.replayed': "Completada de nuevo · {name}",

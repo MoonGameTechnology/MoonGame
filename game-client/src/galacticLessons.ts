@@ -7,6 +7,7 @@ import {
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
+import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
 import { raidSteps } from './academyRaid';
 import { landingFrigate } from '../../decisions/academyOperations';
@@ -67,7 +68,7 @@ export function chooseLesson(
   dialog.innerHTML = `<header class="gw-head"><div>
     <h2 id="gw-lessons-title">${esc(t('gw.lessons'))}</h2></div>
     <button class="btn-x gw-exit" aria-label="${esc(t('gw.close'))}">×</button></header>
-    <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice'))}</span>
+    <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice', economy.medals.academyAct))}</span>
     <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.filter(isAcademyAct).length, total: ACADEMY_ACTS.length }))}</span></div>
     <div class="gw-acts"></div>
     <details class="gw-practice" ${finished && !isAcademyAct(finished) ? 'open' : ''}><summary>${esc(t('gw.practice'))}</summary><div class="gw-grid"></div></details>

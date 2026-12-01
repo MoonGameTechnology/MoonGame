@@ -5987,7 +5987,7 @@ export const ja: Record<string, string> = {
   'gw.brief.transport': "民兵4人をもう一つの自領惑星に届けましょう。",
   'gw.brief.assault': "輸送艦は目標の軌道上です。部隊を降ろして惑星を占領しましょう。",
   'gw.lessons': "訓練マップ",
-  'gw.choice': "初回クリアでソブリン1、ワラント2、経験値5を獲得。好きな順に挑戦できます。",
+  'gw.choice': "各幕の初回クリアでソブリン{sovereigns}、ワラント{warrants}、指揮官経験値{xp}を獲得。好きな順に挑戦できます。",
   'gw.count': "{total}件中{n}件クリア",
   'gw.earned': "資格獲得 · {name}",
   'gw.replayed': "再クリア · {name}",
