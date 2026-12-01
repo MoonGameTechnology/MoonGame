@@ -67,6 +67,8 @@ export interface SpotlightStep {
   vars?: () => Record<string, string | number>;
   /** Keep the instruction visible inside the build dossier. */
   inDialog?: boolean;
+  /** Label for a new objective. Announce it on entry and keep the named objective accessible when folded. */
+  objectiveLabel?: string;
   /** Allow hiding the hint while keeping progress tracking active. */
   collapsible?: boolean;
   /** Locale key (msgid) of the bubble copy — resolved through `t()` at paint. */
@@ -259,6 +261,7 @@ export class SpotlightTour {
     if (i > this.reached) this.reached = i;
     const step = this.current;
     try { this.observer?.enter(step, i); } catch { /* Observation never blocks the guide. */ }
+    if (step.objectiveLabel) this.folded = false;
     step.focus?.();
     // A step whose selector isn't in the DOM right now can't be highlighted. For a
     // `tap` step there's nothing to wait for BUT the (missing) target, so `optional`

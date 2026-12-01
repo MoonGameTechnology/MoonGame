@@ -5,7 +5,7 @@ import {
 } from '../../packages/shared-core/src/index';
 import type { AcademyAct } from '../../packages/protocol/src/training';
 import { GUIDE_ASSAULT } from '../../decisions/firstMatchGuide';
-import { LESSON_FLEET, LESSON_HOME } from '../../decisions/galacticLessons';
+import { LESSON_FLEET, LESSON_HOME, LESSON_RELAY } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
 
 /** One map per operation. Only its opening stock is supplied; every subsequent change
@@ -51,18 +51,19 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         buildings: defense ? [{ type: 'spaceport' }] : [],
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
-      relay: {
+      [LESSON_RELAY]: {
         position: { x: 34, y: 142 },
         kind: 'planet',
         planetType: 'terran',
         owner: defense ? 'pilot' : 'patrol',
+        garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
     fleets: defense
       ? {
           [LESSON_FLEET]: {
             owner: 'pilot',
-            location: 'relay',
+            location: LESSON_RELAY,
             units: [{ unit: 'frigate', count: 5, modules: ['point_defense_array'] }],
           },
         }
@@ -88,7 +89,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   });
   s.mapId = map.id;
   s.intel = {
-    [seat.id]: [GUIDE_ASSAULT, 'relay'].map((target) => ({
+    [seat.id]: [GUIDE_ASSAULT, LESSON_RELAY].map((target) => ({
       kind: 'planet',
       target,
       until: s.time + 7 * 86400000,
