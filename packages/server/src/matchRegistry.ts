@@ -106,6 +106,7 @@ export function matchKind(data: GameData | undefined, modeId: string | undefined
 export type ArchiveResult = { ok: true } | { ok: false; code: 'E_NO_MATCH' | 'E_FORBIDDEN' | 'E_ARCHIVE_STORE' };
 
 interface Entry {
+  rotationWindow?: boolean;
   room: MatchRoom;
   meta: MatchMeta;
 }
@@ -162,6 +163,19 @@ export class MatchRegistry {
     return true;
   }
 
+  /** Managed public rooms have a deadline even when no simulation event wakes them. */
+  useRotationWindow(id: string): void {
+    const entry = this.entries.get(id);
+    if (entry) entry.rotationWindow = true;
+  }
+
+  /** Detach a closed, bot-only rotation room after host drain, inside the removal transaction. */
+  discardClosed(room: MatchRoom): void {
+    if (this.entries.get(room.id)?.room !== room || room.peerCount || this.entryOpen(room.id))
+      throw Error('E_ROTATION_HOST');
+    this.entries.delete(room.id);
+  }
+
   retain(id: string): void { this.archives?.rooms.retain?.(id); }
   release(id: string): void { this.archives?.rooms.release?.(id); }
 
@@ -206,7 +220,8 @@ export class MatchRegistry {
   private realAgeMs(entry: Entry): number {
     const scale =
       entry.meta.rules.timeScale && entry.meta.rules.timeScale > 0 ? entry.meta.rules.timeScale : 1;
-    return entry.room.state.time / scale;
+    const simulatedAge = entry.room.state.time / scale;
+    return entry.rotationWindow ? Math.max(simulatedAge, this.now() - entry.meta.createdAt) : simulatedAge;
   }
 
   /** SES-2.3: may a NEW player still claim a free seat in this match? An unknown match

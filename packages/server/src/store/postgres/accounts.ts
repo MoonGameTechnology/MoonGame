@@ -52,11 +52,15 @@ export class PostgresAccountStore implements AccountStore {
     for (const candidate of order) {
       if (taken.has(candidate)) continue;
       try {
-        await this.pool.query(`INSERT INTO seats (room, nick, player_id) VALUES ($1, $2, $3)`, [
+        const claim = await this.pool.query(`WITH enrollment AS MATERIALIZED (
+          SELECT phase FROM ffa_rotation WHERE match_id=$1 FOR SHARE
+        ) INSERT INTO seats (room,nick,player_id) SELECT $1,$2,$3
+          WHERE NOT EXISTS (SELECT 1 FROM enrollment WHERE phase IN ('closing','purged','ended'))`, [
           room,
           nick,
           candidate,
         ]);
+        if (!claim.rowCount) return null;
         return { playerId: candidate, isNew: true };
       } catch {
         // (room, nick) or (room, player_id) was claimed concurrently — try the next.

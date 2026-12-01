@@ -94,6 +94,7 @@ export function botFillSeats(
   taken: ReadonlySet<string>,
   fillPercent: number,
   assigned = 0,
+  closedRotation = false,
 ): string[] {
   if (
     state.match.status === 'ended' ||
@@ -104,7 +105,8 @@ export function botFillSeats(
   )
     return [];
   const playable = playablePlayerIds(state);
-  const count = Math.max(0, botMatchLimit(state, fillPercent) - assigned);
+  const limit = closedRotation && mapAllowsRosterBots(state.mapId) ? playable.length : botMatchLimit(state, fillPercent);
+  const count = Math.max(0, limit - assigned);
   if (count <= 0) return [];
   return playable
     .filter((id) => {
@@ -148,6 +150,7 @@ export async function prepareBotPopulation(args: {
   data: Pick<GameData, 'modes' | 'factions'>;
   config: BotPopulationConfig;
   restored: boolean;
+  closedRotation?: boolean;
   now: number;
 }): Promise<BotAssignment[]> {
   const { matchId, room, bots, accounts } = args;
@@ -210,7 +213,7 @@ export async function prepareBotPopulation(args: {
   };
   for (const assignment of assignments) await admit(assignment);
   assignments = await bots.assignments(matchId);
-  if (!args.restored && args.config.fillPercent > 0) {
+  if (!args.restored && (args.config.fillPercent > 0 || args.closedRotation)) {
     const taken = new Set((await accounts.seatedNicks(matchId)).map((s) => s.playerId));
     const seats = botFillSeats(
       room.state,
@@ -218,6 +221,7 @@ export async function prepareBotPopulation(args: {
       taken,
       args.config.fillPercent,
       assignments.length,
+      args.closedRotation,
     );
     if (seats.length) {
       const existing = new Set(assignments.map((a) => a.botId));

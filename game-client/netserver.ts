@@ -77,6 +77,7 @@ import { botSocialAvailable, createBotSocial } from '../packages/server/src/botS
 import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
 import { botChatText } from '../scripts/botChatText';
 import type { Action, DomainEvent, GameState } from '../packages/shared-core/src/index';
+import { startFfaRotation } from './ffaRotationHost';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves Averion matches over WebSocket so two browsers — or two phones
 // running the APK — can play the same session against one authoritative core.
@@ -647,6 +648,7 @@ interface HostedMatch {
   restored: boolean;
   /** Final durable flush (shutdown). */
   flush(): Promise<void>;
+  fillClosedSeat(): Promise<void>;
   clearTimers(): void;
 }
 
@@ -1145,16 +1147,18 @@ async function createHostedMatch(
       ),
   });
 
+  let admitting: Promise<void> | undefined;
+  const admitBot = (closedRotation = false): Promise<void> => {
+    if (aiStopped || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
+      data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
+      .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
+  };
   const botArrivals = AUTH && !ava && botMatchLimit(room.state, BOT_POPULATION.fillPercent) > 0 ? startBotArrivals({
     config: BOT_POPULATION,
     canJoin: () => !aiStopped && room.state.match.status !== 'ended' && registry.entryOpen(id) &&
       botSeats.size < botMatchLimit(room.state, BOT_POPULATION.fillPercent),
-    join: async () => {
-      await rememberBots(await prepareBotPopulation({ matchId: id, room, bots: botStore,
-        accounts: accountStore, data, config: BOT_POPULATION, restored: false, now: Date.now() }));
-      driver?.reschedule();
-      scheduleSave();
-    },
+    join: () => admitBot(),
     onError: (error) => process.stderr.write(`bot arrival deferred (${id}): ${String(error)}\n`),
   }) : null;
 
@@ -1162,11 +1166,12 @@ async function createHostedMatch(
     id,
     room,
     restored: !!restoredSnap,
+    fillClosedSeat: () => admitBot(true),
     async flush() {
       if (aiStopped) {
         // Producers may already be awaiting a durable action when timers stop.
         // Let them finish before draining the mailbox and capturing the final state.
-        await Promise.all([botArrivals?.drain(), botSocial.drain(), drainBackground()]);
+        await Promise.all([admitting, botArrivals?.drain(), botSocial.drain(), drainBackground()]);
         await room.drain();
         await drainBackground(); // a committed terminal action can credit profiles
       }
@@ -1278,6 +1283,8 @@ const archiveSweep = setInterval(() => {
     .finally(() => { archiveSweeping = false; });
 }, 60_000);
 archiveSweep.unref();
+const stopFfaRotation = await startFfaRotation(AUTH ? pool : null, registry, hosted,
+  async (id, map) => { await hostNewMatch(map, undefined, 12, undefined, id); });
 const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);
 const restoredCount = hosted.filter((h) => h.restored).length;
@@ -1291,14 +1298,15 @@ const restoredCount = hosted.filter((h) => h.restored).length;
  * хоста), а `hosted` пополняется, иначе её таймеры не остановит и состояние не сбросит на
  * диск выход по SIGINT (см. конец файла).
  */
-async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean): Promise<HostedMatch> {
+async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean, reservedId?: string): Promise<HostedMatch> {
   if (shuttingDown) throw new Error('E_SHUTTING_DOWN');
   await retireFinishedHosts();
   const release = archiveViews.reserveHostRoom();
   try {
     // Номер свободен и у живых комнат, и в сторе: законченная партия тоже держит свой номер.
-    const id = await freeMatchId(async (candidate) =>
-      registry.has(candidate) || (await matchStore.load(candidate)) !== null,
+    const id = reservedId ?? await freeMatchId(async (candidate) =>
+      registry.has(candidate) || (await matchStore.load(candidate)) !== null ||
+      !!(pool && (await pool.query('SELECT 1 FROM ffa_rotation WHERE match_id=$1', [candidate])).rowCount),
     );
     const h = await createHostedMatch(id, mapId, modeId, timeScale, goldActions);
     hosted.push(h);
@@ -2056,6 +2064,7 @@ const shutdown = (): void => {
   // последний снапшот мира терялся именно там, где его и сохраняли.
   void (async () => {
     // Stop ingress first: HTTP/WS must not change a world after its final snapshot.
+    await stopFfaRotation();
     await server.close();
     // An HTTP creation already in flight may have registered another hosted room.
     for (const h of hosted) h.clearTimers();
