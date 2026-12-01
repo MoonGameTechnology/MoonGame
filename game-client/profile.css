@@ -764,3 +764,32 @@
   flex: 0 1 auto;
   text-align: center;
 }
+
+/* Season looks (owner 2026-11-26): the portrait frame on the card and the header avatar,
+   the banner across the header, and season medals among the public ones. */
+#profile .ps-stage.look-frame {
+  box-shadow:
+    inset 0 0 0 3px var(--cur-sovereigns),
+    inset 0 0 0 6px rgba(53, 214, 230, 0.35),
+    inset 0 0 24px color-mix(in srgb, var(--cur-sovereigns) 40%, transparent);
+}
+#profile .pf-top.look-banner {
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--cur-sovereigns) 22%, transparent), transparent 55%),
+    repeating-linear-gradient(135deg, rgba(53, 214, 230, 0.07) 0 2px, transparent 2px 14px),
+    var(--sf-card, transparent);
+  border-bottom-color: color-mix(in srgb, var(--cur-sovereigns) 55%, transparent);
+}
+#profile .ps-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#profile .ps-looks button[aria-pressed='true'] {
+  border-color: var(--cur-sovereigns);
+  color: var(--cur-sovereigns);
+}
+#profile .ps-public-medals > .ps-season-medal {
+  border-color: color-mix(in srgb, var(--cur-sovereigns) 55%, transparent);
+}

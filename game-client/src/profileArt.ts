@@ -41,11 +41,20 @@ import p40 from '../../art/profile/portrait-40.webp';
 import medals from '../../art/profile/medals.webp';
 import contribution from '../assets/contribution-medal.svg';
 import tutorial from '../assets/tutorial-medal.svg';
+import seasonPortrait from '../assets/season-portrait.svg';
+import seasonMedal from '../assets/season-medal.svg';
 // The build inlines an SVG as a percent-encoded data URL that keeps its quote marks, and
 // these URLs go into HTML attributes and CSS url('…'): both quotes are encoded as well.
 const quoteSafe = (url: string): string => url.replace(/"/g, '%22').replace(/'/g, '%27');
 export const CONTRIBUTION_MEDAL = quoteSafe(contribution);
 export const TUTORIAL_MEDAL = quoteSafe(tutorial);
+/** Season-track portraits by cosmetic id. Temporary art until the generated portrait
+ *  replaces `season-portrait.svg` (owner 2026-12-01). */
+export const LOOK_PORTRAITS: Readonly<Partial<Record<string, string>>> = {
+  frontier_officer_portrait: quoteSafe(seasonPortrait),
+};
+/** The season medal; its degree is drawn over it. Temporary art, like the portrait. */
+export const SEASON_MEDAL = quoteSafe(seasonMedal);
 export const PORTRAITS = [
   p1,
   p2,

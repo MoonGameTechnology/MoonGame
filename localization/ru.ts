@@ -3234,6 +3234,7 @@ export const ru: Record<string, string> = {
   'profile.tab.medals': 'Медали',
   'profile.tab.career': 'Карьера',
   "profile.portraits": "40 портретов",
+  "profile.looks": "Сезон",
   "profile.slots": "Медали на мундире · 5 × 3",
   "profile.slot": "Ячейка {n}",
   "profile.worn": "Медалей: {n} / 15",

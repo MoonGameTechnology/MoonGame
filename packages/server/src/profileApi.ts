@@ -5,9 +5,12 @@ import {
   PROFILE_MEDALS,
   defaultAppearance,
   medalGrade,
+  ownedLooks,
   parseAppearance,
+  seasonMedalsOf,
   type MedalRewardGrant,
   type PlayerProfile,
+  type ProfileAppearance,
 } from '@void/protocol';
 import type { Identity } from './matchApi';
 import type { CommanderStore, UserStore, CorpStore, FriendStore } from './store';
@@ -27,22 +30,36 @@ export interface ProfileApiDeps {
   registrationRewards?: RegistrationRewardStore;
   /** A running premium account (Meta): shown as the profile frame. */
   premium?(accountId: string): Promise<boolean>;
+  /** The account's meta-economy cosmetics: season looks it may wear and season medals. */
+  cosmetics?(accountId: string): Promise<string[]>;
   /** Pays reached medal degrees not paid yet (`medalRewards.ts`). */
   medalRewards?(accountId: string, lesson?: GalacticLesson): Promise<MedalRewardGrant[]>;
   identify(request: FastifyRequest): Promise<Identity | null>;
+}
+
+/** The stored look minus anything the account no longer holds: a card never wears what
+ *  the account cannot show. */
+function wornLooks(stored: ProfileAppearance, owned: readonly string[]): ProfileAppearance {
+  const look = Object.fromEntries(Object.entries(stored.look ?? {}).filter(([, id]) => owned.includes(id)));
+  const { look: _drop, ...rest } = stored;
+  return Object.keys(look).length ? { ...rest, look } : rest;
 }
 
 /** Public to other signed-in players; deliberately excludes email, currency and private match state. */
 export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): void {
   const limited = slidingWindowIpLimiter({ now: Date.now, max: 120, windowMs: 60_000 });
   const view = async (id: string, login: string, owner = true): Promise<PlayerProfile> => {
-    const [appearance, progress, xp, premium] = await Promise.all([
+    const [stored, progress, xp, premium, cosmetics] = await Promise.all([
       deps.profiles.appearance(id),
       deps.profiles.progress(id),
       deps.commanders.xpOf(id),
       // The frame is decoration: a failed read leaves it off, never the whole profile.
       deps.premium?.(id).catch(() => false) ?? false,
+      deps.cosmetics?.(id).catch(() => [] as string[]) ?? ([] as string[]),
     ]);
+    const looks = ownedLooks(cosmetics);
+    const appearance = wornLooks(stored, looks);
+    const medals = seasonMedalsOf(cosmetics);
     const corporation = deps.corporations
       ? await (async () => {
           const member = await deps.corporations!.membershipOf(id);
@@ -57,8 +74,9 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
       statistics: { matches: progress.matches ?? 0, wins: progress.wins ?? 0 },
       ...(career !== undefined ? { career } : {}),
       ...(corporation !== undefined ? { corporation } : {}),
+      ...(medals.length ? { seasonMedals: medals } : {}),
     };
-    if (owner) return { login, xp, progress, ...appearance, ...frame };
+    if (owner) return { login, xp, progress, ...appearance, ...frame, ownedLooks: looks };
     const publicProgress: PlayerProfile['progress'] = {};
     for (const id of appearance.slots) {
       if (!id) continue;
@@ -136,6 +154,10 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     const progress = await deps.profiles.progress(who.accountId);
     if (appearance.slots.some((id) => id !== null && medalGrade(id, progress) === null))
       return reply.code(403).send({ error: 'E_MEDAL_LOCKED' });
+    // Fail-secure: without the cosmetics source nothing counts as owned.
+    const owned = appearance.look ? ownedLooks(await (deps.cosmetics?.(who.accountId) ?? [])) : [];
+    if (Object.values(appearance.look ?? {}).some((id) => !owned.includes(id)))
+      return reply.code(403).send({ error: 'E_LOOK_LOCKED' });
     const user = await deps.users.findById(who.accountId);
     if (!user) return reply.code(401).send({ error: 'E_AUTH' });
     await deps.profiles.save(who.accountId, appearance);

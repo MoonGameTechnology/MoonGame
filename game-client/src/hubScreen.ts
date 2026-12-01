@@ -20,7 +20,7 @@ import { httpBase } from '../../decisions/matchQuery';
 import { resolveBase } from '../../decisions/serverAddress';
 import { tokenFor } from '../../decisions/sessionStore';
 import { t } from '../../localization/runtime';
-import { parseAppearance } from '../../packages/protocol/src/playerProfile';
+import { parseAppearance, type ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { authMode, probeAuthMode, sessionToken, signOutEverywhere } from './accountSession';
 import { initArsenal } from './arsenalScreen';
 import { syncCommanderXp } from './commanderSync';
@@ -38,7 +38,7 @@ import { initMetaEconomy } from './metaEconomyScreen';
 import { initMetaMarket } from './metaMarketScreen';
 import { initNews } from './newsScreen';
 import { readRaw, writeRaw } from './prefs';
-import { PORTRAITS } from './profileArt';
+import { portraitSrc } from './profileStudio';
 import { initProfile } from './profileScreen';
 import { initRank } from './rankScreen';
 import { setSpeedupAuth } from './speedupClient';
@@ -339,10 +339,10 @@ function readProfileAppearance(): unknown {
   }
 }
 
-export function applyProfilePortrait(portrait?: number): void {
+export function applyProfilePortrait(appearance?: ProfileAppearance): void {
   if (__SECTOR_ZERO_ONLY__) return;
-  const id = portrait ?? parseAppearance(readProfileAppearance())?.portrait;
-  const src = id ? PORTRAITS[id - 1] : undefined;
+  const look = appearance ?? parseAppearance(readProfileAppearance());
+  const src = look ? portraitSrc(look) : undefined;
   const avatar = document.getElementById('hubav');
   if (!avatar) return;
   if (!src) {
@@ -369,11 +369,14 @@ export async function syncProfileAppearance(): Promise<void> {
       headers: { authorization: `Bearer ${session.token}` },
     });
     if (!response.ok) return;
-    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown; progress?: Record<string, number> };
-    const appearance = parseAppearance({ portrait: raw.portrait, slots: raw.slots });
+    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown; look?: unknown; progress?: Record<string, number> };
+    // A malformed season look drops itself, never the portrait.
+    const appearance =
+      parseAppearance({ portrait: raw.portrait, slots: raw.slots, look: raw.look }) ??
+      parseAppearance({ portrait: raw.portrait, slots: raw.slots });
     if (!appearance || key !== profileKey()) return;
     writeRaw(key, JSON.stringify(appearance));
-    applyProfilePortrait(appearance.portrait);
+    applyProfilePortrait(appearance);
     if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
       await Promise.all([syncCommanderFromServer(), shop?.sync(), metaMarket?.sync()]);
   } catch {

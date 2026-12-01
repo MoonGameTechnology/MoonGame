@@ -2,6 +2,7 @@ import { parseCareer } from './playerCareer';
 import {
   BOT_PROFILE_HISTORY_LIMIT,
   PROFILE_MEDALS,
+  ownedLooks,
   parseAppearance,
   medalGrade,
   type PlayerProfile,
@@ -135,8 +136,26 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
     }
   }
   const friendship = v.kind === 'bot' ? undefined : parseFriendship(v.friendship);
+  // Season cosmetics are decoration: a malformed field drops itself, never the card.
+  const look = parseAppearance({ portrait: v.portrait, slots: v.slots, look: v.look })?.look;
+  const seasonMedals = Array.isArray(v.seasonMedals)
+    ? v.seasonMedals.filter(
+        (m): m is { seasonId: string; grade: 1 | 2 | 3 } =>
+          !!m &&
+          typeof m === 'object' &&
+          typeof m.seasonId === 'string' &&
+          /^[a-z0-9_]{1,64}$/.test(m.seasonId) &&
+          [1, 2, 3].includes(m.grade),
+      ).map((m) => ({ seasonId: m.seasonId, grade: m.grade }))
+    : [];
+  const looks = Array.isArray(v.ownedLooks) && v.kind !== 'bot'
+    ? ownedLooks(v.ownedLooks.filter((id): id is string => typeof id === 'string'))
+    : undefined;
   return {
     ...appearance,
+    ...(look ? { look } : {}),
+    ...(seasonMedals.length ? { seasonMedals } : {}),
+    ...(looks ? { ownedLooks: looks } : {}),
     ...(friendship ? { friendship } : {}),
     ...(career !== undefined ? { career } : {}),
     ...(statistics !== undefined ? { statistics } : {}),

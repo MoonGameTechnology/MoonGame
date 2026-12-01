@@ -570,6 +570,11 @@ export class MetaEconomy {
     return premiumActive(await this.deps.store.read(accountId), this.now());
   }
 
+  /** The account's cosmetics, for the profile card to wear and show (season looks, medals). */
+  async cosmetics(accountId: string): Promise<string[]> {
+    return validKey(accountId) ? [...(await this.deps.store.read(accountId)).cosmetics] : [];
+  }
+
   /** Premium's daily Sovereigns: once per UTC day while premium runs. */
   claimPremiumDaily(
     accountId: string,
