@@ -203,25 +203,27 @@ const markClear = (p: Spot): boolean =>
     [0, -22],
     [0, 22],
   ].every(([dx, dy]) => mapAt(p.x + dx!, p.y + dy!));
-function keepMarkClear(mark: Rect): void {
+function keepMarkClear(mark: Rect): boolean {
   const at = { x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 };
   const now = performance.now();
-  if (pointers.size > 0 || markClear(at)) {
+  const clear = markClear(at);
+  if (clear || pointers.size > 0) {
     coveredSince = 0;
-    return;
+    return clear;
   }
   if (!coveredSince) coveredSince = now;
-  if (now - coveredSince < COVER_GRACE_MS || now < retryAt) return;
+  if (now - coveredSince < COVER_GRACE_MS || now < retryAt) return false;
   coveredSince = 0;
   // Телефон: окно сведений во весь экран закрывает карту целиком, камере некуда увести мир,
   // и окно сворачивается (правило 5 `decisions/clearSpot.ts`).
   if (game.mobile() && game.panelExpanded()) {
     game.collapseSheet();
-    return;
+    return false;
   }
   const spot = nearestClearSpot(at, { width: innerWidth, height: innerHeight }, markClear);
   if (spot) panBy(spot.x - at.x, spot.y - at.y);
   else retryAt = now + NO_SPOT_RETRY_MS;
+  return false;
 }
 
 // --- ONB-0/ONB-2 first-run onboarding: flag + funnel + guided first match -----

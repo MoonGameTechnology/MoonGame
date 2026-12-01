@@ -190,7 +190,7 @@ let expandedStep: SpotlightStep | null = null;
 let displayedStep: SpotlightStep | null = null;
 let foldAt = 0;
 const READ_HINT_MS = 5500;
-function paint(o: Overlay, view: SpotlightView | null, academy: boolean): void {
+function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarget: Element | null): void {
   if (displayedStep !== view?.step) foldAt = performance.now() + READ_HINT_MS;
   const mapTarget = !!view?.step.anchor?.();
   const auto = academy && !!view && view.step.advance.on !== 'tap' && !view.step.holdClock;
@@ -202,9 +202,13 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean): void {
     (!!view?.step.subtle && !!view.target && expandedStep !== view.step && !view.collapsed);
   o.root.classList.toggle('sl-quiet', compact);
   const dossierOpen = !view?.step.inDialog && document.getElementById('codex')?.classList.contains('show');
+  const more = document.getElementById('phone-more');
+  // Keep the menu usable while the tour advances in the background. A step
+  // pointing at a tile inside More still belongs on top of that tile.
+  const behindMore = more && !more.hidden && !(view?.target && !mapTarget && more.contains(hudTarget));
   // Map destinations must stay tappable even when a battle toast arrives above them.
   o.root.classList.toggle('sl-map', !!view && !dossierOpen && mapTarget);
-  if (!view) {
+  if (!view || behindMore) {
     o.root.style.display = 'none';
     o.chip.style.display = 'none';
     return;
@@ -381,7 +385,7 @@ export interface TourMap {
   academy?: boolean;
   accepted?(type: string): void;
   /** Every frame a map point is marked (`step.anchor`): keep it pressable (ONB-14). */
-  keepClear(mark: Rect): void;
+  keepClear(mark: Rect): boolean; // true while the marker lies on exposed map
   /** Every frame: the step on screen (`null` once the tour is over), for the clock's pace. */
   pace?(step: SpotlightStep | null, fastForward?: boolean): void;
 }
@@ -449,6 +453,7 @@ export function startTour(
   const touched = (): void => { handsOn = true; };
   const handEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const;
   for (const type of handEvents) document.addEventListener(type, touched, { capture: true, passive: true });
+  let hudTarget: Element | null = null;
   const host: SpotlightHost = {
     locate: (sel) => {
       let node = Array.from(document.querySelectorAll(sel)).find((el) => {
@@ -459,6 +464,7 @@ export function startTour(
       // control instead of a tile behind the modal when another card is needed.
       const card = node?.closest('#tech')?.querySelector('.tt-modal');
       if (node && card && !card.contains(node)) node = card.querySelector('.tt-mx') ?? node;
+      hudTarget = node ?? null;
       if (!node) return null;
       const r = node.getBoundingClientRect();
       // A detached / display:none node reports a zero box — treat as absent.
@@ -481,15 +487,15 @@ export function startTour(
       return { left: r.left, top: r.top, width: r.width, height: r.height };
     },
     render: (view) => {
-      paint(o, view, map?.academy === true);
+      paint(o, view, map?.academy === true, hudTarget);
       const step = view?.step ?? null;
       const fastForward = !!step && step === expedited;
       o.hurry.hidden = !step?.watch || fastForward;
       o.hurry.textContent = t('gw.fast-forward');
       map?.pace?.(step, fastForward);
-      // Folded, or hidden over an open dossier: nothing is marked on screen then.
-      if (view?.target && view.step.anchor?.() && o.root.style.display === 'block')
-        map?.keepClear(view.target);
+      const mapCovered = map && view?.target && o.root.style.display === 'block' &&
+        o.root.classList.contains('sl-map') && !map.keepClear(view.target);
+      o.root.classList.toggle('sl-covered', !!mapCovered);
     },
   };
 

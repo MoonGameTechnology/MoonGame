@@ -703,7 +703,7 @@ body.mobile-ui #phone-more:not([hidden]) {
   display: flex;
   align-items: flex-end;
   padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
-  background: rgba(1, 6, 10, 0.45);
+  background: rgba(1, 6, 10, 0.72);
 }
 .phone-more-panel {
   flex: 1;
@@ -713,7 +713,7 @@ body.mobile-ui #phone-more:not([hidden]) {
   padding: 12px;
   border: 1px solid rgba(118, 206, 229, 0.45);
   border-radius: 18px;
-  background: linear-gradient(155deg, rgba(10, 30, 43, 0.985), rgba(3, 12, 23, 0.985));
+  background: var(--sf-panel) var(--void);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
 }
 .phone-more-head {
@@ -777,11 +777,9 @@ body.mobile-ui #phone-more:not([hidden]) {
 }
 @keyframes phone-more-rise {
   from {
-    opacity: 0;
     transform: translateY(10px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
