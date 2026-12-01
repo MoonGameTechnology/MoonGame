@@ -174,6 +174,20 @@ describe('MatchRegistry — match-browser read-model', () => {
 describe('MatchRegistry — entry window (SES-2.3)', () => {
   const WINDOW = 4 * MS_PER_DAY; // 4 real days
 
+  it('closes an enrolled public room at its stored wall-clock deadline while the idle simulation sleeps', () => {
+    let now = 100;
+    const reg = new MatchRegistry(new MemoryAccountStore(), data, () => now);
+    const meta = { mapId: 'ffa-20', rules: { timeScale: 12 }, createdAt: now, entryWindowMs: 200 };
+    reg.register(room('managed'), meta);
+    reg.register(room('manual'), meta);
+    reg.useRotationWindow('managed');
+    now += 199;
+    expect(reg.entryOpen('managed')).toBe(true);
+    now++;
+    expect(reg.entryOpen('managed')).toBe(false);
+    expect(reg.entryOpen('manual')).toBe(true);
+  });
+
   it('no entryWindowMs ⇒ always open (dev / test default)', () => {
     const reg = new MatchRegistry(new MemoryAccountStore());
     reg.register(room('m1', { days: 999 }), { mapId: 'duel', rules: { timeScale: 1 }, createdAt: 1 });

@@ -83,6 +83,20 @@ function ended(matchId: string, state: GameState): MatchSnapshot {
 }
 
 describe('persistent bot population admission', () => {
+  it('admits beyond the open-window quota only for closed rotation, preserving occupied seats and the global cap', async () => {
+    const { id, room, bots, accounts } = await fixture();
+    await accounts.resolveSeat(id, 'offline-human', ['p1']);
+    const config = { ...CONFIG, fillPercent: 0, activeLimit: 2 };
+    const prepare = (closedRotation: boolean) => prepareBotPopulation({
+      matchId: id, room, bots, accounts, data, config, restored: false, closedRotation, now: NOW,
+    });
+    expect(await prepare(false)).toHaveLength(0);
+    await prepare(true);
+    await prepare(true);
+    expect(await prepare(true)).toHaveLength(2);
+    expect(await accounts.seatOf(id, 'offline-human')).toBe('p1');
+  });
+
   it('defaults to opt-in and validates the ratio, global cap and real-time interval', () => {
     expect(botPopulationConfig({})).toEqual({ ...CONFIG, fillPercent: 0, activeLimit: 500 });
     expect(botPopulationConfig({ BOT_FILL_PERCENT: '35', BOT_ACTIVE_LIMIT: '100' })).toEqual({

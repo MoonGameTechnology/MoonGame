@@ -53,6 +53,15 @@ const SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS profile_career_credits (match_id text NOT NULL, account_id text NOT NULL, PRIMARY KEY(match_id,account_id));
     CREATE INDEX IF NOT EXISTS matches_status_idx ON matches (status);
 
+    -- Explicit enrollment scopes rotation to the operator-selected public series.
+    CREATE TABLE IF NOT EXISTS ffa_rotation (
+      map_id text NOT NULL CHECK (map_id IN ('ffa-20','ffa-50')),
+      generation integer NOT NULL CHECK (generation > 0),
+      match_id text NOT NULL UNIQUE CHECK (match_id ~ '^[0-9]{8}$'),
+      phase text NOT NULL CHECK (phase IN ('pending','live','closing','purged','ended')),
+      PRIMARY KEY (map_id, generation)
+    );
+
     CREATE TABLE IF NOT EXISTS seats (
       room       text NOT NULL,
       nick       text NOT NULL,
