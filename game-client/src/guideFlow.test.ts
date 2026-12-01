@@ -285,9 +285,26 @@ describe('REFM-221 · ведомый первый матч и цели', () => {
     expect(onboard()).toMatchObject({ started: true, skipped: true });
     expect(env.calls).toContain('hubdoor'); // предложение в хабе гаснет сразу
     env.store.clear();
+    env.calls.length = 0;
     env.els.get('ob-start')!.click();
     expect(onboard()).toMatchObject({ started: true });
+    // ONB-19: один рекомендованный путь — сразу в первый акт, без меню.
+    expect(env.calls).not.toContain('chooseLesson');
+    expect(env.calls.some((c) => c.includes('"trainingLesson":"first-landing"'))).toBe(true);
+  });
+
+  it('«Ещё → Обучение» открывает выбор актов; «Начать» после всех актов — тоже он', async () => {
+    const s = game.newGame();
+    await load(() => s);
+    env.els.get('hub-tutorial')!.click();
     expect(env.calls).toContain('chooseLesson');
+    env.calls.length = 0;
+    const { ACADEMY_ACTS } = await import('../../packages/protocol/src/training');
+    const { recordLesson } = await import('./lessonQualifications');
+    for (const act of ACADEMY_ACTS) recordLesson('Vega', act);
+    env.els.get('ob-start')!.click();
+    expect(env.calls).toContain('chooseLesson');
+    expect(env.calls.some((c) => c.startsWith('start:'))).toBe(false);
   });
 
   it('список сворачивается в лоток и обратно по нажатию шапки', async () => {

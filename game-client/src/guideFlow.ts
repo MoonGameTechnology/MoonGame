@@ -64,7 +64,7 @@ import {
   type OnboardState,
   parseOnboardState,
 } from './onboarding';
-import { LESSON_HOME, lessonWon, type GalacticLesson } from '../../decisions/galacticLessons';
+import { LESSON_HOME, lessonWon, nextAct, type GalacticLesson } from '../../decisions/galacticLessons';
 import { airRaid } from '../../decisions/academyAviation';
 import { academyThreat } from '../../decisions/academyOperations';
 import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
@@ -560,12 +560,21 @@ function renderGoals(): void {
   );
   el.classList.add('show');
 }
-// «Начать обучение» / «Ещё → Обучение»: launch the guided first match.
+// «Ещё → Обучение»: the choice of acts and exercises, for replays.
 function beginOnboarding(): void {
   saveOnboard(markStarted(loadOnboard()));
   const nudge = document.getElementById('onboard-nudge');
   if (nudge) nudge.style.display = 'none';
   chooseLesson(game.callsign(), startGuidedMatch);
+}
+// «Начать обучение» (ONB-19): one recommended path — straight into the next act, no menu.
+function beginCourse(): void {
+  const next = nextAct(qualifications(game.callsign()));
+  if (!next) return beginOnboarding();
+  saveOnboard(markStarted(loadOnboard()));
+  const nudge = document.getElementById('onboard-nudge');
+  if (nudge) nudge.style.display = 'none';
+  startGuidedMatch(next);
 }
 
 /** Поднять обучение: хуки игры, шов `window.__vdTour` для e2e и слушатели — список целей,
@@ -587,7 +596,7 @@ export function initGuideFlow(host: GuideFlowHost): void {
       renderGoals();
     }
   });
-  document.getElementById('ob-start')?.addEventListener('click', beginOnboarding);
+  document.getElementById('ob-start')?.addEventListener('click', beginCourse);
   document.getElementById('ob-skip')?.addEventListener('click', () => {
     saveOnboard(markSkipped(loadOnboard())); // respected forever — never nagged again
     refreshHubDoor();

@@ -1,13 +1,15 @@
 import { airGroups, airObjective } from './academyAviation';
 import { yardDefended, squadronSupported } from './academyOperations';
 import {
+  ACADEMY_ACTS,
   GALACTIC_LESSONS,
   TRAINING_BLOCKS,
+  type AcademyAct,
   type GalacticLesson,
 } from '../packages/protocol/src/training';
 import { GUIDE_TARGET, GUIDE_ASSAULT } from './firstMatchGuide';
 import { hullFraction, type GameState, type GameData } from '../packages/shared-core/src/index';
-export { GALACTIC_LESSONS, TRAINING_BLOCKS, type GalacticLesson };
+export { ACADEMY_ACTS, GALACTIC_LESSONS, TRAINING_BLOCKS, type AcademyAct, type GalacticLesson };
 export const LESSON_HOME = 'home_1';
 export const LESSON_FLEET = 'lesson-fleet';
 export const LESSON_RELAY = 'relay';
@@ -26,6 +28,15 @@ export function readQualifications(raw: string | null): GalacticLesson[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * The recommended next act (ONB-19, owner's resolution 2026-12-01): the course runs in
+ * `ACADEMY_ACTS` order, because each act adds its mechanic to the chain of the previous
+ * ones. The first act not yet passed; none when every act is passed.
+ */
+export function nextAct(done: readonly GalacticLesson[]): AcademyAct | undefined {
+  return ACADEMY_ACTS.find((act) => !done.includes(act));
 }
 
 /** Inspect the actual exercise outcome, also when the player skips a hint. */
