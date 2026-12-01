@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import type { BotRosterStore } from './botRoster';
 import type { FriendEdge, FriendParty, FriendStore, UserStore } from './store';
 
 /**
@@ -38,11 +40,23 @@ export type FriendFail = { ok: false; code: FriendErrorCode };
 
 /** How many accepted friends one account may hold. */
 export const FRIEND_LIMIT = 100;
+export const BOT_FRIEND_REQUEST_MS = 24 * 60 * 60 * 1000;
+
+/** Stable social identifier. Public friend lists never expose the internal roster key. */
+export function botFriendParty(bot: { id: string; login: string }): FriendParty {
+  const bytes = createHash('sha256').update('averion/friends/' + bot.id).digest();
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80; // UUIDv8, application-defined
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString('hex', 0, 16);
+  const accountId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  return { login: bot.login, accountId };
+}
 
 export interface FriendServiceDeps {
   friends: FriendStore;
   /** Accounts, for resolving a typed callsign to a real account (case-insensitive). */
   users: UserStore;
+  bots?: Pick<BotRosterStore, 'findByLogin'>;
   /** Injectable clock (deterministic tests). */
   now?: () => number;
   /** Roster cap; injectable so a test does not have to add a hundred rows. */
@@ -52,12 +66,14 @@ export interface FriendServiceDeps {
 export class FriendService {
   private readonly friends: FriendStore;
   private readonly users: UserStore;
+  private readonly bots: FriendServiceDeps['bots'];
   private readonly now: () => number;
   private readonly limit: number;
 
   constructor(deps: FriendServiceDeps) {
     this.friends = deps.friends;
     this.users = deps.users;
+    this.bots = deps.bots;
     this.now = deps.now ?? ((): number => Date.now());
     this.limit = deps.limit ?? FRIEND_LIMIT;
   }
@@ -65,29 +81,32 @@ export class FriendService {
   /** Everything the viewer's friends screen shows: accepted friends and both pending
    *  directions, each already presented from the viewer's side by the store. */
   async list(accountId: string): Promise<FriendEdge[]> {
-    const edges = await this.friends.edgesOf(accountId);
+    const edges = await this.friends.edgesOf(accountId, this.now());
     // Newest change first inside each group; the API groups, this only orders.
     return edges.sort((a, b) => b.at - a.at || (a.login < b.login ? -1 : a.login > b.login ? 1 : 0));
   }
 
+  expireRequests(): Promise<void> {
+    return this.friends.expireRequests(this.now());
+  }
+
   /** Ask a CALLSIGN to be friends. The typed string never reaches the store — it is
-   *  resolved to an account first, so an edge can only ever point at a real one. */
+   *  resolved against accounts first and then the roster. */
   async request(who: FriendParty, callsign: string): Promise<{ ok: true } | FriendFail> {
     const typed = callsign.trim();
     if (!typed || typed.length > 64 || typed.includes('\0'))
       return { ok: false, code: 'E_BAD_TARGET' };
-    const target = await this.users.findUser(typed);
+    const user = await this.users.findUser(typed);
+    const bot = user ? null : await this.bots?.findByLogin(typed);
+    const target = user ? { accountId: user.userId, login: user.login } : bot ? botFriendParty(bot) : null;
     if (!target) return { ok: false, code: 'E_NO_ACCOUNT' };
-    if (target.userId === who.accountId) return { ok: false, code: 'E_SELF' };
+    if (target.accountId === who.accountId) return { ok: false, code: 'E_SELF' };
     // Checked here for the ASKER's sake (no point asking with a full list) and again in
     // `accept` for BOTH sides: pending requests take no slot, so an asker could send many
     // and see them all accepted past the cap if only the accepting side were counted.
     if (await this.atLimit(who.accountId)) return { ok: false, code: 'E_LIMIT' };
-    const made = await this.friends.request(
-      who,
-      { accountId: target.userId, login: target.login },
-      this.now(),
-    );
+    const at = this.now();
+    const made = await this.friends.request(who, target, at, bot ? at + BOT_FRIEND_REQUEST_MS : undefined);
     return made.ok ? { ok: true } : { ok: false, code: 'E_EXISTS' };
   }
 
@@ -108,14 +127,14 @@ export class FriendService {
    *  between us». Either side may drop; there is nothing to gate. */
   async drop(accountId: string, otherId: string): Promise<{ ok: true } | FriendFail> {
     if (!otherId || otherId.includes('\0')) return { ok: false, code: 'E_BAD_TARGET' };
-    const done = await this.friends.drop(accountId, otherId);
+    const done = await this.friends.drop(accountId, otherId, this.now());
     return done.ok ? { ok: true } : { ok: false, code: 'E_NO_EDGE' };
   }
 
   /** FRIENDS-2 · Are these two accounts ACCEPTED friends? A pending request is not a
    *  friendship: it must not unlock invites or the friend's match. */
   async areFriends(accountId: string, otherId: string): Promise<boolean> {
-    const edges = await this.friends.edgesOf(accountId);
+    const edges = await this.friends.edgesOf(accountId, this.now());
     return edges.some((e) => e.accountId === otherId && e.kind === 'friend');
   }
 
@@ -130,7 +149,7 @@ export class FriendService {
 
   /** Accepted friends only — pending edges cost nothing until they are accepted. */
   private async atLimit(accountId: string): Promise<boolean> {
-    const edges = await this.friends.edgesOf(accountId);
+    const edges = await this.friends.edgesOf(accountId, this.now());
     return edges.filter((e) => e.kind === 'friend').length >= this.limit;
   }
 }

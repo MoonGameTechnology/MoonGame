@@ -11,18 +11,18 @@ import type { FriendEdge, FriendParty, FriendStore } from '../types';
 export class MemoryFriendStore implements FriendStore {
   private readonly rows = new Map<
     string,
-    { a: FriendParty; b: FriendParty; by: string; accepted: boolean; at: number }
+    { a: FriendParty; b: FriendParty; by: string; accepted: boolean; at: number; declineAt?: number }
   >();
 
   private static key(x: string, y: string): string {
     return x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`;
   }
 
-  edgesOf(accountId: string): Promise<FriendEdge[]> {
+  edgesOf(accountId: string, now = Date.now()): Promise<FriendEdge[]> {
     const out: FriendEdge[] = [];
     for (const row of this.rows.values()) {
       const mine = row.a.accountId === accountId ? row.a : row.b.accountId === accountId ? row.b : null;
-      if (!mine) continue;
+      if (!mine || (row.declineAt !== undefined && row.declineAt <= now)) continue;
       const other = mine === row.a ? row.b : row.a;
       out.push({
         accountId: other.accountId,
@@ -34,14 +34,21 @@ export class MemoryFriendStore implements FriendStore {
     return Promise.resolve(out);
   }
 
+  async expireRequests(now: number): Promise<void> {
+    for (const [key, row] of this.rows)
+      if (row.declineAt !== undefined && row.declineAt <= now) this.rows.delete(key);
+  }
+
   request(
     from: FriendParty,
     to: FriendParty,
     at: number,
+    declineAt?: number,
   ): Promise<{ ok: true } | { ok: false; code: 'E_EXISTS' }> {
     const key = MemoryFriendStore.key(from.accountId, to.accountId);
-    if (this.rows.has(key)) return Promise.resolve({ ok: false, code: 'E_EXISTS' as const });
-    this.rows.set(key, { a: from, b: to, by: from.accountId, accepted: false, at });
+    const existing = this.rows.get(key);
+    if (existing && (existing.declineAt === undefined || existing.declineAt > at)) return Promise.resolve({ ok: false, code: 'E_EXISTS' as const });
+    this.rows.set(key, { a: from, b: to, by: from.accountId, accepted: false, at, declineAt });
     return Promise.resolve({ ok: true as const });
   }
 
@@ -52,7 +59,7 @@ export class MemoryFriendStore implements FriendStore {
   ): Promise<{ ok: true } | { ok: false; code: 'E_NO_EDGE' }> {
     const row = this.rows.get(MemoryFriendStore.key(accountId, otherId));
     // Only a PENDING edge someone else opened can be accepted — never your own.
-    if (!row || row.accepted || row.by === accountId) {
+    if (!row || row.accepted || row.declineAt !== undefined || row.by === accountId) {
       return Promise.resolve({ ok: false, code: 'E_NO_EDGE' as const });
     }
     row.accepted = true;
@@ -60,9 +67,12 @@ export class MemoryFriendStore implements FriendStore {
     return Promise.resolve({ ok: true as const });
   }
 
-  drop(accountId: string, otherId: string): Promise<{ ok: true } | { ok: false; code: 'E_NO_EDGE' }> {
+  drop(accountId: string, otherId: string, now = Date.now()): Promise<{ ok: true } | { ok: false; code: 'E_NO_EDGE' }> {
     const key = MemoryFriendStore.key(accountId, otherId);
-    if (!this.rows.delete(key)) return Promise.resolve({ ok: false, code: 'E_NO_EDGE' as const });
+    const row = this.rows.get(key);
+    if (!row || (row.declineAt !== undefined && row.declineAt <= now))
+      return Promise.resolve({ ok: false, code: 'E_NO_EDGE' as const });
+    this.rows.delete(key);
     return Promise.resolve({ ok: true as const });
   }
 

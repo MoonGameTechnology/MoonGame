@@ -3153,8 +3153,6 @@ export const zh: Record<string, string> = {
 
   // --- queue — Очередь стройки: постановка, улучшение, отказы.
   'profile.history.draw': '平局',
-  'profile.history.starting': '统计中包含 {n} 场与模拟机器人的训练对局。历史列出在服务器上完成的对局。',
-  'profile.history.empty': '对局历史暂无记录。',
   'profile.history.loss': '失利',
   'profile.history.map': '地图：{map}',
   'profile.history.place': '名次：{n}',

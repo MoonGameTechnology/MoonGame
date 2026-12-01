@@ -478,6 +478,7 @@ const matchApi: MatchApiDeps = {
   identify,
 };
 
+if (auth) await stores.botRoster.ensureRoster();
 if (auth && !allowedOrigins) {
   process.stderr.write(
     'warning: AUTH is on but ALLOWED_ORIGINS is unset — no Origin allowlist (CSWSH). ' +
@@ -705,7 +706,7 @@ const server = createMultiplayerServer({
           registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
           registerCommerceOffersRoute(scope);
             registerProfileApi(scope, {
-              friends: stores.friendStore,
+              friends: stores.friendStore, bots: stores.botRoster,
               corporations: stores.corpStore,
               profiles: stores.profileStore,
               registrationRewards: stores.registrationRewards,
@@ -758,7 +759,7 @@ const server = createMultiplayerServer({
           // a running match reads as «в матче · день N».
           registerFriendApi(scope, {
             service: new FriendService({
-              friends: stores.friendStore,
+              friends: stores.friendStore, bots: stores.botRoster,
               users: stores.userStore,
             }),
             identify,

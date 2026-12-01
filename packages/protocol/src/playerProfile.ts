@@ -99,7 +99,7 @@ export type ProfileFriendship =
   | { kind: 'incoming'; accountId: string };
 
 export interface PlayerProfile extends ProfileAppearance {
-  /** Relation to the signed-in viewer. Present only on other human players' cards. */
+  /** Relation to the signed-in viewer. Present on another player’s card when the social graph is available. */
   friendship?: ProfileFriendship;
   career?: PlayerCareer | null;
   statistics?: { matches: number; wins: number };
@@ -114,7 +114,10 @@ export interface PlayerProfile extends ProfileAppearance {
   seasonMedals?: SeasonMedal[];
   /** Owner's card only: the profile cosmetics the account may wear. */
   ownedLooks?: ProfileLookId[];
-  /** Absent on human profiles, including a human's temporary AI substitute. */
+  /** Completed public results, newest first. */
+  matchHistory?: BotProfileMatch[];
+  economyTotals?: { explored: number; worlds: number; buildings: number };
+  /** Legacy servers included the following fields on roster profiles. */
   kind?: 'bot';
   /** Simulated matches included in a roster bot’s opening record. */
   startingMatches?: number;

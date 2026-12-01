@@ -902,13 +902,16 @@ export interface FriendEdge extends FriendParty {
  */
 export interface FriendStore {
   /** Every edge touching this account, presented from ITS side. */
-  edgesOf(accountId: string): Promise<FriendEdge[]>;
+  edgesOf(accountId: string, now?: number): Promise<FriendEdge[]>;
+  /** Remove invitations whose real-time auto-decline deadline has passed. */
+  expireRequests(now: number): Promise<void>;
   /** Open a pending edge. Fail-secure: a pair that already has ANY row (pending
    *  either way, or accepted) is `E_EXISTS` — never a second row, never an overwrite. */
   request(
     from: FriendParty,
     to: FriendParty,
     at: number,
+    declineAt?: number,
   ): Promise<{ ok: true } | { ok: false; code: 'E_EXISTS' }>;
   /** Accept the pending edge addressed TO `accountId`. Only the ASKED side may accept
    *  — accepting your own request would be a self-serve friendship. */
@@ -921,6 +924,7 @@ export interface FriendStore {
   drop(
     accountId: string,
     otherId: string,
+    now?: number,
   ): Promise<{ ok: true } | { ok: false; code: 'E_NO_EDGE' }>;
   /** FRIENDS-2 · Does this account hide WHICH matches it plays from its friends?
    *  Default (no row) is false: presence shows the match and offers «Войти». */

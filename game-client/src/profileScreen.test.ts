@@ -196,7 +196,7 @@ describe('публичный профиль и устаревшие ответы
     expect(html).toContain('value="70"');
     expect(html).toContain(pfCell(copy.matches, '5'));
     expect(html).toContain(pfCell(copy.wins, '1'));
-    expect(html).toContain(t('profile.history.starting', { n: 2 }));
+    expect(html).not.toMatch(/тренировочные партии бота|simulated training/i);
     expect(html).toContain(pfCell(t('profile.metric.worlds'), '11'));
     expect(html).toContain(copy.history);
     expect([...html.matchAll(/class="pf-history-main"/g)]).toHaveLength(3);
@@ -206,6 +206,22 @@ describe('публичный профиль и устаревшие ответы
     expect(html).not.toMatch(
       /pf-cur|data-portrait=|data-pstab=|data-ps=|9999|Owner|>null<|NaN|href=/,
     );
+  });
+  it('показывает общую карточку с заявкой, подтверждёнными результатами и обычной строкой корпорации', async () => {
+    const payload = { ...publicData('cloud_herder'), corporation: null, friendship: { kind: 'none' },
+      statistics: { matches: 47, wins: 8 }, economyTotals: { explored: 295, worlds: 106, buildings: 317 },
+      matchHistory: [{ matchId: 'old', mapId: 'ffa-20', endedAt: 1000, place: 1, xp: 100, outcome: 'win' }] };
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => payload })));
+    const root = fakeOverlay();
+    initProfile(host(root)).open(payload.login);
+    await tick();
+    const html = root.html();
+    expect(html).toContain('data-profile-friend');
+    expect(html).toContain(t('profile.corporation.none'));
+    expect(html).toContain(pfCell(t('profile.metric.worlds'), '106'));
+    expect(html).toContain('pf-history-main');
+    expect(html).not.toContain(t('profile.corporation.unknown'));
+    expect(html).not.toMatch(/тренировочн|system-bot/i);
   });
   it('у нового бота нулевые счётчики и пустая история появляются только после ответа', async () => {
     vi.stubGlobal(
@@ -223,7 +239,7 @@ describe('публичный профиль и устаревшие ответы
     expect(root.html()).toContain(pfCell('Матчей', '0'));
     expect(root.html()).toContain(pfCell('Победы в матчах', '0'));
     expect(root.html()).toContain('value="0"');
-    expect(root.html()).toContain('История матчей пока пуста.');
+    expect(root.html()).not.toContain('История матчей пока пуста.');
     expect(root.html()).not.toContain('class="pf-history"');
   });
   it('позывной бота из сетевого профиля экранируется (CWE-79)', async () => {
