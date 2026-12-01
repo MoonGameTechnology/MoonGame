@@ -757,20 +757,11 @@ export function initHeroStaff(host: HeroStaffHost): {
       host.order(castHeroAbility(host.me(), heroId, abilityId));
       return 'repaint';
     }
-    const spawnBtn = (tg.closest('[data-hspawn-map]') ?? tg.closest('[data-hspawn]')) as HTMLElement | null;
+    const spawnBtn = tg.closest('[data-hspawn-map]') as HTMLElement | null;
     if (spawnBtn) {
-      const heroId = spawnBtn.dataset.hspawnMap ?? spawnBtn.dataset.hspawn!;
+      const heroId = spawnBtn.dataset.hspawnMap!;
       host.armSpawn(heroId);
-      const hero = host.state().heroes?.[heroId];
-      const perks = (hero?.abilities ?? []).map((a) =>
-        a !== null ? data.heroAbilities[a]?.type : undefined,
-      );
-      host.note(
-        t('yard.pick.hero-world', {
-          fl: perks.includes('spawn_fleet') ? t('yard.pick.own-fleet') : '',
-          al: perks.includes('spawn_allied') ? t('yard.pick.ally-world') : '',
-        }),
-      );
+      host.note(t('yard.pick.landing-target'));
       return 'close';
     }
     const skillBtn = tg.closest('[data-hskill]') as HTMLElement | null;

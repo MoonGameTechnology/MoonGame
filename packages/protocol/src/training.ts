@@ -6,7 +6,12 @@ export const TRAINING_BLOCKS = [
   ['transport', 'assault'],
 ] as const;
 export const PRACTICE_LESSONS = TRAINING_BLOCKS.flat();
-export const ACADEMY_ACTS = ['first-landing', 'hold-yard', 'flagship-support'] as const;
+export const ACADEMY_ACTS = [
+  'first-landing',
+  'hold-yard',
+  'flagship-support',
+  'air-operation',
+] as const;
 export type AcademyAct = (typeof ACADEMY_ACTS)[number];
 export const isAcademyAct = (id: unknown): id is AcademyAct =>
   ACADEMY_ACTS.some((act) => act === id);

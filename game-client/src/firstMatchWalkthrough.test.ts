@@ -153,6 +153,10 @@ describe('guided first match: every chapter is playable by real orders', () => {
     expect(guideHeroModules(s, ME)).toEqual(['repair_bay', GUIDE_HERO_MODULE]);
     expect(guideHeroFleet(s, ME)).toBeUndefined();
 
+    expect(at()).toBe('hero.world');
+    expect(guideHero(s, ME)?.mobilization?.target).toBe(HOME);
+    s = until(s, (x) => !!guideHeroFleet(x, ME));
+
     // Ground: barracks, then militia.
     expect(at()).toBe('ground.barracks-catalog');
     s = act(s, 'building.construct', { planetId: HOME, building: 'barracks' });

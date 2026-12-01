@@ -536,10 +536,8 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
-  // Hero deploy armed: the tap picks WHERE the ship rises — your own world; with the
-  // marker perks also one of your fleets (boarding) / an allied world. Own-fleet hits
-  // are only considered when the hero actually carries the boarding marker, so a tap
-  // on a world under your fleet still means the world.
+  // The explicit landing perk targets an allied world or boards a fleet.
+  // Normal mobilization is ordered exclusively at the selected production site.
   if (owner === 'deploy' && heroSpawnAim) {
     const heroId = heroSpawnAim;
     drop('heroSpawnAim');
@@ -551,11 +549,9 @@ export function selectAt(mx: number, my: number) {
       ? nearestHit(ownFleets(Object.values(s.fleets), ME), fleetAnchor, mx, my, rFleet)
       : null;
     const n = host ? null : nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
-    // Корабль важнее мира ТОЛЬКО с абордажным перком — `aimTargets.ts` (правило 3):
-    // без него мир под своим флотом обязан остаться миром.
     const pick = deployPick(canBoard, !!host, !!n);
     if (pick === 'fleet') playerOrder(spawnHero(ME, heroId, host!.id));
-    else if (pick === 'world') playerOrder(spawnHero(ME, heroId, n!.id));
+    else if (pick === 'world' && s.planets[n!.id]?.owner !== ME) playerOrder(spawnHero(ME, heroId, n!.id));
     else game.note(t('hint.deploy-cancelled'));
     game.invalidatePanel();
     return;

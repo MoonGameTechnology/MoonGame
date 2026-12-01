@@ -19,5 +19,5 @@ export function productionWorldSelect(state: GameState, selected: string, worlds
     .join('');
   const label = esc(t('production.world.idle-count', { n: idle.size }));
   const dot = idle.size ? `<span class="pw-idle-dot" role="img" aria-label="${label}" title="${label}"></span>` : '';
-  return `<span class="pw-world"><select id="cn-planet" class="cn-plan" aria-label="${t('yard.where')}">${options}</select>${dot}</span>`;
+  return `<label class="pw-world"><select id="cn-planet" class="cn-plan" aria-label="${t('yard.where')}">${options}</select>${dot}</label>`;
 }

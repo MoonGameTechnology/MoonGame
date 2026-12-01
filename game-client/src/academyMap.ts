@@ -1,3 +1,4 @@
+import { airGroups, airGroupId, raidWing } from '../../decisions/academyAviation';
 import {
   buildStateFromMap,
   parseMatchMap,
@@ -13,6 +14,7 @@ import type { SeatConfig } from './matchSetup';
 export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) {
   const landing = act === 'first-landing';
   const defense = act === 'hold-yard';
+  const air = act === 'air-operation';
   const hero = act === 'flagship-support';
   const map = parseMatchMap({
     id: 'training-' + act,
@@ -53,21 +55,23 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         planetType: 'terran',
         owner: 'pilot',
         buildings: [
+          ...(air ? [{ type: 'spaceport' }] : []),
           { type: 'radar', level: defense ? 3 : 1 },
           { type: 'shipyard', level: 2 },
         ],
         garrison: [{ unit: 'militia', count: 4 }],
       },
       [GUIDE_ASSAULT]: {
-        position: defense ? { x: 72, y: -37 } : { x: 55, y: -32 },
+        position: air ? { x: 24, y: 3 } : defense ? { x: 72, y: -37 } : { x: 55, y: -32 },
         kind: 'planet',
         planetType: 'terran',
         owner: hero ? 'pilot' : 'patrol',
-        buildings: defense ? [{ type: 'spaceport' }] : [],
-        garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
+        buildings: defense || air ? [{ type: 'spaceport' }] : [],
+        garrison: landing || air ? [{ unit: 'militia', count: 1 }] : [],
       },
       [LESSON_RELAY]: {
-        position: { x: 34, y: 142 },
+        position: air ? { x: 118, y: 116 } : { x: 34, y: 142 },
+        buildings: air ? [{ type: 'radar' }] : [],
         kind: 'planet',
         planetType: 'terran',
         owner: defense ? 'pilot' : 'patrol',
@@ -110,6 +114,14 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
       until: s.time + 7 * 86400000,
     })),
   };
+  if (air) {
+    s.planets[GUIDE_ASSAULT]!.hangar = [{ id: raidWing, units: [{ unit: 'bomber', count: 1 }] }];
+    s.planets[LESSON_HOME]!.hangar = airGroups.map((unit) => ({
+      id: airGroupId(unit),
+      units: [{ unit, count: 1 }],
+      ...(unit === 'landing_shuttle' ? { cargo: [{ unit: 'drop_infantry', count: 1 }] } : {}),
+    }));
+  }
   if (defense) {
     // The raid starts inside the outer radar ring, beyond visual identification.
     s.sight = { world: 50, fleet: 40, radarScale: 0.4 };

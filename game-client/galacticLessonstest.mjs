@@ -128,6 +128,47 @@ async function playAct(page, id, replay = false) {
       console.error(await page.locator('#mobile-sheet').innerText());
       throw new Error(`No progress at ${step}`);
     }
+    if (step === 'hold-yard.raid' && !observed.includes(step)) {
+      await page.locator('#spotlight-chip').waitFor({ timeout: 8000 });
+      assert.equal(await overlay.locator('.sl-bubble').isVisible(), false);
+      await page.locator('#spotlight-chip').click();
+      assert.ok(await overlay.locator('.sl-fold').isVisible(), 'can fold the air raid hint');
+      observed.push(step);
+    }
+    if (step === 'hold-yard.battery' && !observed.includes(step)) {
+      if (!(await page.locator('#spotlight-chip').isVisible()))
+        await page.locator('#spotlight-chip').waitFor({ timeout: 8000 });
+      await page.locator('#spotlight-chip').click();
+      assert.ok(await overlay.locator('.sl-fold').isVisible());
+      await overlay.locator('.sl-fold').click();
+      assert.ok(await guide.isVisible(), 'folding preserves the construction guide');
+      await page
+        .locator(
+          '[data-phone-tab="production"]:visible, #holo-constructor:visible, #rail-constructor:visible',
+        )
+        .first()
+        .click();
+      const picker = page.locator('#constructor.show #cn-planet');
+      await picker.selectOption('relay');
+      const marked = async (target) => {
+        await page.waitForFunction((selector) => {
+          const r = document.querySelector('.sl-ring').getBoundingClientRect();
+          const control = document.querySelector(selector)?.getBoundingClientRect();
+          return (
+            control &&
+            control.width > 0 &&
+            Math.abs(r.x + r.width / 2 - control.x - control.width / 2) < 2 &&
+            Math.abs(r.y + r.height / 2 - control.y - control.height / 2) < 2
+          );
+        }, target);
+        const box = await guide.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      };
+      await marked('#cn-planet');
+      await marked('.gsel-pop [data-value="home_1"]');
+      await marked('#constructor [data-pw-lane="buildings"]');
+      observed.push(step);
+    }
     if (step === 'first-landing.province-taken') {
       assert.match(await overlay.locator('.sl-copy').innerText(), /трюм/i);
       observed.push(step);
@@ -155,15 +196,28 @@ async function playAct(page, id, replay = false) {
       await result.waitFor({ timeout: 120000 });
       break;
     }
-    if (inspect && !inspected && step === 'first-landing.arrival') {
+    if (step === 'first-landing.arrival') {
+      assert.ok(await guide.isVisible(), 'destination stays marked while the transport flies');
+      const name = (await overlay.locator('.sl-copy').innerText()).match(/[A-Z]+-\d+/)?.[0];
+      assert.ok(name, 'flight instruction names the destination');
+      assert.ok((await guide.getAttribute('data-label')).includes(name));
+      await overlay.locator('.sl-reveal').click();
+      const planet = await namedWorldPoint(page, name);
+      const ring = await guide.boundingBox();
+      assert.ok(
+        ring &&
+          Math.hypot(ring.x + ring.width / 2 - planet.x, ring.y + ring.height / 2 - planet.y) < 18,
+        'the marker surrounds the named planet after refocusing the map',
+      );
+      destination = name;
       const hurry = overlay.locator('.sl-hurry:visible');
       if (process.argv.includes('--fast') && (await hurry.count())) await hurry.click();
       await page.locator('#spotlight[data-step="first-landing.land"]').waitFor({ timeout: 150000 });
       continue;
     }
     if (inspect && !inspected && step === 'first-landing.land') {
-      assert.ok(destination, 'map location used to issue the course');
-      await inspectLandingWorld(page, destination);
+      assert.ok(destination, 'the player was shown the destination during flight');
+      await inspectLandingWorld(page, await namedWorldPoint(page, destination));
       inspected = true;
     }
     const next = page.locator(`#spotlight[data-step="${step}"] .sl-next`);
@@ -175,12 +229,6 @@ async function playAct(page, id, replay = false) {
       const box = await guide.boundingBox();
       if (box) {
         const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        if (
-          inspect &&
-          (step === 'first-landing.destination' || step === 'first-landing.move') &&
-          (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id === 'map', point))
-        )
-          destination = point;
         await page.mouse.click(point.x, point.y);
       }
     } else {
@@ -194,11 +242,19 @@ async function playAct(page, id, replay = false) {
   if (inspect) assert.ok(inspected, 'recovered the loaded ship from the planet card');
   if (id === 'first-landing') assert.deepEqual(observed, ['first-landing.province-taken']);
   if (id === 'hold-yard')
-    assert.deepEqual(observed, ['hold-yard.contact', 'hold-yard.intercepted']);
+    assert.deepEqual(observed, [
+      'hold-yard.contact',
+      'hold-yard.raid',
+      'hold-yard.intercepted',
+      'hold-yard.battery',
+    ]);
   assert.equal(await result.locator('header small').innerText(), actName);
   assert.match(await result.locator('h2').innerText(), /Поздравляем/);
   assert.ok((await result.locator('#gw-conclusion').innerText()).trim());
-  assert.deepEqual(await result.locator('dd').allTextContents(), replay ? [] : ['+300', '+300', '+100']);
+  assert.deepEqual(
+    await result.locator('dd').allTextContents(),
+    replay ? [] : ['+300', '+300', '+100'],
+  );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   await result.getByRole('button').click();
   assert.match(await tile.innerText(), /✓/);
@@ -224,12 +280,19 @@ try {
     await waitForApp(page, { timeout: 30000 });
     await page.locator('#cnew').click();
     await page.locator('#ob-start').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 14);
-    assert.equal(await page.locator('.gw-acts button:visible').count(), 3);
-    assert.match(await page.locator('.gw-progress').innerText(), /300 суверенов, 300 варрантов и 100 опыта/);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 15);
+    assert.equal(await page.locator('.gw-acts button:visible').count(), 4);
+    assert.match(
+      await page.locator('.gw-progress').innerText(),
+      /300 суверенов, 300 варрантов и 100 опыта/,
+    );
     if (operations) {
-      for (const id of ['first-landing', 'hold-yard', 'flagship-support']) await playAct(page, id);
-      await playAct(page, 'hold-yard', true);
+      const selectedAct = process.argv.find((arg) => arg.startsWith('--act='))?.slice(6);
+      for (const id of selectedAct
+        ? [selectedAct]
+        : ['first-landing', 'hold-yard', 'flagship-support', 'air-operation'])
+        await playAct(page, id);
+      if (!selectedAct) await playAct(page, 'hold-yard', true);
       assert.deepEqual(errors, []);
       await page.close();
       continue;

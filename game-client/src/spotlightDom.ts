@@ -188,14 +188,22 @@ function gestureTile(g: MapGesture): string {
 
 let expandedStep: SpotlightStep | null = null;
 let displayedStep: SpotlightStep | null = null;
-function paint(o: Overlay, view: SpotlightView | null): void {
+let foldAt = 0;
+const READ_HINT_MS = 5500;
+function paint(o: Overlay, view: SpotlightView | null, academy: boolean): void {
+  if (displayedStep !== view?.step) foldAt = performance.now() + READ_HINT_MS;
+  const mapTarget = !!view?.step.anchor?.();
+  const auto = academy && !!view && view.step.advance.on !== 'tap' && !view.step.holdClock;
+
   displayedStep = view?.step ?? null;
   if (!view) expandedStep = null;
-  const compact = !!view?.step.subtle && !!view.target && expandedStep !== view.step && !view.collapsed;
+  o.root.classList.toggle('sl-academy', academy);
+  const compact = (auto && (view.collapsed || performance.now() >= foldAt)) ||
+    (!!view?.step.subtle && !!view.target && expandedStep !== view.step && !view.collapsed);
   o.root.classList.toggle('sl-quiet', compact);
   const dossierOpen = !view?.step.inDialog && document.getElementById('codex')?.classList.contains('show');
   // Map destinations must stay tappable even when a battle toast arrives above them.
-  o.root.classList.toggle('sl-map', !!view && !view.collapsed && !dossierOpen && !!view.step.anchor);
+  o.root.classList.toggle('sl-map', !!view && !dossierOpen && mapTarget);
   if (!view) {
     o.root.style.display = 'none';
     o.chip.style.display = 'none';
@@ -215,7 +223,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
     view.target.left < innerWidth - 14 && view.target.left + view.target.width > innerWidth - 14 - o.chip.offsetWidth &&
     view.target.top < innerHeight - 100 && view.target.top + view.target.height > defaultTop;
   o.chip.style.bottom = overlaps && view.target ? Math.max(0, innerHeight - view.target.top + 8) + 'px' : '';
-  if (view.collapsed) {
+  if (view.collapsed && !auto) {
     o.root.style.display = 'none';
     return;
   }
@@ -297,7 +305,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   // остаются такими, какими их знают игроки.
   o.skipStage.style.display = view.stage ? 'inline-block' : 'none';
   o.skipStage.textContent = t('onb.tour.skip-stage');
-  o.fold.style.display = view.stage || view.step.collapsible ? 'inline-block' : 'none';
+  o.fold.style.display = auto || view.stage || view.step.collapsible ? 'inline-block' : 'none';
   o.fold.textContent = t(view.step.objectiveLabel ? 'onb.tour.got-it' : 'onb.tour.collapse');
   o.reveal.style.display = view.step.reveal ? 'inline-block' : 'none';
   o.reveal.textContent = t('onb.tour.reveal');
@@ -309,9 +317,9 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   // Canvas fleets orbit continuously: the ring follows them, but the controls must
   // stay still so the player can press Show/Hide/Skip.
   const pos =
-    !!view.step.anchor ||
+    mapTarget ||
     topAnchored(view, mode) ||
-    (!view.target && view.step.collapsible && mode === 'free')
+    (!view.target && (auto || view.step.collapsible) && mode === 'free')
       ? { left: Math.max(8, (vp.width - size.width) / 2), top: TOP_GAP, arrow: 'none' as const }
       : placeBubble(view.target, vp, size, view.step.placement ?? 'auto');
   o.bubble.style.left = `${pos.left}px`;
@@ -370,6 +378,8 @@ function onScreen(node: Element, r: DOMRect): boolean {
 
 /** What a tour needs from the map beyond the HUD. */
 export interface TourMap {
+  academy?: boolean;
+  accepted?(type: string): void;
   /** Every frame a map point is marked (`step.anchor`): keep it pressable (ONB-14). */
   keepClear(mark: Rect): void;
   /** Every frame: the step on screen (`null` once the tour is over), for the clock's pace. */
@@ -471,7 +481,7 @@ export function startTour(
       return { left: r.left, top: r.top, width: r.width, height: r.height };
     },
     render: (view) => {
-      paint(o, view);
+      paint(o, view, map?.academy === true);
       const step = view?.step ?? null;
       const fastForward = !!step && step === expedited;
       o.hurry.hidden = !step?.watch || fastForward;
@@ -499,7 +509,7 @@ export function startTour(
   o.skip.onclick = () => tour.skip();
   o.skipStage.onclick = () => tour.skipStage();
   o.fold.onclick = () => tour.collapse();
-  o.chip.onclick = () => { expandedStep = displayedStep; tour.reopen(); };
+  o.chip.onclick = () => { expandedStep = displayedStep; foldAt = performance.now() + READ_HINT_MS; tour.reopen(); };
 
   /** Снять тур, что бы ни сломалось, и главное — УБРАТЬ оверлей с экрана (RESIL-2). */
   const abort = (err: unknown): void => {
@@ -527,7 +537,10 @@ export function startTour(
   if (running) requestAnimationFrame(frame);
 
   return {
-    notifyAction: (type) => tour.notifyAction(type),
+    notifyAction: (type) => {
+      tour.notifyAction(type);
+      map?.accepted?.(type);
+    },
     stop: () => close('exited'),
     get active() {
       return running;

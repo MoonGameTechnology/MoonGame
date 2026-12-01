@@ -6,6 +6,7 @@ import {
   lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
+import { airGroups, airGroupId, airObjective, airRaid } from '../../decisions/academyAviation';
 import { academyThreat, landingFrigate, raidRepelled } from '../../decisions/academyOperations';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
@@ -38,13 +39,13 @@ function exercise(id: GalacticLesson) {
     events.push(...r.events);
     state = r.state;
   };
-  const until = (predicate: (s: GameState) => boolean) => {
-    for (let i = 0; i < 480 && !predicate(state); i++) {
+  const until = (predicate: (s: GameState) => boolean, hours = 16, objective?: string) => {
+    for (let i = 0; i < hours * 30 && !predicate(state); i++) {
       const next = advance(state, state.time + 120_000);
       events.push(...next.events);
       state = next.state;
     }
-    expect(predicate(state)).toBe(true);
+    expect(predicate(state), objective).toBe(true);
   };
   return { act, until, events, home, fleet: LESSON_FLEET, state: () => state };
 }
@@ -105,6 +106,26 @@ describe('Galactic War independent training maps', () => {
         expect(state().planets[LESSON_RELAY]?.owner).toBe('patrol');
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId });
+        break;
+      }
+      case 'air-operation': {
+        for (const unit of airGroups) {
+          expect(won(state())).toBe(false);
+          const base = { planetId: home, squadronId: airGroupId(unit) };
+          if (unit === 'interceptor') {
+            expect(airRaid(state(), 'p1')).toBeUndefined();
+            act('shuttle.patrol', { ...base, at: state().planets[home]!.position });
+            until((s) => !!airRaid(s, 'p1'));
+            const incoming = airRaid(state(), 'p1')!;
+            act(incoming.type, incoming.payload, incoming.playerId);
+            expect(airRaid(state(), 'p1')).toBeUndefined();
+          } else
+            act('shuttle.strike', {
+              ...base,
+              targetPlanetId: unit === 'heavy_striker' ? LESSON_RELAY : GUIDE_ASSAULT,
+            });
+          until((s) => airObjective(s, 'p1', data, unit), 36, unit);
+        }
         break;
       }
       case 'hold-yard': {

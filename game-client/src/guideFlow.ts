@@ -64,9 +64,10 @@ import {
   type OnboardState,
   parseOnboardState,
 } from './onboarding';
-import { lessonWon, type GalacticLesson } from '../../decisions/galacticLessons';
+import { LESSON_HOME, lessonWon, type GalacticLesson } from '../../decisions/galacticLessons';
+import { airRaid } from '../../decisions/academyAviation';
 import { academyThreat } from '../../decisions/academyOperations';
-import { isAcademyAct } from '../../packages/protocol/src/training';
+import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
 import { playerOrder } from './orderPipeline';
 import { chooseLesson, lessonSteps } from './galacticLessons';
 import { qualifications, recordLesson } from './lessonQualifications';
@@ -153,6 +154,7 @@ export function launchTour(
   from = 0,
   guide: TutorialGuide = 'hud',
 ): void {
+  const act = guide === 'main' ? lessonForMap(live().mapId) : undefined;
   activeTour = startTour(
     steps,
     (r) => {
@@ -160,6 +162,14 @@ export function launchTour(
       onEnd?.(r);
     },
     {
+      academy: isAcademyAct(act),
+      ...(act === 'air-operation' ? {
+        accepted: (type: string) => {
+          if (type !== 'shuttle.patrol' || activeTour?.stepId !== 'air-operation.interceptor') return;
+          const raid = airRaid(live(), me());
+          if (raid) playerOrder(raid);
+        },
+      } : {}),
       keepClear: keepMarkClear,
       // Урок первого матча ждёт таймеры на ×3600, а не на ×300 (`decisions/lessonPace.ts`).
       ...(guide === 'main' ? { pace: (step: SpotlightStep | null, fastForward = false) => paceLessonWait(fastForward || lessonWaits(step)) } : {}),
@@ -258,9 +268,10 @@ const myWorldCount = (): number =>
 export function startGuidedMatch(lesson?: GalacticLesson): void {
   prepareGuidedSetup(); // a bot-free solo sandbox on a deterministic homeworld
   pendingGuide = () => {
-    const home = Object.values(live().planets).find(
-      (p) => p.owner === me() && p.kind === 'planet',
-    )!.id;
+    const trainingHome = lesson && live().planets[LESSON_HOME];
+    const home = trainingHome && trainingHome.owner === me()
+      ? trainingHome.id
+      : Object.values(live().planets).find((p) => p.owner === me() && p.kind === 'planet')!.id;
     const mineLevel = guideMineLevel(live(), home);
     const ships = guideShipCount(live(), me());
     const mineImproved = () => guideMineLevel(live(), home) > mineLevel;
@@ -412,7 +423,10 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   // The bot-free lesson accelerates the real construction, research and travel clocks.
   guidedLesson = true;
   game.lessonAmbience?.(!!lesson);
-  applyTimeSpeed(isAcademyAct(lesson) ? 150 : LESSON_SPEED);
+  // Four sorties include a round trip past bomber range. Keep their flight paths
+  // visible while fitting the operation into a few minutes at normal lesson speed.
+  const actSpeed = lesson === 'air-operation' ? 600 : 150;
+  applyTimeSpeed(isAcademyAct(lesson) ? actSpeed : LESSON_SPEED);
   note(t(isAcademyAct(lesson) ? 'gw.lesson.' + lesson : 'onb.tour.speed'));
 }
 // Fold the finished guide into the flag (+funnel); first completion earns XP + a nudge.
@@ -485,12 +499,17 @@ export function stopFirstGoals(): void {
 }
 // Called each frame while active: tick newly-met goals; all-done → praise + XP once.
 export function updateGoals(): void {
-  if (guidedLesson && !NET && activeTour?.active && live().mapId === 'training-hold-yard') {
-    const wave = academyThreat(live(), me());
-    if (
-      (wave?.type === 'shuttle.strike' && activeTour.stepId === 'hold-yard.acquire') ||
-      (wave?.type === 'missile.launch' && activeTour.stepId === 'hold-yard.salvo')
-    ) playerOrder(wave);
+  if (guidedLesson && !NET && activeTour?.active) {
+    if (activeTour.stepId === 'air-operation.interceptor' && live().mapId === 'training-air-operation') {
+      const raid = airRaid(live(), me());
+      if (raid) playerOrder(raid);
+    } else if (live().mapId === 'training-hold-yard') {
+      const wave = academyThreat(live(), me());
+      if (
+        (wave?.type === 'shuttle.strike' && activeTour.stepId === 'hold-yard.acquire') ||
+        (wave?.type === 'missile.launch' && activeTour.stepId === 'hold-yard.salvo')
+      ) playerOrder(wave);
+    }
   }
   if (!goalsActive) return;
   const next = mergeDone(goalsDone, metGoals(goalSignals()));
