@@ -198,7 +198,7 @@ async function playAct(page, id, replay = false) {
   assert.equal(await result.locator('header small').innerText(), actName);
   assert.match(await result.locator('h2').innerText(), /Поздравляем/);
   assert.ok((await result.locator('#gw-conclusion').innerText()).trim());
-  assert.deepEqual(await result.locator('dd').allTextContents(), replay ? [] : ['+1', '+2', '+5']);
+  assert.deepEqual(await result.locator('dd').allTextContents(), replay ? [] : ['+300', '+300', '+100']);
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   await result.getByRole('button').click();
   assert.match(await tile.innerText(), /✓/);
@@ -226,6 +226,7 @@ try {
     await page.locator('#ob-start').click();
     assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 14);
     assert.equal(await page.locator('.gw-acts button:visible').count(), 3);
+    assert.match(await page.locator('.gw-progress').innerText(), /300 суверенов, 300 варрантов и 100 опыта/);
     if (operations) {
       for (const id of ['first-landing', 'hold-yard', 'flagship-support']) await playAct(page, id);
       await playAct(page, 'hold-yard', true);

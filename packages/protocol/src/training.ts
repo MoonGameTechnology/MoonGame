@@ -23,17 +23,21 @@ export function lessonForMap(mapId: string | undefined): GalacticLesson | undefi
 }
 
 export const tutorialRef = { medalId: 'tutorial', grade: 3 } as const;
+type TrainingReward = { sovereigns: number; warrants: number; xp: number };
 export function tutorialShare(
   table: {
-    grades: { 3: { sovereigns: number; warrants: number; xp: number } };
+    academyAct?: TrainingReward;
+    grades: { 3: TrainingReward };
     sovereignsOnly: readonly string[];
   },
   lesson: GalacticLesson,
 ) {
+  const act = isAcademyAct(lesson);
+  if (act && table.academyAct) return table.academyAct;
   const full = table.grades[tutorialRef.grade];
   const coinsOnly = table.sovereignsOnly.includes(tutorialRef.medalId);
-  // The ten original installments are immutable. Acts award an additional first clear.
-  const i = isAcademyAct(lesson) ? 0 : PRACTICE_LESSONS.indexOf(lesson);
+  // Legacy catalogs paid acts the same amount as the first practice lesson.
+  const i = act ? 0 : PRACTICE_LESSONS.indexOf(lesson);
   const count = PRACTICE_LESSONS.length;
   const part = (value: number) =>
     Math.floor((value * (i + 1)) / count) - Math.floor((value * i) / count);

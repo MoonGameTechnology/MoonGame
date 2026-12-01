@@ -5987,7 +5987,7 @@ export const zh: Record<string, string> = {
   'gw.brief.transport': "运送四名民兵到自己的另一颗行星。",
   'gw.brief.assault': "运输舰已抵达目标上空。登陆并占领行星。",
   'gw.lessons': "训练地图",
-  'gw.choice': "每课首次完成可获1枚主权币、2张凭证和5点经验。可按任意顺序游玩。",
+  'gw.choice': "每幕首次通关可获得{sovereigns}枚主权币、{warrants}张凭证和{xp}点指挥官经验。各幕可按任意顺序游玩。",
   'gw.count': "已完成 {n}/{total}",
   'gw.earned': "获得资格 · {name}",
   'gw.replayed': "再次完成 · {name}",

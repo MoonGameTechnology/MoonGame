@@ -5987,7 +5987,7 @@ export const ko: Record<string, string> = {
   'gw.brief.transport': "민병대원 네 명을 내 다른 행성으로 수송하세요.",
   'gw.brief.assault': "수송선은 목표 상공에 있습니다. 병력을 상륙시켜 행성을 점령하세요.",
   'gw.lessons': "훈련 지도",
-  'gw.choice': "최초 완료 시 소버린 1개, 워런트 2개, 경험치 5를 받습니다. 순서는 자유입니다.",
+  'gw.choice': "각 막을 처음 완료하면 소버린 {sovereigns}개, 워런트 {warrants}개, 지휘관 경험치 {xp}를 받습니다. 막은 원하는 순서로 진행할 수 있습니다.",
   'gw.count': "{total}개 중 {n}개 완료",
   'gw.earned': "자격 획득 · {name}",
   'gw.replayed': "다시 완료 · {name}",

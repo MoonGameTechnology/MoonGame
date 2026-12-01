@@ -4930,7 +4930,7 @@ export const en: Record<string, string> = {
   'gw.wait.missile': "Wait for impact. The nearby radar will lose structural integrity.",
   'gw.unload': "Unload at least four militia into this garrison.",
   'gw.select-fleet': "Select the marked fleet from the list of ships in orbit.",
-  'gw.choice': "Earn 1 Sovereign, 2 Warrants and 5 XP per first clear. Play in any order.",
+  'gw.choice': "Complete each act for the first time to earn {sovereigns} {sovereigns|Sovereign|Sovereigns}, {warrants} {warrants|Warrant|Warrants} and {xp} Commander XP. Play the acts in any order.",
   'gw.badges': "Qualifications",
   'gw.count': "Completed {n} of {total}",
   'gw.earnedMark': "Badge earned",
