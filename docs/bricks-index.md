@@ -1199,7 +1199,7 @@
 | ONB-7 | ✅ | proto | `docs/onboarding-roadmap.md` | Цели первой сессии / чек-лист успеха |
 | ONB-8 | ✅ | proto | `docs/onboarding-roadmap.md` | Онбординг в соц/мета-слой |
 | ONB-19 | ✅ | proto | `docs/onboarding-roadmap.md` | Один рекомендованный путь |
-| ONB-20 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт I — эталон цепочки |
+| ONB-20 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт I — эталон цепочки |
 | ONB-21 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Бой в космосе» |
 | ONB-22 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Третья сторона» |
 | ONB-23 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Тайная война» |

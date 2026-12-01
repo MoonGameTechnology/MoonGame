@@ -201,6 +201,7 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
   { prefix: 'gw.survey.', built_by: 'inspect the objective of each academy act' },
   { prefix: 'gw.air.', built_by: 'aviationSteps selects the instruction for each aircraft type' },
   { prefix: 'gw.result.', built_by: 'completed academy act outcome' },
+  { prefix: 'gw.stage.', built_by: 'staged() names the links of an academy act (ONB-20)' },
   { prefix: 'report.reason.', built_by: 'Player report category selected in the form or returned by the server' },
   { prefix: 'report.measure.', built_by: 'Game measure returned by the moderation ledger' },
   { prefix: 'report.state.', built_by: 'Player-visible case state' },

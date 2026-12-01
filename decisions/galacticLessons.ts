@@ -13,6 +13,9 @@ export { ACADEMY_ACTS, GALACTIC_LESSONS, TRAINING_BLOCKS, type AcademyAct, type 
 export const LESSON_HOME = 'home_1';
 export const LESSON_FLEET = 'lesson-fleet';
 export const LESSON_RELAY = 'relay';
+/** Act I: the home militia that the frigate carries (ONB-20). The survivors of the first
+ *  assault stay as the garrison of the taken planet and make the second landing. */
+export const LANDING_TROOPS = 4;
 
 // Each of the old qualifications covered both lessons in one of the new blocks.
 const legacy = ['outpost', 'research', 'repair', 'air', 'landing'];

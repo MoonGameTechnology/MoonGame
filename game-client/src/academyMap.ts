@@ -6,7 +6,12 @@ import {
 } from '../../packages/shared-core/src/index';
 import type { AcademyAct } from '../../packages/protocol/src/training';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
-import { LESSON_FLEET, LESSON_HOME, LESSON_RELAY } from '../../decisions/galacticLessons';
+import {
+  LANDING_TROOPS,
+  LESSON_FLEET,
+  LESSON_HOME,
+  LESSON_RELAY,
+} from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
 
 /** One map per operation. Only its opening stock is supplied; every subsequent change
@@ -59,7 +64,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
           { type: 'radar', level: defense ? 3 : 1 },
           { type: 'shipyard', level: 2 },
         ],
-        garrison: [{ unit: 'militia', count: 4 }],
+        garrison: [{ unit: 'militia', count: LANDING_TROOPS }],
       },
       [GUIDE_ASSAULT]: {
         position: air ? { x: 24, y: 3 } : defense ? { x: 72, y: -37 } : { x: 55, y: -32 },

@@ -756,6 +756,9 @@ body:has(#spotlight.sl-map) #toasts .toast{visibility:hidden;}
 /* Keep the independent objective clear of the fleet's command bar. */
 #spotlight-chip.sl-objective{top:calc(env(safe-area-inset-top,0px) + 112px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);}
 #spotlight-chip:hover,#training-resume:hover{filter:brightness(1.1);}
+/* Телефон: снизу лежит окно сведений, и кнопка «Показать как» закрывала его кнопки
+   («Мир», «Ещё»). Под верхней панелью она не перекрывает ни карту-цель, ни приказы. */
+body.mobile-ui #spotlight-chip:not(.sl-objective){top:calc(env(safe-area-inset-top,0px) + 112px);bottom:auto;right:10px;}
 /* codex popup — full stats + description on tile click */
 #codex{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;padding:18px;
   background:rgba(1,5,9,.55);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
