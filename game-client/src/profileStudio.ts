@@ -2,6 +2,8 @@ import {
   PROFILE_LOOKS,
   PROFILE_MEDALS,
   medalGrade,
+  type ProfileAppearance,
+  type ProfileLook,
   type ProfileLookId,
   type MedalGrade,
   type PlayerProfile,
@@ -97,6 +99,25 @@ function wardrobeHtml(profile: PlayerProfile, disabled: boolean): string {
     )
     .join('');
   return `<h3>${t('profile.looks')}</h3><div class="ps-looks">${buttons}</div>`;
+}
+
+/** What the dossier saves: the card's portrait, slots and worn looks, copied. */
+export function appearanceOf(profile: ProfileAppearance): ProfileAppearance {
+  const look = profile.look && Object.keys(profile.look).length ? { look: { ...profile.look } } : {};
+  return { portrait: profile.portrait, slots: [...profile.slots], ...look };
+}
+/** Pressing a wardrobe toggle: wearing a look replaces another of its kind, pressing it again
+ *  takes it off. Null for a look the account does not own; `stage` when the portrait changes. */
+export function toggleLook(
+  profile: PlayerProfile,
+  id: string | undefined,
+): { look: ProfileLook; stage: boolean } | null {
+  const entry = PROFILE_LOOKS.find((l) => l.id === id);
+  if (!entry || !profile.ownedLooks?.includes(entry.id)) return null;
+  const look: ProfileLook = { ...profile.look };
+  if (look[entry.kind] === entry.id) delete look[entry.kind];
+  else look[entry.kind] = entry.id;
+  return { look, stage: entry.kind === 'portrait' };
 }
 
 /** Sections of the owner's editor (UIX-15.3): one job per tab instead of one long scroll. */

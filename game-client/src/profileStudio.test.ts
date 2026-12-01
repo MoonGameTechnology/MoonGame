@@ -5,7 +5,9 @@ import {
   type PlayerProfile,
 } from '../../packages/protocol/src/playerProfile';
 import {
+  appearanceOf,
   lookBannerClass,
+  toggleLook,
   medalEmblem,
   portraitSrc,
   profileSaveBarHtml,
@@ -194,6 +196,20 @@ describe('season looks on the card (owner 2026-11-26)', () => {
     expect(html).toMatch(/data-look="frontier_officer_portrait"\s+aria-pressed="true"/);
     expect(html).toMatch(/data-look="frontier_profile_banner"\s+aria-pressed="false"/);
     expect(profileStudioHtml(profile, state)).not.toContain('data-look=');
+  });
+  it('a toggle wears an owned look, replaces its kind, and takes it off on a second press', () => {
+    expect(toggleLook(dressed, 'frontier_profile_banner')).toEqual({
+      look: { ...dressed.look, banner: 'frontier_profile_banner' },
+      stage: false,
+    });
+    expect(toggleLook(dressed, 'frontier_officer_portrait')).toEqual({
+      look: { frame: 'frontier_portrait_frame' },
+      stage: true,
+    });
+    expect(toggleLook({ ...dressed, ownedLooks: [] }, 'frontier_profile_banner')).toBeNull();
+    expect(toggleLook(dressed, 'livery')).toBeNull();
+    expect(appearanceOf({ ...dressed, look: {} })).not.toHaveProperty('look');
+    expect(appearanceOf(dressed).look).toEqual(dressed.look);
   });
   it('season medals show on the public card, highest degree', () => {
     setLocale('ru');

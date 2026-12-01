@@ -33,7 +33,6 @@ import { friendApi, friendErrorText } from './friendApi';
 import {
   defaultAppearance,
   parseAppearance,
-  PROFILE_LOOKS,
   PROFILE_MEDALS,
   medalGrade,
   type PlayerProfile,
@@ -41,7 +40,9 @@ import {
 } from '../../packages/protocol/src/playerProfile';
 import { parsePlayerProfile, placeProfileMedal } from '../../decisions/playerProfile';
 import {
+  appearanceOf,
   lookBannerClass,
+  toggleLook,
   parseProfileTab,
   portraitSrc,
   profileSaveBarHtml,
@@ -413,11 +414,7 @@ export function initProfile(host: ProfileHost): {
   let barShown = false;
   const currentIdentity = (): string => host.identity?.() ?? host.view().nick;
   const current = (n: number): boolean => n === generation && identity === currentIdentity();
-  const appearance = (): ProfileAppearance => ({
-    portrait: custom.portrait,
-    slots: [...custom.slots],
-    ...(custom.look && Object.keys(custom.look).length ? { look: { ...custom.look } } : {}),
-  });
+  const appearance = (): ProfileAppearance => appearanceOf(custom);
   const dirty = (): boolean => JSON.stringify(appearance()) !== JSON.stringify(saved);
 
   const paint = (opts: { tabSwitched?: boolean } = {}): void => {
@@ -718,15 +715,8 @@ export function initProfile(host: ProfileHost): {
       if (next && next.portrait !== custom.portrait) flash.stage = true;
       if (next) custom = { ...custom, ...next };
     }
-    const look = PROFILE_LOOKS.find((l) => l.id === button.dataset.look);
-    if (look && custom.ownedLooks?.includes(look.id)) {
-      // A toggle: wearing a look of this kind replaces any other; pressing it again takes it off.
-      const next = { ...custom.look };
-      if (next[look.kind] === look.id) delete next[look.kind];
-      else next[look.kind] = look.id;
-      if (look.kind === 'portrait') flash.stage = true;
-      custom = { ...custom, look: next };
-    }
+    const look = toggleLook(custom, button.dataset.look);
+    if (look) [custom, flash.stage] = [{ ...custom, look: look.look }, look.stage || flash.stage];
     if (button.dataset.slot !== undefined) {
       const index = Number(button.dataset.slot);
       if (Number.isInteger(index) && index >= 0 && index < 15) selected = index;
