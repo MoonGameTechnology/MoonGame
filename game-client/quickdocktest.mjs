@@ -54,6 +54,12 @@ window.__qdTest = {
     invalidatePanel();
     renderPanel();
   },
+  removeWings: () => {
+    s = structuredClone(s);
+    for (const world of Object.values(s.planets)) world.hangar = [];
+    invalidatePanel();
+    renderPanel();
+  },
   selected: () => selFleet,
 };`;
 
@@ -182,6 +188,16 @@ try {
         const back = page.locator('#pick-back');
         await back.waitFor({ state: 'visible' });
         assert.match(await back.innerText(), /^↩ /, 'на кнопке имя флота');
+        const speed = page.locator('#phone-speed');
+        const air = page.locator('#avia-fab');
+        const gapAbove = async (control) => {
+          const [upper, lower] = await Promise.all([back.boundingBox(), control.boundingBox()]);
+          return lower.y - (upper.y + upper.height);
+        };
+        assert.equal(await gapAbove(air), 8, 'возврат над авиацией');
+        await page.evaluate(() => window.__qdTest.removeWings());
+        await air.waitFor({state:'hidden'});
+        assert.equal(await gapAbove(speed), 8, 'без авиации возврат сразу над скоростью');
         await shot('1-vozvrat');
         await back.tap();
         await frame();
