@@ -413,7 +413,7 @@ ${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none" loop src=
           </div>
           ${registrationControls}</form>
         <div class="crow">
-          <button id="crgo" class="cbtn btn-main" type="button" data-i18n="welcome.register.go"></button>
+          <button id="crgo" class="cbtn btn-main" type="button" data-i18n="module-reward.continue"></button>
         </div>
       </div>
       <div id="crecover" style="display:none">

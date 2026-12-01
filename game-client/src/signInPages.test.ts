@@ -16,6 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t, LOCALE } from '../../localization/runtime';
 import { readSession, saveSession } from '../../decisions/sessionStore';
 
+vi.mock('./commanderSetup', () => ({ chooseCommander: (login: string) => Promise.resolve({ login, portrait: 7 }) }));
+
 const BASE = 'ws://srv.test:8080';
 const HTTP = 'http://srv.test:8080';
 
@@ -664,7 +666,7 @@ describe('REFM-218 — регистрация', () => {
     expect(env.nickAtServer).toEqual(['Orion']);
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
-      password: 'orbit-secret-pass', acceptedTerms: edition.sha256,
+      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
       email: 'me@mail.test',
     });
     expect([cell.get('void.nick'), el('crpass').value, el('crpass2').value]).toEqual([
@@ -684,7 +686,7 @@ describe('REFM-218 — регистрация', () => {
     await settle();
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
-      password: 'orbit-secret-pass', acceptedTerms: edition.sha256,
+      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
     });
   });
 

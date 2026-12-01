@@ -13,6 +13,8 @@
  * подключения и вход в партию живут в `main.ts`; модуль получает их хуками
  * {@link initSignInPages} — импорт оттуда был бы циклом.
  */
+import { chooseCommander } from './commanderSetup';
+import { finishDiscordCommander } from './discordCommander';
 import termsEdition from '../../packages/protocol/src/registrationTerms.json';
 import { t, LOCALE } from '../../localization/runtime';
 import { httpBase } from '../../decisions/matchQuery';
@@ -241,9 +243,13 @@ async function submitRegister(): Promise<void> {
     termsCheck().focus();
     return;
   }
-  const nick = payload.nick;
   signingIn = true;
   try {
+    const revision = stageRevision;
+    const choice = await chooseCommander(payload.nick);
+    if (!choice || revision !== stageRevision) return;
+    const nick = choice.login;
+    crNickInput.value = form.nick = nick;
     // The callsign the player just typed lives on THIS page (`crnick`), while
     // resolveServer() reads the match browser's field (`cnick`) — empty for a brand-new
     // commander who came straight here from «Новый командир». Without this line the
@@ -253,8 +259,7 @@ async function submitRegister(): Promise<void> {
     if (!srv) return;
     // Email is OPTIONAL — it exists only so the account can be recovered later; skipping it
     // just means no self-service reset. A malformed one is caught by the server (400).
-    const revision = stageRevision;
-    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256 }, {
+    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256, portrait: choice.portrait }, {
       isActive: () => revision === stageRevision,
       isCurrent: () => revision === stageRevision && termsCheck().checked
         && Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
@@ -376,10 +381,16 @@ async function finishNativeDiscord(): Promise<void> {
   try {
     const response = await fetch('https://playaverion.com/auth/discord/mobile', {
       method:'POST', headers:{'content-type':'application/json'},
-      body:JSON.stringify({code:params.get('code'), state:params.get('state'), verifier})
+      body:JSON.stringify({code:params.get('code'), state:params.get('state'), verifier, setup:true})
     });
     if (!response.ok) throw Error();
     const result = await response.json();
+    if (typeof result.ticket === 'string' && typeof result.login === 'string') {
+      if (localStorage.getItem(verifierKey) !== verifier) return;
+      localStorage.removeItem(verifierKey);
+      await finishDiscordCommander('wss://playaverion.com', result.ticket, result.login);
+      return;
+    }
     if (typeof result.login !== 'string' || typeof result.token !== 'string') throw Error();
     if (localStorage.getItem(verifierKey) !== verifier) return;
     saveSession(localStorage, 'wss://playaverion.com', {login:result.login,token:result.token});
@@ -405,7 +416,8 @@ async function startDiscordSignIn(): Promise<void> {
         bridge.startDiscord(hex(new Uint8Array(digest)));
         return;
       }
-      location.assign(`${base}/auth/discord`);
+      sessionStorage.setItem('void.discord.server', step.base);
+      location.assign(`${base}/auth/discord?setup=1`);
       return;
     }
     game.status(t('auth.discord.soon'));
@@ -421,6 +433,16 @@ async function startDiscordSignIn(): Promise<void> {
 export function consumeOAuthRedirect(): void {
   if (typeof location === 'undefined') return;
   const hash = new URLSearchParams((location.hash ?? '').replace(/^#/, ''));
+  if (hash.has('commander')) {
+    const base = sessionStorage.getItem('void.discord.server') ?? serverBase();
+    sessionStorage.removeItem('void.discord.server');
+    const ticket = hash.get('commander');
+    const suggested = hash.get('login');
+    history.replaceState(null, '', location.pathname + location.search);
+    if (ticket && suggested && base) detach('discord: командир', finishDiscordCommander(base, ticket, suggested));
+    else game.status(t('auth.discord.failed'));
+    return;
+  }
   if (!hash.has('session') && !hash.has('discord')) return;
   if (hash.get('discord') === 'error') game.status(t('auth.discord.failed'));
   const token = hash.get('session');

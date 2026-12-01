@@ -217,7 +217,7 @@ export interface UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
-    external?: { discordId?: string },
+    external?: { discordId?: string; portrait?: number },
   ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }>;
   findUser(login: string): Promise<UserRecord | null>;
   /** Look up by Discord OAuth subject (AC-1.1). Null when no account carries it — the
