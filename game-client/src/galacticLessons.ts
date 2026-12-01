@@ -4,6 +4,7 @@ import {
   LESSON_FLEET,
   LESSON_RELAY,
   lessonWon,
+  nextAct,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
@@ -60,10 +61,17 @@ export function chooseLesson(
   first = false,
 ): void {
   if (isAcademyAct(finished)) {
-    showAcademyResult(finished, first, () => chooseLesson(nick, start));
+    const next = nextAct(qualifications(nick));
+    showAcademyResult(
+      finished,
+      first,
+      () => chooseLesson(nick, start),
+      next && { act: next, go: () => start(next) },
+    );
     return;
   }
   const done = qualifications(nick);
+  const recommended = nextAct(done);
   const dialog = document.createElement('dialog');
   dialog.className = 'gw-lessons';
   dialog.setAttribute('aria-labelledby', 'gw-lessons-title');
@@ -83,7 +91,9 @@ export function chooseLesson(
     tile.className = 'gw-tile';
     tile.dataset.lesson = id;
     const earned = done.includes(id);
-    tile.innerHTML = `${art ? `<img alt="" src="${art}">` : ''}<span class="gw-text"><strong>${esc(t(lessonTitle(id)))}</strong>
+    // ONB-19: the recommended next act is marked; the course runs in order.
+    if (id === recommended) tile.classList.add('gw-recommended');
+    tile.innerHTML = `${art ? `<img alt="" src="${art}">` : ''}<span class="gw-text">${id === recommended ? `<small class="gw-tag">${esc(t('gw.next-tag'))}</small>` : ''}<strong>${esc(t(lessonTitle(id)))}</strong>
         <span>${esc(t('gw.brief.' + id))}</span></span>
         <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
     pair.append(tile);

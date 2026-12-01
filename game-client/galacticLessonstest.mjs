@@ -102,6 +102,7 @@ async function playIndependentLanding(page) {
     .click({ timeout: 60000 });
 }
 
+const passed = new Set();
 async function playAct(page, id, replay = false) {
   const overlay = page.locator('#spotlight');
   const guide = page.locator('.sl-ring');
@@ -267,7 +268,13 @@ async function playAct(page, id, replay = false) {
     replay ? [] : ['+300', '+300', '+100'],
   );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
-  await result.getByRole('button').click();
+  // ONB-19: the main button leads on to the next act of the course; the acts come second.
+  const order = ['first-landing', 'hold-yard', 'flagship-support', 'air-operation'];
+  const next = order.find((act, i) => i > order.indexOf(id) && !passed.has(act));
+  passed.add(id);
+  if (next && !replay) assert.match(await result.locator('.gw-next').innerText(), /^Дальше: /);
+  else assert.equal(await result.locator('.gw-next').count(), 0);
+  await result.locator('.gw-back').click();
   assert.match(await tile.innerText(), /✓/);
   console.log(id, page.viewportSize().width, Math.round((Date.now() - start) / 1000) + 's');
 }
@@ -284,14 +291,22 @@ try {
       hasTouch: width < 500,
     });
     page.setDefaultTimeout(15000);
+    passed.clear();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('vd.locale', 'ru'));
     await page.goto(host.url);
     await waitForApp(page, { timeout: 30000 });
     await page.locator('#cnew').click();
+    // ONB-19: «Начать обучение» goes straight into act I; the choice lives under «Ещё».
     await page.locator('#ob-start').click();
+    await page.locator('#spotlight[data-step="first-landing.brief"]').waitFor({ timeout: 30000 });
+    assert.equal(await page.locator('.gw-lessons').count(), 0);
+    await page.evaluate(() => document.getElementById('tomenu').click());
+    await page.locator('[data-hub="more"]').click();
+    await page.locator('#hub-tutorial').click();
     assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 15);
+    assert.match(await page.locator('[data-lesson="first-landing"]').innerText(), /Следующий/);
     assert.equal(await page.locator('.gw-acts button:visible').count(), 4);
     assert.match(
       await page.locator('.gw-progress').innerText(),

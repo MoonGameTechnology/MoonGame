@@ -1198,6 +1198,14 @@
 | ONB-4 | ✅ | proto | `docs/onboarding-roadmap.md` | Help/кодекс-хаб («?» везде) |
 | ONB-7 | ✅ | proto | `docs/onboarding-roadmap.md` | Цели первой сессии / чек-лист успеха |
 | ONB-8 | ✅ | proto | `docs/onboarding-roadmap.md` | Онбординг в соц/мета-слой |
+| ONB-19 | ✅ | proto | `docs/onboarding-roadmap.md` | Один рекомендованный путь |
+| ONB-20 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт I — эталон цепочки |
+| ONB-21 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Бой в космосе» |
+| ONB-22 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Третья сторона» |
+| ONB-23 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Тайная война» |
+| ONB-24 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Торговый путь» |
+| ONB-25 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Империя и победа» |
+| ONB-26 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт предлагается при первой встрече его механики |
 | OPS-0.1 | 🔶 | srv sec | `docs/operations-roadmap.md` | Структурные логи + трейсинг |
 | OPS-0.2 | 🔒 | srv sec | `docs/operations-roadmap.md` | Метрики и трекинг ошибок |
 | OPS-0.3 | 🔒 | srv | `docs/operations-roadmap.md` | Игровая телеметрия/аналитика |

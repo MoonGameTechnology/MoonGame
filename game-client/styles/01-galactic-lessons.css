@@ -39,6 +39,8 @@
 .gw-acts .gw-tile{align-items:start;flex-direction:column;position:relative;padding:12px;}
 .gw-acts img{width:64px;height:42px;object-fit:contain;}
 .gw-acts i{position:absolute;top:12px;right:12px;}
+.gw-acts .gw-recommended{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+.gw-tag{color:var(--accent);font:700 12px/1.3 system-ui;}
 .gw-practice>summary{padding:12px 0;cursor:pointer;color:var(--muted);}
 .gw-completed{width:min(440px,94vw);padding:clamp(16px,5vw,28px);}
 .gw-completed header small{color:var(--accent);font-weight:650;}
@@ -49,7 +51,11 @@
 .gw-completed dl div{display:grid;grid-template-rows:auto 1fr;align-content:start;gap:4px;padding:10px;border:1px solid #385261;border-radius:8px;}
 .gw-completed dt,.gw-completed .gw-repeat{font-size:13px;color:var(--muted);overflow-wrap:anywhere;}
 .gw-completed dd{grid-row:1;margin:0;font-size:22px;color:var(--accent);}
-.gw-completed>button{margin-top:20px;width:100%;min-height:44px;background:#1a3a47;border:1px solid #65969f;border-radius:8px;}
+.gw-result-acts{display:grid;gap:8px;margin-top:20px;}
+.gw-result-acts button{width:100%;min-height:44px;background:#1a3a47;border:1px solid #65969f;border-radius:8px;}
+/* ONB-19: дальше по курсу — главная кнопка окна; к выбору актов — тихая. */
+.gw-result-acts .gw-next{background:var(--accent);border-color:var(--accent);color:#13212c;font-weight:700;}
+.gw-result-acts .gw-next+.gw-back{background:transparent;border-color:transparent;color:var(--muted);}
 @media(max-width:650px){.gw-acts{grid-template-columns:1fr;}.gw-acts .gw-tile{align-items:center;flex-direction:row;padding-inline-end:30px;}.gw-acts img{width:44px;flex:none;}}
 #spotlight .sl-hurry{border:1px solid var(--cyan);border-radius:6px;background:transparent;color:var(--ink);padding:5px 9px;cursor:pointer;}
 #spotlight .sl-hurry[hidden]{display:none;}

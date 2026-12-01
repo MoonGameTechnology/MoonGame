@@ -173,8 +173,13 @@ try {
         await page.locator('#hub-tutorial').click();
       };
       for (let pass = 0; pass < 2; pass++) {
+        // ONB-19: «Начать обучение» leads straight into act I; the full operation is chosen
+        // from the menu under «Ещё», on the first pass as on the replay.
         if (pass) await replay();
-        else await page.locator('#ob-start').click();
+        else {
+          await page.locator('[data-hub="more"]').click();
+          await page.locator('#hub-tutorial').click();
+        }
         await page.locator('[data-lesson="full"]').click();
         let last = '';
         const seen = new Set();
