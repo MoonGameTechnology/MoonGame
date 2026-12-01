@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { blockedPublicName, reservedStaffName, validLogin } from '@void/protocol';
+import { registerDiscordCommanderSetup } from './discordCommanderSetup';
 import { hashPassword } from './password';
 import { publicRegistrationTerms, registrationReceipt } from './registrationTerms';
 import { pwFingerprint, sessionFingerprint } from './authApi';
@@ -63,9 +64,9 @@ const STATE_MAX_SKEW_MS = 60_000;
 /** Подписанный state: base64url({n, e}) + '.' + hmac. Секрет наружу не выходит. */
 type MobileFlow = { app: 'com.voiddominion.player' | 'com.voiddominion.prototype'; challenge: string };
 
-function mintState(secret: string, now: number, mobile?: MobileFlow): string {
+function mintState(secret: string, now: number, mobile?: MobileFlow, setup = false): string {
   const payload = Buffer.from(
-    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS, mobile }),
+    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS, mobile, setup }),
   ).toString('base64url');
   return `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 }
@@ -114,6 +115,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
   const fetchFn = deps.fetchFn ?? fetch;
   const clientBase = deps.clientOrigin.replace(/\/+$/, '');
 
+  const setupTicket = registerDiscordCommanderSetup(app, deps, now);
   app.get('/auth/discord', async (request, reply) => {
     const { app, challenge } = request.query as Partial<MobileFlow>;
     let mobile: MobileFlow | undefined;
@@ -126,7 +128,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
     url.searchParams.set('redirect_uri', deps.redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'identify');
-    url.searchParams.set('state', mintState(deps.stateSecret, now(), mobile));
+    url.searchParams.set('state', mintState(deps.stateSecret, now(), mobile, (request.query as { setup?: string }).setup === '1'));
     return reply.redirect(url.toString(), 302);
   });
 
@@ -137,7 +139,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
     try {
       if (!redeem && q?.error && !verifyState(deps.stateSecret, q.state, now())) return reply.redirect(`${clientBase}/#discord=denied`, 302);
       if (!q || typeof q.state !== 'string' || !verifyState(deps.stateSecret, q.state, now())) return fail();
-      const { mobile } = JSON.parse(Buffer.from(q.state.split('.')[0]!, 'base64url').toString()) as {mobile?: MobileFlow};
+      const { mobile, setup } = JSON.parse(Buffer.from(q.state.split('.')[0]!, 'base64url').toString()) as {mobile?: MobileFlow; setup?: boolean};
       if (mobile && !redeem) {
         if (!q.error && (typeof q.code !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(q.code))) return fail();
         const params = new URLSearchParams({state:q.state, ...(q.error ? {error:'denied'} : {code:String(q.code)})});
@@ -187,6 +189,14 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
       if (existing) {
         const token = await deps.signSession(existing.userId, existing.login, sessionFingerprint(existing));
         return success(token, existing.login);
+      }
+
+      if (setup || (redeem && (request.body as { setup?: boolean }).setup === true)) {
+        const ticket = await setupTicket(profile.id);
+        const login = discordLoginCandidate(profile as DiscordProfile);
+        reply.header('Cache-Control', 'no-store');
+        return redeem ? reply.send({ ticket, login })
+          : reply.redirect(`${clientBase}/#${new URLSearchParams({ commander: ticket, login })}`, 302);
       }
 
       // Новый аккаунт: логин из ника, суффикс при занятости (ограниченный перебор,

@@ -208,7 +208,7 @@ export async function ensureSession(
   base: string,
   login: string,
   passwordArg?: string,
-  registration?: { terms: string; email?: string },
+  registration?: { terms: string; email?: string; portrait?: number },
   feedback?: SessionFeedback,
 ): Promise<string | null> {
   const reject = (reason: SessionFailure, key: string): void => {
@@ -246,7 +246,7 @@ export async function ensureSession(
   }
   const call = async (
     path: string,
-    extra: Record<string, string> = {},
+    extra: Record<string, string | number> = {},
   ): Promise<{ status: number; token?: string; error?: string }> => {
     const res = await fetch(`${httpBase(base)}${path}`, {
       method: 'POST',
@@ -258,7 +258,7 @@ export async function ensureSession(
   };
   try {
     const reply = registration
-      ? await call('/auth/register', { ...registerExtra(registration.email), acceptedTerms: registration.terms })
+      ? await call('/auth/register', { ...registerExtra(registration.email), acceptedTerms: registration.terms, ...(registration.portrait === undefined ? {} : { portrait: registration.portrait }) })
       : await call('/auth/login');
     if (!canComplete()) return null;
     // Keep a successfully created account if a field was edited while the POST was in flight.

@@ -1,7 +1,7 @@
 import type { UserRecord } from './types';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { loginSkeletons } from '@void/protocol';
+import { defaultAppearance, loginSkeletons } from '@void/protocol';
 import { reservedBotLogin } from '../botNicknames';
 
 /** Backfill without renaming or rejecting pre-existing colliding identities. The
@@ -31,7 +31,7 @@ export async function createIdentity(
   passHash: string,
   email?: string,
   receipt?: UserRecord['termsAcceptance'],
-  external?: { discordId?: string },
+  external?: { discordId?: string; portrait?: number },
 ): Promise<{ ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }> {
   if (reservedBotLogin(login)) return { ok: false, code: 'E_LOGIN_TAKEN' };
   const skeletons = loginSkeletons(login);
@@ -60,6 +60,10 @@ export async function createIdentity(
       `INSERT INTO users (id,login,pass_hash,email,registration_reward,login_skeletons,terms_acceptance,discord_id)
        VALUES ($1,$2,$3,$4,true,$5,$6,$7)`,
       [userId, login, passHash, email?.toLowerCase() ?? null, skeletons, receipt ?? null, external?.discordId ?? null],
+    );
+    if (external?.portrait) await db.query(
+      'INSERT INTO player_profiles (account_id, appearance) VALUES ($1, $2::jsonb)',
+      [userId, JSON.stringify({ ...defaultAppearance(), portrait: external.portrait })],
     );
     await db.query('COMMIT');
     return { ok: true, userId };

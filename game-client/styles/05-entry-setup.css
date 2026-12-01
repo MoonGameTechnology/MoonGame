@@ -775,3 +775,25 @@
 #ub-progress::-webkit-progress-value{background:var(--cyan);}
 #ub-progress::-moz-progress-bar{background:var(--cyan);}
 #updbar .ub-go[aria-disabled="true"]{opacity:.55;cursor:wait;}
+
+dialog.commander-setup{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;
+  padding:0;border:1px solid #396975;border-radius:14px;background:#091b26;color:var(--ink);font-family:var(--sf-font);}
+.commander-setup::backdrop{background:#020811da;}
+.commander-setup form{display:grid;grid-template-rows:auto auto minmax(80px,1fr) auto auto;gap:10px;padding:16px;box-sizing:border-box;max-height:calc(100dvh - 28px);overflow:auto;}
+.commander-setup h2,.commander-setup p{margin:0;}
+.commander-identity{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:12px;}
+.commander-identity img{width:76px;height:76px;object-fit:cover;background:#102634;border:1px solid var(--line);border-radius:8px;}
+.commander-identity label{display:grid;gap:4px;}
+.commander-identity input{min-width:0;}
+.commander-setup input[name=login]{padding:10px;border:1px solid var(--line);border-radius:8px;background:#102634;color:inherit;font:inherit;}
+.commander-setup fieldset{display:flex;flex-direction:column;margin:0;padding:0;border:0;min-height:0;overflow:hidden;}
+.commander-setup legend{margin-bottom:6px;}
+.commander-faces{overflow-y:auto;overscroll-behavior:contain;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:7px;padding:3px;}
+.commander-faces label{position:relative;cursor:pointer;}
+.commander-faces input{position:absolute;opacity:0;}
+.commander-faces img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;border:2px solid transparent;box-sizing:border-box;}
+.commander-faces input:checked+img{border-color:var(--cyan);}
+.commander-faces input:focus-visible+img{outline:2px solid white;}
+.commander-setup footer{grid-row:5;display:flex;justify-content:space-between;gap:8px;}
+.commander-setup footer button{min-height:44px;padding:6px 12px;}
+.commander-setup p:empty{display:none;}

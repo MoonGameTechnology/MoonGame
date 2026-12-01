@@ -153,10 +153,10 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
     const market = new MemoryMetaMarket(memoryArsenal, undefined, faucet);
     const economy = new MemoryMetaEconomyStore(memoryArsenal, memoryDrops, market);
     market.setEconomy(economy);
-    const users = new MemoryUserStore();
+    const profiles = new MemoryProfileStore();
+    const users = new MemoryUserStore(profiles);
     const chatStore = new MemoryMatchChat();
     const stopChatPruning = startChatPruning(chatStore, memoryMatches);
-    const profiles = new MemoryProfileStore();
     const commanders = new MemoryCommanderStore();
     // One feed for both writers: the corp store announces a corp's own facts into it.
     const feed = new MemoryAvaFeedStore();

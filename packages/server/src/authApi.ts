@@ -5,7 +5,7 @@ import type { SessionClaim, SessionTokenResult } from './auth';
 import { hashPassword, verifyPassword, decoyHash, passwordNeedsRehash, PasswordWorkBusy, type ScryptParams } from './password';
 import type { UserRecord, UserStore } from './store';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { validLogin, validLoginPassword, passwordIssue, blockedPublicName, reservedStaffName, parseRecoveryEmail, closedInput } from '@void/protocol';
+import { PORTRAIT_COUNT, validLogin, validLoginPassword, passwordIssue, blockedPublicName, reservedStaffName, parseRecoveryEmail, closedInput } from '@void/protocol';
 
 /**
  * SE-1.x — login+password authentication over HTTP: `POST /auth/register` and
@@ -274,7 +274,10 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait']);
+    const portrait = (request.body as {portrait?: number} | null)?.portrait;
+    if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 1 || portrait > PORTRAIT_COUNT))
+      return reply.code(400).send({ error: 'E_BAD_REQUEST' });
     const email = parseRecoveryEmail((request.body as { email?: unknown } | null)?.email);
     if (!creds || email === null) {
       void reply.code(400);
@@ -290,7 +293,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
     if (blockedPublicName(creds.login) || reservedStaffName(creds.login)) return reply.code(400).send({ error: 'E_NICKNAME_BLOCKED' });
     if (passwordIssue(creds.password)) return reply.code(400).send({ error: 'E_PASSWORD_POLICY' });
     const passHash = await hashPassword(creds.password, deps.scryptParams);
-    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt);
+    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait);
     if (!created.ok) {
       void reply.code(409);
       return { error: created.code }; // E_LOGIN_TAKEN | E_EMAIL_TAKEN
