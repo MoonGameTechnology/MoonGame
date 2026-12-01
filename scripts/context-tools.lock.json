@@ -1,0 +1,21 @@
+{
+  "engram": {
+    "version": "3.7.2",
+    "archive": "https://github.com/Gentleman-Programming/engram/releases/download/v3.7.2/engram_3.7.2_linux_{arch}.tar.gz",
+    "binarySha256": {
+      "amd64": "6b0142921ff3496e32561835c7645acbf61e8e49467976469f0b5b1153935a0c",
+      "arm64": "b18a3b7c91755240372e5d5d34a79a30d6762297bb1fca0b0062d4f4e0709a7e"
+    }
+  },
+  "codebase-memory-mcp": {
+    "version": "0.12.1",
+    "archive": "https://github.com/DeusData/codebase-memory-mcp/releases/download/v0.12.1/codebase-memory-mcp-linux-{arch}-portable.tar.gz",
+    "binarySha256": {
+      "amd64": "77745491f0a9c346d6da23eed4d92b5feaa31a27a883c9faa4fa9f47c8183705",
+      "arm64": "6a64e20e2ca8dc15b4a412e981e5aea60804ed3e952d693ab491c93ccd36ed45"
+    }
+  },
+  "context7": {
+    "url": "https://mcp.context7.com/mcp"
+  }
+}
