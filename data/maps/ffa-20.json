@@ -6431,160 +6431,160 @@
       "team": "slot_1",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_2": {
       "team": "slot_2",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_3": {
       "team": "slot_3",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_4": {
       "team": "slot_4",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_5": {
       "team": "slot_5",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_6": {
       "team": "slot_6",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_7": {
       "team": "slot_7",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_8": {
       "team": "slot_8",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_9": {
       "team": "slot_9",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_10": {
       "team": "slot_10",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_11": {
       "team": "slot_11",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_12": {
       "team": "slot_12",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_13": {
       "team": "slot_13",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_14": {
       "team": "slot_14",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_15": {
       "team": "slot_15",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_16": {
       "team": "slot_16",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_17": {
       "team": "slot_17",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_18": {
       "team": "slot_18",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_19": {
       "team": "slot_19",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_20": {
       "team": "slot_20",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     }
   },

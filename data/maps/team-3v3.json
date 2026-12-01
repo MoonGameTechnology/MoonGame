@@ -1956,48 +1956,48 @@
       "team": "A",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_2": {
       "team": "A",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_3": {
       "team": "A",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_4": {
       "team": "B",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_5": {
       "team": "B",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     },
     "slot_6": {
       "team": "B",
       "spawn": "fixed",
       "resources": {
-        "credits": 300,
-        "metal": 300
+        "credits": 600,
+        "metal": 600
       }
     }
   },
