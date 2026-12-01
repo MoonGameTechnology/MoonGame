@@ -85,8 +85,8 @@ export function initMapRadar(host: MapRadarHost): void {
 // HARDWARE: one rotating arm per shared radar source (planet array / radar ship),
 // pivoted on the source and clipped to ITS reach; co-located sources collapse into
 // one arm showing only the farthest radius. All arms share one rotation phase; map
-// blips light up as an arm crosses them (radar "ping" afterglow). sweepOn guards
-// engines without conic gradients (no visible sweep → no ping).
+// blips light up as an arm crosses them (radar "ping" afterglow). Contact detection also runs on renderers
+// without conic gradients; only the sweep artwork needs that canvas feature.
 type SweepArm = { x: number; y: number; r: number }; // screen-space pivot + reach
 export let sweepArms: SweepArm[] = [];
 let sweepAng = 0;
@@ -170,7 +170,6 @@ export function drawScanSweep(now: number) {
   const cx = game.ctx();
   sweepArms = [];
   sweepOn = false;
-  if (!cx.createConicGradient) return; // graceful: skip on engines without it
   // One arm per shared radar source, pivoted on the array / the ship itself (a moving
   // ship carries its arm along). Sources sharing a pivot (a radar world with a
   // radar ship docked) merge — only the farthest radius is shown.
@@ -200,7 +199,7 @@ export function drawScanSweep(now: number) {
   // Механика (лучи, угол, `sweepOn`) уже посчитана выше и от настройки не зависит —
   // прозрачность гасит только ХРОМ (`radarSources.ts`, правило 10).
   const op = sweepOpacity;
-  if (!sweepChromeShown(op)) return;
+  if (!sweepChromeShown(op) || !cx.createConicGradient) return;
   cx.save();
   cx.globalCompositeOperation = 'lighter';
   for (const a of sweepArms) {

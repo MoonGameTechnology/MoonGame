@@ -154,11 +154,18 @@ try {
           (r) => r.url() === base + '/auth/register' && r.request().method() === 'POST',
         );
         await page.click('#crgo');
+        const picker = page.locator('dialog.commander-setup:modal');
+        await picker.locator('label').filter({ has: page.locator('input[value="7"]') }).click();
+        await picker.locator('[name=login]').fill(login + '7');
+        await page.screenshot({path: `.playwright-mcp/commander-setup-${locale}.png`});
+        await picker.locator('[type=submit]').click();
         const response = await registration;
         assert.equal(response.status(), 201);
         const account = await response.json();
         const headers = { authorization: `Bearer ${account.token}` };
         const profile = async () => (await fetch(base + '/profiles', { headers })).json();
+        assert.equal(account.login, login + '7');
+        assert.equal((await profile()).portrait, 7);
         const receipt = async () =>
           (await fetch(base + '/profiles/rewards/registration', { headers })).json();
         // Remember-me (AC-0.2): a reload renews the stored session and lands in the hub

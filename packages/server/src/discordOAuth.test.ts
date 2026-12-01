@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { registerDiscordOAuth, discordLoginCandidate, discordOAuthFromEnv } from './discordOAuth';
 import type { DiscordOAuthDeps } from './discordOAuth';
+import { MemoryProfileStore } from './profileStore';
 import { MemoryUserStore } from './store/memory/accounts';
 
 const CLIENT = 'https://play.test';
@@ -18,7 +19,8 @@ interface DiscordCall {
 }
 
 function host(overrides: Partial<DiscordOAuthDeps> = {}) {
-  const users = new MemoryUserStore();
+  const profiles = new MemoryProfileStore();
+  const users = new MemoryUserStore(profiles);
   const calls: DiscordCall[] = [];
   const registered: Array<{ accountId: string; login: string }> = [];
   const profile = { id: '424242424242424242', username: 'nebula', global_name: 'Nebula Fox' };
@@ -47,7 +49,7 @@ function host(overrides: Partial<DiscordOAuthDeps> = {}) {
     ...ENV_CFG,
     ...overrides,
   });
-  return { app, users, calls, registered, profile };
+  return { app, users, calls, registered, profile, profiles };
 }
 
 async function start(app: ReturnType<typeof Fastify>): Promise<string> {
@@ -171,4 +173,30 @@ it('returns the Discord authorization to the initiating Android package and chec
   const result = await redeem(verifier);
   expect(result.statusCode).toBe(200);
   expect(result.json().login).toBe('Nebula-Fox');
+});
+
+it.each(['web', 'android'])('первый вход %s сохраняет выбранные имя и портрет до выдачи сессии', async (platform) => {
+  const { app, users, profiles, registered, profile } = host();
+  const verifier = 'cd'.repeat(32);
+  const challenge = createHash('sha256').update(verifier).digest('hex');
+  const begin = await app.inject(platform === 'web' ? '/auth/discord?setup=1' :
+    '/auth/discord?app=com.voiddominion.player&challenge=' + challenge);
+  const state = new URL(begin.headers.location!).searchParams.get('state')!;
+  const callback = () => platform === 'web' ? app.inject('/auth/discord/callback?code=c1&state=' + state) :
+    app.inject({ method:'POST', url:'/auth/discord/mobile', payload:{ code:'c1', state, verifier, setup:true } });
+  const result = await callback();
+  const proposed = platform === 'web' ? Object.fromEntries(new URLSearchParams(new URL(result.headers.location!).hash.slice(1))) : result.json();
+  expect(proposed.login).toBe('Nebula-Fox');
+  expect(await users.findByDiscordId(profile.id)).toBeNull();
+  const ticket = proposed.ticket ?? proposed.commander;
+  const finish = (login: string) => app.inject({ method:'POST', url:'/auth/discord/commander', payload:{ ticket, login, portrait:9 } });
+  await users.createUser('Taken', 'fake');
+  expect((await finish('Taken')).statusCode).toBe(409);
+  expect((await finish('Aurora')).statusCode).toBe(201);
+  expect(registered).toHaveLength(1);
+  expect(await profiles.appearance(registered[0]!.accountId)).toMatchObject({ portrait:9 });
+  expect((await finish('Aurora2')).statusCode).toBe(401);
+  const again = await callback();
+  if (platform === 'web') expect(again.headers.location).toContain('#session=');
+  else expect(again.json().token).toBeTruthy();
 });

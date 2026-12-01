@@ -408,10 +408,10 @@ if (DATABASE_URL) {
   matchStore = memoryMatches;
   accountStore = new MemoryAccountStore();
   receiptStore = new MemoryReceiptStore();
-  userStore = new MemoryUserStore();
+  profileStore = new MemoryProfileStore();
+  userStore = new MemoryUserStore(profileStore);
   friendStore = new MemoryFriendStore();
   commanderStore = new MemoryCommanderStore();
-  profileStore = new MemoryProfileStore();
   botStore = new MemoryBotRosterStore();
   registrationRewards = new MemoryRegistrationRewardStore(userStore, profileStore, commanderStore);
   // One feed for both writers: the corp store announces a corp's own facts into it.

@@ -36,6 +36,7 @@ declare const __PLAYER_BUILD__: boolean;
 /** Тур обучения, который учится на принятых приказах. */
 interface OrderTour {
   readonly active: boolean;
+  observe?(events: readonly DomainEvent[]): void;
   notifyAction(type: string): void;
 }
 
@@ -171,6 +172,7 @@ export function settleOrder(type: string, error?: string): boolean {
 /** Вставку, которую поднимает пакет событий мира (госпиталь после наземного боя), решает
  *  `introTrigger.ts`; тур молчит так же, как для приказов. */
 export function tellIntro(events: readonly DomainEvent[]): void {
+  game.tour()?.observe?.(events);
   const intro = introForEvents(events, game.world(), game.me(), !!game.tour()?.active);
   if (intro) game.intro(intro);
 }

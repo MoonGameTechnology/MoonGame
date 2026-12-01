@@ -487,7 +487,10 @@ export function stopFirstGoals(): void {
 export function updateGoals(): void {
   if (guidedLesson && !NET && activeTour?.active && live().mapId === 'training-hold-yard') {
     const wave = academyThreat(live(), me());
-    if (wave) playerOrder(wave);
+    if (
+      (wave?.type === 'shuttle.strike' && activeTour.stepId === 'hold-yard.acquire') ||
+      (wave?.type === 'missile.launch' && activeTour.stepId === 'hold-yard.salvo')
+    ) playerOrder(wave);
   }
   if (!goalsActive) return;
   const next = mergeDone(goalsDone, metGoals(goalSignals()));

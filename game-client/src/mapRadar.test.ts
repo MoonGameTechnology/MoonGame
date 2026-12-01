@@ -230,13 +230,13 @@ describe('REFM-239 — дальность и источники', () => {
 });
 
 describe('REFM-239 — развёртка', () => {
-  it('без конического градиента развёртки нет: ни лучей, ни засветки', async () => {
-    const { radar, env } = await boot(base(), { conic: false });
+  it('без конического градиента продолжает сканировать, пропуская только отрисовку луча', async () => {
+    const { radar, env, canvas } = await boot(base(), { conic: false });
     env.sources = { worlds: [{ at: { x: 0, y: 0 }, reach: 500 }], fleets: [] };
     radar.drawScanSweep(1000);
-    expect(radar.sweepOn).toBe(false);
-    expect(radar.sweepArms).toEqual([]);
-    expect(radar.sweepGlow({ x: 0, y: 0 })).toBe(0);
+    expect(radar.sweepOn).toBe(true);
+    expect(radar.sweepArms).toHaveLength(1);
+    expect(canvas.named('createConicGradient')).toHaveLength(0);
   });
 
   it('луч на источник; совпавшие по месту сливаются в дальний, флот несёт луч с собой', async () => {

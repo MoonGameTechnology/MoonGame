@@ -10,7 +10,12 @@ import { academyThreat, landingFrigate, raidRepelled } from '../../decisions/aca
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
-import { type GameState, type DomainEvent } from '../../packages/shared-core/src/index';
+import {
+  radarSignatures,
+  sortiesSeenBy,
+  type GameState,
+  type DomainEvent,
+} from '../../packages/shared-core/src/index';
 
 function exercise(id: GalacticLesson) {
   const me = 'p1';
@@ -67,11 +72,29 @@ describe('Galactic War independent training maps', () => {
         act('army.load', { fleetId, unit: 'militia', count: 4 });
         until((s) => s.fleets[fleetId]?.landing?.[0]?.count === 4);
         act('fleet.move', { fleetId, to: GUIDE_ASSAULT });
+        until((s) => s.planets[GUIDE_TARGET]?.owner === 'p1');
+        expect(events).toContainEqual({
+          type: 'planet.captured',
+          payload: expect.objectContaining({
+            planetId: GUIDE_TARGET,
+            via: 'arrival',
+          }),
+        });
+        expect(state().planets[GUIDE_TARGET]!.kind).toBe('asteroid');
+        expect(state().fleets[fleetId]!.landing?.[0]?.count).toBe(4);
         until((s) => s.fleets[fleetId]?.location === GUIDE_ASSAULT);
+        expect(state().planets[GUIDE_ASSAULT]!.owner).toBe('patrol');
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId });
         until((s) => s.planets[GUIDE_ASSAULT]?.owner === 'p1');
         expect(won(state())).toBe(false);
+        expect(events).toContainEqual({
+          type: 'planet.captured',
+          payload: expect.objectContaining({
+            planetId: GUIDE_ASSAULT,
+            via: 'assault',
+          }),
+        });
         const survivors = state().planets[GUIDE_ASSAULT]!.garrison.find(
           (u) => u.unit === 'militia',
         )!.count;
@@ -94,7 +117,25 @@ describe('Galactic War independent training maps', () => {
           expect(academyThreat(state(), 'p1')).toBeUndefined();
         };
         launch();
+        const incoming = state().strikes!.find((s) => s.squadronId === 'academy-raid')!;
+        expect(radarSignatures(state(), 'p1', data)).toContainEqual(
+          expect.objectContaining({ air: true, size: 'S', position: expect.any(Object) }),
+        );
+        expect(sortiesSeenBy(state(), 'p1', data)).toHaveLength(0);
+        const blind = structuredClone(state());
+        blind.planets[home]!.buildings = blind.planets[home]!.buildings.filter(
+          (b) => b.type !== 'radar',
+        );
+        expect(radarSignatures(blind, 'p1', data).some((c) => c.air)).toBe(false);
         until(raidRepelled);
+        expect(events).toContainEqual({
+          type: 'pd.fired',
+          payload: expect.objectContaining({
+            fleetId: fleet,
+            strikeId: incoming.id,
+            downed: 1,
+          }),
+        });
         expect(won(state())).toBe(false);
         act('building.construct', { planetId: home, building: 'zonal_aa' });
         until((s) => !!s.planets[home]?.buildings.some((b) => b.type === 'zonal_aa'));

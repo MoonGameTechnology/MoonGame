@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadShippedData } from './scenario';
 import { loadMetaEconomyCatalog, parseMetaEconomyCatalog } from './metaEconomyCatalog';
-import { PROFILE_MEDALS, REGISTRATION_REWARD } from '@void/protocol';
+import { ACADEMY_ACTS, PROFILE_MEDALS, REGISTRATION_REWARD, tutorialShare } from '@void/protocol';
 
 const data = loadShippedData();
 const raw = (): Record<string, unknown> =>
@@ -202,7 +202,8 @@ describe('profile medal rewards', () => {
       (sum, m) => sum + (medals.sovereignsOnly.includes(m.id) ? 0 : medals.grades[3].xp),
       REGISTRATION_REWARD.xp,
     );
-    expect(xp).toBeLessThan(market.minimumAccountXp);
+    const actXp = ACADEMY_ACTS.reduce((sum, act) => sum + tutorialShare(medals, act).xp, 0);
+    expect(xp + actXp).toBeLessThan(market.minimumAccountXp);
   });
 
   it('rejects an unknown medal and a missing degree', () => {

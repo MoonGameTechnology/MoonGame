@@ -1,6 +1,7 @@
 /** В памяти: аккаунты, командиры и учётки игроков (SLIM-5). */
 import { reservedBotLogin } from '../../botNicknames';
-import { loginSkeletons } from '@void/protocol';
+import type { ProfileStore } from '../../profileStore';
+import { defaultAppearance, loginSkeletons } from '@void/protocol';
 import { randomUUID } from 'node:crypto';
 import type { PlayerId } from '@void/shared-core';
 import type { AccountStore, CommanderStore, SeatAssignment, UserRecord, UserStore } from '../types';
@@ -156,6 +157,7 @@ export class MemoryCommanderStore implements CommanderStore {
 
 /** In-memory user store — accounts keyed by lower-cased login (case-insensitive). */
 export class MemoryUserStore implements UserStore {
+  constructor(private readonly profiles?: Pick<ProfileStore, 'save'>) {}
   private readonly byLogin = new Map<string, UserRecord>();
   private readonly skeletons = new Set<string>();
 
@@ -179,11 +181,13 @@ export class MemoryUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
-    external?: { discordId?: string },
+    external?: { discordId?: string; portrait?: number },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
     const key = login.toLowerCase();
+    if (external?.discordId && [...this.byLogin.values()].some(user => user.discordId === external.discordId))
+      return Promise.resolve({ ok: false, code: 'E_LOGIN_TAKEN' });
     const skeletons = loginSkeletons(login);
     if (reservedBotLogin(login) || this.byLogin.has(key) || skeletons.some(k => this.skeletons.has(k)))
       return Promise.resolve({ ok: false, code: 'E_LOGIN_TAKEN' });
@@ -192,6 +196,8 @@ export class MemoryUserStore implements UserStore {
     const userId = randomUUID();
     this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}), ...(external?.discordId ? { discordId: external.discordId } : {}) });
     for (const skeleton of skeletons) this.skeletons.add(skeleton);
+    if (external?.portrait && this.profiles)
+      return this.profiles.save(userId, { ...defaultAppearance(), portrait: external.portrait }).then(() => ({ ok: true, userId }));
     return Promise.resolve({ ok: true, userId });
   }
 

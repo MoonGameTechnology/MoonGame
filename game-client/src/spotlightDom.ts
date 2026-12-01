@@ -232,6 +232,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   }
   o.root.style.display = 'block';
   o.root.dataset.step = view.step.id;
+  o.ring.dataset.label = view.step.markerLabel?.() ?? '';
   const vp = { width: window.innerWidth, height: window.innerHeight };
   // Что можно нажимать на этом шаге — `tourGate.ts`: модально («Далее» — единственный
   // ход), заперто на цели (нажимается только подсвеченное окно) или свободно. Запертым
@@ -340,6 +341,8 @@ export interface RunningTour {
   stop(): void;
   readonly active: boolean;
   readonly holdsClock: boolean;
+  readonly stepId?: string;
+  observe?: SpotlightStep['onEvents'];
   /** Этап текущего шага: по нему сценарий полигона (TRN-3) вводит силы противника. */
   readonly stage: string | undefined;
 }
@@ -528,6 +531,10 @@ export function startTour(
     stop: () => close('exited'),
     get active() {
       return running;
+    },
+    observe: (events) => steps[tour.index]?.onEvents?.(events),
+    get stepId() {
+      return steps[tour.index]?.id;
     },
     get holdsClock() {
       return tour.holdsClock;

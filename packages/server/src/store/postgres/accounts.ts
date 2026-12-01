@@ -257,7 +257,7 @@ export class PostgresUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
-    external?: { discordId?: string },
+    external?: { discordId?: string; portrait?: number },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {

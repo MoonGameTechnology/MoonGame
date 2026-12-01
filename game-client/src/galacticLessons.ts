@@ -7,7 +7,10 @@ import {
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
-import { landingFrigate, raidRepelled } from '../../decisions/academyOperations';
+import economy from '../../data/metaEconomy.json';
+import { showAcademyResult } from './academyResult';
+import { raidSteps } from './academyRaid';
+import { landingFrigate } from '../../decisions/academyOperations';
 import {
   GUIDE_ASSAULT,
   GUIDE_TARGET,
@@ -54,6 +57,10 @@ export function chooseLesson(
   finished?: GalacticLesson,
   first = false,
 ): void {
+  if (isAcademyAct(finished)) {
+    showAcademyResult(finished, first, () => chooseLesson(nick, start));
+    return;
+  }
   const done = qualifications(nick);
   const dialog = document.createElement('dialog');
   dialog.className = 'gw-lessons';
@@ -61,9 +68,8 @@ export function chooseLesson(
   dialog.innerHTML = `<header class="gw-head"><div>
     <h2 id="gw-lessons-title">${esc(t('gw.lessons'))}</h2></div>
     <button class="btn-x gw-exit" aria-label="${esc(t('gw.close'))}">×</button></header>
-    <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice'))}</span>
+    <div class="gw-progress"><span>${esc(finished ? t(first ? 'gw.earned' : 'gw.replayed', { name: t(lessonTitle(finished)) }) : t('gw.choice', economy.medals.academyAct))}</span>
     <span aria-label="${esc(t('gw.badges'))}">${esc(t('gw.count', { n: done.filter(isAcademyAct).length, total: ACADEMY_ACTS.length }))}</span></div>
-    ${isAcademyAct(finished) ? '<p class="gw-result">' + esc(t('gw.result.' + finished)) + '</p>' : ''}
     <div class="gw-acts"></div>
     <details class="gw-practice" ${finished && !isAcademyAct(finished) ? 'open' : ''}><summary>${esc(t('gw.practice'))}</summary><div class="gw-grid"></div></details>
     <footer><button data-lesson="full">${esc(t('gw.full'))} →</button>
@@ -110,7 +116,7 @@ export function chooseLesson(
   dialog.showModal();
 }
 
-interface LessonHost {
+export interface LessonHost {
   world(): GameState;
   me: string;
   home: string;
@@ -193,7 +199,11 @@ function fleetOrders(
       if (!selected()) h.showFleet(location());
     },
   });
-  const flyTo = (name: string, destination: string): SpotlightStep[] => {
+  const flyTo = (
+    name: string,
+    destination: string,
+    enRoute: SpotlightStep[] = [],
+  ): SpotlightStep[] => {
     const arrived = () => ship()?.location === destination;
     const flying = () =>
       arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
@@ -221,6 +231,7 @@ function fleetOrders(
       courseStep('move', () => (selected() && aiming) || drafted() || flying()),
       courseStep('destination', () => drafted() || flying()),
       courseStep('confirm', flying),
+      ...enRoute,
       { ...step(name, arrived), id: id + '.arrival', watch: isAcademyAct(id) },
     ];
   };
@@ -339,7 +350,28 @@ export function lessonSteps(
       step('onb.guide.ship-wait', () => !!ship()),
       selectFleet(),
       transfer(true),
-      ...flyTo('gw.fly', target),
+      ...flyTo(
+        'gw.fly',
+        target,
+        h.world().planets[GUIDE_TARGET]
+          ? [
+              {
+                ...step('gw.province-route', () => h.world().planets[GUIDE_TARGET]?.owner === h.me),
+                watch: true,
+                subtle: false,
+                focus: () => h.show(GUIDE_TARGET),
+                anchor: () => h.anchor(GUIDE_TARGET),
+                vars: () => ({ world: worldName(h.world(), GUIDE_TARGET) }),
+              },
+              {
+                ...briefing,
+                id: 'first-landing.province-taken',
+                copy: 'gw.province-taken',
+                vars: () => ({ world: worldName(h.world(), GUIDE_TARGET) }),
+              },
+            ]
+          : [],
+      ),
       fleetStep(
         'gw.land',
         () => !!ship()?.assaultLanding || !!ship()?.battleId || firstCaptured(),
@@ -360,9 +392,14 @@ export function lessonSteps(
     return [
       briefing,
       survey,
+      {
+        ...step('gw.radar-site', () => h.selected() === h.home, h.home),
+        subtle: false,
+        focus: () => h.show(h.home),
+      },
       selectFleet(),
       ...flyTo('gw.escort-yard', h.home),
-      { ...step('gw.raid', () => raidRepelled(h.world())), watch: true },
+      ...raidSteps(h),
       construct('gw.battery', h.home, 'zonal_aa'),
       ...part(['catalog-close']),
       step(
