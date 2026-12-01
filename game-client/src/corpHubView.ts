@@ -594,7 +594,7 @@ function noneHtml(p: CorpHubPaint): string {
   const rows = p.browse
     .map(
       (c) =>
-        `<div class="cb-rrow">${corpEmblem(c.corpId, c.emblemId, 36)}<span><b>${esc(c.name)}</b>` +
+        `<div class="cb-rrow">${corpEmblem(c.corpId, c.emblemId, 36)}<span><button type="button" class="pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}"><b>${esc(c.name)}</b></button>` +
         `<small>${esc(t('corp.members.count', { n: c.members }))} · ${nfmt(c.influence)} ⟡</small></span>` +
         `<button type="button" class="btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}"${off(p.busy)}>${esc(t('corp.apply'))}</button></div>`,
     )

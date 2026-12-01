@@ -20,6 +20,7 @@ import { esc } from './format';
 import { guestGateHtml, bindGuestSignIn } from './guestGate';
 
 export interface BoardRow {
+  corpId?: string;
   rank: number;
   name: string;
   score: number;
@@ -31,7 +32,7 @@ export interface BoardRow {
 
 export interface BoardView {
   rows: BoardRow[];
-  me: { rank: number | null; score: number; name: string | null };
+  me: { rank: number | null; score: number; name: string | null; corpId?: string };
   total: number;
 }
 
@@ -56,6 +57,8 @@ function rowHtml(r: BoardRow, kind: BoardKind, pinned = false): string {
     `<i class="rk-n${r.rank <= 3 ? ' top' : ''}">${rankMark(r.rank)}</i>` +
     (kind === 'players'
       ? `<button type="button" class="rk-txt pf-player-link" data-profile="${esc(r.name)}"><b>${esc(r.name)}</b></button>`
+      : r.corpId
+      ? `<button type="button" class="rk-txt pf-player-link" data-rk-corp="${esc(r.corpId)}"><b>${esc(r.name)}</b>${sub ? `<span>${sub}</span>` : ''}</button>`
       : `<span class="rk-txt"><b>${esc(r.name)}</b>${sub ? `<span>${sub}</span>` : ''}</span>`) +
     `<span class="rk-sc">${r.score}<i>${t(kind === 'corps' ? 'rank.unit.rating' : 'rank.unit.xp')}</i></span>` +
     `</div>`
@@ -108,6 +111,7 @@ export function boardHtml(
               {
                 rank: view.me.rank,
                 name: view.me.name,
+                corpId: view.me.corpId,
                 score: view.me.score,
                 me: true,
               },
@@ -126,6 +130,7 @@ export function boardHtml(
 
 /** Что вкладке нужно от хаба. */
 export interface RankHost {
+  openCorporation?(id: string, trigger: HTMLElement): void;
   openPlayer?(login: string): void;
   /** Панель вкладки (`#hp-rank`) — она же делегат кликов. */
   root(): HTMLElement;
@@ -191,6 +196,8 @@ export function initRank(host: RankHost): { refresh: () => Promise<void> } {
   host.root().addEventListener('click', (ev) => {
     const player = (ev.target as HTMLElement).closest('[data-profile]') as HTMLElement | null;
     if (player?.dataset.profile) { host.openPlayer?.(player.dataset.profile); return; }
+    const corp = (ev.target as HTMLElement).closest<HTMLElement>('[data-rk-corp]');
+    if (corp?.dataset.rkCorp) { host.openCorporation?.(corp.dataset.rkCorp, corp); return; }
     const tab = (ev.target as HTMLElement).closest('[data-rktab]') as HTMLElement | null;
     const next = tab?.dataset.rktab;
     if (next !== 'players' && next !== 'corps') return;

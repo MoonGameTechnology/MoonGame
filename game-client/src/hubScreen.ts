@@ -499,6 +499,7 @@ function createHubNews() {
     },
     authorizedBase: hubAuthorizedBase,
     note: (text) => { hubNote.textContent = text; }, errText,
+    openCorporation,
     openCorp: (tab) => { corp?.showSection(tab === 'hq' ? 'base' : 'battles'); hubTab('corp'); },
     openSettings: () => game.openNewsSettings(), now: () => Date.now(),
   });
@@ -522,6 +523,10 @@ function showFriendAttention(count: number): void {
     badge.textContent = String(count);
     badge.setAttribute('aria-label', `${t('friends.incoming')}: ${count}`);
   }
+}
+
+function openCorporation(id: string, trigger: HTMLElement): void {
+  profile?.openCorporation(id, trigger);
 }
 
 function initHubFriends(): void {
@@ -552,7 +557,7 @@ export function initHubScreen(host: HubScreenHost): void {
   // просмотра не спрашиваем; нет сессии — гостевое состояние с причиной.
   if (!__SECTOR_ZERO_ONLY__)
     rank = initRank({
-      root: () => $('hp-rank'),
+      root: () => $('hp-rank'), openCorporation,
       authorizedBase: hubAuthorizedBase,
       canSignIn: hubCanSignIn,
       signIn: hubSignIn,
@@ -735,7 +740,7 @@ export function initHubScreen(host: HubScreenHost): void {
   // `authorizedBase` — та же политика, что у «Арсенала» и профиля; кэша сознательно нет.
   if (!__SECTOR_ZERO_ONLY__)
     corp = initCorp({
-      root: () => $('corp'),
+      root: () => $('corp'), openCorporation,
       head: () => $('corphd'),
       tabs: () => $('corptabs'),
       body: () => $('corpbody'),

@@ -18,6 +18,7 @@ export interface NewsPreferencesHost {
   identity(): string;
   authorizedBase(): Promise<{ base: string; token: string } | null>;
   changed(): void;
+  openCorporation?(id: string, trigger: HTMLElement): void;
 }
 
 export class NewsPreferenceStore {
@@ -120,7 +121,7 @@ export class NewsPreferenceStore {
   private corpButton(c: NewsCorp, followed: boolean, disabled = false): string {
     const label = t(followed ? 'news.preferences.unfollow' : 'news.preferences.follow');
     return (
-      `<div class="news-pref-corp"><span>${esc(c.name)}</span>` +
+      `<div class="news-pref-corp"><button type="button" class="pf-player-link" data-news-inspect="${esc(c.id)}">${esc(c.name)}</button>` +
       `<button type="button" class="btn-second" data-news-follow="${esc(c.id)}" aria-label="${esc(label + ': ' + c.name)}"${disabled ? ' disabled' : ''}>${esc(label)}</button></div>`
     );
   }
@@ -179,6 +180,10 @@ export class NewsPreferenceStore {
     panel.addEventListener('click', (e) => {
       const button = (e.target as HTMLElement)?.closest<HTMLButtonElement>('button');
       if (!button || button.disabled) return;
+      if (button.dataset.newsInspect) {
+        this.host.openCorporation?.(button.dataset.newsInspect, button);
+        return;
+      }
       if (button.hasAttribute('data-news-retry')) {
         this.state = 'idle';
         detach('news: corporation directory', this.loadDirectory());

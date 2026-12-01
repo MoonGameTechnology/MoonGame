@@ -40,7 +40,7 @@ describe('RANK-1 — правило места', () => {
       ['Боец', 1016],
       ['Богач', 1000],
     ]);
-    expect(view.me).toEqual({ rank: 2, score: 1000, name: 'Богач' });
+    expect(view.me).toEqual({ rank: 2, score: 1000, name: 'Богач', corpId: 'r' });
   });
 
   it('без корпорации место пустое — это не «последнее место»', () => {

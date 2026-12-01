@@ -132,6 +132,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The public roster can open above the in-match corporation cabinet (z60). */
+#profile.show:has(.pf-corp-view) { z-index: 61; }
 .pf-player-link {
   font: inherit;
   color: inherit;

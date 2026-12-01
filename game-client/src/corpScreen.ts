@@ -195,6 +195,7 @@ export function medalGalleryHtml(defs: readonly MedalDef[], owned: readonly stri
 
 /** What the cabinet needs from the shell. */
 export interface CorpHost {
+  openCorporation?(id: string, trigger: HTMLElement): void;
   /** The overlay (`#corp`) — shown/hidden and click-delegated here. */
   root(): HTMLElement;
   /** The header strip (`#corphd`). */
@@ -599,7 +600,7 @@ export function initCorp(host: CorpHost): {
     const rows = corpBrowseList
       .map(
         (c) =>
-          `<div class="crow2"><span class="cnm">${esc(c.name)}</span>` +
+          `<div class="crow2"><button type="button" class="cnm pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}">${esc(c.name)}</button>` +
           `<span class="cinf">${nfmt(c.influence)} ⟡</span>` +
           `<span class="cpres">${t('corp.members.count', { n: String(c.members) })}</span>` +
           `<span class="cman"><button class="cbtn2 btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}">${t('corp.apply')}</button></span></div>`,
@@ -1031,6 +1032,7 @@ export function initCorp(host: CorpHost): {
           }));
         break;
       }
+      case 'inspect': return host.openCorporation?.(arg, btn);
       case 'apply':
         corpSend(act, `/corps/${encodeURIComponent(arg)}/apply`);
         break;
