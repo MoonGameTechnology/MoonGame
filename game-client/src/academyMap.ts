@@ -4,13 +4,14 @@ import {
   type GameData,
 } from '../../packages/shared-core/src/index';
 import type { AcademyAct } from '../../packages/protocol/src/training';
-import { GUIDE_ASSAULT } from '../../decisions/firstMatchGuide';
+import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
 import { LESSON_FLEET, LESSON_HOME, LESSON_RELAY } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
 
 /** One map per operation. Only its opening stock is supplied; every subsequent change
  *  is made by the normal production, transport, combat or hero command. */
 export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) {
+  const landing = act === 'first-landing';
   const defense = act === 'hold-yard';
   const hero = act === 'flagship-support';
   const map = parseMatchMap({
@@ -35,16 +36,30 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     },
     players: { patrol: { name: 'Pirates', faction: 'pirates', npc: 'pirate' } },
     sectors: {
+      ...(landing
+        ? {
+            [GUIDE_TARGET]: {
+              position: { x: -3, y: 1 },
+              kind: 'asteroid',
+              terrain: 'asteroid_field',
+              owner: null,
+              garrison: [],
+            },
+          }
+        : {}),
       [LESSON_HOME]: {
         position: { x: -58, y: 28 },
         kind: 'planet',
         planetType: 'terran',
         owner: 'pilot',
-        buildings: [{ type: 'radar' }, { type: 'shipyard', level: 2 }],
+        buildings: [
+          { type: 'radar', level: defense ? 3 : 1 },
+          { type: 'shipyard', level: 2 },
+        ],
         garrison: [{ unit: 'militia', count: 4 }],
       },
       [GUIDE_ASSAULT]: {
-        position: { x: 55, y: -32 },
+        position: defense ? { x: 72, y: -37 } : { x: 55, y: -32 },
         kind: 'planet',
         planetType: 'terran',
         owner: hero ? 'pilot' : 'patrol',
@@ -96,6 +111,8 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     })),
   };
   if (defense) {
+    // The raid starts inside the outer radar ring, beyond visual identification.
+    s.sight = { world: 50, fleet: 40, radarScale: 0.4 };
     s.planets[GUIDE_ASSAULT]!.hangar = [
       { id: 'academy-raid', units: [{ unit: 'bomber', count: 1 }] },
       { id: 'academy-salvo', units: [{ unit: 'cruise_missile', count: 3 }] },

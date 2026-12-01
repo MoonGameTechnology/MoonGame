@@ -21,3 +21,25 @@ export function lessonForMap(mapId: string | undefined): GalacticLesson | undefi
   const id = mapId?.startsWith('training-') ? mapId.slice(9) : undefined;
   return isGalacticLesson(id) ? id : undefined;
 }
+
+export const tutorialRef = { medalId: 'tutorial', grade: 3 } as const;
+export function tutorialShare(
+  table: {
+    grades: { 3: { sovereigns: number; warrants: number; xp: number } };
+    sovereignsOnly: readonly string[];
+  },
+  lesson: GalacticLesson,
+) {
+  const full = table.grades[tutorialRef.grade];
+  const coinsOnly = table.sovereignsOnly.includes(tutorialRef.medalId);
+  // The ten original installments are immutable. Acts award an additional first clear.
+  const i = isAcademyAct(lesson) ? 0 : PRACTICE_LESSONS.indexOf(lesson);
+  const count = PRACTICE_LESSONS.length;
+  const part = (value: number) =>
+    Math.floor((value * (i + 1)) / count) - Math.floor((value * i) / count);
+  return {
+    sovereigns: part(full.sovereigns),
+    warrants: coinsOnly ? 0 : part(full.warrants),
+    xp: coinsOnly ? 0 : part(full.xp),
+  };
+}

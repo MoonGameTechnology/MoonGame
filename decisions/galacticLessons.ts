@@ -35,6 +35,7 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
     case 'first-landing':
       return (
         site?.owner === me &&
+        (!s.planets[GUIDE_TARGET] || s.planets[GUIDE_TARGET]!.owner === me) &&
         s.planets[LESSON_RELAY]?.owner === me &&
         s.players[me]?.technologies?.completed.includes('frigate_design') === true
       );

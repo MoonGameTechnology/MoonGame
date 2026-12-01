@@ -6,6 +6,7 @@ import type {
   GameState,
   PlayerId,
   PlanetId,
+  PlanetRoads,
 } from '../state/gameState';
 import { hoursToMs } from '../action/types';
 import { legT } from '../state/fleetPosition';
@@ -63,18 +64,23 @@ const EPS = 1e-4;
  * `links`) bumps the version and invalidates stale routes.
  */
 class RouteCache {
-  private readonly cache = new Map<string, PlanetId[] | null>();
+  private readonly byOriginRoads = new WeakMap<PlanetRoads, Map<string, PlanetId[] | null>>();
 
   lookup(state: GameState, from: PlanetId, to: PlanetId): PlanetId[] | null {
-    // Key includes the topology version: a hero opening/closing a temp lane bumps it,
-    // so stale routes computed before the link change are never served.
+    // A client kernel can drive several maps with the same node IDs. The immutable
+    // road layout belongs to one map and survives world ticks. Legacy maps without
+    // road geometry still use their own graph for every query.
+    const roads = state.planets[from]?.roads;
+    if (!roads) return planRoute(state, from, to);
+    let cache = this.byOriginRoads.get(roads);
+    if (!cache) this.byOriginRoads.set(roads, (cache = new Map()));
     const key = `${state.topology ?? 0}\0${from}\0${to}`;
-    if (this.cache.has(key)) {
-      const cached = this.cache.get(key)!;
+    if (cache.has(key)) {
+      const cached = cache.get(key)!;
       return cached ? [...cached] : null;
     }
     const result = planRoute(state, from, to);
-    this.cache.set(key, result);
+    cache.set(key, result);
     return result ? [...result] : null;
   }
 }
