@@ -433,7 +433,7 @@ describe('slot-based maps — team-aware start slots (corporation-wars.md §4)',
     // players created from the assignment; start kit = the slot's resources
     expect(state.players.p1!.name).toBe('Alpha');
     expect(state.players.p2!.name).toBe('p2'); // defaults to the id
-    expect(state.players.p1!.resources).toEqual({ credits: 300, metal: 300 });
+    expect(state.players.p1!.resources).toEqual({ credits: 600, metal: 600 }); // owner 2026-12-01
     expect(Object.keys(state.players).sort()).toEqual(['p1', 'p2']);
   });
 

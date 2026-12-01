@@ -37,7 +37,8 @@ describe('map schema (map-roadmap.md M1.1)', () => {
     expect(map.slots.slot_b!.team).toBe('B');
     expect(map.sectors.home_a!.owner).toBe('slot_a'); // a sector owner names a slot
     expect(map.fleets.fleet_a!.owner).toBe('slot_a'); // a fleet owner too
-    expect(map.slots.slot_a!.resources).toEqual({ credits: 300, metal: 300 });
+    // Start kit raised to 600/600 on every network map (owner 2026-12-01).
+    expect(map.slots.slot_a!.resources).toEqual({ credits: 600, metal: 600 });
   });
 
   it('defaults a slot spawn policy to fixed and rejects an unknown one', () => {
