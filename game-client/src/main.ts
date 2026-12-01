@@ -3086,11 +3086,11 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'intro', isOpen: () => shown('intro'), close: () => hide('intro') }, // z61, above the cabinet it explains
   // --- модалки поверх всего (z60…z57) ---
   { id: 'solo-replace', isOpen: () => flexed('solo-replace'), close: closeSoloReplace }, // z60
-  { id: 'corp', isOpen: () => flexed('corp'), close: () => corp?.close() }, // z60
+  { id: 'corp', isOpen: () => flexed('corp') && !shown('profile'), close: () => corp?.close() }, // z60
   { id: 'scipick', isOpen: () => shown('scipick'), close: () => hide('scipick') }, // z60
   { id: 'emblempick', isOpen: () => shown('emblempick'), close: () => hide('emblempick') }, // z60
   { id: 'swarm-dossier', isOpen: () => !swarmDossierPinned && shown('swarm-dossier'), close: closeSwarmDossier }, // z60 modal only
-  { id: 'settings', isOpen: () => shown('settings'), close: () => hide('settings') }, // z59
+  { id: 'settings', isOpen: () => shown('settings') && !document.querySelector('#profile.show .pf-corp-view'), close: () => hide('settings') }, // z59
   { id: 'sector-zero', isOpen: () => sectorZeroMenu.canGoBack(), close: () => sectorZeroMenu.back() }, // z58
   // dev-оверлеи: в плеерной сборке узлов нет, проба просто всегда false
   { id: 'testmode', isOpen: () => flexed('testmode'), close: () => hideFlex('testmode') }, // z59

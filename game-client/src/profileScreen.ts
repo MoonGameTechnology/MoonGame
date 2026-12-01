@@ -378,10 +378,23 @@ function bindProfileTabKeys(root: HTMLElement, openTab: (tab: ProfileTab) => voi
   });
 }
 
+async function loadCorporationCard(host: ProfileHost, id: string): Promise<string> {
+  const session = await host.authorizedBase();
+  if (!session) throw new Error('E_AUTH');
+  const response = await fetch(`${session.base}/corps/${encodeURIComponent(id)}`, {
+    headers: { authorization: `Bearer ${session.token}` },
+  });
+  const body = response.ok ? await response.json() : null;
+  const corp = parseCorpRecord(body?.corp);
+  if (!corp || corp.corpId !== id || !Array.isArray(body.members)) throw new Error('E_NO_CORP');
+  return profileCorporationHtml(corp, parseMemberships(body.members));
+}
+
 /** Wire the dossier up. Call once at boot (it attaches the overlay's click delegate);
  *  `open()` is what the hub strip and the in-match player card call. */
 export function initProfile(host: ProfileHost): {
   open: (login?: string) => void;
+  openCorporation: (id: string, trigger: HTMLElement) => void;
   close: () => void;
 } {
   let owned: string[] = [];
@@ -389,6 +402,7 @@ export function initProfile(host: ProfileHost): {
   let generation = 0;
   let corporationHtml: string | null = null;
   let corporationRequest = 0;
+  let listTrigger: HTMLElement | null = null;
   let playerScroll = 0;
   let target: string | undefined;
   let identity = '';
@@ -434,7 +448,7 @@ export function initProfile(host: ProfileHost): {
     if (corporationHtml !== null) {
       const scroll = root.querySelector?.('.pf-corp-body')?.scrollTop ?? 0;
       root.innerHTML = `<div class="pf-corp-view"><nav class="pf-corp-nav">` +
-        `<button type="button" class="btn-quiet" data-profile-corp-back><span aria-hidden="true">←</span>${esc(t('profile.corporation.back'))}</button>` +
+        `<button type="button" class="btn-quiet" data-profile-corp-back><span aria-hidden="true">←</span>${esc(t(listTrigger ? 'corp.medals.back' : 'profile.corporation.back'))}</button>` +
         `</nav><div class="pf-body pf-corp-body"><article class="pf-corp-card">${corporationHtml}</article></div></div>`;
       const body = root.querySelector?.('.pf-corp-body');
       if (body) body.scrollTop = scroll;
@@ -612,6 +626,13 @@ export function initProfile(host: ProfileHost): {
     if (corporationHtml !== null) {
       corporationRequest++;
       corporationHtml = null;
+      if (listTrigger) {
+        generation++;
+        host.root().classList.remove('show');
+        listTrigger.focus({ preventScroll: true });
+        listTrigger = null;
+        return;
+      }
       paint();
       const root = host.root();
       const body = root.querySelector?.('.pf-body');
@@ -622,6 +643,24 @@ export function initProfile(host: ProfileHost): {
     generation++;
     host.root().classList.remove('show');
   };
+
+  function showCorporation(id: string, trigger?: HTMLElement): void {
+    listTrigger = trigger ?? null;
+    if (trigger) { generation++; identity = currentIdentity(); }
+    const n = generation, request = ++corporationRequest;
+    playerScroll = host.root().querySelector?.('.pf-body')?.scrollTop ?? 0;
+    corporationHtml = `<p class="pf-hint" role="status">${esc(t('profile.corporation.loading'))}</p>`;
+    paint();
+    host.root().classList.add('show');
+    host.root().querySelector?.<HTMLElement>('[data-profile-corp-back]')?.focus();
+    detach('corporation card', loadCorporationCard(host, id)
+      .catch(() => `<p class="pf-hint">${esc(t('profile.corporation.error'))}</p>`)
+      .then(html => {
+        if (!current(n) || request !== corporationRequest) return;
+        corporationHtml = html;
+        paint();
+      }));
+  }
 
   host.root().addEventListener('click', (ev) => {
     const tg = ev.target as HTMLElement;
@@ -640,36 +679,7 @@ export function initProfile(host: ProfileHost): {
       custom.corporation &&
       corpButton.dataset.profileCorp === custom.corporation.id
     ) {
-      const session = auth,
-        n = generation,
-        request = ++corporationRequest;
-      const corpId = custom.corporation.id;
-      playerScroll = host.root().querySelector?.('.pf-body')?.scrollTop ?? 0;
-      corporationHtml = `<p class="pf-hint" role="status">${esc(t('profile.corporation.loading'))}</p>`;
-      paint();
-      host.root().querySelector?.<HTMLElement>('[data-profile-corp-back]')?.focus();
-      detach(
-        'player corporation card',
-        (async () => {
-          try {
-            const response = await fetch(`${session.base}/corps/${encodeURIComponent(corpId)}`, {
-              headers: { authorization: `Bearer ${session.token}` },
-            });
-            const body = response.ok
-              ? ((await response.json()) as { corp?: unknown; members?: unknown })
-              : null;
-            const corp = parseCorpRecord(body?.corp);
-            if (!corp || corp.corpId !== corpId || !Array.isArray(body?.members))
-              throw new Error('E_NO_CORP');
-            if (!current(n) || request !== corporationRequest) return;
-            corporationHtml = profileCorporationHtml(corp, parseMemberships(body.members));
-          } catch {
-            if (!current(n) || request !== corporationRequest) return;
-            corporationHtml = `<p class="pf-hint">${esc(t('profile.corporation.error'))}</p>`;
-          }
-          paint();
-        })(),
-      );
+      showCorporation(custom.corporation.id);
       return;
     }
     // Close on the ✕ or on the backdrop itself, never on a tap inside the sheet.
@@ -730,11 +740,13 @@ export function initProfile(host: ProfileHost): {
   bindProfileTabKeys(host.root(), openTab);
 
   return {
+    openCorporation: showCorporation,
     open: (login) => {
       generation++;
       identity = currentIdentity();
       corporationRequest++;
       corporationHtml = null;
+      listTrigger = null;
       target = login;
       ready = false;
       saving = false;

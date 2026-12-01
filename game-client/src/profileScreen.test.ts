@@ -662,3 +662,19 @@ it.each(['button', 'close'] as const)('corporation card has one back action and 
   expect(root.shown()).toBe(true);
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('closing a public card returns to its list even if the request finishes later', async () => {
+  const root = fakeOverlay();
+  const focus = vi.fn();
+  const api = initProfile({
+    root: () => root, view: () => view(), readCache: () => null, writeCache: () => {},
+    authorizedBase: async () => null,
+  });
+  api.openCorporation('corp-1', { focus } as unknown as HTMLElement);
+  expect(root.shown()).toBe(true);
+  expect(root.html()).not.toContain(t('profile.corporation.back'));
+  api.close();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(root.shown()).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
+});

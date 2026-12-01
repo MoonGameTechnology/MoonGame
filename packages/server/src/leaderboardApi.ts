@@ -31,6 +31,7 @@ import type { CommanderStore, CorpStore, CorpSummary, UserStore } from './store'
 export const BOARD_PAGE = 50;
 
 export interface BoardRow {
+  corpId?: string;
   rank: number;
   /** Display name: a player's callsign or a corp's name. */
   name: string;
@@ -45,7 +46,7 @@ export interface BoardRow {
 export interface BoardView {
   rows: BoardRow[];
   /** The caller's own standing over the WHOLE population (see rule 2). */
-  me: { rank: number | null; score: number; name: string | null };
+  me: { rank: number | null; score: number; name: string | null; corpId?: string };
   /** How many entries the board ranks in total — the «из N» denominator. */
   total: number;
 }
@@ -65,6 +66,7 @@ export function rankCorps(
   return {
     rows: sorted.slice(0, Math.max(0, limit)).map((c) => ({
       rank: rankOf(score(c)),
+      corpId: c.corpId,
       name: c.name,
       score: score(c),
       members: c.members,
@@ -74,6 +76,7 @@ export function rankCorps(
       rank: mine ? rankOf(score(mine)) : null,
       score: mine ? score(mine) : 0,
       name: mine?.name ?? null,
+      ...(mine && { corpId: mine.corpId }),
     },
     total: sorted.length,
   };

@@ -47,6 +47,7 @@ export interface NewsHost {
   note(text: string): void;
   errText(code: string): string;
   openCorp(tab: NewsCorpTab): void;
+  openCorporation?(id: string, trigger: HTMLElement): void;
   openSettings(): void;
   now(): number;
 }
@@ -108,6 +109,7 @@ class NewsScreen {
     this.preferences = new NewsPreferenceStore({
       identity: host.identity,
       authorizedBase: host.authorizedBase,
+      openCorporation: host.openCorporation,
       changed: () => this.paint(),
     });
     host.button().addEventListener('click', () => {
