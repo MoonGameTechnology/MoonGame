@@ -1817,6 +1817,7 @@ const { objDossier, codexHtml } = createDossiers({
  *  открытый тред окна дипломатии и плавающий чат — строки показывают оба. */
 function repaintFeeds(): void {
   if (diploOpen && diploTab === 'msgs') refreshThreadDiplo();
+  else if (diploOpen) renderDiplo();
   chatWin?.refreshIfVisible();
 }
 

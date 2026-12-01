@@ -14,7 +14,6 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
 import { YARD_GROUND_HULLS, YARD_HULLS, YARD_SQUAD_HULLS } from './productionRoster';
 import { PRODUCTION_LANES, type ProductionLane } from '../../decisions/productionSections';
 import { laneCanResume, laneReadyTimes, laneVisibleRows } from '../../decisions/laneQueue';
-import { cardButton, speedupButton, type SpeedupButton } from './speedupButtons';
 
 /** Имя линии в списке и в шапке каталога. */
 export const LANE_NAME: Record<ProductionLane, string> = {
@@ -45,9 +44,7 @@ interface LaneJob {
   cancel: string;
   /** Подпись отмены: идущий встаёт на паузу с возвратом, ждущий просто убирается. */
   cancelTitle?: string;
-  /** Идущая стройка: «Закончить» или «за ◆» (TEC-3.2) и карточка (TEC-6). */
-  speed?: SpeedupButton | undefined;
-  card?: SpeedupButton | undefined;
+  activeSeq?: number;
 }
 
 const hoursMs = (h: number | undefined): number | undefined => (h === undefined ? undefined : h * HOUR);
@@ -71,8 +68,7 @@ function laneJobs(state: GameState, world: string, lane: ProductionLane) {
       seq: -1, label: orderLabel(p), unit: p.unit, building: p.building, at: e.at,
       duration: buildDurationHours(p, data, state) * HOUR, cancel: `data-pw-cancel="${esc(String(e.seq))}"`,
       cancelTitle: 'side.conveyor.cancel.title',
-      speed: speedupButton(state, planet.owner ?? '', e.at, 'build', String(e.seq)),
-      card: cardButton(state, planet.owner ?? '', e.at, 'build', String(e.seq)),
+      activeSeq: e.seq,
     });
   }
   for (const q of planet.buildQueue ?? []) {
@@ -173,19 +169,10 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   const timer = (at: number | undefined): string => (at === undefined ? '<span></span>' : liveTimerHtml(at, 'hms'));
   const rows = jobs.map(
     (j, i) =>
-      `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${esc(j.label)}</b>` +
+      `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${j.activeSeq === undefined ? esc(j.label) : `<button type="button" class="pw-open-speed" data-pw-open-speed="${esc(String(j.activeSeq))}" aria-haspopup="dialog" aria-label="${esc(t('production.accelerate'))}: ${esc(j.label)}">${esc(j.label)}</button>`}</b>` +
       (pendingStart && i === 0 ? `<span>${waitingLabel(state, world, lane)}</span>` : timer(ready[i])) +
       (j.cancel ? `<button class="btn-x" ${j.cancel} aria-label="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}" title="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}">×</button>` : '<span></span>') +
       `${j.at !== undefined && j.duration ? `<progress max="100" value="${barPct(j.at, j.duration, state.time)}"></progress>` : ''}` +
-      (j.speed || j.card
-        ? `<span class="pw-speeds">${[j.speed, j.card]
-            .map((b) =>
-              b
-                ? `<button class="pw-speed${b.gated ? ' gated' : ''}" data-pw-speed="${esc(b.act)}" data-pw-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
-                : '',
-            )
-            .join('')}</span>`
-        : '') +
       `</div>`,
   );
   const canResume = laneCanResume(jobs);

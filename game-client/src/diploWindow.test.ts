@@ -263,15 +263,14 @@ describe('REFM-214 — ростер', () => {
     expect(rosterNames()).toHaveLength(3);
   });
 
-  it('строка раскрывается тапом, а спрятанная фильтром не раскрывается снова сама', async () => {
-    const { win, env } = await boot();
-    env.s = withStance(env.s, 'p1|p2', 'peace');
+  it('конверт открывает личку прямо из строки игрока', async () => {
+    const { win } = await boot();
     win.openDiplo('diplo');
-    tap('diplo', { '.dp-row': { seat: 'p2' } });
-    expect(el('diplo').innerHTML).toContain('data-seat="p2" style');
-    tap('diplo', { '.dp-fchip[data-ftype]': { ftype: 'human' } });
-    tap('diplo', { '.dp-fchip[data-ftype]': { ftype: 'human' } });
+    expect(el('diplo').innerHTML).toContain('data-msgseat="p2"');
     expect(el('diplo').innerHTML).not.toContain('class="dp-actions"');
+    tap('diplo', { '.dp-msg': { msgseat: 'p2' } });
+    expect(win.conversations.current()).toBe('p2');
+    expect(win.diploTab).toBe('msgs');
   });
 });
 

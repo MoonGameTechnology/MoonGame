@@ -70,10 +70,6 @@ body:not(.mobile-ui) #constructor.pw-production .cnbox > .pw-context .pw-stock {
 #constructor.pw-production .pw-lane-strip .pw-job > progress { grid-column:2/4; grid-row:2; width:100%; height:3px; margin:0 0 3px; appearance:none; border:0; border-radius:2px; background:#1e3e4a; }
 #constructor.pw-production .pw-lane-strip .pw-job > progress::-webkit-progress-bar { background:#1e3e4a; }
 #constructor.pw-production .pw-lane-strip .pw-job > progress::-webkit-progress-value { background:#39d4df; }
-/* TEC-3.2: «Закончить» / «⏩ 1 ч · 11 ◆» — третьей строкой идущего заказа, справа. */
-#constructor.pw-production .pw-lane-strip .pw-job.run > .pw-speeds { grid-column:2/5; grid-row:3; justify-self:end; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:0 0 3px; }
-#constructor.pw-production .pw-lane-strip .pw-speeds > .pw-speed { height:28px; padding:0 10px; font-size:12px; border:1px solid #376270; border-radius:7px; background:#0d2630; color:#39d4df; }
-body.mobile-ui #constructor.pw-production .pw-lane-strip .pw-speeds > .pw-speed { height:44px; }
 #constructor.pw-production .pw-strip-more { display:flex; align-items:center; gap:8px; min-height:32px; margin:0; padding:2px 10px; font-size:12px; color:#94afb9; text-align:left; background:transparent; border:1px dashed #24434f; border-radius:8px; cursor:pointer; }
 #constructor.pw-production .pw-strip-more > b { margin-right:auto; color:#e1f0f3; font-weight:600; }
 #constructor.pw-production .pw-strip-more > .pn-timer { font-variant-numeric:tabular-nums; }
@@ -121,3 +117,8 @@ body.mobile-ui #constructor.pw-production .pw-strip-more { min-height:44px; }
 #constructor.pw-production #herobody .hx-ddesc { margin:0; font-size:13px; line-height:1.45; color:#cfe6eb; }
 #constructor.pw-production #herobody .hx-dossier .hx-give { margin:0; }
 #constructor.pw-production #herobody .hx-dossier .hx-dbtn { min-height:40px; }
+
+.pw-job.run:has(.pw-open-speed) { cursor:pointer; }
+#constructor .pw-job b .pw-open-speed { display:block; min-width:0; max-width:100%; min-height:0; height:auto; padding:0; color:inherit; font:inherit; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:0; background:none; cursor:pointer; }
+.pw-speed-options { display:grid; gap:8px; margin-top:12px; }
+.pw-speed-options button { min-height:44px; }
