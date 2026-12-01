@@ -57,6 +57,7 @@ export function initGameSelect(): void {
     scrim.className = 'gsel-scrim';
     const list = document.createElement('div');
     list.className = 'gsel-pop';
+    if (select.id) list.dataset.selectId = select.id;
     list.setAttribute('role', 'listbox');
     const label = select.getAttribute('aria-label') ?? select.closest('label')?.textContent?.trim();
     if (label) list.setAttribute('aria-label', label);
@@ -65,6 +66,7 @@ export function initGameSelect(): void {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'gsel-opt';
+      row.dataset.value = option.value;
       row.setAttribute('role', 'option');
       const on = index === select.selectedIndex;
       row.setAttribute('aria-selected', String(on));

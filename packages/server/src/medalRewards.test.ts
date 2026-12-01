@@ -130,12 +130,17 @@ describe('medal rewards', () => {
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(300);
       expect(await f.market.balance('pilot') - before).toBe(300);
       expect(await f.commanders.xpOf('pilot')).toBe(100);
+      expect((await claim('air-operation')).statusCode).toBe(200);
+      expect((await claim('air-operation')).statusCode).toBe(200);
+      expect((await f.economy.readModel('pilot')).sovereigns).toBe(600);
+      expect(await f.market.balance('pilot') - before).toBe(600);
+      expect(await f.commanders.xpOf('pilot')).toBe(200);
       for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
       await claim('navigation');
       expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
-      expect(await f.commanders.xpOf('pilot')).toBe(350);
-      expect((await f.economy.readModel('pilot')).sovereigns).toBe(910);
-      expect(await f.market.balance('pilot') - before).toBe(920);
+      expect(await f.commanders.xpOf('pilot')).toBe(450);
+      expect((await f.economy.readModel('pilot')).sovereigns).toBe(1210);
+      expect(await f.market.balance('pilot') - before).toBe(1220);
     } finally { await app.close(); }
   });
   it('a medal listed in medals.sovereignsOnly pays its Sovereigns only', () => {

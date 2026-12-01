@@ -101,7 +101,7 @@ export function onWindowEdge(p: HoloPoint, box: HoloRect, band: number): boolean
 const edgeBand = (pointerType: string): number => (pointerType === 'mouse' ? 8 : 16);
 
 /** Что нажимается само: за такие элементы окно не тянут ни за заголовок, ни за край. */
-const INTERACTIVE = 'button,input,select,textarea,a,[contenteditable],[data-act],[data-stat],[role="button"]';
+const INTERACTIVE = 'button,input,label,select,textarea,a,[contenteditable],[data-act],[data-stat],[role="button"]';
 
 /**
  * Пришлось ли нажатие на полосу прокрутки внутри окна. Колонка у края окна прокручивается,

@@ -1,3 +1,4 @@
+import { airGroups, airObjective } from './academyAviation';
 import { yardDefended, squadronSupported } from './academyOperations';
 import {
   GALACTIC_LESSONS,
@@ -32,6 +33,8 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
   const site = s.planets[GUIDE_ASSAULT];
   const ship = s.fleets[LESSON_FLEET];
   switch (id) {
+    case 'air-operation':
+      return airGroups.every((unit) => airObjective(s, me, data, unit));
     case 'first-landing':
       return (
         site?.owner === me &&

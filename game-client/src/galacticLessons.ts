@@ -9,6 +9,8 @@ import {
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
 import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
+import { aviationSteps } from './academyAviation';
+import { buildCategory } from './buildScreen';
 import { raidSteps } from './academyRaid';
 import { landingFrigate } from '../../decisions/academyOperations';
 import {
@@ -86,7 +88,7 @@ export function chooseLesson(
         <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
     pair.append(tile);
   };
-  const actArt = [landingArt, repairArt, researchArt];
+  const actArt = [landingArt, repairArt, researchArt, flightArt];
   ACADEMY_ACTS.forEach((id, i) => addTile(dialog.querySelector('.gw-acts')!, id, actArt[i]));
   const selectedBlock = TRAINING_BLOCKS.find((group) =>
     finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
@@ -142,7 +144,7 @@ const command = (name: string) =>
 function fleetOrders(
   id: GalacticLesson,
   h: LessonHost,
-  step: (name: string, when: () => boolean) => SpotlightStep,
+  step: (name: string, when: () => boolean, mark?: string) => SpotlightStep,
   won: () => boolean,
 ) {
   const ship = () =>
@@ -204,6 +206,7 @@ function fleetOrders(
     destination: string,
     enRoute: SpotlightStep[] = [],
   ): SpotlightStep[] => {
+    const destinationVars = () => ({ world: worldName(h.world(), destination) });
     const arrived = () => ship()?.location === destination;
     const flying = () =>
       arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
@@ -226,13 +229,22 @@ function fleetOrders(
         () => h.show(destination),
       ),
       id: id + '.' + phase,
+      vars: destinationVars,
     });
     return [
       courseStep('move', () => (selected() && aiming) || drafted() || flying()),
       courseStep('destination', () => drafted() || flying()),
       courseStep('confirm', flying),
       ...enRoute,
-      { ...step(name, arrived), id: id + '.arrival', watch: isAcademyAct(id) },
+      {
+        ...step('gw.flight-destination', arrived, destination),
+        id: id + '.arrival',
+        watch: isAcademyAct(id),
+        subtle: false,
+        vars: destinationVars,
+        focus: () => h.show(destination),
+        markerLabel: () => t('gw.objective-target', destinationVars()),
+      },
     ];
   };
   const transfer = (load: boolean): SpotlightStep => {
@@ -280,25 +292,53 @@ export function lessonSteps(
         subtle: true,
       }));
   const { ship, selectFleet, fleetStep, flyTo, transfer } = fleetOrders(id, h, step, won);
-  const construct = (copy: string, at: string, building: string): SpotlightStep => ({
-    ...step(copy, () => guideBuildingOrdered(h.world(), at, h.me, building)),
-    subtle: true,
-    focus: () => h.show(at),
-    reveal: () => h.show(at),
-    anchor: () => (h.selected() !== at ? h.anchor(at) : null),
-    selector: () =>
-      h.selected() !== at
-        ? null
-        : visibleSelector(
-            `#constructor.show [data-bw-go="${building}"]`,
-            '#constructor.show [data-bwtab="*"]',
-            '#constructor.show [data-pw-lane="buildings"]',
-            '#constructor.show .pw-lane-back',
-            '[data-lift="openbuild"]',
-            '[data-act="openbuild"]',
-            '#mobile-sheet [data-mobile="details"]',
-          ),
-  });
+  const pickPlanet = (copy: string, at: string): SpotlightStep => {
+    const chooser = () => {
+      const index = mobileChoices.findIndex(
+        (choice) => choice.kind === 'planet' && choice.id === at,
+      );
+      return index < 0 ? null : visibleSelector(`[data-mobile="choose"][data-index="${index}"]`);
+    };
+    return {
+      ...step(copy, () => h.selected() === at, at),
+      vars: () => ({ world: worldName(h.world(), at) }),
+      selector: chooser,
+      focus: () => h.show(at),
+      anchor: () => (chooser() ? null : h.anchor(at)),
+    };
+  };
+  const construct = (copy: string, at: string, building: string): SpotlightStep => {
+    const picker = () => document.querySelector<HTMLSelectElement>('#constructor.show #cn-planet');
+    const order = `#constructor.show [data-bw-go="${building}"]`;
+    const planet = pickPlanet(copy, at);
+    return {
+      ...planet,
+      advance: { on: 'state', when: () => guideBuildingOrdered(h.world(), at, h.me, building) },
+      anchor: () => (!picker() && h.selected() !== at ? planet.anchor!() : null),
+      selector: () => {
+        const open = picker();
+        if (open)
+          return open.value !== at
+            ? visibleSelector(
+                `.gsel-pop[data-select-id="cn-planet"] [data-value="${CSS.escape(at)}"]`,
+                '#cn-planet',
+              )
+            : visibleSelector(
+                order,
+                `#constructor.show [data-bwtab="${buildCategory(h.data.buildings[building]!)}"]`,
+                '#constructor.show [data-pw-lane="buildings"]',
+                '#constructor.show .pw-lane-back',
+              );
+        return h.selected() !== at
+          ? planet.selector!()
+          : visibleSelector(
+              '[data-lift="openbuild"]',
+              '[data-act="openbuild"]',
+              '#mobile-sheet [data-mobile="details"]',
+            );
+      },
+    };
+  };
   const briefing: SpotlightStep = {
     id: id + '.brief',
     copy: 'gw.brief.' + id,
@@ -307,10 +347,11 @@ export function lessonSteps(
     holdClock: true,
   };
   const survey: SpotlightStep = {
-    ...step('gw.survey.' + id, () => h.selected() === target, target),
+    ...pickPlanet('gw.survey.' + id, target),
     subtle: false,
     focus: () => h.show(target),
   };
+  if (id === 'air-operation') return [briefing, ...aviationSteps(h)];
   if (id === 'first-landing') {
     const fitting = '#constructor.show.pw-fitting-open';
     const firstCaptured = () => h.world().planets[target]?.owner === h.me;
@@ -325,7 +366,7 @@ export function lessonSteps(
         () => !!h.world().players[h.me]?.technologies?.completed.includes('frigate_design'),
       ),
       ...part(['research-close']),
-      step('gw.home', () => h.selected() === h.home, h.home),
+      pickPlanet('gw.home', h.home),
       ...part(['details', 'yard', 'yard-ships']),
       {
         ...step(
@@ -393,7 +434,7 @@ export function lessonSteps(
       briefing,
       survey,
       {
-        ...step('gw.radar-site', () => h.selected() === h.home, h.home),
+        ...pickPlanet('gw.radar-site', h.home),
         subtle: false,
         focus: () => h.show(h.home),
       },
@@ -403,7 +444,7 @@ export function lessonSteps(
       construct('gw.battery', h.home, 'zonal_aa'),
       ...part(['catalog-close']),
       step(
-        'gw.battery',
+        'gw.battery-wait',
         () => !!h.world().planets[h.home]?.buildings.some((b) => b.type === 'zonal_aa'),
       ),
       { ...step('gw.salvo', won), watch: true },
@@ -412,7 +453,7 @@ export function lessonSteps(
     return [
       briefing,
       survey,
-      step('gw.home', () => h.selected() === h.home, h.home),
+      pickPlanet('gw.home', h.home),
       ...part([
         'hero.production-more',
         'hero.yard',
@@ -430,7 +471,7 @@ export function lessonSteps(
             '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]',
           ),
       },
-      ...part(['hero.equipment-close', 'hero.deploy', 'hero.close', 'hero.world']),
+      ...part(['hero.equipment-close', 'hero.deploy', 'hero.close']),
       step('onb.guide.hero.world', () => !!ship()),
       selectFleet(),
       ...flyTo('gw.join', target),
@@ -457,7 +498,7 @@ export function lessonSteps(
     ];
   if (id === 'shipyard')
     return [
-      step('gw.home', () => h.selected() === h.home, h.home),
+      pickPlanet('gw.home', h.home),
       ...part([
         'details',
         'yard',

@@ -351,13 +351,9 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     step('hero', 'utility-slot', '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]', () => ui.visible(`[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`) || refitted(), { copy: 'onb.guide.hero.utility-slot' }),
     step('hero', 'install', `[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`, refitted),
     step('hero', 'equipment-close', '.pw-hero-equipment[open] > summary', () => !ui.visible('.pw-hero-equipment[open]') || deployed(true), { copy: 'onb.guide.hero.equipment-close' }),
-    step('hero', 'deploy', `[data-hspawn="${hero}"]`, () => ui.intent('spawn') || deployed(true)),
+    step('hero', 'deploy', `[data-hspawn="${hero}"]`, () => deployed(true)),
     close('hero', 'close'),
-    step('hero', 'world', null, () => deployed(true), {
-      anchor: () => ui.anchor(home),
-      reveal: () => ui.show(home),
-      gate: true,
-    }),
+    step('hero', 'world', null, () => deployed()),
 
     // Barracks, then militia from them.
     ...homeWorld('ground'),

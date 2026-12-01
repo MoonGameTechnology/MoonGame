@@ -510,17 +510,11 @@ describe('штаб героев — клики', () => {
     expect(sent[0]!.type).toBe('hero.ability');
   });
 
-  it('развёртывание взводит карту, закрывает окно и объясняет, куда тапать', () => {
-    const s = staffed();
-    const hero = ownHeroes(s, 'p1')[0]!;
+  it('leaves ordinary mobilization to the production line', () => {
     const armed: string[] = [];
-    const notes: string[] = [];
-    const staff = initHeroStaff(
-      hostOf({ state: () => s, armSpawn: (h) => armed.push(h), note: (m) => notes.push(m) }),
-    );
-    expect(staff.click(click('[data-hspawn]', { hspawn: hero.id }))).toBe('close');
-    expect(armed).toEqual([hero.id]);
-    expect(notes.length).toBe(1);
+    const staff = initHeroStaff(hostOf({ armSpawn: (h) => armed.push(h) }));
+    staff.click(click('[data-hspawn]', { hspawn: 'hero:p1' }));
+    expect(armed).toEqual([]);
   });
 
   it('кнопка навыка высадки (союзник / свой флот) взводит выбор места на карте', () => {
