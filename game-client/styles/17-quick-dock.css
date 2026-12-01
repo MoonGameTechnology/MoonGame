@@ -113,9 +113,9 @@ body.holo-ui #cmdbar .holo-command-head .qd-pinbtn svg{width:17px;height:17px;}
 
 /* Телефон: «↩ имя» над «◇ N» у правого края, пока ничего не выделено */
 body.mobile-ui #pick-back:not([hidden]){display:inline-flex;position:fixed;right:max(8px,env(safe-area-inset-right));
-  bottom:calc(var(--phone-navh) + 124px);z-index:28;align-items:center;max-width:62vw;height:44px;padding:0 14px;
+  bottom:var(--phone-map-action-bottom);z-index:28;align-items:center;max-width:62vw;height:44px;padding:0 14px;
   border:1px solid rgba(95,224,208,.7);border-radius:22px;background:rgba(6,18,24,.92);color:var(--cyan);
   font:600 15px/1 var(--sf-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   box-shadow:0 4px 16px rgba(0,0,0,.5);}
-body.mobile-ui:not(.phone-speed-on) #pick-back:not([hidden]){bottom:calc(var(--phone-navh) + 68px);}
+body.mobile-ui #avia-fab:not([hidden]) ~ #pick-back{bottom:calc(var(--phone-map-action-bottom) + 48px + 8px);}
 body.mobile-ui:is(.aim-mode,.chain-mode,.sheet-open,:has(#mobile-sheet.choosing)) #pick-back{display:none;}

@@ -45,12 +45,15 @@ body.mobile-ui .av-head .btn-x {
   background-color: #0c1b2b;
   font: 24px/1 sans-serif;
 }
+/* First free position above the navigation or the visible speed control. */
+body.mobile-ui { --phone-map-action-bottom: calc(var(--phone-navh) + 12px); }
+body.mobile-ui.phone-speed-on { --phone-map-action-bottom: calc(var(--phone-navh) + 64px); }
 body.mobile-ui #avia-fab:not([hidden]) {
   display: inline-flex;
   position: fixed;
   right: max(8px, env(safe-area-inset-right));
   /* Над кнопкой скорости (`#phone-speed`, 44 px у того же края). */
-  bottom: calc(var(--phone-navh) + 68px);
+  bottom: var(--phone-map-action-bottom);
   z-index: 28;
   align-items: center;
   justify-content: center;
@@ -67,11 +70,6 @@ body.mobile-ui #avia-fab:not([hidden]) {
 body.mobile-ui:is(.aim-mode, .chain-mode, .sheet-open, :has(#mobile-sheet.choosing)) #avia-fab {
   display: none;
 }
-/* Сетевая партия: кнопки скорости нет вовсе, и «◇ N» встаёт на её место у нижней панели. */
-body.mobile-ui:not(.phone-speed-on) #avia-fab:not([hidden]) {
-  bottom: calc(var(--phone-navh) + 12px);
-}
-
 /* Приказы эскадры плитками, как ряд команд флота (wingOrders.ts, заказ владельца 2026-11-09):
    значок над подписью, три колонки. Колонка не уже самого длинного слова: «Перебазировать»
    иначе вылезало бы из плитки. «Ещё» нужна только свёрнутому листу телефона. */
