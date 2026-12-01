@@ -124,22 +124,29 @@ try {
   const openingCounts = new Set();
   for (const bot of allBots) {
     const profile = await request(`/profiles?login=${encodeURIComponent(bot.nick)}`);
-    assert.deepEqual(Object.keys(profile).sort(), ['kind', 'login', 'portrait', 'progress', 'recentMatches', 'slots', 'startingMatches', 'statistics', 'xp']);
-    assert.equal(profile.kind, 'bot');
+    assert.deepEqual(Object.keys(profile).sort(), ['corporation', 'economyTotals', 'friendship', 'login', 'portrait', 'progress', 'slots', 'statistics', 'xp']);
+    assert.equal(profile.corporation, null);
+    assert.deepEqual(profile.friendship, { kind: 'none' });
     assert.equal(profile.login, bot.nick);
     const { matches, wins } = profile.statistics;
-    assert.equal(profile.startingMatches, matches);
     assert.equal(profile.progress.matches, matches);
     assert.equal(profile.progress.wins, wins);
     assert.ok(wins >= 0 && wins <= matches);
     assert.ok(profile.xp >= 40 * matches + 160 * wins);
     assert.ok(profile.xp <= 140 * matches + 160 * wins);
     openingCounts.add(matches);
-    assert.deepEqual(profile.recentMatches, []);
     assert.equal(profile.slots.includes('first'), wins > 0);
     assert.ok(!JSON.stringify(profile).includes('system-bot:'), 'public profiles contain no private system ID');
   }
   assert.ok(openingCounts.size > 1);
+  const recipient = allBots[0].nick;
+  await request('/friends/request', { method: 'POST', body: JSON.stringify({ callsign: recipient }) });
+  assert.equal((await request('/profiles?login=' + encodeURIComponent(recipient))).friendship.kind, 'outgoing');
+  const outgoing = (await request('/friends')).rows.find(row => row.login === recipient);
+  assert.equal(outgoing.kind, 'outgoing');
+  assert.ok(!outgoing.accountId.includes('system-bot'));
+  await request('/friends/' + outgoing.accountId + '/drop', { method: 'POST', body: '{}' });
+  assert.equal((await request('/profiles?login=' + encodeURIComponent(recipient))).friendship.kind, 'none');
   const refused = await request('/auth/register', {
     method: 'POST', body: JSON.stringify({ login: allBots[0].nick, password }),
   }, 409);

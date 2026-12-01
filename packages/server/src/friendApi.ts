@@ -125,6 +125,10 @@ const RATE_MAX_IPS = 10_000;
 
 export function registerFriendApi(app: FastifyInstance, deps: FriendApiDeps): void {
   const service = deps.service;
+  // Deadlines are enforced on reads and writes even between cleanup passes.
+  const prune = () => service.expireRequests().catch(() => app.log.warn('Friend request cleanup deferred'));
+  const cleanup = setInterval(prune, 60_000).unref();
+  app.addHook('onClose', async () => { clearInterval(cleanup); });
   const now = deps.now ?? ((): number => Date.now());
   const rateLimited = slidingWindowIpLimiter({
     now,

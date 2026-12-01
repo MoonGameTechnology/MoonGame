@@ -3153,8 +3153,6 @@ export const ko: Record<string, string> = {
 
   // --- queue — Очередь стройки: постановка, улучшение, отказы.
   'profile.history.draw': '무승부',
-  'profile.history.starting': '합계에는 봇 훈련 매치 {n}개가 포함돼요. 기록에는 서버에서 완료된 매치가 표시돼요.',
-  'profile.history.empty': '아직 매치 기록이 없어요.',
   'profile.history.loss': '패배',
   'profile.history.map': '맵: {map}',
   'profile.history.place': '순위: {n}',

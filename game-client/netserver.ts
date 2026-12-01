@@ -1670,7 +1670,7 @@ const server = createMultiplayerServer({
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».
       registerFriendApi(app, {
-        service: new FriendService({ friends: friendStore, users: userStore }),
+        service: new FriendService({ friends: friendStore, users: userStore, bots: botStore }),
         identify: identifySession,
         matches: {
           seatOf: async (login) => {

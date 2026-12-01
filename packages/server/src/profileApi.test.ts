@@ -133,7 +133,7 @@ describe('persistent bot public profiles', () => {
   }
   it('shows real accumulated bot progress and a bounded explicit history without auth identity', async () => {
     const bots = roster();
-    const { app, profiles, commanders } = await fixture(bots);
+    const { app, profiles, commanders } = await fixture(bots, undefined, new MemoryFriendStore());
     try {
       await profiles.credit('m-real', [
         {
@@ -155,15 +155,15 @@ describe('persistent bot public profiles', () => {
       };
       const medals = PROFILE_MEDALS.filter(({ id }) => medalGrade(id, progress));
       expect(view.json()).toEqual({
-        kind: 'bot',
+        corporation: null, friendship: { kind: 'none' },
         login: bot.login,
         portrait: bot.portrait,
         xp: opening.xp + bot.xp,
-        startingMatches: opening.progress.matches,
+        economyTotals: { explored: progress.explored, worlds: progress.worlds, buildings: progress.buildings },
         statistics: { matches: progress.matches, wins: progress.wins },
         progress,
         slots: defaultAppearance().slots.map((_, i) => medals[i]?.id ?? null),
-        recentMatches: [
+        matchHistory: [
           {
             matchId: result.matchId,
             mapId: result.mapId,
@@ -174,7 +174,7 @@ describe('persistent bot public profiles', () => {
           },
         ],
       });
-      expect(view.body).not.toMatch(/botId|playerId|accountId|seed|passHash|email/);
+      expect(view.body).not.toMatch(/botId|playerId|accountId|seed|passHash|email|startingMatches|"bot"/);
       expect(bots.recentMatches).toHaveBeenCalledWith(bot.id, 10);
       expect(await commanders.xpOf(bot.id)).toBe(0);
       bots.recentMatches.mockResolvedValue(
@@ -186,7 +186,7 @@ describe('persistent bot public profiles', () => {
           headers: { authorization: 'Alice' },
         })
       ).json();
-      expect(bounded.recentMatches).toHaveLength(10);
+      expect(bounded.matchHistory).toHaveLength(10);
       expect((await app.inject({ url: '/profiles?login=babkavtspkax' })).statusCode).toBe(401);
       expect(
         (
@@ -217,7 +217,7 @@ describe('persistent bot public profiles', () => {
       expect(fresh.slots.filter(Boolean)).toEqual(
         PROFILE_MEDALS.filter(({ id }) => medalGrade(id, fresh.progress)).map(({ id }) => id),
       );
-      expect(fresh.recentMatches).toEqual([]);
+      expect(fresh).not.toHaveProperty('matchHistory');
       bots.findByLogin.mockClear();
       await profiles.credit('human', [{ accountId: alice, progress: { matches: 15, wins: 7 } }]);
       const human = (

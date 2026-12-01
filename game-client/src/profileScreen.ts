@@ -210,13 +210,10 @@ export function profileHtml(v: ProfileView): string {
 
 /** Shared account career; bots additionally retain their bounded completed history. */
 function publicCareerHtml(profile: PlayerProfile, ready: boolean): string {
-  const bot = ready && profile.kind === 'bot';
   const grid = accountCareerHtml(profile, ready);
-  if (!bot) return grid;
-  const history = profile.recentMatches ?? [];
+  const history = profile.matchHistory ?? profile.recentMatches;
+  if (!ready || !history?.length) return grid;
   const title = `<h3>${esc(t('profile.history.title'))}</h3>`;
-  if (!history.length)
-    return grid + title + `<p class="pf-hint">${esc(t('profile.history.empty'))}</p>`;
   const dateFormat = new Intl.DateTimeFormat(LOCALE, {
     day: 'numeric',
     month: 'short',
@@ -262,12 +259,12 @@ export function accountCareerHtml(profile: PlayerProfile, ready: boolean): strin
   const ratio = (destroyed: number, lost: number): string =>
     lost > 0 ? (destroyed / lost).toFixed(2) : destroyed > 0 ? t('profile.career.no-losses') : '—';
   const corporation =
-    !ready || profile.corporation === undefined
+    !ready || (profile.corporation === undefined && profile.kind !== 'bot')
       ? esc(t('profile.corporation.unknown'))
-      : profile.corporation === null
+      : profile.corporation == null
         ? esc(t('profile.corporation.none'))
         : `<button type="button" class="btn-second pf-corporation" data-profile-corp="${esc(profile.corporation.id)}">${esc(profile.corporation.name)}</button>`;
-  const opening = ready ? profile.startingMatches : undefined;
+  const totals = ready ? profile.economyTotals ?? (profile.kind === 'bot' ? profile.progress : undefined) : undefined;
   const combat = career?.pvp;
   const resources = combat
     ? [...new Set([...Object.keys(combat.destroyedCost), ...Object.keys(combat.lostCost)])].sort()
@@ -305,17 +302,15 @@ export function accountCareerHtml(profile: PlayerProfile, ready: boolean): strin
       t('profile.winrate'),
       stats?.matches ? `${Math.round((stats.wins / stats.matches) * 100)}%` : null,
     ) +
-    (opening !== undefined
-      ? pfCell(t('profile.metric.explored'), nfmt(profile.progress.explored ?? 0)) +
-        pfCell(t('profile.metric.worlds'), nfmt(profile.progress.worlds ?? 0)) +
-        pfCell(t('profile.metric.buildings'), nfmt(profile.progress.buildings ?? 0))
-      : pfCell(t('profile.career.destroyed'), combat ? nfmt(combat.destroyed) : null) +
-        pfCell(t('profile.career.lost'), combat ? nfmt(combat.lost) : null) +
-        pfCell(t('profile.career.ratio'), combat ? ratio(combat.destroyed, combat.lost) : null)) +
-    `</div>` +
-    (opening !== undefined
-      ? `<p class="pf-hint">${esc(t('profile.history.starting', { n: opening }))}</p>`
-      : `<details class="pf-career-details"><summary>${esc(t('profile.career.details'))}</summary>${detail}<p class="pf-hint">${esc(t('profile.career.rules'))}</p></details>`)
+    pfCell(t('profile.career.destroyed'), combat ? nfmt(combat.destroyed) : null) +
+    pfCell(t('profile.career.lost'), combat ? nfmt(combat.lost) : null) +
+    pfCell(t('profile.career.ratio'), combat ? ratio(combat.destroyed, combat.lost) : null) +
+    (totals
+      ? pfCell(t('profile.metric.explored'), nfmt(totals.explored ?? 0)) +
+        pfCell(t('profile.metric.worlds'), nfmt(totals.worlds ?? 0)) +
+        pfCell(t('profile.metric.buildings'), nfmt(totals.buildings ?? 0))
+      : '') +
+    `</div><details class="pf-career-details"><summary>${esc(t('profile.career.details'))}</summary>${detail}<p class="pf-hint">${esc(t('profile.career.rules'))}</p></details>`
   );
 }
 

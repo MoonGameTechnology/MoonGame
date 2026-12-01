@@ -16,6 +16,7 @@ import type { Identity } from './matchApi';
 import type { CommanderStore, UserStore, CorpStore, FriendStore } from './store';
 import type { ProfileStore } from './profileStore';
 import type { RegistrationRewardStore } from './registrationRewardStore';
+import { botFriendParty } from './friendService';
 import { botProfileTotals } from './botStartingCareer';
 import type { BotRosterStore } from './botRoster';
 import { slidingWindowIpLimiter } from './rateLimit';
@@ -90,6 +91,15 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     }
     return { login, xp, progress: publicProgress, ...appearance, ...frame };
   };
+  async function friendship(viewerId: string, targetId: string): Promise<PlayerProfile['friendship']> {
+    const edges = await deps.friends?.edgesOf(viewerId).catch(() => null);
+    if (!edges) return undefined;
+    const edge = edges.find(e => e.accountId === targetId);
+    return edge?.kind === 'incoming'
+      ? { kind: 'incoming', accountId: edge.accountId }
+      : { kind: edge?.kind ?? 'none' };
+  }
+
   app.get<{ Querystring: { login?: string } }>('/profiles', async (request, reply) => {
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const who = await deps.identify(request);
@@ -106,42 +116,39 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     if (user) {
       const owner = user.userId === who.accountId;
       if (owner || !deps.friends) return view(user.userId, user.login, owner);
-      const [profile, edges] = await Promise.all([
-        view(user.userId, user.login, false),
-        deps.friends.edgesOf(who.accountId).catch(() => null),
+      const [profile, relation] = await Promise.all([
+        view(user.userId, user.login, false), friendship(who.accountId, user.userId),
       ]);
-      if (edges) {
-        const edge = edges.find(e => e.accountId === user.userId);
-        profile.friendship = edge?.kind === 'incoming'
-          ? { kind: 'incoming', accountId: edge.accountId }
-          : { kind: edge?.kind ?? 'none' };
-      }
+      if (relation) profile.friendship = relation;
       return profile;
     }
     if (!login || !deps.bots) return reply.code(404).send({ error: 'E_NO_PROFILE' });
     const bot = await deps.bots.findByLogin(login);
     if (!bot) return reply.code(404).send({ error: 'E_NO_PROFILE' });
-    const [earnedProgress, history] = await Promise.all([
+    const [earnedProgress, history, relation] = await Promise.all([
       deps.profiles.progress(bot.id),
       deps.bots.recentMatches(bot.id, BOT_PROFILE_HISTORY_LIMIT),
+      friendship(who.accountId, botFriendParty(bot).accountId),
     ]);
     const totals = botProfileTotals(bot.seed, bot.xp, earnedProgress);
     const earned = PROFILE_MEDALS.filter((medal) => medalGrade(medal.id, totals.progress) !== null);
     const profile: PlayerProfile = {
-      kind: 'bot',
+      corporation: null,
+      ...(relation ? { friendship: relation } : {}),
       login: bot.login,
       portrait: bot.portrait,
-      ...totals,
+      xp: totals.xp, progress: totals.progress, statistics: totals.statistics,
+      economyTotals: { explored: totals.progress.explored ?? 0, worlds: totals.progress.worlds ?? 0, buildings: totals.progress.buildings ?? 0 },
       slots: defaultAppearance().slots.map((_, i) => earned[i]?.id ?? null),
       // Project explicitly: server-only bot/seat identifiers never cross the public API.
-      recentMatches: history.slice(0, BOT_PROFILE_HISTORY_LIMIT).map((match) => ({
+      ...(history.length ? { matchHistory: history.slice(0, BOT_PROFILE_HISTORY_LIMIT).map((match) => ({
         matchId: match.matchId,
         mapId: match.mapId,
         endedAt: match.endedAt,
         outcome: match.outcome,
         xp: match.xp,
         place: match.place,
-      })),
+      })) } : {}),
     };
     return profile;
   });

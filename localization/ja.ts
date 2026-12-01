@@ -3153,8 +3153,6 @@ export const ja: Record<string, string> = {
 
   // --- queue — Очередь стройки: постановка, улучшение, отказы.
   'profile.history.draw': '引き分け',
-  'profile.history.starting': '統計にはボットとの訓練マッチ({n}件)が含まれます。履歴にはサーバーで完了したマッチが表示されます。',
-  'profile.history.empty': 'マッチの履歴はまだありません。',
   'profile.history.loss': '敗北',
   'profile.history.map': 'マップ:{map}',
   'profile.history.place': '順位:{n}',

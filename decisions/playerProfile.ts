@@ -120,22 +120,26 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
       return null;
     corporation = { id: c.id, name: c.name };
   }
+  const history = v.matchHistory === undefined ? v.recentMatches : v.matchHistory;
   let recentMatches: BotProfileMatch[] | undefined;
-  if (v.recentMatches !== undefined) {
+  if (history !== undefined) {
     if (
-      v.kind !== 'bot' ||
-      !Array.isArray(v.recentMatches) ||
-      v.recentMatches.length > BOT_PROFILE_HISTORY_LIMIT
+      (v.matchHistory === undefined && v.kind !== 'bot') ||
+      !Array.isArray(history) ||
+      history.length > BOT_PROFILE_HISTORY_LIMIT
     )
       return null;
     recentMatches = [];
-    for (const raw of v.recentMatches) {
+    for (const raw of history) {
       const match = parseBotMatch(raw);
       if (!match) return null;
       recentMatches.push(match);
     }
   }
-  const friendship = v.kind === 'bot' ? undefined : parseFriendship(v.friendship);
+  const totals = v.economyTotals as PlayerProfile['economyTotals'];
+  if (totals !== undefined && (!totals ||
+    ![totals.explored, totals.worlds, totals.buildings].every(n => Number.isSafeInteger(n) && n >= 0))) return null;
+  const friendship = parseFriendship(v.friendship);
   // Season cosmetics are decoration: a malformed field drops itself, never the card.
   const look = parseAppearance({ portrait: v.portrait, slots: v.slots, look: v.look })?.look;
   const seasonMedals = Array.isArray(v.seasonMedals)
@@ -157,6 +161,7 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
     ...(seasonMedals.length ? { seasonMedals } : {}),
     ...(looks ? { ownedLooks: looks } : {}),
     ...(friendship ? { friendship } : {}),
+    ...(totals ? { economyTotals: { explored: totals.explored, worlds: totals.worlds, buildings: totals.buildings } } : {}),
     ...(career !== undefined ? { career } : {}),
     ...(statistics !== undefined ? { statistics } : {}),
     ...(corporation !== undefined ? { corporation } : {}),
@@ -167,7 +172,7 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
     ...(v.premium === true ? { premium: true } : {}),
     ...(v.kind === 'bot' ? { kind: 'bot' as const } : {}),
     ...(startingMatches !== undefined ? { startingMatches } : {}),
-    ...(recentMatches !== undefined ? { recentMatches } : {}),
+    ...(v.matchHistory !== undefined ? { matchHistory: recentMatches } : recentMatches !== undefined ? { recentMatches } : {}),
   };
 }
 

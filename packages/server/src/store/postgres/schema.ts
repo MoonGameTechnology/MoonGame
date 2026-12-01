@@ -622,6 +622,8 @@ const SCHEMA_SQL = `
       changed_at   bigint NOT NULL,
       PRIMARY KEY (lo_id, hi_id)
     );
+    ALTER TABLE friend_edges ADD COLUMN IF NOT EXISTS decline_at bigint;
+    CREATE INDEX IF NOT EXISTS friend_edges_due ON friend_edges(decline_at) WHERE decline_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS friend_edges_hi ON friend_edges (hi_id);
     -- FRIENDS-2: «скрывать мои партии от друзей». A row exists only for an account
     -- that changed the switch; no row reads as «не скрывать».
