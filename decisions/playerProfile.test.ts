@@ -13,6 +13,22 @@ describe('profile customization decisions', () => {
     for (const premium of [false, 'true', 1, undefined])
       expect(parsePlayerProfile({ ...base, premium })).not.toHaveProperty('premium');
   });
+  it('reads season looks and medals; a malformed season field drops itself, not the card', () => {
+    const base = { ...defaultAppearance(), login: 'Alice', xp: 0, progress: {} };
+    const read = parsePlayerProfile({
+      ...base,
+      look: { frame: 'frontier_portrait_frame' },
+      ownedLooks: ['frontier_portrait_frame', 'livery', 7],
+      seasonMedals: [{ seasonId: 'frontier_fleet_2026', grade: 1 }, { seasonId: 'X!', grade: 1 }, { grade: 4 }],
+    });
+    expect(read?.look).toEqual({ frame: 'frontier_portrait_frame' });
+    expect(read?.ownedLooks).toEqual(['frontier_portrait_frame']);
+    expect(read?.seasonMedals).toEqual([{ seasonId: 'frontier_fleet_2026', grade: 1 }]);
+    const broken = parsePlayerProfile({ ...base, look: { frame: 'nope' }, seasonMedals: 'x' });
+    expect(broken?.login).toBe('Alice');
+    expect(broken).not.toHaveProperty('look');
+    expect(broken).not.toHaveProperty('seasonMedals');
+  });
   it('moves one medal instead of duplicating it; removing preserves other slots', () => {
     const original = defaultAppearance();
     original.slots[1] = 'first';

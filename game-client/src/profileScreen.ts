@@ -33,6 +33,7 @@ import { friendApi, friendErrorText } from './friendApi';
 import {
   defaultAppearance,
   parseAppearance,
+  PROFILE_LOOKS,
   PROFILE_MEDALS,
   medalGrade,
   type PlayerProfile,
@@ -40,7 +41,9 @@ import {
 } from '../../packages/protocol/src/playerProfile';
 import { parsePlayerProfile, placeProfileMedal } from '../../decisions/playerProfile';
 import {
+  lookBannerClass,
   parseProfileTab,
+  portraitSrc,
   profileSaveBarHtml,
   profileStudioHtml,
   PROFILE_TABS,
@@ -48,7 +51,6 @@ import {
   type StudioState,
 } from './profileStudio';
 import { lessonBadgesHtml } from './lessonQualifications';
-import { PORTRAITS } from './profileArt';
 
 /** One medal as the server reports it: an id plus display text. */
 export interface MedalEntry {
@@ -78,6 +80,8 @@ export interface ProfileView {
   studio?: string;
   /** A running premium account: the header wears its frame. */
   premium?: boolean;
+  /** The season banner is worn: the header carries it. */
+  banner?: boolean;
 }
 
 /** The premium frame's mark under the callsign (the frame itself is `.pf-top.premium`). */
@@ -188,7 +192,7 @@ export function profileHtml(v: ProfileView): string {
     (v.corp ? `${esc(v.corp.name)} · ` : '') + `${esc(t('profile.league'))}: ${esc(league)}`;
   return (
     `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button>` +
-    `<div class="pf-top${v.premium ? ' premium' : ''}">` +
+    `<div class="pf-top${v.premium ? ' premium' : ''}${v.banner ? ' look-banner' : ''}">` +
     (v.face
       ? `<div class="pf-av face"><img src="${esc(v.face)}" alt=""></div>`
       : `<div class="pf-av">${esc(nick.slice(0, 1).toUpperCase())}</div>`) +
@@ -331,7 +335,7 @@ export interface ProfileHost {
   identity?(): string;
   readAppearance?(): unknown;
   writeAppearance?(value: ProfileAppearance): void;
-  appearanceChanged?(portrait: number): void;
+  appearanceChanged?(appearance: ProfileAppearance): void;
   /** The overlay element (`#profile`) — painted and click-delegated here. */
   root(): HTMLElement;
   /** Everything the card prints EXCEPT the medals (those are this module's cache). */
@@ -412,6 +416,7 @@ export function initProfile(host: ProfileHost): {
   const appearance = (): ProfileAppearance => ({
     portrait: custom.portrait,
     slots: [...custom.slots],
+    ...(custom.look && Object.keys(custom.look).length ? { look: { ...custom.look } } : {}),
   });
   const dirty = (): boolean => JSON.stringify(appearance()) !== JSON.stringify(saved);
 
@@ -451,13 +456,14 @@ export function initProfile(host: ProfileHost): {
         ...(auth ? { account: custom, accountReady: ready, xp: custom.xp, corp: null } : {}),
         owned,
         catalog,
-        face: PORTRAITS[custom.portrait - 1],
+        face: portraitSrc(custom),
         ...(custom.premium ? { premium: true } : {}),
+        ...(custom.look?.banner ? { banner: true } : {}),
       };
       const studio = profileStudioHtml(custom, state, profileCareerHtml(view, preview) + lessonBadgesHtml(view.nick));
       root.innerHTML = profileHtml({ ...view, studio }) + profileSaveBarHtml(state);
     } else {
-      root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div>${profileFriendHtml(ready ? custom.friendship : undefined, saving)}</div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;
+      root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}${lookBannerClass(custom)}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div>${profileFriendHtml(ready ? custom.friendship : undefined, saving)}</div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;
     }
     const body = root.querySelector?.('.pf-body');
     if (body) {
@@ -538,7 +544,7 @@ export function initProfile(host: ProfileHost): {
       notice = '';
       if (target === undefined) {
         host.writeAppearance?.(saved);
-        host.appearanceChanged?.(custom.portrait);
+        host.appearanceChanged?.(saved);
       }
     } catch {
       if (!current(n)) return;
@@ -597,7 +603,7 @@ export function initProfile(host: ProfileHost): {
       if (!current(n)) return;
       saved = appearance();
       host.writeAppearance?.(saved);
-      host.appearanceChanged?.(saved.portrait);
+      host.appearanceChanged?.(saved);
       notice = t(auth ? 'profile.saved' : 'profile.saved-local');
     } catch {
       if (!current(n)) return;
@@ -711,6 +717,15 @@ export function initProfile(host: ProfileHost): {
       const next = parseAppearance({ ...appearance(), portrait: Number(button.dataset.portrait) });
       if (next && next.portrait !== custom.portrait) flash.stage = true;
       if (next) custom = { ...custom, ...next };
+    }
+    const look = PROFILE_LOOKS.find((l) => l.id === button.dataset.look);
+    if (look && custom.ownedLooks?.includes(look.id)) {
+      // A toggle: wearing a look of this kind replaces any other; pressing it again takes it off.
+      const next = { ...custom.look };
+      if (next[look.kind] === look.id) delete next[look.kind];
+      else next[look.kind] = look.id;
+      if (look.kind === 'portrait') flash.stage = true;
+      custom = { ...custom, look: next };
     }
     if (button.dataset.slot !== undefined) {
       const index = Number(button.dataset.slot);

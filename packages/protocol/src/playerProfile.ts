@@ -39,6 +39,37 @@ export interface ProfileAppearance {
   portrait: number;
   /** Stable medal IDs only: a new degree replaces the previous one in this same slot. */
   slots: Array<ProfileMedalId | null>;
+  /** Season cosmetics worn (owner 2026-11-26); absent when none. A worn portrait replaces
+   *  `portrait` on the card. Ownership is the meta-economy's cosmetics list. */
+  look?: ProfileLook;
+}
+/** Profile cosmetics of the season track, by what they dress. Ids match `data/metaEconomy.json`. */
+export const PROFILE_LOOKS = [
+  { id: 'frontier_officer_portrait', kind: 'portrait' },
+  { id: 'frontier_portrait_frame', kind: 'frame' },
+  { id: 'frontier_profile_banner', kind: 'banner' },
+] as const;
+export type ProfileLookKind = (typeof PROFILE_LOOKS)[number]['kind'];
+export type ProfileLookId = (typeof PROFILE_LOOKS)[number]['id'];
+export type ProfileLook = Partial<Record<ProfileLookKind, ProfileLookId>>;
+/** The profile cosmetics among an account's cosmetics, catalog order. */
+export const ownedLooks = (cosmetics: readonly string[]): ProfileLookId[] =>
+  PROFILE_LOOKS.filter((l) => cosmetics.includes(l.id)).map((l) => l.id);
+/** A season medal degree, from the cosmetic `medal:<seasonId>:<grade>` the season track grants. */
+export interface SeasonMedal {
+  seasonId: string;
+  grade: MedalGrade;
+}
+/** The highest degree per season, in the order the cosmetics list them. */
+export function seasonMedalsOf(cosmetics: readonly string[]): SeasonMedal[] {
+  const best = new Map<string, MedalGrade>();
+  for (const id of cosmetics) {
+    const m = /^medal:([a-z0-9_]{1,64}):([123])$/.exec(id);
+    if (!m) continue;
+    const grade = Number(m[2]) as MedalGrade;
+    best.set(m[1]!, Math.min(best.get(m[1]!) ?? 3, grade) as MedalGrade);
+  }
+  return [...best].map(([seasonId, grade]) => ({ seasonId, grade }));
 }
 /** Completed public results only; bot identity and match-seat ownership stay on the server. */
 export interface BotProfileMatch {
@@ -79,6 +110,10 @@ export interface PlayerProfile extends ProfileAppearance {
   progress: ProfileProgress;
   /** A running premium account: the profile wears its frame. */
   premium?: boolean;
+  /** Season medals the account holds, highest degree per season; absent when none. */
+  seasonMedals?: SeasonMedal[];
+  /** Owner's card only: the profile cosmetics the account may wear. */
+  ownedLooks?: ProfileLookId[];
   /** Absent on human profiles, including a human's temporary AI substitute. */
   kind?: 'bot';
   /** Simulated matches included in a roster bot’s opening record. */
@@ -125,7 +160,7 @@ export function earnedMedalGrades(progress: ProfileProgress): MedalGradeRef[] {
 export function parseAppearance(raw: unknown): ProfileAppearance | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
-  if (Object.keys(v).some((k) => k !== 'portrait' && k !== 'slots')) return null;
+  if (Object.keys(v).some((k) => k !== 'portrait' && k !== 'slots' && k !== 'look')) return null;
   if (
     !Number.isInteger(v.portrait) ||
     Number(v.portrait) < 1 ||
@@ -137,5 +172,23 @@ export function parseAppearance(raw: unknown): ProfileAppearance | null {
   if (v.slots.some((id) => id !== null && (typeof id !== 'string' || !ids.has(id)))) return null;
   const worn = v.slots.filter((id) => id !== null);
   if (new Set(worn).size !== worn.length) return null;
-  return { portrait: Number(v.portrait), slots: [...v.slots] as ProfileAppearance['slots'] };
+  const look = parseLook(v.look);
+  if (look === null) return null;
+  return {
+    portrait: Number(v.portrait),
+    slots: [...v.slots] as ProfileAppearance['slots'],
+    ...(Object.keys(look).length ? { look } : {}),
+  };
+}
+/** `look`: absent, or an object whose every key is a kind wearing a cosmetic of that kind. */
+function parseLook(raw: unknown): ProfileLook | null {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const look: ProfileLook = {};
+  for (const [kind, id] of Object.entries(raw)) {
+    const entry = PROFILE_LOOKS.find((l) => l.kind === kind && l.id === id);
+    if (!entry) return null;
+    look[entry.kind] = entry.id;
+  }
+  return look;
 }

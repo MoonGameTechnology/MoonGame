@@ -3228,6 +3228,7 @@ export const en: Record<string, string> = {
   'profile.tab.medals': 'Medals',
   'profile.tab.career': 'Career',
   "profile.portraits": "40 portraits",
+  "profile.looks": "Season",
   "profile.slots": "Uniform medals · 5 × 3",
   "profile.slot": "Slot {n}",
   "profile.worn": "Medals: {n} / 15",

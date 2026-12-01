@@ -3168,6 +3168,7 @@ export const ja: Record<string, string> = {
   'profile.tab.medals': 'メダル',
   'profile.tab.career': 'キャリア',
   'profile.portraits': '40種のポートレート',
+  'profile.looks': 'シーズン',
   'profile.slots': '制服のメダル · 5 × 3',
   'profile.slot': 'スロット{n}',
   'profile.worn': 'メダル:{n} / 15',

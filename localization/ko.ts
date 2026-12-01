@@ -3168,6 +3168,7 @@ export const ko: Record<string, string> = {
   'profile.tab.medals': '훈장',
   'profile.tab.career': '경력',
   'profile.portraits': '초상화 40종',
+  'profile.looks': '시즌',
   'profile.slots': '군복 훈장 · 5 × 3',
   'profile.slot': '{n}번 슬롯',
   'profile.worn': '훈장: {n} / 15',

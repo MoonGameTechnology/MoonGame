@@ -3168,6 +3168,7 @@ export const zh: Record<string, string> = {
   'profile.tab.medals': '勋章',
   'profile.tab.career': '生涯',
   'profile.portraits': '40 款头像',
+  'profile.looks': '赛季',
   'profile.slots': '战服勋章 · 5 × 3',
   'profile.slot': '槽位 {n}',
   'profile.worn': '勋章：{n} / 15',

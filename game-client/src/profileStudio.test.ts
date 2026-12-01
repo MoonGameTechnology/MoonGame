@@ -5,13 +5,15 @@ import {
   type PlayerProfile,
 } from '../../packages/protocol/src/playerProfile';
 import {
+  lookBannerClass,
   medalEmblem,
+  portraitSrc,
   profileSaveBarHtml,
   profileStudioHtml,
   type StudioState,
 } from './profileStudio';
 import { setLocale } from '../../localization/runtime';
-import { TUTORIAL_MEDAL } from './profileArt';
+import { LOOK_PORTRAITS, PORTRAITS, TUTORIAL_MEDAL } from './profileArt';
 import { tutorialMedalHtml } from './tutorialMedal';
 
 const state: StudioState = {
@@ -165,5 +167,39 @@ describe('profile tabs, collection order and save bar (UIX-15.3)', () => {
     expect(profileStudioHtml(profile, { ...state, dirty: true })).not.toMatch(
       /data-ps="(save|cancel)"/,
     );
+  });
+});
+
+describe('season looks on the card (owner 2026-11-26)', () => {
+  const dressed: PlayerProfile = {
+    ...profile,
+    portrait: 7,
+    look: { portrait: 'frontier_officer_portrait', frame: 'frontier_portrait_frame' },
+    ownedLooks: ['frontier_officer_portrait', 'frontier_portrait_frame', 'frontier_profile_banner'],
+    seasonMedals: [{ seasonId: 'frontier_fleet_2026', grade: 1 }],
+  };
+  it('a worn season portrait replaces the numbered one, and the frame dresses the stage', () => {
+    expect(portraitSrc(dressed)).toBe(LOOK_PORTRAITS.frontier_officer_portrait);
+    expect(portraitSrc({ portrait: 7 })).toBe(PORTRAITS[6]);
+    const html = profileStudioHtml(dressed, { ...state, preview: true });
+    expect(html).toContain('ps-stage look-frame');
+    expect(html).toContain(`src="${LOOK_PORTRAITS.frontier_officer_portrait}"`);
+    expect(lookBannerClass(dressed)).toBe('');
+    expect(lookBannerClass({ look: { banner: 'frontier_profile_banner' } })).toBe(' look-banner');
+  });
+  it('the owner toggles only owned looks; nothing to wear means no season block', () => {
+    setLocale('ru');
+    const html = profileStudioHtml(dressed, state);
+    expect(html).toContain('<h3>Сезон</h3>');
+    expect(html).toMatch(/data-look="frontier_officer_portrait"\s+aria-pressed="true"/);
+    expect(html).toMatch(/data-look="frontier_profile_banner"\s+aria-pressed="false"/);
+    expect(profileStudioHtml(profile, state)).not.toContain('data-look=');
+  });
+  it('season medals show on the public card, highest degree', () => {
+    setLocale('ru');
+    const html = profileStudioHtml(dressed, { ...state, owner: false });
+    expect(html).toContain('ps-season-medal');
+    expect(html).toContain('Медаль сезона · I степень');
+    expect(html).not.toContain('data-look=');
   });
 });

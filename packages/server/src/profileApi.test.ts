@@ -59,6 +59,7 @@ async function fixture(
   option?: ProfileApiDeps['bots'] | ProfileApiDeps['premium'],
   corporations?: ProfileApiDeps['corporations'],
   friends?: ProfileApiDeps['friends'],
+  cosmetics?: ProfileApiDeps['cosmetics'],
 ) {
   const premium = typeof option === 'function' ? option : undefined;
   const bots = typeof option === 'object' ? option : undefined;
@@ -76,6 +77,7 @@ async function fixture(
     users,
     commanders,
     ...(premium ? { premium } : {}),
+    ...(cosmetics ? { cosmetics } : {}),
     ...(bots ? { bots } : {}),
     identify: async (request) => {
       const id =
@@ -268,6 +270,61 @@ describe('persistent bot public profiles', () => {
   });
 });
 
+describe('season looks and medals on the profile (owner 2026-11-26)', () => {
+  const owned = new Map<string, string[]>();
+  const save = (app: Awaited<ReturnType<typeof fixture>>['app'], who: string, look: unknown) =>
+    app.inject({
+      method: 'POST',
+      url: '/profiles/me',
+      headers: { authorization: who },
+      payload: { portrait: 3, slots: Array(15).fill(null), look },
+    });
+  const read = async (app: Awaited<ReturnType<typeof fixture>>['app'], who: string, login: string) =>
+    (await app.inject({ url: `/profiles?login=${login}`, headers: { authorization: who } })).json();
+
+  it('wears only owned looks, shows them to everyone and lists season medals', async () => {
+    const { app, alice } = await fixture(undefined, undefined, undefined, async (id) => owned.get(id) ?? []);
+    owned.set(alice, [
+      'frontier_officer_portrait',
+      'frontier_portrait_frame',
+      'medal:frontier_fleet_2026:3',
+      'medal:frontier_fleet_2026:1',
+      'frontier_guardian_report',
+    ]);
+    try {
+      expect((await save(app, 'Alice', { banner: 'frontier_profile_banner' })).json()).toEqual({ error: 'E_LOOK_LOCKED' });
+      expect((await save(app, 'Bob', { frame: 'frontier_portrait_frame' })).statusCode).toBe(403);
+      expect((await save(app, 'Alice', { frame: 'frontier_profile_banner' })).statusCode).toBe(400);
+      const look = { portrait: 'frontier_officer_portrait', frame: 'frontier_portrait_frame' };
+      expect((await save(app, 'Alice', look)).statusCode).toBe(200);
+      const mine = await read(app, 'Alice', 'Alice');
+      expect(mine.look).toEqual(look);
+      expect(mine.ownedLooks).toEqual(['frontier_officer_portrait', 'frontier_portrait_frame']);
+      const theirs = await read(app, 'Bob', 'Alice');
+      expect(theirs.look).toEqual(look);
+      expect(theirs.seasonMedals).toEqual([{ seasonId: 'frontier_fleet_2026', grade: 1 }]);
+      expect(theirs).not.toHaveProperty('ownedLooks');
+      // A look the account no longer holds is not worn, even if it stays stored.
+      owned.set(alice, ['frontier_portrait_frame']);
+      expect((await read(app, 'Bob', 'Alice')).look).toEqual({ frame: 'frontier_portrait_frame' });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('without the cosmetics source nothing is owned: a look is refused, the card has none', async () => {
+    const { app } = await fixture();
+    try {
+      expect((await save(app, 'Alice', { frame: 'frontier_portrait_frame' })).statusCode).toBe(403);
+      const card = await read(app, 'Bob', 'Alice');
+      expect(card).not.toHaveProperty('look');
+      expect(card).not.toHaveProperty('seasonMedals');
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('profile API authority and public projection', () => {
   it('rejects a NUL in a lookup before reaching storage', async () => {
     const { app } = await fixture();
@@ -343,7 +400,8 @@ describe('profile API authority and public projection', () => {
         url: '/profiles?login=alice',
         headers: { authorization: 'Bob' },
       });
-      expect(seen.json()).toEqual({ ...saved.json(), progress: { wins: 1 } });
+      // `ownedLooks` is the owner's wardrobe, never on someone else's card.
+      expect(seen.json()).toEqual({ ...saved.json(), progress: { wins: 1 }, ownedLooks: undefined });
       expect(saved.json().progress).toEqual({ wins: 1, matches: 1 });
       expect(seen.body).not.toMatch(/private|email|passHash|accountId|sovereigns/);
       expect(await profiles.appearance(bob)).toEqual(defaultAppearance());

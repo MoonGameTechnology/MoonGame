@@ -712,6 +712,7 @@ const server = createMultiplayerServer({
               users: stores.userStore,
               commanders: stores.commanderStore,
               premium: (accountId) => metaEconomy.isPremium(accountId),
+              cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
               medalRewards: (accountId, lesson) =>
                 settleMedalRewards(
                   {
