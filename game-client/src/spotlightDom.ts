@@ -204,7 +204,10 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   // Свёрнутая подсказка: оверлея нет вовсе (экран свободен), остаётся кнопка
   // «Подсказка». Шаг при этом засчитывается по делу — движок продолжает опрос.
   o.chip.style.display = view.collapsed || compact ? 'block' : 'none';
-  o.chip.textContent = t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
+  o.chip.classList.toggle('sl-objective', !!view.step.objectiveLabel);
+  o.chip.textContent = view.step.objectiveLabel
+    ? t(view.step.objectiveLabel, view.step.vars?.())
+    : t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
   // For full-width controls switching sides still covers the button. Move the
   // hint above the target instead; keep the default position everywhere else.
   const defaultTop = innerHeight - 100 - o.chip.offsetHeight;
@@ -294,7 +297,7 @@ function paint(o: Overlay, view: SpotlightView | null): void {
   o.skipStage.style.display = view.stage ? 'inline-block' : 'none';
   o.skipStage.textContent = t('onb.tour.skip-stage');
   o.fold.style.display = view.stage || view.step.collapsible ? 'inline-block' : 'none';
-  o.fold.textContent = t('onb.tour.collapse');
+  o.fold.textContent = t(view.step.objectiveLabel ? 'onb.tour.got-it' : 'onb.tour.collapse');
   o.reveal.style.display = view.step.reveal ? 'inline-block' : 'none';
   o.reveal.textContent = t('onb.tour.reveal');
   o.reveal.onclick = view.step.reveal ?? null;

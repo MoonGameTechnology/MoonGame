@@ -41,6 +41,67 @@ async function inspectLandingWorld(page, point) {
   await waitForMark('#mobile-sheet [data-act="selfleet"]');
 }
 
+// Read the destination from the same canvas label the player sees. The playable
+// build exposes no test-only orders; every transfer, move and assault is a UI click.
+async function namedWorldPoint(page, name) {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve, reject) => {
+        const ctx = document.querySelector('#map').getContext('2d');
+        const draw = ctx.fillText;
+        const timeout = setTimeout(() => {
+          ctx.fillText = draw;
+          reject(new Error('World label is not on the map: ' + name));
+        }, 5000);
+        ctx.fillText = function (text, x, y, ...rest) {
+          draw.call(this, text, x, y, ...rest);
+          if (text !== name) return;
+          clearTimeout(timeout);
+          this.fillText = draw;
+          // The label starts just to the right of the planet marker.
+          resolve({ x: x - 22, y: y + 1 });
+        };
+      }),
+    name,
+  );
+}
+
+async function playIndependentLanding(page) {
+  const cmd = (name) => page.locator(`[data-cmd="${name}"]:visible:not(:disabled)`).first();
+  const target = (await page.locator('.sl-copy').innerText()).match(/[A-Z]+-\d+/)?.[0];
+  assert.ok(target, 'the objective names the second planet');
+  assert.equal(await page.locator('.sl-ring').isVisible(), false);
+  if (process.argv.includes('--fast')) await page.locator('.sl-hurry').click();
+  await page.locator('.sl-reveal').click();
+  await page.locator('.sl-fold').click();
+  assert.ok((await page.locator('#spotlight-chip').innerText()).includes(target));
+  if (!(await cmd('troops').isVisible())) await cmd('more').click();
+  await cmd('troops').click();
+  // Healthy and wounded survivors can appear in separate rows.
+  const groups = await page
+    .locator('[data-cmd="tmax"][data-dir="1"]:visible:not(:disabled)')
+    .evaluateAll((buttons) => buttons.map((button) => button.dataset.group));
+  for (const group of groups)
+    await page.locator(`[data-cmd="tmax"][data-group="${group}"][data-dir="1"]:visible`).click();
+  await cmd('tok').click();
+  if (await cmd('tfirst').isVisible()) await cmd('tfirst').click();
+  await cmd('troops').click();
+  await page
+    .locator('#troops-tab-unload span')
+    .filter({ hasText: /^[1-9]/ })
+    .waitFor({ timeout: 60000 });
+  await cmd('tcancel').click();
+  await cmd('move').click();
+  const point = await namedWorldPoint(page, target);
+  await page.mouse.click(point.x, point.y);
+  if (page.viewportSize().width < 500) await cmd('mobile-send').click();
+  // Away from the target the same button arms a map order. Wait for the local assault.
+  await page
+    .locator('[data-cmd="attack"].ctx:visible:not(:disabled)')
+    .first()
+    .click({ timeout: 60000 });
+}
+
 async function playAct(page, id) {
   const overlay = page.locator('#spotlight');
   const guide = page.locator('.sl-ring');
@@ -63,6 +124,19 @@ async function playAct(page, id) {
     if (Date.now() - lastProgress > 150000) {
       console.error(await page.locator('#mobile-sheet').innerText());
       throw new Error(`No progress at ${step}`);
+    }
+    if (step === 'first-landing.capture') {
+      if (process.argv.includes('--fast')) await overlay.locator('.sl-hurry').click();
+      await overlay.locator('.sl-fold').click();
+      await page
+        .locator('#spotlight[data-step="first-landing.second-landing"]')
+        .waitFor({ timeout: 150000 });
+      continue;
+    }
+    if (step === 'first-landing.second-landing') {
+      await playIndependentLanding(page);
+      await tile.waitFor({ timeout: 120000 });
+      break;
     }
     if (inspect && !inspected && step === 'first-landing.arrival') {
       const hurry = overlay.locator('.sl-hurry:visible');
@@ -91,8 +165,11 @@ async function playAct(page, id) {
           destination = point;
         await page.mouse.click(point.x, point.y);
       }
-    } else if (await page.locator('.sl-reveal').isVisible()) {
-      await page.locator('.sl-reveal').click();
+    } else {
+      // The guide can switch from a wait to the next control between frames.
+      await overlay.locator('.sl-reveal').evaluate((button) => {
+        if (button.checkVisibility()) button.click();
+      });
     }
     await page.waitForTimeout(600);
   }

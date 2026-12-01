@@ -1,4 +1,4 @@
-import { landingFrigate, yardDefended, squadronSupported } from './academyOperations';
+import { yardDefended, squadronSupported } from './academyOperations';
 import {
   GALACTIC_LESSONS,
   TRAINING_BLOCKS,
@@ -9,6 +9,7 @@ import { hullFraction, type GameState, type GameData } from '../packages/shared-
 export { GALACTIC_LESSONS, TRAINING_BLOCKS, type GalacticLesson };
 export const LESSON_HOME = 'home_1';
 export const LESSON_FLEET = 'lesson-fleet';
+export const LESSON_RELAY = 'relay';
 
 // Each of the old qualifications covered both lessons in one of the new blocks.
 const legacy = ['outpost', 'research', 'repair', 'air', 'landing'];
@@ -34,7 +35,7 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
     case 'first-landing':
       return (
         site?.owner === me &&
-        landingFrigate(s, me)?.location === GUIDE_ASSAULT &&
+        s.planets[LESSON_RELAY]?.owner === me &&
         s.players[me]?.technologies?.completed.includes('frigate_design') === true
       );
     case 'hold-yard':

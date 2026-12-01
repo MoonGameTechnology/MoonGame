@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GALACTIC_LESSONS,
   LESSON_FLEET,
+  LESSON_RELAY,
   lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
@@ -67,6 +68,18 @@ describe('Galactic War independent training maps', () => {
         until((s) => s.fleets[fleetId]?.landing?.[0]?.count === 4);
         act('fleet.move', { fleetId, to: GUIDE_ASSAULT });
         until((s) => s.fleets[fleetId]?.location === GUIDE_ASSAULT);
+        expect(won(state())).toBe(false);
+        act('fleet.assault', { fleetId });
+        until((s) => s.planets[GUIDE_ASSAULT]?.owner === 'p1');
+        expect(won(state())).toBe(false);
+        const survivors = state().planets[GUIDE_ASSAULT]!.garrison.find(
+          (u) => u.unit === 'militia',
+        )!.count;
+        act('army.load', { fleetId, unit: 'militia', count: survivors });
+        until((s) => s.fleets[fleetId]?.landing?.[0]?.count === survivors);
+        act('fleet.move', { fleetId, to: LESSON_RELAY });
+        until((s) => s.fleets[fleetId]?.location === LESSON_RELAY);
+        expect(state().planets[LESSON_RELAY]?.owner).toBe('patrol');
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId });
         break;

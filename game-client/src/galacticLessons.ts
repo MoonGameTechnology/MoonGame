@@ -2,6 +2,7 @@ import {
   GALACTIC_LESSONS,
   TRAINING_BLOCKS,
   LESSON_FLEET,
+  LESSON_RELAY,
   lessonWon,
   type GalacticLesson,
 } from '../../decisions/galacticLessons';
@@ -30,6 +31,7 @@ import {
 } from './interaction';
 import { hangarBadgeRect } from './mapHangars';
 import { esc } from './format';
+import { worldName } from './planetName';
 import { qualifications, lessonTitle } from './lessonQualifications';
 
 import outpostArt from '../art/ships/station.webp';
@@ -300,6 +302,7 @@ export function lessonSteps(
   };
   if (id === 'first-landing') {
     const fitting = '#constructor.show.pw-fitting-open';
+    const firstCaptured = () => h.world().planets[target]?.owner === h.me;
     const ordered = () =>
       !!ship() || guideUnitsOrdered(h.world(), h.home, h.me, 'frigate', 'cargo_bay') > 0;
     return [
@@ -339,10 +342,18 @@ export function lessonSteps(
       ...flyTo('gw.fly', target),
       fleetStep(
         'gw.land',
-        () => !!ship()?.assaultLanding || !!ship()?.battleId || won(),
+        () => !!ship()?.assaultLanding || !!ship()?.battleId || firstCaptured(),
         () => command('attack'),
       ),
-      { ...step('gw.land', won), id: id + '.capture', watch: true },
+      { ...step('gw.land', firstCaptured), id: id + '.capture', watch: true },
+      {
+        ...step('gw.second-landing', won),
+        objectiveLabel: 'gw.objective-target',
+        subtle: false,
+        watch: true,
+        vars: () => ({ world: worldName(h.world(), LESSON_RELAY) }),
+        reveal: () => h.show(LESSON_RELAY),
+      },
     ];
   }
   if (id === 'hold-yard')
