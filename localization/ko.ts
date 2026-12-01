@@ -6,6 +6,8 @@ export const ko: Record<string, string> = {
   "account.password.hint": "현재 비밀번호를 입력하세요. 변경하면 다른 기기에서 로그아웃됩니다.",
   "account.password.unchanged": "현재 비밀번호와 다른 비밀번호를 선택하세요.",
   "account.password.failed": "비밀번호 변경을 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+  'rescard.cards.empty': '현재 이 자원에 사용할 수 있는 카드가 없습니다.',
+  'rescard.cards.failed': '자원 카드를 불러오지 못했습니다.',
   'production.accelerate': '주문 가속',
   'production.accelerate-empty': '현재 이 주문에 사용할 수 있는 가속이 없습니다.',
   'diplo.menu.consent': "{who}의 동의 필요",

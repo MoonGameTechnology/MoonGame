@@ -6,6 +6,8 @@ export const ja: Record<string, string> = {
   "account.password.hint": "現在のパスワードを入力してください。変更すると他の端末からログアウトします。",
   "account.password.unchanged": "現在とは異なるパスワードを選んでください。",
   "account.password.failed": "パスワードの変更を確認できませんでした。接続を確認してもう一度お試しください。",
+  'rescard.cards.empty': 'この資源に使えるカードは現在ありません。',
+  'rescard.cards.failed': '資源カードを読み込めませんでした。',
   'production.accelerate': '注文を加速',
   'production.accelerate-empty': '現在、この注文に使える加速はありません。',
   'diplo.menu.consent': "{who}の同意が必要",

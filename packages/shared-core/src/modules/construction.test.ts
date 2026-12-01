@@ -294,21 +294,24 @@ describe('construction module — buildings paid from the treasury', () => {
 });
 
 describe('construction module — units paid from the treasury', () => {
-  it('charges cost × count and reinforces the garrison on completion', () => {
+  it('delivers and charges each of five hulls in its own production slot', () => {
     const kernel = createKernel([constructionModule]);
     const st = stateWith({
       players: [player('p1', { metal: 100 })],
       planets: [planet('A', 'p1', ['shipyard'])],
     });
-
-    const ordered = okApply(kernel.applyAction(st, build('cruiser', 3), ctx(0)));
-    expect(ordered.state.players.p1?.resources.metal).toBe(70); // 100 − 3 × 10
-    expect(ordered.state.planets.A?.garrison).toEqual([]); // not delivered yet
-
-    const done = okAdvance(kernel.advanceTo(ordered.state, ctx(2 * HOUR)));
-    expect(done.state.planets.A?.garrison).toEqual([{ unit: 'cruiser', count: 3 }]);
-    const built = done.events.find((e) => e.type === 'unit.built');
-    expect(built?.payload).toMatchObject({ unit: 'cruiser', count: 3, owner: 'p1' });
+    let s = okApply(kernel.applyAction(st, build('cruiser', 5), ctx(0))).state;
+    expect(s.players.p1?.resources.metal).toBe(90);
+    expect(s.planets.A?.buildQueue?.map(q => q.count)).toEqual([1, 1, 1, 1]);
+    expect(new Set(s.planets.A?.buildQueue?.map(q => q.id)).size).toBe(4);
+    for (let n = 1; n <= 5; n++) {
+      const done = okAdvance(kernel.advanceTo(s, ctx(n * 2 * HOUR)));
+      expect(done.events.filter(e => e.type === 'unit.built').map(e => e.payload))
+        .toEqual([expect.objectContaining({ unit: 'cruiser', count: 1, owner: 'p1' })]);
+      s = done.state;
+      expect(s.planets.A?.garrison).toEqual([{ unit: 'cruiser', count: n }]);
+      expect(s.players.p1?.resources.metal).toBe(100 - 10 * Math.min(n + 1, 5));
+    }
   });
 
   it('defaults count to 1 and merges into an existing garrison stack', () => {
@@ -555,7 +558,7 @@ describe('construction module — real-time integrity', () => {
       planets: [planet('A', 'p1', ['shipyard'])],
     });
     const ordered = okApply(kernel.applyAction(st, build('cruiser', 2), ctx(0)));
-    expect(ordered.state.players.p1?.resources.metal).toBe(80); // charged
+    expect(ordered.state.players.p1?.resources.metal).toBe(90); // only the active hull was charged
 
     // Enemy captures planet A before the build finishes.
     const captured: GameState = {

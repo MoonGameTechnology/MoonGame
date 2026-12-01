@@ -6,6 +6,8 @@ export const de: Record<string, string> = {
   "account.password.hint": "Gib dein aktuelles Passwort ein. Nach der Änderung wirst du auf anderen Geräten abgemeldet.",
   "account.password.unchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
   "account.password.failed": "Die Passwortänderung konnte nicht bestätigt werden. Prüfe deine Verbindung und versuche es erneut.",
+  'rescard.cards.empty': 'Für diese Ressource sind derzeit keine Karten verfügbar.',
+  'rescard.cards.failed': 'Ressourcenkarten konnten nicht geladen werden.',
   'production.accelerate': 'Auftrag beschleunigen',
   'production.accelerate-empty': 'Für diesen Auftrag ist derzeit keine Beschleunigung verfügbar.',
   'diplo.menu.consent': "Zustimmung von {who} nötig",

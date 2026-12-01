@@ -11,7 +11,7 @@ import { bundleNetserver } from './bundle-netserver.mjs';
 
 // Медаль «Вклад» III за регистрацию платит и сама (с 2026-10-30 `medals.sovereignsOnly` пуст,
 // `docs/meta-economy.md`): в профиле — опыт квитанции плюс опыт третьей степени медали.
-const MEDAL_XP = JSON.parse(readFileSync('data/metaEconomy.json', 'utf8')).medals.grades['3'].xp;
+const MEDAL_XP = JSON.parse(readFileSync('data/metaEconomy.json', 'utf8')).medals.contributionIII.xp;
 
 async function closeDocument(page, touch) {
   const dialog = page.locator('dialog:modal');
@@ -218,12 +218,12 @@ try {
         const medals = page.locator('#medal-rewards');
         await medals.waitFor({ state: 'visible' });
         const paid = await medals.innerText();
-        assert.match(paid, /\+10 ◆/);
+        assert.match(paid, /\+5000 ◆/);
         assert.match(paid, /\+20 ⌖/);
         assert.match(paid, new RegExp(`\\+${MEDAL_XP} `));
         assert.equal(
           (await (await fetch(base + '/meta-economy/me', { headers })).json()).sovereigns,
-          10,
+          5000,
         );
         await page.screenshot({ path: `.playwright-mcp/medal-rewards-${locale}-${action}.png` });
         await medals.locator('[data-mreward="ok"]').click();

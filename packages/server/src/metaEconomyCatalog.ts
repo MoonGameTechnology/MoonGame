@@ -130,6 +130,7 @@ const schema = z
     /** Profile medal rewards by degree (3 = class III, the first goal). */
     medals: z
       .object({
+        contributionIII: medalPay.optional(),
         academyAct: medalPay.optional(), // Archived catalogs predate the separate act reward.
         grades: z.object({ '1': medalPay, '2': medalPay, '3': medalPay }).strict(),
         /** Medals earned without playing a match (registration, the on-device tutorial):

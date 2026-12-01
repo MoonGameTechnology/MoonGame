@@ -14,6 +14,9 @@ export function networkProbe(action: Action): string | null | undefined {
   if (!actions) return undefined;
   return actions.has(action.type) ? null : 'E_UNKNOWN_ACTION';
 }
+export function sequentialUnitOrders(): boolean {
+  return !selected || selected.view?.sequentialUnitOrders === true;
+}
 export function fortressDeployPrice(): ResourceBag {
   return selected?.view?.fortressDeployCost ?? FORTRESS_DEPLOY_COST;
 }

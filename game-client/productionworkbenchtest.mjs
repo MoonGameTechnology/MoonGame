@@ -305,7 +305,7 @@ try {
     assert.equal(await page.locator('#constructor .cn-sv').innerText(), '4');
     await page.locator('#constructor [data-cnbuild]').click();
     assert.equal(await page.locator('#constructor.pw-fitting-open').count(), 0);
-    assert.match(await page.locator('#constructor .pw-lane-strip').innerText(), /×4/);
+    assert.equal(await page.locator('#constructor .pw-lane-strip .pw-job').count(), 4);
     const overflow = await page
       .locator('#constructorbody')
       .evaluate((el) => el.scrollWidth - el.clientWidth);

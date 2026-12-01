@@ -390,12 +390,12 @@ describe('верфь — панель конструктора', () => {
     expect(orderBarHtml(s, 'p1', d, YARD_HULLS, view)).toContain(priceHtml(total, res));
   });
 
-  it('срок постройки виден до заказа и не зависит от числа машин', () => {
+  it('срок постройки виден до заказа и учитывает число машин', () => {
     const one = orderBarHtml(s, 'p1', normalizeDraft(s, 'p1', draftOf(), YARD_HULLS), YARD_HULLS, view);
     const five = orderBarHtml(s, 'p1', normalizeDraft(s, 'p1', draftOf({ count: 5 }), YARD_HULLS), YARD_HULLS, view);
     const hours = fmtDur(data.units.cruiser!.buildTimeHours);
     expect(one).toContain(`class="cn-otime">${hours}`);
-    expect(five).toContain(`class="cn-otime">${hours}`);
+    expect(five).toContain(`class="cn-otime">${fmtDur(5 * data.units.cruiser!.buildTimeHours)}`);
   });
 
   it('шаг количества упирается в границы — «−» на единице выключен', () => {
@@ -528,7 +528,7 @@ describe('верфь — окно', () => {
     win.fire(click('[data-cncount]', { cncount: '-' }));
     expect(win.html()).toContain('<span class="cn-sv">1</span>');
     for (let i = 0; i < 25; i++) win.fire(click('[data-cncount]', { cncount: '+' }));
-    expect(win.html()).toContain('<span class="cn-sv">20</span>');
+    expect(win.html()).toContain('<span class="cn-sv">6</span>');
   });
 
   it('заказ уходит в ядро выбранными корпусом, числом, обвесом и миром', () => {
@@ -588,7 +588,7 @@ describe('верфь — окно', () => {
     win.fire(click('[data-cncount]', { cncount: '+' }));
     win.fire(click('[data-cnbuild]'));
     expect(win.html()).toContain('class="pw-job waiting"');
-    expect(win.html()).toContain('×2');
+    expect(win.html().match(/class="pw-job waiting"/g)).toHaveLength(2);
   });
 
   // Owner 2026-11-22: «Мобилизовать» queues every hero on this world's line; the landing
@@ -629,8 +629,8 @@ describe('верфь — окно', () => {
     after = applyOrder(after, buildShip('p1', home, 'frigate', 1, []), after.time).state;
     const html = productionLanesHtml(after, home, 'ships');
     expect(html).toContain('class="pw-lane-card on" data-pw-lane="ships" aria-pressed="true"');
-    expect(html).toContain(`<b>${displayUnit('cruiser')} ×3</b><progress`);
-    expect(html).toContain('<span class="pw-lane-more">+1</span>');
+    expect(html).toContain(`<b>${displayUnit('cruiser')}</b><progress`);
+    expect(html).toContain('<span class="pw-lane-more">+3</span>');
     const strip = laneStripHtml(after, home, 'ships');
     expect(strip).toContain('class="pw-job run"');
     expect(strip).toContain('class="pw-job waiting"');
@@ -727,7 +727,7 @@ describe('верфь — окно', () => {
     s = applyOrder(s, buildShip('p1', home, 'cruiser', 2, []), s.time).state;
     yard.refreshHeroes();
     yard.refreshQueue();
-    expect(queueHtml).toContain('×2');
+    expect(queueHtml).toContain('class="pw-lane-more">+1</span>');
     expect(queueHtml).not.toContain('class="pw-lane-card idle" data-pw-lane="ships"');
     expect(stripHtml).toBe(''); // очередь мобилизации не менялась — её не перерисовывали
     expect(win.innerHTML).toBe(originalPane);

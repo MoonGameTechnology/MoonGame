@@ -207,7 +207,9 @@ describe('учебный полигон: все двенадцать этапо�
       (f) => f.owner === ME && f.id !== main(s) && f.units.some((u) => u.unit === 'cruiser'),
     );
     // У цели форт и гарнизон крепче, чем был у поста: десант набирают в казармах базы.
-    s = act(s, 'unit.build', { planetId: 'base', unit: 'heavy_infantry', count: 8 });
+    s = act(s, 'unit.build', { planetId: 'base', unit: 'heavy_infantry', count: 6 });
+    s = until(s, x => (x.planets.base?.buildQueue ?? []).length <= 3);
+    s = act(s, 'unit.build', { planetId: 'base', unit: 'heavy_infantry', count: 2 });
     s = act(s, 'fleet.move', { fleetId: main(s), to: 'base' });
     for (const f of rally)
       if (f.location !== 'base') s = act(s, 'fleet.move', { fleetId: f.id, to: 'base' });

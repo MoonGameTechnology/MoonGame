@@ -65,19 +65,20 @@ describe('medal rewards', () => {
     expect(granted).toEqual([
       { medalId: 'first', grade: 3, ...grades[3] },
       { medalId: 'first', grade: 2, ...grades[2] },
-      { medalId: 'contribution', grade: 3, ...grades[3] },
+      { medalId: 'contribution', grade: 3, xp: 200, sovereigns: 5000, warrants: 20 },
       { medalId: 'tutorial', grade: 3, ...grades[3] },
     ]);
-    expect(await f.commanders.xpOf('alice')).toBe(grades[3].xp * 3 + grades[2].xp);
+    expect(await f.commanders.xpOf('alice')).toBe(200 + grades[3].xp * 2 + grades[2].xp);
     expect((await f.economy.readModel('alice')).sovereigns).toBe(
-      grades[3].sovereigns * 3 + grades[2].sovereigns,
+      5000 + grades[3].sovereigns * 2 + grades[2].sovereigns,
     );
     expect((await f.market.balance('alice')) - warrants).toBe(
       grades[3].warrants * 3 + grades[2].warrants,
     );
     // Nothing new reached — nothing paid, XP unchanged.
     expect(await settleMedalRewards(f.deps, 'alice')).toEqual([]);
-    expect(await f.commanders.xpOf('alice')).toBe(grades[3].xp * 3 + grades[2].xp);
+    expect((await f.economy.readModel('alice')).sovereigns).toBe(5000 + grades[3].sovereigns * 2 + grades[2].sovereigns);
+    expect(await f.commanders.xpOf('alice')).toBe(200 + grades[3].xp * 2 + grades[2].xp);
     // The next degree pays alone.
     await f.profiles.credit('m2', [{ accountId: 'alice', progress: { wins: 40 } }]);
     expect(await settleMedalRewards(f.deps, 'alice')).toEqual([

@@ -11,6 +11,8 @@ export const ru: Record<string, string> = {
   "account.password.hint": "Введите текущий пароль. После смены пароля вход на других устройствах потребуется заново.",
   "account.password.unchanged": "Новый пароль должен отличаться от текущего.",
   "account.password.failed": "Не удалось подтвердить смену пароля. Проверьте соединение и попробуйте снова.",
+  'rescard.cards.empty': 'Для этого ресурса сейчас нет доступных карточек.',
+  'rescard.cards.failed': 'Не удалось загрузить карточки.',
   'production.accelerate': 'Ускорить заказ',
   'production.accelerate-empty': 'Сейчас для этого заказа нет доступных ускорений.',
   'diplo.menu.consent': "Нужно согласие {who}",

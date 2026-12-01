@@ -1,6 +1,6 @@
 import { saveNamedTemplate } from './productionTemplateDialog';
 import { holoIcon } from './holographicIcons';
-import { MAX_ORDER_COUNT, productionCatalogHeading, productionCatalogTile } from './productionCatalog';
+import { unitOrderQuote, productionCatalogHeading, productionCatalogTile } from './productionCatalog';
 import { closeProductionOverlay, fittingSheet, presentProduction, rememberProductionDetails, productionOrderHtml } from './productionPresentation';
 import { initProductionRefresh } from './productionRefresh';
 import { completedUnitSpend } from './economy';
@@ -568,10 +568,11 @@ export function orderBarHtml(
   const total: Record<string, number> = { ...ed.totalCost };
   for (const [r, n] of Object.entries((troop && matchCost(state, data.units[troop]?.cost)) || {}))
     total[r] = (total[r] ?? 0) + n * ed.count;
-  const affordable = Object.entries(total).every(([r, n]) => (res[r] ?? 0) >= n);
+  const quote = unitOrderQuote(state, draft.planet, draft.hull, ed.count);
+  const affordable = Object.entries(total).every(([r, n]) => (res[r] ?? 0) >= n * quote.payNow / ed.count);
   const site = state.planets[draft.planet];
   const siteBlocked = !site || !!unitBuildSiteBlocker(site, data.units[draft.hull]!, data);
-  const canBuild = !siteBlocked && !view.block && affordable && draft.planet !== '' && (!lander || troop !== undefined);
+  const canBuild = !siteBlocked && draft.count <= quote.max && !view.block && affordable && draft.planet !== '' && (!lander || troop !== undefined);
   const worlds = productionWorlds(state, me);
   const ahead = draft.planet ? unitLaneAhead(state, draft.planet, draft.hull) : null;
   // Пустая очередь — обычный случай и не подписывается («Начнётся сразу» снято, UIX-10.8):
@@ -593,9 +594,9 @@ export function orderBarHtml(
         .join('')}</select>${queue ? `<span class="cn-oq">${queue}</span>` : ''}`
     : `<div class="cn-noplace">${t('yard.no-place')}</div>`;
   return productionOrderHtml({
-    count: draft.count, max: MAX_ORDER_COUNT, world: draft.planet,
+    count: draft.count, max: quote.max, world: draft.planet,
     worldName: draft.planet ? worldName(state, draft.planet) : t('yard.no-place'),
-    price: priceHtml(total, res), time: fmtDur(matchUnitHours(state, orderHours(data, draft.hull, troop))),
+    price: priceHtml(total, res), time: fmtDur(quote.periods * matchUnitHours(state, orderHours(data, draft.hull, troop))),
     queue, where: worlds.length ? '' : where, affordable, canBuild,
     block: lander && !troop ? t('yard.troop.none') : view.blockText ?? '',
   });
@@ -926,7 +927,8 @@ export function initShipyard(host: YardHost) {
       const missile = missileStep?.missileCount;
       if (missile && draft.hull !== missile)
         draft = { planet: draft.planet, hull: missile, count: 1, modules: [] };
-      const count = Math.max(1, Math.min(MAX_ORDER_COUNT, draft.count + (step === '+' ? 1 : -1)));
+      const { max } = unitOrderQuote(host.state(), draft.planet, draft.hull, draft.count);
+      const count = step === '+' ? Math.max(1, Math.min(max, draft.count + 1)) : Math.max(1, draft.count - 1);
       draft = { ...draft, count };
       paint();
       return;

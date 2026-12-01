@@ -6,6 +6,8 @@ export const es: Record<string, string> = {
   "account.password.hint": "Introduce tu contraseña actual. Al cambiarla, se cerrará la sesión en los demás dispositivos.",
   "account.password.unchanged": "Elige una contraseña distinta de la actual.",
   "account.password.failed": "No se pudo confirmar el cambio de contraseña. Comprueba tu conexión e inténtalo de nuevo.",
+  'rescard.cards.empty': 'Ahora no hay cartas disponibles para este recurso.',
+  'rescard.cards.failed': 'No se pudieron cargar las cartas de recursos.',
   'production.accelerate': 'Acelerar pedido',
   'production.accelerate-empty': 'Ahora no hay aceleraciones disponibles para este pedido.',
   'diplo.menu.consent': "Requiere el acuerdo de {who}",
