@@ -120,6 +120,17 @@ async function playAct(page, id, replay = false) {
   while (!(await result.isVisible())) {
     const step = await overlay.getAttribute('data-step');
     if (previous !== step) {
+      if (step === 'hold-yard.survey.hold-yard' && page.viewportSize().width < 500) {
+        const more = page.locator('#phone-more');
+        await guide.waitFor();
+        await page.locator('[data-phone-tab="more"]').tap();
+        await more.waitFor();
+        await overlay.waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('#spotlight-chip').isVisible(), false);
+        await more.locator('[data-phone-close]').tap();
+        await guide.waitFor();
+        assert.equal(await overlay.getAttribute('data-step'), step);
+      }
       previous = step;
       lastProgress = Date.now();
       if (process.argv.includes('--trace')) console.log(id, step);
