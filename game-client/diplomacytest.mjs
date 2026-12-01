@@ -184,6 +184,16 @@ try {
       assert.equal(await relation(), peace);
       await diplomacy();
       assert.ok(await page.locator('[data-choice="offer-pact"]').isDisabled());
+      await press('[data-choice="withdraw-pact"]');
+      await page.locator('#dp-feed [data-withdraw="pact"]').waitFor({ state: 'detached' });
+      assert.equal(await relation(), peace);
+      await diplomacy();
+      await press('[data-choice="offer-pact"]');
+      await press('[data-confirm="offer-pact"]');
+      await press('#dp-feed [data-withdraw="pact"]');
+      await page.locator('#dp-feed [data-withdraw="pact"]').waitFor({ state: 'detached' });
+      assert.equal(await relation(), peace);
+      await diplomacy();
       await press('[data-choice="set-war"]');
       await press('[data-confirm="set-war"]');
       assert.notEqual(await relation(), peace);

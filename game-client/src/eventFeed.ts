@@ -60,6 +60,7 @@ import {
   isAiSeat,
   pushSpyLog,
   refreshThreadDiplo,
+  showWithdrawnOffer,
   renderDiplo,
   stanceRu,
 } from './diploWindow';
@@ -755,6 +756,9 @@ export function handleEvents(events: DomainEvent[]) {
         if (diploOpen && diploTab === 'diplo') renderDiplo();
         break;
       }
+      case 'diplomacy.withdrawn':
+        showWithdrawnOffer(p.from as string, p.to as string, p.stance as DiplomaticStance);
+        break;
       case 'diplomacy.declined': {
         const from = p.from as string;
         const to = p.to as string;

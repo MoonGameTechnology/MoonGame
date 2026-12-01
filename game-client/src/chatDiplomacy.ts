@@ -20,6 +20,7 @@ interface Host {
   stanceLabel(stance: DiplomaticStance): string;
   stanceBlock(seat: string, stance: DiplomaticStance): string | null;
   declare(seat: string, stance: DiplomaticStance): void;
+  withdraw(seat: string, stance: DiplomaticStance): void;
   maps(seat: string): void;
   treaty(seat: string, op: string): void;
 }
@@ -129,6 +130,14 @@ function choices(host: Host, seat: string): Choice[] {
       run: () => host.declare(seat, stance),
     });
   }
+  const sentStance = getOffer(s, me, seat);
+  if (actor?.status === 'active' && sentStance && supportsMatchAction('diplomacy.withdraw'))
+    items.push({
+      id: 'withdraw-' + sentStance,
+      section: 'self',
+      label: t('diplo.offer.withdraw', { stance: host.stanceLabel(sentStance) }),
+      run: () => host.withdraw(seat, sentStance),
+    });
   if (treaties)
     items.push({
       id: 'history',

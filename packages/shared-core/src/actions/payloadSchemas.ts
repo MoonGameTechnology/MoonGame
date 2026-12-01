@@ -182,6 +182,7 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   'diplomacy.mapshare': z.object({ target: id, on: z.boolean() }),
   // Coalition founding, declined offers, membership and public presentation.
   'diplomacy.decline': z.object({ target: id }),
+  'diplomacy.withdraw': z.object({ target: id, stance: z.enum(['peace', 'pact', 'alliance']) }),
   'coalition.create': z.object({}),
   'coalition.leave': z.object({}),
   'coalition.kick': z.object({ target: id }),

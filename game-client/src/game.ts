@@ -202,6 +202,7 @@ export {
   declareWar,
   shareMap,
   declineOffer,
+  withdrawOffer,
   createCoalition,
   leaveCoalition,
   editCoalition,

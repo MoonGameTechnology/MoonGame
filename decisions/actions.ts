@@ -324,6 +324,8 @@ export const shareMap = (playerId: string, target: string, on: boolean) =>
 /** COAL-1: отказаться от предложения стойки, которое сделал `target`. */
 export const declineOffer = (playerId: string, target: string) =>
   act(playerId, 'diplomacy.decline', { target });
+export const withdrawOffer = (playerId: string, target: string, stance: DiplomaticStance) =>
+  act(playerId, 'diplomacy.withdraw', { target, stance });
 /** Create a coalition before inviting another player. */
 export const createCoalition = (playerId: string) => act(playerId, 'coalition.create', {});
 /** COAL-1: выйти из своей коалиции. */

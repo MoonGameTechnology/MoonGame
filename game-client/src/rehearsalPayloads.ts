@@ -66,6 +66,7 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'diplomacy.embargo': { target: 'p2', changes: [{resource: 'metal', mode: 'sell'}] },
   'diplomacy.mapshare': { target: 'p2', on: true },
   'diplomacy.decline': { target: 'p2' },
+  'diplomacy.withdraw': { target: 'p2', stance: 'pact' },
   'coalition.create': {},
   'coalition.leave': {},
   'coalition.kick': { target: 'p2' },
