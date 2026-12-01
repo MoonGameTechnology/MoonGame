@@ -45,6 +45,11 @@ invisible in practice. `docs-check` enforces this (CONV-19): a document no other
 names fails the gate. Dated report zones (`docs/reviews/`, `docs/research/`) are exempt by zone;
 a deliberately standalone document goes into `STANDALONE` in that script with a reason and a date.
 
+Optional Codex tools for Averion are described in [docs/agent-tools.md](docs/agent-tools.md).
+Use `averion-memory` to recall or save an agreed decision with its reason and a source.
+Use `averion-code` for callers in the current worktree after consulting the project map.
+Use `averion-docs` for public library names, versions and API questions.
+
 When sources disagree, use this precedence for implementation state:
 
 `main` code → tests on `main` → green CI for that SHA → open PRs → generated indexes →
