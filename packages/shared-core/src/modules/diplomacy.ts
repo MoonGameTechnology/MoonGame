@@ -1,7 +1,8 @@
 import { registerTreaties, closeTreaties } from './diplomacy/treaties';
+import type { Action } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { hasFixedSides } from '../action/matchMode';
-import type { DiplomaticStance } from '../state/gameState';
+import type { DiplomaticStance, GameState } from '../state/gameState';
 import {
   clearMapShareOffers,
   clearOffers,
@@ -168,10 +169,38 @@ function fixedPair(h: HandlerContext, a: PlayerId, b: PlayerId): boolean {
   );
 }
 
+function removeStandingOffer(state: GameState, from: PlayerId, to: PlayerId): void {
+  const offers = state.diplomacyOffers!;
+  delete offers[offerKey(from, to)];
+  if (Object.keys(offers).length === 0) delete state.diplomacyOffers;
+}
+
+/** Declining removes the incoming offer and leaves any counter-offer alone. */
+function declineOffer(action: Action, h: HandlerContext): void {
+  const { target } = action.payload as { target?: unknown };
+  const to = action.playerId;
+  if (typeof target !== 'string' || target === to) return h.reject('E_BAD_PAYLOAD');
+  const stance = getOffer(h.state, target, to);
+  if (stance === null) return h.reject('E_NO_OFFER');
+  removeStandingOffer(h.state, target, to);
+  h.emit('diplomacy.declined', { from: target, to, stance });
+}
+
+function withdrawOffer(action: Action, h: HandlerContext): void {
+  const { target, stance } = (action.payload ?? {}) as { target?: unknown; stance?: unknown };
+  const from = action.playerId;
+  if (typeof target !== 'string' || target === from || !isStance(stance) || stance === 'war')
+    return h.reject('E_BAD_PAYLOAD');
+  if (h.state.players[from]?.status !== 'active') return h.reject('E_FORBIDDEN');
+  if (getOffer(h.state, from, target) !== stance) return h.reject('E_NO_OFFER');
+  removeStandingOffer(h.state, from, target);
+  h.emit('diplomacy.withdrawn', { from, to: target, stance });
+}
+
 export const diplomacyModule: GameModule = {
   id: 'diplomacy',
   // 1.8.0: private province passage agreements and resource-specific embargoes.
-  version: '1.8.0',
+  version: '1.9.0',
   setup(api) {
     registerTreaties(api);
     api.provideCapability<DiplomacyCapability>('diplomacy', {
@@ -185,6 +214,7 @@ export const diplomacyModule: GameModule = {
       },
     });
 
+    api.onAction('diplomacy.withdraw', withdrawOffer);
     api.onAction('diplomacy.declare', (action, h) => {
       const { target, stance } = action.payload as { target?: unknown; stance?: unknown };
       if (typeof target !== 'string' || target === action.playerId || !isStance(stance)) {
@@ -304,24 +334,7 @@ export const diplomacyModule: GameModule = {
       h.emit('coalition.joined', { playerId: action.playerId, coalitionId: c.id });
     });
 
-    /**
-     * COAL-1 — `diplomacy.decline { target }`: отказаться от предложения стойки, которое
-     * `target` сделал мне. Снимает только его предложение; моё встречное, если есть,
-     * остаётся. Отказ слышит предложивший (`diplomacy.declined`).
-     */
-    api.onAction('diplomacy.decline', (action, h) => {
-      const { target } = action.payload as { target?: unknown };
-      if (typeof target !== 'string' || target === action.playerId) {
-        return h.reject('E_BAD_PAYLOAD');
-      }
-      const me = action.playerId;
-      const stance = getOffer(h.state, target, me);
-      if (stance === null) return h.reject('E_NO_OFFER');
-      const offers = h.state.diplomacyOffers!;
-      delete offers[offerKey(target, me)];
-      if (Object.keys(offers).length === 0) delete h.state.diplomacyOffers;
-      h.emit('diplomacy.declined', { from: target, to: me, stance });
-    });
+    api.onAction('diplomacy.decline', declineOffer);
 
     /** Server-only and intentionally absent from the client payload catalog. The host
      * records this action at the rate-change boundary AFTER old-clock catch-up. */

@@ -38,6 +38,7 @@ import {
 } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { CH_SESSION, COALITION, initConversations, type StampOpts } from './conversations';
+import { supportsMatchAction } from './matchRulesCatalog';
 import { diploIntent } from './diploClick';
 import { diploDelivery } from './diploDelivery';
 import { diffDiplomacy, STANCES } from './diploEvents';
@@ -47,6 +48,7 @@ import {
   data,
   declareWar,
   declineOffer,
+  withdrawOffer,
   FAVOUR_BASE,
   FAVOUR_EMBARGO,
   FAVOUR_WAR,
@@ -343,7 +345,7 @@ export function diffNetDiplomacy(prev: GameState, next: GameState): boolean {
     if (d.unread) markUnread();
   }
   // Перерисовку ростера решает вызывающий — ОДИН раз на всю пачку, а не на событие.
-  return events.length > 0 || JSON.stringify([prev.treaties, prev.resourceEmbargoes]) !== JSON.stringify([next.treaties, next.resourceEmbargoes]);
+  return events.length > 0 || JSON.stringify([prev.diplomacyOffers, prev.treaties, prev.resourceEmbargoes]) !== JSON.stringify([next.diplomacyOffers, next.treaties, next.resourceEmbargoes]);
 }
 
 /** Player-driven stance change toward `target`. Escalation (toward war) is
@@ -515,6 +517,7 @@ function showDiplomacy(seat: string, warOnly = false): void {
       }
     },
     maps: toggleMapShare,
+    withdraw: withdrawTo,
     treaty: (target, op) => openTreatyDialog(game, target, marketGoods(data), sessionName(target), op),
   }, seat, warOnly);
 }
@@ -571,7 +574,7 @@ function mapOffersHtml(id: string): string {
 /** Ответ на висящее предложение стойки прямо в строке переписки: входящее — «принять /
  *  отказаться» (те же кнопки и запреты, что в ростере), своё — «ждём ответа». */
 function offerControlsHtml(id: string, st: DiplomaticStance, mine: boolean): string {
-  if (mine) return `<span class="dp-wait">⏳ ${t('diplo.offer.waiting')}</span>`;
+  if (mine) return `<span class="dp-wait">⏳ ${t('diplo.offer.waiting')}</span>` + withdrawButton(id, st);
   const s = game.state();
   const ME = game.me();
   // Союз сверх вместимости или с членом чужой коалиции ядро отобьёт: кнопка гаснет
@@ -589,10 +592,33 @@ function declineFrom(seat: string, kind: string | undefined): void {
   if (kind === 'map') game.playerOrder(shareMap(ME, seat, false));
   else game.playerOrder(declineOffer(ME, seat));
 }
+function withdrawButton(seat: string, stance: DiplomaticStance | null): string {
+  if (!stance || !supportsMatchAction('diplomacy.withdraw') || game.state().players[game.me()]?.status !== 'active') return '';
+  const label = t('diplo.offer.withdraw', { stance: stanceRu(stance) });
+  return `<button type="button" class="dp-dec" data-withdraw="${stance}" data-seat="${esc(seat)}">${esc(label)}</button>`;
+}
+
+function withdrawTo(seat: string, stance: DiplomaticStance): void {
+  const me = game.me();
+  if (supportsMatchAction('diplomacy.withdraw') && getOffer(game.state(), me, seat) === stance)
+    game.playerOrder(withdrawOffer(me, seat, stance));
+}
+
+export function showWithdrawnOffer(from: string, to: string, stance: DiplomaticStance): void {
+  const me = game.me();
+  if (me === from || me === to) {
+    const line = t('log.diplo.withdrawn', { who: sessionName(from), stance: stanceRu(stance) });
+    game.note(line);
+    pushMsg(me === from ? to : from, line, true, from);
+  }
+  if (diploOpen && diploTab === 'diplo') renderDiplo();
+}
+
 function seatDiploActionsHtml(id: string): string {
   return (
     `<div class="dp-actions">` +
     stanceButtonsHtml(id) +
+    withdrawButton(id, getOffer(game.state(), game.me(), id)) +
     `<button class="dp-msg" data-msgseat="${id}">✉</button></div>` +
     intelRowHtml(id)
   );
@@ -897,6 +923,12 @@ export function initDiploWindow(host: DiploWindowHost): void {
         return;
       }
       // COAL-1: «отказаться» в карточке предложения внутри лички.
+      const withdrawal = tg.closest<HTMLElement>('[data-withdraw][data-seat]');
+      if (withdrawal?.dataset.seat) {
+        const stance = STANCES.find(value => value === withdrawal.dataset.withdraw);
+        if (stance) withdrawTo(withdrawal.dataset.seat, stance);
+        return;
+      }
       const dec = tg.closest('[data-decline]') as HTMLElement | null;
       if (dec?.dataset.seat) {
         declineFrom(dec.dataset.seat, dec.dataset.decline);
