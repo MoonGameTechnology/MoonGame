@@ -307,7 +307,9 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
   o.skip.textContent = t('onb.tour.skip');
   // Пропустить этап и свернуть — только у этапного обучения (полигон): прежние туры
   // остаются такими, какими их знают игроки.
-  o.skipStage.style.display = view.stage ? 'inline-block' : 'none';
+  // Акт академии этап не пропускает (ONB-20): его звенья — цепочка, и следующее ждёт
+  // результата прежнего; без фрегата из науки трюм ставить не на что.
+  o.skipStage.style.display = view.stage && !academy ? 'inline-block' : 'none';
   o.skipStage.textContent = t('onb.tour.skip-stage');
   o.fold.style.display = auto || view.stage || view.step.collapsible ? 'inline-block' : 'none';
   o.fold.textContent = t(view.step.objectiveLabel ? 'onb.tour.got-it' : 'onb.tour.collapse');

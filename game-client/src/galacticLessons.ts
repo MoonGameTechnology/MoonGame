@@ -1,8 +1,8 @@
 import {
   GALACTIC_LESSONS,
   TRAINING_BLOCKS,
+  LANDING_TROOPS,
   LESSON_FLEET,
-  LESSON_RELAY,
   lessonWon,
   nextAct,
   type GalacticLesson,
@@ -10,6 +10,7 @@ import {
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
 import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
+import { landingSteps } from './academyLanding';
 import { aviationSteps } from './academyAviation';
 import { buildCategory } from './buildScreen';
 import { raidSteps } from './academyRaid';
@@ -20,7 +21,6 @@ import {
   guideBuildingOrdered,
   guideHero,
   guideHeroFleet,
-  guideUnitsOrdered,
 } from '../../decisions/firstMatchGuide';
 import { type GameData, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
@@ -257,11 +257,13 @@ function fleetOrders(
       },
     ];
   };
-  const transfer = (load: boolean): SpotlightStep => {
-    const name = load ? 'gw.load' : 'gw.unload';
+  const transfer = (load: boolean, copy?: string): SpotlightStep => {
+    const name = copy ?? (load ? 'gw.load' : 'gw.unload');
     return fleetStep(
       name,
-      load ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= 4 : won,
+      load
+        ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= LANDING_TROOPS
+        : won,
       () => {
         if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
         if (!troopsPlan) return command('troops');
@@ -362,83 +364,25 @@ export function lessonSteps(
     focus: () => h.show(target),
   };
   if (id === 'air-operation') return [briefing, ...aviationSteps(h)];
-  if (id === 'first-landing') {
-    const fitting = '#constructor.show.pw-fitting-open';
-    const firstCaptured = () => h.world().planets[target]?.owner === h.me;
-    const ordered = () =>
-      !!ship() || guideUnitsOrdered(h.world(), h.home, h.me, 'frigate', 'cargo_bay') > 0;
-    return [
+  if (id === 'first-landing')
+    return landingSteps({
+      id,
+      h,
+      step,
+      part,
+      ship,
+      selectFleet,
+      fleetStep,
+      flyTo,
+      transfer,
+      pickPlanet,
       briefing,
       survey,
-      ...part(['tech-menu', 'tech', 'research-tab', 'research-node', 'research']),
-      step(
-        'gw.wait.science',
-        () => !!h.world().players[h.me]?.technologies?.completed.includes('frigate_design'),
-      ),
-      ...part(['research-close']),
-      pickPlanet('gw.home', h.home),
-      ...part(['details', 'yard', 'yard-ships']),
-      {
-        ...step(
-          'gw.fit-cargo',
-          () => !!visibleSelector(fitting + ' [data-cnrm="cargo_bay"]') || ordered(),
-        ),
-        selector: () =>
-          visibleSelector(
-            fitting + ' [data-cnmod="cargo_bay"]',
-            fitting + ' .cn-bay[data-cnsel="1"]',
-            fitting + ' [data-cnsel="1"]',
-            '#constructor.show [data-cnhull="frigate"]',
-          ),
-      },
-      {
-        ...step('onb.guide.ship-order', ordered),
-        id: id + '.order',
-        subtle: true,
-        target: fitting + ' [data-cnbuild]',
-      },
-      ...part(['catalog-close']),
-      step('onb.guide.ship-wait', () => !!ship()),
-      selectFleet(),
-      transfer(true),
-      ...flyTo(
-        'gw.fly',
-        target,
-        h.world().planets[GUIDE_TARGET]
-          ? [
-              {
-                ...step('gw.province-route', () => h.world().planets[GUIDE_TARGET]?.owner === h.me),
-                watch: true,
-                subtle: false,
-                focus: () => h.show(GUIDE_TARGET),
-                anchor: () => h.anchor(GUIDE_TARGET),
-                vars: () => ({ world: worldName(h.world(), GUIDE_TARGET) }),
-              },
-              {
-                ...briefing,
-                id: 'first-landing.province-taken',
-                copy: 'gw.province-taken',
-                vars: () => ({ world: worldName(h.world(), GUIDE_TARGET) }),
-              },
-            ]
-          : [],
-      ),
-      fleetStep(
-        'gw.land',
-        () => !!ship()?.assaultLanding || !!ship()?.battleId || firstCaptured(),
-        () => command('attack'),
-      ),
-      { ...step('gw.land', firstCaptured), id: id + '.capture', watch: true },
-      {
-        ...step('gw.second-landing', won),
-        objectiveLabel: 'gw.objective-target',
-        subtle: false,
-        watch: true,
-        vars: () => ({ world: worldName(h.world(), LESSON_RELAY) }),
-        reveal: () => h.show(LESSON_RELAY),
-      },
-    ];
-  }
+      won,
+      target,
+      command,
+      visibleSelector,
+    });
   if (id === 'hold-yard')
     return [
       briefing,
