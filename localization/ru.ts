@@ -11,6 +11,8 @@ export const ru: Record<string, string> = {
   "account.password.hint": "Введите текущий пароль. После смены пароля вход на других устройствах потребуется заново.",
   "account.password.unchanged": "Новый пароль должен отличаться от текущего.",
   "account.password.failed": "Не удалось подтвердить смену пароля. Проверьте соединение и попробуйте снова.",
+  'production.accelerate': 'Ускорить заказ',
+  'production.accelerate-empty': 'Сейчас для этого заказа нет доступных ускорений.',
   'diplo.menu.consent': "Нужно согласие {who}",
   'diplo.menu.self': "Вы решаете сами",
   'diplo.menu.new': "Составить договор",
@@ -2549,7 +2551,6 @@ export const ru: Record<string, string> = {
   'data.wing-commodore': 'Командор крыла',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
-  'diplo.actions': 'Действия для {name}',
   'diplo.search': 'Поиск по нику',
   'diplo.results': 'Показано {shown} из {total}',
   'diplo.sort.name.asc': 'По имени: А–Я',

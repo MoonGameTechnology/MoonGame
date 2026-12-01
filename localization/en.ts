@@ -8,6 +8,8 @@ export const en: Record<string, string> = {
   "account.password.hint": "Enter your current password. Changing it signs you out on other devices.",
   "account.password.unchanged": "Choose a password different from your current one.",
   "account.password.failed": "Could not confirm the password change. Check your connection and try again.",
+  'production.accelerate': 'Speed up order',
+  'production.accelerate-empty': 'No speed-ups are available for this order right now.',
   'diplo.menu.consent': "Needs agreement from {who}",
   'diplo.menu.self': "Your decisions",
   'diplo.menu.new': "Draft a treaty",
@@ -2541,7 +2543,6 @@ export const en: Record<string, string> = {
   'data.wing-commodore': 'Wing Commodore',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
-  'diplo.actions': 'Actions for {name}',
   'diplo.search': 'Search by nickname',
   'diplo.results': 'Showing {shown} of {total}',
   'diplo.sort.name.asc': 'Name: A–Z',

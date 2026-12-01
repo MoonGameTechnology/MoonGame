@@ -69,6 +69,7 @@ export interface ConversationsHost {
   me(): string;
   /** Журнал сообщений сессии — им владеет `messageLog.ts` (читает ещё окно чата). */
   messages(): SessionMsg[];
+  unread?(seat: string): number;
   history?(key: string, recent: SessionMsg[]): SessionMsg[];
   /** Имя места для показа (уже с фолбэком на id). */
   nameOf(id: string): string;
@@ -283,13 +284,15 @@ export function initConversations(host: ConversationsHost): {
         const asked = getOffer(host.state(), id, host.me());
         const treaty = treatyHistory(host.state(), host.me(), id).some(row => row.to === host.me() && row.status === 'pending');
         const ask = asked !== null || treaty;
+        const unread = host.unread?.(id) ?? 0;
+        const dot = unread ? `<span class="dp-unread" role="img" aria-label="${esc(t('win.log.pending.letters', { n: unread }))}"></span>` : '';
         const flag = ask
           ? `<span class="dp-cv-ask" title="${esc(asked ? t('diplo.offer.in', { who: host.nameOf(id), what: host.stanceLabel(asked) }) : t('treaty.pending'))}">●</span>`
           : '';
         return (
           `<button class="dp-cv${convoOpen === id ? ' on' : ''}${ask ? ' ask' : ''}" data-convo="${id}">` +
           `<span class="dp-cv-ic" style="color:${host.ownerColor(id)}">${host.seatBadge(id).icon}</span>` +
-          `<span class="dp-cv-nm">${esc(host.nameOf(id))}<em>${prev}</em></span>${flag}</button>`
+          `<span class="dp-cv-nm">${esc(host.nameOf(id))}<em>${prev}</em></span>${flag}${dot}</button>`
         );
       })
       .join('');

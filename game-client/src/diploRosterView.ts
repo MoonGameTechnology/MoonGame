@@ -6,12 +6,13 @@ import {
 import { t } from '../../localization/runtime';
 import type { DiplomaticStance } from '../../packages/shared-core/src/index';
 import { STANCES } from './diploEvents';
+import { holoIcon } from './holographicIcons';
 import { esc } from './format';
 
 interface RosterView extends DiploRosterOptions {
   rows: DiploParticipant[];
   total: number;
-  expanded: string | null;
+  unread(id: string): number;
   /** Phone: sorting and filters sit behind one button; PC shows them always and ignores this. */
   toolsOpen: boolean;
   ownerColor(id: string): string;
@@ -19,7 +20,6 @@ interface RosterView extends DiploRosterOptions {
   stanceLabel(stance: DiplomaticStance): string;
   badge(id: string): { icon: string; tag: string };
   favour(id: string): string;
-  actions(id: string): string;
 }
 
 /** Explicit labels also explain equal-value lists where changing the sort may not move a row. */
@@ -47,27 +47,31 @@ export function diploRosterHtml(view: RosterView): string {
   const tyChip = (key: 'human' | 'ai', label: string): string =>
     `<button class="dp-fchip ty btn-second${view.kinds.has(key) ? ' on' : ''}" data-ftype="${key}" aria-pressed="${view.kinds.has(key)}">${label}</button>`;
   const filtered = view.query.length || view.stances.size || view.kinds.size;
+  const worldsActive = view.sort.key === 'worlds';
+  const worldsAction = worldsActive && view.sort.direction === 'desc'
+    ? t('diplo.sort.worlds.asc') : t('diplo.sort.worlds.desc');
   const rows = view.rows
     .map((row) => {
       const isMe = row.stance === null;
-      const expanded = view.expanded === row.id && !isMe;
+      const unread = view.unread(row.id);
+      const messageLabel = [t('diplo.tab.messages'), row.name];
+      if (unread) messageLabel.push(t('win.log.pending.letters', { n: unread }));
       const badge = view.badge(row.id);
       const stance =
         row.stance === null
           ? '<span class="dp-tag"></span>' // «Вы» уже стоит в подписи имени
           : `<span class="dp-stance" style="color:${view.stanceCol(row.stance)};border-color:${view.stanceCol(row.stance)}">${view.stanceLabel(row.stance)}</span>`;
       return (
-        `<div class="dp-row${expanded ? ' open' : ''}${isMe ? ' me' : ''}" data-roster-seat="${esc(row.id)}"${isMe ? '' : ` data-seat="${esc(row.id)}"`}>` +
+        `<div class="dp-row${isMe ? ' me' : ''}" data-roster-seat="${esc(row.id)}">` +
         `<span class="dp-ic" style="color:${view.ownerColor(row.id)}">${badge.icon}</span>` +
         nameHtml(row, badge.tag) +
-        `<span class="dp-w" title="${t('comms.provinces')}">⬣ ${row.worlds}</span>` +
+        `<button type="button" class="dp-w" data-sort-worlds="${esc(row.id)}" title="${esc(worldsAction)}" aria-label="${esc(t('comms.provinces'))}: ${row.worlds}. ${esc(worldsAction)}"><span aria-hidden="true">${worldsActive ? (view.sort.direction === 'asc' ? '↑' : '↓') : '⬣'}</span> ${row.worlds}</button>` +
         stance +
         (isMe
           ? ''
-          : `<button class="dp-expand btn-quiet" data-expand="${esc(row.id)}" aria-expanded="${expanded}" aria-label="${esc(t('diplo.actions', { name: row.name }))}">${expanded ? '▴' : '▾'}</button>`) +
+          : `<button class="dp-msg roster-mail" data-msgseat="${esc(row.id)}" aria-label="${esc(messageLabel.join(', '))}" title="${esc(messageLabel.join(', '))}">${holoIcon('envelope-simple')}${unread ? '<i class="dp-unread" aria-hidden="true"></i>' : ''}</button>`) +
         (!isMe && row.kind === 'ai' ? view.favour(row.id) : '') +
-        `</div>` +
-        (expanded ? view.actions(row.id) : '')
+        `</div>`
       );
     })
     .join('');
@@ -97,7 +101,7 @@ export function rememberRosterUi(root: HTMLElement, resetScroll: boolean): () =>
   if (!root.querySelector) return () => {};
   const active = document.activeElement as HTMLInputElement | null;
   const focused = active && root.contains?.(active) ? active : null;
-  const attrs = ['data-sort', 'data-fstance', 'data-ftype', 'data-expand', 'data-prof'];
+  const attrs = ['data-sort-worlds', 'data-sort', 'data-fstance', 'data-ftype', 'data-msgseat', 'data-prof'];
   const attr = attrs.find((key) => focused?.hasAttribute(key));
   const selector =
     focused?.id === 'dp-search'

@@ -6,6 +6,8 @@ export const ja: Record<string, string> = {
   "account.password.hint": "現在のパスワードを入力してください。変更すると他の端末からログアウトします。",
   "account.password.unchanged": "現在とは異なるパスワードを選んでください。",
   "account.password.failed": "パスワードの変更を確認できませんでした。接続を確認してもう一度お試しください。",
+  'production.accelerate': '注文を加速',
+  'production.accelerate-empty': '現在、この注文に使える加速はありません。',
   'diplo.menu.consent': "{who}の同意が必要",
   'diplo.menu.self': "自分で決める",
   'diplo.menu.new': "条約を作成",
@@ -2509,7 +2511,6 @@ export const ja: Record<string, string> = {
   'data.wing-commodore': 'ウィング・コモドール',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
-  'diplo.actions': '{name}への操作',
   'diplo.search': 'ニックネームで検索',
   'diplo.results': '{total}件中 {shown}件を表示',
   'diplo.sort.name.asc': '名前:A–Z',

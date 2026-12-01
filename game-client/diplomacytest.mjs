@@ -19,6 +19,7 @@ const out = process.env.HARNESS_OUT ?? join(tmpdir(), 'void-harness', 'diplomacy
 mkdirSync(out, { recursive: true });
 const site = await serve(
   await instrumentedGame(`
+import { takeChat as receiveMessage } from './messageLog';
 import { takeChatPage as deliverPage } from './diploWindow';
 import { order as probeOrder } from './protoKernel';
 import { act as probeAction } from '../../decisions/actions';
@@ -37,6 +38,7 @@ window.diploTest = {
     Object.values(s.planets).filter(p=>!probeFork(p)).forEach((p,i)=>{p.owner=owners[i]??null;});
     refreshSeatNicks(location.origin,'probe','me',()=>renderDiplo(),true);
   },
+  incoming: () => receiveMessage({ id:'roster-dm', channel:'dm', from:'p3', to:ME, text:'Hello', at:s.time }),
   open: () => openDiplo('diplo'), refresh: () => renderDiplo(),
   offerPact: () => {
     const result = probeOrder(s,probeAction('p2','diplomacy.declare',{target:ME,stance:'pact'}),s.time);
@@ -119,6 +121,13 @@ try {
         page
           .locator('#diplo .dp-row')
           .evaluateAll((rows) => rows.map((row) => row.dataset.rosterSeat));
+      await page.evaluate(() => window.diploTest.incoming());
+      const unread = page.locator('[data-msgseat="p3"] .dp-unread');
+      assert.ok(await unread.isVisible());
+      if (width === 390 && locale === 'ru') await page.locator('#diplo .dpbox').screenshot({path:join(out,'unread-roster.png')});
+      await press('[data-msgseat="p3"]');
+      await press('[data-tab="diplo"]');
+      assert.equal(await unread.count(), 0);
       await page.evaluate(() => window.diploTest.dm());
       const dm = page.locator('[data-convo="p2"] .dp-cv-nm');
       assert.ok((await dm.innerText()).includes('Pilot 10'));
@@ -219,6 +228,10 @@ try {
       await press('.pc-close');
       await press('[data-tab="diplo"]');
       assert.deepEqual(await ids(), ['p1', 'p3', 'p2', 'p4']);
+      await press('[data-sort-worlds="p1"]');
+      assert.deepEqual(await ids(), ['p2', 'p4', 'p3', 'p1']);
+      await press('[data-sort-worlds="p2"]');
+      assert.deepEqual(await ids(), ['p1', 'p4', 'p3', 'p2']);
       if (phone) {
         // Phone: sorting and filters sit behind one button, closed until asked for.
         assert.equal(await page.locator('[data-sort="name"]').isVisible(), false);
@@ -259,12 +272,12 @@ try {
       await press('[data-fstance="peace"]');
       assert.deepEqual(await ids(), ['p2']);
       await press('.dp-fclear');
-      await page.locator('[data-expand="p3"]').focus();
+      const edges = await page.locator('.dp-w').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().right));
+      assert.ok(Math.max(...edges) - Math.min(...edges) < 1);
+      await page.locator('[data-msgseat="p3"]').focus();
       await page.keyboard.press('Enter');
-      assert.equal(await page.locator('[data-expand="p3"]').getAttribute('aria-expanded'), 'true');
-      assert.ok(await page.locator('#diplo .dp-actions').isVisible());
-      await page.keyboard.press('Enter');
-      assert.equal(await page.locator('#diplo .dp-actions').count(), 0);
+      assert.ok(await page.locator('#dp-text').isVisible());
+      await press('[data-tab="diplo"]');
       await press('[data-sort="name"]');
       await page.screenshot({ path: join(out, `diplomacy-${locale}-${width}.png`) });
       await page.evaluate(() => window.diploTest.many());
@@ -287,7 +300,7 @@ try {
       assert.equal(overflow, false);
       if (phone) {
         const small = await page
-          .locator('.dp-tools button, .dp-tools input, .dp-expand')
+          .locator('.dp-tools button, .dp-tools input, .roster-mail')
           .evaluateAll((els) =>
             els
               .filter((el) => {

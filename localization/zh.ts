@@ -6,6 +6,8 @@ export const zh: Record<string, string> = {
   "account.password.hint": "请输入当前密码。更改后，其他设备将退出登录。",
   "account.password.unchanged": "请选择与当前密码不同的新密码。",
   "account.password.failed": "无法确认密码是否已更改。请检查连接后重试。",
+  'production.accelerate': '加速订单',
+  'production.accelerate-empty': '此订单当前没有可用的加速方式。',
   'diplo.menu.consent': "需要 {who} 同意",
   'diplo.menu.self': "由你决定",
   'diplo.menu.new': "拟定条约",
@@ -2509,7 +2511,6 @@ export const zh: Record<string, string> = {
   'data.wing-commodore': '联队准将',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
-  'diplo.actions': '对 {name} 的操作',
   'diplo.search': '按昵称搜索',
   'diplo.results': '显示 {shown}/{total}',
   'diplo.sort.name.asc': '按名字升序',

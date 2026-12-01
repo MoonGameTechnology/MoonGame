@@ -60,7 +60,7 @@ import {
 } from './game';
 import { grantLeftMs } from './intel';
 import { selPlanet } from './interaction';
-import { requestChatPage, scrollback, dispatchChat, markUnread, pushMsg, pushOffer, readMessages, sessionMessages } from './messageLog';
+import { requestChatPage, scrollback, dispatchChat, markUnread, pushMsg, pushOffer, readMessages, readThread, unreadFrom, sessionMessages } from './messageLog';
 import { offerAffordance, offerClass, offerDisabled, offerMark } from './offerAffordance';
 import { pingRoute } from './relayIntake';
 import { seatBadgeOf, seatKind } from './seatBadge';
@@ -137,7 +137,6 @@ export let diploOpen = false;
 export let diploTab: 'diplo' | 'msgs' = 'diplo';
 let diploSort: DiploSortOrder = { key: 'stance', direction: 'asc' };
 let diploQuery = '';
-let diploExpanded: string | null = null; // participant row showing its action buttons
 let diploToolsOpen = false; // phone: the sorting/filter panel under the search field
 /** Phone: «Сообщения» is two screens, the chat list and one open chat (PC shows both). */
 let msgsView: 'list' | 'thread' = 'list';
@@ -636,10 +635,9 @@ function diploRoster(): string {
   const options = { sort: diploSort, query: diploQuery, stances: diploStanceFilter,
     kinds: diploTypeFilter, locale: LOCALE };
   const rows = selectDiploRoster(all, options);
-  if (diploExpanded && !rows.some((row) => row.id === diploExpanded)) diploExpanded = null;
-  return diploRosterHtml({ ...options, rows, total: all.length, expanded: diploExpanded, toolsOpen: diploToolsOpen,
+  return diploRosterHtml({ ...options, rows, total: all.length, unread: unreadFrom, toolsOpen: diploToolsOpen,
     ownerColor: (id) => game.ownerColor(id), stanceCol: (st) => game.stanceCol(st),
-    stanceLabel: stanceRu, badge: seatBadge, favour: favourBarHtml, actions: seatDiploActionsHtml });
+    stanceLabel: stanceRu, badge: seatBadge, favour: favourBarHtml });
 }
 
 // --- conversations (messages tab: list of chats + the open thread) -----------
@@ -650,6 +648,7 @@ export const conversations = initConversations({
   state: () => game.state(),
   me: () => game.me(),
   messages: () => sessionMessages,
+  unread: (seat) => unreadFrom(seat),
   history: (key, recent) => scrollback.view(key, recent),
   nameOf: sessionName,
   placeName: id => game.placeName(id),
@@ -683,6 +682,7 @@ export function renderDiplo(resetRosterScroll = false): void {
   const restoreUi = diploTab === 'diplo' ? rememberRosterUi(el, resetRosterScroll) : () => {};
   const tabBtn = (k: 'diplo' | 'msgs', label: string) =>
     `<button class="dp-tab${diploTab === k ? ' on' : ''}" data-tab="${k}">${label}</button>`;
+  readVisibleThread();
   const body =
     diploTab === 'diplo'
       ? diploRoster()
@@ -695,19 +695,9 @@ export function renderDiplo(resetRosterScroll = false): void {
   restoreUi();
   if (diploTab === 'msgs') { requestChatPage(conversations.current()); renderDiploFeed(); scrollFeedToEnd(); }
 }
-/** An opened row near the list's bottom would hide its treaty buttons below the fold:
- *  scroll the list (only the list) until they show, never past the row's own top. */
-function revealExpanded(): void {
-  const list = document.getElementById('diplo')?.querySelector?.<HTMLElement>('.dp-list');
-  const row = list?.querySelector<HTMLElement>('.dp-row.open');
-  if (!list || !row) return;
-  let last: Element = row;
-  while (last.nextElementSibling && !last.nextElementSibling.classList.contains('dp-row'))
-    last = last.nextElementSibling;
-  const box = list.getBoundingClientRect();
-  const below = last.getBoundingClientRect().bottom - box.bottom;
-  const room = row.getBoundingClientRect().top - box.top;
-  if (below > 0) list.scrollTop += Math.min(below + 6, room);
+function readVisibleThread(): void {
+  if (diploOpen && diploTab === 'msgs' && (msgsView === 'thread' || !document.body?.classList.contains('mobile-ui')))
+    readThread(conversations.current());
 }
 /** COAL-1: после дипломатического пакета — список чатов и карточки предложений в
  *  открытой личке, не трогая поле ввода (полу-набранная реплика переживает). */
@@ -716,6 +706,7 @@ export function refreshThreadDiplo(): void {
   // Список может сам сменить открытый канал (распалась коалиция → общий чат). Тогда
   // перерисовывается вся вкладка: иначе шапка и поле ввода остались бы от старого
   // канала, и реплика для союзников ушла бы в общий чат.
+  readVisibleThread();
   const was = conversations.current();
   const listHtml = conversations.listHtml();
   if (conversations.current() !== was) return renderDiplo();
@@ -896,7 +887,8 @@ export function initDiploWindow(host: DiploWindowHost): void {
         renderDiplo();
         return;
       }
-      const sort = (tg.closest('.dp-sortb') as HTMLElement | null)?.dataset.sort;
+      const sort = tg.closest('[data-sort-worlds]') ? 'worlds'
+        : (tg.closest('.dp-sortb') as HTMLElement | null)?.dataset.sort;
       if (sort === 'name' || sort === 'worlds' || sort === 'stance') {
         diploSort = nextDiploSort(diploSort, sort as DiploSort);
         renderDiplo(true);
@@ -973,12 +965,6 @@ export function initDiploWindow(host: DiploWindowHost): void {
       if (ping) return game.jumpToPing(ping);
       if (tg.closest('.dp-older')) return requestChatPage(conversations.current(), true);
       if (tg.closest('.dp-send')) return sendDiploMsg();
-      const row = tg.closest('.dp-row') as HTMLElement | null;
-      if (row?.dataset.seat) {
-        diploExpanded = diploExpanded === row.dataset.seat ? null : row.dataset.seat;
-        renderDiplo();
-        revealExpanded();
-      }
     });
     diploEl.addEventListener('input', (e) => {
       const input = e.target as HTMLInputElement;

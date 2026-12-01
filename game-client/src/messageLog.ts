@@ -54,6 +54,7 @@ export function resetChatLog(): void {
   clearTimeout(replayTimer);
   replayTimer = undefined;
   sessionMessages = [];
+  unreadDMs.clear();
   unreadMsgs = 0;
   scrollback = new ChatScrollback();
 }
@@ -70,6 +71,14 @@ export function requestChatPage(key: string, older = false): void {
 export let sessionMessages: SessionMsg[] = [];
 /** Непрочитанное: значок ✉ на рейле, «Ещё» телефона и гамбургере. */
 export let unreadMsgs = 0;
+const unreadDMs = new Map<string, number>();
+export function unreadFrom(seat: string): number {
+  return unreadDMs.get(seat) ?? 0;
+}
+export function readThread(seat: string): void {
+  unreadMsgs -= unreadFrom(seat);
+  unreadDMs.delete(seat);
+}
 
 export function initMessageLog(host: MessageLogHost): void {
   game = host;
@@ -141,8 +150,11 @@ export function takeChat(m: MultiplayerChatMessage, history = false): void {
   if (relayIntake({ known, showable: true }) !== 'add') return;
   const line = chatLine(m);
   scrollback.note(m, game.me(), line);
+  if (!history && m.from !== game.me()) {
+    unreadMsgs++;
+    if (m.channel === 'dm') unreadDMs.set(m.from, unreadFrom(m.from) + 1);
+  }
   add(line, history);
-  if (!history && m.from !== game.me()) unreadMsgs++;
 }
 
 /** Заменить ленту целиком — снятие своей метки в соло (`pingUi.ts`). Перерисовку зовёт
@@ -158,7 +170,7 @@ export function markUnread(): void {
 
 /** Игрок открыл вкладку сообщений: значок гаснет. */
 export function readMessages(): void {
-  unreadMsgs = 0;
+  unreadMsgs = Array.from(unreadDMs.values()).reduce((sum, count) => sum + count, 0);
 }
 
 /** Своя реплика в разговор `key` (групповой канал или id места = личка). В сети её
