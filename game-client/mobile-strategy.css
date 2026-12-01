@@ -355,7 +355,7 @@ body.mobile-ui #diplo .dp-filters {
   overscroll-behavior-x: contain;
 }
 body.mobile-ui #diplo .dp-fchip { flex: 1 0 auto; padding-inline: 8px; }
-body.mobile-ui #diplo :is(.dp-sortb, .dp-fchip, .dp-fclear, .dp-ftoggle, .dp-expand, .dp-search input) {
+body.mobile-ui #diplo :is(.dp-sortb, .dp-fchip, .dp-fclear, .dp-ftoggle, .roster-mail, .dp-search input) {
   min-height: 44px;
   min-width: 44px;
 }
@@ -365,7 +365,7 @@ body.mobile-ui #diplo .dp-summary .dp-fclear { padding-block: 0; }
 body.mobile-ui #diplo .dp-list { flex: 1; padding: 6px; gap: 4px; }
 /* One line per player: icon, name with the house after it, provinces, stance, arrow. */
 body.mobile-ui #diplo .dp-row {
-  grid-template-columns: 20px minmax(0, 1fr) auto auto 40px;
+  grid-template-columns: 20px minmax(0, 1fr) 4ch 5.2em 44px;
   gap: 0 8px;
   padding: 1px 2px 1px 8px;
 }
@@ -378,7 +378,6 @@ body.mobile-ui #diplo .dp-name {
 body.mobile-ui #diplo .dp-name em { margin-left: 4px; }
 /* The nick opens the profile; the whole row stays the big target, so the link needs no 44px box. */
 body.mobile-ui #diplo .dp-prof { min-height: 28px; min-width: 0; }
-body.mobile-ui #diplo .dp-expand { width: 40px; min-width: 40px; }
 /* A bot's favour is a thin coloured line under the row; the opened row spells it out. */
 body.mobile-ui #diplo .dp-row .dp-fav { margin: -3px 8px 3px 0; }
 body.mobile-ui #diplo .dp-row:not(.open) .dp-fav :is(.dp-fav-cap, .dp-fav-lbl) { display: none; }

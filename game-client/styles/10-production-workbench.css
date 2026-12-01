@@ -334,6 +334,7 @@
   cursor: pointer;
 }
 .pw-job {
+  --close-ink: var(--red);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -345,7 +346,7 @@
   flex: 1;
   min-width: 0;
 }
-.pw-job button {
+.pw-job button:not(.btn-x) {
   min-width: 44px;
   min-height: 44px;
   margin-left: auto;

@@ -9,8 +9,7 @@ import {
 import type { YardHost, YardTab } from './shipyard';
 import type { BuildCategory } from './buildScreen';
 import { toggleLaneStrip } from './productionQueueView';
-import { speedupAct } from './speedupButtons';
-import { explainGated } from './wingOrders';
+import { openProductionSpeed } from './productionSpeedDialog';
 
 interface Navigation {
   planet: string;
@@ -23,9 +22,6 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
   const income = tg.closest<HTMLElement>('[data-pw-income]')?.dataset.pwIncome;
   if (income) { host.openInfo?.(`income:${income}`, income); return true; }
   if (tg.closest('[data-pw-strip-more]')) { toggleLaneStrip(); nav.repaint(); return true; }
-  const speed = tg.closest<HTMLElement>('[data-pw-speed]');
-  if (speed && explainGated(speed)) return true; // помеченная: памятка с причиной (orderGate)
-  if (speed && speedupAct(speed.dataset.pwSpeed ?? '', speed.dataset.pwSpeedarg ?? '', host.me())) { nav.repaint(); return true; }
   const cancel = tg.closest<HTMLElement>('[data-pw-cancel]')?.dataset.pwCancel;
   const resume = tg.closest<HTMLElement>('[data-pw-resume]')?.dataset.pwResume;
   const cancelHero = tg.closest<HTMLElement>('[data-pw-hero-cancel]')?.dataset.pwHeroCancel;
@@ -38,6 +34,11 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
           : act(host.me(), 'construction.resume', { planetId: nav.planet, id: Number(resume) }),
     );
     nav.repaint();
+    return true;
+  }
+  const speed = tg.closest('.pw-job.run')?.querySelector<HTMLElement>('[data-pw-open-speed]');
+  if (speed) {
+    openProductionSpeed(host, nav.planet, speed.dataset.pwOpenSpeed!, speed.textContent ?? '');
     return true;
   }
   const spawn = tg.closest<HTMLElement>('[data-hspawn]')?.dataset.hspawn;

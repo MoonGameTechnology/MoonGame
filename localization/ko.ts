@@ -6,6 +6,8 @@ export const ko: Record<string, string> = {
   "account.password.hint": "현재 비밀번호를 입력하세요. 변경하면 다른 기기에서 로그아웃됩니다.",
   "account.password.unchanged": "현재 비밀번호와 다른 비밀번호를 선택하세요.",
   "account.password.failed": "비밀번호 변경을 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+  'production.accelerate': '주문 가속',
+  'production.accelerate-empty': '현재 이 주문에 사용할 수 있는 가속이 없습니다.',
   'diplo.menu.consent': "{who}의 동의 필요",
   'diplo.menu.self': "직접 결정",
   'diplo.menu.new': "조약 작성",
@@ -2509,7 +2511,6 @@ export const ko: Record<string, string> = {
   'data.wing-commodore': '윙 코모도어',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
-  'diplo.actions': '{name}에게 할 작업',
   'diplo.search': '닉네임 검색',
   'diplo.results': '{total} 중 {shown} 표시',
   'diplo.sort.name.asc': '이름: 가–힣',

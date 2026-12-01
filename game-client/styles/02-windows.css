@@ -189,20 +189,25 @@ body:not(.mobile-ui) #dp-search::placeholder{color:transparent;}
 .dp-summary [role="status"]{color:var(--ink);margin-right:auto;}
 .dp-summary .dp-fclear{padding:4px 8px;}
 .dp-list{overflow:auto;min-height:0;padding:8px;display:flex;flex-direction:column;gap:6px;}
-.dp-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto 32px;align-items:center;gap:10px;
-  padding:12px;border-radius:7px;border:1px solid var(--line);cursor:pointer;}
+.dp-row{display:grid;grid-template-columns:22px minmax(0,1fr) 4ch 6.3em 44px;align-items:center;gap:10px;
+  padding:12px;border-radius:7px;border:1px solid var(--line);}
 .dp-row.me{cursor:default;border-color:var(--cyan-dim);}
-.dp-row.open{border-color:var(--cyan);}
+
 .dp-ic{font-size:18px;text-align:center;font-variant-emoji:text;}
 .dp-name{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
   font-size:var(--fs-body);color:var(--ink);font-weight:700;overflow-wrap:anywhere;}
 .dp-prof{padding:0;border:0;background:none;text-align:left;color:var(--cyan);font:inherit;font-weight:700;cursor:pointer;
   text-decoration:underline dotted;text-underline-offset:3px;max-width:100%;overflow-wrap:anywhere;}
 .dp-name em{font-style:normal;font-weight:400;font-size:var(--fs-caption);color:var(--dim);}
-.dp-w{font-size:var(--fs-body);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.dp-row .dp-w{padding:0;border:0;background:transparent;cursor:pointer;text-align:right;font-size:var(--fs-body);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.dp-w:hover,.dp-w:focus-visible{color:var(--cyan);text-decoration:underline;}
+.dp-row .dp-stance{justify-self:center;}
 .dp-stance{font-size:var(--fs-caption);border:1px solid;border-radius:4px;padding:3px 7px;font-weight:700;}
 .dp-tag{font-size:var(--fs-caption);color:var(--dim);}
-.dp-expand{min-width:32px;min-height:32px;padding:4px;}
+.dp-row .roster-mail{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:9px;color:var(--cyan);}
+.dp-row .roster-mail .holo-icon,.roster-mail svg{display:block;width:24px;height:24px;}
+.dp-unread{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff565e;box-shadow:0 0 0 2px #091a24;flex:none;}
+.roster-mail .dp-unread{position:absolute;top:5px;right:5px;}
 .dp-row .dp-fav{grid-column:2/-1;}
 .dp-tools :is(button,input):focus-visible,.dp-row :is(button):focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 @media (prefers-reduced-motion:reduce){.dp-fav-fill{transition:none!important;}}
@@ -762,7 +767,7 @@ button.b{border-radius:2px;padding:5px 10px;margin:3px 4px 2px 0;font-size:var(-
    2026-10-12: «все кнопки крестик обвести красным, чтоб выделялись из общего фона». Вид у всех
    крестиков один и даёт его класс, как у трёх стилей выше: правило экрана задаёт крестику
    размер, место и, если нужна, подложку (background-color). Держит buttonStyles.test.ts. */
-.btn-x{border:1px solid var(--red);background:transparent;color:var(--ink);cursor:pointer;}
+.btn-x{border:1px solid var(--red);background:transparent;color:var(--close-ink,var(--ink));cursor:pointer;}
 .btn-x:hover{color:var(--red);background-color:color-mix(in srgb,var(--red) 14%,transparent);}
 .btn-x:active{background-color:color-mix(in srgb,var(--red) 24%,transparent);}
 .btn-x:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
