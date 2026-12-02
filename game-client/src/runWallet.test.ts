@@ -178,7 +178,7 @@ describe('шапка забега — проводка в кадре', () => {
     // Кошелёк хаба — у хаба (`hubScreen.ts`, REFM-220).
     const hub = readFileSync(new URL('./hubScreen.ts', import.meta.url), 'utf8');
     expect(hub).toContain(
-      'wallet: () => ({ sovereigns: shop?.sovereigns() ?? null, warrants: metaMarket?.balance() ?? 0 }),',
+      'wallet: () => ({ sovereigns: matchSovereigns(), warrants: metaMarket?.balance() ?? 0 }),',
     );
     // Отдельный настоящий баланс Sector Zero по-прежнему приходит из профиля.
     expect(shell).toContain('wallet: () => (game.runOnScreen() ? sectorProgress : null),');

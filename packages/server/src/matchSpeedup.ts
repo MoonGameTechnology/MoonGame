@@ -298,7 +298,14 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
         const matchId = (request.params as { id?: unknown }).id;
         const order = read(request.body);
         if (!id(matchId) || !order) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
-        const answer = await serial(who.accountId, () => pay(deps, who, matchId, order));
+        const answer = await serial(who.accountId, async () => {
+          const result = await pay(deps, who, matchId, order);
+          if (!order.card && (result.status === 200 || 'refunded' in result.body || result.body.error === 'E_SOVEREIGNS')) {
+            // Read the current balance even for a replay of an old receipt.
+            result.body.balance = await deps.ledger.sovereignBalance(who.accountId);
+          }
+          return result;
+        });
         return reply.code(answer.status).send(answer.body);
       } catch {
         app.log.error({ code: 'E_UNAVAILABLE', requestId: request.id }, `match ${path} failed`);

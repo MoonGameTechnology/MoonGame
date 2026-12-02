@@ -18,9 +18,9 @@ describe('кошелёк главного экрана (UIX-10.2)', () => {
   it('без баланса Суверенов плашка — знак и «+» без числа, Варранты остаются', () => {
     const html = hubWalletHtml({ sovereigns: null, warrants: 12 });
     expect(html).toMatch(
-      /class="dl-donate" data-hub-wallet="donate"[^>]*>.*<svg.*<\/svg><\/i><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
+      /class="dl-donate" data-hub-wallet="donate"[^>]*>.*<svg.*<\/svg><\/i><b>…<\/b><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
     );
-    expect(html).not.toContain('<b>');
+    expect(html).not.toContain('<b>0</b>');
     expect(html).toContain('aria-label="Магазин Суверенов"');
     expect(html).toContain('⌖</i>12');
   });

@@ -18,7 +18,8 @@ import { note } from './eventFeed';
 import { authorizedBase } from '../../decisions/hubAuth';
 import { httpBase } from '../../decisions/matchQuery';
 import { resolveBase } from '../../decisions/serverAddress';
-import { tokenFor } from '../../decisions/sessionStore';
+import { parseSession, sessionKey, tokenFor } from '../../decisions/sessionStore';
+import { createSovereignWallet } from './sovereignWallet';
 import { t } from '../../localization/runtime';
 import { parseAppearance, type ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { authMode, probeAuthMode, sessionToken, signOutEverywhere } from './accountSession';
@@ -201,8 +202,11 @@ export function hubTab(tab: string): void {
   if (tab === 'home') detach('хаб: свои партии', refreshMyMatches());
   // Кошелёк Варрантов в шапке (UIX-10.2) — тихо: гостю и при сбое сервера остаётся прежнее число.
   if (tab === 'home' && metaMarket) detach('хаб: кошелёк аукциона', metaMarket.sync());
-  // Суверены на той же плашке: баланс знает только сервер, гостю остаётся знак без числа.
-  if (tab === 'home' && shop) detach('хаб: кошелёк Суверенов', shop.sync());
+  // Суверены на той же плашке: сверяем баланс независимо от каталога магазина.
+  if (tab === 'home' && shop) {
+    detach('хаб: аккаунт магазина', shop.sync());
+    detach('хаб: кошелёк Суверенов', refreshSovereigns());
+  }
   if (tab === 'home' && news) detach('хаб: лента новостей', news.refresh());
   if (tab === 'home' && metaEconomy) detach('хаб: карточка сезона', metaEconomy.refresh());
   if (tab === 'friends' && friends) detach('хаб: друзья', friends.refresh()); // roster + presence are server truth
@@ -240,7 +244,7 @@ export async function hubAuthorizedBase(): Promise<{ base: string; token: string
 }
 
 // Ускорение за ◆ из партии ходит в сеть по тому же правилу, что и вкладки хаба (TEC-3.2).
-setSpeedupAuth(hubAuthorizedBase, () => shop?.walletChanged());
+setSpeedupAuth(hubAuthorizedBase, (auth, balance) => sovereignWallet.settled(auth, balance));
 
 export let friends: ReturnType<typeof initFriends> | null = null;
 
@@ -279,17 +283,35 @@ const premiumKey = (): string => 'vd.premium.' + (game.nick().trim() || 'guest')
 
 export let shop: ReturnType<typeof initShop> | null = null;
 
-/** Суверены для золотой плашки в строке статуса партии (заказ владельца 2026-11-04: «внутри
- *  сессии тоже должно показывать золото»). Баланс сверяет главный экран; кто вошёл в партию
- *  по ссылке, хаба не видел — тогда сверяем один раз сами. `null` — баланс неизвестен. */
-let matchWalletAsked = false;
-export function matchSovereigns(): number | null {
-  const n = shop?.sovereigns() ?? null;
-  if (n === null && shop && !matchWalletAsked) {
-    matchWalletAsked = true;
-    detach('партия: кошелёк Суверенов', shop.sync());
-  }
-  return n;
+const sovereignWallet = createSovereignWallet(() => {
+  const resolved = resolveBase(game.serverField(), location.protocol === 'https:');
+  if (resolved.kind !== 'ok') return null;
+  const rec = parseSession(readLocal(sessionKey(resolved.base)));
+  return rec ? { ...rec, base: httpBase(resolved.base) } : null;
+}, () => {
+  hubWallet?.render();
+  shop?.repaintWallet();
+});
+
+export const matchSovereigns = sovereignWallet.value;
+
+export function refreshSovereigns(): Promise<void> {
+  return __SECTOR_ZERO_ONLY__ ? Promise.resolve() : sovereignWallet.refresh();
+}
+
+/** The wallet stays live in the hub and on direct match links, including after a reconnect. */
+export function startSovereignWallet(): void {
+  if (__SECTOR_ZERO_ONLY__) return;
+  const sync = (): void => {
+    if (!document.hidden) detach('кошелёк Суверенов', refreshSovereigns());
+  };
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('storage', (event) => {
+    if (!event.key || event.key.startsWith('void.session.') || event.key.startsWith('vd.sovereigns.')) sync();
+  });
+  window.setInterval(sync, 30_000);
+  sync();
 }
 
 /** Нажатие на золото в партии ведёт в магазин (заказ владельца 2026-11-04) — тем же выходом,
@@ -378,7 +400,7 @@ export async function syncProfileAppearance(): Promise<void> {
     writeRaw(key, JSON.stringify(appearance));
     applyProfilePortrait(appearance);
     if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
-      await Promise.all([syncCommanderFromServer(), shop?.sync(), metaMarket?.sync()]);
+      await Promise.all([syncCommanderFromServer(), refreshSovereigns(), shop?.sync(), metaMarket?.sync()]);
   } catch {
     /* Keep the previously saved portrait while offline. */
   }
@@ -619,6 +641,8 @@ export function initHubScreen(host: HubScreenHost): void {
       signIn: hubSignIn,
       warrants: () => metaMarket?.balance() ?? 0,
       now: () => Date.now(),
+      walletBalance: matchSovereigns,
+      walletSettled: sovereignWallet.settled,
       accountChanged: (view) => {
         if (view) writeRaw(premiumKey(), String(view.premiumUntil ?? 0));
         hubWallet?.render();
@@ -656,7 +680,7 @@ export function initHubScreen(host: HubScreenHost): void {
     hubWallet = initHubWallet({
       root: $('hubwallet'),
       // prettier-ignore
-      wallet: () => ({ sovereigns: shop?.sovereigns() ?? null, warrants: metaMarket?.balance() ?? 0 }),
+      wallet: () => ({ sovereigns: matchSovereigns(), warrants: metaMarket?.balance() ?? 0 }),
       donate: () => {
         shop?.show('sovereigns');
         hubTab('shop');
@@ -688,7 +712,7 @@ export function initHubScreen(host: HubScreenHost): void {
             const c = corp?.mine().corp;
             return c ? { name: c.name, influence: c.influence } : null;
           })(),
-          sovereigns: shop?.sovereigns() ?? null,
+          sovereigns: matchSovereigns(),
         };
       },
       readCache: () => {
@@ -731,7 +755,7 @@ export function initHubScreen(host: HubScreenHost): void {
       visible: () => hubEl.style.display !== 'none',
       authorizedBase: hubAuthorizedBase,
       changed: async () => {
-        await Promise.all([syncCommanderFromServer(), shop?.sync(), metaMarket?.sync()]);
+        await Promise.all([syncCommanderFromServer(), refreshSovereigns(), shop?.sync(), metaMarket?.sync()]);
       },
     });
   // --- corporation cabinet (AVA-C1/C2) -----------------------------------------

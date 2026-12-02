@@ -21,7 +21,9 @@ import { queueNotice } from './toastStack';
 import { fmtEta } from './format';
 import { detach } from './detach';
 
-type AuthorizedBase = () => Promise<{ base: string; token: string } | null>;
+type Auth = { base: string; token: string };
+type AuthorizedBase = () => Promise<Auth | null>;
+type WalletChanged = (auth: Auth, balance: unknown) => void;
 
 /** Платный приказ партии: ускорение очереди или покупка ресурса (TEC-4) — у сервера один
  *  журнал ◆ и один бюджет на оба, поэтому и здесь одна очередь запроса. */
@@ -35,7 +37,7 @@ interface Pending {
 }
 
 let authorized: AuthorizedBase | null = null;
-let walletChanged: (() => void) | undefined;
+let walletChanged: WalletChanged | undefined;
 let inFlight = false;
 const resumed = new Set<string>();
 /** The tab's own copy: storage may refuse writes, and the request still must not be lost. */
@@ -43,7 +45,7 @@ const memory = new Map<string, Pending>();
 const RETRY_MS = [1000, 3000];
 
 /** Хаб предоставляет авторизацию и перечитывает кошелёк после расчёта за приказ. */
-export function setSpeedupAuth(fn: AuthorizedBase, onWalletChanged?: () => void): void {
+export function setSpeedupAuth(fn: AuthorizedBase, onWalletChanged?: WalletChanged): void {
   authorized = fn;
   walletChanged = onWalletChanged;
 }
@@ -112,7 +114,7 @@ export function speedupPaid(): boolean {
   return true;
 }
 
-async function post(matchId: string, p: Pending): Promise<{ status: number; body: Record<string, unknown> }> {
+async function post(matchId: string, p: Pending): Promise<{ status: number; body: Record<string, unknown>; auth?: Auth }> {
   const auth = await authorized?.();
   if (!auth) return { status: 401, body: { error: 'E_AUTH' } };
   try {
@@ -122,7 +124,7 @@ async function post(matchId: string, p: Pending): Promise<{ status: number; body
       body: JSON.stringify({ requestId: p.requestId, ...p.body }),
     });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    return { status: res.status, body };
+    return { status: res.status, body, auth };
   } catch {
     return { status: 0, body: {} };
   }
@@ -159,14 +161,11 @@ async function send(matchId: string): Promise<void> {
         writePending(matchId, null);
         report(p, answer);
         if (p.path === 'card') detach('cards', loadCards());
-        else if (
-          (answer.status === 200 && typeof answer.body.sovereigns === 'number' && answer.body.sovereigns > 0) ||
-          (typeof answer.body.refunded === 'number' && answer.body.refunded > 0) ||
-          answer.body.error === 'E_SOVEREIGNS'
-        ) {
-          // The receipt contains the price, including on replay. Only the account knows the balance.
-          walletChanged?.();
-        }
+        else if (answer.auth && (
+          typeof answer.body.balance === 'number' ||
+          (answer.status === 200 && Number(answer.body.sovereigns) > 0) ||
+          Number(answer.body.refunded) > 0 || answer.body.error === 'E_SOVEREIGNS'
+        )) walletChanged?.(answer.auth, answer.body.balance);
         return;
       }
       if (answer.status === 401) {

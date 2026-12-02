@@ -510,7 +510,7 @@ describe('строка статуса', () => {
     const status = el('devline-status').innerHTML;
     expect(status).toContain('class="dl-donate" data-donate="1"');
     expect(status).toContain(`aria-label="${t('donate.open')}"`);
-    expect(status).not.toMatch(/dl-donate[^]*<b>/);
+    expect(status).toContain('<b>…</b>');
     for (const balance of [1251, 1250, 0]) {
       env.sovereigns = balance;
       m.renderTopBar([]);
