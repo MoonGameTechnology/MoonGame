@@ -173,6 +173,16 @@ Commerce (товары `sovereigns_*`: база плюс `bonusSovereigns`), е�
 `medal:<id>:<grade>` и зачисляет ◆ и ⌖ (`medal_reward` в журнале аукциона) одной
 транзакцией; опыт до неё зачисляет `medalRewards.ts`.
 
+Медаль «Уважение командоров» (`respect`, счётчик `likes`: 10 / 100 / 1000) копит лайки после
+сетевых матчей (`packages/server/src/matchLikes.ts`, [резолюция](economy-roadmap.md)). Лайк ставит
+аккаунт, отдававший приказы в законченном матче (`matchRewardProgress`), другому такому же: до
+3 за матч, в течение 72 часов после конца, одному и тому же игроку — не чаще раза в 14 дней;
+боты, ИИ-замены и NPC не ставят и не получают. Принятый лайк один раз начисляет получателю
+`likes` (ключ — матч и дающий), дальше медаль платит обычной выплатой степени. Получатель видит
+только число. Лайки ставят на экране итогов (`game-client/src/matchLikesPanel.ts`), строки —
+таблица `match_likes`, их стирает удаление аккаунта. Арт медали временный:
+[задание](mockups/season-pass/ART-BRIEF.md).
+
 Экран «Магазин» хаба (`game-client/src/shopScreen.ts`, решения — `decisions/shopView.ts`)
 показывает вкладки Суверены, Премиум, Модули, Материалы и Стили. Пакеты Суверенов и
 снабжение за рекламу берутся из `GET /commerce/offers` и пока недоступны: провайдера оплаты
@@ -223,6 +233,8 @@ Commerce (товары `sovereigns_*`: база плюс `bonusSovereigns`), е�
 | `POST /meta-economy/corp-style/buy` | `offerId`: стиль базы за ◆ главы; отказы `E_NOT_MEMBER`, `E_FORBIDDEN`, `E_SOVEREIGNS`, `E_ALREADY_OWNED`, `E_META_OFFER` |
 | `POST /meta-economy/corp-style/apply` | `styleId`: купленный стиль или `standard`; отказы `E_NOT_MEMBER`, `E_FORBIDDEN`, `E_CORP_STYLE` |
 | `POST /profiles/rewards/medals` | Без body: выплата невыплаченных степеней медалей, ответ `granted` |
+| `GET /matches/:id/likes` | Лайки вызывающего в матче: `open`, `until`, `remaining`, `given`, `targets` (места), `received` |
+| `POST /matches/:id/likes` | `player` (место): лайк; отказы `E_NOT_ENDED`, `E_CLOSED`, `E_NOT_PARTICIPANT`, `E_TARGET`, `E_LIMIT`, `E_COOLDOWN` |
 | `GET /meta-market` | Баланс, доступ к торговле, лоты и история |
 | `POST /meta-market/material/list`, `/buy`, `/cancel` | Материальные лоты; list: `materialId,quantity,price,requestId`, buy: `listingId,tradeId`, cancel: `listingId` |
 | `GET /commerce/offers` | Версия и точное содержимое витрины |

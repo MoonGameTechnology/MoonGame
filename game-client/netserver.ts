@@ -59,6 +59,8 @@ import { salvageFromEvents } from '../packages/server/src/dropRoller';
 import { DEFAULT_MAP_ID, MAP_IDS, mapPreset, victoryFor, type MapId } from './src/mapCatalog';
 import { registerPlayerReports } from '../packages/server/src/playerReportApi';
 import { registerProfileApi } from '../packages/server/src/profileApi';
+import { registerMatchLikesApi } from '../packages/server/src/matchLikes';
+import { MemoryMatchLikeStore, PostgresMatchLikeStore } from '../packages/server/src/matchLikeStore';
 import { settleMedalRewards } from '../packages/server/src/medalRewards';
 // UIX-4.4 (часть 1): push до игроков — тот же приёмник подписки и та же рассылка «своё и
 // срочное», что у канонического хоста; без VAPID в окружении не монтируется ничего.
@@ -1732,6 +1734,7 @@ const server = createMultiplayerServer({
         onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
         minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
+      registerMatchLikesApi(app, { likes: pool ? new PostgresMatchLikeStore(pool) : new MemoryMatchLikeStore(), profiles: profileStore, load: (id) => matchStore.load(id), identify: identifySession });
       registerProfileApi(app, { friends: friendStore, corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, premium: (accountId) => metaEconomy.isPremium(accountId), cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
         medalRewards: (accountId, lesson) => settleMedalRewards({ profiles: profileStore, commanders: commanderStore, economy: metaEconomy, table: metaCatalog.medals, news: { users: userStore, corps: corpStore } }, accountId, lesson),
         identify: identifySession });
