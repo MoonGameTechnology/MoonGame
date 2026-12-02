@@ -82,16 +82,22 @@ function scanLaneIntercepts(h: HandlerContext, fleetId: string): void {
         tc = lo;
       }
     } else {
-      // At least one moving ⇒ `hi` is finite. d(t)=posA−posB is linear; find its
-      // zero between the window ends.
-      const dLo = posAt(occA, lo) - posAt(occB, lo);
-      const dHi = posAt(occA, hi) - posAt(occB, hi);
-      if (Math.abs(dLo) <= INTERCEPT_TOL) {
-        tc = lo; // already together at the window's start
-      } else if (Math.abs(dHi) <= INTERCEPT_TOL) {
-        tc = hi; // together exactly at the window's end
-      } else if (dLo < 0 !== dHi < 0) {
-        tc = lo + ((hi - lo) * Math.abs(dLo)) / (Math.abs(dLo) + Math.abs(dHi));
+      // Each change of pace splits the overlap into linear pieces.
+      const breaks = [occA.border?.at, occB.border?.at]
+        .filter((at): at is number => at !== undefined && at > lo && at < hi)
+        .sort((a, b) => a - b);
+      let start = lo;
+      let dStart = posAt(occA, start) - posAt(occB, start);
+      for (const end of [...breaks, hi]) {
+        const dEnd = posAt(occA, end) - posAt(occB, end);
+        if (Math.abs(dStart) <= INTERCEPT_TOL) tc = start;
+        else if (Math.abs(dEnd) <= INTERCEPT_TOL) tc = end;
+        else if (dStart < 0 !== dEnd < 0) {
+          tc = start + ((end - start) * Math.abs(dStart)) / (Math.abs(dStart) + Math.abs(dEnd));
+        }
+        if (tc !== null) break;
+        start = end;
+        dStart = dEnd;
       }
     }
     if (tc !== null) {

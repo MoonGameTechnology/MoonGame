@@ -189,7 +189,9 @@ export {
   estimateTravelHours,
   journeyDestination,
   journeyEtaMs,
+  remainingRouteTravelLength,
 } from './state/route';
+export { fleetProvincePace, laneTravel } from './state/territoryTravel';
 export { isBombarded, bombardedPlanets, isActivelyBombarding, bombardersOf } from './state/orbit';
 export { sidesOf, attackerOf, defenderOf, shipsEngaged, landingBattleOf } from './state/battle';
 // MSB-2: правило деления залпа между врагами — одно на живой бой и на прогноз.

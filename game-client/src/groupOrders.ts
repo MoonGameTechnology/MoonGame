@@ -42,6 +42,7 @@ import {
   bombardFleet,
   canOrder,
   canOrderAll,
+  ctx,
   data,
   declareWar,
   mergeFleet,
@@ -243,7 +244,7 @@ export function tryMoveGroup(fleetIds: string[], destId: string, askLoading = tr
   const movers = moveMovers(livingFleets(fleetIds), destId);
   if (!movers.length) return;
   if (askLoading && stageLoadPrompt(movers, { kind: 'move', to: destId })) return;
-  const blockers = collectBlockers(movers, id => courseBlockers(game.world(), id, { to: destId }));
+  const blockers = collectBlockers(movers, id => courseBlockers(game.world(), id, { to: destId }, ctx(game.world().time).config));
   if (blockers.length) {
     warPrompt = { fleetIds: movers, destId, blockers };
     renderWarPrompt();
@@ -261,7 +262,7 @@ export function tryAssaultGroup(fleetIds: string[], destId: string, askLoading =
   const movers = assaultMovers(livingFleets(fleetIds));
   if (!movers.length) return;
   if (askLoading && stageLoadPrompt(movers, { kind: 'assault', to: destId })) return;
-  const blockers = collectBlockers(movers, id => courseBlockers(s, id, { to: destId }));
+  const blockers = collectBlockers(movers, id => courseBlockers(s, id, { to: destId }, ctx(s.time).config));
   // Штурм — не просто ход: даже по свободному маршруту нельзя высадиться на мир
   // НЕвраждебного игрока (ядро: `E_FORBIDDEN`). Спросить об этом ядро нельзя — флот
   // ещё не там, — поэтому владелец цели проверяется здесь и ТОЛЬКО здесь.
@@ -445,7 +446,7 @@ export function tryMoveEdgeGroup(
   const ME = game.me();
   if (askLoading && stageLoadPrompt(fleetIds, { kind: 'edge', edge })) return;
   // Марш упирается в ОБА конца лейна (`warOrders.ts`, REFM-59), а не только в «куда».
-  const blockers = collectBlockers(fleetIds, id => courseBlockers(game.world(), id, { toEdge: edge }));
+  const blockers = collectBlockers(fleetIds, id => courseBlockers(game.world(), id, { toEdge: edge }, ctx(game.world().time).config));
   if (blockers.length) {
     warPrompt = { fleetIds: [...fleetIds], destId: edge.to, edge, blockers };
     renderWarPrompt();
@@ -470,7 +471,7 @@ export function confirmWarPrompt(): void {
     return;
   }
   const target = wp.edge ? { toEdge: wp.edge } : { to: wp.destId };
-  const blockers = collectBlockers(wp.fleetIds, id => courseBlockers(game.world(), id, target));
+  const blockers = collectBlockers(wp.fleetIds, id => courseBlockers(game.world(), id, target, ctx(game.world().time).config));
   const owner = knownOwner(game.world(), ME, wp.destId);
   if (wp.assault && owner && owner !== ME && getStance(game.world(), ME, owner) !== 'war' && !blockers.includes(owner)) blockers.push(owner);
   if (blockers.some(id => !wp.blockers.includes(id))) {

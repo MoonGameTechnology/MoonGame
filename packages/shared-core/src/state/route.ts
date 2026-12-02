@@ -3,7 +3,8 @@ import type { GameData } from '../data/schemas';
 import type { Context } from '../action/types';
 import { hoursToMs, travelSpeedFactorOf } from '../action/types';
 import { effectiveStats } from '../util/loadout';
-import { bypassFork, halfRoadLength, passRoadLength } from './roads';
+import { bypassFork, forkTAtStart, halfRoadLength, passRoadLength } from './roads';
+import { fleetProvincePace, routeTravelLength, type ProvincePace } from './territoryTravel';
 
 /**
  * Routing + travel-time over the lane graph (map-roadmap.md). The single source
@@ -92,6 +93,7 @@ export function planRoute(
   // спрашивается на каждом шаге релаксации, поэтому маршрут ОБХОДИТ закрытое ребро,
   // а не упирается в него. Чист и детерминирован, как и `blocked`.
   blockedEdge?: (from: PlanetId, to: PlanetId) => boolean,
+  pace?: ProvincePace,
 ): PlanetId[] | null {
   if (fromId === toId) {
     return [];
@@ -192,7 +194,8 @@ export function planRoute(
       if (blockedEdge !== undefined && blockedEdge(uNode, v)) {
         continue; // HERO-CORRIDOR: чужой личный коридор — ребра для нас нет
       }
-      const nd = best + leaveCost(uNode, uFrom, v) + enterCost(v, uNode);
+      const nd = best + leaveCost(uNode, uFrom, v) / (pace?.(uNode) ?? 1)
+        + enterCost(v, uNode) / (pace?.(v) ?? 1);
       const cur = dist.get(vk);
       if (cur === undefined || nd < cur) {
         dist.set(vk, nd);
@@ -202,7 +205,7 @@ export function planRoute(
         // The destination's world: a forked province still owes the road in from its
         // crossing (it was not paid on entering). Keyed through the sink so the
         // cheapest ARRIVAL wins, not the cheapest entry.
-        const total = nd + (forked(v) ? halfRoadLength(state, v, uNode) : 0);
+        const total = nd + (forked(v) ? halfRoadLength(state, v, uNode) / (pace?.(v) ?? 1) : 0);
         const sink = dist.get(SINK);
         if (sink === undefined || total < sink) {
           dist.set(SINK, total);
@@ -285,7 +288,8 @@ export function estimateTravelHours(
   toId: PlanetId,
   fleet: Fleet,
 ): number | null {
-  const route = planRoute(state, fromId, toId);
+  const pace = fleetProvincePace(state, fleet.owner, rules.config);
+  const route = planRoute(state, fromId, toId, undefined, undefined, pace);
   if (!route || route.length === 0) {
     return null;
   }
@@ -293,7 +297,7 @@ export function estimateTravelHours(
   if (speed <= 0) {
     return null;
   }
-  return routeDistance(state, fromId, route) / speed;
+  return (pace ? routeTravelLength(state, fromId, route, pace) : routeDistance(state, fromId, route)) / speed;
 }
 
 /** The node a fleet's CURRENT journey ends at — the one reading of
@@ -323,5 +327,17 @@ export function journeyEtaMs(
   if (!mv.path || mv.path.length === 0) return mv.arrivesAt;
   const speed = fleetTravelSpeed(fleet, ctx);
   if (speed <= 0) return mv.arrivesAt;
-  return mv.arrivesAt + hoursToMs(ctx, routeDistance(state, mv.to, mv.path, mv.from) / speed);
+  const pace = fleetProvincePace(state, fleet.owner, ctx.config);
+  const length = pace ? remainingRouteTravelLength(state, mv, pace) : routeDistance(state, mv.to, mv.path, mv.from);
+  return mv.arrivesAt + hoursToMs(ctx, length / speed);
+}
+
+/** Weighted travel after the scheduled leg, including a final lane stop. */
+export function remainingRouteTravelLength(
+  state: GameState, mv: NonNullable<Fleet['movement']>, pace: ProvincePace,
+): number {
+  const next = mv.path?.[0];
+  if (!next) return 0;
+  const startT = (mv.endT ?? 1) < 1 ? forkTAtStart(state, mv.to, next) : 0;
+  return routeTravelLength(state, mv.to, mv.path!, pace, startT, mv.parkT);
 }

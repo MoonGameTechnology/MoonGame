@@ -18,7 +18,7 @@
 
 import {
   estimateTravelHours, fleetTravelSpeed, FORCED_MARCH_MULT, hoursToMs, journeyDestination,
-  polylineLength, roadAhead, type Context, type Fleet, type FleetMovement, type GameState,
+  fleetProvincePace, remainingRouteTravelLength, polylineLength, roadAhead, type Context, type Fleet, type FleetMovement, type GameState,
 } from '../../packages/shared-core/src/index';
 
 /** Estimate only the road beyond the scheduled leg, including forks and the final parking point. */
@@ -28,8 +28,9 @@ export function estimatedRouteArrival(
   const speed = fleetTravelSpeed(fleet, rules);
   if (speed <= 0) return move.arrivesAt;
   // Older records may name the destination without listing the remaining hops.
+  const pace = fleetProvincePace(state, fleet.owner, rules.config);
   const remaining = move.path?.length
-    ? polylineLength(roadAhead(state, move, move.endT ?? 1)) / speed
+    ? (pace ? remainingRouteTravelLength(state, move, pace) : polylineLength(roadAhead(state, move, move.endT ?? 1))) / speed
     : estimateTravelHours(state, rules, move.to, journeyDestination(move), fleet);
   return move.arrivesAt + hoursToMs(rules, restRouteHours(remaining, boosted, FORCED_MARCH_MULT));
 }

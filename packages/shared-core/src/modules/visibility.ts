@@ -12,7 +12,7 @@ import { sensorEntry, sensorExit } from '../state/sensorEntry';
 import { crossingT, laneRoad, subPolyline } from '../state/roads';
 import { fleetsSeenByPosition, seenAtNode, sightCircles } from '../state/visibility';
 import { isForkSite } from '../state/forkSite';
-import { fleetPositionAt, legT } from '../state/fleetPosition';
+import { fleetPositionAt, legT, legTimeAt } from '../state/fleetPosition';
 import { fleetNodeAt } from '../state/fleetPosition';
 import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { observedSwarm, swarmFleetIds } from '../state/swarmIntel';
@@ -221,8 +221,7 @@ function crossedAt(
   const startT = mv.startT ?? 0;
   const endT = mv.endT ?? 1;
   if (endT === startT) return since;
-  const share = (crossingT(state, mv.from, mv.to) - startT) / (endT - startT);
-  const at = mv.departedAt + Math.min(1, Math.max(0, share)) * (mv.arrivesAt - mv.departedAt);
+  const at = legTimeAt(mv, crossingT(state, mv.from, mv.to));
   return Math.min(now, at);
 }
 
