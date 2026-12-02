@@ -6,7 +6,7 @@ import { observedSwarm } from './swarmIntel';
 import { peekValues } from '../util/draft';
 import { effectiveStat } from '../util/loadout';
 import { recordValues } from '../util/records';
-import { isForkSite } from './forkSite';
+import { isForkSite, isProvinceSite } from './forkSite';
 import { withLandmarks } from './landmarks';
 import { spyStands, trackingFleet } from './spyKnowledge';
 import { getStance, hasMapShare, offerInvolves } from './diplomacy';
@@ -695,7 +695,7 @@ export function radarSources(
 function publicProvinces(state: GameState): PlanetId[] {
   return Object.keys(state.planets)
     .sort()
-    .filter((id) => !isForkSite(state.planets[id]));
+    .filter((id) => isProvinceSite(state.planets[id]!));
 }
 
 /** Ближайший к точке мир из `ids`; при равенстве — первый по порядку. */

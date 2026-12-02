@@ -388,6 +388,7 @@ export interface SeatLayout {
   /** Factions offered by the map, independent of occupied players' choices. */
   houses?: string[];
   mapId?: string;
+  layoutSeed?: string;
   seats: SeatView[];
   /** The simulation is over: no chair here is claimable any more. */
   ended: boolean;
@@ -453,7 +454,7 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
     const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
       ? { ...seat, name: seat.nick ?? '', faction: '' }
       : seat);
-    return { seats, ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
+    return { seats, ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
 }
 

@@ -1,3 +1,4 @@
+import { attachJunctions } from './ffaGenerator';
 import { trainingWorld } from './trainingMap';
 import type { GalacticLesson } from '../../decisions/galacticLessons';
 import { seedCapitols } from '../../packages/shared-core/src/state/capitol';
@@ -105,6 +106,7 @@ export interface SetupConfig {
    *  (M4) varies it per run — with the fixed seed an identical setup plays out
    *  identically every time (the determinism the core guarantees). */
   seed?: string;
+  layoutSeed?: string;
   /** The human player's chosen research-leader council — up to 2 scientist ids from
    *  `data.scientists`, picked BEFORE the start-point at setup (a start consecration,
    *  GDD §5.2). Absent → the command leader «overseer» by default. */
@@ -280,31 +282,8 @@ export function networkStartsOf(state: GameState, mode: NetworkMatchMode): Recor
   return starts;
 }
 
-export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
-  if (setup.trainingLesson) return trainingWorld(setup.trainingLesson, setup.seats[0]!, data);
-  const preset = mapPreset(setup.mapId);
-  const seed = setup.seed ?? 'prototype-1';
-  const inhabitants = new Set(Object.keys(preset.map?.players ?? {}));
-  // Load authored geography through the same core path as other JSON maps. The
-  // skirmish start kit below belongs to the selected seats, not to fixed slot ids.
-  const base = preset.map
-    ? buildStateFromMap({
-        ...preset.map,
-        seed,
-        avaEligible: false,
-        slots: {},
-        fleets: Object.fromEntries(Object.entries(preset.map.fleets)
-          .filter(([, fleet]) => inhabitants.has(fleet.owner))),
-        sectors: Object.fromEntries(Object.entries(preset.map.sectors).map(([id, sector]) =>
-          [id, sector.owner && inhabitants.has(sector.owner) ? sector : neutralSector(sector)])),
-      }, data)
-    : createInitialState({
-        seed,
-        version: { data: '0.1.0', manifest: '1' },
-      });
-  const researchStart = base.techRules?.starting;
-  // Every province starts NEUTRAL; the chosen seats below claim + fortify their homeworld.
-  const planets: Record<string, Planet> = base.planets;
+function prepareMapRoads(planets: Record<string, Planet>, preset: ReturnType<typeof mapPreset>): void {
+  if (preset.junctions) attachJunctions(planets, preset.junctions);
   for (const n of preset.map ? [] : preset.nodes) {
     planets[n.id] = {
       id: n.id,
@@ -341,6 +320,34 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
   // Сеть за партию не меняется — клон ядра делит её, а не копирует (`shareRoadNetwork`):
   // на карте в 831 провинцию копия сети стоила каждому шагу мира около полутора миллисекунд.
   shareRoadNetwork(planets);
+}
+
+export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
+  if (setup.trainingLesson) return trainingWorld(setup.trainingLesson, setup.seats[0]!, data);
+  const preset = mapPreset(setup.mapId, setup.layoutSeed ?? setup.seed);
+  const seed = setup.seed ?? 'prototype-1';
+  const inhabitants = new Set(Object.keys(preset.map?.players ?? {}));
+  // Load authored geography through the same core path as other JSON maps. The
+  // skirmish start kit below belongs to the selected seats, not to fixed slot ids.
+  const base = preset.map
+    ? buildStateFromMap({
+        ...preset.map,
+        seed,
+        avaEligible: false,
+        slots: {},
+        fleets: Object.fromEntries(Object.entries(preset.map.fleets)
+          .filter(([, fleet]) => inhabitants.has(fleet.owner))),
+        sectors: Object.fromEntries(Object.entries(preset.map.sectors).map(([id, sector]) =>
+          [id, sector.owner && inhabitants.has(sector.owner) ? sector : neutralSector(sector)])),
+      }, data)
+    : createInitialState({
+        seed,
+        version: { data: '0.1.0', manifest: '1' },
+      });
+  const researchStart = base.techRules?.starting;
+  // Every province starts NEUTRAL; the chosen seats below claim + fortify their homeworld.
+  const planets: Record<string, Planet> = base.planets;
+  prepareMapRoads(planets, preset);
   const players: Record<string, Player> = { ...base.players };
   const fleets: Record<string, Fleet> = { ...base.fleets };
   const heroes: Record<string, Hero> = {};
@@ -560,6 +567,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
   const world = {
     ...base,
     mapId: preset.id,
+    ...(preset.junctions ? { mapGeography: { version: 1 as const, seed: preset.map!.seed, regions: preset.map!.regions } } : {}),
     match: { ...base.match, buildingScoreDivisor: data.scoring.buildingDivisor },
     // Режим пишется ТОЛЬКО когда он задан: пустое поле в состоянии и отсутствие поля —
     // разные вещи для ленты браузера, которая молчание читает как «режим неизвестен».

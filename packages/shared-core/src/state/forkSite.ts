@@ -1,6 +1,15 @@
 import type { FleetEdge, ForkAnchor, GameState, Planet, PlanetId, RoadPoint } from './gameState';
 import { forkAt, forkTAtStart, laneRoad } from './roads';
 
+/** Navigation nodes can be visited along a lane but own no cell in the mosaic. */
+export function isRouteJunction(id: string): boolean {
+  return id.startsWith('junction~');
+}
+
+export function isProvinceSite(p: Pick<Planet, 'id' | 'fork' | 'stationHost'>): boolean {
+  return !isForkSite(p) && !isRouteJunction(p.id);
+}
+
 /**
  * ПЛОЩАДКА КРЕПОСТИ НА РАЗВИЛКЕ (FORT-6.1, решение владельца 2026-09-29).
  *
