@@ -1,5 +1,6 @@
 {
   "scout_drone": {
+    "orbitalBombardment": false,
     "radarLevel": 3,
     "faction": "vanguard",
     "stats": {
@@ -462,6 +463,7 @@
     }
   },
   "scout": {
+    "orbitalBombardment": false,
     "signature": 1,
     "radarLevel": 3,
     "faction": "blue",
