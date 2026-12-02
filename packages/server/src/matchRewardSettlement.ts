@@ -28,7 +28,10 @@ export async function settleFinalMatch(
 ): Promise<{ materials: Record<string, number>; eligible: boolean }> {
   const { policy } = reward;
   const eligible = reward.reason === 'active' || reward.reason === 'eliminated';
-  const baseWarrants = eligible ? policy.baseWarrants : 0;
+  // Integer basis points give exact positive half-up rounding at every boundary.
+  const rounded = (base: number) => Math.floor((base * reward.formatFactor! + 5000) / 10000);
+  const baseWarrants = eligible ? (reward.formatFactor ? 10 * rounded(5) : policy.baseWarrants) : 0;
+  const baseMaterials = eligible ? (reward.formatFactor ? rounded(3) : policy.baseMaterialCount) : 0;
   const killWarrants = eligible ? Math.floor(reward.kills / policy.killsPerWarrant) : 0;
   const sovereigns = eligible
     ? Math.min(policy.maxSovereigns, Math.floor(reward.score / policy.scoreDivisor))
@@ -42,7 +45,7 @@ export async function settleFinalMatch(
   const materials: Record<string, number> = {};
   const roll = rng(reward.seed);
   const totalWeight = policy.materialPool.reduce((sum, entry) => sum + entry.weight, 0);
-  for (let i = 0; eligible && i < policy.baseMaterialCount + veteranMaterials; i++) {
+  for (let i = 0; i < baseMaterials + veteranMaterials; i++) {
     let value = roll() * totalWeight;
     const id = policy.materialPool.find((entry) => (value -= entry.weight) < 0)!.materialId;
     materials[id] = (materials[id] ?? 0) + 1;
@@ -57,7 +60,7 @@ export async function settleFinalMatch(
     killsPerWarrant: policy.killsPerWarrant,
     baseWarrants,
     killWarrants,
-    baseMaterials: eligible ? policy.baseMaterialCount : 0,
+    baseMaterials,
     veteranPoints: reward.veteranPoints,
     veteranMaterials,
     moduleChance: policy.moduleChance,

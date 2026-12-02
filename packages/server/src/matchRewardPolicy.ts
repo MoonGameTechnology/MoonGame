@@ -9,6 +9,7 @@ const amount = z.number().int().min(1).max(1_000_000);
 export const matchRewardPolicySchema = z
   .object({
     version: z.literal(1),
+    formatTempo: z.union([z.literal(100), z.literal(115), z.literal(130)]).optional(),
     scoreDivisor: amount,
     /** Hard per-match ceiling: colluding accounts can inflate peak score with legal wins. */
     maxSovereigns: z.number().int().min(0).max(1_000_000),
@@ -34,3 +35,16 @@ export const matchRewardPolicySchema = z
   })
   .strict();
 export type MatchRewardPolicy = z.infer<typeof matchRewardPolicySchema>;
+
+/** Only the server classifies creation. Unknown modes retain the pinned catalog policy. */
+export function officialRewardPolicy(
+  policy: MatchRewardPolicy | undefined,
+  speed: number,
+  official = true,
+  mode = 'standard',
+): MatchRewardPolicy | undefined {
+  const ordinary = ['standard', 'duel', 'capital_duel', 'capital_2v2'].includes(mode) ||
+    /^team_([2-9]|10)v\1$/.test(mode);
+  if (!policy || !official || !ordinary) return policy;
+  return { ...policy, formatTempo: speed <= 2 ? 130 : speed <= 8 ? 115 : 100 };
+}

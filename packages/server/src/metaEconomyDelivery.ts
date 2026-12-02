@@ -12,7 +12,8 @@ import type { MatchSnapshot, MatchStore } from './store';
 import { commitMatch } from './matchCommit';
 import type { SeatAccounts } from './commanderCredit';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
-import { finalRewardFacts } from './matchRewardFacts';
+import { finalRewardFacts, finalRewardReason } from './matchRewardFacts';
+import { currentSeatAccount } from './playerCareer';
 import { rewardPlayerKey } from './matchRewardProgress';
 
 type Metrics = Record<'recon' | 'logistics' | 'defense' | 'objectives', number>;
@@ -45,6 +46,16 @@ export function operationProgress(
     defense: Math.max(0, current.battles - baseline.battles, verified.defense ?? 0),
     objectives: Math.max(captured, verified.objectives ?? 0),
   };
+}
+
+/** Half-open intervals require positive common time. Count an account once across seats. */
+function peakRewardHumans(intervals: { account: string; start: number; end: number }[]): number {
+  let peak = 0;
+  for (const { start } of intervals) {
+    const active = new Set(intervals.filter(i => i.start <= start && start < i.end).map(i => i.account));
+    peak = Math.max(peak, active.size);
+  }
+  return peak;
 }
 
 export interface MetaRewardDeliveryDeps {
@@ -97,6 +108,45 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       try { await deps.career(snapshot); } catch (error) { deps.onError(error); }
     }
     const seats = await deps.seats(matchId)();
+    function metrics(player: string, baseline?: EconomyObservation) {
+      const claimedAt = state.players[player]!.claimedAt ?? 0;
+      const activity = (role: string) =>
+        snapshot.economyActivity?.[JSON.stringify([player, claimedAt, role])] ?? [];
+      const orderDays = [...new Set(activity('orders'))].map(Number).filter(Number.isSafeInteger);
+      const progress = operationProgress(state, player, baseline ?? observation(state, player), {
+        logistics: activity('logistics').length,
+        defense: activity('defense').length,
+        objectives: activity('objectives').length,
+      });
+      const points = () =>
+        Math.floor(progress.recon / thresholds.reconPerPoint) +
+        Math.floor(progress.logistics / thresholds.logisticsPerPoint) +
+        Math.floor(progress.defense / thresholds.defensePerPoint) +
+        Math.floor(progress.objectives / thresholds.objectivesPerPoint);
+      return { progress, points, orderDays, activity };
+    }
+    const ledger = snapshot.matchRewardProgress;
+    const intervals: { account: string; start: number; end: number }[] = [];
+    if (state.match.status === 'ended' && ledger?.policy.formatTempo) {
+      const owners = snapshot.career?.owners ?? {};
+      for (const player of Object.keys(owners)) {
+        const account = currentSeatAccount(state, owners, player);
+        if (!account) continue;
+        const seat = state.players[player];
+        if (!seat?.seated || seat.npc || seat.ai || !state.match.rewards?.[player]) continue;
+        const key = rewardPlayerKey(player, seat.claimedAt ?? 0);
+        const row = ledger.players[key];
+        if (!row || row.accountId !== account || row.previousOrderAt === undefined || row.lastOrderAt === undefined) continue;
+        const { points } = metrics(player, snapshot.economyObservations?.[key]);
+        const scale = snapshot.clock?.timeScale ?? 1;
+        const reason = finalRewardReason(ledger, row, Math.max(points(), row.battles.length, row.kills > 0 ? 1 : 0),
+          scale, state.match.endedAt ?? state.time);
+        if ((reason === 'active' || reason === 'eliminated') && row.previousOrderAt >= row.startedAt &&
+          row.lastOrderAt - row.previousOrderAt <= ledger.policy.maxAbsenceMs * scale)
+          intervals.push({ account, start: row.previousOrderAt, end: row.lastOrderAt });
+      }
+    }
+    const humans = peakRewardHumans(intervals);
     for (const [player, accountId] of Object.entries(seats)) {
       const seat = state.players[player];
       if (!seat?.seated || seat.npc || seat.ai) continue;
@@ -112,21 +162,8 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
           (saved?.response as EconomyObservation | undefined);
         if (!baseline)
           await tx.saveReceipt(baselineKey, 'observation-v1', observation(state, player));
-        const activity = (role: string): string[] =>
-          snapshot.economyActivity?.[JSON.stringify([player, seat.claimedAt ?? 0, role])] ?? [];
-        const activityCount = (role: keyof Metrics): number => activity(role).length;
-        const orderDays = [...new Set(activity('orders'))].map(Number).filter(Number.isSafeInteger);
-        const progress = operationProgress(state, player, baseline ?? observation(state, player), {
-          logistics: activityCount('logistics'),
-          defense: activityCount('defense'),
-          objectives: activityCount('objectives'),
-        });
+        const { progress, points, orderDays, activity } = metrics(player, baseline);
         const output: MatchRewardFacts[] = [];
-        const points = (): number =>
-          Math.floor(progress.recon / thresholds.reconPerPoint) +
-          Math.floor(progress.logistics / thresholds.logisticsPerPoint) +
-          Math.floor(progress.defense / thresholds.defensePerPoint) +
-          Math.floor(progress.objectives / thresholds.objectivesPerPoint);
         // New matches settle exactly once after the whole match ends. A player who
         // fought until elimination retains the same entitlement while waiting offline.
         if (snapshot.matchRewardProgress) {
@@ -140,7 +177,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
           const owned = row?.accountId === accountId ? row : undefined;
           const contribution = Math.max(points(), owned?.battles.length ?? 0, (owned?.kills ?? 0) > 0 ? 1 : 0);
           const finalReward = finalRewardFacts(ledger, owned, contribution,
-            snapshot.clock?.timeScale ?? 1, state.match.endedAt ?? state.time);
+            snapshot.clock?.timeScale ?? 1, state.match.endedAt ?? state.time, humans);
           if (Object.values(state.heroes ?? {}).some(hero => hero.stars !== undefined)) {
             finalReward.heroTokenCount = state.match.winner === player || state.match.winners?.includes(player) ? 3 : 1;
           }

@@ -38,6 +38,12 @@ describe('already committed match rewards', () => {
     expect(html).toContain('601 ÷ 2');
     expect(html).toContain('5 за участие + 7');
     expect(html).toContain('Шанс модуля: 5%');
+    view.receipts[0]!.warrants = 97;
+    view.receipts[0]!.matchReward.baseWarrants = 90;
+    view.receipts[0]!.matchReward.baseMaterials = 5;
+    const scaled = matchRewardsHtml(view, false, false);
+    expect(scaled).toContain('90 за участие + 7');
+    expect(scaled).toContain('Варранты</span><b>+97</b>');
     setLocale('en');
     expect(matchRewardsHtml(view, false, false)).toContain('participation until elimination');
   });

@@ -1,3 +1,4 @@
+import { officialRewardPolicy } from './matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from './vkOAuth';
 import { publicRegistrationTerms } from './registrationTerms';
 import { createPinnedStores } from './rulesets/persistence';
@@ -288,7 +289,7 @@ const loadMatch = createMatchLoader({
 // Seed the `dev` match into the store on boot if absent, so the registry can load it on the
 // first connection (dev continuity — a real match is created via the SV-2.4 /matches API).
 if (!(await stores.store.load('dev'))) {
-  const seed = createDevMatch(data, { id: 'dev', time: bootTime, matchRewardPolicy: metaCatalog.finalMatch });
+  const seed = createDevMatch(data, { id: 'dev', time: bootTime, matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, 1) });
   const snapshot = snapshotOf(seed);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
@@ -389,10 +390,10 @@ const identify: MatchApiDeps['identify'] = verifySession
 
 // Named so the match factory (below) can invoke it directly — `MatchApiDeps.createMatch` is
 // optional (a host may seed out of band), so the deps field alone reads as possibly-undefined.
-const createMatch = async (): Promise<CreatedMatch> => {
+const createMatch = async (official = false): Promise<CreatedMatch> => {
   if (matchCount >= MAX_MATCHES) throw new Error('match capacity reached'); // → 500, bounded
   const matchId = await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
-  const seed = createDevMatch(data, { id: matchId, time: Date.now(), matchRewardPolicy: metaCatalog.finalMatch });
+  const seed = createDevMatch(data, { id: matchId, time: Date.now(), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, 1, official) });
   const snapshot = snapshotOf(seed);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
@@ -400,7 +401,7 @@ const createMatch = async (): Promise<CreatedMatch> => {
   return { matchId, seats: Object.keys(seed.state.players) };
 };
 const matchApi: MatchApiDeps = {
-  createMatch,
+  createMatch: () => createMatch(),
   // Per-account create quota: running matches an account created through the route.
   ongoingMatchIds: () => stores.store.ongoingMatchIds(),
   // ENTRY-1: `preferredSlot`/`preferredFaction` доезжают до резолвера и до состояния.
@@ -552,7 +553,7 @@ const keeper =
         listOngoing: () => stores.store.ongoingMatchIds(),
         occupiedSeats: (id) => accountStore.occupiedSeats(id),
         create: async () => {
-          await createMatch();
+          await createMatch(true);
         },
         onError: (err) =>
           process.stderr.write(
