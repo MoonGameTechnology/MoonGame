@@ -57,7 +57,8 @@ import {
   canMessageSeat,
   worldsOf,
 } from './diploWindow';
-import { closeCoalitions, coalOpen, initCoalitionWindow, syncCoalitions } from './coalitionWindow';
+import { seatMembershipStatus } from './coalitionOffers';
+import { closeCoalitions, coalOpen, initCoalitionWindow, syncCoalitions, tickCoalitionTimers } from './coalitionWindow';
 import {
   fillWelcome,
   initSignInPages,
@@ -784,6 +785,7 @@ initNetSession({
     const cardSeat = document.getElementById('playercard')?.dataset.seat;
     const viewer = snap.playerId ?? ME;
     const contactChanged = cardSeat && s.players[viewer]?.knownFactions?.[cardSeat] !== snap.state.players[viewer]?.knownFactions?.[cardSeat];
+    const membershipChanged = cardSeat && seatMembershipStatus(s, viewer, cardSeat) !== seatMembershipStatus(snap.state, viewer, cardSeat);
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
     s = snap.state;
     if (changedMap) installMapGeometry(s);
@@ -800,7 +802,7 @@ initNetSession({
     if (diploShift && diploOpen && diploTab === 'diplo') renderDiplo();
     if (snap.playerId) ME = snap.playerId;
     market?.refresh();
-    if (contactChanged) refreshOpenPlayerCard();
+    if (contactChanged || membershipChanged) refreshOpenPlayerCard();
     // FOG-13: зрение этого снимка, а не прошлого. События дельты едут в журнал сразу
     // после снимка, раньше первого кадра (`onEvents`), а сервер пропустил их по
     // опознанным узлам ЭТОГО снимка: и новая карта, и мир, открывшийся обычной
@@ -3815,8 +3817,7 @@ function frame(nowReal: number, nativeGap: number) {
     lastTechAt = nowReal;
     techTree.repaint();
   }
-  // Keep the build window live while open (a finished build flips its row), throttled.
-
+  tickCoalitionTimers();
   // Keep the steward window live while open (countdown to control returning), throttled.
   if (steward && repaintDue(steward.isOpen(), nowReal, lastStewAt, PROGRESS_MS)) {
     lastStewAt = nowReal;

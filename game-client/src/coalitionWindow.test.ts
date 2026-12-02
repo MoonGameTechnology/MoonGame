@@ -5,7 +5,7 @@ import {
   type Action,
   type GameState,
 } from '../../packages/shared-core/src/index';
-import { initCoalitionWindow, openCoalitions, syncCoalitions } from './coalitionWindow';
+import { initCoalitionWindow, openCoalitions, syncCoalitions, tickCoalitionTimers } from './coalitionWindow';
 
 function element() {
   const listeners: Array<(event: { target: unknown }) => void> = [];
@@ -62,7 +62,7 @@ beforeEach(() => {
   initCoalitionWindow({
     state: () => env.state,
     me: () => 'p1',
-    names: () => ({ p1: 'Orion' }),
+    names: () => ({ p1: 'Orion', p2: 'Vega' }),
     ownerColor: () => '#fff',
     playerOrder: (action) => {
       env.orders.push(action);
@@ -141,20 +141,57 @@ describe('coalition invitation, kick and exit UI', () => {
     openCoalitions();
     panel.click('[data-coal]', { coal: 'c1' });
   }
-  it.each(['war', 'peace', 'pact'] as const)('offers an explicit invite during %s', (stance) => {
-    env.state.diplomacy = { 'p1|p2': stance };
+  it('only lists players who actually applied to this member', () => {
     openOwnCard();
-    expect(panel.innerHTML).toContain('data-invite="p2"');
-    panel.click('[data-invite]', { invite: 'p2' });
-    expect(env.orders).toEqual([expect.objectContaining({ type: 'diplomacy.declare', payload: { target: 'p2', stance: 'alliance' } })]);
+    expect(panel.innerHTML).not.toContain('Vega');
+    panel.click('[data-coal-offer]', { coalOffer: 'p2' });
+    expect(env.orders).toEqual([]);
+    env.state.diplomacyOffers = { 'p2>p1': 'alliance' };
+    syncCoalitions();
+    expect(panel.innerHTML).toContain(t('coal.applications'));
+    expect(panel.innerHTML).toContain('Vega');
+    expect(panel.innerHTML).toContain(t('coal.invite.accept'));
+    panel.click('[data-coal-offer]', { coalOffer: 'p2' });
+    expect(env.orders[0]).toMatchObject({ type: 'diplomacy.declare', payload: { target: 'p2', stance: 'alliance' } });
   });
-  it('updates the invitation after the server records it and suppresses another send', () => {
+  it('lets an outsider apply, wait for a reply or accept an invitation', () => {
     openOwnCard();
+    const c = env.state.coalitions!.c1!;
+    c.founder = 'p2';
+    c.members = ['p2'];
+    syncCoalitions();
+    expect(panel.innerHTML).toContain(t('coal.apply'));
+    const click = () => panel.click('[data-coal-offer]', { coalOffer: 'p2' });
+    click();
+    expect(env.orders[0]).toMatchObject({ type: 'diplomacy.declare', payload: { target: 'p2', stance: 'alliance' } });
     env.state.diplomacyOffers = { 'p1>p2': 'alliance' };
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.invite.waiting'));
-    panel.click('[data-invite]', { invite: 'p2' });
-    expect(env.orders).toEqual([]);
+    expect(panel.innerHTML).toContain(t('coal.apply.waiting'));
+    click();
+    expect(env.orders).toHaveLength(1);
+    env.state.diplomacyOffers = { 'p2>p1': 'alliance' };
+    syncCoalitions();
+    expect(panel.innerHTML).toContain(t('coal.invite.join'));
+    click();
+    expect(env.orders).toHaveLength(2);
+  });
+  it('shows each departing player by name on reopening the list and the detail card', () => {
+    openOwnCard(true);
+    env.state.coalitions!.c1!.departures = {
+      p1: { at: env.state.time + 86_400_000, kind: 'leave', by: 'p1' },
+      p2: { at: env.state.time + 3_600_000, kind: 'kick', by: 'p1' },
+    };
+    env.state.time += 60_000;
+    openCoalitions();
+    for (const open of [false, true]) {
+      if (open) panel.click('[data-coal]', { coal: 'c1' });
+      expect(panel.innerHTML).toContain(`Orion (${t('comms.you')})</b><span data-coal-timer="leave"`);
+      expect(panel.innerHTML).toContain('Vega</b><span data-coal-timer="kick"');
+      expect(panel.innerHTML).toContain(t('coal.departure.leave', { time: t('fmt.hours', { n: 23 }) + ' ' + t('fmt.minutes', { n: 59 }) }));
+    }
+    env.state.time += 60_000;
+    tickCoalitionTimers();
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.minutes', { n: 58 }) }));
   });
   it('asks before kicking and shows the server countdown without another kick button', () => {
     openOwnCard(true);
@@ -165,13 +202,13 @@ describe('coalition invitation, kick and exit UI', () => {
     expect(env.orders).toEqual([expect.objectContaining({ type: 'coalition.kick', payload: { target: 'p2' } })]);
     env.state.coalitions!.c1!.departures = { p2: { at: env.state.time + 86_400_000, kind: 'kick', by: 'p1' } };
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: '24.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: 24 }) }));
     expect(panel.innerHTML).not.toContain('data-kick="p2"');
     panel.click('[data-kick]', { kick: 'p2' });
     expect(env.orders).toHaveLength(1);
     env.state.time += 3_600_000;
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: '23.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: 23 }) }));
   });
   it('keeps the member card while leaving and then shows the remaining cooldown', () => {
     openOwnCard();
@@ -182,12 +219,12 @@ describe('coalition invitation, kick and exit UI', () => {
     env.state.coalitions!.c1!.departures = { p1: { at: env.state.time + 86_400_000, kind: 'leave', by: 'p1' } };
     syncCoalitions();
     expect(panel.innerHTML).not.toContain('class="cw-leave');
-    expect(panel.innerHTML).toContain(t('coal.departure.leave', { time: t('fmt.hours', { n: '24.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.leave', { time: t('fmt.hours', { n: 24 }) }));
     env.state.coalitions = {};
     env.state.coalitionJoinAfter = { p1: env.state.time + 172_800_000 };
     syncCoalitions();
     expect(panel.innerHTML).not.toContain('class="cw-create"');
-    expect(panel.innerHTML).toContain(t('coal.cooldown', { time: t('fmt.hours', { n: '48.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.cooldown', { time: t('fmt.hours', { n: 48 }) }));
   });
   it('shows real departure hours at ×24 and preserves the deadline after a ×2 restart', () => {
     const hour = 3_600_000;
@@ -198,10 +235,10 @@ describe('coalition invitation, kick and exit UI', () => {
       at: env.state.time + 24 * hour * 24, wallAt: wall + 24 * hour, kind: 'kick', by: 'p1',
     } };
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: '24.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: 24 }) }));
     env.state.time += 24 * hour; // One real hour, not one day.
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: '23.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: 23 }) }));
     env.state = JSON.parse(JSON.stringify(env.state)) as GameState;
     env.state.coalitionClock = { wallTime: wall + hour, gameTime: env.state.time, timeScale: 2 };
     env.state.coalitions!.c1!.departures!.p2!.at = env.state.time + 23 * hour * 2;
@@ -210,7 +247,7 @@ describe('coalition invitation, kick and exit UI', () => {
     expect(panel.htmlWrites).toBe(writesBeforeRebase); // Keep the focused editor during a clock rebase.
     env.state.time += 2 * hour;
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: '22.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.kick', { time: t('fmt.hours', { n: 22 }) }));
   });
   it('maps a legacy game deadline through the server anchor and shows real cooldown hours', () => {
     const hour = 3_600_000;
@@ -221,26 +258,29 @@ describe('coalition invitation, kick and exit UI', () => {
       at: env.state.time + 24 * hour * 24, kind: 'leave', by: 'p1',
     } };
     syncCoalitions();
-    expect(panel.innerHTML).toContain(t('coal.departure.leave', { time: t('fmt.hours', { n: '24.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.departure.leave', { time: t('fmt.hours', { n: 24 }) }));
     env.state.coalitions = {};
     env.state.coalitionJoinAfter = { p1: wall + 48 * hour };
     env.state.time += 48 * hour; // Two real hours.
     syncCoalitions();
     expect(panel.innerHTML).not.toContain('class="cw-create"');
-    expect(panel.innerHTML).toContain(t('coal.cooldown', { time: t('fmt.hours', { n: '46.0' }) }));
+    expect(panel.innerHTML).toContain(t('coal.cooldown', { time: t('fmt.hours', { n: 46 }) }));
   });
-  it('refreshes a candidate invitation when their real cooldown expires', () => {
+  it('allows a membership application after the recipient cooldown expires', () => {
     const hour = 3_600_000;
     const wall = 1_800_000_000_000;
     env.state.coalitionClock = { wallTime: wall, gameTime: env.state.time, timeScale: 24 };
     env.state.coalitionJoinAfter = { p2: wall + 48 * hour };
     openOwnCard();
-    const button = (): string => panel.innerHTML.match(/<button[^>]*data-invite="p2"[^>]*>/)![0];
+    env.state.coalitions!.c1!.founder = 'p2';
+    env.state.coalitions!.c1!.members = ['p2'];
+    syncCoalitions();
+    const button = (): string => panel.innerHTML.match(/<button[^>]*data-coal-offer="p2"[^>]*>/)![0];
     expect(button()).toContain('disabled');
     env.state.time += 48 * hour * 24;
     syncCoalitions();
     expect(button()).not.toContain('disabled');
-    panel.click('[data-invite]', { invite: 'p2' });
+    panel.click('[data-coal-offer]', { coalOffer: 'p2' });
     expect(env.orders[0]).toMatchObject({ type: 'diplomacy.declare', payload: { target: 'p2', stance: 'alliance' } });
   });
   it('hides kick controls from ordinary members and guards synthetic clicks', () => {
@@ -279,7 +319,7 @@ describe('team mode: the team is the coalition (owner 2026-11-21)', () => {
     expect(panel.innerHTML).toContain('id="cw-text"');
     expect(panel.innerHTML).not.toContain('cw-leave');
     expect(panel.innerHTML).not.toContain('data-kick');
-    expect(panel.innerHTML).not.toContain('data-invite');
+    expect(panel.innerHTML).not.toContain('data-coal-offer');
     expect(panel.innerHTML).not.toContain('cw-mem empty');
   });
   it('keeps the old hint for a team match started before teams were coalitions', () => {
