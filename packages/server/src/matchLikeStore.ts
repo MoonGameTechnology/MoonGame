@@ -18,8 +18,8 @@ export interface MatchLikeStore {
   give(like: MatchLike, perMatch: number, cooldownSince: number): Promise<LikeOutcome>;
   /** Receivers the giver liked in this match. */
   given(matchId: string, from: string): Promise<string[]>;
-  /** Receivers the giver liked in any match after `since`. */
-  recent(from: string, since: number): Promise<string[]>;
+  /** Receivers the giver liked in any match after `since`, each with the latest such like. */
+  recent(from: string, since: number): Promise<Array<{ to: string; at: number }>>;
   /** How many likes the account received in this match. */
   received(matchId: string, to: string): Promise<number>;
 }
@@ -38,8 +38,11 @@ export class MemoryMatchLikeStore implements MatchLikeStore {
   async given(matchId: string, from: string): Promise<string[]> {
     return this.rows.filter((r) => r.matchId === matchId && r.from === from).map((r) => r.to);
   }
-  async recent(from: string, since: number): Promise<string[]> {
-    return [...new Set(this.rows.filter((r) => r.from === from && r.at > since).map((r) => r.to))];
+  async recent(from: string, since: number): Promise<Array<{ to: string; at: number }>> {
+    const latest = new Map<string, number>();
+    for (const r of this.rows)
+      if (r.from === from && r.at > since) latest.set(r.to, Math.max(r.at, latest.get(r.to) ?? r.at));
+    return [...latest].map(([to, at]) => ({ to, at }));
   }
   async received(matchId: string, to: string): Promise<number> {
     return this.rows.filter((r) => r.matchId === matchId && r.to === to).length;
@@ -89,12 +92,12 @@ export class PostgresMatchLikeStore implements MatchLikeStore {
     );
     return r.rows.map((row) => row.to_id);
   }
-  async recent(from: string, since: number): Promise<string[]> {
-    const r = await this.pool.query<{ to_id: string }>(
-      'SELECT DISTINCT to_id FROM match_likes WHERE from_id = $1 AND at > $2',
+  async recent(from: string, since: number): Promise<Array<{ to: string; at: number }>> {
+    const r = await this.pool.query<{ to_id: string; at: string }>(
+      'SELECT to_id, max(at) AS at FROM match_likes WHERE from_id = $1 AND at > $2 GROUP BY to_id',
       [from, since],
     );
-    return r.rows.map((row) => row.to_id);
+    return r.rows.map((row) => ({ to: row.to_id, at: Number(row.at) }));
   }
   async received(matchId: string, to: string): Promise<number> {
     const r = await this.pool.query<{ n: number }>(

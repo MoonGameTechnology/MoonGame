@@ -182,8 +182,10 @@ Commerce (товары `sovereigns_*`: база плюс `bonusSovereigns`), е�
 `likes` (ключ — матч и дающий), дальше медаль платит обычной выплатой степени. Дающий получает
 `likes.giverSovereigns` (50 ◆) за каждый принятый лайк — `MetaEconomy.claimLikeReward`, квитанция
 `like-reward` с ключом `like:<матч>:<получатель>`, повтор не платит. Получатель видит
-только число. Лайки ставят на экране итогов (`game-client/src/matchLikesPanel.ts`), строки —
-таблица `match_likes`, их стирает удаление аккаунта. Арт медали временный:
+только число. Лайки ставят в таблице партии на экране итогов (`game-client/src/endScreen.ts`,
+колонка — `matchLikesPanel.ts`, что в ней стоит — `decisions/matchStandings.ts`): кнопка только у
+мест из `targets`, у места на перезарядке — «снова через N д» по `cooldown`. Строки — таблица
+`match_likes`, их стирает удаление аккаунта. Арт медали временный:
 [задание](mockups/season-pass/ART-BRIEF.md).
 
 Экран «Магазин» хаба (`game-client/src/shopScreen.ts`, решения — `decisions/shopView.ts`)
@@ -236,7 +238,7 @@ Commerce (товары `sovereigns_*`: база плюс `bonusSovereigns`), е�
 | `POST /meta-economy/corp-style/buy` | `offerId`: стиль базы за ◆ главы; отказы `E_NOT_MEMBER`, `E_FORBIDDEN`, `E_SOVEREIGNS`, `E_ALREADY_OWNED`, `E_META_OFFER` |
 | `POST /meta-economy/corp-style/apply` | `styleId`: купленный стиль или `standard`; отказы `E_NOT_MEMBER`, `E_FORBIDDEN`, `E_CORP_STYLE` |
 | `POST /profiles/rewards/medals` | Без body: выплата невыплаченных степеней медалей, ответ `granted` |
-| `GET /matches/:id/likes` | Лайки вызывающего в матче: `open`, `until`, `remaining`, `given`, `targets` (места), `received` |
+| `GET /matches/:id/likes` | Лайки вызывающего в матче: `open`, `until`, `remaining`, `given`, `targets` (места), `cooldown` (место → когда снова можно, пока лайки открыты), `received` |
 | `POST /matches/:id/likes` | `player` (место): лайк; отказы `E_NOT_ENDED`, `E_CLOSED`, `E_NOT_PARTICIPANT`, `E_TARGET`, `E_LIMIT`, `E_COOLDOWN` |
 | `GET /meta-market` | Баланс, доступ к торговле, лоты и история |
 | `POST /meta-market/material/list`, `/buy`, `/cancel` | Материальные лоты; list: `materialId,quantity,price,requestId`, buy: `listingId,tradeId`, cancel: `listingId` |

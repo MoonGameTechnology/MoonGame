@@ -160,8 +160,13 @@ describe('likes after a network match (owner 2026-12-02)', () => {
   it('the same player again only after 14 days, whatever the match', async () => {
     const { app, profiles, clock, matches, like, read } = await fixture();
     try {
+      const likedAt = clock.now;
       expect((await like('1', 'm1', 'p2')).statusCode).toBe(200);
-      expect((await read('1', 'm2')).targets).not.toContain('p2');
+      const m2 = await read('1', 'm2');
+      expect(m2.targets).not.toContain('p2');
+      // The panel says when: «again in N d», from the latest like of the pair.
+      expect(m2.cooldown).toEqual({ p2: likedAt + MATCH_LIKES.pairCooldownMs });
+      expect((await read('1', 'm1')).cooldown).toBeUndefined(); // liked here: «Liked», not a cooldown
       expect((await like('1', 'm2', 'p2')).json()).toEqual({ error: 'E_COOLDOWN' });
       expect((await like('1', 'm2', 'p3')).statusCode).toBe(200);
       // 14 days later, in a match still inside its window, p2 can be liked again.
@@ -192,7 +197,10 @@ function storeContract(name: string, make: () => MatchLikeStore, tag = '') {
       expect(await like('b', 1050, `${m}x`)).toBe('E_COOLDOWN');
       expect(await like('b', 1100, `${m}x`)).toBe('ok');
       expect((await s.given(m, a)).sort()).toEqual([`b${tag}`, `c${tag}`]);
-      expect((await s.recent(a, 1001)).sort()).toEqual([`b${tag}`, `c${tag}`]);
+      expect((await s.recent(a, 1001)).sort((x, y) => x.to.localeCompare(y.to))).toEqual([
+        { to: `b${tag}`, at: 1100 },
+        { to: `c${tag}`, at: 1002 },
+      ]);
       expect(await s.received(m, `b${tag}`)).toBe(1);
     });
   });

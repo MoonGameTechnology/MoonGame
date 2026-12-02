@@ -299,55 +299,166 @@
 #endscreen{display:none;position:fixed;inset:0;z-index:56;align-items:center;justify-content:center;
   padding:20px;background:rgba(1,6,9,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
 #endscreen.show{display:flex;}
-#endscreen .es-box{width:min(440px,94vw);max-height:92vh;overflow:auto;background:var(--glass);
-  border:1px solid var(--cyan);border-radius:12px;padding:22px 22px 18px;text-align:center;
-  box-shadow:0 0 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(53,214,230,.06);}
-#endscreen .es-head{font-size:30px;font-weight:800;line-height:1.1;}
-#endscreen .es-head.win{color:#4fe0b0;text-shadow:0 0 18px rgba(79,224,176,.45);}
-#endscreen .es-head.lose{color:#e5484d;text-shadow:0 0 18px rgba(229,72,77,.4);}
-#endscreen .es-head.draw{color:var(--amber);text-shadow:0 0 18px rgba(232,178,74,.4);}
-#endscreen .es-why{margin-top:7px;font-size:var(--fs-body);color:var(--dim);}
-#endscreen .es-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:18px 0 6px;}
-/* С боевым счётом PvE (PVR-6.20) клеток шесть: на широком экране — три колонки, иначе лишняя
-   строка уводила кнопки итогов под край окна. На телефоне три не помещаются по ширине — там две,
-   но плотнее, и панель итогов, как и раньше, встаёт на экран целиком. */
-#endscreen .es-grid.tri{grid-template-columns:repeat(3,1fr);}
-@media (max-width:600px){
-  #endscreen .es-grid.tri{grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 4px;}
-  #endscreen .es-grid.tri .es-cell{padding:6px 10px;gap:1px;}
-}
-#endscreen .es-cell{border:1px solid var(--line-hi);border-radius:8px;padding:9px 10px;background:rgba(6,18,22,.6);
-  display:flex;flex-direction:column;gap:3px;}
-#endscreen .es-cell.wide{grid-column:1 / -1;}
-#endscreen .es-k{font-size:var(--fs-caption);color:var(--dim);}
-#endscreen .es-v{font-size:18px;font-weight:700;color:#eafffb;font-variant-numeric:tabular-nums;}
-#endscreen .es-v small{font-size:var(--fs-caption);color:var(--dim);font-weight:400;}
-#endscreen .es-xp{margin:8px 0 2px;font-size:var(--fs-body);color:var(--amber);font-weight:700;}
-#endscreen .es-xp .lvl{display:block;margin-top:3px;font-size:var(--fs-caption);color:var(--cyan);font-weight:400;}
-/* Итог забега Sector Zero по частям (PVR-5.4): забег и задачи — строками, сумма — внизу. */
-#endscreen .es-run{text-align:left;margin:12px 0 4px;border:1px solid var(--line-hi);border-radius:8px;padding:8px 10px;background:rgba(6,18,22,.6);}
-#endscreen .es-rewards h3{margin:0 0 9px;font-size:var(--fs-body);color:var(--cyan);}
-#endscreen .es-run ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;}
-#endscreen .es-run li{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-body);color:var(--dim);}
-#endscreen .es-run li b{font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;}
-#endscreen .es-run li.task.done span{color:var(--ink);}
-#endscreen .es-run li.task.done b{color:#5fd07a;}
+/* Окно итогов по макету владельца 2026-12-02: «сводка штаба», без глянца. Срезанные углы и
+   линии-волоски вместо плашек; цвет — только у исхода и валют, всё остальное — голубой темы. */
+#endscreen .es-box{--es-cut:14px;width:min(460px,94vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;text-align:left;
+  background:var(--sf-panel);outline:1px solid var(--sf-panel-edge);outline-offset:-1px;box-shadow:var(--sf-shadow);
+  clip-path:polygon(var(--es-cut) 0,100% 0,100% calc(100% - var(--es-cut)),calc(100% - var(--es-cut)) 100%,0 100%,0 var(--es-cut));
+  font-family:var(--sf-font);color:var(--sf-text);}
+#endscreen .es-box.wide{width:min(1120px,96vw);}
+#endscreen .es-ic{width:20px;height:20px;flex:none;color:var(--cyan);}
+#endscreen .es-kick{margin:0;font-size:var(--fs-caption);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6f949e;}
+/* Шапка: знак исхода, исход и причина; справа сводка — место, очки, длительность. */
+#endscreen .es-top{display:flex;align-items:center;gap:20px;padding:24px 28px;border-bottom:1px solid var(--line);}
+#endscreen .es-emblem{display:grid;place-items:center;flex:none;width:60px;height:60px;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+  --tone:79,224,176;background:rgba(var(--tone),.08);outline:1px solid rgba(var(--tone),.5);outline-offset:-1px;}
+#endscreen .es-emblem.lose{--tone:255,122,106;}
+#endscreen .es-emblem.draw{--tone:255,180,58;}
+#endscreen .es-emblem .es-ic{width:34px;height:34px;color:rgb(var(--tone));stroke-width:14;}
+#endscreen .es-title{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+#endscreen .es-head{font-size:30px;font-weight:600;line-height:1.15;}
+#endscreen .es-head.win{color:#4fe0b0;}
+#endscreen .es-head.lose{color:var(--dn);}
+#endscreen .es-head.draw{color:var(--amber);}
+#endscreen .es-why{font-size:var(--fs-body);color:var(--sf-dim);}
+#endscreen .es-sum{display:flex;margin:0;}
+#endscreen .es-sum-i{display:flex;flex-direction:column;gap:4px;padding:0 24px;border-left:1px solid var(--line);}
+#endscreen .es-sum-i:last-child{padding-right:0;}
+#endscreen .es-sum dd{margin:0;font-size:26px;font-weight:600;color:var(--sf-hi);font-variant-numeric:tabular-nums;white-space:nowrap;}
+#endscreen .es-sum dd small{font-size:var(--fs-heading);color:#6f949e;font-weight:500;}
+/* Тело: слева империя и награды, справа (широкое окно) — таблица партии. */
+/* Шапка и кнопки на месте, прокручивается середина: кнопки итогов не уходят под край. */
+#endscreen .es-body{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);}
+#endscreen .es-top,#endscreen .es-acts{flex:none;}
+#endscreen .es-box.wide .es-body{grid-template-columns:340px minmax(0,1fr);}
+#endscreen .es-side{display:flex;flex-direction:column;gap:18px;padding:20px 28px;}
+#endscreen .es-box.wide .es-side{border-right:1px solid var(--line);}
+#endscreen .es-stats{list-style:none;margin:4px 0 0;padding:0;}
+#endscreen .es-stat{display:flex;align-items:center;gap:12px;min-height:40px;border-bottom:1px solid var(--line);}
+#endscreen .es-stat.dur{display:none;}
+#endscreen .es-k{flex:1;min-width:0;font-size:var(--fs-body);color:var(--sf-dim);}
+#endscreen .es-v{font-size:var(--fs-heading);font-weight:600;color:var(--sf-hi);font-variant-numeric:tabular-nums;}
+/* Опыт — строкой награды янтарём; итоги полигона и забега — обычным абзацем. */
+#endscreen .es-xp{font-size:var(--fs-body);color:var(--amber);font-weight:600;}
+#endscreen .es-xp.es-stat{flex-wrap:wrap;}
+#endscreen .es-xp .es-ic,#endscreen .es-xp .es-v{color:var(--amber);}
+#endscreen .es-xp .es-k{font-weight:400;}
+#endscreen .es-xp .lvl{flex-basis:100%;padding:0 0 8px 32px;font-size:var(--fs-caption);color:var(--cyan);font-weight:400;}
+/* Начисления, итог забега Sector Zero (PVR-5.4) и операции — строками с волосками. */
+#endscreen .es-run{text-align:left;}
+#endscreen .es-rewards h3{margin:0 0 4px;font-size:var(--fs-caption);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6f949e;}
+#endscreen .es-run ul{list-style:none;margin:0;padding:0;}
+#endscreen .es-run li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:var(--fs-body);color:var(--sf-dim);}
+#endscreen .es-run li b{font-variant-numeric:tabular-nums;color:var(--sf-hi);white-space:nowrap;}
+#endscreen .es-run li.task.done span{color:var(--sf-text);}
+#endscreen .es-run li.task.done b{color:var(--up);}
 /* Реплика союзного офицера под итогом операции главы VI (PVR-8.5, §8.9). */
 #endscreen .es-op-say{margin:7px 0 0;font-size:var(--fs-caption);color:#4a8cff;}
-#endscreen .es-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line-hi);font-size:var(--fs-body);color:var(--amber);font-weight:700;}
+#endscreen .es-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding-top:8px;font-size:var(--fs-body);color:var(--amber);font-weight:600;}
 #endscreen .es-next{margin:7px 0 0;font-size:var(--fs-caption);color:var(--cyan);}
 #endscreen .es-loot{margin:6px 0 0;font-size:var(--fs-body);color:#e6d8a8;}
 #endscreen .es-blueprint{color:#ffcf6b;font-weight:600;}
-#endscreen .es-acts{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;}
+/* Таблица партии: место, сторона полоской её цвета, очки, провинции, отметка. Своя строка —
+   голубой полосой слева. */
+#endscreen .es-main{display:flex;flex-direction:column;gap:10px;padding:20px 28px;min-width:0;}
+#endscreen .es-main-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;}
+#endscreen .es-likes-hint{margin:0;font-size:var(--fs-body);color:var(--sf-dim);}
+#endscreen .es-likes-hint .pay{color:var(--cur-sovereigns);font-weight:600;}
+#endscreen .es-tr{display:grid;grid-template-columns:40px minmax(0,1fr) 80px 96px 140px;align-items:center;gap:12px;padding-right:12px;}
+#endscreen .es-main.nolikes .es-tr{grid-template-columns:40px minmax(0,1fr) 80px 96px;}
+#endscreen .es-th{padding-bottom:8px;border-bottom:1px solid var(--line-hi);font-size:var(--fs-caption);font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#6f949e;}
+#endscreen .es-th > span:first-child{padding-left:15px;}
+#endscreen .es-th > span:nth-child(n+3){text-align:right;}
+#endscreen .es-table{list-style:none;margin:0;padding:0;}
+#endscreen .es-table .es-tr{min-height:52px;border-bottom:1px solid var(--line);}
+#endscreen .es-tr.me{background:linear-gradient(90deg,rgba(53,214,230,.10),rgba(53,214,230,0) 70%);}
+#endscreen .es-place{align-self:stretch;display:flex;align-items:center;padding-left:12px;border-left:3px solid transparent;
+  font-size:var(--fs-body);font-weight:600;color:#6f949e;font-variant-numeric:tabular-nums;}
+#endscreen .es-tr.me .es-place{border-left-color:var(--cyan);color:var(--cyan);}
+#endscreen .es-who{display:flex;align-items:center;gap:12px;min-width:0;}
+#endscreen .es-stripe{flex:none;width:4px;height:28px;background:var(--side,var(--line-hi));}
+#endscreen .es-nm{display:flex;flex-direction:column;min-width:0;}
+#endscreen .es-nm b{font-size:var(--fs-heading);font-weight:600;color:var(--sf-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#endscreen .es-nm small{font-size:var(--fs-caption);color:#6f949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#endscreen .es-pts-m{display:none;}
+#endscreen .es-pts,#endscreen .es-prov{text-align:right;font-size:var(--fs-heading);font-variant-numeric:tabular-nums;}
+#endscreen .es-pts{font-weight:600;color:var(--sf-hi);}
+#endscreen .es-prov{color:var(--sf-dim);}
+#endscreen .es-lk{display:flex;justify-content:flex-end;}
+#endscreen .es-like{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line-hi);
+  background:var(--sf-inset);color:var(--sf-text);font:500 var(--fs-body) var(--sf-font);cursor:pointer;}
+#endscreen .es-like .es-ic{width:16px;height:16px;}
+#endscreen .es-like:hover:not(:disabled){border-color:var(--cyan);}
+#endscreen .es-like:disabled:not(.done){opacity:.45;cursor:default;}
+#endscreen .es-like.done{border-color:color-mix(in srgb,var(--up) 50%,transparent);background:color-mix(in srgb,var(--up) 8%,transparent);color:var(--up);cursor:default;}
+#endscreen .es-like.done .es-ic,#endscreen .es-like-got,#endscreen .es-like-got .es-ic{color:var(--up);}
+#endscreen .es-like-got,#endscreen .es-like-wait{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-body);white-space:nowrap;}
+#endscreen .es-like-got .es-ic,#endscreen .es-like-wait .es-ic{width:16px;height:16px;}
+#endscreen .es-like-wait,#endscreen .es-like-wait .es-ic{color:#6f949e;}
+#endscreen .es-trim{margin:0;font-size:var(--fs-caption);color:#6f949e;}
+/* Действия: на ПК — «поле боя» ссылкой слева, «В меню» и главная справа. */
+#endscreen .es-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding:14px 28px;
+  border-top:1px solid var(--line);background:rgba(3,14,18,.6);}
 /* Вид кнопок итога — классами .btn-main/.btn-second/.btn-quiet (UIX-11.2); здесь только размер и место. */
-#endscreen .es-btn{flex:1 1 45%;min-width:120px;padding:12px;border-radius:8px;font-size:var(--fs-body);}
+#endscreen .es-btn{flex:1 1 40%;min-width:120px;min-height:48px;padding:0 24px;font-size:var(--fs-heading);}
 #endscreen .es-btn.wide{flex-basis:100%;}
+#endscreen .es-btn.btn-quiet{min-height:44px;}
+#endscreen .es-box.wide .es-btn{flex:0 0 auto;}
+#endscreen .es-box.wide .es-btn.btn-quiet{order:-1;margin-right:auto;padding:0 4px;}
 /* ×2 за ролик (YAG-3.2) — под наградой забега, во всю ширину, золотом наград: так же горит
    предложение ролика в кошельке хаба (.tw-ad). Золото здесь — цвет награды, а не четвёртый стиль. */
-#endscreen .es-btn.ad{display:block;width:100%;margin-top:10px;cursor:pointer;font:700 var(--fs-body) var(--sf-font);
+#endscreen .es-btn.ad{display:block;width:100%;min-height:44px;cursor:pointer;font:700 var(--fs-body) var(--sf-font);
   font-variant-numeric:tabular-nums;border:1px solid #c99a3b;color:#ffcf6b;background:rgba(255,190,80,.08);}
 #endscreen .es-btn.ad:hover{border-color:#ffcf6b;background:rgba(255,190,80,.16);}
-#endscreen .es-note{margin:8px 0 0;font-size:var(--fs-body);color:var(--cyan);}
+#endscreen .es-note{margin:0;font-size:var(--fs-body);color:var(--cyan);}
+/* Телефон: одна колонка; сводка — место справа от исхода, длительность — в строке цифр;
+   цифры — ровной строкой по центру ячеек; в таблице очки под именем. */
+@media (max-width:760px){
+  #endscreen{padding:0;align-items:stretch;}
+  #endscreen .es-box,#endscreen .es-box.wide{--es-cut:0px;width:100%;max-height:none;height:100%;display:flex;flex-direction:column;}
+  #endscreen .es-body,#endscreen .es-box.wide .es-body{grid-template-columns:minmax(0,1fr);align-content:start;}
+  #endscreen .es-box.wide .es-side{border-right:0;}
+  #endscreen .es-top{gap:14px;padding:20px 0 14px;margin:0 16px;}
+  #endscreen .es-emblem{width:52px;height:52px;}
+  #endscreen .es-emblem .es-ic{width:28px;height:28px;}
+  #endscreen .es-head{font-size:24px;}
+  #endscreen .es-why{font-size:var(--fs-caption);}
+  #endscreen .es-sum-i{padding:0;border:0;align-items:flex-end;}
+  #endscreen .es-sum-i:not(:first-child){display:none;}
+  #endscreen .es-sum dd{font-size:24px;}
+  #endscreen .es-sum dd small{font-size:var(--fs-body);}
+  #endscreen .es-side{gap:14px;padding:14px 16px 0;}
+  #endscreen .es-sec > .es-kick{display:none;}
+  #endscreen .es-stats{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));margin:0;padding-bottom:14px;border-bottom:1px solid var(--line);}
+  #endscreen .es-stats.tri{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px;}
+  #endscreen .es-stat,#endscreen .es-stat.dur{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;
+    column-gap:4px;row-gap:2px;min-height:0;padding:2px 4px;border-bottom:0;text-align:center;}
+  #endscreen .es-stat .es-v{font-size:var(--fs-body);white-space:nowrap;}
+  #endscreen .es-stats .es-stat + .es-stat{border-left:1px solid var(--line);}
+  #endscreen .es-stats.tri .es-stat:nth-child(3n+1){border-left:0;}
+  #endscreen .es-stat .es-ic{width:16px;height:16px;}
+  #endscreen .es-stat .es-k{grid-row:2;grid-column:1 / -1;font-size:var(--fs-caption);color:#6f949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #endscreen .es-xp.es-stat{display:flex;padding:0;border-bottom:1px solid var(--line);min-height:40px;text-align:left;}
+  #endscreen .es-xp.es-stat .es-k{font-size:var(--fs-body);color:var(--sf-dim);}
+  #endscreen .es-rewards ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;}
+  #endscreen .es-rewards li{font-size:var(--fs-caption);}
+  #endscreen .es-main{padding:14px 16px;}
+  #endscreen .es-main-head{flex-wrap:nowrap;}
+  #endscreen .es-likes-hint{font-size:var(--fs-caption);text-align:right;}
+  #endscreen .es-th{display:none;}
+  #endscreen .es-table{border-top:1px solid var(--line-hi);}
+  #endscreen .es-tr,#endscreen .es-main.nolikes .es-tr{grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding-right:2px;}
+  #endscreen .es-table .es-tr{min-height:54px;}
+  #endscreen .es-pts,#endscreen .es-prov,#endscreen .es-fac{display:none;}
+  #endscreen .es-pts-m{display:block;font-variant-numeric:tabular-nums;}
+  #endscreen .es-like{width:44px;padding:0;justify-content:center;}
+  #endscreen .es-like > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  #endscreen .es-like-wait{font-size:var(--fs-caption);}
+  #endscreen .es-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));}
+  #endscreen .es-btn,#endscreen .es-box.wide .es-btn{min-width:0;padding:0 12px;}
+  #endscreen .es-btn.wide,#endscreen .es-box.wide .es-btn.btn-quiet{grid-column:1 / -1;order:0;margin:0;}
+}
 
 @media (max-width:720px), ((hover: none) and (pointer: coarse) and (max-height: 520px)){
   /* phones: same two rows, everything a touch tighter (nick + standing stay visible) */
@@ -481,15 +592,5 @@
 @media (max-width:480px){
   #tbetacap{display:none;}
 }
-/* Likes after a network match (owner 2026-12-02): up to three players, a count for the receiver. */
-.es-likes{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--sf-inset);text-align:left;}
-.es-likes-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:var(--fs-caption);color:var(--sf-dim);}
-.es-likes-head b{font-size:var(--fs-body);color:var(--sf-hi);}
-.es-likes-got{margin-left:auto;color:var(--up);font-weight:600;}
-.es-likes-pay{color:var(--cur-sovereigns);font-weight:600;}
-.es-likes-list{display:flex;flex-wrap:wrap;gap:6px;}
-.es-like{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--line-hi);border-radius:999px;background:var(--glass);color:var(--sf-text);font:inherit;cursor:pointer;}
-.es-like small{color:var(--up);}
-.es-like.done{border-color:color-mix(in srgb,var(--up) 50%,transparent);}
-.es-like:disabled:not(.done){opacity:.45;cursor:default;}
-.es-like:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+/* Likes after a network match (owner 2026-12-02): a column of the standings (#endscreen above). */
+.es-like:focus-visible{outline:2px solid var(--cyan);outline-offset:-4px;}
