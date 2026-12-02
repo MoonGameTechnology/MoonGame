@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Хозяин боковой панели (REFM-225): какую карточку показать (`panelHtml`), лист с кэшем
  * разметки и дверью перерисовки, живые сроки в нём, досье по наведению и по тапу, подъём
@@ -889,7 +890,7 @@ function onSideClick(ev: MouseEvent): void {
     // Ремонт за Суверены: сначала ядро чинит, потом профиль платит — отвергнутый ремонт
     // (бой начался между кадром и нажатием) не должен стоить игроку валюты.
     const f = s.fleets[arg || selFleet!];
-    if (!f || !isSectorZeroRun()) return;
+    if (!MATCH_PURCHASES_ENABLED || !f || !isSectorZeroRun()) return;
     const hull = missingHull(f, data);
     const paid = changeSectorZeroProgress(sectorProgress, { kind: 'premium-repair', hull }, data);
     if (!paid) {

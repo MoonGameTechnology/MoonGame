@@ -33,7 +33,7 @@ import { maybeIntro, openCodex } from './helpCenter';
 import { initHubWallet } from './hubWallet';
 import { inviteTargets, joinByNumber, refreshMyMatches } from './matchBrowser';
 import { avaMatchId } from '../../packages/protocol/src/ava';
-import { leavesToSectorZero, leaveMatch, startProvingGround } from './matchLifecycle';
+import { leaveMatch, startProvingGround } from './matchLifecycle';
 import { type MetaState, parseMetaState } from './meta';
 import { initMetaEconomy } from './metaEconomyScreen';
 import { initMetaMarket } from './metaMarketScreen';
@@ -312,17 +312,6 @@ export function startSovereignWallet(): void {
   });
   window.setInterval(sync, 30_000);
   sync();
-}
-
-/** Нажатие на золото в партии ведёт в магазин (заказ владельца 2026-11-04) — тем же выходом,
- *  что ⌂: сетевой мир идёт без нас, одиночная партия сохраняется. `false` — магазина нет
- *  (страница Sector Zero) или выход ведёт в меню Sector Zero, а не в хаб. */
-export function leaveToShop(): boolean {
-  if (!shop || leavesToSectorZero()) return false;
-  $('tomenu').click();
-  shop.show('sovereigns');
-  hubTab('shop');
-  return true;
 }
 
 export let news: ReturnType<typeof initNews> | null = null;

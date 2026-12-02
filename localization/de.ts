@@ -958,7 +958,6 @@ export const de: Record<string, string> = {
   'data.landing-shuttle': 'Landungsshuttle',
   'donate.aria': 'Sovereigns: {n}. Aufladen',
   'donate.open': 'Sovereign-Shop',
-  'donate.where': 'Der Shop öffnet sich über den Hauptbildschirm',
   'dossier.unit.landing-shuttle.desc': 'Unbewaffnetes Shuttle, das eine bei Auftrag gewählte Bodeneinheit transportiert. Landet und wird zu dieser Einheit: nimmt leere feindliche Welten sofort ein, leitet auf verteidigten Welten eine Bodenschlacht ein. {hp} Rumpf, Reichweite {r}, Laderaumplätze: {cs}. Flächenverteidigung schießt es mitsamt der Einheit ab.',
   'dossier.unit.landing-shuttle.name': 'Landungsshuttle',
   'hint.wing-aim': '✳ Angriffsziel auf der Karte wählen',

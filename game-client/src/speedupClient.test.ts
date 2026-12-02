@@ -210,3 +210,6 @@ describe('speedup client (TEC-3.2)', () => {
     expect(toasts).toHaveLength(1);
   });
 });
+
+// Exercise the retained opt-in behaviour independently of the release switch.
+vi.mock('../../packages/protocol/src/matchPurchases', () => ({ MATCH_PURCHASES_ENABLED: true }));

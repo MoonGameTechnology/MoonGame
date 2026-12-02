@@ -28,6 +28,7 @@ type Submit = SpeedupRoom['submitServerAction'];
 
 async function fixture(
   options: {
+    purchasesEnabled?: boolean;
     sovereigns?: number;
     goldActions?: boolean;
     /** Wraps the room's submit: lets a test lose or fail the room's answer. */
@@ -70,6 +71,7 @@ async function fixture(
   const app = Fastify();
   apps.push(app);
   registerMatchSpeedupApi(app, {
+    get purchasesEnabled() { return options.purchasesEnabled ?? true; },
     ledger: new MatchSovereignLedger(store),
     identify: async (request) => {
       const login = request.headers['x-login'];
@@ -97,6 +99,8 @@ async function fixture(
 }
 
 const speed = (seq: number, hours: number, requestId = 'r1') => ({ requestId, kind: 'construction', seq, hours });
+const buy = (resource: string, hours: number, requestId = 'b1') => ({ requestId, resource, hours });
+const useCard = (cardId: string, extra: Record<string, unknown>, requestId = 'c1') => ({ requestId, cardId, ...extra });
 
 describe('POST /matches/:id/speedup (TEC-3.1)', () => {
   it('debits the core price and moves the order earlier', async () => {
@@ -182,6 +186,17 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     expect(await f.balance()).toBe(500);
   });
 
+  it('refuses purchases on an existing gold-enabled match while sales are suspended', async () => {
+    const f = await fixture({ purchasesEnabled: false });
+    const denied = { error: 'E_GOLD_OFF' };
+    expect((await f.post(speed(f.seq, 1))).json()).toEqual(denied);
+    expect((await f.post(buy('metal', 1, 'r2'), 'Pilot', 'm1', 'resources')).json()).toEqual(denied);
+    await f.giveCards('card_speed_1h', 1);
+    expect((await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq }, 'r3'), 'Pilot', 'm1', 'card')).json()).toEqual(denied);
+    expect(await f.cards('card_speed_1h')).toBe(1);
+    expect(await f.balance()).toBe(500);
+  });
+
   it('a match without gold sells no speed-ups', async () => {
     const f = await fixture({ goldActions: false });
     const res = await f.post(speed(f.seq, 1));
@@ -202,18 +217,21 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
 
   it('an unknown room answer settles nothing; the retry resolves it with one debit', async () => {
     let lost = true;
-    const f = await fixture({
-      submit: (real) => async (playerId, action) => {
+    const options = {
+      purchasesEnabled: true,
+      submit: (real: Submit): Submit => async (playerId, action) => {
         if (!lost) return real(playerId, action);
         lost = false;
         await real(playerId, action); // applied, but the answer is lost
         return { ok: false, code: 'E_INTERNAL' };
       },
-    });
+    };
+    const f = await fixture(options);
     const first = await f.post(speed(f.seq, 2));
     expect(first.statusCode).toBe(503);
     expect(first.json()).toEqual({ error: 'E_UNAVAILABLE' });
     expect(await f.balance()).toBe(478);
+    options.purchasesEnabled = false;
     const retry = await f.post(speed(f.seq, 2));
     expect(retry.json()).toEqual({ ok: true, sovereigns: 22, balance: 478 });
     expect(await f.balance()).toBe(478);
@@ -299,7 +317,6 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
 });
 
 describe('POST /matches/:id/resources (TEC-4)', () => {
-  const buy = (resource: string, hours: number, requestId = 'b1') => ({ requestId, resource, hours });
 
   it('sells the hours of a resource at the speed-up price, from the same budget', async () => {
     const f = await fixture();
@@ -337,7 +354,6 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
 });
 
 describe('POST /matches/:id/card (TEC-6)', () => {
-  const useCard = (cardId: string, extra: Record<string, unknown>, requestId = 'c1') => ({ requestId, cardId, ...extra });
 
   it('a speed-up card hastens the order from the budget, without ◆ and without raising their price', async () => {
     const f = await fixture();

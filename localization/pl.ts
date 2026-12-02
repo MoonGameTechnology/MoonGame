@@ -959,7 +959,6 @@ export const pl: Record<string, string> = {
   'data.landing-shuttle': 'prom desantowy',
   'donate.aria': 'Suwereni: {n}. Doładuj',
   'donate.open': 'Sklep Suwerenów',
-  'donate.where': 'Sklep otwiera się z ekranu głównego',
   'dossier.unit.landing-shuttle.desc': 'Nieuzbrojony prom transportowy z jednostką lądową wybraną przy zamówieniu. Ląduje i staje się tą jednostką: pusty wrogi świat przejmuje natychmiast, na bronionym rozpoczyna bitwę lądową. {hp} kadłuba, zasięg {r}, miejsce w ładowni: {cs}. Obrona przeciwlotnicza zestrzeliwuje go wraz z załogą.',
   'dossier.unit.landing-shuttle.name': 'Prom desantowy',
   'hint.wing-aim': '✳ wybierz cel uderzenia na mapie',

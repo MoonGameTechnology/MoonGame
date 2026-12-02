@@ -1,3 +1,4 @@
+import { resumeMatchPurchases } from './speedupClient';
 import { connectEl, connectShown, enterBrowse, initConnectScreen, nickInput, refreshActivity, resolveServer, showConnect, srvInput, startActivity, statusEl } from './connectScreen';
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
@@ -760,6 +761,7 @@ initNetSession({
   },
   resolveServer,
   enter: (playerId, fanfare) => {
+    resumeMatchPurchases();
     if (fanfare) {
       resetMatchReports();
       needMapPreparation();
