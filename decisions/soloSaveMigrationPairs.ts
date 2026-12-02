@@ -631,6 +631,11 @@ export const FLEET_ORDERS_SOLO_MIGRATION = after(SCOUT_PASSAGE_SOLO_MIGRATION, {
   toRules: '1034d79d181321',
 });
 
+/** Compatible combination of the production, scout passage and fleet order rules. */
+export const COMBINED_FLEET_RULES_MIGRATION = after(FLEET_ORDERS_SOLO_MIGRATION, {
+  toRules: '02d7cbcca598cd',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -709,4 +714,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SESSION_TRADE_SOLO_MIGRATION,
   SCOUT_PASSAGE_SOLO_MIGRATION,
   FLEET_ORDERS_SOLO_MIGRATION,
+  COMBINED_FLEET_RULES_MIGRATION,
 ];

@@ -79,10 +79,19 @@ export function botBehaviorOrders(state: GameState, seat: string, seed: number):
   const groups = aiOrderSlices(aiOrders(state, seat, 'settle')).filter((group) =>
     group.every((action) => defensiveBotOrder(state, action, config)),
   );
-  const preparation = settlementPreparation(state, seat);
+  const { orders: preparation, reserve } = settlementPreparation(state, seat);
   const priorities = new Set(preparation.map(productionPriority));
   const planned = groups.filter((group) =>
-    group.every((action) => !priorities.has(productionPriority(action))),
+    group.every(
+      (action) =>
+        !priorities.has(productionPriority(action)) &&
+        !(
+          reserve &&
+          (productionPriority(action) !== undefined ||
+            action.type.startsWith('building.') ||
+            action.type === 'market.list')
+        ),
+    ),
   );
   const opening = preparation.map((action) => [action]);
   if (style !== 'economic') return [...opening, ...planned];
