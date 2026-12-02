@@ -9,6 +9,7 @@ import {
   splitFleet,
 } from '../../decisions/actions';
 import { botAcceptsOffer, botBehaviorOrders, botStyle, BOT_STYLES } from './botBehavior';
+import { defensiveBotOrder, botFrontier } from './botFrontier';
 import * as ai from './ai';
 import { newGame, START_CANDIDATES, kernel, ctx } from './game';
 import { atWeakTurn } from './weakTurnFixture';
@@ -76,19 +77,19 @@ describe('permanent bot strategies', () => {
       expect(() => botStyle(invalid)).toThrow('E_BOT_SEED');
   });
 
-  it('uses expansion, local counter-defense and economic spending as distinct real strategies', () => {
+  it('settles free land with every personality and preserves the economic budget', () => {
     const state = scenario();
     const expansion = botBehaviorOrders(state, 'p2', 0);
     const defense = botBehaviorOrders(state, 'p2', 1);
     const economy = botBehaviorOrders(state, 'p2', 2);
     const moves = expansion.flat().filter((a) => a.type === 'fleet.move');
     expect(moves.length).toBeGreaterThan(0);
-    expect(defense.flat().some((a) => a.type === 'fleet.move')).toBe(false);
+    expect(defense.flat().some((a) => a.type === 'fleet.move')).toBe(true);
+    expect(economy.flat().some((a) => a.type === 'fleet.move')).toBe(true);
     expect(defense.flat().some((a) => a.type === 'unit.build')).toBe(true);
     expect(economy.flat().some((a) => a.type === 'unit.build')).toBe(false);
     const investment = economy.flat().find((a) => a.type === 'building.construct');
     expect(investment).toBeDefined();
-    expect(shape(expansion)).not.toEqual(shape(defense));
     expect(shape(defense)).not.toEqual(shape(economy));
     // These are the ordinary legal intentions, still judged by the real kernel.
     for (const action of [moves[0]!, investment!]) {
@@ -100,10 +101,12 @@ describe('permanent bot strategies', () => {
   it('retains complete retreat/course and split/course pairs during economic filtering', () => {
     const state = scenario();
     const home = Object.values(state.planets).find((p) => p.owner === 'p2')!;
-    const retreat = [retreatFleet('p2', 'f1'), moveFleet('p2', 'f1', home.id)];
+    const fleet = Object.values(state.fleets).find((f) => f.owner === 'p2')!;
+    const [dest] = botFrontier(state, 'p2', home.id, fleet.id).values();
+    const retreat = [retreatFleet('p2', fleet.id), moveFleet('p2', fleet.id, dest!)];
     const split = [
-      splitFleet('p2', 'f2', [{ unit: 'frigate', count: 1 }]),
-      moveFleet('p2', 'f2', home.id),
+      splitFleet('p2', fleet.id, [{ unit: 'frigate', count: 1 }]),
+      moveFleet('p2', fleet.id, dest!),
     ];
     vi.spyOn(ai, 'aiOrders').mockReturnValue([
       ...retreat,
@@ -130,6 +133,108 @@ describe('permanent bot strategies', () => {
     state.players.p1!.seated = true;
     expect(botBehaviorOrders(state, 'p2', 2)).toEqual([[ground], [navy]]);
   });
+
+  it('holds position when players own the remaining frontier, in peace and in war', () => {
+    const state = scenario();
+    for (const planet of Object.values(state.planets)) if (!planet.owner) planet.owner = 'p1';
+    state.players.p1!.seated = true;
+    for (const stance of ['peace', 'war'] as const) {
+      state.diplomacy = { ...state.diplomacy, 'p1|p2': stance };
+      for (const seed of [0, 1, 2]) {
+        const orders = botBehaviorOrders(state, 'p2', seed).flat();
+        const hostile = [
+          'diplomacy.declare',
+          'fleet.assault',
+          'fleet.bombard',
+          'fleet.engage',
+          'shuttle.strike',
+          'rocket.launch',
+        ];
+        expect(orders.filter((a) => hostile.includes(a.type) || a.type === 'fleet.move')).toEqual(
+          [],
+        );
+      }
+    }
+  });
+
+  it('holds a threatened home and engages the intruder there', () => {
+    const state = scenario();
+    const defender = Object.values(state.fleets).find((f) => f.owner === 'p2')!;
+    const invader = Object.values(state.fleets).find((f) => f.owner === 'p1')!;
+    invader.location = defender.location;
+    invader.units = [{ unit: 'scout', count: 1 }];
+    state.diplomacy = { ...state.diplomacy, 'p1|p2': 'war' };
+    for (const seed of [0, 1, 2]) {
+      const orders = botBehaviorOrders(state, 'p2', seed).flat();
+      expect(orders).toContainEqual(
+        expect.objectContaining({
+          type: 'fleet.engage',
+          payload: { fleetId: defender.id, targetId: invader.id },
+        }),
+      );
+      expect(
+        orders.some(
+          (a) =>
+            a.type === 'fleet.move' && (a.payload as { fleetId?: string }).fleetId === defender.id,
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('drops queued orders when a rival occupies or claims a neutral destination, even at war', () => {
+    const state = scenario();
+    const fleet = Object.values(state.fleets).find((f) => f.owner === 'p2')!;
+    const rival = Object.values(state.fleets).find((f) => f.owner === 'p1')!;
+    const [target] = botFrontier(state, 'p2', fleet.location!, fleet.id).values();
+    const order = moveFleet('p2', fleet.id, target!);
+    expect(defensiveBotOrder(state, order)).toBe(true);
+    state.diplomacy = { ...state.diplomacy, 'p1|p2': 'war' };
+    rival.location = target!;
+    expect(defensiveBotOrder(state, order)).toBe(false);
+    expect([...botFrontier(state, 'p2', fleet.location!, fleet.id).values()]).not.toContain(target);
+    rival.location = null;
+    rival.movement = { from: fleet.location!, to: target!, departedAt: 0, arrivesAt: 1000 };
+    expect(defensiveBotOrder(state, order)).toBe(false);
+    rival.movement = null;
+    state.planets[target!]!.owner = 'p1';
+    expect(defensiveBotOrder(state, order)).toBe(false);
+    fleet.location = target!;
+    expect(defensiveBotOrder(state, { ...order, type: 'fleet.assault' })).toBe(false);
+  });
+
+  it.each(['ffa-20', 'ffa-50'] as const)(
+    'settles from a normal scout start on %s using legal orders',
+    (mapId) => {
+      let state = newGame({ mapId, seats: networkSeats('ffa', mapId), seed: 'frontier-test' });
+      const seat = 'p2';
+      state.players[seat]!.seated = true;
+      const owned = () => Object.values(state.planets).filter((p) => p.owner === seat);
+      const start = owned().length;
+      const otherHomes = Object.values(state.planets)
+        .filter((p) => p.owner && p.owner !== seat)
+        .map((p) => [p.id, p.owner] as const);
+      for (let hour = 2; hour <= 144 && owned().length === start; hour += 2) {
+        const context = ctx(hour * 3_600_000, state);
+        const advanced = kernel.advanceTo(state, context);
+        if (!advanced.ok) throw Error(advanced.code);
+        state = advanced.state;
+        for (const group of botBehaviorOrders(state, seat, 2)) {
+          if (
+            !group.every((a) => defensiveBotOrder(state, a, context.config)) ||
+            kernel.canApplyAll(state, group, context) !== null
+          )
+            continue;
+          for (const action of group) {
+            const applied = kernel.applyAction(state, action, context);
+            if (!applied.ok) throw Error(applied.code);
+            state = applied.state;
+          }
+        }
+      }
+      expect(owned().length).toBeGreaterThan(start);
+      for (const [id, owner] of otherHomes) expect(state.planets[id]!.owner).toBe(owner);
+    },
+  );
 
   it('keeps economic spending on the real FFA-20 despite hostile NPCs and empty hostile chairs', () => {
     const state = newGame({ mapId: 'ffa-20', seats: networkSeats('ffa', 'ffa-20') });

@@ -120,7 +120,7 @@ function provincesOnly(state: GameState): GameState {
 export function aiOrders(
   full: GameState,
   ai: string,
-  posture: StewardPosture | 'expand' = 'expand',
+  posture: StewardPosture | 'expand' | 'settle' = 'expand',
   profile: AiProfile = 'weak',
 ): Action[] {
   return keepLandings(full, decideOrders(full, ai, posture, profile));
@@ -145,7 +145,7 @@ function keepLandings(state: GameState, orders: Action[]): Action[] {
 function decideOrders(
   full: GameState,
   ai: string,
-  posture: StewardPosture | 'expand',
+  posture: StewardPosture | 'expand' | 'settle',
   profile: AiProfile,
 ): Action[] {
   const state = provincesOnly(full);
@@ -250,7 +250,7 @@ function capPirateFleet(state: GameState, ai: string, orders: Action[]): Action[
 function allySeatOrders(
   state: GameState,
   ai: string,
-  posture: StewardPosture | 'expand',
+  posture: StewardPosture | 'expand' | 'settle',
   profile: AiProfile,
 ): Action[] {
   const captive = allyCaptiveOrders(state, ai, data);
@@ -276,7 +276,7 @@ function allySeatOrders(
 function baseAiOrders(
   state: GameState,
   ai: string,
-  posture: StewardPosture | 'expand',
+  posture: StewardPosture | 'expand' | 'settle',
   profile: AiProfile,
   /** Флоты, которые общий бот не сливает (дозорный маяка, посты сети Роя). */
   pinned: ReadonlySet<string>,
@@ -298,7 +298,7 @@ function baseAiOrders(
     lineOrders(bot, home);
     warFootingOrders(bot, home);
     if (skilled) strongCampaign(bot, home);
-    if (skilled && warFooting) shuttleSorties(bot, home);
+    if (skilled && warFooting && !bot.settling) shuttleSorties(bot, home);
     launchHomeFleet(bot, home);
   }
   if (skilled && pl) heroOrders(bot, pl);

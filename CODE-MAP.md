@@ -55,7 +55,8 @@ Recovery-письма обоих хостов форматирует `scripts/re
 Серверная карьера: `playerCareer.ts` — private ledger снимка, `profileStore.ts` —
 однократное начисление после durable завершения; `decisions/playerCareer.ts` —
 проверка публичного контракта и уровень аккаунта.
-`game-client/src/botBehavior.ts` выбирает стратегию и политику переговоров по постоянному seed;
+`game-client/src/botBehavior.ts` задаёт оборону и переговоры постоянных ботов на FFA-20 и FFA-50;
+`botFrontier.ts` проверяет свободный путь и цель, `botSettlement.ts` готовит транспорт и десант;
 `packages/server/src/botSocial.ts` отвечает на принятые личные сообщения, а
 `scripts/botChatText.ts` форматирует английские реплики без изменения протокола.
 Реальный HTTP/WS: `pnpm run smoke:bots:chat`; CPU/RSS: `pnpm run perf:bots:load`.

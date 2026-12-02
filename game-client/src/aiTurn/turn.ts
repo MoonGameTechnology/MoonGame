@@ -149,6 +149,7 @@ export interface AiTurn {
   readonly groundRoster: readonly string[];
   readonly groundDefenders: readonly string[];
   readonly defensive: boolean;
+  readonly settling: boolean;
   readonly isShipUnit: (u: string) => boolean;
   readonly capturable: (p: Planet) => boolean;
   readonly orbitalLayer: (p: Planet) => boolean;
@@ -184,7 +185,7 @@ export interface AiTurn {
 export function openTurn(
   state: GameState,
   ai: string,
-  posture: StewardPosture | 'expand',
+  posture: StewardPosture | 'expand' | 'settle',
   profile: AiProfile,
   pinned: ReadonlySet<string>,
 ): AiTurn | null {
@@ -204,7 +205,9 @@ export function openTurn(
   // Угодья клана (`decisions/pirateReach.ts`): набег только в пределах двух переходов от
   // логова. Sector Zero и прочий PvE держат свой сценарий и сюда не попадают.
   const raidZone = isPirateClan(state, ai) && !state.pve ? pirateRaidZone(state, ai) : null;
-  const inReach = (p: Planet): boolean => raidZone === null || raidZone.has(p.id);
+  const settling = posture === 'settle';
+  const inReach = (p: Planet): boolean =>
+    settling ? p.owner === null : raidZone === null || raidZone.has(p.id);
   const swarmInhabitant = state.players[ai]!.npc === 'swarm';
   // ОДИН РЕПЕРТУАР, РАЗНАЯ РУКА (заказ владельца 2026-09-28: «слабый бот тоже умный, но
   // менее шустрый и чаще ошибается»). Эвристики блока AI-BAL достаются ОБОИМ профилям
@@ -236,11 +239,15 @@ export function openTurn(
     ? ['pirate_tank', 'pirate_marauder', 'pirate_boarder'] : GROUND_ROSTER;
   const groundDefenders: readonly string[] = pirate
     ? ['pirate_marauder', 'pirate_tank', 'pirate_boarder'] : GROUND_DEFENDERS;
-  const defensive = posture === 'defend' || posture === 'active_defend';
+  const defensive = posture !== 'expand';
   // Steward guard duty (ST-3.2/3.3): a delegated defensive seat watches its worlds,
   // evacuates a wing the forecast says it would lose ≥ STEWARD_LOSS_LIMIT of, and —
   // under «Активная оборона» — counterstrikes what it beats cheaply on own soil.
-  if (defensive) out.push(...stewardGuardOrders(state, ai, posture as StewardPosture));
+  const reserved = settling ? new Set(pinned) : undefined;
+  if (posture !== 'expand') {
+    const guard = posture === 'settle' ? 'active_defend' : posture;
+    out.push(...stewardGuardOrders(state, ai, guard, reserved));
+  }
   // Корабль — то, что ядро считает кораблём: всё, что не `domain: 'ground'` (`fleet.launch`
   // поднимает именно это). Трейт `ground` есть не у всей пехоты: у гарнизона крепости и у
   // десанта его нет, и база с одной пехотой слала `fleet.launch` → `E_NO_SHIPS` каждый тик.
@@ -339,7 +346,7 @@ export function openTurn(
   // провинции и повторял отбиваемый штурм каждые два часа: 117 отказов за дуэль.
   const reconBare = (f: Fleet): boolean =>
     isReconFleet(f, data) && !(f.landing ?? []).some((st) => st.count > 0);
-  const expandFleets: Fleet[] = defensive ? [] : Object.values(state.fleets);
+  const expandFleets: Fleet[] = defensive && !settling ? [] : Object.values(state.fleets);
   // Ничьи планеты держит ополчение (`NEUTRAL_PLANET_MILITIA`), и брать их надо десантом
   // даже в мирное время. Пока такая планета есть, флот грузится дома и без войны.
   const neutralGuarded = Object.values(state.planets).some(
@@ -371,7 +378,7 @@ export function openTurn(
   return {
     state,
     ai,
-    pinned,
+    pinned: reserved ?? pinned,
     out,
     pad,
     pirate,
@@ -389,6 +396,7 @@ export function openTurn(
     groundRoster,
     groundDefenders,
     defensive,
+    settling,
     isShipUnit,
     capturable,
     orbitalLayer,
