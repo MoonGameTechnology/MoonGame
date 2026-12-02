@@ -556,12 +556,12 @@ function mapOffersHtml(id: string): string {
   const incoming = (what: string, accept: string, kind: 'stance' | 'map'): string =>
     `<div class="dp-offer in"><span>${t('diplo.offer.in', { who, what })}</span>` +
     accept +
-    `<button class="dp-dec" data-decline="${kind}" data-seat="${id}">✕ ${t('diplo.offer.decline')}</button></div>`;
+    `<button class="btn-x" data-decline="${kind}" data-seat="${id}" aria-label="${esc(t('diplo.offer.decline'))}">✕</button></div>`;
   if (hasMapShareOffer(s, id, ME) && !hasMapShare(s, ME, id)) {
     cards.push(
       incoming(
         t('comms.mapshare'),
-        `<button class="dp-map dp-acc" data-mapseat="${id}">✓ ${t('diplo.offer.accept')}</button>`,
+        `<button class="dp-map dp-acc" data-mapseat="${id}" aria-label="${esc(t('diplo.offer.accept'))}">✓</button>`,
         'map',
       ),
     );
@@ -584,8 +584,8 @@ function offerControlsHtml(id: string, st: DiplomaticStance, mine: boolean): str
   const bar = st === 'alliance' ? allianceBar(id) : coalitionTreatyLocked(s, ME, id) ? 'err.coalition-leaving' : null;
   const barAttr = bar ? ` disabled title="${esc(t(bar))}"` : '';
   return (
-    `<button class="dp-act dp-acc" data-stance="${st}" data-seat="${id}" style="--sc:${game.stanceCol(st)}"${barAttr}>✓ ${t('diplo.offer.accept')}</button>` +
-    `<button class="dp-dec" data-decline="stance" data-seat="${id}">✕ ${t('diplo.offer.decline')}</button>`
+    `<button class="dp-act dp-acc" data-stance="${st}" data-seat="${id}" style="--sc:${game.stanceCol(st)}"${barAttr} aria-label="${esc(t('diplo.offer.accept'))}">✓</button>` +
+    `<button class="btn-x" data-decline="stance" data-seat="${id}" aria-label="${esc(t('diplo.offer.decline'))}">✕</button>`
   );
 }
 /** COAL-1: отказ от предложения места — стойки или обмена картами. */

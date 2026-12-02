@@ -88,7 +88,7 @@ function embargoed(h: HandlerContext, a: string, b: string): boolean {
 
 export const marketModule: GameModule = {
   id: 'market',
-  version: '2.2.0',
+  version: '2.3.0',
   setup(api) {
     api.onAction('market.list', (action, h) => {
       const p = action.payload as {
@@ -175,6 +175,7 @@ export const marketModule: GameModule = {
       }
       o.amount -= qty;
       if (o.amount <= 0) h.state.market = (h.state.market ?? []).filter((x) => x.id !== o.id);
+      (h.state.marketHistory ??= []).push({ at: h.ctx.now, buyer, seller, resource: o.resource, amount: qty, price: o.price, fee: credits - net });
       h.emit('market.traded', {
         id: o.id,
         taker: action.playerId,

@@ -24,6 +24,7 @@ import type {
   VictoryRules,
 } from '@void/shared-core';
 import {
+  blocksTreatyOrder,
   CLIENT_ACTION_TYPES,
   diffState,
   hashState,
@@ -1330,7 +1331,7 @@ export class MatchRoom {
     }
     const at = Math.max(serverNow, advanced.state.time);
     const { state: st, events, steps } = advanced; // coalition text: same policy on sync and durable paths
-    if (blockedPublicText(action)) return { kind: 'rejected', code: 'E_BAD_PAYLOAD', state: st, events, steps };
+    if (blockedPublicText(action) || (action.type === 'diplomacy.treaty' && blocksTreatyOrder(st, action.playerId, action.payload))) return { kind: 'rejected', code: 'E_BAD_PAYLOAD', state: st, events, steps };
     const result = this.reduceAction(advanced.state, action, at);
     if (!result.ok) {
       // SRV-1: действие отвергнуто, но догон уже посчитан и его события (прилёты, бои,

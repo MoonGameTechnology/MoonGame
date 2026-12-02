@@ -103,7 +103,6 @@ export interface PausedConstructionSite {
   /** Exactly what was refunded; exactly what `resume` charges again. */
   remainingCost: ResourceBag;
 }
-
 export interface Player extends PlayerFaction {
   id: PlayerId;
   name: string;
@@ -1119,6 +1118,7 @@ export interface GameState {
   /** Session resource market: a public per-match order book maintained by
    *  `marketModule`. Sellers escrow a resource at a price; buyers pay money. */
   market?: MarketOrder[];
+  marketHistory?: import('./marketHistory').MarketFill[];
   /** Monotonic counter handing each market order its id. */
   marketSeq?: number;
   /** Курс торговца экспедиции (`traderModule`): сдвиг цены каждого товара от базы и момент,

@@ -53,6 +53,14 @@ window.diploTest = {
     s=r.state;
     renderDiplo();
   },
+  fillMarket: () => {
+    const list = probeOrder(s, probeAction(ME,'market.list',{side:'sell',resource:'food',amount:40,price:5}),s.time);
+    if (list.error) throw new Error(list.error);
+    const take = probeOrder(list.state,probeAction('p2','market.take',{id:list.state.market.at(-1).id,amount:15}),s.time);
+    if(take.error) throw new Error(take.error);
+    s = take.state;
+    market.open();
+  },
   history: () => initMessageLog({
     canMessageSeat,
     now: () => s.time, me: () => ME, changed: repaintFeeds, note, provinceName: placeName,
@@ -154,16 +162,16 @@ try {
       await press('.dp-menu [data-cancel]');
       await press('[data-choice="new"]');
       const side = page.locator('.tr-dialog fieldset').first();
-      await side.locator('[name=scope]').selectOption('selected');
+      await press('[data-direction="give"]');
+      await side.locator('[data-scope="selected"]').click();
       await side.locator('[name=province]').first().check();
+      await press('[data-treaty="preview"]');
       await press('[data-treaty="send"]');
       await page.locator('#dp-feed .tr-card [data-treaty="withdraw"]').waitFor();
       assert.equal(await page.locator('#dp-text').inputValue(), 'draft');
       assert.ok((await page.locator('#dp-feed .tr-card small').innerText()).includes('Pilot 10'));
       if (width === 390 && locale === 'ru') await page.screenshot({ path: join(out, 'chat-diplomacy-card-ru.png') });
-      await press('#dp-feed [data-treaty="map"]');
-      assert.equal(await page.locator('.tr-dialog .tr-map .selected').count(), 1);
-      await press('.tr-dialog [data-treaty="close"]');
+      assert.equal(await page.locator('#dp-feed [data-treaty="map"]').count(), 0);
       assert.ok((await page.locator('.dp-thhead').innerText()).includes('Pilot 10'));
       await page.evaluate(() => window.diploTest.counter());
       const incoming = page.locator('#dp-feed .tr-card').filter({has:page.locator('[data-treaty="accept"]')});
@@ -171,6 +179,23 @@ try {
       if (width === 390 && locale === 'ru') await page.screenshot({ path: join(out, 'treaty-thread-ru.png') });
       await press('#dp-feed [data-treaty="accept"]');
       await page.locator('#dp-feed [data-treaty="end"]').waitFor();
+      await diplomacy();
+      await page.locator('.dp-choice').filter({has:page.locator('[data-choice="trade"]')}).locator('summary').click();
+      assert.ok(await page.locator('.dp-choice details[open] p').isVisible());
+      await press('[data-choice="trade"]');
+      const give = page.locator('.tr-dialog [data-leg="give"]');
+      await give.locator('[data-share="metal"]').click();
+      await give.locator('[data-percent="metal"]').fill('20');
+      await page.locator('.tr-dialog [data-leg="request"] [data-share="energy"]').click();
+      const bounds = await give.locator('.res-filters button').evaluateAll(nodes => nodes.map(n => {
+        const r = n.getBoundingClientRect();return [r.x,r.width];
+      }));
+      assert.ok(Math.max(...bounds.map(r=>r[1]))-Math.min(...bounds.map(r=>r[1]))<1);
+      assert.ok(bounds.every((item,i)=>i===0||item[0]>=bounds[i-1][0]+bounds[i-1][1]));
+      if (width === 390 && locale === 'ru') await page.screenshot({path:join(out,'trade-agreement-ru.png')});
+      await press('[data-treaty="preview"]');
+      await press('[data-treaty="send"]');
+      await page.locator('#dp-feed [data-treaty="withdraw"][data-id="3"]').waitFor();
       await diplomacy();
       await press('[data-choice="embargo"]');
       await page.locator('.tr-dialog [data-good="metal"]').selectOption('sell');
@@ -317,6 +342,25 @@ try {
           );
         assert.deepEqual(small, []);
       }
+      await press('.dp-close');
+      await page.evaluate(() => window.diploTest.fillMarket());
+      await press('[data-market-view="history"]');
+      const receipt = page.locator('#market .mk-fill').first();
+      await receipt.locator('summary').click();
+      assert.ok((await receipt.locator('dl').innerText()).includes('11.25'));
+      await press('[data-mhistorygood="energy"]');
+      assert.equal(await page.locator('#market .mk-fill').count(),0);
+      await press('[data-mhistorygood="food"]');
+      await receipt.locator('summary').click();
+      if(width===390 && locale==='ru') await page.screenshot({path:join(out,'market-history-ru.png')});
+      const filters = await page.locator('#market .res-filters').evaluate(el => {
+        const buttons = Array.from(el.querySelectorAll('button'),b=>b.getBoundingClientRect());
+        const style = window.getComputedStyle(el);
+        return [Math.max(...buttons.map(b=>b.y))-Math.min(...buttons.map(b=>b.y)),
+          Math.max(...buttons.map(b=>b.width))-Math.min(...buttons.map(b=>b.width)),
+          el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-(buttons.at(-1).right-buttons[0].left)];
+      });
+      assert.ok(filters.every(n=>Math.abs(n)<2),JSON.stringify(filters));
       assert.deepEqual(errors, []);
     });
     console.log(

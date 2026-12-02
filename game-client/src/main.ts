@@ -371,6 +371,7 @@ import { initHolographicUi } from './holographicUi';
 import { provincePingTarget, provinceForPing } from './provincePingAnchor';
 import { reframePresentation } from './holographicLayout';
 // ECON-4 — session market: the model + orders live next door; the WINDOW is REFM-6.
+import { addTradeRates } from '../../packages/shared-core/src/state/tradeIncome';
 import { initMarket } from './marketScreen';
 import { linkedAlly } from '../../decisions/allyPanel';
 import { extractionCandidates } from '../../decisions/chapterChain';
@@ -798,6 +799,7 @@ initNetSession({
     // stance chips and offer affordances (✓ accept / ⏳ pending) paint fresh.
     if (diploShift && diploOpen && diploTab === 'diplo') renderDiplo();
     if (snap.playerId) ME = snap.playerId;
+    market?.refresh();
     if (contactChanged) refreshOpenPlayerCard();
     // FOG-13: зрение этого снимка, а не прошлого. События дельты едут в журнал сразу
     // после снимка, раньше первого кадра (`onEvents`), а сервер пропустил их по
@@ -1278,9 +1280,7 @@ function placeName(id: string): string {
 // вставки и окно вахты.
 initOrderPipeline({
   world: () => s,
-  setWorld: (state) => {
-    s = state;
-  },
+  setWorld: (state) => { s = state; market?.refresh(); },
   me: () => ME,
   handleEvents: handleFeed,
   note,
@@ -2158,7 +2158,7 @@ initTopBar({
   toolsHidden: sectorZeroToolsHidden,
   scoreLimit: () => SCORE_LIMIT,
   nick: () => nickInput.value,
-  income: () => perWorld('income', () => netIncome(s, ME, worldPlanets())),
+  income: () => perWorld('income', () => addTradeRates(s, ME, netIncome(s, ME, worldPlanets()))),
   control: () =>
     perWorld('control', () => controlCounter(s, data, ME, controlLimitOf(s, ME), worldPlanets())),
   mobile: () => MOBILE,
@@ -2442,8 +2442,6 @@ const heroStaff = initHeroStaff({
 });
 
 // --- session market: a two-sided order book, one tab per tradeable good -------
-// The window itself lives in `marketScreen.ts` (REFM-6); here it gets its hooks and
-// the rail button that opens it.
 // The Android-Back / Escape layer stack still needs the node itself (it is a registry
 // of «layer → how to close it», see the REFM-1 note) — one handle, shared.
 const marketWin = $('market');
@@ -3682,7 +3680,7 @@ function frame(nowReal: number, nativeGap: number) {
     worldMemo = null;
     planetList = null;
   }
-  refreshVision(); // fog projection for this frame; recomputed only when the world changes
+  refreshVision(); // fog projection for this frame
   const preparingMap = prepareEnteringMap();
   updateBlackHoleSound(MAP, !document.hidden && inMatch() && !preparingMap && (!NET || netAdmitted), dt);
   // Памятка клавиш ПК (UIX-9.1) ждёт конца подготовки карты: в кадре входа подготовка ещё

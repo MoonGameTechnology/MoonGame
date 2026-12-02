@@ -1,3 +1,4 @@
+import { projectMarketHistory } from './marketHistory';
 import { projectTreaties } from './treaties';
 import { projectSessionFactions } from './sessionFactions';
 import { buildingLevel, type GameData, type UnitDef } from '../data/schemas';
@@ -1162,9 +1163,9 @@ function project(
   // Diplomatic OFFERS are private to the two negotiating parties (the committed
   // stances themselves are public): a third party must not see who is suing for
   // peace with whom. Keep only offers the viewer sends or receives; a map left
-  // EMPTY after the strip is removed entirely — otherwise the undefined→{} flip
-  // rides a third party's delta and leaks "someone made the match's first offer".
+  // Drop empty maps too so another viewer’s delta reveals nothing.
   projectTreaties(view, viewerId);
+  projectMarketHistory(view, viewerId);
   if (view.mapShareOffers) {
     // MAPSHARE-1: предложение обмена картами — переговоры двоих, как и стоечный оффер.
     for (const key of Object.keys(view.mapShareOffers)) {
