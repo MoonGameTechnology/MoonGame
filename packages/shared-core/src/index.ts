@@ -158,7 +158,7 @@ export {
   type RoadInput,
   type TrunkSpan,
 } from './state/roads';
-export { forkPoint, forkSiteEdge, forkSiteId, forkSiteInBattle, isForkSite } from './state/forkSite';
+export { forkPoint, forkSiteEdge, forkSiteId, forkSiteInBattle, isForkSite, isProvinceSite, isRouteJunction } from './state/forkSite';
 export {
   FORTRESS_CORE, FORTRESS_BODY, FORTRESS_DEPLOY_COST, FORTRESS_FLEET_PREFIX,
   stationSiteId, fortressFleetId, fortressSiteOf, stationBerth, fleetAtStation,

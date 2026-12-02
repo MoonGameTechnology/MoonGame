@@ -274,7 +274,7 @@ export const MatchMapSchema = z.object({
    *  нет: текст живёт в `/localization` по ключу из id карты и области
    *  (`decisions/regionName.ts`). */
   regions: z
-    .array(z.object({ id: z.string().min(1), sectors: z.array(z.string()).min(1) }))
+    .array(z.object({ id: z.string().min(1), sectors: z.array(z.string()).min(1), group: z.string().optional(), labelKey: z.string().optional() }))
     .default([]),
 });
 

@@ -8,10 +8,11 @@ import {
   type GameState,
   type MatchMap,
 } from '../../packages/shared-core/src/index';
-import { isForkSite } from '../../packages/shared-core/src/state/forkSite';
+import { isProvinceSite } from '../../packages/shared-core/src/state/forkSite';
 import frontier50 from '../../data/frontier-50.json';
 import frontier100 from '../../data/frontier-100.json';
 import duel from '../../data/maps/duel-1.json';
+import { generateFfa, isGeneratedFfa, type RouteJunction } from './ffaGenerator';
 import ffa4 from '../../data/maps/ffa-4.json';
 import ffa20 from '../../data/maps/ffa-20.json';
 import ffa50 from '../../data/maps/ffa-50.json';
@@ -21,7 +22,7 @@ import { data } from './gameData';
 import { MAP, START_CANDIDATES, type MapNode } from './map';
 
 /** Presets offered for NEW matches. The retired id remains readable for old sessions. */
-export const MAP_IDS = ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-20', 'ffa-50'] as const;
+export const MAP_IDS = ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-14', 'ffa-20', 'ffa-50'] as const;
 export const DEFAULT_MAP_ID = MAP_IDS[0];
 export type MapId = (typeof MAP_IDS)[number] | 'nexus' | 'frontier-50' | 'frontier-100';
 export const isCurrentMap = (id: string | undefined): boolean => MAP_IDS.some((map) => map === id);
@@ -45,6 +46,7 @@ export interface MapPreset {
   scoreLimit: number;
   /** Authored maps use the core loader for terrain, mosaic adjacency and roads. */
   map?: MatchMap;
+  junctions?: Record<string, RouteJunction>;
 }
 
 const PRESETS = new Map<string, MapPreset>([
@@ -106,8 +108,22 @@ export function authoredMapNodes(map: MatchMap): MapNode[] {
   return nodes;
 }
 
-/** Frozen authored content; instantiate the large retired graph only when requested. */
-export function mapPreset(id: string = 'nexus'): MapPreset {
+/** Re-rendering setup with the same seed reuses its geometry. Only one generated preview is retained. */
+let lastGenerated: MapPreset | undefined;
+export function mapPreset(id: string = 'nexus', layoutSeed?: string): MapPreset {
+  if (layoutSeed !== undefined && isGeneratedFfa(id)) {
+    if (lastGenerated?.id === id && lastGenerated.map?.seed === layoutSeed) return lastGenerated;
+    const { map, junctions } = generateFfa(id, layoutSeed);
+    const nodes = authoredMapNodes(map);
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    for (const [key, { position, exits }] of Object.entries(junctions)) {
+      nodes.push({ id: key, ...position, sector: 'empty', owner: null, links: [...exits] });
+      for (const exit of exits) byId.get(exit)!.links.push(key);
+    }
+    lastGenerated = { id, map, junctions, nodes, boundary: [],
+      starts: Object.keys(map.slots).map((_, i) => 'home_' + (i + 1)), scoreLimit: SCORE_LIMITS[id] };
+    return lastGenerated;
+  }
   const preset = findMapPreset(id);
   if (!preset) throw new Error('E_UNKNOWN_MAP');
   return preset;
@@ -116,6 +132,11 @@ export function mapPreset(id: string = 'nexus'): MapPreset {
 export function findMapPreset(id: string): MapPreset | undefined {
   const cached = PRESETS.get(id);
   if (cached) return cached;
+  if (id === 'ffa-14') {
+    const preview = mapPreset(id, 'catalogue');
+    PRESETS.set(id, preview);
+    return preview;
+  }
   if (isCurrentMap(id)) {
     const content = authoredMap(id);
     if (!content) return undefined;
@@ -211,7 +232,7 @@ export function mapNodesFromState(state: GameState): MapNode[] {
   // Площадка крепости на развилке (FORT-6.1) — не узел карты: ни клетки мозаики, ни лейнов,
   // ни подписи провинции. Её рисует и выбирает отдельный проход по состоянию, а здесь она
   // стала бы провинцией в точке развилки.
-  const planets = Object.values(state.planets).filter((p) => !isForkSite(p));
+  const planets = Object.values(state.planets).filter((p) => isProvinceSite(p));
   // Current snapshots carry their own kinds. Do not materialize another full graph
   // just to restore one; the fallback is for older snapshots without kind metadata.
   const authored = planets.some((p) => !p.kind)

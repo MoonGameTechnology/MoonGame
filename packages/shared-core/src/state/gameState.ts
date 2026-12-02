@@ -940,6 +940,7 @@ export interface GameState {
    *  lanes were derived with it, so every renderer must clip the cells by the same edge.
    *  Absent — the bounding rectangle, which is also what every older save was built with. */
   mapEdge?: import('./mosaic').MapEdge;
+  mapGeography?: { version: 1; seed: string; regions: import('../data/mapSchema').MatchMap['regions'] };
   /** Game mode the match was created with (`data.modes`), pinned at birth like the map
    *  and persisted for the same reason: the snapshot is the ONLY thing that survives a
    *  restart, and a mode that lived solely in the host's `MatchConfig` would evaporate

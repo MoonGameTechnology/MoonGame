@@ -21,7 +21,7 @@
 import type { GameData } from '../data/schemas';
 import type { GameState } from './gameState';
 import { SEED_WEIGHT, clampPowerWeights } from './mosaic';
-import { isForkSite } from './forkSite';
+import { isProvinceSite } from './forkSite';
 
 /** Short of this many map units over a closed province, a path only grazes a corner of
  *  its border — not a flight over the star. */
@@ -43,7 +43,7 @@ type XY = { x: number; y: number };
  *  and aviation would fly over a ring the player sees whole. */
 export function closedSky(state: Pick<GameState, 'planets'>, data: GameData): ClosedSky {
   const ids = Object.keys(state.planets)
-    .filter((id) => !isForkSite(state.planets[id]))
+    .filter((id) => isProvinceSite(state.planets[id]!))
     .sort();
   const closed = ids.flatMap((id, i) =>
     data.sectorKinds[state.planets[id]!.kind ?? '']?.overflight === false ? [i] : [],

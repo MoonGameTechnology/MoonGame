@@ -1544,6 +1544,7 @@ function mapLabel(mapId: string | undefined): string {
   if (mapId === 'ffa-4') return t('setup.map.ffa-4');
   if (mapId === 'team-2v2') return t('setup.map.team-2v2');
   if (mapId === 'team-3v3') return t('setup.map.team-3v3');
+  if (mapId === 'ffa-14') return t('setup.map.ffa-14');
   if (mapId === 'ffa-20') return t('setup.map.ffa-20');
   if (mapId === 'ffa-50') return t('setup.map.ffa-50');
   if (isAvaMap(mapId)) return t('map.ava');

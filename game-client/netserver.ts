@@ -709,6 +709,7 @@ async function createHostedMatch(
     newGame({
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
+      layoutSeed: id,
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
@@ -1599,10 +1600,10 @@ const server = createMultiplayerServer({
         // retell every capture and loss to whoever reads the layout).
         const plan = networkLayoutOf(room.state, NETWORK_MODE);
         const starts = new Map(plan.map(seat => [seat.id, seat.start]));
-        const houses = availableSessionHouses(room.state, plan);
         return {
           mapId: room.state.mapId ?? 'nexus',
-          houses,
+          layoutSeed: room.state.mapGeography?.seed,
+          houses: availableSessionHouses(room.state, plan),
           ended: room.state.match.status === 'ended',
           seats: Object.values(room.state.players).filter((p) => !p.npc).map((p) => ({
             playerId: p.id,
