@@ -4567,6 +4567,7 @@ export const de: Record<string, string> = {
   'side.none': 'keine',
   'side.notelemetry.hint': 'Senden Sie eine Flotte dorthin (oder erweitern Sie das Radar), um das System aufzuklären.',
   'side.notelemetry.sub': 'Unerforscht — außerhalb von Sensor- und Radarreichweite. Inhalt unbekannt.',
+  'side.owner.unknown': 'Besitzer unbekannt',
   'side.notelemetry.title': 'Keine Telemetrie',
   'side.scan.stale': 'Außerhalb der Sensorreichweite — letzter Scan (kann veraltet sein).',
   'side.scan.title': 'Zuletzt bekannt ✦',

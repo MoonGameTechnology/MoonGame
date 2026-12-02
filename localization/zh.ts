@@ -5438,6 +5438,7 @@ export const zh: Record<string, string> = {
   'side.none': '无',
   'side.notelemetry.hint': '向该星系派遣舰队（或扩展雷达）以探测它。',
   'side.notelemetry.sub': '未探测——在传感器和雷达范围之外。内容未知。',
+  'side.owner.unknown': '所有者未知',
   'side.notelemetry.title': '无遥测数据',
   'side.scan.odds': '🎲 成功率{s}% · 暴露风险{r}%',
   'side.scan.stale': '在传感器覆盖之外——上次扫描的结果（可能已过时）。',

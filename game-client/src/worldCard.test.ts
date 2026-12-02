@@ -557,10 +557,23 @@ describe('мир вне зрения', () => {
     expect(m.unknownPlanetHtml(env.s.planets.N!)).toContain(t('side.scan.age.fresh'));
   });
 
+  it('shows the last border owner without revealing a hidden capture or garrison', async () => {
+    const { env, m } = await boot();
+    expect(m.unknownPlanetHtml(env.s.planets.N!)).not.toContain('data-act="seat"');
+    env.s.provinceOwners = { p1: { N: 'p2' } };
+    env.s.planets.N!.owner = null;
+    const card = m.unknownPlanetHtml(env.s.planets.N!);
+    expect(card).toContain(act('seat', 'p2'));
+    expect(card).toContain('Багровые');
+    expect(card).not.toContain(t('side.dossier.garrison'));
+    env.s.provinceOwners.p1!.N = null;
+    expect(m.unknownPlanetHtml(env.s.planets.N!)).toContain(t('side.neutral'));
+  });
+
   it('без памяти — «нет телеметрии», с пингом', async () => {
     const { env, m } = await boot();
     const html = m.unknownPlanetHtml(env.s.planets.Z!);
-    expect(html).toContain(t('side.notelemetry.title'));
+    expect(html).toContain(t('side.owner.unknown'));
     expect(html).toContain(act('ping', ''));
     // SPY-24: разведка идёт и на мир, которого игрок не видел: кнопка шпиона на месте,
     // окно заданий гасит остальное (`decisions/spyTasks.ts`).
@@ -579,7 +592,7 @@ describe('мир вне зрения', () => {
     );
     env.surveyed.Z = { kind: 'graveyard', at: 1 };
     const html = m.unknownPlanetHtml(env.s.planets.Z!);
-    expect(html).toContain(t('side.notelemetry.title'));
+    expect(html).toContain(t('side.owner.unknown'));
     expect(html).toContain(tData(SECTOR_TYPES.graveyard!.name));
     expect(html).not.toContain('data-act="seat"');
   });

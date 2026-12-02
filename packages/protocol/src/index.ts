@@ -343,7 +343,7 @@ export interface MatchRulesCatalog {
   actions: string[];
   /** Running room-clock milliseconds per wall millisecond, independent of config.timeScale. */
   clockScale?: number;
-  view?: { sessionTrade?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: import('@void/shared-core').ResourceBag };
+  view?: { sessionTrade?: boolean; scoutPassage?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: import('@void/shared-core').ResourceBag };
 }
 
 export interface ServerWelcomeMessage extends VisibilityFields, LobbyField, HashField {

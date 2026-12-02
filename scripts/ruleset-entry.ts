@@ -13,7 +13,7 @@ export const dataHash = hashGameDataBundle(data);
 const captured = captureKernel(createKernel, GAME_MODULES);
 export const kernel = captured.kernel;
 export const actions = captured.actions;
-export const view = { sessionTrade: true, sequentialUnitOrders: true, fortressDeployCost: FORTRESS_DEPLOY_COST };
+export const view = { sessionTrade: true, scoutPassage: true, sequentialUnitOrders: true, fortressDeployCost: FORTRESS_DEPLOY_COST };
 export function configFor(state: Pick<GameState, 'mapId' | 'modeId'>): MatchConfig {
   const config: MatchConfig = { timeScale: 1, territoryMovementSpeed: true, ...(state.modeId ? { modeId: state.modeId } : {}),
     victory: { ...(mapVictoryRules(state.mapId) ?? { scoreLimit: MAP_SCORE_LIMITS.nexus }),
