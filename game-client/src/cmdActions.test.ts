@@ -606,6 +606,30 @@ describe('REFM-227 — мобильный черновик приказа', () =
     expect(env.panelRenders).toBe(1);
   });
 
+  it('обычная кнопка движения на телефоне сохраняет курс занятого флота до конца боя', async () => {
+    const { ca, cb, page, inter, env, game, fleet, home, select, put, press } = await boot();
+    env.mobile = true;
+    const foe = Object.values(env.world.fleets).find(f => f.owner === 'p2')!;
+    put({ ...foe, location: home.id, movement: null });
+    env.world = { ...env.world, diplomacy: { ...env.world.diplomacy, [pairKey('p1', 'p2')]: 'war' } };
+    env.world = game.order(env.world, game.engageFleet('p2', foe.id, fleet.id), env.world.time).state;
+    const battleId = env.world.fleets[fleet.id]?.battleId;
+    expect(battleId).toBeTruthy();
+
+    select(fleet.id);
+    cb.renderCmdBar();
+    expect(page.bar.innerHTML).toContain('data-cmd="move"');
+    press('move');
+    expect(inter.aiming).toBe(true);
+    const to = home.links![0]!;
+    ca.stageMobileTarget('move', { kind: 'planet', id: to });
+    press('mobile-send');
+    expect(env.world.fleets[fleet.id]).toMatchObject({ battleId, movement: null, resume: { to, ordered: true } });
+
+    env.world = game.order(env.world, game.retreatFleet('p2', foe.id), env.world.time).state;
+    expect(env.world.fleets[fleet.id]?.movement?.to).toBe(to);
+  });
+
   it('«Отправить» после смены выбора или пропажи цели — «цель устарела», приказа нет', async () => {
     const { ca, inter, env, fleet, select, put, press } = await boot();
     env.mobile = true;

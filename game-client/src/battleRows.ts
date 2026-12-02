@@ -462,11 +462,8 @@ export function ordersHtml(
         !retreats.includes(fleetId),
       ),
     );
-  if (sel.kind === 'fleet' && fleetId && view.afterBattleCourse?.()) {
-    const dest = view.courseDestination?.(fleetId);
-    if (dest) notes.push(`${t('battle.win.course')} → ${dest}`);
-    tiles.push(order('btn-second', `data-battle-course="${esc(fleetId)}"`, '↱', t('battle.win.course')));
-  }
+  const destination = sel.kind === 'fleet' && fleetId ? view.courseDestination?.(fleetId) : undefined;
+  if (destination) notes.push(`${t('battle.win.course')} → ${destination}`);
   // Наземным «не отступают» уже сказано строкой правил прямо над приказами.
   tiles.push(order('btn-second', `data-battle-info="${esc(key)}"`, 'ℹ', t('battle.win.info')));
   if (mine.length > 1)

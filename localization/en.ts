@@ -651,7 +651,6 @@ export const en: Record<string, string> = {
   'battle.win.tone.ok': 'intact',
   'battle.win.attack': 'Attack',
   'battle.win.attack-all': 'Attack with all',
-  'battle.win.pick-course': 'Choose where the fleet should go after the battle.',
   'battle.win.course': 'Course after battle',
   'production.rally.auto': 'Auto-load',
   'production.rally.fleet': 'Receiving fleet',

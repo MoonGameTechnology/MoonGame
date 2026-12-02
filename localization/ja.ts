@@ -643,7 +643,6 @@ export const ja: Record<string, string> = {
   'battle.win.tone.ok': '健在',
   'battle.win.attack': '攻撃',
   'battle.win.attack-all': '全軍攻撃',
-  'battle.win.pick-course': '戦闘後に艦隊が向かう地点をマップで選んでください。',
   'battle.win.course': '戦闘後の航路',
   'production.rally.auto': '自動積載',
   'production.rally.fleet': '輸送先の艦隊',

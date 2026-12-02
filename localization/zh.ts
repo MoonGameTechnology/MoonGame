@@ -643,7 +643,6 @@ export const zh: Record<string, string> = {
   'battle.win.tone.ok': '完好',
   'battle.win.attack': '进攻',
   'battle.win.attack-all': '全体进攻',
-  'battle.win.pick-course': '在地图上选择舰队战斗结束后的目的地。',
   'battle.win.course': '战后航线',
   'production.rally.auto': '自动装载',
   'production.rally.fleet': '接收舰队',

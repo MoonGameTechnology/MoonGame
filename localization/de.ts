@@ -500,7 +500,6 @@ export const de: Record<string, string> = {
   'battle.win.tone.ok': 'intakt',
   'battle.win.attack': 'Angreifen',
   'battle.win.attack-all': 'Mit allen angreifen',
-  'battle.win.pick-course': 'Wähle auf der Karte das Ziel der Flotte nach dem Kampf.',
   'battle.win.course': 'Kurs nach dem Kampf',
   'production.rally.auto': 'Automatisch verladen',
   'production.rally.fleet': 'Zielflotte',

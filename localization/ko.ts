@@ -643,7 +643,6 @@ export const ko: Record<string, string> = {
   'battle.win.tone.ok': '무사함',
   'battle.win.attack': '공격',
   'battle.win.attack-all': '전군 공격',
-  'battle.win.pick-course': '전투가 끝난 뒤 함대가 이동할 지점을 지도에서 선택하세요.',
   'battle.win.course': '전투 후 항로',
   'production.rally.auto': '자동 탑재',
   'production.rally.fleet': '탑재할 함대',

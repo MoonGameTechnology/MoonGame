@@ -655,7 +655,6 @@ export const ru: Record<string, string> = {
   'battle.win.tone.ok': 'цел',
   'battle.win.attack': 'В атаку',
   'battle.win.attack-all': 'Атака всеми',
-  'battle.win.pick-course': 'Выберите на карте точку, куда флот отправится после боя.',
   'battle.win.course': 'Курс после боя',
   'production.rally.auto': 'Автопогрузка',
   'production.rally.fleet': 'Флот для погрузки',

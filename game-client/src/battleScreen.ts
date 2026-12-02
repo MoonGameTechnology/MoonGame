@@ -80,7 +80,6 @@ export interface BattleWindowHost {
   /** Модель боя (из `@void/client`), либо null — бой исчез или под туманом. */
   model: (battleId: string) => BattleModel | null;
   retreat: (fleetId: string) => void;
-  course?: (fleetId: string) => void;
   attack?: (battleId: string, side?: string) => void;
   retreatAll?: (battleId: string) => void;
   /** Оформление (заказ владельца 2026-09-23) — всё необязательно: без него окно честно
@@ -597,11 +596,6 @@ export function initBattleWindow(host: BattleWindowHost): {
       return;
     }
     if (shown && model) {
-      const course = tg.closest<HTMLElement>('[data-battle-course]')?.dataset.battleCourse;
-      if (course && model.sides.some(s => s.mine && sideAlive(s) && s.ref?.kind === 'fleet' && s.ref.fleetId === course)) {
-        host.course?.(course);
-        return;
-      }
       const attack = tg.closest<HTMLElement>('[data-battle-attack]')?.dataset.battleAttack;
       if (
         attack &&
