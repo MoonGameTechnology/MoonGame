@@ -134,6 +134,7 @@ const GAME_STATE_EXPOSURE: Record<keyof GameState, Exposure> = {
   spyOffers: 'filtered', // перебежчики ждут ответа — кто кого перевербовал
   scouted: 'filtered', // что нашли свои шпионы (SPY-24) — да; чужая запись выдала бы, кого разведывал сосед
   market: 'public', // сессионный стакан публичен по замыслу
+  marketHistory: 'filtered',
   marketSeq: 'public',
   trader: 'public', // курс торговца экспедиции — цена рынка, одна на всех
   extraction: 'public', // накопитель главы IV — сценарий PvE, у Роя нет «тайны» носителя: он его не ищет
@@ -513,6 +514,7 @@ function maximalState(): GameState {
       [RIVAL]: { CANARY_scouted: { owner: VIEWER, at: 60 } },
     },
     market: [{ id: 'm1', side: 'sell', owner: RIVAL, resource: 'metal', amount: 5, price: 3 }],
+    marketHistory: [{ at: 0, buyer: RIVAL, seller: 'CANARY_third', resource: 'metal', amount: 5, price: 3, fee: 2.25 }],
     marketSeq: 1,
     trader: { metal: { shift: 0.1, at: 0 } },
     extraction: { vault: 'a', zone: 'b', hours: 4, doneMs: 0 },

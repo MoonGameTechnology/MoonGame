@@ -1,4 +1,5 @@
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore } from './botRoster';
+import { MemoryMatchLikeStore, PostgresMatchLikeStore, type MatchLikeStore } from './matchLikeStore';
 import { MemoryMatchChat, PostgresMatchChat, startChatPruning, type MatchChatStore } from './matchChatStore';
 import {
   MemoryRegistrationRewardStore,
@@ -136,6 +137,8 @@ export interface Stores {
   metaEconomy: MetaEconomyStore;
   /** Web Push subscriptions (ONB-5) — one per account, durable so it survives a restart. */
   friendStore: FriendStore;
+  /** Likes after a network match (owner 2026-12-02, `matchLikes.ts`). */
+  likeStore: MatchLikeStore;
   botRoster: BotRosterStore;
   pushStore: PushStore;
   /** Which backend is active — for the boot log ('memory' loses state on restart). */
@@ -188,6 +191,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
       dropStore: memoryDrops,
       botRoster: new MemoryBotRosterStore(),
       friendStore: new MemoryFriendStore(),
+      likeStore: new MemoryMatchLikeStore(),
       pushStore: new MemoryPushStore(),
       kind: 'memory',
       close: () => { stopChatPruning(); return Promise.resolve(); },
@@ -229,6 +233,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
     dropStore: new PostgresDropStore(pool),
     botRoster: new PostgresBotRosterStore(pool),
     friendStore: new PostgresFriendStore(pool),
+    likeStore: new PostgresMatchLikeStore(pool),
     pushStore: new PostgresPushStore(pool),
     kind: 'postgres',
     close: () => { stopChatPruning(); return pool.end(); },

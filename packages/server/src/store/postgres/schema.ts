@@ -632,6 +632,18 @@ const SCHEMA_SQL = `
       hide_matches boolean NOT NULL
     );
 
+    -- Likes after a network match (owner 2026-12-02, matchLikes.ts): one row per giver,
+    -- receiver and match; the limit per match and the 14-day pair cooldown read it.
+    CREATE TABLE IF NOT EXISTS match_likes (
+      match_id text NOT NULL,
+      from_id  text NOT NULL,
+      to_id    text NOT NULL,
+      at       bigint NOT NULL,
+      PRIMARY KEY (match_id, from_id, to_id)
+    );
+    CREATE INDEX IF NOT EXISTS match_likes_pair ON match_likes (from_id, to_id, at);
+    CREATE INDEX IF NOT EXISTS match_likes_to ON match_likes (match_id, to_id);
+
     -- CORP-1: admin announcements in the news feed — the admin's own text in both
     -- languages (the feed's other rows are facts the client words itself). A removed one
     -- keeps its row with removed_at set; until_at NULL = shown until removed.

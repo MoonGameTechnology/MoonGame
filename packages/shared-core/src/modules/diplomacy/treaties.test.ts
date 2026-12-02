@@ -5,8 +5,14 @@ import { createInitialState, type GameState } from '../../state/gameState';
 import { deepFreeze } from '../../util/clone';
 import { setStance, getStance } from '../../state/diplomacy';
 import { knownClosed } from '../../state/rightOfWay';
-import { grantsPassage, treatyHistory, goodsBlocked } from '../../state/treaties';
+import {
+  blocksTreatyOrder,
+  grantsPassage,
+  treatyHistory,
+  goodsBlocked,
+} from '../../state/treaties';
 import { diplomacyModule } from '../diplomacy';
+import { economyModule } from '../economy';
 import { marketModule } from '../market';
 import { movementModule, courseBlockers } from '../movement';
 import { armyModule } from '../army';
@@ -82,18 +88,18 @@ const offer = (landing = false) => ({
   op: 'offer',
   target: 'b',
   give: { passage: { provinces: ['Vega'], landing } },
-  request: { payment: { resource: 'metal', amount: 3 } },
+  request: {},
 });
 const accept = { op: 'accept', id: 1, target: 'a' };
 describe('bilateral treaty execution', () => {
-  it('only opens the granted lane after consent, stops a revoked flight, and charges once', () => {
+  it('only opens the granted lane after consent, stops a revoked flight, and leaves stocks untouched', () => {
     const pending = ok(match(), 'a', treaty, offer());
     expect(courseBlockers(pending, 'F', { to: 'Vega' })).toEqual(['a']);
     expect(apply(pending, 'a', treaty, { ...accept, target: 'b' })).toMatchObject({ ok: false });
     const active = ok(pending, 'b', treaty, accept);
     expect(treatyHistory(pending, 'a', 'b')[0]?.status).toBe('pending');
-    expect(active.players.a!.resources.metal).toBe(13);
-    expect(active.players.b!.resources.metal).toBe(7);
+    expect(active.players.a!.resources.metal).toBe(10);
+    expect(active.players.b!.resources.metal).toBe(10);
     expect(apply(active, 'b', treaty, accept)).toMatchObject({ ok: false });
     expect(courseBlockers(active, 'F', { to: 'Vega' })).toEqual([]);
     expect(courseBlockers(active, 'F', { to: 'Lyra' })).toEqual(['a']);
@@ -121,6 +127,29 @@ describe('bilateral treaty execution', () => {
     const war = ok(active, 'b', 'diplomacy.declare', { target: 'a', stance: 'war' });
     expect(treatyHistory(war, 'a', 'b').map((r) => r.status)).toEqual(['replaced', 'ended']);
   });
+  it('keeps old payment receipts readable while refusing to execute or resubmit them', () => {
+    const s = match();
+    const legacy = { resource: 'metal', amount: 3 };
+    s.treaties = {
+      'a|b': [
+        {
+          id: 1,
+          at: 0,
+          from: 'a',
+          to: 'b',
+          status: 'pending',
+          give: { payment: legacy },
+          request: {},
+        },
+      ],
+    };
+    expect(blocksTreatyOrder(s, 'b', accept)).toBe(true);
+    expect(blocksTreatyOrder(s, 'a', { ...offer(), give: { payment: legacy, shares: null } })).toBe(
+      true,
+    );
+    expect(apply(s, 'b', treaty, accept)).toMatchObject({ ok: false, code: 'E_BAD_PAYLOAD' });
+    expect(blocksTreatyOrder(s, 'b', { ...accept, op: 'decline' })).toBe(false);
+  });
   it('unloads reinforcements only while landing rights still hold', () => {
     const initial = match();
     initial.fleets.F!.location = 'Vega';
@@ -146,8 +175,13 @@ describe('bilateral treaty execution', () => {
       expect(result.state.planets.Vega?.owner).toBe('a');
     }
   });
-  it('an embargo blocks the selected trade direction and treaty payment, and can be lifted unilaterally', () => {
-    const pending = ok(match(), 'a', treaty, offer());
+  it('an embargo blocks the selected trade direction and supply agreement, and can be lifted unilaterally', () => {
+    const pending = ok(match(), 'a', treaty, {
+      op: 'offer',
+      target: 'b',
+      give: {},
+      request: { shares: [{ resource: 'metal', percent: 20 }] },
+    });
     const offerBook = ok(pending, 'b', 'market.list', {
       side: 'sell',
       resource: 'metal',
@@ -170,7 +204,61 @@ describe('bilateral treaty execution', () => {
       target: 'b',
       changes: [{ resource: 'metal', mode: 'off' }],
     });
-    expect(ok(lifted, 'b', treaty, accept).players.a!.resources.metal).toBe(13);
+    expect(ok(lifted, 'b', treaty, accept).players.a!.resources.metal).toBe(10);
     expect(getStance(lifted, 'a', 'b')).toBe('peace');
+  });
+  it('settles only domestic surplus after upkeep, alongside passage, without forwarding receipts', () => {
+    const s = match();
+    setStance(s, 'a', 'c', 'peace');
+    setStance(s, 'b', 'c', 'peace');
+    const offerShare = (target: string, percent: number) => ({
+      op: 'offer',
+      target,
+      give: { shares: [{ resource: 'metal', percent }] },
+      request: {},
+    });
+    const passage = ok(ok(s, 'a', treaty, offer()), 'b', treaty, accept);
+    const supply = ok(ok(passage, 'a', treaty, offerShare('b', 20)), 'b', treaty, {
+      ...accept,
+      id: 2,
+    });
+    const onward = ok(ok(supply, 'b', treaty, offerShare('c', 100)), 'c', treaty, {
+      ...accept,
+      target: 'b',
+    });
+    expect(grantsPassage(onward, 'a', 'b', 'Vega')).toBe(true);
+    const engine = createKernel([
+      economyModule,
+      {
+        id: 'test-income',
+        version: '1',
+        setup(api) {
+          api.hook<Record<string, number>>('economy.production', (bag, args) =>
+            (args as { planetId: string }).planetId === 'Vega' ? { metal: 50 } : bag,
+          );
+          api.hook<Record<string, number>>('economy.upkeep', (bag, args) =>
+            (args as { playerId: string }).playerId === 'a' ? { metal: 480 } : bag,
+          );
+        },
+      },
+    ]);
+    const span = engine.advanceTo(onward, { data, now: 3_600_000 });
+    if (!span.ok) throw new Error(span.code);
+    expect(['a', 'b', 'c'].map((id) => span.state.players[id]!.resources.metal)).toEqual([
+      34, 16, 10,
+    ]);
+    expect(treatyHistory(span.state, 'a', 'b')[1]?.rates?.give?.metal).toBe(6);
+    expect(apply(supply, 'a', treaty, offerShare('c', 81))).toMatchObject({
+      ok: false,
+      code: 'E_TRADE_SHARE',
+    });
+    expect(
+      apply(s, 'a', treaty, {
+        op: 'offer',
+        target: 'b',
+        give: { payment: { resource: 'metal', amount: 3 } },
+        request: {},
+      }),
+    ).toMatchObject({ ok: false });
   });
 });

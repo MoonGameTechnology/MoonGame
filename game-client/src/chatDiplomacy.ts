@@ -8,10 +8,11 @@ import {
   type DiplomaticStance,
   type GameState,
 } from '../../packages/shared-core/src/index';
+import { isTradeTreaty } from '../../packages/shared-core/src/state/tradeIncome';
 import { treatyHistory } from '../../packages/shared-core/src/state/treaties';
 import { STANCES, stanceRank } from './diploEvents';
 import { esc } from './format';
-import { supportsMatchAction } from './matchRulesCatalog';
+import { supportsSessionTrade, supportsMatchAction } from './matchRulesCatalog';
 
 interface Host {
   state(): GameState;
@@ -24,6 +25,19 @@ interface Host {
   maps(seat: string): void;
   treaty(seat: string, op: string): void;
 }
+
+const explanations: Record<string, string> = {
+  passage: 'diplo.help.passage',
+  trade: 'diplo.help.trade',
+  maps: 'diplo.help.maps',
+  pact: 'diplo.help.pact',
+  alliance: 'diplo.help.alliance',
+  embargo: 'diplo.help.embargo',
+  war: 'diplo.help.war',
+  peace: 'diplo.help.peace',
+  history: 'diplo.help.history',
+  withdraw: 'diplo.help.withdraw',
+};
 
 type Section = 'consent' | 'self' | 'history';
 interface Choice {
@@ -52,19 +66,22 @@ function choices(host: Host, seat: string): Choice[] {
     actor?.team !== undefined &&
     other?.team !== undefined;
   const treaties = supportsMatchAction('diplomacy.treaty');
-  if (
-    treaties &&
-    active &&
-    current !== 'war' &&
-    !treatyHistory(s, me, seat).some((row) => row.status === 'pending')
-  ) {
-    items.push({
-      id: 'new',
-      section: 'consent',
-      label: t('diplo.menu.new'),
-      hint: t('diplo.menu.terms'),
-      run: () => host.treaty(seat, 'new'),
-    });
+  if (treaties && active && current !== 'war') {
+    for (const id of ['new', 'trade'] as const) {
+      if (id === 'trade' && !supportsSessionTrade()) continue;
+      if (
+        treatyHistory(s, me, seat).some(
+          (row) => row.status === 'pending' && isTradeTreaty(row) === (id === 'trade'),
+        )
+      )
+        continue;
+      items.push({
+        id,
+        section: 'consent',
+        label: t(id === 'trade' ? 'treaty.trade' : 'treaty.passage'),
+        run: () => host.treaty(seat, id),
+      });
+    }
   }
   if (active && current !== 'war' && supportsMatchAction('diplomacy.mapshare')) {
     const live = hasMapShare(s, me, seat),
@@ -156,10 +173,17 @@ export function openChatDiplomacy(host: Host, seat: string, warOnly = false): vo
   const dialog = document.createElement('dialog');
   dialog.className = 'tr-dialog dp-menu';
   dialog.setAttribute('aria-labelledby', 'dp-menu-title');
-  const row = (
-    item: Choice,
-  ) => `<button type="button" data-choice="${item.id}"${item.disabled ? ' disabled' : ''}>
-    <span>${esc(item.label)}${item.hint ? `<small>${esc(item.hint)}</small>` : ''}</span><span aria-hidden="true">›</span></button>`;
+  const row = (item: Choice): string => {
+    const kind =
+      item.id === 'new'
+        ? 'passage'
+        : item.id.startsWith('withdraw-')
+          ? 'withdraw'
+          : item.id.split('-').at(-1)!;
+    return `<div class="dp-choice"><button type="button" data-choice="${item.id}" ${item.disabled ? 'disabled' : ''}>
+      <span>${esc(item.label)}${item.hint ? `<small>${esc(item.hint)}</small>` : ''}</span><span aria-hidden="true">›</span></button>
+      <details><summary aria-label="${esc(t('diplo.explain', { what: item.label }))}">!</summary><p>${esc(t(explanations[kind]!))}</p></details></div>`;
+  };
   const section = (items: Choice[], key: Section, title: string) => {
     const group = items.filter((item) => item.section === key);
     return group.length

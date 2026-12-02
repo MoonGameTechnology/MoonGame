@@ -343,7 +343,7 @@ export interface MatchRulesCatalog {
   actions: string[];
   /** Running room-clock milliseconds per wall millisecond, independent of config.timeScale. */
   clockScale?: number;
-  view?: { fortressDeployCost?: import('@void/shared-core').ResourceBag };
+  view?: { sessionTrade?: boolean; fortressDeployCost?: import('@void/shared-core').ResourceBag };
 }
 
 export interface ServerWelcomeMessage extends VisibilityFields, LobbyField, HashField {
@@ -593,3 +593,4 @@ export {
   containsBlockedLanguage, censorChatText,
 } from './inputPolicy';
 export { loginSkeleton, loginSkeletons, reservedStaffName } from './loginIdentity';
+export * from './matchLikes';
