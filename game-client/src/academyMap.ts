@@ -15,6 +15,7 @@ import {
 } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
 import { TRADE_RIVAL, TRADE_START, tradeScenario } from '../../decisions/academyTrade';
+import { EMPIRE_COLONIES, EMPIRE_GARRISON, EMPIRE_TROOPS } from '../../decisions/academyEmpire';
 import {
   PIRATE_FLEET,
   RIVAL,
@@ -50,6 +51,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   const third = act === 'third-side';
   const spies = act === 'spies';
   const trade = act === 'trade';
+  const empire = act === 'empire';
   const map = parseMatchMap({
     id: 'training-' + act,
     seed: spies ? SPIES_SEED : 'academy-' + act,
@@ -70,7 +72,13 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         team: 'A',
         resources: trade
           ? TRADE_START
-          : { credits: spies ? SPIES_CREDITS : 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
+          : {
+              credits: spies ? SPIES_CREDITS : 1800,
+              metal: 1100,
+              energy: 400,
+              food: 200,
+              microelectronics: 150,
+            },
       },
     },
     players: {
@@ -102,6 +110,28 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         ],
         garrison: [{ unit: 'militia', count: spies ? SPIES_HOME_TROOPS : LANDING_TROOPS }],
       },
+      // ONB-25: four colonies round the capital (ids sort after the home world: the first one by id seeds the capital)
+      // — with it, the five planets under control.
+      ...(empire
+        ? Object.fromEntries(
+            EMPIRE_COLONIES.map((id, i) => [
+              id,
+              {
+                position: [
+                  { x: -110, y: -20 },
+                  { x: -120, y: 70 },
+                  { x: -60, y: 100 },
+                  { x: -15, y: -30 },
+                ][i]!,
+                kind: 'planet',
+                planetType: 'terran',
+                owner: 'pilot',
+                buildings: [],
+                garrison: [],
+              },
+            ]),
+          )
+        : {}),
       [GUIDE_ASSAULT]: {
         position: air ? { x: 24, y: 3 } : defense ? { x: 72, y: -37 } : { x: 55, y: -32 },
         kind: 'planet',
@@ -110,87 +140,99 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         buildings: defense || air ? [{ type: 'spaceport' }] : [],
         garrison: spies
           ? [{ unit: 'militia', count: SPIES_GARRISON }]
-          : landing || air || third
-            ? [{ unit: 'militia', count: 1 }]
-            : [],
+          : empire
+            ? [{ unit: 'militia', count: EMPIRE_GARRISON }]
+            : landing || air || third
+              ? [{ unit: 'militia', count: 1 }]
+              : [],
       },
       [LESSON_RELAY]: {
         position: air ? { x: 118, y: 116 } : { x: 34, y: 142 },
         buildings: air ? [{ type: 'radar' }] : [],
         kind: 'planet',
         planetType: 'terran',
-        owner: defense ? 'pilot' : third ? RIVAL : trade ? TRADE_RIVAL : 'patrol',
+        owner: defense || empire ? 'pilot' : third ? RIVAL : trade ? TRADE_RIVAL : 'patrol',
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
-    fleets: spies
+    fleets: empire
       ? {
-          // ONB-23: an empty landing fleet at home; the troops wait in the home garrison
-          // until recon tells how many the pirate world needs.
-          [LESSON_FLEET]: {
-            owner: 'pilot',
-            location: LESSON_HOME,
-            units: [{ unit: 'frigate', count: SPIES_FRIGATES, modules: ['cargo_bay'] }],
-          },
-        }
-      : third
-      ? {
-          // ONB-22: the pirates hold the world, Vega sets out against them at once, and the
-          // player's landing fleet waits at home — at war with both until a peace is made.
-          [LESSON_FLEET]: {
-            owner: 'pilot',
-            location: LESSON_HOME,
-            units: [{ unit: 'frigate', count: THIRD_OWN, modules: ['cargo_bay'] }],
-            landing: [{ unit: 'militia', count: LANDING_TROOPS }],
-          },
-          [PIRATE_FLEET]: {
-            owner: 'patrol',
-            location: GUIDE_ASSAULT,
-            units: [{ unit: 'pirate_cruiser', count: THIRD_PIRATES }],
-          },
-          [RIVAL_FLEET]: {
-            owner: RIVAL,
-            location: LESSON_RELAY,
-            units: [{ unit: 'frigate', count: THIRD_RIVAL }],
-          },
-        }
-      : space
-      ? {
-          // ONB-21: one fleet over the limit of ten; the raid comes once it is split, the
-          // guard waits at the pirate base for the counterattack.
-          [LESSON_FLEET]: {
-            owner: 'pilot',
-            location: LESSON_HOME,
-            units: [{ unit: 'frigate', count: SPACE_FLEET_SIZE }],
-          },
-          [SPACE_RAID]: {
-            owner: 'patrol',
-            location: GUIDE_ASSAULT,
-            units: [{ unit: 'pirate_frigate', count: SPACE_RAID_SHIPS }],
-          },
-          [SPACE_GUARD]: {
-            owner: 'patrol',
-            location: GUIDE_ASSAULT,
-            units: [{ unit: 'pirate_cruiser', count: SPACE_GUARD_SHIPS }],
-          },
-        }
-      : defense
-      ? {
+          // ONB-25: the landing fleet waits at the outpost by the pirate border.
           [LESSON_FLEET]: {
             owner: 'pilot',
             location: LESSON_RELAY,
-            units: [{ unit: 'frigate', count: 5, modules: ['point_defense_array'] }],
+            units: [{ unit: 'frigate', count: 3, modules: ['cargo_bay'] }],
+            landing: [{ unit: 'militia', count: EMPIRE_TROOPS }],
           },
         }
-      : hero
+      : spies
         ? {
+            // ONB-23: an empty landing fleet at home; the troops wait in the home garrison
+            // until recon tells how many the pirate world needs.
             [LESSON_FLEET]: {
               owner: 'pilot',
-              location: GUIDE_ASSAULT,
-              units: [{ unit: 'frigate', count: 3 }],
+              location: LESSON_HOME,
+              units: [{ unit: 'frigate', count: SPIES_FRIGATES, modules: ['cargo_bay'] }],
             },
           }
-        : {},
+        : third
+          ? {
+              // ONB-22: the pirates hold the world, Vega sets out against them at once, and the
+              // player's landing fleet waits at home — at war with both until a peace is made.
+              [LESSON_FLEET]: {
+                owner: 'pilot',
+                location: LESSON_HOME,
+                units: [{ unit: 'frigate', count: THIRD_OWN, modules: ['cargo_bay'] }],
+                landing: [{ unit: 'militia', count: LANDING_TROOPS }],
+              },
+              [PIRATE_FLEET]: {
+                owner: 'patrol',
+                location: GUIDE_ASSAULT,
+                units: [{ unit: 'pirate_cruiser', count: THIRD_PIRATES }],
+              },
+              [RIVAL_FLEET]: {
+                owner: RIVAL,
+                location: LESSON_RELAY,
+                units: [{ unit: 'frigate', count: THIRD_RIVAL }],
+              },
+            }
+          : space
+            ? {
+                // ONB-21: one fleet over the limit of ten; the raid comes once it is split, the
+                // guard waits at the pirate base for the counterattack.
+                [LESSON_FLEET]: {
+                  owner: 'pilot',
+                  location: LESSON_HOME,
+                  units: [{ unit: 'frigate', count: SPACE_FLEET_SIZE }],
+                },
+                [SPACE_RAID]: {
+                  owner: 'patrol',
+                  location: GUIDE_ASSAULT,
+                  units: [{ unit: 'pirate_frigate', count: SPACE_RAID_SHIPS }],
+                },
+                [SPACE_GUARD]: {
+                  owner: 'patrol',
+                  location: GUIDE_ASSAULT,
+                  units: [{ unit: 'pirate_cruiser', count: SPACE_GUARD_SHIPS }],
+                },
+              }
+            : defense
+              ? {
+                  [LESSON_FLEET]: {
+                    owner: 'pilot',
+                    location: LESSON_RELAY,
+                    units: [{ unit: 'frigate', count: 5, modules: ['point_defense_array'] }],
+                  },
+                }
+              : hero
+                ? {
+                    [LESSON_FLEET]: {
+                      owner: 'pilot',
+                      location: GUIDE_ASSAULT,
+                      units: [{ unit: 'frigate', count: 3 }],
+                    },
+                  }
+                : {},
   });
   const s = buildStateFromMap(map, data, {
     slots: {

@@ -1204,7 +1204,7 @@
 | ONB-22 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Третья сторона» |
 | ONB-23 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Тайная война» |
 | ONB-24 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Торговый путь» |
-| ONB-25 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт «Империя и победа» |
+| ONB-25 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Империя» |
 | ONB-26 | ⏳ | proto | `docs/onboarding-roadmap.md` | Акт предлагается при первой встрече его механики |
 | OPS-0.1 | 🔶 | srv sec | `docs/operations-roadmap.md` | Структурные логи + трейсинг |
 | OPS-0.2 | 🔒 | srv sec | `docs/operations-roadmap.md` | Метрики и трекинг ошибок |

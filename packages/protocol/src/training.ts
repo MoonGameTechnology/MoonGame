@@ -19,6 +19,8 @@ export const ACADEMY_ACTS = [
   'spies',
   // ONB-24: the session market — sell a surplus, buy the shortage; an embargo closes a lot.
   'trade',
+  // ONB-25: an empire — integration, the control limit and the capital that centres it.
+  'empire',
 ] as const;
 export type AcademyAct = (typeof ACADEMY_ACTS)[number];
 export const isAcademyAct = (id: unknown): id is AcademyAct =>

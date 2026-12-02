@@ -94,7 +94,7 @@ const ACRONYMS: Record<'ru' | 'en', ReadonlySet<string>> = {
   ru: new Set('ИИ ПКО ПВО ЛС ОП КД ЛКМ ПКМ ПК НПЗ ОЗ ПРО БЧ АТК ЗАЩ СКР МБ'.split(' ')),
   en: new Set([
     ...'AI HP XP CD HQ DM AA PD PVE PVP FFA DEV FPS PC APK VPN MB'.split(' '),
-    ...'ATK DEF SPD II III IV VI VII VIII AVERION SECTOR ZERO'.split(' '),
+    ...'ATK DEF SPD II III IV VI VII VIII IX AVERION SECTOR ZERO'.split(' '),
   ]),
 };
 const CAPS_WORD: Record<'ru' | 'en', RegExp> = {

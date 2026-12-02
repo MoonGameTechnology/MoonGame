@@ -38,6 +38,13 @@ import {
   metalBought,
   tradeNumbers,
 } from '../../decisions/academyTrade';
+import {
+  EMPIRE_OUTPOST,
+  beyondLimit,
+  capitalMoved,
+  worldShare,
+  worldTaken,
+} from '../../decisions/academyEmpire';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
@@ -235,6 +242,22 @@ describe('Galactic War independent training maps', () => {
         expect(won(state())).toBe(false);
         act('unit.build', { planetId: home, unit: 'frigate', count: TRADE_FRIGATES });
         until(won, 24, 'frigates built');
+        break;
+      }
+      case 'empire': {
+        // ONB-25: the taken world yields 25% while it integrates, half of that beyond the
+        // control limit; a capitol on the outpost moves the limit's centre to it.
+        move(GUIDE_ASSAULT);
+        act('fleet.assault', { fleetId: fleet });
+        until((s) => worldTaken(s, 'p1'), 24, 'world taken');
+        expect(beyondLimit(state(), 'p1', data).has(GUIDE_ASSAULT)).toBe(true);
+        expect(worldShare(state(), 'p1', data, GUIDE_ASSAULT)).toBe(12.5);
+        expect(won(state())).toBe(false);
+        act('capital.designate', { planetId: EMPIRE_OUTPOST });
+        until((s) => capitalMoved(s, 'p1'), 24, 'capital moved');
+        expect(beyondLimit(state(), 'p1', data).has(GUIDE_ASSAULT)).toBe(false);
+        expect(beyondLimit(state(), 'p1', data).has(home)).toBe(false);
+        expect(beyondLimit(state(), 'p1', data).size).toBe(2);
         break;
       }
       case 'air-operation': {
