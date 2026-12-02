@@ -49,7 +49,7 @@ import respect from '../assets/respect-medal.svg';
 const quoteSafe = (url: string): string => url.replace(/"/g, '%22').replace(/'/g, '%27');
 export const CONTRIBUTION_MEDAL = quoteSafe(contribution);
 export const TUTORIAL_MEDAL = quoteSafe(tutorial);
-/** «Уважение командоров» (likes, owner 2026-12-02). Temporary art like the season medal. */
+/** «Слово чести» (likes, owner 2026-12-02). Temporary art like the season medal. */
 export const RESPECT_MEDAL = quoteSafe(respect);
 /** Season-track portraits by cosmetic id. Temporary art until the generated portrait
  *  replaces `season-portrait.svg` (owner 2026-12-01). */

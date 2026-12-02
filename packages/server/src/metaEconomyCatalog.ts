@@ -127,6 +127,9 @@ const schema = z
           .optional(),
       })
       .strict(),
+    /** Likes after a network match (owner 2026-12-02): Sovereigns to the GIVER per accepted
+     *  like, once per like. Absent in archived catalogs = nothing. */
+    likes: z.object({ giverSovereigns: amount }).strict().optional(),
     /** Profile medal rewards by degree (3 = class III, the first goal). */
     medals: z
       .object({

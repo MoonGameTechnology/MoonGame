@@ -11,7 +11,7 @@
     "decisions/sectorZeroProgress.ts": 1524,
     "packages/shared-core/src/state/visibility.ts": 1516,
     "game-client/src/corpScreen.ts": 1391,
-    "packages/server/src/metaEconomy.ts": 1379,
+    "packages/server/src/metaEconomy.ts": 1384,
     "packages/shared-core/src/modules/hero.ts": 1165,
     "game-client/src/fleetCard.ts": 1290,
     "game-client/src/eventFeed.ts": 1282,

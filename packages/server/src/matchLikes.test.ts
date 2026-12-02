@@ -64,9 +64,14 @@ async function fixture() {
     ['live', snapshot('live', 'ongoing')],
   ]);
   const clock = { now: ENDED + H };
+  const rewards: string[] = [];
   registerMatchLikesApi(app, {
     likes,
     profiles,
+    rewardSovereigns: 50,
+    reward: async (account, key) => {
+      rewards.push(`${account} ${key}`);
+    },
     load: async (id) => matches.get(id) ?? null,
     identify: async (request) => {
       const n = String(request.headers.authorization ?? '');
@@ -83,7 +88,7 @@ async function fixture() {
     });
   const read = async (who: string, match: string) =>
     (await app.inject({ url: `/matches/${match}/likes`, headers: { authorization: who } })).json();
-  return { app, profiles, clock, matches, like, read };
+  return { app, profiles, clock, matches, rewards, like, read };
 }
 
 describe('likes after a network match (owner 2026-12-02)', () => {
@@ -98,10 +103,12 @@ describe('likes after a network match (owner 2026-12-02)', () => {
   });
 
   it('up to three likes per match, each credits the receiver once; a retry credits nothing more', async () => {
-    const { app, profiles, like, read } = await fixture();
+    const { app, profiles, rewards, like, read } = await fixture();
     try {
       expect((await like('1', 'm1', 'p2')).statusCode).toBe(200);
       expect((await like('1', 'm1', 'p2')).statusCode).toBe(200); // retry
+      // The giver's reward is asked per like, retry included; the economy pays each key once.
+      expect(rewards).toEqual(['acc-1 like:m1:acc-2', 'acc-1 like:m1:acc-2']);
       expect((await profiles.progress('acc-2')).likes).toBe(1);
       expect((await like('1', 'm1', 'p3')).statusCode).toBe(200);
       const third = (await like('1', 'm1', 'p4')).json();
@@ -112,6 +119,8 @@ describe('likes after a network match (owner 2026-12-02)', () => {
         targets: [],
       });
       expect((await like('1', 'm1', 'p5')).json()).toEqual({ error: 'E_LIMIT' });
+      expect(rewards).toHaveLength(4); // a refusal pays nothing
+      expect((await read('2', 'm1')).reward).toBe(50); // shown before the press
       expect((await read('2', 'm1')).received).toBe(1);
       expect((await read('2', 'm1')).targets).toEqual(['p1', 'p3', 'p4', 'p5']);
     } finally {

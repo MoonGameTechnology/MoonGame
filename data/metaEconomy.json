@@ -208,6 +208,7 @@
     }
   },
   "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] } },
+  "likes": { "giverSovereigns": 50 },
   "medals": {
     "academyAct": { "sovereigns": 300, "warrants": 300, "xp": 60 },
     "grades": {

@@ -11,6 +11,7 @@ const open: MatchLikesView = {
   given: ['p2'],
   targets: ['p3'],
   received: 4,
+  reward: 50,
 };
 
 describe('likes on the result panel (owner 2026-12-02)', () => {
@@ -19,6 +20,8 @@ describe('likes on the result panel (owner 2026-12-02)', () => {
     const html = matchLikesHtml(open, name, false, '');
     expect(html).toContain('Лайков: 2 из 3');
     expect(html).toContain('Вам: +4');
+    expect(html).toContain('За лайк: +50 ◆');
+    expect(matchLikesHtml({ ...open, open: false }, name, false, '')).not.toContain('За лайк');
     expect(html.indexOf('data-seat="p2"')).toBeLessThan(html.indexOf('data-seat="p3"'));
     expect(html).toMatch(/data-seat="p2" disabled aria-pressed="true"/);
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
