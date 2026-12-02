@@ -44,7 +44,9 @@ body.holo-ui #holo-selection-window.fleet-console #cmdbar button.holo-command-cl
    Справочника — они не про карту. */
 body.holo-ui :is(#spywin,#coalwin){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;
   pointer-events:none;padding:calc(var(--tbh) + 90px) 20px 84px;align-items:flex-start;justify-content:flex-end;}
-body.holo-ui :is(#spywin .spbox,#coalwin .dpbox){pointer-events:auto;}
+/* Вопрос «Да / Нет» шпионов стоит вне панели (`.sp-ask`): без своей строки он видим, но
+   нажатие уходит сквозь него в карту и карточку мира. */
+body.holo-ui :is(#spywin .spbox,#spywin .sp-ask,#coalwin .dpbox){pointer-events:auto;}
 body.holo-ui #spywin .spbox{width:min(740px,calc(var(--vpw) * .72));max-height:calc(var(--vph) - var(--tbh) - 176px);}
 
 /* Один вид вкладок на ПК (аудит 2026-11-24). Было пять: квадратные кнопки (Настройки, Рынок,

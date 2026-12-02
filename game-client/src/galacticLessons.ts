@@ -12,6 +12,7 @@ import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
 import { landingSteps } from './academyLanding';
 import { spaceSteps } from './academySpace';
+import { spiesSteps } from './academySpies';
 import { thirdSteps } from './academyThird';
 import { mainFleet } from '../../decisions/academySpaceBattle';
 import { aviationSteps } from './academyAviation';
@@ -101,7 +102,7 @@ export function chooseLesson(
         <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
     pair.append(tile);
   };
-  const actArt = [landingArt, researchArt, repairArt, researchArt, flightArt, repairArt];
+  const actArt = [landingArt, researchArt, repairArt, researchArt, flightArt, repairArt, researchArt];
   ACADEMY_ACTS.forEach((id, i) => addTile(dialog.querySelector('.gw-acts')!, id, actArt[i]));
   const selectedBlock = TRAINING_BLOCKS.find((group) =>
     finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
@@ -266,12 +267,13 @@ function fleetOrders(
       },
     ];
   };
-  const transfer = (load: boolean, copy?: string): SpotlightStep => {
+  const transfer = (load: boolean, copy?: string, enough?: () => boolean): SpotlightStep => {
     const name = copy ?? (load ? 'gw.load' : 'gw.unload');
     return fleetStep(
       name,
       load
-        ? () => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= LANDING_TROOPS
+        ? (enough ??
+            (() => (ship()?.landing?.find((u) => u.unit === 'militia')?.count ?? 0) >= LANDING_TROOPS))
         : won,
       () => {
         if (load ? ship()?.loading?.length : ship()?.unloading?.length) return null;
@@ -379,6 +381,7 @@ export function lessonSteps(
   };
   if (id === 'space-battle') return spaceSteps(kit);
   if (id === 'third-side') return thirdSteps(kit);
+  if (id === 'spies') return spiesSteps(kit);
   if (id === 'first-landing') return landingSteps(kit);
   if (id === 'hold-yard')
     return [

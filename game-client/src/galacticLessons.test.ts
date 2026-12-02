@@ -18,6 +18,18 @@ import {
   unitsAt,
 } from '../../decisions/academySpaceBattle';
 import { RIVAL, atPeace, piratesBeaten, rivalSortie } from '../../decisions/academyThirdSide';
+import {
+  SPIES_GARRISON,
+  SPY_ID,
+  actSpy,
+  enoughTroops,
+  garrisonSize,
+  reconOpen,
+  reconRank,
+  reconRunning,
+  spyPosted,
+  troopsNeeded,
+} from '../../decisions/academySpies';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
@@ -156,6 +168,33 @@ describe('Galactic War independent training maps', () => {
         move(GUIDE_ASSAULT);
         until((s) => piratesBeaten(s), 48, 'pirates beaten');
         until((s) => !s.fleets[fleet]?.battleId);
+        expect(won(state())).toBe(false);
+        act('fleet.assault', { fleetId: fleet });
+        break;
+      }
+      case 'spies': {
+        // ONB-23: the first recon fails, the spy walks away with rank 1, the retry opens
+        // the garrison, and the landing is sized by it.
+        const spy = (op: string) => act('espionage.spy', { planetId: GUIDE_ASSAULT, op, spyId: SPY_ID });
+        expect(reconOpen(state(), 'p1')).toBe(false);
+        spy('relocate');
+        until((s) => spyPosted(s, 'p1'), 4, 'spy posted');
+        spy('recon');
+        expect(reconRunning(state(), 'p1')).toBe(true);
+        until((s) => !reconRunning(s, 'p1'), 16, 'first recon resolved');
+        expect(reconOpen(state(), 'p1')).toBe(false);
+        expect(reconRank(state(), 'p1')).toBe(1);
+        expect(actSpy(state(), 'p1')?.state).toBe('wait');
+        spy('recon');
+        until((s) => reconOpen(s, 'p1'), 16, 'second recon');
+        expect(garrisonSize(state())).toBe(SPIES_GARRISON);
+        const need = troopsNeeded(garrisonSize(state()), 8, data)!;
+        act('army.load', { fleetId: fleet, unit: 'militia', count: need - 1 });
+        until((s) => s.fleets[fleet]?.landing?.[0]?.count === need - 1, 4);
+        expect(enoughTroops(state(), fleet, data)).toBe(false);
+        act('army.load', { fleetId: fleet, unit: 'militia', count: 1 });
+        until((s) => enoughTroops(s, fleet, data), 4, 'enough troops');
+        move(GUIDE_ASSAULT);
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId: fleet });
         break;

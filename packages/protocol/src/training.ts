@@ -15,6 +15,8 @@ export const ACADEMY_ACTS = [
   'air-operation',
   // ONB-22: a fight of several sides — the salvo splits, peace changes the sums.
   'third-side',
+  // ONB-23: espionage — the spy's recon decides how many troops to land.
+  'spies',
 ] as const;
 export type AcademyAct = (typeof ACADEMY_ACTS)[number];
 export const isAcademyAct = (id: unknown): id is AcademyAct =>
