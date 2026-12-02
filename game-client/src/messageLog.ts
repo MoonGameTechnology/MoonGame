@@ -25,7 +25,7 @@ import type {
   MultiplayerPing,
 } from '../../packages/client/src/index';
 import type { DiplomaticStance } from '../../packages/shared-core/src/index';
-import { CH_GLOBAL, CH_SESSION, COALITION, type SessionMsg } from './conversations';
+import { CH_GLOBAL, CH_SESSION, COALITION, GROUP_CHANNELS, type SessionMsg } from './conversations';
 import { ChatScrollback, chatLine } from './chatScrollback';
 import { relayIntake } from './relayIntake';
 
@@ -38,6 +38,7 @@ export interface MessageLogHost {
   now(): number;
   /** Место игрока: автор своей строки и чья реплика не зажигает значок. */
   me(): string;
+  canMessageSeat(id: string): boolean;
   /** Лента изменилась: перерисовать открытый тред окна дипломатии и плавающий чат. */
   changed(): void;
   /** Сетевой клиент, если матч сетевой: свою реплику тогда несёт сервер. */
@@ -146,6 +147,7 @@ export function dropPing(pingId: string): void {
  *  ключ канала в `to`, личка — настоящего адресата: тред из (from, to) выводит
  *  `conversations.ts`, как и в соло. */
 export function takeChat(m: MultiplayerChatMessage, history = false): void {
+  if (m.channel === 'dm' && !game.canMessageSeat(m.from === game.me() ? m.to ?? '' : m.from)) return;
   const known = sessionMessages.some((x) => x.chatId === m.id);
   if (relayIntake({ known, showable: true }) !== 'add') return;
   const line = chatLine(m);
@@ -177,6 +179,7 @@ export function readMessages(): void {
  *  ретранслирует сервер, и в ленту она ляжет эхом ({@link takeChat}) — у всех одна и та же
  *  строка со штампом сервера. В соло — сразу в ленту. */
 export function dispatchChat(key: string, text: string): void {
+  if (!GROUP_CHANNELS.has(key) && !game.canMessageSeat(key)) return;
   const net = game.chat();
   if (net) {
     if (key === CH_GLOBAL) {

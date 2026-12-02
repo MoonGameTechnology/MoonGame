@@ -147,6 +147,7 @@ async function boot() {
     intel: [] as Array<{ kind: 'planet'; target: string; until: number }>,
   };
   log.initMessageLog({
+    canMessageSeat: win.canMessageSeat,
     now: () => env.s.time,
     me: () => 'p1',
     changed: () => {},
@@ -263,14 +264,27 @@ describe('REFM-214 — ростер', () => {
     expect(rosterNames()).toHaveLength(3);
   });
 
-  it('конверт открывает личку прямо из строки игрока', async () => {
-    const { win } = await boot();
+  it('конверт и личка доступны у людей; у ИИ остаётся полоса отношений', async () => {
+    const { win, env, log } = await boot();
+    env.s = withStance(env.s, 'p1|p2', 'peace');
     win.openDiplo('diplo');
-    expect(el('diplo').innerHTML).toContain('data-msgseat="p2"');
-    expect(el('diplo').innerHTML).not.toContain('class="dp-actions"');
+    expect(el('diplo').innerHTML).toContain('data-msgseat="p3"');
+    expect(el('diplo').innerHTML).not.toContain('data-msgseat="p2"');
+    win.openSeatCard('p2');
+    expect(el('playercard').innerHTML).toContain('dp-fav-track');
+    expect(el('playercard').innerHTML).not.toContain('data-msgseat=');
+    log.pushMsg('p2', 'old message', true, 'p2');
     tap('diplo', { '.dp-msg': { msgseat: 'p2' } });
-    expect(win.conversations.current()).toBe('p2');
+    expect(win.diploTab).toBe('diplo');
+    expect(win.conversations.listHtml()).not.toContain('data-convo="p2"');
+    tap('diplo', { '.dp-msg': { msgseat: 'p3' } });
+    expect(win.conversations.current()).toBe('p3');
     expect(win.diploTab).toBe('msgs');
+    env.localAi.add('p3');
+    log.dispatchChat('p3', 'draft');
+    expect(log.sessionMessages.some(m => m.text === 'draft')).toBe(false);
+    expect(win.conversations.listHtml()).not.toContain('data-convo="p3"');
+    expect(win.conversations.current()).toBe('session');
   });
 });
 

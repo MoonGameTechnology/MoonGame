@@ -287,6 +287,20 @@ describe('session chat relay', () => {
     expect(r.chatTexts()).toEqual([]); // enemy is never sent it
   });
 
+  it('rejects private messages involving an AI-labelled seat before storage or bot replies', async () => {
+    const room = makeRoom({ serverChatAllowed: () => true });
+    const green = new Peer();
+    room.addPeer('green', green);
+    room.state.players.blue!.ai = true;
+    await room.receive('green', green, say('dm', 'private', 'blue'));
+    expect(green.ofType('error').at(-1)?.code).toBe('E_CHAT_TARGET');
+    expect(room.sendServerChat('blue', 'green', 'automatic')).toBe(false);
+    expect(room.sendServerChat('red', 'blue', 'automatic')).toBe(false);
+    expect(green.chatTexts()).toEqual([]);
+    await room.receive('green', green, say('dm', 'offline human', 'red'));
+    expect(green.chatTexts()).toEqual(['offline human']);
+  });
+
   it('a dm reaches exactly the two parties; a bad addressee is E_CHAT_TARGET', async () => {
     const room = makeRoom();
     const g = new Peer();

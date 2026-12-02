@@ -35,6 +35,7 @@ async function boot() {
   log.initMessageLog({
     now: () => env.now,
     me: () => env.me,
+    canMessageSeat: (id) => id !== env.me,
     changed: () => void env.repaints++,
     chat: () =>
       env.net ? { sendChat: (channel, text, to) => void env.sent.push([channel, text, to]) } : null,

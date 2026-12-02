@@ -5,7 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { censorChatText } from '@void/protocol';
-import { coalitionOf, type GameData, type GameState, type PlayerId } from '@void/shared-core';
+import { coalitionOf, isBotPair, type GameData, type GameState, type PlayerId } from '@void/shared-core';
 import {
   CHAT_TEXT_MAX,
   type ChatMessage, type ChatHistoryQuery,
@@ -269,6 +269,10 @@ export class RoomSocial {
     this.minuteChatWindow.record(player, now);
   }
 
+  private canMessageSeat(from: string, to?: string): to is string {
+    return !!to && from !== to && this.host.hasPlayer(to) && !isBotPair(this.host.state(), from, to);
+  }
+
   async handleChatSend(playerId: PlayerId, peer: RoomPeer, message: ClientChatSendMessage): Promise<void> {
     if (!this.host.hasPlayer(playerId)) {
       this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_FORBIDDEN' });
@@ -296,7 +300,7 @@ export class RoomSocial {
     };
     if (message.channel === 'dm') {
       // A DM must name a real, other seat — the sender is a recipient implicitly.
-      if (message.to === undefined || message.to === playerId || !this.host.hasPlayer(message.to)) {
+      if (!this.canMessageSeat(playerId, message.to)) {
         this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_CHAT_TARGET' });
         return;
       }
@@ -322,7 +326,7 @@ export class RoomSocial {
   sendServerChat(from: PlayerId, to: PlayerId, rawText: string): boolean | Promise<boolean> {
     if (
       !this.serverChatAllowed?.(from) ||
-      from === to ||
+      !this.canMessageSeat(from, to) ||
       this.host.state().match.status === 'ended' ||
       this.host.state().players[from]?.status !== 'active' ||
       this.host.state().players[to]?.status !== 'active'
@@ -368,6 +372,10 @@ export class RoomSocial {
 
   sendVisibleChat(id: string, peer: RoomPeer, thread?: ChatHistoryQuery): void {
     if (thread) {
+      if (thread.channel === 'dm' && !this.canMessageSeat(id, thread.to)) {
+        this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_CHAT_TARGET' });
+        return;
+      }
       if (this.pageWindow.limited(id, this.host.now())) {
         this.host.send(peer, { type: 'error', matchId: this.host.id, code: 'E_RATE_LIMIT' });
         return;
@@ -379,7 +387,8 @@ export class RoomSocial {
       if (!this.host.peers.get(id)?.has(peer)) return;
       const current = this.reader(id);
       if (current.key !== reader.key) return;
-      const messages = rows.filter(e => readableChat(this.host.id, e, current)).map(e => e.message);
+      const messages = rows.filter(e => readableChat(this.host.id, e, current) &&
+        (e.message.channel !== 'dm' || this.canMessageSeat(e.message.from, e.message.to))).map(e => e.message);
       if (thread) {
         const query: ChatHistoryQuery = { channel: thread.channel, to: thread.to, before: thread.before };
         if (thread.channel === 'coalition') query.coalitionId = reader.coalitionId;

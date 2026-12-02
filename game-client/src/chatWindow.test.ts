@@ -327,7 +327,7 @@ describe('чат — вкладки', () => {
       isGroup: (k: string) => groups.has(k),
       messages: () => messages,
       me: () => 'p1',
-      seatExists: (id: string) => seats.includes(id),
+      canMessageSeat: (id: string) => seats.includes(id),
       seatLabel: (id: string) => `имя-${id}`,
       seatIcon: () => '◆',
     };
@@ -548,7 +548,7 @@ describe('чат — делегированные клики', () => {
         isGroup: (k: string) => k === 'session',
         messages: () => [],
         me: () => 'p1',
-        seatExists: () => true,
+        canMessageSeat: () => true,
         seatLabel: (id: string) => id,
         seatIcon: () => '◆',
         convoMessages: () => [],
