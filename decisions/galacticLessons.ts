@@ -1,5 +1,6 @@
 import { airGroups, airObjective } from './academyAviation';
 import { yardDefended, squadronSupported } from './academyOperations';
+import { spaceWon } from './academySpaceBattle';
 import {
   ACADEMY_ACTS,
   GALACTIC_LESSONS,
@@ -56,6 +57,8 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
         s.planets[LESSON_RELAY]?.owner === me &&
         s.players[me]?.technologies?.completed.includes('frigate_design') === true
       );
+    case 'space-battle':
+      return spaceWon(s, me);
     case 'hold-yard':
       return yardDefended(s, data);
     case 'flagship-support':

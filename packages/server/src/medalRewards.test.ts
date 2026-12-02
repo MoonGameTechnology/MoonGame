@@ -138,9 +138,11 @@ describe('medal rewards', () => {
       for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
       await claim('navigation');
       expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
-      expect(await f.commanders.xpOf('pilot')).toBe(450);
-      expect((await f.economy.readModel('pilot')).sovereigns).toBe(1210);
-      expect(await f.market.balance('pilot') - before).toBe(1220);
+      // Five academy acts at 300 ◆, 300 ⌖ and 100 XP each (ONB-21 added «Бой в космосе»),
+      // plus the ten exercises sharing the tutorial medal's payment.
+      expect(await f.commanders.xpOf('pilot')).toBe(550);
+      expect((await f.economy.readModel('pilot')).sovereigns).toBe(1510);
+      expect(await f.market.balance('pilot') - before).toBe(1520);
     } finally { await app.close(); }
   });
   it('a medal listed in medals.sovereignsOnly pays its Sovereigns only', () => {

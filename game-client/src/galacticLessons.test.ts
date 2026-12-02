@@ -8,6 +8,15 @@ import {
 } from '../../decisions/galacticLessons';
 import { airGroups, airGroupId, airObjective, airRaid } from '../../decisions/academyAviation';
 import { academyThreat, landingFrigate, raidRepelled } from '../../decisions/academyOperations';
+import {
+  SPACE_GUARD,
+  SPACE_RAID,
+  fleetsAt,
+  oneOrTwo,
+  raidBeaten,
+  spaceRaid,
+  unitsAt,
+} from '../../decisions/academySpaceBattle';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
@@ -106,6 +115,35 @@ describe('Galactic War independent training maps', () => {
         expect(state().planets[LESSON_RELAY]?.owner).toBe('patrol');
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId });
+        break;
+      }
+      case 'space-battle': {
+        // ONB-21: split to defend, merge to attack — the act's two levers.
+        expect(spaceRaid(state(), 'p1', home)).toBeUndefined();
+        act('fleet.split', { fleetId: fleet, take: [{ unit: 'frigate', count: 7 }] });
+        const defend = oneOrTwo(
+          unitsAt(state(), 'p1', home, data),
+          state().fleets[SPACE_RAID]!.units,
+          false,
+          data,
+        );
+        expect(defend.two.left).toBeGreaterThan(defend.one.left);
+        const raid = spaceRaid(state(), 'p1', home)!;
+        act(raid.type, raid.payload, raid.playerId);
+        expect(spaceRaid(state(), 'p1', home)).toBeUndefined();
+        until((s) => raidBeaten(s, 'p1'), 48, 'raid beaten');
+        const attack = oneOrTwo(
+          unitsAt(state(), 'p1', home, data),
+          state().fleets[SPACE_GUARD]!.units,
+          true,
+          data,
+        );
+        expect(attack.one.win).toBe(true);
+        expect(attack.two.win).toBe(false);
+        const [into, from] = fleetsAt(state(), 'p1', home).map((f) => f.id);
+        act('fleet.merge', { from, into });
+        expect(won(state())).toBe(false);
+        act('fleet.move', { fleetId: into, to: GUIDE_ASSAULT });
         break;
       }
       case 'air-operation': {
