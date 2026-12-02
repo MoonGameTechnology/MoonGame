@@ -1,4 +1,4 @@
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
+import { cardsAvailable } from './speedupClient';
 import { holoIcon } from './holographicIcons';
 import { heroDisplayName } from './heroStaff';
 import { buildingLevel, matchCost, matchUnitHours, orderLane, type GameState } from '../../packages/shared-core/src/index';
@@ -170,7 +170,7 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   const timer = (at: number | undefined): string => (at === undefined ? '<span></span>' : liveTimerHtml(at, 'hms'));
   const rows = jobs.map(
     (j, i) =>
-      `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${!MATCH_PURCHASES_ENABLED || j.activeSeq === undefined ? esc(j.label) : `<button type="button" class="pw-open-speed" data-pw-open-speed="${esc(String(j.activeSeq))}" aria-haspopup="dialog" aria-label="${esc(t('production.accelerate'))}: ${esc(j.label)}">${esc(j.label)}</button>`}</b>` +
+      `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${(!cardsAvailable() || state.match.goldActions === false) || j.activeSeq === undefined ? esc(j.label) : `<button type="button" class="pw-open-speed" data-pw-open-speed="${esc(String(j.activeSeq))}" aria-haspopup="dialog" aria-label="${esc(t('production.accelerate'))}: ${esc(j.label)}">${esc(j.label)}</button>`}</b>` +
       (pendingStart && i === 0 ? `<span>${waitingLabel(state, world, lane)}</span>` : timer(ready[i])) +
       (j.cancel ? `<button class="btn-x" ${j.cancel} aria-label="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}" title="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}">×</button>` : '<span></span>') +
       `${j.at !== undefined && j.duration ? `<progress max="100" value="${barPct(j.at, j.duration, state.time)}"></progress>` : ''}` +

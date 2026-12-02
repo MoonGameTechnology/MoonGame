@@ -1,3 +1,5 @@
+import { drawWheelCard } from './cardWheel';
+import type { WheelKind } from '@void/protocol';
 export { medalReward } from './trainingReward';
 import { tutorialRef, tutorialShare, medalReward } from './trainingReward';
 import { PRACTICE_LESSONS, isAcademyAct, type GalacticLesson } from '@void/protocol';
@@ -7,7 +9,9 @@ import { settleFinalMatch } from './matchRewardSettlement';
 import { moduleQuotes, upgradeModule, selectModule, grantModuleBlueprint, moduleBlueprintOdds } from './moduleProgression';
 import type { ModuleUpgradeCommand } from '@void/protocol';
 import type { GameData } from '@void/shared-core';
-import { createHash, randomUUID } from 'node:crypto';
+import { metaEconomyFingerprint, validKey } from './metaEconomyIdentity';
+export { metaEconomyFingerprint } from './metaEconomyIdentity';
+import { randomUUID } from 'node:crypto';
 import { packCredit, packRefund } from './firstPack';
 import { hashJson as gameDataHash, type ArsenalItem } from '@void/shared-core';
 import { CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD } from '@void/protocol';
@@ -86,25 +90,6 @@ export interface MetaEconomyEvent {
   receipt: MetaCommandReceipt | EntitlementReceipt;
 }
 
-/** Financial identities use a cryptographic digest, unlike the simulation hash. */
-export function metaEconomyFingerprint(value: unknown): string {
-  const canonical = (input: unknown): unknown => {
-    if (Array.isArray(input)) return input.map(canonical);
-    if (input !== null && typeof input === 'object') {
-      return Object.fromEntries(
-        Object.entries(input)
-          .filter(([, entry]) => entry !== undefined)
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([key, entry]) => [key, canonical(entry)]),
-      );
-    }
-    return input;
-  };
-  return createHash('sha256')
-    .update(JSON.stringify(canonical(value)))
-    .digest('hex');
-}
-
 /** Account counter that records one paid medal degree. */
 export const medalCounter = (ref: MedalGradeRef): string => `medal:${ref.medalId}:${ref.grade}`;
 
@@ -120,15 +105,6 @@ class MetaRejection extends Error {
 
 function reject(code: string): never {
   throw new MetaRejection(code);
-}
-function validKey(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value.length <= 200 &&
-    /^[a-zA-Z0-9_.:@/-]+$/.test(value) &&
-    !['__proto__', 'prototype', 'constructor'].includes(value)
-  );
 }
 function safeAdd(a: number, b: number): number {
   const result = a + b;
@@ -275,6 +251,7 @@ export class MetaEconomy {
         catalogVersion: this.deps.catalog.version,
         sovereigns: account.sovereigns ?? 0,
         premiumUntil: premiumActive(account, now) ? account.premiumUntil! : null,
+        cardWheel: this.deps.catalog.store.cardWheel,
         store: Object.entries(this.deps.catalog.store.offers).map(([id, offer]) =>
           this.storeOfferView(id, offer, account, items, now),
         ),
@@ -675,6 +652,20 @@ export class MetaEconomy {
         receipt.medals = medals;
       },
     );
+  }
+
+  spinWheel(accountId: string, command: { requestId: string; kind: WheelKind; price: number }): Promise<MetaCommandResult> {
+    return this.command(accountId, command.requestId, 'store-spin', command, async (_tx, account, receipt) => {
+      const wheel = this.deps.catalog.store.cardWheel;
+      if (!wheel || wheel.price !== command.price || (command.kind !== 'speedup' && command.kind !== 'resources')) reject('E_META_OFFER');
+      const balance = account.sovereigns ?? 0;
+      if (balance < wheel.price) reject('E_SOVEREIGNS');
+      const { cardId, quantity } = drawWheelCard(wheel, command.kind);
+      this.grantMaterials(account, { [cardId]: quantity }, true, 'commerce', receipt.id, receipt.at, receipt);
+      account.sovereigns = balance - wheel.price;
+      receipt.sovereignsSpent = wheel.price;
+      receipt.soulbound = true;
+    });
   }
 
   /** Spend Sovereigns on a store offer. Bought goods are personal (soulbound), like paid ones. */

@@ -1,0 +1,25 @@
+.shop-wheel{max-width:34rem;margin:auto;display:grid;gap:12px;padding:12px;color:var(--sf-text);text-align:center}
+.wheel-kinds{display:flex;gap:6px;justify-content:center}
+.wheel-kinds button{flex:1}
+.wheel-kinds [aria-pressed=true]{border-color:#52dccc;color:#9cf4df}
+.wheel-frame{position:relative;width:min(64vw,230px);aspect-ratio:1;margin:8px auto}
+.wheel-frame::after{content:"";position:absolute;top:-5px;left:calc(50% - 8px);border-left:8px solid transparent;border-right:8px solid transparent;border-top:17px solid #ffc96a}
+.wheel-disc{width:100%;height:100%;border-radius:50%;border:2px solid #5b8892;box-sizing:border-box;position:relative;background:repeating-conic-gradient(from calc(var(--arc) / -2),#203e49 0deg,#112c37 calc(var(--arc) - 1deg),#537981 var(--arc));transform:rotate(var(--stop))}
+.wheel-disc span{position:absolute;transform:translate(-50%,-50%) rotate(calc(0deg - var(--stop)));color:#eafafa;font-size:.85rem;font-weight:bold;white-space:nowrap}
+.wheel-disc.settled{animation:wheel-land .85s cubic-bezier(.15,.55,.13,1)}
+.wheel-hub{position:absolute;inset:36%;display:grid;place-items:center;background:#0d202a;border:1px solid #587b80;border-radius:50%;color:#ffc96a;font-size:1.75rem}
+.wheel-result{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
+.wheel-result .ar-face{width:48px;height:64px;flex:none;margin:0;}
+.wheel-result small{display:block;color:#a6dace}
+.shop-wheel details{text-align:start}
+.shop-wheel summary{cursor:pointer;padding:10px 0}
+.shop-wheel table{width:100%;text-align:center;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.shop-wheel th,.shop-wheel td{padding:5px 2px;border-bottom:1px solid #314750}
+@keyframes wheel-land{from{transform:rotate(calc(var(--stop) - 360deg))}to{transform:rotate(var(--stop))}}
+@media(prefers-reduced-motion:reduce){.wheel-disc.settled{animation:none}}
+.shop-wheel button{font:600 var(--fs-body)/1.2 var(--sf-font);min-height:44px;border-radius:10px;cursor:pointer}
+.wheel-kinds button{color:var(--sf-dim);border:1px solid var(--sf-edge);background:var(--sf-inset)}
+.wheel-kinds button[aria-pressed=true]{color:var(--sf-hi);background:#12333b;border-color:var(--sf-accent)}
+.shop-wheel [data-sh-spin]{background:#13505a;color:var(--sf-hi);border:1px solid var(--sf-accent)}
+.shop-wheel button:disabled{opacity:.55;cursor:default}
+@media(max-width:600px){#hp-shop .sh-tabs:has([data-sh-tab="wheel"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}

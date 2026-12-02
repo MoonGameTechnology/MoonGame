@@ -761,7 +761,7 @@ initNetSession({
   },
   resolveServer,
   enter: (playerId, fanfare) => {
-    resumeMatchPurchases();
+    resumeMatchPurchases(true);
     if (fanfare) {
       resetMatchReports();
       needMapPreparation();

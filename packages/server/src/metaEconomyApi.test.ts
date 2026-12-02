@@ -37,6 +37,7 @@ function setup(
     salvage: vi.fn(async () => ok),
     selectPass: vi.fn(async () => ok),
     chooseSeasonReward: vi.fn(async () => ok),
+    spinWheel: vi.fn(async () => ok),
     buyOffer: vi.fn(async () => ok),
     claimPremiumDaily: vi.fn(async () => ok),
     corpStyle: vi.fn(async () => ({ active: 'high_tech', backdrop: 'orbit', owned: ['high_tech'] })),

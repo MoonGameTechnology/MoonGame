@@ -1,3 +1,4 @@
+import { stockCardName } from './stockCardName';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Платные приказы сетевой партии (TEC-3.2, TEC-4): ускорение очереди
@@ -103,11 +104,11 @@ export function refreshCardStock(afterSpend = false): Promise<boolean> {
       if (!auth) return false;
       const res = await fetch(`${auth.base}/meta-economy/me`, { headers: { authorization: `Bearer ${auth.token}` } });
       if (!res.ok) return false;
-      const view = (await res.json()) as { materials: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number } }> };
+      const view = (await res.json()) as { materials: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number; resource?: string } }> };
       if (serverMatchId() !== match) return false;
       if (inventoryRead?.result !== result) return inventoryRead?.result ?? false;
       cards = view.materials.filter(m => m.card)
-        .map(m => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, count: m.tradable + m.soulbound }));
+        .map(m => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, ...(m.card!.resource ? {resource: m.card!.resource} : {}), count: m.tradable + m.soulbound }));
       return true;
     } catch {
       return false;
@@ -118,12 +119,19 @@ export function refreshCardStock(afterSpend = false): Promise<boolean> {
 }
 
 /** Resolve an interrupted order even after new purchases have been suspended. */
-export function resumeMatchPurchases(): void {
+export function resumeMatchPurchases(entering = false): void {
   const matchId = serverMatchId();
-  if (!matchId || resumed.has(matchId)) return;
+  if (!matchId) return;
+  if (entering) cards = [];
+  if (!entering && resumed.has(matchId)) return;
   resumed.add(matchId);
-  if (MATCH_PURCHASES_ENABLED) detach('cards', refreshCardStock());
+  detach('cards', refreshCardStock());
   if (readPending(matchId)) setTimeout(() => detach('speedup resume', send(matchId)), 0);
+}
+
+export function cardsAvailable(): boolean {
+  resumeMatchPurchases();
+  return !!serverMatchId();
 }
 
 export function speedupPaid(): boolean {
@@ -153,7 +161,7 @@ function report(p: Pending, answer: { status: number; body: Record<string, unkno
     const n = Number(body.sovereigns);
     queueNotice(
       p.path === 'card'
-        ? t('speedup.card.done', { card: t(`meta.card.${String(p.body.cardId).slice(5)}`) })
+        ? t('speedup.card.done', { card: stockCardName(String(p.body.cardId), p.hours, cards.find(c => c.id === p.body.cardId)?.resource) })
         : p.path === 'resources'
           ? t('rescard.buy.done', { n })
           : p.body.finish ? t('speedup.applied', { n }) : t('speedup.done', { time: fmtEta(p.hours), n }),
@@ -204,7 +212,7 @@ async function send(matchId: string): Promise<void> {
  *  дошлётся прежний. Без сессии новый запрос не заводится. */
 function request(path: Pending['path'], body: Record<string, unknown>, hours: number): void {
   const matchId = serverMatchId();
-  if (!MATCH_PURCHASES_ENABLED || !matchId || inFlight) return;
+  if ((path !== 'card' && !MATCH_PURCHASES_ENABLED) || !matchId || inFlight) return;
   detach(
     path,
     (async () => {
