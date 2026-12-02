@@ -1,4 +1,4 @@
-import { isForkSite, type GameState } from '@void/shared-core';
+import { isForkSite, isRouteJunction, type GameState } from '@void/shared-core';
 import type { ProfileProgress } from '@void/protocol';
 import type { SeatAccounts } from './commanderCredit';
 import type { ProfileStore } from './profileStore';
@@ -16,7 +16,7 @@ export function matchProfileProgress(state: GameState, player: string): ProfileP
     matches: 1,
     wins: won ? 1 : 0,
     teamWins: won && (state.match.winners?.length ?? 0) > 1 ? 1 : 0,
-    explored: Object.keys(state.fog?.[player] ?? {}).filter((id) => !isForkSite(state.planets[id])).length,
+    explored: Object.keys(state.fog?.[player] ?? {}).filter((id) => !isForkSite(state.planets[id]) && !isRouteJunction(id)).length,
     rescued: state.missionFacts?.recruited?.[player]?.length ?? 0,
     worlds: worlds.length,
     buildings: worlds.reduce((n, p) => n + p.buildings.length, 0),

@@ -170,10 +170,12 @@ export function mosaicFrame(seeds: readonly MosaicSeed[]): {
 
 /** How a map ends (`MatchMap.edge`, pinned into `GameState.mapEdge`): absent — the
  *  padded bounding rectangle ({@link mosaicFrame}); `'hull'` — the padded convex hull of
- *  the centres ({@link mosaicOutline}). Opt-in per map, because the edge decides which
- *  rim worlds border each other: switching an already published map would move its lanes
- *  (and the chapters' tuned lanes), so a map takes the hull only when its author says so. */
-export type MapEdge = 'hull';
+ *  the centres ({@link mosaicOutline}); `'frame'` — the bounding rectangle padded like the
+ *  hull ({@link mosaicTightFrame}), for a map whose provinces fill the whole frame. Opt-in
+ *  per map, because the edge decides which rim worlds border each other: switching an
+ *  already published map would move its lanes (and the chapters' tuned lanes), so a map
+ *  takes an edge only when its author says so. */
+export type MapEdge = 'hull' | 'frame';
 
 /** The clip polygon of the mosaic, in world units — the ONE place the core and every
  *  renderer get it from, so the drawn cells and the derived lanes are the same mosaic. */
@@ -182,6 +184,7 @@ export function mosaicClip(
   edge?: MapEdge,
 ): Array<[number, number]> {
   if (edge === 'hull') return mosaicOutline(seeds);
+  if (edge === 'frame') return mosaicTightFrame(seeds);
   const f = mosaicFrame(seeds.map((s) => ({ id: '', x: s.x, y: s.y, size: 1 })));
   return [
     [f.x0, f.y0],
@@ -238,21 +241,7 @@ export function mosaicOutline(
   seeds: ReadonlyArray<{ x: number; y: number }>,
 ): Array<[number, number]> {
   if (seeds.length === 0) return [];
-  const near: number[] = [];
-  for (let i = 0; i < seeds.length; i++) {
-    let best = Infinity;
-    for (let j = 0; j < seeds.length; j++) {
-      if (j === i) continue;
-      const dx = seeds[i]!.x - seeds[j]!.x;
-      const dy = seeds[i]!.y - seeds[j]!.y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 0 && d2 < best) best = d2;
-    }
-    if (Number.isFinite(best)) near.push(best);
-  }
-  near.sort((a, b) => a - b);
-  const spacing = near.length ? Math.sqrt(near[near.length >> 1]!) : 0;
-  const pad = Math.max(CLIP_PAD_MIN, spacing * OUTLINE_PAD_RATIO);
+  const pad = rimPad(seeds);
   const d = pad * DIAG;
   const rim = convexHull(seeds.map((s) => [s.x, s.y] as const));
   const ring: Array<[number, number]> = [];
@@ -269,6 +258,56 @@ export function mosaicOutline(
     );
   }
   return convexHull(ring);
+}
+
+/**
+ * The `'frame'` edge (owner 2026-12-02): the bounding rectangle of the centres, pushed out
+ * by the hull's padding. For a map whose provinces fill the frame up to its sides: the
+ * board is the whole rectangle, not a cut-out inside it, and a rim cell still ends about
+ * as far beyond its centre as an inland one. The default rectangle pads by a twentieth of
+ * the map's width, which on a large board is more than a cell.
+ */
+export function mosaicTightFrame(
+  seeds: ReadonlyArray<{ x: number; y: number }>,
+): Array<[number, number]> {
+  if (seeds.length === 0) return [];
+  const pad = rimPad(seeds);
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const s of seeds) {
+    if (s.x < x0) x0 = s.x;
+    if (s.x > x1) x1 = s.x;
+    if (s.y < y0) y0 = s.y;
+    if (s.y > y1) y1 = s.y;
+  }
+  return [
+    [x0 - pad, y0 - pad],
+    [x1 + pad, y0 - pad],
+    [x1 + pad, y1 + pad],
+    [x0 - pad, y1 + pad],
+  ];
+}
+
+/** How far the edge stands off the rim centres: {@link OUTLINE_PAD_RATIO} of the median
+ *  nearest-neighbour spacing, floored at {@link CLIP_PAD_MIN}. */
+function rimPad(seeds: ReadonlyArray<{ x: number; y: number }>): number {
+  const near: number[] = [];
+  for (let i = 0; i < seeds.length; i++) {
+    let best = Infinity;
+    for (let j = 0; j < seeds.length; j++) {
+      if (j === i) continue;
+      const dx = seeds[i]!.x - seeds[j]!.x;
+      const dy = seeds[i]!.y - seeds[j]!.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 0 && d2 < best) best = d2;
+    }
+    if (Number.isFinite(best)) near.push(best);
+  }
+  near.sort((a, b) => a - b);
+  const spacing = near.length ? Math.sqrt(near[near.length >> 1]!) : 0;
+  return Math.max(CLIP_PAD_MIN, spacing * OUTLINE_PAD_RATIO);
 }
 
 /** One province's cell from already-clamped sites: the clipped polygon plus, per edge,

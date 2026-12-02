@@ -1,4 +1,4 @@
-import { isForkSite, type GameState, type UnitStack } from '@void/shared-core';
+import { isForkSite, isProvinceSite, type GameState, type UnitStack } from '@void/shared-core';
 import type { EconomyObservation } from './store/types';
 
 export const economyObservationKey = (player: string, claimedAt: number): string =>
@@ -12,7 +12,7 @@ export function economyObservation(state: GameState, player: string): EconomyObs
   }
   return {
     known: Object.keys(state.fog?.[player] ?? {}).filter(
-      (id) => state.planets[id] && !isForkSite(state.planets[id]),
+      (id) => state.planets[id] && isProvinceSite(state.planets[id]),
     ),
     buildings: worlds.flatMap((p) => {
       const counts = new Map<string, number>();
