@@ -1,0 +1,37 @@
+{
+  "fields": {
+    "asteroid": { "kind": "asteroid", "terrain": "asteroid_field", "weight": 1 },
+    "nebula": { "kind": "nebula", "terrain": "nebula", "weight": 1 },
+    "dead_world": { "kind": "dead_world", "terrain": "depleted_system", "weight": 1 },
+    "debris": { "kind": "debris_field", "terrain": "derelict_graveyard", "weight": 1 },
+    "void": { "kind": "empty", "terrain": "deep_void", "weight": 1 },
+    "ion_storm": { "kind": "ion_storm", "terrain": "ion_storm", "weight": 1 }
+  },
+  "biomes": {
+    "nebula": "nebula",
+    "massif": "asteroid",
+    "storm": "ion_storm",
+    "graveyard": "debris",
+    "wastes": "dead_world",
+    "expanse": "void"
+  },
+  "biomeShare": 0.52,
+  "approaches": ["empty", "nebula", "asteroid", "dead_world"],
+  "stars": ["yellow_dwarf", "red_giant", "blue_giant", "white_dwarf"],
+  "regionNames": [
+    "orin-nebula",
+    "vella-nebula",
+    "talos-storm",
+    "arvena-massif",
+    "erim-wastes",
+    "tessa-wastes",
+    "solan-massif",
+    "mirra-massif",
+    "morven-expanse",
+    "larna-massif",
+    "expedition-graveyard",
+    "ardan-nebula",
+    "ormina-massif",
+    "kestrel-nebula"
+  ]
+}

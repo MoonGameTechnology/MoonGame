@@ -229,9 +229,11 @@ export const MatchMapSchema = z.object({
   /** How the province mosaic ends (`mosaicClip`): absent — the padded bounding rectangle;
    *  `'hull'` — the padded convex hull of the centres, so a rim province ends about as far
    *  out as an inland one instead of stretching to the rectangle (every map but four
-   *  story chapters, owner 2026-11-17). It decides which rim
-   *  worlds border each other, so it is pinned into the state (`GameState.mapEdge`). */
-  edge: z.literal('hull').optional(),
+   *  story chapters, owner 2026-11-17); `'frame'` — the bounding rectangle padded like the
+   *  hull, for generated maps whose provinces fill the whole frame (owner 2026-12-02). It
+   *  decides which rim worlds border each other, so it is pinned into the state
+   *  (`GameState.mapEdge`). */
+  edge: z.enum(['hull', 'frame']).optional(),
   sectors: z.record(z.string(), MapSectorSchema),
   /** Дополнительные задачи забега на этой карте. Пусто — карта без задач, и это
    *  нормальный случай: задачи ДОПОЛНИТЕЛЬНЫЕ, победа от них не зависит. */

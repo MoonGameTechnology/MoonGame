@@ -12,6 +12,7 @@ import {
 import { mosaicBorders } from '../../packages/shared-core/src/state/mosaic';
 import { RING_OF } from '../../decisions/celestialRing';
 import { data } from './gameData';
+import { MAPGEN, biomeOf, pickField } from './mapgenCatalog';
 import ffaRules from '../../data/maps/ffa-4.json';
 
 export type GeneratedFfa = 'ffa-4' | 'ffa-14';
@@ -24,12 +25,32 @@ export interface RouteJunction {
   position: Point;
   exits: string[];
 }
+/** One open-space patch: its region, the start that owns its approaches and spoke, its cells. */
+interface OpenPatch {
+  region: string;
+  group: string;
+  area: string;
+  home: string;
+  centre: Point;
+  turn: number;
+  cells: Map<string, string>;
+}
 export interface FfaLayout {
   map: MatchMap;
   junctions: Record<string, RouteJunction>;
 }
 
 const TAU = 2 * Math.PI;
+/** Allowed spread of the road to the nearest open space across starts. */
+export const OPEN_SPREAD = 1.15;
+/** Range of the galaxy radius against the reference board. */
+export const PROVINCE_SCALE = [0.88, 1.12] as const;
+/** Province count each board must land in (measured 2026-12-02 over 20 seeds with the
+ *  frame filled: 334–427 and 568–714); a layout outside is a bad roll. */
+export const PROVINCES: Record<GeneratedFfa, readonly [number, number]> = {
+  'ffa-4': [320, 440],
+  'ffa-14': [550, 730],
+};
 const OPEN: Axial[] = [
   [0, 0],
   [1, 0],
@@ -45,31 +66,6 @@ const DIRECTIONS: Axial[] = [
   [0, -1],
   [1, -1],
 ];
-const TERRAIN = [
-  ['asteroid', 'asteroid_field'],
-  ['nebula', 'nebula'],
-  ['dead_world', 'depleted_system'],
-  ['debris_field', 'derelict_graveyard'],
-  ['empty', 'deep_void'],
-  ['ion_storm', 'ion_storm'],
-] as const;
-const STARS = ['yellow_dwarf', 'red_giant', 'blue_giant', 'white_dwarf'];
-const REGION_NAMES = [
-  'orin-nebula',
-  'vella-nebula',
-  'talos-storm',
-  'arvena-massif',
-  'erim-wastes',
-  'tessa-wastes',
-  'solan-massif',
-  'mirra-massif',
-  'morven-expanse',
-  'larna-massif',
-  'expedition-graveyard',
-  'ardan-nebula',
-  'ormina-massif',
-  'kestrel-nebula',
-];
 const polar = (r: number, a: number): Point => ({ x: r * Math.cos(a), y: r * Math.sin(a) });
 const plus = (p: Point, d: Point): Point => ({ x: p.x + d.x, y: p.y + d.y });
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -79,16 +75,18 @@ const axialKey = (q: number, r: number): string => q + ',' + r;
  * celestial clearings reserve real area before the rest of the disk is populated. */
 function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
   const count = id === 'ffa-4' ? 4 : 14;
-  const rng = new Rng(seedRng('ffa-layout-v1/' + id + '/' + seed));
+  const rng = new Rng(seedRng('ffa-layout-v2/' + id + '/' + seed));
   const between = (lo: number, hi: number): number => lo + (hi - lo) * rng.nextFloat();
   const turn = between(0, TAU);
   const step = count === 4 ? 280 : 355;
-  const radius = count === 4 ? 1600 : 2680;
+  // The galaxy's size varies per match (owner 2026-12-02): provinces keep their size,
+  // the disk grows or shrinks, so the province count moves within PROVINCE_SCALE².
+  const radius = (count === 4 ? 1600 : 2680) * between(...PROVINCE_SCALE);
   const outer = radius + 1.65 * step;
   const map = parseMatchMap({
     id,
     seed,
-    edge: 'hull',
+    edge: 'frame',
     sectors: {},
     pricing: ffaRules.pricing,
     techRules: ffaRules.techRules,
@@ -115,7 +113,6 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
     regions.set(key, { id: key, group, labelKey, sectors: [] });
   };
   region('core', 'inner', 'data.black-hole');
-  region('open', 'inner', 'data.open-space');
   const body = (key: string, p: Point, terrain: string, area: string): void => {
     const hole = terrain === 'black_hole';
     put(key, p, hole ? terrain : 'star', { size: 1.15, ...(hole ? {} : { terrain }) });
@@ -132,11 +129,12 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
     clearings.push({ p, radius: step * 1.05 });
   };
   body('core_hole', { x: 0, y: 0 }, 'black_hole', 'core');
-  const names = [...REGION_NAMES];
+  const names = [...MAPGEN.regionNames];
   for (let i = names.length - 1; i > 0; i--) {
     const j = rng.nextInt(0, i + 1);
     [names[i], names[j]] = [names[j]!, names[i]!];
   }
+  const seats: Array<{ angle: number; area: string; group: string; home: string }> = [];
   const homeOffset = Math.PI / count;
   const homePhase = between(-0.025, 0.025);
   const startKit = ffaRules.sectors.home_1;
@@ -148,6 +146,7 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
     const area = 'system_' + n;
     region(area, group, 'region.ffa-20.' + names[i]);
     const homeKey = 'home_' + n;
+    seats.push({ angle, area, group, home: homeKey });
     const slot = 'slot_' + n;
     map.slots[slot] = { ...ffaRules.slots.slot_1, team: slot, spawn: 'fixed' };
     put(homeKey, home, 'planet', {
@@ -189,62 +188,127 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
       put('orbit_' + n + '_' + j, p, 'empty');
       clearings.push({ p, radius: step * 0.72 });
     }
-    if (count === 4 || i % 2 === 0) {
-      body('sun_' + n, polar(outer, angle), STARS[rng.nextInt(0, STARS.length)]!, area);
+    // Every seat has the same shielded rear: a star behind half the seats (2026-12-02
+    // measurement on FFA-14) gave the other half a different back yard.
+    body('sun_' + n, polar(outer, angle), MAPGEN.stars[rng.nextInt(0, MAPGEN.stars.length)]!, area);
+  }
+
+  // Open space (owner 2026-12-02): one patch per seat, laid out one of three ways — a
+  // belt around the black hole, a patch toward the core from each start, or a patch
+  // between each pair of neighbours — with 1–5 cells each. Every seat gets the same
+  // geometry relative to its own patch; the validator measures the roads.
+  // Many seats leave no room for a patch each: one patch per pair of neighbours then,
+  // halfway between them, so each seat still faces its patch the same way.
+  const shared = count > 6;
+  const owners = shared ? seats.filter((_, i) => i % 2 === 0) : seats;
+  // Pick among layouts that fit at all: patches must clear the core and each other.
+  const extentOf = (cells: number) => ((cells === 1 ? 1 : 2) + 0.6) * step * 0.8;
+  // Neighbouring centres on a circle are a chord apart, not an arc.
+  const spacing = (cells: number) =>
+    (2 * extentOf(cells) + step * 0.3) / (2 * Math.sin(Math.PI / owners.length));
+  const fits: Array<{ mode: 'core' | 'seat' | 'pair'; size: number; lo: number; hi: number }> = [];
+  for (const m of shared ? (['core', 'pair'] as const) : (['core', 'seat', 'pair'] as const))
+    for (let cells = 1; cells <= (count <= 4 ? 5 : 3); cells++) {
+      const lo =
+        m === 'core'
+          ? Math.max(step * 1.1 + extentOf(cells), spacing(cells))
+          : Math.max(radius * (m === 'seat' ? 0.5 : 0.56), spacing(cells));
+      const hi = m === 'core' ? lo : radius * 0.62;
+      if (lo <= hi) fits.push({ mode: m, size: cells, lo, hi });
+    }
+  if (!fits.length) return;
+  const pick = fits[rng.nextInt(0, fits.length)]!;
+  const { mode, size } = pick;
+  const extent = extentOf(size);
+  const ring = between(pick.lo, pick.hi) * 1.02;
+  const shift =
+    shared || mode === 'pair' || (mode === 'core' && rng.nextFloat() < 0.5) ? Math.PI / count : 0;
+  const patches: OpenPatch[] = owners.map((seat, i) => ({
+    region: 'open_' + (i + 1),
+    group: seat.group,
+    area: seat.area,
+    home: seat.home,
+    centre: polar(ring, seat.angle + shift),
+    turn: seat.angle + shift,
+    cells: new Map(),
+  }));
+  const patchPoints: Point[] = [];
+  for (const patch of patches) {
+    region(patch.region, patch.group, 'data.open-space');
+    const at = (q: number, r: number): Point => {
+      const x = (q + r / 2 + between(-0.055, 0.055)) * step * 0.8;
+      const y = (r * 0.8660254 + between(-0.055, 0.055)) * step * 0.8;
+      const c = Math.cos(patch.turn);
+      const sn = Math.sin(patch.turn);
+      return plus(patch.centre, { x: x * c - y * sn, y: x * sn + y * c });
+    };
+    const cell = (q: number, r: number, inner: boolean) => {
+      const k = axialKey(q, r);
+      if (patch.cells.has(k)) return;
+      const key = patch.region + (inner ? '_core_' : '_approach_') + patch.cells.size;
+      const p = at(q, r);
+      put(
+        key,
+        p,
+        inner ? 'empty' : MAPGEN.approaches[patch.cells.size % MAPGEN.approaches.length]!,
+        inner ? { terrain: 'empty_space', traits: ['open_routes'] } : {},
+      );
+      patch.cells.set(k, key);
+      patchPoints.push(p);
+      anchors[key] = inner ? patch.region : patch.area;
+    };
+    for (const [q, r] of OPEN.slice(0, size)) cell(q, r, true);
+    for (const [q, r] of OPEN.slice(0, size))
+      for (const [dq, dr] of DIRECTIONS) cell(q + dq, r + dr, false);
+  }
+  // A patch over a start, a world, an orbit or a stellar clearing is a bad roll.
+  if (patchPoints.some((v) => clearings.some((c) => dist(v, c.p) < c.radius * 0.8))) return;
+  for (const [i, a] of patches.entries())
+    for (const b of patches.slice(i + 1))
+      if (dist(a.centre, b.centre) < 2 * extent + step * 0.3) return;
+
+  // A straight spoke of open space from the ring of starts to each patch: like the orbit,
+  // it gives every seat a comparable road whatever the random terrain around it.
+  for (const patch of patches) {
+    const stop = dist({ x: 0, y: 0 }, patch.centre) + extent + step * 0.35;
+    for (let r = radius - step * 0.9, j = 0; r > stop; r -= step * 0.9, j++) {
+      const p = polar(r, patch.turn);
+      const key = patch.region + '_spoke_' + j;
+      put(key, p, 'empty');
+      anchors[key] = patch.area;
+      clearings.push({ p, radius: step * 0.62 });
     }
   }
 
-  const patch = new Map<string, string>();
-  const patchPoints: Point[] = [];
-  const at = (q: number, r: number): Point => ({
-    x: radius * 0.52 + (q + r / 2 + between(-0.055, 0.055)) * step * 0.8,
-    y: (r * 0.8660254 + between(-0.055, 0.055)) * step * 0.8,
-  });
-  const patchCell = (q: number, r: number, inner: boolean) => {
-    const k = axialKey(q, r);
-    if (patch.has(k)) return;
-    const key = (inner ? 'open_' : 'approach_') + patch.size;
-    const p = at(q, r);
-    put(
-      key,
-      p,
-      inner ? 'empty' : ['empty', 'nebula', 'asteroid', 'dead_world'][patch.size % 4]!,
-      inner ? { terrain: 'empty_space', traits: ['open_routes'] } : {},
-    );
-    patch.set(k, key);
-    patchPoints.push(p);
-    anchors[key] = inner ? 'open' : 'core';
-  };
-  for (const [q, r] of OPEN) patchCell(q, r, true);
-  for (const [q, r] of OPEN) for (const [dq, dr] of DIRECTIONS) patchCell(q + dq, r + dr, false);
   const junctions: Record<string, RouteJunction> = {};
   // Each centre touches three upward triangles and exactly one of three downward
   // triangles. A shared triangle has ONE three-way junction, independent of visit order.
-  for (const [q, r] of OPEN)
-    for (let j = 0; j < 6; j++) {
-      const [a, b] = DIRECTIONS[j]!;
-      const [c, d] = DIRECTIONS[(j + 1) % 6]!;
-      const coords: Axial[] = [
-        [q, r],
-        [q + a, r + b],
-        [q + c, r + d],
-      ];
-      const [left, low] = [
-        Math.min(...coords.map((x) => x[0])),
-        Math.min(...coords.map((x) => x[1])),
-      ];
-      if (j % 2 === 1 && (left - low) % 3 !== 0) continue;
-      const exits = coords.map(([x, y]) => patch.get(axialKey(x, y))!).sort();
-      const key = 'junction~' + exits.join('~');
-      const ps = exits.map((k) => map.sectors[k]!.position);
-      junctions[key] = {
-        exits,
-        position: {
-          x: Math.round(ps.reduce((n, p) => n + p.x, 0) / 3),
-          y: Math.round(ps.reduce((n, p) => n + p.y, 0) / 3),
-        },
-      };
-    }
+  for (const patch of patches)
+    for (const [q, r] of OPEN.slice(0, size))
+      for (let j = 0; j < 6; j++) {
+        const [a, b] = DIRECTIONS[j]!;
+        const [c, d] = DIRECTIONS[(j + 1) % 6]!;
+        const coords: Axial[] = [
+          [q, r],
+          [q + a, r + b],
+          [q + c, r + d],
+        ];
+        const [left, low] = [
+          Math.min(...coords.map((x) => x[0])),
+          Math.min(...coords.map((x) => x[1])),
+        ];
+        if (j % 2 === 1 && (left - low) % 3 !== 0) continue;
+        const exits = coords.map(([x, y]) => patch.cells.get(axialKey(x, y))!).sort();
+        const key = 'junction~' + exits.join('~');
+        const ps = exits.map((k) => map.sectors[k]!.position);
+        junctions[key] = {
+          exits,
+          position: {
+            x: Math.round(ps.reduce((n, p) => n + p.x, 0) / 3),
+            y: Math.round(ps.reduce((n, p) => n + p.y, 0) / 3),
+          },
+        };
+      }
 
   // A few navigable provinces on the outer shore bound the footprint even on
   // the hull, where otherwise half a stellar ring would stretch to the map edge.
@@ -262,8 +326,18 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
       clearings.push({ p: rim, radius: step * 0.57 });
     }
   }
-  const gridAngle = between(0, TAU);
-  const reach = Math.ceil((outer / step) * 1.5) + 2;
+  // Provinces fill the whole square frame (owner 2026-12-02), not a disk cut out of it:
+  // the frame is axis-aligned in world space, after the board's own turn.
+  const half = outer + step * 1.4;
+  const inFrame = (p: Point): boolean => {
+    const x = p.x * Math.cos(turn) - p.y * Math.sin(turn);
+    const y = p.x * Math.sin(turn) + p.y * Math.cos(turn);
+    return Math.abs(x) <= half && Math.abs(y) <= half;
+  };
+  // The field lattice runs along the frame (rows or columns), so the last row meets the
+  // frame evenly instead of leaving gaps that the rim cells stretch over.
+  const gridAngle = -turn + (rng.nextFloat() < 0.5 ? 0 : Math.PI / 2);
+  const reach = Math.ceil((half / step) * 1.5 * 1.42) + 2;
   for (let r = -reach; r <= reach; r++)
     for (let q = -reach; q <= reach; q++) {
       const x = step * (q + r / 2 + between(-0.18, 0.18));
@@ -273,16 +347,18 @@ function makeCandidate(id: GeneratedFfa, seed: string): FfaLayout | undefined {
         y: x * Math.sin(gridAngle) + y * Math.cos(gridAngle),
       };
       if (
-        Math.hypot(x, y) > outer + between(-0.35, 0.5) * step ||
+        !inFrame(p) ||
         clearings.some((c) => dist(p, c.p) < c.radius) ||
         patchPoints.some((v) => dist(p, v) < step * 0.78)
       )
         continue;
-      const [kind, terrain] = TERRAIN[rng.nextInt(0, TERRAIN.length)]!;
-      put('field_' + q + '_' + r, p, kind, { terrain });
+      const field = pickField(MAPGEN, rng.nextFloat());
+      put('field_' + q + '_' + r, p, field.kind, { terrain: field.terrain });
     }
 
-  if (!finishGeography(map, regions, anchors, patch, rng)) return;
+  const provinces = Object.keys(map.sectors).length;
+  if (provinces < PROVINCES[id][0] || provinces > PROVINCES[id][1]) return;
+  if (!finishGeography(map, regions, anchors, patches, size, rng)) return;
   return { map, junctions };
 }
 
@@ -290,7 +366,8 @@ function finishGeography(
   map: MatchMap,
   regions: Map<string, GalacticRegion>,
   anchors: Record<string, string>,
-  patch: Map<string, string>,
+  patches: OpenPatch[],
+  size: number,
   rng: Rng,
 ): boolean {
   // Grow contiguous regions along actual shared borders, including impassable terrain.
@@ -318,29 +395,37 @@ function finishGeography(
     )
       return false;
   }
-  for (const [q, r] of OPEN) {
-    const neighbours = adj.get(patch.get(axialKey(q, r))!)!;
-    if (
-      neighbours.length !== 6 ||
-      DIRECTIONS.some(([x, y]) => !neighbours.includes(patch.get(axialKey(q + x, r + y))!))
-    )
-      return false;
-  }
-  const path = ['core_hole'];
-  const parent = new Map<string, string>([['core_hole', '']]);
-  for (let i = 0; i < path.length; i++) {
-    const k = path[i]!;
-    if (k.startsWith('approach_')) {
-      for (let p = parent.get(k); p; p = parent.get(p)) anchors[p] = 'core';
-      break;
+  for (const patch of patches)
+    for (const [q, r] of OPEN.slice(0, size)) {
+      const neighbours = adj.get(patch.cells.get(axialKey(q, r))!)!;
+      if (
+        neighbours.length !== 6 ||
+        DIRECTIONS.some(([x, y]) => !neighbours.includes(patch.cells.get(axialKey(q + x, r + y))!))
+      )
+        return false;
     }
-    for (const next of adj.get(k)!)
-      if (!parent.has(next) && (!anchors[next] || anchors[next] === 'core')) {
-        parent.set(next, k);
-        path.push(next);
+  // Tie each patch's approaches to the region that owns them before regions grow: the
+  // core reaches a belt patch from the black hole, a start reaches its own patch.
+  for (const patch of patches) {
+    const approaches = new Set([...patch.cells.values()].filter((k) => k.includes('_approach_')));
+    const from = patch.home;
+    const path = [from];
+    const parent = new Map<string, string>([[from, '']]);
+    for (let i = 0; i < path.length; i++) {
+      const k = path[i]!;
+      if (approaches.has(k)) {
+        for (let p = parent.get(k); p; p = parent.get(p)) anchors[p] = patch.area;
+        break;
       }
+      for (const next of adj.get(k)!)
+        if (!parent.has(next) && (!anchors[next] || anchors[next] === patch.area)) {
+          parent.set(next, k);
+          path.push(next);
+        }
+    }
   }
-  const queue = Object.keys(anchors).filter((k) => anchors[k] !== 'open');
+  const inner = new Set(patches.map((p) => p.region));
+  const queue = Object.keys(anchors).filter((k) => !inner.has(anchors[k]!));
   for (let i = 0; i < queue.length; i++) {
     const from = queue[i]!;
     for (const to of adj.get(from)!)
@@ -365,25 +450,16 @@ function finishGeography(
     if (!groups.has(area.group)) groups.set(area.group, new Set());
     for (const k of area.sectors) groups.get(area.group)!.add(k);
   }
-  if ([...groups.values()].some((group) => !contiguous(group))) return false;
+  for (const group of groups.values()) if (!contiguous(group)) return false;
   for (const area of regions.values()) {
-    const name = area.labelKey;
-    // Wastes, massifs, storm fronts and nebulae each have a recognisable
-    // environment; the resource-identical starting worlds remain anchored.
-    const biome = name.endsWith('nebula')
-      ? 1
-      : name.endsWith('massif')
-        ? 0
-        : name.endsWith('storm')
-          ? 5
-          : name.endsWith('graveyard')
-            ? 3
-            : name.endsWith('wastes')
-              ? 2
-              : 4;
+    // Wastes, massifs, storm fronts and nebulae each have a recognisable environment
+    // (`data/mapgen.json` → biomes); the resource-identical starting worlds stay anchored.
+    const biome = biomeOf(MAPGEN, area.labelKey);
+    if (!biome) continue;
     for (const k of area.sectors)
-      if (k.startsWith('field_') && rng.nextFloat() < 0.52) {
-        [map.sectors[k]!.kind, map.sectors[k]!.terrain] = TERRAIN[biome]!;
+      if (k.startsWith('field_') && rng.nextFloat() < MAPGEN.biomeShare) {
+        map.sectors[k]!.kind = biome.kind;
+        map.sectors[k]!.terrain = biome.terrain;
       }
   }
   map.regions = [...regions.values()];
@@ -451,7 +527,9 @@ function addRegionalJunctions(layout: FfaLayout, state: GameState): void {
  * Repeat with a derived seed on a bad roll. Both boards have a checked reference
  * layout for the bounded fallback, so an unlucky match can still start. */
 export function generateFfa(id: GeneratedFfa, seed: string): FfaLayout {
-  const candidates = [seed, seed + '/1', seed + '/2', seed + '/3', 'catalogue'];
+  const derived = (base: string, n: number) =>
+    Array.from({ length: n }, (_, i) => base + '/' + (i + 1));
+  const candidates = [seed, ...derived(seed, 7), 'catalogue', ...derived('catalogue', 3)];
   for (const candidate of candidates) {
     const layout = makeCandidate(id, candidate);
     if (!layout) continue;
@@ -466,8 +544,8 @@ export function generateFfa(id: GeneratedFfa, seed: string): FfaLayout {
       if (error instanceof Error && error.message.startsWith('E_INVALID_MAP:')) continue;
       throw error;
     }
-    const open = map.regions.find((r) => r.id === 'open')!;
-    if (open.sectors.some((k) => state.planets[k]!.links?.length !== 6)) continue;
+    const open = map.regions.filter((r) => r.labelKey === 'data.open-space');
+    if (open.some((r) => r.sectors.some((k) => state.planets[k]!.links?.length !== 6))) continue;
     addRegionalJunctions(layout, state);
     attachJunctions(state.planets, layout.junctions);
     const starts = Object.keys(slots).map((_, i) => 'home_' + (i + 1));
@@ -490,7 +568,22 @@ export function generateFfa(id: GeneratedFfa, seed: string): FfaLayout {
         distance(k, starts[(i + starts.length - 1) % starts.length]!),
       ),
     );
-    if (!fairWorld(1) || !fairWorld(2) || !close(rivals, 1.08)) continue;
+    // The road to the nearest open space (owner 2026-12-02): measured to the two nearest
+    // patches by straight line, the closer by road counts.
+    const openCells = open.map((r) => r.sectors[0]!);
+    const toOpen = starts.map((k) => {
+      const at = state.planets[k]!.position;
+      return Math.min(
+        ...[...openCells]
+          .sort(
+            (a, b) => dist(at, state.planets[a]!.position) - dist(at, state.planets[b]!.position),
+          )
+          .slice(0, 2)
+          .map((cell) => distance(k, cell)),
+      );
+    });
+    if (!fairWorld(1) || !fairWorld(2) || !close(rivals, 1.08) || !close(toOpen, OPEN_SPREAD))
+      continue;
     map.seed = seed;
     return layout;
   }

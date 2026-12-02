@@ -69,7 +69,7 @@ import { cloakedReach, fleetCloak } from '../../state/cloak';
 import type { SightCircle } from '../../state/sensorView';
 import { hookedDamage, mayLand, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
 import { knownOwner } from '../../state/knownOwner';
-import { isForkSite } from '../../state/forkSite';
+import { isProvinceSite } from '../../state/forkSite';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
 import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
 import { identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
@@ -429,7 +429,7 @@ export function strikeAimOf(
   if (targetOwner === playerId && cargo.length === 0) return h.reject('E_NOT_HOSTILE');
   // На площадку крепости на развилке десант не садится: это не мир, уйти оттуда нельзя, а
   // при гибели крепости войска остались бы у ничейного узла (замечание Codex на #1410).
-  if (targetPlanet && isForkSite(targetPlanet) && cargo.length > 0) return h.reject('E_NOT_CAPTURABLE');
+  if (targetPlanet && !isProvinceSite(targetPlanet) && cargo.length > 0) return h.reject('E_NOT_CAPTURABLE');
   return {
     target: targetFleet ? { kind: 'fleet', id: targetFleet.id } : { kind: 'planet', id: targetPlanet!.id },
     ...(targetFleet ? { fleet: targetFleet } : {}),
