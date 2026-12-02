@@ -5713,6 +5713,7 @@ export const ru: Record<string, string> = {
   'side.notelemetry.hint':
     'Отправьте флот к этой системе (или расширьте радар), чтобы обнаружить её.',
   'side.notelemetry.sub': 'Не исследовано — вне сенсоров и радаров. Содержимое неизвестно.',
+  'side.owner.unknown': 'Владелец неизвестен',
   'side.notelemetry.title': 'Нет телеметрии',
   'side.scan.odds': '🎲 Успех {s}% · риск раскрытия {r}%',
   'side.scan.stale': 'Вне сенсорного охвата — последний скан (мог устареть).',

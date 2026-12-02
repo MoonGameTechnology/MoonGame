@@ -5432,6 +5432,7 @@ export const ja: Record<string, string> = {
   'side.none': 'なし',
   'side.notelemetry.hint': 'この星系にフリートを送るかレーダーを広げると探知できます。',
   'side.notelemetry.sub': '未探査 — センサー・レーダー圏外。内容は不明。',
+  'side.owner.unknown': '所有者不明',
   'side.notelemetry.title': 'テレメトリなし',
   'side.scan.odds': '🎲 成功 {s}% · 暴露リスク {r}%',
   'side.scan.stale': 'センサー圏外 — 直近スキャン（古い可能性あり）。',

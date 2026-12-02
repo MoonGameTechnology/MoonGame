@@ -100,7 +100,7 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '136'; // Province passage, treaty payments and bilateral resource embargoes.
+export const MODULE_MANIFEST_VERSION = '138'; // Scout passage depends on entering a planetary orbit.
 // 132: Capitol succession and safe spy waiting.
 // 131: visibility 2.9.0: province ownership from direct fleet sight.
 // 130: shuttle 2.4.0: timed aircraft boarding.

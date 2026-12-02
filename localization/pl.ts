@@ -4582,6 +4582,7 @@ export const pl: Record<string, string> = {
   'side.none': 'Brak',
   'side.notelemetry.hint': 'Brak danych telemetrycznych z tego sektora',
   'side.notelemetry.sub': 'wyślij zwiadowcę, aby odsłonić mgłę wojny',
+  'side.owner.unknown': 'Nieznany właściciel',
   'side.notelemetry.title': 'Brak łączności',
   'side.scan.odds': '🎲 Sukces {s}% · ryzyko zdemaskowania {r}%',
   'side.scan.stale': 'Dane mogą być nieaktualne',

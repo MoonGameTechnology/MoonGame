@@ -4574,6 +4574,7 @@ export const es: Record<string, string> = {
   'side.none': 'ninguno',
   'side.notelemetry.hint': 'Envía una flota hacia este sistema (o amplía el radar) para detectarlo.',
   'side.notelemetry.sub': 'Inexplorado — fuera del alcance de sensores y radar. Contenido desconocido.',
+  'side.owner.unknown': 'Propietario desconocido',
   'side.notelemetry.title': 'Sin telemetría',
   'side.scan.odds': '🎲 Éxito {s}% · riesgo de exposición {r}%',
   'side.scan.stale': 'Fuera de alcance de sensores — último escaneo (puede estar desactualizado).',

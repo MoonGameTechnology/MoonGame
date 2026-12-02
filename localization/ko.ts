@@ -5432,6 +5432,7 @@ export const ko: Record<string, string> = {
   'side.none': '없음',
   'side.notelemetry.hint': '이 시스템을 탐지하려면 함대를 보내거나 레이더 범위를 넓히세요.',
   'side.notelemetry.sub': '미탐사 — 센서·레이더 범위 밖. 내용 불명.',
+  'side.owner.unknown': '소유자 미상',
   'side.notelemetry.title': '텔레메트리 없음',
   'side.scan.odds': '🎲 성공 {s}% · 노출 위험 {r}%',
   'side.scan.stale': '센서 범위 밖 — 마지막 스캔(오래되었을 수 있어요).',
