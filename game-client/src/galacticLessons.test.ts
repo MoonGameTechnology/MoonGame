@@ -30,6 +30,14 @@ import {
   spyPosted,
   troopsNeeded,
 } from '../../decisions/academySpies';
+import {
+  TRADE_FRIGATES,
+  TRADE_LOTS,
+  energySold,
+  frigateMetal,
+  metalBought,
+  tradeNumbers,
+} from '../../decisions/academyTrade';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
@@ -197,6 +205,36 @@ describe('Galactic War independent training maps', () => {
         move(GUIDE_ASSAULT);
         expect(won(state())).toBe(false);
         act('fleet.assault', { fleetId: fleet });
+        break;
+      }
+      case 'trade': {
+        // ONB-24: short of metal, rich in energy; Vega's cheaper lot is under embargo.
+        const before = tradeNumbers(state(), 'p1', data);
+        expect(before.metal).toBeLessThan(before.need);
+        expect(before.credits).toBeLessThan(before.cost);
+        const vega = order(
+          state(),
+          {
+            id: 'vega-lot',
+            playerId: 'p1',
+            issuedAt: state().time,
+            type: 'market.take',
+            payload: { id: TRADE_LOTS.rivalAsk.id },
+          },
+          state().time,
+        );
+        expect(vega.error).toBe('E_EMBARGO');
+        act('market.take', { id: TRADE_LOTS.energyBid.id });
+        expect(energySold(state())).toBe(true);
+        expect(tradeNumbers(state(), 'p1', data).credits).toBe(before.credits + before.net);
+        act('market.take', { id: TRADE_LOTS.metalAsk.id });
+        expect(metalBought(state())).toBe(true);
+        expect(tradeNumbers(state(), 'p1', data).metal).toBeGreaterThanOrEqual(
+          frigateMetal(state(), data) * TRADE_FRIGATES,
+        );
+        expect(won(state())).toBe(false);
+        act('unit.build', { planetId: home, unit: 'frigate', count: TRADE_FRIGATES });
+        until(won, 24, 'frigates built');
         break;
       }
       case 'air-operation': {

@@ -17,6 +17,8 @@ export const ACADEMY_ACTS = [
   'third-side',
   // ONB-23: espionage — the spy's recon decides how many troops to land.
   'spies',
+  // ONB-24: the session market — sell a surplus, buy the shortage; an embargo closes a lot.
+  'trade',
 ] as const;
 export type AcademyAct = (typeof ACADEMY_ACTS)[number];
 export const isAcademyAct = (id: unknown): id is AcademyAct =>

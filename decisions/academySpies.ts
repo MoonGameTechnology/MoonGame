@@ -105,7 +105,11 @@ export function troopsNeeded(garrison: number, max: number, data: GameData): num
 
 /** Погруженный десант уверенно берёт гарнизон пиратского мира. */
 export const enoughTroops = (s: GameState, fleetId: string, data: GameData): boolean =>
-  confidentGroundWin(s.fleets[fleetId]?.landing ?? [], s.planets[GUIDE_ASSAULT]?.garrison ?? [], data);
+  confidentGroundWin(
+    s.fleets[fleetId]?.landing ?? [],
+    s.planets[GUIDE_ASSAULT]?.garrison ?? [],
+    data,
+  );
 
 /** Акт пройден: пиратский мир взят. */
 export const spiesWon = (s: GameState, me: string): boolean =>
