@@ -28,7 +28,7 @@ import {
 import { esc, nfmt } from './format';
 import { data } from './gameData';
 import { detach } from './detach';
-import { cardTime } from './shelfKit';
+import { cardAmount, cardFace } from './inventoryCard';
 import { bindGuestSignIn, guestGateHtml } from './guestGate';
 import {
   createMetaEconomyClient,
@@ -56,7 +56,6 @@ const ICON = {
   crown: svg('<path d="M4 9l4 3 4-7 4 7 4-3-2 10H6z"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-  bolt: svg('<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>'),
 };
 
 const button = (attributes: string, label: string, disabled: boolean): string =>
@@ -70,11 +69,9 @@ function rewardFace(view: MetaEconomyView, grant: MetaSeasonRewardView): { icon:
   if (r.kind === 'medal') return { icon: ICON.medal, amount: MEDAL_GRADE[r.amount ?? 3] ?? '' };
   if (r.kind === 'card') {
     const material = view.materials.find((m) => m.id === r.card);
-    const speed = material?.card?.kind !== 'resources';
-    const face = speed
-      ? `<span class="ss-card">${ICON.bolt}</span>`
-      : '<span class="ss-card res"><span class="ar-dots"><i class="rc-metal"></i><i class="rc-energy"></i><i class="rc-food"></i><i class="rc-credits"></i></span></span>';
-    return { icon: face, amount: material?.card ? cardTime(material.card.hours) : `×${r.amount ?? 1}` };
+    return material?.card
+      ? { icon: cardFace(material.card), amount: cardAmount(material.card) }
+      : { icon: ICON.materials, amount: `×${r.amount ?? 1}` };
   }
   if (r.kind === 'materials') return { icon: ICON.materials, amount: r.amount ? `×${nfmt(r.amount)}` : '' };
   if (r.kind === 'choice') return { icon: ICON.choice, amount: `1/${r.amount ?? 1}` };

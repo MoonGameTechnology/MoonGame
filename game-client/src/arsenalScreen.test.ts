@@ -284,7 +284,7 @@ describe('арсенал — список', () => {
     expect(none).toContain('miss');
     expect(none).toContain('<b>15 мин</b>');
     expect(none).toContain('Нет');
-    expect(tile(html, 'data-ar-stock="card_resources_4h"')).toContain('class="ar-dots"');
+    expect(tile(html, 'data-ar-stock="card_resources_4h"')).toContain('data-rarity="unique"');
     expect(arsenalHtml(state({ view: withCards() }))).toContain('data-ar-stock="card_speed_1h"');
   });
 

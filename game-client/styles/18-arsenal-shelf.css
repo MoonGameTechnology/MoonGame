@@ -47,7 +47,7 @@
 .ar-tile .ar-get.ready{color:var(--grn);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile.miss{border-style:dashed;border-color:var(--line-hi);background:var(--sf-card-off);}
 .ar-tile.miss .ar-art{border-style:dashed;border-color:var(--line-hi);background:var(--sf-inset);}
-.ar-tile.miss :is(.ar-ic,.ar-art > svg,.ar-face,.ship-art){filter:grayscale(1);opacity:.55;}
+.ar-tile.miss :is(.ar-ic,.ar-art > svg,.ship-art){filter:grayscale(1);opacity:.55;}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile.goal{border-color:color-mix(in srgb,var(--sf-accent) 70%,transparent);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile:hover{border-color:var(--sf-edge-hi);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile[aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);
@@ -55,25 +55,25 @@
 :is(.ar-tile,.ar-cat,.ar-fchip,.ar-mchip):focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px;}
 :is(.ar-fchip,.ar-mchip):hover{border-color:var(--sf-edge-hi);}
 
-/* Карточка — картой: молния и срок у ускорения, точки четырёх ресурсов у карточки ресурсов. */
+/* Account-card art is shared by the Arsenal, auction, shop and season track. */
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-sc.card{--rar:var(--line-hi);}
-.ar-face{--kind:var(--sf-accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-  width:58%;height:80%;border:1px solid color-mix(in srgb,var(--kind) 75%,transparent);border-radius:8px;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--kind) 26%,var(--sf-inset)),var(--sf-inset) 72%);
-  box-shadow:0 0 0 3px var(--sf-inset),0 0 0 4px color-mix(in srgb,var(--kind) 35%,transparent);}
-.ar-face.resources{--kind:var(--sf-dim);}
-.ar-face svg{width:22px;height:22px;fill:none;stroke:var(--kind);stroke-width:1.6;stroke-linejoin:round;}
-.ar-face b{font-size:var(--fs-caption);font-weight:700;line-height:1;color:var(--sf-hi);white-space:nowrap;}
-.ar-face.big{width:84px;height:112px;gap:8px;}
-.ar-face.big svg{width:30px;height:30px;}
+.ar-face{--card-rim:var(--rar-simple);box-sizing:border-box;display:inline-grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;
+  width:58%;height:80%;min-width:0;padding:2px 2px 4px;border:2px solid var(--card-rim);border-radius:8px;
+  background:linear-gradient(148deg,#142c36,#091820);vertical-align:middle;}
+.ar-face[data-rarity="unique"]{--card-rim:var(--rar-unique);}
+.ar-face[data-rarity="mythic"]{--card-rim:var(--rar-mythic);}
+.ar-face[data-rarity="legendary"]{--card-rim:var(--rar-legendary);}
+.ar-card-picture{display:block;position:relative;align-self:center;max-width:100%;height:100%;aspect-ratio:1;overflow:hidden;}
+.ar-card-picture img{position:absolute;top:50%;transform:translateY(-50%);width:700%;max-width:none;height:auto;}
+.ar-face b{max-width:100%;font-size:var(--fs-caption);font-weight:700;line-height:1;color:var(--sf-hi);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.ar-face.big{width:84px;height:112px;padding:4px 4px 8px;}
 .ar-face.big b{font-size:var(--fs-heading);}
-.ar-dots{display:flex;gap:2px;}
-.ar-dots i{width:5px;height:5px;border-radius:50%;}
-.ar-face.big .ar-dots i{width:7px;height:7px;}
-.ar-dots .rc-metal{background:var(--rc-metal);}
-.ar-dots .rc-energy{background:var(--rc-energy);}
-.ar-dots .rc-food{background:var(--rc-food);}
-.ar-dots .rc-credits{background:var(--rc-credits);}
+.ar-art .ar-face b{font-size:var(--fs-caption);}
+.ar-card-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:8px;margin:12px 0;}
+.ar-card-options>div{display:grid;justify-items:center;gap:4px;text-align:center;min-width:0;}
+.ar-card-options small{overflow-wrap:anywhere;}
+.sh-art .ar-face,.ar-card-options .ar-face{width:48px;height:64px;margin:0;}
+.sh-art .ar-face.big{width:84px;height:112px;}
 .ar-dt-card{display:grid;place-items:center;width:108px;height:136px;border-radius:12px;
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sf-accent) 18%,transparent),var(--sf-inset) 72%);}
 .ar-dt-ic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
@@ -102,8 +102,8 @@
   /* Узкая плитка не вмещает длинное слово («Перехватная»): перенос по слогам языка
      страницы, а не обрыв на последней букве. */
   .ar-nm{-webkit-hyphens:auto;hyphens:auto;}
-  .ar-face{width:54%;height:70%;margin-top:6px;gap:3px;}
-  .ar-face svg{width:16px;height:16px;}
+  .ar-face{width:54%;height:70%;margin-top:6px;}
+  .ar-face.big{margin-top:0;}
   /* Цель мастерской на телефоне — строкой: материалы видны в подробностях модуля. */
   .ar-goal .ar-mats{display:none;}
   .ar-goal{grid-template-areas:"ic t" "act act";}

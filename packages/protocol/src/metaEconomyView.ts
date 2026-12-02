@@ -9,7 +9,7 @@ export interface MetaMaterialView {
   tradable: number;
   soulbound: number;
   /** A card (TEC-5): applied in a match for `hours` of speed-up or of a resource. */
-  card?: { kind: 'speedup' | 'resources'; hours: number };
+  card?: { kind: 'speedup' | 'resources'; hours: number; resource?: string };
 }
 
 export interface MetaIngredientView {
@@ -165,6 +165,7 @@ export interface MetaEconomyView {
   sovereigns?: number;
   /** Premium account expiry (epoch ms), or null without premium. */
   premiumUntil?: number | null;
+  cardWheel?: import('./cardWheel').CardWheelView;
   store?: MetaStoreOfferView[];
   /** What premium gives, from the catalogue: shown before it is bought. */
   premiumPerks?: { dailySovereigns: number; extraDailyAds: number };

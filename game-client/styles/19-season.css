@@ -54,13 +54,8 @@
 .ss-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
 .ss-cell.big .ss-ic{color:var(--cur-sovereigns);}
 .ss-war{font-size:20px;font-weight:800;line-height:1;color:var(--cur-warrants);}
-.ss-card{display:flex;align-items:center;justify-content:center;width:20px;height:27px;border-radius:4px;border:1px solid var(--cyan);
-  background:linear-gradient(160deg,rgba(53,214,230,.25),var(--sf-inset) 70%);}
-.ss-card svg{width:12px;height:12px;stroke:var(--cyan);}
-.ss-card.res{border-color:var(--sf-dim);}
-.ss-card .ar-dots i{width:3px;height:3px;}
-.ss-card .rc-metal{background:var(--rc-metal);}.ss-card .rc-energy{background:var(--rc-energy);}
-.ss-card .rc-food{background:var(--rc-food);}.ss-card .rc-credits{background:var(--rc-credits);}
+.ss-ic .ar-face{width:26px;height:32px;margin:0;padding:1px;border-width:1px;border-radius:4px;}
+.ss-ic .ar-face b{display:none;}
 .ss-amt{min-width:0;font-size:var(--fs-caption);font-weight:600;color:var(--sf-hi);font-variant-numeric:tabular-nums;white-space:nowrap;}
 .ss-mk{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;
   background:var(--sf-inset);border:1px solid var(--line-hi);color:var(--sf-dim);}

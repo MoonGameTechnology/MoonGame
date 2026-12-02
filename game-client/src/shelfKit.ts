@@ -10,7 +10,7 @@
  *
  * Здесь только разметка: что показать решают экраны и `decisions/`.
  */
-import type { MetaMaterialView } from '../../packages/protocol/src/metaEconomyView';
+export { cardFace, cardTime } from './inventoryCard';
 import { t } from '../../localization/runtime';
 import { esc, nfmt } from './format';
 
@@ -107,23 +107,4 @@ export function shelfTileHtml(x: ShelfTile): string {
     `<span class="ar-art" aria-hidden="true">${x.art}${x.n ? `<b class="ar-n">${nfmt(x.n)}</b>` : ''}${x.badge ?? ''}</span>` +
     `<span class="ar-nm">${x.name}</span>${x.sub ?? ''}${x.foot ?? ''}</${tag}>`
   );
-}
-
-const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
-const BOLT = '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>';
-
-/** Срок карточки на её лице: «15 мин», «1 ч». */
-export function cardTime(hours: number): string {
-  return hours >= 1
-    ? t('arsenal.card.hours', { n: nfmt(hours) })
-    : t('arsenal.card.minutes', { n: Math.round(hours * 60) });
-}
-
-/** Лицо карточки: молния и срок у ускорения, точки ресурсов и срок у карточки ресурсов. */
-export function cardFace(card: NonNullable<MetaMaterialView['card']>, big = false): string {
-  const mark =
-    card.kind === 'speedup'
-      ? svg(BOLT)
-      : '<span class="ar-dots" aria-hidden="true"><i class="rc-metal"></i><i class="rc-energy"></i><i class="rc-food"></i><i class="rc-credits"></i></span>';
-  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}">${mark}<b>${esc(cardTime(card.hours))}</b></span>`;
 }
