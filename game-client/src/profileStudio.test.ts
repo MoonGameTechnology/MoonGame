@@ -15,7 +15,7 @@ import {
   type StudioState,
 } from './profileStudio';
 import { setLocale } from '../../localization/runtime';
-import { LOOK_PORTRAITS, PORTRAITS, TUTORIAL_MEDAL } from './profileArt';
+import { LOOK_PORTRAITS, PORTRAITS, RESPECT_MEDAL, TUTORIAL_MEDAL } from './profileArt';
 import { tutorialMedalHtml } from './tutorialMedal';
 
 const state: StudioState = {
@@ -129,7 +129,7 @@ describe('profile tabs, collection order and save bar (UIX-15.3)', () => {
       (m) => m[1],
     );
     expect(order[0]).toBe('service');
-    expect(order).toHaveLength(14);
+    expect(order).toHaveLength(15); // «Уважение командоров» (likes) joined 2026-12-02
     const card = /<button data-medal="service"[^>]*>/.exec(profileStudioHtml(veteran, state))?.[0];
     expect(card).toContain('--p:25%'); // 25 of the 100 matches for grade II
     expect(card).not.toContain('locked');
@@ -169,6 +169,16 @@ describe('profile tabs, collection order and save bar (UIX-15.3)', () => {
     expect(profileStudioHtml(profile, { ...state, dirty: true })).not.toMatch(
       /data-ps="(save|cancel)"/,
     );
+  });
+});
+
+describe('respect medal (likes, owner 2026-12-02)', () => {
+  it('wears its own art and, unlike the single-class medals, shows its degree', () => {
+    const liked = { ...profile, progress: { likes: 120 } };
+    const card = /<button data-medal="respect".*?<\/button>/.exec(profileStudioHtml(liked, state))?.[0] ?? '';
+    expect(card).toContain(RESPECT_MEDAL);
+    expect(card).toContain('<i>II</i>');
+    expect(card).not.toContain('locked');
   });
 });
 

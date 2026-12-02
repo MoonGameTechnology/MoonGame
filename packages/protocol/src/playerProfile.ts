@@ -21,6 +21,8 @@ export const PROFILE_MEDALS = [
   // 1 per account (POST /profiles/rewards/tutorial). Like registration, it pays in full; the
   // market gate (`market.minimumAccountXp`) stays above the XP both bring.
   { id: 'tutorial', metric: 'tutorial', goals: [1] },
+  // Likes other players gave after network matches (owner 2026-12-02, `matchLikes.ts`).
+  { id: 'respect', metric: 'likes', goals: [10, 100, 1000] },
 ] as const;
 export type ProfileMedalId = (typeof PROFILE_MEDALS)[number]['id'];
 export type ProfileMetric = (typeof PROFILE_MEDALS)[number]['metric'] | `lesson-${GalacticLesson}`;

@@ -17,6 +17,7 @@ import {
   MEDAL_ATLAS,
   CONTRIBUTION_MEDAL,
   TUTORIAL_MEDAL,
+  RESPECT_MEDAL,
   LOOK_PORTRAITS,
   SEASON_MEDAL,
 } from './profileArt';
@@ -34,6 +35,7 @@ export function medalName(id: ProfileMedalId, profile: PlayerProfile): string {
 const OWN_ART: Partial<Record<ProfileMedalId, string>> = {
   contribution: CONTRIBUTION_MEDAL,
   tutorial: TUTORIAL_MEDAL,
+  respect: RESPECT_MEDAL,
 };
 /** Where each medal's ribbon starts in its picture, as fractions of the cell: centre x, top
  *  y. The atlas medals are not centred in their 4 × 3 cells, so the chest rack reads these
@@ -57,7 +59,9 @@ const OWN_RIBBON = [0.5, 0.055] as const;
 /** A medal's emblem at one degree; also drawn by the medal reward window. */
 export function medalEmblem(id: ProfileMedalId, grade: MedalGrade): string {
   const art = OWN_ART[id];
-  if (art) return `<span class="ps-medal" style="background-image:url('${art}');background-size:100% 100%;--rx:${OWN_RIBBON[0]};--ry:${OWN_RIBBON[1]}" aria-hidden="true"></span>`;
+  // A graded medal with its own art still shows its degree; single-class ones have none.
+  const graded = (PROFILE_MEDALS.find((m) => m.id === id)?.goals.length ?? 1) > 1;
+  if (art) return `<span class="ps-medal" style="background-image:url('${art}');background-size:100% 100%;--rx:${OWN_RIBBON[0]};--ry:${OWN_RIBBON[1]}" aria-hidden="true">${graded ? `<i>${gradeRoman(grade)}</i>` : ''}</span>`;
   const index = PROFILE_MEDALS.findIndex((m) => m.id === id);
   const [rx, ry] = ATLAS_RIBBON[index] ?? OWN_RIBBON;
   return `<span class="ps-medal" style="background-image:url('${MEDAL_ATLAS}');background-position:${((index % 4) * 100) / 3}% ${Math.floor(index / 4) * 50}%;--rx:${rx};--ry:${ry}" aria-hidden="true"><i>${gradeRoman(grade)}</i></span>`;
