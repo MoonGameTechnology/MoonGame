@@ -114,6 +114,40 @@ export const INTROS: IntroCard[] = [
     bodyKey: 'onb.intro.hospital.body',
     news: true,
   },
+  // ONB-26: first contact with a mechanic an academy act teaches as a chain. `news`: a
+  // veteran may never have played that act, and the card names it only while unpassed.
+  {
+    // The first space battle the player fights (`spaceBattleStarted`).
+    id: 'spaceBattle',
+    trigger: 'firstAvailable',
+    titleKey: 'onb.intro.space-battle.title',
+    bodyKey: 'onb.intro.space-battle.body',
+    news: true,
+  },
+  {
+    // The first battle of three or more sides with the player in it (`inMultiSideBattle`).
+    id: 'multiSide',
+    trigger: 'firstAvailable',
+    titleKey: 'onb.intro.multi-side.title',
+    bodyKey: 'onb.intro.multi-side.body',
+    news: true,
+  },
+  {
+    // The first open of the spy window.
+    id: 'spies',
+    trigger: 'panelOpen',
+    titleKey: 'onb.intro.spies.title',
+    bodyKey: 'onb.intro.spies.body',
+    news: true,
+  },
+  {
+    // The first own planet beyond the control limit.
+    id: 'beyondLimit',
+    trigger: 'firstAvailable',
+    titleKey: 'onb.intro.beyond-limit.title',
+    bodyKey: 'onb.intro.beyond-limit.body',
+    news: true,
+  },
 ];
 
 /** Fast lookup by id. */

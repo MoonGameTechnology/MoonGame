@@ -69,6 +69,8 @@ export interface SpyWindowHost {
   myIntel(): IntelGrant[];
   sectorZeroToolsHidden(): boolean;
   focusWorld(id: string): void;
+  /** ONB-3/26: the one-time intro on first contact (`helpCenter.maybeIntro`). */
+  maybeIntro?(id: string): void;
 }
 
 let game: SpyWindowHost;
@@ -461,6 +463,7 @@ export function openSpyWindow(planetId: string | null = null): void {
   step = { kind: 'roster' };
   ask = null;
   render();
+  game.maybeIntro?.('spies');
 }
 
 /** Тап по своему шпиону на карте (SPM-1): свободного — сразу к его заданиям, занятого — в
