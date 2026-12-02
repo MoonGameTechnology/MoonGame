@@ -128,6 +128,7 @@ export {
   type SealPlan,
 } from './state/mosaic';
 export { provinceSight } from './state/provinceSight';
+export { blocksTreatyOrder } from './state/treaties';
 export { closedSky, crossesClosedSky, type ClosedSky } from './state/closedSky';
 export { isLandmark } from './state/landmarks';
 export {
