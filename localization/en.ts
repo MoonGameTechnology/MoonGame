@@ -6100,6 +6100,7 @@ export const en: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Sign in with Apple',
   'welcome.vk': 'Sign in with VK ID',
+  'auth.vk.fallback': 'VK ID is unavailable. Sign in with your callsign and password.',
   'auth.vk.failed': 'VK ID sign-in failed. Try again.',
   'auth.vk.new': 'Create your commander to finish signing in with VK ID.',
   'welcome.discord': 'Sign in with Discord',

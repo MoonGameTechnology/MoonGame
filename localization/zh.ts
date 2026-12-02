@@ -5763,6 +5763,7 @@ export const zh: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': '使用Apple登录',
   'welcome.vk': '使用 VK ID 登录',
+  'auth.vk.fallback': 'VK ID 暂时不可用。请使用呼号和密码登录。',
   'auth.vk.failed': 'VK ID 登录失败，请重试。',
   'auth.vk.new': '创建指挥官以完成 VK ID 登录。',
   'welcome.discord': '通过 Discord 登录',

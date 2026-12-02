@@ -5763,6 +5763,7 @@ export const ja: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Apple でサインイン',
   'welcome.vk': 'VK IDでログイン',
+  'auth.vk.fallback': '現在 VK ID を利用できません。コールサインとパスワードでログインしてください。',
   'auth.vk.failed': 'VK IDでログインできませんでした。もう一度お試しください。',
   'auth.vk.new': '司令官を作成してVK IDでのログインを完了してください。',
   'welcome.discord': 'Discordでログイン',

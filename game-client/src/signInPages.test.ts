@@ -461,6 +461,21 @@ describe('REFM-218 — приветствие', () => {
     expect(env.hub).toEqual([]);
   });
 
+  it('offers the ordinary login when VK ID is unavailable and keeps the entered credentials', async () => {
+    const { env } = await bootAccounts();
+    el('cwlogin').style.display = 'none';
+    el('cwnick').value = 'Orion';
+    el('cwpass').value = 'orbit-password';
+    click('cvk');
+    await settle();
+    expect(env.status.at(-1)).toBe(t('auth.vk.fallback'));
+    expect(el('cwlogin').style.display).toBe('flex');
+    expect(el('cwpassrow').style.display).toBe('flex');
+    expect([el('cwnick').value, el('cwpass').value]).toEqual(['Orion', 'orbit-password']);
+    expect(posted('/auth/vk/begin')).toEqual([]);
+    expect(env.hub).toEqual([]);
+  });
+
   it('заглушки соцсетей — только статус «пока недоступно», БЕЗ входа в игру', async () => {
     const { env } = await boot();
     click('cgoogle');

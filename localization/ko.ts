@@ -5763,6 +5763,7 @@ export const ko: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Apple로 로그인',
   'welcome.vk': 'VK ID로 로그인',
+  'auth.vk.fallback': '지금은 VK ID를 사용할 수 없어요. 호출 부호와 비밀번호로 로그인해 주세요.',
   'auth.vk.failed': 'VK ID 로그인에 실패했습니다. 다시 시도하세요.',
   'auth.vk.new': '지휘관을 생성하여 VK ID 로그인을 완료하세요.',
   'welcome.discord': 'Discord로 로그인',
