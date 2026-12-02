@@ -58,6 +58,7 @@ export const APP_TABLES = [
   'push_subscriptions', 'android_push_subscriptions',
   'friend_edges',
   'friend_privacy',
+  'match_likes',
 ] as const;
 const OWNER = 'vd_schema';
 const DML = 'vd_runtime';
