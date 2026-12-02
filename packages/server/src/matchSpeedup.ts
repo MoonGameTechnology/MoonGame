@@ -61,7 +61,7 @@ export interface MatchSpeedupApiDeps {
   ledger: MatchSovereignLedger;
   /** A card of the meta catalog (TEC-6): what it does and for how many hours; `null` — the
    *  id is not a card. Without it the card route is not mounted. */
-  card?(cardId: string): { kind: 'speedup' | 'resources'; hours: number } | null;
+  card?(cardId: string): { kind: 'speedup' | 'resources'; hours: number; resource?: string } | null;
   identify(request: FastifyRequest): Promise<Identity | null>;
   /** The account's seat in the match (`AccountStore.seatOf`), by its login. */
   seatOf(matchId: string, login: string): Promise<string | null>;
@@ -236,7 +236,7 @@ async function pay(
       ? await deps.ledger.spendCard(who.accountId, {
           ...request,
           cardId: order.card,
-          check: () => enabled ? cardCheck(room.state, seat, order, room.liveContext()) : 'E_GOLD_OFF',
+          check: () => cardCheck(room.state, seat, order, room.liveContext()),
         })
       : await deps.ledger.spend(who.accountId, {
           ...request,
@@ -337,6 +337,7 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
         return o && { requestId: o.requestId, hours: def.hours, type: 'card.speedup', card: cardId, terms: { ...o.ref }, prefix: 'card' };
       }
       const o = readResourceOrder({ ...rest, hours: def.hours });
+      if (def.resource && o?.resource !== def.resource) return null;
       return o && { requestId: o.requestId, hours: def.hours, type: 'card.resources', card: cardId, terms: { resource: o.resource }, prefix: 'card' };
     });
 }

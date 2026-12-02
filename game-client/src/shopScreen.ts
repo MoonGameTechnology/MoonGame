@@ -17,6 +17,8 @@
  * для всей корпорации, и он же применяет купленный стиль здесь или на вкладке «Корпорация».
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
+import type { WheelKind } from '../../packages/protocol/src/cardWheel';
+import { shopWheelHtml } from './shopWheel';
 import { CORP_HQ } from '../../decisions/corpBase';
 import { corpLook, styleOfferState, type StyleOfferState } from '../../decisions/corpStyle';
 import type { CommerceOffer } from '../../packages/protocol/src/commerce';
@@ -44,6 +46,7 @@ import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
 import { moduleIcon } from './moduleIcons';
+import { cardFace } from './inventoryCard';
 import { detach } from './detach';
 import {
   createMetaEconomyClient,
@@ -57,6 +60,7 @@ const TAB_KEY: Record<ShopTab, string> = {
   premium: 'shop.tab.premium',
   modules: 'shop.tab.modules',
   materials: 'shop.tab.materials',
+  wheel: 'shop.tab.wheel',
   styles: 'shop.tab.styles',
 };
 const TAB_ICON: Record<ShopTab, string> = {
@@ -64,6 +68,7 @@ const TAB_ICON: Record<ShopTab, string> = {
   premium: '★',
   modules: '⬡',
   materials: '⬢',
+  wheel: '◉',
   styles: '◈',
 };
 /** Кнопка стиля, которую нельзя нажать: почему. */
@@ -118,6 +123,9 @@ export interface ShopState {
   /** Итог «Забрать ◆» — под самой кнопкой, а не в карточке выбранного срока. */
   dailyNotice: { text: string; error: boolean } | null;
   wide: boolean;
+  wheelKind?: WheelKind;
+  wheelPrizeId?: string;
+  wheelPrizeQuantity?: number;
   walletBalance?: number | null;
   warrants: number;
   now: number;
@@ -205,13 +213,16 @@ function backdropArtHtml(backdrop: string): string {
   return `<span class="sh-art sh-art-bd" aria-hidden="true">${corpPanoramaBg(backdrop)}</span>`;
 }
 
-function artHtml(e: Entry, detail = false): string {
+function artHtml(view: MetaEconomyView, e: Entry, detail = false): string {
   if (e.kind === 'store' && e.offer.corpStyle) return styleArtHtml(e.offer.corpStyle, detail);
   if (e.kind === 'store' && e.offer.corpBackdrop) return backdropArtHtml(e.offer.corpBackdrop);
   const materials = e.kind === 'ad' ? e.offer.contents.materials : e.offer.materials;
   if (materials)
     return `<span class="sh-art" aria-hidden="true">${Object.keys(materials)
-      .map((m) => `<i class="sh-mat m-${esc(m)}"></i>`)
+      .map((m) => {
+        const card = view.materials.find((row) => row.id === m)?.card;
+        return card ? cardFace(card, detail) : `<i class="sh-mat m-${esc(m)}"></i>`;
+      })
       .join('')}</span>`;
   const store = e.offer as MetaStoreOfferView;
   if (store.modules) {
@@ -282,7 +293,7 @@ function cardHtml(
   return (
     `<button type="button" class="sh-card${dim}" data-sh-pick="${esc(e.id)}" aria-pressed="${selected}">` +
     (tag ? `<span class="sh-tag">${esc(tag)}</span>` : '') +
-    artHtml(e) +
+    artHtml(view, e) +
     title +
     (sub ? `<span class="sh-sub">${esc(sub)}</span>` : '') +
     `<span class="sh-price">${price}</span></button>`
@@ -344,7 +355,7 @@ export function shopHtml(s: ShopState): string {
     `<span class="sh-cur war" title="${esc(t('hub.wallet.auction', { n: s.warrants }))}"><i aria-hidden="true">⌖</i>${nfmt(s.warrants)}</span>` +
     (days ? `<span class="sh-cur prem">★ ${t('shop.premium.badge')}</span>` : '') +
     '</div>';
-  const tabs = SHOP_TABS.map(
+  const tabs = SHOP_TABS.filter(id => id !== 'wheel' || view?.cardWheel).map(
     (id) =>
       `<button type="button" class="sh-tab" role="tab" data-sh-tab="${id}" aria-selected="${s.tab === id}">` +
       `<span class="sh-tab-ic" aria-hidden="true">${TAB_ICON[id]}</span>${t(TAB_KEY[id])}</button>`,
@@ -354,18 +365,19 @@ export function shopHtml(s: ShopState): string {
     return head + statusHtml(s.status, s.status?.error === true) + (s.guest ? guestHtml(s) : '');
   const picked = pickedEntry(s)?.id;
   const fiatClosed = s.tab === 'sovereigns';
+  const wheel = s.tab === 'wheel' ? view.cardWheel : undefined;
   const cards = entries(s)
     .map((e) => cardHtml(s, view, e, picked))
     .join('');
   return (
     head +
     statusHtml(s.status, s.status?.error === true) +
-    `<div class="sh-main${fiatClosed ? ' sh-fiat-closed' : ''}"><nav class="sh-tabs" role="tablist" aria-label="${esc(t('shop.tabs'))}">${tabs}</nav>` +
+    `<div class="sh-main${fiatClosed || wheel ? ' sh-fiat-closed' : ''}"><nav class="sh-tabs" role="tablist" aria-label="${esc(t('shop.tabs'))}">${tabs}</nav>` +
     `<div class="sh-list" role="tabpanel">` +
     (fiatClosed ? `<section class="sh-prem" role="status"><b>${t('shop.pay.soon')}</b><p class="sh-note">${t('shop.pay.closed')}</p></section>` : '') +
     (s.tab === 'premium' ? premiumBoxHtml(s, view) : '') +
-    (fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
-    (s.wide && !fiatClosed ? `<aside class="sh-detail">${shopDetailHtml(s)}</aside>` : '') +
+    (wheel ? statusHtml(s.notice) + shopWheelHtml(wheel, s.wheelKind ?? 'speedup', balance ?? 0, s.busy, view.materials.find(m => m.id === s.wheelPrizeId), s.wheelPrizeQuantity) : fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
+    (s.wide && !fiatClosed && !wheel ? `<aside class="sh-detail">${shopDetailHtml(s)}</aside>` : '') +
     '</div>'
   );
 }
@@ -480,7 +492,7 @@ export function shopDetailHtml(s: ShopState): string {
   return (
     `<div class="sh-dt"><h3 id="sh-dt-title">${esc(title)}</h3>` +
     statusHtml(s.notice) +
-    artHtml(e, true) +
+    artHtml(view, e, true) +
     `<div class="sh-lines">${lines}</div>` +
     (note ? `<p class="sh-note">${esc(note)}</p>` : '') +
     `<div class="sh-acts">${action}</div></div>`
@@ -532,7 +544,8 @@ export function initShop(host: ShopHost): {
   let wide = !host.narrow();
   let returnTo: string | null = null;
   /** Где показать итог команды: в карточке товара или под кнопкой «Забрать»; false — нигде. */
-  let acting: 'detail' | 'daily' | false = false;
+  let wheelKind: WheelKind = 'speedup';
+  let acting: 'detail' | 'daily' | 'wheel' | false = false;
   let lastView: MetaEconomyView | null = null;
 
   const client = createMetaEconomyClient({
@@ -579,7 +592,9 @@ export function initShop(host: ShopHost): {
       pick,
       confirm,
       status: readStatus(st),
-      notice: acting === 'detail' ? actionNotice(st) : null,
+      wheelKind,
+      ...(acting === 'wheel' && st.kind === 'done' && st.receipt?.materials?.[0] ? {wheelPrizeId: st.receipt.materials[0].materialId, wheelPrizeQuantity: st.receipt.materials[0].quantity} : {}),
+      notice: acting === 'detail' || (acting === 'wheel' && st.kind !== 'done') ? actionNotice(st) : null,
       dailyNotice: acting === 'daily' ? actionNotice(st) : null,
       wide,
       ...(host.walletBalance ? { walletBalance: host.walletBalance() } : {}),
@@ -644,7 +659,7 @@ export function initShop(host: ShopHost): {
     path: string,
     body: Record<string, unknown>,
     successKey: string,
-    at: 'detail' | 'daily',
+    at: 'detail' | 'daily' | 'wheel',
   ): void {
     confirm = false;
     acting = at;
@@ -676,6 +691,15 @@ export function initShop(host: ShopHost): {
     }
     const view = client.view();
     if (client.busy() || !view) return;
+    if (tab === 'wheel' && view.cardWheel) {
+      if (d.shKind === 'speedup' || d.shKind === 'resources') {
+        wheelKind = d.shKind;
+        acting = false;
+        return paint();
+      }
+      if (d.shSpin !== undefined && (view.sovereigns ?? 0) >= view.cardWheel.price)
+        return act('/meta-economy/store/spin', { kind: wheelKind, price: view.cardWheel.price }, 'shop.wheel.saved', 'wheel');
+    }
     // Стиль базы покупает глава для корпорации — его кнопку решает не `buyState`.
     const canBuy = (o: MetaStoreOfferView): boolean =>
       (corpLook(o)

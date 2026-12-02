@@ -4,8 +4,7 @@
  * `decisions/arsenalShelf.ts`; модули и корабли рисует `arsenalScreen.ts`.
  *
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
- * аккаунта. Плитка карточки нарисована картой: у ускорения молния и срок, у карточки ресурсов
- * четыре точки цветов ресурсов — ресурс выбирают при применении.
+ * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
 import type {
   MetaEconomyView,
@@ -17,6 +16,7 @@ import { ARSENAL_CATEGORIES, type ArsenalCategory } from '../../decisions/arsena
 import { glyph } from './marketParts';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
+import { cardAmount, cardRarity } from './inventoryCard';
 import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -67,7 +67,7 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
   const n = have(m);
   const sub = m.card
     ? n > 0
-      ? t(m.card.kind === 'speedup' ? 'arsenal.card.speedup.short' : 'arsenal.card.resources.short')
+      ? t(m.card.kind === 'speedup' ? 'arsenal.card.speedup.short' : m.card.resource ? 'arsenal.card.resources' : 'arsenal.card.resources.short')
       : t('arsenal.stock.zero')
     : t('arsenal.material');
   return (
@@ -105,7 +105,13 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const kind = card
     ? t(card.kind === 'speedup' ? 'arsenal.card.speedup' : 'arsenal.card.resources')
     : t('arsenal.material');
-  const effect = card
+  const previews = card?.kind === 'resources' && !card.resource
+    ? Object.keys(data.timeValue.referenceHour).map(resource =>
+      `<div>${cardFace({ ...card, resource })}<small>${esc(t('hud.resource.' + resource))}</small></div>`).join('')
+    : '';
+  const effect = card?.resource
+    ? row(t('hud.resource.' + card.resource), cardAmount(card))
+    : card
     ? `<div class="ar-dt-eff"><span>${esc(t(card.kind === 'speedup' ? 'arsenal.card.speedup.effect' : 'arsenal.card.resources.effect', { time: cardTime(card.hours) }))}</span></div>` +
       `<p class="ar-note">${t(card.kind === 'speedup' ? 'arsenal.card.speedup.use' : 'arsenal.card.resources.use')}</p>`
     : '';
@@ -122,7 +128,8 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
     : '';
   return (
     `<div class="ar-dt"><div class="ar-dt-head">${head}<div><h3 id="ar-dt-title">${esc(t(m.nameKey))}</h3>` +
-    `<div class="ar-dt-meta"><span>${esc(kind)}</span></div></div></div>${effect}` +
+    `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? ' · ' + esc(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
+    (previews ? `<div class="ar-card-options">${previews}</div>` : '') +
     `<div class="ar-sec"><h4>${t('arsenal.stock.have', { n: nfmt(have(m)) })}</h4><div class="ar-stats">` +
     row(t('supply.tradable'), nfmt(m.tradable)) +
     row(t('supply.personal'), nfmt(m.soulbound)) +

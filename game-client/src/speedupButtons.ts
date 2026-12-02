@@ -6,14 +6,15 @@ import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurcha
  */
 import { hoursToMs, timeScaleOf, type GameState, type QueueRef } from '../../packages/shared-core/src/index';
 import { finishQueue } from '../../decisions/actions';
-import { cardOffer, speedupOffer } from '../../decisions/speedupOffer';
+import { queueCardChoices, speedupOffer } from '../../decisions/speedupOffer';
 import { t } from '../../localization/runtime';
 import { fmtEta } from './format';
 import { playerOrder } from './orderPipeline';
 import { toast } from './toastStack';
 import { networkClockScale } from './matchRulesCatalog';
 import { ctx } from './protoKernel';
-import { cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
+import { stockCardName } from './stockCardName';
+import { cardsAvailable, cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
 
 export interface SpeedupButton {
   act: string;
@@ -55,24 +56,20 @@ export function speedupButton(
 }
 
 /** Кнопка карточки ускорения из инвентаря аккаунта (TEC-6) рядом с кнопкой за ◆. */
-export function cardButton(
-  s: GameState,
-  me: string,
-  at: number,
-  kind: 'build' | 'tech',
-  id: string,
-): SpeedupButton | undefined {
-  if (!speedupPaid()) return undefined;
+export function cardButtons(
+  s: GameState, me: string, at: number, kind: 'build' | 'tech', id: string,
+): SpeedupButton[] {
+  if (!cardsAvailable()) return [];
   const c = ctx(s.time, s);
-  const card = cardOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, cardStock());
-  if (!card) return undefined;
-  const name = t(`meta.card.${card.id.slice(5)}`);
-  return {
-    act: `card${kind}`,
-    arg: `${id}:${card.id}`,
-    label: t('speedup.card', { card: name, n: card.count }),
-    title: t('speedup.card.title', { card: name }),
-  };
+  const cards = queueCardChoices(s, me, (at - s.time) / hoursToMs(c, 1), c, cardStock());
+  return cards.map(card => {
+    const name = stockCardName(card.id, card.hours, card.resource);
+    return {
+      act: `card${kind}`, arg: `${id}:${card.id}`,
+      label: t('speedup.card', { card: name, n: card.count }),
+      title: t('speedup.card.title', { card: name }),
+    };
+  });
 }
 
 const refOf = (kind: string, id: string): QueueRef | null =>
@@ -86,7 +83,7 @@ const refOf = (kind: string, id: string): QueueRef | null =>
 
 /** Нажатие кнопки из {@link speedupButton}; `false` — это не она. */
 export function speedupAct(act: string, arg: string, me: string): boolean {
-  if (!MATCH_PURCHASES_ENABLED) return false;
+  if (!MATCH_PURCHASES_ENABLED && !(act === 'cardbuild' || act === 'cardtech')) return false;
   if (act === 'speedwhy') return (toast(t('speedup.spent.why')), true);
   const m = /^(speed|finish|card)(build|tech)$/.exec(act);
   if (!m) return false;

@@ -19,6 +19,7 @@ export interface MetaEconomyApiDeps {
     | 'selectPass'
     | 'chooseSeasonReward'
     | 'buyOffer'
+    | 'spinWheel'
     | 'claimPremiumDaily'
     | 'corpStyle'
     | 'buyCorpStyle'
@@ -181,6 +182,11 @@ export function registerMetaEconomyApi(app: FastifyInstance, deps: MetaEconomyAp
         level: b.level as number,
         defId: b.defId as string,
       }),
+  );
+  post(
+    'store/spin',
+    (b) => fields(b, ['requestId', 'kind', 'price']) && Number.isSafeInteger(b.price) && (b.kind === 'speedup' || b.kind === 'resources'),
+    (account, b) => deps.economy.spinWheel(account, { requestId: b.requestId as string, kind: b.kind as 'speedup' | 'resources', price: b.price as number }),
   );
   post(
     'store/buy',

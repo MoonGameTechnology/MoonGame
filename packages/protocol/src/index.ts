@@ -1,3 +1,4 @@
+export * from './cardWheel';
 export * from './matchPurchases';
 export * from "./training";
 export * from './ava';

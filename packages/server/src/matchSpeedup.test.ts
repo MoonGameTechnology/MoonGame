@@ -192,8 +192,8 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     expect((await f.post(speed(f.seq, 1))).json()).toEqual(denied);
     expect((await f.post(buy('metal', 1, 'r2'), 'Pilot', 'm1', 'resources')).json()).toEqual(denied);
     await f.giveCards('card_speed_1h', 1);
-    expect((await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq }, 'r3'), 'Pilot', 'm1', 'card')).json()).toEqual(denied);
-    expect(await f.cards('card_speed_1h')).toBe(1);
+    expect((await f.post(useCard('card_speed_1h', { kind: 'construction', seq: f.seq }, 'r3'), 'Pilot', 'm1', 'card')).statusCode).toBe(200);
+    expect(await f.cards('card_speed_1h')).toBe(0);
     expect(await f.balance()).toBe(500);
   });
 
@@ -354,6 +354,22 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
 });
 
 describe('POST /matches/:id/card (TEC-6)', () => {
+
+  it('a wheel card delivers only its specified resource and replays without a second spend', async () => {
+    const f = await fixture({ purchasesEnabled: false });
+    const id = 'card_metal_60m';
+    await f.giveCards(id, 1);
+    expect((await f.post(useCard(id, {resource: 'food'}), 'Pilot', 'm1', 'card')).statusCode).toBe(400);
+    expect(await f.cards(id)).toBe(1);
+    const before = f.room.state.players.green!.resources.metal ?? 0;
+    const order = useCard(id, {resource: 'metal'});
+    const applied = await f.post(order, 'Pilot', 'm1', 'card');
+    expect(applied.statusCode).toBe(200);
+    expect((await f.post(order, 'Pilot', 'm1', 'card')).json()).toEqual(applied.json());
+    expect(f.room.state.players.green!.resources.metal).toBe(before + 40);
+    expect(await f.cards(id)).toBe(0);
+    expect(await f.balance()).toBe(500);
+  });
 
   it('a speed-up card hastens the order from the budget, without ◆ and without raising their price', async () => {
     const f = await fixture();

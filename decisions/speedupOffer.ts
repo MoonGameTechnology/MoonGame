@@ -94,11 +94,27 @@ export interface CardStock {
   kind: 'speedup' | 'resources';
   hours: number;
   count: number;
+  resource?: string;
 }
 
 /** Какую карточку ускорения предложить у очереди (TEC-6): самую длинную, что не длиннее
  *  остатка (ничего не сгорит), а если все длиннее — самую короткую. Последние бесплатные
  *  минуты, партия без золота и пустой бюджет — карточки не предлагаются. */
+export function queueCardChoices(
+  state: GameState, me: string, remainingHours: number, ctx: Context, cards: readonly CardStock[],
+): CardStock[] {
+  const def = ctx.data.timeValue;
+  if (!(remainingHours > 0) || finishesFree(remainingHours, def) || state.match.goldActions === false) return [];
+  const left = speedupLeftHours(state, me, def, ctx);
+  const owned = cards.filter(c => c.kind === 'speedup' && c.count > 0 && Math.min(c.hours, remainingHours) <= left + 1e-9);
+  return owned.sort((a, b) => {
+    const aFits = a.hours <= remainingHours + 1e-9;
+    const bFits = b.hours <= remainingHours + 1e-9;
+    if (aFits !== bFits) return aFits ? -1 : 1;
+    return aFits ? b.hours - a.hours : a.hours - b.hours;
+  });
+}
+
 export function cardOffer(
   state: GameState,
   me: string,
@@ -106,11 +122,7 @@ export function cardOffer(
   ctx: Context,
   cards: readonly CardStock[],
 ): CardStock | null {
-  const def = ctx.data.timeValue;
-  if (!(remainingHours > 0) || finishesFree(remainingHours, def) || state.match.goldActions === false) return null;
-  if (!(speedupLeftHours(state, me, def, ctx) > 0)) return null;
-  const owned = cards.filter((c) => c.kind === 'speedup' && c.count > 0).sort((a, b) => a.hours - b.hours);
-  return [...owned].reverse().find((c) => c.hours <= remainingHours + 1e-9) ?? owned[0] ?? null;
+  return queueCardChoices(state, me, remainingHours, ctx, cards)[0] ?? null;
 }
 
 /** Карточки ресурсов, которые можно применить сейчас: в бюджете и с ненулевой добычей. */
@@ -125,7 +137,7 @@ export function resourceCards(
   if (state.match.goldActions === false || !Object.hasOwn(def.referenceHour, resource)) return [];
   const left = speedupLeftHours(state, me, def, ctx);
   return cards
-    .filter((c) => c.kind === 'resources' && c.count > 0 && c.hours <= left + 1e-9)
+    .filter((c) => c.kind === 'resources' && (!c.resource || c.resource === resource) && c.count > 0 && c.hours <= left + 1e-9)
     .map((c) => ({ ...c, amount: Math.floor(resourceForHours(resource, c.hours, def)) }))
     .filter((c) => c.amount >= 1)
     .sort((a, b) => a.hours - b.hours);

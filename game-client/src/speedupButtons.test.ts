@@ -16,6 +16,7 @@ const orders = vi.hoisted(() => [] as unknown[]);
 vi.mock('./orderPipeline', () => ({ playerOrder: (a: unknown) => orders.push(a) }));
 vi.mock('./speedupClient', () => ({
   speedupPaid: () => true,
+  cardsAvailable: () => true,
   cardStock: () => [],
   requestCard: vi.fn(),
   requestSpeedup: vi.fn(),

@@ -2,7 +2,7 @@ import { t } from '../../localization/runtime';
 import { constructionPayload } from './buildProgress';
 import { esc } from './format';
 import type { YardHost } from './shipyard';
-import { cardButton, speedupAct, speedupButton } from './speedupButtons';
+import { cardButtons, speedupAct, speedupButton } from './speedupButtons';
 
 export function openProductionSpeed(
   host: YardHost,
@@ -30,7 +30,7 @@ export function openProductionSpeed(
       return null;
     return [
       speedupButton(s, host.me(), order.at, 'build', seq),
-      cardButton(s, host.me(), order.at, 'build', seq),
+      ...cardButtons(s, host.me(), order.at, 'build', seq),
     ].filter((b) => b !== undefined);
   };
   let previous = '';

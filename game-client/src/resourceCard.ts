@@ -1,3 +1,5 @@
+import { stockCardName } from './stockCardName';
+import { cardsAvailable } from './speedupClient';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Resource card (RC-1) — tap a resource chip in the top bar → a popup with the
@@ -74,7 +76,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     const state = host.state();
     const context = ctx(state.time, state);
     const paid = speedupPaid();
-    const showCards = paid && state.match.goldActions !== false && Object.hasOwn(context.data.timeValue.referenceHour, resource);
+    const showCards = cardsAvailable() && state.match.goldActions !== false && Object.hasOwn(context.data.timeValue.referenceHour, resource);
     root.innerHTML = resourceCardHtml(
       state,
       host.me(),
@@ -121,7 +123,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     const cardBtn = tg.closest<HTMLElement>('[data-rc-card]');
     if (cardBtn) {
       const state = host.state();
-      const card = speedupPaid() && resourceCards(state, host.me(), current, ctx(state.time, state), cardStock())
+      const card = cardsAvailable() && resourceCards(state, host.me(), current, ctx(state.time, state), cardStock())
         .find(c => c.id === cardBtn.dataset.rcCard);
       if (!card) { paint(current); return; }
       host.root()?.classList.remove('show');
@@ -258,7 +260,7 @@ function cardsHtml(cards: ReadonlyArray<CardStock & { amount: number }>, status 
     .map(
       (c) =>
         `<button class="rc-buy" data-rc-card="${esc(c.id)}">${esc(
-          t('rescard.card.button', { n: c.amount, card: t(`meta.card.${c.id.slice(5)}`), count: c.count }),
+          t('rescard.card.button', { n: c.amount, card: stockCardName(c.id, c.hours, c.resource), count: c.count }),
         )}</button>`,
     )
     .join('')}`;

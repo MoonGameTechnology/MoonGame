@@ -742,6 +742,26 @@ describe('MetaEconomy Sovereign store', () => {
   const buyPack = async (f: ReturnType<typeof setup>, id: string, productId = 'sovereigns_1440') =>
     f.service.applyEntitlement(f.entitlement(id, productId));
 
+  it('charges once for a spin, even on a concurrent retry, and binds the entire winning bundle', async () => {
+    const f = setup();
+    const command = { requestId: 'spin-1', kind: 'resources' as const, price: 500 };
+    expect(await f.service.spinWheel('alice', command)).toEqual({ok: false, code: 'E_SOVEREIGNS'});
+    await buyPack(f, 'fund');
+    expect(await f.service.spinWheel('alice', {...command, price: 10})).toEqual({ok: false, code: 'E_META_OFFER'});
+    const [first, retry] = await Promise.all([f.service.spinWheel('alice', command), f.service.spinWheel('alice', command)]);
+    expect(retry).toEqual(first);
+    if (!first.ok) throw new Error(first.code);
+    const prize = first.receipt.materials![0]!;
+    expect(first.receipt.sovereignsSpent).toBe(500);
+    expect(prize.soulbound).toBe(true);
+    const view = await f.service.readModel('alice');
+    expect(view.sovereigns).toBe(940);
+    expect(view.materials.find(m => m.id === prize.materialId)).toMatchObject({
+      tradable: 0, soulbound: prize.quantity, card: {kind: 'resources', resource: expect.any(String)},
+    });
+    expect(await f.service.spinWheel('alice', {...command, kind: 'speedup'})).toEqual({ok: false, code: 'E_IDEMPOTENCY_CONFLICT'});
+  });
+
   it('credits a verified Sovereign pack with its gift and spends it on premium days', async () => {
     const f = setup();
     expect((await f.service.readModel('alice')).sovereigns).toBe(0);
