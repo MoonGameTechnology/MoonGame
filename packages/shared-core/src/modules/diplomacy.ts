@@ -200,7 +200,7 @@ function withdrawOffer(action: Action, h: HandlerContext): void {
 export const diplomacyModule: GameModule = {
   id: 'diplomacy',
   // 1.8.0: private province passage agreements and resource-specific embargoes.
-  version: '1.9.0',
+  version: '2.0.0',
   setup(api) {
     registerTreaties(api);
     api.provideCapability<DiplomacyCapability>('diplomacy', {

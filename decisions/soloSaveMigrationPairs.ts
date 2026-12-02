@@ -619,9 +619,14 @@ export const WITHDRAW_OFFER_SOLO_MIGRATION = after(PROVINCE_TREATIES_SOLO_MIGRAT
   toRules: '0c85daf3bbbabf',
 });
 
+/** Optional trade terms and a fill log start empty on older worlds. */
+export const SESSION_TRADE_SOLO_MIGRATION = after(WITHDRAW_OFFER_SOLO_MIGRATION, {
+  toRules: '09bdf072caf673',
+});
+
 // Both the post-battle destination and the ground production receiver are optional.
-export const FLEET_ORDERS_SOLO_MIGRATION = after(WITHDRAW_OFFER_SOLO_MIGRATION, {
-  toRules: '0d6de01f1e251a',
+export const FLEET_ORDERS_SOLO_MIGRATION = after(SESSION_TRADE_SOLO_MIGRATION, {
+  toRules: '1034d79d181321',
 });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
@@ -699,5 +704,6 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   TACTICAL_BALANCE_SOLO_MIGRATION,
   PROVINCE_TREATIES_SOLO_MIGRATION,
   WITHDRAW_OFFER_SOLO_MIGRATION,
+  SESSION_TRADE_SOLO_MIGRATION,
   FLEET_ORDERS_SOLO_MIGRATION,
 ];

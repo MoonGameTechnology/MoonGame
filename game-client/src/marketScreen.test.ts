@@ -179,7 +179,7 @@ describe('рынок — книга заявок', () => {
 
   it('открытая вкладка и сторона формы подсвечены', () => {
     const html = marketBoxHtml(s, 'p1', 'food', 'buy');
-    expect(html).toContain('<button class="mk-tab on" data-mtab="food">');
+    expect(html).toContain('data-mtab="food" aria-pressed="true"');
     expect(html).toContain('class="on" data-mkside="buy"');
   });
 
@@ -249,9 +249,9 @@ describe('рынок — окно', () => {
     const win = fakeWin();
     const { open } = initMarket(hostOf({ root: () => win }));
     open();
-    expect(win.html()).toContain('<button class="mk-tab on" data-mtab="metal">');
+    expect(win.html()).toContain('data-mtab="metal" aria-pressed="true"');
     win.fire(click('.mk-tab', { mtab: 'food' }));
-    expect(win.html()).toContain('<button class="mk-tab on" data-mtab="food">');
+    expect(win.html()).toContain('data-mtab="food" aria-pressed="true"');
   });
 
   it('переключение стороны формы меняет подсветку сегмента', () => {

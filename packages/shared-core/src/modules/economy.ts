@@ -1,3 +1,4 @@
+import { activeTradeTreaties, tradeTransfers, type DomesticIncome } from '../state/tradeIncome';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { GameState, Planet, UnitStack } from '../state/gameState';
 import type { GameData, ResourceBag } from '../data/schemas';
@@ -435,10 +436,12 @@ function dryInstant(h: HandlerContext, from: number, to: number): number {
   const planetIds = Object.keys(h.state.planets).sort();
   const upkeepPerOwner = upkeepByOwner(h.state, data, planetIds, unitShares(h));
   // Per owner: [resource, bill per day, browned out with nothing in store].
+  const bills = new Map<string, ResourceBag>();
   const atRisk = new Map<string, Array<[string, number, boolean]>>();
   for (const playerId of Object.keys(h.state.players).sort()) {
     const player = h.state.players[playerId]!;
     const bill = billOf(h, playerId, upkeepPerOwner.get(playerId) ?? {});
+    bills.set(playerId, bill);
     const risky: Array<[string, number, boolean]> = [];
     for (const res of Object.keys(bill).sort()) {
       const perDay = bill[res] ?? 0;
@@ -449,13 +452,26 @@ function dryInstant(h: HandlerContext, from: number, to: number): number {
     if (risky.length > 0) atRisk.set(playerId, risky);
   }
   if (atRisk.size === 0) return Infinity;
-  const income = incomeAt(h, planetIds, from, atRisk);
+  const contracts = activeTradeTreaties(h.state);
+  const income = incomeAt(h, planetIds, from, contracts.length ? bills : atRisk);
+  const adjustments = new Map<string, ResourceBag>();
+  function adjust(owner: string, resource: string, delta: number): void {
+    const bag = adjustments.get(owner) ?? {};
+    bag[resource] = (bag[resource] ?? 0) + delta;
+    adjustments.set(owner, bag);
+  }
+  tradeTransfers(h.state, contracts, (owner, res) =>
+    (income.get(owner)?.[res] ?? 0) - (bills.get(owner)?.[res] ?? 0) / 24,
+    (_row, _leg, payer, recipient, res, amount) => {
+      adjust(payer, res, -amount);
+      adjust(recipient, res, amount);
+    });
   let dry = Infinity;
   for (const [playerId, risky] of atRisk) {
     const have = h.state.players[playerId]!.resources;
     const rate = income.get(playerId) ?? {};
     for (const [res, perDay, brownedOut] of risky) {
-      const netPerMs = ((rate[res] ?? 0) / MS_PER_HOUR - perDay / MS_PER_DAY) * scale;
+      const netPerMs = (((rate[res] ?? 0) + (adjustments.get(playerId)?.[res] ?? 0)) / MS_PER_HOUR - perDay / MS_PER_DAY) * scale;
       if (brownedOut) {
         // Covered again — by a clear margin: income that only just matches the bill could
         // settle a millisecond short by a float's last digit and stop the world every
@@ -499,8 +515,15 @@ export const economyModule: GameModule = {
   // 1.5.0: хук `economy.upkeep` — счёт игрока целиком (зарплата шпионов).
   // 1.6.0: мир останавливается в миг, когда казна игрока иссякла по счёту, и блэкаут идёт
   // с этого мига, а не с конца отрезка (PE-2.2).
-  version: '1.6.0',
+  version: '1.7.0',
   setup(api) {
+    api.provideCapability<DomesticIncome>('economy.domesticIncome', (h, owner) => {
+      const planets = Object.keys(h.state.planets).sort();
+      const income = incomeAt(h, planets, h.ctx.now, new Map([[owner,true]])).get(owner) ?? {};
+      const upkeep = billOf(h, owner, upkeepByOwner(h.state,h.ctx.data,planets,unitShares(h)).get(owner) ?? {});
+      for (const [resource,cost] of Object.entries(upkeep)) income[resource] = (income[resource] ?? 0) - cost / 24;
+      return income;
+    });
     // PE-2.2: stop the world where a treasury runs dry ({@link dryInstant}).
     api.hook<number>('time.stop', (stop, args, h) => {
       const { from, to } = args as { from: number; to: number };
@@ -526,6 +549,8 @@ export const economyModule: GameModule = {
       // Sorted (BF-13): several planets credit the same treasury cell — float
       // addition order must not depend on JSONB key order after hibernation.
       const planetIds = Object.keys(h.state.planets).sort();
+      const contracts = activeTradeTreaties(h.state);
+      const production = new Map<string, ResourceBag>();
       for (const planetId of planetIds) {
         const planet = h.state.planets[planetId];
         if (!planet || planet.owner === null) {
@@ -559,6 +584,7 @@ export const economyModule: GameModule = {
                 h.hook<ResourceBag>('economy.production', steady, { planetId, from, to }),
                 hours,
               );
+        if (contracts.length) production.set(player.id, mergeBags(production.get(player.id) ?? {}, gained));
         for (const res of Object.keys(gained)) {
           const amount = gained[res] ?? 0;
           if (amount !== 0) {
@@ -568,12 +594,21 @@ export const economyModule: GameModule = {
       }
 
       const upkeepPerOwner = upkeepByOwner(h.state, data, planetIds, unitShares(h));
-      for (const playerId of Object.keys(h.state.players).sort()) {
-        const player = h.state.players[playerId];
-        if (!player) {
-          continue;
-        }
-        const upkeep = billOf(h, playerId, upkeepPerOwner.get(playerId) ?? {});
+      const owners = Object.keys(h.state.players).sort();
+      const bills = new Map(owners.map(id => [id, billOf(h, id, upkeepPerOwner.get(id) ?? {})]));
+      tradeTransfers(h.state, contracts, (owner, res) =>
+        (production.get(owner)?.[res] ?? 0) - (bills.get(owner)?.[res] ?? 0) * days,
+        (row, leg, payer, recipient, res, amount) => {
+          const rates = row.rates ??= {};
+          (rates[leg] ??= {})[res] = amount / hours;
+          if (!amount) return;
+          const source = h.state.players[payer]!.resources, target = h.state.players[recipient]!.resources;
+          source[res] = (source[res] ?? 0) - amount;
+          target[res] = (target[res] ?? 0) + amount;
+        });
+      for (const playerId of owners) {
+        const player = h.state.players[playerId]!;
+        const upkeep = bills.get(playerId)!;
         // Settle the bill and record what went UNPAID: a resource whose drain pinned
         // the treasury at zero with a remainder owed enters arrears — next span its
         // consumers run at BROWNOUT until the debt is coverable again.

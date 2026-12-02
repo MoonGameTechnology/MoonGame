@@ -7,7 +7,12 @@ import {
   type TreatySide,
   type Treaty,
 } from '../../state/treaties';
-import { canAfford, payCost, refundCost } from '../../util/treasury';
+import {
+  activeTradeTreaties,
+  isTradeTreaty,
+  remainingShare,
+  type DomesticIncome,
+} from '../../state/tradeIncome';
 import { isTradable } from '../../data/marketGoods';
 import { isForkSite } from '../../state/forkSite';
 import { knownOwner } from '../../state/knownOwner';
@@ -40,25 +45,51 @@ function terms(
       ))
   )
     h.reject('E_BAD_PAYLOAD');
+  if (side.payment) h.reject('E_BAD_PAYLOAD');
+  const shares = side.shares ?? [];
   if (
-    side.payment &&
-    !isTradable(h.ctx.data, side.payment.resource) &&
-    side.payment.resource !== 'credits'
+    new Set(shares.map((x) => x.resource)).size !== shares.length ||
+    shares.some((x) => !isTradable(h.ctx.data, x.resource) || x.resource === 'credits')
   )
     h.reject('E_BAD_PAYLOAD');
 }
-function checkPayment(h: HandlerContext, side: TreatySide, from: string, to: string): void {
-  if (!side.payment) return;
-  const { resource, amount } = side.payment;
-  if (goodsBlocked(h.state, from, to, resource)) h.reject('E_EMBARGO');
-  if (!canAfford(h.state.players[from]!.resources, { [resource]: amount }))
-    h.reject('E_INSUFFICIENT');
+function validateSupply(
+  h: HandlerContext,
+  row: Pick<Treaty, 'give' | 'request'>,
+  from: string,
+  to: string,
+  accepted: boolean,
+): void {
+  if (!isTradeTreaty(row)) return;
+  if (row.give.passage || row.request.passage) h.reject('E_BAD_PAYLOAD');
+  const others = activeTradeTreaties(h.state).filter(
+    (r) => pairKey(r.from, r.to) !== pairKey(from, to),
+  );
+  for (const [side, owner, partner] of [
+    [row.give, from, to],
+    [row.request, to, from],
+  ] as const) {
+    for (const { resource, percent } of side.shares ?? []) {
+      if ((owner === from || accepted) && percent > remainingShare(others, owner, resource))
+        h.reject('E_TRADE_SHARE');
+      if (goodsBlocked(h.state, owner, partner, resource)) h.reject('E_EMBARGO');
+    }
+  }
 }
-function transfer(h: HandlerContext, side: TreatySide, from: string, to: string): void {
-  if (!side.payment) return;
-  const cost = { [side.payment.resource]: side.payment.amount };
-  payCost(h.state.players[from]!.resources, cost);
-  refundCost(h.state.players[to]!.resources, cost);
+function quote(
+  h: HandlerContext,
+  owner: string,
+  side: TreatySide,
+): Record<string, number> | undefined {
+  if (!side.shares) return;
+  const domestic = h.capability<DomesticIncome>('economy.domesticIncome')?.(h, owner);
+  if (!domestic) return;
+  return Object.fromEntries(
+    side.shares.map((x) => [
+      x.resource,
+      (Math.max(0, domestic[x.resource] ?? 0) * x.percent) / 100,
+    ]),
+  );
 }
 export function closeTreaties(rows: Treaty[] = []): void {
   for (const row of rows) {
@@ -87,21 +118,23 @@ export function registerTreaties(api: ModuleSetupApi): void {
     const key = pairKey(from, to);
     const rows = h.state.treaties?.[key] ?? [];
     if (p.op === 'offer') {
-      const old = rows.find((row) => row.status === 'pending');
+      const trade = isTradeTreaty(p);
+      const old = rows.find((row) => row.status === 'pending' && isTradeTreaty(row) === trade);
       if (old?.id !== p.replaces) return h.reject('E_NO_OFFER');
-      if (!(p.give.passage || p.give.payment || p.request.passage || p.request.payment))
-        return h.reject('E_BAD_PAYLOAD');
+      if (!(p.give.passage || p.request.passage || trade)) return h.reject('E_BAD_PAYLOAD');
       terms(h, p.give, from, from);
       const disclosed = old?.from === to ? old.give.passage?.provinces : undefined;
       terms(h, p.request, to, from, disclosed);
+      validateSupply(h, p, from, to, false);
       if (old) old.status = 'replaced';
       const id = (rows.at(-1)?.id ?? 0) + 1;
       // Retain the current agreement even after a long run of unsuccessful negotiations.
       if (rows.length >= 32)
         rows.splice(
-          rows.findIndex((row) => row.status !== 'active'),
+          rows.findIndex((row) => row.status !== 'active' && row.status !== 'pending'),
           1,
         );
+      const rates = quote(h, from, p.give);
       rows.push({
         id,
         from,
@@ -109,6 +142,7 @@ export function registerTreaties(api: ModuleSetupApi): void {
         at: h.ctx.now,
         give: p.give,
         request: p.request,
+        ...(rates && { rates: { give: rates } }),
         status: 'pending',
       });
       (h.state.treaties ??= {})[key] = rows;
@@ -122,15 +156,17 @@ export function registerTreaties(api: ModuleSetupApi): void {
       else if (p.op === 'accept' && row.to === from) {
         terms(h, row.give, row.from, row.from);
         terms(h, row.request, row.to, row.to);
-        checkPayment(h, row.give, row.from, row.to);
-        checkPayment(h, row.request, row.to, row.from);
-        transfer(h, row.give, row.from, row.to);
-        transfer(h, row.request, row.to, row.from);
-        if (row.give.passage || row.request.passage) {
-          const previous = rows.find((r) => r.status === 'active');
-          if (previous) previous.status = 'replaced';
-          row.status = 'active';
-        } else row.status = 'completed';
+        validateSupply(h, row, row.from, row.to, true);
+        const previous = rows.find(
+          (r) => r.status === 'active' && isTradeTreaty(r) === isTradeTreaty(row),
+        );
+        if (previous) previous.status = 'replaced';
+        if (isTradeTreaty(row))
+          row.rates = {
+            give: quote(h, row.from, row.give) ?? {},
+            request: quote(h, row.to, row.request) ?? {},
+          };
+        row.status = 'active';
       } else return h.reject('E_FORBIDDEN');
     }
     h.emit('diplomacy.treaty.changed', { from, to, op: p.op });

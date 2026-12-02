@@ -8,6 +8,12 @@ const side = z.object({
   passage: z
     .object({ provinces: z.array(id).min(1).max(128).nullable(), landing: z.boolean() })
     .optional(),
+  shares: z
+    .array(z.object({ resource: id, percent: z.number().int().min(1).max(100) }))
+    .min(1)
+    .max(64)
+    .optional(),
+  // Historical receipts may contain payments. New offers and their acceptance reject them.
   payment: z.object({ resource: id, amount: revision }).optional(),
 });
 export const treatySchema = z.discriminatedUnion('op', [
@@ -31,6 +37,19 @@ export const embargoSchema = z.object({
 export type TreatyCommand = z.infer<typeof treatySchema>;
 export type EmbargoChange = z.infer<typeof embargoSchema>['changes'][number];
 export type TreatySide = z.infer<typeof side>;
+// A live host can still be running a game's pinned, older diplomacy reducer.
+export function blocksTreatyOrder(state: GameState, actor: string, payload: unknown): boolean {
+  const result = treatySchema.safeParse(payload);
+  if (!result.success) return true;
+  const command = result.data;
+  const terms =
+    command.op === 'offer'
+      ? command
+      : command.op === 'accept'
+        ? treatyHistory(state, actor, command.target).find((row) => row.id === command.id)
+        : undefined;
+  return !!(terms?.give.payment || terms?.request.payment);
+}
 export type EmbargoMode = z.infer<typeof embargoModeSchema>;
 export interface Treaty {
   id: number;
@@ -39,6 +58,7 @@ export interface Treaty {
   to: string;
   give: TreatySide;
   request: TreatySide;
+  rates?: Partial<Record<'give' | 'request', Record<string, number>>>;
   status: 'pending' | 'active' | 'declined' | 'withdrawn' | 'ended' | 'replaced' | 'completed';
 }
 export function projectTreaties(
@@ -68,7 +88,9 @@ export function grantsPassage(
   landing = false,
 ): boolean {
   if (!owner) return false;
-  const current = treatyHistory(state, owner, guest).find((row) => row.status === 'active');
+  const current = treatyHistory(state, owner, guest).find(
+    (row) => row.status === 'active' && (row.give.passage || row.request.passage),
+  );
   const grant = (current?.from === owner ? current.give : current?.request)?.passage;
   return (
     !!grant &&
