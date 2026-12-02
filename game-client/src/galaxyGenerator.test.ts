@@ -11,13 +11,13 @@ import { mosaicBorderSegments, mosaicCells } from '../../packages/shared-core/sr
 import { data } from './gameData';
 import { mapNodesFromState, mapPreset } from './mapCatalog';
 import { networkSeatPlan, newGame } from './matchSetup';
-import { generateFfa, OPEN_SPREAD, PROVINCES } from './ffaGenerator';
+import { generateGalaxy, OPEN_SPREAD, provincesOf } from './galaxyGenerator';
 
-describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
+describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('generated %s', (id) => {
   it('replays the layout seed independently of the battle seed and survives a save round-trip', () => {
-    const first = generateFfa(id, 'Averion');
-    expect(generateFfa(id, 'Averion')).toEqual(first);
-    const second = generateFfa(id, 'Pioneer');
+    const first = generateGalaxy(id, 'Averion');
+    expect(generateGalaxy(id, 'Averion')).toEqual(first);
+    const second = generateGalaxy(id, 'Pioneer');
     expect(second.map.sectors).not.toEqual(first.map.sectors);
     expect(second.map.regions).not.toEqual(first.map.regions);
     const seats = networkSeatPlan('ffa', id);
@@ -29,7 +29,7 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
       mapPreset(id, 'Averion').map!.sectors.home_1!.position,
     );
     for (const seat of seats) expect(saved.planets[seat.start].owner).toBe(seat.id);
-  });
+  }, 30_000); // four generations of the largest ring board
 
   it.each(['catalogue', 'survey', 'Deep Sky'])(
     'has fair openings and playable geography on %s',
@@ -95,7 +95,7 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
       // Open space (owner 2026-12-02): a patch per seat, or per pair of neighbours on a
       // big board, of 1–5 cells; every seat reaches its nearest patch on a comparable road.
       const patches = regions.filter((r) => r.labelKey === 'data.open-space');
-      expect(patches).toHaveLength(id === 'ffa-4' ? 4 : 7);
+      expect(patches).toHaveLength(seats.length > 6 ? seats.length / 2 : seats.length);
       for (const r of patches) expect(r.sectors.length).toBeGreaterThanOrEqual(1);
       for (const r of patches) expect(r.sectors.length).toBeLessThanOrEqual(5);
       const open = patches.flatMap((r) => r.sectors);
@@ -129,10 +129,22 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
       expect(Math.max(...rivals) / Math.min(...rivals)).toBeLessThanOrEqual(1.08);
       const toOpen = seats.map((s) => Math.min(...patches.map((r) => distance(s.start, r.sectors[0]!))));
       expect(Math.max(...toOpen) / Math.min(...toOpen)).toBeLessThanOrEqual(OPEN_SPREAD);
+      // Inhabitants and sides come from the published map (its kit): the same set, and allies
+      // stand next to each other on the ring.
+      const kit = mapPreset(id).map!;
+      const npcOf = (m: { sectors: Record<string, { owner: string | null }>; players: Record<string, { npc?: string }> }) =>
+        Object.values(m.sectors)
+          .map((sec) => (sec.owner ? m.players[sec.owner]?.npc : undefined))
+          .filter((n): n is NonNullable<typeof n> => !!n)
+          .sort();
+      expect(npcOf({ sectors: state.planets, players: state.players })).toEqual(npcOf(kit));
+      const teams = seats.map((s) => s.team);
+      if (teams.some((t) => t !== undefined))
+        expect(teams.filter((t, i) => t !== teams[(i + 1) % teams.length]).length).toBe(2);
       // Every seat has the same rear: a star behind each start.
       expect(planets.filter((p) => p.kind === 'star')).toHaveLength(seats.length);
-      expect(planets.length).toBeGreaterThanOrEqual(PROVINCES[id][0]);
-      expect(planets.length).toBeLessThanOrEqual(PROVINCES[id][1]);
+      expect(planets.length).toBeGreaterThanOrEqual(provincesOf(id)[0]);
+      expect(planets.length).toBeLessThanOrEqual(provincesOf(id)[1]);
     },
   );
 });

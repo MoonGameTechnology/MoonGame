@@ -1149,8 +1149,8 @@
 | M5.2 | ✅ | proto core data | `docs/map-roadmap.md` | Валидатор ключевых объектов, исправление FFA-4/14 — 2026-12-02 |
 | M5.3 | ⏳ | srv proto | `docs/map-roadmap.md` | Генерация вне главного потока, предпросмотр с сервера |
 | M5.4 | ⏳ | proto data | `docs/map-roadmap.md` | FFA-20 и FFA-50 из генератора |
-| M5.5 | ⏳ | proto | `docs/map-roadmap.md` | Дуэль из генератора |
-| M5.6 | ⏳ | proto | `docs/map-roadmap.md` | 2 на 2 и 3 на 3 из генератора |
+| M5.5 | ✅ | proto data | `docs/map-roadmap.md` | Дуэль из генератора — 2026-12-02 |
+| M5.6 | ✅ | proto data | `docs/map-roadmap.md` | 2 на 2 и 3 на 3 из генератора — 2026-12-02 |
 | M5.7 | ⏳ | srv | `docs/map-roadmap.md` | Бои корпораций из генератора |
 | MM-0.1 | ⏳ | srv | `docs/matchmaking-roadmap.md` | Состояния матча: lobby→active→ended→archived |
 | MM-0.2 | ✅ | core proto srv | `docs/matchmaking-roadmap.md` | Подключить victoryModule + баннер |
