@@ -16,6 +16,7 @@
  * матча — дело хоста (сеть, туры, хаб), модуль только сообщает, что выбрал игрок.
  */
 import { createMatchRewardsPanel, type MatchRewardsReader } from './metaMatchRewards';
+import { createMatchLikesPanel, httpMatchLikes, type MatchLikesClient } from './matchLikesPanel';
 import { missionLabelN } from '../../decisions/missionView';
 import { chapterChain, linkedAlly, type ChapterStepId } from '../../decisions/chapterChain';
 import type { GameState } from '../../packages/shared-core/src/index';
@@ -90,6 +91,8 @@ export function endScreenHtml(
     note?: string;
     /** Already committed main-game grants; never a claim action. */
     rewardsHtml?: string;
+    /** Likes to other players (`matchLikesPanel.ts`); empty when there is nothing to show. */
+    likesHtml?: string;
   },
 ): string {
   const sc = state.match?.scores ?? {};
@@ -159,6 +162,7 @@ export function endScreenHtml(
     operationResultHtml(state, me) +
     xpLine +
     (view.rewardsHtml ?? '') +
+    (view.likesHtml ?? '') +
     double +
     note +
     `<div class="es-acts">` +
@@ -302,11 +306,15 @@ export interface EndScreenHost {
   /** ×2 к награде забега; нет — кнопки нет. */
   double?: EndScreenDouble;
   rewards?: MatchRewardsReader;
+  /** Likes after a network match; the HTTP client when omitted. */
+  likes?: MatchLikesClient;
 }
 
 /** Собрать панель. `render()` зовётся каждым кадром — она сама решает, показываться ли. */
 export function initEndScreen(host: EndScreenHost): { render: () => void } {
   const rewards = host.rewards ? createMatchRewardsPanel(host.rewards, render) : null;
+  // Likes ride on the rewards reader's match id: both exist only for a network match.
+  const likes = host.rewards ? createMatchLikesPanel(host.rewards.matchId, host.likes ?? httpMatchLikes, render) : null;
   let lastHtml = ''; // кадр за кадром одна и та же разметка — не трогаем DOM зря
   /** Итог нажатия ×2 — живёт, пока панель на экране. */
   let note = '';
@@ -315,6 +323,7 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
 
   const hide = (): void => {
     rewards?.show(false);
+    likes?.show(false);
     const root = host.root();
     if (root.style.display !== 'none') {
       root.style.display = 'none';
@@ -329,7 +338,9 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
     if (host.hubVisible()) return hide();
     const end = host.end();
     if (!end || end.dismissed) return hide();
-    rewards?.show(host.net() && !end.training && end.runReward === undefined && !end.runSummary);
+    const network = host.net() && !end.training && end.runReward === undefined && !end.runSummary;
+    rewards?.show(network);
+    likes?.show(network);
     const html = endScreenHtml(host.state(), host.me(), end, {
       net: host.net(),
       worldsFallback: host.worldsFallback(),
@@ -337,6 +348,7 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
       double: host.double?.offer() ?? null,
       note,
       rewardsHtml: rewards?.html(),
+      likesHtml: likes?.html((seat) => host.state().players[seat]?.name ?? seat),
     });
     const root = host.root();
     if (html !== lastHtml) {
@@ -351,6 +363,7 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
     if (!act) return;
     const which = act.dataset.es;
     if (which === 'rewards-refresh') { rewards?.refresh(); render(); return; }
+    if (which === 'like') { likes?.like(act.dataset.seat ?? ''); return; }
     if (which === 'board') {
       host.dismiss(); // спрятать панель, оставить замерший стол
       return;
@@ -376,6 +389,7 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
     }
     const wasNet = host.net();
     rewards?.show(false);
+    likes?.show(false);
     host.clearEnd(); // уходим из законченного матча — итог не должен всплыть над хабом
     lastHtml = '';
     host.onLeave(which === 'again' || which === 'replay' ? which : 'menu', wasNet);

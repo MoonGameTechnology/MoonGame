@@ -27,9 +27,4 @@ export interface MatchLikesView {
 }
 
 export type MatchLikeError =
-  | 'E_NOT_ENDED'
-  | 'E_CLOSED'
-  | 'E_NOT_PARTICIPANT'
-  | 'E_TARGET'
-  | 'E_LIMIT'
-  | 'E_COOLDOWN';
+  'E_NOT_ENDED' | 'E_CLOSED' | 'E_NOT_PARTICIPANT' | 'E_TARGET' | 'E_LIMIT' | 'E_COOLDOWN';

@@ -3,7 +3,11 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MATCH_LIKES } from '@void/protocol';
 import { registerMatchLikesApi, likeSeats } from './matchLikes';
-import { MemoryMatchLikeStore, PostgresMatchLikeStore, type MatchLikeStore } from './matchLikeStore';
+import {
+  MemoryMatchLikeStore,
+  PostgresMatchLikeStore,
+  type MatchLikeStore,
+} from './matchLikeStore';
 import { migrate } from './store';
 import { MemoryProfileStore } from './profileStore';
 import type { MatchSnapshot } from './store';
@@ -14,7 +18,11 @@ const ENDED = 1_000 * D;
 
 /** Seats p1..p6 played (p1..p5 humans with orders); p6 an AI substitute, p7 a human who
  *  never gave an order, p8 a pirate NPC. Account of seat pN is `acc-N`. */
-function snapshot(id: string, status: 'ended' | 'ongoing' = 'ended', order: string[] = []): MatchSnapshot {
+function snapshot(
+  id: string,
+  status: 'ended' | 'ongoing' = 'ended',
+  order: string[] = [],
+): MatchSnapshot {
   const seats = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', ...order];
   const players: Record<string, unknown> = {};
   const rows: Record<string, unknown> = {};
@@ -67,7 +75,12 @@ async function fixture() {
     now: () => clock.now,
   });
   const like = (who: string, match: string, player: string) =>
-    app.inject({ method: 'POST', url: `/matches/${match}/likes`, headers: { authorization: who }, payload: { player } });
+    app.inject({
+      method: 'POST',
+      url: `/matches/${match}/likes`,
+      headers: { authorization: who },
+      payload: { player },
+    });
   const read = async (who: string, match: string) =>
     (await app.inject({ url: `/matches/${match}/likes`, headers: { authorization: who } })).json();
   return { app, profiles, clock, matches, like, read };
@@ -75,7 +88,13 @@ async function fixture() {
 
 describe('likes after a network match (owner 2026-12-02)', () => {
   it('players who gave orders are the only givers and receivers; AI, NPC and idle seats are not', () => {
-    expect([...likeSeats(snapshot('m'))].map(([seat]) => seat).sort()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect([...likeSeats(snapshot('m'))].map(([seat]) => seat).sort()).toEqual([
+      'p1',
+      'p2',
+      'p3',
+      'p4',
+      'p5',
+    ]);
   });
 
   it('up to three likes per match, each credits the receiver once; a retry credits nothing more', async () => {
@@ -86,7 +105,12 @@ describe('likes after a network match (owner 2026-12-02)', () => {
       expect((await profiles.progress('acc-2')).likes).toBe(1);
       expect((await like('1', 'm1', 'p3')).statusCode).toBe(200);
       const third = (await like('1', 'm1', 'p4')).json();
-      expect(third).toMatchObject({ open: false, remaining: 0, given: ['p2', 'p3', 'p4'], targets: [] });
+      expect(third).toMatchObject({
+        open: false,
+        remaining: 0,
+        given: ['p2', 'p3', 'p4'],
+        targets: [],
+      });
       expect((await like('1', 'm1', 'p5')).json()).toEqual({ error: 'E_LIMIT' });
       expect((await read('2', 'm1')).received).toBe(1);
       expect((await read('2', 'm1')).targets).toEqual(['p1', 'p3', 'p4', 'p5']);
@@ -104,7 +128,10 @@ describe('likes after a network match (owner 2026-12-02)', () => {
       expect((await like('9', 'm1', 'p1')).json()).toEqual({ error: 'E_NOT_PARTICIPANT' });
       expect((await like('1', 'live', 'p2')).json()).toEqual({ error: 'E_NOT_ENDED' });
       expect((await like('1', 'gone', 'p2')).statusCode).toBe(404);
-      expect((await app.inject({ method: 'POST', url: '/matches/m1/likes', payload: { player: 'p2' } })).statusCode).toBe(401);
+      expect(
+        (await app.inject({ method: 'POST', url: '/matches/m1/likes', payload: { player: 'p2' } }))
+          .statusCode,
+      ).toBe(401);
     } finally {
       await app.close();
     }
@@ -147,7 +174,8 @@ function storeContract(name: string, make: () => MatchLikeStore, tag = '') {
       const s = make();
       const m = `m${tag}`;
       const a = `a${tag}`;
-      const like = (to: string, at: number, match = m) => s.give({ matchId: match, from: a, to: `${to}${tag}`, at }, 2, at - 100);
+      const like = (to: string, at: number, match = m) =>
+        s.give({ matchId: match, from: a, to: `${to}${tag}`, at }, 2, at - 100);
       expect(await like('b', 1000)).toBe('ok');
       expect(await like('b', 1001)).toBe('E_EXISTS');
       expect(await like('c', 1002)).toBe('ok');
@@ -169,5 +197,9 @@ describe.skipIf(!process.env.DATABASE_URL)('durable like store', () => {
   afterAll(async () => {
     await pool.end();
   });
-  storeContract('postgres', () => new PostgresMatchLikeStore(pool), `-${process.pid}-${Date.now()}`);
+  storeContract(
+    'postgres',
+    () => new PostgresMatchLikeStore(pool),
+    `-${process.pid}-${Date.now()}`,
+  );
 });

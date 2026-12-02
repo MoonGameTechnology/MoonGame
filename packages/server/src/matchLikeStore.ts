@@ -53,7 +53,9 @@ export class PostgresMatchLikeStore implements MatchLikeStore {
     try {
       await client.query('BEGIN');
       // One giver at a time: the limit and the cooldown are read and written together.
-      await client.query("SELECT pg_advisory_xact_lock(hashtext('match_likes:' || $1))", [like.from]);
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('match_likes:' || $1))", [
+        like.from,
+      ]);
       const { rows } = await client.query<{ to_id: string; at: string; match_id: string }>(
         'SELECT match_id, to_id, at FROM match_likes WHERE from_id = $1 AND (match_id = $2 OR (to_id = $3 AND at > $4))',
         [like.from, like.matchId, like.to, cooldownSince],

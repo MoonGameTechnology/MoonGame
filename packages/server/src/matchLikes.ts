@@ -66,7 +66,11 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
     return { ok: true, me, seats, until, open: now() <= until };
   };
 
-  const view = async (matchId: string, accountId: string, c: Extract<Context, { ok: true }>): Promise<MatchLikesView> => {
+  const view = async (
+    matchId: string,
+    accountId: string,
+    c: Extract<Context, { ok: true }>,
+  ): Promise<MatchLikesView> => {
     const [given, recent, received] = await Promise.all([
       deps.likes.given(matchId, accountId),
       deps.likes.recent(accountId, now() - MATCH_LIKES.pairCooldownMs),
@@ -75,10 +79,23 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
     const seatOf = (account: string) => [...c.seats].find(([, a]) => a === account)?.[0];
     const givenSeats = given.map(seatOf).filter((s): s is string => !!s);
     const remaining = Math.max(0, MATCH_LIKES.perMatch - given.length);
-    const targets = c.open && remaining > 0
-      ? [...c.seats].filter(([seat, account]) => seat !== c.me && account !== accountId && !recent.includes(account)).map(([seat]) => seat)
-      : [];
-    return { open: c.open && remaining > 0, until: c.until, remaining, given: givenSeats, targets, received };
+    const targets =
+      c.open && remaining > 0
+        ? [...c.seats]
+            .filter(
+              ([seat, account]) =>
+                seat !== c.me && account !== accountId && !recent.includes(account),
+            )
+            .map(([seat]) => seat)
+        : [];
+    return {
+      open: c.open && remaining > 0,
+      until: c.until,
+      remaining,
+      given: givenSeats,
+      targets,
+      received,
+    };
   };
 
   const authorized = async (
@@ -97,7 +114,13 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
     reply.header('cache-control', 'no-store');
     const c = await context(request.params.id, auth.who.accountId);
     if (!c.ok) {
-      const closed: MatchLikesView = { open: false, remaining: 0, given: [], targets: [], received: 0 };
+      const closed: MatchLikesView = {
+        open: false,
+        remaining: 0,
+        given: [],
+        targets: [],
+        received: 0,
+      };
       return c.code === 'E_NO_MATCH' ? reply.code(404).send({ error: c.code }) : closed;
     }
     return view(request.params.id, auth.who.accountId, c);
