@@ -67,7 +67,7 @@ export function diploRosterHtml(view: RosterView): string {
         nameHtml(row, badge.tag) +
         `<button type="button" class="dp-w" data-sort-worlds="${esc(row.id)}" title="${esc(worldsAction)}" aria-label="${esc(t('comms.provinces'))}: ${row.worlds}. ${esc(worldsAction)}"><span aria-hidden="true">${worldsActive ? (view.sort.direction === 'asc' ? '↑' : '↓') : '⬣'}</span> ${row.worlds}</button>` +
         stance +
-        (isMe
+        (isMe || row.kind === 'ai'
           ? ''
           : `<button class="dp-msg roster-mail" data-msgseat="${esc(row.id)}" aria-label="${esc(messageLabel.join(', '))}" title="${esc(messageLabel.join(', '))}">${holoIcon('envelope-simple')}${unread ? '<i class="dp-unread" aria-hidden="true"></i>' : ''}</button>`) +
         (!isMe && row.kind === 'ai' ? view.favour(row.id) : '') +

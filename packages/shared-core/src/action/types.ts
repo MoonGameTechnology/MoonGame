@@ -64,6 +64,8 @@ export interface MatchConfig {
    *  Zero runs at ×5 (docs/sector-zero-roadmap.md PVR-2.3), while an online match on the
    *  same `pve_waves` mode keeps ×1. Absent ⇒ ×1 — every match created before it. */
   travelSpeedFactor?: number;
+  /** Province-dependent fleet travel, enabled in new Galactic War rulesets. */
+  territoryMovementSpeed?: boolean;
   /** Whether surviving battles makes a force stronger in combat — more damage and a
    *  tougher hull (VET-6, `state/veterancy.ts`). Set by the host, never by a mode, for
    *  the same reason as `travelSpeedFactor`: the owner's resolution of 2026-09-24 gives

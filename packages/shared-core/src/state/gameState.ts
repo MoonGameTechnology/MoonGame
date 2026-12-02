@@ -607,6 +607,8 @@ export interface FleetMovement {
   /** Server-authoritative timestamps (ms). */
   departedAt: number;
   arrivesAt: number;
+  /** Time and road fraction at the border, when the two sides have different speeds. */
+  border?: { at: number; t: number };
   /** Remaining hops after `to`, in order, ending at `destination`. */
   path?: PlanetId[];
   /** Final destination of the whole journey. */

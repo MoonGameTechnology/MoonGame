@@ -1,4 +1,4 @@
-import { GALACTIC_LESSONS, PRACTICE_LESSONS } from '@void/protocol';
+import { ACADEMY_ACTS, GALACTIC_LESSONS, PRACTICE_LESSONS } from '@void/protocol';
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { settleMedalRewards, type MedalRewardDeps } from './medalRewards';
@@ -129,20 +129,21 @@ describe('medal rewards', () => {
       await Promise.all([claim('hold-yard'), claim('hold-yard')]);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(300);
       expect(await f.market.balance('pilot') - before).toBe(300);
-      expect(await f.commanders.xpOf('pilot')).toBe(100);
+      expect(await f.commanders.xpOf('pilot')).toBe(60);
       expect((await claim('air-operation')).statusCode).toBe(200);
       expect((await claim('air-operation')).statusCode).toBe(200);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(600);
       expect(await f.market.balance('pilot') - before).toBe(600);
-      expect(await f.commanders.xpOf('pilot')).toBe(200);
+      expect(await f.commanders.xpOf('pilot')).toBe(120);
       for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
       await claim('navigation');
       expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
-      // Five academy acts at 300 ◆, 300 ⌖ and 100 XP each (ONB-21 added «Бой в космосе»),
-      // plus the ten exercises sharing the tutorial medal's payment.
-      expect(await f.commanders.xpOf('pilot')).toBe(550);
-      expect((await f.economy.readModel('pilot')).sovereigns).toBe(1510);
-      expect(await f.market.balance('pilot') - before).toBe(1520);
+      // One payment of 300 ◆, 300 ⌖ and 60 XP per academy act (`ACADEMY_ACTS`), plus the
+      // ten exercises sharing the tutorial medal's payment (50 XP, 10 ◆, 20 ⌖).
+      const acts = ACADEMY_ACTS.length;
+      expect(await f.commanders.xpOf('pilot')).toBe(60 * acts + 50);
+      expect((await f.economy.readModel('pilot')).sovereigns).toBe(300 * acts + 10);
+      expect(await f.market.balance('pilot') - before).toBe(300 * acts + 20);
     } finally { await app.close(); }
   });
   it('a medal listed in medals.sovereignsOnly pays its Sovereigns only', () => {

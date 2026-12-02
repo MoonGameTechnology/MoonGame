@@ -1,5 +1,6 @@
 import { airGroups, airGroupId, raidWing } from '../../decisions/academyAviation';
 import {
+  FAVOUR_BASE,
   buildStateFromMap,
   parseMatchMap,
   type GameData,
@@ -13,6 +14,14 @@ import {
   LESSON_RELAY,
 } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
+import {
+  PIRATE_FLEET,
+  RIVAL,
+  RIVAL_FLEET,
+  THIRD_OWN,
+  THIRD_PIRATES,
+  THIRD_RIVAL,
+} from '../../decisions/academyThirdSide';
 import {
   SPACE_FLEET_SIZE,
   SPACE_GUARD,
@@ -29,6 +38,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   const air = act === 'air-operation';
   const hero = act === 'flagship-support';
   const space = act === 'space-battle';
+  const third = act === 'third-side';
   const map = parseMatchMap({
     id: 'training-' + act,
     seed: 'academy-' + act,
@@ -49,7 +59,10 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         resources: { credits: 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
       },
     },
-    players: { patrol: { name: 'Pirates', faction: 'pirates', npc: 'pirate' } },
+    players: {
+      patrol: { name: 'Pirates', faction: 'pirates', npc: 'pirate' },
+      ...(third ? { [RIVAL]: { name: 'Vega', faction: 'crimson' } } : {}),
+    },
     sectors: {
       ...(landing
         ? {
@@ -80,18 +93,39 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         planetType: 'terran',
         owner: hero ? 'pilot' : 'patrol',
         buildings: defense || air ? [{ type: 'spaceport' }] : [],
-        garrison: landing || air ? [{ unit: 'militia', count: 1 }] : [],
+        garrison: landing || air || third ? [{ unit: 'militia', count: 1 }] : [],
       },
       [LESSON_RELAY]: {
         position: air ? { x: 118, y: 116 } : { x: 34, y: 142 },
         buildings: air ? [{ type: 'radar' }] : [],
         kind: 'planet',
         planetType: 'terran',
-        owner: defense ? 'pilot' : 'patrol',
+        owner: defense ? 'pilot' : third ? RIVAL : 'patrol',
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
-    fleets: space
+    fleets: third
+      ? {
+          // ONB-22: the pirates hold the world, Vega sets out against them at once, and the
+          // player's landing fleet waits at home — at war with both until a peace is made.
+          [LESSON_FLEET]: {
+            owner: 'pilot',
+            location: LESSON_HOME,
+            units: [{ unit: 'frigate', count: THIRD_OWN, modules: ['cargo_bay'] }],
+            landing: [{ unit: 'militia', count: LANDING_TROOPS }],
+          },
+          [PIRATE_FLEET]: {
+            owner: 'patrol',
+            location: GUIDE_ASSAULT,
+            units: [{ unit: 'pirate_cruiser', count: THIRD_PIRATES }],
+          },
+          [RIVAL_FLEET]: {
+            owner: RIVAL,
+            location: LESSON_RELAY,
+            units: [{ unit: 'frigate', count: THIRD_RIVAL }],
+          },
+        }
+      : space
       ? {
           // ONB-21: one fleet over the limit of ten; the raid comes once it is split, the
           // guard waits at the pirate base for the counterattack.
@@ -162,6 +196,13 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
       { id: 'academy-raid', units: [{ unit: 'bomber', count: 1 }] },
       { id: 'academy-salvo', units: [{ unit: 'cruise_missile', count: 3 }] },
     ];
+  }
+  if (third) {
+    // Everyone is at war with everyone (the default pair stance); Vega, a bot, tracks
+    // its favour toward the player, so an offered peace is accepted on the spot.
+    (s as { approval?: Record<string, Record<string, number>> }).approval = {
+      [RIVAL]: { [seat.id]: FAVOUR_BASE, patrol: 0 },
+    };
   }
   if (hero) {
     const commander = Object.values(s.heroes!)[0]!;

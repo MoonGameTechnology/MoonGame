@@ -21,6 +21,7 @@ import { unitHasTrait } from '../data/traits';
 import { laneTrunks, T_EPS, type TrunkSpan } from '../state/roads';
 import { fortressSiteOf, refreshFortressBody } from '../state/fortress';
 import { divertFortressDamage } from './fortressDamage';
+import { legTimeAt } from '../state/fleetPosition';
 
 /**
  * Shared combat primitives — the damage model, combatant-side accessors,
@@ -707,6 +708,7 @@ export interface LaneOcc {
   t0: number;
   t1: number;
   moving: boolean;
+  border?: { at: number; t: number };
 }
 
 /** Where a fleet sits on a lane as a time-parametrized segment — or null if it is
@@ -728,6 +730,7 @@ export function laneOccupancy(fleet: Fleet): LaneOcc | null {
       t0: mv.departedAt,
       t1: mv.arrivesAt,
       moving: true,
+      ...(mv.border ? { border: { at: mv.border.at, t: reversed ? 1 - mv.border.t : mv.border.t } } : {}),
     };
   }
   const e = fleet.edge;
@@ -751,6 +754,12 @@ export function laneOccupancy(fleet: Fleet): LaneOcc | null {
 export function posAt(occ: LaneOcc, t: number): number {
   if (!occ.moving) {
     return occ.s0;
+  }
+  const { border } = occ;
+  if (border) {
+    return t < border.at
+      ? occ.s0 + ((border.t - occ.s0) * (t - occ.t0)) / (border.at - occ.t0)
+      : border.t + ((occ.s1 - border.t) * (t - border.at)) / (occ.t1 - border.at);
   }
   return occ.s0 + ((occ.s1 - occ.s0) * (t - occ.t0)) / (occ.t1 - occ.t0);
 }
@@ -785,8 +794,7 @@ export function trunkOccupancies(state: GameState, fleet: Fleet): TrunkOcc[] {
     const a = mv.startT ?? 0;
     const b = mv.endT ?? 1;
     if (!(b > a) || !(mv.arrivesAt >= mv.departedAt)) return out;
-    const timeAt = (f: number): number =>
-      mv.departedAt + ((f - a) / (b - a)) * (mv.arrivesAt - mv.departedAt);
+    const timeAt = (f: number): number => legTimeAt(mv, f);
     for (const span of laneTrunks(state, mv.from, mv.to)) {
       const lo = Math.max(a, span.t0);
       const hi = Math.min(b, span.t1);

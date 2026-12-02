@@ -75,6 +75,7 @@ export interface ConversationsHost {
   nameOf(id: string): string;
   /** Места, с которыми вообще возможна дипломатия/переписка. */
   seats(): string[];
+  canMessageSeat(id: string): boolean;
   /** Значок и тег места — словарь хоста, общий с ростером дипломатии. */
   seatBadge(id: string): { icon: string; tag: string };
   /** Отметка времени сообщения — форматтер хоста, общий с лентой дипломатии. */
@@ -98,7 +99,7 @@ export function initConversations(host: ConversationsHost): {
   messagesOf: (key: string) => SessionMsg[];
   lineHtml: (m: SessionMsg, stamp?: StampOpts) => string;
   coalition: () => string[];
-  open: (key: string) => void;
+  open: (key: string) => boolean;
   current: () => string;
 } {
   let convoOpen = COALITION; // открытая переписка (seat id или групповой канал)
@@ -153,7 +154,8 @@ export function initConversations(host: ConversationsHost): {
     return coalitionChatShown(coalitionMembers().length) || (!!coalitionOf(host.state(), host.me()) && convoMessages(COALITION).length > 0);
   }
   function settleOpen(): void {
-    if (convoOpen === COALITION && !coalitionShown()) convoOpen = CH_SESSION;
+    if ((convoOpen === COALITION && !coalitionShown()) ||
+        (!GROUP_CHANNELS.has(convoOpen) && !host.canMessageSeat(convoOpen))) convoOpen = CH_SESSION;
   }
   function convoLast(key: string): SessionMsg | undefined {
     const ms = convoMessages(key);
@@ -247,7 +249,7 @@ export function initConversations(host: ConversationsHost): {
     // COAL-1: личка — только с тем, с кем есть переписка или предложение.
     const pending = (id: string) => getOffer(host.state(), id, host.me()) !== null || treatyHistory(host.state(), host.me(), id).some(row => row.to === host.me() && row.status === 'pending');
     const dms = shownDms({
-      others: host.seats().filter((id) => id !== host.me()),
+      others: host.seats().filter(host.canMessageSeat),
       open: convoOpen,
       talked: (id) => convoMessages(id).length > 0,
       offered,
@@ -332,7 +334,9 @@ export function initConversations(host: ConversationsHost): {
     lineHtml: convoLineHtml,
     coalition: coalitionMembers,
     open: (key: string) => {
+      if (!GROUP_CHANNELS.has(key) && !host.canMessageSeat(key)) return false;
       convoOpen = key;
+      return true;
     },
     current: () => convoOpen,
   };

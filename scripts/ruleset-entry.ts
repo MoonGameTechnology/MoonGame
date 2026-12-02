@@ -15,7 +15,7 @@ export const kernel = captured.kernel;
 export const actions = captured.actions;
 export const view = { fortressDeployCost: FORTRESS_DEPLOY_COST };
 export function configFor(state: Pick<GameState, 'mapId' | 'modeId'>): MatchConfig {
-  const config: MatchConfig = { timeScale: 1, ...(state.modeId ? { modeId: state.modeId } : {}),
+  const config: MatchConfig = { timeScale: 1, territoryMovementSpeed: true, ...(state.modeId ? { modeId: state.modeId } : {}),
     victory: { ...(mapVictoryRules(state.mapId) ?? { scoreLimit: MAP_SCORE_LIMITS.nexus }),
       ...(state.modeId && data.modes[state.modeId]?.victory.capitalCapture ? { capitalCapture: true } : {}) } };
   const resolved = resolveMatchConfig(data, config);

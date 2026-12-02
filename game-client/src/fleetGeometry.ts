@@ -20,7 +20,7 @@ import {
   forkSiteId,
   isForkSite,
   laneRoad,
-  laneRoadLength,
+  fleetProvincePace, laneTravel,
   legT,
   pointAlong,
   snapToFork,
@@ -357,10 +357,10 @@ export function laneAim(
   const rules = ctx(s.time);
   const speed = fleetTravelSpeed(f, rules) || 1;
   // The lane's ROAD length (ROADS-2): `t` is a share of the road, so is the partial leg.
-  const len = laneRoadLength(s, lane.from, lane.to);
+  const pace = fleetProvincePace(s, f.owner, rules.config);
   const toNode = (to: string): number =>
     from === to ? 0 : (estimateTravelHours(s, rules, from, to, f) ?? Infinity);
-  const hFrom = toNode(lane.from) + (len * lane.t) / speed; // reach `from`, then advance t
-  const hTo = toNode(lane.to) + (len * (1 - lane.t)) / speed; // reach `to`, then back (1-t)
+  const hFrom = toNode(lane.from) + laneTravel(s, lane.from, lane.to, 0, lane.t, pace).length / speed; // reach `from`, then advance t
+  const hTo = toNode(lane.to) + laneTravel(s, lane.to, lane.from, 0, 1 - lane.t, pace).length / speed; // reach `to`, then back (1-t)
   return hFrom <= hTo ? { endId: lane.from, hrs: hFrom } : { endId: lane.to, hrs: hTo };
 }

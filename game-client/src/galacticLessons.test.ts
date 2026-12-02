@@ -17,6 +17,7 @@ import {
   spaceRaid,
   unitsAt,
 } from '../../decisions/academySpaceBattle';
+import { RIVAL, atPeace, piratesBeaten, rivalSortie } from '../../decisions/academyThirdSide';
 import { guideHero, guideHeroFleet } from '../../decisions/firstMatchGuide';
 import { data, newGame, order, advance } from './game';
 import { GUIDE_ASSAULT, GUIDE_TARGET } from '../../decisions/firstMatchGuide';
@@ -144,6 +145,19 @@ describe('Galactic War independent training maps', () => {
         act('fleet.merge', { from, into });
         expect(won(state())).toBe(false);
         act('fleet.move', { fleetId: into, to: GUIDE_ASSAULT });
+        break;
+      }
+      case 'third-side': {
+        // ONB-22: peace with Vega makes the pirates the only enemy; then land first.
+        const sortie = rivalSortie(state(), LESSON_RELAY)!;
+        act(sortie.type, sortie.payload, sortie.playerId);
+        act('diplomacy.declare', { target: RIVAL, stance: 'peace' });
+        expect(atPeace(state(), 'p1')).toBe(true);
+        move(GUIDE_ASSAULT);
+        until((s) => piratesBeaten(s), 48, 'pirates beaten');
+        until((s) => !s.fleets[fleet]?.battleId);
+        expect(won(state())).toBe(false);
+        act('fleet.assault', { fleetId: fleet });
         break;
       }
       case 'air-operation': {
