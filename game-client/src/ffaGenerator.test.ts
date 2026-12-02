@@ -11,7 +11,7 @@ import { mosaicBorderSegments, mosaicCells } from '../../packages/shared-core/sr
 import { data } from './gameData';
 import { mapNodesFromState, mapPreset } from './mapCatalog';
 import { networkSeatPlan, newGame } from './matchSetup';
-import { generateFfa } from './ffaGenerator';
+import { generateFfa, OPEN_SPREAD, PROVINCES } from './ffaGenerator';
 
 describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
   it('replays the layout seed independently of the battle seed and survives a save round-trip', () => {
@@ -40,7 +40,7 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
       const planets = Object.values(state.planets).filter(isProvinceSite);
       const sites = planets.map((p) => ({ id: p.id, ...p.position, size: p.size ?? 1 }));
       const cells = new Map(
-        Array.from(mosaicCells(sites, 'hull'), ({ index, poly }) => {
+        Array.from(mosaicCells(sites, state.mapEdge), ({ index, poly }) => {
           const area =
             Math.abs(
               poly.reduce((n, [x, y], i) => {
@@ -52,7 +52,7 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
         }),
       );
       const byProvince = new Map(planets.map((p) => [p.id, [] as string[]]));
-      for (const { a, b } of mosaicBorderSegments(sites, 'hull')) {
+      for (const { a, b } of mosaicBorderSegments(sites, state.mapEdge)) {
         byProvince.get(a)!.push(b);
         byProvince.get(b)!.push(a);
       }
@@ -76,6 +76,8 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
         .sort((a, b) => a - b);
       const median = passable[passable.length >> 1]!;
       expect(state.planets.core_hole!.position).toEqual({ x: 0, y: 0 });
+      // Provinces fill the whole frame (owner 2026-12-02), edged tight to the rim.
+      expect(state.mapEdge).toBe('frame');
       for (const p of planets.filter((p) => p.kind === 'star' || p.kind === 'black_hole')) {
         const ring = byProvince.get(p.id)!;
         expect(ring).toHaveLength(8);
@@ -90,8 +92,13 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
         expect(footprint).toBeLessThan(3.8);
       }
       const marks = forkMarks(state.planets);
-      const open = regions.find((r) => r.id === 'open')!.sectors;
-      expect(open).toHaveLength(5);
+      // Open space (owner 2026-12-02): a patch per seat, or per pair of neighbours on a
+      // big board, of 1–5 cells; every seat reaches its nearest patch on a comparable road.
+      const patches = regions.filter((r) => r.labelKey === 'data.open-space');
+      expect(patches).toHaveLength(id === 'ffa-4' ? 4 : 7);
+      for (const r of patches) expect(r.sectors.length).toBeGreaterThanOrEqual(1);
+      for (const r of patches) expect(r.sectors.length).toBeLessThanOrEqual(5);
+      const open = patches.flatMap((r) => r.sectors);
       for (const k of open) {
         const p = state.planets[k]!;
         expect(p.kind).toBe('empty');
@@ -120,6 +127,12 @@ describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
         ),
       );
       expect(Math.max(...rivals) / Math.min(...rivals)).toBeLessThanOrEqual(1.08);
+      const toOpen = seats.map((s) => Math.min(...patches.map((r) => distance(s.start, r.sectors[0]!))));
+      expect(Math.max(...toOpen) / Math.min(...toOpen)).toBeLessThanOrEqual(OPEN_SPREAD);
+      // Every seat has the same rear: a star behind each start.
+      expect(planets.filter((p) => p.kind === 'star')).toHaveLength(seats.length);
+      expect(planets.length).toBeGreaterThanOrEqual(PROVINCES[id][0]);
+      expect(planets.length).toBeLessThanOrEqual(PROVINCES[id][1]);
     },
   );
 });

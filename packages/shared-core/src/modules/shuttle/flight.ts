@@ -55,7 +55,7 @@ import { distance } from '../../state/route';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { isCapturable } from '../../state/sectorKind';
-import { isForkSite } from '../../state/forkSite';
+import { isProvinceSite } from '../../state/forkSite';
 import { isMineFleet } from '../../state/minefields';
 import { isMissileFleet } from '../../state/ordnance';
 import { requireOwnedUnengagedFleet } from '../../util/fleet';
@@ -200,7 +200,7 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   const own = beachheadOf(h.state, planet.id, owner);
   const others = (planet.beachheads ?? []).some((b) => b.owner !== owner);
 
-  if (cargo.length === 0 || isForkSite(planet)) {
+  if (cargo.length === 0 || !isProvinceSite(planet)) {
     // Площадка развилки десанта не принимает (приказ отбит ещё на вылете) — подстраховка.
     landed = [];
     mode = 'lost';

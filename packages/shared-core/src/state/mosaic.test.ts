@@ -8,9 +8,11 @@ import {
   clipHalfPlaneTagged,
   mosaicBorderSegments,
   mosaicBorders,
+  mosaicCells,
   mosaicClip,
   mosaicFrame,
   mosaicOutline,
+  OUTLINE_PAD_RATIO,
   sealPlan,
   type MosaicBorder,
   type MosaicSeed,
@@ -345,5 +347,36 @@ describe('край карты — прямоугольник или обод (`m
     for (const b of mosaicBorderSegments(seeds, 'hull')) {
       expect(inside(b.p[0], b.p[1]) && inside(b.q[0], b.q[1])).toBe(true);
     }
+  });
+
+  it('`frame`: прямоугольник вплотную к крайним центрам — поле до рамки без растянутых клеток', () => {
+    // Решётка 7×5 с шагом 200: провинции заполняют всё поле.
+    const grid: MosaicSeed[] = [];
+    for (let i = 0; i < 7; i++)
+      for (let j = 0; j < 5; j++) grid.push({ id: `g${i}_${j}`, x: i * 200, y: j * 200, size: 1 });
+    const pad = 200 * OUTLINE_PAD_RATIO;
+    expect(mosaicClip(grid, 'frame')).toEqual([
+      [-pad, -pad],
+      [1200 + pad, -pad],
+      [1200 + pad, 800 + pad],
+      [-pad, 800 + pad],
+    ]);
+    // Угловая клетка не больше внутренней в полтора раза.
+    const area = (edge?: 'frame') => {
+      const out = new Map<string, number>();
+      for (const { index, poly } of mosaicCells(grid, edge)) {
+        let twice = 0;
+        for (let k = 0; k < poly.length; k++) {
+          const [x0, y0] = poly[k]!;
+          const [x1, y1] = poly[(k + 1) % poly.length]!;
+          twice += x0 * y1 - x1 * y0;
+        }
+        out.set(grid[index]!.id, Math.abs(twice) / 2);
+      }
+      return out;
+    };
+    const tight = area('frame');
+    expect(tight.get('g0_0')! / tight.get('g3_2')!).toBeLessThan(1.5);
+    expect(mosaicClip([], 'frame')).toEqual([]);
   });
 });
