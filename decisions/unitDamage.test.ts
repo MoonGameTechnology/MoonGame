@@ -28,6 +28,10 @@ describe('урон юнита по целям', () => {
     });
   });
 
+  it.each(['scout', 'scout_drone'])('%s сражается с кораблями, но не обстреливает планету', (unit) => {
+    expect(profile(unit)).toMatchObject({ ships: data.units[unit]!.stats.attack, buildings: 0, vehicles: 0, infantry: 0 });
+  });
+
   it('корабль сильнее по пехоте, шаттл — по технике (ROS-1.6b)', () => {
     expect(profile('cruiser').infantry).toBe(2 * profile('cruiser').vehicles!);
     expect(profile('bomber').vehicles).toBe(2 * profile('bomber').infantry!);

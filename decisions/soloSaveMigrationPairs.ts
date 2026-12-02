@@ -636,6 +636,11 @@ export const COMBINED_FLEET_RULES_MIGRATION = after(FLEET_ORDERS_SOLO_MIGRATION,
   toRules: '02d7cbcca598cd',
 });
 
+/** Local skirmishes keep their fleets and queues. The next step disarms scout-only shelling orders. */
+export const SCOUT_BOMBARDMENT_SOLO_MIGRATION = after(COMBINED_FLEET_RULES_MIGRATION, {
+  toData: '0.1.106', toDataHash: '1bdb3c9761c623', toRules: '1fbd36a71d326e',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -715,4 +720,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SCOUT_PASSAGE_SOLO_MIGRATION,
   FLEET_ORDERS_SOLO_MIGRATION,
   COMBINED_FLEET_RULES_MIGRATION,
+  SCOUT_BOMBARDMENT_SOLO_MIGRATION,
 ];

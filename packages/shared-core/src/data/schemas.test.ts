@@ -62,7 +62,10 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.105');
+    expect(data.version).toBe('0.1.106');
+    for (const [id, hull] of Object.entries(data.units)) {
+      if (hull.traits.includes('recon')) expect(hull.orbitalBombardment, id).toBe(false);
+    }
     expect(data.units.cruise_missile!.warhead!.damage).toBe(30);
     expect(data.market.minUnitPrices).toEqual({ metal: 5, food: 3, energy: 3, microelectronics: 5 });
     expect(data.resources).toContain('microelectronics');

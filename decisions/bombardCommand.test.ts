@@ -36,5 +36,12 @@ it('checking a command does not switch bombardment on or mutate a frozen view', 
   expect(bombardCommandAvailable(state, fleet, 'p1', fixtureData, false)).toBe(false);
   expect(bombardCommandAvailable(state, fleet, 'other', fixtureData, true)).toBe(false);
   expect(bombardCommandAvailable(state, fleet, 'other', fixtureData, false)).toBe(false);
+  const scout = { ...fixtureData.units.cruiser!, orbitalBombardment: false };
+  const rules = { ...fixtureData, units: { ...fixtureData.units, scout } };
+  const recon = { ...fleet, units: [{ unit: 'scout', count: 1 }] };
+  expect(bombardCommandAvailable(state, recon, 'p1', rules, true)).toBe(false);
+  expect(bombardCommandAvailable(state, { ...recon, units: [...recon.units, ...fleet.units] }, 'p1', rules, true)).toBe(true);
+  const oldRules = { ...fixtureData, units: { ...fixtureData.units, scout: fixtureData.units.cruiser! } };
+  expect(bombardCommandAvailable(state, recon, 'p1', oldRules, true)).toBe(true);
   expect(JSON.stringify(state)).toBe(before);
 });
