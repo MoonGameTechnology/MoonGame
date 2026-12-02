@@ -1,6 +1,7 @@
 import { airGroups, airObjective } from './academyAviation';
 import { yardDefended, squadronSupported } from './academyOperations';
 import { spaceWon } from './academySpaceBattle';
+import { thirdWon } from './academyThirdSide';
 import {
   ACADEMY_ACTS,
   GALACTIC_LESSONS,
@@ -59,6 +60,8 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
       );
     case 'space-battle':
       return spaceWon(s, me);
+    case 'third-side':
+      return thirdWon(s, me);
     case 'hold-yard':
       return yardDefended(s, data);
     case 'flagship-support':

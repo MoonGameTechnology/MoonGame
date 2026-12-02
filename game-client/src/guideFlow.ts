@@ -64,10 +64,17 @@ import {
   type OnboardState,
   parseOnboardState,
 } from './onboarding';
-import { LESSON_HOME, lessonWon, nextAct, type GalacticLesson } from '../../decisions/galacticLessons';
+import {
+  LESSON_HOME,
+  LESSON_RELAY,
+  lessonWon,
+  nextAct,
+  type GalacticLesson,
+} from '../../decisions/galacticLessons';
 import { airRaid } from '../../decisions/academyAviation';
 import { academyThreat } from '../../decisions/academyOperations';
 import { SPACE_MAP, spaceRaid } from '../../decisions/academySpaceBattle';
+import { THIRD_MAP, rivalSortie } from '../../decisions/academyThirdSide';
 import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
 import { playerOrder } from './orderPipeline';
 import { chooseLesson, lessonSteps } from './galacticLessons';
@@ -164,16 +171,24 @@ export function launchTour(
     },
     {
       academy: isAcademyAct(act),
-      ...(act === 'air-operation' ? {
-        accepted: (type: string) => {
-          if (type !== 'shuttle.patrol' || activeTour?.stepId !== 'air-operation.interceptor') return;
-          const raid = airRaid(live(), me());
-          if (raid) playerOrder(raid);
-        },
-      } : {}),
+      ...(act === 'air-operation'
+        ? {
+            accepted: (type: string) => {
+              if (type !== 'shuttle.patrol' || activeTour?.stepId !== 'air-operation.interceptor')
+                return;
+              const raid = airRaid(live(), me());
+              if (raid) playerOrder(raid);
+            },
+          }
+        : {}),
       keepClear: keepMarkClear,
       // Урок первого матча ждёт таймеры на ×3600, а не на ×300 (`decisions/lessonPace.ts`).
-      ...(guide === 'main' ? { pace: (step: SpotlightStep | null, fastForward = false) => paceLessonWait(fastForward || lessonWaits(step)) } : {}),
+      ...(guide === 'main'
+        ? {
+            pace: (step: SpotlightStep | null, fastForward = false) =>
+              paceLessonWait(fastForward || lessonWaits(step)),
+          }
+        : {}),
     },
     from,
     guide,
@@ -272,9 +287,10 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   prepareGuidedSetup(); // a bot-free solo sandbox on a deterministic homeworld
   pendingGuide = () => {
     const trainingHome = lesson && live().planets[LESSON_HOME];
-    const home = trainingHome && trainingHome.owner === me()
-      ? trainingHome.id
-      : Object.values(live().planets).find((p) => p.owner === me() && p.kind === 'planet')!.id;
+    const home =
+      trainingHome && trainingHome.owner === me()
+        ? trainingHome.id
+        : Object.values(live().planets).find((p) => p.owner === me() && p.kind === 'planet')!.id;
     const mineLevel = guideMineLevel(live(), home);
     const ships = guideShipCount(live(), me());
     const mineImproved = () => guideMineLevel(live(), home) > mineLevel;
@@ -299,119 +315,131 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
       renderPanel();
       if (game.mobile()) game.refreshSheet();
       if (game.mobile() && !game.sheetExpanded('planet:' + location))
-        document
-          .querySelector<HTMLButtonElement>('#mobile-sheet [data-mobile="details"]')
-          ?.click();
+        document.querySelector<HTMLButtonElement>('#mobile-sheet [data-mobile="details"]')?.click();
     };
     const steps = buildFirstMatchTour({
-        mouse: pcUi,
-        homeOpened: () => selPlanet === home,
-        cardLayout: () => game.mobile(),
-        panelOpen: () => game.panelExpanded(),
-        foldOpen: (key) => isDossierOpen(key) && selPlanet === home,
-        mineCardOpen: () => dossier('[data-cx-upg="mine"]'),
-        mineOrdered: () =>
-          mineImproved() ||
-          activeConstruction(home, 'buildings')?.payload.building === 'mine' ||
-          coreQueue(home, 'buildings').some((q) => q.building === 'mine'),
-        mineImproved,
-        dossierClosed: () => !document.getElementById('codex')?.classList.contains('show'),
-        techOpen: () => windowEl('tech').classList.contains('show'),
-        techAccessible: () =>
-          Array.from(
-            document.querySelectorAll('[data-phone-tab="science"], [data-phone-more="science"]'),
-          ).some((el) => el.getBoundingClientRect().width > 0),
-        spaceTabOpen: () => !!windowEl('tech').querySelector('[data-ttab="space"].on'),
-        techNodeOpen: () => !!windowEl('tech').querySelector(`.tt-modal[data-tech-modal="${GUIDE_TECH}"]`),
-        researchStarted: () =>
-          researchDone() ||
-          live().players[me()]?.technologies?.active?.some((r) => r.technology === GUIDE_TECH) ===
-            true,
-        queueNodeOpen: () =>
-          !!windowEl('tech').querySelector(`.tt-modal[data-tech-modal="${GUIDE_QUEUE_TECH}"]`),
-        queueSelector: () =>
-          document.querySelector(queueLink) ? queueLink : `#tech [data-tech="${GUIDE_QUEUE_TECH}"]`,
-        queued: () => guideQueued(live(), me()),
-        researchDone,
-        catalogOpen: () => windowEl('constructor').classList.contains('show'),
-        shipListOpen: () =>
-          windowEl('constructor').classList.contains('show') &&
-          !!windowEl('constructor').querySelector('[data-pw-info="unit:frigate"]'),
-        shipCardOpen: () => dossier('[data-build="unit:frigate"]'),
-        shipOrdered: () =>
-          hasShip() ||
-          activeConstruction(home, 'ships')?.payload.unit === GUIDE_HULL ||
-          coreQueue(home, 'ships').some((q) => q.unit === GUIDE_HULL),
-        hasShip,
-        fleetSelected: () => selFleet !== null && selFleet === guideFleet(live(), me())?.id,
-        moveArmed: () => aiming,
-        courseSet: () => guideCourseSet(live(), me()),
-        coursePicked: () =>
-          mobileDraft?.order === 'move' &&
-          mobileDraft.target.kind === 'planet' &&
-          mobileDraft.target.id === GUIDE_TARGET &&
-          mobileDraft.fleetIds.includes(guideFleet(live(), me())?.id ?? ''),
-        capturedWorld: () => live().planets[GUIDE_TARGET]?.owner === me(),
-        homeAnchor: () => planetBox(home),
-        starAnchor: () => (star ? planetBox(star) : null),
-        showStar: () => {
-          if (star) focusWorld(star);
-        },
-        fleetSelector: () => {
-          const f = guideFleet(live(), me());
-          return f ? `[data-act="selfleet"][data-arg="${CSS.escape(f.id)}"]` : null;
-        },
-        targetAnchor: () => planetBox(GUIDE_TARGET),
-        showHome: () => focusWorld(home),
-        showFleet: () => showFleet(home),
-        showTarget: () => focusWorld(GUIDE_TARGET),
-        operation: {
+      mouse: pcUi,
+      homeOpened: () => selPlanet === home,
+      cardLayout: () => game.mobile(),
+      panelOpen: () => game.panelExpanded(),
+      foldOpen: (key) => isDossierOpen(key) && selPlanet === home,
+      mineCardOpen: () => dossier('[data-cx-upg="mine"]'),
+      mineOrdered: () =>
+        mineImproved() ||
+        activeConstruction(home, 'buildings')?.payload.building === 'mine' ||
+        coreQueue(home, 'buildings').some((q) => q.building === 'mine'),
+      mineImproved,
+      dossierClosed: () => !document.getElementById('codex')?.classList.contains('show'),
+      techOpen: () => windowEl('tech').classList.contains('show'),
+      techAccessible: () =>
+        Array.from(
+          document.querySelectorAll('[data-phone-tab="science"], [data-phone-more="science"]'),
+        ).some((el) => el.getBoundingClientRect().width > 0),
+      spaceTabOpen: () => !!windowEl('tech').querySelector('[data-ttab="space"].on'),
+      techNodeOpen: () =>
+        !!windowEl('tech').querySelector(`.tt-modal[data-tech-modal="${GUIDE_TECH}"]`),
+      researchStarted: () =>
+        researchDone() ||
+        live().players[me()]?.technologies?.active?.some((r) => r.technology === GUIDE_TECH) ===
+          true,
+      queueNodeOpen: () =>
+        !!windowEl('tech').querySelector(`.tt-modal[data-tech-modal="${GUIDE_QUEUE_TECH}"]`),
+      queueSelector: () =>
+        document.querySelector(queueLink) ? queueLink : `#tech [data-tech="${GUIDE_QUEUE_TECH}"]`,
+      queued: () => guideQueued(live(), me()),
+      researchDone,
+      catalogOpen: () => windowEl('constructor').classList.contains('show'),
+      shipListOpen: () =>
+        windowEl('constructor').classList.contains('show') &&
+        !!windowEl('constructor').querySelector('[data-pw-info="unit:frigate"]'),
+      shipCardOpen: () => dossier('[data-build="unit:frigate"]'),
+      shipOrdered: () =>
+        hasShip() ||
+        activeConstruction(home, 'ships')?.payload.unit === GUIDE_HULL ||
+        coreQueue(home, 'ships').some((q) => q.unit === GUIDE_HULL),
+      hasShip,
+      fleetSelected: () => selFleet !== null && selFleet === guideFleet(live(), me())?.id,
+      moveArmed: () => aiming,
+      courseSet: () => guideCourseSet(live(), me()),
+      coursePicked: () =>
+        mobileDraft?.order === 'move' &&
+        mobileDraft.target.kind === 'planet' &&
+        mobileDraft.target.id === GUIDE_TARGET &&
+        mobileDraft.fleetIds.includes(guideFleet(live(), me())?.id ?? ''),
+      capturedWorld: () => live().planets[GUIDE_TARGET]?.owner === me(),
+      homeAnchor: () => planetBox(home),
+      starAnchor: () => (star ? planetBox(star) : null),
+      showStar: () => {
+        if (star) focusWorld(star);
+      },
+      fleetSelector: () => {
+        const f = guideFleet(live(), me());
+        return f ? `[data-act="selfleet"][data-arg="${CSS.escape(f.id)}"]` : null;
+      },
+      targetAnchor: () => planetBox(GUIDE_TARGET),
+      showHome: () => focusWorld(home),
+      showFleet: () => showFleet(home),
+      showTarget: () => focusWorld(GUIDE_TARGET),
+      operation: {
+        world: live,
+        me: me(),
+        home,
+        data,
+        ui: operationUi({
           world: live,
-          me: me(),
-          home,
-          data,
-          ui: operationUi({
-            world: live,
-            me,
-            mobile: game.mobile(),
-            expanded: () =>
-              // Ключ листа — тот же, что ставит `updateMobileHud` в `main.ts`.
-              game.sheetExpanded(
-                selSquadron
-                  ? `sq:${selSquadron}`
-                  : selPlanet
-                    ? `planet:${selPlanet}`
-                    : `fleet:${selFleet}`,
-              ),
-            collapse: () => game.collapseSheet(),
-            market: (good) => game.openMarket(good),
-            // Synchronize the phone selection before Show expands its sheet.
-            render: () => {
-              invalidatePanel();
-              renderPanel();
-              game.refreshSheet();
-            },
-          }),
-        },
-      });
+          me,
+          mobile: game.mobile(),
+          expanded: () =>
+            // Ключ листа — тот же, что ставит `updateMobileHud` в `main.ts`.
+            game.sheetExpanded(
+              selSquadron
+                ? `sq:${selSquadron}`
+                : selPlanet
+                  ? `planet:${selPlanet}`
+                  : `fleet:${selFleet}`,
+            ),
+          collapse: () => game.collapseSheet(),
+          market: (good) => game.openMarket(good),
+          // Synchronize the phone selection before Show expands its sheet.
+          render: () => {
+            invalidatePanel();
+            renderPanel();
+            game.refreshSheet();
+          },
+        }),
+      },
+    });
     launchTour(
-      lesson ? lessonSteps(lesson, steps, { world: live, me: me(), home, data, selected: () => selPlanet, show: focusWorld, showFleet, anchor: planetBox }) : steps,
-      lesson ? result => {
-        game.lessonAmbience?.(false);
-        if (!result.completed) return;
-        if (!lessonWon(lesson, live(), me(), data)) {
-          chooseLesson(game.callsign(), startGuidedMatch);
-          return;
-        }
-        const first = !qualifications(game.callsign()).includes(lesson);
-        const complete = recordLesson(game.callsign(), lesson);
-        game.syncLessonProgress?.();
-        chooseLesson(game.callsign(), startGuidedMatch, lesson, first);
-        if (complete && !isAcademyAct(lesson)) {
-          saveOnboard({ ...loadOnboard(), completed: true });
-          game.tutorialEnded({ completed: true, assaultWon: true });
-        }
-      } : onGuidedTourEnded,
+      lesson
+        ? lessonSteps(lesson, steps, {
+            world: live,
+            me: me(),
+            home,
+            data,
+            selected: () => selPlanet,
+            show: focusWorld,
+            showFleet,
+            anchor: planetBox,
+          })
+        : steps,
+      lesson
+        ? (result) => {
+            game.lessonAmbience?.(false);
+            if (!result.completed) return;
+            if (!lessonWon(lesson, live(), me(), data)) {
+              chooseLesson(game.callsign(), startGuidedMatch);
+              return;
+            }
+            const first = !qualifications(game.callsign()).includes(lesson);
+            const complete = recordLesson(game.callsign(), lesson);
+            game.syncLessonProgress?.();
+            chooseLesson(game.callsign(), startGuidedMatch, lesson, first);
+            if (complete && !isAcademyAct(lesson)) {
+              saveOnboard({ ...loadOnboard(), completed: true });
+              game.tutorialEnded({ completed: true, assaultWon: true });
+            }
+          }
+        : onGuidedTourEnded,
       0,
       'main',
     );
@@ -503,9 +531,16 @@ export function stopFirstGoals(): void {
 // Called each frame while active: tick newly-met goals; all-done → praise + XP once.
 export function updateGoals(): void {
   if (guidedLesson && !NET && activeTour?.active) {
-    if (activeTour.stepId === 'air-operation.interceptor' && live().mapId === 'training-air-operation') {
+    if (
+      activeTour.stepId === 'air-operation.interceptor' &&
+      live().mapId === 'training-air-operation'
+    ) {
       const raid = airRaid(live(), me());
       if (raid) playerOrder(raid);
+    } else if (live().mapId === THIRD_MAP) {
+      // ONB-22: Vega sets out against the pirates as the act begins.
+      const sortie = rivalSortie(live(), LESSON_RELAY);
+      if (sortie) playerOrder(sortie);
     } else if (live().mapId === SPACE_MAP) {
       // ONB-21: the raid sets out once the player has split the fleet at home.
       const raid = spaceRaid(live(), me(), LESSON_HOME);
@@ -515,7 +550,8 @@ export function updateGoals(): void {
       if (
         (wave?.type === 'shuttle.strike' && activeTour.stepId === 'hold-yard.acquire') ||
         (wave?.type === 'missile.launch' && activeTour.stepId === 'hold-yard.salvo')
-      ) playerOrder(wave);
+      )
+        playerOrder(wave);
     }
   }
   if (!goalsActive) return;
