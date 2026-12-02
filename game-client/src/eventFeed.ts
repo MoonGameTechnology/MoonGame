@@ -60,6 +60,7 @@ import {
   isAiSeat,
   pushSpyLog,
   refreshThreadDiplo,
+  refreshOpenPlayerCard,
   showWithdrawnOffer,
   renderDiplo,
   stanceRu,
@@ -1243,17 +1244,16 @@ export function handleEvents(events: DomainEvent[]) {
       note(t('log.battle.reward', { at: game.placeName(r.loc), what: partsText(parts, ', ') }), r.loc);
   });
   flushStrayLosses(nowMs);
-  // COAL-1: предложения в открытой личке и окно коалиций читают состояние — раз на пакет.
-  if (events.some((e) => e.type.startsWith('diplomacy.') || e.type.startsWith('coalition.'))) {
-    if (events.some(e => (e.type === 'diplomacy.treaty.changed' || e.type === 'diplomacy.embargo.changed') && (e.payload as { to?: string }).to === ME)) markUnread();
-    refreshThreadDiplo();
-    syncCoalitions();
-  }
+  refreshDiplomacyAfterEvents(events, ME);
 }
 
-// Walk-in capture (undefended, uncontested, capturable sector) is now a kernel
-// rule — `captureOnArrivalModule` — so it applies on the authoritative server and
-// in single-player alike; the resulting `planet.captured` event is noted above.
+function refreshDiplomacyAfterEvents(events: DomainEvent[], me: string): void {
+  if (!events.some(e => e.type.startsWith('diplomacy.') || e.type.startsWith('coalition.'))) return;
+  if (events.some(e => (e.type === 'diplomacy.treaty.changed' || e.type === 'diplomacy.embargo.changed') && (e.payload as { to?: string }).to === me)) markUnread();
+  refreshThreadDiplo();
+  refreshOpenPlayerCard();
+  syncCoalitions();
+}
 
 /** Смена матча начинает новый журнал, сводку и учёт боёв. */
 export function resetEventFeed(): void {

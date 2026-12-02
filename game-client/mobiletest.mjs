@@ -296,7 +296,13 @@ try {
   await p.touchscreen.tap(unknown.p.x, unknown.p.y);
   await pause();
   assert.equal((await ui()).planet, unknown.id);
-  await sheet.locator('[data-mobile="ping"]').tap();
+  const ping = sheet.locator('.mobile-sheet-head [data-mobile="ping"]');
+  await sheet.locator('.mobile-info').tap();
+  await pause();
+  const bounds = await sheet.boundingBox();
+  assert(bounds && bounds.height < 500, 'sparse world details fit the content');
+  assert(await ping.isVisible(), 'pin stays in the header when expanded');
+  await ping.tap();
   assert(await p.locator('#pingmenu.show').isVisible());
   // Метку ставят на мир по имени, а не по коду узла (UIX-5.2).
   const menuText = await p.locator('#pingmenu').textContent();

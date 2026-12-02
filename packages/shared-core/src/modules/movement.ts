@@ -15,6 +15,8 @@ import { fleetProvincePace, laneTravel, routeTravelLength, type ProvincePace } f
 import { forkAt, forkTAtStart, laneRoadLength, legEndT, snapToFork } from '../state/roads';
 import { corridorVeto, isCorridorEdge } from '../state/corridor';
 import { knownOwner } from '../state/knownOwner';
+import type { GameData } from '../data/schemas';
+import { isReconFleet } from '../state/recon';
 import { knownClosed } from '../state/rightOfWay';
 
 /**
@@ -43,6 +45,16 @@ interface MovePayload {
   /** Destination point ON a lane (continuous position) — the army stops partway
    *  down the road, Bytro-style, instead of at a node. */
   toEdge?: { from: string; to: string; t: number };
+}
+
+/** Freeze a moving fleet at its current position before stopping or changing course. */
+function parkOnLeg(fleet: Fleet, mv: NonNullable<Fleet['movement']>, now: number): FleetEdge {
+  const t = Math.min(1 - EPS, Math.max(EPS, legT(mv, now)));
+  const edge = { from: mv.from, to: mv.to, t };
+  fleet.movement = null;
+  fleet.location = null;
+  fleet.edge = edge;
+  return edge;
 }
 
 /** A planned journey, ready for `beginLeg`: the first leg runs `fromId`→`hops[0]`
@@ -86,10 +98,22 @@ class RouteCache {
   }
 }
 
-/** True when any hop enters a border closed to its mover that the mover can see
- *  (D2 gate predicate, `knownClosed`). */
-function crossesPeace(state: GameState, playerId: PlayerId, hops: readonly PlanetId[]): boolean {
-  return hops.some((hop) => knownClosed(state, playerId, hop));
+/** Scouts need passage only where the actual flight touches a planet's orbit. */
+function closedHop(state: GameState, owner: PlayerId, id: PlanetId, recon: boolean, endT = 1): boolean {
+  return knownClosed(state, owner, id) && (!recon || (endT >= 1 && (state.planets[id]?.kind ?? 'planet') === 'planet'));
+}
+
+function blockedHops(state: GameState, owner: PlayerId, plan: Journey, recon = false): PlanetId[] {
+  let from = plan.fromId;
+  let startT = plan.startT;
+  return plan.hops.filter((to, i) => {
+    const after = plan.hops[i + 1];
+    const endT = recon ? legEndT(state, from, to, after, startT, plan.parkT) : 1;
+    const closed = closedHop(state, owner, to, recon, endT);
+    startT = endT < 1 && after ? forkTAtStart(state, to, after) : 0;
+    from = to;
+    return closed;
+  });
 }
 
 /** Stop only at a discovered closed border. Unseen ownership cannot cancel a course;
@@ -99,8 +123,9 @@ function haltAtBorder(
   fleet: Fleet,
   at: PlanetId | null,
   next: PlanetId,
+  endT: number,
 ): boolean {
-  if (!knownClosed(h.state, fleet.owner, next)) return false;
+  if (!closedHop(h.state, fleet.owner, next, isReconFleet(fleet, h.ctx.data), endT)) return false;
   h.emit('fleet.halted', {
     fleetId: fleet.id,
     owner: fleet.owner,
@@ -343,16 +368,18 @@ function rightOfWayPlan(
   plan: Journey,
   stopAtBorder: boolean,
   pace?: ProvincePace,
+  recon = false,
 ): { plan: Journey; shortOf: boolean } | 'E_NO_RIGHT_OF_WAY' {
-  if (!crossesPeace(state, playerId, plan.hops)) return { plan, shortOf: false };
-  const detour = planJourney(state, routes, fleet, payload, (id) => knownClosed(state, playerId, id), pace);
+  const blocked = blockedHops(state, playerId, plan, recon);
+  if (!blocked.length) return { plan, shortOf: false };
+  const detour = planJourney(state, routes, fleet, payload, (id) => closedHop(state, playerId, id, recon), pace);
   // Re-check the detour: the veto exempts the DESTINATION node on purpose
   // (landing on a peace-locked world must reject as right-of-way, so the
   // client can offer the war declaration — not as a bogus «no route»).
-  if (detour !== null && !('error' in detour) && !crossesPeace(state, playerId, detour.hops)) {
+  if (detour !== null && !('error' in detour) && !blockedHops(state, playerId, detour, recon).length) {
     return { plan: detour, shortOf: false };
   }
-  const open = plan.hops.findIndex((hop) => knownClosed(state, playerId, hop));
+  const open = plan.hops.indexOf(blocked[0]!);
   if (!stopAtBorder || open <= 0) return 'E_NO_RIGHT_OF_WAY';
   return { plan: { ...plan, hops: plan.hops.slice(0, open), parkT: 1 }, shortOf: true };
 }
@@ -453,10 +480,10 @@ function planJourney(
 
 /** Name the visible border owners only when the same course has no legal detour. */
 export function courseBlockers(
-  state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>, config?: Context['config'],
+  state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>, config?: Context['config'], data?: GameData,
 ): string[] {
   let fleet = state.fleets[fleetId];
-  if (!fleet || fleet.battleId || (target.to !== undefined && fleet.location === target.to)) return [];
+  if (!fleet || (target.to !== undefined && fleet.location === target.to)) return [];
   const mv = fleet.movement;
   if (mv) {
     if (isCorridorEdge(state, mv.from, mv.to)) return [];
@@ -468,10 +495,11 @@ export function courseBlockers(
   const payload = { fleetId, ...target };
   const pace = fleetProvincePace(state, fleet.owner, config);
   const plan = planJourney(state, routes, fleet, payload, undefined, pace);
-  if (!plan || 'error' in plan || rightOfWayPlan(state, routes, fleet, payload, fleet.owner, plan, false, pace) !== 'E_NO_RIGHT_OF_WAY') return [];
+  const recon = !!data && isReconFleet(fleet, data);
+  if (!plan || 'error' in plan || rightOfWayPlan(state, routes, fleet, payload, fleet.owner, plan, false, pace, recon) !== 'E_NO_RIGHT_OF_WAY') return [];
   const owners = new Set<string>();
-  for (const id of plan.hops) {
-    if (knownClosed(state, fleet.owner, id)) owners.add(knownOwner(state, fleet.owner, id)!);
+  for (const id of blockedHops(state, fleet.owner, plan, recon)) {
+    owners.add(knownOwner(state, fleet.owner, id)!);
   }
   return [...owners];
 }
@@ -494,7 +522,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.11.0',
+  version: '1.14.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -519,13 +547,12 @@ export const movementModule: GameModule = {
       payload: MovePayload,
       playerId: PlayerId,
       stopAtBorder = false,
+      allowAfterBattle = false,
     ): string | null => {
-      // In battle → not free to re-task. A landing does NOT hold the fleet any more (owner,
+      // A player can queue a course while pinned in battle. A landing does not hold the fleet (owner,
       // 2026-11-01: «отмена высадки — так же, как с погрузкой»): departure is the cancel
       // button, and `combat` drops the landing on `fleet.departed`, troops still aboard.
-      if (fleet.battleId) {
-        return 'E_FLEET_BUSY';
-      }
+      if (fleet.battleId && (!allowAfterBattle || fleet.movement || !h.state.battles[fleet.battleId])) return 'E_FLEET_BUSY';
       if (fleet.movement) {
         // RETASK: a NEW course to a fleet already under way is legal — halt it at its
         // current continuous position (the exact `fleet.stop` parking) and replan from
@@ -550,11 +577,7 @@ export const movementModule: GameModule = {
         if (isCorridorEdge(h.state, fleet.movement.from, fleet.movement.to)) {
           return 'E_NOT_A_LANE';
         }
-        const mv = fleet.movement;
-        const frac = Math.min(1 - EPS, Math.max(EPS, legT(mv, h.ctx.now)));
-        fleet.edge = { from: mv.from, to: mv.to, t: frac };
-        fleet.movement = null;
-        fleet.location = null;
+        parkOnLeg(fleet, fleet.movement, h.ctx.now);
       } else if (fleet.location === null && !fleet.edge) {
         return 'E_FLEET_BUSY'; // no anchor at all → nothing to route from
       }
@@ -580,14 +603,21 @@ export const movementModule: GameModule = {
       // path outright (the pre-fix behaviour) cut fleets off from the entire map as
       // soon as bots' walk-in captures peppered the lanes — one peace-owned node on
       // the unique shortest path read as «no route anywhere», even to own worlds.
-      const legal = rightOfWayPlan(h.state, routes, fleet, payload as MovePayload, playerId, plan, stopAtBorder, pace);
+      const legal = rightOfWayPlan(h.state, routes, fleet, payload as MovePayload, playerId, plan, stopAtBorder, pace, isReconFleet(fleet, h.ctx.data));
       if (typeof legal === 'string') return legal;
+      if (fleet.battleId) {
+        const edge = payload.toEdge;
+        fleet.resume = edge
+          ? { toEdge: { from: edge.from, to: edge.to, t: edge.t }, ordered: true }
+          : { to: payload.to!, ordered: true };
+        return null;
+      }
       plan = legal.plan;
       const shortOf = legal.shortOf; // RALLY-2: the course ends at the border, not at `payload.to`
       const origin = fleet.location ?? fleet.edge?.from ?? null;
       // A known border may have closed while a course was being retasked. Unknown
       // territory is explored in flight; visibility owns that discovery.
-      if (haltAtBorder(h, fleet, fleet.location, plan.hops[0]!)) {
+      if (haltAtBorder(h, fleet, fleet.location, plan.hops[0]!, legEndT(h.state, plan.fromId, plan.hops[0]!, plan.hops[1], plan.startT, plan.parkT))) {
         if (fleet.edge) h.emit('fleet.parked', { fleetId: fleet.id, edge: fleet.edge });
         return null;
       }
@@ -630,7 +660,7 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
-      const err = setCourse(h, fleet, payload as MovePayload, action.playerId);
+      const err = setCourse(h, fleet, payload as MovePayload, action.playerId, false, true);
       if (err !== null) return h.reject(err);
     });
 
@@ -646,6 +676,10 @@ export const movementModule: GameModule = {
         return h.reject('E_NO_FLEET');
       }
       const mv = fleet.movement;
+      if (fleet.battleId && fleet.resume?.ordered) {
+        delete fleet.resume;
+        return;
+      }
       if (!mv || fleet.battleId) {
         return h.reject('E_FLEET_BUSY'); // not under way (or in a battle) → nothing to halt
       }
@@ -659,11 +693,7 @@ export const movementModule: GameModule = {
       }
       // Park the fleet at its CURRENT continuous position on the lane — not at the
       // next node: the shared leg interpolation, clamped to the lane interior.
-      const frac = Math.min(1 - EPS, Math.max(EPS, legT(mv, h.ctx.now)));
-      const edge: FleetEdge = { from: mv.from, to: mv.to, t: frac };
-      fleet.movement = null;
-      fleet.location = null;
-      fleet.edge = edge;
+      const edge = parkOnLeg(fleet, mv, h.ctx.now);
       // The leg's scheduled arrival is now stale; the arrival handler ignores it
       // (its `departedAt` no longer matches this fleet's movement).
       h.emit('fleet.parked', { fleetId, edge });
@@ -691,14 +721,14 @@ export const movementModule: GameModule = {
           !mv ||
           fleet.battleId ||
           isCorridorEdge(h.state, mv.from, mv.to) ||
-          !knownClosed(h.state, fleet.owner, mv.to)
+          !closedHop(h.state, fleet.owner, mv.to, isReconFleet(fleet, h.ctx.data), mv.endT)
         )
           continue;
         const t = Math.min(1 - EPS, Math.max(EPS, legT(mv, h.ctx.now)));
         fleet.edge = { from: mv.from, to: mv.to, t };
         fleet.location = null;
         fleet.movement = null;
-        haltAtBorder(h, fleet, null, mv.to);
+        haltAtBorder(h, fleet, null, mv.to, mv.endT ?? 1);
         h.emit('fleet.parked', { fleetId: fleet.id, edge: fleet.edge });
       }
     };
@@ -758,7 +788,7 @@ export const movementModule: GameModule = {
         const startT = forkTAtStart(h.state, at, next);
         // A closed border ahead stops the fleet at the fork, as a stop ordered there would.
         if (
-          haltAtBorder(h, fleet, null, next) ||
+          haltAtBorder(h, fleet, null, next, legEndT(h.state, at, next, remaining[1], startT, parkT)) ||
           !beginLeg(h, fleet, at, remaining, startT, parkT)
         ) {
           // Nothing left to fly — the journey ends AT this fork (a stop ordered there,
@@ -776,7 +806,7 @@ export const movementModule: GameModule = {
 
       if (remaining.length === 0) {
         h.emit('fleet.arrived', { fleetId, at }); // final destination (a node)
-      } else if (haltAtBorder(h, fleet, at, remaining[0]!)) {
+      } else if (haltAtBorder(h, fleet, at, remaining[0]!, legEndT(h.state, at, remaining[0]!, remaining[1], 0, parkT))) {
         // FOG-LEAK: the road on crosses a closed border — the journey ends HERE, so this
         // world is an arrival (collisions, capture, merges), not a transit.
         h.emit('fleet.arrived', { fleetId, at });

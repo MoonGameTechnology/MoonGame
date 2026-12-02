@@ -357,6 +357,12 @@ export function unknownPlanetHtml(p: Planet): string {
   const ME = game.me();
   const NAME = game.names();
   const mem = memory.get(p.id);
+  // The border can identify its owner before the first full scan.
+  const owner = game.world().provinceOwners?.[ME]?.[p.id];
+  const lastOwner = owner === undefined ? mem?.owner : owner;
+  const ownerButton = lastOwner && lastOwner !== ME
+    ? btn('seat', lastOwner, t('side.world.owner', { name: seatNick(lastOwner) ?? NAME[lastOwner] ?? lastOwner }), true)
+    : '';
   if (mem) {
     // Мир в тумане показан последним снимком разведки (UIX-10.12) в том же порядке, что и
     // видимый: строка статуса (ник хозяина, возраст снимка, шпионаж), гарнизон, постройки.
@@ -364,20 +370,17 @@ export function unknownPlanetHtml(p: Planet): string {
     // owner — if the world changed hands, the kernel targets whoever holds it now.
     // В забеге Sector Zero шпионажа нет и здесь (`espionageShown`).
     const acts: string[] = [];
-    if (mem.owner && mem.owner !== ME) {
-      const name = seatNick(mem.owner) ?? NAME[mem.owner] ?? mem.owner;
-      acts.push(btn('seat', mem.owner, t('side.world.owner', { name }), true));
-    }
+    if (ownerButton) acts.push(ownerButton);
     if (toolShown('pings', sectorZeroToolsHidden()))
       acts.push(btn('ping', '', t('side.world.ping'), true));
     if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
     // Возраст снимка (правило 4 `decisions/planetDossier.ts`); снимок без времени — словами.
     const age = scanAgeHtml(mem.at, game.world().time);
-    const neutral = mem.owner ? '' : `<span class="pfact">${esc(t('side.neutral'))}</span>`;
+    const neutral = lastOwner ? '' : `<span class="pfact">${esc(t('side.neutral'))}</span>`;
     const stale = age ? '' : `<div class="row dim">${t('side.scan.stale')}</div>`;
     return (
-      cardHeader(ownerColor(mem.owner), placeName(p.id), t('side.scan.title')) +
-      `<div class="pfacts">${age}${neutral}${acts.length ? `<div class="pacts">${acts.join('')}</div>` : ''}</div>` +
+      cardHeader(ownerColor(lastOwner ?? null), placeName(p.id), t('side.scan.title')) +
+      `<div class="pfacts scan-memory">${age}${neutral}${acts.length ? `<div class="pacts">${acts.join('')}</div>` : ''}</div>` +
       stale +
       scanGarrisonHtml(mem.garrison) +
       buildingsFoldHtml(mem.buildings)
@@ -396,12 +399,12 @@ export function unknownPlanetHtml(p: Planet): string {
   // it is what finds out whose it is; the spy window greys the rest (`decisions/spyTasks.ts`).
   // Обе кнопки — одной строкой действий, как у разведанного мира (аудит ПК 2026-11-24:
   // здесь они стояли столбиком, там — в ряд).
-  const acts: string[] = [];
+  const acts: string[] = ownerButton ? [ownerButton] : [];
   if (toolShown('pings', sectorZeroToolsHidden())) acts.push(btn('ping', '', t('side.world.ping'), true));
   if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
   const actsRow = acts.length ? `<div class="pfacts"><div class="pacts">${acts.join('')}</div></div>` : '';
   return (
-    cardHeader('#5f8f8c', placeName(p.id), t('side.notelemetry.title')) +
+    cardHeader(ownerColor(lastOwner ?? null), placeName(p.id), lastOwner === null ? t('side.neutral') : lastOwner ? t('side.notelemetry.title') : t('side.owner.unknown')) +
     `<div class="pscan">` +
     `<div class="row dim">${t('side.notelemetry.sub')}</div>` +
     typeRow +

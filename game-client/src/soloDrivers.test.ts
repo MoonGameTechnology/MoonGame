@@ -356,11 +356,12 @@ describe('соло-драйверы — столкновения флотов', 
     expect(h.others.map((a) => a.type)).toContain('fleet.engage');
   });
 
-  it('бой начинается со стороны игрока', () => {
+  it('стоящий флот игрока оказывается в обороне', () => {
     const h = harness({}, twoIdleEnemies());
     h.api.checkFleetClashes();
     const engage = h.others.find((a) => a.type === 'fleet.engage');
-    expect(engage?.playerId).toBe('p1');
+    expect(engage).toBeDefined();
+    expect(engage?.playerId).not.toBe('p1');
   });
 
   it('одна пара — один приказ, а не два (по разу с каждой стороны)', () => {

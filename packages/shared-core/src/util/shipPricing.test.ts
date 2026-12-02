@@ -23,6 +23,7 @@ const data = parseGameData({
     troop: {
       faction: 'x',
       domain: 'ground',
+      buildTimeHours: 2,
       stats: { hp: 10, attack: 1, defense: 1, speed: 1 },
       cost: { metal: 25 },
     },
@@ -57,6 +58,7 @@ const data = parseGameData({
     yard: {
       name: 'Yard',
       enablesShipConstruction: true,
+      enablesInfantryConstruction: true,
       upgrades: [{ enablesShipConstruction: true }],
     },
   },
@@ -155,9 +157,23 @@ describe('ship hull prices', () => {
 describe('ship price payment and recovery', () => {
   const kernel = createKernel([constructionModule]);
 
-  it('charges each hull and its modules separately, then multiplies by quantity', () => {
+  it('charges the tenfold rounded troop price for each ground unit in the order', () => {
+    const s = state({ ...PRICING, groundUnitCost: 10 });
+    const order = action('unit.build', { planetId: 'A', unit: 'troop', count: 2 });
+    expect(matchUnitCost(s, data.units.troop!)).toEqual({ metal: 380 });
+    const first = ok(kernel.applyAction(s, order, ctx())).state;
+    expect(first.players.p1!.resources.metal).toBe(620);
+    expect(ok(kernel.advanceTo(first, ctx(4 * HOUR))).state.players.p1!.resources.metal).toBe(240);
+    s.players.p1!.resources.metal = 379;
+    const rejected = kernel.applyAction(s, order, ctx());
+    expect(rejected.ok ? 'ok' : rejected.code).toBe('E_INSUFFICIENT');
+  });
+
+  it('charges the hull and its modules when each unit starts', () => {
     const built = ok(kernel.applyAction(state(), build(2, ['gun']), ctx()));
-    expect(built.state.players.p1!.resources).toEqual({
+    expect(built.state.players.p1!.resources).toEqual({ metal: 785, credits: 901, microelectronics: 994 });
+    const second = ok(kernel.advanceTo(built.state, ctx(8 * HOUR))).state;
+    expect(second.players.p1!.resources).toEqual({
       metal: 570,
       credits: 802,
       microelectronics: 988,
@@ -177,7 +193,7 @@ describe('ship price payment and recovery', () => {
   });
 
   it('cancel and resume return and charge only the unbuilt share of the paid price', () => {
-    const ordered = ok(kernel.applyAction(state(), build(2, ['gun']), ctx())).state;
+    const ordered = ok(kernel.applyAction(state(), build(1, ['gun']), ctx())).state;
     const seq = ordered.scheduled.find((e) => e.type === 'construction.complete')!.seq;
     const cancelled = ok(
       kernel.applyAction(
@@ -187,12 +203,12 @@ describe('ship price payment and recovery', () => {
       ),
     ).state;
     expect(cancelled.players.p1!.resources).toEqual({
-      metal: 785,
-      credits: 901,
-      microelectronics: 994,
+      metal: 892.5,
+      credits: 950.5,
+      microelectronics: 997,
     });
     const site = cancelled.planets.A!.pausedConstruction![0]!;
-    expect(site.remainingCost).toEqual({ metal: 215, credits: 99, microelectronics: 6 });
+    expect(site.remainingCost).toEqual({ metal: 107.5, credits: 49.5, microelectronics: 3 });
     const resumed = ok(
       kernel.applyAction(
         cancelled,
@@ -201,9 +217,9 @@ describe('ship price payment and recovery', () => {
       ),
     ).state;
     expect(resumed.players.p1!.resources).toEqual({
-      metal: 570,
-      credits: 802,
-      microelectronics: 988,
+      metal: 785,
+      credits: 901,
+      microelectronics: 994,
     });
     expect(resumed.scheduled.find((e) => e.type === 'construction.complete')?.at).toBe(8 * HOUR);
   });

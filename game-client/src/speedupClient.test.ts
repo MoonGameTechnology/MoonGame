@@ -7,7 +7,7 @@ const walletChanged = vi.fn();
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('./toastStack', () => ({ queueNotice: (msg: string) => toasts.push(msg) }));
 
-import { cardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
+import { cardStock, refreshCardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
 
 type Reply = { status: number; body: Record<string, unknown> } | 'network';
 let replies: Reply[] = [];
@@ -148,6 +148,31 @@ describe('speedup client (TEC-3.2)', () => {
     requestSpeedup({ kind: 'construction', seq: 9 }, 1);
     await settle();
     expect(sent[1]).toMatchObject({ requestId: sent[0]!.requestId, seq: 4 });
+  });
+
+  it('shares an inventory read, retries on reopen and redeems the selected card for food', async () => {
+    net.match = 'resource-card-test';
+    let inventoryReads = 0;
+    vi.stubGlobal('fetch', async (url: string, init: { body?: string }) => {
+      if (url.endsWith('/meta-economy/me')) {
+        inventoryReads++;
+        return { ok: inventoryReads > 1, json: async () => ({ materials: [
+          { id: 'card_resources_1h', tradable: 0, soulbound: 2, card: { kind: 'resources', hours: 1 } },
+        ] }) };
+      }
+      sent.push({ path: url, ...JSON.parse(init.body!) });
+      return { status: 200, json: async () => ({ ok: true, card: 'card_resources_1h' }) };
+    });
+    speedupPaid();
+    expect(await refreshCardStock()).toBe(false);
+    expect(inventoryReads).toBe(1);
+    expect(await refreshCardStock()).toBe(true);
+    expect(cardStock()[0]?.count).toBe(2);
+    requestCard('card_resources_1h', { resource: 'food' }, 1);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ path: 'https://host/matches/resource-card-test/card', cardId: 'card_resources_1h', resource: 'food' });
+    expect(inventoryReads).toBe(3);
   });
 
   it('cards: read on entering the match, a card request names the card and the queue (TEC-6)', async () => {

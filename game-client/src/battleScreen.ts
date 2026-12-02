@@ -281,7 +281,7 @@ function windowForecast(m: BattleModel, view: BattleView, options: BattleWindowO
         mine: s.mine,
         ...(s.relation === 'ally' ? { ally: true } : {}),
         role: s.role,
-        ...(s.attackOrdered ? { attackOrdered: true } : {}),
+        ...(s.attackOrdered !== undefined ? { attackOrdered: s.attackOrdered } : {}),
         ...(s.nextAttackAt !== undefined ? { nextAttackAt: s.nextAttackAt } : {}),
         units: s.stacks ?? s.units,
         owner: s.owner,

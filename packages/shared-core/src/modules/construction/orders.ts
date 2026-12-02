@@ -39,6 +39,7 @@ import { buildingMaxLevel } from '../../data/schemas';
 import { canAfford, payCost } from '../../util/treasury';
 import { hoursToMs } from '../../action/types';
 import { matchBuildingHours, matchCost } from '../../util/pricing';
+import { unitOrderRoom, MAX_WAITING_ORDERS } from '../../state/construction';
 import { mobilizationHead } from '../../state/mobilization';
 import { orderLane } from '../../state/buildLane';
 import { scheduleCompletion } from './schedule';
@@ -337,49 +338,29 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       const valid = validateLoadout(payload.unit, hull, modules, h.ctx.data);
       if (!valid.ok) return h.reject(valid.code);
     }
-    if (laneBusy(h, planet.id, orderLane(h.ctx.data, { kind: 'unit', unit: payload.unit })) || (orderLane(h.ctx.data, { kind: 'unit', unit: payload.unit }) === 'mobilization' && mobilizationHead(h.state, planet.id, h.ctx.data))) {
-      const code = enqueueOrder(h, planet, {
-        kind: 'unit',
-        playerId: action.playerId,
-        unit: payload.unit,
-        count,
-        ...(modules && modules.length > 0 ? { modules } : {}),
-        ...(troopId !== undefined ? { troop: troopId } : {}),
+    const room = unitOrderRoom(h.state, planet.id, payload.unit, h.ctx.data);
+    if (count > room) return h.reject('E_QUEUE_FULL');
+    const order = {
+      kind: 'unit' as const, playerId: action.playerId, unit: payload.unit, count: 1,
+      ...(modules?.length ? { modules } : {}),
+      ...(troopId !== undefined ? { troop: troopId } : {}),
+    };
+    const startNow = room > MAX_WAITING_ORDERS;
+    if (startNow) {
+      const spec = orderSpec(h.state, h.ctx.data, order);
+      if (!spec) return h.reject('E_UNKNOWN_UNIT');
+      if (!canAfford(player.resources, spec.cost)) return h.reject('E_INSUFFICIENT');
+      payCost(player.resources, spec.cost);
+      scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id });
+      h.emit('construction.started', {
+        kind: 'unit', planetId: planet.id, unit: payload.unit, count: 1, playerId: action.playerId,
       });
-      return code ? h.reject(code) : undefined;
     }
-    // The loadout is paid up-front with the hull and locked onto the built stack.
-    // Десантный челнок — вместе со своим бойцом (SHU-5.2); цена и срок — `orderSpec`,
-    // та же функция, что считает возврат при отмене.
-    const spec = orderSpec(h.state, h.ctx.data, {
-      kind: 'unit',
-      unit: payload.unit,
-      count,
-      ...(modules && modules.length > 0 ? { modules } : {}),
-      ...(troopId !== undefined ? { troop: troopId } : {}),
-    });
-    if (!spec) return h.reject('E_UNKNOWN_UNIT');
-    const cost = spec.cost;
-    if (!canAfford(player.resources, cost)) {
-      return h.reject('E_INSUFFICIENT');
+    for (let i = startNow ? 1 : 0; i < count; i++) {
+      const code = enqueueOrder(h, planet, { ...order });
+      if (code) return h.reject(code);
     }
-    payCost(player.resources, cost);
-    scheduleCompletion(h, spec.hours, {
-      kind: 'unit',
-      planetId: planet.id,
-      playerId: action.playerId,
-      unit: payload.unit,
-      count,
-      ...(modules && modules.length > 0 ? { modules } : {}),
-      ...(troopId !== undefined ? { troop: troopId } : {}),
-    });
-    h.emit('construction.started', {
-      kind: 'unit',
-      planetId: planet.id,
-      unit: payload.unit,
-      count,
-      playerId: action.playerId,
-    });
+
   });
 
   // Cancel an ACTIVE (already paid, already ticking) build/upgrade/unit order:

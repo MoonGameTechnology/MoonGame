@@ -210,6 +210,7 @@
   "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] } },
   "likes": { "giverSovereigns": 50 },
   "medals": {
+    "contributionIII": { "sovereigns": 5000, "warrants": 20, "xp": 200 },
     "academyAct": { "sovereigns": 300, "warrants": 300, "xp": 60 },
     "grades": {
       "3": { "sovereigns": 10, "warrants": 20, "xp": 50 },

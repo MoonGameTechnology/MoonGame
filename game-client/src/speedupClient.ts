@@ -86,19 +86,34 @@ export function cardStock(): readonly CardStock[] {
   return cards;
 }
 
-async function loadCards(): Promise<void> {
-  const auth = await authorized?.();
-  if (!auth) return;
-  try {
-    const res = await fetch(`${auth.base}/meta-economy/me`, { headers: { authorization: `Bearer ${auth.token}` } });
-    if (!res.ok) return;
-    const view = (await res.json()) as { materials?: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number } }> };
-    cards = (view.materials ?? [])
-      .filter((m) => m.card)
-      .map((m) => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, count: m.tradable + m.soulbound }));
-  } catch {
-    /* the cards stay as they were; the next answer reads them again */
+let inventoryRead: { match: string; result: Promise<boolean> } | undefined;
+
+/** Share the inventory read on entry and when a resource popup opens. A redemption
+ * starts a fresh read so an older response cannot restore the spent card. */
+export function refreshCardStock(afterSpend = false): Promise<boolean> {
+  const match = serverMatchId();
+  if (!match) return Promise.resolve(false);
+  if (!afterSpend && inventoryRead?.match === match) return inventoryRead.result;
+  const result = load();
+  inventoryRead = { match, result };
+  async function load(): Promise<boolean> {
+    try {
+      const auth = await authorized?.();
+      if (!auth) return false;
+      const res = await fetch(`${auth.base}/meta-economy/me`, { headers: { authorization: `Bearer ${auth.token}` } });
+      if (!res.ok) return false;
+      const view = (await res.json()) as { materials: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number } }> };
+      if (serverMatchId() !== match) return false;
+      if (inventoryRead?.result !== result) return inventoryRead?.result ?? false;
+      cards = view.materials.filter(m => m.card)
+        .map(m => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, count: m.tradable + m.soulbound }));
+      return true;
+    } catch {
+      return false;
+    }
   }
+  detach('card inventory', result.then(() => { if (inventoryRead?.result === result) inventoryRead = undefined; }));
+  return result;
 }
 
 /** Платная кнопка есть только в сетевой партии; вход в партию заодно дошлёт зависший запрос
@@ -108,7 +123,7 @@ export function speedupPaid(): boolean {
   if (!matchId) return false;
   if (!resumed.has(matchId)) {
     resumed.add(matchId);
-    detach('cards', loadCards());
+    detach('cards', refreshCardStock());
     if (readPending(matchId)) setTimeout(() => detach('speedup resume', send(matchId)), 0);
   }
   return true;
@@ -160,7 +175,7 @@ async function send(matchId: string): Promise<void> {
       if (speedupAnswerFinal(answer.status)) {
         writePending(matchId, null);
         report(p, answer);
-        if (p.path === 'card') detach('cards', loadCards());
+        if (p.path === 'card') detach('cards', refreshCardStock(true));
         else if (answer.auth && (
           typeof answer.body.balance === 'number' ||
           (answer.status === 200 && Number(answer.body.sovereigns) > 0) ||

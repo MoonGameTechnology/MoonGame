@@ -132,7 +132,7 @@
 .cw-mems{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:5px;}
 .cw-mem{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:var(--fs-body);color:var(--ink);}
 .cw-member-name{min-width:0;overflow-wrap:anywhere;flex:1;}
-.cw-timer{display:block;color:var(--amber);font-size:var(--fs-caption);}
+.cw-departure{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;border-inline-start:2px solid var(--amber);padding:4px 8px;color:var(--amber);background:rgba(255,190,77,.06);font-size:var(--fs-caption);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .cw-invites{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;flex-shrink:0;}
 .cw-invite-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .cw-invite-row span{overflow-wrap:anywhere;min-width:0;}

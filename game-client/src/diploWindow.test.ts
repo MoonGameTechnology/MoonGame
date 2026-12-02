@@ -635,10 +635,12 @@ describe('coalition treaty and invitation controls', () => {
   it.each(['war', 'peace', 'pact'] as const)('allows a human alliance proposal from %s', async (stance) => {
     const { win, env } = await boot();
     env.s = withStance(env.s, 'p1|p3', stance);
+    env.s.coalitions = { c1: { id: 'c1', founder: 'p1', members: ['p1'], emblem: 'star', description: '' } };
     win.openSeatCard('p3');
     const button = el('playercard').innerHTML.match(/<button[^>]*data-stance="alliance"[^>]*>/)?.[0];
     expect(button).toBeDefined();
     expect(button).not.toContain('disabled');
+    expect(el('playercard').innerHTML).toContain(t('coal.invite'));
     tap('playercard', { '.dp-act': { seat: 'p3', stance: 'alliance' } });
     expect(env.orders.map(intent)).toEqual([intent(declareWar('p1', 'p3', 'alliance'))]);
   });

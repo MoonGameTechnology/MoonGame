@@ -95,6 +95,7 @@ body.mobile-ui #mobile-sheet {
 }
 /* «Сведения» значком «i» рядом с ✕ (UIX-10.5). Вид — классом .btn-second, раскрытый лист —
    его же состоянием .on; здесь только размер и рисунок. */
+.mobile-ping,
 .mobile-info {
   flex: none;
   display: inline-flex;

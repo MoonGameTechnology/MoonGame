@@ -1221,6 +1221,7 @@
       "microelectronics": 2,
       "credits": 2
     },
+    "groundUnitCost": 10,
     "shipCost": {
       "metal": 2.5,
       "credits": 2,

@@ -86,8 +86,8 @@ export function restoreBattleClocks(h: HandlerContext, previous: Battle): void {
       const old = prior.get(clockKey(side));
       if (!old) continue;
       restored = true;
-      // Explicit attack overrides outlive the link's default roles.
-      if (old.stance === 'attack') side.stance = 'attack';
+      // Explicit fire orders outlive the link's default roles.
+      if (old.stance) side.stance = old.stance;
       else delete side.stance;
       if (attacks(side)) {
         side.nextAttackAt = attacks(old) ? old.nextAttackAt ?? previous.nextRoundAt ?? h.ctx.now : h.ctx.now;

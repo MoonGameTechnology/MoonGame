@@ -1383,6 +1383,7 @@ function projectPlanets(
     // paused site; the rest stays cut.
     const queueSpied = depth.queues.has(planet.id);
     if (planet.owner !== viewerId) {
+      delete planet.groundRally;
       if (!queueSpied) delete planet.buildQueue;
       // SHU-6.6. «Держать патруль» — постоянный приказ эскадры, то же намерение, что
       // цепочки и авто-штурм: точка, где хозяин снова встанет кругом, — разведка планов.
