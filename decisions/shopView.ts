@@ -20,7 +20,7 @@
 import type { CommerceOffer } from '../packages/protocol/src/commerce';
 import type { MetaRecipeView, MetaStoreOfferView } from '../packages/protocol/src/metaEconomyView';
 
-export const SHOP_TABS = ['sovereigns', 'premium', 'modules', 'materials', 'styles'] as const;
+export const SHOP_TABS = ['sovereigns', 'premium', 'modules', 'materials', 'wheel', 'styles'] as const;
 export type ShopTab = (typeof SHOP_TABS)[number];
 
 const DAY = 86_400_000;

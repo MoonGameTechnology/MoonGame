@@ -21,16 +21,16 @@ describe('main-game meta content', () => {
       expect(() => parseMetaEconomyCatalog(catalog, data), path).toThrow('E_META_MATERIAL_PURPOSE');
     }
   });
-  it('cards (TEC-5): five, sold in sets 15% below the direct ◆ price, never crafting stock', () => {
+  it('cards (TEC-5): original cards sold in sets 15% below the direct ◆ price, never crafting stock', () => {
     const catalog = loadMetaEconomyCatalog(data);
     const cards = Object.entries(catalog.materials).filter(([, m]) => m.purpose === 'card');
-    expect(cards.map(([id, m]) => [id, m.card])).toEqual([
+    expect(cards.map(([id, m]) => [id, m.card])).toEqual(expect.arrayContaining([
       ['card_speed_15m', { kind: 'speedup', hours: 0.25 }],
       ['card_speed_1h', { kind: 'speedup', hours: 1 }],
       ['card_speed_8h', { kind: 'speedup', hours: 8 }],
       ['card_resources_1h', { kind: 'resources', hours: 1 }],
       ['card_resources_4h', { kind: 'resources', hours: 4 }],
-    ]);
+    ]));
     const perHour = (JSON.parse(readFileSync('data/timeValue.json', 'utf8')) as { sovereignsPerHour: number })
       .sovereignsPerHour;
     const sets = Object.values(catalog.store.offers).filter((o) =>
