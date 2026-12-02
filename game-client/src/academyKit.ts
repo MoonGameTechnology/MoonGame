@@ -37,7 +37,8 @@ export interface LessonKit {
     show?: () => void,
   ): SpotlightStep;
   flyTo(name: string, destination: string, enRoute?: SpotlightStep[]): SpotlightStep[];
-  transfer(load: boolean, copy?: string): SpotlightStep;
+  /** Погрузка или высадка; `enough` — когда погрузки хватит (по умолчанию — десант акта I). */
+  transfer(load: boolean, copy?: string, enough?: () => boolean): SpotlightStep;
   pickPlanet(copy: string, at: string): SpotlightStep;
   briefing: SpotlightStep;
   survey: SpotlightStep;

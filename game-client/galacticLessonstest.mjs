@@ -135,6 +135,9 @@ async function playAct(page, id, replay = false) {
       previous = step;
       lastProgress = Date.now();
       if (process.argv.includes('--trace')) console.log(id, step);
+      // `--shots`: a picture of every new step, to review the hints by eye (phone first).
+      if (process.argv.includes('--shots') && process.env.SHOT_DIR)
+        await page.screenshot({ path: `${process.env.SHOT_DIR}/${page.viewportSize().width}-${step}.png` });
     }
     if (Date.now() - lastProgress > 150000) {
       console.error(await page.locator('#mobile-sheet').innerText());
@@ -271,7 +274,7 @@ async function playAct(page, id, replay = false) {
   );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   // ONB-19: the main button leads on to the next act of the course; the acts come second.
-  const order = ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side'];
+  const order = ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side', 'spies'];
   // `nextAct`: the first act of the course not yet passed, whichever was just played.
   passed.add(id);
   const next = order.find((act) => !passed.has(act));
@@ -308,18 +311,18 @@ try {
     await page.evaluate(() => document.getElementById('tomenu').click());
     await page.locator('[data-hub="more"]').click();
     await page.locator('#hub-tutorial').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 17);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 18);
     assert.match(await page.locator('[data-lesson="first-landing"]').innerText(), /Следующий/);
-    assert.equal(await page.locator('.gw-acts button:visible').count(), 6);
+    assert.equal(await page.locator('.gw-acts button:visible').count(), 7);
     assert.match(
       await page.locator('.gw-progress').innerText(),
-      /300 суверенов, 300 варрантов и 100 опыта/,
+      /300 суверенов, 300 варрантов и 60 опыта/,
     );
     if (operations) {
       const selectedAct = process.argv.find((arg) => arg.startsWith('--act='))?.slice(6);
       for (const id of selectedAct
         ? [selectedAct]
-        : ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side'])
+        : ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side', 'spies'])
         await playAct(page, id);
       if (!selectedAct) await playAct(page, 'hold-yard', true);
       assert.deepEqual(errors, []);
