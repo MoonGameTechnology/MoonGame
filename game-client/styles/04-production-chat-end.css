@@ -486,6 +486,7 @@
 .es-likes-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:var(--fs-caption);color:var(--sf-dim);}
 .es-likes-head b{font-size:var(--fs-body);color:var(--sf-hi);}
 .es-likes-got{margin-left:auto;color:var(--up);font-weight:600;}
+.es-likes-pay{color:var(--cur-sovereigns);font-weight:600;}
 .es-likes-list{display:flex;flex-wrap:wrap;gap:6px;}
 .es-like{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--line-hi);border-radius:999px;background:var(--glass);color:var(--sf-text);font:inherit;cursor:pointer;}
 .es-like small{color:var(--up);}

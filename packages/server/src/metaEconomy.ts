@@ -601,6 +601,14 @@ export class MetaEconomy {
     );
   }
 
+  /** Sovereigns to the giver of an accepted like (owner 2026-12-02), once per like key. */
+  claimLikeReward(accountId: string, like: string): Promise<MetaCommandResult> {
+    return this.command(accountId, like, 'like-reward', { like }, async (_tx, account, receipt) => {
+      const amount = this.deps.catalog.likes?.giverSovereigns ?? 0;
+      account.sovereigns = safeAdd(account.sovereigns ?? 0, amount);
+      receipt.sovereignsGranted = amount;
+    });
+  }
   /** An installment and the final medal share one locked wallet and one total budget. */
   claimTrainingLesson(accountId: string, lesson: GalacticLesson): Promise<MetaCommandResult> {
     return this.command(accountId, lesson, 'training-lesson', { lesson }, async (tx, account, receipt) => {

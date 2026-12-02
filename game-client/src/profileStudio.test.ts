@@ -129,7 +129,7 @@ describe('profile tabs, collection order and save bar (UIX-15.3)', () => {
       (m) => m[1],
     );
     expect(order[0]).toBe('service');
-    expect(order).toHaveLength(15); // «Уважение командоров» (likes) joined 2026-12-02
+    expect(order).toHaveLength(15); // «Слово чести» (likes) joined 2026-12-02
     const card = /<button data-medal="service"[^>]*>/.exec(profileStudioHtml(veteran, state))?.[0];
     expect(card).toContain('--p:25%'); // 25 of the 100 matches for grade II
     expect(card).not.toContain('locked');

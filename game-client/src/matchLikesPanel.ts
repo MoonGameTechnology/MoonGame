@@ -28,11 +28,16 @@ export function matchLikesHtml(
   const received = view.received
     ? `<span class="es-likes-got">${esc(t('end.likes.received', { n: view.received }))}</span>`
     : '';
+  // The giver's reward is the motivation to press (owner 2026-12-02): shown while likes are open.
+  const reward =
+    view.open && view.reward
+      ? `<span class="es-likes-pay">${esc(t('end.likes.reward', { n: view.reward }))}</span>`
+      : '';
   const head = `<div class="es-likes-head"><b>${esc(t('end.likes.title'))}</b><span>${esc(
     view.open
       ? t('end.likes.left', { n: view.remaining, m: MATCH_LIKES.perMatch })
       : t('end.likes.closed'),
-  )}</span>${received}</div>`;
+  )}</span>${reward}${received}</div>`;
   const seats = [...view.given, ...view.targets.filter((s) => !view.given.includes(s))];
   const rows = seats
     .map((seat) => {

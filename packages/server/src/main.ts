@@ -706,7 +706,7 @@ const server = createMultiplayerServer({
           // TEC-3.1: a queue speed-up paid in ◆ — debited under a receipt, refunded on refusal.
           registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
           registerCommerceOffersRoute(scope);
-          registerMatchLikesApi(scope, { likes: stores.likeStore, profiles: stores.profileStore, load: (id) => stores.store.load(id), identify });
+          registerMatchLikesApi(scope, { likes: stores.likeStore, profiles: stores.profileStore, load: (id) => stores.store.load(id), reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify });
             registerProfileApi(scope, {
               friends: stores.friendStore, bots: stores.botRoster,
               corporations: stores.corpStore,
