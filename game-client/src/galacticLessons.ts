@@ -12,6 +12,7 @@ import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
 import { landingSteps } from './academyLanding';
 import { spaceSteps } from './academySpace';
+import { thirdSteps } from './academyThird';
 import { mainFleet } from '../../decisions/academySpaceBattle';
 import { aviationSteps } from './academyAviation';
 import { buildCategory } from './buildScreen';
@@ -100,7 +101,7 @@ export function chooseLesson(
         <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
     pair.append(tile);
   };
-  const actArt = [landingArt, researchArt, repairArt, researchArt, flightArt];
+  const actArt = [landingArt, researchArt, repairArt, researchArt, flightArt, repairArt];
   ACADEMY_ACTS.forEach((id, i) => addTile(dialog.querySelector('.gw-acts')!, id, actArt[i]));
   const selectedBlock = TRAINING_BLOCKS.find((group) =>
     finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
@@ -372,44 +373,13 @@ export function lessonSteps(
     focus: () => h.show(target),
   };
   if (id === 'air-operation') return [briefing, ...aviationSteps(h)];
-  if (id === 'space-battle')
-    return spaceSteps({
-      id,
-      h,
-      step,
-      part,
-      ship,
-      selectFleet,
-      fleetStep,
-      flyTo,
-      transfer,
-      pickPlanet,
-      briefing,
-      survey,
-      won,
-      target,
-      command,
-      visibleSelector,
-    });
-  if (id === 'first-landing')
-    return landingSteps({
-      id,
-      h,
-      step,
-      part,
-      ship,
-      selectFleet,
-      fleetStep,
-      flyTo,
-      transfer,
-      pickPlanet,
-      briefing,
-      survey,
-      won,
-      target,
-      command,
-      visibleSelector,
-    });
+  const kit = {
+    ...{ id, h, step, part, ship, selectFleet, fleetStep, flyTo, transfer, pickPlanet },
+    ...{ briefing, survey, won, target, command, visibleSelector },
+  };
+  if (id === 'space-battle') return spaceSteps(kit);
+  if (id === 'third-side') return thirdSteps(kit);
+  if (id === 'first-landing') return landingSteps(kit);
   if (id === 'hold-yard')
     return [
       briefing,
