@@ -57,6 +57,7 @@ const data = parseGameData({
     yard: {
       name: 'Yard',
       enablesShipConstruction: true,
+      enablesInfantryConstruction: true,
       upgrades: [{ enablesShipConstruction: true }],
     },
   },
@@ -154,6 +155,16 @@ describe('ship hull prices', () => {
 
 describe('ship price payment and recovery', () => {
   const kernel = createKernel([constructionModule]);
+
+  it('charges the tenfold rounded troop price for each ground unit in the order', () => {
+    const s = state({ ...PRICING, groundUnitCost: 10 });
+    const order = action('unit.build', { planetId: 'A', unit: 'troop', count: 2 });
+    expect(matchUnitCost(s, data.units.troop!)).toEqual({ metal: 380 });
+    expect(ok(kernel.applyAction(s, order, ctx())).state.players.p1!.resources.metal).toBe(240);
+    s.players.p1!.resources.metal = 759;
+    const rejected = kernel.applyAction(s, order, ctx());
+    expect(rejected.ok ? 'ok' : rejected.code).toBe('E_INSUFFICIENT');
+  });
 
   it('charges each hull and its modules separately, then multiplies by quantity', () => {
     const built = ok(kernel.applyAction(state(), build(2, ['gun']), ctx()));

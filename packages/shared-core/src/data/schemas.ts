@@ -1523,7 +1523,7 @@ export const TechnologyRulesSchema = z
 export const MatchPricingSchema = z
   .object({
     cost: z.record(z.string(), z.number().positive()).optional(),
-    /** Additional resource multipliers for ship hulls; other orders retain `cost`. */
+    groundUnitCost: z.number().positive().optional(),
     shipCost: z.record(z.string(), z.number().positive()).optional(),
     hours: z.number().positive().optional(),
     buildingCost: z.number().positive().optional(),
