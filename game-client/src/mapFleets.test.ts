@@ -496,15 +496,45 @@ describe('REFM-235 — флоты на карте', () => {
     }
     // Стоит у мира и бомбит его — луч от флота к миру.
     frame.calls.length = 0;
-    patchFleet('p1-1', { location: next.id, movement: null, bombarding: true } as Partial<Fleet>);
+    env.world.planets[home.id] = { ...home, owner: null };
+    patchFleet('p1-1', { location: home.id, movement: null, orbit: 'near', bombarding: true, units: [{ unit: 'cruiser', count: 1 }] });
     fleets.drawFleets(700, LOD());
     const B = geo.fleetAnchor(fleet('p1-1'))!;
-    const pc = at(next.position);
+    const pc = at(home.position);
     const ray = frame.calls.findIndex((c) => c.name === 'moveTo' && near(c.args[0] as number, B.x) && near(c.args[1] as number, B.y));
     expect(call(frame.calls.slice(ray), 'lineTo', pc.x, pc.y)).toBeTruthy();
     const beam = frame.calls.slice(ray).find((c) => c.name === 'stroke')!;
     expect([beam.stroke, beam.width]).toEqual([rgba('#ffb15f', 0.32), 1]);
     expect(frame.named('arc').some((c) => near(c.args[3] as number, 0) && (c.args[2] as number) < 2.5)).toBe(false);
+  });
+
+  it('повторяет огонь до отмены приказа и учитывает состав флота, видимость и настройки движения', async () => {
+    const { env, home, far, frame, prefs, fleet, fleets, patchFleet } = await boot();
+    const id = 'p1-1';
+    env.world.planets[home.id] = { ...home, owner: null };
+    patchFleet(id, { location: home.id, orbit: 'near', bombarding: true, units: [{ unit: 'cruiser', count: 1 }] });
+    const trace = (elapsed: number) => {
+      env.clock = elapsed + 6000 - phaseOfId(id) * 1000;
+      frame.calls.length = 0;
+      fleets.drawFleets(env.clock, LOD());
+      return frame.calls.flatMap((c, i) => c.name === 'stroke' && c.stroke === '#fff3ce' ? [frame.calls[i - 1]!.args] : []);
+    };
+    prefs.setMotion(true);
+    const first = trace(150);
+    expect(first.length).toBeGreaterThan(0);
+    expect(trace(270)).not.toEqual(first);
+    expect(trace(1350)).toEqual(first);
+    prefs.setMotion(false);
+    expect(trace(150)).toEqual([]);
+    prefs.setMotion(true);
+    patchFleet(id, { bombarding: false });
+    expect(trace(150)).toEqual([]);
+    patchFleet(id, { bombarding: true, units: [{ unit: 'scout', count: 1 }] });
+    expect(trace(150)).toEqual([]);
+    patchFleet(id, { units: [...fleet(id).units, { unit: 'cruiser', count: 1 }] });
+    expect(trace(150)).toEqual(first);
+    patchFleet(id, { location: far.id });
+    expect(trace(150)).toEqual([]);
   });
 
   it('LOD: на схеме — контур того же корпуса и голый счёт, рамка выбора меньше; портрет только у выбранного', async () => {

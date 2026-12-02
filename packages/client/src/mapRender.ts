@@ -16,7 +16,7 @@ import { forkMarks, roadStrokes } from '../../../decisions/roadNetwork';
 import { buildTerrainEnvironment, type TerrainEnvironment } from '../../../decisions/terrainEnvironment';
 import { ambushOf } from '../../../decisions/forkAmbush';
 import { drawAmbushMark, drawForkMark } from './forkMark';
-import { effectiveStats, fleetPositionAt, isForkSite, isMineFleet, isMissileFleet, mosaicClip, type GameData, type GameState, type PlayerId } from '@void/shared-core';
+import { effectiveStats, fleetPositionAt, isProvinceSite, isMineFleet, isMissileFleet, mosaicClip, type GameData, type GameState, type PlayerId } from '@void/shared-core';
 import { worldToScreen, fitTransform, inView, projection, type Cam, type Viewport, type Bounds } from './camera';
 import { blitGlow, blitSphere, rgba } from './holoDraw';
 import { drawTerritory, type TerritorySeed } from './territory';
@@ -110,7 +110,7 @@ export function renderMap(
   // Площадка крепости на развилке (FORT-6.1) — не провинция: клетки мозаики и узла карты у
   // неё нет. Эта поверхность её пока не рисует вовсе (рисует прототип), но и провинцией в
   // точке развилки не покажет.
-  const planets = Object.values(state.planets).filter((p) => !isForkSite(p))
+  const planets = Object.values(state.planets).filter((p) => isProvinceSite(p))
     .sort((a, b) => a.id.localeCompare(b.id));
   const gap = mapSpacing(planets.map((p) => ({ id: p.id, ...p.position, links: p.links })));
   const lod = mapLod(gap * fitTransform(vp, bounds).scale * cam.scale, cam.scale);

@@ -56,20 +56,9 @@ export function paintMapOutcome(
   const dx = from.x - to.x,
     dy = from.y - to.y;
   if (fx.kind === 'bombard') {
-    g.strokeStyle = '#ffc685';
-    if (t < 0.44) {
-      const head = Math.max(0, 1 - t / 0.4),
-        tail = Math.min(1, head + 0.38);
-      g.lineWidth = 3;
-      line(g, dx * tail, dy * tail, dx * head, dy * head);
-    } else {
-      const p = (t - 0.44) / 0.56;
-      g.lineWidth = 2.4 - p;
-      arc(g, 0, 0, 3 + p * 15, -2.8, -0.25);
-      arc(g, 0, 0, 3 + p * 15, 0.35, 2.55);
-      g.fillStyle = '#ffe2a4';
-      if (fx.glyphs) caption(g, fx.glyphs, 0, -24);
-    }
+    // Continuous fire is drawn with the fleet. Only a confirmed hit marks a building.
+    g.fillStyle = '#ffe2a4';
+    if (fx.glyphs) caption(g, fx.glyphs, 0, -24);
   } else if (fx.kind === 'orbital') {
     if (fx.shield) {
       g.strokeStyle = '#8eedff';

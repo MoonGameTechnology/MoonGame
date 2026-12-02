@@ -96,7 +96,7 @@ function drawRegionLabels(lod: MapLod): void {
   const alpha = regionLabelAlpha(lod.provinceDetail);
   if (alpha <= 0) return;
   // Карты матча (2 на 2) несут области в своём пресете; полигон — в данных клиента.
-  const regions = isCurrentMap(s.mapId) ? (mapPreset(s.mapId).map?.regions ?? []) : mapRegions(s.mapId);
+  const regions = s.mapGeography?.regions ?? (isCurrentMap(s.mapId) ? (mapPreset(s.mapId).map?.regions ?? []) : mapRegions(s.mapId));
   const labels = regionLabels(s.mapId, regions, (id) => s.planets[id]?.position);
   if (labels.length === 0) return;
   cx.save();
