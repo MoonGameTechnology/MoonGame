@@ -208,7 +208,7 @@ export async function ensureSession(
   base: string,
   login: string,
   passwordArg?: string,
-  registration?: { terms: string; email?: string; portrait?: number },
+  registration?: { terms: string; email?: string; portrait?: number; vkTicket?: string },
   feedback?: SessionFeedback,
 ): Promise<string | null> {
   const reject = (reason: SessionFailure, key: string): void => {
@@ -258,11 +258,15 @@ export async function ensureSession(
   };
   try {
     const reply = registration
-      ? await call('/auth/register', { ...registerExtra(registration.email), acceptedTerms: registration.terms, ...(registration.portrait === undefined ? {} : { portrait: registration.portrait }) })
+      ? await call('/auth/register', { ...registerExtra(registration.email), ...(registration.vkTicket ? { vkTicket: registration.vkTicket } : {}), acceptedTerms: registration.terms, ...(registration.portrait === undefined ? {} : { portrait: registration.portrait }) })
       : await call('/auth/login');
     if (!canComplete()) return null;
     // Keep a successfully created account if a field was edited while the POST was in flight.
     if (feedback && !(registration && reply.token) && !feedback.isCurrent()) return null;
+    if (registration?.vkTicket && reply.error === 'E_VK_AUTH') {
+      reject('register-refused', 'auth.vk.failed');
+      return null;
+    }
     if (registration && reply.error === 'E_TERMS_VERSION') {
       reject('register-refused', 'welcome.terms-outdated');
       return null;

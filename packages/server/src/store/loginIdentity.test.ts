@@ -48,6 +48,20 @@ describe.skipIf(!process.env.DATABASE_URL)('durable registration collision prote
     expect(await stores[0]!.findUser(names[1 - winner]!)).toBeNull();
   });
 
+  it('claims a VK subject once across concurrent accounts and excludes a pending deletion from login', async () => {
+    const stores = pools.map(pool => new PostgresUserStore(pool));
+    const subject = '314159';
+    const names = ['OrbitOne', 'NebulaTwo'];
+    const results = await Promise.all(stores.map((store, i) =>
+      store.createUser(names[i]!, 'hash', undefined, undefined, { vkId: subject })));
+    expect(results.filter(result => result.ok)).toHaveLength(1);
+    const winner = names[results.findIndex(result => result.ok)]!;
+    const record = await stores[1]!.findByVkId(subject);
+    expect(record?.login).toBe(winner);
+    await pools[0]!.query('UPDATE users SET deletion_requested_at = now() WHERE id = $1', [record!.userId]);
+    expect(await stores[0]!.findByVkId(subject)).toBeNull();
+  });
+
   it('backfills legacy collisions idempotently without renaming either account or permitting a third lookalike', async () => {
     const suffix = randomUUID();
     const names = [`orbit_${suffix}`, `оrbit_${suffix}`];

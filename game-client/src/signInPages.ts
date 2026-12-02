@@ -14,6 +14,7 @@
  * {@link initSignInPages} — импорт оттуда был бы циклом.
  */
 import { chooseCommander } from './commanderSetup';
+import { beginVkSignIn, vkClientAvailable, watchVkReturn } from './vkSignIn';
 import { finishDiscordCommander } from './discordCommander';
 import termsEdition from '../../packages/protocol/src/registrationTerms.json';
 import { t, LOCALE } from '../../localization/runtime';
@@ -217,7 +218,9 @@ const registerDraft = () => ({
   pass2: crPass2Input.value,
   email: crMailInput.value,
 });
-function openRegister(): void {
+let vkRegistration: { ticket: string; base: string } | undefined;
+function openRegister(vk?: typeof vkRegistration): void {
+  vkRegistration = vk;
   termsCheck().checked = false;
   showStage('register');
   crNickInput.value = crNickInput.value.trim() || suggestCallsign();
@@ -259,7 +262,12 @@ async function submitRegister(): Promise<void> {
     if (!srv) return;
     // Email is OPTIONAL — it exists only so the account can be recovered later; skipping it
     // just means no self-service reset. A malformed one is caught by the server (400).
-    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256, portrait: choice.portrait }, {
+    if (vkRegistration && vkRegistration.base !== srv.base) {
+      game.status(t('auth.vk.failed'));
+      return;
+    }
+    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256,
+      portrait: choice.portrait, vkTicket: vkRegistration?.ticket }, {
       isActive: () => revision === stageRevision,
       isCurrent: () => revision === stageRevision && termsCheck().checked
         && Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
@@ -276,6 +284,7 @@ async function submitRegister(): Promise<void> {
     if (!session) return;
     writeLocal('void.nick', nick);
     game.setNick(nick);
+    vkRegistration = undefined;
     crPassInput.value = '';
     crPass2Input.value = '';
     registerFeedback.clear();
@@ -458,14 +467,17 @@ export function consumeOAuthRedirect(): void {
 
 /** AC-1.1: видимость кнопки Discord — по флагу /auth/status (fail-closed: любой сбой
  *  пробы прячет кнопку, а не ведёт игрока на несуществующий flow). */
-async function probeDiscordButton(base: string): Promise<void> {
+async function probeSocialButtons(base: string): Promise<void> {
   const el = $('cdiscord');
+  const vk = $('cvk');
   if (!el) return;
   try {
     const res = await fetch(authStatusUrl(base));
-    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
+    const body = res.ok ? ((await res.json()) as { discord?: unknown; vk?: unknown }) : null;
+    if (vk) vk.style.display = body?.vk === true && vkClientAvailable(base) ? '' : 'none';
     el.style.display = body?.discord === true ? '' : 'none';
   } catch {
+    if (vk) vk.style.display = 'none';
     el.style.display = 'none';
   }
 }
@@ -475,7 +487,7 @@ export function startAuthProbe(base: string): void {
     if (!base) return;
     await probeAuthMode(base);
     // AC-1.1: кнопка Discord видна, только когда сервер реально сконфигурировал OAuth.
-    detach('discord: проба доступности', probeDiscordButton(base));
+    detach('auth: проба способов входа', probeSocialButtons(base));
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
@@ -640,6 +652,23 @@ export function initSignInPages(host: SignInPagesHost): void {
   // как «сломалось» (разбор владельца 2026-11-28).
   $('cgoogle').addEventListener('click', () => game.status(t('auth.google.soon')));
   $('capple').addEventListener('click', () => game.status(t('auth.apple.soon')));
+  $('cvk')?.addEventListener('click', () => {
+    const base = serverBase();
+    if (base) void beginVkSignIn(base).catch(() => game.status(t('auth.vk.failed')));
+  });
+  watchVkReturn({
+    failed: () => game.status(t('auth.vk.failed')),
+    register(ticket, base) {
+      game.showConnect(true);
+      openRegister({ ticket, base });
+      game.status(t('auth.vk.new'));
+    },
+    login(token, login, base) {
+      saveSession(localStorage, base, { token, login });
+      writeLocal('void.nick', login);
+      location.reload();
+    },
+  });
   $('cdiscord').addEventListener('click', () => detach('discord: вход', startDiscordSignIn()));
 
   $('crgo').addEventListener('click', () => detach('регистрация: отправка', submitRegister()));
@@ -656,6 +685,7 @@ export function initSignInPages(host: SignInPagesHost): void {
     if (e.key === 'Enter') detach('регистрация: отправка', submitRegister());
   });
   $('crback').addEventListener('click', () => {
+    vkRegistration = undefined;
     showStage('welcome');
     game.status('');
   });

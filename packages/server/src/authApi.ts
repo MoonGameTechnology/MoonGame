@@ -76,6 +76,7 @@ export async function currentPwfp(
 }
 
 export interface AuthApiDeps {
+  verifyVkRegistration?(ticket: string): Promise<string | null>;
   securityAudit?: { identify(request: object, accountId: string): void };
   users: UserStore;
   verifySession?(token: string): Promise<SessionTokenResult>;
@@ -274,7 +275,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket']);
     const portrait = (request.body as {portrait?: number} | null)?.portrait;
     if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 1 || portrait > PORTRAIT_COUNT))
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
@@ -292,8 +293,15 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
     }
     if (blockedPublicName(creds.login) || reservedStaffName(creds.login)) return reply.code(400).send({ error: 'E_NICKNAME_BLOCKED' });
     if (passwordIssue(creds.password)) return reply.code(400).send({ error: 'E_PASSWORD_POLICY' });
+    const { vkTicket } = request.body as { vkTicket?: unknown };
+    let vkId: string | undefined;
+    if (vkTicket !== undefined) {
+      if (typeof vkTicket === 'string' && vkTicket.length <= 2048)
+        vkId = await deps.verifyVkRegistration?.(vkTicket) ?? undefined;
+      if (!vkId || !receipt) return reply.code(401).send({ error: 'E_VK_AUTH' });
+    }
     const passHash = await hashPassword(creds.password, deps.scryptParams);
-    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait);
+    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait, vkId);
     if (!created.ok) {
       void reply.code(409);
       return { error: created.code }; // E_LOGIN_TAKEN | E_EMAIL_TAKEN

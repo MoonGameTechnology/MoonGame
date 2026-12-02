@@ -108,7 +108,8 @@ describe('строки локали — обычным регистром (UIX-1
     ['en', en],
   ] as const)('%s: слов целиком заглавными нет, кроме сокращений', (lang, messages) => {
     const caps = Object.entries(messages).flatMap(([key, text]) =>
-      (text.match(CAPS_WORD[lang]) ?? [])
+      // VK ID is the provider’s name as printed on its consent screen.
+      (text.replace(/\bVK ID\b/g, '').match(CAPS_WORD[lang]) ?? [])
         .filter((w) => !ACRONYMS[lang].has(w))
         .map((w) => `${key}: ${w}`),
     );
