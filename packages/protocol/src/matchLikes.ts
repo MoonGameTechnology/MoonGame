@@ -24,6 +24,8 @@ export interface MatchLikesView {
   targets: string[];
   /** Likes the caller received in this match. */
   received: number;
+  /** Sovereigns the giver gets per accepted like (owner 2026-12-02); absent = none. */
+  reward?: number;
 }
 
 export type MatchLikeError =

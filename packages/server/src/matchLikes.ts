@@ -40,6 +40,11 @@ export interface MatchLikesDeps {
   likes: MatchLikeStore;
   profiles: Pick<ProfileStore, 'credit'>;
   load(matchId: string): Promise<MatchSnapshot | null>;
+  /** Pays the giver of an accepted like (`MetaEconomy.claimLikeReward`); idempotent per key.
+   *  Absent = no giver reward. */
+  reward?(accountId: string, like: string): Promise<unknown>;
+  /** What `reward` pays per like, shown before the press; absent = not shown. */
+  rewardSovereigns?: number;
   identify(request: FastifyRequest): Promise<Identity | null>;
   now?(): number;
 }
@@ -95,6 +100,7 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
       given: givenSeats,
       targets,
       received,
+      ...(deps.reward && deps.rewardSovereigns ? { reward: deps.rewardSovereigns } : {}),
     };
   };
 
@@ -150,10 +156,12 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
       );
       if (outcome === 'E_LIMIT' || outcome === 'E_COOLDOWN')
         return reply.code(409).send({ error: outcome });
-      // `E_EXISTS` is a retry: the credit is keyed per match and giver, so it lands once.
+      // `E_EXISTS` is a retry: the credit and the giver's reward are keyed per like, so each
+      // lands once.
       await deps.profiles.credit(`like:${matchId}:${auth.who.accountId}`, [
         { accountId: to, progress: { likes: 1 } },
       ]);
+      await deps.reward?.(auth.who.accountId, `like:${matchId}:${to}`);
       return view(matchId, auth.who.accountId, c);
     },
   );
