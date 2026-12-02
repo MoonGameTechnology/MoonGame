@@ -84,21 +84,29 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
     const seatOf = (account: string) => [...c.seats].find(([, a]) => a === account)?.[0];
     const givenSeats = given.map(seatOf).filter((s): s is string => !!s);
     const remaining = Math.max(0, MATCH_LIKES.perMatch - given.length);
-    const targets =
-      c.open && remaining > 0
-        ? [...c.seats]
-            .filter(
-              ([seat, account]) =>
-                seat !== c.me && account !== accountId && !recent.includes(account),
-            )
-            .map(([seat]) => seat)
-        : [];
+    const open = c.open && remaining > 0;
+    const likedAt = new Map(recent.map((r) => [r.to, r.at]));
+    const others = [...c.seats].filter(
+      ([seat, account]) => seat !== c.me && account !== accountId && !givenSeats.includes(seat),
+    );
+    const targets = open
+      ? others.filter(([, account]) => !likedAt.has(account)).map(([seat]) => seat)
+      : [];
+    // When each seat on the pair cooldown may be liked again: the panel says «again in N d».
+    const cooldown = open
+      ? Object.fromEntries(
+          others
+            .filter(([, account]) => likedAt.has(account))
+            .map(([seat, account]) => [seat, likedAt.get(account)! + MATCH_LIKES.pairCooldownMs]),
+        )
+      : {};
     return {
-      open: c.open && remaining > 0,
+      open,
       until: c.until,
       remaining,
       given: givenSeats,
       targets,
+      ...(Object.keys(cooldown).length ? { cooldown } : {}),
       received,
       ...(deps.reward && deps.rewardSovereigns ? { reward: deps.rewardSovereigns } : {}),
     };

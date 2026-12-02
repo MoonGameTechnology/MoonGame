@@ -1,10 +1,13 @@
 /** Likes after a network match on the result panel (owner 2026-12-02): up to three other
  *  players, the receiver sees only a count. The server decides who may be liked
- *  (`GET /matches/:id/likes`); this panel only lists its answer and sends the press. */
+ *  (`GET /matches/:id/likes`); this panel puts its answer into the standings rows and sends
+ *  the press. */
 import { MATCH_LIKES, type MatchLikesView } from '../../packages/protocol/src/matchLikes';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import { detach } from './detach';
+import { endIcon } from './endScreenIcons';
+import { likeCell, type LikeCell } from '../../decisions/matchStandings';
 
 export interface MatchLikesClient {
   read(matchId: string): Promise<MatchLikesView>;
@@ -17,37 +20,32 @@ const ERROR_KEY: Record<string, string> = {
   E_LIMIT: 'end.likes.err.limit',
 };
 
-/** The block: nothing for a match the player cannot like in and received nothing. */
-export function matchLikesHtml(
-  view: MatchLikesView | null,
-  name: (seat: string) => string,
-  busy: boolean,
-  note: string,
-): string {
+/** The line above the standings: likes left and the giver's reward (the motivation to press,
+ *  owner 2026-12-02), or that likes are closed. Nothing for a match the player cannot like
+ *  in and received nothing. */
+export function likesHintHtml(view: MatchLikesView | null): string {
   if (!view || (!view.open && !view.given.length && !view.received)) return '';
-  const received = view.received
-    ? `<span class="es-likes-got">${esc(t('end.likes.received', { n: view.received }))}</span>`
+  if (!view.open) return `<p class="es-likes-hint">${esc(t('end.likes.closed'))}</p>`;
+  const reward = view.reward
+    ? ` · <b class="pay">${esc(t('end.likes.reward', { n: view.reward }))}</b>`
     : '';
-  // The giver's reward is the motivation to press (owner 2026-12-02): shown while likes are open.
-  const reward =
-    view.open && view.reward
-      ? `<span class="es-likes-pay">${esc(t('end.likes.reward', { n: view.reward }))}</span>`
-      : '';
-  const head = `<div class="es-likes-head"><b>${esc(t('end.likes.title'))}</b><span>${esc(
-    view.open
-      ? t('end.likes.left', { n: view.remaining, m: MATCH_LIKES.perMatch })
-      : t('end.likes.closed'),
-  )}</span>${reward}${received}</div>`;
-  const seats = [...view.given, ...view.targets.filter((s) => !view.given.includes(s))];
-  const rows = seats
-    .map((seat) => {
-      const done = view.given.includes(seat);
-      const off = done || !view.open || busy ? ' disabled' : '';
-      return `<button type="button" class="es-like${done ? ' done' : ''}" data-es="like" data-seat="${esc(seat)}"${off} aria-pressed="${done}" aria-label="${esc(t('end.likes.like', { name: name(seat) }))}"><span aria-hidden="true">👍</span>${esc(name(seat))}${done ? `<small>${esc(t('end.likes.liked'))}</small>` : ''}</button>`;
-    })
-    .join('');
-  const status = note ? `<p class="es-note" role="status">${esc(note)}</p>` : '';
-  return `<section class="es-likes">${head}${rows ? `<div class="es-likes-list">${rows}</div>` : ''}${status}</section>`;
+  return `<p class="es-likes-hint">${esc(t('end.likes.left', { n: view.remaining, m: MATCH_LIKES.perMatch }))}${reward}</p>`;
+}
+
+/** The likes column of one standings row (`likeCell` decides what stands there). */
+export function likeCellHtml(cell: LikeCell, seat: string, name: string, busy: boolean): string {
+  switch (cell.kind) {
+    case 'received':
+      return `<span class="es-like-got">${endIcon('like')}${esc(t('end.likes.received', { n: cell.n }))}</span>`;
+    case 'liked':
+      return `<button type="button" class="es-like btn-cut done" disabled aria-pressed="true" aria-label="${esc(t('end.likes.like', { name }))}">${endIcon('like')}<span>${esc(t('end.likes.liked'))}</span></button>`;
+    case 'can':
+      return `<button type="button" class="es-like btn-cut" data-es="like" data-seat="${esc(seat)}"${busy ? ' disabled' : ''} aria-pressed="false" aria-label="${esc(t('end.likes.like', { name }))}">${endIcon('like')}<span>${esc(t('end.likes.give'))}</span></button>`;
+    case 'cooldown':
+      return `<span class="es-like-wait">${endIcon('wait')}${esc(t('end.likes.cooldown', { n: cell.days }))}</span>`;
+    default:
+      return '';
+  }
 }
 
 /** One read per shown match; a press sends one like and repaints with the server's answer. */
@@ -57,7 +55,12 @@ export function createMatchLikesPanel(
   changed: () => void,
 ): {
   show(visible: boolean): void;
-  html(name: (seat: string) => string): string;
+  /** The line above the standings; empty while nothing is known. */
+  hint(): string;
+  /** The likes column of `seat`'s row. */
+  cell(seat: string, me: string, name: string, now: number): string;
+  /** The refusal of the last press, if any. */
+  note(): string;
   like(seat: string): void;
 } {
   let key: string | null = null;
@@ -89,7 +92,9 @@ export function createMatchLikesPanel(
         ),
       );
     },
-    html: (name) => matchLikesHtml(view, name, busy, note),
+    hint: () => likesHintHtml(view),
+    cell: (seat, me, name, now) => likeCellHtml(likeCell(view, seat, me, now), seat, name, busy),
+    note: () => note,
     like(seat) {
       if (!key || !view?.open || busy || !view.targets.includes(seat)) return;
       const id = key;

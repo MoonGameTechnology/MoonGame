@@ -2198,13 +2198,10 @@ const endScreenPanel = initEndScreen({
   state: () => s,
   me: () => ME,
   end: () => endScreen,
-  dismiss: () => {
-    if (endScreen) endScreen.dismissed = true;
-  },
-  clearEnd: () => {
-    endScreen = null;
-  },
+  dismiss: () => { if (endScreen) endScreen.dismissed = true; },
+  clearEnd: () => { endScreen = null; },
   hubVisible: () => (!!hubEl && hubEl.style.display !== 'none') || sectorZeroMenu.isOpen(),
+  color: ownerColor,
   net: () => NET,
   worldsFallback: () => worldsOf(ME),
   fmtStamp,

@@ -22,6 +22,9 @@ export interface MatchLikesView {
   given: string[];
   /** Seats the caller may like: other players who gave orders, not on cooldown. */
   targets: string[];
+  /** Seats on the pair cooldown → when the caller may like them again (epoch ms). Only while
+   *  likes are open; absent = none. */
+  cooldown?: Record<string, number>;
   /** Likes the caller received in this match. */
   received: number;
   /** Sovereigns the giver gets per accepted like (owner 2026-12-02); absent = none. */

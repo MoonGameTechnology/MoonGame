@@ -100,7 +100,10 @@
   #trader .trbox{width:40vw;max-height:60vh;}
   #ally .albox{width:40vw;max-height:60vh;}
   #constructor .cnbox{width:53.4vw;max-height:60vh;}
-  #endscreen .es-box{width:min(440px,62.5vw);max-height:61vh;}
+  /* Окно итогов в живых px зумленного слоя: ширина и высота — от видимого окна (--vph). */
+  #endscreen .es-box{width:min(460px,calc(100vw / var(--pcz) * .94));max-height:calc(var(--vph) * .94);}
+  #endscreen .es-box.wide{width:min(1120px,calc(100vw / var(--pcz) * .94));}
+  #endscreen .es-box.wide .es-body{grid-template-columns:300px minmax(0,1fr);}
   #connect .cbox,#connect .cwrap{width:min(520px,62.5vw);}
   #connect .ccrest .wm{font-size:clamp(20px,4.33vw,26px);letter-spacing:clamp(3px,1.33vw,8px);}
   #connect .ccrest .wtag{letter-spacing:clamp(2px,.93vw,5px);}

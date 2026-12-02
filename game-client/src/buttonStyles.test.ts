@@ -370,9 +370,10 @@ describe('три стиля кнопок (UIX-11.1)', () => {
       [...html.matchAll(/<button class="es-btn([^"]*)" data-es="(\w+)"/g)].map(
         (m) => `${m[2]}:${STYLES.find((c) => m[1]!.includes(c)) ?? m[1]!.trim()}`,
       );
+    // Порядок макета 2026-12-02: «В меню» слева, главная справа — палец правой руки.
     expect(looks(endScreenHtml(newGame(), 'p1', end, view))).toEqual([
-      'again:btn-main',
       'menu:btn-second',
+      'again:btn-main',
       'board:btn-quiet',
     ]);
     const ran = endScreenHtml(
@@ -387,8 +388,8 @@ describe('три стиля кнопок (UIX-11.1)', () => {
     expect(looks(ran)).toEqual([
       'double:ad',
       'replay:btn-main',
-      'again:btn-second',
       'menu:btn-second',
+      'again:btn-second',
       'board:btn-quiet',
     ]);
   });
