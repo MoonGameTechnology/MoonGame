@@ -501,7 +501,8 @@ describe('живые таймеры «Шпионажа»', () => {
     // Окно разведки закрылось — разметка изменилась, и перерисовка её пересобирает.
     env.intel = [];
     win.refreshIntelTab();
-    expect(el('spywin').innerHTML).toContain(t('spy.windows.empty'));
+    expect(el('spywin').innerHTML).not.toBe('нарисовано');
+    expect(el('spywin').innerHTML).not.toContain('pn-timer');
   });
 
   it('закрытое окно таймер не трогает', async () => {

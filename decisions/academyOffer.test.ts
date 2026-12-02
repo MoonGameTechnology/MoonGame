@@ -19,6 +19,9 @@ describe('ONB-26: акт при первой встрече механики', (
     expect(actOffer('market', [])).toBe('trade');
     expect(actOffer('market', ['trade'])).toBeUndefined();
     expect(actOffer('tech', [])).toBeUndefined();
+    // Intro ids that are names on Object.prototype are not acts.
+    for (const id of ['constructor', 'toString', 'hasOwnProperty', '__proto__'])
+      expect(actOffer(id, [])).toBeUndefined();
   });
 
   it('бой трёх сторон — только с игроком внутри (правило 3)', () => {
