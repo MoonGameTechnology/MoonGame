@@ -2,17 +2,20 @@
 import assert from 'node:assert/strict';
 import { instrumentedGame, launchBrowser, serve } from './harnessKit.mjs';
 
-// Only the message and on-device providers are fixtures. The chat button, settings,
-// modal dialog and touch picker are the same ones used by the game.
+// Only the message and on-device providers are fixtures. The message line, settings, the
+// fallback dialog and touch picker are the same ones used by the game. Translation happens in
+// place (owner 2026-12-02): the line's text becomes the translation, the button «Оригинал».
 const hooks = `
-import { translateButton as messageButton } from './chatTranslation';
+import { messageTextHtml } from './chatTranslation';
 window.translationFixture = {
+  // A feed redraws its lines from scratch on every message: so does the fixture.
   message(text) {
     document.querySelector('#test-message')?.remove();
     const line = document.createElement('div');
     line.id = 'test-message';
-    line.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:1000';
-    line.innerHTML = messageButton(text);
+    line.className = 'dp-line';
+    line.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:1000;background:#000';
+    line.innerHTML = messageTextHtml(text);
     document.body.append(line);
   },
   settings: () => openSettings('game'),
@@ -37,15 +40,22 @@ try {
         getPlatform: () => 'android',
         isPluginAvailable: (id) => id === 'ChatTranslation',
         async nativePromise(plugin, method, args) {
-          if (method === 'detect') return { language: args.text === 'OK' ? 'und' : 'en-US' };
+          if (method === 'detect')
+            return {
+              language: args.text === 'OK' ? 'und' : args.text === 'Bonjour' ? 'fr' : 'en-US',
+            };
           window.translationCalls.push(args);
           return { text: args.source + ' → ' + args.target };
         },
       };
     });
+  const line = page.locator('#test-message');
+  const button = line.locator('button[data-translate]');
+  const text = () => line.locator('.dp-text').textContent();
+  const show = (text) => page.evaluate((text) => window.translationFixture.message(text), text);
   const message = async (text) => {
-    await page.evaluate((text) => window.translationFixture.message(text), text);
-    await page.locator('#test-message button').tap();
+    await show(text);
+    await button.tap();
   };
   const choose = async (select, name) => {
     const rect = await select.boundingBox();
@@ -57,10 +67,28 @@ try {
   await openPage();
   await setAndroid();
   await message('Hello');
-  await dialog.getByText('en → ru', { exact: true }).waitFor();
-  assert.equal(await dialog.locator('[data-run]').isVisible(), false);
+  await line.locator('.dp-text', { hasText: 'en → ru' }).waitFor();
+  assert.equal(await dialog.count(), 0, 'no window: the line itself is translated');
+  assert.equal(await button.textContent(), 'Оригинал');
+  assert.equal(
+    await line.locator('.dp-tr-badge').count(),
+    1,
+    'Google credit beside the translation',
+  );
   assert.equal(await page.evaluate(() => window.translationCalls[0].mobileData), false);
-  await close();
+  // The feed redraws the line: it stays translated.
+  await show('Hello');
+  assert.equal(await text(), 'en → ru');
+  await button.tap();
+  assert.equal(await text(), 'Hello');
+  assert.equal(await button.textContent(), 'Перевести');
+  await button.tap();
+  assert.equal(await text(), 'en → ru');
+  assert.equal(
+    await page.evaluate(() => window.translationCalls.length),
+    1,
+    'cached, not asked again',
+  );
 
   await page.evaluate(() => window.translationFixture.settings());
   await choose(page.locator('#set-translation-target'), 'французский');
@@ -68,11 +96,15 @@ try {
   await openPage();
   await setAndroid();
   await message('Hello');
-  await dialog.getByText('en → fr', { exact: true }).waitFor();
+  await line.locator('.dp-text', { hasText: 'en → fr' }).waitFor();
   assert.equal(await page.evaluate(() => window.translationCalls[0].mobileData), true);
-  assert.equal(await dialog.locator('blockquote').textContent(), 'Hello');
-  await close();
 
+  // Already in the target language: the button says so and nothing is translated.
+  await message('Bonjour');
+  await button.filter({ hasText: 'Уже на твоём языке' }).waitFor();
+  assert.equal(await text(), 'Bonjour');
+
+  // The language is not detected: the window with the source picker is the fallback.
   await message('OK');
   const source = dialog.locator('select');
   await source.waitFor({ state: 'visible' });
@@ -80,7 +112,6 @@ try {
   await dialog.getByText('es → fr', { exact: true }).waitFor();
   await choose(source, 'французский');
   await dialog.getByText(/уже на выбранном языке.*французский/).waitFor();
-  assert.equal(await page.evaluate(() => window.translationCalls.length), 2);
   await close();
 
   // A browser may require another user gesture for the first model download.
@@ -104,11 +135,12 @@ try {
     };
   });
   await message('Hallo');
-  await dialog.locator('[data-run]').tap();
-  await dialog.getByRole('status').getByText('fr', { exact: true }).waitFor();
-  assert.equal(await dialog.locator('[data-run]').isVisible(), false);
+  await button.filter({ hasText: 'Повторить перевод' }).waitFor();
+  await button.tap();
+  await line.locator('.dp-text', { hasText: 'fr' }).waitFor();
+  assert.equal(await line.locator('.dp-tr-badge').count(), 0, 'no Google credit off Android');
   console.log(
-    'PASS chat translation: one tap, persisted target, mobile data, touch fallback, same language and browser retry',
+    'PASS chat translation: in place, redraw-proof, original toggle, persisted target, mobile data, same language, dialog fallback and browser retry',
   );
 } finally {
   await browser.close();
