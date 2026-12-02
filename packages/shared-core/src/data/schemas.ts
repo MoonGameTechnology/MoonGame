@@ -62,14 +62,9 @@ export const UnitStatsSchema = z
     /** Orbital-AA damage per hour a (ground) unit deals to a hostile fleet on the
      *  NEAR orbit while the planet is not under a ground assault. 0 = no AA. */
     aaDamage: z.number().nonnegative().default(0),
-    /** Structural damage per game hour this hull rains on a bombarded planet's
-     *  BUILDINGS (ROS-1.3). 0 = not a siege hull: bombardment then falls back to
-     *  `attack × BOMBARD_FRACTION`, as it did for every hull before this stat.
-     *
-     *  A separate number from `attack` on purpose: while structural damage was a
-     *  fraction of `attack`, «weak against ships, terrible for buildings» could
-     *  not be expressed at all — a siege platform could only wreck a world by
-     *  also being a strong warship. It does NOT feed fleet-vs-fleet combat. */
+    /** Hourly structural damage for a hull that can bombard (ROS-1.3). A siege platform
+     *  can specialize against buildings independently of its ship-to-ship attack.
+     *  With zero siege damage an eligible hull uses `attack × BOMBARD_FRACTION`. */
     siegeDamage: z.number().nonnegative().default(0),
     /** Урон в час, которым НАЗЕМНЫЙ юнит гарнизона зачищает органы Роя (`infected`) на
      *  захваченном мире (решение владельца 2026-09-24: «постройки имеют хп, а наземные
@@ -172,6 +167,8 @@ export const UnitDefSchema = z.object({
   /** Space units crew fleets and fight in orbit. Ground units defend or assault worlds
    * and travel as cargo up to their ships' `cargoCapacity`. */
   domain: z.enum(['space', 'ground']).default('space'),
+  /** A hull may opt out of orbital shelling. Older match catalogues allow it by default. */
+  orbitalBombardment: z.boolean().optional(),
   /** Род наземных войск (ROS-1.1): пехота строится в КАЗАРМАХ, техника — на ЗАВОДЕ.
    *  Читается только при `domain: 'ground'`; у космических корпусов поля нет смысла.
    *

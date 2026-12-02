@@ -6,7 +6,7 @@ import { buildingLevel } from '../data/schemas';
 import { hoursToMs, type Context } from '../action/types';
 import { cappedUnitStat } from '../util/stacks';
 import { requireOwnedIdleFleet } from '../util/fleet';
-import { isActivelyBombarding } from '../state/orbit';
+import { canShellFromOrbit, isActivelyBombarding } from '../state/orbit';
 import { hasOrbit } from '../state/sectorKind';
 import { isMineFleet } from '../state/minefields';
 import { BLACKOUT_MULT } from '../state/visibility';
@@ -90,7 +90,7 @@ function nearOrbitHostiles(
 /** Bombardment firepower a fleet rains on the planet, over at most COMBAT_UNIT_CAP
  *  units (the same firing line as melee).
  *
- *  Per hull: a SIEGE platform contributes its `siegeDamage` in full; every other
+ *  Per eligible hull: a SIEGE platform contributes its `siegeDamage` in full; every other
  *  hull contributes `attack × BOMBARD_FRACTION`, exactly as before (ROS-1.3). Two
  *  numbers, because one could not say «weak against ships, terrible for buildings»:
  *  while structural damage was a fraction of `attack`, a siege hull could only be
@@ -98,8 +98,8 @@ function nearOrbitHostiles(
  *
  *  The choice is per HULL, not per fleet, so a mixed fleet needs one firing line
  *  over both formulas — hence the formula form of `cappedUnitStat`. */
-function fleetBombardPower(fleet: Fleet, data: GameData): number {
-  return cappedUnitStat(fleet.units, data, (stats) => {
+function fleetBombardPower(shooters: UnitStack[], data: GameData): number {
+  return cappedUnitStat(shooters, data, (stats) => {
     const siege = stats.siegeDamage ?? 0;
     return siege > 0 ? siege : (stats.attack ?? 0) * BOMBARD_FRACTION;
   });
@@ -108,11 +108,11 @@ function fleetBombardPower(fleet: Fleet, data: GameData): number {
 /** Огонь обстреливающего флота по ВОЙСКАМ мира за час (ROS-1.6) — той же линией огня,
  *  по роду каждого юнита гарнизона (ROS-1.6b). */
 function shipGroundPower(
-  fleet: Fleet,
+  shooters: UnitStack[],
   planet: { garrison: UnitStack[] },
   data: GameData,
 ): GroundVolley {
-  return groundVolley(fleet.units, planet.garrison, data, shipGroundDamage);
+  return groundVolley(shooters, planet.garrison, data, shipGroundDamage);
 }
 
 /** A world whose flak may fire in this span: owned, with an orbit, not holding off a
@@ -267,7 +267,7 @@ function fireFlak(h: HandlerContext, battery: FlakBattery, q: number, instant: n
 
 /** Time to prepare a stationary volley, shortened by the fitted siege platform. */
 function bombardInterval(h: HandlerContext, fleet: Fleet): number {
-  return fittedCycleMs(fleet.units, 'siegeDamage', h.ctx);
+  return fittedCycleMs(fleet.units.filter(stack => canShellFromOrbit(stack, h.ctx.data)), 'siegeDamage', h.ctx);
 }
 
 function armBombard(h: HandlerContext, fleet: Fleet): void {
@@ -287,6 +287,7 @@ function dueBombardVolleys(
 ): Array<{ at: number; fleet: Fleet }> {
   const due: Array<{ at: number; fleet: Fleet }> = [];
   for (const f of recordValues(h.state.fleets)) {
+    if (f.bombarding && !f.units.some(stack => canShellFromOrbit(stack, h.ctx.data))) f.bombarding = false;
     if (!f.bombarding) {
       if (f.bombardNextAt !== undefined) delete f.bombardNextAt;
       continue;
@@ -393,12 +394,13 @@ function fireBombardVolley(h: HandlerContext, f: Fleet): void {
     defender: planet.owner,
     attackerFleet: f.id, // обстрел ведёт флот на орбите (CORE-DMG-3)
   };
-  const power = fleetBombardPower(f, data);
+  const shooters = f.units.filter(stack => canShellFromOrbit(stack, data));
+  const power = fleetBombardPower(shooters, data);
   // Both channels sample the same protection; structures are then worn before
   // another source or its return fire is evaluated.
   const shelling = hookedDamage(h, power, hit);
   const factor = mitigationFactor(h, hit);
-  const troops = shipGroundPower(f, planet, data);
+  const troops = shipGroundPower(shooters, planet, data);
   if (troops.total > 0) {
     fireOnGarrison(h, planet, hookedDamage(h, troops.total, hit), f.owner, troops.weights);
   }
@@ -437,7 +439,7 @@ export const orbitalModule: GameModule = {
   // 1.9.0: каждый залп — свой шаг мира: хук `time.stop` режет отрезок на следующем залпе, а
   //        залп на конце отрезка ложится на `time.stopped`, когда ремонт и щиты всех модулей
   //        за отрезок уже начислены. Залпы и ремонт идут вперемешку при любой нарезке.
-  version: '1.10.0',
+  version: '1.11.0',
   setup(api) {
     // A single orbit (GDD §7.4): arriving = stationed in orbit, not bombarding
     // until ordered. Registered BEFORE the melee module in the manifest, so this
@@ -505,7 +507,7 @@ export const orbitalModule: GameModule = {
         if (planet.owner !== null && !isHostile(h, fleet.owner, planet.owner)) {
           return h.reject('E_FORBIDDEN');
         }
-        if (!fleet.units.some((s) => s.count > 0)) {
+        if (!fleet.units.some(stack => canShellFromOrbit(stack, h.ctx.data))) {
           return h.reject('E_NO_SHIPS');
         }
       }
