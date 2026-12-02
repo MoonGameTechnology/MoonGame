@@ -27,6 +27,7 @@ function setup(
   };
   const ok: MetaCommandResult = { ok: true, receipt: { id: 'request-1', kind: 'craft', at: 1 } };
   const economy: MetaEconomyApiDeps['economy'] = {
+    sovereignBalance: vi.fn(async () => 480),
     readModel: vi.fn(async () => view),
     matchRewards: vi.fn(async () => ({ receipts: [], finalReady: false })),
     setSupplyGoal: vi.fn(async () => ok),
@@ -69,10 +70,21 @@ describe('main economy HTTP boundary', () => {
     expect(
       (await app.inject({ method: 'POST', url: '/meta-economy/craft', payload: craft })).statusCode,
     ).toBe(401);
+    expect((await app.inject({ url: '/meta-economy/wallet' })).statusCode).toBe(401);
+    expect(economy.sovereignBalance).not.toHaveBeenCalled();
     expect(economy.readModel).not.toHaveBeenCalled();
     expect(economy.craft).not.toHaveBeenCalled();
     expect((await app.inject({ url: '/meta-economy/matches/war_1/rewards' })).statusCode).toBe(401);
     expect(economy.matchRewards).not.toHaveBeenCalled();
+  });
+
+  it('reads the signed-in wallet without loading the inventory or accepting an account id', async () => {
+    const { app, economy } = setup();
+    const res = await app.inject({ url: '/meta-economy/wallet?accountId=other' });
+    expect(res.json()).toEqual({ balance: 480 });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(economy.sovereignBalance).toHaveBeenCalledWith('session-owner');
+    expect(economy.readModel).not.toHaveBeenCalled();
   });
 
   it('reads only the session owner’s committed receipts and never invokes a reward mutation', async () => {

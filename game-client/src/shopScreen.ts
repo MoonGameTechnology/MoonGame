@@ -47,6 +47,7 @@ import { moduleIcon } from './moduleIcons';
 import { detach } from './detach';
 import {
   createMetaEconomyClient,
+  type MetaEconomyClientHost,
   type MetaEconomyStatus,
   type MetaSession,
 } from './metaEconomyClient';
@@ -117,6 +118,7 @@ export interface ShopState {
   /** Итог «Забрать ◆» — под самой кнопкой, а не в карточке выбранного срока. */
   dailyNotice: { text: string; error: boolean } | null;
   wide: boolean;
+  walletBalance?: number | null;
   warrants: number;
   now: number;
   /** Стили корпорации игрока: null — он не в корпорации, undefined — ответа нет. */
@@ -335,11 +337,10 @@ function statusHtml(st: { text: string; error: boolean } | null, retry = false):
 export function shopHtml(s: ShopState): string {
   const view = s.view;
   const days = view ? premiumDaysLeft(view.premiumUntil, s.now) : 0;
+  const balance = s.walletBalance !== undefined ? s.walletBalance : view?.sovereigns;
   const wallet =
     `<div class="sh-wallet">` +
-    (view
-      ? `<span class="sh-cur sov" title="${esc(t('hub.sovereigns'))}"><i aria-hidden="true">${SOV_SVG}</i>${nfmt(view.sovereigns ?? 0)}</span>`
-      : '') +
+    `<span class="sh-cur sov" title="${esc(t('hub.sovereigns'))}"><i aria-hidden="true">${SOV_SVG}</i><b>${balance == null ? '…' : nfmt(balance)}</b></span>` +
     `<span class="sh-cur war" title="${esc(t('hub.wallet.auction', { n: s.warrants }))}"><i aria-hidden="true">⌖</i>${nfmt(s.warrants)}</span>` +
     (days ? `<span class="sh-cur prem">★ ${t('shop.premium.badge')}</span>` : '') +
     '</div>';
@@ -497,6 +498,8 @@ export interface ShopHost {
   authorizedBase(): Promise<MetaSession | null>;
   canSignIn(): boolean;
   signIn(): void;
+  walletBalance?(): number | null;
+  walletSettled?: MetaEconomyClientHost['walletSettled'];
   /** Кошелёк аукциона ⌖ — последний известный хабу. */
   warrants(): number;
   now(): number;
@@ -512,11 +515,10 @@ export function initShop(host: ShopHost): {
   refresh(): Promise<void>;
   /** Тихо перечитать аккаунт ради кошелька хаба (вкладка может быть скрыта). */
   sync(): Promise<void>;
-  /** A match purchase settled. Read the account again even if an older request is still running. */
-  walletChanged(): void;
+  /** Update the visible balance without rebuilding the shop or losing focus. */
+  repaintWallet(): void;
   /** Открыть раздел и, если задан, товар (хаб показывает вкладку сам). */
   show(tab: ShopTab, pick?: string): void;
-  sovereigns(): number | null;
   relayout(): void;
   isOpen(): boolean;
   close(): void;
@@ -533,13 +535,10 @@ export function initShop(host: ShopHost): {
   let acting: 'detail' | 'daily' | false = false;
   let lastView: MetaEconomyView | null = null;
 
-  let walletReadQueued = false;
   const client = createMetaEconomyClient({
     authorizedBase: () => host.authorizedBase(),
-    paint: () => {
-      paint();
-      if (walletReadQueued && !client.busy()) walletChanged();
-    },
+    paint,
+    ...(host.walletSettled ? { walletSettled: host.walletSettled } : {}),
     // Нарисовать до того, как принять ответ: битая вложенность не заменит рабочий вид.
     accept: (view, offers) => {
       void shopHtml({ ...state(), view, offers, wide: true });
@@ -583,6 +582,7 @@ export function initShop(host: ShopHost): {
       notice: acting === 'detail' ? actionNotice(st) : null,
       dailyNotice: acting === 'daily' ? actionNotice(st) : null,
       wide,
+      ...(host.walletBalance ? { walletBalance: host.walletBalance() } : {}),
       warrants: host.warrants(),
       now: host.now(),
       corpStyle: client.corpStyle(),
@@ -731,15 +731,14 @@ export function initShop(host: ShopHost): {
     if (!client.busy()) host.accountChanged(client.view());
   };
 
-  function walletChanged(): void {
-    walletReadQueued = client.busy();
-    if (!walletReadQueued) detach('match wallet', refresh());
-  }
-
   return {
     refresh,
     sync: refresh,
-    walletChanged,
+    repaintWallet: () => {
+      const field = host.root().querySelector?.('.sh-cur.sov b');
+      const n = host.walletBalance?.();
+      if (field) field.textContent = n == null ? '…' : nfmt(n);
+    },
     show: (next, id) => {
       tab = next;
       pick = id;
@@ -748,7 +747,6 @@ export function initShop(host: ShopHost): {
       sheetOpen = !!id && !wide;
       paint();
     },
-    sovereigns: () => client.view()?.sovereigns ?? lastView?.sovereigns ?? null,
     relayout: () => {
       const next = !host.narrow();
       if (next === wide) return;

@@ -177,6 +177,10 @@ export class MetaEconomy {
     this.now = deps.now ?? Date.now;
   }
 
+  async sovereignBalance(accountId: string): Promise<number> {
+    return (await this.deps.store.read(accountId)).sovereigns ?? 0;
+  }
+
   private emit(event: MetaEconomyEvent): void {
     try {
       const pending = this.deps.onEvent?.(structuredClone(event));

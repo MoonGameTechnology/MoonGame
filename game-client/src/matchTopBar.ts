@@ -420,8 +420,8 @@ export function renderTopBar(missions: MissionRow[]): void {
       ? `<button type="button" data-solo-save="1">${t('solo.save.action')}</button>`
       : '') +
     // Суверены — приманка (заказ владельца 2026-09-23): золото, блик и «+». Баланс — тот же,
-    // что на плашке главного экрана, и нажатие уводит в магазин (заказ 2026-11-04); пока
-    // баланс неизвестен, числа нет. В забеге Sector Zero Суверены — в шапке забега (`runWallet`).
+    // что на плашке главного экрана, и нажатие уводит в магазин (заказ 2026-11-04); до первого
+    // ответа показываем многоточие. В забеге Sector Zero Суверены — в шапке забега (`runWallet`).
     (game.toolsHidden() ? '' : sovereignChipHtml(matchSovereigns(), 'data-donate="1"'));
   if (statusHtml !== lastClockText) {
     devlineTail.innerHTML = statusHtml;

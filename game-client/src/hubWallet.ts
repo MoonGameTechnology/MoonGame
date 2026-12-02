@@ -5,7 +5,7 @@
  * Показываются только известные балансы; нулём неизвестный баланс не подменяется:
  *  - Суверены — та же золотая стеклянная плашка с «+» (`.dl-donate`), дверь в магазин
  *    «Снабжения». Число — точный баланс из ответа аккаунта. Пока он неизвестен,
- *    видны только знак и «+».
+ *    на месте суммы видно многоточие.
  *  - Варранты ⌖ — кошелёк аукциона, а клавиша при нём и есть дверь в аукцион: валюта и место,
  *    где её тратят, в одной кнопке. Число — последний ответ сервера; без входа 0, как в шапке
  *    самого аукциона.
@@ -24,7 +24,7 @@ export function sovereignChipHtml(n: number | null, attr: string): string {
   const sov = n === null ? null : nfmt(n);
   return (
     `<button type="button" class="dl-donate" ${attr} title="${t('hub.sovereigns')}" aria-label="${sov === null ? t('donate.open') : t('donate.aria', { n: sov })}">` +
-    `<i aria-hidden="true">${SOV_SVG}</i>${sov === null ? '' : `<b>${sov}</b>`}<em aria-hidden="true">+</em>` +
+    `<i aria-hidden="true">${SOV_SVG}</i><b>${sov ?? '…'}</b><em aria-hidden="true">+</em>` +
     `<span class="dl-glint" aria-hidden="true"></span></button>`
   );
 }

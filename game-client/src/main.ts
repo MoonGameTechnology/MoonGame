@@ -336,6 +336,8 @@ import {
   hubNote,
   hubTab,
   initHubScreen,
+  startSovereignWallet,
+  refreshSovereigns,
   loadMeta,
   news,
   openHub,
@@ -2713,6 +2715,7 @@ initSettingsView({
 initAccountSession({
   sessionChanged: () => {
     forgetMatchCreation();
+    detach('кошелёк: смена сессии', refreshSovereigns());
     if (push?.view().android) push.refresh().catch(() => undefined);
     refreshActivity();
     arsenal?.forget();
@@ -2886,12 +2889,9 @@ initSetupScreen({
 
 // Такт активности игрока — у экрана подключения (`connectScreen.ts`): он читает поле сервера.
 startActivity();
+startSovereignWallet();
 
-// --- accounts (SES-2.5) -------------------------------------------------------
-// The account flow itself — the server's identity mode, the stored session, login-or-
-// register and the join token — lives in `accountSession.ts` (REFM-215); the welcome
-// card it drives, with the first-visit probe started here, in `signInPages.ts`
-// (REFM-218). The direct Sector Zero page probes no server unless a link brought it.
+// При прямом запуске Sector Zero без ссылки экран входа не обращается к серверу.
 startAuthProbe(
   document.body.dataset.entry === 'sector-zero' && !bootJoinId && !bootReset
     ? ''

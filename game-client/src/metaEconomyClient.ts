@@ -48,6 +48,7 @@ export interface MetaEconomyClientHost {
   accept?(view: MetaEconomyView, offers: readonly CommerceOffer[]): void;
   /** After a confirmed write and its re-read (refresh what depends on the account). */
   changed?(): Promise<void>;
+  walletSettled?(auth: MetaSession, balance: unknown): void;
   requestId?(): string;
   /** Also read the corporation's base styles with every view (CORP-14, the shop). */
   corpStyle?: boolean;
@@ -176,8 +177,10 @@ export function createMetaEconomyClient(host: MetaEconomyClientHost): MetaEconom
       const key = path + JSON.stringify(body);
       const requestId = attempts.get(key) ?? host.requestId?.() ?? crypto.randomUUID();
       attempts.set(key, requestId);
-      const response = (await json(auth, path, { ...body, requestId })) as { ok?: boolean; receipt?: MetaCommandReceipt } | null;
+      const response = (await json(auth, path, { ...body, requestId })) as { ok?: boolean; receipt?: MetaCommandReceipt; balance?: number } | null;
       if (response?.ok !== true) throw new Error('E_NETWORK');
+      if (response.receipt?.sovereignsSpent || response.receipt?.sovereignsGranted)
+        host.walletSettled?.(auth, response.balance);
       attempts.delete(key);
       view = null; // A confirmed write must never leave stale controls after a failed refresh.
       await load(auth, generation);

@@ -6,6 +6,7 @@ import { build, stop } from 'esbuild';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { clearInterval, setInterval } from 'node:timers';
 import { fogBridge } from './fogBridge.mjs';
 
 const listeners = new Map(); // el -> {type: [fn]}
@@ -190,6 +191,9 @@ globalThis.window = {
   matchMedia: globalThis.matchMedia,
   setTimeout,
   clearTimeout,
+  // Periodic browser work ends with the page; it must not keep the headless process alive.
+  setInterval: (...args) => setInterval(...args).unref(),
+  clearInterval,
 };
 globalThis.addEventListener = globalThis.window.addEventListener;
 globalThis.history = { pushState() {}, back() {} };

@@ -9,6 +9,7 @@ export interface MetaEconomyApiDeps {
   economy: Pick<
     MetaEconomy,
     | 'readModel'
+    | 'sovereignBalance'
     | 'matchRewards'
     | 'setSupplyGoal'
     | 'craft'
@@ -61,6 +62,13 @@ export function registerMetaEconomyApi(app: FastifyInstance, deps: MetaEconomyAp
       return reply.code(503).send({ error: 'E_UNAVAILABLE' });
     }
   };
+  app.get('/meta-economy/wallet', async (request, reply) =>
+    guard(reply, async () => {
+      const who = await deps.identify(request);
+      if (!who) return reply.code(401).send({ error: 'E_AUTH' });
+      return { balance: await deps.economy.sovereignBalance(who.accountId) };
+    }),
+  );
   app.get('/meta-economy/me', async (request, reply) =>
     guard(reply, async () => {
       const who = await deps.identify(request);
@@ -103,6 +111,8 @@ export function registerMetaEconomyApi(app: FastifyInstance, deps: MetaEconomyAp
             );
           }
         }
+        if (result.receipt.sovereignsSpent || result.receipt.sovereignsGranted)
+          return { ...result, balance: await deps.economy.sovereignBalance(who.accountId) };
         return result;
       }),
     );

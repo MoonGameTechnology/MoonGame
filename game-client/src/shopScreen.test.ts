@@ -1,3 +1,4 @@
+import { createSovereignWallet } from './sovereignWallet';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import type { CommerceOffer } from '../../packages/protocol/src/commerce';
@@ -405,40 +406,22 @@ function server(
 }
 
 describe('магазин — вкладка', () => {
-  it('shows the account balance after a match resource purchase even when an older read is still in flight', async () => {
-    const host = hostOf();
-    const shop = initShop(host);
-    setSpeedupAuth(host.authorizedBase, shop.walletChanged);
-
-    let balance = 1251;
-    let reads = 0;
-    let posts = 0;
-    let finishOldRead: (() => void) | undefined;
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      if (url.endsWith('/matches/m1/resources') && init.method === 'POST') {
-        posts++;
-        balance--;
-        return { ...response({ ok: true, sovereigns: 1 }), status: 200 };
-      }
-      if (url.endsWith('/meta-economy/me')) {
-        const snapshot = view({ sovereigns: balance });
-        if (++reads === 2) await new Promise<void>(resolve => { finishOldRead = resolve; });
-        return response(snapshot);
-      }
-      return response(url.endsWith('/commerce/offers') ? { offers: [] } : { corp: null });
+  it('shows a settled match purchase before an older wallet read finishes', async () => {
+    const auth = { base: 'https://host', login: 'Pilot', token: 'tok' };
+    const wallet = createSovereignWallet(() => auth, () => {});
+    setSpeedupAuth(async () => auth, wallet.settled);
+    let finishRead: ((res: Response) => void) | undefined;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/wallet')) return new Promise<Response>(resolve => { finishRead = resolve; });
+      expect(url).toContain('/matches/m1/resources');
+      return { ...response({ ok: true, sovereigns: 1, balance: 1250 }), status: 200 };
     });
-
-    await shop.sync();
-    expect(shop.sovereigns()).toBe(1251);
-    const oldRead = shop.sync();
-    await vi.waitFor(() => expect(finishOldRead).toBeDefined());
+    const old = wallet.refresh();
     requestResources('metal', 4);
-    await vi.waitFor(() => expect(posts).toBe(1));
-    finishOldRead!();
-    await oldRead;
-    await vi.waitFor(() => expect(shop.sovereigns()).toBe(1250));
-    expect(reads).toBe(3);
-    expect(posts).toBe(1);
+    await vi.waitFor(() => expect(wallet.value()).toBe(1250));
+    finishRead!(Response.json({ balance: 1251 }));
+    await old;
+    expect(wallet.value()).toBe(1250);
   });
 
   it.each([true, false])('фиатный товар не открывает шторку и не отправляет покупку (narrow=%s)', async (narrow) => {
@@ -455,7 +438,7 @@ describe('магазин — вкладка', () => {
     expect(host.sheet().innerHTML).toBe('');
     expect(host.root().innerHTML).toContain('Покупки за реальные деньги временно недоступны.');
     expect(posts).toEqual([]);
-    expect(shop.sovereigns()).toBe(300);
+    expect(host.root().innerHTML).toContain('<b>300</b>');
   });
 
   it('гость: в сеть не ходит, кошелёк хаба узнаёт, что баланса нет', async () => {
@@ -471,7 +454,7 @@ describe('магазин — вкладка', () => {
     const shop = initShop(host);
     await shop.refresh();
     expect(fetcher).not.toHaveBeenCalled();
-    expect(shop.sovereigns()).toBeNull();
+    expect(host.root().innerHTML).toContain('<b>…</b>');
     expect(seen).toEqual([null]);
     host.root().fire({ shSignIn: '' });
     expect(signIn).toHaveBeenCalledOnce();
@@ -485,7 +468,7 @@ describe('магазин — вкладка', () => {
     const shop = initShop(host);
     shop.show('modules');
     await shop.refresh();
-    expect(shop.sovereigns()).toBe(300);
+    expect(host.root().innerHTML).toContain('<b>300</b>');
     expect(seen.at(-1)?.sovereigns).toBe(300);
     host.root().fire({ shBuy: 'module_tractor_beam' });
     expect(posts).toEqual([]);
@@ -603,7 +586,7 @@ describe('магазин — вкладка', () => {
     const shop = initShop(host);
     shop.show('styles', 'high_tech');
     await shop.refresh();
-    expect(shop.sovereigns()).toBe(600);
+    expect(host.root().innerHTML).toContain('<b>600</b>');
     expect(host.root().innerHTML).toMatch(/<button[^>]*disabled>Корпорация не отвечает/);
   });
 
