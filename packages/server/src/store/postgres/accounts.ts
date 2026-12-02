@@ -261,7 +261,7 @@ export class PostgresUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
-    external?: { discordId?: string; portrait?: number },
+    external?: { discordId?: string; vkId?: string; portrait?: number },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
@@ -272,6 +272,14 @@ export class PostgresUserStore implements UserStore {
     const r = await this.pool.query<UserRow>(
       `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance, discord_id FROM users WHERE discord_id = $1 AND deletion_requested_at IS NULL`,
       [discordId],
+    );
+    return rowToUser(r.rows[0]);
+  }
+
+  async findByVkId(vkId: string): Promise<UserRecord | null> {
+    const r = await this.pool.query<UserRow>(
+      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance, vk_id FROM users WHERE vk_id = $1 AND deletion_requested_at IS NULL`,
+      [vkId],
     );
     return rowToUser(r.rows[0]);
   }
@@ -348,6 +356,7 @@ interface UserRow {
   registration_reward: boolean;
   terms_acceptance: UserRecord['termsAcceptance'] | null;
   discord_id?: string | null;
+  vk_id?: string | null;
 }
 
 function rowToUser(row: UserRow | undefined): UserRecord | null {
@@ -360,6 +369,7 @@ function rowToUser(row: UserRow | undefined): UserRecord | null {
     registrationReward: row.registration_reward,
     ...(row.terms_acceptance && { termsAcceptance: row.terms_acceptance }),
     ...(row.email ? { email: row.email } : {}),
+    ...(row.vk_id ? { vkId: row.vk_id } : {}),
     ...(row.discord_id ? { discordId: row.discord_id } : {}),
   };
 }

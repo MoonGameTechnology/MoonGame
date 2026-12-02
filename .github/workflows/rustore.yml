@@ -49,6 +49,7 @@ jobs:
           node patch-rustore.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-vk-login.mjs
           node patch-rustore-push.mjs
           cd android
           ./gradlew assembleRelease --no-daemon

@@ -20,9 +20,9 @@ export function registrationReceipt(value: unknown, now: number): UserRecord['te
 }
 
 export async function createRegisteredUser(users: UserStore, login: string, passHash: string,
-  email: string | undefined, receipt: UserRecord['termsAcceptance'], portrait?: number) {
+  email: string | undefined, receipt: UserRecord['termsAcceptance'], portrait?: number, vkId?: string) {
   const create = (address?: string) => users.createUser(login, passHash, address, receipt,
-    portrait === undefined ? undefined : { portrait });
+    portrait === undefined && !vkId ? undefined : { portrait, vkId });
   const created = await create(email);
   // A recovery-address collision must neither disclose its owner nor drop the receipt.
   return !created.ok && created.code === 'E_EMAIL_TAKEN'
