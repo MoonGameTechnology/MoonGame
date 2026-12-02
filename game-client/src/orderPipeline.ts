@@ -14,11 +14,17 @@
  * оттуда был бы циклом. Сеть (`NET`, клиент, дозвон)
  * читается у её владельца, `netSession.ts`.
  */
-import type { Action, DomainEvent, GameState } from '../../packages/shared-core/src/index';
+import {
+  uncontrolledPlanets,
+  type Action,
+  type DomainEvent,
+  type GameState,
+} from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { orderPlan } from '../../decisions/orderRoute';
 import { refusalText as errText } from '../../decisions/refusalText';
 import { buildLogLine, type BuildLogKind } from './buildLog';
+import { controlLimitOf } from './economy';
 import { buildingName, fmtHrs, TECH_CUR } from './format';
 import { restoresWallet, snapshotWallet } from './freeBuild';
 import { data, HOUR, order, type StepOut } from './game';
@@ -173,7 +179,11 @@ export function settleOrder(type: string, error?: string): boolean {
  *  `introTrigger.ts`; тур молчит так же, как для приказов. */
 export function tellIntro(events: readonly DomainEvent[]): void {
   game.tour()?.observe?.(events);
-  const intro = introForEvents(events, game.world(), game.me(), !!game.tour()?.active);
+  const s = game.world();
+  const me = game.me();
+  const beyondLimit = () =>
+    uncontrolledPlanets(s, data, me, s.modeId, controlLimitOf(s, me)).size > 0;
+  const intro = introForEvents(events, s, me, !!game.tour()?.active, beyondLimit);
   if (intro) game.intro(intro);
 }
 

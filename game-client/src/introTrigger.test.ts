@@ -53,4 +53,24 @@ describe('обучающие вставки — пакет событий мир
     expect(introForEvents(battle, wounded, 'me', true)).toBeNull();
     expect(introForEvents([], wounded, 'me', false)).toBeNull();
   });
+
+  // ONB-26: first contact with a mechanic an academy act teaches.
+  const calm = { planets: {}, fleets: {} };
+  it('свой космический бой, бой трёх сторон и мир за лимитом поднимают свою вставку', () => {
+    const started = [
+      { type: 'battle.started', payload: { phase: 'orbital', attacker: 'me', defender: 'x' } },
+    ];
+    expect(introForEvents(started, calm, 'me', false)).toBe('spaceBattle');
+    const three = {
+      ...calm,
+      battles: { b: { sides: [{ owner: 'me' }, { owner: 'x' }, { owner: 'y' }] } },
+    } as never;
+    expect(introForEvents([{ type: 'battle.round', payload: {} }], three, 'me', false)).toBe(
+      'multiSide',
+    );
+    const captured = [{ type: 'planet.captured', payload: {} }];
+    expect(introForEvents(captured, calm, 'me', false, () => true)).toBe('beyondLimit');
+    expect(introForEvents(captured, calm, 'me', false, () => false)).toBeNull();
+    expect(introForEvents(started, calm, 'me', true)).toBeNull();
+  });
 });

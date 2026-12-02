@@ -43,6 +43,8 @@ import { buildBuilding, buildUnit, canOrder, data, upgradeBuilding } from './gam
 import { BUILD_ICON, unitIconHtml } from './icons';
 import { selPlanet } from './interaction';
 import { type IntroCard, parseSeenIntros, resolveIntro } from './intros';
+import { actOffer } from '../../decisions/academyOffer';
+import { qualifications } from './lessonQualifications';
 import { jumpToPing } from './mapCamera';
 import { ownerColor, youColor } from './mapPalette';
 import type { MetaState } from './meta';
@@ -290,9 +292,14 @@ function seenIntrosKey(): string {
 function showIntro(card: IntroCard): void {
   const el = document.getElementById('intro');
   if (!el) return;
+  // ONB-26: name the academy act that teaches this mechanic as a chain, while unpassed.
+  const act = actOffer(card.id, qualifications(game.callsign()));
+  const actLine = act
+    ? `<span class="in-act">${esc(t('onb.intro.act', { act: t('gw.lesson.' + act) }))}</span>`
+    : '';
   el.innerHTML =
     `<div class="inbox"><span class="in-ic">✦</span><div class="in-text"><b>${esc(t(card.titleKey))}</b>` +
-    `<span>${esc(t(card.bodyKey))}</span></div><button class="in-ok">${t('onb.intro.ok')}</button></div>`;
+    `<span>${esc(t(card.bodyKey))}</span>${actLine}</div><button class="in-ok">${t('onb.intro.ok')}</button></div>`;
   // В хабе подсказка встаёт над его нижними вкладками: иначе первое нажатие по вкладке
   // уходит в подсказку и только убирает её (аудит интерфейса 2026-11-20).
   const nav = document.body.classList.contains('hub-open')

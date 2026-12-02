@@ -21,9 +21,12 @@
  */
 
 import { woundedAfterGroundBattle, type WoundedWorld } from '../../decisions/woundedAfterBattle';
+import { inMultiSideBattle, spaceBattleStarted } from '../../decisions/academyOffer';
+import type { GameState } from '../../packages/shared-core/src/index';
 
 /** Ключ обучающей вставки. */
-export type IntroKey = 'asyncDelay' | 'retreat' | 'patrol' | 'hospital';
+export type IntroKey =
+  'asyncDelay' | 'retreat' | 'patrol' | 'hospital' | 'spaceBattle' | 'multiSide' | 'beyondLimit';
 
 /** Какой приказ какую вставку объясняет (правило 3). */
 const BY_ACTION: Record<string, IntroKey> = {
@@ -53,10 +56,18 @@ export function introFor(actionType: string, tourActive: boolean, net: boolean):
  */
 export function introForEvents(
   events: readonly { readonly type: string; readonly payload: unknown }[],
-  state: WoundedWorld,
+  state: WoundedWorld & { battles?: GameState['battles'] },
   me: string,
   tourActive: boolean,
+  beyondLimit: () => boolean = () => false,
 ): IntroKey | null {
   if (tourActive) return null;
-  return woundedAfterGroundBattle(events, state, me) ? 'hospital' : null;
+  if (woundedAfterGroundBattle(events, state, me)) return 'hospital';
+  // ONB-26: first contact with a mechanic an academy act teaches. `beyondLimit` is asked
+  // only after a capture — the walk over the map is not for every batch of events.
+  if (events.some((e) => e.type.startsWith('battle.')) && inMultiSideBattle(state, me))
+    return 'multiSide';
+  if (spaceBattleStarted(events, me)) return 'spaceBattle';
+  if (events.some((e) => e.type === 'planet.captured') && beyondLimit()) return 'beyondLimit';
+  return null;
 }
