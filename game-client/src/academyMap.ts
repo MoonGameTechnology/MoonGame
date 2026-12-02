@@ -29,6 +29,14 @@ import {
   SPACE_RAID,
   SPACE_RAID_SHIPS,
 } from '../../decisions/academySpaceBattle';
+import {
+  SPIES_CREDITS,
+  SPIES_FRIGATES,
+  SPIES_GARRISON,
+  SPIES_HOME_TROOPS,
+  SPIES_SEED,
+  SPY_ID,
+} from '../../decisions/academySpies';
 
 /** One map per operation. Only its opening stock is supplied; every subsequent change
  *  is made by the normal production, transport, combat or hero command. */
@@ -39,9 +47,10 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   const hero = act === 'flagship-support';
   const space = act === 'space-battle';
   const third = act === 'third-side';
+  const spies = act === 'spies';
   const map = parseMatchMap({
     id: 'training-' + act,
-    seed: 'academy-' + act,
+    seed: spies ? SPIES_SEED : 'academy-' + act,
     edge: 'hull',
     techRules: {
       ruleset: 'main',
@@ -56,7 +65,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     slots: {
       pilot: {
         team: 'A',
-        resources: { credits: 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
+        resources: { credits: spies ? SPIES_CREDITS : 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
       },
     },
     players: {
@@ -85,7 +94,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
           { type: 'radar', level: defense ? 3 : 1 },
           { type: 'shipyard', level: 2 },
         ],
-        garrison: [{ unit: 'militia', count: LANDING_TROOPS }],
+        garrison: [{ unit: 'militia', count: spies ? SPIES_HOME_TROOPS : LANDING_TROOPS }],
       },
       [GUIDE_ASSAULT]: {
         position: air ? { x: 24, y: 3 } : defense ? { x: 72, y: -37 } : { x: 55, y: -32 },
@@ -93,7 +102,11 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         planetType: 'terran',
         owner: hero ? 'pilot' : 'patrol',
         buildings: defense || air ? [{ type: 'spaceport' }] : [],
-        garrison: landing || air || third ? [{ unit: 'militia', count: 1 }] : [],
+        garrison: spies
+          ? [{ unit: 'militia', count: SPIES_GARRISON }]
+          : landing || air || third
+            ? [{ unit: 'militia', count: 1 }]
+            : [],
       },
       [LESSON_RELAY]: {
         position: air ? { x: 118, y: 116 } : { x: 34, y: 142 },
@@ -104,7 +117,17 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
-    fleets: third
+    fleets: spies
+      ? {
+          // ONB-23: an empty landing fleet at home; the troops wait in the home garrison
+          // until recon tells how many the pirate world needs.
+          [LESSON_FLEET]: {
+            owner: 'pilot',
+            location: LESSON_HOME,
+            units: [{ unit: 'frigate', count: SPIES_FRIGATES, modules: ['cargo_bay'] }],
+          },
+        }
+      : third
       ? {
           // ONB-22: the pirates hold the world, Vega sets out against them at once, and the
           // player's landing fleet waits at home — at war with both until a peace is made.
@@ -174,13 +197,15 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     },
   });
   s.mapId = map.id;
-  s.intel = {
-    [seat.id]: [GUIDE_ASSAULT, LESSON_RELAY].map((target) => ({
-      kind: 'planet',
-      target,
-      until: s.time + 7 * 86400000,
-    })),
-  };
+  // ONB-23: the pirate world stays in the fog — what its garrison is, the spy finds out.
+  if (!spies)
+    s.intel = {
+      [seat.id]: [GUIDE_ASSAULT, LESSON_RELAY].map((target) => ({
+        kind: 'planet',
+        target,
+        until: s.time + 7 * 86400000,
+      })),
+    };
   if (air) {
     s.planets[GUIDE_ASSAULT]!.hangar = [{ id: raidWing, units: [{ unit: 'bomber', count: 1 }] }];
     s.planets[LESSON_HOME]!.hangar = airGroups.map((unit) => ({
@@ -202,6 +227,14 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     // its favour toward the player, so an offered peace is accepted on the spot.
     (s as { approval?: Record<string, Record<string, number>> }).approval = {
       [RIVAL]: { [seat.id]: FAVOUR_BASE, patrol: 0 },
+    };
+  }
+  if (spies) {
+    // One spy resting in the capital: the roster is otherwise created on the first order.
+    s.capital = { ...s.capital, [seat.id]: LESSON_HOME };
+    s.spies = {
+      ...s.spies,
+      [seat.id]: [{ id: SPY_ID, gen: 1, state: 'rest', location: LESSON_HOME }],
     };
   }
   if (hero) {
