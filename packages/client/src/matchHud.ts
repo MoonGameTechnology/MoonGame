@@ -871,7 +871,7 @@ function sideView(
       : getStance(state, viewerId, owner) === 'war' ? 'enemy' : 'neutral',
     stacks: stacks.map((s) => ({ ...s, ...(s.modules ? { modules: [...s.modules] } : {}) })),
     role: attacks(side) ? 'attacker' : 'defender',
-    ...(side.stance === 'attack' ? { attackOrdered: true } : {}),
+    ...(side.stance ? { attackOrdered: side.stance === 'attack' } : {}),
     ...(attacks(side) && (side.nextAttackAt ?? battle.nextRoundAt) !== undefined
       ? { attackStartedAt: side.attackStartedAt, nextAttackAt: side.nextAttackAt ?? battle.nextRoundAt } : {}),
   };

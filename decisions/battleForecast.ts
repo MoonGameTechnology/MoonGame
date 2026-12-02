@@ -46,7 +46,7 @@ export interface ForecastSide {
   /** Союзник — сторона в моей колонке окна: его победа — моя победа (правило 1). */
   ally?: boolean;
   role: 'attacker' | 'defender';
-  /** Explicit attack override, independently of the initial role. */
+  /** Explicit fire order, independently of the initial role. */
   attackOrdered?: boolean;
   /** Known personal deadline; the caller supplies the current match clock. */
   nextAttackAt?: number;

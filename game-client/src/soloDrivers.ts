@@ -229,18 +229,18 @@ export function initSoloDrivers(host: SoloHost): SoloDrivers {
         if (g.id <= f.id) continue; // пара обрабатывается один раз
         if (!g.location || g.movement || shipsEngaged(s, g) || isMineFleet(g, data)) continue;
         if (f.owner === g.owner || f.location !== g.location) continue;
-        // Бой начинается со стороны игрока, если он в паре есть.
-        const myFleet = f.owner === me ? f : g.owner === me ? g : f;
-        const foeFleet = myFleet === f ? g : f;
+        // The solo fallback may order an opponent to engage, never the human player's fleet.
+        const attacker = f.owner === me ? g : f;
+        const defender = attacker === f ? g : f;
         // Отказ ядра (чаще всего стороны не во вражде: в FFA все начинают в мире) стоит
         // прогона редьюсера, а цикл гоняется каждый кадр. Отвергнутую пару не пережимаем:
         // повтор — в новом часе мира, на другом узле или когда сменились отношения сторон.
         const pair = `${f.id}|${g.id}`;
         const key = `${Math.floor(s.time / HOUR)}|${f.location}|${getStance(s, f.owner, g.owner)}`;
         if (unclashed.get(pair) === key) continue;
-        host.applyLocal(engageFleet(myFleet.owner, myFleet.id, foeFleet.id));
+        host.applyLocal(engageFleet(attacker.owner, attacker.id, defender.id));
         const after = host.state();
-        const engaged = after.fleets[myFleet.id];
+        const engaged = after.fleets[attacker.id];
         if (!engaged || !shipsEngaged(after, engaged)) unclashed.set(pair, key);
         else unclashed.delete(pair);
       }

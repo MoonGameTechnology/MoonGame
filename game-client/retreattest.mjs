@@ -156,6 +156,14 @@ try {
     // слала приказ без точки, и флот оставался под огнём на том же узле.
     const staged = await page.evaluate(() => window.__retreatTest.stageBattle());
     assert(staged.battle, `бой собран (${JSON.stringify(staged)})`);
+    // A fighting fleet can use the normal Move command to queue a destination.
+    await page.locator('#cmdbar [data-cmd="move"]').click();
+    const destination = await page.evaluate((id) => window.__retreatTest.screen(id), staged.home);
+    await page.mouse.click(destination.x, destination.y);
+    const waiting = await page.evaluate((id) => window.__retreatTest.state().fleets[id], staged.mine);
+    assert.deepEqual(waiting.resume, { to: staged.home, ordered: true });
+    assert.equal(waiting.battleId, staged.battle);
+    assert.equal(waiting.movement, null);
     await page.evaluate((id) => window.__retreatTest.openBattle(id), staged.battle);
     const retreatBtn = page.locator(`#battlewin [data-battle-retreat="${staged.mine}"]`);
     await retreatBtn.waitFor({ state: 'visible' });

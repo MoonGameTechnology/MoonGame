@@ -155,9 +155,7 @@ body #constructor.pw-production { padding:0; }
 #constructor.pw-production .pw-ground .pw-fitting-dialog .pw-bays,
 #constructor.pw-production .pw-ground .pw-fitting-tools { display:none; }
 #constructor.pw-production .pw-catalog-heading { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:6px; }
-#constructor.pw-production .pw-catalog-heading:has(.pw-subtabs) { flex-wrap:wrap; }
-#constructor.pw-production .pw-catalog-heading .pw-subtabs { display:flex; flex:1 1 auto; gap:4px; margin:0; }
-#constructor.pw-production .pw-catalog-heading .cn-tab { min-height:44px; }
+#constructor.pw-production .pw-catalog-heading > [data-cntpl]:only-child { margin-inline-start:auto; }
 #constructor.pw-production .pw-catalog-heading h2 { font-size:15px; font-weight:700; margin:0; }
 #constructor.pw-production .pw-catalog-heading button { min-height:44px; font-size:12px; padding:7px 9px; background:#0a202c; color:#e1f0f3; border:1px solid #24434f; border-radius:9px; }
 #constructor.pw-production .pw-fit-stats > summary { display:flex; align-items:center; min-height:44px; font-size:12px; cursor:pointer; }
@@ -611,3 +609,7 @@ body.holo-ui #constructor.pw-production :is(.pw-catalog-tile .pw-catalog-actions
 
 #constructor .pw-missile-count { display:flex; align-items:center; justify-content:space-between; margin:4px 0; }
 #constructor .pw-missile-count button { min-width:44px; min-height:44px; }
+
+.pw-ground-rally { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.pw-ground-rally > * { min-height: 44px; max-width: 100%; }
+.pw-ground-rally [aria-pressed="true"] { color: var(--cyan); border-color: currentColor; }

@@ -20,6 +20,7 @@ import { laneRoad, pointAlong, shipsEngaged } from '../../packages/shared-core/s
 import { prepareArmy } from '../../decisions/actions';
 import { t } from '../../localization/runtime';
 import { assaultTargetOk } from '../../decisions/aimTargets';
+import { fleetCombatOrdersEnabled } from './matchRulesCatalog';
 import { engageOrders } from '../../decisions/engageOrders';
 import {
   chainMode,
@@ -193,7 +194,7 @@ export function mobileTargetLabel(target: MobileOrderTarget): string {
 }
 
 /** Same existing engage/march actions for mouse and confirmed phone targeting. Кому какой
- *  приказ — `engageOrders.ts` (ATK-3): у цели приказ получает один флот, остальных втянет бой. */
+ *  приказ — `engageOrders.ts` (ATK-3): у цели флот открывает огонь, издалека — идёт к её узлу. */
 export function engageTarget(target: Fleet): void {
   const s = game.world();
   const ME = game.me();
@@ -201,8 +202,12 @@ export function engageTarget(target: Fleet): void {
     const f = s.fleets[id];
     return f ? [{ id, location: f.location ?? null, engaged: shipsEngaged(s, f) }] : [];
   });
-  const plan = engageOrders(fleets, target.location ?? null);
-  for (const id of plan.engage) if (playerOrder(engageFleet(ME, id, target.id))) break;
+  const individual = fleetCombatOrdersEnabled();
+  const plan = engageOrders(fleets, target.location ?? null, individual);
+  for (const id of plan.engage) {
+    const accepted = playerOrder(engageFleet(ME, id, target.id));
+    if (accepted && !individual) break;
+  }
   for (const id of plan.march) playerOrder(moveFleet(ME, id, target.location!));
   if (plan.adrift) game.note(t('hint.engage-in-flight'));
 }

@@ -137,6 +137,12 @@ export function initBattleView(host: BattleViewHost): void {
     // Отступление из окна боя — тот же прицел, что и кнопкой боковой панели.
     retreat: (fleetId) => armRetreat(fleetId),
     view: {
+      courseDestination: id => {
+        const course = game.world().fleets[id]?.resume;
+        if (!course?.ordered) return undefined;
+        return 'to' in course ? game.placeName(course.to)
+          : `${game.placeName(course.toEdge.from)} – ${game.placeName(course.toEdge.to)}`;
+      },
       color: ownerColor,
       ownerName: (owner) => (owner ? (game.seatName(owner) ?? owner) : t('side.neutral')),
       tiles: (side, limit, color) =>

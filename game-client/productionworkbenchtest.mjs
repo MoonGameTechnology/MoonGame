@@ -189,7 +189,25 @@ try {
     await page.locator('#constructor [data-pw-building="shipyard"]').first().click();
     assert.ok(await page.locator('#constructor [data-bw="shipyard"].pw-anchor').count());
     await page.evaluate(withPassive => window.__productionReserve(withPassive), width === 320);
+    await openLane(page, 'shuttles');
+    const portHeader = page.locator('#constructor .pw-cat-head');
+    for (const section of ['missiles', 'squads']) {
+      const tab = portHeader.locator(`[data-ctab="${section}"]`);
+      await tab.click();
+      assert.equal(await tab.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator(`#constructorbody [data-ctab="${section}"]`).count(), 0);
+    }
     await openLane(page, 'mobilization');
+    await page.locator('#constructor [data-ctab="infantry"]').click();
+    const autoLoad = page.locator('#constructor [data-ground-auto]');
+    const receiver = page.locator('#constructor [data-ground-fleet]');
+    assert.ok(await receiver.inputValue(), 'a home fleet can receive the troops');
+    await autoLoad.click();
+    assert.equal(await autoLoad.getAttribute('aria-pressed'), 'true');
+    await page.locator('#constructor [data-ctab="vehicles"]').click();
+    assert.equal(await autoLoad.getAttribute('aria-pressed'), 'true');
+    await autoLoad.click();
+    assert.equal(await autoLoad.getAttribute('aria-pressed'), 'false');
     const tabsFit = await page.locator('#constructor .pw-cat-head').evaluate(head => {
       const tabs = head.querySelector('.pw-subtabs');
       const bounds = head.getBoundingClientRect();

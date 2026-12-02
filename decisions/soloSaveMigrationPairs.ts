@@ -626,6 +626,11 @@ export const SESSION_TRADE_SOLO_MIGRATION = after(WITHDRAW_OFFER_SOLO_MIGRATION,
 /** Scout movement reads the existing fleet composition and saved route. */
 export const SCOUT_PASSAGE_SOLO_MIGRATION = after(SESSION_TRADE_SOLO_MIGRATION, { toRules: '0aa32826a045b4' });
 
+// Both the post-battle destination and the ground production receiver are optional.
+export const FLEET_ORDERS_SOLO_MIGRATION = after(SCOUT_PASSAGE_SOLO_MIGRATION, {
+  toRules: '1034d79d181321',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -703,4 +708,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   WITHDRAW_OFFER_SOLO_MIGRATION,
   SESSION_TRADE_SOLO_MIGRATION,
   SCOUT_PASSAGE_SOLO_MIGRATION,
+  FLEET_ORDERS_SOLO_MIGRATION,
 ];

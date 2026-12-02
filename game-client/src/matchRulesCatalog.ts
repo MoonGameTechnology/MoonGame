@@ -19,6 +19,7 @@ export function networkProbe(action: Action): string | null | undefined {
 export function sequentialUnitOrders(): boolean {
   return !selected || selected.view?.sequentialUnitOrders === true;
 }
+export function fleetCombatOrdersEnabled(): boolean { return !selected || selected.view?.fleetCombatOrders === true; }
 export function fortressDeployPrice(): ResourceBag {
   return selected?.view?.fortressDeployCost ?? FORTRESS_DEPLOY_COST;
 }

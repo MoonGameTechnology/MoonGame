@@ -3,7 +3,6 @@ import { MAX_WAITING_ORDERS, unitOrderRoom } from '../../packages/shared-core/sr
 import { productionRequirements } from '../../decisions/productionRequirements';
 import { matchUnitHours, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
-import { catalogTabs } from './productionFrame';
 import { data } from './gameData';
 import { completedUnitSpend } from './economy';
 import { cost, displayUnit, esc, fmtDur } from './format';
@@ -24,7 +23,7 @@ export function productionCatalogHeading(section?: string): string {
   };
   const ground = section === 'infantry' || section === 'vehicles';
   const title = section === 'squads' || section === 'missiles'
-    ? catalogTabs('shuttles', section)
+    ? ''
     : `<h2>${t(labels[section ?? 'ships'] ?? 'production.catalog.ships')}</h2>`;
   return `<header class="pw-catalog-heading">${title}${ground ? '' : `<button class="cn-tplbtn" data-cntpl>${t('production.templates')}</button>`}</header>`;
 }

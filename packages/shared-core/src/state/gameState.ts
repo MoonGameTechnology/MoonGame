@@ -437,6 +437,8 @@ export interface PlayerReward {
 
 
 export interface Planet {
+  /** Destination for newly produced ground units on this world. */
+  groundRally?: { fleetId: string; enabled: boolean };
   id: PlanetId;
   /** Owning player, or null for a neutral / unclaimed sector. */
   owner: PlayerId | null;
@@ -795,12 +797,9 @@ export interface Fleet {
    *  `fleet.retreat` — the disengaging fleet flees faster while `now < it`. Absent =
    *  no boost. Read by the `fleet.speed` hook. */
   retreatHasteUntil?: number;
-  /** Where a fleet a ROAD battle pulled off its march was heading (ROADS-8): the rest of
-   *  its order, kept while it fights and resumed once the fight is over and the fleet is
-   *  free. Set only while the fleet is in that battle — every way out of it consumes the
-   *  field. Absent = the fleet stood still when the fight found it (an ambush, a parked
-   *  fleet) or it was not a road battle. */
-  resume?: FleetResume;
+  /** Destination to resume once combat releases the fleet. A course issued in battle
+   *  replaces its interrupted march and also applies after a stalemate. */
+  resume?: FleetResume & { ordered?: true };
   /** World-time deadline shared by the fleet's zonal air and missile defence. */
   pdCooldownUntil?: number;
 }

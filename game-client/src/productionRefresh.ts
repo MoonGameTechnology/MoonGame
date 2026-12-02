@@ -30,6 +30,10 @@ function availability(host: ProductionRefreshHost): string {
     state.capital?.[me],
     player?.stewardHoldPoints,
     state.rallyPoints?.[me],
+    ...(host.tab() === 'infantry' || host.tab() === 'vehicles' ? [
+      state.planets[host.planet()]?.groundRally,
+      Object.values(state.fleets).filter(f => f.owner === me && f.location === host.planet() && !f.movement).map(f => f.id),
+    ] : []),
     Object.values(state.planets)
       .filter((p) => p.owner === me)
       .map((p) => [p.id, p.buildings]),

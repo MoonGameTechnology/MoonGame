@@ -468,6 +468,9 @@ export const designateCapital = (playerId: string, planetId: string) =>
   act(playerId, 'capital.designate', { planetId });
 /** Точка сбора мира-верфи (RALLY-1): куда сами летят построенные там корабли. `null`
  *  снимает точку. */
+export const setGroundRally = (playerId: string, planetId: string, fleetId: string, enabled: boolean) =>
+  act(playerId, 'army.rally', { planetId, fleetId, enabled });
+
 export const setRallyPoint = (playerId: string, planetId: string, to: string | null) =>
   act(playerId, 'rally.point', { planetId, to });
 
