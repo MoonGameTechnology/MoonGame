@@ -7,6 +7,7 @@ export function useNetworkRules(rules?: MatchRulesCatalog): void {
   actions = rules ? new Set(rules.actions) : undefined;
 }
 export function supportsSessionTrade(): boolean { return !selected || selected.view?.sessionTrade === true; }
+export function scoutPassageEnabled(): boolean { return !selected || selected.view?.scoutPassage === true; }
 export function networkClockScale(): number { return selected?.clockScale ?? 1; }
 export function networkConfig(): MatchConfig | undefined { return selected?.config; }
 /** Modern local reducers cannot veto valid commands belonging to another engine. */
@@ -15,6 +16,10 @@ export function networkProbe(action: Action): string | null | undefined {
   if (!actions) return undefined;
   return actions.has(action.type) ? null : 'E_UNKNOWN_ACTION';
 }
+export function sequentialUnitOrders(): boolean {
+  return !selected || selected.view?.sequentialUnitOrders === true;
+}
+export function fleetCombatOrdersEnabled(): boolean { return !selected || selected.view?.fleetCombatOrders === true; }
 export function fortressDeployPrice(): ResourceBag {
   return selected?.view?.fortressDeployCost ?? FORTRESS_DEPLOY_COST;
 }

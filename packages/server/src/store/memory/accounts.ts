@@ -181,11 +181,13 @@ export class MemoryUserStore implements UserStore {
     passHash: string,
     email?: string,
     receipt?: UserRecord['termsAcceptance'],
-    external?: { discordId?: string; portrait?: number },
+    external?: { discordId?: string; vkId?: string; portrait?: number },
   ): Promise<
     { ok: true; userId: string } | { ok: false; code: 'E_LOGIN_TAKEN' | 'E_EMAIL_TAKEN' }
   > {
     const key = login.toLowerCase();
+    if (external?.vkId && [...this.byLogin.values()].some(user => user.vkId === external.vkId))
+      return Promise.resolve({ ok: false, code: 'E_LOGIN_TAKEN' });
     if (external?.discordId && [...this.byLogin.values()].some(user => user.discordId === external.discordId))
       return Promise.resolve({ ok: false, code: 'E_LOGIN_TAKEN' });
     const skeletons = loginSkeletons(login);
@@ -194,11 +196,18 @@ export class MemoryUserStore implements UserStore {
     const mail = email?.toLowerCase();
     if (mail && this.byEmail(mail)) return Promise.resolve({ ok: false, code: 'E_EMAIL_TAKEN' });
     const userId = randomUUID();
-    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}), ...(external?.discordId ? { discordId: external.discordId } : {}) });
+    this.byLogin.set(key, { userId, login, passHash, registrationReward: true, ...(receipt && { termsAcceptance: receipt }), ...(mail ? { email: mail } : {}), ...(external?.discordId ? { discordId: external.discordId } : {}), ...(external?.vkId ? { vkId: external.vkId } : {}) });
     for (const skeleton of skeletons) this.skeletons.add(skeleton);
     if (external?.portrait && this.profiles)
       return this.profiles.save(userId, { ...defaultAppearance(), portrait: external.portrait }).then(() => ({ ok: true, userId }));
     return Promise.resolve({ ok: true, userId });
+  }
+
+  findByVkId(vkId: string): Promise<UserRecord | null> {
+    for (const user of this.byLogin.values()) {
+      if (user.vkId === vkId && !user.deletionRequestedAt) return Promise.resolve(user);
+    }
+    return Promise.resolve(null);
   }
 
   findByDiscordId(discordId: string): Promise<UserRecord | null> {

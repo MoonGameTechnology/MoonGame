@@ -154,7 +154,8 @@ export function initMobileHud(host: MobileHudHost) {
   // «Курс» в ряду команд. Ряд виден, только пока в нём есть кнопка (UIX-10.5).
   const pingButton = document.createElement('button');
   pingButton.type = 'button';
-  pingButton.className = 'btn-second';
+  pingButton.className = 'mobile-ping btn-second';
+  pingButton.innerHTML = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 11-7 11s-7-6-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   pingButton.dataset.mobile = 'ping';
   const summaryButton = document.createElement('button');
   summaryButton.type = 'button';
@@ -163,7 +164,7 @@ export function initMobileHud(host: MobileHudHost) {
   const lifted = LIFTED.map(liftedButton);
   quick.appendChild(summaryButton);
   for (const b of lifted) quick.appendChild(b);
-  quick.appendChild(pingButton);
+  head.insertBefore(pingButton, info);
   sheet.appendChild(head);
   sheet.appendChild(tabs);
   sheet.appendChild(choices);
@@ -363,12 +364,13 @@ export function initMobileHud(host: MobileHudHost) {
       const infoLabel = expanded ? t('hud.mobile.collapse') : t('hud.mobile.details');
       setAttr(info, 'aria-label', infoLabel);
       setAttr(info, 'title', infoLabel);
-      setText(pingButton, t('side.world.ping'));
+      setAttr(pingButton, 'aria-label', t('side.world.ping'));
+      setAttr(pingButton, 'title', t('side.world.ping'));
       setText(summaryButton, t('hud.mobile.summary'));
       const noSummary = !expanded || !host.side.querySelector('[data-act="fleetinfo"]');
       const noPing = !host.side.querySelector('[data-act="ping"]') || !key.startsWith('planet:');
       setHidden(summaryButton, noSummary);
-      setHidden(pingButton, noPing);
+      setHidden(pingButton, mode || choosing || noPing);
       let noLift = true;
       for (const b of lifted) {
         const src = key.startsWith('planet:') ? liftedSource(host.side, b.dataset.lift!) : null;
@@ -376,7 +378,7 @@ export function initMobileHud(host: MobileHudHost) {
         setHidden(b, !src);
         if (src) noLift = false;
       }
-      setHidden(quick, mode || choosing || (noSummary && noPing && noLift));
+      setHidden(quick, mode || choosing || (noSummary && noLift));
     },
   };
 }

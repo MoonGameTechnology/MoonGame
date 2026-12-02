@@ -147,9 +147,8 @@ describe('ATK-3 — бой «Атаки» втягивает ждавших у �
     const battle = only(s);
     expect(battle.sides.map((x) => x.owner).sort()).toEqual(['p1', 'p1', 'p2']);
     expect(s.fleets.A2?.battleId).toBe(battle.id);
-    // Поэтому клиент шлёт `fleet.engage` одному флоту из выделенных у цели: второй приказ
-    // получил бы отказ — флот уже дерётся.
-    expect(errCode(kernel.applyAction(s, engage('A2', 'D', 'p1'), ctx))).toBe('E_IN_BATTLE');
+    const ordered = ok(kernel.applyAction(s, engage('A2', 'D', 'p1'), ctx));
+    expect(only(ordered).sides.find(side => side.ref.kind === 'fleet' && side.ref.fleetId === 'A2')?.stance).toBe('attack');
   });
 
   it('НЕ ВРАГ никому в бою не втягивается: втягивает вражда, а не соседство', () => {
@@ -170,7 +169,7 @@ describe('ATK-3 — бой «Атаки» втягивает ждавших у �
     expect(s.fleets.E?.battleId).toBeFalsy();
   });
 
-  it('ВТЯНУТЫЙ стреляет сразу, как всякий вступивший; «Атакующий» — через интервал, как раньше', () => {
+  it('Стоящий флот отвечает на огонь, а флот с приказом атакует через интервал', () => {
     const s = ok(
       kernel.applyAction(
         world([
@@ -185,7 +184,8 @@ describe('ATK-3 — бой «Атаки» втягивает ждавших у �
 
     const side = (fleetId: string) =>
       only(s).sides.find((x) => x.ref.kind === 'fleet' && x.ref.fleetId === fleetId);
-    expect(side('A2')?.nextAttackAt).toBe(NOW);
+    expect(side('A2')?.stance).toBe('defense');
+    expect(side('A2')?.nextAttackAt).toBeUndefined();
     expect(side('A1')?.nextAttackAt).toBe(NOW + hoursToMs(ctx, 1));
   });
 });

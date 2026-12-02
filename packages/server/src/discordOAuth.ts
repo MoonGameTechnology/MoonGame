@@ -1,3 +1,4 @@
+import { returnToAndroid } from './oauthAndroidReturn';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { blockedPublicName, reservedStaffName, validLogin } from '@void/protocol';
@@ -144,13 +145,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
         if (!q.error && (typeof q.code !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(q.code))) return fail();
         const params = new URLSearchParams({state:q.state, ...(q.error ? {error:'denied'} : {code:String(q.code)})});
         const link = `intent://discord/return?${params}#Intent;scheme=averion;package=${mobile.app};end`;
-        // Chrome may require a fresh tap before launching another app after an OAuth redirect.
-        const launch = "location.replace(document.querySelector('a').href)";
-        const hash = createHash('sha256').update(launch).digest('base64');
-        return reply.header('Cache-Control','no-store').header('Referrer-Policy','no-referrer')
-          .header('Content-Security-Policy',`default-src 'none'; frame-ancestors 'none'; base-uri 'none'; script-src 'sha256-${hash}'`)
-          .type('text/html').send(
-          `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Averion</title><h1>Averion</h1><p><a href="${link.replaceAll('&','&amp;')}">Вернуться в игру / Return to game</a></p><script>${launch}</script></html>`);
+        return returnToAndroid(reply, link);
       }
       if (redeem && (!mobile || typeof q.verifier !== 'string' || !/^[a-f0-9]{64}$/.test(q.verifier) ||
           createHash('sha256').update(q.verifier).digest('hex') !== mobile.challenge)) return fail();

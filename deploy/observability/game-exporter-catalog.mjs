@@ -5,6 +5,7 @@ export const ACTION_TYPES = new Set([
   'ally.order',
   'army.load',
   'army.prepare',
+  'army.rally',
   'army.unload',
   'arsenal.sync',
   'battle.attack',

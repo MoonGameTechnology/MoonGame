@@ -1,9 +1,9 @@
 import type { GameModule, HandlerContext } from '../kernel/module';
-import type { Fleet, LoadingClaim, UnloadingClaim } from '../state/gameState';
+import type { Fleet, LoadingClaim, Planet, UnloadingClaim } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { hoursToMs } from '../action/types';
 import { defHasTrait } from '../data/traits';
-import { mergeStacks } from '../util/stacks';
+import { findHealthyStack, mergeStacks } from '../util/stacks';
 import {
   armyFreeGroups,
   selectArmySources,
@@ -68,6 +68,53 @@ function claimedCargo(fleet: Fleet, data: GameData): number {
   return n;
 }
 
+function scheduleLoad(h: HandlerContext, fleet: Fleet, planet: Planet, unit: string, count: number,
+  sources: NonNullable<LoadingClaim['sources']>, first?: LoadingClaim['first']): void {
+  const doneAt = h.ctx.now + hoursToMs(h.ctx, LOAD_HOURS);
+  const claim: LoadingClaim = {
+    unit,
+    count,
+    sources,
+    ...(first ? { first } : {}),
+    from: planet.id,
+    startAt: h.ctx.now,
+    doneAt,
+  };
+  fleet.loading = fleet.loading ?? [];
+  fleet.loading.push(claim);
+  h.schedule(doneAt, 'army.load.done', { fleetId: fleet.id });
+  h.emit('army.loading', {
+    fleetId: fleet.id,
+    planetId: planet.id,
+    unit,
+    count,
+    owner: fleet.owner,
+    doneAt,
+  });
+}
+
+/** Reserve only the new recruits, using the same timed claims as manual loading. */
+function loadNewTroops(h: HandlerContext, planet: Planet, unit: string, count: number, modules?: string[],
+  snapshot?: { stars: Record<string, number>; rarity: Record<string, string> }): void {
+  if (!planet.groundRally?.enabled) return;
+  const fleet = h.state.fleets[planet.groundRally.fleetId];
+  const def = h.ctx.data.units[unit];
+  if (!fleet || fleet.owner !== planet.owner || fleet.location !== planet.id || fleet.movement ||
+      fleet.battleId || fleet.assaultLanding || !def || def.domain !== 'ground' ||
+      defHasTrait(def, 'immobile') || garrisonUnderAssault(h.state, planet.id)) return;
+  const size = def.stats.cargoSize;
+  const fit = size > 0 ? Math.floor(fleetHoldFree(h.state, fleet, h.ctx.data) / size) : count;
+  if (fit <= 0) return;
+  const stack = findHealthyStack(planet.garrison, unit, modules, 0,
+    snapshot ? { moduleStars: snapshot.stars, moduleRarity: snapshot.rarity } : undefined);
+  if (!stack) return;
+  const claims = groundClaims(h.state, planet.id);
+  prepareArmyGroups(h.state, planet.garrison, claims, h.ctx.data);
+  const group = stack.armyGroup!;
+  const take = Math.min(count, fit, armyFreeGroups(planet.garrison, claims).get(group) ?? 0);
+  if (take > 0) scheduleLoad(h, fleet, planet, unit, take, [{ group, count: take }]);
+}
+
 /**
  * Army — a base module (docs/modulesystem.md). Fleets (ships) and the planetary
  * ground army (tanks / drop-infantry / militia) are separate: ground units sit
@@ -81,8 +128,37 @@ function claimedCargo(fleet: Fleet, data: GameData): number {
  */
 export const armyModule: GameModule = {
   id: 'army',
-  version: '1.5.0',
+  version: '1.6.0',
   setup(api) {
+    api.onAction('army.rally', (action, h) => {
+      const p = action.payload as { planetId?: unknown; fleetId?: unknown; enabled?: unknown } | null;
+      if (typeof p?.planetId !== 'string' || typeof p.fleetId !== 'string' || typeof p.enabled !== 'boolean')
+        return h.reject('E_BAD_PAYLOAD');
+      const planet = h.state.planets[p.planetId];
+      if (!planet || planet.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+      if (!p.enabled && planet.groundRally?.fleetId === p.fleetId) {
+        planet.groundRally.enabled = false;
+        return;
+      }
+      const fleet = h.state.fleets[p.fleetId];
+      if (!fleet || fleet.owner !== action.playerId || fleet.location !== planet.id || fleet.movement)
+        return h.reject('E_NO_FLEET');
+      planet.groundRally = { fleetId: fleet.id, enabled: p.enabled };
+    });
+    api.on('unit.built', (event, h) => {
+      const p = event.payload as { planetId: string; owner: string; unit: string; count: number;
+        modules?: string[]; moduleSnapshot?: { stars: Record<string, number>; rarity: Record<string, string> } };
+      if (typeof p?.planetId !== 'string') return;
+      const planet = h.state.planets[p.planetId];
+      if (planet && planet.owner === p.owner && p.count > 0)
+        loadNewTroops(h, planet, p.unit, p.count, p.modules, p.moduleSnapshot);
+    });
+    api.on('planet.captured', (event, h) => {
+      const p = event.payload as { planetId?: unknown } | null;
+      if (typeof p?.planetId !== 'string') return;
+      const planet = h.state.planets[p.planetId];
+      if (planet) delete planet.groundRally;
+    });
     api.onAction('army.prepare', (action, h) => {
       const p = action.payload as { fleetId?: unknown } | undefined;
       if (typeof p?.fleetId !== 'string') return h.reject('E_BAD_PAYLOAD');
@@ -173,27 +249,7 @@ export const armyModule: GameModule = {
       // Привязка к ЗАПЛАНИРОВАННОМУ событию, а не к «сколько прошло с прошлого тика»,
       // — требование детерминизма: иначе момент погрузки зависел бы от того, каким
       // шагом звали `advanceTo` (сервер тикает секундами, тест — часами).
-      const doneAt = h.ctx.now + hoursToMs(h.ctx, LOAD_HOURS);
-      const claim: LoadingClaim = {
-        unit,
-        count,
-        sources,
-        ...(first ? { first } : {}),
-        from: planet.id,
-        startAt: h.ctx.now,
-        doneAt,
-      };
-      fleet.loading = fleet.loading ?? [];
-      fleet.loading.push(claim);
-      h.schedule(doneAt, 'army.load.done', { fleetId: fleet.id });
-      h.emit('army.loading', {
-        fleetId: fleet.id,
-        planetId: planet.id,
-        unit,
-        count,
-        owner: action.playerId,
-        doneAt,
-      });
+      scheduleLoad(h, fleet, planet, unit, count, sources, first);
     });
 
     /**

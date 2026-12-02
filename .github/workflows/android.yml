@@ -177,6 +177,7 @@ jobs:
           node patch-updater.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-vk-login.mjs
           node patch-rustore-push.mjs
 
       # Release build type: not debuggable, no signing config, so Gradle leaves the APK
@@ -309,6 +310,7 @@ jobs:
           node patch-updater.mjs
           node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
+          node patch-vk-login.mjs
           node patch-rustore-push.mjs
 
       - name: Assemble release APK (unsigned)

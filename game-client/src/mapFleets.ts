@@ -10,7 +10,7 @@
  * и вид голограммы и тип сектора модуль получает хуками {@link initMapFleets}: они живут в
  * `main.ts`, и импорт оттуда был бы циклом. Слои зовёт кадр `renderMap()`.
  */
-import { effectiveStats, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
+import { effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
 import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
@@ -35,13 +35,14 @@ import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { drawHolographicBattle } from './holographicEffects';
 import { selFleet, selFleets } from './interaction';
 import { visible, visibleOnMap, world } from './mapCamera';
-import { battleKnown, fleetSeen } from './mapFog';
+import { battleKnown, fleetSeen, known } from './mapFog';
 import { drawBattlePulse, targetBrackets } from './mapOverlays';
 import { ORBIT_COLOR, TAU, ownerColor } from './mapPalette';
 import { ORBIT_R_MAX, ringShown } from './orbitRing';
 import { isWingUnit } from './planetSummary';
 import { phaseOfId } from './pulseFx';
-import { chevronAlpha } from './semanticZoom';
+import { drawOrbitalFire } from './orbitalFire';
+import { artScale, chevronAlpha } from './semanticZoom';
 import { dominantUnit, glyphHalo, glyphScale, unitArchetype, unitShape, unitSizeClass } from './unitGlyphs';
 import { timeLeft } from './worldQueries';
 
@@ -293,10 +294,10 @@ export function drawFleets(now: number, lod: MapLod): void {
     // «p1-1» и «p2-3» длина одна, и все флоты матча заводили двигатели в такт.
     const engine = fxBreath(now, { period: 120, base: 0.55, amp: 0.45, phase: phaseOfId(f.id) });
 
-    // bombardment beam down to the planet
-    if (f.bombarding && f.location) {
+    // The pinned catalogue and current diplomacy decide whether the order is still firing.
+    if (f.bombarding && f.location && !f.movement && s.match.status === 'ongoing' && known(f.location)) {
       const target = s.planets[f.location];
-      if (target) {
+      if (target && isActivelyBombarding(s, f, (a, b) => getStance(s, a, b) === 'war', data)) {
         const pc = world(target.position);
         cx.strokeStyle = rgba('#ffb15f', 0.32);
         cx.lineWidth = 1;
@@ -306,6 +307,11 @@ export function drawFleets(now: number, lod: MapLod): void {
         cx.lineTo(pc.x, pc.y);
         cx.stroke();
         cx.setLineDash([]);
+        if (motionOn()) {
+          const clock = game.clock() + phaseOfId(f.id) * 1000;
+          const radius = detail > 0 ? 11.6 * artScale(detail) : lod.markerRadius;
+          drawOrbitalFire(cx, A, pc, clock, radius, detail > 0.45);
+        }
       }
     }
 

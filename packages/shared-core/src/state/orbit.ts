@@ -3,7 +3,13 @@ import { hasOrbit, isBombardable } from './sectorKind';
 import { isMineFleet } from './minefields';
 import { peek, peekValues } from '../util/draft';
 import type { GameData } from '../data/schemas';
-import type { Fleet, GameState, PlanetId, PlayerId } from './gameState';
+import type { Fleet, GameState, PlanetId, PlayerId, UnitStack } from './gameState';
+
+/** Read the hull capability from the match catalogue, including for previously pinned matches. */
+export function canShellFromOrbit(stack: UnitStack, data: GameData): boolean {
+  const hull = data.units[stack.unit];
+  return stack.count > 0 && !!hull && hull.orbitalBombardment !== false;
+}
 
 /**
  * THE one predicate for "this fleet is actively shelling the world below"
@@ -17,6 +23,7 @@ import type { Fleet, GameState, PlanetId, PlayerId } from './gameState';
  *    predicate, and not only in the `fleet.bombard` gate: damage and freeze read
  *    this one function, so a rule enforced at the action alone would fork the
  *    moment any other path flipped `bombarding` or a province's `kind`;
+ *  - at least one surviving hull can shell under this match’s catalogue;
  *  - bombardment is switched on and the fleet sits on the NEAR orbit of a world;
  *  - it is NOT pinned in a melee (`battleId`): a pinned fleet is busy fighting —
  *    it neither shells nor freezes the planet (bug-hunt MAJOR: a relief fleet
@@ -42,7 +49,7 @@ export function isActivelyBombarding(
   // Мина не обстреливает (ревью #1411): безоружный отряд морозил бы производство мира.
   // Приказ `fleet.bombard` мине уже не отдать, но правило живёт и в общем предикате —
   // по той же причине, по которой здесь стоят вид провинции и крепость.
-  if (isMineFleet(fleet, data)) {
+  if (isMineFleet(fleet, data) || !fleet.units.some(stack => canShellFromOrbit(stack, data))) {
     return false;
   }
   const planet = peek(state.planets, fleet.location);

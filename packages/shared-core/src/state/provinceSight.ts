@@ -2,7 +2,7 @@ import type { GameData } from '../data/schemas';
 import { peek, peekValues } from '../util/draft';
 import { fleetPositionAt, legT } from './fleetPosition';
 import { fleetSightBonus } from './fleetSight';
-import { isForkSite } from './forkSite';
+import { isProvinceSite } from './forkSite';
 import type { GameState, RoadPoint as Point } from './gameState';
 import { isMineFleet, isMissileFleet } from './minefields';
 import { mosaicCells, type MosaicSeed } from './mosaic';
@@ -31,7 +31,7 @@ function bandOf(index: CellIndex, x: number): number {
 const maps = new Map<string, { seeds: MosaicSeed[]; edge: GameState['mapEdge']; index: CellIndex }>();
 
 function cellsOf(state: GameState): CellIndex {
-  const planets = peekValues(state.planets).filter(p => !isForkSite(p));
+  const planets = peekValues(state.planets).filter(p => isProvinceSite(p));
   const key = state.mapId ?? '';
   const cached = maps.get(key);
   if (cached && cached.edge === state.mapEdge && cached.seeds.length === planets.length &&

@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { RING_OF } from '../../decisions/celestialRing';
+import { forkMarks } from '../../decisions/roadNetwork';
+import {
+  isProvinceSite,
+  isRouteJunction,
+  planRoute,
+  routeDistance,
+} from '../../packages/shared-core/src/index';
+import { mosaicBorderSegments, mosaicCells } from '../../packages/shared-core/src/state/mosaic';
+import { data } from './gameData';
+import { mapNodesFromState, mapPreset } from './mapCatalog';
+import { networkSeatPlan, newGame } from './matchSetup';
+import { generateFfa } from './ffaGenerator';
+
+describe.each(['ffa-4', 'ffa-14'] as const)('generated %s', (id) => {
+  it('replays the layout seed independently of the battle seed and survives a save round-trip', () => {
+    const first = generateFfa(id, 'Averion');
+    expect(generateFfa(id, 'Averion')).toEqual(first);
+    const second = generateFfa(id, 'Pioneer');
+    expect(second.map.sectors).not.toEqual(first.map.sectors);
+    expect(second.map.regions).not.toEqual(first.map.regions);
+    const seats = networkSeatPlan('ffa', id);
+    const state = newGame({ mapId: id, seats, layoutSeed: 'Averion', seed: 'battle' });
+    const saved = JSON.parse(JSON.stringify(state));
+    expect(mapNodesFromState(saved)).toEqual(mapNodesFromState(state));
+    expect(saved.mapGeography).toEqual({ version: 1, seed: 'Averion', regions: first.map.regions });
+    expect(saved.planets.home_1.position).toEqual(
+      mapPreset(id, 'Averion').map!.sectors.home_1!.position,
+    );
+    for (const seat of seats) expect(saved.planets[seat.start].owner).toBe(seat.id);
+  });
+
+  it.each(['catalogue', 'survey', 'Deep Sky'])(
+    'has fair openings and playable geography on %s',
+    (seed) => {
+      const seats = networkSeatPlan('ffa', id);
+      const state = newGame({ mapId: id, seats, layoutSeed: seed });
+      const regions = state.mapGeography!.regions;
+      const planets = Object.values(state.planets).filter(isProvinceSite);
+      const sites = planets.map((p) => ({ id: p.id, ...p.position, size: p.size ?? 1 }));
+      const cells = new Map(
+        Array.from(mosaicCells(sites, 'hull'), ({ index, poly }) => {
+          const area =
+            Math.abs(
+              poly.reduce((n, [x, y], i) => {
+                const [u, v] = poly[(i + 1) % poly.length]!;
+                return n + x * v - y * u;
+              }, 0),
+            ) / 2;
+          return [sites[index]!.id, area] as const;
+        }),
+      );
+      const byProvince = new Map(planets.map((p) => [p.id, [] as string[]]));
+      for (const { a, b } of mosaicBorderSegments(sites, 'hull')) {
+        byProvince.get(a)!.push(b);
+        byProvince.get(b)!.push(a);
+      }
+      const contiguous = (ids: string[]) => {
+        const members = new Set(ids);
+        const reached = new Set([ids[0]!]);
+        for (const at of reached)
+          for (const to of byProvince.get(at)!) if (members.has(to)) reached.add(to);
+        return reached.size === members.size;
+      };
+      expect(regions.flatMap((r) => r.sectors).sort()).toEqual(planets.map((p) => p.id).sort());
+      for (const r of regions) expect(contiguous(r.sectors), r.id).toBe(true);
+      for (const g of new Set(regions.map((r) => r.group))) {
+        expect(contiguous(regions.filter((r) => r.group === g).flatMap((r) => r.sectors)), g).toBe(
+          true,
+        );
+      }
+      const passable = planets
+        .filter((p) => data.sectorKinds[p.kind!]!.traversable !== false)
+        .map((p) => cells.get(p.id)!)
+        .sort((a, b) => a - b);
+      const median = passable[passable.length >> 1]!;
+      expect(state.planets.core_hole!.position).toEqual({ x: 0, y: 0 });
+      for (const p of planets.filter((p) => p.kind === 'star' || p.kind === 'black_hole')) {
+        const ring = byProvince.get(p.id)!;
+        expect(ring).toHaveLength(8);
+        for (const k of ring) {
+          expect(state.planets[k]!.kind).toBe(RING_OF[p.terrain ?? 'black_hole']);
+          expect(byProvince.get(k)!.filter((v) => ring.includes(v))).toHaveLength(2);
+          expect(state.planets[k]!.links).toHaveLength(0);
+          expect(data.sectorKinds[state.planets[k]!.kind!]!.overflight).toBe(false);
+        }
+        const footprint = [p.id, ...ring].reduce((n, k) => n + cells.get(k)!, 0) / median;
+        expect(footprint).toBeGreaterThan(2.2);
+        expect(footprint).toBeLessThan(3.8);
+      }
+      const marks = forkMarks(state.planets);
+      const open = regions.find((r) => r.id === 'open')!.sectors;
+      expect(open).toHaveLength(5);
+      for (const k of open) {
+        const p = state.planets[k]!;
+        expect(p.kind).toBe('empty');
+        expect(p.links!.filter((x) => !isRouteJunction(x))).toHaveLength(6);
+        const forks = p.links!.filter(isRouteJunction);
+        expect(forks).toHaveLength(4);
+        for (const j of forks) {
+          expect(marks.some((m) => m.province === j)).toBe(true);
+          expect(planRoute(state, k, j)).toEqual([j]);
+          expect(state.planets[j]!.links).toHaveLength(3);
+        }
+      }
+      const distance = (a: string, b: string) => {
+        const route = planRoute(state, a, b);
+        expect(route).not.toBeNull();
+        return routeDistance(state, a, route!);
+      };
+      for (const offset of [1, 2]) {
+        const values = seats.map((s, i) => distance(s.start, 'world_' + (i * 2 + offset)));
+        expect(Math.max(...values) / Math.min(...values)).toBeLessThanOrEqual(1.02);
+      }
+      const rivals = seats.map((s, i) =>
+        Math.min(
+          distance(s.start, seats[(i + 1) % seats.length]!.start),
+          distance(s.start, seats[(i + seats.length - 1) % seats.length]!.start),
+        ),
+      );
+      expect(Math.max(...rivals) / Math.min(...rivals)).toBeLessThanOrEqual(1.08);
+    },
+  );
+});

@@ -86,6 +86,7 @@ services:
       RESET_BASE_URL: ${RESET_BASE_URL:-}
       # Discord OAuth (AC-1.1): все три — из Discord Developer Portal; без полного
       # набора /auth/discord не монтируется, а /auth/status отвечает discord:false.
+      VK_ID_CLIENT_ID: ${VK_ID_CLIENT_ID:-}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}

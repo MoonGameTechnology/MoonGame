@@ -75,6 +75,14 @@ const liftable = (unit: string): boolean => {
  *  With no other haven the wing STANDS instead — a fight beats eternal transit. */
 const EVAC_RETURN_COOLDOWN_H = 12;
 
+function lastLogged(log: readonly StewardLogEntry[] | undefined, node: string): string | undefined {
+  if (!log) return undefined;
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i]!.node === node) return log[i]!.kind;
+  }
+  return undefined;
+}
+
 /**
  * One guard-duty tick of the Steward for a delegated seat (posture «Оборона»,
  * ST-3.2 / steward-roadmap §ST-3): for every owned world a VISIBLE hostile
@@ -95,6 +103,7 @@ export function stewardGuardOrders(
   state: GameState,
   ai: string,
   posture: StewardPosture = 'defend',
+  reserved?: Set<string>,
 ): Action[] {
   const out: Action[] = [];
   const c = ctx(state.time);
@@ -106,16 +115,8 @@ export function stewardGuardOrders(
   // per EPISODE: skipped while the node's latest journal line already says the
   // same thing. The journal lives in state, so the check survives the stateless
   // re-tick; any different entry for the node reopens the episode.
-  const lastLogged = (node: string): string | undefined => {
-    const log = state.players[ai]?.stewardLog;
-    if (!log) return undefined;
-    for (let i = log.length - 1; i >= 0; i--) {
-      if (log[i]!.node === node) return log[i]!.kind;
-    }
-    return undefined;
-  };
   const noteOnce = (entry: StewardLogEntry): void => {
-    if (entry.node !== undefined && lastLogged(entry.node) === entry.kind) return;
+    if (entry.node !== undefined && lastLogged(state.players[ai]?.stewardLog, entry.node) === entry.kind) return;
     report.push(entry);
   };
   const identified = identifiedNodes(state, ai, data);
@@ -147,6 +148,7 @@ export function stewardGuardOrders(
     const threats = threatsOf(p.id);
     if (threats.length === 0) continue;
     const docked = Object.values(state.fleets).filter((f) => idleOwn(f) && f.location === p.id);
+    for (const fleet of docked) reserved?.add(fleet.id);
     const defenders: UnitStack[] = [...docked.flatMap((f) => f.units), ...p.garrison];
     if (!defenders.some((s) => s.count > 0)) continue; // nothing here to save
     const attackers: UnitStack[] = threats.flatMap((t) => {
@@ -491,5 +493,6 @@ export function stewardGuardOrders(
   // from the wire), so the journal lands in state and survives the night.
   if (report.length > 0 && state.players[ai]?.steward)
     out.push(act(ai, 'steward.report', { entries: report }));
+  if (reserved) for (const id of tasked) reserved.add(id);
   return out;
 }

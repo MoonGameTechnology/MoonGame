@@ -66,7 +66,7 @@ type Stats = Partial<Record<string, number>>;
 /** Урон одного юнита по каждой цели, в порядке {@link DAMAGE_TARGETS}. `stats` — статы,
  *  которые показывает карточка (голые из данных или с оснащением). */
 export function unitDamageProfile(
-  def: Pick<UnitDef, 'domain' | 'traits' | 'warhead'>,
+  def: Pick<UnitDef, 'domain' | 'traits' | 'warhead' | 'orbitalBombardment'>,
   stats: Stats,
 ): UnitDamageRow[] {
   const n = (k: string): number => Math.max(0, stats[k] ?? 0);
@@ -96,12 +96,13 @@ export function unitDamageProfile(
       infantry: shuttleGroundDamage(stats, 'infantry'),
     };
   } else {
+    const shells = def.orbitalBombardment !== false;
     by = {
       ships: n('attack'),
-      buildings: siege > 0 ? siege : n('attack') * BOMBARD_FRACTION,
+      buildings: shells ? (siege > 0 ? siege : n('attack') * BOMBARD_FRACTION) : 0,
       air: n('pointDefense'),
-      vehicles: shipGroundDamage(stats, 'vehicle'),
-      infantry: shipGroundDamage(stats, 'infantry'),
+      vehicles: shells ? shipGroundDamage(stats, 'vehicle') : 0,
+      infantry: shells ? shipGroundDamage(stats, 'infantry') : 0,
     };
   }
   return DAMAGE_TARGETS.map((target) => ({ target, value: by[target] }));

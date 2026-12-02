@@ -623,6 +623,23 @@ export const WITHDRAW_OFFER_SOLO_MIGRATION = after(PROVINCE_TREATIES_SOLO_MIGRAT
 export const SESSION_TRADE_SOLO_MIGRATION = after(WITHDRAW_OFFER_SOLO_MIGRATION, {
   toRules: '09bdf072caf673',
 });
+/** Scout movement reads the existing fleet composition and saved route. */
+export const SCOUT_PASSAGE_SOLO_MIGRATION = after(SESSION_TRADE_SOLO_MIGRATION, { toRules: '0aa32826a045b4' });
+
+// Both the post-battle destination and the ground production receiver are optional.
+export const FLEET_ORDERS_SOLO_MIGRATION = after(SCOUT_PASSAGE_SOLO_MIGRATION, {
+  toRules: '1034d79d181321',
+});
+
+/** Compatible combination of the production, scout passage and fleet order rules. */
+export const COMBINED_FLEET_RULES_MIGRATION = after(FLEET_ORDERS_SOLO_MIGRATION, {
+  toRules: '02d7cbcca598cd',
+});
+
+/** Local skirmishes keep their fleets and queues. The next step disarms scout-only shelling orders. */
+export const SCOUT_BOMBARDMENT_SOLO_MIGRATION = after(COMBINED_FLEET_RULES_MIGRATION, {
+  toData: '0.1.106', toDataHash: '1bdb3c9761c623', toRules: '1fbd36a71d326e',
+});
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
@@ -700,4 +717,8 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PROVINCE_TREATIES_SOLO_MIGRATION,
   WITHDRAW_OFFER_SOLO_MIGRATION,
   SESSION_TRADE_SOLO_MIGRATION,
+  SCOUT_PASSAGE_SOLO_MIGRATION,
+  FLEET_ORDERS_SOLO_MIGRATION,
+  COMBINED_FLEET_RULES_MIGRATION,
+  SCOUT_BOMBARDMENT_SOLO_MIGRATION,
 ];

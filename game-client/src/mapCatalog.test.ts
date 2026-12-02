@@ -82,7 +82,7 @@ describe('Frontier 50', () => {
   });
 
   it('offers duel, FFA for 4, 20 and 50, 2v2 and 3v3 but preserves existing 100-seat snapshots', () => {
-    expect(MAP_IDS).toEqual(['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-20', 'ffa-50']);
+    expect(MAP_IDS).toEqual(['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-14', 'ffa-20', 'ffa-50']);
     const old = newGame({ mapId: 'frontier-100', seats: networkSeats('ffa', 'frontier-100') });
     expect(Object.keys(old.planets)).toHaveLength(1675);
     expect(mapPreset('frontier-100').starts).toHaveLength(100);

@@ -1,3 +1,4 @@
+import { isRouteJunction } from '../../packages/shared-core/src/state/forkSite';
 /**
  * Экран настройки схватки — у одного владельца (REFM-212): состояние сетапа (карта, роли
  * мест, команды, родной мир, совет учёных, дом игрока, темп), его разметка, `openSetup`,
@@ -94,7 +95,8 @@ let game: SetupScreenHost;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
 export let setupMapId: MapId = DEFAULT_MAP_ID;
-const setupPreset = () => mapPreset(setupMapId);
+let layoutSeed: string | undefined;
+const setupPreset = () => mapPreset(setupMapId, layoutSeed);
 const setupSeatCount = () => setupPreset().starts.length;
 
 // Single-player setup screen state: per-seat role (seat 0 is always you) + your
@@ -232,6 +234,10 @@ function renderSetupMap(): void {
     svg += `<line x1="${l.from.x}" y1="${l.from.y}" x2="${l.to.x}" y2="${l.to.y}" stroke="#1d3640" stroke-width="3"/>`;
   }
   for (const n of order.plain) {
+    if (isRouteJunction(n.id)) {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="6" fill="#c59b52"/>`;
+      continue;
+    }
     if (n.sector === 'black_hole') {
       svg += `<circle cx="${n.x}" cy="${n.y}" r="140" fill="#03030a" stroke="#8764ce" stroke-width="20"><title>${esc(t('setup.map.hole'))}</title></circle>`;
       continue;
@@ -405,6 +411,7 @@ function renderSetup(): void {
   $('setup-map-info').textContent = t(
     setupMapId === 'duel-1' ? 'setup.map.duel-1-info'
       : setupMapId === 'ffa-4' ? 'setup.map.ffa-4-info'
+      : setupMapId === 'ffa-14' ? 'setup.map.ffa-14-info'
       : setupMapId === 'ffa-20' ? 'setup.map.ffa-20-info'
       : setupMapId === 'ffa-50' ? 'setup.map.ffa-50-info'
       : setupMapId === 'team-2v2' ? 'setup.map.team-2v2-info'
@@ -474,6 +481,7 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   // сразу после этого вызова. Иначе брошенный сетевой заход утёк бы в следующую
   // одиночную схватку — тот же довод, что у чистого выбора в `seatJoin.ts`.
   netSetup = null;
+  layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   // A cleared network choice must not seed a solo player without a house.
   if (!PLAYABLE_FACTIONS.includes(setupFaction)) setupFaction = 'azure';
   game.stopNetPoll();
@@ -533,6 +541,7 @@ export function buildSetupConfig(): SetupConfig {
   // Carry the player's division templates + hero roster into the match (deep-cloned).
   return {
     mapId: setupMapId,
+    ...(layoutSeed ? { layoutSeed } : {}),
     seats,
     ...(setupScientists.length ? { scientists: [...setupScientists] } : {}),
     heroSkillPresets: readHeroPresets(heroPresetKey(game.serverBase?.(), game.nick())),
@@ -558,7 +567,8 @@ export function prepareGuidedSetup(): void {
 
 /** Сетевой вход (ENTRY-2): экран уже открыт `openSetup('hub')`, карта и места пришли от
  *  сервера. Опрос мест заводит вызывающий. */
-export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer): void {
+export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string): void {
+  layoutSeed = seed;
   setupMapId = mapPreset(mapId).id;
   netSetup = { matchId, offer };
   if (!setupHouseIds().includes(setupFaction)) setupFaction = '';

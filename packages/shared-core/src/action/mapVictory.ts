@@ -18,6 +18,7 @@ import { DEFAULT_SCORE_LIMIT } from '../modules/victory';
 export const MAP_SCORE_LIMITS = {
   'duel-1': 910,
   'ffa-4': 840,
+  'ffa-14': 1400,
   'team-2v2': 2090,
   'team-3v3': 3300,
   // The large FFAs keep the frontier's share of the map's points (~0.46 of the base): one

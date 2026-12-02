@@ -100,7 +100,9 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '137'; // Net-income treaties and private market execution history.
+export const MODULE_MANIFEST_VERSION = '139'; // Defensive fire, post-battle orders and ground rally destinations.
+// 138: Sequential production and scout passage through planetary orbits.
+// 137: Net-income treaties and private market execution history.
 // 132: Capitol succession and safe spy waiting.
 // 131: visibility 2.9.0: province ownership from direct fleet sight.
 // 130: shuttle 2.4.0: timed aircraft boarding.

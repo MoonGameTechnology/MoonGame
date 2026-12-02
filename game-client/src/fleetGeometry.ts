@@ -334,6 +334,7 @@ export function forkMarkAt(mx: number, my: number, r: number): ForkMark | null {
   let best: ForkMark | null = null;
   let bestD = r * r;
   for (const m of game.forkMarks()) {
+    if (m.trail < 0) continue; // An open-space junction has no fortress berth.
     if ((s.planets[forkSiteId(m.province, m.trail)]?.owner ?? null) !== null) continue;
     const c = world(m.at);
     const d = (c.x - mx) * (c.x - mx) + (c.y - my) * (c.y - my);

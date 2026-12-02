@@ -1,3 +1,4 @@
+import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
 import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
@@ -74,6 +75,7 @@ import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type
 import { botMatchLimit, startBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
 import { StaggeredAi } from './src/aiScheduler';
 import { serverAiHeartbeat } from './src/serverAiClock';
+import { defensiveBotOrder } from './src/botFrontier';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
 import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
@@ -707,6 +709,7 @@ async function createHostedMatch(
     newGame({
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
+      layoutSeed: id,
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
@@ -1042,6 +1045,7 @@ async function createHostedMatch(
           // Testing commands separately would discard a legal retreat+course pair.
           if (
             group.length && aiPolicy(group[0]!.playerId) !== null &&
+            (!botSeats.has(group[0]!.playerId) || group.every(action => defensiveBotOrder(room.state, action, room.liveContext().config))) &&
             room.canApplyAll(room.state, group, room.state.time) === null
           ) {
             for (const action of group) {
@@ -1596,10 +1600,10 @@ const server = createMultiplayerServer({
         // retell every capture and loss to whoever reads the layout).
         const plan = networkLayoutOf(room.state, NETWORK_MODE);
         const starts = new Map(plan.map(seat => [seat.id, seat.start]));
-        const houses = availableSessionHouses(room.state, plan);
         return {
           mapId: room.state.mapId ?? 'nexus',
-          houses,
+          layoutSeed: room.state.mapGeography?.seed,
+          houses: availableSessionHouses(room.state, plan),
           ended: room.state.match.status === 'ended',
           seats: Object.values(room.state.players).filter((p) => !p.npc).map((p) => ({
             playerId: p.id,
@@ -1624,9 +1628,8 @@ const server = createMultiplayerServer({
       membershipOf: (id) => corpStore.membershipOf(id) });
     // The public AvA feed (AVA-9) — confirmed matchups and results, read-only, no session.
     registerAvaFeed(app, { service: avaService });
-    // The client self-configures: accounts mode shows the password field + goes
-    // через register/login+join-token; nick mode keeps the old handshake.
-    app.get('/auth/status', async () => ({ ...publicRegistrationTerms(), enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0]) }));
+    const vk = AUTH && authCfg.signSession ? vkLoginConfig(process.env) : null;
+    app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ ...publicRegistrationTerms(), vk: !!vk, enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0]) }));
     if (AUTH) {
       const onRegistered = async (accountId: string) => {
         try { await registrationRewards.ensure(accountId); }
@@ -1637,6 +1640,7 @@ const server = createMultiplayerServer({
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
       // session JWT the join route below authenticates.
       registerAuthApi(app, {
+        verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
         securityAudit,
         users: userStore,
         onRegistered,
@@ -1667,6 +1671,7 @@ const server = createMultiplayerServer({
             }
           : {}),
       });
+      if (vk) registerVkLogin(app, vk, userStore, authCfg.signSession!);
       mountDiscordOAuth(app, { users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие

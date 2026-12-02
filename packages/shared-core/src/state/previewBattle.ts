@@ -100,7 +100,7 @@ export interface PreviewSideInput {
   fortress?: Planet;
   /** Текущий режим огня; обычные роли следующего звена назначаются заново. */
   role: 'attacker' | 'defender';
-  /** Explicit attack override that survives relinking; a captured garrison is new. */
+  /** Explicit fire order (false means return fire only) that survives relinking; a captured garrison is new. */
   attackOrdered?: boolean;
   /** Known personal deadline, in the same milliseconds as PreviewClock.now. */
   nextAttackAt?: number;
@@ -183,7 +183,7 @@ export function previewSides(
   }
   const ground = input.some((s) => s.holds);
   let holder = input.findIndex((s) => s.holds);
-  const ordered = input.map(side => side.attackOrdered === true);
+  const ordered = input.map(side => side.attackOrdered);
   const start = clock?.now ?? 0;
   const interval = clock?.intervalMs ?? MS_PER_HOUR;
   let now = start;
@@ -228,7 +228,7 @@ export function previewSides(
   const relink = (last: readonly number[]): [number[], Role[]] | null => {
     const standing = order.filter(up);
     const rolesFor = (defender: number): Role[] =>
-      input.map((_, i) => ordered[i] || i !== defender ? 'attacker' : 'defender');
+      input.map((_, i) => (ordered[i] ?? (i !== defender)) ? 'attacker' : 'defender');
     if (ground) {
       // Мир взят — его держит первый уцелевший берег этого звена (MSB-4, §0.0 №4).
       if (!up(holder)) {
@@ -236,7 +236,7 @@ export function previewSides(
         if (captor === undefined) return null;
         holder = captor;
         // The captor becomes a new garrison, not the previous attacking beachhead.
-        ordered[holder] = false;
+        ordered[holder] = undefined;
       }
       const attackers = standing.filter((i) => foes(i, holder));
       if (attackers.length === 0) return null;
@@ -261,7 +261,7 @@ export function previewSides(
 
   // Звено первое — бой как он есть: все стороны, роли со входа.
   let link = input.map((_, i) => i);
-  let roles: Role[] = input.map((s, i) => ordered[i] ? 'attacker' : s.role);
+  let roles: Role[] = input.map((s, i) => (ordered[i] ?? (s.role === 'attacker')) ? 'attacker' : 'defender');
   let rounds = 0;
   let stalemate = false;
   for (;;) {

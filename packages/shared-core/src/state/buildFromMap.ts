@@ -80,6 +80,7 @@ export function matchMapEdges(map: MatchMap, data?: GameData): MapEdges {
     if (!data) return Number.POSITIVE_INFINITY;
     const sec = map.sectors[id];
     if (sec?.kind !== undefined && data.sectorKinds[sec.kind]?.traversable === false) return 0;
+    if (sec?.kind === 'empty' && sec.terrain === 'empty_space' && sec.traits.includes('open_routes')) return 6;
     return sec?.terrain !== undefined
       ? (data.sectors[sec.terrain]?.maxLinks ?? Number.POSITIVE_INFINITY)
       : Number.POSITIVE_INFINITY;
@@ -673,9 +674,10 @@ export function buildStateFromMap(map: MatchMap, data: GameData, options: BuildF
   }
 
   if (map.pricing) {
-    const { cost, shipCost, hours, buildingCost, buildingHours, unitHours, start } = map.pricing;
+    const { cost, shipCost, groundUnitCost, hours, buildingCost, buildingHours, unitHours, start } = map.pricing;
     base.pricing = {
       ...(cost ? { cost: { ...cost } } : {}),
+      ...(groundUnitCost !== undefined ? { groundUnitCost } : {}),
       ...(shipCost ? { shipCost: { ...shipCost } } : {}),
       ...(hours !== undefined ? { hours } : {}),
       ...(buildingCost !== undefined ? { buildingCost } : {}),

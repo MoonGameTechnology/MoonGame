@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
-import { movementModule } from './movement';
+import { courseBlockers, movementModule } from './movement';
 import { visibilityModule } from './visibility';
 import { diplomacyModule } from './diplomacy';
 import { economyModule } from './economy';
@@ -16,7 +16,7 @@ const data: GameData = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
   units: {
-    scout: { faction: 'x', stats: { attack: 1, defense: 1, speed: 10, hp: 6 } },
+    scout: { faction: 'x', traits: ['recon'], stats: { attack: 1, defense: 1, speed: 10, hp: 6 } },
     cruiser: { faction: 'x', stats: { attack: 5, defense: 5, speed: 5, hp: 40 } },
   },
   factions: {},
@@ -235,6 +235,31 @@ describe('movement — routing along lanes (the map graph)', () => {
     setStance(st, 'p1', 'p2', 'peace');
 
     expect(errCode(kernel.applyAction(st, move('F', 'C'), ctx(0)))).toBe('E_NO_RIGHT_OF_WAY');
+  });
+
+  it('lets only pure scouts cross closed space and approach a planet short of its orbit', () => {
+    const kernel = createKernel([movementModule]);
+    const a = planet('A', 'p1', 0, 0);
+    const b = planet('B', 'p2', 30, 0);
+    const c = planet('C', 'p2', 60, 0);
+    a.links = ['B'];
+    b.links = ['A', 'C'];
+    c.links = ['B'];
+    b.kind = 'asteroid';
+    c.kind = 'planet';
+    const st = baseState([a, b, c], [fleet('F', 'p1', 'A', ['scout']), fleet('M', 'p1', 'A', ['scout', 'cruiser'])]);
+    setStance(st, 'p1', 'p2', 'peace');
+    expect(courseBlockers(st, 'F', { to: 'B' }, undefined, data)).toEqual([]);
+    expect(courseBlockers(st, 'F', { to: 'C' }, undefined, data)).toEqual(['p2']);
+    expect(errCode(kernel.applyAction(st, move('F', 'C'), ctx(0)))).toBe('E_NO_RIGHT_OF_WAY');
+    expect(errCode(kernel.applyAction(st, move('M', 'B'), ctx(0)))).toBe('E_NO_RIGHT_OF_WAY');
+    const order = move('F', 'B');
+    const toEdge = { from: 'B', to: 'C', t: 0.5 };
+    expect(courseBlockers(st, 'F', { toEdge }, undefined, data)).toEqual([]);
+    const run = okApply(kernel.applyAction(st, { ...order, payload: { fleetId: 'F', toEdge } }, ctx(0)));
+    const end = okAdvance(kernel.advanceTo(run.state, ctx(6 * HOUR)));
+    expect(end.state.fleets.F!.edge).toEqual(toEdge);
+    expect(end.events.some(e => e.type === 'fleet.halted')).toBe(false);
   });
 
   it('rejects a destination with no lane route', () => {

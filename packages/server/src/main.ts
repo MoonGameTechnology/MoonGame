@@ -1,3 +1,4 @@
+import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from './vkOAuth';
 import { publicRegistrationTerms } from './registrationTerms';
 import { createPinnedStores } from './rulesets/persistence';
 import { matchCreationAccess } from './matchCreationAccess';
@@ -600,9 +601,10 @@ const server = createMultiplayerServer({
   accountStore, // dev ?nick= WS login (when auth is off)
   seatLock: SEAT_LOCK, // REL-5: nick+ticket identity; `?player=` alone is refused when on
   httpRoutes: (app) => {
+    const vk = auth && signSession ? vkLoginConfig(process.env) : null;
     const discordOn = !!auth && !!signSession && discordOAuthEnabled(process.env, allowedOrigins?.[0]);
     app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({
-      ...publicRegistrationTerms(), enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: discordOn,
+      ...publicRegistrationTerms(), vk: !!vk, enabled: !!auth, accountDeletion: !!auth && !!process.env.DATABASE_URL && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: discordOn,
     }));
     // The open-matches feed is PUBLIC and read-only — browsing joinable matches precedes
     // login and works with or without auth. Joining still needs a session (SE-1.x).
@@ -642,6 +644,7 @@ const server = createMultiplayerServer({
         registerMetaCommerce(scope, metaEconomy, stores.metaEconomy);
         await scope.register(rateLimit, { max: 100, timeWindow: '1 minute' });
         registerAuthApi(scope, {
+          verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
           securityAudit,
           users: stores.userStore,
           sendRecoveryMail,
@@ -671,6 +674,7 @@ const server = createMultiplayerServer({
           // item ids + first-write-wins grant), so a crashed grant re-runs safely.
           onRegistered,
         });
+        if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
         if (discordOn) mountDiscordOAuth(scope, { users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
         registerMatchApi(scope, { ...matchApi, canCreate: matchCreationAccess(process.env) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
