@@ -74,6 +74,7 @@ import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type
 import { botMatchLimit, startBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
 import { StaggeredAi } from './src/aiScheduler';
 import { serverAiHeartbeat } from './src/serverAiClock';
+import { defensiveBotOrder } from './src/botFrontier';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
 import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
@@ -1042,6 +1043,7 @@ async function createHostedMatch(
           // Testing commands separately would discard a legal retreat+course pair.
           if (
             group.length && aiPolicy(group[0]!.playerId) !== null &&
+            (!botSeats.has(group[0]!.playerId) || group.every(action => defensiveBotOrder(room.state, action, room.liveContext().config))) &&
             room.canApplyAll(room.state, group, room.state.time) === null
           ) {
             for (const action of group) {

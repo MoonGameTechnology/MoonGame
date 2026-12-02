@@ -1,6 +1,9 @@
 import { getStance, type Action, type GameState } from '../../packages/shared-core/src/index';
 import { garrisonNeed } from '../../decisions/garrisonPolicy';
 import { aiOrders } from './ai';
+import { defensiveBotOrder } from './botFrontier';
+import { settlementPreparation } from './botSettlement';
+import { ctx } from './protoKernel';
 import { aiOrderSlices } from './aiOrderSlices';
 import { data } from './gameData';
 
@@ -58,15 +61,31 @@ function economicSpending(state: GameState, seat: string, action: Action): boole
   return true;
 }
 
+function productionPriority(action: Action): string | undefined {
+  if (action.type === 'technology.research') return action.type;
+  if (action.type === 'unit.build') {
+    const { planetId, unit } = action.payload as { planetId: string; unit: string };
+    return JSON.stringify([planetId, unit]);
+  }
+  return undefined;
+}
+
 /** Return complete scheduler slices. Never filter/reorder individual commands:
  * retreat+course, split+course and future coupled commands travel together. The
  * authoritative room still validates every action at the instant it is applied. */
 export function botBehaviorOrders(state: GameState, seat: string, seed: number): Action[][] {
   const style = botStyle(seed);
-  const posture =
-    style === 'expansionist' ? 'expand' : style === 'defensive' ? 'active_defend' : 'defend';
-  const groups = aiOrderSlices(aiOrders(state, seat, posture));
-  if (style !== 'economic') return groups;
+  const config = ctx(state.time, state).config;
+  const groups = aiOrderSlices(aiOrders(state, seat, 'settle')).filter((group) =>
+    group.every((action) => defensiveBotOrder(state, action, config)),
+  );
+  const preparation = settlementPreparation(state, seat);
+  const priorities = new Set(preparation.map(productionPriority));
+  const planned = groups.filter((group) =>
+    group.every((action) => !priorities.has(productionPriority(action))),
+  );
+  const opening = preparation.map((action) => [action]);
+  if (style !== 'economic') return [...opening, ...planned];
   const atWar = Object.values(state.players).some(
     (player) =>
       player.id !== seat &&
@@ -75,7 +94,10 @@ export function botBehaviorOrders(state: GameState, seat: string, seed: number):
       player.status === 'active' &&
       getStance(state, seat, player.id) === 'war',
   );
-  return atWar
-    ? groups
-    : groups.filter((group) => group.every((a) => economicSpending(state, seat, a)));
+  return [
+    ...opening,
+    ...(atWar
+      ? planned
+      : planned.filter((group) => group.every((a) => economicSpending(state, seat, a)))),
+  ];
 }

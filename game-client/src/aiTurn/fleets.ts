@@ -30,6 +30,7 @@ import {
 import { confidentGroundWin } from '../../../decisions/groundForecast';
 import { garrisonNeed, pickForGarrison, spareGround } from '../../../decisions/garrisonPolicy';
 import { data } from '../gameData';
+import { botFrontier } from '../botFrontier';
 import { ctx } from '../protoKernel';
 import { decisionNoise } from './rules';
 import type { AiTurn } from './turn';
@@ -235,7 +236,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   // Высадка штурмом и выгрузка идут по таймеру (решение владельца 2026-09-26): флот стоит,
   // пока десант не сошёл, — любой приказ ему был бы отказом, а курс отменил бы выгрузку.
   if (f.assaultLanding || f.aircraftLoading?.length || (f.unloading ?? []).length > 0) return;
-  if (skipMove.has(f.id)) return;
+  if (skipMove.has(f.id) || (bot.settling && bot.pinned.has(f.id))) return;
   // ═══ СИЛЬНЫЙ БОТ (AI-BAL-3): десант и штурм ═══
   // Игровой бот не делает НИ ТОГО, НИ ДРУГОГО, и вот почему вторая фаза захвата
   // (орбита → высадка, GDD §7.4) в измерении баланса не участвовала вовсе:
@@ -254,7 +255,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   // a halt) and fed hulls into enemy AA one at a time. At war, ships HOLD at the
   // home rally point until a strike group has formed; peacetime keeps the old
   // race-to-claim behaviour (speed is everything, there is nothing to fight).
-  if (warFooting && f.location === base?.id) {
+  if (!bot.settling && warFooting && f.location === base?.id) {
     if (shipCount(f) < 3) return;
     // Lift a landing party before the sortie: only ground troops can take a
     // garrisoned world (two-phase capture), so a strike group without a landing
@@ -285,6 +286,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   // 2026-10-17), так что и дома взять бойца не во что: флот стоит, где стоит, —
   // радарным пикетом, а не в очереди отбиваемых штурмов.
   if (reconBare(f)) return;
+  const frontier = bot.settling ? botFrontier(state, ai, here.id, f.id) : undefined;
   let best: Planet | null = null;
   let bestD = Infinity;
   let second: Planet | null = null;
@@ -308,7 +310,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   for (const p of Object.values(state.planets)) {
     if (p.id === here.id || p.owner === ai || !capturable(p)) continue;
     if (!canTraverse(state, ai, p.owner)) continue; // a peace-locked target — leave it be
-    if (!inReach(p)) continue; // за угодьями клана пираты не ходят
+    if (!inReach(p) || (frontier && !frontier.has(p.id))) continue; // за угодьями клана пираты не ходят
     // Ничью планету с гарнизоном, которую этот десант наверняка не возьмёт, не
     // выбирают, иначе флот повиснет на её орбите до конца матча.
     if (
@@ -402,7 +404,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
     best = base;
   // Пиратский флот за пределами угодий (застрял там до потолка, отступил) идёт к логову.
   if (!best && raidZone && base && !raidZone.has(f.location)) best = base;
-  if (best) out.push(moveFleet(ai, f.id, best.id));
+  if (best) out.push(moveFleet(ai, f.id, frontier?.get(best.id) ?? best.id));
 }
 
 /** Сильный бот у мира `at`: погрузка, гарнизон, подвоз, штурм, осада. `true` — флот этот ход
@@ -554,6 +556,7 @@ function landingOrders(bot: AiTurn, f: Fleet, at: string, base: Planet): boolean
   if (
     here0 &&
     f.orbit === 'near' &&
+    !bot.settling &&
     here0.owner !== null &&
     here0.owner !== ai &&
     capturable(here0) &&
