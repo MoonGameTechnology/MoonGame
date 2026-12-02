@@ -1,3 +1,4 @@
+import { medalReward } from './trainingReward';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadShippedData } from './scenario';
@@ -199,7 +200,7 @@ describe('profile medal rewards', () => {
     const free = PROFILE_MEDALS.filter((m) => m.id === 'contribution' || m.id === 'tutorial');
     expect(free).toHaveLength(2);
     const xp = free.reduce<number>(
-      (sum, m) => sum + (medals.sovereignsOnly.includes(m.id) ? 0 : medals.grades[3].xp),
+      (sum, m) => sum + medalReward(medals, { medalId: m.id, grade: 3 }).xp,
       REGISTRATION_REWARD.xp,
     );
     const actXp = ACADEMY_ACTS.reduce((sum, act) => sum + tutorialShare(medals, act).xp, 0);

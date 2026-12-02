@@ -285,26 +285,24 @@ function runningBattleFor(h: HandlerContext, at: string, owner: string): Battle 
  * Втянуть флот в идущий бой (MSB-3, решение владельца 2026-09-11 «втягивать
  * АВТОМАТИЧЕСКИ»).
  *
- * РОЛЬ новому не назначается заново: правило уже есть и одно на все конструкторы боя —
- * **кто вступает, тот атакующий; кого нашли — обороняющийся.** Так устроены прибытие,
- * перехват, штурм и высадка, и отсюда же ответ на неочевидный случай: летящий выручать
- * союзника вступает АТАКУЮЩИМ, потому что атакует агрессора, и бьёт своим `attack`.
- * Побочное следствие, на которое опирается MSB-2: обороняющийся в бою остаётся ОДИН,
- * значит `dmgToDefender` в `combat.round` по-прежнему сумма всего, что в него прилетело.
+ * Прибывшее подкрепление получает свои часы залпа. Флот, который уже стоял
+ * здесь, отвечает на попадания, пока игрок не отдаст приказ открыть огонь.
+ * Для сводки боя исходный защитник остаётся её единственной опорной стороной.
  */
-function joinBattle(h: HandlerContext, fleet: Fleet, battle: Battle, at: string): void {
+function joinBattle(h: HandlerContext, fleet: Fleet, battle: Battle, at: string, responding = false): void {
   pinToNode(fleet, at);
-  enlist(h, fleet, battle);
+  enlist(h, fleet, battle, responding);
 }
 
 /** Записать флот стороной в идущий бой — общее у вступления на узле и на дороге. */
-function enlist(h: HandlerContext, fleet: Fleet, battle: Battle): void {
+function enlist(h: HandlerContext, fleet: Fleet, battle: Battle, responding: boolean): void {
   fleet.battleId = battle.id;
   battle.sides.push({
     ref: { kind: 'fleet', fleetId: fleet.id },
     owner: fleet.owner,
     role: 'attacker',
-    attackStartedAt: h.ctx.now, nextAttackAt: h.ctx.now, attackCount: 0,
+    stance: responding ? 'defense' : 'attack',
+    ...(!responding && { attackStartedAt: h.ctx.now, nextAttackAt: h.ctx.now, attackCount: 0 }),
   });
   scheduleTick(h, battle.id, true);
   h.emit('battle.joined', {
@@ -335,9 +333,10 @@ function joinRoadBattle(h: HandlerContext, fighter: Fleet, mover: Fleet): boolea
     (side) => side.owner !== null && isHostile(h, mover.owner, side.owner) && sideAlive(h.state, side.ref),
   );
   if (!hostile) return false;
+  const responding = !mover.movement;
   rememberMarch(mover);
   pinToEdge(mover, at.from, at.to, at.t);
-  enlist(h, mover, battle);
+  enlist(h, mover, battle, responding);
   return true;
 }
 
@@ -352,7 +351,7 @@ function joinRoadBattle(h: HandlerContext, fighter: Fleet, mover: Fleet): boolea
  * прошлым проходом врагов в бою не имел. Число проходов ограничено числом свободных флотов
  * на узле — каждый проход либо втягивает хотя бы одного, либо заканчивает цикл.
  */
-function pullInBystanders(h: HandlerContext, at: string): void {
+function pullInBystanders(h: HandlerContext, at: string, attacker?: string): void {
   for (;;) {
     let joined = false;
     // Порядок обхода фиксирован сортировкой: кто вступит раньше, не должно зависеть от
@@ -363,7 +362,7 @@ function pullInBystanders(h: HandlerContext, at: string): void {
       if (!f.units.some((st) => st.count > 0) || isMineFleet(f, h.ctx.data)) continue;
       const battle = runningBattleFor(h, at, f.owner);
       if (!battle) continue;
-      joinBattle(h, f, battle, at);
+      joinBattle(h, f, battle, at, f.id !== attacker);
       joined = true;
     }
     if (!joined) return;
@@ -377,7 +376,7 @@ function pullInBystanders(h: HandlerContext, at: string): void {
  * шва бой «Атаки» обходил правило S3, которое держит бой прибытия. Нет модуля боя — нет
  * возможности, и бой «Атаки» остаётся парой.
  */
-export type BattlePullIn = (at: string, h: HandlerContext) => void;
+export type BattlePullIn = (at: string, h: HandlerContext, attacker?: string) => void;
 
 function engageFleets(
   h: HandlerContext,
@@ -411,8 +410,8 @@ function engageFleets(
     location: at,
     phase: 'orbital',
     sides: [
-      { ref: { kind: 'fleet', fleetId: fleet.id }, owner: fleet.owner, role: 'attacker' },
-      { ref: { kind: 'fleet', fleetId: enemy.id }, owner: enemy.owner, role: 'defender' },
+      { ref: { kind: 'fleet', fleetId: fleet.id }, owner: fleet.owner, role: 'attacker', stance: 'attack' },
+      { ref: { kind: 'fleet', fleetId: enemy.id }, owner: enemy.owner, role: 'defender', stance: 'defense' },
     ],
     round: 0,
   });
@@ -1026,7 +1025,10 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   // the same point of the road, and marching on would re-meet them at once, restarting
   // the very fight the `MAX_COMBAT_ROUNDS` valve just closed (the CMB-6 livelock).
   for (const side of battle.sides) {
-    if (side.ref.kind === 'fleet') settleMarch(h, side.ref.fleetId, end !== 'stalemate');
+    if (side.ref.kind === 'fleet') {
+      const id = side.ref.fleetId;
+      settleMarch(h, id, end !== 'stalemate' || !!h.state.fleets[id]?.resume?.ordered);
+    }
   }
 }
 
@@ -1075,7 +1077,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.4.0',
+  version: '4.5.0',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1085,7 +1087,7 @@ export const combatModule: GameModule = {
         if (typeof battleId === 'string') dischargeOvercharges(h, battleId);
       });
     }
-    api.provideCapability<BattlePullIn>('battle.pullIn', (at, h) => pullInBystanders(h, at));
+    api.provideCapability<BattlePullIn>('battle.pullIn', (at, h, attacker) => pullInBystanders(h, at, attacker));
     // Встал у мира без прилёта — бой, как у прибывшего (`util/standUp.ts`, баг 2026-11-02).
     api.provideCapability<BattleStandUp>('battle.standUp', (fleetId, at, h) => {
       if (standsAt(h.state, fleetId, at)) engageFleets(h, fleetId, at);

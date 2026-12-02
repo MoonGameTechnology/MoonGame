@@ -150,8 +150,11 @@ describe('autoRally module', () => {
   it('sends a freshly built ship to orbit as a rally fleet', () => {
     const ordered = okApply(kernel.applyAction(stateWith(), build('cruiser', 2), ctx(0)));
     const { state: s, events } = okAdvance(kernel.advanceTo(ordered.state, ctx(HOUR)));
-    expect(events.filter(e => e.type === 'ship.launched')).toEqual([{ type: 'ship.launched',
-      payload: { owner: 'p1', planetId: 'A', unit: 'cruiser', count: 2, fleetId: rallyFleets(s)[0]!.id } }]);
+    const launches = events.filter(e => e.type === 'ship.launched');
+    expect(launches).toHaveLength(2);
+    for (const launch of launches) expect(launch.payload).toEqual({
+      owner: 'p1', planetId: 'A', unit: 'cruiser', count: 1, fleetId: rallyFleets(s)[0]!.id,
+    });
     expect(s.planets.A?.garrison).toEqual([]); // it did not stay planetside
     const rally = rallyFleets(s);
     expect(rally).toHaveLength(1);
@@ -173,10 +176,9 @@ describe('autoRally module', () => {
     // Уносится РОВНО построенное количество, а не весь стек, — остальные остаются.
     const moved = rally[0]?.units[0];
     expect(moved?.count).toBe(2);
-    // Постройка сперва разбавила стек (2 отмеченных + 2 новобранца той же выслуги), и
-    // уехавшие юниты несут уже разбавленную величину на юнит — а не ноль, как было до правки.
-    expect(moved?.promoted).toBeCloseTo(0.5, 9);
-    expect(s.planets.A?.garrison[0]?.promoted).toBeCloseTo(0.5, 9); // у оставшихся то же
+    // Первый новобранец уносит 2/3 отметки, второй — 4/9. Во флоте их заслуга усредняется.
+    expect(moved?.promoted).toBeCloseTo(5 / 9, 9);
+    expect(s.planets.A?.garrison[0]?.promoted).toBeCloseTo(4 / 9, 9);
   });
 
   it('новостройка к ВЕТЕРАНАМ не доливается и уезжает одна (решение владельца 2026-09-25)', () => {
@@ -313,14 +315,18 @@ describe('autoRally — точка сбора (RALLY-1)', () => {
   const idleAt = (s: GameState, at: string) =>
     Object.values(s.fleets).filter((f) => f.location === at && !f.movement);
 
-  it('построенный заказ сам вылетает к точке своим флотом', () => {
-    const s = launched(pointed('B'), 'cruiser', 2);
+  it('каждый выпущенный корабль сразу вылетает к точке сбора', () => {
+    const started = launched(pointed('B'), 'cruiser', 2);
+    const s = okAdvance(full.advanceTo(started, ctx(1000))).state;
     expect(s.planets.A?.garrison).toEqual([]);
-    expect(idleAt(s, 'A')).toEqual([]); // на орбите верфи ничего не осталось
-    const [wave] = flying(s);
-    expect(wave?.units).toEqual([{ unit: 'cruiser', count: 2 }]);
-    expect(wave?.movement?.destination).toBe('B');
-    expect(wave?.traits).toEqual(['rally']);
+    expect(idleAt(s, 'A')).toEqual([]);
+    const waves = flying(s);
+    expect(waves).toHaveLength(2);
+    for (const wave of waves) {
+      expect(wave.units).toEqual([{ unit: 'cruiser', count: 1 }]);
+      expect(wave.movement?.destination).toBe('B');
+      expect(wave.traits).toEqual(['rally']);
+    }
   });
 
   it('на месте подкрепление вливается во флот, который стоит у цели', () => {

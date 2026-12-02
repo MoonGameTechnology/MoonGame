@@ -37,17 +37,18 @@ describe('buildStateFromMap (map-roadmap.md M1.2)', () => {
   it('pins prices and category timings so future map edits cannot reprice a match', () => {
     const map = exampleMap();
     map.pricing = { cost: { metal: 1.5 }, shipCost: { metal: 2.5, credits: 2 },
-      hours: 2, buildingCost: 1.5, buildingHours: 3, unitHours: 2 };
+      hours: 2, groundUnitCost: 10, buildingCost: 1.5, buildingHours: 3, unitHours: 2 };
     const state = buildStateFromMap(map, data);
     expect(state.pricing).toEqual(map.pricing);
     expect(state.pricing?.shipCost).not.toBe(map.pricing.shipCost);
     map.pricing.shipCost!.metal = 10;
+    map.pricing.groundUnitCost = 1;
     map.pricing.buildingHours = 10;
     map.pricing.unitHours = 10;
     expect(state.pricing?.shipCost?.metal).toBe(2.5);
     expect(JSON.parse(JSON.stringify(state)).pricing.shipCost.metal).toBe(2.5);
     expect(JSON.parse(JSON.stringify(state)).pricing).toMatchObject({
-      hours: 2, buildingCost: 1.5, buildingHours: 3, unitHours: 2 });
+      hours: 2, groundUnitCost: 10, buildingCost: 1.5, buildingHours: 3, unitHours: 2 });
   });
 
   it('builds a GameState from the example map', () => {

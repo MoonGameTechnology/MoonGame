@@ -24,6 +24,7 @@
  */
 import { selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSortOrder, type DiploSort } from '../../decisions/diploRoster';
 import { diploRosterHtml, rememberRosterUi } from './diploRosterView';
+import { membershipLabel } from './coalitionOffers';
 import { coalitionInviteBlock, coalitionTreatyLocked } from '../../decisions/coalitionCreation';
 import { victoryPointsShown } from '../../decisions/sectorZeroTools';
 import { LOCALE, t, tData } from '../../localization/runtime';
@@ -368,6 +369,7 @@ function proposeStance(target: string, to: DiplomaticStance): void {
   if (block) { game.note(t(block)); return; }
   // diplomacy.declare escalates / files the offer / commits a matching counter-offer;
   // feedback comes back uniformly via handleEvents (solo and NET alike).
+  if (getOffer(s, ME, target) === to && getOffer(s, target, ME) !== to) return;
   game.playerOrder(declareWar(ME, target, to));
 }
 
@@ -538,7 +540,9 @@ function stanceButtonsHtml(id: string): string {
       const aff = offerAffordance(barred, getOffer(s, id, ME) === sk, getOffer(s, ME, id) === sk);
       const mark = offerMark(aff);
       const cls = offerClass('dp-act', sk === st, aff);
-      const label = mark ? `${mark} ${stanceRu(sk)}` : stanceRu(sk);
+      const membership = sk === 'alliance' ? membershipLabel(s, ME, id, aff) : null;
+      const name = membership ? t(membership) : stanceRu(sk);
+      const label = mark ? `${mark} ${name}` : name;
       const title = barKey ? t(barKey)
         : aff === 'accept' ? t('comms.offer.incoming', { who: NAME[id] ?? id })
           : aff === 'waiting' ? t('comms.offer.sent') : '';

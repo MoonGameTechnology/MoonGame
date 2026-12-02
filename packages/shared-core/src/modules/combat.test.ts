@@ -933,7 +933,11 @@ describe('combat — a strong defender beats every hostile fleet at the node', (
     // fleet standing on it is pulled into the fight. Standing by stopped being a move.
     expect(s1.state.fleets.A2?.battleId).toBe(s1.state.fleets.A1?.battleId);
 
-    const r = okAdvance(kernel.advanceTo(s1.state, ctx(12 * HOUR)));
+    const battle = s1.state.battles[s1.state.fleets.A1!.battleId!]!;
+    expect(battle.sides.find(s => s.ref.kind === 'fleet' && s.ref.fleetId === 'A2')?.stance).toBe('defense');
+    const order = { ...arrive('A2'), type: 'battle.attack', payload: { battleId: battle.id, side: JSON.stringify(['fleet', 'A2']) } };
+    const attacking = okApply(kernel.applyAction(s1.state, order, ctx(0)));
+    const r = okAdvance(kernel.advanceTo(attacking.state, ctx(12 * HOUR)));
     expect(r.state.fleets.A1).toBeUndefined(); // both losers gone
     // A2 dies too. Before MSB-3 this proved the defender re-scanned the node after
     // winning; now it proves the CHAIN (§0.0 №5): A1's death closes the battle and the
@@ -941,6 +945,39 @@ describe('combat — a strong defender beats every hostile fleet at the node', (
     expect(r.state.fleets.A2).toBeUndefined();
     expect(r.state.fleets.D?.battleId).toBe(null); // D won both, now free
   });
+});
+
+it('holds a new course during battle and departs as soon as the opponent retreats', () => {
+  const kernel = createKernel([...combatFamily, movementModule, arrivalModule]);
+  const p = planet('P', null);
+  const q = planet('Q', 'p2', 120, 0);
+  p.links = ['Q'];
+  q.links = ['P'];
+  const st = baseState([
+    fleet('A', 'p1', 'P', [['fighter', 2]]),
+    fleet('D', 'p2', 'P', [['fighter', 2]]),
+    fleet('D2', 'p2', 'P', [['fighter', 2]]),
+  ], [p, q]);
+  const engaged = okApply(kernel.applyAction(st, arrive('A'), ctx(0))).state;
+  const order = move('D2', 'Q', 'p2');
+  const held = okApply(kernel.applyAction(engaged, order, ctx(0))).state;
+  expect(held.fleets.D2).toMatchObject({ location: 'P', movement: null, resume: { to: 'Q', ordered: true } });
+  expect(held.fleets.D2?.battleId).toBe(engaged.fleets.A?.battleId);
+  const edge = { from: 'P', to: 'Q', t: 0.4 };
+  const replaced = okApply(kernel.applyAction(held, { ...order, payload: { fleetId: 'D2', toEdge: edge } }, ctx(0))).state;
+  expect(kernel.applyAction(replaced, move('D2', 'missing', 'p2'), ctx(0)).ok).toBe(false);
+  const leaving = okApply(kernel.applyAction(replaced, retreat('A'), ctx(0))).state;
+  const parked = okAdvance(kernel.advanceTo(leaving, ctx(leaving.fleets.D2!.movement!.arrivesAt))).state;
+  expect(parked.fleets.D2?.edge).toEqual(edge);
+  const cancelled = okApply(kernel.applyAction(held, stop('D2', 'p2'), ctx(0))).state;
+  expect(cancelled.fleets.D2?.resume).toBeUndefined();
+  const waiting = okApply(kernel.applyAction(cancelled, order, ctx(0))).state;
+  const free = okApply(kernel.applyAction(waiting, retreat('A'), ctx(0))).state;
+  expect(free.fleets.D?.movement).toBeNull();
+  expect(free.fleets.D2?.movement?.to).toBe('Q');
+  expect(free.fleets.D2?.resume).toBeUndefined();
+  const arrival = free.fleets.D2!.movement!.arrivesAt;
+  expect(okAdvance(kernel.advanceTo(free, ctx(arrival))).state.fleets.D2?.location).toBe('Q');
 });
 
 describe('fleet retreat', () => {
@@ -1761,8 +1798,10 @@ describe('combat — после ничьей третий получает св�
       'p2',
       'p3',
     ]);
-    // И ничьей теперь не будет вовсе: вооружённый третий внутри боя, а не за его краем.
-    const after = okAdvance(kernel.advanceTo(engaged.state, ctx(250 * HOUR)));
+    // Стоящий C уже в бою и может сам открыть огонь по приказу.
+    const order = { ...arrive('C', 'p3'), type: 'battle.attack', payload: { battleId: ids[0] } };
+    const attacking = okApply(kernel.applyAction(engaged.state, order, ctx(0)));
+    const after = okAdvance(kernel.advanceTo(attacking.state, ctx(250 * HOUR)));
     expect(after.state.fleets.C).toBeDefined();
     expect(after.state.fleets.A).toBeUndefined();
     expect(after.state.fleets.B).toBeUndefined();

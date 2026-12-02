@@ -1,3 +1,4 @@
+import { waitingSlots } from '../../state/construction';
 /** Стройка: общие правила — цены, требования, урон постройкам, очереди полос. Вынесено из `../construction.ts` (SLIM). */
 import { missileProductionBlocker } from '../../state/buildFacilities';
 import { type Action, hoursToMs } from '../../action/types';
@@ -30,7 +31,7 @@ import { isBombarded } from '../../state/orbit';
 import { isInfected } from '../../util/infestation';
 import { loadoutCost } from '../../util/loadout';
 import { matchBuildingHours, matchCost, matchUnitCost, matchUnitHours } from '../../util/pricing';
-import { mobilizationBusy, mobilizationHead, queuedHeroCount } from '../../state/mobilization';
+import { mobilizationBusy, mobilizationHead } from '../../state/mobilization';
 import { scheduleCompletion } from './schedule';
 
 /** Share of the ground assault's round damage that also wears down the planet's
@@ -266,9 +267,6 @@ export function isQueued(
 // Туман: очередь видит только владелец мира (`visibleState`). Это будущее НАМЕРЕНИЕ —
 // ровно то, за что там режут `scheduled` и цепочки приказов.
 
-/** Потолок ждущих заказов в одной полосе одного мира (правило 5). */
-const MAX_BUILD_QUEUE = 5;
-
 /** Как часто голова, упёршаяся в деньги, пробует стартовать снова (правило 4). */
 const QUEUE_RETRY_HOURS = 1;
 
@@ -291,7 +289,7 @@ export function enqueueOrder(
 ): string | null {
   const queue = planet.buildQueue ?? [];
   const lane = orderLane(h.ctx.data, order);
-  if (queue.filter((q) => orderLane(h.ctx.data, q) === lane).length + (lane === 'mobilization' ? queuedHeroCount(h.state, planet.id) : 0) >= MAX_BUILD_QUEUE) {
+  if (waitingSlots(h.state, planet.id, lane, h.ctx.data) === 0) {
     return 'E_QUEUE_FULL';
   }
   // Личность из счётчика запланированных событий — чтобы `construction.cancel` брал

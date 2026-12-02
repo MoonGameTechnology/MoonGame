@@ -199,11 +199,14 @@ describe('окно боя', () => {
       ['p1-1'],
       {
         fleetName: () => 'ПАЛАДИН 2',
+        courseDestination: () => 'METIS-9',
         autoRetreatAt: () => 0.3,
         placeName: () => 'Комета',
       },
     );
     expect(html).toContain('ПАЛАДИН 2');
+    expect(html).not.toContain('data-battle-course');
+    expect(html).toContain(t('battle.win.course') + ' → METIS-9');
     expect(html).toContain(t('battle.win.auto.on', { n: 30 }));
     expect(html).toContain('data-battle-retreat="p1-1"');
   });

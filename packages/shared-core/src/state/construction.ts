@@ -1,3 +1,30 @@
+import type { GameData } from '../data/schemas';
+import type { GameState } from './gameState';
+import { type BuildLane, orderLane, unitLane } from './buildLane';
+import { mobilizationBusy, queuedHeroCount } from './mobilization';
+
+export const MAX_WAITING_ORDERS = 5;
+
+export function waitingSlots(state: GameState, world: string, lane: BuildLane, data: GameData): number {
+  const waiting = (state.planets[world]?.buildQueue ?? []).filter(q => orderLane(data, q) === lane).length;
+  const heroes = lane === 'mobilization' ? queuedHeroCount(state, world) : 0;
+  return Math.max(0, MAX_WAITING_ORDERS - waiting - heroes);
+}
+
+/** An idle lane starts one item immediately. An unpaid waiting head keeps FIFO priority. */
+export function unitOrderRoom(state: GameState, world: string, unit: string, data: GameData): number {
+  if (!state.planets[world]) return 0;
+  const lane = unitLane(data.units[unit]);
+  const free = waitingSlots(state, world, lane, data);
+  if (free < MAX_WAITING_ORDERS) return free;
+  const busy = lane === 'mobilization' ? mobilizationBusy(state, world, data) : state.scheduled.some(e => {
+    if (e.type !== 'construction.complete') return false;
+    const p = e.payload as CompletePayload;
+    return p.planetId === world && orderLane(data, p) === lane;
+  });
+  return busy ? free : free + 1;
+}
+
 export interface BuildUnitPayload {
   planetId: string;
   unit: string;

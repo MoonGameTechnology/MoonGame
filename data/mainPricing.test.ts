@@ -57,6 +57,19 @@ describe('цены основной игры', () => {
     }
   });
 
+  it('prices every ground unit at ten times its previous match price on all main maps', () => {
+    for (const map of mainMaps) {
+      const pricing = MatchPricingSchema.parse(map.json.pricing);
+      const { groundUnitCost, ...previous } = pricing;
+      expect(groundUnitCost, map.file).toBe(10);
+      for (const unit of Object.values(data.units)) {
+        const old = matchUnitCost({ pricing: previous }, unit);
+        const expected = Object.fromEntries(Object.entries(old).map(([res, n]) => [res, unit.domain === 'ground' ? n * 10 : n]));
+        expect(matchUnitCost({ pricing }, unit)).toEqual(expected);
+      }
+    }
+  });
+
   it('the opening metal budget buys two cruisers or a mine upgrade, and more income is needed to combine them', () => {
     const pricing = MatchPricingSchema.parse(mainMaps[0]!.json.pricing);
     const state = { pricing };

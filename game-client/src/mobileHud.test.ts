@@ -225,6 +225,7 @@ it('«Сведения» — значок в шапке у крестика, а 
     'mobile-grab',
     'mobile-badge',
     'mobile-badge',
+    'mobile-ping btn-second',
     'mobile-info btn-second',
     'mobile-close btn-x',
   ]);
@@ -232,9 +233,8 @@ it('«Сведения» — значок в шапке у крестика, а 
     'summary',
     'lift',
     'lift',
-    'ping',
   ]);
-  const info = head.children[3]!;
+  const info = part(head, 'mobile-info btn-second');
   hud.update('planet:A', false, false, []);
   expect(info.hidden).toBe(false);
   // Выбор из нескольких под пальцем: раскрывать пока нечего.
@@ -246,7 +246,8 @@ it('нижний ряд виден, только пока в нём есть к�
   const { hud, sheet } = boot();
   const quick = part(sheet, 'mobile-quick');
   hud.update('planet:A', false, false, []); // свой мир: «Метка»
-  expect(quick.hidden).toBe(false);
+  expect(quick.hidden).toBe(true);
+  expect(part(part(sheet, 'mobile-sheet-head'), 'mobile-ping btn-second').hidden).toBe(false);
   hud.update('fleet:f1', false, false, []); // свёрнутый флот: ни «Метки», ни «Характеристик»
   expect(quick.hidden).toBe(true);
 });
@@ -303,7 +304,7 @@ it('«Построить» и ник хозяина мира — в нижнем
 it('✕ в окне сведений закрывает окно, а не карточку', () => {
   const { hud, sheet, dismissed } = boot();
   const head = part(sheet, 'mobile-sheet-head');
-  const [info, close] = [head.children[3]!, head.children[4]!];
+  const [info, close] = [part(head, 'mobile-info btn-second'), part(head, 'mobile-close btn-x')];
   const tap = (button: FakeEl) =>
     sheet.listeners.click!.forEach((fn) => fn({ target: button }));
   hud.update('fleet:f1', false, false, []);
