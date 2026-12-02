@@ -247,7 +247,9 @@ function rowHtml(r: RosterRow): string {
 }
 
 /** Окна разведки и журнал донесений — как было во вкладке дипломатии (SPY-UX, SPY-20). */
-function intelHtml(): string {
+/** `spies` — есть ли у игрока шпионы: без них подсказка «дайте шпиону задание» спорит со
+ *  строкой «постройте бюро», и пустой раздел окон не рисуется вовсе. */
+function intelHtml(spies: boolean): string {
   const windows = game
     .myIntel()
     .sort((a, b) => a.until - b.until)
@@ -271,7 +273,9 @@ function intelHtml(): string {
   return (
     (windows
       ? `<div class="in-sec">${t('spy.windows.title')}</div>${windows}`
-      : `<div class="in-empty">${t('spy.windows.empty')}</div>`) +
+      : spies
+        ? `<div class="in-empty">${t('spy.windows.empty')}</div>`
+        : '') +
     (log ? `<div class="in-sec">${t('spy.log.title')}</div>${log}` : '')
   );
 }
@@ -286,7 +290,7 @@ function rosterHtml(): string {
     `<button class="dp-close btn-x btn-cut" data-spy-close>✕</button></div>` +
     `<div class="dp-list sp-list">` +
     (list.length ? list.map(rowHtml).join('') : `<div class="in-empty">${game.state().match.startingSpies === 0 ? t('spy.empty.bureau') : t('spy.empty')}</div>`) +
-    (target ? '' : intelHtml()) +
+    (target ? '' : intelHtml(list.length > 0)) +
     `</div></div>`
   );
 }

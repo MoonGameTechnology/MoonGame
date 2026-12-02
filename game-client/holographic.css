@@ -202,6 +202,8 @@ body.holo-ui.chain-mode #cmdbar .chlabel{flex:1 0 100%;white-space:normal;paddin
 body.holo-ui #speedbar,body.holo-ui.sheet-open #speedbar{bottom:18px;right:18px;padding:9px 12px;gap:6px;z-index:24;}
 body.holo-ui #speedbar button{height:30px;min-width:30px;font-size:var(--fs-caption);border-radius:4px;}
 body.holo-ui #speedbar #tomenu{display:none;}
+/* The separators lead to ⌂, which the PC hides: without this a stray bar ends the row. */
+body.holo-ui #speedbar .sep:not(#restart-sep){display:none;}
 /* Existing dialogs retain their back/close order and every content/action handler. */
 body.holo-ui :is(#tech,#buildwin,#steward,#market,#constructor,#logwin,#diplo){
   background:transparent;backdrop-filter:none;pointer-events:none;

@@ -195,6 +195,12 @@ describe('окно «Шпионаж»', () => {
     expect(html).toContain(t('spy.windows.empty'));
   });
 
+  it('без шпионов подсказка «дайте шпиону задание» не спорит со строкой о бюро', async () => {
+    await boot([]);
+    el('rail-spy').click();
+    expect(el('spywin').innerHTML).not.toContain(t('spy.windows.empty'));
+  });
+
   it('телефон: из столицы выбирается внедрение, до прибытия саботаж скрыт', async () => {
     const { win } = await boot([{ id: 1, state: 'rest', location: 'cap' }]);
     el('rail-spy').click();

@@ -29,8 +29,11 @@ export const ACT_FOR_INTRO: Readonly<Record<string, AcademyAct>> = {
 
 /** Правило 1: акт, который назвать во вводной `introId`, или `undefined`. */
 export function actOffer(introId: string, passed: readonly string[]): AcademyAct | undefined {
-  const act = ACT_FOR_INTRO[introId];
-  return act && !passed.includes(act) ? act : undefined;
+  // Own keys only: the ids are plain strings, and `constructor` (a real intro id) would
+  // otherwise find `Object.prototype.constructor`.
+  if (!Object.hasOwn(ACT_FOR_INTRO, introId)) return undefined;
+  const act = ACT_FOR_INTRO[introId]!;
+  return passed.includes(act) ? undefined : act;
 }
 
 /** Правило 3: игрок воюет в бою, где сторон-держав три и больше. */
