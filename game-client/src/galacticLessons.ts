@@ -11,6 +11,8 @@ import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training
 import economy from '../../data/metaEconomy.json';
 import { showAcademyResult } from './academyResult';
 import { landingSteps } from './academyLanding';
+import { spaceSteps } from './academySpace';
+import { mainFleet } from '../../decisions/academySpaceBattle';
 import { aviationSteps } from './academyAviation';
 import { buildCategory } from './buildScreen';
 import { raidSteps } from './academyRaid';
@@ -98,7 +100,7 @@ export function chooseLesson(
         <i aria-label="${esc(t(earned ? 'gw.earnedMark' : 'gw.enter'))}">${earned ? '✓' : '→'}</i>`;
     pair.append(tile);
   };
-  const actArt = [landingArt, repairArt, researchArt, flightArt];
+  const actArt = [landingArt, researchArt, repairArt, researchArt, flightArt];
   ACADEMY_ACTS.forEach((id, i) => addTile(dialog.querySelector('.gw-acts')!, id, actArt[i]));
   const selectedBlock = TRAINING_BLOCKS.find((group) =>
     finished ? group.some((id) => id === finished) : group.some((id) => !done.includes(id)),
@@ -162,7 +164,10 @@ function fleetOrders(
       ? landingFrigate(h.world(), h.me)
       : id === 'flagship-support'
         ? guideHeroFleet(h.world(), h.me)
-        : h.world().fleets[LESSON_FLEET];
+        : id === 'space-battle'
+          ? // ONB-21: after the split and the merge the act follows whichever fleet is left.
+            (h.world().fleets[LESSON_FLEET] ?? mainFleet(h.world(), h.me))
+          : h.world().fleets[LESSON_FLEET];
   const location = () => ship()?.location ?? h.home;
   const selected = () => !!ship() && selFleet === ship()?.id;
   const fleetSelector = (): string | null => {
@@ -218,8 +223,11 @@ function fleetOrders(
   ): SpotlightStep[] => {
     const destinationVars = () => ({ world: worldName(h.world(), destination) });
     const arrived = () => ship()?.location === destination;
+    // A fight on the approach also means the course was set: the fleet is held there.
     const flying = () =>
-      arrived() || (ship()?.movement?.destination ?? ship()?.movement?.to) === destination;
+      arrived() ||
+      (ship()?.movement?.destination ?? ship()?.movement?.to) === destination ||
+      (!!ship()?.battleId && !!ship()?.edge);
     const drafted = () =>
       mobileDraft?.order === 'move' &&
       mobileDraft.fleetIds.includes(ship()?.id ?? '') &&
@@ -364,6 +372,25 @@ export function lessonSteps(
     focus: () => h.show(target),
   };
   if (id === 'air-operation') return [briefing, ...aviationSteps(h)];
+  if (id === 'space-battle')
+    return spaceSteps({
+      id,
+      h,
+      step,
+      part,
+      ship,
+      selectFleet,
+      fleetStep,
+      flyTo,
+      transfer,
+      pickPlanet,
+      briefing,
+      survey,
+      won,
+      target,
+      command,
+      visibleSelector,
+    });
   if (id === 'first-landing')
     return landingSteps({
       id,

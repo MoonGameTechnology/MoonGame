@@ -13,6 +13,13 @@ import {
   LESSON_RELAY,
 } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
+import {
+  SPACE_FLEET_SIZE,
+  SPACE_GUARD,
+  SPACE_GUARD_SHIPS,
+  SPACE_RAID,
+  SPACE_RAID_SHIPS,
+} from '../../decisions/academySpaceBattle';
 
 /** One map per operation. Only its opening stock is supplied; every subsequent change
  *  is made by the normal production, transport, combat or hero command. */
@@ -21,6 +28,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   const defense = act === 'hold-yard';
   const air = act === 'air-operation';
   const hero = act === 'flagship-support';
+  const space = act === 'space-battle';
   const map = parseMatchMap({
     id: 'training-' + act,
     seed: 'academy-' + act,
@@ -83,7 +91,27 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
-    fleets: defense
+    fleets: space
+      ? {
+          // ONB-21: one fleet over the limit of ten; the raid comes once it is split, the
+          // guard waits at the pirate base for the counterattack.
+          [LESSON_FLEET]: {
+            owner: 'pilot',
+            location: LESSON_HOME,
+            units: [{ unit: 'frigate', count: SPACE_FLEET_SIZE }],
+          },
+          [SPACE_RAID]: {
+            owner: 'patrol',
+            location: GUIDE_ASSAULT,
+            units: [{ unit: 'pirate_frigate', count: SPACE_RAID_SHIPS }],
+          },
+          [SPACE_GUARD]: {
+            owner: 'patrol',
+            location: GUIDE_ASSAULT,
+            units: [{ unit: 'pirate_cruiser', count: SPACE_GUARD_SHIPS }],
+          },
+        }
+      : defense
       ? {
           [LESSON_FLEET]: {
             owner: 'pilot',

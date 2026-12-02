@@ -67,6 +67,7 @@ import {
 import { LESSON_HOME, lessonWon, nextAct, type GalacticLesson } from '../../decisions/galacticLessons';
 import { airRaid } from '../../decisions/academyAviation';
 import { academyThreat } from '../../decisions/academyOperations';
+import { SPACE_MAP, spaceRaid } from '../../decisions/academySpaceBattle';
 import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
 import { playerOrder } from './orderPipeline';
 import { chooseLesson, lessonSteps } from './galacticLessons';
@@ -504,6 +505,10 @@ export function updateGoals(): void {
   if (guidedLesson && !NET && activeTour?.active) {
     if (activeTour.stepId === 'air-operation.interceptor' && live().mapId === 'training-air-operation') {
       const raid = airRaid(live(), me());
+      if (raid) playerOrder(raid);
+    } else if (live().mapId === SPACE_MAP) {
+      // ONB-21: the raid sets out once the player has split the fleet at home.
+      const raid = spaceRaid(live(), me(), LESSON_HOME);
       if (raid) playerOrder(raid);
     } else if (live().mapId === 'training-hold-yard') {
       const wave = academyThreat(live(), me());

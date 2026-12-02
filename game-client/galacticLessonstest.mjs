@@ -138,6 +138,8 @@ async function playAct(page, id, replay = false) {
     }
     if (Date.now() - lastProgress > 150000) {
       console.error(await page.locator('#mobile-sheet').innerText());
+      if (process.env.SHOT_DIR)
+        await page.screenshot({ path: `${process.env.SHOT_DIR}/stuck-${step}.png` });
       throw new Error(`No progress at ${step}`);
     }
     if (step === 'hold-yard.raid' && !observed.includes(step)) {
@@ -269,7 +271,7 @@ async function playAct(page, id, replay = false) {
   );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   // ONB-19: the main button leads on to the next act of the course; the acts come second.
-  const order = ['first-landing', 'hold-yard', 'flagship-support', 'air-operation'];
+  const order = ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation'];
   const next = order.find((act, i) => i > order.indexOf(id) && !passed.has(act));
   passed.add(id);
   if (next && !replay) assert.match(await result.locator('.gw-next').innerText(), /^Дальше: /);
@@ -305,9 +307,9 @@ try {
     await page.evaluate(() => document.getElementById('tomenu').click());
     await page.locator('[data-hub="more"]').click();
     await page.locator('#hub-tutorial').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 15);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 16);
     assert.match(await page.locator('[data-lesson="first-landing"]').innerText(), /Следующий/);
-    assert.equal(await page.locator('.gw-acts button:visible').count(), 4);
+    assert.equal(await page.locator('.gw-acts button:visible').count(), 5);
     assert.match(
       await page.locator('.gw-progress').innerText(),
       /300 суверенов, 300 варрантов и 100 опыта/,
@@ -316,7 +318,7 @@ try {
       const selectedAct = process.argv.find((arg) => arg.startsWith('--act='))?.slice(6);
       for (const id of selectedAct
         ? [selectedAct]
-        : ['first-landing', 'hold-yard', 'flagship-support', 'air-operation'])
+        : ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation'])
         await playAct(page, id);
       if (!selectedAct) await playAct(page, 'hold-yard', true);
       assert.deepEqual(errors, []);

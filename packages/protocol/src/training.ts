@@ -8,6 +8,8 @@ export const TRAINING_BLOCKS = [
 export const PRACTICE_LESSONS = TRAINING_BLOCKS.flat();
 export const ACADEMY_ACTS = [
   'first-landing',
+  // ONB-21: the fleet's two levers — one fleet attacks, several defend.
+  'space-battle',
   'hold-yard',
   'flagship-support',
   'air-operation',
