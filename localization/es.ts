@@ -4834,6 +4834,7 @@ export const es: Record<string, string> = {
   'upd.unverified': '✗ la versión en el servidor no superó la verificación de firma',
   'welcome.apple': 'Iniciar sesión con Apple',
   'welcome.vk': 'Entrar con VK ID',
+  'auth.vk.fallback': 'VK ID no está disponible. Entra con tu indicativo y contraseña.',
   'auth.vk.failed': 'No se pudo iniciar sesión con VK ID. Inténtalo de nuevo.',
   'auth.vk.new': 'Crea tu comandante para terminar de iniciar sesión con VK ID.',
   'welcome.discord': 'Iniciar sesión con Discord',

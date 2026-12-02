@@ -409,6 +409,30 @@ async function finishNativeDiscord(): Promise<void> {
   } catch { game.status(t('auth.discord.failed')); }
 }
 
+function showVkFallback(): void {
+  wLoginEl.style.display = 'flex';
+  wPassRowEl.style.display = 'flex';
+  if (!wNickInput.value) wNickInput.value = readLocal('void.nick') ?? '';
+  game.status(t('auth.vk.fallback'));
+}
+
+async function startWelcomeVkLogin(button: HTMLButtonElement): Promise<void> {
+  const base = serverBase();
+  const revision = stageRevision;
+  button.disabled = true;
+  try {
+    if (base && vkClientAvailable(base)) {
+      const status = await fetch(authStatusUrl(base), { signal: AbortSignal.timeout(6000) });
+      if (status.ok && (await status.json())?.vk === true) {
+        if (revision === stageRevision) await beginVkSignIn(base);
+        return;
+      }
+    }
+  } catch { /* Offer the game login when VK or the game server is unavailable. */ }
+  finally { button.disabled = false; }
+  if (revision === stageRevision) showVkFallback();
+}
+
 async function startDiscordSignIn(): Promise<void> {
   const step = resolveBase(game.serverField(), location.protocol === 'https:');
   if (step.kind !== 'ok') return;
@@ -467,17 +491,14 @@ export function consumeOAuthRedirect(): void {
 
 /** AC-1.1: видимость кнопки Discord — по флагу /auth/status (fail-closed: любой сбой
  *  пробы прячет кнопку, а не ведёт игрока на несуществующий flow). */
-async function probeSocialButtons(base: string): Promise<void> {
+async function probeDiscordButton(base: string): Promise<void> {
   const el = $('cdiscord');
-  const vk = $('cvk');
   if (!el) return;
   try {
     const res = await fetch(authStatusUrl(base));
-    const body = res.ok ? ((await res.json()) as { discord?: unknown; vk?: unknown }) : null;
-    if (vk) vk.style.display = body?.vk === true && vkClientAvailable(base) ? '' : 'none';
+    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
     el.style.display = body?.discord === true ? '' : 'none';
   } catch {
-    if (vk) vk.style.display = 'none';
     el.style.display = 'none';
   }
 }
@@ -487,7 +508,7 @@ export function startAuthProbe(base: string): void {
     if (!base) return;
     await probeAuthMode(base);
     // AC-1.1: кнопка Discord видна, только когда сервер реально сконфигурировал OAuth.
-    detach('auth: проба способов входа', probeSocialButtons(base));
+    detach('auth: проба способов входа', probeDiscordButton(base));
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
@@ -652,12 +673,10 @@ export function initSignInPages(host: SignInPagesHost): void {
   // как «сломалось» (разбор владельца 2026-11-28).
   $('cgoogle').addEventListener('click', () => game.status(t('auth.google.soon')));
   $('capple').addEventListener('click', () => game.status(t('auth.apple.soon')));
-  $('cvk')?.addEventListener('click', () => {
-    const base = serverBase();
-    if (base) void beginVkSignIn(base).catch(() => game.status(t('auth.vk.failed')));
-  });
+  const vkButton = $('cvk') as HTMLButtonElement | null;
+  vkButton?.addEventListener('click', () => detach('vk: вход', startWelcomeVkLogin(vkButton)));
   watchVkReturn({
-    failed: () => game.status(t('auth.vk.failed')),
+    failed: showVkFallback,
     register(ticket, base) {
       game.showConnect(true);
       openRegister({ ticket, base });

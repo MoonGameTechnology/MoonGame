@@ -70,7 +70,7 @@ export function registerVkLogin(app: FastifyInstance, config: Config, users: Use
     const params = new URLSearchParams({ state });
     if (error || !bounded(code, 2048) || !bounded(device_id, 512)) {
       flows.delete(state);
-      params.set('error', 'denied');
+      params.set('error', error === 'access_denied' ? 'denied' : 'unavailable');
     } else {
       params.set('code', code);
       params.set('device_id', device_id);

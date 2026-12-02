@@ -67,7 +67,10 @@ export function watchVkReturn(callbacks: Callbacks): void {
     const params = new URLSearchParams(query);
     if (params.get('state') !== pending.state) return;
     storage.removeItem(key);
-    if (params.has('error')) return;
+    if (params.has('error')) {
+      if (params.get('error') !== 'denied') callbacks.failed();
+      return;
+    }
     if (!vkClientAvailable(pending.base)) throw Error('E_VK_AUTH');
     const data = await post('exchange', { state: pending.state, verifier: pending.verifier,
       code: params.get('code'), device_id: params.get('device_id') });

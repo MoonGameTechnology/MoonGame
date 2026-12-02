@@ -4818,6 +4818,7 @@ export const de: Record<string, string> = {
   'upd.unverified': '✗ Version auf dem Server hat die Signaturprüfung nicht bestanden',
   'welcome.apple': 'Mit Apple anmelden',
   'welcome.vk': 'Mit VK ID anmelden',
+  'auth.vk.fallback': 'VK ID ist nicht verfügbar. Melde dich mit Rufzeichen und Passwort an.',
   'auth.vk.failed': 'Anmeldung mit VK ID fehlgeschlagen. Versuche es erneut.',
   'auth.vk.new': 'Erstelle deinen Kommandanten, um die Anmeldung mit VK ID abzuschließen.',
   'welcome.discord': 'Mit Discord anmelden',
