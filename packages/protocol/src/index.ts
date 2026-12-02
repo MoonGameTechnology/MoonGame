@@ -1,3 +1,4 @@
+export * from './matchPurchases';
 export * from "./training";
 export * from './ava';
 export type * from './corpBattles';

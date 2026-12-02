@@ -311,14 +311,7 @@ try {
     // владельца 2026-09-24) — в забеге они ничего не значат.
     for (const id of ['tbcrest', 'tbscore', 'daycard'])
       assert.equal(await page.locator('#' + id).isVisible(), false, `шапка забега: #${id}`);
-    // Вместо них — кошелёк профиля настоящим балансом, а плашки-заглушки в строке статуса нет.
-    const sov = (await progress())?.sovereigns ?? 0;
-    assert.equal(
-      (await page.locator('#tbwallet .tw-sovereigns').textContent())?.replace(/\D/g, ''),
-      String(sov),
-      'шапка забега: Суверены — баланс профиля',
-    );
-    assert.equal(await page.locator('#devline .dl-donate').count(), 0, 'Суверены не дублируются');
+    assert.equal(await page.locator('#tbwallet .tw-sovereigns, #tbwallet [data-wallet="watch"], #devline .dl-donate').count(), 0);
 
     // 2б. Выход площадки (YAG-6.4) ставит мир на паузу — сохранение идёт тем же путём, что
     // уход со страницы. «Назад» площадки: первое — подсказка, второе — выход в меню.

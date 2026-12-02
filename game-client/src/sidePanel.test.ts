@@ -1288,29 +1288,15 @@ describe('REFM-225 — нажатия по листу', () => {
     expect([inter.rallyAim, env.notes, env.sent]).toEqual([home.id, [t('hint.rally-pick')], []]);
   });
 
-  it('ремонт за Суверены: вне Сектора Ноль — ничего; не хватает — тост; отказ ядра — без списания', async () => {
-    const { game, env, t, home, select, put, show, press, orders } = await boot();
+  it('при отключённых покупках старое действие ремонта не тратит Суверены', async () => {
+    const { env, home, select, put, show, press } = await boot();
     put(ship('A', home.id));
     select('A');
-    const tap = () => {
-      show(button('premiumrepair'));
-      press('[data-act="premiumrepair"]');
-    };
-    tap();
-    expect([env.sent, env.toasts, env.saved]).toEqual([[], [], []]);
     env.run = true;
-    tap();
-    expect([env.sent, env.toasts]).toEqual([[], [t('side.fleet.repair.premium.short', { n: 77 })]]);
     env.paid = true;
-    env.refuse = true;
-    tap();
-    expect(env.saved).toEqual([]);
-    env.refuse = false;
-    tap();
-    expect(env.saved).toEqual([{ paid: true }]);
-    expect(orders()).toEqual(
-      [game.premiumRepairFleet('p1', 'A'), game.premiumRepairFleet('p1', 'A')].map(bare),
-    );
+    show(button('premiumrepair'));
+    press('[data-act="premiumrepair"]');
+    expect([env.sent, env.toasts, env.saved]).toEqual([[], [], []]);
   });
 
   it('сводка армии: тап открывает и закрывает, «Назад» закрывает, прокрутка — наверх', async () => {

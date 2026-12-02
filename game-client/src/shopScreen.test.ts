@@ -10,7 +10,7 @@ import type {
 import { CORP_ART_BUILDINGS, corpArt } from './corpArt';
 import { initShop, shopDetailHtml, shopHtml, type ShopHost, type ShopState } from './shopScreen';
 
-import { requestResources, setSpeedupAuth } from './speedupClient';
+import { resumeMatchPurchases, setSpeedupAuth } from './speedupClient';
 vi.mock('./netSession', () => ({ serverMatchId: () => 'm1' }));
 vi.mock('./toastStack', () => ({ queueNotice: vi.fn() }));
 
@@ -417,7 +417,11 @@ describe('магазин — вкладка', () => {
       return { ...response({ ok: true, sovereigns: 1, balance: 1250 }), status: 200 };
     });
     const old = wallet.refresh();
-    requestResources('metal', 4);
+    const stored = new Map([['void.speedup.pending:m1', JSON.stringify({
+      path: 'resources', requestId: 'old-order', body: { resource: 'metal', hours: 4 }, hours: 4,
+    })]]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
+    resumeMatchPurchases();
     await vi.waitFor(() => expect(wallet.value()).toBe(1250));
     finishRead!(Response.json({ balance: 1251 }));
     await old;

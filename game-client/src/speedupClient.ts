@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Платные приказы сетевой партии (TEC-3.2, TEC-4): ускорение очереди
  * (`POST /matches/:id/speedup`) и покупка ресурса (`POST /matches/:id/resources`), их повтор.
@@ -116,17 +117,18 @@ export function refreshCardStock(afterSpend = false): Promise<boolean> {
   return result;
 }
 
-/** Платная кнопка есть только в сетевой партии; вход в партию заодно дошлёт зависший запрос
- *  и прочитает карточки аккаунта. */
-export function speedupPaid(): boolean {
+/** Resolve an interrupted order even after new purchases have been suspended. */
+export function resumeMatchPurchases(): void {
   const matchId = serverMatchId();
-  if (!matchId) return false;
-  if (!resumed.has(matchId)) {
-    resumed.add(matchId);
-    detach('cards', refreshCardStock());
-    if (readPending(matchId)) setTimeout(() => detach('speedup resume', send(matchId)), 0);
-  }
-  return true;
+  if (!matchId || resumed.has(matchId)) return;
+  resumed.add(matchId);
+  if (MATCH_PURCHASES_ENABLED) detach('cards', refreshCardStock());
+  if (readPending(matchId)) setTimeout(() => detach('speedup resume', send(matchId)), 0);
+}
+
+export function speedupPaid(): boolean {
+  resumeMatchPurchases();
+  return MATCH_PURCHASES_ENABLED && !!serverMatchId();
 }
 
 async function post(matchId: string, p: Pending): Promise<{ status: number; body: Record<string, unknown>; auth?: Auth }> {
@@ -202,7 +204,7 @@ async function send(matchId: string): Promise<void> {
  *  дошлётся прежний. Без сессии новый запрос не заводится. */
 function request(path: Pending['path'], body: Record<string, unknown>, hours: number): void {
   const matchId = serverMatchId();
-  if (!matchId || inFlight) return;
+  if (!MATCH_PURCHASES_ENABLED || !matchId || inFlight) return;
   detach(
     path,
     (async () => {

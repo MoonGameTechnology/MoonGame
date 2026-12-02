@@ -1280,7 +1280,6 @@ export const zh: Record<string, string> = {
   'data.landing-shuttle': '登陆穿梭机',
   'donate.aria': '主权币：{n}。充值',
   'donate.open': '主权币商店',
-  'donate.where': '商店从主屏幕打开',
   'dossier.unit.landing-shuttle.desc': '无武装的穿梭机，下令时搭载一名可选的地面作战单位。着陆后变为该单位：对空置的敌方星球立即占领，对有防守的星球则发起地面战斗。舰体耐久 {hp}，作战半径 {r}，货舱占位：{cs}。区域防御火力会连同搭载的单位一起将其击落。',
   'dossier.unit.landing-shuttle.name': '登陆穿梭机',
   'hint.wing-aim': '✳ 在地图上选择打击目标',

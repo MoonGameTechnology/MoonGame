@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Кнопка ускорения у идущей очереди (TEC-3.2): подпись из решения `decisions/speedupOffer.ts`
  * и разбор нажатия. Стройка (конвейер мира) и исследование (окошко узла) рисуют её каждый
@@ -32,6 +33,7 @@ export function speedupButton(
   kind: 'build' | 'tech',
   id: string,
 ): SpeedupButton | undefined {
+  if (!MATCH_PURCHASES_ENABLED) return undefined;
   const c = ctx(s.time, s);
   const offer = speedupOffer(s, me, (at - s.time) / hoursToMs(c, 1), c, speedupPaid(), networkClockScale());
   if (offer.kind === 'finish')
@@ -84,6 +86,7 @@ const refOf = (kind: string, id: string): QueueRef | null =>
 
 /** Нажатие кнопки из {@link speedupButton}; `false` — это не она. */
 export function speedupAct(act: string, arg: string, me: string): boolean {
+  if (!MATCH_PURCHASES_ENABLED) return false;
   if (act === 'speedwhy') return (toast(t('speedup.spent.why')), true);
   const m = /^(speed|finish|card)(build|tech)$/.exec(act);
   if (!m) return false;

@@ -1334,7 +1334,6 @@ export const en: Record<string, string> = {
   'data.landing-shuttle': 'Landing Shuttle',
   'donate.aria': 'Sovereigns: {n}. Top up',
   'donate.open': 'Sovereign store',
-  'donate.where': 'The store opens from the main screen',
   'dossier.unit.landing-shuttle.desc': 'An unarmed shuttle carrying a ground unit chosen when ordered. It lands and becomes that unit: takes an empty enemy world at once, starts a ground battle on a defended one. {hp} hull, reach {r}, hold places: {cs}. Area defense downs it with the unit.',
   'dossier.unit.landing-shuttle.name': 'Landing Shuttle',
   'hint.wing-aim': '✳ pick the strike target on the map',

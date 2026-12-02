@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Карточка флота (REFM-224): что боковая панель показывает о выбранном флоте. Свой флот на
  * телефоне — карточка с корпусом, щитом, параметрами с надбавками, метками эффектов,
@@ -672,7 +673,9 @@ function fleetRepairChipsHtml(f: Fleet): string {
   if (!canRepair(f.owner === ME, !!f.battleId, repairCost)) return '';
   // В забеге Sector Zero платный ремонт — за Суверены со счёта профиля (заказ владельца
   // 2026-09-24), в остальной игре — за кредиты матча, как было.
-  const premiumCost = isSectorZeroRun() ? sovereignRepairCost(missingHull(f, data)) : 0;
+  const expedition = isSectorZeroRun();
+  if (expedition && !MATCH_PURCHASES_ENABLED) return '';
+  const premiumCost = expedition ? sovereignRepairCost(missingHull(f, data)) : 0;
   return premiumCost > 0
     ? `<button class="chip-sov" data-act="premiumrepair" data-arg="${f.id}" title="${t('side.fleet.repair.premium.title')}">🔧 <i>${SOV_SVG}</i><b>${premiumCost}</b></button>`
     : `<button class="chip-gold" data-act="instantrepair" data-arg="${f.id}" title="${t('side.fleet.repair.instant.title')}">🔧 ${repairCost}💰</button>`;

@@ -654,28 +654,10 @@ try {
     await page.locator('#comic').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => window.__szTest.run() === true);
     await page.locator('#maploading').waitFor({ state: 'hidden' });
-    // «+» у Суверенов в шапке забега (`run.sovereigns`, решение владельца 2026-09-24): сам
-    // «+» ролик не зовёт, он раскрывает кнопку, на которой сказано, что будет реклама и что
-    // придёт; ролик — по ней. Дев-сборка симулирует рекламу, порция приходит сразу.
-    const progress = () => page.evaluate(() => JSON.parse(localStorage.getItem('sector-zero.progress.v1')));
-    const beforeAd = await progress();
-    await page.locator('#tbwallet [data-wallet="more"]').click();
-    assert.equal((await progress()).sovereigns, beforeAd.sovereigns, '«+» сам ролик не зовёт');
-    await page.locator('#tbwallet [data-wallet="watch"]').click();
-    await page.waitForFunction(
-      (before) => JSON.parse(localStorage.getItem('sector-zero.progress.v1')).sovereigns === before.sovereigns + 2,
-      beforeAd,
-    );
-    await page.locator('#tbwallet .tw-sovereigns', { hasText: String(beforeAd.sovereigns + 2) }).waitFor();
-    // Пакет снабжения за 5 ◆ (решение владельца 2026-09-24) — из карточки ресурса: пакет
-    // приходит в казну матча, цена списывается с профиля, остаток покупок убывает.
-    await page.evaluate(() => window.__szTest.sov(10));
-    const metalBefore = await page.evaluate(() => window.__szTest.res('metal'));
+    assert.equal(await page.locator('#tbwallet .tw-sovereigns, #tbwallet [data-wallet="more"]').count(), 0);
     await page.locator('#purse [data-res="metal"]').click();
-    await page.locator('#rescard [data-rc-supply]').click();
-    await page.waitForFunction((b) => window.__szTest.res('metal') >= b + 150, metalBefore);
-    assert.equal((await progress()).sovereigns, 5, 'пакет стоит 5 ◆');
-    assert.match(await page.locator('#rescard .rc-note').textContent(), /2/, 'осталось 2 из 3');
+    await page.locator('#rescard .rc-close').waitFor();
+    assert.equal(await page.locator('#rescard [data-rc-supply], #rescard [data-rc-buyres], #rescard [data-rc-cards]').count(), 0);
     await page.locator('#rescard .rc-close').click();
     // Торговец экспедиции («живой курс», решение владельца 2026-09-26): кнопка рельса только в
     // забеге; покупка списывает кредиты и поднимает курс, продажа опускает, обмен — одной кнопкой.
@@ -744,7 +726,7 @@ try {
     assert.equal(await page.locator('#comic').isVisible(), false, 'комикс главы — один раз на профиль');
     // Аналитика забега (YAG-5.1) на этой загрузке страницы: одна сессия, по старту на
     // попытку, исход ровно один (конец забега tickRunSave видит каждый кадр), открытие
-    // главы, реклама из шапки и с итогов — через одну дверь.
+    // главы и реклама на экране итогов.
     const events = await page.evaluate(() => window.__szTest.events());
     const named = (name) => events.filter((e) => e.event === name);
     assert.deepEqual(named('session_started').map((e) => e.props), [{ entry: 'sector-zero' }]);
@@ -755,7 +737,7 @@ try {
     assert(named('meta_unlock').some((e) => e.props.kind === 'chapter' && e.props.id === 'pve-2'), 'глава открыта');
     assert.deepEqual(
       named('rewarded_ad_completed').map((e) => e.props.placement),
-      ['run.sovereigns', 'run.double'],
+      ['run.double'],
     );
     // ⌂ в экспедиции спрашивает (решение владельца 2026-09-26): «Продолжить» оставляет забег,
     // «В меню» уводит с сохранением, «Завершить и забрать награду» — та же сдача с итогами.

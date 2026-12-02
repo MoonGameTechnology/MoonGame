@@ -36,7 +36,7 @@ import {
   type GameState,
   type QueueRef,
 } from '@void/shared-core';
-import { MAX_QUEUE_SPEEDUP_HOURS } from '@void/protocol';
+import { MATCH_PURCHASES_ENABLED, MAX_QUEUE_SPEEDUP_HOURS } from '@void/protocol';
 import type { Identity } from './matchApi';
 import { metaEconomyFingerprint } from './metaEconomy';
 import type { MatchQuote, MatchReplay, MatchSovereignLedger } from './matchSovereigns';
@@ -57,6 +57,7 @@ export interface SpeedupRooms {
 }
 
 export interface MatchSpeedupApiDeps {
+  purchasesEnabled?: boolean;
   ledger: MatchSovereignLedger;
   /** A card of the meta catalog (TEC-6): what it does and for how many hours; `null` — the
    *  id is not a card. Without it the card route is not mounted. */
@@ -227,6 +228,7 @@ async function pay(
   };
   const settled = await deps.ledger.replay(who.accountId, request);
   if (settled) return answerOf(settled);
+  const enabled = deps.purchasesEnabled ?? MATCH_PURCHASES_ENABLED;
   const room = deps.rooms.get(matchId) ?? (await deps.rooms.resolve?.(matchId));
   if (!room) return refuse(404, 'E_NO_MATCH');
   try {
@@ -234,11 +236,11 @@ async function pay(
       ? await deps.ledger.spendCard(who.accountId, {
           ...request,
           cardId: order.card,
-          check: () => cardCheck(room.state, seat, order, room.liveContext()),
+          check: () => enabled ? cardCheck(room.state, seat, order, room.liveContext()) : 'E_GOLD_OFF',
         })
       : await deps.ledger.spend(who.accountId, {
           ...request,
-          quote: () => quote(room.state, seat, order, room.liveContext()),
+          quote: () => enabled ? quote(room.state, seat, order, room.liveContext()) : { ok: false, code: 'E_GOLD_OFF' },
         });
     if (!spent.ok) return refuse(spent.code === 'E_BAD_REQUEST' ? 400 : 409, spent.code);
     const hash = metaEconomyFingerprint([who.accountId, matchId, order.requestId]).slice(0, 32);

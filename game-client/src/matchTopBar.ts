@@ -38,14 +38,12 @@ import { waveReadout } from '../../decisions/waveReadout';
 import { hourBucket } from './alerts';
 import { ALLY_EMBLEM } from './allyScreen';
 import { attentionTotal, countShown, myBattleCount, railBadge } from './attentionBadges';
-import { note, toast } from './eventFeed';
+import { note } from './eventFeed';
 import { countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
 import { data } from './gameData';
 import { motionOn, pcUi } from './graphicsPrefs';
 import { LIVE_SLOT, liveTimerHtml, liveTipAttrs, patchLiveTimers } from './liveTimers';
 import { RES_SVG } from './icons';
-import { leaveToShop, matchSovereigns } from './hubScreen';
-import { sovereignChipHtml } from './hubWallet';
 import { initControlPanel, type ControlPanel } from './controlPanel';
 import { jumpTo, jumpToPing } from './mapCamera';
 import { fleetSeen, known, vision } from './mapFog';
@@ -332,15 +330,13 @@ function patchText(el: HTMLElement, text: string): void {
 export function renderTopBar(missions: MissionRow[]): void {
   const s = game.world();
   const ME = game.me();
-  // Status strip below the top bar: the in-game clock plus the donate currency
-  // (Суверены ◆) pushed to the right end — one level down from the resource row.
   // Day + countdown live in the #daycard, victory progress in the #tbscore chip
   // (row 1 of the bar, below). (World/fleet counts stay on the player card.)
   // PVR-1.2: строка волн стоит рядом с часами, потому что это то же самое измерение —
   // сколько осталось до следующего события мира. В обычной партии `waveReadout` отвечает
   // «нечего», и полоса выглядит ровно как до этого кирпича. Отсчёты — живые узлы
   // (`liveTimers.ts`): с цифрами в разметке полоса пересобиралась бы каждую игровую секунду
-  // вместе с кнопками «Сохранить», «Снабжение» и задачами под курсором.
+  // вместе с кнопками «Сохранить» и задачами под курсором.
   const wave = waveReadout(s.pve, s.time);
   const waveHtml =
     wave.kind === 'none'
@@ -418,11 +414,7 @@ export function renderTopBar(missions: MissionRow[]): void {
       : '') +
     (soloSaveActive && !NET
       ? `<button type="button" data-solo-save="1">${t('solo.save.action')}</button>`
-      : '') +
-    // Суверены — приманка (заказ владельца 2026-09-23): золото, блик и «+». Баланс — тот же,
-    // что на плашке главного экрана, и нажатие уводит в магазин (заказ 2026-11-04); до первого
-    // ответа показываем многоточие. В забеге Sector Zero Суверены — в шапке забега (`runWallet`).
-    (game.toolsHidden() ? '' : sovereignChipHtml(matchSovereigns(), 'data-donate="1"'));
+      : '');
   if (statusHtml !== lastClockText) {
     devlineTail.innerHTML = statusHtml;
     lastClockText = statusHtml;
@@ -476,8 +468,6 @@ export function renderTopBar(missions: MissionRow[]): void {
     lastTopText = topText;
   }
 
-  // Top bar = the five session resources (icon + amount). The donate currency (Суверены ◆)
-  // is rendered separately on the status line right under this bar (see statusHtml above).
   const r = s.players[ME]?.resources ?? {};
   // Inline-SVG line icons (RES_SVG) — pixel-true to the mock, tinted via
   // currentColor. Name in `title` for hover/long-press.
@@ -792,10 +782,6 @@ export function initTopBar(host: TopBarHost): void {
     }
     if ((event.target as Element).closest('[data-solo-save]')) {
       saveSolo(true);
-      return;
-    }
-    if ((event.target as Element).closest('[data-donate]')) {
-      if (!leaveToShop()) toast(t('donate.where'));
       return;
     }
     if ((event.target as Element).closest('[data-missions]')) {

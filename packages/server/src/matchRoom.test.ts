@@ -163,6 +163,15 @@ describe('MatchRoom — bare path keeps to the gate catalog', () => {
     });
   }
 
+  it('refuses an early finish sent by an older match client', async () => {
+    const room = defaultCatalogRoom();
+    const peer = new MemoryPeer();
+    room.addPeer('p1', peer);
+    const action = { id: 'early', type: 'queue.finish', playerId: 'p1', issuedAt: 1, payload: { kind: 'construction', seq: 1 } };
+    await room.receive('p1', peer, JSON.stringify({ type: 'action', matchId: room.id, action }));
+    expect(peer.messages.at(-1)).toMatchObject({ type: 'rejection', actionId: 'early', code: 'E_GOLD_OFF' });
+  });
+
   it.each(HOST_TYPES)('refuses host-issued %s from the wire with the gate code', async (type) => {
     const r = defaultCatalogRoom();
     const p1 = new MemoryPeer();
