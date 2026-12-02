@@ -130,19 +130,19 @@ describe('medal rewards', () => {
       await Promise.all([claim('hold-yard'), claim('hold-yard')]);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(300);
       expect(await f.market.balance('pilot') - before).toBe(300);
-      expect(await f.commanders.xpOf('pilot')).toBe(45);
+      expect(await f.commanders.xpOf('pilot')).toBe(60);
       expect((await claim('air-operation')).statusCode).toBe(200);
       expect((await claim('air-operation')).statusCode).toBe(200);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(600);
       expect(await f.market.balance('pilot') - before).toBe(600);
-      expect(await f.commanders.xpOf('pilot')).toBe(90);
+      expect(await f.commanders.xpOf('pilot')).toBe(120);
       for (const id of GALACTIC_LESSONS) expect((await claim(id)).statusCode).toBe(200);
       await claim('navigation');
       expect(await f.profiles.progress('pilot')).toMatchObject({ tutorial: 1, 'lesson-navigation': 1 });
-      // One payment of 300 ◆, 300 ⌖ and 45 XP per academy act (`ACADEMY_ACTS`), plus the
+      // One payment of 300 ◆, 300 ⌖ and 60 XP per academy act (`ACADEMY_ACTS`), plus the
       // ten exercises sharing the tutorial medal's payment (50 XP, 10 ◆, 20 ⌖).
       const acts = ACADEMY_ACTS.length;
-      expect(await f.commanders.xpOf('pilot')).toBe(45 * acts + 50);
+      expect(await f.commanders.xpOf('pilot')).toBe(60 * acts + 50);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(300 * acts + 10);
       expect(await f.market.balance('pilot') - before).toBe(300 * acts + 20);
     } finally { await app.close(); }

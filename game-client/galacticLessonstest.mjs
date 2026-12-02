@@ -270,7 +270,7 @@ async function playAct(page, id, replay = false) {
   assert.ok((await result.locator('#gw-conclusion').innerText()).trim());
   assert.deepEqual(
     await result.locator('dd').allTextContents(),
-    replay ? [] : ['+300', '+300', '+45'],
+    replay ? [] : ['+300', '+300', '+60'],
   );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   // ONB-19: the main button leads on to the next act of the course; the acts come second.
@@ -316,7 +316,7 @@ try {
     assert.equal(await page.locator('.gw-acts button:visible').count(), 8);
     assert.match(
       await page.locator('.gw-progress').innerText(),
-      /300 суверенов, 300 варрантов и 45 опыта/,
+      /300 суверенов, 300 варрантов и 60 опыта/,
     );
     if (operations) {
       const selectedAct = process.argv.find((arg) => arg.startsWith('--act='))?.slice(6);

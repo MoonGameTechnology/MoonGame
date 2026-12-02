@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadShippedData } from './scenario';
 import { loadMetaEconomyCatalog, parseMetaEconomyCatalog } from './metaEconomyCatalog';
-import { ACADEMY_ACTS, PROFILE_MEDALS, REGISTRATION_REWARD, tutorialShare } from '@void/protocol';
+import { PROFILE_MEDALS, REGISTRATION_REWARD } from '@void/protocol';
 
 const data = loadShippedData();
 const raw = (): Record<string, unknown> =>
@@ -194,8 +194,10 @@ describe('profile medal rewards', () => {
   });
 
   // Medals earned without a match pay in full since 2026-10-30 (owner): the market gate,
-  // not a Sovereigns-only rule, keeps a fresh account from trading on that XP alone.
-  it('keeps everything an account earns without a match below the market gate', () => {
+  // not a Sovereigns-only rule, keeps a fresh account from trading on that XP alone. The
+  // academy acts are outside this sum (owner 2026-12-02: «можно и больше, ничего
+  // страшного»): the whole course may take an account past the gate.
+  it('keeps the registration and the free medals below the market gate', () => {
     const { medals, market } = loadMetaEconomyCatalog(data);
     const free = PROFILE_MEDALS.filter((m) => m.id === 'contribution' || m.id === 'tutorial');
     expect(free).toHaveLength(2);
@@ -203,8 +205,7 @@ describe('profile medal rewards', () => {
       (sum, m) => sum + medalReward(medals, { medalId: m.id, grade: 3 }).xp,
       REGISTRATION_REWARD.xp,
     );
-    const actXp = ACADEMY_ACTS.reduce((sum, act) => sum + tutorialShare(medals, act).xp, 0);
-    expect(xp + actXp).toBeLessThan(market.minimumAccountXp);
+    expect(xp).toBeLessThan(market.minimumAccountXp);
   });
 
   it('rejects an unknown medal and a missing degree', () => {
