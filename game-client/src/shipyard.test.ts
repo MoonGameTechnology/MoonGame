@@ -898,7 +898,13 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
       expect(sub).toContain(`class="cn-tab on" data-ctab="${tab}"`);
     }
     expect(yardBoxHtml('buildings', '')).not.toContain('pw-subtabs');
-    expect(yardBoxHtml('squads', '')).not.toContain('pw-subtabs');
+    for (const tab of ['squads', 'missiles'] as const) {
+      const [header, catalog] = yardBoxHtml(tab, '').split('pw-lane-strip');
+      for (const child of ['squads', 'missiles']) {
+        expect(header).toContain(`data-ctab="${child}"`);
+        expect(catalog).not.toContain(`data-ctab="${child}"`);
+      }
+    }
     const lanes = yardBoxHtml('ships', '<i>каталог</i>', '', '', '', '', { lane: null });
     expect(lanes).not.toContain('pw-catalog');
     expect(lanes).not.toContain('<i>каталог</i>');

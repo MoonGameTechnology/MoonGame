@@ -309,7 +309,7 @@ try {
       const openMissiles = async () => {
         await t('openPort', ids.home);
         assert.equal(await page.locator('#constructor [data-missile-order]').count(), 0);
-        await press(page.locator('#constructor [data-ctab="missiles"]'));
+        await press(page.locator('#constructor .pw-cat-head [data-ctab="missiles"]'));
         assert.equal(await page.locator('#constructor [data-cnhull="interceptor"]').count(), 0);
       };
       await t('stockPort', ids.home);

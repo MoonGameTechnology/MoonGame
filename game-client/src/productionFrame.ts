@@ -57,7 +57,7 @@ export function yardBoxHtml(
   frame: ProductionFrame = {},
 ): string {
   const lane = frame.lane === undefined ? laneOfSection(tab) : frame.lane;
-  const sub = lane && lane !== 'shuttles' ? catalogTabs(lane, tab) : '';
+  const sub = lane ? catalogTabs(lane, tab) : '';
   // ← на телефоне (каталог закрывает список линий), ✕ на ПК (список стоит рядом).
   const back = (cls: string, key: string, mark: string): string =>
     `<button class="${cls}" data-pw-back aria-label="${t(key)}">${mark}</button>`;

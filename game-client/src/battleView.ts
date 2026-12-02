@@ -30,7 +30,8 @@ import { ctx, data } from './game';
 import { autoRetreatAt } from './groupOrders';
 import { openCodex, openShipCard } from './helpCenter';
 import { unitIconHtml } from './icons';
-import { arm } from './interaction';
+import { fleetCombatOrdersEnabled } from './matchRulesCatalog';
+import { arm, pickFleets } from './interaction';
 import { ownerColor } from './mapPalette';
 import { playerOrder } from './orderPipeline';
 import { catalogPortraitHtml } from './shipArt';
@@ -128,6 +129,13 @@ export function initBattleView(host: BattleViewHost): void {
       return m;
     },
     attack: (id, side) => playerOrder(attackBattle(game.me(), id, side)),
+    course: (id) => {
+      pickFleets([id], fid => game.world().fleets[fid]?.owner === game.me());
+      root.classList.remove('show');
+      arm('aiming', true);
+      note(t('battle.win.pick-course'));
+      invalidatePanel();
+    },
     retreatAll: (id) => {
       const first = battleRetreats(game.world(), id, game.me())[0];
       if (!first) return;
@@ -137,6 +145,13 @@ export function initBattleView(host: BattleViewHost): void {
     // Отступление из окна боя — тот же прицел, что и кнопкой боковой панели.
     retreat: (fleetId) => armRetreat(fleetId),
     view: {
+      afterBattleCourse: fleetCombatOrdersEnabled,
+      courseDestination: id => {
+        const course = game.world().fleets[id]?.resume;
+        if (!course?.ordered) return undefined;
+        return 'to' in course ? game.placeName(course.to)
+          : `${game.placeName(course.toEdge.from)} – ${game.placeName(course.toEdge.to)}`;
+      },
       color: ownerColor,
       ownerName: (owner) => (owner ? (game.seatName(owner) ?? owner) : t('side.neutral')),
       tiles: (side, limit, color) =>

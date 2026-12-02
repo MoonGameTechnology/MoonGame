@@ -731,7 +731,7 @@ describe('REFM-227 — бой по выбранной цели', () => {
     );
     expect(orders()).toContainEqual(bare(game.moveFleet('p1', 'x', home.id)));
     expect(orders()).not.toContainEqual(bare(game.moveFleet('p1', 'y', home.id)));
-    // В войне первый принятый приказ — единственный: остальных у цели втянет сам бой.
+    // В войне каждый выбранный флот у цели получает собственный приказ открыть огонь.
     // Стойку ставим прямо в мир: объявление войны приказом само завязало бы бой у цели.
     env.world = {
       ...env.world,
@@ -739,7 +739,7 @@ describe('REFM-227 — бой по выбранной цели', () => {
     };
     sent.length = 0;
     ca.engageTarget(env.world.fleets[enemy.id]!);
-    expect(engaged()).toEqual([bare(game.engageFleet('p1', fleet.id, enemy.id))]);
+    expect(engaged()).toEqual([fleet.id, 'y'].map(id => bare(game.engageFleet('p1', id, enemy.id))));
     // Цель в пути: приказов нет, только подсказка.
     sent.length = 0;
     ca.engageTarget({ ...env.world.fleets[enemy.id]!, location: null });

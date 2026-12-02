@@ -45,6 +45,16 @@ interface MovePayload {
   toEdge?: { from: string; to: string; t: number };
 }
 
+/** Freeze a moving fleet at its current position before stopping or changing course. */
+function parkOnLeg(fleet: Fleet, mv: NonNullable<Fleet['movement']>, now: number): FleetEdge {
+  const t = Math.min(1 - EPS, Math.max(EPS, legT(mv, now)));
+  const edge = { from: mv.from, to: mv.to, t };
+  fleet.movement = null;
+  fleet.location = null;
+  fleet.edge = edge;
+  return edge;
+}
+
 /** A planned journey, ready for `beginLeg`: the first leg runs `fromId`→`hops[0]`
  *  (starting at fraction `startT`), then each hop in turn; the LAST leg parks at
  *  `parkT` (<1) instead of reaching its node. */
@@ -456,7 +466,7 @@ export function courseBlockers(
   state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>, config?: Context['config'],
 ): string[] {
   let fleet = state.fleets[fleetId];
-  if (!fleet || fleet.battleId || (target.to !== undefined && fleet.location === target.to)) return [];
+  if (!fleet || (target.to !== undefined && fleet.location === target.to)) return [];
   const mv = fleet.movement;
   if (mv) {
     if (isCorridorEdge(state, mv.from, mv.to)) return [];
@@ -494,7 +504,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.11.0',
+  version: '1.13.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -519,13 +529,12 @@ export const movementModule: GameModule = {
       payload: MovePayload,
       playerId: PlayerId,
       stopAtBorder = false,
+      allowAfterBattle = false,
     ): string | null => {
-      // In battle → not free to re-task. A landing does NOT hold the fleet any more (owner,
+      // A player can queue a course while pinned in battle. A landing does not hold the fleet (owner,
       // 2026-11-01: «отмена высадки — так же, как с погрузкой»): departure is the cancel
       // button, and `combat` drops the landing on `fleet.departed`, troops still aboard.
-      if (fleet.battleId) {
-        return 'E_FLEET_BUSY';
-      }
+      if (fleet.battleId && (!allowAfterBattle || fleet.movement || !h.state.battles[fleet.battleId])) return 'E_FLEET_BUSY';
       if (fleet.movement) {
         // RETASK: a NEW course to a fleet already under way is legal — halt it at its
         // current continuous position (the exact `fleet.stop` parking) and replan from
@@ -550,11 +559,7 @@ export const movementModule: GameModule = {
         if (isCorridorEdge(h.state, fleet.movement.from, fleet.movement.to)) {
           return 'E_NOT_A_LANE';
         }
-        const mv = fleet.movement;
-        const frac = Math.min(1 - EPS, Math.max(EPS, legT(mv, h.ctx.now)));
-        fleet.edge = { from: mv.from, to: mv.to, t: frac };
-        fleet.movement = null;
-        fleet.location = null;
+        parkOnLeg(fleet, fleet.movement, h.ctx.now);
       } else if (fleet.location === null && !fleet.edge) {
         return 'E_FLEET_BUSY'; // no anchor at all → nothing to route from
       }
@@ -582,6 +587,13 @@ export const movementModule: GameModule = {
       // the unique shortest path read as «no route anywhere», even to own worlds.
       const legal = rightOfWayPlan(h.state, routes, fleet, payload as MovePayload, playerId, plan, stopAtBorder, pace);
       if (typeof legal === 'string') return legal;
+      if (fleet.battleId) {
+        const edge = payload.toEdge;
+        fleet.resume = edge
+          ? { toEdge: { from: edge.from, to: edge.to, t: edge.t }, ordered: true }
+          : { to: payload.to!, ordered: true };
+        return null;
+      }
       plan = legal.plan;
       const shortOf = legal.shortOf; // RALLY-2: the course ends at the border, not at `payload.to`
       const origin = fleet.location ?? fleet.edge?.from ?? null;
@@ -630,7 +642,7 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
-      const err = setCourse(h, fleet, payload as MovePayload, action.playerId);
+      const err = setCourse(h, fleet, payload as MovePayload, action.playerId, false, true);
       if (err !== null) return h.reject(err);
     });
 
@@ -646,6 +658,10 @@ export const movementModule: GameModule = {
         return h.reject('E_NO_FLEET');
       }
       const mv = fleet.movement;
+      if (fleet.battleId && fleet.resume?.ordered) {
+        delete fleet.resume;
+        return;
+      }
       if (!mv || fleet.battleId) {
         return h.reject('E_FLEET_BUSY'); // not under way (or in a battle) → nothing to halt
       }
@@ -659,11 +675,7 @@ export const movementModule: GameModule = {
       }
       // Park the fleet at its CURRENT continuous position on the lane — not at the
       // next node: the shared leg interpolation, clamped to the lane interior.
-      const frac = Math.min(1 - EPS, Math.max(EPS, legT(mv, h.ctx.now)));
-      const edge: FleetEdge = { from: mv.from, to: mv.to, t: frac };
-      fleet.movement = null;
-      fleet.location = null;
-      fleet.edge = edge;
+      const edge = parkOnLeg(fleet, mv, h.ctx.now);
       // The leg's scheduled arrival is now stale; the arrival handler ignores it
       // (its `departedAt` no longer matches this fleet's movement).
       h.emit('fleet.parked', { fleetId, edge });

@@ -80,6 +80,7 @@ export interface BattleWindowHost {
   /** Модель боя (из `@void/client`), либо null — бой исчез или под туманом. */
   model: (battleId: string) => BattleModel | null;
   retreat: (fleetId: string) => void;
+  course?: (fleetId: string) => void;
   attack?: (battleId: string, side?: string) => void;
   retreatAll?: (battleId: string) => void;
   /** Оформление (заказ владельца 2026-09-23) — всё необязательно: без него окно честно
@@ -281,7 +282,7 @@ function windowForecast(m: BattleModel, view: BattleView, options: BattleWindowO
         mine: s.mine,
         ...(s.relation === 'ally' ? { ally: true } : {}),
         role: s.role,
-        ...(s.attackOrdered ? { attackOrdered: true } : {}),
+        ...(s.attackOrdered !== undefined ? { attackOrdered: s.attackOrdered } : {}),
         ...(s.nextAttackAt !== undefined ? { nextAttackAt: s.nextAttackAt } : {}),
         units: s.stacks ?? s.units,
         owner: s.owner,
@@ -596,6 +597,11 @@ export function initBattleWindow(host: BattleWindowHost): {
       return;
     }
     if (shown && model) {
+      const course = tg.closest<HTMLElement>('[data-battle-course]')?.dataset.battleCourse;
+      if (course && model.sides.some(s => s.mine && sideAlive(s) && s.ref?.kind === 'fleet' && s.ref.fleetId === course)) {
+        host.course?.(course);
+        return;
+      }
       const attack = tg.closest<HTMLElement>('[data-battle-attack]')?.dataset.battleAttack;
       if (
         attack &&

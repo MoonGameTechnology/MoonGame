@@ -29,10 +29,11 @@
  */
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { Battle, Fleet, UnitStack } from '../state/gameState';
-import { hoursToMs } from '../action/types';
+import { hoursToMs, type Action } from '../action/types';
 import { defHasTrait } from '../data/traits';
 import { heroByFleet } from '../state/heroes';
-import { shipsEngaged } from '../state/battle';
+import { combatantKey, shipsEngaged } from '../state/battle';
+import { orderBattleAttack } from '../util/battleClocks';
 import { isHostile, ownFleet } from '../util/combat';
 import { fleetForOrder, garrisonUnderAssault, nextFleetSeq } from '../util/fleet';
 import { sumUnitStat, takeFromStacks, loadoutKey } from '../util/stacks';
@@ -46,6 +47,13 @@ import type { BattlePullIn } from './combat';
 function splitMatches(stack: UnitStack, unit: string, modules?: readonly string[]): boolean {
   return stack.unit === unit &&
     (modules === undefined || loadoutKey(stack.modules) === loadoutKey(modules));
+}
+
+function engageDuringBattle(h: HandlerContext, action: Action, fleet: Fleet, target: Fleet): void {
+  if (!fleet.battleId || fleet.battleId !== target.battleId || !shipsEngaged(h.state, target))
+    return h.reject('E_IN_BATTLE');
+  const side = combatantKey({ kind: 'fleet', fleetId: fleet.id });
+  orderBattleAttack({ ...action, payload: { battleId: fleet.battleId, side } }, h);
 }
 
 export const fleetOpsModule: GameModule = {
@@ -71,7 +79,7 @@ export const fleetOpsModule: GameModule = {
   // 1.14.1: merged fleets retain bombardment, its reload clock and auto-assault.
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
-  version: '1.15.1',
+  version: '1.16.0',
   setup(api) {
     // Scramble a planet's garrison into a mobile fleet: ships → fleet.units,
     // liftable ground troops → fleet.landing (bounded by the ships' summed
@@ -534,9 +542,7 @@ export const fleetOpsModule: GameModule = {
       }
       // ASSAULT-1: флот, чей десант дерётся на земле, для орбитального боя свободен —
       // то же правило, что у автосцепки на прибытии (`shipsEngaged`).
-      if (shipsEngaged(h.state, f)) {
-        return h.reject('E_IN_BATTLE');
-      }
+      if (shipsEngaged(h.state, f)) return engageDuringBattle(h, action, f, target);
       if (!f.location || f.movement || target.movement || f.location !== target.location) {
         return h.reject('E_NOT_COLOCATED');
       }
@@ -553,7 +559,7 @@ export const fleetOpsModule: GameModule = {
       // Цель уже дерётся у этого мира — «Атака» вступает в её бой, как вступил бы прибывший:
       // идущий бой важнее новой дуэли. Вступить некуда — прежний отказ.
       if (shipsEngaged(h.state, target)) {
-        pullIn?.(f.location, h);
+        pullIn?.(f.location, h, f.id);
         if (!shipsEngaged(h.state, f)) return h.reject('E_IN_BATTLE');
         return;
       }
@@ -566,9 +572,9 @@ export const fleetOpsModule: GameModule = {
         location: f.location,
         phase: 'orbital',
         sides: [
-          { ref: { kind: 'fleet', fleetId: f.id }, owner: f.owner, role: 'attacker',
+          { ref: { kind: 'fleet', fleetId: f.id }, owner: f.owner, role: 'attacker', stance: 'attack',
             attackStartedAt: h.ctx.now, nextAttackAt: roundAt },
-          { ref: { kind: 'fleet', fleetId: target.id }, owner: target.owner, role: 'defender' },
+          { ref: { kind: 'fleet', fleetId: target.id }, owner: target.owner, role: 'defender', stance: 'defense' },
         ],
         round: 0,
         nextRoundAt: roundAt,

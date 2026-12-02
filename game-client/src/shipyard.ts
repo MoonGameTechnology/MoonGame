@@ -71,6 +71,8 @@ import { worldName } from './planetName';
 import { productionWorldSelect } from './productionWorldPicker';
 import { originOf } from './arsenal';
 import { originLabel } from './arsenalScreen';
+import { groundRallyHtml, updateGroundRally } from './productionGroundRally';
+import { supportsMatchAction } from './matchRulesCatalog';
 import { buildShip } from '../../decisions/actions';
 import {
   fitTemplate,
@@ -757,6 +759,8 @@ export function initShipyard(host: YardHost) {
       ({ draft, body, order } = orderView(host, draft, hullsOf(), troopsFor, tab));
     }
     // Перерисовка не сбрасывает прокрутку: поставил модуль внизу списка — там и остался.
+    if ((tab === 'infantry' || tab === 'vehicles') && lane && supportsMatchAction('army.rally'))
+      body = groundRallyHtml(state, me, draft.planet) + body;
     const painting = `${lane}/${tab}`;
     const keep = paintedTab === painting ? (host.root().querySelector('#constructorbody')?.scrollTop ?? 0) : 0;
     const tplPane =
@@ -811,6 +815,7 @@ export function initShipyard(host: YardHost) {
 
   host.root().addEventListener('click', (e) => {
     const tg = e.target as HTMLElement;
+    if (tg.closest('[data-ground-auto]')) return updateGroundRally(host, draft.planet, true, paint);
     if (tg === host.root() || tg.closest('.cn-close')) {
       close();
       return;
@@ -946,6 +951,7 @@ export function initShipyard(host: YardHost) {
 
   host.root().addEventListener('change', (e) => {
     const sel = e.target as HTMLSelectElement;
+    if (sel.id === 'cn-ground-fleet') return updateGroundRally(host, draft.planet, false, paint);
     if (sel.id === 'cn-planet') {
       draft = { ...draft, planet: sel.value };
       // От мира зависят его очередь в полосе заказа и, у десантного челнока, список бойцов.

@@ -15,6 +15,8 @@ export type Side = BattleModel['sides'][number];
 /** Как хост называет и красит то, что окно показывает. Всё необязательно: без хоста окно
  *  честно рисуется нейтральным цветом, сырым id и без строк, которым нужен мир. */
 export interface BattleView {
+  afterBattleCourse?: () => boolean;
+  courseDestination?: (fleetId: string) => string | undefined;
   /** The same unit tile renderer used by fleet and garrison cards. */
   tiles?: (side: Side, limit: number, color: string) => string;
   ownerName?: (owner: string | null) => string;

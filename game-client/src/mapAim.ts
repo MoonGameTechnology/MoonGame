@@ -14,6 +14,7 @@
  * циклом. Рисовалки зовёт кадр `renderMap()`; список целей «Атаки» и базы перелёта нужны и
  * нажатию, `main.ts` отдаёт их `mapInput.ts`.
  */
+import { fleetCombatOrdersEnabled } from './matchRulesCatalog';
 import type { ClosedSky, Fleet, GameState, ShuttleStrike, Squadron, StrikeBase } from '../../packages/shared-core/src/index';
 import {
   abilityRange,
@@ -132,7 +133,7 @@ function drawEngageForecast(foe: Fleet, x: number, y: number): void {
   });
   if (mine.length === 0 || sumUnits(foe.units) <= 0) return;
   const hostile = battleHostility(s);
-  const card = battleForecast(engageRoster(s, ME, mine, foe, data, hostile), data, hostile);
+  const card = battleForecast(engageRoster(s, ME, mine, foe, data, hostile, fleetCombatOrdersEnabled()), data, hostile);
   if (!card) return;
   const ink = card.tone === 'positive' ? LOCK : card.tone === 'negative' ? HOSTILE : R_ARTY;
   cx.save();

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { armyModule } from './army';
+import { constructionModule } from './construction';
 import { diplomacyModule } from './diplomacy';
 import { movementModule } from './movement';
 import { setMapShare, setStance } from '../state/diplomacy';
@@ -142,6 +143,49 @@ const base = () =>
     ],
     fleets: [fleet('F', 'p1', 'A', [['cruiser', 2]])], // capacity 2×2 = 4
   });
+
+describe('ground production receiver', () => {
+  const kernel = createKernel([constructionModule, armyModule]);
+  const rally = (fleetId: string, enabled: boolean): Action => ({
+    ...load(fleetId, 'militia'), type: 'army.rally', payload: { planetId: 'A', fleetId, enabled },
+  });
+  function complete(st: GameState, at: number, unit: string, count: number): GameState {
+    return advanced(kernel, { ...st, scheduled: [...st.scheduled, {
+      id: 'build:' + at, at, seq: st.scheduleSeq, type: 'construction.complete',
+      payload: { kind: 'unit', planetId: 'A', playerId: 'p1', unit, count },
+    }] }, at);
+  }
+
+  it('reserves fresh units up to the remaining capacity and leaves overflow and earlier troops on the planet', () => {
+    const configured = okApply(kernel.applyAction(base(), rally('F', true), ctx)).state;
+    expect(configured.fleets.F?.loading).toBeUndefined();
+    const tanks = complete(configured, 1, 'tank', 2);
+    expect(tanks.fleets.F?.loading).toMatchObject([{ unit: 'tank', count: 1 }]);
+    const troops = complete(tanks, 2, 'militia', 2);
+    expect(troops.fleets.F?.loading).toMatchObject([{ unit: 'tank', count: 1 }, { unit: 'militia', count: 1 }]);
+    expect(troops.fleets.F?.landing).toEqual([]);
+    const full = advanced(kernel, troops, HOUR + 2);
+    expect(full.fleets.F?.landing).toMatchObject([{ unit: 'tank', count: 1 }, { unit: 'militia', count: 1 }]);
+    const overflow = complete(full, HOUR + 3, 'militia', 1);
+    expect(overflow.fleets.F?.loading).toBeUndefined();
+    expect(overflow.planets.A?.garrison).toMatchObject([{ unit: 'militia', count: 6 }, { unit: 'tank', count: 3 }]);
+  });
+
+  it('only accepts an owned fleet at the planet and can switch off even after departure', () => {
+    const st = base();
+    st.fleets.enemy = fleet('enemy', 'p2', 'A');
+    expect(errCode(kernel.applyAction(st, rally('enemy', true), ctx))).toBe('E_NO_FLEET');
+    const on = okApply(kernel.applyAction(st, rally('F', true), ctx)).state;
+    on.fleets.F!.location = 'B';
+    const away = complete(on, 1, 'militia', 1);
+    expect(away.fleets.F?.loading).toBeUndefined();
+    const off = okApply(kernel.applyAction(away, rally('F', false), at(1))).state;
+    off.fleets.F!.location = 'A';
+    const home = complete(off, 2, 'militia', 1);
+    expect(home.fleets.F?.loading).toBeUndefined();
+    expect(home.planets.A?.garrison[0]?.count).toBe(6);
+  });
+});
 
 describe('army module — loading ground army onto fleets', () => {
   it('loads ground army from the garrison into the fleet — after the hour, not at once', () => {
