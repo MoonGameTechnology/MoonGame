@@ -17,6 +17,7 @@ import { t } from '../../localization/runtime';
 import { esc } from './format';
 import { skinIcon } from './holographicIcons';
 import { motionOn } from './graphicsPrefs';
+import { readLocal, writeLocal } from './localStore';
 
 /** Сообщение сессии в том виде, в каком его читает окно (структурно — `SessionMsg`
  *  из `main.ts`; здесь описано узко, чтобы модуль не зависел от хоста). */
@@ -324,8 +325,8 @@ export interface ChatHost {
   messages(): ChatMessage[];
   /** Место, за которым играешь. */
   me(): string;
-  /** Есть ли такое место в матче прямо сейчас. */
-  seatExists(id: string): boolean;
+  /** Можно ли сейчас написать этому месту в личку. */
+  canMessageSeat(id: string): boolean;
   /** Имя и значок места. */
   seatLabel(id: string): string;
   seatIcon(id: string): string;
@@ -355,7 +356,7 @@ export interface ChatHost {
 /** Вкладки окна: постоянные комнаты, затем по вкладке на каждую существующую личку
  *  (плюс открытая — чтобы только что начатая переписка не пропала из ряда). */
 export function discoverTabs(
-  host: Pick<ChatHost, 'groupTabs' | 'isGroup' | 'messages' | 'me' | 'seatExists' | 'seatLabel' | 'seatIcon'>,
+  host: Pick<ChatHost, 'groupTabs' | 'isGroup' | 'messages' | 'me' | 'canMessageSeat' | 'seatLabel' | 'seatIcon'>,
   openTab: string,
 ): ChatTab[] {
   const base = [...host.groupTabs()];
@@ -368,7 +369,7 @@ export function discoverTabs(
   }
   if (!host.isGroup(openTab)) dm.add(openTab);
   for (const id of dm) {
-    if (host.seatExists(id)) base.push({ key: id, label: host.seatLabel(id), icon: host.seatIcon(id) });
+    if (host.canMessageSeat(id)) base.push({ key: id, label: host.seatLabel(id), icon: host.seatIcon(id) });
   }
   return base;
 }
@@ -526,23 +527,11 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
   const vp = (): { w: number; h: number } => host.viewport();
 
   const save = (): void => {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      localStorage.setItem(CHAT_STORE_KEY, JSON.stringify({ cfg, geom, pinned }));
-    } catch {
-      /* хранилище выключено или заполнено — настройки просто не переживут перезагрузку */
-    }
+    writeLocal(CHAT_STORE_KEY, JSON.stringify({ cfg, geom, pinned }));
   };
 
   const load = (): void => {
-    let raw: string | null;
-    try {
-      if (typeof localStorage === 'undefined') return;
-      raw = localStorage.getItem(CHAT_STORE_KEY);
-    } catch {
-      return; // доступ к хранилищу запрещён
-    }
-    const cached = parseChatCache(raw);
+    const cached = parseChatCache(readLocal(CHAT_STORE_KEY));
     if (!cached) return;
     cfg = cached.cfg;
     geom = cached.geom;
@@ -561,6 +550,7 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
     else win.style.removeProperty('--cw-ink');
   };
 
+  const allowed = (key: string): boolean => host.isGroup(key) || host.canMessageSeat(key);
   const tabsNow = (): ChatTab[] => discoverTabs(host, tab);
 
   const renderFeed = (arrival = false): void => {
@@ -587,6 +577,7 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
       win.innerHTML = '';
       return;
     }
+    if (!allowed(tab)) tab = sessionTab;
     const tabs = tabsNow();
     const { w: vw, h: vh } = vp();
     const msgs = host.convoMessages(tab);
@@ -640,6 +631,7 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
     const win = host.root();
     const input = win?.querySelector('#cw-text') as HTMLInputElement | null;
     const text = input?.value.trim();
+    if (!allowed(tab)) return render();
     if (!text) return;
     host.dispatch(tab, text);
     if (input) {
@@ -709,7 +701,7 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
       const ping = (target.closest('.dp-line.ping') as HTMLElement | null)?.dataset.ping;
       if (ping) return host.jumpToPing(ping);
       const picked = (target.closest('[data-cwtab]') as HTMLElement | null)?.dataset.cwtab;
-      if (picked) {
+      if (picked && allowed(picked)) {
         tab = picked;
         render();
         focusInput();
@@ -816,7 +808,9 @@ export function initChat(host: ChatHost, sessionTab: string): ChatWindow {
     toggle: () => (open ? doClose() : doOpen()),
     isOpen: () => open,
     refreshIfVisible: () => {
-      if (open && !min) renderFeed(true);
+      if (!open || min) return;
+      if (allowed(tab)) renderFeed(true);
+      else render();
     },
     onViewportResize: () => {
       if (!open) return;

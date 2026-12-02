@@ -54,6 +54,7 @@ window.diploTest = {
     renderDiplo();
   },
   history: () => initMessageLog({
+    canMessageSeat,
     now: () => s.time, me: () => ME, changed: repaintFeeds, note, provinceName: placeName,
     chat: () => ({ chatHistory: true, sendChat() {}, requestChatHistory(query) {
       const rows = query.channel === 'dm' && query.to === 'p2'
@@ -121,6 +122,11 @@ try {
         page
           .locator('#diplo .dp-row')
           .evaluateAll((rows) => rows.map((row) => row.dataset.rosterSeat));
+      assert.equal(await page.locator('[data-msgseat="p4"]').count(), 0);
+      assert.ok(await page.locator('[data-roster-seat="p4"] .dp-fav-track').isVisible());
+      await press('[data-prof="p4"]');
+      assert.equal(await page.locator('#playercard [data-msgseat]').count(), 0);
+      await press('#playercard .pc-close');
       await page.evaluate(() => window.diploTest.incoming());
       const unread = page.locator('[data-msgseat="p3"] .dp-unread');
       assert.ok(await unread.isVisible());

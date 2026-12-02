@@ -298,6 +298,9 @@ export function isAiSeat(id: string): boolean {
   // NET play the server state is the single source — a human-claimed seat is human.
   return game.state().players[id]?.ai === true || (!game.net() && game.localAi(id));
 }
+export function canMessageSeat(id: string): boolean {
+  return id !== game.me() && Object.hasOwn(game.state().players, id) && !isAiSeat(id);
+}
 /** Seats taking part in the match, in the fixed seat order. */
 export function diploSeats(): string[] {
   return Object.keys(game.state().players);
@@ -618,7 +621,8 @@ function seatDiploActionsHtml(id: string): string {
     `<div class="dp-actions">` +
     stanceButtonsHtml(id) +
     withdrawButton(id, getOffer(game.state(), game.me(), id)) +
-    `<button class="dp-msg" data-msgseat="${id}">✉</button></div>` +
+    (canMessageSeat(id) ? `<button class="dp-msg" data-msgseat="${esc(id)}">✉</button>` : '') +
+    '</div>' +
     intelRowHtml(id)
   );
 }
@@ -653,6 +657,7 @@ export const conversations = initConversations({
   nameOf: sessionName,
   placeName: id => game.placeName(id),
   seats: diploSeats,
+  canMessageSeat,
   seatBadge,
   fmtStamp,
   ownerColor: (owner) => game.ownerColor(owner),
@@ -840,10 +845,10 @@ export function initDiploWindow(host: DiploWindowHost): void {
         return;
       }
       if (intent?.kind === 'message') {
+        if (!conversations.open(intent.seat)) return;
         playerCardEl.classList.remove('show');
         delete playerCardEl.dataset.seat;
-        openDiplo('msgs'); // hand off to the full message thread
-        conversations.open(intent.seat);
+        openDiplo('msgs');
         msgsView = 'thread';
         renderDiplo();
       }
@@ -940,7 +945,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
         return;
       }
       if (intent?.kind === 'message') {
-        conversations.open(intent.seat);
+        if (!conversations.open(intent.seat)) return;
         diploTab = 'msgs';
         msgsView = 'thread';
         renderDiplo();
@@ -948,7 +953,7 @@ export function initDiploWindow(host: DiploWindowHost): void {
       }
       const convo = (tg.closest('.dp-cv') as HTMLElement | null)?.dataset.convo;
       if (convo) {
-        conversations.open(convo);
+        if (!conversations.open(convo)) return;
         msgsView = 'thread';
         renderDiplo();
         return;

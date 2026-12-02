@@ -54,6 +54,7 @@ import {
   renderDiplo,
   refreshThreadDiplo,
   seatBadge,
+  canMessageSeat,
   worldsOf,
 } from './diploWindow';
 import { closeCoalitions, coalOpen, initCoalitionWindow, syncCoalitions } from './coalitionWindow';
@@ -641,9 +642,8 @@ let allyPulseUntil = 0;
 
 // --- session diplomacy & comms menu state ------------------------------------
 // Лента сообщений сессии и счётчик непрочитанного живут в `messageLog.ts` (REFM-214):
-// `main.ts` читает их живыми привязками, пишут только двери модуля. Окна, часы мира и
-// сеть лента получает хуками; перерисовка — та же, что у снятия метки в `pingUi`.
 initMessageLog({
+  canMessageSeat,
   now: () => s.time,
   me: () => ME,
   changed: repaintFeeds,
@@ -675,7 +675,7 @@ const chatWin = __SECTOR_ZERO_ONLY__
         isGroup: (key) => GROUP_CHANNELS.has(key),
         messages: () => sessionMessages,
         me: () => ME,
-        seatExists: (id) => !!s.players[id],
+        canMessageSeat,
         seatLabel: (id) => NAME[id] ?? id,
         seatIcon: (id) => seatBadge(id).icon,
         convoMessages: (key) => conversations.messagesOf(key),

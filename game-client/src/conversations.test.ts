@@ -27,12 +27,14 @@ const msg = (over: Partial<SessionMsg> = {}): SessionMsg => ({
 
 function hostOf(over: Partial<ConversationsHost> = {}): ConversationsHost {
   const state = newGame();
+  const seats = over.seats ?? (() => Object.keys((over.state?.() ?? state).players));
   return {
     state: () => state,
     me: () => 'p1',
     messages: () => [],
     nameOf: (id) => `имя-${id}`,
-    seats: () => Object.keys(state.players),
+    seats,
+    canMessageSeat: id => id !== 'p1' && seats().includes(id),
     seatBadge: () => ({ icon: '◆', tag: 'tag' }),
     fmtStamp: (at) => `T${at}`,
     ownerColor: () => '#0ff',
