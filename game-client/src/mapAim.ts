@@ -23,6 +23,7 @@ import {
   knownClosed,
   legEndT,
   planRoute,
+  fleetProvincePace,
   roadAhead,
   squadronPatrol,
   squadronReach,
@@ -407,7 +408,8 @@ export function drawAimPreview(now: number) {
     // fork past a world where the fleet will go round it, and on a lane target the last
     // stretch along that lane's road to the point — not straight hops between centres.
     let route: string[] = [];
-    if (routeNeeded(from, routeEndId)) route = planRoute(s, from!, routeEndId!) ?? [];
+    const pace = fleetProvincePace(s, f.owner, ctx(s.time).config);
+    if (routeNeeded(from, routeEndId)) route = planRoute(s, from!, routeEndId!, undefined, undefined, pace) ?? [];
     const park =
       laneTarget && routeEndId
         ? routeEndId === laneTarget.from
@@ -484,8 +486,9 @@ export function drawRallyAim(now: number): void {
     return;
   }
   const closed = (id: string) => knownClosed(s, me, id);
-  const route = planRoute(s, rallyAim, hit.id) ?? [];
-  const hops = rallyRouteHops(route, planRoute(s, rallyAim, hit.id, closed), closed);
+  const pace = fleetProvincePace(s, me, ctx(s.time).config);
+  const route = planRoute(s, rallyAim, hit.id, undefined, undefined, pace) ?? [];
+  const hops = rallyRouteHops(route, planRoute(s, rallyAim, hit.id, closed, undefined, pace), closed);
   if (!hops.length) return;
   const road = roadAhead(
     s,

@@ -8,9 +8,10 @@ import type {
   PlanetId,
   PlanetRoads,
 } from '../state/gameState';
-import { hoursToMs } from '../action/types';
+import { type Context, hoursToMs } from '../action/types';
 import { legT } from '../state/fleetPosition';
 import { fleetTravelSpeed, planRoute, routeDistance } from '../state/route';
+import { fleetProvincePace, laneTravel, routeTravelLength, type ProvincePace } from '../state/territoryTravel';
 import { forkAt, forkTAtStart, laneRoadLength, legEndT, snapToFork } from '../state/roads';
 import { corridorVeto, isCorridorEdge } from '../state/corridor';
 import { knownOwner } from '../state/knownOwner';
@@ -159,14 +160,16 @@ function beginLeg(
     return false;
   }
   // Distance covered = the fraction [startT,endT] of the lane's road.
-  const legDist = laneLength(h.state, fromId, nextHop) * span;
-  // timeScale compresses all real-time durations (GDD §3.1) — via hoursToMs.
-  const legMs = hoursToMs(h.ctx, legDist / speed);
+  const travel = laneTravel(h.state, fromId, nextHop, startT, endT, fleetProvincePace(h.state, fleet.owner, h.ctx.config));
+  const legMs = hoursToMs(h.ctx, travel.length / speed);
+  const border = travel.borderT === undefined || travel.beforeBorder === undefined ? undefined
+    : { t: travel.borderT, at: h.ctx.now + hoursToMs(h.ctx, travel.beforeBorder / speed) };
   fleet.movement = {
     from: fromId,
     to: nextHop,
     departedAt: h.ctx.now,
     arrivesAt: h.ctx.now + legMs,
+    ...(border ? { border } : {}),
     path: hops.slice(1),
     destination: hops[hops.length - 1],
     ...(startT > 0 ? { startT } : {}),
@@ -210,10 +213,16 @@ function retimeLeg(h: HandlerContext, fleet: Fleet | undefined): void {
     to: mv.to,
   });
   if (speed <= 0) return;
-  const arrivesAt =
-    h.ctx.now + hoursToMs(h.ctx, (laneLength(h.state, mv.from, mv.to) * (endT - t)) / speed);
-  if (Math.abs(arrivesAt - mv.arrivesAt) < 1) return;
-  fleet.movement = { ...mv, departedAt: h.ctx.now, arrivesAt, ...(t > 0 ? { startT: t } : {}) };
+  const travel = laneTravel(h.state, mv.from, mv.to, t, endT, fleetProvincePace(h.state, fleet.owner, h.ctx.config));
+  const arrivesAt = h.ctx.now + hoursToMs(h.ctx, travel.length / speed);
+  const border = travel.borderT === undefined || travel.beforeBorder === undefined ? undefined
+    : { t: travel.borderT, at: h.ctx.now + hoursToMs(h.ctx, travel.beforeBorder / speed) };
+  if (Math.abs(arrivesAt - mv.arrivesAt) < 1 && (!border && (!mv.border || mv.border.at <= h.ctx.now)
+    || border && mv.border && Math.abs(border.at - mv.border.at) < 1)) return;
+  const updated = { ...mv, departedAt: h.ctx.now, arrivesAt, ...(t > 0 ? { startT: t } : {}) };
+  if (border) updated.border = border;
+  else delete updated.border;
+  fleet.movement = updated;
   // The old leg's arrival stays in the timeline and is ignored (its times no longer match).
   h.schedule(arrivesAt, 'fleet.arrival', { fleetId: fleet.id, departedAt: h.ctx.now, arrivesAt });
   h.emit('fleet.leg', { fleetId: fleet.id });
@@ -333,9 +342,10 @@ function rightOfWayPlan(
   playerId: PlayerId,
   plan: Journey,
   stopAtBorder: boolean,
+  pace?: ProvincePace,
 ): { plan: Journey; shortOf: boolean } | 'E_NO_RIGHT_OF_WAY' {
   if (!crossesPeace(state, playerId, plan.hops)) return { plan, shortOf: false };
-  const detour = planJourney(state, routes, fleet, payload, (id) => knownClosed(state, playerId, id));
+  const detour = planJourney(state, routes, fleet, payload, (id) => knownClosed(state, playerId, id), pace);
   // Re-check the detour: the veto exempts the DESTINATION node on purpose
   // (landing on a peace-locked world must reject as right-of-way, so the
   // client can offer the war declaration — not as a bogus «no route»).
@@ -364,6 +374,7 @@ function planJourney(
   // serve stale detours. The cheap cached topology-only plan stays the fast path;
   // this parameter is only passed after that plan tripped the right-of-way gate.
   blocked?: (id: PlanetId) => boolean,
+  pace?: ProvincePace,
 ): Journey | { error: string } | null {
   // HERO-CORRIDOR: чужой ЛИЧНЫЙ коридор — не дорога. Вето по ребру зависит от ФЛОТА
   // (право прохода у того, кто несёт героя), а `RouteCache` ключуется только
@@ -414,9 +425,9 @@ function planJourney(
   for (const o of origins) {
     for (const t of targets) {
       const mid =
-        blocked === undefined && edgeVeto === undefined
+        blocked === undefined && edgeVeto === undefined && pace === undefined
           ? routes.lookup(state, o.routingNode, t.routeTo)
-          : planRoute(state, o.routingNode, t.routeTo, blocked, edgeVeto);
+          : planRoute(state, o.routingNode, t.routeTo, blocked, edgeVeto, pace);
       if (mid === null) {
         continue; // unreachable by lanes from this origin endpoint
       }
@@ -427,7 +438,8 @@ function planJourney(
       if (hops.length === 0) {
         continue; // already there
       }
-      const cost = o.cost + routeDistance(state, o.routingNode, mid) + t.cost;
+      const cost = pace ? routeTravelLength(state, o.fromId, hops, pace, o.startT, t.parkT)
+        : o.cost + routeDistance(state, o.routingNode, mid) + t.cost;
       const key = hops.join('\0');
       if (cost < bestCost - 1e-9 || (Math.abs(cost - bestCost) <= 1e-9 && key < bestKey)) {
         best = { fromId: o.fromId, hops, startT: o.startT, parkT: t.parkT };
@@ -440,7 +452,9 @@ function planJourney(
 }
 
 /** Name the visible border owners only when the same course has no legal detour. */
-export function courseBlockers(state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>): string[] {
+export function courseBlockers(
+  state: GameState, fleetId: string, target: Pick<MovePayload, 'to' | 'toEdge'>, config?: Context['config'],
+): string[] {
   let fleet = state.fleets[fleetId];
   if (!fleet || fleet.battleId || (target.to !== undefined && fleet.location === target.to)) return [];
   const mv = fleet.movement;
@@ -452,8 +466,9 @@ export function courseBlockers(state: GameState, fleetId: string, target: Pick<M
   }
   const routes = new RouteCache();
   const payload = { fleetId, ...target };
-  const plan = planJourney(state, routes, fleet, payload);
-  if (!plan || 'error' in plan || rightOfWayPlan(state, routes, fleet, payload, fleet.owner, plan, false) !== 'E_NO_RIGHT_OF_WAY') return [];
+  const pace = fleetProvincePace(state, fleet.owner, config);
+  const plan = planJourney(state, routes, fleet, payload, undefined, pace);
+  if (!plan || 'error' in plan || rightOfWayPlan(state, routes, fleet, payload, fleet.owner, plan, false, pace) !== 'E_NO_RIGHT_OF_WAY') return [];
   const owners = new Set<string>();
   for (const id of plan.hops) {
     if (knownClosed(state, fleet.owner, id)) owners.add(knownOwner(state, fleet.owner, id)!);
@@ -546,7 +561,8 @@ export const movementModule: GameModule = {
       if (payload.to !== undefined && payload.to === fleet.location) {
         return 'E_SAME_LOCATION';
       }
-      let plan = planJourney(h.state, routes, fleet, payload as MovePayload);
+      const pace = fleetProvincePace(h.state, fleet.owner, h.ctx.config);
+      let plan = planJourney(h.state, routes, fleet, payload as MovePayload, undefined, pace);
       if (plan === null) {
         return 'E_NO_ROUTE'; // not connected by lanes
       }
@@ -564,7 +580,7 @@ export const movementModule: GameModule = {
       // path outright (the pre-fix behaviour) cut fleets off from the entire map as
       // soon as bots' walk-in captures peppered the lanes — one peace-owned node on
       // the unique shortest path read as «no route anywhere», even to own worlds.
-      const legal = rightOfWayPlan(h.state, routes, fleet, payload as MovePayload, playerId, plan, stopAtBorder);
+      const legal = rightOfWayPlan(h.state, routes, fleet, payload as MovePayload, playerId, plan, stopAtBorder, pace);
       if (typeof legal === 'string') return legal;
       plan = legal.plan;
       const shortOf = legal.shortOf; // RALLY-2: the course ends at the border, not at `payload.to`

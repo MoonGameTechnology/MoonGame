@@ -353,8 +353,14 @@ function wakeFor(
   } else if (fleet.movement && fleet.location === null) {
     const mv = fleet.movement;
     const road = laneRoad(h.state, mv.from, mv.to);
-    const share = Math.abs((mv.endT ?? 1) - (mv.startT ?? 0));
-    rate = ((road ? polylineLength(road) : 0) * share) / (mv.arrivesAt - mv.departedAt);
+    const start = mv.startT ?? 0;
+    const end = mv.endT ?? 1;
+    const border = mv.border;
+    const fastest = border ? Math.max(
+      (border.t - start) / (border.at - mv.departedAt),
+      (end - border.t) / (mv.arrivesAt - border.at),
+    ) : (end - start) / (mv.arrivesAt - mv.departedAt);
+    rate = (road ? polylineLength(road) : 0) * fastest;
     endsAt = mv.arrivesAt;
   }
   for (let t = first; t <= limit;) {
