@@ -14,6 +14,7 @@ import {
   LESSON_RELAY,
 } from '../../decisions/galacticLessons';
 import type { SeatConfig } from './matchSetup';
+import { TRADE_RIVAL, TRADE_START, tradeScenario } from '../../decisions/academyTrade';
 import {
   PIRATE_FLEET,
   RIVAL,
@@ -48,6 +49,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
   const space = act === 'space-battle';
   const third = act === 'third-side';
   const spies = act === 'spies';
+  const trade = act === 'trade';
   const map = parseMatchMap({
     id: 'training-' + act,
     seed: spies ? SPIES_SEED : 'academy-' + act,
@@ -58,6 +60,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         'scout_design',
         ...(defense ? ['orbital_defense_grid', 'area_interception'] : []),
         ...(hero ? ['signal_corps', 'flagship_command'] : []),
+        ...(trade ? ['frigate_design'] : []),
       ],
       exclude: [],
       dayGates: true,
@@ -65,12 +68,15 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
     slots: {
       pilot: {
         team: 'A',
-        resources: { credits: spies ? SPIES_CREDITS : 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
+        resources: trade
+          ? TRADE_START
+          : { credits: spies ? SPIES_CREDITS : 1800, metal: 1100, energy: 400, food: 200, microelectronics: 150 },
       },
     },
     players: {
       patrol: { name: 'Pirates', faction: 'pirates', npc: 'pirate' },
       ...(third ? { [RIVAL]: { name: 'Vega', faction: 'crimson' } } : {}),
+      ...(trade ? { [TRADE_RIVAL]: { name: 'Vega', faction: 'crimson' } } : {}),
     },
     sectors: {
       ...(landing
@@ -113,7 +119,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
         buildings: air ? [{ type: 'radar' }] : [],
         kind: 'planet',
         planetType: 'terran',
-        owner: defense ? 'pilot' : third ? RIVAL : 'patrol',
+        owner: defense ? 'pilot' : third ? RIVAL : trade ? TRADE_RIVAL : 'patrol',
         garrison: act === 'first-landing' ? [{ unit: 'militia', count: 1 }] : [],
       },
     },
@@ -237,6 +243,7 @@ export function academyWorld(act: AcademyAct, seat: SeatConfig, data: GameData) 
       [seat.id]: [{ id: SPY_ID, gen: 1, state: 'rest', location: LESSON_HOME }],
     };
   }
+  if (trade) return tradeScenario(s, seat.id);
   if (hero) {
     const commander = Object.values(s.heroes!)[0]!;
     commander.grade = 'main';

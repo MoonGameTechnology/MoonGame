@@ -114,9 +114,7 @@ export function spiesSteps(k: LessonKit): SpotlightStep[] {
       [
         selectFleet(),
         {
-          ...transfer(true, 'gw.spies.load', () =>
-            enoughTroops(h.world(), LESSON_FLEET, h.data),
-          ),
+          ...transfer(true, 'gw.spies.load', () => enoughTroops(h.world(), LESSON_FLEET, h.data)),
           vars: landing,
           subtle: false,
         },
