@@ -619,6 +619,11 @@ export const WITHDRAW_OFFER_SOLO_MIGRATION = after(PROVINCE_TREATIES_SOLO_MIGRAT
   toRules: '0c85daf3bbbabf',
 });
 
+/** Optional trade terms and a fill log start empty on older worlds. */
+export const SESSION_TRADE_SOLO_MIGRATION = after(WITHDRAW_OFFER_SOLO_MIGRATION, {
+  toRules: '09bdf072caf673',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -694,4 +699,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   TACTICAL_BALANCE_SOLO_MIGRATION,
   PROVINCE_TREATIES_SOLO_MIGRATION,
   WITHDRAW_OFFER_SOLO_MIGRATION,
+  SESSION_TRADE_SOLO_MIGRATION,
 ];

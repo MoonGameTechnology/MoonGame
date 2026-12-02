@@ -256,8 +256,6 @@ body.mobile-ui #buildwin :is(.bw-row, .bw-top) {
 /* Labels stay with their fields; the submit action spans the form. */
 body.mobile-ui #market .mk-tabs {
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 body.mobile-ui #market .mk-tab {
@@ -445,8 +443,5 @@ body.mobile-ui #diplo .dp-compose input {
   body.mobile-ui #diplo .dp-filters { flex: 1 1 50%; }
   body.mobile-ui #constructor .cn-tabs {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  body.mobile-ui #market .mk-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

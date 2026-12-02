@@ -219,7 +219,7 @@ export function initConversations(host: ConversationsHost): {
     );
     if (dm) {
       const items = lines.map((html, i) => ({ at: msgs[i]!.at, html }));
-      for (const row of treatyHistory(s, me, key)) items.push({at: row.at, html: treatyCard(row, me, host.placeName ?? (id => id), host.nameOf(key))});
+      for (const row of treatyHistory(s, me, key)) items.push({at: row.at, html: treatyCard(row, me, host.placeName ?? (id => id), host.nameOf(key), s)});
       items.sort((a,b) => a.at - b.at);
       lines.splice(0, lines.length, ...items.map(item => item.html));
     }
