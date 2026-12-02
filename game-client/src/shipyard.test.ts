@@ -1049,13 +1049,14 @@ describe('верфь — десантный челнок с бойцом (SHU-5.
     return s;
   }
 
-  it('ЦЕНА — челнок ПЛЮС боец: бойца выбирают в окне, итог и срок — в полосе заказа', () => {
+  it.each([1, 10])('×%i ЦЕНА — челнок ПЛЮС боец: бойца выбирают в окне, итог и срок — в полосе заказа', (groundUnitCost) => {
     const s = withYards();
+    s.pricing = { groundUnitCost };
     const d = normalizeDraft(s, 'p1', draftOf({ hull: 'landing_shuttle', troop: 'drop_infantry' }), YARD_SQUAD_HULLS);
     const lander = { ...view, payloads: [{ id: 'drop_infantry', code: null, research: null }] };
     expect(loadoutPaneHtml(s, 'p1', d, YARD_SQUAD_HULLS, lander)).toContain('id="cn-troop"');
     const total = { ...data.units.landing_shuttle!.cost };
-    for (const [r, n] of Object.entries(data.units.drop_infantry!.cost)) total[r] = (total[r] ?? 0) + n;
+    for (const [r, n] of Object.entries(data.units.drop_infantry!.cost)) total[r] = (total[r] ?? 0) + n * groundUnitCost;
     const bar = orderBarHtml(s, 'p1', d, YARD_SQUAD_HULLS, lander);
     expect(bar).toContain(priceHtml(total, s.players.p1!.resources));
     const hours = Math.max(data.units.landing_shuttle!.buildTimeHours, data.units.drop_infantry!.buildTimeHours);

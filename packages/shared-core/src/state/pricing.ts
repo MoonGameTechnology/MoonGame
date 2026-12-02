@@ -5,6 +5,8 @@ export interface MatchPricing {
   /** Additional resource multipliers for buildable ship hulls only. Applied before
    *  rounding, together with `cost`; no entry means the original match price. */
   shipCost?: Record<string, number>;
+  /** Multiplier on each rounded resource price of a ground unit, including shuttle payloads. */
+  groundUnitCost?: number;
   /** Множитель сроков постройки и исследования. Нет ⇒ ×1. */
   hours?: number;
   /** Construction and upgrade price multiplier for new matches. */

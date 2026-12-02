@@ -48,11 +48,9 @@ export function matchCost(
   return out;
 }
 
-/** Price of a unit's hull, before modules/cargo and quantity. Only buildable ship
- * hulls carry the ship premium: shuttles, ground troops, ordnance and issued/hero
- * units keep their ordinary match price. Both factors are applied before rounding
- * once, so UI, payment, cancellation and salvage use the same integer price.
- * Older matches without `shipCost` retain their pinned prices. */
+/** Price of one unit before modules and quantity. Ground troops (also when embarked)
+ * scale from their rounded match price. Buildable ships apply resource-specific hull
+ * premiums before rounding. Matches without the optional premiums keep their prices. */
 export function matchUnitCost(state: Pick<GameState, 'pricing'>, unit: UnitDef): ResourceBag;
 export function matchUnitCost(
   state: Pick<GameState, 'pricing'>,
@@ -63,6 +61,13 @@ export function matchUnitCost(
   unit: UnitDef | undefined,
 ): ResourceBag | undefined {
   if (!unit) return undefined;
+  if (unit.domain === 'ground') {
+    const base = matchCost(state, unit.cost);
+    const multiplier = validFactor(state.pricing?.groundUnitCost);
+    return multiplier === 1 ? base : Object.fromEntries(
+      Object.entries(base).map(([res, amount]) => [res, Math.ceil(amount * multiplier)]),
+    );
+  }
   const premium = state.pricing?.shipCost;
   if (
     !premium ||

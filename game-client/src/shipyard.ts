@@ -49,7 +49,7 @@ import { effectChip, STAT_KEY } from './moduleEffect';
 import { fitStripHtml, swapChipsHtml } from './productionFitStats';
 import {
   effectiveStats,
-  matchCost,
+  matchUnitCost,
   matchUnitHours,
   moduleAllowed,
   unitBuildSiteBlocker,
@@ -566,7 +566,7 @@ export function orderBarHtml(
   const troop =
     lander && draft.troop && view.payloads?.some(c => c.id === draft.troop && orderableTroop(c.code)) ? draft.troop : undefined;
   const total: Record<string, number> = { ...ed.totalCost };
-  for (const [r, n] of Object.entries((troop && matchCost(state, data.units[troop]?.cost)) || {}))
+  for (const [r, n] of Object.entries((troop && matchUnitCost(state, data.units[troop])) || {}))
     total[r] = (total[r] ?? 0) + n * ed.count;
   const affordable = Object.entries(total).every(([r, n]) => (res[r] ?? 0) >= n);
   const site = state.planets[draft.planet];
