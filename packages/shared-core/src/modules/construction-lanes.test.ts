@@ -190,13 +190,13 @@ describe('BLD-2.1 — пехота не ждёт корабль', () => {
     let s = stateWith(100);
     s = okApply(kernel.applyAction(s, build('trooper'), ctx(0))).state;
     s = okApply(kernel.applyAction(s, build('trooper', 3), ctx(0))).state;
-    expect(s.planets.A?.buildQueue?.map((q) => q.unit)).toEqual(['trooper']);
+    expect(s.planets.A?.buildQueue?.map((q) => q.unit)).toEqual(['trooper', 'trooper', 'trooper']);
     s = okApply(kernel.applyAction(s, build('cruiser'), ctx(0))).state;
     expect(activeUnits(s)).toEqual(['cruiser', 'trooper']);
 
     // Через час первый пехотинец готов — с очереди снимается второй, корабль идёт своим ходом.
     const later = okAdvance(kernel.advanceTo(s, ctx(HOUR))).state;
-    expect(later.planets.A?.buildQueue).toBeUndefined();
+    expect(later.planets.A?.buildQueue).toHaveLength(2);
     expect(activeUnits(later)).toEqual(['cruiser', 'trooper']);
     expect(later.planets.A?.garrison.find((g) => g.unit === 'trooper')?.count).toBe(1);
   });

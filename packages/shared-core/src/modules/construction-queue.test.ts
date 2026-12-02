@@ -235,11 +235,11 @@ describe('BLD-1 — вторая постройка встаёт в очеред
     const a = okApply(kernel.applyAction(st, build('cruiser', 1), ctx(0)));
     const b = okApply(kernel.applyAction(a.state, build('drone', 2), ctx(0)));
     expect(b.state.players.p1?.resources.metal).toBe(90); // за дронов пока не платили
-    expect(b.state.planets.A?.buildQueue?.map((q) => q.unit)).toEqual(['drone']);
+    expect(b.state.planets.A?.buildQueue?.map((q) => q.unit)).toEqual(['drone', 'drone']);
 
     const built = okAdvance(kernel.advanceTo(b.state, ctx(2 * HOUR)));
-    expect(built.state.players.p1?.resources.metal).toBe(84); // 2 дрона по 3 — на старте
-    const later = okAdvance(kernel.advanceTo(built.state, ctx(3 * HOUR)));
+    expect(built.state.players.p1?.resources.metal).toBe(87); // оплачен первый дрон
+    const later = okAdvance(kernel.advanceTo(built.state, ctx(4 * HOUR)));
     expect(later.state.planets.A?.garrison.find((g) => g.unit === 'drone')?.count).toBe(2);
   });
 });
@@ -397,7 +397,7 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
     });
     // Одна идущая + пять ждущих = потолок.
     for (let i = 0; i < 6; i++) {
-      s = okApply(kernel.applyAction(s, build('cruiser', i + 1), ctx(0))).state;
+      s = okApply(kernel.applyAction(s, build('cruiser', 1), ctx(0))).state;
     }
     expect(s.planets.A?.buildQueue).toHaveLength(5);
     expect(errCode(kernel.applyAction(s, build('cruiser', 7), ctx(0)))).toBe('E_QUEUE_FULL');

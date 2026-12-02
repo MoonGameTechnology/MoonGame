@@ -10,7 +10,9 @@ export function medalReward(
   table: MetaEconomyCatalog['medals'],
   ref: MedalGradeRef,
 ): MedalRewardGrant {
-  const pay = table.grades[ref.grade];
+  const pay = ref.medalId === 'contribution' && ref.grade === 3 && table.contributionIII
+    ? table.contributionIII
+    : table.grades[ref.grade];
   return table.sovereignsOnly.includes(ref.medalId)
     ? { ...ref, sovereigns: pay.sovereigns, warrants: 0, xp: 0 }
     : { ...ref, ...pay };
