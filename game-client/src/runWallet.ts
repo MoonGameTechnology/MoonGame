@@ -1,17 +1,9 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Кошелёк профиля в шапке забега Sector Zero (решение владельца 2026-09-24).
  *
- * В забеге шапка основной игры теряет эмблему с названием и местом, очки победы и день —
- * они про соревнование и сутки мира, а не про забег. Освободившийся ряд занимают три
- * валюты ПРОФИЛЯ: данные экспедиций ◇, Варранты ⌖ и Суверены (самоцвет `SOV_SVG` основной
- * игры). Цвета — общие `--cur-*`.
- *
- * Числа живые: кадр перерисовывает кошелёк из профиля, поэтому награда или ролик посреди
- * забега видны сразу, а не после выхода в меню.
- *
- * «+» у Суверенов — ролик за Суверены прямо в забеге (`run.sovereigns`, решение владельца
- * 2026-09-24). Порция и дневной лимит — те же, что у кнопки магазина: это один кран с двумя
- * входами, а не второй кран.
+ * В шапке показываем данные экспедиций и Варранты. Доступность Суверенов и ролика
+ * за них определяется общим переключателем покупок в матче.
  *
  * Тап по валюте раскрывает её описание (заказ владельца 2026-09-24: подпись в `title` на
  * телефоне не видна вовсе). Числа в описании — не из текста, а из правил профиля и данных
@@ -76,6 +68,7 @@ export function runWalletHtml(
   w: RunWallet,
   ad: WalletAd | null = null,
   info: WalletInfo | null = null,
+  showGold = MATCH_PURCHASES_ENABLED,
 ): string {
   const cur = (cls: WalletCur, glyph: string, n: number, label: string): string =>
     `<button type="button" class="tw-cur tw-${cls}" data-wallet="info" data-cur="${cls}" aria-expanded="${info?.cur === cls}" title="${label}" aria-label="${label}"><i aria-hidden="true">${glyph}</i>${kfmt(n)}</button>`;
@@ -94,8 +87,8 @@ export function runWalletHtml(
     cur('warrants', '⌖', w.warrants, t('sector-zero.forge.warrants', { n: w.warrants })) +
     // Суверены — самоцвет основной игры (`SOV_SVG`, как фишка «500 +»), а не текстовый ◆
     // (заказ владельца 2026-09-25: «иконку золотой валюты — как в основной игре»).
-    cur('sovereigns', SOV_SVG, w.sovereigns, t('sector-zero.shop.sovereigns', { n: w.sovereigns })) +
-    plus +
+    (showGold ? cur('sovereigns', SOV_SVG, w.sovereigns, t('sector-zero.shop.sovereigns', { n: w.sovereigns })) +
+      plus : '') +
     note
   );
 }
@@ -131,11 +124,11 @@ export function initRunWallet(h: RunWalletHost): { render(): void } {
 
   function render(): void {
     const w = h.wallet();
-    const offer = w && !watching ? h.offer() : null;
+    const offer = MATCH_PURCHASES_ENABLED && w && !watching ? h.offer() : null;
     if (!offer) open = false;
     if (!w) info = null;
     const html = w
-      ? runWalletHtml(w, offer && { ...offer, open }, info && { cur: info, rules: h.rules() })
+      ? runWalletHtml(w, offer && { ...offer, open }, info && { cur: info, rules: h.rules() }, MATCH_PURCHASES_ENABLED)
       : '';
     if (html === lastHtml) return;
     h.root.innerHTML = html;
@@ -146,6 +139,7 @@ export function initRunWallet(h: RunWalletHost): { render(): void } {
   h.root.addEventListener('click', (ev) => {
     const btn = (ev.target as Element).closest<HTMLElement>('[data-wallet]');
     const which = btn?.dataset.wallet;
+    if (!MATCH_PURCHASES_ENABLED && (which === 'more' || which === 'watch' || btn?.dataset.cur === 'sovereigns')) return;
     if (which === 'info') {
       const cur = btn?.dataset.cur as WalletCur | undefined;
       info = cur === undefined || info === cur ? null : cur;

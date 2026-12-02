@@ -1280,7 +1280,6 @@ export const ja: Record<string, string> = {
   'data.landing-shuttle': '揚陸シャトル',
   'donate.aria': 'ソブリン:{n}。チャージする',
   'donate.open': 'ソブリンショップ',
-  'donate.where': 'ショップはメイン画面から開けます',
   'dossier.unit.landing-shuttle.desc': '発令時に選んだ地上兵を搭載した非武装のシャトル。着陸するとその兵になります:無人の敵世界なら即座に奪取し、防衛された世界では地上戦を起こします。船体 {hp}、行動半径 {r}、貨物室の枠:{cs}。地域防空は兵もろとも撃墜します。',
   'dossier.unit.landing-shuttle.name': '揚陸シャトル',
   'hint.wing-aim': '✳ マップで攻撃目標を選択',

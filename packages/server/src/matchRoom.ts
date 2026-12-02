@@ -4,7 +4,7 @@ import { SessionFactions } from './sessionFactions';
 import { currentProjection, type RulesetProjection } from './rulesets/projection';
 import { roomConfiguration } from './rulesets/roomConfig';
 import type { MatchRulesetBinding } from './rulesets/types';
-import type { MatchRulesCatalog } from '@void/protocol';
+import { MATCH_PURCHASES_ENABLED, type MatchRulesCatalog } from '@void/protocol';
 import { blockedPublicText } from './publicTextGuard';
 import { roomRejectionEvent, type SecurityAudit } from './securityAudit';
 import type {
@@ -259,7 +259,6 @@ export class MatchRoom {
   private careerHumans: CareerOwners;
   /** Opt-in action-layer front-door (see options.gate). */
   private readonly gate?: ActionGate;
-  /** Player-action deny-list (see options.denyPlayerActions). */
   private readonly denyPlayerActions?: (type: string) => string | null | undefined;
   /** Bare-path wire catalog (see options.clientActionTypes). */
   private readonly clientActionTypes: ReadonlySet<string>;
@@ -1311,7 +1310,7 @@ export class MatchRoom {
    * дождаться записи перед коммитом (мир, ещё не ставший долговечным, снаружи не виден),
    * а sync-пути — закоммитить сразу: разница между путями сжимается до одного `await`.
    */
-  private planApply(action: Action, serverNow: number): ApplyPlan {
+  private planApply(action: Action, serverNow: number, fromPlayer: boolean): ApplyPlan {
     let advanced = this.computeAdvance(this.stateValue, serverNow);
     if (!advanced.ok) return { kind: 'advance-failed', code: advanced.code };
     if (
@@ -1330,7 +1329,9 @@ export class MatchRoom {
       };
     }
     const at = Math.max(serverNow, advanced.state.time);
-    const { state: st, events, steps } = advanced; // coalition text: same policy on sync and durable paths
+    const { state: st, events, steps } = advanced;
+    if (fromPlayer && !MATCH_PURCHASES_ENABLED && action.type === 'queue.finish')
+      return { kind: 'rejected', code: 'E_GOLD_OFF', state: st, events, steps };
     if (blockedPublicText(action) || (action.type === 'diplomacy.treaty' && blocksTreatyOrder(st, action.playerId, action.payload))) return { kind: 'rejected', code: 'E_BAD_PAYLOAD', state: st, events, steps };
     const result = this.reduceAction(advanced.state, action, at);
     if (!result.ok) {
@@ -1414,7 +1415,7 @@ export class MatchRoom {
   private applyAndBroadcast(playerId: PlayerId, action: Action, peer?: RoomPeer): SubmitResult {
     const startedAt = this.observe ? performance.now() : 0;
     try {
-      const plan = this.planApply(action, this.clock());
+      const plan = this.planApply(action, this.clock(), peer !== undefined);
       if (plan.kind === 'advance-failed') {
         const receipt = this.recordReceipt(action, playerId, false, plan.code);
         if (peer) this.sendRejection(peer, receipt);
@@ -2008,7 +2009,7 @@ export class MatchRoom {
       // Тот же план, что и на sync-пути (NETA2-8) — считается ЧИСТО, без касания
       // `this.stateValue`: внешнее чтение во время ожидания записи (welcome нового пира,
       // обработчик пинга) не должно увидеть ещё не долговечный мир.
-      const plan = this.planApply(action, this.clock());
+      const plan = this.planApply(action, this.clock(), peer !== undefined);
       if (plan.kind === 'advance-failed') {
         const receipt = await this.commitReject(playerId, action, plan.code, peer);
         if (!receipt) return TRANSIENT_VERDICT;

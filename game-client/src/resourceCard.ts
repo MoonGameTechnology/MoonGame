@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Resource card (RC-1) — tap a resource chip in the top bar → a popup with the
  * resource name, stock, net flow, an income/expense breakdown, and a button that
@@ -80,7 +81,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
       resource,
       host.icons,
       host.marketShown?.() ?? true,
-      host.supply?.() ?? null,
+      MATCH_PURCHASES_ENABLED ? host.supply?.() ?? null : null,
       host.traderGoods?.()?.includes(resource) ?? false,
       resourceOffer(state, host.me(), resource, context, paid),
       showCards ? [] : null,
@@ -112,7 +113,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     }
     const supplyBtn = tg.closest('[data-rc-supply]') as HTMLButtonElement | null;
     if (supplyBtn) {
-      if (!supplyBtn.disabled) host.onBuySupply?.();
+      if (MATCH_PURCHASES_ENABLED && !supplyBtn.disabled) host.onBuySupply?.();
       paint(current); // казна и остаток покупок — уже новые
       return;
     }

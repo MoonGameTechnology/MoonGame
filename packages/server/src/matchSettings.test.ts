@@ -10,8 +10,8 @@ describe('скорости новой партии', () => {
 });
 
 describe('правила хоста прототипа', () => {
-  it('объявляет скорости вокруг своей и переключатель золота', () => {
-    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: true });
+  it('объявляет доступные скорости и отключает золото в новых партиях', () => {
+    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: false });
   });
   it('выбор золота ложится в мир, отсутствие выбора мир не трогает', () => {
     const state = { match: { status: 'ongoing' } };

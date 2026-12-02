@@ -1280,7 +1280,6 @@ export const ko: Record<string, string> = {
   'data.landing-shuttle': '상륙 셔틀',
   'donate.aria': '소버린: {n}. 충전',
   'donate.open': '소버린 상점',
-  'donate.where': '상점은 메인 화면에서 열려요.',
   'dossier.unit.landing-shuttle.desc': '무장이 없는 셔틀로, 명령 시 선택한 지상 병력을 실어서 이동해요. 착륙하면 그 병력으로 바뀌는데요: 빈 적 월드는 즉시 점령하고, 방어 중인 월드에서는 지상전을 시작합니다. {hp} 내구도, 사거리 {r}, 선창 슬롯: {cs}. 광역 방공망에 걸리면 병력째로 격추돼요.',
   'dossier.unit.landing-shuttle.name': '상륙 셔틀',
   'hint.wing-aim': '✳ 지도에서 타격 목표를 선택하세요',

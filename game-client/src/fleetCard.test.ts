@@ -480,11 +480,11 @@ describe('свой флот', () => {
     expect(card('F1')).not.toContain(act('instantrepair'));
   });
 
-  it('в забеге Sector Zero платный ремонт — за Суверены', async () => {
+  it('в забеге Sector Zero скрыта покупка мгновенного ремонта', async () => {
     const { card, put } = await boot({ run: true });
     put(fleet('F4', 'p1', 'Z', [{ unit: 'cruiser', count: 2, hp: 100 }]));
     const html = card('F4');
-    expect(html).toContain(act('premiumrepair'));
+    expect(html).not.toContain(act('premiumrepair'));
     expect(html).not.toContain(act('instantrepair'));
   });
 

@@ -1,8 +1,15 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { vi, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { setLocale, t } from '../../localization/runtime';
 import { initRunWallet, runWalletHtml, walletInfoText, type RunWalletHost, type WalletRules } from './runWallet';
 import type { AdOutcome } from '../../decisions/adPlacements';
+
+it('скрывает золото и кнопку ролика в матче', () => {
+  const html = runWalletHtml({ research: 6, warrants: 5, sovereigns: 777 }, { amount: 2, left: 3, open: true }, null, false);
+  expect(html).not.toContain('777');
+  expect(html).not.toContain('data-wallet="watch"');
+  expect(html).toContain('tw-warrants');
+});
 
 beforeAll(() => setLocale('ru'));
 
@@ -173,7 +180,7 @@ describe('шапка забега — проводка в кадре', () => {
     // Строка статуса — у владельца верхней полосы (`matchTopBar.ts`, REFM-222).
     const status = bar.slice(bar.indexOf('  const statusHtml ='), bar.indexOf('  if (statusHtml !== lastClockText)'));
     expect(status).toContain('data-solo-save');
-    expect(status).toContain('data-donate="1"');
+    expect(status).not.toContain('data-donate="1"');
     expect(status).not.toMatch(/dl-donate[^\n]*<b>/);
     // Кошелёк хаба — у хаба (`hubScreen.ts`, REFM-220).
     const hub = readFileSync(new URL('./hubScreen.ts', import.meta.url), 'utf8');
@@ -250,3 +257,6 @@ function walletHarness() {
     click({ target: { closest: () => ({ dataset: { wallet: which, ...(cur ? { cur } : {}) } }) } });
   return { root, wallet, press };
 }
+
+// Exercise the retained opt-in behaviour independently of the release switch.
+vi.mock('../../packages/protocol/src/matchPurchases', () => ({ MATCH_PURCHASES_ENABLED: true }));

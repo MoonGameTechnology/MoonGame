@@ -1,3 +1,4 @@
+import { MATCH_PURCHASES_ENABLED } from '@void/protocol';
 /** Настройки новой партии сверх карты и режима: скорость времени и действия за золото.
  *  Хост, который их не применяет, их и не объявляет, и тогда поле в теле — отказ, а не
  *  молча проигнорированное обещание. */
@@ -49,7 +50,7 @@ export function hostSpeeds(defaultSpeed: number): number[] {
 
 /** Что объявляет хост прототипа: скорости вокруг своей и переключатель золота. */
 export function hostMatchSettings(defaultSpeed: number): MatchSettingsPolicy {
-  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: true };
+  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: MATCH_PURCHASES_ENABLED };
 }
 
 /** Закрепить выбор «действия за золото» в мире новой партии; не выбран — мир как есть. */

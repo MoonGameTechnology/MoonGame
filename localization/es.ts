@@ -959,7 +959,6 @@ export const es: Record<string, string> = {
   'data.landing-shuttle': 'lanzadera de desembarco',
   'donate.aria': 'Soberanos: {n}. Recargar',
   'donate.open': 'Tienda de Soberanos',
-  'donate.where': 'La tienda se abre desde la pantalla principal',
   'dossier.unit.landing-shuttle.desc': 'Lanzadera con tropas elegidas: toma mundos vacíos o inicia combate terrestre si hay defensa. {hp} casco, alcance {r}, carga: {cs}. La DAA zonal puede derribarla con el ocupante.',
   'dossier.unit.landing-shuttle.name': 'Lanzadera de desembarco',
   'hint.wing-aim': '✓ elige el objetivo del ataque en el mapa',
