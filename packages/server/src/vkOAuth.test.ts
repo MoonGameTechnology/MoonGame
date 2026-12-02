@@ -83,6 +83,10 @@ describe('VK ID', () => {
     expect((await get({ state: 'unknown', code: 'hi' })).statusCode).toBe(400);
     const denied = await get({ state: payload.state, error: 'access_denied' });
     expect(denied.body).toContain('error=denied#Intent;scheme=averion;package=' + android);
+    const another = await begin();
+    const outage = await get({ state: another.payload.state, error: 'temporarily_unavailable' });
+    expect(outage.headers.location).toBe(origin + '/#vk=return&state=' + another.payload.state + '&error=unavailable');
+    expect((await exchange(another.payload)).statusCode).toBe(400);
     expect(denied.headers['cache-control']).toBe('no-store');
     expect((await exchange(payload)).statusCode).toBe(400);
     expect(denied.headers['referrer-policy']).toBe('no-referrer');

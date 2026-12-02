@@ -6107,6 +6107,7 @@ export const ru: Record<string, string> = {
   // --- welcome — Экран приветствия: вход, регистрация, восстановление, список матчей, подвал.
   'welcome.apple': 'Войти через Apple',
   'welcome.vk': 'Войти через VK ID',
+  'auth.vk.fallback': 'VK ID сейчас недоступен. Войди по позывному и паролю.',
   'auth.vk.failed': 'Не удалось войти через VK ID. Попробуй ещё раз.',
   'auth.vk.new': 'Создай командира, чтобы завершить вход через VK ID.',
   'welcome.discord': 'Войти через Discord',

@@ -4854,6 +4854,7 @@ export const pl: Record<string, string> = {
   'upd.unverified': '✗ wersja na serwerze nie przeszła weryfikacji podpisu',
   'welcome.apple': 'Zaloguj się przez Apple',
   'welcome.vk': 'Zaloguj się przez VK ID',
+  'auth.vk.fallback': 'VK ID jest niedostępne. Zaloguj się swoim pseudonimem i hasłem.',
   'auth.vk.failed': 'Nie udało się zalogować przez VK ID. Spróbuj ponownie.',
   'auth.vk.new': 'Utwórz dowódcę, aby dokończyć logowanie przez VK ID.',
   'welcome.discord': 'Zaloguj się przez Discord',

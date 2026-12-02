@@ -63,7 +63,8 @@ it('returns from the system browser to the signed-in commander even after a new 
   await vi.waitFor(() => expect(cb.login).toHaveBeenCalledWith('game-token', 'OrbitPilot', server));
 });
 
-it('leaves a cancelled sign-in on the welcome screen without contacting the token endpoint', async () => {
+it.each([['denied', 0], ['unavailable', 1]] as const)(
+  'handles the provider return %s without contacting the token endpoint', async (error, failures) => {
   const location = { origin, hash: '', pathname: '/', search: '', assign: vi.fn() };
   vi.stubGlobal('location', location);
   vi.stubGlobal('sessionStorage', storage());
@@ -72,11 +73,11 @@ it('leaves a cancelled sign-in on the welcome screen without contacting the toke
   vi.stubGlobal('fetch', fetcher);
   await beginVkSignIn(server);
   const cb = calls();
-  location.hash = '#vk=return&state=' + state + '&error=denied';
+  location.hash = '#vk=return&state=' + state + '&error=' + error;
   watchVkReturn(cb);
   await Promise.resolve();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(cb.login).not.toHaveBeenCalled();
   expect(cb.register).not.toHaveBeenCalled();
-  expect(cb.failed).not.toHaveBeenCalled();
+  expect(cb.failed).toHaveBeenCalledTimes(failures);
 });
