@@ -43,12 +43,13 @@ function privateErrorsExcluded(lines: string[], code: string) {
 }
 
 describe('API dependency error logging privacy', () => {
-  it.each(['request', 'refresh'] as const)(
+  it.each(['request', 'wallet', 'refresh'] as const)(
     'economy %s failures emit a stable diagnostic only',
     async (path) => {
       const { app, lines } = setup();
       const ok = { ok: true as const, receipt: { id: 'request-1', kind: 'craft' as const, at: 1 } };
       const economy: MetaEconomyApiDeps['economy'] = {
+        sovereignBalance: vi.fn(async () => { throw failure(); }),
         readModel: vi.fn(async () => {
           throw failure();
         }),
@@ -74,17 +75,17 @@ describe('API dependency error logging privacy', () => {
         },
       });
       const response = await app.inject(
-        path === 'request'
-          ? { url: '/meta-economy/me' }
+        path !== 'refresh'
+          ? { url: path === 'wallet' ? '/meta-economy/wallet' : '/meta-economy/me' }
           : {
               method: 'POST',
               url: '/meta-economy/craft',
               payload: { requestId: 'request-1', recipeId: 'armor', allowSoulbound: false },
             },
       );
-      expect(response.statusCode).toBe(path === 'request' ? 503 : 200);
+      expect(response.statusCode).toBe(path === 'refresh' ? 200 : 503);
       expect(response.body).not.toContain('private-');
-      privateErrorsExcluded(lines, path === 'request' ? 'E_UNAVAILABLE' : 'E_META_ECONOMY_SYNC');
+      privateErrorsExcluded(lines, path === 'refresh' ? 'E_META_ECONOMY_SYNC' : 'E_UNAVAILABLE');
     },
   );
 

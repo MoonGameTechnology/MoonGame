@@ -74,7 +74,11 @@ function key(kind: string, accountId: string, matchId: string, requestId: string
 }
 
 export class MatchSovereignLedger {
-  constructor(private readonly store: Pick<MetaEconomyStore, 'transaction' | 'receipt'>) {}
+  constructor(private readonly store: Pick<MetaEconomyStore, 'transaction' | 'receipt' | 'read'>) {}
+
+  async sovereignBalance(accountId: string): Promise<number> {
+    return (await this.store.read(accountId)).sovereigns ?? 0;
+  }
 
   /** The settled request's outcome, a conflict if its id was spent on another order, or
    *  `null` while nothing is settled. Receipts never change once written, so this reads

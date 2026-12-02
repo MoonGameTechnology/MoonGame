@@ -57,13 +57,14 @@ describe('speedup client (TEC-3.2)', () => {
   });
 
   it('sends the order and reports the debit', async () => {
+    replies = [{ status: 200, body: { ok: true, sovereigns: 11, balance: 0 } }];
     requestSpeedup({ kind: 'construction', seq: 4 }, 1);
     await settle();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: 'construction', seq: 4, hours: 1 });
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toContain('11');
-    expect(walletChanged).toHaveBeenCalledTimes(1);
+    expect(walletChanged).toHaveBeenCalledExactlyOnceWith({ base: 'https://host', token: 'tok' }, 0);
   });
 
   it('an unknown answer is retried under the SAME request id', async () => {

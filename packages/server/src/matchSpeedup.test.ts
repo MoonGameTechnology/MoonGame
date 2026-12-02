@@ -104,7 +104,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const res = await f.post(speed(f.seq, 2));
     // Two hours at +10%: 10 × (2 + 0.1 × 2²/2) = 22 ◆.
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true, sovereigns: 22 });
+    expect(res.json()).toEqual({ ok: true, sovereigns: 22, balance: 478 });
     expect(await f.balance()).toBe(478);
     expect(f.order().at).toBe(f.at - 2 * HOUR);
     expect(f.room.state.players.green!.speedup).toMatchObject({ usedHours: 2, dayHours: 2 });
@@ -122,8 +122,8 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const request = { ...speed(f.seq, hours), maxPrice: 999, finish: true };
     f.advance((hours - 1) * HOUR); // one hour remains, including five free minutes
     expect((await f.post(request)).statusCode).toBe(503);
-    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10 });
-    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10 });
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10, balance: 490 });
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 10, balance: 490 });
     expect(await f.balance()).toBe(490);
     expect(f.room.state.players.green!.speedup!.usedHours).toBeCloseTo(55 / 60);
     expect(f.order()?.at ?? 0).toBeLessThanOrEqual(f.room.liveContext().now);
@@ -133,7 +133,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const f = await fixture();
     f.advance(f.at - f.room.liveContext().now - 60_000);
     const request = { ...speed(f.seq, 1), maxPrice: 10, finish: true };
-    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 0 });
+    expect((await f.post(request)).json()).toEqual({ ok: true, sovereigns: 0, balance: 500 });
     expect(await f.balance()).toBe(500);
     expect(f.order()?.at ?? 0).toBeLessThanOrEqual(f.room.liveContext().now);
   });
@@ -151,7 +151,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     await f.post(speed(f.seq, 2));
     const again = await f.post(speed(f.seq, 2));
     expect(again.statusCode).toBe(200);
-    expect(again.json()).toEqual({ ok: true, sovereigns: 22 });
+    expect(again.json()).toEqual({ ok: true, sovereigns: 22, balance: 478 });
     expect(await f.balance()).toBe(478);
     expect(f.order().at).toBe(f.at - 2 * HOUR);
   });
@@ -169,7 +169,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const f = await fixture({ sovereigns: 5 });
     const res = await f.post(speed(f.seq, 2));
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ error: 'E_SOVEREIGNS' });
+    expect(res.json()).toEqual({ error: 'E_SOVEREIGNS', balance: 5 });
     expect(await f.balance()).toBe(5);
     expect(f.order().at).toBe(f.at);
   });
@@ -193,10 +193,10 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const f = await fixture();
     const res = await f.post(speed(f.seq + 100, 1)); // no such order
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ error: 'E_NOT_ACTIVE', refunded: 11 });
+    expect(res.json()).toEqual({ error: 'E_NOT_ACTIVE', refunded: 11, balance: 500 });
     expect(await f.balance()).toBe(500);
     // The refusal is final for this request id.
-    expect((await f.post(speed(f.seq + 100, 1))).json()).toEqual({ error: 'E_NOT_ACTIVE', refunded: 11 });
+    expect((await f.post(speed(f.seq + 100, 1))).json()).toEqual({ error: 'E_NOT_ACTIVE', refunded: 11, balance: 500 });
     expect(await f.balance()).toBe(500);
   });
 
@@ -215,7 +215,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     expect(first.json()).toEqual({ error: 'E_UNAVAILABLE' });
     expect(await f.balance()).toBe(478);
     const retry = await f.post(speed(f.seq, 2));
-    expect(retry.json()).toEqual({ ok: true, sovereigns: 22 });
+    expect(retry.json()).toEqual({ ok: true, sovereigns: 22, balance: 478 });
     expect(await f.balance()).toBe(478);
     expect(f.order().at).toBe(f.at - 2 * HOUR); // applied once
   });
@@ -231,7 +231,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     });
     expect((await f.post(speed(f.seq, 2))).statusCode).toBe(503);
     expect(f.order().at).toBe(f.at);
-    expect((await f.post(speed(f.seq, 2))).json()).toEqual({ ok: true, sovereigns: 22 });
+    expect((await f.post(speed(f.seq, 2))).json()).toEqual({ ok: true, sovereigns: 22, balance: 478 });
     expect(await f.balance()).toBe(478);
     expect(f.order().at).toBe(f.at - 2 * HOUR);
   });
@@ -240,7 +240,7 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const f = await fixture({ submit: () => async () => ({ ok: false, code: 'E_RATE_LIMIT' }) });
     const res = await f.post(speed(f.seq, 1));
     expect(res.statusCode).toBe(429);
-    expect(res.json()).toEqual({ error: 'E_RATE_LIMIT', refunded: 11 });
+    expect(res.json()).toEqual({ error: 'E_RATE_LIMIT', refunded: 11, balance: 500 });
     expect(await f.balance()).toBe(500);
   });
 
@@ -256,10 +256,12 @@ describe('POST /matches/:id/speedup (TEC-3.1)', () => {
     const [a, b] = await Promise.all([f.post(speed(f.seq, 1, 'a')), f.post(speed(f.seq, 1, 'b'))]);
     // 10 × 1.05 = 10.5 → 11; then 10 × (1 + 0.1 × 1.5) = 11.5 → 12.
     expect([a.json(), b.json()]).toEqual([
-      { ok: true, sovereigns: 11 },
-      { ok: true, sovereigns: 12 },
+      { ok: true, sovereigns: 11, balance: 489 },
+      { ok: true, sovereigns: 12, balance: 477 },
     ]);
     expect(await f.balance()).toBe(477);
+    const replay = await f.post(speed(f.seq, 1, 'a'));
+    expect(replay.json()).toEqual({ ok: true, sovereigns: 11, balance: 477 });
     expect(f.order().at).toBe(f.at - 2 * HOUR);
   });
 
@@ -304,11 +306,11 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(buy('metal', 1), 'Pilot', 'm1', 'resources');
     // 1 ЭЧ of metal = 22 / 0.54 = 40.7 → 40; the first hour of the day costs 11 ◆.
-    expect([res.statusCode, res.json()]).toEqual([200, { ok: true, sovereigns: 11 }]);
+    expect([res.statusCode, res.json()]).toEqual([200, { ok: true, sovereigns: 11, balance: 489 }]);
     expect(f.room.state.players.green!.resources.metal).toBe(metal + 40);
     expect(await f.balance()).toBe(489);
     // The next speed-up hour is the second one of the day.
-    expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 12 });
+    expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 12, balance: 477 });
   });
 
   it('a resource outside the matrix is refused before any ◆ move', async () => {
@@ -346,7 +348,7 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     expect(await f.cards('card_speed_1h')).toBe(1);
     expect(await f.balance()).toBe(500);
     // The next ◆ hour is still the first one of the day.
-    expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 11 });
+    expect((await f.post(speed(f.seq, 1, 's1'))).json()).toEqual({ ok: true, sovereigns: 11, balance: 489 });
   });
 
   it('a refused card comes back; a missing card moves nothing', async () => {
