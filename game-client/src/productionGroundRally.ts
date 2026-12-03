@@ -20,7 +20,7 @@ export function groundRallyHtml(state: GameState, me: string, world: string): st
       `<option selected disabled value="${esc(target.fleetId)}">${esc(fleetCallsign(target.fleetId))} · ${t('production.rally.away')}</option>`,
     );
   if (!options.length) options.push(`<option value="">${t('production.rally.none')}</option>`);
-  return `<div class="pw-ground-rally"><button type="button" class="btn-second" data-ground-auto aria-pressed="${!!target?.enabled}"${!receiverPresent && !target?.enabled ? ' disabled' : ''}>${target?.enabled ? '✓ ' : ''}${t('production.rally.auto')}</button><select id="cn-ground-fleet" data-ground-fleet aria-label="${t('production.rally.fleet')}"${!fleets.length ? ' disabled' : ''}>${options.join('')}</select></div>`;
+  return `<div class="pw-ground-rally"><button type="button" class="btn-second" data-ground-auto aria-pressed="${!!target?.enabled}"${!receiverPresent && !target?.enabled ? ' disabled' : ''}>${target?.enabled ? '✓ ' : ''}${t('production.rally.auto')}</button><span class="pw-fleet-field"><select id="cn-ground-fleet" class="cn-plan" data-ground-fleet aria-label="${t('production.rally.fleet')}"${!fleets.length ? ' disabled' : ''}>${options.join('')}</select></span></div>`;
 }
 
 export function updateGroundRally(
