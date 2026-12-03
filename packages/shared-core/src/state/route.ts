@@ -2,6 +2,7 @@ import type { Fleet, GameState, PlanetId } from './gameState';
 import type { GameData } from '../data/schemas';
 import type { Context } from '../action/types';
 import { hoursToMs, travelSpeedFactorOf } from '../action/types';
+import { isCampaignWave } from '../util/pveStaging';
 import { unitFormation } from '../util/stacks';
 import { effectiveStats } from '../util/loadout';
 import { bypassFork, forkTAtStart, halfRoadLength, passRoadLength } from './roads';
@@ -48,10 +49,15 @@ export function fleetHullSpeed(fleet: Fleet, data: GameData, fullHealth = false)
   return Number.isFinite(speed) ? speed : 0;
 }
 
+/** Scripted campaign waves keep the transit timetable used by their chapter's victory condition. */
+export function formationAffectsTravel(fleet: Fleet, enabled = true): boolean {
+  return enabled && !isCampaignWave(fleet.id);
+}
+
 /** Slowest surviving hull after damage, then the per-fleet formation penalty. */
 export function fleetBaseSpeed(fleet: Fleet, data: GameData, formationTravelPenalty = true): number {
   const hull = fleetHullSpeed(fleet, data);
-  return formationTravelPenalty ? hull * unitFormation(fleet.units, data).efficiency : hull;
+  return formationAffectsTravel(fleet, formationTravelPenalty) ? hull * unitFormation(fleet.units, data).efficiency : hull;
 }
 
 /**

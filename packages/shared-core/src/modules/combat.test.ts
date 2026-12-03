@@ -762,7 +762,7 @@ describe('combat — lane intercept (crossing ON a lane, GDD §7.4)', () => {
 });
 
 describe('combat — бой на дороге втягивает проходящего (MSB-3 на дороге)', () => {
-  // A(0,0) — B(60,0); скорость 5 ⇒ 12h от края до края, середина — 6h. Стороны — двадцать
+  // A(0,0) — B(60,0); скорость 5 ⇒ 12h от края до края, середина — 6h. Стороны — девять
   // щитов (hp 50) и один истребитель (10 урона за раунд): бой тянется десятки раундов, и
   // проходящему есть во что вступать.
   function lane(): Planet[] {
@@ -778,14 +778,14 @@ describe('combat — бой на дороге втягивает проходя�
     location: null,
     movement: null,
     edge: { from: 'A', to: 'B', t: 0.5 },
-    units: stacks([['shield', 20], ['fighter', 1]]),
+    units: stacks([['shield', 9], ['fighter', 1]]),
     traits: [],
   });
 
   it('враг, выехавший на дорогу ПОСЛЕ начала боя, вступает в него, а не проходит насквозь', () => {
     const kernel = createKernel([...combatFamily, movementModule]);
     const st = baseState(
-      [parked(), fleet('E', 'p2', 'A', [['shield', 20], ['fighter', 1]]), fleet('E2', 'p2', 'A', [['guardian', 1]])],
+      [parked(), fleet('E', 'p2', 'A', [['shield', 9], ['fighter', 1]]), fleet('E2', 'p2', 'A', [['guardian', 1]])],
       lane(),
     );
     const m = okApply(kernel.applyAction(st, move('E', 'B', 'p2'), ctx(0)));
@@ -805,7 +805,7 @@ describe('combat — бой на дороге втягивает проходя�
   it('враг, уже ехавший по дороге, когда там завязался бой, тоже вступает', () => {
     const kernel = createKernel([...combatFamily, movementModule]);
     const st = baseState(
-      [parked(), fleet('E', 'p2', 'A', [['shield', 20], ['fighter', 1]]), fleet('E2', 'p2', 'A', [['guardian', 1]])],
+      [parked(), fleet('E', 'p2', 'A', [['shield', 9], ['fighter', 1]]), fleet('E2', 'p2', 'A', [['guardian', 1]])],
       lane(),
     );
     const m1 = okApply(kernel.applyAction(st, move('E', 'B', 'p2'), ctx(0)));
@@ -822,7 +822,7 @@ describe('combat — бой на дороге втягивает проходя�
   it('свой флот, проезжающий мимо боя своего флота, вступает на его стороне', () => {
     const kernel = createKernel([...combatFamily, movementModule]);
     const st = baseState(
-      [parked(), fleet('E', 'p2', 'A', [['shield', 20], ['fighter', 1]]), fleet('P2', 'p1', 'B', [['guardian', 1]])],
+      [parked(), fleet('E', 'p2', 'A', [['shield', 9], ['fighter', 1]]), fleet('P2', 'p1', 'B', [['guardian', 1]])],
       lane(),
     );
     const m = okApply(kernel.applyAction(st, move('E', 'B', 'p2'), ctx(0)));

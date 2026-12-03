@@ -188,6 +188,7 @@ export {
   routeDistance,
   fleetBaseSpeed,
   fleetHullSpeed,
+  formationAffectsTravel,
   fleetTravelSpeed,
   estimateTravelHours,
   journeyDestination,
@@ -937,6 +938,7 @@ export { GAME_MODULES } from './gameModules';
 export type { SwarmRepelRecord, MissionFacts } from './state/gameState';
 export { swarmNetPlan, RELAY_POST_TRAIT, type SwarmNetPlan } from './util/swarmNetTactics';
 export {
+  campaignWaveId,
   waveStagingWorld,
   producedForcesAt,
   isProducedForce,

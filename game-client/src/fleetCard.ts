@@ -407,7 +407,7 @@ function fleetSummaryHtml(f: Fleet): string {
   const ME = game.me();
   // Всю арифметику считает `fleetSummary.ts` (REFM-37) — там же правила «огонь
   // ограничен линией боя», «радар — максимум, а не сумма» и зажим пулов.
-  const sm = fleetSummary(f, data, s.time, formationSlowsFleet());
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const rows: string[] = [];
   const ARCH_LABEL: Record<string, string> = {
     scout: t('side.arch.scout'),
@@ -505,7 +505,7 @@ export function fleetPanelHtml(f: Fleet): string {
   // десант вместе, остаток зажат по максимуму. Порог хромоты `LIMP_PCT` — то же
   // число, по которому ядро режет скорость, поэтому метка ⚠ зажигается ровно тогда,
   // когда флот действительно замедлился.
-  const sm = fleetSummary(f, data, s.time, formationSlowsFleet());
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const hull = sm.hull;
   const pct = hullPct(hull);
   const hullTag = pct < LIMP_PCT ? ` · ⚠ ${t('side.fleet.hull-tag', { p: pct })}` : '';
@@ -557,9 +557,9 @@ export function fleetPanelHtml(f: Fleet): string {
         : String(Math.round(spd))
       : '—';
   // Fleet-card blurb removed (feedback: compact panel) — the header + stat chips carry it.
-  h += `<div class="pstats"><span data-desc="stat:atk"${tone(f.owner === ME ? fire.atk.tone : undefined)}${tap('atk')}${key}>⚔ ${t('side.stat.atk')} ${Math.round(fire.atk.value)}</span><span data-desc="stat:def"${tone(f.owner === ME ? fire.def.tone : undefined)}${tap('def')}${key}>🛡 ${t('side.stat.def')} ${Math.round(fire.def.value)}</span><span data-desc="stat:cap"${tap('cap')}${key}>Ⅹ ${formationLabel(sm.formation)}</span><span data-desc="stat:spd"${tone(mods?.speed.tone)}${tap('spd')}${key}>⚡ ${t('side.stat.spd')} ${spdTxt}</span></div>`;
+  h += `<div class="pstats"><span data-desc="stat:atk"${tone(f.owner === ME ? fire.atk.tone : undefined)}${tap('atk')}${key}>⚔ ${t('side.stat.atk')} ${Math.round(fire.atk.value)}</span><span data-desc="stat:def"${tone(f.owner === ME ? fire.def.tone : undefined)}${tap('def')}${key}>🛡 ${t('side.stat.def')} ${Math.round(fire.def.value)}</span><span data-desc="stat:cap"${tap('cap')}${key}>${t('fleet.stat.cap.short')} ${formationLabel(sm.formation)}</span><span data-desc="stat:spd"${tone(mods?.speed.tone)}${tap('spd')}${key}>⚡ ${t('side.stat.spd')} ${spdTxt}</span></div>`;
 
-  if (f.owner === ME) h += formationWarning(sm.formation);
+  if (f.owner === ME) h += formationWarning(sm.formation, f);
   h += fleetEffectsHtml(f, boosted, nTr);
 
   // Enemy fleet: show composition only if identified (known node). An
@@ -905,8 +905,8 @@ export function fleetStatModsOf(f: Fleet): FleetStatMods | null {
   const now = performance.now();
   const memo = statModsMemo;
   if (memo && memo.fleetId === f.id && (memo.state === s || (memo.state.fleets[f.id] === f && now - memo.at < 250))) return memo.mods;
-  const factor = formationSlowsFleet() ? unitFormation(f.units, data).efficiency : 1;
-  const actual = fleetBaseSpeed(f, data, formationSlowsFleet());
+  const factor = formationSlowsFleet(f) ? unitFormation(f.units, data).efficiency : 1;
+  const actual = fleetBaseSpeed(f, data, formationSlowsFleet(f));
   const nominal = fleetHullSpeed(f, data, true);
   const mods = fleetStatMods(traceHooks(s, fleetStatQueries(f, actual)), nominal, factor);
   statModsMemo = { fleetId: f.id, state: s, at: now, mods };
@@ -926,7 +926,7 @@ function fleetConsoleHtml(f: Fleet): string {
   const ME = game.me();
   const nShips = sumUnits(f.units);
   const nTr = sumUnits(f.landing ?? []);
-  const sm = fleetSummary(f, data, s.time, formationSlowsFleet());
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const mods = fleetStatModsOf(f);
   const boosted = marchFlagged(f.id);
   const node = fleetNode(f);
@@ -1009,7 +1009,7 @@ function fleetConsoleHtml(f: Fleet): string {
       t('fleet.console.composition'),
       `<span class="fc-info" title="${info}" aria-label="${info}">${holoIcon('info')}</span>`,
     ) +
-    statGridHtml(stats) + formationWarning(sm.formation) +
+    statGridHtml(stats) + formationWarning(sm.formation, f) +
     fleetEffectsHtml(f, boosted, nTr) +
     fleetMinesRowHtml(f) + fleetRadarRowHtml(f, s, ME, data) +
     fleetTilesHtml(f, f.units, true) +
@@ -1169,7 +1169,7 @@ export function statPopModel(f: Fleet, stat: ConsoleStat): StatPopView {
   // Правило — статья словаря со ссылками: термины в ней раскрываются следующей подсказкой.
   const head = { title: d?.name ?? '', desc: termBody(STAT_TERM[stat]) };
   const mods = fleetStatModsOf(f);
-  const sm = fleetSummary(f, data, s.time, formationSlowsFleet());
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const plain = (value: string): StatPopView => ({
     ...head,
     value,
@@ -1191,7 +1191,7 @@ export function statPopModel(f: Fleet, stat: ConsoleStat): StatPopView {
   if (stat === 'spd') {
     const spd = mods ? mods.speed.value : sm.speed;
     if (f.owner !== game.me() || spd <= 0) return plain(spd > 0 ? String(Math.round(spd)) : '—');
-    const speed = mods?.speed ?? speedBreakdown(fleetHullSpeed(f, data, true), sm.speed, formationSlowsFleet() ? sm.formation.efficiency : 1);
+    const speed = mods?.speed ?? speedBreakdown(fleetHullSpeed(f, data, true), sm.speed, formationSlowsFleet(f) ? sm.formation.efficiency : 1);
     return {
       ...head,
       value: String(Math.round(spd)),

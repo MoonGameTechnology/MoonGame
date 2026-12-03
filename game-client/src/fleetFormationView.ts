@@ -6,19 +6,29 @@ import {
 } from '../../decisions/statModifiers';
 import { t } from '../../localization/runtime';
 import { battleLineShare } from '../../packages/shared-core/src/util/battleLine';
-import type { Fleet, GameState } from '../../packages/shared-core/src/index';
+import {
+  formationAffectsTravel,
+  type Fleet,
+  type GameState,
+} from '../../packages/shared-core/src/index';
 import type { FleetSummary } from './fleetSummary';
 import { networkConfig } from './matchRulesCatalog';
 
-export const formationSlowsFleet = (): boolean => networkConfig()?.formationTravelPenalty !== false;
+export const formationSlowsFleet = (fleet: Fleet): boolean =>
+  formationAffectsTravel(fleet, networkConfig()?.formationTravelPenalty);
 
 export function formationLabel({ count, limit, efficiency }: FleetSummary['formation']): string {
   return `${count}/${limit} · ${Math.round(efficiency * 100)}%`;
 }
 
-export function formationWarning({ count, limit, efficiency }: FleetSummary['formation']): string {
+export function formationWarning(
+  { count, limit, efficiency }: FleetSummary['formation'],
+  fleet: Fleet,
+): string {
   if (count <= limit) return '';
-  const key = formationSlowsFleet() ? 'fleet.formation.penalty' : 'fleet.formation.fire-penalty';
+  const key = formationSlowsFleet(fleet)
+    ? 'fleet.formation.penalty'
+    : 'fleet.formation.fire-penalty';
   return `<div class="formation-warning">${t(key, { pct: pctText((efficiency - 1) * 100) })}</div>`;
 }
 
