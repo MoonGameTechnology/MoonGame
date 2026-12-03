@@ -2081,6 +2081,8 @@ export const zh: Record<string, string> = {
   'corp.emblem.helix': '螺旋',
   'corp.emblem.title': '军团徽记',
   'corp.emblem.change': '更换徽记',
+  'corp.create.founder-required': '需要启用“创始人”附加包。',
+  'corp.create.level-required': '需要账号等级达到{required}级。你的当前等级为{current}级。',
   'corp.create.generated': '名称将在创建时随机分配。',
   'corp.audit.emblem': '更换了徽记',
   'err.bad-emblem': '请从列表中选择徽记。',

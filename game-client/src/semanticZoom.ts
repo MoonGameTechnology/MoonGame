@@ -30,6 +30,12 @@ export function artScale(detail: number): number {
   return 0.45 + 0.55 * detail;
 }
 
+/** Stars and black holes grow smoothly through the closest half of the map's zoom range. */
+export function celestialZoomScale(zoom: number, maxZoom: number): number {
+  const close = Math.max(0, Math.min(1, (2 * zoom / maxZoom) - 1));
+  return 1 + 0.4 * close * close * (3 - 2 * close);
+}
+
 /** Непрозрачность подписи узла; ноль значит «не рисовать вовсе» (правило 4). */
 export function calloutAlpha(detail: number, mineWorld: boolean): number {
   if (mineWorld) return Math.max(detail, 0.9);
