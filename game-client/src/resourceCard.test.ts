@@ -81,9 +81,9 @@ describe('карточка ресурса — покупка за ◆ в сет�
 describe('карточка ресурса — карточки ресурсов из инвентаря (TEC-6)', () => {
   it('по кнопке на номинал: сколько даст, имя и сколько таких карточек', () => {
     const html = resourceCardHtml(state, 'p1', 'metal', {}, false, null, false, null, [
-      { id: 'card_resources_1h', kind: 'resources', hours: 1, count: 3, amount: 33 },
+      { id: 'card_resources_1h', kind: 'resources', hours: 1, count: 3, units: 500, amount: 500 },
     ]);
     expect(html).toContain('data-rc-card="card_resources_1h"');
-    expect(html).toContain('+33 · Ресурсы 1 ч ×3');
+    expect(html).toContain('+500 · Ресурсы · 500 ×3');
   });
 });

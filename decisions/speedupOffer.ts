@@ -95,6 +95,7 @@ export interface CardStock {
   hours: number;
   count: number;
   resource?: string;
+  units?: number;
 }
 
 /** Какую карточку ускорения предложить у очереди (TEC-6): самую длинную, что не длиннее
@@ -138,7 +139,7 @@ export function resourceCards(
   const left = speedupLeftHours(state, me, def, ctx);
   return cards
     .filter((c) => c.kind === 'resources' && (!c.resource || c.resource === resource) && c.count > 0 && c.hours <= left + 1e-9)
-    .map((c) => ({ ...c, amount: Math.floor(resourceForHours(resource, c.hours, def)) }))
+    .map((c) => ({ ...c, amount: c.units ?? Math.floor(resourceForHours(resource, c.hours, def)) }))
     .filter((c) => c.amount >= 1)
     .sort((a, b) => a.hours - b.hours);
 }

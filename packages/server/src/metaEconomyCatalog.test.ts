@@ -10,6 +10,15 @@ const raw = (): Record<string, unknown> =>
   JSON.parse(readFileSync('data/metaEconomy.json', 'utf8')) as Record<string, unknown>;
 
 describe('main-game meta content', () => {
+  it('quotes the same round units per card for all wheel resources', () => {
+    const catalog = loadMetaEconomyCatalog(data);
+    const wheel = catalog.store.cardWheel!;
+    expect(wheel.tiers.map(t => t.resourceUnits)).toEqual([100, 200, 500, 1000, 2000, 3000, 5000]);
+    for (const tier of wheel.tiers) for (const resource of wheel.resources) {
+      expect(catalog.materials[`card_${resource}_${tier.minutes}m`]?.card?.units).toBe(tier.resourceUnits);
+    }
+  });
+
   it('reserves corporation materials for match rewards, outside craft, store and advertisement grants', () => {
     for (const path of ['match', 'recipe', 'payment', 'store', 'reward-category']) {
       const catalog = loadMetaEconomyCatalog(data);
@@ -28,8 +37,8 @@ describe('main-game meta content', () => {
       ['card_speed_15m', { kind: 'speedup', hours: 0.25 }],
       ['card_speed_1h', { kind: 'speedup', hours: 1 }],
       ['card_speed_8h', { kind: 'speedup', hours: 8 }],
-      ['card_resources_1h', { kind: 'resources', hours: 1 }],
-      ['card_resources_4h', { kind: 'resources', hours: 4 }],
+      ['card_resources_1h', { kind: 'resources', hours: 1, units: 500 }],
+      ['card_resources_4h', { kind: 'resources', hours: 4, units: 1500 }],
     ]));
     const perHour = (JSON.parse(readFileSync('data/timeValue.json', 'utf8')) as { sovereignsPerHour: number })
       .sovereignsPerHour;
