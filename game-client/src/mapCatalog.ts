@@ -12,7 +12,7 @@ import { isProvinceSite } from '../../packages/shared-core/src/state/forkSite';
 import frontier50 from '../../data/frontier-50.json';
 import frontier100 from '../../data/frontier-100.json';
 import duel from '../../data/maps/duel-1.json';
-import { generateFfa, isGeneratedFfa, type RouteJunction } from './ffaGenerator';
+import { generateGalaxy, isGeneratedMap, type RouteJunction } from './galaxyGenerator';
 import ffa4 from '../../data/maps/ffa-4.json';
 import ffa20 from '../../data/maps/ffa-20.json';
 import ffa50 from '../../data/maps/ffa-50.json';
@@ -111,9 +111,9 @@ export function authoredMapNodes(map: MatchMap): MapNode[] {
 /** Re-rendering setup with the same seed reuses its geometry. Only one generated preview is retained. */
 let lastGenerated: MapPreset | undefined;
 export function mapPreset(id: string = 'nexus', layoutSeed?: string): MapPreset {
-  if (layoutSeed !== undefined && isGeneratedFfa(id)) {
+  if (layoutSeed !== undefined && isGeneratedMap(id)) {
     if (lastGenerated?.id === id && lastGenerated.map?.seed === layoutSeed) return lastGenerated;
-    const { map, junctions } = generateFfa(id, layoutSeed);
+    const { map, junctions } = generateGalaxy(id, layoutSeed);
     const nodes = authoredMapNodes(map);
     const byId = new Map(nodes.map(n => [n.id, n]));
     for (const [key, { position, exits }] of Object.entries(junctions)) {

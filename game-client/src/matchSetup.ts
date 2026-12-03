@@ -1,4 +1,4 @@
-import { attachJunctions } from './ffaGenerator';
+import { attachJunctions } from './galaxyGenerator';
 import { trainingWorld } from './trainingMap';
 import type { GalacticLesson } from '../../decisions/galacticLessons';
 import { seedCapitols } from '../../packages/shared-core/src/state/capitol';

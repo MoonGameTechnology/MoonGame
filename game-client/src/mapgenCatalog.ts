@@ -14,7 +14,23 @@ export interface FieldType {
   weight: number;
 }
 
+/** One generated board: its seats, cell step, galaxy radius, province corridor and the
+ *  published map whose sides, start kit, rules and inhabitants it reuses. */
+export interface BoardSpec {
+  kit: string;
+  seats: number;
+  step: number;
+  radius: number;
+  provinces: [number, number];
+}
+
+/** Where an inhabitant kind stands: beyond the ring of starts, or inside it near the core. */
+export type InhabitantBand = 'outer' | 'inner';
+
 export interface MapgenCatalog {
+  boards: Record<string, BoardSpec>;
+  /** Inhabitant kind (`Player.npc`) → its band. */
+  inhabitants: Record<string, InhabitantBand>;
   fields: Record<string, FieldType>;
   /** Region-name suffix → the field type that dominates its environment. */
   biomes: Record<string, string>;
@@ -33,6 +49,12 @@ export function parseMapgenCatalog(input: MapgenCatalog): MapgenCatalog {
   const bad = (what: string): never => {
     throw new Error('E_MAPGEN: ' + what);
   };
+  for (const [id, b] of Object.entries(input.boards ?? {})) {
+    if (!(b.seats >= 2 && b.step > 0 && b.radius > 0)) bad(`board ${id}`);
+    if (!(b.provinces?.[0] <= b.provinces?.[1])) bad(`board ${id} provinces`);
+  }
+  for (const [kind, band] of Object.entries(input.inhabitants ?? {}))
+    if (band !== 'outer' && band !== 'inner') bad(`inhabitant ${kind} band ${band}`);
   const fields = Object.entries(input.fields ?? {});
   if (!fields.length) bad('no field types');
   for (const [id, f] of fields) {
@@ -49,7 +71,7 @@ export function parseMapgenCatalog(input: MapgenCatalog): MapgenCatalog {
   return input;
 }
 
-export const MAPGEN = parseMapgenCatalog(raw as MapgenCatalog);
+export const MAPGEN = parseMapgenCatalog(raw as unknown as MapgenCatalog);
 
 /** A weighted pick from the field types; `roll` is a float in [0, 1). */
 export function pickField(catalog: MapgenCatalog, roll: number): FieldType {
