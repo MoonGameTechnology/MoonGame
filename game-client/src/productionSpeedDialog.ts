@@ -1,3 +1,4 @@
+import { cardTile } from './inventoryCard';
 import { t } from '../../localization/runtime';
 import { constructionPayload } from './buildProgress';
 import { esc } from './format';
@@ -13,7 +14,7 @@ export function openProductionSpeed(
   const dialog = document.createElement('dialog');
   dialog.className = 'pw-template-editor pw-speed-dialog';
   dialog.setAttribute('aria-labelledby', 'pw-speed-heading');
-  dialog.innerHTML = `<header><b id="pw-speed-heading">${t('production.accelerate')}</b><button type="button" class="btn-x" aria-label="${esc(t('production.fitting-close'))}">✕</button></header><b>${esc(label)}</b><div class="pw-speed-options"></div>`;
+  dialog.innerHTML = `<header><b id="pw-speed-heading">${t('production.accelerate')}</b><button type="button" class="btn-x" aria-label="${esc(t('production.fitting-close'))}">✕</button></header><b>${esc(label)}</b><div class="pw-speed-options match-card-grid"></div>`;
   const options = dialog.querySelector<HTMLElement>('.pw-speed-options')!;
   const offers = () => {
     const s = host.state();
@@ -45,6 +46,8 @@ export function openProductionSpeed(
         .map((b) =>
           b.gated
             ? `<p>${esc(b.title)}</p>`
+            : b.card
+              ? `<button type="button" class="match-card-tile" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" aria-label="${esc(b.label)}" title="${esc(b.title)}">${cardTile(b.card,b.card.count)}</button>`
             : `<button type="button" class="pw-speed btn-second" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" title="${esc(b.title)}">${esc(b.label)}</button>`,
         )
         .join('') || `<p>${t('production.accelerate-empty')}</p>`;

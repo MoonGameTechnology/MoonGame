@@ -1,6 +1,7 @@
 import { cardsAvailable } from './speedupClient';
 import { holoIcon } from './holographicIcons';
 import { heroDisplayName } from './heroStaff';
+import { shortageOffers } from './matchResourceCards';
 import { buildingLevel, matchCost, matchUnitHours, orderLane, type GameState } from '../../packages/shared-core/src/index';
 import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { t } from '../../localization/runtime';
@@ -107,13 +108,16 @@ function jobArt(job: Pick<LaneJob, 'unit' | 'building'>): string {
   return (job.unit ? catalogPortraitHtml('u', job.unit, data, 'thumb') : '') || BUILD_ICON[job.building ?? ''] || '';
 }
 
+function waitingBill(state: GameState, world: string, lane: ProductionLane) {
+  const head = lane === 'buildings' && state.planets[world]?.buildQueue?.find(q => q.kind !== 'unit');
+  const def = head && head.building && data.buildings[head.building];
+  if (!head || !def) return;
+  const price = matchCost(state, buildingLevel(def, head.level ?? 1).cost, 'building');
+  return canAfford(state.players[head.playerId]?.resources ?? {}, price) ? undefined : { me: head.playerId, price };
+}
+
 function waitingLabel(state: GameState, world: string, lane: ProductionLane): string {
-  const head = lane === 'buildings' ? state.planets[world]?.buildQueue?.find(q => q.kind !== 'unit') : undefined;
-  const def = head?.building && data.buildings[head.building];
-  if (head && def && !canAfford(state.players[head.playerId]?.resources ?? {}, matchCost(state, buildingLevel(def, head.level ?? 1).cost, 'building'))) {
-    return t('build.state.wait-res');
-  }
-  return t('build.state.waiting');
+  return t(waitingBill(state, world, lane) ? 'build.state.wait-res' : 'build.state.waiting');
 }
 
 function laneCard(state: GameState, world: string, lane: ProductionLane, active: ProductionLane | null): string {
@@ -166,6 +170,8 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   if (!jobs.length && !paused.length) return `<p class="pw-strip-idle">${t('production.lane.idle')}</p>`;
   // A waiting building at the head has no scheduled start. Its followers have no ETA either.
   const pendingStart = lane === 'buildings' && jobs.length > 0 && jobs[0]!.at === undefined;
+  const bill = pendingStart && waitingBill(state, world, lane);
+  const offers = bill ? shortageOffers(state, bill.me, bill.price) : '';
   const ready = pendingStart ? [] : laneReadyTimes(state.time, jobs);
   const timer = (at: number | undefined): string => (at === undefined ? '<span></span>' : liveTimerHtml(at, 'hms'));
   const rows = jobs.map(
@@ -186,7 +192,7 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   );
   const all = [...rows, ...resume];
   const shown = laneVisibleRows(all.length, stripOpen);
-  if (shown === all.length && all.length <= 2) return all.join('');
+  if (shown === all.length && all.length <= 2) return all.join('') + offers;
   const hide = (row: string): string => row.replace('<div class="pw-job', '<div hidden class="pw-job');
   const last = ready.length ? ready[ready.length - 1] : undefined;
   const toggle =
@@ -195,5 +201,5 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
       ? `${t('production.queue.less')} ▴`
       : `<b>${t('production.queue.more', { n: all.length - 1 })}</b>${last === undefined ? '' : liveTimerHtml(last, 'hms')} ▾`) +
     `</button>`;
-  return all.map((row, i) => (i < shown ? row : hide(row))).join('') + toggle;
+  return all.map((row, i) => (i < shown ? row : hide(row))).join('') + toggle + offers;
 }

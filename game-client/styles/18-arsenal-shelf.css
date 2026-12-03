@@ -112,3 +112,12 @@
   .ar-cat span{align-items:center;text-align:center;}
   .ar-cat small{display:none;}
 }
+
+.match-card-grid,.pw-speed-options.match-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;align-items:start}
+.match-card-grid>p,.match-card-grid>.pw-speed{grid-column:1/-1}
+.match-card-tile{position:relative;display:grid;justify-items:center;min-height:84px;padding:5px 2px;background:#0b1c28;border:1px solid #335262;border-radius:9px;color:#edffff;cursor:pointer}
+.match-card-tile:focus-visible,.match-card-tile:hover{outline:2px solid #50d8e6;outline-offset:-2px}
+.match-card-tile .ar-face{width:54px;height:72px;margin:0;color:#edffff}
+.match-card-tile .ar-face b{color:#edffff}
+.match-card-count{font:700 var(--fs-caption)/1.4 var(--sf-font,sans-serif);color:#c3e6ee}
+.match-card-shortage{display:block;min-height:44px;margin:6px 0;padding:5px 10px;color:#9be9e3}
