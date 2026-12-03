@@ -276,7 +276,7 @@ export function createAvaRoom(deps: {
       initiallyStarted: true,
       ...(deps.now ? { now: deps.now } : {}),
     });
-    await deps.stores.store.save(snapshotOf(room));
+    await deps.stores.store.save(snapshotOf(room), 'if-absent');
   };
 }
 

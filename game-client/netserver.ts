@@ -60,6 +60,7 @@ import { availableSessionHouses, sessionSeatLayout } from './src/sessionSeats';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
 import { createAvaSweeps } from '../packages/server/src/avaSweeps';
 import { CorpArsenalService } from '../packages/server/src/corpArsenalService';
+import { registerCorpArsenalProductionApi } from '../packages/server/src/corpArsenalProductionApi';
 import { registerCorpArsenalApi } from '../packages/server/src/corpArsenalApi';
 import { registerAvaWarApi } from '../packages/server/src/avaWarApi';
 import { createCorporateServices } from '../packages/server/src/corporateTransactions';
@@ -1374,7 +1375,7 @@ async function raiseAvaBattle(spec: AvaSessionSpec): Promise<void> {
         seq: 0,
         status: 'ongoing',
         state: spec.state,
-      });
+      }, 'if-absent');
     }
     await (await hostAvaMatch(spec.matchId)).flush();
   }
@@ -1703,6 +1704,7 @@ const server = createMultiplayerServer({
         registerMedalApi(app, { service: medalService, identify: identifySession });
       }
       // Corp-warehouse handouts (ARS-6): a head/officer lends a corp item to a rostered fighter.
+      registerCorpArsenalProductionApi(app, { store: metaEconomyStore, corps: corpStore }, identifySession);
       registerCorpArsenalApi(app, { service: corpArsenalService, identify: identifySession });
       // CORP-9: ход войны своей стороны для «Битв» хаба отдаёт хост, где идёт битва, а не
       // корпорации: только у него её комната.

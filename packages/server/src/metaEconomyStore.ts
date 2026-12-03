@@ -31,6 +31,8 @@ export interface MetaEconomyTransaction {
   announcePlayerMedal(event: PlayerMedalNews, accountId: string): Promise<void>;
   /** Internal auction adapter only: participates in this exact local transaction. */
   sql?: PoolClient;
+  /** Reuse the held connection for authority reads only when both adapters share its pool. */
+  connectionFor?(pool: Pool): PoolClient | undefined;
 }
 
 export interface MetaEconomyStore {
@@ -319,6 +321,7 @@ export class PostgresMetaEconomyStore implements MetaEconomyStore {
         arsenal: new PostgresArsenalStore(db),
         drops: new TransactionDrops(db),
         sql: db,
+        connectionFor: pool => pool === this.pool ? db : undefined,
         receipt: async (key) => {
           await db.query(
             "SELECT pg_advisory_xact_lock(hashtext('meta_economy_receipt'),hashtext($1))",

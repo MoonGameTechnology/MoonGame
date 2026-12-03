@@ -3,6 +3,8 @@ import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { unitTitle } from './dossiers';
 import { esc } from './format';
+import { moduleIcon, SLOT_KEY } from './moduleIcons';
+import { deltaChip } from './moduleEffect';
 
 const MEDAL_NAME: Readonly<Record<string, string>> = {
   ava_first_victory: 'corp.medal.ava_first_victory',
@@ -41,16 +43,28 @@ export function parseWarehouse(v: unknown): WarehouseView | null {
   return v as unknown as WarehouseView;
 }
 
-export function warehouseHtml(view: WarehouseView | null, battles: readonly { id: string; name: string }[], selected: string, fighter: string, busy: boolean): string {
+/** Render the same catalog module in stock and in the corporation's recipe list. */
+export function moduleCard(id: string, detail: string): string {
+  const mod = Object.hasOwn(data.modules, id) ? data.modules[id] : undefined;
+  if (!mod) return `<div><b>${esc(t('corp.warehouse.item'))}</b>${detail}</div>`;
+  const effects = Object.entries(mod.effects.stats).map(([k,v]) => esc(deltaChip(k,v))).join(' · ');
+  return `<span class="cf-item-icon" aria-hidden="true">${moduleIcon(id)}</span><div><b>${esc(tData(mod.name))}</b><small>${esc(t(SLOT_KEY[mod.slot] ?? mod.slot))}</small><span class="cf-effects">${effects}</span>${detail}</div>`;
+}
+
+export function warehouseHtml(view: WarehouseView | null, battles: readonly { id: string; name: string }[], selected: string, fighter: string, busy: boolean, loading = false): string {
   const choose = `<label class="cf-select">${esc(t('corp.warehouse.battle'))}<select data-warehouse-match${busy ? ' disabled' : ''}><option value="">${esc(t('corp.warehouse.no-battle'))}</option>${battles.map((b) => `<option value="${esc(b.id)}"${selected === b.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>`;
+  if (loading && !view) return `<section class="cf-warehouse">${choose}<p class="cb-note" role="status">${esc(t('arsenal.loading'))}</p></section>`;
   if (!view) return `<section class="cf-warehouse">${choose}<p class="cb-note">${esc(t('corp.warehouse.unavailable'))}</p><button class="btn-second" data-corpact="refresh">${esc(t('corp.buildings.refresh'))}</button></section>`;
   const who = view.fighters.find((f) => f.accountId === fighter);
   const rows = view.items.map((i) => {
-    const name = i.kind === 'hull' ? unitTitle(i.defId) : data.modules[i.defId] ? tData(data.modules[i.defId]!.name) : t('corp.warehouse.item');
     const borrower = view.fighters.find((f) => f.accountId === i.borrower)?.login;
-    return `<li><div><b>${esc(name)}</b><small>${esc(i.busy ? borrower ? t('corp.warehouse.borrower', { name: borrower }) : t('corp.warehouse.busy') : t('corp.warehouse.available'))}</small></div><button class="btn-second" data-corpact="rent-item" data-corparg="${esc(i.itemId)}"${busy || !view.canLend || !who || i.busy || view.used >= view.capacity || i.durability === 0 ? ' disabled' : ''}>${esc(t('corp.warehouse.lend'))}</button></li>`;
+    const status = i.busy ? borrower ? t('corp.warehouse.borrower', { name: borrower }) : t('corp.warehouse.busy')
+      : i.durability === 0 ? t('err.corp-item-worn') : t('corp.warehouse.available');
+    const detail = `<small class="cf-status">${esc(status)}</small>`;
+    const item = i.kind === 'hull' ? `<div><b>${esc(unitTitle(i.defId))}</b>${detail}</div>` : moduleCard(i.defId, detail);
+    return `<li>${item}<button class="btn-second" data-corpact="rent-item" data-corparg="${esc(i.itemId)}"${busy || !selected || !view.canLend || !who || i.busy || view.used >= view.capacity || i.durability === 0 ? ' disabled' : ''}>${esc(t('corp.warehouse.lend'))}</button></li>`;
   }).join('');
-  return `<section class="cf-warehouse"><p class="cb-note">${esc(t('corp.warehouse.limit', { n: view.used, max: view.capacity }))}</p><p class="cb-note">${esc(t('corp.warehouse.return'))}</p>${choose}` +
+  return `<section class="cf-warehouse">${selected ? `<p class="cb-note">${esc(t('corp.warehouse.limit', { n: view.used, max: view.capacity }))}</p>` : ''}<p class="cb-note">${esc(t('corp.warehouse.return'))}</p>${choose}` +
     (selected ? `<label class="cf-select">${esc(t('corp.warehouse.fighter'))}<select data-warehouse-fighter${busy || !view.canLend ? ' disabled' : ''}><option value="">${esc(t('corp.warehouse.choose'))}</option>${view.fighters.map((f) => `<option value="${esc(f.accountId)}"${fighter === f.accountId ? ' selected' : ''}>${esc(f.login)}</option>`).join('')}</select></label>` : '') +
     (rows ? `<ul class="cf-stock">${rows}</ul>` : `<p class="cb-note">${esc(t('corp.warehouse.empty'))}</p>`) + `</section>`;
 }

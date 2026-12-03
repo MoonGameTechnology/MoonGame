@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { arsenalSnapshotOf } from './arsenal';
+import { CorpArsenalService } from './corpArsenalService';
+import { describe, expect, it, vi } from 'vitest';
 import { getStance, mapVictoryRules, type Action } from '@void/shared-core';
 import { AvaOrchestrator } from './avaOrchestrator';
 import { AvaService } from './avaService';
@@ -317,4 +319,90 @@ describe('AvA battle deck stays frozen (CORP-5)', () => {
     expect(refused).toEqual([]);
     expect(modules).toEqual(['targeting_array']);
   });
+});
+
+it('builds with the deployed personal and corporate copies after restarting an AvA battle', async () => {
+  let wall = 1000;
+  const now = () => wall;
+  const stores = await createStores({});
+  const matchupId = 'mu-fitted';
+  await stores.challengeStore.createChallenge({
+    id: matchupId, challengerCorp: 'corp-a', targetCorp: 'corp-b', format: 2,
+    cost: 0, status: 'pending', createdAt: 1, expiresAt: 10,
+  });
+  await stores.challengeStore.closeChallenge(matchupId, 'accepted');
+  for (const [accountId, side] of [['pilot', 'challenger'], ['opponent', 'target']] as const)
+    await stores.rosterStore.addEntry({ matchupId, accountId, side, source: 'self', at: 1 }, 2);
+
+  const items = stores.arsenalStore;
+  for (const accountId of ['pilot', 'opponent']) await items.grant({
+    accountId, itemId: accountId + '-hull', defId: 'cruiser', kind: 'hull', form: 'blueprint',
+    origin: 'starter', soulbound: true, acquiredAt: 0,
+  });
+  for (const [accountId, defId, grade, rarity] of [
+    ['pilot', 'targeting_array', 2, 'unique'], ['corp-a', 'targeting_array', 2, 'mythic'],
+    ['pilot', 'shield_booster', 3, 'unique'], ['corp-a', 'shield_booster', 1, 'legendary'],
+    ['corp-a', 'cargo_bay', 1, 'unique'],
+  ] as const) {
+    const itemId = accountId + '-' + defId;
+    await items.grant({ accountId, itemId, kind: 'module', form: 'instance', defId, grade,
+      rarity, origin: 'craft', soulbound: false, acquiredAt: 0 });
+    if (accountId === 'corp-a')
+      await stores.corpRentStore.rent({ corpId: accountId, accountId: 'pilot', itemId, matchupId, rentedAt: 1 });
+  }
+  await stores.challengeStore.closeMatchup(matchupId, 'locked');
+  const corp = new CorpArsenalService({ corpStore: stores.corpStore, arsenalStore: items,
+    rentStore: stores.corpRentStore, rosterStore: stores.rosterStore, challengeStore: stores.challengeStore, now });
+  const maps = structuredClone(avaMaps.retired);
+  for (const map of maps) for (const slot of Object.values(map.slots)) slot.resources.microelectronics = 100;
+  const orch = new AvaOrchestrator({
+    ...stores, data, maps, manifest: MODULE_MANIFEST_VERSION, now,
+    createRoom: createAvaRoom({ stores, data, now }),
+    arsenalOf: async id => arsenalSnapshotOf(await items.listOf(id)),
+    corpRentalOf: (accountId, match) => corp.rentedArsenalOf(accountId, match),
+  });
+  // Crash after the first world was saved but before it was linked to the matchup.
+  const link = vi.spyOn(stores.sessionStore, 'create').mockRejectedValueOnce(new Error('interrupted'));
+  await expect(orch.sweep()).rejects.toThrow('interrupted');
+  link.mockRestore();
+  for (const loan of await stores.corpRentStore.activeForMatchup(matchupId))
+    await stores.corpRentStore.closeRent(matchupId, loan.itemId);
+  expect(await orch.sweep()).toEqual({ raised: 1, cancelled: 0 });
+  const session = (await stores.sessionStore.byMatchup(matchupId))!;
+  const seat = session.seats.pilot!, foe = session.seats.opponent!;
+  const load = createMatchLoader({ unversionedTestHost: true, stores, data, now, arsenalStore: items,
+    matchExtras: async () => ({ frozenArsenal: true }) });
+  let live = (await load(session.matchId))!;
+  const stars = { targeting_array: 2, shield_booster: 3, cargo_bay: 1 };
+  const rarity = { targeting_array: 'mythic', shield_booster: 'unique', cargo_bay: 'unique' };
+  const modules = Object.keys(stars).sort();
+  const deck = { hulls: ['cruiser'], modules, stars, rarity };
+  expect(live.room.state.players[seat]!.arsenal).toEqual(deck);
+  expect(live.room.state.players[foe]!.arsenal?.modules).toEqual([]);
+  expect(arsenalSnapshotOf(await items.listOf('pilot')).modules).not.toContain('cargo_bay');
+  await live.dispose();
+  live = (await load(session.matchId))!;
+  try {
+    expect(live.room.state.players[seat]!.arsenal).toEqual(deck);
+    const home = Object.values(live.room.state.planets).find(p => p.owner === seat)!;
+    const rejected: string[] = [];
+    const peer: RoomPeer = { send: raw => {
+      const m = JSON.parse(raw);
+      if (m.type === 'rejection') rejected.push(m.code);
+    } };
+    live.room.addPeer(seat, peer, undefined, undefined, 'pilot');
+    const order: Action = { id: 'build-loans', type: 'unit.build', playerId: seat, issuedAt: 0,
+      payload: { planetId: home.id, unit: 'cruiser', modules } };
+    await live.room.receive(seat, peer, JSON.stringify({ type: 'action', action: order }));
+    expect(rejected).toEqual([]);
+    const done = live.room.state.scheduled.find(e => e.type === 'construction.complete');
+    expect(done?.payload).toMatchObject({ moduleSnapshot: { stars, rarity } });
+    await live.dispose();
+    live = (await load(session.matchId))!;
+    wall += done!.at + 1;
+    live.room.tick();
+    const produced = Object.values(live.room.state.fleets).filter(fleet => fleet.owner === seat)
+      .flatMap(fleet => fleet.units).find(unit => unit.unit === 'cruiser' && unit.modules?.includes('cargo_bay'));
+    expect(produced).toMatchObject({ modules, moduleStars: stars, moduleRarity: rarity });
+  } finally { await live.dispose(); }
 });

@@ -44,6 +44,15 @@ it('malformed and unavailable private stock never enables a material-priced orde
     expect(parseCorpMaterials(value)).toBeNull();
   expect(parseCorpMaterials({ corp: bank() })).toEqual(bank());
 });
+it('reads arsenal production as a stock debit in the treasury history', () => {
+  const entry = { id: 'corp-craft:receipt', at: 1, kind: 'arsenal', status: 'spent', amounts: { engineering_kits: -12 } };
+  const result = parseCorpMaterials({ corp: { ...bank(), history: [entry] } });
+  expect(result?.history).toEqual([entry]);
+  const html = corpMaterialsHtml(result, false);
+  expect(html).toContain(t('corp.armory.production'));
+  expect(html).toContain('−12');
+});
+
 it('treasury contributions and building price explain stocks in both languages without markup injection', () => {
   const result = updateCorpInfrastructure(
     'c1',
@@ -61,6 +70,7 @@ it('treasury contributions and building price explain stocks in both languages w
     expect(html).toContain(t('corp.materials.market'));
     expect(html).not.toContain('meta.material.');
     const paint = {
+      state: 'corp',
       view: result.infrastructure,
       materials: bank(),
       busy: false,

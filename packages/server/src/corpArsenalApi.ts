@@ -18,6 +18,7 @@ export interface CorpArsenalApiDeps {
 const STATUS: Record<string, number> = {
   E_FORBIDDEN: 403,
   E_NOT_CORP_ITEM: 404,
+  E_CORP_ITEM_WORN: 409,
   E_NO_MATCHUP: 404,
   E_NOT_PARTY: 403,
   E_ROSTER_LOCKED: 409,
