@@ -9,7 +9,7 @@
 import { startupScreens } from './startupScreens.mjs';
 import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
 import { registrationControls, legalDialogs, passwordToggle } from './registrationDocuments.mjs';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -963,7 +963,7 @@ for (const locale of await platformLocaleFiles()) {
   writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
   platformBytes += Buffer.byteLength(locale.contents);
 }
-const platformCss = allCss();
+const { code: platformCss } = await transform(allCss(), { loader: 'css', minifyWhitespace: true, legalComments: 'inline' });
 writeFileSync('game-client/dist/yandex/assets/app.css', platformCss);
 platformBytes += Buffer.byteLength(platformCss);
 const platformIndex = stripDevMarkup(page('', 'sector-zero', true));
