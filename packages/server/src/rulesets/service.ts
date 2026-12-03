@@ -68,8 +68,20 @@ export async function createMatchRulesets(store: MatchStore, env = process.env, 
   return new MatchRulesets(registry, current);
 }
 
+// These signed revisions already applied card.payload.units before the capsule advertised
+// fixedResourceCards. Preserve the budget in matches pinned to those immutable builds.
+const fixedCardRevisions = new Set([
+  'b46e1eaa1b254563981b70df2e2b9ff34070a22a',
+  'ba64e46eec2b4f2bc8b42bfc54e9f60c3406065c',
+  '214f38dca7e65f27f88a2b97cb61efbfbb176035',
+  '7829fe2a3a383c5611c6a961ccf8c6270cda8f0e',
+]);
+
 /** Public data only. The HMAC, legacy evidence and server filesystem never go on wire. */
 export function publicRules(runtime: RulesetRuntime, state: Pick<GameState, 'version'>, config: import('@void/shared-core').MatchConfig): import('@void/protocol').MatchRulesCatalog {
+  const advertised = runtime.descriptor.view;
+  const view = advertised?.fixedResourceCards === undefined && fixedCardRevisions.has(runtime.descriptor.source)
+    ? { ...advertised, fixedResourceCards: true } : advertised;
   return { id: runtime.descriptor.id, version: state.version, data: runtime.data,
-    config, actions: runtime.descriptor.actions, ...(runtime.descriptor.view ? { view: runtime.descriptor.view } : {}) };
+    config, actions: runtime.descriptor.actions, ...(view ? { view } : {}) };
 }
