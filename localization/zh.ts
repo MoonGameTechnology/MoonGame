@@ -3330,6 +3330,7 @@ export const zh: Record<string, string> = {
   'profile.corporation.back': '返回玩家页',
   'profile.corporation.loading': '正在加载军团…',
   'profile.corporation.error': '无法打开军团。可能已被解散。',
+  'profile.corporation.win-rate': '胜率',
   'profile.corporation.members': '成员：{n}',
   'profile.matches': '对局数',
   'profile.winrate': '胜率',

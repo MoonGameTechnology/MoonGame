@@ -29,6 +29,8 @@ interface Harness {
   app: FastifyInstance;
   corpA: string;
   corpB: string;
+  results: MemoryAvaResultStore;
+  corps: MemoryCorpStore;
 }
 
 /** Two ready corps (A: alice head, B: bob head), each with influence, over one store. */
@@ -39,11 +41,12 @@ async function harness(influenceA = 500): Promise<Harness> {
   const now = (): number => ++t;
   let catalogueIndex = 0;
   const corp = new CorpService({ store, now, nameIndex: () => catalogueIndex++ , startInfluence: 0 });
+  const results = new MemoryAvaResultStore();
   const service = new AvaService({
     corpStore: store,
     challengeStore: challenges,
     rosterStore: new MemoryAvaRosterStore(),
-    resultStore: new MemoryAvaResultStore(),
+    resultStore: results,
     feedStore: new MemoryAvaFeedStore(),
     now,
     expiryMs: 1000,
@@ -59,7 +62,7 @@ async function harness(influenceA = 500): Promise<Harness> {
   const app = Fastify();
   registerAvaApi(app, { service, identify: identifyByHeader, now });
   registerAvaFeed(app, { service }); // public — no session
-  return { app, corpA: a.corpId, corpB: b.corpId };
+  return { app, corpA: a.corpId, corpB: b.corpId, results, corps: store };
 }
 
 describe('AVA · readiness + challenge API', () => {
@@ -85,6 +88,7 @@ describe('AVA · readiness + challenge API', () => {
       { method: 'GET' as const, url: '/ava/pool' },
       { method: 'GET' as const, url: '/ava/challenges' },
       { method: 'GET' as const, url: '/ava/battles' },
+      { method: 'GET' as const, url: '/ava/record/other' },
       { method: 'POST' as const, url: '/ava/ready/corp' },
       { method: 'POST' as const, url: '/ava/ready/player' },
       { method: 'POST' as const, url: '/ava/challenge', payload: { target: 'x' } },
@@ -337,4 +341,34 @@ describe('AVA · readiness + challenge API', () => {
     expect(carol.json()).toEqual({ error: 'E_FORBIDDEN' });
     await app.close();
   });
+});
+
+it('shows an outsider the full record and pages settled battles from this corporation’s side', async () => {
+  const { app, corpA, corpB, results, corps } = await harness();
+  const url = '/ava/record/' + corpA;
+  const read = (path: string) => app.inject({ method: 'GET', url: path, headers: as('visitor') });
+  try {
+    expect((await read(url)).json()).toEqual({ wins: 0, losses: 0, draws: 0, battles: [], next: null });
+    expect((await read('/ava/record/missing')).statusCode).toBe(404);
+    for (let i = 0; i < 12; i++) {
+      await results.record({
+        matchupId: 'match-' + String(i).padStart(2, '0'), at: 100,
+        challengerCorp: i % 2 ? corpA : corpB, targetCorp: i % 2 ? corpB : corpA,
+        winnerCorp: [corpA, null, corpB][i % 3]!, format: i % 2 ? 3 : undefined,
+        bonus: 999,
+      });
+    }
+    await results.record({ matchupId: 'other', at: 200, challengerCorp: corpB, targetCorp: 'third', winnerCorp: corpB });
+    await corps.removeCorp(corpB);
+    const first = (await read(url)).json();
+    expect(first).toMatchObject({ wins: 4, losses: 4, draws: 4, next: { at: 100, id: 'match-09' } });
+    expect(first.battles).toHaveLength(10);
+    expect(first.battles[0]).toEqual({ opponent: generatedCorpName(1), at: 100, format: 2, outcome: 'win' });
+    expect(first.battles[1]).toEqual({ opponent: generatedCorpName(1), at: 100, format: 3, outcome: 'draw' });
+    await results.record({ matchupId: 'newer', at: 110, challengerCorp: corpA, targetCorp: corpB, winnerCorp: null });
+    const tail = (await read(url + '?at=100&id=match-09')).json();
+    expect(tail.next).toBeNull();
+    expect(tail.battles.map((r: { outcome: string }) => r.outcome)).toEqual(['draw', 'loss']);
+    for (const q of ['?at=100', '?id=x', '?at=NaN&id=x']) expect((await read(url + q)).statusCode).toBe(400);
+  } finally { await app.close(); }
 });

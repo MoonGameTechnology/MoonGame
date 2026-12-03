@@ -3330,6 +3330,7 @@ export const ko: Record<string, string> = {
   'profile.corporation.back': '플레이어로 돌아가기',
   'profile.corporation.loading': '코퍼레이션 불러오는 중…',
   'profile.corporation.error': '코퍼레이션을 열 수 없어요. 해산되었을 수 있어요.',
+  'profile.corporation.win-rate': '승률',
   'profile.corporation.members': '멤버: {n}',
   'profile.matches': '매치',
   'profile.winrate': '승률',

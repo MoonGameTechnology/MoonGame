@@ -217,6 +217,19 @@ export class PostgresCorpStore implements CorpStore {
     }
   }
 
+  async battleNames(ids: readonly string[]): Promise<Map<string, string>> {
+    const result = await this.pool.query<{ id: string; name: string | null }>(
+      `SELECT rivals.id, COALESCE(c.name, f.challenger_name) AS name
+       FROM unnest($1::text[]) AS rivals(id)
+       LEFT JOIN corps c ON c.id = rivals.id
+       LEFT JOIN ava_feed f ON f.id = 'founded:' || rivals.id`,
+      [ids],
+    );
+    const names = new Map<string, string>();
+    for (const { id, name } of result.rows) if (name) names.set(id, name);
+    return names;
+  }
+
   async getCorp(corpId: string): Promise<CorpRecord | null> {
     const r = await this.pool.query<CorpFacilityRow & { id: string; name: string; influence: string; emblem_id: string | null; rating: number | null }>(
       `SELECT id, name, influence, emblem_id, infrastructure, showcase, rating FROM corps WHERE id = $1`,

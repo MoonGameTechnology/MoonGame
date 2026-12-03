@@ -46,6 +46,23 @@ export interface CorpBattleTally {
   losses: number;
   draws: number;
 }
+export interface CorpBattleCursor {
+  at: number;
+  id: string;
+}
+export interface PublicCorpBattle {
+  at: number;
+  opponent: string | null;
+  format: number;
+  outcome: 'win' | 'loss' | 'draw';
+}
+export interface PublicCorpBattleRecord {
+  wins: number;
+  losses: number;
+  draws: number;
+  battles: PublicCorpBattle[];
+  next: CorpBattleCursor | null;
+}
 export interface CorpBattlesView {
   corpId: string;
   ready: { corp: boolean; formats: number[]; player: boolean; players: string[] };

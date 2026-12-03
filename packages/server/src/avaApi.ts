@@ -11,6 +11,7 @@ import { slidingWindowIpLimiter } from './rateLimit';
  *
  *   GET  /ava/pool                     ready-corp pool (name + influence + members + formats)
  *   GET  /ava/challenges               my incoming + outgoing challenges
+ *   GET  /ava/record/:id               settled battles for a visitor, optional at + id cursor
  *   GET  /ava/battles                  my corp's battles: readiness, challenges, results
  *                                      with their breakdown, record per rival (CORP-9)
  *   POST /ava/ready/corp    (+clear)   corp readiness flag (head only), {formats?} (CORP-7)
@@ -104,6 +105,22 @@ export function registerAvaApi(app: FastifyInstance, deps: AvaApiDeps): void {
     const who = await identified(request, reply);
     if (!who) return { error: 'E_AUTH' as const };
     return { challenges: await service.challengesFor(who) };
+  });
+
+  app.get('/ava/record/:id', async (request, reply) => {
+    if (!(await identified(request, reply))) return { error: 'E_AUTH' };
+    const { id } = request.params as { id: string };
+    const q = request.query as { at?: unknown; id?: unknown };
+    let after;
+    if (q.at !== undefined || q.id !== undefined) {
+      if (typeof q.at !== 'string' || !/^\d+$/.test(q.at) || !Number.isSafeInteger(Number(q.at)) ||
+          typeof q.id !== 'string' || !q.id || q.id.length > 128) {
+        return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+      }
+      after = { at: Number(q.at), id: q.id };
+    }
+    const record = await service.publicRecord(id, after);
+    return record ?? reply.code(404).send({ error: 'E_NO_CORP' });
   });
 
   app.get('/ava/battles', async (request, reply) => {

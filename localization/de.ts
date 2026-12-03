@@ -2778,6 +2778,7 @@ export const de: Record<string, string> = {
   'profile.corporation.back': 'Zurück zum Spieler',
   'profile.corporation.loading': 'Korporation wird geladen…',
   'profile.corporation.error': 'Korporation konnte nicht geöffnet werden. Möglicherweise wurde sie aufgelöst.',
+  'profile.corporation.win-rate': 'Siegquote',
   'profile.corporation.members': 'Mitglieder: {n}',
   'profile.matches': 'Spiele',
   'profile.winrate': 'Siegquote',

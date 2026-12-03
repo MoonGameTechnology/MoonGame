@@ -2781,6 +2781,7 @@ export const es: Record<string, string> = {
   'profile.corporation.back': 'Volver al jugador',
   'profile.corporation.loading': 'Cargando corporación…',
   'profile.corporation.error': 'No se pudo abrir la corporación. Puede que haya sido disuelta.',
+  'profile.corporation.win-rate': 'Porcentaje de victorias',
   'profile.corporation.members': 'Miembros: {n}',
   'profile.matches': 'Partidas',
   'profile.winrate': 'Ratio de victorias',

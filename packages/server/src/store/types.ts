@@ -360,6 +360,8 @@ export interface CorpStore {
   setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }>;
   /** Head-only, with hall capacity and earned medals rechecked under the corp lock. */
   setShowcase(corpId: string, actor: string, medalIds: readonly string[], at: number): Promise<CorpShowcaseResult>;
+  /** Current names, falling back to the public founding record of a disbanded rival. */
+  battleNames(ids: readonly string[]): Promise<Map<string, string>>;
   getCorp(corpId: string): Promise<CorpRecord | null>;
   /** Every corp with its accepted-member count, ordered by name (case-insensitive). */
   listCorps(): Promise<CorpSummary[]>;
@@ -564,7 +566,7 @@ export interface AvaResultStore {
   statsForCorp(corpId: string): Promise<{ matches: number; wins: number }>;
   /** CORP-9: the corp's battles (either side), newest first, each with its format: 2 на 2
    *  when no format is known, like a challenge written before the formats. */
-  resultsOf(corpId: string, limit?: number): Promise<Array<AvaResult & { format: number }>>;
+  resultsOf(corpId: string, limit?: number, after?: import('@void/protocol').CorpBattleCursor): Promise<Array<AvaResult & { format: number }>>;
   /** CORP-9: the corp's whole record, per opponent and format. */
   tallyOf(corpId: string): Promise<AvaTally[]>;
   close?(): Promise<void>;

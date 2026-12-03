@@ -3330,6 +3330,7 @@ export const ja: Record<string, string> = {
   'profile.corporation.back': 'プレイヤーへ戻る',
   'profile.corporation.loading': 'コーポレーションを読み込み中…',
   'profile.corporation.error': 'コーポレーションを開けませんでした。解散した可能性があります。',
+  'profile.corporation.win-rate': '勝率',
   'profile.corporation.members': 'メンバー: {n}',
   'profile.matches': 'マッチ',
   'profile.winrate': '勝率',

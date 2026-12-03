@@ -3436,6 +3436,7 @@ export const ru: Record<string, string> = {
   'profile.corporation.back': 'Назад к игроку',
   'profile.corporation.loading': 'Загрузка корпорации…',
   'profile.corporation.error': 'Не удалось открыть корпорацию. Возможно, она распущена.',
+  'profile.corporation.win-rate': 'Доля побед',
   'profile.corporation.members': 'Участники: {n}',
   'profile.matches': 'Матчей',
   'profile.winrate': 'Winrate',

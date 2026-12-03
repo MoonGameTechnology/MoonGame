@@ -624,7 +624,10 @@ it.each(['button', 'close'] as const)('corporation card has one back action and 
               { corpId: 'corp-1', accountId: 'r1', login: 'Pending', role: 'recruit' },
             ],
           }
-        : profile,
+        : url.includes('/ava/record/') ? {
+          wins: 3, losses: 1, draws: 1, next: null,
+          battles: [{ at: 1735689600000, format: 4, opponent: '<Rivals>', outcome: 'win' }],
+        } : profile,
   }));
   vi.stubGlobal('fetch', fetcher);
   const root = fakeOverlay();
@@ -644,7 +647,11 @@ it.each(['button', 'close'] as const)('corporation card has one back action and 
   expect(root.html()).not.toContain('pf-close');
   expect(root.html()).toContain('data-profile-corp-back');
   await tick();
-  expect(fetcher).toHaveBeenLastCalledWith('https://server/corps/corp-1', expect.anything());
+  expect(fetcher).toHaveBeenCalledWith('https://server/corps/corp-1', expect.anything());
+  expect(root.html()).toContain('&lt;Rivals&gt;');
+  expect(root.html()).toContain('60');
+  expect(root.html()).toContain('4×4');
+  expect(root.html()).toContain(t('corp.battle.win'));
   expect(root.html()).toContain('&lt;Member&gt;');
   expect(root.html()).toContain('&lt;Example&gt;');
   expect(root.html()).not.toMatch(/<Member>|<Example>|Pending|pf-close/);
@@ -660,7 +667,7 @@ it.each(['button', 'close'] as const)('corporation card has one back action and 
   expect(root.html()).toContain('data-profile-corp="corp-1"');
   expect(root.html()).toContain('pf-close');
   expect(root.shown()).toBe(true);
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledTimes(3);
 });
 
 it('closing a public card returns to its list even if the request finishes later', async () => {
@@ -677,4 +684,36 @@ it('closing a public card returns to its list even if the request finishes later
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(root.shown()).toBe(false);
   expect(focus).toHaveBeenCalledOnce();
+});
+
+it('keeps the roster and loaded battles usable through a failed page and retries its cursor', async () => {
+  const root = fakeOverlay();
+  const next = { at: 123, id: 'm1' };
+  const page = { wins: 0, losses: 0, draws: 2, next, battles: [{ at: 123, format: 2, outcome: 'draw', opponent: 'First' }] };
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  const respond = (json: unknown) => ({ ok: true, json: async () => json });
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(respond({ corp: { corpId: 'c', name: 'Visitors', influence: 9 }, members: [] }))
+    .mockResolvedValueOnce(respond({ broken: true }))
+    .mockResolvedValueOnce(respond(page))
+    .mockRejectedValueOnce(Error('offline'))
+    .mockResolvedValueOnce(respond({ ...page, next: null, battles: [{ ...page.battles[0], opponent: 'Second' }] }));
+  vi.stubGlobal('fetch', fetcher);
+  const api = initProfile({ root: () => root, view: () => view(), readCache: () => null, writeCache: () => {},
+    authorizedBase: async () => ({ base: 'https://server', token: 'session' }) });
+  api.openCorporation('c', { focus() {} } as HTMLElement);
+  await tick();
+  expect(root.html()).toContain('Visitors');
+  expect(root.html()).toContain(t('corp.combat.unavailable'));
+  expect(root.html()).not.toContain(t('corp.battles.none'));
+  const more = () => root.fire({ closest: (s: string) => s === '[data-profile-battles-more]' ? {} : null });
+  more(); more(); await tick();
+  expect(root.html()).toContain('First');
+  more(); await tick();
+  expect(root.html()).toContain('First');
+  expect(root.html()).toContain(t('seatpick.retry'));
+  more(); await tick();
+  expect(root.html()).toContain('Second');
+  expect(root.html()).not.toContain('data-profile-battles-more');
+  expect(fetcher.mock.calls.slice(-2).map(([url]) => url)).toEqual(Array(2).fill('https://server/ava/record/c?at=123&id=m1'));
 });

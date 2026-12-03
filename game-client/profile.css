@@ -76,7 +76,23 @@
 #profile .pf-corp-head h2 { margin: 0; font-size: clamp(20px, 4vw, 26px); line-height: 1.2; color: var(--sf-hi); overflow-wrap: anywhere; }
 #profile .pf-corp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 #profile .pf-corp-stats .pf-cell { min-width: 0; background: var(--sf-inset); overflow-wrap: anywhere; }
+#profile .pf-corp-battles h3,
 #profile .pf-corp-roster h3 { margin: 0 0 12px; color: var(--sf-hi); font-size: 16px; }
+#profile .pf-battle-totals {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 6px; margin: 0 0 16px;
+}
+#profile .pf-battle-totals > div { min-width: 0; padding: 8px; border-radius: 8px; background: var(--sf-inset); }
+#profile .pf-battle-totals dt { color: var(--sf-dim); font-size: 12px; overflow-wrap: anywhere; }
+#profile .pf-battle-totals dd { margin: 4px 0 0; color: var(--sf-hi); font-weight: 700; font-variant-numeric: tabular-nums; }
+#profile .pf-corp-battles h4 { margin: 0; color: var(--sf-dim); font-size: 14px; }
+#profile .pf-battle-list { margin: 4px 0 0; padding: 0; list-style: none; }
+#profile .pf-battle-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--sf-edge); }
+#profile .pf-battle-list b { color: var(--sf-hi); overflow-wrap: anywhere; }
+#profile .pf-battle-list small { grid-column: 1 / -1; color: var(--sf-dim); }
+#profile .pf-outcome { color: var(--sf-dim); font-weight: 600; font-size: 13px; }
+#profile .pf-outcome.win { color: var(--cyan); }
+#profile .pf-outcome.loss { color: var(--red); }
+#profile [data-profile-battles-more] { width: 100%; margin-top: 6px; }
 #profile .pf-corp-members { list-style: none; margin: 0; padding: 0; }
 #profile .pf-corp-members li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--sf-edge); }
 #profile .pf-corp-members li > div { min-width: 0; }

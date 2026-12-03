@@ -3430,6 +3430,7 @@ export const en: Record<string, string> = {
   'profile.corporation.back': 'Back to player',
   'profile.corporation.loading': 'Loading corporation…',
   'profile.corporation.error': 'Unable to open corporation. It may have been disbanded.',
+  'profile.corporation.win-rate': 'Win rate',
   'profile.corporation.members': 'Members: {n}',
   'profile.matches': 'Matches',
   'profile.winrate': 'Winrate',
