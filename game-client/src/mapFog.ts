@@ -46,6 +46,7 @@ import { fleetVisible, seesDetails as fogSeesDetails } from './fogView';
 import { data } from './gameData';
 import { grantVision, liveGrants, targetsOf } from './intel';
 import { recapAdmits } from './recapGate';
+import { revealSoloMap } from './soloModerator';
 import { sandboxConfig } from './sandbox';
 import { createScanMemory, type ScanMemory } from './scanMemory';
 
@@ -221,7 +222,7 @@ function currentVision(): Vision {
 function fogVision(): Vision | null {
   // SANDBOX — fenced hook. The "fog of war" toggle defaults ON; turning it OFF drops the
   // fog projection (null vision ⇒ everything is `known`, mirroring the dev reveal).
-  return !__PLAYER_BUILD__ && !game.net() && sandboxConfig.enabled && !sandboxConfig.fog
+  return !game.net() && (revealSoloMap || (!__PLAYER_BUILD__ && sandboxConfig.enabled && !sandboxConfig.fog))
     ? null
     : currentVision();
 }

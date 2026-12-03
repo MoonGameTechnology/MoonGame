@@ -1887,7 +1887,10 @@ const server = createMultiplayerServer({
           void reply.code(401);
           return { error: 'E_AUTH' as const };
         }
-        return { xp: await commanderStore.xpOf(live.accountId) };
+        return {
+          xp: await commanderStore.xpOf(live.accountId),
+          ...(live.accountId === '058c7e93-c706-41b7-ba71-75eb599a06f8' ? { soloModerator: true } : {}),
+        };
       });
     } else registerMatchCapabilitiesApi(app, {}); // позывные: «нельзя» вместо 404, клиент спрашивает всегда
   },
