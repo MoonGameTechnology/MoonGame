@@ -2,10 +2,8 @@
 
 Packages the **Averion game client** (`game-client/dist/void-dominion.html`, a self-contained
 offline HTML game) into an installable Android APK by wrapping it in a Capacitor
-WebView. No hosting needed — the HTML ships inside the app. The app is **branded**
-(diamond crest icon + splash) and **rotates freely** — the responsive layout serves
-phones in portrait and tablets / landscape with the wider framing. Standalone project
-(not in the pnpm workspace); uses `npm`.
+WebView. The HTML ships inside the app, together with the diamond crest icon and splash.
+The game activity requests portrait orientation. This standalone project uses `npm`.
 
 This is `cross-platform-roadmap.md` CP6.2 (Capacitor route — pulled forward ahead of
 the CP6.1 TWA route to enable the multiplayer-via-APK test). The wrapped game client
@@ -62,8 +60,7 @@ side; each updates from its own release lane (the in-app updater picks the lane 
 into the build — `game-client/src/updater.ts`).
 
 On the phone: open the direct link → download → open the APK → allow "install from
-unknown sources" if prompted → launch. In the **dev** APK single-player runs fully
-offline; rotate freely on a phone or tablet.
+unknown sources" if prompted → launch. In the **dev** APK single-player runs fully offline.
 
 It is a non-debuggable **release** APK. CI builds it unsigned and only the protected
 main publication job signs it with the private release keystore (Environment secrets
@@ -135,17 +132,16 @@ cd mobile
 npm install
 npm run www          # builds the game client and stages www/index.html
 npx cap add android  # generates the native android/ project (first time only)
-npm run apk          # sync → brand (icon/splash + landscape) → ./gradlew assembleDebug
+npm run apk          # sync → brand (icon/splash + portrait) → ./gradlew assembleDebug
 # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `npm run apk` runs `npm run brand` between sync and the Gradle build:
-`capacitor-assets generate --android` (icons + splash from `assets/`), then
-`node patch-android.mjs` (enables rotation — `fullUser` + in-place `configChanges`
-so rotating never reloads the WebView / drops game state; and keeps the WebView between
-the system bars, not under them — `system-bars.mjs`: the packaged page loses
-`viewport-fit=cover`, the strip behind the bars is black with light icons), then `node patch-updater.mjs`
-(wires the MainActivity system-browser bridge and stamps `versionCode`/`versionName` from `VOID_VC`/`VOID_VN` when set).
+`capacitor-assets generate --android` creates the icons and splash from `assets/`.
+`node patch-android.mjs` sets the game activity to portrait and preserves the WebView
+across screen configuration changes. It also applies the system-bar styles from
+`system-bars.mjs`. Then `node patch-updater.mjs` wires the system-browser bridge and
+stamps `versionCode` and `versionName` when `VOID_VC` and `VOID_VN` are set.
 A local build leaves `versionCode 1` and ships no `window.__BUILD__`, so its updater stays
 dormant — those are injected by CI from the git commit count; the native hook still
 compiles locally, which is the point of running it here.

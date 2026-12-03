@@ -78,11 +78,12 @@ let game: MatchBrowserHost;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** Имя партии в строке. Битву корпораций называет её номер: с CORP-8 её играют на обычных
  *  картах, и имя карты битву больше не выдаёт. */
-const matchName = (m: Pick<MatchRow, 'matchId' | 'mapId'>): string =>
-  isAvaMatchId(m.matchId) ? t('map.ava') : (isPrivateMatch(m.matchId) ? '🔒 ' : '') + game.mapLabel(m.mapId);
+const matchName = (m: Pick<MatchRow, 'matchId' | 'mapId' | 'name'>): string =>
+  isAvaMatchId(m.matchId) ? t('map.ava') : (isPrivateMatch(m.matchId) ? '🔒 ' : '') + (m.name || game.mapLabel(m.mapId));
 let srvInput: HTMLInputElement;
 
 export interface MatchRow {
+  name?: string;
   matchId: string;
   mapId: string;
   rules: MatchRules;
@@ -420,7 +421,7 @@ function descriptionButton(match: MatchRow, action?: DescriptionAction): HTMLBut
   button.title = label;
   button.ariaLabel = label;
   button.innerHTML = INFO_ICON + `<span class="mlabel">${esc(label)}</span>`;
-  button.addEventListener('click', () => openMatchDescription(match, matchName(match), action));
+  button.addEventListener('click', () => openMatchDescription(match, match.name ? game.mapLabel(match.mapId) : matchName(match), action));
   return button;
 }
 

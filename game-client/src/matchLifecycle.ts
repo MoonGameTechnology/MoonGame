@@ -11,7 +11,7 @@
 import { lessonForMap } from '../../packages/protocol/src/training';
 import { linkedAlly } from '../../decisions/allyPanel';
 import { httpBase } from '../../decisions/matchQuery';
-import { openMatchCreateDialog } from './matchCreateDialog';
+import { openMatchCreateDialog, type MatchCreateChoice } from './matchCreateDialog';
 import { canCreateOnlineMatch, forgetMatchCreation, matchCreationOptions, isCurrentMatchCreator, matchCreator, refreshMatchCreation } from './matchCreation';
 import { runAiSeats } from '../../decisions/runAiSeats';
 import { RUN_SPEED_FAST, RUN_SPEED_NORMAL } from '../../decisions/runTempo';
@@ -427,7 +427,7 @@ export function startProvingGround(): void {
 }
 
 let creatingMatch = false;
-export function createOnlineMatch(mapId: MapId, options: { timeScale?: number; goldActions?: boolean } = {}): void {
+export function createOnlineMatch(mapId: MapId, options: Omit<MatchCreateChoice, 'mapId'> = {}): void {
   if (creatingMatch || !canCreateOnlineMatch()) return;
   const srv = game.resolveServer();
   if (!srv) {
@@ -474,7 +474,7 @@ export function createOnlineMatch(mapId: MapId, options: { timeScale?: number; g
           t(
             err instanceof Error && err.message === 'E_MATCH_QUOTA'
               ? 'setup.network.quota'
-              : 'setup.network.failed',
+              : err instanceof Error && err.message === 'E_BAD_MATCH_NAME' ? 'browser.create.bad-name' : 'setup.network.failed',
           ),
         );
       } finally {
@@ -515,7 +515,7 @@ export function initMatchLifecycle(host: MatchLifecycleHost): void {
     else $('tomenu').click();
   });
   $('setup-network-create').addEventListener('click', () => {
-    if (!netSetup) createOnlineMatch(setupMapId);
+    if (!netSetup && canCreateOnlineMatch()) openMatchCreateDialog(matchCreationOptions(), createOnlineMatch, setupMapId);
   });
   // «Создать» открывает настройки матча; партию создаёт подтверждение в окне.
   $('match-create-go').addEventListener('click', () => {

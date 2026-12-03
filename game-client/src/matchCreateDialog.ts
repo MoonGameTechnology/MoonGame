@@ -1,3 +1,4 @@
+import { MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
 import type { MatchCreationSettings } from '../../decisions/matchCreation';
 import { newMatchSummary, type Phrase } from '../../decisions/newMatchSettings';
 import { t, tData } from '../../localization/runtime';
@@ -38,6 +39,7 @@ export function matchSettingsHtml(mapId: MapId): string {
 /** Выбор в окне: карта и, если сервер их предлагает, скорость и действия за золото. */
 export interface MatchCreateChoice {
   mapId: MapId;
+  name?: string;
   roomPassword?: string;
   timeScale?: number;
   goldActions?: boolean;
@@ -87,6 +89,8 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
       : '';
   return (
     `<h2 id="match-create-title">${esc(t('browser.create.title'))}</h2>` +
+    `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.name'))}</span>` +
+    `<input data-match-name maxlength="${MATCH_NAME_MAX}" value="${esc(choice.name ?? '')}" placeholder="${esc(t(`setup.map.${choice.mapId}`))}"></label>` +
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
     `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
     speed +
@@ -115,10 +119,12 @@ export function isMatchCreateDialogOpen(): boolean {
 /** Открыть окно; `create` зовётся только по кнопке «Создать матч» с тем, что выбрано. */
 export function openMatchCreateDialog(
   options: MatchCreationSettings,
-  create: (mapId: MapId, settings: { timeScale?: number; goldActions?: boolean }) => void,
+  create: (mapId: MapId, settings: Omit<MatchCreateChoice, 'mapId'>) => void,
+  initialMap?: MapId,
 ): void {
   if (isMatchCreateDialogOpen()) return;
   const choice = initialChoice(options);
+  if (initialMap) choice.mapId = initialMap;
   const dialog = document.createElement('dialog');
   dialog.id = 'match-create-dialog';
   dialog.setAttribute('aria-labelledby', 'match-create-title');
@@ -129,6 +135,8 @@ export function openMatchCreateDialog(
   dialog.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !dialog.contains(target)) return;
+    const name = dialog.querySelector<HTMLInputElement>('[data-match-name]')!;
+    choice.name = name.value;
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;
@@ -137,7 +145,11 @@ export function openMatchCreateDialog(
     else if (d.gold) choice.goldActions = d.gold === 'on';
     else if (target.hasAttribute('data-mcd-cancel')) return dialog.close();
     else if (target.hasAttribute('data-mcd-go')) {
-      if (password && !password.reportValidity()) return;
+      const trimmed = name.value.trim();
+      name.setCustomValidity(validMatchName(trimmed) ? '' : t('browser.create.bad-name'));
+      if (!name.reportValidity() || (password && !password.reportValidity())) return;
+      if (trimmed) choice.name = trimmed;
+      else delete choice.name;
       if (value) choice.roomPassword = value;
       dialog.close();
       const { mapId, ...settings } = choice;

@@ -326,7 +326,8 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       await commitMatch(deps.matches, receipts, withObservations(snapshot), receipt);
       schedule(snapshot.matchId);
     },
-    ongoingMatchIds: () => deps.matches.ongoingMatchIds(),
+    ongoingMatchIds: creatorAccountId => deps.matches.ongoingMatchIds(creatorAccountId),
+    ...(deps.matches.ongoingMatchListings ? { ongoingMatchListings: () => deps.matches.ongoingMatchListings!() } : {}),
     ...(deps.matches.loadArchive ? { loadArchive: (id: string, since: number, maxBytes: number) =>
       deps.matches.loadArchive!(id, since, maxBytes) } : {}),
     ...(deps.matches.archiveMetadata ? { archiveMetadata: (ids: readonly string[], since: number) =>

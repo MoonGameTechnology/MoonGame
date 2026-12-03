@@ -20,6 +20,10 @@ const SCHEMA_SQL = `
       created_at    timestamptz NOT NULL DEFAULT now(),
       updated_at    timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS creator_account_id text;
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS match_name text;
+    CREATE INDEX IF NOT EXISTS matches_running_creator_idx ON matches (creator_account_id)
+      WHERE status='ongoing' AND creator_account_id IS NOT NULL;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS clock jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS economy_observations jsonb;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS session_factions jsonb;
@@ -471,6 +475,9 @@ const SCHEMA_SQL = `
     );
     ALTER TABLE meta_economy_receipts ADD COLUMN IF NOT EXISTS account_ids text[];
     CREATE INDEX IF NOT EXISTS meta_economy_receipts_accounts_idx ON meta_economy_receipts USING gin(account_ids);
+    UPDATE matches m SET creator_account_id=r.response->>'owner'
+      FROM meta_economy_receipts r WHERE m.creator_account_id IS NULL AND m.status='ongoing'
+      AND m.id LIKE 'private-%' AND r.receipt_key='private-room:' || m.id AND r.response ? 'owner';
     CREATE TABLE IF NOT EXISTS meta_material_listings (
       id text PRIMARY KEY,
       seller_id text NOT NULL,

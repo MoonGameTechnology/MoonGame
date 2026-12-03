@@ -75,6 +75,18 @@ function fixture() {
 }
 
 describe('reward delivery from persisted match facts', () => {
+  it('keeps the player host’s listing and creator filter through the reward store', async () => {
+    const { create } = fixture();
+    const delivery = create();
+    try {
+      await delivery.matches.save({ ...snapshot(), name: 'Ring', creatorAccountId: 'owner' });
+      await delivery.matches.save({ ...snapshot(), matchId: 'official' });
+      expect(await delivery.matches.ongoingMatchIds('owner')).toEqual(['match']);
+      expect(await delivery.matches.ongoingMatchIds('another')).toEqual([]);
+      expect(await delivery.matches.ongoingMatchListings!()).toContainEqual({ matchId: 'match', name: 'Ring' });
+    } finally { await delivery.stop(); }
+  });
+
   it('preserves atomic command commits and observations through the production reward decorator', async () => {
     const { create, matches } = fixture();
     const delivery = create(); const receipts = new MemoryReceiptStore();

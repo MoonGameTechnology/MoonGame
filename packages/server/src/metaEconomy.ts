@@ -521,8 +521,13 @@ export class MetaEconomy {
   }
 
   async isPremium(accountId: string): Promise<boolean> {
-    if (!validKey(accountId)) return false;
-    return premiumActive(await this.deps.store.read(accountId), this.now());
+    return (await this.activePremiumUntil(accountId)) !== null;
+  }
+
+  async activePremiumUntil(accountId: string): Promise<number | null> {
+    if (!validKey(accountId)) return null;
+    const account = await this.deps.store.read(accountId);
+    return premiumActive(account, this.now()) ? account.premiumUntil! : null;
   }
 
   /** The account's cosmetics, for the profile card to wear and show (season looks, medals). */

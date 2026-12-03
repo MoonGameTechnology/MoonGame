@@ -17,6 +17,12 @@ export function validSeatName(name: string): boolean {
   );
 }
 
+export const MATCH_NAME_MAX = 48;
+export function validMatchName(name: string): boolean {
+  return name.length <= MATCH_NAME_MAX && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)
+    && !blockedPublicName(name) && offensiveSpans(name).length === 0;
+}
+
 /** Existing accounts retain their 8–128 UTF-16-unit password contract at sign-in. */
 export function validLoginPassword(password: string): boolean {
   return password.length >= 8 && password.length <= PASSWORD_MAX;

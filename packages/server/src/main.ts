@@ -44,7 +44,7 @@ import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal';
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
-import { snapshotOf } from './persistence';
+import { snapshotOf, type PlayerMatchDetails } from './persistence';
 import { accountHeroStars, admitSeat, seatClaim } from './joinSeat';
 import { checkProductionReadiness, configFromEnv } from './serverConfig';
 import { isMetricsReaderRequest, metricsReaderTokenFromEnv, operatorTokenFromEnv } from './operatorAccess';
@@ -394,11 +394,11 @@ const identify: MatchApiDeps['identify'] = verifySession
 
 // Named so the match factory (below) can invoke it directly — `MatchApiDeps.createMatch` is
 // optional (a host may seed out of band), so the deps field alone reads as possibly-undefined.
-const createMatch = async (official = false, reservedId?: string, timeScale = 1): Promise<CreatedMatch> => {
+const createMatch = async (official = false, reservedId?: string, timeScale = 1, metadata?: PlayerMatchDetails): Promise<CreatedMatch> => {
   if (matchCount >= MAX_MATCHES) throw new Error('match capacity reached'); // → 500, bounded
   const matchId = reservedId ?? await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
   const seed = createDevMatch(data, { id: matchId, time: Date.now(), ...(reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
-  const snapshot = snapshotOf(seed);
+  const snapshot = snapshotOf(seed, metadata);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
   matchCount += 1;
@@ -406,9 +406,9 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1)
 };
 const matchApi: MatchApiDeps = {
   settings: { ...hostMatchSettings(1), goldActions: false },
-  createMatch: request => createMatch(false, request?.reservedId, request?.timeScale),
+  createMatch: request => createMatch(false, request?.reservedId, request?.timeScale, request),
   // Per-account create quota: running matches an account created through the route.
-  ongoingMatchIds: () => stores.store.ongoingMatchIds(),
+  ongoingCreatedMatchIds: account => stores.store.ongoingMatchIds(account),
   // ENTRY-1: `preferredSlot`/`preferredFaction` доезжают до резолвера и до состояния.
   // Раньше эта реализация принимала ТРИ параметра из пяти, объявленных `MatchApiDeps`, и
   // два последних молча роняла: функция с меньшим числом параметров совместима с более
@@ -617,7 +617,7 @@ const server = createMultiplayerServer({
     // The open-matches feed is PUBLIC and read-only — browsing joinable matches precedes
     // login and works with or without auth. Joining still needs a session (SE-1.x).
     registerOpenMatchesFeed(app, {
-      listOngoing: () => stores.store.ongoingMatchIds(),
+      listOngoing: () => stores.store.ongoingMatchListings?.() ?? stores.store.ongoingMatchIds(),
       occupiedSeats: (id) => accountStore.occupiedSeats(id),
       capacity: MATCH_CAPACITY,
     });
@@ -728,7 +728,7 @@ const server = createMultiplayerServer({
               registrationRewards: stores.registrationRewards,
               users: stores.userStore,
               commanders: stores.commanderStore,
-              premium: (accountId) => metaEconomy.isPremium(accountId),
+              activePremiumUntil: (accountId) => metaEconomy.activePremiumUntil(accountId),
               cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
               medalRewards: (accountId, lesson) =>
                 settleMedalRewards(

@@ -45,6 +45,7 @@ function mockOwners(): void {
     openSectorZero: log('openSectorZero'),
     openAbandon: (reason: string) => env.calls.push(`openAbandon:${reason}`),
   }));
+  vi.doMock('./matchCreateDialog', () => ({ openMatchCreateDialog: () => env.calls.push('openMatchCreateDialog') }));
   vi.doMock('./setupScreen', () => ({ openSetup: log('openSetup'), netSetup: null, setupMapId: 'duel-1' }));
   // Соседи, которые трогают канвас и DOM при импорте; выходам они не нужны.
   for (const m of [
@@ -112,6 +113,7 @@ describe('REFM-219 · дверь выхода', () => {
     life.createOnlineMatch('duel-1');
     env.listeners.get('setup-network-create')?.({});
     expect(fetcher).not.toHaveBeenCalled();
+    expect(env.calls).not.toContain('openMatchCreateDialog');
   });
   it('сохраняет забег, останавливает мир и сеть, гасит ники мест, первые цели, тур и «Вернуть обучение»', async () => {
     const life = await load();

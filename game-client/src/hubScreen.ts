@@ -283,7 +283,7 @@ export let metaMarket: ReturnType<typeof initMetaMarket> | null = null;
 // (цвет шрифта — его бонус; сам срок проверяется по часам при каждом открытии настроек).
 const SHOP_WIDE_MIN = 700;
 
-const premiumKey = (): string => 'vd.premium.' + (game.nick().trim() || 'guest');
+const premiumKey = (): string => profileKey() + '.premiumUntil';
 
 export let shop: ReturnType<typeof initShop> | null = null;
 
@@ -360,6 +360,8 @@ export function applyProfilePortrait(appearance?: ProfileAppearance): void {
   const src = look ? portraitSrc(look) : undefined;
   const avatar = document.getElementById('hubav');
   if (!avatar) return;
+  avatar.classList.toggle('look-frame', !!look?.look?.frame);
+  refreshPremiumFrame();
   if (!src) {
     avatar.textContent = playerEmblem();
     avatar.classList.remove('portrait');
@@ -372,9 +374,18 @@ export function applyProfilePortrait(appearance?: ProfileAppearance): void {
   avatar.classList.add('portrait');
 }
 
+let frameTimer: ReturnType<typeof setTimeout> | undefined;
+function refreshPremiumFrame(): void {
+  clearTimeout(frameTimer);
+  const remaining = Number(readRaw(premiumKey()) ?? 0) - Date.now();
+  document.getElementById('hubav')?.classList.toggle('premium-frame', remaining > 0);
+  if (remaining > 0) frameTimer = setTimeout(refreshPremiumFrame, Math.min(remaining, 2_147_483_647));
+}
+
 export async function syncProfileAppearance(): Promise<void> {
   if (__SECTOR_ZERO_ONLY__) return;
   const key = profileKey();
+  const cachedExpiry = readRaw(premiumKey());
   const srv = game.resolveServer();
   if (!srv) return;
   const session = await hubAuthorizedBase();
@@ -384,12 +395,14 @@ export async function syncProfileAppearance(): Promise<void> {
       headers: { authorization: `Bearer ${session.token}` },
     });
     if (!response.ok) return;
-    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown; look?: unknown; progress?: Record<string, number> };
+    const raw = (await response.json()) as { portrait?: unknown; slots?: unknown; look?: unknown; premiumUntil?: number | null; progress?: Record<string, number> };
     // A malformed season look drops itself, never the portrait.
     const appearance =
       parseAppearance({ portrait: raw.portrait, slots: raw.slots, look: raw.look }) ??
       parseAppearance({ portrait: raw.portrait, slots: raw.slots });
     if (!appearance || key !== profileKey()) return;
+    if (readRaw(premiumKey()) === cachedExpiry && (raw.premiumUntil === null || Number.isFinite(raw.premiumUntil)))
+      writeRaw(premiumKey(), String(raw.premiumUntil ?? 0));
     writeRaw(key, JSON.stringify(appearance));
     applyProfilePortrait(appearance);
     if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
@@ -661,7 +674,10 @@ export function initHubScreen(host: HubScreenHost): void {
       walletBalance: matchSovereigns,
       walletSettled: sovereignWallet.settled,
       accountChanged: (view) => {
-        if (view) writeRaw(premiumKey(), String(view.premiumUntil ?? 0));
+        if (view) {
+          writeRaw(premiumKey(), String(view.premiumUntil ?? 0));
+          refreshPremiumFrame();
+        }
         hubWallet?.render();
       },
       changed: async () => {

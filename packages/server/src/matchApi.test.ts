@@ -49,6 +49,20 @@ describe('SV-2.4 · match API', () => {
     await app.close();
   });
 
+  it('passes the normalized title and the authenticated creator, refusing invalid titles', async () => {
+    const seen: unknown[] = [];
+    const app = appWith({
+      identify: async () => ({ accountId: 'owner', login: 'Owner' }), ongoingCreatedMatchIds: async () => [],
+      createMatch: async choice => { seen.push(choice); return { matchId: 'm', seats: [] }; }, join: denyJoin,
+    });
+    for (const name of ['  Орбита «А»  ', '   ', null, 'x'.repeat(49), 'A\nB', 'fuck']) {
+      const res = await app.inject({ method: 'POST', url: '/matches', payload: { name, creatorAccountId: 'forged' } });
+      if (res.statusCode !== 200) expect(res.json()).toEqual({ error: 'E_BAD_MATCH_NAME' });
+    }
+    expect(seen).toEqual([{ name: 'Орбита «А»', creatorAccountId: 'owner' }, { creatorAccountId: 'owner' }]);
+    await app.close();
+  });
+
   it('passes only allowlisted maps to creation and rejects bad requests before seeding', async () => {
     const seen: unknown[] = [];
     const app = appWith({

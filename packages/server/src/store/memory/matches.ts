@@ -1,4 +1,5 @@
 /** В памяти: партии и квитанции действий (SLIM-5). */
+import { PLAYER_MATCH_LIMIT } from '../../matchSettings';
 import { retainedPin } from '../../rulesets/snapshot';
 import {
   archiveMetadataOf,
@@ -45,6 +46,10 @@ export class MemoryMatchStore implements MatchStore {
   }
 
   save(snapshot: MatchSnapshot): Promise<void> {
+    if (snapshot.creatorAccountId && snapshot.status === 'ongoing' && !this.snaps.has(snapshot.matchId)) {
+      const running = [...this.snaps.values()].filter(s => s.creatorAccountId === snapshot.creatorAccountId && s.status === 'ongoing');
+      if (running.length >= PLAYER_MATCH_LIMIT) return Promise.reject(new Error('E_MATCH_QUOTA'));
+    }
     const prepared = this.prepareSnapshot(snapshot);
     if (prepared) this.snaps.set(snapshot.matchId, prepared);
     return Promise.resolve();
@@ -74,6 +79,8 @@ export class MemoryMatchStore implements MatchStore {
       }
       return clone({
         ...snapshot,
+        ...(prev?.name ? { name: prev.name } : {}),
+        ...(prev?.creatorAccountId ? { creatorAccountId: prev.creatorAccountId } : {}),
         ...((snapshot.sessionProvinceOwners ?? prev?.sessionProvinceOwners)
           ? { sessionProvinceOwners: { ...prev?.sessionProvinceOwners, ...snapshot.sessionProvinceOwners } } : {}),
         ...((snapshot.sessionFactions ?? prev?.sessionFactions)
@@ -92,9 +99,14 @@ export class MemoryMatchStore implements MatchStore {
     return null;
   }
 
-  ongoingMatchIds(): Promise<string[]> {
+  ongoingMatchListings(): Promise<Array<{ matchId: string; name?: string }>> {
+    return Promise.resolve([...this.snaps.values()].filter(s => s.status === 'ongoing')
+      .map(s => ({ matchId: s.matchId, ...(s.name ? { name: s.name } : {}) })));
+  }
+
+  ongoingMatchIds(creatorAccountId?: string): Promise<string[]> {
     const ids: string[] = [];
-    for (const snap of this.snaps.values()) if (snap.status !== 'ended') ids.push(snap.matchId);
+    for (const snap of this.snaps.values()) if (snap.status !== 'ended' && (creatorAccountId === undefined || snap.creatorAccountId === creatorAccountId)) ids.push(snap.matchId);
     return Promise.resolve(ids);
   }
 

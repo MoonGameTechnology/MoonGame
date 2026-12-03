@@ -4,6 +4,7 @@ import type { MatchSnapshot } from './store/types';
 
 /** Small archive read-model. Never retains the world, fog, wallets or orders. */
 export interface ArchiveMetadata {
+  name?: string;
   mapId: string;
   modeId?: string;
   gameTime: number;
@@ -19,6 +20,7 @@ export interface ArchiveSummaryMetadata extends ArchiveMetadata {
 }
 export function archiveMetadataOf(snapshot: MatchSnapshot): ArchiveMetadata {
   return {
+    ...(snapshot.name ? { name: snapshot.name } : {}),
     mapId: snapshot.state.mapId ?? 'nexus',
     ...(snapshot.state.modeId !== undefined ? { modeId: snapshot.state.modeId } : {}),
     gameTime: snapshot.state.time,

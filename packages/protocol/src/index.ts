@@ -167,6 +167,7 @@ export type MatchKind = 'pvp' | 'pve';
 
 /** One row of the match browser: a server projection (read-model), not live state. */
 export interface MatchSummary {
+  name?: string;
   matchId: string;
   mapId: string;
   rules: MatchConfig;
@@ -591,7 +592,7 @@ export function serializeServerMessage(message: ServerMessage): string {
   return JSON.stringify(message);
 }
 export {
-  LOGIN_RE, NEW_PASSWORD_MIN, PASSWORD_MAX, validLogin, validSeatName, validLoginPassword,
+  LOGIN_RE, NEW_PASSWORD_MIN, PASSWORD_MAX, MATCH_NAME_MAX, validMatchName, validLogin, validSeatName, validLoginPassword,
   passwordIssue, blockedPublicName, parseRecoveryEmail, closedInput, sanitizeChatText,
   containsBlockedLanguage, censorChatText,
 } from './inputPolicy';

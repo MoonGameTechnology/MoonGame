@@ -25,6 +25,9 @@ export interface EconomyObservation {
 }
 
 export interface MatchSnapshot {
+  /** Immutable lobby metadata, outside the simulation and public world projection. */
+  name?: string;
+  creatorAccountId?: string;
   /** Authenticated engine/data/config pin, independent of mutable host software. */
   ruleset?: import('../rulesets/types').MatchRulesetBinding;
   matchRewardProgress?: import('../matchRewardProgress').MatchRewardProgress;
@@ -76,7 +79,8 @@ export interface MatchStore {
    *  `status` column (never the JSONB blob), so the match factory and the open-matches
    *  feed can enumerate joinable matches without loading each snapshot. Restart-safe:
    *  it reflects what is durably in the store, not just the rooms live in memory. */
-  ongoingMatchIds(): Promise<string[]>;
+  ongoingMatchIds(creatorAccountId?: string): Promise<string[]>;
+  ongoingMatchListings?(): Promise<Array<{ matchId: string; name?: string }>>;
   /** Finished snapshots still within a real-time archive window. */
   endedMatchIds?(since: number): Promise<string[]>;
   /** Cheap reachability check for the `/ready` probe (SV-0.1): true if the backing

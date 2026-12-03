@@ -4,12 +4,15 @@ import {
   archiveStateBytes,
   type ArchiveSummaryMetadata,
 } from '../../matchArchiveMetadata';
+import { PLAYER_MATCH_LIMIT } from '../../matchSettings';
 import { readArchiveMetadata } from '../../matchArchiveCatalog';
 import { MAX_META_ACTIVITY_FACTS_PER_ROLE } from '../../metaEconomyActivity';
 import type { Pool } from 'pg';
 import type { MatchSnapshot, MatchStore, ReceiptStore, StoredReceipt } from '../types';
 
 export interface MatchRow {
+  match_name: string | null;
+  creator_account_id: string | null;
   id: string;
   data_version: string;
   seq: number;
@@ -57,7 +60,7 @@ export class PostgresMatchStore implements MatchStore {
 
   async load(matchId: string): Promise<MatchSnapshot | null> {
     const r = await this.pool.query<MatchRow>(
-      `SELECT id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at FROM matches WHERE id = $1`,
+      `SELECT id, match_name, creator_account_id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at FROM matches WHERE id = $1`,
       [matchId],
     );
     const row = r.rows[0];
@@ -66,7 +69,7 @@ export class PostgresMatchStore implements MatchStore {
 
   async loadArchive(matchId: string, since: number, maxBytes: number): Promise<MatchSnapshot | null> {
     const r = await this.pool.query<MatchRow>(
-      `SELECT id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at
+      `SELECT id, match_name, creator_account_id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, match_reward_progress, created_at, ended_at
        FROM matches WHERE id=$1 AND status='ended' AND ended_at>$2 AND archive_state_bytes<=$3`,
       [matchId, new Date(since), maxBytes],
     );
@@ -81,6 +84,8 @@ export class PostgresMatchStore implements MatchStore {
     if (!row) return null;
     return {
       matchId: row.id,
+      ...(row.match_name ? { name: row.match_name } : {}),
+      ...(row.creator_account_id ? { creatorAccountId: row.creator_account_id } : {}),
       dataVersion: row.data_version,
       seq: row.seq,
       status: row.status === 'ended' ? 'ended' : 'ongoing',
@@ -99,7 +104,26 @@ export class PostgresMatchStore implements MatchStore {
   }
 
   async save(snapshot: MatchSnapshot): Promise<void> {
-    await this.saveUsing(this.pool, snapshot);
+    if (!snapshot.creatorAccountId) {
+      await this.saveUsing(this.pool, snapshot);
+      return;
+    }
+    // Serialize the initial writes for one creator, including writes from other hosts.
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [snapshot.creatorAccountId]);
+      const running = await client.query<{ id: string }>(
+        "SELECT id FROM matches WHERE creator_account_id=$1 AND status='ongoing'", [snapshot.creatorAccountId],
+      );
+      if (snapshot.status === 'ongoing' && running.rows.length >= PLAYER_MATCH_LIMIT &&
+          !running.rows.some(row => row.id === snapshot.matchId)) throw new Error('E_MATCH_QUOTA');
+      await this.saveUsing(client, snapshot);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally { client.release(); }
   }
 
   async saveWithReceipt(
@@ -128,8 +152,8 @@ export class PostgresMatchStore implements MatchStore {
     // Optimistic by seq: only overwrite when our snapshot is at least as new as the
     // stored one (the WHERE on the upsert path drops a stale late write).
     const result = await query.query(
-      `INSERT INTO matches (id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, ended_at, created_at, archive_meta, archive_state_bytes, match_reward_progress, updated_at)
-       VALUES ($1, $2, $17::jsonb, $18::jsonb, $3, $4, $5, $6, $16::jsonb, $7::jsonb, $8::jsonb, $10::jsonb, $11, COALESCE($12, now()), $13::jsonb, $14, $15::jsonb, now())
+      `INSERT INTO matches (id, data_version, session_factions, session_province_owners, seq, status, state, clock, ruleset, economy_observations, economy_activity, career, ended_at, created_at, archive_meta, archive_state_bytes, match_reward_progress, match_name, creator_account_id, updated_at)
+       VALUES ($1, $2, $17::jsonb, $18::jsonb, $3, $4, $5, $6, $16::jsonb, $7::jsonb, $8::jsonb, $10::jsonb, $11, COALESCE($12, now()), $13::jsonb, $14, $15::jsonb, $19, $20, now())
        ON CONFLICT (id) DO UPDATE SET
          data_version = EXCLUDED.data_version,
          seq          = EXCLUDED.seq,
@@ -201,12 +225,27 @@ export class PostgresMatchStore implements MatchStore {
         snapshot.ruleset ? JSON.stringify(snapshot.ruleset) : null,
         snapshot.sessionFactions ? JSON.stringify(snapshot.sessionFactions) : null,
         snapshot.sessionProvinceOwners ? JSON.stringify(snapshot.sessionProvinceOwners) : null,
+        snapshot.name ?? null,
+        snapshot.creatorAccountId ?? null,
       ],
     );
     return result.rowCount === 1;
   }
 
-  async ongoingMatchIds(): Promise<string[]> {
+  async ongoingMatchListings(): Promise<Array<{ matchId: string; name?: string }>> {
+    const { rows } = await this.pool.query<{ id: string; match_name: string | null }>(
+      "SELECT id, match_name FROM matches WHERE status='ongoing'",
+    );
+    return rows.map(row => ({ matchId: row.id, ...(row.match_name ? { name: row.match_name } : {}) }));
+  }
+
+  async ongoingMatchIds(creatorAccountId?: string): Promise<string[]> {
+    if (creatorAccountId !== undefined) {
+      const { rows } = await this.pool.query<{ id: string }>(
+        "SELECT id FROM matches WHERE status='ongoing' AND creator_account_id=$1", [creatorAccountId],
+      );
+      return rows.map(row => row.id);
+    }
     // Uses matches_status_idx — never touches the JSONB `state`.
     const r = await this.pool.query<{ id: string }>(
       `SELECT id FROM matches WHERE status = 'ongoing'`,

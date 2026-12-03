@@ -207,6 +207,11 @@
 :is(#hub,#connect) .mcard .mdescription svg{flex:none;width:22px;height:22px;}
 @media (max-width:699px){
   :is(#hub,#connect) .mcard .minfo{padding-right:26px;}
+  /* У своей партии с пометками имя занимает первый ряд, а пометки делят второй с днём. */
+  :is(#hub,#connect) .mcard.own .minfo:has(.mname > span){justify-content:flex-start;padding-right:32px;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span){display:contents;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span) > b{flex-basis:100%;overflow-wrap:anywhere;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span) + .mmeta{margin-left:auto;justify-content:flex-end;}
   :is(#hub,#connect) .mcard .mdescription{position:absolute;top:0;right:0;width:44px;height:44px;padding:0;}
   :is(#hub,#connect) .mcard .mdescription .mlabel{display:none;}
 }
@@ -256,6 +261,10 @@
 #match-create-dialog dt{color:var(--sf-dim);}
 #match-create-dialog dd{margin:0;}
 #match-create-dialog .mcd-field{margin:4px 0 12px;}
+#match-create-dialog .mcd-name{display:block;}
+#match-create-dialog .mcd-name input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;
+  border:1px solid var(--sf-edge);border-radius:8px;background:var(--sf-inset);color:var(--sf-hi);font:inherit;}
+#match-description h2,.mcard .mname b{overflow-wrap:anywhere;}
 #match-create-dialog .mcd-label{display:block;margin-bottom:8px;color:var(--sf-dim);}
 #match-create-dialog .mcd-segs{display:flex;flex-wrap:wrap;gap:8px;}
 #match-create-dialog .mcd-segs .mcd-chip{flex:1 1 0;min-width:56px;}

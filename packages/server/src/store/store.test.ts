@@ -83,6 +83,25 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps the name and counts only the creator’s ongoing matches across concurrent saves', async () => {
+      const store = make(), owner = uniq('creator');
+      const first = snap(uniq('named-match'), 1, state());
+      await store.save({ ...first, name: 'Орбита 7', creatorAccountId: owner });
+      await store.save({ ...first, seq: 2 });
+      expect(await store.load(first.matchId)).toMatchObject({ name: 'Орбита 7', creatorAccountId: owner });
+      expect(await store.ongoingMatchListings!()).toContainEqual({ matchId: first.matchId, name: 'Орбита 7' });
+      const results = await Promise.allSettled(['fleet-a', 'fleet-b'].map(key =>
+        store.save({ ...snap(uniq(key), 1, state()), creatorAccountId: owner })));
+      expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: new Error('E_MATCH_QUOTA') });
+      await store.save({ ...snap(uniq('other-host'), 1, state()), creatorAccountId: uniq('other') });
+      await store.save({ ...first, seq: 3, status: 'ended' });
+      expect(await store.archiveMetadata!([first.matchId], 0)).toMatchObject([{ name: 'Орбита 7' }]);
+      expect(await store.ongoingMatchIds(owner)).toHaveLength(1);
+      await store.save({ ...snap(uniq('replacement'), 1, state()), creatorAccountId: owner });
+      expect(await store.ongoingMatchIds(owner)).toHaveLength(2);
+    });
+
     it('keeps observer-specific faction contacts across partial saves and archive reads', async () => {
       const store = make();
       const first = snap(uniq('faction-contacts'), 1, state());

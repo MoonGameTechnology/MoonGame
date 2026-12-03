@@ -769,11 +769,41 @@
 
 /* Season looks (owner 2026-11-26): the portrait frame on the card and the header avatar,
    the banner across the header, and season medals among the public ones. */
-#profile .ps-stage.look-frame {
-  box-shadow:
-    inset 0 0 0 3px var(--cur-sovereigns),
-    inset 0 0 0 6px rgba(53, 214, 230, 0.35),
-    inset 0 0 24px color-mix(in srgb, var(--cur-sovereigns) 40%, transparent);
+#profile .pf-av { position: relative; }
+#hub .hub-av::after { z-index: 2; }
+:is(#hub, #profile) :is(.look-frame, .premium-frame)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 1;
+  pointer-events: none;
+}
+:is(#hub, #profile) .look-frame::before {
+  box-shadow: inset 0 0 0 2px var(--cur-sovereigns), inset 0 0 0 4px #36898e;
+}
+:is(#hub, #profile) .premium-frame::before { border: 3px solid #eaba59; }
+@supports (mask-composite: exclude) {
+  :is(#hub, #profile) .premium-frame::before {
+    border: 0;
+    padding: 3px;
+    background: linear-gradient(115deg, #ab7028 0%, #efc96b 27%, #fff4bf 38%, #d89c38 49%, #ab7028 65%) 0 0 / 240% 100%;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    box-shadow: none;
+  }
+  :is(#hub, #profile) .premium-frame.look-frame::before {
+    border: 3px solid transparent;
+    box-shadow: inset 0 0 0 1px var(--cur-sovereigns), inset 0 0 0 3px #36898e;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.holo-still) :is(#hub, #profile) .premium-frame::before {
+    animation: portrait-gold-glint 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes portrait-gold-glint {
+  to { background-position: 100% 0; }
 }
 #profile .pf-top.look-banner {
   background:
