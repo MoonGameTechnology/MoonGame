@@ -90,12 +90,12 @@ function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: stri
       await store.save(snap(closed, 1, state()));
       await store.save(snap(cup, 2, state()));
       await store.save({ ...snap(closed, 2, state()), allowPress: true });
-      expect(await store.ongoingMatchListings!({ id: closed })).toEqual([]);
-      expect(await store.ongoingMatchListings!({ id: cup })).toEqual([{ matchId: cup, name: 'Final' }]);
+      expect(await store.pressMatchListings!(closed)).toEqual([]);
+      expect(await store.pressMatchListings!(cup)).toEqual([{ matchId: cup, name: 'Final' }]);
       expect((await store.load(cup))?.allowPress).toBe(true);
       await store.save({ ...snap(cup, 3, state()), status: 'ended', endedAt: Date.now() });
-      expect(await store.ongoingMatchListings!({})).not.toContainEqual({ matchId: cup, name: 'Final' });
-      expect(await store.ongoingMatchListings!({ id: cup })).toHaveLength(1);
+      expect(await store.pressMatchListings!()).not.toContainEqual({ matchId: cup, name: 'Final' });
+      expect(await store.pressMatchListings!(cup)).toHaveLength(1);
     });
     it('keeps the name and counts only the creator’s ongoing matches across concurrent saves', async () => {
       const store = make(), owner = uniq('creator');

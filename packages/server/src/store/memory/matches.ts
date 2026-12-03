@@ -100,10 +100,15 @@ export class MemoryMatchStore implements MatchStore {
     return null;
   }
 
-  ongoingMatchListings(press?: { id?: string }): Promise<Array<{ matchId: string; name?: string }>> {
+  ongoingMatchListings(): Promise<Array<{ matchId: string; name?: string }>> {
+    return Promise.resolve([...this.snaps.values()].filter(s => s.status === 'ongoing')
+      .map(s => ({ matchId: s.matchId, ...(s.name ? { name: s.name } : {}) })));
+  }
+
+  pressMatchListings(id?: string): Promise<Array<{ matchId: string; name?: string }>> {
     return Promise.resolve([...this.snaps.values()].filter(s =>
-      (!press || (s.allowPress && (!press.id || s.matchId === press.id))) &&
-      (s.status === 'ongoing' || (!!press?.id && (s.endedAt ?? 0) > Date.now() - 300_000)))
+      s.allowPress && (id === undefined || s.matchId === id) &&
+      (s.status === 'ongoing' || (id !== undefined && (s.endedAt ?? 0) > Date.now() - 300_000)))
       .map(s => ({ matchId: s.matchId, ...(s.name ? { name: s.name } : {}) })));
   }
 

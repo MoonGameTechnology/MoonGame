@@ -235,12 +235,18 @@ export class PostgresMatchStore implements MatchStore {
     return result.rowCount === 1;
   }
 
-  async ongoingMatchListings(press?: { id?: string }): Promise<Array<{ matchId: string; name?: string }>> {
+  async ongoingMatchListings(): Promise<Array<{ matchId: string; name?: string }>> {
     const { rows } = await this.pool.query<{ id: string; match_name: string | null }>(
-      press ? `SELECT id, match_name FROM matches WHERE allow_press AND ($1::text IS NULL OR id=$1)
-           AND (status='ongoing' OR ($1 IS NOT NULL AND ended_at > now() - interval '5 minutes')) ORDER BY created_at DESC, id`
-        : "SELECT id, match_name FROM matches WHERE status='ongoing'",
-      press ? [press.id ?? null] : [],
+      "SELECT id, match_name FROM matches WHERE status='ongoing'",
+    );
+    return rows.map(row => ({ matchId: row.id, ...(row.match_name ? { name: row.match_name } : {}) }));
+  }
+
+  async pressMatchListings(id?: string): Promise<Array<{ matchId: string; name?: string }>> {
+    const { rows } = await this.pool.query<{ id: string; match_name: string | null }>(
+      `SELECT id, match_name FROM matches WHERE allow_press AND ($1::text IS NULL OR id=$1)
+           AND (status='ongoing' OR ($1 IS NOT NULL AND ended_at > now() - interval '5 minutes')) ORDER BY created_at DESC, id`,
+      [id ?? null],
     );
     return rows.map(row => ({ matchId: row.id, ...(row.match_name ? { name: row.match_name } : {}) }));
   }

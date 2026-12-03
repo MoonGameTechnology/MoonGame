@@ -1,4 +1,7 @@
-export interface PressPoint { x: number; y: number }
+export interface PressPoint {
+  x: number;
+  y: number;
+}
 export interface PressMap {
   mapId: string;
   nodes: Array<PressPoint & { id: string; kind: string }>;

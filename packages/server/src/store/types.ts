@@ -81,7 +81,8 @@ export interface MatchStore {
    *  feed can enumerate joinable matches without loading each snapshot. Restart-safe:
    *  it reflects what is durably in the store, not just the rooms live in memory. */
   ongoingMatchIds(creatorAccountId?: string): Promise<string[]>;
-  ongoingMatchListings?(press?: { id?: string }): Promise<Array<{ matchId: string; name?: string }>>;
+  pressMatchListings?(id?: string): Promise<Array<{ matchId: string; name?: string }>>;
+  ongoingMatchListings?(): Promise<Array<{ matchId: string; name?: string }>>;
   /** Finished snapshots still within a real-time archive window. */
   endedMatchIds?(since: number): Promise<string[]>;
   /** Cheap reachability check for the `/ready` probe (SV-0.1): true if the backing

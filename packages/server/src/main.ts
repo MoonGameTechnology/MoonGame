@@ -31,8 +31,7 @@ import {
   loadStarterArsenal,
   MODULE_MANIFEST_VERSION,
 } from './scenario';
-import { registerPressMatches, pressListings } from './pressMatches';
-import { publicSeatNicks } from './publicSeatNicks';
+import { mountPressMatches } from './pressMatches';
 import { arsenalSnapshotOf, grantStarterArsenal } from './arsenal';
 import { salvageFromEvents } from './dropRoller';
 import { MetaEconomy } from './metaEconomy';
@@ -690,8 +689,7 @@ const server = createMultiplayerServer({
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
         if (identify) {
-          registerPressMatches(scope, { identify, listings: pressListings(stores.store), resolve: id => registry.resolve(id),
-            retain: id => registry.retain(id), release: id => registry.release(id), names: id => publicSeatNicks(stores.accountStore, stores.userStore, id) });
+          mountPressMatches(scope, identify, { matches: stores.store, rooms: registry, accounts: stores.accountStore, users: stores.userStore });
           registerPlayerActivityApi(scope, {
             store: stores.playerActivity,
             identify,
