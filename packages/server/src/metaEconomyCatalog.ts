@@ -1,3 +1,4 @@
+import { scientistThresholds } from './commanderCollection';
 import { readFileSync } from 'node:fs';
 import { matchRewardPolicySchema } from './matchRewardPolicy';
 import { z } from 'zod';
@@ -132,6 +133,11 @@ const schema = z
     /** Likes after a network match (owner 2026-12-02): Sovereigns to the GIVER per accepted
      *  like, once per like. Absent in archived catalogs = nothing. */
     likes: z.object({ giverSovereigns: amount }).strict().optional(),
+    /** Academy act X (ONB-28): the blueprints and scientists offered once, one of each. */
+    graduation: z
+      .object({ modules: z.array(id).min(2).max(3), scientists: z.array(id).length(2) })
+      .strict()
+      .optional(),
     /** Profile medal rewards by degree (3 = class III, the first goal). */
     medals: z
       .object({
@@ -230,6 +236,13 @@ export function parseMetaEconomyCatalog(
   data: Pick<GameData, 'modules'>,
 ): MetaEconomyCatalog {
   const catalog = schema.parse(raw);
+  const graduation = catalog.graduation;
+  if (
+    graduation &&
+    (graduation.modules.some((m) => !data.modules[m]) ||
+      graduation.scientists.some((sci) => !scientistThresholds[sci] || sci === 'overseer'))
+  )
+    throw new Error('E_META_GRADUATION');
   const wheel = catalog.store.cardWheel;
   if (wheel) {
     if (new Set(wheel.resources).size !== wheel.resources.length) throw new Error('E_META_WHEEL');

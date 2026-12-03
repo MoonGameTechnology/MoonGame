@@ -90,6 +90,7 @@ const ORIGIN_KEY: Record<ArsenalItem['origin'], string> = {
   commerce: 'arsenal.origin.commerce',
   ad: 'arsenal.origin.ad',
   season: 'arsenal.origin.season',
+  academy: 'arsenal.origin.academy',
 };
 
 const HULL_GROUP_KEY: Record<HullGroup, string> = {

@@ -39,6 +39,8 @@ export const ArsenalOriginSchema = z.enum([
   'commerce',
   'ad',
   'season',
+  // ONB-28: the blueprint chosen for academy act X.
+  'academy',
 ]);
 
 /** Upgrade grades: +1..+6, with the effective cap enforced by module rarity. */

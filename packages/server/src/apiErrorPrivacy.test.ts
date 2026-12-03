@@ -61,6 +61,7 @@ describe('API dependency error logging privacy', () => {
         salvage: vi.fn(),
         selectPass: vi.fn(),
         chooseSeasonReward: vi.fn(),
+        claimGraduationReward: vi.fn(),
         buyOffer: vi.fn(),
         spinWheel: vi.fn(),
         claimPremiumDaily: vi.fn(),

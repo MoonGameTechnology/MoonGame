@@ -67,3 +67,13 @@
 }
 
 body:has(.gsel-pop[data-select-id="cn-planet"]) #spotlight.sl-academy.sl-quiet{z-index:82;}
+/* ONB-28: выбор награды акта X — плитки и карточка арсенала (классы ar-*, общий стиль).
+   Тап по плитке выбирает её и показывает, что она даёт; «Забрать» подтверждает пару. */
+.gw-graduation{width:min(520px,94vw);}
+.gw-graduation .ar-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 14px;}
+.gw-graduation .ar-dt-ic > svg{width:60%;height:60%;fill:none;stroke:var(--rar);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+.gw-graduation .gw-info:not(:empty){padding:12px;border:1px solid var(--sf-edge);border-radius:12px;background:var(--sf-inset);}
+.gw-graduation .gw-info .ar-dt{gap:10px;}
+.gw-graduation .gw-info h3{margin:0;}
+.gw-graduation .ar-sub{white-space:normal;}
+.gw-graduation .gw-next:disabled{opacity:.5;}

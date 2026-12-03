@@ -175,6 +175,10 @@ export interface MetaEconomyView {
   premiumDaily?: { amount: number; claimed: boolean } | null;
   /** Rewarded-ad supplies taken today (UTC) and today's limit (premium adds to it). */
   ads?: { used: number; limit: number };
+  /** Act X's reward choice (ONB-28): offered once the act is recorded, until it is taken.
+   *  `shards` — what each scientist would get (exactly what unlocks them). Absent when
+   *  there is nothing to choose. */
+  graduation?: { modules: string[]; scientists: Array<{ id: string; shards: number }> };
 }
 
 export interface MetaCommandReceipt {
@@ -202,6 +206,8 @@ export interface MetaCommandReceipt {
   at: number;
   materials?: Array<{ materialId: string; quantity: number; soulbound: boolean }>;
   itemIds?: string[];
+  /** Act X's chosen reward (ONB-28). */
+  graduation?: { module: string; scientist: string; scientistShards: number };
   seasonXp?: number;
   warrants?: number;
   /** Sovereigns paid for a store offer. */
@@ -265,6 +271,12 @@ export interface MetaSalvageCommand {
 export interface MetaSelectPassCommand {
   requestId: string;
   seasonId: string;
+}
+/** Act X's reward choice (ONB-28): a blueprint and a scientist, once per account. */
+export interface MetaGraduationCommand {
+  requestId: string;
+  module: string;
+  scientist: string;
 }
 export interface MetaSeasonChoiceCommand {
   requestId: string;
