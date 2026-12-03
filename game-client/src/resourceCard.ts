@@ -1,4 +1,4 @@
-import { installCardShortages, resourceTiles } from './matchResourceCards';
+import { installCardShortages, matchResourceChoices, resourceTiles } from './matchResourceCards';
 import { cardsAvailable } from './speedupClient';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
@@ -21,9 +21,9 @@ import { data } from './gameData';
 import { detach } from './detach';
 import { esc, fmtEta, flowPer, flowRate, resLine } from './format';
 import { controlLimitOf, incomeBreakdown } from './economy';
-import { resourceCards, resourceOffer, type CardStock } from '../../decisions/speedupOffer';
+import { resourceOffer, type CardStock } from '../../decisions/speedupOffer';
 import { ctx } from './protoKernel';
-import { cardStock, refreshCardStock, requestCard, requestResources, speedupPaid } from './speedupClient';
+import { refreshCardStock, requestCard, requestResources, speedupPaid } from './speedupClient';
 
 /** Resources that can be traded on the in-game market (credits are the currency). */
 const TRADEABLE = new Set(['metal', 'food', 'energy', 'microelectronics']);
@@ -95,7 +95,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
       detach('resource cards', refreshCardStock().then(ok => {
         if (!root.contains(section)) return;
         const latest = host.state();
-        const choices = ok ? resourceCards(latest, host.me(), resource, ctx(latest.time, latest), cardStock()) : [];
+        const choices = ok ? matchResourceChoices(latest, host.me(), resource) : [];
         section.innerHTML = cardsHtml(choices, ok ? 'rescard.cards.empty' : 'rescard.cards.failed');
       }));
     }
@@ -124,7 +124,7 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     const cardBtn = tg.closest<HTMLElement>('[data-rc-card]');
     if (cardBtn) {
       const state = host.state();
-      const card = cardsAvailable() && resourceCards(state, host.me(), current, ctx(state.time, state), cardStock())
+      const card = cardsAvailable() && matchResourceChoices(state, host.me(), current)
         .find(c => c.id === cardBtn.dataset.rcCard);
       if (!card) { paint(current); return; }
       host.root()?.classList.remove('show');

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { matchRewardPolicySchema } from './matchRewardPolicy';
 import { z } from 'zod';
 import type { GameData } from '@void/shared-core';
-import { wheelSpeedId, wheelResourceId, CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD, PROFILE_MEDALS } from '@void/protocol';
+import { wheelUniversalId, wheelCurrencies, WHEEL_ODDS_BASE, wheelSpeedId, wheelResourceId, CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD, PROFILE_MEDALS } from '@void/protocol';
 
 const resourceUnits = z.number().int().safe().min(100).multipleOf(100);
 const id = z
@@ -177,6 +177,8 @@ const schema = z
       .object({
         cardWheel: z.object({
           price: amount,
+          universal: z.boolean().optional(),
+          currencyPrizes: z.array(z.object({ amount, basisPoints: amount.max(WHEEL_ODDS_BASE) }).strict()).min(1).max(10).optional(),
           tiers: z.array(z.object({ minutes: amount.max(1440), resourceUnits, weight: amount, quantity: amount.max(20) }).strict()).min(1).max(24),
           resources: z.array(z.enum(['metal', 'credits', 'food', 'energy', 'microelectronics'])).min(1).max(5),
         }).strict().optional(),
@@ -230,13 +232,17 @@ export function parseMetaEconomyCatalog(
   const wheel = catalog.store.cardWheel;
   if (wheel) {
     if (new Set(wheel.resources).size !== wheel.resources.length) throw new Error('E_META_WHEEL');
+    const prizes = wheel.currencyPrizes ?? [];
+    if (new Set(prizes.map(p => p.amount)).size !== prizes.length ||
+        prizes.reduce((sum, p) => sum + p.basisPoints, 0) * wheelCurrencies.length >= WHEEL_ODDS_BASE) throw new Error('E_META_WHEEL');
     for (const [i, tier] of wheel.tiers.entries()) {
       const previous = wheel.tiers[i - 1];
       if (previous && (previous.minutes >= tier.minutes || previous.weight <= tier.weight || previous.resourceUnits >= tier.resourceUnits)) throw new Error('E_META_WHEEL');
       const speed = catalog.materials[wheelSpeedId(tier.minutes)]?.card;
       if (speed?.kind !== 'speedup' || speed.hours !== tier.minutes / 60) throw new Error('E_META_WHEEL');
-      for (const id of wheel.resources) {
-        const card = catalog.materials[wheelResourceId(id, tier.minutes)]?.card;
+      for (const id of [...wheel.resources, ...(wheel.universal ? [undefined] : [])]) {
+        const materialId = id ? wheelResourceId(id, tier.minutes) : wheelUniversalId(tier.minutes);
+        const card = catalog.materials[materialId]?.card;
         if (card?.kind !== 'resources' || card.resource !== id || card.hours !== tier.minutes / 60) throw new Error('E_META_WHEEL');
         card.units = tier.resourceUnits;
       }

@@ -21,6 +21,7 @@ import {
   type Context,
   type GameState,
   resourceForHours,
+  resourceCardHours,
 } from '../packages/shared-core/src/index';
 
 import { MAX_QUEUE_SPEEDUP_HOURS } from '../packages/protocol/src/index';
@@ -133,12 +134,13 @@ export function resourceCards(
   resource: string,
   ctx: Context,
   cards: readonly CardStock[],
+  fixedUnits = true,
 ): Array<CardStock & { amount: number }> {
   const def = ctx.data.timeValue;
   if (state.match.goldActions === false || !Object.hasOwn(def.referenceHour, resource)) return [];
   const left = speedupLeftHours(state, me, def, ctx);
   return cards
-    .filter((c) => c.kind === 'resources' && (!c.resource || c.resource === resource) && c.count > 0 && c.hours <= left + 1e-9)
+    .filter((c) => c.kind === 'resources' && (!c.resource || c.resource === resource) && c.count > 0 && resourceCardHours(resource, c.hours, c.units, def, fixedUnits) <= left + 1e-9)
     .map((c) => ({ ...c, amount: c.units ?? Math.floor(resourceForHours(resource, c.hours, def)) }))
     .filter((c) => c.amount >= 1)
     .sort((a, b) => a.hours - b.hours);

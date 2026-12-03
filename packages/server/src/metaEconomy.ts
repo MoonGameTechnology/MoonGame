@@ -655,16 +655,24 @@ export class MetaEconomy {
   }
 
   spinWheel(accountId: string, command: { requestId: string; kind: WheelKind; price: number }): Promise<MetaCommandResult> {
-    return this.command(accountId, command.requestId, 'store-spin', command, async (_tx, account, receipt) => {
+    return this.command(accountId, command.requestId, 'store-spin', command, async (tx, account, receipt) => {
       const wheel = this.deps.catalog.store.cardWheel;
       if (!wheel || wheel.price !== command.price || (command.kind !== 'speedup' && command.kind !== 'resources')) reject('E_META_OFFER');
       const balance = account.sovereigns ?? 0;
       if (balance < wheel.price) reject('E_SOVEREIGNS');
-      const { cardId, quantity } = drawWheelCard(wheel, command.kind);
-      this.grantMaterials(account, { [cardId]: quantity }, true, 'commerce', receipt.id, receipt.at, receipt);
+      const prize = drawWheelCard(wheel, command.kind);
       account.sovereigns = balance - wheel.price;
       receipt.sovereignsSpent = wheel.price;
-      receipt.soulbound = true;
+      if ('cardId' in prize) {
+        this.grantMaterials(account, { [prize.cardId]: prize.quantity }, true, 'commerce', receipt.id, receipt.at, receipt);
+        receipt.soulbound = true;
+      } else if (prize.currency === 'sovereigns') {
+        account.sovereigns = safeAdd(account.sovereigns, prize.amount);
+        receipt.sovereignsGranted = prize.amount;
+      } else {
+        await tx.creditWarrants(accountId, prize.amount, 'wheel_prize', receipt.id, receipt.at);
+        receipt.warrants = prize.amount;
+      }
     });
   }
 

@@ -29,6 +29,7 @@ type Submit = SpeedupRoom['submitServerAction'];
 async function fixture(
   options: {
     purchasesEnabled?: boolean;
+    fixedResourceCards?: boolean;
     sovereigns?: number;
     goldActions?: boolean;
     /** Wraps the room's submit: lets a test lose or fail the room's answer. */
@@ -62,6 +63,7 @@ async function fixture(
   });
   const real: Submit = (playerId, action) => room.submitServerAction(playerId, action);
   const wrapped: SpeedupRoom = {
+    ...(options.fixedResourceCards === false ? { rulesCatalog: { view: {} } } : {}),
     get state(): GameState {
       return room.state;
     },
@@ -369,6 +371,26 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     expect(f.room.state.players.green!.resources.metal).toBe(before + 100);
     expect(await f.cards(id)).toBe(0);
     expect(await f.balance()).toBe(500);
+  });
+
+  it('pays exactly 100 of the chosen resource on an hours-only kernel and preserves the card when over budget', async () => {
+    const f = await fixture({ fixedResourceCards: false, submit: real => (seat, action) => {
+      const { units: _units, ...payload } = action.payload as Record<string, unknown>;
+      return real(seat, { ...action, payload });
+    } });
+    const id = 'card_resources_5m';
+    await f.giveCards(id, 5);
+    for (const resource of metaCatalog.store.cardWheel!.resources) {
+      const before = f.room.state.players.green!.resources[resource] ?? 0;
+      const order = useCard(id, { resource }, 'universal-' + resource);
+      expect((await f.post(order, 'Pilot', 'm1', 'card')).statusCode).toBe(200);
+      expect((await f.post(order, 'Pilot', 'm1', 'card')).statusCode).toBe(200);
+      expect(f.room.state.players.green!.resources[resource]).toBe(before + 100);
+    }
+    expect(await f.cards(id)).toBe(0);
+    await f.giveCards('card_resources_12h', 1);
+    expect((await f.post(useCard('card_resources_12h', { resource: 'metal' }, 'large'), 'Pilot', 'm1', 'card')).json()).toEqual({ error: 'E_SPEEDUP_BUDGET' });
+    expect(await f.cards('card_resources_12h')).toBe(1);
   });
 
   it('a speed-up card hastens the order from the budget, without ◆ and without raising their price', async () => {
