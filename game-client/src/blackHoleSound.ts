@@ -35,22 +35,30 @@ export function fadeBlackHole(current: number, target: number, elapsedMs: number
   return Math.abs(next - target) < 0.001 ? target : next;
 }
 
-export function trackBlackHoleSound(setFocus: (level: number) => void) {
+export function trackCelestialSound(
+  starTypes: readonly string[], setHole: (level: number) => void,
+  setStar: (type: string, level: number) => void,
+) {
+  const channels = ['black_hole', ...starTypes].map(type => ({
+    type, nodes: [] as MapNode[], target: 0, level: 0,
+  }));
   let map: readonly MapNode[] | undefined;
-  let holes: readonly MapNode[] = [];
-  let level = 0;
   return (nodes: readonly MapNode[], active: boolean, dt: number): void => {
     if (map !== nodes) {
-      // Celestial bodies are public geometry, drawn even through fog.
-      holes = nodes.filter(n => n.sector === 'black_hole');
+      for (const channel of channels) channel.nodes = nodes.filter(n => n.sector === channel.type);
       map = nodes;
     }
-    if (active && holes.length) {
-      const focus = blackHoleFocus(holes, world, insets(), cam.scale, maxScaleForBounds(mapBounds()));
-      level = fadeBlackHole(level, focus, dt);
-    } else {
-      level = 0;
+    const view = active ? insets() : null;
+    const maxZoom = active ? maxScaleForBounds(mapBounds()) : 1;
+    let total = 0;
+    for (const channel of channels) {
+      channel.target = view ? blackHoleFocus(channel.nodes, world, view, cam.scale, maxZoom) : 0;
+      total += channel.target;
     }
-    setFocus(level);
+    for (const channel of channels) {
+      channel.level = active ? fadeBlackHole(channel.level, channel.target / Math.max(1, total), dt) : 0;
+      if (channel.type === 'black_hole') setHole(channel.level);
+      else setStar(channel.type, channel.level);
+    }
   };
 }
