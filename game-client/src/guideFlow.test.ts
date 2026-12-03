@@ -161,9 +161,13 @@ async function load(world: () => GameState) {
 
 let game: typeof import('./game');
 
+// The first `load` transforms the whole `guideFlow` graph: about 5 s on a busy gate, the
+// default limit of a test. Warm it here, under the hook's own limit, so each test measures
+// only its own behaviour (it flaked on main as `__vdTour` at 5 s).
 beforeAll(async () => {
   game = await import('./game');
-});
+  await load(() => game.newGame());
+}, 60_000);
 
 afterEach(() => {
   vi.doUnmock('./galacticLessons');
