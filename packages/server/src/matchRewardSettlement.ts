@@ -1,9 +1,9 @@
 import { deliverMail } from './accountMail';
 import { grantCollectionReward } from './commanderCollection';
-import { galacticHeroGrade, galacticHeroIds } from '@void/shared-core';
+import { eligibleHeroCardTickets, galacticHeroGrade, galacticHeroIds, heroCardRollChance } from '@void/shared-core';
 import grades from '../../../data/heroGrades.json';
 import { createHash } from 'node:crypto';
-import type { MetaCommandReceipt, MetaEconomyAccount } from '@void/protocol';
+import type { MatchCollectionReward, MetaCommandReceipt, MetaEconomyAccount } from '@void/protocol';
 import type { MetaEconomyTransaction } from './metaEconomyStore';
 import type { MatchRewardFacts } from './metaEconomy';
 import type { FinalRewardFacts } from './matchRewardFacts';
@@ -18,6 +18,25 @@ function rng(seed: string): () => number {
   let index = 0;
   return () =>
     createHash('sha256').update(`${seed}:${index++}`).digest().readUInt32BE(0) / 0x1_0000_0000;
+}
+
+/** Pursuit keeps its original independent seed and always wins a collision. */
+function grantSkillCard(account: MetaEconomyAccount, grant: MatchCollectionReward, reward: FinalRewardFacts): void {
+  if ((account.pursuitRank ?? 0) < 4 && rng(reward.seed + ':pursuit')() < heroCardRollChance) {
+    account.pursuitRank = (account.pursuitRank ?? 0) + 1;
+    grant.pursuitRank = account.pursuitRank;
+    return;
+  }
+  const version = reward.policy.heroSkillCards;
+  if (!version) return;
+  const draw = rng(reward.seed + ':hero-skill-cards-v1');
+  if (draw() >= heroCardRollChance) return;
+  const tickets = eligibleHeroCardTickets(version, account.skillRanks);
+  if (!tickets.length) return;
+  const id = tickets[Math.floor(draw() * tickets.length)]!;
+  const rank = (account.skillRanks?.[id] ?? 0) + 1;
+  (account.skillRanks ??= {})[id] = rank;
+  grant.skillCard = { id, rank };
 }
 
 /** Runs inside MetaEconomy's inventory/wallet/material/receipt transaction. */
@@ -72,10 +91,7 @@ export async function settleFinalMatch(
     const fullCopy = draw() < 0.05;
     const shards = (reward.formatFactor ?? 10000) >= 15000 ? 40 : (reward.formatFactor ?? 10000) >= 12000 ? 30 : 20;
     receipt.matchReward.collectionReward = grantCollectionReward(account, draw(), fullCopy ? 0 : shards, Number(fullCopy));
-    if ((account.pursuitRank ?? 0) < 4 && rng(reward.seed + ':pursuit')() < 0.01) {
-      account.pursuitRank = (account.pursuitRank ?? 0) + 1;
-      receipt.matchReward.collectionReward.pursuitRank = account.pursuitRank;
-    }
+    grantSkillCard(account, receipt.matchReward.collectionReward, reward);
   } else if (eligible && reward.heroTokenCount) {
     const candidates = galacticHeroIds.filter(id => {
       const grade = galacticHeroGrade(id) as keyof typeof grades;

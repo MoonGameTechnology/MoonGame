@@ -646,6 +646,10 @@ export const PURSUIT_SOLO_MIGRATION = after(SCOUT_BOMBARDMENT_SOLO_MIGRATION, {
   toData: '0.1.107', toDataHash: '1ecd480945aaf2', toRules: '1c027ab55b62d9',
 });
 
+/** A saved hero has only its original casts and pursuit rank; account cards are opt-in
+ * at a new online seat claim. No active effects, presets or cooldowns need rewriting. */
+export const HERO_CARDS_SOLO_MIGRATION = after(PURSUIT_SOLO_MIGRATION, { toRules: '0f2b89057099a9' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -727,4 +731,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   COMBINED_FLEET_RULES_MIGRATION,
   SCOUT_BOMBARDMENT_SOLO_MIGRATION,
   PURSUIT_SOLO_MIGRATION,
+  HERO_CARDS_SOLO_MIGRATION,
 ];

@@ -107,3 +107,46 @@ it('показывает заработанный уровень перехва�
   expect(view(4)).toContain('data-ar-skill-pick="pursuit"');
   expect(view(4)).toContain('Курс перехвата · 4');
 });
+
+it('shares card ranks among heroes and keeps their signature outside configurable slots', () => {
+  const ranks = { warp_jump: 3, annihilate: 4 };
+  for (const id of ['commander', 'ravager']) {
+    const detail = arsenalHeroDetailHtml(id, {
+      presetSlot: 0, heroProgress: { [id]: { stars: 2, skillRanks: ranks } },
+    });
+    expect(detail).toMatch(/data-ar-skill-pick="warp_jump"[^>]*>.*? · III</);
+    expect(detail).toContain('I 350 / II 375 / III 400 / IV 425');
+    expect(detail).not.toContain('data-ar-skill-pick="decoy_signal"');
+    expect(detail.includes('data-ar-skill-pick="annihilate"')).toBe(id !== 'ravager');
+  }
+  const fresh = arsenalHeroDetailHtml('vanguard', { heroProgress: { vanguard: { stars: 1, skillRanks: {} } } });
+  expect(fresh).toContain('Карточки навыков аккаунта · 0 / 12');
+  expect(fresh).toContain('1% на «Курс перехвата»');
+  expect(fresh.match(/Врождённая ×2/g)).toHaveLength(5);
+  expect(fresh).toContain('Шанс за финал: 0,12375');
+  expect(fresh).toContain('Шанс за финал: 0,061875');
+  expect(fresh).not.toContain('data-ar-skill-pick="warp_jump"');
+  const guest = arsenalHeroDetailHtml('vanguard', { presetSlot: 0 });
+  expect(guest).not.toContain('data-ar-skill-pick="warp_jump"');
+  expect(guest).not.toContain('Карточки навыков аккаунта');
+});
+
+it('shows each earned signature card in its fixed slot while leaving the base skill available', () => {
+  const skills = {
+    commander: 'rally_beacon', vanguard: 'vanguard_impulse', scientist: 'field_lab',
+    ravager: 'annihilate', warden: 'bulwark',
+  } as const;
+  for (const [hero, skill] of Object.entries(skills)) {
+    const view = (rank: number) => arsenalHeroDetailHtml(hero, {
+      presetSlot: 0, heroProgress: { [hero]: { stars: 2, skillRanks: rank ? { [skill]: rank } : {} } },
+    });
+    const name = tData((data.heroPassives[skill] ?? data.heroAbilities[skill])!.name);
+    for (const [rank, numeral] of ['','I','II','III','IV'].entries()) {
+      const detail = view(rank);
+      const fixed = detail.match(/<details class="ar-hero-skill ar-fixed-skill">([\s\S]*?)<\/details>/)?.[1] ?? '';
+      expect(fixed).toContain('<b>' + name + (rank ? ' · ' + numeral : '') + '</b>');
+      expect(detail).not.toContain(`data-ar-skill-pick="${skill}"`);
+      if (skill === 'vanguard_impulse') expect(fixed.includes('радиусе 42')).toBe(rank === 4);
+    }
+  }
+});

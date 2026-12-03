@@ -40,7 +40,7 @@ export function saveHero(account: MetaEconomyAccount, id: string, entry: HeroCol
 }
 
 export function heroCollection(account: MetaEconomyAccount) {
-  return Object.fromEntries(galacticHeroIds.map((id) => [id, { ...heroEntry(account, id), ...(account.pursuitRank ? { pursuitRank: account.pursuitRank } : {}) }]));
+  return Object.fromEntries(galacticHeroIds.map((id) => [id, { ...heroEntry(account, id), skillRanks: account.skillRanks ?? {}, ...(account.pursuitRank ? { pursuitRank: account.pursuitRank } : {}) }]));
 }
 
 export function grantCollectionReward(

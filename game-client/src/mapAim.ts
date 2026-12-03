@@ -1,3 +1,4 @@
+import { rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardSkills';
 /**
  * Прицелы и цели карты (REFM-233, часть 2): что кадр рисует, пока взведён приказ, — путь
  * к цели под указателем с часами хода, цели «Атаки» в уголках с прогнозом боя, миры под
@@ -210,7 +211,7 @@ export function drawCastAim(): void {
   // придёт отказ (иначе прицел врёт на радиус орбитального кольца, и каждый кадр иначе).
   const origin = fleet ? fleetOriginPx(fleet) : null;
   if (!origin) return;
-  const reach = abilityRange(def);
+  const reach = abilityRange(rankedHeroAbility(heroAim.abilityId, def, hero.skillRanks));
   const aoe = Number(def.params?.radius ?? 0);
   const far = reach > 0 && Math.hypot(aimPointer.x - origin.x, aimPointer.y - origin.y) > worldDist(reach);
   cx.save();

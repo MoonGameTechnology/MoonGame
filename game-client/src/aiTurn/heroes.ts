@@ -1,3 +1,4 @@
+import { rankedHeroAbility } from '../../../packages/shared-core/src/util/heroCardSkills';
 import { heroFlagshipUnit } from '../../../packages/shared-core/src/state/heroFlagship';
 /**
  * ГЕРОИ В ХОДЕ СИЛЬНОГО БОТА (SLIM-3): подъём ростера, дерево навыков, железо корабля,
@@ -192,7 +193,7 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
       // этого, спамил бы `E_COOLDOWN` второй аурой каждый тик.
       if ((x.cooldowns?.[heroCooldownKey(def.type)] ?? 0) > state.time) continue;
       if (!affordableCost(def.cost)) continue;
-      const reach = abilityRange(def);
+      const reach = abilityRange(rankedHeroAbility(id, def, x.skillRanks));
       // Куда кастовать — решает ТИП:
       //  · `aura` (rally/bulwark) и `reveal` (scan) — боевые: они стоят чего-то
       //    только пока рядом дерутся, и оба бьют по узлу героя. У скана это не про

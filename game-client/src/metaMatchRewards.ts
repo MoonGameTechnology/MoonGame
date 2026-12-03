@@ -1,3 +1,4 @@
+import { cardRewardLabel } from './heroCardLabels';
 /** Read-only main-game result receipts. Opening this panel never awards value. */
 import type { MetaMatchRewardsView } from '../../packages/protocol/src/metaEconomyView';
 import { t, tData } from '../../localization/runtime';
@@ -48,6 +49,8 @@ export function matchRewardsHtml(
     sovereigns += receipt.sovereignsGranted ?? 0;
     calculation ??= receipt.matchReward;
     const grant = receipt.matchReward?.collectionReward;
+    const card = grant?.skillCard && cardRewardLabel(grant.skillCard);
+    if (card) finds.push(card);
     if (grant?.pursuitRank) finds.push(tData('Interception Course') + ' · ' + grant.pursuitRank);
     if (grant?.hero) finds.push(tData(data.heroes[grant.hero]?.name ?? grant.hero) + ' · ' +
       (grant.copies ? t('collection.copies', { n: grant.copies }) : t('collection.shards', { n: grant.shards })));
