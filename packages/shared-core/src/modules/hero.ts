@@ -1,4 +1,5 @@
-import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout } from '../util/heroSkillPreset';
+import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
+import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout, learnHeroAbility } from '../util/heroSkillPreset';
 import { heroModuleSlots } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
 import { heroFlagshipUnit } from '../state/heroFlagship';
@@ -117,7 +118,6 @@ import { canAfford, payCost } from '../util/treasury';
 // They are what the engine falls back to when the ability's data says nothing, which
 // is the module's usual graceful-degradation posture: content decides, the engine
 // still works without it.
-const PATH_SPEED_BONUS = 0.5; // +50% for the owner's fleets along the lane
 const PATH_DURATION_HOURS = 6;
 const PATH_RANGE = 300; // max Euclidean span the hero can bridge (−50% from 600)
 const ANNIHILATE_RANGE = 500;
@@ -259,6 +259,8 @@ function passiveBonus(
 ): number {
   if (h.state.heroes === undefined) return 0; // hero-less match: keep the hot hooks free
   let total = 0;
+  let escorted = false;
+  let ownImpulse = false;
   // DEPLOYED heroes only — a reserve hero (alive undefined) must not radiate
   // passives from the bench (bughunt BF-24). Picked before the sort: this runs on every
   // damage share and speed check, and sorting all heroes of the match each time cost more
@@ -277,10 +279,16 @@ function passiveBonus(
       if (!def || def.hook !== hook) continue;
       // A slotted passive (PVR-6.16) is owned from the pool but counts only while worn.
       if (def.slotted && !worn.includes(id)) continue;
-      if (passiveApplies(h.state, h.ctx.data, hero, def, args)) total += def.params.bonus;
+      if (passiveApplies(h.state, h.ctx.data, hero, def, args)) {
+        total += rankedPassiveBonus(id, def, hero.skillRanks);
+        if (id === 'vanguard_impulse') ownImpulse = true;
+      } else if (!escorted && id === 'vanguard_impulse' && hero.skillRanks?.vanguard_impulse === 4 && args.fleetId) {
+        const escort = { ...def, scope: 'ownFleetsNear' as const, params: vanguardEscort };
+        escorted = passiveApplies(h.state, h.ctx.data, hero, escort, args);
+      }
     }
   }
-  return total;
+  return total + (escorted && !ownImpulse ? vanguardEscort.bonus : 0);
 }
 
 /** The hull the hero's ship is made of: the archetype's `ship.unit`, else the default
@@ -386,21 +394,7 @@ function applyGrants(
   grants: { ability?: string; passive?: string; passives?: readonly string[] },
   slots?: number,
 ): void {
-  if (grants.ability !== undefined && !(hero.abilities ?? []).includes(grants.ability)) {
-    (hero.abilities ??= []).push(grants.ability);
-    // A granted ability lands STRAIGHT IN A SLOT while one is free (HPR-1.2). Without
-    // this, unlocking a tree node would hand the player something they own but cannot
-    // cast until they visit another screen — a wall right after a purchase. When the
-    // budget is full the grant stays in the pool and the player chooses what to swap:
-    // that is the moment slots are FOR, and the only moment they should interrupt.
-    //
-    // Only for a hero with an explicit loadout: on a legacy one (`equipped` absent)
-    // everything owned already counts as worn, and materialising the field here would
-    // silently change what that hero wears mid-match.
-    if (hero.equipped !== undefined && slots !== undefined && hero.equipped.length < slots) {
-      hero.equipped = [...hero.equipped, grants.ability];
-    }
-  }
+  if (grants.ability) learnHeroAbility(hero, grants.ability, slots);
   // `passive` и `passives` складываются (EVT-3): одиночное поле — прежняя форма, список
   // нужен ступени, которая поднимает обе половины сразу. Порядок фиксированный (поле, потом
   // список по порядку данных), повтор игнорируется — пассивка не копится дважды.
@@ -664,7 +658,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '4.15.0', // Fleet mobilization records its landing node when ordered.
+  version: '4.16.0', // Cast parameters use the card ranks pinned at seat claim.
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -776,8 +770,9 @@ export const heroModule: GameModule = {
       if (!hero) return h.reject('E_NO_HERO');
       if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
       gateLiveDeployed(h, hero);
-      const def = h.ctx.data.heroAbilities[abilityId];
-      if (!def) return h.reject('E_NO_ABILITY');
+      const base = h.ctx.data.heroAbilities[abilityId];
+      if (!base) return h.reject('E_NO_ABILITY');
+      const def = rankedHeroAbility(abilityId, base, hero.skillRanks);
       // The hero must actually WEAR the ability, not merely own it (HPR-1.2). On a
       // legacy hero (no `equipped`) the two are the same set, so nothing regresses.
       if (!equippedOf(hero).includes(abilityId)) return h.reject('E_NOT_EQUIPPED');
@@ -801,7 +796,7 @@ export const heroModule: GameModule = {
         const params = abilityParams(def, hero); // ступень героя, а не голый каталог
         castTempLane(h, action.playerId, hero, target, {
           durationHours: numParam(params, 'durationHours', PATH_DURATION_HOURS),
-          speedBonus: numParam(params, 'speedBonus', PATH_SPEED_BONUS),
+          speedBonus: numParam(params, 'speedBonus', corridorBaseSpeedBonus),
           tier: numParam(params, 'tier', 1),
         });
       } else if (def.type === 'annihilate') {
@@ -812,9 +807,7 @@ export const heroModule: GameModule = {
       } else {
         const impl = h.capability<HeroEffect>(`hero.effect.${def.type}`);
         if (!impl) return h.reject('E_NO_EFFECT'); // typed in data, absent in the engine
-        // The ladder is resolved HERE, once, for every effect type — the built-in
-        // `temp_lane` above does the same. A provider must not have to know that
-        // `def.tiers` exists to honour it.
+        // Apply the in-match ladder to the instance's ranked cast.
         impl(
           {
             heroId,
@@ -1021,12 +1014,13 @@ export const heroModule: GameModule = {
       const slots = heroSkillSlots(hero, h.ctx.data);
       // Same generic slots+items gate as ship modules (SHIP-4),
       // expressed as a single-category budget — one mechanism, one failure order.
-      // An always-on passive is no slot item: it already works, so it reads as unknown.
+      // A v2 signature occupies a real slot even if its passive is always active.
+      const signature = hero.fixedSignatureSlot && hero.archetype ? heroSkillLayout(hero.archetype, h.ctx.data).innate : undefined;
       const gate = canInstall(
         {
           item: (id) =>
             h.ctx.data.heroAbilities[id] ??
-            (h.ctx.data.heroPassives[id]?.slotted ? h.ctx.data.heroPassives[id] : undefined),
+            (h.ctx.data.heroPassives[id]?.slotted || id === signature ? h.ctx.data.heroPassives[id] : undefined),
           category: () => 'skill',
           capacity: () => slots,
         },

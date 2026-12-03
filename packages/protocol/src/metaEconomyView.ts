@@ -184,7 +184,7 @@ export interface MetaEconomyView {
 export interface MetaCommandReceipt {
   /** Final match calculation, including a durable zero-award eligibility decision. */
   matchReward?: {
-    collectionReward?: { pursuitRank?: number; hero: string; shards: number; copies: number; scientist?: string; scientistShards?: number };
+    collectionReward?: import('./accountMail').MatchCollectionReward;
     heroTokens?: { hero: string; count: number };
     version: number;
     reason: 'active' | 'eliminated' | 'inactive' | 'no-contribution';

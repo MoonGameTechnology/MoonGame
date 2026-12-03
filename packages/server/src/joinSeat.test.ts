@@ -1,8 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameData } from '@void/shared-core';
 import { admitSeat, seatClaim, seatClaimAction, type JoinSeatInput } from './joinSeat';
 import type { MatchRoom } from './matchRoom';
 import { createDevMatch, loadShippedData } from './scenario';
+import { initializeOrdinaryArsenal } from './mainGameArsenal';
+import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
+import { emptyMetaEconomyAccount } from './metaEconomyStore';
 import { MemoryAccountStore } from './store';
 
 const KNOWN = ['azure', 'crimson', 'amber'] as const;
@@ -314,4 +317,28 @@ describe('admitSeat — отказ не оставляет кресла (PT-09)'
     ).toEqual({ ok: false, error: 'E_CLAIM_REFUSED', reason: 'E_UNKNOWN_SCIENTIST' });
     expect(await accounts.seatOf('m1', 'ann')).toBeNull();
   });
+});
+
+it('sends only the original eight active skill IDs to a pinned v1 room', async () => {
+  const data = loadShippedData();
+  const clock = { time: 1000, now: () => 1000 };
+  const initialState = initializeOrdinaryArsenal(createDevMatch(data, clock).state, data);
+  const room = createDevMatch(data, { ...clock, initialState,
+    matchRewardPolicy: { ...loadMetaEconomyCatalog(data).finalMatch!, commanderCollection: 1, heroSkillCards: 1 },
+  });
+  const account = emptyMetaEconomyAccount();
+  account.skillRanks = { annihilate: 2, vanguard_impulse: 4, scan: 1 };
+  const record = vi.spyOn(room, 'submitServerAction');
+  const result = await admitSeat({ room, matchId: room.id, reserved: false,
+    claim: { ok: true, playerId: 'green', claim: {} }, release: async () => {},
+    scientistAccount: async () => account,
+  });
+  expect(result.ok).toBe(true);
+  const payload = record.mock.calls[0]![1].payload;
+  expect(payload).toMatchObject({ skillRanks: { annihilate: 2, scan: 1 } });
+  expect(payload).not.toHaveProperty('skillRanks.vanguard_impulse');
+  expect(payload).not.toHaveProperty('innateSkillCards');
+  const heroes = Object.values(room.state.heroes!);
+  expect(heroes.find(h => h.owner === 'green' && h.archetype === 'ravager')!.skillRanks?.annihilate).toBeUndefined();
+  expect(heroes.find(h => h.owner === 'green' && h.archetype === 'commander')!.skillRanks?.annihilate).toBe(2);
 });

@@ -69,7 +69,7 @@ it('keeps each loadout with its account and rejects fixed, duplicate or over-bud
     presets: { store: new MemoryProfileStore(), data: loadShippedData() },
   });
   const url = '/arsenal/hero-skills/commander';
-  for (const payload of [['rally_beacon'], ['scan', 'scan'], ['rally', 'scan', 'bulwark', null], ['corridor']]) {
+  for (const payload of [['rally_beacon'], ['scan', 'scan'], ['rally', 'scan', 'bulwark', null], ['hive_call']]) {
     expect((await app.inject({ method: 'POST', url, headers: as('alice'), payload })).statusCode).toBe(400);
   }
   expect((await app.inject({ method: 'POST', url, headers: as('alice'), payload: [null, 'scan'] })).statusCode).toBe(200);
@@ -91,8 +91,8 @@ it('merges named copies once per star, with a rarity cap and account isolation',
   const raise = (from: number, hero = 'commander', user = 'alice') =>
     app.inject({ method: 'POST', url: '/arsenal/hero-stars/' + hero, headers: as(user), payload: { from } });
   expect((await Promise.all([raise(1), raise(1)])).map(r => r.statusCode).sort()).toEqual([200, 409]);
-  expect((await raise(2)).json().commander).toEqual({ stars: 3, shards: 0, copies: { 1: 48, 2: 0 } });
-  expect((await raise(3)).json().commander).toEqual({ stars: 4, shards: 0, copies: { 1: 0, 2: 0, 3: 0 } });
+  expect((await raise(2)).json().commander).toEqual({ stars: 3, shards: 0, copies: { 1: 48, 2: 0 }, skillRanks: {} });
+  expect((await raise(3)).json().commander).toEqual({ stars: 4, shards: 0, copies: { 1: 0, 2: 0, 3: 0 }, skillRanks: {} });
   expect((await raise(4)).statusCode).toBe(409);
   expect((await raise(1, 'commander', 'bob')).statusCode).toBe(409);
   expect((await raise(1, 'warden')).statusCode).toBe(409);
@@ -112,6 +112,15 @@ it('allows an earned legendary skill in an open slot regardless of hero grade', 
   await economy.transaction(['acc-alice'], async tx => {
     tx.account('acc-alice').heroCollection = { vanguard: { stars: 2, shards: 0, copies: {} } };
   });
+  expect((await equip('vanguard', ['rally'])).statusCode).toBe(200); // existing native access
+  expect((await equip('vanguard', ['scan'])).statusCode).toBe(403);
+  expect((await equip('ravager', ['annihilate'])).statusCode).toBe(400); // innate
+  await economy.transaction(['acc-alice'], async tx => { tx.account('acc-alice').skillRanks = { scan: 3, recall: 2 }; });
+  expect((await equip('vanguard', ['scan'])).statusCode).toBe(200);
+  expect((await equip('commander', ['recall'])).statusCode).toBe(403); // slot still locked
+  const progress = (await app.inject({url:'/arsenal/hero-stars',headers:as('alice')})).json();
+  expect(progress.vanguard.skillRanks).toEqual(progress.commander.skillRanks);
+  expect(progress.vanguard.skillRanks.scan).toBe(3);
   expect((await equip('vanguard', ['pursuit'])).statusCode).toBe(403);
   await economy.transaction(['acc-alice'], async tx => { tx.account('acc-alice').pursuitRank = 4; });
   expect((await equip('vanguard', ['pursuit'])).statusCode).toBe(200);
