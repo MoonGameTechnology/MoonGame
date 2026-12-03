@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 import { createHash } from 'node:crypto';
 import type { GameState } from '@void/shared-core';
 import type { EconomyObservation } from './store/types';
@@ -101,6 +102,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
   const inflight = new Map<string, Promise<void>>();
   const deliver = async (snapshot: MatchSnapshot): Promise<void> => {
     const { state, matchId } = snapshot;
+    if (isPrivateMatch(matchId)) return;
     // Sector Zero runs are client-local and never delivered by either host.
     // This additional guard also keeps imported run snapshots out of main economy.
     if (state.modeId === 'sector-zero' || state.modeId === 'sector_zero') return;

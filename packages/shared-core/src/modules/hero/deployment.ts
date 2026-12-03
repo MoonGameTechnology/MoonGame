@@ -107,6 +107,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     const hero = h.state.heroes?.[heroId];
     if (!hero) return h.reject('E_NO_HERO');
     if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+    if (hero.stars === 0) return h.reject('E_HERO_LOCKED');
     if (bossFallen(hero, h.ctx.data)) return h.reject('E_HERO_FALLEN');
     if (hero.mobilization) return h.reject('E_HERO_MOBILIZING');
     if (hero.alive === true || (hero.fleetId !== undefined && h.state.fleets[hero.fleetId]))

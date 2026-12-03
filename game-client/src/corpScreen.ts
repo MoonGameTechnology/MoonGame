@@ -609,7 +609,7 @@ export function initCorp(host: CorpHost): {
     return (
       `<div class="ccols">` +
       `<section class="ccard"><h4>${t('corp.create.title')}</h4>` +
-      `<p class="chint">${esc(t('corp.create.generated'))}</p>` +
+      `<p class="chint">${esc(t('err.founder-required'))} ${esc(t('corp.create.generated'))}</p>` +
       corpEmblemPicker(draftEmblem, intentBusy, true) +
       `<button class="cbtn2 btn-main" data-corpact="create">${t('corp.create.go')}</button></section>` +
       `<section class="ccard"><h4>${t('corp.browse.title')}</h4>` +

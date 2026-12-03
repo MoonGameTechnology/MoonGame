@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '../../packages/protocol/src/privateMatch';
 /**
  * Обозреватель партий и «Мои партии» хаба — у одного владельца (REFM-217, второй PR).
  * Обозреватель отвечает на «куда пойти играть»: три вкладки ленты сервера
@@ -78,7 +79,7 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** Имя партии в строке. Битву корпораций называет её номер: с CORP-8 её играют на обычных
  *  картах, и имя карты битву больше не выдаёт. */
 const matchName = (m: Pick<MatchRow, 'matchId' | 'mapId'>): string =>
-  isAvaMatchId(m.matchId) ? t('map.ava') : game.mapLabel(m.mapId);
+  isAvaMatchId(m.matchId) ? t('map.ava') : (isPrivateMatch(m.matchId) ? '🔒 ' : '') + game.mapLabel(m.mapId);
 let srvInput: HTMLInputElement;
 
 export interface MatchRow {

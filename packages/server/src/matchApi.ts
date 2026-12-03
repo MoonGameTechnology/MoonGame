@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MatchRegistry } from './matchRegistry';
 import { slidingWindowIpLimiter } from './rateLimit';
@@ -89,7 +90,9 @@ export interface MatchApiDeps {
   /** Seed + persist a new match; returns its id and seat player ids. Optional: when absent
    *  the `POST /matches` route is not registered — a host that only seeds matches out of band
    *  (e.g. the playtest netserver) exposes join without a public create. */
+  privateRooms?: ReturnType<typeof import('./privateMatches').privateMatches>;
   createMatch?(request?: {
+    reservedId?: string;
     mapId?: string;
     modeId?: string;
     timeScale?: number;
@@ -196,7 +199,12 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
         void reply.code(401);
         return { error: 'E_AUTH' as const };
       }
-      if (!(await matchCreationPermitted(who, deps.canCreate))) {
+      const password = (request.body as { roomPassword?: unknown } | null)?.roomPassword;
+      const privateRoom = password !== undefined;
+      if (privateRoom && (typeof password !== 'string' || password.length < 4 || password.length > 128))
+        return reply.code(400).send({ error: 'E_BAD_PASSWORD' });
+      if (privateRoom ? !who || !deps.privateRooms || !(await deps.privateRooms.entitled(who.accountId)) :
+          !(await matchCreationPermitted(who, deps.canCreate))) {
         return reply.code(403).send({ error: 'E_FORBIDDEN' });
       }
       const body = request.body;
@@ -222,8 +230,12 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
         ...parsed.settings,
       };
       const choice = Object.keys(picked).length ? picked : undefined;
+      const seed = async () => {
+        if (privateRoom) return createMatch({ ...choice, reservedId: await deps.privateRooms!.reserve(who!, password as string) });
+        return choice ? createMatch(choice) : createMatch();
+      };
       const listOngoing = deps.ongoingMatchIds;
-      if (!who || !listOngoing) return choice ? createMatch(choice) : createMatch();
+      if (!who || !listOngoing) return seed();
       const account = who.accountId;
       const listedAfter = recorded;
       const running = new Set(await listOngoing());
@@ -239,7 +251,7 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       inFlight.set(account, (inFlight.get(account) ?? 0) + 1);
       try {
-        const match = choice ? await createMatch(choice) : await createMatch();
+        const match = await seed();
         const kept = (created.get(account) ?? []).filter(
           (m) => running.has(m.id) || m.order >= listedAfter,
         );
@@ -292,7 +304,7 @@ function preferencesFrom(query: unknown): {
   };
 }
 
-  app.get('/matches/:id/join', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.route({ method: ['GET', 'POST'], url: '/matches/:id/join', handler: async (request: FastifyRequest, reply: FastifyReply) => {
     if (rateLimited(request.ip)) {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
@@ -308,6 +320,8 @@ function preferencesFrom(query: unknown): {
         void reply.code(401);
         return { error: 'E_AUTH' as const };
       }
+      if (isPrivateMatch(id) && !(await deps.privateRooms?.admits(id, who, (request.body as { password?: unknown } | null)?.password)))
+        return reply.code(403).send({ error: 'E_ROOM_PASSWORD' });
       const result = await deps.join(id, {
         nick: who.login,
         accountId: who.accountId,
@@ -315,8 +329,10 @@ function preferencesFrom(query: unknown): {
         ...preferences,
       });
       if ('error' in result) void reply.code(STATUS[result.error]);
+      else if (isPrivateMatch(id)) await deps.privateRooms!.joined(id, who);
       return result;
     }
+    if (isPrivateMatch(id)) return reply.code(401).send({ error: 'E_AUTH' });
     const nick = (request.query as { nick?: string }).nick;
     if (typeof nick !== 'string' || nick.trim() === '') {
       void reply.code(400);
@@ -331,7 +347,7 @@ function preferencesFrom(query: unknown): {
     const result = await deps.join(id, { nick: nick.trim(), ...preferences });
     if ('error' in result) void reply.code(STATUS[result.error]);
     return result;
-  });
+  } });
 }
 
 /** One open match as the feed reports it. */

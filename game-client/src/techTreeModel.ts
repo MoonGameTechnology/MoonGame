@@ -11,7 +11,7 @@
 import {
   conditionMet,
   clampResearchSlots,
-  scientistSlotBonus,
+  scientistSlotBonus, scientistResearchHours,
   techInMatch,
   techRulesOf,
   BASE_RESEARCH_SLOTS,
@@ -240,7 +240,7 @@ export function techModel(state: GameState, me: string): TechModel {
     nodeState,
     canQueue: (id) => queueableTechnology(state, me, data, id) === null,
     price,
-    hours: (id) => matchHours(state, techs[id]?.researchTimeHours ?? 0),
+    hours: (id) => matchHours(state, techs[id] ? scientistResearchHours(seat, data, techs[id]!) : 0),
     affordable: (id) => Object.entries(price(id)).every(([k, v]) => (res[k] ?? 0) >= v),
     branchIds: (branch) =>
       Object.keys(techs)

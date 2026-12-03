@@ -602,7 +602,7 @@ function noneHtml(p: CorpHubPaint): string {
   return (
     `<div class="cb-nc"><section class="cb-nc-hero"><div class="cb-art">${corpSprite(CORP_HQ, 3, 'built', undefined, false, true)}</div>` +
     `<div class="cb-nc-b"><h2>${esc(t('corp.hub.none.title'))}</h2><p>${esc(t('corp.hub.none.text'))}</p>` +
-    `<p class="cb-note">${esc(t('corp.create.generated'))}</p>` +
+    `<p class="cb-note">${esc(t('err.founder-required'))} ${esc(t('corp.create.generated'))}</p>` +
     corpEmblemPicker(p.draftEmblem ?? 'falcon', p.busy, true) +
     `<div class="cb-create"><button type="button" class="btn-main" data-corpact="create"${off(p.busy)}>${esc(t('corp.create.title'))}</button></div>` +
     `</div></section>` +

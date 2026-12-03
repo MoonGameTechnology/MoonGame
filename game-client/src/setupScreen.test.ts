@@ -395,7 +395,7 @@ describe('REFM-212 — двери гида и сети', () => {
     const polls = env.polls;
     el('setupgo').click();
     expect(env.started).toHaveLength(0);
-    expect(env.joined).toEqual([['m1', 'p1', 'azure', ['overseer', 'polymath']]]);
+    expect(env.joined).toEqual([['m1', 'p1', 'azure', ['overseer']]]);
     expect(location.href).toBe('');
     expect([env.polls, el('setupgo').disabled]).toEqual([polls + 1, true]);
   });

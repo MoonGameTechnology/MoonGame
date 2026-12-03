@@ -102,6 +102,8 @@ export interface MetaStoreOfferView {
   price: number;
   /** Price before the pack discount, when a discount applies. */
   fullPrice?: number;
+  addon?: 'founder' | 'matchHost';
+  addonUntil?: number;
   premiumDays?: number;
   premiumSeason?: string;
   modules?: Array<{ defId: string; owned: boolean }>;
@@ -117,7 +119,7 @@ export interface MetaStoreOfferView {
   bought: number;
   /** `owned` — every module or the season track is already open; `limit` — bought out;
    *  `season` — the season is not running. Absent while the offer can be bought. */
-  blocked?: 'owned' | 'limit' | 'season';
+  blocked?: 'owned' | 'limit' | 'season' | 'premium';
 }
 
 export interface ModuleUpgradeQuote {
@@ -178,6 +180,7 @@ export interface MetaEconomyView {
 export interface MetaCommandReceipt {
   /** Final match calculation, including a durable zero-award eligibility decision. */
   matchReward?: {
+    collectionReward?: { hero: string; shards: number; copies: number; scientist?: string; scientistShards?: number };
     heroTokens?: { hero: string; count: number };
     version: number;
     reason: 'active' | 'eliminated' | 'inactive' | 'no-contribution';

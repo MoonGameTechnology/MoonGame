@@ -1,3 +1,7 @@
+import { hostMatchSettings } from './matchSettings';
+import { privateMatches } from './privateMatches';
+import { registerMailbox } from './accountMail';
+import { accountLevel } from '@void/protocol';
 import { officialRewardPolicy } from './matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from './vkOAuth';
 import { publicRegistrationTerms } from './registrationTerms';
@@ -390,10 +394,10 @@ const identify: MatchApiDeps['identify'] = verifySession
 
 // Named so the match factory (below) can invoke it directly — `MatchApiDeps.createMatch` is
 // optional (a host may seed out of band), so the deps field alone reads as possibly-undefined.
-const createMatch = async (official = false): Promise<CreatedMatch> => {
+const createMatch = async (official = false, reservedId?: string, timeScale = 1): Promise<CreatedMatch> => {
   if (matchCount >= MAX_MATCHES) throw new Error('match capacity reached'); // → 500, bounded
-  const matchId = await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
-  const seed = createDevMatch(data, { id: matchId, time: Date.now(), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, 1, official) });
+  const matchId = reservedId ?? await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
+  const seed = createDevMatch(data, { id: matchId, time: Date.now(), ...(reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
@@ -401,7 +405,8 @@ const createMatch = async (official = false): Promise<CreatedMatch> => {
   return { matchId, seats: Object.keys(seed.state.players) };
 };
 const matchApi: MatchApiDeps = {
-  createMatch: () => createMatch(),
+  settings: { ...hostMatchSettings(1), goldActions: false },
+  createMatch: request => createMatch(false, request?.reservedId, request?.timeScale),
   // Per-account create quota: running matches an account created through the route.
   ongoingMatchIds: () => stores.store.ongoingMatchIds(),
   // ENTRY-1: `preferredSlot`/`preferredFaction` доезжают до резолвера и до состояния.
@@ -462,7 +467,8 @@ const matchApi: MatchApiDeps = {
       release: () => accountStore.releaseSeat(matchId, nick),
       room,
       scientists: preferredScientists,
-      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId), heroStars: () => accountHeroStars(stores.metaEconomy, accountId) } : {}),
+      ...(accountId ? { scientistAccount: () => stores.metaEconomy.read(accountId) } : {}),
+      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId), heroStars: collection => accountHeroStars(stores.metaEconomy, accountId, collection) } : {}),
     });
       if (!seat.ok)
         return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
@@ -526,6 +532,7 @@ const medalCatalog = loadMedalCatalog();
 // the return of a cancelled battle's handouts. Built before the server listens, so a
 // match that ends on its first load already finds it; started once the server is up.
 const avaSweeps = createAvaSweeps({
+  collectionStore: stores.metaEconomy,
   sessionStore: stores.sessionStore,
   resultStore: stores.resultStore,
   ava: avaService,
@@ -677,7 +684,7 @@ const server = createMultiplayerServer({
         });
         if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
         if (discordOn) mountDiscordOAuth(scope, { users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
-        registerMatchApi(scope, { ...matchApi, canCreate: matchCreationAccess(process.env) });
+        registerMatchApi(scope, { ...matchApi, privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
         if (identify) {
@@ -687,19 +694,22 @@ const server = createMultiplayerServer({
             operator: (req) => isMetricsReaderRequest({remoteAddress:req.raw.socket.remoteAddress,headers:req.headers},operatorTokenFromEnv(process.env),metricsReaderTokenFromEnv(process.env)),
             ...(allowedOrigins ? { allowedOrigins } : {}),
           });
-            registerCorporateMaintenance(scope, process.env.CORPORATIONS_MAINTENANCE === '1');
-            if (corporationsEndpoint) {
-              registerCorporateGateway(scope, corporationsEndpoint, identify);
-            } else {
-          registerCorpApi(scope, {
-                service:
-                  stores.corporateServices?.corp ?? new CorpService({ store: stores.corpStore }),
-            identify,
-          });
-          registerAvaApi(scope, { service: avaService, identify });
-          registerMedalApi(scope, { service: medalService, identify });
-            }
+          registerCorporateMaintenance(scope, process.env.CORPORATIONS_MAINTENANCE === '1');
+          const canFound = async (id: string) =>
+            (await metaEconomy.hasAddon(id, 'founder')) && accountLevel(await stores.commanderStore.xpOf(id)).level >= 10;
+          if (corporationsEndpoint) {
+            registerCorporateGateway(scope, corporationsEndpoint, identify, { canFound });
+          } else {
+            registerCorpApi(scope, {
+              canFound,
+              service: stores.corporateServices?.corp ?? new CorpService({ store: stores.corpStore }),
+              identify,
+            });
+            registerAvaApi(scope, { service: avaService, identify });
+            registerMedalApi(scope, { service: medalService, identify });
+          }
           // Arsenal witryna (ARS-5) — read-only, session-gated: my own items only.
+          registerMailbox(scope, stores.metaEconomy, identify);
           registerArsenalApi(scope, { store: stores.arsenalStore, economy: stores.metaEconomy, presets: { store: stores.profileStore, data }, identify });
           registerCorpMaterialsApi(scope, new CorpMaterials({ store: stores.metaEconomy, catalog: metaCatalog, corps: stores.corpStore }), identify, process.env.CORPORATIONS_MAINTENANCE !== '1');
           registerMetaEconomyApi(scope, {
@@ -802,6 +812,7 @@ const server = createMultiplayerServer({
           registerPlayerReports(scope,{identify,seats:stores.accountStore,users:stores.userStore,measures:stores.chatStore.measures,
             room:async id=> registry.get(id) ?? await registry.resolve?.(id)});
           registerAdminApi(scope, {
+            mailbox: stores.metaEconomy,
             identify,
             admins: ADMIN_LOGINS,
             users: stores.userStore,

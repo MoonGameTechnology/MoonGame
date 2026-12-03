@@ -13,7 +13,7 @@ it('убирает ограды разработки и кампании, не �
 
 it('боевая страница игры без одиночной схватки и Sector Zero (заказ 2026-11-25)', () => {
   // Кнопка одиночной игры хаба — в ограде разработки, вход в Sector Zero — в ограде кампании.
-  expect(BUILD).toMatch(/<!--dev-only--><button id="hub-solo"[^]*?<!--\/dev-only-->/);
+  expect(stripDevMarkup(BUILD)).toContain('id="hub-solo"');
   expect(BUILD).toMatch(/<!--campaign-only--><button id="hub-sector-zero"[^]*?<!--\/campaign-only-->/);
   // Обе страницы игроков (однофайловая и серверная) режут обе ограды.
   // …и собраны без оболочки кампании: она вешает обработчики на вырезанную разметку.

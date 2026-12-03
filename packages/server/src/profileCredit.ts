@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 import { isForkSite, isRouteJunction, type GameState } from '@void/shared-core';
 import type { ProfileProgress } from '@void/protocol';
 import type { SeatAccounts } from './commanderCredit';
@@ -32,7 +33,7 @@ export async function creditProfileMatch(
   matchId: string,
   state: GameState,
 ): Promise<void> {
-  if (state.match.status !== 'ended' || !state.match.rewards) return;
+  if (isPrivateMatch(matchId) || state.match.status !== 'ended' || !state.match.rewards) return;
   const accounts = await seats();
   const rows = Object.entries(accounts).flatMap(([player, accountId]) =>
     state.match.rewards?.[player] && state.players[player]?.seated

@@ -666,7 +666,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button id="ob-start" class="hub-door" type="button"><b data-i18n="hub.onboard.start"></b><span data-i18n="hub.onboard.sub"></span></button>
         <button id="ob-skip" class="ob-later" type="button" data-i18n="hub.onboard.skip"></button>
       </div>
-      <!--dev-only--><button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button><!--/dev-only-->
+      <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>
       <!--campaign-only--><button id="hub-sector-zero" class="hub-mode" type="button"><b data-i18n="sector-zero.enter"></b><span data-i18n="hub.sector-zero.desc"></span></button><!--/campaign-only-->
       <!-- M2.15: полигон основной игры — все области и весь каталог, старт песочницей -->
       <button id="hub-proving-ground" hidden style="display:none" class="hub-mode" type="button"><b data-i18n="hub.proving-ground"></b><span data-i18n="hub.proving-ground.desc"></span></button>
@@ -688,6 +688,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div class="hub-panel" id="hp-more" style="display:none">
       <div class="hub-grid">
         <!-- UIX-10.1: рейтинг и друзья — из нижней панели сюда, вкладок пять вместо семи -->
+        <button class="hub-tile" id="hub-mailbox" type="button"><span class="ht-ic">✉</span><span data-i18n="mail.inbox"></span></button>
         <button class="hub-tile" id="hub-shop" type="button"><span class="ht-ic">◈</span><span data-i18n="hub.tile.shop"></span></button>
         <button class="hub-tile" id="hub-rank" type="button"><span class="ht-ic">▤</span><span data-i18n="hub.nav.rank"></span></button>
         <button class="hub-tile" id="hub-friends" type="button"><span class="ht-ic">☍</span><span data-i18n="hub.nav.friends"></span><span class="friend-attention" role="img" hidden></span></button>
@@ -773,6 +774,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <div id="setupcouncil" class="scouncilrow"></div>
         <div id="setupslots" class="sslots solo-only"></div>
         <!-- SANDBOX — setup checkbox; delete this fenced block + the #sandbox markup to cut it -->
+        <label id="solo-mod-option" class="sbx-check solo-only" style="display:none"><input id="solo-mod-fog" type="checkbox" checked><span data-i18n="sandbox.tog.fog"></span></label>
         <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
       </div>
     </div>
@@ -839,8 +841,14 @@ const adminPage = (js) => `<!doctype html>
   </div>
   <div id="a-meta"></div>
   <div id="a-roster"></div>
-  <!-- CORP-2: объявления ленты новостей. Текст пишется сразу на двух языках: сервер
-       не знает языка читателя и прозы не сочиняет. -->
+  <h2 data-i18n="mail.compensation"></h2>
+  <form id="a-mail-form" class="row">
+    <label><span data-i18n="admin.col.player"></span><input name="login" required maxlength="80"></label>
+    <label><span data-i18n="mail.subject"></span><input name="subject" required maxlength="200"></label>
+    <label>◆ <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
+    <label>⌖ <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
+    <button type="submit" data-i18n="mail.send"></button>
+  </form>
   <h2 data-i18n="admin.news.title"></h2>
   <form id="a-news-form">
     <div class="row">

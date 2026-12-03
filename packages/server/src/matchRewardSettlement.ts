@@ -1,3 +1,5 @@
+import { deliverMail } from './accountMail';
+import { grantCollectionReward } from './commanderCollection';
 import { galacticHeroGrade, galacticHeroIds } from '@void/shared-core';
 import grades from '../../../data/heroGrades.json';
 import { createHash } from 'node:crypto';
@@ -65,7 +67,12 @@ export async function settleFinalMatch(
     veteranMaterials,
     moduleChance: policy.moduleChance,
   };
-  if (eligible && reward.heroTokenCount) {
+  if (eligible && policy.commanderCollection) {
+    const draw = rng(reward.seed + ':collection');
+    const fullCopy = draw() < 0.05;
+    const shards = (reward.formatFactor ?? 10000) >= 15000 ? 40 : (reward.formatFactor ?? 10000) >= 12000 ? 30 : 20;
+    receipt.matchReward.collectionReward = grantCollectionReward(account, draw(), fullCopy ? 0 : shards, Number(fullCopy));
+  } else if (eligible && reward.heroTokenCount) {
     const candidates = galacticHeroIds.filter(id => {
       const grade = galacticHeroGrade(id) as keyof typeof grades;
       const cap = grades[grade].skillSlots;
@@ -120,5 +127,7 @@ export async function settleFinalMatch(
       receipt.drop = { kind: 'module', defId: chosen.defId, forced: false };
     }
   }
+  if (eligible) deliverMail(account, { id: receipt.id, source: 'match', at: facts.occurredAt, claimedAt: facts.occurredAt,
+    sovereigns, warrants: receipt.warrants, materials, ...(receipt.drop ? { moduleId: receipt.drop.defId } : {}), ...(receipt.matchReward.collectionReward ? { collection: receipt.matchReward.collectionReward } : {}) });
   return { materials, eligible };
 }

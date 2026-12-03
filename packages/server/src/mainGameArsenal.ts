@@ -39,14 +39,15 @@ export function initializeOrdinaryArsenal(
   for (const playerId of playablePlayerIds(next)) {
     // NPC inhabitants retain their own roster.
     next.players[playerId]!.arsenal = structuredClone(snapshot);
+    next.players[playerId]!.accountCollections = true;
     const roster = Object.values(next.heroes ?? {}).filter(hero => hero.owner === playerId);
     // The dedicated server seeds an anonymous commander. Expand that seed only in new matches.
-    const base = roster.length === 1 && !roster[0]!.archetype ? roster[0] : undefined;
+    const base = roster.find(hero => hero.archetype === 'commander') ?? roster[0];
     if (base) {
       for (const archetype of galacticHeroIds) {
         const def = data.heroes[archetype];
-        if (!def || archetype === 'scientist') continue; // the scientist is rescued on the map
-        const hero: Hero = archetype === 'commander' ? base : {
+        if (!def || roster.some(hero => hero.archetype === archetype)) continue;
+        const hero: Hero = archetype === 'commander' && !base.archetype ? base : {
           id: base.id + ':' + archetype, owner: playerId, location: base.location, cooldowns: {},
         };
         hero.archetype = archetype;

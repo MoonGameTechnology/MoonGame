@@ -265,3 +265,24 @@ it('caps hanging corporate calls while independent game routes remain available'
     await Promise.all([peer.close(), game.close()]);
   }
 });
+
+it('checks founder access at the game gateway before forwarding corporation creation', async () => {
+  const app = Fastify();
+  const peer = Fastify();
+  corporateIdentity(peer, key);
+  peer.post('/corps', async () => ({ corpId: 'new' }));
+  peer.post('/corps/:id/apply', async () => ({ ok: true }));
+  try {
+    const endpoint = { url: await peer.listen({ host: '127.0.0.1', port: 0 }), key };
+    registerCorporateGateway(app, endpoint, async () => ({ accountId: 'guest', login: 'Guest' }), {
+      canFound: async () => false,
+    });
+    const create = await app.inject({ method: 'POST', url: '/corps?language=en', payload: {} });
+    expect(create.statusCode).toBe(403);
+    expect(create.json()).toEqual({ error: 'E_FOUNDER_REQUIRED' });
+    expect((await app.inject({ method: 'POST', url: '/corps/open/apply', payload: {} })).statusCode).toBe(200);
+  } finally {
+    await app.close();
+    await peer.close();
+  }
+});

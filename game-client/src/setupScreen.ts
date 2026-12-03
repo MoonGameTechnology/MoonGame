@@ -67,6 +67,7 @@ export interface SetupScreenHost {
   seats: ReadonlyArray<{ id: string; name: string; faction: string; color: string }>;
   /** Позывной из поля входа — имя главного героя. */
   nick(): string;
+  authorizedBase?(): Promise<{ base: string; token: string } | null>;
   serverBase?(): string | undefined;
   /** Идёт сетевая партия: её часы ведёт сервер. */
   net(): boolean;
@@ -465,9 +466,11 @@ let setupReturn: 'welcome' | 'hub' = 'welcome';
 // Окно живёт в `sciPick.ts` (REFM-18); здесь только проводка. Список выбранных —
 // `setupScientists` — принадлежит сетапу (его читает старт матча), поэтому ходит хуками.
 export let sciWin: HTMLElement;
+let scientistStock: import('./sciPick').ScientistStock | undefined;
+let stockGeneration = 0;
 let setupCouncilEl: HTMLElement;
 function renderSetupCouncil(): void {
-  setupCouncilEl.innerHTML = sciCouncilRowHtml(setupScientists, data);
+  setupCouncilEl.innerHTML = sciCouncilRowHtml(setupScientists, data, scientistStock ? 1 : undefined);
 }
 let sciPick: ReturnType<typeof initSciPick>;
 const openSciPick = (): void => sciPick.open();
@@ -480,6 +483,8 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   // Каждый заход начинается ОДИНОЧНЫМ: сетевой режим ставит `openSeatPicker`
   // сразу после этого вызова. Иначе брошенный сетевой заход утёк бы в следующую
   // одиночную схватку — тот же довод, что у чистого выбора в `seatJoin.ts`.
+  stockGeneration++;
+  scientistStock = undefined;
   netSetup = null;
   layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   // A cleared network choice must not seed a solo player without a house.
@@ -571,6 +576,21 @@ export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: 
   layoutSeed = seed;
   setupMapId = mapPreset(mapId).id;
   netSetup = { matchId, offer };
+  setupScientists = ['overseer'];
+  scientistStock = { shards: { overseer: 100 }, thresholds: { overseer: 100 } };
+  const generation = ++stockGeneration;
+  detach('scientist collection', (async () => {
+    const auth = await game.authorizedBase?.();
+    if (!auth) return;
+    const response = await fetch(auth.base + '/arsenal/scientists', { headers: { authorization: 'Bearer ' + auth.token } });
+    if (!response.ok) return;
+    const stock = await response.json() as typeof scientistStock;
+    if (stock && generation === stockGeneration && netSetup?.matchId === matchId) {
+      scientistStock = stock;
+      sciPick.render();
+      renderSetupCouncil();
+    }
+  })());
   if (!setupHouseIds().includes(setupFaction)) setupFaction = '';
   // Стартовый мир не подставляем: правило 4 `entrySetup.ts` — кнопка заперта, пока
   // игрок сам не ткнул в свободный мир. Иначе выбор превратился бы в пожелание.
@@ -633,6 +653,7 @@ export function initSetupScreen(host: SetupScreenHost): void {
     body: () => $('scipickbody'),
     data: () => data,
     branchLabel,
+    stock: () => scientistStock,
     chosen: () => setupScientists,
     setChosen: (ids) => {
       setupScientists = ids;

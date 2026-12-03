@@ -1,3 +1,4 @@
+import { heroCollection, scientistCollection, scientistThresholds } from './commanderCollection';
 import type { Action, GameState, HeroSkillPresets } from '@void/shared-core';
 
 /**
@@ -125,8 +126,9 @@ export type SeatAdmission =
       reason?: string;
     };
 
-export async function accountHeroStars(store: import('./metaEconomyStore').MetaEconomyStore, accountId: string) {
-  const progress = (await store.read(accountId)).heroProgress ?? {};
+export async function accountHeroStars(store: import('./metaEconomyStore').MetaEconomyStore, accountId: string, collection = true) {
+  const account = await store.read(accountId);
+  const progress = collection ? heroCollection(account) : account.heroProgress ?? {};
   return Object.fromEntries(Object.entries(progress).map(([id, hero]) => [id, hero.stars]));
 }
 
@@ -159,8 +161,9 @@ export async function admitSeat(args: {
   release: () => Promise<unknown>;
   room: ClaimRoom | null | undefined;
   scientists?: readonly string[] | undefined;
+  scientistAccount?: () => Promise<import('@void/protocol').MetaEconomyAccount>;
   heroPresets?: () => Promise<HeroSkillPresets>;
-  heroStars?: () => Promise<Record<string, number>>;
+  heroStars?: (collection: boolean) => Promise<Record<string, number>>;
 }): Promise<SeatAdmission> {
   const refuse = async (
     error: 'E_MATCH_FULL' | 'E_UNKNOWN_FACTION' | 'E_CLAIM_REFUSED',
@@ -172,10 +175,19 @@ export async function admitSeat(args: {
   const { claim, room } = args;
   if (!claim.ok) return refuse(claim.code);
   if (!claim.claim || !room) return { ok: true, playerId: claim.playerId };
+  const collectionSeat = room.state.players[claim.playerId]?.accountCollections;
+  const scientists = collectionSeat && args.scientistAccount ? args.scientists?.length ? args.scientists : ['overseer'] : args.scientists;
+  if (collectionSeat && args.scientistAccount && scientists) {
+    try {
+      const shards = scientistCollection(await args.scientistAccount());
+      if (scientists.length !== 1 || scientists.some(id => !Object.hasOwn(shards, id) || shards[id]! < scientistThresholds[id]!))
+        return refuse('E_CLAIM_REFUSED', 'E_SCIENTIST_LOCKED');
+    } catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
+  }
   let heroPresets: HeroSkillPresets | undefined;
   let heroStars: Record<string, number> | undefined;
   if (args.heroStars && Object.values(room.state.heroes ?? {}).some(h => h.owner === claim.playerId && h.stars !== undefined)) {
-    try { heroStars = await args.heroStars(); } catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
+    try { heroStars = await args.heroStars(collectionSeat === true); } catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
   }
   if (args.heroPresets) {
     try { heroPresets = await args.heroPresets(); }
@@ -185,7 +197,7 @@ export async function admitSeat(args: {
     args.matchId,
     claim.playerId,
     room.state.time,
-    { ...claim.claim, ...(heroStars ? { heroStars } : {}), ...(heroPresets ? { heroPresets } : {}), ...(args.scientists !== undefined ? { scientists: args.scientists } : {}) },
+    { ...claim.claim, ...(heroStars ? { heroStars } : {}), ...(heroPresets ? { heroPresets } : {}), ...(scientists !== undefined ? { scientists } : {}) },
     // Поколение кресла: без него заявка нового владельца дедуплится квитанцией
     // предыдущего и молча не применяется (см. `seatClaimAction`).
     room.state.players[claim.playerId]?.freedAt,

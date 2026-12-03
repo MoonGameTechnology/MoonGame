@@ -1,4 +1,6 @@
-import { galacticHeroGrade, nextHeroStarCost, validHeroPreset, type GameData } from '@void/shared-core';
+import { mergeHeroCopies } from '@void/protocol';
+import { heroCollection, heroEntry, saveHero, scientistCollection, scientistThresholds } from './commanderCollection';
+import { galacticHeroGrade, validHeroPreset, type GameData } from '@void/shared-core';
 import type { MetaEconomyStore } from './metaEconomyStore';
 import type { HeroPresetStore } from './profileStore';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -38,9 +40,13 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
   if (presets) {
     const economy = deps.economy;
     if (economy) {
+      app.get('/arsenal/scientists', async (req, reply) => {
+        const who = await identified(req, reply);
+        return who ? { shards: scientistCollection(await economy.read(who.accountId)), thresholds: scientistThresholds } : { error: 'E_AUTH' };
+      });
       app.get('/arsenal/hero-stars', async (req, reply) => {
         const who = await identified(req, reply);
-        return who ? (await economy.read(who.accountId)).heroProgress ?? {} : { error: 'E_AUTH' };
+        return who ? heroCollection(await economy.read(who.accountId)) : { error: 'E_AUTH' };
       });
       app.post<{ Params: { hero: string }; Body: { from?: number } }>('/arsenal/hero-stars/:hero', async (req, reply) => {
         const who = await identified(req, reply);
@@ -51,11 +57,10 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
         const ceiling = presets.data.heroGrades[grade]?.skillSlots ?? 1;
         const updated = await economy.transaction([who.accountId], async tx => {
           const account = tx.account(who.accountId);
-          const current = account.heroProgress?.[id] ?? { stars: 1, tokens: 0 };
-          const cost = nextHeroStarCost(current.stars, ceiling);
-          if (cost === undefined || current.stars !== req.body.from || current.tokens < cost) return null;
-          (account.heroProgress ??= {})[id] = { stars: current.stars + 1, tokens: current.tokens - cost };
-          return account.heroProgress;
+          const next = mergeHeroCopies(heroEntry(account, id), req.body.from!, ceiling);
+          if (!next) return null;
+          saveHero(account, id, next);
+          return heroCollection(account);
         });
         return updated ?? reply.code(409).send({ error: 'E_HERO_STAR_UNAVAILABLE' });
       });
