@@ -358,12 +358,14 @@ export class PostgresAvaResultStore implements AvaResultStore {
   async resultsOf(
     corpId: string,
     limit = DEFAULT_RESULTS_LIMIT,
+    after?: import('@void/protocol').CorpBattleCursor,
   ): Promise<Array<AvaResult & { format: number }>> {
     const r = await this.pool.query<ResultRow>(
       `SELECT matchup_id, challenger_corp, target_corp, winner_corp, at, format, report, bonus
-       FROM ava_results WHERE challenger_corp = $1 OR target_corp = $1
+       FROM ava_results WHERE (challenger_corp = $1 OR target_corp = $1)
+         AND ($3::bigint IS NULL OR at < $3 OR (at = $3 AND matchup_id > $4))
        ORDER BY at DESC, matchup_id LIMIT $2`,
-      [corpId, limit],
+      [corpId, limit, after?.at ?? null, after?.id ?? null],
     );
     return r.rows.map((row) => ({ ...resultOf(row), format: Number(row.format ?? 2) }));
   }

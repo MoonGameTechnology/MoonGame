@@ -141,10 +141,12 @@ export class MemoryAvaResultStore implements AvaResultStore {
   resultsOf(
     corpId: string,
     limit = DEFAULT_RESULTS_LIMIT,
+    after?: import('@void/protocol').CorpBattleCursor,
   ): Promise<Array<AvaResult & { format: number }>> {
     return Promise.resolve(
       this.newest()
         .filter((r) => r.challengerCorp === corpId || r.targetCorp === corpId)
+        .filter((r) => !after || r.at < after.at || (r.at === after.at && r.matchupId > after.id))
         .slice(0, limit)
         .map((r) => ({ ...structuredClone(r), format: r.format ?? 2 })),
     );

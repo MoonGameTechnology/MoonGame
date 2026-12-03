@@ -244,7 +244,20 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve();
   }
 
+  private readonly formerNames = new Map<string, string>();
+
+  battleNames(ids: readonly string[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    for (const id of ids) {
+      const name = this.corps.get(id)?.name ?? this.formerNames.get(id);
+      if (name) names.set(id, name);
+    }
+    return Promise.resolve(names);
+  }
+
   removeCorp(corpId: string): Promise<void> {
+    const corp = this.corps.get(corpId);
+    if (corp) this.formerNames.set(corpId, corp.name);
     this.corps.delete(corpId);
     this.infrastructureStates.delete(corpId);
     this.showcases.delete(corpId);

@@ -1,4 +1,5 @@
 import type { CorpBattleSeat as AvaBattleSeat, CorpBattleResult as AvaBattleResult, CorpBattlesView as AvaBattlesView } from '@void/protocol';
+import type { CorpBattleCursor, PublicCorpBattleRecord } from '@void/protocol';
 import { randomUUID } from 'node:crypto';
 import { AVA_FEED_KINDS, isAvaFeedEntry } from './store';
 import type {
@@ -585,6 +586,33 @@ export class AvaService {
    *  foundation the public feed (AVA-9), medal conditions and rating read from. */
   matchHistory(limit?: number): Promise<AvaResult[]> {
     return this.results.recent(limit);
+  }
+
+  /** A visitor sees settled outcomes from the viewed corporation's perspective. */
+  async publicRecord(corpId: string, after?: CorpBattleCursor): Promise<PublicCorpBattleRecord | null> {
+    if (!(await this.corps.getCorp(corpId))) return null;
+    const pageSize = 10;
+    const [tallies, results] = await Promise.all([
+      this.results.tallyOf(corpId), this.results.resultsOf(corpId, pageSize + 1, after),
+    ]);
+    const page = results.slice(0, pageSize);
+    const rival = (r: AvaResult): string => r.challengerCorp === corpId ? r.targetCorp : r.challengerCorp;
+    const names = await this.corps.battleNames([...new Set(page.map(rival))]);
+    const totals = { wins: 0, losses: 0, draws: 0 };
+    for (const tally of tallies) {
+      totals.wins += tally.wins;
+      totals.losses += tally.losses;
+      totals.draws += tally.draws;
+    }
+    const last = page.at(-1);
+    return {
+      ...totals,
+      battles: page.map(r => ({
+        at: r.at, format: r.format, opponent: names.get(rival(r)) ?? null,
+        outcome: r.winnerCorp === null ? 'draw' : r.winnerCorp === corpId ? 'win' : 'loss',
+      })),
+      next: results.length > pageSize && last ? { at: last.at, id: last.matchupId } : null,
+    };
   }
 
   // ---- CORP-9 · the «Битвы» tab ---------------------------------------------

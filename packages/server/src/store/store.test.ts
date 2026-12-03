@@ -697,7 +697,10 @@ function corpStoreContract(name: string, make: () => CorpStore, uniq: (p: string
         target: uniq('acc-y'),
         detail: 'why',
       });
+      const names = await store.battleNames([created.corpId, uniq('unknown-corp')]);
+      expect([...names]).toEqual([[created.corpId, uniq('Doomed')]]);
       await store.removeCorp(created.corpId);
+      expect(await store.battleNames([created.corpId])).toEqual(names);
       expect(await store.getCorp(created.corpId)).toBeNull();
       expect(await store.membershipOf(uniq('acc-x'))).toBeNull();
       expect(await store.membershipOf(uniq('acc-y'))).toBeNull();
@@ -991,7 +994,9 @@ function resultStoreContract(
         [uniq('o2'), 5],
         [uniq('o1'), 2],
       ]);
-      expect(await store.resultsOf(a, 1)).toHaveLength(1);
+      await store.record({ matchupId: uniq('o2b'), challengerCorp: a, targetCorp: c, winnerCorp: null, at: 2 });
+      expect((await store.resultsOf(a, 2, { at: 2, id: uniq('o2') })).map(r => r.matchupId))
+        .toEqual([uniq('o2b'), uniq('o1')]);
       expect(await store.resultsOf(uniq('o-none'))).toEqual([]);
     });
 
