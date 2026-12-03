@@ -1,3 +1,7 @@
+import { careerOwners, emptyCareer } from './playerCareer';
+import Fastify from 'fastify';
+import { registerMetaEconomyApi } from './metaEconomyApi';
+import { officialRewardPolicy } from './matchRewardPolicy';
 import { describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '@void/shared-core';
 import { MemoryArsenalStore, MemoryDropStore, MemoryMatchStore, type MatchSnapshot } from './store';
@@ -10,7 +14,7 @@ import { loadDropTables, loadShippedData } from './scenario';
 import { rewardPlayerKey } from './matchRewardProgress';
 
 const data = loadShippedData();
-function fixture() {
+function fixture(seats: Record<string, string> = { p1: 'alice' }) {
   const catalog = loadMetaEconomyCatalog(data);
   const state = createInitialState({
     seed: 'delivery-final',
@@ -59,7 +63,7 @@ function fixture() {
     createMetaRewardDelivery({
       store,
       matches,
-      seats: () => async () => ({ p1: 'alice' }),
+      seats: () => async () => seats,
       settle,
       stageCount: 2,
       participation: catalog.rewards.participation,
@@ -161,4 +165,82 @@ it.each([
   await f.delivery().deliver(f.snapshot);
   const view = await f.service.matchRewards('alice', 'match');
   expect(view.receipts[0]?.matchReward?.heroTokens).toMatchObject({ count });
+});
+
+it.each([
+  [24, 2, 50, 3], [12, 3, 60, 3], [4, 5, 60, 4], [8, 6, 70, 4],
+  [1, 9, 80, 5], [2, 10, 90, 5], [1, 11, 90, 5], [1, 1, 50, 3],
+])('settles speed %i with %i overlapping humans and replays the receipt', async (speed, humans, warrants, materials) => {
+  const seats: Record<string, string> = { p1: 'alice' };
+  const f = fixture(seats);
+  f.finish();
+  const ledger = f.snapshot.matchRewardProgress!;
+  ledger.policy = officialRewardPolicy(ledger.policy, speed)!;
+  const first = ledger.players[rewardPlayerKey('p1', 0)]!;
+  first.previousOrderAt = 98 * f.hour;
+  first.lastOrderAt = 99 * f.hour;
+  for (let i = 2; i <= humans; i++) {
+    const id = 'p' + i;
+    seats[id] = 'user' + i;
+    f.snapshot.state.players[id] = { ...f.snapshot.state.players.p1!, id };
+    f.snapshot.state.match.rewards![id] = { place: i, xp: 10 };
+    ledger.players[rewardPlayerKey(id, 0)] = { ...first, accountId: seats[id]! };
+  }
+  f.snapshot.career = { ...emptyCareer(0), owners: careerOwners(f.snapshot.state, seats) };
+  await f.matches.save(f.snapshot);
+  await f.delivery().sweep();
+  const view = await f.service.matchRewards('alice', 'match');
+  expect(view.receipts[0]).toMatchObject({ warrants: warrants + 7,
+    matchReward: { baseWarrants: warrants, killWarrants: 7, baseMaterials: materials } });
+  await f.delivery().sweep();
+  const app = Fastify();
+  try {
+    registerMetaEconomyApi(app, { economy: f.service, identify: async () => ({ accountId: 'alice', login: 'Alice' }) });
+    const response = await app.inject('/meta-economy/matches/match/rewards');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(view);
+  } finally {
+    await app.close();
+  }
+});
+
+it('counts unique accounts only during positive common activity, including eliminated fighters', async () => {
+  const seats: Record<string, string> = { p1: 'alice' };
+  const f = fixture(seats);
+  f.finish();
+  const ledger = f.snapshot.matchRewardProgress!;
+  ledger.policy = officialRewardPolicy(ledger.policy, 1)!;
+  const first = ledger.players[rewardPlayerKey('p1', 0)]!;
+  Object.assign(first, { previousOrderAt: 94*f.hour, lastOrderAt: 96*f.hour });
+  for (const [id, account, start, end] of [
+    ['duplicate', 'alice', 94, 95], ['eliminated', 'bob', 93, 95], ['replacement', 'carol', 96, 97],
+    ['afk', 'dan', 10, 11], ['ai', 'robot', 94, 95], ['npc', 'npc', 94, 95],
+    ['empty', 'empty', 94, 95], ['unowned', 'new', 94, 95],
+  ] as const) {
+    seats[id] = account;
+    f.snapshot.state.players[id] = { ...f.snapshot.state.players.p1!, id, seated: id === 'empty' ? undefined : true,
+      ai: id === 'ai' ? true : undefined, npc: id === 'npc' ? 'neutral' : undefined };
+    f.snapshot.state.match.rewards![id] = { place: 2, xp: 10 };
+    ledger.players[rewardPlayerKey(id, 0)] = { ...first, accountId: id === 'unowned' ? 'old' : account,
+      previousOrderAt: start*f.hour, lastOrderAt: end*f.hour,
+      ...(id === 'eliminated' ? { eliminated: true, endedAt: end*f.hour } : {}) };
+  }
+  f.snapshot.career = { ...emptyCareer(0), owners: careerOwners(f.snapshot.state, seats) };
+  await f.delivery().deliver(f.snapshot);
+  expect(f.settle.mock.calls[0]![0].finalReward?.formatFactor).toBe(13000);
+  for (const account of ['alice', 'bob']) {
+    expect((await f.service.matchRewards(account, 'match')).receipts[0]?.matchReward)
+      .toMatchObject({ baseWarrants: 70, baseMaterials: 4 });
+  }
+});
+
+it('pins the actual server PvP presets and leaves other creation paths on their existing terms', () => {
+  const policy = fixture().catalog.finalMatch!;
+  expect([1, 2, 4, 8, 12, 24, 100].map(speed => officialRewardPolicy(policy, speed)?.formatTempo))
+    .toEqual([130, 130, 115, 115, 100, 100, 100]);
+  for (const mode of ['standard', 'duel', 'capital_duel', 'capital_2v2', 'team_10v10'])
+    expect(officialRewardPolicy(policy, 1, true, mode)?.formatTempo).toBe(130);
+  for (const mode of ['pve_waves', 'training', 'sector-zero', 'unknown'])
+    expect(officialRewardPolicy(policy, 1, true, mode)).toBe(policy);
+  expect(officialRewardPolicy(policy, 1, false)).toBe(policy);
 });
