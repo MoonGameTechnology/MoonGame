@@ -463,6 +463,12 @@ jobs:
           # Both rolling tags already exist. Any lookup failure must stop this
           # publication before deleting a release (including auth/network errors).
           PREVIOUS=$(gh release view "$RELEASE_TAG" --json body --jq .body)
+          # A scheduled run may revisit a commit already delivered by auto-merge.
+          # Keep the original signed assets for an exact match.
+          if [[ "$PREVIOUS" == *"<!-- void:versionCode=${VOID_VC} void:sha=${VOID_SHA} -->"* ]]; then
+            echo "Already published $VOID_SHA ($VOID_VC)"
+            exit 0
+          fi
           export PREVIOUS
           node --input-type=module - <<'JS'
           const previous = /void:versionCode=(\d+)/.exec(process.env.PREVIOUS || '');
