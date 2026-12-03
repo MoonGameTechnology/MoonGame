@@ -5,7 +5,7 @@ function player() {
   const page = new EventTarget();
   const doc = Object.assign(new EventTarget(), { hidden: false, defaultView: page });
   const audio = {
-    ownerDocument: doc, paused: true, currentTime: 0, volume: 1,
+    querySelectorAll: () => [], ownerDocument: doc, paused: true, currentTime: 0, volume: 1,
     play: vi.fn(async () => { audio.paused = false; }),
     pause: vi.fn(() => { audio.paused = true; }),
   };
@@ -96,4 +96,30 @@ it('mixes nearby stars on the effects channel and pauses them when focus is lost
   expect(star.paused).toBe(false);
   sound.setStarFocus('red_giant', 0);
   expect(star.paused).toBe(true);
+});
+
+it('cycles through all hub tracks and remembers the opener across launches', () => {
+  const values = new Map<string, string>();
+  const store = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => values.set(k, v) };
+  const tracks = ['march', 'grandeur', 'resolve'];
+  function launch() {
+    const audio = Object.assign(new EventTarget(), player().audio, {
+      src: '', ended: true, querySelectorAll: () => tracks.map(src => ({ src })),
+    });
+    const music = initSound(store, audio as unknown as HTMLAudioElement);
+    music.showHubMusic!(true);
+    return { audio, music };
+  }
+  const { audio, music } = launch();
+  const first = audio.src;
+  music.showHubMusic!(true);
+  expect(audio.src).toBe(first);
+  for (let i = 1; i <= 3; i++) {
+    audio.dispatchEvent(new Event('ended'));
+    expect(audio.src).toBe(tracks[(tracks.indexOf(first) + i) % tracks.length]);
+  }
+  music.showHubMusic!(false);
+  music.showHubMusic!(true);
+  expect(audio.src).not.toBe(first);
+  expect(launch().audio.src).not.toBe(audio.src);
 });
