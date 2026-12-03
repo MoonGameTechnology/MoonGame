@@ -33,7 +33,7 @@ import type { AcceptedAction, ActionGate } from '@void/action-layer';
 import {
   parseClientMessage,
   serializeServerMessage,
-  type LobbyInfo,
+  type LobbyField,
   type ServerErrorCode,
   type ServerMessage,
   type ServerRejectionMessage,
@@ -47,6 +47,7 @@ import {
   type CareerOwners,
 } from './playerCareer';
 import { arsenalSnapshotOf } from './arsenal';
+import { validatedClockTransitions } from './matchClock';
 import { RoomSocial } from './roomSocial';
 import { eventVisibleTo, redactEvent } from './eventFog';
 import { PerKeyWindow } from './rateLimit';
@@ -215,6 +216,7 @@ export class MatchRoom {
   private readonly waitFor: ReadonlySet<PlayerId> | null;
   private clockAnchored = false;
   private clockFloor = 0;
+  private startsAt: number | undefined;
   private lobbyAccrued = 0; // game-ms accrued while running
   private lobbyRunningSince: number | null = null; // raw ms when running began, else null
   /** Historical boundaries not necessarily reached by the saved world yet. Only
@@ -373,32 +375,7 @@ export class MatchRoom {
     this.manualStart = options.manualStart ?? false;
     const anchor = options.initialClock;
     this.clockAnchored = !!(anchor || options.initiallyStarted || this.manualStart || this.waitFor);
-    if (
-      anchor &&
-      (!Number.isFinite(anchor.wallTime) ||
-        !Number.isFinite(anchor.gameTime) ||
-        anchor.gameTime < 0 ||
-        !Number.isFinite(anchor.timeScale) ||
-        anchor.timeScale <= 0 ||
-        typeof anchor.running !== 'boolean')
-    )
-      throw new Error('E_CLOCK_SNAPSHOT');
-    const transitions = anchor?.coalitionTransitions ?? [];
-    if (
-      !Array.isArray(transitions) ||
-      transitions.some(
-        (segment, index) =>
-          !segment ||
-          !Number.isFinite(segment.wallTime) ||
-          !Number.isFinite(segment.gameTime) ||
-          segment.gameTime < 0 ||
-          !Number.isFinite(segment.timeScale) ||
-          segment.timeScale <= 0 ||
-          segment.gameTime > anchor!.gameTime ||
-          (index > 0 && segment.gameTime < transitions[index - 1]!.gameTime),
-      )
-    )
-      throw new Error('E_CLOCK_SNAPSHOT');
+    const transitions = validatedClockTransitions(anchor);
     this.coalitionTransitions = options.initialState.coalitionClock
       ? transitions.map(({ wallTime, gameTime, timeScale }) => ({ wallTime, gameTime, timeScale }))
       : [];
@@ -406,13 +383,15 @@ export class MatchRoom {
     if (anchor) {
       const wall = this.now();
       // A wait-for-players room is paused while its peers are absent.
-      const running = anchor.running && !this.waitFor;
+      this.startsAt = anchor.startsAt;
+      const origin = anchor.startsAt ?? anchor.wallTime;
+      const running = anchor.startsAt !== undefined || (anchor.running && !this.waitFor);
       this.started = options.initiallyStarted === true || (this.manualStart && running);
       this.lobbyAccrued = Math.max(
         options.initialState.time,
-        anchor.gameTime + (running ? Math.max(0, wall - anchor.wallTime) * anchor.timeScale : 0),
+        anchor.gameTime + (running ? Math.max(0, wall - origin) * anchor.timeScale : 0),
       );
-      this.lobbyRunningSince = running ? wall : null;
+      this.lobbyRunningSince = running ? Math.max(wall, anchor.startsAt ?? wall) : null;
     } else if (options.initiallyStarted) {
       // Born running: anchor the clock at the initial game time (a fresh world's 0,
       // a restored snapshot's saved instant) and accrue scaled time from now. With
@@ -530,18 +509,25 @@ export class MatchRoom {
   /** True while the world clock is frozen: in manual-start mode until the host
    *  presses Start; in waitForPlayers mode while a required player is missing. */
   private get waiting(): boolean {
+    if (this.startsAt !== undefined && this.now() < this.startsAt) return true;
     if (this.manualStart) return !this.started;
     return this.waitFor !== null && !this.lobbyRunning;
   }
 
   /** Lobby roster + flags for the manual-start screen (only in that mode). */
-  private lobbyField(): { waiting?: boolean; lobby?: LobbyInfo } {
-    const out: { waiting?: boolean; lobby?: LobbyInfo } = {};
+  private lobbyField(): LobbyField {
+    const remaining = this.preparationRemainingMs;
+    if (remaining > 0) return { waiting: true, preparationRemainingMs: remaining };
+    const out: LobbyField = {};
     if (this.waiting) out.waiting = true;
     if (this.manualStart) {
       out.lobby = { host: this.host, connected: [...this.peers.keys()], started: this.started };
     }
     return out;
+  }
+
+  get preparationRemainingMs(): number {
+    return this.startsAt === undefined ? 0 : Math.max(0, this.startsAt - this.now());
   }
 
   /** Host-only: begin the match now (manual-start lobby). Releases the frozen
@@ -591,7 +577,8 @@ export class MatchRoom {
       wallTime,
       gameTime,
       timeScale: this.timeScale,
-      running: this.isClockRunning && state.match.status !== 'ended',
+      running: this.lobbyRunningSince !== null && (this.startsAt === undefined || wallTime >= this.startsAt) && state.match.status !== 'ended',
+      ...(this.startsAt !== undefined && wallTime < this.startsAt ? { startsAt: this.startsAt } : {}),
       ...(coalitionTransitions.length > 0 ? { coalitionTransitions } : {}),
     };
   }
@@ -678,7 +665,7 @@ export class MatchRoom {
 
   /** Whether a manual-start match has begun (lobby passed). */
   get isStarted(): boolean {
-    return this.started;
+    return this.started && this.preparationRemainingMs === 0;
   }
 
   /** Whether the world clock is currently ADVANCING (vs. a lobby or ended match).
@@ -690,7 +677,7 @@ export class MatchRoom {
   get isClockRunning(): boolean {
     return (
       this.stateValue.match.status !== 'ended' &&
-      (!this.clockAnchored || this.lobbyRunningSince !== null)
+      (!this.clockAnchored || this.lobbyRunningSince !== null) && this.preparationRemainingMs === 0
     );
   }
 
@@ -1311,7 +1298,12 @@ export class MatchRoom {
    * а sync-пути — закоммитить сразу: разница между путями сжимается до одного `await`.
    */
   private planApply(action: Action, serverNow: number, fromPlayer: boolean): ApplyPlan {
-    let advanced = this.computeAdvance(this.stateValue, serverNow);
+    const preparing = this.preparationRemainingMs > 0;
+    if (preparing && (fromPlayer || !['seat.claim', 'seat.confirm', 'seat.release', 'seat.kick', 'arsenal.sync'].includes(action.type)))
+      return { kind: 'advance-failed', code: 'E_MATCH_PREPARING' };
+    let advanced = preparing
+      ? { ok: true as const, state: this.stateValue, events: [], steps: [] }
+      : this.computeAdvance(this.stateValue, serverNow);
     if (!advanced.ok) return { kind: 'advance-failed', code: advanced.code };
     if (
       !advanced.state.coalitionClock &&
@@ -1462,10 +1454,12 @@ export class MatchRoom {
     // the submit's pending commit. `msUntilNextEvent` reports null while committing, so a
     // driver idles rather than firing skipped ticks; the submit re-arms it on commit.
     if (this.waiting || this.committing || this.stateValue.match.status === 'ended') return false;
+    const starting = this.startsAt !== undefined;
+    this.startsAt = undefined;
     const before = this.stateValue.time;
     const startedAt = this.observe ? performance.now() : 0;
     const advanced = this.advance(this.clock());
-    if (advanced.ok && advanced.events.length > 0) {
+    if (advanced.ok && (starting || advanced.events.length > 0)) {
       this.broadcastState(advanced.events);
       this.observeEndIfNeeded();
       // M1 advance timing: the cost of this heartbeat catch-up (advance + fan-out).
@@ -1550,7 +1544,9 @@ export class MatchRoom {
     // `stateValue` yet, so the still-pending events read as overdue (ms 0). Report
     // "nothing to wake for" so a driver idles instead of spinning on skipped ticks and
     // tripping its stall guard — the submit re-arms the driver when it commits.
-    if (this.waiting || this.committing || this.stateValue.match.status === 'ended') return null;
+    if (this.committing || this.stateValue.match.status === 'ended') return null;
+    if (this.startsAt !== undefined) return this.preparationRemainingMs;
+    if (this.waiting) return null;
     if (this.pendingCoalitionClocks(this.stateValue).length > 0) return 0;
     const scheduled = this.stateValue.scheduled;
     if (scheduled.length === 0) return null;
@@ -1952,7 +1948,7 @@ export class MatchRoom {
     action: Action,
     isCurrent: () => boolean,
   ): Promise<void> {
-    if (!this.arsenalStore || !['unit.build', 'hero.install'].includes(action.type)) return;
+    if (!this.arsenalStore || this.preparationRemainingMs > 0 || !['unit.build', 'hero.install'].includes(action.type)) return;
     const accountId = this.playerAccountId.get(playerId);
     if (!accountId) return;
     const player = this.stateValue.players[playerId];

@@ -3,6 +3,7 @@ import { matchNumberText } from '../../decisions/matchNumber';
 import { LOCALE, t } from '../../localization/runtime';
 import { esc } from './format';
 import { detach } from './detach';
+import { preparationCountdown } from './preparationCountdown';
 import { mapWorldName } from './planetName';
 
 const num = (n: number): number => (Number.isFinite(n) ? n : 0);
@@ -72,9 +73,11 @@ export function openPressViewer(base: string, token: string, current: () => bool
   let generation = 0,
     zoom = 1;
   let timer: ReturnType<typeof setTimeout>;
+  let stopPreparation: (() => void) | undefined;
   let controller = new AbortController();
   const reset = () => {
     clearTimeout(timer);
+    stopPreparation?.();
     controller.abort();
     controller = new AbortController();
     return ++generation;
@@ -152,6 +155,7 @@ export function openPressViewer(base: string, token: string, current: () => bool
         const suffix = !map ? '?map=1' : refreshNames ? '?names=1' : '';
         const res = await request('/matches/press/' + encodeURIComponent(id) + suffix);
         if (!valid(n)) return;
+        stopPreparation?.();
         if (denied(res.status)) {
           status.textContent = t('press.closed');
           body.replaceChildren();
@@ -180,6 +184,11 @@ export function openPressViewer(base: string, token: string, current: () => bool
             : t(f.running ? 'press.live' : 'press.waiting')) +
           ' · ' +
           day;
+        if (f.preparationRemainingMs) {
+          stopPreparation = preparationCountdown(f.preparationRemainingMs, label => {
+            status.textContent = (label ?? t('press.live')) + ' · ' + day;
+          });
+        }
         canvas.innerHTML = mapDrawing(map, f, colors, names);
         const svg = canvas.querySelector('svg');
         if (svg) svg.style.width = zoom * 100 + '%';
@@ -198,7 +207,7 @@ export function openPressViewer(base: string, token: string, current: () => bool
           .join('');
         if (f.status === 'ended') return;
       } catch {
-        if (valid(n)) status.textContent = t('press.retrying');
+        if (valid(n)) { stopPreparation?.(); status.textContent = t('press.retrying'); }
       }
       if (valid(n)) timer = setTimeout(tick, pollMs);
     };

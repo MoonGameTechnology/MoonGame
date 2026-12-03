@@ -378,6 +378,21 @@ describe('REFM-216 — впуск и снимки', () => {
     expect(net.netView).toMatchObject({ t: 10_000, at: 15_000, rate: 1 });
   });
 
+  it('показывает остаток реального времени и снимает отсчёт на нуле', async () => {
+    const { net, env } = await boot();
+    net.connect();
+    lastWs().hear(welcome({ waiting: true, preparationRemainingMs: 65_000 }));
+    expect(env.banner).toBe('⏳ ' + t('net.preparation', { time: '01:05' }));
+    clock += 1000;
+    vi.advanceTimersByTime(1000);
+    expect(env.banner).toBe('⏳ ' + t('net.preparation', { time: '01:04' }));
+    clock += 64_000;
+    vi.advanceTimersByTime(1000);
+    expect(env.banner).toBeNull();
+    lastWs().hear(resync(2));
+    expect(env.banner).toBeNull();
+  });
+
   it('баннер ожидания ставит и снимает снимок, чужой баннер не трогает', async () => {
     const { net, env } = await boot();
     net.connect();

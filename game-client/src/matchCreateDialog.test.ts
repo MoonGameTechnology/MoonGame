@@ -40,8 +40,17 @@ describe('окно «Настройки матча»', () => {
 
   it('без настроек от сервера — только карта', () => {
     const html = matchCreateDialogHtml(initialChoice(NONE), NONE);
+    expect(html).not.toContain('data-preparation');
     expect(html).not.toContain('data-speed');
     expect(html).not.toContain('data-gold');
+  });
+
+  it('показывает организатору длительность подготовки независимо от скорости', () => {
+    const options = { ...ALL, preparation: true as const };
+    const choice = initialChoice(options);
+    expect(matchCreateDialogHtml(choice, options)).toContain('data-preparation value="0"');
+    expect(matchCreateDialogHtml({ ...choice, timeScale: 4, preparationMinutes: 15 }, options))
+      .toContain('data-preparation value="15"');
   });
 
   it('скорость и золото — из предложения сервера, по умолчанию его скорость и «разрешены»', () => {

@@ -30,7 +30,7 @@ describe('operator match creation', () => {
   });
   it.each([null, [], {}, { ...payload, mapId: 'ffa-50' }, { ...payload, timeScale: 0 },
     { ...payload, timeScale: -2 }, { ...payload, timeScale: 25 }, { ...payload, timeScale: 1.5 },
-    { ...payload, timeScale: '2' }, { ...payload, accountId: 'somebody' }])('refuses invalid settings before creating anything (%j)', async (body) => {
+    { ...payload, timeScale: '2' }, { ...payload, accountId: 'somebody' }, { ...payload, preparationMinutes: -1 }])('refuses invalid settings before creating anything (%j)', async (body) => {
     const { app, createMatch } = setup();
     try {
       const response = await app.inject({ method: 'POST', url: '/metrics/matches',
@@ -39,6 +39,16 @@ describe('operator match creation', () => {
       expect(createMatch).not.toHaveBeenCalled();
     } finally { await app.close(); }
   });
+  it('passes a real-time preparation period to the host', async () => {
+    const { app, createMatch } = setup();
+    try {
+      const prepared = { ...payload, preparationMinutes: 45 };
+      expect((await app.inject({ method: 'POST', url: '/metrics/matches', payload: prepared,
+        headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(201);
+      expect(createMatch).toHaveBeenCalledExactlyOnceWith(prepared);
+    } finally { await app.close(); }
+  });
+
   it('creates exactly one twenty-seat x2 match after the host finishes persistence', async () => {
     const { app, createMatch } = setup();
     try {

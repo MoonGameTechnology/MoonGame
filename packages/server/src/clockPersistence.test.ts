@@ -6,6 +6,7 @@ import {
   type GameModule,
 } from '@void/shared-core';
 import { MatchRoom } from './matchRoom';
+import { preparationClock } from './matchClock';
 import { snapshotOf } from './persistence';
 import type { MatchSnapshot } from './store';
 
@@ -119,6 +120,43 @@ describe('durable room clock', () => {
     const again = make(snapshotOf(restarted));
     again.tick();
     expect(again.state.players.p!.resources.credits).toBe(1);
+  });
+
+  it.each([1, 24])('starts at the same real deadline at ×%i across joins and restarts', async scale => {
+    let wall = 100_000;
+    const seed = preparationClock(2, 0, scale, wall)!;
+    const make = (snap?: MatchSnapshot) => new MatchRoom({
+      id: 'prepared', initialState: snap?.state ?? initial(), kernel: createKernel([module]), data,
+      now: () => wall, initiallyStarted: true, timeScale: scale, initialClock: snap?.clock ?? seed,
+    });
+    const room = make();
+    expect(room.msUntilNextEvent()).toBe(120_000);
+    wall += 40_000;
+    const paused = snapshotOf(room);
+    expect(paused.clock).toMatchObject({ gameTime: 0, startsAt: 220_000, running: false });
+    const restored = make(paused);
+    const messages: Record<string, unknown>[] = [];
+    const peer = { send: (msg: string) => messages.push(JSON.parse(msg)) };
+    restored.addPeer('p', peer);
+    expect(messages[0]).toMatchObject({ type: 'welcome', waiting: true, preparationRemainingMs: 80_000 });
+    const order = { id: 'early', type: 'arm', playerId: 'p', issuedAt: 0, payload: {} };
+    expect(restored.submitAction('p', order, peer)).toMatchObject({ ok: false, code: 'E_MATCH_PREPARING' });
+    expect(await restored.submitServerAction('p', { ...order, id: 'bot' })).toMatchObject({ code: 'E_MATCH_PREPARING' });
+    wall = 219_999;
+    expect(restored.tick()).toBe(false);
+    expect(restored.state.scheduled).toEqual([]);
+    expect(restored.msUntilNextEvent()).toBe(1);
+    wall++;
+    restored.tick();
+    expect(messages.at(-1)).toMatchObject({ type: 'delta', serverTime: 0 });
+    expect(messages.at(-1)).not.toHaveProperty('waiting');
+    expect(restored.isClockRunning).toBe(true);
+    expect(restored.submitAction('p', { ...order, id: 'started' }, peer).ok).toBe(true);
+    wall += 5000;
+    expect(snapshotOf(restored).clock?.gameTime).toBe(5000 * scale);
+    const late = make(paused); // process stayed down through the deadline; nobody had joined
+    expect(snapshotOf(late).clock?.gameTime).toBe(5000 * scale);
+    expect(snapshotOf(make(snapshotOf(late))).clock?.gameTime).toBe(5000 * scale);
   });
 
   it('does not charge downtime to a lobby that has not started', () => {

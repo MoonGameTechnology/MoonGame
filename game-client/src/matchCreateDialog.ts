@@ -42,6 +42,7 @@ export interface MatchCreateChoice {
   name?: string;
   roomPassword?: string;
   allowPress?: true;
+  preparationMinutes?: number;
   timeScale?: number;
   goldActions?: boolean;
 }
@@ -94,6 +95,9 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<input data-match-name maxlength="${MATCH_NAME_MAX}" value="${esc(choice.name ?? '')}" placeholder="${esc(t(`setup.map.${choice.mapId}`))}"></label>` +
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
     `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
+    (options.preparation ? `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.preparation'))}</span>` +
+      `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${choice.preparationMinutes ?? 0}" aria-describedby="mcd-preparation-hint"></label>` +
+      `<p class="mcd-hint" id="mcd-preparation-hint">${esc(t('browser.create.preparation-hint'))}</p>` : '') +
     speed +
     gold + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
     (options.allowPress ? `<label class="mcd-press"><input type="checkbox" data-allow-press${choice.allowPress ? ' checked' : ''}>${esc(t('press.allow'))}</label>` : '') +
@@ -141,6 +145,9 @@ export function openMatchCreateDialog(
     choice.name = name.value;
     if (options.allowPress && dialog.querySelector<HTMLInputElement>('[data-allow-press]')?.checked) choice.allowPress = true;
     else delete choice.allowPress;
+    const preparation = dialog.querySelector<HTMLInputElement>('[data-preparation]');
+    if (preparation && preparation.valueAsNumber > 0) choice.preparationMinutes = preparation.valueAsNumber;
+    else delete choice.preparationMinutes;
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;
@@ -151,7 +158,7 @@ export function openMatchCreateDialog(
     else if (target.hasAttribute('data-mcd-go')) {
       const trimmed = name.value.trim();
       name.setCustomValidity(validMatchName(trimmed) ? '' : t('browser.create.bad-name'));
-      if (!name.reportValidity() || (password && !password.reportValidity())) return;
+      if (!name.reportValidity() || (preparation && !preparation.reportValidity()) || (password && !password.reportValidity())) return;
       if (trimmed) choice.name = trimmed;
       else delete choice.name;
       if (value) choice.roomPassword = value;

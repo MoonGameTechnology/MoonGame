@@ -191,6 +191,7 @@ import {
   nickSeatAccounts,
 } from '../packages/server/src/commanderCredit';
 import { detach } from '../packages/server/src/detach';
+import { preparationClock } from '../packages/server/src/matchClock';
 import { snapshotOf, type PlayerMatchDetails } from '../packages/server/src/persistence';
 import { createSnapshotWriter } from '../packages/server/src/snapshotWriter';
 import { commitMatch } from '../packages/server/src/matchCommit';
@@ -836,10 +837,8 @@ async function createHostedMatch(
     chatStore, onChat: (message) => botSocial?.onMessage(message),
     serverChatAllowed: (seat) => botSeats.has(seat),
     now: () => Date.now(),
-    // Born running: the clock anchors at the initial game time (fresh world: Day 1
-    // now; restored snapshot: its durable anchor) and TIME_SCALE applies from here.
     initiallyStarted: true,
-    initialClock: restoredSnap?.clock,
+    initialClock: restoredSnap?.clock ?? preparationClock(creation?.preparationMinutes, initialState.time, matchTimeScale),
     initialCreatedAt: restoredSnap?.createdAt,
     initialEndedAt: restoredSnap?.endedAt,
     singlePeerPerPlayer: true, // one live connection per chair — no two people command one empire
@@ -1142,7 +1141,7 @@ async function createHostedMatch(
       // STALL_LIMIT backs off; here we just avoid feeding it.
       const stalled = !progressed && room.msUntilNextEvent() === 0;
       aiClockStalled = stalled;
-      if (!stalled) {
+      if (!stalled && room.isClockRunning) {
         // Гварда защищает от ВТОРОГО прохода поверх летящего (durable-комната ждёт
         // мейлбокс), но ту же гварду держит цикл ИИ короткими слайсами ~350 раз за
         // цикл. Пока тик просто проверял её и уходил, каждый удар сердца, попавший в
@@ -1167,7 +1166,7 @@ async function createHostedMatch(
 
   let admitting: Promise<void> | undefined;
   const admitBot = (closedRotation = false): Promise<void> => {
-    if (aiStopped || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    if (aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
     return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
@@ -1496,8 +1495,8 @@ const server = createMultiplayerServer({
     registerOperatorMatchApi(app, {
       token: METRICS_TOKEN,
       mapIds: MAP_IDS,
-      createMatch: async ({ mapId, timeScale }) => {
-        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale);
+      createMatch: async ({ mapId, timeScale, preparationMinutes }) => {
+        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale, undefined, undefined, true, preparationMinutes ? { preparationMinutes } : undefined);
         return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
       },
     });

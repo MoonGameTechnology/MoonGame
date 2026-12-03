@@ -9,6 +9,7 @@ export function matchCreationAllowed(reply: { status: number; body: unknown } | 
 
 /** Что сервер позволяет настроить в новой партии. Пусто — только карта. */
 export interface MatchCreationSettings {
+  readonly preparation?: true;
   readonly allowPress?: true;
   readonly privateRooms?: boolean;
   readonly privateOnly?: boolean;
@@ -25,10 +26,11 @@ export function matchCreationSettings(body: unknown): MatchCreationSettings {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return NO_SETTINGS;
   const raw = (body as { settings?: unknown }).settings;
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return NO_SETTINGS;
-  const s = raw as { allowPress?: unknown; privateRooms?: boolean; privateOnly?: boolean; speeds?: unknown; defaultSpeed?: unknown; goldActions?: unknown };
+  const s = raw as { preparation?: unknown; allowPress?: unknown; privateRooms?: boolean; privateOnly?: boolean; speeds?: unknown; defaultSpeed?: unknown; goldActions?: unknown };
   const speed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
   const speeds = Array.isArray(s.speeds) ? [...new Set(s.speeds.filter(speed))].sort((a, b) => a - b) : [];
   return {
+    ...(s.preparation === true ? { preparation: true as const } : {}),
     ...(s.allowPress === true ? { allowPress: true as const } : {}),
     ...(s.privateRooms === true ? { privateRooms: true, privateOnly: s.privateOnly === true } : {}),
     speeds,

@@ -10,6 +10,8 @@ export interface MatchClock {
   gameTime: number;
   timeScale: number;
   running: boolean;
+  /** Real Unix milliseconds when a prepared match begins advancing. */
+  startsAt?: number;
   /** Unapplied rate boundaries, oldest first. A snapshot may precede the first
    * catch-up after a restart; retain every segment needed by real-time deadlines. */
   coalitionTransitions?: CoalitionClock[];

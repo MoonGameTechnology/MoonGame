@@ -46,6 +46,7 @@ function frame(
     status: state.match.status,
     winner: state.match.winner,
     running: room.isClockRunning,
+    ...(room.preparationRemainingMs > 0 ? { preparationRemainingMs: room.preparationRemainingMs } : {}),
     ...(map ? { map } : {}),
     players: Object.values(state.players).map((p) => ({
       id: p.id,

@@ -24,6 +24,7 @@ export function registerMatchCapabilitiesApi(
       const allowPress = deps.pressEnabled && !!identity && !!deps.canCreate && organizer;
       const canCreate = organizer || privateRooms;
       const settings = { ...deps.settings, ...(privateRooms ? { privateRooms, privateOnly: !organizer } : {}),
+        ...(identity && deps.canCreate && organizer ? { preparation: true } : {}),
         ...(allowPress ? { allowPress: true } : {}) };
       return { canCreate, ...(deps.pressEnabled && identity?.press ? { canObserve: true } : {}),
         ...(canCreate && Object.keys(settings).length ? { settings } : {}) };
