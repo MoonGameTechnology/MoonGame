@@ -402,6 +402,37 @@ async function loadCorporationCard(host: ProfileHost, id: string): Promise<Publi
   };
 }
 
+type PublicCardState = PublicCorporationCard | 'loading' | 'error';
+
+function restoreProfileScroll(root: HTMLElement, scroll: number, tabSwitched = false): void {
+  const body = root.querySelector?.('.pf-body');
+  if (!body) return;
+  body.scrollTop = scroll;
+  // A new tab opens at its top if the viewer had scrolled past the tab bar.
+  const side = tabSwitched ? root.querySelector('.ps-side') : null;
+  if (side) body.scrollTop = Math.min(scroll, side.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop);
+}
+
+function paintPublicCorporation(
+  root: HTMLElement, corporation: PublicCardState, fromList: boolean, active: HTMLElement | null,
+): void {
+  const corporationHtml = typeof corporation === 'object'
+    ? profileCorporationHtml(corporation.corp, corporation.members, corporation.battles)
+    : `<p class="pf-hint" role="status">${esc(t(corporation === 'loading' ? 'profile.corporation.loading' : 'profile.corporation.error'))}</p>`;
+  const scroll = root.querySelector?.('.pf-corp-body')?.scrollTop ?? 0;
+  root.innerHTML = `<div class="pf-corp-view"><nav class="pf-corp-nav">` +
+    `<button type="button" class="btn-quiet" data-profile-corp-back><span aria-hidden="true">←</span>${esc(t(fromList ? 'corp.medals.back' : 'profile.corporation.back'))}</button>` +
+    `</nav><div class="pf-body pf-corp-body"><article class="pf-corp-card">${corporationHtml}</article></div></div>`;
+  restoreProfileScroll(root, scroll);
+  if (active?.hasAttribute('data-profile-battles-more')) {
+    const focus = root.querySelector<HTMLElement>('[data-profile-battles-more]') ??
+      root.querySelector<HTMLElement>('.pf-corp-battles h3');
+    focus?.focus({ preventScroll: true });
+  }
+  if (active?.hasAttribute('data-profile-corp-back'))
+    root.querySelector<HTMLElement>('[data-profile-corp-back]')?.focus({ preventScroll: true });
+}
+
 /** Wire the dossier up. Call once at boot (it attaches the overlay's click delegate);
  *  `open()` is what the hub strip and the in-match player card call. */
 export function initProfile(host: ProfileHost): {
@@ -412,7 +443,7 @@ export function initProfile(host: ProfileHost): {
   let owned: string[] = [];
   let catalog: MedalEntry[] = [];
   let generation = 0;
-  let corporation: PublicCorporationCard | 'loading' | 'error' | null = null;
+  let corporation: PublicCardState | null = null;
   let corporationRequest = 0;
   let listTrigger: HTMLElement | null = null;
   let playerScroll = 0;
@@ -458,22 +489,7 @@ export function initProfile(host: ProfileHost): {
       tab,
     };
     if (corporation !== null) {
-      const corporationHtml = typeof corporation === 'object'
-        ? profileCorporationHtml(corporation.corp, corporation.members, corporation.battles)
-        : `<p class="pf-hint" role="status">${esc(t(corporation === 'loading' ? 'profile.corporation.loading' : 'profile.corporation.error'))}</p>`;
-      const scroll = root.querySelector?.('.pf-corp-body')?.scrollTop ?? 0;
-      root.innerHTML = `<div class="pf-corp-view"><nav class="pf-corp-nav">` +
-        `<button type="button" class="btn-quiet" data-profile-corp-back><span aria-hidden="true">←</span>${esc(t(listTrigger ? 'corp.medals.back' : 'profile.corporation.back'))}</button>` +
-        `</nav><div class="pf-body pf-corp-body"><article class="pf-corp-card">${corporationHtml}</article></div></div>`;
-      const body = root.querySelector?.('.pf-corp-body');
-      if (body) body.scrollTop = scroll;
-      if (active?.hasAttribute('data-profile-battles-more')) {
-        const focus = root.querySelector<HTMLElement>('[data-profile-battles-more]') ??
-          root.querySelector<HTMLElement>('.pf-corp-battles h3');
-        focus?.focus({ preventScroll: true });
-      }
-      if (active?.hasAttribute('data-profile-corp-back'))
-        root.querySelector<HTMLElement>('[data-profile-corp-back]')?.focus({ preventScroll: true });
+      paintPublicCorporation(root, corporation, listTrigger !== null, active);
       return;
     }
     if (target === undefined) {
@@ -492,17 +508,7 @@ export function initProfile(host: ProfileHost): {
     } else {
       root.innerHTML = `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button><div class="pf-top${custom.premium ? ' premium' : ''}${lookBannerClass(custom)}"><div class="pf-who"><div class="pf-nm">${esc(custom.login)}</div><div class="pf-sub">${esc(t('profile.public'))}</div>${premiumMark(custom.premium)}</div>${profileFriendHtml(ready ? custom.friendship : undefined, saving)}</div><div class="pf-body">${profileStudioHtml(custom, state, publicCareerHtml(custom, ready))}</div>`;
     }
-    const body = root.querySelector?.('.pf-body');
-    if (body) {
-      body.scrollTop = bodyScroll;
-      // A new tab opens at its top: scrolled past the tab bar, come back up to it.
-      const side = opts.tabSwitched ? root.querySelector('.ps-side') : null;
-      if (side)
-        body.scrollTop = Math.min(
-          body.scrollTop,
-          side.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop,
-        );
-    }
+    restoreProfileScroll(root, bodyScroll, opts.tabSwitched);
     if (flash.stage) root.querySelector?.('.ps-stage')?.classList.add('ps-new');
     if (flash.slot !== undefined)
       root.querySelector?.(`[data-slot="${flash.slot}"]`)?.classList.add('ps-placed');
