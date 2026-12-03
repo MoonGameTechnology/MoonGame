@@ -7,7 +7,7 @@ import { engine } from './fixtureEngine';
 import { MemoryRulesetStore } from './memory';
 import { RulesetRegistry } from './registry';
 import { bundleId, RulesetSigner } from './signing';
-import { MatchRulesets } from './service';
+import { MatchRulesets, publicRules } from './service';
 import { planLegacyBinding } from './legacy';
 
 async function setup() {
@@ -24,6 +24,21 @@ async function setup() {
 }
 
 describe('per-match durable rule selection', () => {
+  it('keeps the original budget of pinned fixed-value releases without changing their signed descriptor', async () => {
+    const { old, snapshot } = await setup();
+    const config = old.configFor(snapshot.state);
+    for (const [source, fixed] of [
+      ['ba64e46eec2b4f2bc8b42bfc54e9f60c3406065c', true],
+      ['7829fe2a3a383c5611c6a961ccf8c6270cda8f0e', true],
+      ['c3da323aa1af18f078527c12f959521fe010394c', false],
+    ] as const) {
+      const descriptor = { ...old.descriptor, source, view: { sessionTrade: true } };
+      expect(publicRules({ ...old, descriptor }, snapshot.state, config).view).toEqual(
+        fixed ? { sessionTrade: true, fixedResourceCards: true } : { sessionTrade: true });
+      expect(descriptor.view).toEqual({ sessionTrade: true });
+    }
+  });
+
   it('restores an old room under a newer host, preserves its clock, and deduplicates its commands across restart', async () => {
     const { artifacts, signer, registry, old, latest, snapshot } = await setup();
     const rules = new MatchRulesets(registry, old);
