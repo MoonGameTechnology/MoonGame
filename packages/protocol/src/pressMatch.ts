@@ -8,6 +8,7 @@ export interface PressMap {
   lanes: PressPoint[][];
 }
 export interface PressFrame {
+  preparationRemainingMs?: number;
   time: number;
   startedAt: number;
   status: 'ongoing' | 'ended';

@@ -323,6 +323,8 @@ export interface LobbyInfo {
  *  (waiting for players, or for the host to press Start); `lobby` carries the
  *  roster + host + started flag for the manual-start lobby screen. Absent ⇒ running. */
 export interface LobbyField {
+  /** Wall milliseconds remaining at send time. Independent of clockScale. */
+  preparationRemainingMs?: number;
   waiting?: boolean;
   lobby?: LobbyInfo;
 }

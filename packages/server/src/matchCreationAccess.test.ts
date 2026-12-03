@@ -26,7 +26,7 @@ describe('account-scoped session creation', () => {
       expect(deniedCapability.json()).toEqual({ canCreate: false });
       expect(deniedCapability.headers['cache-control']).toBe('no-store');
       const grantedCapability = await app.inject({ method: 'GET', url: '/matches/capabilities', headers: { authorization: 'creator' } });
-      expect(grantedCapability.json()).toEqual({ canCreate: true });
+      expect(grantedCapability.json()).toEqual({ canCreate: true, settings: { preparation: true } });
       expect(created).toBe(0);
       expect((await app.inject({ method: 'POST', url: '/matches' })).statusCode).toBe(401);
       const denied = await app.inject({ method: 'POST', url: '/matches', headers: { authorization: 'other' }, payload: { accountId: 'owner' } });

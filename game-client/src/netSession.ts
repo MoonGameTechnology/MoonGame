@@ -56,6 +56,7 @@ import { admittedEvents, wsClosedProps } from '../../decisions/sessionAnalytics'
 import { renderDiploFeed, takeChatPage } from './diploWindow';
 import { resetChatLog, setChatCoalition, scrollback, dropPing, takeChat, takePing } from './messageLog';
 import { showStage } from './signInPages';
+import { preparationCountdown } from './preparationCountdown';
 import { WAIT_MARK, waitingBanner } from './snapshotIngest';
 import type { SoundId } from './sound';
 import { readLocal, writeLocal } from './localStore';
@@ -94,6 +95,7 @@ export interface NetSessionHost {
 }
 
 let game: NetSessionHost;
+let stopPreparation: (() => void) | undefined;
 
 // When connected, the server is authoritative: snapshots replace `s`, orders are
 // sent (not applied locally), and the local sim/AI is suspended (see frame()).
@@ -225,6 +227,11 @@ function dropNetClient(): void {
 
 /** Погасить телеметрию соединения: пинг и замер производительности живут, пока жив сокет. */
 function stopNetTimers(): void {
+  if (stopPreparation) {
+    stopPreparation();
+    stopPreparation = undefined;
+    if (game.banner()?.startsWith(WAIT_MARK)) game.setBanner(null);
+  }
   if (pingTimer) {
     clearInterval(pingTimer);
     pingTimer = null;
@@ -373,12 +380,18 @@ function netClientFor(seat: string): MultiplayerClient {
         );
         setChatCoalition(coalitionOf(snap.state, snap.playerId ?? seat)?.id);
         game.takeSnapshot(snap, plan);
-        // No lobby (SES-2.1): sessions run from creation, a join lands in a live
-        // world. `waiting` survives only for the transport's waitForPlayers mode
-        // (unused by our hosts) — show the banner, clear it once the clock runs.
-        const wait = waitingBanner(!!snap.waiting, game.banner());
-        if (wait === 'show') game.setBanner(WAIT_MARK + ' ' + t('net.waiting-host'));
-        else if (wait === 'clear') game.setBanner(null);
+        stopPreparation?.();
+        stopPreparation = undefined;
+        if (snap.preparationRemainingMs && snap.preparationRemainingMs > 0) {
+          stopPreparation = preparationCountdown(snap.preparationRemainingMs, label => {
+            if (label) game.setBanner(WAIT_MARK + ' ' + label);
+            else if (game.banner()?.startsWith(WAIT_MARK)) game.setBanner(null);
+          });
+        } else {
+          const wait = waitingBanner(!!snap.waiting, game.banner());
+          if (wait === 'show') game.setBanner(WAIT_MARK + ' ' + t('net.waiting-host'));
+          else if (wait === 'clear') game.setBanner(null);
+        }
       },
       onRejection: (_id, code) => {
         game.sound('error');

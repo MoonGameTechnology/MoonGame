@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MatchRegistry } from './matchRegistry';
 import { slidingWindowIpLimiter } from './rateLimit';
 import { validMatchName, validSeatName } from '@void/protocol';
+import { validPreparationMinutes } from './matchClock';
 import { matchCreationPermitted, registerMatchCapabilitiesApi } from './matchCapabilitiesApi';
 import { parseMatchSettings, PLAYER_MATCH_LIMIT, type MatchSettingsPolicy } from './matchSettings';
 export { registerMatchCapabilitiesApi };
@@ -96,6 +97,7 @@ export interface MatchApiDeps {
   createMatch?(request?: {
     reservedId?: string;
     allowPress?: true;
+    preparationMinutes?: number;
     name?: string;
     creatorAccountId?: string;
     mapId?: string;
@@ -226,15 +228,20 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       const parsed = parseMatchSettings(body as Record<string, unknown> | undefined, deps.settings ?? {});
       if (!parsed.ok) return reply.code(400).send({ error: parsed.code });
+      const minutes = (body as { preparationMinutes?: unknown } | undefined)?.preparationMinutes;
+      if (minutes !== undefined && !validPreparationMinutes(minutes))
+        return reply.code(400).send({ error: 'E_BAD_SETTINGS' });
       const allowPress = (body as { allowPress?: unknown } | undefined)?.allowPress;
       if (allowPress !== undefined && typeof allowPress !== 'boolean') return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
-      if (allowPress && !(deps.pressEnabled && who && deps.canCreate && await deps.canCreate(who) === true))
+      if (allowPress && !deps.pressEnabled) return reply.code(403).send({ error: 'E_FORBIDDEN' });
+      if ((allowPress || minutes !== undefined) && !(who && deps.canCreate && await deps.canCreate(who) === true))
         return reply.code(403).send({ error: 'E_FORBIDDEN' });
       const rawName = (body as { name?: unknown } | undefined)?.name;
       if (rawName !== undefined && (typeof rawName !== 'string' || !validMatchName(rawName.trim())))
         return reply.code(400).send({ error: 'E_BAD_MATCH_NAME' });
       const name = rawName?.trim();
       const picked = {
+        ...(minutes ? { preparationMinutes: minutes } : {}),
         ...(allowPress === true ? { allowPress: true as const } : {}),
         ...(name ? { name } : {}),
         ...(who && deps.ongoingCreatedMatchIds ? { creatorAccountId: who.accountId } : {}),

@@ -45,6 +45,7 @@ import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal';
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
+import { preparationClock } from './matchClock';
 import { snapshotOf, type PlayerMatchDetails } from './persistence';
 import { accountHeroStars, admitSeat, seatClaim } from './joinSeat';
 import { checkProductionReadiness, configFromEnv } from './serverConfig';
@@ -399,7 +400,9 @@ const identify: MatchApiDeps['identify'] = verifySession
 const createMatch = async (official = false, reservedId?: string, timeScale = 1, metadata?: PlayerMatchDetails): Promise<CreatedMatch> => {
   if (matchCount >= MAX_MATCHES) throw new Error('match capacity reached'); // → 500, bounded
   const matchId = reservedId ?? await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
-  const seed = createDevMatch(data, { id: matchId, time: Date.now(), ...(reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
+  const time = Date.now();
+  const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
+  const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);

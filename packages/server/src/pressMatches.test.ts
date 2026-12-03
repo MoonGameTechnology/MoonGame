@@ -30,6 +30,15 @@ it('requires the organizer grant independently of premium and the press role', a
     expect(
       (await create('member', { roomPassword: 'test1234', allowPress: true })).statusCode,
     ).toBe(403);
+    expect((await cap('organizer')).settings.preparation).toBe(true);
+    expect((await cap('member')).settings.preparation).toBeUndefined();
+    expect((await create('member', { roomPassword: 'test1234', preparationMinutes: 10 })).statusCode).toBe(403);
+    for (const preparationMinutes of [-1, 0.5, '5', null, 1e15])
+      expect((await create('organizer', { preparationMinutes })).statusCode).toBe(400);
+    expect((await create('organizer', { preparationMinutes: 0 })).statusCode).toBe(200);
+    expect(createMatch).toHaveBeenLastCalledWith();
+    expect((await create('organizer', { preparationMinutes: 10 })).statusCode).toBe(200);
+    expect(createMatch).toHaveBeenLastCalledWith({ preparationMinutes: 10 });
     expect((await create('organizer', { allowPress: 'yes' })).statusCode).toBe(400);
     expect((await create('organizer', { allowPress: true })).statusCode).toBe(200);
     expect(createMatch).toHaveBeenLastCalledWith({ allowPress: true });
