@@ -613,7 +613,8 @@ describe('корпорации — вкладка хаба (CORP-3)', () => {
     const { api, hubRoot, hubSheet } = wire(session);
     api.showHub();
     await tick();
-    hubRoot.fire(press({ corpbld: 'warehouse' }));
+    expect(hubRoot.html()).toContain('data-corphub="armory"');
+    hubRoot.fire(press({ corphub: 'armory' }));
     expect(hubSheet.html()).toContain('Орден Ориона');
     expect(hubSheet.html()).not.toContain('private-corp-id');
   });

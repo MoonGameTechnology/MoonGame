@@ -12,7 +12,7 @@ import { corpBuildPrice, updateCorpInfrastructure } from '../../corpConstruction
 import { corpFoundedNews, corpLevelNews } from '../../corpNews';
 import { corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import {
   type CorpAuditEntry,
   type CorpMembership,
@@ -172,6 +172,12 @@ export class PostgresCorpStore implements CorpStore {
   }
 
   constructor(private readonly pool: Pool) {}
+
+  /** An independent corporate database always keeps its own connection. */
+  forReadTransaction(connectionFor: (pool: Pool) => PoolClient | undefined): PostgresCorpStore {
+    const client = connectionFor(this.pool);
+    return client ? new PostgresCorpStore(scopedPool(client)) : this;
+  }
 
   async createCorp(
     name: string,

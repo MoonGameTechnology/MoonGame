@@ -41,10 +41,11 @@ export class MatchRulesets {
   pinNewMatches(store: MatchStore): MatchStore {
     const prepare = (snapshot: MatchSnapshot): MatchSnapshot => this.newSnapshot(snapshot);
     return new Proxy(store, { get(target, property) {
-      if (property === 'save') return async (snapshot: MatchSnapshot) => {
+      if (property === 'save') return async (snapshot: MatchSnapshot, mode?: 'if-absent') => {
         const existing = await target.load(snapshot.matchId);
+        if (existing && mode === 'if-absent') return;
         if (!existing && !snapshot.ruleset) snapshot = prepare(snapshot);
-        await target.save(snapshot);
+        await target.save(snapshot, mode);
       };
       const value: unknown = Reflect.get(target, property, target);
       return typeof value === 'function' ? value.bind(target) : value;

@@ -45,7 +45,8 @@ export class MemoryMatchStore implements MatchStore {
     return Promise.resolve(rows);
   }
 
-  save(snapshot: MatchSnapshot): Promise<void> {
+  save(snapshot: MatchSnapshot, mode?: 'if-absent'): Promise<void> {
+    if (mode === 'if-absent' && this.snaps.has(snapshot.matchId)) return Promise.resolve();
     if (snapshot.creatorAccountId && snapshot.status === 'ongoing' && !this.snaps.has(snapshot.matchId)) {
       const running = [...this.snaps.values()].filter(s => s.creatorAccountId === snapshot.creatorAccountId && s.status === 'ongoing');
       if (running.length >= PLAYER_MATCH_LIMIT) return Promise.reject(new Error('E_MATCH_QUOTA'));

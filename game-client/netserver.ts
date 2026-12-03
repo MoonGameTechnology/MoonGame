@@ -60,6 +60,7 @@ import { availableSessionHouses, sessionSeatLayout } from './src/sessionSeats';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
 import { createAvaSweeps } from '../packages/server/src/avaSweeps';
 import { CorpArsenalService } from '../packages/server/src/corpArsenalService';
+import { registerCorpArsenalProductionApi } from '../packages/server/src/corpArsenalProductionApi';
 import { registerCorpArsenalApi } from '../packages/server/src/corpArsenalApi';
 import { registerAvaWarApi } from '../packages/server/src/avaWarApi';
 import { createCorporateServices } from '../packages/server/src/corporateTransactions';
@@ -1375,7 +1376,7 @@ async function raiseAvaBattle(spec: AvaSessionSpec): Promise<void> {
         seq: 0,
         status: 'ongoing',
         state: spec.state,
-      });
+      }, 'if-absent');
     }
     await (await hostAvaMatch(spec.matchId)).flush();
   }
@@ -1689,8 +1690,7 @@ const server = createMultiplayerServer({
         },
       });
       registerCorporateMaintenance(app, process.env.CORPORATIONS_MAINTENANCE === '1');
-      // The playable host shares the same corporation authority and durable storage, and
-      // since CORP-5 the whole slice: challenges, rosters and medals beside the corps.
+      // Corporation membership, challenges, rosters and medals share one authority.
       const founding = corpFoundingReader(metaEconomyStore, commanderStore);
       if (corporationsEndpoint) {
         registerCorporateGateway(app, corporationsEndpoint, identifySession, { founding });
@@ -1704,9 +1704,9 @@ const server = createMultiplayerServer({
         registerMedalApi(app, { service: medalService, identify: identifySession });
       }
       // Corp-warehouse handouts (ARS-6): a head/officer lends a corp item to a rostered fighter.
+      registerCorpArsenalProductionApi(app, { store: metaEconomyStore, corps: corpStore }, identifySession);
       registerCorpArsenalApi(app, { service: corpArsenalService, identify: identifySession });
-      // CORP-9: ход войны своей стороны для «Битв» хаба отдаёт хост, где идёт битва, а не
-      // корпорации: только у него её комната.
+      // The battle host owns the room used by the hub’s war view.
       registerAvaWarApi(app, {
         identify: identifySession,
         corps: corpStore,

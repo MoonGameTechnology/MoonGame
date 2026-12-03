@@ -19,6 +19,7 @@ import type { ArsenalStore, AvaChallengeStore, AvaRosterStore, CorpRentStore, Co
 export type CorpArsenalErrorCode =
   | 'E_FORBIDDEN'
   | 'E_NOT_CORP_ITEM'
+  | 'E_CORP_ITEM_WORN'
   | 'E_NO_MATCHUP'
   | 'E_NOT_PARTY'
   | 'E_ROSTER_LOCKED'
@@ -107,6 +108,7 @@ export class CorpArsenalService {
     }
     const item = await this.arsenal.get(itemId);
     if (!item || item.accountId !== corpId) return { ok: false, code: 'E_NOT_CORP_ITEM' };
+    if (item.durability === 0) return { ok: false, code: 'E_CORP_ITEM_WORN' };
     const matchup = await this.challenges.getChallenge(matchupId);
     if (!matchup) return { ok: false, code: 'E_NO_MATCHUP' };
     const side =
@@ -149,7 +151,7 @@ export class CorpArsenalService {
     const items: ArsenalItem[] = [];
     for (const row of rows) {
       const item = await this.arsenal.get(row.itemId);
-      if (item) items.push(item);
+      if (item?.accountId === row.corpId && item.durability !== 0) items.push(item);
     }
     return arsenalSnapshotOf(items);
   }

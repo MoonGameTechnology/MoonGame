@@ -112,7 +112,7 @@ export type CorpBuildSettlement = { state: 'unknown' } | { state: 'applied' } | 
 export interface CorpMaterialMovement {
   id: string;
   at: number;
-  kind: 'contribution' | 'construction' | 'refund';
+  kind: 'contribution' | 'construction' | 'refund' | 'arsenal';
   amounts: Record<string, number>;
   status: 'pending' | 'spent' | 'refunded' | 'complete';
 }
@@ -126,4 +126,20 @@ export interface CorpMaterialsView {
   pending: boolean;
   materials: { id: string; nameKey: string; personal: number; available: number; reserved: number }[];
   history: CorpMaterialMovement[];
+}
+
+/** Each production order makes one corporation-owned copy of this combat module. */
+export interface CorpArsenalRecipe {
+  /** Echo on craft so a stale catalogue cannot charge a revised price. */
+  quote: string;
+  defId: string;
+  warehouseLevel: number;
+  materials: Record<string, number>;
+}
+
+export interface CorpArsenalProductionView {
+  warehouseLevel: number;
+  canCraft: boolean;
+  available: Record<string, number>;
+  recipes: readonly CorpArsenalRecipe[];
 }

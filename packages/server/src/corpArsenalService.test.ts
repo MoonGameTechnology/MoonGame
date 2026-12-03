@@ -156,6 +156,15 @@ describe('CorpArsenalService — RBAC and handout', () => {
     expect(enemySide).toEqual({ ok: false, code: 'E_NOT_ROSTERED' });
   });
 
+  it('keeps an exhausted legacy instance on the shelf without lending it', async () => {
+    const f = await fixture();
+    await f.arsenal.wear(f.itemId, 5);
+    expect(await f.service.rentOut(HEAD, f.corpA, f.itemId, f.matchupId, FIGHTER.accountId))
+      .toEqual({ ok: false, code: 'E_CORP_ITEM_WORN' });
+    expect(await f.rentals.activeForMatchup(f.matchupId)).toEqual([]);
+    expect(await f.service.warehouse(HEAD, f.corpA)).toMatchObject({ warehouse: { items: [{ durability: 0 }] } });
+  });
+
   it('refuses once the roster has locked ("до лока")', async () => {
     const f = await fixture('locked');
     const tooLate = await f.service.rentOut(asActor(HEAD), f.corpA, f.itemId, f.matchupId, FIGHTER.accountId);
@@ -181,6 +190,13 @@ describe('CorpArsenalService — RBAC and handout', () => {
 });
 
 describe('CorpArsenalService — ARS-3 snapshot merge', () => {
+  it('excludes a stale loan whose item now belongs to another owner', async () => {
+    const f = await fixture();
+    expect(await f.service.rentOut(HEAD, f.corpA, f.itemId, f.matchupId, FIGHTER.accountId)).toEqual({ ok: true });
+    expect(await f.arsenal.transfer(f.itemId, f.corpA, f.corpB)).toEqual({ ok: true });
+    expect(await f.service.rentedArsenalOf(FIGHTER.accountId, f.matchupId)).toEqual({ hulls: [], modules: [] });
+  });
+
   it('rentedArsenalOf projects only THIS account’s THIS-matchup rentals', async () => {
     const f = await fixture();
     await f.service.rentOut(asActor(HEAD), f.corpA, f.itemId, f.matchupId, FIGHTER.accountId);
