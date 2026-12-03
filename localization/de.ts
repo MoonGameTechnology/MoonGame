@@ -1609,6 +1609,8 @@ export const de: Record<string, string> = {
   'corp.emblem.helix': 'Helix',
   'corp.emblem.title': 'Korporationsemblem',
   'corp.emblem.change': 'Emblem ändern',
+  'corp.create.founder-required': 'Das Gründer-Zusatzpaket muss aktiv sein.',
+  'corp.create.level-required': 'Kontostufe {required} erforderlich. Deine Stufe ist {current}.',
   'corp.create.generated': 'Bei der Gründung der Korporation wird ein zufälliger Name vergeben.',
   'corp.audit.emblem': 'hat das Emblem geändert',
   'err.bad-emblem': 'Wählen Sie ein Wappen aus der Liste.',

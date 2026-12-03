@@ -1,6 +1,8 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Identity } from './matchApi';
+import { canFoundCorp } from '@void/protocol';
+import { corpFoundingForView, type ReadCorpFounding } from './corpFounding';
 import { DependencyGuard } from './dependencyGuard';
 
 export interface CorporateEndpoint {
@@ -218,7 +220,7 @@ export function registerCorporateGateway(
   app: FastifyInstance,
   endpoint: CorporateEndpoint,
   identify: (request: FastifyRequest) => Promise<Identity | null>,
-  options: { ava?: boolean; medals?: boolean; canFound?(accountId: string): Promise<boolean> } = {},
+  options: { ava?: boolean; medals?: boolean; founding?: ReadCorpFounding } = {},
 ): void {
   const features = { ava: options.ava ?? true, medals: options.medals ?? true };
   const handler = async (request: FastifyRequest, reply: import('fastify').FastifyReply) => {
@@ -226,7 +228,7 @@ export function registerCorporateGateway(
     if (!who) return reply.code(401).send({ error: 'E_AUTH' });
     try {
       if (request.method === 'POST' && request.routeOptions.url === '/corps' &&
-          options.canFound && !(await options.canFound(who.accountId)))
+          options.founding && !canFoundCorp(await options.founding(who.accountId)))
         return reply.code(403).send({ error: 'E_FOUNDER_REQUIRED' });
       const result = await corporateRequest(
         endpoint,
@@ -236,8 +238,11 @@ export function registerCorporateGateway(
         who,
         request.ip,
       );
-      if (request.url === '/corps/me' && result.status === 200)
-        return reply.send({ ...(result.body as object), features });
+      if (request.method === 'GET' && request.url.split('?')[0] === '/corps/me' && result.status === 200) {
+        const mine = result.body as { membership?: unknown };
+        const founding = await corpFoundingForView(options.founding, who.accountId, mine.membership);
+        return reply.send({ ...mine, founding, features });
+      }
       return reply.code(result.status).send(result.body);
     } catch (error) {
       if (error instanceof Error && error.message === 'E_CORPORATIONS_PATH')

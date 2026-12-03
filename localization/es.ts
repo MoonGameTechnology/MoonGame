@@ -1611,6 +1611,8 @@ export const es: Record<string, string> = {
   'corp.emblem.helix': 'Espiral',
   'corp.emblem.title': 'Emblema de la corporación',
   'corp.emblem.change': 'Cambiar emblema',
+  'corp.create.founder-required': 'Necesitas el complemento Fundador activo.',
+  'corp.create.level-required': 'Se requiere el nivel de cuenta {required}. Tu nivel es {current}.',
   'corp.create.generated': 'El nombre se asignará al azar durante la creación.',
   'corp.audit.emblem': 'cambió el emblema',
   'err.bad-emblem': 'Elige un emblema de la lista.',
