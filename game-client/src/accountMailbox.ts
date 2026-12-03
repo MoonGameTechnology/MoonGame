@@ -53,6 +53,7 @@ export async function openMailbox(
           if (letter.moduleId)
             rewards.push(tData(data.modules[letter.moduleId]?.name ?? letter.moduleId));
           const grant = letter.collection;
+          if (grant?.pursuitRank) rewards.push(tData('Interception Course') + ' · ' + grant.pursuitRank);
           if (grant?.hero)
             rewards.push(
               tData(data.heroes[grant.hero]?.name ?? grant.hero) +

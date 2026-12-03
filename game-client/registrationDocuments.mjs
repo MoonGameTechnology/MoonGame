@@ -30,3 +30,8 @@ export const legalDialogs = documents.map(([id, original, key]) => {
   }).join('');
   return `<dialog id="legal-${id}" class="legal-document" aria-labelledby="legal-${id}-title"><h2 id="legal-${id}-title" data-i18n="${key}"></h2><div class="legal-body" tabindex="0"></div><button type="button" data-i18n="hud.close"></button>${texts}</dialog>`;
 }).join('');
+
+// A native button keeps keyboard activation and never submits the password form.
+export const passwordToggle = (id) => `<button id="${id}-visibility" class="cpass-toggle" type="button" aria-controls="${id}" data-i18n-aria="auth.password.show" data-i18n-title="auth.password.show">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="cpass-slash" d="m3 3 18 18"/></svg>
+</button>`;

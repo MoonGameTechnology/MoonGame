@@ -99,3 +99,24 @@ it('merges named copies once per star, with a rarity cap and account isolation',
   expect((await app.inject({ url: '/arsenal/hero-stars' })).statusCode).toBe(401);
   await app.close();
 });
+
+it('allows an earned legendary skill in an open slot regardless of hero grade', async () => {
+  const app = Fastify();
+  const store = new MemoryArsenalStore();
+  const economy = new MemoryMetaEconomyStore(store, new MemoryDropStore(), new MemoryMetaMarket(store));
+  registerArsenalApi(app, { store, economy, identify: identifyByHeader,
+    presets: { store: new MemoryProfileStore(), data: loadShippedData() } });
+  const equip = (hero: string, payload: (string | null)[]) => app.inject({
+    method: 'POST', url: '/arsenal/hero-skills/' + hero, headers: as('alice'), payload,
+  });
+  await economy.transaction(['acc-alice'], async tx => {
+    tx.account('acc-alice').heroCollection = { vanguard: { stars: 2, shards: 0, copies: {} } };
+  });
+  expect((await equip('vanguard', ['pursuit'])).statusCode).toBe(403);
+  await economy.transaction(['acc-alice'], async tx => { tx.account('acc-alice').pursuitRank = 4; });
+  expect((await equip('vanguard', ['pursuit'])).statusCode).toBe(200);
+  expect((await equip('commander', ['pursuit'])).statusCode).toBe(403);
+  expect((await equip('vanguard', [null])).statusCode).toBe(200);
+  expect((await economy.read('acc-alice')).pursuitRank).toBe(4);
+  await app.close();
+});

@@ -58,6 +58,7 @@ function paint(over: Partial<CorpHubPaint> = {}): CorpHubPaint {
     journal: [],
     browse: [],
     busy: false,
+    founding: { level: 10, hasFounder: true },
     armed: null,
     badges: { members: 1, battles: 0 },
     battles: '',
@@ -94,6 +95,26 @@ describe('вкладка «Корпорация»: что стоит вмест�
     expect(html).toContain(t('corp.create.generated'));
     expect(html).toContain('data-corpact="create"');
     expect(html).toContain('data-corpact="apply" data-corparg="c9"');
+  });
+
+  it.each([
+    { access: null, level: false, addon: false },
+    { access: { level: 9, hasFounder: true }, level: true, addon: false },
+    { access: { level: 10, hasFounder: false }, level: false, addon: true },
+    { access: { level: 9, hasFounder: false }, level: true, addon: true },
+  ])('права основателя $access: точная причина и доступная заявка', ({ access, level, addon }) => {
+    const html = corpHubHtml(paint({ state: 'none', me: null, corp: null, founding: access,
+      browse: [{ corpId: 'c9', name: 'Рой', influence: 40, members: 3 }] }));
+    expect(html.includes('data-corpact="create"')).toBe(access !== null);
+    expect(html.includes('🔒')).toBe(access !== null);
+    expect(html).not.toContain('data-corpdraft=');
+    expect(html).not.toContain(t('corp.create.generated'));
+    if (access) {
+      expect(html).toMatch(/data-corpact="create"[^>]*disabled[^>]*aria-describedby="corp-founding-reason-hub"/);
+      expect(html.includes(t('corp.create.level-required', { required: 10, current: access.level }))).toBe(level);
+    }
+    expect(html.includes(t('corp.create.founder-required'))).toBe(addon);
+    expect(html).toMatch(/data-corpact="apply" data-corparg="c9">/);
   });
 
   it('заявка: ожидание с названием корпорации и отзывом', () => {

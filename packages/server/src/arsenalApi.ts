@@ -73,6 +73,12 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
       const who = await identified(req, reply);
       if (!who) return { error: 'E_AUTH' };
       if (!validHeroPreset(req.params.hero, req.body, presets.data)) return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
+      const pursuitSlot = req.body.indexOf('pursuit');
+      if (pursuitSlot >= 0) {
+        const account = await economy?.read(who.accountId);
+        if (!account?.pursuitRank || pursuitSlot + 2 > heroEntry(account, req.params.hero).stars)
+          return reply.code(403).send({ error: 'E_SKILL_LOCKED' });
+      }
       await presets.store.saveHeroPreset(who.accountId, req.params.hero, req.body);
       return { ok: true };
     });

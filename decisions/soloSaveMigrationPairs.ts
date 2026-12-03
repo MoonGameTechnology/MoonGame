@@ -641,6 +641,11 @@ export const SCOUT_BOMBARDMENT_SOLO_MIGRATION = after(COMBINED_FLEET_RULES_MIGRA
   toData: '0.1.106', toDataHash: '1bdb3c9761c623', toRules: '1fbd36a71d326e',
 });
 
+/** Pursuit is optional on previously saved heroes and requires an earned card. */
+export const PURSUIT_SOLO_MIGRATION = after(SCOUT_BOMBARDMENT_SOLO_MIGRATION, {
+  toData: '0.1.107', toDataHash: '1ecd480945aaf2', toRules: '1c027ab55b62d9',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -721,4 +726,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLEET_ORDERS_SOLO_MIGRATION,
   COMBINED_FLEET_RULES_MIGRATION,
   SCOUT_BOMBARDMENT_SOLO_MIGRATION,
+  PURSUIT_SOLO_MIGRATION,
 ];

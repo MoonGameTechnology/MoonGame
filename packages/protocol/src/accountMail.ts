@@ -8,6 +8,7 @@ export interface AccountMail {
   moduleId?: string;
   materials?: Record<string, number>;
   collection?: {
+    pursuitRank?: number;
     hero: string;
     shards: number;
     copies: number;

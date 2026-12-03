@@ -41,6 +41,8 @@ import {
  */
 import { t } from '../../localization/runtime';
 import { corpEmblemId, isCorpEmblemId, type CorpEmblemId } from '../../packages/protocol/src/corpIdentity';
+import { canFoundCorp, parseCorpFounding, type CorpFoundingView } from '../../packages/protocol/src/corpFounding';
+import { corpNonePanelHtml } from './corpNoMembershipView';
 import { CORP_EMBLEM_LABEL, corpEmblem, corpEmblemPicker } from './corpEmblems';
 import { esc, nfmt } from './format';
 import { attentionTotal, corpAttention, pollCorpAttention } from './corpAttention';
@@ -267,6 +269,7 @@ export function initCorp(host: CorpHost): {
   // а Back закрывает СНАЧАЛА её — ступень `corp` в лестнице зовёт `close()` ниже.
 
   // --- live state (fetched via corpFetch — see refreshCorp) --------------------
+  let founding: CorpFoundingView | null = null;
   let corpMine: { corp: CorpRecord | null; membership: CorpMembership | null } = {
     corp: null,
     membership: null,
@@ -412,10 +415,12 @@ export function initCorp(host: CorpHost): {
     const mineRaw = (signedIn ? await corpFetch('/corps/me') : null) as {
       corp?: unknown;
       membership?: unknown;
+      founding?: unknown;
       features?: { ava?: boolean; medals?: boolean };
     } | null;
     // Отказ чтения — не «корпорации нет»: остаётся прежняя картина (decisions/corpHub.ts).
     mineFailed = signedIn && mineRaw === null;
+    founding = parseCorpFounding(mineRaw?.founding);
     if (mineFailed) return;
     answered = signedIn;
     avaAvailable = mineRaw?.features?.ava !== false;
@@ -596,27 +601,7 @@ export function initCorp(host: CorpHost): {
     );
   }
 
-  function corpNoneHtml(): string {
-    const rows = corpBrowseList
-      .map(
-        (c) =>
-          `<div class="crow2"><button type="button" class="cnm pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}">${esc(c.name)}</button>` +
-          `<span class="cinf">${nfmt(c.influence)} ⟡</span>` +
-          `<span class="cpres">${t('corp.members.count', { n: String(c.members) })}</span>` +
-          `<span class="cman"><button class="cbtn2 btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}">${t('corp.apply')}</button></span></div>`,
-      )
-      .join('');
-    return (
-      `<div class="ccols">` +
-      `<section class="ccard"><h4>${t('corp.create.title')}</h4>` +
-      `<p class="chint">${esc(t('err.founder-required'))} ${esc(t('corp.create.generated'))}</p>` +
-      corpEmblemPicker(draftEmblem, intentBusy, true) +
-      `<button class="cbtn2 btn-main" data-corpact="create">${t('corp.create.go')}</button></section>` +
-      `<section class="ccard"><h4>${t('corp.browse.title')}</h4>` +
-      `<div class="ctable">${rows || `<p class="chint">${t('corp.browse.empty')}</p>`}</div></section>` +
-      `</div>`
-    );
-  }
+  const corpNoneHtml = () => corpNonePanelHtml(corpBrowseList, founding, draftEmblem, intentBusy);
 
   function corpHqHtml(): string {
     if (!corpMine.corp || !corpMine.membership) return corpNoneHtml();
@@ -897,6 +882,7 @@ export function initCorp(host: CorpHost): {
     if (tab !== undefined && CORP_TABS.some((ct) => ct.id === tab)) {
       corpTab = tab;
     }
+    founding = null;
     renderCorp(); // paint instantly from whatever's cached in memory…
     host.root().style.display = 'flex';
     detach('корпорация: обновление кабинета', refreshCorp()); // …then refresh from the server
@@ -1021,6 +1007,7 @@ export function initCorp(host: CorpHost): {
         break;
       }
       case 'create': {
+        if (corpMine.membership || !canFoundCorp(founding)) break;
         corpSend(act, '/corps', { emblemId: draftEmblem });
         break;
       }
@@ -1106,7 +1093,7 @@ export function initCorp(host: CorpHost): {
       journal: me && canManage(me.role) ? corpAudit : null,
       browse: corpBrowseList,
       busy: intentBusy,
-      draftEmblem,
+      founding, draftEmblem,
       armed: hubArmed,
       badges: { ...corpHubBadges(me, members, avaChallenges), battles: attentionTotal(attention()) },
       battles: hubSection === 'battles' && corpMine.corp && me ? corpBattlesViewHtml({
@@ -1324,6 +1311,7 @@ export function initCorp(host: CorpHost): {
 
   function showHub(): void {
     hubShown = true;
+    founding = null;
     renderHub(); // то, что уже в памяти, — сразу…
     host.onIntro('corp');
     detach('корпорация: обновление вкладки', refreshCorp()); // …и свежее с сервера

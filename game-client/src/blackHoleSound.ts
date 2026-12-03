@@ -1,3 +1,4 @@
+import { starClassOf } from '../../decisions/starClass';
 import { maxScaleForBounds, type Viewport } from '../../packages/client/src/camera';
 import type { MapNode } from './map';
 import { cam, insets, mapBounds, world } from './mapCamera';
@@ -36,7 +37,7 @@ export function fadeBlackHole(current: number, target: number, elapsedMs: number
 }
 
 export function trackCelestialSound(
-  starTypes: readonly string[], setHole: (level: number) => void,
+  starTypes: readonly string[], terrainOf: (id: string) => string | undefined, setHole: (level: number) => void,
   setStar: (type: string, level: number) => void,
 ) {
   const channels = ['black_hole', ...starTypes].map(type => ({
@@ -45,7 +46,11 @@ export function trackCelestialSound(
   let map: readonly MapNode[] | undefined;
   return (nodes: readonly MapNode[], active: boolean, dt: number): void => {
     if (map !== nodes) {
-      for (const channel of channels) channel.nodes = nodes.filter(n => n.sector === channel.type);
+      for (const channel of channels) channel.nodes = [];
+      for (const node of nodes) {
+        const type = node.sector === 'star' ? starClassOf(terrainOf(node.id)) : node.sector;
+        channels.find(channel => channel.type === type)?.nodes.push(node);
+      }
       map = nodes;
     }
     const view = active ? insets() : null;
