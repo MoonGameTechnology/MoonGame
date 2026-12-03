@@ -1,7 +1,7 @@
 import { isPrivateMatch } from '../packages/protocol/src/privateMatch';
 import { privateMatches } from '../packages/server/src/privateMatches';
 import { registerMailbox } from '../packages/server/src/accountMail';
-import { accountLevel } from '../decisions/playerCareer';
+import { corpFoundingReader } from '../packages/server/src/corpFounding';
 import { officialRewardPolicy } from '../packages/server/src/matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
@@ -1686,13 +1686,12 @@ const server = createMultiplayerServer({
       registerCorporateMaintenance(app, process.env.CORPORATIONS_MAINTENANCE === '1');
       // The playable host shares the same corporation authority and durable storage, and
       // since CORP-5 the whole slice: challenges, rosters and medals beside the corps.
-      const canFound = async (id: string) =>
-        (await metaEconomy.hasAddon(id, 'founder')) && accountLevel(await commanderStore.xpOf(id)).level >= 10;
+      const founding = corpFoundingReader(metaEconomyStore, commanderStore);
       if (corporationsEndpoint) {
-        registerCorporateGateway(app, corporationsEndpoint, identifySession, { canFound });
+        registerCorporateGateway(app, corporationsEndpoint, identifySession, { founding });
       } else {
         registerCorpApi(app, {
-          canFound,
+          founding,
           service: corporateServices?.corp ?? new CorpService({ store: corpStore }),
           identify: identifySession,
         });

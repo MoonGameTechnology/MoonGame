@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 import { bundleNetserver } from './bundle-netserver.mjs';
 
@@ -15,7 +16,23 @@ const buildingCount = JSON.parse(readFileSync('data/corpBuildings.json', 'utf8')
 const identityOnly = process.argv.includes('--identity-only');
 
 // Run after pnpm run build:game. Bind only loopback with disposable accounts/storage.
-await bundleNetserver();
+// Only the disposable smoke host starts its accounts at level 10. Premium and Founder
+// still have to be bought from the live store with the welcome medal's Sovereigns.
+const registration = 'const onRegistered = async (accountId: string) => {';
+const binary = await bundleNetserver({
+  serverOutfile: `packages/server/dist/corp-smoke-${process.pid}.mjs`,
+  plugins: [{
+    name: 'corp-smoke-commander-xp',
+    setup(build) {
+      build.onLoad({ filter: /[/\\]game-client[/\\]netserver\.ts$/ }, (args) => {
+        const source = readFileSync(args.path, 'utf8');
+        assert.equal(source.split(registration).length, 2);
+        return { loader: 'ts', resolveDir: dirname(args.path), contents: source.replace(registration,
+          registration + '\nawait commanderStore.creditMatch("smoke-" + accountId, [{ accountId, xp: 2700 }]);') };
+      });
+    },
+  }],
+});
 const portPicker = createServer();
 await new Promise((resolve) => portPicker.listen(0, '127.0.0.1', resolve));
 const port = portPicker.address().port;
@@ -24,9 +41,9 @@ const base = `http://127.0.0.1:${port}`;
 const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', PROD: '0',
   AUTH_JWT_SECRET: randomBytes(32).toString('hex'), ALLOWED_ORIGINS: base, MATCHES: '1' };
 delete env.DATABASE_URL;
-const server = spawn(process.execPath, ['packages/server/dist/proto-server.mjs'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+const server = spawn(process.execPath, [binary], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
-process.on('exit', () => server.kill());
+process.on('exit', () => { server.kill(); rmSync(binary, { force: true }); });
 await new Promise((resolve, reject) => {
   const timeout = setTimeout(() => { server.kill(); reject(new Error(`host startup failed: ${log}`)); }, 45_000);
   const read = (chunk) => {
@@ -47,6 +64,7 @@ try {
       body: JSON.stringify({ login: `Builder${locale}`, password }),
     });
     assert.equal(registered.status, 201);
+    const { token } = await registered.json();
     const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
@@ -79,6 +97,23 @@ try {
         if (await page.locator('#intro .in-ok').isVisible()) await page.click('#intro .in-ok');
       };
       await openTab();
+      await page.locator('#hp-corp .cb-rlist, #hp-corp .cb-card .cb-note').first().waitFor();
+      const create = page.locator('#hp-corp [data-corpact="create"]');
+      assert.equal(await create.count(), 0, 'without premium the create control is absent');
+      for (const offerId of ['premium_30', 'founder_30']) {
+        const bought = await fetch(`${base}/meta-economy/store/buy`, {
+          method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ offerId, requestId: 'smoke-' + offerId }),
+        });
+        assert.equal(bought.status, 200);
+        await page.click('[data-hub="home"]');
+        await openTab();
+        await create.waitFor();
+        if (offerId === 'premium_30') {
+          assert.ok(await create.isDisabled(), 'the Founder add-on is also required');
+          assert.ok(await page.locator('#corp-founding-reason-hub').isVisible());
+        }
+      }
       await page.locator('#hp-corp [data-corpdraft="falcon"]').waitFor();
       assert.equal(await page.locator('#corp-hub-name').count(), 0, 'creation has no free-text name');
       assert.equal(await page.locator('#hp-corp [data-corpdraft]').count(), 20);

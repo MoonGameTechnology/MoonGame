@@ -41,6 +41,8 @@ import type {
 import { CORP_STYLE_STANDARD, type MetaCorpStyleView } from '../../packages/protocol/src/corpStyle';
 import { t } from '../../localization/runtime';
 import { corpEmblemId, type CorpEmblemId } from '../../packages/protocol/src/corpIdentity';
+import type { CorpFoundingView } from '../../packages/protocol/src/corpFounding';
+import { corpFoundingHtml } from './corpNoMembershipView';
 import { corpEmblem, corpEmblemPicker } from './corpEmblems';
 import type { CorpAuditEntry, CorpMembership, CorpRecord, CorpRole, CorpSummary } from './corp';
 import { CORP_STYLES, corpStyleName } from './corpArt';
@@ -141,6 +143,7 @@ export interface CorpHubPaint {
   browse: readonly CorpSummary[];
   /** Приказ ушёл и ждёт ответа: кнопки приказов погашены. */
   busy: boolean;
+  founding: CorpFoundingView | null;
   draftEmblem?: CorpEmblemId;
   /** Взведённая кнопка необратимого приказа. */
   armed: string | null;
@@ -602,9 +605,7 @@ function noneHtml(p: CorpHubPaint): string {
   return (
     `<div class="cb-nc"><section class="cb-nc-hero"><div class="cb-art">${corpSprite(CORP_HQ, 3, 'built', undefined, false, true)}</div>` +
     `<div class="cb-nc-b"><h2>${esc(t('corp.hub.none.title'))}</h2><p>${esc(t('corp.hub.none.text'))}</p>` +
-    `<p class="cb-note">${esc(t('err.founder-required'))} ${esc(t('corp.create.generated'))}</p>` +
-    corpEmblemPicker(p.draftEmblem ?? 'falcon', p.busy, true) +
-    `<div class="cb-create"><button type="button" class="btn-main" data-corpact="create"${off(p.busy)}>${esc(t('corp.create.title'))}</button></div>` +
+    corpFoundingHtml(p.founding, p.draftEmblem ?? 'falcon', p.busy, 'hub') +
     `</div></section>` +
     `<section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.browse.title'))}</h3></div>` +
     (rows ? `<div class="cb-rlist">${rows}</div>` : `<p class="cb-note">${esc(t('corp.browse.empty'))}</p>`) +
