@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import Fastify, { type FastifyInstance, type FastifyRequest, type InjectOptions } from 'fastify';
 import { registerCorpApi, type CorpApiDeps } from './corpApi';
+import { corpFoundingReader } from './corpFounding';
+import { emptyMetaEconomyAccount } from './metaEconomyStore';
 import { CorpService } from './corpService';
 import { generatedCorpName } from './corpNames';
 import { MemoryCorpStore } from './store';
@@ -45,6 +47,31 @@ async function createCorp(app: FastifyInstance, login: string, name: string): Pr
 }
 
 describe('CORP-0 · corp API', () => {
+  it('publishes the same premium, founder and commander level requirements it enforces on creation', async () => {
+    const account = { ...emptyMetaEconomyAccount(), premiumUntil: 100, premiumAddons: { founder: 110 } };
+    let xp = 2700; // First XP total at account level 10.
+    const founding = corpFoundingReader({ read: async () => account }, { xpOf: async () => xp }, () => 100);
+    const app = appWith({ founding });
+    const mine = async () => (await app.inject({ url: '/corps/me', headers: as('alice') })).json().founding;
+    const create = async () => (await app.inject({ method: 'POST', url: '/corps', headers: as('alice'), payload: {} })).statusCode;
+    try {
+      expect(await mine()).toBeNull(); // Premium expires even with time left on the add-on.
+      expect(await create()).toBe(403);
+      account.premiumUntil++;
+      xp--;
+      expect(await mine()).toEqual({ level: 9, hasFounder: true });
+      expect(await create()).toBe(403);
+      xp++;
+      account.premiumAddons.founder = 100;
+      expect(await mine()).toEqual({ level: 10, hasFounder: false });
+      expect(await create()).toBe(403);
+      account.premiumAddons.founder++;
+      expect(await mine()).toEqual({ level: 10, hasFounder: true });
+      expect(await create()).toBe(201);
+      expect(await mine()).toBeNull();
+    } finally { await app.close(); }
+  });
+
   it('chooses names on the server and accepts only catalogue emblems from the authenticated head', async () => {
     const store = new MemoryCorpStore(), app = appWith({}, store);
     try {
@@ -111,7 +138,7 @@ describe('CORP-0 · corp API', () => {
       membership: { role: 'head' },
     });
     const nobody = await app.inject({ method: 'GET', url: '/corps/me', headers: as('bob') });
-    expect(nobody.json()).toEqual({ corp: null, membership: null, features: { ava: true, medals: true } });
+    expect(nobody.json()).toEqual({ corp: null, membership: null, founding: null, features: { ava: true, medals: true } });
     await app.close();
   });
 

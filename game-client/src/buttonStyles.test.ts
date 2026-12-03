@@ -332,7 +332,7 @@ describe('три стиля кнопок (UIX-11.1)', () => {
   });
 
   it('рынок, штаб героев, корпорация: у каждой кнопки действия — стиль, главная — одна на форму', () => {
-    const src = ['marketScreen.ts', 'heroStaff.ts', 'corpScreen.ts', 'corpBuildingsView.ts']
+    const src = ['marketScreen.ts', 'heroStaff.ts', 'corpScreen.ts', 'corpNoMembershipView.ts', 'corpBuildingsView.ts']
       .map((f) => read(`./${f}`))
       .join('\n');
     const tags = [

@@ -46,6 +46,9 @@ describe('already committed match rewards', () => {
     };
     const scaled = matchRewardsHtml(view, false, false);
     expect(scaled).toContain(' · III</span>');
+    view.receipts[0]!.matchReward.collectionReward.skillCard = { id: 'vanguard_impulse', rank: 4 };
+    expect(matchRewardsHtml(view, false, false)).toContain('Импульс авангарда · IV');
+    expect(matchRewardsHtml(view, false, false)).toContain('+3% к скорости других своих флотов');
     expect(scaled).toContain('90 за участие + 7');
     expect(scaled).toContain('Варранты</span><b>+97</b>');
     setLocale('en');

@@ -75,7 +75,7 @@ export const seatClaimModule: GameModule = {
   version: '1.3.0',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
-      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; pursuitRank?: number };
+      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; innateSkillCards?: true; pursuitRank?: number };
 
       const player = h.state.players[action.playerId];
       if (!player) return h.reject('E_UNKNOWN_PLAYER');
@@ -143,7 +143,7 @@ export const seatClaimModule: GameModule = {
             (hero.abilities ??= []).push('pursuit');
           }
           clearHeroCards(hero);
-          if (ranks) claimHeroCards(hero, ranks, h.ctx.data);
+          if (ranks) claimHeroCards(hero, ranks, h.ctx.data, payload.innateSkillCards === true);
           applyHeroSkillPreset(hero, presets, h.ctx.data);
         }
       }

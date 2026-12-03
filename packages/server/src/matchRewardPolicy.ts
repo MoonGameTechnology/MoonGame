@@ -9,7 +9,7 @@ const amount = z.number().int().min(1).max(1_000_000);
 export const matchRewardPolicySchema = z
   .object({
     version: z.literal(1),
-    heroSkillCards: z.literal(1).optional(),
+    heroSkillCards: z.union([z.literal(1), z.literal(2)]).optional(),
     commanderCollection: z.literal(1).optional(),
     formatTempo: z.union([z.literal(100), z.literal(115), z.literal(130)]).optional(),
     scoreDivisor: amount,
@@ -48,5 +48,5 @@ export function officialRewardPolicy(
   const ordinary = ['standard', 'duel', 'capital_duel', 'capital_2v2'].includes(mode) ||
     /^team_([2-9]|10)v\1$/.test(mode);
   if (!policy || !official || !ordinary) return policy;
-  return { ...policy, commanderCollection: 1, heroSkillCards: 1, formatTempo: speed <= 2 ? 130 : speed <= 8 ? 115 : 100 };
+  return { ...policy, commanderCollection: 1, heroSkillCards: 2, formatTempo: speed <= 2 ? 130 : speed <= 8 ? 115 : 100 };
 }

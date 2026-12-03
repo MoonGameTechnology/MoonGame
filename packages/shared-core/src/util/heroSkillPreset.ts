@@ -1,7 +1,7 @@
 import type { GameData } from '../data/schemas';
 import type { Hero } from '../state/gameState';
 
-import { heroCardIds, type HeroCardRanks } from './heroCardSkills';
+import { activeHeroCardIds, isInnatePassiveCardId, type HeroCardRanks } from './heroCardSkills';
 
 export type HeroSkillPresets = Record<string, (string | null)[]>;
 const rosterGrades: Readonly<Record<string, string>> = {
@@ -42,7 +42,7 @@ export function heroSkillLayout(id: string, data: GameData, grade = rosterGrades
   const pool = [...basePool];
   if (galacticHeroGrade(id)) {
     if (data.heroAbilities.pursuit) pool.push('pursuit');
-    for (const key of heroCardIds) {
+    for (const key of activeHeroCardIds) {
       if (data.heroAbilities[key] && key !== innate && !pool.includes(key)) pool.push(key);
     }
   }
@@ -97,16 +97,21 @@ export function clearHeroCards(hero: Hero): void {
     delete hero.cardGrantedAbilities;
   }
   delete hero.skillRanks;
+  delete hero.fixedSignatureSlot;
 }
 
-export function claimHeroCards(hero: Hero, ranks: HeroCardRanks, data: GameData): void {
+export function claimHeroCards(hero: Hero, ranks: HeroCardRanks, data: GameData, includeInnate = true): void {
   if (!hero.archetype || !galacticHeroGrade(hero.archetype) || data.heroes[hero.archetype]?.boss) return;
   const { innate } = heroSkillLayout(hero.archetype, data);
-  for (const id of heroCardIds) {
+  if (includeInnate) hero.fixedSignatureSlot = true;
+  if (includeInnate && isInnatePassiveCardId(innate) && hero.passives?.includes(innate) && ranks[innate]) {
+    (hero.skillRanks ??= {})[innate] = ranks[innate];
+  }
+  for (const id of activeHeroCardIds) {
     const rank = ranks[id];
-    if (!rank || id === innate || !data.heroAbilities[id]) continue;
+    if (!rank || (!includeInnate && id === innate) || !data.heroAbilities[id]) continue;
     (hero.skillRanks ??= {})[id] = rank;
-    if (!hero.abilities?.includes(id)) {
+    if (id !== innate && !hero.abilities?.includes(id)) {
       (hero.abilities ??= []).push(id);
       (hero.cardGrantedAbilities ??= []).push(id);
     }

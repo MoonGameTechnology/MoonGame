@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { loadGameData } from '../data/loadGameData';
-import { heroCardIds, type HeroCardId } from '../util/heroCardSkills';
+import { activeHeroCardIds, type ActiveHeroCardId } from '../util/heroCardSkills';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
@@ -179,7 +179,7 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
   describe('Galactic War card ranks at the cast dispatcher', () => {
     const catalogue = loadGameData(name => JSON.parse(readFileSync(new URL('../../../../data/' + name, import.meta.url), 'utf8')));
     const context: Context = { now: 0, data: catalogue };
-    function cast(id: HeroCardId, rank: number, distance = 50) {
+    function cast(id: ActiveHeroCardId, rank: number, distance = 50) {
       const state = world({ hero: {
         abilities: [id], equipped: [id], skillRanks: { [id]: rank },
         skills: ['corridor_open', 'command_grid', 'psi_weak_points', 'psi_evasion'],
@@ -190,18 +190,39 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
       }), context);
     }
 
+    it.each([undefined, 1, 2, 3, 4])('feeds native beacon and lab ranks %s into damage and salvage', rank => {
+      const probe: GameModule = { id: 'test-hooks', version: '1', setup(api) {
+        api.onAction('probe', (_action, h) => {
+          h.emit('measured', {
+            damage: h.hook('combat.damage', 1, { attacker: 'p1', attackerFleet: 'escort', location: 'FAR' }),
+            share: h.hook('salvage.share', 0.05, { playerId: 'p1', location: 'FAR' }),
+          });
+        });
+      } };
+      const state = world({ hero: { archetype: 'commander', passives: ['rally_beacon'],
+        ...(rank ? { skillRanks: { rally_beacon: rank } } : {}) } });
+      state.fleets.escort = { ...state.fleets.f1!, id: 'escort', units: [{ unit: 'warship', count: 1 }] };
+      state.heroes!.scientist = { ...state.heroes!['hero:p1:1']!, id: 'scientist', archetype: 'scientist',
+        passives: ['field_lab'], skillRanks: rank ? { field_lab: rank } : {} };
+      const result = okApply(createKernel([heroModule, probe]).applyAction(state, act('probe', 'p1', {}), context));
+      const measured = result.events.find(e => e.type === 'measured')!.payload as { damage: number; share: number };
+      const gain = Math.max(0, (rank ?? 1) - 1) * 0.01;
+      expect(measured.damage).toBeCloseTo(1.08 + gain);
+      expect(measured.share).toBeCloseTo(0.15 + gain);
+    });
+
     it('covers exactly the non-service casts of normal heroes and their skill tree', () => {
       const castable = Object.values(catalogue.heroes).filter(hero => !hero.boss)
         .flatMap(hero => hero.startAbilities).filter(id => !catalogue.heroAbilities[id]!.type.startsWith('spawn_'));
       for (const node of Object.values(catalogue.heroSkillTrees)) {
         if (node.grants.ability) castable.push(node.grants.ability);
       }
-      expect([...new Set(castable)].sort()).toEqual([...heroCardIds].sort());
+      expect([...new Set(castable)].sort()).toEqual([...activeHeroCardIds].sort());
     });
 
     it.each([1, 2, 3, 4])('applies rank %i with the earned match-tree riders and original cooldown keys', rank => {
       const step = rank - 1;
-      const resultHero = (id: HeroCardId) => okApply(cast(id, rank)).state.heroes!['hero:p1:1']!;
+      const resultHero = (id: ActiveHeroCardId) => okApply(cast(id, rank)).state.heroes!['hero:p1:1']!;
       const rally = resultHero('rally');
       expect(rally.activeAuras![0]!.bonus).toBeCloseTo(0.1 + step * 0.01);
       expect(rally.activeAuras![0]!.radius).toBe(334);

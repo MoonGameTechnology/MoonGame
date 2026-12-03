@@ -1,5 +1,5 @@
 import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
-import { isHeroCardId, rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardSkills';
+import { isHeroCardId, isInnatePassiveCardId, rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardSkills';
 import { productionHeroLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
@@ -173,7 +173,9 @@ const HERO_HOOK_RU: Record<string, string> = {
   'combat.damage': 'hero.hook.combat-damage',
 };
 /** A passive rendered as a one-line bonus, e.g. «+10% скорость флота» / «+8% урон · r300». */
-function heroPassiveLine(pid: string): string {
+function heroPassiveLine(pid: string, hero?: HeroInst): string {
+  const rank = activeCardRank(pid, hero?.skillRanks);
+  if (rank && isInnatePassiveCardId(pid)) return cardStats(pid, rank);
   const p = data.heroPassives[pid];
   if (!p) return t(pid);
   const pct = Math.round((p.params.bonus ?? 0) * 100);
@@ -381,7 +383,7 @@ function wornOf(hero: HeroInst): string[] {
 function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
   const cardSuffix = (id: string): string => {
     if (id === 'pursuit') return ` · ${hero.pursuitRank} · ${t('rarity.legendary')}`;
-    const rank = id !== innate && activeCardRank(id, hero.skillRanks);
+    const rank = activeCardRank(id, hero.skillRanks);
     return rank && isHeroCardId(id) ? ` · ${cardRankLabel(rank)} · ${esc(cardStats(id, rank))}` : '';
   };
   const dead = hero.alive === false;
@@ -400,8 +402,8 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
   for (const ab of worn) {
     if (ab === innate && data.heroPassives[ab]) {
       const effect = data.heroPassives[ab]!;
-      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(effect.name))}</span>` +
-        skillInformation(tData(effect.name), t(effect.description ?? '')) +
+      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(effect.name))}${cardSuffix(ab)}</span>` +
+        skillInformation(tData(effect.name), cardDescription(ab, t(effect.description ?? ''), hero.skillRanks)) +
         `</div><span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span></div>`);
       continue;
     }
@@ -605,7 +607,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
   const bonuses = activePassivesOf(hero)
     .map(
       (p) =>
-        `<div class="hx-row"><span class="hx-grow hx-an">${esc(heroPassiveLine(p))}</span><span class="hx-badge on">${t('hero.tree.passive')}</span></div>`,
+        `<div class="hx-row"><span class="hx-grow hx-an">${esc(heroPassiveLine(p, hero))}</span><span class="hx-badge on">${t('hero.tree.passive')}</span></div>`,
     )
     .join('');
   if (bonuses) html += `<div class="hx-h">${t('hero.stat.bonuses')}</div>${bonuses}`;

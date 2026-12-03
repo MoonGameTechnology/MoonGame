@@ -1,7 +1,7 @@
 import { hostMatchSettings } from './matchSettings';
 import { privateMatches } from './privateMatches';
 import { registerMailbox } from './accountMail';
-import { accountLevel } from '@void/protocol';
+import { corpFoundingReader } from './corpFounding';
 import { officialRewardPolicy } from './matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from './vkOAuth';
 import { publicRegistrationTerms } from './registrationTerms';
@@ -695,13 +695,12 @@ const server = createMultiplayerServer({
             ...(allowedOrigins ? { allowedOrigins } : {}),
           });
           registerCorporateMaintenance(scope, process.env.CORPORATIONS_MAINTENANCE === '1');
-          const canFound = async (id: string) =>
-            (await metaEconomy.hasAddon(id, 'founder')) && accountLevel(await stores.commanderStore.xpOf(id)).level >= 10;
+          const founding = corpFoundingReader(stores.metaEconomy, stores.commanderStore);
           if (corporationsEndpoint) {
-            registerCorporateGateway(scope, corporationsEndpoint, identify, { canFound });
+            registerCorporateGateway(scope, corporationsEndpoint, identify, { founding });
           } else {
             registerCorpApi(scope, {
-              canFound,
+              founding,
               service: stores.corporateServices?.corp ?? new CorpService({ store: stores.corpStore }),
               identify,
             });

@@ -1,6 +1,6 @@
 import { deliverMail } from './accountMail';
 import { grantCollectionReward } from './commanderCollection';
-import { galacticHeroGrade, galacticHeroIds, heroCardIds } from '@void/shared-core';
+import { eligibleHeroCardTickets, galacticHeroGrade, galacticHeroIds, heroCardRollChance } from '@void/shared-core';
 import grades from '../../../data/heroGrades.json';
 import { createHash } from 'node:crypto';
 import type { MatchCollectionReward, MetaCommandReceipt, MetaEconomyAccount } from '@void/protocol';
@@ -22,17 +22,18 @@ function rng(seed: string): () => number {
 
 /** Pursuit keeps its original independent seed and always wins a collision. */
 function grantSkillCard(account: MetaEconomyAccount, grant: MatchCollectionReward, reward: FinalRewardFacts): void {
-  if ((account.pursuitRank ?? 0) < 4 && rng(reward.seed + ':pursuit')() < 0.01) {
+  if ((account.pursuitRank ?? 0) < 4 && rng(reward.seed + ':pursuit')() < heroCardRollChance) {
     account.pursuitRank = (account.pursuitRank ?? 0) + 1;
     grant.pursuitRank = account.pursuitRank;
     return;
   }
-  if (!reward.policy.heroSkillCards) return;
+  const version = reward.policy.heroSkillCards;
+  if (!version) return;
   const draw = rng(reward.seed + ':hero-skill-cards-v1');
-  if (draw() >= 0.01) return;
-  const candidates = heroCardIds.filter(id => (account.skillRanks?.[id] ?? 0) < 4);
-  if (!candidates.length) return;
-  const id = candidates[Math.floor(draw() * candidates.length)]!;
+  if (draw() >= heroCardRollChance) return;
+  const tickets = eligibleHeroCardTickets(version, account.skillRanks);
+  if (!tickets.length) return;
+  const id = tickets[Math.floor(draw() * tickets.length)]!;
   const rank = (account.skillRanks?.[id] ?? 0) + 1;
   (account.skillRanks ??= {})[id] = rank;
   grant.skillCard = { id, rank };

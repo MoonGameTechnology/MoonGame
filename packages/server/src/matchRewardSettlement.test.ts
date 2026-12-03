@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { heroCardIds } from '@void/shared-core';
+import { activeHeroCardIds, heroCardIds, heroCardDropChance, type HeroCardRanks } from '@void/shared-core';
 import { officialRewardPolicy } from './matchRewardPolicy';
 import { describe, expect, it, vi } from 'vitest';
 import { MetaEconomy, type MatchRewardFacts } from './metaEconomy';
@@ -261,13 +261,38 @@ function cardMatch(f: ReturnType<typeof fixture>, seed: string, matchId?: string
   return facts;
 }
 
+// Real seeds with a successful second roll, one in each of the sixteen equal V2
+// ticket intervals. The same seeds cover all eight equal V1 intervals.
+const weightedCases = [
+  ['bcf', 'rally', 'rally'], ['1b3', 'rally', 'scan'],
+  ['31f', 'scan', 'bulwark'], ['389', 'scan', 'bulwark'],
+  ['fc', 'bulwark', 'annihilate'], ['67a', 'bulwark', 'annihilate'],
+  ['c88', 'annihilate', 'recall'], ['f2', 'annihilate', 'corridor'],
+  ['34', 'recall', 'warp_jump'], ['169', 'recall', 'decoy_signal'],
+  ['19f', 'corridor', 'rally_beacon'], ['13', 'corridor', 'rally_beacon'],
+  ['a37', 'warp_jump', 'vanguard_impulse'], ['5a', 'warp_jump', 'vanguard_impulse'],
+  ['19a', 'decoy_signal', 'field_lab'], ['1a7', 'decoy_signal', 'field_lab'],
+] as const;
+
+it.each(weightedCases)('maps seed %s to V1 %s or V2 %s according to the creation policy', async (seed, oldCard, newCard) => {
+  const f = fixture();
+  for (const [version, expected] of [[1, oldCard], [2, newCard]] as const) {
+    const facts = cardMatch(f, seed, 'version_' + version);
+    expect(facts.finalReward!.policy.heroSkillCards).toBe(2);
+    facts.finalReward!.policy.heroSkillCards = version;
+    const result = await f.service.settle(facts);
+    if (!result.ok) throw Error(result.code);
+    expect(result.receipt.matchReward!.collectionReward?.skillCard?.id).toBe(expected);
+  }
+});
+
 it('records a card in the account, final and mailbox exactly once, even when delivered again after restart', async () => {
   const f = fixture();
   const facts = cardMatch(f, '13');
   const first = await f.service.settle(facts);
   if (!first.ok) throw Error(first.code);
   const card = first.receipt.matchReward!.collectionReward!.skillCard!;
-  expect(heroCardIds).toContain(card.id);
+  expect(card.id).toBe('rally_beacon');
   expect(card.rank).toBe(1);
   expect(first.receipt.matchReward!.collectionReward!.pursuitRank).toBeUndefined();
   const restarted = f.startService();
@@ -295,7 +320,7 @@ it('keeps the original pursuit hit when both streams hit, then awards from the r
 
 it('selects only ranks below IV, then stops when the pool is exhausted', async () => {
   const f = fixture();
-  const remaining = heroCardIds[0];
+  const remaining = 'field_lab';
   await f.store.transaction(['alice'], async tx => {
     tx.account('alice').skillRanks = Object.fromEntries(heroCardIds.map(id => [id, id === remaining ? 2 : 4]));
   });
@@ -306,6 +331,18 @@ it('selects only ranks below IV, then stops when the pool is exhausted', async (
     expect(grant.skillCard).toEqual(expected ? { id: remaining, rank: expected } : undefined);
     expect((await f.store.read('alice')).skillRanks?.[remaining]).toBe(expected ?? 4);
   }
+});
+
+it('keeps a completed V1 pool empty when only passive cards are missing', async () => {
+  const f = fixture();
+  await f.store.transaction(['alice'], async tx => {
+    tx.account('alice').skillRanks = Object.fromEntries(activeHeroCardIds.map(id => [id, 4]));
+  });
+  const facts = cardMatch(f, '13');
+  facts.finalReward!.policy.heroSkillCards = 1;
+  const result = await f.service.settle(facts);
+  if (!result.ok) throw Error(result.code);
+  expect(result.receipt.matchReward?.collectionReward?.skillCard).toBeUndefined();
 });
 
 it('grants no new card for a private world, ineligible participant, missed roll, or old policy', async () => {
@@ -352,4 +389,20 @@ it.skipIf(!process.env.DATABASE_URL)('recovers the same paid skill card and mail
   }
   const first = await settle(false);
   expect(await settle(true)).toEqual(first);
+});
+
+
+it('reports per-final odds after the pursuit roll and removes completed cards from the denominator', () => {
+  expect(heroCardDropChance('pursuit', {})).toBe(0.01);
+  expect(heroCardDropChance('vanguard_impulse', {})).toBeCloseTo(0.0012375, 12);
+  expect(heroCardDropChance('scan', {})).toBeCloseTo(0.00061875, 12);
+  const ranks: HeroCardRanks = Object.fromEntries(heroCardIds.map(id => [id, 4]));
+  ranks.field_lab = 2;
+  ranks.scan = 3;
+  expect(heroCardDropChance('field_lab', ranks, 4)).toBeCloseTo(0.01 * 2 / 3, 12);
+  expect(heroCardDropChance('scan', ranks, 4)).toBeCloseTo(0.01 / 3, 12);
+  expect(heroCardDropChance('pursuit', ranks, 4)).toBe(0);
+  expect(heroCardDropChance('annihilate', ranks, 4)).toBe(0);
+  ranks.field_lab = ranks.scan = 4;
+  expect(heroCardDropChance('scan', ranks, 4)).toBe(0);
 });

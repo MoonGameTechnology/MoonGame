@@ -1,7 +1,7 @@
-import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
-import { heroCardIds, isHeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
+import { activeCardRank, cardDescription, cardName, cardRankLabel, cardStats } from './heroCardLabels';
+import { heroCardDropChance, heroCardIds, isHeroCardId, isInnateHeroCardId, type HeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
 import { HERO_COPY_SHARDS, mergeHeroCopies } from '../../packages/protocol/src/commanderCollection';
-import { t, tData } from '../../localization/runtime';
+import { t, tData, LOCALE } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { data } from './gameData';
 import { heroSkillLayout, nextHeroStarCost, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
@@ -36,7 +36,7 @@ function skillLabel(key: string, progress?: NonNullable<PresetView['heroProgress
   const def = passive ?? data.heroAbilities[key]!;
   if (key === 'pursuit') return heroPictogram('abilities', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${progress?.pursuitRank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
   const rank = activeCardRank(key, progress?.skillRanks);
-  if (rank && isHeroCardId(key)) return heroPictogram('abilities', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b><small>${esc(cardStats(key, rank))}</small>`;
+  if (rank && isHeroCardId(key)) return heroPictogram(passive ? 'passives' : 'abilities', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b><small>${esc(cardStats(key, rank))}</small>`;
   return heroPictogram(passive ? 'passives' : 'abilities', key) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
@@ -48,11 +48,11 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
   const layout = heroSkillLayout(id, data);
   const slots = presetSlots(id, layout, view.presets ?? {});
   const locked = layout.innate;
+  const progress = view.heroProgress ? view.heroProgress[id] ?? { stars: 1, tokens: 0 } : undefined;
   const fixedTile = locked
-    ? `<details class="ar-hero-skill ar-fixed-skill"><summary>${skillLabel(locked)}<small>🔒 ${t('arsenal.heroes.skills')}</small></summary><p>${esc(t((data.heroPassives[locked] ?? data.heroAbilities[locked])!.description ?? ''))}</p></details>`
+    ? `<details class="ar-hero-skill ar-fixed-skill"><summary>${skillLabel(locked, progress)}<small>🔒 ${t('arsenal.heroes.skills')}</small></summary><p>${esc(cardDescription(locked, t((data.heroPassives[locked] ?? data.heroAbilities[locked])!.description ?? ''), progress?.skillRanks))}</p></details>`
     : '';
   const disabled = view.presetBusy || view.presetFailed ? ' disabled' : '';
-  const progress = view.heroProgress ? view.heroProgress[id] ?? { stars: 1, tokens: 0 } : undefined;
   const open = progress ? Math.min(layout.slots, progress.stars) - Number(!!locked) : layout.removable;
   const cost = progress ? nextHeroStarCost(progress.stars, layout.slots) : undefined;
   const collection = progress?.copies && progress.shards !== undefined
@@ -81,12 +81,18 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     const ranks = progress.skillRanks;
     const earned = heroCardIds.filter(key => activeCardRank(key, ranks)).length + Number(!!progress.pursuitRank);
     const pursuit = data.heroAbilities.pursuit!;
+    const percent = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 6 });
+    const chanceLine = (key: HeroCardId | 'pursuit') => {
+      const chance = heroCardDropChance(key, ranks, progress.pursuitRank);
+      if (!chance) return '';
+      return `<br><small>${esc(t('hero.card.final-chance', { p: percent.format(chance) }))}</small>`;
+    };
     const catalog = heroCardIds.map(key => {
       const grade = cardRankLabel(ranks[key]) || '🔒';
-      return `<p><b>${esc(tData(data.heroAbilities[key]!.name))} · ${grade}</b><br>${esc(cardStats(key))}</p>`;
+      return `<p><b>${esc(cardName(key))} · ${grade}</b>${isInnateHeroCardId(key) ? ' · ' + esc(t('arsenal.heroes.skills')) + ' ×2' : ''}<br>${esc(cardStats(key))}${chanceLine(key)}</p>`;
     }).join('');
     cards = `<details class="ar-hero-match"><summary>${t('hero.card.collection')} · ${earned} / ${heroCardIds.length + 1}</summary>` +
-      `<p>${esc(t('hero.card.drop-rule', { name: tData(pursuit.name) }))}</p><p><b>${esc(tData(pursuit.name))} · ${cardRankLabel(progress.pursuitRank) || '🔒'}</b><br>${esc(t(pursuit.description ?? ''))}</p>${catalog}</details>`;
+      `<p>${esc(t('hero.card.drop-rule', { name: tData(pursuit.name) }))}</p><p><b>${esc(tData(pursuit.name))} · ${cardRankLabel(progress.pursuitRank) || '🔒'}</b><br>${esc(t(pursuit.description ?? ''))}${chanceLine('pursuit')}</p>${catalog}</details>`;
   }
   return `<article class="ar-hero-detail"><header>${heroPortraitHtml(id)}<h3 id="ar-dt-title">${esc(tData(hero.name))}</h3></header><p>${esc(t(hero.description ?? ''))}</p>
       ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}${cards}

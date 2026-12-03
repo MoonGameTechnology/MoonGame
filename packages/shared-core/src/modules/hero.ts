@@ -1,4 +1,4 @@
-import { corridorBaseSpeedBonus, rankedHeroAbility } from '../util/heroCardSkills';
+import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
 import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout, learnHeroAbility } from '../util/heroSkillPreset';
 import { heroModuleSlots } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
@@ -259,6 +259,8 @@ function passiveBonus(
 ): number {
   if (h.state.heroes === undefined) return 0; // hero-less match: keep the hot hooks free
   let total = 0;
+  let escorted = false;
+  let ownImpulse = false;
   // DEPLOYED heroes only — a reserve hero (alive undefined) must not radiate
   // passives from the bench (bughunt BF-24). Picked before the sort: this runs on every
   // damage share and speed check, and sorting all heroes of the match each time cost more
@@ -277,10 +279,16 @@ function passiveBonus(
       if (!def || def.hook !== hook) continue;
       // A slotted passive (PVR-6.16) is owned from the pool but counts only while worn.
       if (def.slotted && !worn.includes(id)) continue;
-      if (passiveApplies(h.state, h.ctx.data, hero, def, args)) total += def.params.bonus;
+      if (passiveApplies(h.state, h.ctx.data, hero, def, args)) {
+        total += rankedPassiveBonus(id, def, hero.skillRanks);
+        if (id === 'vanguard_impulse') ownImpulse = true;
+      } else if (!escorted && id === 'vanguard_impulse' && hero.skillRanks?.vanguard_impulse === 4 && args.fleetId) {
+        const escort = { ...def, scope: 'ownFleetsNear' as const, params: vanguardEscort };
+        escorted = passiveApplies(h.state, h.ctx.data, hero, escort, args);
+      }
     }
   }
-  return total;
+  return total + (escorted && !ownImpulse ? vanguardEscort.bonus : 0);
 }
 
 /** The hull the hero's ship is made of: the archetype's `ship.unit`, else the default
@@ -1006,12 +1014,13 @@ export const heroModule: GameModule = {
       const slots = heroSkillSlots(hero, h.ctx.data);
       // Same generic slots+items gate as ship modules (SHIP-4),
       // expressed as a single-category budget — one mechanism, one failure order.
-      // An always-on passive is no slot item: it already works, so it reads as unknown.
+      // A v2 signature occupies a real slot even if its passive is always active.
+      const signature = hero.fixedSignatureSlot && hero.archetype ? heroSkillLayout(hero.archetype, h.ctx.data).innate : undefined;
       const gate = canInstall(
         {
           item: (id) =>
             h.ctx.data.heroAbilities[id] ??
-            (h.ctx.data.heroPassives[id]?.slotted ? h.ctx.data.heroPassives[id] : undefined),
+            (h.ctx.data.heroPassives[id]?.slotted || id === signature ? h.ctx.data.heroPassives[id] : undefined),
           category: () => 'skill',
           capacity: () => slots,
         },
