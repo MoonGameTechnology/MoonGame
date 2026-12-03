@@ -44,7 +44,7 @@ import { buildScreenHtml, type BuildCategory } from './buildScreen';
 import { splitSupport } from '../../decisions/supportShips';
 import { moduleGroups } from '../../decisions/moduleGroups';
 import { slotCallouts, type SlotCallout } from '../../decisions/slotCallouts';
-import { moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
+import { moduleCardArt, moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
 import { roundedModuleStat } from '../../decisions/perHourShare';
 import { effectChip, STAT_KEY } from './moduleEffect';
 import { fitStripHtml, groundProfileHtml, swapChipsHtml } from './productionFitStats';
@@ -337,7 +337,7 @@ export function loadoutPaneHtml(
   const paletteCard = (o: LoadoutModel['palette'][number]): string => {
     if (o.installable) {
       return (
-        `<button class="cn-mod r-${o.rarity}${o.id === m.slots[sel]?.moduleId ? ' on' : ''}" data-cnmod="${o.id}" aria-pressed="${o.id === m.slots[sel]?.moduleId}"><span class="cn-mic">${moduleIcon(o.id)}</span>` +
+        `<button class="cn-mod r-${o.rarity}${o.id === m.slots[sel]?.moduleId ? ' on' : ''}" data-cnmod="${o.id}" aria-pressed="${o.id === m.slots[sel]?.moduleId}"><span class="cn-mic">${moduleCardArt(o.id)}</span>` +
         `<span class="cn-mn">${esc(tData(o.name))}${originTagHtml(view.arsenalItems, o.id)}</span>${moduleGradeHtml(o.rarity, o.star)}<span class="cn-me">${swap(o.id)}</span><span class="cn-mc">${priceHtml(o.cost)}</span></button>`
       );
     }
@@ -349,7 +349,7 @@ export function loadoutPaneHtml(
         ? t('yard.module.not-allowed')
         : t('yard.slot.named', { s: t(SLOT_KEY[o.slot] ?? o.slot) });
     return (
-      `<div class="cn-mod locked r-${o.rarity}"><span class="cn-mic">${moduleIcon(o.id)}</span>` +
+      `<div class="cn-mod locked r-${o.rarity}"><span class="cn-mic">${moduleCardArt(o.id)}</span>` +
       `<span class="cn-mn">${esc(tData(o.name))}</span>${moduleGradeHtml(o.rarity, o.star)}<span class="cn-me">${why}</span><span class="cn-mc">${priceHtml(o.cost)}</span></div>`
     );
   };

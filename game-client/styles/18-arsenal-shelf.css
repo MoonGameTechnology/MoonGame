@@ -123,3 +123,19 @@
 .match-card-tile .ar-face b{color:#edffff}
 .match-card-count{font:700 var(--fs-caption)/1.4 var(--sf-font,sans-serif);color:#c3e6ee}
 .match-card-shortage{display:block;min-height:44px;margin:6px 0;padding:5px 10px;color:#9be9e3}
+
+.collection-art{display:inline-block;flex:none;width:28px;aspect-ratio:1;vertical-align:middle;
+  overflow:hidden;border-radius:4px;background-repeat:no-repeat;}
+.art-module{background-image:var(--collection-module);}
+.art-skill{background-image:var(--collection-skill);}
+.art-scientist{background-image:var(--collection-scientist);}
+.ar-art > .collection-art{width:100%;border-radius:0;}
+.ar-tile.miss .art-module{filter:saturate(.55);}
+:is(.ar-dt-ic,.ar-goal-ic,.mi-art) > .collection-art{width:90%;border-radius:inherit;}
+.ar-skill-tiles .art-skill{width:min(52px,100%);border-radius:8px;}
+.ar-scientist-detail header .art-scientist{width:min(34%,128px);border-radius:10px;}
+.ar-council-title{grid-column:1/-1;margin:8px 0 0;font-size:var(--fs-body);}
+#scipick :is(.sp-cn,.sp-sn) .art-scientist{width:38px;border-radius:7px;}
+#scipick .sp-sn .art-scientist{margin-inline-end:8px;}
+.mr-module > .collection-art{width:80%;max-width:100px;border-radius:10px;}
+.ha-skill i .art-skill{width:36px;}

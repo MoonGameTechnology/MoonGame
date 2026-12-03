@@ -5,7 +5,7 @@ import { t, tData, LOCALE } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { data } from './gameData';
 import { heroSkillLayout, nextHeroStarCost, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
-import { heroPictogram } from './heroPictograms';
+import { collectionArt } from './collectionArt';
 import { esc } from './format';
 
 interface PresetView {
@@ -34,10 +34,10 @@ export function replaceArsenalSkill(hero: string, presets: HeroSkillPresets, slo
 function skillLabel(key: string, progress?: NonNullable<PresetView['heroProgress']>[string]): string {
   const passive = data.heroPassives[key];
   const def = passive ?? data.heroAbilities[key]!;
-  if (key === 'pursuit') return heroPictogram('abilities', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${progress?.pursuitRank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
+  if (key === 'pursuit') return collectionArt('skill', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${progress?.pursuitRank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
   const rank = activeCardRank(key, progress?.skillRanks);
-  if (rank && isHeroCardId(key)) return heroPictogram(passive ? 'passives' : 'abilities', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b><small>${esc(cardStats(key, rank))}</small>`;
-  return heroPictogram(passive ? 'passives' : 'abilities', key) + '<b>' + esc(tData(def.name)) + '</b>';
+  if (rank && isHeroCardId(key)) return collectionArt('skill', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b><small>${esc(cardStats(key, rank))}</small>`;
+  return collectionArt('skill', key) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
 /** Подробности героя арсенала. Каталог не выдаёт героя аккаунту: в Galactic War состав

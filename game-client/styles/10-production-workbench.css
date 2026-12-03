@@ -260,8 +260,7 @@
     box-sizing: border-box;
   }
 }
-.module-pictogram,
-.hero-pictogram {
+.module-pictogram {
   display: inline-flex;
   vertical-align: middle;
   width: 28px;
@@ -269,8 +268,7 @@
   flex: 0 0 28px;
   color: #52d9e7;
 }
-.module-pictogram svg,
-.hero-pictogram svg {
+.module-pictogram svg {
   width: 100%;
   height: 100%;
 }

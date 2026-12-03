@@ -1,3 +1,4 @@
+import { collectionArt } from './collectionArt';
 /**
  * Выбор совета учёных — двое научных руководителей, которых игрок посвящает перед
  * партией (GDD §5.2, REFM-18).
@@ -71,7 +72,7 @@ export function sciPickBodyHtml(
     const def = data.scientists[id];
     return (
       `<div class="sp-slot filled"><button class="sp-rm btn-x" data-sprm="${i}" title="${t('ping.remove')}">✕</button>` +
-      `<div class="sp-sn">${esc(tData(def?.name ?? id))}</div>` +
+      `<div class="sp-sn">${collectionArt('scientist', id)}${esc(tData(def?.name ?? id))}</div>` +
       `<div class="sp-inf">${esc(influence(id))}</div></div>`
     );
   }).join('');
@@ -86,7 +87,7 @@ export function sciPickBodyHtml(
       const dis = placed || (!stock && chosen.length >= COUNCIL_SIZE) || locked;
       return (
         `<button class="sp-card${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
-        `<div class="sp-cn">${esc(tData(def.name))}${placed ? '<span class="sp-tick">✓</span>' : ''}</div>` +
+        `<div class="sp-cn">${collectionArt('scientist', id)}${esc(tData(def.name))}${placed ? '<span class="sp-tick">✓</span>' : ''}</div>` +
         `<div class="sp-inf">${esc(influence(id))}${stock && def.branch ? ' · ' + t('collection.research') : ''}${locked && cost ? ' · ' + t('collection.shards', { n: have }) + '/' + cost : ''}</div></button>`
       );
     })

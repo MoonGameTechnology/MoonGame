@@ -28,7 +28,7 @@ export const ARSENAL_CATEGORIES = [
 export type ArsenalCategory = (typeof ARSENAL_CATEGORIES)[number];
 
 /** Вид предмета в сетке: модуль — по своему отсеку. */
-export type ShelfKind = 'card' | 'weapon' | 'defense' | 'utility' | 'hull' | 'hero' | 'material';
+export type ShelfKind = 'card' | 'weapon' | 'defense' | 'utility' | 'hull' | 'hero' | 'scientist' | 'material';
 
 /** Порядок видов во «Все» — тот же, что у ряда разделов. */
 const ORDER: readonly ShelfKind[] = [
@@ -38,6 +38,7 @@ const ORDER: readonly ShelfKind[] = [
   'utility',
   'hull',
   'hero',
+  'scientist',
   'material',
 ];
 
@@ -53,7 +54,7 @@ const OF: Record<Exclude<ArsenalCategory, 'all'>, ShelfKind> = {
 
 /** Правило 1: показывает ли раздел этот вид предметов. */
 export function shelfShows(category: ArsenalCategory, kind: ShelfKind): boolean {
-  return category === 'all' || OF[category] === kind;
+  return category === 'all' || OF[category] === kind || (category === 'heroes' && kind === 'scientist');
 }
 
 /** Строка раздела из разметки: незнакомая — «Все», а не пустой экран. */

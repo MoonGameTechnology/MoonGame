@@ -1,3 +1,4 @@
+import { collectionArt } from './collectionArt';
 import type { HeroReward } from '../../decisions/heroRewards';
 import type { GameData } from '../../packages/shared-core/src/index';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
@@ -32,7 +33,7 @@ export function heroRewardHtml(reward: HeroReward, remaining: number, data: Game
         (_, i) =>
           `<span class="${i < reward.from ? 'mr-existing' : 'mr-new'}" style="--i:${i}" aria-hidden="true">★</span>`,
       ).join('');
-  const art = skill ? '✦' : heroPortraitHtml(reward.hero) || '◈';
+  const art = skill ? collectionArt('skill', reward.id) || '✦' : heroPortraitHtml(reward.hero) || '◈';
   return `<article class="module-reveal hero-reveal">
     <button type="button" class="mr-close btn-x" data-hero-reward="dismiss" aria-label="${esc(t('module-reward.close'))}">✕</button>
     <p class="mr-eyebrow">${esc(t('arsenal.tab.heroes'))}</p>

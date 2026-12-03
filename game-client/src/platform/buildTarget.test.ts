@@ -156,6 +156,13 @@ describe.skipIf(!BUILT)('YAG-1.1b — архив для площадки', () =>
     // пришли 1 ноября), `app.css` 666. Потолок 12 → 16 МиБ.
     // 2026-11-28 — 16 549 КБ: +ko/ja/zh (три языка по ~230 КБ JSON каждый, для
     // переключателя языка в архиве). Потолок 16 → 20 МиБ.
-    expect(bytes).toBeLessThan(20 * 1024 * 1024);
+    // Отдельный бюджет новых рисунков арсенала. Каждый атлас упакован один раз.
+    const art = ['ship-modules', 'hero-skills', 'scientists'].map(name => {
+      const matches = files.filter(file => file.path.startsWith('assets/' + name + '-') && file.path.endsWith('.webp'));
+      expect(matches, name).toHaveLength(1);
+      return matches[0]!.size;
+    }).reduce((sum, size) => sum + size, 0);
+    expect(art).toBeLessThan(270 * 1024);
+    expect(bytes - art).toBeLessThan(20 * 1024 * 1024);
   });
 });

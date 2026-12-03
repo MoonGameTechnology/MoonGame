@@ -11,7 +11,7 @@ import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { effectChip, moduleCycleChips } from './moduleEffect';
-import { moduleIcon } from './moduleIcons';
+import { moduleCardArt } from './moduleIcons';
 
 export function moduleItemEffects(item: ArsenalItem): string[] {
   const def = data.modules[item.defId];
@@ -24,7 +24,7 @@ export function moduleItemHtml(item: ArsenalItem): string {
   if (item.kind !== 'module') return '';
   const tier = item.rarity ?? data.modules[item.defId]?.rarity ?? 'simple';
   const cap = data.sectorZeroStars.capByRarity?.[tier] ?? 6;
-  return `<div class="mi-summary r-${esc(tier)}"><span class="mi-art" aria-hidden="true">${moduleIcon(item.defId)}</span><div><b>${esc(t('rarity.' + tier))}</b><span class="mi-stars" aria-label="${esc(t('module.stars', { n: item.grade ?? 0, cap }))}">${'★'.repeat(item.grade ?? 0)}${'☆'.repeat(Math.max(0, cap - (item.grade ?? 0)))}</span></div></div><div class="mi-effects" aria-label="${esc(t('module.effect'))}">${moduleItemEffects(
+  return `<div class="mi-summary r-${esc(tier)}"><span class="mi-art" aria-hidden="true">${moduleCardArt(item.defId)}</span><div><b>${esc(t('rarity.' + tier))}</b><span class="mi-stars" aria-label="${esc(t('module.stars', { n: item.grade ?? 0, cap }))}">${'★'.repeat(item.grade ?? 0)}${'☆'.repeat(Math.max(0, cap - (item.grade ?? 0)))}</span></div></div><div class="mi-effects" aria-label="${esc(t('module.effect'))}">${moduleItemEffects(
     item,
   )
     .map((e) => `<span>${esc(e)}</span>`)

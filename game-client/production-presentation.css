@@ -311,7 +311,7 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) { box-sizing:border-box; width:100%; aspect-ratio:1; min-height:0; gap:2px; padding:4px; }
 #constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) > .hx-grow { position:relative; flex:1; display:grid; align-content:center; }
 #constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hx-an { gap:2px; line-height:1.2; overflow-wrap:anywhere; }
-#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hero-pictogram { width:24px; height:24px; flex-basis:24px; }
+#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .art-skill { width:24px; height:24px; flex-basis:24px; }
 #constructor.pw-production .ha-ability-grid .pw-skill-description:not([open]) > summary { inset:0; height:auto; min-height:0; width:auto; }
 #constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(> .hx-row) { grid-auto-rows:1fr; }
 #constructor.pw-production #herobody .pw-hero-pool .hx-row { padding:3px; min-height:min-content; }
@@ -326,7 +326,7 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production .pw-hero-perk { display:flex; align-items:center; gap:7px; margin-top:7px; position:relative; padding-right:30px; }
 #constructor.pw-production .pw-hero-perk b { display:block; font-size:var(--fs-caption); }
 #constructor.pw-production .pw-hero-perk small { display:block; font-size:var(--fs-caption); color:#96b6c3; }
-#constructor.pw-production .pw-hero-perk > .hero-pictogram svg { width:23px; height:23px; }
+#constructor.pw-production .pw-hero-perk > .art-skill { width:23px; height:23px; }
 #constructor.pw-production .pw-hero-perk .pw-skill-description:not([open]) > summary { left:auto; right:0; width:30px; min-height:35px; height:35px; }
 #constructor.pw-production .pw-flagship-subtitle { margin:3px 0 9px; font-size:12px; color:#94afb9; }
 #constructor.pw-production .pw-flagship-picker .pw-hull-tile { position:relative; }

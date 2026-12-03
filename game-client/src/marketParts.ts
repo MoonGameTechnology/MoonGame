@@ -9,7 +9,7 @@ import { esc } from './format';
 import { moduleItemEffects } from './moduleProgression';
 import { itemCategory, type AuctionCategory } from '../../decisions/auctionHouse';
 import type { MetaMaterialView } from '../../packages/protocol/src/metaEconomyView';
-import { moduleIcon } from './moduleIcons';
+import { moduleCardArt } from './moduleIcons';
 import { catalogPortraitHtml } from './shipArt';
 import { cardFace } from './shelfKit';
 
@@ -58,7 +58,7 @@ export const itemKey = (item: ArsenalItem): string => `${item.kind}:${item.form}
 export const itemIcon = (item: ArsenalItem): string =>
   item.kind === 'hull'
     ? catalogPortraitHtml('u', item.defId, data, 'portrait') || '<span class="ar-noart"></span>'
-    : `<span class="ar-ic">${moduleIcon(item.defId)}</span>`;
+    : moduleCardArt(item.defId);
 /** Рисунок материала: карточка — лицом карты, как в арсенале; сырьё — кристаллом. */
 export const materialIcon = (m: Pick<MetaMaterialView, 'card'>): string =>
   m.card ? cardFace(m.card) : glyph('material');
