@@ -142,6 +142,9 @@ describe('cards (TEC-6)', () => {
     ]);
     expect(resourceCards(world(2.5), 'p1', 'metal', ctx(6 * HOUR), stock)).toEqual([]);
     expect(resourceCards(world(), 'p1', 'credits', ctx(24 * HOUR), stock)).toEqual([]);
+    expect(resourceCards(world(), 'p1', 'metal', ctx(24 * HOUR), [
+      { id: 'card_metal_5m', kind: 'resources', hours: 5 / 60, resource: 'metal', units: 100, count: 3 },
+    ])[0]?.amount).toBe(100);
   });
 });
 

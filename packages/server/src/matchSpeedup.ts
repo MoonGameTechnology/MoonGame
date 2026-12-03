@@ -61,7 +61,7 @@ export interface MatchSpeedupApiDeps {
   ledger: MatchSovereignLedger;
   /** A card of the meta catalog (TEC-6): what it does and for how many hours; `null` — the
    *  id is not a card. Without it the card route is not mounted. */
-  card?(cardId: string): { kind: 'speedup' | 'resources'; hours: number; resource?: string } | null;
+  card?(cardId: string): { kind: 'speedup' | 'resources'; hours: number; resource?: string; units?: number } | null;
   identify(request: FastifyRequest): Promise<Identity | null>;
   /** The account's seat in the match (`AccountStore.seatOf`), by its login. */
   seatOf(matchId: string, login: string): Promise<string | null>;
@@ -85,6 +85,7 @@ interface PaidOrder {
   hours: number;
   type: 'queue.speedup' | 'resources.buy' | 'card.speedup' | 'card.resources';
   card?: string;
+  units?: number;
   maxPrice?: number;
   finishRef?: QueueRef;
   /** The order's own fields: the ledger fingerprints them with the seat and the hours, and
@@ -205,7 +206,7 @@ function cardCheck(state: GameState, seat: string, order: PaidOrder, ctx: Contex
   const left = speedupLeftHours(state, seat, def, ctx);
   if (order.type === 'card.resources') {
     const resource = String(order.terms.resource);
-    if (!Object.hasOwn(def.referenceHour, resource) || resourceForHours(resource, order.hours, def) < 1)
+    if (!Object.hasOwn(def.referenceHour, resource) || (order.units ?? resourceForHours(resource, order.hours, def)) < 1)
       return 'E_BAD_REQUEST';
     if (order.hours > left + 1e-9) return 'E_SPEEDUP_BUDGET';
   } else if (!(left > 0)) return 'E_SPEEDUP_BUDGET';
@@ -250,7 +251,7 @@ async function pay(
     });
     const verdict = hours === 0 ? await finish() : await room.submitServerAction(seat, {
       id: `${order.prefix}:${hash}`, type: order.type, playerId: seat,
-      payload: { ...order.terms, hours, ...(order.card ? {} : { price: spent.amount }) },
+      payload: { ...order.terms, hours, ...(order.units !== undefined ? { units: order.units } : {}), ...(order.card ? {} : { price: spent.amount }) },
       issuedAt: room.liveContext().now,
     });
     const code = verdict.ok ? undefined : (verdict.code ?? 'E_INTERNAL');
@@ -338,6 +339,6 @@ export function registerMatchSpeedupApi(app: FastifyInstance, deps: MatchSpeedup
       }
       const o = readResourceOrder({ ...rest, hours: def.hours });
       if (def.resource && o?.resource !== def.resource) return null;
-      return o && { requestId: o.requestId, hours: def.hours, type: 'card.resources', card: cardId, terms: { resource: o.resource }, prefix: 'card' };
+      return o && { requestId: o.requestId, hours: def.hours, units: def.units, type: 'card.resources', card: cardId, terms: { resource: o.resource }, prefix: 'card' };
     });
 }

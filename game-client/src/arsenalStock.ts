@@ -112,7 +112,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const effect = card?.resource
     ? row(t('hud.resource.' + card.resource), cardAmount(card))
     : card
-    ? `<div class="ar-dt-eff"><span>${esc(t(card.kind === 'speedup' ? 'arsenal.card.speedup.effect' : 'arsenal.card.resources.effect', { time: cardTime(card.hours) }))}</span></div>` +
+    ? `<div class="ar-dt-eff"><span>${esc(card.units !== undefined ? t('arsenal.card.resources.short') : t(card.kind === 'speedup' ? 'arsenal.card.speedup.effect' : 'arsenal.card.resources.effect', { time: cardTime(card.hours) }))}</span></div>` +
       `<p class="ar-note">${t(card.kind === 'speedup' ? 'arsenal.card.speedup.use' : 'arsenal.card.resources.use')}</p>`
     : '';
   const uses = card

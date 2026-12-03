@@ -9,7 +9,7 @@ export interface MetaMaterialView {
   tradable: number;
   soulbound: number;
   /** A card (TEC-5): applied in a match for `hours` of speed-up or of a resource. */
-  card?: { kind: 'speedup' | 'resources'; hours: number; resource?: string };
+  card?: { kind: 'speedup' | 'resources'; hours: number; units?: number; resource?: string };
 }
 
 export interface MetaIngredientView {

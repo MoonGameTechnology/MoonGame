@@ -104,11 +104,11 @@ export function refreshCardStock(afterSpend = false): Promise<boolean> {
       if (!auth) return false;
       const res = await fetch(`${auth.base}/meta-economy/me`, { headers: { authorization: `Bearer ${auth.token}` } });
       if (!res.ok) return false;
-      const view = (await res.json()) as { materials: Array<{ id: string; tradable: number; soulbound: number; card?: { kind: CardStock['kind']; hours: number; resource?: string } }> };
+      const view = (await res.json()) as { materials: Array<{ id: string; tradable: number; soulbound: number; card?: Pick<CardStock, 'kind' | 'hours' | 'resource' | 'units'> }> };
       if (serverMatchId() !== match) return false;
       if (inventoryRead?.result !== result) return inventoryRead?.result ?? false;
       cards = view.materials.filter(m => m.card)
-        .map(m => ({ id: m.id, kind: m.card!.kind, hours: m.card!.hours, ...(m.card!.resource ? {resource: m.card!.resource} : {}), count: m.tradable + m.soulbound }));
+        .map(m => ({ id: m.id, ...m.card!, count: m.tradable + m.soulbound }));
       return true;
     } catch {
       return false;

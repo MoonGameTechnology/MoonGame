@@ -147,7 +147,10 @@ function cardResources(action: Action, h: HandlerContext): void {
   const gate = cardGate(action, h);
   if (gate) return h.reject(gate);
   const def = h.ctx.data.timeValue;
-  const amount = Math.floor(resourceForHours(resource, hours, def));
+  // Older recorded actions only carried hours. Replay them with their original yield.
+  const amount = p.units === undefined ? Math.floor(resourceForHours(resource, hours, def)) : p.units;
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) ||
+      (p.units !== undefined && (amount < 100 || amount % 100 !== 0))) return h.reject('E_BAD_PAYLOAD');
   if (!Object.hasOwn(def.referenceHour, resource) || amount < 1) return h.reject('E_BAD_PAYLOAD');
   if (hours > speedupLeftHours(h.state, action.playerId, def, h.ctx) + 1e-9) {
     return h.reject('E_SPEEDUP_BUDGET');

@@ -357,7 +357,7 @@ describe('POST /matches/:id/card (TEC-6)', () => {
 
   it('a wheel card delivers only its specified resource and replays without a second spend', async () => {
     const f = await fixture({ purchasesEnabled: false });
-    const id = 'card_metal_60m';
+    const id = 'card_metal_5m';
     await f.giveCards(id, 1);
     expect((await f.post(useCard(id, {resource: 'food'}), 'Pilot', 'm1', 'card')).statusCode).toBe(400);
     expect(await f.cards(id)).toBe(1);
@@ -366,7 +366,7 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     const applied = await f.post(order, 'Pilot', 'm1', 'card');
     expect(applied.statusCode).toBe(200);
     expect((await f.post(order, 'Pilot', 'm1', 'card')).json()).toEqual(applied.json());
-    expect(f.room.state.players.green!.resources.metal).toBe(before + 40);
+    expect(f.room.state.players.green!.resources.metal).toBe(before + 100);
     expect(await f.cards(id)).toBe(0);
     expect(await f.balance()).toBe(500);
   });
@@ -399,8 +399,8 @@ describe('POST /matches/:id/card (TEC-6)', () => {
     const metal = f.room.state.players.green!.resources.metal ?? 0;
     const res = await f.post(useCard('card_resources_4h', { resource: 'metal' }), 'Pilot', 'm1', 'card');
     expect(res.json()).toEqual({ ok: true, sovereigns: 0, card: 'card_resources_4h' });
-    // 4 ЭЧ of metal = 4 × 22 / 0.54 = 162.9 → 162.
-    expect(f.room.state.players.green!.resources.metal).toBe(metal + 162);
+    // The existing four-hour card keeps its inventory ID and now grants its face value.
+    expect(f.room.state.players.green!.resources.metal).toBe(metal + 1500);
   });
 
   it('not a card, or the wrong body for the card — 400', async () => {
