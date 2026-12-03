@@ -16,6 +16,7 @@ export interface MatchRewardPlayer {
   claimedAt: number;
   startedAt: number;
   orders: number;
+  previousOrderAt?: number;
   lastOrderAt?: number;
   peakScore: number;
   kills: number;
@@ -187,6 +188,8 @@ export function foldMatchRewardProgress(
       Number.isFinite(order.at)
     ) {
       row.orders = Math.min(1000, row.orders + 1);
+      if (next.policy.formatTempo && row.lastOrderAt !== undefined && order.at >= row.lastOrderAt)
+        row.previousOrderAt = row.lastOrderAt;
       row.lastOrderAt = Math.max(row.lastOrderAt ?? 0, order.at);
     }
     if (after.match.status === 'ended')

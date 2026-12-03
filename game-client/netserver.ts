@@ -1,3 +1,4 @@
+import { officialRewardPolicy } from '../packages/server/src/matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
 import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
@@ -660,7 +661,7 @@ async function createHostedMatch(
   id: string,
   mapId: MapId = DEFAULT_MAP_ID,
   modeId?: string,
-  requestedTimeScale?: number, goldActions?: boolean,
+  requestedTimeScale?: number, goldActions?: boolean, official = true,
 ): Promise<HostedMatch> {
   let connected = 0; // live players in THIS match (gates substitutes, not delegated Stewards)
   // CORP-5: битва корпораций. Её мир собирает оркестратор (`raiseAvaBattle`), а не `newGame`.
@@ -716,7 +717,6 @@ async function createHostedMatch(
   if (!restoredSnap) initialState = withGoldActions(initialState, goldActions);
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
-  // Restored sessions keep their persisted mode, including corporation battles.
   // A NET seat is not a bot: every seat here is claimable by a human, and the
   // server-side AI merely stands in for an empty chair (`humans` is the live truth).
   // Strip the static `ai` branding newGame took from the seat config, or two humans
@@ -859,7 +859,7 @@ async function createHostedMatch(
     initialSessionFactions: restoredSnap?.sessionFactions,
     initialSessionProvinceOwners: restoredSnap?.sessionProvinceOwners,
     initialEconomyActivity: restoredSnap?.economyActivity,
-    ...(!ava ? { matchRewardPolicy: metaCatalog.finalMatch } : {}),
+    ...(!ava ? { matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, matchTimeScale, official, initialState.modeId) } : {}),
     careerAccounts: AUTH ? await nickSeatAccounts(accountStore, userStore, id)() : {},
     initialSeq: restoredSnap?.seq, // resume the action counter — else the optimistic-by-seq
     // store drops post-restart saves until seq climbs back past the stored value
@@ -1304,7 +1304,7 @@ const restoredCount = hosted.filter((h) => h.restored).length;
  * хоста), а `hosted` пополняется, иначе её таймеры не остановит и состояние не сбросит на
  * диск выход по SIGINT (см. конец файла).
  */
-async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean, reservedId?: string): Promise<HostedMatch> {
+async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean, reservedId?: string, official = true): Promise<HostedMatch> {
   if (shuttingDown) throw new Error('E_SHUTTING_DOWN');
   await retireFinishedHosts();
   const release = archiveViews.reserveHostRoom();
@@ -1314,7 +1314,7 @@ async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, time
       registry.has(candidate) || (await matchStore.load(candidate)) !== null ||
       !!(pool && (await pool.query('SELECT 1 FROM ffa_rotation WHERE match_id=$1', [candidate])).rowCount),
     );
-    const h = await createHostedMatch(id, mapId, modeId, timeScale, goldActions);
+    const h = await createHostedMatch(id, mapId, modeId, timeScale, goldActions, official);
     hosted.push(h);
     release();
     registry.register(h.room, browserMeta(h.room));
@@ -1799,7 +1799,7 @@ const server = createMultiplayerServer({
         // бы второй перечень режимов, который молча разъедется с `data/modes.json`.
         modeIds: Object.keys(data.modes),
         settings: hostMatchSettings(TIME_SCALE), createMatch: async (request) => {
-          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions);
+          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, undefined, false);
           return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
         },
         // Квота на учётку: не больше трёх ИДУЩИХ партий, созданных ею (`createQuota`).
