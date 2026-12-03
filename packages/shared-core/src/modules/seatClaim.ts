@@ -71,10 +71,10 @@ const COUNCIL_MAX = 2;
 
 export const seatClaimModule: GameModule = {
   id: 'seatClaim',
-  version: '1.1.0',
+  version: '1.2.0',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
-      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number> };
+      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; pursuitRank?: number };
 
       const player = h.state.players[action.playerId];
       if (!player) return h.reject('E_UNKNOWN_PLAYER');
@@ -109,11 +109,19 @@ export const seatClaimModule: GameModule = {
 
       // Всё проверено — только теперь пишем. Частично применённая заявка была бы хуже
       // отказа: место числилось бы заявленным с половиной выбора.
-      if (payload.heroPresets !== undefined || payload.heroStars !== undefined) {
-        const presets = payload.heroPresets === undefined ? {} : payload.heroPresets;
-        if (!presets || typeof presets !== 'object' || Array.isArray(presets) ||
-            Object.entries(presets).some(([id, skills]) => !validHeroPreset(id, skills, h.ctx.data)))
-          return h.reject('E_BAD_PAYLOAD');
+      if (payload.heroPresets !== undefined || payload.heroStars !== undefined || payload.pursuitRank !== undefined) {
+        const requested = payload.heroPresets === undefined ? {} : payload.heroPresets;
+        if (!requested || typeof requested !== 'object' || Array.isArray(requested)) return h.reject('E_BAD_PAYLOAD');
+        const presets: HeroSkillPresets = {};
+        for (const [id, picks] of Object.entries(requested)) {
+          // A profile may have equipped the card after this room pinned an older catalogue.
+          const compatible = Array.isArray(picks) && !h.ctx.data.heroAbilities.pursuit
+            ? picks.map(key => key === 'pursuit' ? null : key) : picks;
+          if (!validHeroPreset(id, compatible, h.ctx.data)) return h.reject('E_BAD_PAYLOAD');
+          presets[id] = compatible;
+        }
+        const rank = payload.pursuitRank ?? 0;
+        if (!Number.isInteger(rank) || rank < 0 || rank > 4) return h.reject('E_BAD_PAYLOAD');
         player.heroSkillPresets = deepClone(presets);
         for (const hero of Object.values(h.state.heroes ?? {})) {
           if (hero.owner !== action.playerId) continue;
@@ -121,6 +129,13 @@ export const seatClaimModule: GameModule = {
             const stars = payload.heroStars?.[hero.archetype] ?? 1;
             if (!Number.isSafeInteger(stars) || stars < 0 || stars > (h.ctx.data.heroGrades[hero.grade ?? 'common']?.skillSlots ?? 1)) return h.reject('E_BAD_PAYLOAD');
             hero.stars = stars;
+          }
+          if (hero.abilities) hero.abilities = hero.abilities.filter(key => key !== 'pursuit');
+          delete hero.pursuit;
+          delete hero.pursuitRank;
+          if (rank && hero.archetype && h.ctx.data.heroAbilities.pursuit && !h.ctx.data.heroes[hero.archetype]?.boss) {
+            hero.pursuitRank = rank;
+            (hero.abilities ??= []).push('pursuit');
           }
           applyHeroSkillPreset(hero, presets, h.ctx.data);
         }

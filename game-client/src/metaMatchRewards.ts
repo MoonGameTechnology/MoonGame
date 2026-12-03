@@ -48,6 +48,7 @@ export function matchRewardsHtml(
     sovereigns += receipt.sovereignsGranted ?? 0;
     calculation ??= receipt.matchReward;
     const grant = receipt.matchReward?.collectionReward;
+    if (grant?.pursuitRank) finds.push(tData('Interception Course') + ' · ' + grant.pursuitRank);
     if (grant?.hero) finds.push(tData(data.heroes[grant.hero]?.name ?? grant.hero) + ' · ' +
       (grant.copies ? t('collection.copies', { n: grant.copies }) : t('collection.shards', { n: grant.shards })));
     if (grant?.scientist) finds.push(tData(data.scientists[grant.scientist]?.name ?? grant.scientist) + ' · ' +

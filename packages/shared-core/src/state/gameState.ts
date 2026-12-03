@@ -1420,8 +1420,8 @@ export interface MarketOrder {
  *  cooldowns. Acts from its current node (`location`); a reserve hero is raised where the
  *  player chooses with `hero.spawn` (the legacy `hero.move` is gone, AUD-18). */
 export interface Hero {
-  /** Instance id — the key under which this hero lives in `GameState.heroes`.
-   *  Identifies the hero across events (death/respawn) independently of `owner`. */
+  pursuitRank?: number;
+  pursuit?: { fleetId: string; target: string; until: number; goal: FleetResume };
   id: string;
   owner: PlayerId;
   /** SEAT identity of a main hero — the callsign the player signed in with, or the

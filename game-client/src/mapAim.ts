@@ -99,6 +99,7 @@ export function engageCandidates(): Array<EngageCandidate & { fleet: Fleet }> {
   const out: Array<EngageCandidate & { fleet: Fleet }> = [];
   for (const g of Object.values(s.fleets)) {
     if (g.owner === ME || sumUnits(g.units) <= 0) continue;
+    if (heroAim?.abilityId === 'pursuit' && !battleHostility(s)(ME, g.owner)) continue;
     // Ракету корабли не бьют (решение владельца 2026-10-06): её сбивают ПРО и челноки.
     if (isMissileFleet(g, data)) continue;
     if (!fleetSeen(g)) continue;
@@ -112,7 +113,7 @@ export function engageCandidates(): Array<EngageCandidate & { fleet: Fleet }> {
 /** «Атака» взведена: каждая цель — в красных уголках, чтобы было видно, КОГО можно
  *  ударить (раньше прицел не рисовал ничего, и кнопка читалась как сломанная). */
 export function drawEngageTargets(now: number) {
-  if (!engageAim) return;
+  if (!engageAim && heroAim?.abilityId !== 'pursuit') return;
   for (const c of engageCandidates()) targetBrackets(c.x, c.y, 14, now, HOSTILE);
 }
 

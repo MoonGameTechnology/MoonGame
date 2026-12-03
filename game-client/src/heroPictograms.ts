@@ -184,6 +184,8 @@ const ICONS: Record<string, Record<string, { svg: string; [key: string]: unknown
   }
 };
 export function heroPictogram(kind: 'abilities' | 'skills' | 'passives', id: string): string {
+  if (kind === 'abilities' && id === 'pursuit')
+    return '<span class="hero-pictogram hero-intercept" aria-hidden="true">⌖</span>';
   const icon = ICONS[kind]?.[id];
   return icon ? `<span class="hero-pictogram" style="color:${icon.color}">${icon.svg}</span>` : '';
 }

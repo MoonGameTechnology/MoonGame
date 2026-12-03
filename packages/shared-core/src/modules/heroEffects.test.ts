@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
+import { movementModule } from './movement';
 import { heroModule } from './hero';
 import { heroEffectsModule } from './heroEffects';
 import { combatModule } from './combat';
@@ -30,6 +31,7 @@ const data: GameData = parseGameData({
   sectorKinds: { planet: { scoreValue: 50, capturable: true, buildable: true, orbit: true } },
   planetTypes: { terran: { productionBonus: 0, defenseBonus: 0 } },
   heroAbilities: {
+    pursuit: { name: 'Interception Course', type: 'pursuit', cooldownHours: 24, range: 0 },
     // recall: range-0, untargeted; the 24h cooldown is the whole cost.
     recall: { name: 'Отзыв', type: 'recall', cooldownHours: 24, range: 0 },
     // rally: a time-boxed self-aura — +10% combat.damage to own fleets within 300 for 2h.
@@ -171,6 +173,36 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
       ...(over?.battles ? { battles: over.battles } : {}),
     };
   }
+  it('updates the visible target position, preserves the last course on contact loss and accepts a manual stop', () => {
+    const k = createKernel([heroModule, heroEffectsModule, movementModule]);
+    const state = world({ hero: { abilities: ['pursuit'], pursuitRank: 4 } });
+    state.planets.HOME!.links = ['FAR'];
+    state.planets.FAR!.links = ['HOME'];
+    state.players.p2 = player('p2');
+    state.fleets.foe = { id: 'foe', owner: 'p2', location: 'HOME', movement: null, units: [{ unit: 'warship', count: 1 }], traits: [] };
+    const order = act('hero.ability', 'p1', { heroId: 'hero:p1:1', abilityId: 'pursuit', target: 'foe' });
+    const withoutCard = structuredClone(state);
+    delete withoutCard.heroes!['hero:p1:1']!.pursuitRank;
+    expect(errCode(k.applyAction(withoutCard, order, ctx(0)))).toBe('E_NO_ABILITY');
+    const normal = okApply(k.applyAction(state, act('fleet.move', 'p1', { fleetId: 'f1', to: 'HOME' }), ctx(0))).state;
+    const cast = okApply(k.applyAction(state, order, ctx(0))).state;
+    const plainTime = normal.fleets.f1!.movement!.arrivesAt;
+    expect(cast.fleets.f1!.movement!.arrivesAt).toBeCloseTo(plainTime / 1.2, -1);
+    expect(cast.heroes!['hero:p1:1']!.pursuit).toMatchObject({ goal: { to: 'HOME' }, until: 24 * HOUR });
+    const stop = okApply(k.applyAction(cast, act('fleet.stop', 'p1', { fleetId: 'f1' }, 2), ctx(1000))).state;
+    expect(stop.heroes!['hero:p1:1']!.pursuit).toBeUndefined();
+    const moving = structuredClone(cast);
+    moving.fleets.foe!.location = null;
+    moving.fleets.foe!.movement = { from: 'FAR', to: 'HOME', departedAt: 0, arrivesAt: HOUR };
+    const tracked = okAdvance(k.advanceTo(moving, ctx(HOUR / 12))).state;
+    expect(tracked.heroes!['hero:p1:1']!.pursuit?.goal).toEqual({ toEdge: { from: 'FAR', to: 'HOME', t: 1 / 12 } });
+    const lost = structuredClone(tracked);
+    delete lost.fleets.foe;
+    const final = okAdvance(k.advanceTo(lost, ctx(HOUR / 6))).state;
+    expect(final.heroes!['hero:p1:1']!.pursuit).toBeUndefined();
+    expect(final.fleets.f1!.movement?.parkT).toBeCloseTo(1 / 12);
+  });
+
   const cast = (seq = 1) => act('hero.ability', 'p1', { heroId: 'hero:p1:1', abilityId: 'recall' }, seq);
 
   it('warps the hero ship home to its capital and follows the node memory', () => {

@@ -33,6 +33,7 @@ export interface MetaOperationState {
 }
 
 export interface MetaEconomyAccount {
+  pursuitRank?: number;
   mailbox?: import('./accountMail').AccountMail[];
   heroCollection?: Record<string, import('./commanderCollection').HeroCollectionEntry>;
   scientistShards?: Record<string, number>;

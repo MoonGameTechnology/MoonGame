@@ -11,6 +11,7 @@
  * return commits cost + the `fx:<type>` cooldown; any `h.reject(code)` throws and the
  * kernel discards the whole draft (fail-secure, cost included).
  */
+import { castPursuit, registerPursuit } from './hero/pursuit';
 import { hoursToMs } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { PlanetId } from '../state/gameState';
@@ -261,8 +262,10 @@ function revealZoneFactor(h: HandlerContext, taking: string, at: PlanetId): numb
 
 export const heroEffectsModule: GameModule = {
   id: 'heroEffects',
-  version: '1.4.0', // Defensive auras join the incoming fleet mitigation pool.
+  version: '1.5.0', // Legendary interception course.
   setup(api) {
+    registerPursuit(api);
+    api.provideCapability<HeroEffect>('hero.effect.pursuit', castPursuit);
     api.provideCapability<HeroEffect>('hero.effect.recall', recall);
     api.provideCapability<HeroEffect>('hero.effect.aura', aura);
     api.provideCapability<HeroEffect>('hero.effect.reveal', reveal);

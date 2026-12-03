@@ -3338,6 +3338,8 @@ export const es: Record<string, string> = {
   'mail.ava': 'Premio de batalla corporativa',
   'collection.scientist.note': 'Elige un científico para toda la partida.',
   'collection.research': 'Tiempo de investigación en su rama −10%',
+  'data.interception-course': 'Rumbo de intercepción',
+  'hero.ability.pursuit.desc': 'Persigue una flota enemiga visible. +10/13/16/20% de velocidad durante 6/10/16/24 horas de juego. Si pierdes contacto, sigue hasta su última posición conocida.',
   'collection.shards': 'Fragmentos · {n}',
   'collection.copies': 'Copias ★1 · {n}',
   'collection.merge': 'Fusionar a ★{n}',

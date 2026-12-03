@@ -4150,6 +4150,8 @@ export const ru: Record<string, string> = {
   'mail.ava': 'Награда за битву корпораций',
   'collection.scientist.note': 'Выберите одного учёного на эту партию. Его специализация действует до конца матча.',
   'collection.research': 'Время исследований своей ветки −10%',
+  'data.interception-course': 'Курс перехвата',
+  'hero.ability.pursuit.desc': 'Флот следует за видимым противником. Скорость +10/13/16/20% на 6/10/16/24 игровых часа. Если цель скроется, флот продолжит путь к её последней известной точке.',
   'collection.shards': 'Осколки · {n}',
   'collection.copies': 'Копии ★1 · {n}',
   'collection.merge': 'Собрать ★{n}',

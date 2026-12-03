@@ -37,6 +37,12 @@ export type FleetCourse = (
 // флот летит своим кратчайшим путём до последнего мира перед ней и встаёт там, вместо отказа.
 // Граница прямо у старта — отказ, как без флага: лететь некуда.
 
+function cancelPursuit(h: HandlerContext, fleetId: string): void {
+  for (const hero of Object.values(h.state.heroes ?? {})) {
+    if (hero.pursuit?.fleetId === fleetId) delete hero.pursuit;
+  }
+}
+
 /** A target a `fleet.move` can aim at: a node, or a continuous point on a lane. */
 interface MovePayload {
   fleetId: string;
@@ -522,7 +528,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.14.0',
+  version: '1.15.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -660,6 +666,7 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
+      cancelPursuit(h, fleet.id);
       const err = setCourse(h, fleet, payload as MovePayload, action.playerId, false, true);
       if (err !== null) return h.reject(err);
     });
@@ -675,6 +682,7 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
+      cancelPursuit(h, fleet.id);
       const mv = fleet.movement;
       if (fleet.battleId && fleet.resume?.ordered) {
         delete fleet.resume;

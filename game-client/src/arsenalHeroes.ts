@@ -15,7 +15,7 @@ interface PresetView {
 }
 
 export function presetSlots(id: string, layout: ReturnType<typeof heroSkillLayout>, presets: HeroSkillPresets) {
-  const chosen = presets[id] ?? layout.pool;
+  const chosen = presets[id] ?? layout.pool.filter(key => key !== 'pursuit');
   return Array.from({ length: layout.removable }, (_, i) => chosen[i] ?? null);
 }
 
@@ -29,9 +29,10 @@ export function replaceArsenalSkill(hero: string, presets: HeroSkillPresets, slo
   return slots;
 }
 
-function skillLabel(key: string): string {
+function skillLabel(key: string, rank?: number): string {
   const passive = data.heroPassives[key];
   const def = passive ?? data.heroAbilities[key]!;
+  if (key === 'pursuit') return heroPictogram('abilities', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${rank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
   return heroPictogram(passive ? 'passives' : 'abilities', key) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
@@ -59,12 +60,12 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     ? `<div class="ar-hero-skill">🔒 ${t('hero.slot.required-stars', { n: index + Number(!!locked) + 1 })}</div>`
     :
     `<button type="button" data-ar-for-hero="${esc(id)}" data-ar-skill-slot="${index}" aria-expanded="${view.presetSlot === index}"${disabled}>` +
-    (key ? skillLabel(key) : `<span aria-hidden="true">＋</span><b>${t('hero.slot.empty')}</b>`) + '</button>').join('');
+    (key ? skillLabel(key, progress?.pursuitRank) : `<span aria-hidden="true">＋</span><b>${t('hero.slot.empty')}</b>`) + '</button>').join('');
   const index = view.presetSlot;
   let picker = '';
   if (index !== undefined && index >= 0 && index < open) {
-    const choices = layout.pool.filter(key => key !== slots[index]).map(key =>
-      `<button type="button" data-ar-skill-pick="${esc(key)}"${disabled}>${skillLabel(key)}</button>`).join('');
+    const choices = layout.pool.filter(key => key !== slots[index] && (key !== 'pursuit' || progress?.pursuitRank)).map(key =>
+      `<button type="button" data-ar-skill-pick="${esc(key)}"${disabled}>${skillLabel(key, progress?.pursuitRank)}</button>`).join('');
     const current = slots[index];
     const selected = current ? data.heroAbilities[current] ?? data.heroPassives[current] : undefined;
     const description = selected?.description ? `<p>${esc(t(selected.description))}</p>` : '';
