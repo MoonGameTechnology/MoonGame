@@ -714,6 +714,9 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       else if (tab === 'hulls') hull = keep.id;
       else if (tab === 'heroes') hero = keep.id;
       else stock = keep.id;
+    } else if (tab === 'stock') {
+      stock = undefined;
+      sheetOpen = false;
     }
     return {
       items: shown,
