@@ -17,10 +17,10 @@
  * для всей корпорации, и он же применяет купленный стиль здесь или на вкладке «Корпорация».
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
-import type { WheelKind } from '../../packages/protocol/src/cardWheel';
+import type { WheelKind, WheelWalletPrize } from '../../packages/protocol/src/cardWheel';
 import { wheelMotion, type WheelMotion } from './shopWheelMotion';
 import { motionChosen, reducedMotionAsked } from './graphicsPrefs';
-import { shopWheelHtml } from './shopWheel';
+import { shopWheelHtml, prizeSector } from './shopWheel';
 import { CORP_HQ } from '../../decisions/corpBase';
 import { corpLook, styleOfferState, type StyleOfferState } from '../../decisions/corpStyle';
 import type { CommerceOffer } from '../../packages/protocol/src/commerce';
@@ -128,6 +128,7 @@ export interface ShopState {
   wheelKind?: WheelKind;
   wheelMotion?: WheelMotion;
   wheelPrizeId?: string;
+  wheelWalletPrize?: WheelWalletPrize;
   wheelPrizeQuantity?: number;
   walletBalance?: number | null;
   warrants: number;
@@ -379,7 +380,7 @@ export function shopHtml(s: ShopState): string {
     `<div class="sh-list" role="tabpanel">` +
     (fiatClosed ? `<section class="sh-prem" role="status"><b>${t('shop.pay.soon')}</b><p class="sh-note">${t('shop.pay.closed')}</p></section>` : '') +
     (s.tab === 'premium' ? premiumBoxHtml(s, view) : '') +
-    (wheel ? statusHtml(s.notice) + shopWheelHtml(wheel, s.wheelKind ?? 'speedup', balance ?? 0, s.busy, view.materials.find(m => m.id === s.wheelPrizeId), s.wheelPrizeQuantity, s.wheelMotion) : fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
+    (wheel ? statusHtml(s.notice) + shopWheelHtml(wheel, s.wheelKind ?? 'speedup', balance ?? 0, s.busy, view.materials.find(m => m.id === s.wheelPrizeId), s.wheelPrizeQuantity, s.wheelMotion, s.wheelWalletPrize) : fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
     (s.wide && !fiatClosed && !wheel ? `<aside class="sh-detail">${shopDetailHtml(s)}</aside>` : '') +
     '</div>'
   );
@@ -587,6 +588,8 @@ export function initShop(host: ShopHost): {
     if (live) lastView = live;
     else if (!client.busy()) lastView = null;
     const guest = st.kind === 'guest';
+    const receipt = acting === 'wheel' && st.kind === 'done' && st.receipt?.kind === 'store-spin' ? st.receipt : undefined;
+    const material = receipt?.materials?.[0];
     return {
       view: guest ? null : (live ?? lastView),
       offers: client.offers(),
@@ -598,12 +601,14 @@ export function initShop(host: ShopHost): {
       confirm,
       status: readStatus(st),
       wheelKind,
-      ...(acting === 'wheel' && st.kind === 'done' && st.receipt?.materials?.[0] ? {wheelPrizeId: st.receipt.materials[0].materialId, wheelPrizeQuantity: st.receipt.materials[0].quantity} : {}),
+      ...(material ? { wheelPrizeId: material.materialId, wheelPrizeQuantity: material.quantity } : {}),
+      ...(receipt?.sovereignsGranted ? { wheelWalletPrize: { currency: 'sovereigns', amount: receipt.sovereignsGranted } } : {}),
+      ...(receipt?.warrants ? { wheelWalletPrize: { currency: 'warrants', amount: receipt.warrants } } : {}),
       notice: acting === 'detail' || (acting === 'wheel' && st.kind === 'failed') ? actionNotice(st) : null,
       dailyNotice: acting === 'daily' ? actionNotice(st) : null,
       wide,
       ...(host.walletBalance ? { walletBalance: host.walletBalance() } : {}),
-      warrants: host.warrants(),
+      warrants: receipt?.warrants && live?.warrants !== undefined ? live.warrants : host.warrants(),
       now: host.now(),
       corpStyle: client.corpStyle(),
     };
@@ -611,10 +616,10 @@ export function initShop(host: ShopHost): {
 
   function paint(): void {
     const s = state();
-    if (acting === 'wheel' && s.view?.cardWheel && s.wheelPrizeId) {
+    if (acting === 'wheel' && s.view?.cardWheel && (s.wheelPrizeId || s.wheelWalletPrize)) {
       const hours = s.view.materials.find(m => m.id === s.wheelPrizeId)?.card?.hours;
-      const tiers = s.view.cardWheel.tiers;
-      spin.land(tiers.findIndex(tier => tier.minutes === Math.round((hours ?? 0) * 60)), tiers.length);
+      const sector = prizeSector(s.view.cardWheel, hours, s.wheelWalletPrize?.currency);
+      spin.land(sector.index, sector.size);
     } else if (acting !== 'wheel' || !s.view || client.status().kind === 'failed') spin.reset();
     s.wheelMotion = spin.read();
     const root = host.root();

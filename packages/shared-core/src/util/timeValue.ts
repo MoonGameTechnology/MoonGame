@@ -44,6 +44,19 @@ export function resourceForHours(resource: string, hours: number, def: TimeValue
   return unit > 0 && hours > 0 ? hours / unit : 0;
 }
 
+/**
+ * Older pinned kernels pay floor(hours / unitHours). Use their own exchange rate
+ * for the exact face value and their original budget. Infinity means no valid quote.
+ */
+export function resourceCardHours(resource: string, hours: number, units: number | undefined, def: TimeValueDef, fixed: boolean): number {
+  if (fixed || units === undefined) return hours;
+  const unit = unitHours(resource, def);
+  const cost = units * unit;
+  // Floating point multiplication/division can land just below the integer.
+  const quoted = resourceForHours(resource, cost, def) < units ? cost * (1 + Number.EPSILON) : cost;
+  return Math.floor(resourceForHours(resource, quoted, def)) === units ? quoted : Infinity;
+}
+
 /** Набор эталонного часа, умноженный на `hours`: ровно `hours` ЭЧ. */
 export function hourBundle(hours: number, def: TimeValueDef): ResourceBag {
   const bag: ResourceBag = {};

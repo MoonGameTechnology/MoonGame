@@ -1,4 +1,5 @@
 import type { GameState } from '../../packages/shared-core/src';
+import { fixedResourceCards } from './matchRulesCatalog';
 import { resourceCards, type CardStock } from '../../decisions/speedupOffer';
 import { t } from '../../localization/runtime';
 import { cardTile } from './inventoryCard';
@@ -14,12 +15,12 @@ export function resourceTiles(cards: readonly ResourcePrize[]): string {
   return `<div class="match-card-grid">${cards.map(card => {
     const name = stockCardName(card.id, card.hours, card.resource);
     const label = t('rescard.card.button', { n: card.amount, card: name, count: card.count });
-    return `<button type="button" class="match-card-tile" data-rc-card="${esc(card.id)}" aria-label="${esc(label)}" title="${esc(label)}">${cardTile(card, card.count, '+' + card.amount)}</button>`;
+    return `<button type="button" class="match-card-tile" data-rc-card="${esc(card.id)}" aria-label="${esc(label)}" title="${esc(label)}">${cardTile(card, card.count, '+' + card.amount)}${card.resource ? '' : '<small>' + esc(name) + '</small>'}</button>`;
   }).join('')}</div>`;
 }
 
-function choices(state: GameState, me: string, resource: string) {
-  return resourceCards(state, me, resource, ctx(state.time, state), cardStock());
+export function matchResourceChoices(state: GameState, me: string, resource: string) {
+  return resourceCards(state, me, resource, ctx(state.time, state), cardStock(), fixedResourceCards());
 }
 
 export function shortageOffers(state: GameState, me: string, price: Record<string, number>, payNow = 1): string {
@@ -28,7 +29,7 @@ export function shortageOffers(state: GameState, me: string, price: Record<strin
   return Object.entries(price).map(([resource, cost]) => {
     const required = cost * payNow;
     const missing = Math.ceil(required - (have[resource] ?? 0));
-    if (missing <= 0 || !choices(state, me, resource).length) return '';
+    if (missing <= 0 || !matchResourceChoices(state, me, resource).length) return '';
     const label = t('rescard.shortage', { resource: t('hud.resource.' + resource), n: missing });
     return `<button type="button" class="match-card-shortage btn-second" data-rc-short="${esc(resource)}" data-required="${required}">${esc(label)}</button>`;
   }).join('');
@@ -47,7 +48,7 @@ export function installCardShortages(state: () => GameState, player: () => strin
       const current = state();
       const missing = required - (current.players[me]?.resources[resource] ?? 0);
       return match && match === serverMatchId() && me === player() && missing > 0
-        ? choices(current, me, resource) : [];
+        ? matchResourceChoices(current, me, resource) : [];
     };
     const cards = available();
     if (!cards.length) return;

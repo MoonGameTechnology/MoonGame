@@ -196,7 +196,7 @@ export class MatchRoom {
   readonly id: string;
 
   readonly ruleset?: MatchRulesetBinding;
-  private readonly rulesCatalog?: MatchRulesCatalog;
+  readonly rulesCatalog?: MatchRulesCatalog;
   private readonly projection: RulesetProjection;
   private readonly kernel: Kernel;
   private readonly data: GameData;
