@@ -30,7 +30,7 @@ export interface ProfileApiDeps {
   bots?: Pick<BotRosterStore, 'findByLogin' | 'recentMatches'>;
   registrationRewards?: RegistrationRewardStore;
   /** A running premium account (Meta): shown as the profile frame. */
-  premium?(accountId: string): Promise<boolean>;
+  activePremiumUntil?(accountId: string): Promise<number | null>;
   /** The account's meta-economy cosmetics: season looks it may wear and season medals. */
   cosmetics?(accountId: string): Promise<string[]>;
   /** Pays reached medal degrees not paid yet (`medalRewards.ts`). */
@@ -50,12 +50,12 @@ function wornLooks(stored: ProfileAppearance, owned: readonly string[]): Profile
 export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): void {
   const limited = slidingWindowIpLimiter({ now: Date.now, max: 120, windowMs: 60_000 });
   const view = async (id: string, login: string, owner = true): Promise<PlayerProfile> => {
-    const [stored, progress, xp, premium, cosmetics] = await Promise.all([
+    const [stored, progress, xp, premiumUntil, cosmetics] = await Promise.all([
       deps.profiles.appearance(id),
       deps.profiles.progress(id),
       deps.commanders.xpOf(id),
       // The frame is decoration: a failed read leaves it off, never the whole profile.
-      deps.premium?.(id).catch(() => false) ?? false,
+      deps.activePremiumUntil?.(id).catch(() => undefined),
       deps.cosmetics?.(id).catch(() => [] as string[]) ?? ([] as string[]),
     ]);
     const looks = ownedLooks(cosmetics);
@@ -71,7 +71,8 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
       : undefined;
     const career = await deps.profiles.career?.(id);
     const frame = {
-      ...(premium ? { premium: true as const } : {}),
+      ...(premiumUntil ? { premium: true as const } : {}),
+      ...(owner && premiumUntil !== undefined ? { premiumUntil } : {}),
       statistics: { matches: progress.matches ?? 0, wins: progress.wins ?? 0 },
       ...(career !== undefined ? { career } : {}),
       ...(corporation !== undefined ? { corporation } : {}),

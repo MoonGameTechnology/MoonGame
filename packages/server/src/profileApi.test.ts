@@ -56,7 +56,7 @@ describe.skipIf(!process.env.DATABASE_URL)('durable profile store', () => {
 });
 
 async function fixture(
-  option?: ProfileApiDeps['bots'] | ProfileApiDeps['premium'],
+  option?: ProfileApiDeps['bots'] | ProfileApiDeps['activePremiumUntil'],
   corporations?: ProfileApiDeps['corporations'],
   friends?: ProfileApiDeps['friends'],
   cosmetics?: ProfileApiDeps['cosmetics'],
@@ -76,7 +76,7 @@ async function fixture(
     corporations,
     users,
     commanders,
-    ...(premium ? { premium } : {}),
+    ...(premium ? { activePremiumUntil: premium } : {}),
     ...(cosmetics ? { cosmetics } : {}),
     ...(bots ? { bots } : {}),
     identify: async (request) => {
@@ -342,10 +342,11 @@ describe('profile API authority and public projection', () => {
 
   it('shows a running premium as a frame to everyone, and a failed premium read leaves it off', async () => {
     let failing = false;
+    const expiry = Date.now() + 60_000;
     const holders = new Set<string>();
     const { app, alice } = await fixture(async (id) => {
       if (failing) throw Error('meta down');
-      return holders.has(id);
+      return holders.has(id) ? expiry : null;
     });
     holders.add(alice);
     try {
@@ -354,7 +355,8 @@ describe('profile API authority and public projection', () => {
           await app.inject({ url: `/profiles?login=${login}`, headers: { authorization: who } })
         ).json();
       expect((await read('Bob', 'Alice')).premium).toBe(true);
-      expect((await read('Alice', 'Alice')).premium).toBe(true);
+      expect(await read('Bob', 'Alice')).not.toHaveProperty('premiumUntil');
+      expect(await read('Alice', 'Alice')).toMatchObject({ premium: true, premiumUntil: expiry });
       expect(await read('Alice', 'Bob')).not.toHaveProperty('premium');
       failing = true;
       const fallback = await read('Bob', 'Alice');

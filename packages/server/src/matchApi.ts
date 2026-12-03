@@ -2,9 +2,9 @@ import { isPrivateMatch } from '@void/protocol';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MatchRegistry } from './matchRegistry';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { validSeatName } from '@void/protocol';
+import { validMatchName, validSeatName } from '@void/protocol';
 import { matchCreationPermitted, registerMatchCapabilitiesApi } from './matchCapabilitiesApi';
-import { parseMatchSettings, type MatchSettingsPolicy } from './matchSettings';
+import { parseMatchSettings, PLAYER_MATCH_LIMIT, type MatchSettingsPolicy } from './matchSettings';
 export { registerMatchCapabilitiesApi };
 
 /**
@@ -93,6 +93,8 @@ export interface MatchApiDeps {
   privateRooms?: ReturnType<typeof import('./privateMatches').privateMatches>;
   createMatch?(request?: {
     reservedId?: string;
+    name?: string;
+    creatorAccountId?: string;
     mapId?: string;
     modeId?: string;
     timeScale?: number;
@@ -125,7 +127,9 @@ export interface MatchApiDeps {
    *  with `identify`, it turns on the per-account create quota: an account may have at
    *  most `createQuota` running matches that it created through this route. */
   ongoingMatchIds?(): Promise<readonly string[]>;
-  /** Per-account quota on running matches it created (default `CREATE_QUOTA`). */
+  /** Production stores enforce this limit atomically at the first save as well. */
+  ongoingCreatedMatchIds?(accountId: string): Promise<readonly string[]>;
+  /** Per-account quota on running matches it created (default `PLAYER_MATCH_LIMIT`). */
   createQuota?: number;
   /** Injectable clock + limits for the per-IP rate limit (deterministic tests). */
   now?: () => number;
@@ -156,11 +160,6 @@ const RATE_MAX = 30; // create+join attempts per IP per window (shared budget)
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_IPS = 10_000;
 
-/** Running matches one account may have created at once. The per-IP limit alone let a
- *  single account fill the host's whole match capacity in a couple of minutes, and the
- *  matches persist, so nobody could create one after that, restarts included. Three is
- *  enough for a player who sets up games for several groups of friends. */
-const CREATE_QUOTA = 3;
 const CREATE_QUOTA_ACCOUNTS = 10_000; // bounded tracker: oldest account evicted first
 
 export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void {
@@ -180,7 +179,7 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
   const createMatch = deps.createMatch;
   registerMatchCapabilitiesApi(app, deps);
   if (createMatch) {
-    const createQuota = deps.createQuota ?? CREATE_QUOTA;
+    const createQuota = deps.createQuota ?? PLAYER_MATCH_LIMIT;
     /** Account → the matches it created here, each with the order it was recorded in
      *  (pruned to the running ones on the account's next create). In memory: after a
      *  restart older matches no longer count, which a player cannot trigger, so the quota
@@ -224,7 +223,13 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       const parsed = parseMatchSettings(body as Record<string, unknown> | undefined, deps.settings ?? {});
       if (!parsed.ok) return reply.code(400).send({ error: parsed.code });
+      const rawName = (body as { name?: unknown } | undefined)?.name;
+      if (rawName !== undefined && (typeof rawName !== 'string' || !validMatchName(rawName.trim())))
+        return reply.code(400).send({ error: 'E_BAD_MATCH_NAME' });
+      const name = rawName?.trim();
       const picked = {
+        ...(name ? { name } : {}),
+        ...(who && deps.ongoingCreatedMatchIds ? { creatorAccountId: who.accountId } : {}),
         ...(mapId !== undefined ? { mapId } : {}),
         ...(modeId !== undefined ? { modeId } : {}),
         ...parsed.settings,
@@ -234,6 +239,16 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
         if (privateRoom) return createMatch({ ...choice, reservedId: await deps.privateRooms!.reserve(who!, password as string) });
         return choice ? createMatch(choice) : createMatch();
       };
+      if (who && deps.ongoingCreatedMatchIds) {
+        if ((await deps.ongoingCreatedMatchIds(who.accountId)).length >= createQuota)
+          return reply.code(429).send({ error: 'E_MATCH_QUOTA' });
+        try { return await seed(); }
+        catch (error) {
+          if (error instanceof Error && error.message === 'E_MATCH_QUOTA')
+            return reply.code(429).send({ error: 'E_MATCH_QUOTA' });
+          throw error;
+        }
+      }
       const listOngoing = deps.ongoingMatchIds;
       if (!who || !listOngoing) return seed();
       const account = who.accountId;
@@ -352,6 +367,7 @@ function preferencesFrom(query: unknown): {
 
 /** One open match as the feed reports it. */
 export interface OpenMatch {
+  name?: string;
   matchId: string;
   seated: number;
   capacity: number;
@@ -359,7 +375,7 @@ export interface OpenMatch {
 
 export interface OpenMatchesFeedDeps {
   /** Every ongoing match id (durable — from the store, so hibernated matches count too). */
-  listOngoing(): Promise<string[]>;
+  listOngoing(): Promise<Array<string | { matchId: string; name?: string }>>;
   /** Occupied seat count for a match. */
   occupiedSeats(matchId: string): Promise<number>;
   /** Seats per match — a match at this occupancy is full and omitted from the feed. */
@@ -377,9 +393,11 @@ export function registerOpenMatchesFeed(app: FastifyInstance, deps: OpenMatchesF
   app.get('/matches/open', async () => {
     const ids = await deps.listOngoing();
     const open: OpenMatch[] = [];
-    for (const matchId of ids) {
+    for (const row of ids) {
+      const listing = typeof row === 'string' ? { matchId: row } : row;
+      const { matchId } = listing;
       const seated = await deps.occupiedSeats(matchId);
-      if (seated < deps.capacity) open.push({ matchId, seated, capacity: deps.capacity });
+      if (seated < deps.capacity) open.push({ ...listing, seated, capacity: deps.capacity });
     }
     return { open };
   });

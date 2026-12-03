@@ -256,6 +256,10 @@
 #match-create-dialog dt{color:var(--sf-dim);}
 #match-create-dialog dd{margin:0;}
 #match-create-dialog .mcd-field{margin:4px 0 12px;}
+#match-create-dialog .mcd-name{display:block;}
+#match-create-dialog .mcd-name input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;
+  border:1px solid var(--sf-edge);border-radius:8px;background:var(--sf-inset);color:var(--sf-hi);font:inherit;}
+#match-description h2,.mcard .mname b{overflow-wrap:anywhere;}
 #match-create-dialog .mcd-label{display:block;margin-bottom:8px;color:var(--sf-dim);}
 #match-create-dialog .mcd-segs{display:flex;flex-wrap:wrap;gap:8px;}
 #match-create-dialog .mcd-segs .mcd-chip{flex:1 1 0;min-width:56px;}

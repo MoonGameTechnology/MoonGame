@@ -82,6 +82,7 @@ const PERSONAL_ROWS = [
   'DELETE FROM meta_material_listings WHERE seller_id=$1',
   // Заказы стёртого: замороженные под них варранты уходят вместе с кошельком.
   'DELETE FROM meta_market_orders WHERE account_id=$1',
+  'UPDATE matches SET creator_account_id=NULL WHERE creator_account_id=$1',
   'DELETE FROM arsenal WHERE account_id=$1',
   'DELETE FROM meta_wallets WHERE account_id=$1',
   'DELETE FROM meta_market_ledger WHERE account_id=$1',

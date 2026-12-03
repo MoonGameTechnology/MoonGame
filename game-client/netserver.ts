@@ -190,6 +190,7 @@ import {
   nickSeatAccounts,
 } from '../packages/server/src/commanderCredit';
 import { detach } from '../packages/server/src/detach';
+import { snapshotOf, type PlayerMatchDetails } from '../packages/server/src/persistence';
 import { createSnapshotWriter } from '../packages/server/src/snapshotWriter';
 import { commitMatch } from '../packages/server/src/matchCommit';
 import type { StewardPosture } from './src/stewardScreen';
@@ -652,6 +653,7 @@ const MAX_TIMER_MS = 60 * 60_000; // 1h cap, passed as the driver's maxDelayMs
  *  module-level single-match global lives in this closure now, one set per match. */
 
 interface HostedMatch {
+  name?: string;
   id: string;
   room: MatchRoom;
   restored: boolean;
@@ -666,6 +668,7 @@ async function createHostedMatch(
   mapId: MapId = DEFAULT_MAP_ID,
   modeId?: string,
   requestedTimeScale?: number, goldActions?: boolean, official = true,
+  creation?: PlayerMatchDetails,
 ): Promise<HostedMatch> {
   let connected = 0; // live players in THIS match (gates substitutes, not delegated Stewards)
   // CORP-5: битва корпораций. Её мир собирает оркестратор (`raiseAvaBattle`), а не `newGame`.
@@ -886,6 +889,8 @@ async function createHostedMatch(
     ...(GATE ? { gate: new ActionGate({ payloadValidator: isValidActionPayload }) } : {}),
   });
 
+  if (!restoredSnap && creation) await matchStore.save(snapshotOf(room, creation));
+  const name = restoredSnap?.name ?? creation?.name;
   const botSocial = createBotSocial({
     room,
     isBot: (seat) => botSeats.has(seat),
@@ -1177,6 +1182,7 @@ async function createHostedMatch(
     id,
     room,
     restored: !!restoredSnap,
+    ...(name ? { name } : {}),
     fillClosedSeat: () => admitBot(true),
     async flush() {
       if (aiStopped) {
@@ -1255,17 +1261,15 @@ refreshGrantedArsenal = async (accountId) => {
   // каталог учётки обновляет только обычные партии.
   if (user) await syncAccountArsenal({ accountId, login: user.login, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
 };
-/** Метаданные браузера: карта и режим берутся из САМОЙ сессии (`sessionMeta`, BRW-0) —
- *  карта из сохранённого состояния, режим из резолвнутого конфига комнаты. Сборка живёт
- *  в `packages/server`, чтобы у неё был один экземпляр на оба хоста и на тест ленты.
- *  `entryWindowMs` — SES-2.3: новичок занимает свободное место только внутри этого
- *  реального окна от создания сессии. */
-const browserMeta = (room: MatchRoom): MatchMeta =>
-  sessionMeta(room, {
+/** These public lobby fields are independent of the simulation. */
+const browserMeta = ({ room, name }: HostedMatch): MatchMeta => ({
+  ...(name ? { name } : {}),
+  ...sessionMeta(room, {
     timeScale: room.clockScale,
     createdAt: room.createdAt,
     entryWindowMs: ENTRY_WINDOW_MS,
-  });
+  }),
+});
 
 // Restore the durable roster; only an empty ordinary roster may be seeded. Incompatible
 // sessions retain their IDs/snapshots and never fall through to newGame.
@@ -1276,7 +1280,7 @@ for (const id of roster.raise) {
   const h = await skipIncompatibleMatch(() => createHostedMatch(id));
   if (!h) continue;
   hosted.push(h);
-  registry.register(h.room, browserMeta(h.room));
+  registry.register(h.room, browserMeta(h));
   if (!h.restored) await h.flush(); // засеянная партия тоже durable сразу, а не после хода
 }
 // Идущие битвы корпораций возвращаются битвами. Без учёток их некому играть — они ждут в
@@ -1309,7 +1313,7 @@ const restoredCount = hosted.filter((h) => h.restored).length;
  * хоста), а `hosted` пополняется, иначе её таймеры не остановит и состояние не сбросит на
  * диск выход по SIGINT (см. конец файла).
  */
-async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean, reservedId?: string, official = true): Promise<HostedMatch> {
+async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, timeScale?: number, goldActions?: boolean, reservedId?: string, official = true, creation?: PlayerMatchDetails): Promise<HostedMatch> {
   if (shuttingDown) throw new Error('E_SHUTTING_DOWN');
   await retireFinishedHosts();
   const release = archiveViews.reserveHostRoom();
@@ -1319,10 +1323,10 @@ async function hostNewMatch(mapId: MapId = DEFAULT_MAP_ID, modeId?: string, time
       registry.has(candidate) || (await matchStore.load(candidate)) !== null ||
       !!(pool && (await pool.query('SELECT 1 FROM ffa_rotation WHERE match_id=$1', [candidate])).rowCount),
     );
-    const h = await createHostedMatch(id, mapId, modeId, timeScale, goldActions, official);
+    const h = await createHostedMatch(id, mapId, modeId, timeScale, goldActions, official, creation);
     hosted.push(h);
     release();
-    registry.register(h.room, browserMeta(h.room));
+    registry.register(h.room, browserMeta(h));
     // Свежая партия ложится в стор СРАЗУ, а не при первой активности. Иначе её нет в
     // `ongoingMatchIds()` — а именно оттуда следующий старт берёт список (см. `bootRoster`
     // выше), — и рестарт до первого хода стёр бы партию вместе с уже розданным адресом.
@@ -1732,7 +1736,7 @@ const server = createMultiplayerServer({
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
         minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
       registerMatchLikesApi(app, { likes: pool ? new PostgresMatchLikeStore(pool) : new MemoryMatchLikeStore(), profiles: profileStore, load: (id) => matchStore.load(id), reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify: identifySession });
-      registerProfileApi(app, { friends: friendStore, corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, premium: (accountId) => metaEconomy.isPremium(accountId), cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
+      registerProfileApi(app, { friends: friendStore, corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, activePremiumUntil: (accountId) => metaEconomy.activePremiumUntil(accountId), cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
         medalRewards: (accountId, lesson) => settleMedalRewards({ profiles: profileStore, commanders: commanderStore, economy: metaEconomy, table: metaCatalog.medals, news: { users: userStore, corps: corpStore } }, accountId, lesson),
         identify: identifySession });
       push.register(app, identifySession);
@@ -1792,13 +1796,10 @@ const server = createMultiplayerServer({
         // бы второй перечень режимов, который молча разъедется с `data/modes.json`.
         modeIds: Object.keys(data.modes),
         settings: hostMatchSettings(TIME_SCALE), createMatch: async (request) => {
-          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, request?.reservedId, false);
+          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, request?.reservedId, false, request);
           return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
         },
-        // Квота на учётку: не больше трёх ИДУЩИХ партий, созданных ею (`createQuota`).
-        // Без неё одна учётка за пару минут выбирала весь `MAX_HOSTED`, и партии в сторе
-        // переживали рестарт — создать новую не мог больше никто.
-        ongoingMatchIds: () => matchStore.ongoingMatchIds(),
+        ongoingCreatedMatchIds: account => matchStore.ongoingMatchIds(account),
         // Identity = a signature-valid session, RE-CHECKED against the current password: a
         // reset revokes older sessions before they can claim/reclaim a seat (SE-1.x).
         identify: identifySession,

@@ -25,6 +25,7 @@ export const MATCH_ARCHIVE_MS = 7 * MS_PER_DAY;
 
 /** Per-match metadata the browser shows that the simulation itself doesn't carry. */
 export interface MatchMeta {
+  name?: string;
   /** Label of the map/scenario the match runs (the core drops the map id at build). */
   mapId: string;
   /** The ruleset this match runs under (time scale + victory conditions). */
@@ -243,6 +244,7 @@ export class MatchRegistry {
     const kind = matchKind(this.data, entry.meta.modeId);
     return {
       matchId: entry.room.id,
+      ...(entry.meta.name ? { name: entry.meta.name } : {}),
       mapId: entry.meta.mapId,
       rules: entry.meta.rules,
       ...(entry.meta.modeId !== undefined ? { modeId: entry.meta.modeId } : {}),
@@ -302,6 +304,7 @@ export class MatchRegistry {
         const kind = matchKind(this.data, meta.modeId);
         out.archived.push({
           matchId: meta.matchId, mapId: meta.mapId,
+          ...(meta.name ? { name: meta.name } : {}),
           rules: this.archives.rules?.(meta) ?? { timeScale: meta.timeScale },
           ...(meta.modeId !== undefined ? { modeId: meta.modeId } : {}),
           ...(kind !== undefined ? { kind } : {}),

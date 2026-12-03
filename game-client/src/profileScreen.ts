@@ -76,6 +76,7 @@ export interface ProfileView {
   /** Header portrait, a static asset URL; without it the avatar is the callsign's first
    *  letter. */
   face?: string;
+  frame?: boolean;
   /** The editor (`profileStudioHtml`), which places the career block itself. Generated
    *  locally from validated data, never server-provided HTML. */
   studio?: string;
@@ -187,6 +188,7 @@ export function profileCareerHtml(v: ProfileView, titled = true): string {
 export function profileHtml(v: ProfileView): string {
   const nick = v.nick.trim() || t('auth.commander');
   const league = t(leagueKey(accountLevel(v.xp).level));
+  const frame = (v.frame ? ' look-frame' : '') + (v.premium ? ' premium-frame' : '');
   // Subtitle mirrors the mock: «<corp> · Лига: <band>», degrading to the league
   // alone when this commander flies without a corporation.
   const sub =
@@ -195,8 +197,8 @@ export function profileHtml(v: ProfileView): string {
     `<button class="pf-close btn-x" type="button" aria-label="${esc(t('card.close'))}">✕</button>` +
     `<div class="pf-top${v.premium ? ' premium' : ''}${v.banner ? ' look-banner' : ''}">` +
     (v.face
-      ? `<div class="pf-av face"><img src="${esc(v.face)}" alt=""></div>`
-      : `<div class="pf-av">${esc(nick.slice(0, 1).toUpperCase())}</div>`) +
+      ? `<div class="pf-av face${frame}"><img src="${esc(v.face)}" alt=""></div>`
+      : `<div class="pf-av${frame}">${esc(nick.slice(0, 1).toUpperCase())}</div>`) +
     `<div class="pf-who"><div class="pf-nm">${esc(nick)}</div><div class="pf-sub">${sub}</div>${premiumMark(v.premium)}</div>` +
     (v.sovereigns === null
       ? ''
@@ -463,6 +465,7 @@ export function initProfile(host: ProfileHost): {
         owned,
         catalog,
         face: portraitSrc(custom),
+        frame: !!custom.look?.frame,
         ...(custom.premium ? { premium: true } : {}),
         ...(custom.look?.banner ? { banner: true } : {}),
       };

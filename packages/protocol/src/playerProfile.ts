@@ -112,6 +112,8 @@ export interface PlayerProfile extends ProfileAppearance {
   progress: ProfileProgress;
   /** A running premium account: the profile wears its frame. */
   premium?: boolean;
+  /** Owner only, for the hub to retire the frame at expiry. */
+  premiumUntil?: number | null;
   /** Season medals the account holds, highest degree per season; absent when none. */
   seasonMedals?: SeasonMedal[];
   /** Owner's card only: the profile cosmetics the account may wear. */
