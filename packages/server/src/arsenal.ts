@@ -1,5 +1,6 @@
 import {
   parseArsenalItem,
+  RARITIES,
   buildModuleCopies,
   validateArsenalItem,
   type ArsenalItem,
@@ -62,13 +63,19 @@ export function arsenalSnapshotOf(items: readonly ArsenalItem[]): PlayerArsenal 
  *  "mine" from "borrowed for this war" (both live in the one `PlayerArsenal`). */
 export function mergeArsenal(a: PlayerArsenal, b: PlayerArsenal): PlayerArsenal {
   const union = (x: string[], y: string[]): string[] => [...new Set([...x, ...y])].sort();
+  const modules = union(a.modules, b.modules);
+  const rarityOf = (deck: PlayerArsenal, id: string) =>
+    RARITIES.findIndex(tier => tier === (deck.rarity?.[id] ?? 'simple'));
   const stars: Record<string, number> = {}, rarity: Record<string, string> = {};
-  for (const id of union(a.modules, b.modules)) {
-    const picked = !a.modules.includes(id) || (b.stars?.[id] ?? 0) > (a.stars?.[id] ?? 0) ? b : a;
+  for (const id of modules) {
+    // Stars and rarity travel together: two real copies cannot form a better synthetic one.
+    const delta = (b.stars?.[id] ?? 0) - (a.stars?.[id] ?? 0);
+    const betterLoan = b.modules.includes(id) && (delta > 0 || (delta === 0 && rarityOf(b, id) > rarityOf(a, id)));
+    const picked = !a.modules.includes(id) || betterLoan ? b : a;
     if (picked.stars?.[id]) stars[id] = picked.stars[id]!;
     if (picked.rarity?.[id]) rarity[id] = picked.rarity[id]!;
   }
-  return { hulls: union(a.hulls, b.hulls), modules: union(a.modules, b.modules),
+  return { hulls: union(a.hulls, b.hulls), modules,
     ...(Object.keys(stars).length ? { stars } : {}), ...(Object.keys(rarity).length ? { rarity } : {}) };
 }
 

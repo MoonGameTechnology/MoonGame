@@ -20,7 +20,7 @@ const key = (id: string): string => `corp:${id}`;
 const digest = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const bankOf = (a: import('@void/protocol').MetaEconomyAccount): CorpMaterialBank =>
   (a.corpMaterials ??= { available: {}, history: [] });
-const trim = (b: CorpMaterialBank): void => {
+export const trimCorpMaterialHistory = (b: CorpMaterialBank): void => {
   b.history = b.history
     .filter((e) => e.status === 'pending')
     .concat(b.history.filter((e) => e.status !== 'pending').slice(-99));
@@ -125,7 +125,7 @@ export class CorpMaterials {
           amounts: { [materialId]: quantity },
           status: 'complete',
         });
-        trim(bank);
+        trimCorpMaterialHistory(bank);
         await tx.saveReceipt(receipt, fingerprint, { ok: true });
         return { ok: true };
       });
@@ -176,7 +176,7 @@ export class CorpMaterials {
             amounts: Object.fromEntries(Object.entries(t.materials).map(([id, n]) => [id, -n])),
             status: 'pending',
           });
-          trim(b);
+          trimCorpMaterialHistory(b);
           return null;
         },
       );
@@ -222,7 +222,7 @@ export class CorpMaterials {
         response = { ok: false, code: result.code as CorpBuildError };
       } else movement.status = 'spent';
       delete bank.pending;
-      trim(bank);
+      trimCorpMaterialHistory(bank);
       await tx.saveReceipt(`corp-build:${t.id}`, digest(t), response);
       return response;
     });

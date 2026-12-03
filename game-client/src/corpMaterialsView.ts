@@ -14,6 +14,7 @@ const KIND_KEY = {
   contribution: 'corp.materials.contribution',
   construction: 'corp.materials.construction',
   refund: 'corp.materials.refund',
+  arsenal: 'corp.armory.production',
 };
 const STATUS_KEY = {
   complete: 'corp.materials.status.complete',
@@ -57,7 +58,7 @@ export function parseCorpMaterials(raw: unknown): CorpMaterialsView | null {
       !object(r) ||
       typeof r.id !== 'string' ||
       !amount(r.at) ||
-      !['contribution', 'construction', 'refund'].includes(r.kind as string) ||
+      (typeof r.kind !== 'string' || !Object.hasOwn(KIND_KEY, r.kind)) ||
       !['pending', 'spent', 'refunded', 'complete'].includes(r.status as string) ||
       !object(r.amounts) ||
       Object.entries(r.amounts).some(

@@ -67,8 +67,9 @@ export interface MatchStore {
   economyMatchIds?(after?: string, limit?: number): Promise<string[]>;
   load(matchId: string): Promise<MatchSnapshot | null>;
   /** Upsert the snapshot. Optimistic by `seq`: a save with an older `seq` than the
-   *  stored one is a no-op, so a late write can't clobber fresher state. */
-  save(snapshot: MatchSnapshot): Promise<void>;
+   *  stored one is a no-op, so a late write can't clobber fresher state.
+   *  "if-absent" publishes a starting world once, including across competing hosts. */
+  save(snapshot: MatchSnapshot, mode?: 'if-absent'): Promise<void>;
   /** Atomically commit a command's state and receipt. Both adapters must belong to
    * the same backend; unsupported custom stores fail closed at the host boundary. */
   saveWithReceipt?(

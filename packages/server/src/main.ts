@@ -84,6 +84,7 @@ import { registerArsenalApi } from './arsenalApi';
 import { registerMetaMarketApi } from './metaMarketApi';
 import { shelfByXp } from './auctionShelf';
 import { CorpArsenalService } from './corpArsenalService';
+import { registerCorpArsenalProductionApi } from './corpArsenalProductionApi';
 import { registerCorpArsenalApi } from './corpArsenalApi';
 import { registerAvaWarApi } from './avaWarApi';
 import { configurePushDelivery } from './pushDelivery';
@@ -753,6 +754,7 @@ const server = createMultiplayerServer({
             canTrade: async (accountId) => (await stores.commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
             minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => stores.commanderStore.xpOf(accountId)) });
           // Corp-arsenal rentals (ARS-6) — head/officer hands out a corp item.
+          registerCorpArsenalProductionApi(scope, { store: stores.metaEconomy, corps: stores.corpStore }, identify);
           registerCorpArsenalApi(scope, { service: corpArsenalService, identify });
           // CORP-9 — the war of one side for the hub's «Битвы»: served here, where the
           // battle runs, not by the corporations authority. A battle nobody plays this

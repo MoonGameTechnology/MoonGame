@@ -208,6 +208,17 @@ function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: stri
       expect(await store.ongoingMatchIds()).not.toContain(id);
     });
 
+    it('keeps the first deployment when a matchup is raised again at the same sequence', async () => {
+      const store = make();
+      const matchId = uniq('deck');
+      const original = snap(matchId, 0, withTime(state(), 7));
+      await store.save(original, 'if-absent');
+      await Promise.all([10, 11].map(time => store.save(snap(matchId, 0, withTime(state(), time)), 'if-absent')));
+      expect((await store.load(matchId))?.state.time).toBe(7);
+      await store.save(snap(matchId, 1, withTime(state(), 12)));
+      expect((await store.load(matchId))?.state.time).toBe(12);
+    });
+
     it('is optimistic by seq — an older save never clobbers a newer one', async () => {
       const store = make();
       await store.save(snap(uniq('m2'), 10, withTime(state(), 1000)));

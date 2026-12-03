@@ -1,0 +1,8 @@
+[
+  { "defId": "targeting_array", "warehouseLevel": 1, "materials": { "construction_blocks": 12, "engineering_kits": 5 } },
+  { "defId": "shield_booster", "warehouseLevel": 1, "materials": { "construction_blocks": 16, "engineering_kits": 4 } },
+  { "defId": "mine_layer", "warehouseLevel": 2, "materials": { "construction_blocks": 18, "engineering_kits": 8, "command_cores": 1 } },
+  { "defId": "intercept_turret", "warehouseLevel": 2, "materials": { "construction_blocks": 16, "engineering_kits": 10, "command_cores": 1 } },
+  { "defId": "repair_tender", "warehouseLevel": 3, "materials": { "construction_blocks": 30, "engineering_kits": 12, "command_cores": 2 } },
+  { "defId": "tractor_beam", "warehouseLevel": 3, "materials": { "construction_blocks": 24, "engineering_kits": 14, "command_cores": 2 } }
+]

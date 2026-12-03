@@ -84,6 +84,18 @@ describe('per-match durable rule selection', () => {
     expect(await store.load('m')).toEqual(saved);
   });
 
+  it('pins competing AvA launches once and keeps the first deployed deck', async () => {
+    const { registry, old, snapshot } = await setup();
+    const store = new MatchRulesets(registry, old).pinNewMatches(new MemoryMatchStore());
+    snapshot.state.players.p1!.arsenal = { hulls: [], modules: ['ion_engine'] };
+    const competing = structuredClone(snapshot);
+    competing.state.players.p1!.arsenal = { hulls: [], modules: [] };
+    await Promise.all([store.save(snapshot, 'if-absent'), store.save(competing, 'if-absent')]);
+    const saved = await store.load(snapshot.matchId);
+    expect(saved?.ruleset?.id).toBe(old.descriptor.id);
+    expect(saved?.state.players.p1!.arsenal).toEqual(snapshot.state.players.p1!.arsenal);
+  });
+
   it('retains an omitted pin and refuses replacement or a conflicting world version', async () => {
     const { registry, old, latest, snapshot } = await setup();
     const store = new MemoryMatchStore();

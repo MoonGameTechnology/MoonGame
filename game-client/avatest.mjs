@@ -162,11 +162,21 @@ try {
   const charlie = await account('Charlie');
   const bravo = await account('Bravo');
   const outsider = await account('Outsider');
+  // The host checks both founder entitlements and level 10 before accepting a new corporation.
+  const entitlement = { premiumUntil: Date.now() + 86_400_000, premiumAddons: { founder: Date.now() + 86_400_000 } };
+  for (const id of [alpha.accountId, bravo.accountId]) {
+    await db.query('INSERT INTO commander_xp(account_id,xp) VALUES ($1,3000) ON CONFLICT(account_id) DO UPDATE SET xp=3000', [id]);
+    await db.query(
+      `INSERT INTO meta_economy_accounts(account_id,state) VALUES($1,$2::jsonb)
+       ON CONFLICT(account_id) DO UPDATE SET state=meta_economy_accounts.state || $3::jsonb`,
+      [id, JSON.stringify({ materials: [], season: {}, cosmetics: [], counters: {}, operations: {}, itemSources: {}, ...entitlement }), JSON.stringify(entitlement)],
+    );
+  }
   const corpA = (await request('/corps', { token: alpha.token, body: { name: `Alpha ${suffix}` } }, 201)).corpId;
   const corpB = (await request('/corps', { token: bravo.token, body: { name: `Bravo ${suffix}` } }, 201)).corpId;
 
   // A locked two-on-one: the short side's empty seat goes to the host's AI. A matchup
-  // cancelled after its warehouse handout. Corp A lends one hull for each of them.
+  // cancelled after its warehouse handout. Corp A lends a hull to each and an upgraded module to the live battle.
   const now = Date.now();
   await db.query(
     `INSERT INTO ava_challenges(id, challenger_corp, target_corp, cost, status, created_at, expires_at, pause_ends_at)
@@ -180,6 +190,7 @@ try {
   );
   const warItem = `smoke-war-${suffix}`;
   const cancelItem = `smoke-cancel-${suffix}`;
+  const warModule = `smoke-module-${suffix}`;
   await db.query(
     `INSERT INTO arsenal(item_id, account_id, kind, form, def_id, grade, soulbound, durability, origin, acquired_at)
      VALUES ($1, $3, 'hull', 'instance', 'evac_transport', 0, false, 5, 'auction', 0),
@@ -187,11 +198,16 @@ try {
     [warItem, cancelItem, corpA],
   );
   await db.query(
-    `INSERT INTO corp_arsenal_rent(item_id, corp_id, matchup_id, account_id, rented_at)
-     VALUES ($1, $3, $4, $6, 0), ($2, $3, $5, $6, 0)`,
-    [warItem, cancelItem, corpA, battle, cancelled, alpha.accountId],
+    `INSERT INTO arsenal(item_id, account_id, kind, form, def_id, grade, progression, soulbound, durability, origin, acquired_at)
+     VALUES ($1, $2, 'module', 'instance', 'ion_engine', 3, '{"rarity":"mythic"}'::jsonb, false, 5, 'craft', 0)`,
+    [warModule, corpA],
   );
-  report('matchups-seeded', { roster: 3, handouts: 2 });
+  await db.query(
+    `INSERT INTO corp_arsenal_rent(item_id, corp_id, matchup_id, account_id, rented_at)
+     VALUES ($1, $3, $4, $6, 0), ($2, $3, $5, $6, 0), ($7, $3, $4, $6, 0)`,
+    [warItem, cancelItem, corpA, battle, cancelled, alpha.accountId, warModule],
+  );
+  report('matchups-seeded', { roster: 3, handouts: 3 });
 
   // 1. The first AvA pass raises the battle; its roster finds it among their own matches.
   const listed = await until(async () => {
@@ -218,6 +234,9 @@ try {
   assert.equal(raised.state.players['bot:slot_4']?.ai, true);
   assert.ok(raised.state.players[seat].arsenal.hulls.includes('evac_transport'), 'the handout rides into the battle deck');
   assert.ok(!raised.state.players[session.seats[charlie.accountId]].arsenal.hulls.includes('evac_transport'));
+  assert.equal(raised.state.players[seat].arsenal.stars.ion_engine, 3);
+  assert.equal(raised.state.players[seat].arsenal.rarity.ion_engine, 'mythic');
+  assert.equal(raised.state.players[session.seats[charlie.accountId]].arsenal.stars?.ion_engine, undefined);
   report('battle-raised', { matchId, mapId: listed.mapId, sinceBootMs: Date.now() - start });
 
   // CORP-9: the «Битвы» tab. The corporations list the battle among the challenges, and the

@@ -105,9 +105,9 @@ export class PostgresMatchStore implements MatchStore {
     };
   }
 
-  async save(snapshot: MatchSnapshot): Promise<void> {
+  async save(snapshot: MatchSnapshot, mode?: 'if-absent'): Promise<void> {
     if (!snapshot.creatorAccountId) {
-      await this.saveUsing(this.pool, snapshot);
+      await this.saveUsing(this.pool, snapshot, mode);
       return;
     }
     // Serialize the initial writes for one creator, including writes from other hosts.
@@ -120,7 +120,7 @@ export class PostgresMatchStore implements MatchStore {
       );
       if (snapshot.status === 'ongoing' && running.rows.length >= PLAYER_MATCH_LIMIT &&
           !running.rows.some(row => row.id === snapshot.matchId)) throw new Error('E_MATCH_QUOTA');
-      await this.saveUsing(client, snapshot);
+      await this.saveUsing(client, snapshot, mode);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -150,7 +150,7 @@ export class PostgresMatchStore implements MatchStore {
     }
   }
 
-  private async saveUsing(query: Pick<Pool, 'query'>, snapshot: MatchSnapshot): Promise<boolean> {
+  private async saveUsing(query: Pick<Pool, 'query'>, snapshot: MatchSnapshot, mode?: 'if-absent'): Promise<boolean> {
     // Optimistic by seq: only overwrite when our snapshot is at least as new as the
     // stored one (the WHERE on the upsert path drops a stale late write).
     const result = await query.query(
@@ -198,7 +198,7 @@ export class PostgresMatchStore implements MatchStore {
            ), '{}'::jsonb)
          END,
          updated_at   = now()
-       WHERE matches.seq <= EXCLUDED.seq`,
+       WHERE matches.seq <= EXCLUDED.seq AND NOT $22::boolean`,
       [
         snapshot.matchId,
         snapshot.dataVersion,
@@ -230,6 +230,7 @@ export class PostgresMatchStore implements MatchStore {
         snapshot.name ?? null,
         snapshot.creatorAccountId ?? null,
         snapshot.allowPress === true,
+        mode === 'if-absent',
       ],
     );
     return result.rowCount === 1;

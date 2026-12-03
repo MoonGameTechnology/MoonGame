@@ -104,6 +104,23 @@ describe('reward delivery from persisted match facts', () => {
     expect(await receipts.loadAll(initial.matchId)).toHaveLength(1);
     await delivery.stop();
   });
+
+  it('keeps the first deployed AvA deck on a repeated insert through the reward decorator', async () => {
+    const { create, matches } = fixture();
+    const delivery = create();
+    const initial = snapshot();
+    initial.state.players.p1!.arsenal = { hulls: [], modules: ['ion_engine'], stars: { ion_engine: 3 } };
+    const retry = structuredClone(initial);
+    retry.state.players.p1!.arsenal = { hulls: [], modules: [] };
+    try {
+      await delivery.matches.save(initial, 'if-absent');
+      await delivery.matches.save(retry, 'if-absent');
+      const saved = await matches.load(initial.matchId);
+      expect(saved?.state.players.p1?.arsenal).toEqual(initial.state.players.p1!.arsenal);
+      expect(saved?.economyObservations).toBeDefined();
+    } finally { await delivery.stop(); }
+  });
+
   it('does not turn initial visibility, passive participation XP or a finished untouched seat into income', async () => {
     const { create, settle } = fixture();
     const delivery = create();

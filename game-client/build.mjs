@@ -963,7 +963,9 @@ for (const locale of await platformLocaleFiles()) {
   writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
   platformBytes += Buffer.byteLength(locale.contents);
 }
-const { code: platformCss } = await transform(allCss(), { loader: 'css', minifyWhitespace: true, legalComments: 'inline' });
+const { code: platformCss } = await transform(allCss(), {
+  loader: 'css', minifyWhitespace: true, charset: 'utf8', legalComments: 'inline',
+});
 writeFileSync('game-client/dist/yandex/assets/app.css', platformCss);
 platformBytes += Buffer.byteLength(platformCss);
 const platformIndex = stripDevMarkup(page('', 'sector-zero', true));

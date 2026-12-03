@@ -445,6 +445,7 @@ function baseHtml(p: CorpHubPaint): string {
   const style = styleOf(p);
   return (
     `<div class="cb-base">` +
+    (view.buildings.some(b => b.id === 'warehouse') ? `<button type="button" class="btn-second cf-entry" data-corphub="armory"><strong>${esc(t('corp.armory.title'))}</strong><span aria-hidden="true">→</span></button>` : '') +
     `<div class="cb-pano-box"><div class="cb-pano" style="${bg.style}">${bg.html}` +
     drawn.map((b) => lotHtml(view, b, style, p.elapsedMs)).join('') +
     `</div></div>` +
@@ -679,6 +680,7 @@ export function corpHubHtml(p: CorpHubPaint): string {
 
 function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: CorpBuildingView): string {
   const st = corpLotState(view, b);
+  const armory = b.id === 'warehouse';
   const max = b.levels.length;
   const next = b.next;
   const job = view.construction?.buildingId === b.id;
@@ -732,8 +734,9 @@ function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: Cor
     )
     .join('');
   return (
+    (armory ? `<h3 id="cb-sheet-title">${esc(t('corp.armory.title'))}</h3>${p.corp?.warehouseItems ? p.facilities?.warehouse ?? '' : `<p>${esc(t('err.corp-warehouse-required'))}</p>`}` : '') +
     `<div class="cb-art cb-bs-art ${st}">${corpSprite(b.id, b.level, st, style, false, true)}</div>` +
-    `<div class="cb-bs-head"><h3 id="cb-sheet-title">${esc(t(b.nameKey))}</h3><span class="cb-lvtag">${esc(tag)}</span></div>` +
+    `<div class="cb-bs-head"><h3${armory ? '' : ' id="cb-sheet-title"'}>${esc(t(b.nameKey))}</h3><span class="cb-lvtag">${esc(tag)}</span></div>` +
     `<p class="cb-bs-d">${esc(t(b.descriptionKey))}</p>` +
     `<div class="cb-cmp"><div><small>${esc(t('corp.buildings.current'))}</small><b>${esc(
       b.level > 0 ? effects(b.levels[b.level - 1]) || t('corp.hub.level', { n: b.level }) : t('corp.hub.not-built'),
@@ -744,7 +747,7 @@ function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: Cor
     (opens.length
       ? `<div class="cb-sec"><h4>${esc(t('corp.hub.level.opens'))}</h4><div class="cb-opens">${opensHtml(opens)}</div></div>`
       : '') +
-    (p.facilities?.[b.id] ?? '') +
+    (armory ? '' : p.facilities?.[b.id] ?? '') +
     reqs +
     (next && Object.keys(next.materials ?? {}).length ? `<div class="cb-sec"><h4>${esc(t('corp.materials.cost'))}</h4><ul class="cb-reqs">${corpMaterialPriceHtml(next.materials, p.materials)}</ul>` +
       (p.materials?.pending ? `<p role="status" class="cb-note warn">${esc(t('corp.materials.pending'))}</p>` : '') + `</div>` : '') +
@@ -834,6 +837,7 @@ function styleSheetHtml(p: CorpHubPaint, view: MetaCorpStyleView): string {
 
 /** Содержимое шторки; пустая строка — показывать нечего (здание или участник ушли). */
 export function corpHubSheetHtml(p: CorpHubPaint, sheet: CorpHubSheet, notice: string): string {
+  if (p.state !== 'corp') return '';
   let body = '';
   if (sheet.kind === 'building') {
     const b = p.view?.buildings.find((x) => x.id === sheet.id);

@@ -318,8 +318,8 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
   const matches: MatchStore = {
     ...(deps.matches.hasPinnedMatches ? { hasPinnedMatches: () => deps.matches.hasPinnedMatches!() } : {}),
     load: (id) => deps.matches.load(id),
-    save: async (snapshot) => {
-      await deps.matches.save(withObservations(snapshot));
+    save: async (snapshot, mode) => {
+      await deps.matches.save(withObservations(snapshot), mode);
       schedule(snapshot.matchId);
     },
     saveWithReceipt: async (snapshot, receipt, receipts) => {

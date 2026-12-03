@@ -1,6 +1,7 @@
 import { canFundCorpBuilding, corpMaterialsHtml, parseCorpMaterials } from './corpMaterialsView';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
-import { corpShowcaseHtml, parseWarehouse, warehouseHtml, type WarehouseView } from './corpFacilitiesView';
+import { corpShowcaseHtml } from './corpFacilitiesView';
+import { createCorpArmory } from './corpArmory';
 import { corpHubBadges, corpHubState } from '../../decisions/corpHub';
 import { BATTLE_FORMATS, CORP_BATTLE_TABS, battlePostPath, formatLimit, parseCorpBattles, parseCorpWar, type CorpBattleTab } from '../../decisions/corpBattles';
 import type { CorpBattlesView, CorpWarView } from '../../packages/protocol/src/corpBattles';
@@ -301,12 +302,15 @@ export function initCorp(host: CorpHost): {
   let corpRank: number | null = null;
   let showcase: string[] = [];
   let eligibleMedals: string[] = [];
-  let warehouse: WarehouseView | null = null;
-  let warehouseMatch = '';
-  let warehouseFighter = '';
-  let warehouseRead = 0;
+  const armory = createCorpArmory({
+    session: host.authorizedBase, member: () => corpMine.membership,
+    capacity: () => corpMine.corp?.warehouseItems ?? 0, battles: warehouseBattles,
+    get: corpFetch, paint: () => renderHubSheet(), error: host.errText, notice: surface,
+    refresh: async () => { if (refreshing) await refreshing; await refreshCorp(); },
+  });
   // Чтение в пути: приказ ждёт его, а не теряется (кнопки во время чтения не гаснут).
   let refreshing: Promise<void> | null = null;
+  let armoryReadInRefresh = false;
   let refreshedAt = 0; // начало последнего чтения — тик базы не стучится чаще
 
   // --- вкладка хаба «Корпорация» (CORP-3) ------------------------------------------
@@ -393,6 +397,7 @@ export function initCorp(host: CorpHost): {
   }
 
   async function reloadCorp(): Promise<void> {
+    armoryReadInRefresh = false;
     corpFetchBusy = true;
     refreshedAt = performance.now();
     try {
@@ -502,11 +507,10 @@ export function initCorp(host: CorpHost): {
       const raw = !hubShown && avaAvailable ? await corpFetch('/ava/challenges') as { challenges?: unknown } | null : null;
       avaChallenges = parseChallenges(raw?.challenges);
     }
-    if (!warehouseBattles().some((b) => b.id === warehouseMatch)) {
-      warehouseMatch = warehouseBattles()[0]?.id ?? '';
-      warehouseFighter = '';
+    if (hubSheet?.kind === 'building' && hubSheet.id === 'warehouse') {
+      armoryReadInRefresh = true;
+      await armory.load();
     }
-    await loadWarehouse();
     const poolRaw = ((avaAvailable ? await corpFetch('/ava/pool') : null)) as { pool?: unknown } | null;
     avaPool = parseReadyPool(poolRaw?.pool);
     const rawPool = Array.isArray(poolRaw?.pool) ? poolRaw.pool as Array<{ corpId?: unknown; formats?: unknown }> : [];
@@ -558,7 +562,7 @@ export function initCorp(host: CorpHost): {
    *  guess at the new state). A refresh in flight is waited out first: its answer
    *  predates the order. */
   async function corpIntent(path: string, body?: unknown): Promise<void> {
-    if (intentBusy) return;
+    if (intentBusy || armory.busy()) return;
     intentBusy = true;
     paint();
     try {
@@ -975,10 +979,14 @@ export function initCorp(host: CorpHost): {
         corpSend(act, `/corps/${encodeURIComponent(corpId)}/showcase`, { medals });
         break;
       }
-      case 'rent-item':
-        if (warehouse?.canLend && warehouseMatch && warehouseFighter)
-          corpSend(act, '/corp-arsenal/rent', { corpId, itemId: arg, matchupId: warehouseMatch, accountId: warehouseFighter });
+      case 'craft-item':
+        if (!intentBusy) detach('арсенал корпорации: сборка', armory.craft(arg, btn.dataset.craftQuote ?? ''));
         break;
+      case 'rent-item': {
+        const payload = armory.rent(arg);
+        if (payload) corpSend(act, '/corp-arsenal/rent', payload);
+        break;
+      }
       case 'buildings':
         corpTab = 'buildings';
         renderCorp();
@@ -1105,7 +1113,7 @@ export function initCorp(host: CorpHost): {
       battleReport: hubSheet?.kind === 'report' ? battleReport(hubSheet.matchupId) : '',
       facilities: {
         hall_of_fame: corpMine.corp ? corpShowcaseHtml(corpMine.corp, eligibleMedals, me?.role === 'head', intentBusy) : '',
-        warehouse: corpMine.corp?.warehouseItems ? warehouseHtml(warehouse, warehouseBattles(), warehouseMatch, warehouseFighter, intentBusy) : '',
+        warehouse: corpMine.corp?.warehouseItems && hubSheet?.kind === 'building' && hubSheet.id === 'warehouse' ? armory.html(intentBusy || corpFetchBusy) : '',
       },
       canSignIn: host.hub.canSignIn(),
       now: Date.now(),
@@ -1123,16 +1131,6 @@ export function initCorp(host: CorpHost): {
     const id = corpMine.corp?.corpId;
     return avaChallenges.filter((c) => (c.status === 'accepted' || c.status === 'locked') && (c.challengerCorp === id || c.targetCorp === id)).map((c) => ({ id: c.id,
       name: corpNameOf(c.challengerCorp === id ? c.targetCorp : c.challengerCorp) }));
-  }
-
-  async function loadWarehouse(): Promise<void> {
-    const seq = ++warehouseRead;
-    const id = corpMine.corp?.corpId;
-    const raw = id && corpMine.corp?.warehouseItems && corpMine.membership?.role !== 'recruit'
-      ? await corpFetch(`/corp-arsenal/${encodeURIComponent(id)}${warehouseMatch ? `?matchupId=${encodeURIComponent(warehouseMatch)}` : ''}`) : null;
-    if (seq !== warehouseRead) return;
-    warehouse = parseWarehouse(raw);
-    if (!warehouse?.fighters.some((f) => f.accountId === warehouseFighter)) warehouseFighter = '';
   }
 
   function renderHub(): void {
@@ -1174,6 +1172,14 @@ export function initCorp(host: CorpHost): {
 
   function openSheet(sheet: CorpHubSheet, attr: string, value: string): void {
     hubSheet = sheet;
+    if (sheet.kind === 'building' && sheet.id === 'warehouse') {
+      const load = refreshing
+        ? refreshing.then(async () => {
+            if (!armoryReadInRefresh && hubSheet === sheet) await armory.load();
+          })
+        : armory.load();
+      detach('арсенал корпорации: загрузка', load);
+    }
     hubNotice = '';
     sheetFrom = { attr, value };
     renderHubSheet();
@@ -1265,7 +1271,8 @@ export function initCorp(host: CorpHost): {
     const nav = tg.closest<HTMLElement>('[data-corphub]');
     if (nav) {
       const what = nav.dataset.corphub;
-      if (what === 'levels') openSheet({ kind: 'levels' }, 'data-corphub', 'levels');
+      if (what === 'armory') openSheet({ kind: 'building', id: 'warehouse' }, 'data-corphub', 'armory');
+      else if (what === 'levels') openSheet({ kind: 'levels' }, 'data-corphub', 'levels');
       else if (what === 'emblem') openSheet({ kind: 'emblem' }, 'data-corphub', 'emblem');
       else if (what === 'style') openSheet({ kind: 'style' }, 'data-corphub', 'style');
       else if (what === 'member') {
@@ -1323,6 +1330,7 @@ export function initCorp(host: CorpHost): {
     if (hubTimer !== undefined) clearInterval(hubTimer);
     hubTimer = undefined;
     hubShown = false;
+    armory.reset();
     hubArmed = null;
     hubSheet = null;
     renderHubSheet();
@@ -1346,13 +1354,9 @@ export function initCorp(host: CorpHost): {
   host.hub.sheet().addEventListener('change', (e) => {
     const target = e.target as HTMLSelectElement | null;
     if (target?.matches('[data-warehouse-match]')) {
-      warehouseMatch = target.value;
-      warehouseFighter = '';
-      warehouse = null;
-      renderHubSheet();
-      detach('corporation warehouse', loadWarehouse().then(() => renderHubSheet()));
+      detach('арсенал корпорации: битва', armory.selectMatch(target.value));
     } else if (target?.matches('[data-warehouse-fighter]')) {
-      warehouseFighter = target.value;
+      armory.selectFighter(target.value);
       renderHubSheet();
       host.hub.sheet().querySelector<HTMLElement>('[data-warehouse-fighter]')?.focus();
     }
