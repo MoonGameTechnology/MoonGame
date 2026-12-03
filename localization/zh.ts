@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const zh: Record<string, string> = {
+  'arsenal.tab.skills': '技能',
+  'arsenal.skills.rank': '卡牌等级 {rank}',
+  'arsenal.skills.uncollected': '尚未获得此卡牌',
+  'arsenal.skills.change': '更换技能',
   "settings.tab.account": "账户",
   "account.password.hint": "请输入当前密码。更改后，其他设备将退出登录。",
   "account.password.unchanged": "请选择与当前密码不同的新密码。",

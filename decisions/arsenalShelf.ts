@@ -24,11 +24,12 @@ export const ARSENAL_CATEGORIES = [
   'hulls',
   'heroes',
   'materials',
+  'skills',
 ] as const;
 export type ArsenalCategory = (typeof ARSENAL_CATEGORIES)[number];
 
 /** Вид предмета в сетке: модуль — по своему отсеку. */
-export type ShelfKind = 'card' | 'weapon' | 'defense' | 'utility' | 'hull' | 'hero' | 'scientist' | 'material';
+export type ShelfKind = 'card' | 'weapon' | 'defense' | 'utility' | 'hull' | 'hero' | 'scientist' | 'skill' | 'material';
 
 /** Порядок видов во «Все» — тот же, что у ряда разделов. */
 const ORDER: readonly ShelfKind[] = [
@@ -40,6 +41,7 @@ const ORDER: readonly ShelfKind[] = [
   'hero',
   'scientist',
   'material',
+  'skill',
 ];
 
 const OF: Record<Exclude<ArsenalCategory, 'all'>, ShelfKind> = {
@@ -50,6 +52,7 @@ const OF: Record<Exclude<ArsenalCategory, 'all'>, ShelfKind> = {
   hulls: 'hull',
   heroes: 'hero',
   materials: 'material',
+  skills: 'skill',
 };
 
 /** Правило 1: показывает ли раздел этот вид предметов. */

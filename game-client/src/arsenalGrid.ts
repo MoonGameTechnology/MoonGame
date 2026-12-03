@@ -1,3 +1,4 @@
+import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
 import { scientistTile } from './arsenalScientists';
 /**
  * The arsenal's grid (macket of 2026-11-25, laid out like the auction): the module and ship
@@ -127,6 +128,7 @@ export function shelfOf(
       id: m.id,
       name: t(m.nameKey),
     })),
+    ...arsenalSkillIds.map(id => ({ kind: 'skill' as const, id, name: arsenalSkillName(id) })),
     ...modules.map((id) => ({ kind: slot(id), id, name: moduleName(id) })),
     ...hulls.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
     ...Object.entries(data.scientists).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
@@ -146,7 +148,7 @@ export const detailTab = (kind: ShelfKind): ArsenalTab =>
       ? 'hulls'
       : kind === 'hero'
         ? 'heroes'
-        : kind === 'scientist' ? 'scientists' : 'modules';
+        : kind === 'skill' ? 'skills' : kind === 'scientist' ? 'scientists' : 'modules';
 
 /** What the grid shows now (the section under the search line). */
 export function shownEntries(
@@ -157,6 +159,7 @@ export function shownEntries(
 }
 
 export function tileOf(s: ArsenalState, e: ShelfEntry): string {
+  if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
   if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
   if (e.kind === 'hull') return hullCard(s, e.id);
   if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide);
@@ -179,7 +182,9 @@ export function dockCounts(s: ArsenalState): Partial<Record<ArsenalCategory, str
         (k === 'utility' && !['weapon', 'defense'].includes(data.modules[id]?.slot ?? '')),
     );
   const cards = s.view?.materials.filter((m) => m.card);
+  const skills = ownedSkillCount(s.heroProgress);
   return {
+    ...(skills === undefined ? {} : { skills: t('arsenal.count', { n: skills, m: arsenalSkillIds.length }) }),
     weapon: of(slot('weapon')),
     defense: of(slot('defense')),
     utility: of(slot('utility')),
