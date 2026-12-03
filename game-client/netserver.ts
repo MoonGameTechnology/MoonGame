@@ -84,7 +84,7 @@ import { botAcceptsOffer, botStyle } from './src/botBehavior';
 import { botSocialAvailable, createBotSocial } from '../packages/server/src/botSocial';
 import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../packages/server/src/matchChatStore';
 import { botChatText } from '../scripts/botChatText';
-import type { Action, DomainEvent, GameState } from '../packages/shared-core/src/index';
+import type { Action, DomainEvent } from '../packages/shared-core/src/index';
 import { startFfaRotation } from './ffaRotationHost';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves Averion matches over WebSocket so two browsers — or two phones
