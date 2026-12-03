@@ -170,7 +170,7 @@ const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops
 <title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion:Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
-${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none" loop src="${loops.menu}"></audio>
+${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
 <audio id="black-hole-sound" preload="none" loop src="${loops.hole}"></audio>
 ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" preload="none" loop src="${src}"></audio>`).join('')}`}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
@@ -879,14 +879,14 @@ function audioAsset(name) {
   const file = `${name}-${hash}.webm`;
   return { bytes, file, url: `/assets/${file}`, inline: `data:audio/webm;base64,${bytes.toString('base64')}` };
 }
-const menu = audioAsset('imperial-march');
+const menu = ['imperial-march', 'imperial-grandeur', 'the-resolve'].map(audioAsset);
 const hole = audioAsset('black-hole');
 const starAssets = Object.entries(JSON.parse(readFileSync('data/sectors.json', 'utf8')))
   .filter(([, sector]) => sector.family === 'star')
   .map(([type]) => [type, audioAsset(type)]);
 const starSources = key => Object.fromEntries(starAssets.map(([type, asset]) => [type, asset[key]]));
-const inlineLoops = { menu: menu.inline, hole: hole.inline, stars: starSources('inline') };
-const servedLoops = { menu: menu.url, hole: hole.url, stars: starSources('url') };
+const inlineLoops = { menu: menu.map(asset => asset.inline), hole: hole.inline, stars: starSources('inline') };
+const servedLoops = { menu: menu.map(asset => asset.url), hole: hole.url, stars: starSources('url') };
 const devJs = await bundle(false);
 const devHtml = page(devJs);
 writeFileSync('game-client/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));
@@ -930,7 +930,7 @@ const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedGame.assets);
 writeFileSync(`game-client/dist/served/assets/${simWorkerFile}`, simWorkerSource);
-for (const asset of [menu, hole, ...starAssets.map(([, asset]) => asset)]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
+for (const asset of [...menu, hole, ...starAssets.map(([, asset]) => asset)]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
 const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedLoops)));
 writeFileSync('game-client/dist/served/dev.html', page(servedDev.js, 'void-dominion', false, servedLoops));
 writeFileSync('game-client/dist/served/player.html', servedPlayerHtml);

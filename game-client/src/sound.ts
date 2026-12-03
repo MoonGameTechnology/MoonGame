@@ -25,7 +25,7 @@
 // молчаливый провал записи) живут в одном месте — здесь только СВОИ ключи и умолчания.
 import { readBool, readNum, writeBool, writeRaw, type PrefStore } from './prefs';
 
-import { bindAudioLoop } from './hubMusic';
+import { bindAudioLoop, bindHubPlaylist } from './hubMusic';
 import defenseClips from '../assets/defense-audio.json';
 export type DefenseSound = keyof typeof defenseClips;
 type UiSound = 'tap' | 'close' | 'error' | 'send' | 'radar' | 'start';
@@ -210,7 +210,7 @@ export function initSound(
   /** Пауза площадки: живёт ТОЛЬКО в памяти — в стор не пишется (см. `setPaused`). */
   let paused = false;
   const music = typeof audio?.play === 'function'
-    ? bindAudioLoop(audio, () => on && !paused ? musicVol * MASTER_TRIM : 0) : undefined;
+    ? bindHubPlaylist(audio, () => on && !paused ? musicVol * MASTER_TRIM : 0, store) : undefined;
   const hole = typeof holeAudio?.play === 'function'
     ? bindAudioLoop(holeAudio, () => on && !paused ? holeFocus * vol * MASTER_TRIM : 0) : undefined;
   const stars = new Map(starMedia.map(media => {
