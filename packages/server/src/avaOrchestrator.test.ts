@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { avaShape, buildStateFromMap, getStance, pairKey, parseMatchMap, setStance, type MatchMap } from '@void/shared-core';
+import {
+  avaShape,
+  buildStateFromMap,
+  getStance,
+  pairKey,
+  parseMatchMap,
+  setStance,
+  type MatchMap,
+} from '@void/shared-core';
 import {
   AvaOrchestrator,
   avaBotOrders,
@@ -8,6 +16,7 @@ import {
   seatAvaRoster,
   warDeclarationsFor,
   winnerSideOf,
+  type AvaOrchestratorDeps,
   type AvaSessionSpec,
 } from './avaOrchestrator';
 import { loadAvaMaps, loadShippedData, MODULE_MANIFEST_VERSION } from './scenario';
@@ -62,12 +71,15 @@ function harness(createRoom?: (spec: AvaSessionSpec) => Promise<void>): Harness 
 }
 
 it('one incompatible saved battle does not block other matchups or create a false session link', async () => {
-  const h = harness((spec) => spec.matchupId === 'broken'
-    ? Promise.reject(new MatchRulesMismatch(spec.matchId, 'manifest')) : Promise.resolve());
+  const h = harness((spec) =>
+    spec.matchupId === 'broken'
+      ? Promise.reject(new MatchRulesMismatch(spec.matchId, 'manifest'))
+      : Promise.resolve(),
+  );
   await lockedMatchup(h, 'broken', ['a1'], ['b1']);
   await lockedMatchup(h, 'healthy', ['a2'], ['b2']);
   expect(await h.orch.sweep()).toEqual({ raised: 1, cancelled: 0 });
-  expect(h.built.map(spec => spec.matchupId)).toEqual(['healthy']);
+  expect(h.built.map((spec) => spec.matchupId)).toEqual(['healthy']);
   expect(await h.sessions.byMatchup('broken')).toBeNull();
   expect((await h.challenges.getChallenge('broken'))?.status).toBe('locked');
 });
@@ -158,7 +170,10 @@ describe('AvaOrchestrator.orchestrate (AVA-7) — raise a session from a locked 
     // …and the cross-team stance seeded at PEACE (S5 combat-lock is free from the seed).
     expect(state.diplomacy?.[pairKey('slot_a', 'slot_b')]).toBe('peace');
     // the session link is persisted for resolveAvaSeat / settlement
-    expect(await h.sessions.byMatch('ava-mu1')).toMatchObject({ matchupId: 'mu1', mapId: 'ava-duel-1' });
+    expect(await h.sessions.byMatch('ava-mu1')).toMatchObject({
+      matchupId: 'mu1',
+      mapId: 'ava-duel-1',
+    });
   });
 
   it('fills a short side with an AI bot and seats only the humans', async () => {
@@ -257,8 +272,14 @@ describe('AvaOrchestrator.resolveAvaSeat (AVA-7) — fixed AvA seating', () => {
     const h = harness();
     await lockedMatchup(h, 'mu4', ['acc-a'], ['acc-b']);
     await h.orch.orchestrate('mu4');
-    expect(await h.orch.resolveAvaSeat('ava-mu4', 'acc-a')).toEqual({ ok: true, playerId: 'slot_a' });
-    expect(await h.orch.resolveAvaSeat('ava-mu4', 'acc-b')).toEqual({ ok: true, playerId: 'slot_b' });
+    expect(await h.orch.resolveAvaSeat('ava-mu4', 'acc-a')).toEqual({
+      ok: true,
+      playerId: 'slot_a',
+    });
+    expect(await h.orch.resolveAvaSeat('ava-mu4', 'acc-b')).toEqual({
+      ok: true,
+      playerId: 'slot_b',
+    });
     expect(await h.orch.resolveAvaSeat('ava-mu4', 'acc-x')).toEqual({
       ok: false,
       code: 'E_NOT_ROSTERED',
@@ -327,7 +348,9 @@ describe('AvaOrchestrator × corp rentals (ARS-6)', () => {
       },
       now: () => 42,
       arsenalOf: (accountId) =>
-        Promise.resolve(accountId === 'acc-a1' ? { hulls: ['cruiser'], modules: [] } : { hulls: [], modules: [] }),
+        Promise.resolve(
+          accountId === 'acc-a1' ? { hulls: ['cruiser'], modules: [] } : { hulls: [], modules: [] },
+        ),
       // ARS-6: acc-a1 also has a corp-rented module for THIS matchup only.
       corpRentalOf: (accountId, matchupId) =>
         Promise.resolve(
@@ -420,7 +443,7 @@ interface WarHarness extends Harness {
 
 function warHarness(
   peaceMs = 1_000,
-  pools: { maps: readonly MatchMap[]; retiredMaps?: readonly MatchMap[] } = { maps },
+  pools: Pick<AvaOrchestratorDeps, 'maps' | 'retiredMaps' | 'relayout'> = { maps },
 ): WarHarness {
   const challenges = new MemoryAvaChallengeStore();
   const roster = new MemoryAvaRosterStore();
@@ -520,7 +543,9 @@ describe('warDeclarationsFor (AVA-8, S6) — the system declarations that open t
     // The authored team map seats inhabitants: neutral settlements at peace with every
     // seat, pirates and broods at war with all.
     const map = parseMatchMap(
-      JSON.parse(readFileSync(new URL('../../../data/maps/team-2v2.json', import.meta.url), 'utf8')),
+      JSON.parse(
+        readFileSync(new URL('../../../data/maps/team-2v2.json', import.meta.url), 'utf8'),
+      ),
     );
     const { slots } = seatAvaRoster(map, { challenger: ['acc-a1', 'acc-a2'], target: ['acc-b1'] });
     const state = buildStateFromMap(map, data, { slots, crossTeamStart: 'peace' });
@@ -593,7 +618,8 @@ describe('AvaOrchestrator.onMatchEnded (AVA-8, S7) — the settlement hook', () 
           return Promise.resolve();
         },
         endedState,
-        loginsOf: (ids) => Promise.resolve(Object.fromEntries(ids.map((id) => [id, id.toUpperCase()]))),
+        loginsOf: (ids) =>
+          Promise.resolve(Object.fromEntries(ids.map((id) => [id, id.toUpperCase()]))),
       });
     await settles((matchId) => Promise.resolve(matchId === 'ava-mu-r' ? ended : null)).onMatchEnded(
       'ava-mu-r',
@@ -629,13 +655,32 @@ it('keeps the game war clock and fixed seating independent of corporate availabi
   const h = harness();
   await lockedMatchup(h, 'independent', ['acc-a'], ['acc-b']);
   await h.orch.orchestrate('independent');
-  h.challenges.getChallenge = async () => { throw Error('corporations offline'); };
+  h.challenges.getChallenge = async () => {
+    throw Error('corporations offline');
+  };
   let opened = 0;
-  const game = new AvaOrchestrator({ challengeStore: h.challenges, rosterStore: h.roster, sessionStore: h.sessions,
-    data, maps, manifest: MODULE_MANIFEST_VERSION, createRoom: async () => undefined, isMatchEnded: async () => false,
-    escalateWar: async () => { opened++; return true; } });
-  expect(await game.resolveAvaSeat('ava-independent', 'acc-a')).toEqual({ ok: true, playerId: 'slot_a' });
-  expect(await game.resolveAvaSeat('ava-independent', 'outsider')).toEqual({ ok: false, code: 'E_NOT_ROSTERED' });
+  const game = new AvaOrchestrator({
+    challengeStore: h.challenges,
+    rosterStore: h.roster,
+    sessionStore: h.sessions,
+    data,
+    maps,
+    manifest: MODULE_MANIFEST_VERSION,
+    createRoom: async () => undefined,
+    isMatchEnded: async () => false,
+    escalateWar: async () => {
+      opened++;
+      return true;
+    },
+  });
+  expect(await game.resolveAvaSeat('ava-independent', 'acc-a')).toEqual({
+    ok: true,
+    playerId: 'slot_a',
+  });
+  expect(await game.resolveAvaSeat('ava-independent', 'outsider')).toEqual({
+    ok: false,
+    code: 'E_NOT_ROSTERED',
+  });
   expect(await game.sweepWar(Number.MAX_SAFE_INTEGER)).toEqual({ declared: 1 });
   expect(opened).toBe(1);
 });
@@ -707,5 +752,70 @@ describe('AvaOrchestrator × the shipped pool (CORP-8) — a map for every forma
       { matchupId: 'mu-cut', side: 'target' },
       { matchupId: 'mu-old', side: 'target' },
     ]);
+  });
+});
+
+describe('AvaOrchestrator × a fresh layout per battle (M5)', () => {
+  // A stand-in for the generator: the board mirrored, every layout drawn by the seed it got.
+  const seeds: string[] = [];
+  const relayout = async (mapId: string, seed: string) => {
+    seeds.push(seed);
+    const full = pool.find((m) => m.id === mapId && Object.keys(m.slots).length === 4)!;
+    const map: MatchMap = {
+      ...full,
+      sectors: Object.fromEntries(
+        Object.entries(full.sectors).map(([id, s]) => [
+          id,
+          { ...s, position: { x: -s.position.x || 0, y: s.position.y } },
+        ]),
+      ),
+    };
+    return {
+      map,
+      dress: (state: ReturnType<typeof buildStateFromMap>) => ({
+        ...state,
+        mapGeography: { version: 1 as const, seed, regions: map.regions },
+      }),
+    };
+  };
+
+  it('plays the battle on its own layout, seeded by the matchup, with the same starts and sides', async () => {
+    const h = warHarness(1_000, { maps: pool, retiredMaps: retired, relayout });
+    await lockedMatchup(h, 'mu-fresh', ['acc-a'], ['acc-b'], 2);
+    const res = await h.orch.orchestrate('mu-fresh');
+    if (!res.ok) throw new Error(res.code);
+    expect(seeds).toEqual(['ava:mu-fresh']);
+    const state = h.built[0]!.state;
+    const authored = pool.find((m) => m.id === 'team-2v2')!;
+    const [home, sector] = Object.entries(authored.sectors).find(([, s]) => s.owner === 'slot_1')!;
+    expect(state.planets[home]!.position).toEqual({
+      x: -sector.position.x || 0,
+      y: sector.position.y,
+    });
+    expect(state.mapGeography?.seed).toBe('ava:mu-fresh');
+    for (const [slot, { team }] of Object.entries(authored.slots))
+      expect((state.players[slot] ?? state.players['bot:' + slot])?.team).toBe(team);
+  });
+
+  it('a layout that throws or cannot seat the battle leaves the authored map', async () => {
+    for (const broken of [
+      () => Promise.reject(new Error('boom')),
+      async () => ({
+        map: { ...pool[0]!, id: 'other' },
+        dress: (s: ReturnType<typeof buildStateFromMap>) => s,
+      }),
+    ]) {
+      const h = warHarness(1_000, { maps: pool, retiredMaps: retired, relayout: broken });
+      await lockedMatchup(h, 'mu-old-map', ['acc-a'], ['acc-b'], 2);
+      const res = await h.orch.orchestrate('mu-old-map');
+      if (!res.ok) throw new Error(res.code);
+      const state = h.built[0]!.state;
+      const authored = pool.find((m) => m.id === 'team-2v2')!;
+      const [home, sector] = Object.entries(authored.sectors).find(
+        ([, s]) => s.owner === 'slot_1',
+      )!;
+      expect(state.planets[home]!.position).toEqual(sector.position);
+      expect(state.mapGeography).toBeUndefined();
+    }
   });
 });

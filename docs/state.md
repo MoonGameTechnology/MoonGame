@@ -337,8 +337,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `GameDataSchema`, `composeGameDataBundle`, `data/bundle.ts`.
 - **Карты `data/maps`.** Основная игра (`techRules.ruleset: main`): `duel-1` (2/71), `ffa-4` (4/103),
   `team-2v2` (4/113), `team-3v3` (6/147), `ffa-20` (20/558), `ffa-50` (50/834, квадрат, в центре
-  «Бездна»; `scripts/generate-ffa.mjs`). Sector Zero — `training-1` и главы `pve-1`…`pve-6`. Битвы
-  корпораций — по формату (`data/avaFormats.json`, CORP-8). Служебные — `proving-ground`, `duel-testbed`,
+  «Бездна»; `scripts/generate-ffa.mjs`); PvP-партия и бой корпораций (формат — `data/avaFormats.json`) играют свою раскладку
+  по зерну (рисует рабочий поток хоста, превью берёт её с сервера), опубликованная — запас ([M5](map-roadmap.md), `data/mapgen.json`). Sector Zero — `training-1`, `pve-1`…`pve-6`. Служебные — `proving-ground`, `duel-testbed`,
   `skirmish-1`; `data/frontier-50|100.json` — старые партии. Старт места — 600 кредитов и 600 металла.
 - **Край карты** — `mosaicClip` ядра (проходы и оба рендера), закреплён в `GameState.mapEdge`.
   `edge: "hull"` — контур в 0.6 шага от крайних центров, без поля — рамка 5%; контур везде, кроме

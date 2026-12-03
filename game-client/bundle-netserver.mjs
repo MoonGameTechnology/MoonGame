@@ -14,7 +14,7 @@
 // и запуск разделяет ровно этот файл: он только собирает и ничего не импортирует.
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildRuleset } from '../packages/server/build-ruleset.mjs';
 
 /** Куда кладём бандл. `ws`/`pg`/`fastify` остаются внешними, поэтому файл обязан лежать
@@ -41,6 +41,13 @@ export async function bundleNetserver({ plugins = [], serverOutfile = outfile } 
     // require of "crypto" is not supported», UIX-4.4; ловит productionBoot.test.mjs). Всё
     // остальное (@void/* TS-исходники и игра) вбандливается. Зеркалит packages/server/dev.mjs.
     external: ['nodemailer', 'ws', 'pg', 'fastify', 'web-push'],
+  });
+  // M5.3: генератор карт рисует доску в рабочем потоке; поток грузит этот файл рядом с
+  // бандлом сервера (`game-client/src/layoutHost.ts`).
+  await build({
+    entryPoints: ['game-client/src/layoutWorker.ts'],
+    outfile: join(dirname(serverOutfile), 'layout-worker.mjs'),
+    bundle: true, format: 'esm', platform: 'node', target: 'node22',
   });
   await build({
     entryPoints: ['packages/server/src/rulesets/legacyMain.ts'],

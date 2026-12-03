@@ -12,7 +12,7 @@ import { isProvinceSite } from '../../packages/shared-core/src/state/forkSite';
 import frontier50 from '../../data/frontier-50.json';
 import frontier100 from '../../data/frontier-100.json';
 import duel from '../../data/maps/duel-1.json';
-import { generateGalaxy, isGeneratedMap, type RouteJunction } from './galaxyGenerator';
+import { generateGalaxy, isGeneratedMap, type FfaLayout, type GeneratedMap, type RouteJunction } from './galaxyGenerator';
 import ffa4 from '../../data/maps/ffa-4.json';
 import ffa20 from '../../data/maps/ffa-20.json';
 import ffa50 from '../../data/maps/ffa-50.json';
@@ -108,24 +108,32 @@ export function authoredMapNodes(map: MatchMap): MapNode[] {
   return nodes;
 }
 
-/** Re-rendering setup with the same seed reuses its geometry. Only one generated preview is retained. */
-let lastGenerated: MapPreset | undefined;
+/** Re-rendering setup with the same seed reuses its geometry. Only one generated layout is
+ *  retained, under the seed it was asked for (a fallback layout carries a derived seed). */
+let lastGenerated: { seed: string; preset: MapPreset } | undefined;
 export function mapPreset(id: string = 'nexus', layoutSeed?: string): MapPreset {
   if (layoutSeed !== undefined && isGeneratedMap(id)) {
-    if (lastGenerated?.id === id && lastGenerated.map?.seed === layoutSeed) return lastGenerated;
-    const { map, junctions } = generateGalaxy(id, layoutSeed);
-    const nodes = authoredMapNodes(map);
-    const byId = new Map(nodes.map(n => [n.id, n]));
-    for (const [key, { position, exits }] of Object.entries(junctions)) {
-      nodes.push({ id: key, ...position, sector: 'empty', owner: null, links: [...exits] });
-      for (const exit of exits) byId.get(exit)!.links.push(key);
-    }
-    lastGenerated = { id, map, junctions, nodes, boundary: [],
-      starts: Object.keys(map.slots).map((_, i) => 'home_' + (i + 1)), scoreLimit: SCORE_LIMITS[id] };
-    return lastGenerated;
+    const last = lastGenerated?.preset.id === id ? lastGenerated : undefined;
+    if (last && (last.seed === layoutSeed || last.preset.map?.seed === layoutSeed)) return last.preset;
+    return primeLayout(id, layoutSeed, generateGalaxy(id, layoutSeed));
   }
   const preset = findMapPreset(id);
   if (!preset) throw new Error('E_UNKNOWN_MAP');
+  return preset;
+}
+
+/** M5.3: a layout drawn elsewhere — in a server worker, or by the server for a player's
+ *  preview — becomes the one `mapPreset(id, seed)` returns, so this thread never redraws it. */
+export function primeLayout(id: GeneratedMap, seed: string, { map, junctions }: FfaLayout): MapPreset {
+  const nodes = authoredMapNodes(map);
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  for (const [key, { position, exits }] of Object.entries(junctions)) {
+    nodes.push({ id: key, ...position, sector: 'empty', owner: null, links: [...exits] });
+    for (const exit of exits) byId.get(exit)!.links.push(key);
+  }
+  const preset: MapPreset = { id, map, junctions, nodes, boundary: [],
+    starts: Object.keys(map.slots).map((_, i) => 'home_' + (i + 1)), scoreLimit: SCORE_LIMITS[id] };
+  lastGenerated = { seed, preset };
   return preset;
 }
 

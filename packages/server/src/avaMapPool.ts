@@ -50,15 +50,23 @@ export function avaMapView(
   pairs?: ReadonlyArray<readonly [string, string]>,
 ): MatchMap {
   if (pairs === undefined) return { ...map, avaEligible: true };
-  const side = new Map(
-    pairs.flatMap(
-      ([a, b]) =>
-        [
-          [a, 'A'],
-          [b, 'B'],
-        ] as const,
+  return seatSides(
+    map,
+    new Map(
+      pairs.flatMap(
+        ([a, b]) =>
+          [
+            [a, 'A'],
+            [b, 'B'],
+          ] as const,
+      ),
     ),
   );
+}
+
+/** The starts in `side` keep their slot with that side; every other start is left neutral
+ *  and its fleets leave the map. */
+function seatSides(map: MatchMap, side: ReadonlyMap<string, string>): MatchMap {
   const unused = (owner: string | null): boolean =>
     owner !== null && Object.hasOwn(map.slots, owner) && !side.has(owner);
   return {
@@ -77,6 +85,26 @@ export function avaMapView(
       Object.entries(map.fleets).filter(([, fleet]) => !unused(fleet.owner)),
     ),
   };
+}
+
+/**
+ * M5 (owner 2026-12-03) — a battle on a fresh layout of its board: the starts and sides of
+ * `view` (the pool's `avaMapView`) seated on `fresh`, a layout of the same board drawn for
+ * this battle. Every start of the view must be a start of `fresh`, and the result must keep
+ * the view's shape and pass `validateMatchMap`; otherwise `null`, and the battle plays the
+ * authored map. A start keeps its side, so a battle settles by the authored view as before
+ * (`winnerSideOf`).
+ */
+export function reseatAvaView(view: MatchMap, fresh: MatchMap, data: GameData): MatchMap | null {
+  if (fresh.id !== view.id) return null;
+  if (!Object.keys(view.slots).every((slot) => Object.hasOwn(fresh.slots, slot))) return null;
+  const map = seatSides(
+    fresh,
+    new Map(Object.entries(view.slots).map(([slot, { team }]) => [slot, team])),
+  );
+  const [was, now] = [avaShape(view), avaShape(map)];
+  if (!was || now?.sides !== was.sides || now.slotsPerSide !== was.slotsPerSide) return null;
+  return validateMatchMap(map, data).length === 0 ? map : null;
 }
 
 /**

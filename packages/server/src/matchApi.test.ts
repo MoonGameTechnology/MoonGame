@@ -511,3 +511,34 @@ describe('ADDR-6 · seat layout API', () => {
     await app.close();
   });
 });
+
+describe('M5.3 · the drawn layout for the seat preview', () => {
+  const drawn = { map: { id: 'ffa-4' }, junctions: {} };
+  const withLayout = (deps: Partial<SeatsApiDeps> = {}) =>
+    seatsApp({
+      seats: () => Promise.resolve({ seats: SEATS, ended: false, mapId: 'ffa-4', layoutSeed: 'm-1' }),
+      layout: (mapId, seed) => Promise.resolve(mapId === 'ffa-4' && seed === 'm-1' ? drawn : null),
+      ...deps,
+    });
+
+  it('serves the board the seats name to whoever may read the seats', async () => {
+    const app = withLayout();
+    const res = await app.inject({ method: 'GET', url: '/matches/m-1/layout' });
+    expect([res.statusCode, res.json()]).toEqual([200, drawn]);
+    await app.close();
+  });
+
+  it('refuses whom the seats refuse, and answers 404 where there is no drawn board', async () => {
+    const closed = withLayout({ entryOpen: () => false });
+    expect((await closed.inject({ method: 'GET', url: '/matches/m-1/layout' })).statusCode).toBe(403);
+    expect((await closed.inject({ method: 'GET', url: '/matches/m-1/layout?nick=alice' })).statusCode).toBe(200);
+    await closed.close();
+    const authored = withLayout({ seats: () => Promise.resolve({ seats: SEATS, ended: false, mapId: 'nexus' }) });
+    const res = await authored.inject({ method: 'GET', url: '/matches/m-1/layout' });
+    expect([res.statusCode, res.json()]).toEqual([404, { error: 'E_NO_LAYOUT' }]);
+    await authored.close();
+    const none = seatsApp();
+    expect((await none.inject({ method: 'GET', url: '/matches/m-1/layout' })).statusCode).toBe(404);
+    await none.close();
+  });
+});
