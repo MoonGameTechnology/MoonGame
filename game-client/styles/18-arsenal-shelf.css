@@ -21,10 +21,10 @@
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;}
 
 /* Плитка. */
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:6px;
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .ar-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:6px;
   border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--sf-text);text-align:left;
   font:var(--fs-caption)/1.25 var(--sf-font);cursor:pointer;}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) :is(.ar-hc,.ar-hero,.ar-sc){--rar:var(--cyan-dim);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) :is(.ar-hc,.ar-hero,.ar-sc){--rar:var(--cyan-dim);}
 .ar-art{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:10px;
   border:1px solid color-mix(in srgb,var(--rar) 50%,transparent);
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rar) 26%,transparent),var(--sf-inset) 72%);}
@@ -49,8 +49,8 @@
 .ar-tile.miss .ar-art{border-style:dashed;border-color:var(--line-hi);background:var(--sf-inset);}
 .ar-tile.miss :is(.ar-ic,.ar-art > svg,.ship-art){filter:grayscale(1);opacity:.55;}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile.goal{border-color:color-mix(in srgb,var(--sf-accent) 70%,transparent);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile:hover{border-color:var(--sf-edge-hi);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile[aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .ar-tile:hover{border-color:var(--sf-edge-hi);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .ar-tile[aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);
   box-shadow:inset 0 0 0 1px var(--sf-accent);}
 :is(.ar-tile,.ar-cat,.ar-fchip,.ar-mchip):focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px;}
 :is(.ar-fchip,.ar-mchip):hover{border-color:var(--sf-edge-hi);}
@@ -78,7 +78,7 @@
 .sh-art .ar-face.big{width:84px;height:112px;}
 .ar-dt-card{display:grid;place-items:center;width:108px;height:136px;border-radius:12px;
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sf-accent) 18%,transparent),var(--sf-inset) 72%);}
-.ar-dt-ic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+.ar-dt-ic > svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
 
 /* Ряд разделов — снизу вкладки, как у аукциона; список прокручивается над ним. */
 .ar-cats{position:sticky;bottom:0;z-index:2;margin-top:auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:5px;

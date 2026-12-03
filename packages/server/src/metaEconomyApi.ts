@@ -18,6 +18,7 @@ export interface MetaEconomyApiDeps {
     | 'salvage'
     | 'selectPass'
     | 'chooseSeasonReward'
+    | 'claimGraduationReward'
     | 'buyOffer'
     | 'spinWheel'
     | 'claimPremiumDaily'
@@ -181,6 +182,17 @@ export function registerMetaEconomyApi(app: FastifyInstance, deps: MetaEconomyAp
         seasonId: b.seasonId as string,
         level: b.level as number,
         defId: b.defId as string,
+      }),
+  );
+  // ONB-28: act X's reward — one blueprint and one scientist from the catalog's offer.
+  post(
+    'academy/graduation',
+    (b) => fields(b, ['requestId', 'module', 'scientist']) && id(b.module) && id(b.scientist),
+    (account, b) =>
+      deps.economy.claimGraduationReward(account, {
+        requestId: b.requestId as string,
+        module: b.module as string,
+        scientist: b.scientist as string,
       }),
   );
   post(

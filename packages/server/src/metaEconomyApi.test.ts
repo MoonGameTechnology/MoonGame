@@ -37,6 +37,7 @@ function setup(
     salvage: vi.fn(async () => ok),
     selectPass: vi.fn(async () => ok),
     chooseSeasonReward: vi.fn(async () => ok),
+    claimGraduationReward: vi.fn(async () => ok),
     spinWheel: vi.fn(async () => ok),
     buyOffer: vi.fn(async () => ok),
     claimPremiumDaily: vi.fn(async () => ok),

@@ -3,11 +3,11 @@
    Раскладку решает ширина самой вкладки (контейнер arsenal), а не окна: на ПК хаб идёт
    колонкой под зумом. Вкладка прокручивается сама, поэтому карточка справа держится на виду. */
 #hp-arsenal{height:100%;overflow-y:auto;overscroll-behavior:contain;gap:12px;container:arsenal shelf / size;}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction){--rar:var(--sf-dim);color:var(--sf-text);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-simple{--rar:var(--rar-simple);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-unique{--rar:var(--rar-unique);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-mythic{--rar:var(--rar-mythic);}
-:is(#hp-arsenal,#arsenal-sheet,#hp-auction) .r-legendary{--rar:var(--rar-legendary);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation){--rar:var(--sf-dim);color:var(--sf-text);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-simple{--rar:var(--rar-simple);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-unique{--rar:var(--rar-unique);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-mythic{--rar:var(--rar-mythic);}
+:is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-legendary{--rar:var(--rar-legendary);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) :is(.btn-main,.btn-second,.btn-quiet){min-height:44px;padding:0 16px;border-radius:10px;
   font-size:var(--fs-body);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .btn-quiet{padding:0 6px;}

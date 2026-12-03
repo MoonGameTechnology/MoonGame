@@ -1,5 +1,5 @@
 /** Persistent main-game economy; Sector Zero keeps its independent run economy. */
-export type MaterialSource = 'match' | 'craft' | 'salvage' | 'season' | 'commerce' | 'ad';
+export type MaterialSource = 'match' | 'craft' | 'salvage' | 'season' | 'commerce' | 'ad' | 'academy';
 
 export interface MaterialLot {
   lotId: string;

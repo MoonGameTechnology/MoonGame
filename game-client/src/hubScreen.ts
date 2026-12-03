@@ -1,5 +1,6 @@
 import { openMailbox } from './accountMailbox';
-import { syncLessonQualifications } from './lessonQualifications';
+import { qualifications, syncLessonQualifications } from './lessonQualifications';
+import { offerGraduationReward } from './graduationReward';
 import { heroPresetKey } from './heroPresetClient';
 import { connectToMatch } from './matchJoin';
 /**
@@ -393,6 +394,9 @@ export async function syncProfileAppearance(): Promise<void> {
     applyProfilePortrait(appearance);
     if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
       await Promise.all([syncCommanderFromServer(), refreshSovereigns(), shop?.sync(), metaMarket?.sync()]);
+    // ONB-28: act X's reward waits for a choice until it is taken.
+    if (key === profileKey() && qualifications(game.nick().trim()).includes('graduation'))
+      await offerGraduationReward(hubAuthorizedBase, () => detach('graduation reward', Promise.all([syncCommanderFromServer(), arsenal?.refresh()])));
   } catch {
     /* Keep the previously saved portrait while offline. */
   }

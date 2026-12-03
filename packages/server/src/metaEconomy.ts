@@ -5,6 +5,7 @@ import { drawWheelCard } from './cardWheel';
 import type { WheelKind } from '@void/protocol';
 export { medalReward } from './trainingReward';
 import { tutorialRef, tutorialShare, medalReward } from './trainingReward';
+import { grantGraduationReward, graduationRefusal, graduationView, type GraduationChoice } from './graduationReward';
 import { PRACTICE_LESSONS, isAcademyAct, type GalacticLesson } from '@void/protocol';
 import { readMatchRewards } from './metaMatchRewards';
 import { finalRewardFactsSchema, type FinalRewardFacts } from './matchRewardFacts';
@@ -279,6 +280,7 @@ export class MetaEconomy {
         salvageableItemIds,
         cosmetics: [...account.cosmetics],
         seasons: this.deps.catalog.seasons.map((season) => seasonView(season, account, now)),
+        ...graduationView(account, this.deps.catalog.graduation),
         drops: this.deps.catalog.finalMatch ? {
           pityAfter: 0,
           byPlace: [{ maxPlace: 999, chance: this.deps.catalog.finalMatch.moduleChance }],
@@ -556,6 +558,14 @@ export class MetaEconomy {
       const amount = this.deps.catalog.likes?.giverSovereigns ?? 0;
       account.sovereigns = safeAdd(account.sovereigns ?? 0, amount);
       receipt.sovereignsGranted = amount;
+    });
+  }
+  /** Act X's chosen reward, once per account (ONB-28, `graduationReward.ts`). */
+  claimGraduationReward(accountId: string, choice: GraduationChoice): Promise<MetaCommandResult> {
+    return this.command(accountId, choice.requestId, 'graduation-reward', choice, async (tx, account, receipt) => {
+      const refused = graduationRefusal(account, this.deps.catalog.graduation, choice);
+      if (refused) reject(refused);
+      await grantGraduationReward(tx, accountId, account, choice, receipt);
     });
   }
   /** An installment and the final medal share one locked wallet and one total budget. */
