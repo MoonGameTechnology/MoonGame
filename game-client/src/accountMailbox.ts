@@ -20,7 +20,7 @@ export async function openMailbox(
   dialog.className = 'legal-document';
   dialog.id = 'account-mailbox';
   dialog.setAttribute('aria-labelledby', 'mailbox-title');
-  dialog.innerHTML = `<header><h2 id="mailbox-title">${t('mail.inbox')}</h2><button class="btn-second" data-close aria-label="${esc(t('hud.close'))}">×</button></header><div class="legal-body" aria-live="polite"></div>`;
+  dialog.innerHTML = `<header><h2 id="mailbox-title">${t('mail.inbox')}</h2><button type="button" class="btn-x" data-close aria-label="${esc(t('hud.close'))}">×</button></header><div class="legal-body" aria-live="polite"></div>`;
   const body = dialog.querySelector<HTMLElement>('.legal-body')!;
   const close = dialog.querySelector('button')!;
   close.onclick = () => dialog.close();
