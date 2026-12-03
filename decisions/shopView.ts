@@ -104,7 +104,7 @@ export function recipeCoverage(
 
 /** Насколько срок дешевле самого короткого в пересчёте на день, % (правило 4). */
 export function premiumSavings(plans: readonly MetaStoreOfferView[]): Record<string, number> {
-  const terms = plans.filter((p) => p.premiumDays);
+  const terms = plans.filter((p) => p.premiumDays && !p.addon);
   const base = terms.reduce<MetaStoreOfferView | undefined>(
     (min, p) => (!min || p.premiumDays! < min.premiumDays! ? p : min),
     undefined,

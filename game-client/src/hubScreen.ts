@@ -1,3 +1,4 @@
+import { openMailbox } from './accountMailbox';
 import { syncLessonQualifications } from './lessonQualifications';
 import { heroPresetKey } from './heroPresetClient';
 import { connectToMatch } from './matchJoin';
@@ -805,6 +806,7 @@ export function initHubScreen(host: HubScreenHost): void {
   }
   // Дополнительные разделы открываются из «Ещё», сохраняя пять вкладок нижней навигации.
   document.getElementById('hub-rank')?.addEventListener('click', () => hubTab('rank'));
+  document.getElementById('hub-mailbox')?.addEventListener('click', () => detach('account mailbox', openMailbox(hubAuthorizedBase, sovereignWallet.settled)));
   document.getElementById('hub-friends')?.addEventListener('click', () => hubTab('friends'));
   document.getElementById('hub-auction')?.addEventListener('click', () => hubTab('auction'));
   document.getElementById('hub-shop')?.addEventListener('click', () => hubTab('shop'));

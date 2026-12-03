@@ -1,3 +1,4 @@
+import { compensationSchema, sendCompensation } from './accountMail';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { NewsAnnouncement } from '@void/protocol';
@@ -93,6 +94,7 @@ export interface AdminApiDeps {
     nick: string,
   ): Promise<{ ok: true; playerId: PlayerId; closed: number } | { ok: false; code: AdminKickRefusal }>;
   /** The news feed's announcements (CORP-1). Absent ⇒ no announcement routes. */
+  mailbox?: import('./metaEconomyStore').MetaEconomyStore;
   announcements?: AnnouncementStore;
   now?: () => number;
 }
@@ -174,6 +176,18 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
 
   // Lets the admin client tell «wrong password» from «this account has no authority»
   // without guessing from a failed roster read.
+  const mailbox = deps.mailbox;
+  if (mailbox) app.post('/admin/mailbox/compensation', { bodyLimit: 2048 }, async (request, reply) => {
+    const who = await commander(request, reply);
+    if (!who) return reply;
+    const draft = compensationSchema.safeParse(request.body);
+    if (!draft.success) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+    const recipient = await deps.users.findUser(draft.data.login);
+    if (!recipient) return reply.code(404).send({ error: 'E_NO_USER' });
+    const sent = await sendCompensation(mailbox, recipient.userId, who.accountId, draft.data, (deps.now ?? Date.now)());
+    return sent ? { ok: true } : reply.code(409).send({ error: 'E_IDEMPOTENCY_CONFLICT' });
+  });
+
   app.get('/admin/whoami', async (request, reply) => {
     const who = await commander(request, reply);
     if (!who) return reply;

@@ -160,6 +160,7 @@ export interface MatchEndHost {
   /** Ник для ключа метки: история наград у каждого своя. */
   nick(): string;
   /** Экран итогов уже на месте — второй раз считать нечего. */
+  privateMatch?(): boolean;
   endShown(): boolean;
   readMarker(key: string): string | null;
   writeMarker(key: string, value: string): void;
@@ -193,6 +194,7 @@ export function initMatchEnd(host: MatchEndHost): MatchEndWatch {
     if (s.match?.status !== 'ended') return null;
     handled = true;
     const { won, draw } = outcomeOf(s.match, host.me());
+    if (host.privateMatch?.()) return { won, draw, why: endReasonText(s.match.reason, s.operation), xp: 0, levelUp: null, dismissed: false };
     const runReward = host.runAward?.();
     if (runReward !== undefined && runReward !== null) {
       const runSummary = host.runSummary?.() ?? undefined;

@@ -38,6 +38,7 @@ export function matchSettingsHtml(mapId: MapId): string {
 /** Выбор в окне: карта и, если сервер их предлагает, скорость и действия за золото. */
 export interface MatchCreateChoice {
   mapId: MapId;
+  roomPassword?: string;
   timeScale?: number;
   goldActions?: boolean;
 }
@@ -89,7 +90,7 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
     `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
     speed +
-    gold +
+    gold + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
     `<div class="mcd-actions">` +
     `<button type="button" class="mbtn btn-quiet" data-mcd-cancel>${esc(t('browser.create.cancel'))}</button>` +
     `<button type="button" class="mbtn btn-main" data-mcd-go>${esc(t('browser.create.confirm'))}</button>` +
@@ -128,18 +129,24 @@ export function openMatchCreateDialog(
   dialog.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !dialog.contains(target)) return;
+    const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
+    const value = password?.value ?? '';
     const d = target.dataset;
     if (d.map) chosen = choice.mapId = d.map as MapId;
     else if (d.speed) choice.timeScale = Number(d.speed);
     else if (d.gold) choice.goldActions = d.gold === 'on';
     else if (target.hasAttribute('data-mcd-cancel')) return dialog.close();
     else if (target.hasAttribute('data-mcd-go')) {
+      if (password && !password.reportValidity()) return;
+      if (value) choice.roomPassword = value;
       dialog.close();
       const { mapId, ...settings } = choice;
       return create(mapId, settings);
     } else return;
     const scroll = dialog.scrollTop;
     render();
+    const updated = dialog.querySelector<HTMLInputElement>('[data-room-password]');
+    if (updated) updated.value = value;
     dialog.scrollTop = scroll;
     dialog.querySelector<HTMLElement>(`[aria-pressed="true"][data-${Object.keys(d)[0]}]`)?.focus();
   });

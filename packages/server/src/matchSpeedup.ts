@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 /**
  * Speeding up a queue for Sovereigns ◆ (TEC-3.1, `docs/time-economy-roadmap.md`): the host
  * route `POST /matches/:id/speedup`.
@@ -221,6 +222,7 @@ async function pay(
   matchId: string,
   order: PaidOrder,
 ): Promise<Answer> {
+  if (isPrivateMatch(matchId)) return refuse(403, 'E_FORBIDDEN');
   const seat = await deps.seatOf(matchId, who.login);
   if (!seat) return refuse(403, 'E_FORBIDDEN');
   const request = {

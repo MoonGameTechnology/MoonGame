@@ -806,6 +806,24 @@ describe('MetaEconomy Sovereign store', () => {
     expect((await f.service.readModel('alice')).premiumUntil).toBeNull();
   });
 
+  it('charges each 30-day add-on independently and suspends both rights when base premium expires', async () => {
+    const f = setup();
+    const buy = (offerId: string) => f.service.buyOffer('alice', { requestId: offerId, offerId });
+    await f.store.transaction(['alice'], async tx => { tx.account('alice').sovereigns = 6000; });
+    expect(await buy('founder_30')).toMatchObject({ ok: false, code: 'E_PREMIUM' });
+    await buy('premium_7');
+    expect((await buy('founder_30')).ok).toBe(true);
+    expect(await f.service.hasAddon('alice', 'matchHost')).toBe(false);
+    expect((await buy('match_host_30')).ok).toBe(true);
+    expect((await buy('match_host_30')).ok).toBe(true);
+    expect((await f.store.read('alice')).sovereigns).toBe(1851);
+    expect(await f.service.hasAddon('alice', 'founder')).toBe(true);
+    expect(await f.service.hasAddon('alice', 'matchHost')).toBe(true);
+    f.setTime(f.catalog.seasons[0]!.startsAt + 9 * DAY);
+    expect(await f.service.hasAddon('alice', 'founder')).toBe(false);
+    expect(await f.service.hasAddon('alice', 'matchHost')).toBe(false);
+  });
+
   it('refuses a purchase it cannot pay for without changing anything', async () => {
     const f = setup();
     expect(

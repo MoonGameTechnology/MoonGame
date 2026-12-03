@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 /** Likes after a network match (owner 2026-12-02, `docs/economy-roadmap.md`).
  *
  * Who: an account that gave orders in the ended match (`matchRewardProgress`, the same record
@@ -60,6 +61,7 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
   const limited = slidingWindowIpLimiter({ now, max: 60, windowMs: 60_000 });
 
   const context = async (matchId: string, accountId: string): Promise<Context> => {
+    if (isPrivateMatch(matchId)) return { ok: false, code: 'E_CLOSED' };
     const snapshot = await deps.load(matchId);
     if (!snapshot) return { ok: false, code: 'E_NO_MATCH' };
     if (snapshot.status !== 'ended' || snapshot.endedAt === undefined)

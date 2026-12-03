@@ -1,3 +1,6 @@
+import { deliverMail } from './accountMail';
+import { grantCollectionReward } from './commanderCollection';
+import { metaEconomyFingerprint } from './metaEconomyIdentity';
 import type { AvaOrchestrator } from './avaOrchestrator';
 import type { AvaService } from './avaService';
 import type { CorpArsenalService } from './corpArsenalService';
@@ -23,6 +26,7 @@ export interface AvaSweepDeps {
   ava: Pick<AvaService, 'sweepExpired' | 'sweepRosters'>;
   orchestrator: Pick<AvaOrchestrator, 'sweep' | 'sweepWar' | 'onMatchEnded'>;
   corpArsenal: Pick<CorpArsenalService, 'returnWar' | 'returnCancelled'>;
+  collectionStore?: import('./metaEconomyStore').MetaEconomyStore;
   maintenance: () => boolean;
   log: (message: string) => void;
 }
@@ -53,7 +57,22 @@ export function createAvaSweeps(deps: AvaSweepDeps): AvaSweeps {
           // Inventory returns commit locally; their remote audit remains retryable.
           await deps.corpArsenal.returnWar(result.matchupId);
           await deps.orchestrator.onMatchEnded(result.matchId, result.winner);
-          if (!(await deps.resultStore.get(result.matchupId))) throw Error('E_AVA_RESULT_PENDING');
+          const settled = await deps.resultStore.get(result.matchupId);
+          if (!settled) throw Error('E_AVA_RESULT_PENDING');
+          if (deps.collectionStore) {
+            for (const seat of settled.report?.seats ?? []) {
+              const id = seat.accountId;
+              if (!id) continue;
+              const key = 'ava-collection:' + metaEconomyFingerprint([result.matchupId, id]);
+              await deps.collectionStore.transaction([id], async tx => {
+                if (await tx.receipt(key)) return;
+                const pick = Number.parseInt(key.slice(-8), 16) / 0x100000000;
+                const grant = grantCollectionReward(tx.account(id), pick, 30);
+                deliverMail(tx.account(id), { id: key, source: 'ava', at: settled.at, claimedAt: settled.at, sovereigns: 0, warrants: 0, collection: grant });
+                await tx.saveReceipt(key, 'v1', grant);
+              });
+            }
+          }
           await deps.sessionStore.markResultDelivered?.(result.matchId);
         } catch (error) {
           await deps.sessionStore.markResultRetry?.(result.matchId);

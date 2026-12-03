@@ -81,6 +81,7 @@ const STYLE_BLOCKED_KEY: Record<Extract<StyleOfferState, { kind: 'blocked' }>['r
   owned: 'corp.style.owned',
 };
 const BLOCKED_KEY: Record<NonNullable<MetaStoreOfferView['blocked']>, string> = {
+  premium: 'collection.premium',
   owned: 'shop.blocked.owned',
   limit: 'shop.blocked.limit',
   season: 'shop.blocked.season',
@@ -164,9 +165,15 @@ export function pickedEntry(s: ShopState): Entry | undefined {
   return list.find((e) => e.id === id);
 }
 
+const addonText = {
+  founder: { name: 'collection.founder', info: 'collection.founder.info' },
+  matchHost: { name: 'collection.matchHost', info: 'collection.matchHost.info' },
+} as const;
+
 function storeTitle(view: MetaEconomyView, o: MetaStoreOfferView): string {
   if (o.corpStyle) return t(corpStyleName(o.corpStyle));
   if (o.corpBackdrop) return t(corpBackdropName(o.corpBackdrop));
+  if (o.addon) return t(addonText[o.addon].name);
   if (o.premiumDays) return t('shop.premium.days', { n: o.premiumDays });
   if (o.premiumSeason) {
     const season = view.seasons.find((x) => x.id === o.premiumSeason);
@@ -461,7 +468,8 @@ export function shopDetailHtml(s: ShopState): string {
     if (o.premiumDays) {
       const running = premiumDaysLeft(view.premiumUntil, s.now) > 0;
       lines = line(t('shop.premium.term'), esc(t('shop.premium.days', { n: o.premiumDays })));
-      note = t(running ? 'shop.premium.extend' : 'shop.premium.no-renew');
+      note = o.addon ? t(addonText[o.addon].info) : t(running ? 'shop.premium.extend' : 'shop.premium.no-renew');
+      if (o.addonUntil && o.addonUntil > s.now) lines += line(storeTitle(view, o), esc(new Date(o.addonUntil).toLocaleDateString()));
     } else if (o.premiumSeason) {
       const season = view.seasons.find((x) => x.id === o.premiumSeason);
       if (season) lines = line(t('shop.season.levels'), nfmt(season.levels));

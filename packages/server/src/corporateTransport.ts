@@ -218,12 +218,16 @@ export function registerCorporateGateway(
   app: FastifyInstance,
   endpoint: CorporateEndpoint,
   identify: (request: FastifyRequest) => Promise<Identity | null>,
-  features = { ava: true, medals: true },
+  options: { ava?: boolean; medals?: boolean; canFound?(accountId: string): Promise<boolean> } = {},
 ): void {
+  const features = { ava: options.ava ?? true, medals: options.medals ?? true };
   const handler = async (request: FastifyRequest, reply: import('fastify').FastifyReply) => {
     const who = await identify(request);
     if (!who) return reply.code(401).send({ error: 'E_AUTH' });
     try {
+      if (request.method === 'POST' && request.routeOptions.url === '/corps' &&
+          options.canFound && !(await options.canFound(who.accountId)))
+        return reply.code(403).send({ error: 'E_FOUNDER_REQUIRED' });
       const result = await corporateRequest(
         endpoint,
         request.method,

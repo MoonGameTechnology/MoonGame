@@ -82,7 +82,7 @@ export function ownHeroes(state: GameState, me: string): HeroInst[] {
   return Object.keys(state.heroes ?? {})
     .sort()
     .map((id) => state.heroes![id]!)
-    .filter((h) => h.owner === me);
+    .filter((h) => h.owner === me && h.stars !== 0);
 }
 
 /**
@@ -183,7 +183,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const mine = Object.keys(state.heroes ?? {})
     .sort()
     .map((id) => state.heroes![id]!)
-    .filter((h) => h.owner === me);
+    .filter((h) => h.owner === me && h.stars !== 0);
   if (!mine.length) return `<div class="hx-note">${t('hero.hq.empty')}</div>`;
   const active = activeHeroCount(state, me);
   const cap = heroActiveCap(state, me, data);

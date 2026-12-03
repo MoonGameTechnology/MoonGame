@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 /**
  * Начисление опыта командиру по итогам матча (SES-2, остаток кирпича).
  *
@@ -61,7 +62,7 @@ export async function creditCommanderXp(
   matchId: string,
   rewards: Record<string, { xp: number }> | undefined,
 ): Promise<boolean> {
-  if (!rewards) return false;
+  if (isPrivateMatch(matchId) || !rewards) return false;
   const accounts = await seatAccounts();
   const rows: Array<{ accountId: string; xp: number }> = [];
   for (const [playerId, accountId] of Object.entries(accounts)) {

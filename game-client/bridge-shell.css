@@ -383,3 +383,13 @@ body.holo-ui:where(.holo-h800) #setup .sspeedhint { display: none; }
   line-height: 1.5;
 }
 .legal-document button { min-height: 44px; padding-inline: 1rem; }
+
+#account-mailbox[open] { grid-template-rows: auto minmax(0, 1fr); }
+#account-mailbox header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+#account-mailbox header button { min-width: 44px; font-size: 1.4rem; }
+#account-mailbox article { padding: .8rem 0; border-top: 1px solid #335262; }
+#account-mailbox article time { color: #a9bdc7; font-size: .8rem; }
+#account-mailbox article h3 { margin: .25rem 0; }
+#account-mailbox article p { display: flex; gap: .45rem; flex-wrap: wrap; margin: .5rem 0; }
+#account-mailbox article strong { background: #193442; padding: .2rem .55rem; border-radius: .35rem; }
+#account-mailbox small { color: #78dbbd; }

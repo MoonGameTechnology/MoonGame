@@ -47,6 +47,11 @@ export function matchRewardsHtml(
     warrants += receipt.warrants ?? 0;
     sovereigns += receipt.sovereignsGranted ?? 0;
     calculation ??= receipt.matchReward;
+    const grant = receipt.matchReward?.collectionReward;
+    if (grant?.hero) finds.push(tData(data.heroes[grant.hero]?.name ?? grant.hero) + ' · ' +
+      (grant.copies ? t('collection.copies', { n: grant.copies }) : t('collection.shards', { n: grant.shards })));
+    if (grant?.scientist) finds.push(tData(data.scientists[grant.scientist]?.name ?? grant.scientist) + ' · ' +
+      t('collection.shards', { n: grant.scientistShards ?? 0 }));
     const token = receipt.matchReward?.heroTokens;
     if (token) finds.push(tData(data.heroes[token.hero]?.name ?? token.hero) + ' · ' + t('hero.star.tokens', { n: token.count }));
     if (receipt.drop) {

@@ -119,7 +119,7 @@ export const seatClaimModule: GameModule = {
           if (hero.owner !== action.playerId) continue;
           if (hero.stars !== undefined && hero.archetype) {
             const stars = payload.heroStars?.[hero.archetype] ?? 1;
-            if (!Number.isSafeInteger(stars) || stars < 1 || stars > (h.ctx.data.heroGrades[hero.grade ?? 'common']?.skillSlots ?? 1)) return h.reject('E_BAD_PAYLOAD');
+            if (!Number.isSafeInteger(stars) || stars < 0 || stars > (h.ctx.data.heroGrades[hero.grade ?? 'common']?.skillSlots ?? 1)) return h.reject('E_BAD_PAYLOAD');
             hero.stars = stars;
           }
           applyHeroSkillPreset(hero, presets, h.ctx.data);

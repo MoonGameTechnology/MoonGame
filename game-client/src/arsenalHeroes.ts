@@ -1,3 +1,4 @@
+import { HERO_COPY_SHARDS, mergeHeroCopies } from '../../packages/protocol/src/commanderCollection';
 import { t, tData } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { data } from './gameData';
@@ -49,7 +50,11 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
   const progress = view.heroProgress ? view.heroProgress[id] ?? { stars: 1, tokens: 0 } : undefined;
   const open = progress ? Math.min(layout.slots, progress.stars) - Number(!!locked) : layout.removable;
   const cost = progress ? nextHeroStarCost(progress.stars, layout.slots) : undefined;
-  const starPanel = progress ? `<div class="ar-hero-match"><b>★ ${progress.stars} / ${layout.slots}</b> · ${t('hero.star.tokens', { n: progress.tokens })}${cost === undefined ? '' : ` <button class="btn-second" data-ar-star="${esc(id)}" data-from="${progress.stars}"${disabled || progress.tokens < cost ? ' disabled' : ''}>${t('hero.star.raise', { n: cost })}</button>`}</div>` : '';
+  const collection = progress?.copies && progress.shards !== undefined
+    ? { stars: progress.stars, copies: progress.copies, shards: progress.shards } : undefined;
+  const starPanel = collection ? `<div class="ar-hero-match"><b>★ ${collection.stars} / ${layout.slots}</b> · ${t('collection.shards', { n: collection.shards })} / ${HERO_COPY_SHARDS}
+    <p>${t('collection.copies', { n: collection.copies[1] ?? 0 })}</p>${collection.stars > 0 && collection.stars < layout.slots
+      ? `<button class="btn-second" data-ar-star="${esc(id)}" data-from="${collection.stars}"${disabled || !mergeHeroCopies(collection, collection.stars, layout.slots) ? ' disabled' : ''}>${t('collection.merge', { n: collection.stars + 1 })}</button>` : ''}</div>` : progress ? `<div class="ar-hero-match"><b>★ ${progress.stars} / ${layout.slots}</b> · ${t('hero.star.tokens', { n: progress.tokens ?? 0 })}${cost === undefined ? '' : ` <button class="btn-second" data-ar-star="${esc(id)}" data-from="${progress.stars}"${disabled || (progress.tokens ?? 0) < cost ? ' disabled' : ''}>${t('hero.star.raise', { n: cost })}</button>`}</div>` : '';
   const tiles = slots.map((key, index) => index >= open
     ? `<div class="ar-hero-skill">🔒 ${t('hero.slot.required-stars', { n: index + Number(!!locked) + 1 })}</div>`
     :

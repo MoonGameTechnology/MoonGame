@@ -1,3 +1,4 @@
+import { scientistResearchHours } from '../util/scientistResearch';
 import type { Action } from '../action/types';
 import { hoursToMs } from '../action/types';
 import { MS_PER_DAY } from '../util/time';
@@ -562,7 +563,7 @@ function beginResearch(
     h,
     technology,
     playerId,
-    matchHours(h.state, def.researchTimeHours),
+    matchHours(h.state, scientistResearchHours(player, h.ctx.data, def)),
   );
   (technologyState(player).active ??= []).push({ technology, startedAt: h.ctx.now, completesAt });
   h.emit('technology.research.started', {

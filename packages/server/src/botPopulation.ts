@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 import { hasFixedSides, playablePlayerIds, type GameData, type GameState } from '@void/shared-core';
 import { BOT_ROSTER_SIZE, type BotAssignment, type BotRosterStore } from './botRoster';
 import { admitSeat, seatClaim, seatConfirmAction, type ClaimRoom } from './joinSeat';
@@ -266,7 +267,7 @@ export async function settleBotMatch(args: {
 }): Promise<void> {
   const { snapshot, bots, profiles, accounts, now } = args;
   const { matchId, state } = snapshot;
-  if (state.match.status !== 'ended' || snapshot.status !== 'ended') return;
+  if (isPrivateMatch(matchId) || state.match.status !== 'ended' || snapshot.status !== 'ended') return;
   if (!(await bots.activeMatchIds()).includes(matchId)) return;
   const assignments = await bots.assignments(matchId);
   if (assignments.some((a) => !state.players[a.playerId] || state.players[a.playerId]!.npc))

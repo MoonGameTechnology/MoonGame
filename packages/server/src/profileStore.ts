@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '@void/protocol';
 import type { HeroSkillPresets } from '@void/shared-core';
 import type { Pool } from 'pg';
 import type { PlayerCareer } from '@void/protocol';
@@ -35,7 +36,7 @@ export class MemoryProfileStore implements ProfileStore {
     return structuredClone(this.careers.get(id) ?? null);
   }
   async creditCareer(snapshot: MatchSnapshot): Promise<void> {
-    if (!snapshot.career) return;
+    if (!snapshot.career || isPrivateMatch(snapshot.matchId)) return;
     for (const row of settleCareer(snapshot.career, snapshot.state)) {
       const key = JSON.stringify([snapshot.matchId, row.accountId]);
       if (this.careerCredits.has(key)) continue;
@@ -90,7 +91,7 @@ export class PostgresProfileStore implements ProfileStore {
     return result.rows[0]?.career ?? null;
   }
   async creditCareer(snapshot: MatchSnapshot): Promise<void> {
-    if (!snapshot.career) return;
+    if (!snapshot.career || isPrivateMatch(snapshot.matchId)) return;
     const rows = settleCareer(snapshot.career, snapshot.state).sort((a, b) =>
       a.accountId.localeCompare(b.accountId),
     );

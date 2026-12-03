@@ -390,6 +390,26 @@ el('a-refresh').onclick = () => {
   detach('пульт: список матчей', loadMatches());
   detach('пульт: объявления', loadNews());
 };
+const mailForm = document.getElementById('a-mail-form') as HTMLFormElement | null;
+if (mailForm) {
+  let retry: { payload: string; id: string } | undefined;
+  mailForm.onsubmit = async event => {
+    event.preventDefault();
+    const fields = new FormData(mailForm);
+    const draft = { login: String(fields.get('login')).trim(), subject: String(fields.get('subject')).trim(),
+      sovereigns: Number(fields.get('sovereigns')), warrants: Number(fields.get('warrants')) };
+    const payload = JSON.stringify(draft);
+    if (!retry || retry.payload !== payload) retry = { payload, id: crypto.randomUUID() };
+    const button = mailForm.querySelector('button')!;
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await call('/admin/mailbox/compensation', { method: 'POST', body: JSON.stringify({ ...draft, requestId: retry.id }) });
+      if (result?.status !== 200) return say('admin.err.server');
+      say('mail.sent'); retry = undefined; mailForm.reset();
+    } finally { button.disabled = false; }
+  };
+}
 el<HTMLFormElement>('a-news-form').onsubmit = (e: Event): void => {
   e.preventDefault();
   detach('пульт: публикация объявления', publishNews());
