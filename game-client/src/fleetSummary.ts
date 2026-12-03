@@ -21,6 +21,7 @@ import {
   fleetBaseSpeed,
   fleetRadarRange,
   sumUnitStat,
+  unitFormation,
   type Fleet,
   type GameData,
   type UnitStack,
@@ -42,9 +43,11 @@ export interface FleetSummary {
   /** Залп: `capped` стреляет, `total` — сколько было бы без линии боя. */
   attack: { capped: number; total: number };
   defense: number;
+  defenseTotal: number;
+  formation: ReturnType<typeof unitFormation>;
   hull: Pool;
   shield: Pool;
-  /** Базовая скорость флота (по самому медленному корпусу), без множителей. */
+  /** Ход самого медленного живого корпуса после штрафа строя, до модификаторов маршрута. */
   speed: number;
   /** Спешный отход ещё действует на момент `now`. */
   retreatHaste: boolean;
@@ -95,7 +98,7 @@ export function hullPct(pool: Pool): number {
 }
 
 /** Вся арифметика карточки за один проход. Чистая: ни DOM, ни состояния, ни текста. */
-export function fleetSummary(f: Fleet, data: GameData, now: number): FleetSummary {
+export function fleetSummary(f: Fleet, data: GameData, now: number, formationSpeed = true): FleetSummary {
   const ships = alive(f.units);
   const landing = alive(f.landing ?? []);
 
@@ -138,13 +141,15 @@ export function fleetSummary(f: Fleet, data: GameData, now: number): FleetSummar
     composition: [...byArch.entries()].map(([archetype, count]) => ({ archetype, count })),
     troops: landing.reduce((n, st) => n + st.count, 0),
     attack: {
-      capped: Math.round(cappedUnitStat(ships, data, 'attack')),
-      total: Math.round(sumUnitStat(ships, data, 'attack')),
+      capped: cappedUnitStat(ships, data, 'attack'),
+      total: sumUnitStat(ships, data, 'attack'),
     },
-    defense: Math.round(cappedUnitStat(ships, data, 'defense')),
+    defense: cappedUnitStat(ships, data, 'defense'),
+    defenseTotal: sumUnitStat(ships, data, 'defense'),
+    formation: unitFormation(ships, data),
     hull: { cur: Math.round(hull.cur), max: Math.round(hull.max) },
     shield: { cur: Math.round(shield.cur), max: Math.round(shield.max) },
-    speed: fleetBaseSpeed(f, data),
+    speed: fleetBaseSpeed(f, data, formationSpeed),
     retreatHaste: hasteUntil != null && now < hasteUntil,
     cargo: cargoCap > 0 ? { used: cargoUsed, cap: Math.round(cargoCap) } : null,
     // ЯДРОВЫЙ расчёт, не свой: радиус — это антенна корпуса ПЛЮС установленные

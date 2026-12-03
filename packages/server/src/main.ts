@@ -31,6 +31,7 @@ import {
   loadStarterArsenal,
   MODULE_MANIFEST_VERSION,
 } from './scenario';
+import { mountPressMatches } from './pressMatches';
 import { arsenalSnapshotOf, grantStarterArsenal } from './arsenal';
 import { salvageFromEvents } from './dropRoller';
 import { MetaEconomy } from './metaEconomy';
@@ -684,10 +685,11 @@ const server = createMultiplayerServer({
         });
         if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
         if (discordOn) mountDiscordOAuth(scope, { users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
-        registerMatchApi(scope, { ...matchApi, privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
+        registerMatchApi(scope, { ...matchApi, ...(identify ? { pressEnabled: true } : {}), privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
         if (identify) {
+          mountPressMatches(scope, identify, { matches: stores.store, rooms: registry, accounts: stores.accountStore, users: stores.userStore });
           registerPlayerActivityApi(scope, {
             store: stores.playerActivity,
             identify,

@@ -1,4 +1,5 @@
 import { matchCreationAllowed, matchCreationSettings, type MatchCreationSettings } from '../../decisions/matchCreation';
+import { openPressViewer } from './pressViewer';
 import { httpBase } from '../../decisions/matchQuery';
 import { tokenFor } from '../../decisions/sessionStore';
 
@@ -6,6 +7,7 @@ type Server = { base: string; nick: string };
 interface Creator extends Server { readonly token: string | null }
 let resolveServer: () => Server | null = () => null;
 let grant: Creator | null = null;
+let press: Creator | null = null;
 /** What the server lets the creator configure; travels with the grant. */
 let settings: MatchCreationSettings = matchCreationSettings(null);
 let generation = 0;
@@ -32,6 +34,8 @@ export function canCreateOnlineMatch(): boolean { return matchCreator() !== null
 export function matchCreationOptions(): MatchCreationSettings { return settings; }
 
 function renderControls(): void {
+  const watch = document.getElementById('press-matches');
+  if (watch) watch.hidden = !same(press, current());
   const allowed = canCreateOnlineMatch();
   const setup = document.getElementById('setup-network-create') as HTMLButtonElement | null;
   if (setup) { setup.style.display = allowed ? '' : 'none'; setup.disabled = !allowed; }
@@ -43,11 +47,18 @@ function renderControls(): void {
 }
 export function forgetMatchCreation(): void {
   generation++;
+  press = null;
   grant = null;
   renderControls();
 }
 export function initMatchCreation(server: () => Server | null): void {
   resolveServer = server;
+  const watch = document.getElementById('press-matches');
+  if (watch) watch.onclick = () => {
+    const session = press;
+    if (session?.token && same(session, current())) openPressViewer(httpBase(session.base), session.token,
+      () => same(session, current()) && same(session, press));
+  };
   forgetMatchCreation();
 }
 
@@ -56,7 +67,9 @@ export async function refreshMatchCreation(): Promise<void> {
   const request = ++generation;
   const creator = current();
   // A confirmed grant for the same session stays stable during background polling.
-  if (!same(grant, creator)) { grant = null; renderControls(); }
+  if (!same(press, creator)) press = null;
+  if (!same(grant, creator)) grant = null;
+  renderControls();
   if (!creator) return;
   try {
     const response = await fetch(`${httpBase(creator.base)}/matches/capabilities`, {
@@ -66,9 +79,10 @@ export async function refreshMatchCreation(): Promise<void> {
     const body: unknown = await response.json().catch(() => null);
     if (request !== generation) return;
     grant = same(creator, current()) && matchCreationAllowed({ status: response.status, body }) ? creator : null;
+    press = same(creator, current()) && response.status === 200 && (body as { canObserve?: unknown } | null)?.canObserve === true ? creator : null;
     settings = matchCreationSettings(grant ? body : null);
     renderControls();
   } catch {
-    if (request === generation) { grant = null; renderControls(); }
+    if (request === generation) { grant = null; press = null; renderControls(); }
   }
 }

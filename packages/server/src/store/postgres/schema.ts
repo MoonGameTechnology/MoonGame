@@ -22,6 +22,7 @@ const SCHEMA_SQL = `
     );
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS creator_account_id text;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS match_name text;
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS allow_press boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS matches_running_creator_idx ON matches (creator_account_id)
       WHERE status='ongoing' AND creator_account_id IS NOT NULL;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS clock jsonb;
@@ -165,6 +166,15 @@ const SCHEMA_SQL = `
       FROM users u WHERE u.id=d.account_id AND d.login_hash IS NULL;
     CREATE INDEX IF NOT EXISTS account_deletions_login_idx ON account_deletions(login_hash);
     -- logins are unique case-insensitively: Vasya and vasya are one account
+    -- First tournament grant: bind the existing account once. Renaming, revoking or
+    -- re-registering the login must never move or recreate its press privileges.
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='users'::regclass
+                     AND attname='press_role' AND NOT attisdropped) THEN
+        ALTER TABLE users ADD COLUMN press_role boolean NOT NULL DEFAULT false;
+        UPDATE users SET press_role=true WHERE lower(login)='moksim' AND deletion_requested_at IS NULL;
+      END IF;
+    END $$;
     CREATE UNIQUE INDEX IF NOT EXISTS users_login_idx ON users (lower(login));
     -- recovery emails are unique case-insensitively WHEN present (the reset lookup key)
     CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users (lower(email)) WHERE email IS NOT NULL;

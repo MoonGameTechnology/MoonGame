@@ -16,11 +16,12 @@ import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurcha
  * живут в `main.ts`; модуль получает их хуками {@link initFleetCard}: импорт оттуда был бы
  * циклом.
  */
+import { currentBattleLine, fleetFireStats, formationLabel, formationSlowsFleet, formationWarning } from './fleetFormationView';
 import { fleetRadarRowHtml } from './fleetRadarView';
 import { fleetPointDefense } from '../../packages/shared-core/src/util/pointDefense';
 import type { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
 import {
-  COMBAT_UNIT_CAP, combatEfficiency,
+  fleetHullSpeed, unitFormation,
   effectiveStats,
   fleetBaseSpeed,
   journeyDestination,
@@ -55,7 +56,7 @@ import { rocketMineCard } from '../../decisions/rocketMineCard';
 import { sovereignRepairCost } from '../../decisions/sectorZeroProgress';
 import {
   fleetStatMods,
-  fleetStatQueries,
+  fleetStatQueries, speedBreakdown,
   pctText,
   statSourceKey,
   type FleetStatMods,
@@ -406,7 +407,7 @@ function fleetSummaryHtml(f: Fleet): string {
   const ME = game.me();
   // Всю арифметику считает `fleetSummary.ts` (REFM-37) — там же правила «огонь
   // ограничен линией боя», «радар — максимум, а не сумма» и зажим пулов.
-  const sm = fleetSummary(f, data, s.time);
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const rows: string[] = [];
   const ARCH_LABEL: Record<string, string> = {
     scout: t('side.arch.scout'),
@@ -421,20 +422,22 @@ function fleetSummaryHtml(f: Fleet): string {
   rows.push(
     `<div class="row">${t('side.summary.composition')}: <b>${comp || t('side.none')}</b>${sm.troops ? ` · ${t('side.summary.troops')} ×${sm.troops}` : ''}</div>`,
   );
-  // боевой вес: кап против полной суммы — видно, сколько стволов «за линией»
+  const mods = fleetStatModsOf(f);
+  const line = mods ? currentBattleLine(s, f) : 1;
   rows.push(
-    `<div class="row">⚔ ${t('side.summary.attack')}: <b>${sm.attack.capped}</b>${sm.attack.total > sm.attack.capped ? ` <span class="dim">(${t('side.summary.total')} ${sm.attack.total} — ${t('side.summary.firing-cap', { n: COMBAT_UNIT_CAP })})</span>` : ''}</div>`,
+    `<div class="row">⚔ ${t('side.summary.attack')}: <b>${shownFire(sm.attack.capped * line, mods)}</b>${sm.attack.total > sm.attack.capped ? ` <span class="dim">(${t('side.summary.total')} ${Math.round(sm.attack.total)} — ${t('side.summary.firing-cap', { n: sm.formation.limit })})</span>` : ''}</div>`,
   );
-  rows.push(`<div class="row">🛡 ${t('side.summary.defense')}: <b>${sm.defense}</b></div>`);
+  rows.push(`<div class="row">🛡 ${t('side.summary.defense')}: <b>${shownFire(sm.defense * line, mods)}</b></div>`);
   rows.push(
     `<div class="row">♥ ${t('side.summary.hull')}: <b>${kfmt(sm.hull.cur)}/${kfmt(sm.hull.max)}</b>${sm.shield.max > 0 ? ` · ◈ ${t('side.summary.shield')}: <b>${kfmt(sm.shield.cur)}/${kfmt(sm.shield.max)}</b>` : ''}</div>`,
   );
   // скорость: база (мин по корпусам, лимп учтён) + активные множители
+  const summarySpeed = mods?.speed.value ?? sm.speed;
   const mults: string[] = [];
-  if (marchFlagged(f.id)) mults.push(`⚡ ${t('side.summary.forced-march')} ×${FORCED_MARCH_MULT}`);
-  if (sm.retreatHaste) mults.push(`⤺ ${t('side.summary.retreat-haste')} ×1.5`);
+  if (!mods && marchFlagged(f.id)) mults.push(`⚡ ${t('side.summary.forced-march')} ×${FORCED_MARCH_MULT}`);
+  if (!mods && sm.retreatHaste) mults.push(`⤺ ${t('side.summary.retreat-haste')} ×1.5`);
   rows.push(
-    `<div class="row">⚡ ${t('side.summary.speed')}: <b>${sm.speed > 0 ? Math.round(sm.speed) : '—'}</b>${mults.length ? ` <span class="dim">${mults.join(' · ')}</span>` : ''} <span class="dim">· ${t('side.summary.speed.note')}</span></div>`,
+    `<div class="row">⚡ ${t('side.summary.speed')}: <b>${summarySpeed > 0 ? Math.round(summarySpeed) : '—'}</b>${mults.length ? ` <span class="dim">${mults.join(' · ')}</span>` : ''} <span class="dim">· ${t('side.summary.speed.note')}</span></div>`,
   );
   if (f.owner === ME)
     rows.push(fleetHoldsHtml(fleetHolds(f, data, fleetAloftPlaces(s, f, data))));
@@ -502,7 +505,7 @@ export function fleetPanelHtml(f: Fleet): string {
   // десант вместе, остаток зажат по максимуму. Порог хромоты `LIMP_PCT` — то же
   // число, по которому ядро режет скорость, поэтому метка ⚠ зажигается ровно тогда,
   // когда флот действительно замедлился.
-  const sm = fleetSummary(f, data, s.time);
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const hull = sm.hull;
   const pct = hullPct(hull);
   const hullTag = pct < LIMP_PCT ? ` · ⚠ ${t('side.fleet.hull-tag', { p: pct })}` : '';
@@ -544,8 +547,7 @@ export function fleetPanelHtml(f: Fleet): string {
   // доля корпуса и эффективность состава. Скорость — базовая скорость флота (мин по
   // корпусам, лимп <30% учтён). У своего флота ход уже включает форс-марш, и метка
   // ×1.5 не пишется — её прочли бы как ещё один множитель поверх. У чужого — прежняя.
-  const atk = shownFire(sm.attack.capped, mods);
-  const def = shownFire(sm.defense, mods);
+  const fire = fleetFireStats(sm, f.owner === ME ? currentBattleLine(s, f) : 1, mods?.fire);
   const spd = mods ? mods.speed.value : sm.speed;
   const boosted = marchFlagged(f.id);
   const spdTxt =
@@ -555,8 +557,9 @@ export function fleetPanelHtml(f: Fleet): string {
         : String(Math.round(spd))
       : '—';
   // Fleet-card blurb removed (feedback: compact panel) — the header + stat chips carry it.
-  h += `<div class="pstats"><span data-desc="stat:atk"${tone(mods?.fire.tone)}${tap('atk')}${key}>⚔ ${t('side.stat.atk')} ${atk}</span><span data-desc="stat:def"${tone(mods?.fire.tone)}${tap('def')}${key}>🛡 ${t('side.stat.def')} ${def}</span><span data-desc="stat:cap"${tap('cap')}${key}>Ⅹ ${nShips}/${COMBAT_UNIT_CAP} · ${Math.round(combatEfficiency(nShips) * 100)}%</span><span data-desc="stat:spd"${tone(mods?.speed.tone)}${tap('spd')}${key}>⚡ ${t('side.stat.spd')} ${spdTxt}</span></div>`;
+  h += `<div class="pstats"><span data-desc="stat:atk"${tone(f.owner === ME ? fire.atk.tone : undefined)}${tap('atk')}${key}>⚔ ${t('side.stat.atk')} ${Math.round(fire.atk.value)}</span><span data-desc="stat:def"${tone(f.owner === ME ? fire.def.tone : undefined)}${tap('def')}${key}>🛡 ${t('side.stat.def')} ${Math.round(fire.def.value)}</span><span data-desc="stat:cap"${tap('cap')}${key}>${t('fleet.stat.cap.short')} ${formationLabel(sm.formation)}</span><span data-desc="stat:spd"${tone(mods?.speed.tone)}${tap('spd')}${key}>⚡ ${t('side.stat.spd')} ${spdTxt}</span></div>`;
 
+  if (f.owner === ME) h += formationWarning(sm.formation, f);
   h += fleetEffectsHtml(f, boosted, nTr);
 
   // Enemy fleet: show composition only if identified (known node). An
@@ -901,12 +904,11 @@ export function fleetStatModsOf(f: Fleet): FleetStatMods | null {
   if (f.owner !== ME) return null;
   const now = performance.now();
   const memo = statModsMemo;
-  if (memo && memo.fleetId === f.id && (memo.state === s || now - memo.at < 250)) return memo.mods;
-  const actual = fleetBaseSpeed(f, data);
-  // Номинальный ход — тот же расчёт ядра по целым корпусам: разница с фактическим и есть
-  // хромота (правило 4 модели надбавок).
-  const nominal = fleetBaseSpeed({ ...f, units: f.units.map(({ hp: _hp, ...st }) => st) }, data);
-  const mods = fleetStatMods(traceHooks(s, fleetStatQueries(f, actual)), nominal);
+  if (memo && memo.fleetId === f.id && (memo.state === s || (memo.state.fleets[f.id] === f && now - memo.at < 250))) return memo.mods;
+  const factor = formationSlowsFleet(f) ? unitFormation(f.units, data).efficiency : 1;
+  const actual = fleetBaseSpeed(f, data, formationSlowsFleet(f));
+  const nominal = fleetHullSpeed(f, data, true);
+  const mods = fleetStatMods(traceHooks(s, fleetStatQueries(f, actual)), nominal, factor);
   statModsMemo = { fleetId: f.id, state: s, at: now, mods };
   return mods;
 }
@@ -914,7 +916,7 @@ export function fleetStatModsOf(f: Fleet): FleetStatMods | null {
 /** Атака или защита так, как их показывают: с надбавками, когда они известны. Одна
  *  формула на карточку, консоль и всплывашку — иначе число в окне и в её шапке разойдутся. */
 export function shownFire(raw: number, mods: FleetStatMods | null): number {
-  return mods ? Math.round(raw * mods.fire.factor) : raw;
+  return Math.round(raw * (mods?.fire.factor ?? 1));
 }
 
 /** Окно флота консолью: шапка с корпусом и щитом, «Состав», «Десант», низ окна. «Приказы»
@@ -924,7 +926,7 @@ function fleetConsoleHtml(f: Fleet): string {
   const ME = game.me();
   const nShips = sumUnits(f.units);
   const nTr = sumUnits(f.landing ?? []);
-  const sm = fleetSummary(f, data, s.time);
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const mods = fleetStatModsOf(f);
   const boosted = marchFlagged(f.id);
   const node = fleetNode(f);
@@ -969,27 +971,28 @@ function fleetConsoleHtml(f: Fleet): string {
 
   // «Состав»: параметры с надбавками, метки эффектов, плитки кораблей с именами.
   const speed = mods ? mods.speed.value : sm.speed;
+  const fire = fleetFireStats(sm, currentBattleLine(s, f), mods?.fire);
   const stats: StatView[] = [
     {
       stat: 'atk',
       icon: 'sword',
       label: t('dossier.stat.atk.name'),
-      value: String(shownFire(sm.attack.capped, mods)),
-      tone: mods?.fire.tone ?? 'neutral',
+      value: String(Math.round(fire.atk.value)),
+      tone: fire.atk.tone,
     },
     {
       stat: 'def',
       icon: 'shield',
       label: t('dossier.stat.def.name'),
-      value: String(shownFire(sm.defense, mods)),
-      tone: mods?.fire.tone ?? 'neutral',
+      value: String(Math.round(fire.def.value)),
+      tone: fire.def.tone,
     },
     {
       stat: 'cap',
       icon: 'stack',
       label: t('fleet.stat.cap.short'),
-      value: `${nShips}/${COMBAT_UNIT_CAP} · ${Math.round(combatEfficiency(nShips) * 100)}%`,
-      tone: 'neutral',
+      value: formationLabel(sm.formation),
+      tone: sm.formation.count > sm.formation.limit ? 'debuff' : 'neutral',
     },
     {
       stat: 'spd',
@@ -1006,7 +1009,7 @@ function fleetConsoleHtml(f: Fleet): string {
       t('fleet.console.composition'),
       `<span class="fc-info" title="${info}" aria-label="${info}">${holoIcon('info')}</span>`,
     ) +
-    statGridHtml(stats) +
+    statGridHtml(stats) + formationWarning(sm.formation, f) +
     fleetEffectsHtml(f, boosted, nTr) +
     fleetMinesRowHtml(f) + fleetRadarRowHtml(f, s, ME, data) +
     fleetTilesHtml(f, f.units, true) +
@@ -1166,7 +1169,7 @@ export function statPopModel(f: Fleet, stat: ConsoleStat): StatPopView {
   // Правило — статья словаря со ссылками: термины в ней раскрываются следующей подсказкой.
   const head = { title: d?.name ?? '', desc: termBody(STAT_TERM[stat]) };
   const mods = fleetStatModsOf(f);
-  const sm = fleetSummary(f, data, s.time);
+  const sm = fleetSummary(f, data, s.time, formationSlowsFleet(f));
   const plain = (value: string): StatPopView => ({
     ...head,
     value,
@@ -1179,28 +1182,23 @@ export function statPopModel(f: Fleet, stat: ConsoleStat): StatPopView {
     b.sources.map((x) => ({ label: t(statSourceKey(x.source)), pct: x.pct }));
   const total = (b: StatBreakdown): number => (b.factor - 1) * 100;
   if (stat === 'atk' || stat === 'def') {
-    const raw = stat === 'atk' ? sm.attack.capped : sm.defense;
-    const value = String(shownFire(raw, mods));
-    if (!mods) return plain(value);
-    return {
-      ...head,
-      value,
-      tone: mods.fire.tone,
-      base: String(raw),
-      rows: rows(mods.fire),
-      total: total(mods.fire),
-    };
+    const own = f.owner === game.me();
+    const fire = fleetFireStats(sm, own ? currentBattleLine(s, f) : 1, mods?.fire)[stat];
+    const value = String(Math.round(fire.value));
+    if (!own || (!mods && !fire.sources.length)) return plain(value);
+    return { ...head, value, tone: fire.tone, base: String(Math.round(fire.base)), rows: rows(fire), total: total(fire) };
   }
   if (stat === 'spd') {
     const spd = mods ? mods.speed.value : sm.speed;
-    if (!mods || spd <= 0) return plain(spd > 0 ? String(Math.round(spd)) : '—');
+    if (f.owner !== game.me() || spd <= 0) return plain(spd > 0 ? String(Math.round(spd)) : '—');
+    const speed = mods?.speed ?? speedBreakdown(fleetHullSpeed(f, data, true), sm.speed, formationSlowsFleet(f) ? sm.formation.efficiency : 1);
     return {
       ...head,
       value: String(Math.round(spd)),
-      tone: mods.speed.tone,
-      base: String(Math.round(mods.speed.base)),
-      rows: rows(mods.speed),
-      total: total(mods.speed),
+      tone: speed.tone,
+      base: String(Math.round(speed.base)),
+      rows: rows(speed),
+      total: total(speed),
     };
   }
   if (stat === 'hull' || stat === 'shield') {
@@ -1218,7 +1216,7 @@ export function statPopModel(f: Fleet, stat: ConsoleStat): StatPopView {
       lessIsBetter: true,
     };
   }
-  return plain(`${sumUnits(f.units)}/${COMBAT_UNIT_CAP} · ${Math.round(combatEfficiency(sumUnits(f.units)) * 100)}%`);
+  return plain(formationLabel(sm.formation));
 }
 
 /** Держит всплывашку в согласии с листом: зовётся каждым `renderPanel`. */

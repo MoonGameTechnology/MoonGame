@@ -602,3 +602,4 @@ export * from './matchLikes';
 export * from './accountMail';
 export * from './commanderCollection';
 export { accountLevel } from './accountLevel';
+export type * from './pressMatch';

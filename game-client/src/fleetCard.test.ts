@@ -1004,6 +1004,20 @@ function fakeDom(stats: string[], { top = 715, vh = 800 } = {}) {
 }
 
 describe('всплывашка надбавок', () => {
+  it.each([false, true])('shows formation losses before battle on the open card (desktop %s)', async pc => {
+    const { m, card, put } = await boot({ console: pc ? 'F3' : undefined, pc });
+    const f = fleet('F3', 'p1', 'A', [{ unit: 'cruiser', count: 20 }]);
+    put(f);
+    expect(card('F3')).toContain(t('fleet.formation.penalty', { pct: '−50%' }));
+    const formation = { label: t('fleet.stat.cap.short'), pct: -50 };
+    for (const stat of ['atk', 'def', 'spd'] as const) {
+      expect(m.statPopModel(f, stat).rows).toContainEqual(formation);
+    }
+    const speed = m.statPopModel(f, 'spd');
+    expect(speed.rows).not.toContainEqual({ label: t('stat.src.limp'), pct: -50 });
+    expect(Number(speed.value)).toBe(Number(speed.base) / 2);
+  });
+
   it('атака своего флота — число как в окне, база и строки надбавок от ядра', async () => {
     const { m, env } = await boot();
     const { fleetSummary } = await import('./fleetSummary');

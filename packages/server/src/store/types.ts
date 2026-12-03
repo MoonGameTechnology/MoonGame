@@ -28,6 +28,7 @@ export interface MatchSnapshot {
   /** Immutable lobby metadata, outside the simulation and public world projection. */
   name?: string;
   creatorAccountId?: string;
+  allowPress?: true;
   /** Authenticated engine/data/config pin, independent of mutable host software. */
   ruleset?: import('../rulesets/types').MatchRulesetBinding;
   matchRewardProgress?: import('../matchRewardProgress').MatchRewardProgress;
@@ -80,6 +81,7 @@ export interface MatchStore {
    *  feed can enumerate joinable matches without loading each snapshot. Restart-safe:
    *  it reflects what is durably in the store, not just the rooms live in memory. */
   ongoingMatchIds(creatorAccountId?: string): Promise<string[]>;
+  pressMatchListings?(id?: string): Promise<Array<{ matchId: string; name?: string }>>;
   ongoingMatchListings?(): Promise<Array<{ matchId: string; name?: string }>>;
   /** Finished snapshots still within a real-time archive window. */
   endedMatchIds?(since: number): Promise<string[]>;
@@ -185,6 +187,8 @@ export interface CommanderStore {
 
 /** A stored account: identity for the login+password authentication (SE-1.x). */
 export interface UserRecord {
+  /** Assigned to this account ID, independently of premium and organizer rights. */
+  press?: true;
   userId: string;
   /** Durable eligibility; absent/false for accounts predating the registration reward. */
   registrationReward?: boolean;

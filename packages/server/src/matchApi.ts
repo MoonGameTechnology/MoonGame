@@ -58,6 +58,7 @@ export type JoinFailure = {
 
 /** An authenticated caller, as resolved by the `identify` hook. */
 export interface Identity {
+  press?: boolean;
   accountId: string;
   login: string;
   /** The session's password fingerprint (present when `identify` is a live session
@@ -87,12 +88,14 @@ export interface JoinRequest {
 }
 
 export interface MatchApiDeps {
+  pressEnabled?: true;
   /** Seed + persist a new match; returns its id and seat player ids. Optional: when absent
    *  the `POST /matches` route is not registered — a host that only seeds matches out of band
    *  (e.g. the playtest netserver) exposes join without a public create. */
   privateRooms?: ReturnType<typeof import('./privateMatches').privateMatches>;
   createMatch?(request?: {
     reservedId?: string;
+    allowPress?: true;
     name?: string;
     creatorAccountId?: string;
     mapId?: string;
@@ -223,11 +226,16 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       const parsed = parseMatchSettings(body as Record<string, unknown> | undefined, deps.settings ?? {});
       if (!parsed.ok) return reply.code(400).send({ error: parsed.code });
+      const allowPress = (body as { allowPress?: unknown } | undefined)?.allowPress;
+      if (allowPress !== undefined && typeof allowPress !== 'boolean') return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
+      if (allowPress && !(deps.pressEnabled && who && deps.canCreate && await deps.canCreate(who) === true))
+        return reply.code(403).send({ error: 'E_FORBIDDEN' });
       const rawName = (body as { name?: unknown } | undefined)?.name;
       if (rawName !== undefined && (typeof rawName !== 'string' || !validMatchName(rawName.trim())))
         return reply.code(400).send({ error: 'E_BAD_MATCH_NAME' });
       const name = rawName?.trim();
       const picked = {
+        ...(allowPress === true ? { allowPress: true as const } : {}),
         ...(name ? { name } : {}),
         ...(who && deps.ongoingCreatedMatchIds ? { creatorAccountId: who.accountId } : {}),
         ...(mapId !== undefined ? { mapId } : {}),

@@ -194,6 +194,7 @@ import { snapshotOf, type PlayerMatchDetails } from '../packages/server/src/pers
 import { createSnapshotWriter } from '../packages/server/src/snapshotWriter';
 import { commitMatch } from '../packages/server/src/matchCommit';
 import type { StewardPosture } from './src/stewardScreen';
+import { mountPressMatches } from '../packages/server/src/pressMatches';
 import { publicSeatNicks } from '../packages/server/src/publicSeatNicks';
 import { installFatalHandlers } from '../packages/server/src/fatal';
 import { buildVersion } from '../packages/server/src/buildVersion';
@@ -1783,7 +1784,8 @@ const server = createMultiplayerServer({
       // Seat + short-lived join token (SES-2.5) through the SHARED match API, so the
       // handshake — per-IP rate-limit, identity gate, error→status mapping — lives in ONE
       // place with the production host (NETA2-7).
-      registerMatchApi(app, {
+      mountPressMatches(app, identifySession, { matches: matchStore, rooms: registry, accounts: accountStore, users: userStore });
+      registerMatchApi(app, { pressEnabled: true,
         privateRooms: privateMatches(metaEconomyStore, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env),
         // ADDR-1: `POST /matches` поднимает НОВУЮ партию. Раньше этот хост его намеренно
         // не выставлял и жил только пачкой сессий из `MATCHES=N` — тогда «адрес партии»

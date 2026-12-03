@@ -149,6 +149,20 @@ describe('флот (правила 1–2)', () => {
     issuedAt: 0,
   });
 
+  it.each([10, 11, 20])('formation of %i ships gives the same ETA in the preview and on both actual legs', count => {
+    const s = world();
+    const f = s.fleets.f1!;
+    f.units[0]!.count = count;
+    f.landing = [{ unit: 'scout', count: 30 }];
+    const hours = 30 * Math.max(1, count / 10);
+    expect(estimateTravelHours(s, at(0), 'A', 'C', f)).toBeCloseTo(hours);
+    const started = ok(kernel.applyAction(s, move('C'), at(0))).state;
+    const firstArrival = started.fleets.f1!.movement!.arrivesAt;
+    expect(firstArrival).toBeCloseTo(hours * HOUR / 3);
+    const next = ok(kernel.advanceTo(started, at(firstArrival))).state;
+    expect(next.fleets.f1!.movement!.arrivesAt).toBeCloseTo(hours * HOUR);
+  });
+
   it('скорость флота в матче — самый медленный корабль × множитель', () => {
     expect(fleetTravelSpeed(world().fleets.f1!, at(0))).toBe(10);
     expect(fleetTravelSpeed(world().fleets.f1!, at(0, 5))).toBe(50);

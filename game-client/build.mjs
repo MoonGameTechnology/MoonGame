@@ -9,7 +9,7 @@
 import { startupScreens } from './startupScreens.mjs';
 import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
 import { registrationControls, legalDialogs, passwordToggle } from './registrationDocuments.mjs';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -33,6 +33,7 @@ const shipArtCss = readFileSync(new URL('./ship-art.css', import.meta.url), 'utf
 const mobileStrategyCss = readFileSync(new URL('./mobile-strategy.css', import.meta.url), 'utf8');
 const sectorZeroCss = readFileSync(new URL('./sector-zero.css', import.meta.url), 'utf8');
 const corpFacilitiesCss = readFileSync(new URL('./corp-facilities.css', import.meta.url), 'utf8');
+const pressCss = readFileSync(new URL('./press.css', import.meta.url), 'utf8');
 const profileCss = readFileSync(new URL('./profile.css', import.meta.url), 'utf8');
 const corpBattlesCss = readFileSync(new URL('./corp-battles.css', import.meta.url), 'utf8');
 
@@ -126,7 +127,7 @@ const bundleAdmin = async () => {
 // --- glow, minimalist HUD on near-black, text in one sans font. Responsive.
 /** Стили игры (SLIM-2): листы `game-client/styles/` в порядке каскада, его задаёт номер в имени.
  *  Профиль и два листа корпорации встают перед арсеналом, где стояли всегда. */
-const rootSheets = `${profileCss}\n${corpBattlesCss}\n${corpFacilitiesCss}\n`;
+const rootSheets = `${pressCss}\n${profileCss}\n${corpBattlesCss}\n${corpFacilitiesCss}\n`;
 const css = `\n${GAME_SHEETS.map(
   (name) => (name === '07-arsenal-shop-corp.css' ? rootSheets : '') + gameSheet(name),
 ).join('')}`;
@@ -492,6 +493,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
             <input id="mnum-in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="80" data-i18n-ph="browser.number.ph" data-i18n-aria="browser.number.ph">
             <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.join"></button>
           </form>
+          <button type="button" class="mbtn btn-second" id="press-matches" data-i18n="press.title" hidden></button>
           <div id="mlist" class="mlist"></div>
         </div>
         <div id="match-create" class="mcreate" style="display:none">
@@ -961,7 +963,7 @@ for (const locale of await platformLocaleFiles()) {
   writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
   platformBytes += Buffer.byteLength(locale.contents);
 }
-const platformCss = allCss();
+const { code: platformCss } = await transform(allCss(), { loader: 'css', minifyWhitespace: true, legalComments: 'inline' });
 writeFileSync('game-client/dist/yandex/assets/app.css', platformCss);
 platformBytes += Buffer.byteLength(platformCss);
 const platformIndex = stripDevMarkup(page('', 'sector-zero', true));

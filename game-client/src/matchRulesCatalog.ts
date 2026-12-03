@@ -3,7 +3,9 @@ import { FORTRESS_DEPLOY_COST, type Action, type MatchConfig, type ResourceBag }
 let selected: MatchRulesCatalog | undefined;
 let actions: Set<string> | undefined;
 export function useNetworkRules(rules?: MatchRulesCatalog): void {
-  selected = rules;
+  selected = rules && rules.config.formationTravelPenalty === undefined
+    ? { ...rules, config: { ...rules.config, formationTravelPenalty: false } }
+    : rules;
   actions = rules ? new Set(rules.actions) : undefined;
 }
 export function fixedResourceCards(): boolean { return !selected || selected.view?.fixedResourceCards === true; }
