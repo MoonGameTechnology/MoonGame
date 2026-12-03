@@ -12,7 +12,7 @@ import {
   type MatchMap,
 } from '@void/shared-core';
 import { AVA_FORMATS, type AvaFormat, type AvaFormatMap } from './avaFormats';
-import { avaMapView, buildAvaMapPool, pickAvaMap } from './avaMapPool';
+import { avaMapView, buildAvaMapPool, pickAvaMap, reseatAvaView } from './avaMapPool';
 import { loadAvaMaps, loadShippedData } from './scenario';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -231,5 +231,58 @@ describe('the shipped AvA pool (CORP-8)', () => {
       expect([format, Math.abs(closerA - closerB) <= 6]).toEqual([format, true]);
       expect([format, Math.abs(sumA - sumB) / Math.max(sumA, sumB) < 0.06]).toEqual([format, true]);
     }
+  });
+});
+
+describe('reseatAvaView (M5) — a battle on a fresh layout of its board', () => {
+  const data = loadShippedData();
+  const { pool } = loadAvaMaps(data);
+  // A stand-in for the generator: the same board mirrored, with its slots' sides renamed —
+  // a fresh layout owes the battle nothing but its starts.
+  const mirrored = (map: MatchMap): MatchMap => ({
+    ...map,
+    slots: Object.fromEntries(
+      Object.entries(map.slots).map(([id, slot]) => [id, { ...slot, team: 'other' }]),
+    ),
+    sectors: Object.fromEntries(
+      Object.entries(map.sectors).map(([id, s]) => [
+        id,
+        { ...s, position: { x: -s.position.x || 0, y: s.position.y } },
+      ]),
+    ),
+  });
+
+  it("seats the view's starts and sides on the fresh layout, the rest neutral", () => {
+    const view = pool.find((m) => m.id === 'ffa-20' && avaShape(m)?.slotsPerSide === 4)!;
+    const full = readMap('ffa-20.json');
+    const map = reseatAvaView(view, mirrored(full), data)!;
+    expect(map).not.toBeNull();
+    expect(map.slots).toEqual(
+      Object.fromEntries(
+        Object.entries(view.slots).map(([id, slot]) => [
+          id,
+          { ...full.slots[id]!, team: slot.team },
+        ]),
+      ),
+    );
+    const home = Object.entries(map.sectors).find(([, s]) => s.owner === 'slot_14')!;
+    expect(home[1].position.x).toBe(-full.sectors[home[0]]!.position.x || 0);
+    // A start out of play is neutral, as in the authored view.
+    for (const [id, s] of Object.entries(full.sectors))
+      if (s.owner && Object.hasOwn(full.slots, s.owner) && !Object.hasOwn(view.slots, s.owner))
+        expect(map.sectors[id]).toEqual(
+          neutralSector({ ...s, position: map.sectors[id]!.position }),
+        );
+  });
+
+  it('keeps the authored map when the layout lacks a start or is another board', () => {
+    const view = pool.find((m) => m.id === 'team-2v2')!;
+    const fresh = mirrored(view);
+    const lost = Object.keys(fresh.slots)[0]!;
+    const short = { ...fresh, slots: Object.fromEntries(Object.entries(fresh.slots).slice(1)) };
+    expect(Object.hasOwn(short.slots, lost)).toBe(false);
+    expect(reseatAvaView(view, short, data)).toBeNull();
+    expect(reseatAvaView(view, { ...fresh, id: 'team-3v3' }, data)).toBeNull();
+    expect(reseatAvaView(view, fresh, data)).not.toBeNull();
   });
 });

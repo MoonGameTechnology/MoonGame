@@ -50,6 +50,7 @@ import { loadMedalCatalog } from '../packages/server/src/medalCatalog';
 import { registerAvaApi, registerAvaFeed } from '../packages/server/src/avaApi';
 import { registerMedalApi } from '../packages/server/src/medalApi';
 import { AvaOrchestrator, avaBotOrders, avaDeniedAction, type AvaSessionSpec } from '../packages/server/src/avaOrchestrator';
+import { avaLayout } from './src/avaLayout';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
 import { createAvaSweeps } from '../packages/server/src/avaSweeps';
 import { CorpArsenalService } from '../packages/server/src/corpArsenalService';
@@ -605,6 +606,8 @@ const avaOrchestrator = new AvaOrchestrator({
   data,
   maps: avaMaps.pool,
   retiredMaps: avaMaps.retired,
+  // M5: доска генератора раскладывается заново для каждой битвы, по зерну её вызова.
+  relayout: avaLayout,
   manifest: MODULE_MANIFEST_VERSION,
   createRoom: (spec) => raiseAvaBattle(spec),
   // CORP-4: ни одна карта не подходит под запертый состав — битва отменяется, вызов возвращается.

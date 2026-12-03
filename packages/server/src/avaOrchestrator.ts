@@ -12,7 +12,7 @@ import {
   seedTeamCoalitions,
 } from '@void/shared-core';
 import { avaMatchId } from '@void/protocol';
-import { pickAvaMap } from './avaMapPool';
+import { pickAvaMap, reseatAvaView } from './avaMapPool';
 import { avaModeId } from './avaFormats';
 import { mergeArsenal } from './arsenal';
 import { skipIncompatibleMatch } from './matchRules';
@@ -114,6 +114,19 @@ export interface AvaOrchestratorDeps {
    *  hull/module builds exactly like an owned one. Absent ⇒ no corp rentals (as
    *  before ARS-6). */
   corpRentalOf?: (accountId: string, matchupId: string) => Promise<PlayerArsenal>;
+  /** M5 (owner 2026-12-03): a fresh layout of a generated board, drawn for one battle by
+   *  its seed — the whole `map` and `dress`, which finishes the state built from it (route
+   *  junctions, the geography the client redraws the map by). `null` — the board is
+   *  authored. The battle keeps its pool map's starts and sides (`reseatAvaView`) and falls
+   *  back to the authored map when the layout does not fit them. Absent ⇒ every battle
+   *  plays the authored map. */
+  relayout?: (mapId: string, seed: string) => AvaLayout | null;
+}
+
+/** A battle's own layout of its board (`AvaOrchestratorDeps.relayout`). */
+export interface AvaLayout {
+  map: MatchMap;
+  dress: (state: GameState) => GameState;
 }
 
 /** MVP peace period (`corporation-wars.md` §10: 1 timeScale-день). */
@@ -128,7 +141,11 @@ const SIDES: readonly AvaSide[] = ['challenger', 'target'];
  * included (corporation-wars.md §7): attacks come only from a player who is in.
  */
 export const avaDeniedAction = (type: string): string | null =>
-  type === 'diplomacy.declare' ? 'E_AVA_DIPLOMACY' : type === 'steward.delegate' ? 'E_AVA_STEWARD' : null;
+  type === 'diplomacy.declare'
+    ? 'E_AVA_DIPLOMACY'
+    : type === 'steward.delegate'
+      ? 'E_AVA_STEWARD'
+      : null;
 
 /**
  * A side's bot plays by the same refusals as a player. Its orders reach the room through
@@ -191,6 +208,7 @@ export class AvaOrchestrator {
   private readonly data: GameData;
   private readonly maps: readonly MatchMap[];
   private readonly retiredMaps: readonly MatchMap[];
+  private readonly relayout: AvaOrchestratorDeps['relayout'];
   private readonly isMatchEnded?: (matchId: string) => Promise<boolean>;
   private readonly manifest: string;
   private readonly createRoom: (spec: AvaSessionSpec) => Promise<void>;
@@ -212,6 +230,7 @@ export class AvaOrchestrator {
     this.data = deps.data;
     this.maps = deps.maps;
     this.retiredMaps = deps.retiredMaps ?? [];
+    this.relayout = deps.relayout;
     this.manifest = deps.manifest;
     this.createRoom = deps.createRoom;
     if (deps.cancel) this.cancel = deps.cancel;
@@ -255,8 +274,9 @@ export class AvaOrchestrator {
     const modeId = avaModeId(slotsPerSide);
     if (modeId === null) return { ok: false, code: 'E_NO_MAP' };
     const rng = new Rng(seedRng(`ava:${matchupId}`));
-    const map = pickAvaMap(this.maps, 2, slotsPerSide, rng);
-    if (!map) return { ok: false, code: 'E_NO_MAP' };
+    const picked = pickAvaMap(this.maps, 2, slotsPerSide, rng);
+    if (!picked) return { ok: false, code: 'E_NO_MAP' };
+    const { map, dress } = this.layBattle(picked, `ava:${matchupId}`);
 
     const { slots, seats } = seatAvaRoster(map, bySide);
     // ARS-3: the launch IS the snapshot instant (GDD §2 «консервация деки») — each
@@ -280,7 +300,7 @@ export class AvaOrchestrator {
     // side (`Player.team`), and the mode persisted in the state makes the loader run the
     // room with fixed sides (CORP-4). The map id rides in the state too (CORP-5): the
     // match browser names the battle by it and the client reads its score limit from it.
-    const state: GameState = {
+    const state: GameState = dress({
       ...buildStateFromMap(map, this.data, {
         slots,
         crossTeamStart: 'peace',
@@ -288,7 +308,7 @@ export class AvaOrchestrator {
       }),
       mapId: map.id,
       ...(modeId !== undefined && map.mode === undefined ? { modeId } : {}),
-    };
+    });
     // The mode may arrive here rather than from the map: each side is one coalition then.
     seedTeamCoalitions(state);
     const matchId = avaMatchId(matchupId);
@@ -313,6 +333,21 @@ export class AvaOrchestrator {
       }
     }
     return { ok: true, matchId, mapId: map.id, seats };
+  }
+
+  /** The battle's map: its own layout of the board when the host draws one that seats the
+   *  pool map's starts and sides, else the authored pool map (owner 2026-12-03: authored
+   *  maps only as the fallback). */
+  private layBattle(picked: MatchMap, seed: string): AvaLayout {
+    const authored: AvaLayout = { map: picked, dress: (state) => state };
+    let fresh: AvaLayout | null;
+    try {
+      fresh = this.relayout?.(picked.id, seed) ?? null;
+    } catch {
+      return authored;
+    }
+    const map = fresh && reseatAvaView(picked, fresh.map, this.data);
+    return map ? { map, dress: fresh!.dress } : authored;
   }
 
   /** AvA-aware seat resolution for the join/handshake path: an account rostered into this
@@ -360,8 +395,12 @@ export class AvaOrchestrator {
     if (!this.escalateWar) return { declared: 0 };
     let declared = 0;
     for (const session of await this.sessions.dueWar(now)) {
-      const matchup = this.isMatchEnded ? null : await this.challenges.getChallenge(session.matchupId);
-      const ended = this.isMatchEnded ? await this.isMatchEnded(session.matchId) : !!matchup && matchup.status !== 'locked';
+      const matchup = this.isMatchEnded
+        ? null
+        : await this.challenges.getChallenge(session.matchupId);
+      const ended = this.isMatchEnded
+        ? await this.isMatchEnded(session.matchId)
+        : !!matchup && matchup.status !== 'locked';
       if (ended) {
         await this.sessions.markWarDeclared(session.matchId, this.now()); // purge the queue
         continue;
