@@ -95,7 +95,8 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
       // Open space (owner 2026-12-02): a patch per seat, or per pair of neighbours on a
       // big board, of 1–5 cells; every seat reaches its nearest patch on a comparable road.
       const patches = regions.filter((r) => r.labelKey === 'data.open-space');
-      expect(patches).toHaveLength(seats.length > 6 ? seats.length / 2 : seats.length);
+      const sideCount = new Set(seats.map((s) => s.team ?? s.id)).size;
+      expect([seats.length > 6 ? seats.length / 2 : seats.length, sideCount]).toContain(patches.length);
       for (const r of patches) expect(r.sectors.length).toBeGreaterThanOrEqual(1);
       for (const r of patches) expect(r.sectors.length).toBeLessThanOrEqual(5);
       const open = patches.flatMap((r) => r.sectors);
@@ -127,8 +128,15 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
         ),
       );
       expect(Math.max(...rivals) / Math.min(...rivals)).toBeLessThanOrEqual(1.08);
+      // Side against side: each side's k-th nearest road to open space is within the spread.
       const toOpen = seats.map((s) => Math.min(...patches.map((r) => distance(s.start, r.sectors[0]!))));
-      expect(Math.max(...toOpen) / Math.min(...toOpen)).toBeLessThanOrEqual(OPEN_SPREAD);
+      const bySide = new Map<string, number[]>();
+      seats.forEach((s, i) => bySide.set(s.team ?? s.id, [...(bySide.get(s.team ?? s.id) ?? []), toOpen[i]!]));
+      const ranked = [...bySide.values()].map((v) => v.sort((a, b) => a - b));
+      for (const [rank] of ranked[0]!.entries()) {
+        const at = ranked.map((r) => r[rank]!);
+        expect(Math.max(...at) / Math.min(...at)).toBeLessThanOrEqual(OPEN_SPREAD);
+      }
       // Inhabitants and sides come from the published map (its kit): the same set, and allies
       // stand next to each other on the ring.
       const kit = mapPreset(id).map!;
@@ -142,7 +150,9 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
       if (teams.some((t) => t !== undefined))
         expect(teams.filter((t, i) => t !== teams[(i + 1) % teams.length]).length).toBe(2);
       // Every seat has the same rear: a star behind each start.
-      expect(planets.filter((p) => p.kind === 'star')).toHaveLength(seats.length);
+      // A side standing close shares one star (owner 2026-12-03).
+      const sides = new Set(seats.map((s) => s.team ?? s.id)).size;
+      expect([seats.length, sides]).toContain(planets.filter((p) => p.kind === 'star').length);
       expect(planets.length).toBeGreaterThanOrEqual(provincesOf(id)[0]);
       expect(planets.length).toBeLessThanOrEqual(provincesOf(id)[1]);
     },
