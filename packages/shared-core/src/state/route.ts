@@ -2,6 +2,7 @@ import type { Fleet, GameState, PlanetId } from './gameState';
 import type { GameData } from '../data/schemas';
 import type { Context } from '../action/types';
 import { hoursToMs, travelSpeedFactorOf } from '../action/types';
+import { unitFormation } from '../util/stacks';
 import { effectiveStats } from '../util/loadout';
 import { bypassFork, forkTAtStart, halfRoadLength, passRoadLength } from './roads';
 import { fleetProvincePace, routeTravelLength, type ProvincePace } from './territoryTravel';
@@ -30,21 +31,27 @@ export function distance(a: { x: number; y: number }, b: { x: number; y: number 
  * otherwise (gameState.ts §30-32) — so the penalty bites once a ship carries hull
  * damage outside a battle.
  */
-export function fleetBaseSpeed(fleet: Fleet, data: GameData): number {
+export function fleetHullSpeed(fleet: Fleet, data: GameData, fullHealth = false): number {
   let speed = Infinity;
   for (const stack of fleet.units) {
     const def = data.units[stack.unit];
-    if (!def) continue;
+    if (!def || stack.count <= 0) continue;
     const eff = effectiveStats(def, stack, data);
     let s = eff.speed ?? 0;
     const maxHp = stack.count * (eff.hp ?? 0);
-    if (stack.hp !== undefined && maxHp > 0) {
+    if (!fullHealth && stack.hp !== undefined && maxHp > 0) {
       const frac = stack.hp / maxHp;
       if (frac < 0.3) s *= Math.max(0.2, frac / 0.3); // limp below 30% hull
     }
     speed = Math.min(speed, s);
   }
   return Number.isFinite(speed) ? speed : 0;
+}
+
+/** Slowest surviving hull after damage, then the per-fleet formation penalty. */
+export function fleetBaseSpeed(fleet: Fleet, data: GameData, formationTravelPenalty = true): number {
+  const hull = fleetHullSpeed(fleet, data);
+  return formationTravelPenalty ? hull * unitFormation(fleet.units, data).efficiency : hull;
 }
 
 /**
@@ -54,7 +61,7 @@ export function fleetBaseSpeed(fleet: Fleet, data: GameData): number {
  * divide by — an estimate that skipped the factor would misreport every ETA by all of it.
  */
 export function fleetTravelSpeed(fleet: Fleet, rules: Pick<Context, 'data' | 'config'>): number {
-  return fleetBaseSpeed(fleet, rules.data) * travelSpeedFactorOf(rules);
+  return fleetBaseSpeed(fleet, rules.data, rules.config?.formationTravelPenalty) * travelSpeedFactorOf(rules);
 }
 
 /**

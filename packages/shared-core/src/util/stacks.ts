@@ -278,6 +278,20 @@ export function combatEfficiency(count: number, limit = COMBAT_UNIT_CAP): number
   return count > 0 ? Math.min(1, Math.max(0, limit) / count) : 0;
 }
 
+/** Live units in the formation. Embarked troops are a separate list. */
+export function unitFormation(stacks: readonly UnitStack[], data: GameData, cap?: number) {
+  let count = 0;
+  let groundOnly = true;
+  for (const stack of stacks) {
+    const def = data.units[stack.unit];
+    if (stack.count <= 0 || !def) continue;
+    count += stack.count;
+    if (def.domain !== 'ground') groundOnly = false;
+  }
+  const limit = cap ?? (count > 0 && groundOnly ? GROUND_COMBAT_UNIT_CAP : COMBAT_UNIT_CAP);
+  return { count, limit, efficiency: combatEfficiency(count, limit) };
+}
+
 /** Combat power only; cargo, vision, upkeep and other noncombat sums stay unchanged. */
 export function cappedUnitStat(
   stacks: readonly UnitStack[],
@@ -328,11 +342,7 @@ export function cappedUnitBreakdown(
   cap?: number,
   lineShare = 1,
 ): StackContribution[] {
-  const live = stacks.filter(s => s.count > 0 && data.units[s.unit]);
-  const count = live.reduce((n, s) => n + s.count, 0);
-  const limit = cap ?? (live.every(s => data.units[s.unit]!.domain === 'ground')
-    ? GROUND_COMBAT_UNIT_CAP : COMBAT_UNIT_CAP);
-  const efficiency = combatEfficiency(count, limit) * lineShare;
+  const efficiency = unitFormation(stacks, data, cap).efficiency * lineShare;
   const rows: StackContribution[] = [];
   for (const [index, s] of stacks.entries()) {
     const def = data.units[s.unit];

@@ -1899,7 +1899,7 @@ export const en: Record<string, string> = {
     'Takes damage before the [[hull|hull]] and recharges for free out of combat.',
   'codex.term.shield.title': 'Shield',
   'codex.term.speed.body':
-    'The fleet moves at the speed of its slowest ship. A ship with [[hull|hull]] below 30% moves slower.',
+    'The fleet moves at the speed of its slowest ship. A ship with [[hull|hull]] below 30% moves slower. In new matches, exceeding the [[fire-line|formation limit]] reduces speed by the same percentage as damage.',
   'codex.term.speed.title': 'Speed',
   'codex.term.upkeep.body':
     'Fleets and buildings cost a daily fee. Mine income minus upkeep = your net balance; go negative and the treasury drains.',
@@ -2698,6 +2698,9 @@ export const en: Record<string, string> = {
   'dossier.stat.atk.name': 'Attack',
   'dossier.stat.cap.name': 'Force efficiency',
   // Короткая подпись той же строки в «Составе» флота: длинная обрезалась до «Эффективно…».
+  'fleet.formation.penalty': 'Over formation limit · Attack damage, return fire and speed {pct}',
+  'fleet.formation.fire-penalty': 'Over formation limit · Attack damage and return fire {pct}',
+  'stat.src.battle-line': 'Friendly fleets in battle',
   'fleet.stat.cap.short': 'Formation',
   'dossier.stat.datk.name': 'Attack',
   'dossier.stat.ddef.name': 'Defense',

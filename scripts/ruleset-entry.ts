@@ -7,7 +7,7 @@ import { captureKernel } from '../packages/server/src/rulesets/captureKernel';
 declare const RULESET_SOURCE_REVISION: string;
 export const sourceRevision = RULESET_SOURCE_REVISION;
 export const formatVersion = 1;
-export const manifestVersion = '140';
+export const manifestVersion = '141';
 export const data = shippedGameData();
 export const dataHash = hashGameDataBundle(data);
 const captured = captureKernel(createKernel, GAME_MODULES);
@@ -15,7 +15,7 @@ export const kernel = captured.kernel;
 export const actions = captured.actions;
 export const view = { fixedResourceCards: true, sessionTrade: true, fleetCombatOrders: true, scoutPassage: true, sequentialUnitOrders: true, fortressDeployCost: FORTRESS_DEPLOY_COST };
 export function configFor(state: Pick<GameState, 'mapId' | 'modeId'>): MatchConfig {
-  const config: MatchConfig = { timeScale: 1, territoryMovementSpeed: true, ...(state.modeId ? { modeId: state.modeId } : {}),
+  const config: MatchConfig = { timeScale: 1, territoryMovementSpeed: true, formationTravelPenalty: true, ...(state.modeId ? { modeId: state.modeId } : {}),
     victory: { ...(mapVictoryRules(state.mapId) ?? { scoreLimit: MAP_SCORE_LIMITS.nexus }),
       ...(state.modeId && data.modes[state.modeId]?.victory.capitalCapture ? { capitalCapture: true } : {}) } };
   const resolved = resolveMatchConfig(data, config);

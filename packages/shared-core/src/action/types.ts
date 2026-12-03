@@ -66,6 +66,8 @@ export interface MatchConfig {
   travelSpeedFactor?: number;
   /** Province-dependent fleet travel, enabled in new Galactic War rulesets. */
   territoryMovementSpeed?: boolean;
+  /** False when previewing a match pinned before oversized fleets slowed down. */
+  formationTravelPenalty?: boolean;
   /** Whether surviving battles makes a force stronger in combat — more damage and a
    *  tougher hull (VET-6, `state/veterancy.ts`). Set by the host, never by a mode, for
    *  the same reason as `travelSpeedFactor`: the owner's resolution of 2026-09-24 gives

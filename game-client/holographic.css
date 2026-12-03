@@ -719,3 +719,5 @@ body.holo-ui .termtip b{font-size:var(--fs-body);}
    поэтому кнопка — по строке, а поле для пальца 44 px даёт невидимый ::after (UIX-1.3). */
 body.mobile-ui :is(#diplo, #chatwin) .dp-line .chat-translate{min-height:0;position:relative;}
 body.mobile-ui :is(#diplo, #chatwin) .dp-line .chat-translate::after{content:'';position:absolute;inset:-11px -4px;}
+
+#side .formation-warning{margin:4px 0;padding:5px 9px;border-inline-start:2px solid var(--dn);color:var(--dn);font-size:var(--fs-caption);line-height:1.35}
