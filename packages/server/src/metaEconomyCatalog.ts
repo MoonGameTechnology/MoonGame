@@ -32,6 +32,7 @@ const storeOffer = z
     category: z.enum(['premium', 'modules', 'materials', 'styles']),
     /** Fixed Sovereign price; module offers take theirs from `modulePrices` instead. */
     price: amount.optional(),
+    addon: z.enum(['founder', 'matchHost']).optional(),
     premiumDays: z.number().int().min(1).max(366).optional(),
     premiumSeason: id.optional(),
     modules: z.array(id).min(1).max(20).optional(),
@@ -385,6 +386,7 @@ export function parseMetaEconomyCatalog(
       offer.corpStyle,
       offer.corpBackdrop,
     ].filter((kind) => kind !== undefined);
+    if (offer.addon && (offer.category !== 'premium' || !offer.premiumDays)) throw new Error('E_META_STORE');
     if (kinds.length !== 1) throw new Error('E_META_STORE');
     if (offer.modules) {
       if (

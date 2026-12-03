@@ -176,6 +176,7 @@ const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private' | 'filter
   steward: 'owner-private', // «спит — можно бить»
   stewardLog: 'owner-private',
   stewardHoldPoints: 'owner-private', // якоря обороны — наводка
+  accountCollections: 'public',
   heroSkillPresets: 'owner-private',
   arsenal: 'owner-private', // что соперник МОЖЕТ построить
   speedup: 'owner-private', // сколько соперник заплатил за ускорение (TEC-3)
@@ -271,6 +272,7 @@ function maximalState(): GameState {
         steward: { posture: 'defend', until: 500 },
         stewardLog: [{ at: 50, kind: 'hold', node: 'A' }],
         stewardHoldPoints: ['A'],
+        accountCollections: true,
         heroSkillPresets: { commander: ['rally'] },
         arsenal: { hulls: ['scout'], modules: [] },
         speedup: { usedHours: 2, day: 1, dayHours: 2 },
@@ -296,6 +298,7 @@ function maximalState(): GameState {
         steward: { posture: 'CANARY_posture', until: 900 },
         stewardLog: [{ at: 60, kind: 'evac', node: 'CANARY_node' }],
         stewardHoldPoints: ['CANARY_hold'],
+        accountCollections: true,
         heroSkillPresets: { commander: ['CANARY_skill'] },
         arsenal: { hulls: ['CANARY_hull'], modules: [] },
         speedup: { usedHours: 77, day: 7, dayHours: 7 },

@@ -19,6 +19,7 @@ import { esc } from './format';
 
 /** Сколько руководителей входит в совет. Больше двух посвятить нельзя. */
 export const COUNCIL_SIZE = 2;
+export interface ScientistStock { shards: Record<string, number>; thresholds: Record<string, number> }
 
 /** Что этот кандидат открывает игроку — одной строкой. Генералист не привязан к ветке;
  *  у остальных перечисляем технологии их ветки, которые без учёного просто закрыты
@@ -59,9 +60,10 @@ export function sciPickBodyHtml(
   chosen: readonly string[],
   data: GameData,
   branchLabel: (branch: string) => string,
+  stock?: ScientistStock,
 ): string {
   const influence = (id: string): string => sciInfluenceText(id, data, branchLabel);
-  const slots = Array.from({ length: COUNCIL_SIZE }, (_, i) => {
+  const slots = Array.from({ length: stock ? 1 : COUNCIL_SIZE }, (_, i) => {
     const id = chosen[i];
     if (!id) {
       return `<div class="sp-slot empty"><div class="sp-plus">＋</div><div class="sp-hint">${t('scipick.pick')}</div></div>`;
@@ -78,22 +80,25 @@ export function sciPickBodyHtml(
       const def = data.scientists[id]!;
       const placed = chosen.includes(id);
       // Занятый совет гасит остальных: перебрать нельзя, сначала освободи слот.
-      const dis = placed || chosen.length >= COUNCIL_SIZE;
+      const cost = stock?.thresholds[id];
+      const have = stock?.shards[id] ?? 0;
+      const locked = !!stock && (cost === undefined || have < cost);
+      const dis = placed || (!stock && chosen.length >= COUNCIL_SIZE) || locked;
       return (
         `<button class="sp-card${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
         `<div class="sp-cn">${esc(tData(def.name))}${placed ? '<span class="sp-tick">✓</span>' : ''}</div>` +
-        `<div class="sp-inf">${esc(influence(id))}</div></button>`
+        `<div class="sp-inf">${esc(influence(id))}${stock && def.branch ? ' · ' + t('collection.research') : ''}${locked && cost ? ' · ' + t('collection.shards', { n: have }) + '/' + cost : ''}</div></button>`
       );
     })
     .join('');
-  const ready = chosen.length >= COUNCIL_SIZE;
+  const ready = chosen.length >= (stock ? 1 : COUNCIL_SIZE);
   // Полный совет гасит весь ростер — подпись говорит почему и как взять другого (UIX-15.2).
   return (
     `<div class="sp-slots">${slots}</div>` +
-    `<div class="sp-warn">${t('scipick.note')}</div>` +
-    `<div class="sp-h">${t(ready ? 'scipick.full' : 'scipick.candidates')}</div>` +
+    `<div class="sp-warn">${t(stock ? 'collection.scientist.note' : 'scipick.note')}</div>` +
+    `<div class="sp-h">${t(ready && !stock ? 'scipick.full' : 'scipick.candidates')}</div>` +
     `<div class="sp-roster">${roster}</div>` +
-    `<button class="sp-go" id="sp-go"${ready ? '' : ' disabled'}>${ready ? t('scipick.confirm') : t('scipick.need-two')}</button>`
+    `<button class="sp-go" id="sp-go"${ready ? '' : ' disabled'}>${ready ? t('scipick.confirm') : t(stock ? 'scipick.pick' : 'scipick.need-two')}</button>`
   );
 }
 
@@ -102,14 +107,14 @@ export function sciPickBodyHtml(
  *  настройки не заставляет проходить окно ради выбора, который игрок не менял. Закрыть
  *  окно можно и Back'ом мимо запертого подтверждения, поэтому неполный совет строка
  *  помечает: пустой совет не должен выглядеть как полный. */
-export function sciCouncilRowHtml(chosen: readonly string[], data: GameData): string {
+export function sciCouncilRowHtml(chosen: readonly string[], data: GameData, size = COUNCIL_SIZE): string {
   // `tData`, а не `t`: в каталоге лежит АНГЛИЙСКОЕ имя (`'Void Admiral'`), а перевод —
   // под слагом `data.void-admiral`. `t()` на имени промахивался и отдавал его как есть,
   // поэтому строка совета показывала «Void Admiral» рядом с карточкой «Космоадмирал» —
   // та рисовалась через `tData` с самого начала. Остаток CONV-12b, ставший заметным на
   // шести учёных (BAL-13).
   const names = chosen.map((id) => esc(tData(data.scientists[id]?.name ?? id)));
-  const full = names.length >= COUNCIL_SIZE;
+  const full = names.length >= size;
   return (
     `<button class="scouncil${full ? '' : ' partial'}" type="button" data-council="open">` +
     `<span class="sc-h">${t('setup.council.label')}</span>` +
@@ -129,6 +134,7 @@ export interface SciPickHost {
   /** Подпись ветки — словарь дерева технологий, общий с его экраном. */
   branchLabel(branch: string): string;
   /** Выбранный совет — им владеет сетап, его читает старт матча. */
+  stock?(): ScientistStock | undefined;
   chosen(): string[];
   setChosen(ids: string[]): void;
 }
@@ -136,7 +142,7 @@ export interface SciPickHost {
 /** Собрать окно. `open()` зовёт строка совета на экране настройки. */
 export function initSciPick(host: SciPickHost): { open: () => void; render: () => void } {
   const render = (): void => {
-    host.body().innerHTML = sciPickBodyHtml(host.chosen(), host.data(), host.branchLabel);
+    host.body().innerHTML = sciPickBodyHtml(host.chosen(), host.data(), host.branchLabel, host.stock?.());
   };
 
   host.root().addEventListener('click', (e) => {
@@ -152,7 +158,7 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
       const id = add.dataset.spadd ?? '';
       const chosen = host.chosen();
       if (id && !chosen.includes(id) && chosen.length < COUNCIL_SIZE) {
-        host.setChosen([...chosen, id]);
+        host.setChosen(host.stock?.() ? [id] : [...chosen, id]);
       }
       render();
       return;
@@ -165,7 +171,7 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
       render();
       return;
     }
-    if (tg.id === 'sp-go' && host.chosen().length >= COUNCIL_SIZE) {
+    if (tg.id === 'sp-go' && host.chosen().length >= (host.stock?.() ? 1 : COUNCIL_SIZE)) {
       host.root().classList.remove('show');
     }
   });

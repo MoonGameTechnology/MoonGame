@@ -25,6 +25,7 @@ import { closedInput } from '@void/protocol';
 
 export interface CorpApiDeps {
   service: CorpService;
+  canFound?(accountId: string): Promise<boolean>;
   features?: { ava: boolean; medals: boolean };
   /** Resolve the caller's identity from the session token — REQUIRED: corp intents
    *  are identity-bound, there is no anonymous fallback. */
@@ -180,6 +181,7 @@ export function registerCorpApi(app: FastifyInstance, deps: CorpApiDeps): void {
     const body = request.body === undefined ? {} : request.body;
     if (!closedInput(body, ['name', 'emblemId']) ||
         (body.name !== undefined && typeof body.name !== 'string')) return failed(reply, 'E_BAD_NAME');
+    if (deps.canFound && !(await deps.canFound(who.accountId))) return reply.code(403).send({ error: 'E_FOUNDER_REQUIRED' });
     const result = await service.create(who, body.name as string | undefined, body.emblemId);
     if (!result.ok) return failed(reply, result.code);
     void reply.code(201);

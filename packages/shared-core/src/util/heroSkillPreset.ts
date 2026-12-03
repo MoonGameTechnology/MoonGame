@@ -21,7 +21,7 @@ export function heroSkillChangeError(hero: Hero): string | undefined {
   return hero.fleetId ? 'E_HERO_DEPLOYED' : undefined;
 }
 
-export type GalacticHeroProgress = Record<string, { stars: number; tokens: number }>;
+export type GalacticHeroProgress = Record<string, { stars: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
 export const galacticHeroIds = Object.keys(rosterGrades).sort();
 export const galacticHeroGrade = (id: string) => Object.hasOwn(rosterGrades, id) ? rosterGrades[id] : undefined;
 export function nextHeroStarCost(stars: number, ceiling: number): number | undefined {

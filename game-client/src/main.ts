@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '../../packages/protocol/src/privateMatch';
 import { resumeMatchPurchases } from './speedupClient';
 import { connectEl, connectShown, enterBrowse, initConnectScreen, nickInput, refreshActivity, resolveServer, showConnect, srvInput, startActivity, statusEl } from './connectScreen';
 import { isEmplacementFleet } from '../../decisions/emplacement';
@@ -1386,10 +1387,8 @@ const solo = initSoloDrivers({
   autoAssault: (id) => soloAutoAssault.has(id),
 });
 
-// Итог матча и награда за него живут в `matchEnd.ts` (REFM-27): исход берётся из
-// авторитетного `match` (его считает модуль победы в ядре), а награда выдаётся РОВНО
-// один раз за матч — долговечная метка не даёт фармить опыт перезаходом.
 const matchEnd = initMatchEnd({
+  privateMatch: () => NET && isPrivateMatch(netMatchId()),
   state: () => s,
   me: () => ME,
   nick: () => nickInput.value,
@@ -2869,6 +2868,7 @@ if (bootReset) {
 // Экран и его состояние — у владельца, `setupScreen.ts` (REFM-212). Отсюда — только то,
 // что принадлежит игре: места матча, позывной, часы, опрос мест, экраны и старт.
 initSetupScreen({
+  authorizedBase: hubAuthorizedBase,
   serverBase: () => resolveServer()?.base,
   seats: SEAT_META,
   nick: () => nickInput.value,

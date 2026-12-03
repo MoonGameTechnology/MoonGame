@@ -1,3 +1,6 @@
+import { isPrivateMatch } from '@void/protocol';
+import { deliverMail } from './accountMail';
+import { grantCollectionReward } from './commanderCollection';
 import { drawWheelCard } from './cardWheel';
 import type { WheelKind } from '@void/protocol';
 export { medalReward } from './trainingReward';
@@ -51,7 +54,8 @@ import type {
 import type { MetaEconomyStore, MetaEconomyTransaction } from './metaEconomyStore';
 import { parseEntitlementCommand } from './commerceTransport';
 
-const DAY = 86_400_000;
+import { DAY, premiumActive, storeTerms } from './metaStoreTerms';
+
 const MAX_VALUE = 1_000_000_000;
 const metricNames = ['recon', 'logistics', 'defense', 'objectives'] as const;
 type OperationMetric = (typeof metricNames)[number];
@@ -110,9 +114,6 @@ function safeAdd(a: number, b: number): number {
   const result = a + b;
   if (!Number.isSafeInteger(result) || result < 0 || result > MAX_VALUE) reject('E_META_LIMIT');
   return result;
-}
-function premiumActive(account: MetaEconomyAccount, now: number): boolean {
-  return (account.premiumUntil ?? 0) > now;
 }
 function receiptKey(kind: string, accountId: string, requestId: string): string {
   return `meta:${kind}:${metaEconomyFingerprint([accountId, requestId])}`;
@@ -469,42 +470,6 @@ export class MetaEconomy {
     }
   }
 
-  /** What the offer costs this account now and why it cannot be bought, if it cannot. */
-  private storeTerms(
-    id: string,
-    offer: MetaStoreOffer,
-    account: MetaEconomyAccount,
-    items: readonly ArsenalItem[],
-    now: number,
-  ): {
-    price: number;
-    fullPrice: number;
-    missing: string[];
-    blocked?: MetaStoreOfferView['blocked'];
-  } {
-    const bought = account.counters[`offer:${id}`] ?? 0;
-    const missing = (offer.modules ?? []).filter(
-      (defId) => !items.some((item) => item.defId === defId),
-    );
-    const fullPrice = offer.modules
-      ? missing.reduce((sum, defId) => sum + this.deps.catalog.store.modulePrices[defId]!, 0)
-      : offer.price!;
-    const price = Math.round((fullPrice * (100 - (offer.discountPercent ?? 0))) / 100);
-    const season = offer.premiumSeason
-      ? this.deps.catalog.seasons.find((row) => row.id === offer.premiumSeason)
-      : undefined;
-    let blocked: MetaStoreOfferView['blocked'];
-    if (offer.limit !== undefined && bought >= offer.limit) blocked = 'limit';
-    else if (offer.modules && missing.length === 0) blocked = 'owned';
-    else if (season && account.season[season.id]?.premium) blocked = 'owned';
-    else if (
-      season &&
-      (now < season.startsAt || now >= season.startsAt + season.durationDays * DAY)
-    )
-      blocked = 'season';
-    return { price, fullPrice, missing, ...(blocked ? { blocked } : {}) };
-  }
-
   private storeOfferView(
     id: string,
     offer: MetaStoreOffer,
@@ -512,12 +477,13 @@ export class MetaEconomy {
     items: readonly ArsenalItem[],
     now: number,
   ): MetaStoreOfferView {
-    const terms = this.storeTerms(id, offer, account, items, now);
+    const terms = storeTerms(this.deps.catalog, id, offer, account, items, now);
     return {
       id,
       category: offer.category,
       price: terms.price,
       ...(terms.fullPrice !== terms.price ? { fullPrice: terms.fullPrice } : {}),
+      ...(offer.addon ? { addon: offer.addon, addonUntil: account.premiumAddons?.[offer.addon] ?? 0 } : {}),
       ...(offer.premiumDays ? { premiumDays: offer.premiumDays } : {}),
       ...(offer.premiumSeason ? { premiumSeason: offer.premiumSeason } : {}),
       ...(offer.modules
@@ -546,6 +512,12 @@ export class MetaEconomy {
   }
 
   /** Running premium shows a frame on the public profile; no other account data leaves here. */
+  async hasAddon(accountId: string, addon: 'founder' | 'matchHost'): Promise<boolean> {
+    const account = await this.deps.store.read(accountId);
+    const now = this.now();
+    return premiumActive(account, now) && (account.premiumAddons?.[addon] ?? 0) > now;
+  }
+
   async isPremium(accountId: string): Promise<boolean> {
     if (!validKey(accountId)) return false;
     return premiumActive(await this.deps.store.read(accountId), this.now());
@@ -693,7 +665,8 @@ export class MetaEconomy {
         // A base style or backdrop belongs to a corporation: it is bought through `buyCorpStyle`.
         if (offer.corpStyle || offer.corpBackdrop) reject('E_META_OFFER');
         const items = await tx.arsenal.listOf(accountId);
-        const terms = this.storeTerms(command.offerId, offer, account, items, receipt.at);
+        const terms = storeTerms(this.deps.catalog, command.offerId, offer, account, items, receipt.at);
+        if (terms.blocked === 'premium') reject('E_PREMIUM');
         if (terms.blocked === 'limit') reject('E_OFFER_LIMIT');
         if (terms.blocked === 'owned') reject('E_ALREADY_OWNED');
         if (terms.blocked === 'season') reject('E_META_SEASON');
@@ -730,10 +703,14 @@ export class MetaEconomy {
         }
         if (offer.premiumDays) {
           // A new term extends a running one; an expired one restarts from now.
-          const until = Math.max(receipt.at, account.premiumUntil ?? 0) + offer.premiumDays * DAY;
+          const previous = offer.addon ? account.premiumAddons?.[offer.addon] : account.premiumUntil;
+          const until = Math.max(receipt.at, previous ?? 0) + offer.premiumDays * DAY;
           if (!Number.isSafeInteger(until)) reject('E_META_LIMIT');
-          account.premiumUntil = until;
-          receipt.premiumUntil = account.premiumUntil;
+          if (offer.addon) (account.premiumAddons ??= {})[offer.addon] = until;
+          else {
+            account.premiumUntil = until;
+            receipt.premiumUntil = until;
+          }
         }
         if (offer.premiumSeason) {
           const season = this.deps.catalog.seasons.find((row) => row.id === offer.premiumSeason)!;
@@ -899,6 +876,11 @@ export class MetaEconomy {
     at: number,
   ): Promise<void> {
     const sourceId = `season:${metaEconomyFingerprint([accountId, season.id, track, level])}`;
+    if (track === 'free' && (level === 10 || level === 30)) {
+      const pick = Number.parseInt(metaEconomyFingerprint([accountId, season.id, level]).slice(0, 8), 16) / 0x100000000;
+      const collection = grantCollectionReward(account, pick, 50);
+      deliverMail(account, { id: sourceId, source: 'season', at, claimedAt: at, sovereigns: 0, warrants: 0, collection });
+    }
     if (reward.materials)
       this.grantMaterials(account, reward.materials, true, 'season', sourceId, at);
     if (reward.goalMaterials) {
@@ -1024,6 +1006,7 @@ export class MetaEconomy {
   }
 
   settle(facts: MatchRewardFacts): Promise<MetaCommandResult> {
+    if (typeof facts.matchId === 'string' && isPrivateMatch(facts.matchId)) return Promise.resolve({ ok: false, code: 'E_NOT_PARTICIPATING' });
     if (facts.finalReward && (facts.kind !== 'final' || !finalRewardFactsSchema.safeParse(facts.finalReward).success ||
       facts.participation !== ['active', 'eliminated'].includes(facts.finalReward.reason)))
       return Promise.resolve({ ok: false, code: 'E_META_FACTS' });

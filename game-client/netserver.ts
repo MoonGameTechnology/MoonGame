@@ -1,3 +1,7 @@
+import { isPrivateMatch } from '../packages/protocol/src/privateMatch';
+import { privateMatches } from '../packages/server/src/privateMatches';
+import { registerMailbox } from '../packages/server/src/accountMail';
+import { accountLevel } from '../decisions/playerCareer';
 import { officialRewardPolicy } from '../packages/server/src/matchRewardPolicy';
 import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
@@ -626,6 +630,7 @@ const avaOrchestrator = new AvaOrchestrator({
   corpRentalOf: (accountId, matchupId) => corpArsenalService.rentedArsenalOf(accountId, matchupId),
 });
 const avaSweeps = createAvaSweeps({
+  collectionStore: metaEconomyStore,
   sessionStore,
   resultStore,
   ava: avaService,
@@ -946,7 +951,7 @@ async function createHostedMatch(
   function scheduleSave(delay = 500): void { snapshots.schedule(delay); }
 
   // Население ботов-учёток — для обычных партий: места битвы корпораций раздаёт её состав.
-  if (AUTH && !ava) {
+  if (AUTH && !ava && !isPrivateMatch(id)) {
     try {
       await rememberBots(await prepareBotPopulation({ matchId: id, room, bots: botStore,
         accounts: accountStore, data, config: BOT_POPULATION, restored: true, now: Date.now() }));
@@ -1160,7 +1165,7 @@ async function createHostedMatch(
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
   };
-  const botArrivals = AUTH && !ava && botMatchLimit(room.state, BOT_POPULATION.fillPercent) > 0 ? startBotArrivals({
+  const botArrivals = AUTH && !ava && !isPrivateMatch(id) && botMatchLimit(room.state, BOT_POPULATION.fillPercent) > 0 ? startBotArrivals({
     config: BOT_POPULATION,
     canJoin: () => !aiStopped && room.state.match.status !== 'ended' && registry.entryOpen(id) &&
       botSeats.size < botMatchLimit(room.state, BOT_POPULATION.fillPercent),
@@ -1681,10 +1686,13 @@ const server = createMultiplayerServer({
       registerCorporateMaintenance(app, process.env.CORPORATIONS_MAINTENANCE === '1');
       // The playable host shares the same corporation authority and durable storage, and
       // since CORP-5 the whole slice: challenges, rosters and medals beside the corps.
+      const canFound = async (id: string) =>
+        (await metaEconomy.hasAddon(id, 'founder')) && accountLevel(await commanderStore.xpOf(id)).level >= 10;
       if (corporationsEndpoint) {
-        registerCorporateGateway(app, corporationsEndpoint, identifySession);
+        registerCorporateGateway(app, corporationsEndpoint, identifySession, { canFound });
       } else {
         registerCorpApi(app, {
+          canFound,
           service: corporateServices?.corp ?? new CorpService({ store: corpStore }),
           identify: identifySession,
         });
@@ -1709,7 +1717,8 @@ const server = createMultiplayerServer({
       });
       // MetaMarket (EC-3) — тот же слайс аукциона, что в проде: прото-хост не заводит
       // свою торговлю. Фаусет — из окружения, по умолчанию выключен.
-      registerArsenalApi(app, { store: arsenalStore, economy: metaEconomyStore, presets: { store: profileStore, data }, identify: identifySession });
+      registerMailbox(app, metaEconomyStore, identifySession);
+          registerArsenalApi(app, { store: arsenalStore, economy: metaEconomyStore, presets: { store: profileStore, data }, identify: identifySession });
       const refreshAccountArsenal = async (who: { accountId: string; login: string }): Promise<void> => {
         await syncAccountArsenal({ ...who, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
       };
@@ -1737,6 +1746,7 @@ const server = createMultiplayerServer({
       registerPlayerReports(app,{identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
         room:id=>registry.resolve(id)});
       registerAdminApi(app, {
+            mailbox: metaEconomyStore,
         identify: identifySession,
         admins: ADMIN_LOGINS,
         users: userStore,
@@ -1771,7 +1781,7 @@ const server = createMultiplayerServer({
       // handshake — per-IP rate-limit, identity gate, error→status mapping — lives in ONE
       // place with the production host (NETA2-7).
       registerMatchApi(app, {
-        canCreate: matchCreationAccess(process.env),
+        privateRooms: privateMatches(metaEconomyStore, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env),
         // ADDR-1: `POST /matches` поднимает НОВУЮ партию. Раньше этот хост его намеренно
         // не выставлял и жил только пачкой сессий из `MATCHES=N` — тогда «адрес партии»
         // физически не существовал: id был номером комнаты в процессе. Открытость
@@ -1783,7 +1793,7 @@ const server = createMultiplayerServer({
         // бы второй перечень режимов, который молча разъедется с `data/modes.json`.
         modeIds: Object.keys(data.modes),
         settings: hostMatchSettings(TIME_SCALE), createMatch: async (request) => {
-          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, undefined, false);
+          const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, request?.reservedId, false);
           return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
         },
         // Квота на учётку: не больше трёх ИДУЩИХ партий, созданных ею (`createQuota`).
@@ -1848,7 +1858,8 @@ const server = createMultiplayerServer({
             release: () => accountStore.releaseSeat(id, login),
             room,
             scientists: preferredScientists,
-            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId), heroStars: () => accountHeroStars(metaEconomyStore, accountId) } : {}),
+      ...(accountId ? { scientistAccount: () => metaEconomyStore.read(accountId) } : {}),
+            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId), heroStars: collection => accountHeroStars(metaEconomyStore, accountId, collection) } : {}),
           });
           if (!seat.ok) return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
           if (accountId) {

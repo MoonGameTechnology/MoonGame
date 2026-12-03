@@ -188,9 +188,9 @@ export interface Player extends PlayerFaction {
    *  at roster lock, GDD §2 «консервация»). While present, `unit.build` requires
    *  the hull and every module to be listed (`E_NOT_OWNED`) and `hero.fit` the
    *  fitting; ABSENT = no restriction (regular/dev matches — graceful degradation).
-   *  Owner-private like the treasury (stripped from other players' views). LARS-1
-   *  will complement this with the live server-side ownership read (LARS-0.2). */
+   *  Owner-private like the treasury (stripped from other players' views). */
   arsenal?: PlayerArsenal;
+  accountCollections?: true; // Collection rules pinned when this multiplayer seat is created.
   heroSkillPresets?: import('../util/heroSkillPreset').HeroSkillPresets;
 }
 

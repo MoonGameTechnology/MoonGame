@@ -688,6 +688,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div class="hub-panel" id="hp-more" style="display:none">
       <div class="hub-grid">
         <!-- UIX-10.1: рейтинг и друзья — из нижней панели сюда, вкладок пять вместо семи -->
+        <button class="hub-tile" id="hub-mailbox" type="button"><span class="ht-ic">✉</span><span data-i18n="mail.inbox"></span></button>
         <button class="hub-tile" id="hub-shop" type="button"><span class="ht-ic">◈</span><span data-i18n="hub.tile.shop"></span></button>
         <button class="hub-tile" id="hub-rank" type="button"><span class="ht-ic">▤</span><span data-i18n="hub.nav.rank"></span></button>
         <button class="hub-tile" id="hub-friends" type="button"><span class="ht-ic">☍</span><span data-i18n="hub.nav.friends"></span><span class="friend-attention" role="img" hidden></span></button>
@@ -839,8 +840,14 @@ const adminPage = (js) => `<!doctype html>
   </div>
   <div id="a-meta"></div>
   <div id="a-roster"></div>
-  <!-- CORP-2: объявления ленты новостей. Текст пишется сразу на двух языках: сервер
-       не знает языка читателя и прозы не сочиняет. -->
+  <h2 data-i18n="mail.compensation"></h2>
+  <form id="a-mail-form" class="row">
+    <label><span data-i18n="admin.col.player"></span><input name="login" required maxlength="80"></label>
+    <label><span data-i18n="mail.subject"></span><input name="subject" required maxlength="200"></label>
+    <label>◆ <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
+    <label>⌖ <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
+    <button type="submit" data-i18n="mail.send"></button>
+  </form>
   <h2 data-i18n="admin.news.title"></h2>
   <form id="a-news-form">
     <div class="row">

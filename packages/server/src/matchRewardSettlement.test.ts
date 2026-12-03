@@ -215,3 +215,22 @@ it.each([1, 3] as const)('pays %i named tokens once to a hero with stars left to
   expect(first).toMatchObject({ receipt: { matchReward: { heroTokens: { hero: 'ravager', count } } } });
   expect((await f.store.read('alice')).heroProgress!.ravager).toEqual({ stars: 1, tokens: count });
 });
+
+it('settles named collection rewards once and leaves the private match outside the account economy', async () => {
+  const f = fixture();
+  const facts = f.facts();
+  facts.finalReward!.policy.commanderCollection = 1;
+  facts.finalReward!.formatFactor = 15000;
+  expect(await f.service.settle({ ...facts, matchId: 'private-test' })).toMatchObject({ ok: false });
+  expect((await f.store.read('alice')).mailbox).toBeUndefined();
+  const [a, b] = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+  expect(b).toEqual(a);
+  if (!a.ok) throw Error(a.code);
+  const grant = a.receipt.matchReward!.collectionReward!;
+  expect(grant.hero).toBeTruthy();
+  expect(grant.copies === 1 || grant.shards === 40).toBe(true);
+  const account = await f.store.read('alice');
+  expect(account.mailbox?.filter(letter => letter.source === 'match')).toHaveLength(1);
+  expect(account.mailbox![0]?.claimedAt).toBeDefined();
+  expect(account.scientistShards?.[grant.scientist!]).toBe(grant.scientistShards);
+});

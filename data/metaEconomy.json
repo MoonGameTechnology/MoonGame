@@ -676,6 +676,8 @@
       "cloak_field": 360
     },
     "offers": {
+      "founder_30": { "category": "premium", "price": 2000, "addon": "founder", "premiumDays": 30 },
+      "match_host_30": { "category": "premium", "price": 2000, "addon": "matchHost", "premiumDays": 30 },
       "premium_7": { "category": "premium", "price": 149, "premiumDays": 7 },
       "premium_30": { "category": "premium", "price": 449, "premiumDays": 30 },
       "premium_90": { "category": "premium", "price": 1090, "premiumDays": 90 },

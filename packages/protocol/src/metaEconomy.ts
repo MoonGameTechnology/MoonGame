@@ -33,6 +33,10 @@ export interface MetaOperationState {
 }
 
 export interface MetaEconomyAccount {
+  mailbox?: import('./accountMail').AccountMail[];
+  heroCollection?: Record<string, import('./commanderCollection').HeroCollectionEntry>;
+  scientistShards?: Record<string, number>;
+  premiumAddons?: Partial<Record<'founder' | 'matchHost', number>>;
   heroProgress?: Record<string, { stars: number; tokens: number }>;
   moduleBlueprints?: Record<string, number>;
   materials: MaterialLot[];

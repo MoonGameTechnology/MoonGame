@@ -79,20 +79,20 @@ it('keeps each loadout with its account and rejects fixed, duplicate or over-bud
   await app.close();
 });
 
-it('spends named tokens once per star, with a rarity cap and account isolation', async () => {
+it('merges named copies once per star, with a rarity cap and account isolation', async () => {
   const app = Fastify();
   const store = new MemoryArsenalStore();
   const economy = new MemoryMetaEconomyStore(store, new MemoryDropStore(), new MemoryMetaMarket(store));
   registerArsenalApi(app, { store, economy, identify: identifyByHeader,
     presets: { store: new MemoryProfileStore(), data: loadShippedData() } });
   await economy.transaction(['acc-alice'], async tx => {
-    tx.account('acc-alice').heroProgress = { commander: { stars: 1, tokens: 60 } };
+    tx.account('acc-alice').heroCollection = { commander: { stars: 1, shards: 0, copies: { 1: 59 } } };
   });
   const raise = (from: number, hero = 'commander', user = 'alice') =>
     app.inject({ method: 'POST', url: '/arsenal/hero-stars/' + hero, headers: as(user), payload: { from } });
   expect((await Promise.all([raise(1), raise(1)])).map(r => r.statusCode).sort()).toEqual([200, 409]);
-  expect((await raise(2)).json().commander).toEqual({ stars: 3, tokens: 30 });
-  expect((await raise(3)).json().commander).toEqual({ stars: 4, tokens: 0 });
+  expect((await raise(2)).json().commander).toEqual({ stars: 3, shards: 0, copies: { 1: 48, 2: 0 } });
+  expect((await raise(3)).json().commander).toEqual({ stars: 4, shards: 0, copies: { 1: 0, 2: 0, 3: 0 } });
   expect((await raise(4)).statusCode).toBe(409);
   expect((await raise(1, 'commander', 'bob')).statusCode).toBe(409);
   expect((await raise(1, 'warden')).statusCode).toBe(409);

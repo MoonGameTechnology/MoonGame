@@ -1,3 +1,4 @@
+import { askRoomPassword } from './roomPassword';
 /**
  * Сессия аккаунта — у одного владельца (REFM-215): проба режима сервера, запись и токен
  * сессии, вход-или-регистрация, билет на место, просьба войти и чистка адреса после захвата.
@@ -310,15 +311,25 @@ export async function fetchJoinToken(
     // Сборку запроса и разбор ответа держит `joinRules.ts` (REFM-48) — там же
     // правило «401 стирает сессию», без которого клиент вечно стучится в дверь
     // просроченным пропуском.
-    const res = await fetch(
+    let res = await fetch(
       `${httpBase(base)}/matches/${encodeURIComponent(matchId)}/join${joinQuery(slot, faction, scientists)}`,
       {
         headers: { authorization: `Bearer ${session}` },
       },
     );
     if (!current()) return null;
-    const body = await res.json().catch(() => null) as { error?: unknown } | null;
+    let body = await res.json().catch(() => null) as { error?: unknown } | null;
+    if (res.status === 403 && body?.error === 'E_ROOM_PASSWORD') {
+      const password = await askRoomPassword();
+      if (!current() || !password) return null;
+      res = await fetch(`${httpBase(base)}/matches/${encodeURIComponent(matchId)}/join${joinQuery(slot, faction, scientists)}`, {
+        method: 'POST', headers: { authorization: `Bearer ${session}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      body = await res.json().catch(() => null);
+    }
     if (!current()) return null;
+    if (res.status === 403 && body?.error === 'E_ROOM_PASSWORD') { game.status(t('err.room-password')); return null; }
     const outcome = joinOutcome(res.status, body?.error);
     if (outcome !== 'ok') {
       if (dropsSession(outcome)) {
