@@ -816,12 +816,23 @@ describe('MetaEconomy Sovereign store', () => {
     expect(await f.service.hasAddon('alice', 'matchHost')).toBe(false);
     expect((await buy('match_host_30')).ok).toBe(true);
     expect((await buy('match_host_30')).ok).toBe(true);
+    const hostOffer = async () => (await f.service.readModel('alice')).store!.find(o => o.addon === 'matchHost')!;
+    const until = (await hostOffer()).addonUntil!;
+    expect(await hostOffer()).toMatchObject({ blocked: 'owned' });
+    expect(await f.service.buyOffer('alice', { requestId: 'again', offerId: 'match_host_30' }))
+      .toEqual({ ok: false, code: 'E_ALREADY_OWNED' });
+    expect((await hostOffer()).addonUntil).toBe(until);
     expect((await f.store.read('alice')).sovereigns).toBe(1851);
     expect(await f.service.hasAddon('alice', 'founder')).toBe(true);
     expect(await f.service.hasAddon('alice', 'matchHost')).toBe(true);
     f.setTime(f.catalog.seasons[0]!.startsAt + 9 * DAY);
     expect(await f.service.hasAddon('alice', 'founder')).toBe(false);
     expect(await f.service.hasAddon('alice', 'matchHost')).toBe(false);
+    expect((await hostOffer()).blocked).toBe('owned');
+    f.setTime(until);
+    expect((await hostOffer()).blocked).toBe('premium');
+    await f.service.buyOffer('alice', { requestId: 'resume', offerId: 'premium_7' });
+    expect((await hostOffer()).blocked).toBeUndefined();
   });
 
   it('refuses a purchase it cannot pay for without changing anything', async () => {

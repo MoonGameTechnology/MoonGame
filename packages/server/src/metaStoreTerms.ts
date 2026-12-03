@@ -34,7 +34,8 @@ export function storeTerms(
     ? catalog.seasons.find((row) => row.id === offer.premiumSeason)
     : undefined;
   let blocked: MetaStoreOfferView['blocked'];
-  if (offer.addon && !premiumActive(account, now)) blocked = 'premium';
+  if (offer.addon && (account.premiumAddons?.[offer.addon] ?? 0) > now) blocked = 'owned';
+  else if (offer.addon && !premiumActive(account, now)) blocked = 'premium';
   else if (offer.limit !== undefined && bought >= offer.limit) blocked = 'limit';
   else if (offer.modules && missing.length === 0) blocked = 'owned';
   else if (season && account.season[season.id]?.premium) blocked = 'owned';
