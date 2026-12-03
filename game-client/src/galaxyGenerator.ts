@@ -12,16 +12,25 @@ import {
 import { mosaicBorders } from '../../packages/shared-core/src/state/mosaic';
 import { RING_OF } from '../../decisions/celestialRing';
 import { data } from './gameData';
+import { regionKey } from '../../decisions/regionName';
 import { MAPGEN, biomeOf, pickField } from './mapgenCatalog';
+import { makeReshuffleCandidate } from './galaxyReshuffle';
 import duelKit from '../../data/maps/duel-1.json';
 import ffaKit from '../../data/maps/ffa-4.json';
 import team2Kit from '../../data/maps/team-2v2.json';
 import team3Kit from '../../data/maps/team-3v3.json';
+import ffa20Kit from '../../data/maps/ffa-20.json';
+import ffa50Kit from '../../data/maps/ffa-50.json';
+
+/** Sector Zero's archive leaves the two large FFA maps out (`mapCatalog.ts`, YAG-1.1c). */
+declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
+const LARGE_KITS = typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__;
 
 /** Boards the generator builds (`data/mapgen.json` → boards). Each reuses a published map
  *  as its kit — sides, start kit, rules and inhabitants; that map is also the fallback for
  *  old snapshots. */
-export type GeneratedMap = 'duel-1' | 'ffa-4' | 'ffa-14' | 'team-2v2' | 'team-3v3';
+export type GeneratedMap =
+  'duel-1' | 'ffa-4' | 'ffa-14' | 'team-2v2' | 'team-3v3' | 'ffa-20' | 'ffa-50';
 export const isGeneratedMap = (id: string | undefined): id is GeneratedMap =>
   id !== undefined && Object.prototype.hasOwnProperty.call(MAPGEN.boards, id);
 const KIT_JSON: Record<string, unknown> = {
@@ -29,14 +38,15 @@ const KIT_JSON: Record<string, unknown> = {
   'ffa-4': ffaKit,
   'team-2v2': team2Kit,
   'team-3v3': team3Kit,
+  ...(LARGE_KITS ? {} : { 'ffa-20': ffa20Kit, 'ffa-50': ffa50Kit }),
 };
 const kits = new Map<string, MatchMap>();
-function kitOf(id: string): MatchMap {
+export function kitOf(id: string): MatchMap {
   let kit = kits.get(id);
   if (!kit) kits.set(id, (kit = parseMatchMap(KIT_JSON[id])));
   return kit;
 }
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 type GalacticRegion = { id: string; group: string; labelKey: string; sectors: string[] };
 type Axial = readonly [number, number];
 export interface RouteJunction {
@@ -44,7 +54,7 @@ export interface RouteJunction {
   exits: string[];
 }
 /** One open-space patch: its region, the start that owns its approaches and spoke, its cells. */
-interface OpenPatch {
+export interface OpenPatch {
   region: string;
   group: string;
   area: string;
@@ -58,7 +68,7 @@ export interface FfaLayout {
   junctions: Record<string, RouteJunction>;
 }
 
-const TAU = 2 * Math.PI;
+export const TAU = 2 * Math.PI;
 /** Allowed spread of the road to the nearest open space across starts. */
 export const OPEN_SPREAD = 1.15;
 /** Allowed spread, side against side, of the road to the nearest inhabitant of a kind. */
@@ -83,14 +93,15 @@ const DIRECTIONS: Axial[] = [
   [0, -1],
   [1, -1],
 ];
-const polar = (r: number, a: number): Point => ({ x: r * Math.cos(a), y: r * Math.sin(a) });
-const plus = (p: Point, d: Point): Point => ({ x: p.x + d.x, y: p.y + d.y });
-const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const polar = (r: number, a: number): Point => ({ x: r * Math.cos(a), y: r * Math.sin(a) });
+export const plus = (p: Point, d: Point): Point => ({ x: p.x + d.x, y: p.y + d.y });
+export const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const axialKey = (q: number, r: number): string => q + ',' + r;
 
-/** Build the starting neighbourhoods first. The five-cell open-space patch and the
- * celestial clearings reserve real area before the rest of the disk is populated. */
-function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
+/** What every board starts from: its spec and kit, the seeded random, the map being built
+ *  and the tools that place into it, with the black hole already at the centre. The whole
+ *  board turns by a random angle as it is placed. */
+export function startBoard(id: GeneratedMap, seed: string) {
   const board = MAPGEN.boards[id]!;
   const kit = kitOf(board.kit);
   const count = board.seats;
@@ -98,10 +109,6 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
   const between = (lo: number, hi: number): number => lo + (hi - lo) * rng.nextFloat();
   const turn = between(0, TAU);
   const step = board.step;
-  // The galaxy's size varies per match (owner 2026-12-02): provinces keep their size,
-  // the disk grows or shrinks, so the province count moves within PROVINCE_SCALE².
-  const radius = board.radius * between(...PROVINCE_SCALE);
-  const outer = radius + 1.65 * step;
   const map = parseMatchMap({
     id,
     seed,
@@ -149,6 +156,99 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
     clearings.push({ p, radius: step * 1.05 });
   };
   body('core_hole', { x: 0, y: 0 }, 'black_hole', 'core');
+  const kitSlots = Object.keys(kit.slots);
+  const kitStart = (slot: string) => Object.values(kit.sectors).find((s) => s.owner === slot)!;
+  const kitFleet = (slot: string) => Object.values(kit.fleets).find((f) => f.owner === slot);
+  /** One start: its slot, capital, fleet and two opening worlds, all from the kit's
+   *  `source` slot. `facing` — the bearing the worlds are laid round. */
+  const seat = (
+    i: number,
+    home: Point,
+    facing: number,
+    o: { source: string; team?: string; area: string; group: string; labelKey: string },
+  ): string => {
+    const n = i + 1;
+    region(o.area, o.group, o.labelKey);
+    const homeKey = 'home_' + n;
+    const slot = 'slot_' + n;
+    map.slots[slot] = { ...kit.slots[o.source]!, team: o.team ?? slot, spawn: 'fixed' };
+    const startKit = kitStart(o.source);
+    put(homeKey, home, 'planet', {
+      owner: slot,
+      planetType: startKit.planetType ?? 'terran',
+      size: 1,
+      buildings: startKit.buildings.map((b) => ({ type: b.type, level: b.level ?? 1 })),
+      garrison: startKit.garrison.map((g) => ({ ...g })),
+    });
+    anchors[homeKey] = o.area;
+    map.fleets['fleet_' + n] = {
+      owner: slot,
+      location: homeKey,
+      units: (kitFleet(o.source)?.units ?? [{ unit: 'scout', count: 1 }]).map((u) => ({ ...u })),
+      traits: [],
+      landing: [],
+      joinsOnArrival: false,
+    };
+    for (const [j, type] of ['barren', 'oceanic'].entries()) {
+      const p = plus(home, polar(205 + j * 42, facing + (j ? 1 : -1) * 2.05));
+      const key = 'world_' + (2 * i + j + 1);
+      put(key, p, 'planet', {
+        planetType: type,
+        size: 1,
+        garrison: [{ unit: 'militia', count: 2 }],
+      });
+      anchors[key] = o.area;
+      clearings.push({ p, radius: step * 0.7 });
+    }
+    clearings.push({ p: home, radius: step * 1.02 });
+    return homeKey;
+  };
+  return {
+    board,
+    kit,
+    count,
+    rng,
+    between,
+    turn,
+    step,
+    map,
+    put,
+    clearings,
+    bodies,
+    anchors,
+    regions,
+    region,
+    body,
+    kitSlots,
+    seat,
+  };
+}
+export type BoardStart = ReturnType<typeof startBoard>;
+
+/** Build the starting neighbourhoods first. The open-space patches and the celestial
+ * clearings reserve real area before the rest of the disk is populated. */
+function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
+  const b = startBoard(id, seed);
+  const {
+    board,
+    kit,
+    count,
+    rng,
+    between,
+    turn,
+    step,
+    map,
+    put,
+    clearings,
+    anchors,
+    regions,
+    body,
+    kitSlots,
+  } = b;
+  // The galaxy's size varies per match (owner 2026-12-02): provinces keep their size,
+  // the disk grows or shrinks, so the province count moves within PROVINCE_SCALE².
+  const radius = board.radius * between(...PROVINCE_SCALE);
+  const outer = radius + 1.65 * step;
   const names = [...MAPGEN.regionNames];
   for (let i = names.length - 1; i > 0; i--) {
     const j = rng.nextInt(0, i + 1);
@@ -159,11 +259,8 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
   const homePhase = between(-0.025, 0.025);
   // Sides come from the kit when it seats exactly this board (duel, 2v2, 3v3): allies
   // stand next to each other on the ring because the kit lists them side by side.
-  const kitSlots = Object.keys(kit.slots);
   const sided =
     kitSlots.length === count && new Set(kitSlots.map((k) => kit.slots[k]!.team)).size < count;
-  const kitStart = (slot: string) => Object.values(kit.sectors).find((s) => s.owner === slot)!;
-  const kitFleet = (slot: string) => Object.values(kit.fleets).find((f) => f.owner === slot);
   const cohesion: Cohesion = sided
     ? (['spread', 'medium', 'close'] as const)[rng.nextInt(0, 3)]!
     : 'spread';
@@ -186,40 +283,14 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
     const team = sided ? kit.slots[source]!.team : undefined;
     const group = team ? 'side_' + team : 'sector_' + Math.floor(i / 2);
     const area = 'system_' + n;
-    region(area, group, 'region.ffa-20.' + names[i]);
-    const homeKey = 'home_' + n;
-    seats.push({ angle, area, group, home: homeKey });
-    const slot = 'slot_' + n;
-    map.slots[slot] = { ...kit.slots[source]!, team: team ?? slot, spawn: 'fixed' };
-    const startKit = kitStart(source);
-    put(homeKey, home, 'planet', {
-      owner: slot,
-      planetType: startKit.planetType ?? 'terran',
-      size: 1,
-      buildings: startKit.buildings.map((b) => ({ type: b.type, level: b.level ?? 1 })),
-      garrison: startKit.garrison.map((g) => ({ ...g })),
+    const homeKey = b.seat(i, home, angle, {
+      source,
+      ...(team ? { team } : {}),
+      area,
+      group,
+      labelKey: regionKey('ffa-20', names[i]!),
     });
-    anchors[homeKey] = area;
-    map.fleets['fleet_' + n] = {
-      owner: slot,
-      location: homeKey,
-      units: (kitFleet(source)?.units ?? [{ unit: 'scout', count: 1 }]).map((u) => ({ ...u })),
-      traits: [],
-      landing: [],
-      joinsOnArrival: false,
-    };
-    for (const [j, type] of ['barren', 'oceanic'].entries()) {
-      const p = plus(home, polar(205 + j * 42, angle + (j ? 1 : -1) * 2.05));
-      const key = 'world_' + (2 * i + j + 1);
-      put(key, p, 'planet', {
-        planetType: type,
-        size: 1,
-        garrison: [{ unit: 'militia', count: 2 }],
-      });
-      anchors[key] = area;
-      clearings.push({ p, radius: step * 0.7 });
-    }
-    clearings.push({ p: home, radius: step * 1.02 });
+    seats.push({ angle, area, group, home: homeKey });
     // A continuous orbital route gives every neighbour pair a comparable travel time.
     // Worlds or hazards further inland may still offer shorter routes.
     const arc = (i + 1 < count ? angles[i + 1]! : angles[0]! + TAU) - angle;
@@ -300,6 +371,45 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
     turn: seat.angle + shift,
     cells: new Map(),
   }));
+  const patchPoints = layPatches(b, patches, size);
+  // A patch over a start, a world, an orbit or a stellar clearing is a bad roll.
+  if (patchPoints.some((v) => clearings.some((c) => dist(v, c.p) < c.radius * 0.8))) return;
+  for (const [i, a] of patches.entries())
+    for (const b of patches.slice(i + 1))
+      if (dist(a.centre, b.centre) < 2 * extent + step * 0.3) return;
+
+  // A straight spoke of open space from the ring of starts to each patch: like the orbit,
+  // it gives every seat a comparable road whatever the random terrain around it.
+  for (const patch of patches) {
+    const stop = dist({ x: 0, y: 0 }, patch.centre) + extent + step * 0.35;
+    for (let r = radius - step * 0.9, j = 0; r > stop; r -= step * 0.9, j++) {
+      const p = polar(r, patch.turn);
+      if (settled.some((v) => dist(p, v) < step * 0.9)) return;
+      const key = patch.region + '_spoke_' + j;
+      put(key, p, 'empty');
+      anchors[key] = patch.area;
+      clearings.push({ p, radius: step * 0.62 });
+    }
+  }
+
+  const junctions = patchJunctions(patches, size, map);
+
+  layRims(b, patchPoints);
+  fillFrame(
+    { put, clearings, step, between, rng },
+    { half: outer + step * 1.4, turn, patchPoints },
+  );
+
+  const provinces = Object.keys(map.sectors).length;
+  if (provinces < board.provinces[0] || provinces > board.provinces[1]) return;
+  if (!finishGeography(map, regions, anchors, patches, size, rng)) return;
+  return { map, junctions };
+}
+
+/** The cells of each open-space patch: 1–5 empty provinces with six roads each, ringed by
+ *  approaches that belong to the patch's start. Returns every cell's point. */
+export function layPatches(b: BoardStart, patches: OpenPatch[], size: number): Point[] {
+  const { step, between, put, anchors, region } = b;
   const patchPoints: Point[] = [];
   for (const patch of patches) {
     region(patch.region, patch.group, 'data.open-space');
@@ -329,30 +439,13 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
     for (const [q, r] of OPEN.slice(0, size))
       for (const [dq, dr] of DIRECTIONS) cell(q + dq, r + dr, false);
   }
-  // A patch over a start, a world, an orbit or a stellar clearing is a bad roll.
-  if (patchPoints.some((v) => clearings.some((c) => dist(v, c.p) < c.radius * 0.8))) return;
-  for (const [i, a] of patches.entries())
-    for (const b of patches.slice(i + 1))
-      if (dist(a.centre, b.centre) < 2 * extent + step * 0.3) return;
+  return patchPoints;
+}
 
-  // A straight spoke of open space from the ring of starts to each patch: like the orbit,
-  // it gives every seat a comparable road whatever the random terrain around it.
-  for (const patch of patches) {
-    const stop = dist({ x: 0, y: 0 }, patch.centre) + extent + step * 0.35;
-    for (let r = radius - step * 0.9, j = 0; r > stop; r -= step * 0.9, j++) {
-      const p = polar(r, patch.turn);
-      if (settled.some((v) => dist(p, v) < step * 0.9)) return;
-      const key = patch.region + '_spoke_' + j;
-      put(key, p, 'empty');
-      anchors[key] = patch.area;
-      clearings.push({ p, radius: step * 0.62 });
-    }
-  }
-
-  const junctions = patchJunctions(patches, size, map);
-
-  // A few navigable provinces on the outer shore bound the footprint even on
-  // the hull, where otherwise half a stellar ring would stretch to the map edge.
+/** A few navigable provinces on the outer shore of every star and the black hole, so a
+ *  ring never stretches out to whatever lies beyond it. */
+export function layRims(b: BoardStart, patchPoints: Point[]): void {
+  const { step, put, anchors, clearings, bodies } = b;
   for (const { key, p, area, angle } of bodies) {
     for (let j = 0; j < 8; j++) {
       const rim = plus(p, polar(step * 1.18, angle + ((j + 0.5) * TAU) / 8));
@@ -367,15 +460,6 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
       clearings.push({ p: rim, radius: step * 0.57 });
     }
   }
-  fillFrame(
-    { put, clearings, step, between, rng },
-    { half: outer + step * 1.4, turn, patchPoints },
-  );
-
-  const provinces = Object.keys(map.sectors).length;
-  if (provinces < board.provinces[0] || provinces > board.provinces[1]) return;
-  if (!finishGeography(map, regions, anchors, patches, size, rng)) return;
-  return { map, junctions };
 }
 
 /**
@@ -384,7 +468,7 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
  * along the frame (rows or columns), so the last row meets the frame evenly instead of
  * leaving gaps that the rim cells stretch over.
  */
-function fillFrame(
+export function fillFrame(
   { put, clearings, step, between, rng }: Omit<Placer, 'kit' | 'map'> & { rng: Rng },
   { half, turn, patchPoints }: { half: number; turn: number; patchPoints: Point[] },
 ): void {
@@ -444,7 +528,7 @@ function seatAngles(
 }
 
 /** How far an open-space patch of `cells` reaches from its centre, approaches included. */
-const openExtent = (cells: number, step: number): number =>
+export const openExtent = (cells: number, step: number): number =>
   ((cells === 1 ? 1 : 2) + 0.6) * step * 0.8;
 
 /** Open-space layouts that fit at all (owner 2026-12-02): patches clear the core, each
@@ -484,7 +568,7 @@ function openLayouts(b: {
 }
 
 /** Where the board puts things: what the candidate already holds and how it places more. */
-interface Placer {
+export interface Placer {
   kit: MatchMap;
   map: MatchMap;
   put: (key: string, p: Point, kind: string, spec?: Partial<MapSector>) => void;
@@ -549,7 +633,7 @@ function settleInhabitants(
 /** Three-way junctions inside each open-space patch. Each centre touches three upward
  *  triangles and exactly one of three downward triangles; a shared triangle has ONE
  *  junction, independent of visit order. */
-function patchJunctions(
+export function patchJunctions(
   patches: OpenPatch[],
   size: number,
   map: MatchMap,
@@ -583,7 +667,7 @@ function patchJunctions(
   return junctions;
 }
 
-function finishGeography(
+export function finishGeography(
   map: MatchMap,
   regions: Map<string, GalacticRegion>,
   anchors: Record<string, string>,
@@ -748,6 +832,8 @@ function addRegionalJunctions(layout: FfaLayout, state: GameState): void {
  * Repeat with a derived seed on a bad roll; the reference chain is the bounded fallback,
  * so an unlucky match can still start. */
 export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
+  // A reshuffled published map keeps the authored roads and distances by construction.
+  if (MAPGEN.boards[id]!.layout === 'reshuffle') return makeReshuffleCandidate(id, seed);
   const derived = (base: string, n: number) =>
     Array.from({ length: n }, (_, i) => base + '/' + (i + 1));
   const candidates = [seed, ...derived(seed, 7), 'catalogue', ...derived('catalogue', 7)];
@@ -783,12 +869,20 @@ export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
       );
     // Seats lie on one circumference; every other seat is farther by straight line
     // than either adjacent seat by road.
-    const rivals = starts.map((k, i) =>
-      Math.min(
-        distance(k, starts[(i + 1) % starts.length]!),
-        distance(k, starts[(i + starts.length - 1) % starts.length]!),
-      ),
-    );
+    // The nearest rival by road, among the two nearest by straight line: on a ring those
+    // are the neighbouring seats.
+    const rivals = starts.map((k) => {
+      const at = state.planets[k]!.position;
+      return Math.min(
+        ...starts
+          .filter((o) => o !== k)
+          .sort(
+            (a, b) => dist(at, state.planets[a]!.position) - dist(at, state.planets[b]!.position),
+          )
+          .slice(0, 2)
+          .map((o) => distance(k, o)),
+      );
+    });
     // The road to the nearest open space (owner 2026-12-02): measured to the two nearest
     // patches by straight line, the closer by road counts.
     const openCells = open.map((r) => r.sectors[0]!);

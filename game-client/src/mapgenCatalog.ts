@@ -20,8 +20,13 @@ export interface BoardSpec {
   kit: string;
   seats: number;
   step: number;
+  /** Ring: the radius of the ring of starts. Scatter: half the side of the square board. */
   radius: number;
   provinces: [number, number];
+  /** `ring` (default): the board is generated round one circle of starts. `reshuffle`: the
+   *  published map, mirrored, its region names dealt anew and its fields re-rolled (FFA-20,
+   *  FFA-50 — too few provinces a seat to lay out fairly from scratch). */
+  layout?: 'ring' | 'reshuffle';
 }
 
 /** Where an inhabitant kind stands: beyond the ring of starts, or inside it near the core. */

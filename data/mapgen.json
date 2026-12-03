@@ -34,6 +34,22 @@
       "step": 300,
       "radius": 2000,
       "provinces": [390, 570]
+    },
+    "ffa-20": {
+      "kit": "ffa-20",
+      "seats": 20,
+      "step": 340,
+      "radius": 1,
+      "provinces": [558, 558],
+      "layout": "reshuffle"
+    },
+    "ffa-50": {
+      "kit": "ffa-50",
+      "seats": 50,
+      "step": 340,
+      "radius": 1,
+      "provinces": [834, 834],
+      "layout": "reshuffle"
     }
   },
   "inhabitants": {
