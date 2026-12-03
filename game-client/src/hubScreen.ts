@@ -199,8 +199,9 @@ export function hubTab(tab: string): void {
   }
   // Retired tabs and stale links return to the home panel instead of a blank hub.
   if (!Object.hasOwn(HUB_PANELS, tab)) tab = 'home';
-  game.showConnect(false);
+  // Leaving Games hides its browser after the destination panel owns the hub.
   showHubPanel(tab);
+  game.showConnect(false);
   // ADDR-4: свои партии — главный экран, а не вкладка обозревателя, поэтому лента
   // переспрашивается при каждом заходе домой (день и число игроков успевают устареть).
   if (tab === 'home') detach('хаб: свои партии', refreshMyMatches());
@@ -474,8 +475,6 @@ export function openHub(note = ''): void {
   const nick = game.nick().trim();
   $('hub-name').textContent = nick || t('auth.commander');
   applyProfilePortrait();
-  game.showConnect(false);
-  showHub(true);
   hubTab('home');
   hubNote.textContent = note;
   refreshHubDoor(); // после позывного: пройденное обучение помнится по нику (`onboardKey`)

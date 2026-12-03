@@ -82,7 +82,7 @@ function stubBrowser(): void {
   });
 }
 
-async function load() {
+async function load(menuMusic?: (visible: boolean) => void) {
   vi.resetModules();
   env = { els: new Map(), tabs: [], store: new Map(), calls: [], solo: false };
   stubBrowser();
@@ -107,6 +107,7 @@ async function load() {
   const hub = await import('./hubScreen');
   let browsing = false;
   const host: HubScreenHost = {
+    menuMusic,
     nick: () => 'Vega',
     setNick: () => {},
     serverField: () => '',
@@ -174,6 +175,17 @@ describe('REFM-220 · вкладки хаба', { timeout: 30_000 }, () => {
     expect(shown('hp-home')).toBe(true);
     expect(active()).toEqual(['home']);
     expect(env.calls.at(-1)).toBe('connect:false');
+  });
+
+  it('держит музыку при переходах через «Игры» и выключает её при выходе в матч', async () => {
+    const music = vi.fn();
+    const hub = await load(music);
+    for (const tab of ['home', 'games', 'arsenal', 'games', 'more', 'games']) hub.hubTab(tab);
+    hub.openHub();
+    expect(music.mock.calls).toEqual([[true]]);
+    hub.hubTab('games');
+    hub.showBrowserHub(false);
+    expect(music.mock.calls).toEqual([[true], [false]]);
   });
 
   it('впуск в матч убирает оболочку игр, но скрытие входа не закрывает другие вкладки', async () => {
