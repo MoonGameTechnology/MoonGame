@@ -85,6 +85,13 @@ export function fleetPos(f: Fleet): { x: number; y: number } | null {
     },
   );
 }
+/** Snapshot of the lane coordinate shown on the map when an order is issued. */
+export function fleetLanePoint(f: Fleet) {
+  const movement = f.movement;
+  return movement
+    ? { from: movement.from, to: movement.to, t: legT(movement, game.now()) }
+    : f.edge;
+}
 /** Где сейчас БАЗА вылета — космопорт мира или носитель. Точка живая (правило 2
  *  `strikeTrail.ts`): носитель волен уйти, пока челноки летят. */
 export function strikeBasePos(base: StrikeBase): { x: number; y: number } | null {
