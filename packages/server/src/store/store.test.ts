@@ -83,6 +83,20 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps tournament consent pinned at creation through saves and isolates private matches', async () => {
+      const store = make();
+      const cup = uniq('press-cup'), closed = uniq('press-closed');
+      await store.save({ ...snap(cup, 1, state()), name: 'Final', allowPress: true });
+      await store.save(snap(closed, 1, state()));
+      await store.save(snap(cup, 2, state()));
+      await store.save({ ...snap(closed, 2, state()), allowPress: true });
+      expect(await store.ongoingMatchListings!({ id: closed })).toEqual([]);
+      expect(await store.ongoingMatchListings!({ id: cup })).toEqual([{ matchId: cup, name: 'Final' }]);
+      expect((await store.load(cup))?.allowPress).toBe(true);
+      await store.save({ ...snap(cup, 3, state()), status: 'ended', endedAt: Date.now() });
+      expect(await store.ongoingMatchListings!({})).not.toContainEqual({ matchId: cup, name: 'Final' });
+      expect(await store.ongoingMatchListings!({ id: cup })).toHaveLength(1);
+    });
     it('keeps the name and counts only the creator’s ongoing matches across concurrent saves', async () => {
       const store = make(), owner = uniq('creator');
       const first = snap(uniq('named-match'), 1, state());

@@ -446,7 +446,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `decisions/newsFeed.ts`, `decisions/newsPreferences.ts`.
 - Сетевые партии открываются из вкладки «Игры»: «Мои партии» (`decisions/myMatches.ts`, карточка — `decisions/matchCard.ts`,
   описание — `matchDescription.ts`), личный архив (`seats.archived`), битвы корпораций отдельной вкладкой. [Ротация публичных FFA-20 и FFA-50 ×12](matchmaking-roadmap.md) открывает следующую карту при заполнении или закрытии входа.
-  На этом устройстве журнал и сводка сетевого матча восстанавливают увиденные события после перезапуска отдельно для каждого игрока и сессии. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`
+  На этом устройстве журнал и сводка сетевого матча восстанавливают увиденные события после перезапуска отдельно для каждого игрока и сессии. Создавать онлайн-сессии в проде могут UUID из `MATCH_CREATOR_ACCOUNT_IDS`. Организатор может открыть новый матч для прессы; зритель видит карту, флоты, счёт и бои без игрового места. Первое назначение пресс-роли — существующему аккаунту Moksim
   (`GET /matches/capabilities`).
 - Арсенал и аукцион — одна дизайн-система витрин (`shelfKit.ts`, `styles/18-arsenal-shelf.css`; `arsenalScreen.ts`, `decisions/arsenalShelf.ts`),
   аукцион с полкой «Карточки» и коридором цены (`metaMarketScreen.ts`, TEC-9.1), снабжение (`metaEconomyScreen.ts`), магазин (`shopScreen.ts`, `decisions/shopView.ts`).

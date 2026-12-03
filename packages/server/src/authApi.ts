@@ -57,10 +57,11 @@ export function sessionFingerprint(user: Pick<UserRecord, 'passHash' | 'sessionN
 export async function liveSession(
   claim: SessionClaim,
   users: Pick<UserStore, 'findById'>,
-): Promise<SessionClaim | null> {
+): Promise<(SessionClaim & { press?: true }) | null> {
   const user = await users.findById(claim.accountId);
   if (!user || sessionFingerprint(user) !== claim.pwfp) return null;
-  return claim;
+  const { accountId, login, pwfp, authTime } = claim;
+  return { accountId, login, pwfp, ...(authTime !== undefined ? { authTime } : {}), ...(user.press ? { press: true } : {}) };
 }
 
 /** The account's CURRENT password fingerprint, or null when there is no such account.

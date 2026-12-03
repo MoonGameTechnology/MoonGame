@@ -79,6 +79,7 @@ export class MemoryMatchStore implements MatchStore {
       }
       return clone({
         ...snapshot,
+        allowPress: prev ? prev.allowPress : snapshot.allowPress,
         ...(prev?.name ? { name: prev.name } : {}),
         ...(prev?.creatorAccountId ? { creatorAccountId: prev.creatorAccountId } : {}),
         ...((snapshot.sessionProvinceOwners ?? prev?.sessionProvinceOwners)
@@ -99,8 +100,10 @@ export class MemoryMatchStore implements MatchStore {
     return null;
   }
 
-  ongoingMatchListings(): Promise<Array<{ matchId: string; name?: string }>> {
-    return Promise.resolve([...this.snaps.values()].filter(s => s.status === 'ongoing')
+  ongoingMatchListings(press?: { id?: string }): Promise<Array<{ matchId: string; name?: string }>> {
+    return Promise.resolve([...this.snaps.values()].filter(s =>
+      (!press || (s.allowPress && (!press.id || s.matchId === press.id))) &&
+      (s.status === 'ongoing' || (!!press?.id && (s.endedAt ?? 0) > Date.now() - 300_000)))
       .map(s => ({ matchId: s.matchId, ...(s.name ? { name: s.name } : {}) })));
   }
 

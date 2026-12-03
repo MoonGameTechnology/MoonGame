@@ -41,6 +41,7 @@ export interface MatchCreateChoice {
   mapId: MapId;
   name?: string;
   roomPassword?: string;
+  allowPress?: true;
   timeScale?: number;
   goldActions?: boolean;
 }
@@ -95,6 +96,7 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
     speed +
     gold + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
+    (options.allowPress ? `<label class="mcd-press"><input type="checkbox" data-allow-press${choice.allowPress ? ' checked' : ''}>${esc(t('press.allow'))}</label>` : '') +
     `<div class="mcd-actions">` +
     `<button type="button" class="mbtn btn-quiet" data-mcd-cancel>${esc(t('browser.create.cancel'))}</button>` +
     `<button type="button" class="mbtn btn-main" data-mcd-go>${esc(t('browser.create.confirm'))}</button>` +
@@ -137,6 +139,8 @@ export function openMatchCreateDialog(
     if (!target || !dialog.contains(target)) return;
     const name = dialog.querySelector<HTMLInputElement>('[data-match-name]')!;
     choice.name = name.value;
+    if (options.allowPress && dialog.querySelector<HTMLInputElement>('[data-allow-press]')?.checked) choice.allowPress = true;
+    else delete choice.allowPress;
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;

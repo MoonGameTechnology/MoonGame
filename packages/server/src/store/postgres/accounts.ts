@@ -270,7 +270,7 @@ export class PostgresUserStore implements UserStore {
 
   async findByDiscordId(discordId: string): Promise<UserRecord | null> {
     const r = await this.pool.query<UserRow>(
-      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance, discord_id FROM users WHERE discord_id = $1 AND deletion_requested_at IS NULL`,
+      `SELECT id, login, pass_hash, email, session_nonce, press_role, registration_reward, terms_acceptance, discord_id FROM users WHERE discord_id = $1 AND deletion_requested_at IS NULL`,
       [discordId],
     );
     return rowToUser(r.rows[0]);
@@ -278,7 +278,7 @@ export class PostgresUserStore implements UserStore {
 
   async findByVkId(vkId: string): Promise<UserRecord | null> {
     const r = await this.pool.query<UserRow>(
-      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance, vk_id FROM users WHERE vk_id = $1 AND deletion_requested_at IS NULL`,
+      `SELECT id, login, pass_hash, email, session_nonce, press_role, registration_reward, terms_acceptance, vk_id FROM users WHERE vk_id = $1 AND deletion_requested_at IS NULL`,
       [vkId],
     );
     return rowToUser(r.rows[0]);
@@ -289,7 +289,7 @@ export class PostgresUserStore implements UserStore {
   // `no-sql-string-interpolation` guard stays satisfied). All three share `rowToUser`.
   async findUser(login: string): Promise<UserRecord | null> {
     const r = await this.pool.query<UserRow>(
-      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance FROM users WHERE lower(login) = lower($1) AND deletion_requested_at IS NULL`,
+      `SELECT id, login, pass_hash, email, session_nonce, press_role, registration_reward, terms_acceptance FROM users WHERE lower(login) = lower($1) AND deletion_requested_at IS NULL`,
       [login],
     );
     return rowToUser(r.rows[0]);
@@ -297,7 +297,7 @@ export class PostgresUserStore implements UserStore {
 
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     const r = await this.pool.query<UserRow>(
-      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance FROM users WHERE email IS NOT NULL AND lower(email) = lower($1) AND deletion_requested_at IS NULL`,
+      `SELECT id, login, pass_hash, email, session_nonce, press_role, registration_reward, terms_acceptance FROM users WHERE email IS NOT NULL AND lower(email) = lower($1) AND deletion_requested_at IS NULL`,
       [email],
     );
     return rowToUser(r.rows[0]);
@@ -305,7 +305,7 @@ export class PostgresUserStore implements UserStore {
 
   async findById(userId: string): Promise<UserRecord | null> {
     const r = await this.pool.query<UserRow>(
-      `SELECT id, login, pass_hash, email, session_nonce, registration_reward, terms_acceptance FROM users WHERE id = $1 AND deletion_requested_at IS NULL`,
+      `SELECT id, login, pass_hash, email, session_nonce, press_role, registration_reward, terms_acceptance FROM users WHERE id = $1 AND deletion_requested_at IS NULL`,
       [userId],
     );
     return rowToUser(r.rows[0]);
@@ -354,6 +354,7 @@ interface UserRow {
   session_nonce: string;
   email: string | null;
   registration_reward: boolean;
+  press_role: boolean;
   terms_acceptance: UserRecord['termsAcceptance'] | null;
   discord_id?: string | null;
   vk_id?: string | null;
@@ -367,6 +368,7 @@ function rowToUser(row: UserRow | undefined): UserRecord | null {
     passHash: row.pass_hash,
     ...(row.session_nonce ? { sessionNonce: row.session_nonce } : {}),
     registrationReward: row.registration_reward,
+    ...(row.press_role ? { press: true as const } : {}),
     ...(row.terms_acceptance && { termsAcceptance: row.terms_acceptance }),
     ...(row.email ? { email: row.email } : {}),
     ...(row.vk_id ? { vkId: row.vk_id } : {}),
