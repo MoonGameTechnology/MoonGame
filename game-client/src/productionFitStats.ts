@@ -14,16 +14,28 @@ import { deltaChip, STAT_KEY } from './moduleEffect';
 const r = (v: number): number => Math.round(v * 10) / 10;
 
 /** Строка характеристик корабля с надетыми модулями: «атака 26 +2». */
-export function fitStripHtml(preview: readonly LoadoutStatLine[]): string {
+export function fitStripHtml(preview: readonly LoadoutStatLine[], labels: Record<string, string> = STAT_KEY): string {
   const cells = preview
     .map((p) => {
       const diff = p.delta
         ? `<span class="${p.delta > 0 ? 'pw-up' : 'pw-down'}">${p.delta > 0 ? '+' : '−'}${r(Math.abs(p.delta))}</span>`
         : '';
-      return `<span class="pw-fs${p.delta ? ' changed' : ''}" data-stat="${p.stat}"><span class="pw-fs-k">${t(STAT_KEY[p.stat] ?? p.stat)}</span><b>${r(p.effective)}</b>${diff}</span>`;
+      return `<span class="pw-fs${p.delta ? ' changed' : ''}" data-stat="${p.stat}"><span class="pw-fs-k">${t(labels[p.stat] ?? p.stat)}</span><b>${r(p.effective)}</b>${diff}</span>`;
     })
     .join('');
   return `<div class="pw-fit-strip" role="group" aria-label="${t('yard.stats')}">${cells}</div>`;
+}
+
+const groundLabels = {
+  ...STAT_KEY,
+  attack: 'dossier.stat.datk.name',
+  defense: 'dossier.stat.ddef.name',
+  hp: 'dossier.stat.hp.name',
+  speed: 'dossier.stat.spd.name',
+};
+
+export function groundProfileHtml(preview: readonly LoadoutStatLine[], portrait: string): string {
+  return `<div class="pw-ground-profile"><div class="pw-ground-portrait">${portrait}</div>${fitStripHtml(preview, groundLabels)}</div>`;
 }
 
 /** Чипы плитки модуля: что станет с кораблём, если выбрать его в открытом отсеке. */
