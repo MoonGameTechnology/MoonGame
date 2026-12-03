@@ -34,7 +34,7 @@ import {
 } from './chainComposer';
 import { draftFinish, undoGesture } from './chainPlanner';
 import { invalidateCmdBar, renderCmdBar } from './cmdBar';
-import { fleetAnchor, selectedFleetIds } from './fleetGeometry';
+import { fleetAnchor, fleetLanePoint, selectedFleetIds } from './fleetGeometry';
 import {
   MAX_CHAIN_STEPS,
   RETREAT_THRESHOLDS,
@@ -209,7 +209,11 @@ export function engageTarget(target: Fleet): void {
     if (accepted && !individual) break;
   }
   for (const id of plan.march) playerOrder(moveFleet(ME, id, target.location!));
-  if (plan.adrift) game.note(t('hint.engage-in-flight'));
+  if (plan.adrift) {
+    const point = fleetLanePoint(target);
+    if (point) tryMoveEdgeGroup(fleets.map(f => f.id), point);
+    else game.note(t('hint.engage-in-flight'));
+  }
 }
 
 /** Снять черновик и взведённый приказ. */

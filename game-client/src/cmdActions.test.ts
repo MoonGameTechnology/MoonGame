@@ -739,7 +739,7 @@ describe('REFM-227 — мобильный черновик приказа', () =
 });
 
 describe('REFM-227 — бой по выбранной цели', () => {
-  it('у цели бой получает один флот, дальние идут маршем; цель в пути — только подсказка', async () => {
+  it('у цели бой получает один флот, дальние идут маршем; для цели в пути фиксируется точка', async () => {
     const { ca, game, env, home, fleet, select, put } = await boot();
     const enemy = Object.values(env.world.fleets).find((f) => f.owner === 'p2')!;
     put({ ...enemy, location: home.id });
@@ -764,7 +764,15 @@ describe('REFM-227 — бой по выбранной цели', () => {
     sent.length = 0;
     ca.engageTarget(env.world.fleets[enemy.id]!);
     expect(engaged()).toEqual([fleet.id, 'y'].map(id => bare(game.engageFleet('p1', id, enemy.id))));
-    // Цель в пути: приказов нет, только подсказка.
+    // В момент приказа противник на середине текущей дороги.
+    select(fleet.id);
+    const to = home.links![0]!;
+    sent.length = 0;
+    ca.engageTarget({ ...enemy, location: null, movement: {
+      from: home.id, to, departedAt: -100, arrivesAt: 100,
+    } });
+    expect(orders()).toContainEqual(bare(game.moveFleetEdge('p1', fleet.id, { from: home.id, to, t: 0.5 })));
+    // Неизвестная позиция: приказа нет.
     sent.length = 0;
     ca.engageTarget({ ...env.world.fleets[enemy.id]!, location: null });
     expect(sent).toEqual([]);
