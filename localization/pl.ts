@@ -1611,6 +1611,8 @@ export const pl: Record<string, string> = {
   'corp.emblem.helix': 'Spirala',
   'corp.emblem.title': 'Godło korporacji',
   'corp.emblem.change': 'Zmień godło',
+  'corp.create.founder-required': 'Wymagany jest aktywny dodatek „Założyciel”.',
+  'corp.create.level-required': 'Wymagany poziom konta to {required}. Twój poziom to {current}.',
   'corp.create.generated': 'Nazwa zostanie wylosowana podczas zakładania.',
   'corp.audit.emblem': 'zmieniono godło',
   'err.bad-emblem': 'Wybierz godło z listy.',

@@ -2081,6 +2081,8 @@ export const ko: Record<string, string> = {
   'corp.emblem.helix': '나선',
   'corp.emblem.title': '코퍼레이션 엠블럼',
   'corp.emblem.change': '엠블럼 변경',
+  'corp.create.founder-required': '‘설립자’ 추가 기능이 활성화되어 있어야 합니다.',
+  'corp.create.level-required': '계정 레벨 {required}이 필요합니다. 현재 레벨은 {current}입니다.',
   'corp.create.generated': '이름은 생성 시 무작위로 정해져요.',
   'corp.audit.emblem': '엠블럼을 변경했어요',
   'err.bad-emblem': '목록에서 엠블럼을 선택해 주세요.',

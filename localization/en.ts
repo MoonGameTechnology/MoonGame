@@ -2149,6 +2149,8 @@ export const en: Record<string, string> = {
   'corp.emblem.helix': 'Helix',
   'corp.emblem.title': 'Corporation emblem',
   'corp.emblem.change': 'Change emblem',
+  'corp.create.founder-required': 'Requires the active Founder add-on.',
+  'corp.create.level-required': 'Requires account level {required}. Your level is {current}.',
   'corp.create.generated': 'A random name is assigned when the corporation is created.',
   'corp.audit.emblem': 'changed the emblem',
   'err.bad-emblem': 'Choose an emblem from the list.',

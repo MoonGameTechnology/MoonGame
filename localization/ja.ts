@@ -2081,6 +2081,8 @@ export const ja: Record<string, string> = {
   'corp.emblem.helix': 'ヘリックス',
   'corp.emblem.title': 'コーポレーションエンブレム',
   'corp.emblem.change': 'エンブレムを変更',
+  'corp.create.founder-required': '「創設者」アドオンを有効にする必要があります。',
+  'corp.create.level-required': 'アカウントレベル{required}が必要です。現在のレベルは{current}です。',
   'corp.create.generated': '名称は作成時にランダムに選ばれます。',
   'corp.audit.emblem': 'エンブレムを変更',
   'err.bad-emblem': '一覧からエンブレムを選択してください。',

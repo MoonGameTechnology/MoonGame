@@ -270,13 +270,16 @@ it('checks founder access at the game gateway before forwarding corporation crea
   const app = Fastify();
   const peer = Fastify();
   corporateIdentity(peer, key);
+  peer.get('/corps/me', async () => ({ corp: null, membership: null }));
   peer.post('/corps', async () => ({ corpId: 'new' }));
   peer.post('/corps/:id/apply', async () => ({ ok: true }));
   try {
     const endpoint = { url: await peer.listen({ host: '127.0.0.1', port: 0 }), key };
     registerCorporateGateway(app, endpoint, async () => ({ accountId: 'guest', login: 'Guest' }), {
-      canFound: async () => false,
+      founding: async () => ({ level: 7, hasFounder: true }),
     });
+    const mine = await app.inject('/corps/me?language=en');
+    expect(mine.json().founding).toEqual({ level: 7, hasFounder: true });
     const create = await app.inject({ method: 'POST', url: '/corps?language=en', payload: {} });
     expect(create.statusCode).toBe(403);
     expect(create.json()).toEqual({ error: 'E_FOUNDER_REQUIRED' });

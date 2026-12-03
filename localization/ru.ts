@@ -2157,6 +2157,8 @@ export const ru: Record<string, string> = {
   'corp.emblem.helix': 'Спираль',
   'corp.emblem.title': 'Эмблема корпорации',
   'corp.emblem.change': 'Сменить эмблему',
+  'corp.create.founder-required': 'Нужно активное дополнение «Основатель».',
+  'corp.create.level-required': 'Нужен {required}-й уровень аккаунта. У вас {current}-й.',
   'corp.create.generated': 'Название будет выбрано случайно при создании.',
   'corp.audit.emblem': 'сменила эмблему',
   'err.bad-emblem': 'Выберите эмблему из списка.',

@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { CorpErrorCode, CorpService } from './corpService';
 import type { Identity } from './matchApi';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { closedInput } from '@void/protocol';
+import { canFoundCorp, closedInput } from '@void/protocol';
+import { corpFoundingForView, type ReadCorpFounding } from './corpFounding';
 
 /**
  * CORP-0 — the corporation HTTP API. Every route requires a session (`Authorization:
@@ -25,7 +26,7 @@ import { closedInput } from '@void/protocol';
 
 export interface CorpApiDeps {
   service: CorpService;
-  canFound?(accountId: string): Promise<boolean>;
+  founding?: ReadCorpFounding;
   features?: { ava: boolean; medals: boolean };
   /** Resolve the caller's identity from the session token — REQUIRED: corp intents
    *  are identity-bound, there is no anonymous fallback. */
@@ -108,7 +109,9 @@ export function registerCorpApi(app: FastifyInstance, deps: CorpApiDeps): void {
   app.get('/corps/me', async (request, reply) => {
     const who = await identified(request, reply);
     if (!who) return { error: 'E_AUTH' as const };
-    return { ...await service.mine(who), features: deps.features ?? { ava: true, medals: true } };
+    const mine = await service.mine(who);
+    const founding = await corpFoundingForView(deps.founding, who.accountId, mine.membership);
+    return { ...mine, founding, features: deps.features ?? { ava: true, medals: true } };
   });
 
   app.get('/corps/:id', async (request, reply) => {
@@ -181,7 +184,7 @@ export function registerCorpApi(app: FastifyInstance, deps: CorpApiDeps): void {
     const body = request.body === undefined ? {} : request.body;
     if (!closedInput(body, ['name', 'emblemId']) ||
         (body.name !== undefined && typeof body.name !== 'string')) return failed(reply, 'E_BAD_NAME');
-    if (deps.canFound && !(await deps.canFound(who.accountId))) return reply.code(403).send({ error: 'E_FOUNDER_REQUIRED' });
+    if (deps.founding && !canFoundCorp(await deps.founding(who.accountId))) return reply.code(403).send({ error: 'E_FOUNDER_REQUIRED' });
     const result = await service.create(who, body.name as string | undefined, body.emblemId);
     if (!result.ok) return failed(reply, result.code);
     void reply.code(201);
