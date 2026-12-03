@@ -120,7 +120,7 @@ export interface AvaOrchestratorDeps {
    *  authored. The battle keeps its pool map's starts and sides (`reseatAvaView`) and falls
    *  back to the authored map when the layout does not fit them. Absent ⇒ every battle
    *  plays the authored map. */
-  relayout?: (mapId: string, seed: string) => AvaLayout | null;
+  relayout?: (mapId: string, seed: string) => Promise<AvaLayout | null>;
 }
 
 /** A battle's own layout of its board (`AvaOrchestratorDeps.relayout`). */
@@ -276,7 +276,7 @@ export class AvaOrchestrator {
     const rng = new Rng(seedRng(`ava:${matchupId}`));
     const picked = pickAvaMap(this.maps, 2, slotsPerSide, rng);
     if (!picked) return { ok: false, code: 'E_NO_MAP' };
-    const { map, dress } = this.layBattle(picked, `ava:${matchupId}`);
+    const { map, dress } = await this.layBattle(picked, `ava:${matchupId}`);
 
     const { slots, seats } = seatAvaRoster(map, bySide);
     // ARS-3: the launch IS the snapshot instant (GDD §2 «консервация деки») — each
@@ -338,11 +338,11 @@ export class AvaOrchestrator {
   /** The battle's map: its own layout of the board when the host draws one that seats the
    *  pool map's starts and sides, else the authored pool map (owner 2026-12-03: authored
    *  maps only as the fallback). */
-  private layBattle(picked: MatchMap, seed: string): AvaLayout {
+  private async layBattle(picked: MatchMap, seed: string): Promise<AvaLayout> {
     const authored: AvaLayout = { map: picked, dress: (state) => state };
     let fresh: AvaLayout | null;
     try {
-      fresh = this.relayout?.(picked.id, seed) ?? null;
+      fresh = (await this.relayout?.(picked.id, seed)) ?? null;
     } catch {
       return authored;
     }

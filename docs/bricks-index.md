@@ -1147,7 +1147,7 @@
 | M4.2 | ⏳ | docs | `docs/map-roadmap.md` | Сверка с метаигрой и отложенным регионом |
 | M5.1 | ✅ | core proto srv | `docs/map-roadmap.md` | Развилки — не провинции — 2026-12-02 |
 | M5.2 | ✅ | proto core data | `docs/map-roadmap.md` | Валидатор ключевых объектов, исправление FFA-4/14 — 2026-12-02 |
-| M5.3 | ⏳ | srv proto | `docs/map-roadmap.md` | Генерация вне главного потока, предпросмотр с сервера |
+| M5.3 | ✅ | srv proto | `docs/map-roadmap.md` | Генерация вне главного потока, предпросмотр с сервера — 2026-12-03 |
 | M5.4 | ✅ | proto data | `docs/map-roadmap.md` | FFA-20 и FFA-50 — перетасовка опубликованных карт — 2026-12-03 |
 | M5.5 | ✅ | proto data | `docs/map-roadmap.md` | Дуэль из генератора — 2026-12-02 |
 | M5.6 | ✅ | proto data | `docs/map-roadmap.md` | 2 на 2 и 3 на 3 из генератора — 2026-12-02 |

@@ -406,6 +406,10 @@ export interface SeatsApiDeps {
   /** The same identity hook `registerMatchApi` takes: a verified session, or null.
    *  Absent ⇒ the legacy `?nick=` host (see the authorization note below). */
   identify?(request: FastifyRequest): Promise<Identity | null>;
+  /** M5.3: the drawn layout of a generated board (`mapId`, `layoutSeed` of the seat
+   *  layout), served as `GET /matches/:id/layout` so a player's preview takes it instead of
+   *  redrawing it on the phone. Opaque JSON here; absent ⇒ no such route. */
+  layout?(mapId: string, layoutSeed: string): Promise<unknown>;
 }
 
 /**
@@ -436,7 +440,11 @@ export interface SeatsApiDeps {
  * to read their own running session where sessions do not exist.
  */
 export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void {
-  app.get('/matches/:id/seats', async (request: FastifyRequest, reply: FastifyReply) => {
+  /** The seat layout the caller may read, or the refusal already set on `reply`. */
+  const readable = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<{ layout: SeatLayout; ownSeat: string | null } | { error: 'E_NO_MATCH' | 'E_FORBIDDEN' }> => {
     const { id } = request.params as { id: string };
     const login = deps.identify ? (await deps.identify(request))?.login ?? null : nickOf(request);
     const layout = await deps.seats(id, login);
@@ -451,11 +459,33 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
       void reply.code(403);
       return { error: 'E_FORBIDDEN' as const };
     }
+    return { layout, ownSeat };
+  };
+  app.get('/matches/:id/seats', async (request: FastifyRequest, reply: FastifyReply) => {
+    const read = await readable(request, reply);
+    if ('error' in read) return read;
+    const { layout, ownSeat } = read;
     const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
       ? { ...seat, name: seat.nick ?? '', faction: '' }
       : seat);
     return { seats, ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
+  // M5.3: the board itself, for the same callers as its seats. The layout is a pure
+  // function of the map and seed the seats already name, so it tells nothing new.
+  const draw = deps.layout;
+  if (draw) {
+    app.get('/matches/:id/layout', async (request: FastifyRequest, reply: FastifyReply) => {
+      const read = await readable(request, reply);
+      if ('error' in read) return read;
+      const { mapId, layoutSeed } = read.layout;
+      const layout = mapId && layoutSeed ? await draw(mapId, layoutSeed) : null;
+      if (!layout) {
+        void reply.code(404);
+        return { error: 'E_NO_LAYOUT' as const };
+      }
+      return layout;
+    });
+  }
 }
 
 /** A repeated `?nick=a&nick=b` parses to an array and `?nick=` to an empty string —

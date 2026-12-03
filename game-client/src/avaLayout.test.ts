@@ -3,6 +3,7 @@ import { avaShape, buildStateFromMap } from '../../packages/shared-core/src/inde
 import { reseatAvaView } from '../../packages/server/src/avaMapPool';
 import { loadAvaMaps, loadShippedData } from '../../packages/server/src/scenario';
 import { avaLayout } from './avaLayout';
+import { generateGalaxy, type GeneratedMap } from './galaxyGenerator';
 import { mapPreset } from './mapCatalog';
 
 // M5 (owner 2026-12-03): every format of the corp-battle catalog plays a board the generator
@@ -12,11 +13,6 @@ const data = loadShippedData();
 const { pool } = loadAvaMaps(data);
 
 describe('avaLayout — corp battles on generated boards', () => {
-  it('an authored board stays authored', () => {
-    expect(avaLayout('ava-duel-1', 'ava:x')).toBeNull();
-    expect(avaLayout('nexus', 'ava:x')).toBeNull();
-  });
-
   it.each(
     pool.map(
       (view) =>
@@ -29,7 +25,7 @@ describe('avaLayout — corp battles on generated boards', () => {
     '%s: a fresh layout seats the format and replays in the preview',
     (_, view) => {
       const seed = `ava:mu-${Object.keys(view.slots).length}`;
-      const fresh = avaLayout(view.id, seed)!;
+      const fresh = avaLayout(generateGalaxy(view.id as GeneratedMap, seed));
       const map = reseatAvaView(view, fresh.map, data);
       expect(map).not.toBeNull();
       for (const [slot, { team }] of Object.entries(view.slots))

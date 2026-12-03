@@ -758,7 +758,7 @@ describe('AvaOrchestrator × the shipped pool (CORP-8) — a map for every forma
 describe('AvaOrchestrator × a fresh layout per battle (M5)', () => {
   // A stand-in for the generator: the board mirrored, every layout drawn by the seed it got.
   const seeds: string[] = [];
-  const relayout = (mapId: string, seed: string) => {
+  const relayout = async (mapId: string, seed: string) => {
     seeds.push(seed);
     const full = pool.find((m) => m.id === mapId && Object.keys(m.slots).length === 4)!;
     const map: MatchMap = {
@@ -799,10 +799,8 @@ describe('AvaOrchestrator × a fresh layout per battle (M5)', () => {
 
   it('a layout that throws or cannot seat the battle leaves the authored map', async () => {
     for (const broken of [
-      () => {
-        throw new Error('boom');
-      },
-      () => ({
+      () => Promise.reject(new Error('boom')),
+      async () => ({
         map: { ...pool[0]!, id: 'other' },
         dress: (s: ReturnType<typeof buildStateFromMap>) => s,
       }),

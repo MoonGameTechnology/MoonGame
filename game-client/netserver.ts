@@ -50,7 +50,9 @@ import { loadMedalCatalog } from '../packages/server/src/medalCatalog';
 import { registerAvaApi, registerAvaFeed } from '../packages/server/src/avaApi';
 import { registerMedalApi } from '../packages/server/src/medalApi';
 import { AvaOrchestrator, avaBotOrders, avaDeniedAction, type AvaSessionSpec } from '../packages/server/src/avaOrchestrator';
-import { avaLayout } from './src/avaLayout';
+import { avaRelayout } from './src/avaLayout';
+import { generatedLayout, prepareBoard } from './src/layoutHost';
+import { availableSessionHouses, sessionSeatLayout } from './src/sessionSeats';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
 import { createAvaSweeps } from '../packages/server/src/avaSweeps';
 import { CorpArsenalService } from '../packages/server/src/corpArsenalService';
@@ -164,8 +166,6 @@ import {
   data,
   networkSeats,
   networkSeatPlan,
-  networkLayoutOf,
-  PLAYABLE_FACTIONS,
   parseNetworkMatchMode,
   seatAiDecision,
   stewardActive,
@@ -571,9 +571,6 @@ if (process.env.TRUST_PROXY === '1' && HOST_BIND !== '127.0.0.1' && HOST_BIND !=
 // or four-player FFA. Legacy seating formats remain readable for existing sessions.
 const NETWORK_MODE = parseNetworkMatchMode(process.env.TEAMS);
 
-function availableSessionHouses(state: GameState, plan = networkLayoutOf(state, NETWORK_MODE)): string[] {
-  return plan.length ? [...new Set(plan.map(seat => seat.faction))] : [...PLAYABLE_FACTIONS];
-}
 const NET_SEATS = networkSeats(NETWORK_MODE, DEFAULT_MAP_ID);
 // MATCHES=N — сколько партий ЗАСЕЯТЬ на пустом сторе (default 1); тот же режим и та же
 // шкала времени у всех, браузер матчей показывает каждую. Это НЕ список партий хоста:
@@ -606,8 +603,7 @@ const avaOrchestrator = new AvaOrchestrator({
   data,
   maps: avaMaps.pool,
   retiredMaps: avaMaps.retired,
-  // M5: доска генератора раскладывается заново для каждой битвы, по зерну её вызова.
-  relayout: avaLayout,
+  relayout: avaRelayout, // M5: своя раскладка доски на каждую битву
   manifest: MODULE_MANIFEST_VERSION,
   createRoom: (spec) => raiseAvaBattle(spec),
   // CORP-4: ни одна карта не подходит под запертый состав — битва отменяется, вызов возвращается.
@@ -708,6 +704,7 @@ async function createHostedMatch(
   const matchTimeScale = sessionSpeed(restoredSnap?.clock, TIME_SCALE, requestedTimeScale);
   // Битва рождается только из снимка оркестратора: свежий мир под её номером был бы чужой партией.
   if (ava && !restoredSnap) throw new Error('E_NO_MATCH');
+  if (!restoredSnap) await prepareBoard(mapId, id); // M5.3: доску рисует рабочий поток
   let initialState =
     restoredSnap?.state ??
     newGame({
@@ -1599,27 +1596,11 @@ const server = createMultiplayerServer({
         // дипломатии (строка игрока ведёт в его профиль); показывать его можно тем же,
         // кому этот расклад отдают вообще (ADDR-6, `registerSeatsApi`).
         const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id);
-        // The homeworld from the match's setup, never from live ownership (which would
-        // retell every capture and loss to whoever reads the layout).
-        const plan = networkLayoutOf(room.state, NETWORK_MODE);
-        const starts = new Map(plan.map(seat => [seat.id, seat.start]));
-        return {
-          mapId: room.state.mapId ?? 'nexus',
-          layoutSeed: room.state.mapGeography?.seed,
-          houses: availableSessionHouses(room.state, plan),
-          ended: room.state.match.status === 'ended',
-          seats: Object.values(room.state.players).filter((p) => !p.npc).map((p) => ({
-            playerId: p.id,
-            name: nickOf.get(p.id) === null ? p.faction : p.name,
-            faction: p.faction,
-            start: starts.get(p.id) ?? null,
-            taken: nickOf.has(p.id),
-            nick: nickOf.get(p.id) ?? null,
-          })),
-        };
+        return sessionSeatLayout(room.state, NETWORK_MODE, nickOf);
       },
       entryOpen: (id) => registry.entryOpen(id),
       seatOf: (id, login) => accountStore.seatOf(id, login),
+      layout: generatedLayout, // M5.3: готовая доска генератора для предпросмотра
       // Accounts host ⇒ a verified session names the reader; nick host ⇒ `?nick=`,
       // which is participation, not proof (that host has no sessions to check).
       ...(AUTH ? { identify: identifySession } : {}),
@@ -1855,7 +1836,7 @@ const server = createMultiplayerServer({
             claimed: resolved ? room.state.players[resolved.playerId]?.claimedAt !== undefined : undefined,
             preferredFaction,
             // Дома ЭТОГО матча — тот же список, что уходит в `/matches/:id/seats`.
-            knownFactions: availableSessionHouses(room.state),
+            knownFactions: availableSessionHouses(room.state, NETWORK_MODE),
           });
           // ENTRY-3: заявка идёт ДЕЙСТВИЕМ через редьюсер, а не записью в состояние —
           // мутация мимо редьюсера не попадает в лог и ломает реплей. Отказ на любом шаге
