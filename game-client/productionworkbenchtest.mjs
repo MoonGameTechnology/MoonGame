@@ -318,9 +318,31 @@ try {
     assert.equal(await page.locator('#constructor.pw-fitting-open').count(), 0);
     await openLane(page, 'mobilization');
     await page.locator('#constructor [data-ctab="infantry"]').click();
+    if (width === 320) {
+      // The IFV's fractional attack/defence pairs are the widest values in the ground roster.
+      await page.locator('#constructor [data-ctab="vehicles"]').click();
+      await page.locator('#constructor [data-cnhull="airborne_ifv"]').click();
+      const cells = page.locator('.pw-fitting-dialog .udmg-c');
+      assert.ok(await cells.count() > 0);
+      assert.ok(await cells.evaluateAll(rows => rows.every(cell => cell.scrollWidth <= cell.clientWidth + 1)));
+      await page.locator('#constructor [data-pw-fit-close]').click();
+      await page.locator('#constructor [data-ctab="infantry"]').click();
+    }
     await page.locator('#constructor [data-cnhull="militia"]').click();
+    const groundDialog = page.getByRole('dialog', { name: /Мобилизация|Mobiliz|Mobilis/i });
+    const hp = groundDialog.locator('[data-stat="hp"] b');
+    assert.ok(await hp.isVisible(), 'ground stats must be visible as soon as the sheet opens');
+    assert.equal(await hp.innerText(), '14');
+    assert.ok(await groundDialog.locator('.udmg-g').isVisible());
+    const body = groundDialog.locator('.pw-fitting-body');
+    assert.ok(await body.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    if (height >= 700) {
+      assert.ok(await body.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'ground stats require scrolling');
+      assert.ok((await groundDialog.boundingBox()).height < 400, 'ground sheet reserves unused ship-fitting space');
+    }
     for (let n = 1; n < 4; n++) await page.locator('#constructor [data-cncount="+"]').click();
     assert.equal(await page.locator('#constructor .cn-sv').innerText(), '4');
+    assert.equal(await hp.innerText(), '14', 'stats are per unit at any order size');
     await page.locator('#constructor [data-cnbuild]').click();
     assert.equal(await page.locator('#constructor.pw-fitting-open').count(), 0);
     assert.equal(await page.locator('#constructor .pw-lane-strip .pw-job').count(), 4);

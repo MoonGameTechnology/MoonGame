@@ -47,7 +47,7 @@ import { slotCallouts, type SlotCallout } from '../../decisions/slotCallouts';
 import { moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
 import { roundedModuleStat } from '../../decisions/perHourShare';
 import { effectChip, STAT_KEY } from './moduleEffect';
-import { fitStripHtml, swapChipsHtml } from './productionFitStats';
+import { fitStripHtml, groundProfileHtml, swapChipsHtml } from './productionFitStats';
 import {
   effectiveStats,
   matchUnitCost,
@@ -413,22 +413,8 @@ export function loadoutPaneHtml(
   // Урон по целям — с тем же оснащением, что и полосы над ним: надел осадный модуль —
   // выросла ячейка «по зданиям».
   const hullDef = data.units[m.unit];
-  const damage = hullDef
-    ? unitDamageHtml(
-        unitDamageProfile(
-          hullDef,
-          effectiveStats(
-            hullDef,
-            {
-              modules: m.modules,
-              ...(snap?.stars ? { moduleStars: snap.stars } : {}),
-              ...(snap?.rarity ? { moduleRarity: snap.rarity } : {}),
-            },
-            data,
-          ),
-        ),
-      )
-    : '';
+  const fitted = { modules: m.modules, moduleStars: snap?.stars, moduleRarity: snap?.rarity };
+  const damage = hullDef ? unitDamageHtml(unitDamageProfile(hullDef, effectiveStats(hullDef, fitted, data))) : '';
   const troopRow = isLander(hullDef)
     ? payloadSelect(view.payloads ?? [], draft.troop, m.count, view.reason ?? (() => ''))
     : '';
@@ -439,8 +425,11 @@ export function loadoutPaneHtml(
   // Окно оснащения: широкое — корабль слева, характеристики и модули отсека справа; телефон —
   // колонкой, характеристики прямо над модулями. Корпус без отсеков — без колонки модулей.
   const card = `<div class="cn-card${m.hasSlots ? ' with-tiles' : ''}">${hullCard}<div class="pw-bays">${callouts ? '' : bays}</div></div>`;
-  const slotCol = panel ? `<div class="pw-fit-side">${fitStripHtml(m.preview)}<div class="cn-slot">${panel}</div></div>` : '';
-  return `<div class="cn-grid ${data.units[draft.hull]?.domain === 'ground' ? 'pw-ground' : ''} ${slotCol ? 'cn-g3' : 'cn-g2'}"><div class="cn-hulls">${productionCatalogHeading(view.section)}${hulls}</div>${fittingSheet(card + slotCol + stats, displayUnit(draft.hull), hullDef?.domain === 'ground')}</div>`;
+  const ground = hullDef?.domain === 'ground';
+  const slotCol = panel ? `<div class="pw-fit-side">${ground ? '' : fitStripHtml(m.preview)}<div class="cn-slot">${panel}</div></div>` : '';
+  const overview = ground ? groundProfileHtml(m.preview, portrait || unitIconHtml(m.unit, data, view.youColor, 40)) + damage : '';
+  const content = ground ? overview + (m.hasSlots ? card + slotCol : '') + troopRow : card + slotCol + stats;
+  return `<div class="cn-grid ${ground ? 'pw-ground' : ''} ${slotCol ? 'cn-g3' : 'cn-g2'}"><div class="cn-hulls">${productionCatalogHeading(view.section)}${hulls}</div>${fittingSheet(content, displayUnit(draft.hull), ground)}</div>`;
 }
 
 /**
