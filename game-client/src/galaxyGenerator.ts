@@ -12,6 +12,7 @@ import {
 import { mosaicBorders } from '../../packages/shared-core/src/state/mosaic';
 import { RING_OF } from '../../decisions/celestialRing';
 import { data } from './gameData';
+import { regionKey } from '../../decisions/regionName';
 import { MAPGEN, biomeOf, pickField } from './mapgenCatalog';
 import { makeReshuffleCandidate } from './galaxyReshuffle';
 import duelKit from '../../data/maps/duel-1.json';
@@ -287,7 +288,7 @@ function makeCandidate(id: GeneratedMap, seed: string): FfaLayout | undefined {
       ...(team ? { team } : {}),
       area,
       group,
-      labelKey: 'region.ffa-20.' + names[i],
+      labelKey: regionKey('ffa-20', names[i]!),
     });
     seats.push({ angle, area, group, home: homeKey });
     // A continuous orbital route gives every neighbour pair a comparable travel time.
