@@ -291,7 +291,34 @@ function fleetOrders(
   return { ship, selectFleet, fleetStep, flyTo, transfer };
 }
 
+/**
+ * The hints of an act, which give way once the act is won (owner's report 2026-12-03): a
+ * player who takes the world some other way than the hints lead — by fleet instead of air,
+ * before the spy's recon — is past every step left, and a step still waiting for its own
+ * condition («разведай мир», now your own) would hold the act forever.
+ */
 export function lessonSteps(
+  id: GalacticLesson,
+  original: SpotlightStep[],
+  h: LessonHost,
+): SpotlightStep[] {
+  const steps = lessonChain(id, original, h);
+  return isAcademyAct(id)
+    ? finishOnWin(steps, () => lessonWon(id, h.world(), h.me, h.data))
+    : steps;
+}
+
+/** Every step that waits for the world gives way to `won` as well. */
+export function finishOnWin(steps: SpotlightStep[], won: () => boolean): SpotlightStep[] {
+  return steps.map((step) => {
+    const advance = step.advance;
+    return advance.on === 'state'
+      ? { ...step, advance: { on: 'state', when: () => won() || advance.when() } }
+      : step;
+  });
+}
+
+function lessonChain(
   id: GalacticLesson,
   original: SpotlightStep[],
   h: LessonHost,
