@@ -30,3 +30,11 @@ it('eases sudden camera jumps, then reaches silence at any supported frame rate'
   for (let i = 0; i < 120; i++) far = fadeBlackHole(far, 0, 16);
   expect(far).toBe(0);
 });
+
+it('uses the province terrain to select the sound of a star node', async () => {
+  const { trackCelestialSound } = await import('./blackHoleSound');
+  const ids: string[] = [];
+  const track = trackCelestialSound(['pulsar'], id => { ids.push(id); return 'pulsar'; }, () => {}, () => {});
+  track([{ id: 'vela', sector: 'star', x: 0, y: 0, links: [], owner: null }], false, 16);
+  expect(ids).toEqual(['vela']);
+});

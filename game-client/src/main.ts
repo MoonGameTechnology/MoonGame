@@ -1028,7 +1028,7 @@ setRateUnit(() => rateUnit);
 // Синт создаётся при первом жесте, музыка хаба следует его настройкам.
 const starMedia = Array.from(document.querySelectorAll<HTMLAudioElement>('audio[data-star]'));
 const snd = initSound(prefStore(), document.querySelector('#hub-music'), document.querySelector('#black-hole-sound'), starMedia);
-const updateCelestialSound = trackCelestialSound(starMedia.map(media => media.dataset.star!), snd.setBlackHoleFocus, snd.setStarFocus);
+const updateCelestialSound = trackCelestialSound(starMedia.map(media => media.dataset.star!), id => s.planets[id]?.terrain, snd.setBlackHoleFocus, snd.setStarFocus);
 // Developer setting (PC): show the speedbar time controls (pause + speed multipliers).
 // Off for a normal player — the world runs at its launch pace, real-time-async; a dev
 // flips it on to pause / accelerate for testing. Defaults on in the dev client so its
