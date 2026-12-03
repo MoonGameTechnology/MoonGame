@@ -1,3 +1,4 @@
+import { shortageOffers } from './matchResourceCards';
 import { saveNamedTemplate } from './productionTemplateDialog';
 import { holoIcon } from './holographicIcons';
 import { unitOrderQuote, productionCatalogHeading, productionCatalogTile } from './productionCatalog';
@@ -577,8 +578,6 @@ export function orderBarHtml(
   const canBuild = !siteBlocked && draft.count <= quote.max && !view.block && affordable && draft.planet !== '' && (!lander || troop !== undefined);
   const worlds = productionWorlds(state, me);
   const ahead = draft.planet ? unitLaneAhead(state, draft.planet, draft.hull) : null;
-  // Пустая очередь — обычный случай и не подписывается («Начнётся сразу» снято, UIX-10.8):
-  // строка появляется, только когда перед заказом кто-то есть.
   const queue = !ahead
     ? ''
     : ahead.nextInHours > 0
@@ -596,6 +595,7 @@ export function orderBarHtml(
         .join('')}</select>${queue ? `<span class="cn-oq">${queue}</span>` : ''}`
     : `<div class="cn-noplace">${t('yard.no-place')}</div>`;
   return productionOrderHtml({
+    cardOffers: !affordable && !siteBlocked && (!view.block || view.block === 'E_INSUFFICIENT') && (!lander || troop) ? shortageOffers(state, me, total, quote.payNow / ed.count) : '',
     count: draft.count, max: quote.max, world: draft.planet,
     worldName: draft.planet ? worldName(state, draft.planet) : t('yard.no-place'),
     price: priceHtml(total, res), time: fmtDur(quote.periods * matchUnitHours(state, orderHours(data, draft.hull, troop))),

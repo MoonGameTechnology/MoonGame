@@ -46,6 +46,7 @@ export const en: Record<string, string> = {
   "account.password.hint": "Enter your current password. Changing it signs you out on other devices.",
   "account.password.unchanged": "Choose a password different from your current one.",
   "account.password.failed": "Could not confirm the password change. Check your connection and try again.",
+  'rescard.shortage': '{resource}: short by {n} · Use a card',
   'rescard.cards.empty': 'No cards are available for this resource right now.',
   'rescard.cards.failed': 'Could not load resource cards.',
   'production.accelerate': 'Speed up order',

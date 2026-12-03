@@ -1,4 +1,4 @@
-import { stockCardName } from './stockCardName';
+import { installCardShortages, resourceTiles } from './matchResourceCards';
 import { cardsAvailable } from './speedupClient';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
@@ -68,6 +68,7 @@ export interface CardSupply {
 }
 
 export function initResourceCard(host: ResourceCardHost): { open: (resource: string) => void } {
+  if (host.root()?.ownerDocument) installCardShortages(host.state, host.me);
   let current = '';
   function paint(resource: string): void {
     const root = host.root();
@@ -256,12 +257,5 @@ function cardsHtml(cards: ReadonlyArray<CardStock & { amount: number }>, status 
     return heading + `<div class="rc-note">${esc(t(status))}</div>` +
       (status === 'rescard.cards.failed' ? `<button class="rc-buy" data-rc-retry>${esc(t('shop.retry'))}</button>` : '');
   }
-  return `${heading}${cards
-    .map(
-      (c) =>
-        `<button class="rc-buy" data-rc-card="${esc(c.id)}">${esc(
-          t('rescard.card.button', { n: c.amount, card: stockCardName(c.id, c.hours, c.resource), count: c.count }),
-        )}</button>`,
-    )
-    .join('')}`;
+  return heading + resourceTiles(cards);
 }

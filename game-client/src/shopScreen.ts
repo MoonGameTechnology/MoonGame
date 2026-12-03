@@ -18,6 +18,8 @@
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
 import type { WheelKind } from '../../packages/protocol/src/cardWheel';
+import { wheelMotion, type WheelMotion } from './shopWheelMotion';
+import { motionChosen, reducedMotionAsked } from './graphicsPrefs';
 import { shopWheelHtml } from './shopWheel';
 import { CORP_HQ } from '../../decisions/corpBase';
 import { corpLook, styleOfferState, type StyleOfferState } from '../../decisions/corpStyle';
@@ -124,6 +126,7 @@ export interface ShopState {
   dailyNotice: { text: string; error: boolean } | null;
   wide: boolean;
   wheelKind?: WheelKind;
+  wheelMotion?: WheelMotion;
   wheelPrizeId?: string;
   wheelPrizeQuantity?: number;
   walletBalance?: number | null;
@@ -376,7 +379,7 @@ export function shopHtml(s: ShopState): string {
     `<div class="sh-list" role="tabpanel">` +
     (fiatClosed ? `<section class="sh-prem" role="status"><b>${t('shop.pay.soon')}</b><p class="sh-note">${t('shop.pay.closed')}</p></section>` : '') +
     (s.tab === 'premium' ? premiumBoxHtml(s, view) : '') +
-    (wheel ? statusHtml(s.notice) + shopWheelHtml(wheel, s.wheelKind ?? 'speedup', balance ?? 0, s.busy, view.materials.find(m => m.id === s.wheelPrizeId), s.wheelPrizeQuantity) : fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
+    (wheel ? statusHtml(s.notice) + shopWheelHtml(wheel, s.wheelKind ?? 'speedup', balance ?? 0, s.busy, view.materials.find(m => m.id === s.wheelPrizeId), s.wheelPrizeQuantity, s.wheelMotion) : fiatClosed ? '' : `<div class="sh-grid">${cards}</div>`) + '</div>' +
     (s.wide && !fiatClosed && !wheel ? `<aside class="sh-detail">${shopDetailHtml(s)}</aside>` : '') +
     '</div>'
   );
@@ -546,6 +549,7 @@ export function initShop(host: ShopHost): {
   /** Где показать итог команды: в карточке товара или под кнопкой «Забрать»; false — нигде. */
   let wheelKind: WheelKind = 'speedup';
   let acting: 'detail' | 'daily' | 'wheel' | false = false;
+  const spin = wheelMotion(paint);
   let lastView: MetaEconomyView | null = null;
 
   const client = createMetaEconomyClient({
@@ -565,6 +569,7 @@ export function initShop(host: ShopHost): {
 
   const readStatus = (st: MetaEconomyStatus): ShopState['status'] => {
     if (st.kind === 'loading' && !lastView) return { text: t('shop.loading'), error: false };
+    if (st.kind === 'failed' && !client.view()) return { text: t(st.key ?? 'shop.failed'), error: true };
     if (st.kind === 'unavailable') return { text: t('shop.unavailable'), error: true };
     return null;
   };
@@ -594,7 +599,7 @@ export function initShop(host: ShopHost): {
       status: readStatus(st),
       wheelKind,
       ...(acting === 'wheel' && st.kind === 'done' && st.receipt?.materials?.[0] ? {wheelPrizeId: st.receipt.materials[0].materialId, wheelPrizeQuantity: st.receipt.materials[0].quantity} : {}),
-      notice: acting === 'detail' || (acting === 'wheel' && st.kind !== 'done') ? actionNotice(st) : null,
+      notice: acting === 'detail' || (acting === 'wheel' && st.kind === 'failed') ? actionNotice(st) : null,
       dailyNotice: acting === 'daily' ? actionNotice(st) : null,
       wide,
       ...(host.walletBalance ? { walletBalance: host.walletBalance() } : {}),
@@ -606,6 +611,12 @@ export function initShop(host: ShopHost): {
 
   function paint(): void {
     const s = state();
+    if (acting === 'wheel' && s.view?.cardWheel && s.wheelPrizeId) {
+      const hours = s.view.materials.find(m => m.id === s.wheelPrizeId)?.card?.hours;
+      const tiers = s.view.cardWheel.tiers;
+      spin.land(tiers.findIndex(tier => tier.minutes === Math.round((hours ?? 0) * 60)), tiers.length);
+    } else if (acting !== 'wheel' || !s.view || client.status().kind === 'failed') spin.reset();
+    s.wheelMotion = spin.read();
     const root = host.root();
     const list = root.querySelector?.('.sh-list');
     const keep = list?.scrollTop ?? 0;
@@ -692,13 +703,16 @@ export function initShop(host: ShopHost): {
     const view = client.view();
     if (client.busy() || !view) return;
     if (tab === 'wheel' && view.cardWheel) {
+      if (spin.read().phase === 'landing') return;
       if (d.shKind === 'speedup' || d.shKind === 'resources') {
         wheelKind = d.shKind;
         acting = false;
         return paint();
       }
-      if (d.shSpin !== undefined && (view.sovereigns ?? 0) >= view.cardWheel.price)
+      if (d.shSpin !== undefined && (view.sovereigns ?? 0) >= view.cardWheel.price) {
+        spin.start(motionChosen() ?? !reducedMotionAsked());
         return act('/meta-economy/store/spin', { kind: wheelKind, price: view.cardWheel.price }, 'shop.wheel.saved', 'wheel');
+      }
     }
     // Стиль базы покупает глава для корпорации — его кнопку решает не `buyState`.
     const canBuy = (o: MetaStoreOfferView): boolean =>
@@ -750,6 +764,7 @@ export function initShop(host: ShopHost): {
   host.sheet().addEventListener('click', onClick);
 
   const refresh = async (): Promise<void> => {
+    if (client.busy()) return;
     acting = false;
     await client.refresh();
     if (!client.busy()) host.accountChanged(client.view());

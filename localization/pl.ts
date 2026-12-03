@@ -6,6 +6,7 @@ export const pl: Record<string, string> = {
   "account.password.hint": "Wpisz obecne hasło. Po jego zmianie nastąpi wylogowanie na innych urządzeniach.",
   "account.password.unchanged": "Nowe hasło musi się różnić od obecnego.",
   "account.password.failed": "Nie udało się potwierdzić zmiany hasła. Sprawdź połączenie i spróbuj ponownie.",
+  'rescard.shortage': '{resource}: brakuje {n} · Użyj karty',
   'rescard.cards.empty': 'Brak dostępnych kart dla tego zasobu.',
   'rescard.cards.failed': 'Nie udało się wczytać kart zasobów.',
   'production.accelerate': 'Przyspiesz zlecenie',

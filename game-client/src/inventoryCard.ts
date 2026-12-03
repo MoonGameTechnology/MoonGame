@@ -30,9 +30,13 @@ export function cardAmount(card: Card): string {
   return card.resource ? nfmt(cardResourceAmount(card.resource, card.hours)) : cardTime(card.hours);
 }
 
-export function cardFace(card: Card, big = false): string {
+export function cardFace(card: Card, big = false, amount = cardAmount(card)): string {
   const subject = card.kind === 'speedup' ? 'speedup' : (card.resource ?? 'supply');
   const index = spriteNames.indexOf(subject);
   const rarity = cardRarity(card.hours);
-  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}" data-rarity="${rarity}" title="${esc(t('rarity.' + rarity))}"><span class="ar-card-picture" aria-hidden="true"><img src="${esc(inventoryArt)}" alt="" style="left:-${100 * (index < 0 ? spriteNames.indexOf('supply') : index)}%"></span><b>${esc(cardAmount(card))}</b></span>`;
+  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}" data-rarity="${rarity}" title="${esc(t('rarity.' + rarity))}"><span class="ar-card-picture" aria-hidden="true"><img src="${esc(inventoryArt)}" alt="" style="left:-${100 * (index < 0 ? spriteNames.indexOf('supply') : index)}%"></span><b>${esc(amount)}</b></span>`;
+}
+
+export function cardTile(card: Card, count: number, amount = cardAmount(card)): string {
+  return cardFace(card, false, amount) + `<span class="match-card-count">×${nfmt(count)}</span>`;
 }
