@@ -207,6 +207,11 @@
 :is(#hub,#connect) .mcard .mdescription svg{flex:none;width:22px;height:22px;}
 @media (max-width:699px){
   :is(#hub,#connect) .mcard .minfo{padding-right:26px;}
+  /* У своей партии с пометками имя занимает первый ряд, а пометки делят второй с днём. */
+  :is(#hub,#connect) .mcard.own .minfo:has(.mname > span){justify-content:flex-start;padding-right:32px;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span){display:contents;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span) > b{flex-basis:100%;overflow-wrap:anywhere;}
+  :is(#hub,#connect) .mcard.own .mname:has(> span) + .mmeta{margin-left:auto;justify-content:flex-end;}
   :is(#hub,#connect) .mcard .mdescription{position:absolute;top:0;right:0;width:44px;height:44px;padding:0;}
   :is(#hub,#connect) .mcard .mdescription .mlabel{display:none;}
 }

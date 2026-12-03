@@ -10,7 +10,11 @@ const match = (matchId) => ({
   players: { seated: 3, capacity: 20 }, entryOpen: true,
   rules: { timeScale: 12, victory: { scoreLimit: 3800, dominationPercent: 0.6 } },
 });
-const lists = { available: [match('12345678')], active: [match('87654321')], archived: [] };
+const teamMatch = {
+  ...match('84596298'), mapId: 'team-2v2', modeId: 'capital_2v2', days: 45,
+  players: { seated: 4, capacity: 4 }, rules: { victory: { capitalCapture: true } },
+};
+const lists = { available: [match('12345678')], active: [match('87654321'), teamMatch], archived: [] };
 const routes = {
   '/dev.html': builtPage(),
   '/player.html': builtPage('void-dominion-player.html'),
@@ -96,6 +100,19 @@ try {
           assert.equal(await page.locator('#connect').evaluate(el => getComputedStyle(el).zoom), '1');
 
         await page.locator('.mtab[data-tab="active"]').click();
+        if (width < 700) {
+          const card = page.locator('#mlist [data-match="84596298"]');
+          await card.locator('.mtag').waitFor();
+          const [name, tag, day, info] = await Promise.all(
+            ['.mname b', '.mtag', '.mmeta > span', '.mdescription'].map(s => card.locator(s).boundingBox()),
+          );
+          assert.ok(Math.max(tag.y, day.y) < Math.min(tag.y + tag.height, day.y + day.height),
+            'the capital-capture badge and day should share a line on a phone');
+          assert.ok(name.y + name.height <= tag.y + 1 && name.x + name.width <= info.x + 1,
+            'the full map title should fit beside the info button');
+          if (profile === 'dev' && lang === 'ru')
+            await card.screenshot({ path: `${artifacts}/team-match-${width}.png` });
+        }
         await page.locator('#mnum-in').fill('87654321');
         for (const tab of ['arsenal', 'corp', 'more', 'home']) {
           await page.locator(`.hub-tab[data-hub="${tab}"]`).click();
