@@ -29,7 +29,7 @@ import type {
   MetaEconomyView,
   MetaStoreOfferView,
 } from '../../packages/protocol/src/metaEconomyView';
-import { t, tData } from '../../localization/runtime';
+import { LOCALE, t, tData } from '../../localization/runtime';
 import {
   adOffers,
   buyState,
@@ -261,6 +261,12 @@ function stylePill(s: ShopState, view: MetaEconomyView, o: MetaStoreOfferView): 
   return '';
 }
 
+function addonExpiry(o: MetaStoreOfferView, now: number): string {
+  if (!o.addon || !o.addonUntil || (o.blocked !== 'owned' && o.addonUntil <= now)) return '';
+  const date = new Date(o.addonUntil).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+  return t('corp.combat.expires', { date });
+}
+
 function cardHtml(
   s: ShopState,
   view: MetaEconomyView,
@@ -290,9 +296,11 @@ function cardHtml(
     } else if (o.premiumSeason) sub = t('shop.season.track');
     else if (o.corpStyle) sub = t('shop.style.sub');
     else if (o.corpBackdrop) sub = t('shop.backdrop.sub');
+    const expires = addonExpiry(o, s.now);
     const discount = discountOf(o);
     if (discount) tag = t('shop.discount', { n: discount });
     price =
+      (expires ? `<span class="sh-pill on">${esc(expires)}</span>` : '') ||
       (corpLook(o) ? stylePill(s, view, o) : '') ||
       (o.blocked
         ? `<span class="sh-pill">${t(BLOCKED_KEY[o.blocked])}</span>`
@@ -465,11 +473,12 @@ export function shopDetailHtml(s: ShopState): string {
   } else {
     const o = e.offer;
     title = storeTitle(view, o);
+    const expires = addonExpiry(o, s.now);
     if (o.premiumDays) {
       const running = premiumDaysLeft(view.premiumUntil, s.now) > 0;
       lines = line(t('shop.premium.term'), esc(t('shop.premium.days', { n: o.premiumDays })));
       note = o.addon ? t(addonText[o.addon].info) : t(running ? 'shop.premium.extend' : 'shop.premium.no-renew');
-      if (o.addonUntil && o.addonUntil > s.now) lines += line(storeTitle(view, o), esc(new Date(o.addonUntil).toLocaleDateString()));
+      if (expires) lines = `<p class="sh-note">${esc(expires)}</p>`;
     } else if (o.premiumSeason) {
       const season = view.seasons.find((x) => x.id === o.premiumSeason);
       if (season) lines = line(t('shop.season.levels'), nfmt(season.levels));
@@ -499,7 +508,7 @@ export function shopDetailHtml(s: ShopState): string {
       note = t('shop.materials.note');
     } else if (o.corpStyle) note = t('corp.style.note');
     else if (o.corpBackdrop) note = t('corp.backdrop.note');
-    action = corpLook(o) ? styleHtml(s, view, o, title) : buyHtml(s, view, o, title);
+    action = expires ? '' : corpLook(o) ? styleHtml(s, view, o, title) : buyHtml(s, view, o, title);
   }
   return (
     `<div class="sh-dt"><h3 id="sh-dt-title">${esc(title)}</h3>` +

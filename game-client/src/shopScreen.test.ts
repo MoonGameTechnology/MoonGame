@@ -608,3 +608,14 @@ describe('магазин — вкладка', () => {
     expect(host.sheet().innerHTML).toBe('');
   });
 });
+
+it('shows the paid match-host end date on its shelf and sheet without a purchase or confirmation button', () => {
+  const expiry = NOW + 30 * DAY;
+  const offer: MetaStoreOfferView = { id: 'match_host_30', addon: 'matchHost', addonUntil: expiry,
+    category: 'premium', price: 2000, premiumDays: 30, bought: 1, blocked: 'owned' };
+  const shop = state({ view: view({ store: [offer] }), tab: 'premium', pick: offer.id, wide: false, confirm: true });
+  const date = new Date(expiry).toLocaleString('ru', { dateStyle: 'medium', timeStyle: 'short' });
+  expect(shopHtml(shop)).toContain(date);
+  expect(shopDetailHtml(shop)).toContain(date);
+  expect(shopDetailHtml(shop)).not.toContain('data-sh-buy');
+});
