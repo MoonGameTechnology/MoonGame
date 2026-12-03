@@ -107,3 +107,23 @@ it('показывает заработанный уровень перехва�
   expect(view(4)).toContain('data-ar-skill-pick="pursuit"');
   expect(view(4)).toContain('Курс перехвата · 4');
 });
+
+it('shares card ranks among heroes and keeps their signature outside configurable slots', () => {
+  const ranks = { warp_jump: 3, annihilate: 4 };
+  for (const id of ['commander', 'ravager']) {
+    const detail = arsenalHeroDetailHtml(id, {
+      presetSlot: 0, heroProgress: { [id]: { stars: 2, skillRanks: ranks } },
+    });
+    expect(detail).toMatch(/data-ar-skill-pick="warp_jump"[^>]*>.*? · III</);
+    expect(detail).toContain('I 350 / II 375 / III 400 / IV 425');
+    expect(detail).not.toContain('data-ar-skill-pick="decoy_signal"');
+    expect(detail.includes('data-ar-skill-pick="annihilate"')).toBe(id !== 'ravager');
+  }
+  const fresh = arsenalHeroDetailHtml('vanguard', { heroProgress: { vanguard: { stars: 1, skillRanks: {} } } });
+  expect(fresh).toContain('Карточки навыков аккаунта · 0 / 9');
+  expect(fresh).toContain('1% на «Курс перехвата»');
+  expect(fresh).not.toContain('data-ar-skill-pick="warp_jump"');
+  const guest = arsenalHeroDetailHtml('vanguard', { presetSlot: 0 });
+  expect(guest).not.toContain('data-ar-skill-pick="warp_jump"');
+  expect(guest).not.toContain('Карточки навыков аккаунта');
+});

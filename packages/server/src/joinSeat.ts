@@ -1,5 +1,5 @@
 import { heroCollection, scientistCollection, scientistThresholds } from './commanderCollection';
-import type { Action, GameState, HeroSkillPresets } from '@void/shared-core';
+import { heroSkillLayout, isHeroCardId, type HeroCardRanks, type Context, type Action, type GameState, type HeroSkillPresets } from '@void/shared-core';
 
 /**
  * Что вход делает с МЕСТОМ и ДОМОМ игрока (ENTRY-1).
@@ -112,6 +112,8 @@ export function seatClaim(input: JoinSeatInput): SeatClaim {
 /** Комната, в которую подаётся заявка: ровно то, что нужно подаче (`MatchRoom`). */
 export interface ClaimRoom {
   readonly state: GameState;
+  readonly matchRewardSnapshot?: { policy: { heroSkillCards?: 1 } } | undefined;
+  liveContext?(): Context;
   canApplyAll(state: GameState, actions: readonly Action[], now: number): string | null;
   submitServerAction(playerId: string, action: Action): Promise<{ ok: boolean; code?: string }>;
 }
@@ -177,11 +179,13 @@ export async function admitSeat(args: {
   if (!claim.claim || !room) return { ok: true, playerId: claim.playerId };
   const collectionSeat = room.state.players[claim.playerId]?.accountCollections;
   const scientists = collectionSeat && args.scientistAccount ? args.scientists?.length ? args.scientists : ['overseer'] : args.scientists;
+  let skillRanks: HeroCardRanks | undefined;
   let pursuitRank: number | undefined;
   if (collectionSeat && args.scientistAccount && scientists) {
     try {
       const account = await args.scientistAccount();
       pursuitRank = account.pursuitRank;
+      if (room.matchRewardSnapshot?.policy.heroSkillCards) skillRanks = account.skillRanks;
       const shards = scientistCollection(account);
       if (scientists.length !== 1 || scientists.some(id => !Object.hasOwn(shards, id) || shards[id]! < scientistThresholds[id]!))
         return refuse('E_CLAIM_REFUSED', 'E_SCIENTIST_LOCKED');
@@ -196,11 +200,24 @@ export async function admitSeat(args: {
     try { heroPresets = await args.heroPresets(); }
     catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
   }
+  // A saved cross-hero pick may refer to a card the pinned room does not support.
+  const data = room.liveContext?.().data;
+  if (heroPresets && data) {
+    heroPresets = Object.fromEntries(Object.entries(heroPresets).map(([hero, picks]) => {
+      const { basePool } = heroSkillLayout(hero, data);
+      const compatible = picks.map(id => {
+        if (id === 'pursuit' && !data.heroAbilities.pursuit) return null;
+        if (isHeroCardId(id) && !basePool.includes(id) && (!skillRanks?.[id] || !data.heroAbilities[id])) return null;
+        return id;
+      });
+      return [hero, compatible];
+    }));
+  }
   const action = seatClaimAction(
     args.matchId,
     claim.playerId,
     room.state.time,
-    { ...claim.claim, ...(pursuitRank ? { pursuitRank } : {}), ...(heroStars ? { heroStars } : {}), ...(heroPresets ? { heroPresets } : {}), ...(scientists !== undefined ? { scientists } : {}) },
+    { ...claim.claim, ...(skillRanks ? { skillRanks } : {}), ...(pursuitRank ? { pursuitRank } : {}), ...(heroStars ? { heroStars } : {}), ...(heroPresets ? { heroPresets } : {}), ...(scientists !== undefined ? { scientists } : {}) },
     // Поколение кресла: без него заявка нового владельца дедуплится квитанцией
     // предыдущего и молча не применяется (см. `seatClaimAction`).
     room.state.players[claim.playerId]?.freedAt,
@@ -234,10 +251,11 @@ export function seatClaimAction(
   matchId: string,
   playerId: string,
   gameTime: number,
-  choice: { faction?: string; scientists?: readonly string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; pursuitRank?: number },
+  choice: { faction?: string; scientists?: readonly string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; pursuitRank?: number },
   freedAt?: number,
 ): Action {
-  const payload: { faction?: string; scientists?: string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; pursuitRank?: number } = {};
+  const payload: { faction?: string; scientists?: string[]; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; pursuitRank?: number } = {};
+  if (choice.skillRanks) payload.skillRanks = choice.skillRanks;
   if (choice.pursuitRank) payload.pursuitRank = choice.pursuitRank;
   if (choice.heroStars) payload.heroStars = choice.heroStars;
   if (choice.heroPresets) payload.heroPresets = choice.heroPresets;

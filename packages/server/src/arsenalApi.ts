@@ -1,6 +1,6 @@
 import { mergeHeroCopies } from '@void/protocol';
 import { heroCollection, heroEntry, saveHero, scientistCollection, scientistThresholds } from './commanderCollection';
-import { galacticHeroGrade, validHeroPreset, type GameData } from '@void/shared-core';
+import { galacticHeroGrade, heroSkillLayout, isHeroCardId, validHeroPreset, type GameData } from '@void/shared-core';
 import type { MetaEconomyStore } from './metaEconomyStore';
 import type { HeroPresetStore } from './profileStore';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -73,11 +73,16 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
       const who = await identified(req, reply);
       if (!who) return { error: 'E_AUTH' };
       if (!validHeroPreset(req.params.hero, req.body, presets.data)) return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
-      const pursuitSlot = req.body.indexOf('pursuit');
-      if (pursuitSlot >= 0) {
+      const { basePool, innate } = heroSkillLayout(req.params.hero, presets.data);
+      const cards = req.body.map((id, slot) => ({ id, slot })).filter(({ id }) => id && !basePool.includes(id));
+      if (cards.length) {
         const account = await economy?.read(who.accountId);
-        if (!account?.pursuitRank || pursuitSlot + 2 > heroEntry(account, req.params.hero).stars)
-          return reply.code(403).send({ error: 'E_SKILL_LOCKED' });
+        const stars = account ? heroEntry(account, req.params.hero).stars : 0;
+        for (const { id, slot } of cards) {
+          const rank = id === 'pursuit' ? account?.pursuitRank : isHeroCardId(id) ? account?.skillRanks?.[id] : undefined;
+          if (!rank || rank < 1 || rank > 4 || !Number.isInteger(rank) || slot + Number(!!innate) >= stars)
+            return reply.code(403).send({ error: 'E_SKILL_LOCKED' });
+        }
       }
       await presets.store.saveHeroPreset(who.accountId, req.params.hero, req.body);
       return { ok: true };

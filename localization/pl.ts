@@ -3345,6 +3345,8 @@ export const pl: Record<string, string> = {
   'collection.scientist.note': 'Wybierz jednego naukowca na całą rozgrywkę.',
   'collection.research': 'Czas badań specjalizacji −10%',
   'data.interception-course': 'Kurs przechwycenia',
+  'hero.card.drop-rule': "Końcowa nagroda kolekcjonerska w nowych oficjalnych meczach może zawierać jedną kartę. Najpierw {name} ma 1% szans do IV poziomu. Jeśli nie wypadnie lub ma już IV, szansa na jedną z pozostałych kart wynosi 1%. Każda karta poniżej IV w tej puli ma równe szanse.",
+  'hero.card.collection': 'Karty umiejętności konta',
   'hero.ability.pursuit.desc': 'Śledź widoczną flotę wroga. +10/13/16/20% prędkości przez 6/10/16/24 godziny gry. Po utracie kontaktu leć do ostatniej znanej pozycji.',
   'collection.shards': 'Odłamki · {n}',
   'collection.copies': 'Kopie ★1 · {n}',

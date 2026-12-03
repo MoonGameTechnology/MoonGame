@@ -3342,6 +3342,8 @@ export const de: Record<string, string> = {
   'collection.scientist.note': 'Wähle einen Wissenschaftler für die gesamte Partie.',
   'collection.research': 'Forschungszeit im Fachgebiet −10%',
   'data.interception-course': 'Abfangkurs',
+  'hero.card.drop-rule': "Die abschließende Sammlungsbelohnung neuer offizieller Partien kann eine Fertigkeitskarte enthalten. Bis IV hat {name} zuerst eine Chance von 1 %. Fällt die Karte nicht oder ist sie schon IV, besteht eine Chance von 1 % auf eine der übrigen Karten. Jede Karte unter IV in diesem Pool ist gleich wahrscheinlich.",
+  'hero.card.collection': 'Fähigkeitskarten des Kontos',
   'hero.ability.pursuit.desc': 'Verfolge eine sichtbare feindliche Flotte. +10/13/16/20% Tempo für 6/10/16/24 Spielstunden. Bei Kontaktverlust gilt ihre letzte bekannte Position.',
   'collection.shards': 'Splitter · {n}',
   'collection.copies': '★1-Kopien · {n}',

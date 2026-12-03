@@ -4142,6 +4142,8 @@ export const en: Record<string, string> = {
   'collection.scientist.note': 'Choose one scientist for this match. Their research specialization lasts until the match ends.',
   'collection.research': 'Branch research time −10%',
   'data.interception-course': 'Interception Course',
+  'hero.card.drop-rule': "New official matches can award one skill card with the final collection reward. {name} rolls first at 1% until IV. If it misses or is already IV, there is a 1% chance for one of the other cards. Each card below IV in that pool is equally likely.",
+  'hero.card.collection': 'Account skill cards',
   'hero.ability.pursuit.desc': 'Track a visible enemy fleet. Gain 10 / 13 / 16 / 20% speed for 6 / 10 / 16 / 24 game hours. On losing contact, continue to its last known position.',
   'collection.shards': 'Shards · {n}',
   'collection.copies': '★1 copies · {n}',

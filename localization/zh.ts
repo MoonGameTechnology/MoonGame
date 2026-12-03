@@ -4005,6 +4005,8 @@ export const zh: Record<string, string> = {
   'collection.scientist.note': '选择一名科学家，研究专长将持续到本局结束。',
   'collection.research': '专属领域研究时间 −10%',
   'data.interception-course': '拦截航线',
+  'hero.card.drop-rule': "新官方对局的最终收藏奖励最多掉落一张技能卡。{name}未达 IV 时先以 1% 的概率抽取。若未抽中或已经达到 IV，再以 1% 的概率从其他未达 IV 的技能卡中等概率抽取一张。",
+  'hero.card.collection': '账号技能卡',
   'hero.ability.pursuit.desc': '追踪可见敌方舰队。航速提升10/13/16/20%，持续6/10/16/24个游戏小时。失去联系后，前往最后已知位置。',
   'collection.shards': '碎片 · {n}',
   'collection.copies': '★1 副本 · {n}',

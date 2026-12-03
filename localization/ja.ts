@@ -4005,6 +4005,8 @@ export const ja: Record<string, string> = {
   'collection.scientist.note': 'この対戦の終了まで研究を担当する科学者を1人選びます。',
   'collection.research': '専門分野の研究時間 −10%',
   'data.interception-course': '迎撃航路',
+  'hero.card.drop-rule': "新しい公式マッチの最終コレクション報酬で獲得できるスキルカードは最大1枚です。まず{name}がIV未満なら1%で抽選します。外れた場合、またはすでにIVの場合は、残りのIV未満のカードから1%で1枚を等確率で抽選します。",
+  'hero.card.collection': 'アカウントのスキルカード',
   'hero.ability.pursuit.desc': '視認中の敵艦隊を追跡。ゲーム内で6/10/16/24時間、速度が10/13/16/20%上昇。見失うと最後に確認した地点へ向かいます。',
   'collection.shards': '欠片 · {n}',
   'collection.copies': '★1 の複製 · {n}',

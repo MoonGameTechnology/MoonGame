@@ -1,3 +1,5 @@
+import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
+import { heroCardIds, isHeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
 import { HERO_COPY_SHARDS, mergeHeroCopies } from '../../packages/protocol/src/commanderCollection';
 import { t, tData } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
@@ -15,7 +17,7 @@ interface PresetView {
 }
 
 export function presetSlots(id: string, layout: ReturnType<typeof heroSkillLayout>, presets: HeroSkillPresets) {
-  const chosen = presets[id] ?? layout.pool.filter(key => key !== 'pursuit');
+  const chosen = presets[id] ?? layout.basePool;
   return Array.from({ length: layout.removable }, (_, i) => chosen[i] ?? null);
 }
 
@@ -29,10 +31,12 @@ export function replaceArsenalSkill(hero: string, presets: HeroSkillPresets, slo
   return slots;
 }
 
-function skillLabel(key: string, rank?: number): string {
+function skillLabel(key: string, progress?: NonNullable<PresetView['heroProgress']>[string]): string {
   const passive = data.heroPassives[key];
   const def = passive ?? data.heroAbilities[key]!;
-  if (key === 'pursuit') return heroPictogram('abilities', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${rank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
+  if (key === 'pursuit') return heroPictogram('abilities', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${progress?.pursuitRank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
+  const rank = activeCardRank(key, progress?.skillRanks);
+  if (rank && isHeroCardId(key)) return heroPictogram('abilities', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b><small>${esc(cardStats(key, rank))}</small>`;
   return heroPictogram(passive ? 'passives' : 'abilities', key) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
@@ -60,20 +64,32 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     ? `<div class="ar-hero-skill">🔒 ${t('hero.slot.required-stars', { n: index + Number(!!locked) + 1 })}</div>`
     :
     `<button type="button" data-ar-for-hero="${esc(id)}" data-ar-skill-slot="${index}" aria-expanded="${view.presetSlot === index}"${disabled}>` +
-    (key ? skillLabel(key, progress?.pursuitRank) : `<span aria-hidden="true">＋</span><b>${t('hero.slot.empty')}</b>`) + '</button>').join('');
+    (key ? skillLabel(key, progress) : `<span aria-hidden="true">＋</span><b>${t('hero.slot.empty')}</b>`) + '</button>').join('');
   const index = view.presetSlot;
   let picker = '';
   if (index !== undefined && index >= 0 && index < open) {
-    const choices = layout.pool.filter(key => key !== slots[index] && (key !== 'pursuit' || progress?.pursuitRank)).map(key =>
-      `<button type="button" data-ar-skill-pick="${esc(key)}"${disabled}>${skillLabel(key, progress?.pursuitRank)}</button>`).join('');
+    const choices = layout.pool.filter(key => key !== slots[index] && (layout.basePool.includes(key) || (key === 'pursuit' ? progress?.pursuitRank : activeCardRank(key, progress?.skillRanks)))).map(key =>
+      `<button type="button" data-ar-skill-pick="${esc(key)}"${disabled}>${skillLabel(key, progress)}</button>`).join('');
     const current = slots[index];
     const selected = current ? data.heroAbilities[current] ?? data.heroPassives[current] : undefined;
-    const description = selected?.description ? `<p>${esc(t(selected.description))}</p>` : '';
+    const description = current && selected?.description ? `<p>${esc(cardDescription(current, t(selected.description), progress?.skillRanks))}</p>` : '';
     const remove = slots[index] ? `<button type="button" class="btn-second" data-ar-skill-pick=""${disabled}>${t('hero.slot.remove')}</button>` : '';
     picker = `<div class="ar-skill-picker">${description}<h4>${t('hero.slot.pool')}</h4><div class="ar-skill-tiles">${choices || `<p>${t('hero.abil.empty')}</p>`}</div>${remove}</div>`;
   }
+  let cards = '';
+  if (progress?.skillRanks) {
+    const ranks = progress.skillRanks;
+    const earned = heroCardIds.filter(key => activeCardRank(key, ranks)).length + Number(!!progress.pursuitRank);
+    const pursuit = data.heroAbilities.pursuit!;
+    const catalog = heroCardIds.map(key => {
+      const grade = cardRankLabel(ranks[key]) || '🔒';
+      return `<p><b>${esc(tData(data.heroAbilities[key]!.name))} · ${grade}</b><br>${esc(cardStats(key))}</p>`;
+    }).join('');
+    cards = `<details class="ar-hero-match"><summary>${t('hero.card.collection')} · ${earned} / ${heroCardIds.length + 1}</summary>` +
+      `<p>${esc(t('hero.card.drop-rule', { name: tData(pursuit.name) }))}</p><p><b>${esc(tData(pursuit.name))} · ${cardRankLabel(progress.pursuitRank) || '🔒'}</b><br>${esc(t(pursuit.description ?? ''))}</p>${catalog}</details>`;
+  }
   return `<article class="ar-hero-detail"><header>${heroPortraitHtml(id)}<h3 id="ar-dt-title">${esc(tData(hero.name))}</h3></header><p>${esc(t(hero.description ?? ''))}</p>
-      ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
+      ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}${cards}
       ${view.presetFailed ? `<p role="status">${t('arsenal.failed')} <button class="btn-second" data-ar-preset-retry aria-label="${esc(t('arsenal.heroes.retry'))}">↻</button></p>` : ''}
       <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p><button type="button" class="btn-second" data-ar-hero-match>${t('arsenal.heroes.open-match')} <span aria-hidden="true">→</span></button></div>
     </article>`;

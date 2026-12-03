@@ -1,6 +1,8 @@
 import type { GameData } from '../data/schemas';
 import type { Hero } from '../state/gameState';
 
+import { heroCardIds, type HeroCardRanks } from './heroCardSkills';
+
 export type HeroSkillPresets = Record<string, (string | null)[]>;
 const rosterGrades: Readonly<Record<string, string>> = {
   commander: 'main', ravager: 'legendary', vanguard: 'rare', warden: 'common', scientist: 'common',
@@ -21,7 +23,7 @@ export function heroSkillChangeError(hero: Hero): string | undefined {
   return hero.fleetId ? 'E_HERO_DEPLOYED' : undefined;
 }
 
-export type GalacticHeroProgress = Record<string, { stars: number; pursuitRank?: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
+export type GalacticHeroProgress = Record<string, { stars: number; skillRanks?: HeroCardRanks; pursuitRank?: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
 export const galacticHeroIds = Object.keys(rosterGrades).sort();
 export const galacticHeroGrade = (id: string) => Object.hasOwn(rosterGrades, id) ? rosterGrades[id] : undefined;
 export function nextHeroStarCost(stars: number, ceiling: number): number | undefined {
@@ -33,13 +35,19 @@ export function heroSkillLayout(id: string, data: GameData, grade = rosterGrades
   const active = (def?.startAbilities ?? []).filter(key => data.heroAbilities[key] && !data.heroAbilities[key]!.type.startsWith('spawn_'));
   // A natural passive is the signature. Archetypes without one lead with their signature cast.
   const innate = def?.startPassives.find(key => data.heroPassives[key] && !data.heroPassives[key]!.slotted) ?? active[0];
-  const pool = [
+  const basePool = [
     ...active.filter(key => key !== innate),
     ...(def?.startPassives ?? []).filter(key => data.heroPassives[key]?.slotted),
   ];
-  if (galacticHeroGrade(id) && data.heroAbilities.pursuit) pool.push('pursuit');
+  const pool = [...basePool];
+  if (galacticHeroGrade(id)) {
+    if (data.heroAbilities.pursuit) pool.push('pursuit');
+    for (const key of heroCardIds) {
+      if (data.heroAbilities[key] && key !== innate && !pool.includes(key)) pool.push(key);
+    }
+  }
   const slots = data.heroGrades[grade]?.skillSlots ?? 1;
-  return { innate, pool, slots, removable: slots - Number(!!innate) };
+  return { innate, basePool, pool, slots, removable: slots - Number(!!innate) };
 }
 
 /** Materialize a copy once on creation/claim. A preset can select only a skill the
@@ -55,7 +63,7 @@ export function applyHeroSkillPreset(hero: Hero, presets: HeroSkillPresets, data
   }
   const picks = presets[hero.archetype] ?? [...(hero.abilities ?? []), ...pool];
   for (const key of picks) {
-    if (key === 'pursuit' && !presets[hero.archetype]) continue;
+    if (!presets[hero.archetype] && (key === 'pursuit' || hero.cardGrantedAbilities?.some(id => id === key))) continue;
     if (!key || worn.includes(key) || worn.length >= slots) continue;
     if (presets[hero.archetype] && !pool.includes(key)) continue;
     const active = hero.abilities?.includes(key) && data.heroAbilities[key] && !data.heroAbilities[key]!.type.startsWith('spawn_');
@@ -63,6 +71,46 @@ export function applyHeroSkillPreset(hero: Hero, presets: HeroSkillPresets, data
     if (active || passive) worn.push(key);
   }
   hero.equipped = worn;
+}
+
+/** A tree grant independently owns its cast and fills a free slot even when a card
+ * supplied that same cast first. A deployed hero receives it in reserve only. */
+export function learnHeroAbility(hero: Hero, id: string, slots?: number): void {
+  if (hero.cardGrantedAbilities?.some(key => key === id)) {
+    hero.cardGrantedAbilities = hero.cardGrantedAbilities.filter(key => key !== id);
+    if (!hero.cardGrantedAbilities.length) delete hero.cardGrantedAbilities;
+  } else if (hero.abilities?.includes(id)) {
+    return;
+  }
+  if (!hero.abilities?.includes(id)) (hero.abilities ??= []).push(id);
+  if (hero.equipped && slots !== undefined && hero.equipped.length < slots && !hero.equipped.includes(id)) {
+    hero.equipped.push(id);
+  }
+}
+
+/** On handover, retain native abilities and grants from the match tree. */
+export function clearHeroCards(hero: Hero): void {
+  if (hero.cardGrantedAbilities) {
+    const remove = new Set<string>(hero.cardGrantedAbilities);
+    if (hero.abilities) hero.abilities = hero.abilities.filter(key => key === null || !remove.has(key));
+    if (hero.equipped) hero.equipped = hero.equipped.filter(key => !remove.has(key));
+    delete hero.cardGrantedAbilities;
+  }
+  delete hero.skillRanks;
+}
+
+export function claimHeroCards(hero: Hero, ranks: HeroCardRanks, data: GameData): void {
+  if (!hero.archetype || !galacticHeroGrade(hero.archetype) || data.heroes[hero.archetype]?.boss) return;
+  const { innate } = heroSkillLayout(hero.archetype, data);
+  for (const id of heroCardIds) {
+    const rank = ranks[id];
+    if (!rank || id === innate || !data.heroAbilities[id]) continue;
+    (hero.skillRanks ??= {})[id] = rank;
+    if (!hero.abilities?.includes(id)) {
+      (hero.abilities ??= []).push(id);
+      (hero.cardGrantedAbilities ??= []).push(id);
+    }
+  }
 }
 
 export function validHeroPreset(id: string, value: unknown, data: GameData): value is (string | null)[] {

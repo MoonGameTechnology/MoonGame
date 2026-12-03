@@ -1,3 +1,7 @@
+import { admitSeat } from './joinSeat';
+import { officialRewardPolicy } from './matchRewardPolicy';
+import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
+import type { MetaEconomyAccount } from '@void/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   fullCatalogArsenal,
@@ -300,4 +304,43 @@ it.each([true, false])('applies the account skill preset against the room catalo
   const hero = Object.values(room.state.heroes!).find(h => h.owner === 'green' && h.archetype === 'vanguard')!;
   expect(hero.pursuitRank).toBe(supported ? 4 : undefined);
   expect(hero.equipped?.includes('pursuit')).toBe(supported);
+});
+
+
+it.each([true, false])('pins account skill ranks on first admission only in enabled rooms (%s)', async enabled => {
+  const clock = { time: 1000, now: () => 1000 };
+  const initial = initializeOrdinaryArsenal(createDevMatch(data, clock).state, data);
+  initial.players.green!.resources.microelectronics = 100;
+  initial.players.green!.resources.credits = 1000;
+  const policy = officialRewardPolicy(loadMetaEconomyCatalog(data).finalMatch, 1, enabled);
+  const room = createDevMatch(data, { ...clock, initialState: initial, matchRewardPolicy: policy });
+  const account: MetaEconomyAccount = { materials: [], season: {}, cosmetics: [], counters: {}, operations: {}, itemSources: {},
+    skillRanks: { scan: 2, recall: 1, annihilate: 4, corridor: 3 } };
+  const join = (returning = false) => admitSeat({
+    matchId: room.id, room, reserved: false, release: async () => {},
+    claim: { ok: true, playerId: 'green', claim: returning ? null : {} },
+    scientistAccount: async () => account, heroStars: async () => ({ commander: 3, vanguard: 2, ravager: 2 }),
+    heroPresets: async () => ({ vanguard: ['scan'], commander: ['scan', 'recall'] }),
+  });
+  expect(await join()).toMatchObject({ ok: true });
+  const hero = (archetype: string) => Object.values(room.state.heroes!).find(h => h.owner === 'green' && h.archetype === archetype)!;
+  expect(hero('vanguard').equipped?.includes('scan')).toBe(enabled);
+  expect(hero('commander').equipped).toContain('scan');
+  expect(hero('commander').equipped?.includes('recall')).toBe(enabled);
+  expect(hero('ravager').equipped).toContain('annihilate');
+  expect(hero('ravager').skillRanks?.annihilate).toBeUndefined();
+  for (const node of ['neural_lace', 'overclocked_helm']) {
+    const result = await room.submitServerAction('green', { id: node, type: 'hero.skill.unlock', playerId: 'green',
+      issuedAt: room.state.time, payload: { heroId: hero('commander').id, node } });
+    expect(result).toMatchObject({ok:true});
+  }
+  expect(hero('commander').abilities?.filter(id => id === 'corridor')).toHaveLength(1);
+  account.skillRanks!.scan = 4;
+  expect(await join(true)).toMatchObject({ok:true});
+  expect(hero('commander').skillRanks?.scan).toBe(enabled ? 2 : undefined);
+  expect((await room.submitServerAction('green', {id:'handover', type:'seat.kick', playerId:'green', issuedAt:room.state.time, payload:{}})).ok).toBe(true);
+  expect(hero('vanguard').abilities).not.toContain('scan');
+  expect(hero('commander').abilities).toContain('scan');
+  expect(hero('commander').skillRanks).toBeUndefined();
+  expect(hero('commander').abilities).toContain('corridor');
 });

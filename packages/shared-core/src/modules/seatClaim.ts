@@ -1,5 +1,6 @@
+import { isHeroCardId, type HeroCardRanks } from '../util/heroCardSkills';
 import { deepClone } from "../util/clone";
-import { applyHeroSkillPreset, validHeroPreset, type HeroSkillPresets } from '../util/heroSkillPreset';
+import { applyHeroSkillPreset, claimHeroCards, clearHeroCards, validHeroPreset, type HeroSkillPresets } from '../util/heroSkillPreset';
 import type { GameModule, HandlerContext } from '../kernel/module';
 
 /**
@@ -71,10 +72,10 @@ const COUNCIL_MAX = 2;
 
 export const seatClaimModule: GameModule = {
   id: 'seatClaim',
-  version: '1.2.0',
+  version: '1.3.0',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
-      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; pursuitRank?: number };
+      const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; pursuitRank?: number };
 
       const player = h.state.players[action.playerId];
       if (!player) return h.reject('E_UNKNOWN_PLAYER');
@@ -109,7 +110,7 @@ export const seatClaimModule: GameModule = {
 
       // Всё проверено — только теперь пишем. Частично применённая заявка была бы хуже
       // отказа: место числилось бы заявленным с половиной выбора.
-      if (payload.heroPresets !== undefined || payload.heroStars !== undefined || payload.pursuitRank !== undefined) {
+      if (payload.heroPresets !== undefined || payload.heroStars !== undefined || payload.pursuitRank !== undefined || payload.skillRanks !== undefined) {
         const requested = payload.heroPresets === undefined ? {} : payload.heroPresets;
         if (!requested || typeof requested !== 'object' || Array.isArray(requested)) return h.reject('E_BAD_PAYLOAD');
         const presets: HeroSkillPresets = {};
@@ -120,6 +121,10 @@ export const seatClaimModule: GameModule = {
           if (!validHeroPreset(id, compatible, h.ctx.data)) return h.reject('E_BAD_PAYLOAD');
           presets[id] = compatible;
         }
+        const ranks = payload.skillRanks;
+        if (ranks !== undefined && (!ranks || typeof ranks !== 'object' || Array.isArray(ranks) ||
+          !player.accountCollections || Object.entries(ranks).some(([id, level]) =>
+            !isHeroCardId(id) || !Number.isInteger(level) || level < 1 || level > 4))) return h.reject('E_BAD_PAYLOAD');
         const rank = payload.pursuitRank ?? 0;
         if (!Number.isInteger(rank) || rank < 0 || rank > 4) return h.reject('E_BAD_PAYLOAD');
         player.heroSkillPresets = deepClone(presets);
@@ -137,6 +142,8 @@ export const seatClaimModule: GameModule = {
             hero.pursuitRank = rank;
             (hero.abilities ??= []).push('pursuit');
           }
+          clearHeroCards(hero);
+          if (ranks) claimHeroCards(hero, ranks, h.ctx.data);
           applyHeroSkillPreset(hero, presets, h.ctx.data);
         }
       }
@@ -179,6 +186,9 @@ export const seatClaimModule: GameModule = {
       // застанет следующий игрок, а не с чужим советом и чужим домом.
       delete player.scientists;
       delete player.heroSkillPresets;
+      for (const hero of Object.values(h.state.heroes ?? {})) {
+        if (hero.owner === action.playerId) clearHeroCards(hero);
+      }
       // Отметка «кресло освободилось вот сейчас» — из неё следующая заявка возьмёт
       // свой идентификатор действия (см. `freedAt` в `gameState.ts`). Без неё заявка
       // нового игрока дедуплится квитанцией старого и молча не применяется.
@@ -199,6 +209,9 @@ export const seatClaimModule: GameModule = {
       delete player.seated;
       delete player.scientists;
       delete player.heroSkillPresets;
+      for (const hero of Object.values(h.state.heroes ?? {})) {
+        if (hero.owner === action.playerId) clearHeroCards(hero);
+      }
       player.freedAt = h.ctx.now; // та же отметка, что у `seat.release`
       // Событие СВОЁ, не `seat.released`: по логу должно быть видно, что место
       // освободили властью, а не по истечении окна (правило 8).

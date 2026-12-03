@@ -1,3 +1,5 @@
+import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
+import { isHeroCardId, rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardSkills';
 import { productionHeroLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
@@ -377,6 +379,11 @@ function wornOf(hero: HeroInst): string[] {
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
 function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
+  const cardSuffix = (id: string): string => {
+    if (id === 'pursuit') return ` · ${hero.pursuitRank} · ${t('rarity.legendary')}`;
+    const rank = id !== innate && activeCardRank(id, hero.skillRanks);
+    return rank && isHeroCardId(id) ? ` · ${cardRankLabel(rank)} · ${esc(cardStats(id, rank))}` : '';
+  };
   const dead = hero.alive === false;
   const locked = !!heroSkillChangeError(hero);
   // Slots hold abilities AND slotted passives (PVR-6.16): one list, one budget.
@@ -420,8 +427,8 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
           ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${ab === 'pursuit' || (ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
           : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
     bays.push(
-      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${ab === 'pursuit' ? ` · ${hero.pursuitRank} · ${t('rarity.legendary')}` : ''}</span>` +
-        `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>` +
+      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
+        `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>` +
         `<div class="hx-bayact">${cast}` +
         (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>`) +
         `</div></div>`,
@@ -465,8 +472,8 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
     poolHtml +=
       `<div class="hx-row${perk || free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
-      `<span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${ab === 'pursuit' ? ` · ${hero.pursuitRank} · ${t('rarity.legendary')}` : ''}</span>` +
-      `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>${action}</div>`;
+      `<span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
+      `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>${action}</div>`;
   }
 
   return (
@@ -635,9 +642,11 @@ function heroDossierHtml(hero: HeroInst, dossier: string, res: Bag): string {
   if (!nd) return '';
   const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
   const name = (r: string): string => esc(tData(data.heroSkillTrees[r]?.name ?? r));
-  const gAb = nd.grants.ability ? data.heroAbilities[nd.grants.ability] : undefined;
+  const granted = nd.grants.ability;
+  const base = granted && data.heroAbilities[granted];
+  const gAb = granted && base ? rankedHeroAbility(granted, base, hero.skillRanks) : undefined;
   const give = gAb
-    ? `<div class="hx-dgl">${t('hero.tree.grants-ability')}</div><div class="hx-dgv">${esc(tData(gAb.name))}${(gAb.range ?? 0) > 0 ? ` · ${t('hero.tree.range', { r: gAb.range })}` : ''}${gAb.cooldownHours ? ` · ${t('hero.tree.cooldown', { h: gAb.cooldownHours })}` : ''}</div><div class="hx-note">${esc(t(gAb.description ?? ''))}</div>`
+    ? `<div class="hx-dgl">${t('hero.tree.grants-ability')}</div><div class="hx-dgv">${esc(tData(gAb.name))}${(gAb.range ?? 0) > 0 ? ` · ${t('hero.tree.range', { r: gAb.range })}` : ''}${gAb.cooldownHours ? ` · ${t('hero.tree.cooldown', { h: gAb.cooldownHours })}` : ''}</div><div class="hx-note">${esc(cardDescription(granted!, t(gAb.description ?? ''), hero.skillRanks))}</div>`
     : nd.grants.passive
       ? `<div class="hx-dgl">${t('hero.tree.grants-passive')}</div><div class="hx-dgv">${esc(heroPassiveLine(nd.grants.passive))}</div>`
       : '';

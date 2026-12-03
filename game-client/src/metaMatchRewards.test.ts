@@ -41,7 +41,11 @@ describe('already committed match rewards', () => {
     view.receipts[0]!.warrants = 97;
     view.receipts[0]!.matchReward.baseWarrants = 90;
     view.receipts[0]!.matchReward.baseMaterials = 5;
+    view.receipts[0]!.matchReward.collectionReward = {
+      hero: 'commander', copies: 0, shards: 1, skillCard: { id: 'warp_jump', rank: 3 },
+    };
     const scaled = matchRewardsHtml(view, false, false);
+    expect(scaled).toContain(' · III</span>');
     expect(scaled).toContain('90 за участие + 7');
     expect(scaled).toContain('Варранты</span><b>+97</b>');
     setLocale('en');

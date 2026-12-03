@@ -3339,6 +3339,8 @@ export const es: Record<string, string> = {
   'collection.scientist.note': 'Elige un científico para toda la partida.',
   'collection.research': 'Tiempo de investigación en su rama −10%',
   'data.interception-course': 'Rumbo de intercepción',
+  'hero.card.drop-rule': "La recompensa final de colección en las nuevas partidas oficiales puede dar una carta de habilidad. {name} tiene primero un 1 % de probabilidad hasta IV. Si no sale o ya es IV, hay un 1 % de obtener otra carta. Todas las demás cartas por debajo de IV tienen la misma probabilidad.",
+  'hero.card.collection': 'Cartas de habilidad de la cuenta',
   'hero.ability.pursuit.desc': 'Persigue una flota enemiga visible. +10/13/16/20% de velocidad durante 6/10/16/24 horas de juego. Si pierdes contacto, sigue hasta su última posición conocida.',
   'collection.shards': 'Fragmentos · {n}',
   'collection.copies': 'Copias ★1 · {n}',

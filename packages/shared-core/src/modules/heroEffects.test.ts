@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { loadGameData } from '../data/loadGameData';
+import { heroCardIds, type HeroCardId } from '../util/heroCardSkills';
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
@@ -173,6 +176,53 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
       ...(over?.battles ? { battles: over.battles } : {}),
     };
   }
+  describe('Galactic War card ranks at the cast dispatcher', () => {
+    const catalogue = loadGameData(name => JSON.parse(readFileSync(new URL('../../../../data/' + name, import.meta.url), 'utf8')));
+    const context: Context = { now: 0, data: catalogue };
+    function cast(id: HeroCardId, rank: number, distance = 50) {
+      const state = world({ hero: {
+        abilities: [id], equipped: [id], skillRanks: { [id]: rank },
+        skills: ['corridor_open', 'command_grid', 'psi_weak_points', 'psi_evasion'],
+      } });
+      state.planets.FAR!.position.x = distance;
+      return kernel.applyAction(state, act('hero.ability', 'p1', {
+        heroId: 'hero:p1:1', abilityId: id, target: 'HOME',
+      }), context);
+    }
+
+    it('covers exactly the non-service casts of normal heroes and their skill tree', () => {
+      const castable = Object.values(catalogue.heroes).filter(hero => !hero.boss)
+        .flatMap(hero => hero.startAbilities).filter(id => !catalogue.heroAbilities[id]!.type.startsWith('spawn_'));
+      for (const node of Object.values(catalogue.heroSkillTrees)) {
+        if (node.grants.ability) castable.push(node.grants.ability);
+      }
+      expect([...new Set(castable)].sort()).toEqual([...heroCardIds].sort());
+    });
+
+    it.each([1, 2, 3, 4])('applies rank %i with the earned match-tree riders and original cooldown keys', rank => {
+      const step = rank - 1;
+      const resultHero = (id: HeroCardId) => okApply(cast(id, rank)).state.heroes!['hero:p1:1']!;
+      const rally = resultHero('rally');
+      expect(rally.activeAuras![0]!.bonus).toBeCloseTo(0.1 + step * 0.01);
+      expect(rally.activeAuras![0]!.radius).toBe(334);
+      expect(rally.cooldowns!['fx:aura']).toBe(18 * HOUR);
+      const bulwark = resultHero('bulwark').activeAuras![0]!;
+      expect(bulwark.bonus).toBeCloseTo(0.15 + step * 0.01);
+      expect(bulwark).toMatchObject({ defensive: true, radius: 334 });
+      expect(resultHero('scan').activeReveals![0]).toMatchObject({
+        until: (3 + step * 0.5) * HOUR, weakPoints: 0.05, evasion: 0.05,
+      });
+      const lane = okApply(cast('corridor', rank)).state.tempLanes![0]!;
+      expect(lane.speedBonus).toBeCloseTo(0.5 + step * 0.05);
+      expect(lane.tier).toBe(3);
+      expect(resultHero('recall').cooldowns!['fx:recall']).toBe((24 - step) * HOUR);
+      expect(resultHero('decoy_signal').activeDecoys![0]!.until).toBe((4 + step * 0.5) * HOUR);
+      for (const [id, reach] of [['warp_jump', 350 + step * 25], ['annihilate', 500 + step * 10]] as const) {
+        expect(cast(id, rank, reach).ok).toBe(true);
+        expect(errCode(cast(id, rank, reach + 1))).toBe('E_OUT_OF_RANGE');
+      }
+    });
+  });
   it('updates the visible target position, preserves the last course on contact loss and accepts a manual stop', () => {
     const k = createKernel([heroModule, heroEffectsModule, movementModule]);
     const state = world({ hero: { abilities: ['pursuit'], pursuitRank: 4 } });

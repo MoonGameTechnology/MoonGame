@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { heroCardIds } from '@void/shared-core';
+import { officialRewardPolicy } from './matchRewardPolicy';
 import { describe, expect, it, vi } from 'vitest';
 import { MetaEconomy, type MatchRewardFacts } from './metaEconomy';
 import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
-import { MemoryMetaEconomyStore } from './metaEconomyStore';
+import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from './metaEconomyStore';
 import { MemoryMetaMarket } from './metaMarket';
-import { MemoryArsenalStore, MemoryDropStore } from './store';
+import { MemoryArsenalStore, MemoryDropStore, migrate } from './store';
 import { loadDropTables, loadShippedData } from './scenario';
 
 const data = loadShippedData();
@@ -15,8 +19,8 @@ function fixture() {
   const store = new MemoryMetaEconomyStore(arsenal, drops, market);
   market.setEconomy(store);
   const now = catalog.seasons[0]!.startsAt + 1000;
-  const service = new MetaEconomy({
-    store,
+  const startService = (backend: MetaEconomyStore = store) => new MetaEconomy({
+    store: backend,
     catalog,
     dropTables: loadDropTables(data),
     now: () => now,
@@ -37,7 +41,7 @@ function fixture() {
       seed: '1'.repeat(64),
     },
   });
-  return { catalog, arsenal, drops, market, store, service, facts };
+  return { catalog, arsenal, drops, market, store, service: startService(), startService, facts };
 }
 
 describe('final match rewards', () => {
@@ -247,4 +251,105 @@ it('credits a pursuit card once per eligible final, up to account level IV', asy
     expect(first.receipt.matchReward!.collectionReward?.pursuitRank).toBe(copy <= 4 ? copy : undefined);
     expect((await f.store.read('alice')).pursuitRank).toBe(Math.min(4, copy));
   }
+});
+
+/** Fixed seeds exercise real SHA-256 reward streams, including simultaneous hits. */
+function cardMatch(f: ReturnType<typeof fixture>, seed: string, matchId?: string) {
+  const facts = f.facts(matchId);
+  facts.finalReward!.policy = officialRewardPolicy(facts.finalReward!.policy, 1)!;
+  facts.finalReward!.seed = seed.padStart(64, '0');
+  return facts;
+}
+
+it('records a card in the account, final and mailbox exactly once, even when delivered again after restart', async () => {
+  const f = fixture();
+  const facts = cardMatch(f, '13');
+  const first = await f.service.settle(facts);
+  if (!first.ok) throw Error(first.code);
+  const card = first.receipt.matchReward!.collectionReward!.skillCard!;
+  expect(heroCardIds).toContain(card.id);
+  expect(card.rank).toBe(1);
+  expect(first.receipt.matchReward!.collectionReward!.pursuitRank).toBeUndefined();
+  const restarted = f.startService();
+  expect(await restarted.settle(facts)).toEqual(first);
+  expect((await restarted.matchRewards('alice', facts.matchId)).receipts).toEqual([first.receipt]);
+  const account = await f.store.read('alice');
+  expect(account.skillRanks).toEqual({ [card.id]: 1 });
+  expect(account.mailbox?.filter(letter => letter.collection?.skillCard)).toHaveLength(1);
+  expect(account.mailbox?.find(letter => letter.source === 'match')?.collection?.skillCard).toEqual(card);
+});
+
+it('keeps the original pursuit hit when both streams hit, then awards from the remaining pool at pursuit IV', async () => {
+  const f = fixture();
+  await f.store.transaction(['alice'], async tx => { tx.account('alice').pursuitRank = 3; });
+  const first = await f.service.settle(cardMatch(f, '165b', 'overlap'));
+  if (!first.ok) throw Error(first.code);
+  expect(first.receipt.matchReward!.collectionReward!.pursuitRank).toBe(4);
+  expect(first.receipt.matchReward!.collectionReward!.skillCard).toBeUndefined();
+  expect((await f.store.read('alice')).skillRanks).toBeUndefined();
+  const next = await f.service.settle(cardMatch(f, '165b', 'after_cap'));
+  if (!next.ok) throw Error(next.code);
+  expect(next.receipt.matchReward!.collectionReward!.pursuitRank).toBeUndefined();
+  expect(next.receipt.matchReward!.collectionReward!.skillCard?.rank).toBe(1);
+});
+
+it('selects only ranks below IV, then stops when the pool is exhausted', async () => {
+  const f = fixture();
+  const remaining = heroCardIds[0];
+  await f.store.transaction(['alice'], async tx => {
+    tx.account('alice').skillRanks = Object.fromEntries(heroCardIds.map(id => [id, id === remaining ? 2 : 4]));
+  });
+  for (const expected of [3, 4, undefined]) {
+    const paid = await f.service.settle(cardMatch(f, '13', 'pool_' + String(expected)));
+    if (!paid.ok) throw Error(paid.code);
+    const grant = paid.receipt.matchReward!.collectionReward!;
+    expect(grant.skillCard).toEqual(expected ? { id: remaining, rank: expected } : undefined);
+    expect((await f.store.read('alice')).skillRanks?.[remaining]).toBe(expected ?? 4);
+  }
+});
+
+it('grants no new card for a private world, ineligible participant, missed roll, or old policy', async () => {
+  const f = fixture();
+  const privateMatch = cardMatch(f, '13', 'private-world');
+  expect(await f.service.settle(privateMatch)).toEqual({ ok: false, code: 'E_NOT_PARTICIPATING' });
+  const old = cardMatch(f, '13', 'old_collection');
+  delete old.finalReward!.policy.heroSkillCards;
+  const custom = f.facts('custom');
+  custom.finalReward!.policy = officialRewardPolicy(custom.finalReward!.policy, 1, false)!;
+  custom.finalReward!.seed = old.finalReward!.seed;
+  const inactive = cardMatch(f, '13', 'inactive');
+  inactive.finalReward!.reason = 'inactive';
+  inactive.participation = false;
+  for (const facts of [old, custom, inactive, cardMatch(f, '0', 'missed')]) {
+    const result = await f.service.settle(facts);
+    if (!result.ok) throw Error(result.code);
+    expect(result.receipt.matchReward?.collectionReward?.skillCard).toBeUndefined();
+  }
+  expect((await f.store.read('alice')).skillRanks).toBeUndefined();
+});
+
+
+it.skipIf(!process.env.DATABASE_URL)('recovers the same paid skill card and mail on a fresh PostgreSQL connection', async () => {
+  const f = fixture();
+  const facts = cardMatch(f, '13');
+  facts.accountId = 'card-' + randomUUID();
+  async function settle(restart: boolean) {
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    try {
+      if (!restart) await migrate(pool);
+      const store = new PostgresMetaEconomyStore(pool);
+      const result = await f.startService(store).settle(facts);
+      if (!result.ok) throw Error(result.code);
+      const card = result.receipt.matchReward?.collectionReward?.skillCard;
+      expect(card?.rank).toBe(1);
+      const account = await store.read(facts.accountId);
+      expect(account.skillRanks).toEqual({ [card!.id]: 1 });
+      expect(account.mailbox?.filter(mail => mail.collection?.skillCard)).toHaveLength(1);
+      return result.receipt;
+    } finally {
+      await pool.end();
+    }
+  }
+  const first = await settle(false);
+  expect(await settle(true)).toEqual(first);
 });
