@@ -151,12 +151,12 @@
     "card_resources_1h": {
       "nameKey": "meta.card.resources_1h",
       "purpose": "card",
-      "card": { "kind": "resources", "hours": 1 }
+      "card": { "kind": "resources", "hours": 1, "units": 500 }
     },
     "card_resources_4h": {
       "nameKey": "meta.card.resources_4h",
       "purpose": "card",
-      "card": { "kind": "resources", "hours": 4 }
+      "card": { "kind": "resources", "hours": 4, "units": 1500 }
     }
   },
   "recipes": {
@@ -657,7 +657,7 @@
     }
   ],
   "store": {
-    "cardWheel": {"price": 500, "tiers": [{"minutes": 5, "weight": 450, "quantity": 3}, {"minutes": 30, "weight": 270, "quantity": 3}, {"minutes": 60, "weight": 150, "quantity": 2}, {"minutes": 180, "weight": 70, "quantity": 1}, {"minutes": 360, "weight": 35, "quantity": 1}, {"minutes": 480, "weight": 20, "quantity": 1}, {"minutes": 720, "weight": 5, "quantity": 1}], "resources": ["metal", "credits", "food", "energy", "microelectronics"]},
+    "cardWheel": {"price": 500, "tiers": [{"minutes": 5, "resourceUnits": 100, "weight": 450, "quantity": 3}, {"minutes": 30, "resourceUnits": 200, "weight": 270, "quantity": 3}, {"minutes": 60, "resourceUnits": 500, "weight": 150, "quantity": 2}, {"minutes": 180, "resourceUnits": 1000, "weight": 70, "quantity": 1}, {"minutes": 360, "resourceUnits": 2000, "weight": 35, "quantity": 1}, {"minutes": 480, "resourceUnits": 3000, "weight": 20, "quantity": 1}, {"minutes": 720, "resourceUnits": 5000, "weight": 5, "quantity": 1}], "resources": ["metal", "credits", "food", "energy", "microelectronics"]},
     "modulePrices": {
       "targeting_array": 180,
       "intercept_turret": 180,

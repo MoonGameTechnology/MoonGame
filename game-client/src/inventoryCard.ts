@@ -27,6 +27,7 @@ export const cardResourceAmount = (resource: string, hours: number): number =>
   Math.floor(resourceForHours(resource, hours, data.timeValue));
 
 export function cardAmount(card: Card): string {
+  if (card.kind === 'resources' && card.units !== undefined) return nfmt(card.units);
   return card.resource ? nfmt(cardResourceAmount(card.resource, card.hours)) : cardTime(card.hours);
 }
 

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { GameData } from '@void/shared-core';
 import { wheelSpeedId, wheelResourceId, CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD, PROFILE_MEDALS } from '@void/protocol';
 
+const resourceUnits = z.number().int().safe().min(100).multipleOf(100);
 const id = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,79}$/)
@@ -67,7 +68,7 @@ const schema = z
           /** A card (TEC-5): speeds a queue up or buys a resource for `hours` of the match's
            *  reference hour, from the same budget K as ◆ (`docs/time-economy-roadmap.md`). */
           card: z
-            .object({ kind: z.enum(['speedup', 'resources']), hours: z.number().positive().max(24), resource: id.optional() })
+            .object({ kind: z.enum(['speedup', 'resources']), hours: z.number().positive().max(24), units: resourceUnits.optional(), resource: id.optional() })
             .strict()
             .optional(),
         })
@@ -176,7 +177,7 @@ const schema = z
       .object({
         cardWheel: z.object({
           price: amount,
-          tiers: z.array(z.object({ minutes: amount.max(1440), weight: amount, quantity: amount.max(20) }).strict()).min(1).max(24),
+          tiers: z.array(z.object({ minutes: amount.max(1440), resourceUnits, weight: amount, quantity: amount.max(20) }).strict()).min(1).max(24),
           resources: z.array(z.enum(['metal', 'credits', 'food', 'energy', 'microelectronics'])).min(1).max(5),
         }).strict().optional(),
         modulePrices: z.record(id, amount),
@@ -231,14 +232,18 @@ export function parseMetaEconomyCatalog(
     if (new Set(wheel.resources).size !== wheel.resources.length) throw new Error('E_META_WHEEL');
     for (const [i, tier] of wheel.tiers.entries()) {
       const previous = wheel.tiers[i - 1];
-      if (previous && (previous.minutes >= tier.minutes || previous.weight <= tier.weight)) throw new Error('E_META_WHEEL');
+      if (previous && (previous.minutes >= tier.minutes || previous.weight <= tier.weight || previous.resourceUnits >= tier.resourceUnits)) throw new Error('E_META_WHEEL');
       const speed = catalog.materials[wheelSpeedId(tier.minutes)]?.card;
       if (speed?.kind !== 'speedup' || speed.hours !== tier.minutes / 60) throw new Error('E_META_WHEEL');
       for (const id of wheel.resources) {
         const card = catalog.materials[wheelResourceId(id, tier.minutes)]?.card;
         if (card?.kind !== 'resources' || card.resource !== id || card.hours !== tier.minutes / 60) throw new Error('E_META_WHEEL');
+        card.units = tier.resourceUnits;
       }
     }
+  }
+  for (const { card } of Object.values(catalog.materials)) {
+    if (card && (card.kind === 'resources') !== (card.units !== undefined)) throw new Error('E_META_CARD_UNITS');
   }
   const materialIds = Object.keys(catalog.materials);
   const equipmentIds = materialIds.filter((key) => catalog.materials[key]!.purpose === undefined);

@@ -2,6 +2,7 @@ export type WheelKind = 'speedup' | 'resources';
 
 export interface WheelTier {
   minutes: number;
+  resourceUnits?: number;
   weight: number;
   quantity: number;
 }
