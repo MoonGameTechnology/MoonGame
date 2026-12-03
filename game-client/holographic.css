@@ -713,3 +713,9 @@ body.holo-ui .termtip b{font-size:var(--fs-body);}
 .tr-card .dp-acc,.dp-offer .dp-acc{color:#8ef5ba;background:#11362c;border-color:#60b78b}
 .dp-menu .dp-choice{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start}
 .dp-choice details{display:contents}.dp-choice summary{grid-column:2;grid-row:1;display:grid;place-items:center;min-height:44px;color:#9be2e4;cursor:pointer}.dp-choice details>p{grid-column:1/-1;background:#132b36}
+/* Перевод на месте: значок Google у переведённой строки — по высоте строки. */
+.dp-tr-badge{height:14px;vertical-align:middle;}
+/* Телефон: «Перевести» стоит внутри строки текста. Кнопка в 44 px раздвигала бы строки ленты,
+   поэтому кнопка — по строке, а поле для пальца 44 px даёт невидимый ::after (UIX-1.3). */
+body.mobile-ui :is(#diplo, #chatwin) .dp-line .chat-translate{min-height:0;position:relative;}
+body.mobile-ui :is(#diplo, #chatwin) .dp-line .chat-translate::after{content:'';position:absolute;inset:-11px -4px;}
