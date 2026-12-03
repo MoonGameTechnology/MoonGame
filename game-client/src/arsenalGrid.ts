@@ -121,7 +121,7 @@ export function shelfOf(
     return k === 'weapon' || k === 'defense' ? k : 'utility';
   };
   return [
-    ...(s.view?.materials ?? []).map((m) => ({
+    ...(s.view?.materials ?? []).filter((m) => m.tradable + m.soulbound > 0).map((m) => ({
       kind: (m.card ? 'card' : 'material') as ShelfKind,
       id: m.id,
       name: t(m.nameKey),
