@@ -17,6 +17,7 @@
 import { t } from '../../localization/runtime';
 import {
   SpotlightTour,
+  chipShift,
   frameRects,
   placeBubble,
   type Rect,
@@ -220,13 +221,18 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
   o.chip.textContent = view.step.objectiveLabel
     ? t(view.step.objectiveLabel, view.step.vars?.())
     : t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
-  // For full-width controls switching sides still covers the button. Move the
-  // hint above the target instead; keep the default position everywhere else.
-  const defaultTop = innerHeight - 100 - o.chip.offsetHeight;
-  const overlaps = compact && view.target &&
-    view.target.left < innerWidth - 14 && view.target.left + view.target.width > innerWidth - 14 - o.chip.offsetWidth &&
-    view.target.top < innerHeight - 100 && view.target.top + view.target.height > defaultTop;
-  o.chip.style.bottom = overlaps && view.target ? Math.max(0, innerHeight - view.target.top + 8) + 'px' : '';
+  // A button over the target moves above it (or below), measured where the stylesheet
+  // put it — on a phone that is under the top bar, elsewhere above the bottom bar.
+  o.chip.style.top = '';
+  o.chip.style.bottom = '';
+  const shift =
+    view.target && o.chip.style.display !== 'none'
+      ? chipShift(o.chip.getBoundingClientRect(), view.target, innerHeight)
+      : null;
+  if (shift !== null) {
+    o.chip.style.top = shift + 'px';
+    o.chip.style.bottom = 'auto';
+  }
   if (view.collapsed && !auto) {
     o.root.style.display = 'none';
     return;

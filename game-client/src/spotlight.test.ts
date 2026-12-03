@@ -10,6 +10,7 @@ import {
   type SpotlightView,
   type TourResult,
 } from './spotlight';
+import { chipShift } from './spotlight';
 
 /**
  * A fake host: `present` is the set of selectors currently "in the DOM" (each
@@ -483,5 +484,23 @@ describe('SpotlightTour — этапы учебного полигона (TRN-2)
     const tour = new SpotlightTour([{ id: 'x', target: null, copy: 'X', advance: { on: 'tap' } }], h.host);
     tour.start();
     expect(h.last()?.stage).toBeUndefined();
+  });
+});
+
+describe('chipShift — the «Подсказка» button off the target', () => {
+  const chip = { left: 290, top: 112, width: 100, height: 36 };
+  it('stays where the stylesheet puts it when it covers nothing', () => {
+    expect(chipShift(chip, { left: 0, top: 400, width: 380, height: 60 }, 800)).toBeNull();
+  });
+  it('moves above a target it covers, only by its top edge', () => {
+    expect(chipShift(chip, { left: 200, top: 300, width: 180, height: 300 }, 800)).toBeNull();
+    expect(
+      chipShift({ ...chip, top: 600 }, { left: 200, top: 580, width: 180, height: 120 }, 800),
+    ).toBe(580 - 8 - 36);
+  });
+  it('goes below a target with no room above, and stays on screen', () => {
+    // The phone case of the report: the button under the top bar, the target right there.
+    expect(chipShift(chip, { left: 240, top: 20, width: 140, height: 120 }, 800)).toBe(148);
+    expect(chipShift(chip, { left: 0, top: 10, width: 400, height: 790 }, 800)).toBe(764);
   });
 });

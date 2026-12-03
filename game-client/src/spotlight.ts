@@ -421,3 +421,27 @@ export function placeBubble(
       return { left: clampX(cx - bubble.width / 2), top: clampY(below + gap), arrow: 'up' };
   }
 }
+
+/**
+ * Where the «Подсказка» button moves when it covers the step's target: the top edge of
+ * its new place, above the target if it fits there, else below it. `null` — it covers
+ * nothing and stays where the stylesheet puts it. Only the top edge is ever set: the
+ * phone pins the button by `top`, and a `bottom` set beside it stretched the button over
+ * half the screen (owner's report 2026-12-03).
+ */
+export function chipShift(
+  chip: Rect,
+  target: Rect,
+  viewportHeight: number,
+  gap = 8,
+): number | null {
+  const covers =
+    chip.left < target.left + target.width &&
+    chip.left + chip.width > target.left &&
+    chip.top < target.top + target.height &&
+    chip.top + chip.height > target.top;
+  if (!covers) return null;
+  const above = target.top - gap - chip.height;
+  if (above >= 0) return above;
+  return Math.min(target.top + target.height + gap, Math.max(0, viewportHeight - chip.height));
+}

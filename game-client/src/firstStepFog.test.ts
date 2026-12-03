@@ -31,11 +31,11 @@ const functionBody = (start: string, src = main): string => {
 };
 
 describe('зрение журнала на первом шаге партии (FOG-13)', () => {
-  it('«туман выключен» решает одна fogVision — и только тумблер песочницы', () => {
+  it('«туман выключен» решает одна fogVision — тумблер песочницы или одиночная схватка без тумана', () => {
     expect(count('sandboxConfig.enabled && !sandboxConfig.fog')).toBe(0);
     expect(count('sandboxConfig.enabled && !sandboxConfig.fog', fog)).toBe(1);
     expect(functionBody('function fogVision(', fog)).toMatch(
-      /sandboxConfig\.enabled && !sandboxConfig\.fog\s*\?\s*null\s*:\s*currentVision\(\);/,
+      /!game\.net\(\) && \(revealSoloMap \|\| \(!__PLAYER_BUILD__ && sandboxConfig\.enabled && !sandboxConfig\.fog\)\)\s*\?\s*null\s*:\s*currentVision\(\);/,
     );
   });
 

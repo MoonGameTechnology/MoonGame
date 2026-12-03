@@ -1,0 +1,37 @@
+name: Deliver merged main
+on:
+  workflow_run:
+    workflows: [Auto-merge]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: reconcile-main-release
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only read trusted main and Actions metadata. No checkout or PR inputs.
+      - name: Queue missing main releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          for workflow in android.yml image.yml; do
+            status=$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
+              -f branch=main -f head_sha="$sha" -F per_page=1 \
+              --jq '.workflow_runs[0] | .conclusion // .status // "missing"')
+            case "$status" in
+              success|queued|pending|requested|in_progress|waiting) continue ;;
+            esac
+            gh workflow run "$workflow" --repo "$REPO" --ref main
+          done

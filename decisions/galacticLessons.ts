@@ -1,4 +1,3 @@
-import { airGroups, airObjective } from './academyAviation';
 import { yardDefended, squadronSupported } from './academyOperations';
 import { spaceWon } from './academySpaceBattle';
 import { spiesWon } from './academySpies';
@@ -53,7 +52,10 @@ export function lessonWon(id: GalacticLesson, s: GameState, me: string, data: Ga
   const ship = s.fleets[LESSON_FLEET];
   switch (id) {
     case 'air-operation':
-      return airGroups.every((unit) => airObjective(s, me, data, unit));
+      // The shuttle's landing takes the world, and with it the act (the last of the four
+      // air objectives implies it). A world taken by fleet first ends the act too: the
+      // pirates' raid needs their world, and a strike on your own world has no target.
+      return site?.owner === me;
     case 'first-landing':
       return (
         site?.owner === me &&
