@@ -1,3 +1,4 @@
+import { collectionArt } from './collectionArt';
 /** Карточка героя в арсенале: оснащение, развитие и звёзды. Правила — из профиля. */
 import { t, tData } from '../../localization/runtime';
 import type { GameData } from '../../packages/shared-core/src/index';
@@ -133,7 +134,7 @@ export function sectorHeroArsenalHtml(
       if (data.heroAbilities[id]?.type.startsWith('spawn_')) continue;
       const item = sectorSlotItem(id, data)!;
       const equipped = hero.equipped.includes(id);
-      out += `<article class="sz-card ha-skill${equipped ? ' selected' : ''}"><i aria-hidden="true">✦</i><h3>${esc(tData(item.name))}</h3><p>${esc(t(item.description ?? ''))}</p>${button('ability', id, t(equipped ? 'hero.slot.remove' : 'hero.slot.equip'), !equipped && hero.equipped.length >= slots, equipped)}</article>`;
+      out += `<article class="sz-card ha-skill${equipped ? ' selected' : ''}"><i aria-hidden="true">${collectionArt('skill', id) || '✦'}</i><h3>${esc(tData(item.name))}</h3><p>${esc(t(item.description ?? ''))}</p>${button('ability', id, t(equipped ? 'hero.slot.remove' : 'hero.slot.equip'), !equipped && hero.equipped.length >= slots, equipped)}</article>`;
     }
     const empty = Math.max(0, slots - hero.equipped.length);
     out += Array.from(
@@ -167,7 +168,7 @@ export function sectorHeroArsenalHtml(
               ? 'sector-zero.academy.node.locked'
               : 'sector-zero.academy.node.open',
         );
-        return `<button type="button" class="ha-skill ${state}" data-prep="skill-node" data-id="${esc(id)}" aria-pressed="${sel === id}"><i aria-hidden="true">${card.owned ? '✦' : card.missing.length ? '◇' : '＋'}</i><b>${esc(tData(data.heroSkillTrees[id]!.name))}</b><small>${esc(label)}</small></button>`;
+        return `<button type="button" class="ha-skill ${state}" data-prep="skill-node" data-id="${esc(id)}" aria-pressed="${sel === id}"><i aria-hidden="true">${collectionArt('skill', id) || (card.owned ? '✦' : card.missing.length ? '◇' : '＋')}</i><b>${esc(tData(data.heroSkillTrees[id]!.name))}</b><small>${esc(label)}</small></button>`;
       })
       .join('')}</div>`;
     const hint = `<p class="sz-sub">${t('sector-zero.prep.skill-hint')}</p>`;

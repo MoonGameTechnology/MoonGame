@@ -6,7 +6,7 @@ import { t, tData } from '../../localization/runtime';
 import { parseArsenalItems } from './arsenal';
 import { data } from './gameData';
 import { esc } from './format';
-import { moduleIcon } from './moduleIcons';
+import { moduleCardArt } from './moduleIcons';
 
 const RARITY_KEYS = {
   simple: 'rarity.simple',
@@ -40,7 +40,7 @@ export function moduleRewardHtml(reward: ModuleReward, remaining: number): strin
     <h2 id="module-reward-title">${esc(title)}</h2>
     <div class="mr-stage" aria-hidden="true"><div class="mr-ring"></div><div class="mr-ring mr-ring-inner"></div>
       ${Array.from({ length: 12 }, (_, i) => `<i class="mr-spark" style="--i:${i}"></i>`).join('')}
-      <div class="mr-module">${moduleIcon(item.defId)}</div>
+      <div class="mr-module">${moduleCardArt(item.defId)}</div>
     </div>
     <p class="mr-rarity">${esc(t(RARITY_KEYS[rarity]))}</p>
     <h3>${esc(tData(def?.name ?? item.defId))}</h3>

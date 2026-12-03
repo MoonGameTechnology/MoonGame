@@ -476,8 +476,7 @@ span.ar-fchip{cursor:default;}
   gap:4px; min-width:0; padding:7px 4px; min-height:66px; background:var(--sf-card); border:1px solid var(--sf-edge);
   border-radius:9px; text-align:center; color:var(--sf-hi); font:inherit; font-size:var(--fs-caption); overflow-wrap:anywhere; }
 .ar-skill-tiles > button { cursor:pointer; }
-.ar-skill-tiles .hero-pictogram { width:24px; height:24px; }
-.hero-intercept, .ar-skill-tiles .r-legendary { color:var(--rar-legendary); }
+.ar-skill-tiles .r-legendary { color:var(--rar-legendary); }
 .ar-skill-tiles [aria-expanded=true] { border-color:var(--sf-accent); }
 .ar-fixed-skill summary { display:grid; justify-items:center; gap:4px; }
 .ar-skill-tiles > .ar-fixed-skill[open] { grid-column:1/-1; }

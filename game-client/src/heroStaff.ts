@@ -3,7 +3,7 @@ import { isHeroCardId, isInnatePassiveCardId, rankedHeroAbility } from '../../pa
 import { productionHeroLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
-import { heroPictogram } from './heroPictograms';
+import { collectionArt } from './collectionArt';
 import { heroTreeRows } from '../../decisions/heroTreeRows';
 import { moduleIcon } from './moduleIcons';
 import { heroFlagshipHtml, retainedHeroModules } from './heroFlagshipView';
@@ -288,7 +288,7 @@ function heroTreeHtml(hero: HeroInst): string {
     return `<button type="button" class="hx-tile ${state}" data-hnode="${id}" title="${name}" aria-label="${name}">` +
       (nd.grants.ability ? `<span class="hx-tk" aria-hidden="true">◆</span>` : '') +
       (state === 'locked' ? `<span class="hx-tl" aria-hidden="true">🔒</span>` : '') +
-      `${heroPictogram('skills', id)}<span class="hx-tf">${owned ? '✓' : cost(nd.cost)}</span></button>`;
+      `${collectionArt('skill', id)}<span class="hx-tf">${owned ? '✓' : cost(nd.cost)}</span></button>`;
   };
   let html = `<div class="hx-tree ha-tree">`;
   for (const rail of rails) {
@@ -402,7 +402,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
   for (const ab of worn) {
     if (ab === innate && data.heroPassives[ab]) {
       const effect = data.heroPassives[ab]!;
-      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(effect.name))}${cardSuffix(ab)}</span>` +
+      bays.push(`<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${collectionArt('skill', ab)}${esc(tData(effect.name))}${cardSuffix(ab)}</span>` +
         skillInformation(tData(effect.name), cardDescription(ab, t(effect.description ?? ''), hero.skillRanks)) +
         `</div><span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span></div>`);
       continue;
@@ -411,7 +411,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     if (pd) {
       // A worn passive has nothing to cast: it simply acts while it sits here.
       bays.push(
-        `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(pd.name))}</span>` +
+        `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${collectionArt('skill', ab)}${esc(tData(pd.name))}</span>` +
           `${skillInformation(tData(pd.name), t(pd.description ?? ''))}</div>` +
           `<div class="hx-bayact"><span class="hx-badge on">${t('hero.tree.passive')}</span>` +
           `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>` +
@@ -429,7 +429,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
           ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${ab === 'pursuit' || (ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
           : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
     bays.push(
-      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
+      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${collectionArt('skill', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
         `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>` +
         `<div class="hx-bayact">${cast}` +
         (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>`) +
@@ -460,7 +460,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
           : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
       poolHtml +=
         `<div class="hx-row${free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
-        `<span class="hx-an">${heroPictogram('passives', ab)}${esc(tData(pd.name))}</span>` +
+        `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(pd.name))}</span>` +
         `${skillInformation(tData(pd.name), t(pd.description ?? ''))}<span class="hx-badge">${t('hero.tree.passive')}</span></div>${action}</div>`;
       continue;
     }
@@ -474,14 +474,14 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
     poolHtml +=
       `<div class="hx-row${perk || free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
-      `<span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
+      `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
       `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>${action}</div>`;
   }
 
   return (
     `<div class="hx-h pw-ability-heading"><b>${t('production.abilities')}</b><span>${t('hero.slot.head', { u: worn.length, n: slots })}</span></div>` +
     `<div class="hx-bays ha-ability-grid">${bays.join('')}</div>` +
-    perks.map(ab => `<div class="pw-hero-perk">${heroPictogram('abilities', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''))}</div>`).join('') +
+    perks.map(ab => `<div class="pw-hero-perk">${collectionArt('skill', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''))}</div>`).join('') +
     `<details class="pw-hero-pool"${poolOpen ? ' open' : ''}><summary>${t('hero.slot.pool')}</summary><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p><button class="hx-tab" data-htab="tree">${t('production.hero-development')} ›</button>`}</div></details>`
   );
 }
@@ -666,7 +666,7 @@ function heroDossierHtml(hero: HeroInst, dossier: string, res: Bag): string {
   const kind = nd.grants.ability ? 'hero.tree.ability' : nd.grants.passive || nd.grants.passives ? 'hero.tree.passive' : '';
   return (
     `<div class="hx-tmodal" data-hdback><div class="hx-dossier" role="dialog" aria-modal="true" aria-label="${name(id)}">` +
-    `<div class="hx-dh">${heroPictogram('skills', id)}<span class="hx-dnm">${name(id)}${kind ? `<small>${t(kind)}</small>` : ''}</span><button class="hx-dx btn-x" data-hdclose aria-label="${t('hero.tree.close')}">✕</button></div>` +
+    `<div class="hx-dh">${collectionArt('skill', id)}<span class="hx-dnm">${name(id)}${kind ? `<small>${t(kind)}</small>` : ''}</span><button class="hx-dx btn-x" data-hdclose aria-label="${t('hero.tree.close')}">✕</button></div>` +
     (nd.description ? `<p class="hx-ddesc">${esc(t(nd.description))}</p>` : '') +
     (give ? `<div class="hx-give">${give}</div>` : '') +
     (reqHtml ? row('hero.tree.requires', reqHtml) : '') +

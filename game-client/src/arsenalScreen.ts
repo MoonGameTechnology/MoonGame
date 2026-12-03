@@ -1,3 +1,4 @@
+import { scientistDetail } from './arsenalScientists';
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
 import { createHeroPresetClient } from './heroPresetClient';
 import type { HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
@@ -70,7 +71,7 @@ import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
 import { unitTitle } from './dossiers';
 import { parseArsenalItems } from './arsenal';
-import { moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
+import { moduleCardArt, moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
 import { effectChip } from './moduleEffect';
 import { catalogPortraitHtml } from './shipArt';
 import { detach } from './detach';
@@ -135,7 +136,7 @@ export function starterPreview(): ArsenalItem[] {
 }
 
 /** Which detail is open: a module, a ship, a hero, or a card / material («stock»). */
-export type ArsenalTab = 'modules' | 'hulls' | 'heroes' | 'stock';
+export type ArsenalTab = 'modules' | 'hulls' | 'heroes' | 'scientists' | 'stock';
 export type ArsenalConfirm =
   { kind: 'craft'; recipeId: string } | { kind: 'salvage'; itemId: string } | { kind: 'upgrade'; quote: ModuleUpgradeQuote };
 
@@ -154,6 +155,7 @@ export interface ArsenalState {
   module: string | undefined;
   hull: string | undefined;
   hero?: string;
+  scientist?: string;
   /** The open card or material (`MetaMaterialView.id`). */
   stock?: string;
   /** The dock's section and the search line (`decisions/arsenalShelf.ts`); default «Все». */
@@ -207,7 +209,7 @@ function goalHtml(s: ArsenalState): string {
     })
     .join('');
   return (
-    `<section class="ar-goal r-${rarityOf(id)}"><span class="ar-goal-ic" aria-hidden="true">${moduleIcon(id)}</span>` +
+    `<section class="ar-goal r-${rarityOf(id)}"><span class="ar-goal-ic" aria-hidden="true">${moduleCardArt(id)}</span>` +
     `<div class="ar-goal-t"><span class="ar-goal-k">${t('arsenal.goal.title')}</span><div class="ar-goal-n"><b>${esc(moduleName(id))}</b><span class="ar-rw">${rarityText(id)}</span></div></div>` +
     `<div class="ar-mats">${chips}</div>` +
     `<div class="ar-goal-act"><div class="ar-goal-p"><span>${t('arsenal.materials')}</span><b>${t('arsenal.count', { n: nfmt(p.got), m: nfmt(p.need) })}</b></div>${bar(percent(p.got, p.need), p.ready)}` +
@@ -231,7 +233,11 @@ function statusHtml(st: { text: string; error: boolean } | null, retry = false):
  *  (or guest) card, one grid of tiles, on a wide tab the detail beside it, the dock below. */
 export function arsenalHtml(s: ArsenalState): string {
   const category = s.category ?? 'all';
-  const tiles = shownEntries(s).map((e) => tileOf(s, e)).join('');
+  const entries = shownEntries(s);
+  const tiles = entries.map((entry, i) => {
+    const council = category === 'heroes' && entry.kind === 'scientist' && entries[i - 1]?.kind !== 'scientist';
+    return (council ? `<h3 class="ar-council-title">${esc(t('setup.council.label'))}</h3>` : '') + tileOf(s, entry);
+  }).join('');
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const head =
@@ -463,7 +469,7 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
   const tier = copy?.rarity ?? rarityOf(id);
   const effects = copy ? moduleItemEffects(copy) : effectsOf(id);
   return (
-    `<div class="ar-dt r-${tier}"><div class="ar-dt-head"><span class="ar-dt-ic${own ? '' : ' miss'}" aria-hidden="true">${moduleIcon(id)}</span>` +
+    `<div class="ar-dt r-${tier}"><div class="ar-dt-head"><span class="ar-dt-ic${own ? '' : ' miss'}" aria-hidden="true">${moduleCardArt(id)}</span>` +
     `<div><h3 id="ar-dt-title">${esc(moduleName(id))}</h3><div class="ar-dt-meta"><span class="ar-rw">${t(RARITY_KEY[tier] ?? 'rarity.simple')}${copy?.grade ? ` · ★${copy.grade}` : ''}</span>` +
     (def ? `<span>${t('arsenal.slot', { slot: t(SLOT_KEY[def.slot] ?? def.slot) })}</span>` : '') +
     `<span>${t(own ? 'arsenal.owned' : 'arsenal.missing')}</span></div></div></div>` +
@@ -528,6 +534,7 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
 
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
+  if (s.tab === 'scientists') return scientistDetail(s.scientist);
   if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero ?? arsenalHeroIds()[0], s);
   if (s.tab === 'stock') return s.view && s.stock ? stockDetailHtml(s.view, s.stock) : '';
   const { hulls, modules } = catalogOf(s);
@@ -657,10 +664,7 @@ function workshopClick(
 export function initArsenal(host: ArsenalHost): ArsenalController {
   let items: ArsenalItem[] = [];
   let tab: ArsenalTab = 'modules';
-  let module: string | undefined;
-  let hull: string | undefined;
-  let hero: string | undefined;
-  let stock: string | undefined;
+  const selected: Partial<Record<ArsenalTab, string>> = {};
   let category: ArsenalCategory = 'all';
   let query = '';
   let presetSlot: number | undefined;
@@ -703,20 +707,17 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     const shown = guest || !items.length ? starterPreview() : items;
     const shownView = guest ? null : view;
     const { hulls, modules } = catalogOf({ items: shown, view: shownView });
-    if (!chosen || !module || !modules.includes(module))
-      module = defaultModule(modules, shown, goalRecipe(view)?.defId ?? null);
-    if (!hull || !hulls.includes(hull)) hull = hulls[0];
+    if (!chosen || !selected.modules || !modules.includes(selected.modules))
+      selected.modules = defaultModule(modules, shown, goalRecipe(view)?.defId ?? null);
+    if (!selected.hulls || !hulls.includes(selected.hulls)) selected.hulls = hulls[0];
     // Rule 3 of `decisions/arsenalShelf.ts`: the detail follows the section.
     const visible = shownEntries({ items: shown, view: shownView, category, query });
-    const keep = keepOpen(visible.find((e) => detailTab(e.kind) === tab && e.id === { modules: module, hulls: hull, heroes: hero, stock }[tab]), visible);
+    const keep = keepOpen(visible.find((e) => detailTab(e.kind) === tab && e.id === selected[tab]), visible);
     if (keep) {
       tab = detailTab(keep.kind);
-      if (tab === 'modules') module = keep.id;
-      else if (tab === 'hulls') hull = keep.id;
-      else if (tab === 'heroes') hero = keep.id;
-      else stock = keep.id;
-    } else if (tab === 'stock') {
-      stock = undefined;
+      selected[tab] = keep.id;
+    } else if (tab === 'stock' || tab === 'scientists') {
+      delete selected[tab];
       sheetOpen = false;
     }
     return {
@@ -726,12 +727,13 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       canSignIn: host.canSignIn(),
       busy: client.busy(),
       tab,
-      module,
-      hull,
+      module: selected.modules,
+      hull: selected.hulls,
       category,
       query,
-      ...(hero ? { hero } : {}),
-      ...(stock ? { stock } : {}),
+      hero: selected.heroes,
+      scientist: selected.scientists,
+      stock: selected.stock,
       ...presetClient.state(),
       ...(presetSlot === undefined ? {} : { presetSlot }),
       confirm,
@@ -779,10 +781,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     }
     tab = kind;
     presetSlot = undefined;
-    if (kind === 'modules') module = id;
-    else if (kind === 'heroes') hero = id;
-    else if (kind === 'stock') stock = id;
-    else hull = id;
+    selected[kind] = id;
     if (kind === 'heroes') detach('арсенал: навыки', presetClient.update());
     if (kind === 'modules' || kind === 'hulls') chosen = true;
     confirm = null;
@@ -844,11 +843,12 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       return;
     }
     if (d.arSkillSlot !== undefined && d.arForHero) {
-      hero = d.arForHero;
+      selected.heroes = d.arForHero;
       const index = Number(d.arSkillSlot);
       presetSlot = presetSlot === index ? undefined : index;
       return paint();
     }
+    const hero = selected.heroes;
     if (d.arSkillPick !== undefined && hero && presetSlot !== undefined) {
       const slots = replaceArsenalSkill(hero, presetClient.state().presets, presetSlot, d.arSkillPick || null);
       if (!slots) return;
@@ -856,6 +856,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       detach('арсенал: сохранить навыки', presetClient.update({ hero, slots }));
       return;
     }
+    if (d.arScientist) return open('scientists', d.arScientist, byAttr('data-ar-scientist', d.arScientist));
     if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
     if (d.arStock) return open('stock', d.arStock, byAttr('data-ar-stock', d.arStock));
     if (d.arHeroMatch !== undefined) {
@@ -896,7 +897,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       if (!recipe?.canCraft) return;
       // The confirmation is drawn in the detail. On a phone that is the sheet, still closed
       // when the goal card asks, even if the goal's module is already the selected one.
-      if (tab !== 'modules' || module !== recipe.defId || (!wide && !sheetOpen))
+      if (tab !== 'modules' || selected.modules !== recipe.defId || (!wide && !sheetOpen))
         open('modules', recipe.defId, byAttr('data-ar-craft', recipe.id));
       return ask({ kind: 'craft', recipeId: recipe.id });
     }
