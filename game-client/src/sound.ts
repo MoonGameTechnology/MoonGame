@@ -199,7 +199,8 @@ export function initSound(
   store: Store | null,
   audio: HTMLAudioElement | null = null,
   holeAudio: HTMLAudioElement | null = null,
-): SoundApi {
+  starMedia: readonly HTMLAudioElement[] = [],
+): SoundApi & { setStarFocus(type: string, level: number): void } {
   let on = readBool(STORE_ON, true, store); // по умолчанию ВКЛ — но тихо
   const previousVolume = readNum('void.sndVol', 0.7, 0, 1, store);
   let vol = readNum(EFFECTS_VOL, previousVolume, 0, 1, store);
@@ -212,6 +213,14 @@ export function initSound(
     ? bindAudioLoop(audio, () => on && !paused ? musicVol * MASTER_TRIM : 0) : undefined;
   const hole = typeof holeAudio?.play === 'function'
     ? bindAudioLoop(holeAudio, () => on && !paused ? holeFocus * vol * MASTER_TRIM : 0) : undefined;
+  const stars = new Map(starMedia.map(media => {
+    const channel = { level: 0, loop: bindAudioLoop(media, (): number => on && !paused ? channel.level * vol * MASTER_TRIM : 0) };
+    return [media.dataset.star!, channel] as const;
+  }));
+  function syncAmbience(): void {
+    hole?.sync();
+    for (const channel of stars.values()) channel.loop.sync();
+  }
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let echoIn: GainNode | null = null;
@@ -337,6 +346,12 @@ export function initSound(
   let bed: { gain: GainNode; voices: OscillatorNode[] } | null = null;
   return {
     showHubMusic: music?.show,
+    setStarFocus(type, level) {
+      const channel = stars.get(type);
+      if (!channel || channel.level === level) return;
+      channel.level = level;
+      channel.loop.show(level > 0);
+    },
     setBlackHoleFocus(value) {
       if (value === holeFocus) return;
       holeFocus = value;
@@ -389,14 +404,14 @@ export function initSound(
     setEnabled(next) {
       on = next;
       music?.sync();
-      hole?.sync();
+      syncAmbience();
       writeBool(STORE_ON, next, store);
       if (!next && ctx) void ctx.suspend().catch(() => {});
     },
     volume: () => vol,
     setVolume(v) {
       vol = Math.max(0, Math.min(1, v));
-      hole?.sync();
+      syncAmbience();
       writeRaw(EFFECTS_VOL, String(vol), store);
       if (master) master.gain.value = vol * MASTER_TRIM;
     },
@@ -410,7 +425,7 @@ export function initSound(
       if (next === paused) return;
       paused = next;
       music?.sync();
-      hole?.sync();
+      syncAmbience();
       // Контекст трогаем, только если он уже есть: синт создаётся лениво при первом
       // play(), и поднимать его РАДИ ПАУЗЫ было бы ровно наоборот.
       if (!ctx) return;

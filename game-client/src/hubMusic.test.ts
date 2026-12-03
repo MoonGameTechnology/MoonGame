@@ -82,3 +82,18 @@ it('mixes the hole loop by camera focus and effects volume independently of musi
   sound.setBlackHoleFocus(0);
   expect(hole.paused).toBe(true);
 });
+
+it('mixes nearby stars on the effects channel and pauses them when focus is lost', () => {
+  const star = Object.assign(player().audio, { dataset: { star: 'red_giant' } });
+  const sound = initSound(null, null, null, [star as unknown as HTMLAudioElement]);
+  sound.setMusicVolume(0);
+  sound.setVolume(0.5);
+  sound.setStarFocus('red_giant', 0.75);
+  expect(star.volume).toBeCloseTo(0.15);
+  sound.setVolume(0);
+  expect(star.paused).toBe(true);
+  sound.setVolume(1);
+  expect(star.paused).toBe(false);
+  sound.setStarFocus('red_giant', 0);
+  expect(star.paused).toBe(true);
+});
