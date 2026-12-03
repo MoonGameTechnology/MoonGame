@@ -272,7 +272,7 @@ describe('арсенал — список', () => {
     expect(html).not.toContain('Цель мастерской');
   });
 
-  it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, ни одной — пунктир', () => {
+  it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, нулевые скрыты', () => {
     const html = arsenalHtml(state({ view: withCards(), category: 'cards', wide: false }));
     expect(html).not.toContain('data-ar-module');
     expect(html).toContain('Цифра в углу: сколько у вас. Карточку применяют в партии');
@@ -280,10 +280,8 @@ describe('арсенал — список', () => {
     expect(speed).toContain('class="ar-face speedup"');
     expect(speed).toContain('<b>1 ч</b>');
     expect(speed).toContain('<b class="ar-n">5</b>');
-    const none = tile(html, 'data-ar-stock="card_speed_15m"');
-    expect(none).toContain('miss');
-    expect(none).toContain('<b>15 мин</b>');
-    expect(none).toContain('Нет');
+    expect(html).not.toContain('data-ar-stock="card_speed_15m"');
+    expect(arsenalHtml(state({ view: withCards(), category: 'all' }))).not.toContain('data-ar-stock="card_speed_15m"');
     expect(tile(html, 'data-ar-stock="card_resources_4h"')).toContain('data-rarity="unique"');
     expect(arsenalHtml(state({ view: withCards() }))).toContain('data-ar-stock="card_speed_1h"');
   });

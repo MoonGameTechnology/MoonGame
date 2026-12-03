@@ -95,7 +95,7 @@ export const arsenalHeroIds = (): string[] =>
 /** Подробности карточки или материала: что даёт, сколько и какие, во что идёт, продать. */
 export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const m = view.materials.find((x) => x.id === id);
-  if (!m) return '';
+  if (!m || have(m) <= 0) return '';
   const row = (label: string, value: string): string =>
     `<div class="ar-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
   const card = m.card;
