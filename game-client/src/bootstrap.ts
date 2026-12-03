@@ -19,6 +19,7 @@ import {
 import { sdkLoaderPresent } from './platform/sdkWait';
 import { loadLocaleAsset } from './platform/localeAsset';
 import { measureViewport } from './viewport';
+import { preferPhonePortrait } from './phonePortrait';
 import { createBrowserTelemetrySink } from './platform/telemetrySink';
 import { createErrorReporter, installErrorReporter } from './platform/errorReporter';
 import { telemetryTarget } from '../../decisions/telemetryEndpoint';
@@ -50,6 +51,7 @@ async function loadActiveLocale(): Promise<void> {
 }
 
 document.body.classList.add('app-starting');
+preferPhonePortrait();
 // Формы разметки ничего никуда не отправляют: их кнопки — `type="button"`, а Enter в поле
 // отправил бы форму неявно. Раньше это гасил `onsubmit="return false"` на каждой форме, но
 // политика документа инлайновые обработчики режет (`script-src-attr`, смоук `nettest.mjs`
