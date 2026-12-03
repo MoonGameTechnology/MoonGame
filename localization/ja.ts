@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ja: Record<string, string> = {
+  'arsenal.tab.skills': 'スキル',
+  'arsenal.skills.rank': 'カードランク {rank}',
+  'arsenal.skills.uncollected': 'カード未獲得',
+  'arsenal.skills.change': 'スキルを変更',
   "settings.tab.account": "アカウント",
   "account.password.hint": "現在のパスワードを入力してください。変更すると他の端末からログアウトします。",
   "account.password.unchanged": "現在とは異なるパスワードを選んでください。",

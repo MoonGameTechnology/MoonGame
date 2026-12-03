@@ -183,7 +183,7 @@ describe('арсенал — список', () => {
     expect(html).toContain('Цифра в углу: сколько у вас.');
     const dock = html.slice(html.indexOf('<nav class="ar-cats"'));
     expect(dock.match(/data-ar-cat="([a-z]+)"/g)).toEqual(
-      ['all', 'cards', 'weapon', 'defense', 'utility', 'hulls', 'heroes', 'materials'].map((c) => `data-ar-cat="${c}"`),
+      ['all', 'cards', 'weapon', 'defense', 'utility', 'hulls', 'heroes', 'materials', 'skills'].map((c) => `data-ar-cat="${c}"`),
     );
     expect(dock).toContain('data-ar-cat="all" aria-pressed="true"');
     expect(dock).toContain('Карточки<small>8</small>');
@@ -562,6 +562,7 @@ function server(
       if (out instanceof Error) throw out;
       return response(out ?? { ok: true, receipt: { id: 'r' } });
     }
+    if (path.startsWith('/arsenal/hero-')) return response({});
     return response(path === '/commerce/offers' ? { offers: [] } : view(over));
   });
   vi.stubGlobal('fetch', fetcher);

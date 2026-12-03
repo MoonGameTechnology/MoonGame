@@ -11,6 +11,7 @@ import {
 
 const entries: ShelfEntry[] = [
   { kind: 'material', id: 'ferro', name: 'Ферросплавы' },
+  { kind: 'skill', id: 'scan', name: 'Сканирование' },
   { kind: 'hero', id: 'commander', name: 'Командир' },
   { kind: 'hull', id: 'cruiser', name: 'Крейсер' },
   { kind: 'defense', id: 'heavy', name: 'Тяжёлый щит' },
@@ -29,6 +30,7 @@ describe('разделы арсенала', () => {
       'cruiser',
       'commander',
       'ferro',
+      'scan',
     ]);
   });
 

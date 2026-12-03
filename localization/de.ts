@@ -2,6 +2,10 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  'arsenal.tab.skills': 'Fähigkeiten',
+  'arsenal.skills.rank': 'Kartenrang {rank}',
+  'arsenal.skills.uncollected': 'Karte noch nicht erhalten',
+  'arsenal.skills.change': 'Fähigkeit wechseln',
   "settings.tab.account": "Konto",
   "account.password.hint": "Gib dein aktuelles Passwort ein. Nach der Änderung wirst du auf anderen Geräten abgemeldet.",
   "account.password.unchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",

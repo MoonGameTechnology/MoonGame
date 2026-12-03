@@ -132,10 +132,29 @@
 .ar-art > .collection-art{width:100%;border-radius:0;}
 .ar-tile.miss .art-module{filter:saturate(.55);}
 :is(.ar-dt-ic,.ar-goal-ic,.mi-art) > .collection-art{width:90%;border-radius:inherit;}
-.ar-skill-tiles .art-skill{width:min(52px,100%);border-radius:8px;}
+.ar-skill-tiles .art-skill{width:min(34px,100%);border-radius:8px;}
 .ar-scientist-detail header .art-scientist{width:min(34%,128px);border-radius:10px;}
 .ar-council-title{grid-column:1/-1;margin:8px 0 0;font-size:var(--fs-body);}
 #scipick :is(.sp-cn,.sp-sn) .art-scientist{width:38px;border-radius:7px;}
 #scipick .sp-sn .art-scientist{margin-inline-end:8px;}
 .mr-module > .collection-art{width:80%;max-width:100px;border-radius:10px;}
 .ha-skill i .art-skill{width:36px;}
+
+#hp-arsenal .ar-skills-shelf { grid-template-columns:minmax(0,1fr); }
+#hp-arsenal .ar-cats { grid-template-columns:repeat(9,minmax(0,1fr)); }
+@container shelf (max-width:699px) {
+  #hp-arsenal .ar-cats { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+.ar-skill-dialog { box-sizing:border-box; width:min(24rem,calc(100vw - 28px)); max-height:min(34rem,84dvh); padding:16px;
+  margin:auto; border:1px solid var(--line-hi); border-radius:14px; background:var(--sf-panel,#10222e); color:var(--sf-hi,#ecf8ff); }
+.ar-skill-dialog[open] { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:10px; }
+.ar-skill-dialog::backdrop { background:rgba(2,9,16,.68); }
+.ar-skill-dialog > .btn-x { position:absolute; inset:6px 6px auto auto; z-index:1; width:44px; height:44px; border-radius:9px; font-size:18px; }
+.ar-skill-copy { min-height:0; overflow:auto; overscroll-behavior:contain; line-height:1.45; }
+.ar-skill-copy header { display:flex; align-items:center; gap:10px; padding-right:40px; min-height:42px; }
+.ar-skill-copy header .art-skill { width:38px; }
+.ar-skill-copy h3,.ar-skill-copy p,.ar-skill-copy dl { margin:0; }
+.ar-skill-copy p,.ar-skill-copy dl { margin-top:12px; }
+.ar-skill-copy dl > div { display:grid; grid-template-columns:2em 1fr; gap:4px; padding:5px 0; border-top:1px solid var(--sf-edge); }
+.ar-skill-copy dd { margin:0; }
+.ar-skill-copy .current { color:var(--sf-accent); }
