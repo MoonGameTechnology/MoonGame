@@ -249,7 +249,7 @@ export const visibilityModule: GameModule = {
   // виду, а `surveyed.at` — миг пересечения границы, а не конец отрезка: нарезка не меняет итог.
   // 2.8.0 — persist positively identified factions in each seat's private intelligence.
   // 2.9.0 — direct fleet sight of a province boundary records its political owner.
-  version: '2.9.0',
+  version: '2.9.1',
   setup(api) {
     // Continuous time advances refresh memory; captures and arrivals refresh it
     // immediately so a just-scouted world is remembered at once.
@@ -331,7 +331,18 @@ export const visibilityModule: GameModule = {
         else if (player.knownFactions) delete player.knownFactions[playerId];
       }
     });
-    api.on('planet.captured', (_event, h) => refreshMemory(h));
+    api.on('planet.captured', (event, h) => {
+      const { from, owner, planetId } = (event.payload ?? {}) as Record<string, unknown>;
+      if (typeof from === 'string' && typeof owner === 'string' && typeof planetId === 'string' &&
+          from !== owner && h.state.players[from] && !h.state.players[from]!.npc) {
+        // Losing the last sensor is itself a witnessed transfer. Only the owner
+        // changes in the old scan; its date, buildings and garrison stay historical.
+        ((h.state.provinceOwners ??= {})[from] ??= {})[planetId] = owner;
+        const scan = h.state.fog?.[from]?.[planetId];
+        if (scan) scan.owner = owner;
+      }
+      refreshMemory(h);
+    });
     api.on('fleet.arrived', (_event, h) => refreshMemory(h));
   },
 };

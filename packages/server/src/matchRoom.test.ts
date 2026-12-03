@@ -295,6 +295,37 @@ describe('MatchRoom', () => {
     expect(open('p1', first.saved).view.provinceOwners?.p1?.B).toBeUndefined();
   });
 
+  it('repairs a witnessed capital loss on loading a pinned save and keeps later hidden changes private', () => {
+    const s = testState();
+    s.planets.A = { id: 'A', owner: 'p2', position: { x: 0, y: 0 }, links: [], traits: [],
+      resources: {}, buildings: [], garrison: [{ unit: 'scout', count: 25 }] };
+    s.time = 80;
+    s.fog = { p1: { A: { owner: 'p1', at: 50, buildings: [], garrison: [] } } };
+    s.provinceOwners = { p1: { A: 'p1' } };
+    s.missionFacts = { fallen: { p1: ['A'] }, held: { A: { owner: 'p2', since: 50 } } };
+    function open(saved?: MatchRoom['sessionProvinceOwnersSnapshot']) {
+      const host = new MatchRoom({ id: 'lost-capital', kernel: createKernel([]), initialState: structuredClone(s),
+        data: testData(), initialSessionProvinceOwners: saved, now: () => 0 });
+      const peer = new MemoryPeer();
+      host.addPeer('p1', peer);
+      const welcome = peer.messages[0]!;
+      if (welcome.type !== 'welcome') throw new Error('Expected welcome');
+      return { view: welcome.state, saved: host.sessionProvinceOwnersSnapshot };
+    }
+    const first = open();
+    const previousScan = { [JSON.stringify(['p1', null, null])]: { A: { owner: 'p1', at: 48 } } };
+    expect(open(previousScan).view.provinceOwners?.p1?.A).toBe('p2');
+    expect(first.view.provinceOwners?.p1?.A).toBe('p2');
+    expect(first.view.planets.A).toMatchObject({ owner: 'p2', garrison: [] });
+    s.planets.A.owner = 'p3';
+    s.missionFacts.fallen!.p2 = ['A'];
+    s.missionFacts.held!.A = { owner: 'p3', since: 50 };
+    expect(open(first.saved).view.provinceOwners?.p1?.A).toBe('p2');
+    expect(open().view.provinceOwners?.p1?.A).not.toBe('p3');
+    s.provinceOwners.p1!.A = 'p3';
+    expect(open(first.saved).view.planets.A?.owner).toBe('p3');
+  });
+
   it('sends one anonymous group contact and clears it in a delta after dispersion', () => {
     const data = parseGameData({ ...testData(),
       units: { scout: { faction: 'p2', signature: 1, stats: { attack: 1, defense: 1, speed: 1, hp: 10 } } },

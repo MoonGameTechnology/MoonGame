@@ -157,6 +157,32 @@ describe('visibilityModule (fog-of-war memory, variant B)', () => {
     expect(memP1.C).toBeUndefined(); // never identified (far outside every circle)
   });
 
+  it('tells the previous owner who took its last world without revealing subsequent captures', () => {
+    const kernel = createKernel([visibilityModule, { id: 'take', version: '1', setup(api) {
+      api.onAction('test.take', (a, h) => {
+        const world = h.state.planets.A!;
+        const from = world.owner;
+        world.owner = a.playerId;
+        world.garrison = [{ unit: 'cruiser', count: 40 }];
+        h.emit('planet.captured', { planetId: 'A', from, owner: a.playerId });
+      });
+    } }]);
+    const initial = baseState();
+    initial.players.p3 = player('p3');
+    const before = kernel.advanceTo(initial, ctx(1));
+    if (!before.ok) throw new Error(before.code);
+    let s = before.state;
+    for (const [t, captor] of [[2, 'p2'], [3, 'p3']] as const) {
+      const r = kernel.applyAction(s, { type: 'test.take', id: captor, playerId: captor, issuedAt: t, payload: {} }, ctx(t));
+      if (!r.ok) throw new Error(r.code);
+      s = r.state;
+      const view = visibleState(s, 'p1', data);
+      expect(view.provinceOwners?.p1?.A).toBe('p2');
+      expect(view.planets.A).toMatchObject({ owner: 'p2', garrison: [] });
+      if (t === 2) expect(visibleState(s, 'p3', data).provinceOwners?.p3?.A).toBeUndefined();
+    }
+  });
+
   it('feeds visibleState a greyed last-known world once sight lifts', () => {
     const kernel = createKernel([visibilityModule]);
     const seen = kernel.advanceTo(baseState(), ctx(HOUR));
