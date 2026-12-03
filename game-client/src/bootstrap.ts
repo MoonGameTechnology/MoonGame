@@ -1,3 +1,4 @@
+import { installCollectionArt } from './installCollectionArt';
 // Entry labels must not depend on game/map initialization reaching the welcome
 // handlers. esbuild keeps this dynamic import inside the self-contained bundle;
 // no network request is needed to start the game, including in the APK.
@@ -58,6 +59,7 @@ preferPhonePortrait();
 // видит нарушение), так что гасим здесь, одним слушателем на все формы. Свои слушатели
 // форм (`mnum`, друзья, удаление аккаунта) срабатывают раньше и работают как прежде.
 document.addEventListener('submit', (e) => e.preventDefault());
+installCollectionArt(document.documentElement.style);
 if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
 
 let splashFinished = Promise.resolve();

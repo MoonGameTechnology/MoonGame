@@ -784,6 +784,22 @@ describe('арсенал — вкладка', () => {
     expect(sell.mock.calls).toEqual([['drop-b']]);
   });
 
+  it('в разделе героев учёный открывает своё досье на телефоне', async () => {
+    server();
+    const host = hostOf({ narrow: () => true });
+    const arsenal = initArsenal(host);
+    await arsenal.refresh();
+    host.root().fire({ arCat: 'heroes' });
+    expect(host.root().innerHTML).toContain('data-ar-scientist="viceroy"');
+    host.root().fire({ arScientist: 'viceroy' });
+    const detail = host.sheet().innerHTML;
+    expect(detail).toContain('id="ar-dt-title">Наместник');
+    expect(detail).toContain('art-scientist');
+    expect(detail).not.toContain('data-ar-skill-slot');
+    host.sheet().fire({ arClose: '' });
+    expect(arsenal.isOpen()).toBe(false);
+  });
+
   it('телефон: карточка открывает шторку, крестик её закрывает', async () => {
     server();
     const host = hostOf({ narrow: () => true });

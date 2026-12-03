@@ -1,3 +1,4 @@
+import { scientistTile } from './arsenalScientists';
 /**
  * The arsenal's grid (macket of 2026-11-25, laid out like the auction): the module and ship
  * tiles, what each section shows and the counts under the dock. Cards, materials and heroes
@@ -27,7 +28,7 @@ import starterArsenal from '../../data/starterArsenal.json';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { unitTitle } from './dossiers';
-import { moduleIcon } from './moduleIcons';
+import { moduleCardArt } from './moduleIcons';
 import { catalogPortraitHtml } from './shipArt';
 import { arsenalHeroIds, heroTileHtml, stockTileHtml } from './arsenalStock';
 import type { ArsenalState, ArsenalTab } from './arsenalScreen';
@@ -85,7 +86,7 @@ export function moduleCard(s: ArsenalState, id: string): string {
   const selected = s.wide && s.tab === 'modules' && s.module === id;
   return (
     `<button type="button" class="ar-tile ar-mc r-${tier}${own ? '' : ' miss'}${goal ? ' goal' : ''}" data-ar-module="${esc(id)}" aria-pressed="${selected}">` +
-    `<span class="ar-art"><span class="ar-ic" aria-hidden="true">${moduleIcon(id)}</span>` +
+    `<span class="ar-art">${moduleCardArt(id)}` +
     (own ? `<b class="ar-n">${copiesOf(s.items, id).length}</b>` : '') +
     (copy?.grade ? `<span class="ar-stars">★${copy.grade}</span>` : '') +
     (goal ? `<span class="ar-tag goal">${t('arsenal.tag.goal')}</span>` : '') +
@@ -128,6 +129,7 @@ export function shelfOf(
     })),
     ...modules.map((id) => ({ kind: slot(id), id, name: moduleName(id) })),
     ...hulls.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
+    ...Object.entries(data.scientists).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
     ...arsenalHeroIds().map((id) => ({
       kind: 'hero' as const,
       id,
@@ -144,7 +146,7 @@ export const detailTab = (kind: ShelfKind): ArsenalTab =>
       ? 'hulls'
       : kind === 'hero'
         ? 'heroes'
-        : 'modules';
+        : kind === 'scientist' ? 'scientists' : 'modules';
 
 /** What the grid shows now (the section under the search line). */
 export function shownEntries(
@@ -155,6 +157,7 @@ export function shownEntries(
 }
 
 export function tileOf(s: ArsenalState, e: ShelfEntry): string {
+  if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
   if (e.kind === 'hull') return hullCard(s, e.id);
   if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide);
   if (e.kind === 'card' || e.kind === 'material') {
