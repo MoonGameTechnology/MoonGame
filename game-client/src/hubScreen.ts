@@ -16,6 +16,8 @@ import { connectToMatch } from './matchJoin';
  */
 import { refusalText as errText } from '../../decisions/refusalText';
 import { note } from './eventFeed';
+import { PLAYER_BUILD } from './playerBuild';
+import { soloModerator, setSoloModerator, setSoloReveal } from './soloModerator';
 import { authorizedBase } from '../../decisions/hubAuth';
 import { httpBase } from '../../decisions/matchQuery';
 import { resolveBase } from '../../decisions/serverAddress';
@@ -404,7 +406,20 @@ export async function syncProfileAppearance(): Promise<void> {
  *  server total is authoritative (it sums every credited match across devices); the
  *  per-match award still lands optimistically at checkEnd (same formula as the core's
  *  `data.rewards`, so they agree). Guest/nick mode has no account → keeps localStorage. */
+let commanderRequest = 0;
+function updateSoloAccess(enabled: boolean): void {
+  setSoloModerator(enabled);
+  const door = document.getElementById('hub-solo');
+  if (door) door.style.display = !PLAYER_BUILD || enabled ? '' : 'none';
+  const option = document.getElementById('solo-mod-option');
+  if (option) option.style.display = enabled ? '' : 'none';
+  const fog = document.getElementById('solo-mod-fog') as HTMLInputElement | null;
+  if (fog) fog.checked = true;
+}
+
 export async function syncCommanderFromServer(): Promise<void> {
+  const request = ++commanderRequest;
+  updateSoloAccess(false);
   const srv = game.resolveServer();
   if (!srv) return;
   await probeAuthMode(srv.base);
@@ -419,7 +434,10 @@ export async function syncCommanderFromServer(): Promise<void> {
     const cur = loadMeta();
     // Merging the two totals is `commanderSync.ts` (REFM-53): XP only ever grows, an
     // unreadable answer leaves the local figure alone, and only a real change repaints.
-    const sync = syncCommanderXp(cur.xp, await res.json().catch(() => null));
+    const data = await res.json().catch(() => null);
+    if (request !== commanderRequest || sessionToken(srv.base) !== session) return;
+    updateSoloAccess(data?.soloModerator === true);
+    const sync = syncCommanderXp(cur.xp, data);
     if (sync.changed) {
       saveMeta({ ...cur, xp: sync.xp });
       // Repaint the home panel after reconciling the cosmetic career profile.
@@ -518,8 +536,13 @@ function createHubNews() {
 }
 
 function initHubGameDoors(): void {
+  updateSoloAccess(false);
+  document.getElementById('solo-mod-fog')?.addEventListener('change', event => {
+    setSoloReveal(!(event.target as HTMLInputElement).checked);
+  });
   // Одиночная схватка — только в тестовых сборках (`<!--dev-only-->`, заказ 2026-11-25).
   document.getElementById('hub-solo')?.addEventListener('click', () => {
+    if (PLAYER_BUILD && !soloModerator) return;
     leaveMatch();
     showHub(false);
     openSetup('hub');

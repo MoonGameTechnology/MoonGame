@@ -348,7 +348,7 @@ try {
     assert.equal(await overlay(), 'none', 'поверх хаба не легла карточка входа');
     console.log('✓ выход: игрок в хабе, сокет закрыт, сервер видит уход, дозвона нет');
 
-    assert.equal(await page.locator('#hub-solo').count(), 0);
+    assert.equal(await page.locator('#hub-solo').isVisible(), false);
     assert.equal(await page.locator('#hub-proving-ground').isVisible(), false);
 
     // --- дев-клиент ---------------------------------------------------------------------

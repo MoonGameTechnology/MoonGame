@@ -282,7 +282,7 @@ try {
     await waitForApp(boot);
     await boot.locator('#cnew').click();
     await boot.locator('.hub-nav [data-hub="games"]').waitFor();
-    assert.equal(await boot.locator('#hub-solo').count(), 0, 'в боевой сборке нет одиночной схватки');
+    assert.equal(await boot.locator('#hub-solo').isVisible(), false, 'в боевой сборке нет одиночной схватки');
   });
   await boot.close();
   const player = await browser.newPage({ viewport: VIEW });
