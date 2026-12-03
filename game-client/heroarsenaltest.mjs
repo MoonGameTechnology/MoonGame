@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { enterSkirmish, instrumentedGame, launchBrowser, serve, waitForApp, withDiagnostics } from './harnessKit.mjs';
 
 const hooks = `
+import { installCollectionArt as __installArt } from './installCollectionArt';
+__installArt(document.documentElement.style);
 import * as __heroProfile from './sectorProfile';
 import { presentMatchHeroRewards as __presentHeroReward } from './heroRewards';
 import { openSectorZero as __openSectorZero } from './sectorZeroShell';
@@ -37,6 +39,17 @@ try {
       await waitForApp(page);
       await page.locator('#cnew').click();
       await page.locator('[data-hub="arsenal"]').click();
+      await page.locator('[data-ar-cat="skills"]').click();
+      const catalog = page.locator('.ar-grid [data-ar-skill-info]');
+      assert.equal(await catalog.count(), 12);
+      const card = catalog.filter({ hasText: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
+      await card.click();
+      const popup = page.getByRole('dialog', { name: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
+      assert.equal(await popup.locator('dt').allTextContents().then(r => r.join(' ')), 'I II III IV');
+      assert(await popup.locator('p').first().isVisible());
+      assert((await popup.boundingBox()).width < width);
+      await popup.locator('.btn-x').click();
+      assert(await card.evaluate(el => el === document.activeElement));
       await page.locator('[data-ar-cat="heroes"]').click();
       const heroes = page.locator('.ar-grid');
       if (width < 600) {
@@ -50,8 +63,16 @@ try {
       }
       await page.locator('[data-ar-hero="commander"]').click();
       const skill = page.locator('.ar-hero-skill').first();
-      await skill.locator('summary').click();
-      assert(await skill.locator('p').isVisible());
+      await skill.click();
+      const info = page.locator('.ar-skill-dialog[open]');
+      assert(await info.locator('p').first().isVisible());
+      assert.equal(await info.locator('dt').count(), 4);
+      await page.evaluate(() => window.__heroArsenalTest.back());
+      assert.equal(await info.count(), 0);
+      assert(await skill.evaluate(el => el === document.activeElement));
+      const sizes = await page.locator('.ar-hero-skills > *').evaluateAll(nodes =>
+        nodes.map(el => Math.round(el.getBoundingClientRect().height)));
+      assert.equal(new Set(sizes).size, 1);
       assert(await page.locator('.ar-hero-skills').isVisible());
       assert((await page.locator('.ar-hero .hero-portrait').first().boundingBox()).width >= 40);
       assert.equal(await page.locator('[data-ar-hero-sector]').count(), 0);

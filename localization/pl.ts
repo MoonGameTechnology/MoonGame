@@ -2,6 +2,10 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  'arsenal.tab.skills': 'Umiejętności',
+  'arsenal.skills.rank': 'Ranga karty {rank}',
+  'arsenal.skills.uncollected': 'Karta jeszcze niezdobyta',
+  'arsenal.skills.change': 'Zmień umiejętność',
   "settings.tab.account": "Konto",
   "account.password.hint": "Wpisz obecne hasło. Po jego zmianie nastąpi wylogowanie na innych urządzeniach.",
   "account.password.unchanged": "Nowe hasło musi się różnić od obecnego.",

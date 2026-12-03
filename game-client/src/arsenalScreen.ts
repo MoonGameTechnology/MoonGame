@@ -1,3 +1,5 @@
+import { createSkillDialog } from './arsenalSkillDialog';
+import { arsenalSkillName } from './arsenalSkills';
 import { scientistDetail } from './arsenalScientists';
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
 import { createHeroPresetClient } from './heroPresetClient';
@@ -136,7 +138,7 @@ export function starterPreview(): ArsenalItem[] {
 }
 
 /** Which detail is open: a module, a ship, a hero, or a card / material («stock»). */
-export type ArsenalTab = 'modules' | 'hulls' | 'heroes' | 'scientists' | 'stock';
+export type ArsenalTab = 'modules' | 'hulls' | 'heroes' | 'scientists' | 'skills' | 'stock';
 export type ArsenalConfirm =
   { kind: 'craft'; recipeId: string } | { kind: 'salvage'; itemId: string } | { kind: 'upgrade'; quote: ModuleUpgradeQuote };
 
@@ -243,15 +245,18 @@ export function arsenalHtml(s: ArsenalState): string {
   const head =
     shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
     shelfSearchHtml('data-ar-search', s.query ?? '', 'arsenal.search');
-  const hint = category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
+  const hint = category === 'skills'
+    ? `<details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
+    : category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
     head +
     statusHtml(s.status, s.status?.error === true) +
     (moduleShelf || s.guest ? goalHtml(s) : '') +
+    (category === 'skills' && s.presetFailed ? `<p class="ar-status" role="status">${esc(t('arsenal.failed'))} <button type="button" class="btn-second" data-ar-preset-retry>${esc(t('arsenal.retry'))}</button></p>` : '') +
     hint +
-    `<div class="ar-main"><div class="ar-list" role="tabpanel">${tiles ? `<div class="ar-grid">${tiles}</div>` : empty}</div>` +
-    (s.wide ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
+    `<div class="ar-main${s.tab === 'skills' || category === 'skills' ? ' ar-skills-shelf' : ''}"><div class="ar-list" role="tabpanel">${tiles ? `<div class="ar-grid">${tiles}</div>` : empty}</div>` +
+    (s.wide && s.tab !== 'skills' && category !== 'skills' ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
     '</div>' +
     arsenalDockHtml(category, dockCounts(s))
   );
@@ -534,6 +539,7 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
 
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
+  if (s.tab === 'skills') return '';
   if (s.tab === 'scientists') return scientistDetail(s.scientist);
   if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero ?? arsenalHeroIds()[0], s);
   if (s.tab === 'stock') return s.view && s.stock ? stockDetailHtml(s.view, s.stock) : '';
@@ -608,6 +614,7 @@ interface ArsenalController {
   /** The phone sheet is open (a layer of the Back ladder). */
   isOpen(): boolean;
   /** Close the sheet: Back, or the hub left the tab. */
+  closeTop(): void;
   close(): void;
 }
 
@@ -657,6 +664,25 @@ function workshopClick(
         return;
       return act('/meta-economy/salvage', { itemId }, 'arsenal.salvage.done');
     }
+}
+
+function paintArsenalPanels(host: ArsenalHost, s: ArsenalState, sheetOpen: boolean): void {
+  const root = host.root();
+  const detail = root.querySelector?.('.ar-detail');
+  const keep = detail?.scrollTop ?? 0;
+  const sheetTop = host.sheet().querySelector?.('.ar-sheet-body')?.scrollTop ?? 0;
+  root.innerHTML = arsenalHtml(s);
+  const fresh = root.querySelector?.('.ar-detail');
+  if (fresh) fresh.scrollTop = keep;
+  const sheet = host.sheet();
+  sheet.innerHTML = sheetOpen
+    ? `<div class="ar-scrim" data-ar-close></div><div class="ar-sheet" role="dialog" aria-modal="true" aria-labelledby="ar-dt-title">` +
+      `<div class="ar-sheet-top"><button type="button" class="btn-x" data-ar-close aria-label="${esc(t('arsenal.close'))}">✕</button></div>` +
+      `<div class="ar-sheet-body">${arsenalDetailHtml(s)}</div></div>`
+    : '';
+  sheet.classList.toggle('open', sheetOpen);
+  const sheetBody = sheet.querySelector?.('.ar-sheet-body');
+  if (sheetBody) sheetBody.scrollTop = sheetTop;
 }
 
 /** Wire the tab up: paints, the cache, the shared economy session and the sheet. Call once
@@ -716,7 +742,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     if (keep) {
       tab = detailTab(keep.kind);
       selected[tab] = keep.id;
-    } else if (tab === 'stock' || tab === 'scientists') {
+    } else if (tab === 'stock' || tab === 'scientists' || tab === 'skills') {
       delete selected[tab];
       sheetOpen = false;
     }
@@ -750,19 +776,8 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
   function paint(): void {
     const s = state();
     shownWarrants = s.warrants ?? 0;
-    const root = host.root();
-    const detail = root.querySelector?.('.ar-detail');
-    const keep = detail?.scrollTop ?? 0;
-    root.innerHTML = arsenalHtml(s);
-    const fresh = root.querySelector?.('.ar-detail');
-    if (fresh) fresh.scrollTop = keep;
-    const sheet = host.sheet();
-    sheet.innerHTML = sheetOpen
-      ? `<div class="ar-scrim" data-ar-close></div><div class="ar-sheet" role="dialog" aria-modal="true" aria-labelledby="ar-dt-title">` +
-        `<div class="ar-sheet-top"><button type="button" class="btn-x" data-ar-close aria-label="${esc(t('arsenal.close'))}">✕</button></div>` +
-        `<div class="ar-sheet-body">${arsenalDetailHtml(s)}</div></div>`
-      : '';
-    sheet.classList.toggle('open', sheetOpen);
+    paintArsenalPanels(host, s, sheetOpen);
+    skillDialog.refresh(s);
     if (s.upgradeResult?.success) detailBox()?.querySelector?.('.mi-reward')?.scrollIntoView?.({ block: 'start' });
   }
 
@@ -771,6 +786,17 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     sheetOpen
       ? host.sheet().querySelector?.('.ar-sheet-body')
       : host.root().querySelector?.('.ar-detail');
+
+  const skillDialog = createSkillDialog({
+    state: presetClient.state,
+    focusRoot: () => sheetOpen ? host.sheet() : host.root(),
+    equip: equipSkill,
+    changeSlot(index) {
+      presetSlot = index;
+      paint();
+      detailBox()?.querySelector<HTMLElement>('.ar-skill-picker button')?.focus();
+    },
+  });
 
   function open(kind: ArsenalTab, id: string, from?: string): void {
     // A module opened from a material's chip may lie outside the section: show it. Checked
@@ -797,7 +823,17 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       host.sheet().querySelector?.<HTMLElement>('.btn-x')?.focus({ preventScroll: true });
   }
 
+  function equipSkill(pick: string): void {
+    const hero = selected.heroes;
+    if (!hero || presetSlot === undefined) return;
+    const slots = replaceArsenalSkill(hero, presetClient.state().presets, presetSlot, pick || null);
+    if (!slots) return;
+    presetSlot = undefined;
+    detach('арсенал: сохранить навыки', presetClient.update({ hero, slots }));
+  }
+
   function close(): void {
+    skillDialog.close();
     if (!sheetOpen) return;
     sheetOpen = false;
     presetSlot = undefined;
@@ -826,12 +862,13 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('button, [data-ar-close]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     const d = el.dataset;
+    if (d.arSkillInfo) return skillDialog.show(el);
     if (d.arClose !== undefined) return close();
     if (d.arCat) {
       category = parseCategory(d.arCat);
       sheetOpen = false;
       presetSlot = undefined;
-      if (category === 'heroes') detach('арсенал: навыки', presetClient.update());
+      if (category === 'skills' || category === 'all' || category === 'heroes') detach('арсенал: навыки', presetClient.update());
       confirm = null;
       acting = false;
       return paint();
@@ -848,14 +885,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       presetSlot = presetSlot === index ? undefined : index;
       return paint();
     }
-    const hero = selected.heroes;
-    if (d.arSkillPick !== undefined && hero && presetSlot !== undefined) {
-      const slots = replaceArsenalSkill(hero, presetClient.state().presets, presetSlot, d.arSkillPick || null);
-      if (!slots) return;
-      presetSlot = undefined;
-      detach('арсенал: сохранить навыки', presetClient.update({ hero, slots }));
-      return;
-    }
+    if (d.arSkillPick !== undefined) return equipSkill(d.arSkillPick);
     if (d.arScientist) return open('scientists', d.arScientist, byAttr('data-ar-scientist', d.arScientist));
     if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
     if (d.arStock) return open('stock', d.arStock, byAttr('data-ar-stock', d.arStock));
@@ -921,7 +951,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
 
   /** Cache-first paint, then the server's view. A failed read keeps the cache. */
   async function refresh(): Promise<void> {
-    if (tab === 'heroes' || category === 'heroes') detach('арсенал: навыки', presetClient.update());
+    if (category === 'all' || category === 'skills' || category === 'heroes' || tab === 'heroes') detach('арсенал: навыки', presetClient.update());
     items = parseArsenalItems(host.readCache());
     acting = false;
     paint();
@@ -932,6 +962,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     refresh,
     items: () => (client.status().kind === 'guest' ? [] : items),
     forget: () => {
+      skillDialog.close();
       presetClient.forget();
       presetSlot = undefined;
       items = [];
@@ -948,7 +979,8 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     repaint: () => {
       if ((host.warrants?.() ?? 0) !== shownWarrants) paint();
     },
-    isOpen: () => sheetOpen,
+    isOpen: () => sheetOpen || skillDialog.isOpen(),
+    closeTop: () => skillDialog.isOpen() ? skillDialog.close() : close(),
     close,
   };
 }

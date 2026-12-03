@@ -21,6 +21,7 @@ import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const CAT_ICON: Record<ArsenalCategory, string> = {
+  skills: svg('<path d="m14 2-9 12h6l-1 8 9-13h-6z"/>'),
   all: glyph('all'),
   cards: glyph('card'),
   weapon: glyph('weapon'),
@@ -33,6 +34,7 @@ const CAT_ICON: Record<ArsenalCategory, string> = {
   materials: glyph('material'),
 };
 const CAT_KEY: Record<ArsenalCategory, string> = {
+  skills: 'arsenal.tab.skills',
   all: 'arsenal.cat.all',
   cards: 'arsenal.cat.cards',
   weapon: 'arsenal.group.weapon',
