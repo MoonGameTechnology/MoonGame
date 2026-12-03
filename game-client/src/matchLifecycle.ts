@@ -302,7 +302,9 @@ export function startMatch(
   for (const seat of setup.seats) {
     if (!seat.ai) continue;
     const i = SEAT_META.findIndex((m) => m.id === seat.id);
-    profiles.set(seat.id, (i >= 0 ? seatAiProfile(setupSlots[i]) : null) ?? 'weak');
+    // Act X: the main-match bot at its standard level, whatever the skirmish setup holds.
+    const own = i >= 0 && !setup.trainingLesson ? seatAiProfile(setupSlots[i]) : null;
+    profiles.set(seat.id, own ?? 'weak');
   }
   installMatch(st, profiles, st.modeId);
   applyTimeSpeed(setupSpeed); // launch running at the chosen time-flow multiplier

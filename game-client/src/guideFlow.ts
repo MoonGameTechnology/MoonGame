@@ -9,6 +9,7 @@
  * телефона, рынок и медаль за обучение модуль получает хуками {@link initGuideFlow}: импорт
  * из `main.ts` был бы циклом.
  */
+import { graduationSetup } from './graduationSetup';
 import { isForkSite, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import {
@@ -449,7 +450,9 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   // installMatch → maybeStartPendingTour runs the guide; the scenario adds the operation's
   // hero refit, granted technologies and the guild's market lots.
   const setup = buildSetupConfig();
-  if (lesson) game.startMatch({ ...setup, trainingLesson: lesson }, false);
+  // Act X is a skirmish against the main-match bot: its seat gets the bot's turn.
+  if (lesson === 'graduation') game.startMatch(graduationSetup(setup), false);
+  else if (lesson) game.startMatch({ ...setup, trainingLesson: lesson }, false);
   else game.startMatch(setup, false, (st) => guideScenario(st, setup.seats[0]!.id, data));
   // The bot-free lesson accelerates the real construction, research and travel clocks.
   guidedLesson = true;

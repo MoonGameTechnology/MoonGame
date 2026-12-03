@@ -1213,6 +1213,7 @@
 | ONB-24 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Торговый путь» |
 | ONB-25 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт «Империя» |
 | ONB-26 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт предлагается при первой встрече его механики |
+| ONB-27 | ✅ | proto | `docs/onboarding-roadmap.md` | Акт X «Выпускной» — дуэль с ботом |
 | OPS-0.1 | 🔶 | srv sec | `docs/operations-roadmap.md` | Структурные логи + трейсинг |
 | OPS-0.2 | 🔒 | srv sec | `docs/operations-roadmap.md` | Метрики и трекинг ошибок |
 | OPS-0.3 | 🔒 | srv | `docs/operations-roadmap.md` | Игровая телеметрия/аналитика |

@@ -21,6 +21,9 @@ export const ACADEMY_ACTS = [
   'trade',
   // ONB-25: an empire — integration, the control limit and the capital that centres it.
   'empire',
+  // The graduation (owner's resolution 2026-12-03): a duel against the main-match bot, no
+  // script — the act is passed by taking the bot's capital.
+  'graduation',
 ] as const;
 export type AcademyAct = (typeof ACADEMY_ACTS)[number];
 export const isAcademyAct = (id: unknown): id is AcademyAct =>
