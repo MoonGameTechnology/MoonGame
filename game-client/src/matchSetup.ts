@@ -1,3 +1,5 @@
+import { GRADUATION_MAP } from '../../decisions/academyGraduation';
+import { graduationSetup } from './graduationSetup';
 import { attachJunctions } from './galaxyGenerator';
 import { trainingWorld } from './trainingMap';
 import type { GalacticLesson } from '../../decisions/galacticLessons';
@@ -323,6 +325,12 @@ function prepareMapRoads(planets: Record<string, Planet>, preset: ReturnType<typ
 }
 
 export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
+  // Act X (owner's resolution 2026-12-03): a plain skirmish against the main-match bot,
+  // marked as the act by its map id; a plain duel, so the capital ends the act, not the match.
+  if (setup.trainingLesson === 'graduation') {
+    const duel = newGame({ ...graduationSetup(setup), trainingLesson: undefined });
+    return { ...duel, mapId: GRADUATION_MAP, modeId: 'duel' };
+  }
   if (setup.trainingLesson) return trainingWorld(setup.trainingLesson, setup.seats[0]!, data);
   const preset = mapPreset(setup.mapId, setup.layoutSeed ?? setup.seed);
   const seed = setup.seed ?? 'prototype-1';

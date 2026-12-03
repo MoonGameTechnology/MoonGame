@@ -274,7 +274,7 @@ async function playAct(page, id, replay = false) {
   );
   assert.equal(await result.locator('.gw-repeat').isVisible(), replay);
   // ONB-19: the main button leads on to the next act of the course; the acts come second.
-  const order = ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side', 'spies', 'trade', 'empire'];
+  const order = ['first-landing', 'space-battle', 'hold-yard', 'flagship-support', 'air-operation', 'third-side', 'spies', 'trade', 'empire', 'graduation'];
   // `nextAct`: the first act of the course not yet passed, whichever was just played.
   passed.add(id);
   const next = order.find((act) => !passed.has(act));
@@ -311,9 +311,9 @@ try {
     await page.evaluate(() => document.getElementById('tomenu').click());
     await page.locator('[data-hub="more"]').click();
     await page.locator('#hub-tutorial').click();
-    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 20);
+    assert.equal(await page.locator('.gw-lessons [data-lesson]').count(), 21);
     assert.match(await page.locator('[data-lesson="first-landing"]').innerText(), /Следующий/);
-    assert.equal(await page.locator('.gw-acts button:visible').count(), 9);
+    assert.equal(await page.locator('.gw-acts button:visible').count(), 10);
     assert.match(
       await page.locator('.gw-progress').innerText(),
       /300 суверенов, 300 варрантов и 60 опыта/,

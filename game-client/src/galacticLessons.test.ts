@@ -88,7 +88,10 @@ function exercise(id: GalacticLesson) {
 }
 
 describe('Galactic War independent training maps', () => {
-  it.each(GALACTIC_LESSONS)('can complete %s from its own fresh map', (id) => {
+  // Act X is an unscripted duel against the bot: `academyGraduation.test.ts` covers it.
+  it.each(GALACTIC_LESSONS.filter((id) => id !== 'graduation'))(
+    'can complete %s from its own fresh map',
+    (id) => {
     const { act, until, events, home, fleet, state } = exercise(id);
     expect(state().mapId).toBe('training-' + id);
     for (const site of Object.values(state().planets)) {
@@ -398,5 +401,6 @@ describe('Galactic War independent training maps', () => {
         break;
     }
     until(won);
-  });
+    },
+  );
 });

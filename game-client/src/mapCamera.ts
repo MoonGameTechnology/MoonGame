@@ -14,7 +14,7 @@
  * мира, окно дипломатии, вспышка) живут в `main.ts`; модуль получает их хуками
  * {@link initMapCamera} — импорт оттуда был бы циклом.
  */
-import { lessonForMap } from '../../packages/protocol/src/training';
+import { stageLessonMap } from '../../decisions/academyGraduation';
 import type { GameState } from '../../packages/shared-core/src/index';
 import {
   worldToScreen as camWorldToScreen,
@@ -78,7 +78,7 @@ export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?:
   MAXX = Math.max(...nodes.map((n) => n.x));
   MINY = Math.min(...nodes.map((n) => n.y));
   MAXY = Math.max(...nodes.map((n) => n.y));
-  if (lessonForMap(mapId)) {
+  if (stageLessonMap(mapId)) {
     // Leave room for the orbital badges and labels while all three sites are in view.
     const pad = Math.max(MAXX - MINX, MAXY - MINY) * 0.58;
     MINX -= pad;
@@ -222,7 +222,7 @@ export function defaultView(): void {
   // Кого считать домом и когда приближаться к нему — `openingView.ts` (REFM-56).
   // Забег узнаётся по режиму матча: `s.pve` ядро заводит только на первом ходе часов.
   const s = game.world();
-  if (lessonForMap(s.mapId)) {
+  if (stageLessonMap(s.mapId)) {
     // Sector labels extend to the right of their marker on the phone HUD.
     const labelSpace = game.mobile() ? (MAXX - MINX) * 0.055 : 0;
     centerOn({ x: (MINX + MAXX) / 2 + labelSpace, y: (MINY + MAXY) / 2 }, 1.5);
@@ -310,7 +310,7 @@ export function jumpTo(id: string, kind: JumpKind): void {
   const pl = game.world().planets[id];
   const step = jumpStep(kind, !!pl, cam.scale);
   if (!pl || step.do !== 'jump') return;
-  if (kind === 'goto' && lessonForMap(game.world().mapId)) {
+  if (kind === 'goto' && stageLessonMap(game.world().mapId)) {
     const p = world(pl.position);
     const vp = insets();
     if (p.x < vp.left + 22 || p.x > vp.right - 22 || p.y < vp.top || p.y > vp.bottom)
