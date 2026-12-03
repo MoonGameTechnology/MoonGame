@@ -6,7 +6,7 @@
 .wheel-frame::after{content:"";position:absolute;top:-5px;left:calc(50% - 8px);border-left:8px solid transparent;border-right:8px solid transparent;border-top:17px solid #ffc96a}
 .wheel-disc{width:100%;height:100%;border-radius:50%;border:2px solid #5b8892;box-sizing:border-box;position:relative;background:repeating-conic-gradient(from calc(var(--arc) / -2),#203e49 0deg,#112c37 calc(var(--arc) - 1deg),#537981 var(--arc));transform:rotate(var(--stop))}
 .wheel-disc span{position:absolute;transform:translate(-50%,-50%) rotate(calc(0deg - var(--stop)));color:#eafafa;font-size:.85rem;font-weight:bold;white-space:nowrap}
-.wheel-disc.settled{animation:wheel-land .85s cubic-bezier(.15,.55,.13,1)}
+
 .wheel-hub{position:absolute;inset:36%;display:grid;place-items:center;background:#0d202a;border:1px solid #587b80;border-radius:50%;color:#ffc96a;font-size:1.75rem}
 .wheel-result{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
 .wheel-result .ar-face{width:48px;height:64px;flex:none;margin:0;}
@@ -15,11 +15,32 @@
 .shop-wheel summary{cursor:pointer;padding:10px 0}
 .shop-wheel table{width:100%;text-align:center;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .shop-wheel th,.shop-wheel td{padding:5px 2px;border-bottom:1px solid #314750}
-@keyframes wheel-land{from{transform:rotate(calc(var(--stop) - 360deg))}to{transform:rotate(var(--stop))}}
-@media(prefers-reduced-motion:reduce){.wheel-disc.settled{animation:none}}
+
+
 .shop-wheel button{font:600 var(--fs-body)/1.2 var(--sf-font);min-height:44px;border-radius:10px;cursor:pointer}
 .wheel-kinds button{color:var(--sf-dim);border:1px solid var(--sf-edge);background:var(--sf-inset)}
 .wheel-kinds button[aria-pressed=true]{color:var(--sf-hi);background:#12333b;border-color:var(--sf-accent)}
 .shop-wheel [data-sh-spin]{background:#13505a;color:var(--sf-hi);border:1px solid var(--sf-accent)}
 .shop-wheel button:disabled{opacity:.55;cursor:default}
 @media(max-width:600px){#hp-shop .sh-tabs:has([data-sh-tab="wheel"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+.wheel-frame::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:repeating-conic-gradient(#4eabaa 0deg 1deg,transparent 1deg 9deg);mask:radial-gradient(closest-side,transparent 96%,#000 97%);pointer-events:none}
+.wheel-frame::after{filter:drop-shadow(0 1px 3px #f7a43a);z-index:1}
+.shop-wheel[data-phase="spinning"] .wheel-frame,.shop-wheel[data-phase="landing"] .wheel-frame{border-radius:50%;box-shadow:0 0 22px #36cfce55}
+.shop-wheel[data-phase="spinning"][data-motion="true"] .wheel-disc{animation:wheel-drive var(--lap) linear var(--age) infinite}
+.shop-wheel[data-phase="landing"] .wheel-disc{animation:wheel-brake var(--brake) cubic-bezier(.23,.48,.21,1) var(--age) both}
+.shop-wheel:is([data-phase="spinning"],[data-phase="landing"])[data-motion="true"] .wheel-disc span{transform:translate(-50%,-50%)}
+.shop-wheel[data-phase="won"] .wheel-hit{color:var(--prize);text-shadow:0 0 10px var(--prize)}
+.wheel-result{position:relative;isolation:isolate;border:1px solid var(--prize);border-radius:12px;padding:8px 14px;overflow:hidden;background:linear-gradient(115deg,#102731,#08151d)}
+.wheel-result::before,.wheel-result::after{content:"";position:absolute;pointer-events:none;opacity:0}
+.wheel-result::before{height:120px;width:120px;left:8%;top:calc(50% - 60px);border:2px solid var(--prize);border-radius:50%}
+.wheel-result::after{inset:-100% -30%;background:linear-gradient(105deg,transparent 44%,var(--prize) 50%,transparent 56%)}
+.shop-wheel[data-motion="true"] .wheel-result::before{animation:wheel-ring .72s ease-out var(--age) both}
+.shop-wheel[data-motion="true"] .wheel-result::after{animation:wheel-sheen .85s ease-out var(--age) both}
+.shop-wheel[data-motion="true"] .wheel-result .ar-face{animation:wheel-card .44s ease-out var(--age) both}
+@keyframes wheel-drive{from{transform:rotate(var(--from))}to{transform:rotate(calc(var(--from) + 360deg))}}
+@keyframes wheel-brake{from{transform:rotate(var(--from))}to{transform:rotate(var(--stop))}}
+@keyframes wheel-ring{from{transform:scale(.15);opacity:.85}to{transform:scale(1.6);opacity:0}}
+@keyframes wheel-sheen{from{transform:translateX(-70%);opacity:.4}to{transform:translateX(70%);opacity:0}}
+@keyframes wheel-card{from{transform:scale(.76) rotate(-8deg);opacity:.25}65%{transform:scale(1.09)}to{transform:none;opacity:1}}

@@ -17,6 +17,7 @@ import { stockCardName } from './stockCardName';
 import { cardsAvailable, cardStock, requestCard, requestSpeedup, speedupPaid } from './speedupClient';
 
 export interface SpeedupButton {
+  card?: { kind: 'speedup'; hours: number; count: number };
   act: string;
   arg: string;
   label: string;
@@ -65,6 +66,7 @@ export function cardButtons(
   return cards.map(card => {
     const name = stockCardName(card.id, card.hours, card.resource);
     return {
+      card: { kind: 'speedup', hours: card.hours, count: card.count },
       act: `card${kind}`, arg: `${id}:${card.id}`,
       label: t('speedup.card', { card: name, n: card.count }),
       title: t('speedup.card.title', { card: name }),

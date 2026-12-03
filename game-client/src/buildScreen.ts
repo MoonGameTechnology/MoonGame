@@ -1,3 +1,4 @@
+import { shortageOffers } from './matchResourceCards';
 import { CAPITAL_SEAT, capitalSiteBlocker } from '../../packages/shared-core/src/state/capitol';
 import { ctx } from './protoKernel';
 import { productionBuildingRow } from './productionBuildingRow';
@@ -328,6 +329,8 @@ export function buildScreenHtml(
     const lv = nextLvl <= maxLvl ? buildingLevel(def, nextLvl) : null;
     const fx = st.st === 'built' && lv && Object.keys(lv.produces ?? {}).length
       ? `${resLine(buildingLevel(def, st.level).produces, { per: 'h' })} → <span class="pw-better">${resLine(lv.produces, { per: 'h' })}</span>` : currentFx;
+    const shortage = (lv && ((st.st === 'avail' && !st.affordable) || (st.st === 'built' && st.up.up === 'ready' && !st.up.affordable))
+        ? shortageOffers(state, me, matchCost(state, lv.cost, 'building')) : '');
     const foot = lv
       ? `<div class="bw-foot"><span>${st.st === 'built' ? `<i class="bw-next">▲ ${t('build.level.next', { n: nextLvl })}</i> ` : ''}${cost(matchCost(state, lv.cost, 'building'), compact ? undefined : res)}</span>` +
         `<span class="bw-dur">${fmtDur(matchBuildingHours(state, lv.buildTimeHours))}</span></div>`
@@ -342,12 +345,12 @@ export function buildScreenHtml(
           : st.up.up === 'max'
             ? 'built'
             : st.up.up;
-    const row = compact ? productionBuildingRow(state, planetId, id, st.st === 'built' ? st.level : 0, Math.min(nextLvl, maxLvl), name, right, foot, productionRequirementsHtml(state, me, planetId, 'building', id, true), p.buildings.filter(b => b.type === id).map(b => buildingRepairHtml(state, me, planetId, b, probe)).join('')) :
+    const row = compact ? productionBuildingRow(state, planetId, id, st.st === 'built' ? st.level : 0, Math.min(nextLvl, maxLvl), name, right, foot, shortage + productionRequirementsHtml(state, me, planetId, 'building', id, true), p.buildings.filter(b => b.type === id).map(b => buildingRepairHtml(state, me, planetId, b, probe)).join('')) :
       `<div class="bw-item st-${look}"${p.fortress && id === 'starfort' ? '' : ` data-bw="${id}"`}>` +
       `<div class="bw-ih"><span class="bw-ic">${BUILD_ICON[id] ?? '▣'}</span><b>${name}</b>${right}${productionInfoButton('building', id)}</div>` +
       productionRequirementsHtml(state, me, planetId, 'building', id) +
       (fx ? `<div class="bw-fx">${fx}</div>` : '') +
-      foot +
+      foot + shortage +
       p.buildings.filter((b) => b.type === id).map((b) => buildingRepairHtml(state, me, planetId, b, probe)).join('') +
       `</div>`;
     const cat = buildCategory(def);
@@ -413,6 +416,7 @@ export function unitScreenHtml(
       return (
         `<div class="bw-item st-${tech ? 'tech' : locked ? 'lock' : 'ready'}${art ? ' with-art' : ''}" data-unit-info="${esc(id)}">${art}<div class="bw-ih"><span class="bw-ic">${unitIcon(id, data)}</span><b>${esc(displayUnit(id))}</b>${right}${productionInfoButton('unit', id)}</div>` +
         productionRequirementsHtml(state, me, planetId, 'unit', id) +
+        (!locked ? shortageOffers(state, me, matchUnitCost(state, def)) : '') +
         `<div class="bw-fx">⚔ ${def.stats.attack} · 🛡 ${def.stats.defense} · ♥ ${def.stats.hp}</div>` +
         `<div class="bw-foot"><span>${cost(matchUnitCost(state, def), res)}</span><span class="bw-dur">${fmtDur(matchUnitHours(state, def.buildTimeHours))}</span></div></div>`
       );
@@ -476,7 +480,8 @@ function landerRowHtml(
       const hours = matchUnitHours(state, orderHours(data, id, g));
       return (
         `<div class="bw-foot"><button class="bw-take btn-main" data-unit-go="${esc(id)}" data-unit-troop="${esc(g)}"${short ? ' disabled' : ''}>▷ ${unitIcon(g, data)} ${esc(displayUnit(g))}</button>` +
-        `<span>${cost(landerCost(data, id, g, state), res)}</span><span class="bw-dur">${fmtDur(hours)}</span></div>`
+        `<span>${cost(landerCost(data, id, g, state), res)}</span><span class="bw-dur">${fmtDur(hours)}</span></div>` +
+        shortageOffers(state, me, landerCost(data, id, g, state))
       );
     })
     .join('');

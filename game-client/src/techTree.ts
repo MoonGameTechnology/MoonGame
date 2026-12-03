@@ -1,3 +1,5 @@
+import { cardTile } from './inventoryCard';
+import { shortageOffers } from './matchResourceCards';
 /**
  * Окно «Технологии» (TT-3.1, REFM-9, TT-5; макет владельца 2026-11-16): шесть плиток веток
  * со значком и прогрессом, строка о ветке, сама ветка — дерево из плиток-узлов по рядам
@@ -143,8 +145,9 @@ function linkChip(m: TechModel, id: string, from: string, mark: string, cls: str
  *  описание и кнопки. Перерисовывается из состояния — живой ререндер его не закрывает. */
 /** Кнопка ускорения идущей темы (TEC-3.2); предлагать нечего — пусто. */
 const speedHtml = (b: SpeedupButton | undefined): string =>
-  b
-    ? `<button class="tt-mq btn-second${b.gated ? ' gated' : ''}" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
+  b?.card
+    ? `<button type="button" class="match-card-tile" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}" aria-label="${esc(b.label)}">${cardTile(b.card,b.card.count)}</button>`
+    : b ? `<button class="tt-mq btn-second${b.gated ? ' gated' : ''}" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
     : '';
 
 function nodeModalHtml(m: TechModel, id: string): string {
@@ -192,7 +195,7 @@ function nodeModalHtml(m: TechModel, id: string): string {
       : st === 'res' && run
         ? `<button class="tt-mbtn wait btn-main" disabled>⏳ ${t('tech.action.running-clock', { n: liveTimerHtml(run.completesAt, 'clock') })}</button>` +
           speedHtml(speedupButton(m.state, m.me, run.completesAt, 'tech', id)) +
-          cardButtons(m.state, m.me, run.completesAt, 'tech', id).map(speedHtml).join('')
+          `<div class="match-card-grid">${cardButtons(m.state, m.me, run.completesAt, 'tech', id).map(speedHtml).join('')}</div>`
         : st === 'done'
           ? `<button class="tt-mbtn wait btn-main" disabled>✓ ${t('tech.action.done')}</button>`
           : '';
@@ -217,6 +220,7 @@ function nodeModalHtml(m: TechModel, id: string): string {
     (locked ? `<div class="tt-mwhy">🔒 ${techLockText(m, id)}</div>` : '') +
     `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.price')}</span>${techCost(m.price(id), st === 'done' ? undefined : m.res)}` +
     `<span class="tt-mdur">${fmtDur(m.hours(id))}</span></div>` +
+    (st === 'avail' && !affordable ? shortageOffers(m.state, m.me, m.price(id)) : '') +
     (needs.length ? `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.needs')}</span>${needs.join('')}</div>` : '') +
     (kids.length
       ? `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.leads')}</span>${kids.map((k) => linkChip(m, k, id, '', '')).join('')}</div>`

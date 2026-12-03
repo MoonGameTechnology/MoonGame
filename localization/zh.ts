@@ -6,6 +6,7 @@ export const zh: Record<string, string> = {
   "account.password.hint": "请输入当前密码。更改后，其他设备将退出登录。",
   "account.password.unchanged": "请选择与当前密码不同的新密码。",
   "account.password.failed": "无法确认密码是否已更改。请检查连接后重试。",
+  'rescard.shortage': '{resource}：还差 {n} · 使用卡牌',
   'rescard.cards.empty': '此资源当前没有可用卡牌。',
   'rescard.cards.failed': '无法加载资源卡牌。',
   'production.accelerate': '加速订单',

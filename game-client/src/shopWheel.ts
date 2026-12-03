@@ -2,7 +2,9 @@ import { t } from '../../localization/runtime';
 import type { CardWheelView, WheelKind } from '../../packages/protocol/src/cardWheel';
 import type { MetaMaterialView } from '../../packages/protocol/src/metaEconomyView';
 import { curIc, esc, nfmt } from './format';
-import { cardFace, cardResourceAmount, cardTime } from './inventoryCard';
+import { cardFace, cardRarity, cardResourceAmount, cardTime } from './inventoryCard';
+
+import { wheelMotionStyle, type WheelMotion } from './shopWheelMotion';
 
 export function shopWheelHtml(
   wheel: CardWheelView,
@@ -11,6 +13,7 @@ export function shopWheelHtml(
   busy: boolean,
   prize?: MetaMaterialView,
   quantity = 1,
+  motion?: WheelMotion,
 ): string {
   const resourceMode = kind === 'resources';
   const tiers = wheel.tiers;
@@ -22,16 +25,20 @@ export function shopWheelHtml(
     (tier) => tier.minutes === Math.round((prize?.card?.hours ?? 0) * 60),
   );
   const stop = (Math.max(0, index) * 360) / tiers.length;
+  const phase = motion?.phase ?? (index >= 0 ? 'won' : 'idle');
+  const locked = busy || phase === 'landing' || phase === 'spinning';
+  const rim = cardRarity(prize?.card?.hours ?? 0);
+  const style = motion ? wheelMotionStyle(motion) : `--stop:${-stop}deg`;
   const options = (['speedup', 'resources'] as const)
     .map(
       (k) =>
-        `<button class="btn-second" data-sh-kind="${k}" aria-pressed="${kind === k}" ${busy ? 'disabled' : ''}>${esc(t(k === 'speedup' ? 'shop.wheel.speedups' : 'shop.wheel.stock'))}</button>`,
+        `<button class="btn-second" data-sh-kind="${k}" aria-pressed="${kind === k}" ${locked ? 'disabled' : ''}>${esc(t(k === 'speedup' ? 'shop.wheel.speedups' : 'shop.wheel.stock'))}</button>`,
     )
     .join('');
   const marks = tiers
     .map((tier, i) => {
       const angle = (2 * Math.PI * i) / tiers.length;
-      return `<span style="left:${50 + 34 * Math.sin(angle)}%;top:${50 - 34 * Math.cos(angle)}%">${tier.quantity}×${esc(label(tier.minutes, resource))}</span>`;
+      return `<span class="${phase === 'won' && i === index ? 'wheel-hit' : ''}" style="left:${50 + 34 * Math.sin(angle)}%;top:${50 - 34 * Math.cos(angle)}%">${tier.quantity}×${esc(label(tier.minutes, resource))}</span>`;
     })
     .join('');
   const resourceHeader = wheel.resources
@@ -50,14 +57,14 @@ export function shopWheelHtml(
         '</tr>',
     )
     .join('');
-  const result = prize?.card
+  const result = phase === 'won' && prize?.card
     ? `<div class="wheel-result" role="status">${cardFace(prize.card)}
     <div><b>${quantity} × ${esc(t(resourceMode ? prize.nameKey : 'shop.wheel.speedups'))} · ${esc(label(prize.card.hours * 60, resource))}</b><small>${esc(t('shop.wheel.saved'))}</small></div></div>`
     : '';
-  return `<section class="shop-wheel"><div class="wheel-kinds">${options}</div>
-    <div class="wheel-frame" aria-hidden="true"><div class="wheel-disc${index >= 0 ? ' settled' : ''}" style="--stop:${-stop}deg;--arc:${360 / tiers.length}deg">${marks}</div>
+  return `<section class="shop-wheel" data-phase="${phase}" data-motion="${motion?.animated !== false}" style="${style};--prize:var(--rar-${rim})"><div class="wheel-kinds">${options}</div>
+    <div class="wheel-frame" aria-hidden="true"><div class="wheel-disc" style="--arc:${360 / tiers.length}deg">${marks}</div>
     <b class="wheel-hub">${resourceMode ? curIc(resource) : '»'}</b></div>
-    ${result}<button type="button" class="btn-main" data-sh-spin ${busy || balance < wheel.price ? 'disabled' : ''}>${esc(t('shop.wheel.spin', { n: nfmt(wheel.price) }))}</button>
+    ${result}<button type="button" class="btn-main" data-sh-spin ${locked || balance < wheel.price ? 'disabled' : ''}>${esc(locked ? t('shop.pending') : t('shop.wheel.spin', { n: nfmt(wheel.price) }))}</button>
     ${balance < wheel.price ? `<small>${esc(t('shop.short'))} ${nfmt(wheel.price - balance)} ◆</small>` : ''}
     <details><summary>${esc(t('shop.wheel.odds'))}</summary>${resourceMode ? `<p>${esc(t('shop.wheel.resources'))}</p>` : ''}
     <table><thead><tr><th scope="col">%</th><th scope="col" title="${esc(t('arsenal.cat.cards'))}" aria-label="${esc(t('arsenal.cat.cards'))}">×</th>${resourceMode ? resourceHeader : `<th scope="col">${esc(t('shop.wheel.speedups'))}</th>`}</tr></thead><tbody>${odds}</tbody></table></details></section>`;
