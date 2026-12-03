@@ -29,6 +29,7 @@ import {
   hasTimeValue,
   hoursToMs,
   resourceForHours,
+  resourceCardHours,
   speedupLeftHours,
   speedupPrice,
   type Action,
@@ -36,7 +37,7 @@ import {
   type GameState,
   type QueueRef,
 } from '@void/shared-core';
-import { MATCH_PURCHASES_ENABLED, MAX_QUEUE_SPEEDUP_HOURS } from '@void/protocol';
+import { MATCH_PURCHASES_ENABLED, MAX_QUEUE_SPEEDUP_HOURS, type MatchRulesCatalog } from '@void/protocol';
 import type { Identity } from './matchApi';
 import { metaEconomyFingerprint } from './metaEconomy';
 import type { MatchQuote, MatchReplay, MatchSovereignLedger } from './matchSovereigns';
@@ -44,6 +45,7 @@ import { slidingWindowIpLimiter } from './rateLimit';
 
 /** What the route needs from a match room (`MatchRoom` satisfies it). */
 export interface SpeedupRoom {
+  readonly rulesCatalog?: Pick<MatchRulesCatalog, 'view'>;
   readonly state: GameState;
   liveContext(): Context;
   submitServerAction(playerId: string, action: Action): Promise<{ ok: boolean; code?: string }>;
@@ -233,6 +235,10 @@ async function pay(
   const room = deps.rooms.get(matchId) ?? (await deps.rooms.resolve?.(matchId));
   if (!room) return refuse(404, 'E_NO_MATCH');
   try {
+    // The fingerprint above stays tied to the inventory item across deployments.
+    if (order.type === 'card.resources' && room.rulesCatalog && !room.rulesCatalog.view?.fixedResourceCards) {
+      order = { ...order, hours: resourceCardHours(String(order.terms.resource), order.hours, order.units, room.liveContext().data.timeValue, false) };
+    }
     const spent = order.card
       ? await deps.ledger.spendCard(who.accountId, {
           ...request,

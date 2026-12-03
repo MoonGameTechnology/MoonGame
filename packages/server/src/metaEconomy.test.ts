@@ -1,3 +1,4 @@
+import * as wheel from './cardWheel';
 import { describe, expect, it, vi } from 'vitest';
 import type { EntitlementCommandV1 } from '@void/protocol';
 import {
@@ -748,18 +749,37 @@ describe('MetaEconomy Sovereign store', () => {
     expect(await f.service.spinWheel('alice', command)).toEqual({ok: false, code: 'E_SOVEREIGNS'});
     await buyPack(f, 'fund');
     expect(await f.service.spinWheel('alice', {...command, price: 10})).toEqual({ok: false, code: 'E_META_OFFER'});
+    const draw = vi.spyOn(wheel, 'drawWheelCard').mockReturnValueOnce({ cardId: 'card_resources_5m', quantity: 3 });
     const [first, retry] = await Promise.all([f.service.spinWheel('alice', command), f.service.spinWheel('alice', command)]);
     expect(retry).toEqual(first);
     if (!first.ok) throw new Error(first.code);
+    expect(draw).toHaveBeenCalledTimes(1);
+    draw.mockRestore();
     const prize = first.receipt.materials![0]!;
     expect(first.receipt.sovereignsSpent).toBe(500);
     expect(prize.soulbound).toBe(true);
     const view = await f.service.readModel('alice');
     expect(view.sovereigns).toBe(940);
     expect(view.materials.find(m => m.id === prize.materialId)).toMatchObject({
-      tradable: 0, soulbound: prize.quantity, card: {kind: 'resources', resource: expect.any(String)},
+      tradable: 0, soulbound: prize.quantity, card: {kind: 'resources', units: 100},
     });
     expect(await f.service.spinWheel('alice', {...command, kind: 'speedup'})).toEqual({ok: false, code: 'E_IDEMPOTENCY_CONFLICT'});
+  });
+
+  it.each(['sovereigns', 'warrants'] as const)('pays a %s spin once into the spendable wallet', async currency => {
+    const f = setup();
+    await buyPack(f, 'fund');
+    const before = await f.market.balance('alice');
+    const draw = vi.spyOn(wheel, 'drawWheelCard').mockReturnValueOnce({ currency, amount: 1000 });
+    try {
+      const command = { requestId: 'wallet-spin', kind: 'speedup' as const, price: 500 };
+      const [a, b] = await Promise.all([f.service.spinWheel('alice', command), f.service.spinWheel('alice', command)]);
+      expect(b).toEqual(a);
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(a).toMatchObject({ ok: true, receipt: { sovereignsSpent: 500, [currency === 'sovereigns' ? 'sovereignsGranted' : 'warrants']: 1000 } });
+      expect((await f.service.readModel('alice')).sovereigns).toBe(940 + (currency === 'sovereigns' ? 1000 : 0));
+      expect(await f.market.balance('alice')).toBe(before + (currency === 'warrants' ? 1000 : 0));
+    } finally { draw.mockRestore(); }
   });
 
   it('credits a verified Sovereign pack with its gift and spends it on premium days', async () => {

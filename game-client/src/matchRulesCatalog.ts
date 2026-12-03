@@ -6,6 +6,7 @@ export function useNetworkRules(rules?: MatchRulesCatalog): void {
   selected = rules;
   actions = rules ? new Set(rules.actions) : undefined;
 }
+export function fixedResourceCards(): boolean { return !selected || selected.view?.fixedResourceCards === true; }
 export function supportsSessionTrade(): boolean { return !selected || selected.view?.sessionTrade === true; }
 export function scoutPassageEnabled(): boolean { return !selected || selected.view?.scoutPassage === true; }
 export function networkClockScale(): number { return selected?.clockScale ?? 1; }

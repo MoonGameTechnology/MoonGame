@@ -73,7 +73,7 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
   return (
     `<button type="button" class="ar-tile ar-sc${m.card ? ' card' : ''}${n > 0 ? '' : ' miss'}" data-ar-stock="${esc(m.id)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
     `<span class="ar-art">${m.card ? cardFace(m.card) : glyph('material')}${n > 0 ? `<b class="ar-n">${nfmt(n)}</b>` : ''}</span>` +
-    `<span class="ar-nm">${esc(t(m.nameKey))}</span><span class="ar-sub">${esc(sub)}</span></button>`
+    `<span class="ar-nm">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</span><span class="ar-sub">${esc(sub)}</span></button>`
   );
 }
 
@@ -127,7 +127,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
         .join('')}</div></div>`
     : '';
   return (
-    `<div class="ar-dt"><div class="ar-dt-head">${head}<div><h3 id="ar-dt-title">${esc(t(m.nameKey))}</h3>` +
+    `<div class="ar-dt"><div class="ar-dt-head">${head}<div><h3 id="ar-dt-title">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</h3>` +
     `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? ' · ' + esc(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
     (previews ? `<div class="ar-card-options">${previews}</div>` : '') +
     `<div class="ar-sec"><h4>${t('arsenal.stock.have', { n: nfmt(have(m)) })}</h4><div class="ar-stats">` +

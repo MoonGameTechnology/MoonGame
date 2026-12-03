@@ -10,6 +10,13 @@
 .wheel-hub{position:absolute;inset:36%;display:grid;place-items:center;background:#0d202a;border:1px solid #587b80;border-radius:50%;color:#ffc96a;font-size:1.75rem}
 .wheel-result{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
 .wheel-result .ar-face{width:48px;height:64px;flex:none;margin:0;}
+.wheel-disc span{display:grid;justify-items:center;line-height:1.04}
+.wheel-disc small{font-size:.72em;opacity:.85}
+.wheel-coin{font-size:1.25em;color:#ffd979}
+.wheel-coin.warrants{color:#c6a8ff}
+.wheel-currency{font:700 2rem/1.2 var(--sf-font);color:#ffd979}
+.wheel-currency.warrants{color:#c6a8ff}
+.shop-wheel table + table{margin-top:12px}
 .wheel-result small{display:block;color:#a6dace}
 .shop-wheel details{text-align:start}
 .shop-wheel summary{cursor:pointer;padding:10px 0}
