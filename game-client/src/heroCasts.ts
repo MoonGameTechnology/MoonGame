@@ -111,7 +111,7 @@ export function castOptions(
       id: spec.id,
       cdH: cooldownLeftH(spec.readyAt, now, hourMs),
       readyAt: spec.readyAt ?? 0,
-      ranged: isRanged(spec.range),
+      ranged: spec.type === 'pursuit' || isRanged(spec.range),
     });
   }
   return out;

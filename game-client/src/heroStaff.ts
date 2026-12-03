@@ -151,6 +151,7 @@ export const heroCdKey = (type: string): string =>
 // parity test in `heroStaff.test.ts`: a provider added there and forgotten here gives a
 // silently uncastable ability — exactly how `station.deploy` sat unreachable for months.
 export const HERO_CASTABLE = new Set([
+  'pursuit',
   'temp_lane',
   'annihilate',
   'devour',
@@ -416,10 +417,10 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         ? `<span class="hx-badge cd">${t('hero.abil.cooldown', { h: liveTimerHtml(cdAt, 'hrs') })}</span>`
         : !hero.fleetId ? `<span class="hx-badge">${t('production.after-mobilization')}</span>`
         : HERO_CASTABLE.has(ad.type)
-          ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${(ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
+          ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${ab === 'pursuit' || (ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
           : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
     bays.push(
-      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}</span>` +
+      `<div class="hx-bay on"><div class="hx-grow"><span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${ab === 'pursuit' ? ` · ${hero.pursuitRank} · ${t('rarity.legendary')}` : ''}</span>` +
         `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>` +
         `<div class="hx-bayact">${cast}` +
         (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>`) +
@@ -464,7 +465,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
     poolHtml +=
       `<div class="hx-row${perk || free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
-      `<span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}</span>` +
+      `<span class="hx-an">${heroPictogram('abilities', ab)}${esc(tData(ad.name))}${ab === 'pursuit' ? ` · ${hero.pursuitRank} · ${t('rarity.legendary')}` : ''}</span>` +
       `${skillInformation(tData(ad.name), t(ad.description ?? ''))}</div>${action}</div>`;
   }
 
@@ -749,7 +750,7 @@ export function initHeroStaff(host: HeroStaffHost): {
     if (castBtn) {
       const heroId = castBtn.dataset.hcast!;
       const abilityId = castBtn.dataset.ab!;
-      if ((data.heroAbilities[abilityId]?.range ?? 0) > 0) {
+      if (abilityId === 'pursuit' || (data.heroAbilities[abilityId]?.range ?? 0) > 0) {
         host.armCast(heroId, abilityId); // ranged cast → the next world tap is the target
         host.note(t('yard.pick.target'));
         return 'close';

@@ -234,3 +234,17 @@ it('settles named collection rewards once and leaves the private match outside t
   expect(account.mailbox![0]?.claimedAt).toBeDefined();
   expect(account.scientistShards?.[grant.scientist!]).toBe(grant.scientistShards);
 });
+
+it('credits a pursuit card once per eligible final, up to account level IV', async () => {
+  const f = fixture();
+  for (let copy = 1; copy <= 5; copy++) {
+    const facts = f.facts('reward_skill_' + copy);
+    facts.finalReward!.policy.commanderCollection = 1;
+    facts.finalReward!.seed = '0000000000000000000000000000000000000000000000000000000000000033';
+    const [first, retry] = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+    expect(retry).toEqual(first);
+    if (!first.ok) throw Error(first.code);
+    expect(first.receipt.matchReward!.collectionReward?.pursuitRank).toBe(copy <= 4 ? copy : undefined);
+    expect((await f.store.read('alice')).pursuitRank).toBe(Math.min(4, copy));
+  }
+});

@@ -427,7 +427,7 @@ export function onCommandClick(ev: Event): void {
     const heroId = bEl.dataset.hero ?? '';
     const abilityId = bEl.dataset.ab ?? '';
     drop('castMenu');
-    if ((data.heroAbilities[abilityId]?.range ?? 0) > 0) {
+    if (abilityId === 'pursuit' || (data.heroAbilities[abilityId]?.range ?? 0) > 0) {
       arm('heroAim', { heroId, abilityId });
       game.note(t('yard.pick.target'));
     } else {

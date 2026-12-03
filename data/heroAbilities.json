@@ -1,4 +1,12 @@
 {
+  "pursuit": {
+    "name": "Interception Course",
+    "description": "hero.ability.pursuit.desc",
+    "type": "pursuit",
+    "cooldownHours": 24,
+    "range": 0,
+    "params": {}
+  },
   "corridor": {
     "name": "Corridor",
     "description": "hero.ability.corridor.desc",

@@ -517,12 +517,20 @@ export function selectAt(mx: number, my: number) {
   // are the core's gates — a mis-aim comes back as an honest rejection note.
   if (owner === 'cast' && heroAim) {
     const cast = heroAim;
-    drop('heroAim');
     const n = nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
     // Глава V: удар, уничтожающий мир, по убежищу с пленным — сперва предупреждение, и
     // прицел остаётся взведённым; повторный тап по тому же миру — удар («Предупреждение
     // показывается до опасного приказа, а не после удара», `docs/covenant-of-unity.md`).
     const kind = data.heroAbilities[cast.abilityId]?.type;
+    if (kind === 'pursuit') {
+      const foe = engageFoeAt(game.engageCandidates(), { x: mx, y: my }, rFleet, n?.id ?? null);
+      drop('heroAim');
+      if (foe) playerOrder(castHeroAbility(ME, cast.heroId, cast.abilityId, foe.id));
+      else game.note(t('hint.engage-enemy-only'));
+      game.invalidatePanel();
+      return;
+    }
+    drop('heroAim');
     const ruins = kind === 'annihilate' || kind === 'devour';
     if (n && ruins && captiveAtRisk(s, n.id) && captiveWarned !== n.id) {
       captiveWarned = n.id;

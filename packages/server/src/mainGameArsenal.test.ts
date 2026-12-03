@@ -285,3 +285,19 @@ describe('ordinary match arsenal integration', () => {
     expect(room.state.players.green!.arsenal!.modules).toEqual(['targeting_array']);
   });
 });
+
+it.each([true, false])('applies the account skill preset against the room catalogue (card supported: %s)', async supported => {
+  const catalogue = structuredClone(data);
+  if (!supported) delete catalogue.heroAbilities.pursuit;
+  const clock = { time: 1000, now: () => 1000 };
+  const initial = initializeOrdinaryArsenal(createDevMatch(catalogue, clock).state, catalogue);
+  const room = createDevMatch(catalogue, { ...clock, initialState: initial });
+  const result = await room.submitServerAction('green', {
+    id: 'skill-seat', playerId: 'green', type: 'seat.claim', issuedAt: room.state.time,
+    payload: { pursuitRank: 4, heroPresets: { vanguard: ['pursuit'] }, heroStars: { vanguard: 2 } },
+  });
+  expect(result).toMatchObject({ ok: true });
+  const hero = Object.values(room.state.heroes!).find(h => h.owner === 'green' && h.archetype === 'vanguard')!;
+  expect(hero.pursuitRank).toBe(supported ? 4 : undefined);
+  expect(hero.equipped?.includes('pursuit')).toBe(supported);
+});

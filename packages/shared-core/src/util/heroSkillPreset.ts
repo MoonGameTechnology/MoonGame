@@ -21,7 +21,7 @@ export function heroSkillChangeError(hero: Hero): string | undefined {
   return hero.fleetId ? 'E_HERO_DEPLOYED' : undefined;
 }
 
-export type GalacticHeroProgress = Record<string, { stars: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
+export type GalacticHeroProgress = Record<string, { stars: number; pursuitRank?: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
 export const galacticHeroIds = Object.keys(rosterGrades).sort();
 export const galacticHeroGrade = (id: string) => Object.hasOwn(rosterGrades, id) ? rosterGrades[id] : undefined;
 export function nextHeroStarCost(stars: number, ceiling: number): number | undefined {
@@ -37,6 +37,7 @@ export function heroSkillLayout(id: string, data: GameData, grade = rosterGrades
     ...active.filter(key => key !== innate),
     ...(def?.startPassives ?? []).filter(key => data.heroPassives[key]?.slotted),
   ];
+  if (galacticHeroGrade(id) && data.heroAbilities.pursuit) pool.push('pursuit');
   const slots = data.heroGrades[grade]?.skillSlots ?? 1;
   return { innate, pool, slots, removable: slots - Number(!!innate) };
 }
@@ -54,6 +55,7 @@ export function applyHeroSkillPreset(hero: Hero, presets: HeroSkillPresets, data
   }
   const picks = presets[hero.archetype] ?? [...(hero.abilities ?? []), ...pool];
   for (const key of picks) {
+    if (key === 'pursuit' && !presets[hero.archetype]) continue;
     if (!key || worn.includes(key) || worn.length >= slots) continue;
     if (presets[hero.archetype] && !pool.includes(key)) continue;
     const active = hero.abilities?.includes(key) && data.heroAbilities[key] && !data.heroAbilities[key]!.type.startsWith('spawn_');

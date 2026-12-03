@@ -4004,6 +4004,8 @@ export const ko: Record<string, string> = {
   'mail.ava': '기업전 보상',
   'collection.scientist.note': '이번 경기의 연구를 담당할 과학자 한 명을 선택하세요.',
   'collection.research': '전문 분야 연구 시간 −10%',
+  'data.interception-course': '요격 항로',
+  'hero.ability.pursuit.desc': '보이는 적 함대를 추적합니다. 게임 시간 6/10/16/24시간 동안 속도가 10/13/16/20% 증가합니다. 적을 놓치면 마지막 확인 지점으로 향합니다.',
   'collection.shards': '조각 · {n}',
   'collection.copies': '★1 복제 · {n}',
   'collection.merge': '★{n} 합성',

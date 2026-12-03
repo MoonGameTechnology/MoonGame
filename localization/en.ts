@@ -4141,6 +4141,8 @@ export const en: Record<string, string> = {
   'mail.ava': 'Corporation battle reward',
   'collection.scientist.note': 'Choose one scientist for this match. Their research specialization lasts until the match ends.',
   'collection.research': 'Branch research time −10%',
+  'data.interception-course': 'Interception Course',
+  'hero.ability.pursuit.desc': 'Track a visible enemy fleet. Gain 10 / 13 / 16 / 20% speed for 6 / 10 / 16 / 24 game hours. On losing contact, continue to its last known position.',
   'collection.shards': 'Shards · {n}',
   'collection.copies': '★1 copies · {n}',
   'collection.merge': 'Fuse to ★{n}',

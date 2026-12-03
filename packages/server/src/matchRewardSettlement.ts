@@ -72,6 +72,10 @@ export async function settleFinalMatch(
     const fullCopy = draw() < 0.05;
     const shards = (reward.formatFactor ?? 10000) >= 15000 ? 40 : (reward.formatFactor ?? 10000) >= 12000 ? 30 : 20;
     receipt.matchReward.collectionReward = grantCollectionReward(account, draw(), fullCopy ? 0 : shards, Number(fullCopy));
+    if ((account.pursuitRank ?? 0) < 4 && rng(reward.seed + ':pursuit')() < 0.01) {
+      account.pursuitRank = (account.pursuitRank ?? 0) + 1;
+      receipt.matchReward.collectionReward.pursuitRank = account.pursuitRank;
+    }
   } else if (eligible && reward.heroTokenCount) {
     const candidates = galacticHeroIds.filter(id => {
       const grade = galacticHeroGrade(id) as keyof typeof grades;

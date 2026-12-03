@@ -3341,6 +3341,8 @@ export const de: Record<string, string> = {
   'mail.ava': 'Belohnung für Körperschaftskämpfe',
   'collection.scientist.note': 'Wähle einen Wissenschaftler für die gesamte Partie.',
   'collection.research': 'Forschungszeit im Fachgebiet −10%',
+  'data.interception-course': 'Abfangkurs',
+  'hero.ability.pursuit.desc': 'Verfolge eine sichtbare feindliche Flotte. +10/13/16/20% Tempo für 6/10/16/24 Spielstunden. Bei Kontaktverlust gilt ihre letzte bekannte Position.',
   'collection.shards': 'Splitter · {n}',
   'collection.copies': '★1-Kopien · {n}',
   'collection.merge': 'Auf ★{n} fusionieren',

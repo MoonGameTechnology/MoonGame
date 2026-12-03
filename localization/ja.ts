@@ -4004,6 +4004,8 @@ export const ja: Record<string, string> = {
   'mail.ava': 'コーポレーション戦報酬',
   'collection.scientist.note': 'この対戦の終了まで研究を担当する科学者を1人選びます。',
   'collection.research': '専門分野の研究時間 −10%',
+  'data.interception-course': '迎撃航路',
+  'hero.ability.pursuit.desc': '視認中の敵艦隊を追跡。ゲーム内で6/10/16/24時間、速度が10/13/16/20%上昇。見失うと最後に確認した地点へ向かいます。',
   'collection.shards': '欠片 · {n}',
   'collection.copies': '★1 の複製 · {n}',
   'collection.merge': '★{n} に合成',

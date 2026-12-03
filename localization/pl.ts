@@ -3344,6 +3344,8 @@ export const pl: Record<string, string> = {
   'mail.ava': 'Nagroda za bitwę korporacji',
   'collection.scientist.note': 'Wybierz jednego naukowca na całą rozgrywkę.',
   'collection.research': 'Czas badań specjalizacji −10%',
+  'data.interception-course': 'Kurs przechwycenia',
+  'hero.ability.pursuit.desc': 'Śledź widoczną flotę wroga. +10/13/16/20% prędkości przez 6/10/16/24 godziny gry. Po utracie kontaktu leć do ostatniej znanej pozycji.',
   'collection.shards': 'Odłamki · {n}',
   'collection.copies': 'Kopie ★1 · {n}',
   'collection.merge': 'Połącz do ★{n}',

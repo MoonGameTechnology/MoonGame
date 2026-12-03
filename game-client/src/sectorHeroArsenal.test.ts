@@ -98,3 +98,12 @@ it('opens one configurable skill at two stars and prices the next one in named t
   });
   expect(funded).toMatch(/data-ar-star="commander" data-from="2">/);
 });
+
+it('показывает заработанный уровень перехвата в свободном слоте Авангарда', () => {
+  const view = (pursuitRank?: number) => arsenalHeroDetailHtml('vanguard', {
+    presetSlot: 0, heroProgress: { vanguard: { stars: 2, pursuitRank } },
+  });
+  expect(view()).not.toContain('data-ar-skill-pick="pursuit"');
+  expect(view(4)).toContain('data-ar-skill-pick="pursuit"');
+  expect(view(4)).toContain('Курс перехвата · 4');
+});
