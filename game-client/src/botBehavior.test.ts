@@ -36,7 +36,8 @@ function scenario(): GameState {
   for (const fleet of Object.values(state.fleets)) {
     if (fleet.owner !== 'p2') continue;
     fleet.units = [{ unit: 'cruiser', count: 2 }];
-    fleet.landing = [{ unit: 'militia', count: 4 }];
+    // Both cruiser holds are full, so settlement can depart without another loading turn.
+    fleet.landing = [{ unit: 'militia', count: 10 }];
   }
   for (const planet of Object.values(state.planets)) {
     if (planet.owner === null) planet.garrison = [];
