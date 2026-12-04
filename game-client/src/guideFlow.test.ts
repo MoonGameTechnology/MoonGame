@@ -278,6 +278,7 @@ describe('REFM-221 · ведомый первый матч и цели', () => {
     env.frames.forEach((f) => f());
     guide.activeTour?.stop();
     expect(onboard()).toMatchObject({ skipped: true });
+    expect(guide.nextHubAct()).toBe('first-landing');
     expect(env.calls).toContain('medal:false:false'); // медаль решает сама: курс не пройден
     expect(env.els.get('goals')?.classList.contains('show')).toBe(false);
   });
@@ -286,7 +287,7 @@ describe('REFM-221 · ведомый первый матч и цели', () => {
     const s = game.newGame();
     await load(() => s);
     env.els.get('ob-skip')!.click();
-    expect(onboard()).toMatchObject({ started: true, skipped: true });
+    expect(onboard()).toMatchObject({ started: false, skipped: false, hubDismissed: true });
     expect(env.calls).toContain('hubdoor'); // предложение в хабе гаснет сразу
     env.store.clear();
     env.calls.length = 0;

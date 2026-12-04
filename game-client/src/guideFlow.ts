@@ -60,7 +60,6 @@ import type { SetupConfig } from './matchSetup';
 import { NET } from './netSession';
 import {
   applyTourOutcome,
-  markSkipped,
   markStarted,
   type OnboardState,
   parseOnboardState,
@@ -465,9 +464,8 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
 }
 // Fold the finished guide into the flag (+funnel); first completion earns XP + a nudge.
 function onGuidedTourEnded(r: TourResult): void {
-  const previous = loadOnboard();
-  const { state, rewarded } = applyTourOutcome(previous, r);
-  saveOnboard({ ...state, hubDismissed: previous.hubDismissed ?? previous.skipped });
+  const { state, rewarded } = applyTourOutcome(loadOnboard(), r);
+  saveOnboard(state);
   if (rewarded) {
     const cur = game.loadMeta();
     const xp = matchXp({ won: false, score: 100 }); // a modest onboarding packet
@@ -605,10 +603,9 @@ function renderGoals(): void {
   );
   el.classList.add('show');
 }
-// Older saves share the skip flag between the guide and the hub.
 export function nextHubAct() {
   const state = loadOnboard();
-  return (state.hubDismissed ?? state.skipped) ? undefined : nextAct(qualifications(game.callsign()));
+  return state.hubDismissed ? undefined : nextAct(qualifications(game.callsign()));
 }
 
 function beginOnboarding(): void {
@@ -637,7 +634,7 @@ export function initGuideFlow(host: GuideFlowHost): void {
   });
   document.getElementById('ob-start')?.addEventListener('click', beginOnboarding);
   document.getElementById('ob-skip')?.addEventListener('click', () => {
-    saveOnboard({ ...markSkipped(loadOnboard()), hubDismissed: true }); // respected forever — never nagged again
+    saveOnboard({ ...loadOnboard(), hubDismissed: true }); // respected forever — never nagged again
     refreshHubDoor();
   });
   document.getElementById('hub-tutorial')?.addEventListener('click', beginOnboarding);
