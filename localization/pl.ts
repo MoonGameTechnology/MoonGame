@@ -3530,8 +3530,6 @@ export const pl: Record<string, string> = {
   'hub.nav.more': 'Więcej',
   'hub.nav.rank': 'Ranking',
   'hub.onboard.skip': 'Pomiń',
-  'hub.onboard.start': 'Rozpocznij samouczek',
-  'hub.onboard.sub': 'Akt I „Pierwszy desant”, około 10 minut',
   'hub.sandbox.title': 'Piaskownica',
   'solo.save.continue': 'Kontynuuj',
   'solo.save.continue.sub': 'Gra jednoosobowa · {map} · dzień {day}',

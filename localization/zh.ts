@@ -4217,8 +4217,6 @@ export const zh: Record<string, string> = {
   'hub.nav.more': '更多',
   'hub.nav.rank': '排名',
   'hub.onboard.skip': '跳过',
-  'hub.onboard.start': '开始新手引导',
-  'hub.onboard.sub': '第一幕「首次登陆」，约10分钟',
   'hub.sandbox.title': '沙盒',
   'solo.save.continue': '继续',
   'solo.save.continue.sub': '单人游戏 · {map} · 第 {day} 天',
