@@ -410,6 +410,7 @@ describe('три стиля кнопок (UIX-11.1)', () => {
         'clogin:btn-second',
         'cwgo:btn-second',
         'crback:btn-quiet',
+        'cr-send-code:btn-quiet',
         'crgo:btn-main',
         'cwrecover:btn-quiet',
         'crecback:btn-quiet',
