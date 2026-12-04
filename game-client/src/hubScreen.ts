@@ -601,7 +601,7 @@ export function initHubScreen(host: HubScreenHost): void {
   game = host;
   hubEl = $('hub');
   hubNote = $('hub-note');
-  if (__PLAYER_BUILD__ && location.origin === 'https://playaverion.com' && window.top === window)
+  if (PLAYER_BUILD && location.origin === 'https://playaverion.com' && window.top === window)
     mountShopBanner($('hp-shop'));
   initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
