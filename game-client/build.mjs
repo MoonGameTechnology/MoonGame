@@ -385,23 +385,23 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
       <div id="cregister" style="display:none">
         <button id="crback" class="cback btn-quiet" type="button" data-i18n="welcome.back"></button>
         <div class="ctitle"><span class="dia"></span><b data-i18n="welcome.register.title"></b></div>
-        <p class="csub" data-i18n="welcome.register.sub"></p>
+        <p class="csub password-registration" data-i18n="welcome.register.sub"></p>
         <form class="authform">
-          <label class="cfield"><span data-i18n="welcome.register.nick"></span>
-            <input id="crnick" type="text" autocapitalize="off" autocomplete="username" spellcheck="false" maxlength="24" data-i18n-ph="welcome.nick.ph">
-          </label>
-          <label class="cfield"><span data-i18n="welcome.register.mail"></span>
+          <label class="cfield"><span data-i18n="registration.email"></span>
             <input id="crmail" type="email" autocapitalize="off" autocomplete="email" spellcheck="false" maxlength="254" placeholder="you@mail.com">
-            <small data-i18n="auth.email.attachment"></small>
+            </label>
+          <button type="button" class="btn-second" id="crsend" data-i18n="registration.send"></button>
+          <label class="cfield"><span data-i18n="registration.code"></span>
+            <input id="crcode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
           </label>
-          <div class="cfield"><label for="crpass" data-i18n="welcome.register.pass"></label>
+          <div class="cfield password-registration"><label for="crpass" data-i18n="welcome.register.pass"></label>
             <div class="password-field">
             <input id="crpass" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="crpassrule" data-i18n-ph="welcome.pass.min.ph">
               ${passwordToggle('crpass')}
             </div>
           </div>
-          <p id="crpassrule" class="csub" data-i18n="acc.pass.rule"></p>
-          <div class="cfield"><label for="crpass2" data-i18n="welcome.register.pass2"></label>
+          <p id="crpassrule" class="csub password-registration" data-i18n="acc.pass.rule"></p>
+          <div class="cfield password-registration"><label for="crpass2" data-i18n="welcome.register.pass2"></label>
             <div class="password-field">
             <input id="crpass2" type="password" autocomplete="new-password" maxlength="128" data-i18n-ph="welcome.pass.again.ph">
               ${passwordToggle('crpass2')}

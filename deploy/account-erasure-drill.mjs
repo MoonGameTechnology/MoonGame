@@ -3,6 +3,7 @@
  * DATABASE_URL/config is read. Needs Docker, pg_dump (via container), psql, age and
  * installed workspace dependencies. Evidence and synthetic keys stay in a private
  * temp directory; only report.json is suitable for attaching to a review. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
@@ -104,7 +105,8 @@ try {
   const picker = createServer(); await new Promise(done => picker.listen(0, '127.0.0.1', done));
   const port = picker.address().port; await new Promise(done => picker.close(done));
   const base = `http://127.0.0.1:${port}`;
-  const runtimeEnv = { ...env, DATABASE_URL: runtimeUrl.href, DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1',
+  const inbox = await testRegistrationMail();
+  const runtimeEnv = { ...env, ...inbox.env, DATABASE_URL: runtimeUrl.href, DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1',
     PROD: '0', HOST: '127.0.0.1', PORT: String(port), ACCOUNT_DELETION_ENABLED: '1',
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'), ANALYTICS_SALT: salt, ALLOWED_ORIGINS: base,
     AUTH_RATE_MAX: '200', MATCHES: '1', GATE: '1', SEAT_LOCK: '1' };
@@ -139,8 +141,8 @@ try {
   await start();
   const aCreds = { login: 'DrillDelete', password: randomBytes(24).toString('base64url') };
   const bCreds = { login: 'DrillKeep', password: randomBytes(24).toString('base64url') };
-  const a = await api('/auth/register', { ...aCreds, email: 'synthetic-delete@example.invalid' });
-  const b = await api('/auth/register', bCreds);
+  const a = await api('/auth/register', { ...aCreds, ...await inbox.verification(base, 'synthetic-delete@example.invalid') });
+  const b = await api('/auth/register', { ...bCreds, ...await inbox.verification(base) });
   assert.equal(a.status, 201); assert.equal(b.status, 201);
   assert.equal((await api('/auth/login', { ...aCreds, password: '' })).status, 400);
   record('real HTTP registration; empty password cannot log in; least-privilege runtime boots');

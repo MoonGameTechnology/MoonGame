@@ -92,7 +92,7 @@
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run docs-check",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke:apk-site": "node game-client/apksitetest.mjs",
-    "smoke:onboarding": "pnpm run build:game && node game-client/onboardingtest.mjs",
+    "smoke:onboarding": "pnpm run build:game && node game-client/tutorialEscapetest.mjs && node game-client/onboardingtest.mjs",
     "smoke:training": "pnpm run build:game && node game-client/trainingtest.mjs",
     "smoke:troop-selection": "pnpm run build:game && node game-client/troopselectiontest.mjs",
     "smoke:troop-timers": "pnpm run build:game && node game-client/trooptransferstest.mjs",
@@ -126,5 +126,8 @@
       "postcss": "^8.5.25",
       "nanoid@3": "^3.3.18"
     }
+  },
+  "dependencies": {
+    "altcha-lib": "2.10.0"
   }
 }

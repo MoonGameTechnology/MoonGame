@@ -16,7 +16,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t, LOCALE } from '../../localization/runtime';
 import { readSession, saveSession } from '../../decisions/sessionStore';
 
-vi.mock('./commanderSetup', () => ({ chooseCommander: (login: string) => Promise.resolve({ login, portrait: 7 }) }));
+const commander = vi.hoisted(() => ({ error: '' }));
+vi.mock('./commanderSetup', () => ({ chooseCommander: async (_initial: string, confirm: (choice: {login: string; portrait: number}) => Promise<string | null>) => {
+  const choice = {login: 'Orion', portrait: 7};
+  commander.error = await confirm(choice) ?? '';
+  return commander.error ? null : choice;
+} }));
+vi.mock('./registrationCode', () => ({requestRegistrationCode: async () => 'verified-email-ticket'}));
 
 const BASE = 'ws://srv.test:8080';
 const HTTP = 'http://srv.test:8080';
@@ -287,7 +293,7 @@ describe('REFM-218 — приветствие', () => {
     answer(reply(200, { enabled: true }));
     await settle();
     expect(stages()).toEqual(['cregister']);
-    expect(el('crnick').value).not.toBe('');
+    expect(page.has('crnick')).toBe(false);
     expect([el('crpass').value, focused, env.status.at(-1)]).toEqual(['', '', '']);
     expect(env.hub).toEqual([]);
   });
@@ -493,7 +499,9 @@ describe('REFM-218 — регистрация', () => {
     click('cnew');
     await settle();
     el('cr-accept').checked = true;
-    el('crnick').value = ' Orion ';
+    el('crmail').value = 'me@mail.test';
+    click('crsend'); await settle();
+    el('crcode').value = '012345';
     return booted;
   }
 
@@ -501,6 +509,7 @@ describe('REFM-218 — регистрация', () => {
     const { env } = await onRegister();
     click('crback'); click('cnew'); await settle();
     expect(el('cr-accept').checked).toBe(false);
+    el('crmail').value = 'me@mail.test';
     el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
     enter('crpass2'); await settle();
     expect([focused, env.status.at(-1), posted('/auth/register')]).toEqual(['cr-accept', t('welcome.terms-required'), []]);
@@ -522,7 +531,7 @@ describe('REFM-218 — регистрация', () => {
 
   it('нетронутая форма не красная; правило пароля и повтор обновляются при вводе', async () => {
     const { env } = await onRegister();
-    expect([el('crnick').ariaInvalid, el('crpass').ariaInvalid, el('crpass2').ariaInvalid]).toEqual([null, null, null]);
+    expect([el('crpass').ariaInvalid, el('crpass2').ariaInvalid]).toEqual([null, null]);
     el('crpass').fire('blur');
     expect(el('crpass').ariaInvalid).toBeNull();
     el('crpass').value = 'short';
@@ -540,23 +549,13 @@ describe('REFM-218 — регистрация', () => {
     expect([el('crpass').ariaInvalid, el('crpass2').ariaInvalid]).toEqual([null, null]);
   });
 
-  it('занятый ник красный до его исправления, остальные поля его ошибку не стирают', async () => {
-    const { env } = await onRegister();
-    server['/auth/login'] = () => reply(401);
-    server['/auth/register'] = () => reply(409, { error: 'E_LOGIN_TAKEN' });
+  it('занятый позывной возвращает ошибку диалогу портрета', async () => {
+    await onRegister();
+    server['/auth/register'] = () => reply(409, {error: 'E_LOGIN_TAKEN'});
     el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
-    click('crgo');
-    await settle();
-    expect([el('crnick').ariaInvalid, el('crpass').ariaInvalid, focused, env.status.at(-1)])
-      .toEqual(['true', null, 'crnick', t('acc.nick.taken')]);
-    el('crmail').value = 'mail@example.test';
-    el('crmail').fire('input');
-    expect([el('crnick').ariaInvalid, env.status.at(-1)]).toEqual(['true', t('acc.nick.taken')]);
-    el('crnick').value = 'AnotherCommander';
-    el('crnick').fire('input');
-    expect([el('crnick').ariaInvalid, env.status.at(-1)]).toEqual([null, '']);
+    click('crgo'); await settle();
+    expect(commander.error).toBe('acc.nick.taken');
   });
-
   it('отказ старой формы не меняет исправленные поля и сессию', async () => {
     const { env } = await onRegister();
     let answer!: (value: Reply) => void;
@@ -565,16 +564,15 @@ describe('REFM-218 — регистрация', () => {
     el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
     click('crgo');
     await settle();
-    el('crnick').value = 'AnotherCommander';
-    el('crnick').fire('input');
+    el('crmail').value = 'another@example.test';
+    el('crmail').fire('input');
     const before = env.status.at(-1);
     answer(reply(409, { error: 'E_LOGIN_TAKEN' }));
     await settle();
-    expect([el('crnick').ariaInvalid, env.status.at(-1), env.hub, readSession(localStorage, BASE)])
-      .toEqual([null, before, [], null]);
+    expect([env.status.at(-1), env.hub, readSession(localStorage, BASE)]).toEqual([before, [], null]);
   });
 
-  it.each(['crnick', 'crmail', 'crpass', 'crpass2'])(
+  it.each(['crmail', 'crpass', 'crpass2'])(
     'успешная регистрация сохраняет созданный аккаунт после правки %s во время запроса', async (id) => {
       const { env } = await onRegister();
       let answer!: (value: Reply) => void;
@@ -615,30 +613,19 @@ describe('REFM-218 — регистрация', () => {
 
   it('несколько красных полей получают описание своей ошибки при фокусе', async () => {
     const { env } = await onRegister();
-    el('crnick').value = '<bad>';
     el('crmail').value = 'invalid-email';
     el('crpass').value = el('crpass2').value = 'short';
-    click('crgo');
-    await settle();
-    expect(['crnick', 'crmail', 'crpass'].map((id) => el(id).ariaInvalid)).toEqual(['true', 'true', 'true']);
-    expect(env.status.at(-1)).toBe(t('acc.nick.rule'));
-    expect(['crnick', 'crmail', 'crpass'].map((id) => el(id).getAttribute('aria-errormessage')))
-      .toEqual(['cstatus', null, null]);
-    el('crpass').focus();
-    expect(env.status.at(-1)).toBe(t('acc.pass.rule'));
-    expect(['crnick', 'crmail', 'crpass'].map((id) => el(id).getAttribute('aria-errormessage')))
-      .toEqual([null, null, 'cstatus']);
+    click('crgo'); await settle();
+    expect(['crmail', 'crpass'].map(id => el(id).ariaInvalid)).toEqual(['true','true']);
     el('crmail').focus();
     expect(env.status.at(-1)).toBe(t('acc.email.rule'));
-    expect(['crnick', 'crmail', 'crpass'].map((id) => el(id).getAttribute('aria-errormessage')))
-      .toEqual([null, 'cstatus', null]);
-    expect(['crnick', 'crmail', 'crpass'].map((id) => el(id).ariaInvalid)).toEqual(['true', 'true', 'true']);
+    expect(['crmail','crpass'].map(id => el(id).getAttribute('aria-errormessage'))).toEqual(['cstatus',null]);
     el('crpass').value = 'orbit-secret-pass';
     el('crpass').fire('input');
     el('crpass2').focus();
     expect(env.status.at(-1)).toBe(t('auth.pass-mismatch'));
-    expect(['crnick', 'crmail', 'crpass', 'crpass2'].map((id) => el(id).getAttribute('aria-errormessage')))
-      .toEqual([null, null, 'cstatus', 'cstatus']);
+    expect(['crmail', 'crpass', 'crpass2'].map((id) => el(id).getAttribute('aria-errormessage')))
+      .toEqual([null, 'cstatus', 'cstatus']);
   });
 
   it('серверное требование к паролю выделяет поле даже при пройденной местной проверке', async () => {
@@ -648,14 +635,11 @@ describe('REFM-218 — регистрация', () => {
     el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
     click('crgo');
     await settle();
-    expect([el('crpass').ariaInvalid, focused, env.status.at(-1)])
-      .toEqual(['true', 'crpass', t('acc.pass.rule')]);
-    el('crmail').fire('input');
-    expect(el('crpass').ariaInvalid).toBe('true');
+    expect(commander.error).toBe('acc.pass.rule');
+    expect(env.hub).toEqual([]);
   });
 
   it.each([
-    ['crnick', 'f_u_c_k', 'acc.nick.blocked'],
     ['crmail', 'a@b.test\r\nBcc:x@y.test', 'acc.email.rule'],
   ])('небезопасное поле %s возвращает фокус без запроса', async (id, value, key) => {
     const { env } = await onRegister();
@@ -678,11 +662,11 @@ describe('REFM-218 — регистрация', () => {
     await settle();
     // Поле обозревателя заполнено ДО адреса сервера: без него регистрация упиралась в
     // «введите позывной» и до сервера не доходила.
-    expect(env.nickAtServer).toEqual(['Orion']);
+    expect(env.nick).toBe('Orion');
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
       password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
-      email: 'me@mail.test',
+      email: 'me@mail.test', emailTicket: 'verified-email-ticket', emailCode: '012345',
     });
     expect([cell.get('void.nick'), el('crpass').value, el('crpass2').value]).toEqual([
       'Orion',
@@ -692,17 +676,15 @@ describe('REFM-218 — регистрация', () => {
     expect([env.status.at(-1), env.hub]).toEqual(['', [undefined]]);
   });
 
-  it('пустая почта на сервер не уходит вовсе', async () => {
+  it('смена почты требует новый код', async () => {
     await onRegister();
     freshAccount();
-    el('crpass').value = 'orbit-secret-pass';
-    el('crpass2').value = 'orbit-secret-pass';
-    click('crgo');
-    await settle();
-    expect(posted('/auth/register')[0]!.body).toEqual({
-      login: 'Orion',
-      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
-    });
+    el('crmail').value = 'other@example.test';
+    el('crmail').fire('input');
+    el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
+    click('crgo'); await settle();
+    expect(posted('/auth/register')).toEqual([]);
+    expect(focused).toBe('crsend');
   });
 
   it('отложенный заход в партию доигрывается и после регистрации', async () => {
@@ -720,8 +702,6 @@ describe('REFM-218 — регистрация', () => {
 
   it('Enter ведёт по полям, «Назад» возвращает к приветствию', async () => {
     const { env } = await onRegister();
-    enter('crnick');
-    expect(focused).toBe('crmail');
     enter('crmail');
     expect(focused).toBe('crpass');
     enter('crpass');

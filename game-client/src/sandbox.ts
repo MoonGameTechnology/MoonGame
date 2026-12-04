@@ -282,7 +282,7 @@ export function initSandbox(hooks: SandboxHooks): void {
       <div class="sbx-compare-picks">${pick('left', left, 'sandbox.compare.left')}${pick('right', right, 'sandbox.compare.right')}</div>
       <table class="sbx-compare"><thead><tr><th>${t('sandbox.compare.stat')}</th><th>${esc(displayUnit(left))}</th><th>${esc(displayUnit(right))}</th></tr></thead>
       <tbody><tr><th>${t('sandbox.compare.domain')}</th><td>${domain(left)}</td><td>${domain(right)}</td></tr>
-      ${rows.map(r => `<tr><th>${esc(t(r.label))}</th><td>${r.left}</td><td>${r.right}</td></tr>`).join('')}</tbody></table>`;
+      ${rows.map(r => `<tr><th>${esc(t(r.label))}</th><td>${r.left ?? '—'}</td><td>${r.right ?? '—'}</td></tr>`).join('')}</tbody></table>`;
   }
 
   function render(): void {

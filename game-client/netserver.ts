@@ -8,7 +8,7 @@ import { publicRegistrationTerms } from '../packages/server/src/registrationTerm
 import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
-import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
+import { hostMatchSettings, spawnCandidates, withMatchRules } from '../packages/server/src/matchSettings';
 import { CorpMaterials } from '../packages/server/src/corpMaterials';
 import { registerCorpMaterialsApi } from '../packages/server/src/corpMaterialsApi';
 import { jsonlTail, tailCount } from '../packages/server/src/jsonlTail';
@@ -180,7 +180,6 @@ import {
 } from './src/game';
 import { ActionGate } from '../packages/action-layer/src/index';
 import { isValidActionPayload } from '../packages/shared-core/src/actions/payloadSchemas';
-import type { PlayerId } from '../packages/shared-core/src/index';
 import { MS_PER_DAY } from '../packages/shared-core/src/index';
 import { type Identity, registerMatchCapabilitiesApi } from '../packages/server/src/matchApi';
 import { accountHeroStars, admitSeat, seatClaim } from '../packages/server/src/joinSeat';
@@ -725,7 +724,7 @@ async function createHostedMatch(
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
-  if (!restoredSnap) initialState = withGoldActions(initialState, goldActions);
+  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn);
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
   // A NET seat is not a bot: every seat here is claimable by a human, and the
@@ -1633,12 +1632,14 @@ const server = createMultiplayerServer({
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
       // session JWT the join route below authenticates.
-      registerAuthApi(app, {
+      const authMail = mailerFromEnv();
+      const verifyRegistration = registerAuthApi(app, {
         verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
         securityAudit,
         users: userStore,
         onRegistered,
-        sendRecoveryMail: recoveryMailer(mailerFromEnv()),
+        sendRecoveryMail: recoveryMailer(authMail),
+        registrationMail: authMail ?? null,
         signSession: authCfg.signSession!,
         verifySession: authCfg.verifySession!,
         accountDeletionEnabled: !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1',
@@ -1666,7 +1667,7 @@ const server = createMultiplayerServer({
           : {}),
       });
       if (vk) registerVkLogin(app, vk, userStore, authCfg.signSession!);
-      mountDiscordOAuth(app, { users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
+      mountDiscordOAuth(app, { verifyRegistration, users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».
@@ -1837,8 +1838,7 @@ const server = createMultiplayerServer({
             : await accountStore.resolveSeat(
                 id,
                 login,
-                playablePlayerIds(room.state),
-                preferredSlot as PlayerId | undefined,
+                ...spawnCandidates(playablePlayerIds(room.state), room.state.match.randomSpawn, preferredSlot),
               );
           const claim = seatClaim({
             resolved,

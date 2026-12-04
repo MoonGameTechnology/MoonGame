@@ -3,6 +3,7 @@
 /** Real production-bundle HTTP/WS smoke, isolated memory host, one actual human
  * socket. Covers bot DM admission, sparse scheduling and flood/privacy bounds.
  * Delayed replies and diplomatic consent are covered by fake-clock unit tests. No production database, mailer or external service is inherited. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -140,6 +141,8 @@ try {
     BOT_JOIN_MAX_MS: '1000',
   });
   hostStartedAt = Date.now();
+  const inbox = await testRegistrationMail();
+  Object.assign(env, inbox.env);
   server = spawn(process.execPath, [bundle], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   server.once('error', (error) => {
     spawnError = error;
@@ -164,7 +167,7 @@ try {
     '/auth/register',
     {
       method: 'POST',
-      body: JSON.stringify({ login: `BotChat${randomBytes(4).toString('hex')}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), login: `BotChat${randomBytes(4).toString('hex')}`, password }),
     },
     201,
   );

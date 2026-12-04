@@ -1,3 +1,4 @@
+import { isPrivateMatch } from '../../packages/protocol/src/privateMatch';
 import { stockCardName } from './stockCardName';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
@@ -131,7 +132,8 @@ export function resumeMatchPurchases(entering = false): void {
 
 export function cardsAvailable(): boolean {
   resumeMatchPurchases();
-  return !!serverMatchId();
+  const matchId = serverMatchId();
+  return !!matchId && !isPrivateMatch(matchId);
 }
 
 export function speedupPaid(): boolean {

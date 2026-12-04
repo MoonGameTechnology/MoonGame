@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { SignJWT, jwtVerify } from 'jose';
-import { blockedPublicName, closedInput, PORTRAIT_COUNT, reservedStaffName, validLogin } from '@void/protocol';
+import { blockedPublicName, closedInput, parseRecoveryEmail, PORTRAIT_COUNT, reservedStaffName, validLogin } from '@void/protocol';
 import { pwFingerprint } from './authApi';
 import type { DiscordOAuthDeps } from './discordOAuth';
 import { hashPassword } from './password';
@@ -18,7 +18,7 @@ export function registerDiscordCommanderSetup(app: FastifyInstance, deps: Discor
     reply.header('Cache-Control', 'no-store');
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const body = request.body;
-    if (!closedInput(body, ['ticket', 'login', 'portrait', 'acceptedTerms']) || typeof body.ticket !== 'string')
+    if (!closedInput(body, ['ticket', 'login', 'portrait', 'acceptedTerms', 'email', 'emailTicket', 'emailCode']) || typeof body.ticket !== 'string')
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
     let subject;
     try {
@@ -33,8 +33,12 @@ export function registerDiscordCommanderSetup(app: FastifyInstance, deps: Discor
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
     const receipt = registrationReceipt(body.acceptedTerms, now());
     if (receipt === false) return reply.code(400).send({ error: 'E_TERMS_VERSION' });
+    const email = parseRecoveryEmail(body.email);
+    if (await deps.users.findUser(login)) return reply.code(409).send({ error: 'E_LOGIN_TAKEN' });
+    if (deps.verifyRegistration && !deps.verifyRegistration(email, body.emailTicket, body.emailCode))
+      return reply.code(403).send({ error: 'E_REGISTRATION_CODE' });
     const hash = await hashPassword(randomBytes(32).toString('hex'));
-    const created = await deps.users.createUser(login, hash, undefined, receipt, { discordId: subject, portrait });
+    const created = await deps.users.createUser(login, hash, deps.verifyRegistration ? email ?? undefined : undefined, receipt, { discordId: subject, portrait });
     if (!created.ok) return reply.code(409).send({ error: created.code });
     await deps.onRegistered?.(created.userId, login).catch(() => undefined);
     const token = await deps.signSession(created.userId, login, pwFingerprint(hash));

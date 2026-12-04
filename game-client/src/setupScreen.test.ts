@@ -400,6 +400,20 @@ describe('REFM-212 — двери гида и сети', () => {
     expect([env.polls, el('setupgo').disabled]).toEqual([polls + 1, true]);
   });
 
+  it('случайный старт сохраняет выбор фракции и учёного и не требует выбора мира', async () => {
+    const { screen, env } = await boot();
+    screen.openSetup('hub');
+    const offer = entryOffer([seat('p1', NEXUS[0]!, false)]);
+    screen.enterNetSetup('m1', 'nexus', offer, undefined, true);
+    screen.updateNetOffer('m1', entryOffer([seat('p1', NEXUS[0]!, true)]));
+    expect(el('setupgo').disabled).toBe(true);
+    screen.updateNetOffer('m1', offer);
+    expect(el('setupgo').disabled).toBe(false);
+    expect(el('setuphint').textContent).toBe(t('setup.random-spawn'));
+    el('setupgo').click();
+    expect(env.joined).toEqual([['m1', undefined, 'azure', ['overseer']]]);
+  });
+
   it('сетевой выбор предлагает только дома сессии и не переносит недоступный дом из соло', async () => {
     const { screen, env } = await boot();
     screen.openSetup('hub');
@@ -585,7 +599,7 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
 
   it('сетевой вход открывает экран, затем ставит сетевой режим; опрос отдаёт места владельцу', () => {
     expect(body('openSeatPicker', JOIN)).toMatch(
-      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed\);/,
+      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn\);/,
     );
     expect(body('startNetSetupPoll', JOIN)).toContain(
       'updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));',

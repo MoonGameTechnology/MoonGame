@@ -38,6 +38,7 @@ import type { UserStore } from './store/types';
  */
 
 export interface DiscordOAuthDeps {
+  verifyRegistration?: ReturnType<typeof import('./registrationVerification').registrationVerification>;
   users: UserStore;
   /** Тот же эмитент сессий, что у `/auth/login` (serverConfig). */
   signSession(accountId: string, login: string, pwfp: string, authTime?: number): Promise<string>;
@@ -186,7 +187,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
         return success(token, existing.login);
       }
 
-      if (setup || (redeem && (request.body as { setup?: boolean }).setup === true)) {
+      if (deps.verifyRegistration || setup || (redeem && (request.body as { setup?: boolean }).setup === true)) {
         const ticket = await setupTicket(profile.id);
         const login = discordLoginCandidate(profile as DiscordProfile);
         reply.header('Cache-Control', 'no-store');
@@ -267,6 +268,7 @@ export function mountDiscordOAuth(
   deps: {
     users: UserStore;
     signSession: DiscordOAuthDeps['signSession'];
+    verifyRegistration?: DiscordOAuthDeps['verifyRegistration'];
     onRegistered?(accountId: string, login: string): Promise<void>;
     fallbackOrigin?: string;
     env?: Record<string, string | undefined>;
@@ -279,6 +281,7 @@ export function mountDiscordOAuth(
   registerDiscordOAuth(app, {
     users: deps.users,
     signSession: deps.signSession,
+    verifyRegistration: deps.verifyRegistration,
     onRegistered: deps.onRegistered,
     clientOrigin,
     stateSecret: `${env.AUTH_JWT_SECRET ?? ''}:discord-state`,

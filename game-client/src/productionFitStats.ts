@@ -31,7 +31,6 @@ const groundLabels = {
   attack: 'dossier.stat.datk.name',
   defense: 'dossier.stat.ddef.name',
   hp: 'dossier.stat.hp.name',
-  speed: 'dossier.stat.spd.name',
 };
 
 export function groundProfileHtml(preview: readonly LoadoutStatLine[], portrait: string): string {

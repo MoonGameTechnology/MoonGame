@@ -357,6 +357,9 @@ export function topAnchored(view: Pick<SpotlightView, 'target' | 'stage'>, mode:
 export interface RunningTour {
   /** Report a game action so an `action` step can advance. */
   notifyAction(type: string): void;
+  /** Only the expanded hint is a dismissible UI layer. The compact guide stays in the match. */
+  readonly hintOpen: boolean;
+  collapseHint(): void;
   /** Force-stop (as if «Пропустить»). */
   stop(): void;
   readonly active: boolean;
@@ -555,6 +558,10 @@ export function startTour(
       tour.notifyAction(type);
       map?.accepted?.(type);
     },
+    get hintOpen() {
+      return running && o.root.style.display === 'block' && !o.root.classList.contains('sl-quiet');
+    },
+    collapseHint: () => tour.collapse(),
     stop: () => close('exited'),
     get active() {
       return running;

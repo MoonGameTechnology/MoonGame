@@ -80,7 +80,7 @@ export interface SetupScreenHost {
   /** Старт схватки по собранной настройке. */
   startMatch(setup: SetupConfig): void;
   /** Войти в сетевую партию с выбранным местом — в ЭТОЙ же странице. */
-  joinMatch(matchId: string, slot: string, faction: string | undefined, scientists: readonly string[]): void;
+  joinMatch(matchId: string, slot: string | undefined, faction: string | undefined, scientists: readonly string[]): void;
   /** Подпись карты — та же, что в строке обозревателя партий. */
   mapLabel(mapId: string): string;
   /** Цвета карты матча: твой (настройка «свой цвет») и соперника (выбранная палитра).
@@ -187,7 +187,7 @@ const setupShips: ShipLoadout[] = DEFAULT_SHIP_LOADOUTS.map((l) => ({
  *  правке. Меняется не разметка, а источник данных: кандидаты приходят от сервера, а не
  *  из `START_CANDIDATES`, занятые миры видны и не выбираются, а выбор карты, боты и
  *  скорость времени скрыты (класс экрана `net`): в сетевом матче это не твои решения. */
-export let netSetup: { matchId: string; offer: EntryOffer } | null = null;
+export let netSetup: { matchId: string; randomSpawn?: boolean; offer: EntryOffer } | null = null;
 
 /** Network choices come from this session, intersected with playable houses. */
 function setupHouseIds(): string[] {
@@ -423,7 +423,8 @@ function renderSetup(): void {
         ? 'setup.map.frontier-info'
         : 'setup.map.nexus-info',
   );
-  renderSetupMap();
+  setupEl.classList.toggle('random-spawn', !!netSetup?.randomSpawn);
+  if (!netSetup?.randomSpawn) renderSetupMap();
   renderSetupSlots();
   renderSetupCouncil();
   for (const c of Array.from(setupSpeedEl.querySelectorAll('[data-spd]')))
@@ -440,12 +441,13 @@ function renderSetup(): void {
     setupSubEl.innerHTML =
       `<b>${esc(game.mapLabel(setupMapId))}</b><span class="mid">${esc(netSetup.matchId)}</span>` +
       `<span>${esc(t('setup.net.free', { n: free, m: worlds.length }))}</span>`;
-    const ready = netStartEnabled(slotForWorld(setupStart), worlds);
+    const ready = netSetup.randomSpawn ? free > 0 : netStartEnabled(slotForWorld(setupStart), worlds);
     setupGoEl.disabled = !ready;
     setupGoEl.textContent = t('seatpick.go');
     setupHintEl.textContent =
       free === 0
         ? t('seatpick.none-free')
+        : netSetup.randomSpawn ? t('setup.random-spawn')
         : ready
           ? t('setup.home.pick', { home: homeName(setupStart) })
           : t('setup.map-hint');
@@ -572,10 +574,10 @@ export function prepareGuidedSetup(): void {
 
 /** Сетевой вход (ENTRY-2): экран уже открыт `openSetup('hub')`, карта и места пришли от
  *  сервера. Опрос мест заводит вызывающий. */
-export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string): void {
+export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string, randomSpawn = false): void {
   layoutSeed = seed;
   setupMapId = mapPreset(mapId).id;
-  netSetup = { matchId, offer };
+  netSetup = { matchId, offer, randomSpawn };
   setupScientists = ['overseer'];
   scientistStock = { shards: { overseer: 100 }, thresholds: { overseer: 100 } };
   const generation = ++stockGeneration;
@@ -603,7 +605,7 @@ export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: 
  *  отбрасывают. */
 export function updateNetOffer(matchId: string, offer: EntryOffer): void {
   if (!netSetup || netSetup.matchId !== matchId) return;
-  netSetup = { matchId, offer };
+  netSetup = { ...netSetup, offer };
   const houseLost = !!setupFaction && !setupHouseIds().includes(setupFaction);
   if (houseLost) setupFaction = '';
   const fate = reconcileSelection(slotForWorld(setupStart), netSetup.offer.worlds);
@@ -619,7 +621,7 @@ export function updateNetOffer(matchId: string, offer: EntryOffer): void {
 
 /** Выбрать стартовый мир тапом, щелчком или с клавиатуры. */
 function pickStart(pick: string): void {
-  if (!setupCandidateIds().includes(pick)) return;
+  if (netSetup?.randomSpawn || !setupCandidateIds().includes(pick)) return;
   // Занятый мир виден, но не выбирается (`entrySetup.ts`, правило 2). Молча
   // проигнорировать тап нельзя — это выглядит как непрожатая кнопка, поэтому говорим,
   // что случилось.
@@ -779,10 +781,10 @@ export function initSetupScreen(host: SetupScreenHost): void {
     // впуска кнопка заперта, чтобы второе нажатие не звонило второй раз.
     if (netSetup) {
       const slot = slotForWorld(setupStart);
-      if (!slot) return; // кнопка и так заперта, но выбор мог протухнуть между рендерами
+      if (netSetup.randomSpawn ? !netSetup.offer.free : !slot) return; // кнопка и так заперта, но выбор мог протухнуть между рендерами
       game.stopNetPoll();
       (setupGoEl as HTMLButtonElement).disabled = true;
-      game.joinMatch(netSetup.matchId, slot, setupFaction || undefined, setupScientists);
+      game.joinMatch(netSetup.matchId, slot ?? undefined, setupFaction || undefined, setupScientists);
       return;
     }
     const sandbox = !__PLAYER_BUILD__ && ($('setupsandbox') as HTMLInputElement).checked;

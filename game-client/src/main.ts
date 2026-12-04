@@ -3104,14 +3104,8 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'profile', isOpen: () => shown('profile'), close: () => profile?.close() }, // z57
   // --- окна и карточки (z51…z44) ---
   { id: 'rescard', isOpen: () => resCardEl.classList.contains('show'), close: () => resCardEl.classList.remove('show') }, // z51
-  // Обучающий тур (ONB-1): его панели глотают клики, так что без этой ступени игрок в
-  // туре заперт. Проба идёт по ЖИВОСТИ тура, а не только по узлу: если stop() почему-то
-  // не уберёт подсветку, лестница всё равно не залипнет в «открыто».
-  {
-    id: 'spotlight',
-    isOpen: () => activeTour?.active === true && document.getElementById('spotlight') !== null,
-    close: () => activeTour?.stop(), // ровно кнопка «Пропустить»
-  }, // z50
+  // Dismissing a hint must leave the guide, its current step and its reopen button alive.
+  { id: 'spotlight', isOpen: () => activeTour?.hintOpen === true, close: () => activeTour?.collapseHint() }, // z50
   {
     id: 'playercard',
     isOpen: () => shown('playercard'),
@@ -3340,6 +3334,8 @@ window.addEventListener('keydown', (e) => {
   const typing = !!el && typingTarget(el.tagName, el.isContentEditable);
   const empty = !!el && 'value' in el && (el as HTMLInputElement).value === '';
   if (!escapeConsultsLadder(e.key, typing, empty)) return;
+  // A fullscreen Escape belongs to the browser. Preserve the current lesson and its panels.
+  if (activeTour?.active && (document.fullscreenElement || window.matchMedia('(display-mode: fullscreen)').matches)) return;
   if (closeTopLayer()) {
     snd.play('close');
     e.preventDefault();

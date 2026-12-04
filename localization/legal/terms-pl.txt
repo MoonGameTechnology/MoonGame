@@ -1,5 +1,5 @@
 Umowa użytkownika Averion
-Wersja 1.1 z 28 listopada 2026 r.
+Wersja 1.2 z 4 grudnia 2026 r.
 
 1. Dostawca gry
 Bezpłatną grę sieciową Averion udostępnia Maksim Wasiljewicz Zacharow jako osoba fizyczna. Pytania dotyczące gry, dostępu i przetwarzania danych osobowych można kierować na adres jorjeksonmaikle@gmail.com.
@@ -11,7 +11,7 @@ Przed utworzeniem konta można przeczytać umowę i zasady społeczności. W wer
 Możesz bezpłatnie zainstalować grę na swoich urządzeniach i korzystać z niej do gry na własny użytek. Prawa do kodu, oprawy, muzyki i tekstów pozostają przy ich właścicielach. Klasyfikację wiekową podano na karcie gry. Osoby niepełnoletnie uczestniczą za zgodą przedstawiciela ustawowego w przypadkach przewidzianych prawem.
 
 4. Konto i rozgrywki
-Do gry w sieci potrzebne są pseudonim i hasło. Podanie adresu e-mail do odzyskiwania dostępu jest dobrowolne. Zachowaj hasło w tajemnicy. Jeśli ktoś inny uzyskał dostęp do konta, zmień hasło lub skontaktuj się z pomocą techniczną. Nie podawaj hasła w zgłoszeniu.
+Do gry w sieci potrzebne są pseudonim i hasło. Aby utworzyć konto, trzeba potwierdzić adres e-mail. Tego adresu można też użyć do odzyskania dostępu. Zachowaj hasło w tajemnicy. Jeśli ktoś inny uzyskał dostęp do konta, zmień hasło lub skontaktuj się z pomocą techniczną. Nie podawaj hasła w zgłoszeniu.
 Rozgrywki toczą się w czasie rzeczywistym także wtedy, gdy jesteś poza siecią. Wyniki, nagrody i przedmioty w grze zależą od jej zasad. Jednostek gry używa się w jej obrębie. Umowa o bezpłatny dostęp nie upoważnia do pobierania opłat.
 
 5. Komunikacja i ograniczenia

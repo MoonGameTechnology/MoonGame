@@ -1,5 +1,5 @@
 Averion User Agreement
-Version 1.1 of 28 November 2026
+Version 1.2 of 4 December 2026
 
 1. Game provider
 Maksim Vasilyevich Zakharov, a private individual, provides the free online game Averion. For questions about the game, access or the processing of personal data, write to jorjeksonmaikle@gmail.com.
@@ -11,7 +11,7 @@ You can read this agreement and the community rules before creating an account. 
 You may install the game on your devices free of charge and use it for personal play. Rights to the code, artwork, music and text remain with their respective owners. The age rating appears in the game listing. Minors participate with the consent of their legal representative where required by law.
 
 4. Accounts and matches
-Online play requires a callsign and password. Providing a recovery email address is optional. Keep your password secret. If someone else gains access, change your password or contact support. Do not include your password in your message.
+Online play requires a callsign and password. You must verify an email address to create a new account. You can also use this address to recover access. Keep your password secret. If someone else gains access, change your password or contact support. Do not include your password in your message.
 Matches continue in real time even while you are offline. The game rules determine outcomes, rewards and in-game items. In-game units are used within the game. Accepting free access does not authorize any charges.
 
 5. Communication and restrictions

@@ -1,3 +1,4 @@
+import { registrationInbox } from './registrationEmail.fixture';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
 import { Pool } from 'pg';
@@ -153,7 +154,9 @@ it('a legacy in-memory identity also has no registration entitlement', async () 
 it('recovers after an interrupted registration hook; session-only API refuses forged XP, degree and targets', async () => {
   const f = memory();
   const app = Fastify();
+  const inbox = registrationInbox();
   registerAuthApi(app, {
+    registrationMail: inbox.send,
     users: f.users,
     signSession: async (id) => id,
     scryptParams: { N: 1024, r: 8, p: 1 },
@@ -173,7 +176,7 @@ it('recovers after an interrupted registration hook; session-only API refuses fo
     const created = await app.inject({
       method: 'POST',
       url: '/auth/register',
-      payload: { login: 'MedalNewcomer', password: 'Saffron planets arrive 2049!' },
+      payload: { login: 'MedalNewcomer', password: 'Saffron planets arrive 2049!', ...await inbox.confirmation(app, 'medal@example.test') },
     });
     expect(created.statusCode).toBe(201);
     const id = created.json<{ accountId: string }>().accountId;

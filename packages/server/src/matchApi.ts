@@ -104,6 +104,7 @@ export interface MatchApiDeps {
     modeId?: string;
     timeScale?: number;
     goldActions?: boolean;
+    randomSpawn?: boolean;
   }): Promise<CreatedMatch>;
   /** Настройки, которые хост умеет применить к новой партии (`matchSettings.ts`). */
   settings?: MatchSettingsPolicy;
@@ -251,7 +252,7 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       };
       const choice = Object.keys(picked).length ? picked : undefined;
       const seed = async () => {
-        if (privateRoom) return createMatch({ ...choice, reservedId: await deps.privateRooms!.reserve(who!, password as string) });
+        if (privateRoom) return createMatch({ ...choice, goldActions: false, reservedId: await deps.privateRooms!.reserve(who!, password as string) });
         return choice ? createMatch(choice) : createMatch();
       };
       if (who && deps.ongoingCreatedMatchIds) {
@@ -434,6 +435,7 @@ export interface SeatView {
 
 /** A match's seating, as the host knows it — independent of who is asking. */
 export interface SeatLayout {
+  randomSpawn?: boolean;
   /** Factions offered by the map, independent of occupied players' choices. */
   houses?: string[];
   mapId?: string;
@@ -517,7 +519,7 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
     const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
       ? { ...seat, name: seat.nick ?? '', faction: '' }
       : seat);
-    return { seats, ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
+    return { seats, ...(layout.randomSpawn ? { randomSpawn: true } : {}), ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
   // M5.3: the board itself, for the same callers as its seats. The layout is a pure
   // function of the map and seed the seats already name, so it tells nothing new.

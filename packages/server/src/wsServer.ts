@@ -1,14 +1,14 @@
+import { spawnCandidates } from './matchSettings';
 import { validSeatName } from '@void/protocol';
 import { boundedReadiness } from './readiness';
 import { registerSafeNotFound } from './httpNotFound';
 import type { SecurityAudit } from './securityAudit';
-import { playablePlayerIds } from '@void/shared-core';
+import { playablePlayerIds, type PlayerId } from '@void/shared-core';
 import { seatConfirmAction } from './joinSeat';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Duplex } from 'node:stream';
-import type { PlayerId } from '@void/shared-core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { WebSocket, WebSocketServer, type PerMessageDeflateOptions } from 'ws';
 import type { MatchRoom } from './matchRoom';
@@ -824,7 +824,7 @@ export function createMultiplayerServer(
             }
           }
           const seats = playablePlayerIds(room.state) as PlayerId[];
-          const seat = await accountStore.resolveSeat(room.id, nick, seats);
+          const seat = await accountStore.resolveSeat(room.id, nick, ...spawnCandidates(seats, room.state.match.randomSpawn));
           if (!seat) {
             refuseWithReason(room.id, 'E_MATCH_FULL'); // every side already taken by another nick
             return;
@@ -869,7 +869,7 @@ export function createMultiplayerServer(
               }
             }
             const seats = playablePlayerIds(room.state) as PlayerId[];
-            const seat = await accountStore.resolveSeat(room.id, nick, seats);
+            const seat = await accountStore.resolveSeat(room.id, nick, ...spawnCandidates(seats, room.state.match.randomSpawn));
             if (!seat) {
               refuseWithReason(room.id, 'E_MATCH_FULL'); // every side already taken by another nick
               return;

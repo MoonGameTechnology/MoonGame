@@ -1,4 +1,5 @@
 // Real independent-process failure test. Only explicitly named local test databases.
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -34,8 +35,6 @@ function launch(file, env, name) {
     'PROD',
     'TLS_KEY_FILE',
     'TLS_CERT_FILE',
-    'RESET_BASE_URL',
-    'SMTP_HOST',
     'AUTH_JWT_PREVIOUS_SECRET',
     'AUTH_JWT_PREVIOUS_UNTIL',
   ])
@@ -84,9 +83,12 @@ const gamePort = Number(process.env.GAME_TEST_PORT ?? 18891),
 let corp;
 const db = new Pool({ connectionString: gameUrl });
 try {
+  const inbox = await testRegistrationMail();
+  const gameBase = `http://127.0.0.1:${gamePort}`;
   const game = launch(
     'packages/server/dist/proto-server.mjs',
     {
+      ...inbox.env,
       HOST: '127.0.0.1',
       PORT: String(gamePort),
       DATABASE_URL: gameUrl,
@@ -108,6 +110,7 @@ try {
   await ready(corpPort, corp);
   const suffix = randomBytes(5).toString('hex');
   const registered = await request(gamePort, '/auth/register', null, {
+    ...await inbox.verification(gameBase),
     login: `Probe${suffix}`,
     password: 'Synthetic-Playtest-762!',
   });
@@ -133,6 +136,7 @@ try {
   assert.equal((await request(gamePort, '/arsenal/me', token)).status, 200);
   assert.equal((await request(gamePort, '/matches', token)).status, 200);
   const newAccount = await request(gamePort, '/auth/register', null, {
+    ...await inbox.verification(gameBase),
     login: `Other${suffix}`,
     password: 'Synthetic-Playtest-762!',
   });

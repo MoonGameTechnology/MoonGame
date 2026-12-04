@@ -26,7 +26,7 @@ export interface SwarmCodexRows {
     known: boolean;
     max: number;
     runs: number;
-    stats: { attack: number; defense: number; hp: number; speed: number };
+    stats: { attack: number; defense: number; hp: number; speed?: number };
   }>;
   modules: Array<{ name: string; desc: string; known: boolean; evidence: 'intercept' | 'brood' | null; n: number }>;
   buildings: Array<{ name: string; known: boolean }>;
@@ -40,7 +40,7 @@ export function swarmCodexHtml(c: SwarmCodexRows): string {
   const units = c.units
     .map((u) =>
       u.known
-        ? `<article class="sz-codex-card"><b>${esc(u.name)}</b><p class="stats"><span>⚔ ${u.stats.attack}</span><span>🛡 ${u.stats.defense}</span><span title="${esc(t('stat.hp'))}">♥ ${u.stats.hp}</span><span title="${esc(t('stat.speed'))}">➤ ${u.stats.speed}</span></p><small>${esc(t('sector-zero.codex.unit.seen', { n: u.max, r: u.runs }))}</small></article>`
+        ? `<article class="sz-codex-card"><b>${esc(u.name)}</b><p class="stats"><span>⚔ ${u.stats.attack}</span><span>🛡 ${u.stats.defense}</span><span title="${esc(t('stat.hp'))}">♥ ${u.stats.hp}</span>${u.stats.speed === undefined ? '' : `<span title="${esc(t('stat.speed'))}">➤ ${u.stats.speed}</span>`}</p><small>${esc(t('sector-zero.codex.unit.seen', { n: u.max, r: u.runs }))}</small></article>`
         : unknown,
     )
     .join('');
