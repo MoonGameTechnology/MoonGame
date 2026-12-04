@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const zh: Record<string, string> = {
+  "browser.create.cards": "资源和加速卡",
+  "browser.create.spawn": "起始星球",
+  "browser.create.spawn.choose": "玩家选择",
+  "browser.create.spawn.random": "随机",
+  "setup.random-spawn": "加入时将随机分配一个空闲星球。",
   'arsenal.tab.skills': '技能',
   'arsenal.skills.rank': '卡牌等级 {rank}',
   'arsenal.skills.uncollected': '尚未获得此卡牌',
@@ -804,7 +809,6 @@ export const zh: Record<string, string> = {
   'browser.create.cancel': '取消',
   'browser.create.confirm': '创建对局',
   'browser.create.speed-hint': '1 现实小时 = {n} 游戏小时',
-  'browser.create.gold': '使用主权币的行动',
   'browser.create.gold.on': '允许',
   'browser.create.gold.off': '禁止',
   'browser.day': '第 {n} 天',

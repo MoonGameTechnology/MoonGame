@@ -45,6 +45,7 @@ export interface MatchCreateChoice {
   preparationMinutes?: number;
   timeScale?: number;
   goldActions?: boolean;
+  randomSpawn?: boolean;
 }
 
 /** Ряд кнопок-сегментов с одним выбранным. */
@@ -81,7 +82,7 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     options.goldActions && choice.goldActions !== undefined
       ? segments(
           'gold',
-          'browser.create.gold',
+          'browser.create.cards',
           [
             { value: 'on', text: t('browser.create.gold.on') },
             { value: 'off', text: t('browser.create.gold.off') },
@@ -98,8 +99,12 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     (options.preparation ? `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.preparation'))}</span>` +
       `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${choice.preparationMinutes ?? 0}" aria-describedby="mcd-preparation-hint"></label>` +
       `<p class="mcd-hint" id="mcd-preparation-hint">${esc(t('browser.create.preparation-hint'))}</p>` : '') +
+    (options.randomSpawn ? segments('spawn', 'browser.create.spawn', [
+      { value: 'choose', text: t('browser.create.spawn.choose') },
+      { value: 'random', text: t('browser.create.spawn.random') },
+    ], choice.randomSpawn ? 'random' : 'choose') : '') +
     speed +
-    gold + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
+    (gold && !options.privateOnly ? '<div data-card-setting>' + gold + '</div>' : '') + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
     (options.allowPress ? `<label class="mcd-press"><input type="checkbox" data-allow-press${choice.allowPress ? ' checked' : ''}>${esc(t('press.allow'))}</label>` : '') +
     `<div class="mcd-actions">` +
     `<button type="button" class="mbtn btn-quiet" data-mcd-cancel>${esc(t('browser.create.cancel'))}</button>` +
@@ -137,7 +142,12 @@ export function openMatchCreateDialog(
   const render = (): void => {
     dialog.innerHTML = matchCreateDialogHtml(choice, options);
   };
+  const syncPrivateCards = (): void => {
+    const field = dialog.querySelector<HTMLElement>('[data-card-setting]');
+    if (field) field.hidden = !!dialog.querySelector<HTMLInputElement>('[data-room-password]')?.value;
+  };
   render();
+  dialog.addEventListener('input', syncPrivateCards);
   dialog.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !dialog.contains(target)) return;
@@ -153,6 +163,7 @@ export function openMatchCreateDialog(
     const d = target.dataset;
     if (d.map) chosen = choice.mapId = d.map as MapId;
     else if (d.speed) choice.timeScale = Number(d.speed);
+    else if (d.spawn) choice.randomSpawn = d.spawn === 'random';
     else if (d.gold) choice.goldActions = d.gold === 'on';
     else if (target.hasAttribute('data-mcd-cancel')) return dialog.close();
     else if (target.hasAttribute('data-mcd-go')) {
@@ -161,7 +172,10 @@ export function openMatchCreateDialog(
       if (!name.reportValidity() || (preparation && !preparation.reportValidity()) || (password && !password.reportValidity())) return;
       if (trimmed) choice.name = trimmed;
       else delete choice.name;
-      if (value) choice.roomPassword = value;
+      if (value) {
+        choice.roomPassword = value;
+        if (options.goldActions) choice.goldActions = false;
+      }
       dialog.close();
       const { mapId, ...settings } = choice;
       return create(mapId, settings);
@@ -170,6 +184,7 @@ export function openMatchCreateDialog(
     render();
     const updated = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     if (updated) updated.value = value;
+    syncPrivateCards();
     dialog.scrollTop = scroll;
     dialog.querySelector<HTMLElement>(`[aria-pressed="true"][data-${Object.keys(d)[0]}]`)?.focus();
   });

@@ -2,6 +2,11 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  "browser.create.cards": "Karty zasobów i przyspieszeń",
+  "browser.create.spawn": "Świat startowy",
+  "browser.create.spawn.choose": "Wybór gracza",
+  "browser.create.spawn.random": "Losowy",
+  "setup.random-spawn": "Przy dołączeniu otrzymasz losowy wolny świat.",
   'arsenal.tab.skills': 'Umiejętności',
   'arsenal.skills.rank': 'Ranga karty {rank}',
   'arsenal.skills.uncollected': 'Karta jeszcze niezdobyta',

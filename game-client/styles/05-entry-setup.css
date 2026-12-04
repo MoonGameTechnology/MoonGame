@@ -806,3 +806,5 @@ dialog.commander-setup{width:min(440px,calc(100vw - 24px));max-height:calc(100dv
 .commander-setup footer{grid-row:5;display:flex;justify-content:space-between;gap:8px;}
 .commander-setup footer button{min-height:44px;padding:6px 12px;}
 .commander-setup p:empty{display:none;}
+
+#setup.random-spawn #setupmap, #setup.random-spawn #setuplegend { display: none; }

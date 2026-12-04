@@ -1,4 +1,4 @@
-import { hostMatchSettings } from './matchSettings';
+import { hostMatchSettings, spawnCandidates, withMatchRules } from './matchSettings';
 import { privateMatches } from './privateMatches';
 import { registerMailbox } from './accountMail';
 import { corpFoundingReader } from './corpFounding';
@@ -404,13 +404,14 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1,
   const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
   const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
+  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
   matchCount += 1;
   return { matchId, seats: Object.keys(seed.state.players) };
 };
 const matchApi: MatchApiDeps = {
-  settings: { ...hostMatchSettings(1), goldActions: false },
+  settings: hostMatchSettings(1),
   createMatch: request => createMatch(false, request?.reservedId, request?.timeScale, request),
   // Per-account create quota: running matches an account created through the route.
   ongoingCreatedMatchIds: account => stores.store.ongoingMatchIds(account),
@@ -438,11 +439,8 @@ const matchApi: MatchApiDeps = {
       : await accountStore.resolveSeat(
           matchId,
           nick,
-          Object.keys(snap.state.players),
-          preferredSlot,
+          ...spawnCandidates(Object.keys(snap.state.players), snap.state.match.randomSpawn, preferredSlot),
         );
-    // Какое место достаётся и переписывать ли дом — `joinSeat.ts` (там же причины, по
-    // которым AvA-ростер и возврат в свой матч выбор дома не применяют).
     const seatId = ava?.playerId ?? resolved?.playerId;
     const claim = seatClaim({
       avaPlayerId: ava?.playerId,

@@ -4,6 +4,11 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  "browser.create.cards": "Resource and speedup cards",
+  "browser.create.spawn": "Starting world",
+  "browser.create.spawn.choose": "Player choice",
+  "browser.create.spawn.random": "Random",
+  "setup.random-spawn": "You will receive a random free world when you join.",
   'market.book': "Orders",
   'market.history': "My trades",
   'market.history.empty': "No trades yet.",
@@ -847,7 +852,6 @@ export const en: Record<string, string> = {
   'browser.create.cancel': 'Cancel',
   'browser.create.confirm': 'Create match',
   'browser.create.speed-hint': '1 real hour = {n} game {n|hour|hours}',
-  'browser.create.gold': 'Sovereign actions',
   'browser.create.gold.on': 'Allowed',
   'browser.create.gold.off': 'Off',
   'browser.day': 'Day {n}',

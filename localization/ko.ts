@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ko: Record<string, string> = {
+  "browser.create.cards": "자원 및 가속 카드",
+  "browser.create.spawn": "시작 행성",
+  "browser.create.spawn.choose": "플레이어 선택",
+  "browser.create.spawn.random": "무작위",
+  "setup.random-spawn": "참가하면 비어 있는 행성이 무작위로 배정됩니다.",
   'arsenal.tab.skills': '스킬',
   'arsenal.skills.rank': '카드 등급 {rank}',
   'arsenal.skills.uncollected': '아직 획득하지 않은 카드',
@@ -804,7 +809,6 @@ export const ko: Record<string, string> = {
   'browser.create.cancel': '취소',
   'browser.create.confirm': '매치 만들기',
   'browser.create.speed-hint': '실제 1시간 = 게임 {n}시간',
-  'browser.create.gold': '수베렌 행동',
   'browser.create.gold.on': '허용',
   'browser.create.gold.off': '금지',
   'browser.day': '{n}일차',
