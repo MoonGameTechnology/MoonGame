@@ -126,5 +126,8 @@
       "postcss": "^8.5.25",
       "nanoid@3": "^3.3.18"
     }
+  },
+  "dependencies": {
+    "altcha-lib": "2.10.0"
   }
 }

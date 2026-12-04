@@ -200,3 +200,18 @@ it.each(['web', 'android'])('первый вход %s сохраняет выб�
   if (platform === 'web') expect(again.headers.location).toContain('#session=');
   else expect(again.json().token).toBeTruthy();
 });
+
+it('requires email proof even when a new Discord player opens the legacy sign-in URL', async () => {
+  const { app, users, profile } = host({
+    verifyRegistration: (email, ticket, code) => email === 'player@example.org' && ticket === 'issued' && code === '123456',
+  });
+  const state = await start(app);
+  const callback = await app.inject('/auth/discord/callback?code=c1&state=' + state);
+  const ticket = new URLSearchParams(new URL(callback.headers.location!).hash.slice(1)).get('commander');
+  expect(ticket).toBeTruthy();
+  const finish = (emailCode: string) => app.inject({ method: 'POST', url: '/auth/discord/commander',
+    payload: { ticket, login: 'Aurora', portrait: 9, email: 'player@example.org', emailTicket: 'issued', emailCode } });
+  expect((await finish('000000')).statusCode).toBe(403);
+  expect(await users.findByDiscordId(profile.id)).toBeNull();
+  expect((await finish('123456')).statusCode).toBe(201);
+});

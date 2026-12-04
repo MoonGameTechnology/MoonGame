@@ -97,8 +97,8 @@ import { LazyRoomRegistry, revokeAccountConnections } from './roomRegistry';
 import { buildVersion } from './buildVersion';
 
 export async function startServer({
-  sendRecoveryMail,
-}: { sendRecoveryMail?: RecoveryMailer } = {}): Promise<void> {
+  sendRecoveryMail, registrationMail,
+}: { sendRecoveryMail?: RecoveryMailer; registrationMail?: import('./authApi').Mailer } = {}): Promise<void> {
 /**
  * Runnable server entrypoint on the real simulation core. Hosts MANY matches from one
  * process via a LazyRoomRegistry (SV-4.0): each match is loaded from the store on the
@@ -656,11 +656,11 @@ const server = createMultiplayerServer({
       void app.register(async (scope) => {
         registerMetaCommerce(scope, metaEconomy, stores.metaEconomy);
         await scope.register(rateLimit, { max: 100, timeWindow: '1 minute' });
-        registerAuthApi(scope, {
+        const verifyRegistration = registerAuthApi(scope, {
           verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
           securityAudit,
           users: stores.userStore,
-          sendRecoveryMail,
+          sendRecoveryMail, registrationMail: registrationMail ?? null,
           signSession,
           verifySession,
           accountDeletionEnabled: process.env.ACCOUNT_DELETION_ENABLED === '1' && !!process.env.DATABASE_URL,
@@ -688,7 +688,7 @@ const server = createMultiplayerServer({
           onRegistered,
         });
         if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
-        if (discordOn) mountDiscordOAuth(scope, { users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
+        if (discordOn) mountDiscordOAuth(scope, { verifyRegistration, users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
         registerMatchApi(scope, { ...matchApi, ...(identify ? { pressEnabled: true } : {}), privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
