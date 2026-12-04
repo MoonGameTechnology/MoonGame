@@ -49,7 +49,8 @@ const modes = process.argv.includes('--desktop')
     : ['desktop', 'phone'];
 // The operation chapters (firstMatchOperation.ts) name their own steps `<chapter>.<step>`;
 // these wait on the world clock and move forward in one-hour hops, never past a step.
-const opWait = (step) => /^[a-z]+\.(?:[a-z]+-wait|troops-aboard|flight|capture)$/.test(step);
+// The hero.world briefing also waits on the shipyard's mobilization timer.
+const opWait = (step) => step === 'hero.world' || /^[a-z]+\.(?:[a-z]+-wait|troops-aboard|flight|capture)$/.test(step);
 const shots = new Set([
   'mine-order',
   'queue-node',
@@ -296,6 +297,7 @@ try {
         else assert.equal(facts.xp, firstXp, 'replay cannot award XP again');
       }
       await replay();
+      await page.locator('[data-lesson="full"]').click();
       await page.locator('.sl-fold').click();
       await page.locator('#spotlight-chip').click();
       await page.locator('.sl-skip').click();
