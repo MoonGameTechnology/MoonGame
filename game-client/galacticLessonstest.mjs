@@ -304,8 +304,8 @@ try {
     await page.goto(host.url);
     await waitForApp(page, { timeout: 30000 });
     await page.locator('#cnew').click();
-    // ONB-19: «Начать обучение» goes straight into act I; the choice lives under «Ещё».
     await page.locator('#ob-start').click();
+    await page.locator('.gw-acts [data-lesson="first-landing"]').click();
     await page.locator('#spotlight[data-step="first-landing.brief"]').waitFor({ timeout: 30000 });
     assert.equal(await page.locator('.gw-lessons').count(), 0);
     await page.evaluate(() => document.getElementById('tomenu').click());

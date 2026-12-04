@@ -42,6 +42,13 @@ export function trainingFleet(s: GameState, me: string, role: TrainingFleetRole)
   );
 }
 
+/** An assault order releases the lesson clock while this stage's fleet lands. */
+export function trainingAssaultStarted(s: GameState, me: string, role: TrainingFleetRole, planet: string): boolean {
+  return s.planets[planet]?.owner === me ||
+    trainingFleet(s, me, role)?.assaultLanding?.planetId === planet ||
+    Object.values(s.battles).some(b => b.phase === 'ground' && b.location === planet);
+}
+
 export const trainingGridDone = (s: GameState, me: string): boolean =>
   s.players[me]?.technologies?.completed.includes('orbital_defense_grid') === true;
 

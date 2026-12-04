@@ -3524,8 +3524,6 @@ export const es: Record<string, string> = {
   'hub.nav.more': 'Más',
   'hub.nav.rank': 'Clasificación',
   'hub.onboard.skip': 'Omitir',
-  'hub.onboard.start': 'Iniciar tutorial',
-  'hub.onboard.sub': 'Acto I «Primer desembarco», unos 10 minutos',
   'hub.sandbox.title': 'Modo libre',
   'solo.save.continue': 'Continuar',
   'solo.save.continue.sub': 'Partida individual · {map} · día {day}',

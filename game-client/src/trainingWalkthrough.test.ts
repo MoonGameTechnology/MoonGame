@@ -14,7 +14,7 @@ import {
 import { data } from './gameData';
 import { trainingModeId, trainingState } from '../../packages/client/src/gameData';
 import { freshSectorZeroProgress, prepareSectorZeroRun } from '../../decisions/sectorZeroProgress';
-import { trainingFlagshipMerge } from '../../decisions/trainingGuide';
+import { trainingAssaultStarted, trainingFlagshipMerge } from '../../decisions/trainingGuide';
 import {
   fleetGone,
   fortified,
@@ -98,7 +98,11 @@ describe('учебный полигон: все двенадцать этапо�
     s = act(s, 'fleet.move', { fleetId: 'p1_2', to: 'neutral' });
     s = until(s, (x) => x.fleets.p1_2?.location === 'neutral' && !x.fleets.p1_2.movement);
     expect(owns(s, ME, 'neutral')).toBe(false);
+    expect(trainingAssaultStarted(s, ME, 'support', 'neutral')).toBe(false);
     s = act(s, 'fleet.assault', { fleetId: 'p1_2' });
+    expect(trainingAssaultStarted(s, ME, 'support', 'neutral')).toBe(true);
+    expect(trainingAssaultStarted(s, ME, 'hero', 'neutral')).toBe(false);
+    expect(trainingAssaultStarted(s, ME, 'support', 'outpost')).toBe(false);
     s = until(s, (x) => owns(x, ME, 'neutral'));
     expect(owns(s, ME, 'neutral')).toBe(true);
 
@@ -177,6 +181,7 @@ describe('учебный полигон: все двенадцать этапо�
     expect(inOrbit(s, ME, 'outpost')).toBe(true);
     if (!owns(s, ME, 'outpost')) {
       s = act(s, 'fleet.assault', { fleetId: main(s) });
+      expect(trainingAssaultStarted(s, ME, 'hero', 'outpost')).toBe(true);
       s = until(s, (x) => owns(x, ME, 'outpost'));
     }
     expect(owns(s, ME, 'outpost')).toBe(true);

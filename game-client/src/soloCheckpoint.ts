@@ -47,8 +47,8 @@ export interface SoloCheckpointHost {
   show(): void;
   /** Новая схватка по экрану настройки — после согласия заменить сохранение. */
   startNew(): void;
-  /** Новичок: главная дверь хаба ведёт в обучение. */
-  newcomer(): boolean;
+  /** Следующий акт для плашки академии в хабе. */
+  nextHubAct(): import('../../packages/protocol/src/training').AcademyAct | undefined;
   /** Подпись карты на двери «Продолжить». */
   mapLabel(mapId: string): string;
   note(text: string): void;
@@ -141,6 +141,7 @@ function settleBackground(seq: number, raw: string | null): void {
 export function refreshHubDoor(): void {
   const stored = soloStore.load();
   const save = stored.ok ? parseCompatibleSoloSave(stored.raw, soloRules) : null;
+  const next = game.nextHubAct();
   const door = hubDoor(
     // Сохранение без карты — «Нексус»: так его читает и `mapPreset` при загрузке.
     save
@@ -148,7 +149,7 @@ export function refreshHubDoor(): void {
       : stored.ok && stored.raw === null
         ? 'empty'
         : 'unreadable',
-    game.newcomer(),
+    !!next,
     // Боевая сборка — только сеть (заказ 2026-11-25): одиночного «Продолжить» в ней нет.
     !PLAYER_BUILD,
   );
@@ -159,7 +160,8 @@ export function refreshHubDoor(): void {
     door.kind === 'continue'
       ? t('solo.save.continue.sub', { map: game.mapLabel(door.mapId), day: gameDay(door.time) })
       : '';
-  $('onboard-nudge').style.display = door.kind === 'tutorial' ? 'flex' : 'none';
+  $('onboard-nudge').style.display = next ? 'flex' : 'none';
+  if (next) $('ob-next').textContent = t('gw.next-tag') + ' · ' + t('gw.lesson.' + next);
   $('solo-save-status').textContent =
     !stored.ok || soloSaveFailed
       ? t('solo.save.failed')

@@ -123,7 +123,7 @@ async function boot() {
     },
     show: () => void env.shown++,
     startNew: () => void env.started++,
-    newcomer: () => env.newcomer,
+    nextHubAct: () => env.newcomer ? 'space-battle' : undefined,
     mapLabel: (mapId) => `карта ${mapId}`,
     note: (text) => void env.notes.push(text),
   });
@@ -405,7 +405,8 @@ describe('REFM-213 — «Продолжить» и дверь хаба', () => {
     solo.refreshHubDoor();
     expect(el('hub-solo-continue').hidden).toBe(false);
     expect(el('hub-solo-continue').disabled).toBe(false);
-    expect(el('onboard-nudge').style.display).toBe('none');
+    expect(el('onboard-nudge').style.display).toBe('flex');
+    expect(el('ob-next').textContent).toContain(t('gw.lesson.space-battle'));
     expect(el('hub-continue-sub').textContent).toContain('карта nexus');
 
     cell.set(SOLO_SAVE_KEY, '{"v":1}');

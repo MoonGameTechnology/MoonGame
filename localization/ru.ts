@@ -4364,8 +4364,6 @@ export const ru: Record<string, string> = {
   'hub.nav.more': 'Ещё',
   'hub.nav.rank': 'Рейтинг',
   'hub.onboard.skip': 'Пропустить',
-  'hub.onboard.start': 'Начать обучение',
-  'hub.onboard.sub': 'Акт I «Первый десант», около 10 минут',
   'hub.sandbox.title': 'Песочница',
   'solo.save.continue': 'Продолжить',
   'solo.save.continue.sub': 'Одиночная игра · {map} · день {day}',

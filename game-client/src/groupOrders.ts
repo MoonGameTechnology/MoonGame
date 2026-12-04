@@ -80,6 +80,7 @@ export interface GroupOrdersHost {
   seatName(id: string): string | undefined;
   /** Выделить флоты (только свои) и перерисовать панель. */
   selectFleets(ids: string[]): void;
+  clearSelection(): void;
 }
 
 let game: GroupOrdersHost;
@@ -375,10 +376,11 @@ export function bombardBlockFor(fleetIds: readonly string[]): string | null {
  * штурмуют с БЛИЖНЕЙ орбиты, поэтому перевод на неё идёт в паре со штурмом и только если
  * флот не там. Годность самого штурма к этому моменту уже подтвердило ядро (правило 1).
  */
-function issueAssault(id: string, orbit: string | undefined): void {
+function issueAssault(id: string, orbit: string | undefined): boolean {
   const ME = game.me();
-  for (const step of assaultSteps(orbit))
-    playerOrder(step === 'orbit-near' ? orbitFleet(ME, id, 'near') : assaultFleet(ME, id));
+  return assaultSteps(orbit).every(step =>
+    playerOrder(step === 'orbit-near' ? orbitFleet(ME, id, 'near') : assaultFleet(ME, id)),
+  );
 }
 
 function dispatchAssault(fleetIds: string[], destId: string): void {
@@ -408,6 +410,7 @@ function dispatchAssault(fleetIds: string[], destId: string): void {
       : w.code === 'E_NO_TROOPS'
         ? t('log.assault.no-troops')
         : '✖ ' + errText(w.code);
+  let issued = false;
   for (const [i, step] of plan.steps.entries()) {
     // Жалоба встаёт ПЕРЕД действием вызвавшего её флота (правило 4): иначе в журнале
     // «не смог» оказалось бы раньше приказов, которые ушли до него.
@@ -415,7 +418,7 @@ function dispatchAssault(fleetIds: string[], destId: string): void {
     if (step.kind === 'refused') continue;
     if (step.kind === 'storm') {
       // already parked at the target — storm right away (orbit first if needed)
-      issueAssault(step.id, game.world().fleets[step.id]?.orbit);
+      if (issueAssault(step.id, game.world().fleets[step.id]?.orbit)) issued = true;
       continue;
     }
     // ORD-2. Отложенный ШТУРМ уходит в ЯДРО цепочкой приказов «дойти → штурмовать», а не
@@ -439,8 +442,9 @@ function dispatchAssault(fleetIds: string[], destId: string): void {
     // она возобновится, когда флот освободится. Так ведут себя все планы («Приказ»,
     // CHAIN-UX), и отменяется он там же — тапом по ◎-бейджу плана. Взамен приказ стал
     // ВИДИМЫМ: раньше он жил невидимкой в памяти вкладки и молча исчезал.
-    playerOrder(orderChain(ME, step.id, [{ kind: 'move', to: destId }, { kind: 'assault' }]));
+    if (playerOrder(orderChain(ME, step.id, [{ kind: 'move', to: destId }, { kind: 'assault' }]))) issued = true;
   }
+  if (issued) game.clearSelection();
 }
 /** As tryMoveGroup, but the target is a point on a lane (continuous order). Either lane
  *  endpoint sitting on PEACE territory blocks the march until war is declared. */
