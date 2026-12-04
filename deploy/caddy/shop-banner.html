@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VK InPage</title>
+<style>*{box-sizing:border-box}html,body,#adman-ads{margin:0;width:100%;height:100%;overflow:hidden}</style>
+</head><body>
+<div id="adman-ads"></div>
+<script>
+  function empty() { parent.postMessage('shop-ad-empty', 'https://playaverion.com'); }
+  setTimeout(() => {
+    if (!document.querySelector('#adman-ads iframe,#adman-ads video,#adman-ads img')) empty();
+  }, 20000);
+</script>
+<script async src="https://ad.mail.ru/static/vk-adman.js?slot=2132473" onerror="empty()"></script>
+</body></html>
