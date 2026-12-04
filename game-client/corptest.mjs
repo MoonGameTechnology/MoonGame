@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global localStorage, document */
 /** Real playable host + the hub «Корпорация» tab (CORP-3): auth, creation, construction and reload. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -41,6 +42,8 @@ const base = `http://127.0.0.1:${port}`;
 const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', PROD: '0',
   AUTH_JWT_SECRET: randomBytes(32).toString('hex'), ALLOWED_ORIGINS: base, MATCHES: '1' };
 delete env.DATABASE_URL;
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, [binary], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 process.on('exit', () => { server.kill(); rmSync(binary, { force: true }); });
@@ -61,7 +64,7 @@ try {
     const password = randomBytes(24).toString('base64url');
     const registered = await fetch(`${base}/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ login: `Builder${locale}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), login: `Builder${locale}`, password }),
     });
     assert.equal(registered.status, 201);
     const { token } = await registered.json();

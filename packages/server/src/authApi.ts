@@ -236,6 +236,18 @@ async function changePassword(deps: AuthApiDeps, verify: NonNullable<AuthApiDeps
   return finishPasswordChange(deps, request, user, passHash);
 }
 
+const protectedWork = (
+  work: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
+) => async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
+  try {
+    return await work(request, reply);
+  } catch (error) {
+    if (!(error instanceof PasswordWorkBusy)) throw error;
+    reply.header('Retry-After', '1');
+    return reply.code(503).send({ error: 'E_AUTH_BUSY' });
+  }
+};
+
 export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
   const now = deps.now ?? ((): number => Date.now());
   const rateMax = deps.rateMax ?? RATE_MAX;
@@ -263,18 +275,6 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
     return decoy;
   };
   warmDecoy().catch(() => {});
-
-  const protectedWork = (
-    work: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
-  ) => async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
-    try {
-      return await work(request, reply);
-    } catch (error) {
-      if (!(error instanceof PasswordWorkBusy)) throw error;
-      reply.header('Retry-After', '1');
-      return reply.code(503).send({ error: 'E_AUTH_BUSY' });
-    }
-  };
 
   app.post('/auth/register', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(async (request: FastifyRequest, reply: FastifyReply) => {
     if (rateLimited(request.ip)) {
