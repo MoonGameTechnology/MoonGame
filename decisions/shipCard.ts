@@ -145,6 +145,7 @@ export function shipCardModel(
   const def = data.units[stack.unit];
   if (!def) return null;
   const base = effectiveStats(def, {}, data);
+  const shownStats = def.domain === 'ground' ? SHIP_CARD_STATS.filter(stat => stat !== 'speed') : SHIP_CARD_STATS;
   const effectOf = (id: string): Record<string, number> => {
     const star = stack.moduleStars?.[id];
     const rarity = stack.moduleRarity?.[id];
@@ -158,7 +159,7 @@ export function shipCardModel(
       data,
     );
     const out: Record<string, number> = {};
-    for (const stat of SHIP_CARD_STATS) {
+    for (const stat of shownStats) {
       const diff = (alone[stat] ?? 0) - (base[stat] ?? 0);
       if (Math.abs(diff) > EPS) out[stat] = diff;
     }
@@ -184,7 +185,7 @@ export function shipCardModel(
   });
   const eff = effectiveStats(def, stack, data);
   const stats: ShipCardStat[] = [];
-  for (const stat of SHIP_CARD_STATS) {
+  for (const stat of shownStats) {
     const b = base[stat] ?? 0;
     const e = eff[stat] ?? 0;
     if (ALWAYS.has(stat) || b !== 0 || Math.abs(e - b) > EPS) {

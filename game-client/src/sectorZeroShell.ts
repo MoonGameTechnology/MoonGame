@@ -304,7 +304,7 @@ export function initSectorZeroShell(hooks: SectorZeroShellHost): void {
               attack: def.stats.attack ?? 0,
               defense: def.stats.defense ?? 0,
               hp: def.stats.hp ?? 0,
-              speed: def.stats.speed ?? 0,
+              ...(def.domain === 'ground' ? {} : { speed: def.stats.speed ?? 0 }),
             },
           };
         }),
