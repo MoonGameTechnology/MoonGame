@@ -126,6 +126,24 @@ try {
             const now = await page.evaluate(() => window.__trainingTest.current()?.id);
             if (now === step.id) await act(undefined);
           });
+          if (step.id === 'expand.land' || step.id === 'assault.outpost-land') {
+            const expand = step.id === 'expand.land';
+            const planet = expand ? 'neutral' : 'outpost';
+            const wait = expand ? 'expand.landed' : 'assault.outpost';
+            await page.locator(`#spotlight[data-step="${wait}"]`).waitFor();
+            const landing = await page.evaluate(() => window.__trainingTest.facts());
+            assert.equal(landing.state.fleets[facts.selected].assaultLanding?.planetId, planet);
+            assert.equal(landing.paused, false);
+            assert.equal(landing.selected, null);
+            await page.locator(mode === 'phone' ? '#mobile-sheet' : '#holo-selection-window').waitFor({state: 'hidden'});
+            if (expand) {
+              assert.equal(facts.selected, 'p1_2');
+              // No clock injection here: the normal game loop must finish the landing.
+              await page.waitForFunction(() => window.__trainingTest.facts().state.planets.neutral.owner === 'p1',
+                undefined, {timeout: 90000});
+            }
+            console.log(mode, step.id, 'landing verified', facts.selected, planet);
+          }
           tapped = true;
         } else if (step.anchor && step.clock) {
           const rect = await page.locator('.sl-ring').boundingBox();

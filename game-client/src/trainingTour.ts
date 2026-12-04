@@ -1,6 +1,7 @@
 /** Sector Zero: short instructions over actual controls, followed by real world results.
  * Stage skipping and folding remain available; the guide never issues orders for the player. */
 import {
+  trainingAssaultStarted,
   trainingCourse,
   trainingRecruits,
   trainingFleet,
@@ -342,7 +343,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
         stage,
         `${id}-land`,
         '[data-cmd="attack"]',
-        state(() => has(planet) || ui.intent(`assault:${planet}`)),
+        state(() => trainingAssaultStarted(d.world(), me, 'hero', planet)),
         { copy: 'training.guide.assault.land' },
       ),
       step(
@@ -436,7 +437,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     fleet('expand', 'land-fleet', 'support'),
     ...orders('expand', 'land'),
     step('expand', 'land', '[data-cmd="attack"]',
-      state(() => has('neutral') || ui.intent('assault:neutral')),
+      state(() => trainingAssaultStarted(d.world(), me, 'support', 'neutral')),
       { copy: 'training.guide.assault.land' }),
     step('expand', 'landed', null, state(() => has('neutral')),
       { copy: 'training.guide.expand.neutral', reveal: () => ui.show('neutral') }),
