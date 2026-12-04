@@ -7,6 +7,7 @@ import { instrumentedGame, launchBrowser, serve, waitForApp } from './harnessKit
 // Only the clock is accelerated. All orders and selections go through the visible UI.
 const host = await serve(
   await instrumentedGame(`
+import { loadOnboard as __readOnboard } from './guideFlow';
 import { getPlatform as __tutorialPlatform } from './platform/host';
 window.__tutorialEvents = [];
 window.__captureTutorial = () => {
@@ -31,7 +32,7 @@ window.__trail = [];
 window.__guideTest = {
   advanceHours: (hours) => apply(advance(s, s.time + hours * 3600000)),
   facts: () => ({ planets: Object.values(s.planets).filter(p => p.owner === ME).map(p => p.id),
-    ships: __guideShipCount(s, ME), fleet: __guideFleet(s, ME), onboard: loadOnboard(),
+    ships: __guideShipCount(s, ME), fleet: __guideFleet(s, ME), onboard: __readOnboard(),
     xp: loadMeta().xp, mine: __guideMineLevel(s, 'home_1'), tech: s.players[ME]?.technologies, selected: selFleet,
     hero: Object.values(s.heroes ?? {}).find(h => h.owner === ME && h.grade === 'main'),
     lots: (s.market ?? []).filter(o => o.owner === 'npc-guild').length,
@@ -49,7 +50,8 @@ const modes = process.argv.includes('--desktop')
     : ['desktop', 'phone'];
 // The operation chapters (firstMatchOperation.ts) name their own steps `<chapter>.<step>`;
 // these wait on the world clock and move forward in one-hour hops, never past a step.
-const opWait = (step) => /^[a-z]+\.(?:[a-z]+-wait|troops-aboard|flight|capture)$/.test(step);
+// The hero.world briefing also waits on the shipyard's mobilization timer.
+const opWait = (step) => step === 'hero.world' || /^[a-z]+\.(?:[a-z]+-wait|troops-aboard|flight|capture)$/.test(step);
 const shots = new Set([
   'mine-order',
   'queue-node',
@@ -254,6 +256,11 @@ try {
             }
           }
           await stepMoved(page, step, 30000, true);
+          if (step === 'assault.land') {
+            assert.equal(await page.evaluate(() => window.__guideTest.facts().selected), null);
+            const fleetPanel = mode === 'phone' ? '#mobile-sheet' : '#holo-selection-window';
+            await page.locator(fleetPanel).waitFor({ state: 'hidden' });
+          }
         }
         const medal = page.locator('#tutorial-medal');
         if (pass === 0) {
@@ -296,6 +303,7 @@ try {
         else assert.equal(facts.xp, firstXp, 'replay cannot award XP again');
       }
       await replay();
+      await page.locator('[data-lesson="full"]').click();
       await page.locator('.sl-fold').click();
       await page.locator('#spotlight-chip').click();
       await page.locator('.sl-skip').click();

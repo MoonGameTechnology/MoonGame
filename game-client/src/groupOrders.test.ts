@@ -96,6 +96,7 @@ async function boot() {
     note,
     seatName: (id) => (id === 'p2' ? 'Багровые' : undefined),
     selectFleets: (ids) => env.selected.push(ids),
+    clearSelection: () => env.selected.push([]),
   });
   const home = Object.values(world.planets).find((p) => p.owner === 'p1')!;
   const foe = Object.values(world.planets).find((p) => p.owner === 'p2')!;
@@ -172,7 +173,7 @@ describe('REFM-228 — курс группой', () => {
 
 describe('REFM-228 — штурм группой', () => {
   it('мир мирного игрока: окно войны о штурме, владелец цели среди виновников', async () => {
-    const { go, foe, fleet } = await boot();
+    const { go, env, foe, fleet } = await boot();
     const prompt = fakePrompt();
     go.tryAssaultGroup([fleet.id], foe.id);
     expect(go.warPrompt).toEqual({
@@ -182,6 +183,9 @@ describe('REFM-228 — штурм группой', () => {
       assault: true,
     });
     expect(prompt.el.innerHTML).toContain('wp-yes');
+    expect(env.selected).toEqual([]);
+    go.confirmWarPrompt();
+    expect(env.selected).toEqual([[]]);
   });
 
   it('стоящий у мира мирного игрока: путь свободен, но высадка требует войны', async () => {
@@ -206,6 +210,7 @@ describe('REFM-228 — штурм группой', () => {
     env.world = { ...env.world, diplomacy: { ...env.world.diplomacy, 'p1|p2': 'war' } };
     go.tryAssaultGroup([fleet.id], foe.id);
     expect(go.warPrompt).toBeNull();
+    expect(env.selected).toEqual([[]]);
     const plan = env.world.orders?.[fleet.id];
     expect(plan?.steps.map((s) => s.kind)).toEqual(['move', 'assault']);
     expect(plan?.steps[0]).toMatchObject({ to: foe.id });
@@ -218,6 +223,7 @@ describe('REFM-228 — штурм группой', () => {
     fakePrompt();
     const before = env.world;
     go.tryAssaultGroup([fleet.id], home.id);
+    expect(env.selected).toEqual([]);
     expect(env.world).toBe(before);
     expect(env.notes).toHaveLength(1);
     expect(env.notes[0]![0]).toMatch(/^✖ /);

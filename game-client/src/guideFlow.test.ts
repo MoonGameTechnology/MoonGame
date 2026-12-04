@@ -292,9 +292,23 @@ describe('REFM-221 · ведомый первый матч и цели', () => {
     env.calls.length = 0;
     env.els.get('ob-start')!.click();
     expect(onboard()).toMatchObject({ started: true });
-    // ONB-19: один рекомендованный путь — сразу в первый акт, без меню.
-    expect(env.calls).not.toContain('chooseLesson');
-    expect(env.calls.some((c) => c.includes('"trainingLesson":"first-landing"'))).toBe(true);
+    expect(env.calls).toContain('chooseLesson');
+    expect(env.calls.some((c) => c.startsWith('start:'))).toBe(false);
+  });
+
+  it('главный хаб помнит следующий акт, явный пропуск и окончание всей академии', async () => {
+    const world = game.newGame();
+    const guide = await load(() => world);
+    const { ACADEMY_ACTS } = await import('../../packages/protocol/src/training');
+    const { recordLesson } = await import('./lessonQualifications');
+    expect(guide.nextHubAct()).toBe('first-landing');
+    recordLesson('Vega', 'first-landing');
+    expect(guide.nextHubAct()).toBe('space-battle');
+    env.els.get('ob-skip')!.click();
+    expect(guide.nextHubAct()).toBeUndefined();
+    env.store.clear();
+    for (const act of ACADEMY_ACTS) recordLesson('Vega', act);
+    expect(guide.nextHubAct()).toBeUndefined();
   });
 
   it('«Ещё → Обучение» открывает выбор актов; «Начать» после всех актов — тоже он', async () => {

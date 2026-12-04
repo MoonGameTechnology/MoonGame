@@ -476,7 +476,7 @@ import {
   initGuideFlow,
   launchTour,
   lessonRunning,
-  loadOnboard,
+  nextHubAct,
   maybeStartPendingTour,
   setPendingGuide,
   updateGoals,
@@ -568,7 +568,6 @@ import { GOTO_MIN_ZOOM } from './mapJump';
 import { aaRings, type RangeRing } from './combatRanges';
 // Остаток SHU-3.1: где сейчас летящая эскадра и по какой линии (чистые решения).
 // ONB-0 — какой хаб показать новичку (флаг обучения хранит `guideFlow.ts`).
-import { welcomeMode } from './onboarding';
 import type {
   GameState,
   Fleet,
@@ -1329,6 +1328,7 @@ initGroupOrders({
   note,
   seatName: (id) => NAME[id],
   selectFleets: setFleetSelection,
+  clearSelection,
 });
 
 /** Localized scenario names in solo play, public callsigns in a network session. */
@@ -3394,7 +3394,7 @@ initSoloCheckpoint({
     showHub(false);
   },
   startNew: () => startMatch(buildSetupConfig()),
-  newcomer: () => welcomeMode(loadOnboard()) === 'new',
+  nextHubAct,
   mapLabel,
   note,
 });

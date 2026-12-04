@@ -465,8 +465,9 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
 }
 // Fold the finished guide into the flag (+funnel); first completion earns XP + a nudge.
 function onGuidedTourEnded(r: TourResult): void {
-  const { state, rewarded } = applyTourOutcome(loadOnboard(), r);
-  saveOnboard(state);
+  const previous = loadOnboard();
+  const { state, rewarded } = applyTourOutcome(previous, r);
+  saveOnboard({ ...state, hubDismissed: previous.hubDismissed ?? previous.skipped });
   if (rewarded) {
     const cur = game.loadMeta();
     const xp = matchXp({ won: false, score: 100 }); // a modest onboarding packet
@@ -604,21 +605,15 @@ function renderGoals(): void {
   );
   el.classList.add('show');
 }
-// «Ещё → Обучение»: the choice of acts and exercises, for replays.
+// Older saves share the skip flag between the guide and the hub.
+export function nextHubAct() {
+  const state = loadOnboard();
+  return (state.hubDismissed ?? state.skipped) ? undefined : nextAct(qualifications(game.callsign()));
+}
+
 function beginOnboarding(): void {
   saveOnboard(markStarted(loadOnboard()));
-  const nudge = document.getElementById('onboard-nudge');
-  if (nudge) nudge.style.display = 'none';
   chooseLesson(game.callsign(), startGuidedMatch);
-}
-// «Начать обучение» (ONB-19): one recommended path — straight into the next act, no menu.
-function beginCourse(): void {
-  const next = nextAct(qualifications(game.callsign()));
-  if (!next) return beginOnboarding();
-  saveOnboard(markStarted(loadOnboard()));
-  const nudge = document.getElementById('onboard-nudge');
-  if (nudge) nudge.style.display = 'none';
-  startGuidedMatch(next);
 }
 
 /** Поднять обучение: хуки игры, шов `window.__vdTour` для e2e и слушатели — список целей,
@@ -640,9 +635,9 @@ export function initGuideFlow(host: GuideFlowHost): void {
       renderGoals();
     }
   });
-  document.getElementById('ob-start')?.addEventListener('click', beginCourse);
+  document.getElementById('ob-start')?.addEventListener('click', beginOnboarding);
   document.getElementById('ob-skip')?.addEventListener('click', () => {
-    saveOnboard(markSkipped(loadOnboard())); // respected forever — never nagged again
+    saveOnboard({ ...markSkipped(loadOnboard()), hubDismissed: true }); // respected forever — never nagged again
     refreshHubDoor();
   });
   document.getElementById('hub-tutorial')?.addEventListener('click', beginOnboarding);
