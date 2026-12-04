@@ -7,6 +7,11 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  "browser.create.cards": "Карточки ресурсов и ускорений",
+  "browser.create.spawn": "Стартовый мир",
+  "browser.create.spawn.choose": "Выбирает игрок",
+  "browser.create.spawn.random": "Случайный",
+  "setup.random-spawn": "При входе вам достанется случайный свободный мир.",
   'market.book': "Заявки",
   'market.history': "Мои сделки",
   'market.history.empty': "Сделок пока нет.",
@@ -851,7 +856,6 @@ export const ru: Record<string, string> = {
   'browser.create.cancel': 'Отмена',
   'browser.create.confirm': 'Создать матч',
   'browser.create.speed-hint': '1 реальный час = {n} {n|игровой час|игровых часа|игровых часов}',
-  'browser.create.gold': 'Действия за Суверены',
   'browser.create.gold.on': 'Разрешены',
   'browser.create.gold.off': 'Запрещены',
   'browser.day': 'День {n}',

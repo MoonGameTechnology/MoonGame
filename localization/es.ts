@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (4 768 ключей).
 
 export const es: Record<string, string> = {
+  "browser.create.cards": "Cartas de recursos y aceleración",
+  "browser.create.spawn": "Mundo inicial",
+  "browser.create.spawn.choose": "A elección del jugador",
+  "browser.create.spawn.random": "Aleatorio",
+  "setup.random-spawn": "Al entrar recibirás un mundo libre al azar.",
   'arsenal.tab.skills': 'Habilidades',
   'arsenal.skills.rank': 'Rango de carta {rank}',
   'arsenal.skills.uncollected': 'Carta aún sin obtener',

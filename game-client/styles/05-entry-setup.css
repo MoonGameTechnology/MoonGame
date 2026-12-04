@@ -808,3 +808,4 @@ dialog.commander-setup{width:min(440px,calc(100vw - 24px));max-height:calc(100dv
 .commander-setup p:empty{display:none;}
 
 #cregister[data-provider="discord"] .password-registration { display: none; }
+#setup.random-spawn #setupmap, #setup.random-spawn #setuplegend { display: none; }

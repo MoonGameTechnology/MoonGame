@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ja: Record<string, string> = {
+  "browser.create.cards": "資源・加速カード",
+  "browser.create.spawn": "開始惑星",
+  "browser.create.spawn.choose": "プレイヤーが選ぶ",
+  "browser.create.spawn.random": "ランダム",
+  "setup.random-spawn": "参加時に空いている惑星がランダムに割り当てられます。",
   'arsenal.tab.skills': 'スキル',
   'arsenal.skills.rank': 'カードランク {rank}',
   'arsenal.skills.uncollected': 'カード未獲得',
@@ -804,7 +809,6 @@ export const ja: Record<string, string> = {
   'browser.create.cancel': 'キャンセル',
   'browser.create.confirm': 'マッチを作成',
   'browser.create.speed-hint': '実時間1時間 = ゲーム内{n}時間',
-  'browser.create.gold': 'ソブリン操作',
   'browser.create.gold.on': '許可',
   'browser.create.gold.off': '禁止',
   'browser.day': '第{n}日',

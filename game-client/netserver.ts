@@ -8,7 +8,7 @@ import { publicRegistrationTerms } from '../packages/server/src/registrationTerm
 import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
-import { hostMatchSettings, withGoldActions } from '../packages/server/src/matchSettings';
+import { hostMatchSettings, spawnCandidates, withMatchRules } from '../packages/server/src/matchSettings';
 import { CorpMaterials } from '../packages/server/src/corpMaterials';
 import { registerCorpMaterialsApi } from '../packages/server/src/corpMaterialsApi';
 import { jsonlTail, tailCount } from '../packages/server/src/jsonlTail';
@@ -180,7 +180,6 @@ import {
 } from './src/game';
 import { ActionGate } from '../packages/action-layer/src/index';
 import { isValidActionPayload } from '../packages/shared-core/src/actions/payloadSchemas';
-import type { PlayerId } from '../packages/shared-core/src/index';
 import { MS_PER_DAY } from '../packages/shared-core/src/index';
 import { type Identity, registerMatchCapabilitiesApi } from '../packages/server/src/matchApi';
 import { accountHeroStars, admitSeat, seatClaim } from '../packages/server/src/joinSeat';
@@ -725,7 +724,7 @@ async function createHostedMatch(
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
-  if (!restoredSnap) initialState = withGoldActions(initialState, goldActions);
+  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn);
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
   // A NET seat is not a bot: every seat here is claimable by a human, and the
@@ -1839,8 +1838,7 @@ const server = createMultiplayerServer({
             : await accountStore.resolveSeat(
                 id,
                 login,
-                playablePlayerIds(room.state),
-                preferredSlot as PlayerId | undefined,
+                ...spawnCandidates(playablePlayerIds(room.state), room.state.match.randomSpawn, preferredSlot),
               );
           const claim = seatClaim({
             resolved,

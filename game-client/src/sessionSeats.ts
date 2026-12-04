@@ -26,6 +26,7 @@ export function sessionSeatLayout(
   const plan = networkLayoutOf(state, mode);
   const starts = new Map(plan.map((seat) => [seat.id, seat.start]));
   return {
+    ...(state.match.randomSpawn ? { randomSpawn: true } : {}),
     mapId: state.mapId ?? 'nexus',
     layoutSeed: state.mapGeography?.seed,
     houses: availableSessionHouses(state, mode, plan),

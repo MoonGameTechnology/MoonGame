@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  "browser.create.cards": "Ressourcen- und Beschleunigungskarten",
+  "browser.create.spawn": "Startwelt",
+  "browser.create.spawn.choose": "Spielerwahl",
+  "browser.create.spawn.random": "Zufällig",
+  "setup.random-spawn": "Beim Beitritt erhältst du eine zufällige freie Welt.",
   'arsenal.tab.skills': 'Fähigkeiten',
   'arsenal.skills.rank': 'Kartenrang {rank}',
   'arsenal.skills.uncollected': 'Karte noch nicht erhalten',

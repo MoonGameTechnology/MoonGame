@@ -60,7 +60,7 @@ export function speedupButton(
 export function cardButtons(
   s: GameState, me: string, at: number, kind: 'build' | 'tech', id: string,
 ): SpeedupButton[] {
-  if (!cardsAvailable()) return [];
+  if (s.match.goldActions === false || !cardsAvailable()) return [];
   const c = ctx(s.time, s);
   const cards = queueCardChoices(s, me, (at - s.time) / hoursToMs(c, 1), c, cardStock());
   return cards.map(card => {

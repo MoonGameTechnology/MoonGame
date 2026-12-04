@@ -243,7 +243,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
 /** A durable snapshot of the room's current state. Safe to hand to an async `save`:
  *  the core never mutates a `GameState` in place (invariant #2 — the reducer returns
  *  a new object), so this captured reference won't change under a pending write. */
-export type PlayerMatchDetails = Pick<MatchSnapshot, 'name' | 'creatorAccountId' | 'allowPress'> & { preparationMinutes?: number };
+export type PlayerMatchDetails = Pick<MatchSnapshot, 'name' | 'creatorAccountId' | 'allowPress'> & { preparationMinutes?: number; goldActions?: boolean; randomSpawn?: boolean };
 export function snapshotOf(room: MatchRoom, creation?: PlayerMatchDetails): MatchSnapshot {
   const state = room.state;
   const clock = room.clockSnapshot;

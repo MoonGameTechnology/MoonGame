@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostMatchSettings, hostSpeeds, MATCH_SPEEDS, withGoldActions } from './matchSettings';
+import { hostMatchSettings, hostSpeeds, parseMatchSettings, spawnCandidates, MATCH_SPEEDS, withMatchRules } from './matchSettings';
 
 describe('скорости новой партии', () => {
   it('общий список плюс скорость хоста по умолчанию, по возрастанию и без повторов', () => {
@@ -10,13 +10,25 @@ describe('скорости новой партии', () => {
 });
 
 describe('правила хоста прототипа', () => {
-  it('объявляет доступные скорости и отключает золото в новых партиях', () => {
-    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: false });
+  it('объявляет доступные скорости и разрешает настраивать карточки и старт', () => {
+    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: true, randomSpawn: true });
   });
   it('выбор золота ложится в мир, отсутствие выбора мир не трогает', () => {
     const state = { match: { status: 'ongoing' } };
-    expect(withGoldActions(state, undefined)).toBe(state);
-    expect(withGoldActions(state, false)).toEqual({ match: { status: 'ongoing', goldActions: false } });
+    expect(withMatchRules(state, undefined)).toBe(state);
+    expect(withMatchRules(state, false)).toEqual({ match: { status: 'ongoing', goldActions: false } });
     expect(state.match).toEqual({ status: 'ongoing' });
   });
+});
+
+it('validates independent match options and discards a preferred seat on random spawn', () => {
+  const request = { goldActions: false, randomSpawn: true };
+  expect(parseMatchSettings(request, hostMatchSettings(1))).toEqual({ ok: true, settings: request });
+  expect(parseMatchSettings(request, {})).toMatchObject({ ok: false });
+  expect(parseMatchSettings({ randomSpawn: 'yes' }, hostMatchSettings(1))).toMatchObject({ ok: false });
+  const ids = ['p1', 'p2', 'p3'];
+  const [shuffled, preferred] = spawnCandidates(ids, true, 'p1');
+  expect(preferred).toBeUndefined();
+  expect([...shuffled].sort()).toEqual(ids);
+  expect(spawnCandidates(ids, false, 'p1')).toEqual([ids, 'p1']);
 });
