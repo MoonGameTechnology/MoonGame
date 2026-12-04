@@ -126,8 +126,7 @@ export const LAYER_INVENTORY: ReadonlyMap<string, LayerVerdict> = new Map<string
   ['recap', 'layer'], // ONB-5 брифинг возвращения, z57
   ['profile', 'layer'], // профиль командира, z57
   ['rescard', 'layer'], // карточка ресурса (RC-1), z51
-  ['spotlight', 'layer'], // подсветка обучающего тура, z50 — панели глотают клики, значит
-  //                         игрок в ней заперт: Back = «Пропустить», штатный выход тура
+  ['spotlight', 'layer'], // Back сворачивает открытую подсказку текущего шага
   ['playercard', 'layer'], // карточка игрока, z50
   ['diplo', 'layer'], // окно дипломатии, z49
   ['spywin', 'layer'], // окно «Шпионаж», z49
