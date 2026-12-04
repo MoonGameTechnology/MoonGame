@@ -1,0 +1,17 @@
+# Import at the top level only on the playaverion.com production ingress.
+ads.playaverion.com {
+  handle /shop {
+    header {
+      Content-Security-Policy "frame-ancestors https://playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
+      Referrer-Policy strict-origin-when-cross-origin
+      X-Content-Type-Options nosniff
+      Cache-Control no-store
+    }
+    root * /usr/share/moongame/ads
+    rewrite * /shop-banner.html
+    file_server
+  }
+  handle {
+    respond 404
+  }
+}
