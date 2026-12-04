@@ -4355,8 +4355,6 @@ export const en: Record<string, string> = {
   'hub.nav.more': 'More',
   'hub.nav.rank': 'Rank',
   'hub.onboard.skip': 'Skip',
-  'hub.onboard.start': 'Start tutorial',
-  'hub.onboard.sub': 'Act I “First landing”, about 10 minutes',
   'hub.sandbox.title': 'Sandbox',
   'solo.save.continue': 'Continue',
   'solo.save.continue.sub': 'Solo game · {map} · day {day}',

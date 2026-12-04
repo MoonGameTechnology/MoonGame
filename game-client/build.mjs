@@ -653,13 +653,12 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
            дверью (newsScreen.ts). Раскладку решает ширина панели, а не экрана. -->
       <div class="home-grid">
       <div class="home-main">
-      <!-- UIX-10.1: одна главная дверь — «Продолжить» или, новичку, «Начать обучение»
-           (какая из двух — decisions/hubDoor.ts); под ней режимы, у каждого строка отличия. -->
+      <!-- UIX-10.1: возврат к сохранённой партии и список актов академии. -->
       <button id="hub-solo-continue" class="hub-door" type="button" hidden><b data-i18n="solo.save.continue"></b><span id="hub-continue-sub"></span></button>
       <p id="solo-save-status" role="status"></p>
-      <!-- ONB-0 first-run offer: shown only to a not-yet-onboarded commander -->
+      <!-- Academy stays available until dismissed or every act is complete. -->
       <div class="hub-tutor" id="onboard-nudge" style="display:none">
-        <button id="ob-start" class="hub-door" type="button"><b data-i18n="hub.onboard.start"></b><span data-i18n="hub.onboard.sub"></span></button>
+        <button id="ob-start" class="hub-door" type="button"><b data-i18n="hub.tile.tutorial"></b><span id="ob-next"></span></button>
         <button id="ob-skip" class="ob-later" type="button" data-i18n="hub.onboard.skip"></button>
       </div>
       <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>

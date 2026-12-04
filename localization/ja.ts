@@ -4217,8 +4217,6 @@ export const ja: Record<string, string> = {
   'hub.nav.more': 'その他',
   'hub.nav.rank': 'ランキング',
   'hub.onboard.skip': 'スキップ',
-  'hub.onboard.start': 'チュートリアルを開始',
-  'hub.onboard.sub': '第I幕「初の惑星降下」約10分',
   'hub.sandbox.title': 'サンドボックス',
   'solo.save.continue': '続行',
   'solo.save.continue.sub': 'シングルプレイ · {map} · 第{day}日',

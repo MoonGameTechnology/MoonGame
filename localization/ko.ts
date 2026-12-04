@@ -4217,8 +4217,6 @@ export const ko: Record<string, string> = {
   'hub.nav.more': '더보기',
   'hub.nav.rank': '랭킹',
   'hub.onboard.skip': '건너뛰기',
-  'hub.onboard.start': '튜토리얼 시작',
-  'hub.onboard.sub': '제1막 ‘첫 상륙’, 약 10분',
   'hub.sandbox.title': '샌드박스',
   'solo.save.continue': '이어하기',
   'solo.save.continue.sub': '싱글 플레이 · {map} · {day}일차',

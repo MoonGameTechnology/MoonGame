@@ -148,6 +148,7 @@ async function boot() {
     note,
     seatName: () => undefined,
     selectFleets: () => {},
+    clearSelection: () => {},
   });
   const ch = await import('./chainComposer');
   ch.initChainComposer({

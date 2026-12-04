@@ -134,13 +134,6 @@ export function trainingTourUi(h: TrainingDomHost): TrainingTourUi {
           mobileDraft.target.kind === 'planet' &&
           mobileDraft.target.id === kind.slice(7)
         );
-      if (kind.startsWith('assault:'))
-        return (
-          fleet('hero')?.assaultLanding?.planetId === kind.slice(8) ||
-          Object.values(h.world().battles).some(
-            (b) => b.phase === 'ground' && b.location === kind.slice(8),
-          )
-        );
       return false;
     },
   };

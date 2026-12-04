@@ -3527,8 +3527,6 @@ export const de: Record<string, string> = {
   'hub.nav.more': 'Mehr',
   'hub.nav.rank': 'Rangliste',
   'hub.onboard.skip': 'Überspringen',
-  'hub.onboard.start': 'Tutorial starten',
-  'hub.onboard.sub': 'Akt I „Erste Landung“, etwa 10 Minuten',
   'hub.sandbox.title': 'Sandbox',
   'solo.save.continue': 'Fortsetzen',
   'solo.save.continue.sub': 'Einzelspieler · {map} · Tag {day}',

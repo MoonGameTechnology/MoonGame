@@ -408,6 +408,7 @@ export async function syncProfileAppearance(): Promise<void> {
     applyProfilePortrait(appearance);
     if (raw.progress && await syncLessonQualifications(game.nick().trim(), raw.progress, session, () => key === profileKey()) && key === profileKey())
       await Promise.all([syncCommanderFromServer(), refreshSovereigns(), shop?.sync(), metaMarket?.sync()]);
+    if (raw.progress && key === profileKey()) refreshHubDoor();
     // ONB-28: act X's reward waits for a choice until it is taken.
     if (key === profileKey() && qualifications(game.nick().trim()).includes('graduation'))
       await offerGraduationReward(hubAuthorizedBase, () => detach('graduation reward', Promise.all([syncCommanderFromServer(), arsenal?.refresh()])));

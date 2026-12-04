@@ -309,8 +309,10 @@ export function onCommandClick(ev: Event): void {
       toggle('assaultAim');
       if (assaultAim && !MOBILE) game.note(t('hint.pick-assault'));
     } else {
+      let issued = false;
       for (const id of ids)
-        if (game.world().fleets[id]?.orbit === 'near') playerOrder(assaultFleet(ME, id));
+        if (game.world().fleets[id]?.orbit === 'near' && playerOrder(assaultFleet(ME, id))) issued = true;
+      if (issued) disarm('deselect', MOBILE);
     }
   } else if (cmd === 'bombard') {
     // Переключатель: кто бомбардирует — прекращает, иначе начинают все, кому ядро разрешит.

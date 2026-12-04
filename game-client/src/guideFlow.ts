@@ -60,7 +60,6 @@ import type { SetupConfig } from './matchSetup';
 import { NET } from './netSession';
 import {
   applyTourOutcome,
-  markSkipped,
   markStarted,
   type OnboardState,
   parseOnboardState,
@@ -604,21 +603,14 @@ function renderGoals(): void {
   );
   el.classList.add('show');
 }
-// «Ещё → Обучение»: the choice of acts and exercises, for replays.
+export function nextHubAct() {
+  const state = loadOnboard();
+  return state.hubDismissed ? undefined : nextAct(qualifications(game.callsign()));
+}
+
 function beginOnboarding(): void {
   saveOnboard(markStarted(loadOnboard()));
-  const nudge = document.getElementById('onboard-nudge');
-  if (nudge) nudge.style.display = 'none';
   chooseLesson(game.callsign(), startGuidedMatch);
-}
-// «Начать обучение» (ONB-19): one recommended path — straight into the next act, no menu.
-function beginCourse(): void {
-  const next = nextAct(qualifications(game.callsign()));
-  if (!next) return beginOnboarding();
-  saveOnboard(markStarted(loadOnboard()));
-  const nudge = document.getElementById('onboard-nudge');
-  if (nudge) nudge.style.display = 'none';
-  startGuidedMatch(next);
 }
 
 /** Поднять обучение: хуки игры, шов `window.__vdTour` для e2e и слушатели — список целей,
@@ -640,9 +632,9 @@ export function initGuideFlow(host: GuideFlowHost): void {
       renderGoals();
     }
   });
-  document.getElementById('ob-start')?.addEventListener('click', beginCourse);
+  document.getElementById('ob-start')?.addEventListener('click', beginOnboarding);
   document.getElementById('ob-skip')?.addEventListener('click', () => {
-    saveOnboard(markSkipped(loadOnboard())); // respected forever — never nagged again
+    saveOnboard({ ...loadOnboard(), hubDismissed: true }); // respected forever — never nagged again
     refreshHubDoor();
   });
   document.getElementById('hub-tutorial')?.addEventListener('click', beginOnboarding);

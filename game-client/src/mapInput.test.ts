@@ -184,6 +184,7 @@ async function boot(opts: { pc?: boolean } = {}) {
     note,
     seatName: () => undefined,
     selectFleets: () => {},
+    clearSelection: () => {},
   });
   const ch = await import('./chainComposer');
   ch.initChainComposer({

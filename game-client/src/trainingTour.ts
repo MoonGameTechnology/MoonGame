@@ -1,6 +1,7 @@
 /** Sector Zero: short instructions over actual controls, followed by real world results.
  * Stage skipping and folding remain available; the guide never issues orders for the player. */
 import {
+  trainingAssaultStarted,
   trainingCourse,
   trainingRecruits,
   trainingFleet,
@@ -184,6 +185,21 @@ function sheetSteps(ui: TrainingTourUi) {
   return { details, orders, commands };
 }
 
+function worldSelectionStep(ui: TrainingTourUi, stage: TrainingStage, id: string, planet: string): SpotlightStep {
+  return step(
+    stage,
+    id,
+    null,
+    { on: 'state', when: () => ui.selectedWorld() === planet },
+    {
+      anchor: () => ui.anchor(planet),
+      reveal: () => ui.show(`world:${planet}`),
+      holdClock: true,
+      copy: `training.guide.world.${planet}`,
+    },
+  );
+}
+
 export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
   const { me, data, baseline: b, ui } = d;
   const state = (when: () => boolean): StepAdvance => ({ on: 'state', when });
@@ -193,19 +209,6 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
   const visible = (selector: string) => state(() => ui.visible(selector));
   const { yard, close, building } = productionSteps(ui);
 
-  const world = (stage: TrainingStage, id: string, planet: string) =>
-    step(
-      stage,
-      id,
-      null,
-      state(() => ui.selectedWorld() === planet),
-      {
-        anchor: () => ui.anchor(planet),
-        reveal: () => ui.show(`world:${planet}`),
-        holdClock: true,
-        copy: `training.guide.world.${planet}`,
-      },
-    );
   const fleet = (stage: TrainingStage, id: string, role: TrainingFleetRole) =>
     step(
       stage,
@@ -342,7 +345,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
         stage,
         `${id}-land`,
         '[data-cmd="attack"]',
-        state(() => has(planet) || ui.intent(`assault:${planet}`)),
+        state(() => trainingAssaultStarted(d.world(), me, 'hero', planet)),
         { copy: 'training.guide.assault.land' },
       ),
       step(
@@ -355,10 +358,10 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     ];
   };
   return [
-    world('prep', 'base', 'base'),
+    worldSelectionStep(ui, 'prep', 'base', 'base'),
     ...details('prep', 'details'),
     fleet('prep', 'fleet', 'hero'),
-    world('economy', 'base', 'base'),
+    worldSelectionStep(ui, 'economy', 'base', 'base'),
     ...details('economy', 'details'),
     ...building('economy', 'mine', 'mine', true),
     step(
@@ -436,7 +439,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     fleet('expand', 'land-fleet', 'support'),
     ...orders('expand', 'land'),
     step('expand', 'land', '[data-cmd="attack"]',
-      state(() => has('neutral') || ui.intent('assault:neutral')),
+      state(() => trainingAssaultStarted(d.world(), me, 'support', 'neutral')),
       { copy: 'training.guide.assault.land' }),
     step('expand', 'landed', null, state(() => has('neutral')),
       { copy: 'training.guide.expand.neutral', reveal: () => ui.show('neutral') }),
@@ -522,7 +525,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     ...carrierStrikeSteps(d, details, orders),
     ...troops('assault', 'load', 2),
     ...assault('assault', 'outpost', 'outpost'),
-    world('fortify', 'outpost', 'outpost'),
+    worldSelectionStep(ui, 'fortify', 'outpost', 'outpost'),
     ...details('fortify', 'details'),
     ...building('fortify', 'fort', 'fort'),
     ...building('fortify', 'defense', 'orbital_aa'),
@@ -547,7 +550,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
       () => at('support', 'base') || !f('support'),
     ),
     ...route('finale', 'rally-hero', 'hero', 'base', () => at('hero', 'base')),
-    world('finale', 'base', 'base'),
+    worldSelectionStep(ui, 'finale', 'base', 'base'),
     ...details('finale', 'details'),
     ...yard('finale', 'catalog', 'infantry', 'heavy_infantry'),
     step('finale', 'recruit-select', '#constructor [data-cnhull="heavy_infantry"]', visible('#constructor.pw-fitting-open [data-cnhull="heavy_infantry"].on'), { copy: 'onb.guide.build.hire' }),
