@@ -555,7 +555,7 @@ export function createMultiplayerServer(
     // SE-7.1: политика документа — по хешам его же инлайновых блоков. Считаются ОДИН раз
     // на сборку документа: политика не может разъехаться с тем, что уходит игроку, а на
     // запрос ничего не считается.
-    const inline = inlineHashes(html);
+    const documentPolicy = { inline: inlineHashes(html), shopBanner };
     // Encode the large self-contained document once. Writing the same Unicode
     // string concurrently makes Node flatten a fresh two-byte string per socket;
     // a login-page burst can exhaust the V8 heap before the container memory cap.
@@ -564,8 +564,7 @@ export function createMultiplayerServer(
       void reply.header('content-type', 'text/html; charset=utf-8');
       void reply.header('cache-control', 'no-store, must-revalidate');
       const headers = securityHeaders({
-        inline,
-        shopBanner,
+        ...documentPolicy,
         https: overHttps(options, request.raw),
         ...(options.frameAncestors ? { frameAncestors: options.frameAncestors } : {}),
         ...(ownWorker ? { ownWorker } : {}),
