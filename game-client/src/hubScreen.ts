@@ -53,6 +53,7 @@ import { initRegistrationReward } from './registrationReward';
 import { initTutorialMedal } from './tutorialMedal';
 import { openSectorZero } from './sectorZeroShell';
 import { openSetup } from './setupScreen';
+import { mountShopBanner } from './shopBanner';
 import { initShop } from './shopScreen';
 import { fillWelcome, showStage, suggestCallsign } from './signInPages';
 import { refreshHubDoor, restoreSolo, saveSolo, soloSaveActive } from './soloCheckpoint';
@@ -601,6 +602,8 @@ export function initHubScreen(host: HubScreenHost): void {
   game = host;
   hubEl = $('hub');
   hubNote = $('hub-note');
+  if (PLAYER_BUILD && location.origin === 'https://playaverion.com' && window.top === window)
+    mountShopBanner($('hp-shop'));
   initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
   // Доски считает сервер (`leaderboardApi.ts`): своё место — по ВСЕЙ популяции, а не по
@@ -663,7 +666,7 @@ export function initHubScreen(host: HubScreenHost): void {
     });
   if (!__SECTOR_ZERO_ONLY__)
     shop = initShop({
-      root: () => $('hp-shop'),
+      root: () => $('shop-catalog'),
       sheet: () => $('shop-sheet'),
       narrow: () => $('hp-shop').clientWidth < SHOP_WIDE_MIN,
       authorizedBase: hubAuthorizedBase,

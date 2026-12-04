@@ -496,3 +496,6 @@ span.ar-fchip{cursor:default;}
   .ar-tab { min-width: 0; min-height: 58px; padding: 6px 3px; flex-direction: column; justify-content: center; gap: 3px; white-space: normal; }
   .ar-tab small { padding: 1px 5px; }
 }
+
+#shop-catalog{display:flex;flex-direction:column;gap:inherit;min-width:0;}
+.shop-inpage{display:block;width:100%;max-width:640px;aspect-ratio:16/9;height:auto;flex:none;align-self:center;border:0;}

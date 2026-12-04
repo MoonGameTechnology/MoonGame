@@ -674,7 +674,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div class="hub-panel" id="hp-games" style="display:none"></div>
     <div class="hub-panel" id="hp-arsenal" style="display:none"></div>
     <div class="hub-panel" id="hp-supply" style="display:none"></div>
-    <div class="hub-panel" id="hp-shop" style="display:none"></div>
+    <div class="hub-panel" id="hp-shop" style="display:none"><div id="shop-catalog"></div></div>
     <div class="hub-panel" id="hp-auction" style="display:none"></div>
     <div class="hub-panel" id="hp-rank" style="display:none"></div>
     <div class="hub-panel" id="hp-friends" style="display:none"></div>
