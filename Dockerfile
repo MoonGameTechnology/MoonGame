@@ -53,7 +53,7 @@ COPY . .
 # digest-pinned builder's keyring); package, version and architecture are re-checked
 # before extraction; no package scripts run.
 RUN node deploy/runtime/prepare-libc.mjs /runtime-libc
-# Same for libssl3t64 deb13u2 (SEC-42): the pinned deb13u3, same apt check.
+# Same for libssl3t64 deb13u2 (SEC-42): the pinned security update, same apt check.
 RUN node deploy/runtime/prepare-libssl.mjs /runtime-libssl
 # Same for zlib1g +b1 (SEC-43): the pinned deb13u1 fixes CVE-2026-76844/85091 (HIGH) and
 # CVE-2026-27171 (MEDIUM), accepted only against Debian's signed index; no package scripts run.
@@ -119,7 +119,7 @@ RUN mkdir -p playtest-logs ruleset-keys report-data report-intake && chmod 0700 
 # SEC-39 overlays the complete Debian libc6 package plus its inventory (deb13u4 fixed
 # CVE-2026-5450/5928; SEC-44 moved it to deb13u5 for 13 more glibc findings, 2026-11-21),
 # keeping the runtime shell/package-manager free.
-# SEC-42 overlays the complete Debian libssl3t64 3.5.7-1~deb13u3 package too (13 fixable
+# SEC-42 overlays the complete Debian libssl3t64 security update package too (13 fixable
 # openssl CVEs, two HIGH), verified by apt against Debian's signed index instead of a repo
 # hash. On 2026-09-30 the tag already pointed at a rebuild (sha256:5ef534d3…) with libc6
 # deb13u4 but still libssl3t64 deb13u2 — a bump alone would not have closed them.

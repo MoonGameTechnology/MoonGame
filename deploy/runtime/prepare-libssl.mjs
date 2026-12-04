@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const LIBSSL = { package: 'libssl3t64', version: '3.5.7-1~deb13u3' };
+export const LIBSSL = { package: 'libssl3t64', version: '3.5.10-1~deb13u1' };
 
 export function stageLibssl(archive, output, pin) {
   const control = execFileSync('dpkg-deb', ['--field', archive], { encoding: 'utf8' });
