@@ -49,6 +49,11 @@ export function provinceBuildingScore(data: GameData, planet: { buildings: reado
   return divisor === 1 ? raw : Math.floor(raw / divisor);
 }
 
+/** Legacy worlds without an explicit kind are planets too. */
+export function requiresAssaultLanding(planet: Pick<Planet, 'kind'>): boolean {
+  return (planet.kind ?? 'planet') === 'planet';
+}
+
 /** Can this sector be owned (captured)? Empty space cannot. */
 export function isCapturable(data: GameData, planet: Pick<Planet, 'kind'>): boolean {
   return sectorKindDef(data, planet).capturable;

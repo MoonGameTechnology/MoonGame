@@ -81,6 +81,10 @@ describe('AvA battle end to end (CORP-4)', () => {
 
     const load = createMatchLoader({ unversionedTestHost: true, stores, data, now });
     let live: LoadedMatch | null = null;
+    const maps = structuredClone(avaMaps.retired);
+    const arena = maps.find((map) => map.id === 'ava-2v2-1')!;
+    arena.sectors.west!.kind = 'asteroid';
+    arena.sectors.east!.kind = 'asteroid';
     const orch = new AvaOrchestrator({
       challengeStore: stores.challengeStore,
       rosterStore: stores.rosterStore,
@@ -88,7 +92,7 @@ describe('AvA battle end to end (CORP-4)', () => {
       data,
       // The chain, not the map, is under test: the small authored 2 на 2 the catalog no
       // longer plays keeps the orders below short (CORP-8 plays 2 на 2 on `team-2v2`).
-      maps: avaMaps.retired,
+      maps,
       manifest: MODULE_MANIFEST_VERSION,
       createRoom: createAvaRoom({ stores, data, now }),
       cancel: (matchupId) => ava.cancelLocked(matchupId),

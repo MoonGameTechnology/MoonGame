@@ -15,7 +15,7 @@ import {
   type UnitStack,
 } from '../../../packages/shared-core/src/index';
 import { heroByFleet } from '../../../packages/shared-core/src/state/heroes';
-import { provinceScore } from '../../../packages/shared-core/src/state/sectorKind';
+import { provinceScore, requiresAssaultLanding } from '../../../packages/shared-core/src/state/sectorKind';
 import {
   assaultFleet,
   bombardFleet,
@@ -231,7 +231,7 @@ export function expansionMoves(bot: AiTurn): void {
 }
 
 function fleetOrders(bot: AiTurn, f: Fleet): void {
-  const { state, ai, out, raidZone, inReach, hand, skilled, militiaUnit, isShipUnit, capturable, neediestWorld, d, warFooting, base, shipCount, reconBare, neutralGuarded, trailing, ownFleets, skipMove } = bot;
+  const { state, ai, out, raidZone, inReach, hand, skilled, militiaUnit, isShipUnit, capturable, neediestWorld, d, warFooting, base, shipCount, reconBare, neutralNeedsLanding, trailing, ownFleets, skipMove } = bot;
   if (f.owner !== ai || f.location == null || f.movement || f.battleId) return;
   // Высадка штурмом и выгрузка идут по таймеру (решение владельца 2026-09-26): флот стоит,
   // пока десант не сошёл, — любой приказ ему был бы отказом, а курс отменил бы выгрузку.
@@ -400,7 +400,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
     }
   }
   // Взять нечего тем, что в трюме, — домой, за десантом.
-  if (!best && neutralGuarded && base && f.location !== base.id && skilled)
+  if (!best && neutralNeedsLanding && base && f.location !== base.id && skilled)
     best = base;
   // Пиратский флот за пределами угодий (застрял там до потолка, отступил) идёт к логову.
   if (!best && raidZone && base && !raidZone.has(f.location)) best = base;
@@ -410,7 +410,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
 /** Сильный бот у мира `at`: погрузка, гарнизон, подвоз, штурм, осада. `true` — флот этот ход
  *  занят (грузится, отдаёт войска, штурмует или осаждает), и курса ему не дают. */
 function landingOrders(bot: AiTurn, f: Fleet, at: string, base: Planet): boolean {
-  const { state, ai, out, inReach, capturable, orbitalLayer, assaultTargetFor, neediestWorld, warFooting, reconBare, neutralGuarded } = bot;
+  const { state, ai, out, inReach, capturable, orbitalLayer, assaultTargetFor, neediestWorld, warFooting, reconBare, neutralNeedsLanding } = bot;
   const here0 = state.planets[at];
   // (а) Погрузка ДОМА — ТОЛЬКО ПОД АТАКУ (правило владельца №5, 2026-09-16:
   //     «загружает наземные юниты только когда целенаправленно нападает на планеты
@@ -418,17 +418,14 @@ function landingOrders(bot: AiTurn, f: Fleet, at: string, base: Planet): boolean
   //     гарнизона означает, что флот долетит и встанет». Довод верен, а цена его —
   //     войска, которые месяцами катаются в трюме и пропадают ВМЕСТЕ с флотом:
   //     гибель корпусов стирает `fleet.landing` целиком (`combat.ts`, удаление
-  //     флота), отдельного броска у десанта нет. В мирное время брать нечего —
-  //     пустой мир занимается прилётом, и войска ему не нужны. Исключение — ничья
-  //     планета под ополчением (BAL-10, `NEUTRAL_PLANET_MILITIA`): её тоже берут
-  //     штурмом, поэтому, пока такие есть, флот грузится и без войны.
+  //     флота), отдельного броска у десанта нет. На ничьи планеты десант берут и в мирное время.
   //
   //     СКОЛЬКО БРАТЬ, решает `spareGround` (правило №6: досуха не вычёрпывать,
   //     пол растёт с развитостью мира). Отдаёт он УДАРНЫЕ рода, оставляя дома
   //     оборонительные, — танк полезнее на чужой земле, ополченец на своей.
   //     ПОДЪЁМ ЗАНИМАЕТ ЧАС (CARGO-1), а вылет его ОТМЕНЯЕТ: флот, который
   //     грузится, этот тик СТОИТ дома, иначе улетел бы с пустым трюмом.
-  if (here0 && here0.id === base.id && (warFooting || neutralGuarded)) {
+  if (here0 && here0.id === base.id && (warFooting || neutralNeedsLanding)) {
     if ((f.loading ?? []).length > 0) return true; // подъём идёт — ждём его
     let free = fleetHoldFree(state, f, data);
     let ordered = false;
@@ -513,13 +510,7 @@ function landingOrders(bot: AiTurn, f: Fleet, at: string, base: Planet): boolean
   // (б) Штурм с орбиты. Правила штурма называет ЯДРО (`assaultPlanet`), здесь
   //     только повод не сыпать заведомо отбиваемым приказом: чужой захватываемый
   //     мир, война/нейтралитет и чем его брать.
-  //     «Чем брать» — ДВА разных случая, и раньше учитывался только первый:
-  //     живой гарнизон берётся десантом из трюма, а ПУСТОЙ занимается и без него
-  //     (`assaultPlanet`: `undefined → occupy`). Второй случай не выдумка — мир
-  //     пустеет уже под флотом (гарнизон добит наземным боем или ПКО-разменом), а
-  //     `captureOnArrival` больше не сработает: он судит по ПРИЛЁТУ, а флот давно
-  //     прилетел. Без этой ветки такой мир не берёт никто, и осада ниже подменила
-  //     бы собой бесплатный захват.
+  //     На планете десант нужен даже после уничтожения последнего защитника.
   if (
     here0 &&
     f.orbit === 'near' &&
@@ -528,6 +519,7 @@ function landingOrders(bot: AiTurn, f: Fleet, at: string, base: Planet): boolean
     canTraverse(state, ai, here0.owner) &&
     inReach(here0) &&
     !reconBare(f) &&
+    (!requiresAssaultLanding(here0) || (f.landing ?? []).some((st) => st.count > 0)) &&
     (!here0.garrison.some((st) => st.count > 0) ||
       // ПРАВИЛО ВЛАДЕЛЬЦА №2 (2026-09-16): штурмовать, только будучи УВЕРЕННЫМ, что
       // наземные силы возьмут гарнизон. Раньше хватало любого бойца в трюме — и

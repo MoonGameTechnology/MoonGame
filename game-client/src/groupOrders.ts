@@ -27,6 +27,7 @@ import {
   sumUnitStat,
   type ChainStep,
 } from '../../packages/shared-core/src/index';
+import { requiresAssaultLanding } from '../../packages/shared-core/src/state/sectorKind';
 import { garrisonUnderAssault } from '../../packages/shared-core/src/util/fleet';
 import { hasKey, t } from '../../localization/runtime';
 import { assaultSteps } from '../../decisions/assaultOrder';
@@ -34,7 +35,7 @@ import { bombardCommandAvailable } from '../../decisions/bombardCommand';
 import { afterLoadSteps, splitByLoading, type DeferredOrder } from '../../decisions/loadingOrders';
 import { mergePlan } from '../../decisions/mergeOrders';
 import { refusalKeyOf, refusalText as errText } from '../../decisions/refusalText';
-import { scoutPassageEnabled } from './matchRulesCatalog';
+import { planetAssaultLandingEnabled, scoutPassageEnabled } from './matchRulesCatalog';
 import { warConfirmPlan } from '../../decisions/warOrders';
 import { assaultPlan } from './assaultDispatch';
 import { esc } from './format';
@@ -290,8 +291,9 @@ export function tryAssaultGroup(fleetIds: string[], destId: string, askLoading =
  * `assaultVerdict` ниже.
  */
 function assaultNeedsTroops(f: Fleet, planetId: string): boolean {
-  const defended = (game.world().planets[planetId]?.garrison ?? []).some((u) => u.count > 0);
-  return defended && !(f.landing ?? []).some((u) => u.count > 0);
+  const target = game.world().planets[planetId];
+  if (!target || (f.landing ?? []).some((u) => u.count > 0)) return false;
+  return (planetAssaultLandingEnabled() && requiresAssaultLanding(target)) || target.garrison.some((u) => u.count > 0);
 }
 /**
  * RULES-4. «Пройдёт ли штурм ПРЯМО СЕЙЧАС» — код отказа или `null`, от ядра.
@@ -329,11 +331,14 @@ export function assaultHereTarget(fleetIds: readonly string[]): string | null {
   const at = fleets[0]?.location ?? null;
   if (!at || fleets.some((f) => f.location !== at || f.movement || f.battleId)) return null;
   const ME = game.me();
-  const ok = fleets.some((f) =>
-    f.orbit === 'near'
+  const target = game.world().planets[at];
+  const landingRequired = !!target && planetAssaultLandingEnabled() && requiresAssaultLanding(target);
+  const ok = fleets.some((f) => {
+    if (landingRequired && !(f.landing ?? []).some((unit) => unit.count > 0)) return false;
+    return f.orbit === 'near'
       ? canOrder(game.world(), assaultFleet(ME, f.id)) === null
-      : assaultVerdict(f.id, f) === null,
-  );
+      : assaultVerdict(f.id, f) === null;
+  });
   return ok ? at : null;
 }
 

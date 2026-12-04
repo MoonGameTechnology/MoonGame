@@ -13,7 +13,7 @@ import { MS_PER_HOUR } from '../util/time';
 import { requireOwnedIdleFleet } from '../util/fleet';
 import { effectiveStats } from '../util/loadout';
 import { peekValues } from '../util/draft';
-import { isCapturable } from '../state/sectorKind';
+import { isCapturable, requiresAssaultLanding } from '../state/sectorKind';
 import { attacks, attackerOf, defenderOf, landingBattleOf, shipsEngaged } from '../state/battle';
 import type { FleetCourse } from './movement';
 import { roundImpact, roundVitals } from '../util/roundImpact';
@@ -482,10 +482,9 @@ function assaultPlanet(h: HandlerContext, fleet: Fleet): string | null {
   // Разведчик провинцию не берёт (решение владельца 2026-10-16): флот из одних
   // разведчиков занимает пустой мир только десантом из трюма — высадкой, как защищённый.
   const recon = isReconFleet(fleet, h.ctx.data);
-  if (joined || defended || recon) {
+  if (joined || defended || recon || requiresAssaultLanding(planet)) {
     if (!(fleet.landing ?? []).some((s) => s.count > 0)) {
-      // a defended world needs a landing force; an empty one — any warship or troops
-      return joined || defended ? 'E_NO_TROOPS' : 'E_RECON_NO_CAPTURE';
+      return recon && !joined && !defended ? 'E_RECON_NO_CAPTURE' : 'E_NO_TROOPS';
     }
     beginAssaultLanding(h, fleet, at);
     return null;

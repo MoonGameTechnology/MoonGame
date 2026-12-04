@@ -316,7 +316,7 @@ describe('REFM-226 — что ряд показывает выделению', (
     cb.renderCmdBar();
     expect(page.bar.innerHTML).toContain('data-cmd="attack" class="btn-second ctx"');
     expect(page.bar.innerHTML).toContain(t('cmd.assault.here.hint'));
-    // Пустой чужой мир флот без десанта занимает — штурм с места есть и без войск.
+    // На пустой планете штурм тоже требует десант.
     const here = env.world.planets[foe.id]!;
     env.world = {
       ...env.world,
@@ -324,7 +324,24 @@ describe('REFM-226 — что ряд показывает выделению', (
     };
     patch(fleet.id, { landing: [] });
     cb.renderCmdBar();
+    expect(cmds()).not.toContain('attack');
+    patch(fleet.id, { landing: [{ unit: 'militia', count: 1 }] });
+    cb.renderCmdBar();
     expect(cmds()).toContain('attack');
+    const { useNetworkRules } = await import('./matchRulesCatalog');
+    const rules = { id: 'a'.repeat(64), data, version: env.world.version,
+      config: { timeScale: 1 }, actions: ['fleet.assault'] };
+    patch(fleet.id, { landing: [] });
+    try {
+      useNetworkRules(rules);
+      cb.renderCmdBar();
+      expect(cmds()).toContain('attack');
+      useNetworkRules({ ...rules, view: { planetAssaultLanding: true } });
+      cb.renderCmdBar();
+      expect(cmds()).not.toContain('attack');
+    } finally {
+      useNetworkRules();
+    }
     // Транспорт без кораблей: бомбардировать нечем — кнопки нет.
     patch(fleet.id, { units: [], landing: [{ unit: 'militia', count: 1 }] });
     cb.renderCmdBar();

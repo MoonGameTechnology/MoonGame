@@ -429,7 +429,7 @@ describe('арсенал — подробности корабля', () => {
     expect(html).toContain('Атака / Оборона');
     expect(html).toContain('Оружие<b>×1</b>');
     expect(html).toContain('data-ar-module="targeting_array"');
-    expect(html).toContain('ar-mchip r-unique miss" data-ar-module="siege_platform"');
+    expect(html).toContain('ar-tile ar-mc r-unique miss" data-ar-module="siege_platform"');
     expect(html).toContain('data-ar-codex="u:cruiser"');
   });
 
@@ -485,7 +485,7 @@ describe('арсенал — подробности корабля', () => {
   it('корабль без отсеков так и говорит', () => {
     const html = arsenalDetailHtml(state({ tab: 'hulls', hull: 'landing_shuttle' }));
     expect(html).toContain('Отсеков нет');
-    expect(html).not.toContain('ar-mchip');
+    expect(html).not.toContain('ar-fitting-grid');
   });
 });
 

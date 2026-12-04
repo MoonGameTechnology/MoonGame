@@ -110,7 +110,7 @@ function captureB(
   data: GameData,
   unitTypes: string[],
   extraModules: GameModule[] = [],
-  kindOfB = 'planet',
+  kindOfB = 'asteroid',
 ): { state: GameState; events: { type: string; payload: unknown }[] } {
   const ctx = (now: number): Context => ({ now, data });
   const a = planet('A', 'p1', 0);
@@ -324,7 +324,7 @@ describe('effectsModule — province_captured rules (salvage)', () => {
   });
 
   it('вид вне списка не платит ничего', () => {
-    const { state, events } = captureB(makeData({ salvage_wrecks: SALVAGE }), ['scout'], [], 'planet');
+    const { state, events } = captureB(makeData({ salvage_wrecks: SALVAGE }), ['scout'], [], 'asteroid');
     expect(state.planets['B']!.owner).toBe('p1'); // сам захват не тронут
     expect(state.players['p1']!.resources['metal']).toBeUndefined();
     expect(events.some((e) => e.type === 'effect.applied')).toBe(false);

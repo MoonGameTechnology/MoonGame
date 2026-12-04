@@ -42,7 +42,7 @@ function planet(id: string, owner: string | null, x: number, garrison: string[] 
   return {
     id,
     owner,
-    kind: 'planet',
+    kind: 'asteroid',
     position: { x, y: 0 },
     resources: {},
     buildings: [],

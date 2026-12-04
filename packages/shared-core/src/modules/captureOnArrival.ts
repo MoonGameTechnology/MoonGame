@@ -1,6 +1,6 @@
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { getStance } from '../state/diplomacy';
-import { isCapturable } from '../state/sectorKind';
+import { isCapturable, requiresAssaultLanding } from '../state/sectorKind';
 import { isMineFleet } from '../state/minefields';
 import { isReconFleet } from '../state/recon';
 
@@ -19,14 +19,8 @@ import { isReconFleet } from '../state/recon';
  *     for free — that needs a declared war first (same `war`-only gate combat's
  *     `isHostile` uses). Only a NEUTRAL (unowned) or an at-WAR world walks in.
  *
- * BAL-4 (owner decision, 2026-08-29) required a live landing force in the hold —
- * the "empty hold doesn't take a province" rule. REVERSED by the owner
- * (2026-09-06): the rule was counter-intuitive for players ("my fleet sits on an
- * empty planet and it's still not mine — why?"). The new rule is simple and
- * Iron-Order-like: an EMPTY province (no garrison) is taken by ANY arriving
- * fleet, no landing force needed; a province with ≥1 garrison unit is assault-
- * only. The garrison check above is the gate — it already rejects defended
- * worlds, so removing the landing-force check makes empty worlds walk-in.
+ * Planets always require an ordered troop landing, including empty neutral planets.
+ * Other capturable provinces can still change hands when a fleet crosses them.
  *
  * Ordered AFTER combat in the module list, so a contested arrival starts its
  * battle first and the guards below then decline to capture.
@@ -49,7 +43,7 @@ function tryCapture(h: HandlerContext, payload: unknown): void {
   const fleet = h.state.fleets[fleetId];
   const planet = h.state.planets[at];
   if (!fleet || !planet || planet.owner === fleet.owner) return;
-  if (!isCapturable(h.ctx.data, planet)) return;
+  if (requiresAssaultLanding(planet) || !isCapturable(h.ctx.data, planet)) return;
   if (planet.owner !== null && getStance(h.state, fleet.owner, planet.owner) !== 'war') return;
   if (planet.garrison.some((s) => s.count > 0)) return; // ≥1 garrison unit → assault only
   if (isReconFleet(fleet, h.ctx.data)) return; // разведчик провинцию не берёт
@@ -70,7 +64,7 @@ export const captureOnArrivalModule: GameModule = {
   id: 'capture-on-arrival',
   // 0.3.0: мина захвату не мешает (SM-3.6).
   // 0.4.0: флот из одних разведчиков прилётом не берёт.
-  version: '0.4.0',
+  version: '0.5.0',
   setup(api) {
     api.on('fleet.arrived', (event, h) => tryCapture(h, event.payload));
     api.on('fleet.transit', (event, h) => tryCapture(h, event.payload));

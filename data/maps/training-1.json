@@ -200,6 +200,7 @@
       ]
     },
     "p1_2": {
+      "landing": [{ "unit": "militia", "count": 1 }],
       "owner": "p1",
       "location": "base",
       "units": [
