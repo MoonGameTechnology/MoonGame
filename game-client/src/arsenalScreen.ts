@@ -13,6 +13,7 @@ import {
   detailTab,
   dockCounts,
   goalRecipe,
+  moduleCard,
   moduleName,
   RARITY_KEY,
   rarityOf,
@@ -73,7 +74,7 @@ import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
 import { unitTitle } from './dossiers';
 import { parseArsenalItems } from './arsenal';
-import { moduleCardArt, moduleIcon, SLOT_ICON, SLOT_KEY } from './moduleIcons';
+import { moduleCardArt, SLOT_ICON, SLOT_KEY } from './moduleIcons';
 import { effectChip } from './moduleEffect';
 import { catalogPortraitHtml } from './shipArt';
 import { detach } from './detach';
@@ -520,12 +521,9 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
   const fitting = bays.length ? modulesFor(id, modules, data) : [];
   const fittingHtml = fitting.length
     ? `<div class="ar-sec"><h4>${t('arsenal.hull.modules')}<small>${t('arsenal.count', { n: fitting.filter((m) => owns(s.items, m)).length, m: fitting.length })}</small></h4>` +
-      `<div class="ar-mchips">${fitting
-        .map(
-          (m) =>
-            `<button type="button" class="ar-mchip r-${rarityOf(m)}${owns(s.items, m) ? '' : ' miss'}" data-ar-module="${esc(m)}"><span class="ar-mi" aria-hidden="true">${moduleIcon(m)}</span>${esc(moduleName(m))}<span class="ar-rd" aria-hidden="true"></span></button>`,
-        )
-        .join('')}</div><p class="ar-note">${t('arsenal.hull.modules.note')}</p></div>`
+      `<div class="ar-fitting-grid">${fitting.map((m) => moduleCard(s, m)).join('')}</div>` +
+      (fitting.some((m) => !owns(s.items, m)) ? `<p class="ar-note">${t('arsenal.hull.modules.note')}</p>` : '') +
+      '</div>'
     : '';
   const group = hullGroups([id], data)[0]?.group;
   return (

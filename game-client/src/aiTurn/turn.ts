@@ -21,7 +21,7 @@ import {
   type UnitStack,
   NEUTRAL_PLANET_MILITIA,
 } from '../../../packages/shared-core/src/index';
-import { provinceScore } from '../../../packages/shared-core/src/state/sectorKind';
+import { provinceScore, requiresAssaultLanding } from '../../../packages/shared-core/src/state/sectorKind';
 import { garrisonNeed } from '../../../decisions/garrisonPolicy';
 import { knownGarrison } from '../../../decisions/garrisonIntel';
 import { identifiedNodes } from '../../../packages/shared-core/src/state/visibility';
@@ -172,7 +172,7 @@ export interface AiTurn {
   readonly shipCount: (f: Fleet) => number;
   readonly reconBare: (f: Fleet) => boolean;
   readonly expandFleets: Fleet[];
-  readonly neutralGuarded: boolean;
+  readonly neutralNeedsLanding: boolean;
   readonly provinceTotal: (who: string) => number;
   readonly myProvinces: number;
   readonly trailing: boolean;
@@ -349,8 +349,8 @@ export function openTurn(
   const expandFleets: Fleet[] = defensive && !settling ? [] : Object.values(state.fleets);
   // Ничьи планеты держит ополчение (`NEUTRAL_PLANET_MILITIA`), и брать их надо десантом
   // даже в мирное время. Пока такая планета есть, флот грузится дома и без войны.
-  const neutralGuarded = Object.values(state.planets).some(
-    (p) => p.owner === null && capturable(p) && p.garrison.some((st) => st.count > 0),
+  const neutralNeedsLanding = Object.values(state.planets).some(
+    (p) => p.owner === null && capturable(p) && (requiresAssaultLanding(p) || p.garrison.some((st) => st.count > 0)),
   );
   // Отстаю ли я по очкам провинций от кого-то из живых соперников (охота отстающего,
   // см. `huntWeight`). Тот же счёт ниже решает объявление войны.
@@ -412,7 +412,7 @@ export function openTurn(
     shipCount,
     reconBare,
     expandFleets,
-    neutralGuarded,
+    neutralNeedsLanding,
     provinceTotal,
     myProvinces,
     trailing,

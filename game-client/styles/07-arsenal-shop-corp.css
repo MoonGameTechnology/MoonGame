@@ -129,11 +129,11 @@ span.ar-fchip{cursor:default;}
 .ar-sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;display:flex;flex-direction:column;
   border-radius:20px 20px 0 0;border-top:1px solid var(--sf-panel-edge);background:var(--sf-panel);box-shadow:var(--sf-shadow);
   padding-bottom:env(safe-area-inset-bottom,0px);animation:ar-rise .22s ease-out;}
-.ar-sheet-top{position:relative;display:flex;justify-content:flex-end;padding:8px 10px 0;}
+.ar-sheet-top{position:relative;flex:none;display:flex;justify-content:flex-end;padding:8px 10px 0;}
 .ar-sheet-top::before{content:"";position:absolute;left:50%;top:10px;width:40px;height:4px;border-radius:2px;background:var(--sf-edge);
   transform:translateX(-50%);}
 .ar-sheet-top .btn-x{width:44px;height:44px;border-radius:10px;font-size:18px;}
-.ar-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:0 16px 22px;}
+.ar-sheet-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 22px;}
 @keyframes ar-rise{from{transform:translateY(32px);opacity:0;}}
 @media (prefers-reduced-motion:reduce){.ar-sheet{animation:none;}}
 /* Палец: цели от 44 px (UIX-1.3). */

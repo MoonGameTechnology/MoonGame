@@ -117,10 +117,10 @@ describe('AI-BAL-3 — наземная армия и десант (тест-п�
     // Слабый бот знает то же, что сильный (гандикап 2026-09-28), поэтому казарму и
     // войска он строит; проверяется правило владельца №5 — трюм грузится только под атаку.
     const s0 = game2();
-    // Ничьи планеты без ополчения — брать десантом нечего (BAL-10).
+    // Из ничьих целей остались только пустые астероиды.
     const planets = { ...s0.planets };
     for (const p of Object.values(planets))
-      if (p.owner === null) planets[p.id] = { ...p, garrison: [] };
+      if (p.owner === null) planets[p.id] = { ...p, kind: 'asteroid', garrison: [] };
     const s = { ...s0, planets };
     expect(loads(aiOrders(s, 'p2', 'expand'))).toHaveLength(0);
     expect(loads(aiOrders(s, 'p2', 'expand', 'strong'))).toHaveLength(0);
@@ -156,9 +156,9 @@ describe('AI-BAL-3 — наземная армия и десант (тест-п�
     // и `landing` уходит с ним без отдельного броска. Возить их «на всякий случай»
     // значит держать ресурсы под списание.
     const s0 = game2(); // мир, войны нет
-    // Ничьи планеты уже заняты — брать десантом нечего.
+    // Остались только астероиды без гарнизона.
     const planets = { ...s0.planets };
-    for (const p of Object.values(planets)) if (p.owner === null) planets[p.id] = { ...p, garrison: [] };
+    for (const p of Object.values(planets)) if (p.owner === null) planets[p.id] = { ...p, kind: 'asteroid', garrison: [] };
     const s = { ...s0, planets };
     const home = homeOf(s, 'p2');
     const staged = withPlanet(s, home, { garrison: [{ unit: 'militia', count: 9 }] });

@@ -259,7 +259,7 @@ describe('ангар космопорта — потеря порта (прав�
       ...s,
       planets: {
         ...s.planets,
-        A: { ...s.planets.A!, garrison: [], links: ['B'] },
+        A: { ...s.planets.A!, kind: 'asteroid', garrison: [], links: ['B'] },
         B: { ...planet('B', 'p2', []), position: { x: 10, y: 0 }, links: ['A'] },
       },
       fleets: {

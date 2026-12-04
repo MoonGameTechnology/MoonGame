@@ -64,7 +64,9 @@ function midgame(seed: string): GameState {
   return {
     ...s,
     time: 3 * 24 * 3_600_000,
-    planets: { ...planets, [home.id]: home },
+    planets: { ...planets, [home.id]: { ...home, garrison: [] } },
+    fleets: Object.fromEntries(Object.entries(s.fleets).map(([id, fleet]) =>
+      [id, fleet.owner === 'p2' ? { ...fleet, landing: [{ unit: 'militia', count: 1 }] } : fleet])),
     players: {
       ...s.players,
       p2: {

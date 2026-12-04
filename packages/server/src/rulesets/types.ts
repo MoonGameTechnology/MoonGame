@@ -8,7 +8,7 @@ export interface RulesetDescriptor {
   manifest: string;
   modules: Array<{ id: string; version: string }>;
   actions: string[];
-  view?: { fixedResourceCards?: boolean; sessionTrade?: boolean; fleetCombatOrders?: boolean; scoutPassage?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: ResourceBag };
+  view?: { fixedResourceCards?: boolean; sessionTrade?: boolean; fleetCombatOrders?: boolean; scoutPassage?: boolean; planetAssaultLanding?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: ResourceBag };
 }
 
 /** Executable bytes are authenticated independently of the database holding them. */

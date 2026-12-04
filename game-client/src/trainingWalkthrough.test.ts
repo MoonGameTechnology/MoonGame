@@ -96,6 +96,9 @@ describe('учебный полигон: все двенадцать этапо�
 
     // 4. Разведка и расширение: занять нейтральную планету.
     s = act(s, 'fleet.move', { fleetId: 'p1_2', to: 'neutral' });
+    s = until(s, (x) => x.fleets.p1_2?.location === 'neutral' && !x.fleets.p1_2.movement);
+    expect(owns(s, ME, 'neutral')).toBe(false);
+    s = act(s, 'fleet.assault', { fleetId: 'p1_2' });
     s = until(s, (x) => owns(x, ME, 'neutral'));
     expect(owns(s, ME, 'neutral')).toBe(true);
 

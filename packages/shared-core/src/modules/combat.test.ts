@@ -437,7 +437,7 @@ describe('combat — integration with movement', () => {
     q.links = ['P'];
     p.links = ['Q'];
     const st = baseState(
-      [fleet('A', 'p1', 'Q', [['fighter', 3]]), fleet('D', 'p2', 'P', [['fighter', 1]])],
+      [fleet('A', 'p1', 'Q', [['fighter', 3]], [['marine', 1]]), fleet('D', 'p2', 'P', [['fighter', 1]])],
       [q, p],
     );
     const ordered = okApply(kernel.applyAction(st, move('A', 'P'), ctx(0)));
@@ -456,25 +456,30 @@ describe('combat — integration with movement', () => {
     // Land: the world is undefended now → occupied. Arrival already parked the
     // fleet in the single orbit, so no orbit step is needed.
     const near = arrived;
-    const taken = okApply(kernel.applyAction(near.state, assault('A'), ctx(3 * HOUR)));
+    const landing = okApply(kernel.applyAction(near.state, assault('A'), ctx(3 * HOUR)));
+    const taken = okAdvance(kernel.advanceTo(landing.state, ctx(landing.state.fleets.A!.assaultLanding!.doneAt)));
     expect(taken.state.planets.P?.owner).toBe('p1');
     expect(types(taken.events)).toContain('planet.captured');
   });
 });
 
 describe('combat — two-phase planet capture (GDD §7.4)', () => {
-  it('occupies an undefended hostile world from the near orbit, without a fight', () => {
+  it('requires troops and a completed assault landing even on a vacant hostile planet', () => {
     const kernel = createKernel([...combatFamily, arrivalModule]);
-    const st = baseState([fleet('A', 'p1', 'P', [['fighter', 1]])], [planet('P', 'p2')]);
-    const arrived = okApply(kernel.applyAction(st, arrive('A'), ctx(0)));
-    expect(arrived.state.planets.P?.owner).toBe('p2'); // arriving alone does not capture
-
-    const near = arrived; // arrival already parks the fleet in the single orbit
-    const r = okApply(kernel.applyAction(near.state, assault('A'), ctx(0)));
-    expect(r.state.planets.P?.owner).toBe('p1');
-    expect(types(r.events)).toContain('planet.captured');
-    expect(types(r.events)).not.toContain('battle.started');
-    expect(Object.keys(r.state.battles)).toHaveLength(0);
+    for (const troops of [0, 2]) {
+      const st = baseState([fleet('A', 'p1', 'P', [['fighter', 1]], [['marine', troops]])], [planet('P', 'p2')]);
+      const arrived = okApply(kernel.applyAction(st, arrive('A'), ctx(0)));
+      const order = kernel.applyAction(arrived.state, assault('A'), ctx(0));
+      if (!troops) {
+        expect(order).toMatchObject({ ok: false, code: 'E_NO_TROOPS' });
+        continue;
+      }
+      const started = okApply(order);
+      expect(started.state.planets.P?.owner).toBe('p2');
+      const end = okAdvance(kernel.advanceTo(started.state, ctx(started.state.fleets.A!.assaultLanding!.doneAt)));
+      expect(end.state.planets.P?.owner).toBe('p1');
+      expect(end.state.planets.P?.garrison).toContainEqual({ unit: 'marine', count: 2 });
+    }
   });
 
   it('storms a garrison from the near orbit and captures the planet', () => {
@@ -588,7 +593,7 @@ describe('combat — two-phase planet capture (GDD §7.4)', () => {
     const f = fleet('A', 'p1', 'P', [['fighter', 1]]);
     f.orbit = 'near';
     const st = baseState([f], [planet('P', null)]); // kind не задан
-    expect(okApply(kernel.applyAction(st, assault('A'), ctx(0))).state.planets.P?.owner).toBe('p1');
+    expect(kernel.applyAction(st, assault('A'), ctx(0))).toMatchObject({ ok: false, code: 'E_NO_TROOPS' });
   });
 });
 
@@ -1263,7 +1268,7 @@ describe('planet.captured — СПОСОБ захвата различается
     // росла вчетверо при том, что наземных боёв становилось МЕНЬШЕ.
     const f = fleet('A', 'p1', 'P', [['fighter', 1]], [['marine', 2]]);
     f.orbit = 'near';
-    const st = baseState([f], [planet('P', 'p2')]); // чужой мир, гарнизона нет
+    const st = baseState([f], [{ ...planet('P', 'p2'), kind: 'asteroid' }]); // чужой мир, гарнизона нет
     const r = okApply(kernel.applyAction(st, assault('A'), ctx(0)));
     expect(capturedVia(r.events)).toBe('occupy');
     // Десант остаётся на борту — гарнизона он не оставляет, потому что боя не было.

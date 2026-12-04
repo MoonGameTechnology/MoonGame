@@ -11,6 +11,7 @@ export function useNetworkRules(rules?: MatchRulesCatalog): void {
 export function fixedResourceCards(): boolean { return !selected || selected.view?.fixedResourceCards === true; }
 export function supportsSessionTrade(): boolean { return !selected || selected.view?.sessionTrade === true; }
 export function scoutPassageEnabled(): boolean { return !selected || selected.view?.scoutPassage === true; }
+export function planetAssaultLandingEnabled(): boolean { return !selected || selected.view?.planetAssaultLanding === true; }
 export function networkClockScale(): number { return selected?.clockScale ?? 1; }
 export function networkConfig(): MatchConfig | undefined { return selected?.config; }
 /** Modern local reducers cannot veto valid commands belonging to another engine. */
