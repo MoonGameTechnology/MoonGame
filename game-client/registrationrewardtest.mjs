@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global localStorage, document */
 /** Actual registration → hub → award, on the playable host. Run after pnpm run build:game. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -71,6 +72,8 @@ const env = {
   MATCHES: '1',
 };
 delete env.DATABASE_URL;
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, ['packages/server/dist/proto-server.mjs'], {
   env,
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -129,7 +132,9 @@ try {
         await page.click('#cnew');
         const login = `Welcome${locale}${action}`;
         const password = randomBytes(24).toString('base64url');
+        const email = login.toLowerCase() + '@example.test';
         await page.fill('#crnick', login);
+        await page.fill('#crmail', email);
         await page.fill('#crpass', password);
         await page.fill('#crpass2', password);
         assert.equal(await page.isChecked('#cr-accept'), false);
@@ -150,6 +155,11 @@ try {
           await closeDocument(page, width < 600);
         }
         await page.check('#cr-accept');
+        const codeResponse = page.waitForResponse(r => r.url() === base + '/auth/register/email' && r.ok());
+        await page.click('#cr-send-code');
+        await codeResponse;
+        await page.locator('#cr-email-code:focus').waitFor();
+        await page.fill('#cr-email-code', inbox.codeFor(email));
         const registration = page.waitForResponse(
           (r) => r.url() === base + '/auth/register' && r.request().method() === 'POST',
         );

@@ -36,7 +36,7 @@ import { corporateEndpoint, registerCorporateGateway, registerCorporateMaintenan
 import { corporateRemote } from '../packages/server/src/corporateRemote';
 import { securityAuditFromEnv } from '../packages/server/src/securityAudit';
 import { readAssetDir } from '../packages/server/src/staticAssets';
-import { recoveryMailer } from '../scripts/recoveryMailer';
+import { recoveryMailer, registrationMailer } from '../scripts/recoveryMailer';
 import { prepareRuntimeDatabase } from '../packages/server/src/databaseSecurity';
 import { checkProductionReadiness } from '../packages/server/src/serverConfig';
 import { registerCorpApi } from '../packages/server/src/corpApi';
@@ -1633,12 +1633,14 @@ const server = createMultiplayerServer({
       // Register/login (SE-1.x contour, shared with the production entry): scrypt
       // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
       // session JWT the join route below authenticates.
-      registerAuthApi(app, {
+      const mailer = mailerFromEnv();
+      const confirmEmail = registerAuthApi(app, {
         verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
         securityAudit,
         users: userStore,
         onRegistered,
-        sendRecoveryMail: recoveryMailer(mailerFromEnv()),
+        sendRecoveryMail: recoveryMailer(mailer),
+        sendRegistrationMail: registrationMailer(mailer),
         signSession: authCfg.signSession!,
         verifySession: authCfg.verifySession!,
         accountDeletionEnabled: !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1',
@@ -1666,7 +1668,7 @@ const server = createMultiplayerServer({
           : {}),
       });
       if (vk) registerVkLogin(app, vk, userStore, authCfg.signSession!);
-      mountDiscordOAuth(app, { users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
+      mountDiscordOAuth(app, { users: userStore, signSession: authCfg.signSession!, onRegistered, confirmEmail, fallbackOrigin: authCfg.allowedOrigins?.[0] });
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».

@@ -394,6 +394,10 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
             <input id="crmail" type="email" autocapitalize="off" autocomplete="email" spellcheck="false" maxlength="254" placeholder="you@mail.com">
             <small data-i18n="auth.email.attachment"></small>
           </label>
+          <button id="cr-send-code" class="cbtn btn-quiet" type="button" data-i18n="auth.registration.send"></button>
+          <label class="cfield"><span data-i18n="auth.registration.code"></span>
+            <input id="cr-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+          </label>
           <div class="cfield"><label for="crpass" data-i18n="welcome.register.pass"></label>
             <div class="password-field">
             <input id="crpass" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="crpassrule" data-i18n-ph="welcome.pass.min.ph">

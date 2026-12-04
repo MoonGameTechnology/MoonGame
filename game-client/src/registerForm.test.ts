@@ -13,7 +13,7 @@ const draft = (over: Partial<RegisterDraft> = {}): RegisterDraft => ({
   nick: 'ivan',
   pass: 'orbit-longenough1',
   pass2: 'orbit-longenough1',
-  email: '',
+  email: 'pilot@example.test',
   ...over,
 });
 
@@ -52,12 +52,9 @@ describe('регистрация — проверка формы', () => {
 });
 
 describe('регистрация — что уходит на сервер', () => {
-  it('ПУСТАЯ ПОЧТА НЕ УХОДИТ ВОВСЕ: пустая строка — это «почта задана и она пустая»', () => {
-    expect(registerPayload(draft())).toEqual({ nick: 'ivan', pass: 'orbit-longenough1' });
-    expect(registerPayload(draft({ email: '   ' }))).toEqual({
-      nick: 'ivan',
-      pass: 'orbit-longenough1',
-    });
+  it('пустая почта не позволяет собрать запрос', () => {
+    expect(registerPayload(draft({ email: '' }))).toBeNull();
+    expect(registerPayload(draft({ email: '   ' }))).toBeNull();
   });
 
   it('заполненная почта уходит обрезанной по краям', () => {

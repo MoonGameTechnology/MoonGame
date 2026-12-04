@@ -1,3 +1,6 @@
+import { parseRecoveryEmail } from '@void/protocol';
+import { registrationInbox } from './registrationEmail.fixture';
+import { createHash } from 'node:crypto';
 import edition from '../../protocol/src/registrationTerms.json';
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -30,6 +33,7 @@ const KEY = hmacSecret('test-secret');
 const SIGN = { key: KEY, algorithm: 'HS256', issuer: 'test', audience: 'session' };
 const VERIFY = { key: KEY, algorithms: ['HS256'], issuer: 'test', audience: 'session' };
 
+const inbox = registrationInbox();
 let app: FastifyInstance | null = null;
 afterEach(async () => {
   await app?.close();
@@ -49,6 +53,7 @@ interface AuthAppOptions {
 function authApp(options: AuthAppOptions = {}): FastifyInstance {
   app = Fastify();
   registerAuthApi(app, {
+    sendRegistrationMail: inbox.send,
     users: new MemoryUserStore(),
     signSession: (accountId, login, pwfp) =>
       signSessionToken({ accountId, login, pwfp }, SIGN, { ttlSeconds: 3600 }),
@@ -59,33 +64,59 @@ function authApp(options: AuthAppOptions = {}): FastifyInstance {
   return app;
 }
 
-const post = (
-  server: FastifyInstance,
-  url: string,
-  body: unknown,
-): Promise<{ statusCode: number; json(): unknown }> =>
-  server.inject({ method: 'POST', url, payload: body as object });
+const rawPost = (server: FastifyInstance, url: string, payload: object) =>
+  server.inject({ method: 'POST', url, payload });
+
+const post = async (server: FastifyInstance, url: string, body: unknown) => {
+  const payload = body as { login?: unknown; password?: unknown; email?: unknown } | undefined;
+  if (url !== '/auth/register' || typeof payload?.login !== 'string' || typeof payload.password !== 'string'
+      || payload.password.length > 128 || (payload.email !== undefined && !parseRecoveryEmail(payload.email)))
+    return rawPost(server, url, body as object);
+  const localPart = createHash('sha256').update(payload.login.toLowerCase()).digest('hex').slice(0, 20);
+  const email = typeof payload.email === 'string' ? payload.email : localPart + '@example.test';
+  return rawPost(server, url, { ...payload, ...await inbox.confirmation(server, email) });
+};
 
 describe('SE-1.x · /auth/register + /auth/login', () => {
-  it('requires the served edition for public registrations and preserves the receipt on email collision', async () => {
+  it('requires the served edition for public registrations and rejects an already linked email', async () => {
     vi.stubEnv('PUBLIC_RELEASE', '1');
     try {
       const users = new MemoryUserStore();
       const server = authApp({ users, now: () => 123_000 });
       const creds = { login: 'TestPilot', password: 'orbit-secret-pass', email: 'pilot@example.test' };
       for (const extra of [{}, { acceptedTerms: null }, { acceptedTerms: 'stale' }, { acceptedTerms: oldApkTerms }]) {
-        const res = await post(server, '/auth/register', { ...creds, ...extra });
+        const res = await rawPost(server, '/auth/register', { ...creds, ...extra });
         expect(res.json()).toEqual({ error: 'E_TERMS_VERSION' });
         expect(await users.findUser(creds.login)).toBeNull();
       }
       await users.createUser('LegacyPilot', await hashPassword(creds.password, FAST), creds.email);
       expect((await post(server, '/auth/login', { login: 'LegacyPilot', password: creds.password })).statusCode).toBe(200);
       expect((await users.findUser('LegacyPilot'))?.termsAcceptance).toBeUndefined();
-      expect((await post(server, '/auth/register', { ...creds, acceptedTerms: edition.sha256 })).statusCode).toBe(201);
+      expect((await post(server, '/auth/register', { ...creds, acceptedTerms: edition.sha256 })).statusCode).toBe(409);
+      expect((await post(server, '/auth/register', { ...creds, email: 'new@example.test', acceptedTerms: edition.sha256 })).statusCode).toBe(201);
       const account = await users.findUser(creds.login);
-      expect(account?.email).toBeUndefined();
+      expect(account?.email).toBe('new@example.test');
       expect(account?.termsAcceptance).toEqual({ revision: edition.revision, sha256: edition.sha256, acceptedAt: new Date(123_000).toISOString() });
     } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('binds a one-time email code to the address and rejects it after expiry or reuse', async () => {
+    let clock = 123_000;
+    const users = new MemoryUserStore();
+    const server = authApp({ users, now: () => clock });
+    const creds = { login: 'VerifiedPilot', password: 'a quiet orbit password', email: 'pilot@example.test' };
+    const register = (verification: object) => rawPost(server, '/auth/register', { ...creds, ...verification });
+    expect((await register({})).json()).toEqual({ error: 'E_EMAIL_VERIFICATION' });
+    const proof = await inbox.confirmation(server, creds.email);
+    expect((await register({ ...proof, email: 'elsewhere@example.test' })).statusCode).toBe(400);
+    expect((await register({ ...proof, emailCode: proof.emailCode === '00000000' ? '00000001' : '00000000' })).statusCode).toBe(400);
+    expect(await users.findUser(creds.login)).toBeNull();
+    clock += 600_000;
+    expect((await register(proof)).statusCode).toBe(400);
+    const fresh = await inbox.confirmation(server, creds.email);
+    expect((await register(fresh)).statusCode).toBe(201);
+    expect((await users.findUser(creds.login))?.email).toBe(creds.email);
+    expect((await register({ ...fresh, login: 'ReplayPilot' })).statusCode).toBe(400);
   });
 
   it('records the edition actually shown in an installed playtest APK', async () => {
@@ -222,7 +253,7 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
     const users = new MemoryUserStore();
     const server = authApp({ users });
     for (const password of ['old-pass', '123456789012', 'Password123456!', 'x'.repeat(12), ' '.repeat(11) + 'a', 'valid secret\u202Einput']) {
-      const r = await post(server, '/auth/register', { login: 'newpilot', password });
+      const r = await rawPost(server, '/auth/register', { login: 'newpilot', password });
       expect(r.statusCode).toBe(400);
       expect(r.json()).toEqual({ error: 'E_PASSWORD_POLICY' });
       expect(await users.findUser('newpilot')).toBeNull();
@@ -257,6 +288,7 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
     if (!created.ok) throw new Error('fixture');
     app = Fastify();
     registerAuthApi(app, {
+    sendRegistrationMail: inbox.send,
       users, scryptParams: FAST, signSession: async () => 'session',
       signReset: async () => 'reset-one',
       verifyReset: async (token) => token === 'reset-one'
@@ -479,6 +511,7 @@ describe('SE-1.x · session gate on the match API', () => {
     const joins: Parameters<MatchApiDeps['join']>[1][] = [];
     app = Fastify();
     registerAuthApi(app, {
+    sendRegistrationMail: inbox.send,
       users,
       signSession: (accountId, login, pwfp) =>
         signSessionToken({ accountId, login, pwfp }, SIGN, { ttlSeconds: 3600 }),
@@ -667,6 +700,7 @@ describe('SE-1.x · password recovery (/auth/recover + /auth/reset)', () => {
     const users = new MemoryUserStore();
     app = Fastify();
     registerAuthApi(app, {
+    sendRegistrationMail: inbox.send,
       users,
       signSession: (accountId, login, pwfp) =>
         signSessionToken({ accountId, login, pwfp }, SIGN, { ttlSeconds: 3600 }),
@@ -711,8 +745,8 @@ describe('SE-1.x · password recovery (/auth/recover + /auth/reset)', () => {
       // Своя копия приложения на каждый роут: лимитер общий на IP, и без этого первый
       // же роут сжёг бы квоту за остальных, а тест бы «прошёл», ничего не проверив.
       const { server } = recoverApp('https://play.example', { rateMax: 1, rateWindowMs: 60_000 });
-      await post(server, route.url, route.body); // сжигаем единственную попытку
-      const throttled = await post(server, route.url, route.body);
+      await rawPost(server, route.url, route.body as object); // сжигаем единственную попытку
+      const throttled = await rawPost(server, route.url, route.body as object);
       expect(throttled.statusCode, `${route.url} не ответил 429 на исчерпанном лимите`).toBe(429);
       expect(throttled.json()).toEqual({ error: 'E_RATE_LIMIT' });
       await server.close();
@@ -892,9 +926,10 @@ describe('SE-1.x · password recovery (/auth/recover + /auth/reset)', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('an account registered WITHOUT an email has no recovery (nothing sent)', async () => {
+  it('requires an email to register and sends no recovery for an unknown address', async () => {
     const { server, sent } = recoverApp();
-    await post(server, '/auth/register', { login: 'noemail', password: 'orbit-longenough' });
+    const denied = await rawPost(server, '/auth/register', { login: 'noemail', password: 'orbit-longenough' });
+    expect(denied.json()).toEqual({ error: 'E_EMAIL_REQUIRED' });
     await post(server, '/auth/recover', { email: 'noemail@example.com' });
     expect(sent).toHaveLength(0);
   });
@@ -911,8 +946,8 @@ describe('SE-1.x · password recovery (/auth/recover + /auth/reset)', () => {
       password: 'orbit-longenough',
       email: 'Shared@Example.com',
     });
-    expect(dup.statusCode).toBe(201);
-    expect(dup.json()).toMatchObject({ login: 'second', token: expect.any(String) });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json()).toEqual({ error: 'E_EMAIL_TAKEN' });
     expect(dup.json()).not.toHaveProperty('email');
     const recovery = await post(server, '/auth/recover', { email: 'shared@example.com' });
     expect(recovery.statusCode).toBe(200);
@@ -991,6 +1026,7 @@ describe('AC-0.2 · remember-me: /auth/refresh', () => {
   function refreshApp(users = new MemoryUserStore()): { server: FastifyInstance; users: MemoryUserStore } {
     app = Fastify();
     registerAuthApi(app, {
+    sendRegistrationMail: inbox.send,
       users,
       signSession: (accountId, login, pwfp, authTime) =>
         signSessionToken({ accountId, login, pwfp, ...(authTime !== undefined ? { authTime } : {}) }, SIGN, {

@@ -1,3 +1,4 @@
+import { registrationInbox } from './registrationEmail.fixture';
 import { createHash, randomBytes } from 'node:crypto';
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ const config = vkLoginConfig({ AUTH_JWT_SECRET: 'vk-test-only', VK_ID_CLIENT_ID:
 const origin = 'https://playaverion.com';
 const callback = origin + '/auth/vk/callback';
 const android = 'com.playaverion.galacticwar';
+const inbox = registrationInbox();
 const user = { login: 'OrbitPilot', password: 'a quiet orbit password', acceptedTerms: edition.sha256 };
 const app = () => Fastify();
 let server: ReturnType<typeof app>;
@@ -25,7 +27,7 @@ function setup() {
   const sign = vi.fn(async (_id: string, _name: string, _fp?: string) => 'game-session');
   registerVkLogin(server, config, users, sign, provider);
   registerAuthApi(server, { users, verifyVkRegistration: vkRegistrationVerifier(config),
-    signSession: sign, scryptParams: { N: 4096, r: 8, p: 1 } });
+    signSession: sign, sendRegistrationMail: inbox.send, scryptParams: { N: 4096, r: 8, p: 1 } });
   return { provider, users, sign };
 }
 const post = (url: string, payload: object) => server.inject({ method: 'POST', url, payload });
@@ -68,11 +70,12 @@ describe('VK ID', () => {
     expect(await users.findByVkId('314')).toBeNull();
     expect((await post('/auth/register', { ...user, acceptedTerms: undefined, vkTicket: ticket })).statusCode).toBeGreaterThanOrEqual(400);
     expect((await post('/auth/register', { ...user, vkTicket: 'invalid' })).statusCode).toBe(401);
-    expect((await post('/auth/register', { ...user, vkTicket: ticket })).statusCode).toBe(201);
+    expect((await post('/auth/register', { ...user, vkTicket: ticket })).statusCode).toBe(400);
+    expect((await post('/auth/register', { ...user, vkTicket: ticket, ...await inbox.confirmation(server, 'vk@example.test') })).statusCode).toBe(201);
     const record = (await users.findByVkId('314'))!;
     expect(record.login).toBe(user.login);
     expect(record.termsAcceptance?.sha256).toBe(edition.sha256);
-    expect((await post('/auth/register', { ...user, login: 'AnotherPilot', vkTicket: ticket })).statusCode).toBe(409);
+    expect((await post('/auth/register', { ...user, login: 'AnotherPilot', vkTicket: ticket, ...await inbox.confirmation(server, 'other-vk@example.test') })).statusCode).toBe(409);
     expect((await exchange((await begin(android)).payload)).json()).toEqual({ login: user.login, token: 'game-session' });
     expect(sign).toHaveBeenLastCalledWith(record.userId, user.login, sessionFingerprint(record));
   });

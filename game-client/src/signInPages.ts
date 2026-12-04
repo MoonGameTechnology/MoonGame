@@ -15,7 +15,7 @@
  */
 import { chooseCommander } from './commanderSetup';
 import { beginVkSignIn, vkClientAvailable, watchVkReturn } from './vkSignIn';
-import { finishDiscordCommander } from './discordCommander';
+import { parseRecoveryEmail } from '../../packages/protocol/src/inputPolicy';
 import termsEdition from '../../packages/protocol/src/registrationTerms.json';
 import { t, LOCALE } from '../../localization/runtime';
 import { httpBase } from '../../decisions/matchQuery';
@@ -219,8 +219,48 @@ const registerDraft = () => ({
   email: crMailInput.value,
 });
 let vkRegistration: { ticket: string; base: string } | undefined;
-function openRegister(vk?: typeof vkRegistration): void {
+let discordRegistration: typeof vkRegistration;
+let registrationEmail: { email: string; base: string; challenge: string } | undefined;
+const registrationCodeInput = () => $('cr-email-code') as HTMLInputElement;
+
+async function sendRegistrationCode(button: HTMLButtonElement): Promise<void> {
+  const email = parseRecoveryEmail(crMailInput.value)?.toLowerCase();
+  if (!email) {
+    registerFeedback.reject('email', 'acc.email.rule');
+    crMailInput.focus();
+    return;
+  }
+  const base = vkRegistration?.base ?? discordRegistration?.base ?? serverBase();
+  if (!base) return;
+  const revision = stageRevision;
+  button.disabled = true;
+  try {
+    const response = await fetch(`${httpBase(base)}/auth/register/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, locale: LOCALE }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = await response.json();
+    if (revision !== stageRevision || parseRecoveryEmail(crMailInput.value)?.toLowerCase() !== email) return;
+    if (!response.ok || typeof data.challenge !== 'string') {
+      game.status(t(response.status === 429 ? 'acc.rate-limited' : 'auth.registration.unavailable'));
+      return;
+    }
+    registrationEmail = { email, base, challenge: data.challenge };
+    registrationCodeInput().value = '';
+    registrationCodeInput().focus();
+    game.status(t('auth.registration.sent'));
+  } catch {
+    if (revision === stageRevision) game.status(t('auth.registration.unavailable'));
+  } finally { button.disabled = false; }
+}
+
+function openRegister(vk?: typeof vkRegistration, discord?: typeof discordRegistration): void {
   vkRegistration = vk;
+  discordRegistration = discord;
+  registrationEmail = undefined;
+  registrationCodeInput().value = '';
   termsCheck().checked = false;
   showStage('register');
   crNickInput.value = crNickInput.value.trim() || suggestCallsign();
@@ -231,8 +271,6 @@ function openRegister(vk?: typeof vkRegistration): void {
 }
 async function submitRegister(): Promise<void> {
   if (signingIn) return; // Enter + click must not double-register
-  // The check ladder and the payload live in `registerForm.ts` (REFM-52): every
-  // problem names its own field, and an empty email never reaches the request.
   const form = registerDraft();
   const problem = registerFeedback.validate();
   if (problem) {
@@ -244,6 +282,13 @@ async function submitRegister(): Promise<void> {
   if (!termsCheck().checked) {
     game.status(t('welcome.terms-required'));
     termsCheck().focus();
+    return;
+  }
+  const verification = registrationEmail;
+  const emailCode = registrationCodeInput().value.trim();
+  if (verification?.email !== payload.email.toLowerCase() || !/^\d{8}$/.test(emailCode)) {
+    game.status(t('auth.registration.invalid'));
+    registrationCodeInput().focus();
     return;
   }
   signingIn = true;
@@ -260,14 +305,21 @@ async function submitRegister(): Promise<void> {
     game.setNick(nick);
     const srv = game.resolveServer();
     if (!srv) return;
-    // Email is OPTIONAL — it exists only so the account can be recovered later; skipping it
-    // just means no self-service reset. A malformed one is caught by the server (400).
+    if (httpBase(verification.base) !== httpBase(srv.base)) {
+      game.status(t('auth.registration.invalid'));
+      return;
+    }
+    if (discordRegistration && httpBase(discordRegistration.base) !== httpBase(srv.base)) {
+      game.status(t('auth.discord.failed'));
+      return;
+    }
     if (vkRegistration && vkRegistration.base !== srv.base) {
       game.status(t('auth.vk.failed'));
       return;
     }
     const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256,
-      portrait: choice.portrait, vkTicket: vkRegistration?.ticket }, {
+      portrait: choice.portrait, vkTicket: vkRegistration?.ticket, discordTicket: discordRegistration?.ticket,
+      emailChallenge: verification.challenge, emailCode }, {
       isActive: () => revision === stageRevision,
       isCurrent: () => revision === stageRevision && termsCheck().checked
         && Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
@@ -397,7 +449,8 @@ async function finishNativeDiscord(): Promise<void> {
     if (typeof result.ticket === 'string' && typeof result.login === 'string') {
       if (localStorage.getItem(verifierKey) !== verifier) return;
       localStorage.removeItem(verifierKey);
-      await finishDiscordCommander('wss://playaverion.com', result.ticket, result.login);
+      crNickInput.value = result.login;
+      openRegister(undefined, { base: 'wss://playaverion.com', ticket: result.ticket });
       return;
     }
     if (typeof result.login !== 'string' || typeof result.token !== 'string') throw Error();
@@ -472,7 +525,10 @@ export function consumeOAuthRedirect(): void {
     const ticket = hash.get('commander');
     const suggested = hash.get('login');
     history.replaceState(null, '', location.pathname + location.search);
-    if (ticket && suggested && base) detach('discord: командир', finishDiscordCommander(base, ticket, suggested));
+    if (ticket && suggested && base) {
+      crNickInput.value = suggested;
+      openRegister(undefined, { base, ticket });
+    }
     else game.status(t('auth.discord.failed'));
     return;
   }
@@ -690,6 +746,8 @@ export function initSignInPages(host: SignInPagesHost): void {
   });
   $('cdiscord').addEventListener('click', () => detach('discord: вход', startDiscordSignIn()));
 
+  const sendCodeButton = $('cr-send-code') as HTMLButtonElement | null;
+  sendCodeButton?.addEventListener('click', () => detach('регистрация: код', sendRegistrationCode(sendCodeButton)));
   $('crgo').addEventListener('click', () => detach('регистрация: отправка', submitRegister()));
   crNickInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') crMailInput.focus();

@@ -1,3 +1,4 @@
+import { registerEmailChallenge, type RegistrationMailer } from './registrationEmail';
 import { createRegisteredUser, registrationReceipt } from './registrationTerms';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -97,6 +98,7 @@ export interface AuthApiDeps {
   resetBaseUrl?: string;
   /** Required when recovery is enabled. Never logs reset bearers. */
   sendRecoveryMail?: RecoveryMailer;
+  sendRegistrationMail?: RegistrationMailer;
   /** Runs after a new password has been committed: the host
    *  closes the account's open game connections (`revokeAccountConnections`) — a session
    *  revoked by the new password must not keep issuing orders over a socket it opened
@@ -234,8 +236,9 @@ async function changePassword(deps: AuthApiDeps, verify: NonNullable<AuthApiDeps
   return finishPasswordChange(deps, request, user, passHash);
 }
 
-export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
+export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
   const now = deps.now ?? ((): number => Date.now());
+  const confirmEmail = registerEmailChallenge(app, deps.sendRegistrationMail, now);
   const rateMax = deps.rateMax ?? RATE_MAX;
   const rateWindowMs = deps.rateWindowMs ?? RATE_WINDOW_MS;
   const rateLimited = slidingWindowIpLimiter({
@@ -276,7 +279,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket', 'emailChallenge', 'emailCode']);
     const portrait = (request.body as {portrait?: number} | null)?.portrait;
     if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 1 || portrait > PORTRAIT_COUNT))
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
@@ -301,6 +304,10 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
         vkId = await deps.verifyVkRegistration?.(vkTicket) ?? undefined;
       if (!vkId || !receipt) return reply.code(401).send({ error: 'E_VK_AUTH' });
     }
+    if (!email) return reply.code(400).send({ error: 'E_EMAIL_REQUIRED' });
+    const { emailChallenge, emailCode } = request.body as Record<string, unknown>;
+    if (!confirmEmail(email, emailChallenge, emailCode))
+      return reply.code(400).send({ error: 'E_EMAIL_VERIFICATION' });
     const passHash = await hashPassword(creds.password, deps.scryptParams);
     const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait, vkId);
     if (!created.ok) {
@@ -567,4 +574,5 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       return finishPasswordChange(deps, request, snapshot, passHash);
     }));
   }
+  return confirmEmail;
 }

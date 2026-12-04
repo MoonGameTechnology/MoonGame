@@ -1,3 +1,5 @@
+import { registrationInbox } from './registrationEmail.fixture';
+import { registerEmailChallenge } from './registrationEmail';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
@@ -37,7 +39,10 @@ function host(overrides: Partial<DiscordOAuthDeps> = {}) {
     return new Response('not found', { status: 404 });
   };
   const app = Fastify();
+  const inbox = registrationInbox();
+  const confirmEmail = registerEmailChallenge(app, inbox.send, Date.now);
   registerDiscordOAuth(app, {
+    confirmEmail,
     users,
     signSession: async (accountId) => `sess-${accountId}`,
     onRegistered: async (accountId, login) => {
@@ -49,7 +54,7 @@ function host(overrides: Partial<DiscordOAuthDeps> = {}) {
     ...ENV_CFG,
     ...overrides,
   });
-  return { app, users, calls, registered, profile, profiles };
+  return { app, users, calls, registered, profile, profiles, inbox };
 }
 
 async function start(app: ReturnType<typeof Fastify>): Promise<string> {
@@ -91,40 +96,25 @@ describe('Discord OAuth — callback', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('новый игрок: аккаунт по discord id, грант новичка, сессия фрагментом', async () => {
-    const { app, users, registered } = host();
+  it('новый игрок получает билет регистрации без аккаунта и сессии', async () => {
+    const { app, users, registered, profile } = host();
     const state = await start(app);
-    const res = await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c1&state=${encodeURIComponent(state)}` });
-    expect(res.statusCode).toBe(302);
-    const target = new URL(res.headers.location!.replace('#', '?'));
-    expect(res.headers.location!.startsWith(`${CLIENT}/#session=sess-`)).toBe(true);
-    expect(target.searchParams.get('login')).toBe('Nebula-Fox');
-    expect(target.searchParams.get('via')).toBe('discord');
-    expect(registered).toHaveLength(1);
-    const user = await users.findByDiscordId('424242424242424242');
-    expect(user?.login).toBe('Nebula-Fox');
-    // Токен — только во fragment, не в query: access-логи прокси его не видят.
-    expect(res.headers.location).not.toContain('?session=');
+    const res = await app.inject(`/auth/discord/callback?code=c1&state=${state}`);
+    const fragment = new URLSearchParams(new URL(res.headers.location!).hash.slice(1));
+    expect(fragment.get('commander')).toBeTruthy();
+    expect(fragment.get('login')).toBe('Nebula-Fox');
+    expect(fragment.has('session')).toBe(false);
+    expect(registered).toHaveLength(0);
+    expect(await users.findByDiscordId(profile.id)).toBeNull();
   });
 
-  it('повторный вход тем же Discord — существующий аккаунт, без новой регистрации', async () => {
-    const { app, users, registered } = host();
-    for (let i = 0; i < 2; i++) {
-      const state = await start(app);
-      await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c${i}&state=${encodeURIComponent(state)}` });
-    }
-    expect(registered).toHaveLength(1);
-    // Поиск логина регистронезависим — повторный вход попал в ТОТ ЖЕ аккаунт.
-    expect(await users.findUser('nebula-fox')).toMatchObject({ login: 'Nebula-Fox' });
-  });
-
-  it('занятый логин получает числовой суффикс', async () => {
-    const { app, users } = host();
-    const taken = await users.createUser('Nebula-Fox', 'scrypt$fake');
-    expect(taken.ok).toBe(true);
+  it('существующий аккаунт входит по Discord без создания новой записи', async () => {
+    const { app, users, registered, profile } = host();
+    await users.createUser('Nebula-Fox', 'fake', undefined, undefined, { discordId: profile.id });
     const state = await start(app);
-    await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c&state=${encodeURIComponent(state)}` });
-    expect(await users.findByDiscordId('424242424242424242')).toMatchObject({ login: 'Nebula-Fox-2' });
+    const res = await app.inject(`/auth/discord/callback?code=c1&state=${state}`);
+    expect(res.headers.location).toContain('#session=');
+    expect(registered).toHaveLength(0);
   });
 
   it('сбой обмена кода — единый нейтральный исход, без деталей', async () => {
@@ -176,7 +166,7 @@ it('returns the Discord authorization to the initiating Android package and chec
 });
 
 it.each(['web', 'android'])('первый вход %s сохраняет выбранные имя и портрет до выдачи сессии', async (platform) => {
-  const { app, users, profiles, registered, profile } = host();
+  const { app, users, profiles, registered, profile, inbox } = host();
   const verifier = 'cd'.repeat(32);
   const challenge = createHash('sha256').update(verifier).digest('hex');
   const begin = await app.inject(platform === 'web' ? '/auth/discord?setup=1' :
@@ -189,10 +179,14 @@ it.each(['web', 'android'])('первый вход %s сохраняет выб�
   expect(proposed.login).toBe('Nebula-Fox');
   expect(await users.findByDiscordId(profile.id)).toBeNull();
   const ticket = proposed.ticket ?? proposed.commander;
-  const finish = (login: string) => app.inject({ method:'POST', url:'/auth/discord/commander', payload:{ ticket, login, portrait:9 } });
+  const finish = (login: string, verification: object = {}) => app.inject({
+    method:'POST', url:'/auth/discord/commander',
+    payload:{ ticket, login, portrait:9, password: 'a quiet orbital password', ...verification },
+  });
+  expect((await finish('Aurora')).json()).toEqual({ error: 'E_EMAIL_REQUIRED' });
   await users.createUser('Taken', 'fake');
-  expect((await finish('Taken')).statusCode).toBe(409);
-  expect((await finish('Aurora')).statusCode).toBe(201);
+  expect((await finish('Taken', await inbox.confirmation(app, 'taken@example.test'))).statusCode).toBe(409);
+  expect((await finish('Aurora', await inbox.confirmation(app, 'aurora@example.test'))).statusCode).toBe(201);
   expect(registered).toHaveLength(1);
   expect(await profiles.appearance(registered[0]!.accountId)).toMatchObject({ portrait:9 });
   expect((await finish('Aurora2')).statusCode).toBe(401);

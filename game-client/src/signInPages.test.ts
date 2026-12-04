@@ -488,12 +488,22 @@ describe('REFM-218 — приветствие', () => {
 });
 
 describe('REFM-218 — регистрация', () => {
+  async function confirmAddress() {
+    server['/auth/register/email'] = () => reply(200, { challenge: 'game-challenge' });
+    click('cr-send-code');
+    await settle();
+    el('cr-email-code').value = '12345678';
+  }
+
   async function onRegister() {
     const booted = await bootAccounts();
     click('cnew');
     await settle();
     el('cr-accept').checked = true;
     el('crnick').value = ' Orion ';
+    el('crmail').value = 'pilot@example.test';
+    await confirmAddress();
+    booted.env.status.length = 0;
     return booted;
   }
 
@@ -672,6 +682,7 @@ describe('REFM-218 — регистрация', () => {
     const { env } = await onRegister();
     freshAccount();
     el('crmail').value = ' me@mail.test ';
+    await confirmAddress();
     el('crpass').value = 'orbit-secret-pass';
     el('crpass2').value = 'orbit-secret-pass';
     enter('crpass2');
@@ -682,7 +693,7 @@ describe('REFM-218 — регистрация', () => {
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
       password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
-      email: 'me@mail.test',
+      email: 'me@mail.test', emailChallenge: 'game-challenge', emailCode: '12345678',
     });
     expect([cell.get('void.nick'), el('crpass').value, el('crpass2').value]).toEqual([
       'Orion',
@@ -692,17 +703,15 @@ describe('REFM-218 — регистрация', () => {
     expect([env.status.at(-1), env.hub]).toEqual(['', [undefined]]);
   });
 
-  it('пустая почта на сервер не уходит вовсе', async () => {
+  it('пустая почта не позволяет зарегистрироваться', async () => {
     await onRegister();
     freshAccount();
-    el('crpass').value = 'orbit-secret-pass';
-    el('crpass2').value = 'orbit-secret-pass';
+    el('crmail').value = '';
+    el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
     click('crgo');
     await settle();
-    expect(posted('/auth/register')[0]!.body).toEqual({
-      login: 'Orion',
-      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
-    });
+    expect(posted('/auth/register')).toEqual([]);
+    expect(focused).toBe('crmail');
   });
 
   it('отложенный заход в партию доигрывается и после регистрации', async () => {

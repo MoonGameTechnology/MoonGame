@@ -11,9 +11,7 @@
  * 2. **Повтор пароля проверяется ПОСЛЕ длины.** Порядок не косметический: набравшему
  *    короткий пароль надо сказать про длину, а не про несовпадение — иначе он
  *    исправит не то и упрётся в тот же отказ второй раз.
- * 3. **Почта НЕОБЯЗАТЕЛЬНА, и пустая не уходит вовсе.** Пустая строка в теле запроса —
- *    это «почта задана, и она пустая»: сервер ответит отказом на поле, которого игрок
- *    не заполнял. Её просто нет (то же правило, что в `joinRules.ts` и `pendingJoin.ts`).
+ * 3. Почта обязательна для создания аккаунта.
  * 4. **Подсказка позывного детерминирована.** Ни `Math.random`, ни `Date` даже в
  *    интерфейсной обвязке: счётчик шагает по фиксированному списку, поэтому один и тот
  *    же экран на одном и том же счётчике выглядит одинаково, а второе нажатие «Новый
@@ -56,24 +54,21 @@ export function registerProblems(draft: RegisterDraft): RegisterProblem[] {
   // Правило 2: сначала длина, потом совпадение.
   if (!validPassword(draft.pass)) problems.push({ key: 'acc.pass.rule', field: 'pass' });
   else if (draft.pass !== draft.pass2) problems.push({ key: 'auth.pass-mismatch', field: 'pass2' });
-  if (draft.email.trim() && parseRecoveryEmail(draft.email) === null) problems.push({ key: 'acc.email.rule', field: 'email' });
+  if (!parseRecoveryEmail(draft.email)) problems.push({ key: 'acc.email.rule', field: 'email' });
   return problems;
 }
 
-/** Что уходит на сервер. Почты нет вовсе, если её не заполнили (правило 3). */
+/** Поля, которые уходят на сервер. */
 export interface RegisterPayload {
   nick: string;
   pass: string;
-  email?: string;
+  email: string;
 }
 
 /** Собрать запрос из формы. `null`, если форма не цела — проверку не обойти. */
 export function registerPayload(draft: RegisterDraft): RegisterPayload | null {
   if (checkRegister(draft)) return null;
-  const payload: RegisterPayload = { nick: draft.nick.trim(), pass: draft.pass };
-  const email = draft.email.trim();
-  if (email) payload.email = email;
-  return payload;
+  return { nick: draft.nick.trim(), pass: draft.pass, email: draft.email.trim() };
 }
 
 /** Список позывных для подсказки — ключи, а не текст: имена живут в /localization. */

@@ -1,6 +1,7 @@
 /** Real production-host code + fixture starting technology; no database or live services.
  * The public gated WS protocol delegates/recalls, then EVERY socket disconnects.
  * Admin metrics only observe: they never join or wake the match. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -84,6 +85,8 @@ Object.assign(env, {
   ALLOWED_ORIGINS: base,
   AUTH_JWT_SECRET: secret,
 });
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, [bundle], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '',
   socket,
@@ -236,7 +239,7 @@ try {
     '/auth/register',
     {
       method: 'POST',
-      body: JSON.stringify({
+      body: JSON.stringify({ ...await inbox.verification(base),
         login: `StewardSmoke${randomBytes(4).toString('hex')}`,
         password: `Smoke-aA1-${randomBytes(24).toString('base64url')}`,
       }),

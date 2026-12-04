@@ -95,12 +95,14 @@ describe('HTTP investigation evidence', () => {
       key = hmacSecret('audit-http-fixture-key');
     const sign = { key, algorithm: 'HS256', issuer: 'audit', audience: 'session' };
     const verify = { key, algorithms: ['HS256'], issuer: 'audit', audience: 'session' };
+    let emailCode: string | undefined;
     const server = createMultiplayerServer({
       room: room(),
       securityAudit: audit,
       httpRoutes: (app) =>
         registerAuthApi(app, {
           users,
+          sendRegistrationMail: async (message) => { emailCode = message.code; },
           securityAudit: audit,
           scryptParams: { N: 4096, r: 8, p: 1 },
           rateMax: 100,
@@ -122,7 +124,10 @@ describe('HTTP investigation evidence', () => {
         body: JSON.stringify(body),
       });
     try {
-      const registered = await post('/auth/register', { login: 'аtt_probe', password });
+      const email = 'audit@example.test';
+      const sent = await post('/auth/register/email', { email });
+      const { challenge: emailChallenge } = (await sent.json()) as { challenge: string };
+      const registered = await post('/auth/register', { login: 'аtt_probe', password, email, emailChallenge, emailCode });
       expect(registered.status).toBe(201);
       const first = (await registered.json()) as { token: string; accountId: string };
       await (await post('/auth/logout', {}, first.token)).text();
