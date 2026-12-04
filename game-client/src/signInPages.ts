@@ -13,6 +13,8 @@
  * подключения и вход в партию живут в `main.ts`; модуль получает их хуками
  * {@link initSignInPages} — импорт оттуда был бы циклом.
  */
+import { requestRegistrationCode } from './registrationCode';
+import { parseRecoveryEmail } from '../../packages/protocol/src/inputPolicy';
 import { chooseCommander } from './commanderSetup';
 import { beginVkSignIn, vkClientAvailable, watchVkReturn } from './vkSignIn';
 import { finishDiscordCommander } from './discordCommander';
@@ -205,25 +207,56 @@ export function fillWelcome(nick: string, password: 'show' | 'hide'): void {
 
 // --- «Новый командир» → dedicated registration page (its own #connect stage) -------
 // A successful explicit registration also returns the new account's first session.
-let crNickInput: HTMLInputElement;
+let initialCallsign = '';
+let emailChallenge: { email: string; base: string; ticket: string } | null = null;
+const codeInput = () => $('crcode') as HTMLInputElement;
+async function sendRegistrationCode(): Promise<void> {
+  const email = parseRecoveryEmail(crMailInput.value);
+  const base = discordRegistration?.base ?? serverBase();
+  if (!base) return;
+  if (!email) { registerFeedback.reject('email', 'acc.email.rule'); crMailInput.focus(); return; }
+  const button = $('crsend') as HTMLButtonElement;
+  if (button.disabled) return;
+  const revision = stageRevision;
+  button.disabled = true;
+  game.status(t('registration.checking'));
+  try {
+    const ticket = await requestRegistrationCode(httpBase(base), email);
+    if (revision !== stageRevision || crMailInput.value.trim() !== email) return;
+    emailChallenge = { email, base, ticket };
+    codeInput().value = '';
+    codeInput().focus();
+    game.status(t('registration.sent'));
+  } catch (error) {
+    if (revision === stageRevision) game.status(t(error instanceof Error && error.message === 'acc.rate-limited' ? 'acc.rate-limited' : 'registration.unavailable'));
+  } finally { button.disabled = false; }
+}
 let crMailInput: HTMLInputElement;
 let crPassInput: HTMLInputElement;
 let crPass2Input: HTMLInputElement;
 let registerFeedback: ReturnType<typeof initFormFeedback<RegisterField>>;
 const termsCheck = () => $('cr-accept') as HTMLInputElement;
-const registerFields = () => ({ nick: crNickInput, pass: crPassInput, pass2: crPass2Input, email: crMailInput });
+const registerFields = () => ({ pass: crPassInput, pass2: crPass2Input, email: crMailInput });
 const registerDraft = () => ({
-  nick: crNickInput.value,
   pass: crPassInput.value,
   pass2: crPass2Input.value,
   email: crMailInput.value,
 });
 let vkRegistration: { ticket: string; base: string } | undefined;
-function openRegister(vk?: typeof vkRegistration): void {
+let discordRegistration: { ticket: string; base: string; suggested: string } | undefined;
+function openDiscordRegistration(base: string, ticket: string, suggested: string) {
+  game.showConnect(true);
+  openRegister(undefined, {base, ticket, suggested});
+}
+function openRegister(vk?: typeof vkRegistration, discord?: typeof discordRegistration): void {
+  discordRegistration = discord;
+  registerStageEl.dataset.provider = discord ? 'discord' : 'password';
   vkRegistration = vk;
   termsCheck().checked = false;
   showStage('register');
-  crNickInput.value = crNickInput.value.trim() || suggestCallsign();
+  initialCallsign = suggestCallsign();
+  emailChallenge = null;
+  codeInput().value = '';
   crPassInput.value = '';
   crPass2Input.value = '';
   registerFeedback.clear();
@@ -239,49 +272,48 @@ async function submitRegister(): Promise<void> {
     registerFields()[problem.field].focus();
     return;
   }
-  const payload = registerPayload(form);
+  const payload = discordRegistration ? {email: form.email.trim(), pass: ''} : registerPayload(form);
   if (!payload) return;
   if (!termsCheck().checked) {
     game.status(t('welcome.terms-required'));
     termsCheck().focus();
     return;
   }
+  const base = discordRegistration?.base ?? serverBase();
+  if (!base) return;
+  const challenge = emailChallenge;
+  const emailCode = codeInput().value.trim();
+  if (!challenge || challenge.base !== base || challenge.email !== payload.email || !/^\d{6}$/.test(emailCode)) {
+    game.status(t('registration.need-code'));
+    if (challenge?.email === payload.email) codeInput().focus(); else $('crsend').focus();
+    return;
+  }
+  if (vkRegistration && vkRegistration.base !== base) { game.status(t('auth.vk.failed')); return; }
   signingIn = true;
   try {
-    const revision = stageRevision;
-    const choice = await chooseCommander(payload.nick);
-    if (!choice || revision !== stageRevision) return;
-    const nick = choice.login;
-    crNickInput.value = form.nick = nick;
-    // The callsign the player just typed lives on THIS page (`crnick`), while
-    // resolveServer() reads the match browser's field (`cnick`) — empty for a brand-new
-    // commander who came straight here from «Новый командир». Without this line the
-    // whole registration dead-ended on «введите позывной» and never reached the server.
-    game.setNick(nick);
-    const srv = game.resolveServer();
-    if (!srv) return;
-    // Email is OPTIONAL — it exists only so the account can be recovered later; skipping it
-    // just means no self-service reset. A malformed one is caught by the server (400).
-    if (vkRegistration && vkRegistration.base !== srv.base) {
-      game.status(t('auth.vk.failed'));
+    if (discordRegistration) {
+      await finishDiscordCommander(base, discordRegistration.ticket, discordRegistration.suggested,
+        {email: payload.email, emailTicket: challenge.ticket, emailCode});
       return;
     }
-    const session = await ensureSession(srv.base, nick, payload.pass, { email: payload.email, terms: termsEdition.sha256,
-      portrait: choice.portrait, vkTicket: vkRegistration?.ticket }, {
-      isActive: () => revision === stageRevision,
-      isCurrent: () => revision === stageRevision && termsCheck().checked
-        && Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
-      reject: (reason, key) => {
-        const field = reason === 'wrong-password' || reason === 'nick-rule' || reason === 'nickname-blocked' ? 'nick'
-          : reason === 'pass-rule' || reason === 'password-rule' ? 'pass'
-          : reason === 'mail-taken' ? 'email' : null;
-        if (field) {
-          registerFeedback.reject(field, reason === 'wrong-password' ? 'acc.nick.taken' : key);
-          registerFields()[field].focus();
-        } else game.status(t(key));
-      },
+    const revision = stageRevision;
+    const choice = await chooseCommander(initialCallsign, async ({login, portrait}) => {
+      if (revision !== stageRevision) return 'acc.server-down';
+      initialCallsign = login;
+      let error = 'acc.server-down';
+      const token = await ensureSession(base, login, payload.pass, { email: payload.email, terms: termsEdition.sha256,
+        portrait, vkTicket: vkRegistration?.ticket, emailTicket: challenge.ticket, emailCode }, {
+        isActive: () => revision === stageRevision,
+        isCurrent: () => revision === stageRevision && termsCheck().checked &&
+          Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
+        reject: (reason, key) => { error = reason === 'wrong-password' ? 'acc.nick.taken' : key; },
+      });
+      return token ? null : error;
     });
-    if (!session) return;
+    if (!choice || revision !== stageRevision) return;
+    const nick = choice.login;
+    emailChallenge = null;
+    codeInput().value = '';
     writeLocal('void.nick', nick);
     game.setNick(nick);
     vkRegistration = undefined;
@@ -397,7 +429,7 @@ async function finishNativeDiscord(): Promise<void> {
     if (typeof result.ticket === 'string' && typeof result.login === 'string') {
       if (localStorage.getItem(verifierKey) !== verifier) return;
       localStorage.removeItem(verifierKey);
-      await finishDiscordCommander('wss://playaverion.com', result.ticket, result.login);
+      openDiscordRegistration('wss://playaverion.com', result.ticket, result.login);
       return;
     }
     if (typeof result.login !== 'string' || typeof result.token !== 'string') throw Error();
@@ -472,7 +504,7 @@ export function consumeOAuthRedirect(): void {
     const ticket = hash.get('commander');
     const suggested = hash.get('login');
     history.replaceState(null, '', location.pathname + location.search);
-    if (ticket && suggested && base) detach('discord: командир', finishDiscordCommander(base, ticket, suggested));
+    if (ticket && suggested && base) openDiscordRegistration(base, ticket, suggested);
     else game.status(t('auth.discord.failed'));
     return;
   }
@@ -548,7 +580,6 @@ export function initSignInPages(host: SignInPagesHost): void {
   wPassRowEl = $('cwpassrow');
   wPassInput = $('cwpass') as HTMLInputElement;
   wRecoverEl = $('cwrecover');
-  crNickInput = $('crnick') as HTMLInputElement;
   crMailInput = $('crmail') as HTMLInputElement;
   crPassInput = $('crpass') as HTMLInputElement;
   crPass2Input = $('crpass2') as HTMLInputElement;
@@ -566,7 +597,7 @@ export function initSignInPages(host: SignInPagesHost): void {
     feedbackStatus,
   );
   registerFeedback = initFormFeedback<RegisterField>(
-    registerFields(), () => registerProblems(registerDraft()), feedbackStatus, { pass2: ['pass'] },
+    registerFields(), () => registerProblems(registerDraft()).filter(p => !discordRegistration || p.field === 'email'), feedbackStatus, { pass2: ['pass'] },
   );
 
   hidePasswords = [wPassInput, crPassInput, crPass2Input, cresetPassInput, cresetPass2Input].map(
@@ -691,9 +722,8 @@ export function initSignInPages(host: SignInPagesHost): void {
   $('cdiscord').addEventListener('click', () => detach('discord: вход', startDiscordSignIn()));
 
   $('crgo').addEventListener('click', () => detach('регистрация: отправка', submitRegister()));
-  crNickInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') crMailInput.focus();
-  });
+  $('crsend').addEventListener('click', () => detach('регистрация: код', sendRegistrationCode()));
+  crMailInput.addEventListener('input', () => { emailChallenge = null; codeInput().value = ''; });
   crMailInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') crPassInput.focus();
   });
@@ -704,6 +734,7 @@ export function initSignInPages(host: SignInPagesHost): void {
     if (e.key === 'Enter') detach('регистрация: отправка', submitRegister());
   });
   $('crback').addEventListener('click', () => {
+    discordRegistration = undefined;
     vkRegistration = undefined;
     showStage('welcome');
     game.status('');

@@ -273,6 +273,7 @@ function buildModel(
   );
   const preview: LoadoutStatLine[] = [];
   for (const stat of PREVIEW_STATS) {
+    if (def.domain === 'ground' && stat === 'speed') continue;
     const b = base[stat] ?? 0;
     const e = eff[stat] ?? 0;
     if (ALWAYS_SHOWN.has(stat) || b !== 0 || e !== b) {

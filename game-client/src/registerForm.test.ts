@@ -10,17 +10,14 @@ import {
 } from './registerForm';
 
 const draft = (over: Partial<RegisterDraft> = {}): RegisterDraft => ({
-  nick: 'ivan',
   pass: 'orbit-longenough1',
   pass2: 'orbit-longenough1',
-  email: '',
+  email: 'pilot@example.test',
   ...over,
 });
 
 describe('регистрация — проверка формы', () => {
   it('объясняет запрет имени, формата и опасной почты до отправки', () => {
-    expect(checkRegister(draft({ nick: 'mуdаk' }))).toEqual({ key: 'acc.nick.blocked', field: 'nick' });
-    expect(checkRegister(draft({ nick: '<img>' }))).toEqual({ key: 'acc.nick.rule', field: 'nick' });
     expect(checkRegister(draft({ email: 'a@x.com\r\nBcc:b@x.com' })))
       .toEqual({ key: 'acc.email.rule', field: 'email' });
   });
@@ -29,7 +26,6 @@ describe('регистрация — проверка формы', () => {
   });
 
   it('КАЖДАЯ БЕДА НАЗЫВАЕТ СВОЁ ПОЛЕ — иначе игрок перебирает поля вслепую', () => {
-    expect(checkRegister(draft({ nick: '  ' }))?.field).toBe('nick');
     expect(checkRegister(draft({ pass: 'short', pass2: 'short' }))?.field).toBe('pass');
     expect(checkRegister(draft({ pass2: 'other-one-11' }))?.field).toBe('pass2');
   });
@@ -46,31 +42,20 @@ describe('регистрация — проверка формы', () => {
     expect(checkRegister(draft({ pass: ok, pass2: ok }))).toBeNull();
   });
 
-  it('позывной из одних пробелов — это пустой позывной', () => {
-    expect(checkRegister(draft({ nick: '\t \n' }))?.key).toBe('auth.need-name');
-  });
 });
 
 describe('регистрация — что уходит на сервер', () => {
-  it('ПУСТАЯ ПОЧТА НЕ УХОДИТ ВОВСЕ: пустая строка — это «почта задана и она пустая»', () => {
-    expect(registerPayload(draft())).toEqual({ nick: 'ivan', pass: 'orbit-longenough1' });
-    expect(registerPayload(draft({ email: '   ' }))).toEqual({
-      nick: 'ivan',
-      pass: 'orbit-longenough1',
-    });
+  it('пустая почта не позволяет продолжить', () => {
+    expect(registerPayload(draft({ email: '  ' }))).toBeNull();
   });
 
   it('заполненная почта уходит обрезанной по краям', () => {
     expect(registerPayload(draft({ email: '  a@b.c ' }))?.email).toBe('a@b.c');
   });
 
-  it('позывной уходит без окружающих пробелов', () => {
-    expect(registerPayload(draft({ nick: '  ivan  ' }))?.nick).toBe('ivan');
-  });
 
   it('ПРОВЕРКУ НЕ ОБОЙТИ — нецелая форма не собирается в запрос', () => {
     expect(registerPayload(draft({ pass2: 'mismatch11' }))).toBeNull();
-    expect(registerPayload(draft({ nick: '' }))).toBeNull();
   });
 });
 

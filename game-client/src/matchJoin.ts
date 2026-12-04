@@ -178,7 +178,7 @@ function startNetSetupPoll(base: string, matchId: string, nick: string): void {
         try {
           const res = await fetchSeats(base, matchId, nick);
           if (queryOutcome(res) !== 'ok') return;
-          const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; layoutSeed?: string };
+          const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string };
           updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));
         } catch {
           /* тихий опрос: связь моргнула — выбор игрока не трогаем */
@@ -218,12 +218,12 @@ export async function openSeatPicker(matchId: string): Promise<void> {
       показать(seatView('refused'));
       return;
     }
-    const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; layoutSeed?: string };
+    const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string };
     const offer = entryOffer(body.seats ?? [], body.houses);
-    await takeServerLayout(srv.base, matchId, srv.nick, body.mapId, body.layoutSeed);
+    if (!body.randomSpawn) await takeServerLayout(srv.base, matchId, srv.nick, body.mapId, body.layoutSeed);
     if (seatpickEl) seatpickEl.style.display = 'none';
     openSetup('hub'); // сбрасывает режим — сетевой ставим сразу после
-    enterNetSetup(matchId, body.mapId, offer, body.layoutSeed);
+    enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn);
     startNetSetupPoll(srv.base, matchId, srv.nick);
   } catch {
     показать(seatView('unreachable'));

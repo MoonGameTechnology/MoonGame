@@ -3,6 +3,7 @@
 /** Manual HTTP/WS smoke of the exact netserver bundle used by the production image.
  * Run from the repository root: node game-client/botpopulationtest.mjs
  * Uses an isolated in-memory host; no external database, mail or commerce endpoint. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -35,6 +36,8 @@ Object.assign(env, {
   MATCHES: '1', TIME_SCALE: '7200', BOT_FILL_PERCENT: '35', BOT_ACTIVE_LIMIT: '11',
   BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
 });
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, [bundle], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 let spawnError;
@@ -88,7 +91,7 @@ try {
   const login = `BotSmoke${randomBytes(4).toString('hex')}`;
   const password = `Smoke-aA1-${randomBytes(24).toString('base64url')}`;
   const registered = await request('/auth/register', {
-    method: 'POST', body: JSON.stringify({ login, password }),
+    method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), login, password }),
   }, 201);
   assert.equal(typeof registered.token, 'string');
   sessionToken = registered.token;
@@ -148,7 +151,7 @@ try {
   await request('/friends/' + outgoing.accountId + '/drop', { method: 'POST', body: '{}' });
   assert.equal((await request('/profiles?login=' + encodeURIComponent(recipient))).friendship.kind, 'none');
   const refused = await request('/auth/register', {
-    method: 'POST', body: JSON.stringify({ login: allBots[0].nick, password }),
+    method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), login: allBots[0].nick, password }),
   }, 409);
   assert.equal(refused.error, 'E_LOGIN_TAKEN', 'the bot namespace cannot be registered');
   const empty = await request('/metrics');

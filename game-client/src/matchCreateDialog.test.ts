@@ -4,7 +4,7 @@ import { initialChoice, matchCreateDialogHtml, matchSettingsHtml } from './match
 import { MAP_IDS } from './mapCatalog';
 
 const NONE = { speeds: [], defaultSpeed: null, goldActions: false } as const;
-const ALL = { speeds: [1, 4, 24], defaultSpeed: 24, goldActions: true } as const;
+const ALL = { speeds: [1, 4, 24], defaultSpeed: 24, goldActions: true, randomSpawn: true } as const;
 
 beforeAll(() => setLocale('ru'));
 
@@ -60,6 +60,9 @@ describe('окно «Настройки матча»', () => {
     expect([...html.matchAll(/data-speed="(\d+)"/g)].map((m) => m[1])).toEqual(['1', '4', '24']);
     expect(html).toContain('data-speed="24" aria-pressed="true"');
     expect(html).toContain('data-gold="on" aria-pressed="true"');
+    expect(html).toContain('Карточки ресурсов и ускорений');
+    expect(html).toContain('data-spawn="choose" aria-pressed="true"');
+    expect(matchCreateDialogHtml({ ...choice, randomSpawn: true, goldActions: false }, ALL)).toContain('data-spawn="random" aria-pressed="true"');
     expect(html).toContain('1 реальный час = 24 игровых часа');
   });
 });

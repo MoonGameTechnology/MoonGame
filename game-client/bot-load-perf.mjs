@@ -7,6 +7,7 @@
  * bootstrap duel in EVERY case. This measures early accelerated AI work, not
  * PostgreSQL, mature battles, human fan-out or the capacity of a production VPS.
  */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -106,6 +107,8 @@ async function runCase(activeLimit) {
     MATCHES: '1', TIME_SCALE: String(timeScale), BOT_FILL_PERCENT: '35',
     BOT_ACTIVE_LIMIT: String(activeLimit), BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
   });
+  const inbox = await testRegistrationMail();
+  Object.assign(env, inbox.env);
   const child = spawn(process.execPath, ['--max-old-space-size=512', bundle], {
     cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -152,7 +155,7 @@ async function runCase(activeLimit) {
     }
     assert.ok(ready, 'Production host startup timeout');
     const registered = await request('/auth/register', {
-      method: 'POST', body: JSON.stringify({ login: 'BotLoadObserver', password }),
+      method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), login: 'BotLoadObserver', password }),
     }, 201);
     token = registered.token;
     assert.equal(typeof token, 'string');

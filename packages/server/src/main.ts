@@ -1,4 +1,4 @@
-import { hostMatchSettings } from './matchSettings';
+import { hostMatchSettings, spawnCandidates, withMatchRules } from './matchSettings';
 import { privateMatches } from './privateMatches';
 import { registerMailbox } from './accountMail';
 import { corpFoundingReader } from './corpFounding';
@@ -97,8 +97,8 @@ import { LazyRoomRegistry, revokeAccountConnections } from './roomRegistry';
 import { buildVersion } from './buildVersion';
 
 export async function startServer({
-  sendRecoveryMail,
-}: { sendRecoveryMail?: RecoveryMailer } = {}): Promise<void> {
+  sendRecoveryMail, registrationMail,
+}: { sendRecoveryMail?: RecoveryMailer; registrationMail?: import('./authApi').Mailer } = {}): Promise<void> {
 /**
  * Runnable server entrypoint on the real simulation core. Hosts MANY matches from one
  * process via a LazyRoomRegistry (SV-4.0): each match is loaded from the store on the
@@ -404,13 +404,14 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1,
   const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
   const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
+  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
   matchCount += 1;
   return { matchId, seats: Object.keys(seed.state.players) };
 };
 const matchApi: MatchApiDeps = {
-  settings: { ...hostMatchSettings(1), goldActions: false },
+  settings: hostMatchSettings(1),
   createMatch: request => createMatch(false, request?.reservedId, request?.timeScale, request),
   // Per-account create quota: running matches an account created through the route.
   ongoingCreatedMatchIds: account => stores.store.ongoingMatchIds(account),
@@ -438,11 +439,8 @@ const matchApi: MatchApiDeps = {
       : await accountStore.resolveSeat(
           matchId,
           nick,
-          Object.keys(snap.state.players),
-          preferredSlot,
+          ...spawnCandidates(Object.keys(snap.state.players), snap.state.match.randomSpawn, preferredSlot),
         );
-    // Какое место достаётся и переписывать ли дом — `joinSeat.ts` (там же причины, по
-    // которым AvA-ростер и возврат в свой матч выбор дома не применяют).
     const seatId = ava?.playerId ?? resolved?.playerId;
     const claim = seatClaim({
       avaPlayerId: ava?.playerId,
@@ -656,11 +654,11 @@ const server = createMultiplayerServer({
       void app.register(async (scope) => {
         registerMetaCommerce(scope, metaEconomy, stores.metaEconomy);
         await scope.register(rateLimit, { max: 100, timeWindow: '1 minute' });
-        registerAuthApi(scope, {
+        const verifyRegistration = registerAuthApi(scope, {
           verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
           securityAudit,
           users: stores.userStore,
-          sendRecoveryMail,
+          sendRecoveryMail, registrationMail: registrationMail ?? null,
           signSession,
           verifySession,
           accountDeletionEnabled: process.env.ACCOUNT_DELETION_ENABLED === '1' && !!process.env.DATABASE_URL,
@@ -688,7 +686,7 @@ const server = createMultiplayerServer({
           onRegistered,
         });
         if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
-        if (discordOn) mountDiscordOAuth(scope, { users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
+        if (discordOn) mountDiscordOAuth(scope, { verifyRegistration, users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
         registerMatchApi(scope, { ...matchApi, ...(identify ? { pressEnabled: true } : {}), privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.

@@ -12,7 +12,7 @@ function isAddress(value: string): boolean {
 
 /** Recovery is opt-in, but enabling it without a delivery transport is a startup error. */
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer | undefined {
-  if (!env.RESET_BASE_URL) return undefined;
+  if (!env.RESET_BASE_URL && !env.SMTP_HOST && !env.SMTP_FROM) return undefined;
   const host = env.SMTP_HOST?.trim();
   const from = env.SMTP_FROM?.trim();
   const mode = env.SMTP_TLS_MODE || 'implicit';
@@ -28,21 +28,23 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer | un
     Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)
   )
     throw new Error('E_MAIL_CONFIG');
-  let origin: URL;
-  try {
-    origin = new URL(env.RESET_BASE_URL);
-  } catch {
-    throw new Error('E_MAIL_CONFIG');
+  if (env.RESET_BASE_URL) {
+    let origin: URL;
+    try {
+      origin = new URL(env.RESET_BASE_URL);
+    } catch {
+      throw new Error('E_MAIL_CONFIG');
+    }
+    if (
+      !['https:', 'http:'].includes(origin.protocol) ||
+      origin.username ||
+      origin.password ||
+      origin.search ||
+      origin.hash ||
+      (env.PROD === '1' && origin.protocol !== 'https:')
+    )
+      throw new Error('E_MAIL_CONFIG');
   }
-  if (
-    !['https:', 'http:'].includes(origin.protocol) ||
-    origin.username ||
-    origin.password ||
-    origin.search ||
-    origin.hash ||
-    (env.PROD === '1' && origin.protocol !== 'https:')
-  )
-    throw new Error('E_MAIL_CONFIG');
   const transport = nodemailer.createTransport({
     host,
     port,

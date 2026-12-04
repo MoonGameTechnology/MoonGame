@@ -10,6 +10,7 @@
  * corporation's style sheet to the shop for High-tech and applies the standard style back.
  * Over HTTP a member can neither buy nor apply, and the style stays with the corporation
  * when the head hands over. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -60,6 +61,8 @@ Object.assign(env, {
   AUTH_JWT_SECRET: secret, ALLOWED_ORIGINS: base, AUTH_RATE_MAX: '200',
   MATCHES: '1', DATABASE_URL: url.href,
 });
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, [bundle], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 let spawnError;
@@ -90,7 +93,7 @@ const suffix = randomBytes(4).toString('hex');
 const password = `Smoke-aA1-${randomBytes(18).toString('base64url')}`;
 async function account(name) {
   const login = `${name}${suffix}`;
-  const body = await request('/auth/register', { body: { login, password } }, 201);
+  const body = await request('/auth/register', { body: { ...await inbox.verification(base), login, password } }, 201);
   secrets.push(body.token);
   return { login, token: body.token, accountId: body.accountId };
 }

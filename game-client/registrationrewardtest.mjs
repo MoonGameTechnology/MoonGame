@@ -2,6 +2,7 @@
 /* global localStorage, document */
 /** Actual registration → hub → award, on the playable host. Run after pnpm run build:game. */
 import assert from 'node:assert/strict';
+import { testMailbox } from '../scripts/testMailbox.mjs';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
@@ -59,8 +60,9 @@ await new Promise((resolve) => picker.listen(0, '127.0.0.1', resolve));
 const port = picker.address().port;
 await new Promise((resolve) => picker.close(resolve));
 const base = `http://127.0.0.1:${port}`;
+const mailbox = await testMailbox();
 const env = {
-  ...process.env,
+  ...process.env, ...mailbox.env,
   PORT: String(port),
   HOST: '127.0.0.1',
   PROD: '0',
@@ -129,7 +131,8 @@ try {
         await page.click('#cnew');
         const login = `Welcome${locale}${action}`;
         const password = randomBytes(24).toString('base64url');
-        await page.fill('#crnick', login);
+        assert.equal(await page.locator('#crnick').count(), 0);
+        await page.fill('#crmail', login + '@example.test');
         await page.fill('#crpass', password);
         await page.fill('#crpass2', password);
         assert.equal(await page.isChecked('#cr-accept'), false);
@@ -150,6 +153,15 @@ try {
           await closeDocument(page, width < 600);
         }
         await page.check('#cr-accept');
+        const codeResponse = page.waitForResponse(r => r.url() === base + '/auth/registration/code');
+        await page.click('#crsend');
+        assert.equal((await codeResponse).status(), 200);
+        const wire = mailbox.delivered.at(-1);
+        const body = wire.split(/\n\n/).slice(1).join('\n\n');
+        const text = /Content-Transfer-Encoding: base64/i.test(wire) ? Buffer.from(body, 'base64').toString() : body;
+        const code = text.match(/^([0-9]{6})/m)?.[1];
+        assert(code, 'confirmation code delivered over SMTP');
+        await page.fill('#crcode', code);
         const registration = page.waitForResponse(
           (r) => r.url() === base + '/auth/register' && r.request().method() === 'POST',
         );
@@ -315,4 +327,5 @@ try {
 } finally {
   await browser.close();
   server.kill();
+  await mailbox.close();
 }

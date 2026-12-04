@@ -1,4 +1,4 @@
-import { MATCH_PURCHASES_ENABLED } from '@void/protocol';
+import { randomInt } from 'node:crypto';
 
 export const PLAYER_MATCH_LIMIT = 2;
 
@@ -12,11 +12,13 @@ export interface MatchSettingsPolicy {
   readonly defaultSpeed?: number;
   /** Хост принимает переключатель действий за золото. */
   readonly goldActions?: boolean;
+  readonly randomSpawn?: boolean;
 }
 
 export interface MatchSettings {
   readonly timeScale?: number;
   readonly goldActions?: boolean;
+  readonly randomSpawn?: boolean;
 }
 
 export type MatchSettingsResult =
@@ -28,7 +30,7 @@ export function parseMatchSettings(
   body: Record<string, unknown> | undefined,
   policy: MatchSettingsPolicy,
 ): MatchSettingsResult {
-  const settings: { timeScale?: number; goldActions?: boolean } = {};
+  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean } = {};
   const speed = body?.timeScale;
   if (speed !== undefined) {
     if (typeof speed !== 'number' || !policy.speeds?.includes(speed)) return { ok: false, code: 'E_BAD_SPEED' };
@@ -38,6 +40,10 @@ export function parseMatchSettings(
   if (gold !== undefined) {
     if (typeof gold !== 'boolean' || !policy.goldActions) return { ok: false, code: 'E_BAD_SETTINGS' };
     settings.goldActions = gold;
+  }
+  if (body?.randomSpawn !== undefined) {
+    if (!policy.randomSpawn || typeof body.randomSpawn !== 'boolean') return { ok: false, code: 'E_BAD_SETTINGS' };
+    settings.randomSpawn = body.randomSpawn;
   }
   return { ok: true, settings };
 }
@@ -53,10 +59,22 @@ export function hostSpeeds(defaultSpeed: number): number[] {
 
 /** Что объявляет хост прототипа: скорости вокруг своей и переключатель золота. */
 export function hostMatchSettings(defaultSpeed: number): MatchSettingsPolicy {
-  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: MATCH_PURCHASES_ENABLED };
+  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: true, randomSpawn: true };
 }
 
 /** Закрепить выбор «действия за золото» в мире новой партии; не выбран — мир как есть. */
-export function withGoldActions<S extends { match: object }>(state: S, goldActions: boolean | undefined): S {
-  return goldActions === undefined ? state : { ...state, match: { ...state.match, goldActions } };
+export function withMatchRules<S extends { match: object }>(state: S, goldActions?: boolean, randomSpawn?: boolean): S {
+  if (goldActions === undefined && !randomSpawn) return state;
+  return { ...state, match: { ...state.match, ...(goldActions !== undefined ? { goldActions } : {}), ...(randomSpawn ? { randomSpawn } : {}) } };
+}
+
+/** A uniform permutation lets the seat store atomically claim the first remaining free world. */
+export function spawnCandidates(ids: string[], random: boolean | undefined, preferred?: string): [string[], string?] {
+  if (!random) return preferred ? [ids, preferred] : [ids];
+  const order = [...ids];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  return [order];
 }

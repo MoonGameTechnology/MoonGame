@@ -5,4 +5,5 @@ import { recoveryMailer } from './recoveryMailer';
 
 // Keep fail-loud handlers in place before transport configuration can reject startup.
 installFatalHandlers();
-await startServer({ sendRecoveryMail: recoveryMailer(mailerFromEnv()) });
+const mail = mailerFromEnv();
+await startServer({ sendRecoveryMail: recoveryMailer(mail), registrationMail: mail });

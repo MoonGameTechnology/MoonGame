@@ -37,6 +37,7 @@ afterEach(async () => {
 });
 
 interface AuthAppOptions {
+  registrationMail?: import('./authApi').Mailer | null;
   scryptParams?: ScryptParams;
   users?: MemoryUserStore;
   now?: () => number;
@@ -1081,5 +1082,37 @@ describe('AC-0.2 · remember-me: /auth/refresh', () => {
     const forged = `${head}.${body}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
     expect((await refresh(server, forged)).statusCode).toBe(401);
     expect((await refresh(server, token, { accountId: 'somebody-else' })).statusCode).toBe(400);
+  });
+});
+
+
+describe('verified password registration', () => {
+  it('checks a local puzzle and mailbox ownership before creating the account', async () => {
+    const { solveChallenge } = await import('altcha-lib/v1');
+    const users = new MemoryUserStore();
+    const messages: string[] = [];
+    const server = authApp({ users, registrationMail: async msg => { messages.push(msg.text); }, rateMax: 50 });
+    const form = { login: 'NewPilot', password: 'secure-01234567', email: 'pilot@example.test' };
+    expect((await post(server, '/auth/register', form)).statusCode).toBe(403);
+    const puzzle = (await server.inject({method:'GET', url:'/auth/registration/captcha'})).json();
+    const solution = await solveChallenge(puzzle.challenge, puzzle.salt, 'SHA-256', puzzle.maxnumber).promise;
+    const proof = {email: form.email, challenge: puzzle.challenge, number: solution!.number};
+    const sent = await post(server, '/auth/registration/code', proof);
+    expect(sent.statusCode).toBe(200);
+    expect((await post(server, '/auth/registration/code', proof)).statusCode).toBe(400);
+    expect(messages).toHaveLength(1);
+    const confirmed = { ...form, emailTicket: (sent.json() as {ticket:string}).ticket, emailCode: messages[0]!.slice(0, 6) };
+    expect((await post(server, '/auth/register', { ...confirmed, email: 'other@example.test' })).statusCode).toBe(403);
+    expect((await post(server, '/auth/register', { ...confirmed, emailCode: 'bad' })).statusCode).toBe(403);
+    expect(await users.findUser(form.login)).toBeFalsy();
+    const created = await post(server, '/auth/register', confirmed);
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toHaveProperty('token');
+    expect((await post(server, '/auth/register', { ...confirmed, login: 'OtherPilot' })).statusCode).toBe(403);
+  });
+  it('refuses new registrations when the host has no mail transport', async () => {
+    const server = authApp({ registrationMail: null });
+    expect((await server.inject({ method:'GET', url:'/auth/registration/captcha' })).statusCode).toBe(503);
+    expect((await post(server, '/auth/register', {login:'NewPilot',password:'secure-01234567'})).statusCode).toBe(403);
   });
 });

@@ -10,6 +10,7 @@
  * hub, the side's bot plays its empty seat while no AI touches a member's, present or
  * not, and the next pass opens the war. The hub reads the battle from both sides meanwhile
  * (CORP-9). Takes about two and a half minutes. */
+import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -73,6 +74,8 @@ Object.assign(env, {
 });
 // The AI's planning cycle — two game hours — in real time at this TIME_SCALE.
 const AI_CYCLE_MS = (2 * 3_600_000) / Number(env.TIME_SCALE);
+const inbox = await testRegistrationMail();
+Object.assign(env, inbox.env);
 const server = spawn(process.execPath, [bundle], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 let spawnError;
@@ -119,7 +122,7 @@ const suffix = randomBytes(4).toString('hex');
 const password = `Smoke-aA1-${randomBytes(18).toString('base64url')}`;
 async function account(name) {
   const login = `${name}${suffix}`;
-  const body = await request('/auth/register', { body: { login, password } }, 201);
+  const body = await request('/auth/register', { body: { ...await inbox.verification(base), login, password } }, 201);
   secrets.push(body.token);
   return { login, token: body.token, accountId: body.accountId };
 }

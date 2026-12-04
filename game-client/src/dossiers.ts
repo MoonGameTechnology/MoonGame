@@ -735,7 +735,7 @@ export function createDossiers(host: DossierHost): {
       cxRow(t('codex.row.atk-def'), `${st.attack ?? 0} / ${st.defense ?? 0}`),
       cxRow(t('codex.row.hull'), String(st.hp ?? 0)),
     ];
-    if ((st.speed ?? 0) > 0) rows.push(cxRow(t('codex.row.speed'), String(st.speed)));
+    if (def.domain !== 'ground' && (st.speed ?? 0) > 0) rows.push(cxRow(t('codex.row.speed'), String(st.speed)));
     if ((st.range ?? 0) > 0) rows.push(cxRow(t('codex.row.range'), String(st.range)));
     if ((st.cargoCapacity ?? 0) > 0)
       rows.push(cxRow(t('codex.row.cargo'), String(st.cargoCapacity)));
