@@ -1,3 +1,4 @@
+import { registrationVerification } from './registrationVerification';
 import { createRegisteredUser, registrationReceipt } from './registrationTerms';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -77,6 +78,7 @@ export async function currentPwfp(
 }
 
 export interface AuthApiDeps {
+  registrationMail?: Mailer | null;
   verifyVkRegistration?(ticket: string): Promise<string | null>;
   securityAudit?: { identify(request: object, accountId: string): void };
   users: UserStore;
@@ -234,7 +236,7 @@ async function changePassword(deps: AuthApiDeps, verify: NonNullable<AuthApiDeps
   return finishPasswordChange(deps, request, user, passHash);
 }
 
-export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
+export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
   const now = deps.now ?? ((): number => Date.now());
   const rateMax = deps.rateMax ?? RATE_MAX;
   const rateWindowMs = deps.rateWindowMs ?? RATE_WINDOW_MS;
@@ -244,6 +246,9 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
     windowMs: rateWindowMs,
     maxIps: RATE_MAX_IPS,
   });
+
+  const verifyRegistration = deps.registrationMail === undefined ? undefined
+    : registrationVerification(app, deps.registrationMail, rateLimited, now);
 
   // Warm a current-policy decoy: login misses still pay for a KDF. Legacy stored
   // profiles can cost less until their next successful login upgrades them.
@@ -276,7 +281,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket', 'emailTicket', 'emailCode']);
     const portrait = (request.body as {portrait?: number} | null)?.portrait;
     if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 1 || portrait > PORTRAIT_COUNT))
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
@@ -301,8 +306,13 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
         vkId = await deps.verifyVkRegistration?.(vkTicket) ?? undefined;
       if (!vkId || !receipt) return reply.code(401).send({ error: 'E_VK_AUTH' });
     }
+    const proof = request.body as { emailTicket?: unknown; emailCode?: unknown };
+    if (verifyRegistration && !verifyRegistration(email, proof.emailTicket, proof.emailCode))
+      return reply.code(403).send({ error: 'E_REGISTRATION_CODE' });
     const passHash = await hashPassword(creds.password, deps.scryptParams);
-    const created = await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait, vkId);
+    const created = verifyRegistration
+      ? await deps.users.createUser(creds.login, passHash, email, receipt, { portrait, vkId })
+      : await createRegisteredUser(deps.users, creds.login, passHash, email, receipt, portrait, vkId);
     if (!created.ok) {
       void reply.code(409);
       return { error: created.code }; // E_LOGIN_TAKEN | E_EMAIL_TAKEN
@@ -567,4 +577,5 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps): void {
       return finishPasswordChange(deps, request, snapshot, passHash);
     }));
   }
+  return verifyRegistration;
 }
