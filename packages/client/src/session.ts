@@ -197,7 +197,7 @@ const asReply = (r: HttpReply): AuthReply => ({
 
 export function createSession(base: string, io: SessionIo): NetSession {
   const api = httpBase(base);
-  const post = (path: string, payload: Record<string, string>): Promise<HttpReply | null> =>
+  const post = (path: string, payload: Record<string, string | boolean>): Promise<HttpReply | null> =>
     io.http(`${api}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
