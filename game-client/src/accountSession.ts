@@ -87,6 +87,7 @@ const JOIN_REASON: Record<Exclude<JoinOutcome, 'ok'>, string> = {
 
 /** Причина отказа → ключ подписи в статусной строке. Текст живёт в /localization. */
 const AUTH_REASON: Record<AuthOutcome, string> = {
+  'age-required': 'welcome.age-required',
   ok: 'acc.created',
   created: 'acc.created',
   'wrong-password': 'acc.bad-pass',
