@@ -96,7 +96,7 @@ const suffix = randomBytes(4).toString('hex');
 const password = `Smoke-aA1-${randomBytes(18).toString('base64url')}`;
 async function account(name) {
   const login = `${name}${suffix}`;
-  const body = await request('/auth/register', { body: { ...await inbox.verification(base), login, password } }, 201);
+  const body = await request('/auth/register', { body: { ...await inbox.verification(base), ageConfirmed: true, login, password } }, 201);
   secrets.push(body.token);
   return { login, token: body.token, accountId: body.accountId };
 }

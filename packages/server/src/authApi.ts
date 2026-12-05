@@ -281,7 +281,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
       void reply.code(429);
       return { error: 'E_RATE_LIMIT' as const };
     }
-    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket', 'emailTicket', 'emailCode']);
+    const creds = parseCreds(request.body, ['login', 'password', 'email', 'acceptedTerms', 'portrait', 'vkTicket', 'emailTicket', 'emailCode', 'ageConfirmed']);
     const portrait = (request.body as {portrait?: number} | null)?.portrait;
     if (portrait !== undefined && (!Number.isInteger(portrait) || portrait < 1 || portrait > PORTRAIT_COUNT))
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
@@ -297,6 +297,8 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
     if (await deps.users.findUser(creds.login)) {
       return reply.code(409).send({ error: 'E_LOGIN_TAKEN' as const });
     }
+    if ((request.body as { ageConfirmed?: unknown }).ageConfirmed !== true)
+      return reply.code(400).send({ error: 'E_AGE_REQUIRED' });
     if (blockedPublicName(creds.login) || reservedStaffName(creds.login)) return reply.code(400).send({ error: 'E_NICKNAME_BLOCKED' });
     if (passwordIssue(creds.password)) return reply.code(400).send({ error: 'E_PASSWORD_POLICY' });
     const { vkTicket } = request.body as { vkTicket?: unknown };

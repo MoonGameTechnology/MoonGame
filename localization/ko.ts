@@ -5907,6 +5907,8 @@ export const ko: Record<string, string> = {
   'welcome.tagline': '공허의 경계',
   'privacy.read-error': '정책을 열지 못했어요. 창을 닫고 다시 시도해 주세요.',
   'welcome.terms': '이용 약관',
+  'welcome.age-confirm': '만 12세 이상임을 확인합니다',
+  'welcome.age-required': '만 12세 이상임을 확인해 주세요.',
   'welcome.accept-terms': '이용 약관에 동의해요',
   'welcome.community-rules': '커뮤니티 규칙',
   'welcome.terms-required': '계정을 만들려면 이용 약관에 동의해 주세요.',

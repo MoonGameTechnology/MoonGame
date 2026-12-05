@@ -12,7 +12,7 @@ const origin = 'https://playaverion.com';
 const callback = origin + '/auth/vk/callback';
 const android = 'com.playaverion.galacticwar';
 const inbox = registrationInbox();
-const user = { login: 'OrbitPilot', password: 'a quiet orbit password', acceptedTerms: edition.sha256 };
+const user = { ageConfirmed: true, login: 'OrbitPilot', password: 'a quiet orbit password', acceptedTerms: edition.sha256 };
 const app = () => Fastify();
 let server: ReturnType<typeof app>;
 afterEach(async () => { vi.restoreAllMocks(); await server?.close(); });
@@ -71,7 +71,14 @@ describe('VK ID', () => {
     expect((await post('/auth/register', { ...user, acceptedTerms: undefined, vkTicket: ticket })).statusCode).toBeGreaterThanOrEqual(400);
     expect((await post('/auth/register', { ...user, vkTicket: 'invalid' })).statusCode).toBe(401);
     expect((await post('/auth/register', { ...user, vkTicket: ticket })).statusCode).toBe(403);
-    expect((await post('/auth/register', { ...user, vkTicket: ticket, ...await inbox.confirmation(server, 'vk@example.test') })).statusCode).toBe(201);
+    const registration = { ...user, vkTicket: ticket, ...await inbox.confirmation(server, 'vk@example.test') };
+    for (const ageConfirmed of [undefined, false, 'true', 1]) {
+      const refused = await post('/auth/register', { ...registration, ageConfirmed });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json()).toEqual({ error: 'E_AGE_REQUIRED' });
+      expect(await users.findByVkId('314')).toBeNull();
+    }
+    expect((await post('/auth/register', registration)).statusCode).toBe(201);
     const record = (await users.findByVkId('314'))!;
     expect(record.login).toBe(user.login);
     expect(record.termsAcceptance?.sha256).toBe(edition.sha256);

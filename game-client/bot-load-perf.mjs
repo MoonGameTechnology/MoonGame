@@ -155,7 +155,7 @@ async function runCase(activeLimit) {
     }
     assert.ok(ready, 'Production host startup timeout');
     const registered = await request('/auth/register', {
-      method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), login: 'BotLoadObserver', password }),
+      method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: 'BotLoadObserver', password }),
     }, 201);
     token = registered.token;
     assert.equal(typeof token, 'string');

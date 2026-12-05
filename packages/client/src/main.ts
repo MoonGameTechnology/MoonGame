@@ -138,6 +138,7 @@ function render(model: WelcomeModel): void {
     // и первый вход им же заводит учётку (`authRules`/`authRequest`, порядок
     // login→register). Отдельного экрана регистрации поэтому нет и не нужно.
     `<input id="pass" type="password" maxlength="128" placeholder="${esc(t('client.auth.password'))}" autocomplete="current-password" />` +
+    `<label><input id="login-age" type="checkbox" autocomplete="off" /> ${esc(t('welcome.age-confirm'))}</label>` +
     `<button class="btn" data-act="login">${esc(model.loginLabel)}</button></div>` +
     `<footer>${model.legal.map((l) => `<a data-legal="${l.id}">${esc(l.label)}</a>`).join('<span>·</span>')}</footer>` +
     // Language picker: the ids come from `/localization`, so a new locale file shows up
@@ -173,6 +174,7 @@ function loginPass(): string {
  *  на них РАЗНЫЕ: «пароль не подошёл» чинится паролем, «сервер недоступен» — повтором,
  *  а «слишком часто» — паузой. Слить их в одно «не вышло» значит отправить чинить не то. */
 const AUTH_TEXT: Record<string, string> = {
+  'age-required': 'welcome.age-required',
   'wrong-password': 'client.auth.wrong-password',
   'mail-taken': 'client.auth.mail-taken',
   'password-rule': 'acc.pass.rule',
@@ -191,7 +193,8 @@ async function submitLogin(): Promise<void> {
     document.getElementById('nick')?.focus();
     return;
   }
-  const res = await session.signIn(nick, loginPass());
+  const age = document.querySelector<HTMLInputElement>('#login-age');
+  const res = await session.signIn(nick, loginPass(), undefined, age?.checked);
   if (res.kind === 'invalid') {
     setStatus(t(res.field === 'login' ? 'client.auth.bad-login' : 'client.auth.bad-password'));
     document.getElementById(res.field === 'login' ? 'nick' : 'pass')?.focus();

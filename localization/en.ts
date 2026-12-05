@@ -6294,6 +6294,8 @@ export const en: Record<string, string> = {
   'welcome.tagline': 'Edge of the Void',
   'privacy.read-error': 'Could not open the privacy policy. Close this window and try again.',
   'welcome.terms': 'User agreement',
+  'welcome.age-confirm': 'I confirm that I am at least 12 years old',
+  'welcome.age-required': 'Confirm that you are at least 12 years old.',
   'welcome.accept-terms': 'I accept the user agreement',
   'welcome.community-rules': 'Community rules',
   'welcome.terms-required': 'Accept the user agreement to create an account.',

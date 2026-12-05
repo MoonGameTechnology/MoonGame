@@ -76,7 +76,7 @@ try {
     );
   assert.equal((await api('/auth/status')).body.enabled, true);
   const password = 'quiet orbit over seven unusual moons 2026';
-  const registration = await api('/auth/register', { login: 'WafProbePilot', password });
+  const registration = await api('/auth/register', { login: 'WafProbePilot', password, ageConfirmed: true });
   assert.equal(registration.status, 201);
   record('actual-api-register');
   const login = await api('/auth/login', { login: 'WafProbePilot', password });

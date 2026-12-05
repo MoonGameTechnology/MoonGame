@@ -3,9 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { blockedPublicName, reservedStaffName, validLogin } from '@void/protocol';
 import { registerDiscordCommanderSetup } from './discordCommanderSetup';
-import { hashPassword } from './password';
-import { publicRegistrationTerms, registrationReceipt } from './registrationTerms';
-import { pwFingerprint, sessionFingerprint } from './authApi';
+import { sessionFingerprint } from './authApi';
 import type { UserStore } from './store/types';
 
 /**
@@ -66,9 +64,9 @@ const STATE_MAX_SKEW_MS = 60_000;
 /** Подписанный state: base64url({n, e}) + '.' + hmac. Секрет наружу не выходит. */
 type MobileFlow = { app: 'com.voiddominion.player' | 'com.voiddominion.prototype'; challenge: string };
 
-function mintState(secret: string, now: number, mobile?: MobileFlow, setup = false): string {
+function mintState(secret: string, now: number, mobile?: MobileFlow): string {
   const payload = Buffer.from(
-    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS, mobile, setup }),
+    JSON.stringify({ n: randomBytes(16).toString('hex'), e: now + STATE_TTL_MS, mobile }),
   ).toString('base64url');
   return `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 }
@@ -130,7 +128,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
     url.searchParams.set('redirect_uri', deps.redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'identify');
-    url.searchParams.set('state', mintState(deps.stateSecret, now(), mobile, (request.query as { setup?: string }).setup === '1'));
+    url.searchParams.set('state', mintState(deps.stateSecret, now(), mobile));
     return reply.redirect(url.toString(), 302);
   });
 
@@ -141,7 +139,7 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
     try {
       if (!redeem && q?.error && !verifyState(deps.stateSecret, q.state, now())) return reply.redirect(`${clientBase}/#discord=denied`, 302);
       if (!q || typeof q.state !== 'string' || !verifyState(deps.stateSecret, q.state, now())) return fail();
-      const { mobile, setup } = JSON.parse(Buffer.from(q.state.split('.')[0]!, 'base64url').toString()) as {mobile?: MobileFlow; setup?: boolean};
+      const { mobile } = JSON.parse(Buffer.from(q.state.split('.')[0]!, 'base64url').toString()) as {mobile?: MobileFlow};
       if (mobile && !redeem) {
         if (!q.error && (typeof q.code !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(q.code))) return fail();
         const params = new URLSearchParams({state:q.state, ...(q.error ? {error:'denied'} : {code:String(q.code)})});
@@ -187,45 +185,11 @@ export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDep
         return success(token, existing.login);
       }
 
-      if (deps.verifyRegistration || setup || (redeem && (request.body as { setup?: boolean }).setup === true)) {
-        const ticket = await setupTicket(profile.id);
-        const login = discordLoginCandidate(profile as DiscordProfile);
-        reply.header('Cache-Control', 'no-store');
-        return redeem ? reply.send({ ticket, login })
-          : reply.redirect(`${clientBase}/#${new URLSearchParams({ commander: ticket, login })}`, 302);
-      }
-
-      // Новый аккаунт: логин из ника, суффикс при занятости (ограниченный перебор,
-      // финальный запасной — по самому discord id, он уникален по определению).
-      const receipt = registrationReceipt(publicRegistrationTerms().registrationTerms, now());
-      if (receipt === false) return fail();
-      const base = discordLoginCandidate(profile as DiscordProfile);
-      const candidates = [
-        base,
-        ...Array.from({ length: 19 }, (_, i) => `${base.slice(0, 24 - String(i + 2).length - 1)}-${i + 2}`),
-        `dc-${profile.id}`,
-      ];
-      for (const login of candidates) {
-        // Пароль неизвестен никому: такой аккаунт открывается только через Discord.
-        const passHash = await hashPassword(randomBytes(32).toString('hex'));
-        const created = await deps.users.createUser(login, passHash, undefined, receipt, {
-          discordId: profile.id,
-        });
-        if (created.ok) {
-          // Тот же грант, что у парольной регистрации (ARS-2); сбой хука не роняет вход.
-          if (deps.onRegistered) {
-            try {
-              await deps.onRegistered(created.userId, login);
-            } catch {
-              /* хук владеет своими логами/повторами */
-            }
-          }
-          const token = await deps.signSession(created.userId, login, pwFingerprint(passHash));
-          return success(token, login);
-        }
-        // E_LOGIN_TAKEN — пробуем следующий суффикс.
-      }
-      return fail();
+      const ticket = await setupTicket(profile.id);
+      const login = discordLoginCandidate(profile as DiscordProfile);
+      reply.header('Cache-Control', 'no-store');
+      return redeem ? reply.send({ ticket, login })
+        : reply.redirect(`${clientBase}/#${new URLSearchParams({ commander: ticket, login })}`, 302);
     } catch {
       // Детали сбоя (сеть Discord, store) остаются в серверных логах хоста, игроку —
       // одинаковый нейтральный исход, без утечки внутренностей (fail-secure).

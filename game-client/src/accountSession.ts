@@ -209,7 +209,7 @@ export async function ensureSession(
   base: string,
   login: string,
   passwordArg?: string,
-  registration?: { terms: string; email?: string; portrait?: number; vkTicket?: string; emailTicket?: string; emailCode?: string },
+  registration?: { terms: string; ageConfirmed: true; email?: string; portrait?: number; vkTicket?: string; emailTicket?: string; emailCode?: string },
   feedback?: SessionFeedback,
 ): Promise<string | null> {
   const reject = (reason: SessionFailure, key: string): void => {
@@ -247,7 +247,7 @@ export async function ensureSession(
   }
   const call = async (
     path: string,
-    extra: Record<string, string | number | undefined> = {},
+    extra: Record<string, string | number | boolean | undefined> = {},
   ): Promise<{ status: number; token?: string; error?: string }> => {
     const res = await fetch(`${httpBase(base)}${path}`, {
       method: 'POST',
@@ -259,7 +259,7 @@ export async function ensureSession(
   };
   try {
     const reply = registration
-      ? await call('/auth/register', { ...registerExtra(registration.email), emailTicket: registration.emailTicket, emailCode: registration.emailCode, ...(registration.vkTicket ? { vkTicket: registration.vkTicket } : {}), acceptedTerms: registration.terms, ...(registration.portrait === undefined ? {} : { portrait: registration.portrait }) })
+      ? await call('/auth/register', { ...registerExtra(registration.email), emailTicket: registration.emailTicket, emailCode: registration.emailCode, ...(registration.vkTicket ? { vkTicket: registration.vkTicket } : {}), acceptedTerms: registration.terms, ageConfirmed: registration.ageConfirmed, ...(registration.portrait === undefined ? {} : { portrait: registration.portrait }) })
       : await call('/auth/login');
     if (!canComplete()) return null;
     // Keep a successfully created account if a field was edited while the POST was in flight.
@@ -270,6 +270,10 @@ export async function ensureSession(
     }
     if (registration?.vkTicket && reply.error === 'E_VK_AUTH') {
       reject('register-refused', 'auth.vk.failed');
+      return null;
+    }
+    if (registration && reply.error === 'E_AGE_REQUIRED') {
+      reject('register-refused', 'welcome.age-required');
       return null;
     }
     if (registration && reply.error === 'E_TERMS_VERSION') {
