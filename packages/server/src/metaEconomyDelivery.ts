@@ -19,6 +19,8 @@ import { rewardPlayerKey } from './matchRewardProgress';
 
 type Metrics = Record<'recon' | 'logistics' | 'defense' | 'objectives', number>;
 type Participation = MetaEconomyCatalog['rewards']['participation'];
+type ParticipationThresholds = Omit<Participation, 'stageDays' | 'finalPresence'> &
+  Partial<Participation>;
 const DAY = 86_400_000;
 const fingerprint = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -57,6 +59,32 @@ function peakRewardHumans(intervals: { account: string; start: number; end: numb
     peak = Math.max(peak, active.size);
   }
   return peak;
+}
+
+/** One seat's own facts from a snapshot: progress since its baseline, the points that
+ *  progress earns and the game days on which the seat gave its own orders. */
+function seatMetrics(
+  snapshot: MatchSnapshot,
+  player: string,
+  baseline: EconomyObservation,
+  thresholds: ParticipationThresholds,
+) {
+  const state = snapshot.state;
+  const claimedAt = state.players[player]!.claimedAt ?? 0;
+  const activity = (role: string) =>
+    snapshot.economyActivity?.[JSON.stringify([player, claimedAt, role])] ?? [];
+  const orderDays = [...new Set(activity('orders'))].map(Number).filter(Number.isSafeInteger);
+  const progress = operationProgress(state, player, baseline, {
+    logistics: activity('logistics').length,
+    defense: activity('defense').length,
+    objectives: activity('objectives').length,
+  });
+  const points = () =>
+    Math.floor(progress.recon / thresholds.reconPerPoint) +
+    Math.floor(progress.logistics / thresholds.logisticsPerPoint) +
+    Math.floor(progress.defense / thresholds.defensePerPoint) +
+    Math.floor(progress.objectives / thresholds.objectivesPerPoint);
+  return { progress, points, orderDays, activity };
 }
 
 export interface MetaRewardDeliveryDeps {
@@ -110,23 +138,8 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       try { await deps.career(snapshot); } catch (error) { deps.onError(error); }
     }
     const seats = await deps.seats(matchId)();
-    function metrics(player: string, baseline?: EconomyObservation) {
-      const claimedAt = state.players[player]!.claimedAt ?? 0;
-      const activity = (role: string) =>
-        snapshot.economyActivity?.[JSON.stringify([player, claimedAt, role])] ?? [];
-      const orderDays = [...new Set(activity('orders'))].map(Number).filter(Number.isSafeInteger);
-      const progress = operationProgress(state, player, baseline ?? observation(state, player), {
-        logistics: activity('logistics').length,
-        defense: activity('defense').length,
-        objectives: activity('objectives').length,
-      });
-      const points = () =>
-        Math.floor(progress.recon / thresholds.reconPerPoint) +
-        Math.floor(progress.logistics / thresholds.logisticsPerPoint) +
-        Math.floor(progress.defense / thresholds.defensePerPoint) +
-        Math.floor(progress.objectives / thresholds.objectivesPerPoint);
-      return { progress, points, orderDays, activity };
-    }
+    const metrics = (player: string, baseline?: EconomyObservation) =>
+      seatMetrics(snapshot, player, baseline ?? observation(state, player), thresholds);
     const ledger = snapshot.matchRewardProgress;
     const intervals: { account: string; start: number; end: number }[] = [];
     if (state.match.status === 'ended' && ledger?.policy.formatTempo) {
@@ -149,9 +162,13 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       }
     }
     const humans = peakRewardHumans(intervals);
-    for (const [player, accountId] of Object.entries(seats)) {
+    // One seat's failure must not hold back the seats after it: the sweep repeats the
+    // same match in the same order, so an account that cannot be settled would block
+    // their rewards until it is fixed. Every seat is tried; the first failure is
+    // rethrown for the caller (which reports it), the rest go to onError here.
+    const deliverSeat = async (player: string, accountId: string): Promise<void> => {
       const seat = state.players[player];
-      if (!seat?.seated || seat.npc || seat.ai) continue;
+      if (!seat?.seated || seat.npc || seat.ai) return;
       const scope = JSON.stringify([matchId, accountId, player, seat.claimedAt ?? 0]);
       // Settlement identity is account+match; reclaiming a seat must replay the
       // same immutable facts instead of issuing a different envelope for its key.
@@ -257,7 +274,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
         const result = await deps.settle(fact);
         if (!result.ok) throw new Error(result.code ?? 'E_META_SETTLEMENT');
       }
-      if (!deps.activeDay) continue;
+      if (!deps.activeDay) return;
       const utcDays =
         snapshot.economyActivity?.[JSON.stringify([player, seat.claimedAt ?? 0, 'ordersUtc'])];
       for (const day of (utcDays ?? []).map(Number).filter(Number.isSafeInteger)) {
@@ -268,7 +285,21 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
         if (creditedDays.size >= 100_000) creditedDays.clear();
         creditedDays.add(credited);
       }
+    };
+    let failed = false;
+    let failure: unknown;
+    for (const [player, accountId] of Object.entries(seats)) {
+      try {
+        await deliverSeat(player, accountId);
+      } catch (error) {
+        if (failed) deps.onError(error);
+        else {
+          failed = true;
+          failure = error;
+        }
+      }
     }
+    if (failed) throw failure;
   };
   const schedule = (matchId: string): void => {
     if (inflight.has(matchId) || inflight.size >= 256) return; // sweep recovers coalesced work
