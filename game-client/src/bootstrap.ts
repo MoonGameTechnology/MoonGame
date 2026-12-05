@@ -3,6 +3,7 @@ import { installCollectionArt } from './installCollectionArt';
 // handlers. esbuild keeps this dynamic import inside the self-contained bundle;
 // no network request is needed to start the game, including in the APK.
 import {
+  isLocaleId,
   localizeStaticDom,
   LOCALE,
   LOCALE_LABEL,
@@ -62,8 +63,10 @@ preferPhonePortrait();
 document.addEventListener('submit', (e) => e.preventDefault());
 installCollectionArt(document.documentElement.style);
 if (__PLAYER_BUILD__ && !__SECTOR_ZERO_ONLY__ && location.origin === 'https://playaverion.com') {
-  const russianEntry = new URLSearchParams(location.search).get('lang') === 'ru';
-  if (russianEntry || /^ru(?:-|$)/i.test(navigator.language)) suggestLocale('ru');
+  const preferred = (navigator.languages.length ? navigator.languages : [navigator.language])
+    .map(language => language.toLowerCase().split('-')[0] ?? '')
+    .find(isLocaleId);
+  if (preferred) suggestLocale(preferred);
 }
 if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
 
