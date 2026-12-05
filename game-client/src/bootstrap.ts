@@ -7,6 +7,7 @@ import {
   LOCALE,
   LOCALE_LABEL,
   registerMessages,
+  suggestLocale,
 } from '../../localization/runtime';
 import { currentBuild, isRuStoreBuild } from './updater';
 import {
@@ -60,6 +61,10 @@ preferPhonePortrait();
 // форм (`mnum`, друзья, удаление аккаунта) срабатывают раньше и работают как прежде.
 document.addEventListener('submit', (e) => e.preventDefault());
 installCollectionArt(document.documentElement.style);
+if (__PLAYER_BUILD__ && !__SECTOR_ZERO_ONLY__ && location.origin === 'https://playaverion.com') {
+  const russianEntry = new URLSearchParams(location.search).get('lang') === 'ru';
+  if (russianEntry || /^ru(?:-|$)/i.test(navigator.language)) suggestLocale('ru');
+}
 if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
 
 let splashFinished = Promise.resolve();
