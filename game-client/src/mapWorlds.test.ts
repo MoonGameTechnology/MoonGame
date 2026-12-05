@@ -113,7 +113,7 @@ const MONO = 'ui-monospace,Menlo,monospace';
 
 /** Детализация карты: по умолчанию — крупная карта во всей красе. */
 const LOD = (over: Partial<MapLod> = {}): MapLod =>
-  ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, markerRadius: 3, ...over }) as MapLod;
+  ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, showFleetCounts: true, markerRadius: 3, ...over }) as MapLod;
 
 async function boot() {
   vi.stubGlobal('__PLAYER_BUILD__', false); // туман читает профиль сборки

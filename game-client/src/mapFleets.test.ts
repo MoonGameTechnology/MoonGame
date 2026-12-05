@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 
 import type { Battle, Fleet, GameState } from '../../packages/shared-core/src/index';
 import { rgba } from '../../packages/client/src/holoDraw';
-import type { MapLod } from '../../packages/client/src/mapLod';
+import { MIN_SCALE } from '../../packages/client/src/camera';
+import { mapLod, type MapLod } from '../../packages/client/src/mapLod';
 import { battleBadgePoint } from '../../decisions/battleTap';
 import { fleetAloftPlaces, fleetHolds } from '../../decisions/fleetHolds';
 import { isEmplacementFleet } from '../../decisions/emplacement';
@@ -140,7 +141,7 @@ const HOUR = 3_600_000;
 
 /** Детализация карты: по умолчанию — крупная карта во всей красе. */
 const LOD = (over: Partial<MapLod> = {}): MapLod =>
-  ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, markerRadius: 3, ...over }) as MapLod;
+  ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, showFleetCounts: true, markerRadius: 3, ...over }) as MapLod;
 
 async function boot() {
   vi.stubGlobal('__PLAYER_BUILD__', false); // туман читает профиль сборки
@@ -579,6 +580,29 @@ describe('REFM-235 — флоты на карте', () => {
     frame.calls.length = 0;
     fleets.drawFleets(0, LOD({ detail: 0.42 }));
     expect(portraits(frame.calls)).toEqual([]);
+  });
+
+  it('скрывает плашку и её прямоугольник на предельном отдалении и возвращает при приближении', async () => {
+    const { fleets, frame, geo, interaction, fleet } = await boot();
+    const id = 'p1-1';
+    const anchor = geo.fleetAnchor(fleet(id))!;
+    interaction.pickFleets([id], () => true);
+    const zoomedIn = mapLod(200, MIN_SCALE + 0.01);
+
+    fleets.drawFleets(0, zoomedIn);
+    expect(fleets.fleetBadgeBox(id)).not.toBeNull();
+
+    frame.calls.length = 0;
+    fleets.drawFleets(0, mapLod(200, MIN_SCALE));
+    expect(badges(frame.calls)).toEqual([]);
+    expect(fleets.fleetBadgeBox(id)).toBeNull();
+    expect(hulls(frame.calls).length).toBeGreaterThan(0);
+    expect(bracketsAt(frame.calls, anchor, 12)).toBe(true);
+
+    frame.calls.length = 0;
+    fleets.drawFleets(0, zoomedIn);
+    expect(badges(frame.calls).length).toBeGreaterThan(0);
+    expect(fleets.fleetBadgeBox(id)).not.toBeNull();
   });
 
   it('два героя у одного мира: второй портрет встаёт над первым, а не на него', async () => {

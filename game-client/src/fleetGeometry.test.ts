@@ -85,6 +85,7 @@ const lod = (detail: number): MapLod => ({
   art: 1,
   detail,
   provinceDetail: 1,
+  showFleetCounts: true,
   markerRadius: 3,
 });
 

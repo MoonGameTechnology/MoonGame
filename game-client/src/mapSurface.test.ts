@@ -54,7 +54,7 @@ const SEEN = { x0: SIGHT.x, y0: SIGHT.y, x1: SIGHT.x + SIGHT.width, y1: SIGHT.y 
 
 /** Детализация карты: по умолчанию — крупная карта во всей красе. */
 const LOD = (over: Partial<MapLod> = {}): MapLod =>
-  ({ scale: 1, art: 1, detail: 1, provinceDetail: 0.7, markerRadius: 3, ...over }) as MapLod;
+  ({ scale: 1, art: 1, detail: 1, provinceDetail: 0.7, showFleetCounts: true, markerRadius: 3, ...over }) as MapLod;
 
 /** Поле рельефа по рамке. */
 const field = (x: number, y: number, width = 10, height = 10) => ({ box: { x, y, width, height } });

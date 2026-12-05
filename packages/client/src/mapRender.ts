@@ -334,10 +334,12 @@ export function renderMap(
       g.restore();
       continue;
     }
-    const ships = emblemTally(f.units, [], (id) => (opts.data.units[id]?.traits ?? []).includes('shuttle')).ships;
     // Reset the ship transform before drawing screen-aligned count text.
     g.restore();
-    drawFleetCount(g, c.x - fleetCountWidth(g, ships) / 2, c.y + 20, ships, col);
+    if (lod.showFleetCounts) {
+      const ships = emblemTally(f.units, [], (id) => (opts.data.units[id]?.traits ?? []).includes('shuttle')).ships;
+      drawFleetCount(g, c.x - fleetCountWidth(g, ships) / 2, c.y + 20, ships, col);
+    }
     g.save();
     g.translate(c.x, c.y);
     g.strokeStyle = col;
