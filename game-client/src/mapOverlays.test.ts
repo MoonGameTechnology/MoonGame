@@ -101,7 +101,7 @@ async function boot(opts: { net?: boolean } = {}) {
     world: () => env.world,
     me: () => 'p1',
     now: () => env.now,
-    lod: () => ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, markerRadius: 3 }),
+    lod: () => ({ scale: 1, art: 1, detail: 1, provinceDetail: 1, showFleetCounts: true, markerRadius: 3 }),
     forkMarks: () => [],
     orbits: () => new Map() as never,
   });

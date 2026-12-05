@@ -289,7 +289,8 @@ export function drawFleets(now: number, lod: MapLod): void {
     // ней): пунктирный ромб цвета владельца под корпусом.
     if (ambushOf(s, f)) drawAmbushMark(cx, A.x, A.y, rgba(col, 0.85));
     // Aircraft aboard never inflate the combat hull count.
-    const ships = mapHullCount(f.id, emblemTally(f.units, [], isShuttle).ships, now);
+    const showBadge = lod.showFleetCounts && !isEmplacementFleet(f, data);
+    const ships = showBadge ? mapHullCount(f.id, emblemTally(f.units, [], isShuttle).ships, now) : 0;
     // Фаза от ХЭША идентификатора, а не от его длины (`pulseFx.ts`, правило 2): у
     // «p1-1» и «p2-3» длина одна, и все флоты матча заводили двигатели в такт.
     const engine = fxBreath(now, { period: 120, base: 0.55, amp: 0.45, phase: phaseOfId(f.id) });
@@ -353,10 +354,8 @@ export function drawFleets(now: number, lod: MapLod): void {
       cx.globalAlpha = alpha;
       atScreen();
     }
-    // Крепость — одно сооружение: счёт «×N» у неё читался бы как N крепостей.
-    const emplacement = isEmplacementFleet(f, data);
     if (detail === 0) {
-      if (!emplacement)
+      if (showBadge)
         holdBoxes.set(f.id, drawFleetHoldBadge(cx, A, null, ships, [], false, col, fleetVeteranGrade(f.units, data)));
       // selection still reads on the schematic view; the rest of the kit is gone
       if (selFleet === f.id || selFleets.has(f.id)) targetBrackets(A.x, A.y, 12, now);
@@ -417,11 +416,11 @@ export function drawFleets(now: number, lod: MapLod): void {
     // (REFM-123). Осталась только рамка выбора.
     if (selFleet === f.id || selFleets.has(f.id)) targetBrackets(A.x, A.y, 15, now);
 
-    cx.globalAlpha = 1; // Counts remain readable throughout the LOD cross-fade.
+    cx.globalAlpha = 1; // Visible counts remain readable throughout the LOD cross-fade.
     // Own hold occupancy is read from the snapshot; foreign manifests stay private.
     // The badge remains horizontal and outside the orbit even as heading changes.
     const dock = !f.movement && f.location ? s.planets[f.location] : null;
-    if (!emplacement) holdBoxes.set(f.id, drawFleetHoldBadge(
+    if (showBadge) holdBoxes.set(f.id, drawFleetHoldBadge(
       cx, A, heroesByFleet.has(f.id) ? null : dock ? world(dock.position) : null, ships,
       f.owner === ME ? fleetHolds(f, data, fleetAloftPlaces(s, f, data)) : [],
       selFleet === f.id || selFleets.has(f.id) || lod.scale >= 1.9,

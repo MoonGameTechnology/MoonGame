@@ -36,8 +36,7 @@ describe('рантайм без подключённых текстов', () => 
   });
 });
 
-// First-run locale is fixed to English. Browser language does not override it, while
-// an explicit locale stored by the language picker remains authoritative.
+// The core starts in English unless a locale is saved or the host suggests one.
 describe('язык первого запуска', () => {
   /** Хранилище, которое видит свежий экземпляр рантайма. В node своего нет. */
   const withStorage = async (saved: string | null) => {
@@ -50,16 +49,25 @@ describe('язык первого запуска', () => {
     return { core, store };
   };
 
-  it('новая установка использует английский независимо от языка браузера', async () => {
+  it('без сохранённого выбора и подсказки площадки используется английский', async () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     const { core } = await withStorage(null);
     expect(core.LOCALE).toBe('en');
     vi.unstubAllGlobals();
   });
 
+  it('подсказка языка меняет локаль первого запуска без записи в настройки', async () => {
+    const { core, store } = await withStorage(null);
+    expect(core.suggestLocale('ru')).toBe(true);
+    expect(core.LOCALE).toBe('ru');
+    expect(store.has('vd.locale')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it('сохранённый выбор русского языка сохраняется при старте', async () => {
     vi.stubGlobal('navigator', { language: 'en-US' });
     const { core } = await withStorage('ru');
+    expect(core.suggestLocale('en')).toBe(false);
     expect(core.LOCALE).toBe('ru');
     vi.unstubAllGlobals();
   });
