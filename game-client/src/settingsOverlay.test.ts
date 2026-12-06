@@ -19,6 +19,7 @@ const viewOf = (over: Partial<SettingsView> = {}): SettingsView => ({
   ownPings: true,
   glow: true,
   starfield: true,
+  regionNames: true,
   motion: true,
   fps: false,
   frameRate: '60',
@@ -172,6 +173,7 @@ function wired(over: Partial<SettingsHost> = {}, view: SettingsView = viewOf()) 
     setOwnPings: (v) => calls.push(['ownpings', v]),
     setGlow: (v) => calls.push(['glow', v]),
     setStarfield: (v) => calls.push(['starfield', v]),
+    setRegionNames: (v) => calls.push(['regionNames', v]),
     setMotion: (v) => calls.push(['motion', v]),
     setFps: (v) => calls.push(['fps', v]),
     setFrameRate: (v) => calls.push(['frameRate', v]),
@@ -274,7 +276,7 @@ describe('настройки — разметка', () => {
   const HOME: Record<string, readonly string[]> = {
     sound: ['set-snd', 'set-snd-vol', 'set-music-vol'],
     graphics: ['set-ui-scale', 'set-window-opacity', 'set-map-sharp', 'set-glow', 'set-starfield', 'set-motion', 'set-frame-rate', 'set-fps'],
-    map: ['set-sweep', 'set-ownpings', 'set-colyou', 'set-colneutral', 'set-colreset'],
+    map: ['set-sweep', 'set-ownpings', 'set-region-names', 'set-colyou', 'set-colneutral', 'set-colreset'],
     controls: [],
   };
 
@@ -428,13 +430,13 @@ describe('настройки — окно и обработчики', () => {
   it('каждый тумблер зовёт СВОЙ сеттер', () => {
     const w = wired();
     w.api.open();
-    for (const [tab, id] of [['map', 'ownpings'], ['graphics', 'glow'], ['graphics', 'starfield'], ['graphics', 'fps']]) {
+    for (const [tab, id] of [['map', 'ownpings'], ['map', 'region-names'], ['graphics', 'glow'], ['graphics', 'starfield'], ['graphics', 'fps']]) {
       w.win.tab(tab!);
       const n = w.win.node(`set-${id}`)!;
       n.checked = true;
       w.win.fire(`set-${id}`);
     }
-    expect(w.calls.map(([k]) => k)).toEqual(['ownpings', 'glow', 'starfield', 'fps']);
+    expect(w.calls.map(([k]) => k)).toEqual(['ownpings', 'regionNames', 'glow', 'starfield', 'fps']);
   });
 
   it('тумблер чёткой карты зовёт свой сеттер', () => {

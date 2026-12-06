@@ -14,6 +14,7 @@ import type { Action, GameState } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
 import { esc, fmtDur } from './format';
 import { dequeueTech, moveQueuedTech, queueTech, researchTech } from '../../decisions/actions';
+import { drawTreeLines } from './treeLines';
 import { techDepthRows, techIconKind } from '../../decisions/techTreeLayout';
 import { liveTimerHtml, patchLiveTimers } from './liveTimers';
 import { BRANCH_COLOR, branchIconSvg, techKindSvg } from './techIcons';
@@ -266,38 +267,6 @@ export function techTreeHtml(
   );
 }
 
-/** Линии от предков к узлу внутри ветки — по уже уложенным плиткам (координаты в
- *  собственной системе дерева: `offset*` не зависят от CSS-зума окна на ПК). */
-function drawTreeLines(body: HTMLElement, force: boolean): void {
-  const tree = body.querySelector<HTMLElement>('.tt-tree');
-  const svg = tree?.querySelector('.tt-lines');
-  if (!tree || !svg) return;
-  // Плитки переносятся по ширине окна: после поворота телефона или смены размера линии
-  // перерисовываются, хотя разметка та же.
-  const size = `${tree.clientWidth}x${tree.clientHeight}`;
-  if (!force && tree.dataset.lines === size) return;
-  tree.dataset.lines = size;
-  const nodes = new Map<string, HTMLElement>();
-  tree.querySelectorAll<HTMLElement>('.tt-item[data-tech]').forEach((n) => nodes.set(n.dataset.tech!, n));
-  let d = '';
-  let ok = '';
-  for (const node of nodes.values()) {
-    for (const p of (node.dataset.pre ?? '').split(' ').filter(Boolean)) {
-      const a = nodes.get(p);
-      if (!a) continue;
-      const x1 = a.offsetLeft + a.offsetWidth / 2;
-      const y1 = a.offsetTop + a.offsetHeight;
-      const x2 = node.offsetLeft + node.offsetWidth / 2;
-      const y2 = node.offsetTop;
-      const my = (y1 + y2) / 2;
-      const path = `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`;
-      if (a.classList.contains('st-done')) ok += path;
-      else d += path;
-    }
-  }
-  svg.innerHTML = `<path d="${d}"/><path class="ok" d="${ok}"/>`;
-}
-
 /** Кольцо прогресса на значке идущей темы: доля от начала до срока. */
 function patchRings(body: HTMLElement, now: number): void {
   body.querySelectorAll<HTMLElement>('.tt-ring').forEach((el) => {
@@ -348,7 +317,6 @@ export function initTechTree(host: TechHost): {
   // переприсваиваем — innerHTML пересоздаёт DOM даже на идентичном тексте (и выбивал
   // бы элемент из-под пальца между touchstart и click).
   let lastHtml = '';
-  let lastDrawn = '';
   // RQ-1: отклик на приказ очереди — тема, которую поставили, сдвинули или начали,
   // коротко вспыхивает там, где оказалась. Живой ререндер пересоздаёт узлы, поэтому
   // вспышка помнит, когда началась, и пересозданный узел продолжает её с того же места
@@ -403,8 +371,8 @@ export function initTechTree(host: TechHost): {
         after.scrollTop = sy;
       }
     }
-    drawTreeLines(body, html !== lastDrawn);
-    lastDrawn = html;
+    const tree = body.querySelector<HTMLElement>('.tt-tree');
+    if (tree) drawTreeLines(tree, 'tech');
     patchLiveTimers(body, host.state().time, TECH_LIVE);
     patchRings(body, host.state().time);
     if (modalPop) {

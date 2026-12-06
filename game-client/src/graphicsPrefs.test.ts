@@ -216,6 +216,24 @@ describe('движение слоёв', () => {
   });
 });
 
+it('названия областей включены по умолчанию, а выключение переживает загрузку', async () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  try {
+    vi.resetModules();
+    const prefs = await import('./graphicsPrefs');
+    expect(prefs.regionNamesOn()).toBe(true);
+    prefs.setRegionNames(false);
+    vi.resetModules();
+    expect((await import('./graphicsPrefs')).regionNamesOn()).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 // Чёткая карта (`decisions/mapSharpness.ts`). Вердикт «слабое» назад не отменяется, поэтому
 // блок стоит последним в файле: после него устройство остаётся слабым.
 describe('графика — чёткая карта', () => {

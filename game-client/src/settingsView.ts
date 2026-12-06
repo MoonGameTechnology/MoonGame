@@ -25,10 +25,12 @@ import {
   glowOn,
   mapSharpOn,
   motionOn,
+  regionNamesOn,
   pcUi,
   setGlowFx,
   setMapSharp,
   setMotion,
+  setRegionNames,
   setShowFps,
   setFrameRate,
   setStarfield,
@@ -191,6 +193,7 @@ export function initSettingsView(host: SettingsViewHost): void {
       ...(!__SECTOR_ZERO_ONLY__ && news ? { news: news.preferences.html() } : {}),
       sweepOpacity,
       ownPings: game.ownPings(),
+      regionNames: regionNamesOn(),
       glow: glowOn(),
       starfield: starfieldOn(),
       motion: motionOn(),
@@ -242,6 +245,7 @@ export function initSettingsView(host: SettingsViewHost): void {
     // Новый зум подхватит `holographic.sync` на ближайшем кадре.
     setUiScale: (v) => setUiScale(Math.round(v * 100)),
     setOwnPings: (v) => game.setOwnPings(v),
+    setRegionNames,
     setGlow: setGlowFx,
     setStarfield: setStarfield,
     setMapSharp: (v) => {
