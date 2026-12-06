@@ -311,7 +311,11 @@ body:not(.holo-ui) #constructor.pw-production .cnbox { background:linear-gradien
 #constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) { box-sizing:border-box; width:100%; aspect-ratio:1; min-height:0; gap:2px; padding:4px; }
 #constructor.pw-production #herobody .ha-ability-grid > :is(.hx-bay,.hx-row) > .hx-grow { position:relative; flex:1; display:grid; align-content:center; }
 #constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .hx-an { gap:2px; line-height:1.2; overflow-wrap:anywhere; }
-#constructor.pw-production #herobody .ha-ability-grid :is(.hx-bay,.hx-row) .art-skill { width:24px; height:24px; flex-basis:24px; }
+#constructor.pw-production #herobody .ha-ability-grid .hx-an .art-skill { width:24px; height:24px; flex-basis:24px; }
+#constructor.pw-production #herobody .ha-ability-grid .hx-bay.on > .art-skill { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; pointer-events:none; }
+#constructor.pw-production #herobody .ha-ability-grid .hx-bay.on > .art-skill::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,#07151c28 10%,#07151c68 45%,#07151ce8); }
+#constructor.pw-production #herobody .ha-ability-grid .hx-bay.on:has(> .art-skill) > :is(.hx-bayact,.hx-badge) { position:relative; }
+#constructor.pw-production #herobody .ha-ability-grid .hx-bay.on:has(> .art-skill) .hx-an { color:var(--ink); text-shadow:0 1px 3px #000,0 1px 8px #000; }
 #constructor.pw-production .ha-ability-grid .pw-skill-description:not([open]) > summary { inset:0; height:auto; min-height:0; width:auto; }
 #constructor.pw-production #herobody .pw-hero-pool .ha-ability-grid:has(> .hx-row) { grid-auto-rows:1fr; }
 #constructor.pw-production #herobody .pw-hero-pool .hx-row { padding:3px; min-height:min-content; }

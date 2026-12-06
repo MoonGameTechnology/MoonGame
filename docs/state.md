@@ -418,7 +418,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   шаблоны сборок (`decisions/buildTemplates.ts`), требования —
   `decisions/productionRequirements.ts` ([production-workbench.md](production-workbench.md)).
   В разделе «Герои» (`heroStaff.ts`) слоты героя и способности в окне «В запасе» показаны квадратными плитками.
-  Вкладки мобилизации помещаются на телефоне. «Развитие» — `decisions/heroTreeRows.ts`. Обновления
+  Вкладки мобилизации помещаются на телефоне. «Развитие» использует общую раскладку с деревом технологий (`decisions/techTreeLayout.ts`). Обновления
   (`productionRefresh.ts`) сохраняют список планет и фокус при начислении ресурсов; запас,
   линии и таймеры обновляются без замены списка.
 - Флот: погрузка и высадка — `troopsWindow.ts` (`decisions/armyTransferRows.ts`), плашки и дуги

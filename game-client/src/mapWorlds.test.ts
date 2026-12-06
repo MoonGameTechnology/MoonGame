@@ -416,12 +416,13 @@ describe('REFM-235 — схема и области', () => {
   });
 
   it('имена областей проступают при отдалении и гаснут вблизи; карта без областей молчит', async () => {
-    const { worlds, env, camera, frame, game, catalog } = await boot();
+    const { worlds, env, camera, frame, game, catalog, prefs, fog } = await boot();
     worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
     expect(frame.named('strokeText')).toEqual([]); // у Фронтира областей нет
     const { provingGroundState, mapRegions } = await import('../../packages/client/src/gameData');
     const { regionLabels } = await import('../../decisions/regionName');
     env.world = provingGroundState(game.data);
+    fog.refreshVision();
     env.nodes = catalog.mapNodesFromState(env.world) as MapNode[];
     camera.frameMap(env.nodes);
     camera.setView({ scale: 1, x: 0, y: 0 });
@@ -439,6 +440,18 @@ describe('REFM-235 — схема и области', () => {
       expect([ink.fill, ink.font]).toEqual(['rgba(200,226,236,.5)', '300 12px ui-sans-serif, system-ui, sans-serif']);
     }
     expect(frame.named('strokeText')).toHaveLength(labels.length);
+    const regionText = new Set(labels.map((label) => label.text.toUpperCase()));
+    const worldText = frame.named('fillText').filter((call) => !regionText.has(String(call.args[0])));
+    expect(worldText.length).toBeGreaterThan(0);
+    frame.calls.length = 0;
+    prefs.setRegionNames(false);
+    try {
+      worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
+      expect(frame.named('strokeText')).toEqual([]);
+      expect(frame.named('fillText')).toEqual(worldText);
+    } finally {
+      prefs.setRegionNames(true);
+    }
     // Имя области за экраном не пишется.
     frame.calls.length = 0;
     camera.setView({ scale: 1, x: 1e6, y: 1e6 });

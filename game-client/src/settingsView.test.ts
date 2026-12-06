@@ -88,12 +88,14 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     setMotion: log('motion'),
     setShowFps: log('fps'),
     setStarfield: log('starfield'),
+    setRegionNames: log('regionNames'),
     setUiScale: log('uiScale'),
     setWindowOpacity: (pct: number) => {
       env.opacity = pct;
     },
     showFpsOn: () => false,
     starfieldOn: () => true,
+    regionNamesOn: () => true,
     uiScalePct: () => 100,
     windowAlpha: (pct: number) => pct / 100,
     windowOpacityPct: () => env.opacity,

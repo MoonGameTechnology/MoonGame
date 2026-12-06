@@ -129,6 +129,13 @@ export function markMapSlow(): void {
   writeBool(MAP_SLOW_KEY, true);
 }
 
+let regionNames = readBool('void.regionNames', true);
+export const regionNamesOn = (): boolean => regionNames;
+export function setRegionNames(v: boolean): void {
+  regionNames = v;
+  writeBool('void.regionNames', v);
+}
+
 /** Счётчик кадров в углу. По умолчанию ВЫКЛ (dev-режим и рассинхрон включают его сами). */
 let showFps = readBool('void.showFps', false);
 export const showFpsOn = (): boolean => showFps;

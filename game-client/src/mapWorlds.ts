@@ -26,7 +26,7 @@ import { fleetAnchor } from './fleetGeometry';
 import { clearWorldLabels, drawWorldLabel } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
-import { fxBlur, fxBreath } from './graphicsPrefs';
+import { fxBlur, fxBreath, regionNamesOn } from './graphicsPrefs';
 import { hasTerrainMaterial } from './holographicSurface';
 import { BUILD_ICON, KIND_ICON } from './icons';
 import { isCurrentMap, mapPreset } from './mapCatalog';
@@ -311,7 +311,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
   const celestialRadius = 20 * ns * celestialZoomScale(cam.scale, maxScaleForBounds(mapBounds()));
   const R = 13 * ns;
   drawOwnWorldNames(lod);
-  drawRegionLabels(lod);
+  if (regionNamesOn()) drawRegionLabels(lod);
   /**
    * Силуэт КРЕПОСТИ: прозрачный орбитальный каркас и — у крепости с ядром — корпус и
    * полоса прочности ядра (FORT-5.2). Один рисунок на крепость на узле, пиратскую и

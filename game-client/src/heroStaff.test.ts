@@ -280,6 +280,9 @@ describe('штаб героев — разметка панели', () => {
       expect(html, node).toContain(treeName(node));
     }
     expect(html).toContain('🔒'); // ступени заперты, пока не взят родитель
+    expect(html).toContain('<svg class="tt-lines" aria-hidden="true"></svg>');
+    expect(html).toContain('data-hnode="overclocked_helm" data-pre="neural_lace"');
+    expect(html).toContain(`<b>${treeName('overclocked_helm')}</b>`);
   });
 
   it('в дереве психионика видны ВСЕ ЧЕТЫРЕ узла ветки — и в порядке прокачки', () => {
@@ -400,7 +403,7 @@ describe('штаб героев — имена узлов в списке тре
 
   it('плитка запертого узла подписана по-русски и несёт замок, а не текст требования', () => {
     const html = treePanel();
-    // `overclocked_helm` заперт на старте: на плитке только знак, замок и цена.
+    // `overclocked_helm` заперт на старте: на плитке видны название, замок и цена.
     const at = html.indexOf(`aria-label="${treeName('overclocked_helm')}"`);
     expect(at).toBeGreaterThan(-1);
     const tile = html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));

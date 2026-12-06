@@ -1,3 +1,4 @@
+import { drawTreeLines } from './treeLines';
 import { closeTemplateDialog, wireTemplateDialogs } from './productionTemplateDialog';
 import { esc } from './format';
 import { INFO_ICON } from './infoIcon';
@@ -16,6 +17,22 @@ export function rememberProductionDetails(root: HTMLElement): () => void {
   const key = (d: HTMLDetailsElement) => `${d.closest('.pw-hero-dossier') ? 'dossier/' : ''}${d.className}/${d.classList.contains('pw-fit-stats') ? 'stats' : d.querySelector('summary')?.textContent}/${d.dataset.hero ?? ''}`;
   const opened = new Map(Array.from(root.querySelectorAll('details')).map(d => [key(d), d.open]));
   return () => root.querySelectorAll('details').forEach(d => { const value = opened.get(key(d)); if (value !== undefined) d.open = value; });
+}
+
+const heroTreeObservers = new WeakMap<HTMLElement, ResizeObserver>();
+function layoutHeroTrees(root: HTMLElement): void {
+  const observer = heroTreeObservers.get(root);
+  observer?.disconnect();
+  const trees = root.querySelectorAll<HTMLElement>('.hx-tree .tt-tree');
+  if (!trees.length) return;
+  const resize = observer ?? (typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
+    for (const { target } of entries) drawTreeLines(target as HTMLElement, 'hnode');
+  }));
+  if (resize) heroTreeObservers.set(root, resize);
+  for (const tree of trees) {
+    drawTreeLines(tree, 'hnode');
+    resize?.observe(tree);
+  }
 }
 
 const bound = new WeakSet<HTMLElement>();
@@ -53,6 +70,7 @@ export function closeProductionOverlay(root: HTMLElement): boolean {
 export function presentProduction(root: HTMLElement): void {
   if (root.nodeType !== 1) return;
   root.classList.add('pw-production');
+  layoutHeroTrees(root);
   wireTemplateDialogs(root);
   compareHardwareStats(root);
   const footer = root.querySelector('.pw-fitting-footer');

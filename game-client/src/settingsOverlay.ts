@@ -36,6 +36,7 @@ export interface SettingsView {
   sweepOpacity: number;
   /** Показывать ли СВОИ метки на карте (чужие видны всегда). */
   ownPings: boolean;
+  regionNames: boolean;
   glow: boolean;
   /** Чёткая карта (`decisions/mapSharpness.ts`). Нет — нет и тумблера: экрану с плотностью в
    *  пиксель на точку понижать нечего. */
@@ -351,6 +352,7 @@ function mapHtml(view: SettingsView): string {
       t('settings.sweep.opacity'),
     ) +
     switchRow('ownpings', t('settings.own-pins'), t('settings.own-pins.hint'), view.ownPings) +
+    switchRow('region-names', t('settings.region-names'), t('settings.region-names.hint'), view.regionNames) +
     `<div class="pc-sec">${t('settings.colors.title')}</div>` +
     `<div class="set-row">` +
     `<div class="set-lbl">${t('settings.colors.own')}<span class="set-sub">${t('settings.colors.own.hint')}</span></div>` +
@@ -444,6 +446,7 @@ export interface SettingsHost {
   /** Размер интерфейса, доля 0,8..1,5 (есть только там, где есть {@link SettingsView.uiScale}). */
   setUiScale?(v: number): void;
   setOwnPings(v: boolean): void;
+  setRegionNames(v: boolean): void;
   setGlow(v: boolean): void;
   /** Чёткая карта (есть там, где есть {@link SettingsView.mapSharp}). */
   setMapSharp?(v: boolean): void;
@@ -544,6 +547,7 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
     };
     toggle('translation-mobile', on => host.setTranslationMobileData?.(on));
     toggle('ownpings', host.setOwnPings);
+    toggle('region-names', host.setRegionNames);
     toggle('glow', host.setGlow);
     toggle('map-sharp', (on) => host.setMapSharp?.(on));
     toggle('starfield', host.setStarfield);
