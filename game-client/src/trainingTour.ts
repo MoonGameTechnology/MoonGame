@@ -200,6 +200,18 @@ function worldSelectionStep(ui: TrainingTourUi, stage: TrainingStage, id: string
   );
 }
 
+function trainingAssaultSteps(ui: TrainingTourUi, stage: TrainingStage, id: string, planet: string, started: () => boolean): SpotlightStep[] {
+  const state = (when: () => boolean): StepAdvance => ({ on: 'state', when });
+  return [
+    step(stage, `${id}-aim`, '[data-cmd="attack"]', state(() => ui.intent('assault') || started()),
+      { copy: 'training.guide.assault.land' }),
+    step(stage, `${id}-target`, null, state(() => started() || ui.intent(`assault-picked:${planet}`)),
+      { copy: 'hint.pick-assault', anchor: () => ui.anchor(planet), holdClock: true }),
+    ...(ui.mobile ? [step(stage, `${id}-send`, '[data-cmd="mobile-send"]', state(started),
+      { copy: 'training.guide.send' })] : []),
+  ];
+}
+
 export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
   const { me, data, baseline: b, ui } = d;
   const state = (when: () => boolean): StepAdvance => ({ on: 'state', when });
@@ -341,13 +353,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
       ...route(stage, `${id}-orbit`, 'hero', planet, () => at('hero', planet)),
       ...orders(stage, id),
       ...bombard,
-      step(
-        stage,
-        `${id}-land`,
-        '[data-cmd="attack"]',
-        state(() => trainingAssaultStarted(d.world(), me, 'hero', planet)),
-        { copy: 'training.guide.assault.land' },
-      ),
+      ...trainingAssaultSteps(ui, stage, id, planet, () => trainingAssaultStarted(d.world(), me, 'hero', planet)),
       step(
         stage,
         id,
@@ -438,9 +444,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     ...route('expand', 'neutral', 'support', 'neutral', () => at('support', 'neutral')),
     fleet('expand', 'land-fleet', 'support'),
     ...orders('expand', 'land'),
-    step('expand', 'land', '[data-cmd="attack"]',
-      state(() => trainingAssaultStarted(d.world(), me, 'support', 'neutral')),
-      { copy: 'training.guide.assault.land' }),
+    ...trainingAssaultSteps(ui, 'expand', 'land', 'neutral', () => trainingAssaultStarted(d.world(), me, 'support', 'neutral')),
     step('expand', 'landed', null, state(() => has('neutral')),
       { copy: 'training.guide.expand.neutral', reveal: () => ui.show('neutral') }),
     step('missions', 'open', '[data-missions]', visible('#missionpanel:not([hidden])')),

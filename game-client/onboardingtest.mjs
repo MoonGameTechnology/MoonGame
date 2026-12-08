@@ -256,7 +256,7 @@ try {
             }
           }
           await stepMoved(page, step, 30000, true);
-          if (step === 'assault.land') {
+          if (step === (mode === 'phone' ? 'assault.send' : 'assault.target')) {
             assert.equal(await page.evaluate(() => window.__guideTest.facts().selected), null);
             const fleetPanel = mode === 'phone' ? '#mobile-sheet' : '#holo-selection-window';
             await page.locator(fleetPanel).waitFor({ state: 'hidden' });

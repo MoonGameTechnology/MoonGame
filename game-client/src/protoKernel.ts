@@ -10,6 +10,9 @@ import { mapPreset, victoryFor } from './mapCatalog';
  */
 import {
   GAME_MODULES,
+  CONTROL_LIMIT,
+  controlLimitBonus,
+  uncontrolledPlanets,
   createKernel,
   resolveMatchConfig,
   type GameModule,
@@ -174,7 +177,7 @@ export function order(state: GameState, action: Action, now: number): StepOut {
  */
 export function canOrder(state: GameState, action: Action): string | null {
   const remote = networkProbe(action);
-  if (remote !== undefined) return remote;
+  if (remote !== undefined) return remote ?? networkUnitControlBlocker(state, action);
   // Память ответов на ОДНО состояние. Ключ — сам объект состояния: `GameState`
   // неизменяем по инварианту №2 (редьюсер возвращает новый объект, а не правит старый),
   // поэтому «другой мир» — это всегда другая ссылка, и устареть ответ не может.
@@ -197,6 +200,26 @@ export function canOrder(state: GameState, action: Action): string | null {
   memo.set(key, verdict);
   return verdict;
 }
+const controlBySnapshot = new WeakMap<GameState, Map<string, Set<string>>>();
+function networkUnitControlBlocker(state: GameState, action: Action): 'E_NOT_CONTROLLED' | null {
+  if (action.type !== 'unit.build') return null;
+  const planetId = (action.payload as { planetId?: unknown } | undefined)?.planetId;
+  return typeof planetId === 'string' && outsideControlFor(state, action.playerId).has(planetId)
+    ? 'E_NOT_CONTROLLED' : null;
+}
+
+export function outsideControlFor(state: GameState, playerId: string): ReadonlySet<string> {
+  let byPlayer = controlBySnapshot.get(state);
+  if (!byPlayer) controlBySnapshot.set(state, (byPlayer = new Map()));
+  let outside = byPlayer.get(playerId);
+  if (!outside) {
+    const limit = CONTROL_LIMIT + controlLimitBonus(state.players[playerId], data);
+    outside = uncontrolledPlanets(state, data, playerId, state.modeId ?? networkConfig()?.modeId ?? matchModeId, limit);
+    byPlayer.set(playerId, outside);
+  }
+  return outside;
+}
+
 let memoState: GameState | null = null;
 const memo = new Map<string, string | null>();
 
@@ -213,7 +236,7 @@ const memo = new Map<string, string | null>();
  * по массиву действий стоил бы дороже самой пробы.
  */
 export function canOrderAll(state: GameState, actions: readonly Action[]): string | null {
-  if (networkConfig()) return actions.map(networkProbe).find(code => code) ?? null;
+  if (networkConfig()) return actions.map(action => canOrder(state, action)).find(code => code) ?? null;
   return kernel.canApplyAll(state, actions, ctx(state.time, state));
 }
 

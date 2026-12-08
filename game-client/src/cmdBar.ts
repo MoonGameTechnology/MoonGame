@@ -12,7 +12,6 @@ import { isOrdnanceFleet, rocketMinelayer } from '../../packages/shared-core/src
 import { t, tData } from '../../localization/runtime';
 import {
   canAssaultAim,
-  canAssaultFromOrbit,
   canMerge,
   splitBlock,
 } from '../../decisions/cmdAvailability';
@@ -40,7 +39,6 @@ import { selectedFleetIds } from './fleetGeometry';
 import { fleetCallsign } from './fleetName';
 import { displayUnit, esc, fmtEta } from './format';
 import { MAX_CHAIN_STEPS, RETREAT_THRESHOLDS, canOrder, data, stopFleet } from './game';
-import { pcUi } from './graphicsPrefs';
 import {
   assaultHereTarget,
   autoRetreatAt,
@@ -318,27 +316,6 @@ export function renderCmdBar(): void {
   // командную кнопку можно вешать на ту же пробу её настоящего приказа.
   const anyStoppable = fleets.some((f) => canOrder(s, stopFleet(ME, f.id)) === null);
   // Доступность слияния/деления/штурма — `cmdAvailability.ts` (REFM-78).
-  const docked = fleets.filter((f) => f.location && !f.movement && !f.battleId);
-  // PC and phone target a world (fly there + storm on arrival). The phone confirms
-  // before dispatch; the legacy tablet button remains in-orbit-only.
-  // Гасить прицельную кнопку НЕЧЕМ: цель выбирается после нажатия, и про её оборону в
-  // этот момент не известно ничего. Есть ли вообще кем штурмовать — вопрос СОСТАВА, и
-  // он решает ПОКАЗ кнопки (`shown.assault`), а не её серость. Орбитальная ветка бьёт
-  // по миру под флотом, там цель уже известна — она кнопку и гасит.
-  const canAssault =
-    pcUi() || MOBILE
-      ? true
-      : docked.some((f) =>
-          canAssaultFromOrbit(
-            {
-              orbit: f.orbit,
-              location: f.location,
-              worldOwner: (f.location ? s.planets[f.location]?.owner : null) ?? null,
-              capturable: !!(f.location && game.capturable(f.location)),
-            },
-            f.owner,
-          ),
-        );
   // Merge: a group fuses in one tap; a lone fleet arms target-pick (needs a partner).
   const myFleetTotal = Object.values(s.fleets).filter(
     (f) => f.owner === ME && !isOrdnanceFleet(f, data),
@@ -402,7 +379,9 @@ export function renderCmdBar(): void {
     castHero: !!castHero,
     // ШТУРМ спрашивает ДЕСАНТ, а не корабли (`cmdAvailability.ts`, правило 6): без него
     // штурмовать некем, и кнопки не бывает вовсе. Пригодность ЦЕЛИ её по-прежнему гасит.
-    troops: canAssaultAim(fleets.map((f) => sumUnits(f.landing ?? []))),
+    troops: canAssaultAim(fleets.map(f =>
+      sumUnits(f.landing ?? []) + sumUnits(f.loading ?? []),
+    )),
     assaultArmed: assaultAim,
     assaultHere: hereTarget !== null,
     bombardReady,
@@ -436,8 +415,8 @@ export function renderCmdBar(): void {
           t('cmd.assault'),
           // `ctx` — приказ по месту, где флот стоит: телефон не прячет его под «Ещё».
           [assaultAim ? 'on' : '', hereTarget !== null ? 'ctx' : ''].filter(Boolean).join(' '),
-          !canAssault && hereTarget === null,
-          hereTarget !== null && !assaultAim ? t('cmd.assault.here.hint') : t('cmd.assault.hint'),
+          false,
+          t('cmd.assault.hint'),
         )
       : '') +
     // Переключатель: горит, пока бомбардирует; нажатие при горящем её прекращает.

@@ -435,7 +435,11 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     ),
     // Высадка — плитка свёрнутого листа: окно сведений, если открыто, закрывается.
     ...orders('assault', 'land'),
-    step('assault', 'land', '[data-cmd="attack"]', () => guideAssaultStarted(w(), me)),
+    step('assault', 'land', '[data-cmd="attack"]', () => ui.intent('assault') || guideAssaultStarted(w(), me)),
+    step('assault', 'target', null, () => guideAssaultStarted(w(), me) || ui.intent(`assault-picked:${GUIDE_ASSAULT}`), {
+      copy: 'hint.pick-assault', anchor: () => ui.anchor(GUIDE_ASSAULT), gate: true,
+    }),
+    ...(ui.mobile ? [step('assault', 'send', '[data-cmd="mobile-send"]', () => guideAssaultStarted(w(), me), { copy: 'training.guide.send' })] : []),
     step('assault', 'capture', null, owned, { reveal: () => ui.show(GUIDE_ASSAULT) }),
   ];
 }

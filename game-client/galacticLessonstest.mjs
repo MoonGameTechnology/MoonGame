@@ -91,15 +91,11 @@ async function playIndependentLanding(page) {
     .filter({ hasText: /^[1-9]/ })
     .waitFor({ timeout: 60000 });
   await cmd('tcancel').click();
-  await cmd('move').click();
+  if (!(await cmd('attack').isVisible())) await cmd('more').click();
+  await cmd('attack').click();
   const point = await namedWorldPoint(page, target);
   await page.mouse.click(point.x, point.y);
   if (page.viewportSize().width < 500) await cmd('mobile-send').click();
-  // Away from the target the same button arms a map order. Wait for the local assault.
-  await page
-    .locator('[data-cmd="attack"].ctx:visible:not(:disabled)')
-    .first()
-    .click({ timeout: 60000 });
 }
 
 const passed = new Set();
