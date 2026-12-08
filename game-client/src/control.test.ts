@@ -8,7 +8,10 @@ import { openTurn } from './aiTurn/turn';
 import { investOrder } from './aiTurn/economy';
 import { controlLimitOf, incomeBreakdown } from './economy';
 import { createDossiers, type DossierHost } from './dossiers';
-import { traceHooks } from './protoKernel';
+import { canOrder, traceHooks } from './protoKernel';
+import { useNetworkRules } from './matchRulesCatalog';
+import { buildBuilding, buildUnit } from '../../decisions/actions';
+import { unitScreenHtml } from './buildScreen';
 import { DAY } from './time';
 import {
   CONTROL_LIMIT,
@@ -49,6 +52,28 @@ describe('лимит управления в прототипе (BAL-19)', () =>
       const gained = (after.players.p1!.resources[res] ?? 0) - (s.players.p1!.resources[res] ?? 0);
       expect(rate, res).toBeGreaterThan(0);
       expect(gained, res).toBeCloseTo(rate, 3);
+    }
+  });
+
+  it('blocks both production categories on an uncontrolled planet in network matches', () => {
+    const s = empireOf(CONTROL_LIMIT + 1);
+    const [far] = uncontrolledPlanets(s, data, 'p1', s.modeId);
+    const home = s.capital!.p1!;
+    const rules = { id: 'a'.repeat(64), data, version: s.version,
+      config: { timeScale: 1 }, actions: ['unit.build', 'building.construct'] };
+    useNetworkRules(rules);
+    try {
+      for (const unit of ['frigate', 'militia']) {
+        expect(canOrder(s, buildUnit('p1', far!, unit))).toBe('E_NOT_CONTROLLED');
+        expect(canOrder(s, buildUnit('p1', home, unit))).toBeNull();
+      }
+      const html = unitScreenHtml(s, 'p1', far!, ['frigate', 'militia'],
+        action => canOrder(s, action), code => code);
+      expect(html.match(/E_NOT_CONTROLLED/g)).toHaveLength(2);
+      expect(html).not.toContain('data-unit-go');
+      expect(canOrder(s, buildBuilding('p1', far!, 'mine'))).toBeNull();
+    } finally {
+      useNetworkRules();
     }
   });
 

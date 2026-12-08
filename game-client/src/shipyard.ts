@@ -589,7 +589,7 @@ export function orderBarHtml(
     worldName: draft.planet ? worldName(state, draft.planet) : t('yard.no-place'),
     price: priceHtml(total, res), time: fmtDur(quote.periods * matchUnitHours(state, orderHours(data, draft.hull, troop))),
     queue, where: worlds.length ? '' : where, affordable, canBuild,
-    block: lander && !troop ? t('yard.troop.none') : view.blockText ?? '',
+    block: view.blockText || (lander && !troop ? t('yard.troop.none') : ''),
   });
 }
 
@@ -699,7 +699,9 @@ function orderView(host: YardHost, draft: YardDraft, hulls: string[], troopsFor:
   const view = {
     youColor: host.youColor(),
     arsenalItems: host.arsenalItems(),
-    block: payloads && !draft.troop ? null : host.probe?.(buildShip(host.me(), draft.planet, draft.hull, draft.count, draft.modules, draft.troop)),
+    block: payloads && !draft.troop
+      ? (payloads.some(candidate => candidate.code === 'E_NOT_CONTROLLED') ? 'E_NOT_CONTROLLED' : null)
+      : host.probe?.(buildShip(host.me(), draft.planet, draft.hull, draft.count, draft.modules, draft.troop)),
     payloads, reason: host.errText,
   };
   const presentation = { ...view, section, blockText: view.block ? host.errText(view.block) : '' };
