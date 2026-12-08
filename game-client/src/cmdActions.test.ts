@@ -311,25 +311,22 @@ describe('REFM-227 — нажатия ряда', () => {
     expect(page.bar.innerHTML).not.toContain('data-cmd="stop"');
   });
 
-  it('«Штурм» без мыши уходит с ближней орбиты сразу, на телефоне — взводит прицел', async () => {
-    const { inter, game, env, fleet, select, put, press } = await boot();
-    put(twin(fleet, 'x'));
-    put({ ...env.world.fleets[fleet.id]!, orbit: 'near' });
-    select(fleet.id, 'x');
+  it('«Штурм» включает выбор цели на планшете и телефоне без отправки приказа', async () => {
+    const { inter, env, fleet, select, put, press } = await boot();
+    put({ ...fleet, orbit: 'near' });
+    select(fleet.id);
     press('attack');
-    expect(orders()).toEqual([game.assaultFleet('p1', fleet.id)].map(bare));
+    expect(inter.assaultAim).toBe(true);
+    press('attack');
     expect(inter.assaultAim).toBe(false);
     env.mobile = true;
     press('attack');
     expect(inter.assaultAim).toBe(true);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(0);
   });
 
-  // Правило 3г `cmdPresence` (заказ владельца 2026-11-01): над миром, который можно взять
-  // прямо сейчас, «Штурм» берёт его сразу — и на телефоне, без прицела; «Бомбардировка» —
-  // переключатель того, что прежде жило кнопками раздела «Удар».
-  it('над чужим миром «Штурм» штурмует его сразу, «Бомбардировка» включается и снимается', async () => {
-    const { inter, game, env, fleet, foe, select, put, press } = await boot();
+  it('на орбите штурм отправляется после выбора мира и подтверждения, бомбардировка переключается сразу', async () => {
+    const { ca, inter, game, env, fleet, foe, select, put, press } = await boot();
     const war = game.order(env.world, game.declareWar('p1', 'p2'), env.world.time);
     if (!war.error) env.world = war.state;
     env.world = {
@@ -343,6 +340,10 @@ describe('REFM-227 — нажатия ряда', () => {
     select(fleet.id);
     env.mobile = true;
     press('attack');
+    expect(inter.assaultAim).toBe(true);
+    expect(sent).toHaveLength(0);
+    ca.stageMobileTarget('assault', { kind: 'planet', id: foe.id });
+    press('mobile-send');
     expect(orders()).toEqual([game.assaultFleet('p1', fleet.id)].map(bare));
     expect(inter.assaultAim).toBe(false);
     sent.length = 0;
