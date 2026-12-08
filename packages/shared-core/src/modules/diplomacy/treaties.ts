@@ -1,4 +1,6 @@
-import type { ModuleSetupApi, HandlerContext } from '../../kernel/module';
+import { hoursToMs } from '../../action/types';
+import { transferableTerritory } from '../../state/territoryTransfer';
+import type { ModuleSetupApi, HandlerContext, ActionHandler } from '../../kernel/module';
 import { getStance, pairKey, offerKey, pairHas, offerInvolves } from '../../state/diplomacy';
 import {
   embargoSchema,
@@ -91,12 +93,25 @@ function quote(
     ]),
   );
 }
+function validateTransfer(h: HandlerContext, owner: string, id: string): void {
+  if ((h.state.players[owner]?.territoryTransferReadyAt ?? 0) > h.ctx.now)
+    h.reject('E_TERRITORY_TRANSFER_COOLDOWN');
+  if (!transferableTerritory(h.ctx.data, h.state, owner, id))
+    h.reject('E_TERRITORY_TRANSFER_BLOCKED');
+}
+
 export function closeTreaties(rows: Treaty[] = []): void {
   for (const row of rows) {
     if (row.status === 'active' || row.status === 'pending') row.status = 'ended';
   }
 }
 export function registerTreaties(api: ModuleSetupApi): void {
+  api.on('planet.captured', (event, h) => {
+    const { planetId } = event.payload as { planetId: string };
+    for (const history of Object.values(h.state.treaties ?? {}))
+      for (const row of history)
+        if (row.status === 'pending' && row.give.territory === planetId) row.status = 'ended';
+  });
   api.on('player.eliminated', (event, h) => {
     const { playerId } = event.payload as { playerId: string };
     for (const [key, rows] of Object.entries(h.state.treaties ?? {}))
@@ -107,7 +122,7 @@ export function registerTreaties(api: ModuleSetupApi): void {
       if (!Object.keys(rules).length) delete h.state.resourceEmbargoes;
     }
   });
-  api.onAction('diplomacy.treaty', (action, h) => {
+  const treatyAction: ActionHandler = (action, h) => {
     const parsed = treatySchema.safeParse(action.payload);
     if (!parsed.success) return h.reject('E_BAD_PAYLOAD');
     const p = parsed.data;
@@ -117,11 +132,21 @@ export function registerTreaties(api: ModuleSetupApi): void {
     if (getStance(h.state, from, to) === 'war') return h.reject('E_FORBIDDEN');
     const key = pairKey(from, to);
     const rows = h.state.treaties?.[key] ?? [];
+    const transfer = action.type === 'diplomacy.transfer';
+    if (transfer && (h.state.players[from]?.ai || h.state.players[to]?.ai ||
+      h.state.players[from]?.npc || h.state.players[to]?.npc)) return h.reject('E_FORBIDDEN');
     if (p.op === 'offer') {
       const trade = isTradeTreaty(p);
-      const old = rows.find((row) => row.status === 'pending' && isTradeTreaty(row) === trade);
+      const old = rows.find(row => row.status === 'pending' &&
+        !!row.give.territory === transfer && isTradeTreaty(row) === trade);
       if (old?.id !== p.replaces) return h.reject('E_NO_OFFER');
-      if (!(p.give.passage || p.request.passage || trade)) return h.reject('E_BAD_PAYLOAD');
+      if (transfer) {
+        if (!p.give.territory || Object.keys(p.give).length !== 1 || Object.keys(p.request).length ||
+          p.replaces !== undefined) return h.reject('E_BAD_PAYLOAD');
+        validateTransfer(h, from, p.give.territory);
+      } else if (p.give.territory || p.request.territory || !(p.give.passage || p.request.passage || trade)) {
+        return h.reject('E_BAD_PAYLOAD');
+      }
       terms(h, p.give, from, from);
       const disclosed = old?.from === to ? old.give.passage?.provinces : undefined;
       terms(h, p.request, to, from, disclosed);
@@ -129,11 +154,11 @@ export function registerTreaties(api: ModuleSetupApi): void {
       if (old) old.status = 'replaced';
       const id = (rows.at(-1)?.id ?? 0) + 1;
       // Retain the current agreement even after a long run of unsuccessful negotiations.
-      if (rows.length >= 32)
-        rows.splice(
-          rows.findIndex((row) => row.status !== 'active' && row.status !== 'pending'),
-          1,
-        );
+      if (rows.length >= 32) {
+        const expired = rows.findIndex(row => row.status !== 'active' && row.status !== 'pending');
+        if (expired < 0) return h.reject('E_FORBIDDEN');
+        rows.splice(expired, 1);
+      }
       const rates = quote(h, from, p.give);
       rows.push({
         id,
@@ -148,12 +173,19 @@ export function registerTreaties(api: ModuleSetupApi): void {
       (h.state.treaties ??= {})[key] = rows;
     } else {
       const row = rows.find((row) => row.id === p.id);
-      if (!row || row.status !== (p.op === 'end' ? 'active' : 'pending'))
+      if (!row || !!row.give.territory !== transfer || row.status !== (p.op === 'end' ? 'active' : 'pending'))
         return h.reject('E_NO_OFFER');
       if (p.op === 'end') row.status = 'ended';
       else if (p.op === 'withdraw' && row.from === from) row.status = 'withdrawn';
       else if (p.op === 'decline' && row.to === from) row.status = 'declined';
-      else if (p.op === 'accept' && row.to === from) {
+      else if (p.op === 'accept' && row.to === from && row.give.territory) {
+        const planetId = row.give.territory;
+        validateTransfer(h, row.from, planetId);
+        row.status = 'completed';
+        h.state.players[row.from]!.territoryTransferReadyAt = h.ctx.now + hoursToMs(h.ctx, 24);
+        h.state.planets[planetId]!.owner = from;
+        h.emit('planet.captured', { planetId, owner: from, from: row.from, via: 'transfer' });
+      } else if (p.op === 'accept' && row.to === from) {
         terms(h, row.give, row.from, row.from);
         terms(h, row.request, row.to, row.to);
         validateSupply(h, row, row.from, row.to, true);
@@ -170,7 +202,9 @@ export function registerTreaties(api: ModuleSetupApi): void {
       } else return h.reject('E_FORBIDDEN');
     }
     h.emit('diplomacy.treaty.changed', { from, to, op: p.op });
-  });
+  };
+  api.onAction('diplomacy.treaty', treatyAction);
+  api.onAction('diplomacy.transfer', treatyAction);
   api.onAction('diplomacy.embargo', (action, h) => {
     const parsed = embargoSchema.safeParse(action.payload);
     if (!parsed.success) return h.reject('E_BAD_PAYLOAD');

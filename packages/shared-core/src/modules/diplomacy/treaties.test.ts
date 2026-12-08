@@ -262,3 +262,23 @@ describe('bilateral treaty execution', () => {
     ).toMatchObject({ ok: false });
   });
 });
+
+it('cedes one owned territory per game day, only upon acceptance', () => {
+  const action = 'diplomacy.transfer';
+  const gift = (territory: string, target = 'b') => ({
+    op: 'offer', target, give: { territory }, request: {},
+  });
+  const start = match();
+  setStance(start, 'a', 'c', 'peace');
+  expect(apply(start, 'a', action, gift('Home'))).toMatchObject({ ok: false });
+  const first = ok(start, 'a', action, gift('Vega'));
+  const pending = ok(first, 'a', action, gift('Lyra', 'c'));
+  expect(pending.planets.Vega!.owner).toBe('a');
+  expect(apply(pending, 'b', treaty, accept)).toMatchObject({ ok: false });
+  const done = ok(pending, 'b', action, accept);
+  expect(done.planets.Vega!.owner).toBe('b');
+  expect(treatyHistory(done, 'a', 'b')[0]?.status).toBe('completed');
+  expect(apply(done, 'c', action, accept)).toMatchObject({ ok: false, code: 'E_TERRITORY_TRANSFER_COOLDOWN' });
+  const tomorrow = { ...done, time: done.players.a!.territoryTransferReadyAt! };
+  expect(ok(tomorrow, 'c', action, accept).planets.Lyra!.owner).toBe('c');
+});

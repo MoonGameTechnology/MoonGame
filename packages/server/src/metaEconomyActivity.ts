@@ -90,7 +90,7 @@ export function captureMetaEconomyActivity(
         'logistics',
         JSON.stringify(['building', value.planetId, value.building, level]),
       );
-    } else if (event.type === 'planet.captured') {
+    } else if (event.type === 'planet.captured' && value.via !== 'transfer') {
       if (
         !validId(value.planetId) ||
         value.from === value.owner ||

@@ -8,6 +8,8 @@ import {
   type EmbargoMode,
 } from '../../packages/shared-core/src/state/treaties';
 import { esc } from './format';
+import { transferableTerritory } from '../../packages/shared-core/src/state/territoryTransfer';
+import { ctx } from './protoKernel';
 import { treatyEditor } from './treatyEditor';
 import { isTradeTreaty } from '../../packages/shared-core/src/state/tradeIncome';
 import { treatyButton, treatyCard, treatyTerms } from './treatyCards';
@@ -44,8 +46,9 @@ export function openTreatyDialog(
   const history = treatyHistory(state, me, seat);
   const row = history.find((r) => r.id === id);
   const place = (pid: string) => host.placeName(pid);
+  const transfer = op === 'transfer' || !!row?.give.territory;
   const action = (cmd: 'accept' | 'withdraw' | 'decline' | 'end') =>
-    id !== undefined && host.playerOrder(treatyOrder(me, { target: seat, op: cmd, id }));
+    id !== undefined && host.playerOrder(treatyOrder(me, { target: seat, op: cmd, id }, transfer));
   if (op === 'accept' || op === 'withdraw' || op === 'decline') {
     action(op);
     return;
@@ -57,7 +60,20 @@ export function openTreatyDialog(
     dialog.innerHTML = `<header><div><small>${esc(name)}</small><h2>${esc(title)}</h2></div>${button('close', 'hud.close')}</header>${body}<p role="alert"></p>`;
   };
   let read: (() => { give: TreatySide; request: TreatySide } | null) | undefined;
-  if (op === 'new' || op === 'trade' || op === 'counter') {
+  if (op === 'transfer') {
+    const data = ctx(state.time, state).data;
+    const eligible = Object.keys(state.planets).filter(pid => transferableTerritory(data, state, me, pid))
+      .sort((a, b) => place(a).localeCompare(place(b)));
+    paint(t('treaty.transfer'), eligible.length
+      ? '<div data-editing><p>' + esc(t('diplo.help.transfer')) + '</p><label>' + esc(t('treaty.transfer-world')) +
+        '<select data-territory><option value=""></option>' + options(eligible, '', place) +
+        '</select></label>' + button('preview', 'treaty.preview') + '</div><section data-preview hidden></section>'
+      : '<p>' + esc(t('treaty.transfer-empty')) + '</p>');
+    read = () => {
+      const territory = dialog.querySelector<HTMLSelectElement>('[data-territory]')?.value;
+      return territory && eligible.includes(territory) ? { give: { territory }, request: {} } : null;
+    };
+  } else if (op === 'new' || op === 'trade' || op === 'counter') {
     const prior = op === 'counter' ? row : undefined;
     if (op === 'counter' && !prior) return;
     const trade = op === 'trade' || (!!prior && isTradeTreaty(prior));
@@ -151,7 +167,7 @@ export function openTreatyDialog(
             op: 'offer',
             ...terms,
             ...(op === 'counter' ? { replaces: id } : {}),
-          }),
+          }, transfer),
         )
       )
         return;

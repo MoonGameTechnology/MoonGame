@@ -180,6 +180,7 @@ const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private' | 'filter
   heroSkillPresets: 'owner-private',
   arsenal: 'owner-private', // что соперник МОЖЕТ построить
   speedup: 'owner-private', // сколько соперник заплатил за ускорение (TEC-3)
+  territoryTransferReadyAt: 'owner-private',
 };
 
 /** Ключи, которых нет в `GameState`, — их ДОБАВЛЯЕТ сама проекция. */
