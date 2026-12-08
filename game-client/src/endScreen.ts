@@ -110,7 +110,7 @@ export function endScreenHtml(
   const { place, of, total } = placementOf(sc, me);
   const provinces = mine?.controlledPlanets ?? view.worldsFallback;
   const elapsed = Math.max(0, (state.match?.endedAt ?? state.time) - (state.startedAt ?? 0));
-  const dur = esc(view.fmtStamp(elapsed, { day: true, time: true }));
+  const dur = esc(view.fmtStamp(elapsed, { day: true, time: false }));
   const cls = end.won ? 'win' : end.draw ? 'draw' : 'lose';
   // Боевой счёт PvE-матча (PVR-6.20): сколько своих погибло и сколько чужих уничтожено.
   // Считает ядро (`state.pve.tally`), панель только показывает; нет записи — нули.
@@ -189,7 +189,7 @@ function rewardLine(end: MatchEnd): string {
     return `<div class="es-xp">${t('sector-zero.end.reward', { n: end.runReward })}</div>`;
   if (end.xp <= 0) return '';
   return (
-    `<div class="es-xp es-stat">${endIcon('xp')}<span class="es-k">${t('end.xp.label')}</span><b class="es-v">+${end.xp}</b>` +
+    `<div class="es-xp es-stat es-reward-tile">${endIcon('xp')}<span class="es-k">${t('end.xp.label')}</span><b class="es-v">+${end.xp}</b>` +
     (end.levelUp !== null ? `<span class="lvl">${t('end.level-up', { lvl: end.levelUp })}</span>` : '') +
     `</div>`
   );

@@ -339,18 +339,22 @@
 #endscreen .es-stat.dur{display:none;}
 #endscreen .es-k{flex:1;min-width:0;font-size:var(--fs-body);color:var(--sf-dim);}
 #endscreen .es-v{font-size:var(--fs-heading);font-weight:600;color:var(--sf-hi);font-variant-numeric:tabular-nums;}
-/* Опыт — строкой награды янтарём; итоги полигона и забега — обычным абзацем. */
+/* Опыт командира — отдельная плитка янтарём. */
 #endscreen .es-xp{font-size:var(--fs-body);color:var(--amber);font-weight:600;}
-#endscreen .es-xp.es-stat{flex-wrap:wrap;}
+#endscreen .es-xp.es-stat.es-reward-tile{display:flex;flex-wrap:wrap;gap:6px 10px;text-align:left;}
 #endscreen .es-xp .es-ic,#endscreen .es-xp .es-v{color:var(--amber);}
 #endscreen .es-xp .es-k{font-weight:400;}
-#endscreen .es-xp .lvl{flex-basis:100%;padding:0 0 8px 32px;font-size:var(--fs-caption);color:var(--cyan);font-weight:400;}
-/* Начисления, итог забега Sector Zero (PVR-5.4) и операции — строками с волосками. */
+#endscreen .es-xp .lvl{flex-basis:100%;padding-left:30px;font-size:var(--fs-caption);color:var(--cyan);font-weight:400;}
+/* Разбивка забега и операции — строки; начисленные награды — плитки. */
 #endscreen .es-run{text-align:left;}
 #endscreen .es-rewards h3{margin:0 0 4px;font-size:var(--fs-caption);font-weight:600;color:#6f949e;}
 #endscreen .es-run ul{list-style:none;margin:0;padding:0;}
 #endscreen .es-run li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:var(--fs-body);color:var(--sf-dim);}
 #endscreen .es-run li b{font-variant-numeric:tabular-nums;color:var(--sf-hi);white-space:nowrap;}
+#endscreen .es-rewards .es-reward-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0;}
+#endscreen .es-reward-tile,#endscreen .es-reward-grid > .es-reward-tile{min-width:0;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(53,214,230,.055);}
+#endscreen .es-reward-grid > .es-reward-tile{flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px;font-size:var(--fs-caption);line-height:1.28;overflow-wrap:anywhere;}
+#endscreen .es-reward-grid > .es-reward-tile > b{font-size:var(--fs-body);}
 #endscreen .es-run li.task.done span{color:var(--sf-text);}
 #endscreen .es-run li.task.done b{color:var(--up);}
 /* Реплика союзного офицера под итогом операции главы VI (PVR-8.5, §8.9). */
@@ -439,10 +443,7 @@
   #endscreen .es-stats.tri .es-stat:nth-child(3n+1){border-left:0;}
   #endscreen .es-stat .es-ic{width:16px;height:16px;}
   #endscreen .es-stat .es-k{grid-row:2;grid-column:1 / -1;font-size:var(--fs-caption);color:#6f949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  #endscreen .es-xp.es-stat{display:flex;padding:0;border-bottom:1px solid var(--line);min-height:40px;text-align:left;}
   #endscreen .es-xp.es-stat .es-k{font-size:var(--fs-body);color:var(--sf-dim);}
-  #endscreen .es-rewards ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;}
-  #endscreen .es-rewards li{font-size:var(--fs-caption);}
   #endscreen .es-main{padding:14px 16px;}
   #endscreen .es-main-head{flex-wrap:nowrap;}
   #endscreen .es-likes-hint{font-size:var(--fs-caption);text-align:right;}

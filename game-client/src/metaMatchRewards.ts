@@ -66,15 +66,15 @@ export function matchRewardsHtml(
       finds.push(t('end.rewards.find', { name }));
     }
   }
-  const row = (name: string, quantity: number) =>
-    `<li><span>${esc(name)}</span><b>+${esc(nfmt(quantity))}</b></li>`;
+  const tile = (name: string, quantity?: number) =>
+    `<li class="es-reward-tile"><span>${esc(name)}</span>${quantity === undefined ? '' : `<b>+${esc(nfmt(quantity))}</b>`}</li>`;
   const rows = [...materials.values()]
     .filter((m) => m.quantity > 0)
-    .map((m) => row(m.name, m.quantity));
-  if (xp > 0) rows.push(row(t('end.rewards.season-xp'), xp));
-  if (warrants > 0) rows.push(row(t('end.rewards.warrants'), warrants));
-  if (sovereigns > 0) rows.push(row(t('end.rewards.sovereigns'), sovereigns));
-  rows.push(...finds.map((name) => `<li><span>${esc(name)}</span></li>`));
+    .map((m) => tile(m.name, m.quantity));
+  if (xp > 0) rows.push(tile(t('end.rewards.season-xp'), xp));
+  if (warrants > 0) rows.push(tile(t('end.rewards.warrants'), warrants));
+  if (sovereigns > 0) rows.push(tile(t('end.rewards.sovereigns'), sovereigns));
+  rows.push(...finds.map(name => tile(name)));
   const status = failed
     ? t('end.rewards.unavailable')
     : loading && !view
@@ -113,7 +113,7 @@ export function matchRewardsHtml(
           .join('')
       : '';
   return (
-    `<section class="es-run es-rewards"><h3>${rows.length ? t('end.rewards.title') : t('supply.title')}</h3><ul>${rows.join('')}</ul>` +
+    `<section class="es-run es-rewards"><h3>${rows.length ? t('end.rewards.title') : t('supply.title')}</h3>${rows.length ? `<ul class="es-reward-grid">${rows.join('')}</ul>` : ''}` +
     breakdown +
     (status ? `<p class="es-note" role="status">${esc(status)}</p>` : '') +
     `<p class="es-note">${t('end.rewards.automatic')}</p><button type="button" class="es-btn btn-quiet" data-es="rewards-refresh"${loading ? ' disabled' : ''}>${t('end.rewards.refresh')}</button></section>`
