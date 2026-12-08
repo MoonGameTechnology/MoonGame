@@ -80,28 +80,38 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(calls[0], ('save', guard.PRESSURE))
         self.assertEqual(calls[1], ('stop', sorted(guard.PROD)))
 
-    def test_measurement_failure_stops_writers_and_reports_failure(self):
+    def test_measurement_failure_does_not_stop_or_latch(self):
         with patch.object(guard, 'measure', side_effect=OSError), \
+             patch.object(guard, 'read_pressure', return_value=None), \
              patch.object(guard, 'save') as save, patch.object(guard, 'stop') as stop:
             with self.assertRaisesRegex(RuntimeError, 'E_RESOURCE_MEASURE'):
                 guard.enforce()
-            stop.assert_called_once_with(guard.TARGETS)
+            stop.assert_not_called()
+            self.assertEqual(save.call_count, 1)
+            self.assertEqual(save.call_args.args[0], guard.STATE / 'status.json')
             self.assertTrue(save.call_args.args[1]['measurement_error'])
 
-    def test_measurement_failure_records_safe_cause_and_preserves_stop(self):
+    def test_timeout_retries_once_and_only_records_safe_metadata(self):
         error = subprocess.TimeoutExpired(
             ['docker', '--host=unix:///var/run/docker.sock', 'info', 'secret-argument'],
             30, output='secret-output', stderr='secret-stderr')
-        with patch.object(guard, 'measure', side_effect=error), \
-             patch.object(guard, 'save') as save, patch.object(guard, 'stop') as stop:
-            with self.assertRaisesRegex(RuntimeError, 'E_RESOURCE_MEASURE'):
-                guard.enforce()
-            stop.assert_called_once_with(guard.TARGETS)
-            marker, status = [call.args[1] for call in save.call_args_list]
-            expected = {'kind': 'timeout', 'operation': 'docker-root', 'returncode': None}
-            self.assertEqual(marker['measurement_failure'], expected)
-            self.assertEqual(status['measurement_failure'], expected)
-            self.assertNotIn('secret-', json.dumps([marker, status]))
+        for replies in ([error, healthy()], [error, error]):
+            with self.subTest(replies=replies), \
+                 patch.object(guard, 'measure', side_effect=replies) as measure, \
+                 patch.object(guard, 'read_pressure', return_value=None), \
+                 patch.object(guard, 'save') as save, patch.object(guard, 'stop') as stop, \
+                 patch.object(guard.sys, 'stderr') as stderr:
+                if isinstance(replies[-1], Exception):
+                    with self.assertRaisesRegex(RuntimeError, 'E_RESOURCE_MEASURE'):
+                        guard.enforce()
+                    self.assertEqual(save.call_args.args[1]['measurement_failure'],
+                                     {'kind': 'timeout', 'operation': 'docker-root', 'returncode': None})
+                else:
+                    self.assertEqual(guard.enforce()['level'], 0)
+                self.assertEqual(measure.call_count, 2)
+                self.assertEqual(save.call_count, 1)
+                stop.assert_not_called()
+                self.assertNotIn('secret-', str(stderr.mock_calls))
 
     def test_measurement_command_failure_exposes_only_bounded_returncode(self):
         error = subprocess.CalledProcessError(137, ['du', '/private/path'], stderr='private-token')
@@ -110,19 +120,73 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(guard.measurement_failure(ValueError('private-token')), {
             'kind': 'validation', 'operation': 'unknown', 'returncode': None})
 
-    def test_healthy_measurement_retains_the_original_blocking_cause(self):
-        details = {'kind': 'timeout', 'operation': 'volume-list', 'returncode': None}
-        previous = {'at': 1, 'reasons': ['measurement_failed'],
-                    'targets': guard.TARGETS, 'measurement_failure': details}
+    def test_legacy_measurement_stop_starts_only_after_two_good_samples(self):
+        marker = {'at': 1, 'reasons': ['measurement_failed'], 'targets': guard.TARGETS}
+        def save(path, value):
+            if path == guard.PRESSURE:
+                marker.update(value)
         with patch.object(guard, 'measure', return_value=healthy()), \
-             patch.object(guard, 'read_pressure', return_value=previous), \
-             patch.object(guard, 'save') as save, patch.object(guard, 'stop') as stop:
-            status = guard.enforce()
-            self.assertEqual(status['measurement_failure'], details)
-            self.assertFalse(status['measurement_error'])
-            self.assertEqual(status['level'], 2)
-            stop.assert_called_once_with(sorted(guard.TARGETS))
-            self.assertEqual(save.call_args_list[0].args[1]['measurement_failure'], details)
+             patch.object(guard, 'read_pressure', side_effect=lambda: dict(marker)), \
+             patch.object(guard, 'save', side_effect=save), \
+             patch.object(guard, 'stop') as stop, \
+             patch.object(guard, 'restart_last_good') as restart, \
+             patch.object(guard, 'clear_pressure') as clear:
+            self.assertEqual(guard.enforce()['level'], 2)
+            restart.assert_not_called()
+            clear.assert_not_called()
+            self.assertEqual(guard.enforce()['level'], 0)
+            restart.assert_called_once_with()
+            clear.assert_called_once_with()
+            stop.assert_not_called()
+
+    def test_bad_measurement_breaks_the_recovery_streak(self):
+        marker = {'at': 1, 'reasons': ['measurement_failed'], 'targets': guard.TARGETS,
+                  'healthy_measurements': 1}
+        def save(path, value):
+            if path == guard.PRESSURE:
+                marker.update(value)
+        with patch.object(guard, 'measure', side_effect=[OSError(), healthy()]), \
+             patch.object(guard, 'read_pressure', side_effect=lambda: dict(marker)), \
+             patch.object(guard, 'save', side_effect=save), \
+             patch.object(guard, 'restart_last_good') as restart, \
+             patch.object(guard, 'stop') as stop:
+            with self.assertRaisesRegex(RuntimeError, 'E_RESOURCE_MEASURE'):
+                guard.enforce()
+            self.assertEqual(marker['healthy_measurements'], 0)
+            self.assertEqual(guard.enforce()['level'], 2)
+            restart.assert_not_called()
+            stop.assert_not_called()
+
+    def test_legacy_recovery_failed_readiness_keeps_marker_and_does_not_retry(self):
+        marker = {'at': 1, 'reasons': ['measurement_failed'], 'targets': guard.TARGETS,
+                  'healthy_measurements': 1}
+        def save(path, value):
+            if path == guard.PRESSURE:
+                marker.update(value)
+        with patch.object(guard, 'measure', return_value=healthy()), \
+             patch.object(guard, 'read_pressure', side_effect=lambda: dict(marker)), \
+             patch.object(guard, 'save', side_effect=save), \
+             patch.object(guard, 'restart_last_good', side_effect=RuntimeError) as restart, \
+             patch.object(guard, 'clear_pressure') as clear:
+            with self.assertRaises(RuntimeError):
+                guard.enforce()
+            self.assertTrue(guard.enforce()['recovery_error'])
+            restart.assert_called_once_with()
+            clear.assert_not_called()
+
+    def test_real_pressure_replaces_legacy_measurement_stop(self):
+        marker = {'at': 1, 'reasons': ['measurement_failed'], 'targets': guard.TARGETS,
+                  'healthy_measurements': 1}
+        sample = healthy()
+        sample['usage']['deploy_void-pgdata'] = 8 * guard.GIB
+        with patch.object(guard, 'measure', return_value=sample), \
+             patch.object(guard, 'read_pressure', return_value=marker), \
+             patch.object(guard, 'save') as save, patch.object(guard, 'stop') as stop, \
+             patch.object(guard, 'restart_last_good') as restart:
+            guard.enforce()
+            self.assertEqual(save.call_args_list[0].args[1]['reasons'], ['deploy_void-pgdata'])
+            stop.assert_called_once_with(sorted(guard.PROD))
+            restart.assert_not_called()
 
     def test_marker_write_failure_still_attempts_to_stop_writers(self):
         sample = healthy()
