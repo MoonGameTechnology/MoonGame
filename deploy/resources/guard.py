@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local disk circuit breaker. Never deletes data or starts stopped containers."""
+"""Local disk circuit breaker and recovery from measurement-only stops."""
 import argparse
 import fcntl
 import json
@@ -16,6 +16,7 @@ GIB = 1024 ** 3
 STATE = Path('/var/lib/moongame-resource-guard')
 DEPLOY_STATE = Path('/var/lib/moongame')
 PRESSURE = DEPLOY_STATE / 'resource-pressure.json'
+RECOVERY_SAMPLES = 2
 MIN_FREE = 6 * GIB
 MIN_INODES = 100_000
 PROD = ['deploy-server-1', 'deploy-postgres-1']
@@ -200,38 +201,118 @@ def measurement_failure(error):
             'returncode': code if type(code) is int and -255 <= code <= 255 else None}
 
 
-def enforce():
-    sample, error, failure = None, False, None
+def measure_for_timer():
     try:
-        sample = measure()
+        return measure()
+    except subprocess.TimeoutExpired as error:
+        print(json.dumps({'resource_guard': 'measurement_retry',
+                          'failure': measurement_failure(error)}), file=sys.stderr)
+        return measure()
+
+
+def restart_last_good():
+    # The pressure marker stays in place. Start only the existing pinned containers.
+    # This path must never pull, recreate, or interfere with account-erasure maintenance.
+    run(['systemctl', 'is-active', '--quiet', 'moongame.service'])
+    release = (DEPLOY_STATE / 'current').resolve(strict=True)
+    protected(release / 'deploy' / 'stack.sh')
+    protected(release / 'deploy' / 'release-state.sh')
+    run(['bash', '-euc', r'''
+export STATE_DIR="$1"
+export DOCKER_CONFIG="$STATE_DIR/docker"
+deploy="$2/deploy"
+env_file="$STATE_DIR/server.env"
+unset VOID_IMAGE VOID_CADDY_IMAGE DOMAIN DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+export DOCKER_HOST=unix:///var/run/docker.sock
+test ! -e "$STATE_DIR/account-erasure.pending"
+. "$deploy/release-state.sh"
+release_pair_read "$STATE_DIR/last-good-release"
+test "$(docker --host=unix:///var/run/docker.sock inspect --type container --format '{{.Config.Image}}' deploy-server-1)" = "$RELEASE_SERVER"
+test "$(docker --host=unix:///var/run/docker.sock inspect --type container --format '{{.Config.Image}}' deploy-caddy-1)" = "$RELEASE_CADDY"
+domain="$(release_effective "$env_file" DOMAIN)"
+[[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]]
+bash "$deploy/stack.sh" start postgres server caddy
+for ((i = 0; i < 80; i++)); do
+    if release_local_probe "$env_file" /ready >/dev/null 2>&1 &&
+       curl -fsS --noproxy '*' --max-time 4 --resolve "$domain:443:127.0.0.1" \
+           "https://$domain/" "https://$domain/ready" >/dev/null 2>&1; then
+        exit 0
+    fi
+    sleep 2
+done
+exit 1
+''', 'resource-guard-restart', str(DEPLOY_STATE), str(release)], timeout=245)
+
+
+def clear_pressure():
+    PRESSURE.unlink(missing_ok=True)
+    sync_directory(PRESSURE.parent)
+
+
+def enforce():
+    previous = read_pressure()
+    measurement_only = previous is not None and set(previous['reasons']) == {'measurement_failed'}
+    try:
+        sample = measure_for_timer()
         result = decision(sample)
-        previous = read_pressure()
-    except Exception as exception:
-        error, previous = True, None
-        failure = measurement_failure(exception)
-        result = {'level': 2, 'reasons': ['measurement_failed'], 'targets': TARGETS[:]}
-    if previous:
-        result['targets'] = sorted(set(result['targets']) | set(previous['targets']))
-        result['level'] = 2
+    except Exception as error:
+        details = measurement_failure(error)
+        if measurement_only and previous.get('healthy_measurements'):
+            save(PRESSURE, {**previous, 'healthy_measurements': 0})
+        if previous is not None and not measurement_only:
+            stop(previous['targets'])
+        save(STATE / 'status.json', {'at': int(time.time()), 'level': 2 if previous else None,
+                                    'targets': previous['targets'] if previous else [],
+                                    'reasons': ['measurement_failed'], 'measurement_error': True,
+                                    'measurement_failure': details, 'sample': None})
+        print(json.dumps({'resource_guard': 'measurement_failed', 'failure': details}), file=sys.stderr)
+        raise RuntimeError('E_RESOURCE_MEASURE') from error
+
+    failure = None
+    if measurement_only and not result['targets']:
         failure = previous.get('measurement_failure')
-    if result['targets']:
+        count = previous.get('healthy_measurements', 0) + 1 if result['level'] == 0 else 0
+        attempt = count >= RECOVERY_SAMPLES and not previous.get('recovery_attempted')
+        marker = {**previous, 'healthy_measurements': min(count, RECOVERY_SAMPLES),
+                  'recovery_attempted': attempt or previous.get('recovery_attempted', False)}
+        if marker != previous:
+            save(PRESSURE, marker)
+        if attempt:
+            try:
+                restart_last_good()
+            except Exception:
+                print('E_RESOURCE_AUTO_RECOVERY: production readiness was not confirmed', file=sys.stderr)
+                save(STATE / 'status.json',
+                     {'at': int(time.time()), 'level': 2, 'targets': previous['targets'],
+                      'reasons': previous['reasons'], 'measurement_error': False,
+                      'measurement_failure': failure, 'sample': sample, 'recovery_error': True})
+                raise
+            clear_pressure()
+            print('{"resource_guard":"production_recovered"}')
+        else:
+            result = {'level': 2, 'reasons': previous['reasons'], 'targets': previous['targets']}
+    elif result['targets'] or previous:
+        if previous and not measurement_only:
+            result['targets'] = sorted(set(result['targets']) | set(previous['targets']))
+            result['reasons'] = sorted(set(result['reasons']) | set(previous['reasons']))
+            result['level'] = 2
+            failure = previous.get('measurement_failure')
         marker = {'at': int(time.time()), **result}
         if failure is not None:
             marker['measurement_failure'] = failure
-        if previous:
+        if previous and not measurement_only:
             marker['first_detected_at'] = previous.get('first_detected_at', previous['at'])
-            marker['reasons'] = sorted(set(marker['reasons']) | set(previous['reasons']))
         try:
-            save(PRESSURE, marker)  # Durable intent before stopping any writer.
+            save(PRESSURE, marker)
         except Exception:
             stop(result['targets'])
             raise
         stop(result['targets'])
-    status = {'at': int(time.time()), **result, 'measurement_error': error,
+    status = {'at': int(time.time()), **result, 'measurement_error': False,
               'measurement_failure': failure, 'sample': sample}
+    if measurement_only and result['targets'] and previous.get('recovery_attempted'):
+        status['recovery_error'] = True
     save(STATE / 'status.json', status)
-    if error:
-        raise RuntimeError('E_RESOURCE_MEASURE')
     return status
 
 
@@ -263,8 +344,7 @@ def main():
             read_pressure()  # Validate a pre-existing marker before touching it.
             if decision(measure())['level'] != 0:
                 raise ValueError('E_RESOURCE_NOT_RECOVERED')
-            PRESSURE.unlink(missing_ok=True)
-            sync_directory(PRESSURE.parent)
+            clear_pressure()
             print('{"resource_guard":"resume_allowed","containers_started":false}')
         else:
             status = enforce()
