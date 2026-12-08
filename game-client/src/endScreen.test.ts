@@ -167,7 +167,8 @@ describe('итоги матча — разметка', () => {
     s.startedAt = DAY;
     s.match.endedAt = s.startedAt + 104 * DAY + 8.2 * HOUR;
     const html = endScreenHtml(s, 'p1', endOf(), { ...view, fmtStamp });
-    expect(html).toContain(`<span class="es-k">${t('end.time')}</span><b class="es-v">День 105</b>`);
+    expect(html).toContain(`${t('end.time')}</dt><dd>День 105</dd>`);
+    expect(html.match(/День 105/g)).toHaveLength(1);
     expect(html).not.toContain('08:12');
   });
 
@@ -396,12 +397,6 @@ describe('боевой счёт в итогах (PVR-6.20)', () => {
     expect(html).not.toContain(t('end.lost'));
     expect(html).not.toContain(t('end.destroyed'));
     expect(html).toContain('<ul class="es-stats">');
-  });
-
-  it('шесть клеток — на телефоне строка цифр в три колонки, чтобы кнопки итогов не ушли под край', () => {
-    const s = scored();
-    s.pve = { waveNumber: 1, totalWaves: 10, npcPlayerId: 'p3' };
-    expect(endScreenHtml(s, 'p1', endOf({ runReward: 7 }), view)).toContain('<ul class="es-stats tri">');
   });
 });
 

@@ -266,14 +266,13 @@ body.holo-ui #hub .hub-note:empty { display: none; }
 
 /* Preparation and results use the same material while leaving setup choices,
    disabled states, simulation speed and outcome statistics intact. */
-body.holo-ui :is(#setup, #seatpick, #endscreen, #settings) {
+body.holo-ui :is(#setup, #seatpick, #settings) {
   padding: 24px;
   background: rgba(2, 8, 17, .78);
   backdrop-filter: blur(12px);
 }
 body.holo-ui #endscreen .es-box,
 body.holo-ui #settings .setbox {
-  padding: 26px;
   border: 1px solid var(--bridge-edge);
   border-radius: 5px 18px 5px 18px;
   background: var(--bridge-face);
@@ -294,15 +293,10 @@ body.holo-ui #setup .scol { display: flex; flex-direction: column; gap: 12px; mi
 body.holo-ui #setup .smap { flex: 1 1 0; height: auto; min-height: 240px; }
 body.holo-ui #setup .sgo { flex: 0 1 340px; margin-left: auto; }
 body.holo-ui :is(#setup, #seatpick) :is(.stitle, .sfoot) { flex-shrink: 0; }
-body.holo-ui #endscreen .es-box { width: min(560px, calc(var(--vpw) * .88)); padding: 34px; }
 body.holo-ui #endscreen .es-head { font-size: 30px; font-weight: 550; line-height: 1.3; text-shadow: none; }
 body.holo-ui #endscreen .es-why { font-size: var(--fs-body); line-height: 1.6; }
-body.holo-ui #endscreen .es-grid { margin: 25px 0 12px; gap: 12px; }
-body.holo-ui #endscreen .es-cell { padding: 15px; border-radius: 5px; border-color: var(--bridge-edge); background: rgba(8, 25, 41, .48); }
-body.holo-ui #endscreen .es-k { font-size: var(--fs-caption); color: #9db8c8; }
-body.holo-ui #endscreen .es-v { margin-top: 8px; font-size: 24px; font-weight: 500; }
 body.holo-ui #endscreen .es-btn { min-height: 44px; border-radius: 5px; font-size: var(--fs-body); }
-body.holo-ui #settings .setbox { width: min(510px, calc(var(--vpw) * .88)); max-height: calc(var(--vph) - 48px); }
+body.holo-ui #settings .setbox { padding: 26px; width: min(510px, calc(var(--vpw) * .88)); max-height: calc(var(--vph) - 48px); }
 body.holo-ui #settings .set-row { gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(120, 180, 199, .12); }
 body.holo-ui #settings .set-lbl { font-family: inherit; font-size: var(--fs-body); line-height: 1.5; gap: 4px; }
 body.holo-ui #settings .set-sub { font-size: var(--fs-caption); line-height: 1.6; color: #9bb2c3; }
