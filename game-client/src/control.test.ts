@@ -12,6 +12,7 @@ import { canOrder, traceHooks } from './protoKernel';
 import { useNetworkRules } from './matchRulesCatalog';
 import { buildBuilding, buildUnit } from '../../decisions/actions';
 import { unitScreenHtml } from './buildScreen';
+import { productionLanesHtml } from './productionQueueView';
 import { DAY } from './time';
 import {
   CONTROL_LIMIT,
@@ -72,6 +73,10 @@ describe('лимит управления в прототипе (BAL-19)', () =>
       expect(html.match(/E_NOT_CONTROLLED/g)).toHaveLength(2);
       expect(html).not.toContain('data-unit-go');
       expect(canOrder(s, buildBuilding('p1', far!, 'mine'))).toBeNull();
+      const lanes = productionLanesHtml(s, far!, null);
+      expect([...lanes.matchAll(/data-pw-lane="([^"]+)" disabled/g)].map(([, lane]) => lane))
+        .toEqual(['ships', 'shuttles', 'mobilization']);
+      expect(productionLanesHtml(s, home, null)).not.toContain(' disabled');
     } finally {
       useNetworkRules();
     }

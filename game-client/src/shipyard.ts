@@ -1,3 +1,4 @@
+import { productionLaneLocked } from './productionQueueView';
 import { shortageOffers } from './matchResourceCards';
 import { saveNamedTemplate } from './productionTemplateDialog';
 import { holoIcon } from './holographicIcons';
@@ -742,6 +743,7 @@ export function initShipyard(host: YardHost) {
     const worlds = productionWorlds(state, me);
     let body = '';
     let order = '';
+    if (lane && productionLaneLocked(state, draft.planet, lane)) lane = null;
     if (!lane || tab === 'buildings' || tab === 'heroes') {
       if (!worlds.some(p => p.id === draft.planet)) draft.planet = worlds[0]?.id ?? '';
       if (lane && tab === 'buildings')

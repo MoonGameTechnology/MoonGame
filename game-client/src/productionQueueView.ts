@@ -1,3 +1,4 @@
+import { outsideControlFor } from './protoKernel';
 import { cardsAvailable } from './speedupClient';
 import { holoIcon } from './holographicIcons';
 import { heroDisplayName } from './heroStaff';
@@ -120,7 +121,18 @@ function waitingLabel(state: GameState, world: string, lane: ProductionLane): st
   return t(waitingBill(state, world, lane) ? 'build.state.wait-res' : 'build.state.waiting');
 }
 
+export function productionLaneLocked(state: GameState, world: string, lane: ProductionLane): boolean {
+  const owner = state.planets[world]?.owner;
+  return lane !== 'buildings' && !!owner && outsideControlFor(state, owner).has(world);
+}
+
 function laneCard(state: GameState, world: string, lane: ProductionLane, active: ProductionLane | null): string {
+  if (productionLaneLocked(state, world, lane)) {
+    return `<button type="button" class="pw-lane-card locked" data-pw-lane="${lane}" disabled>
+      <span class="pw-lane-art dim">${catalogPortraitHtml('u', LANE_ART[lane]!, data, 'thumb')}</span>
+      <span class="pw-lane-text"><small>${t(LANE_NAME[lane])}</small><b>${t('side.world.uncontrolled')}</b></span>
+      <span class="pw-lane-end" aria-hidden="true">⊘</span></button>`;
+  }
   const { jobs, paused } = laneJobs(state, world, lane);
   const run = jobs[0];
   const more = jobs.length - 1 + paused.length;

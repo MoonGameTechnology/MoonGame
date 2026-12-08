@@ -212,6 +212,7 @@ describe('guided first match', () => {
       'assault.cast-commands-orders',
       'assault.cast-commands',
       'assault.land-orders',
+      'assault.send',
     ]);
   });
 

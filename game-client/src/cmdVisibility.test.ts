@@ -85,7 +85,7 @@ describe('CMD-VIS — штурм спрашивает десант, а не ко
 
   it('ряд команд даёт кнопке именно ДЕСАНТ выделения и прячет её без него', () => {
     const src = readFileSync(new URL('./cmdBar.ts', import.meta.url), 'utf8');
-    expect(src).toContain('troops: canAssaultAim(fleets.map((f) => sumUnits(f.landing ?? [])))');
+    expect(src).toContain('sumUnits(f.landing ?? []) + sumUnits(f.loading ?? [])');
     expect(src).toContain('shown.assault');
     // Прежний предикат считал КОРАБЛИ — с ним кнопка горела у эскадры без десанта.
     expect(src).not.toMatch(/canAssault =[\s\S]{0,120}sumUnits\(f\.units\)/);

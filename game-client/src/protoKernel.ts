@@ -200,20 +200,24 @@ export function canOrder(state: GameState, action: Action): string | null {
   memo.set(key, verdict);
   return verdict;
 }
-const networkControl = new WeakMap<GameState, Map<string, Set<string>>>();
+const controlBySnapshot = new WeakMap<GameState, Map<string, Set<string>>>();
 function networkUnitControlBlocker(state: GameState, action: Action): 'E_NOT_CONTROLLED' | null {
   if (action.type !== 'unit.build') return null;
   const planetId = (action.payload as { planetId?: unknown } | undefined)?.planetId;
-  if (typeof planetId !== 'string' || state.planets[planetId]?.owner !== action.playerId) return null;
-  let byPlayer = networkControl.get(state);
-  if (!byPlayer) networkControl.set(state, (byPlayer = new Map()));
-  let outside = byPlayer.get(action.playerId);
+  return typeof planetId === 'string' && outsideControlFor(state, action.playerId).has(planetId)
+    ? 'E_NOT_CONTROLLED' : null;
+}
+
+export function outsideControlFor(state: GameState, playerId: string): ReadonlySet<string> {
+  let byPlayer = controlBySnapshot.get(state);
+  if (!byPlayer) controlBySnapshot.set(state, (byPlayer = new Map()));
+  let outside = byPlayer.get(playerId);
   if (!outside) {
-    const limit = CONTROL_LIMIT + controlLimitBonus(state.players[action.playerId], data);
-    outside = uncontrolledPlanets(state, data, action.playerId, state.modeId ?? networkConfig()?.modeId, limit);
-    byPlayer.set(action.playerId, outside);
+    const limit = CONTROL_LIMIT + controlLimitBonus(state.players[playerId], data);
+    outside = uncontrolledPlanets(state, data, playerId, state.modeId ?? networkConfig()?.modeId ?? matchModeId, limit);
+    byPlayer.set(playerId, outside);
   }
-  return outside.has(planetId) ? 'E_NOT_CONTROLLED' : null;
+  return outside;
 }
 
 let memoState: GameState | null = null;
