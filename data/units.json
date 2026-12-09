@@ -19,7 +19,8 @@
     "radarRange": 150,
     "signature": 1,
     "cost": {
-      "metal": 40
+      "metal": 40,
+      "energy": 10
     },
     "buildTimeHours": 1,
     "upkeep": {
@@ -42,7 +43,8 @@
     "radarRange": 60,
     "cost": {
       "metal": 55,
-      "microelectronics": 2
+      "microelectronics": 2,
+      "energy": 15
     },
     "buildTimeHours": 2,
     "upkeep": {
@@ -65,7 +67,8 @@
     },
     "line": "rear",
     "cost": {
-      "metal": 40
+      "metal": 40,
+      "energy": 10
     },
     "buildTimeHours": 1,
     "upkeep": {},
@@ -89,7 +92,8 @@
     "cost": {
       "metal": 60,
       "credits": 20,
-      "microelectronics": 3
+      "microelectronics": 3,
+      "energy": 15
     },
     "buildTimeHours": 3,
     "upkeep": {
@@ -116,7 +120,8 @@
     "cost": {
       "metal": 120,
       "credits": 40,
-      "microelectronics": 6
+      "microelectronics": 6,
+      "energy": 30
     },
     "buildTimeHours": 5,
     "upkeep": {
@@ -147,7 +152,8 @@
       "ground"
     ],
     "cost": {
-      "metal": 15
+      "metal": 15,
+      "food": 5
     },
     "buildTimeHours": 1,
     "upkeep": {
@@ -177,7 +183,8 @@
     "signature": 1,
     "cost": {
       "metal": 60,
-      "credits": 20
+      "credits": 20,
+      "food": 20
     },
     "buildTimeHours": 2,
     "upkeep": {
@@ -207,7 +214,8 @@
     "signature": 2,
     "cost": {
       "metal": 120,
-      "credits": 30
+      "credits": 30,
+      "food": 40
     },
     "buildTimeHours": 4,
     "upkeep": {
@@ -238,7 +246,8 @@
     "signature": 2,
     "cost": {
       "metal": 120,
-      "credits": 30
+      "credits": 30,
+      "food": 40
     },
     "buildTimeHours": 4,
     "upkeep": {
@@ -267,7 +276,8 @@
     ],
     "cost": {
       "metal": 40,
-      "credits": 10
+      "credits": 10,
+      "food": 15
     },
     "buildTimeHours": 2,
     "upkeep": {
@@ -297,7 +307,8 @@
     "cost": {
       "metal": 60,
       "credits": 45,
-      "microelectronics": 5
+      "microelectronics": 5,
+      "food": 20
     },
     "buildTimeHours": 3,
     "upkeep": {
@@ -447,7 +458,8 @@
     "cost": {
       "metal": 90,
       "credits": 40,
-      "microelectronics": 10
+      "microelectronics": 10,
+      "energy": 20
     },
     "buildTimeHours": 2,
     "upkeep": {
@@ -481,7 +493,8 @@
     "cost": {
       "metal": 120,
       "credits": 60,
-      "microelectronics": 12
+      "microelectronics": 12,
+      "energy": 30
     },
     "buildTimeHours": 3,
     "upkeep": {
@@ -515,7 +528,8 @@
     "cost": {
       "metal": 200,
       "credits": 100,
-      "microelectronics": 24
+      "microelectronics": 24,
+      "energy": 50
     },
     "buildTimeHours": 5,
     "upkeep": {
@@ -545,7 +559,8 @@
     "signature": 2,
     "cost": {
       "metal": 70,
-      "credits": 20
+      "credits": 20,
+      "energy": 20
     },
     "buildTimeHours": 2,
     "upkeep": {
@@ -565,7 +580,8 @@
     },
     "line": "mid",
     "cost": {
-      "metal": 20
+      "metal": 20,
+      "energy": 5
     },
     "buildTimeHours": 1,
     "upkeep": {
@@ -594,7 +610,8 @@
     "line": "rear",
     "cost": {
       "metal": 70,
-      "microelectronics": 4
+      "microelectronics": 4,
+      "energy": 20
     },
     "buildTimeHours": 3,
     "upkeep": {
@@ -628,7 +645,8 @@
     "cost": {
       "metal": 260,
       "credits": 130,
-      "microelectronics": 6
+      "microelectronics": 6,
+      "energy": 65
     },
     "buildTimeHours": 7,
     "upkeep": {
@@ -769,7 +787,8 @@
     "cost": {
       "metal": 60,
       "credits": 40,
-      "microelectronics": 20
+      "microelectronics": 20,
+      "energy": 15
     },
     "buildTimeHours": 2,
     "upkeep": {},
@@ -805,7 +824,8 @@
     "cost": {
       "metal": 80,
       "credits": 60,
-      "microelectronics": 25
+      "microelectronics": 25,
+      "energy": 20
     },
     "buildTimeHours": 3,
     "upkeep": {},
@@ -841,7 +861,8 @@
     "cost": {
       "metal": 160,
       "credits": 120,
-      "microelectronics": 65
+      "microelectronics": 65,
+      "energy": 40
     },
     "buildTimeHours": 5,
     "upkeep": {},

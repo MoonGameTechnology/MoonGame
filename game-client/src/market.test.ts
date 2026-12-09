@@ -76,8 +76,8 @@ describe('рынок в сборке прототипа — эмбарго че�
 describe('рынок в сборке прототипа — бот торгует излишками', () => {
   it('бот выставляет только излишек сверх резерва, и эмбарго держит соурнувшегося', () => {
     let s = atWeakTurn(newGame(), 'full'); // p2 = AI
-    // Экономика зданий научила бота рабочему РЕЗЕРВУ (120 food) — стартовый запас ровно
-    // такой, поэтому на старте он не продаёт НИЧЕГО…
+    // Экономика зданий научила бота рабочему РЕЗЕРВУ еды (с BAL-3 — 200: еда входит в цену
+    // наземных войск); стартовый запас ниже, поэтому на старте он не продаёт НИЧЕГО…
     const atStart = aiOrders(s, 'p2').filter(
       (a) => a.type === 'market.list' && (a.payload as { side?: string }).side === 'sell',
     );
@@ -85,13 +85,13 @@ describe('рынок в сборке прототипа — бот торгуе�
       atStart.find((a) => (a.payload as { resource?: string }).resource === 'food'),
     ).toBeUndefined();
     // …и выставляет только то, что выше резерва, когда запас вырос.
-    s.players.p2!.resources.food = 220;
+    s.players.p2!.resources.food = 300;
     const sells = aiOrders(s, 'p2').filter(
       (a) => a.type === 'market.list' && (a.payload as { side?: string }).side === 'sell',
     );
     const food = sells.find((a) => (a.payload as { resource?: string }).resource === 'food');
     expect(food).toBeDefined();
-    expect((food!.payload as { amount: number }).amount).toBe(50); // (220 − 120) / 2
+    expect((food!.payload as { amount: number }).amount).toBe(50); // (300 − 200) / 2
 
     // Применяем заявки бота, после чего поссорившийся игрок их не заполнит.
     for (const a of sells) s = ok(order(s, a, 0));

@@ -23,7 +23,7 @@ const rich = (s: GameState): GameState => ({
   ...s,
   players: {
     ...s.players,
-    [ME]: { ...s.players[ME]!, resources: { metal: 9000, credits: 9000, microelectronics: 900 } },
+    [ME]: { ...s.players[ME]!, resources: { metal: 9000, credits: 9000, microelectronics: 900, energy: 900 } },
   },
 });
 

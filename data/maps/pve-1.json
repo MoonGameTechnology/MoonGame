@@ -25,6 +25,9 @@
       "owner": "p1",
       "buildings": [
         {
+          "type": "farm"
+        },
+        {
           "type": "mine"
         },
         {

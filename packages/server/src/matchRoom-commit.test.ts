@@ -463,8 +463,8 @@ describe('MatchRoom · LARS-1 live arsenal sync', () => {
           // (правило ECON-7 прототипа: боевой корабль требует хай-тек-ресурс).
           // Эти тесты про ВЛАДЕНИЕ модулем, а не про экономику, поэтому казна
           // пополняется явно — иначе отказ приедет E_INSUFFICIENT и спрячет то,
-          // что проверяется.
-          resources: { ...green.resources, microelectronics: 10 },
+          // что проверяется. С BAL-3 корабль стоит ещё и энергию — по той же причине.
+          resources: { ...green.resources, microelectronics: 10, energy: 100 },
           arsenal: { hulls: ['cruiser'], modules: [], fittings: [] },
         },
       },
