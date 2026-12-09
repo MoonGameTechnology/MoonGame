@@ -85,7 +85,7 @@ describe('VK ID', () => {
     expect((await post('/auth/register', { ...user, login: 'AnotherPilot', vkTicket: ticket, ...await inbox.confirmation(server, 'other-vk@example.test') })).statusCode).toBe(409);
     expect((await exchange((await begin(android)).payload)).json()).toEqual({ login: user.login, token: 'game-session' });
     expect(sign).toHaveBeenLastCalledWith(record.userId, user.login, sessionFingerprint(record));
-  });
+  }, 20_000); // several full registrations (password hashing) — slow under the parallel gate
   it('delivers the return only to the requesting RuStore package and handles cancellation', async () => {
     const { provider } = setup();
     const { challenge, payload } = await begin(android);

@@ -3692,7 +3692,6 @@ export const en: Record<string, string> = {
   'end.board': 'View the board',
   'end.destroyed': 'Destroyed',
   'end.draw': 'Draw',
-  'end.duration': 'Duration',
   'end.fleets': 'Fleets',
   'end.lost': 'Lost',
   'end.level-up': '★ Level up to {lvl}',

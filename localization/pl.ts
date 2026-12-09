@@ -3000,7 +3000,6 @@ export const pl: Record<string, string> = {
   'end.board': 'Zobacz tabelę',
   'end.destroyed': 'Zniszczono',
   'end.draw': 'Remis',
-  'end.duration': 'Czas trwania',
   'end.fleets': 'Floty',
   'end.lost': 'Utracono',
   'end.level-up': '★ Nowy poziom {lvl}',

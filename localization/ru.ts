@@ -3699,7 +3699,6 @@ export const ru: Record<string, string> = {
   'end.board': 'Смотреть доску',
   'end.destroyed': 'Уничтожено',
   'end.draw': 'Ничья',
-  'end.duration': 'Длительность',
   'end.fleets': 'Флоты',
   'end.lost': 'Потеряно',
   'end.level-up': '★ Новый уровень {lvl}',

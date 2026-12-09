@@ -3577,7 +3577,6 @@ export const zh: Record<string, string> = {
   'end.board': '查看战局',
   'end.destroyed': '被摧毁',
   'end.draw': '平局',
-  'end.duration': '时长',
   'end.fleets': '舰队',
   'end.lost': '损失',
   'end.level-up': '★ 升至 {lvl} 级',
