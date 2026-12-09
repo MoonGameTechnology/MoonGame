@@ -1094,7 +1094,7 @@
 | HPR-1.5.4 | ✅ | core proto | `docs/hero-progression-roadmap.md` | Снос hero.fit и вкладки фиттингов 2026-09-08 |
 | HPR-1.6.1 | ⏳ | core data | `docs/hero-progression-roadmap.md` | Гейты переоснащения для скиллов И модулей |
 | HPR-1.6.2 | 🔒 | proto | `docs/hero-progression-roadmap.md` | Экран переоснащения говорит, ГДЕ и ПОЧЁМ |
-| HPR-1.7.1 | ⏳ | core data proto | `docs/hero-progression-roadmap.md` | Снос ветки «Развитие» |
+| HPR-1.7.1 | ✅ | core data proto | `docs/hero-progression-roadmap.md` | Снос ветки «Развитие» |
 | HPR-1.7.2 | ⏳ | data core | `docs/hero-progression-roadmap.md` | Линейка флагманских корпусов |
 | HPR-1.7.3 | 🔒 | srv | `docs/hero-progression-roadmap.md` | Осколки корпусов в арсенале |
 | HPR-1.7.4 | 🔒 | srv data | `docs/hero-progression-roadmap.md` | Источники осколков: аукцион, сезон, бои |
