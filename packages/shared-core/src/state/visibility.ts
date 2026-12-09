@@ -1036,23 +1036,6 @@ function keepOwnProvinceOwners(view: GameState, state: GameState, viewerId: Play
   else delete view.provinceOwners;
 }
 
-/** Fields of a rival's record that only its owner ever sees (no recon depth reveals them). */
-function dropOwnerPrivate(player: GameState['players'][PlayerId]): void {
-  delete player.scientist;
-  delete player.scientists; // the council (branch focus / +slot) — same intel as the legacy field
-  delete player.arrears; // unpaid bills read as treasury intel — owner-private
-  // Autopilot status is «спит — можно бить» intel, the SITREP journal narrates
-  // the owner's defenses, and hold points are targeting intel («вот его якоря»)
-  // — all strictly owner-private (ST-2.4 / ST-2.1).
-  delete player.steward;
-  delete player.stewardLog;
-  delete player.stewardHoldPoints;
-  delete player.heroSkillPresets;
-  delete player.arsenal; // what an enemy CAN build is strategic intel (ARS-3)
-  delete player.speedup; // how much a rival has paid to hurry is owner-private (TEC-3)
-  delete player.territoryTransferReadyAt; // the gift cooldown hints at a pending deal
-}
-
 /** The projection body, over a precomputed coverage (see `visibleView`). */
 function project(
   state: GameState,
@@ -1142,7 +1125,16 @@ function project(
     if (player.id === viewerId) continue;
     if (!depth.treasury.has(player.id)) player.resources = {};
     if (!depth.research.has(player.id)) delete player.technologies;
-    dropOwnerPrivate(player);
+    delete player.scientist;
+    delete player.scientists; // the council (branch focus / +slot) — same intel as the legacy field
+    delete player.arrears; // unpaid bills read as treasury intel — owner-private
+    // Autopilot status is «спит — можно бить» intel, the SITREP journal narrates
+    // the owner's defenses, and hold points are targeting intel («вот его якоря»)
+    // — all strictly owner-private (ST-2.4 / ST-2.1).
+    for (const key of ['steward', 'stewardLog', 'stewardHoldPoints', 'heroSkillPresets'] as const) delete player[key];
+    delete player.arsenal; // what an enemy CAN build is strategic intel (ARS-3)
+    delete player.speedup; // how much a rival has paid to hurry is owner-private (TEC-3)
+    delete player.territoryTransferReadyAt; // a rival's gift cooldown is owner-private
   }
   // Scoreboard: each player's live planet/fleet/unit totals aggregate territory
   // the viewer can't see, so an enemy's `scores` line is fog-sensitive intel

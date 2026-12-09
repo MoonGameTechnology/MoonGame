@@ -187,7 +187,7 @@ const CALLS: ReadonlyArray<readonly [string, Action]> = [
   ['recallSteward', recallSteward(P)],
   ['setHoldPoint', setHoldPoint(P, 'alpha', true)],
   ['treatyOrder', treatyOrder(P, { target:'p2', op:'accept', id:1 })],
-  ['treatyOrder transfer', treatyOrder(P, { target:'p2', op:'accept', id:1 }, true)],
+  ['treatyOrder (transfer)', treatyOrder(P, { target:'p2', op:'accept', id:1 }, true)],
   ['setResourceEmbargo', setResourceEmbargo(P, 'p2', [{ resource:'metal', mode:'buy' }])],
   ['shareMap', shareMap(P, 'p2', true)],
   ['declineOffer', declineOffer(P, 'p2')],
