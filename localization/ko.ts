@@ -6153,6 +6153,8 @@ export const ko: Record<string, string> = {
   'hero.refit.in-battle': '전투 중, 전투 후 개장',
   'hero.refit.mobilizing': '동원 중, 완료 후 개장',
   'hero.win.back-in': '{time} 후 복귀',
+  'hero.win.fallen-back': '예비대 복귀까지',
+  'hero.win.go-after-return': '복귀 후 동원',
   'hero.win.go': '동원하기',
   'hero.win.mobilization': '동원',
   'hero.win.on-map': '지도 위 {a}/{c}',

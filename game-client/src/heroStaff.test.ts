@@ -206,6 +206,23 @@ describe('штаб героев — разметка панели', () => {
     expect(html).toContain('class="hw-skills"');
   });
 
+  it('павший герой: крупный срок возвращения и погашенная мобилизация (макет HPR-1.8.3)', () => {
+    const s = staffed();
+    const hero = Object.values(s.heroes!).find((h) => h.owner === 'p1')!;
+    hero.alive = false;
+    delete hero.fleetId;
+    hero.cooldowns.respawn = s.time + 5 * HOUR;
+    const html = initHeroStaff(hostOf({ state: () => s })).paneHtml();
+    const fallen = html.match(/<div class="hw-fallen">[\s\S]*?<\/button><\/div>/)?.[0] ?? '';
+    expect(fallen).toContain(t('hero.win.fallen-back'));
+    expect(fallen).toContain('class="hw-fallen-time"');
+    expect(fallen).toMatch(/<button class="hx-btn btn-main" disabled>[^<]*<\/button>/);
+    expect(fallen).toContain(t('hero.win.go-after-return'));
+    expect(html).not.toContain('data-hspawn=');
+    // строка статуса окрашена тоном кольца, а не общим зелёным
+    expect(html).toContain('class="pw-hero-status t-dead"');
+  });
+
   it('без героев панель честно говорит, что ростер пуст', () => {
     const s = staffed();
     s.heroes = {};
