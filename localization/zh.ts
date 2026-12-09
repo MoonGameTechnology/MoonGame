@@ -4378,6 +4378,7 @@ export const zh: Record<string, string> = {
   'hub.android.qr': '用此二维码下载 Android 应用',
   'hub.tile.updates': '更新',
   'hub.wallet.auction': '权证：{n}。打开拍卖行',
+  'hub.wallet.warrants': '权证：{n}',
 
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '返回',

@@ -228,6 +228,44 @@ function scenarios(make: () => Promise<Stand>): void {
       await s.close();
     }
   });
+
+  it('withdraws a lot without an outcome: the leader gets the bid back, the item stays', async () => {
+    const s = await make();
+    try {
+      const [seller, a, held, bare] = ['seller', 'a', 'held', 'bare'].map(s.ids) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      await s.arsenal.grant(item(held, seller));
+      await s.arsenal.grant(item(bare, seller));
+      await s.credit(a, 1000);
+      const house = s.market.auctionHouse();
+      const withBid = await house.open(seller, 'Seller', held, 300, undefined, 12, 6);
+      const noBid = await house.open(seller, 'Seller', bare, 300, undefined, 12, 6);
+      if (!withBid.ok || !noBid.ok) throw Error('open failed');
+      expect(await house.bid(a, 'A', withBid.listing.id, 350, 'w')).toMatchObject({ balance: 650 });
+      expect(await house.withdraw(withBid.listing.id)).toEqual({
+        listingId: withBid.listing.id,
+        sellerId: seller,
+        sellerLogin: 'Seller',
+        bidder: { accountId: a, login: 'A' },
+      });
+      expect(await house.withdraw(noBid.listing.id)).toEqual({
+        listingId: noBid.listing.id,
+        sellerId: seller,
+        sellerLogin: 'Seller',
+      });
+      expect(await house.withdraw(withBid.listing.id)).toBeNull();
+      expect(await s.market.balance(a)).toBe(1000);
+      expect(await s.market.balance(seller)).toBe(0);
+      expect((await s.arsenal.get(held))?.accountId).toBe(seller);
+      expect((await house.lots()).some((l) => l.sellerId === seller)).toBe(false);
+    } finally {
+      await s.close();
+    }
+  });
 }
 
 describe('auction — memory', () => {

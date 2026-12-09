@@ -28,6 +28,7 @@ import {
 import starterArsenal from '../../data/starterArsenal.json';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
+import { AUCTION_OPEN } from './auctionGate';
 import { unitTitle } from './dossiers';
 import { moduleCardArt } from './moduleIcons';
 import { catalogPortraitHtml } from './shipArt';
@@ -73,7 +74,7 @@ export function moduleGetHtml(s: ArsenalState, id: string): string {
   }
   if (s.view.drops && dropOdds(s.view.drops, id).share !== null) return line(t('arsenal.get.drop'));
   if (seasonWays(s.view.seasons, id).length > 0) return line(t('arsenal.get.season'));
-  return line(t('arsenal.way.auction'));
+  return AUCTION_OPEN ? line(t('arsenal.way.auction')) : '';
 }
 
 /** A module's tile: the copies in the corner, ★ of the best copy, the goal tag; a missing one

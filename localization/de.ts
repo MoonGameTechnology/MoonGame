@@ -3666,6 +3666,7 @@ export const de: Record<string, string> = {
   'hub.android.qr': 'Android-App mit diesem Code herunterladen',
   'hub.tile.updates': 'Neuigkeiten',
   'hub.wallet.auction': 'Warrants: {n}. Auktion öffnen',
+  'hub.wallet.warrants': 'Warrants: {n}',
   'hud.back.title': 'Zurück',
   'hud.command-details': 'Flottendetails',
   'hud.mobile.arrives-in': 'In {t}',

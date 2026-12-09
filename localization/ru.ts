@@ -4520,6 +4520,7 @@ export const ru: Record<string, string> = {
   'hub.android.qr': 'QR-код для скачивания приложения',
   'hub.tile.updates': 'Обновления',
   'hub.wallet.auction': 'Варранты: {n}. Открыть аукцион',
+  'hub.wallet.warrants': 'Варранты: {n}',
 
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': 'Назад',

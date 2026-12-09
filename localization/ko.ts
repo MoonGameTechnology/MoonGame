@@ -4378,6 +4378,7 @@ export const ko: Record<string, string> = {
   'hub.android.qr': 'QR코드로 앱 다운로드',
   'hub.tile.updates': '업데이트',
   'hub.wallet.auction': '워런트: {n}. 경매 열기',
+  'hub.wallet.warrants': '워런트: {n}',
 
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '뒤로',

@@ -4512,6 +4512,7 @@ export const en: Record<string, string> = {
   'hub.android.qr': 'Download the Android app with this code',
   'hub.tile.updates': 'Updates',
   'hub.wallet.auction': 'Warrants: {n}. Open the auction',
+  'hub.wallet.warrants': 'Warrants: {n}',
 
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': 'Back',

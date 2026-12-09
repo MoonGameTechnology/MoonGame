@@ -1735,7 +1735,7 @@ const server = createMultiplayerServer({
       registerMetaMarketApi(app, { market: metaMarket, identify: identifySession,
         onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
-        minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
+        minimumAccountXp: metaCatalog.market.minimumAccountXp, closed: metaCatalog.market.closed === true, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
       registerMatchLikesApi(app, { likes: pool ? new PostgresMatchLikeStore(pool) : new MemoryMatchLikeStore(), profiles: profileStore, load: (id) => matchStore.load(id), reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify: identifySession });
       registerProfileApi(app, { friends: friendStore, corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, activePremiumUntil: (accountId) => metaEconomy.activePremiumUntil(accountId), cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
         medalRewards: (accountId, lesson) => settleMedalRewards({ profiles: profileStore, commanders: commanderStore, economy: metaEconomy, table: metaCatalog.medals, news: { users: userStore, corps: corpStore } }, accountId, lesson),

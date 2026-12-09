@@ -4378,6 +4378,7 @@ export const ja: Record<string, string> = {
   'hub.android.qr': 'アプリダウンロード用QRコード',
   'hub.tile.updates': 'アップデート',
   'hub.wallet.auction': 'ワラント： {n}。オークションを開く',
+  'hub.wallet.warrants': 'ワラント： {n}',
 
   // --- hud — Постоянный интерфейс матча: верхняя панель ресурсов.
   'hud.back.title': '戻る',
