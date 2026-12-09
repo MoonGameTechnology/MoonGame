@@ -26,6 +26,7 @@ import {
 } from '../../packages/shared-core/src/index';
 import { statSourceKey } from '../../decisions/statModifiers';
 import type { Dossier } from './dossiers';
+import { TIGHT_DOT } from './panelKit';
 import { liveRender, liveText } from './liveTimers.fixture';
 import type { SectorType } from './map';
 import { HOUR } from './time';
@@ -311,8 +312,8 @@ describe('свой флот', () => {
     );
     expect(sub(card('F3'))).toContain(t('side.fleet.sub', { s: 2, tr: 5 }));
     env.pc = true;
-    // Узкая шапка ПК сжимает « · » до «·» (`panelKit.ts`).
-    expect(sub(card('F3'))).toContain(t('side.fleet.sub.pc', { s: 2, tr: 5 }).replace(/ · /g, '·'));
+    // Узкая шапка ПК сжимает « · » до тонких пробелов (`panelKit.ts`).
+    expect(sub(card('F3'))).toContain(t('side.fleet.sub.pc', { s: 2, tr: 5 }).replace(/ · /g, TIGHT_DOT));
   });
 
   it('флот без десанта не пишет «0 десанта»', async () => {

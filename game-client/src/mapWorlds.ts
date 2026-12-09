@@ -25,7 +25,7 @@ import { drawEmpireNames } from './mapEmpireNames';
 import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
 import { fleetAnchor } from './fleetGeometry';
-import { clearWorldLabels, drawWorldLabel } from './mapWorldLabels';
+import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { fxBlur, fxBreath, regionNamesOn } from './graphicsPrefs';
@@ -815,18 +815,19 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
       cx.font = '700 12px ui-monospace,Menlo,monospace';
     } else {
-      cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.5)';
-      cx.font = '600 10px ui-monospace,Menlo,monospace';
+      cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.62)';
+      cx.font = '600 11px ui-monospace,Menlo,monospace';
     }
     drawWorldLabel(cx, n.id, placeName(n.id), c.x + R + 12, c.y - 1);
     // A remembered quiet sector still says its data is old: the dimming alone is easy to miss.
     if (line.do === 'stats' || (stale && detail > 0)) {
       const icons = look.buildings.map((b) => BUILD_ICON[b.type] ?? '▪').join('');
-      cx.fillStyle = rgba('#96d2cd', isWorld ? 0.6 : 0.42);
-      cx.font = isWorld ? '10px ui-monospace,Menlo,monospace' : '9px ui-monospace,Menlo,monospace';
+      // Ярче и крупнее, чем было: «гарнизон 1» тёмно-серым по чёрному не читался (находка 16).
+      cx.fillStyle = rgba('#96d2cd', isWorld ? 0.82 : 0.6);
+      cx.font = isWorld ? '11px ui-monospace,Menlo,monospace' : '10px ui-monospace,Menlo,monospace';
       const report = line.do === 'stats' ? [t('map.callout.garrison', { n: g }), icons] : [];
       const stats = [...report, stale ? t('map.fog.old') : ''].filter(Boolean).join('  ');
-      cx.fillText(stats, c.x + R + 12, c.y + (isWorld ? 12 : 11));
+      haloText(cx, stats, c.x + R + 12, c.y + (isWorld ? 12 : 11));
     }
     cx.globalAlpha = alpha;
     cx.shadowBlur = shadowBlur;
