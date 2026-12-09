@@ -288,7 +288,7 @@ describe('REFM-235 — мир на карте', () => {
     const g = home.garrison.reduce((a, st) => a + st.count, 0);
     const stats = [t('map.callout.garrison', { n: g }), home.buildings.map((b) => icons.BUILD_ICON[b.type]).join('')].join('  ');
     const line = call(frame.calls, 'fillText', stats, c.x + R + 12, c.y + 12)!;
-    expect([line.fill, line.font]).toEqual([rgba('#96d2cd', 0.6), `10px ${MONO}`]);
+    expect([line.fill, line.font]).toEqual([rgba('#96d2cd', 0.82), `11px ${MONO}`]);
   });
 
   it('нейтральный мир: аура тусклее, имя нейтральным цветом, без радара нет кольца, без построек нет ряда', async () => {
@@ -418,7 +418,8 @@ describe('REFM-235 — схема и области', () => {
   it('имена областей проступают при отдалении и гаснут вблизи; карта без областей молчит', async () => {
     const { worlds, env, camera, frame, game, catalog, prefs, fog } = await boot();
     worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
-    expect(frame.named('strokeText')).toEqual([]); // у Фронтира областей нет
+    // У Фронтира областей нет: обводку (`strokeText`) получают только подписи миров.
+    expect(frame.named('strokeText').filter((k) => !frame.named('fillText').some((f) => f.args[0] === k.args[0]))).toEqual([]);
     const { provingGroundState, mapRegions } = await import('../../packages/client/src/gameData');
     const { regionLabels } = await import('../../decisions/regionName');
     env.world = provingGroundState(game.data);
@@ -439,15 +440,17 @@ describe('REFM-235 — схема и области', () => {
       const ink = call(frame.calls, 'fillText', text, c.x, c.y)!;
       expect([ink.fill, ink.font]).toEqual(['rgba(200,226,236,.5)', '300 12px ui-sans-serif, system-ui, sans-serif']);
     }
-    expect(frame.named('strokeText')).toHaveLength(labels.length);
     const regionText = new Set(labels.map((label) => label.text.toUpperCase()));
+    // Обводка у подписей миров своя (находка 16 аудита 2026-12-09); здесь считаем области.
+    const regionHalo = () => frame.named('strokeText').filter((k) => regionText.has(String(k.args[0])));
+    expect(regionHalo()).toHaveLength(labels.length);
     const worldText = frame.named('fillText').filter((call) => !regionText.has(String(call.args[0])));
     expect(worldText.length).toBeGreaterThan(0);
     frame.calls.length = 0;
     prefs.setRegionNames(false);
     try {
       worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
-      expect(frame.named('strokeText')).toEqual([]);
+      expect(regionHalo()).toEqual([]);
       expect(frame.named('fillText')).toEqual(worldText);
     } finally {
       prefs.setRegionNames(true);
@@ -456,11 +459,11 @@ describe('REFM-235 — схема и области', () => {
     frame.calls.length = 0;
     camera.setView({ scale: 1, x: 1e6, y: 1e6 });
     worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
-    expect(frame.named('strokeText')).toEqual([]);
+    expect(regionHalo()).toEqual([]);
     camera.setView({ scale: 1, x: 0, y: 0 });
     frame.calls.length = 0;
     worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 1 }));
-    expect(frame.named('strokeText')).toEqual([]);
+    expect(regionHalo()).toEqual([]);
   });
 
   it('за экраном не рисуется ничего', async () => {
@@ -618,7 +621,7 @@ describe('REFM-235 — искусство секторов', () => {
     // Не мир — подпись приглушена, а вторая строка есть, пока в секторе стоит гарнизон.
     const g = next.garrison.reduce((a, st) => a + st.count, 0);
     const stats = call(frame.calls, 'fillText', t('map.callout.garrison', { n: g }), c.x + R + 12, c.y + 11)!;
-    expect([stats.fill, stats.font]).toEqual([rgba('#96d2cd', 0.42), `9px ${MONO}`]);
+    expect([stats.fill, stats.font]).toEqual([rgba('#96d2cd', 0.6), `10px ${MONO}`]);
     draw('dense_nebula');
     expect(call(frame.calls, 'moveTo', c.x, c.y - R * 0.85)?.stroke).toBe(rgba(kc('dense_nebula'), 0.7));
     for (const [sector, spikes] of [['ion_storm', 5], ['solar_flare', 8]] as const) {

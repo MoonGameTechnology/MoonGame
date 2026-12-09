@@ -31,6 +31,7 @@ import type { SectorType } from './map';
 import { worldName } from './planetName';
 import type { Snapshot } from './scanMemory';
 import { HOUR } from './time';
+import { TIGHT_DOT } from './panelKit';
 
 // Под Node нет языка браузера: рантайм свалился бы в EN, и подписи разъехались бы с ожиданиями.
 beforeAll(() => setLocale('ru'));
@@ -217,14 +218,14 @@ describe('шапка известного мира', () => {
     expect(sub(html)).not.toContain('Орион');
     expect(sub(card('N'))).not.toContain('Багровые');
     env.dev = true;
-    expect(sub(card('A'))).toMatch(/^A·/);
+    expect(sub(card('A'))).toMatch(new RegExp(`^A${TIGHT_DOT}`));
   });
 
   it('одно имя в подписи пишется один раз (UIX-10.10)', async () => {
     const { env, card } = await boot();
     const sector = env.s.planets.A!.terrain;
     env.types.A = { name: data.sectors[sector ?? '']?.name ?? 'x' } as SectorType;
-    const parts = sub(card('A')).split('·');
+    const parts = sub(card('A')).split(TIGHT_DOT);
     expect(new Set(parts).size).toBe(parts.length);
   });
 
@@ -252,9 +253,9 @@ describe('шапка известного мира', () => {
     const typeName = tData(data.planetTypes.terran!.name ?? 'terran');
     env.types.A = { name: 'Asteroid Field' } as SectorType;
     env.kinds.A = 'raw-kind';
-    expect(sub(card('A'))).toMatch(new RegExp(`^${tData('Asteroid Field')}·${typeName}`));
+    expect(sub(card('A'))).toMatch(new RegExp(`^${tData('Asteroid Field')}${TIGHT_DOT}${typeName}`));
     delete env.types.A;
-    expect(sub(card('A'))).toMatch(new RegExp(`^raw-kind·${typeName}`));
+    expect(sub(card('A'))).toMatch(new RegExp(`^raw-kind${TIGHT_DOT}${typeName}`));
     delete env.kinds.A;
     // Прочерк на месте рода ничего не сообщал (UIX-10.5): подпись начинается с типа мира.
     expect(sub(card('A'))).toMatch(new RegExp(`^${typeName}`));
@@ -263,7 +264,7 @@ describe('шапка известного мира', () => {
 
   it('ничейный мир подписан ничейным', async () => {
     const { card } = await boot();
-    expect(sub(card('Z'))).toMatch(new RegExp(`^${t('side.neutral')}·`));
+    expect(sub(card('Z'))).toMatch(new RegExp(`^${t('side.neutral')}${TIGHT_DOT}`));
   });
 
   it('очки победы стоят у имени, в забеге Sector Zero их нет', async () => {
@@ -343,7 +344,7 @@ describe('действия мира', () => {
     }
     env.types.S = { name: 'Star' } as SectorType;
     env.s.planets.S = landmark('star', 'red_giant');
-    expect(sub(card('S'))).toBe(`${tData('Star')}·${tData('Red Giant')}`);
+    expect(sub(card('S'))).toBe(`${tData('Star')}${TIGHT_DOT}${tData('Red Giant')}`);
   });
 
   it('открытое окно разведки видно на карточке отсчётом', async () => {

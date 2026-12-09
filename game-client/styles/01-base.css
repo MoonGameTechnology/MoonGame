@@ -108,10 +108,11 @@ body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error
   bottom:max(2px,env(safe-area-inset-bottom));pointer-events:none;user-select:none;
   font:600 var(--fs-caption)/1.2 var(--sf-font);white-space:nowrap;
   color:var(--amber);opacity:.5;text-shadow:0 0 4px #000,0 0 2px #000;}
-/* Телефон: снизу стоит панель вкладок — плашка уходит в правый край, в поле экрана. */
+/* Телефон: снизу стоит панель вкладок — плашка уходит в ЛЕВЫЙ край, в поле экрана. Справа она
+   ложилась на «×» окон и меню «Ещё» (аудит 2026-12-09, находка 9); читается снизу вверх. */
 @media (max-width:720px),(max-height:500px){
-  #dev-badge{left:auto;bottom:auto;top:50%;right:max(1px,env(safe-area-inset-right));
-    transform:translateY(-50%);writing-mode:vertical-rl;}
+  #dev-badge{bottom:auto;top:50%;left:max(1px,env(safe-area-inset-left));
+    transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;}
 }
 /* Окно — `<dialog>` через `showModal()`: верхний слой и инертный фон, так что Tab и
    автофокус входа (`fillWelcome`) не уходят к полям под окном. */

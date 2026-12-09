@@ -849,6 +849,7 @@ export const ja: Record<string, string> = {
   'browser.free': '空き',
   'browser.join': '参加',
   'browser.number.bad': 'マッチ番号が不正です',
+  'browser.number.find': '検索',
   'browser.number.ph': 'マッチ番号',
   'browser.resume': '再開',
 
@@ -925,7 +926,9 @@ export const ja: Record<string, string> = {
   'browser.seats': 'プレイヤー：{s} / {c}',
   'browser.server-addr': 'サーバーアドレス',
   'browser.server-down': 'サーバーが応答しません',
+  'browser.server-other': '別のサーバー',
   'browser.server-retry': '接続',
+  'browser.server-wait': 'サーバーが応答すると自動で再接続します。',
   'browser.solo': 'ソロモード',
   'browser.solo.hint': 'サーバー不要 — 空席はボットが埋めます。',
   'browser.taken': '使用中',
@@ -1181,9 +1184,7 @@ export const ja: Record<string, string> = {
   'arsenal.card.resources.use': 'マッチ中、上部バーの資源をタップして使用します。マッチのスピードアップ予算を消費します。',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Appleログインは近日対応予定です',
   'auth.commander': '指揮官',
-  'auth.google.soon': 'Googleログインは近日対応予定です',
   'auth.need-mail': 'メールアドレスを入力してください',
   'auth.pass-mismatch': 'パスワードが一致しません',
   'auth.password.hide': 'パスワードを隠す',
@@ -4156,6 +4157,7 @@ export const ja: Record<string, string> = {
   'hub.solo': 'シングルプレイ',
   'hub.solo.desc': 'ボット対戦、時間の短縮が可能',
   'hub.sovereigns': 'ソブリン — 課金通貨',
+  'hub.sovereigns.pending': 'ソブリン残高をまだ取得していません',
   'hub.status.online': 'オンライン',
   'hub.tile.shop': 'ストア',
   'meta.material.construction_blocks': '構造材ブロック',
@@ -4906,7 +4908,7 @@ export const ja: Record<string, string> = {
   'rail.pings.title': '連合マーカー',
   'rail.settings.label': '設定',
   'rail.steward.title': 'ガーディアン — 睡眠中はAIへ委譲',
-  'rail.tech.label': '研究',
+  'rail.tech.label': 'テクノロジー',
   'rail.tech.title': 'テクノロジー',
   'rail.toggle.title': 'ツール',
 
