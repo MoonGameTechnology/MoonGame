@@ -7,6 +7,7 @@ import {
   installHeroModule,
   data,
 } from './game';
+import { advance } from './protoKernel';
 import { unequipHeroAbility, equipHeroAbility } from '../../decisions/actions';
 import type { GameState, Hero } from '@void/shared-core';
 
@@ -64,7 +65,9 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
     s.heroes![main.id]!.abilities = [...(s.heroes![main.id]!.abilities ?? []), 'corridor']; // карточка
     const fitted = order(s, equipHeroAbility('p1', main.id, 'corridor'), s.time);
     expect(fitted.error).toBeUndefined();
-    s = fitted.state;
+    // Корабль в столице: смена встаёт заявкой и вступает по сроку переоснащения (HPR-1.6.1).
+    const doneAt = fitted.state.fleets[main.fleetId!]!.refit!.doneAt;
+    s = advance(fitted.state, doneAt).state;
 
     const r = order(s, castHeroAbility('p1', main.id, 'corridor', near), s.time);
     expect(r.error).toBeUndefined();
@@ -88,11 +91,12 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
   it('hero.install fits an ordinary ship module into the hero hull (HPR-1.5.2)', () => {
     const s = newGame();
     const main = mainOf(s, 'p1');
-    // Переоснащение — между выходами: у главного героя корабль уже в поле, поэтому
-    // ядро отбивает заказ, и это ПРАВИЛО, а не помеха тесту.
-    expect(order(s, installHeroModule('p1', main.id, 'ion_engine'), s.time).error).toBe(
-      'E_HERO_DEPLOYED',
-    );
+    // Корабль главного героя в поле, в столице: заказ встаёт заявкой и вступит по сроку
+    // переоснащения (HPR-1.6.1), а не сразу.
+    const field = order(s, installHeroModule('p1', main.id, 'ion_engine'), s.time);
+    expect(field.error).toBeUndefined();
+    expect(field.state.heroes![main.id]!.modules ?? []).not.toContain('ion_engine');
+    expect(field.state.fleets[main.fleetId!]!.refit!.kit.modules).toContain('ion_engine');
     const docked = benched(s, 'p1')[0]!;
     const r = order(s, installHeroModule('p1', docked.id, 'ion_engine'), s.time);
     expect(r.error).toBeUndefined();

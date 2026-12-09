@@ -20,7 +20,8 @@
  */
 import { hoursToMs } from '../../action/types';
 import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
-import type { Fleet, Hero, HeroKit } from '../../state/gameState';
+import type { Fleet, Hero } from '../../state/gameState';
+import type { HeroKit } from '../../state/heroKit';
 import { heroFlagshipUnit } from '../../state/heroFlagship';
 import { heroRefitMode } from '../../state/heroRefit';
 import { heroShipStack } from '../../util/heroLoadout';

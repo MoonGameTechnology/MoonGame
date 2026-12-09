@@ -242,7 +242,7 @@ describe('main-game hero mobilization', () => {
 });
 
 describe('Galactic War reserve loadout', () => {
-  it('locks skills through mobilization and deployment, then recalls only the flagship', () => {
+  it('locks skills through mobilization and away from the capital, then recalls only the flagship', () => {
     const { state, heroes, duration } = ready();
     const hero = heroes.find(h => h.archetype === 'commander')!;
     hero.stars = 2;
@@ -252,8 +252,12 @@ describe('Galactic War reserve loadout', () => {
     const queued = order(state, deploy, state.time).state;
     expect(canOrder(queued, remove)).toBe('E_HERO_MOBILIZING');
     const field = advance(queued, duration).state;
-    expect(canOrder(field, remove)).toBe('E_HERO_DEPLOYED');
+    // В поле навыки меняют только в столице (HPR-1.6.1): у неё — можно, вдали — отказ.
+    expect(canOrder(field, remove)).toBeNull();
     const fleet = field.fleets[field.heroes![hero.id]!.fleetId!]!;
+    const away = structuredClone(field); // `canOrder` помнит ответ по ссылке на состояние
+    away.fleets[fleet.id]!.location = Object.keys(field.planets).find((id) => id !== fleet.location)!;
+    expect(canOrder(away, remove)).toBe('E_NOT_AT_CAPITAL');
     fleet.units.push({ unit: 'cruiser', count: 2 });
     const recall = demobilizeHero('p1', hero.id);
     fleet.loading = [{ from: 'home_1', unit: 'infantry', count: 1, startAt: duration, doneAt: duration + 1 }];
