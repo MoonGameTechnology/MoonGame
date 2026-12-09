@@ -1317,6 +1317,7 @@ initGuideFlow({
   refreshSheet: () => updateMobileHud(),
   openMarket: (good) => market?.open(good),
   syncLessonProgress: () => detach('training progress', syncProfileAppearance()),
+  authorize: hubAuthorizedBase,
   tutorialEnded: (run) => tutorialMedal?.award(run), // объявлена ниже, у наград хаба
   devUi: () => DEV_UI,
 });

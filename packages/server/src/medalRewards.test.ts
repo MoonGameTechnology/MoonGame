@@ -8,6 +8,7 @@ import { MemoryMetaEconomyStore } from './metaEconomyStore';
 import { MemoryMetaMarket } from './metaMarket';
 import { MemoryProfileStore } from './profileStore';
 import { registerProfileApi } from './profileApi';
+import { LESSON_MIN_MS } from './lessonTicket';
 import {
   MemoryArsenalStore,
   MemoryCommanderStore,
@@ -116,16 +117,28 @@ describe('medal rewards', () => {
   it('accepts only named lessons for the authenticated account and awards the collection once', async () => {
     const f = setup();
     const app = Fastify();
+    let now = 1_765_000_000_000;
     registerProfileApi(app, {
       profiles: f.profiles, users: new MemoryUserStore(), commanders: f.commanders,
       medalRewards: (id, lesson) => settleMedalRewards(f.deps, id, lesson),
       identify: async req => req.headers.authorization === 'Pilot' ? { accountId: 'pilot', login: 'pilot' } : null,
+      lessonTicketSecret: 'test', now: () => now,
     });
-    const claim = (id: string, auth = 'Pilot') => app.inject({ method: 'POST',
-      url: '/profiles/rewards/tutorial/' + id, headers: { authorization: auth } });
+    const start = async (id: string) => (await app.inject({ method: 'POST',
+      url: `/profiles/rewards/tutorial/${id}/start`, headers: { authorization: 'Pilot' } })).json().ticket as string;
+    const tickets = Object.fromEntries(await Promise.all(GALACTIC_LESSONS.map(async (id) => [id, await start(id)])));
+    const claim = (id: string, auth = 'Pilot', ticket = tickets[id]) => app.inject({ method: 'POST',
+      url: '/profiles/rewards/tutorial/' + id, headers: { authorization: auth }, payload: { ticket } });
     try {
       expect((await claim('navigation', '')).statusCode).toBe(401);
       expect((await claim('unknown')).statusCode).toBe(400);
+      // Without the server's start, too fast, or with another lesson's ticket: nothing is paid.
+      expect((await claim('hold-yard', 'Pilot', '')).json()).toEqual({ error: 'E_LESSON_TICKET' });
+      expect((await claim('hold-yard', 'Pilot', tickets['trade'])).statusCode).toBe(403);
+      expect((await claim('hold-yard')).json()).toEqual({ error: 'E_LESSON_TOO_SOON' });
+      expect((await claim('hold-yard')).statusCode).toBe(409);
+      expect(await f.commanders.xpOf('pilot')).toBe(0);
+      now += LESSON_MIN_MS;
       const before = await f.market.balance('pilot');
       await Promise.all([claim('hold-yard'), claim('hold-yard')]);
       expect((await f.economy.readModel('pilot')).sovereigns).toBe(300);

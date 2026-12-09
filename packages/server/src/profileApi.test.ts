@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 import { Pool } from 'pg';
-import { PROFILE_MEDALS, defaultAppearance, medalGrade } from '@void/protocol';
+import { PRACTICE_LESSONS, PROFILE_MEDALS, defaultAppearance, medalGrade } from '@void/protocol';
 import { registerProfileApi, type ProfileApiDeps } from './profileApi';
 import { botStartingCareer } from './botStartingCareer';
 import { MemoryProfileStore, PostgresProfileStore, type ProfileStore } from './profileStore';
@@ -499,12 +499,17 @@ describe('tutorial medal claim', () => {
           ...(authorization ? { headers: { authorization } } : {}),
         });
       expect((await claim()).statusCode).toBe(401);
+      // The client's word is not enough: the server's own lesson record earns the medal.
+      const refused = await claim('Alice');
+      expect([refused.statusCode, refused.json()]).toEqual([403, { error: 'E_TUTORIAL_INCOMPLETE' }]);
       expect(await profiles.progress(alice)).toEqual({});
+      const lessons = Object.fromEntries(PRACTICE_LESSONS.map((id) => [`lesson-${id}`, 1]));
+      await profiles.credit('lessons', [{ accountId: alice, progress: lessons }]);
       const results = await Promise.all([claim('Alice'), claim('Alice'), claim('Alice')]);
       expect(results.map((r) => r.statusCode)).toEqual([200, 200, 200]);
       expect(results[0]!.json()).toEqual({ medalId: 'tutorial' });
       expect(results[0]!.headers['cache-control']).toBe('no-store');
-      expect(await profiles.progress(alice)).toEqual({ tutorial: 1 });
+      expect(await profiles.progress(alice)).toEqual({ ...lessons, tutorial: 1 });
       expect(medalGrade('tutorial', await profiles.progress(alice))).toBe(3);
       expect(await commanders.xpOf(alice)).toBe(0);
       expect(await profiles.progress(bob)).toEqual({});
