@@ -133,3 +133,11 @@ body.holo-ui #heroes.pw-production:has(.pw-hero-equipment[open]){pointer-events:
 #heroes.pw-production .pw-hardware-stage{min-height:190px;}
 /* Текущий корпус и кнопку выбора уже показывает строка флагмана над оснащением. */
 #heroes.pw-production .pw-hero-equipment :is(.pw-hardware-current,.pw-hardware-hull){display:none;}
+/* Портрет заполняет своё кольцо целиком: правило чипа «Производства» (32px) сильнее
+   по специфичности и сдвигало лицо в угол круга. */
+#heroes.pw-production #herobody .hx-chip .hw-ring > .hero-portrait,
+#heroes.pw-production #herobody .hx-irow > .hw-ring > .hero-portrait{grid-row:auto;width:100%;height:100%;max-width:none;border-radius:50%;}
+/* Корабль — одна рамка: строка флагмана над оснащением, а не две карточки подряд. */
+#heroes.pw-production .pw-hero-equipment[open]{margin-top:0;padding:0;border:0;background:none;}
+/* Метка врождённого навыка — одной строкой, как подписи соседних плиток. */
+#heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bay > .hx-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

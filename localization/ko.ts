@@ -153,7 +153,7 @@ export const ko: Record<string, string> = {
   'onb.guide.ground.quantity': '한 주문에 민병대 4명을 선택하세요.',
   'onb.guide.aviation.quantity': '타격 스트라이커 한 대를 선택하세요.',
   'onb.guide.hero.utility-slot': '빈 시스템 슬롯을 눌러 모듈을 선택하세요.',
-  'production.hero-equipment-note': '영웅을 대기열에 넣기 전까지 선체와 모듈을 변경할 수 있어요.',
+  'production.hero-equipment-note': '예비 상태에서는 선체와 모듈을 즉시 무료로 바꿀 수 있어요.',
   'production.module-installed': '장착됨',
   'production.hero-equip': '기함 장착',
   'production.module-pool': '모듈',

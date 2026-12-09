@@ -153,7 +153,7 @@ export const zh: Record<string, string> = {
   'onb.guide.ground.quantity': '请选择 4 名民兵组成一个订单。',
   'onb.guide.aviation.quantity': '请选择一架打击机。',
   'onb.guide.hero.utility-slot': '点击空的系统舱位以选择模块。',
-  'production.hero-equipment-note': '在把英雄加入队列前，可以更改舰体和模块。',
+  'production.hero-equipment-note': '后备状态下，舰体和模块可立即免费更换。',
   'production.module-installed': '已安装',
   'production.hero-equip': '装备旗舰',
   'production.module-pool': '模块',

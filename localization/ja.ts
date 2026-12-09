@@ -153,7 +153,7 @@ export const ja: Record<string, string> = {
   'onb.guide.ground.quantity': '同じ命令には民兵を4ユニット選択してください。',
   'onb.guide.aviation.quantity': 'ストライカーを1機選択してください。',
   'onb.guide.hero.utility-slot': '空いているシステムスロットを押してモジュールを選択してください。',
-  'production.hero-equipment-note': '艦体とモジュールは、ヒーローをキューに入れる前に変更できます。',
+  'production.hero-equipment-note': '予備中は艦体とモジュールを即時・無料で変更できます。',
   'production.module-installed': '装着済み',
   'production.hero-equip': '旗艦を装備',
   'production.module-pool': 'モジュール',

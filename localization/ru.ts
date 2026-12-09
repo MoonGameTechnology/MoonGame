@@ -195,7 +195,7 @@ export const ru: Record<string, string> = {
   'onb.guide.ground.quantity': 'Выберите 4 ополченцев для одного заказа.',
   'onb.guide.aviation.quantity': 'Выберите один ударный страйкер.',
   'onb.guide.hero.utility-slot': 'Нажмите на свободный системный отсек, чтобы выбрать модуль.',
-  'production.hero-equipment-note': 'Корпус и модули можно менять до постановки героя в очередь.',
+  'production.hero-equipment-note': 'В резерве корпус и модули меняются сразу и бесплатно.',
   "production.module-installed": "Установлен",
   "production.hero-equip": "Оснастить флагман",
   "production.module-pool": "Модули",

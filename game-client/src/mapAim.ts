@@ -223,12 +223,12 @@ export function drawHeroDeployTargets(): void {
     cx.setLineDash([]);
     cx.fillStyle = 'rgba(3,14,18,0.88)';
     cx.beginPath();
-    cx.roundRect(c.x - w / 2, c.y - 44, w, 18, 9);
+    cx.roundRect(c.x - w / 2, c.y - 50, w, 18, 9);
     cx.fill();
     cx.stroke();
     cx.fillStyle = rgba(LOCK, 0.95);
     cx.textBaseline = 'middle';
-    cx.fillText(label, c.x, c.y - 35);
+    cx.fillText(label, c.x, c.y - 41);
     cx.restore();
   }
   cx.restore();

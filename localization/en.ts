@@ -192,7 +192,7 @@ export const en: Record<string, string> = {
   'onb.guide.ground.quantity': 'Select 4 militia for one order.',
   'onb.guide.aviation.quantity': 'Select one striker.',
   'onb.guide.hero.utility-slot': 'Select the empty utility bay to choose a module.',
-  'production.hero-equipment-note': 'Change the hull and modules before adding the hero to the queue.',
+  'production.hero-equipment-note': 'In reserve, the hull and modules change at once and for free.',
   "production.module-installed": "Installed",
   "production.hero-equip": "Fit flagship",
   "production.module-pool": "Modules",
