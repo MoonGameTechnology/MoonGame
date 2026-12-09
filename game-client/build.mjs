@@ -17,6 +17,7 @@ import { basename, dirname } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
+import { hubIcon, minifiedCss } from './pageAssets.mjs';
 // One persistent site link for the hub's download button and its offline-rendered QR.
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
@@ -168,7 +169,7 @@ const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
+<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${minifiedCss(allCss)}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
 ${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
@@ -214,7 +215,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   </div>
   <div id="purse"></div>
 </header>
-<nav class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
+<nav class="holo-nav" id="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
 <button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><!-- HPR-1.8.3: героев на телефоне открывает чип (heroWindow.ts) -->
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
@@ -237,7 +238,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <button id="rail-msgs">✉<span class="rlbl" data-i18n="rail.msgs.title"></span><b id="msgbadge" class="railbadge" style="display:none"></b></button><button id="rail-spy" type="button">🕵<span class="rlbl" data-i18n="rail.spy.title"></span></button>
     <button id="rail-coal">⛨<span class="rlbl" data-i18n="rail.coal.title"></span></button>
     <button id="rail-pings" data-i18n-title="rail.pings.title">📍<span class="rlbl" data-i18n="rail.pings.label"></span></button>
-    <button id="rail-tech" data-i18n-title="rail.tech.title">⚛<span class="rlbl" data-i18n="rail.tech.label"></span></button>
+    <button id="rail-tech">⚛<span class="rlbl" data-i18n="rail.tech.label"></span></button>
     <button id="rail-constructor" data-i18n-title="rail.constructor.title">⚒<span class="rlbl" data-i18n="rail.constructor.label"></span></button>
     <button id="rail-steward" data-i18n-title="rail.steward.title">😴<span class="rlbl" data-i18n="steward.name"></span></button>
     <button id="rail-market">⇄<span class="rlbl" data-i18n="rail.market.label"></span></button>
@@ -360,8 +361,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <div class="csocial">
             <button id="cvk" class="csoc" type="button" data-i18n-title="welcome.vk" data-i18n-aria="welcome.vk">VK ID</button>
             <button id="cdiscord" class="csoc" type="button" style="display:none" data-i18n-title="welcome.discord" data-i18n-aria="welcome.discord"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0c-.163-.393-.406-.874-.618-1.25a.077.077 0 0 0-.078-.037 19.736 19.736 0 0 0-4.885 1.515.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.1 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.106c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.419-2.157 2.419z"/></svg></button>
-            <button id="cgoogle" class="csoc" type="button" data-i18n-title="welcome.google" data-i18n-aria="welcome.google">G</button>
-            <button id="capple" class="csoc" type="button" data-i18n-title="welcome.apple" data-i18n-aria="welcome.apple"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.4 12.9c0-2.3 1.9-3.4 2-3.4-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.1-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.8-1.2 1.2-2.4 1.2-2.4s-2.3-.9-2.3-3zM14.3 6.3c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.3-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.1z"/></svg></button>
           </div>
         </div>
         ${external || entry === 'rustore' ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
@@ -465,10 +464,11 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <!-- Адрес сервера виден, только когда сервер не ответил (browserFallback.ts, правило 4). -->
           <div id="msrv" class="msrv" style="display:none">
             <b data-i18n="browser.server-down"></b>
-            <label class="cfield"><span data-i18n="browser.server-addr"></span>
-              <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
-            </label>
+            <p class="msrv-wait" data-i18n="browser.server-wait"></p>
             <button id="cgo" class="cbtn btn-second" type="button" data-i18n="browser.server-retry"></button>
+            <details class="msrv-other"><summary data-i18n="browser.server-other"></summary><label class="cfield"><span data-i18n="browser.server-addr"></span>
+              <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
+            </label></details>
           </div>
           <div id="mfilter" class="mfilter" style="display:none">
             <div class="mfseg" id="mf-mode" role="group" data-i18n-aria="browser.filter.mode">
@@ -492,8 +492,9 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <!-- Вход по номеру партии (плейтест 2026-10-17): номер диктуют и копируют вместо адреса. -->
           <form id="mnum" class="mnum" style="display:none">
             <input id="mnum-in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="80" data-i18n-ph="browser.number.ph" data-i18n-aria="browser.number.ph">
-            <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.join"></button>
+            <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.number.find" disabled></button>
           </form>
+          <p id="mnum-err" class="mnum-err" role="alert" hidden></p>
           <button type="button" class="mbtn btn-second" id="press-matches" data-i18n="press.title" hidden></button>
           <div id="mlist" class="mlist"></div>
         </div>
@@ -512,10 +513,8 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <!--dev-only--><button id="ctest" class="cbtn tm-open" data-i18n="welcome.testmode"></button><!--/dev-only-->
     <!-- /DEV TEST MODE -->
     <div class="cfoot">
-      <a id="cl-imprint" data-i18n="welcome.imprint"></a>
       <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>
-      <a id="cl-support" data-i18n="welcome.support"></a>
     </div>
   </div>
 </div>
@@ -712,11 +711,11 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
   </div>
   <div class="hub-note" id="hub-note" role="status" aria-live="polite"></div>
   <nav class="hub-nav">
-    <button class="hub-tab active" data-hub="home" type="button"><span class="hn-ic">⌂</span><span data-i18n="hub.nav.home"></span></button>
-    <button class="hub-tab" data-hub="games" type="button"><span class="hn-ic">▶</span><span data-i18n="hub.nav.games"></span></button>
-    <button class="hub-tab" data-hub="arsenal" type="button"><span class="hn-ic">⚔</span><span data-i18n="hub.nav.arsenal"></span></button>
-    <button class="hub-tab" data-hub="corp" type="button"><span class="hn-ic">⬢</span><span data-i18n="hub.nav.corp"></span><i class="news-dot" aria-hidden="true"></i></button>
-    <button class="hub-tab" data-hub="more" type="button"><span class="hn-ic">≡</span><span data-i18n="hub.nav.more"></span><span class="friend-attention" role="img" hidden></span></button>
+    <button class="hub-tab active" data-hub="home" type="button"><span class="hn-ic">${hubIcon('house')}</span><span data-i18n="hub.nav.home"></span></button>
+    <button class="hub-tab" data-hub="games" type="button"><span class="hn-ic">${hubIcon('play')}</span><span data-i18n="hub.nav.games"></span></button>
+    <button class="hub-tab" data-hub="arsenal" type="button"><span class="hn-ic">${hubIcon('sword')}</span><span data-i18n="hub.nav.arsenal"></span></button>
+    <button class="hub-tab" data-hub="corp" type="button"><span class="hn-ic">${hubIcon('hexagon')}</span><span data-i18n="hub.nav.corp"></span><i class="news-dot" aria-hidden="true"></i></button>
+    <button class="hub-tab" data-hub="more" type="button"><span class="hn-ic">${hubIcon('list')}</span><span data-i18n="hub.nav.more"></span><span class="friend-attention" role="img" hidden></span></button>
   </nav>
   <!-- Шторки арсенала, магазина, ленты новостей и корпорации: вне тела хаба, чтобы его стекло не держало fixed-потомка -->
   <div id="arsenal-sheet"></div>
