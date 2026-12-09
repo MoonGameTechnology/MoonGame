@@ -130,7 +130,7 @@ export interface NetSession {
   readonly base: string;
   /** The signed-in callsign, or null when there is no live session for this server. */
   login(): string | null;
-  signIn(login: string, password: string, email?: string): Promise<SignInResult>;
+  signIn(login: string, password: string, email?: string, ageConfirmed?: boolean): Promise<SignInResult>;
   signOut(): Promise<boolean>;
   matches(): Promise<MatchesResult>;
   join(matchId: string, prefer?: SeatPreference): Promise<JoinAttempt>;
@@ -197,7 +197,7 @@ const asReply = (r: HttpReply): AuthReply => ({
 
 export function createSession(base: string, io: SessionIo): NetSession {
   const api = httpBase(base);
-  const post = (path: string, payload: Record<string, string>): Promise<HttpReply | null> =>
+  const post = (path: string, payload: Record<string, string | boolean>): Promise<HttpReply | null> =>
     io.http(`${api}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -216,7 +216,7 @@ export function createSession(base: string, io: SessionIo): NetSession {
       return readSession(io.store, base)?.login ?? null;
     },
 
-    async signIn(loginName, password, email) {
+    async signIn(loginName, password, email, ageConfirmed) {
       // Checked here, before the wire: the server would refuse these too, but a 400 tells
       // the player nothing about WHICH field is wrong. The rules are the server's own
       // (`authRules` mirrors `LOGIN_RE`/`PASSWORD_MIN`), not a second opinion.
@@ -235,6 +235,7 @@ export function createSession(base: string, io: SessionIo): NetSession {
           login: loginName,
           password,
           ...registerExtra(email),
+          ...(ageConfirmed ? { ageConfirmed: true } : {}),
         });
         if (!raw) return { kind: 'offline' };
         registerReply = asReply(raw);

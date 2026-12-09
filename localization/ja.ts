@@ -5828,6 +5828,8 @@ export const ja: Record<string, string> = {
   'welcome.tagline': '虚空の縁',
   'privacy.read-error': 'ポリシーを開けませんでした。ウィンドウを閉じて再試行してください。',
   'welcome.terms': '利用規約',
+  'welcome.age-confirm': '12歳以上であることを確認します',
+  'welcome.age-required': '12歳以上であることを確認してください。',
   'welcome.accept-terms': '利用規約に同意する',
   'welcome.community-rules': 'コミュニティルール',
   'welcome.terms-required': 'アカウント作成には利用規約への同意が必要です。',

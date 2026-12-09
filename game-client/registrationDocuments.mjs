@@ -12,6 +12,7 @@ if (digest !== termsEdition.sha256) throw Error('E_REGISTRATION_TERMS_REVISION')
 
 export const registrationControls = `<div class="registration-legal">
   <label><input id="cr-accept" type="checkbox" required autocomplete="off"><span data-i18n="welcome.accept-terms"></span></label>
+  <label><input id="cr-age" type="checkbox" required autocomplete="off"><span data-i18n="welcome.age-confirm"></span></label>
   <div><a href="#legal-terms" data-i18n="welcome.terms"></a>
   <a id="cr-privacy" hidden data-i18n="welcome.privacy"></a>
   <a href="#legal-rules" data-i18n="welcome.community-rules"></a></div>

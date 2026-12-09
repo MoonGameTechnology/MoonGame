@@ -6203,6 +6203,8 @@ export const ru: Record<string, string> = {
   'welcome.tagline': 'Грань пустоты',
   'privacy.read-error': 'Не удалось открыть политику. Закройте окно и попробуйте ещё раз.',
   'welcome.terms': 'Пользовательское соглашение',
+  'welcome.age-confirm': 'Подтверждаю, что мне исполнилось 12 лет',
+  'welcome.age-required': 'Подтвердите, что вам исполнилось 12 лет.',
   'welcome.accept-terms': 'Я принимаю пользовательское соглашение',
   'welcome.community-rules': 'Правила сообщества',
   'welcome.terms-required': 'Чтобы создать аккаунт, примите пользовательское соглашение.',

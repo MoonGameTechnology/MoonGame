@@ -153,6 +153,10 @@ try {
           await closeDocument(page, width < 600);
         }
         await page.check('#cr-accept');
+        assert.equal(await page.isChecked('#cr-age'), false);
+        await page.click('#crgo');
+        await page.waitForFunction(() => document.activeElement?.id === 'cr-age');
+        await page.check('#cr-age');
         const codeResponse = page.waitForResponse(r => r.url() === base + '/auth/registration/code');
         await page.click('#crsend');
         assert.equal((await codeResponse).status(), 200);

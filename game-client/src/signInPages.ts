@@ -235,6 +235,7 @@ let crMailInput: HTMLInputElement;
 let crPassInput: HTMLInputElement;
 let crPass2Input: HTMLInputElement;
 let registerFeedback: ReturnType<typeof initFormFeedback<RegisterField>>;
+const ageCheck = () => $('cr-age') as HTMLInputElement;
 const termsCheck = () => $('cr-accept') as HTMLInputElement;
 const registerFields = () => ({ pass: crPassInput, pass2: crPass2Input, email: crMailInput });
 const registerDraft = () => ({
@@ -253,6 +254,7 @@ function openRegister(vk?: typeof vkRegistration, discord?: typeof discordRegist
   registerStageEl.dataset.provider = discord ? 'discord' : 'password';
   vkRegistration = vk;
   termsCheck().checked = false;
+  ageCheck().checked = false;
   showStage('register');
   initialCallsign = suggestCallsign();
   emailChallenge = null;
@@ -279,6 +281,11 @@ async function submitRegister(): Promise<void> {
     termsCheck().focus();
     return;
   }
+  if (!ageCheck().checked) {
+    game.status(t('welcome.age-required'));
+    ageCheck().focus();
+    return;
+  }
   const base = discordRegistration?.base ?? serverBase();
   if (!base) return;
   const challenge = emailChallenge;
@@ -293,18 +300,19 @@ async function submitRegister(): Promise<void> {
   try {
     if (discordRegistration) {
       await finishDiscordCommander(base, discordRegistration.ticket, discordRegistration.suggested,
-        {email: payload.email, emailTicket: challenge.ticket, emailCode});
+        {email: payload.email, emailTicket: challenge.ticket, emailCode, ageConfirmed: true});
       return;
     }
     const revision = stageRevision;
     const choice = await chooseCommander(initialCallsign, async ({login, portrait}) => {
       if (revision !== stageRevision) return 'acc.server-down';
+      if (!ageCheck().checked) return 'welcome.age-required';
       initialCallsign = login;
       let error = 'acc.server-down';
       const token = await ensureSession(base, login, payload.pass, { email: payload.email, terms: termsEdition.sha256,
-        portrait, vkTicket: vkRegistration?.ticket, emailTicket: challenge.ticket, emailCode }, {
+        portrait, ageConfirmed: true, vkTicket: vkRegistration?.ticket, emailTicket: challenge.ticket, emailCode }, {
         isActive: () => revision === stageRevision,
-        isCurrent: () => revision === stageRevision && termsCheck().checked &&
+        isCurrent: () => revision === stageRevision && termsCheck().checked && ageCheck().checked &&
           Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
         reject: (reason, key) => { error = reason === 'wrong-password' ? 'acc.nick.taken' : key; },
       });

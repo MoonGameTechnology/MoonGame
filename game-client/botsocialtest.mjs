@@ -167,7 +167,7 @@ try {
     '/auth/register',
     {
       method: 'POST',
-      body: JSON.stringify({ ...await inbox.verification(base), login: `BotChat${randomBytes(4).toString('hex')}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: `BotChat${randomBytes(4).toString('hex')}`, password }),
     },
     201,
   );
