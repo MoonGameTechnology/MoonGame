@@ -9,7 +9,7 @@
 import { startupScreens } from './startupScreens.mjs';
 import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
 import { registrationControls, legalDialogs, passwordToggle } from './registrationDocuments.mjs';
-import { build, transform } from 'esbuild';
+import { build, transform, transformSync } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -144,6 +144,18 @@ const allCss = () =>
   )}`;
 
 /**
+ * Инлайн-листы — минифицированные, как файл платформенной цели: 860 комментариев
+ * разработчиков (192 КБ, с заметками и ссылкой на закрытый макет) уходили каждому игроку
+ * (аудит интерфейса 2026-12-09, находка 17). Хеш CSP считается по готовой странице,
+ * поэтому сжатие его не ломает. Один раз на сборку: страниц много, листы одни.
+ */
+let inlineCssCache;
+const inlineCss = () =>
+  (inlineCssCache ??= transformSync(allCss(), {
+    loader: 'css', minifyWhitespace: true, charset: 'utf8', legalComments: 'inline',
+  }).code);
+
+/**
  * Лоадер SDK площадки — ДОСЛОВНО как в документации (требование 1.19.1).
  *
  * Путь ОТНОСИТЕЛЬНЫЙ: это вариант «архив загружен через Консоль разработчика», который
@@ -173,7 +185,7 @@ const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${allCss()}</style>`}</head>
+<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${inlineCss()}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
 ${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
