@@ -4073,7 +4073,7 @@ export const de: Record<string, string> = {
   'rail.pings.title': 'Koalitionsmarkierungen',
   'rail.settings.label': 'Einstellungen',
   'rail.steward.title': 'Hüter — während des Schlafs an die KI übergeben',
-  'rail.tech.label': 'Forschung',
+  'rail.tech.label': 'Technologien',
   'rail.tech.title': 'Technologien',
   'rail.toggle.title': 'Werkzeuge',
   'seatpick.cancel': 'Zurück',

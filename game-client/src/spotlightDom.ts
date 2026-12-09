@@ -216,7 +216,14 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
   }
   // Свёрнутая подсказка: оверлея нет вовсе (экран свободен), остаётся кнопка
   // «Подсказка». Шаг при этом засчитывается по делу — движок продолжает опрос.
-  o.chip.style.display = view.collapsed || compact ? 'block' : 'none';
+  // На телефоне «Технологии» и «Производство» закрывают всю карту: кнопка «Подсказка» о
+  // том, чего в окне нет, висела поверх строки очереди (аудит 2026-12-09, находка 9).
+  const cover =
+    typeof matchMedia === 'function' && matchMedia('(max-width:720px)').matches
+      ? document.querySelector('#tech.show, #constructor.show')
+      : null;
+  const behindWindow = !!cover && !(view.target && !mapTarget && hudTarget && cover.contains(hudTarget));
+  o.chip.style.display = (view.collapsed || compact) && !behindWindow ? 'block' : 'none';
   o.chip.classList.toggle('sl-objective', !!view.step.objectiveLabel);
   o.chip.textContent = view.step.objectiveLabel
     ? t(view.step.objectiveLabel, view.step.vars?.())

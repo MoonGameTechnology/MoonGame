@@ -4086,7 +4086,7 @@ export const es: Record<string, string> = {
   'rail.pings.title': 'Marcadores de coalición',
   'rail.settings.label': 'Ajustes',
   'rail.steward.title': 'Mayordomo — delegar en la IA durante el descanso',
-  'rail.tech.label': 'Ciencia',
+  'rail.tech.label': 'Tecnologías',
   'rail.tech.title': 'Tecnologías',
   'rail.toggle.title': 'Herramientas',
   'seatpick.cancel': 'Atrás',

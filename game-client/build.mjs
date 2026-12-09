@@ -17,6 +17,11 @@ import { basename, dirname } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
+
+// The hub's bottom tabs use the same Phosphor set as the match HUD (holographicIcons.ts), not
+// Unicode glyphs that each system draws its own way (UI audit 2026-12-09, finding 10).
+const phosphor = JSON.parse(readFileSync(new URL('./src/art/phosphor/icons.json', import.meta.url), 'utf8'));
+const hubIcon = (name) => phosphor[name].replace('<svg ', '<svg focusable="false" aria-hidden="true" ');
 // One persistent site link for the hub's download button and its offline-rendered QR.
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
@@ -716,11 +721,11 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
   </div>
   <div class="hub-note" id="hub-note" role="status" aria-live="polite"></div>
   <nav class="hub-nav">
-    <button class="hub-tab active" data-hub="home" type="button"><span class="hn-ic">⌂</span><span data-i18n="hub.nav.home"></span></button>
-    <button class="hub-tab" data-hub="games" type="button"><span class="hn-ic">▶</span><span data-i18n="hub.nav.games"></span></button>
-    <button class="hub-tab" data-hub="arsenal" type="button"><span class="hn-ic">⚔</span><span data-i18n="hub.nav.arsenal"></span></button>
-    <button class="hub-tab" data-hub="corp" type="button"><span class="hn-ic">⬢</span><span data-i18n="hub.nav.corp"></span><i class="news-dot" aria-hidden="true"></i></button>
-    <button class="hub-tab" data-hub="more" type="button"><span class="hn-ic">≡</span><span data-i18n="hub.nav.more"></span><span class="friend-attention" role="img" hidden></span></button>
+    <button class="hub-tab active" data-hub="home" type="button"><span class="hn-ic">${hubIcon('house')}</span><span data-i18n="hub.nav.home"></span></button>
+    <button class="hub-tab" data-hub="games" type="button"><span class="hn-ic">${hubIcon('play')}</span><span data-i18n="hub.nav.games"></span></button>
+    <button class="hub-tab" data-hub="arsenal" type="button"><span class="hn-ic">${hubIcon('sword')}</span><span data-i18n="hub.nav.arsenal"></span></button>
+    <button class="hub-tab" data-hub="corp" type="button"><span class="hn-ic">${hubIcon('hexagon')}</span><span data-i18n="hub.nav.corp"></span><i class="news-dot" aria-hidden="true"></i></button>
+    <button class="hub-tab" data-hub="more" type="button"><span class="hn-ic">${hubIcon('list')}</span><span data-i18n="hub.nav.more"></span><span class="friend-attention" role="img" hidden></span></button>
   </nav>
   <!-- Шторки арсенала, магазина, ленты новостей и корпорации: вне тела хаба, чтобы его стекло не держало fixed-потомка -->
   <div id="arsenal-sheet"></div>

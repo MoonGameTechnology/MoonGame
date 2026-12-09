@@ -52,6 +52,7 @@ class El {
   value = '';
   title = '';
   hidden = false;
+  disabled = false;
   style = new Style();
   dataset: Record<string, string> = {};
   children: El[] = [];

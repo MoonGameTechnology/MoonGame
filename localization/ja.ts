@@ -4909,7 +4909,7 @@ export const ja: Record<string, string> = {
   'rail.pings.title': '連合マーカー',
   'rail.settings.label': '設定',
   'rail.steward.title': 'ガーディアン — 睡眠中はAIへ委譲',
-  'rail.tech.label': '研究',
+  'rail.tech.label': 'テクノロジー',
   'rail.tech.title': 'テクノロジー',
   'rail.toggle.title': 'ツール',
 

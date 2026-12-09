@@ -4909,7 +4909,7 @@ export const ko: Record<string, string> = {
   'rail.pings.title': '코얼리션 마커',
   'rail.settings.label': '설정',
   'rail.steward.title': '스튜어드 — 수면 중 AI에 위임',
-  'rail.tech.label': '연구',
+  'rail.tech.label': '기술',
   'rail.tech.title': '기술',
   'rail.toggle.title': '도구',
 

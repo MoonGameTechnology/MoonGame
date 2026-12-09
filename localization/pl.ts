@@ -4094,7 +4094,7 @@ export const pl: Record<string, string> = {
   'rail.pings.title': 'Znaczniki koalicji',
   'rail.settings.label': 'Ustawienia',
   'rail.steward.title': 'Zarządca — przekaż kontrolę SI na czas snu',
-  'rail.tech.label': 'Nauka',
+  'rail.tech.label': 'Technologie',
   'rail.tech.title': 'Technologie',
   'rail.toggle.title': 'Narzędzia',
   'seatpick.cancel': 'Wstecz',
