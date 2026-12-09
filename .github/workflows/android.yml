@@ -120,13 +120,13 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'pnpm'
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          # Capacitor 8 (mobile/ deps) compiles its android library with source
+          # Capacitor 9 (mobile/ deps; its CLI needs Node 24) compiles its android library with source
           # release 21 — on JDK 17 `:capacitor-android:compileDebugJavaWithJavac`
           # fails with "invalid source release: 21".
           java-version: '21'
@@ -264,7 +264,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'pnpm'
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
