@@ -699,11 +699,8 @@ export function initSignInPages(host: SignInPagesHost): void {
   wNickInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') signInByCallsign();
   });
-  // Заглушки (AC-1.1: Google/Apple не готовы): НЕ ведём в гостевой режим — только
-  // строка статуса. Гостевой вход со случайным позывным из соц-кнопки игрок читал
-  // как «сломалось» (разбор владельца 2026-11-28).
-  $('cgoogle').addEventListener('click', () => game.status(t('auth.google.soon')));
-  $('capple').addEventListener('click', () => game.status(t('auth.apple.soon')));
+  // Google и Apple на экране нет, пока их вход не готов (AC-1.1): кнопка, которая лишь
+  // пишет «скоро», читалась как сломанная (аудит интерфейса 2026-12-09, находка 3).
   const vkButton = $('cvk') as HTMLButtonElement | null;
   vkButton?.addEventListener('click', () => detach('vk: вход', startWelcomeVkLogin(vkButton)));
   watchVkReturn({

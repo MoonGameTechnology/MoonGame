@@ -355,6 +355,16 @@ body.holo-ui:where(.holo-h800) #setup .sspeedhint { display: none; }
 #connect .registration-legal input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: #53d8df; }
 .registration-legal a { color: #82e2ef; display: inline-block; padding: .45rem .35rem; text-decoration: underline; }
 .registration-legal a[hidden] { display: none; }
+/* Галочка соглашения в цветах формы, а не белый квадрат браузера (аудит 2026-12-09, находка 6). */
+#connect .registration-legal input { appearance: none; -webkit-appearance: none; margin: 0; display: grid; place-content: center;
+  border: 1px solid #2f6f7a; border-radius: 4px; background: rgba(3, 12, 16, .72); cursor: pointer; }
+#connect .registration-legal input::before { content: ""; width: .75rem; height: .75rem; background: #53d8df; transform: scale(0);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%); }
+#connect .registration-legal input:checked { border-color: #53d8df; }
+#connect .registration-legal input:checked::before { transform: scale(1); }
+#connect .registration-legal input:focus-visible { outline: 2px solid #53d8df; outline-offset: 2px; }
+/* «Получить код» — кнопка формы под пальцем, а не браузерная 20 px, прилипшая к полю кода. */
+#connect #crsend { width: 100%; min-height: 44px; margin: 2px 0 14px; padding: 10px 14px; border-radius: 8px; font-size: var(--fs-body); }
 /* Native modal dialogs are fixed to the viewport on both mobile and desktop. */
 .legal-document {
   box-sizing: border-box;

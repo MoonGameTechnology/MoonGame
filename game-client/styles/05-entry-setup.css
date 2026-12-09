@@ -320,6 +320,8 @@
 #connect .csoc{width:52px;height:52px;border-radius:50%;border:1px solid var(--line-hi);background:rgba(3,12,16,.72);
   display:grid;place-items:center;cursor:pointer;color:var(--ink);font:700 17px system-ui,sans-serif;}
 #connect .csoc:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(53,214,230,.3);color:var(--cyan);}
+/* «VK ID» — одной строкой: в круглой кнопке перенос давал «VK» над «ID» (аудит 2026-12-09, находка 3). */
+#connect #cvk{white-space:nowrap;font-size:12px;font-weight:700;letter-spacing:0;}
 #connect .capk{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin-top:16px;
   color:var(--dim);font-size:var(--fs-body);text-decoration:none;}
 #connect .capk:hover{color:var(--cyan);}

@@ -132,7 +132,7 @@ function slotHtml(id: string, slot: number, s: GameState): string {
   const state = pinState(f);
   const hp = Math.round(hullFraction(f, data) * 100);
   return (
-    `<button type="button" class="qd-fleet qd-${state}" data-qd-fleet="${esc(id)}" data-kbd="Alt+${slot + 1}">` +
+    `<button type="button" class="qd-fleet qd-${state}" data-qd-fleet="${esc(id)}" data-kbd="Alt+${slot + 1}" aria-label="${esc(fleetCallsign(id))}">` +
     `${SHIP}<b class="qd-num">${slot + 1}</b>` +
     `<span class="qd-lbl">${esc(fleetCallsign(id))}<small>${esc(fleetSub(f, s))}</small></span>` +
     `<i class="qd-hp"><i style="width:${hp}%"></i></i></button>`
@@ -140,16 +140,18 @@ function slotHtml(id: string, slot: number, s: GameState): string {
 }
 
 /** Разметка колонки. */
+// Подпись кнопки (`.qd-lbl`) видна только в раскрытой колонке, поэтому имя для диктора —
+// в aria-label (аудит 2026-12-09, находка 12: axe отмечал кнопки без имени как критичные).
 export function dockHtml(s: GameState): string {
   const avia = aviationCount();
   const spy = spyQuick.shown() ? spyQuick.count() : null;
   let h =
-    `<button type="button" id="qd-avia" class="${aviationOpen() ? 'on' : ''}" aria-expanded="${aviationOpen()}" data-kbd="A">` +
+    `<button type="button" id="qd-avia" class="${aviationOpen() ? 'on' : ''}" aria-expanded="${aviationOpen()}" data-kbd="A" aria-label="${esc(t('avia.title'))}">` +
     `${PLANE}<span class="qd-lbl">${esc(t('avia.title'))}<small>${esc(t('quick.avia.sub', { n: avia }))}</small></span>` +
     `${avia > 0 ? `<b class="qd-badge">${avia}</b>` : ''}</button>`;
   if (spy)
     h +=
-      `<button type="button" id="qd-spy" class="${spiesOpen ? 'on' : ''}" aria-expanded="${spiesOpen}" data-kbd="S">` +
+      `<button type="button" id="qd-spy" class="${spiesOpen ? 'on' : ''}" aria-expanded="${spiesOpen}" data-kbd="S" aria-label="${esc(t('spy.win.title'))}">` +
       `${holoIcon('detective')}<span class="qd-lbl">${esc(t('spy.win.title'))}` +
       `<small>${esc(t('spy.win.free', { n: spy.free, m: spy.total }))}</small></span>` +
       `${spy.free > 0 ? `<b class="qd-badge qd-amber">${spy.free}</b>` : ''}</button>`;
@@ -158,7 +160,7 @@ export function dockHtml(s: GameState): string {
   if (pins.length < PIN_SLOTS) {
     const can = !!selFleet && !!myFleet(selFleet) && !isPinned(selFleet);
     h +=
-      `<button type="button" class="qd-add" data-qd-add="1"${can ? '' : ' aria-disabled="true"'}>` +
+      `<button type="button" class="qd-add" data-qd-add="1"${can ? '' : ' aria-disabled="true"'} aria-label="${esc(t('quick.pin.add'))}">` +
       `<span class="qd-plus">+</span><span class="qd-lbl">${esc(t('quick.pin.add'))}` +
       `<small>${esc(t(can ? 'quick.pin.add-sel' : 'quick.pin.add-hint'))}</small></span></button>`;
   }

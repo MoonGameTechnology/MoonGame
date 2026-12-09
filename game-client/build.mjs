@@ -214,7 +214,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   </div>
   <div id="purse"></div>
 </header>
-<nav class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
+<nav id="holo-nav" class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
 <button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><!-- HPR-1.8.3: героев на телефоне открывает чип (heroWindow.ts) -->
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
@@ -360,8 +360,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <div class="csocial">
             <button id="cvk" class="csoc" type="button" data-i18n-title="welcome.vk" data-i18n-aria="welcome.vk">VK ID</button>
             <button id="cdiscord" class="csoc" type="button" style="display:none" data-i18n-title="welcome.discord" data-i18n-aria="welcome.discord"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0c-.163-.393-.406-.874-.618-1.25a.077.077 0 0 0-.078-.037 19.736 19.736 0 0 0-4.885 1.515.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.1 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.106c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.419-2.157 2.419z"/></svg></button>
-            <button id="cgoogle" class="csoc" type="button" data-i18n-title="welcome.google" data-i18n-aria="welcome.google">G</button>
-            <button id="capple" class="csoc" type="button" data-i18n-title="welcome.apple" data-i18n-aria="welcome.apple"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.4 12.9c0-2.3 1.9-3.4 2-3.4-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.1-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.1.8-1.2 1.2-2.4 1.2-2.4s-2.3-.9-2.3-3zM14.3 6.3c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.3-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.1z"/></svg></button>
           </div>
         </div>
         ${external || entry === 'rustore' ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
@@ -511,11 +509,11 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <!-- DEV TEST MODE — remove this button (and the #testmode block + CSS + main.ts hook) to cut the feature -->
     <!--dev-only--><button id="ctest" class="cbtn tm-open" data-i18n="welcome.testmode"></button><!--/dev-only-->
     <!-- /DEV TEST MODE -->
+    <!-- Only links that lead somewhere: «Выходные данные» and «Поддержка» had no target
+         and were unreachable by keyboard (UI audit 2026-12-09, finding 12). -->
     <div class="cfoot">
-      <a id="cl-imprint" data-i18n="welcome.imprint"></a>
       <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>
-      <a id="cl-support" data-i18n="welcome.support"></a>
     </div>
   </div>
 </div>

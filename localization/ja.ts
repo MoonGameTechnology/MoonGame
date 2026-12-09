@@ -1181,9 +1181,7 @@ export const ja: Record<string, string> = {
   'arsenal.card.resources.use': 'マッチ中、上部バーの資源をタップして使用します。マッチのスピードアップ予算を消費します。',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Appleログインは近日対応予定です',
   'auth.commander': '指揮官',
-  'auth.google.soon': 'Googleログインは近日対応予定です',
   'auth.need-mail': 'メールアドレスを入力してください',
   'auth.pass-mismatch': 'パスワードが一致しません',
   'auth.password.hide': 'パスワードを隠す',

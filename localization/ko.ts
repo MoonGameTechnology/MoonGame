@@ -1181,9 +1181,7 @@ export const ko: Record<string, string> = {
   'arsenal.card.resources.use': '매치에서 사용: 상단 자원을 탭하세요. 매치 가속 예산을 소모합니다.',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Apple 로그인은 곧 지원될 예정이에요',
   'auth.commander': '지휘관',
-  'auth.google.soon': 'Google 로그인은 곧 지원될 예정이에요',
   'auth.need-mail': '이메일을 입력하세요',
   'auth.pass-mismatch': '비밀번호가 일치하지 않아요.',
   'auth.password.hide': '비밀번호 숨기기',

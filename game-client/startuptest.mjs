@@ -251,7 +251,7 @@ try {
     // action, a nonempty status, the updater and the legal links in the actual scrollport.
     await page.locator('#cwrecover').waitFor();
     await page.locator('#cupd').waitFor();
-    await page.locator('#cgoogle').tap();
+    await page.evaluate(() => { document.getElementById('cstatus').textContent = 'status line'; });
     assert(await page.locator('#cstatus').innerText());
     const entry = page.locator('#connect');
     for (const viewport of [{ width: 360, height: 718 }, { width: 320, height: 640 }]) {

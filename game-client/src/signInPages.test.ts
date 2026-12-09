@@ -482,14 +482,15 @@ describe('REFM-218 — приветствие', () => {
     expect(env.hub).toEqual([]);
   });
 
-  it('заглушки соцсетей — только статус «пока недоступно», БЕЗ входа в игру', async () => {
-    const { env } = await boot();
-    click('cgoogle');
-    click('capple');
-    // Раньше openHub вёл в хаб с пометкой — игрок оказывался в игре под случайным
-    // позывным. Теперь только строка статуса, навигации нет (разбор владельца 2026-11-28).
-    expect(env.hub).toEqual([]);
-    expect(env.status).toEqual([t('auth.google.soon'), t('auth.apple.soon')]);
+  it('на экране нет кнопок входа, которые не работают (Google, Apple)', () => {
+    // Раньше они лишь писали «пока недоступно», и игрок читал это как поломку
+    // (аудит интерфейса 2026-12-09, находка 3). Вернутся вместе с настоящим входом.
+    const markup = readFileSync(new URL('../build.mjs', import.meta.url), 'utf8');
+    const pages = readFileSync(new URL('./signInPages.ts', import.meta.url), 'utf8');
+    for (const id of ['cgoogle', 'capple']) {
+      expect(markup).not.toContain(`id="${id}"`);
+      expect(pages).not.toContain(`'${id}'`);
+    }
   });
 });
 

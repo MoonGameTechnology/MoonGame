@@ -1235,9 +1235,7 @@ export const en: Record<string, string> = {
   'arsenal.card.resources.use': 'Used in a match: tap a resource in the top bar. Spends the match speed-up budget.',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Apple sign-in is coming soon',
   'auth.commander': 'Commander',
-  'auth.google.soon': 'Google sign-in is coming soon',
   'auth.need-mail': 'Enter an email',
   'auth.pass-mismatch': 'Passwords do not match',
   'auth.password.hide': 'Hide password',
