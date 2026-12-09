@@ -9,7 +9,6 @@ import { act, buildShip, buildUnit } from '../../decisions/actions';
 import { data } from './gameData';
 import type { Action, ArsenalItem, GameState } from '../../packages/shared-core/src/index';
 import { matchUnitHours } from '../../packages/shared-core/src/index';
-import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlagship';
 import {
   statBarHtml,
   originTagHtml,
