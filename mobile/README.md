@@ -147,7 +147,7 @@ dormant — those are injected by CI from the git commit count; the native hook 
 compiles locally, which is the point of running it here.
 
 Requirements: JDK 21, Android SDK (set `ANDROID_HOME`), and accepted SDK licenses.
-`gradlew` downloads its own Gradle. The locked Capacitor 8 toolchain requires JDK 21 (see `package-lock.json`).
+`gradlew` downloads its own Gradle. The locked Capacitor 9 toolchain requires JDK 21 and Node 24 (see `package-lock.json`).
 
 ## Notes
 
