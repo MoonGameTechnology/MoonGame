@@ -22,8 +22,8 @@ const refresh = (p: SectorZeroProgress) =>
  *  (HPR-1.7.1). Выборка дня зависит только от id и веса лота, поэтому эталон держит их
  *  здесь, а не в данных. */
 const RETIRED_OFFERS = {
-  void_attunement: { kind: 'module', grants: 'void_attunement', prices: { warrants: 200, sovereigns: 28 }, weight: 2 },
-  neural_lace: { kind: 'module', grants: 'neural_lace', prices: { warrants: 200, sovereigns: 28 }, weight: 2 },
+  void_attunement: { kind: 'module', grants: 'void_attunement', amount: 1, prices: { warrants: 200, sovereigns: 28 }, weight: 2 },
+  neural_lace: { kind: 'module', grants: 'neural_lace', amount: 1, prices: { warrants: 200, sovereigns: 28 }, weight: 2 },
 } as const;
 /** Лоты каталога на момент съёмки эталона раунда 0. */
 const GOLDEN_IDS = [
