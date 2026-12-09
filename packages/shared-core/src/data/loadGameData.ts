@@ -37,7 +37,6 @@ export function composeGameDataBundle(readJson: JsonReader): Record<string, unkn
     heroes: readJson('heroes.json'),
     heroAbilities: readJson('heroAbilities.json'),
     heroPassives: readJson('heroPassives.json'),
-    heroSkillTrees: readJson('heroSkillTrees.json'),
     heroGrades: readJson('heroGrades.json'),
     sectorZeroStars: readJson('sectorZeroStars.json'),
     sectorZeroShop: readJson('sectorZeroShop.json'),

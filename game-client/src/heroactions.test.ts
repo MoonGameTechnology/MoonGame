@@ -4,7 +4,6 @@ import {
   order,
   castHeroAbility,
   spawnHero,
-  unlockHeroSkill,
   installHeroModule,
   data,
 } from './game';
@@ -47,12 +46,11 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
     expect(r.state.fleets[raised.fleetId!]?.units.some((u) => u.unit === 'hero')).toBe(true);
   });
 
-  it('«Коридор» заперт до узла дерева, а после него кастуется и уходит в кулдаун', () => {
+  it('«Коридор» без карточки заперт, а с ней кастуется первой ступенью и уходит в кулдаун', () => {
     let s = newGame();
-    s.players.p1!.resources = { ...s.players.p1!.resources, microelectronics: 9000, credits: 9000 };
     const main = mainOf(s, 'p1');
-    // Заказ владельца: способности нет, пока не прокачан навык. Раньше она стояла в
-    // стартовом ростере, и узел `overclocked_helm` выдавал то, что уже есть.
+    // Коридор приходит только карточкой навыка из арсенала: дерева, которое его выдавало,
+    // больше нет (HPR-1.7.1).
     expect(main.abilities).not.toContain('corridor');
     const near = corridorTarget(s, main);
     expect(order(s, castHeroAbility('p1', main.id, 'corridor', near), s.time).error).toBe(
@@ -62,17 +60,15 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
     expect(order(s, unequipHeroAbility('p1', main.id, 'rally_beacon'), s.time).error).toBe('E_NO_ABILITY');
     const freed = order(s, unequipHeroAbility('p1', main.id, 'rally'), s.time);
     expect(freed.error).toBeUndefined();
-    s = freed.state;
-    for (const node of ['neural_lace', 'overclocked_helm']) {
-      const r = order(s, unlockHeroSkill('p1', main.id, node), s.time);
-      expect(r.error).toBeUndefined();
-      s = r.state;
-    }
-    expect(s.heroes![main.id]!.abilities).toContain('corridor'); // грант лёг в пустой слот
+    s = structuredClone(freed.state);
+    s.heroes![main.id]!.abilities = [...(s.heroes![main.id]!.abilities ?? []), 'corridor']; // карточка
+    const fitted = order(s, equipHeroAbility('p1', main.id, 'corridor'), s.time);
+    expect(fitted.error).toBeUndefined();
+    s = fitted.state;
 
     const r = order(s, castHeroAbility('p1', main.id, 'corridor', near), s.time);
     expect(r.error).toBeUndefined();
-    expect((r.state.tempLanes ?? []).length).toBe(1);
+    expect(r.state.tempLanes?.map((lane) => lane.tier)).toEqual([1]);
     expect(r.state.heroes![main.id]!.cooldowns?.path).toBeGreaterThan(s.time);
   });
 
@@ -87,64 +83,6 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
     expect(reveals.length).toBe(1);
     expect(reveals[0]!.center).toBe(origin);
     expect(r.state.heroes![main.id]!.cooldowns?.['fx:reveal']).toBeGreaterThan(s.time);
-  });
-
-  it('hero.skill.unlock walks the tree and grants the node', () => {
-    const s = newGame();
-    const main = mainOf(s, 'p1'); // commander
-    const r1 = order(s, unlockHeroSkill('p1', main.id, 'neural_lace'), s.time);
-    expect(r1.error).toBeUndefined();
-    const h1 = r1.state.heroes![main.id]!;
-    expect(h1.skills).toContain('neural_lace');
-    expect(h1.passives).toContain('vanguard_impulse'); // the node's grant landed
-    // Раньше здесь мерилась ветка: `void_attunement` (psionic) на трансгуманисте падал
-    // `E_WRONG_BRANCH`. Ветки припаркованы (HERO-11) — в каталоге их нет, дерево одно
-    // общее; сам гейт ветки цел и проверен на фикстурном каталоге в
-    // `packages/shared-core/src/modules/hero.test.ts`. Командиру этот корень всё равно
-    // не продаётся: его «Маяк сбора» у героя со старта, и узел засчитан изученным (AUD-22).
-    expect(order(s, unlockHeroSkill('p1', main.id, 'void_attunement'), s.time).error).toBe(
-      'E_ALREADY_UNLOCKED',
-    );
-    // Fail-secure никуда не делся — его держат РОДИТЕЛИ: узел ниже по лестнице закрыт,
-    // пока не взят его `requires`.
-    expect(order(s, unlockHeroSkill('p1', main.id, 'wreck_battery'), s.time).error).toBe(
-      'E_REQUIRES',
-    );
-  });
-
-  it('лестница коридора доходит до игрока: узлы дерева поднимают ступень каста', () => {
-    // HERO-CORRIDOR-СПЕКА: ступени 2 и 3 были недостижимы — ступень стояла числом в
-    // каталоге, а поднять её было нечем. Теперь это узлы дерева навыков.
-    let s = newGame();
-    // Узлы стоят денег — казна пополнена, иначе тест мерил бы цену, а не лестницу.
-    s.players.p1!.resources = { ...s.players.p1!.resources, microelectronics: 9000, credits: 9000 };
-    const main = mainOf(s, 'p1'); // commander → transhuman
-    const near = corridorTarget(s, main);
-    const tierOfCast = (st: GameState): number => {
-      const r = order(st, castHeroAbility('p1', main.id, 'corridor', near), st.time);
-      expect(r.error).toBeUndefined();
-      return r.state.tempLanes![0]!.tier!;
-    };
-    const unlock = (node: string): void => {
-      const r = order(s, unlockHeroSkill('p1', main.id, node), s.time);
-      expect(r.error).toBeUndefined();
-      s = r.state;
-    };
-
-    unlock('neural_lace');
-    unlock('overclocked_helm'); // сам коридор — тоже узел дерева
-    const freed = order(s, unequipHeroAbility('p1', main.id, 'rally'), s.time);
-    expect(freed.error).toBeUndefined();
-    const fitted = order(freed.state, equipHeroAbility('p1', main.id, 'corridor'), s.time);
-    expect(fitted.error).toBeUndefined();
-    s = fitted.state;
-    expect(tierOfCast(s)).toBe(1); // одноразовый личный коридор
-
-    unlock('corridor_sustained');
-    expect(tierOfCast(s)).toBe(2); // со сроком жизни
-
-    unlock('corridor_open');
-    expect(tierOfCast(s)).toBe(3); // общий: проходят союзники — и все остальные заодно
   });
 
   it('hero.install fits an ordinary ship module into the hero hull (HPR-1.5.2)', () => {

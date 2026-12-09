@@ -1,9 +1,9 @@
-import { knownSkillNodes, type GameData, type Hero } from '../packages/shared-core/src/index';
+import type { GameData, Hero } from '../packages/shared-core/src/index';
 import type { SectorZeroProgress } from './sectorZeroProgress';
 
 /** Только фактическое развитие; смена оснащения, расход валюты и повторный снимок — тишина. */
 export interface HeroReward {
-  kind: 'hero' | 'star' | 'skill';
+  kind: 'hero' | 'star';
   hero: string;
   id: string;
   from: number;
@@ -21,12 +21,6 @@ export function matchHeroRewards(
     if (!id || !data.heroes[id] || data.heroes[id]!.boss) continue;
     const previous = before.find((old) => old.id === hero.id);
     if (!previous) result.push({ kind: 'hero', hero: id, id, from: 0, to: 0 });
-    else {
-      const known = knownSkillNodes(previous.skills ?? [], id, data);
-      for (const skill of knownSkillNodes(hero.skills ?? [], id, data))
-        if (!known.has(skill) && data.heroSkillTrees[skill])
-          result.push({ kind: 'skill', hero: id, id: skill, from: 0, to: 1 });
-    }
   }
   return result;
 }
@@ -46,10 +40,6 @@ export function heroRewards(
     }
     if (hero.level > previous.level)
       result.push({ kind: 'star', hero: id, id, from: previous.level, to: hero.level });
-    const known = knownSkillNodes(previous.skills, id, data);
-    for (const skill of knownSkillNodes(hero.skills, id, data))
-      if (!known.has(skill) && data.heroSkillTrees[skill])
-        result.push({ kind: 'skill', hero: id, id: skill, from: 0, to: 1 });
   }
   return result;
 }

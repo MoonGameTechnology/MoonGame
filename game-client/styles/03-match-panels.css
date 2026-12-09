@@ -53,12 +53,6 @@
   color:var(--dim);font:inherit;font-size:var(--fs-caption);cursor:pointer;}
 #herobody .hx-tab i{font-style:normal;font-size:var(--fs-body);opacity:.85;}
 #herobody .hx-tab.on{color:var(--cyan);border-color:var(--cyan);background:rgba(53,214,230,.12);font-weight:700;}
-#herobody .hx-tree{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
-#herobody .hx-rail.foreign{opacity:.5;}
-#herobody .hx-rhd{display:flex;align-items:center;gap:6px;font-size:var(--fs-caption);color:var(--cyan);margin-bottom:10px;}
-#herobody .hx-rail.ps .hx-rhd{color:var(--hx-ps);}
-#herobody .hx-rhd .hx-dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor;}
-#herobody .hx-rhd .hx-ftag{margin-left:auto;font-size:var(--fs-caption);color:var(--dim);}
 #herobody .hx-g{font-size:var(--fs-caption);padding:2px 5px;border-radius:4px;}
 #herobody .hx-g.ab{color:var(--cyan);background:rgba(53,214,230,.12);}
 #herobody .hx-g.pa{color:#9ff0da;background:rgba(125,240,208,.12);}
@@ -79,21 +73,12 @@
 #herobody .hx-bayact{display:flex;align-items:center;gap:6px;flex-shrink:0;}
 /* Не влезающее ПОКАЗЫВАЕТСЯ погашенным, а не прячется: экран не должен врать о том, чем игрок владеет. */
 #herobody .hx-row.dim{opacity:.55;}
-#herobody .hx-dh{display:flex;align-items:center;gap:8px;}
 #herobody .hx-dnm{display:grid;font-weight:700;color:#eafffb;font-size:var(--fs-body);}
 #herobody .hx-dnm small{font-weight:400;font-size:var(--fs-caption);color:var(--dim);}
-#herobody .hx-dx{margin-left:auto;width:24px;height:24px;border-radius:6px;}
-#herobody .hx-give{margin:10px 0;padding:9px 10px;border-radius:7px;background:rgba(53,214,230,.08);border:1px solid var(--cyan-dim);}
 #herobody .hx-dgl{font-size:var(--fs-caption);color:var(--cyan);}
-#herobody .hx-dgv{font-weight:600;color:#eafffb;font-size:var(--fs-body);margin-top:2px;}
-#herobody .hx-drow{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);padding:5px 0;border-top:1px solid var(--line);}
-#herobody .hx-dk{color:var(--dim);}
-#herobody .hx-dv{margin-left:auto;text-align:right;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
-#herobody .hx-ok{color:#9ff0da;}
 #herobody .hx-no{color:#e2a15a;}
 #herobody .hx-warn{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:var(--fs-caption);color:#ff5a4d;}
 #herobody .hx-warn:before{content:"⚠";}
-#herobody .hx-dbtn{display:block;width:100%;margin-top:10px;padding:10px;border-radius:7px;font-size:var(--fs-body);}
 /* Steward («Хранитель») delegate panel */
 /* Окно боя «для взрослых детей» (заказ владельца 2026-09-23): где бой и в какой он фазе
    (в шапке окна: отдельная карточка под это съедала высоту, 2026-09-28), полоса остатка

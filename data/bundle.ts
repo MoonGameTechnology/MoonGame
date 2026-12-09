@@ -37,7 +37,6 @@ import modules from './modules.json';
 import heroes from './heroes.json';
 import heroAbilities from './heroAbilities.json';
 import heroPassives from './heroPassives.json';
-import heroSkillTrees from './heroSkillTrees.json';
 import heroGrades from './heroGrades.json';
 import sectorZeroStars from './sectorZeroStars.json';
 import sectorZeroShop from './sectorZeroShop.json';
@@ -69,7 +68,6 @@ export const FRAGMENTS: Record<string, unknown> = {
   'heroes.json': heroes,
   'heroAbilities.json': heroAbilities,
   'heroPassives.json': heroPassives,
-  'heroSkillTrees.json': heroSkillTrees,
   'heroGrades.json': heroGrades,
   'sectorZeroStars.json': sectorZeroStars,
   'sectorZeroShop.json': sectorZeroShop,

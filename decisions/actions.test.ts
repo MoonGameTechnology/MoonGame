@@ -101,7 +101,6 @@ import {
   uninstallHeroModule,
   unloadArmy,
   unloadShuttle,
-  unlockHeroSkill,
   upgradeBuilding,
 } from './actions';
 import {
@@ -222,7 +221,6 @@ const CALLS: ReadonlyArray<readonly [string, Action]> = [
   ['setRallyPoint', setRallyPoint(P, 'alpha', 'beta')],
   ['takeBoon', takeBoon(P, 'boon_gunnery')],
   ['spawnHero', spawnHero(P, 'h1', 'alpha')],
-  ['unlockHeroSkill', unlockHeroSkill(P, 'h1', 'node1')],
   ['selectHeroFlagship', selectHeroFlagship(P,'h1','frigate',[])],
   ['demobilizeHero', demobilizeHero(P,'h1')],
   ['cancelHeroMobilization', cancelHeroMobilization(P,'h1')],

@@ -277,7 +277,6 @@ function runMatch(i) {
   // участвовало. Одна общая строка это скрывала: без счётчиков «герой играет» и «герой
   // просто стоит во флоте» выглядят одинаково.
   let heroSpawns = 0;
-  let heroSkills = 0;
   let heroFits = 0;
   const heroCasts = new Map(); // тип способности → сколько раз кастовали
   // Ракетные мины (решение владельца 2026-10-08): после BAL-6 ракетная ветка техов
@@ -368,8 +367,6 @@ function runMatch(i) {
         tradeFees += p.fee ?? 0;
       } else if (e.type === 'hero.spawned') {
         heroSpawns++;
-      } else if (e.type === 'hero.skill.unlocked') {
-        heroSkills++;
       } else if (e.type === 'hero.installed') {
         heroFits++;
       } else if (e.type === 'rocketMine.ready') {
@@ -559,7 +556,6 @@ function runMatch(i) {
     rebased,
     diverted,
     heroSpawns,
-    heroSkills,
     heroFits,
     heroCasts,
     minesLaid,
@@ -643,7 +639,6 @@ let relocationsTotal = 0;
 let rebasedTotal = 0;
 let divertedTotal = 0;
 let heroSpawnsTotal = 0;
-let heroSkillsTotal = 0;
 let heroFitsTotal = 0;
 let minesLaidTotal = 0;
 let missilesTotal = 0;
@@ -708,7 +703,6 @@ for (let i = 0; i < N; i++) {
   rebasedTotal += r.rebased;
   divertedTotal += r.diverted;
   heroSpawnsTotal += r.heroSpawns;
-  heroSkillsTotal += r.heroSkills;
   heroFitsTotal += r.heroFits;
   minesLaidTotal += r.minesLaid;
   missilesTotal += r.missiles;
@@ -967,7 +961,7 @@ console.log(
     `  челноки    : вылетов ${sortiesTotal} · попаданий ${strikeHitsTotal} на ${strikeDamageTotal.toFixed(0)} урона · сбито машин ${shuttlesDownedTotal} · высадок ${dropsLandedTotal}  ← SHU-3.2; «построено» в мёртвом контенте НЕ доказывает механику: машина может пролежать весь матч в порту. Ноль вылетов при ненулевой постройке — ровно этот случай`,
     `  фаза 5     : в трюм погружено эскадр ${holdLoadsTotal} (вылетов с корабля ${fleetSortiesTotal}) · челноков с бойцом ${landersBuiltTotal} · тяжёлых страйкеров ${heavyStrikersTotal} · кораблей с ремонтным ангаром ${repairBaysTotal}  ← SHU-5.6; 0 = действие вне игры бота`,
     `  фаза 6     : патрулей поставлено ${patrolOrdersTotal} (вылетов в патруль ${patrolSortiesTotal} · попаданий из патруля ${patrolHitsTotal} на ${patrolDamageTotal.toFixed(0)} урона, из них перехватов шаттлов ${patrolInterceptsTotal} со сбитыми ${patrolDownedTotal} · снято удержаний ${holdReleasesTotal}) · перелётов к фронту ${relocationsTotal} (село на новой базе ${rebasedTotal}) · посадок без базы ${divertedTotal}  ← SHU-6.8; вылетов в патруль больше, чем поставлено, — удерживаемый патруль поднимает снова ядро. 0 = действие вне игры бота`,
-    `  герои      : подъёмов ${heroSpawnsTotal} · узлов дерева ${heroSkillsTotal} · фитингов ${heroFitsTotal} · кастов ${
+    `  герои      : подъёмов ${heroSpawnsTotal} · фитингов ${heroFitsTotal} · кастов ${
       [...heroCastsTotal.entries()]
         .sort()
         .map(([t, n]) => `${t}=${n}`)
@@ -1121,7 +1115,6 @@ console.log(
         rebased: rebasedTotal,
         diverted: divertedTotal,
         heroSpawns: heroSpawnsTotal,
-        heroSkills: heroSkillsTotal,
         heroFits: heroFitsTotal,
         heroCasts: Object.fromEntries(heroCastsTotal),
         minesLaid: minesLaidTotal,

@@ -1,4 +1,3 @@
-import { drawTreeLines } from './treeLines';
 import { closeTemplateDialog, wireTemplateDialogs } from './productionTemplateDialog';
 import { esc } from './format';
 import { INFO_ICON } from './infoIcon';
@@ -17,22 +16,6 @@ export function rememberProductionDetails(root: HTMLElement): () => void {
   const key = (d: HTMLDetailsElement) => `${d.closest('.pw-hero-dossier') ? 'dossier/' : ''}${d.className}/${d.classList.contains('pw-fit-stats') ? 'stats' : d.querySelector('summary')?.textContent}/${d.dataset.hero ?? ''}`;
   const opened = new Map(Array.from(root.querySelectorAll('details')).map(d => [key(d), d.open]));
   return () => root.querySelectorAll('details').forEach(d => { const value = opened.get(key(d)); if (value !== undefined) d.open = value; });
-}
-
-const heroTreeObservers = new WeakMap<HTMLElement, ResizeObserver>();
-function layoutHeroTrees(root: HTMLElement): void {
-  const observer = heroTreeObservers.get(root);
-  observer?.disconnect();
-  const trees = root.querySelectorAll<HTMLElement>('.hx-tree .tt-tree');
-  if (!trees.length) return;
-  const resize = observer ?? (typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
-    for (const { target } of entries) drawTreeLines(target as HTMLElement, 'hnode');
-  }));
-  if (resize) heroTreeObservers.set(root, resize);
-  for (const tree of trees) {
-    drawTreeLines(tree, 'hnode');
-    resize?.observe(tree);
-  }
 }
 
 const bound = new WeakSet<HTMLElement>();
@@ -55,8 +38,6 @@ function topProductionDetails(root: HTMLElement): HTMLDetailsElement | null {
 export function closeProductionOverlay(root: HTMLElement): boolean {
   if (root.nodeType !== 1) return false;
   if (closeTemplateDialog(root)) return true;
-  const nodeCard = root.querySelector<HTMLElement>('.hx-tmodal [data-hdclose]');
-  if (nodeCard) { nodeCard.click(); return true; }
   const templates = root.querySelector<HTMLElement>('.pw-template-picker [data-cntpl]');
   if (templates) { templates.click(); return true; }
   const details = topProductionDetails(root);
@@ -70,7 +51,6 @@ export function closeProductionOverlay(root: HTMLElement): boolean {
 export function presentProduction(root: HTMLElement): void {
   if (root.nodeType !== 1) return;
   root.classList.add('pw-production');
-  layoutHeroTrees(root);
   wireTemplateDialogs(root);
   compareHardwareStats(root);
   const footer = root.querySelector('.pw-fitting-footer');
@@ -179,7 +159,6 @@ export function presentProduction(root: HTMLElement): void {
       return;
     }
     if (target.closest('.hx-bay.off[data-htab="abilities"]')) requestedPool.add(root);
-    if (popup?.classList.contains('pw-hero-pool') && target.closest('[data-htab="tree"]')) popup.open = false;
     const equip = target.closest<HTMLElement>('[data-hequip]');
     if (equip?.dataset.hequip && equip.dataset.ab) requestedSkill.set(root, { hero: equip.dataset.hequip, skill: equip.dataset.ab });
     const apply = target.closest<HTMLElement>('[data-hflagapply]');

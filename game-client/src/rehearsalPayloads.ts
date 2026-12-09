@@ -27,7 +27,6 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'hero.mobilization.cancel': { heroId:'hero:p1' },
   'hero.demobilize': { heroId:'hero:p1' },
   'hero.spawn': { heroId: 'hero:p1', at: 'home_p1' },
-  'hero.skill.unlock': { heroId: 'hero:p1', node: 'neural_lace' },
   'hero.equip': { heroId: 'hero:p1', abilityId: 'scan' },
   'hero.install': { heroId: 'hero:p1', moduleId: 'ion_engine' },
   'hero.uninstall': { heroId: 'hero:p1', moduleId: 'ion_engine' },

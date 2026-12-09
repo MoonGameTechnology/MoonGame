@@ -975,7 +975,7 @@ HPR-0.2».
 
 | Что | Сколько | Где |
 | --- | --: | --- |
-| Узлы дерева навыков | 11 | `data/heroSkillTrees.json`, две ветки — `transhuman` и `psionic` |
+| Узлы дерева навыков | 0 | дерево снято (HPR-1.7.1, §0.40) |
 | Способности | 10 | `data/heroAbilities.json` |
 | Типы эффектов способностей | 9 из 9 | 5 через capability `hero.effect.*` (`recall`/`aura`/`reveal`/`jump`/`decoy`, `heroEffects.ts`), 4 прямо в `hero.ts` (`temp_lane`/`annihilate`/`spawn_fleet`/`spawn_allied`) |
 | Пассивки | 3 | `data/heroPassives.json` |

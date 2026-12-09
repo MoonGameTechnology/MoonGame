@@ -1,10 +1,9 @@
 import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
-import { isHeroCardId, isInnatePassiveCardId, rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardSkills';
+import { isHeroCardId, isInnatePassiveCardId } from '../../packages/shared-core/src/util/heroCardSkills';
 import { productionHeroLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
 import { collectionArt } from './collectionArt';
-import { techDepthRows } from '../../decisions/techTreeLayout';
 import { moduleIcon } from './moduleIcons';
 import { heroFlagshipHtml, retainedHeroModules } from './heroFlagshipView';
 import { selectHeroFlagship } from '../../decisions/actions';
@@ -13,9 +12,9 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * «Штаб героев» — the hero pane of the Верфь (STAFF-1, REFM-14).
  *
  * One place for the whole hero loop: deploy reserves (`hero.spawn`), cast abilities
- * (`hero.ability` — built-ins live, typed-but-unwired honestly say «скоро»), walk the
- * skill tree (`hero.skill.unlock`) and refit the hero's ship (`hero.install`). All gates
- * (range/cooldown/cost/slots/branch) are the core's — this only shows them.
+ * (`hero.ability` — built-ins live, typed-but-unwired honestly say «скоро») and
+ * refit the hero's ship (`hero.install`). All gates
+ * (range/cooldown/cost/slots) are the core's — this only shows them.
  *
  * The pane has no window of its own: it lives inside `shipyard.ts`'s «Герои» tab, so
  * this module hands the yard exactly the two things it asks for — `paneHtml()` and
@@ -35,7 +34,6 @@ import {
   matchUnitHours,
   matchUnitCost,
   heroModuleSlots,
-  knownSkillNodes,
   moduleAllowed,
   slotUsage,
   type Action,
@@ -52,7 +50,6 @@ import { techNeed } from '../../decisions/techNeed';
 import { techOfferLabel, techWhyHtml } from './techOffer';
 import {
   castHeroAbility,
-  unlockHeroSkill,
   installHeroModule,
   uninstallHeroModule,
   equipHeroAbility,
@@ -67,16 +64,15 @@ import { isWingUnit } from './planetSummary';
 import { matchHeroRewards, type HeroReward } from '../../decisions/heroRewards';
 
 type HeroInst = NonNullable<GameState['heroes']>[string];
-export type HeroTab = 'overview' | 'tree' | 'abilities' | 'ship';
+export type HeroTab = 'overview' | 'abilities' | 'ship';
 type Bag = Record<string, number>;
 
-/** What the pane is showing: which hero is focused, which tab is open, and which
- *  node dossier is pinned («node:<id>»). Client-only view state. */
+/** What the pane is showing: which hero is focused and which tab is open.
+ *  Client-only view state. */
 export interface HeroView {
   sel: string | null;
   flagship?: string;
   tab: HeroTab;
-  dossier: string | null;
 }
 
 /** Your heroes, in a stable order (the roster is a map — sort so the chips never jump). */
@@ -110,12 +106,6 @@ export function heroDisplayName(hero: HeroInst): string {
   // `data.ravager`. Запасной путь берёт имя из СОСТОЯНИЯ (`HeroLoadout.name`), а там
   // лежит ключ локали (`hero.arch.destroyer`) — его переводит `t()`.
   return def?.name !== undefined ? tData(def.name) : t(fallback);
-}
-
-/** Can this purse cover the price? (The core decides for real — this only dims a button.) */
-function affordable(res: Bag, bag: Bag | undefined): boolean {
-  for (const [r, n] of Object.entries(bag ?? {})) if ((res[r] ?? 0) < n) return false;
-  return true;
 }
 
 /** Pull the view back onto legal ground before it is rendered: a focus on a hero you no
@@ -163,9 +153,8 @@ export const HERO_CASTABLE = new Set([
   'jump',
   'decoy',
 ]);
-// STAFF-1 shape: one focused hero + tabs (Обзор / Дерево / Способности / Фиттинги), a
-// real branch skill-tree with prereq connectors and per-node states, and a tap-to-open
-// dossier that shows what a node grants BEFORE you buy it.
+// STAFF-1 shape: one focused hero + tabs (Обзор / Способности / Корабль). The skill tree
+// is gone (HPR-1.7.1, owner 2026-12-07).
 
 /** Human short labels for a passive's hook (what the bonus actually does). */
 const HERO_HOOK_RU: Record<string, string> = {
@@ -183,7 +172,7 @@ function heroPassiveLine(pid: string, hero?: HeroInst): string {
   return `+${pct}% ${t(HERO_HOOK_RU[p.hook] ?? p.hook)}${r}`;
 }
 
-/** The «Герои» pane body: selector chips → identity header → tabs → active tab → dossier. */
+/** The «Герои» pane body: selector chips → identity header → tabs → active tab. */
 function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Bag): string {
   const mine = Object.keys(state.heroes ?? {})
     .sort()
@@ -250,57 +239,11 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     `</div>`;
 
 
-  const body = view.tab === 'tree' ? heroTreeHtml(hero)
-    : view.tab === 'ship' ? heroFlagshipHtml(state, hero, view.flagship) + heroShipHtml(hero, state.players[hero.owner]?.arsenal) : '';
+  const body = view.tab === 'ship' ? heroFlagshipHtml(state, hero, view.flagship) + heroShipHtml(hero, state.players[hero.owner]?.arsenal) : '';
 
 
-  const dossier = view.dossier ? heroDossierHtml(hero, view.dossier, res) : '';
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
-  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), dossier, deploy);
-}
-
-/** Skill branches share the technology tree layout; each node opens its dossier. */
-function heroTreeHtml(hero: HeroInst): string {
-  const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
-  // Изученное — купленное И врождённое (AUD-22): тот же набор, по которому судит ядро.
-  const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
-  const entries = Object.entries(data.heroSkillTrees);
-  const ownBranch = def?.branch;
-  const ownNodes = entries.filter(([, n]) => n.branch === ownBranch || n.branch === undefined);
-  const foreignBranches = Array.from(
-    new Set(entries.map(([, n]) => n.branch).filter((b): b is NonNullable<typeof b> => b !== undefined && b !== ownBranch)),
-  ).sort();
-  const rails: Array<{ label: string; own: boolean; ps: boolean; nodes: typeof entries }> = [];
-  if (ownNodes.length)
-    rails.push({ label: ownBranch ? (HERO_BRANCH_RU[ownBranch] ?? ownBranch) : 'hero.branch.common', own: true, ps: ownBranch === 'psionic', nodes: ownNodes });
-  for (const br of foreignBranches)
-    rails.push({ label: HERO_BRANCH_RU[br] ?? br, own: false, ps: br === 'psionic', nodes: entries.filter(([, n]) => n.branch === br) });
-  if (!rails.length) return `<div class="hx-note">${t('hero.tree.empty')}</div>`;
-  const tile = (id: string, own: boolean): string => {
-    const nd = data.heroSkillTrees[id]!;
-    const owned = known.has(id);
-    const state = !own ? 'foreign' : owned ? 'owned' : nd.requires.every((r) => known.has(r)) ? 'avail' : 'locked';
-    const name = esc(tData(nd.name));
-    const stateClass = state === 'owned' ? 'done' : state === 'avail' ? 'avail' : 'chain';
-    return `<button type="button" class="hx-tile ${state} tt-item st-${stateClass}" data-hnode="${esc(id)}" data-pre="${esc(nd.requires.join(' '))}" title="${name}" aria-label="${name}">` +
-      (nd.grants.ability ? `<span class="hx-tk" aria-hidden="true">◆</span>` : '') +
-      (state === 'locked' ? `<span class="hx-tl" aria-hidden="true">🔒</span>` : '') +
-      `<span class="tt-ico">${collectionArt('skill', id)}</span><b>${name}</b><span class="tt-ist hx-tf">${owned ? '✓' : cost(nd.cost)}</span></button>`;
-  };
-  let html = `<div class="hx-tree">`;
-  for (const rail of rails) {
-    const done = rail.nodes.filter(([id]) => known.has(id)).length;
-    html +=
-      `<div class="hx-rail${rail.own ? '' : ' foreign'}${rail.ps ? ' ps' : ''}">` +
-      `<div class="hx-rhd"><span class="hx-dot"></span>${esc(t(rail.label))}` +
-      (rail.own ? `<span class="hx-rn">${done}/${rail.nodes.length}</span>` : `<span class="hx-ftag">${t('hero.tree.not-your-branch')}</span>`) +
-      `</div>`;
-    const rows = techDepthRows(rail.nodes.map(([id]) => id), (id) => data.heroSkillTrees[id]!.requires);
-    html += `<div class="tt-tree"><svg class="tt-lines" aria-hidden="true"></svg>` +
-      rows.map(row => `<div class="tt-row">${row.map(id => tile(id, rail.own)).join('')}</div>`).join('') +
-      `</div></div>`;
-  }
-  return html + `</div>`;
+  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), deploy);
 }
 
 function skillSlotsOf(hero: HeroInst): number {
@@ -478,7 +421,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     `<div class="hx-h pw-ability-heading"><b>${t('production.abilities')}</b><span>${t('hero.slot.head', { u: worn.length, n: slots })}</span></div>` +
     `<div class="hx-bays ha-ability-grid">${bays.join('')}</div>` +
     perks.map(ab => `<div class="pw-hero-perk">${collectionArt('skill', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''))}</div>`).join('') +
-    `<details class="pw-hero-pool"${poolOpen ? ' open' : ''}><summary>${t('hero.slot.pool')}</summary><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p><button class="hx-tab" data-htab="tree">${t('production.hero-development')} ›</button>`}</div></details>`
+    `<details class="pw-hero-pool"${poolOpen ? ' open' : ''}><summary>${t('hero.slot.pool')}</summary><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p>`}</div></details>`
   );
 }
 
@@ -570,17 +513,10 @@ function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Rec
   return productionHeroEquipment(hero, hull, rows.join(''), poolHtml, caption);
 }
 
-/** The overview tab — archetype line, a stat strip (abilities / tree progress / ship bays)
+/** The overview tab — archetype line, a stat strip (abilities / ship bays)
  *  and the hero's live passive bonuses. */
 function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string]): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
-  const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
-  const open = Object.entries(data.heroSkillTrees).filter(
-    ([, n]) => n.branch === undefined || n.branch === def?.branch,
-  );
-  const treeTotal = open.length;
-  // Счётчик сходится с галочками дерева: врождённый узел тоже изучен (AUD-22).
-  const learned = open.filter(([id]) => known.has(id)).length;
   const abil = (hero.abilities ?? []).filter((a) => a !== null).length;
   const identity = heroIdentity(hero.archetype);
   const bio = hero.grade === 'main' ? t('hero.person.main.bio') : identity ? t(identity.bio) : '';
@@ -594,7 +530,6 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
     `<div class="hx-note" style="margin-bottom:10px;">${esc(t(def?.description ?? ''))}</div>` +
     `<div class="hx-ov">` +
     `<div class="hx-ovc"><b>${abil}</b><span>${t('hero.stat.abilities')}</span></div>` +
-    `<div class="hx-ovc"><b>${learned}/${treeTotal}</b><span>${t('hero.stat.tree-nodes')}</span></div>` +
     `<div class="hx-ovc"><b>${(hero.modules ?? []).length}/${(() => {
       const b = heroBaysOf(hero);
       return b.weapon + b.defense + b.utility;
@@ -628,50 +563,6 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
   return html;
 }
 
-/** The description overlay of a tapped tile (production window mockup, 2026-11-09): what
- *  the node grants, what it requires and opens, its price and the commit button
- *  («Изучить»). Modules need no such card: installing one is reversible, so it commits
- *  straight from the pool row — a permanent choice earned the extra tap. */
-function heroDossierHtml(hero: HeroInst, dossier: string, res: Bag): string {
-  const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
-  const sep = dossier.indexOf(':');
-  const id = dossier.slice(sep + 1);
-  const nd = dossier.slice(0, sep) === 'node' ? data.heroSkillTrees[id] : undefined;
-  if (!nd) return '';
-  const known = knownSkillNodes(hero.skills ?? [], hero.archetype, data);
-  const name = (r: string): string => esc(tData(data.heroSkillTrees[r]?.name ?? r));
-  const granted = nd.grants.ability;
-  const base = granted && data.heroAbilities[granted];
-  const gAb = granted && base ? rankedHeroAbility(granted, base, hero.skillRanks) : undefined;
-  const give = gAb
-    ? `<div class="hx-dgl">${t('hero.tree.grants-ability')}</div><div class="hx-dgv">${esc(tData(gAb.name))}${(gAb.range ?? 0) > 0 ? ` · ${t('hero.tree.range', { r: gAb.range })}` : ''}${gAb.cooldownHours ? ` · ${t('hero.tree.cooldown', { h: gAb.cooldownHours })}` : ''}</div><div class="hx-note">${esc(cardDescription(granted!, t(gAb.description ?? ''), hero.skillRanks))}</div>`
-    : nd.grants.passive
-      ? `<div class="hx-dgl">${t('hero.tree.grants-passive')}</div><div class="hx-dgv">${esc(heroPassiveLine(nd.grants.passive))}</div>`
-      : '';
-  const branchOk = nd.branch === undefined || nd.branch === def?.branch;
-  const owned = known.has(id);
-  const canBuy = branchOk && nd.requires.every((r) => known.has(r)) && !owned && affordable(res, nd.cost) && hero.alive !== false;
-  const reqHtml = nd.requires.map((r) => `<span class="${known.has(r) ? 'hx-ok' : 'hx-no'}">${known.has(r) ? '✓' : '✗'} ${name(r)}</span>`).join(' ');
-  const opens = Object.entries(data.heroSkillTrees).filter(([, n]) => n.requires.includes(id)).map(([k]) => name(k)).join(', ');
-  const row = (key: string, value: string): string => `<div class="hx-drow"><span class="hx-dk">${t(key)}</span><span class="hx-dv">${value}</span></div>`;
-  const btn = owned
-    ? `<div class="hx-drow"><span class="hx-ok">✓ ${t('hero.tree.unlocked')}</span></div>`
-    : !branchOk
-      ? `<div class="hx-drow"><span class="hx-no">${t('hero.tree.other-branch')}</span></div>`
-      : `<button class="hx-dbtn btn-main" data-hskill="${hero.id}" data-node="${id}" ${canBuy ? '' : 'disabled'}>${t('hero.tree.unlock')}</button>`;
-  const kind = nd.grants.ability ? 'hero.tree.ability' : nd.grants.passive || nd.grants.passives ? 'hero.tree.passive' : '';
-  return (
-    `<div class="hx-tmodal" data-hdback><div class="hx-dossier" role="dialog" aria-modal="true" aria-label="${name(id)}">` +
-    `<div class="hx-dh">${collectionArt('skill', id)}<span class="hx-dnm">${name(id)}${kind ? `<small>${t(kind)}</small>` : ''}</span><button class="hx-dx btn-x" data-hdclose aria-label="${t('hero.tree.close')}">✕</button></div>` +
-    (nd.description ? `<p class="hx-ddesc">${esc(t(nd.description))}</p>` : '') +
-    (give ? `<div class="hx-give">${give}</div>` : '') +
-    (reqHtml ? row('hero.tree.requires', reqHtml) : '') +
-    (opens ? row('hero.tree.opens', opens) : '') +
-    (owned ? '' : row('hero.tree.cost', `<span class="hx-cost">${cost(nd.cost, res)}</span>`)) +
-    btn +
-    `</div></div>`
-  );
-}
 /** What the hero staff needs from the match screen. */
 export interface HeroStaffHost {
   identity?(): string;
@@ -698,7 +589,7 @@ export function initHeroStaff(host: HeroStaffHost): {
   click: (target: HTMLElement) => 'repaint' | 'close' | null;
   focus: (heroId: string) => boolean;
 } {
-  let view: HeroView = { sel: null, tab: 'overview', dossier: null };
+  let view: HeroView = { sel: null, tab: 'overview' };
   let previous: HeroInst[] | null = null;
   let previousMatch = '';
   let previousTime = 0;
@@ -724,10 +615,10 @@ export function initHeroStaff(host: HeroStaffHost): {
   };
 
   const click = (tg: HTMLElement): 'repaint' | 'close' | null => {
-    // STAFF-1 view state: focus a hero / switch tab / open-close the node dossier.
+    // STAFF-1 view state: focus a hero / switch tab.
     const selBtn = tg.closest('[data-hsel]') as HTMLElement | null;
     if (selBtn) {
-      view = { ...view, sel: selBtn.dataset.hsel!, dossier: null, flagship: undefined };
+      view = { ...view, sel: selBtn.dataset.hsel!, flagship: undefined };
       return 'repaint';
     }
     const selectedHull = tg.closest<HTMLElement>('[data-hflagship]')?.dataset.hflagship;
@@ -741,16 +632,7 @@ export function initHeroStaff(host: HeroStaffHost): {
     }
     const htab = (tg.closest('[data-htab]') as HTMLElement | null)?.dataset.htab;
     if (htab) {
-      view = { ...view, tab: view.tab === htab && htab !== 'abilities' ? 'overview' : htab as HeroTab, dossier: null };
-      return 'repaint';
-    }
-    const nodeBtn = tg.closest('[data-hnode]') as HTMLElement | null;
-    if (nodeBtn) {
-      view = { ...view, dossier: `node:${nodeBtn.dataset.hnode!}` };
-      return 'repaint';
-    }
-    if (tg.closest('[data-hdclose]') || (tg.matches?.('[data-hdback]') ?? false)) {
-      view = { ...view, dossier: null };
+      view = { ...view, tab: view.tab === htab && htab !== 'abilities' ? 'overview' : htab as HeroTab };
       return 'repaint';
     }
     const castBtn = tg.closest('[data-hcast]') as HTMLElement | null;
@@ -771,12 +653,6 @@ export function initHeroStaff(host: HeroStaffHost): {
       host.armSpawn(heroId);
       host.note(t('yard.pick.landing-target'));
       return 'close';
-    }
-    const skillBtn = tg.closest('[data-hskill]') as HTMLElement | null;
-    if (skillBtn) {
-      host.order(unlockHeroSkill(host.me(), skillBtn.dataset.hskill!, skillBtn.dataset.node!));
-      view = { ...view, dossier: null }; // the node is bought — dismiss its dossier
-      return 'repaint';
     }
     const recall = tg.closest<HTMLElement>('[data-hrecall]')?.dataset.hrecall;
     if (recall) {
@@ -814,7 +690,7 @@ export function initHeroStaff(host: HeroStaffHost): {
 
   const focus = (heroId: string): boolean => {
     if (host.state().heroes?.[heroId]?.owner !== host.me()) return false;
-    view = { sel: heroId, tab: 'overview', dossier: null };
+    view = { sel: heroId, tab: 'overview' };
     return true;
   };
   return { paneHtml, click, focus };

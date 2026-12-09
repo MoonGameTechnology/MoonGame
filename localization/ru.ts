@@ -2389,8 +2389,6 @@ export const ru: Record<string, string> = {
   'data.amber-concord': 'Янтарное согласие',
   'data.annihilate': 'Аннигиляция',
   'data.asteroid-field': 'Астероидное поле',
-  'data.asteroid-navigation': 'Астероидная навигация',
-  'data.asteroid-pilot': 'Астероидный лоцман',
   'data.spatial-rift': 'Пространственный разлом',
   'data.accretion-disk': 'Аккреционный диск',
   'data.star': 'Звезда',
@@ -2424,7 +2422,6 @@ export const ru: Record<string, string> = {
   'data.combined-arms': 'Общевойсковой бой',
   'data.commander': 'Командир',
   'data.common': 'Простой',
-  'data.convoy-impulse': 'Импульс ордера',
   'data.corridor': 'Коридор',
   'data.credit-refinery': 'Кредитный НПЗ',
   'data.credits': 'кредиты',
@@ -2445,10 +2442,7 @@ export const ru: Record<string, string> = {
   'data.empty-space': 'Пустое пространство',
   'data.energy': 'энергия',
   'data.energy-nexus': 'Энергетический узел',
-  'data.evasive-vectors': 'Манёвренность',
-  'data.false-echo': 'Ложное эхо',
   'data.interceptor': 'Перехватчик',
-  'data.fleet-uplink': 'Канал ордера',
   'data.flight-decks': 'Полётные палубы',
   'data.food': 'пища',
   'data.fort': 'Форт',
@@ -2484,9 +2478,6 @@ export const ru: Record<string, string> = {
   'data.mid': 'средняя линия',
   'data.militia': 'Ополчение',
   'data.nebula': 'Туманность',
-  'data.neural-lace': 'Нейрокружево',
-  'data.command-relay': 'Командный ретранслятор',
-  'data.command-grid': 'Командная сеть',
   'data.oceanic': 'Океаническая',
   'data.open-space': 'Открытый космос',
   'data.area-defense-battery': 'Зональное ПВО',
@@ -2501,7 +2492,6 @@ export const ru: Record<string, string> = {
   'data.void-shipworks': 'Верфи пустоты',
   'data.orbital-logistics': 'Орбитальная логистика',
   'data.ordnance-savant': 'Магистр вооружений',
-  'data.overclocked-helm': 'Разогнанный шлем',
   'data.overseer': 'Куратор',
   'data.planet': 'Планета',
   'data.planetary-bastions': 'Планетарные бастионы',
@@ -2520,7 +2510,6 @@ export const ru: Record<string, string> = {
   'data.team-10v10': 'Десятеро на десятеро',
   'data.pve-waves': 'Волны Роя',
   'data.training-range': 'Учебный полигон',
-  'data.psi-veil': 'Пси-вуаль',
   'data.radar-array': 'Радарный массив',
   'data.radar-module': 'Радар-модуль',
   'data.compact-radar': 'Компактный радар',
@@ -2566,8 +2555,6 @@ export const ru: Record<string, string> = {
   'data.shuttle': 'Шаттл',
   'data.standard': 'Стандартный',
   'data.steward-protocol': 'Протокол «Хранитель»',
-  'data.sustained-corridor': 'Устойчивый коридор',
-  'data.shared-corridor': 'Общий коридор',
   'data.strike-vectors': 'Ударные векторы',
   'data.airborne-ifv': 'Десантная машина пехоты',
   'data.tank': 'Танк',
@@ -2592,16 +2579,13 @@ export const ru: Record<string, string> = {
   'data.viceroy': 'Наместник',
   'data.void-admiral': 'Космоадмирал',
   'data.void-armadas': 'Армады Пустоты',
-  'data.void-attunement': 'Сонастройка с Пустотой',
   'data.fork-fortress': 'Крепость на развилке',
   'data.void-fortress': 'Крепость пустоты',
   'data.void-station': 'Станция Пустоты',
-  'data.void-translocator': 'Транслокатор Пустоты',
   'data.volcanic': 'Вулканическая',
   'data.warden': 'Страж',
   'data.warp-jump': 'Варп-прыжок',
   'data.warhead-miniaturization': 'Миниатюризация боеголовок',
-  'data.weak-points': 'Слабые места',
   'data.wing-commodore': 'Командор крыла',
 
   // --- diplo — Дипломатия: окно, вкладки, фильтр и сортировка ростера, названия отношений.
@@ -3489,11 +3473,7 @@ export const ru: Record<string, string> = {
   'sector-zero.academy.tokens': 'Жетоны: {n}/{goal}',
   'sector-zero.academy.tokens.join': 'Жетоны: {n}/{goal} — на {goal} герой присоединится',
   'sector-zero.academy.tab.battle': 'В бой',
-  'sector-zero.academy.tab.tree': 'Развитие',
   'sector-zero.academy.tab.stars': 'Звёзды',
-  'sector-zero.academy.node.owned': 'изучен',
-  'sector-zero.academy.node.open': 'можно изучить',
-  'sector-zero.academy.node.locked': 'закрыт',
   'sector-zero.academy.star.row': '{star}★ — слотов навыков: {slots}',
   'sector-zero.academy.star.ship': 'слот корабля «{slot}»',
   'sector-zero.chapter.hero': 'Награда: {name} присоединится к отряду',
@@ -4003,35 +3983,12 @@ export const ru: Record<string, string> = {
   'event.solar-flare': '☀️ Вспышка звезды сожгла {n} энергии',
   'event.void-anomaly': '🌀 Аномалия Пустоты питает реакторы: +{n} энергии',
 
-  'data.field-foundry': "Полевая литейная",
-  'data.hull-cutters': "Корпусные резаки",
-  'data.hull-shears': "Корпусные ножницы",
-  'data.master-batteries': "Мастерские батареи",
-  'data.master-scavenger': "Мастер-мародёр",
-  'data.reclaimed-barrels': "Перебранные стволы",
-  'data.salvage-rig': "Разборочная оснастка",
-  'data.scavenged-battery': "Трофейная батарея",
-  'data.scavenged-guns': "Трофейные орудия",
-  'data.scavenger-mastery': "Мастерство мародёра",
-  'data.wreck-optics': "Оптика обломков",
   'data.evac-transport': 'Транспорт с беженцами',
-  'hero.passive.hull-cutters.desc': 'Ещё +2% к доле трофеев, итого 5%.',
-  'hero.passive.master-batteries.desc': 'Ещё +3% к урону, итого 10%.',
-  'hero.passive.master-scavenger.desc': 'Ещё +5% к доле трофеев, итого 10%.',
-  'hero.passive.reclaimed-barrels.desc': 'Ещё +2% к урону, итого 7%.',
-  'hero.passive.scavenged-guns.desc': "+5% к урону корабля, которым командует герой.",
   'hero.passive.swarm-instinct.desc': 'Флоты Роя в радиусе 42 от Левиафана летят на 10% быстрее.',
-  'hero.passive.wreck-optics.desc': "+3% к доле трофеев в боях, где дрался этот герой.",
   'data.field-lab': 'Полевая лаборатория',
   'data.ballistic-model': 'Баллистический расчёт',
   'hero.passive.ballistic-model.desc': 'В слоте: +10% к урону флота героя.',
   'hero.passive.field-lab.desc': '+10% к доле трофеев в боях, где дрался этот герой.',
-  'hero.tree.field-foundry.desc': 'Трофейный металл переплавляется прямо в трюме и уходит в стволы: ещё +2% к урону корабля героя.',
-  'hero.tree.hull-shears.desc': 'Силовые ножницы вскрывают обшивку быстрее, чем она успевает остыть: ещё +2% к доле трофеев.',
-  'hero.tree.salvage-rig.desc': 'Захваты и резаки на подвеске: +3% к доле трофеев в боях героя.',
-  'hero.tree.scavenged-battery.desc': 'Орудия из трофейных узлов: +5% к урону корабля героя.',
-  'hero.tree.scavenger-mastery.desc':
-    'Вершина ремесла: ещё +5% к доле трофеев и +3% к урону.',
 
   // --- hero — Герои: грейды, способности (имя + описание).
   "hero.person.commander.name": "Марк Вейр",
@@ -4055,10 +4012,10 @@ export const ru: Record<string, string> = {
   'hero.ability.boarding-translocation.desc':
     'Пассивно. Герой выходит отдельным флотом рядом с вашим флотом. Для высадки флот должен стоять в выбранном узле при заказе и при завершении мобилизации.',
   'hero.ability.bulwark.desc':
-    'Временный щит: +15% к обороне своих флотов в радиусе 42 от героя на 2 часа. С командной сетью радиус растёт до 220 и 334.',
+    'Временный щит: +15% к обороне своих флотов в радиусе 42 от героя на 2 часа.',
   'hero.ability.bulwark.name': 'Бастион',
   'hero.ability.corridor.desc':
-    'Коридор к миру на дальности до 300: +50% к скорости флотов героя. Пройти может только армия героя, после её прибытия он закрывается. Улучшения держат его 6 часов, затем открывают для всех, в том числе для противника.',
+    'Коридор к миру на дальности до 300: +50% к скорости флотов героя. Пройти может только армия героя, после её прибытия он закрывается.',
   'hero.ability.corridor.name': 'Коридор',
   'hero.ability.decoy-signal.desc':
     'Подделывает радарный контакт: узел на дальности до 400 читается чужими радарами как занятый, сигнатура 8, на 4 часа. Рассыпается, когда противник подходит вплотную.',
@@ -4068,12 +4025,12 @@ export const ru: Record<string, string> = {
   'hero.ability.devour.desc':
     'Мир под бомбардировкой Левиафана через 4 часа становится мёртвым. Бой с его флотом или уход с орбиты срывают осаду.',
   'hero.ability.rally.desc':
-    'Боевой клич: +10% к урону своих флотов в радиусе 42 от героя на 2 часа. С командной сетью радиус растёт до 220 и 334.',
+    'Боевой клич: +10% к урону своих флотов в радиусе 42 от героя на 2 часа.',
   'hero.ability.rally.name': 'Сбор',
   'hero.ability.recall.desc': 'Мгновенно отзывает корабль-героя в столицу.',
   'hero.ability.recall.name': 'Отзыв',
   'hero.ability.scan.desc':
-    'Раскрывает туман в радиусе 250 вокруг цели на дальности до 400, на 3 часа. Улучшения добавляют +5% урона по врагам в зоне, затем −5% урона по своим.',
+    'Раскрывает туман в радиусе 250 вокруг цели на дальности до 400, на 3 часа.',
   'hero.ability.scan.name': 'Разведка',
   'hero.ability.warp-jump.desc':
     'Прокол пространства: корабль героя с десантом мгновенно прыгает в узел на дальности до 350, в том числе сквозь туман. Недоступен, пока корабль в бою.',
@@ -4090,40 +4047,10 @@ export const ru: Record<string, string> = {
   'hero.grade.rare': 'Редкий',
   'hero.hook.combat-damage': 'урон флотам рядом',
   'hero.hook.fleet-speed': 'скорость флота',
-  'hero.passive.convoy-impulse.desc':
-    'Флоты, начинающие перелёт из узла в радиусе 42 от героя, проходят этот перелёт на 8% быстрее.',
   'hero.passive.rally-beacon.desc':
     '+8% к урону своих флотов в радиусе 42 от героя.',
-  'hero.passive.asteroid-pilot.desc':
-    '+20% к скорости корабля героя в астероидной местности.',
   'hero.passive.vanguard-impulse.desc':
     '+10% к скорости флота героя.',
-  'hero.tree.corridor-open.desc':
-    'Открывает коридор для всех, в том числе для противника. Союзники идут по нему с ускорением +50%.',
-  'hero.tree.corridor-sustained.desc':
-    'Коридор остаётся открытым после прохода героя и держится 6 часов с момента открытия.',
-  'hero.tree.command-relay.desc':
-    'Ретранслятор добивает приказ до соседнего узла: радиус аур «Сбор» и «Бастион» растёт с 42 до 220.',
-  'hero.tree.command-grid.desc':
-    'Сеть покрывает соседей целиком: радиус аур «Сбор» и «Бастион» растёт с 220 до 334.',
-  'hero.tree.false-echo.desc':
-    'Открывает способность «Ложный сигнал».',
-  'hero.tree.fleet-uplink.desc':
-    'Нейроканал расходится на весь ордер: флоты, начинающие перелёт из узла в радиусе 42 от героя, проходят этот перелёт на 8% быстрее.',
-  'hero.tree.asteroid-navigation.desc':
-    'Ориентирование по обломкам: +20% к скорости корабля героя в астероидной местности.',
-  'hero.tree.neural-lace.desc':
-    'Имплант «мозг-штурвал»: +10% к скорости флота героя.',
-  'hero.tree.overclocked-helm.desc': 'Форсаж нейроинтерфейса открывает герою способность «Коридор».',
-  'hero.tree.psi-evasion.desc':
-    'Свои и союзные флоты в зоне «Разведки» получают на 5% меньше урона.',
-  'hero.tree.psi-veil.desc': 'Отточенное пси-зрение: открывает способность «Разведка».',
-  'hero.tree.psi-weak-points.desc':
-    'Радар читает бреши в чужой броне: флоты противника в зоне «Разведки» получают на 5% больше урона.',
-  'hero.tree.void-attunement.desc':
-    'Пси-резонанс героя воодушевляет флоты рядом: +8% к урону своих флотов в радиусе 42.',
-  'hero.tree.void-translocator.desc':
-    'Сбой коридора однажды выбросил корабль далеко за выходом, и тот вернулся целым. Теперь сбой вызывают нарочно: открывает способность «Варп-прыжок».',
   'hero.unit.commander.desc':
     'Главный герой-флагман: командный трансгуманист, усиливает флот и открывает коридоры.',
   'hero.unit.leviathan.desc':
@@ -4211,22 +4138,7 @@ export const ru: Record<string, string> = {
   'hero.stat.abilities': 'способностей',
   'hero.stat.bonuses': 'Текущие бонусы',
   'hero.stat.modules': 'модулей',
-  'hero.stat.tree-nodes': 'узлов дерева',
-  'hero.tree.ability': 'Способность',
-  'hero.tree.cooldown': 'КД {h}ч',
-  'hero.tree.cost': 'Цена',
-  'hero.tree.empty': 'Дерево пусто.',
-  'hero.tree.grants-ability': 'Открывает способность',
-  'hero.tree.grants-passive': 'Даёт пассивку',
-  'hero.tree.close': 'Закрыть',
-  'hero.tree.opens': 'Открывает',
-  'hero.tree.not-your-branch': 'не ваша ветвь',
-  'hero.tree.other-branch': 'чужая ветвь',
   'hero.tree.passive': 'Пассивка',
-  'hero.tree.range': 'дальность {r}',
-  'hero.tree.requires': 'Требует',
-  'hero.tree.unlock': 'Изучить',
-  'hero.tree.unlocked': 'изучено',
 
   // --- friends — Вкладка «Друзья» в хабе: список, заявки, присутствие.
   'friends.profile.add': 'Добавить в друзья',
@@ -5657,8 +5569,6 @@ export const ru: Record<string, string> = {
   'sector-zero.prep.saved': 'Подготовка сохранена',
   'sector-zero.prep.ship-hint': 'Стартовые корабли получат этот сет. На верфи он будет выбран по умолчанию.',
   'sector-zero.prep.shop': 'Магазин',
-  'sector-zero.prep.skill-buy': 'Изучить · {n} данных',
-  'sector-zero.prep.skill-hint': 'Открывайте связанные узлы: они дают новые способности и усиливают их эффекты.',
   'sector-zero.prep.unavailable': 'Не хватает данных или не выполнены условия.',
   'sector-zero.prep.unlock': 'Открыть · {n} данных',
   'sector-zero.prep.warrants': '+{n} ⌖',
@@ -5692,7 +5602,6 @@ export const ru: Record<string, string> = {
   'sector-zero.shop.featured': 'Предложение дня',
   'sector-zero.shop.grants.module': 'Модуль корабля',
   'sector-zero.shop.grants.research': '+{n} данных экспедиций',
-  'sector-zero.shop.grants.skill': 'Узел навыка героя',
   'sector-zero.shop.grants.warrants': '+{n} {n|Варрант|Варранта|Варрантов}',
   'sector-zero.shop.hint': 'Модули, навыки, ресурсы, чертежи редкости и жетоны героев. Открытый модуль приходит дублем. Каждый товар продаётся своими способами оплаты.',
   'sector-zero.shop.locked': 'Недоступно выбранному герою',
