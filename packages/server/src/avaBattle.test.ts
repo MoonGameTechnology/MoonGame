@@ -268,8 +268,8 @@ describe('AvA battle deck stays frozen (CORP-5)', () => {
   async function buildPastTheDeck(extras: MatchExtras | null) {
     const seed = createDevMatch(data, { now: () => 1000, time: 1000 });
     const green = seed.state.players.green!;
-    // The cruiser also costs microelectronics (CONV-12): the test is about ownership.
-    green.resources = { ...green.resources, microelectronics: 10 };
+    // The cruiser also costs microelectronics (CONV-12) and energy (BAL-3): the test is about ownership.
+    green.resources = { ...green.resources, microelectronics: 10, energy: 100 };
     green.arsenal = { hulls: ['cruiser'], modules: [] };
     const store = new MemoryMatchStore();
     await store.save(snapshotOf(seed));
@@ -358,7 +358,7 @@ it('builds with the deployed personal and corporate copies after restarting an A
   const corp = new CorpArsenalService({ corpStore: stores.corpStore, arsenalStore: items,
     rentStore: stores.corpRentStore, rosterStore: stores.rosterStore, challengeStore: stores.challengeStore, now });
   const maps = structuredClone(avaMaps.retired);
-  for (const map of maps) for (const slot of Object.values(map.slots)) slot.resources.microelectronics = 100;
+  for (const map of maps) for (const slot of Object.values(map.slots)) Object.assign(slot.resources, { microelectronics: 100, energy: 100 });
   const orch = new AvaOrchestrator({
     ...stores, data, maps, manifest: MODULE_MANIFEST_VERSION, now,
     createRoom: createAvaRoom({ stores, data, now }),

@@ -29,6 +29,7 @@ async function fixture(
 ) {
   const initial = structuredClone(createDevMatch(data, { time: 1000, now: () => 1000 }).state);
   initial.players.green!.resources.microelectronics = 10;
+  initial.players.green!.resources.energy = 100; // BAL-3: ships cost energy too
   const room = createDevMatch(data, {
     id: options.id ?? 'ordinary',
     time: 1000,

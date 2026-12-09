@@ -500,6 +500,7 @@ describe('REFM-218 — регистрация', () => {
     click('cnew');
     await settle();
     el('cr-accept').checked = true;
+    el('cr-age').checked = true;
     el('crmail').value = 'me@mail.test';
     click('crsend'); await settle();
     el('crcode').value = '012345';
@@ -666,7 +667,7 @@ describe('REFM-218 — регистрация', () => {
     expect(env.nick).toBe('Orion');
     expect(posted('/auth/register')[0]!.body).toEqual({
       login: 'Orion',
-      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, portrait: 7,
+      password: 'orbit-secret-pass', acceptedTerms: edition.sha256, ageConfirmed: true, portrait: 7,
       email: 'me@mail.test', emailTicket: 'verified-email-ticket', emailCode: '012345',
     });
     expect([cell.get('void.nick'), el('crpass').value, el('crpass2').value]).toEqual([
@@ -675,6 +676,18 @@ describe('REFM-218 — регистрация', () => {
       '',
     ]);
     expect([env.status.at(-1), env.hub]).toEqual(['', [undefined]]);
+  });
+
+  it('requires a separate age confirmation before opening commander setup', async () => {
+    const { env } = await onRegister();
+    freshAccount();
+    el('crpass').value = el('crpass2').value = 'orbit-secret-pass';
+    el('cr-age').checked = false;
+    click('crgo');
+    await settle();
+    expect(focused).toBe('cr-age');
+    expect(env.status.at(-1)).toBe(t('welcome.age-required'));
+    expect(posted('/auth/register')).toEqual([]);
   });
 
   it('смена почты требует новый код', async () => {

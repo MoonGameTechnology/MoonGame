@@ -4,6 +4,13 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  'log.territory-transfer': '{who} received {at} by agreement',
+  "treaty.transfer": "Transfer territory",
+  "treaty.transfer-world": "Choose a planet or province",
+  "treaty.transfer-empty": "No territories are available to transfer.",
+  "diplo.help.transfer": "The recipient must accept the transfer. You can transfer one territory every 24 game hours. Capitals and territories with a garrison or an ongoing battle cannot be transferred.",
+  "err.territory-transfer-cooldown": "24 game hours have not passed since your last transfer.",
+  "err.territory-transfer-blocked": "This territory cannot be transferred right now.",
   "browser.create.cards": "Resource and speedup cards",
   "browser.create.spawn": "Starting world",
   "browser.create.spawn.choose": "Player choice",
@@ -6201,6 +6208,8 @@ export const en: Record<string, string> = {
   'welcome.tagline': 'Edge of the Void',
   'privacy.read-error': 'Could not open the privacy policy. Close this window and try again.',
   'welcome.terms': 'User agreement',
+  'welcome.age-confirm': 'I confirm that I am at least 12 years old',
+  'welcome.age-required': 'Confirm that you are at least 12 years old.',
   'welcome.accept-terms': 'I accept the user agreement',
   'welcome.community-rules': 'Community rules',
   'welcome.terms-required': 'Accept the user agreement to create an account.',
@@ -6352,6 +6361,8 @@ export const en: Record<string, string> = {
   'hero.refit.in-battle': 'In battle; refit after it',
   'hero.refit.mobilizing': 'Mobilizing; refit after it',
   'hero.win.back-in': 'back in {time}',
+  'hero.win.fallen-back': 'Back in reserve in',
+  'hero.win.go-after-return': 'Mobilize after the return',
   'hero.win.go': 'Mobilize',
   'hero.win.mobilization': 'Mobilization',
   'hero.win.on-map': 'On the map: {a} of {c}',

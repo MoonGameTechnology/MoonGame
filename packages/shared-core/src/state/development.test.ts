@@ -13,17 +13,17 @@ const def = (id: string) => data.buildings[id]!;
 
 describe('planet development', () => {
   it('a level is worth Σcost / 20 + build hours, rounded', () => {
-    // Shipyard L1: (250 metal + 120 credits) / 20 + 12 h = 30.5 → 31.
-    expect(developmentOfLevel(def('shipyard'), 1)).toBe(31);
+    // Shipyard L1: (250 metal + 120 credits + 40 energy) / 20 + 12 h = 32.5 → 33.
+    expect(developmentOfLevel(def('shipyard'), 1)).toBe(33);
     // L2 — its own upgrade step: (150 + 80) / 20 + 12 h = 23.5 → 24.
     expect(developmentOfLevel(def('shipyard'), 2)).toBe(24);
   });
 
   it('an upgraded building carries every level it went through', () => {
     const yard = def('shipyard');
-    expect(buildingDevelopment(yard, 1)).toBe(31);
-    expect(buildingDevelopment(yard, 2)).toBe(31 + 24);
-    expect(buildingDevelopment(yard, 3)).toBe(31 + 24 + developmentOfLevel(yard, 3));
+    expect(buildingDevelopment(yard, 1)).toBe(33);
+    expect(buildingDevelopment(yard, 2)).toBe(33 + 24);
+    expect(buildingDevelopment(yard, 3)).toBe(33 + 24 + developmentOfLevel(yard, 3));
   });
 
   it('a pricier, longer build gives more than a cheap, quick one', () => {
@@ -39,7 +39,7 @@ describe('planet development', () => {
       { type: 'no_such_building', level: 3, hp: 1 },
     ];
     expect(planetDevelopment(data, { buildings })).toBe(
-      31 + 24 + developmentOfLevel(def('barracks'), 1),
+      33 + 24 + developmentOfLevel(def('barracks'), 1),
     );
     expect(planetDevelopment(data, { buildings: [] })).toBe(0);
   });

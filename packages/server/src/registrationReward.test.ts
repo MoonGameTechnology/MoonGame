@@ -176,7 +176,7 @@ it('recovers after an interrupted registration hook; session-only API refuses fo
     const created = await app.inject({
       method: 'POST',
       url: '/auth/register',
-      payload: { login: 'MedalNewcomer', password: 'Saffron planets arrive 2049!', ...await inbox.confirmation(app, 'medal@example.test') },
+      payload: { ageConfirmed: true, login: 'MedalNewcomer', password: 'Saffron planets arrive 2049!', ...await inbox.confirmation(app, 'medal@example.test') },
     });
     expect(created.statusCode).toBe(201);
     const id = created.json<{ accountId: string }>().accountId;

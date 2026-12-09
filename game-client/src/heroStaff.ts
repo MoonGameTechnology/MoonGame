@@ -191,12 +191,12 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
 
   // Roster: the ring and one status line say where each hero is (HPR-1.8.3 mock-up); the
   // «on the map a of c» count sits in the window's head (`heroWindow.ts`).
-  let chips = `<div class="hx-chips">`; let statusLabel = '';
+  let chips = `<div class="hx-chips">`; let statusLabel = ''; let statusTone = '';
   for (const h of mine) {
     const d = h.archetype !== undefined ? data.heroes[h.archetype] : undefined;
     const ring = heroRingOf(state, h);
     const st = heroStatusHtml(state, h);
-    if (h.id === hero.id) statusLabel = st;
+    if (h.id === hero.id) { statusLabel = st; statusTone = ring.tone; }
     chips +=
       `<button class="hx-chip g-${heroGradeKey(h.grade)}${h.id === hero.id ? ' sel' : ''}${d?.branch === 'psionic' ? ' ps' : ''}" data-hsel="${h.id}">` +
       `${ringedPortraitHtml(h.archetype, ring)}<span class="hx-cname" title="${esc(heroDisplayName(h))}">${esc(heroDisplayName(h))}</span>` +
@@ -221,7 +221,9 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const unqueue = hero.mobilization?.queued
     ? `<button class="hx-btn btn-second danger" data-hcancel="${esc(hero.id)}">${t('hero.win.cancel')}</button>` : '';
   const deploy = mobilizing ? `<span class="hx-note">${mobilizing}</span>${unqueue}` : dead && ((hero.stars === undefined && state.techRules?.ruleset !== 'main') || (hero.cooldowns.respawn ?? 0) > state.time)
-    ? `<span class="hx-dead">${t('hero.hq.dead')}${hero.stars !== undefined && hero.cooldowns.respawn ? ' · ' + liveTimerHtml(hero.cooldowns.respawn, 'hms') : ''}</span>`
+    ? (hero.cooldowns.respawn ?? 0) > state.time
+      ? heroFallenHtml(hero.cooldowns.respawn!)
+      : `<span class="hx-dead">${t('hero.hq.dead')}</span>`
     : fleet
       ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>` + recall
       : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
@@ -236,7 +238,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     (def?.branch
       ? `<span class="hx-tag">${esc(t(HERO_BRANCH_RU[def.branch] ?? def.branch))}</span>`
       : '') +
-    `<span class="hx-role">${esc(tData(def?.name ?? ''))}</span><span class="pw-hero-status">${statusLabel}</span></div>` +
+    `<span class="hx-role">${esc(tData(def?.name ?? ''))}</span><span class="pw-hero-status t-${statusTone}">${statusLabel}</span></div>` +
     `</div>`;
 
 
@@ -303,6 +305,14 @@ function heroDeployActions(state: GameState, me: string, hero: HeroInst, label: 
   const worlds = heroDeployWorlds(state, me, hero);
   return `<div class="hw-mobilize"><div class="hw-mob-info"><b>${t('hero.win.mobilization')}</b>${priced ? `<span class="hw-mob-cost">${priced}</span>` : ''}<small class="hw-own">${t('hero.win.own-timer')}</small></div>` +
     `<div class="hw-mob-go"><button class="hx-btn btn-main" data-hspawn="${esc(hero.id)}"${worlds.length ? '' : ' disabled'}${off}>${esc(label)}</button></div>${land}</div>`;
+}
+
+/** A fallen hero (HPR-1.8.3 mock-up): the return countdown is the screen's news, so it is
+ *  set large, and the mobilize button stays in its place, greyed, saying when it wakes. */
+function heroFallenHtml(respawnAt: number): string {
+  return `<div class="hw-fallen"><div class="hw-fallen-info"><small>${t('hero.win.fallen-back')}</small>` +
+    `<b class="hw-fallen-time">${liveTimerHtml(respawnAt, 'hms')}</b></div>` +
+    `<button class="hx-btn btn-main" data-hfallen disabled>${t('hero.win.go-after-return')}</button></div>`;
 }
 
 /** The phone strip's word under a ring (owner's mock-up): the countdown alone while one
@@ -402,7 +412,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     if (ab === innate && data.heroPassives[ab]) {
       const effect = data.heroPassives[ab]!;
       bays.push(`<div class="hx-bay on">${collectionArt('skill', ab)}<div class="hx-grow"><span class="hx-an">${esc(tData(effect.name))}${cardSuffix(ab)}</span>` +
-        skillInformation(tData(effect.name), cardDescription(ab, t(effect.description ?? ''), hero.skillRanks)) +
+        skillInformation(tData(effect.name), cardDescription(ab, t(effect.description ?? ''), hero.skillRanks), collectionArt('skill', ab)) +
         `</div><span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span></div>`);
       continue;
     }
@@ -411,7 +421,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
       // A worn passive has nothing to cast: it simply acts while it sits here.
       bays.push(
         `<div class="hx-bay on">${collectionArt('skill', ab)}<div class="hx-grow"><span class="hx-an">${esc(tData(pd.name))}</span>` +
-          `${skillInformation(tData(pd.name), t(pd.description ?? ''))}</div>` +
+          `${skillInformation(tData(pd.name), t(pd.description ?? ''), collectionArt('skill', ab))}</div>` +
           `<div class="hx-bayact"><span class="hx-badge on">${t('hero.tree.passive')}</span>` +
           `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>` +
           `</div></div>`,
@@ -429,7 +439,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
           : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
     bays.push(
       `<div class="hx-bay on">${collectionArt('skill', ab)}<div class="hx-grow"><span class="hx-an">${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
-        `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>` +
+        `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks), collectionArt('skill', ab))}</div>` +
         `<div class="hx-bayact">${cast}` +
         (ab === innate ? `<span class="hx-badge">🔒 ${t('arsenal.heroes.skills')}</span>` : `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>`) +
         `</div></div>`,
@@ -468,7 +478,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
       poolHtml +=
         `<div class="hx-row${free > 0 && !needsHull(ab) ? '' : ' dim'}"><div class="hx-grow">` +
         `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(pd.name))}</span>` +
-        `${skillInformation(tData(pd.name), t(pd.description ?? ''))}<span class="hx-badge">${t('hero.tree.passive')}</span></div>${action}</div>`;
+        `${skillInformation(tData(pd.name), t(pd.description ?? ''), collectionArt('skill', ab))}<span class="hx-badge">${t('hero.tree.passive')}</span></div>${action}</div>`;
       continue;
     }
     const ad = data.heroAbilities[ab]!;
@@ -482,13 +492,13 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     poolHtml +=
       `<div class="hx-row${perk || (free > 0 && !needsHull(ab)) ? '' : ' dim'}"><div class="hx-grow">` +
       `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
-      `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>${action}</div>`;
+      `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks), collectionArt('skill', ab))}</div>${action}</div>`;
   }
 
   return (
     `<div class="hx-h pw-ability-heading"><b>${t('production.abilities')}</b><span>${t('hero.slot.head', { u: worn.length, n: slots })}</span></div>` +
     `<div class="hx-bays ha-ability-grid">${bays.join('')}</div>` +
-    perks.map(ab => `<div class="pw-hero-perk">${collectionArt('skill', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''))}</div>`).join('') +
+    perks.map(ab => `<div class="pw-hero-perk">${collectionArt('skill', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''), collectionArt('skill', ab))}</div>`).join('') +
     // HPR-1.8.3: the pool is always in view, as tiles under the worn ones (owner's mock-up).
     `<section class="pw-hero-pool"><header class="hw-pool-head">${t('hero.slot.pool')}</header><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p>`}</div></section>`
   );

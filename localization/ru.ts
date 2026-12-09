@@ -7,6 +7,13 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  'log.territory-transfer': '{who} получил территорию {at} по договору',
+  "treaty.transfer": "Передать территорию",
+  "treaty.transfer-world": "Выберите планету или провинцию",
+  "treaty.transfer-empty": "Нет территорий, доступных для передачи.",
+  "diplo.help.transfer": "Территория перейдёт игроку после его согласия. Передавать можно одну территорию каждые 24 игровых часа. Столицы и территории с гарнизоном или боем передавать нельзя.",
+  "err.territory-transfer-cooldown": "После предыдущей передачи ещё не прошло 24 игровых часа.",
+  "err.territory-transfer-blocked": "Эту территорию сейчас нельзя передать.",
   "browser.create.cards": "Карточки ресурсов и ускорений",
   "browser.create.spawn": "Стартовый мир",
   "browser.create.spawn.choose": "Выбирает игрок",
@@ -6205,6 +6212,8 @@ export const ru: Record<string, string> = {
   'welcome.tagline': 'Грань пустоты',
   'privacy.read-error': 'Не удалось открыть политику. Закройте окно и попробуйте ещё раз.',
   'welcome.terms': 'Пользовательское соглашение',
+  'welcome.age-confirm': 'Подтверждаю, что мне исполнилось 12 лет',
+  'welcome.age-required': 'Подтвердите, что вам исполнилось 12 лет.',
   'welcome.accept-terms': 'Я принимаю пользовательское соглашение',
   'welcome.community-rules': 'Правила сообщества',
   'welcome.terms-required': 'Чтобы создать аккаунт, примите пользовательское соглашение.',
@@ -6356,6 +6365,8 @@ export const ru: Record<string, string> = {
   'hero.refit.in-battle': 'Идёт бой, переоснащение после него',
   'hero.refit.mobilizing': 'Идёт мобилизация, переоснащение после неё',
   'hero.win.back-in': 'вернётся через {time}',
+  'hero.win.fallen-back': 'Вернётся в резерв через',
+  'hero.win.go-after-return': 'Мобилизовать — после возвращения',
   'hero.win.go': 'Мобилизовать',
   'hero.win.mobilization': 'Мобилизация',
   'hero.win.on-map': 'На карте {a} из {c}',

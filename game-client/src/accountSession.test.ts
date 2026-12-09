@@ -180,11 +180,12 @@ describe('REFM-215 — вход или регистрация', () => {
     const { acc, env } = await boot();
     server = (url) =>
       url.endsWith('/auth/login') ? reply(401, {}) : reply(201, { token: 'T-new' });
-    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', { email: 'a@b.c', terms: 'test-edition', emailTicket: 'challenge', emailCode: '123456' })).toBe('T-new');
+    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', { email: 'a@b.c', terms: 'test-edition', ageConfirmed: true, emailTicket: 'challenge', emailCode: '123456' })).toBe('T-new');
     expect(sent('/auth/register')).toEqual({
       login: 'Ivan',
       password: 'secret-pass',
       email: 'a@b.c', emailTicket: 'challenge', emailCode: '123456', acceptedTerms: 'test-edition',
+      ageConfirmed: true,
     });
     expect(acc.sessionToken(BASE)).toBe('T-new');
     expect(env.notes).toEqual(['✔ ' + t('acc.created')]);

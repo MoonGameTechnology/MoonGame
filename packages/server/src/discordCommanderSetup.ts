@@ -18,8 +18,9 @@ export function registerDiscordCommanderSetup(app: FastifyInstance, deps: Discor
     reply.header('Cache-Control', 'no-store');
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const body = request.body;
-    if (!closedInput(body, ['ticket', 'login', 'portrait', 'acceptedTerms', 'email', 'emailTicket', 'emailCode']) || typeof body.ticket !== 'string')
+    if (!closedInput(body, ['ticket', 'login', 'portrait', 'acceptedTerms', 'email', 'emailTicket', 'emailCode', 'ageConfirmed']) || typeof body.ticket !== 'string')
       return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+    if (body.ageConfirmed !== true) return reply.code(400).send({ error: 'E_AGE_REQUIRED' });
     let subject;
     try {
       const { payload } = await jwtVerify(body.ticket, key, { algorithms: ['HS256'], audience, currentDate: new Date(now()) });

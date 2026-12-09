@@ -669,6 +669,12 @@ export const HERO_TREE_SOLO_MIGRATION = after(PLANET_ASSAULT_SOLO_MIGRATION, {
 export const FLAGSHIP_HULLS_SOLO_MIGRATION = after(HERO_TREE_SOLO_MIGRATION, {
   toData: '0.1.109', toDataHash: '1f4c6834f8bcd0', toRules: '0a0d297efbe323',
 });
+/** BAL-3: food joins the price of ground troops, energy the price of ships, research and
+ *  heavy buildings; PvE home worlds start with a farm. An order already paid for keeps its
+ *  old bill: the price is charged when ordered, never again. */
+export const RESOURCE_PRICES_SOLO_MIGRATION = after(FLAGSHIP_HULLS_SOLO_MIGRATION, {
+  toData: '0.1.110', toDataHash: '1dfd328b59e6a6', toRules: '07e6d43c6abd26',
+});
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
@@ -757,4 +763,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PLANET_ASSAULT_SOLO_MIGRATION,
   HERO_TREE_SOLO_MIGRATION,
   FLAGSHIP_HULLS_SOLO_MIGRATION,
+  RESOURCE_PRICES_SOLO_MIGRATION,
 ];

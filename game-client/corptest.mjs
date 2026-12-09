@@ -64,7 +64,7 @@ try {
     const password = randomBytes(24).toString('base64url');
     const registered = await fetch(`${base}/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...await inbox.verification(base), login: `Builder${locale}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: `Builder${locale}`, password }),
     });
     assert.equal(registered.status, 201);
     const { token } = await registered.json();

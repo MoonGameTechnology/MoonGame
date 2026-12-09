@@ -180,6 +180,7 @@ const PLAYER_EXPOSURE: Record<keyof Player, 'public' | 'owner-private' | 'filter
   heroSkillPresets: 'owner-private',
   arsenal: 'owner-private', // что соперник МОЖЕТ построить
   speedup: 'owner-private', // сколько соперник заплатил за ускорение (TEC-3)
+  territoryTransferReadyAt: 'owner-private',
 };
 
 /** Ключи, которых нет в `GameState`, — их ДОБАВЛЯЕТ сама проекция. */
@@ -276,6 +277,7 @@ function maximalState(): GameState {
         heroSkillPresets: { commander: ['rally'] },
         arsenal: { hulls: ['scout'], modules: [] },
         speedup: { usedHours: 2, day: 1, dayHours: 2 },
+        territoryTransferReadyAt: 1234,
       },
       // Соперник: те же поля, засеянные канарейками.
       [RIVAL]: {
@@ -302,6 +304,7 @@ function maximalState(): GameState {
         heroSkillPresets: { commander: ['CANARY_skill'] },
         arsenal: { hulls: ['CANARY_hull'], modules: [] },
         speedup: { usedHours: 77, day: 7, dayHours: 7 },
+        territoryTransferReadyAt: 5678,
       },
     },
     planets: {

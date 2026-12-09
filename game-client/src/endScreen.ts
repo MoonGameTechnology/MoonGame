@@ -110,7 +110,7 @@ export function endScreenHtml(
   const { place, of, total } = placementOf(sc, me);
   const provinces = mine?.controlledPlanets ?? view.worldsFallback;
   const elapsed = Math.max(0, (state.match?.endedAt ?? state.time) - (state.startedAt ?? 0));
-  const dur = esc(view.fmtStamp(elapsed, { day: true, time: true }));
+  const dur = esc(view.fmtStamp(elapsed, { day: true, time: false }));
   const cls = end.won ? 'win' : end.draw ? 'draw' : 'lose';
   // Боевой счёт PvE-матча (PVR-6.20): сколько своих погибло и сколько чужих уничтожено.
   // Считает ядро (`state.pve.tally`), панель только показывает; нет записи — нули.
@@ -118,10 +118,10 @@ export function endScreenHtml(
   // Счёт, место и таблица — не про забег Sector Zero (решение владельца 2026-09-24): победа
   // в нём — выстоять волны, а место среди ИИ-соседей ничего не значит. И не про полигон.
   const scored = end.runReward === undefined && !end.training;
-  const stat = (icon: EndIcon, label: string, value: string | number, extra = ''): string =>
-    `<li class="es-stat${extra}">${endIcon(icon)}<span class="es-k">${label}</span><b class="es-v">${value}</b></li>`;
-  const sum = (label: string, value: string, extra = ''): string =>
-    `<div class="es-sum-i${extra}"><dt class="es-kick">${label}</dt><dd>${value}</dd></div>`;
+  const stat = (icon: EndIcon, label: string, value: number): string =>
+    `<li class="es-stat">${endIcon(icon)}<span class="es-k">${label}</span><b class="es-v">${value}</b></li>`;
+  const sum = (label: string, value: string, icon?: EndIcon): string =>
+    `<div class="es-sum-i"><dt class="es-kick">${icon ? endIcon(icon) : ''}${label}</dt><dd>${value}</dd></div>`;
   // ×2 (`run.double`) — сразу под наградой, которую удваивает, и только под разбивкой
   // ЭТОГО забега: без неё удвоилась бы награда прошлого. Кнопка называет и ролик, и сколько
   // придёт (п. 4.5.1).
@@ -148,12 +148,11 @@ export function endScreenHtml(
     (scored
       ? sum(t('end.rank'), `${place}<small> / ${of}</small>`) + sum(t('end.points'), nfmt(total))
       : '') +
-    sum(t('end.duration'), dur, ' dur') +
+    sum(t('end.time'), dur, 'clock') +
     `</dl></header>` +
     `<div class="es-body"><div class="es-side">` +
     `<section class="es-sec"><h3 class="es-kick">${t('end.empire')}</h3>` +
-    `<ul class="es-stats${tally ? ' tri' : ''}">` +
-    stat('clock', t('end.time'), dur, ' dur') +
+    `<ul class="es-stats">` +
     stat('province', t('end.provinces'), provinces) +
     stat('fleet', t('end.fleets'), mine?.fleets ?? 0) +
     stat('troops', t('end.units'), mine?.units ?? 0) +
@@ -189,7 +188,7 @@ function rewardLine(end: MatchEnd): string {
     return `<div class="es-xp">${t('sector-zero.end.reward', { n: end.runReward })}</div>`;
   if (end.xp <= 0) return '';
   return (
-    `<div class="es-xp es-stat">${endIcon('xp')}<span class="es-k">${t('end.xp.label')}</span><b class="es-v">+${end.xp}</b>` +
+    `<div class="es-xp es-stat es-reward-tile">${endIcon('xp')}<span class="es-k">${t('end.xp.label')}</span><b class="es-v">+${end.xp}</b>` +
     (end.levelUp !== null ? `<span class="lvl">${t('end.level-up', { lvl: end.levelUp })}</span>` : '') +
     `</div>`
   );
@@ -214,7 +213,7 @@ function standingsHtml(
       return (
         `<li class="es-tr${r.me ? ' me' : ''}"><span class="es-place">${r.place}</span>` +
         `<span class="es-who"><i class="es-stripe"${color}></i><span class="es-nm"><b>${esc(p?.name ?? r.seat)}</b>` +
-        `<small class="es-fac">${esc(sub)}</small><small class="es-pts-m">${t('end.points.n', { n: r.total })}</small></span></span>` +
+        `<small class="es-fac">${esc(sub)}</small><small class="es-pts-m">${t('end.points.n', { n: r.total })} · ${t('end.provinces')}: ${r.provinces}</small></span></span>` +
         `<span class="es-pts">${nfmt(r.total)}</span><span class="es-prov">${r.provinces}</span>` +
         (likes ? `<span class="es-lk">${likes.cell(r.seat)}</span>` : '') +
         `</li>`

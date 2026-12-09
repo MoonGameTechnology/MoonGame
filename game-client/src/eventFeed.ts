@@ -669,7 +669,7 @@ export function handleEvents(events: DomainEvent[]) {
         // всплывающем сообщении, ни в сводке возвращения.
         if (captureHeard(p.owner, p.from, ME))
           note(
-            t('log.capture', {
+            t(p.via === 'transfer' ? 'log.territory-transfer' : 'log.capture', {
               who: NAME[p.owner as string] ?? (p.owner as string),
               at: game.placeName(p.planetId as string),
             }),

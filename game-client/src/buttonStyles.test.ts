@@ -343,7 +343,9 @@ describe('три стиля кнопок (UIX-11.1)', () => {
     const main = tags
       .filter((tag) => tag.includes('btn-main'))
       .map((tag) => /data-(\w+)/.exec(tag)?.[1]);
-    expect(main).toEqual(['mkgo', 'hspawn', 'corpact', 'corpact']);
+    // `hfallen` — погашенная «Мобилизовать» павшего героя: она стоит на месте `hspawn` в
+    // другой ветке той же формы, так что главная кнопка на форме по-прежнему одна.
+    expect(main).toEqual(['mkgo', 'hspawn', 'hfallen', 'corpact', 'corpact']);
     expect(src).toContain('class="cbtn2 btn-main" data-corpact="create"');
     expect(src).toContain('class="cbtn2 wide btn-main" data-corpact="build"');
     expect(src).toMatch(/class="pw-skill-remove btn-x"[^>]* data-hunequip=/);

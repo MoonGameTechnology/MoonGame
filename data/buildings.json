@@ -25,7 +25,8 @@
     "name": "Metal Extractor II",
     "cost": {
       "metal": 300,
-      "credits": 120
+      "credits": 120,
+      "energy": 30
     },
     "buildTimeHours": 18,
     "produces": {
@@ -40,7 +41,8 @@
     "name": "Orbital Shipyard",
     "cost": {
       "metal": 250,
-      "credits": 120
+      "credits": 120,
+      "energy": 40
     },
     "buildTimeHours": 12,
     "produces": {},
@@ -156,7 +158,8 @@
     "cost": {
       "metal": 240,
       "credits": 140,
-      "microelectronics": 30
+      "microelectronics": 30,
+      "energy": 40
     },
     "buildTimeHours": 6,
     "hp": 30,
@@ -423,7 +426,8 @@
     "name": "Microelectronics Fab",
     "cost": {
       "metal": 180,
-      "credits": 100
+      "credits": 100,
+      "energy": 40
     },
     "buildTimeHours": 6,
     "produces": {
@@ -511,7 +515,8 @@
     "name": "Vehicle Factory",
     "cost": {
       "metal": 150,
-      "credits": 60
+      "credits": 60,
+      "energy": 30
     },
     "buildTimeHours": 6,
     "hp": 25,
@@ -676,7 +681,8 @@
     "name": "Void Fortress",
     "cost": {
       "metal": 180,
-      "credits": 60
+      "credits": 60,
+      "energy": 40
     },
     "buildTimeHours": 6,
     "hp": 70,
@@ -835,7 +841,8 @@
     "name": "Void Shield Array",
     "cost": {
       "metal": 170,
-      "microelectronics": 30
+      "microelectronics": 30,
+      "energy": 30
     },
     "buildTimeHours": 6,
     "hp": 22,
@@ -932,7 +939,8 @@
     "name": "Fortress Shipyard",
     "cost": {
       "metal": 250,
-      "credits": 120
+      "credits": 120,
+      "energy": 40
     },
     "buildTimeHours": 12,
     "produces": {},
@@ -1069,7 +1077,8 @@
     "name": "Fortress Fabricator",
     "cost": {
       "metal": 180,
-      "credits": 100
+      "credits": 100,
+      "energy": 40
     },
     "buildTimeHours": 6,
     "produces": {
@@ -1184,7 +1193,8 @@
     "name": "Fortress Shield Generator",
     "cost": {
       "metal": 170,
-      "microelectronics": 30
+      "microelectronics": 30,
+      "energy": 30
     },
     "buildTimeHours": 6,
     "hp": 22,

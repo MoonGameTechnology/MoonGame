@@ -324,8 +324,8 @@ describe('глава I: простая оборона доходит до вер
       s = advance(s, hour * HOUR).state;
       if (s.match.status === 'ended') return { state: s, endedAtHour: hour };
       const r = s.players.p1!.resources;
-      if ((r.metal ?? 0) >= 55 && (r.credits ?? 0) >= 15) apply(buildUnit('p1', home, 'heavy_infantry', 1));
-      else if ((r.metal ?? 0) >= 15) apply(buildUnit('p1', home, 'militia', 1));
+      if ((r.metal ?? 0) >= 55 && (r.credits ?? 0) >= 15 && (r.food ?? 0) >= 15) apply(buildUnit('p1', home, 'heavy_infantry', 1));
+      else if ((r.metal ?? 0) >= 15 && (r.food ?? 0) >= 5) apply(buildUnit('p1', home, 'militia', 1));
       drivers.runAI();
       drivers.autoEngage();
       drivers.checkFleetClashes();

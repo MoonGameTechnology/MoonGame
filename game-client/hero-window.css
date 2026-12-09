@@ -68,6 +68,14 @@ body.mobile-ui #hero-chip:not([hidden]){position:fixed;z-index:27;left:8px;top:c
 body.mobile-ui #hero-chip .hw-ring{width:28px;height:28px;}
 body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 
+/* Павший герой (макет HPR-1.8.3): срок возвращения — главное на экране, кнопка
+   мобилизации стоит на своём месте погашенной и говорит, когда проснётся. */
+#heroes.pw-production #herobody .pw-hero-status.t-dead{color:var(--red);}
+#heroes.pw-production #herobody .pw-hero-status.t-refit{color:var(--amber);}
+#heroes .hw-fallen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%;}
+#heroes .hw-fallen-info{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0;}
+#heroes .hw-fallen-info small{color:var(--dim);font-size:var(--fs-caption);}
+#heroes .hw-fallen-time{color:var(--red);font-size:var(--fs-title);font-variant-numeric:tabular-nums;}
 @media (max-width:700px){
   #heroes.pw-production #herobody .hw-layout{grid-template-columns:minmax(0,1fr);gap:10px;}
   #heroes.pw-production #herobody .hw-roster{position:static;}
@@ -97,6 +105,10 @@ body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-of
   #heroes .hw-mob-info > :is(b,.hw-own){display:none;}
   #heroes .hw-mob-go{flex:1 1 0;min-width:0;}
   #heroes .hw-mob-go .btn-main{flex:1 1 auto;}
+  #heroes .hw-fallen{gap:6px;}
+  #heroes .hw-fallen .btn-main{flex:1 1 100%;}
+  #heroes.pw-production .pw-skill-description[open]{inset:auto 0 0 0;width:100%;max-height:70%;padding:6px 16px calc(16px + env(safe-area-inset-bottom));
+    transform:none;border-width:1px 0 0;border-radius:16px 16px 0 0;}
 }
 
 /* Навыки — плитки с иконкой: надетые сверху (пустой слот — «+», закрытый — замок со
@@ -115,7 +127,11 @@ body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-of
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bayact{margin-top:4px;align-items:center;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-badge{white-space:normal;line-height:1.2;text-align:center;}
 #heroes.pw-production #herobody .hw-skills .pw-hero-pool .ha-ability-grid > p{grid-column:1 / -1;margin:0;color:var(--dim);}
-#heroes.pw-production #herobody .hw-skills .ha-ability-grid .pw-skill-description{position:absolute;inset:4px auto auto 4px;}
+#heroes.pw-production #herobody .hw-skills .ha-ability-grid .pw-skill-description:not([open]){position:absolute;inset:4px auto auto 4px;}
+/* Описание навыка: картинка навыка слева от текста; на ПК — окно по центру, на телефоне —
+   панель снизу, под большой палец (макет HPR-1.8.3). */
+#heroes.pw-production .pw-skill-description[open] .hx-note{display:flow-root;text-align:left;color:var(--ink);font-size:var(--fs-body);line-height:1.45;}
+#heroes.pw-production .pw-skill-description[open] .hx-note > .art-skill{display:block;float:left;width:72px;height:72px;margin:2px 12px 4px 0;border-radius:10px;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .pw-skill-remove{position:absolute;inset:4px 4px auto auto;}
 #heroes.pw-production #herobody .hw-skills .hx-bays .hx-bay.off{justify-content:center;color:var(--dim);font-size:var(--fs-caption);}
 #heroes.pw-production #herobody .hw-skills .pw-hero-pool{margin-top:10px;}

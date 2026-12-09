@@ -5,6 +5,7 @@ import { getStance, hasMapShare, offerKey, offerInvolves, pairHas, pairKey } fro
 const id = z.string().min(1).max(128);
 const revision = z.number().int().positive().safe();
 const side = z.object({
+  territory: id.optional(),
   passage: z
     .object({ provinces: z.array(id).min(1).max(128).nullable(), landing: z.boolean() })
     .optional(),

@@ -239,7 +239,7 @@ try {
     '/auth/register',
     {
       method: 'POST',
-      body: JSON.stringify({ ...await inbox.verification(base),
+      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true,
         login: `StewardSmoke${randomBytes(4).toString('hex')}`,
         password: `Smoke-aA1-${randomBytes(24).toString('base64url')}`,
       }),

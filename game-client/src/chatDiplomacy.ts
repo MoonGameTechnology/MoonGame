@@ -29,6 +29,7 @@ interface Host {
 const explanations: Record<string, string> = {
   passage: 'diplo.help.passage',
   trade: 'diplo.help.trade',
+  transfer: 'diplo.help.transfer',
   maps: 'diplo.help.maps',
   pact: 'diplo.help.pact',
   alliance: 'diplo.help.alliance',
@@ -71,7 +72,7 @@ function choices(host: Host, seat: string): Choice[] {
       if (id === 'trade' && !supportsSessionTrade()) continue;
       if (
         treatyHistory(s, me, seat).some(
-          (row) => row.status === 'pending' && isTradeTreaty(row) === (id === 'trade'),
+          (row) => row.status === 'pending' && !row.give.territory && isTradeTreaty(row) === (id === 'trade'),
         )
       )
         continue;
@@ -82,6 +83,19 @@ function choices(host: Host, seat: string): Choice[] {
         run: () => host.treaty(seat, id),
       });
     }
+  }
+  if (active && current !== 'war' && !actor?.ai && !other?.ai && !actor?.npc && !other?.npc &&
+    supportsMatchAction('diplomacy.transfer')) {
+    const cooling = (actor?.territoryTransferReadyAt ?? 0) > s.time;
+    const pending = treatyHistory(s, me, seat).some(row => row.status === 'pending' && row.give.territory);
+    items.push({
+      id: 'transfer',
+      section: 'consent',
+      label: t('treaty.transfer'),
+      disabled: cooling || pending,
+      hint: cooling ? t('err.territory-transfer-cooldown') : pending ? t('treaty.pending') : undefined,
+      run: () => host.treaty(seat, 'transfer'),
+    });
   }
   if (active && current !== 'war' && supportsMatchAction('diplomacy.mapshare')) {
     const live = hasMapShare(s, me, seat),

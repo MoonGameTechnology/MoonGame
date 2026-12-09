@@ -8,15 +8,16 @@ import { heroFlagshipStats } from './heroFlagshipView';
 import { displayUnit } from './format';
 import { holoIcon } from './holographicIcons';
 
-export function skillInformation(name: string, description: string): string {
-  return information(name, esc(description));
+/** `art` — the skill's picture for the opened sheet (already-built markup, `collectionArt`). */
+export function skillInformation(name: string, description: string, art = ''): string {
+  return information(name, esc(description), art);
 }
 
 /** Canonical moduleEffect markup is already escaped by its renderer. */
 export function moduleInformation(name: string, effects: string): string { return information(name, effects); }
 
-function information(name: string, content: string): string {
-  return `<details class="pw-skill-description"><summary aria-label="${t('production.info')}">${INFO_ICON}<span>${esc(name)}</span></summary><div class="hx-note">${content}</div></details>`;
+function information(name: string, content: string, art = ''): string {
+  return `<details class="pw-skill-description"><summary aria-label="${t('production.info')}">${INFO_ICON}<span>${esc(name)}</span></summary><div class="hx-note">${art}${content}</div></details>`;
 }
 
 /**

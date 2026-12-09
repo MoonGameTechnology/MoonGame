@@ -122,7 +122,7 @@ describe('HTTP investigation evidence', () => {
         body: JSON.stringify(body),
       });
     try {
-      const registered = await post('/auth/register', { login: 'аtt_probe', password });
+      const registered = await post('/auth/register', { ageConfirmed: true, login: 'аtt_probe', password });
       expect(registered.status).toBe(201);
       const first = (await registered.json()) as { token: string; accountId: string };
       await (await post('/auth/logout', {}, first.token)).text();

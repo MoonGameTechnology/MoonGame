@@ -141,8 +141,8 @@ try {
   await start();
   const aCreds = { login: 'DrillDelete', password: randomBytes(24).toString('base64url') };
   const bCreds = { login: 'DrillKeep', password: randomBytes(24).toString('base64url') };
-  const a = await api('/auth/register', { ...aCreds, ...await inbox.verification(base, 'synthetic-delete@example.invalid') });
-  const b = await api('/auth/register', { ...bCreds, ...await inbox.verification(base) });
+  const a = await api('/auth/register', { ...aCreds, ...await inbox.verification(base, 'synthetic-delete@example.invalid'), ageConfirmed: true });
+  const b = await api('/auth/register', { ...bCreds, ...await inbox.verification(base), ageConfirmed: true });
   assert.equal(a.status, 201); assert.equal(b.status, 201);
   assert.equal((await api('/auth/login', { ...aCreds, password: '' })).status, 400);
   record('real HTTP registration; empty password cannot log in; least-privilege runtime boots');

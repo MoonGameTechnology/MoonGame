@@ -1324,7 +1324,7 @@ export class MatchRoom {
     const { state: st, events, steps } = advanced;
     if (fromPlayer && !MATCH_PURCHASES_ENABLED && action.type === 'queue.finish')
       return { kind: 'rejected', code: 'E_GOLD_OFF', state: st, events, steps };
-    if (blockedPublicText(action) || (action.type === 'diplomacy.treaty' && blocksTreatyOrder(st, action.playerId, action.payload))) return { kind: 'rejected', code: 'E_BAD_PAYLOAD', state: st, events, steps };
+    if (blockedPublicText(action) || ((action.type === 'diplomacy.treaty' || action.type === 'diplomacy.transfer') && blocksTreatyOrder(st, action.playerId, action.payload))) return { kind: 'rejected', code: 'E_BAD_PAYLOAD', state: st, events, steps };
     const result = this.reduceAction(advanced.state, action, at);
     if (!result.ok) {
       // SRV-1: действие отвергнуто, но догон уже посчитан и его события (прилёты, бои,
