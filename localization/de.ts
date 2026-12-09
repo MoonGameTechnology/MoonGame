@@ -2996,7 +2996,6 @@ export const de: Record<string, string> = {
   'end.board': 'Spielfeld ansehen',
   'end.destroyed': 'Zerstört',
   'end.draw': 'Unentschieden',
-  'end.duration': 'Dauer',
   'end.fleets': 'Flotten',
   'end.lost': 'Verloren',
   'end.level-up': '★ Neue Stufe {lvl}',
