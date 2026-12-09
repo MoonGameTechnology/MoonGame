@@ -2998,7 +2998,6 @@ export const es: Record<string, string> = {
   'end.board': 'Ver tabla',
   'end.destroyed': 'Destruido',
   'end.draw': 'Empate',
-  'end.duration': 'Duración',
   'end.fleets': 'Flotas',
   'end.lost': 'Perdido',
   'end.level-up': '★ Nuevo nivel {lvl}',

@@ -3576,7 +3576,6 @@ export const ko: Record<string, string> = {
   'end.board': '스코어보드 보기',
   'end.destroyed': '격파',
   'end.draw': '무승부',
-  'end.duration': '지속 시간',
   'end.fleets': '함대',
   'end.lost': '손실',
   'end.level-up': '★ 레벨 {lvl} 달성',
