@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { termsEdition } from '../game-client/registrationDocuments.mjs';
+import { withPageCsp } from './page-csp.mjs';
 import { validateRelease, policyDocument, rustoreAppName } from './rustore-config.mjs';
 const config = validateRelease(JSON.parse(readFileSync(process.env.RUSTORE_CONFIG_FILE, 'utf8')));
 if (existsSync('android')) throw Error('E_RUSTORE_DIRTY_ANDROID');
@@ -19,6 +20,6 @@ if (!html.includes('</head>') || html.includes('window.__BUILD__')) throw Error(
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const identity = { versionCode: config.versionCode, sha, server: config.server, channel: 'rustore', privacyUrl: 'privacy.html' };
 html = html.replace('</head>', `<script>window.__BUILD__=${JSON.stringify(identity)};</script></head>`);
-writeFileSync('www/index.html', html);
+writeFileSync('www/index.html', withPageCsp(html));
 writeFileSync('www/privacy.html', policy);
 writeFileSync('capacitor.config.json', JSON.stringify({ appId: config.appId, appName: rustoreAppName, webDir: 'www', server: { androidScheme: 'https', cleartext: false } }, null, 2));
