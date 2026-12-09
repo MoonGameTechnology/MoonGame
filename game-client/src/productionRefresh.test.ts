@@ -35,8 +35,6 @@ function setup() {
     },
   } as unknown as HTMLElement;
   let tab = 'ships',
-    heroHtml = 'old',
-    renderedHero = 'old',
     paints = 0,
     unchanged = false;
   const refresh = initProductionRefresh({
@@ -46,12 +44,9 @@ function setup() {
     planet: () => world.id,
     tab: () => tab,
     lane: () => null,
-    heroPaneHtml: () => heroHtml,
-    renderedHeroBody: () => renderedHero,
     paint: () => {
       if (unchanged) return false;
       paints++;
-      renderedHero = heroHtml;
       refresh.painted();
       return true;
     },
@@ -74,9 +69,6 @@ function setup() {
     paints: () => paints,
     tab: (value: string) => {
       tab = value;
-    },
-    heroHtml: (value: string) => {
-      heroHtml = value;
     },
     unchanged: (value: boolean) => {
       unchanged = value;
@@ -105,19 +97,6 @@ it.each(['ships', 'buildings', 'infantry'])(
     expect(f.paints()).toBe(1);
   },
 );
-
-it('does not replace a focused native picker on the hero tab either', () => {
-  const f = setup();
-  f.tab('heroes');
-  f.heroHtml('updated hero');
-  f.document.activeElement = f.picker;
-  f.refresh.refreshHeroes();
-  expect(f.paints()).toBe(0);
-  expect(f.stock.innerHTML).not.toBe('');
-  f.document.activeElement = null;
-  f.refresh.refreshHeroes();
-  expect(f.paints()).toBe(1);
-});
 
 it('the game list open over the world picker defers the refresh like a focused select', () => {
   const f = setup();

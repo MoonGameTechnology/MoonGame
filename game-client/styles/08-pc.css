@@ -28,7 +28,7 @@
        Считаем от живого зума, а не от «полутора». */
     --vph:calc(100dvh / var(--pcz));}
   #top,#devline,#toasts,#speedbar,#cmdbar,#rail,#side,#logwin,#tech,#steward,#battlewin,#swarm-dossier,#scipick,
-  #market,#constructor,#codex,#codexhub,#intro,#recap,#goals,#pirate-intro,#playercard,
+  #market,:is(#constructor,#heroes),#codex,#codexhub,#intro,#recap,#goals,#pirate-intro,#playercard,
   #settings,#warprompt,#abandon,#pushask,#diplo,#coalwin,#splitdlg,#pingmenu,#banner,#endscreen,#connect,#updbar,
   #hub,#emblempick,#corp,#setup,#testmode,#sandbox{zoom:var(--pcz,1.5);}
   /* vw/vh compensations (base values ÷ 1.5 — see the note above) */
@@ -99,7 +99,7 @@
   #market .mkbox{width:53.4vw;max-height:54.5vh;}
   #trader .trbox{width:40vw;max-height:60vh;}
   #ally .albox{width:40vw;max-height:60vh;}
-  #constructor .cnbox{width:53.4vw;max-height:60vh;}
+  :is(#constructor,#heroes) .cnbox{width:53.4vw;max-height:60vh;}
   /* Окно итогов в живых px зумленного слоя: ширина и высота — от видимого окна (--vph). */
   #endscreen .es-box{width:min(460px,calc(100vw / var(--pcz) * .94));max-height:calc(var(--vph) * .94);}
   #endscreen .es-box.wide{width:min(1120px,calc(100vw / var(--pcz) * .94));}

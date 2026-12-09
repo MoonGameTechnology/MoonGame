@@ -21,7 +21,6 @@ export const YARD_TABS: [YardTab, string][] = [
   ['missiles', 'tech.branch.missile'],
   ['infantry', 'yard.tab.infantry'],
   ['vehicles', 'yard.tab.vehicles'],
-  ['heroes', 'yard.tab.heroes'],
 ];
 const YARD_TAB_LABEL = Object.fromEntries(YARD_TABS) as Record<YardTab, string>;
 

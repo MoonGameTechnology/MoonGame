@@ -18,7 +18,7 @@ window.__heroArsenalTest = {
   openSector: (hero) => __openSectorZero({ hero }),
   back: () => stepBack(false),
   matchReward: () => {
-    shipyard.open('heroes');
+    heroWin.open();
     __presentHeroReward([{ kind: 'star', hero: 'commander', id: 'commander', from: 1, to: 2 }], data);
   },
 };`;

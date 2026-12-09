@@ -93,6 +93,7 @@ const PROOF: Record<string, () => void> = {
   },
   'key-tech': () => key('key-tech', 'tech', ['KeyT'], 'rail-tech'),
   'key-production': () => key('key-production', 'production', ['KeyB'], 'rail-constructor'),
+  'key-heroes': () => key('key-heroes', 'heroes', ['KeyG'], 'holo-heroes'),
   'key-events': () => key('key-events', 'events', ['KeyL'], 'rail-log'),
   'key-messages': () => key('key-messages', 'messages', ['KeyM'], 'rail-msgs'),
   'key-help': () => key('key-help', 'help', ['F1'], 'rail-help'),

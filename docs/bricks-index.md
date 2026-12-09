@@ -1099,6 +1099,9 @@
 | HPR-1.7.3 | ✅ | srv | `docs/hero-progression-roadmap.md` | Осколки корпусов в арсенале |
 | HPR-1.7.4 | ✅ | srv data | `docs/hero-progression-roadmap.md` | Источники осколков: сезон, бои |
 | HPR-1.7.5 | 🔶 | data core | `docs/hero-progression-roadmap.md` | Геройские модули |
+| HPR-1.8.1 | ✅ | core data | `docs/hero-progression-roadmap.md` | «Капсула возрождения» 2026-12-09 |
+| HPR-1.8.2 | ✅ | core | `docs/hero-progression-roadmap.md` | Мобилизация героя на своём таймере 2026-12-09 |
+| HPR-1.8.3 | ✅ | proto | `docs/hero-progression-roadmap.md` | Окно «Герои» с карты 2026-12-09 |
 | HPR-2.1 | 🔒 | data core | `docs/hero-progression-roadmap.md` | Редкость у СКИЛЛА — поле и лестница |
 | HPR-2.2 | 🔒 | srv data | `docs/hero-progression-roadmap.md` | heroskill как вид предмета арсенала |
 | HPR-2.3 | 🔒 | srv | `docs/hero-progression-roadmap.md` | Дубликаты: инвентарь умеет считать количество |

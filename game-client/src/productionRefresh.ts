@@ -13,8 +13,6 @@ interface ProductionRefreshHost {
   tab(): string;
   lane(): ProductionLane | null;
   planet(): string;
-  heroPaneHtml(): string;
-  renderedHeroBody(): string;
   /** Пересобрать окно, если его разметка сменилась; `false` — та же, ничего не тронуто. */
   paint(): boolean;
 }
@@ -48,7 +46,7 @@ function selecting(root: HTMLElement): boolean {
   return (active?.tagName === 'SELECT' && root.contains(active)) || !!root.querySelector('select[data-gsel-open]');
 }
 
-/** Periodic stock, queue and hero updates share the same stable window root. */
+/** Periodic stock and queue updates share the same stable window root. */
 export function initProductionRefresh(host: ProductionRefreshHost) {
   let scrolling = false;
   let scrollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -97,7 +95,7 @@ export function initProductionRefresh(host: ProductionRefreshHost) {
     if (rate <= 0) return;
     let next = Infinity;
     for (const e of scheduled)
-      if ((e.type === 'construction.complete' || e.type === 'hero.mobilization.complete') && e.at > time && e.at < next) next = e.at;
+      if (e.type === 'construction.complete' && e.at > time && e.at < next) next = e.at;
     const wait = (next - time) / rate;
     if (wait < 1000) early = setTimeout(refresh, wait + 30);
   };
@@ -115,29 +113,6 @@ export function initProductionRefresh(host: ProductionRefreshHost) {
       lastAvailability = availability(host);
       painted.clear();
     },
-    refreshHeroes: () => {
-      const root = host.root();
-      if (host.tab() !== 'heroes' || !root.classList.contains('show')) return;
-      refreshProductionStock(root, host.state(), host.me());
-      if (scrolling) return;
-      if (selecting(root) || host.heroPaneHtml() === host.renderedHeroBody())
-        return patchLiveTimers(root, host.state().time);
-      const scroll = root.querySelector('#constructorbody')?.scrollTop ?? 0;
-      const focused = root.ownerDocument?.activeElement as HTMLElement | null;
-      const focusAttrs =
-        focused && root.contains(focused)
-          ? Array.from(focused.attributes)
-              .filter((a) => a.name.startsWith('data-h'))
-              .map((a) => [a.name, a.value] as const)
-          : [];
-      host.paint();
-      const box = root.querySelector('#constructorbody');
-      if (box) box.scrollTop = scroll;
-      if (focusAttrs.length)
-        Array.from(root.querySelectorAll<HTMLElement>('button'))
-          .find((el) => focusAttrs.every(([name, value]) => el.getAttribute(name) === value))
-          ?.focus({ preventScroll: true });
-    },
     refreshQueue: function refreshQueue(): void {
       const root = host.root();
       if (!root.classList.contains('show')) return;
@@ -146,7 +121,6 @@ export function initProductionRefresh(host: ProductionRefreshHost) {
       if (scrolling) return;
       if (
         !selecting(root) &&
-        host.tab() !== 'heroes' &&
         (host.tab() === 'buildings' || availability(host) !== lastAvailability) &&
         host.paint()
       )

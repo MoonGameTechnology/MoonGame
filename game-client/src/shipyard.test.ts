@@ -118,9 +118,6 @@ function hostOf(over: Partial<YardHost> = {}): YardHost {
     errText: (code) => code,
     arsenalItems: () => [],
     onOpen: () => {},
-    heroPaneHtml: () => '<div id="herobody">штаб</div>',
-    onHeroTab: () => {},
-    heroClick: () => null,
     ...over,
   };
 }
@@ -463,14 +460,12 @@ describe('верфь — окно', () => {
     expect(win.shown()).toBe(false);
   });
 
-  it('вкладка «Герои» отдаёт разметку хозяину и один раз показывает его интро', () => {
+  it('в «Производстве» нет героев: у них своё окно с карты (HPR-1.8.3)', () => {
     const win = fakeWin();
-    let heroIntros = 0;
-    const yard = initShipyard(hostOf({ root: () => win, onHeroTab: () => heroIntros++ }));
-    yard.open('ships');
-    win.fire(click('.cn-tab', { ctab: 'heroes' }));
-    expect(win.html()).toContain('id="herobody"');
-    expect(heroIntros).toBe(1);
+    const yard = initShipyard(hostOf({ root: () => win }));
+    yard.open('infantry');
+    expect(win.html()).not.toContain('data-ctab="heroes"');
+    expect(win.html()).not.toContain('data-hspawn');
   });
 
   it('смена вкладки на «Эскадрильи» переводит конструктор на её корпуса', () => {
@@ -593,31 +588,6 @@ describe('верфь — окно', () => {
 
   // Owner 2026-11-22: «Мобилизовать» queues every hero on this world's line; the landing
   // skill (ally world / own fleet) is its own button that picks the place on the map.
-  it.each(['boarding_translocation', 'diplomatic_landing'])('%s: «Мобилизовать» queues on the world, the skill button picks on the map', (ability) => {
-    const s = rich();
-    const hero = Object.values(s.heroes!).find(h => h.owner === 'p1')!;
-    hero.abilities = [ability];
-    const win = fakeWin();
-    const sent: Action[] = [];
-    let targetPicker = false;
-    const yard = initShipyard(hostOf({ root: () => win, state: () => s,
-      order: action => void sent.push(action),
-      heroClick: target => {
-        if (!target.closest('[data-hspawn-map]')) return null;
-        targetPicker = true;
-        return 'close';
-      },
-    }));
-    yard.open('ships');
-    win.fire(click('[data-hspawn]', { hspawn: hero.id }));
-    expect(targetPicker).toBe(false);
-    expect(sent.map(a => a.type)).toEqual(['hero.spawn']);
-    win.fire(click('[data-hspawn-map]', { hspawnMap: hero.id }));
-    expect(targetPicker).toBe(true);
-    expect(sent).toHaveLength(1);
-    expect(win.shown()).toBe(false);
-  });
-
   it('the lane list shows all four lanes, idle ones too, and the running order with progress', () => {
     const s = rich();
     const home = Object.values(s.planets).find((p) => p.owner === 'p1')!.id;
@@ -664,22 +634,13 @@ describe('верфь — окно', () => {
     expect(strip).toContain(t('production.queue.less'));
   });
 
-  it('a hero in the mobilization queue has a ready time, and so do the orders behind it', () => {
+  it('a preparing hero is not on the mobilization line: it runs its own timer (HPR-1.8.2)', () => {
     const s = rich();
     const home = Object.values(s.planets).find((p) => p.owner === 'p1')!.id;
     const hero = Object.values(s.heroes!)[0]!;
-    const heroMs = matchUnitHours(s, data.units[heroFlagshipUnit(hero, data)]?.buildTimeHours || 10) * HOUR;
-    const militiaMs = matchUnitHours(s, data.units.militia!.buildTimeHours) * HOUR;
-    hero.mobilization = { target: home, startedAt: s.time, readyAt: 0, queued: true, orderId: 5 };
-    s.planets[home]!.buildQueue = [{ id: 9, kind: 'unit', playerId: 'p1', unit: 'militia', count: 1 }];
-    let strip = laneStripHtml(s, home, 'mobilization');
-    expect(strip).toContain(`data-at="${s.time + heroMs}"`);
-    expect(strip).toContain(`data-at="${s.time + heroMs + militiaMs}"`);
-    // Идущая мобилизация героя — с полосой, как любой идущий заказ.
-    hero.mobilization = { target: home, startedAt: s.time, readyAt: s.time + heroMs };
-    strip = laneStripHtml(s, home, 'mobilization');
-    expect(strip).toMatch(/class="pw-job run".*<progress/);
-    expect(productionLanesHtml(s, home, null)).toMatch(/data-pw-lane="mobilization".*<progress/);
+    hero.mobilization = { target: home, startedAt: s.time, readyAt: s.time + HOUR };
+    expect(laneStripHtml(s, home, 'mobilization')).not.toContain('pw-job');
+    expect(productionLanesHtml(s, home, null)).not.toMatch(/data-pw-lane="mobilization".*<progress/);
   });
 
   it('an unfolded queue folds again on another lane', () => {
@@ -694,43 +655,6 @@ describe('верфь — окно', () => {
     expect(laneStripHtml(s, home, 'ships')).not.toContain('<div hidden');
     expect(laneStripHtml(s, home, 'shuttles')).toContain('<div hidden');
     expect(laneStripHtml(s, home, 'ships')).toContain('<div hidden');
-  });
-
-  it('refreshes completed and next orders on Heroes without replacing the hero pane', () => {
-    let s = rich();
-    const home = Object.values(s.planets).find(p => p.owner === 'p1')!.id;
-    s = applyOrder(s, buildShip('p1', home, 'cruiser', 1, []), s.time).state;
-    const win = fakeWin();
-    let queueHtml = '';
-    let stripHtml = '';
-    const stock = { innerHTML: '' };
-    const queue = {
-      get innerHTML() { return queueHtml; },
-      set innerHTML(html: string) { queueHtml = html; },
-    };
-    const strip = {
-      get innerHTML() { return stripHtml; },
-      set innerHTML(html: string) { stripHtml = html; },
-    };
-    const yard = initShipyard(hostOf({ root: () => win, state: () => s }));
-    yard.open('heroes', home);
-    const originalPane = win.innerHTML;
-    win.querySelector = ((selector: string) => selector === '#cn-queue' ? queue : selector === '.pw-lane-strip' ? strip : selector === '.pw-stock' ? stock : null) as typeof win.querySelector;
-    // The hero HTML is unchanged when an unrelated order finishes; resources can change too.
-    s.scheduled = s.scheduled.filter(e => e.type !== 'construction.complete');
-    s.players.p1!.resources.metal = 8000;
-    yard.refreshHeroes();
-    yard.refreshQueue();
-    expect(stock.innerHTML).toContain('8000');
-    expect(queueHtml).toContain('class="pw-lane-card idle" data-pw-lane="ships"');
-    expect(win.innerHTML).toBe(originalPane);
-    s = applyOrder(s, buildShip('p1', home, 'cruiser', 2, []), s.time).state;
-    yard.refreshHeroes();
-    yard.refreshQueue();
-    expect(queueHtml).toContain('class="pw-lane-more">+1</span>');
-    expect(queueHtml).not.toContain('class="pw-lane-card idle" data-pw-lane="ships"');
-    expect(stripHtml).toBe(''); // очередь мобилизации не менялась — её не перерисовывали
-    expect(win.innerHTML).toBe(originalPane);
   });
 
   it('queue escapes IDs even if a malformed snapshot contains strings in numeric fields', () => {
@@ -834,28 +758,6 @@ describe('верфь — окно', () => {
     expect((sent[0]!.payload as Record<string, unknown>).planetId).toBe(target);
   });
 
-  it('клик героя уходит хозяину: «repaint» перекрашивает, «close» закрывает окно', () => {
-    const win = fakeWin();
-    let answer: 'repaint' | 'close' | null = 'repaint';
-    let seen = 0;
-    const yard = initShipyard(
-      hostOf({
-        root: () => win,
-        heroClick: () => {
-          seen++;
-          return answer;
-        },
-      }),
-    );
-    yard.open('ships');
-    win.fire(click('[data-hsel]', { hsel: 'h1' }));
-    expect(seen).toBe(1);
-    expect(win.shown()).toBe(true);
-    answer = 'close';
-    win.fire(click('[data-hcast]', { hcast: 'h1' }));
-    expect(win.shown()).toBe(false);
-  });
-
   it('чужой клик хозяину не мешает — «нечего делать» ничего не ломает', () => {
     const win = fakeWin();
     const sent: Action[] = [];
@@ -887,7 +789,7 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
   it('a lane catalog shows only its own sections; the lane list has no tabs of its own', () => {
     for (const [tab, lane, children] of [
       ['support', 'ships', ['ships', 'support']],
-      ['heroes', 'mobilization', ['infantry', 'vehicles', 'heroes']],
+      ['vehicles', 'mobilization', ['infantry', 'vehicles']],
     ] as const) {
       const html = yardBoxHtml(tab, '');
       expect(html).not.toContain('pw-main-tabs');
@@ -912,8 +814,7 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
 
   it('opens on the lane list; a lane opens its catalog, a second tap or ← returns to the lanes', () => {
     const win = fakeWin();
-    const heroTabs: number[] = [];
-    const yard = initShipyard(hostOf({ root: () => win, onHeroTab: () => void heroTabs.push(1) }));
+    const yard = initShipyard(hostOf({ root: () => win }));
     yard.open();
     expect(win.html()).toContain('data-pw-lane="ships"');
     expect(win.html()).not.toContain('pw-catalog');
@@ -924,15 +825,12 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
     win.fire(click('[data-pw-lane]', { pwLane: 'shuttles' }));
     expect(win.html()).not.toContain('pw-catalog');
     win.fire(click('[data-pw-lane]', { pwLane: 'mobilization' }));
-    win.fire(click('.cn-tab', { ctab: 'heroes' }));
-    expect(heroTabs).toEqual([1]);
-    expect(win.html()).toContain('штаб');
+    win.fire(click('.cn-tab', { ctab: 'vehicles' }));
     win.fire(click('[data-pw-back]'));
     expect(win.html()).not.toContain('pw-catalog');
     // Вернулся к той же линии — стоишь на том же разделе.
     win.fire(click('[data-pw-lane]', { pwLane: 'mobilization' }));
-    expect(win.html()).toContain('class="cn-tab on" data-ctab="heroes"');
-    expect(heroTabs).toEqual([1, 1]);
+    expect(win.html()).toContain('class="cn-tab on" data-ctab="vehicles"');
     // Вход с карточки мира ведёт сразу в свою линию, вход с рельсы — на список линий.
     yard.open('infantry');
     expect(win.html()).toContain('class="cn-tab on" data-ctab="infantry"');
@@ -1206,12 +1104,12 @@ describe('производство — корпус без отсеков и о�
     expect(bar).toContain(t('yard.queue.waiting', { n: 1 }));
   });
 
-  it('герой занимает мобилизацию и учитывается перед пехотой, но не кораблями', () => {
+  it('готовящийся герой не стоит в мобилизации: у него свой таймер (HPR-1.8.2)', () => {
     const s = rich();
     const home = normalizeDraft(s, 'p1', draftOf(), YARD_HULLS).planet;
     const hero = Object.values(s.heroes!)[0]!;
     hero.mobilization = { target: home, startedAt: s.time, readyAt: s.time + 2 * HOUR };
-    expect(unitLaneAhead(s, home, 'militia')).toEqual({ count: 1, nextInHours: 2 });
+    expect(unitLaneAhead(s, home, 'militia')).toBeNull();
     expect(unitLaneAhead(s, home, 'cruiser')).toBeNull();
   });
 

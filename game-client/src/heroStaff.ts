@@ -1,12 +1,12 @@
 import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
 import { isHeroCardId, isInnatePassiveCardId } from '../../packages/shared-core/src/util/heroCardSkills';
-import { productionHeroLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
+import { heroWindowLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
 import { collectionArt } from './collectionArt';
 import { moduleIcon } from './moduleIcons';
 import { heroFlagshipHtml, retainedHeroModules } from './heroFlagshipView';
-import { selectHeroFlagship } from '../../decisions/actions';
+import { cancelHeroMobilization, selectHeroFlagship } from '../../decisions/actions';
 import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlagship';
 /**
  * «Штаб героев» — the hero pane of the Верфь (STAFF-1, REFM-14).
@@ -32,7 +32,6 @@ import {
   activeHeroCount,
   heroActiveCap,
   HERO_ACTIVE_CAP,
-  matchUnitHours,
   matchUnitCost,
   heroModuleSlots,
   moduleAllowed,
@@ -60,6 +59,9 @@ import {
 import { houseDisplayName } from './setupSeats';
 import { heroGradeKey, heroIdentity } from '../../decisions/heroIdentity';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
+import { heroRingOf, ringedPortraitHtml } from './heroRingView';
+import { worldName } from './planetName';
+import { heroDeployHours, heroDeployWorlds } from './heroDeployTargets';
 import { emblemTally } from './fleetTally';
 import { isWingUnit } from './planetSummary';
 import { matchHeroRewards, type HeroReward } from '../../decisions/heroRewards';
@@ -187,20 +189,18 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const dead = hero.alive === false;
   const fleet = !dead && hero.fleetId !== undefined ? state.fleets[hero.fleetId] : undefined;
 
-  // selector chips (one focused hero at a time)
-  let chips = `<header class="pw-catalog-heading"><h2>${t('production.catalog.heroes')}</h2><span>${t('hero.hq.deployed-count', { a: active, c: cap })}</span></header><div class="hx-chips">`; let statusLabel = '';
+  // Roster: the ring and one status line say where each hero is (HPR-1.8.3 mock-up); the
+  // «on the map a of c» count sits in the window's head (`heroWindow.ts`).
+  let chips = `<div class="hx-chips">`; let statusLabel = '';
   for (const h of mine) {
     const d = h.archetype !== undefined ? data.heroes[h.archetype] : undefined;
-    const dep = h.alive !== false && h.fleetId && state.fleets[h.fleetId];
-    const st =
-      h.mobilization
-        ? h.mobilization.queued ? t('build.state.waiting') : t('hero.hq.mobilizing', { time: liveTimerHtml(h.mobilization.readyAt, 'hms') })
-        : h.alive === false ? t('hero.hq.dead') : dep ? t('hero.hq.deployed') : t('hero.hq.reserve');
+    const ring = heroRingOf(state, h);
+    const st = heroStatusHtml(state, h);
     if (h.id === hero.id) statusLabel = st;
     chips +=
       `<button class="hx-chip g-${heroGradeKey(h.grade)}${h.id === hero.id ? ' sel' : ''}${d?.branch === 'psionic' ? ' ps' : ''}" data-hsel="${h.id}">` +
-      `${heroPortraitHtml(h.archetype)}<span class="hx-cname" title="${esc(heroDisplayName(h))}">${esc(heroDisplayName(h))}</span>` +
-      `<span class="hx-cst${dep ? ' on' : ''}">${st}</span></button>`;
+      `${ringedPortraitHtml(h.archetype, ring)}<span class="hx-cname" title="${esc(heroDisplayName(h))}">${esc(heroDisplayName(h))}</span>` +
+      `<span class="hx-cst t-${ring.tone}">${st}</span><span class="hx-cshort t-${ring.tone}">${heroStatusShort(state, h)}</span></button>`;
   }
   chips += `</div>`;
   if (state.techRules?.ruleset === 'main' && cap < HERO_ACTIVE_CAP)
@@ -210,21 +210,22 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const mobilizing = hero.mobilization
     ? hero.mobilization.queued ? t('build.state.waiting') : t('hero.hq.mobilizing', { time: liveTimerHtml(hero.mobilization.readyAt, 'hms') })
     : null;
-  const deployLabel = state.techRules?.ruleset === 'main'
-    ? t('hero.hq.mobilize', { h: fmtHrs(matchUnitHours(state, data.units[heroHullOf(hero)]?.buildTimeHours || 10)) })
-    : t('hero.hq.deploy');
+  const deployLabel = state.techRules?.ruleset === 'main' ? t('hero.win.go') : t('hero.hq.deploy');
   const canRecall = fleet && hero.stars !== undefined && canDemobilizeHero(state, hero);
   const recall = fleet && hero.stars !== undefined
     ? `<button class="hx-btn btn-second" data-hrecall="${esc(hero.id)}" ${canRecall ? '' : 'disabled'}>${t('hero.hq.recall')}</button>`
       + (canRecall ? '' : `<small class="hx-note">${t('hero.hq.recall-requirements')}</small>`)
     : '';
-  const deploy = mobilizing ? `<span class="hx-note">${mobilizing}</span>` : dead && ((hero.stars === undefined && state.techRules?.ruleset !== 'main') || (hero.cooldowns.respawn ?? 0) > state.time)
+  // A hero an older save left waiting on a world's line (before HPR-1.8.2) is cancelled
+  // here: the production queue no longer lists heroes.
+  const unqueue = hero.mobilization?.queued
+    ? `<button class="hx-btn btn-second danger" data-hcancel="${esc(hero.id)}">${t('hero.win.cancel')}</button>` : '';
+  const deploy = mobilizing ? `<span class="hx-note">${mobilizing}</span>${unqueue}` : dead && ((hero.stars === undefined && state.techRules?.ruleset !== 'main') || (hero.cooldowns.respawn ?? 0) > state.time)
     ? `<span class="hx-dead">${t('hero.hq.dead')}${hero.stars !== undefined && hero.cooldowns.respawn ? ' · ' + liveTimerHtml(hero.cooldowns.respawn, 'hms') : ''}</span>`
     : fleet
       ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>` + recall
       : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
-  const summary = `<div class="pw-hero-stats"><div><small>${t('production.flagship')}</small><b>${esc(displayUnit(heroHullOf(hero)))}</b></div><div><small>${t('production.abilities')}</small><b>${wornOf(hero).length} / ${skillSlotsOf(hero)}</b></div><div><small>${t('production.status')}</small><b>${statusLabel}</b></div></div>`;
-  const portrait = heroPortraitHtml(hero.archetype);
+  const portrait = ringedPortraitHtml(hero.archetype, heroRingOf(state, hero));
   const gradeKey = heroGradeKey(hero.grade);
   const ident =
     `<div class="hx-ident g-${gradeKey}${def?.branch === 'psionic' ? ' ps' : ''}">` +
@@ -236,7 +237,6 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
       ? `<span class="hx-tag">${esc(t(HERO_BRANCH_RU[def.branch] ?? def.branch))}</span>`
       : '') +
     `<span class="hx-role">${esc(tData(def?.name ?? ''))}</span><span class="pw-hero-status">${statusLabel}</span></div>` +
-    (def?.description ? `<p class="pw-hero-description">${esc(t(def.description))}</p>` : '') +
     `</div>`;
 
 
@@ -246,11 +246,11 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const shown = heroWithPendingKit(state, hero);
   const locked = mode.kind === 'blocked';
   const refit = refitLineHtml(mode, res);
-  const body = view.tab === 'ship' ? heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner]?.arsenal, locked) : '';
+  const ship = heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner]?.arsenal, locked);
 
 
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
-  return productionHeroLayout(chips, ident + summary + refit, heroAbilitiesHtml(shown, state.time, innate, view.tab === 'abilities', locked), view.tab, body, heroOverviewHtml(shown, state.time, innate, fleet, locked), deploy);
+  return heroWindowLayout(chips, ident + refit, deploy, heroAbilitiesHtml(shown, state.time, innate, locked), ship, heroOverviewHtml(shown, state.time, innate, fleet, locked));
 }
 
 /** Where and at what price a kit change goes right now (HPR-1.6.1/1.6.2) — said BEFORE the
@@ -279,10 +279,9 @@ function skillSlotsOf(hero: HeroInst): number {
 /** The hull the hero's ship is made of — mirrors the core's `heroShipUnit`. */
 function heroHullOf(hero: HeroInst): string { return heroFlagshipUnit(hero, data); }
 
-/** The reserve hero's actions (owner 2026-11-22). «Мобилизовать» queues the hero on the
- *  selected world's mobilization line like any unit and shows the hull's price, paid at the
- *  start. Landing at an allied world / aboard an own fleet is the hero's own skill: a separate
- *  button that picks the place on the map and takes nobody's line. A missing technology
+/** The reserve hero's actions. «Мобилизовать» shows the hull's price (paid at the start)
+ *  and hours, and opens the map: the world is tapped there (HPR-1.8.3). Landing at an allied world / aboard an own fleet is the hero's own skill: a separate
+ *  button that picks the place on the map. A missing technology
  *  replaces the buttons with the same requirement row the unit cards show. */
 function heroDeployActions(state: GameState, me: string, hero: HeroInst, label: string, full: boolean, res: Bag): string {
   const hull = heroHullOf(hero);
@@ -290,14 +289,50 @@ function heroDeployActions(state: GameState, me: string, hero: HeroInst, label: 
   if (need)
     return `<div class="pw-requirements" role="status"><div class="pw-requirement-row">${techWhyHtml(need)}<button data-bw-tech="${esc(need.offer)}">${techOfferLabel(need)}</button></div></div>`;
   const price = state.techRules?.ruleset === 'main' ? matchUnitCost(state, data.units[hull]) ?? {} : {};
-  const priced = Object.values(price).some((v) => v > 0) ? ` · ${cost(price, res)}` : '';
+  const deployHours = heroDeployHours(state, hero);
+  const hours = deployHours === null ? '' : ` · ◷ ${fmtHrs(deployHours)}`;
+  const priced = (Object.values(price).some((v) => v > 0) ? cost(price, res) : '') + hours;
   const off = full ? ' disabled' : '';
   const perks = (hero.abilities ?? []).map((a) => (a !== null ? data.heroAbilities[a]?.type : undefined));
   const land = (['spawn_allied', 'spawn_fleet'] as const)
     .filter((type) => perks.includes(type))
     .map((type) => `<button class="hx-btn btn-second" data-hspawn-map="${esc(hero.id)}"${off}>${t(type === 'spawn_allied' ? 'hero.hq.land-ally' : 'hero.hq.land-fleet')}</button>`)
     .join('');
-  return `<button class="hx-btn btn-main" data-hspawn="${esc(hero.id)}"${off}>${esc(label)}${priced}</button>${land}`;
+  // HPR-1.8.3 (owner 2026-12-09): the button opens the MAP — the world is tapped there, and
+  // every world it may take carries the hours (`heroDeployTargets.ts`).
+  const worlds = heroDeployWorlds(state, me, hero);
+  return `<div class="hw-mobilize"><div class="hw-mob-info"><b>${t('hero.win.mobilization')}</b>${priced ? `<span class="hw-mob-cost">${priced}</span>` : ''}<small class="hw-own">${t('hero.win.own-timer')}</small></div>` +
+    `<div class="hw-mob-go"><button class="hx-btn btn-main" data-hspawn="${esc(hero.id)}"${worlds.length ? '' : ' disabled'}${off}>${esc(label)}</button></div>${land}</div>`;
+}
+
+/** The phone strip's word under a ring (owner's mock-up): the countdown alone while one
+ *  runs, otherwise «на карте» / «резерв». */
+function heroStatusShort(state: GameState, h: HeroInst): string {
+  const m = h.mobilization;
+  if (m) return m.queued ? t('build.state.waiting') : liveTimerHtml(m.readyAt, 'hms');
+  if (h.alive === false)
+    return (h.cooldowns.respawn ?? 0) > state.time ? liveTimerHtml(h.cooldowns.respawn!, 'hms')
+      : h.stars === undefined ? t('hero.hq.dead') : t('hero.hq.reserve');
+  return h.fleetId !== undefined && state.fleets[h.fleetId] ? t('hero.win.short-map') : t('hero.hq.reserve');
+}
+
+/** One status line under a hero's name: where it is and, while a countdown runs, when it
+ *  changes — «на карте · METIS-14», «выйдет через 6:40», «вернётся через 9:52». */
+function heroStatusHtml(state: GameState, h: HeroInst): string {
+  const m = h.mobilization;
+  if (m) {
+    if (m.queued) return t('build.state.waiting');
+    const w = state.planets[m.target] ? ` · ${esc(worldName(state, m.target))}` : '';
+    return t('hero.win.out-in', { time: liveTimerHtml(m.readyAt, 'hms') }) + w;
+  }
+  if (h.alive === false)
+    return (h.cooldowns.respawn ?? 0) > state.time
+      ? t('hero.win.back-in', { time: liveTimerHtml(h.cooldowns.respawn!, 'hms') })
+      : h.stars === undefined ? t('hero.hq.dead') : t('hero.hq.reserve');
+  const fleet = h.fleetId !== undefined ? state.fleets[h.fleetId] : undefined;
+  if (!fleet) return t('hero.hq.reserve');
+  const at = typeof fleet.location === 'string' && state.planets[fleet.location] ? esc(worldName(state, fleet.location)) : t('hero.hq.enroute');
+  return t('hero.win.on-map-at', { w: at });
 }
 
 /** Module bays of the hero's ship — the core's own `heroModuleSlots`, not a copy: the
@@ -345,7 +380,7 @@ function wornOf(hero: HeroInst): string[] {
  *  · spawn-markers are perks, not slots: they ride in the pool and cost nothing to
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
-function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false, locked = false): string {
+function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, locked = false): string {
   const cardSuffix = (id: string): string => {
     if (id === 'pursuit') return ` · ${hero.pursuitRank} · ${t('rarity.legendary')}`;
     const rank = activeCardRank(id, hero.skillRanks);
@@ -454,7 +489,8 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     `<div class="hx-h pw-ability-heading"><b>${t('production.abilities')}</b><span>${t('hero.slot.head', { u: worn.length, n: slots })}</span></div>` +
     `<div class="hx-bays ha-ability-grid">${bays.join('')}</div>` +
     perks.map(ab => `<div class="pw-hero-perk">${collectionArt('skill', ab)}<span><b>${esc(tData(data.heroAbilities[ab]!.name))}</b><small>${t('hero.abil.deploy-perk')}</small></span>${skillInformation(tData(data.heroAbilities[ab]!.name), t(data.heroAbilities[ab]!.description ?? ''))}</div>`).join('') +
-    `<details class="pw-hero-pool"${poolOpen ? ' open' : ''}><summary>${t('hero.slot.pool')}</summary><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p>`}</div></details>`
+    // HPR-1.8.3: the pool is always in view, as tiles under the worn ones (owner's mock-up).
+    `<section class="pw-hero-pool"><header class="hw-pool-head">${t('hero.slot.pool')}</header><div class="ha-ability-grid">${poolHtml || `<p>${t('hero.abil.empty')}</p>`}</div></section>`
   );
 }
 
@@ -594,7 +630,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
     html += `<div class="hx-h">${t('hero.person.ship-stats')}</div><div class="hx-ov">` +
       statsRows.map(([key, value]) => `<div class="hx-ovc"><b>${esc(value)}</b><span>${t(key)}</span></div>`).join('') + '</div>';
   }
-  html += heroAbilitiesHtml(hero, now, innate, false, locked);
+  html += heroAbilitiesHtml(hero, now, innate, locked);
   return html;
 }
 
@@ -682,12 +718,27 @@ export function initHeroStaff(host: HeroStaffHost): {
       host.order(castHeroAbility(host.me(), heroId, abilityId));
       return 'repaint';
     }
+    // «Мобилизовать» (HPR-1.8.3): the next map tap picks the world; the map rings each one
+    // the hero may take with its hours (`drawHeroDeployTargets`).
+    const spawnHeroId = tg.closest<HTMLElement>('[data-hspawn]')?.dataset.hspawn;
+    if (spawnHeroId) {
+      const hero = host.state().heroes?.[spawnHeroId];
+      const hours = hero ? heroDeployHours(host.state(), hero) : null;
+      host.armSpawn(spawnHeroId);
+      host.note(hours === null ? t('hero.win.pick-world-now') : t('hero.win.pick-world', { time: fmtHrs(hours) }));
+      return 'close';
+    }
     const spawnBtn = tg.closest('[data-hspawn-map]') as HTMLElement | null;
     if (spawnBtn) {
       const heroId = spawnBtn.dataset.hspawnMap!;
       host.armSpawn(heroId);
       host.note(t('yard.pick.landing-target'));
       return 'close';
+    }
+    const unqueue = tg.closest<HTMLElement>('[data-hcancel]')?.dataset.hcancel;
+    if (unqueue) {
+      host.order(cancelHeroMobilization(host.me(), unqueue));
+      return 'repaint';
     }
     const recall = tg.closest<HTMLElement>('[data-hrecall]')?.dataset.hrecall;
     if (recall) {
@@ -725,7 +776,7 @@ export function initHeroStaff(host: HeroStaffHost): {
 
   const focus = (heroId: string): boolean => {
     if (host.state().heroes?.[heroId]?.owner !== host.me()) return false;
-    view = { sel: heroId, tab: 'overview' };
+    view = { ...view, sel: heroId, tab: 'overview' };
     return true;
   };
   return { paneHtml, click, focus };

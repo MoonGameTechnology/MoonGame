@@ -444,11 +444,9 @@ export function unitLaneAhead(
   unit: string,
 ): { count: number; nextInHours: number } | null {
   const { active, queued } = unitLaneOrders(state, planetId, unit, data);
-  const heroes = unitLane(data.units[unit]) === 'mobilization'
-    ? Object.values(state.heroes ?? {}).flatMap(h => h.mobilization?.target === planetId ? [h.mobilization] : []) : [];
-  const count = (active ? 1 : 0) + queued.length + heroes.length;
+  const count = (active ? 1 : 0) + queued.length;
   if (count === 0) return null;
-  const nextAt = active?.at ?? heroes.find(h => !h.queued)?.readyAt;
+  const nextAt = active?.at;
   return { count, nextInHours: nextAt === undefined ? 0 : hoursLeft(nextAt, state.time, HOUR) };
 }
 
@@ -595,7 +593,7 @@ export function orderBarHtml(
 }
 
 /** Вкладки, на которых собирается заказ, — у них и бывают шаблоны. */
-const TEMPLATE_TABS = YARD_TABS.map(([k]) => k).filter((k) => k !== 'heroes' && k !== 'buildings');
+const TEMPLATE_TABS = YARD_TABS.map(([k]) => k).filter((k) => k !== 'buildings');
 /** Ключ хранилища шаблонов: они общие для всех партий на этом устройстве. */
 export const TEMPLATES_KEY = 'vd.yard.templates.v1';
 
@@ -677,13 +675,6 @@ export interface YardHost {
   onOpen(): void;
   openTech?(id: string): void;
   openInfo?(key: string, world: string): void;
-  /** The «Герои» pane, still owned by the host (its own brick). */
-  heroPaneHtml(): string;
-  /** Fired when the «Герои» tab is picked — the host's hero intro card. */
-  onHeroTab(): void;
-  /** A click inside the «Герои» pane: the host handles it and says what should follow
-   *  — repaint the window, close it (a cast that needs a map target), or neither. */
-  heroClick(target: HTMLElement): 'repaint' | 'close' | null;
 }
 
 /** Wire the window up: tabs, hull picking, fitting modules, the order. Call once at
@@ -716,7 +707,7 @@ export function initShipyard(host: YardHost) {
   /** Открытая линия; `null` — окно стоит на списке линий, каталога нет. */
   let lane: ProductionLane | null = null;
   let category: BuildCategory | null = null;
-  let renderedHeroBody = '', paintedKey = '';
+  let paintedKey = '';
   let draft: YardDraft = { hull: YARD_HULLS[0]!, modules: [], count: 1, planet: '' };
   /** Вкладка последней отрисовки: прокрутка переживает перерисовку только внутри вкладки. */
   let paintedTab: string | null = null;
@@ -727,7 +718,7 @@ export function initShipyard(host: YardHost) {
   const saveTemplates = (): void => writeRaw(TEMPLATES_KEY, JSON.stringify(templates));
   const refresh = initProductionRefresh({
     ...host, tab: () => (lane ? tab : ''), lane: () => lane, planet: () => draft.planet,
-    renderedHeroBody: () => renderedHeroBody, paint: () => paint(true),
+    paint: () => paint(true),
   });
 
   const hullsOf = (): string[] => hullsOfTab(tab);
@@ -744,11 +735,9 @@ export function initShipyard(host: YardHost) {
     let body = '';
     let order = '';
     if (lane && productionLaneLocked(state, draft.planet, lane)) lane = null;
-    if (!lane || tab === 'buildings' || tab === 'heroes') {
+    if (!lane || tab === 'buildings') {
       if (!worlds.some(p => p.id === draft.planet)) draft.planet = worlds[0]?.id ?? '';
-      if (lane && tab === 'buildings')
-        body = buildScreenHtml(state, me, draft.planet, a => host.probe ? host.probe(a) : 'E_FORBIDDEN', () => false, host.errText, undefined, category, true);
-      else if (lane) body = renderedHeroBody = host.heroPaneHtml();
+      if (lane) body = buildScreenHtml(state, me, draft.planet, a => host.probe ? host.probe(a) : 'E_FORBIDDEN', () => false, host.errText, undefined, category, true);
     } else {
       ({ draft, body, order } = orderView(host, draft, hullsOf(), troopsFor, tab));
     }
@@ -758,7 +747,7 @@ export function initShipyard(host: YardHost) {
     const painting = `${lane}/${tab}`;
     const keep = paintedTab === painting ? (host.root().querySelector('#constructorbody')?.scrollTop ?? 0) : 0;
     const tplPane =
-      lane && tplOpen && tab !== 'heroes' && tab !== 'buildings'
+      lane && tplOpen && tab !== 'buildings'
         ? templatesPaneHtml(state, me, templates, templateOf(tab, draft), host.youColor(), tab)
         : '';
     const income = draft.planet ? productionIncomeHtml(state, me, draft.planet) : '', repeat = lane ? repeatOrderHtml(last, tab, draft) : '';
@@ -785,7 +774,6 @@ export function initShipyard(host: YardHost) {
     category = null;
     tplOpen = false;
     paint();
-    if (next && tab === 'heroes') host.onHeroTab(); // ONB-3 remainder
   }
 
   function submitDraft(): void {
@@ -931,16 +919,6 @@ export function initShipyard(host: YardHost) {
       paint();
       return;
     }
-    // The «Герои» pane still lives in the host — hand its clicks over untouched.
-    const hero = host.heroClick(tg);
-    if (hero === 'repaint') {
-      paint();
-      return;
-    }
-    if (hero === 'close') {
-      close();
-      return;
-    }
     if (tg.closest('[data-cnbuild]')) submitDraft();
   });
 
@@ -974,7 +952,6 @@ export function initShipyard(host: YardHost) {
       host.onOpen();
       if (building) anchorBuilding(host.root(), building);
     },
-    refreshHeroes: refresh.refreshHeroes,
     refreshQueue: refresh.refreshQueue,
     back: () => { if (!closeProductionOverlay(host.root())) close(); },
     render: paint,

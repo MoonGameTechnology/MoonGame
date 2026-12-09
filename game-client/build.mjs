@@ -29,6 +29,7 @@ const mobileConsoleCss = readFileSync(new URL('./mobile-console.css', import.met
 const heroCardsCss = readFileSync(new URL('./hero-cards.css', import.meta.url), 'utf8');
 const productionPresentationCss = readFileSync(new URL('./production-presentation.css', import.meta.url), 'utf8');
 const productionLanesCss = readFileSync(new URL('./production-lanes.css', import.meta.url), 'utf8');
+const heroWindowCss = readFileSync(new URL('./hero-window.css', import.meta.url), 'utf8');
 const shipArtCss = readFileSync(new URL('./ship-art.css', import.meta.url), 'utf8');
 const mobileStrategyCss = readFileSync(new URL('./mobile-strategy.css', import.meta.url), 'utf8');
 const sectorZeroCss = readFileSync(new URL('./sector-zero.css', import.meta.url), 'utf8');
@@ -135,7 +136,7 @@ const css = `\n${GAME_SHEETS.map(
 /** Все листы одной строкой: платформенная цель пишет их файлом, остальные — инлайном. */
 const allCss = () =>
   `${cursorCss()}\n${heatPointers(
-    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${sectorZeroCss}\n${productionPresentationCss}\n${productionLanesCss}\n${readFileSync(new URL('./pc-frame.css', import.meta.url), 'utf8')}`,
+    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${sectorZeroCss}\n${productionPresentationCss}\n${productionLanesCss}\n${readFileSync(new URL('./pc-frame.css', import.meta.url), 'utf8')}\n${heroWindowCss}`,
   )}`;
 
 /**
@@ -214,7 +215,9 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   </div>
   <div id="purse"></div>
 </header>
-<nav class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button></nav>
+<nav class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
+<!-- HPR-1.8.3: героев на телефоне открывает чип с кольцами готовности (heroWindow.ts) -->
+<button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button>
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
 <div id="missionpanel" role="dialog" data-i18n-aria="hud.missions.title" hidden></div>
@@ -276,6 +279,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
 <div id="ally"></div>
 <!-- constructor («Производство») — unified order screen; whole box rendered by renderConstructor() -->
 <div id="constructor"></div>
+<div id="heroes"></div>
 <aside id="side"></aside>
 <div id="toasts"></div>
 <div id="speedbar" class="spd">

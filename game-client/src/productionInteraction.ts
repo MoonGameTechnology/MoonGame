@@ -1,7 +1,5 @@
 import {
   act,
-  cancelHeroMobilization,
-  spawnHero,
   buildBuilding,
   upgradeBuilding,
   repairBuilding,
@@ -24,14 +22,11 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
   if (tg.closest('[data-pw-strip-more]')) { toggleLaneStrip(); nav.repaint(); return true; }
   const cancel = tg.closest<HTMLElement>('[data-pw-cancel]')?.dataset.pwCancel;
   const resume = tg.closest<HTMLElement>('[data-pw-resume]')?.dataset.pwResume;
-  const cancelHero = tg.closest<HTMLElement>('[data-pw-hero-cancel]')?.dataset.pwHeroCancel;
-  if (cancel || resume || cancelHero) {
+  if (cancel || resume) {
     host.order(
-      cancelHero
-        ? cancelHeroMobilization(host.me(), cancelHero)
-        : cancel
-          ? act(host.me(), 'construction.cancel', { planetId: nav.planet, seq: Number(cancel) })
-          : act(host.me(), 'construction.resume', { planetId: nav.planet, id: Number(resume) }),
+      cancel
+        ? act(host.me(), 'construction.cancel', { planetId: nav.planet, seq: Number(cancel) })
+        : act(host.me(), 'construction.resume', { planetId: nav.planet, id: Number(resume) }),
     );
     nav.repaint();
     return true;
@@ -39,14 +34,6 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
   const speed = tg.closest('.pw-job.run')?.querySelector<HTMLElement>('[data-pw-open-speed]');
   if (speed) {
     openProductionSpeed(host, nav.planet, speed.dataset.pwOpenSpeed!, speed.textContent ?? '');
-    return true;
-  }
-  const spawn = tg.closest<HTMLElement>('[data-hspawn]')?.dataset.hspawn;
-  // «Мобилизовать» always queues on this world's line (owner 2026-11-22); landing at an
-  // allied world or aboard a fleet is its own button (`data-hspawn-map`), armed by heroStaff.
-  if (spawn && nav.planet) {
-    host.order(spawnHero(host.me(), spawn, nav.planet));
-    nav.repaint();
     return true;
   }
   const info = tg.closest<HTMLElement>('[data-pw-info]')?.dataset.pwInfo;

@@ -20,6 +20,7 @@ import {
   type HeroView,
   type HeroStaffHost,
 } from './heroStaff';
+import { heroDeployHours, heroWorlds } from './heroDeployTargets';
 
 // REFM-14: locale pinned RU (see format.test.ts — Node has no browser language, so the
 // runtime would fall back to EN and the label assertions would drift).
@@ -196,11 +197,13 @@ describe('штаб героев — разметка панели', () => {
     expect(staff.paneHtml()).not.toContain('Марк Вейр');
   });
 
-  it('панель несёт свой контейнер, чипы ростера и вкладки', () => {
+  it('панель несёт свой контейнер, ростер и корабль рядом с навыками (HPR-1.8.3)', () => {
     const html = initHeroStaff(hostOf()).paneHtml();
     expect(html).toContain('id="herobody"');
+    expect(html).toContain('class="hw-roster"');
     expect(html).toContain('data-hsel=');
-    expect(html).toContain('data-htab=');
+    expect(html).toContain('class="hw-ship"');
+    expect(html).toContain('class="hw-skills"');
   });
 
   it('без героев панель честно говорит, что ростер пуст', () => {
@@ -245,29 +248,11 @@ describe('штаб героев — разметка панели', () => {
     expect(identName(initHeroStaff(hostOf({ state: () => s })).paneHtml())).toBe('Вульфакс');
   });
 
-  it('корабль свёрнут по умолчанию, открывается и закрывается без смены героя', () => {
-    const staff = initHeroStaff(hostOf());
-    expect(staff.paneHtml()).toContain('data-htab="ship" aria-expanded="false"');
-    staff.click(click('[data-htab]', { htab: 'ship' }));
-    expect(staff.paneHtml()).toContain('data-htab="ship" aria-expanded="true"');
-    staff.click(click('[data-htab]', { htab: 'ship' }));
-    expect(staff.paneHtml()).toContain('data-htab="ship" aria-expanded="false"');
-  });
-
-  it('переключение вкладки меняет тело панели', () => {
-    const staff = initHeroStaff(hostOf());
-    const folded = staff.paneHtml();
-    staff.click(click('[data-htab]', { htab: 'ship' }));
-    const ship = staff.paneHtml();
-    expect(ship).not.toBe(folded);
-    expect(ship).toContain('hx-tab on');
-  });
-
-  it('корабль имеет понятную подпись и изначально свёрнут, вкладки «Развитие» нет', () => {
+  it('оснащение корабля видно сразу, без вкладок; ветки «Развитие» нет', () => {
     const html = initHeroStaff(hostOf()).paneHtml();
-    expect(html).toContain(t('production.hero-ship'));
+    expect(html).toContain('class="pw-hero-equipment"');
     expect(html).not.toContain('data-htab="tree"');
-    expect(html).toContain('data-htab="ship" aria-expanded="false"');
+    expect(html).not.toContain('data-htab="ship"');
     expect(html).not.toContain('class="hx-tabs"');
   });
 
@@ -356,11 +341,18 @@ describe('штаб героев — клики', () => {
     expect(sent[0]!.type).toBe('hero.ability');
   });
 
-  it('leaves ordinary mobilization to the production line', () => {
+  it('«Мобилизовать» открывает карту: мир выбирается тапом, подсказка называет часы (HPR-1.8.3)', () => {
+    const s = staffed();
     const armed: string[] = [];
-    const staff = initHeroStaff(hostOf({ armSpawn: (h) => armed.push(h) }));
-    staff.click(click('[data-hspawn]', { hspawn: 'hero:p1' }));
-    expect(armed).toEqual([]);
+    const notes: string[] = [];
+    const sent: Action[] = [];
+    const staff = initHeroStaff(hostOf({ state: () => s, armSpawn: (h) => armed.push(h), note: (m) => notes.push(m), order: (a) => sent.push(a) }));
+    expect(staff.click(click('[data-hspawn]', { hspawn: 'hero:p1' }))).toBe('close');
+    expect(armed).toEqual(['hero:p1']);
+    expect(sent).toEqual([]);
+    const hours = heroDeployHours(s, s.heroes!['hero:p1']!);
+    expect(notes[0]).toBe(hours === null ? t('hero.win.pick-world-now') : t('hero.win.pick-world', { time: fmtHrs(hours) }));
+    expect(heroWorlds(s, 'p1').length).toBeGreaterThan(0);
   });
 
   it('кнопка навыка высадки (союзник / свой флот) взводит выбор места на карте', () => {
@@ -595,10 +587,10 @@ describe('штаб героев — живые сроки', () => {
     const html = staff.paneHtml();
     const t0 = s.time;
     expect(seen(html, t0)).toContain(t('hero.abil.cooldown', { h: fmtHrs(5) }));
-    expect(seen(html, t0)).toContain(t('hero.hq.mobilizing', { time: countdownHMS(2 * HOUR) }));
+    expect(seen(html, t0)).toContain(t('hero.win.out-in', { time: countdownHMS(2 * HOUR) }));
     s.time = t0 + HOUR;
     expect(staff.paneHtml()).toBe(html);
     expect(seen(html, s.time)).toContain(t('hero.abil.cooldown', { h: fmtHrs(4) }));
-    expect(seen(html, s.time)).toContain(t('hero.hq.mobilizing', { time: countdownHMS(HOUR) }));
+    expect(seen(html, s.time)).toContain(t('hero.win.out-in', { time: countdownHMS(HOUR) }));
   });
 });

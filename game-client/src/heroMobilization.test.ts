@@ -229,8 +229,9 @@ describe('main-game hero mobilization', () => {
     const before = staff.paneHtml();
     // Отсчёт — живой узел (`liveTimers.ts`): цифры ставит патч, разметка с часами не меняется.
     const seen = (html: string): string => liveText(html, current.time);
-    expect(seen(before)).toContain('Мобилизация: 40:00:00');
-    expect(before).toContain(t('hero.hq.deployed-count', { a: 1, c: 1 }));
+    expect(seen(before)).toContain(t('hero.win.out-in', { time: '40:00:00' }));
+    // Место занято с начала подготовки: «На карте a из c» в шапке окна считает его.
+    expect(activeHeroCount(current, 'p1')).toBe(1);
     expect(before).not.toContain(`data-hspawn="${heroes[0]!.id}"`);
     current = advance(current, 1000).state;
     expect(staff.paneHtml()).toBe(before);

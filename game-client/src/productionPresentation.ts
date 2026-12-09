@@ -27,7 +27,7 @@ const hardwareSlot = new WeakMap<HTMLElement, { hero: string; slot: string; inde
 const requestedSkill = new WeakMap<HTMLElement, { hero: string; skill: string }>();
 const scrollAreas = ['.pw-fitting-body', '.pw-flagship-picker', '.pw-hero-pool', '.pw-hero-equipment', '.pw-hardware-pool'];
 function topProductionDetails(root: HTMLElement): HTMLDetailsElement | null {
-  for (const selector of ['.pw-fit-stats[open]', '.pw-skill-description[open]', '.pw-hero-dossier[open]', '.pw-hero-pool[open]', '.pw-flagship-picker[open]', '.pw-hero-equipment[open]']) {
+  for (const selector of ['.pw-fit-stats[open]', '.pw-skill-description[open]', '.pw-hero-dossier[open]', '.pw-flagship-picker[open]']) {
     const node = root.querySelector<HTMLDetailsElement>(selector);
     if (node) return node;
   }

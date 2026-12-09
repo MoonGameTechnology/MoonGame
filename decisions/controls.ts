@@ -59,6 +59,7 @@ export const CONTROLS: readonly ControlRow[] = [
     keys: 'controls.key-production.keys',
     does: 'controls.key-production.does',
   },
+  { id: 'key-heroes', device: 'pc', keys: 'controls.key-heroes.keys', does: 'controls.key-heroes.does' },
   {
     id: 'key-events',
     device: 'pc',

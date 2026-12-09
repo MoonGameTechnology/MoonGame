@@ -56,7 +56,8 @@ import { fleetAnchor, fleetOriginPx, laneAim, nearestLanePoint, selectedFleetIds
 import { fmtHrs } from './format';
 import { ctx, data, type MapNode } from './game';
 import { fxBlur } from './graphicsPrefs';
-import { aiming, assaultAim, engageAim, heroAim, merging, mobileDraft, rallyAim, strikeAim } from './interaction';
+import { aiming, assaultAim, engageAim, heroAim, heroSpawnAim, merging, mobileDraft, rallyAim, strikeAim } from './interaction';
+import { heroDeployHours, heroDeployWorlds } from './heroDeployTargets';
 import { unworld, world, worldDist } from './mapCamera';
 import { fleetNode, fleetSeen } from './mapFog';
 import { aimPointer, rallyDrag, tapByTouch } from './mapInput';
@@ -182,6 +183,53 @@ export function drawAssaultTargets() {
     cx.beginPath();
     cx.arc(c.x, c.y, 16, 0, TAU);
     cx.stroke();
+  }
+  cx.restore();
+}
+
+/**
+ * HPR-1.8.3 (заказ владельца 2026-12-09): «Мобилизовать» открывает карту, и каждый мир,
+ * куда герой может выйти, обведён кольцом с часами выхода над ним — тап по такому миру
+ * и есть приказ (`mapInput.ts`, тот же список `heroDeployWorlds`).
+ */
+export function drawHeroDeployTargets(): void {
+  if (!heroSpawnAim) return;
+  const s = game.world();
+  const hero = s.heroes?.[heroSpawnAim];
+  if (!hero) return;
+  const targets = new Set(heroDeployWorlds(s, game.me(), hero));
+  const hours = heroDeployHours(s, hero);
+  const label = hours === null ? '' : `◷ ${fmtHrs(hours)}`;
+  const cx = game.ctx();
+  cx.save();
+  cx.strokeStyle = rgba(LOCK, 0.9);
+  cx.lineWidth = 1.6;
+  cx.setLineDash([4, 4]);
+  cx.shadowColor = LOCK;
+  cx.shadowBlur = fxBlur(8);
+  cx.font = '700 12px ui-monospace,Menlo,monospace';
+  cx.textAlign = 'center';
+  for (const n of game.nodes()) {
+    if (!targets.has(n.id)) continue;
+    const c = world(n);
+    cx.beginPath();
+    cx.arc(c.x, c.y, 18, 0, TAU);
+    cx.stroke();
+    if (!label) continue;
+    // Часы — на тёмной плашке над кольцом: метка мира и флот не перебивают цифры.
+    const w = cx.measureText(label).width + 12;
+    cx.save();
+    cx.shadowBlur = 0;
+    cx.setLineDash([]);
+    cx.fillStyle = 'rgba(3,14,18,0.88)';
+    cx.beginPath();
+    cx.roundRect(c.x - w / 2, c.y - 44, w, 18, 9);
+    cx.fill();
+    cx.stroke();
+    cx.fillStyle = rgba(LOCK, 0.95);
+    cx.textBaseline = 'middle';
+    cx.fillText(label, c.x, c.y - 35);
+    cx.restore();
   }
   cx.restore();
 }
