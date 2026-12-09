@@ -36,7 +36,7 @@ describe('gainNews — кто слышит о захвате', () => {
     expect(at).toBeGreaterThan(-1);
     const body = src.slice(at, src.indexOf("      case '", at + 10));
     const gate = body.indexOf('if (captureHeard(p.owner, p.from, ME))');
-    const line = body.indexOf("'log.capture'");
+    const line = body.indexOf("t('log.capture'");
     expect(gate).toBeGreaterThan(-1);
     expect(line).toBeGreaterThan(gate);
     expect(body.slice(gate, line)).not.toContain('seen(');
