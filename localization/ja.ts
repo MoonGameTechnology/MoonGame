@@ -3576,7 +3576,6 @@ export const ja: Record<string, string> = {
   'end.board': 'ボードを見る',
   'end.destroyed': '撃破',
   'end.draw': '引き分け',
-  'end.duration': '所要時間',
   'end.fleets': 'フリート',
   'end.lost': '喪失',
   'end.level-up': '★ レベル{lvl}に到達',
