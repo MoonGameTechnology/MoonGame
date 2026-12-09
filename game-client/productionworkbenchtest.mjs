@@ -234,7 +234,7 @@ try {
     assert.equal(await description.getAttribute('open'), '');
     // Описание навыка — целиком на экране: на телефоне панель снизу во всю ширину, на ПК
     // окно по центру; правило плитки не должно сжимать его в угол (HPR-1.8.3).
-    const sheet = await description.evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, w: r.width, vw: innerWidth, vh: innerHeight }; });
+    const sheet = await description.evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, w: r.width, vw: window.innerWidth, vh: window.innerHeight }; });
     assert.ok(sheet.left >= -1 && sheet.right <= sheet.vw + 1 && sheet.w >= Math.min(300, sheet.vw - 24),
       `skill description is clipped at ${width}px (${locale}): ${JSON.stringify(sheet)}`);
     if (width < 600) assert.ok(Math.abs(sheet.bottom - sheet.vh) <= 1 && sheet.w >= sheet.vw - 1, `skill sheet is not docked at ${width}px`);
