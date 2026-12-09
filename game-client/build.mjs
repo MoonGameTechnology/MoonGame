@@ -9,7 +9,7 @@
 import { startupScreens } from './startupScreens.mjs';
 import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
 import { registrationControls, legalDialogs, passwordToggle } from './registrationDocuments.mjs';
-import { build, transform, transformSync } from 'esbuild';
+import { build, transform } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -17,11 +17,7 @@ import { basename, dirname } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
-
-// The hub's bottom tabs use the same Phosphor set as the match HUD (holographicIcons.ts), not
-// Unicode glyphs that each system draws its own way (UI audit 2026-12-09, finding 10).
-const phosphor = JSON.parse(readFileSync(new URL('./src/art/phosphor/icons.json', import.meta.url), 'utf8'));
-const hubIcon = (name) => phosphor[name].replace('<svg ', '<svg focusable="false" aria-hidden="true" ');
+import { hubIcon, minifiedCss } from './pageAssets.mjs';
 // One persistent site link for the hub's download button and its offline-rendered QR.
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
@@ -144,18 +140,6 @@ const allCss = () =>
   )}`;
 
 /**
- * Инлайн-листы — минифицированные, как файл платформенной цели: 860 комментариев
- * разработчиков (192 КБ, с заметками и ссылкой на закрытый макет) уходили каждому игроку
- * (аудит интерфейса 2026-12-09, находка 17). Хеш CSP считается по готовой странице,
- * поэтому сжатие его не ломает. Один раз на сборку: страниц много, листы одни.
- */
-let inlineCssCache;
-const inlineCss = () =>
-  (inlineCssCache ??= transformSync(allCss(), {
-    loader: 'css', minifyWhitespace: true, charset: 'utf8', legalComments: 'inline',
-  }).code);
-
-/**
  * Лоадер SDK площадки — ДОСЛОВНО как в документации (требование 1.19.1).
  *
  * Путь ОТНОСИТЕЛЬНЫЙ: это вариант «архив загружен через Консоль разработчика», который
@@ -185,7 +169,7 @@ const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${inlineCss()}</style>`}</head>
+<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${minifiedCss(allCss)}</style>`}</head>
 <body data-entry="${entry}" class="app-booting">
 ${startupScreens}
 ${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
@@ -231,7 +215,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   </div>
   <div id="purse"></div>
 </header>
-<nav id="holo-nav" class="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
+<nav class="holo-nav" id="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
 <button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><!-- HPR-1.8.3: героев на телефоне открывает чип (heroWindow.ts) -->
 <div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
@@ -254,7 +238,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <button id="rail-msgs">✉<span class="rlbl" data-i18n="rail.msgs.title"></span><b id="msgbadge" class="railbadge" style="display:none"></b></button><button id="rail-spy" type="button">🕵<span class="rlbl" data-i18n="rail.spy.title"></span></button>
     <button id="rail-coal">⛨<span class="rlbl" data-i18n="rail.coal.title"></span></button>
     <button id="rail-pings" data-i18n-title="rail.pings.title">📍<span class="rlbl" data-i18n="rail.pings.label"></span></button>
-    <button id="rail-tech" data-i18n-title="rail.tech.title">⚛<span class="rlbl" data-i18n="rail.tech.label"></span></button>
+    <button id="rail-tech">⚛<span class="rlbl" data-i18n="rail.tech.label"></span></button>
     <button id="rail-constructor" data-i18n-title="rail.constructor.title">⚒<span class="rlbl" data-i18n="rail.constructor.label"></span></button>
     <button id="rail-steward" data-i18n-title="rail.steward.title">😴<span class="rlbl" data-i18n="steward.name"></span></button>
     <button id="rail-market">⇄<span class="rlbl" data-i18n="rail.market.label"></span></button>
@@ -480,15 +464,11 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <!-- Адрес сервера виден, только когда сервер не ответил (browserFallback.ts, правило 4). -->
           <div id="msrv" class="msrv" style="display:none">
             <b data-i18n="browser.server-down"></b>
-            <!-- The hub reconnects by itself; the raw ws:// address is for testers and sits
-                 behind a disclosure, not in front of every player (UI audit 2026-12-09, finding 13). -->
             <p class="msrv-wait" data-i18n="browser.server-wait"></p>
             <button id="cgo" class="cbtn btn-second" type="button" data-i18n="browser.server-retry"></button>
-            <details class="msrv-other"><summary data-i18n="browser.server-other"></summary>
-              <label class="cfield"><span data-i18n="browser.server-addr"></span>
-                <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
-              </label>
-            </details>
+            <details class="msrv-other"><summary data-i18n="browser.server-other"></summary><label class="cfield"><span data-i18n="browser.server-addr"></span>
+              <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
+            </label></details>
           </div>
           <div id="mfilter" class="mfilter" style="display:none">
             <div class="mfseg" id="mf-mode" role="group" data-i18n-aria="browser.filter.mode">
@@ -532,8 +512,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <!-- DEV TEST MODE — remove this button (and the #testmode block + CSS + main.ts hook) to cut the feature -->
     <!--dev-only--><button id="ctest" class="cbtn tm-open" data-i18n="welcome.testmode"></button><!--/dev-only-->
     <!-- /DEV TEST MODE -->
-    <!-- Only links that lead somewhere: «Выходные данные» and «Поддержка» had no target
-         and were unreachable by keyboard (UI audit 2026-12-09, finding 12). -->
     <div class="cfoot">
       <a id="cl-terms" href="#legal-terms" data-i18n="welcome.terms"></a>
       <a id="cl-privacy" data-i18n="welcome.privacy"></a>

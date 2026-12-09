@@ -8,7 +8,10 @@ const page = (script) =>
 
 it('puts one policy right after the charset, hashed over the page', () => {
   const html = withPageCsp(page('go()'));
-  const [, policy] = /<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html) ?? [];
+  const [, policy] =
+    /<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(
+      html,
+    ) ?? [];
   expect(policy).toContain(`script-src ${sha('go()')}`);
   expect(policy).toContain(`style-src ${sha('a{}')}`);
   expect(policy).toContain("default-src 'none'");

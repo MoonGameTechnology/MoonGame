@@ -32,7 +32,8 @@ export function metaPolicy(html) {
 /** `html` with one CSP meta tag right after the charset, hashed over the page as it is now. */
 export function withPageCsp(html) {
   const page = html.replace(META_RE, '');
-  if (!page.includes(CHARSET)) throw new Error('page-csp: no <meta charset="utf-8"> to anchor the policy');
+  if (!page.includes(CHARSET))
+    throw new Error('page-csp: no <meta charset="utf-8"> to anchor the policy');
   const tag = `<meta http-equiv="Content-Security-Policy" content="${metaPolicy(page)}">`;
   return page.replace(CHARSET, `${CHARSET}\n${tag}`);
 }
