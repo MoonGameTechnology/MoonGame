@@ -4912,6 +4912,8 @@ export const es: Record<string, string> = {
   'welcome.tagline': 'Al borde del Vacío',
   'privacy.read-error': 'No se pudo abrir la política de privacidad. Cierra la ventana e inténtalo de nuevo.',
   'welcome.terms': 'Acuerdo de usuario',
+  'welcome.age-confirm': 'Confirmo que tengo al menos 12 años',
+  'welcome.age-required': 'Confirma que tienes al menos 12 años.',
   'welcome.accept-terms': 'Acepto el acuerdo de usuario',
   'welcome.community-rules': 'Normas de la comunidad',
   'welcome.terms-required': 'Acepta el acuerdo de usuario para crear una cuenta.',

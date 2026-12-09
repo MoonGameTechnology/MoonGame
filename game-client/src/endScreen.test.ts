@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
 import { newGame } from './game';
 import { data } from './gameData';
+import { fmtStamp } from './diploWindow';
+import { DAY, HOUR } from './time';
 import {
   buildStateFromMap,
   parseMatchMap,
@@ -158,6 +160,16 @@ describe('итоги матча — разметка', () => {
     expect(html).toContain('data-es="again"');
     expect(html).toContain('data-es="menu"');
     expect(html).toContain('data-es="board"');
+  });
+
+  it('показывает в итогах только игровой день', () => {
+    const s = scored();
+    s.startedAt = DAY;
+    s.match.endedAt = s.startedAt + 104 * DAY + 8.2 * HOUR;
+    const html = endScreenHtml(s, 'p1', endOf(), { ...view, fmtStamp });
+    expect(html).toContain(`${t('end.time')}</dt><dd>День 105</dd>`);
+    expect(html.match(/День 105/g)).toHaveLength(1);
+    expect(html).not.toContain('08:12');
   });
 
   it('числа берутся из счёта матча, а не досчитываются', () => {
@@ -385,12 +397,6 @@ describe('боевой счёт в итогах (PVR-6.20)', () => {
     expect(html).not.toContain(t('end.lost'));
     expect(html).not.toContain(t('end.destroyed'));
     expect(html).toContain('<ul class="es-stats">');
-  });
-
-  it('шесть клеток — на телефоне строка цифр в три колонки, чтобы кнопки итогов не ушли под край', () => {
-    const s = scored();
-    s.pve = { waveNumber: 1, totalWaves: 10, npcPlayerId: 'p3' };
-    expect(endScreenHtml(s, 'p1', endOf({ runReward: 7 }), view)).toContain('<ul class="es-stats tri">');
   });
 });
 

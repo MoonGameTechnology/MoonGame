@@ -4932,6 +4932,8 @@ export const pl: Record<string, string> = {
   'welcome.tagline': 'Krawędź Pustki',
   'privacy.read-error': 'Nie udało się otworzyć polityki prywatności. Zamknij okno i spróbuj ponownie.',
   'welcome.terms': 'Regulamin',
+  'welcome.age-confirm': 'Potwierdzam, że mam co najmniej 12 lat',
+  'welcome.age-required': 'Potwierdź, że masz co najmniej 12 lat.',
   'welcome.accept-terms': 'Akceptuję regulamin',
   'welcome.community-rules': 'Zasady społeczności',
   'welcome.terms-required': 'Zaakceptuj regulamin, aby utworzyć konto.',

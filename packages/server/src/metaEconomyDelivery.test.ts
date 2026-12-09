@@ -324,6 +324,23 @@ describe('rewards only for time in the match', () => {
     await delivery.deliver(later);
     expect(activeDay.mock.calls.map(([, day]) => day)).toEqual([20741, 20742, 20743, 20743]);
   });
+
+  it('still pays the other seats when one account cannot be credited, then reports that failure', async () => {
+    const { create, settle } = fixture();
+    const activeDay = vi.fn(async (account: string) =>
+      account === 'second' ? ({ ok: false, code: 'E_META_UNAVAILABLE' } as const) : { ok: true });
+    const delivery = create(1000, { participation, activeDay, seats: () => async () => ({ p2: 'second', p1: 'first' }) });
+    const second = (): GameState['players'][string] => ({ ...structuredClone(snapshot().state.players.p1!), id: 'p2', name: 'Second' });
+    const base = played([0, 1], { [scope('ordersUtc')]: ['20741'] });
+    base.state.players.p2 = second();
+    base.economyActivity![JSON.stringify(['p2', 1, 'ordersUtc'])] = ['20741'];
+    const short = endedAt(base, 2);
+    short.state.players.p2 = second();
+    // The failing account comes first in the seat order. The refusal is still reported.
+    await expect(delivery.deliver(short)).rejects.toThrow('E_META_UNAVAILABLE');
+    expect(kinds(settle)).toEqual(['final']);
+    expect(settle.mock.calls.map(([facts]) => facts.accountId)).toEqual(['first']);
+  });
 });
 
 

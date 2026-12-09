@@ -110,7 +110,7 @@ try {
   await ready(corpPort, corp);
   const suffix = randomBytes(5).toString('hex');
   const registered = await request(gamePort, '/auth/register', null, {
-    ...await inbox.verification(gameBase),
+    ...await inbox.verification(gameBase), ageConfirmed: true,
     login: `Probe${suffix}`,
     password: 'Synthetic-Playtest-762!',
   });
@@ -136,7 +136,7 @@ try {
   assert.equal((await request(gamePort, '/arsenal/me', token)).status, 200);
   assert.equal((await request(gamePort, '/matches', token)).status, 200);
   const newAccount = await request(gamePort, '/auth/register', null, {
-    ...await inbox.verification(gameBase),
+    ...await inbox.verification(gameBase), ageConfirmed: true,
     login: `Other${suffix}`,
     password: 'Synthetic-Playtest-762!',
   });

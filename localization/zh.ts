@@ -5828,6 +5828,8 @@ export const zh: Record<string, string> = {
   'welcome.tagline': '虚空边缘',
   'privacy.read-error': '无法打开隐私政策。请关闭窗口后重试。',
   'welcome.terms': '用户协议',
+  'welcome.age-confirm': '我确认我已年满 12 周岁',
+  'welcome.age-required': '请确认您已年满 12 周岁。',
   'welcome.accept-terms': '我接受用户协议',
   'welcome.community-rules': '社区规则',
   'welcome.terms-required': '注册账号前请先接受用户协议。',

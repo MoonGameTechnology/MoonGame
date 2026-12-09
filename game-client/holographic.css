@@ -263,7 +263,6 @@ body.holo-ui #hub :is(.hub-id,.hub-body,.hub-note,.hub-nav){width:min(1040px,86%
 body.holo-ui #connect :is(.cbox,.cwrap){width:min(700px,calc(var(--vpw) * .88));}
 body.holo-ui #setup .sbox{width:min(1080px,calc(var(--vpw) * .9));max-height:calc(var(--vph) * .88);}
 body.holo-ui #setup .spane{min-height:0;}
-body.holo-ui #endscreen .es-box{width:min(620px,calc(var(--vpw) * .86));max-height:calc(var(--vph) * .86);}
 /* То же для окон, чей размер задают базовые правила в vw/vh. */
 body.holo-ui #battlewin .twbox{width:min(1220px,calc(var(--vpw) * .96));max-height:calc(var(--vph) * .92);}
 body.holo-ui #seatpick .sbox{width:min(520px,calc(var(--vpw) * .95));max-height:calc(var(--vph) * .92);}

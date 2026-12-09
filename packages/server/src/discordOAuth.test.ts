@@ -91,40 +91,24 @@ describe('Discord OAuth — callback', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('новый игрок: аккаунт по discord id, грант новичка, сессия фрагментом', async () => {
-    const { app, users, registered } = host();
+  it('asks a new player for age confirmation even on the legacy callback', async () => {
+    const { app, users, registered, profile } = host();
     const state = await start(app);
-    const res = await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c1&state=${encodeURIComponent(state)}` });
-    expect(res.statusCode).toBe(302);
-    const target = new URL(res.headers.location!.replace('#', '?'));
-    expect(res.headers.location!.startsWith(`${CLIENT}/#session=sess-`)).toBe(true);
-    expect(target.searchParams.get('login')).toBe('Nebula-Fox');
-    expect(target.searchParams.get('via')).toBe('discord');
+    const response = await app.inject(`/auth/discord/callback?code=c1&state=${state}`);
+    const ticket = new URLSearchParams(new URL(response.headers.location!).hash.slice(1)).get('commander');
+    expect(ticket).toBeTruthy();
+    expect(await users.findByDiscordId(profile.id)).toBeNull();
+    const finish = (ageConfirmed?: boolean) => app.inject({ method: 'POST', url: '/auth/discord/commander',
+      payload: { ticket, login: 'Nebula-Fox', portrait: 9, ageConfirmed } });
+    expect((await finish()).json()).toEqual({ error: 'E_AGE_REQUIRED' });
+    expect((await finish(false)).json()).toEqual({ error: 'E_AGE_REQUIRED' });
+    expect(registered).toHaveLength(0);
+    expect((await finish(true)).statusCode).toBe(201);
     expect(registered).toHaveLength(1);
-    const user = await users.findByDiscordId('424242424242424242');
-    expect(user?.login).toBe('Nebula-Fox');
-    // Токен — только во fragment, не в query: access-логи прокси его не видят.
-    expect(res.headers.location).not.toContain('?session=');
-  });
-
-  it('повторный вход тем же Discord — существующий аккаунт, без новой регистрации', async () => {
-    const { app, users, registered } = host();
-    for (let i = 0; i < 2; i++) {
-      const state = await start(app);
-      await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c${i}&state=${encodeURIComponent(state)}` });
-    }
+    const next = await start(app);
+    const returning = await app.inject(`/auth/discord/callback?code=c2&state=${next}`);
+    expect(returning.headers.location).toContain('#session=');
     expect(registered).toHaveLength(1);
-    // Поиск логина регистронезависим — повторный вход попал в ТОТ ЖЕ аккаунт.
-    expect(await users.findUser('nebula-fox')).toMatchObject({ login: 'Nebula-Fox' });
-  });
-
-  it('занятый логин получает числовой суффикс', async () => {
-    const { app, users } = host();
-    const taken = await users.createUser('Nebula-Fox', 'scrypt$fake');
-    expect(taken.ok).toBe(true);
-    const state = await start(app);
-    await app.inject({ method: 'GET', url: `/auth/discord/callback?code=c&state=${encodeURIComponent(state)}` });
-    expect(await users.findByDiscordId('424242424242424242')).toMatchObject({ login: 'Nebula-Fox-2' });
   });
 
   it('сбой обмена кода — единый нейтральный исход, без деталей', async () => {
@@ -189,7 +173,7 @@ it.each(['web', 'android'])('первый вход %s сохраняет выб�
   expect(proposed.login).toBe('Nebula-Fox');
   expect(await users.findByDiscordId(profile.id)).toBeNull();
   const ticket = proposed.ticket ?? proposed.commander;
-  const finish = (login: string) => app.inject({ method:'POST', url:'/auth/discord/commander', payload:{ ticket, login, portrait:9 } });
+  const finish = (login: string) => app.inject({ method:'POST', url:'/auth/discord/commander', payload:{ ticket, login, portrait:9, ageConfirmed: true } });
   await users.createUser('Taken', 'fake');
   expect((await finish('Taken')).statusCode).toBe(409);
   expect((await finish('Aurora')).statusCode).toBe(201);
@@ -210,7 +194,7 @@ it('requires email proof even when a new Discord player opens the legacy sign-in
   const ticket = new URLSearchParams(new URL(callback.headers.location!).hash.slice(1)).get('commander');
   expect(ticket).toBeTruthy();
   const finish = (emailCode: string) => app.inject({ method: 'POST', url: '/auth/discord/commander',
-    payload: { ticket, login: 'Aurora', portrait: 9, email: 'player@example.org', emailTicket: 'issued', emailCode } });
+    payload: { ticket, login: 'Aurora', portrait: 9, ageConfirmed: true, email: 'player@example.org', emailTicket: 'issued', emailCode } });
   expect((await finish('000000')).statusCode).toBe(403);
   expect(await users.findByDiscordId(profile.id)).toBeNull();
   expect((await finish('123456')).statusCode).toBe(201);

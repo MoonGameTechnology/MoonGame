@@ -65,9 +65,24 @@ const post = (
   url: string,
   body: unknown,
 ): Promise<{ statusCode: number; json(): unknown }> =>
-  server.inject({ method: 'POST', url, payload: body as object });
+  server.inject({ method: 'POST', url, payload: url === '/auth/register' && body && typeof body === 'object' && !Array.isArray(body)
+    ? { ageConfirmed: true, ...body } : body as object });
 
 describe('SE-1.x · /auth/register + /auth/login', () => {
+  it('requires an explicit age confirmation for a new password account', async () => {
+    const users = new MemoryUserStore();
+    const server = authApp({ users });
+    const body = { login: 'AgeCheckPilot', password: 'orbit-secret-pass' };
+    for (const ageConfirmed of [undefined, false, 'true']) {
+      const response = await post(server, '/auth/register', { ...body, ageConfirmed });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: 'E_AGE_REQUIRED' });
+      expect(await users.findUser(body.login)).toBeNull();
+    }
+    expect((await post(server, '/auth/register', { ...body, ageConfirmed: true })).statusCode).toBe(201);
+    expect((await post(server, '/auth/login', body)).statusCode).toBe(200);
+    await server.close();
+  });
   it('requires the served edition for public registrations and preserves the receipt on email collision', async () => {
     vi.stubEnv('PUBLIC_RELEASE', '1');
     try {

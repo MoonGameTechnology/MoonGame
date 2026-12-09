@@ -317,7 +317,8 @@ export const setHoldPoint = (playerId: string, planetId: string, on: boolean) =>
   act(playerId, 'steward.holdpoint', { planetId, on });
 /** Declare war on (or otherwise re-stance) another commander. */
 /** MAPSHARE-1: предложить / принять / расторгнуть договор об обмене картами. */
-export const treatyOrder = (playerId: string, payload: TreatyCommand) => act(playerId, 'diplomacy.treaty', payload);
+export const treatyOrder = (playerId: string, payload: TreatyCommand, transfer = false) =>
+  act(playerId, transfer ? 'diplomacy.transfer' : 'diplomacy.treaty', payload);
 export const setResourceEmbargo = (playerId: string, target: string, changes: EmbargoChange[]) => act(playerId, 'diplomacy.embargo', { target, changes });
 export const shareMap = (playerId: string, target: string, on: boolean) =>
   act(playerId, 'diplomacy.mapshare', { target, on });

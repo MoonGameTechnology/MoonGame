@@ -4896,6 +4896,8 @@ export const de: Record<string, string> = {
   'welcome.tagline': 'Am Rande der Leere',
   'privacy.read-error': 'Die Datenschutzerklärung konnte nicht geöffnet werden. Schließe das Fenster und versuche es erneut.',
   'welcome.terms': 'Nutzungsbedingungen',
+  'welcome.age-confirm': 'Ich bestätige, dass ich mindestens 12 Jahre alt bin',
+  'welcome.age-required': 'Bestätige, dass du mindestens 12 Jahre alt bist.',
   'welcome.accept-terms': 'Ich akzeptiere die Nutzungsbedingungen',
   'welcome.community-rules': 'Community-Regeln',
   'welcome.terms-required': 'Akzeptiere die Nutzungsbedingungen, um ein Konto zu erstellen.',

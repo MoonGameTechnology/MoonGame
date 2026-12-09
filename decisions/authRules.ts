@@ -37,6 +37,7 @@ export type AuthOutcome =
   | 'password-rule'
   | 'nickname-blocked'
   | 'rate-limited' // слишком часто — сервер просит подождать
+  | 'age-required'
   | 'register-refused'
   | 'login-refused';
 
@@ -59,6 +60,7 @@ export function authOutcome(login: AuthReply, register?: AuthReply): AuthOutcome
 
 export function registrationOutcome(register: AuthReply): AuthOutcome {
   if (register.token) return 'created';
+  if (register.error === 'E_AGE_REQUIRED') return 'age-required';
   if (register.error === 'E_EMAIL_TAKEN') return 'mail-taken';
   if (register.error === 'E_PASSWORD_POLICY') return 'password-rule';
   if (register.error === 'E_NICKNAME_BLOCKED') return 'nickname-blocked';

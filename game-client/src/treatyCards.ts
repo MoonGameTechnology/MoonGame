@@ -25,6 +25,7 @@ export function treatyTerms(
   rates?: Record<string, number>,
 ): string {
   const lines: string[] = [];
+  if (side.territory) lines.push(place(side.territory));
   if (side.passage) {
     const area = side.passage.provinces?.map(place).join(', ') ?? t('treaty.all');
     lines.push(
@@ -78,9 +79,9 @@ export function treatyCard(
         : mine
           ? btn('withdraw', 'treaty.withdraw')
           : (row.give.payment || row.request.payment ? '' : btn('accept', 'diplo.offer.accept')) +
-            (history ? btn('counter', 'treaty.counter') : '') +
+            (history && !row.give.territory ? btn('counter', 'treaty.counter') : '') +
             btn('decline', 'diplo.offer.decline');
-  return `<article class="tr-card"><header><strong>${t(isTradeTreaty(row) ? 'treaty.trade' : row.give.payment || row.request.payment ? 'treaty.title' : 'treaty.passage')} №${row.id}</strong><small>${esc(status)}</small></header>
+  return `<article class="tr-card"><header><strong>${t(row.give.territory ? 'treaty.transfer' : isTradeTreaty(row) ? 'treaty.trade' : row.give.payment || row.request.payment ? 'treaty.title' : 'treaty.passage')} №${row.id}</strong><small>${esc(status)}</small></header>
     <dl><dt>${t('treaty.receive')}</dt><dd>${treatyTerms(mine ? row.request : row.give, place, row.rates?.[mine ? 'request' : 'give'])}</dd>
     <dt>${t('treaty.give')}</dt><dd>${treatyTerms(mine ? row.give : row.request, place, outgoingRates)}</dd></dl>
     <footer>${controls}</footer></article>`;
