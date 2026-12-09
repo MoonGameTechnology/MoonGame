@@ -623,14 +623,27 @@ export function initMatchBrowser(host: MatchBrowserHost): void {
   }
 
   // Вход по номеру партии: своя партия — возвращение, чужая — выбор места, как у строки.
+  // Кнопка — «Найти», а не второе «Войти» рядом с «Войти» строки; пустое поле её гасит,
+  // а ошибка встаёт под полем, а не в строке статуса над фильтрами (аудит 2026-12-09, находка 7).
   const numIn = $('mnum-in') as HTMLInputElement;
+  const numGo = $('mnum-go') as HTMLButtonElement;
+  const numErr = $('mnum-err');
+  const showNumErr = (text: string): void => {
+    numErr.textContent = text;
+    numErr.hidden = !text;
+  };
+  numIn.addEventListener('input', () => {
+    numGo.disabled = !numIn.value.trim();
+    showNumErr('');
+  });
   $('mnum').addEventListener('submit', (e) => {
     e.preventDefault();
     const id = parseMatchNumber(numIn.value);
     if (!id) {
-      game.status(t('browser.number.bad'));
+      showNumErr(t('browser.number.bad'));
       return;
     }
+    showNumErr('');
     joinByNumber(id);
   });
 

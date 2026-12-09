@@ -23,7 +23,9 @@ export interface HubWallet {
 export function sovereignChipHtml(n: number | null, attr: string): string {
   const sov = n === null ? null : nfmt(n);
   return (
-    `<button type="button" class="dl-donate" ${attr} title="${t('hub.sovereigns')}" aria-label="${sov === null ? t('donate.open') : t('donate.aria', { n: sov })}">` +
+    // Многоточие без пояснения игрок читал как зависание (аудит 2026-12-09, находка 15):
+    // пока баланс не пришёл, подсказка говорит это словами.
+    `<button type="button" class="dl-donate" ${attr} title="${t(sov === null ? 'hub.sovereigns.pending' : 'hub.sovereigns')}" aria-label="${sov === null ? t('donate.open') : t('donate.aria', { n: sov })}">` +
     `<i aria-hidden="true">${SOV_SVG}</i><b>${sov ?? '…'}</b><em aria-hidden="true">+</em>` +
     `<span class="dl-glint" aria-hidden="true"></span></button>`
   );

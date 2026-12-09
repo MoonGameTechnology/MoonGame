@@ -24,7 +24,7 @@ describe('BOOT-1 — покров до первого шага скрипта', 
     const head = build.slice(build.indexOf('const page = '), build.indexOf('<body data-entry='));
     const tiny = head.indexOf('<style>html{background:#02080e}</style>');
     expect(tiny).toBeGreaterThan(-1);
-    expect(tiny).toBeLessThan(head.indexOf('allCss()'));
+    expect(tiny).toBeLessThan(head.indexOf('minifiedCss(allCss)'));
   });
 
   it('покров снимается ПОСЛЕ того, как поставлены классы вида консоли', () => {

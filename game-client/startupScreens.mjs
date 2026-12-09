@@ -1,4 +1,4 @@
-export const startupScreens = `<dialog id="startup-splash" data-i18n-aria="welcome.title" closedby="none">
+export const startupScreens = `<dialog id="startup-splash" data-i18n-aria="welcome.title">
   <img alt="" width="432" height="432">
 </dialog>
 <section id="startup-error" hidden role="alert" aria-labelledby="startup-title">

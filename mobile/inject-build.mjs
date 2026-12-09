@@ -12,6 +12,7 @@
 //
 //   node inject-build.mjs <htmlFile> <versionCode> <sha> [server]
 import { readFileSync, writeFileSync } from 'node:fs';
+import { withPageCsp } from './page-csp.mjs';
 
 const [file, versionCodeRaw, shaRaw, serverRaw] = process.argv.slice(2);
 if (!file || versionCodeRaw === undefined) {
@@ -53,7 +54,8 @@ if (!html.includes('</head>')) {
   throw new Error('inject-build: no </head> in the HTML to anchor the build tag');
 }
 html = html.replace('</head>', `${tag}</head>`);
-writeFileSync(file, html);
+// Last edit of the inline blocks: the policy hashes the page with the build tag in it.
+writeFileSync(file, withPageCsp(html));
 console.log(
   `inject-build: baked versionCode=${versionCode} sha=${sha || '(none)'} server=${server ?? '(none)'} into ${file}`,
 );
