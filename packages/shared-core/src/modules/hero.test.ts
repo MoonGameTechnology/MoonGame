@@ -1239,6 +1239,7 @@ describe('hero — death and respawn', () => {
     // wins the fight it has to survive.
     modules: {
       hold: { name: 'Hold', slot: 'utility', tag: 'horizontal', effects: { stats: { cargoCapacity: 6 } }, cost: { metal: 45 } },
+      pod: { name: 'Pod', slot: 'utility', tag: 'horizontal', effects: { stats: { heroRespawnCut: 0.5 } }, cost: { metal: 45 } },
     },
     factions: {},
     buildings: {},
@@ -1281,6 +1282,19 @@ describe('hero — death and respawn', () => {
     expect(dead.state.scheduled.some(e => e.type === 'hero.respawn')).toBe(false);
     const ready = okAdvance(kernel.advanceTo(dead.state, kctx(30 * HOUR)));
     expect(ready.state.heroes!['hero:p1']!.fleetId).toBeUndefined();
+  });
+
+  it('a worn revival pod shortens the wait before the hero returns (HPR-1.8.1)', () => {
+    const deathWait = (modules: string[]): number => {
+      const initial = arena();
+      initial.heroes!['hero:p1']!.modules = modules;
+      const start = okApply(kernel.applyAction(initial, act('arrive', 'p1', { fleetId: 'F' }), kctx(0)));
+      const dead = okAdvance(kernel.advanceTo(start.state, kctx(2 * HOUR)));
+      const at = (dead.events.find((e) => e.type === 'hero.died')!.payload as { at: number }).at;
+      return dead.state.heroes!['hero:p1']!.cooldowns.respawn! - at;
+    };
+    expect(deathWait([])).toBe(24 * HOUR);
+    expect(deathWait(['pod'])).toBe(12 * HOUR);
   });
 
   it('kills the hero, schedules a respawn, then re-forms it at home', () => {

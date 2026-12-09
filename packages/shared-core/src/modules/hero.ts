@@ -36,6 +36,7 @@ import { isAllied, isHostile } from '../util/combat';
 import { canInstall } from '../util/fitting';
 import { moduleAllowed } from '../util/loadout';
 import { canAfford, payCost } from '../util/treasury';
+import { heroRespawnHours } from '../util/heroRespawn';
 
 /**
  * Hero — a per-player roster of heroes, each with a position on the map and ability
@@ -124,8 +125,6 @@ const HERO_TRAIT = 'hero';
 const HERO_UNIT = 'hero';
 /** Flat combat bonus the hero grants its whole fleet (both attack and defense). */
 const HERO_COMBAT_BONUS = 0.05;
-/** Game-hours before a slain projection hero respawns at its home world. */
-const HERO_RESPAWN_HOURS = 24;
 export { HERO_ACTIVE_CAP } from '../state/heroDeployment';
 
 function heroOf(state: GameState, playerId: PlayerId): Hero | undefined {
@@ -388,7 +387,7 @@ function killHero(h: HandlerContext, hero: Hero): void {
   delete hero.fleetId; // its ship is gone
   const boss = hero.archetype !== undefined && h.ctx.data.heroes[hero.archetype]?.boss === true;
   if (!boss) {
-    const respawnAt = after(h, HERO_RESPAWN_HOURS);
+    const respawnAt = after(h, heroRespawnHours(hero, h.ctx.data));
     hero.cooldowns = hero.cooldowns ?? {};
     hero.cooldowns.respawn = respawnAt;
     if (hero.stars === undefined) h.schedule(respawnAt, 'hero.respawn', { heroId: hero.id });
@@ -612,7 +611,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '5.2.0', // One refit rule: reserve free, dead for resources, a living ship at the capital for resources and time (HPR-1.6.1).
+  version: '5.3.0', // One refit rule: reserve free, dead for resources, a living ship at the capital for resources and time (HPR-1.6.1).
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };

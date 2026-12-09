@@ -93,6 +93,7 @@ const stats: Record<string, string> = {
   mineCharge: 'loadout.stat.mine-charge',
   mineHit: 'loadout.stat.mine-hit',
   cloak: 'loadout.stat.cloak',
+  heroRespawnCut: 'loadout.stat.respawn-cut',
 };
 /** Вклад звёздного модуля — дробный (6 × 1.1 в плавающей точке даёт 6.6000000000000005),
  *  поэтому показываем округлённым до сотых. Округление ТОЛЬКО для показа: считает
@@ -114,7 +115,7 @@ const effectText = (values: Record<string, number>): string =>
     .map(([key, value]) => `${esc(t(stats[key] ?? key))} ${statValue(key, value, true)}`)
     .join(' · ');
 /** Порядок строк сравнения — тот же, что у полосы статов корабля. */
-const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'missileDefense', 'radarPulseRange', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak'];
+const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'missileDefense', 'radarPulseRange', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak', 'heroRespawnCut'];
 /**
  * «Было → станет» списком (PVR-6.5): одна разметка на корабль и на улучшение модуля. Прибавка
  * зелёная, потеря красная — цвет несёт смысл, а число рядом дублирует его для тех, кто

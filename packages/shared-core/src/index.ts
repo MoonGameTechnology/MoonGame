@@ -787,6 +787,7 @@ export {
 export type { HeroEffect, HeroEffectArgs } from './modules/hero';
 export { heroEffectsModule } from './modules/heroEffects';
 export { heroActiveCap, activeHeroCount } from './state/heroDeployment';
+export { HERO_RESPAWN_HOURS, heroRespawnCut, heroRespawnHours } from './util/heroRespawn';
 export { heroRefitMode, heroRefitRule, heroWithPendingKit, type HeroRefitMode } from './state/heroRefit';
 export {
   stewardModule,

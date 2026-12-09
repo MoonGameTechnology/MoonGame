@@ -26,6 +26,7 @@ export const STAT_KEY: Record<string, string> = {
   siegeDamage: 'stat.siege',
   shuttleDamage: 'stat.air-damage',
   cloak: 'stat.cloak',
+  heroRespawnCut: 'stat.respawn-cut',
   // Доли за игровой час (`perHourShare.ts`): без подписи чип читался бы «+0.05 hullRepair».
   shieldRegen: 'stat.shield-regen',
   hullRepair: 'stat.hull-repair',

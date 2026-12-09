@@ -220,6 +220,16 @@
         "technology_archives": 1
       },
       "salvage": { "technical_composites": 6, "control_circuits": 6, "energy_cells": 4 }
+    },
+    "revival_pod": {
+      "defId": "revival_pod",
+      "ingredients": {
+        "technical_composites": 20,
+        "control_circuits": 20,
+        "energy_cells": 20,
+        "technology_archives": 1
+      },
+      "salvage": { "technical_composites": 5, "control_circuits": 5, "energy_cells": 5 }
     }
   },
   "rewards": {
@@ -677,7 +687,8 @@
       "siege_platform": 220,
       "tractor_beam": 220,
       "rocket_mine_layer": 360,
-      "cloak_field": 360
+      "cloak_field": 360,
+      "revival_pod": 300
     },
     "offers": {
       "founder_30": { "category": "premium", "price": 2000, "addon": "founder", "premiumDays": 30 },
@@ -727,6 +738,7 @@
       "module_tractor_beam": { "category": "modules", "modules": ["tractor_beam"] },
       "module_rocket_mine_layer": { "category": "modules", "modules": ["rocket_mine_layer"] },
       "module_cloak_field": { "category": "modules", "modules": ["cloak_field"] },
+      "module_revival_pod": { "category": "modules", "modules": ["revival_pod"] },
       "materials_personal": {
         "category": "materials",
         "price": 60,

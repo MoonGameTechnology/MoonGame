@@ -45,7 +45,7 @@ describe('геройские модули (HPR-1.7.5)', () => {
   const fits = (hull: string, module: string) => canEquip(hull, data.units[hull]!, [], module, data);
 
   it('пять модулей героя открыты каждому корпусу героя', () => {
-    expect(heroModules.sort()).toEqual(['cloak_field', 'repair_tender', 'rocket_mine_layer', 'salvage_rig', 'tractor_beam']);
+    expect(heroModules.sort()).toEqual(['cloak_field', 'repair_tender', 'revival_pod', 'rocket_mine_layer', 'salvage_rig', 'tractor_beam']);
     for (const id of heroModules) expect([...data.modules[id]!.allowed!.units].sort(), id).toEqual([...heroShips].sort());
   });
 

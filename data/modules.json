@@ -714,6 +714,31 @@
       ]
     }
   },
+  "revival_pod": {
+    "name": "Revival Pod",
+    "description": "module.revival-pod.desc",
+    "rarity": "mythic",
+    "slot": "utility",
+    "tag": "horizontal",
+    "effects": {
+      "stats": {
+        "heroRespawnCut": 0.25
+      }
+    },
+    "cost": {
+      "metal": 90,
+      "microelectronics": 25
+    },
+    "allowed": {
+      "domain": "space",
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
+      ]
+    }
+  },
   "station_battery_1": {
     "name": "Fortress Battery 1",
     "slot": "weapon",

@@ -20,6 +20,7 @@ export const PERCENT_STATS: ReadonlySet<string> = new Set([
   'salvageBonus',
   'mineHit',
   'cloak',
+  'heroRespawnCut',
 ]);
 
 export function isPercentStat(stat: string): boolean {

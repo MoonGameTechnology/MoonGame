@@ -13,7 +13,7 @@ import {
   matchUnitCost,
 } from '../../packages/shared-core/src/index';
 import { setStance } from '../../packages/shared-core/src/state/diplomacy';
-import { heroOnLane, mobilizationBusy } from '../../packages/shared-core/src/state/mobilization';
+import { mobilizationBusy, mobilizationHead } from '../../packages/shared-core/src/state/mobilization';
 import { initHeroStaff } from './heroStaff';
 import { liveText } from './liveTimers.fixture';
 import { techFx } from './techTree';
@@ -57,7 +57,17 @@ describe('main-game hero mobilization', () => {
     expect(m.queued).toBeUndefined();
     expect(m.target).toBe(ally.id);
     expect(mobilizationBusy(result.state, ally.id, data)).toBe(false);
-    expect(heroOnLane(result.state, result.state.heroes![commander.id]!, ally.id)).toBe(false);
+  });
+
+  it('a hero rising on its own world runs its own timer too and never takes the line (HPR-1.8.2)', () => {
+    const { state, heroes } = ready();
+    const result = order(state, spawnHero('p1', heroes[2]!.id, 'home_1'), state.time);
+    expect(result.error).toBeUndefined();
+    const m = result.state.heroes![heroes[2]!.id]!.mobilization!;
+    expect(m.queued).toBeUndefined();
+    expect(m.readyAt).toBeGreaterThan(state.time);
+    expect(mobilizationBusy(result.state, 'home_1', data)).toBe(false);
+    expect(mobilizationHead(result.state, 'home_1', data)).toBeNull();
   });
 
   it('binds fleet deployment to the ordered node and refunds once if the marker relocates', () => {
