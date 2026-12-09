@@ -842,7 +842,6 @@ export const pl: Record<string, string> = {
   'arsenal.missing': 'Brak w arsenale',
   'arsenal.codex': 'W kompendium',
   'arsenal.fits': 'Pasuje do okrętów',
-  'arsenal.fits-hero': 'tylko okręt bohatera',
   'arsenal.fits.flagship-only': 'Pasuje wyłącznie do okrętu flagowego.',
   'arsenal.flagship': 'Okręt flagowy',
   'arsenal.copies': 'W arsenale',

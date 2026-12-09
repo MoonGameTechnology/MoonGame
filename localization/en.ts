@@ -1169,7 +1169,6 @@ export const en: Record<string, string> = {
   'arsenal.missing': 'Not in your arsenal',
   'arsenal.codex': 'Open in the codex',
   'arsenal.fits': 'Fits ships',
-  'arsenal.fits-hero': "hero's ship only",
   'arsenal.fits.flagship-only': 'Fits the flagship only.',
   'arsenal.flagship': 'Flagship',
   'arsenal.copies': 'In your arsenal',

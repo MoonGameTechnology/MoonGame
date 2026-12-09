@@ -841,7 +841,6 @@ export const de: Record<string, string> = {
   'arsenal.missing': 'Nicht in Ihrem Arsenal',
   'arsenal.codex': 'Im Kodex öffnen',
   'arsenal.fits': 'Passt auf Schiffe',
-  'arsenal.fits-hero': 'nur Heldenschiff',
   'arsenal.fits.flagship-only': 'Passt nur auf das Flaggschiff.',
   'arsenal.flagship': 'Flaggschiff',
   'arsenal.copies': 'In Ihrem Arsenal',

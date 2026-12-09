@@ -38,22 +38,24 @@ describe('флагманские корпуса', () => {
 });
 
 describe('геройские модули (HPR-1.7.5)', () => {
-  // Признак «только для героя» — трейт `hero` в `allowed`, а не список корпусов: список
-  // корпусов закрыл бы модуль на любом флагмане, кроме родного.
-  const heroModules = Object.keys(data.modules).filter((id) => data.modules[id]!.allowed?.traits.includes('hero'));
+  // Признак «только для героя» — список ВСЕХ корпусов героя в `allowed.units`, а не трейт
+  // `hero`: трейт несёт и выданный Роем `swarm_leviathan`, ему эти модули не положены.
+  const heroShips = ['hero', ...flagships];
+  const heroModules = Object.keys(data.modules).filter((id) => data.modules[id]!.allowed?.units.includes('hero'));
   const fits = (hull: string, module: string) => canEquip(hull, data.units[hull]!, [], module, data);
 
-  it('пять модулей героя помечены трейтом, а не корпусом', () => {
+  it('пять модулей героя открыты каждому корпусу героя', () => {
     expect(heroModules.sort()).toEqual(['cloak_field', 'repair_tender', 'rocket_mine_layer', 'salvage_rig', 'tractor_beam']);
-    for (const id of Object.keys(data.modules)) expect(data.modules[id]!.allowed?.units ?? [], id).not.toContain('hero');
+    for (const id of heroModules) expect([...data.modules[id]!.allowed!.units].sort(), id).toEqual([...heroShips].sort());
   });
 
   it('ставятся на любой корпус героя и отказывают обычному стабильным кодом', () => {
     for (const module of heroModules) {
       const slot = data.modules[module]!.slot;
-      for (const hull of ['hero', ...flagships])
+      for (const hull of heroShips)
         if (data.units[hull]!.slots[slot] > 0) expect(fits(hull, module), `${module} → ${hull}`).toEqual({ ok: true });
       expect(fits('cruiser', module)).toEqual({ ok: false, code: 'E_NOT_ALLOWED' });
+      expect(fits('swarm_leviathan', module).ok, `${module} → swarm_leviathan`).toBe(false);
     }
   });
 });

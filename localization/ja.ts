@@ -1117,7 +1117,6 @@ export const ja: Record<string, string> = {
   'arsenal.missing': 'アーセナル未所持',
   'arsenal.codex': 'コーデックスで見る',
   'arsenal.fits': '搭載可能な艦',
-  'arsenal.fits-hero': '英雄艦のみ',
   'arsenal.fits.flagship-only': '旗艦にのみ装着できます。',
   'arsenal.flagship': '旗艦',
   'arsenal.copies': '所持数',

@@ -14,7 +14,7 @@ describe('маскировочное поле', () => {
     const fits = Object.keys(data.units).filter(
       (u) => canEquip(u, data.units[u]!, [], 'cloak_field', data).ok,
     );
-    expect(fits).toEqual(['hero']);
+    expect(fits).toEqual(['hero', 'hero_raider']); // системный отсек есть у родного и у рейдера
     expect(data.modules.cloak_field).toMatchObject({ slot: 'utility', rarity: 'legendary' });
   });
 

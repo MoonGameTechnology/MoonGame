@@ -534,8 +534,11 @@
     },
     "allowed": {
       "domain": "space",
-      "traits": [
-        "hero"
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     }
   },
@@ -566,8 +569,11 @@
     },
     "allowed": {
       "domain": "space",
-      "traits": [
-        "hero"
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     }
   },
@@ -596,8 +602,11 @@
     },
     "allowed": {
       "domain": "space",
-      "traits": [
-        "hero"
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     }
   },
@@ -648,8 +657,11 @@
     },
     "allowed": {
       "domain": "space",
-      "traits": [
-        "hero"
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     },
     "cost": {
@@ -694,8 +706,11 @@
     },
     "allowed": {
       "domain": "space",
-      "traits": [
-        "hero"
+      "units": [
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     }
   },
