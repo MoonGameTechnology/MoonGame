@@ -113,11 +113,9 @@ try {
       'none',
       'the focused splash has no visible outline',
     );
+    // A tap skips the intro (UI audit 2026-12-09, finding 8).
     await page.touchscreen.tap(195, 422);
-    await page.touchscreen.tap(8, 8);
-    await page.keyboard.press('Escape');
-    assert(await splash.isVisible(), 'touches and Escape do not skip the intro');
-    await splash.waitFor({ state: 'hidden', timeout: 10_000 });
+    await splash.waitFor({ state: 'hidden', timeout: 2_000 });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.locator('#cnew').waitFor({ state: 'visible' });
     await sample('welcome', false);
