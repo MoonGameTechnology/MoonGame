@@ -11,7 +11,7 @@ import {
 } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
 import type { Action, ApplyResult, Context } from '../action/types';
-import { matchCost, matchHours, matchStart } from './pricing';
+import { matchCost, matchHours, matchResearchCost, matchStart } from './pricing';
 
 // Цены партии (резолюция владельца 2026-10-18): карта основной игры закрепляет
 // множители, и ядро списывает, планирует и возвращает по ним; партия без них — по каталогу.
@@ -138,5 +138,15 @@ describe('цены партии — ядро списывает, планиру�
     const r = ok(kernel.applyAction(st, act('technology.research', { technology: 'drills' }), ctx(0)));
     expect(r.state.players.p1?.resources).toEqual({ metal: 70, credits: 80 });
     expect(completesAt(r.state, 'technology.complete')).toBe(6 * HOUR);
+  });
+
+  // TT-5.1: узел платит `cost` × `researchCost`, стройка своего множителя не видит.
+  it('исследование: множитель researchCost поверх цены ресурса; стройка его не видит', () => {
+    const pricing: MatchPricing = { ...PRICING, researchCost: 0.5 };
+    expect(matchResearchCost({ pricing }, { metal: 10, credits: 10 })).toEqual({ metal: 15, credits: 10 });
+    expect(matchCost({ pricing }, { metal: 10, credits: 10 })).toEqual({ metal: 30, credits: 20 });
+    const st = stateWith({ metal: 100, credits: 100 }, pricing);
+    const r = ok(kernel.applyAction(st, act('technology.research', { technology: 'drills' }), ctx(0)));
+    expect(r.state.players.p1?.resources).toEqual({ metal: 85, credits: 90 });
   });
 });

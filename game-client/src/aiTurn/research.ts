@@ -2,7 +2,7 @@
 import {
   BASE_RESEARCH_SLOTS,
   conditionMet,
-  matchCost,
+  matchResearchCost,
   techInMatch,
   technologyLock,
 } from '../../../packages/shared-core/src/index';
@@ -45,7 +45,7 @@ export function researchOrders(bot: AiTurn, home: HomeTurn): void {
   const playerPlan = (techState?.queue?.length ?? 0) > 0;
   if (!swarmInhabitant && !playerPlan && (skilled || state.techRules?.ruleset === 'main') && activeTech.length < BASE_RESEARCH_SLOTS) {
     const costOf = (id: string): Record<string, number> =>
-      matchCost(state, data.technologies[id]?.cost) ?? {};
+      matchResearchCost(state, data.technologies[id]?.cost) ?? {};
     /** Чего не хватает на узел — с запасом `ORDER_RESERVE`, как у заказов войск. Прежний
      *  запас 60 на всё держал и микроэлектронику, а её у бота 40–150, и узлы второго
      *  тира (30–80 микроэлектроники) за 14 дней не брались почти никогда. */
