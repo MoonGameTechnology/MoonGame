@@ -463,10 +463,15 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <!-- Адрес сервера виден, только когда сервер не ответил (browserFallback.ts, правило 4). -->
           <div id="msrv" class="msrv" style="display:none">
             <b data-i18n="browser.server-down"></b>
-            <label class="cfield"><span data-i18n="browser.server-addr"></span>
-              <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
-            </label>
+            <!-- The hub reconnects by itself; the raw ws:// address is for testers and sits
+                 behind a disclosure, not in front of every player (UI audit 2026-12-09, finding 13). -->
+            <p class="msrv-wait" data-i18n="browser.server-wait"></p>
             <button id="cgo" class="cbtn btn-second" type="button" data-i18n="browser.server-retry"></button>
+            <details class="msrv-other"><summary data-i18n="browser.server-other"></summary>
+              <label class="cfield"><span data-i18n="browser.server-addr"></span>
+                <input id="csrv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="wss://… or ws://host:8788">
+              </label>
+            </details>
           </div>
           <div id="mfilter" class="mfilter" style="display:none">
             <div class="mfseg" id="mf-mode" role="group" data-i18n-aria="browser.filter.mode">
@@ -490,8 +495,9 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
           <!-- Вход по номеру партии (плейтест 2026-10-17): номер диктуют и копируют вместо адреса. -->
           <form id="mnum" class="mnum" style="display:none">
             <input id="mnum-in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="80" data-i18n-ph="browser.number.ph" data-i18n-aria="browser.number.ph">
-            <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.join"></button>
+            <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.number.find" disabled></button>
           </form>
+          <p id="mnum-err" class="mnum-err" role="alert" hidden></p>
           <button type="button" class="mbtn btn-second" id="press-matches" data-i18n="press.title" hidden></button>
           <div id="mlist" class="mlist"></div>
         </div>

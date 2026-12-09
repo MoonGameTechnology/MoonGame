@@ -186,6 +186,7 @@ function buildPage(): El {
   const num = add(browse, 'form', { id: 'mnum', style: hidden() });
   add(num, 'input', { id: 'mnum-in' });
   add(num, 'button', { id: 'mnum-go' });
+  add(browse, 'p', { id: 'mnum-err', hidden: true });
   add(browse, 'div', { id: 'mlist' });
   add(browse, 'div', { id: 'match-create', style: hidden() });
   add(root, 'div', { id: 'hub-mine-sec' });
@@ -582,7 +583,11 @@ describe('REFM-217 — лента обозревателя', () => {
     $('mnum-in').value = 'не номер!';
     $('mnum').fire('submit');
     expect(of('openSessionTab')).toHaveLength(2);
-    expect(status).toBe(t('browser.number.bad'));
+    // Ошибка — под полем, а не в строке статуса над фильтрами; правка поля её снимает.
+    expect([$('mnum-err').textContent, $('mnum-err').hidden]).toEqual([t('browser.number.bad'), false]);
+    $('mnum-in').value = '';
+    $('mnum-in').fire('input');
+    expect([$('mnum-err').hidden, $('mnum-go').disabled]).toEqual([true, true]);
   });
 
   it('«Архив»: вручную скрытый живой матч можно продолжить или восстановить', async () => {
