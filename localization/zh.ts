@@ -1117,6 +1117,7 @@ export const zh: Record<string, string> = {
   'arsenal.missing': '军械库中没有',
   'arsenal.codex': '在百科中查看',
   'arsenal.fits': '可装于舰船',
+  'arsenal.fits-hero': '仅限英雄舰',
   'arsenal.fits.flagship-only': '仅限旗舰装备。',
   'arsenal.flagship': '旗舰',
   'arsenal.copies': '库存',

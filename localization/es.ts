@@ -842,6 +842,7 @@ export const es: Record<string, string> = {
   'arsenal.missing': 'No está en el arsenal',
   'arsenal.codex': 'Ver en el códice',
   'arsenal.fits': 'Compatible con naves',
+  'arsenal.fits-hero': 'solo nave del héroe',
   'arsenal.fits.flagship-only': 'Solo compatible con la nave insignia.',
   'arsenal.flagship': 'Nave insignia',
   'arsenal.copies': 'En el arsenal',

@@ -1172,6 +1172,7 @@ export const ru: Record<string, string> = {
   'arsenal.missing': 'Нет в арсенале',
   'arsenal.codex': 'В справочнике',
   'arsenal.fits': 'Встаёт на корабли',
+  'arsenal.fits-hero': 'только корабль героя',
   'arsenal.fits.flagship-only': 'Встаёт только на флагман.',
   'arsenal.flagship': 'Флагман',
   'arsenal.copies': 'В арсенале',

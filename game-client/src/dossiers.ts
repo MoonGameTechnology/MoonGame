@@ -718,6 +718,8 @@ export function createDossiers(host: DossierHost): {
       ];
       if (def.allowed?.units.length)
         rows.push(cxRow(t('arsenal.fits'), def.allowed.units.map((hull) => esc(displayUnit(hull))).join(', ')));
+      // HPR-1.7.5: a hero module is marked by the trait, not a hull list — every flagship hull takes it.
+      else if (def.allowed?.traits.includes('hero')) rows.push(cxRow(t('arsenal.fits'), t('arsenal.fits-hero')));
       for (const [k, v] of Object.entries(def.effects?.stats ?? {}))
         rows.push(cxRow(tData(k), String(v)));
       return (

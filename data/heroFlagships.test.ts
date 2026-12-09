@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { shippedGameData } from './bundle';
+import { canEquip } from '../packages/shared-core/src/util/loadout';
 
 const data = shippedGameData();
 const flagships = Object.keys(data.units).filter((id) => data.units[id]!.traits.includes('flagship'));
@@ -33,5 +34,26 @@ describe('флагманские корпуса', () => {
     const skills = [...Object.values(data.heroAbilities), ...Object.values(data.heroPassives)];
     for (const skill of skills)
       for (const hull of skill.hulls ?? []) expect(data.units[hull]?.traits).toContain('hero');
+  });
+});
+
+describe('геройские модули (HPR-1.7.5)', () => {
+  // Признак «только для героя» — трейт `hero` в `allowed`, а не список корпусов: список
+  // корпусов закрыл бы модуль на любом флагмане, кроме родного.
+  const heroModules = Object.keys(data.modules).filter((id) => data.modules[id]!.allowed?.traits.includes('hero'));
+  const fits = (hull: string, module: string) => canEquip(hull, data.units[hull]!, [], module, data);
+
+  it('пять модулей героя помечены трейтом, а не корпусом', () => {
+    expect(heroModules.sort()).toEqual(['cloak_field', 'repair_tender', 'rocket_mine_layer', 'salvage_rig', 'tractor_beam']);
+    for (const id of Object.keys(data.modules)) expect(data.modules[id]!.allowed?.units ?? [], id).not.toContain('hero');
+  });
+
+  it('ставятся на любой корпус героя и отказывают обычному стабильным кодом', () => {
+    for (const module of heroModules) {
+      const slot = data.modules[module]!.slot;
+      for (const hull of ['hero', ...flagships])
+        if (data.units[hull]!.slots[slot] > 0) expect(fits(hull, module), `${module} → ${hull}`).toEqual({ ok: true });
+      expect(fits('cruiser', module)).toEqual({ ok: false, code: 'E_NOT_ALLOWED' });
+    }
   });
 });

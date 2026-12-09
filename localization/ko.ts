@@ -1117,6 +1117,7 @@ export const ko: Record<string, string> = {
   'arsenal.missing': '무기고에 없음',
   'arsenal.codex': '코덱스에서 보기',
   'arsenal.fits': '장착 가능 함선',
+  'arsenal.fits-hero': '영웅 함선 전용',
   'arsenal.fits.flagship-only': '플래그십에만 장착됩니다.',
   'arsenal.flagship': '플래그십',
   'arsenal.copies': '보유 수',

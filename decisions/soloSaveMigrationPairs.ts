@@ -662,11 +662,12 @@ export const PLANET_ASSAULT_SOLO_MIGRATION = after(CAPTURE_COLOUR_SOLO_MIGRATION
 export const HERO_TREE_SOLO_MIGRATION = after(PLANET_ASSAULT_SOLO_MIGRATION, {
   toData: '0.1.108', toDataHash: '12580840215e9d', toRules: '1cfd0fe0cbef15',
 });
-/** HPR-1.7.2/1.7.3: three flagship hulls with shard thresholds join the data;
+/** HPR-1.7.2/1.7.3/1.7.5: three flagship hulls with shard thresholds join the data, hero
+ *  modules are marked by the `hero` trait instead of the `hero` hull;
  *  `hero.flagship` offers only arsenal flagships, and a skill may require a hull.
  *  An old solo hull choice stays as it was. */
 export const FLAGSHIP_HULLS_SOLO_MIGRATION = after(HERO_TREE_SOLO_MIGRATION, {
-  toData: '0.1.109', toDataHash: '1fdf88c1c81fc1', toRules: '0f2c3a07536953',
+  toData: '0.1.109', toDataHash: '15bb3a23a99989', toRules: '0c2c91e0d06e5a',
 });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save

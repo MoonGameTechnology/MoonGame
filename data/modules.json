@@ -534,7 +534,7 @@
     },
     "allowed": {
       "domain": "space",
-      "units": [
+      "traits": [
         "hero"
       ]
     }
@@ -566,7 +566,7 @@
     },
     "allowed": {
       "domain": "space",
-      "units": [
+      "traits": [
         "hero"
       ]
     }
@@ -596,7 +596,7 @@
     },
     "allowed": {
       "domain": "space",
-      "units": [
+      "traits": [
         "hero"
       ]
     }
@@ -648,7 +648,7 @@
     },
     "allowed": {
       "domain": "space",
-      "units": [
+      "traits": [
         "hero"
       ]
     },
@@ -694,7 +694,7 @@
     },
     "allowed": {
       "domain": "space",
-      "units": [
+      "traits": [
         "hero"
       ]
     }
