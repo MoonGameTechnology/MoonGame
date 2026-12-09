@@ -667,14 +667,10 @@ export function handleEvents(events: DomainEvent[]) {
         // (`gainNews.ts`, правило 1, решение владельца 2026-10-06): чужой захват даже на
         // видимом мире — раскрытие информации, ему нет места ни в журнале, ни во
         // всплывающем сообщении, ни в сводке возвращения.
-        if (captureHeard(p.owner, p.from, ME))
-          note(
-            t(p.via === 'transfer' ? 'log.territory-transfer' : 'log.capture', {
-              who: NAME[p.owner as string] ?? (p.owner as string),
-              at: game.placeName(p.planetId as string),
-            }),
-            p.planetId as string,
-          );
+        if (captureHeard(p.owner, p.from, ME)) {
+          const words = { who: NAME[p.owner as string] ?? (p.owner as string), at: game.placeName(p.planetId as string) };
+          note(p.via === 'transfer' ? t('log.territory-transfer', words) : t('log.capture', words), p.planetId as string);
+        }
         // Вспышка и память разведки — по видимости, а не по участию (правило 3):
         // перекраска видимого мира — наблюдение на карте, за туманом не мигает ничего.
         if (seen(isMine([p.owner as string], ME), known(p.planetId as string))) {
