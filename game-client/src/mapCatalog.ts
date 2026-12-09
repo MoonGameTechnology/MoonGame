@@ -235,6 +235,29 @@ export function victoryFor(state: Pick<GameState, 'mapId' | 'modeId'>): {
     ...(state.modeId && data.modes[state.modeId]?.victory.capitalCapture ? { capitalCapture: true } : {}),
   };
 }
+/**
+ * Тип узла, который карта узнала уже после входа. Геометрию строит первый снимок, а мир под
+ * туманом приходит в нём без типа и встаёт в неё пустой точкой: такую точку карта рисует
+ * пустой и после разведки, и сфера не появляется. Тип из нового снимка (живой мир, память
+ * разведки или тип, найденный кораблём) переписывает узел, вместе с видом планеты. Узел без типа в снимке остаётся
+ * как был, поэтому туман не раскрывается и уже узнанное не забывается. `true` — что-то
+ * поменялось.
+ */
+export function refreshNodeSectors(nodes: MapNode[], sectorOf: Record<string, string>, state: GameState): boolean {
+  let changed = false;
+  for (const n of nodes) {
+    const planet = state.planets[n.id];
+    if (planet?.kind !== undefined && planet.kind !== n.sector) {
+      n.sector = sectorOf[n.id] = planet.kind;
+      changed = true;
+    }
+    if (planet?.planetType !== undefined && planet.planetType !== n.type) {
+      n.type = planet.planetType;
+      changed = true;
+    }
+  }
+  return changed;
+}
 /** Geometry comes from the authoritative snapshot, including custom scenarios. */
 export function mapNodesFromState(state: GameState): MapNode[] {
   // Площадка крепости на развилке (FORT-6.1) — не узел карты: ни клетки мозаики, ни лейнов,

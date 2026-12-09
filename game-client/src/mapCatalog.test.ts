@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AVA_MAP_IDS, isAvaMap, MAP_IDS, mapPreset, mapNodesFromState, scoreLimitFor } from './mapCatalog';
+import { AVA_MAP_IDS, isAvaMap, MAP_IDS, mapPreset, mapNodesFromState, refreshNodeSectors, scoreLimitFor } from './mapCatalog';
+import { data } from './gameData';
 import { newGame, networkSeats } from './matchSetup';
-import { effectiveVictoryRules, laneRoadLength, parseMatchMap } from '../../packages/shared-core/src/index';
+import { effectiveVictoryRules, laneRoadLength, parseMatchMap, visibleState, type GameState } from '../../packages/shared-core/src/index';
 import { regionKey } from '../../decisions/regionName';
 import { ru } from '../../localization/ru';
 import { en } from '../../localization/en';
@@ -241,5 +242,32 @@ describe('published match maps', () => {
     // Opening worlds stay temperate; the rest of the map shows other world types.
     expect(new Set(sectors.map((s) => s.planetType).filter((t) => t && t !== 'terran')).size)
       .toBeGreaterThanOrEqual(id === 'duel-1' ? 2 : 8);
+  });
+});
+
+describe('узел, узнанный после входа в сетевую партию', () => {
+  // Находка партии 84596298: геометрия строится по первому снимку, мир под туманом встаёт в
+  // неё пустой точкой и остаётся ею после разведки — сфера разведанного мира не появляется.
+  const full = newGame({ mapId: 'ffa-20', seats: networkSeats('ffa', 'ffa-20') });
+  const fogged = (): GameState => JSON.parse(JSON.stringify(visibleState(full, 'p1', data))) as GameState;
+  const nodes = mapNodesFromState(fogged());
+  const sectorOf = Object.fromEntries(nodes.map((n) => [n.id, n.sector]));
+  const hidden = nodes.filter((n) => n.sector === 'empty' && (full.planets[n.id]?.kind ?? 'empty') !== 'empty');
+
+  it('получает тип и вид планеты из снимка после разведки', () => {
+    expect(hidden.length).toBeGreaterThan(1);
+    const [scouted] = hidden;
+    const truth = full.planets[scouted!.id]!;
+    const later = fogged();
+    later.planets[scouted!.id] = { ...later.planets[scouted!.id]!, kind: truth.kind, planetType: truth.planetType };
+    expect(refreshNodeSectors(nodes, sectorOf, later)).toBe(true);
+    expect(scouted!.sector).toBe(truth.kind);
+    expect(sectorOf[scouted!.id]).toBe(truth.kind);
+    expect(scouted!.type).toBe(truth.planetType);
+    // мир, о котором снимок молчит, туман не раскрывает: он остаётся пустой точкой
+    expect(hidden.slice(1).every((n) => n.sector === 'empty')).toBe(true);
+    // и уже узнанный тип не забывается, когда следующий снимок о мире молчит
+    expect(refreshNodeSectors(nodes, sectorOf, fogged())).toBe(false);
+    expect(scouted!.sector).toBe(truth.kind);
   });
 });

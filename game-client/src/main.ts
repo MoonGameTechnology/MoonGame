@@ -95,7 +95,7 @@ import {
 import { initMatchBrowser } from './matchBrowser';
 import { forgetMatchCreation } from './matchCreation';
 import { NATIVE_BACK_LAYERS } from './nativeBackLayers';
-import { isAvaMap, isFrontier, mapNodesFromState, scoreLimitFor } from './mapCatalog';
+import { isAvaMap, isFrontier, mapNodesFromState, refreshNodeSectors, scoreLimitFor } from './mapCatalog';
 /**
  * Browser UI for Averion:Galactic War. Renders the map and translates player
  * input into orders. Solo matches use the local simulation; online matches
@@ -792,6 +792,7 @@ initNetSession({
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
     s = snap.state;
     if (changedMap) installMapGeometry(s);
+    else refreshNodeSectors(MAP, SECTOR_OF, s); // тип, узнанный после входа (сфера разведанного мира)
     syncPlayerNames(s);
     // Radar picture (BF-18): detected-but-unidentified enemy fleets are absent
     // from the fogged state — the server sends them as coarse contacts beside
