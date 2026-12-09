@@ -182,3 +182,22 @@ describe('склонение по числу', () => {
     expect(core.t('x.ships', { n: 5 })).toBe('5 кораблей');
   });
 });
+
+describe('tHtml — t() для разметки', () => {
+  it('экранирует строковые подстановки, но не текст локали и не числа', async () => {
+    const core = await freshCore();
+    core.setLocale('en');
+    core.registerMessages('en', {
+      'x.hi': '<b>Hi</b>, {name}',
+      'x.left': '{who}: {n} {n|ship|ships}',
+    });
+    expect(core.tHtml('x.hi', { name: '<img src=x onerror=alert(1)>' })).toBe(
+      '<b>Hi</b>, &lt;img src=x onerror=alert(1)&gt;',
+    );
+    expect(core.tHtml('x.hi', { name: `"'&` })).toBe('<b>Hi</b>, &quot;&#39;&amp;');
+    expect(core.tHtml('x.left', { who: 'A&B', n: 2 })).toBe('A&amp;B: 2 ships');
+    expect(core.tHtml('x.hi')).toBe(core.t('x.hi'));
+    // Обычный t() значение не трогает: в разметку его нельзя без esc().
+    expect(core.t('x.hi', { name: '<i>' })).toBe('<b>Hi</b>, <i>');
+  });
+});

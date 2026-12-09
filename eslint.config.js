@@ -1,6 +1,7 @@
 // @ts-check
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import noUnsanitized from 'eslint-plugin-no-unsanitized';
 
 /**
  * Determinism: these Math functions are "implementation-approximated" in ECMA-262
@@ -152,6 +153,22 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
+    },
+  },
+  {
+    // XSS-сторож разметки клиентов (аудит интерфейса 2026-12-09, находка 4; MP-5). В
+    // `innerHTML`/`outerHTML`/`insertAdjacentHTML` идёт либо литерал, либо шаблон, каждая
+    // подстановка которого — `esc(…)` или `tHtml(…)`. Строитель разметки (`xxxHtml()`)
+    // линтер проверить не может: такую вставку помечают `eslint-disable-next-line` с
+    // причиной. Старые вставки заморожены в `eslint-suppressions.json` и уходят оттуда по
+    // мере правки (`pnpm exec eslint --prune-suppressions`); новая без экранирования
+    // роняет гейт.
+    files: ['game-client/src/**/*.ts', 'packages/client/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    plugins: { 'no-unsanitized': noUnsanitized },
+    rules: {
+      'no-unsanitized/property': ['error', { escape: { methods: ['esc', 'tHtml'] } }],
+      'no-unsanitized/method': ['error', { escape: { methods: ['esc', 'tHtml'] } }],
     },
   },
   {
