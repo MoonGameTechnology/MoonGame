@@ -129,8 +129,8 @@ importers:
         specifier: ^6.2.19
         version: 6.2.19
       nodemailer:
-        specifier: 10.3.1
-        version: 10.3.1
+        specifier: 10.6.2
+        version: 10.6.2
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -1366,8 +1366,8 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
-  nodemailer@10.3.1:
-    resolution: {integrity: sha512-uF0AFsJC07Y1vdW7p580DKAnh7rAO+4UPSSB3mDCPNDufoiaOebV6JmrzpxB14OjEEEiBsNdYoM2Y+fN8M7BBA==}
+  nodemailer@10.6.2:
+    resolution: {integrity: sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw==}
     engines: {node: '>=20.0.0'}
 
   obug@2.1.4:
@@ -3019,7 +3019,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  nodemailer@10.3.1: {}
+  nodemailer@10.6.2: {}
 
   obug@2.1.4: {}
 

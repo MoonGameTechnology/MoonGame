@@ -16,7 +16,7 @@
     "altcha-lib": "2.10.0",
     "fastify": "^5.12.8",
     "jose": "^6.2.19",
-    "nodemailer": "10.3.1",
+    "nodemailer": "10.6.2",
     "pg": "^8.23.1",
     "web-push": "^4.0.0",
     "ws": "8.23.1",
