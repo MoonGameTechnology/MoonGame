@@ -991,6 +991,11 @@
 | CP7.1 | ⏳ | cli | `docs/cross-platform-roadmap.md` | Web Push (браузеры / Android PWA) |
 | CP7.2 | 🔒 | cli | `docs/cross-platform-roadmap.md` | iOS native push через Capacitor |
 | CP7.3 | ⏳ |  | `docs/cross-platform-roadmap.md` | Серверные триггеры пушей [→F3] |
+| DFOG-0 | 🔶 | docs | `docs/dark-fog-roadmap.md` | Развилки тёмного тумана |
+| DFOG-1 | 🔒 | core srv | `docs/dark-fog-roadmap.md` | Проекция: сервер не отдаёт неизвестную часть карты |
+| DFOG-2 | 🔒 | proto | `docs/dark-fog-roadmap.md` | Клиент на неполной карте |
+| DFOG-3 | 🔒 | proto data | `docs/dark-fog-roadmap.md` | Включатель опции |
+| DFOG-4 | 🔒 | core | `docs/dark-fog-roadmap.md` | Бот в тёмном тумане |
 | EC-0.1 | ✅ | docs | `docs/economy-roadmap.md` | Жанровое решение — решено (см. «Зафиксированные решения» выше) |
 | EC-0.2 | ✅ | docs | `docs/economy-roadmap.md` | Денежная модель на бумаге — решено (2026-07-19) |
 | EC-0.3 | ✅ | docs sec | `docs/economy-roadmap.md` | RMT/фрод threat-model — решено (2026-07-19) |
