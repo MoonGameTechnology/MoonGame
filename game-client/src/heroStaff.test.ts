@@ -216,7 +216,7 @@ describe('штаб героев — разметка панели', () => {
     const fallen = html.match(/<div class="hw-fallen">[\s\S]*?<\/button><\/div>/)?.[0] ?? '';
     expect(fallen).toContain(t('hero.win.fallen-back'));
     expect(fallen).toContain('class="hw-fallen-time"');
-    expect(fallen).toMatch(/<button class="hx-btn btn-main" disabled>[^<]*<\/button>/);
+    expect(fallen).toMatch(/<button class="hx-btn btn-main" data-hfallen disabled>[^<]*<\/button>/);
     expect(fallen).toContain(t('hero.win.go-after-return'));
     expect(html).not.toContain('data-hspawn=');
     // строка статуса окрашена тоном кольца, а не общим зелёным

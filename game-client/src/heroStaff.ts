@@ -312,7 +312,7 @@ function heroDeployActions(state: GameState, me: string, hero: HeroInst, label: 
 function heroFallenHtml(respawnAt: number): string {
   return `<div class="hw-fallen"><div class="hw-fallen-info"><small>${t('hero.win.fallen-back')}</small>` +
     `<b class="hw-fallen-time">${liveTimerHtml(respawnAt, 'hms')}</b></div>` +
-    `<button class="hx-btn btn-main" disabled>${t('hero.win.go-after-return')}</button></div>`;
+    `<button class="hx-btn btn-main" data-hfallen disabled>${t('hero.win.go-after-return')}</button></div>`;
 }
 
 /** The phone strip's word under a ring (owner's mock-up): the countdown alone while one
