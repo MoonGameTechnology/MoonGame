@@ -1275,5 +1275,35 @@
       "controlLimit": 2,
       "armyUpkeep": 0.1
     }
+  },
+  "star_forge_project": {
+    "name": "Star Forge Project",
+    "description": "tech.node.star-forge-project.desc",
+    "ruleset": "main",
+    "branch": "industry",
+    "tier": 5,
+    "cost": {
+      "credits": 1500,
+      "metal": 900,
+      "microelectronics": 200,
+      "energy": 190
+    },
+    "researchTimeHours": 16,
+    "prerequisites": [
+      "integrated_industry"
+    ],
+    "dayGate": 15,
+    "unlocks": {
+      "buildings": [
+        "star_forge"
+      ]
+    },
+    "conditions": [
+      {
+        "type": "has_scientist",
+        "branch": "industry",
+        "minLevel": 1
+      }
+    ]
   }
 }

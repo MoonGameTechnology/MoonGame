@@ -419,6 +419,8 @@ export const en: Record<string, string> = {
   "data.precision-extraction": "Precision Extraction",
   "tech.node.integrated-industry.desc": "Resource production +6%.",
   "data.integrated-industry": "Integrated Industry",
+  "tech.node.star-forge-project.desc": "Unlocks the Star Forge — a wonder, one per player.",
+  "data.star-forge-project": "Star Forge Project",
   "tech.node.deep-range-network.desc": "Radar range +12%.",
   "data.deep-range-network": "Deep Range Network",
   'auth.recovery-mail.subject': 'Averion — password reset',
@@ -2468,6 +2470,7 @@ export const en: Record<string, string> = {
   'data.rare': 'Rare',
   'data.metal': 'metal',
   'data.microelectronics-fab': 'Microelectronics Fab',
+  'data.star-forge': 'Star Forge',
   'data.microelectronics-fabrication': 'Microelectronics Fabrication',
   'data.microelectronics': 'microelectronics',
   'data.mid': 'mid',
@@ -2661,6 +2664,7 @@ export const en: Record<string, string> = {
   'dossier.building.default': 'A planetary structure.',
   'dossier.building.fabricator':
     'Prints {m}▦ {per} for shuttles and siege doctrines. Consumes energy and food.',
+  'dossier.building.star-forge': 'A wonder, one per player. Prints {m}▦ {per}, worth {s} victory points.',
   'dossier.building.farm':
     'Grows {f}❖ {per}. Food is consumed by ground troops and the Microelectronics Fab.',
   'dossier.building.fort':
@@ -3730,6 +3734,7 @@ export const en: Record<string, string> = {
   // --- err — Отказы ядра (kernel rejection codes). Ключ выводится из кода: E_NO_CAPACITY → err.no-capacity.
   'err.already': 'already in effect',
   'err.already-built': 'already built — grow it with an upgrade',
+  'err.player-limit': 'you already have one — one per player',
   'err.building-retired': 'new buildings of this type are unavailable',
   'err.already-fitted': 'that fitting is already installed',
   'err.already-offered': 'a proposal is already pending',

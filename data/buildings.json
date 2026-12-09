@@ -1274,5 +1274,15 @@
       "station_site"
     ],
     "description": "building.station-defense.desc"
+  },
+  "star_forge": {
+    "name": "Star Forge",
+    "cost": { "metal": 1600, "credits": 500, "microelectronics": 150, "energy": 500 },
+    "buildTimeHours": 24,
+    "produces": { "microelectronics": 12 },
+    "upkeep": { "energy": 300, "food": 60 },
+    "hp": 80,
+    "scoreValue": 300,
+    "maxPerPlayer": 1
   }
 }
