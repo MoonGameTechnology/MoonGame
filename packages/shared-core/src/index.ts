@@ -500,7 +500,6 @@ export {
   HeroArchetypeDefSchema,
   HeroAbilityDefSchema,
   HeroPassiveDefSchema,
-  HeroSkillNodeSchema,
   HeroBranchSchema,
   TechnologyEffectsSchema,
   TechnologyUnlocksSchema,
@@ -545,8 +544,6 @@ export {
   type HeroArchetypeDef,
   type HeroAbilityDef,
   type HeroPassiveDef,
-  type HeroSkillNode,
-  type HeroSkillGrants,
   type HeroShip,
   type HeroBranch,
   type TechnologyEffects,
@@ -642,7 +639,6 @@ export {
 } from './util/fitting';
 export { requireOwnedIdleFleet, nextFleetSeq, type IdleFleet, type FleetSeqState } from './util/fleet';
 export { buildProgress, thresholdRamp, acceptedConstructionHours } from './util/construction';
-export { knownSkillNodes, nodeInnateTo } from './util/heroSkills';
 export {
   buildRecap,
   isHighEvent,

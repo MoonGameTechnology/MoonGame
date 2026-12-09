@@ -25,7 +25,6 @@ describe('sectorZeroRules — лист, который рвёт круг имп�
   it('профиль реэкспортирует те же правила, а не свою копию', () => {
     expect(progress.newSectorHero).toBe(rules.newSectorHero);
     expect(progress.lastRunWarrants).toBe(rules.lastRunWarrants);
-    expect(progress.sectorSkillLegal).toBe(rules.sectorSkillLegal);
     expect(progress.WARRANTS_PER_REWARD).toBe(rules.WARRANTS_PER_REWARD);
   });
 

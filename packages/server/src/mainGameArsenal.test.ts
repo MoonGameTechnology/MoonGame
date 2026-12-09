@@ -336,14 +336,6 @@ it.each([2, 1, 0] as const)('pins account skill ranks on admission under card po
   expect(hero('commander').skillRanks?.vanguard_impulse).toBeUndefined();
   expect(hero('ravager').passives).not.toContain('rally_beacon');
   expect(hero('vanguard').equipped?.filter(id => id === 'vanguard_impulse')).toHaveLength(1);
-  for (const node of ['neural_lace', 'overclocked_helm']) {
-    const result = await room.submitServerAction('green', { id: node, type: 'hero.skill.unlock', playerId: 'green',
-      issuedAt: room.state.time, payload: { heroId: hero('commander').id, node } });
-    expect(result).toMatchObject({ok:true});
-  }
-  expect(hero('commander').passives).toContain('vanguard_impulse'); // independent tree ownership
-  expect(hero('commander').skillRanks?.vanguard_impulse).toBeUndefined();
-  expect(hero('commander').abilities?.filter(id => id === 'corridor')).toHaveLength(1);
   account.skillRanks!.scan = 4;
   expect(await join(true)).toMatchObject({ok:true});
   expect(hero('commander').skillRanks?.scan).toBe(enabled ? 2 : undefined);
@@ -351,7 +343,6 @@ it.each([2, 1, 0] as const)('pins account skill ranks on admission under card po
   expect(hero('vanguard').abilities).not.toContain('scan');
   expect(hero('commander').abilities).toContain('scan');
   expect(hero('commander').skillRanks).toBeUndefined();
-  expect(hero('commander').abilities).toContain('corridor');
 });
 
 it('reserves the native slot for a new official account before its first card', async () => {

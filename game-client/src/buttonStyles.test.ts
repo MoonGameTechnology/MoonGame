@@ -343,7 +343,7 @@ describe('три стиля кнопок (UIX-11.1)', () => {
     const main = tags
       .filter((tag) => tag.includes('btn-main'))
       .map((tag) => /data-(\w+)/.exec(tag)?.[1]);
-    expect(main).toEqual(['mkgo', 'hspawn', 'hskill', 'corpact', 'corpact']);
+    expect(main).toEqual(['mkgo', 'hspawn', 'corpact', 'corpact']);
     expect(src).toContain('class="cbtn2 btn-main" data-corpact="create"');
     expect(src).toContain('class="cbtn2 wide btn-main" data-corpact="build"');
     expect(src).toMatch(/class="pw-skill-remove btn-x"[^>]* data-hunequip=/);

@@ -642,10 +642,7 @@ assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="ability"'));
 assert.ok(!getEl('sz-workshop').innerHTML.includes('data-prep="upgrade-hero"'), 'звезда — на своей вкладке');
 await prep('hero-tab', 'stars');
 assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="upgrade-hero"'));
-await prep('hero-tab', 'tree');
-assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="skill"'));
-assert.ok(getEl('sz-workshop').innerHTML.includes('class="ha-skills"'), 'развитие — плитками');
-assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="skill-node"'), 'плитки открывают условия изучения');
+assert.ok(!getEl('sz-workshop').innerHTML.includes('data-id="tree"'), 'вкладки «Развитие» нет (HPR-1.7.1)');
 // Академия показывает лица, а не буквы: пять карточек ростера (четыре из общего атласа и
 // векторный черновик Учёного) и открытый герой. Закрытые — приглушены, открытый командир — нет.
 const academy = getEl('sz-workshop').innerHTML;

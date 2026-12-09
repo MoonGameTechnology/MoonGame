@@ -72,12 +72,14 @@ const data: GameData = parseGameData({
       cooldownHours: 12,
       range: 300,
       params: { tier: 1 },
-      // Лестница ступеней (HERO-CORRIDOR-СПЕКА): узел дерева поднимает ступень ТОЙ ЖЕ
-      // способности, а не выдаёт вторую кнопку.
-      tiers: [
-        { skill: 'corridor_sustained', params: { tier: 2 } },
-        { skill: 'corridor_open', params: { tier: 3 } },
-      ],
+    },
+    // Общий коридор (ступень 3): ступень — параметр данных способности.
+    open_corridor: {
+      name: 'Общий коридор',
+      type: 'temp_lane',
+      cooldownHours: 12,
+      range: 300,
+      params: { tier: 3 },
     },
     annihilate: { name: 'Аннигиляция', type: 'annihilate', cooldownHours: 48, range: 500 },
     burst: { name: 'Burst', type: 'test_burst', cooldownHours: 10, cost: { metal: 50 } },
@@ -93,33 +95,8 @@ const data: GameData = parseGameData({
     },
   },
   // HERO-3: an archetype whose ship is a concrete hull (spawn resolves the unit).
-  // Its branch also anchors the HERO-7 skill-tree branch gate.
   heroes: {
     raider: { name: 'Raider', branch: 'transhuman', ship: { unit: 'warship' }, slots: 2 },
-  },
-  // HERO-7 tree: a transhuman root + a costly child, a psionic node, a common node.
-  heroSkillTrees: {
-    neural_lace: { name: 'Neural Lace', branch: 'transhuman', grants: { passive: 'swift' } },
-    overclock: {
-      name: 'Overclock',
-      branch: 'transhuman',
-      requires: ['neural_lace'],
-      cost: { metal: 40 },
-      grants: { ability: 'burst' },
-    },
-    void_gift: { name: 'Void Gift', branch: 'psionic', grants: { ability: 'ghost' } },
-    common_core: { name: 'Core', grants: {} },
-    // Ступени коридора: узлы ничего не «выдают» — они и ЕСТЬ ступень (лестница
-    // описана со стороны способности, `heroAbilities.corridor.tiers`).
-    corridor_sustained: { name: 'Sustained', branch: 'transhuman', requires: ['neural_lace'] },
-    corridor_open: { name: 'Open', branch: 'transhuman', requires: ['corridor_sustained'] },
-    // Fan-in node: BOTH parents must be unlocked (multi-parent requires).
-    synthesis: {
-      name: 'Synthesis',
-      branch: 'transhuman',
-      requires: ['neural_lace', 'overclock'],
-      grants: {},
-    },
   },
   // HPR-1.2: лестница редкости → бюджет НАДЕТЫХ скиллов. Без неё `heroSkillSlots`
   // честно падает на базовый дефолт в один слот, и тест про «у rare их два» врал бы.
@@ -237,18 +214,18 @@ function world(): GameState {
  * The same world where p1's hero CARRIES the corridor ability — the only way to open a
  * corridor since HERO-CORRIDOR-СПЕКА retired the legacy `hero.path.create` action (it
  * read the engine constants while `hero.ability` read the catalogue: two sets of numbers
- * for one corridor). `skills` unlocks ladder steps up front.
+ * for one corridor). `open` gives the hero the shared (tier 3) corridor instead.
  */
-function corridorWorld(skills: string[] = []): GameState {
+function corridorWorld(open = false): GameState {
   const s = world();
   const hero = s.heroes!['hero:p1']!;
-  hero.abilities = ['corridor'];
-  hero.archetype = 'raider'; // transhuman — the branch the ladder nodes belong to
-  if (skills.length > 0) hero.skills = skills;
+  hero.abilities = [open ? 'open_corridor' : 'corridor'];
+  hero.archetype = 'raider';
   return s;
 }
-const corridor = (to: string, seq = 1): Action =>
-  act('hero.ability', 'p1', { heroId: 'hero:p1', abilityId: 'corridor', target: to }, seq);
+const corridor = (to: string, seq = 1, abilityId = 'corridor'): Action =>
+  act('hero.ability', 'p1', { heroId: 'hero:p1', abilityId, target: to }, seq);
+const openCorridor = (to: string, seq = 1): Action => corridor(to, seq, 'open_corridor');
 
 describe('HERO-CORRIDOR — чужой личный коридор в тумане', () => {
   const kernel = createKernel([heroModule, movementModule]);
@@ -269,8 +246,8 @@ describe('HERO-CORRIDOR — чужой личный коридор в туман
   });
 
   it('общий коридор (ступень 3) виден всем: по нему идёт и соперник', () => {
-    const base = corridorWorld(['neural_lace', 'corridor_sustained', 'corridor_open']);
-    const s = okApply(kernel.applyAction(base, corridor('C'), ctx(0))).state;
+    const base = corridorWorld(true);
+    const s = okApply(kernel.applyAction(base, openCorridor('C'), ctx(0))).state;
     const rival = visibleState(s, 'p2', data);
     expect(rival.tempLanes).toHaveLength(1);
     expect(rival.planets.C?.links).toContain('A');
@@ -480,10 +457,9 @@ describe('hero — temp lane speed bonus (fleet.speed hook)', () => {
 
   it('ОБЩИЙ коридор (ступень 3): враг проезжает, но БЕЗ ускорения', () => {
     const kernel = createKernel([heroModule, movementModule]);
-    // Ступень взята ЧЕСТНО — через дерево навыков героя, а не правкой лейна в тесте.
-    const base = corridorWorld(['neural_lace', 'corridor_sustained', 'corridor_open']);
+    const base = corridorWorld(true);
     base.fleets = { F1: fleet('F1', 'p1', 'A'), E1: fleet('E1', 'p2', 'A') };
-    const laned = okApply(kernel.applyAction(base, corridor('C'), ctx(0)));
+    const laned = okApply(kernel.applyAction(base, openCorridor('C'), ctx(0)));
     expect(laned.state.tempLanes![0]!.tier).toBe(3);
 
     const enemy = okApply(kernel.applyAction(laned.state, act('fleet.move', 'p2', { fleetId: 'E1', to: 'C' }), ctx(0)));
@@ -495,10 +471,10 @@ describe('hero — temp lane speed bonus (fleet.speed hook)', () => {
   // проход врага — принятая цена, проход союзника — сама цель.
   it('ОБЩИЙ коридор пускает СОЮЗНИКА — ради этого ступень и берут', () => {
     const kernel = createKernel([heroModule, movementModule]);
-    const base = corridorWorld(['neural_lace', 'corridor_sustained', 'corridor_open']);
+    const base = corridorWorld(true);
     base.fleets = { F1: fleet('F1', 'p1', 'A'), A1: fleet('A1', 'p2', 'A') };
     setStance(base, 'p1', 'p2', 'alliance');
-    const laned = okApply(kernel.applyAction(base, corridor('C'), ctx(0)));
+    const laned = okApply(kernel.applyAction(base, openCorridor('C'), ctx(0)));
     expect(laned.state.tempLanes![0]!.tier).toBe(3);
 
     const ally = okApply(
@@ -593,54 +569,13 @@ describe('hero — temp lane speed bonus (fleet.speed hook)', () => {
     });
   });
 
-  // HERO-CORRIDOR-СПЕКА. Ступени — это ПРОГРЕССИЯ ОДНОЙ способности: их выдаёт дерево
-  // навыков героя, а не отдельные кнопки в ростере. Лестница описана в данных
-  // (`heroAbilities.corridor.tiers`), поэтому «кому можно ходить» правит каталог, а
-  // не движок.
-  describe('лестница ступеней коридора (дерево навыков)', () => {
+  it('ступень коридора — параметр способности в данных', () => {
     const kernel = createKernel([heroModule]);
-    const tierOf = (skills: string[]): number => {
-      const r = okApply(kernel.applyAction(corridorWorld(skills), corridor('C'), ctx(0)));
-      return r.state.tempLanes![0]!.tier!;
-    };
-
-    it('без узлов — первая ступень; узел поднимает ступень ТОЙ ЖЕ способности', () => {
-      expect(tierOf([])).toBe(1);
-      expect(tierOf(['neural_lace', 'corridor_sustained'])).toBe(2);
-      expect(tierOf(['neural_lace', 'corridor_sustained', 'corridor_open'])).toBe(3);
-      // Ростер не растёт: способность одна, кнопка одна.
-      expect(corridorWorld(['neural_lace', 'corridor_sustained']).heroes!['hero:p1']!.abilities)
-        .toEqual(['corridor']);
-    });
-
-    it('ступень берётся живьём из дерева: разблокировал узел — следующий каст выше', () => {
-      const start = corridorWorld(['neural_lace']);
-      const unlocked = okApply(
-        kernel.applyAction(
-          start,
-          act('hero.skill.unlock', 'p1', { heroId: 'hero:p1', node: 'corridor_sustained' }),
-          ctx(0),
-        ),
-      );
-      const laned = okApply(kernel.applyAction(unlocked.state, corridor('C'), ctx(0)));
-      expect(laned.state.tempLanes![0]!.tier).toBe(2);
-    });
-
-    it('чужие/непройденные узлы ступень не поднимают (fail-secure)', () => {
-      // Узел ЕСТЬ в дереве, но герой его не брал — коридор остаётся личным одноразовым.
-      expect(tierOf(['neural_lace'])).toBe(1);
-      // Ступень 3 без ступени 2 не «перепрыгивается» мимо дерева: `requires` держит
-      // цепочку на входе (`hero.skill.unlock`), а сам список — то, что реально взято.
-      expect(
-        errCode(
-          kernel.applyAction(
-            corridorWorld(['neural_lace']),
-            act('hero.skill.unlock', 'p1', { heroId: 'hero:p1', node: 'corridor_open' }),
-            ctx(0),
-          ),
-        ),
-      ).toBe('E_REQUIRES');
-    });
+    const tier = (open: boolean): number =>
+      okApply(kernel.applyAction(corridorWorld(open), open ? openCorridor('C') : corridor('C'), ctx(0)))
+        .state.tempLanes![0]!.tier!;
+    expect(tier(false)).toBe(1);
+    expect(tier(true)).toBe(3);
   });
 });
 
@@ -1200,126 +1135,6 @@ describe('hero — manual spawn (HERO-3)', () => {
     delete held.state.fleets.s3;
     const freed = okApply(withSignal.applyAction(held.state, spawn(SECOND, 'A', 'p1', 2), ctx(1)));
     expect(freed.state.heroes![SECOND]!.alive).toBe(true);
-  });
-});
-
-describe('hero — skill tree (HERO-7)', () => {
-  const kernel = createKernel([heroModule]);
-  const HERO_ID = 'hero:p1';
-
-  /** world() + the hero is a transhuman raider with a treasury. */
-  function skillWorld(): GameState {
-    const st = world();
-    st.heroes![HERO_ID]!.archetype = 'raider'; // branch: transhuman
-    st.players.p1!.resources = { metal: 50 };
-    return st;
-  }
-  const unlock = (node: string, playerId = 'p1', seq = 1) =>
-    act('hero.skill.unlock', playerId, { heroId: HERO_ID, node }, seq);
-
-  it('unlocks a chain: grants land on the instance and feed the HERO-4/5 engines', () => {
-    const root = okApply(kernel.applyAction(skillWorld(), unlock('neural_lace'), ctx(0)));
-    const hero1 = root.state.heroes![HERO_ID]!;
-    expect(hero1.skills).toEqual(['neural_lace']);
-    expect(hero1.passives).toContain('swift'); // granted passive, HERO-5 picks it up
-    expect(root.events.map((e) => e.type)).toContain('hero.skill.unlocked');
-    // The child costs 40 metal and grants the `burst` ability.
-    const child = okApply(kernel.applyAction(root.state, unlock('overclock', 'p1', 2), ctx(1)));
-    const hero2 = child.state.heroes![HERO_ID]!;
-    expect(hero2.skills).toEqual(['neural_lace', 'overclock']);
-    expect(hero2.abilities).toContain('burst');
-    expect(child.state.players.p1?.resources.metal).toBe(10); // 50 − 40
-    // The granted ability passes the HERO-4 equipment gate: casting `burst` now fails
-    // on the unwired effect type (E_NO_EFFECT), NOT on E_NOT_EQUIPPED.
-    expect(
-      errCode(
-        kernel.applyAction(
-          child.state,
-          act('hero.ability', 'p1', { heroId: HERO_ID, abilityId: 'burst' }, 3),
-          ctx(2),
-        ),
-      ),
-    ).toBe('E_INSUFFICIENT'); // burst costs 50 metal, purse is 10 — equipment gate passed
-  });
-
-  it('fail-secure gates: requires / branch / funds / duplicates / unknown / dead / foreign', () => {
-    const st = skillWorld();
-    expect(errCode(kernel.applyAction(st, unlock('overclock'), ctx(0)))).toBe('E_REQUIRES');
-    expect(errCode(kernel.applyAction(st, unlock('void_gift'), ctx(0)))).toBe('E_WRONG_BRANCH');
-    expect(errCode(kernel.applyAction(st, unlock('nothing'), ctx(0)))).toBe('E_NO_NODE');
-    expect(errCode(kernel.applyAction(st, unlock('neural_lace', 'p2'), ctx(0)))).toBe(
-      'E_FORBIDDEN', // p2 tries to skill up p1's hero
-    );
-    expect(
-      errCode(
-        kernel.applyAction(
-          st,
-          act('hero.skill.unlock', 'p1', { heroId: 'nobody', node: 'neural_lace' }),
-          ctx(0),
-        ),
-      ),
-    ).toBe('E_NO_HERO');
-    const poor = skillWorld();
-    poor.players.p1!.resources = {};
-    poor.heroes![HERO_ID]!.skills = ['neural_lace'];
-    expect(errCode(kernel.applyAction(poor, unlock('overclock'), ctx(0)))).toBe('E_INSUFFICIENT');
-    const done = skillWorld();
-    done.heroes![HERO_ID]!.skills = ['neural_lace'];
-    expect(errCode(kernel.applyAction(done, unlock('neural_lace'), ctx(0)))).toBe(
-      'E_ALREADY_UNLOCKED',
-    );
-    const dead = skillWorld();
-    dead.heroes![HERO_ID]!.alive = false;
-    expect(errCode(kernel.applyAction(dead, unlock('neural_lace'), ctx(0)))).toBe('E_HERO_DEAD');
-  });
-
-  it('dedupes a grant the hero already carries and requires ALL parents of a fan-in node', () => {
-    // The hero already carries `burst` (seeded) and has the root unlocked.
-    const st = skillWorld();
-    Object.assign(st.heroes![HERO_ID]!, { skills: ['neural_lace'], abilities: ['burst'] });
-    const r = okApply(kernel.applyAction(st, unlock('overclock'), ctx(0)));
-    const hero = r.state.heroes![HERO_ID]!;
-    expect(hero.abilities?.filter((a) => a === 'burst')).toHaveLength(1); // no duplicate
-    // `synthesis` needs BOTH parents: one of two unlocked → E_REQUIRES, and the
-    // rejected unlock leaves the treasury untouched.
-    expect(errCode(kernel.applyAction(st, unlock('synthesis'), ctx(0)))).toBe('E_REQUIRES');
-    expect(st.players.p1?.resources.metal).toBe(50); // cost charged only on success
-    // With both parents in place the fan-in node opens.
-    const both = okApply(kernel.applyAction(r.state, unlock('synthesis', 'p1', 2), ctx(1)));
-    expect(both.state.heroes![HERO_ID]!.skills).toContain('synthesis');
-  });
-
-  it('AUD-22: узел, чья награда у архетипа со старта, уже изучен — и открывает детей', () => {
-    // Решение владельца 2026-09-24: платить за то, что у героя уже есть, нельзя.
-    const kitData: GameData = {
-      ...data,
-      heroes: { ...data.heroes, raider: { ...data.heroes.raider!, startPassives: ['swift'] } },
-    };
-    const kctx = (now: number): Context => ({ now, data: kitData });
-    const st = skillWorld();
-    expect(errCode(kernel.applyAction(st, unlock('neural_lace'), kctx(0)))).toBe(
-      'E_ALREADY_UNLOCKED',
-    );
-    expect(st.players.p1?.resources.metal).toBe(50); // отказ ничего не стоит
-    // Узел, который требует врождённого, открыт: родитель засчитан как изученный.
-    const child = okApply(kernel.applyAction(st, unlock('overclock'), kctx(0)));
-    expect(child.state.heroes![HERO_ID]!.skills).toEqual(['overclock']);
-    expect(child.state.players.p1?.resources.metal).toBe(10);
-  });
-
-  it('a branchless hero takes only common nodes; an archetype-less hero is branchless', () => {
-    // No archetype ⇒ no branch ⇒ branch nodes are closed…
-    const st = world();
-    expect(
-      errCode(
-        kernel.applyAction(st, act('hero.skill.unlock', 'p1', { heroId: HERO_ID, node: 'neural_lace' }), ctx(0)),
-      ),
-    ).toBe('E_WRONG_BRANCH');
-    // …but a common (branch-free) node is open to everyone.
-    const r = okApply(
-      kernel.applyAction(st, act('hero.skill.unlock', 'p1', { heroId: HERO_ID, node: 'common_core' }), ctx(0)),
-    );
-    expect(r.state.heroes![HERO_ID]!.skills).toEqual(['common_core']);
   });
 });
 

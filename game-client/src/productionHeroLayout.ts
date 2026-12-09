@@ -19,15 +19,15 @@ function information(name: string, content: string): string {
   return `<details class="pw-skill-description"><summary aria-label="${t('production.info')}">${INFO_ICON}<span>${esc(name)}</span></summary><div class="hx-note">${content}</div></details>`;
 }
 
-/** Summary first; progression and hardware expand in place as in production-v1. */
+/** Summary first; hardware expands in place as in production-v1. */
 export function productionHeroLayout(
   chips: string, identity: string, abilities: string,
-  tab: string, selectedBody: string, overview: string, dossier: string, deploy: string,
+  tab: string, selectedBody: string, overview: string, deploy: string,
 ): string {
   const fold = (key: string, label: string) =>
     `<section class="pw-hero-fold"><button class="hx-tab${tab === key ? ' on' : ''}" data-htab="${key}" aria-expanded="${tab === key}">${t(label)}<span aria-hidden="true">${tab === key ? '⌄' : '›'}</span></button>${tab === key ? `<div class="hx-view">${selectedBody}</div>` : ''}</section>`;
   return chips + `<article class="pw-hero-summary">${identity}${abilities}<footer class="pw-hero-footer"><span>${t('production.mobilization')} · <span class="pw-hero-world"></span></span><span class="hx-dstat">${deploy}</span></footer><details class="pw-hero-dossier"><summary aria-label="${t('production.info')}">${INFO_ICON}<span>${t('hero.person.dossier')}</span></summary>${overview}</details></article>` +
-    fold('tree', 'production.hero-development') + fold('ship', 'production.hero-ship') + dossier;
+    fold('ship', 'production.hero-ship');
 }
 
 /** Hardware keeps the same tile/picker idiom as ordinary ship fittings. */

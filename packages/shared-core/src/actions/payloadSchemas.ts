@@ -73,7 +73,6 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   'hero.demobilize': z.object({ heroId: id }),
   'hero.flagship': z.object({ heroId: id, unit: id, modules: z.array(id).max(32) }),
   'hero.spawn': z.object({ heroId: id, at: id }),
-  'hero.skill.unlock': z.object({ heroId: id, node: id }),
   'hero.equip': z.object({ heroId: id, abilityId: id }),
   'hero.unequip': z.object({ heroId: id, abilityId: id }),
   'hero.install': z.object({ heroId: id, moduleId: id }),

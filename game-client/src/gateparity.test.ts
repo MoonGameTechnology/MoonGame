@@ -34,7 +34,6 @@ import {
   orderAuto,
   castHeroAbility,
   spawnHero,
-  unlockHeroSkill,
   installHeroModule,
   uninstallHeroModule,
   orderChain,
@@ -94,7 +93,6 @@ const CLIENT_ACTIONS: Action[] = [
   instantRepairFleet(P, 'f1'),
   castHeroAbility(P, 'hero:p1:1', 'scan', 'B2'),
   spawnHero(P, 'hero:p1:2', 'C1R1'),
-  unlockHeroSkill(P, 'hero:p1:1', 'neural_lace'),
   installHeroModule(P, 'hero:p1:1', 'ion_engine'),
   uninstallHeroModule(P, 'hero:p1:1', 'ion_engine'),
   // CHAIN-UX: многоточечный план через реальный билдер — дрейф формы шага между

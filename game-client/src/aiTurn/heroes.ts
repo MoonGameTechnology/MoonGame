@@ -11,7 +11,6 @@ import {
   getStance,
   heroCooldownKey,
   heroEquipped,
-  knownSkillNodes,
   moduleAllowed,
   slotUsage,
   isRocketMineFleet,
@@ -25,7 +24,6 @@ import {
   moveFleet,
   canTraverse,
   spawnHero,
-  unlockHeroSkill,
   installHeroModule,
   castHeroAbility,
   stopFleet,
@@ -39,13 +37,13 @@ import type { AiTurn } from './turn';
 // ═══ СИЛЬНЫЙ БОТ (AI-BAL-8): ГЕРОЙ ВХОДИТ В ИЗМЕРЕНИЕ ═══
 // Диагноз кирпича: герой ПОСЕЯН во флоте каждого места (`matchSetup`) и исправно
 // дерётся как корпус — но это и всё, что он делал. Бот не звал ни `hero.spawn`, ни
-// `hero.skill.unlock`, ни `hero.fit`, ни `hero.ability`, поэтому целая ветка контента
-// — три спящих героя ростера, два дерева навыков по четыре узла, три фитинга и весь
+// `hero.fit`, ни `hero.ability`, поэтому целая ветка контента
+// — три спящих героя ростера, три фитинга и весь
 // диспетчер способностей — не участвовала в балансе НИ ОДНОЙ цифрой.
 //
 // Правила ниже намеренно минимальные, той же формы, что и правило технологий
 // (AI-BAL-1): бот не «строит билд» — он просто не оставляет пустыми слоты, которые
-// матч ему выдал. Что именно можно взять, решает САМО ЯДРО (ветка архетипа, `requires`,
+// матч ему выдал. Что именно можно взять, решает САМО ЯДРО (отсеки,
 // казна, кэп активных, кулдаун) — копии этих правил здесь нет, иначе первая же
 // расходимость с модулем обернулась бы не ошибкой, а тихо изменившимся балансом.
 export function heroOrders(bot: AiTurn, pl: Player): void {
@@ -94,34 +92,7 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
     }
   }
 
-  // 2. ДЕРЕВО НАВЫКОВ — один узел за тик, как одна стройка за тик в экономике.
-  //    Ветку узла против ветки архетипа и цепочку `requires` судит ядро; здесь их
-  //    ЗЕРКАЛО ровно в той мере, чтобы не отдавать заведомо отбиваемый приказ.
-  //    Изученное — купленное И врождённое (AUD-22): набор считает то же `knownSkillNodes`.
-  for (const x of roster) {
-    if (x.alive === false) continue;
-    // Босс штурма (PVR-4.7) навыков ростера не учит: набор у него свой, объявленный
-    // владельцем. Общий узел дерева (без ветки) ядро приняло бы, и бот за казну Роя
-    // учил бы Левиафана чужим навыкам.
-    if (x.archetype !== undefined && data.heroes[x.archetype]?.boss === true) continue;
-    const branch = x.archetype !== undefined ? data.heroes[x.archetype]?.branch : undefined;
-    const taken = knownSkillNodes(x.skills ?? [], x.archetype, data);
-    const node = Object.keys(data.heroSkillTrees)
-      .filter((id) => {
-        const def = data.heroSkillTrees[id];
-        if (!def || taken.has(id)) return false;
-        if (def.branch !== undefined && def.branch !== branch) return false;
-        if (!(def.requires ?? []).every((parent) => taken.has(parent))) return false;
-        return affordableCost(def.cost);
-      })
-      .sort(byPrice((id) => data.heroSkillTrees[id]?.cost))[0];
-    if (node !== undefined) {
-      out.push(unlockHeroSkill(ai, x.id, node));
-      break;
-    }
-  }
-
-  // 3. ЖЕЛЕЗО КОРАБЛЯ — тоже по одному за тик (HPR-1.5.2, бывшие фиттинги). Ядро
+  // 2. ЖЕЛЕЗО КОРАБЛЯ — тоже по одному за тик (HPR-1.5.2, бывшие фиттинги). Ядро
   //    переоснащает героя только ВНЕ ПОЛЯ (`E_HERO_DEPLOYED`), поэтому здесь тот же
   //    отбор: развёрнутого не трогаем — иначе бот сыпал бы заведомо отбиваемые приказы
   //    каждый тик. Отсеки типизированы, допуск модуля судит его собственное правило;
@@ -174,7 +145,7 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
     }
   }
 
-  // 4. СПОСОБНОСТИ. Диспетчер ядра data-driven — значит и правило каста здесь по
+  // 3. СПОСОБНОСТИ. Диспетчер ядра data-driven — значит и правило каста здесь по
   //    ТИПУ способности, а не по её id: новая способность того же типа поедет сама.
   //    Одна способность на героя за тик.
   for (const x of roster) {
@@ -246,7 +217,7 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
     }
   }
 
-  // 5. РАКЕТНЫЕ МИНЫ (решение владельца 2026-10-08). Мину ставит носитель минёра,
+  // 4. РАКЕТНЫЕ МИНЫ (решение владельца 2026-10-08). Мину ставит носитель минёра,
   //    стоящий посреди дороги, — и бот ставит её там, где герой и так едет: на дороге
   //    между своим миром и миром противника, с которым он воюет. Остановка и установка
   //    уходят ОДНИМ тиком и одной пробой (`canOrderAll`): тик бота — два часа, а мина

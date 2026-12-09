@@ -26,14 +26,12 @@ function loadShippedBundle(): Record<string, unknown> {
 }
 
 /**
- * Припаркованная ветка героя/узла (HERO-11). Ветки убраны ИЗ ИГРЫ, но не из репозитория:
+ * Припаркованная ветка героя (HERO-11). Ветки убраны ИЗ ИГРЫ, но не из репозитория:
  * значение лежит под ключом `parkedBranch`, которого схема не знает, поэтому в
- * РАЗОБРАННОМ каталоге его нет — читать надо сырой бандл. Утверждения о форме дерева
- * ниже переведены на него намеренно: они стерегут лестницу («ветка — это прогрессия, а не
- * пара перков»), и потерять этот сторож на время парковки значило бы вернуть ветки в день
- * распарковки уже сломанными. Живое отсутствие ветки стережёт `data/heroBranchParked.test.ts`.
+ * РАЗОБРАННОМ каталоге его нет — читать надо сырой бандл. Живое отсутствие ветки стережёт
+ * `data/heroBranchParked.test.ts`.
  */
-function parkedBranch(fragment: 'heroes' | 'heroSkillTrees', id: string): string | undefined {
+function parkedBranch(fragment: 'heroes', id: string): string | undefined {
   const bag = loadShippedBundle()[fragment] as Record<string, { parkedBranch?: unknown }>;
   const v = bag?.[id]?.parkedBranch;
   return typeof v === 'string' ? v : undefined;
@@ -62,7 +60,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.107');
+    expect(data.version).toBe('0.1.108');
     for (const [id, hull] of Object.entries(data.units)) {
       if (hull.traits.includes('recon')) expect(hull.orbitalBombardment, id).toBe(false);
     }
@@ -551,9 +549,6 @@ describe('game data schema (docs/architecture.md §2)', () => {
     for (const [id, def] of Object.entries(data.heroAbilities)) {
       check(def.cost, `hero ability ${id} cost`);
     }
-    for (const [id, def] of Object.entries(data.heroSkillTrees)) {
-      check(def.cost, `skill node ${id} cost`);
-    }
   });
 
   it('у каждого гейта `has_scientist{branch}` есть лидер этой ветки (BAL-13)', () => {
@@ -699,10 +694,8 @@ describe('hero archetypes + abilities (HERO-1, docs/heroes.md)', () => {
     expect(parkedBranch('heroes', 'commander')).toBe('transhuman');
     expect(commander!.ship.unit).toBe('hero');
     expect(commander!.slots).toBe(4);
-    // «Коридор» больше НЕ стартовая способность (заказ владельца): его открывает узел
-    // дерева `overclocked_helm`, иначе узел выдавал бы то, что у героя и так есть.
+    // «Коридор» — не стартовая способность (заказ владельца): его приносит карточка навыка.
     expect(commander!.startAbilities).not.toContain('corridor');
-    expect(data.heroSkillTrees.overclocked_helm?.grants.ability).toBe('corridor');
     // A hero branch is its OWN axis (transhuman/psionic), not a tech branch — parked
     // whole, both values together, so the axis stays coherent when it comes back.
     expect(data.heroes.ravager?.branch).toBeUndefined();
@@ -788,106 +781,18 @@ describe('hero archetypes + abilities (HERO-1, docs/heroes.md)', () => {
     expect(data.heroAbilities.annihilate?.type).toBe('annihilate');
   });
 
-  it('every ability STEP names a real tree node — otherwise the step is unreachable', () => {
-    // `HeroAbilityDef.tiers[].skill` is the ONE link between an ability's ladder and the
-    // tree that sells it, and nothing else validates it: a typo there parses fine and
-    // simply never fires, so the node the player paid for does nothing. All four ladders
-    // ride this link: corridor, scan, and the two auras whose radius grows with the
-    // command-net nodes (HERO-AURA-R).
-    const data = parseGameData(loadShippedBundle());
-    const nodes = new Set(Object.keys(data.heroSkillTrees));
-    const laddered: string[] = [];
-    for (const [id, def] of Object.entries(data.heroAbilities)) {
-      for (const step of def.tiers) {
-        expect(nodes.has(step.skill), `ability ${id} has a step keyed to unknown node "${step.skill}"`).toBe(true);
-        laddered.push(id);
-      }
-    }
-    expect([...new Set(laddered)].sort()).toEqual(['bulwark', 'corridor', 'rally', 'scan']);
-  });
-
-  it('the shipped skill tree is internally consistent (HERO-7 referential integrity)', () => {
-    const data = parseGameData(loadShippedBundle());
-    const nodes = data.heroSkillTrees;
-    const abilities = new Set(Object.keys(data.heroAbilities));
-    const passives = new Set(Object.keys(data.heroPassives));
-    for (const [id, def] of Object.entries(nodes)) {
-      for (const parent of def.requires) {
-        expect(nodes[parent], `node ${id} requires unknown node "${parent}"`).toBeDefined();
-      }
-      if (def.grants.ability !== undefined) {
-        expect(abilities.has(def.grants.ability), `node ${id} grants unknown ability`).toBe(true);
-      }
-      if (def.grants.passive !== undefined) {
-        expect(passives.has(def.grants.passive), `node ${id} grants unknown passive`).toBe(true);
-      }
-      // EVT-3: список проверяется наравне с одиночным полем — иначе опечатка в
-      // `passives` проезжает молча, а узел тихо не выдаёт половину обещанного.
-      for (const pid of def.grants.passives) {
-        expect(passives.has(pid), `node ${id} grants unknown passive "${pid}"`).toBe(true);
-      }
-    }
-    // Both design branches ship a root node — parked (HERO-11), so read from the file.
-    expect(nodes.neural_lace?.branch).toBeUndefined();
-    expect(nodes.void_attunement?.branch).toBeUndefined();
-    expect(parkedBranch('heroSkillTrees', 'neural_lace')).toBe('transhuman');
-    expect(parkedBranch('heroSkillTrees', 'void_attunement')).toBe('psionic');
-    // Both ship a full LADDER of four: `corridor` up the transhuman side, `scan` up the
-    // psionic one. A branch is a progression, not a pair of perks — and the owner's
-    // complaint that started this ("I don't see nodes 3 and 4") is only ever answered
-    // by a check, never by looking. HC-3 adds three more nodes, and the shape of what
-    // they hang off is the point of the assertions below: two forks and one summit.
-    const parkedNodes = loadShippedBundle().heroSkillTrees as Record<
-      string,
-      { parkedBranch?: unknown }
-    >;
-    const ladder = (branch: string): string[] =>
-      Object.entries(parkedNodes)
-        .filter(([, n]) => n.parkedBranch === branch)
-        .map(([id]) => id)
-        .sort();
-    expect(ladder('transhuman')).toEqual([
-      'corridor_open',
-      'corridor_sustained',
-      'fleet_uplink',
-      'neural_lace',
-      'overclocked_helm',
-      'void_translocator',
-    ]);
-    expect(ladder('psionic')).toEqual([
-      'false_echo',
-      'psi_evasion',
-      'psi_veil',
-      'psi_weak_points',
-      'void_attunement',
-    ]);
-    // HC-3.1 — the fleet-wide speed passive forks off the transhuman ROOT, so a player
-    // chooses between corridors and staging rather than getting both down one chain.
-    expect(nodes.fleet_uplink?.requires).toEqual(['neural_lace']);
-    expect(nodes.fleet_uplink?.grants.passive).toBe('convoy_impulse');
-    // HC-3.2 — a hero ability carries no rarity of its own (`rarity` appears nowhere in
-    // the schemas; `Hero.grade` is the HERO's tier), so "the rarest skill" can only be
-    // expressed as DEPTH. The warp jump therefore sits behind the whole corridor ladder;
-    // this assertion is what keeps it there when someone rebalances the tree.
-    expect(nodes.void_translocator?.requires).toEqual(['corridor_open']);
-    expect(nodes.void_translocator?.grants.ability).toBe('warp_jump');
-    // HC-3.3 — the decoy forks off `psi_veil`: the same branch that teaches reading a
-    // rival radar teaches writing into it.
-    expect(nodes.false_echo?.requires).toEqual(['psi_veil']);
-    expect(nodes.false_echo?.grants.ability).toBe('decoy_signal');
-    // Fail-closed: an unknown branch or a negative cost never parses.
-    expect(
-      safeParseGameData({
-        ...loadShippedBundle(),
-        heroSkillTrees: { bad: { name: 'X', branch: 'cyborg' } },
-      }).success,
-    ).toBe(false);
-    expect(
-      safeParseGameData({
-        ...loadShippedBundle(),
-        heroSkillTrees: { bad: { name: 'X', cost: { metal: -5 } } },
-      }).success,
-    ).toBe(false);
+  // HPR-1.7.1 — the hero skill tree is GONE (owner 2026-12-07): the bundle no longer
+  // ships it, and the passives only the tree granted went with it.
+  it('the hero skill tree is gone with its tree-only passives', () => {
+    const bundle = loadShippedBundle() as Record<string, unknown>;
+    expect('heroSkillTrees' in bundle).toBe(false);
+    const data = parseGameData(bundle);
+    expect('heroSkillTrees' in data).toBe(false);
+    for (const id of ['convoy_impulse', 'asteroid_pilot', 'wreck_optics', 'wreck_mastery_guns'])
+      expect(data.heroPassives[id], id).toBeUndefined();
+    // Card skills the tree also sold stay: the account cards still grant them.
+    for (const id of ['corridor', 'warp_jump', 'decoy_signal'])
+      expect(data.heroAbilities[id], id).toBeDefined();
   });
 
   // HPR-1.5.3/1.5.4 — the second equipment system is GONE, and this is the test that
@@ -899,16 +804,11 @@ describe('hero archetypes + abilities (HERO-1, docs/heroes.md)', () => {
     expect('heroFittings' in bundle).toBe(false);
     const data = parseGameData(bundle);
     expect('heroFittings' in data).toBe(false);
-    const grantsOf = (key: 'ability' | 'passive'): Set<string> =>
-      new Set(
-        Object.values(data.heroSkillTrees)
-          .map((node) => node.grants[key])
-          .filter((id): id is string => id !== undefined),
-      );
-    // `psi_amplifier` granted `scan`; `aegis_matrix` granted `rally_beacon` — both were
-    // already reachable from the tree, which is why the entries were duplicates.
-    expect(grantsOf('ability').has('scan')).toBe(true);
-    expect(grantsOf('passive').has('rally_beacon')).toBe(true);
+    // `psi_amplifier` granted `scan`; `aegis_matrix` granted `rally_beacon` — both are
+    // archetype start kit, which is why the entries were duplicates.
+    const kits = Object.values(data.heroes);
+    expect(kits.some((h) => h.startAbilities.includes('scan'))).toBe(true);
+    expect(kits.some((h) => h.startPassives.includes('rally_beacon'))).toBe(true);
     // `ablative_plating` was a dead copy of a REAL module carrying the same id.
     expect(data.modules.ablative_plating?.effects.stats.hp).toBe(6); // halved with the other combat modules
   });

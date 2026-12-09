@@ -52,27 +52,35 @@ const data: GameData = parseGameData({
     // a malformed aura (no bonus / no duration) — the provider must reject it.
     dud: { name: 'Dud', type: 'aura', cooldownHours: 5, range: 0, params: {} },
     // scan: a ranged (400) fog reveal — full-identify within radius 250 of the target for 3h.
-    // scan: a ranged (400) fog reveal — plus the PSI ladder, whose two steps turn the
-    // lit zone into a combat zone (`psi_weak_points` / `psi_evasion` in the skill tree).
     scan: {
       name: 'Разведка',
       type: 'reveal',
       cooldownHours: 10,
       range: 400,
       params: { radius: 250, durationHours: 3 },
-      tiers: [
-        { skill: 'psi_weak_points', params: { weakPointBonus: 0.05 } },
-        { skill: 'psi_evasion', params: { evasionBonus: 0.05 } },
-      ],
     },
-    // a step with a NEGATIVE knob — a "bonus" must never be able to help the wrong side.
+    // the PSI knobs are plain catalogue params: they turn the lit zone into a combat zone.
+    psiscan: {
+      name: 'PsiScan',
+      type: 'reveal',
+      cooldownHours: 10,
+      range: 400,
+      params: { radius: 250, durationHours: 3, weakPointBonus: 0.05 },
+    },
+    psiscan2: {
+      name: 'PsiScan2',
+      type: 'reveal',
+      cooldownHours: 10,
+      range: 400,
+      params: { radius: 250, durationHours: 3, weakPointBonus: 0.05, evasionBonus: 0.05 },
+    },
+    // a NEGATIVE knob — a "bonus" must never be able to help the wrong side.
     badscan: {
       name: 'BadScan',
       type: 'reveal',
       cooldownHours: 5,
       range: 400,
-      params: { radius: 250, durationHours: 3 },
-      tiers: [{ skill: 'broken', params: { weakPointBonus: -0.5, evasionBonus: -0.5 } }],
+      params: { radius: 250, durationHours: 3, weakPointBonus: -0.5, evasionBonus: -0.5 },
     },
     // a malformed reveal (ranged so a target is supplied, but no radius/duration) — reject.
     dudscan: { name: 'DudScan', type: 'reveal', cooldownHours: 5, range: 400, params: {} },
@@ -182,7 +190,6 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
     function cast(id: ActiveHeroCardId, rank: number, distance = 50) {
       const state = world({ hero: {
         abilities: [id], equipped: [id], skillRanks: { [id]: rank },
-        skills: ['corridor_open', 'command_grid', 'psi_weak_points', 'psi_evasion'],
       } });
       state.planets.FAR!.position.x = distance;
       return kernel.applyAction(state, act('hero.ability', 'p1', {
@@ -211,31 +218,32 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
       expect(measured.share).toBeCloseTo(0.15 + gain);
     });
 
-    it('covers exactly the non-service casts of normal heroes and their skill tree', () => {
+    it('covers every non-service cast of normal heroes, and every card is a real cast', () => {
       const castable = Object.values(catalogue.heroes).filter(hero => !hero.boss)
         .flatMap(hero => hero.startAbilities).filter(id => !catalogue.heroAbilities[id]!.type.startsWith('spawn_'));
-      for (const node of Object.values(catalogue.heroSkillTrees)) {
-        if (node.grants.ability) castable.push(node.grants.ability);
+      const cards: readonly string[] = activeHeroCardIds;
+      expect(castable.filter(id => !cards.includes(id))).toEqual([]);
+      for (const id of activeHeroCardIds) {
+        expect(catalogue.heroAbilities[id]!.type.startsWith('spawn_'), id).toBe(false);
       }
-      expect([...new Set(castable)].sort()).toEqual([...activeHeroCardIds].sort());
     });
 
-    it.each([1, 2, 3, 4])('applies rank %i with the earned match-tree riders and original cooldown keys', rank => {
+    it.each([1, 2, 3, 4])('applies rank %i to the catalogue cast and keeps the original cooldown keys', rank => {
       const step = rank - 1;
       const resultHero = (id: ActiveHeroCardId) => okApply(cast(id, rank)).state.heroes!['hero:p1:1']!;
       const rally = resultHero('rally');
       expect(rally.activeAuras![0]!.bonus).toBeCloseTo(0.1 + step * 0.01);
-      expect(rally.activeAuras![0]!.radius).toBe(334);
+      expect(rally.activeAuras![0]!.radius).toBe(42);
       expect(rally.cooldowns!['fx:aura']).toBe(18 * HOUR);
       const bulwark = resultHero('bulwark').activeAuras![0]!;
       expect(bulwark.bonus).toBeCloseTo(0.15 + step * 0.01);
-      expect(bulwark).toMatchObject({ defensive: true, radius: 334 });
-      expect(resultHero('scan').activeReveals![0]).toMatchObject({
-        until: (3 + step * 0.5) * HOUR, weakPoints: 0.05, evasion: 0.05,
+      expect(bulwark).toMatchObject({ defensive: true, radius: 42 });
+      expect(resultHero('scan').activeReveals![0]).toEqual({
+        center: 'HOME', radius: 250, until: (3 + step * 0.5) * HOUR,
       });
       const lane = okApply(cast('corridor', rank)).state.tempLanes![0]!;
       expect(lane.speedBonus).toBeCloseTo(0.5 + step * 0.05);
-      expect(lane.tier).toBe(3);
+      expect(lane.tier).toBe(1);
       expect(resultHero('recall').cooldowns!['fx:recall']).toBe((24 - step) * HOUR);
       expect(resultHero('decoy_signal').activeDecoys![0]!.until).toBe((4 + step * 0.5) * HOUR);
       for (const [id, reach] of [['warp_jump', 350 + step * 25], ['annihilate', 500 + step * 10]] as const) {
@@ -519,12 +527,11 @@ describe('heroEffects — reveal (scan → time-boxed fog lift, owner-only)', ()
   });
 });
 
-describe('heroEffects — the PSI ladder (scan steps 2–3 → combat inside the lit zone)', () => {
+describe('heroEffects — the PSI knobs (scan params → combat inside the lit zone)', () => {
   const kernel = createKernel([heroModule, heroEffectsModule]);
-  const scan = act('hero.ability', 'p1', { heroId: 'hero:p1:1', abilityId: 'scan', target: 'T' });
 
-  /** p1's hero at H(0,0), scanning T(300,0). `skills` = the tree nodes it has unlocked. */
-  function castWorld(skills: string[], abilities = ['scan']): GameState {
+  /** p1's hero at H(0,0), scanning T(300,0) with the reveal `ability`. */
+  function castWorld(ability: string): GameState {
     const s = createInitialState({ seed: 'psi', version: { data: '0.1.0', manifest: '1' } });
     return {
       ...s,
@@ -534,39 +541,30 @@ describe('heroEffects — the PSI ladder (scan steps 2–3 → combat inside the
         f1: { id: 'f1', owner: 'p1', location: 'H', movement: null, traits: [], units: [{ unit: 'hero', count: 1 }] },
       },
       heroes: {
-        'hero:p1:1': { id: 'hero:p1:1', owner: 'p1', location: 'H', home: 'H', cooldowns: {}, alive: true, fleetId: 'f1', abilities, skills },
+        'hero:p1:1': { id: 'hero:p1:1', owner: 'p1', location: 'H', home: 'H', cooldowns: {}, alive: true, fleetId: 'f1', abilities: [ability] },
       },
     };
   }
-  const cast = (skills: string[]): GameState['heroes'] =>
-    okApply(kernel.applyAction(castWorld(skills), scan, ctx(0))).state.heroes;
+  const cast = (ability: string): Hero['activeReveals'] =>
+    okApply(kernel.applyAction(castWorld(ability), act('hero.ability', 'p1', {
+      heroId: 'hero:p1:1', abilityId: ability, target: 'T',
+    }), ctx(0))).state.heroes!['hero:p1:1']?.activeReveals;
 
-  // --- what the cast stamps on the reveal (the ladder reaching a CAPABILITY effect) ---
+  // --- what the cast stamps on the reveal (catalogue params reaching a CAPABILITY effect) ---
 
-  it('an unladdered hero stamps a plain reveal — no combat numbers at all', () => {
-    expect(cast([])!['hero:p1:1']?.activeReveals).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR }]);
+  it('a plain reveal stamps no combat numbers at all', () => {
+    expect(cast('scan')).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR }]);
   });
 
-  it('step 2 stamps weakPoints; step 3 adds evasion — both from the hero`s own skills', () => {
-    expect(cast(['psi_weak_points'])!['hero:p1:1']?.activeReveals).toEqual([
-      { center: 'T', radius: 250, until: 3 * HOUR, weakPoints: 0.05 },
-    ]);
-    expect(cast(['psi_weak_points', 'psi_evasion'])!['hero:p1:1']?.activeReveals).toEqual([
+  it('the PSI knobs in the catalogue stamp weakPoints, then evasion', () => {
+    expect(cast('psiscan')).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR, weakPoints: 0.05 }]);
+    expect(cast('psiscan2')).toEqual([
       { center: 'T', radius: 250, until: 3 * HOUR, weakPoints: 0.05, evasion: 0.05 },
     ]);
   });
 
-  it('the numbers are stamped AT CAST: a later unlock does not upgrade a live scan', () => {
-    const after = cast(['psi_weak_points'])!['hero:p1:1']!;
-    after.skills = ['psi_weak_points', 'psi_evasion']; // unlocked while the scan is still up
-    expect(after.activeReveals).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR, weakPoints: 0.05 }]);
-  });
-
   it('a NEGATIVE knob is dropped, not inverted (a bonus never helps the wrong side)', () => {
-    const st = castWorld(['broken'], ['badscan']);
-    const bad = act('hero.ability', 'p1', { heroId: 'hero:p1:1', abilityId: 'badscan', target: 'T' });
-    const r = okApply(kernel.applyAction(st, bad, ctx(0)));
-    expect(r.state.heroes!['hero:p1:1']?.activeReveals).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR }]);
+    expect(cast('badscan')).toEqual([{ center: 'T', radius: 250, until: 3 * HOUR }]);
   });
 
   // --- what a lit zone does to a battle fought inside it -----------------------

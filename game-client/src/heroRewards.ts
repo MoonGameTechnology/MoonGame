@@ -1,4 +1,3 @@
-import { collectionArt } from './collectionArt';
 import type { HeroReward } from '../../decisions/heroRewards';
 import type { GameData } from '../../packages/shared-core/src/index';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
@@ -19,32 +18,27 @@ export function heroRewardBackLayer(id: string): BackLayer {
 const TITLES = {
   hero: 'hero-reward.received',
   star: 'hero-reward.upgraded',
-  skill: 'hero-reward.skill',
 };
 
 export function heroRewardHtml(reward: HeroReward, remaining: number, data: GameData): string {
-  const skill = reward.kind === 'skill';
-  const improvement = skill && Object.values(data.heroAbilities).some((ability) => ability.tiers?.some((tier) => tier.skill === reward.id));
-  const def = skill ? data.heroSkillTrees[reward.id] : data.heroes[reward.id];
-  const stars = skill
-    ? ''
-    : Array.from(
-        { length: reward.to },
-        (_, i) =>
-          `<span class="${i < reward.from ? 'mr-existing' : 'mr-new'}" style="--i:${i}" aria-hidden="true">★</span>`,
-      ).join('');
-  const art = skill ? collectionArt('skill', reward.id) || '✦' : heroPortraitHtml(reward.hero) || '◈';
+  const def = data.heroes[reward.id];
+  const stars = Array.from(
+    { length: reward.to },
+    (_, i) =>
+      `<span class="${i < reward.from ? 'mr-existing' : 'mr-new'}" style="--i:${i}" aria-hidden="true">★</span>`,
+  ).join('');
+  const art = heroPortraitHtml(reward.hero) || '◈';
   return `<article class="module-reveal hero-reveal">
     <button type="button" class="mr-close btn-x" data-hero-reward="dismiss" aria-label="${esc(t('module-reward.close'))}">✕</button>
     <p class="mr-eyebrow">${esc(t('arsenal.tab.heroes'))}</p>
-    <h2 id="hero-reward-title">${esc(t(improvement ? 'hero-reward.skill-upgraded' : TITLES[reward.kind]!))}</h2>
+    <h2 id="hero-reward-title">${esc(t(TITLES[reward.kind]))}</h2>
     <div class="mr-stage" aria-hidden="true"><div class="mr-ring"></div><div class="mr-ring mr-ring-inner"></div>
       ${Array.from({ length: 12 }, (_, i) => `<i class="mr-spark" style="--i:${i}"></i>`).join('')}
       <div class="mr-module">${art}</div></div>
     <h3>${esc(tData(def?.name ?? reward.id))}</h3>
     <div class="mr-stars">${stars}</div>
     ${reward.kind === 'star' ? `<p class="mr-grade">${esc(t('module-reward.progress', { from: reward.from, to: reward.to }))}</p>` : ''}
-    <p class="mr-receipt">${esc(skill ? t(data.heroSkillTrees[reward.id]?.description ?? '') : t(reward.kind === 'star' ? 'hero-reward.slots' : 'hero-reward.ready'))}</p>
+    <p class="mr-receipt">${esc(t(reward.kind === 'star' ? 'hero-reward.slots' : 'hero-reward.ready'))}</p>
     <button type="button" class="mr-continue" data-hero-reward="next">${esc(t('module-reward.continue'))}</button>
     ${remaining > 1 ? `<p class="mr-remaining">${esc(t('module-reward.remaining', { n: remaining - 1 }))}</p>` : ''}
   </article>`;

@@ -78,8 +78,6 @@ export const LENGTH_CEILINGS: { domain: string; pattern: RegExp; max: number }[]
 
 /** Ключ → почему ему можно быть длиннее потолка домена. Пустой причины не бывает. */
 export const LENGTH_EXCEPTIONS: Record<string, string> = {
-  'hero.ability.corridor.desc':
-    'три ступени коридора и проход для противника на последней; текст утверждён владельцем 2026-10-07',
   'dossier.unit.landing-shuttle.desc':
     'механика высадки: боец при заказе, захват пустого мира, наземный бой, ПВО; утверждён владельцем 2026-10-06',
   'tech.node.ai-stewardship.desc':

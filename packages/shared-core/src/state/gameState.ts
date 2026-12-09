@@ -1455,7 +1455,7 @@ export interface Hero extends HeroCardLoadout {
   /** Galactic War skill slots unlocked by stars; absent in legacy matches and Sector Zero. */
   stars?: number;
   /** Ability "modules" the hero OWNS — the pool it may equip from. Filled by the
-   *  archetype's `startAbilities` and by skill-tree / fitting grants. Owning is not
+   *  archetype's `startAbilities` and by account hero cards. Owning is not
    *  wearing: what the hero can actually CAST is {@link Hero.equipped}. */
   abilities?: (string | null)[];
   /** Ability ids currently IN SLOTS, bounded by the hero's skill-slot budget
@@ -1474,9 +1474,6 @@ export interface Hero extends HeroCardLoadout {
   /** The archetype this hero instantiates (→ `data.heroes`, HERO-3): resolves the ship
    *  unit its fleet forms with on spawn/respawn. Absent ⇒ the default `hero` unit. */
   archetype?: string;
-  /** Unlocked skill-tree node ids (→ `data.heroSkillTrees`, HERO-7). Grants applied on
-   *  unlock land in `abilities`/`passives`; the list itself gates `requires` chains. */
-  skills?: string[];
   /** Installed ship MODULES of the hero's ship (→ `data.modules`, HPR-1.5.2) — the same
    *  hardware every other hull carries, bounded by the hull's typed bays plus the grade's
    *  `moduleSlots` bonus (the main hero's extra bay). Stored on the HERO, not on the stack:

@@ -1,5 +1,5 @@
 import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
-import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout, learnHeroAbility } from '../util/heroSkillPreset';
+import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout } from '../util/heroSkillPreset';
 import { heroModuleSlots } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
 import { heroFlagshipUnit } from '../state/heroFlagship';
@@ -34,7 +34,6 @@ import { isCapturable } from '../state/sectorKind';
 import { laneIsPublic } from '../state/corridor';
 import { isAllied, isHostile } from '../util/combat';
 import { canInstall } from '../util/fitting';
-import { knownSkillNodes } from '../util/heroSkills';
 import { moduleAllowed } from '../util/loadout';
 import { canAfford, payCost } from '../util/treasury';
 
@@ -71,12 +70,6 @@ import { canAfford, payCost } from '../util/treasury';
  * HERO-8: CARRYING an ability of type `spawn_allied` / `spawn_fleet` widens the legal
  * targets to allied worlds (diplomacy `alliance`) / the player's own fleets (the hero
  * boards the host, which then carries the hero aura).
- *
- * HERO-7 (docs/heroes.md) — the skill tree: `hero.skill.unlock {heroId, node}` unlocks
- * a `data.heroSkillTrees` node for a living, owned hero, gated by the node's `branch`
- * (vs the archetype's branch), its `requires` parents and its treasury `cost`; the
- * node's grants land on the instance (`abilities` / `passives`) so the existing
- * HERO-4/HERO-5 engines pick them up with no extra wiring.
  *
  * HPR-1.5.2 (hero-progression-roadmap.md) — ship HARDWARE: `hero.install` /
  * `hero.uninstall {heroId, moduleId}` fit ordinary `data.modules` into the hull's typed
@@ -194,10 +187,8 @@ export interface HeroEffectArgs {
   hero: Hero;
   abilityId: string;
   ability: HeroAbilityDef;
-  /** The ability's params AS THIS HERO HAS THEM — `ability.params` with every step of
-   *  the ladder this hero unlocked already overlaid (see {@link abilityParams}). Read
-   *  these, not `ability.params`: the raw catalogue entry is the tier-1 ability, so a
-   *  provider reading it would silently ignore the skill tree. */
+  /** The ability's params as cast — the catalogue entry with this hero's card rank
+   *  already applied. Read these, not `ability.params`. */
   params: Record<string, unknown>;
   owner: PlayerId;
   target?: string;
@@ -339,7 +330,7 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
     const id = `recruit:${fleet.owner}:${at}`;
     hero = {
       id, owner: fleet.owner, archetype, grade: 'common', location: at,
-      home: h.state.capital?.[fleet.owner] ?? at, cooldowns: {}, skills: [],
+      home: h.state.capital?.[fleet.owner] ?? at, cooldowns: {},
       abilities: [...def.startAbilities], passives: [...def.startPassives],
       equipped: [
         ...def.startAbilities,
@@ -358,7 +349,7 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
 }
 
 /** Charge `cost` to the player's treasury or reject — the shared terminal gate of every
- *  priced hero action (`hero.ability` / `hero.skill.unlock`). Charges the
+ *  priced hero action (`hero.ability`). Charges the
  *  DRAFT, so a later reject in the same handler still discards the payment. */
 function chargeOrReject(h: HandlerContext, playerId: PlayerId, cost: ResourceBag): void {
   const player = h.state.players[playerId];
@@ -387,24 +378,6 @@ export function heroSkillSlots(hero: Hero, data: HandlerContext['ctx']['data']):
 export function equippedOf(hero: Hero): string[] {
   if (hero.equipped !== undefined) return hero.equipped;
   return (hero.abilities ?? []).filter((a): a is string => a !== null);
-}
-
-function applyGrants(
-  hero: Hero,
-  grants: { ability?: string; passive?: string; passives?: readonly string[] },
-  slots?: number,
-): void {
-  if (grants.ability) learnHeroAbility(hero, grants.ability, slots);
-  // `passive` и `passives` складываются (EVT-3): одиночное поле — прежняя форма, список
-  // нужен ступени, которая поднимает обе половины сразу. Порядок фиксированный (поле, потом
-  // список по порядку данных), повтор игнорируется — пассивка не копится дважды.
-  const granted = [
-    ...(grants.passive !== undefined ? [grants.passive] : []),
-    ...(grants.passives ?? []),
-  ];
-  for (const id of granted) {
-    if (!(hero.passives ?? []).includes(id)) (hero.passives ??= []).push(id);
-  }
 }
 
 /** Put a living hero into the dead/respawning state — the single death path shared by
@@ -464,24 +437,6 @@ function breakSiege(h: HandlerContext, hero: Hero, reason: SiegeBreak): void {
 function numParam(params: Record<string, unknown>, key: string, fallback: number): number {
   const v = params[key];
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-}
-
-/** The ability's params AS THIS HERO HAS IT (HERO-CORRIDOR-СПЕКА). One ability can
- *  carry a ladder of steps (`def.tiers`), each earned by a skill-tree node; every
- *  step the hero has unlocked overrides the base params, in array order. A hero who
- *  unlocked nothing sees the base params — the pre-ladder behaviour, unchanged.
- *
- *  The ladder is read from DATA rather than stored on the instance on purpose: which
- *  node upgrades what is content, and `Hero.skills` already records what was unlocked
- *  (`hero.skill.unlock`), so no second copy of that truth enters `GameState`. */
-function abilityParams(def: HeroAbilityDef, hero: Hero): Record<string, unknown> {
-  if (def.tiers.length === 0) return def.params;
-  const skills = hero.skills ?? [];
-  let out = def.params;
-  for (const step of def.tiers) {
-    if (skills.includes(step.skill)) out = { ...out, ...step.params };
-  }
-  return out;
 }
 
 /** Cooldown-ledger key for an ability. Built-in types share the legacy actions' keys
@@ -658,7 +613,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '4.16.0', // Cast parameters use the card ranks pinned at seat claim.
+  version: '5.0.0', // The match skill tree and `hero.skill.unlock` are gone (HPR-1.7.1).
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -793,7 +748,7 @@ export const heroModule: GameModule = {
 
       if (def.type === 'temp_lane') {
         if (typeof target !== 'string') return h.reject('E_BAD_PAYLOAD');
-        const params = abilityParams(def, hero); // ступень героя, а не голый каталог
+        const params = def.params;
         castTempLane(h, action.playerId, hero, target, {
           durationHours: numParam(params, 'durationHours', PATH_DURATION_HOURS),
           speedBonus: numParam(params, 'speedBonus', corridorBaseSpeedBonus),
@@ -803,7 +758,7 @@ export const heroModule: GameModule = {
         if (typeof target !== 'string') return h.reject('E_BAD_PAYLOAD');
         castAnnihilate(h, action.playerId, target);
       } else if (def.type === 'devour') {
-        castDevour(h, hero, target, abilityParams(def, hero));
+        castDevour(h, hero, target, def.params);
       } else {
         const impl = h.capability<HeroEffect>(`hero.effect.${def.type}`);
         if (!impl) return h.reject('E_NO_EFFECT'); // typed in data, absent in the engine
@@ -814,7 +769,7 @@ export const heroModule: GameModule = {
             hero,
             abilityId,
             ability: def,
-            params: abilityParams(def, hero),
+            params: def.params,
             owner: action.playerId,
             target,
           },
@@ -957,40 +912,6 @@ export const heroModule: GameModule = {
 
     registerHeroDeployment(api, { formHeroShip, heroShipUnit });
     registerHeroFlagship(api, heroModuleSlots);
-
-    // HERO-7 — unlock a skill-tree node. The tree is pure data: branch/requires/cost
-    // gate the order, and the grants simply extend the hero's own ability/passive
-    // loadout — the HERO-4 dispatcher and HERO-5 passives then apply them as usual.
-    api.onAction('hero.skill.unlock', (action, h) => {
-      const { heroId, node } = action.payload as { heroId?: string; node?: string };
-      if (typeof heroId !== 'string' || typeof node !== 'string') return h.reject('E_BAD_PAYLOAD');
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      if (hero.alive === false) return h.reject('E_HERO_DEAD');
-      const def = h.ctx.data.heroSkillTrees[node];
-      if (!def) return h.reject('E_NO_NODE');
-      const skills = hero.skills ?? [];
-      // AUD-22: a node whose every grant the archetype carries from birth counts as
-      // learned — buying it would buy nothing, and the nodes that require it are open.
-      const known = knownSkillNodes(skills, hero.archetype, h.ctx.data);
-      if (known.has(node)) return h.reject('E_ALREADY_UNLOCKED');
-      // A branch node is exclusive to heroes of that branch (via the archetype); a
-      // branchless "common" node is open to everyone, incl. archetype-less heroes.
-      if (def.branch !== undefined) {
-        const branch =
-          hero.archetype !== undefined ? h.ctx.data.heroes[hero.archetype]?.branch : undefined;
-        if (branch !== def.branch) return h.reject('E_WRONG_BRANCH');
-      }
-      if (!def.requires.every((parent) => known.has(parent))) {
-        return h.reject('E_REQUIRES');
-      }
-      chargeOrReject(h, action.playerId, def.cost);
-
-      hero.skills = [...skills, node];
-      applyGrants(hero, def.grants, heroSkillChangeError(hero) ? undefined : heroSkillSlots(hero, h.ctx.data));
-      h.emit('hero.skill.unlocked', { owner: action.playerId, heroId, node, grants: def.grants });
-    });
 
     // HPR-1.2 — put an OWNED ability into a slot / take it back out. Owning and
     // wearing became two things here: `Hero.abilities` is the pool the player has

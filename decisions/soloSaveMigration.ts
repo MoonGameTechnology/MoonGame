@@ -1,7 +1,12 @@
 import { parseSoloSave, type SoloSave } from './soloSave';
 import type { GameState, ScheduledEvent } from '../packages/shared-core/src/state/gameState';
 import { spyLineOf, spyLineXp } from '../packages/shared-core/src/state/spyLevel';
-import { SOLO_MIGRATIONS, SPY_FOOTHOLD_SOLO_MIGRATION, SPY_LINES_SOLO_MIGRATION } from './soloSaveMigrationPairs';
+import {
+  HERO_TREE_SOLO_MIGRATION,
+  SOLO_MIGRATIONS,
+  SPY_FOOTHOLD_SOLO_MIGRATION,
+  SPY_LINES_SOLO_MIGRATION,
+} from './soloSaveMigrationPairs';
 
 export * from './soloSaveMigrationPairs';
 
@@ -70,6 +75,29 @@ function migrateSpyExperience(state: GameState): GameState {
   return { ...state, spies };
 }
 
+/** Passives that only the removed match skill tree granted (HPR-1.7.1). */
+const TREE_ONLY_PASSIVES = new Set([
+  'convoy_impulse', 'wreck_optics', 'wreck_guns', 'wreck_cutters', 'wreck_barrels',
+  'wreck_mastery_salvage', 'wreck_mastery_guns', 'asteroid_pilot',
+]);
+
+/** Saved heroes lose their bought tree nodes and the passives only those nodes granted. */
+function dropHeroTree(state: GameState): GameState {
+  if (!state.heroes) return state;
+  const keep = (ids: string[] | undefined) => ids?.filter((id) => !TREE_ONLY_PASSIVES.has(id));
+  const heroes = Object.fromEntries(Object.entries(state.heroes).map(([id, saved]) => {
+    const { skills: _skills, ...hero } = saved as typeof saved & { skills?: unknown };
+    const passives = keep(hero.passives);
+    const equipped = keep(hero.equipped);
+    return [id, {
+      ...hero,
+      ...(passives ? { passives } : {}),
+      ...(equipped ? { equipped } : {}),
+    }];
+  }));
+  return { ...state, heroes };
+}
+
 /** One pair: the save's own pins must name the pair's predecessor, and only they change. */
 function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave | null {
   const version = previous.state.version;
@@ -87,6 +115,7 @@ function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave 
   let state = previous.state;
   if (migration === SPY_FOOTHOLD_SOLO_MIGRATION) state = resumeSpyWaypoints(state);
   if (migration === SPY_LINES_SOLO_MIGRATION) state = migrateSpyExperience(state);
+  if (migration === HERO_TREE_SOLO_MIGRATION) state = dropHeroTree(state);
   return {
     ...previous,
     state: {
