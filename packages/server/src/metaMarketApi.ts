@@ -6,7 +6,7 @@ import type { ShelfView } from './auctionShelf';
 import { registerMetaAuctionRoutes } from './metaAuctionApi';
 import { registerMetaOrderRoutes } from './metaOrdersApi';
 import { MAX_BUY_ORDERS } from './metaOrders';
-import { returnMarketHoldings } from './marketClosure';
+import { closeMarket } from './marketClosure';
 
 /** Торговля — спам- и абьюз-поверхность (`economy-roadmap.md` EC-0.3: wash-trading
  *  сдерживается лимитом сделок в окне), поэтому ПИШУЩИЕ маршруты делят per-IP бюджет —
@@ -128,16 +128,11 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
     }
   };
 
+  const kit = { guarded, writeGate, gateError, changed, shelfLimit };
   const auctions = registerMetaAuctionRoutes(
     app,
     deps.market.auctionHouse(),
-    {
-      guarded,
-      writeGate,
-      gateError,
-      changed: (identity, request) => changed(identity, request),
-      shelfLimit,
-    },
+    kit,
     async (settled) => {
       for (const s of settled) {
         await deps
@@ -148,25 +143,9 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
     },
     deps.closed ? 0 : deps.auctionSweepMs,
   );
-  const orders = registerMetaOrderRoutes(app, deps.market.orderBook(), {
-    guarded,
-    writeGate,
-    gateError,
-    changed: (identity, request) => changed(identity, request),
-    shelfLimit,
-  });
-
-  // Закрытый рынок: один проход возврата при старте; обзор рынка ждёт его, чтобы игрок
-  // сразу увидел вернувшиеся Варранты. Сбой одного лота — в журнал, остальные возвращены.
-  const closing = deps.closed
-    ? returnMarketHoldings(deps.market).then(
-        async ({ touched, failed }) => {
-          if (failed) app.log.error({ code: 'E_MARKET_CLOSE', failed }, 'meta-market return incomplete');
-          for (const identity of touched) await deps.onChanged?.(identity).catch(() => undefined);
-        },
-        () => void app.log.error({ code: 'E_MARKET_CLOSE' }, 'meta-market return failed'),
-      )
-    : null;
+  const orders = registerMetaOrderRoutes(app, deps.market.orderBook(), kit);
+  // Закрытый рынок: обзор ждёт возврата при старте, чтобы игрок сразу увидел свои Варранты.
+  const closing = deps.closed ? closeMarket(deps.market, app.log, deps.onChanged) : null;
 
   app.get('/meta-market', async (request, reply) =>
     guarded(reply, async () => {

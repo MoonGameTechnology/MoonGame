@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import type { Identity } from './matchApi';
 import type { MetaMarket } from './metaMarket';
 
@@ -53,4 +54,20 @@ export async function returnMarketHoldings(
     await attempt(buyer, () => orders.cancel(order.accountId, order.id));
   }
   return { touched: [...touched.values()], failed };
+}
+
+/** Один проход возврата при старте закрытого рынка: сбой — в журнал (без деталей наружу),
+ *  тронутым игрокам пересобирается игровой арсенал. Никогда не отклоняется. */
+export function closeMarket(
+  market: MetaMarket,
+  log: Pick<FastifyBaseLogger, 'error'>,
+  onChanged?: (identity: Identity) => Promise<void>,
+): Promise<void> {
+  return returnMarketHoldings(market).then(
+    async ({ touched, failed }) => {
+      if (failed) log.error({ code: 'E_MARKET_CLOSE', failed }, 'meta-market return incomplete');
+      for (const identity of touched) await onChanged?.(identity).catch(() => undefined);
+    },
+    () => void log.error({ code: 'E_MARKET_CLOSE' }, 'meta-market return failed'),
+  );
 }
