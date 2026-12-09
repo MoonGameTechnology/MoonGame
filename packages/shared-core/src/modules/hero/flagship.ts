@@ -1,7 +1,7 @@
 import type { ModuleSetupApi } from '../../kernel/module';
 import type { Hero } from '../../state/gameState';
 import type { GameData, ShipSlotType, ModuleDef } from '../../data/schemas';
-import { heroFlagshipChoices } from '../../state/heroFlagship';
+import { heroFlagshipChoices, skillFitsHull } from '../../state/heroFlagship';
 import { validateInstalled } from '../../util/fitting';
 import type { SlotCounts } from '../../util/loadout';
 import { moduleAllowed } from '../../util/loadout';
@@ -43,6 +43,12 @@ export function registerHeroFlagship(
     if (!fit.ok) return h.reject('E_NO_SLOT');
     hero.flagship = unit;
     hero.modules = [...p.modules];
+    // A skill tied to the old hull goes back to the pool (HPR-1.7.2); the card stays owned.
+    // A legacy hero without `equipped` wears every owned ability, as `equippedOf` reads it.
+    const worn = hero.equipped ?? (hero.abilities ?? []).filter((id): id is string => id !== null);
+    const off = worn.filter((id) => !skillFitsHull(id, unit, h.ctx.data));
+    if (off.length) hero.equipped = worn.filter((id) => !off.includes(id));
+    for (const abilityId of off) h.emit('hero.unequipped', { owner: hero.owner, heroId: hero.id, abilityId });
     h.emit('hero.flagship.changed', { owner: hero.owner, heroId: hero.id, unit });
   });
 }

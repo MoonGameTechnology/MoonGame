@@ -44,8 +44,9 @@ export function mergeHeroCopies(
   return required === 0 ? { ...entry, stars: from + 1, copies } : null;
 }
 
-/** Completion is permanent. Full or duplicate delivery cannot accumulate another scientist. */
-export function grantScientistShards(progress: number, amount: number, threshold: number): number {
+/** Assembly from shards — a scientist or a flagship hull (HPR-1.7.3). Completion is permanent;
+ *  a full or duplicate delivery adds nothing, so nothing accumulates past the threshold. */
+export function grantAssemblyShards(progress: number, amount: number, threshold: number): number {
   if (
     ![progress, amount, threshold].every(Number.isSafeInteger) ||
     progress < 0 ||

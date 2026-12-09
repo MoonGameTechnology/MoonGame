@@ -23,23 +23,23 @@ export function heroFlagshipUnit(hero: Hero, data: GameData): string {
 export function defaultHeroFlagship(hero: Hero, data: GameData): string {
   return (hero.archetype ? data.heroes[hero.archetype]?.ship.unit : undefined) ?? 'hero';
 }
-/** Selection is restricted to owned regular space hulls plus the archetype's original hull. */
+/** The archetype's own hull plus the flagship hulls owned in the arsenal (HPR-1.7.2, §0.40).
+ *  Regular hulls are not flagships any more; without an arsenal (solo) only the own hull. */
 export function heroFlagshipChoices(state: GameState, hero: Hero, data: GameData): string[] {
   const base = defaultHeroFlagship(hero, data);
-  const owned = state.players[hero.owner]?.arsenal?.hulls;
+  const owned = state.players[hero.owner]?.arsenal?.hulls ?? [];
   return [
     base,
-    ...Object.keys(data.units).filter((id) => {
-      const def = data.units[id]!;
-      return (
-        id !== base &&
-        def.domain === 'space' &&
-        !def.traits.some((t) => ['hero', 'shuttle', 'issued', 'immobile'].includes(t)) &&
-        def.buildTimeHours > 0 &&
-        (!owned || owned.includes(id))
-      );
-    }),
+    ...Object.keys(data.units).filter(
+      (id) => id !== base && owned.includes(id) && data.units[id]!.traits.includes('flagship'),
+    ),
   ];
+}
+
+/** A skill tied to hulls (HPR-1.7.2) is worn only while the hero flies one of them. */
+export function skillFitsHull(skillId: string, unit: string, data: GameData): boolean {
+  const hulls = (data.heroAbilities[skillId] ?? data.heroPassives[skillId])?.hulls;
+  return !hulls || hulls.includes(unit);
 }
 
 export function heroModuleSlots(hero: Hero, unit: string, data: GameData): SlotCounts {

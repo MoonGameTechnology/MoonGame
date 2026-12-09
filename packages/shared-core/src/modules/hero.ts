@@ -1,8 +1,7 @@
 import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
 import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout } from '../util/heroSkillPreset';
-import { heroModuleSlots } from '../state/heroFlagship';
+import { heroFlagshipUnit, heroModuleSlots, skillFitsHull } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
-import { heroFlagshipUnit } from '../state/heroFlagship';
 import { registerHeroFlagship } from './hero/flagship';
 import { carriesHeroFlagship, heroShipStack, rememberHeroModule } from '../util/heroLoadout';
 import type { HeroCasualty } from '../util/casualties';
@@ -613,7 +612,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '5.0.0', // The match skill tree and `hero.skill.unlock` are gone (HPR-1.7.1).
+  version: '5.1.0', // Flagship hulls only from the arsenal; skills may require a hull (HPR-1.7.2).
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -931,6 +930,7 @@ export const heroModule: GameModule = {
         (hero.abilities ?? []).includes(abilityId) || (hero.passives ?? []).includes(abilityId);
       if (!owned) return h.reject('E_NOT_OWNED');
       if (hero.stars !== undefined && h.ctx.data.heroAbilities[abilityId]?.type.startsWith('spawn_')) return h.reject('E_NO_ABILITY');
+      if (!skillFitsHull(abilityId, heroFlagshipUnit(hero, h.ctx.data), h.ctx.data)) return h.reject('E_WRONG_HULL');
       const equipped = equippedOf(hero);
       const slots = heroSkillSlots(hero, h.ctx.data);
       // Same generic slots+items gate as ship modules (SHIP-4),

@@ -33,6 +33,7 @@ import {
 } from './scenario';
 import { mountPressMatches } from './pressMatches';
 import { arsenalSnapshotOf, grantStarterArsenal } from './arsenal';
+import { grantAssembledHulls } from './flagshipHulls';
 import { salvageFromEvents } from './dropRoller';
 import { MetaEconomy } from './metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from './metaEconomyCatalog';
@@ -304,6 +305,9 @@ if (!(await stores.store.load('dev'))) {
 
 const registry = new LazyRoomRegistry({ load: loadMatch });
 const refreshAccountArsenal = async (who: { accountId: string; login: string }): Promise<void> => {
+  // HPR-1.7.3: a hull whose shards reached the threshold enters the arsenal before the
+  // snapshot is taken (idempotent, so it also repairs a grant lost between two writes).
+  await grantAssembledHulls(stores.arsenalStore, who.accountId, await stores.metaEconomy.read(who.accountId), data, Date.now());
   await syncAccountArsenal({ ...who, arsenal: stores.arsenalStore, accounts: stores.accountStore, registry,
     isOrdinary: async (id) => !(await stores.sessionStore.byMatch(id)) });
 };

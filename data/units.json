@@ -333,6 +333,96 @@
     },
     "hullClass": "heavy"
   },
+  "hero_assault": {
+    "faction": "vanguard",
+    "stats": {
+      "attack": 22,
+      "defense": 12,
+      "speed": 40,
+      "hp": 160
+    },
+    "line": "front",
+    "traits": [
+      "hero",
+      "flagship"
+    ],
+    "signature": 13,
+    "cost": {
+      "metal": 400,
+      "credits": 200
+    },
+    "flagshipShards": 100,
+    "buildTimeHours": 10,
+    "upkeep": {
+      "credits": 64
+    },
+    "slots": {
+      "weapon": 2,
+      "defense": 1,
+      "utility": 0
+    },
+    "hullClass": "heavy"
+  },
+  "hero_bastion": {
+    "faction": "vanguard",
+    "stats": {
+      "attack": 12,
+      "defense": 20,
+      "speed": 36,
+      "hp": 220
+    },
+    "line": "front",
+    "traits": [
+      "hero",
+      "flagship"
+    ],
+    "signature": 13,
+    "cost": {
+      "metal": 400,
+      "credits": 200
+    },
+    "flagshipShards": 200,
+    "buildTimeHours": 10,
+    "upkeep": {
+      "credits": 64
+    },
+    "slots": {
+      "weapon": 1,
+      "defense": 2,
+      "utility": 0
+    },
+    "hullClass": "heavy"
+  },
+  "hero_raider": {
+    "faction": "vanguard",
+    "stats": {
+      "attack": 14,
+      "defense": 10,
+      "speed": 52,
+      "hp": 150
+    },
+    "line": "front",
+    "traits": [
+      "hero",
+      "flagship"
+    ],
+    "signature": 13,
+    "cost": {
+      "metal": 400,
+      "credits": 200
+    },
+    "flagshipShards": 300,
+    "buildTimeHours": 10,
+    "upkeep": {
+      "credits": 64
+    },
+    "slots": {
+      "weapon": 1,
+      "defense": 0,
+      "utility": 2
+    },
+    "hullClass": "heavy"
+  },
   "interceptor": {
     "faction": "vanguard",
     "stats": {

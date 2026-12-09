@@ -1695,3 +1695,55 @@ describe('hero — надеть/снять скилл: владение прот
     );
   });
 });
+
+describe('hero — навык требует корпус (HPR-1.7.2)', () => {
+  const kernel = createKernel([heroModule]);
+  // The fixture plus one flagship hull and two skills tied to it.
+  const hullData: GameData = {
+    ...data,
+    units: { ...data.units, hero_ram: { ...data.units.hero!, traits: ['hero', 'flagship'] } },
+    heroAbilities: { ...data.heroAbilities, ram: { ...data.heroAbilities.burst!, hulls: ['hero_ram'] } },
+    heroPassives: { ...data.heroPassives, brace: { ...data.heroPassives.rush!, hulls: ['hero_ram'] } },
+  };
+  const at = (now: number): Context => ({ now, data: hullData });
+  function owner(over?: Partial<Hero>): GameState {
+    const st = world();
+    st.players.p1!.arsenal = { hulls: ['hero_ram'], modules: [] };
+    Object.assign(st.heroes!['hero:p1']!, {
+      grade: 'rare', abilities: ['ram', 'burst'], passives: ['brace'], equipped: [], ...over,
+    });
+    return st;
+  }
+  const equip = (abilityId: string): Action =>
+    act('hero.equip', 'p1', { heroId: 'hero:p1', abilityId });
+  const hull = (unit: string): Action =>
+    act('hero.flagship', 'p1', { heroId: 'hero:p1', unit, modules: [] });
+
+  it('надевается только на своём корпусе — и способность, и пассивка', () => {
+    expect(errCode(kernel.applyAction(owner(), equip('ram'), at(0)))).toBe('E_WRONG_HULL');
+    expect(errCode(kernel.applyAction(owner(), equip('brace'), at(0)))).toBe('E_WRONG_HULL');
+    const onRam = owner({ flagship: 'hero_ram' });
+    expect(okApply(kernel.applyAction(onRam, equip('ram'), at(0))).state.heroes!['hero:p1']!.equipped).toEqual(['ram']);
+    expect(okApply(kernel.applyAction(onRam, equip('brace'), at(0))).state.heroes!['hero:p1']!.equipped).toEqual(['brace']);
+  });
+
+  it('смена корпуса снимает неподходящий навык в пул, остальные остаются', () => {
+    const worn = owner({ flagship: 'hero_ram', equipped: ['ram', 'burst'] });
+    const r = okApply(kernel.applyAction(worn, hull('hero'), at(0)));
+    const hero = r.state.heroes!['hero:p1']!;
+    expect(hero.equipped).toEqual(['burst']);
+    expect(hero.abilities).toEqual(['ram', 'burst']);
+    expect(r.events.filter((e) => e.type === 'hero.unequipped').map((e) => (e.payload as { abilityId: string }).abilityId)).toEqual(['ram']);
+    // Back on its hull the skill fits again, and the switch itself touched nothing else.
+    const back = okApply(kernel.applyAction(r.state, hull('hero_ram'), at(0)));
+    expect(back.state.heroes!['hero:p1']!.equipped).toEqual(['burst']);
+    expect(okApply(kernel.applyAction(back.state, equip('ram'), at(0))).state.heroes!['hero:p1']!.equipped).toEqual(['burst', 'ram']);
+  });
+
+  it('старый герой без `equipped` теряет при смене корпуса только неподходящее', () => {
+    const legacy = owner({ flagship: 'hero_ram' });
+    delete legacy.heroes!['hero:p1']!.equipped;
+    const r = okApply(kernel.applyAction(legacy, hull('hero'), at(0)));
+    expect(r.state.heroes!['hero:p1']!.equipped).toEqual(['burst']);
+  });
+});

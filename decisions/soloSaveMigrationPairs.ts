@@ -662,6 +662,12 @@ export const PLANET_ASSAULT_SOLO_MIGRATION = after(CAPTURE_COLOUR_SOLO_MIGRATION
 export const HERO_TREE_SOLO_MIGRATION = after(PLANET_ASSAULT_SOLO_MIGRATION, {
   toData: '0.1.108', toDataHash: '12580840215e9d', toRules: '1cfd0fe0cbef15',
 });
+/** HPR-1.7.2/1.7.3: three flagship hulls with shard thresholds join the data;
+ *  `hero.flagship` offers only arsenal flagships, and a skill may require a hull.
+ *  An old solo hull choice stays as it was. */
+export const FLAGSHIP_HULLS_SOLO_MIGRATION = after(HERO_TREE_SOLO_MIGRATION, {
+  toData: '0.1.109', toDataHash: '11622e201553fd', toRules: '04125f2ac1c2d6',
+});
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
@@ -749,4 +755,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CAPTURE_COLOUR_SOLO_MIGRATION,
   PLANET_ASSAULT_SOLO_MIGRATION,
   HERO_TREE_SOLO_MIGRATION,
+  FLAGSHIP_HULLS_SOLO_MIGRATION,
 ];

@@ -185,6 +185,8 @@ export const UnitDefSchema = z.object({
   /** Build time in hours to produce the unit at a planet (real-time,
    *  timeScale-scaled). Mirrors BuildingDef.buildTimeHours. */
   buildTimeHours: z.number().nonnegative().default(0),
+  /** Shards that assemble this flagship hull into the arsenal for good (HPR-1.7.3). */
+  flagshipShards: z.number().int().positive().optional(),
   /** Daily upkeep paid to keep the unit (per day). */
   upkeep: ResourceBagSchema.default({}),
   /** Radar "signature": how detectable the unit is. A fleet's signature is the
@@ -1021,6 +1023,9 @@ export const HeroAbilityDefSchema = z.object({
   range: z.number().nonnegative().default(0),
   /** Treasury cost to activate (absent / empty = cooldown-only). */
   cost: NonnegativeCostSchema.default({}),
+  /** Hulls the skill can be worn on (HPR-1.7.2, §0.40): `hero.equip` refuses it on any
+   *  other hull and `hero.flagship` takes it off when the hero changes hull. Absent = any. */
+  hulls: z.array(z.string()).min(1).optional(),
   /** Effect-specific parameters, interpreted by the type's handler. */
   params: z.record(z.string(), z.unknown()).default({}),
 });
@@ -1193,6 +1198,9 @@ export const HeroPassiveDefSchema = z.object({
    *  while it sits in `Hero.equipped`, and it shares the slot budget with abilities. Absent
    *  = always on, which is how every passive behaved before. */
   slotted: z.boolean().default(false),
+  /** Hulls the skill can be worn on (HPR-1.7.2, §0.40): `hero.equip` refuses it on any
+   *  other hull and `hero.flagship` takes it off when the hero changes hull. Absent = any. */
+  hulls: z.array(z.string()).min(1).optional(),
   params: z
     .object({
       /** Multiplier contribution, e.g. 0.1 = +10% — applied as ×(1 + Σ bonuses). */

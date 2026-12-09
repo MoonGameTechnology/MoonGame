@@ -390,15 +390,23 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
   const perks = owned.filter(ab => data.heroAbilities[ab]?.type.startsWith('spawn_'));
   const pool = owned.filter((ab) => !worn.includes(ab) && !perks.includes(ab));
   let poolHtml = '';
+  // HPR-1.7.2: a skill tied to other hulls stays in the pool, dimmed, naming the hull it needs.
+  const needsHull = (ab: string): string => {
+    const hulls = (data.heroAbilities[ab] ?? data.heroPassives[ab])?.hulls;
+    return hulls && !hulls.includes(heroHullOf(hero))
+      ? `<span class="hx-badge">${t('hero.slot.needs-hull', { hull: hulls.map(displayUnit).join(', ') })}</span>`
+      : '';
+  };
   for (const ab of pool) {
     const pd = slottedPassive(ab);
     if (pd) {
       const action =
-        free > 0
+        needsHull(ab) ||
+        (free > 0
           ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
-          : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
+          : `<span class="hx-badge">${t('hero.slot.full')}</span>`);
       poolHtml +=
-        `<div class="hx-row${free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
+        `<div class="hx-row${free > 0 && !needsHull(ab) ? '' : ' dim'}"><div class="hx-grow">` +
         `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(pd.name))}</span>` +
         `${skillInformation(tData(pd.name), t(pd.description ?? ''))}<span class="hx-badge">${t('hero.tree.passive')}</span></div>${action}</div>`;
       continue;
@@ -408,11 +416,11 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     // Перк слот не занимает — он всегда «при герое», и кнопки надевания у него нет.
     const action = perk
       ? `<span class="hx-badge">${t('hero.abil.deploy-perk')}</span>`
-      : free > 0
+      : needsHull(ab) || (free > 0
         ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
-        : `<span class="hx-badge">${t('hero.slot.full')}</span>`;
+        : `<span class="hx-badge">${t('hero.slot.full')}</span>`);
     poolHtml +=
-      `<div class="hx-row${perk || free > 0 ? '' : ' dim'}"><div class="hx-grow">` +
+      `<div class="hx-row${perk || (free > 0 && !needsHull(ab)) ? '' : ' dim'}"><div class="hx-grow">` +
       `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
       `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks))}</div>${action}</div>`;
   }

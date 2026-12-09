@@ -10,7 +10,7 @@
  * tested without a store.
  */
 import {
-  grantScientistShards,
+  grantAssemblyShards,
   type MetaEconomyAccount,
   type MetaCommandReceipt,
 } from '@void/protocol';
@@ -70,7 +70,7 @@ export async function grantGraduationReward(
   account.itemSources[itemId] = { source: 'academy', sourceId: GRADUATION_REWARD };
   const amount = shardsToUnlock(account, choice.scientist);
   const threshold = scientistThresholds[choice.scientist]!;
-  (account.scientistShards ??= {})[choice.scientist] = grantScientistShards(
+  (account.scientistShards ??= {})[choice.scientist] = grantAssemblyShards(
     account.scientistShards[choice.scientist] ?? 0,
     amount,
     threshold,

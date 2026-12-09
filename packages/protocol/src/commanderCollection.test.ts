@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   grantHeroCopies,
   grantHeroShards,
-  grantScientistShards,
+  grantAssemblyShards,
   mergeHeroCopies,
 } from './commanderCollection';
 
@@ -27,11 +27,11 @@ describe('personal commander collection', () => {
     expect(mixed.copies).toEqual({ 2: 2, 1: 2 });
     expect(mergeHeroCopies(grantHeroCopies(mixed, 1), 2, 4)?.stars).toBe(3);
   });
-  it('opens one scientist once across partial, excess and subsequent grants', () => {
+  it('assembles once across partial, excess and subsequent grants', () => {
     for (const cost of [100, 200, 300, 400]) {
-      expect(grantScientistShards(cost - 5, 3, cost)).toBe(cost - 2);
-      expect(grantScientistShards(cost - 5, 10, cost)).toBe(cost);
-      expect(grantScientistShards(cost, 50, cost)).toBe(cost);
+      expect(grantAssemblyShards(cost - 5, 3, cost)).toBe(cost - 2);
+      expect(grantAssemblyShards(cost - 5, 10, cost)).toBe(cost);
+      expect(grantAssemblyShards(cost, 50, cost)).toBe(cost);
     }
   });
 });
