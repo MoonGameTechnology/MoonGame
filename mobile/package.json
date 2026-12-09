@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
-    "@capacitor/core": "^8.6.2"
+    "@capacitor/core": "^9.0.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
