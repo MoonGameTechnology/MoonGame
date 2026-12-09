@@ -24,6 +24,10 @@ body:not(.mobile-ui) #constructor.pw-production .cnbox > .pw-context .pw-stock {
 #constructor.pw-production .pw-lane-card:hover { border-color:#376270; }
 #constructor.pw-production .pw-lane-card.idle { border-style:dashed; border-color:#5d5132; }
 #constructor.pw-production .pw-lane-card.on { background:#0e2b38; border:1px solid #39d4df; box-shadow:inset 3px 0 0 #39d4df; }
+#constructor.pw-production .pw-lane-card.locked { opacity:1; cursor:not-allowed; border-color:#67454d; background-image:repeating-linear-gradient(135deg,transparent 0 7px,#67454d30 7px 8px); }
+#constructor.pw-production .pw-lane-card.locked small { color:#b6c4ca; }
+#constructor.pw-production .pw-lane-card.locked :is(b,.pw-lane-end) { color:#f0aaa9; }
+#constructor.pw-production .pw-lane-card.locked .pw-lane-end { font-size:22px; }
 #constructor.pw-production .pw-lane-art { display:grid; place-items:center; width:48px; height:40px; overflow:hidden; border-radius:7px; background:#06141f; color:#39d4df; }
 #constructor.pw-production .pw-lane-art.dim { opacity:.5; }
 #constructor.pw-production .pw-lane-art .ship-art { width:48px; height:40px; margin:0; border:0; }
@@ -133,3 +137,5 @@ body.mobile-ui #constructor.pw-production .pw-strip-more { min-height:44px; }
 #constructor .pw-job b .pw-open-speed { display:block; min-width:0; max-width:100%; min-height:0; height:auto; padding:0; color:inherit; font:inherit; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:0; background:none; cursor:pointer; }
 .pw-speed-options { display:grid; gap:8px; margin-top:12px; }
 .pw-speed-options button { min-height:44px; }
+
+body.holo-ui #constructor.pw-production .pw-lane-card.locked { background-image:repeating-linear-gradient(135deg,transparent 0 7px,#67454d30 7px 8px); }

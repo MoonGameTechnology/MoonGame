@@ -6,6 +6,7 @@ import type { GameState } from '../../packages/shared-core/src/index';
 import { fleetAnchor } from './fleetGeometry';
 import {
   aiming,
+  assaultAim,
   merging,
   mobileDraft,
   pickFleets,
@@ -111,6 +112,10 @@ export function trainingTourUi(h: TrainingDomHost): TrainingTourUi {
     intent: (kind) => {
       if (kind === 'details') return h.expanded();
       if (kind === 'move') return aiming;
+      if (kind === 'assault') return assaultAim;
+      if (kind.startsWith('assault-picked:'))
+        return mobileDraft?.order === 'assault' &&
+          mobileDraft.target.kind === 'planet' && mobileDraft.target.id === kind.slice(15);
       if (kind === 'merge') return merging;
       if (kind === 'merge-confirm')
         return (

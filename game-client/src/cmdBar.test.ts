@@ -263,24 +263,20 @@ describe('REFM-226 — что ряд показывает выделению', (
     expect(page.bar.innerHTML).toContain(t('cmd.merge'));
   });
 
-  it('штурм есть только с десантом; у планшета его гасит мир под флотом', async () => {
-    const { cb, env, fleet, foe, select, patch, buttons } = await boot();
+  it('offers target selection with both loaded and embarking troops', async () => {
+    const { cb, env, fleet, home, select, patch, buttons } = await boot();
     select(fleet.id);
-    patch(fleet.id, { landing: [{ unit: 'militia', count: 2 }] });
+    patch(fleet.id, { landing: [] });
     cb.renderCmdBar();
-    // Свой мир под флотом — штурмовать нечего.
-    expect(buttons().find((b) => b.cmd === 'attack')).toMatchObject({ off: true });
-    patch(fleet.id, { location: foe.id, orbit: 'near' });
-    cb.invalidateCmdBar();
+    expect(buttons().find(b => b.cmd === 'attack')).toBeUndefined();
+    patch(fleet.id, { loading: [{ from: home.id, unit: 'militia', count: 2, startAt: 0, doneAt: 3600000 }] });
+    env.capturable = false; // The world under the fleet is irrelevant to selecting another.
     cb.renderCmdBar();
-    expect(buttons().find((b) => b.cmd === 'attack')).toMatchObject({ off: false });
-    env.capturable = false; // сектор, который не берут
-    cb.renderCmdBar();
-    expect(buttons().find((b) => b.cmd === 'attack')).toMatchObject({ off: true });
-    // Телефон целится после нажатия: цель неизвестна, кнопка не гаснет.
+    expect(buttons().find(b => b.cmd === 'attack')).toMatchObject({ off: false });
+    patch(fleet.id, { loading: [], landing: [{ unit: 'militia', count: 2 }] });
     env.mobile = true;
     cb.renderCmdBar();
-    expect(buttons().find((b) => b.cmd === 'attack')).toMatchObject({ off: false });
+    expect(buttons().find(b => b.cmd === 'attack')).toMatchObject({ off: false });
   });
 
   // Правило 3г `cmdPresence` (заказ владельца 2026-11-01): бомбардировка и штурм с места
@@ -316,7 +312,7 @@ describe('REFM-226 — что ряд показывает выделению', (
     patch(fleet.id, { bombarding: false, landing: [{ unit: 'militia', count: 2 }] });
     cb.renderCmdBar();
     expect(page.bar.innerHTML).toContain('data-cmd="attack" class="btn-second ctx"');
-    expect(page.bar.innerHTML).toContain(t('cmd.assault.here.hint'));
+    expect(page.bar.innerHTML).toContain(t('cmd.assault.hint'));
     // На пустой планете штурм тоже требует десант.
     const here = env.world.planets[foe.id]!;
     env.world = {

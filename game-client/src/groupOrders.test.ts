@@ -218,6 +218,28 @@ describe('REFM-228 — штурм группой', () => {
     expect(env.notes).toEqual([[t('log.assault.warn-no-troops'), foe.id]]);
   });
 
+  it.each(['after', 'now'] as const)('respects %s when a fleet is loading before a distant assault', async choice => {
+    const { go, env, home, foe, fleet } = await boot();
+    const prompt = fakePrompt();
+    env.world = {
+      ...env.world,
+      fleets: { ...env.world.fleets, [fleet.id]: {
+        ...fleet, loading: [{ from: home.id, unit: 'militia', count: 1, startAt: 0, doneAt: 3600000 }],
+      } },
+    };
+    go.tryAssaultGroup([fleet.id], foe.id);
+    expect(prompt.el.innerHTML).toContain('lp-after');
+    expect(prompt.el.innerHTML).toContain('lp-now');
+    go.confirmLoadPrompt(choice);
+    expect(go.warPrompt?.blockers).toEqual(['p2']);
+    expect(env.world.orders?.[fleet.id]).toBeUndefined();
+    go.confirmWarPrompt();
+    const live = env.world.fleets[fleet.id]!;
+    expect(!!live.movement).toBe(choice === 'now');
+    expect(!!live.loading?.length).toBe(choice === 'after');
+    expect(env.world.orders?.[fleet.id]?.steps).toEqual([{ kind: 'move', to: foe.id }, { kind: 'assault' }]);
+  });
+
   it('стоящему у цели ядро отвечает сейчас: свой мир — отказ в ленте, приказа нет', async () => {
     const { go, env, home, fleet } = await boot();
     fakePrompt();
