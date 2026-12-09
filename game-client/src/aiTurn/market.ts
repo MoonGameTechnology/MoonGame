@@ -19,18 +19,20 @@ import type { AiTurn } from './turn';
  * чужой снимает по другой, торгует сам против себя, и первым признаком была бы не
  * ошибка, а тихо изменившийся баланс.
  *
- * Товар без `ask` бот не продаёт (металл он тратит быстрее всех и отдавать его незачем),
- * товар без `bid` — не покупает (еда и энергия ему не нужны вовсе, BAL-3). Микроэлектроника
- * единственная торгуется в обе стороны, и это не прихоть: она гейтит крейсера и артиллерию
- * (`ECON-7`), но производится фабрикатором, которого у соперника может не быть, — то есть
- * ровно тот случай, когда у одного излишек, а у другого нехватка.
+ * Товар без `ask` бот не продаёт (металл он тратит быстрее всех и отдавать его незачем).
+ * Микроэлектроника, еда и энергия торгуются в обе стороны: микроэлектроника гейтит крейсера
+ * и артиллерию (`ECON-7`), а производится фабрикатором, которого у соперника может не быть;
+ * еда с BAL-3 входит в цену наземных войск, энергия — кораблей, исследований и тяжёлых
+ * построек, а родятся они на разных мирах. Это ровно тот случай, когда у одного излишек, а у
+ * другого нехватка. Пока еду и энергию никто не покупал, их лоты на продажу умирали
+ * нетронутыми. Рабочий запас еды и энергии — под очередной заказ, а не под одно содержание.
  */
 type TradeQuote = { keep: number; bid?: number; ask?: number };
 const TRADE_BOOK: Record<string, TradeQuote> = {
   metal: { keep: 80, bid: 3 },
   microelectronics: { keep: 40, bid: 3, ask: 2 },
-  food: { keep: 120, ask: 2 },
-  energy: { keep: 120, ask: 2 },
+  food: { keep: 200, bid: 3, ask: 3 },
+  energy: { keep: 200, bid: 3, ask: 3 },
 };
 function quote(good: string): TradeQuote | undefined {
   const base = TRADE_BOOK[good];
@@ -46,9 +48,9 @@ function quote(good: string): TradeQuote | undefined {
 /** Столько кредитов бот НЕ тратит на рынке — казна нужна стройке и войскам. */
 const TRADE_CREDIT_FLOOR = 300;
 
-// Trade on the session market: a passive bot liquidates the surplus goods it never
-// uses (food/energy/microelectronics) into the credits it always needs, and — when
-// flush — bids for the goods it burns fastest. One open lot per resource so it doesn't
+// Trade on the session market: a bot liquidates its surplus goods (food/energy/
+// microelectronics) into the credits it always needs, and — when flush — bids for the
+// goods it is short of. One open lot per resource so it doesn't
 // spam. Prices and working stocks come from ONE table (`TRADE_BOOK`).
 export function marketOrders(bot: AiTurn, pl: Player): void {
   const { state, ai, out, skilled } = bot;

@@ -5159,6 +5159,8 @@ export const es: Record<string, string> = {
   'hero.refit.in-battle': 'En combate; reequipamiento después',
   'hero.refit.mobilizing': 'Movilizando; reequipamiento después',
   'hero.win.back-in': 'vuelve en {time}',
+  'hero.win.fallen-back': 'Vuelve a la reserva en',
+  'hero.win.go-after-return': 'Movilizar tras el regreso',
   'hero.win.go': 'Movilizar',
   'hero.win.mobilization': 'Movilización',
   'hero.win.on-map': 'En el mapa: {a} de {c}',

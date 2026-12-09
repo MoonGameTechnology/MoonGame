@@ -191,7 +191,7 @@ describe('main-game hero mobilization', () => {
   it('grants the extra place only after the research timer finishes', () => {
     const { state } = ready();
     state.time = 2 * 24 * HOUR;
-    state.players.p1!.resources = { credits: 10000, metal: 10000, microelectronics: 1000 };
+    state.players.p1!.resources = { credits: 10000, metal: 10000, microelectronics: 1000, energy: 1000 };
     const result = order(state, researchTech('p1', 'hero_command_ii'), state.time);
     expect(result.error).toBeUndefined();
     expect(heroActiveCap(result.state, 'p1', data)).toBe(1);

@@ -15,7 +15,7 @@ describe('completed-unit spending in the economy report', () => {
       cost: { metal: 1.5, credits: 3, microelectronics: 2 },
       shipCost: { metal: 2.5, credits: 2, microelectronics: 1.5 },
     };
-    state.players.p1!.resources = { metal: 10000, credits: 10000, microelectronics: 10000 };
+    state.players.p1!.resources = { metal: 10000, credits: 10000, microelectronics: 10000, food: 10000, energy: 10000 };
     const before = { ...state.players.p1!.resources };
     const home = Object.values(state.planets).find((p) => p.owner === 'p1')!;
     home.buildings.push(

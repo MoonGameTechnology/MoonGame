@@ -6354,6 +6354,8 @@ export const ru: Record<string, string> = {
   'hero.refit.in-battle': 'Идёт бой, переоснащение после него',
   'hero.refit.mobilizing': 'Идёт мобилизация, переоснащение после неё',
   'hero.win.back-in': 'вернётся через {time}',
+  'hero.win.fallen-back': 'Вернётся в резерв через',
+  'hero.win.go-after-return': 'Мобилизовать — после возвращения',
   'hero.win.go': 'Мобилизовать',
   'hero.win.mobilization': 'Мобилизация',
   'hero.win.on-map': 'На карте {a} из {c}',

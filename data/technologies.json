@@ -6,7 +6,8 @@
     "tier": 1,
     "cost": {
       "credits": 360,
-      "metal": 240
+      "metal": 240,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "effects": {
@@ -20,7 +21,8 @@
     "tier": 1,
     "cost": {
       "credits": 480,
-      "metal": 360
+      "metal": 360,
+      "energy": 60
     },
     "researchTimeHours": 6,
     "effects": {
@@ -34,7 +36,8 @@
     "tier": 1,
     "cost": {
       "credits": 420,
-      "metal": 300
+      "metal": 300,
+      "energy": 50
     },
     "researchTimeHours": 5,
     "unlocks": {
@@ -53,7 +56,8 @@
     "cost": {
       "credits": 780,
       "metal": 660,
-      "microelectronics": 120
+      "microelectronics": 120,
+      "energy": 100
     },
     "researchTimeHours": 10,
     "dayGate": 3,
@@ -71,7 +75,8 @@
     "tier": 2,
     "cost": {
       "credits": 540,
-      "metal": 720
+      "metal": 720,
+      "energy": 70
     },
     "researchTimeHours": 8,
     "dayGate": 3,
@@ -86,7 +91,8 @@
     "tier": 2,
     "cost": {
       "credits": 660,
-      "metal": 540
+      "metal": 540,
+      "energy": 80
     },
     "researchTimeHours": 10,
     "dayGate": 2,
@@ -104,7 +110,8 @@
     "tier": 2,
     "cost": {
       "credits": 600,
-      "metal": 420
+      "metal": 420,
+      "energy": 80
     },
     "researchTimeHours": 8,
     "dayGate": 2,
@@ -124,7 +131,8 @@
     "cost": {
       "credits": 1260,
       "metal": 900,
-      "microelectronics": 180
+      "microelectronics": 180,
+      "energy": 160
     },
     "researchTimeHours": 16,
     "dayGate": 8,
@@ -150,7 +158,8 @@
     "tier": 1,
     "cost": {
       "credits": 420,
-      "metal": 300
+      "metal": 300,
+      "energy": 50
     },
     "researchTimeHours": 5,
     "effects": {
@@ -164,7 +173,8 @@
     "tier": 2,
     "cost": {
       "credits": 720,
-      "metal": 600
+      "metal": 600,
+      "energy": 90
     },
     "researchTimeHours": 10,
     "dayGate": 5,
@@ -184,7 +194,8 @@
     "cost": {
       "credits": 1440,
       "metal": 1080,
-      "microelectronics": 120
+      "microelectronics": 120,
+      "energy": 180
     },
     "researchTimeHours": 18,
     "dayGate": 12,
@@ -202,7 +213,8 @@
     "tier": 1,
     "cost": {
       "credits": 480,
-      "metal": 360
+      "metal": 360,
+      "energy": 60
     },
     "researchTimeHours": 6,
     "dayGate": 2,
@@ -219,7 +231,8 @@
     "cost": {
       "credits": 840,
       "metal": 660,
-      "microelectronics": 90
+      "microelectronics": 90,
+      "energy": 100
     },
     "researchTimeHours": 12,
     "dayGate": 5,
@@ -244,7 +257,8 @@
     "cost": {
       "credits": 1500,
       "metal": 1140,
-      "microelectronics": 180
+      "microelectronics": 180,
+      "energy": 190
     },
     "researchTimeHours": 20,
     "dayGate": 12,
@@ -263,7 +277,8 @@
     "tier": 1,
     "cost": {
       "credits": 390,
-      "metal": 260
+      "metal": 260,
+      "energy": 50
     },
     "researchTimeHours": 3,
     "unlocks": {
@@ -279,7 +294,8 @@
     "tier": 1,
     "cost": {
       "credits": 450,
-      "metal": 330
+      "metal": 330,
+      "energy": 60
     },
     "researchTimeHours": 6,
     "dayGate": 2,
@@ -303,7 +319,8 @@
     "cost": {
       "credits": 600,
       "metal": 480,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 80
     },
     "researchTimeHours": 8,
     "dayGate": 3,
@@ -324,7 +341,8 @@
     "cost": {
       "credits": 900,
       "metal": 780,
-      "microelectronics": 150
+      "microelectronics": 150,
+      "energy": 110
     },
     "researchTimeHours": 12,
     "dayGate": 5,
@@ -346,7 +364,8 @@
     "cost": {
       "credits": 780,
       "metal": 720,
-      "microelectronics": 90
+      "microelectronics": 90,
+      "energy": 100
     },
     "researchTimeHours": 12,
     "dayGate": 7,
@@ -367,7 +386,8 @@
     "cost": {
       "credits": 1560,
       "metal": 1200,
-      "microelectronics": 240
+      "microelectronics": 240,
+      "energy": 200
     },
     "researchTimeHours": 20,
     "dayGate": 12,
@@ -386,7 +406,8 @@
     "cost": {
       "credits": 1380,
       "metal": 960,
-      "microelectronics": 210
+      "microelectronics": 210,
+      "energy": 170
     },
     "researchTimeHours": 18,
     "dayGate": 10,
@@ -406,7 +427,8 @@
     "tier": 1,
     "cost": {
       "credits": 390,
-      "metal": 270
+      "metal": 270,
+      "energy": 50
     },
     "researchTimeHours": 4,
     "effects": {
@@ -420,7 +442,8 @@
     "tier": 2,
     "cost": {
       "credits": 900,
-      "metal": 660
+      "metal": 660,
+      "energy": 110
     },
     "researchTimeHours": 12,
     "dayGate": 5,
@@ -439,7 +462,8 @@
     "tier": 3,
     "cost": {
       "credits": 1200,
-      "metal": 780
+      "metal": 780,
+      "energy": 150
     },
     "researchTimeHours": 14,
     "dayGate": 15,
@@ -463,7 +487,8 @@
     "tier": 2,
     "cost": {
       "credits": 780,
-      "metal": 600
+      "metal": 600,
+      "energy": 100
     },
     "researchTimeHours": 8,
     "prerequisites": [
@@ -483,7 +508,8 @@
     "cost": {
       "credits": 960,
       "metal": 720,
-      "microelectronics": 120
+      "microelectronics": 120,
+      "energy": 120
     },
     "researchTimeHours": 10,
     "prerequisites": [
@@ -504,7 +530,8 @@
     "cost": {
       "credits": 900,
       "metal": 660,
-      "microelectronics": 150
+      "microelectronics": 150,
+      "energy": 110
     },
     "researchTimeHours": 10,
     "prerequisites": [
@@ -542,7 +569,8 @@
     "tier": 1,
     "cost": {
       "credits": 120,
-      "metal": 75
+      "metal": 75,
+      "energy": 20
     },
     "researchTimeHours": 1,
     "unlocks": {
@@ -559,7 +587,8 @@
     "tier": 2,
     "cost": {
       "credits": 300,
-      "metal": 210
+      "metal": 210,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -580,7 +609,8 @@
     "cost": {
       "credits": 720,
       "metal": 480,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 90
     },
     "researchTimeHours": 8,
     "prerequisites": [
@@ -601,7 +631,8 @@
     "tier": 2,
     "cost": {
       "credits": 300,
-      "metal": 180
+      "metal": 180,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -621,7 +652,8 @@
     "tier": 2,
     "cost": {
       "credits": 240,
-      "metal": 150
+      "metal": 150,
+      "energy": 30
     },
     "researchTimeHours": 3,
     "prerequisites": [
@@ -641,7 +673,8 @@
     "tier": 1,
     "cost": {
       "credits": 90,
-      "metal": 60
+      "metal": 60,
+      "energy": 10
     },
     "researchTimeHours": 1,
     "unlocks": {
@@ -658,7 +691,8 @@
     "tier": 1,
     "cost": {
       "credits": 150,
-      "metal": 90
+      "metal": 90,
+      "energy": 20
     },
     "researchTimeHours": 2,
     "prerequisites": [
@@ -678,7 +712,8 @@
     "tier": 2,
     "cost": {
       "credits": 300,
-      "metal": 210
+      "metal": 210,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -699,7 +734,8 @@
     "cost": {
       "credits": 540,
       "metal": 390,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 70
     },
     "researchTimeHours": 6,
     "prerequisites": [
@@ -722,7 +758,8 @@
     "cost": {
       "credits": 540,
       "metal": 390,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 70
     },
     "researchTimeHours": 6,
     "prerequisites": [
@@ -745,7 +782,8 @@
     "cost": {
       "credits": 600,
       "metal": 300,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 80
     },
     "researchTimeHours": 6,
     "prerequisites": [
@@ -767,7 +805,8 @@
     "tier": 1,
     "cost": {
       "credits": 240,
-      "metal": 150
+      "metal": 150,
+      "energy": 30
     },
     "researchTimeHours": 3,
     "unlocks": {
@@ -784,7 +823,8 @@
     "tier": 2,
     "cost": {
       "credits": 390,
-      "metal": 270
+      "metal": 270,
+      "energy": 50
     },
     "researchTimeHours": 5,
     "prerequisites": [
@@ -805,7 +845,8 @@
     "tier": 1,
     "cost": {
       "credits": 150,
-      "metal": 90
+      "metal": 90,
+      "energy": 20
     },
     "researchTimeHours": 2,
     "unlocks": {
@@ -823,7 +864,8 @@
     "cost": {
       "credits": 720,
       "metal": 540,
-      "microelectronics": 60
+      "microelectronics": 60,
+      "energy": 90
     },
     "researchTimeHours": 8,
     "prerequisites": [
@@ -845,7 +887,8 @@
     "tier": 2,
     "cost": {
       "credits": 420,
-      "metal": 270
+      "metal": 270,
+      "energy": 50
     },
     "researchTimeHours": 5,
     "prerequisites": [
@@ -868,7 +911,8 @@
     "tier": 2,
     "cost": {
       "credits": 300,
-      "metal": 180
+      "metal": 180,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -889,7 +933,8 @@
     "tier": 2,
     "cost": {
       "credits": 360,
-      "metal": 300
+      "metal": 300,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -909,7 +954,8 @@
     "tier": 1,
     "cost": {
       "credits": 210,
-      "metal": 180
+      "metal": 180,
+      "energy": 30
     },
     "researchTimeHours": 3,
     "unlocks": {
@@ -926,7 +972,8 @@
     "tier": 2,
     "cost": {
       "credits": 450,
-      "metal": 330
+      "metal": 330,
+      "energy": 60
     },
     "researchTimeHours": 5,
     "prerequisites": [
@@ -947,7 +994,8 @@
     "tier": 1,
     "cost": {
       "credits": 180,
-      "metal": 120
+      "metal": 120,
+      "energy": 20
     },
     "researchTimeHours": 2,
     "unlocks": {
@@ -964,7 +1012,8 @@
     "tier": 2,
     "cost": {
       "credits": 360,
-      "metal": 240
+      "metal": 240,
+      "energy": 40
     },
     "researchTimeHours": 4,
     "prerequisites": [
@@ -984,7 +1033,8 @@
     "tier": 2,
     "cost": {
       "credits": 360,
-      "metal": 300
+      "metal": 300,
+      "energy": 40
     },
     "researchTimeHours": 5,
     "prerequisites": [
@@ -1004,7 +1054,8 @@
     "cost": {
       "credits": 1140,
       "metal": 780,
-      "microelectronics": 120
+      "microelectronics": 120,
+      "energy": 140
     },
     "researchTimeHours": 12,
     "prerequisites": [
@@ -1025,7 +1076,8 @@
     "cost": {
       "credits": 960,
       "metal": 600,
-      "microelectronics": 120
+      "microelectronics": 120,
+      "energy": 120
     },
     "researchTimeHours": 10,
     "prerequisites": [
@@ -1046,7 +1098,8 @@
     "cost": {
       "credits": 750,
       "metal": 480,
-      "microelectronics": 30
+      "microelectronics": 30,
+      "energy": 90
     },
     "researchTimeHours": 8,
     "prerequisites": [
@@ -1066,7 +1119,8 @@
     "cost": {
       "credits": 1200,
       "metal": 840,
-      "microelectronics": 90
+      "microelectronics": 90,
+      "energy": 150
     },
     "researchTimeHours": 12,
     "prerequisites": [
@@ -1086,7 +1140,8 @@
     "tier": 2,
     "cost": {
       "credits": 600,
-      "metal": 450
+      "metal": 450,
+      "energy": 80
     },
     "researchTimeHours": 8,
     "prerequisites": [
@@ -1106,7 +1161,8 @@
     "cost": {
       "credits": 960,
       "metal": 720,
-      "microelectronics": 90
+      "microelectronics": 90,
+      "energy": 120
     },
     "researchTimeHours": 12,
     "prerequisites": [
@@ -1126,7 +1182,8 @@
     "cost": {
       "credits": 1350,
       "metal": 1020,
-      "microelectronics": 150
+      "microelectronics": 150,
+      "energy": 170
     },
     "researchTimeHours": 16,
     "prerequisites": [
@@ -1147,7 +1204,8 @@
     "cost": {
       "credits": 1350,
       "metal": 1020,
-      "microelectronics": 150
+      "microelectronics": 150,
+      "energy": 170
     },
     "researchTimeHours": 16,
     "prerequisites": [
@@ -1173,7 +1231,8 @@
     "cost": {
       "credits": 1500,
       "metal": 1140,
-      "microelectronics": 180
+      "microelectronics": 180,
+      "energy": 190
     },
     "researchTimeHours": 18,
     "prerequisites": [
@@ -1199,7 +1258,8 @@
     "cost": {
       "credits": 1650,
       "metal": 1260,
-      "microelectronics": 210
+      "microelectronics": 210,
+      "energy": 210
     },
     "researchTimeHours": 20,
     "prerequisites": [

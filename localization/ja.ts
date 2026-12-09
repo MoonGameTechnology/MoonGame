@@ -6153,6 +6153,8 @@ export const ja: Record<string, string> = {
   'hero.refit.in-battle': '戦闘中、終了後に改装',
   'hero.refit.mobilizing': '動員中、完了後に改装',
   'hero.win.back-in': '復帰まで {time}',
+  'hero.win.fallen-back': '予備役に戻るまで',
+  'hero.win.go-after-return': '帰還後に動員',
   'hero.win.go': '動員する',
   'hero.win.mobilization': '動員',
   'hero.win.on-map': 'マップ上 {a}/{c}',

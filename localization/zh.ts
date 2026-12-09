@@ -6153,6 +6153,8 @@ export const zh: Record<string, string> = {
   'hero.refit.in-battle': '战斗中，战后改装',
   'hero.refit.mobilizing': '动员中，完成后改装',
   'hero.win.back-in': '{time} 后回归',
+  'hero.win.fallen-back': '返回预备队还需',
+  'hero.win.go-after-return': '返回后动员',
   'hero.win.go': '动员',
   'hero.win.mobilization': '动员',
   'hero.win.on-map': '地图上 {a}/{c}',
