@@ -85,10 +85,13 @@ describe('main-game research progression', () => {
     const s = fresh();
     const units = Object.entries(data.units).filter(([, u]) =>
       !['swarm', 'pirates', 'neutral'].includes(u.faction) && !u.traits.includes('issued'));
-    for (const [id] of units) {
+    for (const [id, u] of units) {
       const locks = technologiesUnlocking(data, 'unit', id, s);
       expect(locks, id).toHaveLength(1);
-      expect(data.technologies[locks[0]!]!.unlocks.units, id).toEqual([id]);
+      // The hero's hulls share one research: flagship command opens the native hull and
+      // every flagship hull a player may own (HPR-1.7.2).
+      if (u.traits.includes('hero')) expect(data.technologies[locks[0]!]!.unlocks.units, id).toContain(id);
+      else expect(data.technologies[locks[0]!]!.unlocks.units, id).toEqual([id]);
       const trace = traceHooks(s, [{ name: 'construction.requirement', base: { allowed: true }, args: { playerId: 'p1', kind: 'unit', id } }]);
       expect(trace?.[0]?.value, id).toEqual(id === 'scout' ? { allowed: true } : { allowed: false, code: 'E_TECH_LOCKED' });
     }

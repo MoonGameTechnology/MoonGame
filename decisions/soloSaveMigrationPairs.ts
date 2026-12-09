@@ -666,7 +666,7 @@ export const HERO_TREE_SOLO_MIGRATION = after(PLANET_ASSAULT_SOLO_MIGRATION, {
  *  `hero.flagship` offers only arsenal flagships, and a skill may require a hull.
  *  An old solo hull choice stays as it was. */
 export const FLAGSHIP_HULLS_SOLO_MIGRATION = after(HERO_TREE_SOLO_MIGRATION, {
-  toData: '0.1.109', toDataHash: '11622e201553fd', toRules: '04125f2ac1c2d6',
+  toData: '0.1.109', toDataHash: '1fdf88c1c81fc1', toRules: '0f2c3a07536953',
 });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
