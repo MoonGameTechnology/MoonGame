@@ -46,13 +46,17 @@ export function pcols(blocks: readonly string[]): string {
  * разметка: отсчёт в тексте подписи менял бы разметку листа каждый кадр, и лист
  * пересобирался бы вместе с кнопками под курсором.
  */
+/** Разделитель компактной шапки: тонкие пробелы вместо обычных. Совсем без пробелов
+ *  «Планета·Земная» читалось одним словом (аудит 2026-12-09, находка 18). */
+export const TIGHT_DOT = '\u2009·\u2009';
+
 export function cardHeader(
   color: string,
   title: string,
   sub: string,
   opts: { compact?: boolean; titleAct?: string; badge?: string; subLive?: string } = {},
 ): string {
-  const fit = (text: string): string => (opts.compact ? text.replace(/ · /g, '·') : text);
+  const fit = (text: string): string => (opts.compact ? text.replace(/ · /g, TIGHT_DOT) : text);
   const tt = opts.titleAct
     ? `<button class="ptitle-btn" data-act="${esc(opts.titleAct)}" data-arg="">${esc(title)} ▸</button>`
     : `<b>${esc(title)}</b>`;

@@ -59,7 +59,30 @@ export function showConnect(show: boolean): void {
   const parent = browser ? document.getElementById('hp-games')! : connectHome;
   if (connectEl.parentElement !== parent) parent.appendChild(connectEl);
   connectEl.style.display = show ? 'flex' : 'none';
+  setBackdropInert(show && !browser);
   game.showBrowserHub(browser);
+}
+
+/** Карта, HUD матча и хаб, которые экран входа закрывает собой. Перечень явный: окна,
+ *  тосты и диалоги, которые открываются ПОВЕРХ входа, должны остаться живыми. */
+const BACKDROP = ['map', 'holo-back', 'top', 'holo-nav', 'hero-chip', 'devline', 'missionpanel', 'controlpanel', 'rail', 'side', 'speedbar', 'cmdbar', 'qdock', 'avia-fab', 'swarm-tab', 'pick-back', 'hub'];
+const madeInert = new Set<HTMLElement>();
+
+/** Без этого Tab после последней ссылки входа уходил на невидимые кнопки матча под ним,
+ *  и диктор читал интерфейс, которого игрок не видит (аудит 2026-12-09, находка 11).
+ *  Снимаем только свою пометку: `inert`, поставленный кем-то ещё, не трогаем. */
+function setBackdropInert(on: boolean): void {
+  if (!on) {
+    for (const el of madeInert) el.inert = false;
+    madeInert.clear();
+    return;
+  }
+  for (const id of BACKDROP) {
+    const el = document.getElementById(id);
+    if (!el || el.inert) continue;
+    el.inert = true;
+    madeInert.add(el);
+  }
 }
 
 /** Виден ли экран подключения. Нужен там, где решение зависит от того, ПРОЧИТАЕТ ли

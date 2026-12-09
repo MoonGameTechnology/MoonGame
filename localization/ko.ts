@@ -849,6 +849,7 @@ export const ko: Record<string, string> = {
   'browser.free': '여석 있음',
   'browser.join': '참가',
   'browser.number.bad': '매치 번호가 아니에요',
+  'browser.number.find': '찾기',
   'browser.number.ph': '매치 번호',
   'browser.resume': '계속하기',
 
@@ -925,7 +926,9 @@ export const ko: Record<string, string> = {
   'browser.seats': '플레이어: {s}/{c}',
   'browser.server-addr': '서버 주소',
   'browser.server-down': '서버가 응답하지 않아요',
+  'browser.server-other': '다른 서버',
   'browser.server-retry': '연결',
+  'browser.server-wait': '서버가 응답하면 게임이 자동으로 다시 연결됩니다.',
   'browser.solo': '솔로 모드',
   'browser.solo.hint': '서버가 필요 없어요 — 빈 좌석은 봇이 채워요.',
   'browser.taken': '점유됨',
@@ -1181,9 +1184,7 @@ export const ko: Record<string, string> = {
   'arsenal.card.resources.use': '매치에서 사용: 상단 자원을 탭하세요. 매치 가속 예산을 소모합니다.',
 
   // --- auth — Вход и регистрация: позывной, сторонние провайдеры.
-  'auth.apple.soon': 'Apple 로그인은 곧 지원될 예정이에요',
   'auth.commander': '지휘관',
-  'auth.google.soon': 'Google 로그인은 곧 지원될 예정이에요',
   'auth.need-mail': '이메일을 입력하세요',
   'auth.pass-mismatch': '비밀번호가 일치하지 않아요.',
   'auth.password.hide': '비밀번호 숨기기',
@@ -4156,6 +4157,7 @@ export const ko: Record<string, string> = {
   'hub.solo': '싱글 플레이',
   'hub.solo.desc': '봇 상대, 시간 가속 가능',
   'hub.sovereigns': '수베린 — 결제 통화',
+  'hub.sovereigns.pending': '수베린 잔액을 아직 받지 못했어요',
   'hub.status.online': '온라인',
   'hub.tile.shop': '상점',
   'meta.material.construction_blocks': '구조 블록',
@@ -4906,7 +4908,7 @@ export const ko: Record<string, string> = {
   'rail.pings.title': '코얼리션 마커',
   'rail.settings.label': '설정',
   'rail.steward.title': '스튜어드 — 수면 중 AI에 위임',
-  'rail.tech.label': '연구',
+  'rail.tech.label': '기술',
   'rail.tech.title': '기술',
   'rail.toggle.title': '도구',
 

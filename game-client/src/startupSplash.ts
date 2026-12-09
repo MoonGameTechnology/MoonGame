@@ -31,8 +31,14 @@ export async function showStartupSplash(): Promise<void> {
     timer = window.setTimeout(dismiss, PLAYBACK_MS);
   };
   image.onerror = dismiss;
-  // Older WebViews don't support closedby="none". Keep the animation modal there too.
-  dialog.addEventListener('cancel', (event) => event.preventDefault());
+  // A tap, a click or a key skips the intro: 5.3 s of animation on every cold start
+  // with no way past it read as a slow game (UI audit 2026-12-09, finding 8). Escape
+  // can also arrive as the dialog's own `cancel`, which closes it by itself.
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') dismiss();
+  };
+  dialog.addEventListener('click', dismiss);
+  document.addEventListener('keydown', onKey);
   dialog.showModal();
   const closed = new Promise<void>((resolve) =>
     dialog.addEventListener('close', () => resolve(), { once: true }),
@@ -40,6 +46,8 @@ export async function showStartupSplash(): Promise<void> {
   image.src = planetAnimation;
   await closed;
   window.clearTimeout(timer);
+  dialog.removeEventListener('click', dismiss);
+  document.removeEventListener('keydown', onKey);
   image.onload = null;
   image.onerror = null;
   image.removeAttribute('src');

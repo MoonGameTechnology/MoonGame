@@ -137,6 +137,24 @@ describe('REFM-247 · поля и показ экрана', () => {
     expect(screen.connectShown()).toBe(true);
     expect(env.calls).toEqual(['browser:true', 'browser:false']);
   });
+
+  it('под экраном входа карта и HUD недоступны с клавиатуры, чужой inert не снимается', async () => {
+    const screen = await load();
+    const node = (id: string) => document.getElementById(id) as unknown as { inert?: boolean };
+    const own = node('rail');
+    const other = node('hub');
+    other.inert = true; // хаб закрыл кто-то другой
+    field('connect').dataset.stage = 'welcome';
+    screen.showConnect(true);
+    expect([node('map').inert, own.inert]).toEqual([true, true]);
+    screen.showConnect(false);
+    expect(own.inert).toBe(false);
+    expect(other.inert).toBe(true);
+    // Обозреватель партий живёт внутри хаба: там фон не глушится.
+    field('connect').dataset.stage = 'browse';
+    screen.showConnect(true);
+    expect(own.inert).toBe(false);
+  });
 });
 
 describe('REFM-247 · разбор адреса', () => {

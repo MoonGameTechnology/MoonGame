@@ -47,13 +47,13 @@ const RUN = missing(
 );
 
 describe('нижняя панель телефона (UIX-3.1)', () => {
-  it('по умолчанию пять разделов: Карта, Производство, Наука, События, Ещё (правило 1)', () => {
+  it('по умолчанию пять разделов: Карта, Производство, Технологии, События, Ещё (правило 1)', () => {
     const tabs = phoneTabs(DEFAULT_PHONE_BAR, () => true);
     expect(tabs).toEqual(['map', 'production', 'science', 'events', 'more']);
     expect(tabs.map((tab) => ru[phoneSectionLabel(tab)])).toEqual([
       'Карта',
       'Производство',
-      'Наука',
+      'Технологии',
       'События',
       'Ещё',
     ]);
