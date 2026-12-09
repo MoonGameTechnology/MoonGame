@@ -49,6 +49,7 @@ const CLIENT_ACTION_TYPES = [
   'diplomacy.withdraw',
   'diplomacy.embargo',
   'diplomacy.treaty',
+  'diplomacy.transfer',
   'diplomacy.mapshare',
   'coalition.create',
   'coalition.edit',

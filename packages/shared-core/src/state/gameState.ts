@@ -106,12 +106,12 @@ export interface PausedConstructionSite {
   remainingCost: ResourceBag;
 }
 export interface Player extends PlayerFaction {
+  /** Earliest simulation time at which this player can cede another territory. */
+  territoryTransferReadyAt?: number;
   id: PlayerId;
   name: string;
   status: 'active' | 'defeated';
-  /** True for an AI-driven seat (bot). Absent = human. Game rules may key off it —
-   *  e.g. diplomacy: a coalition (alliance) is between humans only, bots are not
-   *  invitable (`diplomacyModule` rejects `E_BOT_ALLIANCE`). */
+  /** AI-driven seat. Absent for humans. */
   ai?: boolean;
   /** Map inhabitants, never claimable player seats or PvP contenders. */
   npc?: 'pirate' | 'neutral' | 'swarm';

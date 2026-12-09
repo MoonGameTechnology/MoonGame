@@ -4,6 +4,13 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  'log.territory-transfer': '{who} received {at} by agreement',
+  "treaty.transfer": "Transfer territory",
+  "treaty.transfer-world": "Choose a planet or province",
+  "treaty.transfer-empty": "No territories are available to transfer.",
+  "diplo.help.transfer": "The recipient must accept the transfer. You can transfer one territory every 24 game hours. Capitals and territories with a garrison or an ongoing battle cannot be transferred.",
+  "err.territory-transfer-cooldown": "24 game hours have not passed since your last transfer.",
+  "err.territory-transfer-blocked": "This territory cannot be transferred right now.",
   "browser.create.cards": "Resource and speedup cards",
   "browser.create.spawn": "Starting world",
   "browser.create.spawn.choose": "Player choice",
