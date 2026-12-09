@@ -185,6 +185,8 @@ export const UnitDefSchema = z.object({
   /** Build time in hours to produce the unit at a planet (real-time,
    *  timeScale-scaled). Mirrors BuildingDef.buildTimeHours. */
   buildTimeHours: z.number().nonnegative().default(0),
+  /** Shards that assemble this flagship hull into the arsenal for good (HPR-1.7.3). */
+  flagshipShards: z.number().int().positive().optional(),
   /** Daily upkeep paid to keep the unit (per day). */
   upkeep: ResourceBagSchema.default({}),
   /** Radar "signature": how detectable the unit is. A fleet's signature is the
@@ -992,19 +994,15 @@ export const ModuleDefSchema = z
     message: 'a vertical (combat) module may not be soulbound (anti pay-to-win)',
   });
 
-/** A hero's skill-tree branch (docs/heroes.md): `transhuman` (implant-users) vs
- *  `psionic`. Deliberately distinct from the tech-tree `BranchSchema` — a hero belongs
- *  to a hero branch, not a research branch. Optional on an archetype (a branchless hero
- *  simply draws from no branch tree until skill trees land, HERO-7).
+/** A hero's branch (docs/heroes.md): `transhuman` (implant-users) vs `psionic`.
+ *  Deliberately distinct from the tech-tree `BranchSchema`. Optional on an archetype.
  *
- *  ⚠️ **PARKED IN THE SHIPPED CATALOG (HERO-11, owner's order 2026-09-22.)** The
- *  mechanism below is intact and still gates `hero.skill.unlock` — but no shipped
- *  archetype and no shipped tree node declares a `branch` any more: every one of them
- *  carries the value under `parkedBranch` instead, a key this schema deliberately does
- *  NOT know, so zod drops it and the game sees one common tree. Bringing the split back
- *  is a rename of that key in `data/heroes.json` + `data/heroSkillTrees.json` and
- *  nothing else. `data/heroBranchParked.test.ts` guards both halves: that nothing ships
- *  a live branch, and that no parked value gets lost on the way. */
+ *  ⚠️ **PARKED (HERO-11, owner's order 2026-09-22).** No shipped archetype declares a
+ *  `branch`: each carries it under `parkedBranch`, a key this schema does NOT know, so
+ *  zod drops it. The skill tree the branch once gated is gone (HPR-1.7.1, owner
+ *  2026-12-07); the parked values stay so the split can return as a rename of that key.
+ *  `data/heroBranchParked.test.ts` guards that nothing ships a live branch and no parked
+ *  value is lost. */
 export const HERO_BRANCHES = ['transhuman', 'psionic'] as const;
 export const HeroBranchSchema = z.enum(HERO_BRANCHES);
 
@@ -1025,25 +1023,11 @@ export const HeroAbilityDefSchema = z.object({
   range: z.number().nonnegative().default(0),
   /** Treasury cost to activate (absent / empty = cooldown-only). */
   cost: NonnegativeCostSchema.default({}),
+  /** Hulls the skill can be worn on (HPR-1.7.2, §0.40): `hero.equip` refuses it on any
+   *  other hull and `hero.flagship` takes it off when the hero changes hull. Absent = any. */
+  hulls: z.array(z.string()).min(1).optional(),
   /** Effect-specific parameters, interpreted by the type's handler. */
   params: z.record(z.string(), z.unknown()).default({}),
-  /** Progression steps of ONE ability (HERO-CORRIDOR-СПЕКА: «три ступени вместо
-   *  одной»). A step is earned by unlocking its skill-tree node (`Hero.skills` →
-   *  `data.heroSkillTrees`), and its `params` override the base `params` for that
-   *  hero. Every unlocked step applies IN ARRAY ORDER, so the ladder is written
-   *  top-down in data and the last unlocked step wins on a shared key. No steps ⇒
-   *  the ability behaves exactly as its base `params` say (fail-secure default:
-   *  an unknown/unreachable node grants nothing). */
-  tiers: z
-    .array(
-      z.object({
-        /** Node id in `data.heroSkillTrees` that unlocks this step. */
-        skill: z.string(),
-        /** Params replacing the base ones once the step is unlocked. */
-        params: z.record(z.string(), z.unknown()).default({}),
-      }),
-    )
-    .default([]),
 });
 
 /** The hook pipelines a hero passive may feed (HERO-5). A curated enum, not an open
@@ -1141,12 +1125,12 @@ export const SectorZeroPriceSchema = z.object({
   ad: z.number().int().positive().optional(),
 });
 
-/** Один лот витрины. `grants` трактуется по `kind`: id модуля, id узла навыка, имя
+/** Один лот витрины. `grants` трактуется по `kind`: id модуля, имя
  *  ресурса профиля (`research` / `warrants`) — тогда значим ещё и `amount` — ступень
  *  редкости чертежа (`blueprint`, SZE-5.3: `unique` / `mythic` / `legendary`) либо id
  *  героя, чьи жетоны продаются (`hero-tokens`, тоже с `amount`). */
 export const SectorZeroOfferSchema = z.object({
-  kind: z.enum(['module', 'skill', 'resource', 'blueprint', 'hero-tokens']),
+  kind: z.enum(['module', 'resource', 'blueprint', 'hero-tokens']),
   grants: z.string(),
   /** Сколько выдать. Значим для `kind: 'resource'` и `'hero-tokens'`. */
   amount: z.number().int().positive().default(1),
@@ -1191,6 +1175,13 @@ export const HeroGradeDefSchema = z.object({
    *  иначе правка корпуса тихо разъедется со ступенями. Ноль везде ⇒ ступень железо не
    *  трогает (так у всех, кроме `main`). */
   moduleSlots: ShipSlotsSchema.default({ weapon: 0, defense: 0, utility: 0 }),
+  /** Цена смены снаряжения (HPR-1.6.1): ресурсы списываются у живого героя в столице и у
+   *  мёртвого (раз за гибель); `hours` — сколько стоит в столице корабль живого героя,
+   *  пока смена не вступит в силу. Герой в резерве меняется бесплатно и сразу. Нет поля —
+   *  бесплатно и мгновенно, но место (столица) спрашивается всё равно. */
+  refit: z
+    .object({ cost: ResourceBagSchema.default({}), hours: z.number().nonnegative().default(0) })
+    .prefault({}),
 });
 
 export const HeroPassiveDefSchema = z.object({
@@ -1214,6 +1205,9 @@ export const HeroPassiveDefSchema = z.object({
    *  while it sits in `Hero.equipped`, and it shares the slot budget with abilities. Absent
    *  = always on, which is how every passive behaved before. */
   slotted: z.boolean().default(false),
+  /** Hulls the skill can be worn on (HPR-1.7.2, §0.40): `hero.equip` refuses it on any
+   *  other hull and `hero.flagship` takes it off when the hero changes hull. Absent = any. */
+  hulls: z.array(z.string()).min(1).optional(),
   params: z
     .object({
       /** Multiplier contribution, e.g. 0.1 = +10% — applied as ×(1 + Σ bonuses). */
@@ -1222,38 +1216,6 @@ export const HeroPassiveDefSchema = z.object({
       radius: z.number().nonnegative().default(0),
     })
     .default({ bonus: 0, radius: 0 }),
-});
-
-/** What a skill node grants when unlocked (HERO-7). Deliberately only the two grants
- *  the engine already interprets — an ability slot-in (`Hero.abilities`, HERO-4) or a
- *  passive (`Hero.passives`, HERO-5). Stat / ability-param bonuses join when their
- *  engine seams exist (don't ship data promising what nothing implements). */
-export const HeroSkillGrantsSchema = z.object({
-  /** Ability id (→ `data.heroAbilities`) added to the hero's loadout. */
-  ability: z.string().optional(),
-  /** Passive id (→ `data.heroPassives`) switched on for the hero. */
-  passive: z.string().optional(),
-  /** Несколько пассивок одним узлом (EVT-3). Последняя ступень лестницы «мародёра»
-   *  поднимает СРАЗУ обе половины — и долю трофеев, и урон, — а узел дерева это одна
-   *  ступень: дробить его на два узла ради формы поля значило бы соврать игроку в
-   *  дереве. Складывается с `passive`, не заменяет его. */
-  passives: z.array(z.string()).default([]),
-});
-
-/** One node of the hero skill tree (docs/heroes.md — «дерево = бонусы к способностям»,
- *  ветки transhuman/psionic). Unlock order is gated by `requires` (parent nodes) and
- *  the hero's archetype branch; `cost` is an optional treasury price (default free —
- *  the points economy is an open design question). */
-export const HeroSkillNodeSchema = z.object({
-  name: z.string(),
-  description: z.string().optional(),
-  /** Branch this node belongs to; omit for a common node any hero may take. */
-  branch: HeroBranchSchema.optional(),
-  /** Parent node ids that must be unlocked first (the tree edges). */
-  requires: z.array(z.string()).default([]),
-  /** Treasury cost to unlock. */
-  cost: NonnegativeCostSchema.default({}),
-  grants: HeroSkillGrantsSchema.prefault({}),
 });
 
 /** The ship a hero commands: either an existing unit archetype (`unit` → `data.units`) or
@@ -1637,7 +1599,6 @@ export const GameDataSchema = z.object({
   heroes: z.record(z.string(), HeroArchetypeDefSchema).default({}),
   heroAbilities: z.record(z.string(), HeroAbilityDefSchema).default({}),
   heroPassives: z.record(z.string(), HeroPassiveDefSchema).default({}),
-  heroSkillTrees: z.record(z.string(), HeroSkillNodeSchema).default({}),
   heroGrades: z.record(z.string(), HeroGradeDefSchema).default({}),
   /** Лестница звёздности Sector Zero (SZE-0.2). Пусто = мастерская и академия выключены
    *  данными, без флага в коде. */
@@ -1689,8 +1650,6 @@ export type HeroAbilityDef = z.infer<typeof HeroAbilityDefSchema>;
 export type HeroShip = z.infer<typeof HeroShipSchema>;
 export type HeroArchetypeDef = z.infer<typeof HeroArchetypeDefSchema>;
 export type HeroPassiveDef = z.infer<typeof HeroPassiveDefSchema>;
-export type HeroSkillNode = z.infer<typeof HeroSkillNodeSchema>;
-export type HeroSkillGrants = z.infer<typeof HeroSkillGrantsSchema>;
 export type TeamFormat = z.infer<typeof TeamFormatSchema>;
 export type ModeVictory = z.infer<typeof ModeVictorySchema>;
 export type ModePve = z.infer<typeof ModePveSchema>;

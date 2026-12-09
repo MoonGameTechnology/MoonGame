@@ -64,6 +64,8 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
   if (from.hangar?.length) into.hangar = [...(into.hangar ?? []), ...from.hangar];
   if (from.aircraftLoading?.length)
     (into.aircraftLoading ??= []).push(...from.aircraftLoading);
+  // Переоснащение героя (HPR-1.6.1) едет с его кораблём: в одном флоте один герой.
+  if (from.refit && !into.refit) into.refit = from.refit;
   // Heroes are bound by fleetId: the hero UNIT rides into the merged fleet, so
   // the hero ENTITY must follow — a stale fleetId would orphan it (and
   // hero.spawn could then mint a duplicate free flagship).

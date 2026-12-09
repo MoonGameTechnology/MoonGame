@@ -853,7 +853,10 @@
     ],
     "unlocks": {
       "units": [
-        "hero"
+        "hero",
+        "hero_assault",
+        "hero_bastion",
+        "hero_raider"
       ]
     }
   },

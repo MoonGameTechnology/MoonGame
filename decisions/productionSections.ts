@@ -18,8 +18,7 @@ export type ProductionSection =
   | 'squads'
   | 'missiles'
   | 'infantry'
-  | 'vehicles'
-  | 'heroes';
+  | 'vehicles';
 
 /** Линии в порядке списка: стройка первой, потом юниты, как `BUILD_LANES` ядра. */
 export const PRODUCTION_LANES: readonly ProductionLane[] = ['buildings', 'ships', 'shuttles', 'mobilization'];
@@ -29,7 +28,7 @@ export const LANE_SECTIONS: Readonly<Record<ProductionLane, readonly ProductionS
   buildings: ['buildings'],
   ships: ['ships', 'support'],
   shuttles: ['squads', 'missiles'],
-  mobilization: ['infantry', 'vehicles', 'heroes'],
+  mobilization: ['infantry', 'vehicles'],
 };
 
 /** Линия, в каталоге которой стоит раздел. */

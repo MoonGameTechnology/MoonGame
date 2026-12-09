@@ -95,7 +95,7 @@ import {
 import { initMatchBrowser } from './matchBrowser';
 import { forgetMatchCreation } from './matchCreation';
 import { NATIVE_BACK_LAYERS } from './nativeBackLayers';
-import { isAvaMap, isFrontier, mapNodesFromState, scoreLimitFor } from './mapCatalog';
+import { isAvaMap, isFrontier, mapNodesFromState, refreshNodeSectors, scoreLimitFor } from './mapCatalog';
 /**
  * Browser UI for Averion:Galactic War. Renders the map and translates player
  * input into orders. Solo matches use the local simulation; online matches
@@ -132,6 +132,7 @@ import { worldName } from './planetName';
 // только проводка (host-хуки) и панель героев, которая переедет своим кирпичом.
 import { initShipyard } from './shipyard';
 import { initHeroStaff } from './heroStaffPresentation';
+import { initHeroWindow } from './heroWindow';
 import {
   COALITION,
   CH_SESSION,
@@ -183,7 +184,7 @@ import { measureViewport } from './viewport';
 import { hideMapLoading, initMapLoading, leaveLoadingMap, mapPreparation, needMapPreparation, prepareEnteringMap } from './mapLoading';
 import { forgetBorderLayer, initBorderLayer } from './borderLayer';
 import { drawAbilityRings, drawCombatRanges, drawSelectionBox, drawCorridors, drawFleetRoutes, drawPatrolRings, drawRallyPoint, drawSeenAircraft, drawStrikeTrails, drawSwarmNet, initMapOverlays } from './mapOverlays';
-import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawEngageTargets, drawPatrolAim, drawRelocateTargets, engageCandidates, initMapAim, relocateSpotPx, squadronRelocateSpots } from './mapAim';
+import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawHeroDeployTargets, drawEngageTargets, drawPatrolAim, drawRelocateTargets, engageCandidates, initMapAim, relocateSpotPx, squadronRelocateSpots } from './mapAim';
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
 import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
@@ -791,6 +792,7 @@ initNetSession({
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
     s = snap.state;
     if (changedMap) installMapGeometry(s);
+    else refreshNodeSectors(MAP, SECTOR_OF, s); // тип, узнанный после входа (сфера разведанного мира)
     syncPlayerNames(s);
     // Radar picture (BF-18): detected-but-unidentified enemy fleets are absent
     // from the fogged state — the server sends them as coarse contacts beside
@@ -1646,6 +1648,7 @@ function renderMap(now: number) {
   drawAimPreview(lastReal);
   drawRallyAim(lastReal); // RALLY-2: путь к будущей точке сбора — как у «Курса»
   drawCastAim(); // CAST-UX: дальность каста + область действия
+  drawHeroDeployTargets(); // HPR-1.8.3: куда выйдет герой и через сколько часов
   drawPatrolAim(); // SHU-6.3: круг патруля под указателем
   drawRelocateTargets(lastReal); // SHU-6.5: базы, куда эскадра перелетит
 }
@@ -2429,11 +2432,8 @@ const comicArt: { registry: ComicRegistry } = { registry: CHAPTER_COMICS };
 const comicQueue = createComicQueue();
 
 
-// --- heroes («штаб героев») ---------------------------------------------------
-// The hero pane of «Производство»: roster, skill tree, abilities, fittings. The pane
-// itself lives in `heroStaff.ts` (REFM-14); here it only gets the host state it
-// cannot reach on its own. Ranged casts and deploys resolve on the MAP, so the pane
-// arms `heroAim`/`heroSpawnAim` through these two hooks and the world tap fires them.
+// --- heroes: the «Герои» window opened from the map (HPR-1.8.3, `heroWindow.ts`) -------
+// Ranged casts and map landings resolve on the MAP: the pane arms `heroAim`/`heroSpawnAim`.
 const heroStaff = initHeroStaff({
   state: () => s,
   me: () => ME,
@@ -2442,6 +2442,13 @@ const heroStaff = initHeroStaff({
   armCast: (heroId, abilityId) => arm('heroAim', { heroId, abilityId }),
   armSpawn: (heroId) => arm('heroSpawnAim', heroId),
 });
+const heroWin = initHeroWindow({
+  root: () => $('heroes'), state: () => s, me: () => ME, staff: heroStaff,
+  chip: () => document.getElementById('hero-chip'),
+  rings: () => document.querySelector('#holo-heroes [data-hero-rings]'),
+  onOpen: () => maybeIntro('hero'), openTech: (id) => techTree.open(id),
+});
+for (const id of ['holo-heroes', 'hero-chip']) document.getElementById(id)?.addEventListener('click', () => heroWin.open());
 
 // --- session market: a two-sided order book, one tab per tradeable good -------
 // The Android-Back / Escape layer stack still needs the node itself (it is a registry
@@ -2526,11 +2533,6 @@ const shipyard = initShipyard({
   onOpen: () => maybeIntro('constructor'),
   openTech: id => techTree.open(id),
   openInfo: (key, world) => openCodex(key, world),
-  // The «Герои» pane: the hero roster/штаб lives in `heroStaff.ts` (REFM-14) — the
-  // yard only asks it for markup and hands its clicks over.
-  heroPaneHtml: heroStaff.paneHtml,
-  onHeroTab: () => maybeIntro('hero'),
-  heroClick: heroStaff.click,
 });
 document.getElementById('rail-constructor')?.addEventListener('click', () => shipyard.open());
 // Приказы мира в окне «Построить» (UIX-10.12, `worldOrdersPane.ts`): мир — выбранный списком
@@ -3141,6 +3143,7 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'ally', isOpen: () => allyScreen.isOpen(), close: () => allyScreen.close() }, // z47 связь с союзником
   { id: 'codex', isOpen: () => shown('codex'), close: closeCodex }, // z48
   { id: 'constructor', isOpen: () => constructorWin.classList.contains('show'), close: () => shipyard.back() }, // z47 «Производство»
+  { id: 'heroes', isOpen: heroWin.isOpen, close: heroWin.back }, // z47 «Герои»
   // «Постройки» стоят НИЖЕ кодекса (z45): карточка здания открывается поверх окна,
   // и Back обязан сначала закрыть её, а уже потом само окно.
   // Двухступенчатый Back режима «Приказ» (CHAIN-UX): сперва меню точки…
@@ -3698,7 +3701,7 @@ function frame(nowReal: number, nativeGap: number) {
     renderCmdBar();
     renderSplitDialog();
     if (nowReal - lastHeroCardRefresh >= 1000) {
-      shipyard.refreshHeroes();
+      heroWin.refresh();
       // Очередь мира в «Производстве»: в сетевой партии заказ встаёт, когда его примет
       // сервер, — полоса подхватывает это без нажатия.
       shipyard.refreshQueue();

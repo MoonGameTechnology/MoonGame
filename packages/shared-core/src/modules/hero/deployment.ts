@@ -7,8 +7,7 @@ import { activeHeroCount, heroActiveCap } from '../../state/heroDeployment';
 import { isForkSite } from '../../state/forkSite';
 import { getStance, stanceToRelation } from '../../state/diplomacy';
 import { fleetForOrder } from '../../util/fleet';
-import { mobilizationBusy, mobilizationHead, queuedHeroCount } from '../../state/mobilization';
-import { orderLane } from '../../state/buildLane';
+import { mobilizationBusy, mobilizationHead } from '../../state/mobilization';
 import { battleAt } from '../../state/battle';
 import { isBombarded } from '../../state/orbit';
 import { matchUnitCost, matchUnitHours } from '../../util/pricing';
@@ -123,34 +122,10 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       deploy(h, hero, target);
       return;
     }
-    // The hero's ship is paid like any unit on the line (owner 2026-11-22): at the moment the
-    // preparation really starts, never while it waits.
+    // A hero never takes a world's mobilization line (owner 2026-12-09, HPR-1.8.2): every
+    // preparation, own world, allied world or own fleet, runs on its own timer and is paid
+    // when it starts. Orders queued before the rule finish on the line they were queued on.
     const price = heroPrice(h, hero);
-    const ownWorld = h.state.planets[at]?.owner === hero.owner;
-    if (ownWorld) {
-      if (
-        !mobilizationBusy(h.state, at, h.ctx.data) &&
-        mobilizationHead(h.state, at, h.ctx.data) === null &&
-        !affordable(h, hero, price)
-      )
-        return h.reject('E_INSUFFICIENT');
-      const waiting =
-        (h.state.planets[at]!.buildQueue ?? []).filter(
-          (q) => orderLane(h.ctx.data, q) === 'mobilization',
-        ).length + queuedHeroCount(h.state, at);
-      if (waiting >= 5) return h.reject('E_QUEUE_FULL');
-      hero.mobilization = {
-        target: at,
-        startedAt: h.ctx.now,
-        readyAt: 0,
-        queued: true,
-        orderId: h.state.scheduleSeq++,
-      };
-      pump(h, at);
-      return;
-    }
-    // An allied world (`spawn_allied`) or an own fleet (`spawn_fleet`) is the skill's own
-    // landing: its own timer, nobody's line.
     if (!affordable(h, hero, price)) return h.reject('E_INSUFFICIENT');
     start(h, hero, at, price, target.beside !== undefined ? target.at : undefined);
   });
@@ -224,6 +199,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       return;
     }
     start(h, hero, planetId, price);
+    pump(h, planetId); // the started hero has left the line: the next order may go
   }
   api.on('hero.mobilization.pump', (event, h) => {
     const planetId = (event.payload as { planetId?: string })?.planetId;

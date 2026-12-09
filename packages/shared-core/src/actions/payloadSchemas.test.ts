@@ -25,7 +25,6 @@ const CLIENT_ACTION_TYPES = [
   'hero.mobilization.cancel',
   'hero.demobilize',
   'hero.spawn',
-  'hero.skill.unlock',
   'hero.equip',
   'hero.unequip',
   'hero.install',
@@ -129,7 +128,6 @@ describe('SV-1.2 · action payload schemas', () => {
       ['hero.ability', { heroId: 'hero:p1', abilityId: 'corridor', target: 'p2' }],
       ['hero.ability', { heroId: 'hero:p1', abilityId: 'recall' }], // untargeted cast
       ['hero.spawn', { heroId: 'hero:p1', at: 'home_a' }],
-      ['hero.skill.unlock', { heroId: 'hero:p1', node: 'neural_lace' }],
       ['hero.equip', { heroId: 'hero:p1', abilityId: 'corridor' }],
       ['hero.install', { heroId: 'hero:p1', moduleId: 'ion_engine' }],
       ['hero.unequip', { heroId: 'hero:p1', abilityId: 'corridor' }],
@@ -273,7 +271,6 @@ describe('SV-1.2 · action payload schemas', () => {
       ['hero.ability', { heroId: 'hero:p1' }], // missing abilityId
       ['hero.ability', { heroId: 'hero:p1', abilityId: 'corridor', target: 7 }], // target not an id
       ['hero.spawn', { heroId: 'hero:p1' }], // missing spawn world
-      ['hero.skill.unlock', { node: 'neural_lace' }], // missing heroId
       ['hero.install', { heroId: 'hero:p1' }], // missing moduleId
       ['diplomacy.declare', { target: 'p2', stance: 'frenemy' }], // not a known stance
       ['diplomacy.declare', { target: 'p2' }], // missing stance

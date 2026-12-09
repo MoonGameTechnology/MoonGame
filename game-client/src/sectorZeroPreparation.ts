@@ -93,6 +93,7 @@ const stats: Record<string, string> = {
   mineCharge: 'loadout.stat.mine-charge',
   mineHit: 'loadout.stat.mine-hit',
   cloak: 'loadout.stat.cloak',
+  heroRespawnCut: 'loadout.stat.respawn-cut',
 };
 /** Вклад звёздного модуля — дробный (6 × 1.1 в плавающей точке даёт 6.6000000000000005),
  *  поэтому показываем округлённым до сотых. Округление ТОЛЬКО для показа: считает
@@ -114,7 +115,7 @@ const effectText = (values: Record<string, number>): string =>
     .map(([key, value]) => `${esc(t(stats[key] ?? key))} ${statValue(key, value, true)}`)
     .join(' · ');
 /** Порядок строк сравнения — тот же, что у полосы статов корабля. */
-const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'missileDefense', 'radarPulseRange', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak'];
+const STAT_ORDER = ['attack', 'defense', 'hp', 'shield', 'speed', 'shieldRegen', 'hullRepair', 'fleetHullRepair', 'cargoCapacity', 'radarRange', 'sightRange', 'pointDefense', 'missileDefense', 'radarPulseRange', 'siegeDamage', 'retreatPull', 'salvageBonus', 'mineCharge', 'mineHit', 'cloak', 'heroRespawnCut'];
 /**
  * «Было → станет» списком (PVR-6.5): одна разметка на корабль и на улучшение модуля. Прибавка
  * зелёная, потеря красная — цвет несёт смысл, а число рядом дублирует его для тех, кто
@@ -154,7 +155,6 @@ export function initSectorZeroPreparation(h: PreparationHost) {
    *  остаётся в том же разделе. */
   let heroTab: HeroArsenalTab = 'ship';
   /** Узел дерева, чья карточка открыта; у каждого героя своё дерево — сбрасывается при смене. */
-  let skillSel: string | null = null;
   /** Во вкладке «Корабли» открыт корабль ЭТОГО героя, а не корпус флота (PVR-6.24). У
    *  каждого героя свой корабль со своим набором — полка «Корабли героев». */
   let shipHero: string | null = null;
@@ -510,17 +510,15 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         const title =
           row.kind === 'module'
             ? esc(tData(h.data.modules[row.grants]?.name ?? row.grants))
-            : row.kind === 'skill'
-              ? esc(tData(h.data.heroSkillTrees[row.grants]?.name ?? row.grants))
-              : row.kind === 'blueprint'
-                ? t('sector-zero.shop.blueprint', { r: t(`rarity.${row.grants}`) })
-                : row.kind === 'hero-tokens'
-                  ? t('sector-zero.shop.tokens', { name: esc(tData(h.data.heroes[row.grants]?.name ?? row.grants)), n: row.amount })
-                  : t(`sector-zero.shop.grants.${row.grants}`, { n: row.amount });
+            : row.kind === 'blueprint'
+              ? t('sector-zero.shop.blueprint', { r: t(`rarity.${row.grants}`) })
+              : row.kind === 'hero-tokens'
+                ? t('sector-zero.shop.tokens', { name: esc(tData(h.data.heroes[row.grants]?.name ?? row.grants)), n: row.amount })
+                : t(`sector-zero.shop.grants.${row.grants}`, { n: row.amount });
         const what =
           row.kind === 'resource' ? '' : `<div class="sz-card-type">${t(`sector-zero.shop.grants.${row.kind}`)}</div>`;
-        // Что товар ДАЁТ — одной строкой (PVR-6.7): у модуля — его статы, у узла навыка —
-        // его описание. Ресурс говорит за себя заголовком «+12 данных».
+        // Что товар ДАЁТ — одной строкой (PVR-6.7): у модуля — его статы. Ресурс говорит за
+        // себя заголовком «+12 данных».
         const gives =
           row.kind === 'module'
             ? effectText(h.data.modules[row.grants]?.effects.stats ?? {}) +
@@ -528,16 +526,14 @@ export function initSectorZeroPreparation(h: PreparationHost) {
               (row.owned ? ` · ${t('sector-zero.shop.duplicate')}` : '')
             : row.kind === 'blueprint'
               ? t('sector-zero.shop.blueprint.gives', { n: RARITY_COPIES })
-            : row.kind === 'skill'
-              ? esc(t(h.data.heroSkillTrees[row.grants]?.description ?? ''))
-              : row.kind === 'hero-tokens' && heroTokenGoal(p, row.grants, h.data) !== null
-                ? t('sector-zero.academy.tokens', { n: p.heroTokens[row.grants] ?? 0, goal: heroTokenGoal(p, row.grants, h.data)! })
-                : '';
-        // Значок у товаров без арта: ресурс — фишкой своей валюты, узел навыка — звездой Академии.
+            : row.kind === 'hero-tokens' && heroTokenGoal(p, row.grants, h.data) !== null
+              ? t('sector-zero.academy.tokens', { n: p.heroTokens[row.grants] ?? 0, goal: heroTokenGoal(p, row.grants, h.data)! })
+              : '';
+        // Значок у товаров без арта: ресурс — фишкой своей валюты.
         const glyph =
           row.kind === 'module'
             ? ''
-            : `<span class="sz-glyph sz-glyph-${row.kind === 'skill' ? 'skill' : row.kind === 'blueprint' ? `blueprint r-${esc(row.grants)}` : row.kind === 'hero-tokens' ? 'tokens' : esc(row.grants)}" aria-hidden="true">${row.kind === 'skill' ? '✦' : row.kind === 'blueprint' ? '📐' : row.kind === 'hero-tokens' ? '★' : row.grants === 'warrants' ? '⌖' : '◇'}</span>`;
+            : `<span class="sz-glyph sz-glyph-${row.kind === 'blueprint' ? `blueprint r-${esc(row.grants)}` : row.kind === 'hero-tokens' ? 'tokens' : esc(row.grants)}" aria-hidden="true">${row.kind === 'blueprint' ? '📐' : row.kind === 'hero-tokens' ? '★' : row.grants === 'warrants' ? '⌖' : '◇'}</span>`;
         // Способ, которого НЕТ У ПЛОЩАДКИ, не рисуется вовсе — это прямое требование
         // `platform-adapters.md` («если `rewardedAds === false`, кнопка не показывается»),
         // а не экономия места. Погашенная кнопка «за рекламу» там, где рекламы не бывает,
@@ -630,7 +626,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
     // на телефоне в ряд, без переполнения (Мастерская — в «Кораблях»). Кошелёк прилипает к
     // верху ВМЕСТЕ с вкладками (замечание владельца 2026-09-25: «прокрутил вниз и не вижу,
     // сколько у меня ресурсов для прокачки»): цена стоит у кнопки внизу, а запас — всегда на виду.
-    panel.innerHTML = `<div class="sz-workhead">${button('back', '', t('sector-zero.prep.back'))}</div><h1>${t('sector-zero.prep')}</h1><p class="sz-sub">${t('sector-zero.prep.hint')} <span class="sz-reward">${p.lastReward ? `${t('sector-zero.prep.reward', { n: p.lastReward })} · ${t('sector-zero.prep.warrants', { n: lastRunWarrants(p) })}` : t('sector-zero.prep.earn')}</span></p>${doubleButton}<div class="sz-stick"><div class="sz-purse"><b class="sz-cur sz-cur-data">${t('sector-zero.prep.research', { n: p.research })}</b><b class="sz-cur sz-cur-warrants">${t('sector-zero.forge.warrants', { n: p.warrants })}</b>${h.platform.sovereigns ? `<b class="sz-cur sz-cur-sovereigns">${t('sector-zero.shop.sovereigns', { n: p.sovereigns })}</b>` : ''}</div><div class="sz-tabs">${tabButton('ships', '⬡', 'sector-zero.prep.modules')}${tabButton('shop', '◈', 'sector-zero.prep.shop')}${tabButton('heroes', '✦', 'sector-zero.prep.heroes')}</div></div><div id="sz-prep-status" role="status" aria-live="polite">${esc(message)}</div>${tab === 'ships' ? ships(p) : tab === 'shop' ? shop(p) : sectorHeroArsenalHtml(p, h.data, { heroId, tab: heroTab, skill: skillSel, fx }, () => ships(p, true))}`;
+    panel.innerHTML = `<div class="sz-workhead">${button('back', '', t('sector-zero.prep.back'))}</div><h1>${t('sector-zero.prep')}</h1><p class="sz-sub">${t('sector-zero.prep.hint')} <span class="sz-reward">${p.lastReward ? `${t('sector-zero.prep.reward', { n: p.lastReward })} · ${t('sector-zero.prep.warrants', { n: lastRunWarrants(p) })}` : t('sector-zero.prep.earn')}</span></p>${doubleButton}<div class="sz-stick"><div class="sz-purse"><b class="sz-cur sz-cur-data">${t('sector-zero.prep.research', { n: p.research })}</b><b class="sz-cur sz-cur-warrants">${t('sector-zero.forge.warrants', { n: p.warrants })}</b>${h.platform.sovereigns ? `<b class="sz-cur sz-cur-sovereigns">${t('sector-zero.shop.sovereigns', { n: p.sovereigns })}</b>` : ''}</div><div class="sz-tabs">${tabButton('ships', '⬡', 'sector-zero.prep.modules')}${tabButton('shop', '◈', 'sector-zero.prep.shop')}${tabButton('heroes', '✦', 'sector-zero.prep.heroes')}</div></div><div id="sz-prep-status" role="status" aria-live="polite">${esc(message)}</div>${tab === 'ships' ? ships(p) : tab === 'shop' ? shop(p) : sectorHeroArsenalHtml(p, h.data, { heroId, tab: heroTab, fx }, () => ships(p, true))}`;
     fx = null; // отклик отыгран — следующая перерисовка его не повторит
     const shelves = panel.querySelector('.sz-shelves');
     if (shelves) shelves.scrollLeft = shelvesLeft;
@@ -696,10 +692,8 @@ export function initSectorZeroPreparation(h: PreparationHost) {
     } else if (kind === 'bay') bay = Number(id);
     else if (kind === 'hero') {
       heroId = id;
-      skillSel = null;
       bay = undefined;
-    } else if (kind === 'hero-tab') heroTab = id === 'ship' ? 'ship' : id === 'tree' ? 'tree' : id === 'stars' ? 'stars' : 'battle';
-    else if (kind === 'skill-node') skillSel = id;
+    } else if (kind === 'hero-tab') heroTab = id === 'ship' ? 'ship' : id === 'stars' ? 'stars' : 'battle';
     else {
       let action: SectorProgressAction | null = null;
       if (kind === 'double-reward') {
@@ -787,7 +781,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         action = { kind: 'fit-hero', hero: shipHero ?? h.progress().selectedHero, id, ...replace };
       else if (kind?.startsWith('hull-star:'))
         action = { kind: 'hull-star', hull: id, slot: kind.slice('hull-star:'.length) as ShipSlot };
-      else if (kind === 'skill' || kind === 'ability') action = { kind, hero: heroId, id };
+      else if (kind === 'ability') action = { kind, hero: heroId, id };
       else if (
         kind === 'unlock-module' ||
         kind === 'unlock-hero' ||

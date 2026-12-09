@@ -53,6 +53,7 @@ const STAT_LABEL: Record<string, string> = {
   siegeDamage: 'loadout.stat.siege',
   shuttleDamage: 'loadout.stat.air-damage',
   cloak: 'loadout.stat.cloak',
+  heroRespawnCut: 'loadout.stat.respawn-cut',
   retreatPull: 'loadout.stat.retreat-pull',
   salvageBonus: 'loadout.stat.salvage',
   fleetHullRepair: 'loadout.stat.fleet-repair',

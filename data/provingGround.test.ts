@@ -43,11 +43,11 @@ const ME = PROVING_GROUND_PLAYER;
 const capitalOf = (owner: string): string => ids.find((id) => map.sectors[id]!.owner === owner && map.sectors[id]!.kind === 'planet')!;
 
 /** Что игрок СТРОИТ — ворота ядра (`construction.ts`, `faction.ts`): не выдаваемое, не
- *  уникальное для фракции, не корабль героя. */
+ *  уникальное для фракции, не корабль героя (родной и флагманские, HPR-1.7.2). */
 function playerUnits(d: GameData): string[] {
   const factionOnly = new Set(Object.values(d.factions).flatMap((f) => f.uniqueUnits));
   return Object.keys(d.units).filter(
-    (id) => id !== 'hero' && !factionOnly.has(id) && !d.units[id]!.traits.includes('issued'),
+    (id) => !d.units[id]!.traits.includes('hero') && !factionOnly.has(id) && !d.units[id]!.traits.includes('issued'),
   );
 }
 

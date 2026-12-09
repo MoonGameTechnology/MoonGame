@@ -198,7 +198,6 @@ describe('guided first match', () => {
     const phoneOnly = ids(true).filter((id) => !ids(false).includes(id));
     expect(phoneOnly).toEqual([
       'market.market-more',
-      'hero.production-more',
       'ground.details',
       'aviation.details',
       'aviation.wing-details',

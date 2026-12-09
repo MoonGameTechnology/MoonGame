@@ -596,6 +596,22 @@ describe('REFM-236 — тап по карте (`selectAt`)', () => {
     expect(sent).toEqual([]);
   });
 
+  it('«Мобилизовать» (HPR-1.8.3): тап по своему миру шлёт героя туда, чужой мир прицел снимает', async () => {
+    const { mi, inter, env, game, home, next, at } = await boot();
+    const heroId = 'h-mob';
+    env.world = { ...env.world, heroes: { ...env.world.heroes, [heroId]: { id: heroId, owner: 'p1', archetype: 'commander', abilities: [], cooldowns: {} } as never } };
+    inter.arm('heroSpawnAim', heroId);
+    const h = at(home);
+    mi.selectAt(h.x, h.y);
+    expect(inter.heroSpawnAim).toBeNull();
+    expect(orders()).toEqual([bare(game.spawnHero('p1', heroId, home.id))]);
+    inter.arm('heroSpawnAim', heroId);
+    const n = at(next);
+    mi.selectAt(n.x, n.y);
+    expect(orders()).toHaveLength(1);
+    expect(env.notes.at(-1)).toBe(t('hint.deploy-cancelled'));
+  });
+
   it('«Штурм» прощает свой мир: прицел остаётся и объясняет, кого можно брать', async () => {
     const { mi, inter, env, home, at } = await boot();
     inter.arm('assaultAim', true);

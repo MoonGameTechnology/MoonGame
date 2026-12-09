@@ -1,42 +1,42 @@
 /* Shared production/card interaction language. Touch targets remain 44px. */
-#constructor .cnbox {
+:is(#constructor,#heroes) .cnbox {
   width: min(1100px, 100%);
   max-height: calc(100dvh - 24px);
   gap: 6px;
   padding: 10px;
   box-sizing: border-box;
 }
-#constructor .cn-head {
+:is(#constructor,#heroes) .cn-head {
   padding: 0 0 6px;
   gap: 6px;
 }
-#constructor .cn-tabs {
+:is(#constructor,#heroes) .cn-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 0;
 }
-#constructor .cn-tab {
+:is(#constructor,#heroes) .cn-tab {
   min-height: 44px;
   padding: 6px 10px;
   flex: 1 0 auto;
 }
-#constructor #constructorbody {
+:is(#constructor,#heroes) #constructorbody {
   min-height: 0;
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
-#constructor .cn-grid {
+:is(#constructor,#heroes) .cn-grid {
   gap: 8px;
   padding: 0;
 }
-#constructor .cn-hulls {
+:is(#constructor,#heroes) .cn-hulls {
   display: grid;
   gap: 6px;
   align-content: start;
 }
-#constructor .pw-hull-tile {
+:is(#constructor,#heroes) .pw-hull-tile {
   position: relative;
   min-width: 0;
   border: 1px solid #264550;
@@ -44,7 +44,7 @@
   overflow: hidden;
   background: #081c27;
 }
-#constructor .pw-hull-tile .cn-hbtn {
+:is(#constructor,#heroes) .pw-hull-tile .cn-hbtn {
   width: 100%;
   margin: 0;
   padding: 6px 48px 6px 6px;
@@ -52,7 +52,7 @@
   border: 0;
   border-radius: 0;
 }
-#constructor .pw-hull-tile > .pw-info {
+:is(#constructor,#heroes) .pw-hull-tile > .pw-info {
   position: absolute;
   right: 2px;
   top: 2px;
@@ -142,13 +142,13 @@
   gap: 6px;
   font-size: var(--fs-body);
 }
-#constructor .pw-bays {
+:is(#constructor,#heroes) .pw-bays {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
   gap: 4px;
   padding: 6px 0;
 }
-#constructor .pw-bays .cn-bay {
+:is(#constructor,#heroes) .pw-bays .cn-bay {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -159,95 +159,95 @@
   border: 1px solid #3b6570;
   border-radius: 8px;
 }
-#constructor .pw-bays .cn-bd {
+:is(#constructor,#heroes) .pw-bays .cn-bd {
   display: none;
 }
-#constructor .cn-bay .cn-bn {
+:is(#constructor,#heroes) .cn-bay .cn-bn {
   font-size: var(--fs-caption);
 }
-#constructor .cn-art .cn-callout {
+:is(#constructor,#heroes) .cn-art .cn-callout {
   display: none;
 }
-#constructor .cn-order {
+:is(#constructor,#heroes) .cn-order {
   padding: 6px;
   gap: 6px;
 }
-#constructor .cn-mod {
+:is(#constructor,#heroes) .cn-mod {
   min-width: 0;
   padding: 6px;
   gap: 4px;
 }
-#constructor .bw-item {
+:is(#constructor,#heroes) .bw-item {
   margin: 6px 0;
   padding: 8px;
   cursor: default;
 }
-#constructor .bw-ih {
+:is(#constructor,#heroes) .bw-ih {
   gap: 6px;
 }
-#constructor .bw-ih b {
+:is(#constructor,#heroes) .bw-ih b {
   font-size: var(--fs-body);
   flex: 1;
   min-width: 0;
 }
-#constructor .bw-fx,
-#constructor .bw-foot {
+:is(#constructor,#heroes) .bw-fx,
+:is(#constructor,#heroes) .bw-foot {
   margin-top: 4px;
   font-size: var(--fs-caption);
 }
-#constructor .bw-scroll {
+:is(#constructor,#heroes) .bw-scroll {
   overflow: visible;
   padding: 0;
 }
-#constructor .bw-top {
+:is(#constructor,#heroes) .bw-top {
   padding: 4px 0;
 }
-#constructor .bw-list {
+:is(#constructor,#heroes) .bw-list {
   padding: 0;
 }
 @media (max-width: 700px) {
-  #constructor .cnbox {
+  :is(#constructor,#heroes) .cnbox {
     width: 100%;
     height: 100%;
     max-height: 100dvh;
     border-radius: 0;
     padding: 8px;
   }
-  #constructor .cn-grid {
+  :is(#constructor,#heroes) .cn-grid {
     display: flex;
     flex-direction: column;
   }
-  #constructor .cn-hulls {
+  :is(#constructor,#heroes) .cn-hulls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #constructor .cn-card,
-  #constructor .cn-side,
-  #constructor .cn-slot {
+  :is(#constructor,#heroes) .cn-card,
+  :is(#constructor,#heroes) .cn-side,
+  :is(#constructor,#heroes) .cn-slot {
     min-width: 0;
     width: 100%;
     box-sizing: border-box;
   }
-  #constructor .cn-hull .ship-portrait {
+  :is(#constructor,#heroes) .cn-hull .ship-portrait {
     max-height: 170px;
     object-fit: contain;
   }
-  #constructor .cn-order {
+  :is(#constructor,#heroes) .cn-order {
     flex-shrink: 0;
     max-height: 35dvh;
     overflow: auto;
   }
-  #constructor .bw-ih {
+  :is(#constructor,#heroes) .bw-ih {
     flex-wrap: wrap;
   }
-  #constructor .bw-ih .bw-take {
+  :is(#constructor,#heroes) .bw-ih .bw-take {
     margin-left: auto;
     min-height: 44px;
   }
-  #constructor .cn-tabs {
+  :is(#constructor,#heroes) .cn-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  #constructor .cn-tab {
+  :is(#constructor,#heroes) .cn-tab {
     min-width: 0;
     font-size: var(--fs-caption);
     padding: 4px;
@@ -272,13 +272,13 @@
   width: 100%;
   height: 100%;
 }
-#constructor .pw-flagships {
+:is(#constructor,#heroes) .pw-flagships {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 8px;
 }
-#constructor .pw-flagship {
+:is(#constructor,#heroes) .pw-flagship {
   width: 100%;
   min-width: 0;
   display: flex;
@@ -291,7 +291,7 @@
   border-radius: 10px;
   cursor: pointer;
 }
-#constructor .pw-flagship.on {
+:is(#constructor,#heroes) .pw-flagship.on {
   border-color: #42d3e0;
   background: #12343e;
 }
@@ -312,7 +312,7 @@
 .pw-worse {
   color: #ff8c8c;
 }
-#constructor .pw-income {
+:is(#constructor,#heroes) .pw-income {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -357,19 +357,19 @@
   height: 4px;
   accent-color: #38d0dc;
 }
-#constructor .hx-bays,
-#constructor .ha-ability-grid {
+:is(#constructor,#heroes) .hx-bays,
+:is(#constructor,#heroes) .ha-ability-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 6px;
 }
-#constructor .hx-bay,
-#constructor .hx-row {
+:is(#constructor,#heroes) .hx-bay,
+:is(#constructor,#heroes) .hx-row {
   padding: 8px;
   margin: 0;
   min-width: 0;
 }
-#constructor .hx-note {
+:is(#constructor,#heroes) .hx-note {
   font-size: var(--fs-caption);
   margin: 4px 0;
 }
@@ -408,70 +408,70 @@ body:not(.hub-open) #codex {
   text-align: center;
   pointer-events: none;
 }
-#constructor .pw-content {
+:is(#constructor,#heroes) .pw-content {
   min-width: 0;
 }
-#constructor .cn-tabs.pw-subtabs {
+:is(#constructor,#heroes) .cn-tabs.pw-subtabs {
   display: flex;
   flex-wrap: nowrap;
   gap: 4px;
 }
-#constructor .cn-tabs.pw-subtabs .cn-tab {
+:is(#constructor,#heroes) .cn-tabs.pw-subtabs .cn-tab {
   flex: 1;
   min-width: 0;
 }
-#constructor .cn-order {
+:is(#constructor,#heroes) .cn-order {
   max-height: 180px;
 }
-#constructor .cn-oworld:empty {
+:is(#constructor,#heroes) .cn-oworld:empty {
   display: none;
 }
-#constructor .cn-plan {
+:is(#constructor,#heroes) .cn-plan {
   width: 100%;
   margin: 4px 0;
 }
 @media (max-width: 700px) {
-  body.mobile-ui #constructor {
+  body.mobile-ui :is(#constructor,#heroes) {
     padding: 0;
     bottom: 68px;
   }
-  body.mobile-ui #constructor .cnbox {
+  body.mobile-ui :is(#constructor,#heroes) .cnbox {
     width: 100%;
     height: 100%;
     max-height: none;
     padding: 8px;
     border-radius: 0;
   }
-  body.mobile-ui #constructor #constructorbody {
+  body.mobile-ui :is(#constructor,#heroes) #constructorbody {
     display: block;
     min-height: 140px;
     flex: 1 1 0;
   }
-  body.mobile-ui #constructor .cn-order {
+  body.mobile-ui :is(#constructor,#heroes) .cn-order {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
     max-height: 140px;
     padding: 6px;
   }
-  body.mobile-ui #constructor .cn-oprice {
+  body.mobile-ui :is(#constructor,#heroes) .cn-oprice {
     font-size: var(--fs-caption);
   }
-  body.mobile-ui #constructor .cn-ogo {
+  body.mobile-ui :is(#constructor,#heroes) .cn-ogo {
     display: flex;
     width: 100%;
     align-items: center;
     gap: 8px;
   }
-  body.mobile-ui #constructor .cn-build {
+  body.mobile-ui :is(#constructor,#heroes) .cn-build {
     flex: 1;
     min-height: 44px;
   }
 }
-#constructor .cn-hulls {
+:is(#constructor,#heroes) .cn-hulls {
   align-items: start;
 }
-#constructor .bw-tabs {
+:is(#constructor,#heroes) .bw-tabs {
   display: grid;
   /* Ширина по слову: длинная «Инфраструктура» берёт место у короткого «Все», а не рвётся
      посреди слова (аудит интерфейса 2026-11-20). */
@@ -480,7 +480,7 @@ body:not(.hub-open) #codex {
   gap: 3px;
   overflow: visible;
 }
-#constructor .bw-tab {
+:is(#constructor,#heroes) .bw-tab {
   min-width: 0;
   padding: 4px;
   font-size: var(--fs-caption);
@@ -506,39 +506,39 @@ body:not(.hub-open) #codex {
   color: #ff8c8c;
 }
 
-#constructor .hx-bay[class*='r-'],
-#constructor .hx-row[class*='r-'] {
+:is(#constructor,#heroes) .hx-bay[class*='r-'],
+:is(#constructor,#heroes) .hx-row[class*='r-'] {
   border: 1px solid var(--rar, #355967);
 }
 
 @media (max-width: 600px) {
-  #constructor .cn-tab,
-  #constructor .bw-tab {
+  :is(#constructor,#heroes) .cn-tab,
+  :is(#constructor,#heroes) .bw-tab {
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
     font-size: var(--fs-caption);
     padding: 5px 3px;
   }
-  #constructor .bw-tab {
+  :is(#constructor,#heroes) .bw-tab {
     overflow-wrap: normal;
   }
-  #constructor .bw-top {
+  :is(#constructor,#heroes) .bw-top {
     display: none;
   }
 }
 
-#constructor .pw-bays .cn-bay {
+:is(#constructor,#heroes) .pw-bays .cn-bay {
   position: relative;
 }
-#constructor .pw-bays .cn-bay.filled {
+:is(#constructor,#heroes) .pw-bays .cn-bay.filled {
   border-color: var(--rar, var(--line-hi));
   border-top-width: 3px;
 }
-#constructor .pw-bays .cn-bay.sel {
+:is(#constructor,#heroes) .pw-bays .cn-bay.sel {
   box-shadow: inset 0 0 0 1px var(--cyan);
 }
-#constructor .pw-bays .cn-tx {
+:is(#constructor,#heroes) .pw-bays .cn-tx {
   position: absolute;
   right: 0;
   top: 0;

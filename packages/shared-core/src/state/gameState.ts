@@ -1,5 +1,6 @@
 import type { HeroCardLoadout } from '../util/heroCardSkills';
 import type { FleetFlight } from './ordnance';
+import type { HeroRefit } from './heroKit';
 export type { FleetFlight } from './ordnance';
 import type { MatchPricing } from './pricing';
 export type { MatchPricing } from './pricing';
@@ -754,6 +755,7 @@ export interface Fleet {
   unloading?: UnloadingClaim[];
   /** Идущая высадка штурмом ({@link AssaultLanding}); нет — флот не высаживается. */
   assaultLanding?: AssaultLanding;
+  refit?: HeroRefit; // идущее переоснащение корабля героя (HPR-1.6.1): заявка, как погрузка
   /** Standing "merge into that fleet once we are together" (MRG-1). Set when
    *  `fleet.merge` is ordered while this fleet is already FLYING to the target's
    *  node: the order then waits in the world instead of in a client's memory, and
@@ -1455,7 +1457,7 @@ export interface Hero extends HeroCardLoadout {
   /** Galactic War skill slots unlocked by stars; absent in legacy matches and Sector Zero. */
   stars?: number;
   /** Ability "modules" the hero OWNS — the pool it may equip from. Filled by the
-   *  archetype's `startAbilities` and by skill-tree / fitting grants. Owning is not
+   *  archetype's `startAbilities` and by account hero cards. Owning is not
    *  wearing: what the hero can actually CAST is {@link Hero.equipped}. */
   abilities?: (string | null)[];
   /** Ability ids currently IN SLOTS, bounded by the hero's skill-slot budget
@@ -1474,9 +1476,6 @@ export interface Hero extends HeroCardLoadout {
   /** The archetype this hero instantiates (→ `data.heroes`, HERO-3): resolves the ship
    *  unit its fleet forms with on spawn/respawn. Absent ⇒ the default `hero` unit. */
   archetype?: string;
-  /** Unlocked skill-tree node ids (→ `data.heroSkillTrees`, HERO-7). Grants applied on
-   *  unlock land in `abilities`/`passives`; the list itself gates `requires` chains. */
-  skills?: string[];
   /** Installed ship MODULES of the hero's ship (→ `data.modules`, HPR-1.5.2) — the same
    *  hardware every other hull carries, bounded by the hull's typed bays plus the grade's
    *  `moduleSlots` bonus (the main hero's extra bay). Stored on the HERO, not on the stack:
@@ -1485,6 +1484,7 @@ export interface Hero extends HeroCardLoadout {
    *  onto the ship it forms. Absent/empty ⇒ a bare hull, exactly as before. */
   modules?: ModuleId[];
   moduleSnapshot?: { stars: Record<string, number>; rarity: Record<string, string> };
+  refitPaidFor?: number; // `cooldowns.respawn` гибели, за которую смена уже оплачена (HPR-1.6.1)
   /** Extra bays of this hero's ship beyond the hull and the grade — the Sector Zero hero
    *  stars snapshotted at run start (PVR-6.24: 2★ a defense bay, 3★ a weapon bay). Without
    *  it the run's flagship carried modules its bays did not count: the ship card called them

@@ -1,15 +1,12 @@
 import { collectionArt } from './collectionArt';
-/** Карточка героя в арсенале: оснащение, развитие и звёзды. Правила — из профиля. */
+/** Карточка героя в арсенале: оснащение и звёзды. Правила — из профиля. */
 import { t, tData } from '../../localization/runtime';
 import type { GameData } from '../../packages/shared-core/src/index';
 import {
   HERO_UNLOCK_COST,
   sectorHeroSlotItems,
   sectorHeroSlots,
-  sectorSkillCard,
-  sectorSkillCost,
   sectorSlotItem,
-  sectorSkillOpenTo,
   HERO_SHIP_STAR_SLOTS,
   type SectorHero,
   type SectorZeroProgress,
@@ -26,11 +23,10 @@ import type { UpgradeFx } from '../../decisions/upgradeFx';
 import { esc } from './format';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 
-export type HeroArsenalTab = 'battle' | 'tree' | 'stars' | 'ship';
+export type HeroArsenalTab = 'battle' | 'stars' | 'ship';
 export interface HeroArsenalView {
   heroId: string;
   tab: HeroArsenalTab;
-  skill: string | null;
   fx: UpgradeFx | null;
 }
 const button = (
@@ -53,7 +49,6 @@ export function sectorHeroArsenalHtml(
   const h = { data };
   const { heroId, fx } = view;
   const heroTab = view.tab;
-  const skillSel = view.skill;
   function heroes(p: SectorZeroProgress): string {
     const data = h.data;
     // Босс Роя (PVR-4.7) — не герой игрока: его не нанимают и не открывают.
@@ -113,15 +108,13 @@ export function sectorHeroArsenalHtml(
     body += `<div class="sz-hero-head"><span><span class="sz-pips sz-stars" aria-hidden="true">${pips}</span>${t('sector-zero.prep.hero-level', { n: hero.level, slots })}</span>${button('select-hero', heroId, t(selected ? 'sector-zero.prep.hero-selected' : 'sector-zero.prep.hero-select'), selected, selected)}</div></div></div>`;
     const heroTabButton = (id: HeroArsenalTab, key: string): string =>
       button('hero-tab', id, t(key), false, heroTab === id);
-    body += `<div class="sz-subtabs">${heroTabButton('ship', 'hero.hq.tab.ship')}${heroTabButton('battle', 'sector-zero.academy.tab.battle')}${heroTabButton('tree', 'sector-zero.academy.tab.tree')}${heroTabButton('stars', 'sector-zero.academy.tab.stars')}</div>`;
+    body += `<div class="sz-subtabs">${heroTabButton('ship', 'hero.hq.tab.ship')}${heroTabButton('battle', 'sector-zero.academy.tab.battle')}${heroTabButton('stars', 'sector-zero.academy.tab.stars')}</div>`;
     const page =
       heroTab === 'ship'
         ? ship()
-        : heroTab === 'tree'
-          ? skillTree(p, hero)
-          : heroTab === 'stars'
-            ? starsPage(hero, tokens, goal)
-            : battlePage(hero, slots);
+        : heroTab === 'stars'
+          ? starsPage(hero, tokens, goal)
+          : battlePage(hero, slots);
     return `<div class="sz-roster">${roster}</div>${body}${page}`;
   }
 
@@ -130,7 +123,7 @@ export function sectorHeroArsenalHtml(
     const data = h.data;
     let out = `<h3>${t('sector-zero.prep.abilities')} · ${hero.equipped.length}/${slots}</h3><div class="sz-cards ha-equipped">`;
     // В слоты идут способности и надеваемые пассивки (PVR-6.16) — один список, один бюджет.
-    for (const id of sectorHeroSlotItems(heroId, hero, data)) {
+    for (const id of sectorHeroSlotItems(heroId, data)) {
       if (data.heroAbilities[id]?.type.startsWith('spawn_')) continue;
       const item = sectorSlotItem(id, data)!;
       const equipped = hero.equipped.includes(id);
@@ -142,47 +135,6 @@ export function sectorHeroArsenalHtml(
       () => `<div class="ha-empty"><i aria-hidden="true">＋</i>${t('hero.slot.empty')}</div>`,
     ).join('');
     return `${out}</div>`;
-  }
-
-  /** Плитки навыков и карточка выбранного навыка с ценой и недостающими предпосылками. */
-  function skillTree(p: SectorZeroProgress, hero: SectorHero): string {
-    const data = h.data;
-    const ids = Object.keys(data.heroSkillTrees).filter((id) =>
-      sectorSkillOpenTo(data.heroSkillTrees[id]!, heroId, data),
-    );
-    const cards = Object.fromEntries(
-      ids.map((id) => [id, sectorSkillCard(heroId, hero, id, data)]),
-    );
-    const sel =
-      skillSel !== null && cards[skillSel]
-        ? skillSel
-        : (ids.find((id) => !cards[id]!.owned && !cards[id]!.missing.length) ?? ids[0]);
-    const tree = `<div class="ha-skills">${ids
-      .map((id) => {
-        const card = cards[id]!;
-        const state = card.owned ? 'owned' : card.missing.length ? 'locked' : 'open';
-        const label = t(
-          card.owned
-            ? 'sector-zero.academy.node.owned'
-            : card.missing.length
-              ? 'sector-zero.academy.node.locked'
-              : 'sector-zero.academy.node.open',
-        );
-        return `<button type="button" class="ha-skill ${state}" data-prep="skill-node" data-id="${esc(id)}" aria-pressed="${sel === id}"><i aria-hidden="true">${collectionArt('skill', id) || (card.owned ? '✦' : card.missing.length ? '◇' : '＋')}</i><b>${esc(tData(data.heroSkillTrees[id]!.name))}</b><small>${esc(label)}</small></button>`;
-      })
-      .join('')}</div>`;
-    const hint = `<p class="sz-sub">${t('sector-zero.prep.skill-hint')}</p>`;
-    if (sel === undefined) return `${hint}${tree}`;
-    const node = data.heroSkillTrees[sel]!;
-    const { owned, missing } = cards[sel]!;
-    const cost = sectorSkillCost(sel, data);
-    // Предпосылки называются только когда их НЕ хватает: у открытого узла это шум.
-    const prereq = missing.length
-      ? `<p class="sz-prereq">${t('hero.tree.requires')}: ${missing.map((r) => esc(tData(data.heroSkillTrees[r]!.name))).join(', ')}</p>`
-      : '';
-    const card = `<article class="sz-card sz-tree-card${owned ? ' selected' : missing.length ? ' sz-locked' : ''}"><h3>${esc(tData(node.name))}</h3><p>${esc(t(node.description ?? ''))}</p>${prereq}${button('skill', sel, owned ? t('sector-zero.prep.owned') : t('sector-zero.prep.skill-buy', { n: cost }), owned || missing.length > 0 || p.research < cost, owned)}</article>`;
-    // На широком экране карточка стоит справа от дерева, на телефоне — под ним.
-    return `${hint}<div class="sz-tree-page">${tree}${card}</div>`;
   }
 
   /**

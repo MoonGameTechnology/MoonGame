@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* global window, document, getComputedStyle, localStorage */
-/** Хаб → герой → модули, способности, развитие → запись → перезагрузка. */
+/** Хаб → герой → модули, способности, звёзды → запись → перезагрузка. */
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { enterSkirmish, instrumentedGame, launchBrowser, serve, waitForApp, withDiagnostics } from './harnessKit.mjs';
@@ -18,8 +18,8 @@ window.__heroArsenalTest = {
   openSector: (hero) => __openSectorZero({ hero }),
   back: () => stepBack(false),
   matchReward: () => {
-    shipyard.open('heroes');
-    __presentHeroReward([{ kind: 'skill', hero: 'commander', id: 'neural_lace', from: 0, to: 1 }], data);
+    heroWin.open();
+    __presentHeroReward([{ kind: 'star', hero: 'commander', id: 'commander', from: 1, to: 2 }], data);
   },
 };`;
 const stand = await serve(await instrumentedGame(hooks));
@@ -93,22 +93,6 @@ try {
       assert((await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.ship)).includes('ion_engine'));
       assert.equal(await page.locator('#hero-reward[open]').count(), 0);
       await page.screenshot({ path: `.playwright-mcp/hero-ship-${locale}.png`, fullPage: true });
-      await page.locator('[data-prep="hero-tab"][data-id="tree"]').click();
-      for (const skill of ['neural_lace', 'overclocked_helm', 'corridor_sustained']) {
-        const tile = page.locator(`[data-prep="skill-node"][data-id="${skill}"]`);
-        await tile.click();
-        assert.equal(await tile.getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('.sz-tree-card h3').innerText(), await tile.locator('b').innerText());
-        await page.locator(`[data-prep="skill"][data-id="${skill}"]`).click();
-        await page.locator('#hero-reward[open]').waitFor();
-        assert((await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.skills)).includes(skill));
-        if (skill === 'corridor_sustained') {
-          assert.match(await page.locator('#hero-reward-title').innerText(), locale === 'ru' ? /улучшена/ : /upgraded/);
-          await page.screenshot({ path: `.playwright-mcp/hero-skill-reward-${locale}.png` });
-        }
-        await page.locator('[data-hero-reward="next"]').click();
-      }
-      await page.screenshot({ path: `.playwright-mcp/hero-skills-${locale}.png`, fullPage: true });
       await page.locator('[data-prep="hero-tab"][data-id="stars"]').click();
       const before = await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.level);
       await page.locator('[data-prep="upgrade-hero"]').click();
@@ -145,7 +129,7 @@ try {
       assert.equal(await page.locator('#match-hero-reward[open]').count(), 0);
       assert(await page.locator('#herobody').isVisible());
       assert.deepEqual(errors, []);
-      results.push({ locale, viewport: `${width}x${height}`, fit: true, skills: 3, star: before + 1, acquired: 'vanguard', reload: true, reducedMotion: true, platformBack: 'both dialogs' });
+      results.push({ locale, viewport: `${width}x${height}`, fit: true, star: before + 1, acquired: 'vanguard', reload: true, reducedMotion: true, platformBack: 'both dialogs' });
     });
     await context.close();
   }

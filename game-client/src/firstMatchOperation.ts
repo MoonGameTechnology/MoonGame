@@ -309,25 +309,12 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     step('market', 'close', '#market .mk-close', () => !ui.visible('#market.show')),
 
     // Both utility bays are full: the cargo bay goes in only after the engine comes out.
-    ...more('hero', 'production'),
+    // The heroes have their own window, opened from the map's top bar (HPR-1.8.3).
     step(
       'hero',
       'yard',
-      '#holo-constructor, #rail-constructor, [data-phone-tab="production"], [data-phone-more="production"]',
-      () => ui.visible('#constructor.show') || deployed(true),
-    ),
-    step(
-      'hero',
-      'mobilization',
-      LANE('mobilization'),
-      () => ui.visible('[data-ctab="heroes"]') || deployed(true),
-      { copy: 'onb.guide.hero.mobilization' },
-    ),
-    step(
-      'hero',
-      'heroes',
-      '[data-ctab="heroes"]',
-      () => ui.visible('[data-htab="ship"]') || deployed(true),
+      '#holo-heroes, #hero-chip',
+      () => ui.visible('#heroes.show') || deployed(true),
     ),
     step(
       'hero',
@@ -337,22 +324,19 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     ),
     step(
       'hero',
-      'ship',
-      '[data-htab="ship"]',
-      () => ui.visible('.pw-hero-equipment > summary') || refitted() || deployed(true),
-    ),
-    step('hero', 'equipment', '.pw-hero-equipment > summary', () => ui.visible('.pw-hero-equipment[open]') || refitted() || deployed(true), { copy: 'onb.guide.hero.equipment' }),
-    step(
-      'hero',
       'remove',
       `[data-huninstall="${hero}"][data-mod="${GUIDE_HERO_START_MODULE}"]`,
       () => guideHeroModules(w(), me).length < GUIDE_HERO_START_MODULES.length || refitted(),
     ),
     step('hero', 'utility-slot', '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]', () => ui.visible(`[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`) || refitted(), { copy: 'onb.guide.hero.utility-slot' }),
     step('hero', 'install', `[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`, refitted),
-    step('hero', 'equipment-close', '.pw-hero-equipment[open] > summary', () => !ui.visible('.pw-hero-equipment[open]') || deployed(true), { copy: 'onb.guide.hero.equipment-close' }),
-    step('hero', 'deploy', `[data-hspawn="${hero}"]`, () => deployed(true)),
-    close('hero', 'close'),
+    // «Мобилизовать» closes the window and opens the map (HPR-1.8.3): the capital, ringed
+    // with the hours, is tapped there.
+    step('hero', 'deploy', `[data-hspawn="${hero}"]`, () => ui.intent('spawn') || deployed(true)),
+    step('hero', 'land', null, () => deployed(true), {
+      anchor: () => ui.anchor(home),
+      reveal: () => ui.show(home),
+    }),
     step('hero', 'world', null, () => deployed()),
 
     // Barracks, then militia from them.

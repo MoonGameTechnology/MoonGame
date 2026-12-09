@@ -11,6 +11,7 @@ Mapping:
   "point_defense_array": "shield-check",
   "rocket_mine_layer": "rocket-launch",
   "cloak_field": "ghost",
+  "revival_pod": "heartbeat",
   "void_shield_i": "shield-chevron",
   "void_shield_ii": "shield-chevron",
   "void_shield_iii": "shield-chevron",

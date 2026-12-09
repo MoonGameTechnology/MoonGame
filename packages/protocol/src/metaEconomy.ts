@@ -38,6 +38,8 @@ export interface MetaEconomyAccount {
   mailbox?: import('./accountMail').AccountMail[];
   heroCollection?: Record<string, import('./commanderCollection').HeroCollectionEntry>;
   scientistShards?: Record<string, number>;
+  /** Shards toward each flagship hull (HPR-1.7.3); the hull is assembled at its threshold. */
+  hullShards?: Record<string, number>;
   premiumAddons?: Partial<Record<'founder' | 'matchHost', number>>;
   heroProgress?: Record<string, { stars: number; tokens: number }>;
   moduleBlueprints?: Record<string, number>;

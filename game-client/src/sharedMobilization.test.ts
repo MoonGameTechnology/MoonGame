@@ -22,106 +22,87 @@ function ready() {
   const hero = Object.values(s.heroes!).find((h) => h.owner === 'p1')!;
   return { s, hero };
 }
-const activeUnits = (s: ReturnType<typeof ready>['s']) =>
-  s.scheduled.filter((e) => e.type === 'construction.complete');
+type State = ReturnType<typeof ready>['s'];
+const activeUnits = (s: State) => s.scheduled.filter((e) => e.type === 'construction.complete');
+/** A hero an older save left waiting on the world's line (before HPR-1.8.2): the rule no
+ *  longer creates one, but a save restored from before it still carries it. */
+function legacyWaiting(s: State, heroId: string): State {
+  const next = JSON.parse(JSON.stringify(s)) as State;
+  next.heroes![heroId]!.mobilization = {
+    target: 'home_1', startedAt: next.time, readyAt: next.time, queued: true, orderId: next.scheduleSeq++,
+  };
+  return next;
+}
 
-describe('shared ground and hero mobilization', () => {
-  it('preserves FIFO across unit → hero → vehicle and JSON restore, without paying waiting orders', () => {
+describe('hero mobilization beside the ground line (HPR-1.8.2)', () => {
+  it('a hero ordered behind a unit starts at once, on its own timer, and pays at the start', () => {
     const { s, hero } = ready();
     const troop = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time);
     expect(troop.error).toBeUndefined();
-    const queued = order(troop.state, spawnHero('p1', hero.id, 'home_1'), s.time);
-    expect(queued.error).toBeUndefined();
-    expect(queued.state.heroes![hero.id]!.mobilization?.queued).toBe(true);
-    expect(activeHeroCount(queued.state, 'p1')).toBe(1);
-    const last = order(queued.state, buildUnit('p1', 'home_1', 'tank', 1), s.time);
-    expect(last.error).toBeUndefined();
-    expect(last.state.players.p1!.resources).toEqual(queued.state.players.p1!.resources);
-    const deadline = activeUnits(last.state)[0]!.at;
-    const restored = JSON.parse(JSON.stringify(last.state));
-    const heroStarted = advance(restored, deadline).state;
-    expect(heroStarted.heroes![hero.id]!.mobilization?.queued).toBeUndefined();
-    expect(heroStarted.heroes![hero.id]!.mobilization?.readyAt).toBeGreaterThan(deadline);
-    expect(activeUnits(heroStarted)).toHaveLength(0);
-    const done = advance(heroStarted, heroStarted.heroes![hero.id]!.mobilization!.readyAt).state;
+    const spawned = order(troop.state, spawnHero('p1', hero.id, 'home_1'), s.time);
+    expect(spawned.error).toBeUndefined();
+    const mob = spawned.state.heroes![hero.id]!.mobilization!;
+    expect(mob.queued).toBeUndefined();
+    expect(mob.readyAt).toBeGreaterThan(s.time);
+    expect(activeHeroCount(spawned.state, 'p1')).toBe(1);
+    expect(activeUnits(spawned.state)).toHaveLength(1);
+    const restored = JSON.parse(JSON.stringify(spawned.state));
+    const done = advance(restored, mob.readyAt).state;
     expect(done.heroes![hero.id]!.fleetId).toBeTruthy();
-    expect(activeUnits(done)).toHaveLength(1);
-    expect(activeUnits(done)[0]!.payload).toMatchObject({ unit: 'tank' });
   });
-  it('a running hero holds the ground line and duplicate spawn cannot reserve another slot', () => {
+  it('a running hero leaves the line free, and a duplicate spawn cannot reserve another slot', () => {
     const { s, hero } = ready();
     const first = order(s, spawnHero('p1', hero.id, 'home_1'), s.time);
     const duplicate = order(first.state, spawnHero('p1', hero.id, 'home_1'), s.time);
     expect(duplicate.error).toBe('E_HERO_MOBILIZING');
     const unit = order(first.state, buildUnit('p1', 'home_1', 'militia', 1), s.time);
     expect(unit.error).toBeUndefined();
-    expect(activeUnits(unit.state)).toHaveLength(0);
-    expect(unit.state.planets.home_1!.buildQueue).toHaveLength(1);
+    expect(activeUnits(unit.state)).toHaveLength(1);
+    expect(unit.state.planets.home_1!.buildQueue ?? []).toHaveLength(0);
   });
-  it('allows cancellation only for an owned waiting hero and frees its reservation', () => {
+  it('a hero does not take one of the five waiting places', () => {
+    const { s, hero } = ready();
+    let state = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
+    for (let i = 0; i < 4; i++) state = order(state, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
+    const spawned = order(state, spawnHero('p1', hero.id, 'home_1'), s.time);
+    expect(spawned.error).toBeUndefined();
+    // The fifth waiting place is still the units' own: the hero did not take it.
+    const fifth = order(spawned.state, buildUnit('p1', 'home_1', 'tank', 1), s.time);
+    expect(fifth.error).toBeUndefined();
+    expect(order(fifth.state, buildUnit('p1', 'home_1', 'tank', 1), s.time).error).toBe('E_QUEUE_FULL');
+  });
+  it('an old save’s waiting hero is cancelled only by its owner, and frees its reservation', () => {
     const { s, hero } = ready();
     const first = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
-    const waiting = order(first, spawnHero('p1', hero.id, 'home_1'), s.time).state;
+    const waiting = legacyWaiting(first, hero.id);
     const payload = { heroId: hero.id };
-    expect(order(waiting, act('p2', 'hero.mobilization.cancel', payload), s.time).error).toBe(
-      'E_FORBIDDEN',
-    );
+    expect(order(waiting, act('p2', 'hero.mobilization.cancel', payload), s.time).error).toBe('E_FORBIDDEN');
     const cancelled = order(waiting, act('p1', 'hero.mobilization.cancel', payload), s.time);
     expect(cancelled.error).toBeUndefined();
     expect(cancelled.state.heroes![hero.id]!.mobilization).toBeUndefined();
     expect(activeHeroCount(cancelled.state, 'p1')).toBe(0);
     const live = order(s, spawnHero('p1', hero.id, 'home_1'), s.time).state;
-    expect(order(live, act('p1', 'hero.mobilization.cancel', payload), s.time).error).toBe(
-      'E_FORBIDDEN',
-    );
+    expect(order(live, act('p1', 'hero.mobilization.cancel', payload), s.time).error).toBe('E_FORBIDDEN');
   });
-  it('counts both kinds against the same five waiting places', () => {
+  it('an old save’s waiting hero starts once the unit ahead of it is done, paid at its start', () => {
     const { s, hero } = ready();
-    let state = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
-    for (let i = 0; i < 4; i++) {
-      const next = order(state, buildUnit('p1', 'home_1', 'militia', 1), s.time);
-      expect(next.error).toBeUndefined();
-      state = next.state;
-    }
-    const queued = order(state, spawnHero('p1', hero.id, 'home_1'), s.time);
-    expect(queued.error).toBeUndefined();
-    expect(order(queued.state, buildUnit('p1', 'home_1', 'tank', 1), s.time).error).toBe(
-      'E_QUEUE_FULL',
-    );
-  });
-  it('an unpaid unit at the head cannot be bypassed by the hero behind it; cancelling wakes the hero once', () => {
-    const { s, hero } = ready();
-    let state = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
-    state = order(state, buildUnit('p1', 'home_1', 'tank', 1), s.time).state;
-    state = order(state, spawnHero('p1', hero.id, 'home_1'), s.time).state;
+    const first = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
+    let state = legacyWaiting(first, hero.id);
     const deadline = activeUnits(state)[0]!.at;
     for (const k of Object.keys(state.players.p1!.resources)) state.players.p1!.resources[k] = 0;
+    Object.assign(state.players.p1!.resources, matchUnitCost(state, data.units.hero!));
     // Direct kernel advance avoids unrelated empire production replenishing the test wallet.
     const kernel = createKernel([constructionModule, heroModule]);
     const result = kernel.advanceTo(state, { now: deadline, data });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     state = result.state;
-    expect(state.heroes![hero.id]!.mobilization?.queued).toBe(true);
-    // Enough for the hero's hull only: the hero is paid at its start, like any unit.
-    Object.assign(state.players.p1!.resources, matchUnitCost(state, data.units.hero!));
-    const seq = state.planets.home_1!.buildQueue![0]!.id;
-    const cancelled = kernel.applyAction(
-      state,
-      act('p1', 'construction.cancel', { planetId: 'home_1', seq }),
-      { now: deadline, data },
-    );
-    expect(cancelled.ok).toBe(true);
-    if (!cancelled.ok) return;
-    expect(cancelled.state.heroes![hero.id]!.mobilization?.queued).toBeUndefined();
-    expect(
-      cancelled.state.scheduled.filter((e) => e.type === 'hero.mobilization.complete'),
-    ).toHaveLength(1);
+    expect(state.heroes![hero.id]!.mobilization?.queued).toBeUndefined();
+    expect(state.scheduled.filter((e) => e.type === 'hero.mobilization.complete')).toHaveLength(1);
   });
-  it('does not deploy a waiting hero on a captured planet', () => {
+  it('does not deploy a preparing hero on a captured planet', () => {
     const { s, hero } = ready();
-    const first = order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state;
-    const waiting = order(first, spawnHero('p1', hero.id, 'home_1'), s.time).state;
+    const waiting = legacyWaiting(order(s, buildUnit('p1', 'home_1', 'militia', 1), s.time).state, hero.id);
     const kernel = createKernel([
       constructionModule,
       heroModule,
@@ -136,14 +117,10 @@ describe('shared ground and hero mobilization', () => {
         },
       },
     ]);
-    const result = kernel.applyAction(waiting, act('p2', 'test.capture', {}), {
-      now: waiting.time,
-      data,
-    });
+    const result = kernel.applyAction(waiting, act('p2', 'test.capture', {}), { now: waiting.time, data });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const later = result.state;
-    expect(later.heroes![hero.id]!.fleetId).toBeUndefined();
-    expect(later.heroes![hero.id]!.mobilization).toBeUndefined();
+    expect(result.state.heroes![hero.id]!.fleetId).toBeUndefined();
+    expect(result.state.heroes![hero.id]!.mobilization).toBeUndefined();
   });
 });

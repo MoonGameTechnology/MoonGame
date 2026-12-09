@@ -13,7 +13,7 @@ import {
   matchUnitCost,
 } from '../../packages/shared-core/src/index';
 import { setStance } from '../../packages/shared-core/src/state/diplomacy';
-import { heroOnLane, mobilizationBusy } from '../../packages/shared-core/src/state/mobilization';
+import { mobilizationBusy, mobilizationHead } from '../../packages/shared-core/src/state/mobilization';
 import { initHeroStaff } from './heroStaff';
 import { liveText } from './liveTimers.fixture';
 import { techFx } from './techTree';
@@ -57,7 +57,17 @@ describe('main-game hero mobilization', () => {
     expect(m.queued).toBeUndefined();
     expect(m.target).toBe(ally.id);
     expect(mobilizationBusy(result.state, ally.id, data)).toBe(false);
-    expect(heroOnLane(result.state, result.state.heroes![commander.id]!, ally.id)).toBe(false);
+  });
+
+  it('a hero rising on its own world runs its own timer too and never takes the line (HPR-1.8.2)', () => {
+    const { state, heroes } = ready();
+    const result = order(state, spawnHero('p1', heroes[2]!.id, 'home_1'), state.time);
+    expect(result.error).toBeUndefined();
+    const m = result.state.heroes![heroes[2]!.id]!.mobilization!;
+    expect(m.queued).toBeUndefined();
+    expect(m.readyAt).toBeGreaterThan(state.time);
+    expect(mobilizationBusy(result.state, 'home_1', data)).toBe(false);
+    expect(mobilizationHead(result.state, 'home_1', data)).toBeNull();
   });
 
   it('binds fleet deployment to the ordered node and refunds once if the marker relocates', () => {
@@ -219,8 +229,9 @@ describe('main-game hero mobilization', () => {
     const before = staff.paneHtml();
     // Отсчёт — живой узел (`liveTimers.ts`): цифры ставит патч, разметка с часами не меняется.
     const seen = (html: string): string => liveText(html, current.time);
-    expect(seen(before)).toContain('Мобилизация: 40:00:00');
-    expect(before).toContain(t('hero.hq.deployed-count', { a: 1, c: 1 }));
+    expect(seen(before)).toContain(t('hero.win.out-in', { time: '40:00:00' }));
+    // Место занято с начала подготовки: «На карте a из c» в шапке окна считает его.
+    expect(activeHeroCount(current, 'p1')).toBe(1);
     expect(before).not.toContain(`data-hspawn="${heroes[0]!.id}"`);
     current = advance(current, 1000).state;
     expect(staff.paneHtml()).toBe(before);
@@ -242,7 +253,7 @@ describe('main-game hero mobilization', () => {
 });
 
 describe('Galactic War reserve loadout', () => {
-  it('locks skills through mobilization and deployment, then recalls only the flagship', () => {
+  it('locks skills through mobilization and away from the capital, then recalls only the flagship', () => {
     const { state, heroes, duration } = ready();
     const hero = heroes.find(h => h.archetype === 'commander')!;
     hero.stars = 2;
@@ -252,8 +263,12 @@ describe('Galactic War reserve loadout', () => {
     const queued = order(state, deploy, state.time).state;
     expect(canOrder(queued, remove)).toBe('E_HERO_MOBILIZING');
     const field = advance(queued, duration).state;
-    expect(canOrder(field, remove)).toBe('E_HERO_DEPLOYED');
+    // В поле навыки меняют только в столице (HPR-1.6.1): у неё — можно, вдали — отказ.
+    expect(canOrder(field, remove)).toBeNull();
     const fleet = field.fleets[field.heroes![hero.id]!.fleetId!]!;
+    const away = structuredClone(field); // `canOrder` помнит ответ по ссылке на состояние
+    away.fleets[fleet.id]!.location = Object.keys(field.planets).find((id) => id !== fleet.location)!;
+    expect(canOrder(away, remove)).toBe('E_NOT_AT_CAPITAL');
     fleet.units.push({ unit: 'cruiser', count: 2 });
     const recall = demobilizeHero('p1', hero.id);
     fleet.loading = [{ from: 'home_1', unit: 'infantry', count: 1, startAt: duration, doneAt: duration + 1 }];

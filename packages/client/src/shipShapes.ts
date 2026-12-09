@@ -103,6 +103,10 @@ export const UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
   heavy_cruiser: 'heavyCruiser',
   siege: 'dreadnought',
   hero: 'dreadnought',
+  // HPR-1.7.2: the flagship hulls wear the hero's own model until they get art of their own.
+  hero_assault: 'dreadnought',
+  hero_bastion: 'dreadnought',
+  hero_raider: 'dreadnought',
   // Owner decision 2026-09-26: the carrier and the landing ship are one hull, the
   // Carrier; the freighter is its picture and the dropship art belongs to the landing
   // shuttle alone.
@@ -136,6 +140,9 @@ export const SWARM_UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
   shuttle_carrier: 'swarmSporeCarrier',
   swarm_brood_mother: 'swarmMatriarch',
   hero: 'swarmLeviathan',
+  hero_assault: 'swarmLeviathan',
+  hero_bastion: 'swarmLeviathan',
+  hero_raider: 'swarmLeviathan',
 };
 
 type ShipPaths = { hull: Path2D; detail: Path2D; engines: Path2D };

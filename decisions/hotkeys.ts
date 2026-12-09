@@ -45,6 +45,7 @@ export type HotkeyAction =
   | 'home'
   | 'tech'
   | 'production'
+  | 'heroes'
   | 'events'
   | 'messages'
   | 'help'
@@ -74,6 +75,7 @@ export const HOTKEYS: readonly Hotkey[] = [
   { id: 'key-home', action: 'home', codes: ['KeyH', 'Home'] },
   { id: 'key-tech', action: 'tech', codes: ['KeyT'] },
   { id: 'key-production', action: 'production', codes: ['KeyB'] },
+  { id: 'key-heroes', action: 'heroes', codes: ['KeyG'] },
   { id: 'key-events', action: 'events', codes: ['KeyL'] },
   { id: 'key-messages', action: 'messages', codes: ['KeyM'] },
   { id: 'key-help', action: 'help', codes: ['F1'] },

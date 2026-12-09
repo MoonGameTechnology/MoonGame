@@ -18,7 +18,7 @@ describe('loadingOrders — приказ флоту с идущей погруз
       ],
       0,
     );
-    expect(r).toEqual({ busy: ['a', 'c'], free: ['b'], minutesLeft: 31, landing: false });
+    expect(r).toEqual({ busy: ['a', 'c'], free: ['b'], minutesLeft: 31, landing: false, refit: false });
   });
 
   it('высадка штурмом — тоже заявка: окно спросит и скажет о высадке (правило 7)', () => {
@@ -31,8 +31,16 @@ describe('loadingOrders — приказ флоту с идущей погруз
       ],
       0,
     );
-    expect(r).toEqual({ busy: ['a', 'b'], free: ['c'], minutesLeft: 90, landing: true });
+    expect(r).toEqual({ busy: ['a', 'b'], free: ['c'], minutesLeft: 90, landing: true, refit: false });
     expect(splitByLoading([{ id: 'a', loading: [{ doneAt: 5 }] }], 0).landing).toBe(false);
+  });
+
+  it('переоснащение героя — тоже заявка; окно о нём, если других заявок нет (правило 8)', () => {
+    expect(isLoadingBusy({ id: 'h', refit: { doneAt: 5 } })).toBe(true);
+    const only = splitByLoading([{ id: 'h', refit: { doneAt: 120 * 60_000 } }, { id: 'c' }], 0);
+    expect(only).toEqual({ busy: ['h'], free: ['c'], minutesLeft: 120, landing: false, refit: true });
+    const mixed = splitByLoading([{ id: 'h', refit: { doneAt: 5 } }, { id: 'a', loading: [{ doneAt: 5 }] }], 0);
+    expect(mixed.refit).toBe(false);
   });
 
   it('окно не обещает «0 мин», пока заявка не снята', () => {

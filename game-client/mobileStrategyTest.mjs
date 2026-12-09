@@ -16,7 +16,7 @@ async function openLane(page, id, ...taps) {
 
 /** «Производство» на телефоне: каталоги линий влезают, заказ и «✕» — цели под палец. */
 async function checkProductionWindow(page, { fits, touchTarget, dismissIntro }) {
-  for (const [id, ...tab] of [['ships', '[data-ctab="ships"]'], ['shuttles'], ['mobilization', '[data-ctab="infantry"]'], ['mobilization', '[data-ctab="vehicles"]'], ['mobilization', '[data-ctab="heroes"]']]) {
+  for (const [id, ...tab] of [['ships', '[data-ctab="ships"]'], ['shuttles'], ['mobilization', '[data-ctab="infantry"]'], ['mobilization', '[data-ctab="vehicles"]']]) {
     await openLane(page, id, ...tab);
     await dismissIntro();
     await fits('#constructorbody');
@@ -36,6 +36,14 @@ async function checkProductionWindow(page, { fits, touchTarget, dismissIntro }) 
   await page.locator('#constructor [data-pw-fit-close]').tap();
   await touchTarget('#constructor .cn-close');
   await page.evaluate(() => window.__mobileTest.relockTech());
+  // «Герои» — своё окно с карты (HPR-1.8.3): чип с кольцами под верхней панелью.
+  await page.locator('#constructor .cn-close').tap();
+  await touchTarget('#hero-chip');
+  await page.locator('#hero-chip').tap();
+  await dismissIntro();
+  await fits('#heroes .hw-scroll');
+  await touchTarget('#heroes [data-hw-close]');
+  await page.locator('#heroes [data-hw-close]').tap();
 }
 
 /** List and cancel metal with the viewport shortened as when the phone keyboard opens. */

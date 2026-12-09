@@ -491,11 +491,8 @@ export const abandonRun = (playerId: string) => act(playerId, 'pve.abandon', {})
  *  when the hero carries the matching spawn-marker ability). */
 export const spawnHero = (playerId: string, heroId: string, at: string) =>
   act(playerId, 'hero.spawn', { heroId, at });
-/** Unlock a hero skill-tree node (branch/requires/cost gate the order). */
-export const unlockHeroSkill = (playerId: string, heroId: string, node: string) =>
-  act(playerId, 'hero.skill.unlock', { heroId, node });
-/** Install an ordinary ship module into one of the hero ship's typed bays (HPR-1.5.2).
- *  Only outside the field — the core refuses a deployed hero (`E_HERO_DEPLOYED`). */
+/** Change the hero's hull and keep the listed modules (HPR-1.7.2). Where and at what price —
+ *  the refit rule of every kit change (`heroRefitMode`, HPR-1.6.1). */
 export const selectHeroFlagship = (playerId: string, heroId: string, unit: string, modules: string[]) =>
   act(playerId, 'hero.flagship', { heroId, unit, modules });
 export const demobilizeHero = (playerId: string, heroId: string) =>

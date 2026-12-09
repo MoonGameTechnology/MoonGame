@@ -16,13 +16,6 @@ export function availableHeroSkillSlots(hero: Pick<Hero, 'grade' | 'stars'>, dat
   return Math.min(ceiling, stars);
 }
 
-/** Fielded heroes keep their selected abilities through combat; a casualty can refit in reserve. */
-export function heroSkillChangeError(hero: Hero): string | undefined {
-  if (hero.stars === undefined) return hero.alive === false ? 'E_HERO_DEAD' : undefined;
-  if (hero.mobilization) return 'E_HERO_MOBILIZING';
-  return hero.fleetId ? 'E_HERO_DEPLOYED' : undefined;
-}
-
 export type GalacticHeroProgress = Record<string, { stars: number; skillRanks?: HeroCardRanks; pursuitRank?: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
 export const galacticHeroIds = Object.keys(rosterGrades).sort();
 export const galacticHeroGrade = (id: string) => Object.hasOwn(rosterGrades, id) ? rosterGrades[id] : undefined;
@@ -73,22 +66,7 @@ export function applyHeroSkillPreset(hero: Hero, presets: HeroSkillPresets, data
   hero.equipped = worn;
 }
 
-/** A tree grant independently owns its cast and fills a free slot even when a card
- * supplied that same cast first. A deployed hero receives it in reserve only. */
-export function learnHeroAbility(hero: Hero, id: string, slots?: number): void {
-  if (hero.cardGrantedAbilities?.some(key => key === id)) {
-    hero.cardGrantedAbilities = hero.cardGrantedAbilities.filter(key => key !== id);
-    if (!hero.cardGrantedAbilities.length) delete hero.cardGrantedAbilities;
-  } else if (hero.abilities?.includes(id)) {
-    return;
-  }
-  if (!hero.abilities?.includes(id)) (hero.abilities ??= []).push(id);
-  if (hero.equipped && slots !== undefined && hero.equipped.length < slots && !hero.equipped.includes(id)) {
-    hero.equipped.push(id);
-  }
-}
-
-/** On handover, retain native abilities and grants from the match tree. */
+/** On handover, retain native abilities; card grants leave with the seat. */
 export function clearHeroCards(hero: Hero): void {
   if (hero.cardGrantedAbilities) {
     const remove = new Set<string>(hero.cardGrantedAbilities);

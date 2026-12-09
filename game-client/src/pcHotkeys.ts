@@ -38,6 +38,7 @@ const LEARNED = 'void.keys.learned';
 const BUTTONS: Partial<Record<HotkeyAction, readonly string[]>> = {
   tech: ['rail-tech', 'holo-tech'],
   production: ['rail-constructor', 'holo-constructor'],
+  heroes: ['holo-heroes'],
   events: ['rail-log'],
   messages: ['rail-msgs'],
   help: ['rail-help'],
@@ -50,6 +51,7 @@ const BUTTONS: Partial<Record<HotkeyAction, readonly string[]>> = {
 const MEMO: readonly { action: HotkeyAction; label: string }[] = [
   { action: 'tech', label: 'rail.tech.title' },
   { action: 'production', label: 'rail.constructor.label' },
+  { action: 'heroes', label: 'hero.win.title' },
   { action: 'events', label: 'rail.log.label' },
   { action: 'home', label: 'keys.memo.home' },
   { action: 'next-fleet', label: 'keys.memo.next-fleet' },

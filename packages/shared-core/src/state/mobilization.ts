@@ -1,5 +1,5 @@
 import type { GameData } from '../data/schemas';
-import type { GameState, Hero } from './gameState';
+import type { GameState } from './gameState';
 import { orderLane } from './buildLane';
 
 /** Read-only shared arbitration; construction and hero modules communicate through events. */
@@ -18,19 +18,10 @@ export function mobilizationHead(
   }
   return heads.sort((a, b) => a.seq - b.seq)[0] ?? null;
 }
-/** A hero preparing at an ALLIED world (the `spawn_allied` skill) runs on its own timer and
- *  never takes that world's line (owner 2026-11-22); only a hero rising on its owner's world
- *  does. A queued order is always on the line it was queued on. */
-export function heroOnLane(state: GameState, hero: Hero, planetId: string): boolean {
-  const p = hero.mobilization;
-  if (!p || p.target !== planetId) return false;
-  return p.queued === true || state.planets[planetId]?.owner === hero.owner;
-}
 export function mobilizationBusy(state: GameState, planetId: string, data: GameData): boolean {
+  // A hero never takes a world's line (owner 2026-12-09, HPR-1.8.2): only a unit's
+  // preparation keeps it busy. Hero orders queued under the old rule wait in `mobilizationHead`.
   return (
-    Object.values(state.heroes ?? {}).some(
-      (h) => heroOnLane(state, h, planetId) && !h.mobilization!.queued,
-    ) ||
     state.scheduled.some((e) => {
       if (e.type !== 'construction.complete') return false;
       const p = e.payload as { planetId?: string; kind?: string; unit?: string };

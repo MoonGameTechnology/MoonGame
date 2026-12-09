@@ -1,9 +1,8 @@
 import { outsideControlFor } from './protoKernel';
 import { cardsAvailable } from './speedupClient';
 import { holoIcon } from './holographicIcons';
-import { heroDisplayName } from './heroStaff';
 import { shortageOffers } from './matchResourceCards';
-import { buildingLevel, matchCost, matchUnitHours, orderLane, type GameState } from '../../packages/shared-core/src/index';
+import { buildingLevel, matchCost, orderLane, type GameState } from '../../packages/shared-core/src/index';
 import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
@@ -13,7 +12,6 @@ import { buildDurationHours, constructionPayload, barPct, queuedOrderHours } fro
 import { HOUR } from './time';
 import { catalogPortraitHtml } from './shipArt';
 import { BUILD_ICON } from './icons';
-import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlagship';
 import { YARD_GROUND_HULLS, YARD_HULLS, YARD_SQUAD_HULLS } from './productionRoster';
 import { PRODUCTION_LANES, type ProductionLane } from '../../decisions/productionSections';
 import { laneCanResume, laneReadyTimes, laneVisibleRows } from '../../decisions/laneQueue';
@@ -58,8 +56,9 @@ const orderLabel = (o: { unit?: string; count?: number; building?: string }): st
     ? `${displayUnit(o.unit)}${(o.count ?? 1) > 1 ? ` ×${o.count}` : ''}`
     : buildingName(data.buildings[o.building ?? '']?.name, o.building ?? '');
 
-/** Заказы одной линии мира: идущие (их может быть несколько у старых сохранений), ждущие
- *  в очереди и герои в мобилизации. Отдельно — заказы, поставленные на паузу. */
+/** Заказы одной линии мира: идущие (их может быть несколько у старых сохранений) и ждущие
+ *  в очереди. Отдельно — заказы, поставленные на паузу. Героев здесь нет: у мобилизации
+ *  героя свой таймер (HPR-1.8.2), её видно в окне «Герои». */
 function laneJobs(state: GameState, world: string, lane: ProductionLane) {
   const planet = state.planets[world];
   const jobs: LaneJob[] = [];
@@ -82,24 +81,6 @@ function laneJobs(state: GameState, world: string, lane: ProductionLane) {
       cancel: `data-pw-cancel="${esc(String(q.id))}"`, cancelTitle: 'side.conveyor.dequeue.title',
     });
   }
-  if (lane === 'mobilization')
-    for (const h of Object.values(state.heroes ?? {})) {
-      const p = h.mobilization;
-      if (!p || p.target !== world) continue;
-      const unit = heroFlagshipUnit(h, data);
-      jobs.push({
-        seq: p.queued ? (p.orderId ?? 0) : -1, label: heroDisplayName(h), unit,
-        // Срок героя — срок его флагмана, как считает ядро: без него у ждущего героя и у
-        // всех заказов за ним не было бы времени готовности. Идущую мобилизацию ядро не
-        // отменяет: крестик только у ждущего героя.
-        ...(p.queued
-          ? {
-              duration: matchUnitHours(state, data.units[unit]?.buildTimeHours || 10) * HOUR,
-              cancel: `data-pw-hero-cancel="${esc(h.id)}"`, cancelTitle: 'side.conveyor.dequeue.title',
-            }
-          : { at: p.readyAt, duration: p.readyAt - p.startedAt, cancel: '' }),
-      });
-    }
   jobs.sort((a, b) => a.seq - b.seq);
   const paused = (planet.pausedConstruction ?? []).filter((p) => orderLane(data, p) === lane);
   return { jobs, paused };

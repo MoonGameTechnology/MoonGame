@@ -720,7 +720,7 @@
 /* --- short viewports (landscape phones, split-screen): overlays scroll instead of
    clipping off-screen (#connect already does, see its base rule) --- */
 @media (max-height:680px){
-  #setup,#codex,#playercard,#settings,#warprompt,#abandon,#pushask,#diplo,#coalwin,#splitdlg,#pingmenu,#constructor,#market,#trader,#ally{
+  #setup,#codex,#playercard,#settings,#warprompt,#abandon,#pushask,#diplo,#coalwin,#splitdlg,#pingmenu,:is(#constructor,#heroes),#market,#trader,#ally{
     align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 }
 /* --- the welcome card is the tallest overlay we have: the roomy version needs ~930px

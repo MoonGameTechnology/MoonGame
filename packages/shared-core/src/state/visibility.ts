@@ -1304,6 +1304,7 @@ function project(
     // Намерение слиться (`mergeInto`, MRG-1) — тот же план: выдало бы, к кому флот идёт.
     delete fleet.mergeInto;
     delete fleet.aircraftLoading;
+    delete fleet.refit; // заказ снаряжения героя (HPR-1.6.1) — тоже план
     // Offensive reserves and radar readings are private to the fleet's owner.
     delete fleet.overcharge;
     delete fleet.radarPulse;

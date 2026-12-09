@@ -227,7 +227,6 @@ export {
   designateCapital,
   setRallyPoint,
   spawnHero,
-  unlockHeroSkill,
   installHeroModule,
   uninstallHeroModule,
 } from '../../decisions/actions';

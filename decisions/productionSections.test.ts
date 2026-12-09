@@ -15,7 +15,7 @@ describe('production lanes', () => {
   });
 
   it('keeps the previous section only inside its own lane', () => {
-    expect(sectionForLane('mobilization', 'heroes')).toBe('heroes');
+    expect(sectionForLane('mobilization', 'vehicles')).toBe('vehicles');
     expect(sectionForLane('mobilization', 'ships')).toBe('infantry');
     expect(sectionForLane('ships')).toBe('ships');
     expect(sectionForLane('shuttles', 'support')).toBe('squads');

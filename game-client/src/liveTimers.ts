@@ -15,8 +15,9 @@
  *    после своей перерисовки — и тогда, когда перерисовка не понадобилась.
  * 3. **Подсказка со временем** (`title` и `aria-label`) — шаблон в `data-tip` с местом
  *    {@link LIVE_SLOT} у узла `pn-tip` ({@link liveTipAttrs}).
- * 4. **Полоса** `pn-bar` растёт от `data-since` к `data-at`; **доля погрузки** `pn-pct` —
- *    целые проценты по окнам трюма (`holdProgress`).
+ * 4. **Полоса** `pn-bar` растёт от `data-since` к `data-at`, так же **дуга кольца** `pn-ring`
+ *    (SVG `pathLength` 100, `heroRingView.ts`); **доля погрузки** `pn-pct` — целые проценты
+ *    по окнам трюма (`holdProgress`).
  * 5. **Срок прошёл — ноль, а не минус.**
  */
 import { holdProgress, type HoldWindow } from '../../decisions/fleetHolds';
@@ -104,6 +105,13 @@ export function patchLiveTimers(
     const pct = span > 0 ? Math.min(1, Math.max(0, (now - from) / span)) : 1;
     const width = `${Math.round(pct * 100)}%`;
     if (el.style.width !== width) el.style.width = width;
+  }
+  for (const el of Array.from(root.querySelectorAll<SVGElement>('.pn-ring'))) {
+    const from = Number(el.dataset.since);
+    const span = Number(el.dataset.at) - from;
+    const pct = span > 0 ? Math.min(1, Math.max(0, (now - from) / span)) : 1;
+    const dash = `${Math.round(pct * 1000) / 10} 100`;
+    if (el.getAttribute('stroke-dasharray') !== dash) el.setAttribute('stroke-dasharray', dash);
   }
   for (const el of Array.from(root.querySelectorAll<HTMLElement>('.pn-pct'))) {
     const windows = JSON.parse(el.dataset.win ?? '[]') as HoldWindow[];

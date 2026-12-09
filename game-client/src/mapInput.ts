@@ -112,6 +112,7 @@ import {
   retreatAim,
   strikeAim,
 } from './interaction';
+import { heroDeployWorlds } from './heroDeployTargets';
 import {
   cam,
   defaultView,
@@ -544,8 +545,7 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
-  // The explicit landing perk targets an allied world or boards a fleet.
-  // Normal mobilization is ordered exclusively at the selected production site.
+  // «Мобилизовать» picks an own world; the landing perk also an allied world or own fleet.
   if (owner === 'deploy' && heroSpawnAim) {
     const heroId = heroSpawnAim;
     drop('heroSpawnAim');
@@ -559,7 +559,8 @@ export function selectAt(mx: number, my: number) {
     const n = host ? null : nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
     const pick = deployPick(canBoard, !!host, !!n);
     if (pick === 'fleet') playerOrder(spawnHero(ME, heroId, host!.id));
-    else if (pick === 'world' && s.planets[n!.id]?.owner !== ME) playerOrder(spawnHero(ME, heroId, n!.id));
+    // «Мобилизовать» и высадка — один прицел (HPR-1.8.3): годится мир из обведённых кольцом.
+    else if (pick === 'world' && hero && heroDeployWorlds(s, ME, hero).includes(n!.id)) playerOrder(spawnHero(ME, heroId, n!.id));
     else game.note(t('hint.deploy-cancelled'));
     game.invalidatePanel();
     return;

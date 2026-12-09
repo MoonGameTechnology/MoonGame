@@ -1,6 +1,6 @@
 /* Strategic phone screens share the existing controllers and action gates. «События» (#logwin)
    открываются так же во весь экран, как «Производство» и «Наука» (аудит интерфейса 2026-11-20). */
-body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin) {
+body.mobile-ui :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #diplo, #logwin) {
   --dim: #9bb4c1;
   --cyan-dim: #73a9b7;
   inset: 0;
@@ -16,7 +16,7 @@ body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin) {
   -webkit-backdrop-filter: none;
 }
 body.mobile-ui
-  :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin)
+  :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #diplo, #logwin)
   > :is(.twbox, .cnbox, .mkbox, .dpbox, .lwbox) {
   width: 100%;
   height: 100%;
@@ -29,29 +29,29 @@ body.mobile-ui
   box-shadow: inset 0 1px #b5e5f51a;
   overflow: hidden;
 }
-body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin) button {
+body.mobile-ui :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #diplo, #logwin) button {
   min-height: 44px;
   min-width: 44px;
   touch-action: manipulation;
 }
-body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin) :is(input, select) {
+body.mobile-ui :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #diplo, #logwin) :is(input, select) {
   min-height: 44px;
   max-width: 100%;
   font-size: 16px;
 }
 body.mobile-ui
-  :is(#tech, #buildwin, #constructor, #market, #diplo, #logwin)
+  :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #diplo, #logwin)
   :is(button, input, select):focus-visible {
   outline: 2px solid #b7efff;
   outline-offset: -3px;
 }
-body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #logwin) :is(.lw-head, .cn-head) {
+body.mobile-ui :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #logwin) :is(.lw-head, .cn-head) {
   flex: none;
   min-height: 58px;
   padding: 7px 12px;
   gap: 8px;
 }
-body.mobile-ui :is(#tech, #buildwin, #constructor, #market, #logwin) :is(.lw-head, .cn-head) b {
+body.mobile-ui :is(#tech, #buildwin, :is(#constructor,#heroes), #market, #logwin) :is(.lw-head, .cn-head) b {
   min-width: 0;
   font-size: var(--fs-body);
 }
@@ -64,13 +64,13 @@ body.mobile-ui :is(.tw-close, .cn-close, .mk-close, .dp-close, #logwin .lw-close
   border-radius: 11px;
 }
 /* «Как в прошлый раз» on a phone: the hull and count only, the full phrase stays in its label. */
-body.mobile-ui #constructor .cn-again {
+body.mobile-ui :is(#constructor,#heroes) .cn-again {
   min-height: 44px;
 }
-body.mobile-ui #constructor .cn-again + .cn-close {
+body.mobile-ui :is(#constructor,#heroes) .cn-again + .cn-close {
   margin-left: 0;
 }
-body.mobile-ui #constructor .cn-ag-k {
+body.mobile-ui :is(#constructor,#heroes) .cn-ag-k {
   display: none;
 }
 body.mobile-ui :is(#marketbody, #constructorbody, .tt-scroll, .bw-scroll, .dp-list, .dp-feed) {
@@ -189,64 +189,64 @@ body.mobile-ui #tech .tt-mbtn,
 body.mobile-ui #tech .tt-mq { white-space: normal; font-size: var(--fs-body); }
 
 /* Production uses one readable column even on a phone held sideways. */
-body.mobile-ui #constructor .cn-grid {
+body.mobile-ui :is(#constructor,#heroes) .cn-grid {
   grid-template-columns: minmax(0, 1fr);
 }
-body.mobile-ui #constructor :is(.cn-card, .cn-slot, .cn-side) {
+body.mobile-ui :is(#constructor,#heroes) :is(.cn-card, .cn-slot, .cn-side) {
   min-width: 0;
 }
-body.mobile-ui #constructor .cn-tabs {
+body.mobile-ui :is(#constructor,#heroes) .cn-tabs {
   flex: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 8px;
 }
-body.mobile-ui #constructor .cn-tab {
+body.mobile-ui :is(#constructor,#heroes) .cn-tab {
   padding: 7px 4px;
   letter-spacing: 0;
 }
-body.mobile-ui #constructor .cn-pal {
+body.mobile-ui :is(#constructor,#heroes) .cn-pal {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-body.mobile-ui #constructor :is(.cn-bay, .cn-hull) {
+body.mobile-ui :is(#constructor,#heroes) :is(.cn-bay, .cn-hull) {
   padding: 10px;
   gap: 9px;
 }
-body.mobile-ui #constructor :is(.cn-bn, .cn-mn, .cn-hn, .cn-bd) {
+body.mobile-ui :is(#constructor,#heroes) :is(.cn-bn, .cn-mn, .cn-hn, .cn-bd) {
   overflow-wrap: anywhere;
 }
-body.mobile-ui #constructor .cn-bay > :nth-child(2) {
+body.mobile-ui :is(#constructor,#heroes) .cn-bay > :nth-child(2) {
   min-width: 0;
 }
 /* Модуль с описанием: описание уходит строкой под имя, а не сжимает имя до буквы в строке. */
-body.mobile-ui #constructor .cn-bay:has(.cn-bd p) {
+body.mobile-ui :is(#constructor,#heroes) .cn-bay:has(.cn-bd p) {
   flex-wrap: wrap;
 }
-body.mobile-ui #constructor .cn-bay:has(.cn-bd p) > :nth-child(2) {
+body.mobile-ui :is(#constructor,#heroes) .cn-bay:has(.cn-bd p) > :nth-child(2) {
   flex: 1 1 0;
 }
-body.mobile-ui #constructor .cn-bd:has(p) {
+body.mobile-ui :is(#constructor,#heroes) .cn-bd:has(p) {
   flex-basis: 100%;
   margin-left: 0;
 }
-body.mobile-ui #constructor .cn-step button {
+body.mobile-ui :is(#constructor,#heroes) .cn-step button {
   width: 44px;
   height: 44px;
 }
-body.mobile-ui #constructor .cn-plan {
+body.mobile-ui :is(#constructor,#heroes) .cn-plan {
   flex-basis: 100%;
   width: 100%;
 }
 /* Полоса заказа на телефоне — три строки: цена со сроком, мир с очередью, число и кнопка. */
-body.mobile-ui #constructor .cn-order {
+body.mobile-ui :is(#constructor,#heroes) .cn-order {
   gap: 8px;
   padding: 8px 10px 10px;
 }
-body.mobile-ui #constructor .cn-order > * {
+body.mobile-ui :is(#constructor,#heroes) .cn-order > * {
   flex-basis: 100%;
 }
-body.mobile-ui #constructor .cn-otime {
+body.mobile-ui :is(#constructor,#heroes) .cn-otime {
   margin-left: auto;
 }
 body.mobile-ui #buildwin :is(.bw-row, .bw-top) {
@@ -441,7 +441,7 @@ body.mobile-ui #diplo .dp-compose input {
   /* Landscape: the opened sorting and filters share one row. */
   body.mobile-ui #diplo .dp-sorts { flex: 1 1 40%; }
   body.mobile-ui #diplo .dp-filters { flex: 1 1 50%; }
-  body.mobile-ui #constructor .cn-tabs {
+  body.mobile-ui :is(#constructor,#heroes) .cn-tabs {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

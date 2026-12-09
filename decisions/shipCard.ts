@@ -97,6 +97,7 @@ export const SHIP_CARD_STATS = [
   'mineCharge',
   'mineHit',
   'cloak',
+  'heroRespawnCut',
 ] as const;
 
 const ALWAYS = new Set<string>(['attack', 'defense', 'hp', 'speed']);

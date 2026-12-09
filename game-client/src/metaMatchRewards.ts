@@ -3,7 +3,7 @@ import { cardRewardLabel } from './heroCardLabels';
 import type { MetaMatchRewardsView } from '../../packages/protocol/src/metaEconomyView';
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
-import { esc, nfmt } from './format';
+import { displayUnit, esc, nfmt } from './format';
 import { detach } from './detach';
 import { unitTitle } from './dossiers';
 
@@ -56,6 +56,7 @@ export function matchRewardsHtml(
       (grant.copies ? t('collection.copies', { n: grant.copies }) : t('collection.shards', { n: grant.shards })));
     if (grant?.scientist) finds.push(tData(data.scientists[grant.scientist]?.name ?? grant.scientist) + ' · ' +
       t('collection.shards', { n: grant.scientistShards ?? 0 }));
+    if (grant?.hull) finds.push(displayUnit(grant.hull) + ' · ' + t('collection.shards', { n: grant.hullShards ?? 0 }));
     const token = receipt.matchReward?.heroTokens;
     if (token) finds.push(tData(data.heroes[token.hero]?.name ?? token.hero) + ' · ' + t('hero.star.tokens', { n: token.count }));
     if (receipt.drop) {

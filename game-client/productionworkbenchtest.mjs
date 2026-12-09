@@ -19,7 +19,7 @@ window.__productionResourceTick = (add = 123) => {
   const player = s.players[ME];
   s = {...s, players: {...s.players, [ME]: {...player,
     resources: {...player.resources, credits: (player.resources.credits ?? 0) + add}}}};
-  shipyard.refreshHeroes(); shipyard.refreshQueue();
+  heroWin.refresh(); shipyard.refreshQueue();
 };
 window.__productionSpaceportScene = (unfunded) => {
   window.__spaceportBackup = structuredClone(s);
@@ -217,84 +217,75 @@ try {
       });
     });
     assert.ok(tabsFit, `mobilization tabs overflow at ${width}px (${locale})`);
-    await page.locator('#constructor [data-ctab="heroes"]').click();
-    const slots = page.locator('#constructor .pw-hero-summary > .ha-ability-grid > .hx-bay');
-    const square = await slots.evaluateAll(tiles => tiles.length > 0 && tiles.every(tile => {
-      const { width, height } = tile.getBoundingClientRect();
-      return width > 0 && Math.abs(width - height) <= 1;
+    // Героев «Производство» больше не показывает: у них своё окно с карты (HPR-1.8.3).
+    assert.equal(await page.locator('#constructor [data-ctab="heroes"]').count(), 0);
+    await page.locator('#constructor .cn-close').click();
+    await page.evaluate(() => document.getElementById('holo-heroes').click());
+    await page.locator('#heroes.show').waitFor();
+    // HPR-1.8.3: навыки — плитки одной ширины, запас всегда на виду под ними.
+    const slots = page.locator('#heroes .hw-skills .hx-bays > .hx-bay');
+    const even = await slots.evaluateAll(tiles => tiles.length > 0 && tiles.every(tile => {
+      const { width } = tile.getBoundingClientRect();
+      return width > 0 && Math.abs(width - tiles[0].getBoundingClientRect().width) <= 1;
     }));
-    assert.ok(square, `ability slots are not square at ${width}px (${locale})`);
+    assert.ok(even, `ability tiles differ in width at ${width}px (${locale})`);
     const description = slots.locator('.pw-skill-description').first();
     await description.locator('summary svg').click();
     assert.equal(await description.getAttribute('open'), '');
     await page.keyboard.press('Escape');
     assert.equal(await description.getAttribute('open'), null);
-    await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
-    assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#constructor .pw-hero-pool[open]').count(), 0);
-    assert.ok(await page.locator('#constructor.show').count());
-    await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
-    assert.ok(await page.locator('#constructor .pw-hero-pool[open]').count());
-    await page.keyboard.press('Escape');
     const equipped = slots.locator('[data-hunequip]');
     const count = await equipped.count();
     await equipped.first().click();
     assert.equal(await equipped.count(), count - 1);
-    await page.locator('#constructor .hx-bay.off[data-htab="abilities"]').first().click();
-    const reserve = page.locator('#constructor .pw-hero-pool[open]');
+    const reserve = page.locator('#heroes .hw-skills .pw-hero-pool');
+    assert.equal(await reserve.count(), 1);
     const tiles = reserve.locator('.ha-ability-grid > .hx-row');
     const aligned = await tiles.evaluateAll(cards => cards.length >= 4 && cards.every(card => {
       const tile = card.getBoundingClientRect();
       const info = card.querySelector('summary').getBoundingClientRect();
       const action = card.querySelector('[data-hequip]').getBoundingClientRect();
-      return Math.abs(tile.width - tile.height) <= 1
-        && Math.abs(tile.width - cards[0].getBoundingClientRect().width) <= 1
+      return Math.abs(tile.width - cards[0].getBoundingClientRect().width) <= 1
         && info.top >= tile.top && info.left >= tile.left && info.right <= tile.right
-        && info.bottom <= action.top && action.bottom <= tile.bottom && action.height >= 44;
+        && action.top >= tile.top && action.bottom <= tile.bottom + 1;
     }));
-    assert.ok(aligned, `reserve tiles or their tap targets overflow at ${width}px (${locale})`);
+    assert.ok(aligned, `reserve tiles or their buttons overflow at ${width}px (${locale})`);
     const scan = tiles.filter({ has: page.locator('[data-ab="scan"]') });
     await scan.locator('summary svg').click();
     await scan.locator('.pw-skill-description[open]').waitFor();
     await page.keyboard.press('Escape');
     await scan.locator('[data-hequip]').click();
     await slots.locator('[data-hunequip][data-ab="scan"]').waitFor();
-    assert.equal(await reserve.count(), 0);
-    await page.locator('#constructor [data-htab="ship"]').click();
-    await page.locator('#constructor .pw-hero-equipment > summary').click();
-    await page.locator('#constructor .pw-hardware-slot.off').first().click();
-    await page.locator('#constructor .pw-hardware-option:not([hidden]) [data-hinstall]').first().click();
-    assert.equal(await page.locator('#constructor [data-pw-installed-hero]').count(), 1);
-    await page.locator('#constructor [data-huninstall]').click();
-    assert.equal(await page.locator('#constructor [data-pw-installed-hero]').count(), 0);
-    await page.locator('#constructor [data-pw-hardware-hull]').click();
-    assert.equal(await page.locator('#constructor .pw-flagship-picker[open]').count(), 1);
+    // Оснащение раскрыто прямо в колонке корабля: отсек → модуль → снять.
+    await page.locator('#heroes .pw-hardware-slot.off').first().click();
+    await page.locator('#heroes .pw-hardware-option:not([hidden]) [data-hinstall]').first().click();
+    assert.equal(await page.locator('#heroes [data-pw-installed-hero]').count(), 1);
+    await page.locator('#heroes [data-huninstall]').click();
+    assert.equal(await page.locator('#heroes [data-pw-installed-hero]').count(), 0);
+    await page.locator('#heroes .pw-flagship-picker > summary').click();
+    assert.ok(await page.locator('#heroes .pw-flagship-picker[open]').count());
+    // В соло флагман только родной (HPR-1.7.2): выбор открывается, текущий отмечен,
+    // «Применить» на нём погашено; Escape и щелчок мимо закрывают выбор, не окно.
+    assert.ok(await page.locator('#heroes .pw-flagship.on').count());
     await page.evaluate(() => document.activeElement.blur());
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#constructor .pw-hero-equipment[open]').count(), 1);
+    assert.equal(await page.locator('#heroes .pw-flagship-picker[open]').count(), 0);
+    assert.ok(await page.locator('#heroes.show').count());
+    if (width < 600) {
+      // На телефоне окно — слой во весь экран: тап мимо выбора закрывает выбор. На ПК клик
+      // мимо окна уходит на карту, и окно остаётся как было.
+      await page.locator('#heroes .pw-flagship-picker > summary').click();
+      await page.mouse.click(2, 2);
+      assert.equal(await page.locator('#heroes .pw-flagship-picker[open]').count(), 0);
+      assert.ok(await page.locator('#heroes.show').count());
+    }
+    await page.locator('#heroes .pw-flagship-picker > summary').click();
+    assert.ok(await page.locator('#heroes [data-hflagapply]').isDisabled());
     await page.evaluate(() => document.activeElement.blur());
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#constructor .pw-hero-equipment[open]').count(), 0);
-    assert.ok(await page.locator('#constructor.show').count());
-    await page.locator('#constructor .pw-flagship-picker > summary').click();
-    assert.ok(await page.locator('#constructor .pw-flagship-picker[open]').count());
-    await page.locator('#constructor [data-hflagship="scout"]').click();
-    assert.ok(await page.locator('#constructor .pw-flagship-picker[open]').count());
-    assert.ok(await page.locator('#constructor [data-hflagship="scout"].on').count());
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#constructor .pw-flagship-picker[open]').count(), 0);
-    assert.ok(await page.locator('#constructor.show').count());
-    await page.locator('#constructor .pw-flagship-picker > summary').click();
-    await page.mouse.click(2, 2);
-    assert.equal(await page.locator('#constructor .pw-flagship-picker[open]').count(), 0);
-    assert.ok(await page.locator('#constructor.show').count());
-    await page.locator('#constructor .pw-flagship-picker > summary').click();
-    await page.locator('#constructor [data-hflagapply]').click();
-    assert.equal(await page.locator('#constructor .pw-flagship-picker[open]').count(), 0);
-    assert.ok(await page.locator('#constructor [data-hflagapply]').isDisabled());
+    await page.locator('#heroes [data-hw-close]').click();
+    await page.evaluate(() => document.getElementById('rail-constructor').click());
+    await page.locator('#constructor.show').waitFor();
     // An order shows up at once in the lane's own queue above its catalog.
     await page.evaluate(() => window.__productionFixture());
     await openLane(page, 'ships');
@@ -357,9 +348,8 @@ try {
       });
     // Keep the picker fixture isolated from the catalog/fitting regression above.
     await page.evaluate(() => window.__productionPickerScene());
-    for (const tab of ['ships', 'buildings', 'heroes']) {
-      await openLane(page, tab === 'heroes' ? 'mobilization' : tab);
-      if (tab === 'heroes') await page.locator('#constructor [data-ctab="heroes"]').click();
+    for (const tab of ['ships', 'buildings']) {
+      await openLane(page, tab);
       const picker = page.locator('#constructor #cn-planet');
       const selected = await picker.inputValue();
       const before = await page.locator('#constructor .pw-stock').innerText();
@@ -375,7 +365,7 @@ try {
       await page.locator('#constructor .cn-close').focus();
       // Только сменившаяся разметка пересобирает окно: долг по цене меняет ценники.
       await page.evaluate(() => window.__productionResourceTick(-1e9));
-      if (tab !== 'heroes') assert.equal(await page.evaluate(() => window.__productionPicker.isConnected), false,
+      assert.equal(await page.evaluate(() => window.__productionPicker.isConnected), false,
         `${tab}: deferred repaint did not resume after blur`);
       // A deliberate change repaints immediately and keeps the chosen world on later ticks.
       await picker.selectOption({ index: 1 });

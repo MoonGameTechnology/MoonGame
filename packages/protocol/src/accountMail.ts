@@ -8,6 +8,9 @@ export interface MatchCollectionReward {
   copies: number;
   scientist?: string;
   scientistShards?: number;
+  /** Shards of a flagship hull still being assembled (HPR-1.7.4). */
+  hull?: string;
+  hullShards?: number;
 }
 
 export interface AccountMail {

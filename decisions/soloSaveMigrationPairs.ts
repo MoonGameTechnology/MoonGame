@@ -657,6 +657,19 @@ export const CAPTURE_COLOUR_SOLO_MIGRATION = after(FORMATION_SPEED_SOLO_MIGRATIO
 /** Ownership is preserved. Future landings follow the new assault rule. */
 export const PLANET_ASSAULT_SOLO_MIGRATION = after(CAPTURE_COLOUR_SOLO_MIGRATION, { toRules: '0976194262a505' });
 
+/** The match skill tree is gone (HPR-1.7.1): saved heroes drop their bought nodes and the
+ *  passives only the tree granted. Abilities, cards, cooldowns and live effects stay. */
+export const HERO_TREE_SOLO_MIGRATION = after(PLANET_ASSAULT_SOLO_MIGRATION, {
+  toData: '0.1.108', toDataHash: '12580840215e9d', toRules: '1cfd0fe0cbef15',
+});
+/** HPR-1.7.2/1.7.3/1.7.5: three flagship hulls with shard thresholds join the data, hero
+ *  modules are marked by the `hero` trait instead of the `hero` hull;
+ *  `hero.flagship` offers only arsenal flagships, and a skill may require a hull.
+ *  An old solo hull choice stays as it was. */
+export const FLAGSHIP_HULLS_SOLO_MIGRATION = after(HERO_TREE_SOLO_MIGRATION, {
+  toData: '0.1.109', toDataHash: '1f4c6834f8bcd0', toRules: '0a0d297efbe323',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -742,4 +755,6 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FORMATION_SPEED_SOLO_MIGRATION,
   CAPTURE_COLOUR_SOLO_MIGRATION,
   PLANET_ASSAULT_SOLO_MIGRATION,
+  HERO_TREE_SOLO_MIGRATION,
+  FLAGSHIP_HULLS_SOLO_MIGRATION,
 ];

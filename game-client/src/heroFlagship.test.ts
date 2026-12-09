@@ -3,12 +3,12 @@ import { newGame, networkSeats } from './matchSetup';
 import { data } from './gameData';
 import { order, advance } from './protoKernel';
 import { act, spawnHero, installHeroModule } from '../../decisions/actions';
-import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlagship';
+import { heroFlagshipChoices, heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlagship';
 
 function ready() {
   const s = newGame({ mapId: 'duel-1', seats: networkSeats('ffa', 'duel-1') });
   s.players.p1!.technologies!.completed = Object.keys(data.technologies);
-  s.players.p1!.arsenal = { hulls: ['frigate', 'heavy_cruiser'], modules: ['ion_engine'] };
+  s.players.p1!.arsenal = { hulls: ['hero_assault', 'hero_bastion', 'frigate'], modules: ['ion_engine'] };
   for (const res of Object.keys(s.players.p1!.resources)) s.players.p1!.resources[res] = 100_000; // the hull is paid at start
   const hero = Object.values(s.heroes!).find((h) => h.owner === 'p1')!;
   hero.modules = [];
@@ -20,7 +20,7 @@ describe('authoritative flagship selection', () => {
     expect(heroFlagshipUnit(hero, data)).toBe('hero');
     const fit = order(
       s,
-      act('p1', 'hero.flagship', { heroId: hero.id, unit: 'frigate', modules: [] }),
+      act('p1', 'hero.flagship', { heroId: hero.id, unit: 'hero_assault', modules: [] }),
       s.time,
     );
     expect(fit.error).toBeUndefined();
@@ -36,13 +36,13 @@ describe('authoritative flagship selection', () => {
       pending.state.heroes![hero.id]!.mobilization!.readyAt,
     ).state;
     const fleetId = done.heroes![hero.id]!.fleetId!;
-    expect(done.fleets[fleetId]!.units[0]!.unit).toBe('frigate');
+    expect(done.fleets[fleetId]!.units[0]!.unit).toBe('hero_assault');
     // A regular-looking flagship is still bound to its hero, and cannot be split away.
     done.fleets[fleetId]!.units.push({ unit: 'cruiser', count: 1 });
     expect(
       order(
         done,
-        act('p1', 'fleet.split', { fleetId, take: [{ unit: 'frigate', count: 1 }] }),
+        act('p1', 'fleet.split', { fleetId, take: [{ unit: 'hero_assault', count: 1 }] }),
         done.time,
       ).error,
     ).toBe('E_HERO_UNIT');
@@ -78,10 +78,9 @@ describe('authoritative flagship selection', () => {
     s.players.p1!.technologies!.completed = [];
     hero.alive = false;
     hero.home = 'home_1';
-    const selected = order(s, act('p1', 'hero.flagship', {
-      heroId: hero.id, unit: 'heavy_cruiser', modules: [],
-    }), s.time);
-    expect(selected.error).toBeUndefined();
+    // A save from before HPR-1.7.2, when a regular hull could still be chosen.
+    hero.flagship = 'heavy_cruiser';
+    const selected = { state: s };
     expect(order(selected.state, spawnHero('p1', hero.id, 'home_1'), s.time).error).toBe('E_TECH_LOCKED');
     selected.state.scheduled.push({ id: 'test-respawn', at: s.time + 1, seq: selected.state.scheduleSeq++, type: 'hero.respawn', payload: { heroId: hero.id } });
     const blocked = advance(selected.state, s.time + 1).state;
@@ -92,14 +91,22 @@ describe('authoritative flagship selection', () => {
     expect(allowed.heroes![hero.id]!.alive).toBe(true);
     expect(allowed.fleets[allowed.heroes![hero.id]!.fleetId!]!.units[0]!.unit).toBe('heavy_cruiser');
   });
-  it('rejects foreign hero, unowned hull, troop hull and injected fittings', () => {
+  it('rejects foreign hero, unowned or regular hull, troop hull and injected fittings', () => {
     const { s, hero } = ready();
     const change = (playerId: string, unit: string, modules: string[] = []) =>
       order(s, act(playerId, 'hero.flagship', { heroId: hero.id, unit, modules }), s.time);
-    expect(change('p2', 'frigate').error).toBe('E_FORBIDDEN');
+    expect(change('p2', 'hero_assault').error).toBe('E_FORBIDDEN');
+    expect(change('p1', 'hero_raider').error).toBe('E_NOT_OWNED');
+    expect(change('p1', 'frigate').error).toBe('E_NOT_OWNED');
     expect(change('p1', 'cruiser').error).toBe('E_NOT_OWNED');
     expect(change('p1', 'militia').error).toBe('E_NOT_OWNED');
-    expect(change('p1', 'frigate', ['ion_engine']).error).toBe('E_NOT_OWNED');
+    expect(change('p1', 'hero_assault', ['ion_engine']).error).toBe('E_NOT_OWNED');
+  });
+  it('offers the own hull plus owned flagship hulls, and only the own hull without an arsenal', () => {
+    const { s, hero } = ready();
+    expect(heroFlagshipChoices(s, hero, data)).toEqual(['hero', 'hero_assault', 'hero_bastion']);
+    delete s.players.p1!.arsenal;
+    expect(heroFlagshipChoices(s, hero, data)).toEqual(['hero']);
   });
   it('locks hull and hardware while mobilizing', () => {
     const { s, hero } = ready();
@@ -107,7 +114,7 @@ describe('authoritative flagship selection', () => {
     expect(
       order(
         pending,
-        act('p1', 'hero.flagship', { heroId: hero.id, unit: 'frigate', modules: [] }),
+        act('p1', 'hero.flagship', { heroId: hero.id, unit: 'hero_assault', modules: [] }),
         s.time,
       ).error,
     ).toBe('E_HERO_MOBILIZING');
@@ -121,13 +128,10 @@ it('keeps identical escort stacks separate and does not mistake an escort loss f
   const { createKernel, heroModule } = await import('../../packages/shared-core/src/index');
   const { mergeStacks } = await import('../../packages/shared-core/src/util/stacks');
   const { applyDamage } = await import('../../packages/shared-core/src/util/combat');
-  const { s, hero } = ready();
-  const selected = order(
-    s,
-    act('p1', 'hero.flagship', { heroId: hero.id, unit: 'frigate', modules: [] }),
-    s.time,
-  ).state;
-  const queued = order(selected, spawnHero('p1', hero.id, 'home_1'), s.time).state;
+  const { s: selected, hero } = ready();
+  // A save from before HPR-1.7.2: the flagship is the same hull as an escort.
+  hero.flagship = 'frigate';
+  const queued = order(selected, spawnHero('p1', hero.id, 'home_1'), selected.time).state;
   const deployed = advance(queued, queued.heroes![hero.id]!.mobilization!.readyAt).state;
   const fleetId = deployed.heroes![hero.id]!.fleetId!;
   const fleet = deployed.fleets[fleetId]!;

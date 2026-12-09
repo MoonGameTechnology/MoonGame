@@ -10,6 +10,7 @@ const WINDOWS = [
   ['logwin', '.lwbox', '.lw-head'],
   ['market', '.mkbox', '.lw-head'],
   ['constructor', '.cnbox', '.cn-head'],
+  ['heroes', '.hwbox', '.cn-head'],
   ['diplo', '.dpbox', '.dp-head'],
   // Сведения по партии, как Дипломатия (аудит ПК 2026-11-24): плавают у правого края.
   ['spywin', '.spbox', '.dp-head'],
@@ -31,7 +32,7 @@ const WINDOWS = [
 /** Окна, которые открываются по центру экрана, а не там, где стояли в прошлый раз (заказ
  *  владельца 2026-11-12: «Построить» открывает «Производство» в центре). Перетащенное
  *  игроком окно стоит, где его поставили, пока открыто. */
-const CENTERED: ReadonlySet<string> = new Set(['constructor']);
+const CENTERED: ReadonlySet<string> = new Set(['constructor', 'heroes']);
 
 /** Центр экрана под хромом HUD: по горизонтали — середина, по вертикали — середина места
  *  ниже `top`. Не влезает — прижимается так же, как любое окно ({@link fitWindowPosition}). */
@@ -325,7 +326,7 @@ export function initFloatingWindows() {
       viewZoom = zoom;
       for (const entry of entries) {
         // A short viewport needs the production workspace to use its whole surface.
-        if ((entry.id === 'constructor' || entry.id === 'tech' || entry.id === 'codex') && height <= 500) { restore(entry); entry.visible = false; continue; }
+        if ((entry.id === 'constructor' || entry.id === 'heroes' || entry.id === 'tech' || entry.id === 'codex') && height <= 500) { restore(entry); entry.visible = false; continue; }
         const node = entry.box ? entry.root.querySelector<HTMLElement>(entry.box) : entry.root;
         const visible = entry.root.classList.contains('show') ||
           (!!entry.root.style.display && entry.root.style.display !== 'none');

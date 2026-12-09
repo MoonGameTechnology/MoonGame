@@ -18,35 +18,22 @@ describe('получение и развитие героев', () => {
   it('новый герой — одна награда, его врождённые умения не создают очередь дублей', () => {
     const p = freshSectorZeroProgress(data);
     const after = structuredClone(p);
-    after.heroes.vanguard = { level: 0, skills: [], equipped: ['rally'] };
+    after.heroes.vanguard = { level: 0, equipped: ['rally'] };
     expect(heroRewards(p, after, data)).toEqual([
       { kind: 'hero', hero: 'vanguard', id: 'vanguard', from: 0, to: 0 },
     ]);
   });
-  it('реальные покупки дают новое умение и только успешное повышение звезды', () => {
+  it('только успешное повышение звезды даёт награду', () => {
     const p = freshSectorZeroProgress(data);
     p.research = 10000;
     p.heroTokens.commander = 100;
-    const skill = changeSectorZeroProgress(
-      p,
-      { kind: 'skill', hero: 'commander', id: 'neural_lace' },
-      data,
-    )!;
-    expect(skill).not.toBeNull();
-    expect(heroRewards(p, skill, data)).toEqual([
-      { kind: 'skill', hero: 'commander', id: 'neural_lace', from: 0, to: 1 },
-    ]);
-    const starred = changeSectorZeroProgress(
-      skill,
-      { kind: 'upgrade-hero', id: 'commander' },
-      data,
-    )!;
-    expect(heroRewards(skill, starred, data)).toEqual([
+    const starred = changeSectorZeroProgress(p, { kind: 'upgrade-hero', id: 'commander' }, data)!;
+    expect(heroRewards(p, starred, data)).toEqual([
       {
         kind: 'star',
         hero: 'commander',
         id: 'commander',
-        from: skill.heroes.commander!.level,
+        from: p.heroes.commander!.level,
         to: starred.heroes.commander!.level,
       },
     ]);
@@ -56,22 +43,20 @@ describe('получение и развитие героев', () => {
     const p = freshSectorZeroProgress(data);
     const after = structuredClone(p);
     after.heroes.commander!.level = 0;
-    after.heroes.unknown = { level: 3, skills: [], equipped: [] };
+    after.heroes.unknown = { level: 3, equipped: [] };
     const boss = Object.keys(data.heroes).find((id) => data.heroes[id]!.boss)!;
-    after.heroes[boss] = { level: 3, skills: [], equipped: [] };
+    after.heroes[boss] = { level: 3, equipped: [] };
     expect(heroRewards(p, after, data)).toEqual([]);
   });
-  it('в партии учитываются экземпляры героев и подтверждённое изучение, не экипировка', () => {
+  it('в партии учитываются экземпляры героев, не экипировка', () => {
     const hero: Hero = {
       id: 'one',
       owner: 'p1',
       location: 'home',
       cooldowns: {},
       archetype: 'commander',
-      skills: [],
     };
     expect(matchHeroRewards([hero], [{ ...hero, equipped: ['scan'] }], data)).toEqual([]);
-    expect(matchHeroRewards([hero], [{ ...hero, skills: ['neural_lace'] }], data)).toHaveLength(1);
     expect(matchHeroRewards([hero], [hero, { ...hero, id: 'two' }], data)).toEqual([
       { kind: 'hero', hero: 'commander', id: 'commander', from: 0, to: 0 },
     ]);

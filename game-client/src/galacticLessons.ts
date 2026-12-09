@@ -442,13 +442,8 @@ function lessonChain(
       survey,
       pickPlanet('gw.home', h.home),
       ...part([
-        'hero.production-more',
         'hero.yard',
-        'hero.mobilization',
-        'hero.heroes',
         'hero.pick',
-        'hero.ship',
-        'hero.equipment',
       ]),
       {
         ...step('gw.engine', () => !!guideHero(h.world(), h.me)?.modules?.includes('ion_engine')),
@@ -458,7 +453,7 @@ function lessonChain(
             '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]',
           ),
       },
-      ...part(['hero.equipment-close', 'hero.deploy', 'hero.close']),
+      ...part(['hero.deploy', 'hero.land']),
       step('onb.guide.hero.world', () => !!ship()),
       selectFleet(),
       ...flyTo('gw.join', target),

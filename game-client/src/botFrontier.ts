@@ -70,7 +70,6 @@ const domestic = new Set([
   'army.load',
   'hero.spawn',
   'hero.install',
-  'hero.skill.unlock',
 ]);
 
 /** Applied to the complete slice again at dispatch: an empty destination or a

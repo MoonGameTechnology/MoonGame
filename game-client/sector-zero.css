@@ -338,7 +338,6 @@
 .sz-card p { margin: 0 0 18px; color: #b0c7ce; font-size: 12px; line-height: 1.65; }
 .sz-card button { margin-top: auto; width: 100%; }
 .sz-card-type { color: #81adb3; font-size: 12px; font-weight: 600; line-height: 1.5; }
-.sz-card p.sz-prereq { color: #d2b98b; }
 /* Карточка предмета (PVR-6.4). Редкость — это РАМКА: обводка и полоса сверху её цвета,
    а не заливка — так фиолетовый «мифический» не путается с фиолетовой фишкой Варрантов.
    Надетый модуль отмечен отдельно — светлым контуром поверх рамки редкости. */
@@ -619,8 +618,8 @@ body.sector-zero-home #top, body.sector-zero-home #speedbar, body.sector-zero-ho
   #comic.comic-in #comic-img { animation: none; }
 }
 
-/* Арсенал героя: плитки развития и оснащения, корабль без дублирования ростера. */
-.ha-skills, .ha-equipped { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; }
+/* Арсенал героя: плитки оснащения, корабль без дублирования ростера. */
+.ha-equipped { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; }
 #sz-workshop .ha-skill { min-height: 130px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: left; overflow-wrap: anywhere; }
 .ha-skill > i, .ha-empty > i { font-size: 32px; font-style: normal; color: var(--sf-accent, #83ddcc); }
 .ha-skill small { color: var(--sf-dim, #9bb9b9); }

@@ -27,6 +27,7 @@ export const MODULE_ICON: Record<string, string> = {
   point_defense_array: '✴',
   rocket_mine_layer: '✺',
   cloak_field: '◌',
+  revival_pod: '♥',
   void_shield_i: '🔰',
   void_shield_ii: '🔰',
   void_shield_iii: '🔰',
@@ -72,6 +73,7 @@ export const MODULE_COLOR: Record<string, string> = {
   mine_layer: '#ff5a4d',
   rocket_mine_layer: '#ff5a4d',
   cloak_field: '#b9a7ff',
+  revival_pod: '#ff8a8a',
   swarm_brood_chamber: '#c58cff',
   leviathan_brood: '#c58cff',
 };

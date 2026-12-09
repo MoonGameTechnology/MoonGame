@@ -1092,8 +1092,16 @@
 | HPR-1.5.2 | ✅ | core | `docs/hero-progression-roadmap.md` | Лоадаут корабля живёт на герое 2026-09-08 |
 | HPR-1.5.3 | ✅ | data | `docs/hero-progression-roadmap.md` | Два «скилла в обёртке» переезжают в скиллы 2026-09-08 |
 | HPR-1.5.4 | ✅ | core proto | `docs/hero-progression-roadmap.md` | Снос hero.fit и вкладки фиттингов 2026-09-08 |
-| HPR-1.6.1 | ⏳ | core data | `docs/hero-progression-roadmap.md` | Гейты переоснащения для скиллов И модулей |
-| HPR-1.6.2 | 🔒 | proto | `docs/hero-progression-roadmap.md` | Экран переоснащения говорит, ГДЕ и ПОЧЁМ |
+| HPR-1.6.1 | ✅ | core data | `docs/hero-progression-roadmap.md` | Гейты переоснащения для скиллов И модулей 2026-12-09 |
+| HPR-1.6.2 | ✅ | proto | `docs/hero-progression-roadmap.md` | Экран переоснащения говорит, ГДЕ и ПОЧЁМ 2026-12-09 |
+| HPR-1.7.1 | ✅ | core data proto | `docs/hero-progression-roadmap.md` | Снос ветки «Развитие» |
+| HPR-1.7.2 | ✅ | data core | `docs/hero-progression-roadmap.md` | Линейка флагманских корпусов |
+| HPR-1.7.3 | ✅ | srv | `docs/hero-progression-roadmap.md` | Осколки корпусов в арсенале |
+| HPR-1.7.4 | ✅ | srv data | `docs/hero-progression-roadmap.md` | Источники осколков: сезон, бои |
+| HPR-1.7.5 | 🔶 | data core | `docs/hero-progression-roadmap.md` | Геройские модули |
+| HPR-1.8.1 | ✅ | core data | `docs/hero-progression-roadmap.md` | «Капсула возрождения» 2026-12-09 |
+| HPR-1.8.2 | ✅ | core | `docs/hero-progression-roadmap.md` | Мобилизация героя на своём таймере 2026-12-09 |
+| HPR-1.8.3 | ✅ | proto | `docs/hero-progression-roadmap.md` | Окно «Герои» с карты 2026-12-09 |
 | HPR-2.1 | 🔒 | data core | `docs/hero-progression-roadmap.md` | Редкость у СКИЛЛА — поле и лестница |
 | HPR-2.2 | 🔒 | srv data | `docs/hero-progression-roadmap.md` | heroskill как вид предмета арсенала |
 | HPR-2.3 | 🔒 | srv | `docs/hero-progression-roadmap.md` | Дубликаты: инвентарь умеет считать количество |

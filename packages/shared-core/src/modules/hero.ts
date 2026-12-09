@@ -1,8 +1,8 @@
 import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
-import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout, learnHeroAbility } from '../util/heroSkillPreset';
-import { heroModuleSlots } from '../state/heroFlagship';
+import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillLayout } from '../util/heroSkillPreset';
+import { beginHeroChange, registerHeroRefit, type HeroChange } from './hero/refit';
+import { heroFlagshipUnit, heroModuleSlots, skillFitsHull } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
-import { heroFlagshipUnit } from '../state/heroFlagship';
 import { registerHeroFlagship } from './hero/flagship';
 import { carriesHeroFlagship, heroShipStack, rememberHeroModule } from '../util/heroLoadout';
 import type { HeroCasualty } from '../util/casualties';
@@ -34,9 +34,9 @@ import { isCapturable } from '../state/sectorKind';
 import { laneIsPublic } from '../state/corridor';
 import { isAllied, isHostile } from '../util/combat';
 import { canInstall } from '../util/fitting';
-import { knownSkillNodes } from '../util/heroSkills';
 import { moduleAllowed } from '../util/loadout';
 import { canAfford, payCost } from '../util/treasury';
+import { heroRespawnHours } from '../util/heroRespawn';
 
 /**
  * Hero — a per-player roster of heroes, each with a position on the map and ability
@@ -71,12 +71,6 @@ import { canAfford, payCost } from '../util/treasury';
  * HERO-8: CARRYING an ability of type `spawn_allied` / `spawn_fleet` widens the legal
  * targets to allied worlds (diplomacy `alliance`) / the player's own fleets (the hero
  * boards the host, which then carries the hero aura).
- *
- * HERO-7 (docs/heroes.md) — the skill tree: `hero.skill.unlock {heroId, node}` unlocks
- * a `data.heroSkillTrees` node for a living, owned hero, gated by the node's `branch`
- * (vs the archetype's branch), its `requires` parents and its treasury `cost`; the
- * node's grants land on the instance (`abilities` / `passives`) so the existing
- * HERO-4/HERO-5 engines pick them up with no extra wiring.
  *
  * HPR-1.5.2 (hero-progression-roadmap.md) — ship HARDWARE: `hero.install` /
  * `hero.uninstall {heroId, moduleId}` fit ordinary `data.modules` into the hull's typed
@@ -131,8 +125,6 @@ const HERO_TRAIT = 'hero';
 const HERO_UNIT = 'hero';
 /** Flat combat bonus the hero grants its whole fleet (both attack and defense). */
 const HERO_COMBAT_BONUS = 0.05;
-/** Game-hours before a slain projection hero respawns at its home world. */
-const HERO_RESPAWN_HOURS = 24;
 export { HERO_ACTIVE_CAP } from '../state/heroDeployment';
 
 function heroOf(state: GameState, playerId: PlayerId): Hero | undefined {
@@ -194,10 +186,8 @@ export interface HeroEffectArgs {
   hero: Hero;
   abilityId: string;
   ability: HeroAbilityDef;
-  /** The ability's params AS THIS HERO HAS THEM — `ability.params` with every step of
-   *  the ladder this hero unlocked already overlaid (see {@link abilityParams}). Read
-   *  these, not `ability.params`: the raw catalogue entry is the tier-1 ability, so a
-   *  provider reading it would silently ignore the skill tree. */
+  /** The ability's params as cast — the catalogue entry with this hero's card rank
+   *  already applied. Read these, not `ability.params`. */
   params: Record<string, unknown>;
   owner: PlayerId;
   target?: string;
@@ -339,7 +329,7 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
     const id = `recruit:${fleet.owner}:${at}`;
     hero = {
       id, owner: fleet.owner, archetype, grade: 'common', location: at,
-      home: h.state.capital?.[fleet.owner] ?? at, cooldowns: {}, skills: [],
+      home: h.state.capital?.[fleet.owner] ?? at, cooldowns: {},
       abilities: [...def.startAbilities], passives: [...def.startPassives],
       equipped: [
         ...def.startAbilities,
@@ -358,7 +348,7 @@ function recruitOnArrival(h: HandlerContext, fleetId: string, at: string): void 
 }
 
 /** Charge `cost` to the player's treasury or reject — the shared terminal gate of every
- *  priced hero action (`hero.ability` / `hero.skill.unlock`). Charges the
+ *  priced hero action (`hero.ability`). Charges the
  *  DRAFT, so a later reject in the same handler still discards the payment. */
 function chargeOrReject(h: HandlerContext, playerId: PlayerId, cost: ResourceBag): void {
   const player = h.state.players[playerId];
@@ -367,13 +357,12 @@ function chargeOrReject(h: HandlerContext, playerId: PlayerId, cost: ResourceBag
   payCost(player.resources, cost);
 }
 
-function heroForSkillChange(h: HandlerContext, owner: PlayerId, heroId: string): Hero {
+/** The hero a kit change edits, routed through the refit rule (HPR-1.6.1, `hero/refit.ts`). */
+function heroForChange(h: HandlerContext, owner: PlayerId, heroId: string): HeroChange {
   const hero = h.state.heroes?.[heroId];
   if (!hero) return h.reject('E_NO_HERO');
   if (hero.owner !== owner) return h.reject('E_FORBIDDEN');
-  const error = heroSkillChangeError(hero);
-  if (error) return h.reject(error);
-  return hero;
+  return beginHeroChange(h, hero);
 }
 
 export function heroSkillSlots(hero: Hero, data: HandlerContext['ctx']['data']): number {
@@ -389,24 +378,6 @@ export function equippedOf(hero: Hero): string[] {
   return (hero.abilities ?? []).filter((a): a is string => a !== null);
 }
 
-function applyGrants(
-  hero: Hero,
-  grants: { ability?: string; passive?: string; passives?: readonly string[] },
-  slots?: number,
-): void {
-  if (grants.ability) learnHeroAbility(hero, grants.ability, slots);
-  // `passive` и `passives` складываются (EVT-3): одиночное поле — прежняя форма, список
-  // нужен ступени, которая поднимает обе половины сразу. Порядок фиксированный (поле, потом
-  // список по порядку данных), повтор игнорируется — пассивка не копится дважды.
-  const granted = [
-    ...(grants.passive !== undefined ? [grants.passive] : []),
-    ...(grants.passives ?? []),
-  ];
-  for (const id of granted) {
-    if (!(hero.passives ?? []).includes(id)) (hero.passives ??= []).push(id);
-  }
-}
-
 /** Put a living hero into the dead/respawning state — the single death path shared by
  *  both death signals (`unit.died` for the hero stack, `fleet.destroyed` for the whole
  *  ship). Caller has checked the hero is alive. A BOSS dies for good (PVR-4.7): no
@@ -416,7 +387,7 @@ function killHero(h: HandlerContext, hero: Hero): void {
   delete hero.fleetId; // its ship is gone
   const boss = hero.archetype !== undefined && h.ctx.data.heroes[hero.archetype]?.boss === true;
   if (!boss) {
-    const respawnAt = after(h, HERO_RESPAWN_HOURS);
+    const respawnAt = after(h, heroRespawnHours(hero, h.ctx.data));
     hero.cooldowns = hero.cooldowns ?? {};
     hero.cooldowns.respawn = respawnAt;
     if (hero.stars === undefined) h.schedule(respawnAt, 'hero.respawn', { heroId: hero.id });
@@ -464,24 +435,6 @@ function breakSiege(h: HandlerContext, hero: Hero, reason: SiegeBreak): void {
 function numParam(params: Record<string, unknown>, key: string, fallback: number): number {
   const v = params[key];
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-}
-
-/** The ability's params AS THIS HERO HAS IT (HERO-CORRIDOR-СПЕКА). One ability can
- *  carry a ladder of steps (`def.tiers`), each earned by a skill-tree node; every
- *  step the hero has unlocked overrides the base params, in array order. A hero who
- *  unlocked nothing sees the base params — the pre-ladder behaviour, unchanged.
- *
- *  The ladder is read from DATA rather than stored on the instance on purpose: which
- *  node upgrades what is content, and `Hero.skills` already records what was unlocked
- *  (`hero.skill.unlock`), so no second copy of that truth enters `GameState`. */
-function abilityParams(def: HeroAbilityDef, hero: Hero): Record<string, unknown> {
-  if (def.tiers.length === 0) return def.params;
-  const skills = hero.skills ?? [];
-  let out = def.params;
-  for (const step of def.tiers) {
-    if (skills.includes(step.skill)) out = { ...out, ...step.params };
-  }
-  return out;
 }
 
 /** Cooldown-ledger key for an ability. Built-in types share the legacy actions' keys
@@ -658,7 +611,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '4.16.0', // Cast parameters use the card ranks pinned at seat claim.
+  version: '5.3.0', // One refit rule: reserve free, dead for resources, a living ship at the capital for resources and time (HPR-1.6.1).
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -793,7 +746,7 @@ export const heroModule: GameModule = {
 
       if (def.type === 'temp_lane') {
         if (typeof target !== 'string') return h.reject('E_BAD_PAYLOAD');
-        const params = abilityParams(def, hero); // ступень героя, а не голый каталог
+        const params = def.params;
         castTempLane(h, action.playerId, hero, target, {
           durationHours: numParam(params, 'durationHours', PATH_DURATION_HOURS),
           speedBonus: numParam(params, 'speedBonus', corridorBaseSpeedBonus),
@@ -803,7 +756,7 @@ export const heroModule: GameModule = {
         if (typeof target !== 'string') return h.reject('E_BAD_PAYLOAD');
         castAnnihilate(h, action.playerId, target);
       } else if (def.type === 'devour') {
-        castDevour(h, hero, target, abilityParams(def, hero));
+        castDevour(h, hero, target, def.params);
       } else {
         const impl = h.capability<HeroEffect>(`hero.effect.${def.type}`);
         if (!impl) return h.reject('E_NO_EFFECT'); // typed in data, absent in the engine
@@ -814,7 +767,7 @@ export const heroModule: GameModule = {
             hero,
             abilityId,
             ability: def,
-            params: abilityParams(def, hero),
+            params: def.params,
             owner: action.playerId,
             target,
           },
@@ -957,52 +910,19 @@ export const heroModule: GameModule = {
 
     registerHeroDeployment(api, { formHeroShip, heroShipUnit });
     registerHeroFlagship(api, heroModuleSlots);
-
-    // HERO-7 — unlock a skill-tree node. The tree is pure data: branch/requires/cost
-    // gate the order, and the grants simply extend the hero's own ability/passive
-    // loadout — the HERO-4 dispatcher and HERO-5 passives then apply them as usual.
-    api.onAction('hero.skill.unlock', (action, h) => {
-      const { heroId, node } = action.payload as { heroId?: string; node?: string };
-      if (typeof heroId !== 'string' || typeof node !== 'string') return h.reject('E_BAD_PAYLOAD');
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      if (hero.alive === false) return h.reject('E_HERO_DEAD');
-      const def = h.ctx.data.heroSkillTrees[node];
-      if (!def) return h.reject('E_NO_NODE');
-      const skills = hero.skills ?? [];
-      // AUD-22: a node whose every grant the archetype carries from birth counts as
-      // learned — buying it would buy nothing, and the nodes that require it are open.
-      const known = knownSkillNodes(skills, hero.archetype, h.ctx.data);
-      if (known.has(node)) return h.reject('E_ALREADY_UNLOCKED');
-      // A branch node is exclusive to heroes of that branch (via the archetype); a
-      // branchless "common" node is open to everyone, incl. archetype-less heroes.
-      if (def.branch !== undefined) {
-        const branch =
-          hero.archetype !== undefined ? h.ctx.data.heroes[hero.archetype]?.branch : undefined;
-        if (branch !== def.branch) return h.reject('E_WRONG_BRANCH');
-      }
-      if (!def.requires.every((parent) => known.has(parent))) {
-        return h.reject('E_REQUIRES');
-      }
-      chargeOrReject(h, action.playerId, def.cost);
-
-      hero.skills = [...skills, node];
-      applyGrants(hero, def.grants, heroSkillChangeError(hero) ? undefined : heroSkillSlots(hero, h.ctx.data));
-      h.emit('hero.skill.unlocked', { owner: action.playerId, heroId, node, grants: def.grants });
-    });
+    registerHeroRefit(api);
 
     // HPR-1.2 — put an OWNED ability into a slot / take it back out. Owning and
     // wearing became two things here: `Hero.abilities` is the pool the player has
     // collected, `Hero.equipped` is what fits in the rarity's budget and can be cast.
     //
-    // Switching an owned skill is free. The signature skill stays in its slot.
+    // Where and at what price: the refit rule (`hero/refit.ts`). The signature skill stays in its slot.
     api.onAction('hero.equip', (action, h) => {
       const { heroId, abilityId } = action.payload as { heroId?: string; abilityId?: string };
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = heroForSkillChange(h, action.playerId, heroId);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       // Wearing what you don't own is the one thing this action must never allow —
       // otherwise the whole collection axis (drops, auction, ownership) is bypassed.
       // A slotted passive (PVR-6.16) is owned from `passives` and worn like an ability.
@@ -1010,6 +930,7 @@ export const heroModule: GameModule = {
         (hero.abilities ?? []).includes(abilityId) || (hero.passives ?? []).includes(abilityId);
       if (!owned) return h.reject('E_NOT_OWNED');
       if (hero.stars !== undefined && h.ctx.data.heroAbilities[abilityId]?.type.startsWith('spawn_')) return h.reject('E_NO_ABILITY');
+      if (!skillFitsHull(abilityId, heroFlagshipUnit(hero, h.ctx.data), h.ctx.data)) return h.reject('E_WRONG_HULL');
       const equipped = equippedOf(hero);
       const slots = heroSkillSlots(hero, h.ctx.data);
       // Same generic slots+items gate as ship modules (SHIP-4),
@@ -1036,6 +957,7 @@ export const heroModule: GameModule = {
         return h.reject(code ?? 'E_INTERNAL');
       }
       hero.equipped = [...equipped, abilityId];
+      commit();
       h.emit('hero.equipped', { owner: action.playerId, heroId, abilityId });
     });
 
@@ -1044,7 +966,7 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = heroForSkillChange(h, action.playerId, heroId);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const equipped = equippedOf(hero);
       if (!equipped.includes(abilityId)) return h.reject('E_NOT_EQUIPPED');
       if ((hero.stars !== undefined || h.state.players[hero.owner]?.heroSkillPresets) && hero.archetype && heroSkillLayout(hero.archetype, h.ctx.data).innate === abilityId)
@@ -1053,6 +975,7 @@ export const heroModule: GameModule = {
       // on it says explicitly what is worn, which is exactly what taking a slot off
       // means. A hero grandfathered over its budget shrinks toward it, never past it.
       hero.equipped = equipped.filter((id) => id !== abilityId);
+      commit();
       h.emit('hero.unequipped', { owner: action.playerId, heroId, abilityId });
     });
 
@@ -1066,20 +989,15 @@ export const heroModule: GameModule = {
     // the stack, and `deployHero` stamps the kit back onto the hull it forms. That is
     // the whole reason the field is not on the stack.
     //
-    // A DEPLOYED hero is refused (`E_HERO_DEPLOYED`): its ship is already in the field
-    // with the loadout stamped at deploy, so accepting the order would change a number
-    // the player cannot see and would not take effect until the hero next died. Refit
-    // happens between deployments. `HPR-1.6` RELAXES this to «at the capital, for
-    // resources, after a wait» — it must relax this gate, not merely add to it.
+    // Where and at what price a change lands — reserve free, dead for resources, a living
+    // ship only at the capital for resources and time — is the one refit rule of every kit
+    // axis (`hero/refit.ts`, HPR-1.6.1); the handlers below only say WHAT changes.
     api.onAction('hero.install', (action, h) => {
       const { heroId, moduleId } = action.payload as { heroId?: string; moduleId?: string };
       if (typeof heroId !== 'string' || typeof moduleId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      requireReserve(h, hero);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const arsenal = h.state.players[action.playerId]?.arsenal;
       if (arsenal && !arsenal.modules.includes(moduleId)) return h.reject('E_NOT_OWNED');
       const unit = heroShipUnit(h, hero);
@@ -1111,6 +1029,7 @@ export const heroModule: GameModule = {
         return h.reject(code);
       }
       rememberHeroModule(hero, moduleId, arsenal);
+      commit();
       h.emit('hero.installed', { owner: action.playerId, heroId, moduleId });
     });
 
@@ -1119,20 +1038,14 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof moduleId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      requireReserve(h, hero);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const installed = hero.modules ?? [];
       if (!installed.includes(moduleId)) return h.reject('E_NO_MODULE');
       hero.modules = installed.filter((id) => id !== moduleId);
+      commit();
       h.emit('hero.uninstalled', { owner: action.playerId, heroId, moduleId });
     });
 
   },
 };
 
-function requireReserve(h: HandlerContext, hero: Hero): void {
-  if (hero.mobilization) return h.reject('E_HERO_MOBILIZING');
-  if (hero.fleetId && h.state.fleets[hero.fleetId]) return h.reject('E_HERO_DEPLOYED');
-}

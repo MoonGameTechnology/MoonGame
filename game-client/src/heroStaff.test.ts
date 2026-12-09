@@ -20,6 +20,7 @@ import {
   type HeroView,
   type HeroStaffHost,
 } from './heroStaff';
+import { heroDeployHours, heroWorlds } from './heroDeployTargets';
 
 // REFM-14: locale pinned RU (see format.test.ts — Node has no browser language, so the
 // runtime would fall back to EN and the label assertions would drift).
@@ -41,8 +42,7 @@ function staffed(): GameState {
 
 const viewOf = (over: Partial<HeroView> = {}): HeroView => ({
   sel: null,
-  tab: 'tree',
-  dossier: null,
+  tab: 'overview',
   ...over,
 });
 
@@ -114,11 +114,9 @@ describe('штаб героев — нормализация вида', () => {
     expect(src).toEqual(viewOf());
   });
 
-  it('вкладка и досье нормализацию переживают', () => {
+  it('вкладка нормализацию переживает', () => {
     const s = staffed();
-    const v = normalizeHeroView(s, 'p1', viewOf({ tab: 'ship', dossier: 'node:x' }));
-    expect(v.tab).toBe('ship');
-    expect(v.dossier).toBe('node:x');
+    expect(normalizeHeroView(s, 'p1', viewOf({ tab: 'ship' })).tab).toBe('ship');
   });
 });
 
@@ -169,12 +167,6 @@ describe('штаб героев — словарь способностей', ()
   });
 });
 
-function treePanel(): string {
-  const staff = initHeroStaff(hostOf());
-  staff.click(click('[data-htab]', { htab: 'tree' }));
-  return staff.paneHtml();
-}
-
 describe('штаб героев — разметка панели', () => {
   it('portrait opens the matching personal dossier and refuses a foreign hero', () => {
     const s = staffed();
@@ -205,11 +197,13 @@ describe('штаб героев — разметка панели', () => {
     expect(staff.paneHtml()).not.toContain('Марк Вейр');
   });
 
-  it('панель несёт свой контейнер, чипы ростера и вкладки', () => {
+  it('панель несёт свой контейнер, ростер и корабль рядом с навыками (HPR-1.8.3)', () => {
     const html = initHeroStaff(hostOf()).paneHtml();
     expect(html).toContain('id="herobody"');
+    expect(html).toContain('class="hw-roster"');
     expect(html).toContain('data-hsel=');
-    expect(html).toContain('data-htab=');
+    expect(html).toContain('class="hw-ship"');
+    expect(html).toContain('class="hw-skills"');
   });
 
   it('без героев панель честно говорит, что ростер пуст', () => {
@@ -254,77 +248,11 @@ describe('штаб героев — разметка панели', () => {
     expect(identName(initHeroStaff(hostOf({ state: () => s })).paneHtml())).toBe('Вульфакс');
   });
 
-  it('развитие свёрнуто по умолчанию, открывается и закрывается без смены героя', () => {
-    const staff = initHeroStaff(hostOf());
-    expect(staff.paneHtml()).not.toContain('hx-tree');
-    staff.click(click('[data-htab]', { htab: 'tree' }));
-    expect(staff.paneHtml()).toContain('hx-tree');
-    staff.click(click('[data-htab]', { htab: 'tree' }));
-    expect(staff.paneHtml()).not.toContain('hx-tree');
-  });
-
-  /** Подпись узла дерева — СПРОШЕННАЯ ТАК ЖЕ, КАК ЕЁ БЕРЁТ РЕНДЕР (CONV-12c).
-   *  Раньше тесты искали в разметке `t('hero.tree.<id>.name')`: каталог прототипа хранил
-   *  в `name` сам ключ локали. Каталог теперь один, шипнутый, и в `name` лежит английское
-   *  имя, которое рендер переводит через `tData()`. Тест, знающий ключ наизусть, сломался
-   *  бы и на любом будущем переименовании; спрашивая каталог, он остаётся верным. */
-  const treeName = (id: string): string => tData(data.heroSkillTrees[id]!.name);
-
-  it('в дереве трансгуманиста видны ВСЕ ЧЕТЫРЕ узла ветки, включая запертые', () => {
-    // Жалоба владельца с живой игры: «не наблюдаю 3 и 4 узлов». Рейка ветки рисует
-    // весь каталог, а не только доступное — запертый узел показывается с замком и
-    // рассказывает в досье, чего ему не хватает. Сторож держит именно это: добавили
-    // узел в данные — он обязан появиться игроку, а не потеряться в UI.
-    const html = treePanel();
-    for (const node of ['neural_lace', 'overclocked_helm', 'corridor_sustained', 'corridor_open']) {
-      expect(html, node).toContain(treeName(node));
-    }
-    expect(html).toContain('🔒'); // ступени заперты, пока не взят родитель
-    expect(html).toContain('<svg class="tt-lines" aria-hidden="true"></svg>');
-    expect(html).toContain('data-hnode="overclocked_helm" data-pre="neural_lace"');
-    expect(html).toContain(`<b>${treeName('overclocked_helm')}</b>`);
-  });
-
-  it('в дереве психионика видны ВСЕ ЧЕТЫРЕ узла ветки — и в порядке прокачки', () => {
-    // Психионная лестница — близнец коридорной (PSI-ЛЕСТНИЦА): «Разведка» растёт до
-    // «Слабых мест», затем до «Манёвренности». Чужая ветка рисуется приглушённой рейкой,
-    // поэтому все её узлы обязаны быть на экране у ЛЮБОГО героя, а не только у психионика.
-    const html = treePanel();
-    const order = ['void_attunement', 'psi_veil', 'psi_weak_points', 'psi_evasion'].map((k) =>
-      html.indexOf(treeName(k)),
-    );
-    expect(order.every((i) => i >= 0)).toBe(true); // все четыре на экране
-    expect(order).toEqual([...order].sort((a, b) => a - b)); // и сверху вниз по прокачке
-  });
-
-  it('ветка читается сверху вниз В ПОРЯДКЕ ПРОКАЧКИ, а не по алфавиту', () => {
-    // Жалоба владельца: «Общий коридор» стоял выше «Разогнанного шлема», хотя качается
-    // последним. Причина — сортировка по ЧИСЛУ родителей: у всей цепочки коридора его
-    // по одному, дальше вступал алфавит (`corridor_open` < `corridor_sustained` <
-    // `overclocked_helm`). Теперь порядок задаёт ГЛУБИНА цепочки.
-    const html = treePanel();
-    const order = ['neural_lace', 'overclocked_helm', 'corridor_sustained', 'corridor_open'].map(
-      (k) => html.indexOf(treeName(k)),
-    );
-    expect(order.every((i) => i >= 0)).toBe(true); // все четыре на экране
-    expect(order).toEqual([...order].sort((a, b) => a - b)); // и именно в этом порядке
-  });
-
-  it('переключение вкладки меняет тело панели', () => {
-    const staff = initHeroStaff(hostOf());
-    const tree = staff.paneHtml();
-    staff.click(click('[data-htab]', { htab: 'ship' }));
-    const ship = staff.paneHtml();
-    expect(ship).not.toBe(tree);
-    expect(ship).toContain('hx-tab on');
-  });
-
-  it('развитие и корабль имеют понятные подписи и изначально свёрнуты', () => {
+  it('оснащение корабля видно сразу, без вкладок; ветки «Развитие» нет', () => {
     const html = initHeroStaff(hostOf()).paneHtml();
-    expect(html).toContain(t('production.hero-development'));
-    expect(html).toContain(t('production.hero-ship'));
-    expect(html).toContain('data-htab="tree" aria-expanded="false"');
-    expect(html).toContain('data-htab="ship" aria-expanded="false"');
+    expect(html).toContain('class="pw-hero-equipment"');
+    expect(html).not.toContain('data-htab="tree"');
+    expect(html).not.toContain('data-htab="ship"');
     expect(html).not.toContain('class="hx-tabs"');
   });
 
@@ -364,112 +292,12 @@ describe('штаб героев — разметка панели', () => {
   });
 });
 
-describe('штаб героев — врождённый узел (AUD-22)', () => {
-  // Решение владельца 2026-09-24: узел, чья награда у героя со старта, уже изучен. Ядро
-  // отбивает его покупку `E_ALREADY_UNLOCKED`, и экран обязан говорить то же самое, а не
-  // вешать цену и кнопку, которая всегда кончится отказом.
-  const treeName = (id: string): string => tData(data.heroSkillTrees[id]!.name);
-  /** Начало разметки плитки — от её `<button class="hx-tile…">` до имени в подписи. */
-  const nodeHead = (html: string, id: string): string => {
-    const at = html.indexOf(treeName(id));
-    return html.slice(html.lastIndexOf('<button type="button" class="hx-tile', at), at);
-  };
-
-  it('у Командира «Сонастройка» и «Пси-вуаль» изучены, а узел за ними открыт', () => {
-    const html = treePanel(); // главный герой места — Командир
-    for (const id of ['void_attunement', 'psi_veil']) {
-      expect(nodeHead(html, id), id).toContain('hx-tile owned');
-    }
-    expect(nodeHead(html, 'psi_weak_points')).toContain('hx-tile avail');
-  });
-
-  it('в досье врождённого узла нет кнопки покупки, а у его ребёнка требование выполнено', () => {
-    const staff = initHeroStaff(hostOf());
-    staff.click(click('[data-hnode]', { hnode: 'void_attunement' }));
-    expect(staff.paneHtml()).toContain('hx-dossier');
-    expect(staff.paneHtml()).not.toContain('data-hskill=');
-    staff.click(click('[data-hnode]', { hnode: 'psi_weak_points' }));
-    expect(staff.paneHtml()).toContain(`<span class="hx-ok">✓ ${treeName('psi_veil')}</span>`);
-  });
-});
-
-describe('штаб героев — имена узлов в списке требований (HERO-REQ-T)', () => {
-  /** Имя узла — это имя игровых ДАННЫХ (`data/heroSkillTrees.json` держит их
-   *  по-английски), значит спрашивать его надо через `tData()`: слаг `data.neural-lace`
-   *  и лежит в локали. Оба списка `requires` звали `t()`, для которого «Neural Lace» —
-   *  ключ; ключа такого нет, и `t()` честно возвращал саму строку. Итог: заголовок узла
-   *  по-русски, а его же имя строкой ниже — по-английски. */
-  const treeName = (id: string): string => tData(data.heroSkillTrees[id]!.name);
-
-  it('плитка запертого узла подписана по-русски и несёт замок, а не текст требования', () => {
-    const html = treePanel();
-    // `overclocked_helm` заперт на старте: на плитке видны название, замок и цена.
-    const at = html.indexOf(`aria-label="${treeName('overclocked_helm')}"`);
-    expect(at).toBeGreaterThan(-1);
-    const tile = html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
-    expect(tile).toContain('hx-tile locked');
-    expect(tile).toContain('🔒');
-    expect(tile).not.toContain(data.heroSkillTrees.overclocked_helm!.name);
-  });
-
-  it('в досье узла список требований тоже переведён', () => {
-    const staff = initHeroStaff(hostOf());
-    staff.click(click('[data-hnode]', { hnode: 'overclocked_helm' }));
-    const html = staff.paneHtml();
-    expect(html).toContain('hx-dossier');
-    const req = html.match(/<span class="hx-(?:ok|no)">[✓✗] ([^<]*)<\/span>/);
-    expect(req).not.toBeNull();
-    expect(req![1]).toBe(treeName('neural_lace'));
-  });
-
-  it('НИ ОДНО английское имя узла не доезжает до игрока на русской локали', () => {
-    // Сторож шире двух починенных мест: ловит любой будущий вызов `t()` там, где
-    // нужен `tData()`, включая узлы, которых сегодня в каталоге ещё нет.
-    const staff = initHeroStaff(hostOf());
-    staff.click(click('[data-hnode]', { hnode: 'corridor_open' })); // досье с двумя рейками
-    const html = staff.paneHtml();
-    for (const [id, nd] of Object.entries(data.heroSkillTrees)) {
-      if (tData(nd.name) === nd.name) continue; // имя без перевода сторожить нечем
-      expect(html, id).not.toContain(nd.name);
-    }
-  });
-});
-
 describe('штаб героев — клики', () => {
-  it('выбор героя перекрашивает панель и сбрасывает досье', () => {
+  it('выбор героя перекрашивает панель', () => {
     const s = staffed();
     const staff = initHeroStaff(hostOf({ state: () => s }));
-    staff.click(click('[data-hnode]', { hnode: 'n1' }));
     const other = ownHeroes(s, 'p1')[1] ?? ownHeroes(s, 'p1')[0]!;
     expect(staff.click(click('[data-hsel]', { hsel: other.id }))).toBe('repaint');
-    expect(staff.paneHtml()).not.toContain('hx-dossier');
-  });
-
-  it('плитка открывает описание поверх окна: что требует и что открывает', () => {
-    const staff = initHeroStaff(hostOf());
-    staff.click(click('[data-htab]', { htab: 'tree' }));
-    staff.click(click('[data-hnode]', { hnode: 'neural_lace' }));
-    const html = staff.paneHtml();
-    expect(html).toContain('class="hx-tmodal" data-hdback');
-    const opens = html.slice(html.indexOf(t('hero.tree.opens')));
-    expect(opens).toContain(tData(data.heroSkillTrees.overclocked_helm!.name));
-    expect(opens).toContain(tData(data.heroSkillTrees.fleet_uplink!.name));
-  });
-
-  it('нажатие на затемнение вокруг описания закрывает его, нажатие внутри — нет', () => {
-    const staff = initHeroStaff(hostOf());
-    staff.click(click('[data-hnode]', { hnode: 'neural_lace' }));
-    const inside = { closest: () => null, matches: () => false } as unknown as HTMLElement;
-    expect(staff.click(inside)).toBeNull();
-    expect(staff.paneHtml()).toContain('hx-tmodal');
-    const backdrop = { closest: () => null, matches: (q: string) => q === '[data-hdback]' } as unknown as HTMLElement;
-    expect(staff.click(backdrop)).toBe('repaint');
-    expect(staff.paneHtml()).not.toContain('hx-tmodal');
-  });
-
-  it('крестик досье закрывает его', () => {
-    const staff = initHeroStaff(hostOf());
-    expect(staff.click(click('[data-hdclose]'))).toBe('repaint');
   });
 
   it('чужой клик не трогает панель — «нечего делать» возвращает null', () => {
@@ -513,11 +341,18 @@ describe('штаб героев — клики', () => {
     expect(sent[0]!.type).toBe('hero.ability');
   });
 
-  it('leaves ordinary mobilization to the production line', () => {
+  it('«Мобилизовать» открывает карту: мир выбирается тапом, подсказка называет часы (HPR-1.8.3)', () => {
+    const s = staffed();
     const armed: string[] = [];
-    const staff = initHeroStaff(hostOf({ armSpawn: (h) => armed.push(h) }));
-    staff.click(click('[data-hspawn]', { hspawn: 'hero:p1' }));
-    expect(armed).toEqual([]);
+    const notes: string[] = [];
+    const sent: Action[] = [];
+    const staff = initHeroStaff(hostOf({ state: () => s, armSpawn: (h) => armed.push(h), note: (m) => notes.push(m), order: (a) => sent.push(a) }));
+    expect(staff.click(click('[data-hspawn]', { hspawn: 'hero:p1' }))).toBe('close');
+    expect(armed).toEqual(['hero:p1']);
+    expect(sent).toEqual([]);
+    const hours = heroDeployHours(s, s.heroes!['hero:p1']!);
+    expect(notes[0]).toBe(hours === null ? t('hero.win.pick-world-now') : t('hero.win.pick-world', { time: fmtHrs(hours) }));
+    expect(heroWorlds(s, 'p1').length).toBeGreaterThan(0);
   });
 
   it('кнопка навыка высадки (союзник / свой флот) взводит выбор места на карте', () => {
@@ -527,20 +362,6 @@ describe('штаб героев — клики', () => {
     const staff = initHeroStaff(hostOf({ state: () => s, armSpawn: (h) => armed.push(h) }));
     expect(staff.click(click('[data-hspawn-map]', { hspawnMap: hero.id }))).toBe('close');
     expect(armed).toEqual([hero.id]);
-  });
-
-  it('покупка узла уходит приказом в ядро и гасит досье', () => {
-    const s = staffed();
-    const hero = ownHeroes(s, 'p1')[0]!;
-    const sent: Action[] = [];
-    const staff = initHeroStaff(hostOf({ state: () => s, order: (a) => sent.push(a) }));
-    staff.click(click('[data-hnode]', { hnode: 'node-x' }));
-    expect(staff.click(click('[data-hskill]', { hskill: hero.id, node: 'node-x' }))).toBe(
-      'repaint',
-    );
-    expect(sent.length).toBe(1);
-    expect(sent[0]!.type).toBe('hero.skill.unlock');
-    expect(staff.paneHtml()).not.toContain('hx-dossier');
   });
 
   it('установка и снятие модуля уходят приказами в ядро', () => {
@@ -716,11 +537,23 @@ describe('штаб героев — корабль: модули в той же 
     expect(html).toMatch(/class="hx-row pw-hardware-option r-[a-z]+ dim"/);
   });
 
-  it('герой в поле переоснащение не предлагает, и говорит почему', () => {
+  // HPR-1.6.1: живой корабль героя переоснащается только в столице, за цену и время.
+  const fielded = (s: GameState) => Object.values(s.heroes!).find((h) => h.owner === 'p1' && h.fleetId)!;
+
+  it('герой в поле вне столицы переоснащение не предлагает, и говорит почему', () => {
     const s = staffed();
-    const html = shipPane({ state: () => s }); // главный герой развёрнут
-    expect(html).toContain(t('hero.ship.refit-docked'));
+    const ship = s.fleets[fielded(s).fleetId!]!;
+    ship.location = Object.keys(s.planets).find((id) => id !== ship.location)!;
+    const html = shipPane({ state: () => s });
+    expect(html).toContain(t('hero.refit.not-at-capital'));
     expect(html).not.toContain('data-hinstall');
+  });
+
+  it('в столице — переоснащение открыто, цена и срок сказаны до нажатия', () => {
+    const s = staffed();
+    const html = shipPane({ state: () => s }); // главный герой развёрнут в столице
+    expect(html).toContain('pw-hero-refit');
+    expect(html).not.toContain(t('hero.refit.not-at-capital'));
   });
 });
 
@@ -754,10 +587,10 @@ describe('штаб героев — живые сроки', () => {
     const html = staff.paneHtml();
     const t0 = s.time;
     expect(seen(html, t0)).toContain(t('hero.abil.cooldown', { h: fmtHrs(5) }));
-    expect(seen(html, t0)).toContain(t('hero.hq.mobilizing', { time: countdownHMS(2 * HOUR) }));
+    expect(seen(html, t0)).toContain(t('hero.win.out-in', { time: countdownHMS(2 * HOUR) }));
     s.time = t0 + HOUR;
     expect(staff.paneHtml()).toBe(html);
     expect(seen(html, s.time)).toContain(t('hero.abil.cooldown', { h: fmtHrs(4) }));
-    expect(seen(html, s.time)).toContain(t('hero.hq.mobilizing', { time: countdownHMS(HOUR) }));
+    expect(seen(html, s.time)).toContain(t('hero.win.out-in', { time: countdownHMS(HOUR) }));
   });
 });
