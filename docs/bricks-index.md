@@ -1633,8 +1633,15 @@
 | TT-2.1 | 🔒 | srv core | `docs/tech-tree-roadmap.md` | Анлок узлов уровнем аккаунта |
 | TT-3.1 | ✅ | cli | `docs/tech-tree-roadmap.md` | Вкладки веток + состояния узлов |
 | TT-4.1 | 🔶 | data core | `docs/tech-tree-roadmap.md` | Слот учёного + выбор на старте |
-| TT-4.2 | 🔒 | data core | `docs/tech-tree-roadmap.md` | Капстоун: супер-юнит / особое здание (лейт-гейм) |
+| TT-4.2 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун: супер-юнит / особое здание (лейт-гейм) |
 | TT-4.3 | ✅ | data core | `docs/tech-tree-roadmap.md` | Учёный «+слот» |
+| TT-5.1 | ⏳ | data | `docs/tech-tree-roadmap.md` | Исследование окупается |
+| TT-5.2 | ⏳ | data | `docs/tech-tree-roadmap.md` | Капстоун индустрии «Звёздная кузня» |
+| TT-5.3 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун космоса «Левиафан» |
+| TT-5.4 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун ракет «Орбитальная пушка» |
+| TT-5.5 | ⏳ | core | `docs/tech-tree-roadmap.md` | Капстоун земли «Планетарный щит» |
+| TT-5.6 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун шаттлов «Улей» |
+| TT-5.7 | ⏳ | core | `docs/tech-tree-roadmap.md` | Капстоун командования «Имперский указ» |
 | TEC-0 | ✅ | docs | `docs/time-economy-roadmap.md` | Модель экономики времени и резолюции владельца |
 | TEC-1 | ✅ | data core | `docs/time-economy-roadmap.md` | Матрица времени: опоры в данных |
 | TEC-1.1 | ✅ | data | `docs/time-economy-roadmap.md` | Вес энергии под пол цены рынка партии |
