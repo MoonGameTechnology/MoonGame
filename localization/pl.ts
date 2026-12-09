@@ -4020,7 +4020,7 @@ export const pl: Record<string, string> = {
   'onb.guide.hero.install': 'Zamontuj Ładownię: daje 6 miejsc na jednostki lądowe i myśliwce.',
   'onb.guide.hero.deploy': 'Moduły można wymieniać tylko w rezerwie. Naciśnij „Wystaw”.',
   'onb.guide.hero.world': "Okręt flagowy przygotowuje się z własnym licznikiem, linia świata jest wolna. Poczekaj, aż pojawi się na orbicie.",
-  'onb.guide.hero.land': 'Dotknij stolicy: nad nią widać, za ile godzin wyjdzie okręt flagowy.',
+  'onb.guide.hero.land': 'Wybierz stolicę: pierścień nad nią pokazuje godziny do wyjścia okrętu flagowego.',
   'onb.guide.ground.barracks': 'Zamów Koszary: bez nich nie można szkolić wojsk lądowych.',
   'onb.guide.ground.barracks-wait': 'Trwa budowa Koszar. Czas szkoleniowy biegnie 300 razy szybciej.',
   'onb.guide.ground.militia': 'Naciśnij „Buduj” 4 razy: 4 milicjantów wystarczy do pokonania garnizonu.',

@@ -3999,7 +3999,7 @@ export const de: Record<string, string> = {
   'onb.guide.hero.install': 'Rüsten Sie den Frachtraum aus: 6 Plätze für Truppen und Shuttles.',
   'onb.guide.hero.deploy': 'Module können nur in der Reserve gewechselt werden. Drücken Sie „Entsenden“.',
   'onb.guide.hero.world': "Das Flaggschiff wird mit eigenem Timer vorbereitet, die Linie der Welt bleibt frei. Warte, bis es im Orbit erscheint.",
-  'onb.guide.hero.land': 'Tippe auf deine Hauptstadt: darüber steht, in wie vielen Stunden das Flaggschiff bereit ist.',
+  'onb.guide.hero.land': 'Wähle deine Hauptstadt: der Ring darüber zeigt die Stunden bis zum Start des Flaggschiffs.',
   'onb.guide.ground.barracks': 'Bauen Sie Kasernen: Ohne sie können keine Bodentruppen ausgebildet werden.',
   'onb.guide.ground.barracks-wait': 'Die Kasernen werden gebaut. Die Lernzeit ist 300-fach beschleunigt.',
   'onb.guide.ground.militia': 'Drücken Sie viermal auf „Bauen“: 4 Milizsoldaten nehmen die Garnison der Welt ein.',

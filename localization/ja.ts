@@ -4828,7 +4828,7 @@ export const ja: Record<string, string> = {
   'onb.guide.hero.install': '貨物室を装着： 部隊とシャトル用の6枠。',
   'onb.guide.hero.deploy': 'モジュールの変更は予備でのみ。 「動員」を押してください。',
   'onb.guide.hero.world': "旗艦は独自タイマーで準備中で、惑星のラインは空いています。軌道に出るまで待ってください。",
-  'onb.guide.hero.land': '首都をタップ：上に旗艦の出撃までの時間が表示されます。',
+  'onb.guide.hero.land': '首都を選択：上のリングに旗艦の出撃までの時間が表示されます。',
   'onb.guide.ground.barracks': '兵舎を発注： これなしでは地上部隊を訓練できません。',
   'onb.guide.ground.barracks-wait': '兵舎建造中。レッスン待機中、時間は ×3600 で進行します。',
   'onb.guide.ground.militia': 'ミリシア4人の発注をキューに追加： 世界の駐留部隊を奪取できます。',

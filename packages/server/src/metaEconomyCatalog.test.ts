@@ -61,11 +61,11 @@ describe('main-game meta content', () => {
     expect(() => parseMetaEconomyCatalog(half, data)).toThrow();
   });
 
-  it('ships five equipment and three corporation materials, eight modules and a complete seasonal track', () => {
+  it('ships five equipment and three corporation materials, nine modules and a complete seasonal track', () => {
     const catalog = loadMetaEconomyCatalog(data);
     expect(Object.values(catalog.materials).filter((m) => !m.purpose)).toHaveLength(5);
     expect(Object.values(catalog.materials).filter((m) => m.purpose === 'corporation')).toHaveLength(3);
-    expect(Object.keys(catalog.recipes)).toHaveLength(8);
+    expect(Object.keys(catalog.recipes)).toHaveLength(9); // + revival_pod (HPR-1.8.1)
     expect(catalog.seasons[0]).toMatchObject({ durationDays: 56, levels: 50 });
     // A reward on every level of both tracks (owner, 2026-11-26), three contracts a week.
     const season = catalog.seasons[0]!;

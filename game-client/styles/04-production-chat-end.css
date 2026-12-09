@@ -1,5 +1,5 @@
 /* === CONSTRUCTOR («Производство») — unified order screen; three columns on a PC window === */
-:is(#constructor,#heroes){position:fixed;inset:0;z-index:47;display:none;align-items:center;justify-content:center;padding:16px;
+#constructor,#heroes{position:fixed;inset:0;z-index:47;display:none;align-items:center;justify-content:center;padding:16px;
   background:rgba(1,5,9,.6);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
 :is(#constructor,#heroes).show{display:flex;}
 :is(#constructor,#heroes) .cnbox{display:flex;flex-direction:column;width:min(960px,96vw);max-height:90vh;overflow:hidden;

@@ -4012,7 +4012,7 @@ export const es: Record<string, string> = {
   'onb.guide.hero.install': 'Instala la bodega de carga: 6 plazas para tropas y lanzaderas.',
   'onb.guide.hero.deploy': 'Los módulos solo se cambian en la reserva. Pulsa «Desplegar».',
   'onb.guide.hero.world': "La nave insignia se prepara con su propio temporizador; la línea del mundo queda libre. Espera su salida a la órbita.",
-  'onb.guide.hero.land': 'Toca tu capital: encima se ve en cuántas horas sale el buque insignia.',
+  'onb.guide.hero.land': 'Elige tu capital: el anillo encima muestra las horas hasta que salga el buque insignia.',
   'onb.guide.ground.barracks': 'Encarga los barracones: sin ellos no se pueden entrenar tropas terrestres.',
   'onb.guide.ground.barracks-wait': 'Los barracones están en construcción. El tiempo de la lección está acelerado 300 veces.',
   'onb.guide.ground.militia': 'Pulsa «Construir» 4 veces: 4 milicianos tomarán la guarnición del mundo.',

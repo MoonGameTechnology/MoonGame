@@ -4828,7 +4828,7 @@ export const ko: Record<string, string> = {
   'onb.guide.hero.install': '화물칸을 장착하세요: 병력과 셔틀을 위한 6석.',
   'onb.guide.hero.deploy': '모듈은 예비 상태에서만 바꿀 수 있어요. \'동원\'을 누르세요.',
   'onb.guide.hero.world': "기함이 별도 타이머로 준비 중이고 행성 라인은 비어 있어요. 궤도에 나올 때까지 기다리세요.",
-  'onb.guide.hero.land': '수도를 탭하세요: 위에 기함 출격까지 남은 시간이 보여요.',
+  'onb.guide.hero.land': '수도를 고르세요: 위의 고리에 기함 출격까지 남은 시간이 보여요.',
   'onb.guide.ground.barracks': '막사를 주문하세요: 이게 없으면 지상 부대를 훈련할 수 없어요.',
   'onb.guide.ground.barracks-wait': '막사가 지어지는 중이에요. 레슨이 기다리는 동안 시간은 ×3600으로 흘러요.',
   'onb.guide.ground.militia': '대기열에 민병대 4명 주문을 추가하세요: 월드의 수비대를 따낼 수 있어요.',

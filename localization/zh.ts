@@ -4828,7 +4828,7 @@ export const zh: Record<string, string> = {
   'onb.guide.hero.install': '装上货舱：可容纳 6 格部队和穿梭机。',
   'onb.guide.hero.deploy': '模块只能在预备役中更换。点击「动员」。',
   'onb.guide.hero.world': "旗舰按独立计时准备，星球生产线保持空闲。等待它进入轨道。",
-  'onb.guide.hero.land': '点击首都：上方显示旗舰还需几小时出动。',
+  'onb.guide.hero.land': '选择首都：上方圆环显示旗舰还需几小时出动。',
   'onb.guide.ground.barracks': '下单兵营：没有它就无法训练地面部队。',
   'onb.guide.ground.barracks-wait': '兵营建造中。教学等待期间，游戏时间加速 ×3600。',
   'onb.guide.ground.militia': '把 4 名民兵的订单加入队列：他们足以拿下星球的驻军。',
