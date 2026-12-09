@@ -11,7 +11,7 @@ export function canDemobilizeHero(state: GameState, hero: Hero): boolean {
       state.planets[fleet.location]?.owner !== hero.owner || battleAt(state, fleet.location)) return false;
   return !(fleet.movement || fleet.edge || fleet.battleId || fleet.bombarding || fleet.mergeInto ||
     fleet.landing?.length || fleet.loading?.length || fleet.unloading?.length || fleet.hangar?.length ||
-    fleet.aircraftLoading?.length || fleet.assaultLanding || hero.siege ||
+    fleet.aircraftLoading?.length || fleet.assaultLanding || fleet.refit || hero.siege ||
     state.strikes?.some(s => s.base.kind === 'fleet' && s.base.id === fleet.id));
 }
 

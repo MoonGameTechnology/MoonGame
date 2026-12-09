@@ -1175,6 +1175,13 @@ export const HeroGradeDefSchema = z.object({
    *  иначе правка корпуса тихо разъедется со ступенями. Ноль везде ⇒ ступень железо не
    *  трогает (так у всех, кроме `main`). */
   moduleSlots: ShipSlotsSchema.default({ weapon: 0, defense: 0, utility: 0 }),
+  /** Цена смены снаряжения (HPR-1.6.1): ресурсы списываются у живого героя в столице и у
+   *  мёртвого (раз за гибель); `hours` — сколько стоит в столице корабль живого героя,
+   *  пока смена не вступит в силу. Герой в резерве меняется бесплатно и сразу. Нет поля —
+   *  бесплатно и мгновенно, но место (столица) спрашивается всё равно. */
+  refit: z
+    .object({ cost: ResourceBagSchema.default({}), hours: z.number().nonnegative().default(0) })
+    .prefault({}),
 });
 
 export const HeroPassiveDefSchema = z.object({

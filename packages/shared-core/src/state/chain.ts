@@ -28,7 +28,8 @@ export function fleetIdle(fleet: Fleet): boolean {
     !fleet.loading?.length &&
     !fleet.aircraftLoading?.length &&
     !fleet.unloading?.length &&
-    !fleet.assaultLanding
+    !fleet.assaultLanding &&
+    !fleet.refit
   );
 }
 

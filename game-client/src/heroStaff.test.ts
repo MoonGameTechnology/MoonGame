@@ -545,11 +545,23 @@ describe('штаб героев — корабль: модули в той же 
     expect(html).toMatch(/class="hx-row pw-hardware-option r-[a-z]+ dim"/);
   });
 
-  it('герой в поле переоснащение не предлагает, и говорит почему', () => {
+  // HPR-1.6.1: живой корабль героя переоснащается только в столице, за цену и время.
+  const fielded = (s: GameState) => Object.values(s.heroes!).find((h) => h.owner === 'p1' && h.fleetId)!;
+
+  it('герой в поле вне столицы переоснащение не предлагает, и говорит почему', () => {
     const s = staffed();
-    const html = shipPane({ state: () => s }); // главный герой развёрнут
-    expect(html).toContain(t('hero.ship.refit-docked'));
+    const ship = s.fleets[fielded(s).fleetId!]!;
+    ship.location = Object.keys(s.planets).find((id) => id !== ship.location)!;
+    const html = shipPane({ state: () => s });
+    expect(html).toContain(t('hero.refit.not-at-capital'));
     expect(html).not.toContain('data-hinstall');
+  });
+
+  it('в столице — переоснащение открыто, цена и срок сказаны до нажатия', () => {
+    const s = staffed();
+    const html = shipPane({ state: () => s }); // главный герой развёрнут в столице
+    expect(html).toContain('pw-hero-refit');
+    expect(html).not.toContain(t('hero.refit.not-at-capital'));
   });
 });
 

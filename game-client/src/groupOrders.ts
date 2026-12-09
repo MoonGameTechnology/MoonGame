@@ -137,6 +137,8 @@ interface LoadPrompt {
   minutesLeft: number;
   /** Кто-то из занятых высаживает десант штурмом — окно говорит о высадке. */
   landing: boolean;
+  /** Занятые только переоснащаются (HPR-1.6.1) — окно говорит о переоснащении. */
+  refit: boolean;
 }
 // Приказ флоту, который ещё грузит десант: вылет снял бы погрузку, поэтому сперва окно —
 // поставить приказ в план после погрузки или сбросить её и лететь. Живёт в том же слое
@@ -502,7 +504,7 @@ export function cancelWarPrompt(): void {
   hideWarPrompt();
 }
 
-/** Есть ли в выборе флот с идущей погрузкой или высадкой — тогда приказ ждёт ответа окна.
+/** Есть ли в выборе флот с идущей погрузкой, высадкой или переоснащением героя — тогда приказ ждёт ответа окна.
  *  Спрашивают только УЛЕТАЮЩИХ: стоящий над целью штурма никуда не летит, и его высадку
  *  этот приказ не отменит. */
 function stageLoadPrompt(fleetIds: string[], order: LoadPrompt['order']): boolean {
@@ -517,6 +519,7 @@ function stageLoadPrompt(fleetIds: string[], order: LoadPrompt['order']): boolea
     order,
     minutesLeft: split.minutesLeft,
     landing: split.landing,
+    refit: split.refit,
   };
   renderLoadPrompt();
   return true;
@@ -561,12 +564,19 @@ function renderLoadPrompt(): void {
         after: t('loadprompt.landing.after'),
         now: t('loadprompt.landing.now'),
       }
-    : {
-        title: t('loadprompt.title'),
-        body: t('loadprompt.body', vars),
-        after: t('loadprompt.after'),
-        now: t('loadprompt.now'),
-      };
+    : loadPrompt.refit
+      ? {
+          title: t('loadprompt.refit.title'),
+          body: t('loadprompt.refit.body', vars),
+          after: t('loadprompt.refit.after'),
+          now: t('loadprompt.refit.now'),
+        }
+      : {
+          title: t('loadprompt.title'),
+          body: t('loadprompt.body', vars),
+          after: t('loadprompt.after'),
+          now: t('loadprompt.now'),
+        };
   const after =
     loadPrompt.order.kind === 'edge' ? '' : `<button class="lp-after">${txt.after}</button>`;
   el.innerHTML =

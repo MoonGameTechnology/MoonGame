@@ -725,6 +725,23 @@ export interface AssaultLanding {
   troops?: Record<string, number>;
 }
 
+/** Снаряжение героя, которое вступит в силу в конце переоснащения (HPR-1.6.1). */
+export interface HeroKit {
+  flagship?: string;
+  modules?: ModuleId[];
+  moduleSnapshot?: { stars: Record<string, number>; rarity: Record<string, string> };
+  equipped?: string[];
+}
+
+/** Переоснащение живого героя в столице: всё, что заказано, ждёт `doneAt`; `paid` —
+ *  списанная цена, она возвращается, если флот улетел, не дождавшись. */
+export interface HeroRefit {
+  heroId: string;
+  doneAt: number;
+  paid: ResourceBag;
+  kit: HeroKit;
+}
+
 export interface Fleet {
   id: FleetId;
   owner: PlayerId;
@@ -754,6 +771,9 @@ export interface Fleet {
   unloading?: UnloadingClaim[];
   /** Идущая высадка штурмом ({@link AssaultLanding}); нет — флот не высаживается. */
   assaultLanding?: AssaultLanding;
+  /** Идущее переоснащение корабля героя в столице ({@link HeroRefit}, HPR-1.6.1); нет —
+   *  корабль не переоснащается. Заявка, как погрузка: флот с ней не свободен, вылет её снимает. */
+  refit?: HeroRefit;
   /** Standing "merge into that fleet once we are together" (MRG-1). Set when
    *  `fleet.merge` is ordered while this fleet is already FLYING to the target's
    *  node: the order then waits in the world instead of in a client's memory, and
@@ -1482,6 +1502,10 @@ export interface Hero extends HeroCardLoadout {
    *  onto the ship it forms. Absent/empty ⇒ a bare hull, exactly as before. */
   modules?: ModuleId[];
   moduleSnapshot?: { stars: Record<string, number>; rarity: Record<string, string> };
+  /** Смена снаряжения мёртвого героя уже оплачена за ЭТУ гибель (HPR-1.6.1): значение —
+   *  срок возвращения (`cooldowns.respawn`), за который заплачено. Иначе каждая правка
+   *  после гибели списывала бы цену заново. */
+  refitPaidFor?: number;
   /** Extra bays of this hero's ship beyond the hull and the grade — the Sector Zero hero
    *  stars snapshotted at run start (PVR-6.24: 2★ a defense bay, 3★ a weapon bay). Without
    *  it the run's flagship carried modules its bays did not count: the ship card called them

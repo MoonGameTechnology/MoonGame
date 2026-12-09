@@ -16,13 +16,6 @@ export function availableHeroSkillSlots(hero: Pick<Hero, 'grade' | 'stars'>, dat
   return Math.min(ceiling, stars);
 }
 
-/** Fielded heroes keep their selected abilities through combat; a casualty can refit in reserve. */
-export function heroSkillChangeError(hero: Hero): string | undefined {
-  if (hero.stars === undefined) return hero.alive === false ? 'E_HERO_DEAD' : undefined;
-  if (hero.mobilization) return 'E_HERO_MOBILIZING';
-  return hero.fleetId ? 'E_HERO_DEPLOYED' : undefined;
-}
-
 export type GalacticHeroProgress = Record<string, { stars: number; skillRanks?: HeroCardRanks; pursuitRank?: number; tokens?: number; copies?: Record<number, number>; shards?: number }>;
 export const galacticHeroIds = Object.keys(rosterGrades).sort();
 export const galacticHeroGrade = (id: string) => Object.hasOwn(rosterGrades, id) ? rosterGrades[id] : undefined;

@@ -26,7 +26,8 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
-  availableHeroSkillSlots, heroSkillLayout, heroSkillChangeError, canDemobilizeHero,
+  availableHeroSkillSlots, heroSkillLayout, canDemobilizeHero, heroRefitMode, heroWithPendingKit,
+  type HeroRefitMode,
   effectiveStats,
   activeHeroCount,
   heroActiveCap,
@@ -239,12 +240,37 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     `</div>`;
 
 
-  const body = view.tab === 'ship' ? heroFlagshipHtml(state, hero, view.flagship) + heroShipHtml(hero, state.players[hero.owner]?.arsenal) : '';
+  // HPR-1.6.1: while a refit runs the screen shows the ORDERED kit — otherwise the player's
+  // change would look ignored until the dock time ends; `mode` says where and at what price.
+  const mode = heroRefitMode(state, hero, data);
+  const shown = heroWithPendingKit(state, hero);
+  const locked = mode.kind === 'blocked';
+  const refit = refitLineHtml(mode, res);
+  const body = view.tab === 'ship' ? heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner]?.arsenal, locked) : '';
 
 
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
-  return productionHeroLayout(chips, ident + summary, heroAbilitiesHtml(hero, state.time, innate, view.tab === 'abilities'), view.tab, body, heroOverviewHtml(hero, state.time, innate, fleet), deploy);
+  return productionHeroLayout(chips, ident + summary + refit, heroAbilitiesHtml(shown, state.time, innate, view.tab === 'abilities', locked), view.tab, body, heroOverviewHtml(shown, state.time, innate, fleet, locked), deploy);
 }
+
+/** Where and at what price a kit change goes right now (HPR-1.6.1/1.6.2) — said BEFORE the
+ *  press: the price, the dock time, or why not («only at the capital»). Reserve says nothing. */
+function refitLineHtml(mode: HeroRefitMode, res: Bag): string {
+  const line =
+    mode.kind === 'dead' ? t('hero.refit.dead', { c: cost(mode.cost, res) })
+    : mode.kind === 'dock' ? mode.hours > 0
+      ? t('hero.refit.dock', { c: cost(mode.cost, res), h: fmtHrs(mode.hours) })
+      : t('hero.refit.dock-now', { c: cost(mode.cost, res) })
+    : mode.kind === 'refitting' ? t('hero.refit.running', { time: liveTimerHtml(mode.doneAt, 'hms') })
+    : mode.kind === 'blocked' ? t(REFIT_BLOCKED_KEY[mode.code])
+    : '';
+  return line ? `<p class="hx-note pw-hero-refit">${line}</p>` : '';
+}
+const REFIT_BLOCKED_KEY: Record<Extract<HeroRefitMode, { kind: 'blocked' }>['code'], string> = {
+  E_NOT_AT_CAPITAL: 'hero.refit.not-at-capital',
+  E_IN_BATTLE: 'hero.refit.in-battle',
+  E_HERO_MOBILIZING: 'hero.refit.mobilizing',
+};
 
 function skillSlotsOf(hero: HeroInst): number {
   return availableHeroSkillSlots(hero, data);
@@ -319,14 +345,13 @@ function wornOf(hero: HeroInst): string[] {
  *  · spawn-markers are perks, not slots: they ride in the pool and cost nothing to
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
-function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false): string {
+function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, poolOpen = false, locked = false): string {
   const cardSuffix = (id: string): string => {
     if (id === 'pursuit') return ` · ${hero.pursuitRank} · ${t('rarity.legendary')}`;
     const rank = activeCardRank(id, hero.skillRanks);
     return rank && isHeroCardId(id) ? ` · ${cardRankLabel(rank)} · ${esc(cardStats(id, rank))}` : '';
   };
   const dead = hero.alive === false;
-  const locked = !!heroSkillChangeError(hero);
   // Slots hold abilities AND slotted passives (PVR-6.16): one list, one budget.
   const owned = [
     ...(hero.abilities ?? []).filter((a): a is string => a !== null && !!data.heroAbilities[a]),
@@ -462,18 +487,20 @@ function moduleLine(id: string): string {
  *    when the free slot is a gun mount and the player is holding an engine;
  *  · a module that cannot go in is dimmed WITH ITS REASON (wrong hull / no bay), never
  *    hidden — the same rule as the ability pool;
- *  · refit happens between deployments: a hero in the field is shown its bays read-only
- *    with the reason, because the core refuses it (`E_HERO_DEPLOYED`) and a button that
- *    only ever fails is worse than no button.
+ *  · where the core would refuse a refit (not at the capital, in battle, mobilizing —
+ *    `heroRefitMode`, HPR-1.6.1) the bays are read-only and the hero's header says why: a
+ *    button that only ever fails is worse than no button.
  */
-function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Record<string, number>; rarity?: Record<string, string> }): string {
+function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Record<string, number>; rarity?: Record<string, string> }, locked = false): string {
   const bays = heroBaysOf(hero);
   const total = bays.weapon + bays.defense + bays.utility + (data.units[heroHullOf(hero)]?.slots.universal ?? 0);
   if (total <= 0) return `<div class="hx-note">${t('hero.ship.none')}</div>`;
   const hull = heroHullOf(hero);
   const hullDef = data.units[hull];
   const installed = (hero.modules ?? []).filter((m) => !!data.modules[m]);
-  const deployed = hero.fleetId !== undefined || hero.mobilization !== undefined;
+  // Refit gate (HPR-1.6.1): only where the core would refuse — not at the capital, in battle,
+  // mobilizing. The reason line sits in the hero's header, above every tab.
+  const deployed = locked;
   const used = slotUsage(installed, data);
   const free = (c: ShipSlotType): number => Math.max(0, bays[c] - used[c]);
 
@@ -517,13 +544,13 @@ function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Rec
       `<span class="hx-g pa">${t(BAY_KEY[md.slot])}</span>${action}</div>`;
   }
 
-  const caption = t('hero.ship.slots', { u: installed.length, n: total }) + (deployed ? ` · ${t('hero.ship.refit-docked')}` : '');
+  const caption = t('hero.ship.slots', { u: installed.length, n: total });
   return productionHeroEquipment(hero, hull, rows.join(''), poolHtml, caption);
 }
 
 /** The overview tab — archetype line, a stat strip (abilities / ship bays)
  *  and the hero's live passive bonuses. */
-function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string]): string {
+function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string], locked = false): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const abil = (hero.abilities ?? []).filter((a) => a !== null).length;
   const identity = heroIdentity(hero.archetype);
@@ -567,7 +594,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
     html += `<div class="hx-h">${t('hero.person.ship-stats')}</div><div class="hx-ov">` +
       statsRows.map(([key, value]) => `<div class="hx-ovc"><b>${esc(value)}</b><span>${t(key)}</span></div>`).join('') + '</div>';
   }
-  html += heroAbilitiesHtml(hero, now, innate);
+  html += heroAbilitiesHtml(hero, now, innate, false, locked);
   return html;
 }
 

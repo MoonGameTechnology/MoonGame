@@ -4132,8 +4132,6 @@ export const ru: Record<string, string> = {
   'hero.ship.empty': 'Отсек свободен · {k}',
   'hero.ship.no-bay': 'Нет отсека',
   'hero.ship.none': 'У корабля этого героя нет отсеков под модули.',
-  'hero.ship.refit-docked':
-    'Корабль в поле — переоснащать можно между выходами: в резерве или после гибели.',
   'hero.ship.slots': 'Отсеки · {u}/{n}',
   'hero.ship.wrong-hull': 'Не для этого корпуса',
   'hero.stat.abilities': 'способностей',
@@ -4633,6 +4631,10 @@ export const ru: Record<string, string> = {
   'log.fleet.merge-queued': '⛬ {n} {n|флот летит|флота летят|флотов летят} к якорю на слияние',
   'log.fleet.split-transit': '⊟ флот разделён в пути',
   // AUDM-4: флот ушёл раньше, чем закончилась погрузка, — десант остался в гарнизоне.
+  'loadprompt.refit.after': 'После переоснащения',
+  'loadprompt.refit.body': 'Переоснащение идёт у {n} {n|флота|флотов|флотов}, осталось ≈{m} мин. Вылет его отменит, цена вернётся.',
+  'loadprompt.refit.now': 'Отменить и лететь',
+  'loadprompt.refit.title': 'Идёт переоснащение героя',
   'loadprompt.title': 'Идёт погрузка десанта',
   'loadprompt.body': 'Погрузка или выгрузка идёт у {n} {n|флота|флотов|флотов}, осталось ≈{m} мин. Вылет её отменит.',
   'loadprompt.after': 'После погрузки',
@@ -6350,4 +6352,12 @@ export const ru: Record<string, string> = {
   'fortress.equipment': 'Оснащение',
   "fortress.core": "Корпус крепости",
   "fortress.core-effect": "Повышение уровня увеличивает прочность и огонь корпуса. Мест для внутренних построек: {n}.",
+  'err.not-at-capital': 'корабль героя не в столице',
+  'hero.refit.dead': 'Смена после гибели: {c} один раз, вступит с возвращением',
+  'hero.refit.dock': 'Переоснащение в столице: {c}, {h}',
+  'hero.refit.dock-now': 'Переоснащение в столице: {c}',
+  'hero.refit.running': 'Идёт переоснащение, правки вступят через {time}',
+  'hero.refit.not-at-capital': 'Переоснащение только в столице',
+  'hero.refit.in-battle': 'Идёт бой, переоснащение после него',
+  'hero.refit.mobilizing': 'Идёт мобилизация, переоснащение после неё',
 };

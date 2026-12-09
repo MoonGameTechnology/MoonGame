@@ -4124,8 +4124,6 @@ export const en: Record<string, string> = {
   'hero.ship.empty': 'Empty bay · {k}',
   'hero.ship.no-bay': 'No bay',
   'hero.ship.none': "This hero's ship has no module bays.",
-  'hero.ship.refit-docked':
-    'The ship is in the field — refit happens between deployments: in reserve, or after it falls.',
   'hero.ship.slots': 'Bays · {u}/{n}',
   'hero.ship.wrong-hull': 'Not for this hull',
   'hero.stat.abilities': 'abilities',
@@ -4625,6 +4623,10 @@ export const en: Record<string, string> = {
   'log.fleet.merge-queued': '⛬ {n} {n|fleet|fleets} en route to merge',
   'log.fleet.split-transit': '⊟ fleet split under way',
   // AUDM-4: the fleet left before loading finished — the troops stayed in the garrison.
+  'loadprompt.refit.after': 'After the refit',
+  'loadprompt.refit.body': '{n} {n|fleet is|fleets are} refitting, ≈{m} min left. Leaving cancels it; the cost is refunded.',
+  'loadprompt.refit.now': 'Cancel and go',
+  'loadprompt.refit.title': 'Hero refit in progress',
   'loadprompt.title': 'Troops are loading',
   'loadprompt.body': 'Loading or unloading is under way on {n} {n|fleet|fleets}, ≈{m} min left. Departing cancels it.',
   'loadprompt.after': 'After loading',
@@ -6346,4 +6348,12 @@ export const en: Record<string, string> = {
   'fortress.equipment': 'Equipment',
   "fortress.core": "Fortress Hull",
   "fortress.core-effect": "Higher levels increase hull strength and firepower. Internal building slots: {n}.",
+  'err.not-at-capital': 'the hero\'s ship is not at the capital',
+  'hero.refit.dead': 'Change after death: {c}, once; applies on return',
+  'hero.refit.dock': 'Refit at the capital: {c}, {h}',
+  'hero.refit.dock-now': 'Refit at the capital: {c}',
+  'hero.refit.running': 'Refit under way; changes apply in {time}',
+  'hero.refit.not-at-capital': 'Refit only at the capital',
+  'hero.refit.in-battle': 'In battle; refit after it',
+  'hero.refit.mobilizing': 'Mobilizing; refit after it',
 };

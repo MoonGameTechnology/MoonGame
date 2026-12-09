@@ -208,8 +208,18 @@ interface Hero {
   обычным `fleet.move`.
 - **`hero.install` / `hero.uninstall {heroId, moduleId}`**
   — переоснащение корабля. Бюджет отсеков — корпус плюс прибавка ступени
-  (§0.38), гейт — общий `canInstall`; переоснащение только вне поля (`E_HERO_DEPLOYED`),
-  правила «где, почём, сколько ждать» ставит `HPR-1.6`.
+  (§0.38), гейт — общий `canInstall`.
+- **Переоснащение (HPR-1.6.1, `modules/hero/refit.ts`)** — одно правило «где и почём» для
+  `hero.equip`/`unequip`, `hero.install`/`uninstall` и `hero.flagship`; читатель для ядра и
+  экрана — `heroRefitMode` (`state/heroRefit.ts`). Резерв — бесплатно и сразу. Мёртвый — где
+  угодно за `heroGrades[grade].refit.cost`, один раз за гибель (`hero.refitPaidFor`). Живой
+  корабль — только стоя в столице (`state.capital[owner] ?? hero.home`, иначе
+  `E_NOT_AT_CAPITAL`), не в бою (`E_IN_BATTLE`), за ту же цену и `refit.hours`: заказанное
+  копится в заявке `fleet.refit` и вступает разом по `hero.refit.done` (событие
+  `hero.refitted`, корабль перештамповывается целым). Заявка, как погрузка: флот с ней не
+  свободен, вылет снимает её и возвращает цену (`hero.refit.cancelled`); клиент спрашивает
+  «сразу / после переоснащения» тем же окном, что и погрузку. Гибель во время срока —
+  заявка сгорает с кораблём.
 - **Пассивки → хуки**: при сборке движок навешивает из данных вклад в `fleet.speed` /
   `combat.damage` / `economy.production` по `scope` (свой флот рядом, гарнизон мира и т.п.).
 - **`on('fleet.destroyed')`** → смерть героя + респаун-кулдаун (см. выше),

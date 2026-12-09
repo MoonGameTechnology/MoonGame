@@ -1454,17 +1454,23 @@ describe('hero — железо корабля: модули на герое (HP
     expect(errCode(kernel.applyAction(st, install('gun', 2), ctx(0)))).toBe('E_DUP_MODULE');
   });
 
-  it('в поле корабль не переоснащают — развёрнутый герой отказан', () => {
-    const st = docked({ fleetId: 'HF' });
-    st.fleets.HF = {
-      id: 'HF',
-      owner: 'p1',
-      location: 'A',
-      movement: null,
-      traits: [],
-      units: [{ unit: 'hero', count: 1 }],
+  it('в поле корабль переоснащают только в столице (HPR-1.6.1)', () => {
+    const fielded = (home?: string) => {
+      const st = docked({ fleetId: 'HF', ...(home ? { home } : {}) });
+      st.fleets.HF = {
+        id: 'HF',
+        owner: 'p1',
+        location: 'A',
+        movement: null,
+        traits: [],
+        units: [{ unit: 'hero', count: 1 }],
+      };
+      return st;
     };
-    expect(errCode(kernel.applyAction(st, install('gun'), ctx(0)))).toBe('E_HERO_DEPLOYED');
+    expect(errCode(kernel.applyAction(fielded('B'), install('gun'), ctx(0)))).toBe('E_NOT_AT_CAPITAL');
+    // Ступень без цены и срока: смена в столице вступает сразу и перештамповывает корабль.
+    const done = okApply(kernel.applyAction(fielded('A'), install('gun'), ctx(0))).state;
+    expect(done.fleets.HF!.units[0]!.modules).toEqual(['gun']);
   });
 
   it('чужого героя не переоснастить, а без владения модулем — отказ (ARS-3)', () => {
@@ -1557,7 +1563,8 @@ describe('hero — надеваемая пассивка (PVR-6.16)', () => {
   function moving(over: Partial<Hero>): GameState {
     const st = world();
     st.fleets = { F1: fleet('F1', 'p1', 'A') };
-    Object.assign(st.heroes!['hero:p1']!, { fleetId: 'F1', grade: 'rare', ...over });
+    // Столица — там, где стоит флот: смена в поле идёт только в ней (HPR-1.6.1).
+    Object.assign(st.heroes!['hero:p1']!, { fleetId: 'F1', grade: 'rare', home: 'A', ...over });
     return st;
   }
   const eta = (st: GameState): number =>

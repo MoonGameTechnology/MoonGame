@@ -1,5 +1,6 @@
 import { corridorBaseSpeedBonus, rankedHeroAbility, rankedPassiveBonus, vanguardEscort } from '../util/heroCardSkills';
-import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillChangeError, heroSkillLayout } from '../util/heroSkillPreset';
+import { applyHeroSkillPreset, availableHeroSkillSlots, heroSkillLayout } from '../util/heroSkillPreset';
+import { beginHeroChange, registerHeroRefit, type HeroChange } from './hero/refit';
 import { heroFlagshipUnit, heroModuleSlots, skillFitsHull } from '../state/heroFlagship';
 export { heroModuleSlots, canDemobilizeHero } from '../state/heroFlagship';
 import { registerHeroFlagship } from './hero/flagship';
@@ -357,13 +358,12 @@ function chargeOrReject(h: HandlerContext, playerId: PlayerId, cost: ResourceBag
   payCost(player.resources, cost);
 }
 
-function heroForSkillChange(h: HandlerContext, owner: PlayerId, heroId: string): Hero {
+/** The hero a kit change edits, routed through the refit rule (HPR-1.6.1, `hero/refit.ts`). */
+function heroForChange(h: HandlerContext, owner: PlayerId, heroId: string): HeroChange {
   const hero = h.state.heroes?.[heroId];
   if (!hero) return h.reject('E_NO_HERO');
   if (hero.owner !== owner) return h.reject('E_FORBIDDEN');
-  const error = heroSkillChangeError(hero);
-  if (error) return h.reject(error);
-  return hero;
+  return beginHeroChange(h, hero);
 }
 
 export function heroSkillSlots(hero: Hero, data: HandlerContext['ctx']['data']): number {
@@ -612,7 +612,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '5.1.0', // Flagship hulls only from the arsenal; skills may require a hull (HPR-1.7.2).
+  version: '5.2.0', // One refit rule: reserve free, dead for resources, a living ship at the capital for resources and time (HPR-1.6.1).
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -911,18 +911,19 @@ export const heroModule: GameModule = {
 
     registerHeroDeployment(api, { formHeroShip, heroShipUnit });
     registerHeroFlagship(api, heroModuleSlots);
+    registerHeroRefit(api);
 
     // HPR-1.2 — put an OWNED ability into a slot / take it back out. Owning and
     // wearing became two things here: `Hero.abilities` is the pool the player has
     // collected, `Hero.equipped` is what fits in the rarity's budget and can be cast.
     //
-    // Switching an owned skill is free. The signature skill stays in its slot.
+    // Where and at what price: the refit rule (`hero/refit.ts`). The signature skill stays in its slot.
     api.onAction('hero.equip', (action, h) => {
       const { heroId, abilityId } = action.payload as { heroId?: string; abilityId?: string };
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = heroForSkillChange(h, action.playerId, heroId);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       // Wearing what you don't own is the one thing this action must never allow —
       // otherwise the whole collection axis (drops, auction, ownership) is bypassed.
       // A slotted passive (PVR-6.16) is owned from `passives` and worn like an ability.
@@ -957,6 +958,7 @@ export const heroModule: GameModule = {
         return h.reject(code ?? 'E_INTERNAL');
       }
       hero.equipped = [...equipped, abilityId];
+      commit();
       h.emit('hero.equipped', { owner: action.playerId, heroId, abilityId });
     });
 
@@ -965,7 +967,7 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof abilityId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = heroForSkillChange(h, action.playerId, heroId);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const equipped = equippedOf(hero);
       if (!equipped.includes(abilityId)) return h.reject('E_NOT_EQUIPPED');
       if ((hero.stars !== undefined || h.state.players[hero.owner]?.heroSkillPresets) && hero.archetype && heroSkillLayout(hero.archetype, h.ctx.data).innate === abilityId)
@@ -974,6 +976,7 @@ export const heroModule: GameModule = {
       // on it says explicitly what is worn, which is exactly what taking a slot off
       // means. A hero grandfathered over its budget shrinks toward it, never past it.
       hero.equipped = equipped.filter((id) => id !== abilityId);
+      commit();
       h.emit('hero.unequipped', { owner: action.playerId, heroId, abilityId });
     });
 
@@ -987,20 +990,15 @@ export const heroModule: GameModule = {
     // the stack, and `deployHero` stamps the kit back onto the hull it forms. That is
     // the whole reason the field is not on the stack.
     //
-    // A DEPLOYED hero is refused (`E_HERO_DEPLOYED`): its ship is already in the field
-    // with the loadout stamped at deploy, so accepting the order would change a number
-    // the player cannot see and would not take effect until the hero next died. Refit
-    // happens between deployments. `HPR-1.6` RELAXES this to «at the capital, for
-    // resources, after a wait» — it must relax this gate, not merely add to it.
+    // Where and at what price a change lands — reserve free, dead for resources, a living
+    // ship only at the capital for resources and time — is the one refit rule of every kit
+    // axis (`hero/refit.ts`, HPR-1.6.1); the handlers below only say WHAT changes.
     api.onAction('hero.install', (action, h) => {
       const { heroId, moduleId } = action.payload as { heroId?: string; moduleId?: string };
       if (typeof heroId !== 'string' || typeof moduleId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      requireReserve(h, hero);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const arsenal = h.state.players[action.playerId]?.arsenal;
       if (arsenal && !arsenal.modules.includes(moduleId)) return h.reject('E_NOT_OWNED');
       const unit = heroShipUnit(h, hero);
@@ -1032,6 +1030,7 @@ export const heroModule: GameModule = {
         return h.reject(code);
       }
       rememberHeroModule(hero, moduleId, arsenal);
+      commit();
       h.emit('hero.installed', { owner: action.playerId, heroId, moduleId });
     });
 
@@ -1040,20 +1039,14 @@ export const heroModule: GameModule = {
       if (typeof heroId !== 'string' || typeof moduleId !== 'string') {
         return h.reject('E_BAD_PAYLOAD');
       }
-      const hero = h.state.heroes?.[heroId];
-      if (!hero) return h.reject('E_NO_HERO');
-      if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-      requireReserve(h, hero);
+      const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
       const installed = hero.modules ?? [];
       if (!installed.includes(moduleId)) return h.reject('E_NO_MODULE');
       hero.modules = installed.filter((id) => id !== moduleId);
+      commit();
       h.emit('hero.uninstalled', { owner: action.playerId, heroId, moduleId });
     });
 
   },
 };
 
-function requireReserve(h: HandlerContext, hero: Hero): void {
-  if (hero.mobilization) return h.reject('E_HERO_MOBILIZING');
-  if (hero.fleetId && h.state.fleets[hero.fleetId]) return h.reject('E_HERO_DEPLOYED');
-}
