@@ -59,6 +59,11 @@ on:
   schedule:
     - cron: '41 0 * * *'
   workflow_dispatch:
+    inputs:
+      local_signing:
+        description: Publish the locally checked image pair
+        type: boolean
+        default: false
 
 concurrency:
   group: image-${{ github.ref }}
@@ -73,7 +78,7 @@ jobs:
     # ветки: без этого условия такой запуск перезаписал бы `:main` образом, подпись которого
     # деплой (личность `image.yml@refs/heads/main`) отвергнет, и выкатка встала бы до
     # следующего merge.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.local_signing
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -231,7 +236,7 @@ jobs:
 
   publish-caddy:
     name: 'Caddy: build → приёмка → smoke → push → sign'
-    if: github.ref == 'refs/heads/main' # тег `:main` — только из `main`, см. `publish`
+    if: github.ref == 'refs/heads/main' && !inputs.local_signing # тег `:main` — только из `main`, см. `publish`
     # SEC-35 — вторая половина того же утверждения. Джоба `publish` выше сделала
     # проверяемым «что бежит в проде — то и просканировано» для образа СЕРВЕРА. У Caddy
     # этого не было: SEC-31 перевёл его на собственную сборку, но собиралась она НА ХОСТЕ
@@ -402,3 +407,41 @@ jobs:
             echo "    -f docker-compose.release.yml -f docker-compose.release-tls.yml up -d --no-build"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-local:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.local_signing
+    runs-on: averion-local-server-release
+    timeout-minutes: 20
+    permissions:
+      packages: write
+      id-token: write
+    steps:
+      - name: Publish and sign the checked local pair
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /release
+          sha256sum --strict -c SHA256SUMS
+          read -r revision < revision
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
+          image=ghcr.io/moongametechnology/moongame
+          printf '%s' "$REGISTRY_TOKEN" | skopeo login --username "$REGISTRY_USER" --password-stdin ghcr.io
+          trap 'skopeo logout ghcr.io >/dev/null' EXIT
+          for part in server caddy; do
+            repo=$image
+            if [[ $part == caddy ]]; then repo+=/caddy; fi
+            skopeo copy --digestfile "$RUNNER_TEMP/$part.digest" "docker-archive:/release/$part.tar" "docker://$repo:sha-${revision:0:12}"
+            ref="$repo@$(cat "$RUNNER_TEMP/$part.digest")"
+            actual=$(skopeo inspect --format '{{ index .Labels "org.opencontainers.image.revision" }}' "docker://$ref")
+            [[ $actual == "$revision" ]]
+            cosign sign --yes --registry-username "$REGISTRY_USER" --registry-password "$REGISTRY_TOKEN" "$ref"
+            cosign verify --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/image.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com --registry-username "$REGISTRY_USER" --registry-password "$REGISTRY_TOKEN" "$ref" >/dev/null
+          done
+          for part in caddy server; do
+            repo=$image
+            if [[ $part == caddy ]]; then repo+=/caddy; fi
+            skopeo copy --preserve-digests "docker://$repo@$(cat "$RUNNER_TEMP/$part.digest")" "docker://$repo:main"
+          done
