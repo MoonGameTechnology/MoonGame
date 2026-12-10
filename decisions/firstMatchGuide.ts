@@ -1,6 +1,6 @@
 /** Progress facts for the bot-free duel-1 lesson. Count hulls, not fleet records:
  * construction can join an existing fleet. Only the named destination counts. */
-import { heroCooldownKey, marketMinUnitPrice, matchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
+import { heroCooldownKey, marketMinUnitPrice, matchResearchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
 import { heroFlagshipUnit } from '../packages/shared-core/src/state/heroFlagship';
 
 export const GUIDE_TARGET = 'shale';
@@ -124,7 +124,7 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
   // The follow-up it queues is paid the same way, so the queue lesson leaves the treasury of
   // the later chapters as it was.
   for (const tech of [GUIDE_TECH, GUIDE_QUEUE_TECH])
-    for (const [resource, amount] of Object.entries(matchCost(next, data.technologies[tech]?.cost) ?? {}))
+    for (const [resource, amount] of Object.entries(matchResearchCost(next, data.technologies[tech]?.cost) ?? {}))
       player.resources[resource] = (player.resources[resource] ?? 0) + amount;
   const done = player.technologies?.completed ?? [];
   player.technologies = {

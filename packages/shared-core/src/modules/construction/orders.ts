@@ -9,6 +9,7 @@ import {
   type ConstructionDelay,
   type ResumeConstructionPayload,
   atInstanceCap,
+  atPlayerCap,
   damageBuildings,
   damageChosenBuildings,
   delayFirstOrder,
@@ -199,6 +200,9 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
       )
     ) {
       return h.reject('E_ALREADY_PAUSED'); // resume it instead of re-ordering fresh
+    }
+    if (atPlayerCap(h, action.playerId, payload.building)) {
+      return h.reject('E_PLAYER_LIMIT'); // чудо одно на игрока (maxPerPlayer)
     }
     placeBuildingOrder(h, planet, { kind: 'building', playerId: action.playerId, building: payload.building });
   };

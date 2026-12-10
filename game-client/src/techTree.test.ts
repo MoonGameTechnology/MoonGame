@@ -244,15 +244,17 @@ describe('дерево технологий — линия Наместника 
       const html = techTreeHtml(mainGame(council), 'p1', tab, null);
       return /<span class="tt-lead[^"]*">(.*?)<\/span>/.exec(html)?.[1] ?? '';
     };
-    // Замки «учёный» стоят только в «Командовании».
-    const gatedBranches = new Set(
-      Object.values(TECHS)
+    // Замки «учёный» стоят в «Командовании» и на капстоуне «Индустрии» (TT-5.2).
+    // Основная игра видит и узлы своего набора (`ruleset: 'main'`), а TECHS их не держит.
+    const gatedBranches = new Set<string>(
+      Object.values(data.technologies)
+        .filter((td) => !td.grantOnly && (td.ruleset === undefined || td.ruleset === 'main'))
         .filter((td) => (td.conditions ?? []).some((c) => c.type === 'has_scientist'))
         .map((td) => td.branch ?? 'space'),
     );
-    expect([...gatedBranches]).toEqual(['command']);
+    expect([...gatedBranches].sort()).toEqual(['command', 'industry']);
     for (const b of TECH_BRANCHES.map((x) => x.key))
-      expect(lead(['polymath'], b)).toBe(b === 'command' ? t('tech.curator.none') : '');
+      expect(lead(['polymath'], b)).toBe(gatedBranches.has(b) ? t('tech.curator.none') : '');
     // Выбранный лидер ветки назван и там, где замков нет.
     expect(lead(['void_admiral', 'polymath'], 'space')).toBe(
       `${t('tech.curator')} <b>${tData(data.scientists.void_admiral!.name)}</b>`,

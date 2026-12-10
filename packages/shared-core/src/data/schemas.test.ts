@@ -60,7 +60,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.110');
+    expect(data.version).toBe('0.1.111');
     for (const [id, hull] of Object.entries(data.units)) {
       if (hull.traits.includes('recon')) expect(hull.orbitalBombardment, id).toBe(false);
     }
@@ -386,6 +386,9 @@ describe('game data schema (docs/architecture.md §2)', () => {
     // отобрать доступное. Новая строка здесь = осознанное решение с замером, а не
     // побочный эффект правки контента.
     //
+    // TT-5.2 (2026-12-09) — капстоун индустрии: Звёздная кузня — новое чудо, которого до
+    // узла не было вовсе; запирает несуществовавшее, у замеров BAL не отбирает ничего.
+    //
     // FORT-5.10 (2026-09-22) — СЕДЬМАЯ строка, и по той же мерке дешёвая: щитовой контур
     // крепости стоит только на ней (`onlyOn`), заведён вместе с этим кирпичом и в минуту
     // первую недоступен по определению — до него надо изучить саму крепость. У замеров
@@ -463,6 +466,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
       'shard_payloads → unit:shard_missile',
       'spaceport_infrastructure → building:spaceport',
       'special_operations → unit:special_forces',
+      'star_forge_project → building:star_forge',
       'strike_vectors → unit:heavy_striker',
       'vehicle_works → building:factory',
       'void_fortification → building:starfort',

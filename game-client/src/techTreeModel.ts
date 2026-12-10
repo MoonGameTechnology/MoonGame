@@ -16,7 +16,7 @@ import {
   techRulesOf,
   BASE_RESEARCH_SLOTS,
   queueableTechnology,
-  matchCost,
+  matchResearchCost,
   matchHours,
 } from '../../packages/shared-core/src/index';
 import type { GameState } from '../../packages/shared-core/src/index';
@@ -206,7 +206,7 @@ export function techModel(state: GameState, me: string): TechModel {
   // Число слотов — ФОРМУЛА ЯДРА, а не её копия (CONV-5).
   const slots = clampResearchSlots(BASE_RESEARCH_SLOTS + scientistSlotBonus(seat, data));
   const queue = seat?.technologies?.queue ?? [];
-  const price = (id: string): Record<string, number> => matchCost(state, techs[id]?.cost ?? {});
+  const price = (id: string): Record<string, number> => matchResearchCost(state, techs[id]?.cost ?? {});
   const council = (seat?.scientists ?? []).map((c) => ({ id: c.id, def: data.scientists[c.id] }));
   const nodeState = (id: string): TechNodeState => {
     const td = techs[id]!;

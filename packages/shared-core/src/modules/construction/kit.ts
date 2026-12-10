@@ -130,6 +130,27 @@ export function atInstanceCap(h: HandlerContext, planet: Planet, building: strin
   return planet.buildings.filter((b) => b.type === building).length >= cap;
 }
 
+/** TT-5.2. Исчерпан ли лимит здания на игрока (`maxPerPlayer`): стоящие экземпляры на его
+ *  мирах, стройки в полёте, ждущие заказы и паузы — всё, что уже станет зданием. */
+export function atPlayerCap(h: HandlerContext, playerId: string, building: string): boolean {
+  const cap = h.ctx.data.buildings[building]?.maxPerPlayer;
+  if (cap === undefined) return false;
+  let count = 0;
+  for (const p of Object.values(h.state.planets)) {
+    if (p.owner !== playerId) continue;
+    count += p.buildings.filter((b) => b.type === building).length;
+    count += (p.buildQueue ?? []).filter((q) => q.kind === 'building' && q.building === building).length;
+    count += (p.pausedConstruction ?? []).filter((s) => s.kind === 'building' && s.building === building).length;
+  }
+  for (const e of h.state.scheduled) {
+    if (e.type !== 'construction.complete') continue;
+    const c = e.payload as CompletePayload;
+    if (c.kind === 'building' && c.building === building && c.planetId && h.state.planets[c.planetId]?.owner === playerId)
+      count += 1;
+  }
+  return count >= cap;
+}
+
 /** Юнит-гарнизон, который выставляет форт (FORT-2.2). Он `issued`: заказать его нельзя,
  *  он приходит и уходит вместе со зданием. */
 const GARRISON_UNIT = 'garrison';

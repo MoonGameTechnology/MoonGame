@@ -20,7 +20,7 @@ import type {
   UnitStack,
 } from '../state/gameState';
 import { scientistsOf } from '../state/gameState';
-import { matchCost, matchHours } from '../util/pricing';
+import { matchResearchCost, matchHours } from '../util/pricing';
 import { canAfford, payCost } from '../util/treasury';
 import { isForkSite } from '../state/forkSite';
 import type { QueueHasten } from '../util/speedup';
@@ -517,7 +517,7 @@ export function researchQueueView(
     } else if (free === 0) {
       out.push({ technology: id, wait: 'slot' });
     } else {
-      const cost = matchCost(state, data.technologies[id]!.cost);
+      const cost = matchResearchCost(state, data.technologies[id]!.cost);
       if (canAfford(purse, cost)) {
         payCost(purse, cost);
         free -= 1;
@@ -558,7 +558,7 @@ function beginResearch(
   def: TechnologyDef,
   fromQueue: boolean,
 ): void {
-  payCost(player.resources, matchCost(h.state, def.cost));
+  payCost(player.resources, matchResearchCost(h.state, def.cost));
   const completesAt = scheduleCompletion(
     h,
     technology,
@@ -607,7 +607,7 @@ function pumpResearchQueue(h: HandlerContext, playerId: string): void {
     }
     if (pick === null) break; // готовых нет — ждут предка, дня или условий
     const def = h.ctx.data.technologies[pick]!;
-    if (!canAfford(player.resources, matchCost(h.state, def.cost))) break; // правило 2
+    if (!canAfford(player.resources, matchResearchCost(h.state, def.cost))) break; // правило 2
     setQueue(tech, (tech.queue ?? []).filter((q) => q !== pick));
     beginResearch(h, player, playerId, pick, def, true);
   }
@@ -733,7 +733,7 @@ function startResearch(action: Action, h: HandlerContext): void {
   if (lock) {
     return h.reject(lock);
   }
-  if (!canAfford(player.resources, matchCost(h.state, def.cost))) {
+  if (!canAfford(player.resources, matchResearchCost(h.state, def.cost))) {
     return h.reject('E_INSUFFICIENT');
   }
   // RQ-1: тема из очереди, начатая вручную, уходит из очереди — она уже в слоте, и
