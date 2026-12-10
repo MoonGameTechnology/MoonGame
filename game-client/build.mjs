@@ -216,8 +216,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   <div id="purse"></div>
 </header>
 <nav class="holo-nav" id="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
-<button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><!-- HPR-1.8.3: героев на телефоне открывает чип (heroWindow.ts) -->
-<div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>
+<div id="devline"><button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><span id="devline-head"></span><span id="devline-status"></span></div>
 <!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
 <div id="missionpanel" role="dialog" data-i18n-aria="hud.missions.title" hidden></div>
 <div id="controlpanel" role="dialog" data-i18n-aria="hud.control.title" hidden></div>
