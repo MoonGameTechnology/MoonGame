@@ -26,6 +26,7 @@ import {
   type GameState,
   type PlayerId,
 } from '../../packages/shared-core/src/index';
+import { unitOrderRoom } from '../../packages/shared-core/src/state/construction';
 import type { Rect, SpotlightStep, StepAdvance } from './spotlight';
 
 export interface TrainingTourUi {
@@ -558,14 +559,7 @@ export function buildTrainingTour(d: TrainingTourDeps): SpotlightStep[] {
     ...details('finale', 'details'),
     ...yard('finale', 'catalog', 'infantry', 'heavy_infantry'),
     step('finale', 'recruit-select', '#constructor [data-cnhull="heavy_infantry"]', visible('#constructor.pw-fitting-open [data-cnhull="heavy_infantry"].on'), { copy: 'onb.guide.build.hire' }),
-    trainingRecruitQuantity(d),
-    step(
-      'finale',
-      'recruit',
-      '#constructor [data-cnbuild]',
-      state(() => trainingRecruits(d.world(), me) >= 8),
-      { holdClock: false },
-    ),
+    ...trainingRecruitSteps(d),
     close('finale', 'recruit-close'),
     step(
       'finale',
@@ -664,13 +658,23 @@ function carrierStrikeSteps(
   ];
 }
 
-function trainingRecruitQuantity(d: TrainingTourDeps): SpotlightStep {
-  const remaining = () => Math.max(1, 8 - trainingRecruits(d.world(), d.me));
+function trainingRecruitSteps(d: TrainingTourDeps): SpotlightStep[] {
+  const recruits = () => trainingRecruits(d.world(), d.me);
+  const batch = () => Math.min(8 - recruits(), unitOrderRoom(d.world(), 'base', 'heavy_infantry', d.data));
   const count = () => d.ui.productionCount?.() ?? 1;
-  return step('finale', 'recruit-quantity', null, {
-    on: 'state', when: () => trainingRecruits(d.world(), d.me) >= 8 || count() === remaining(),
-  }, {
-    holdClock: true,
-    selector: () => `#constructor [data-cncount="${count() < remaining() ? '+' : '-'}"]`,
-  });
+  const adjust = () => `#constructor [data-cncount="${count() < batch() ? '+' : '-'}"]`;
+  const order = '#constructor.pw-fitting-open [data-cnbuild]';
+  return [
+    step('finale', 'recruit-quantity', null, {
+      on: 'state', when: () => batch() <= 0 || count() === batch(),
+    }, { holdClock: true, selector: adjust }),
+    step('finale', 'recruit', null, { on: 'state', when: () => recruits() >= 8 }, {
+      holdClock: false,
+      selector: () => {
+        if (batch() <= 0) return null;
+        if (!d.ui.visible(order)) return '#constructor [data-cnhull="heavy_infantry"]';
+        return count() === batch() ? order : adjust();
+      },
+    }),
+  ];
 }
