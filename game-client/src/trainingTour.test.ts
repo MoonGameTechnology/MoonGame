@@ -35,7 +35,7 @@ describe('пошаговый полигон Sector Zero', () => {
       expect(selection.advance.on === 'state' && selection.advance.when()).toBe(true);
     }
   });
-  it('sets one batch of missing recruits before the order closes fitting', () => {
+  it('fits the first recruitment batch into the available production slots', () => {
     const s = world();
     s.planets.base!.garrison = [];
     const ui = trainingUiFixture();
@@ -46,9 +46,9 @@ describe('пошаговый полигон Sector Zero', () => {
       .find(step => step.id === 'finale.recruit-quantity')!;
     expect(quantity.selector?.()).toContain('data-cncount="+"');
     expect(quantity.advance.on === 'state' && quantity.advance.when()).toBe(false);
-    count = 8;
+    count = 6;
     expect(quantity.advance.on === 'state' && quantity.advance.when()).toBe(true);
-    count = 9;
+    count = 7;
     expect(quantity.selector?.()).toContain('data-cncount="-"');
     expect(quantity.advance.on === 'state' && quantity.advance.when()).toBe(false);
   });

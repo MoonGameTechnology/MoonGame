@@ -9,11 +9,12 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
 import tomllib
-import urllib.request
+from urllib.parse import urlsplit
 
 PINS = json.loads(Path(__file__).with_name("context-tools.lock.json").read_bytes())
 
@@ -31,7 +32,17 @@ def install_binary(path, arch, apply):
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
         target = Path(temp) / path.name
         url = pin["archive"].format(arch=arch)
-        with urllib.request.urlopen(url, timeout=90) as response, tarfile.open(fileobj=response, mode="r|gz") as archive:
+        source = urlsplit(url)
+        if source.scheme != "https" or source.netloc != "github.com":
+            raise ValueError("Expected an HTTPS GitHub release URL")
+        archive_path = Path(temp) / "release.tar.gz"
+        subprocess.run(
+            ["curl", "--disable", "--fail", "--silent", "--show-error", "--location",
+             "--proto", "=https", "--proto-redir", "=https", "--max-time", "90",
+             "--output", str(archive_path), "--", url],
+            check=True,
+        )
+        with tarfile.open(archive_path, "r:gz") as archive:
             for member in archive:
                 if member.name == path.name and member.isfile():
                     with target.open("wb") as out:
@@ -135,5 +146,5 @@ if __name__ == "__main__":
         group.add_argument("--" + name, action="store_const", const=name, dest="mode")
     try:
         setup(parser.parse_args().mode or "plan")
-    except (OSError, ValueError, tarfile.TarError) as error:
+    except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

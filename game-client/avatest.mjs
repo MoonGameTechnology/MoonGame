@@ -10,6 +10,7 @@
  * hub, the side's bot plays its empty seat while no AI touches a member's, present or
  * not, and the next pass opens the war. The hub reads the battle from both sides meanwhile
  * (CORP-9). Takes about two and a half minutes. */
+import { grantTestFounder } from './corpFounderFixture.mjs';
 import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -165,16 +166,7 @@ try {
   const charlie = await account('Charlie');
   const bravo = await account('Bravo');
   const outsider = await account('Outsider');
-  // The host checks both founder entitlements and level 10 before accepting a new corporation.
-  const entitlement = { premiumUntil: Date.now() + 86_400_000, premiumAddons: { founder: Date.now() + 86_400_000 } };
-  for (const id of [alpha.accountId, bravo.accountId]) {
-    await db.query('INSERT INTO commander_xp(account_id,xp) VALUES ($1,3000) ON CONFLICT(account_id) DO UPDATE SET xp=3000', [id]);
-    await db.query(
-      `INSERT INTO meta_economy_accounts(account_id,state) VALUES($1,$2::jsonb)
-       ON CONFLICT(account_id) DO UPDATE SET state=meta_economy_accounts.state || $3::jsonb`,
-      [id, JSON.stringify({ materials: [], season: {}, cosmetics: [], counters: {}, operations: {}, itemSources: {}, ...entitlement }), JSON.stringify(entitlement)],
-    );
-  }
+  for (const id of [alpha.accountId, bravo.accountId]) await grantTestFounder(db, id);
   const corpA = (await request('/corps', { token: alpha.token, body: { name: `Alpha ${suffix}` } }, 201)).corpId;
   const corpB = (await request('/corps', { token: bravo.token, body: { name: `Bravo ${suffix}` } }, 201)).corpId;
 

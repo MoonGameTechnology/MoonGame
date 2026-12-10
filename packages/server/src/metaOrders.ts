@@ -314,7 +314,9 @@ export class PostgresMetaOrders extends PostgresMarketBase implements MetaOrders
   }
 
   async all(): Promise<BuyOrder[]> {
-    const r = await this.pool.query<OrderRow>('SELECT ' + ORDER_COLS + ' FROM meta_market_orders ORDER BY created_at,id');
+    const r = await this.pool.query<OrderRow>(
+      'SELECT id,account_id,login,key,price,quantity,filled,created_at FROM meta_market_orders ORDER BY created_at,id',
+    );
     return r.rows.map(fromOrderRow);
   }
 
