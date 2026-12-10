@@ -77,6 +77,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Capacitor displays its native fallback when WebView creation fails.
+        if (this.bridge == null) return;
         // Exposed to the bundled web app (local content only) as window.VoidNative.
         WebView webView = this.bridge.getWebView();
         webView.addJavascriptInterface(new UpdaterBridge(this, webView), "VoidNative");
@@ -92,7 +94,7 @@ public class MainActivity extends BridgeActivity {
                 || uri.toString().length() > 4096) return;
         synchronized (this) { discordReturn = uri.getEncodedQuery(); }
         intent.setData(null);
-        this.bridge.getWebView().evaluateJavascript("window.dispatchEvent(new Event('void-discord-return'))", null);
+        if (this.bridge != null) this.bridge.getWebView().evaluateJavascript("window.dispatchEvent(new Event('void-discord-return'))", null);
     }
 
     @Override

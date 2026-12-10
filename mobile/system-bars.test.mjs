@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { darkSystemBars, dropViewportCover, nightWindowBackground } from './system-bars.mjs';
+import { darkSystemBars, dropViewportCover, fullscreenPage, nightWindowBackground } from './system-bars.mjs';
 
 const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">';
 
@@ -21,10 +21,17 @@ describe('dropViewportCover', () => {
   });
 });
 
+it('adds the bundled fullscreen script once and preserves the safe viewport', () => {
+  const page = fullscreenPage(`<head>${VIEWPORT}</head>`);
+  expect(page).toContain('<script src="fullscreen-resume.js" defer></script></head>');
+  expect(page).not.toContain('viewport-fit=cover');
+  expect(fullscreenPage(page)).toBe(page);
+});
+
 describe('darkSystemBars', () => {
-  it('sets SystemBars style DARK and keeps the rest of the config', () => {
+  it('sets SystemBars fullscreen with light icons and keeps the rest of the config', () => {
     const out = JSON.parse(darkSystemBars('{"appId":"a","server":{"androidScheme":"https"}}'));
-    expect(out).toEqual({ appId: 'a', server: { androidScheme: 'https' }, plugins: { SystemBars: { style: 'DARK' } } });
+    expect(out).toEqual({ appId: 'a', server: { androidScheme: 'https' }, plugins: { SystemBars: { style: 'DARK', hidden: true } } });
   });
 });
 

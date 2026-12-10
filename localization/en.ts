@@ -2857,6 +2857,7 @@ export const en: Record<string, string> = {
   'net.bad-address': 'Invalid server address',
   'net.connecting': 'Connecting: {nick}…',
   'net.error': 'Error: {code}',
+  'net.match-rules-mismatch': 'The rules for this match could not be loaded. Check for a game update.',
   'net.join-closed': 'this match is closed to new players (the entry window has elapsed)',
   'net.match-full': 'match is full — every seat is taken',
   'net.need-address': 'Enter the server address',

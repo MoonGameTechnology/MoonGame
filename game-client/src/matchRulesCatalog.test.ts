@@ -32,3 +32,17 @@ it('rejects a corrupt catalog before switching the current UI data', () => {
     config: { timeScale: 1 }, actions: [] })).toThrow('E_MATCH_RULES_MISMATCH');
   expect(hashGameDataBundle(data)).toBe(originalHash);
 });
+it('accepts a pinned historical catalog with retired skill offers after checking its original hash', () => {
+  const historical = structuredClone(data);
+  Object.assign(historical.sectorZeroShop.offers, {
+    void_attunement: { kind: 'skill', grants: 'void_attunement', amount: 1, prices: {}, weight: 2 },
+  });
+  const id = 'a'.repeat(64);
+  const version = { data: historical.version, dataHash: hashGameDataBundle(historical), manifest: `ruleset:${id}` };
+  const rules = { id, version, data: historical, config: { timeScale: 1 }, actions: [] };
+  useMatchCatalog(rules);
+  expect(data.sectorZeroShop.offers).not.toHaveProperty('void_attunement');
+  expect(hashGameDataBundle(historical)).toBe(version.dataHash);
+  historical.sectorZeroShop.offers.void_attunement!.amount++;
+  expect(() => useMatchCatalog(rules)).toThrow('E_MATCH_RULES_MISMATCH');
+});
