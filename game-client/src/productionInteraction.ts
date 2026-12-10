@@ -8,6 +8,7 @@ import type { YardHost, YardTab } from './shipyard';
 import type { BuildCategory } from './buildScreen';
 import { toggleLaneStrip } from './productionQueueView';
 import { openProductionSpeed } from './productionSpeedDialog';
+import { openCancelBuild } from './cancelBuildDialog';
 
 interface Navigation {
   planet: string;
@@ -23,6 +24,9 @@ export function productionClick(tg: HTMLElement, host: YardHost, nav: Navigation
   const cancel = tg.closest<HTMLElement>('[data-pw-cancel]')?.dataset.pwCancel;
   const resume = tg.closest<HTMLElement>('[data-pw-resume]')?.dataset.pwResume;
   if (cancel || resume) {
+    // PRD-CANCEL: × on a RUNNING order asks first and cancels it for good; a waiting
+    // order is unpaid and leaves the queue at once, as before.
+    if (cancel && openCancelBuild(host, nav.planet, Number(cancel))) return true;
     host.order(
       cancel
         ? act(host.me(), 'construction.cancel', { planetId: nav.planet, seq: Number(cancel) })

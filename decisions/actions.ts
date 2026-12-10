@@ -258,11 +258,12 @@ export const buildShip = (
     ...(troop !== undefined ? { troop } : {}),
   });
 /** Cancel an ACTIVE (already paid) building/upgrade/unit order: refunds the unbuilt
- *  share of its cost and parks it as a resumable paused site — `seq` is the order's
+ *  share of its cost and parks it as a resumable paused site, or with `discard` drops it
+ *  for good (PRD-CANCEL, the conveyor's ×) — `seq` is the order's
  *  `construction.complete` scheduled-event seq (already read off `s.scheduled`, e.g.
  *  by `activeConstruction()`). */
-export const cancelConstruction = (playerId: string, planetId: string, seq: number) =>
-  act(playerId, 'construction.cancel', { planetId, seq });
+export const cancelConstruction = (playerId: string, planetId: string, seq: number, discard = false) =>
+  act(playerId, 'construction.cancel', discard ? { planetId, seq, discard } : { planetId, seq });
 /** Resume a paused site: pays exactly what was refunded, continues from the same
  *  progress. `id` is the `PausedConstructionSite.id` (= the original order's `seq`). */
 export const resumeConstruction = (playerId: string, planetId: string, id: number) =>
