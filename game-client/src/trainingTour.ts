@@ -207,7 +207,7 @@ function trainingAssaultSteps(ui: TrainingTourUi, stage: TrainingStage, id: stri
     step(stage, `${id}-aim`, '[data-cmd="attack"]', state(() => ui.intent('assault') || started()),
       { copy: 'training.guide.assault.land' }),
     step(stage, `${id}-target`, null, state(() => started() || ui.intent(`assault-picked:${planet}`)),
-      { copy: 'hint.pick-assault', anchor: () => ui.anchor(planet), holdClock: true }),
+      { copy: 'hint.pick-assault', anchor: () => ui.anchor(planet), focus: () => ui.show(planet), reveal: () => ui.show(planet), holdClock: true }),
     ...(ui.mobile ? [step(stage, `${id}-send`, '[data-cmd="mobile-send"]', state(started),
       { copy: 'training.guide.send' })] : []),
   ];
