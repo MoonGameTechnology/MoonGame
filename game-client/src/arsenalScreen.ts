@@ -68,6 +68,7 @@ import {
 } from '../../decisions/arsenalView';
 import { moduleOfferFor } from '../../decisions/shopView';
 import { warrantsChipHtml } from './hubWallet';
+import { AUCTION_OPEN } from './auctionGate';
 import { shelfHeadHtml, shelfSearchHtml } from './shelfKit';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
@@ -291,14 +292,14 @@ function copiesHtml(s: ArsenalState, id: string): string {
   let actionable = false;
   const rows = copies
     .map((c) => {
-      const sell = !!s.view && canSell(c);
+      const sell = AUCTION_OPEN && !!s.view && canSell(c);
       const salvage = !!s.view?.salvageableItemIds.includes(c.itemId);
       if (sell || salvage) actionable = true;
       const [statusKey, cls] =
         c.origin === 'starter'
           ? ['arsenal.copy.forever', '']
           : canSell(c)
-            ? ['arsenal.copy.sellable', ' ok']
+            ? [AUCTION_OPEN ? 'arsenal.copy.sellable' : '', ' ok']
             : c.soulbound
               ? ['arsenal.copy.bound', ' bound']
               : ['arsenal.copy.no-sale', ''];
@@ -312,7 +313,7 @@ function copiesHtml(s: ArsenalState, id: string): string {
         .join(', ');
       return (
         `<div class="ar-copy"><div>${state ? `<b>${esc(state)}</b>` : ''}` +
-        `<span class="ar-copy-st${cls}">${t(statusKey)}</span></div><div class="ar-acts">` +
+        (statusKey ? `<span class="ar-copy-st${cls}">${t(statusKey)}</span>` : '') + '</div><div class="ar-acts">' +
         (sell
           ? `<button type="button" class="btn-second" data-ar-sell="${esc(c.itemId)}"${off(s.busy)}>${t('arsenal.sell')}</button>`
           : '') +
@@ -416,8 +417,10 @@ function waysHtml(s: ArsenalState, id: string, kind: 'hull' | 'module' = 'module
     recipe ? workshopWayHtml(s, view, recipe) : '',
     dropWayHtml(view, id, kind),
     forModule ? seasonWaysHtml(view, id) : '',
-    `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">⌖</i><b>${t('arsenal.way.auction')}</b></div>` +
-      `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-auction>${t('arsenal.auction.open')}</button></div></div>`,
+    AUCTION_OPEN
+      ? `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">⌖</i><b>${t('arsenal.way.auction')}</b></div>` +
+        `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-auction>${t('arsenal.auction.open')}</button></div></div>`
+      : '',
     forModule ? shopWayHtml(view, id) : '',
   ].join('');
   return `<div class="ar-sec"><h4>${t('arsenal.ways')}</h4><div class="ar-ways">${ways}</div></div>`;
@@ -487,7 +490,7 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
       : '') +
     (def?.description ? `<p class="ar-note">${esc(t(def.description))}</p>` : '') +
     confirmHtml(s) +
-    (own ? fitsHtml(s, id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : waysHtml(s, id) + fitsHtml(s, id, hulls)) +
+    (own ? fitsHtml(s, id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + (AUCTION_OPEN ? `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : '') : waysHtml(s, id) + fitsHtml(s, id, hulls)) +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="md:${esc(id)}">${t('arsenal.codex')}</button></div></div>`
   );
 }

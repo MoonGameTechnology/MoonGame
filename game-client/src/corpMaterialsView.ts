@@ -4,6 +4,7 @@ import type {
 } from '../../packages/protocol/src/corpInfrastructure';
 import { t } from '../../localization/runtime';
 import { esc, nfmt } from './format';
+import { AUCTION_OPEN } from './auctionGate';
 
 export const CORP_MATERIAL_NAMES: Record<string, string> = {
   construction_blocks: 'meta.material.construction_blocks',
@@ -116,7 +117,7 @@ export function corpMaterialsHtml(
           `<button type="button" class="btn-second" data-corpact="contribute" data-corparg="${esc(r.id)}"${r.personal < 1 || busy ? ' disabled' : ''}>${t('corp.materials.contribute')}</button></div>`,
       )
       .join('') +
-    `<button type="button" class="btn-second" data-corpact="materials-market">${t('corp.materials.market')}</button>` +
+    (AUCTION_OPEN ? `<button type="button" class="btn-second" data-corpact="materials-market">${t('corp.materials.market')}</button>` : '') +
     `<details><summary>${t('corp.materials.history')}</summary>` +
     bank.history
       .map(

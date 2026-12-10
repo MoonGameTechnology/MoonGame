@@ -15,6 +15,7 @@ import { t, tData } from '../../localization/runtime';
 import { ARSENAL_CATEGORIES, type ArsenalCategory } from '../../decisions/arsenalShelf';
 import { glyph } from './marketParts';
 import { data } from './gameData';
+import { AUCTION_OPEN } from './auctionGate';
 import { esc, nfmt } from './format';
 import { cardAmount, cardRarity } from './inventoryCard';
 import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
@@ -136,7 +137,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
     row(t('supply.tradable'), nfmt(m.tradable)) +
     row(t('supply.personal'), nfmt(m.soulbound)) +
     `</div></div>${usesHtml}` +
-    (m.tradable > 0
+    (AUCTION_OPEN && m.tradable > 0
       ? `<div class="ar-acts-row"><button type="button" class="btn-second" data-ar-auction>${t('arsenal.stock.auction')}</button></div>`
       : '') +
     '</div>'

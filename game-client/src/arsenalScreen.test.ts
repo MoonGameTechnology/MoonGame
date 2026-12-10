@@ -17,6 +17,15 @@ import {
   type ArsenalState,
 } from './arsenalScreen';
 
+/** The auction is hidden in the data (`market.closed`); these checks pin the doors it opens
+ *  again with, and the hidden ones turn the flag off per test (`auctionGate.ts`). */
+const gate = vi.hoisted(() => ({ open: true }));
+vi.mock('./auctionGate', () => ({
+  get AUCTION_OPEN() {
+    return gate.open;
+  },
+}));
+
 // REFM-5: locale pinned RU (see format.test.ts — under Node there is no browser
 // language, so the runtime would fall back to EN and the name assertions would drift).
 beforeAll(() => setLocale('ru'));
@@ -359,6 +368,20 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('data-ar-sell="drop-a"');
     expect(html).toContain('data-ar-salvage="drop-b"');
     expect(html).toContain('Верфи хватает одной копии.');
+  });
+
+  it('аукцион спрятан: у копии нет «Продать» и «Можно продать», нет двери в аукцион', () => {
+    gate.open = false;
+    try {
+      const html = arsenalDetailHtml(state({ module: 'targeting_array' }));
+      expect(html).not.toContain('data-ar-sell');
+      expect(html).not.toContain('data-ar-auction');
+      expect(html).not.toContain('Можно продать');
+      expect(html).toContain('data-ar-salvage="drop-b"');
+      expect(arsenalHtml(state({ warrants: 1250 }))).not.toContain('data-ar-auction');
+    } finally {
+      gate.open = true;
+    }
   });
 
   it('у копии видны заточка и прочность: продаётся и разбирается именно эта', () => {

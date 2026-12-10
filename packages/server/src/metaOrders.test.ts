@@ -81,6 +81,10 @@ function scenarios(make: () => Promise<Stand>): void {
         balance: 800,
       });
       expect(await s.market.balance(buyer)).toBe(800);
+      // Все открытые заказы рынка — для возврата при закрытии аукциона.
+      expect((await book.all()).filter((o) => o.accountId === buyer)).toMatchObject([
+        { id: placed.order.id, quantity: 2, filled: 0 },
+      ]);
 
       await s.arsenal.grant(item(one, seller));
       await s.arsenal.grant(item(two, seller));
@@ -114,6 +118,7 @@ function scenarios(make: () => Promise<Stand>): void {
       });
       expect(await book.cancel(buyer, placed.order.id)).toEqual({ ok: true, balance: 930 });
       expect(await book.mine(buyer)).toEqual([]);
+      expect((await book.all()).some((o) => o.accountId === buyer)).toBe(false);
       expect(await book.cancel(buyer, placed.order.id)).toEqual({
         ok: false,
         code: 'E_NO_BUY_ORDER',

@@ -41,6 +41,7 @@ import { leaveMatch, startProvingGround } from './matchLifecycle';
 import { type MetaState, parseMetaState } from './meta';
 import { initMetaEconomy } from './metaEconomyScreen';
 import { initMetaMarket } from './metaMarketScreen';
+import { AUCTION_OPEN } from './auctionGate';
 import { initNews } from './newsScreen';
 import { readRaw, writeRaw } from './prefs';
 import { portraitSrc } from './profileStudio';
@@ -198,8 +199,9 @@ export function hubTab(tab: string): void {
     game.showConnect(true);
     return;
   }
-  // Retired tabs and stale links return to the home panel instead of a blank hub.
-  if (!Object.hasOwn(HUB_PANELS, tab)) tab = 'home';
+  // Retired tabs and stale links return to the home panel instead of a blank hub; so does
+  // the hidden auction (`auctionGate.ts`).
+  if (!Object.hasOwn(HUB_PANELS, tab) || (tab === 'auction' && !AUCTION_OPEN)) tab = 'home';
   // Leaving Games hides its browser after the destination panel owns the hub.
   showHubPanel(tab);
   game.showConnect(false);
@@ -854,7 +856,9 @@ export function initHubScreen(host: HubScreenHost): void {
   document.getElementById('hub-rank')?.addEventListener('click', () => hubTab('rank'));
   document.getElementById('hub-mailbox')?.addEventListener('click', () => detach('account mailbox', openMailbox(hubAuthorizedBase, sovereignWallet.settled)));
   document.getElementById('hub-friends')?.addEventListener('click', () => hubTab('friends'));
-  document.getElementById('hub-auction')?.addEventListener('click', () => hubTab('auction'));
+  const auctionTile = document.getElementById('hub-auction');
+  if (auctionTile && AUCTION_OPEN) auctionTile.addEventListener('click', () => hubTab('auction'));
+  else if (auctionTile) auctionTile.style.display = 'none';
   document.getElementById('hub-shop')?.addEventListener('click', () => hubTab('shop'));
   document.getElementById('hub-community')?.addEventListener('click', () => hubTab('community'));
   for (const tile of Array.from(document.querySelectorAll('#hp-more .hub-tile[data-more]'))) {

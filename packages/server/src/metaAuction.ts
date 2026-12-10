@@ -71,6 +71,8 @@ export interface AuctionSettlement {
   sellerId: string;
   sellerLogin: string;
   winner?: { accountId: string; login: string };
+  /** `withdraw`: лидер, которому вернули ставку. */
+  bidder?: { accountId: string; login: string };
 }
 
 export interface BidResult {
@@ -152,6 +154,9 @@ export interface MetaAuctions {
   ): Promise<MetaMarketResult<BidResult>>;
   /** Закрыть торги, чьё время вышло к `now`: предмет лидеру, выручка продавцу. */
   settleDue(): Promise<AuctionSettlement[]>;
+  /** Снять лот без исхода (аукцион закрыт владельцем): ставка лидера возвращается, предмет
+   *  остаётся у продавца. `null` — лота уже нет. */
+  withdraw(listingId: string): Promise<AuctionSettlement | null>;
 }
 
 const validTradeId = (tradeId: string): boolean => tradeId.length > 0 && tradeId.length <= 128;
@@ -360,6 +365,28 @@ export class MemoryMetaAuctions implements MetaAuctions {
       if (done) settled.push(done);
     }
     return settled;
+  }
+
+  withdraw(listingId: string): Promise<AuctionSettlement | null> {
+    const found = this.p.lots.get(listingId);
+    if (!isAuction(found)) return Promise.resolve(null);
+    const accounts = [found.sellerId, ...(found.auction.leader ? [found.auction.leader.accountId] : [])];
+    return this.p.run(accounts, async () => {
+      const lot = this.p.lots.get(listingId);
+      if (!isAuction(lot)) return null;
+      this.p.lots.delete(listingId);
+      const leader = lot.auction.leader;
+      if (leader) {
+        this.p.setWallet(leader.accountId, (await this.p.wallet(leader.accountId)) + leader.amount);
+        this.p.journal({ accountId: leader.accountId, delta: leader.amount, reason: 'bid-refund', listingId, at: this.p.now() });
+      }
+      return {
+        listingId,
+        sellerId: lot.sellerId,
+        sellerLogin: lot.sellerLogin,
+        ...(leader ? { bidder: { accountId: leader.accountId, login: leader.login } } : {}),
+      };
+    });
   }
 }
 
@@ -604,5 +631,32 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
       if (done) settled.push(done);
     }
     return settled;
+  }
+
+  async withdraw(listingId: string): Promise<AuctionSettlement | null> {
+    const found = await this.pool.query<{ seller_id: string; bid_account: string | null }>(
+      'SELECT seller_id,bid_account FROM meta_market_listings WHERE id=$1 AND ends_at IS NOT NULL',
+      [listingId],
+    );
+    const row = found.rows[0];
+    if (!row) return null;
+    const accounts = [row.seller_id, ...(row.bid_account ? [row.bid_account] : [])];
+    return this.transaction(accounts, async (c) => {
+      const q = await c.query<AuctionRow>(AUCTION_LOCK, [listingId]);
+      if (!q.rows[0]) return null;
+      const lot = fromAuctionRow(q.rows[0]);
+      const leader = lot.auction.leader;
+      if (leader) {
+        await this.lockWallets(c, [leader.accountId]);
+        await this.move(c, leader.accountId, leader.amount, 'bid-refund', listingId, this.now());
+      }
+      await c.query('DELETE FROM meta_market_listings WHERE id=$1', [listingId]);
+      return {
+        listingId,
+        sellerId: lot.sellerId,
+        sellerLogin: lot.sellerLogin,
+        ...(leader ? { bidder: { accountId: leader.accountId, login: leader.login } } : {}),
+      };
+    });
   }
 }

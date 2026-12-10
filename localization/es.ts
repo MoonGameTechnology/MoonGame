@@ -3670,6 +3670,7 @@ export const es: Record<string, string> = {
   'hub.android.qr': 'Código QR para descargar la aplicación',
   'hub.tile.updates': 'Novedades',
   'hub.wallet.auction': 'Títulos: {n}. Abrir subasta',
+  'hub.wallet.warrants': 'Títulos: {n}',
   'hud.back.title': 'Atrás',
   'hud.command-details': 'Detalles de flota',
   'hud.mobile.arrives-in': 'En {t}',

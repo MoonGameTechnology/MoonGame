@@ -6,6 +6,7 @@ import type { ShelfView } from './auctionShelf';
 import { registerMetaAuctionRoutes } from './metaAuctionApi';
 import { registerMetaOrderRoutes } from './metaOrdersApi';
 import { MAX_BUY_ORDERS } from './metaOrders';
+import { closeMarket } from './marketClosure';
 
 /** Торговля — спам- и абьюз-поверхность (`economy-roadmap.md` EC-0.3: wash-trading
  *  сдерживается лимитом сделок в окне), поэтому ПИШУЩИЕ маршруты делят per-IP бюджет —
@@ -33,6 +34,10 @@ export interface MetaMarketApiDeps {
   rateWindowMs?: number;
   /** Период закрытия истёкших торгов; 0 — только при обращениях (тесты). */
   auctionSweepMs?: number;
+  /** Аукцион спрятан (`market.closed` в `data/metaEconomy.json`, резолюция 2026-12-09): новые
+   *  лоты, покупки, ставки и заказы — `E_MARKET_CLOSED`; всё выставленное при старте
+   *  возвращается владельцам (`marketClosure.ts`). Кошелёк и отмены работают. */
+  closed?: boolean;
 }
 
 export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiDeps): void {
@@ -85,6 +90,10 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
       void reply.code(429);
       return null;
     }
+    if (requireTrading && deps.closed) {
+      void reply.code(403);
+      return null;
+    }
     const identity = await who(request, reply);
     if (identity && requireTrading && deps.canTrade && !(await deps.canTrade(identity.accountId))) {
       void reply.code(403);
@@ -98,7 +107,9 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
       reply.statusCode === 429
         ? 'E_RATE_LIMIT'
         : reply.statusCode === 403
-          ? 'E_LEVEL_REQUIRED'
+          ? deps.closed
+            ? 'E_MARKET_CLOSED'
+            : 'E_LEVEL_REQUIRED'
           : 'E_AUTH',
   });
 
@@ -117,16 +128,11 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
     }
   };
 
+  const kit = { guarded, writeGate, gateError, changed, shelfLimit };
   const auctions = registerMetaAuctionRoutes(
     app,
     deps.market.auctionHouse(),
-    {
-      guarded,
-      writeGate,
-      gateError,
-      changed: (identity, request) => changed(identity, request),
-      shelfLimit,
-    },
+    kit,
     async (settled) => {
       for (const s of settled) {
         await deps
@@ -135,21 +141,17 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
         if (s.winner) await deps.onChanged?.(s.winner).catch(() => undefined);
       }
     },
-    deps.auctionSweepMs,
+    deps.closed ? 0 : deps.auctionSweepMs,
   );
-  const orders = registerMetaOrderRoutes(app, deps.market.orderBook(), {
-    guarded,
-    writeGate,
-    gateError,
-    changed: (identity, request) => changed(identity, request),
-    shelfLimit,
-  });
+  const orders = registerMetaOrderRoutes(app, deps.market.orderBook(), kit);
+  // Закрытый рынок: обзор ждёт возврата при старте, чтобы игрок сразу увидел свои Варранты.
+  const closing = deps.closed ? closeMarket(deps.market, app.log, deps.onChanged) : null;
 
   app.get('/meta-market', async (request, reply) =>
     guarded(reply, async () => {
       const identity = await who(request, reply);
       if (!identity) return { error: 'E_AUTH' as const };
-      await auctions.settle();
+      await (closing ?? auctions.settle());
       const [balance, listings, history, materialListings, canTrade, shelf] = await Promise.all([
         deps.market.balance(identity.accountId),
         deps.market.listings(),

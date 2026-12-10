@@ -757,7 +757,7 @@ const server = createMultiplayerServer({
           registerMetaMarketApi(scope, { market: stores.metaMarket, identify,
             onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
             canTrade: async (accountId) => (await stores.commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
-            minimumAccountXp: metaCatalog.market.minimumAccountXp, ...shelfByXp(metaCatalog.market.shelf, (accountId) => stores.commanderStore.xpOf(accountId)) });
+            minimumAccountXp: metaCatalog.market.minimumAccountXp, closed: metaCatalog.market.closed === true, ...shelfByXp(metaCatalog.market.shelf, (accountId) => stores.commanderStore.xpOf(accountId)) });
           // Corp-arsenal rentals (ARS-6) — head/officer hands out a corp item.
           registerCorpArsenalProductionApi(scope, { store: stores.metaEconomy, corps: stores.corpStore }, identify);
           registerCorpArsenalApi(scope, { service: corpArsenalService, identify });
