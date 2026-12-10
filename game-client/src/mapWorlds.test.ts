@@ -417,7 +417,7 @@ describe('REFM-235 — схема и области', () => {
 
   it('имена областей проступают при отдалении и гаснут вблизи; карта без областей молчит', async () => {
     const { worlds, env, camera, frame, game, catalog, prefs, fog } = await boot();
-    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
+    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.5 }));
     // У Фронтира областей нет: обводку (`strokeText`) получают только подписи миров.
     expect(frame.named('strokeText').filter((k) => !frame.named('fillText').some((f) => f.args[0] === k.args[0]))).toEqual([]);
     const { provingGroundState, mapRegions } = await import('../../packages/client/src/gameData');
@@ -431,12 +431,12 @@ describe('REFM-235 — схема и области', () => {
       .filter((l) => camera.visible(camera.world(l), 240));
     expect(labels.length).toBeGreaterThan(0);
     frame.calls.length = 0;
-    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
+    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.5 }));
     for (const l of labels) {
       const c = camera.world(l);
       const text = l.text.toUpperCase();
       const halo = call(frame.calls, 'strokeText', text, c.x, c.y)!;
-      expect([halo.stroke, halo.width, halo.alpha]).toEqual(['rgba(4,10,12,.35)', 2, 0.75]);
+      expect([halo.stroke, halo.width, halo.alpha]).toEqual(['rgba(4,10,12,.35)', 2, 0.5]);
       const ink = call(frame.calls, 'fillText', text, c.x, c.y)!;
       expect([ink.fill, ink.font]).toEqual(['rgba(200,226,236,.5)', '300 12px ui-sans-serif, system-ui, sans-serif']);
     }
@@ -449,7 +449,7 @@ describe('REFM-235 — схема и области', () => {
     frame.calls.length = 0;
     prefs.setRegionNames(false);
     try {
-      worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
+      worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.5 }));
       expect(regionHalo()).toEqual([]);
       expect(frame.named('fillText')).toEqual(worldText);
     } finally {
@@ -458,12 +458,30 @@ describe('REFM-235 — схема и области', () => {
     // Имя области за экраном не пишется.
     frame.calls.length = 0;
     camera.setView({ scale: 1, x: 1e6, y: 1e6 });
-    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.25 }));
+    worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 0.5 }));
     expect(regionHalo()).toEqual([]);
     camera.setView({ scale: 1, x: 0, y: 0 });
     frame.calls.length = 0;
     worlds.drawWorlds(0, LOD({ art: 0, provinceDetail: 1 }));
     expect(regionHalo()).toEqual([]);
+  });
+
+  it('на общем плане над территорией крупно пишется имя игрока, а имена миров уходят', async () => {
+    const { worlds, frame, palette, home, name, env } = await boot();
+    // Владелец — как его знает зритель: его отдаёт слой карты (`knownOwner`).
+    vi.stubGlobal('document', { createElement: () => fakeCanvas().ctx, getElementById: () => ({ addEventListener() {} }) });
+    (await import('./mapLayer')).initMapLayer({ world: () => env.world, me: () => 'p1' } as never);
+    worlds.drawWorlds(0, LOD({ art: 0, detail: 0, provinceDetail: 0 }));
+    const names = frame.named('fillText');
+    expect(names.some((k) => k.args[0] === name(home.id))).toBe(false);
+    const empire = frame.named('strokeText');
+    expect(empire.length).toBeGreaterThan(0);
+    const ink = names.find((k) => k.args[0] === empire[0]!.args[0])!;
+    expect(ink.fill).toBe(palette.ownerColor('p1'));
+    // Вблизи имени игрока нет.
+    frame.calls.length = 0;
+    worlds.drawWorlds(0, LOD({ art: 0, detail: 0, provinceDetail: 0.5 }));
+    expect(frame.named('fillText').some((k) => k.args[0] === empire[0]!.args[0])).toBe(false);
   });
 
   it('за экраном не рисуется ничего', async () => {
