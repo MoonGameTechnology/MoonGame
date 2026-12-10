@@ -78,7 +78,7 @@ import { THIRD_MAP, rivalSortie } from '../../decisions/academyThirdSide';
 import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
 import { playerOrder } from './orderPipeline';
 import { chooseLesson, lessonSteps } from './galacticLessons';
-import { qualifications, recordLesson } from './lessonQualifications';
+import { qualifications, recordLesson, startLessonTicket } from './lessonQualifications';
 import { HUD_ORIENTATION_TOUR } from './onboardingTour';
 import { buildSetupConfig, prepareGuidedSetup } from './setupScreen';
 import { invalidatePanel, renderPanel } from './sidePanel';
@@ -88,6 +88,7 @@ import type { Rect, SpotlightStep, TourResult } from './spotlight';
 import { type RunningTour, startTour } from './spotlightDom';
 import { activeConstruction, coreQueue } from './worldQueries';
 import type { TutorialGuide } from '../../packages/client/src/tutorialAnalytics';
+import { detach } from './detach';
 import { readLocal, writeLocal } from './localStore';
 
 declare const __PLAYER_BUILD__: boolean;
@@ -97,6 +98,8 @@ export interface GuideFlowHost {
   /** Мир на экране. */
   world(): GameState;
   syncLessonProgress?(): void;
+  /** Сессия аккаунта для билета урока; без неё урок проходится, но награды не будет. */
+  authorize?(): Promise<{ base: string; token: string } | null>;
   lessonAmbience?(on: boolean): void;
   /** Своё место. */
   me(): string;
@@ -285,6 +288,9 @@ const myWorldCount = (): number =>
 // ONB-2: start a bot-free solo sandbox and arm the guided first match over its HUD.
 export function startGuidedMatch(lesson?: GalacticLesson): void {
   prepareGuidedSetup(); // a bot-free solo sandbox on a deterministic homeworld
+  const authorize = game.authorize;
+  if (lesson && authorize)
+    detach('lesson ticket', startLessonTicket(game.callsign(), lesson, authorize));
   pendingGuide = () => {
     const trainingHome = lesson && live().planets[LESSON_HOME];
     const home =

@@ -20,6 +20,7 @@ import { botFriendParty } from './friendService';
 import { botProfileTotals } from './botStartingCareer';
 import type { BotRosterStore } from './botRoster';
 import { slidingWindowIpLimiter } from './rateLimit';
+import { lessonTickets } from './lessonTicket';
 
 export interface ProfileApiDeps {
   profiles: ProfileStore;
@@ -36,6 +37,9 @@ export interface ProfileApiDeps {
   /** Pays reached medal degrees not paid yet (`medalRewards.ts`). */
   medalRewards?(accountId: string, lesson?: GalacticLesson): Promise<MedalRewardGrant[]>;
   identify(request: FastifyRequest): Promise<Identity | null>;
+  /** Key of the lesson tickets (`lessonTicket.ts`); defaults to env `AUTH_JWT_SECRET`. */
+  lessonTicketSecret?: string;
+  now?(): number;
 }
 
 /** The stored look minus anything the account no longer holds: a card never wears what
@@ -48,7 +52,9 @@ function wornLooks(stored: ProfileAppearance, owned: readonly string[]): Profile
 
 /** Public to other signed-in players; deliberately excludes email, currency and private match state. */
 export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): void {
-  const limited = slidingWindowIpLimiter({ now: Date.now, max: 120, windowMs: 60_000 });
+  const now = deps.now ?? Date.now;
+  const limited = slidingWindowIpLimiter({ now, max: 120, windowMs: 60_000 });
+  const tickets = lessonTickets(deps.lessonTicketSecret ?? process.env.AUTH_JWT_SECRET);
   const view = async (id: string, login: string, owner = true): Promise<PlayerProfile> => {
     const [stored, progress, xp, premiumUntil, cosmetics] = await Promise.all([
       deps.profiles.appearance(id),
@@ -171,13 +177,28 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     await deps.profiles.save(who.accountId, appearance);
     return view(who.accountId, user.login);
   });
-  // Solo lessons report only an allowlisted qualification. The account, reward and cap are server-owned.
-  app.post<{ Params: { lesson: string } }>('/profiles/rewards/tutorial/:lesson', { bodyLimit: 64 }, async (request, reply) => {
+  // A lesson starts with a server ticket; its reward is paid only against that ticket, once
+  // the lesson could have been played (`lessonTicket.ts`). The account, reward and cap are
+  // server-owned.
+  app.post<{ Params: { lesson: string } }>('/profiles/rewards/tutorial/:lesson/start', { bodyLimit: 64 }, async (request, reply) => {
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const who = await deps.identify(request);
     if (!who) return reply.code(401).send({ error: 'E_AUTH' });
     const lesson = request.params.lesson;
     if (!isGalacticLesson(lesson)) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+    reply.header('cache-control', 'no-store');
+    return { ticket: tickets.issue(who.accountId, lesson, now()) };
+  });
+  app.post<{ Params: { lesson: string } }>('/profiles/rewards/tutorial/:lesson', { bodyLimit: 256 }, async (request, reply) => {
+    if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    const who = await deps.identify(request);
+    if (!who) return reply.code(401).send({ error: 'E_AUTH' });
+    const lesson = request.params.lesson;
+    if (!isGalacticLesson(lesson)) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+    const ticket = (request.body as { ticket?: unknown } | null | undefined)?.ticket;
+    const checked = tickets.check(who.accountId, lesson, ticket, now());
+    if (checked === 'E_LESSON_TICKET') return reply.code(403).send({ error: checked });
+    if (checked === 'E_LESSON_TOO_SOON') return reply.code(409).send({ error: checked });
     if (!deps.medalRewards) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
     await deps.medalRewards(who.accountId, lesson);
     await deps.profiles.credit('training:' + lesson, [{ accountId: who.accountId, progress: { [`lesson-${lesson}`]: 1 } }]);
@@ -187,10 +208,15 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     reply.header('cache-control', 'no-store');
     return { lesson };
   });
+  // The tutorial medal is earned by the practice lessons the server has paid, never by
+  // the client's word: this claim only confirms it (the lesson claim above credits it).
   app.post('/profiles/rewards/tutorial', { bodyLimit: 64 }, async (request, reply) => {
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const who = await deps.identify(request);
     if (!who) return reply.code(401).send({ error: 'E_AUTH' });
+    const progress = await deps.profiles.progress(who.accountId);
+    if (!academyComplete(id => !!progress[`lesson-${id}`]))
+      return reply.code(403).send({ error: 'E_TUTORIAL_INCOMPLETE' });
     await deps.profiles.credit(`tutorial:${who.accountId}`, [
       { accountId: who.accountId, progress: { tutorial: 1 } },
     ]);
