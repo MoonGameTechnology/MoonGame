@@ -26,6 +26,11 @@ name: Android APK (Averion)
 # (слияние авто-мержем push-событий не порождает).
 on:
   workflow_dispatch:
+    inputs:
+      local_player:
+        description: Publish only the site player APK (isolated one-job runner)
+        type: boolean
+        default: false
   schedule:
     - cron: '23 2 * * 1,4'
   push:
@@ -206,36 +211,23 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.local_player && 'averion-local-player-release' || 'ubuntu-latest' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - profile: dev
-            html: void-dominion.html
-            vn_prefix: alpha
-            app_id: com.voiddominion.prototype
-            release_tag: alpha
-            asset: void-dominion-alpha.apk
-            release_title: Averion — Alpha (rolling, dev client)
-          - profile: player
-            html: void-dominion-player.html
-            vn_prefix: player
-            app_id: com.voiddominion.player
-            release_tag: player
-            asset: void-dominion-player.apk
-            release_title: Averion — Player (rolling)
+        profile: ${{ fromJSON(inputs.local_player && '["player"]' || '["dev","player"]') }}
     # Matrix values are consumed through env (never inline ${{ }} in run bodies) —
     # keeps run scripts injection-free by construction (zizmor template-injection).
     env:
       PROFILE: ${{ matrix.profile }}
       RUSTORE_PUSH_PROJECT_ID: ${{ matrix.profile == 'player' && vars.RUSTORE_PUSH_PLAYER_PROJECT_ID || '' }}
-      HTML: ${{ matrix.html }}
-      VN_PREFIX: ${{ matrix.vn_prefix }}
-      APP_ID: ${{ matrix.app_id }}
-      RELEASE_TAG: ${{ matrix.release_tag }}
-      ASSET: ${{ matrix.asset }}
-      RELEASE_TITLE: ${{ matrix.release_title }}
+      HTML: ${{ matrix.profile == 'player' && 'void-dominion-player.html' || 'void-dominion.html' }}
+      VN_PREFIX: ${{ matrix.profile == 'player' && 'player' || 'alpha' }}
+      APP_ID: ${{ matrix.profile == 'player' && 'com.voiddominion.player' || 'com.voiddominion.prototype' }}
+      RELEASE_TAG: ${{ matrix.profile == 'player' && 'player' || 'alpha' }}
+      ASSET: ${{ matrix.profile == 'player' && 'void-dominion-player.apk' || 'void-dominion-alpha.apk' }}
+      RELEASE_TITLE: ${{ matrix.profile == 'player' && 'Averion — Player (rolling)' || 'Averion — Alpha (rolling, dev client)' }}
       # The game server the APK's address field starts on until the player connects
       # elsewhere (mobile/inject-build.mjs → decisions/serverAddress.ts, rule 8): the
       # playtest server. Its ALLOWED_ORIGINS must include the APK origin http://localhost.
@@ -265,12 +257,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-          cache: 'pnpm'
+          cache: ${{ !inputs.local_player && 'pnpm' || '' }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Limit Gradle resources on the production VPS
+        if: inputs.local_player
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties" <<'PROPERTIES'
+          org.gradle.jvmargs=-Xmx1280m -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=512m
+          org.gradle.workers.max=2
+          PROPERTIES
 
       # Квота Actions artifact storage исчерпана (2026-11-28): publish НЕ получает APK
       # через артефакты, а собирает unsigned release сам — как и до появления артефактной
@@ -336,6 +337,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.APK_RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.APK_RELEASE_KEYSTORE_PASSWORD }}
+          KEYSTORE_DIRECTORY: ${{ inputs.local_player && '/tmp' || runner.temp }}
         run: |
           set -euo pipefail
           umask 077
@@ -343,7 +345,7 @@ jobs:
             echo "::error::APK_RELEASE_KEYSTORE_BASE64 / APK_RELEASE_KEYSTORE_PASSWORD are missing from the android-release environment."
             exit 1
           fi
-          KEYSTORE_FILE="$RUNNER_TEMP/apk-release.p12"
+          KEYSTORE_FILE=$(mktemp "$KEYSTORE_DIRECTORY/apk-release.XXXXXX.p12")
           trap 'rm -f "$KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
@@ -371,8 +373,8 @@ jobs:
 
       # The signed manifest is the trust root of the site updater: installed APKs accept
       # only metadata signed by this key and install only bytes with the signed SHA-256.
-      # The private key lives ONLY in the protected environment secret (never on the VPS); without it, or with a
-      # key that does not pair with mobile/distribution.json, the build stops here.
+      # The protected environment provides the private key only for this step. A missing
+      # key or one that does not pair with mobile/distribution.json stops publication.
       - name: Generate the signed site release manifest from the verified APK
         env:
           APK_MANIFEST_SIGNING_KEY: ${{ secrets.APK_MANIFEST_SIGNING_KEY }}
@@ -392,7 +394,17 @@ jobs:
       # while ghcr.io's registry API is directly reachable and gives a real, verified
       # digest. Best-effort (continue-on-error): a Sigstore hiccup shouldn't block
       # shipping an APK update to players.
+      - name: Sign APK build provenance with the isolated runner's pinned cosign
+        if: inputs.local_player
+        continue-on-error: true
+        run: |
+          APK=release/app-release.apk
+          cosign sign-blob --yes "$APK" \
+            --output-signature "$APK.sig" \
+            --output-certificate "$APK.cert"
+
       - name: Sign APK build provenance with cosign (SEC-7, keyless)
+        if: "!inputs.local_player"
         continue-on-error: true
         env:
           COSIGN_EXPERIMENTAL: '1'
