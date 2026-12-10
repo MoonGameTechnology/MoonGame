@@ -99,9 +99,14 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
     troop: id.optional(),
   }),
   // construction.ts — cancel an ACTIVE order (refund the unbuilt share, pause it) by
-  // the `scheduled` event's `seq`; resume a paused one (pay the remainder, continue
+  // the `scheduled` event's `seq`; with `discard` the order is dropped instead of
+  // paused (PRD-CANCEL); resume a paused one (pay the remainder, continue
   // from the same progress) by its `PausedConstructionSite.id` (= the original `seq`).
-  'construction.cancel': z.object({ planetId: id, seq: z.number().int().nonnegative() }),
+  'construction.cancel': z.object({
+    planetId: id,
+    seq: z.number().int().nonnegative(),
+    discard: z.boolean().optional(),
+  }),
   'construction.resume': z.object({ planetId: id, id: z.number().int().nonnegative() }),
   // technology.ts
   'technology.research': z.object({ technology: id }),

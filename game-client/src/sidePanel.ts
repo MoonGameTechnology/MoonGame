@@ -131,6 +131,7 @@ import { seesDetails } from './mapFog';
 import { forgetAimPointer, pointers } from './mapInput';
 import { youColor } from './mapPalette';
 import { playerOrder } from './orderPipeline';
+import { openCancelBuild } from './cancelBuildDialog';
 import { afterRebuild, FORGOTTEN, keepScroll, panelChanged } from './panelCache';
 import { pickPanel } from './panelSelect';
 import { parseBuildAnchor, quickBuildOrder } from './quickBuild';
@@ -737,8 +738,8 @@ function onSideClick(ev: MouseEvent): void {
     // самом приказе (CMB-4), поэтому «атака» здесь и правда атака, а не заявка на неё.
     playerOrder(engageFleet(ME, selFleet!, arg));
   } else if (act === 'cancelbuild') {
-    // The active order only — refunds the unbuilt share and pauses it (resumable).
-    playerOrder(cancelConstruction(ME, selPlanet!, Number(arg)));
+    // PRD-CANCEL: asks first, then drops the running order for good (`cancelBuildDialog.ts`).
+    if (!openCancelBuild({ state: () => game.world(), me: () => ME, order: playerOrder }, selPlanet!, Number(arg))) playerOrder(cancelConstruction(ME, selPlanet!, Number(arg)));
   } else if (speedupAct(act ?? '', arg ?? '', ME)) { /* TEC-3.2: ускорить или закончить стройку — speedupButtons.ts */
   } else if (act === 'resumebuild') {
     playerOrder(resumeConstruction(ME, selPlanet!, Number(arg)));

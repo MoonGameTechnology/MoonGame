@@ -98,8 +98,9 @@ describe('BAL-12 — слой has_scientist в отчёте', () => {
 
   it('на ЖИВЫХ данных слой читается так, как его описал кирпич', () => {
     // Сторож: сегодня `has_scientist` стоит на линии «Хранителя», и она за окном
-    // стандартного прогона (14 дней против `dayGate: 15`), и на линии Наместника (BAL-19):
-    // своих ворот дня у неё нет, её держит цепочка за «Имперской канцелярией» (день 12).
+    // стандартного прогона (14 дней против `dayGate: 15`), на линии Наместника (BAL-19):
+    // своих ворот дня у неё нет, её держит цепочка за «Имперской канцелярией» (день 12), и
+    // на капстоуне индустрии «Звёздная кузня» (TT-5.2, тоже день 15).
     // Появится ещё такой узел или сдвинется гейт — тест заставит переписать разбор, а не
     // унаследовать его.
     const live = scientistGatedNodes(data.technologies, data.scientists, new Map(), 14);
@@ -108,14 +109,12 @@ describe('BAL-12 — слой has_scientist в отчёте', () => {
       'viceroyalties',
       'military_governorates',
       'imperial_protectorate',
+      'star_forge_project',
     ]);
-    expect(live[0]).toMatchObject({
-      branch: 'command',
-      scientist: null,
-      hasLeader: true,
-      outsideWindow: true,
-    });
-    for (const row of live.slice(1)) {
+    for (const [i, branch] of [[0, 'command'], [4, 'industry']] as const) {
+      expect(live[i]).toMatchObject({ branch, scientist: null, hasLeader: true, outsideWindow: true });
+    }
+    for (const row of live.slice(1, 4)) {
       expect(row).toMatchObject({ branch: null, scientist: 'viceroy', hasLeader: true });
     }
   });

@@ -11,6 +11,9 @@ export interface MatchPricing {
   hours?: number;
   /** Construction and upgrade price multiplier for new matches. */
   buildingCost?: number;
+  /** Research price multiplier on top of `cost` (TT-5.1): research pays off only if it costs
+   *  less than the army it competes with. No field means ×1. */
+  researchCost?: number;
   /** Additional construction/upgrade/repair multiplier, pinned at match creation. */
   buildingHours?: number;
   /** Additional unit production/mobilization multiplier. No field means ×1. */

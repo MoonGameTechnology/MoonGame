@@ -211,6 +211,16 @@ export function buildingDossier(id: string, level: number): Dossier | null {
         name,
         body: t('dossier.building.fabricator', { m: out(lv.produces.microelectronics), per }),
       };
+    case 'star_forge':
+      return {
+        name,
+        // TT-5.2: очки — тем же делителем, которым их считает ядро (`provinceBuildingScore`).
+        body: t('dossier.building.star-forge', {
+          m: out(lv.produces.microelectronics),
+          per,
+          s: hl(Math.floor(def.scoreValue / data.scoring.buildingDivisor)),
+        }),
+      };
     default:
       return { name, body: t('dossier.building.default') };
   }

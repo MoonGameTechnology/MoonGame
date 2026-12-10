@@ -12,7 +12,7 @@ export { playablePlayerIds } from './state/playableSeats';
 export { Rng, seedRng, type RngState } from './rng/rng';
 
 // Цены партии (основная игра дороже каталога, резолюция владельца 2026-10-18)
-export { matchCost, matchUnitCost, matchHours, matchBuildingHours, matchUnitHours, matchStart } from './util/pricing';
+export { matchCost, matchResearchCost, matchUnitCost, matchHours, matchBuildingHours, matchUnitHours, matchStart } from './util/pricing';
 
 // State model
 export {
@@ -716,7 +716,7 @@ export {
   controlLimitBonus,
   armyUpkeepSurcharge,
 } from './modules/technology';
-export { constructionModule, hasShipyard, unitBuildSiteBlocker, unitYardLevelBlocker } from './modules/construction';
+export { constructionModule, hasShipyard, orderSpec, unitBuildSiteBlocker, unitYardLevelBlocker } from './modules/construction';
 export { coverPoints, worldDamageReduction } from './util/worldCover';
 export { arsenalSyncModule } from './modules/arsenalSync';
 export { stationModule, STATION_COST, STATION_CORE } from './modules/station';

@@ -64,6 +64,7 @@ const data: GameData = parseGameData({
     // RULES-2: здание, которому каталог РАЗРЕШАЕТ стоять в двух экземплярах —
     // сторож ниже проверяет, что лимит берётся из данных, а не зашит в редьюсере.
     turret: { name: 'Turret', cost: { metal: 10 }, buildTimeHours: 1, maxPerPlanet: 2 },
+    forge: { name: 'Forge', cost: { metal: 10 }, buildTimeHours: 1, maxPerPlayer: 1 },
     shipyard: {
       name: 'Shipyard',
       cost: { metal: 100 },
@@ -672,6 +673,28 @@ describe('construction module — building levels and upgrades', () => {
     ];
     const st = stateWith({ players: [player('p1', { metal: 100 })], planets: [a] });
     expect(errCode(kernel.applyAction(st, construct('turret'), ctx(0)))).toBe('E_ALREADY_BUILT');
+  });
+
+  // TT-5.2: чудо одно на ИГРОКА — второй мир его не заложит, пока первое стоит, строится,
+  // ждёт в очереди или на паузе; у соседа свой лимит.
+  it('maxPerPlayer: второе чудо на другом мире отбивается E_PLAYER_LIMIT', () => {
+    const kernel = createKernel([constructionModule]);
+    const st = stateWith({
+      players: [player('p1', { metal: 100 }), player('p2', { metal: 100 })],
+      planets: [planet('A', 'p1'), planet('B', 'p1'), planet('C', 'p2')],
+    });
+    const first = okApply(kernel.applyAction(st, construct('forge', 'A'), ctx(0)));
+    expect(errCode(kernel.applyAction(first.state, construct('forge', 'B'), ctx(0)))).toBe('E_PLAYER_LIMIT');
+    const built = okAdvance(kernel.advanceTo(first.state, ctx(HOUR)));
+    expect(errCode(kernel.applyAction(built.state, construct('forge', 'B'), ctx(HOUR)))).toBe('E_PLAYER_LIMIT');
+    okApply(kernel.applyAction(built.state, construct('forge', 'C', 'p2'), ctx(HOUR)));
+  });
+
+  it('maxPerPlayer: чудо на ПОТЕРЯННОМ мире лимит освобождает', () => {
+    const kernel = createKernel([constructionModule]);
+    const lost = planet('A', 'p2', ['forge']);
+    const st = stateWith({ players: [player('p1', { metal: 100 })], planets: [lost, planet('B', 'p1')] });
+    okApply(kernel.applyAction(st, construct('forge', 'B'), ctx(0)));
   });
 
   // RULES-2.1: upgrade addresses a SPECIFIC instance by uid when maxPerPlanet > 1.

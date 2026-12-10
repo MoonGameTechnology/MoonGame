@@ -515,6 +515,11 @@ export const BuildingDefSchema = z.object({
    *  всём каталоге стоит дефолт 1; полноценная поддержка — отдельный кирпич
    *  (адресация экземпляра + меню + локальная очередь + бот), см. `docs/backlog.md`. */
   maxPerPlanet: z.number().int().positive().default(1),
+  /** TT-5.2. Сколько таких зданий игрок может ЗАЛОЖИТЬ на всех своих мирах вместе (чудо —
+   *  одно на игрока). Считаются стоящие, строящиеся, ждущие в очереди и на паузе. Захват
+   *  чужого чуда лимит не нарушает: ворота стоят на заказе, а не на владении. Нет поля —
+   *  лимита нет. */
+  maxPerPlayer: z.number().int().positive().optional(),
   /** RULES-2. Доля, на которую здание поднимает ВЕСЬ кредитный доход своего мира
    *  (0.25 = +25%).
    *
@@ -1486,6 +1491,7 @@ export const MatchPricingSchema = z
     shipCost: z.record(z.string(), z.number().positive()).optional(),
     hours: z.number().positive().optional(),
     buildingCost: z.number().positive().optional(),
+    researchCost: z.number().positive().optional(),
     buildingHours: z.number().positive().optional(),
     unitHours: z.number().positive().optional(),
     start: z.record(z.string(), z.number().positive()).optional(),

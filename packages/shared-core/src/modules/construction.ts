@@ -1,6 +1,7 @@
 export { hasShipyard, unitBuildSiteBlocker, unitYardLevelBlocker } from '../state/buildFacilities';
 import type { GameModule } from '../kernel/module';
 import { clearInfected } from './construction/kit';
+export { orderSpec } from './construction/kit';
 import { registerConstructionMaintenance } from './construction/maintenance';
 import { registerBuildingOrders, registerUnitOrders } from './construction/orders';
 import { registerCompletion, registerWarDamage } from './construction/events';
