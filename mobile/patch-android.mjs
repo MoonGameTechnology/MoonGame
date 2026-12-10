@@ -1,5 +1,5 @@
 // Apply the APK's portrait policy after Capacitor generates or syncs the Android project.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { portraitActivity } from './portrait-activity.mjs';
 import { darkSystemBars, dropViewportCover, nightWindowBackground } from './system-bars.mjs';
@@ -20,3 +20,11 @@ for (const [path, patch] of [
   writeFileSync(file, patch(readFileSync(file, 'utf8')));
 }
 console.log('patch-android: WebView sits between the system bars (no viewport-fit=cover, dark bars)');
+
+// Room constructs WorkManager's generated database through reflection at process startup.
+// Keep its no-argument constructor in optimized release APKs.
+const proguard = fileURLToPath(new URL('./android/app/proguard-rules.pro', import.meta.url));
+const databaseRule = '-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }';
+if (!readFileSync(proguard, 'utf8').includes(databaseRule)) {
+  appendFileSync(proguard, '\n' + databaseRule + '\n');
+}
