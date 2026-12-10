@@ -7,6 +7,7 @@ import type { GameState } from '../../packages/shared-core/src/index';
 import type { OperationUi } from './firstMatchOperation';
 import {
   aiming,
+  heroSpawnAim,
   assaultAim,
   mobileDraft,
   pickFleets,
@@ -93,6 +94,7 @@ export function operationUi(h: OperationDomHost): OperationUi {
     },
     intent: (kind) => {
       if (kind === 'details') return h.expanded();
+      if (kind === 'spawn') return heroSpawnAim !== null;
       if (kind === 'move') return aiming;
       if (kind === 'assault') return assaultAim;
       if (kind.startsWith('assault-picked:'))

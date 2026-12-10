@@ -6,6 +6,7 @@ import type { GameState } from '../../packages/shared-core/src/index';
 import { fleetAnchor } from './fleetGeometry';
 import {
   aiming,
+  heroSpawnAim,
   assaultAim,
   merging,
   mobileDraft,
@@ -111,6 +112,7 @@ export function trainingTourUi(h: TrainingDomHost): TrainingTourUi {
     },
     intent: (kind) => {
       if (kind === 'details') return h.expanded();
+      if (kind === 'spawn') return heroSpawnAim !== null;
       if (kind === 'move') return aiming;
       if (kind === 'assault') return assaultAim;
       if (kind.startsWith('assault-picked:'))
