@@ -64,6 +64,7 @@ export function openCancelBuild(host: CancelBuildHost, planetId: string, seq: nu
   dialog.id = 'cancel-build';
   dialog.className = 'pw-template-editor pw-speed-dialog pw-cancel-dialog';
   dialog.setAttribute('aria-labelledby', 'pw-cancel-heading');
+  // eslint-disable-next-line no-unsanitized/property -- строитель разметки: имя заказа через esc, тексты — ключи локали, числа — bodyHtml/cost
   dialog.innerHTML =
     `<header><b id="pw-cancel-heading">${t('production.abort.title')}</b>` +
     `<button type="button" class="btn-x" data-cancel-keep aria-label="${esc(t('production.abort.keep'))}">✕</button></header>` +
@@ -79,6 +80,7 @@ export function openCancelBuild(host: CancelBuildHost, planetId: string, seq: nu
       return;
     }
     const html = bodyHtml(q);
+    // eslint-disable-next-line no-unsanitized/property -- bodyHtml: ключи локали и cost() по числам ядра, ввода игрока нет
     if (html !== shown) body.innerHTML = shown = html;
   };
   dialog.addEventListener('click', (event) => {
