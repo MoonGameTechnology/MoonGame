@@ -11,9 +11,9 @@
  *    самого аукциона.
  */
 import { t } from '../../localization/runtime';
+import sovereignDisc from '../assets/sovereign-sun-disc.svg';
 import warrantSeal from '../assets/warrant-seal.svg';
 import { esc, kfmt, nfmt } from './format';
-import { SOV_SVG } from './icons';
 import { AUCTION_OPEN } from './auctionGate';
 
 export interface HubWallet {
@@ -28,7 +28,7 @@ export function sovereignChipHtml(n: number | null, attr: string): string {
     // Многоточие без пояснения игрок читал как зависание (аудит 2026-12-09, находка 15):
     // пока баланс не пришёл, подсказка говорит это словами.
     `<button type="button" class="dl-donate" ${attr} title="${t(sov === null ? 'hub.sovereigns.pending' : 'hub.sovereigns')}" aria-label="${sov === null ? t('donate.open') : t('donate.aria', { n: sov })}">` +
-    `<i aria-hidden="true">${SOV_SVG}</i><b>${sov ?? '…'}</b><em aria-hidden="true">+</em>` +
+    `<i aria-hidden="true"><img src="${esc(sovereignDisc)}" width="20" height="20" alt=""></i><b>${sov ?? '…'}</b><em aria-hidden="true">+</em>` +
     `<span class="dl-glint" aria-hidden="true"></span></button>`
   );
 }
