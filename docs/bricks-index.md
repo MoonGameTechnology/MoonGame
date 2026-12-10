@@ -1635,7 +1635,7 @@
 | TT-4.1 | 🔶 | data core | `docs/tech-tree-roadmap.md` | Слот учёного + выбор на старте |
 | TT-4.2 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун: супер-юнит / особое здание (лейт-гейм) |
 | TT-4.3 | ✅ | data core | `docs/tech-tree-roadmap.md` | Учёный «+слот» |
-| TT-5.1 | ⏳ | data | `docs/tech-tree-roadmap.md` | Исследование окупается |
+| TT-5.1 | ✅ | data | `docs/tech-tree-roadmap.md` | Исследование окупается 2026-12-10 |
 | TT-5.2 | 🔶 | data core proto | `docs/tech-tree-roadmap.md` | Капстоун индустрии «Звёздная кузня» |
 | TT-5.3 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун космоса «Левиафан» |
 | TT-5.4 | ⏳ | data core | `docs/tech-tree-roadmap.md` | Капстоун ракет «Орбитальная пушка» |
