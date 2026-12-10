@@ -9,11 +9,11 @@ name: CI
 # checkout sets `persist-credentials: false` (the job only reads) — same hardening as
 # security.yml, self-flagged by its zizmor job.
 
-# ПРИВАТНЫЙ РЕПОЗИТОРИЙ (решение владельца 2026-11-26). На бесплатном тарифе у
-# приватного репозитория 2000 минут Actions в месяц, а один push в PR тратил ~95 минут.
-# Поэтому весь проект проверяется ДВАЖДЫ В НЕДЕЛЮ по расписанию (и вручную — «Run
-# workflow»), а не на каждом PR. Гейт перед слиянием — pre-push хук `pnpm run check`.
 on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
   schedule:
     # Понедельник и четверг, 02:23 UTC, на ветке по умолчанию. Тот же час у Security scan.

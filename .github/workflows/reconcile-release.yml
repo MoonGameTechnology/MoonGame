@@ -1,8 +1,8 @@
 name: Deliver merged main
 on:
-  workflow_run:
-    workflows: [Auto-merge]
-    types: [completed]
+  # A merge performed by an Actions token can suppress the main push event.
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
