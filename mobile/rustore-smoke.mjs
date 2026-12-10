@@ -19,6 +19,8 @@ const env = Object.fromEntries(['PATH', 'HOME', 'JAVA_HOME', 'ANDROID_HOME', 'AN
   'GRADLE_USER_HOME', 'JAVA_TOOL_OPTIONS'].filter(key => process.env[key]).map(key => [key, process.env[key]]));
 env.KEYSTORE_PASSWORD = randomBytes(32).toString('hex');
 env.RUSTORE_CONFIG_FILE = join(dir, 'config.json');
+// Exercise the store Push manifest with a disposable project identifier.
+env.RUSTORE_PUSH_PROJECT_ID = 'synthetic-only';
 env.NODE_EXTRA_CA_CERTS = join(dir, 'tls.crt');
 const tools = readdirSync(join(env.ANDROID_HOME, 'build-tools')).filter(name => /^\d+\.\d+\.\d+$/.test(name))
   .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -70,6 +72,7 @@ try {
   await run('node', ['patch-vk-rewarded.mjs']);
   await run('node', ['patch-chat-translation.mjs']);
   await run('node', ['patch-vk-login.mjs']);
+  await run('node', ['patch-rustore-push.mjs']);
   await run('./gradlew', ['assembleRelease', '--no-daemon', '--max-workers=2', '-Dorg.gradle.jvmargs=-Xmx1536m'], 'android');
   const aligned = join(dir, 'aligned.apk'), apk = join(dir, 'synthetic.apk');
   await run(join(buildTools, 'zipalign'), ['-P', '16', '-f', '4', 'android/app/build/outputs/apk/release/app-release-unsigned.apk', aligned]);
