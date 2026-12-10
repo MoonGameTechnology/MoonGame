@@ -246,7 +246,7 @@ describe('дерево технологий — линия Наместника 
     };
     // Замки «учёный» стоят в «Командовании» и на капстоуне «Индустрии» (TT-5.2).
     // Основная игра видит и узлы своего набора (`ruleset: 'main'`), а TECHS их не держит.
-    const gatedBranches = new Set(
+    const gatedBranches = new Set<string>(
       Object.values(data.technologies)
         .filter((td) => !td.grantOnly && (td.ruleset === undefined || td.ruleset === 'main'))
         .filter((td) => (td.conditions ?? []).some((c) => c.type === 'has_scientist'))
