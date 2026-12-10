@@ -20,8 +20,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** deb13u5 fixes the 13 glibc findings Trivy reported on 2026-11-21 (deb13u4 had them). */
-export const LIBC = { package: 'libc6', version: '2.41-12+deb13u5' };
+/** deb13u6 includes the subsequent Debian glibc security fixes. */
+export const LIBC = { package: 'libc6', version: '2.41-12+deb13u6' };
 
 export function stageLibc(archive, output, pin) {
   const control = execFileSync('dpkg-deb', ['--field', archive], { encoding: 'utf8' });
