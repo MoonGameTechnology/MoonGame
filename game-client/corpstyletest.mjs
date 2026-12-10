@@ -10,6 +10,7 @@
  * corporation's style sheet to the shop for High-tech and applies the standard style back.
  * Over HTTP a member can neither buy nor apply, and the style stays with the corporation
  * when the head hands over. */
+import { grantTestFounder } from './corpFounderFixture.mjs';
 import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -122,6 +123,7 @@ try {
   ]) {
     const tag = `${locale}-${width}`;
     const head = await account(`Stylist${width}`);
+    await grantTestFounder(db, head.accountId);
     const { corpId } = await request('/corps', { token: head.token, body: { name: `Style ${tag} ${suffix}` } }, 201);
     firstHead ??= head;
     firstCorp ??= corpId;

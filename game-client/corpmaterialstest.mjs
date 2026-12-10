@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /* global AbortSignal, localStorage, document */
 /** Disposable PG + actual playable host: corporation treasury and construction in RU/EN. */
+import economy from '../data/metaEconomy.json' with { type: 'json' };
+import { grantTestFounder } from './corpFounderFixture.mjs';
 import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -124,6 +126,7 @@ try {
   ]) {
     const tag = `${locale}-${width}`,
       head = await account(`Material${width}`);
+    await grantTestFounder(db, head.accountId);
     const { corpId } = await request('/corps', { token: head.token, body: {} }, 201);
     // Fixtures remain confined to this disposable local database. All mutations below
     // go through the production host's authenticated UI and transaction coordinator.
@@ -252,11 +255,16 @@ try {
       await page.locator('#hp-corp .cb-hud:not(.idle)').waitFor();
       await page.click('#hp-corp [data-corpsec="treasury"]');
       await page.locator('#hp-corp .cb-materials').waitFor();
-      await page.click('#hp-corp [data-corpact="materials-market"]');
-      await page.locator('#hp-auction').waitFor({ state: 'visible' });
+      const market = page.locator('#hp-corp [data-corpact="materials-market"]');
+      if (economy.market.closed) {
+        assert.equal(await market.count(), 0);
+      } else {
+        await market.click();
+        await page.locator('#hp-auction').waitFor({ state: 'visible' });
+      }
       assert.deepEqual(errors, []);
       console.log(
-        `PASS materials ${tag}: own stock → contributions → visible tier price → paid construction → reload → auction, no overflow/errors`,
+        `PASS materials ${tag}: own stock → contributions → visible tier price → paid construction → reload → auction availability, no overflow/errors`,
       );
     });
     await context.close();
