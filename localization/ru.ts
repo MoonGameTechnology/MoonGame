@@ -2863,6 +2863,7 @@ export const ru: Record<string, string> = {
   'net.bad-address': 'Неверный адрес сервера',
   'net.connecting': 'Подключение: {nick}…',
   'net.error': 'Ошибка: {code}',
+  'net.match-rules-mismatch': 'Не удалось загрузить правила этой партии. Проверьте обновления игры.',
   'net.join-closed': 'вход в этот матч закрыт (окно приёма новых игроков истекло)',
   'net.match-full': 'матч заполнен — все места заняты',
   'net.need-address': 'Укажите адрес сервера',

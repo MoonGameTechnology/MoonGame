@@ -33,5 +33,13 @@ export function useMatchCatalog(rules?: MatchRulesCatalog): void {
       rules.data.version !== rules.version.data || hashGameDataBundle(rules.data) !== rules.version.dataHash)
     throw new Error('E_MATCH_RULES_MISMATCH');
   // View defaults can evolve; the server keeps and executes the unchanged native data.
-  data = parseGameData(rules.data);
+  // Archived catalogs can contain retired Sector Zero skill offers. They have no
+  // match UI today. Verify the complete original above, then adapt only the view.
+  const shop = rules.data.sectorZeroShop;
+  if (shop?.offers && Object.values(shop.offers).some(offer => String(offer.kind) === 'skill')) {
+    const offers = Object.fromEntries(Object.entries(shop.offers).filter(([, offer]) => String(offer.kind) !== 'skill'));
+    data = parseGameData({ ...rules.data, sectorZeroShop: { ...shop, offers } });
+  } else {
+    data = parseGameData(rules.data);
+  }
 }
