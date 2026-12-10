@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { darkSystemBars, dropViewportCover, nightWindowBackground } from './system-bars.mjs';
+import { darkSystemBars, dropViewportCover, fullscreenPage, nightWindowBackground } from './system-bars.mjs';
 
 const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">';
 
@@ -19,6 +19,13 @@ describe('dropViewportCover', () => {
   it('fails loudly when the page has no viewport meta', () => {
     expect(() => dropViewportCover('<head></head>')).toThrow(/viewport/);
   });
+});
+
+it('adds the bundled fullscreen script once and preserves the safe viewport', () => {
+  const page = fullscreenPage(`<head>${VIEWPORT}</head>`);
+  expect(page).toContain('<script src="fullscreen-resume.js" defer></script></head>');
+  expect(page).not.toContain('viewport-fit=cover');
+  expect(fullscreenPage(page)).toBe(page);
 });
 
 describe('darkSystemBars', () => {

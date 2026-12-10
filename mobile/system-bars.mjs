@@ -16,6 +16,15 @@ export function dropViewportCover(html) {
   return html.replace(meta, `<meta name="viewport" content="${content}">`);
 }
 
+/** Insert the bundled fullscreen listener and preserve the native inset policy. */
+export function fullscreenPage(html) {
+  const page = dropViewportCover(html);
+  const tag = '<script src="fullscreen-resume.js" defer></script>';
+  if (page.includes(tag)) return page;
+  if (!page.includes('</head>')) throw new Error('Missing head in the packaged game page');
+  return page.replace('</head>', tag + '</head>');
+}
+
 /** Light status/navigation icons: the strip under them is the page's night colour. */
 export function darkSystemBars(configJson) {
   const config = JSON.parse(configJson);
