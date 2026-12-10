@@ -26,19 +26,28 @@ function validFactor(f: number | undefined): number {
 
 /** Цена в этой партии: каждая строка каталога × множитель своего ресурса, вверх до
  *  целого (дробной цены у игрока не бывает). Без цен партии — тот же объект. */
-export function matchCost(state: Pick<GameState, 'pricing'>, cost: ResourceBag, category?: 'building'): ResourceBag;
+export function matchCost(
+  state: Pick<GameState, 'pricing'>,
+  cost: ResourceBag,
+  category?: 'building' | 'research',
+): ResourceBag;
 export function matchCost(
   state: Pick<GameState, 'pricing'>,
   cost: ResourceBag | undefined,
-  category?: 'building',
+  category?: 'building' | 'research',
 ): ResourceBag | undefined;
 export function matchCost(
   state: Pick<GameState, 'pricing'>,
   cost: ResourceBag | undefined,
-  category?: 'building',
+  category?: 'building' | 'research',
 ): ResourceBag | undefined {
   const table = state.pricing?.cost;
-  const premium = category === 'building' ? validFactor(state.pricing?.buildingCost) : 1;
+  const premium =
+    category === 'building'
+      ? validFactor(state.pricing?.buildingCost)
+      : category === 'research'
+        ? validFactor(state.pricing?.researchCost)
+        : 1;
   if (!cost || (!table && premium === 1)) return cost;
   const out: ResourceBag = {};
   for (const res of Object.keys(cost)) {
@@ -46,6 +55,20 @@ export function matchCost(
     out[res] = amount > 0 ? Math.ceil(amount * factor(table, res) * premium) : amount;
   }
   return out;
+}
+
+/** Цена исследования узла в этой партии (TT-5.1): `cost` × `researchCost`. Одно правило для
+ *  ядра, окна дерева, гида и бота — иначе окно показало бы одну цену, а ядро списало бы другую. */
+export function matchResearchCost(state: Pick<GameState, 'pricing'>, cost: ResourceBag): ResourceBag;
+export function matchResearchCost(
+  state: Pick<GameState, 'pricing'>,
+  cost: ResourceBag | undefined,
+): ResourceBag | undefined;
+export function matchResearchCost(
+  state: Pick<GameState, 'pricing'>,
+  cost: ResourceBag | undefined,
+): ResourceBag | undefined {
+  return matchCost(state, cost, 'research');
 }
 
 /** Price of one unit before modules and quantity. Ground troops (also when embarked)

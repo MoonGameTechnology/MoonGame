@@ -676,6 +676,13 @@ export const RESOURCE_PRICES_SOLO_MIGRATION = after(FLAGSHIP_HULLS_SOLO_MIGRATIO
   toData: '0.1.110', toDataHash: '1dfd328b59e6a6', toRules: '07e6d43c6abd26',
 });
 
+/** TT-5.1/TT-5.2: research may carry its own match price multiplier (`pricing.researchCost`),
+ *  and the industry capstone opens the Star Forge, a wonder limited to one per player
+ *  (`maxPerPlayer`). A solo save keeps its pricing: maps only gain the field in new matches. */
+export const STAR_FORGE_SOLO_MIGRATION = after(RESOURCE_PRICES_SOLO_MIGRATION, {
+  toData: '0.1.111', toDataHash: '16f274c0317540', toRules: '1901ff910dbee4',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -764,4 +771,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   HERO_TREE_SOLO_MIGRATION,
   FLAGSHIP_HULLS_SOLO_MIGRATION,
   RESOURCE_PRICES_SOLO_MIGRATION,
+  STAR_FORGE_SOLO_MIGRATION,
 ];

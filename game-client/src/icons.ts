@@ -51,6 +51,7 @@ export const BUILD_ICON: Record<string, string> = {
   biomass_pit: '❀', // биомасса бандла
   mine_t1: '❒', // те же шахты бандла, что и `mine` в клиенте
   mine_t2: '❒',
+  star_forge: '⚒', // капстоун индустрии (TT-5.2): кузня — молот и кирка
 };
 
 /** Text glyph per unit — the fallback for ground units and for anything the poster
