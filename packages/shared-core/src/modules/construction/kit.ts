@@ -51,6 +51,9 @@ export interface CancelConstructionPayload {
   /** The `scheduled` entry's `seq` — the same value the client already reads off
    *  `construction.complete` events to identify "the active build". */
   seq: number;
+  /** PRD-CANCEL: drop the running order for good instead of parking it as a paused
+   *  site. The refund is the same unbuilt share; the built share is lost. */
+  discard?: boolean;
 }
 export interface ResumeConstructionPayload {
   planetId: string;
@@ -723,8 +726,12 @@ export const delayFirstOrder: ConstructionDelay = (h, planetId, hours) => {
  * resumable paused site, then let the lane's next order start. One body for a player's
  * cancel and for a unit whose world has left control (BAL-19). False for an order this
  * module cannot price, before anything changed.
+ *
+ * `discard` (PRD-CANCEL, the player's ×): same refund, but no paused site is kept — the
+ * built share is lost. A fortress core assembly is still parked: its level and assembly
+ * already moved on at the start, and dropping it would need a rollback this does not do.
  */
-export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEvent): boolean {
+export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEvent, discard = false): boolean {
   const p = event.payload as CompletePayload;
   const playerId = p.playerId;
   const player = playerId === undefined ? undefined : h.state.players[playerId];
@@ -739,9 +746,15 @@ export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEv
   const refund = scaleCost(spec.cost, 1 - progress); // linear, NOT the 50% output threshold
   refundCost(player.resources, refund);
   h.state.scheduled = h.state.scheduled.filter((e) => e.seq !== event.seq);
+  const kind = p.kind === 'unit' || p.kind === 'upgrade' ? p.kind : 'building';
+  if (discard && !fortressWork) {
+    h.emit('construction.cancelled', { planetId: planet.id, seq: event.seq, kind, progress, playerId, discarded: true });
+    startNextAfter(h, planet, orderLane(h.ctx.data, p));
+    return true;
+  }
   const site: PausedConstructionSite = {
     id: event.seq,
-    kind: p.kind === 'unit' || p.kind === 'upgrade' ? p.kind : 'building',
+    kind,
     playerId,
     building: p.building,
     level: p.level,

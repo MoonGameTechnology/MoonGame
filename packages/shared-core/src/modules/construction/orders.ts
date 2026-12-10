@@ -369,7 +369,9 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
 
   // Cancel an ACTIVE (already paid, already ticking) build/upgrade/unit order:
   // refunds the unbuilt share of its cost and parks it as a resumable paused site
-  // — the investment isn't lost, just halted (GDD: partial-refund cancel). The
+  // — the investment isn't lost, just halted (GDD: partial-refund cancel). With
+  // `discard` (PRD-CANCEL, the conveyor's ×) the same refund comes back and the order
+  // is dropped: the built share is lost. The
   // building never existed in `planet.buildings` to begin with (it only lands
   // there on `construction.complete`), so there's nothing else to roll back.
   api.onAction('construction.cancel', (action, h) => {
@@ -411,7 +413,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     if (p.planetId !== planet.id || p.playerId !== action.playerId) {
       return h.reject('E_FORBIDDEN'); // that seq belongs to someone else's order
     }
-    if (!parkActive(h, planet, event)) {
+    if (!parkActive(h, planet, event, payload.discard === true)) {
       return h.reject('E_UNKNOWN_BUILDING');
     }
   });
