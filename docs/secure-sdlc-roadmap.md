@@ -95,6 +95,7 @@ baseline «новая находка» = любая находка, diff-aware �
 **Цель:** ни одна недоверенная строка не попадает в опасный DOM-сток.
 **Подзадачи:** дефолт — `textContent`, не `innerHTML`; для HTML — **DOMPurify**; включить **Trusted Types** (`require-trusted-types-for 'script'`) — кросс-браузерный Baseline с фев 2026 (FF148), на старых браузерах деградирует в no-op; запрет опасных стоков линтером (`eslint-plugin-no-unsanitized`); заметка: рендер на Canvas/WebGL/Pixi — **не** HTML-сток, но HUD/оверлеи и PixiJS DOM-overlay — сток.
 **Готово, когда:** линт запрещает `innerHTML`-классы стоков; весь недоверенный вывод идёт через безопасный сток/санитайзер.
+**Сделано (2026-12-09):** `no-unsanitized` включён для `game-client/src` и `packages/client/src` (`eslint.config.js`): новая вставка разметки без `esc()`/`tHtml()` роняет линт; 188 старых вставок заморожены в `eslint-suppressions.json`. `tHtml()` (`localization/core.ts`) — `t()` с экранированными подстановками. Осталось: разобрать замороженные вставки, Trusted Types.
 
 ### SD-1.3 · Инъекции — БД `[srv]` ✅ 2026-09-22 — M
 
@@ -167,6 +168,7 @@ durable-контракт (129 тестов, включая 70 обычно пр�
 
 **Подзадачи:** `eslint-plugin-security` (с триажем шумных `detect-object-injection`/`detect-non-literal-fs-filename`), `eslint-plugin-no-unsanitized`; типозависимые `no-floating-promises`/`no-unsafe-*` (учесть стоимость type-aware линта).
 **Готово, когда:** плагины включены, ложные сработки подавлены с обоснованием.
+**Сделано (2026-12-09):** `no-unsanitized` для клиентов (подробнее — SD-1.2); `eslint-plugin-security` — нет.
 
 ### SD-2.3 · CodeQL default setup `[sec]` ⏳ — S
 
