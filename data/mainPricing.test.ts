@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pveState, PVE_MISSION_COUNT } from '../packages/client/src/gameData';
 import { shippedGameData } from './bundle';
-import { buildingLevel, matchCost, matchStart, matchUnitCost, matchHours, matchBuildingHours, matchUnitHours } from '../packages/shared-core/src/index';
+import { buildingLevel, matchCost, matchResearchCost, matchStart, matchUnitCost, matchHours, matchBuildingHours, matchUnitHours } from '../packages/shared-core/src/index';
 import { MatchPricingSchema } from '../packages/shared-core/src/data/schemas';
 
 const data = shippedGameData();
@@ -54,6 +54,22 @@ describe('цены основной игры', () => {
         expect(matchUnitHours(state, def.buildTimeHours), map.file)
           .toBe(matchHours(state, def.buildTimeHours) * 2);
       expect(matchHours(state, 4), map.file).toBe(8);
+    }
+  });
+
+  it('исследования вдвое дешевле прочих цен партии (TT-5.1): дерево длиннее партии, но вершина ветки достижима', () => {
+    // Замер 2026-12-10 (selfplay 120 × 28 дней, duel-1): ×1 — 17 узлов из 62 за партию и ни
+    // одной вершины ветки; ×0.5 — 30 узлов, вершина у единиц к дням 17–27; ×0.25 — 46 узлов,
+    // но боёв втрое меньше. Резолюция владельца — ×0.5 (docs/tech-tree-roadmap.md, TT-5.1).
+    for (const map of mainMaps) {
+      const pricing = MatchPricingSchema.parse(map.json.pricing);
+      expect(pricing.researchCost, map.file).toBe(0.5);
+      const state = { pricing };
+      for (const [id, def] of Object.entries(data.technologies)) {
+        const paid = matchResearchCost(state, def.cost);
+        for (const [res, n] of Object.entries(def.cost))
+          expect(paid[res], `${map.file} ${id} ${res}`).toBe(Math.ceil(n * (pricing.cost?.[res] ?? 1) * 0.5));
+      }
     }
   });
 

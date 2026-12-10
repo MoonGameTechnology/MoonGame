@@ -422,6 +422,8 @@ export const ru: Record<string, string> = {
   "data.precision-extraction": "Точная добыча",
   "tech.node.integrated-industry.desc": "Производство ресурсов +6%.",
   "data.integrated-industry": "Единый промышленный комплекс",
+  "tech.node.star-forge-project.desc": "Открывает Звёздную кузню — чудо, одно на игрока.",
+  "data.star-forge-project": "Проект «Звёздная кузня»",
   "tech.node.deep-range-network.desc": "Дальность радаров +12%.",
   "data.deep-range-network": "Сеть дальнего обнаружения",
   'auth.recovery-mail.subject': 'Averion — сброс пароля',
@@ -2477,6 +2479,7 @@ export const ru: Record<string, string> = {
   'data.rare': 'Уникальный',
   'data.metal': 'металл',
   'data.microelectronics-fab': 'Фабрика микроэлектроники',
+  'data.star-forge': 'Звёздная кузня',
   'data.microelectronics-fabrication': 'Производство микроэлектроники',
   'data.microelectronics': 'микроэлектроника',
   'data.mid': 'средняя линия',
@@ -2670,6 +2673,7 @@ export const ru: Record<string, string> = {
   'dossier.building.default': 'Планетарное сооружение.',
   'dossier.building.fabricator':
     'Печатает {m}▦ {per} для шаттлов и осадных доктрин. Потребляет энергию и еду.',
+  'dossier.building.star-forge': 'Чудо, одно на игрока. Печатает {m}▦ {per}, даёт {s} очков победы.',
   'dossier.building.farm':
     'Выращивает {f}❖ {per}. Еду потребляют наземные войска и фабрика микроэлектроники.',
   'dossier.building.fort':
@@ -3738,6 +3742,7 @@ export const ru: Record<string, string> = {
   // --- err — Отказы ядра (kernel rejection codes). Ключ выводится из кода: E_NO_CAPACITY → err.no-capacity.
   'err.already': 'уже действует',
   'err.already-built': 'уже построено — уровень растёт улучшением',
+  'err.player-limit': 'такое здание уже есть — одно на игрока',
   'err.building-retired': 'новые постройки этого типа недоступны',
   'err.already-fitted': 'фиттинг уже установлен',
   'err.already-offered': 'предложение уже отправлено',

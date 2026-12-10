@@ -93,6 +93,10 @@
         {
           "type": "counterintel",
           "level": 3
+        },
+        {
+          "type": "star_forge",
+          "level": 1
         }
       ],
       "garrison": [

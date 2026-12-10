@@ -40,12 +40,33 @@ export function investOrder(bot: AiTurn, worlds: readonly Planet[]): Planet[] {
   return ruled.concat(beyond);
 }
 
-/** Хозяйство дома за ход: четыре звена по порядку. */
+/** Хозяйство дома за ход: пять звеньев по порядку. */
 export function economyOrders(bot: AiTurn, home: HomeTurn): void {
   keepLightsOn(bot, home);
   incomeOrders(bot, home);
   mineOrders(bot, home);
+  wonderOrders(bot, home);
   leaderInvest(bot, home);
+}
+
+/** Чудеса каталога — здания с лимитом на игрока (`maxPerPlayer`, TT-5.2). */
+const WONDERS = Object.keys(data.buildings).filter((b) => data.buildings[b]?.maxPerPlayer !== undefined);
+
+/**
+ * ЧУДО (TT-5.2): открытое капстоуном чудо бот ставит дома, как только оно по карману. Открыто
+ * ли оно, не превышен ли лимит и годится ли мир — решает ядро (`canOrder`), а не копия правил
+ * здесь. Без этого звена замер записал бы капстоун в мёртвый контент.
+ */
+function wonderOrders(bot: AiTurn, home: HomeTurn): void {
+  const { state, ai, out } = bot;
+  const { base, pendingBuild, affordable } = home;
+  for (const b of WONDERS) {
+    if (pendingBuild(base.id, b) || !affordable(b)) continue;
+    const order = buildBuilding(ai, base.id, b);
+    if (canOrder(state, order) !== null) continue;
+    out.push(order);
+    return; // одна стройка чуда за тик
+  }
 }
 
 // Keep the lights on first: a bot whose energy/food NET flow is negative (or already
