@@ -22,9 +22,9 @@ describe('dropViewportCover', () => {
 });
 
 describe('darkSystemBars', () => {
-  it('sets SystemBars style DARK and keeps the rest of the config', () => {
+  it('sets SystemBars fullscreen with light icons and keeps the rest of the config', () => {
     const out = JSON.parse(darkSystemBars('{"appId":"a","server":{"androidScheme":"https"}}'));
-    expect(out).toEqual({ appId: 'a', server: { androidScheme: 'https' }, plugins: { SystemBars: { style: 'DARK' } } });
+    expect(out).toEqual({ appId: 'a', server: { androidScheme: 'https' }, plugins: { SystemBars: { style: 'DARK', hidden: true } } });
   });
 });
 
