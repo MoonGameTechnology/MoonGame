@@ -120,8 +120,16 @@
   background:color-mix(in srgb,currentColor 24%,transparent);color:color-mix(in srgb,currentColor 30%,var(--ink));
   font:600 14px/1 system-ui,sans-serif;}
 :is(#hubwallet,.ar-wallet) .tw-cur:hover .hw-go{background:color-mix(in srgb,currentColor 36%,transparent);}
+#hubwallet span.tw-warrants{justify-content:center;padding-inline:12px;border-radius:10px;cursor:default;font-variant-numeric:tabular-nums;}
 /* Узкий экран: кошелёк — своей строкой под именем, а не вместо него. */
-@media (max-width:900px){#hub .hub-id{flex-wrap:wrap;row-gap:8px;}#hub .hub-wallet-row{order:10;flex:1 0 100%;justify-content:space-between;}}
+@media (max-width:900px){
+  #hub .hub-id{flex-wrap:wrap;row-gap:8px;}
+  #hub .hub-wallet-row{order:10;flex:1 0 100%;}
+  #hub .hub-wallet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;min-width:0;}
+  #hubwallet .dl-donate{min-width:0;justify-content:center;}
+  #hubwallet .dl-donate b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #hubwallet .dl-donate :is(i,em){flex-shrink:0;}
+}
 /* Поля по бокам на главной и в «Играх» — 4px (заказ владельца 2026-11-06): шире они читались
    чёрными полосами вокруг карточек партий и режимов. Остальные вкладки держат 12px — у них текст
    стоит прямо на поле панели и у самого края экрана теснится. Заголовки разделов на узких полях

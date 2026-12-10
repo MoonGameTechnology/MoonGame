@@ -95,6 +95,8 @@ body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-of
   /* Прокручивается .hw-scroll; #herobody не должен становиться своим «окном прокрутки»,
      иначе sticky-действие прилипает к нему, а не к экрану. */
   #heroes.pw-production #herobody{overflow:visible;}
+  /* Keep highlighted equipment above the sticky mobilization controls. */
+  #heroes .hw-scroll{scroll-padding-bottom:9rem;}
   /* Действие прибито к низу окна, под большой палец, как в панели «Производства». */
   #heroes.pw-production #herobody .hw-action{order:10;position:sticky;bottom:0;z-index:2;padding:8px 0;
     border-top:1px solid var(--line-hi);background:var(--void);}

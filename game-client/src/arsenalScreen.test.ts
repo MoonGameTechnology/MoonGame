@@ -206,7 +206,7 @@ describe('арсенал — список', () => {
       /<\/h2><span class="ar-wallet"><button type="button" class="tw-cur tw-warrants" data-ar-auction [^>]*>/,
     );
     expect(html).toContain(
-      '<i aria-hidden="true">⌖</i>1.3k<span class="hw-go" aria-hidden="true">Аукцион</span>',
+      'alt="">1.3k<span class="hw-go" aria-hidden="true">Аукцион</span>',
     );
     // Плашка в общей шапке: видна и в разделе героев.
     expect(arsenalHtml(state({ category: 'heroes', tab: 'heroes' }))).toContain('data-ar-auction');
@@ -642,7 +642,7 @@ describe('арсенал — вкладка', () => {
     const host = hostOf({ openAuction, warrants: () => war });
     const arsenal = initArsenal(host);
     await arsenal.refresh();
-    expect(host.root().innerHTML).toContain('</i>40<span class="hw-go"');
+    expect(host.root().innerHTML).toContain('>40<span class="hw-go"');
     host.root().fire({ arAuction: '' });
     expect(openAuction).toHaveBeenCalledOnce();
     host.root().innerHTML = 'untouched';
@@ -650,7 +650,7 @@ describe('арсенал — вкладка', () => {
     expect(host.root().innerHTML).toBe('untouched');
     war = 75;
     arsenal.repaint();
-    expect(host.root().innerHTML).toContain('</i>75<span class="hw-go"');
+    expect(host.root().innerHTML).toContain('>75<span class="hw-go"');
   });
 
   it('гость не видит кэш прошлой сессии — только стартовый набор', async () => {

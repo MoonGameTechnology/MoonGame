@@ -17,7 +17,7 @@ describe('кошелёк главного экрана (UIX-10.2)', () => {
   it('Суверены — золотая плашка с «+», как фишка в строке статуса партии', () => {
     const html = hubWalletHtml({ sovereigns: 500, warrants: 0 });
     expect(html).toMatch(
-      /class="dl-donate" data-hub-wallet="donate"[^>]*>.*<svg.*<\/svg><\/i><b>500<\/b><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
+      /class="dl-donate" data-hub-wallet="donate"[^>]*><i aria-hidden="true"><img [^>]+ alt=""><\/i><b>500<\/b><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
     );
     expect(html).toContain('aria-label="Суверены: 500. Пополнить"');
   });
@@ -27,17 +27,17 @@ describe('кошелёк главного экрана (UIX-10.2)', () => {
   it('без баланса Суверенов плашка — знак и «+» без числа, Варранты остаются', () => {
     const html = hubWalletHtml({ sovereigns: null, warrants: 12 });
     expect(html).toMatch(
-      /class="dl-donate" data-hub-wallet="donate"[^>]*>.*<svg.*<\/svg><\/i><b>…<\/b><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
+      /class="dl-donate" data-hub-wallet="donate"[^>]*><i aria-hidden="true"><img [^>]+ alt=""><\/i><b>…<\/b><em aria-hidden="true">\+<\/em><span class="dl-glint" aria-hidden="true"><\/span><\/button>/,
     );
     expect(html).not.toContain('<b>0</b>');
     expect(html).toContain('aria-label="Магазин Суверенов"');
-    expect(html).toContain('⌖</i>12');
+    expect(html).toContain('alt="">12');
   });
 
   it('Варранты ⌖ и дверь в аукцион — одна кнопка: валюта и место, где её тратят', () => {
     const html = hubWalletHtml({ sovereigns: 500, warrants: 1250 });
     expect(html).toMatch(
-      /class="tw-cur tw-warrants" data-hub-wallet="auction"[^>]*>.*⌖.*1\.3k<span class="hw-go" aria-hidden="true">Аукцион<\/span><\/button>/,
+      /class="tw-cur tw-warrants" data-hub-wallet="auction"[^>]*><img [^>]+ alt="">1\.3k<span class="hw-go" aria-hidden="true">Аукцион<\/span><\/button>/,
     );
     // Скринридер и мышь слышат число и действие, а не «⌖ 1.3k Аукцион».
     expect(html).toContain('aria-label="Варранты: 1.3k. Открыть аукцион"');
@@ -46,7 +46,7 @@ describe('кошелёк главного экрана (UIX-10.2)', () => {
   it('аукцион спрятан — плашка Варрантов только показывает баланс, без двери', () => {
     gate.open = false;
     const html = hubWalletHtml({ sovereigns: 500, warrants: 1250 });
-    expect(html).toContain('<span class="tw-cur tw-warrants" title="Варранты: 1.3k"><i aria-hidden="true">⌖</i>1.3k</span>');
+    expect(html).toMatch(/<span class="tw-cur tw-warrants" title="Варранты: 1.3k"><img [^>]+ alt="">1\.3k<\/span>/);
     expect(html).not.toContain('data-hub-wallet="auction"');
   });
 
@@ -110,6 +110,6 @@ describe('кошелёк главного экрана: нажатия', () => {
     earn(40);
     wallet.render();
     expect(writes()).toBe(2);
-    expect(root.innerHTML).toContain('⌖</i>40');
+    expect(root.innerHTML).toContain('alt="">40');
   });
 });

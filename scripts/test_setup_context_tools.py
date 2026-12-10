@@ -52,6 +52,14 @@ class ContextSetupTests(unittest.TestCase):
             self.assertEqual(self.config.read_bytes(), original)
             install.assert_not_called()
 
+    def test_rejects_non_release_url_before_download(self):
+        for url in ["file:///tmp/archive", "http://github.com/archive", "https://github.com.example/archive"]:
+            pin = {"archive": url, "binarySha256": {"amd64": "unused"}}
+            with self.subTest(url=url), patch.dict(setup_context.PINS, {"engram": pin}), patch.object(setup_context.subprocess, "run") as download:
+                with self.assertRaisesRegex(ValueError, "HTTPS GitHub"):
+                    setup_context.install_binary(self.root / "engram", "amd64", True)
+                download.assert_not_called()
+
     def test_bad_release_keeps_previous_executable(self):
         binary = self.root / "engram"
         binary.write_bytes(b"old")
@@ -60,8 +68,11 @@ class ContextSetupTests(unittest.TestCase):
             member = tarfile.TarInfo("engram")
             member.size = 3
             tgz.addfile(member, io.BytesIO(b"bad"))
-        pin = {"archive": archive.as_uri(), "binarySha256": {"amd64": hashlib.sha256(b"good").hexdigest()}}
-        with patch.dict(setup_context.PINS, {"engram": pin}), self.assertRaisesRegex(ValueError, "checksum"):
+        pin = {"archive": "https://github.com/example/tool/releases/download/v1/test.tgz", "binarySha256": {"amd64": hashlib.sha256(b"good").hexdigest()}}
+        def download(args, *, check):
+            Path(args[args.index("--output") + 1]).write_bytes(archive.read_bytes())
+
+        with patch.dict(setup_context.PINS, {"engram": pin}), patch.object(setup_context.subprocess, "run", download), self.assertRaisesRegex(ValueError, "checksum"):
             setup_context.install_binary(binary, "amd64", True)
         self.assertEqual(binary.read_bytes(), b"old")
 
