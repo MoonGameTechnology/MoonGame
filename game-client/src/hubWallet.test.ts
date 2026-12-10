@@ -1,8 +1,17 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import { hubWalletHtml, initHubWallet } from './hubWallet';
 
 beforeAll(() => setLocale('ru'));
+afterEach(() => void (gate.open = true));
+/** The auction is hidden in the data (`market.closed`); these checks pin the doors it opens
+ *  again with, and the hidden ones turn the flag off per test (`auctionGate.ts`). */
+const gate = vi.hoisted(() => ({ open: true }));
+vi.mock('./auctionGate', () => ({
+  get AUCTION_OPEN() {
+    return gate.open;
+  },
+}));
 
 describe('кошелёк главного экрана (UIX-10.2)', () => {
   it('Суверены — золотая плашка с «+», как фишка в строке статуса партии', () => {
@@ -32,6 +41,13 @@ describe('кошелёк главного экрана (UIX-10.2)', () => {
     );
     // Скринридер и мышь слышат число и действие, а не «⌖ 1.3k Аукцион».
     expect(html).toContain('aria-label="Варранты: 1.3k. Открыть аукцион"');
+  });
+
+  it('аукцион спрятан — плашка Варрантов только показывает баланс, без двери', () => {
+    gate.open = false;
+    const html = hubWalletHtml({ sovereigns: 500, warrants: 1250 });
+    expect(html).toContain('<span class="tw-cur tw-warrants" title="Варранты: 1.3k"><i aria-hidden="true">⌖</i>1.3k</span>');
+    expect(html).not.toContain('data-hub-wallet="auction"');
   });
 
   it('разные числа — разная разметка: хаб перерисует кошелёк после ответа аукциона', () => {

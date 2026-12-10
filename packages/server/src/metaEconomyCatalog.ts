@@ -128,6 +128,9 @@ const schema = z
           })
           .strict()
           .optional(),
+        /** Аукцион спрятан (резолюция владельца 2026-12-09): торговля закрыта, выставленное
+         *  возвращено владельцам. Клиент читает тот же флаг и прячет входы. Нет поля — открыт. */
+        closed: z.boolean().optional(),
       })
       .strict(),
     /** Likes after a network match (owner 2026-12-02): Sovereigns to the GIVER per accepted

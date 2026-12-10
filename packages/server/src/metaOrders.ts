@@ -53,6 +53,8 @@ export interface OrderPlaced {
 export interface MetaOrders {
   /** Открытые заказы игрока, новые сверху. */
   mine(accountId: string): Promise<BuyOrder[]>;
+  /** Все открытые заказы рынка (возврат заморозок при закрытии аукциона). */
+  all(): Promise<BuyOrder[]>;
   place(
     accountId: string,
     login: string,
@@ -107,6 +109,10 @@ export class MemoryMetaOrders implements MetaOrders {
           .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)),
       ),
     );
+  }
+
+  all(): Promise<BuyOrder[]> {
+    return this.p.locked(async () => structuredClone([...this.orders.values()]));
   }
 
   place(
@@ -304,6 +310,11 @@ const ORDER_GONE = Symbol('order-gone');
 export class PostgresMetaOrders extends PostgresMarketBase implements MetaOrders {
   async mine(accountId: string): Promise<BuyOrder[]> {
     const r = await this.pool.query<OrderRow>(ORDERS_OF, [accountId]);
+    return r.rows.map(fromOrderRow);
+  }
+
+  async all(): Promise<BuyOrder[]> {
+    const r = await this.pool.query<OrderRow>('SELECT ' + ORDER_COLS + ' FROM meta_market_orders ORDER BY created_at,id');
     return r.rows.map(fromOrderRow);
   }
 

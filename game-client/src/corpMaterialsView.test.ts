@@ -1,9 +1,18 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
 import { canFundCorpBuilding, corpMaterialsHtml, parseCorpMaterials } from './corpMaterialsView';
 import { corpHubSheetHtml, type CorpHubPaint } from './corpHubView';
 import { updateCorpInfrastructure } from '../../packages/server/src/corpConstruction';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
+
+/** The auction is hidden in the data (`market.closed`); these checks pin the doors it opens
+ *  again with, and the hidden ones turn the flag off per test (`auctionGate.ts`). */
+const gate = vi.hoisted(() => ({ open: true }));
+vi.mock('./auctionGate', () => ({
+  get AUCTION_OPEN() {
+    return gate.open;
+  },
+}));
 const bank = (): CorpMaterialsView => ({
   corpId: 'c1',
   pending: false,

@@ -264,7 +264,7 @@
       "finalPresence": 0.25
     }
   },
-  "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] } },
+  "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] }, "closed": true },
   "likes": { "giverSovereigns": 50 },
   "graduation": {
     "modules": ["targeting_array", "shield_booster", "intercept_turret"],
