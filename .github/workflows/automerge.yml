@@ -1,112 +1,54 @@
 name: Auto-merge
 
-# ЗАЧЕМ. Последнее звено «PR → гейт → слияние»: готовый PR вливается без человека.
-#
-# КАК ТЕПЕРЬ (решения владельца 2026-11-26). Репозиторий стал приватным на бесплатном
-# тарифе: merge queue нет («Merge queues are not enabled»), минут Actions 2000 в месяц, а
-# один push в PR тратил ~95 минут. Поэтому:
-#   - `CI` и `Security scan` идут дважды в неделю по расписанию, на PR их нет;
-#   - тесты на PR гоняет pre-push хук (`.githooks/pre-push`, `pnpm run check`) и отказывает
-#     в пуше ветки, в которой нет свежего `origin/main`;
-#   - этот воркфлоу вливает PR, только если в нём есть свежий `main` (то есть хук проверил
-#     именно связку «main + PR») и Gitleaks не нашёл секретов в его дереве. Отставший PR
-#     получает комментарий «подтяни main» — он будит подписанного на PR агента;
-#   - слияния идут строго по одному (одна concurrency-группа на все PR): два PR не
-#     вольются на один и тот же `main`, второй увидит, что отстал.
-# Решение и слияние — `.github/scripts/direct-merge.mjs` (тест рядом). Правило целиком —
-# docs/pr-merge-rule.md. Прежняя версия с merge queue — в истории этого файла.
-#
-# БЕЗОПАСНОСТЬ. Триггер — `pull_request`, не `pull_request_target`: у PR из форка токен
-# только на чтение, и такие PR отсечены в `if`. Код PR не выкачивается и не исполняется:
-# checkout прибит к ветке по умолчанию и сужен до `.github/scripts`, а дерево PR скрипт
-# берёт архивом по API и только читает его Gitleaks'ом в контейнере по дайджесту.
-#
-# ПРЕДУСЛОВИЕ. `pull_request` берёт этот файл из ветки PR, `schedule` — из `main`: правка
-# действует на PR, в которых она уже есть.
-
-on:
-  # Каждый push в готовый PR, открытие и перевод из черновика. Черновики отсечены в `if` —
-  # пропущенная джоба минут не тратит.
-  pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-  # ПОДМЕТАНИЕ. Событие могло потеряться: из одной concurrency-группы GitHub держит одну
-  # ждущую копию, а более старую ждущую отменяет. Раз в три часа подбирается всё готовое.
+# Only GitHub metadata is read. No checkout, PR code or workflow artifacts.
+on: # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [CI, Security scan]
+    types: [completed]
   schedule:
-    - cron: '11 */3 * * *'
+    - cron: '11,41 * * * *'
   workflow_dispatch:
-
-concurrency:
-  # ОДНА группа на все PR (см. шапку): слияния по одному. Не отменять идущий прогон.
-  group: automerge
-  cancel-in-progress: false
 
 permissions: {}
 
+concurrency:
+  group: enqueue-ready-prs
+  cancel-in-progress: false
+
 jobs:
-  merge:
-    name: merge when fresh
+  enqueue:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      # Слияние PR пишет в ветку по умолчанию.
       contents: write
       pull-requests: write
-      # Комментарий «подтяни main» идёт через issues-API (PR — это issue).
-      issues: write
-    if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.draft == false &&
-       github.event.pull_request.head.repo.full_name == github.repository)
     steps:
-      # Единственный checkout — `main`, только `.github/scripts`: исполняем то, что уже влито.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          sparse-checkout-cone-mode: false
-      - name: merge fresh PRs one by one
+      - name: Enqueue checked same-repository PRs targeting main
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          BASE: ${{ github.event.repository.default_branch }}
-          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-
-          # `mergeStateStatus` GitHub досчитывает асинхронно: сразу после push он `UNKNOWN`.
-          # Перечитываем недосчитанное до ~2 минут; остальное — настоящий ответ.
-          state_of() {
-            local s=UNKNOWN i
-            for i in 1 2 3 4 5 6; do
-              s="$(gh api graphql \
-                -f query='query($owner:String!, $name:String!, $number:Int!) {
-                  repository(owner:$owner, name:$name) { pullRequest(number:$number) { mergeStateStatus } } }' \
-                -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$1" \
-                -q '.data.repository.pullRequest.mergeStateStatus')"
-              [ "$s" != 'UNKNOWN' ] && break
-              sleep 20
-            done
-            echo "$s"
-          }
-
-          if [ -n "$PR_FROM_EVENT" ]; then
-            PRS="$PR_FROM_EVENT"
-          else
-            # Подметание: все открытые не-черновики в ветку по умолчанию из этого репозитория,
-            # старые первыми — кто дольше ждёт, тот и вливается первым.
-            PRS="$(gh pr list --repo "$REPO" --base "$BASE" --state open --limit 100 \
-                     --json number,isDraft,isCrossRepository \
-                     -q 'map(select(.isDraft == false and .isCrossRepository == false))
-                         | sort_by(.number) | .[].number')"
-          fi
-          [ -z "$PRS" ] && { echo 'готовых PR нет'; exit 0; }
-
-          # Один упавший PR не роняет остальных: ошибка видна в логе, PR подберёт следующий
-          # заход. После слияния остальные отстанут — скрипт сам это увидит и попросит
-          # подтянуть `main`, а не вольёт их поверх непроверенной связки.
-          for PR in $PRS; do
-            STATE="$(state_of "$PR")"
-            echo "PR #$PR: mergeStateStatus=$STATE"
-            PR="$PR" STATE="$STATE" node .github/scripts/direct-merge.mjs || echo "PR #$PR: сбой, разберётся следующий заход"
-          done
+          candidates=$(gh api graphql --paginate -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
+            query($owner:String!, $name:String!, $endCursor:String) {
+              repository(owner:$owner,name:$name) {
+                pullRequests(states:OPEN,baseRefName:"main",first:100,after:$endCursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { id number isDraft isCrossRepository headRefOid mergeStateStatus mergeQueueEntry { position } }
+                }
+              }
+            }' --jq '.data.repository.pullRequests.nodes[]
+              | select(.isDraft == false and .isCrossRepository == false and .mergeQueueEntry == null)
+              | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE")
+              | [.number,.id,.headRefOid] | @tsv')
+          failed=0
+          while read -r number id sha; do
+            [[ -n "$id" ]] || continue
+            echo "Enqueue PR #$number at $sha"
+            gh api graphql -F id="$id" -F sha="$sha" -f query='
+              mutation($id:ID!, $sha:GitObjectID!) {
+                enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}) { mergeQueueEntry { position } }
+              }' || failed=1
+          done <<< "$candidates"
+          exit "$failed"

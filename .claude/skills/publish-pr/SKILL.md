@@ -171,20 +171,9 @@ remote commit: источник истины здесь — итоговое д�
 - draft только если ещё ожидаются изменения;
 - если задача закончена — ready PR.
 
-## 7. Слияние (с 2026-11-26 без merge queue)
+## 7. Слияние через GitHub Merge Queue
 
-Не вливай PR руками и не включай generic auto-merge.
-
-`.github/workflows/automerge.yml` сам вливает ready PR, если в нём есть свежий `main` и
-Gitleaks чист, по одному. CI на PR нет: гейт — pre-push хук, и ветку без свежего
-`origin/main` он не пушит, поэтому перед push всегда `git fetch origin main && git merge
-FETCH_HEAD`.
-
-Если PR не едет:
-1. прочитай sticky-комментарий «🚦 Авто-мерж» — «`main` впереди» значит подтянуть `main`
-   и запушить;
-2. открой `docs/pr-merge-rule.md`;
-3. исправь названный blocker один раз или сообщи владельцу точную причину.
+Переведи проверенный PR в ready. `Auto-merge` ставит готовые PR из этого репозитория в очередь. Проверь результаты CI и Security scan на PR и на группе слияния. Для диагностики см. `docs/pr-merge-rule.md`.
 
 ## 8. Definition of done
 

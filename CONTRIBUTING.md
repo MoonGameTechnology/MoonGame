@@ -345,29 +345,16 @@ pnpm run ui:shot -- --screen match --phone --locale en --out /tmp/match.png
 - Задача выполнена и PR готов → без дополнительного запроса доведи его до штатного
   handoff: финально синхронизируй ветку со свежим `main`, опубликуй и открой/обнови PR.
   **Не вливай PR руками и не включай generic auto-merge:** слиянием готового PR владеет
-  `.github/workflows/automerge.yml` — он вливает только PR со свежим `main`, по одному
+  `.github/workflows/automerge.yml` — он ставит готовые проверенные PR в очередь GitHub
   (`docs/pr-merge-rule.md`). Черновик, пока ждёшь правок; готов — «Ready for review».
 
 ## Настройка репозитория (владелец, один раз)
 
 1. **Доступ.** Settings → Collaborators → добавить человека с правами **Write**
    (или через организацию/команду). Для Claude он ставит Claude GitHub App у себя.
-2. **Ruleset** на `main` (Settings → Rules → Rulesets, target `main`), если тариф его даёт
-   приватному репозиторию: Restrict deletions, Block force pushes, Require a pull request.
-   **Required-чеков и merge queue в нём быть не должно** (с 2026-11-26): на PR чеки больше
-   не идут, и ruleset, который их ждёт, держал бы каждый PR в `BLOCKED` навсегда.
-3. **CI — дважды в неделю, не на PR** (решение владельца 2026-11-26). Репозиторий
-   приватный на бесплатном тарифе: 2000 минут Actions в месяц, а один push в PR тратил
-   ~95. `ci.yml` (полный гейт с Postgres и смоуками), `security.yml` (все сканеры),
-   `rustore-smoke.yml` и `android.yml` идут в понедельник и четверг по расписанию и
-   вручную — «Run workflow»; образ прода `image.yml` — раз в сутки и вручную.
-4. **Тесты на PR — pre-push хук** (`.githooks/pre-push`, ставится `pnpm install`): полный
-   `pnpm run check`, и ветку без свежего `origin/main` он не пушит. `--no-verify` — только
-   для черновиков: обошедший хук PR вольётся без тестов.
-5. **Слияние — `automerge.yml` + `.github/scripts/direct-merge.mjs`.** Готовый PR (не
-   черновик, не форк, база `main`, без конфликта) вливается, только если в нём есть
-   свежий `main` и Gitleaks не нашёл секретов в его дереве; строго по одному. Отставший PR
-   получает комментарий «подтяни main», который будит подписанного агента. Правило
-   целиком и таблица причин — `docs/pr-merge-rule.md`.
+2. **Защита main.** Включены PR, обязательные проверки, очередь слияния и запреты на удаление и force push.
+3. **CI и безопасность.** Проверки запускаются на PR и ещё раз на итоговой версии в очереди.
+4. **Локальный pre-push.** `pnpm install` устанавливает хук с `pnpm run check`.
+5. **Публикация.** События слияния, сборки Android и повторной доставки описаны в `docs/pr-merge-rule.md`.
 6. **`CODEOWNERS`.** Заполни GitHub-ник'ами по зонам (см. `.github/CODEOWNERS`),
    когда распределите ответственность.
