@@ -99,8 +99,10 @@ export function layoutRegionLabels(
   view: { width: number },
   lineHeight: number,
   margin = 6,
+  occupied: readonly { left: number; right: number; top: number; bottom: number }[] = [],
 ): PlacedRegionLabel[] {
-  const taken: { left: number; right: number; top: number; bottom: number }[] = [];
+  // `occupied` — уже занятое крупными именами игроков (`empireName.ts`): их подпись обходит.
+  const taken: { left: number; right: number; top: number; bottom: number }[] = [...occupied];
   const out: PlacedRegionLabel[] = [];
   const gapX = 6;
   const gapY = 2;

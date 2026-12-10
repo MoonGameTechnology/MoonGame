@@ -383,6 +383,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `decisions/mapLayerView.ts`), живые границы — готовым слоем (`borderLayer.ts`,
   `decisions/livingBorderLayer.ts`); растры рельефа — на холстах процессора
   (`terrainRasterCache.ts`); до первого кадра карту порциями готовит `mapLoading.ts`.
+- Общий план: имена миров гаснут, над территорией игрока — его имя (`decisions/empireName.ts`).
 - Слабое устройство: вердикт по медиане кадров снимает чёткость и «Движение слоёв»
   (`decisions/mapSharpness.ts`), на Android «Совместимость отрисовки» включена с первого запуска
   (`canvasCompatibility.ts`), отключение требует подтверждения; тумблеры «Графики» сильнее вердикта. Лимит FPS —
