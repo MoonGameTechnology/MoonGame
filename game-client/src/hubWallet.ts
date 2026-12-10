@@ -11,7 +11,8 @@
  *    самого аукциона.
  */
 import { t } from '../../localization/runtime';
-import { kfmt, nfmt } from './format';
+import warrantSeal from '../assets/warrant-seal.svg';
+import { esc, kfmt, nfmt } from './format';
 import { SOV_SVG } from './icons';
 import { AUCTION_OPEN } from './auctionGate';
 
@@ -36,12 +37,13 @@ export function sovereignChipHtml(n: number | null, attr: string): string {
  *  `attr` — её метка нажатия. */
 export function warrantsChipHtml(n: number, attr: string): string {
   const war = kfmt(n);
+  const seal = `<img src="${esc(warrantSeal)}" width="20" height="20" alt="">`;
   // Аукцион спрятан — плашка только показывает Варранты (их тратит заточка модулей).
   if (!AUCTION_OPEN)
-    return `<span class="tw-cur tw-warrants" title="${t('hub.wallet.warrants', { n: war })}"><i aria-hidden="true">⌖</i>${war}</span>`;
+    return `<span class="tw-cur tw-warrants" title="${t('hub.wallet.warrants', { n: war })}">${seal}${war}</span>`;
   return (
     `<button type="button" class="tw-cur tw-warrants" ${attr} title="${t('hub.wallet.auction', { n: war })}" aria-label="${t('hub.wallet.auction', { n: war })}">` +
-    `<i aria-hidden="true">⌖</i>${war}<span class="hw-go" aria-hidden="true">${t('hub.tile.auction')}</span></button>`
+    `${seal}${war}<span class="hw-go" aria-hidden="true">${t('hub.tile.auction')}</span></button>`
   );
 }
 
