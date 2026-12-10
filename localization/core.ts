@@ -170,6 +170,21 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return interpolate(hit?.text ?? key, vars, hit?.id ?? LOCALE);
 }
 
+const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** `t()` для разметки (`innerHTML`): каждая строковая подстановка экранирована (CWE-79).
+ *  `t()` подставляет значения как есть, поэтому `innerHTML = t('ключ', { name })` с именем
+ *  игрока — готовая XSS (аудит интерфейса 2026-12-09, находка 4). Текст самой локали —
+ *  наш и не экранируется: в нём бывает своя разметка. Линтер `no-unsanitized` принимает
+ *  `tHtml(…)` в разметке наравне с `esc(…)`. */
+export function tHtml(key: string, vars?: Record<string, string | number>): string {
+  if (!vars) return t(key);
+  const safe: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(vars))
+    safe[k] = typeof v === 'number' ? v : v.replace(/[&<>"']/g, (c) => HTML_ENTITIES[c]!);
+  return t(key, safe);
+}
+
 /** Имя игровых ДАННЫХ. Промах → исходное английское имя из data/*.json: новый юнит
  *  виден под своим именем, а не как `data.new-unit`. */
 export function tData(name: string): string {

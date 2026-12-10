@@ -1,0 +1,448 @@
+{
+  "game-client/src/academyResult.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/accountMailbox.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/allyScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/arsenalScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/arsenalSkillDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/aviationPanel.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/battleArrows.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/battleScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/chainComposer.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/chatDiplomacy.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/chatTranslation.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/chatWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/cmdBar.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/coalitionWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/controlPanel.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/corpScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 5
+    }
+  },
+  "game-client/src/defectorDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/diploWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 7
+    }
+  },
+  "game-client/src/domMorph.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/endScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/fleetCard.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/fortressDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/friendsScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/galacticLessons.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/graduationReward.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/groupOrders.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/guideFlow.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/helpCenter.ts": {
+    "no-unsanitized/property": {
+      "count": 7
+    }
+  },
+  "game-client/src/heroRewards.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/heroWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/holographicUi.ts": {
+    "no-unsanitized/method": {
+      "count": 1
+    },
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/hubWallet.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/localeMenu.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/main.ts": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "game-client/src/marketScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/matchBrowser.ts": {
+    "no-unsanitized/property": {
+      "count": 5
+    }
+  },
+  "game-client/src/matchCreateDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/matchDescription.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/matchJoin.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/matchResourceCards.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/matchTopBar.ts": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "game-client/src/medalRewards.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/metaEconomyScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/metaMarketScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/missionPanel.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/mobileHud.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/moduleRewards.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/newsPreferences.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/newsScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/pcHotkeys.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/phoneNav.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/pingUi.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/pressViewer.ts": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "game-client/src/productionDossierPresentation.ts": {
+    "no-unsanitized/method": {
+      "count": 1
+    },
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "game-client/src/productionIncome.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/productionPresentation.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/productionRefresh.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/productionSpeedDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/productionTemplateDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/profileScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/quickDock.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/rankScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/registrationReward.ts": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "game-client/src/resourceCard.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "game-client/src/rocketMinesUi.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/runWallet.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/sandbox.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/sciPick.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/sectorZeroMenu.ts": {
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "game-client/src/sectorZeroPreparation.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/settingsOverlay.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/setupScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 7
+    }
+  },
+  "game-client/src/shipyard.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/shopScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/sidePanel.ts": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "game-client/src/spotlightDom.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/spyWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/stewardScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/techTree.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/termTip.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/testmode.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/traderScreen.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/treatyDialog.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/treatyEditor.ts": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "game-client/src/treeLines.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/troopsWindow.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "game-client/src/tutorialMedal.ts": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "packages/client/src/main.ts": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  }
+}
