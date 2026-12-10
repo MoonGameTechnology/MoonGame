@@ -59,7 +59,9 @@ describe('пауза забега — в полосе скорости (реше
   });
 
   it('второй кнопки паузы в строке статуса больше нет', () => {
-    expect(BUILD).toContain('<div id="devline"><span id="devline-head"></span><span id="devline-status"></span></div>');
+    const statusRow = BUILD.match(/<div id="devline">([\s\S]*?)<\/div>/)?.[1];
+    expect(statusRow).toContain('id="devline-status"');
+    expect(statusRow).not.toContain('data-run-pause');
     expect(SRC).not.toContain('data-run-pause');
     expect(TOPBAR).not.toContain('data-run-pause');
   });

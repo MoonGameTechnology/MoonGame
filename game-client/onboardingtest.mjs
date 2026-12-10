@@ -191,6 +191,12 @@ try {
           assert.notEqual(step, last, `stuck at ${step}`);
           last = step;
           seen.add(step);
+          if (mode === 'phone' && step === 'hero.yard') {
+            const header = await page.locator('#top').boundingBox();
+            const heroes = await page.locator('#hero-chip').boundingBox();
+            assert.ok(header && heroes && heroes.y >= header.y + header.height,
+              'hero portraits must sit below the resource bar');
+          }
           console.log(mode, step);
           // The lesson's ×300 rides on the speedbar on PC and on the phone's speed button.
           if (step === 'welcome')
