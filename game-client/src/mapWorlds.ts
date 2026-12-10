@@ -1,6 +1,6 @@
 /**
  * Миры карты (REFM-235): всё, что кадр рисует на самих узлах, — засветка под лучом развёртки,
- * имена своих миров на схеме, имена областей, искусство узла по типу сектора (сфера мира,
+ * имена своих миров на схеме, имена игроков над территорией (`mapEmpireNames.ts`), имена областей, искусство узла по типу сектора (сфера мира,
  * поле астероидов, туманность, буря, кладбище, мёртвый мир, станции и крепости), его бейдж
  * типа, кольцо радара, ряд построек и подпись, метки тумана и крепости на развилках дорог.
  *
@@ -20,6 +20,8 @@ import { t, tData } from '../../localization/runtime';
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { isCelestialRing } from '../../decisions/celestialRing';
 import { layoutRegionLabels, regionLabelAlpha, regionLabels } from '../../decisions/regionName';
+import { planetNameFade, type LabelBox } from '../../decisions/empireName';
+import { drawEmpireNames } from './mapEmpireNames';
 import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
 import { fleetAnchor } from './fleetGeometry';
@@ -91,7 +93,8 @@ const regionTextWidths = new Map<string, number>();
  * прозрачность следует за масштабом, который задаёт игрок. У карты без областей не рисуется
  * ничего.
  */
-function drawRegionLabels(lod: MapLod): void {
+function drawRegionLabels(lod: MapLod, occupied: readonly LabelBox[]): void {
+  if (!regionNamesOn()) return;
   const s = game.world();
   const cx = game.ctx();
   const alpha = regionLabelAlpha(lod.provinceDetail);
@@ -126,7 +129,7 @@ function drawRegionLabels(lod: MapLod): void {
     }
     return w;
   };
-  for (const label of layoutRegionLabels(onScreen, width, { width: viewWidth() }, lineHeight)) {
+  for (const label of layoutRegionLabels(onScreen, width, { width: viewWidth() }, lineHeight, 6, occupied)) {
     label.lines.forEach((line, i) => {
       const y = label.y + (i - (label.lines.length - 1) / 2) * lineHeight;
       cx.strokeText(line, label.x, y);
@@ -221,10 +224,10 @@ export function drawSweepAfterglow(lod: MapLod): void {
  */
 function drawOwnWorldNames(lod: MapLod): void {
   const s = game.world(), cx = game.ctx(), ME = game.me(), MAP = game.nodes();
-  if (lod.art < 1) {
+  if (lod.art < 1 && planetNameFade(lod.provinceDetail) > 0) {
     // The rings themselves are in the map layer (`paintMapLayer`); my worlds' names stay live.
     cx.save();
-    cx.globalAlpha *= 1 - lod.art;
+    cx.globalAlpha *= (1 - lod.art) * planetNameFade(lod.provinceDetail);
     for (const n of MAP) {
       const p = s.planets[n.id];
       if (!p || p.owner !== ME || !known(n.id) || n.sector !== 'planet') continue;
@@ -311,7 +314,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
   const celestialRadius = 20 * ns * celestialZoomScale(cam.scale, maxScaleForBounds(mapBounds()));
   const R = 13 * ns;
   drawOwnWorldNames(lod);
-  if (regionNamesOn()) drawRegionLabels(lod);
+  drawRegionLabels(lod, drawEmpireNames(cx, MAP, s, lod));
   /**
    * Силуэт КРЕПОСТИ: прозрачный орбитальный каркас и — у крепости с ядром — корпус и
    * полоса прочности ядра (FORT-5.2). Один рисунок на крепость на узле, пиратскую и
@@ -799,7 +802,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const tier = calloutTier(sector);
     const isWorld = tier === 'world';
     const mineWorld = isWorld && look.owner === ME;
-    const callout = calloutAlpha(detail, mineWorld);
+    const callout = calloutAlpha(detail, mineWorld, lod.provinceDetail);
     if (callout === 0) continue;
     const g = look.garrison;
     const line = calloutLine({ detail, tier, garrison: g, buildings: look.buildings.length });
