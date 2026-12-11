@@ -15,6 +15,7 @@
 import { legEndT, roadAhead, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { isMissileFleet, isRocketMineFleet } from '../../packages/shared-core/src/state/ordnance';
+import { MIN_SCALE } from '../../packages/client/src/camera';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { drawMineShape } from '../../packages/client/src/mineShape';
 import { drawMissile } from '../../packages/client/src/ordnanceView';
@@ -262,6 +263,7 @@ export function drawTroopTransferTimers(detail: number): void {
 
 /** Show the player's paid deployment at its ordered landing site until the order clears. */
 export function drawHeroMobilizations(): void {
+  if (cam.scale <= MIN_SCALE) return;
   const state = game.world();
   const me = game.me();
   const cx = game.ctx();
