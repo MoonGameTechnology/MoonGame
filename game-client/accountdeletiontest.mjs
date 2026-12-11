@@ -9,7 +9,7 @@ import { saveSession } from './decisions/sessionStore';
 import { setLocale } from './localization/runtime';
 import { mountPasswordChange } from './game-client/src/passwordChange';
 setLocale('ru');
-window.__BUILD__ = { channel: 'rustore', privacyUrl: 'privacy.html' };
+if (location.origin !== 'https://playaverion.com') window.__BUILD__ = { channel: 'rustore', privacyUrl: 'privacy.html' };
 saveSession(localStorage, 'ws://game.test', { token: 'synthetic-token', login: 'pilot' });
 mountPrivacyLinks();
 window.currentServer = 'ws://game.test';
@@ -20,7 +20,8 @@ void window.refreshDeletion();
 `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', platform: 'browser' });
 const visibilityRule = gameCss().match(/#set-delete-account\[hidden\],[^\n]+\{display:none;\}/)?.[0];
 assert.ok(visibilityRule);
-const site = await serve({ '/privacy.html': '<pre>Проверенная политика</pre>', '/': `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>#settings .btn-second{display:flex}${visibilityRule}</style></head><body><a id="cl-privacy">Политика</a><a id="cr-privacy" hidden>Политика</a><div id="settings"><button type="button" id="set-change-password">Сменить пароль</button><button class="btn-second" id="set-delete-account">Удалить аккаунт</button></div><script>${bundle.outputFiles[0].text}</script></body></html>` });
+const fixture = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>#settings .btn-second{display:flex}${visibilityRule}</style></head><body><a id="cl-privacy">Политика</a><a id="cr-privacy" hidden>Политика</a><div id="settings"><button type="button" id="set-change-password">Сменить пароль</button><button class="btn-second" id="set-delete-account">Удалить аккаунт</button></div><script>${bundle.outputFiles[0].text}</script></body></html>`;
+const site = await serve({ '/privacy.html': '<pre>Проверенная политика</pre>', '/': fixture });
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ru-RU' });
@@ -128,5 +129,28 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('void.session.ws://game.test')).token), 'other-token');
   assert.equal(await page.evaluate(() => window.accepted), undefined);
   assert.deepEqual(errors, []);
+
+  await page.route('https://playaverion.com/', route => route.fulfill({ contentType: 'text/html', body: fixture }));
+  let webPolicy = { status: 404, contentType: 'text/plain' };
+  await page.route('https://playaverion.com/privacy.txt', route => {
+    assert.equal(route.request().method(), 'HEAD');
+    return route.fulfill(webPolicy);
+  });
+  const openWebsite = async () => {
+    const checked = page.waitForResponse('https://playaverion.com/privacy.txt');
+    await page.goto('https://playaverion.com/');
+    await checked;
+    await page.evaluate(() => new Promise(resolve => window.requestAnimationFrame(resolve)));
+  };
+
+  await openWebsite();
+  assert.equal(await page.locator('#cr-privacy').isHidden(), true);
+  webPolicy = { status: 200, contentType: 'text/html' };
+  await openWebsite();
+  assert.equal(await page.locator('#cr-privacy').isHidden(), true);
+  webPolicy = { status: 200, contentType: 'text/plain; charset=utf-8' };
+  await openWebsite();
+  await page.locator('#cr-privacy').waitFor();
+  assert.equal(await page.locator('#cr-privacy').getAttribute('href'), '/privacy.txt');
   console.log('Mobile account dialogs: password change and session rotation, deletion confirmation and retry, account changes, and privacy passed.');
 } finally { await browser.close(); site.server.close(); }

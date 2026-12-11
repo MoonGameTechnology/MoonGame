@@ -19,9 +19,10 @@ export function mountPrivacyLinks(): void {
       });
     });
   }
-  for (const id of ['cl-privacy', 'cr-privacy', 'hub-privacy']) {
-    const link = document.getElementById(id) as HTMLAnchorElement | null;
-    if (!link) continue;
+  const privacyLinks = ['cl-privacy', 'cr-privacy', 'hub-privacy']
+    .map(id => document.getElementById(id) as HTMLAnchorElement | null)
+    .filter(link => link !== null);
+  for (const link of privacyLinks) {
     if (url === 'privacy.html') {
       link.hidden = false;
       link.href = url;
@@ -50,6 +51,18 @@ export function mountPrivacyLinks(): void {
         dialog.append(heading, body, close); document.body.append(dialog); dialog.showModal();
       });
     } else link.hidden = true;
+  }
+  if (url === undefined && location.origin === 'https://playaverion.com' && privacyLinks.length > 0) {
+    const webPolicy = '/privacy.txt';
+    fetch(webPolicy, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(5000) })
+      .then(response => {
+        if (!response.ok || !/^text\/plain(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return;
+        for (const link of privacyLinks) {
+          link.href = webPolicy;
+          link.hidden = false;
+        }
+      })
+      .catch(() => undefined);
   }
 }
 

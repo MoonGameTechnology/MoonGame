@@ -1,9 +1,14 @@
 # Import at the top level only on the playaverion.com production ingress.
-# Import shop-vk-frame inside the playaverion.com site block to enable the creative.
+# Inside playaverion.com, import web-privacy-policy with the approved document directory.
+# Import shop-vk-frame with the asset directory and the same approved document directory.
 (shop-vk-frame) {
   @shopVkFrame {
     host playaverion.com
     path /_ads/shop
+    file {
+      root {args[1]}
+      try_files /privacy.txt
+    }
   }
   handle @shopVkFrame {
     header {
@@ -14,6 +19,24 @@
     }
     root * {args[0]}
     rewrite * /shop-vk-frame.html
+    file_server
+  }
+}
+
+# Import inside playaverion.com with the directory holding the approved privacy.txt.
+(web-privacy-policy) {
+  @webPrivacyPolicy {
+    host playaverion.com
+    path /privacy.txt
+  }
+  handle @webPrivacyPolicy {
+    header {
+      Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      Content-Type "text/plain; charset=utf-8"
+      X-Content-Type-Options nosniff
+      Cache-Control "no-store"
+    }
+    root * {args[0]}
     file_server
   }
 }
