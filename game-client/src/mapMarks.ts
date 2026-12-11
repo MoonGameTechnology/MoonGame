@@ -20,7 +20,7 @@ import { drawMineShape } from '../../packages/client/src/mineShape';
 import { drawMissile } from '../../packages/client/src/ordnanceView';
 import { pingMarkerKind } from '../../decisions/pingKind';
 import { drawTacticalPingIcon } from './pingIcon';
-import { t } from '../../localization/runtime';
+import { t, tData } from '../../localization/runtime';
 import { allyPanelView } from '../../decisions/allyPanel';
 import type { ChapterStep } from '../../decisions/chapterChain';
 import { devourSieges } from '../../decisions/devourSiege';
@@ -257,6 +257,39 @@ export function drawMinefields(): void {
  *  (`mapTransferTags.ts`); видны без выбора флота и на схеме. `detail` — детализация карты. */
 export function drawTroopTransferTimers(detail: number): void {
   drawTransferTags(game.world(), game.me(), game.ctx(), detail);
+}
+
+/** Show the player's paid deployment at its ordered landing site until the order clears. */
+export function drawHeroMobilizations(): void {
+  const state = game.world();
+  const me = game.me();
+  const cx = game.ctx();
+  const rows = new Map<string, number>();
+  for (const hero of Object.values(state.heroes ?? {})) {
+    const order = hero.mobilization;
+    if (hero.owner !== me || !order) continue;
+    const site = state.planets[order.landingNode ?? order.target];
+    if (!site) continue;
+    const point = world(site.position);
+    if (!visible(point, 100)) continue;
+    const row = rows.get(site.id) ?? 0;
+    rows.set(site.id, row + 1);
+    const title = hero.archetype && data.heroes[hero.archetype]?.name;
+    const status = order.queued ? t('build.state.waiting') : countdownHMS(Math.max(0, order.readyAt - state.time));
+    const label = `✧ ${title ? tData(title) : t('hero.win.mobilization')} · ${status}`;
+    const y = point.y - 36 - row * 19;
+    cx.save();
+    cx.font = '600 11px system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    const width = Math.ceil(cx.measureText(label).width) + 10;
+    cx.fillStyle = 'rgba(5,14,24,.94)';
+    cx.fillRect(point.x - width / 2, y - 9, width, 18);
+    cx.strokeStyle = cx.fillStyle = '#d2aeff';
+    cx.strokeRect(point.x - width / 2, y - 9, width, 18);
+    cx.fillText(label, point.x, y);
+    cx.restore();
+  }
 }
 
 /** Таймер бомбардировки: под миром, где обстреливает мой флот или обстреливают мой мир, —

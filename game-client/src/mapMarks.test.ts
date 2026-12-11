@@ -291,6 +291,27 @@ describe('REFM-234 — метки забега', () => {
     expect(frame.named('fillText')).toHaveLength(0);
   });
 
+  it('marks own active and queued heroes at the ordered world until deployment clears', async () => {
+    const { marks, env, frame, home, at, patch, t } = await boot();
+    const order = { target: 'fleet', landingNode: home.id, readyAt: env.world.time + 3_600_000 };
+    patch({ heroes: {
+      active: { owner: 'p1', mobilization: order },
+      waiting: { owner: 'p1', mobilization: { target: home.id, queued: true } },
+      enemy: { owner: 'p2', mobilization: order },
+    } });
+    marks.drawHeroMobilizations();
+    const labels = frame.named('fillText');
+    expect(labels).toHaveLength(2);
+    expect(labels[0]!.args[0]).toContain(countdownHMS(3_600_000));
+    expect(labels[1]!.args[0]).toContain(t('build.state.waiting'));
+    expect(labels[0]!.args[1]).toBe(at(home.position).x);
+    expect(labels[0]!.args[2]).not.toBe(labels[1]!.args[2]);
+    frame.calls.length = 0;
+    patch({ heroes: {} });
+    marks.drawHeroMobilizations();
+    expect(frame.named('fillText')).toHaveLength(0);
+  });
+
   it('осада «Поглощения»: дуга-часы тает к гибели мира, отсчёт на плашке; чужая осада — не моя метка', async () => {
     const { marks, palette, env, frame, home, at, patch } = await boot();
     const t0 = env.world.time;
