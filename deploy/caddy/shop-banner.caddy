@@ -1,8 +1,27 @@
 # Import at the top level only on the playaverion.com production ingress.
+# Import shop-vk-frame inside the playaverion.com site block to enable the creative.
+(shop-vk-frame) {
+  @shopVkFrame {
+    host playaverion.com
+    path /_ads/shop
+  }
+  handle @shopVkFrame {
+    header {
+      Content-Security-Policy "default-src 'none'; script-src 'sha256-JGlGlOjUo7MnKYbCwG0O7IbFZbYxh6XKYTFA5Y48BJA=' https://ad.mail.ru https://r.mradx.net https://ads.vk.com; style-src 'unsafe-inline' https:; connect-src https://ad.mail.ru https://r.mradx.net https://ads.vk.com; img-src https: data: blob:; media-src https: blob:; frame-src https:; font-src https: data:; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors https://playaverion.com https://ads.playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
+      Referrer-Policy strict-origin-when-cross-origin
+      X-Content-Type-Options nosniff
+      Cache-Control no-store
+    }
+    root * {args[0]}
+    rewrite * /shop-vk-frame.html
+    file_server
+  }
+}
+
 ads.playaverion.com {
   handle /shop {
     header {
-      Content-Security-Policy "frame-ancestors https://playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
+      Content-Security-Policy "default-src 'none'; script-src 'sha256-2QtD1Eg7EAmmsffpzJ+903k9MG1LKBEb4HQbyGeyhks='; style-src 'unsafe-inline'; frame-src https://playaverion.com/_ads/shop; frame-ancestors https://playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
       Referrer-Policy strict-origin-when-cross-origin
       X-Content-Type-Options nosniff
       Cache-Control no-store

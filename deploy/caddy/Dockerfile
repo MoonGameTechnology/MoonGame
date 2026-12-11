@@ -80,7 +80,7 @@ RUN apk upgrade --no-cache
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 COPY edge.caddy /etc/caddy/security/edge.caddy
 COPY shop-banner.caddy /etc/caddy/shop-banner.caddy
-COPY shop-banner.html /usr/share/moongame/ads/shop-banner.html
+COPY shop-banner.html shop-vk-frame.html /usr/share/moongame/ads/
 COPY server-wait.html server-wait.json /usr/share/moongame/
 
 # Проба живости (Trivy DS026). Та же, что уже стояла у сервиса в `docker-compose.tls.yml`
