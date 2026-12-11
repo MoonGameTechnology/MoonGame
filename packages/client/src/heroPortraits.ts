@@ -53,6 +53,54 @@ export function portraitMarkup(url: string, cell?: number): string {
   return `<span class="hero-portrait" aria-hidden="true" style="display:inline-block;overflow:hidden;position:relative;aspect-ratio:1"><img src="${src}" alt="" draggable="false" decoding="async" style="position:absolute;${frame}"></span>`;
 }
 
+function drawPortraitCell(
+  cx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  src: { cell?: number },
+  x: number,
+  y: number,
+  size: number,
+): void {
+  // An atlas cell is a quarter of the sheet; a loose portrait is the whole image.
+  const cells = src.cell === undefined ? 1 : 2;
+  const cell = src.cell ?? 0;
+  const sw = img.naturalWidth / cells,
+    sh = img.naturalHeight / cells;
+  cx.drawImage(
+    img,
+    (cell % cells) * sw,
+    Math.floor(cell / cells) * sh,
+    sw,
+    sh,
+    x,
+    y,
+    size,
+    size,
+  );
+}
+
+export function drawMobilizationPortrait(
+  cx: CanvasRenderingContext2D,
+  archetype: string | undefined,
+  x: number,
+  y: number,
+  radius: number,
+): void {
+  const src = portraitSource(archetype);
+  const img = src && portraitImage(src.url);
+  cx.save();
+  cx.beginPath();
+  cx.arc(x, y, radius, 0, Math.PI * 2);
+  cx.fillStyle = '#13202d';
+  cx.fill();
+  cx.strokeStyle = '#c398fa';
+  cx.lineWidth = 1.5;
+  cx.stroke();
+  cx.clip();
+  if (img && src) drawPortraitCell(cx, img, src, x - radius, y - radius, 2 * radius);
+  cx.restore();
+}
+
 /** Returns exactly the screen-space box used for clicks. Portraits stay upright. */
 export function drawHeroPortrait(
   cx: CanvasRenderingContext2D,
@@ -93,22 +141,7 @@ export function drawHeroPortrait(
   cx.moveTo(anchor.x, anchor.y - 14);
   cx.lineTo(box.x + width / 2, box.y + height);
   cx.stroke();
-  // An atlas cell is a quarter of the sheet; a loose portrait is the whole image.
-  const cells = src.cell === undefined ? 1 : 2;
-  const cell = src.cell ?? 0;
-  const sw = img.naturalWidth / cells,
-    sh = img.naturalHeight / cells;
-  cx.drawImage(
-    img,
-    (cell % cells) * sw,
-    Math.floor(cell / cells) * sh,
-    sw,
-    sh,
-    box.x,
-    box.y,
-    width,
-    width,
-  );
+  drawPortraitCell(cx, img, src, box.x, box.y, width);
   // Рамки вокруг портрета на карте НЕТ (заказ владельца 2026-09-23 снял обводку HERO-12):
   // редкость читается значком на щитке ниже. Выноска и щиток — цвета ВЛАДЕЛЬЦА.
   cx.fillStyle = '#081823';

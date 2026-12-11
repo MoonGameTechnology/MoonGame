@@ -80,9 +80,9 @@ body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-of
   #heroes.pw-production #herobody .hw-layout{grid-template-columns:minmax(0,1fr);gap:10px;}
   #heroes.pw-production #herobody .hw-roster{position:static;}
   /* Телефон: одна полоса колец с портретами, под каждым — таймер или «на карте» / «резерв». */
-  #heroes.pw-production #herobody .hw-roster .hx-chips{display:flex;flex-flow:row nowrap;gap:6px;overflow-x:auto;padding-bottom:2px;scroll-snap-type:x proximity;}
-  #heroes.pw-production #herobody .hw-roster .hx-chip{display:flex;flex:0 0 76px;flex-direction:column;align-items:center;gap:6px;width:76px;min-height:88px;padding:8px 4px;scroll-snap-align:start;}
-  #heroes.pw-production #herobody .hw-roster .hx-chip .hw-ring{width:52px;height:52px;}
+  #heroes.pw-production #herobody .hw-roster .hx-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  #heroes.pw-production #herobody .hw-roster .hx-chip{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-width:0;min-height:44px;padding:5px 2px;box-sizing:border-box;}
+  #heroes.pw-production #herobody .hw-roster .hx-chip .hw-ring{width:min(100%,52px);height:auto;aspect-ratio:1;}
   #heroes.pw-production #herobody .hw-roster .hx-chip :is(.hx-cname,.hx-cst){display:none;}
   #heroes.pw-production #herobody .hw-roster .hx-chip .hx-cshort{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
     color:var(--dim);font-size:var(--fs-caption);font-variant-numeric:tabular-nums;}
@@ -121,7 +121,7 @@ body.mobile-ui #hero-chip:focus-visible{outline:2px solid var(--cyan);outline-of
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bay.on > .art-skill{position:static;flex:0 0 auto;width:56px;height:56px;border-radius:8px;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bay.on > .art-skill::after{display:none;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-row .hx-an{display:flex;flex-direction:column;align-items:center;}
-#heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-row .hx-an > .art-skill{display:block;width:48px;height:48px;border-radius:8px;}
+#heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-row .hx-an > .art-skill{display:block;flex:0 0 auto;width:40px;height:40px;border-radius:8px;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-an{font-size:var(--fs-caption);text-shadow:none;}
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-badge{font-size:var(--fs-caption);}
 /* «i» и «✕» — в углах самой плитки, а не внутри подписи: имя и состояние под иконкой. */
@@ -159,3 +159,8 @@ body.holo-ui #heroes.pw-production:has(.pw-hero-equipment[open]){pointer-events:
 #heroes.pw-production .pw-hero-equipment[open]{margin-top:0;padding:0;border:0;background:none;}
 /* Метка врождённого навыка — одной строкой, как подписи соседних плиток. */
 #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bay > .hx-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+@media (max-width:700px){
+  #heroes.pw-production #herobody .hw-skills .ha-ability-grid > :is(.hx-bay,.hx-row){min-height:44px;padding:5px 4px;}
+  #heroes.pw-production #herobody .hw-skills .ha-ability-grid .hx-bay.on > .art-skill{width:40px;height:40px;}
+}

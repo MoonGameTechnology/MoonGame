@@ -46,17 +46,20 @@ export function heroWindowHtml(pane: string, count = ''): string {
   );
 }
 
-/** Чип входа: кольцо каждого героя и «в деле / мест». Пусто — героев нет, чип скрыт.
+/** Чип входа: кольца героев на карте и в мобилизации и «в деле / мест». Пусто — героев нет, чип скрыт.
  *  `key` — что видно на чипе без портретов: портреты в одном файле сборки весят сотни КБ,
  *  и чип, который обновляется каждую секунду, собирает разметку только при смене ключа. */
 export function heroChip(state: GameState, me: string): { key: string; html: () => string; rings: () => string } {
   const mine = ownHeroes(state, me);
   if (!mine.length) return { key: '', html: () => '', rings: () => '' };
-  const rings = mine.map((h) => [h.archetype, heroRingOf(state, h)] as const);
+  const rings = mine
+    .filter((hero) => !hero.mobilization?.queued)
+    .map((hero) => [hero.archetype, heroRingOf(state, hero)] as const)
+    .filter(([, ring]) => ring.tone === 'map' || ring.tone === 'refit' || ring.tone === 'mobilizing');
   const count = `${activeHeroCount(state, me)}/${heroActiveCap(state, me, data)}`;
   const key = JSON.stringify([count, rings.map(([a, r]) => [a, r.tone, r.since, r.at, r.at === undefined ? r.frac : 0])]);
   const ringsHtml = (): string => rings.map(([a, r]) => ringedPortraitHtml(a, r)).join('');
-  return { key, rings: ringsHtml, html: () => `<span class="hw-chip-rings">${ringsHtml()}</span><b>${count}</b>` };
+  return { key, rings: ringsHtml, html: () => `<span class="hw-chip-rings">${rings.length ? ringsHtml() : holoIcon('sparkle')}</span><b>${count}</b>` };
 }
 
 /** Под пальцем открыт нативный список мира: перерисовка закрыла бы его. */
