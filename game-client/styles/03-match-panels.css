@@ -631,10 +631,37 @@ body.mobile-ui #mobile-sheet.fork .bw-open{min-height:44px;}
 #fortress-order h2,#defector-offer h2{margin-top:0;}
 .defector-card{padding:12px 0;border-bottom:1px solid var(--sf-edge-hi);}
 .defector-card p{margin:0 0 6px;}
-.fortress-modules{display:grid;gap:8px;max-height:42dvh;overflow-y:auto;overscroll-behavior:contain;}
-.fortress-module{display:grid;gap:4px;text-align:left;min-height:44px;padding:10px;white-space:normal;}
-.fortress-module span{font-size:13px;}
-.fortress-module.on{outline:2px solid var(--cyan,#64d8e8);}
+#fortress-order[open]{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);}
+.fortress-heading,#fortress-order footer{flex:none;padding:10px 14px;background:#0b202c;}
+.fortress-heading{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--sf-edge-hi);}
+.fortress-heading .ship-art{flex:none;width:clamp(54px,14vw,90px);height:auto;aspect-ratio:3/2;}
+.fortress-heading .ship-art img{width:100%;height:100%;object-fit:contain;}
+#fortress-order h2{flex:1;margin:0;font-size:clamp(16px,4vw,22px);line-height:1.2;}
+.fortress-heading button,#fortress-order footer button{min-width:44px;min-height:44px;}
+.fortress-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:10px 14px;}
+.fortress-body summary{cursor:pointer;color:var(--dim);}
+.fortress-body h3{margin:8px 0;font-size:1em;}
+.fortress-bays,.fortress-modules{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));}
+.fortress-bays{grid-template-columns:repeat(auto-fit,minmax(min(100%,78px),1fr));margin-bottom:12px;}
+.fortress-bay,.fortress-module{display:grid;align-content:center;justify-items:center;gap:3px;min-width:0;min-height:44px;padding:6px;text-align:center;white-space:normal;line-height:1.25;color:inherit;background:#0b202c;border:1px solid var(--sf-edge-hi);border-radius:8px;}
+.fortress-bay{border-style:dashed;}
+#fortress-order [aria-pressed=true]{border:1px solid var(--cyan);background:#103039;}
+#fortress-order .art-module{width:36px;height:36px;flex:none;}
+.fortress-module span,.fortress-bay small{font-size:12px;}
+#fortress-order footer{display:grid;gap:6px;border-top:1px solid var(--sf-edge-hi);}
+.fortress-stage{position:relative;display:grid;place-items:center;min-height:145px;border:1px solid var(--sf-edge-hi);border-radius:10px;background:radial-gradient(ellipse,#163746,#081824 75%);}
+.fortress-stage .ship-art{width:min(72%,260px);height:145px;}
+.fortress-stage img{width:100%;height:100%;object-fit:contain;}
+.fortress-stage .fortress-bay{position:absolute;display:flex;align-items:center;padding:4px 8px;min-height:44px;background:#0b202cef;}
+.fortress-stage .fortress-bays{display:contents;}
+.fortress-stage [data-bay=weapon]{top:5%;left:2%;}
+.fortress-stage [data-bay=defense]{right:2%;top:36%;}
+.fortress-stage [data-bay=utility]{bottom:3%;left:8%;}
+#fortress-order .fortress-stage .art-module{width:24px;height:24px;}
+.fortress-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+.fortress-stats div{display:grid;text-align:center;padding:5px 2px;background:#102633;border-radius:5px;}
+.fortress-stats small{color:var(--dim);}
+.fortress-capability{padding:7px 10px;background:#103039;border-left:2px solid var(--cyan);}
 .fortress-dialog-actions{display:flex;gap:12px;justify-content:space-between;}
 .fortress-dialog-actions button{min-height:44px;padding:10px 16px;font:inherit;}
 
