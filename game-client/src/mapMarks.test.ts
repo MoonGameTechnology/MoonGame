@@ -304,7 +304,7 @@ describe('REFM-234 — метки забега', () => {
     expect(labels).toHaveLength(2);
     expect(labels[0]!.args[0]).toContain(countdownHMS(3_600_000));
     expect(labels[1]!.args[0]).toContain(t('build.state.waiting'));
-    expect(labels[0]!.args[1]).toBe(at(home.position).x);
+    expect(frame.named('arc')[0]!.args.slice(1, 3)).toEqual([at(home.position).y - 40, 13]);
     expect(labels[0]!.args[2]).not.toBe(labels[1]!.args[2]);
     frame.calls.length = 0;
     patch({ heroes: {} });

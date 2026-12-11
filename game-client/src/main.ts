@@ -1618,8 +1618,7 @@ function renderMap(now: number) {
   drawFlak(); // H2: трассы огня ПКО, перехвата, корабельного ПВО и ударов шаттлов
 
   // 5. Миры: дальномер выбранного, засветка развёртки под метками, сами узлы.
-  // Selected sensor range follows the map projection.
-  drawRadarRange(now);
+  drawRadarRange(now); // Selected sensor range follows the map projection.
   drawSweepAfterglow(lod); // засветка узлов там, где прошёл луч развёртки
   drawWorlds(now, lod); // миры: имена своих на схеме, области, узлы, туман, подписи, крепости развилок
 
