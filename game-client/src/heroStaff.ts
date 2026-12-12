@@ -248,7 +248,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const shown = heroWithPendingKit(state, hero);
   const locked = mode.kind === 'blocked';
   const refit = refitLineHtml(mode, res);
-  const ship = heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner]?.arsenal, locked);
+  const ship = heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner], locked);
 
 
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
@@ -537,7 +537,8 @@ function moduleLine(id: string): string {
  *    `heroRefitMode`, HPR-1.6.1) the bays are read-only and the hero's header says why: a
  *    button that only ever fails is worse than no button.
  */
-function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Record<string, number>; rarity?: Record<string, string> }, locked = false): string {
+function heroShipHtml(hero: HeroInst, owner: GameState['players'][string] | undefined, locked: boolean): string {
+  const arsenal = owner?.arsenal;
   const bays = heroBaysOf(hero);
   const total = bays.weapon + bays.defense + bays.utility + (data.units[heroHullOf(hero)]?.slots.universal ?? 0);
   if (total <= 0) return `<div class="hx-note">${t('hero.ship.none')}</div>`;
@@ -591,7 +592,7 @@ function heroShipHtml(hero: HeroInst, arsenal?: { modules: string[]; stars?: Rec
   }
 
   const caption = t('hero.ship.slots', { u: installed.length, n: total });
-  return productionHeroEquipment(hero, hull, rows.join(''), poolHtml, caption);
+  return productionHeroEquipment(hero, hull, rows.join(''), poolHtml, caption, owner?.faction);
 }
 
 /** The overview tab — archetype line, a stat strip (abilities / ship bays)

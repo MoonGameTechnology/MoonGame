@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { data } from './gameData';
 import { catalogPortraitHtml } from './shipArt';
 import { YARD_HULLS, YARD_SQUAD_HULLS } from './shipyard';
+import { unitShape } from '../../packages/client/src/shipGlyphs';
 import { SWARM_UNIT_SHAPE } from '../../packages/client/src/shipShapes';
 import { SWARM_SHAPES } from '../../packages/client/src/swarmShapes';
 
@@ -22,6 +23,16 @@ describe('realistic build portraits', () => {
     expect(catalogPortraitHtml('u', 'shuttle_carrier', data)).toContain('data-ship-art="transport"');
     expect(catalogPortraitHtml('b', 'starfort', data)).toContain('data-ship-art="station"');
     expect(catalogPortraitHtml('b', 'metal_station', data)).toContain('data-ship-art="station"');
+  });
+
+  it('shows each human flagship with its own map silhouette and matching portrait', () => {
+    const hulls = ['hero', 'hero_assault', 'hero_bastion', 'hero_raider'];
+    const shapes = hulls.map(id => unitShape(data.units[id]!, id, 'vanguard'));
+    expect(new Set(shapes).size).toBe(hulls.length);
+    for (const [i, id] of hulls.entries()) {
+      expect(shapes[i]).not.toBe('dreadnought');
+      expect(catalogPortraitHtml('u', id, data)).toContain(`data-ship-art="${shapes[i]}"`);
+    }
   });
 
   it('gives every ground type its own portrait, including Swarm and pirate troops', () => {
