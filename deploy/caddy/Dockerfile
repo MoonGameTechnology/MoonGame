@@ -32,12 +32,14 @@ FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4
 
 # Caddy v2.11.9 включает go-jose/v4 v4.1.6 с исправлением CVE-2026-116587.
 # Закрепляем версию явно: образ builder по умолчанию собирает v2.11.7.
-# x/net v0.62.0 закрывает CVE-2026-78661, chi v5.4.0 — CVE-2026-114437,
-# compress v1.20.2 — CVE-2026-116591.
+# x/net v0.64.0 закрывает CVE-2026-78661, CVE-2026-97044 и CVE-2026-97047.
+# SDK Log v1.47.0 обновляет SDK и Trace с исправлением CVE-2026-128085.
+# chi v5.4.0 закрывает CVE-2026-114437, compress v1.20.2 — CVE-2026-116591.
 # xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
 # в том числе x/net/http2, поскольку в корне x/net нет пакета Go.
 RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build v2.11.9 \
-  --with golang.org/x/net/http2@v0.62.0 \
+  --with golang.org/x/net/http2@v0.64.0 \
+  --with go.opentelemetry.io/otel/sdk/log@v1.47.0 \
   --with github.com/go-chi/chi/v5@v5.4.0 \
   --with github.com/klauspost/compress/zstd@v1.20.2
 
