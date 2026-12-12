@@ -81,4 +81,6 @@ handle_errors 502 503 504 {
         error {err.status_code}
     }
 }
+# Config and module ship in the same image, including on rollback.
+import /etc/caddy/security/waf.caddy
 # END MOONGAME SECURITY ACCESS
