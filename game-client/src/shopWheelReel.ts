@@ -1,7 +1,6 @@
+import { currencyArt } from './currencyIcons';
 import { wheelCurrencies, type CardWheelView, type WheelKind, type WheelWalletPrize } from '../../packages/protocol/src/cardWheel';
 import type { MetaMaterialView } from '../../packages/protocol/src/metaEconomyView';
-import sovereign from '../assets/sovereign-sun-disc.svg';
-import warrant from '../assets/warrant-seal.svg';
 import { cardAmount, cardRarity, cardSpriteIndex, inventoryArt } from './inventoryCard';
 import { esc, nfmt } from './format';
 
@@ -16,7 +15,7 @@ export function shopWheelReel(wheel: CardWheelView, kind: WheelKind, index: numb
   });
   if (wheel.currencyPrizes?.length) for (const currency of wheelCurrencies) {
     const amount = wallet?.currency === currency ? wallet.amount : wheel.currencyPrizes[0]!.amount;
-    cells.push(`<span class="reel-slot"><span class="ar-face" data-rarity="legendary"><img src="${esc(currency === 'warrants' ? warrant : sovereign)}" alt=""><b>${nfmt(amount)}</b></span></span>`);
+    cells.push(`<span class="reel-slot"><span class="ar-face" data-rarity="legendary"><img src="${esc(currencyArt[currency])}" alt=""><b>${nfmt(amount)}</b></span></span>`);
   }
   // One deck before the pointer and enough copies for the braking distance and both visible edges.
   return `<div class="wheel-frame" aria-hidden="true" style="--size:${cells.length};--reel-art:url('${esc(inventoryArt)}')"><div class="reel-track">${cells.join('').repeat(7)}</div><i class="reel-cursor"></i><i class="reel-pulse"></i></div>`;

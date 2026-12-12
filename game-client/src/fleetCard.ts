@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Карточка флота (REFM-224): что боковая панель показывает о выбранном флоте. Свой флот на
@@ -113,7 +114,7 @@ import {
 } from './hangarPanel';
 import { heroDisplayName } from './heroStaff';
 import { holoIcon } from './holographicIcons';
-import { SOV_SVG, unitIcon, unitIconHtml } from './icons';
+import { unitIcon, unitIconHtml } from './icons';
 import { troopsPlan } from './interaction';
 import { LIVE_SLOT, liveTimerHtml, liveTipAttrs } from './liveTimers';
 import type { SectorType } from './map';
@@ -680,7 +681,7 @@ function fleetRepairChipsHtml(f: Fleet): string {
   if (expedition && !MATCH_PURCHASES_ENABLED) return '';
   const premiumCost = expedition ? sovereignRepairCost(missingHull(f, data)) : 0;
   return premiumCost > 0
-    ? `<button class="chip-sov" data-act="premiumrepair" data-arg="${f.id}" title="${t('side.fleet.repair.premium.title')}">🔧 <i>${SOV_SVG}</i><b>${premiumCost}</b></button>`
+    ? `<button class="chip-sov" data-act="premiumrepair" data-arg="${f.id}" title="${t('side.fleet.repair.premium.title')}">🔧 <i>${currencyIcon('sovereigns')}</i><b>${premiumCost}</b></button>`
     : `<button class="chip-gold" data-act="instantrepair" data-arg="${f.id}" title="${t('side.fleet.repair.instant.title')}">🔧 ${repairCost}💰</button>`;
 }
 

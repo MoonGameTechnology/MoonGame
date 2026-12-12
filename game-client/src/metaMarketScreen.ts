@@ -1,3 +1,4 @@
+import { currencyHtml, currencyIcon, currencyText } from './currencyIcons';
 import { moduleItemHtml } from './moduleProgression';
 import { auctionStartFloor, type ArsenalItem } from '../../packages/shared-core/src/index';
 import type { MetaMaterialListing } from '../../packages/protocol/src/metaEconomy';
@@ -173,7 +174,7 @@ function tileHtml(view: MarketView, key: string, group?: OfferGroup<BuyOffer>): 
     badge: sample?.form === 'blueprint' ? `<span class="ar-tag">${t('auction.blueprint')}</span>` : '',
     name: esc(sample ? nameOf(key) : materialLabel(view, key.slice(4))),
     sub: group
-      ? `<span class="ar-sub mm-price">${t('auction.from', { n: nfmt(group.lowest) })}</span>`
+      ? `<span class="ar-sub mm-price">${currencyHtml(t('auction.from', { n: nfmt(group.lowest) }))}</span>`
       : `<span class="ar-sub">${t('auction.none.short')}</span>`,
     miss: !group,
   });
@@ -201,10 +202,10 @@ function offerRowHtml(
 ): string {
   if (offer.kind === 'material') {
     const l = offer.lot;
-    return `<div class="mm-offer"><span>${esc(l.sellerLogin)} · ×${nfmt(l.quantity)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-material-cancel' : 'data-mm-material-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button></div>`;
+    return `<div class="mm-offer"><span>${esc(l.sellerLogin)} · ×${nfmt(l.quantity)}</span><b>${currencyIcon('warrants')} ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-material-cancel' : 'data-mm-material-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button></div>`;
   }
   const l = offer.lot;
-  return `<div class="mm-offer r-${esc(tierOf(l.item))}"><span>${esc(l.sellerLogin)} · ${l.item.kind === 'module' && l.item.form === 'instance' ? esc(t('rarity.' + tierOf(l.item))) : ''} ${stars(l.item)}</span><b>⌖ ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-cancel' : 'data-mm-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button>${effectsLine(l.item)}</div>`;
+  return `<div class="mm-offer r-${esc(tierOf(l.item))}"><span>${esc(l.sellerLogin)} · ${l.item.kind === 'module' && l.item.form === 'instance' ? esc(t('rarity.' + tierOf(l.item))) : ''} ${stars(l.item)}</span><b>${currencyIcon('warrants')} ${nfmt(l.price)}</b><button type="button" ${l.mine ? 'data-mm-cancel' : 'data-mm-buy'}="${esc(l.id)}"${l.mine ? disabled : tradeDisabled} class="btn-second">${l.mine ? t('auction.cancel') : t('auction.buy')}</button>${effectsLine(l.item)}</div>`;
 }
 
 function buyHtml(view: MarketView, ui: MarketUi, disabled: string, tradeDisabled: string): string {
@@ -252,7 +253,7 @@ function sellHtml(
       art,
       badge: `<span class="ar-tag">${t('auction.shelf.fixed')}</span>`,
       name,
-      sub: `<span class="ar-sub mm-price">⌖ ${nfmt(price)}</span>`,
+      sub: `<span class="ar-sub mm-price">${currencyIcon('warrants')} ${nfmt(price)}</span>`,
       foot: `<button type="button" class="btn-second" ${cancel}${disabled}>${t('auction.cancel')}</button>`,
     });
   const lotTile = (index: number): string => {
@@ -353,7 +354,7 @@ function sellHtml(
     form = sheet(
       arsenalItemName(pick),
       itemIcon(pick),
-      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ' ⌖ ' + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) })}</small>${fullNote}<button type="button" class="btn-main" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
+      `${moduleItemHtml(pick)}${pick.form === 'blueprint' ? `<span class="mm-fee">${t('auction.blueprint')}</span>` : ''}<div class="mm-chips" role="group">${modes}</div><label class="mm-field">${t(bid ? 'auction.start-price' : 'auction.price')}${bid ? ' · ' + t('auction.bid.minimum') + ` ${currencyIcon('warrants')} ` + nfmt(minPrice) : ''} <input data-mm-price="${esc(pick.itemId)}" data-price-mode="${ui.mode}" type="number" min="${minPrice}" step="1" inputmode="numeric" value="${initialPrice}"></label>${bid ? auctionTermsHtml(pick.itemId, ui.hours) : ''}<small class="mm-fee">${t('auction.fee', { n: Math.round(view.feeRate * 100) })}</small><small data-mm-net="${esc(pick.itemId)}">${currencyHtml(t('auction.net', { n: nfmt(initialPrice - Math.ceil(initialPrice * view.feeRate)) }))}</small>${fullNote}<button type="button" class="btn-main" ${bid ? 'data-mm-auction-open' : 'data-mm-list'}="${esc(pick.itemId)}"${listDisabled}>${t('auction.list')}</button>`,
     );
   } else if (pickMat) {
     // Карточка (TEC-9): цена лота — в коридоре 50–150% номинала; форма ставит номинал и
@@ -363,7 +364,7 @@ function sellHtml(
     const band = card ? cardMarketBand(card.hours, 1, wph) : null;
     const price = card ? cardDefaultPrice(card.hours, 1, wph) : 100;
     const cardNote = band
-      ? `<p class="mm-note">${t('auction.card.band', { min: nfmt(band.min), max: nfmt(band.max), face: nfmt(cardFaceValue(card!.hours, 1, wph)) })}</p>`
+      ? `<p class="mm-note">${currencyHtml(t('auction.card.band', { min: nfmt(band.min), max: nfmt(band.max), face: nfmt(cardFaceValue(card!.hours, 1, wph)) }))}</p>`
       : '';
     const hoursAttr = card ? ` data-mm-card-hours="${card.hours}"` : '';
     form = sheet(
@@ -451,7 +452,7 @@ export function metaMarketHtml(
         : ui.tab === 'mine'
           ? mineHtml(view, ui, now, disabled, tradeDisabled)
           : sellHtml(view, mine, ui, disabled, tradeDisabled, now);
-  const wallet = `<span class="tw-cur tw-warrants"><i aria-hidden="true">⌖</i>${nfmt(view.balance)}</span>${frozen ? `<small>${t('auction.order.frozen', { n: nfmt(frozen) })}</small>` : ''}`;
+  const wallet = `<span class="tw-cur tw-warrants"><i aria-hidden="true">${currencyIcon('warrants')}</i>${nfmt(view.balance)}</span>${frozen ? `<small>${currencyHtml(t('auction.order.frozen', { n: nfmt(frozen) }))}</small>` : ''}`;
   return `${shelfHeadHtml('auction.hub', 'auction.title', wallet)}${tabs}${gate}<div class="mm-body">${tools}${body}</div>${dock}`;
 }
 
@@ -593,14 +594,14 @@ export function initMetaMarket(host: MetaMarketHost): {
       const place = host
         .root()
         .querySelector(`[data-mm-bid="${CSS.escape(el.dataset.mmBidAmount)}"]`);
-      if (place) place.textContent = t('auction.bid.place-do', { n: nfmt(Number(el.value) || 0) });
+      if (place) place.innerHTML = currencyHtml(t('auction.bid.place-do', { n: nfmt(Number(el.value) || 0) }));
     }
     if (!el.dataset.mmPrice) return;
     const output = host.root().querySelector(`[data-mm-net="${CSS.escape(el.dataset.mmPrice)}"]`);
     if (output)
-      output.textContent = t('auction.net', {
+      output.innerHTML = currencyHtml(t('auction.net', {
         n: nfmt(Math.max(0, Number(el.value) - Math.ceil(Number(el.value) * view.feeRate))),
-      });
+      }));
   };
   const paint = () => {
     const root = host.root();
@@ -753,7 +754,7 @@ export function initMetaMarket(host: MetaMarketHost): {
     const action = lotAction(el, host.root(), ui.hours);
     if (!action) return;
     if ('note' in action) {
-      host.note(action.note);
+      host.note(currencyText(action.note));
       return;
     }
     const { path, body, idField } = action;

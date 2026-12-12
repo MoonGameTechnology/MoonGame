@@ -808,7 +808,7 @@ export const de: Record<string, string> = {
   'arsenal.origin.rent': 'Miete',
   'arsenal.origin.starter': 'Starter',
   'arsenal.tabs': 'Arsenalbereich',
-  'arsenal.tab.hulls': 'Schiffe',
+  'arsenal.tab.hulls': 'Flaggschiffe',
   'arsenal.count': '{n} von {m}',
   'arsenal.group.weapon': 'Waffen',
   'arsenal.group.defense': 'Verteidigung',

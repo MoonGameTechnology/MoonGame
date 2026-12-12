@@ -234,8 +234,8 @@ try {
         const medals = page.locator('#medal-rewards');
         await medals.waitFor({ state: 'visible' });
         const paid = await medals.innerText();
-        assert.match(paid, /\+5000 ◆/);
-        assert.match(paid, /\+20 ⌖/);
+        assert.match(paid, /\+5000\b/);
+        assert.match(paid, /\+20\b/);
         assert.match(paid, new RegExp(`\\+${MEDAL_XP} `));
         assert.equal(
           (await (await fetch(base + '/meta-economy/me', { headers })).json()).sovereigns,

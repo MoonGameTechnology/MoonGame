@@ -1,3 +1,4 @@
+import { currencyIcon, currencyHtml } from './currencyIcons';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
 import { newGame } from './game';
@@ -366,7 +367,7 @@ describe('итог учебного полигона (§14)', () => {
       endOf({ training: true, trainingReward: { research: 3, warrants: 20 } }),
       view,
     );
-    expect(won).toContain(t('training.end.reward', { n: 3, m: 20 }));
+    expect(won).toContain(currencyHtml(t('training.end.reward', { n: 3, m: 20 })));
     const lost = endScreenHtml(scored(), 'p1', endOf({ training: true, won: false }), view);
     expect(lost).toContain(t('training.end.none'));
   });
@@ -428,7 +429,7 @@ describe('итог забега Sector Zero — по частям (PVR-5.4)', ()
     expect(html).toContain(`<span>${t('sector-zero.end.victory')}</span><b>+4</b>`);
     expect(html).toContain('✓ Сбор материалов');
     expect(html).toContain('✗ Разведка: опознать 14 провинций');
-    expect(html).toContain('+17 данных экспедиций · +85 ⌖');
+    expect(html).toContain(`+17 данных экспедиций · +85 ${currencyIcon('warrants')}`);
     expect(html).toContain('откроется новых задач: 2');
   });
 
@@ -446,8 +447,8 @@ describe('итог забега Sector Zero — по частям (PVR-5.4)', ()
 
   it('уничтоженные враги — своей строкой в Варрантах, и при поражении тоже (2026-09-25)', () => {
     const html = runSummaryHtml({ ...summary, won: false, base: 1, kills: 23, killWarrants: 23, warrants: 28 });
-    expect(html).toContain(`<span>${t('sector-zero.end.kills', { n: 23 })}</span><b>+23 ⌖</b>`);
-    expect(html).toContain('+28 ⌖'); // в сумме Варрантов — вместе с ними
+    expect(html).toContain(`<span>${t('sector-zero.end.kills', { n: 23 })}</span><b>+23 ${currencyIcon('warrants')}</b>`);
+    expect(html).toContain(`+28 ${currencyIcon('warrants')}`); // в сумме Варрантов — вместе с ними
     // Ноль уничтоженных — строки нет, как у медалей: «+0» ничего не сообщает.
     expect(runSummaryHtml({ ...summary, kills: 0, killWarrants: 0 })).not.toContain(t('sector-zero.end.kills', { n: 0 }));
     // Убитые до первой волны не платят (PVR-6.38) — и строки о них нет: число стоит в сетке ✹.
@@ -524,7 +525,7 @@ describe('×2 к награде забега на экране итогов (YAG
   it('кнопка стоит под наградой и называет и ролик, и сколько придёт', () => {
     const html = endScreenHtml(scored(), 'p1', ranEnd(), { ...view, double: offer });
     expect(html).toContain('data-es="double"');
-    expect(html).toContain('Удвоить за рекламу: +7 данных · +35 ⌖');
+    expect(html).toContain(`Удвоить за рекламу: +7 данных · +35 ${currencyIcon('warrants')}`);
     const at = html.indexOf('data-es="double"');
     expect(at).toBeGreaterThan(html.indexOf('es-total'));
     expect(at).toBeLessThan(html.indexOf('es-acts'));
@@ -559,7 +560,7 @@ describe('×2 к награде забега на экране итогов (YAG
     w.api.render();
     expect(d.applied()).toBe(1);
     expect(w.ov.html()).not.toContain('data-es="double"');
-    expect(w.ov.html()).toContain('Награда удвоена: +7 данных · +35 ⌖.');
+    expect(w.ov.html()).toContain(`Награда удвоена: +7 данных · +35 ${currencyIcon('warrants')}.`);
   });
 
   it('закрыл раньше или рекламы нет — ничего не начислено, причина названа', async () => {

@@ -1,3 +1,4 @@
+import { currencyHtml } from './currencyIcons';
 import { cardRewardLabel } from './heroCardLabels';
 /** Read-only main-game result receipts. Opening this panel never awards value. */
 import type { MetaMatchRewardsView } from '../../packages/protocol/src/metaEconomyView';
@@ -68,7 +69,7 @@ export function matchRewardsHtml(
     }
   }
   const tile = (name: string, quantity?: number) =>
-    `<li class="es-reward-tile"><span>${esc(name)}</span>${quantity === undefined ? '' : `<b>+${esc(nfmt(quantity))}</b>`}</li>`;
+    `<li class="es-reward-tile"><span>${currencyHtml(name)}</span>${quantity === undefined ? '' : `<b>+${esc(nfmt(quantity))}</b>`}</li>`;
   const rows = [...materials.values()]
     .filter((m) => m.quantity > 0)
     .map((m) => tile(m.name, m.quantity));
@@ -110,7 +111,7 @@ export function matchRewardsHtml(
           }),
           t('end.rewards.module-chance', { chance: Math.round(calculation.moduleChance * 100) }),
         ]
-          .map((line) => `<p class="es-note">${esc(line)}</p>`)
+          .map((line) => `<p class="es-note">${currencyHtml(line)}</p>`)
           .join('')
       : '';
   return (

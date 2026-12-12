@@ -1078,7 +1078,7 @@ export const zh: Record<string, string> = {
   'arsenal.heroes.match': '该初始配组会在新对局生效。对局中可随时更换常规技能。',
   'arsenal.heroes.open-match': '前往对局',
   'hero-reward.ready': '英雄已加入你的队伍。',
-  'arsenal.tab.hulls': '舰船',
+  'arsenal.tab.hulls': '旗舰',
   'arsenal.count': '{n}/{m}',
   'arsenal.group.weapon': '武器',
   'arsenal.group.defense': '防御',

@@ -2,6 +2,7 @@
  * Стопка тостов над картой — сама вставка в DOM (вынесено из `eventFeed.ts`). Пределы,
  * время жизни и вид — `toastView.ts` (REFM-105).
  */
+import { currencyHtml, currencyText } from './currencyIcons';
 import { jumpToPing } from './mapCamera';
 import { TOAST_FADE_MS, TOAST_LIFE_MS, toastClass, toastOverflow, toastText } from './toastView';
 
@@ -40,13 +41,13 @@ export function toast(msg: string, at?: string): void {
 
 /** Payment results stay above the production/research window across content refreshes. */
 export function queueNotice(msg: string): void {
-  if (!document.querySelector('#constructor.show, #tech.show')) return toast(msg);
+  if (!document.querySelector('#constructor.show, #tech.show')) return toast(currencyText(msg));
   document.getElementById('queue-notice')?.remove();
   const el = document.createElement('div');
   el.id = 'queue-notice';
   el.setAttribute('role', 'status');
   document.body.appendChild(el);
-  el.textContent = msg;
+  el.innerHTML = currencyHtml(msg);
   window.setTimeout(() => el.remove(), TOAST_LIFE_MS);
 }
 

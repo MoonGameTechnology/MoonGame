@@ -1,3 +1,4 @@
+import { currencyHtml, currencyText } from './currencyIcons';
 import { cardTile } from './inventoryCard';
 import { shortageOffers } from './matchResourceCards';
 /**
@@ -147,8 +148,8 @@ function linkChip(m: TechModel, id: string, from: string, mark: string, cls: str
 /** Кнопка ускорения идущей темы (TEC-3.2); предлагать нечего — пусто. */
 const speedHtml = (b: SpeedupButton | undefined): string =>
   b?.card
-    ? `<button type="button" class="match-card-tile" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}" aria-label="${esc(b.label)}">${cardTile(b.card,b.card.count)}</button>`
-    : b ? `<button class="tt-mq btn-second${b.gated ? ' gated' : ''}" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(b.title)}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${esc(b.label)}</button>`
+    ? `<button type="button" class="match-card-tile" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(currencyText(b.title))}" aria-label="${esc(b.label)}">${cardTile(b.card,b.card.count)}</button>`
+    : b ? `<button class="tt-mq btn-second${b.gated ? ' gated' : ''}" data-speedact="${esc(b.act)}" data-speedarg="${esc(b.arg)}" title="${esc(currencyText(b.title))}"${b.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : ''}>${currencyHtml(b.label)}</button>`
     : '';
 
 function nodeModalHtml(m: TechModel, id: string): string {

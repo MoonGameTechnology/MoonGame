@@ -149,6 +149,8 @@ export interface ModuleUpgradeCommand {
   allowSoulbound: boolean;
 }
 export interface MetaEconomyView {
+  /** Account progress towards permanent hero flagship hulls. */
+  hullShards?: Record<string, number>;
   moduleUpgrades?: ModuleUpgradeQuote[];
   moduleBlueprintOdds?: { first: number; other: number };
   warrants?: number;

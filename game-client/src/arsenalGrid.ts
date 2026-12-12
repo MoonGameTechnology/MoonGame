@@ -12,7 +12,7 @@ import {
   arsenalCatalog,
   copiesOf,
   dropOdds,
-  hullBays,
+  FLAGSHIP_HULL,
   owns,
   percent,
   recipeProgress,
@@ -100,23 +100,40 @@ export function moduleCard(s: ArsenalState, id: string): string {
   );
 }
 
-/** A ship's tile: its portrait and how many bays it has. */
+/** The command hull comes with the hero. The alternative flagships are permanent collections. */
+export const flagshipIds = [FLAGSHIP_HULL, ...Object.keys(data.units).filter(
+  id => id !== FLAGSHIP_HULL && data.units[id]!.traits.includes('flagship'),
+)];
+
+function hasFlagship(s: ArsenalState, id: string): boolean {
+  const threshold = data.units[id]?.flagshipShards;
+  return id === FLAGSHIP_HULL || owns(s.items, id) ||
+    (threshold !== undefined && (s.view?.hullShards?.[id] ?? 0) >= threshold);
+}
+
+export function flagshipStatus(s: ArsenalState, id: string): string {
+  if (hasFlagship(s, id)) return t('arsenal.owned');
+  const cap = data.units[id]?.flagshipShards;
+  if (!cap) return t('arsenal.missing');
+  return s.view?.hullShards
+    ? t('sector-zero.forge.shards', { n: s.view.hullShards[id] ?? 0, cap })
+    : t('collection.shards', { n: cap });
+}
+
 export function hullCard(s: ArsenalState, id: string): string {
-  const own = owns(s.items, id);
+  const own = hasFlagship(s, id);
   const selected = s.wide && s.tab === 'hulls' && s.hull === id;
   const art = catalogPortraitHtml('u', id, data, 'portrait') || '<span class="ar-noart"></span>';
-  const bays = hullBays(id, data).reduce((n, b) => n + b.count, 0);
   return (
     `<button type="button" class="ar-tile ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" aria-pressed="${selected}">` +
     `<span class="ar-art">${art}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
-    `<span class="ar-sub">${bays ? t('arsenal.bays.count', { n: bays }) : t('arsenal.bays.zero')}</span></button>`
+    `<span class="ar-sub">${esc(flagshipStatus(s, id))}</span></button>`
   );
 }
 
 /** Everything the grid can show, with the kind that decides its section. */
 export function shelfOf(
   s: Pick<ArsenalState, 'view'>,
-  hulls: readonly string[],
   modules: readonly string[],
 ): ShelfEntry[] {
   const slot = (id: string): ShelfKind => {
@@ -131,7 +148,7 @@ export function shelfOf(
     })),
     ...arsenalSkillIds.map(id => ({ kind: 'skill' as const, id, name: arsenalSkillName(id) })),
     ...modules.map((id) => ({ kind: slot(id), id, name: moduleName(id) })),
-    ...hulls.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
+    ...flagshipIds.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
     ...Object.entries(data.scientists).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
     ...arsenalHeroIds().map((id) => ({
       kind: 'hero' as const,
@@ -155,8 +172,8 @@ export const detailTab = (kind: ShelfKind): ArsenalTab =>
 export function shownEntries(
   s: Pick<ArsenalState, 'items' | 'view' | 'category' | 'query'>,
 ): ShelfEntry[] {
-  const { hulls, modules } = catalogOf(s);
-  return shelfEntries(shelfOf(s, hulls, modules), s.category ?? 'all', s.query ?? '');
+  const { modules } = catalogOf(s);
+  return shelfEntries(shelfOf(s, modules), s.category ?? 'all', s.query ?? '');
 }
 
 export function tileOf(s: ArsenalState, e: ShelfEntry): string {
@@ -173,7 +190,7 @@ export function tileOf(s: ArsenalState, e: ShelfEntry): string {
 
 /** Counts under the dock's section names: what the account owns of each section. */
 export function dockCounts(s: ArsenalState): Partial<Record<ArsenalCategory, string>> {
-  const { hulls, modules } = catalogOf(s);
+  const { modules } = catalogOf(s);
   const of = (ids: readonly string[]): string =>
     t('arsenal.count', { n: ids.filter((id) => owns(s.items, id)).length, m: ids.length });
   const slot = (k: string) =>
@@ -189,7 +206,7 @@ export function dockCounts(s: ArsenalState): Partial<Record<ArsenalCategory, str
     weapon: of(slot('weapon')),
     defense: of(slot('defense')),
     utility: of(slot('utility')),
-    hulls: of(hulls),
+    hulls: t('arsenal.count', { n: flagshipIds.filter(id => hasFlagship(s, id)).length, m: flagshipIds.length }),
     ...(cards ? { cards: nfmt(cards.reduce((n, m) => n + m.tradable + m.soulbound, 0)) } : {}),
   };
 }

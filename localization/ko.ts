@@ -1078,7 +1078,7 @@ export const ko: Record<string, string> = {
   'arsenal.heroes.match': '이 스킬 세트는 새 매치 시작 시 적용돼요. 게임 중에는 변경 가능한 스킬을 바꿀 수 있어요.',
   'arsenal.heroes.open-match': '매치 보러 가기',
   'hero-reward.ready': '영웅이 내 편성에 합류했어요.',
-  'arsenal.tab.hulls': '함선',
+  'arsenal.tab.hulls': '기함',
   'arsenal.count': '{n}/{m}',
   'arsenal.group.weapon': '무기',
   'arsenal.group.defense': '방어',

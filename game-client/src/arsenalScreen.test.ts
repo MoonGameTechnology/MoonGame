@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { setLocale } from '../../localization/runtime';
+import { setLocale, t } from '../../localization/runtime';
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 import type {
   MetaDropOddsView,
@@ -147,6 +147,10 @@ function state(over: Partial<ArsenalState> = {}): ArsenalState {
   };
 }
 
+/** One tile's markup by its data attribute. */
+const tile = (html: string, attr: string): string =>
+  html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`))?.[0] ?? '';
+
 describe('арсенал — имена и источники', () => {
   it('корпус читается как юнит, модуль — по своему каталогу', () => {
     expect(arsenalItemName({ ...dropA, kind: 'hull', defId: 'cruiser' })).toBe('Крейсер');
@@ -181,9 +185,7 @@ describe('арсенал — список', () => {
     { id: 'card_resources_4h', nameKey: 'meta.card.resources_4h', tradable: 0, soulbound: 3, card: { kind: 'resources', hours: 4 } },
   ];
   const withCards = () => view({ materials: [...view().materials, ...cards()] });
-  /** One tile's markup by its data attribute. */
-  const tile = (html: string, attr: string): string =>
-    html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`))?.[0] ?? '';
+
 
   it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
     const html = arsenalHtml(state({ view: withCards() }));
@@ -197,7 +199,7 @@ describe('арсенал — список', () => {
     expect(dock).toContain('data-ar-cat="all" aria-pressed="true"');
     expect(dock).toContain('Карточки<small>8</small>');
     expect(dock).toMatch(/Оружие<small>\d+ из \d+<\/small>/);
-    expect(dock).toContain('Корабли<small>14 из 14</small>');
+    expect(dock).toContain('Флагманы<small>1 из 4</small>');
   });
 
   it('в шапке — фиолетовая плашка Варрантов с дверью в аукцион, как на главном экране', () => {
@@ -220,7 +222,7 @@ describe('арсенал — список', () => {
       at('data-ar-module="targeting_array"'),
       at('data-ar-module="shield_booster"'),
       at('data-ar-module="cargo_bay"'),
-      at('data-ar-hull="cruiser"'),
+      at('data-ar-hull="hero"'),
       at('data-ar-hero="commander"'),
       at('data-ar-stock="ferroalloys"'),
     ];
@@ -271,14 +273,15 @@ describe('арсенал — список', () => {
     );
   });
 
-  it('корабли — портретами, с числом отсеков; без цели мастерской', () => {
-    const html = arsenalHtml(state({ category: 'hulls', tab: 'hulls', wide: false }));
-    expect(html).toContain('data-ar-hull="cruiser"');
+  it('в кораблях только флагманы героев, включая ещё не собранные', () => {
+    const html = arsenalHtml(state({ category: 'hulls', tab: 'hulls', wide: false, view: view({ hullShards: { hero_assault: 35 } }) }));
+    expect(html.match(/data-ar-hull="/g)).toHaveLength(4);
+    for (const id of ['hero', 'hero_assault', 'hero_bastion', 'hero_raider'])
+      expect(html).toContain(`data-ar-hull="${id}"`);
     expect(html).toContain('ship-art');
-    expect(html).toContain('4 отсека');
-    expect(html).toContain('Без отсеков');
+    expect(html).toContain('Осколки: 35 из 100');
+    expect(html).not.toContain('data-ar-hull="cruiser"');
     expect(html).not.toContain('data-ar-module');
-    expect(html).not.toContain('Цель мастерской');
   });
 
   it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, нулевые скрыты', () => {
@@ -347,7 +350,7 @@ describe('арсенал — подробности модуля', () => {
     );
     expect(html).toContain('Уровень 10 даёт модуль на выбор из 3. Ваш уровень: 7 из 50.');
     expect(html).toContain('data-ar-auction');
-    expect(html).toContain('data-ar-hull="cruiser"');
+    expect(html).toContain('data-ar-codex="u:cruiser"');
     expect(html).toContain('Флагман');
     expect(html).toContain('data-ar-codex="md:targeting_array"');
   });
@@ -421,7 +424,7 @@ describe('арсенал — подробности модуля', () => {
     );
     expect(html).toContain('Способы получить модуль видны после входа.');
     expect(html).not.toContain('data-ar-craft');
-    expect(html).toContain('data-ar-hull="cruiser"');
+    expect(html).toContain('data-ar-codex="u:cruiser"');
   });
 
   it('подтверждение сборки из личных материалов и разбора последней копии', () => {
@@ -446,69 +449,34 @@ describe('арсенал — подробности модуля', () => {
   });
 });
 
-describe('арсенал — подробности корабля', () => {
-  it('характеристики, отсеки и модули для него', () => {
-    const html = arsenalDetailHtml(state({ tab: 'hulls', hull: 'cruiser' }));
+describe('арсенал — коллекция флагманов', () => {
+  it('открывает характеристики флагмана и показывает прогресс сборки', () => {
+    const html = arsenalDetailHtml(state({ tab: 'hulls', hull: 'hero_raider', view: view({ hullShards: { hero_raider: 280 } }) }));
     expect(html).toContain('Атака / Оборона');
-    expect(html).toContain('Оружие<b>×1</b>');
-    expect(html).toContain('data-ar-module="targeting_array"');
-    expect(html).toContain('ar-tile ar-mc r-unique miss" data-ar-module="siege_platform"');
-    expect(html).toContain('data-ar-codex="u:cruiser"');
-  });
-
-  it('корабль из таблицы наград виден пунктиром, с шансом получить', () => {
-    const pool: MetaDropOddsView['pool'] = [
-      ...drops.pool,
-      { kind: 'hull', defId: 'pirate_cruiser', weight: 10 },
-    ];
-    const s = state({
-      tab: 'hulls',
-      hull: 'pirate_cruiser',
-      view: view({ drops: { ...drops, pool } }),
-    });
-    expect(arsenalHtml(s)).toContain('ar-hc miss" data-ar-hull="pirate_cruiser"');
-    const html = arsenalDetailHtml(s);
-    expect(html).toContain('Как получить');
-    expect(html).toContain('Награда за сетевую партию');
-  });
-
-  it('мастерская, сезон и магазин выдают модули: корпусу с тем же id их пути не показываются', () => {
-    const v = view();
-    const html = arsenalDetailHtml(
-      state({
-        tab: 'hulls',
-        hull: 'pirate_cruiser',
-        view: view({
-          drops: { ...drops, pool: [{ kind: 'hull', defId: 'pirate_cruiser', weight: 1 }] },
-          recipes: [{ ...v.recipes[0]!, id: 'pc', defId: 'pirate_cruiser' }],
-          seasons: [
-            {
-              ...v.seasons[0]!,
-              milestones: [{ ...v.seasons[0]!.milestones[0]!, choices: ['pirate_cruiser'] }],
-            },
-          ],
-          store: [
-            {
-              id: 'pc-offer',
-              category: 'modules',
-              price: 100,
-              bought: 0,
-              modules: [{ defId: 'pirate_cruiser', owned: false }],
-            },
-          ],
-        }),
-      }),
-    );
-    expect(html).toContain('Награда за сетевую партию');
-    expect(html).not.toContain('data-ar-craft');
-    expect(html).not.toContain('data-ar-season');
+    expect(html).toContain('Осколки: 280 из 300');
+    expect(html).toContain('data-ar-codex="u:hero_raider"');
     expect(html).not.toContain('data-ar-store');
   });
 
-  it('корабль без отсеков так и говорит', () => {
-    const html = arsenalDetailHtml(state({ tab: 'hulls', hull: 'landing_shuttle' }));
-    expect(html).toContain('Отсеков нет');
-    expect(html).not.toContain('ar-fitting-grid');
+  it('учитывает стартовый корпус, собранный чертёж и осколки, достигшие порога', () => {
+    const s = state({ tab: 'hulls', category: 'hulls', wide: false,
+      items: [...owned(), copy({ itemId: 'bastion', defId: 'hero_bastion', kind: 'hull' })],
+      view: view({ hullShards: { hero_assault: 100 } }),
+    });
+    const grid = arsenalHtml(s);
+    for (const id of ['hero', 'hero_bastion', 'hero_assault'])
+      expect(tile(grid, `data-ar-hull="${id}"`)).toContain(t('arsenal.owned'));
+    expect(tile(grid, 'data-ar-hull="hero_raider"')).toContain('Осколки: 0 из 300');
+    expect(grid).toContain(t('arsenal.count', { n: 3, m: 4 }));
+  });
+
+  it('обычные корабли из стартового набора и таблицы наград не появляются в коллекции', () => {
+    const s = state({ tab: 'hulls', hull: 'cruiser', view: view({ drops: {
+      ...drops, pool: [...drops.pool, { kind: 'hull', defId: 'pirate_cruiser', weight: 10 }],
+    } }) });
+    expect(arsenalDetailHtml(s)).toBe('');
+    expect(arsenalHtml(s)).not.toContain('data-ar-hull="pirate_cruiser"');
+    expect(arsenalHtml(s)).not.toContain('data-ar-hull="cruiser"');
   });
 });
 
@@ -831,12 +799,12 @@ describe('арсенал — вкладка', () => {
     await arsenal.refresh();
     expect(host.root().innerHTML).not.toContain('ar-detail');
     expect(arsenal.isOpen()).toBe(false);
-    host.root().fire({ arHull: 'frigate' });
+    host.root().fire({ arHull: 'hero' });
     expect(host.sheet().classList.contains('open')).toBe(true);
     // Шторка — ступень лестницы «Назад» (main.ts): там её и спрашивают, открыта ли.
     expect(arsenal.isOpen()).toBe(true);
     expect(host.sheet().innerHTML).toContain('role="dialog"');
-    expect(host.sheet().innerHTML).toContain('Фрегат');
+    expect(host.sheet().innerHTML).toContain('data-ar-codex="u:hero"');
     host.sheet().fire({ arClose: '' });
     expect(host.sheet().classList.contains('open')).toBe(false);
     expect(arsenal.isOpen()).toBe(false);

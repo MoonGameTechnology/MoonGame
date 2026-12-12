@@ -19,6 +19,10 @@ import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
 import { hubIcon, minifiedCss } from './pageAssets.mjs';
 // One persistent site link for the hub's download button and its offline-rendered QR.
+const currencyImage = (asset, label = '') => {
+  const bytes = readFileSync(new URL(`./assets/${asset}.svg`, import.meta.url));
+  return `<img class="currency-icon" width="18" height="18" alt="" ${label ? `role="img" data-i18n-aria="${label}"` : 'aria-hidden="true"'} src="data:image/svg+xml;base64,${bytes.toString('base64')}">`;
+};
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
 const androidQr = (await QRCode.toString(androidDownloadUrl, { type: 'svg', errorCorrectionLevel: 'M', margin: 4 }))
@@ -686,7 +690,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button class="hub-tile" id="hub-shop" type="button"><span class="ht-ic">◈</span><span data-i18n="hub.tile.shop"></span></button>
         <button class="hub-tile" id="hub-rank" type="button"><span class="ht-ic">▤</span><span data-i18n="hub.nav.rank"></span></button>
         <button class="hub-tile" id="hub-friends" type="button"><span class="ht-ic">☍</span><span data-i18n="hub.nav.friends"></span><span class="friend-attention" role="img" hidden></span></button>
-        <button class="hub-tile" id="hub-auction" type="button"><span class="ht-ic">⌖</span><span data-i18n="hub.tile.auction"></span></button>
+        <button class="hub-tile" id="hub-auction" type="button"><span class="ht-ic">${currencyImage('warrant-seal')}</span><span data-i18n="hub.tile.auction"></span></button>
         <button class="hub-tile" id="hub-tutorial" type="button"><span class="ht-ic">◎</span><span data-i18n="hub.tile.tutorial"></span></button>
         <button class="hub-tile" id="hub-help" type="button"><span class="ht-ic">?</span><span data-i18n="hub.tile.help"></span></button>
         <button class="hub-tile" id="hub-settings" type="button"><span class="ht-ic">⚙</span><span data-i18n="hub.tile.settings"></span></button>
@@ -839,8 +843,8 @@ const adminPage = (js) => `<!doctype html>
   <form id="a-mail-form" class="row">
     <label><span data-i18n="admin.col.player"></span><input name="login" required maxlength="80"></label>
     <label><span data-i18n="mail.subject"></span><input name="subject" required maxlength="200"></label>
-    <label>◆ <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
-    <label>⌖ <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
+    <label>${currencyImage('sovereign-sun-disc', 'shop.tab.sovereigns')} <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
+    <label>${currencyImage('warrant-seal', 'meta.reward.warrants')} <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
     <button type="submit" data-i18n="mail.send"></button>
   </form>
   <h2 data-i18n="admin.news.title"></h2>

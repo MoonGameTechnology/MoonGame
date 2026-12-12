@@ -6,6 +6,7 @@
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
  * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
+import { currencyHtml } from './currencyIcons';
 import type {
   MetaEconomyView,
   MetaMaterialView,
@@ -116,7 +117,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
     ? row(t('hud.resource.' + card.resource), cardAmount(card))
     : card
     ? `<div class="ar-dt-eff"><span>${esc(card.units !== undefined ? t('arsenal.card.resources.short') : t(card.kind === 'speedup' ? 'arsenal.card.speedup.effect' : 'arsenal.card.resources.effect', { time: cardTime(card.hours) }))}</span></div>` +
-      `<p class="ar-note">${t(card.kind === 'speedup' ? 'arsenal.card.speedup.use' : 'arsenal.card.resources.use')}</p>`
+      `<p class="ar-note">${currencyHtml(t(card.kind === 'speedup' ? 'arsenal.card.speedup.use' : 'arsenal.card.resources.use'))}</p>`
     : '';
   const uses = card
     ? []

@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import type { MatchLikesView } from '../../packages/protocol/src/matchLikes';
@@ -24,8 +25,8 @@ describe('likes in the standings (owner 2026-12-02)', () => {
   it('the hint names likes left and the reward; closed says so; nothing when there is nothing', () => {
     setLocale('ru');
     expect(likesHintHtml(open)).toContain('Осталось 2 из 3');
-    expect(likesHintHtml(open)).toContain('+50 ◆ за отметку');
-    expect(likesHintHtml({ ...open, reward: undefined })).not.toContain('◆');
+    expect(likesHintHtml(open)).toContain(`+50 ${currencyIcon('sovereigns')} за отметку`);
+    expect(likesHintHtml({ ...open, reward: undefined })).not.toContain(`${currencyIcon('sovereigns')}`);
     expect(likesHintHtml({ ...open, open: false })).toContain('Лайки закрыты');
     expect(likesHintHtml(null)).toBe('');
     expect(likesHintHtml({ open: false, remaining: 0, given: [], targets: [], received: 0 })).toBe('');

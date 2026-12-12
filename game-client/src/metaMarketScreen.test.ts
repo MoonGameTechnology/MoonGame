@@ -1,3 +1,4 @@
+import { currencyIcon, currencyHtml } from './currencyIcons';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultMarketUi, initMetaMarket, metaMarketHtml } from './metaMarketScreen';
 import { t } from '../../localization/runtime';
@@ -36,7 +37,7 @@ describe('meta market screen', () => {
       },
       [tradable, bound],
     );
-    expect(html).toContain('<i aria-hidden="true">⌖</i>420');
+    expect(html).toContain(`<i aria-hidden="true">${currencyIcon('warrants')}</i>420`);
     // «Купить»: одна плитка на тип, продавцы — после нажатия на неё.
     expect(html).toContain('data-mm-open="module:instance:ion_engine"');
     expect(html).not.toContain('data-mm-buy="lot"');
@@ -278,7 +279,7 @@ describe('meta market screen', () => {
     };
     const defense = metaMarketHtml(view, [], false, { ...defaultMarketUi, cat: 'defense' });
     expect(defense).toContain('data-mm-open="module:instance:shield_booster"');
-    expect(defense).toContain(t('auction.from', { n: '9' }));
+    expect(defense).toContain(currencyHtml(t('auction.from', { n: '9' })));
     // Каталог показывает и то, чего никто не продаёт.
     expect(defense).toContain(t('auction.none.short'));
     expect(metaMarketHtml(view, [], false, { ...defaultMarketUi, cat: 'weapon' })).not.toContain(
@@ -336,13 +337,13 @@ describe('meta market screen', () => {
     expect(sheet).toContain('data-mm-bid-amount="a1" type="number" min="126"');
     expect(sheet).toContain('data-mm-buyout="a1" data-mm-buyout-amount="900"');
     expect(sheet).toContain('class="mi-effects"');
-    expect(sheet).toContain(t('auction.bid.place-do', { n: '126' }));
+    expect(sheet).toContain(currencyHtml(t('auction.bid.place-do', { n: '126' })));
     expect(sheet).toContain('data-mm-step="1"');
     // «Мои → Ставки»: только лидирующий лот, его ставка заморожена в шапке.
     const mine = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'mine' });
     expect(mine).toContain(t('auction.bid.leader'));
     expect(mine).not.toContain('data-mm-open="bid:a1"');
-    expect(mine).toContain(t('auction.order.frozen', { n: '120' }));
+    expect(mine).toContain(currencyHtml(t('auction.order.frozen', { n: '120' })));
   });
 
   it('offers a timed sale in the sell sheet and shows own timed lots on the shelf', () => {
@@ -382,7 +383,7 @@ describe('meta market screen', () => {
     );
     expect(html).toContain('data-mm-auction-open="c"');
     expect(html).toContain('data-price-mode="bid" type="number" min="300" step="1" inputmode="numeric" value="300"');
-    expect(html).toContain(t('auction.net', { n: '276' }));
+    expect(html).toContain(currencyHtml(t('auction.net', { n: '276' })));
     expect(html).toContain('data-mm-hours="48" aria-pressed="true"');
     expect(html).toContain('data-mm-cancel="m1"');
     expect(html).not.toContain('data-mm-open="item:on-auction"');
@@ -431,14 +432,14 @@ describe('meta market screen', () => {
     expect(fresh).toContain(t('auction.none'));
     expect(fresh).toContain('data-mm-order="module:instance:cargo_bay"');
     // Заморожено в шапке: остаток заказа 2 × 40.
-    expect(fresh).toContain(t('auction.order.frozen', { n: '80' }));
+    expect(fresh).toContain(currencyHtml(t('auction.order.frozen', { n: '80' })));
     const mine = metaMarketHtml(view, [], false, {
       ...defaultMarketUi,
       tab: 'mine',
       mineSeg: 'orders',
     });
     expect(mine).toContain(t('auction.orders', { n: 1, max: 10 }));
-    expect(mine).toContain(t('auction.order.frozen', { n: '80' }));
+    expect(mine).toContain(currencyHtml(t('auction.order.frozen', { n: '80' })));
     expect(mine).toContain('data-mm-order-cancel="o1"');
   });
 
@@ -480,7 +481,7 @@ describe('meta market screen', () => {
     it('форма продажи карточки: номинал по умолчанию и коридор за штуку', () => {
       const html = metaMarketHtml(view, [], false, { ...defaultMarketUi, tab: 'sell', open: 'mat:card_speed_1h' });
       // 1 ч × 4 ⌖ за час: номинал 4, коридор 2–6 (data/timeValue.json).
-      expect(html).toContain(t('auction.card.band', { min: '2', max: '6', face: '4' }));
+      expect(html).toContain(currencyHtml(t('auction.card.band', { min: '2', max: '6', face: '4' })));
       expect(html).toContain('data-mm-material-price="card_speed_1h" type="number" min="1" step="1" inputmode="numeric" value="4"');
       expect(html).toContain('data-mm-material-list="card_speed_1h" data-mm-card-hours="1"');
       expect(html).toContain(t('auction.card.price'));

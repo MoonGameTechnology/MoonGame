@@ -1078,7 +1078,7 @@ export const ja: Record<string, string> = {
   'arsenal.heroes.match': '新マッチはこの構成で開始します。プレイ中は通常スキルを変更できます。',
   'arsenal.heroes.open-match': 'マッチ一覧へ',
   'hero-reward.ready': 'ヒーローがあなたの部隊に加わりました。',
-  'arsenal.tab.hulls': '艦船',
+  'arsenal.tab.hulls': '旗艦',
   'arsenal.count': '{n} / {m}',
   'arsenal.group.weapon': '武器',
   'arsenal.group.defense': '防御',

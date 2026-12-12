@@ -199,7 +199,7 @@ body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error
   box-shadow:0 0 10px rgba(255,186,52,.28),inset 0 1px 0 rgba(255,238,176,.28);}
 #tbwallet .tw-sovereigns i{display:grid;place-items:center;width:18px;height:18px;color:#fff1bf;
   filter:drop-shadow(0 0 4px rgba(255,196,70,.9));}
-#tbwallet .tw-sovereigns i svg{display:block;width:18px;height:18px;fill:rgba(255,190,56,.55);stroke-width:1.2;}
+#tbwallet .tw-sovereigns i img{display:block;width:18px;height:18px;}
 /* «+» у Суверенов раскрывает кнопку ролика под кошельком (run.sovereigns) */
 #tbwallet{position:relative;}
 #tbwallet .tw-plus{min-width:24px;height:24px;margin-left:-5px;border-radius:7px;border:1px solid #fff0b8;cursor:pointer;
@@ -418,7 +418,7 @@ body.mobile-ui #devline .dl-wave .dl-short{display:inline;}
   box-shadow:0 0 8px rgba(255,186,52,.22),inset 0 1px 0 rgba(255,238,176,.25);}
 .chip-sov:hover{filter:brightness(1.15);box-shadow:0 0 12px rgba(255,196,70,.4),inset 0 1px 0 rgba(255,238,176,.25);}
 .chip-sov i{display:grid;place-items:center;width:12px;height:12px;color:#fff1bf;filter:drop-shadow(0 0 3px rgba(255,196,70,.8));}
-.chip-sov i svg{display:block;width:12px;height:12px;fill:rgba(255,190,56,.55);}
+.chip-sov i img{display:block;width:12px;height:12px;}
 .chip-sov b{font-weight:900;}
 #toasts{position:fixed;left:50%;top:calc(var(--tbh) + 50px);transform:translateX(-50%);z-index:40;display:flex;
   flex-direction:column;align-items:center;gap:6px;pointer-events:none;max-width:min(92vw,520px);}
@@ -983,3 +983,5 @@ body.aim-mode #pirate-intro,body.chain-mode #pirate-intro,body.sheet-open #pirat
 #troopswin .tpop .trow.chosen{background:rgba(68,213,223,.08);border-radius:6px;}
 #troopswin .tpop .trow{padding:8px 3px;grid-template-columns:minmax(0,1fr);}
 #troopswin .tpop .tbtns{justify-content:flex-end;}
+
+.currency-icon{display:inline-block;width:1.16em;height:1.16em;vertical-align:-.2em;object-fit:contain;flex:none;}

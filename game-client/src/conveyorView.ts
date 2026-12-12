@@ -13,6 +13,7 @@
  * поломка.** Такой конвейер обязан назвать цену, иначе игрок видит «простаивает» и
  * считает, что заказ потерялся.
  */
+import { currencyHtml, currencyText } from './currencyIcons';
 import { esc } from './format';
 
 /** Что показывать в конвейере — снимок, уже собранный хозяином. */
@@ -72,7 +73,7 @@ export function conveyorHtml(
     if (a.offer) {
       const o = a.offer;
       const gated = o.gated ? ' aria-disabled="true" data-why="speedup.spent.why"' : '';
-      html += `<button class="conv-speed btn-second${o.gated ? ' gated' : ''}" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(o.title)}"${gated}>${esc(o.label)}</button>`;
+      html += `<button class="conv-speed btn-second${o.gated ? ' gated' : ''}" data-act="${esc(o.act)}" data-arg="${esc(o.arg)}" title="${esc(currencyText(o.title))}"${gated}>${currencyHtml(o.label)}</button>`;
     }
     html += bar(` class="conv-fill" data-at="${a.at}" data-dur="${a.durationMs}"`);
   } else if (view.waitingCost !== null) {

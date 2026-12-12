@@ -1136,7 +1136,7 @@ export const en: Record<string, string> = {
   "arsenal.heroes.match": "New matches start with this loadout. You can change the removable skills during play.",
   "arsenal.heroes.open-match": "View matches",
   "hero-reward.ready": "The hero has joined your roster.",
-  'arsenal.tab.hulls': 'Ships',
+  'arsenal.tab.hulls': 'Flagships',
   'arsenal.count': '{n} of {m}',
   'arsenal.group.weapon': 'Weapons',
   'arsenal.group.defense': 'Defense',

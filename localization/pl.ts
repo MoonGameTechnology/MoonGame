@@ -809,7 +809,7 @@ export const pl: Record<string, string> = {
   'arsenal.origin.rent': 'wynajem',
   'arsenal.origin.starter': 'startowy',
   'arsenal.tabs': 'Dział arsenału',
-  'arsenal.tab.hulls': 'Okręty',
+  'arsenal.tab.hulls': 'Okręty flagowe',
   'arsenal.count': '{n} z {m}',
   'arsenal.group.weapon': 'Broń',
   'arsenal.group.defense': 'Obrona',

@@ -1,5 +1,6 @@
 /** Sector Zero's home screen. Rendering and DOM only; the host owns the run and
  * storage. Reading a save never resumes it, and replacing it is an explicit act. */
+import { currencyHtml, currencyIcon } from './currencyIcons';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import {
@@ -169,7 +170,7 @@ export interface SectorZeroMenuHooks {
   resetAll?: () => Promise<void>;
 }
 
-const numbersText = (n: ProfileNumbers): string => t('sector-zero.cloud.numbers', { ...n });
+const numbersHtml = (n: ProfileNumbers): string => currencyHtml(t('sector-zero.cloud.numbers', { ...n }));
 
 /** Класс из id данных: только `[a-z0-9_-]`, чтобы вид сектора не нёс в разметку ничего чужого. */
 const cls = (id: string): string => id.toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -299,7 +300,7 @@ export function initSectorZeroMenu(h: SectorZeroMenuHooks) {
     tasks.innerHTML = briefs
       .map(
         (b) =>
-          `<li><span>⚑ ${esc(t(b.id, { n: missionLabelN({ total: b.n, needMs: b.needMs }) }))}</span><em><i class="tw-data">◇ +${b.reward.research}</i> <i class="tw-warrants">⌖ +${b.reward.warrants}</i></em></li>`,
+          `<li><span>⚑ ${esc(t(b.id, { n: missionLabelN({ total: b.n, needMs: b.needMs }) }))}</span><em><i class="tw-data">◇ +${b.reward.research}</i> <i class="tw-warrants">${currencyIcon('warrants')} +${b.reward.warrants}</i></em></li>`,
       )
       .join('');
     // Награда-герой: силуэт, пока он не пришёл, — цель видна до забега.
@@ -340,7 +341,7 @@ export function initSectorZeroMenu(h: SectorZeroMenuHooks) {
         const b = now ?? later;
         if (!b) return '';
         return now
-          ? `<p class="sz-map-task-row"><b>⚑ ${label(b)}</b><em><i class="tw-data">◇ +${b.reward.research}</i> <i class="tw-warrants">⌖ +${b.reward.warrants}</i></em><small>${t('sector-zero.map.target')}</small></p>`
+          ? `<p class="sz-map-task-row"><b>⚑ ${label(b)}</b><em><i class="tw-data">◇ +${b.reward.research}</i> <i class="tw-warrants">${currencyIcon('warrants')} +${b.reward.warrants}</i></em><small>${t('sector-zero.map.target')}</small></p>`
           : `<p class="sz-map-task-row later"><b>⚑ ${label(b)}</b><small>${t('sector-zero.map.target.later')}</small></p>`;
       })
       .join('');
@@ -437,8 +438,8 @@ export function initSectorZeroMenu(h: SectorZeroMenuHooks) {
       confirmation.hidden = true;
       resetConfirm.hidden = true;
       resetButton.hidden = true;
-      el('sz-cloud-here').textContent = numbersText(fork.here);
-      el('sz-cloud-cloud').textContent = numbersText(fork.cloud);
+      el('sz-cloud-here').innerHTML = numbersHtml(fork.here);
+      el('sz-cloud-cloud').innerHTML = numbersHtml(fork.cloud);
       for (const button of choiceButtons) button.disabled = busy;
     }
   }

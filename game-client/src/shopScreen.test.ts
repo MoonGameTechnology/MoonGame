@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { createSovereignWallet } from './sovereignWallet';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
@@ -215,9 +216,7 @@ describe('магазин — разметка', () => {
   it('премиум: бонусы с числами из каталога, без премиума — без кнопки «Забрать»', () => {
     const html = shopHtml(state({ tab: 'premium' }));
     // ◆ из строки локали рисуется иконкой Суверенов, как на плашке хаба.
-    expect(html).toMatch(
-      /\+5 <i class="sh-gem" aria-hidden="true"><svg[\s\S]*?<\/svg><\/i> каждый день/,
-    );
+    expect(html).toContain(`<div class="sh-daily-reward"><strong>+5 ${currencyIcon('sovereigns')} каждый день</strong></div>`);
     expect(html).toContain('+1 снабжение за рекламу в день');
     expect(html).toContain('Не активен');
     expect(html).toContain('Выгоднее на 30%');
@@ -229,7 +228,10 @@ describe('магазин — разметка', () => {
     const on = shopHtml(state({ tab: 'premium', view: running }));
     expect(on).toContain('Активен · ещё 3 дня');
     expect(on).toContain('data-sh-daily');
-    expect(on).toMatch(/data-sh-daily>Забрать \+5 <i class="sh-gem"/);
+    expect(on).toContain(`data-sh-daily>Забрать +5 ${currencyIcon('sovereigns')}</button></div>`);
+    const claimed = shopHtml(state({ tab: 'premium', view: { ...running, premiumDaily: { amount: 5, claimed: true } } }));
+    expect(claimed).toContain('data-sh-daily disabled');
+    expect(claimed).toContain(`<strong>+5 ${currencyIcon('sovereigns')} каждый день</strong>`);
     expect(shopDetailHtml(state({ tab: 'premium', view: running }))).toContain(
       'Срок прибавится к текущему.',
     );
@@ -476,9 +478,7 @@ describe('магазин — вкладка', () => {
     expect(seen.at(-1)?.sovereigns).toBe(300);
     host.root().fire({ shBuy: 'module_tractor_beam' });
     expect(posts).toEqual([]);
-    expect(host.root().innerHTML).toMatch(
-      /Списать 220 <i class="sh-gem"[\s\S]*?<\/i> за «Тяговый луч»\?/,
-    );
+    expect(host.root().innerHTML).toContain(`Списать 220 ${currencyIcon('sovereigns')} за «Тяговый луч»?`);
     host.root().fire({ shBuyDo: 'module_tractor_beam' });
     await vi.waitFor(() => expect(host.root().innerHTML).toContain('Модули в Арсенале.'));
     expect(posts).toEqual([
@@ -543,9 +543,7 @@ describe('магазин — вкладка', () => {
     await shop.refresh();
     host.root().fire({ shBuy: 'corp_style_imperial_gothic' });
     expect(posts).toEqual([]);
-    expect(host.root().innerHTML).toMatch(
-      /Списать 490 <i class="sh-gem"[\s\S]*?<\/i> за «Имперская готика»\?/,
-    );
+    expect(host.root().innerHTML).toContain(`Списать 490 ${currencyIcon('sovereigns')} за «Имперская готика»?`);
     host.root().fire({ shBuyDo: 'corp_style_imperial_gothic' });
     await vi.waitFor(() => expect(host.root().innerHTML).toContain('Стиль куплен.'));
     expect(host.root().innerHTML).toContain('data-sh-apply="imperial_gothic"');

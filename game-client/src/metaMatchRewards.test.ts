@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MetaMatchRewardsView } from '../../packages/protocol/src/metaEconomyView';
 import { setLocale } from '../../localization/runtime';
@@ -32,8 +33,8 @@ describe('already committed match rewards', () => {
       kills: 37, killsPerWarrant: 5, baseWarrants: 5, killWarrants: 7, baseMaterials: 3,
       veteranPoints: 20, veteranMaterials: 2, moduleChance: 0.05 };
     const html = matchRewardsHtml(view, false, false);
-    expect(html).toContain('Суверены ◆</span><b>+100</b>');
-    expect(html).toContain('не больше 100 ◆ за матч');
+    expect(html).toContain(`Суверены ${currencyIcon('sovereigns')}</span><b>+100</b>`);
+    expect(html).toContain(`не больше 100 ${currencyIcon('sovereigns')} за матч`);
     expect(html).toContain('Награда сохранена');
     expect(html).toContain('601 ÷ 2');
     expect(html).toContain('5 за участие + 7');

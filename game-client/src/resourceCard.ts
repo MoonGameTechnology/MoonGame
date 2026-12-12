@@ -1,3 +1,4 @@
+import { currencyHtml } from './currencyIcons';
 import { installCardShortages, matchResourceChoices, resourceTiles } from './matchResourceCards';
 import { cardsAvailable } from './speedupClient';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
@@ -239,14 +240,14 @@ function supplyHtml(supply: CardSupply): string {
       : t('rescard.supply.left', { n: supply.left, m: supply.perRun });
   return `<div class="rc-sec">${esc(t('rescard.supply'))}</div>
     <div class="rc-supply">${resLine(supply.pack, { sign: true })}</div>
-    <button class="rc-buy" data-rc-supply${out || !supply.affordable ? ' disabled' : ''}>${esc(t('rescard.supply.buy', { price: supply.price }))}</button>
-    <div class="rc-note">${esc(hint)}</div>`;
+    <button class="rc-buy" data-rc-supply${out || !supply.affordable ? ' disabled' : ''}>${currencyHtml(t('rescard.supply.buy', { price: supply.price }))}</button>
+    <div class="rc-note">${currencyHtml(hint)}</div>`;
 }
 
 /** Блок «Купить за ◆» (TEC-4): час ресурса из того же бюджета, что ускорение очередей. */
 function purchaseHtml(p: CardPurchase): string {
-  return `<div class="rc-sec">${esc(t('rescard.buy'))}</div>
-    <button class="rc-buy" data-rc-buyres="${p.hours}">${esc(t('rescard.buy.button', { n: p.amount, price: p.price }))}</button>
+  return `<div class="rc-sec">${currencyHtml(t('rescard.buy'))}</div>
+    <button class="rc-buy" data-rc-buyres="${p.hours}">${currencyHtml(t('rescard.buy.button', { n: p.amount, price: p.price }))}</button>
     <div class="rc-note">${esc(t('rescard.buy.note', { left: fmtEta(p.leftHours) }))}</div>`;
 }
 

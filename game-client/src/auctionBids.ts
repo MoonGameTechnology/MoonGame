@@ -3,6 +3,7 @@
  * на полке продавца. Правила (заморозка ставки, шаг 5%, продление в последние 2 минуты,
  * выкуп) держит сервер — `packages/server/src/metaAuction.ts`; здесь только показ.
  */
+import { currencyHtml, currencyIcon } from './currencyIcons';
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import {
@@ -39,7 +40,7 @@ const timer = (lot: AuctionLot, now: number): string =>
   `<span class="mm-timer${lot.endsAt - now < AUCTION_HOT_MS ? ' hot' : ''}">${glyph('clock')}<span data-mm-end="${lot.endsAt}" aria-label="${esc(t('auction.bid.ends'))}">${countdown(lot.endsAt - now)}</span></span>`;
 
 const price = (lot: AuctionLot): string =>
-  `${lot.current === undefined ? t('auction.bid.start') : t('auction.bid.current')} <b>⌖ ${nfmt(lot.current ?? lot.start)}</b>${lot.bids ? ` · ${t('auction.bid.count', { n: lot.bids })}` : ''}`;
+  `${lot.current === undefined ? t('auction.bid.start') : t('auction.bid.current')} <b>${currencyIcon('warrants')} ${nfmt(lot.current ?? lot.start)}</b>${lot.bids ? ` · ${t('auction.bid.count', { n: lot.bids })}` : ''}`;
 
 /** «Уникальный ★★★ · Vega»: редкость копии, звёзды и продавец. */
 const metaLine = (lot: AuctionLot): string =>
@@ -56,7 +57,7 @@ export function lotRowHtml(lot: AuctionLot, now: number, tradeDisabled: string):
     : lot.leading
       ? `<button type="button" class="btn-second" disabled>${t('auction.bid.leader')}</button>`
       : `<button type="button" class="btn-main" data-mm-open="bid:${esc(lot.id)}"${tradeDisabled}>${t('auction.bid.place')}</button>`;
-  return `<article class="mm-lot r-${esc(tierOf(lot.item))}${lot.leading ? ' lead' : ''}"><span class="ar-art" aria-hidden="true">${itemIcon(lot.item)}</span><div class="mm-lot-info"><b>${esc(arsenalItemName(lot.item))}</b>${metaLine(lot)}<span>${price(lot)}</span>${lot.buyout === undefined ? '' : `<span>${t('auction.bid.buyout', { n: nfmt(lot.buyout) })}</span>`}${lot.leading ? `<span><i class="mm-pill lead">${t('auction.bid.leading')}</i></span>` : ''}</div><div class="mm-lot-side">${timer(lot, now)}${action}</div></article>`;
+  return `<article class="mm-lot r-${esc(tierOf(lot.item))}${lot.leading ? ' lead' : ''}"><span class="ar-art" aria-hidden="true">${itemIcon(lot.item)}</span><div class="mm-lot-info"><b>${esc(arsenalItemName(lot.item))}</b>${metaLine(lot)}<span>${price(lot)}</span>${lot.buyout === undefined ? '' : `<span>${currencyHtml(t('auction.bid.buyout', { n: nfmt(lot.buyout) }))}</span>`}${lot.leading ? `<span><i class="mm-pill lead">${t('auction.bid.leading')}</i></span>` : ''}</div><div class="mm-lot-side">${timer(lot, now)}${action}</div></article>`;
 }
 
 export type BidSort = 'ends' | 'cheap' | 'new';
@@ -96,7 +97,7 @@ export function bidsHtml(
     sheet(
       arsenalItemName(lot.item),
       itemIcon(lot.item),
-      `${moduleItemHtml(lot.item)}<dl class="mm-kv"><dt>${lot.current === undefined ? t('auction.bid.start') : t('auction.bid.current')}</dt><dd>⌖ ${nfmt(lot.current ?? lot.start)}</dd><dt>${t('auction.bid.minimum')}</dt><dd>⌖ ${nfmt(lot.minimum)}</dd>${lot.buyout === undefined ? '' : `<dt>${t('auction.bid.buyout-now')}</dt><dd>⌖ ${nfmt(lot.buyout)}</dd>`}<dt>${t('auction.bid.ends')}</dt><dd>${timer(lot, now)}</dd></dl><div class="mm-stepper" role="group" aria-label="${esc(t('auction.bid.amount'))}"><button type="button" data-mm-step="-1" aria-label="${esc(t('auction.bid.less'))}">−</button><input data-mm-bid-amount="${esc(lot.id)}" type="number" min="${lot.minimum}" step="1" inputmode="numeric" value="${lot.minimum}" aria-label="${esc(t('auction.bid.amount'))}"><button type="button" data-mm-step="1" aria-label="${esc(t('auction.bid.more'))}">+</button></div><p class="mm-note">${t('auction.bid.hold')}</p><button type="button" class="btn-main" data-mm-bid="${esc(lot.id)}"${tradeDisabled}>${t('auction.bid.place-do', { n: nfmt(lot.minimum) })}</button>${lot.buyout === undefined ? '' : `<button type="button" class="btn-second" data-mm-buyout="${esc(lot.id)}" data-mm-buyout-amount="${lot.buyout}"${tradeDisabled}>${t('auction.bid.buyout-do', { n: nfmt(lot.buyout) })}</button>`}`,
+      `${moduleItemHtml(lot.item)}<dl class="mm-kv"><dt>${lot.current === undefined ? t('auction.bid.start') : t('auction.bid.current')}</dt><dd>${currencyIcon('warrants')} ${nfmt(lot.current ?? lot.start)}</dd><dt>${t('auction.bid.minimum')}</dt><dd>${currencyIcon('warrants')} ${nfmt(lot.minimum)}</dd>${lot.buyout === undefined ? '' : `<dt>${t('auction.bid.buyout-now')}</dt><dd>${currencyIcon('warrants')} ${nfmt(lot.buyout)}</dd>`}<dt>${t('auction.bid.ends')}</dt><dd>${timer(lot, now)}</dd></dl><div class="mm-stepper" role="group" aria-label="${esc(t('auction.bid.amount'))}"><button type="button" data-mm-step="-1" aria-label="${esc(t('auction.bid.less'))}">−</button><input data-mm-bid-amount="${esc(lot.id)}" type="number" min="${lot.minimum}" step="1" inputmode="numeric" value="${lot.minimum}" aria-label="${esc(t('auction.bid.amount'))}"><button type="button" data-mm-step="1" aria-label="${esc(t('auction.bid.more'))}">+</button></div><p class="mm-note">${t('auction.bid.hold')}</p><button type="button" class="btn-main" data-mm-bid="${esc(lot.id)}"${tradeDisabled}>${currencyHtml(t('auction.bid.place-do', { n: nfmt(lot.minimum) }))}</button>${lot.buyout === undefined ? '' : `<button type="button" class="btn-second" data-mm-buyout="${esc(lot.id)}" data-mm-buyout-amount="${lot.buyout}"${tradeDisabled}>${currencyHtml(t('auction.bid.buyout-do', { n: nfmt(lot.buyout) }))}</button>`}`,
     )
   );
 }
@@ -109,7 +110,7 @@ export function shelfAuctionTile(lot: AuctionLot, now: number, disabled: string)
     art: itemIcon(lot.item),
     badge: `<span class="ar-tag bid">${t('auction.mode.bid')}</span>`,
     name: `${esc(arsenalItemName(lot.item))} ${stars(lot.item)}`,
-    sub: `<span class="ar-sub mm-price">⌖ ${nfmt(lot.current ?? lot.start)}</span>${timer(lot, now)}`,
+    sub: `<span class="ar-sub mm-price">${currencyIcon('warrants')} ${nfmt(lot.current ?? lot.start)}</span>${timer(lot, now)}`,
     foot: lot.bids
       ? ''
       : `<button type="button" class="btn-second" data-mm-cancel="${esc(lot.id)}"${disabled}>${t('auction.cancel')}</button>`,

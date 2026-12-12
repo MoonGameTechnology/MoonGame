@@ -252,6 +252,7 @@ export class MetaEconomy {
         ...(this.deps.moduleData ? { moduleUpgrades: await moduleQuotes(tx, accountId, account, items, this.deps.moduleData), warrants: await tx.warrants(accountId), moduleBlueprints: account.moduleBlueprints ?? {}, moduleBlueprintOdds } : {}),
         catalogVersion: this.deps.catalog.version,
         sovereigns: account.sovereigns ?? 0,
+        hullShards: { ...account.hullShards },
         premiumUntil: premiumActive(account, now) ? account.premiumUntil! : null,
         cardWheel: this.deps.catalog.store.cardWheel,
         store: Object.entries(this.deps.catalog.store.offers).map(([id, offer]) =>

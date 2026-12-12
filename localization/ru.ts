@@ -1141,7 +1141,7 @@ export const ru: Record<string, string> = {
   "arsenal.heroes.match": "Стартовый набор применяется в новой партии. Во время игры обычные навыки можно менять.",
   "arsenal.heroes.open-match": "К партиям",
   "hero-reward.ready": "Герой присоединился к вашему отряду.",
-  'arsenal.tab.hulls': 'Корабли',
+  'arsenal.tab.hulls': 'Флагманы',
   'arsenal.count': '{n} из {m}',
   'arsenal.group.weapon': 'Оружие',
   'arsenal.group.defense': 'Защита',

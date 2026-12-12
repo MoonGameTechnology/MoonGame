@@ -767,7 +767,7 @@
   border:1px solid rgba(255,207,98,.75);background:linear-gradient(180deg,rgba(66,46,8,.94),rgba(26,18,4,.96));
   box-shadow:0 0 10px rgba(255,186,52,.24);color:#ffd978;font-size:16px;font-weight:700;}
 #profile .pf-cur i{font-style:normal;font-size:15px;text-shadow:0 0 9px rgba(255,212,94,.85);}
-#profile .pf-cur i svg{display:block;width:16px;height:16px;
+#profile .pf-cur i img{display:block;width:16px;height:16px;
   filter:drop-shadow(0 0 3px rgba(255,212,94,.75));}
 #profile .pf-cur b{font-weight:700;}
 #profile .pf-cur em{font-style:normal;color:rgba(255,212,94,.7);font-weight:400;font-size:16px;}

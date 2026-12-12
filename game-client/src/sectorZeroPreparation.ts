@@ -1,3 +1,4 @@
+import { currencyHtml, currencyIcon } from './currencyIcons';
 import { moduleCycleChips } from './moduleEffect';
 import { t, tData } from '../../localization/runtime';
 import {
@@ -140,7 +141,7 @@ const litStars = (n: number, fresh: boolean): string =>
  *  рядом всегда — `EC-2.3`: стоимость видна до того, как хватит Варрантов. */
 const oddsHtml = (chance: number, warrants: number): string => {
   const pct = Math.round(chance * 100);
-  return `<div class="sz-odds"><p class="sz-forge-odds">${t('sector-zero.forge.chance', { n: pct })} · ${t('sector-zero.forge.cost', { n: warrants })}</p><span class="sz-bar" style="--p:${pct}%"></span></div>`;
+  return `<div class="sz-odds"><p class="sz-forge-odds">${t('sector-zero.forge.chance', { n: pct })} · ${currencyHtml(t('sector-zero.forge.cost', { n: warrants }))}</p><span class="sz-bar" style="--p:${pct}%"></span></div>`;
 };
 
 export function initSectorZeroPreparation(h: PreparationHost) {
@@ -319,7 +320,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
     const starCost = onHero ? null : hullStarCost(hull, p, data);
     const addSlot =
       starCost !== null
-        ? `<div class="sz-slot sz-slot-add"><b>★ ${t('sector-zero.hull.star', { n: hullStarred.length + 1 })}</b><span>${t('sector-zero.forge.cost', { n: starCost })}</span><div class="sz-slot-pick">${SHIP_SLOTS.map((slot) => {
+        ? `<div class="sz-slot sz-slot-add"><b>★ ${t('sector-zero.hull.star', { n: hullStarred.length + 1 })}</b><span>${currencyHtml(t('sector-zero.forge.cost', { n: starCost }))}</span><div class="sz-slot-pick">${SHIP_SLOTS.map((slot) => {
             const name = esc(t(`yard.slot.${slot}`));
             // Значок, а не слово: три кнопки в ряд умещаются в плитку слота. Имя типа —
             // подсказкой и для диктора.
@@ -457,7 +458,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
    */
   const upgradeHtml = (row: WorkshopRow, p: SectorZeroProgress): string => {
     const label = row.can
-      ? t('sector-zero.forge.price', { n: row.warrants })
+      ? currencyHtml(t('sector-zero.forge.price', { n: row.warrants }))
       : row.reason === 'E_FORGE_NOT_ENOUGH'
         ? t('sector-zero.forge.poor')
         : t('sector-zero.forge.cap');
@@ -533,7 +534,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         const glyph =
           row.kind === 'module'
             ? ''
-            : `<span class="sz-glyph sz-glyph-${row.kind === 'blueprint' ? `blueprint r-${esc(row.grants)}` : row.kind === 'hero-tokens' ? 'tokens' : esc(row.grants)}" aria-hidden="true">${row.kind === 'blueprint' ? '📐' : row.kind === 'hero-tokens' ? '★' : row.grants === 'warrants' ? '⌖' : '◇'}</span>`;
+            : `<span class="sz-glyph sz-glyph-${row.kind === 'blueprint' ? `blueprint r-${esc(row.grants)}` : row.kind === 'hero-tokens' ? 'tokens' : esc(row.grants)}" aria-hidden="true">${row.kind === 'blueprint' ? '📐' : row.kind === 'hero-tokens' ? '★' : row.grants === 'warrants' ? currencyIcon('warrants') : '◇'}</span>`;
         // Способ, которого НЕТ У ПЛОЩАДКИ, не рисуется вовсе — это прямое требование
         // `platform-adapters.md` («если `rewardedAds === false`, кнопка не показывается»),
         // а не экономия места. Погашенная кнопка «за рекламу» там, где рекламы не бывает,
@@ -545,7 +546,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         // `EC-2.3` требует понимать стоимость до того, как сможешь заплатить.
         const buttons = offered
           .map((price) =>
-            button(`buy:${price.kind}`, row.id, t(PAY_LABEL[price.kind], { n: price.amount }), !price.can),
+            button(`buy:${price.kind}`, row.id, currencyHtml(t(PAY_LABEL[price.kind], { n: price.amount })), !price.can),
           )
           .join('');
         // Подпись — только когда купить нельзя НИЧЕМ из показанного: иначе она висела бы
@@ -593,7 +594,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
             'ad-sovereigns',
             '',
             tap.state === 'ready'
-              ? t('sector-zero.shop.ad-sovereigns', { n: tap.amount, left: tap.left })
+              ? currencyHtml(t('sector-zero.shop.ad-sovereigns', { n: tap.amount, left: tap.left }))
               : t('sector-zero.shop.ad-sovereigns.used'),
             tap.state !== 'ready',
           );
@@ -617,7 +618,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
         ? button(
             'double-reward',
             '',
-            t('sector-zero.prep.double', { n: twice.research, m: twice.warrants }),
+            currencyHtml(t('sector-zero.prep.double', { n: twice.research, m: twice.warrants })),
           )
         : '';
     const tabButton = (id: typeof tab, icon: string, key: string): string =>
@@ -626,7 +627,7 @@ export function initSectorZeroPreparation(h: PreparationHost) {
     // на телефоне в ряд, без переполнения (Мастерская — в «Кораблях»). Кошелёк прилипает к
     // верху ВМЕСТЕ с вкладками (замечание владельца 2026-09-25: «прокрутил вниз и не вижу,
     // сколько у меня ресурсов для прокачки»): цена стоит у кнопки внизу, а запас — всегда на виду.
-    panel.innerHTML = `<div class="sz-workhead">${button('back', '', t('sector-zero.prep.back'))}</div><h1>${t('sector-zero.prep')}</h1><p class="sz-sub">${t('sector-zero.prep.hint')} <span class="sz-reward">${p.lastReward ? `${t('sector-zero.prep.reward', { n: p.lastReward })} · ${t('sector-zero.prep.warrants', { n: lastRunWarrants(p) })}` : t('sector-zero.prep.earn')}</span></p>${doubleButton}<div class="sz-stick"><div class="sz-purse"><b class="sz-cur sz-cur-data">${t('sector-zero.prep.research', { n: p.research })}</b><b class="sz-cur sz-cur-warrants">${t('sector-zero.forge.warrants', { n: p.warrants })}</b>${h.platform.sovereigns ? `<b class="sz-cur sz-cur-sovereigns">${t('sector-zero.shop.sovereigns', { n: p.sovereigns })}</b>` : ''}</div><div class="sz-tabs">${tabButton('ships', '⬡', 'sector-zero.prep.modules')}${tabButton('shop', '◈', 'sector-zero.prep.shop')}${tabButton('heroes', '✦', 'sector-zero.prep.heroes')}</div></div><div id="sz-prep-status" role="status" aria-live="polite">${esc(message)}</div>${tab === 'ships' ? ships(p) : tab === 'shop' ? shop(p) : sectorHeroArsenalHtml(p, h.data, { heroId, tab: heroTab, fx }, () => ships(p, true))}`;
+    panel.innerHTML = `<div class="sz-workhead">${button('back', '', t('sector-zero.prep.back'))}</div><h1>${t('sector-zero.prep')}</h1><p class="sz-sub">${t('sector-zero.prep.hint')} <span class="sz-reward">${p.lastReward ? `${t('sector-zero.prep.reward', { n: p.lastReward })} · ${currencyHtml(t('sector-zero.prep.warrants', { n: lastRunWarrants(p) }))}` : t('sector-zero.prep.earn')}</span></p>${doubleButton}<div class="sz-stick"><div class="sz-purse"><b class="sz-cur sz-cur-data">${t('sector-zero.prep.research', { n: p.research })}</b><b class="sz-cur sz-cur-warrants">${currencyHtml(t('sector-zero.forge.warrants', { n: p.warrants }))}</b>${h.platform.sovereigns ? `<b class="sz-cur sz-cur-sovereigns">${currencyHtml(t('sector-zero.shop.sovereigns', { n: p.sovereigns }))}</b>` : ''}</div><div class="sz-tabs">${tabButton('ships', '⬡', 'sector-zero.prep.modules')}${tabButton('shop', '◈', 'sector-zero.prep.shop')}${tabButton('heroes', '✦', 'sector-zero.prep.heroes')}</div></div><div id="sz-prep-status" role="status" aria-live="polite">${currencyHtml(message)}</div>${tab === 'ships' ? ships(p) : tab === 'shop' ? shop(p) : sectorHeroArsenalHtml(p, h.data, { heroId, tab: heroTab, fx }, () => ships(p, true))}`;
     fx = null; // отклик отыгран — следующая перерисовка его не повторит
     const shelves = panel.querySelector('.sz-shelves');
     if (shelves) shelves.scrollLeft = shelvesLeft;
