@@ -30,27 +30,14 @@
 # (crypto/x509.Certificate.Verify), присутствовавшую в go1.27.2.
 FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4bae3ea949ee6984f301 AS builder
 
-# МОДУЛЬНЫЕ БАМПЫ — `x/net`, `chi` и `compress`. v2.11.7 сам принёс в `go.mod` всё, что раньше поднимали
-# руками: x/crypto v0.57.0, x/text v0.42.0, grpc v1.83.2 (прежние бампы SEC-40 требовали
-# 0.56.0 / 0.41.0 / 1.83.2), поэтому их аргументы сняты. Остался x/net: в `go.mod` v2.11.7
-# стоит v0.59.0, а CVE-2026-78669 в x/net закрыта в v0.60.0.
-# chi v5.4.0 закрывает CVE-2026-114437 (проверка доверенного TCP peer в ClientIPFromXFF).
-# compress v1.20.2 закрывает CVE-2026-116591 в уже используемом Caddy пакете zstd.
-#
-# Аргумент — ПОДПАКЕТ `x/net/http2`, а не корень модуля: xcaddy подставляет blank-импорт
-# КАЖДОГО `--with` в сгенерированный main.go (`environment.go`, шаблон
-# `mainModuleTemplate`), поэтому аргумент обязан быть импортируемым ПАКЕТОМ, а в корне
-# `golang.org/x/net` нет ни одного `.go`. `http2` в бинарь caddy и так линкуется, так что
-# blank-импорт ничего нового не добавляет.
-#
-# ПРОВЕРЕНО СБОРКОЙ, а не рассуждением: caddy v2.11.7 со standard-модулями и
-# `golang.org/x/net@v0.60.0` собрали на go1.27.3, и `go version -m` у бинаря даёт
-# go1.27.3, x/net v0.60.0, x/crypto v0.57.0, x/text v0.42.0, grpc v1.83.2.
-#
-# `xcaddy build` без версии собирает CADDY_VERSION образа (v2.11.7) и кладёт результат в
-# ./caddy при WORKDIR=/usr/bin — отсюда путь в COPY ниже.
-RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build \
-  --with golang.org/x/net/http2@v0.60.0 \
+# Caddy v2.11.9 включает go-jose/v4 v4.1.6 с исправлением CVE-2026-116587.
+# Закрепляем версию явно: образ builder по умолчанию собирает v2.11.7.
+# x/net v0.62.0 закрывает CVE-2026-78661, chi v5.4.0 — CVE-2026-114437,
+# compress v1.20.2 — CVE-2026-116591.
+# xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
+# в том числе x/net/http2, поскольку в корне x/net нет пакета Go.
+RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build v2.11.9 \
+  --with golang.org/x/net/http2@v0.62.0 \
   --with github.com/go-chi/chi/v5@v5.4.0 \
   --with github.com/klauspost/compress/zstd@v1.20.2
 
