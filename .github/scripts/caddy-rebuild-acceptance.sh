@@ -81,6 +81,13 @@ CVE-2026-56862 stdlib
 CVE-2026-78667 stdlib
 CVE-2026-78669 stdlib
 CVE-2026-97031 stdlib
+CVE-2026-97044 stdlib
+CVE-2026-97047 stdlib
+CVE-2026-97048 stdlib
+CVE-2026-97049 stdlib
+CVE-2026-97050 stdlib
+CVE-2026-97053 stdlib
+CVE-2026-97054 stdlib
 CVE-2026-111943 stdlib
 CVE-2026-114437 github.com/go-chi/chi/v5
 CVE-2026-116591 github.com/klauspost/compress

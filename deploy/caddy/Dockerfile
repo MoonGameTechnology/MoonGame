@@ -21,17 +21,12 @@
 # GHCR; и `build:` в `deploy/docker-compose.tls.yml` — сборка на хосте для плейтеста.
 # В прод едет только образ из второй: `deploy/docker-compose.release-tls.yml`.
 
-# go1.27.3 + GOTOOLCHAIN=local + CADDY_VERSION=v2.11.7 + xcaddy v0.4.7 — всё внутри образа
-# (проверено по истории слоёв тега `2.11.7-builder-alpine` на Docker Hub, 2026-10-24; тег
-# `2-builder-alpine` указывает на тот же индекс). `GOTOOLCHAIN=local` важен: без него
-# go.mod caddy (`go 1.26.0`) мог бы утянуть другой тулчейн, и смысл пересборки бы потерялся.
-# go1.27.3 закрывает stdlib-находки CVE-2026-78667, CVE-2026-78669 и CVE-2026-97031,
-# которые нёс прежний go1.26.8. go1.27.3 также закрывает CVE-2026-111943
-# (crypto/x509.Certificate.Verify), присутствовавшую в go1.27.2.
-FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4bae3ea949ee6984f301 AS builder
+# Builder содержит Go 1.27.5, GOTOOLCHAIN=local и xcaddy v0.4.7.
+# Go 1.27.5 включает исправления стандартной библиотеки из декабрьского патча.
+FROM caddy:2-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d61454af0bdad174f3a4eb6ae6 AS builder
 
 # Caddy v2.11.9 включает go-jose/v4 v4.1.6 с исправлением CVE-2026-116587.
-# Закрепляем версию явно: образ builder по умолчанию собирает v2.11.7.
+# Версия Caddy задана явно и не зависит от CADDY_VERSION образа сборки.
 # x/net v0.62.0 закрывает CVE-2026-78661, chi v5.4.0 — CVE-2026-114437,
 # compress v1.20.2 — CVE-2026-116591.
 # xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
