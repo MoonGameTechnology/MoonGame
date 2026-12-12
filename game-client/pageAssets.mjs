@@ -8,6 +8,12 @@ const phosphor = JSON.parse(
   readFileSync(new URL('./src/art/phosphor/icons.json', import.meta.url), 'utf8'),
 );
 
+/** Static controls share the wallet's artwork, including in the single-file build. */
+export function currencyImage(asset) {
+  const bytes = readFileSync(new URL(`./assets/${asset}.svg`, import.meta.url));
+  return `<img class="currency-icon" width="18" height="18" alt="" src="data:image/svg+xml;base64,${bytes.toString('base64')}">`;
+}
+
 /** A vendored Phosphor icon as inline, decorative SVG. */
 export const hubIcon = (name) =>
   phosphor[name].replace('<svg ', '<svg focusable="false" aria-hidden="true" ');

@@ -1,6 +1,6 @@
 /** Sector Zero's home screen. Rendering and DOM only; the host owns the run and
  * storage. Reading a save never resumes it, and replacing it is an explicit act. */
-import { currencyHtml, currencyIcon } from './currencyIcons';
+import { currencyIcon, setCurrencyLabel } from './currencyIcons';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import {
@@ -170,7 +170,7 @@ export interface SectorZeroMenuHooks {
   resetAll?: () => Promise<void>;
 }
 
-const numbersHtml = (n: ProfileNumbers): string => currencyHtml(t('sector-zero.cloud.numbers', { ...n }));
+const numbersText = (n: ProfileNumbers): string => t('sector-zero.cloud.numbers', { ...n });
 
 /** Класс из id данных: только `[a-z0-9_-]`, чтобы вид сектора не нёс в разметку ничего чужого. */
 const cls = (id: string): string => id.toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -438,8 +438,8 @@ export function initSectorZeroMenu(h: SectorZeroMenuHooks) {
       confirmation.hidden = true;
       resetConfirm.hidden = true;
       resetButton.hidden = true;
-      el('sz-cloud-here').innerHTML = numbersHtml(fork.here);
-      el('sz-cloud-cloud').innerHTML = numbersHtml(fork.cloud);
+      setCurrencyLabel(el('sz-cloud-here'), numbersText(fork.here));
+      setCurrencyLabel(el('sz-cloud-cloud'), numbersText(fork.cloud));
       for (const button of choiceButtons) button.disabled = busy;
     }
   }

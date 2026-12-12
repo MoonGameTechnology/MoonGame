@@ -1,4 +1,4 @@
-import { currencyHtml } from './currencyIcons';
+import { setCurrencyLabel } from './currencyIcons';
 import { heroRewards } from '../../decisions/heroRewards';
 import { initHeroRewards } from './heroRewards';
 /**
@@ -539,7 +539,7 @@ export function openAbandon(reason: AbandonReason, opener: HTMLElement | null = 
   const r = sectorDevActive
     ? { research: 0, warrants: 0 }
     : abandonRunReward(sectorProgress, game.world(), chapterForSettle(sectorMission), data);
-  if (!sectorDevActive) reward.innerHTML = currencyHtml(t('run.exit.reward', { n: r.research, w: r.warrants }));
+  if (!sectorDevActive) setCurrencyLabel(reward, t('run.exit.reward', { n: r.research, w: r.warrants }));
   // ×2 за ролик живёт на экране итогов (`run.double`); здесь о нём только говорят — и лишь
   // там, где его предложат: без рекламы или без награды обещать удвоение значило бы соврать.
   const promise = abandonPromise(r, shopCapabilities(getPlatform().capabilities).ads);

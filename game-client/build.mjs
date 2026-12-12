@@ -17,12 +17,8 @@ import { basename, dirname } from 'node:path';
 import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
-import { hubIcon, minifiedCss } from './pageAssets.mjs';
+import { currencyImage, hubIcon, minifiedCss } from './pageAssets.mjs';
 // One persistent site link for the hub's download button and its offline-rendered QR.
-const currencyImage = (asset, label = '') => {
-  const bytes = readFileSync(new URL(`./assets/${asset}.svg`, import.meta.url));
-  return `<img class="currency-icon" width="18" height="18" alt="" ${label ? `role="img" data-i18n-aria="${label}"` : 'aria-hidden="true"'} src="data:image/svg+xml;base64,${bytes.toString('base64')}">`;
-};
 const androidDistribution = JSON.parse(readFileSync(new URL('../mobile/distribution.json', import.meta.url), 'utf8'));
 const androidDownloadUrl = `${androidDistribution.origin}${androidDistribution.basePath}/player/latest.apk`;
 const androidQr = (await QRCode.toString(androidDownloadUrl, { type: 'svg', errorCorrectionLevel: 'M', margin: 4 }))
@@ -843,8 +839,8 @@ const adminPage = (js) => `<!doctype html>
   <form id="a-mail-form" class="row">
     <label><span data-i18n="admin.col.player"></span><input name="login" required maxlength="80"></label>
     <label><span data-i18n="mail.subject"></span><input name="subject" required maxlength="200"></label>
-    <label>${currencyImage('sovereign-sun-disc', 'shop.tab.sovereigns')} <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
-    <label>${currencyImage('warrant-seal', 'meta.reward.warrants')} <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
+    <label><span>${currencyImage('sovereign-sun-disc')} <span data-i18n="shop.tab.sovereigns"></span></span> <input name="sovereigns" type="number" min="0" max="1000000" value="0" required></label>
+    <label><span>${currencyImage('warrant-seal')} <span data-i18n="meta.reward.warrants"></span></span> <input name="warrants" type="number" min="0" max="1000000" value="0" required></label>
     <button type="submit" data-i18n="mail.send"></button>
   </form>
   <h2 data-i18n="admin.news.title"></h2>

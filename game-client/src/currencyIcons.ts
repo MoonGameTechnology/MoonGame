@@ -22,3 +22,17 @@ export function currencyHtml(text: string): string {
 export function currencyText(text: string): string {
   return text.replace(/[◆⌖]/g, marker => currencyName(marker === '◆' ? 'sovereigns' : 'warrants'));
 }
+
+/** Update live labels without parsing localized text as markup. */
+export function setCurrencyLabel(target: Element, text: string): void {
+  target.replaceChildren(...text.split(/([◆⌖])/).map(part => {
+    if (part !== '◆' && part !== '⌖') return part;
+    const currency = part === '◆' ? 'sovereigns' : 'warrants';
+    const img = target.ownerDocument.createElement('img');
+    img.className = 'currency-icon';
+    img.src = currencyArt[currency];
+    img.alt = currencyName(currency);
+    img.width = img.height = 18;
+    return img;
+  }));
+}

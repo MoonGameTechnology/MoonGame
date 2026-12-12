@@ -1,4 +1,4 @@
-import { currencyHtml, currencyIcon, currencyText } from './currencyIcons';
+import { currencyHtml, currencyIcon, currencyText, setCurrencyLabel } from './currencyIcons';
 import { moduleItemHtml } from './moduleProgression';
 import { auctionStartFloor, type ArsenalItem } from '../../packages/shared-core/src/index';
 import type { MetaMaterialListing } from '../../packages/protocol/src/metaEconomy';
@@ -594,12 +594,12 @@ export function initMetaMarket(host: MetaMarketHost): {
       const place = host
         .root()
         .querySelector(`[data-mm-bid="${CSS.escape(el.dataset.mmBidAmount)}"]`);
-      if (place) place.innerHTML = currencyHtml(t('auction.bid.place-do', { n: nfmt(Number(el.value) || 0) }));
+      if (place) setCurrencyLabel(place, t('auction.bid.place-do', { n: nfmt(Number(el.value) || 0) }));
     }
     if (!el.dataset.mmPrice) return;
     const output = host.root().querySelector(`[data-mm-net="${CSS.escape(el.dataset.mmPrice)}"]`);
     if (output)
-      output.innerHTML = currencyHtml(t('auction.net', {
+      setCurrencyLabel(output, t('auction.net', {
         n: nfmt(Math.max(0, Number(el.value) - Math.ceil(Number(el.value) * view.feeRate))),
       }));
   };

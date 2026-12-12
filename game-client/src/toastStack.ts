@@ -2,7 +2,7 @@
  * Стопка тостов над картой — сама вставка в DOM (вынесено из `eventFeed.ts`). Пределы,
  * время жизни и вид — `toastView.ts` (REFM-105).
  */
-import { currencyHtml, currencyText } from './currencyIcons';
+import { setCurrencyLabel } from './currencyIcons';
 import { jumpToPing } from './mapCamera';
 import { TOAST_FADE_MS, TOAST_LIFE_MS, toastClass, toastOverflow, toastText } from './toastView';
 
@@ -17,13 +17,14 @@ export function clearEventNotices(): void {
 /** Transient event toast over the map — feedback must not live only in a hidden
  *  log window. Tap dismisses; with a map anchor the tap also flies the camera
  *  there (the jumpToPing path). At most 3 stacked, ~5s life each. */
-export function toast(msg: string, at?: string): void {
+export function toast(msg: string, at?: string, currency = false): void {
   const host = document.getElementById('toasts');
   if (!host) return;
   // Вид, предел стопки и время жизни — `toastView.ts` (REFM-105).
   const el = document.createElement('div');
   el.className = toastClass(!!at);
-  el.textContent = toastText(msg, !!at);
+  if (currency) setCurrencyLabel(el, toastText(msg, !!at));
+  else el.textContent = toastText(msg, !!at);
   el.addEventListener('click', () => {
     if (at) jumpToPing(at);
     el.remove();
@@ -41,13 +42,13 @@ export function toast(msg: string, at?: string): void {
 
 /** Payment results stay above the production/research window across content refreshes. */
 export function queueNotice(msg: string): void {
-  if (!document.querySelector('#constructor.show, #tech.show')) return toast(currencyText(msg));
+  if (!document.querySelector('#constructor.show, #tech.show')) return toast(msg, undefined, true);
   document.getElementById('queue-notice')?.remove();
   const el = document.createElement('div');
   el.id = 'queue-notice';
   el.setAttribute('role', 'status');
   document.body.appendChild(el);
-  el.innerHTML = currencyHtml(msg);
+  setCurrencyLabel(el, msg);
   window.setTimeout(() => el.remove(), TOAST_LIFE_MS);
 }
 
