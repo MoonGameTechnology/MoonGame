@@ -1,6 +1,6 @@
 /** The guided first match, part two: one operation against a garrisoned world, in the order a
  * real assault needs its tools. The market comes first (it stands alone), then the hero is
- * refitted and deployed, barracks train militia, a spaceport launches a bomber into the
+ * deployed with a cargo hold, barracks train militia, a spaceport launches a bomber into the
  * hero's hold, the troops follow, and the hero flies out, strikes, casts Rally and lands.
  * Every step waits for a live fact; the guide never issues an order for the player. */
 import {
@@ -303,7 +303,6 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     }),
     step('market', 'close', '#market .mk-close', () => !ui.visible('#market.show')),
 
-    // Both utility bays are full: the cargo bay goes in only after the engine comes out.
     // The heroes have their own window, opened from the map's top bar (HPR-1.8.3).
     step(
       'hero',

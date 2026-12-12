@@ -297,10 +297,10 @@ try {
         assert.ok(facts.planets.includes('shale'));
         assert.deepEqual(facts.medal, [{ earned: true, claimed: [] }]);
         if (pass === 0) {
-          // The operation by real orders: both guild lots, the refit, the deployed hero ship
+          // The operation by real orders: both guild lots, the deployed transport
           // and the garrisoned world taken by the landing.
           assert.equal(facts.lots, 0);
-          assert.deepEqual(facts.hero.modules, ['repair_bay', 'cargo_bay']);
+          assert.deepEqual(facts.hero.modules, ['cargo_bay']);
           assert.ok(facts.hero.fleetId);
           assert.ok(facts.planets.includes('world_1'));
         }
