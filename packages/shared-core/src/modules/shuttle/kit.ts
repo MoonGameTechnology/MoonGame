@@ -368,6 +368,9 @@ export function nextStrikeId(h: HandlerContext, owner: string): string {
  *  и события вылета, от которого она отделилась, её не найдут. */
 export function scheduleLeg(h: HandlerContext, strike: ShuttleStrike): void {
   if (strike.leg === 'patrol') return schedulePatrolTick(h, strike);
+  if (strike.leg === 'out' && strike.station) {
+    scheduleFlight(h, strike, Math.max(h.ctx.now + 1, strike.station.until), 'shuttle.patrol.tick');
+  }
   if (strike.leg === 'out' && strike.target.kind === 'fleet') return scheduleChase(h, strike);
   scheduleFlight(h, strike, strike.arrivesAt, 'shuttle.arrived');
 }

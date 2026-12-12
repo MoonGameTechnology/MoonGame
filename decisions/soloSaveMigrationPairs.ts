@@ -688,6 +688,11 @@ export const PATROL_RADIUS_SOLO_MIGRATION = after(STAR_FORGE_SOLO_MIGRATION, {
   toData: '0.1.112', toDataHash: '15cad21e6de601', toRules: '043eebc7faba7c',
 });
 
+// In-flight orders retain their recorded radius. Older dives without a station finish their old route.
+export const PATROL_STATION_SOLO_MIGRATION = after(PATROL_RADIUS_SOLO_MIGRATION, {
+  toData: '0.1.113', toDataHash: '10b1fe38c1d5dd', toRules: '0bae6ac710bbe0',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -778,4 +783,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   RESOURCE_PRICES_SOLO_MIGRATION,
   STAR_FORGE_SOLO_MIGRATION,
   PATROL_RADIUS_SOLO_MIGRATION,
+  PATROL_STATION_SOLO_MIGRATION,
 ];

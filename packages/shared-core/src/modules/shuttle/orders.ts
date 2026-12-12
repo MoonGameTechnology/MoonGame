@@ -161,6 +161,7 @@ export function registerLaunchOrders(api: ModuleSetupApi): void {
     const here = strikePosition(strike, h.state, h.ctx.now);
     if (here) strike.to = here;
     delete strike.at;
+    delete strike.station;
     delete strike.patrol?.hold;
     delete strike.rejoin;
     reorder(strike);
@@ -243,8 +244,12 @@ export function registerLaunchOrders(api: ModuleSetupApi): void {
     const p = (action.payload ?? {}) as { strikeId?: unknown; radar?: unknown };
     if (typeof p.radar !== 'boolean') return h.reject('E_BAD_PAYLOAD');
     const strike = ownStrike(h, action.playerId, p.strikeId);
-    const rule = strike.rejoin ?? (strike.target.kind === 'point' ? strike.patrol : undefined);
+    const rule = strike.station ?? strike.rejoin ?? (strike.target.kind === 'point' ? strike.patrol : undefined);
     if (!rule) return h.reject('E_NOT_PATROLLING');
+    if (strike.rejoin) {
+      if (p.radar) strike.rejoin.radar = true;
+      else delete strike.rejoin.radar;
+    }
     if (p.radar) rule.radar = true;
     else delete rule.radar;
   });

@@ -490,7 +490,11 @@ describe('SHU-6.18 — удерживаемый патруль после бро
     expect(dive?.rejoin).toEqual({ at: P });
     expect(dive?.patrol).toBeUndefined();
 
-    const landed = until(s, 4);
+    const resumed = patrolOf(until(s, 2.3));
+    expect(resumed?.leg).toBe('patrol');
+    expect(resumed?.to).toEqual(P);
+    expect(resumed?.arrivesAt).toBe(3.5 * H);
+    const landed = until(s, 5.2);
     expect(landed.strikes ?? []).toHaveLength(0);
     const parked = hangarOf(landed)[0];
     expect(parked?.hold).toEqual({ at: P });
@@ -501,10 +505,22 @@ describe('SHU-6.18 — удерживаемый патруль после бро
     expect(again?.patrol).toEqual({ hours: 2, radius: 60, hold: true });
   });
 
+  it('после удара сохраняет срок дежурства и ждёт перезарядки до следующего удара', () => {
+    const s = scene();
+    const around = until(s, 2.4);
+    const st = patrolOf(around)!;
+    expect(st.to).toEqual(P);
+    expect(st.patrolReadyAt).toBeGreaterThan(st.arrivesAt);
+    expect(code(around, act('shuttle.redirect', { strikeId: st.id, targetFleetId: 'target' }))).toBe('E_REFUELING');
+    const whole = until(s, 6);
+    expect(until(around, 6).strikes).toEqual(whole.strikes);
+    expect(hangarOf(until(around, 6))).toEqual(hangarOf(whole));
+  });
+
   it('ПРАВИЛО ЦЕЛЕЙ САДИТСЯ С ЭСКАДРОЙ И ВСТАЁТ С НЕЙ', () => {
     const s = scene({ radar: true });
     expect(diving(until(s, 1.8))?.rejoin).toEqual({ at: P, radar: true });
-    const parked = hangarOf(until(s, 4))[0];
+    const parked = hangarOf(until(s, 5.2))[0];
     expect(parked?.hold).toEqual({ at: P, radar: true });
     expect(patrolOf(until(s, parked!.readyAt! / H + 0.01))?.patrol?.radar).toBe(true);
   });
@@ -532,7 +548,8 @@ describe('SHU-6.18 — удерживаемый патруль после бро
     const moved = apply(s, act('shuttle.redirect', { strikeId: diving(s)!.id, at: { x: 120, y: 0 } }));
     const st = patrolOf(moved);
     expect(st?.rejoin).toBeUndefined();
-    expect(st?.patrol).toEqual({ hours: 2, radius: 60, hold: true, radar: true });
+    expect(st?.patrol).toMatchObject({ radius: 60, hold: true, radar: true });
+    expect(st!.arrivesAt + Math.round(st!.patrol!.hours * H)).toBe(3.5 * H);
   });
 
   it('ENGAGE У БРОСИВШЕГОСЯ — правило того патруля, в который он вернётся', () => {

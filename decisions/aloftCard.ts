@@ -118,7 +118,7 @@ function orderOf(st: ShuttleStrike): AloftOrder {
  */
 export function aloftCard(
   strike: ShuttleStrike,
-  opts: { me: string; data: GameData; relocate: boolean; split: boolean },
+  opts: { me: string; data: GameData; relocate: boolean; split: boolean; now?: number },
 ): AloftCard | null {
   if (strike.owner !== opts.me) return null; // правило 1
   const stacks = strike.units.filter((st) => st.count > 0);
@@ -138,7 +138,7 @@ export function aloftCard(
     order: orderOf(strike),
     until: strike.arrivesAt,
     returning,
-    canStrike: !returning, // правило 3
+    canStrike: !returning && (strike.patrolReadyAt ?? 0) <= (opts.now ?? 0), // правило 3
     canPatrol: !returning && plan.hours > 0 && plan.radius > 0 && cargo.length === 0, // правило 4
     patrolKind: plan.hours > 0 && plan.radius > 0,
     canRecall: !returning,

@@ -310,9 +310,9 @@ describe('SHU-6.2 — приёмка кирпича', () => {
     ).toBe(true);
     expect(shots.reduce((n, p) => n + (p.downed as number), 0)).toBe(2);
     expect(payloads(events, 'shuttle.hit').filter((p) => p.targetId === 'B')).toHaveLength(0);
-    expect(shots).toHaveLength(1); // один залп — и домой
+    expect(shots).toHaveLength(1);
     expect(state.strikes?.map((st) => st.id)).toEqual([patrolId]); // налёта больше нет
-    expect(patrolOf(state)?.leg).toBe('back');
+    expect(patrolOf(state)?.leg).toBe('patrol');
     expect(machines(patrolOf(state)?.units)).toBe(2); // и вылет не огрызается
   });
 
@@ -323,14 +323,16 @@ describe('SHU-6.2 — приёмка кирпича', () => {
     ).toHaveLength(1);
   });
 
-  it('СТРАЙКЕР В ПАТРУЛЕ БРОСАЕТСЯ НА ФЛОТ, ИДУЩИЙ МИМО ПО ЛИНИИ, — один полный удар', () => {
+  it('СТРАЙКЕР В ПАТРУЛЕ БРОСАЕТСЯ НА ФЛОТ, ИДУЩИЙ МИМО ПО ЛИНИИ, и возвращается в патруль', () => {
     const s = passingConvoy();
-    const { state, events } = run(apply(s, patrol('sq:b')), 6);
+    const ordered = apply(s, patrol('sq:b'));
+    const { state, events } = run(ordered, 2.1);
     // В круге конвой с 0,8 по 3,2 ч; патруль висит с 1,5 ч. Первый тик 1,75 застаёт конвой в
-    // 12,5 от точки: бросок погоней и удар 40 (2 × 20), а дальше эскадра летит домой.
+    // 12,5 от точки: бросок погоней и удар 40 (2 × 20), после удара эскадра снова идёт к точке.
     expect(payloads(events, 'shuttle.hit').filter((p) => p.targetId === 'E1')).toHaveLength(1);
     expect(hullOf(state, 'E1')).toBe(60);
-    expect(ashore(state)).toBe(2);
+    expect(patrolOf(state)?.to).toEqual(P);
+    expect(ashore(until(ordered, 8))).toBe(2);
   });
 
   it('УДАР НАЗЫВАЕТ ЖЕРТВУ КЛЮЧАМИ АУДИТОРИИ — иначе сервер не донёс бы его до неё', () => {
@@ -424,10 +426,11 @@ describe('SHU-6.2 — тик патруля', () => {
     const after = until(apply(s, patrol('sq:b')), 2); // тик 1,75 — бросок, удар в 1,85
     expect(hullOf(after, 'E1')).toBe(60);
     expect(hullOf(after, 'E2')).toBeUndefined(); // цел
-    expect((after.strikes ?? [])[0]?.leg).toBe('back');
+    expect(patrolOf(after)?.to).toEqual(P);
+    expect(patrolOf(after)?.arrivesAt).toBe(4.5 * H);
   });
 
-  it('БРОСОК — ПОЛНЫЙ УДАР, ровно как удар приказом, и следующих тиков нет', () => {
+  it('БРОСОК — ПОЛНЫЙ УДАР, ровно как удар приказом, и патруль продолжает работу', () => {
     const s = withFleet(world([sq('sq:b', 'bomber', 2)]), 'E1', 'freighter', P);
     const struck = until(
       apply(s, act('shuttle.strike', { planetId: 'A', squadronId: 'sq:b', targetFleetId: 'E1' })),
@@ -438,7 +441,7 @@ describe('SHU-6.2 — тик патруля', () => {
 
     const patrolled = apply(s, patrol('sq:b'));
     expect(100 - hullOf(until(patrolled, 2), 'E1')!).toBeCloseTo(blow);
-    expect(100 - hullOf(until(patrolled, 5), 'E1')!).toBeCloseTo(blow); // домой, а не тики
+    expect(run(patrolled, 5).events.filter((event) => event.type === 'shuttle.hit').length).toBeGreaterThan(1);
   });
 
   it('ЦЕЛЬ ОГРЫЗАЕТСЯ, КАК НА УДАР: ответка на бросок та же, что на удар приказом', () => {
@@ -452,7 +455,7 @@ describe('SHU-6.2 — тик патруля', () => {
     expect(struck?.damage).toBeCloseTo(2 * (1 - 40 / 100)); // 40 × 5%
 
     const patrolled = (until(apply(s, patrol('sq:b')), 2).strikes ?? [])[0];
-    expect(patrolled?.leg).toBe('back');
+    expect(patrolled?.leg).toBe('patrol');
     expect(patrolled?.damage).toBeCloseTo(struck!.damage!);
   });
 
@@ -615,7 +618,7 @@ describe('SHU-6.18 — правило целей патруля', () => {
 
   it('…а в ближней половине круга цель опознана самим патрулём — бросок', () => {
     const s = withFleet(shortSight(world([sq('sq:b', 'bomber', 2)])), 'E1', 'freighter', { x: 150, y: 20 });
-    expect(hullOf(until(apply(s, patrol('sq:b')), 2.5), 'E1')).toBe(60);
+    expect(hullOf(until(apply(s, patrol('sq:b')), 2), 'E1')).toBe(60);
   });
 
   it('…и в дальнем кольце, если её опознал свой флот, — бросок', () => {

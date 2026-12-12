@@ -11,6 +11,7 @@ import {
   planetBase,
   refuelUntil,
   rejoinOf,
+  reorder,
   scheduleChase,
   schedulePatrolTick,
   withHangar,
@@ -20,12 +21,13 @@ import { MS_PER_HOUR } from '../../util/time';
 import {
   type MissileFlew,
   patrolMissilePass,
+  finishAttack,
   patrolStrike,
   resolveOutLeg,
   resumeHold,
 } from './aloft';
 import type { Squadron } from '../../state/gameState';
-import { basePosition, homePosition } from '../../state/strikePosition';
+import { basePosition, homePosition, strikePosition } from '../../state/strikePosition';
 import { battleLocations } from '../../state/battle';
 import { chaseRadius, chaseStep } from '../../state/chase';
 import { distance } from '../../state/route';
@@ -216,7 +218,7 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
 
     noteBase(h, strike); // корабль-база жив — запомнить, где он (SHU-6.4)
     if (caught) return resolveOutLeg(h, strike); // правило 5
-    if (lost) return turnHome(h, strike);
+    if (lost) return finishAttack(h, strike);
     // Ни догнала, ни сорвалась: закрыть отрезок и переназначить пересчёт. `departedAt`
     // у погони — момент ПОСЛЕДНЕГО пересчёта, а `arrivesAt` — оценка на нынешнем
     // прицеле: расписания у неё нет, но игроку надо видеть, догоняет она или отстаёт.
@@ -236,6 +238,12 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
     const strike = flightOf(h, event.payload);
     // Отозван, сбит, уже летит домой, перенесён в новую точку (SHU-6.13) — тик ничей
     // (dead letter).
+    if (strike?.station && strike.leg === 'out' && h.ctx.now >= strike.station.until) {
+      strike.at = strikePosition(strike, h.state, h.ctx.now) ?? strike.at;
+      delete strike.station;
+      reorder(strike);
+      return turnHome(h, strike);
+    }
     if (!strike || strike.leg !== 'patrol') return;
     noteBase(h, strike); // корабль-база жив — запомнить, где он (SHU-6.4)
     if (patrolStrike(h, strike)) return;

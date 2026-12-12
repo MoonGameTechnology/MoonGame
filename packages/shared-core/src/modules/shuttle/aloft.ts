@@ -11,6 +11,7 @@ import {
   ownStrike,
   planetBase,
   rejoinOf,
+  refuelUntil,
   reorder,
   requireSquadron,
   scheduleLeg,
@@ -199,17 +200,16 @@ function patrolMayIntercept(h: HandlerContext, patrol: ShuttleStrike, missile: F
  *    кроме флота под маскировочным полем дальше, чем радар его берёт (`cloakedReach`).
  * 5. **По флоту — БРОСОК.** Эскадра уходит из круга погоней от точки патруля (`flyOut`) и
  *    бьёт флот по прибытии полным ударом с ответкой, как удар приказом (`resolveOutLeg`),
- *    а оттуда летит домой на заправку. Удерживаемый патруль запоминает точку и правило
- *    (`rejoin`) и после заправки встанет туда снова.
- * 6. **По вылету и ракете — сразу полным залпом и домой.** Догонять воздушную цель модели
+ *    затем выжившие летят к прежней точке до окончания исходного дежурства.
+ * 6. **По вылету и ракете — залп с позиции патруля.** Догонять воздушную цель модели
  *    нечем, а бой и так в круге: залп — тем же каналом, что перехват (фаза `intercept`,
  *    событие `shuttle.intercepted` с `patrolId`); чужой вылет не отвечает, как не отвечает
- *    он перехвату (SHU-1.3). Домой — тем же разворотом, что по концу патруля, поэтому
- *    удержание и правило целей садятся с эскадрой сами (`rejoinOf`).
+ *    он перехвату (SHU-1.3). Повторный залп ждёт перезарядки.
  *
- * Возвращает `true`, если патруль кончился броском или залпом: следующего тика не будет.
+ * Возвращает `true`, когда эскадра ушла в атаку и текущая цепочка тиков окончена.
  */
 export function patrolStrike(h: HandlerContext, strike: ShuttleStrike): boolean {
+  if (h.ctx.now < (strike.patrolReadyAt ?? 0)) return false;
   const radius = strike.patrol?.radius ?? 0;
   const data = h.ctx.data;
   const now = h.ctx.now;
@@ -246,8 +246,8 @@ export function patrolStrike(h: HandlerContext, strike: ShuttleStrike): boolean 
   if (fleet && !isMissileFleet(fleet, data)) return diveOn(h, strike, fleet); // правило 5
   if (fleet) hitMissile(h, strike, fleet, vsAir);
   else interceptFromPatrol(h, strike, pick, vsAir);
-  turnHome(h, strike); // правило 6
-  return true;
+  patrolReload(h, strike);
+  return false;
 }
 
 /** Проходит ли контакт правило целей патруля (правило 4 `patrolStrike`). Туман читается
@@ -277,6 +277,47 @@ function patrolRule(h: HandlerContext, strike: ShuttleStrike): (c: PatrolContact
   };
 }
 
+/** Keep a patrol's fixed station and original deadline across an automatic or ordered attack. */
+function rememberStation(h: HandlerContext, strike: ShuttleStrike): void {
+  if (strike.target.kind !== 'point' || !strike.patrol) return;
+  const { radius, radar } = strike.patrol;
+  const until = strike.leg === 'patrol'
+    ? strike.arrivesAt
+    : strike.arrivesAt + Math.round(strike.patrol.hours * hourMs(h));
+  strike.station = { at: { ...strike.to }, until, radius, ...(radar ? { radar } : {}) };
+  const hold = rejoinOf(strike);
+  if (hold) strike.rejoin = hold;
+}
+
+/** Start the leg back to the station. A spent watch or a blocked approach sends it home. */
+export function finishAttack(h: HandlerContext, strike: ShuttleStrike): void {
+  const post = strike.station;
+  if (!post) return turnHome(h, strike);
+  delete strike.station;
+  const from = strike.at ?? strike.to;
+  const flight = flightMs(h, strike, from, post.at);
+  if (flight === null || h.ctx.now + flight >= post.until ||
+      crossesClosedSky(closedSky(h.state, h.ctx.data), from, post.at)) {
+    return turnHome(h, strike);
+  }
+  const hold = strike.rejoin !== undefined;
+  delete strike.rejoin;
+  strike.target = { kind: 'point' };
+  strike.patrol = {
+    radius: post.radius,
+    hours: (post.until - h.ctx.now - flight) / hourMs(h),
+    ...(hold ? { hold: true } : {}),
+    ...(post.radar ? { radar: true } : {}),
+  };
+  reorder(strike);
+  flyOut(h, strike, from, post.at, flight);
+}
+
+/** Air and missile interceptions are shots from the station. The existing watch tick remains armed. */
+function patrolReload(h: HandlerContext, strike: ShuttleStrike): void {
+  strike.patrolReadyAt = refuelUntil(h, strike.units).readyAt ?? h.ctx.now + 1;
+}
+
 /** Бросок патруля на флот (правило 5 `patrolStrike`): погоня от точки патруля. Эскадре
  *  нечем лететь — патруль остаётся в круге (`false`), а не роняет тик в dead letter. */
 function diveOn(h: HandlerContext, strike: ShuttleStrike, fleet: Fleet): boolean {
@@ -284,8 +325,8 @@ function diveOn(h: HandlerContext, strike: ShuttleStrike, fleet: Fleet): boolean
   const to = fleetPositionAt(h.state, fleet, h.ctx.now);
   const flight = to ? flightMs(h, strike, from, to) : null;
   if (!to || flight === null) return false;
-  const back = rejoinOf(strike);
-  if (back) strike.rejoin = back;
+  rememberStation(h, strike);
+  reorder(strike);
   strike.target = { kind: 'fleet', id: fleet.id };
   delete strike.patrol;
   flyOut(h, strike, from, to, flight);
@@ -361,14 +402,14 @@ export function patrolMissilePass(
   to: { x: number; y: number },
 ): void {
   const radius = strike.patrol?.radius ?? 0;
-  if (radius <= 0) return;
+  if (radius <= 0 || h.ctx.now < (strike.patrolReadyAt ?? 0)) return;
   const near = nearestOnSegment(from, to, strike.to);
   if (distance(near, strike.to) > radius || !patrolMayIntercept(h, strike, missile)) return;
   const rule = patrolRule(h, strike);
   if (distance(from, strike.to) <= radius && rule({ id: missile.id, pos: from })) return;
   if (!rule({ id: missile.id, pos: near })) return;
   hitMissile(h, strike, missile, strikeAirPower(strike, h.ctx.data));
-  turnHome(h, strike);
+  patrolReload(h, strike);
 }
 
 /** Цель удара, проверенная по всем правилам приказа: флот или мир, и груз, который
@@ -471,7 +512,7 @@ export function resolveOutLeg(h: HandlerContext, strike: ShuttleStrike): void {
         const target = h.state.planets[strike.target.id];
         if (target?.owner && !isHostile(h, strike.owner, target.owner)) {
           const allowed = mayLand(h, strike.owner, target.owner, target.id);
-          if (!strike.cargo?.length || !allowed) return turnHome(h, strike);
+          if (!strike.cargo?.length || !allowed) return finishAttack(h, strike);
         } else if (target) {
           const power = strikePower(strike, h.ctx.data, 'planet');
           const hit = { phase: 'shuttle', location: target.id, attacker: strike.owner,
@@ -534,7 +575,8 @@ export function resolveOutLeg(h: HandlerContext, strike: ShuttleStrike): void {
         h.state.strikes = (h.state.strikes ?? []).filter((st) => st.id !== strike.id);
         return;
       }
-      turnHome(h, strike);
+      if (strike.station) patrolReload(h, strike);
+      finishAttack(h, strike);
 }
 
 /** Куда перелетать — своя база с портом или трюмом, ровно одна из двух форм (SHU-6.4).
@@ -636,8 +678,9 @@ export function redirectAloft(h: HandlerContext, playerId: string, p: Record<str
     const flight = flightTime(h, strike, here, route.to);
     // Правило 3: срок над кругом не начинается заново, круг — снятый на вылете.
     const was = strike.target.kind === 'point' ? strike.patrol : undefined;
-    const hours = !was
-      ? route.plan.hours
+    const hours = strike.station
+      ? Math.max(0, strike.station.until - h.ctx.now - flight) / hourMs(h)
+      : !was ? route.plan.hours
       : strike.leg === 'patrol'
         ? Math.max(0, strike.arrivesAt - h.ctx.now) / hourMs(h)
         : was.hours;
@@ -646,15 +689,18 @@ export function redirectAloft(h: HandlerContext, playerId: string, p: Record<str
     const back = rejoinOf(strike);
     reorder(strike);
     strike.target = { kind: 'point' };
+    const station = strike.station;
+    delete strike.station;
     delete strike.rejoin;
     strike.patrol = {
       hours,
-      radius: was?.radius ?? route.plan.radius,
+      radius: was?.radius ?? station?.radius ?? route.plan.radius,
       ...(back ? { hold: true as const } : {}),
-      ...(was?.radar || back?.radar ? { radar: true as const } : {}),
+      ...(was?.radar || station?.radar || back?.radar ? { radar: true as const } : {}),
     };
     return flyOut(h, strike, here, route.to, flight);
   }
+  if (h.ctx.now < (strike.patrolReadyAt ?? 0)) return h.reject('E_REFUELING');
   const aim = strikeAimOf(h, playerId, strike, p);
   if (!home) return h.reject('E_NO_PORT');
   const to = aimPosition(h, aim);
@@ -666,11 +712,10 @@ export function redirectAloft(h: HandlerContext, playerId: string, p: Record<str
   const sky = closedSky(h.state, h.ctx.data);
   if (crossesClosedSky(sky, here, to) || crossesClosedSky(sky, to, home)) return h.reject('E_SKY_CLOSED');
   const flight = flightTime(h, strike, here, to);
+  rememberStation(h, strike);
   reorder(strike);
   strike.target = aim.target;
-  // Патруль, ушедший на удар, перестал быть патрулём — и удержание уходит с ним.
   delete strike.patrol;
-  delete strike.rejoin;
   flyOut(h, strike, here, to, flight);
 }
 
@@ -701,6 +746,7 @@ export function relocateAloft(h: HandlerContext, playerId: string, p: Record<str
   // Откуда ушла: перелёт помнит прежний дом, остальные — свою базу.
   strike.origin = strike.origin ?? { ...strike.base };
   strike.target = { kind: 'base' };
+  delete strike.station;
   delete strike.patrol;
   delete strike.rejoin;
   flyTo(h, strike, dest, here);

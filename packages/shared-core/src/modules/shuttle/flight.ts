@@ -492,6 +492,7 @@ function landElsewhere(
   // С этой секунды у эскадры одно дело — сесть целиком, как у перелёта. Патруль, если это
   // был он, кончился: поле `patrol` есть только у вылета с целью-точкой.
   strike.target = { kind: 'base' };
+  delete strike.station;
   delete strike.patrol;
   delete strike.rejoin;
   flyTo(h, strike, dest, from);

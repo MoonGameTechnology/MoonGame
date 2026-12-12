@@ -13,6 +13,7 @@
  */
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
+import { patrolPose } from './patrolPose';
 import { queueFlightTag, flightEta } from './flightTag';
 import { drawFlightFormation } from '../../packages/client/src/flightFormation';
 import { drawShipShape } from '../../packages/client/src/shipShapes';
@@ -332,7 +333,9 @@ export function drawStrikeTrails(now: number): void {
   for (const tr of trails) {
     const a = world(tr.from);
     const b = world(tr.to);
-    const m = world(tr.at);
+    const center = world(tr.at);
+    const pose = tr.patrolRadius ? patrolPose(center, tr.at, tr.patrolRadius, now) : null;
+    const m = pose ?? center;
     if (!visible(m, 160) && !visible(a, 160) && !visible(b, 160)) continue;
     // Обратная нога БЛЕДНЕЕ: удар уже случился, и путь домой не требует внимания так,
     // как путь к цели, — иначе возвращающееся звено кричало бы громче летящего в бой.
@@ -350,7 +353,7 @@ export function drawStrikeTrails(now: number): void {
     cx.stroke();
     // Тот же корпус, что в ангаре: перехватчик, бомбардировщик или десантный челнок.
     // Фильтр своих вылетов уже выполнен в strikeTrails; чужой состав сюда не попадает.
-    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const ang = pose?.heading ?? Math.atan2(b.y - a.y, b.x - a.x);
     drawAirFormation(cx, m, ang, R_WING, tr.leg === 'back' ? 0.55 : 0.95, tr.units, tr.machines, s.players[ME]?.faction);
     if (cam.scale >= 0.9 || picked) {
       const eta = tr.leg === 'patrol' ? undefined : flightEta(tr.arrivesAt - flightNow);
@@ -442,7 +445,7 @@ export function drawPatrolCircle(
  * союзник, нейтрал — та же палитра, что у его флотов), в центре корпус ведущей машины и
  * число бортов. Отсчёта нет: срок висения чужого патруля наблюдателю не виден.
  */
-export function drawSeenPatrols(): void {
+export function drawSeenPatrols(now = performance.now()): void {
   const cx = game.ctx();
   const s = game.world();
   const seen = vision?.seenPatrols ?? [];
@@ -455,12 +458,13 @@ export function drawSeenPatrols(): void {
     const tone = ownerColor(p.owner);
     drawPatrolCircle(c, r, 'live', tone);
     const machines = p.units.reduce((n, u) => n + u.count, 0);
-    drawAirFormation(cx, c, -Math.PI / 2, tone, 0.95, p.units, machines, s.players[p.owner]?.faction);
+    const pose = patrolPose(c, p.at, p.radius, now);
+    drawAirFormation(cx, pose, pose.heading, tone, 0.95, p.units, machines, s.players[p.owner]?.faction);
     if (cam.scale >= 0.9) {
       cx.fillStyle = rgba(tone, 0.8);
       cx.font = '10px ui-monospace, monospace';
       cx.textAlign = 'center';
-      cx.fillText(`·${machines}`, c.x, c.y - (machines > 1 ? 20 : 9));
+      cx.fillText(`·${machines}`, pose.x, pose.y - (machines > 1 ? 20 : 9));
       cx.textAlign = 'start';
     }
   }
@@ -468,8 +472,8 @@ export function drawSeenPatrols(): void {
 }
 
 /** Чужая авиация в моём обзоре: висящие патрули (круг и состав), затем эскадры в полёте. */
-export function drawSeenAircraft(): void {
-  drawSeenPatrols();
+export function drawSeenAircraft(now = performance.now()): void {
+  drawSeenPatrols(now);
   drawSeenSorties();
 }
 

@@ -1726,6 +1726,10 @@ export interface ShuttleStrike {
    *  посадке они становятся удержанием эскадры ({@link Squadron.hold}). Снимается отзывом,
    *  новым приказом, перелётом и снятием «Держать». Нет поля — возвращаться некуда. */
   rejoin?: { at: { x: number; y: number }; radar?: true };
+  /** Station and remaining duty window while a patrol is attacking away from its point. */
+  station?: { at: { x: number; y: number }; until: number; radius: number; radar?: true };
+  /** Earliest next patrol shot after using the squadron's weapons. */
+  patrolReadyAt?: number;
   /** ПЕРЕЛЁТ (SHU-6.4): база, с которой эскадра ушла. Новая база её не приняла (пропала,
    *  сменила хозяина, нет места) — эскадра возвращается сюда. Поле снимается, как только
    *  она повернула назад: вторая неудача ведёт уже к ближайшей своей базе. У остальных
