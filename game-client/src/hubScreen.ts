@@ -606,7 +606,7 @@ function initHubFriends(): void {
     });
 }
 
-function officialShopSession(): string | null {
+export function officialShopSession(): string | null {
   const srv = game.resolveServer();
   if (!srv || httpBase(srv.base) !== location.origin) return null;
   const account = sessionRecord(srv.base);

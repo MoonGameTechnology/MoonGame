@@ -499,9 +499,4 @@ span.ar-fchip{cursor:default;}
 }
 
 #shop-catalog{display:flex;flex-direction:column;gap:inherit;min-width:0;}
-.shop-inpage,.shop-ad-choice{width:100%;max-width:640px;flex:none;align-self:center;}
-.shop-inpage{display:block;aspect-ratio:16/9;height:auto;border:0;}
-.shop-ad-choice{box-sizing:border-box;min-width:0;margin:0;padding:8px 12px;border:1px solid #24434f;border-radius:8px;}
-.shop-ad-choice label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;}
-.shop-ad-choice input{width:18px;height:18px;flex:none;accent-color:var(--sf-accent);}
-.shop-ad-choice a{color:inherit;text-decoration:underline;}
+.shop-inpage{display:block;width:100%;max-width:640px;aspect-ratio:16/9;height:auto;flex:none;align-self:center;border:0;}

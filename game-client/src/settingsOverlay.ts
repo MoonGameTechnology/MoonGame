@@ -85,6 +85,7 @@ export interface SettingsView {
   translation?: { target: TranslationTarget; mobileData?: boolean };
   news?: string;
   account?: boolean;
+  webAds?: boolean;
 }
 
 /** Палитры соперников: id и ключ подписи. Порядок — порядок кнопок. */
@@ -264,7 +265,9 @@ function tabHtml(
       return view.news ?? '';
     case 'account':
       return `<div class="set-row"><button type="button" class="btn-second" id="set-change-password">${t('welcome.reset.go')}</button>` +
-        `<button type="button" class="btn-second" id="set-delete-account" hidden>${t('account.delete.title')}</button></div>`;
+        `<button type="button" class="btn-second" id="set-delete-account" hidden>${t('account.delete.title')}</button></div>` +
+        (view.webAds ? switchRow('web-ads', t('shop.ads.title'), `<span id="set-web-ads-hint">${t('shop.ads.agree')}</span>`, false,
+          `<a href="/ad-consent.txt" target="_blank" rel="noopener">${t('shop.ads.details')}</a><span id="set-web-ads-status" role="status"></span>`) : '');
   }
 }
 
