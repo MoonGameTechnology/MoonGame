@@ -12,6 +12,10 @@ import scoutDrone from '../art/ships/scout-drone.webp';
 import strikeCraft from '../art/ships/strike-craft.webp';
 import frigate from '../art/ships/frigate.webp';
 import cruiser from '../art/ships/cruiser.webp';
+import flagshipCommand from '../art/ships/flagship-command.webp';
+import flagshipAssault from '../art/ships/flagship-assault.webp';
+import flagshipBastion from '../art/ships/flagship-bastion.webp';
+import flagshipRaider from '../art/ships/flagship-raider.webp';
 import dreadnought from '../art/ships/dreadnought.webp';
 import transport from '../art/ships/transport.webp';
 import dropship from '../art/ships/dropship.webp';
@@ -50,6 +54,10 @@ const PORTRAITS: Partial<Record<ShipShapeId, string>> = {
   frigate,
   cruiser,
   dreadnought,
+  flagshipCommand,
+  flagshipAssault,
+  flagshipBastion,
+  flagshipRaider,
   transport,
   dropship,
   station,
