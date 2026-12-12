@@ -623,7 +623,8 @@ jobs:
           # лежит внутри текста сообщения — по нему нельзя отличить CVE-2026-46600 в stdlib
           # (её пересборка закрывает) от неё же в x/net (её не закрывает).
           scan --format json --output trivy-caddy.json
-          [ $? -eq 0 ] || rc=$?
+          json_rc=$?
+          if [ "$rc" -eq 0 ]; then rc=$json_rc; fi
           ok=true
           [ "$rc" -eq 0 ] || ok=false
           [ -s trivy-caddy.sarif ] || ok=false
