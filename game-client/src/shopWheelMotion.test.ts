@@ -11,7 +11,7 @@ it('keeps spinning until the receipt, brakes onto its sector and reveals once', 
   expect(spin.read().phase).toBe('spinning');
   spin.land(2, 7);
   const target = spin.read().to;
-  expect(target % 360).toBeCloseTo(360 - 720 / 7);
+  expect(target % 360).toBeCloseTo(720 / 7);
   spin.land(2, 7);
   expect(spin.read().phase).toBe('landing');
   vi.runAllTimers();
@@ -26,4 +26,20 @@ it('keeps spinning until the receipt, brakes onto its sector and reveals once', 
   spin.start(false);
   spin.land(6, 7);
   expect(spin.read().phase).toBe('won');
+});
+
+it('allows a fast receipt to finish the launch before braking', () => {
+  vi.useFakeTimers();
+  const paint = vi.fn(() => spin.land(3, 9));
+  const spin = wheelMotion(paint);
+  spin.start(true);
+  spin.land(3, 9);
+  spin.land(3, 9);
+  expect(spin.read().phase).toBe('spinning');
+  vi.advanceTimersByTime(900);
+  expect(spin.read().phase).toBe('landing');
+  expect(paint).toHaveBeenCalledTimes(1);
+  vi.runAllTimers();
+  expect(spin.read().phase).toBe('won');
+  expect(spin.read().to % 360).toBeCloseTo(120);
 });

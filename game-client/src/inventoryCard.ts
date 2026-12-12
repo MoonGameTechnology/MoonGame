@@ -7,6 +7,7 @@ import { data } from './gameData';
 import { esc, nfmt } from './format';
 
 type Card = NonNullable<MetaMaterialView['card']>;
+export { inventoryArt };
 const spriteNames = ['metal', 'credits', 'food', 'energy', 'microelectronics', 'supply', 'speedup'];
 
 /** Visual tiers follow the card's reference hours, also for legacy cards. */
@@ -31,11 +32,15 @@ export function cardAmount(card: Card): string {
   return card.resource ? nfmt(cardResourceAmount(card.resource, card.hours)) : cardTime(card.hours);
 }
 
-export function cardFace(card: Card, big = false, amount = cardAmount(card)): string {
+export function cardSpriteIndex(card: Card): number {
   const subject = card.kind === 'speedup' ? 'speedup' : (card.resource ?? 'supply');
   const index = spriteNames.indexOf(subject);
+  return index < 0 ? spriteNames.indexOf('supply') : index;
+}
+
+export function cardFace(card: Card, big = false, amount = cardAmount(card)): string {
   const rarity = cardRarity(card.hours);
-  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}" data-rarity="${rarity}" title="${esc(t('rarity.' + rarity))}"><span class="ar-card-picture" aria-hidden="true"><img src="${esc(inventoryArt)}" alt="" style="left:-${100 * (index < 0 ? spriteNames.indexOf('supply') : index)}%"></span><b>${esc(amount)}</b></span>`;
+  return `<span class="ar-face ${card.kind}${big ? ' big' : ''}" data-rarity="${rarity}" title="${esc(t('rarity.' + rarity))}"><span class="ar-card-picture" aria-hidden="true"><img src="${esc(inventoryArt)}" alt="" style="left:-${100 * cardSpriteIndex(card)}%"></span><b>${esc(amount)}</b></span>`;
 }
 
 export function cardTile(card: Card, count: number, amount = cardAmount(card)): string {
