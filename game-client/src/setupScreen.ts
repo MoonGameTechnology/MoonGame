@@ -472,7 +472,7 @@ let scientistStock: import('./sciPick').ScientistStock | undefined;
 let stockGeneration = 0;
 let setupCouncilEl: HTMLElement;
 function renderSetupCouncil(): void {
-  setupCouncilEl.innerHTML = sciCouncilRowHtml(setupScientists, data, scientistStock ? 1 : undefined);
+  setupCouncilEl.innerHTML = sciCouncilRowHtml(setupScientists, data);
 }
 let sciPick: ReturnType<typeof initSciPick>;
 const openSciPick = (): void => sciPick.open();

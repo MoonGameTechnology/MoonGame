@@ -327,13 +327,15 @@ it('sends only the original eight active skill IDs to a pinned v1 room', async (
     matchRewardPolicy: { ...loadMetaEconomyCatalog(data).finalMatch!, commanderCollection: 1, heroSkillCards: 1 },
   });
   const account = emptyMetaEconomyAccount();
+  account.scientistShards = { bastion_marshal: 100 };
   account.skillRanks = { annihilate: 2, vanguard_impulse: 4, scan: 1 };
   const record = vi.spyOn(room, 'submitServerAction');
   const result = await admitSeat({ room, matchId: room.id, reserved: false,
     claim: { ok: true, playerId: 'green', claim: {} }, release: async () => {},
-    scientistAccount: async () => account,
+    scientists: ['overseer', 'bastion_marshal'], scientistAccount: async () => account,
   });
   expect(result.ok).toBe(true);
+  expect(room.state.players.green?.scientists?.map(s => s.id)).toEqual(['overseer', 'bastion_marshal']);
   const payload = record.mock.calls[0]![1].payload;
   expect(payload).toMatchObject({ skillRanks: { annihilate: 2, scan: 1 } });
   expect(payload).not.toHaveProperty('skillRanks.vanguard_impulse');

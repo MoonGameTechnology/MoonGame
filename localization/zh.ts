@@ -3974,7 +3974,7 @@ export const zh: Record<string, string> = {
   'mail.match': '对局奖励',
   'mail.season': '赛季奖励',
   'mail.ava': '军团战奖励',
-  'collection.scientist.note': '选择一名科学家，研究专长将持续到本局结束。',
+  'collection.scientist.note': '最多可选择两名已解锁的科学家，其专长持续至本局结束。',
   'collection.research': '专属领域研究时间 −10%',
   'data.interception-course': '拦截航线',
   'hero.card.drop-rule': "新官方对局的最终收藏奖励最多掉落一张技能卡。{name}未达 IV 时先以 1% 的概率抽取。若未抽中或已经达到 IV，再以 1% 的概率从其他未达 IV 的技能卡中抽取一张。每张天赋卡的抽中概率为每张普通卡的两倍。",

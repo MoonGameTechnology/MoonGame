@@ -3974,7 +3974,7 @@ export const ko: Record<string, string> = {
   'mail.match': '경기 보상',
   'mail.season': '시즌 보상',
   'mail.ava': '기업전 보상',
-  'collection.scientist.note': '이번 경기의 연구를 담당할 과학자 한 명을 선택하세요.',
+  'collection.scientist.note': '해금한 과학자를 최대 두 명까지 선택하세요. 전문 효과는 경기 종료까지 유지됩니다.',
   'collection.research': '전문 분야 연구 시간 −10%',
   'data.interception-course': '요격 항로',
   'hero.card.drop-rule': "새 공식 경기의 최종 수집 보상에서는 스킬 카드를 최대 한 장 얻습니다. {name}가 IV 미만이면 먼저 1% 확률로 추첨합니다. 당첨되지 않거나 이미 IV라면 1% 확률로 나머지 IV 미만 카드 중 한 장을 뽑습니다. 각 고유 카드가 나올 확률은 일반 카드 한 장의 두 배입니다.",

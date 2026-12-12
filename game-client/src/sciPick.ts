@@ -64,7 +64,7 @@ export function sciPickBodyHtml(
   stock?: ScientistStock,
 ): string {
   const influence = (id: string): string => sciInfluenceText(id, data, branchLabel);
-  const slots = Array.from({ length: stock ? 1 : COUNCIL_SIZE }, (_, i) => {
+  const slots = Array.from({ length: COUNCIL_SIZE }, (_, i) => {
     const id = chosen[i];
     if (!id) {
       return `<div class="sp-slot empty"><div class="sp-plus">＋</div><div class="sp-hint">${t('scipick.pick')}</div></div>`;
@@ -76,28 +76,32 @@ export function sciPickBodyHtml(
       `<div class="sp-inf">${esc(influence(id))}</div></div>`
     );
   }).join('');
-  const roster = Object.keys(data.scientists)
-    .map((id) => {
-      const def = data.scientists[id]!;
-      const placed = chosen.includes(id);
-      // Занятый совет гасит остальных: перебрать нельзя, сначала освободи слот.
-      const cost = stock?.thresholds[id];
-      const have = stock?.shards[id] ?? 0;
-      const locked = !!stock && (cost === undefined || have < cost);
-      const dis = placed || (!stock && chosen.length >= COUNCIL_SIZE) || locked;
-      return (
-        `<button class="sp-card${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
-        `<div class="sp-cn">${collectionArt('scientist', id)}${esc(tData(def.name))}${placed ? '<span class="sp-tick">✓</span>' : ''}</div>` +
-        `<div class="sp-inf">${esc(influence(id))}${stock && def.branch ? ' · ' + t('collection.research') : ''}${locked && cost ? ' · ' + t('collection.shards', { n: have }) + '/' + cost : ''}</div></button>`
-      );
-    })
-    .join('');
+  const unlockedCards: string[] = [];
+  const lockedCards: string[] = [];
+  for (const id of Object.keys(data.scientists)) {
+    const def = data.scientists[id]!;
+    const placed = chosen.includes(id);
+    // Занятый совет гасит остальных: перебрать нельзя, сначала освободи слот.
+    const cost = stock?.thresholds[id];
+    const have = stock?.shards[id] ?? 0;
+    const locked = !!stock && (cost === undefined || have < cost);
+    const dis = placed || chosen.length >= COUNCIL_SIZE || locked;
+    const status = placed ? '<span class="sp-tick">✓</span>'
+      : stock && !dis ? `<span class="sp-available">${t('tech.state.open')}</span>` : '';
+    const cards = locked ? lockedCards : unlockedCards;
+    cards.push(
+      `<button class="sp-card${stock && !dis ? ' available' : ''}${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
+      `<div class="sp-cn">${collectionArt('scientist', id)}${esc(tData(def.name))}${status}</div>` +
+      `<div class="sp-inf">${esc(influence(id))}${stock && def.branch ? ' · ' + t('collection.research') : ''}${locked && cost ? ' · ' + t('collection.shards', { n: have }) + '/' + cost : ''}</div></button>`
+    );
+  }
+  const roster = unlockedCards.concat(lockedCards).join('');
   const ready = chosen.length >= (stock ? 1 : COUNCIL_SIZE);
   // Полный совет гасит весь ростер — подпись говорит почему и как взять другого (UIX-15.2).
   return (
     `<div class="sp-slots">${slots}</div>` +
     `<div class="sp-warn">${t(stock ? 'collection.scientist.note' : 'scipick.note')}</div>` +
-    `<div class="sp-h">${t(ready && !stock ? 'scipick.full' : 'scipick.candidates')}</div>` +
+    `<div class="sp-h">${t(chosen.length >= COUNCIL_SIZE ? 'scipick.full' : 'scipick.candidates')}</div>` +
     `<div class="sp-roster">${roster}</div>` +
     `<button class="sp-go" id="sp-go"${ready ? '' : ' disabled'}>${ready ? t('scipick.confirm') : t(stock ? 'scipick.pick' : 'scipick.need-two')}</button>`
   );
@@ -159,7 +163,7 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
       const id = add.dataset.spadd ?? '';
       const chosen = host.chosen();
       if (id && !chosen.includes(id) && chosen.length < COUNCIL_SIZE) {
-        host.setChosen(host.stock?.() ? [id] : [...chosen, id]);
+        host.setChosen([...chosen, id]);
       }
       render();
       return;

@@ -3326,7 +3326,7 @@ export const pl: Record<string, string> = {
   'mail.match': 'Nagroda za grę',
   'mail.season': 'Nagroda sezonowa',
   'mail.ava': 'Nagroda za bitwę korporacji',
-  'collection.scientist.note': 'Wybierz jednego naukowca na całą rozgrywkę.',
+  'collection.scientist.note': 'Wybierz maksymalnie dwóch odblokowanych naukowców. Ich specjalizacje obowiązują do końca meczu.',
   'collection.research': 'Czas badań specjalizacji −10%',
   'data.interception-course': 'Kurs przechwycenia',
   'hero.card.drop-rule': "Końcowa nagroda kolekcjonerska w nowych oficjalnych meczach może zawierać jedną kartę. Najpierw {name} ma 1% szans do IV poziomu. Jeśli nie wypadnie lub ma już IV, szansa na jedną z pozostałych kart wynosi 1%. Wśród kart poniżej IV każda karta wrodzona wypada dwa razy częściej niż każda zwykła.",

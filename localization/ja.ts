@@ -3974,7 +3974,7 @@ export const ja: Record<string, string> = {
   'mail.match': '対戦報酬',
   'mail.season': 'シーズン報酬',
   'mail.ava': 'コーポレーション戦報酬',
-  'collection.scientist.note': 'この対戦の終了まで研究を担当する科学者を1人選びます。',
+  'collection.scientist.note': '解放済みの科学者を2人まで選べます。専門効果は対戦終了まで続きます。',
   'collection.research': '専門分野の研究時間 −10%',
   'data.interception-course': '迎撃航路',
   'hero.card.drop-rule': "新しい公式マッチの最終コレクション報酬で獲得できるスキルカードは最大1枚です。まず{name}がIV未満なら1%で抽選します。外れた場合、またはすでにIVの場合は、残りのIV未満のカードを1%で1枚抽選します。各固有カードの当選確率は各通常カードの2倍です。",

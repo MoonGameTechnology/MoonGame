@@ -3323,7 +3323,7 @@ export const de: Record<string, string> = {
   'mail.match': 'Spielbelohnung',
   'mail.season': 'Saisonbelohnung',
   'mail.ava': 'Belohnung für Körperschaftskämpfe',
-  'collection.scientist.note': 'Wähle einen Wissenschaftler für die gesamte Partie.',
+  'collection.scientist.note': 'Wähle bis zu zwei freigeschaltete Wissenschaftler. Ihre Spezialisierungen gelten bis zum Ende der Partie.',
   'collection.research': 'Forschungszeit im Fachgebiet −10%',
   'data.interception-course': 'Abfangkurs',
   'hero.card.drop-rule': "Die abschließende Sammlungsbelohnung neuer offizieller Partien kann eine Fertigkeitskarte enthalten. Bis IV hat {name} zuerst eine Chance von 1 %. Fällt die Karte nicht oder ist sie schon IV, besteht eine Chance von 1 % auf eine der übrigen Karten. Unter den Karten unter IV hat jede angeborene Karte die doppelte Chance einer gewöhnlichen Karte.",
