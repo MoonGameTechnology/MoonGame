@@ -75,7 +75,7 @@ describe('Discord OAuth — начало flow', () => {
 
 describe('Discord OAuth — callback', () => {
   it('отказ игрока на экране Discord — возврат с denied, без обращений к API', async () => {
-    const { app, calls } = host();
+    const { app, calls } = host({ clientOrigin: CLIENT + '///' });
     const res = await app.inject({ method: 'GET', url: '/auth/discord/callback?error=access_denied' });
     expect(res.statusCode).toBe(302);
     expect(res.headers.location).toBe(`${CLIENT}/#discord=denied`);
@@ -125,6 +125,8 @@ describe('Discord OAuth — вывод логина', () => {
     expect(discordLoginCandidate({ id: '424242424242424242', username: 'nebula.fox', global_name: 'Nebula Fox 🦊' })).toBe('Nebula-Fox');
     expect(discordLoginCandidate({ id: '424242424242424242', username: 'ab', global_name: null })).toBe('cmdr-424242');
     expect(discordLoginCandidate({ id: '424242424242424242', username: 'a'.repeat(40), global_name: null })).toHaveLength(24);
+    expect(discordLoginCandidate({ id: '424242424242424242', username: '__Nebula__Fox.-_', global_name: null })).toBe('Nebula__Fox');
+    expect(discordLoginCandidate({ id: '424242424242424242', username: '_-_', global_name: null })).toBe('cmdr-424242');
   });
 });
 
