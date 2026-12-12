@@ -277,7 +277,7 @@ export function initHolographicUi(host: HolographicHost) {
         selection.style.display = shown ? (fleetConsole ? 'grid' : 'flex') : 'none';
         // Ширина по содержимому (UIX-14.2) меряется на видимом окне — после `display` и до
         // замера окна под место открытия ниже.
-        const world = !!host.side.querySelector('.pscroll > .ptabs, .pscroll > .pscan');
+        const world = !!host.side.querySelector('.pscroll > .ptabs, .pscroll > .pscan, .pscroll > .world-dossier-cols');
         const fit = shown
           ? fitWidth(fitLayout({ info, commands, fleetConsole, details: detailsOpen, world }))
           : 0;
