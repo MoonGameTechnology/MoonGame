@@ -182,7 +182,7 @@ export function tileOf(s: ArsenalState, e: ShelfEntry): string {
   if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
   if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
   if (e.kind === 'hull') return hullCard(s, e.id);
-  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars);
+  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars, s.commander);
   if (e.kind === 'card' || e.kind === 'material') {
     const m = s.view?.materials.find((x) => x.id === e.id);
     return m ? stockTileHtml(m, s.tab === 'stock' && s.stock === e.id, s.wide) : '';

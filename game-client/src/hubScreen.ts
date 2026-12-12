@@ -45,6 +45,7 @@ import { AUCTION_OPEN } from './auctionGate';
 import { initNews } from './newsScreen';
 import { readRaw, writeRaw } from './prefs';
 import { portraitSrc } from './profileStudio';
+import { commanderAppearance, setCommanderAppearance } from './commanderPortrait';
 import { initProfile } from './profileScreen';
 import { initRank } from './rankScreen';
 import { setSpeedupAuth } from './speedupClient';
@@ -365,6 +366,8 @@ function readProfileAppearance(): unknown {
 export function applyProfilePortrait(appearance?: ProfileAppearance): void {
   if (__SECTOR_ZERO_ONLY__) return;
   const look = appearance ?? parseAppearance(readProfileAppearance());
+  setCommanderAppearance(look ?? undefined);
+  if (currentHubTab === 'arsenal') arsenal?.repaint();
   const src = look ? portraitSrc(look) : undefined;
   const avatar = document.getElementById('hubav');
   if (!avatar) return;
@@ -634,6 +637,8 @@ export function initHubScreen(host: HubScreenHost): void {
     });
   if (!__SECTOR_ZERO_ONLY__)
     arsenal = initArsenal({
+      commander: commanderAppearance,
+      editMedals: () => profile?.open(undefined, 'medals'),
       heroPresetKey: () => heroPresetKey(game.resolveServer()?.base, game.nick()),
       root: () => $('hp-arsenal'),
       sheet: () => $('arsenal-sheet'),

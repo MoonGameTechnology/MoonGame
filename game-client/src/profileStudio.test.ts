@@ -34,10 +34,11 @@ const profile: PlayerProfile = {
   progress: { wins: 10 },
 };
 describe('profile editor and public portrait', () => {
-  it('offers all forty portraits and exactly fifteen medal positions', () => {
+  it('offers all forty portraits and no empty medal positions', () => {
     const html = profileStudioHtml(profile, state);
     expect([...html.matchAll(/data-portrait="/g)]).toHaveLength(40);
-    expect([...html.matchAll(/data-slot="/g)]).toHaveLength(15);
+    expect(html).not.toContain('data-slot=');
+    expect(html).not.toContain('data-ps="remove"');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img src=x');
   });
@@ -51,6 +52,19 @@ describe('profile editor and public portrait', () => {
     expect(publicView).not.toMatch(/data-portrait=|data-slot=|data-medal=|data-ps=/);
     expect(publicView).toContain('>II</i>');
     expect(publicView).not.toContain('>III</i>');
+  });
+  it('pins the first five and folds the next ten into two ribbon rows', () => {
+    const full = { ...profile, slots: PROFILE_MEDALS.map((m) => m.id) };
+    const html = profileStudioHtml(full, { ...state, tab: 'medals' });
+    expect([...html.matchAll(/data-slot="/g)]).toHaveLength(15);
+    expect(html).toContain('data-ps="earlier" disabled');
+    expect(html).not.toContain('data-ps="later" disabled');
+    for (const n of [1, 5, 6, 10, 11, 15]) {
+      const pub = profileStudioHtml({ ...full, slots: full.slots.slice(0, n) }, { ...state, owner: false });
+      expect([...pub.matchAll(/class="ps-pin"/g)]).toHaveLength(Math.min(n, 5));
+      expect([...pub.matchAll(/class="ps-ribbon"/g)]).toHaveLength(Math.max(0, n - 5));
+      expect([...pub.matchAll(/class="ps-ribbons"/g)]).toHaveLength(Math.ceil(n / 5) - 1);
+    }
   });
   it('every medal tells the chest rack where its ribbon starts', () => {
     for (const { id } of PROFILE_MEDALS) {
@@ -93,7 +107,7 @@ describe('profile tabs, collection order and save bar (UIX-15.3)', () => {
     expect(panel(html, 'medals')).toContain('hidden');
     expect(panel(html, 'career')).toContain('hidden');
     expect(panelBody(html, 'portrait')).toContain('data-portrait="1"');
-    expect(panelBody(html, 'medals')).toContain('data-slot="0"');
+    expect(panelBody(html, 'medals')).not.toContain('data-slot=');
     expect(panelBody(html, 'medals')).toContain('data-medal=');
     expect(panelBody(html, 'career')).toContain('career');
   });

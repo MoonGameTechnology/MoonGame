@@ -58,6 +58,8 @@ import {
 } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
 import { heroGradeKey, heroIdentity } from '../../decisions/heroIdentity';
+import { commanderAppearance } from './commanderPortrait';
+import { paradePortrait } from './profileStudio';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { heroRingOf, ringedPortraitHtml } from './heroRingView';
 import { worldName } from './planetName';
@@ -603,9 +605,10 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const abil = (hero.abilities ?? []).filter((a) => a !== null).length;
   const identity = heroIdentity(hero.archetype);
+  const appearance = hero.archetype === 'commander' ? commanderAppearance() : undefined;
   const bio = hero.grade === 'main' ? t('hero.person.main.bio') : identity ? t(identity.bio) : '';
   let html =
-    `<section class="hx-person">${heroPortraitHtml(hero.archetype)}<div>` +
+    `<section class="hx-person">${appearance ? paradePortrait(appearance) : heroPortraitHtml(hero.archetype)}<div>` +
     `<h3>${esc(t('hero.person.dossier'))}</h3><p>${esc(bio)}</p>` +
     `<dl><dt>${t('hero.person.archetype')}</dt><dd>${esc(tData(def?.name ?? hero.archetype ?? ''))}</dd>` +
     `<dt>${t('hero.person.grade')}</dt><dd>${esc(t(HERO_GRADE_KEY[heroGradeKey(hero.grade)] ?? 'hero.grade.common'))}</dd>` +

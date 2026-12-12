@@ -39,7 +39,7 @@ import {
   type PlayerProfile,
   type ProfileAppearance,
 } from '../../packages/protocol/src/playerProfile';
-import { parsePlayerProfile, placeProfileMedal } from '../../decisions/playerProfile';
+import { parsePlayerProfile, placeProfileMedal, wornMedals } from '../../decisions/playerProfile';
 import {
   appearanceOf,
   lookBannerClass,
@@ -349,6 +349,32 @@ export interface ProfileHost {
   authorizedBase(): Promise<{ base: string; token: string } | null>;
 }
 
+function editMedalOrder(profile: PlayerProfile, selected: number, data: DOMStringMap) {
+  const worn = wornMedals(profile);
+  const index = Number(data.slot);
+  if (Number.isInteger(index) && worn[index]) return { profile, selected: index };
+  const id = worn[selected];
+  if (id && data.ps === 'remove') {
+    return {
+      profile: { ...profile, ...placeProfileMedal(profile, selected, null) },
+      selected: Math.max(0, Math.min(selected, worn.length - 2)),
+    };
+  }
+  if (id && (data.ps === 'earlier' || data.ps === 'later')) {
+    const next = selected + (data.ps === 'earlier' ? -1 : 1);
+    if (!worn[next]) return;
+    return { profile: { ...profile, ...placeProfileMedal(profile, next, id) }, selected: next };
+  }
+  const medal = PROFILE_MEDALS.find((m) => m.id === data.medal);
+  if (!medal || !medalGrade(medal.id, profile.progress)) return;
+  const already = worn.indexOf(medal.id);
+  if (already >= 0) return { profile, selected: already };
+  return {
+    profile: { ...profile, ...placeProfileMedal(profile, worn.length, medal.id) },
+    selected: worn.length,
+  };
+}
+
 function bindProfileTabKeys(root: HTMLElement, openTab: (tab: ProfileTab) => void): void {
   // Arrow keys, Home and End walk the tabs (the WAI-ARIA tabs pattern); focus follows.
   root.addEventListener('keydown', (ev) => {
@@ -436,7 +462,7 @@ function paintPublicCorporation(
 /** Wire the dossier up. Call once at boot (it attaches the overlay's click delegate);
  *  `open()` is what the hub strip and the in-match player card call. */
 export function initProfile(host: ProfileHost): {
-  open: (login?: string) => void;
+  open: (login?: string, initialTab?: ProfileTab) => void;
   openCorporation: (id: string, trigger: HTMLElement) => void;
   close: () => void;
 } {
@@ -749,6 +775,7 @@ export function initProfile(host: ProfileHost): {
     }
     if (button.dataset.ps === 'cancel') {
       custom = { ...custom, ...structuredClone(saved) };
+      selected = 0;
       notice = '';
       paint();
       return;
@@ -761,26 +788,24 @@ export function initProfile(host: ProfileHost): {
     }
     const look = toggleLook(custom, button.dataset.look);
     if (look) [custom, flash.stage] = [{ ...custom, look: look.look }, look.stage || flash.stage];
-    if (button.dataset.slot !== undefined) {
-      const index = Number(button.dataset.slot);
-      if (Number.isInteger(index) && index >= 0 && index < 15) selected = index;
-    }
-    if (button.dataset.ps === 'remove')
-      custom = { ...custom, ...placeProfileMedal(custom, selected, null) };
-    const medal = PROFILE_MEDALS.find((m) => m.id === button.dataset.medal);
-    if (medal && medalGrade(medal.id, custom.progress)) {
-      if (custom.slots[selected] !== medal.id) flash.slot = selected;
-      custom = { ...custom, ...placeProfileMedal(custom, selected, medal.id) };
+    const edit = editMedalOrder(custom, selected, button.dataset);
+    if (edit) {
+      custom = edit.profile;
+      selected = edit.selected;
+      flash.slot = selected;
     }
     notice = dirty() ? t('profile.unsaved') : '';
     paint();
+    if (edit && (button.dataset.medal || button.dataset.slot !== undefined))
+      host.root().querySelector?.('.ps-order')?.scrollIntoView?.({ block: 'nearest' });
   });
 
   bindProfileTabKeys(host.root(), openTab);
 
   return {
     openCorporation: showCorporation,
-    open: (login) => {
+    open: (login, initialTab) => {
+      if (initialTab) tab = initialTab;
       generation++;
       identity = currentIdentity();
       corporationRequest++;
@@ -808,6 +833,7 @@ export function initProfile(host: ProfileHost): {
       saved = appearance();
       paint();
       host.root().classList.add('show');
+      if (initialTab) host.root().querySelector?.('.ps-side')?.scrollIntoView?.({ block: 'start' });
       detach('профиль: обновление с сервера', refresh(generation));
     },
     close,

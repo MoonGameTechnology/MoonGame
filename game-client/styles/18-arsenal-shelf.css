@@ -159,6 +159,23 @@
   border:2px solid var(--rar);box-shadow:0 0 8px color-mix(in srgb,var(--rar) 16%,transparent);
 }
 #hp-arsenal .ar-hero .ar-art .hero-portrait { border-radius:0; }
+#hp-arsenal .ar-hero .ar-art .ps-stage {
+  position:absolute;top:0;left:-11.5%;width:123%;
+}
+.ar-hero-detail .ar-parade-title { justify-content:space-between;flex-wrap:wrap;margin-bottom:12px; }
+.ar-parade-title > div { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.ar-parade-title .ar-progress { color:var(--amber);font-size:var(--fs-body); }
+.ar-parade-title .ar-progress > span { display:none; }
+.ar-parade { width:min(100%,340px);margin-inline:auto; }
+.ar-parade .ps-stage { border:2px solid var(--rar);border-radius:14px; }
+.ar-parade-caption {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:8px;
+  color:var(--sf-dim);font-size:var(--fs-caption);
+}
+.ar-parade-caption [data-ar-medals] {
+  background:transparent;border:0;padding:0;color:var(--sf-accent);font:inherit;
+  font-weight:600;min-height:44px;cursor:pointer;
+}
 .ar-rarity { display:block;color:var(--rar);font-size:var(--fs-caption);hyphens:auto;overflow-wrap:anywhere; }
 .ar-tile .ar-rarity { margin-top:auto; }
 #hp-arsenal :is(.ar-hc,.ar-hero,[data-ar-scientist],[data-ar-skill-info]) { container:rating / inline-size; }

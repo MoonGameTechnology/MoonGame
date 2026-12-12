@@ -1,3 +1,5 @@
+import { defaultAppearance } from '../../packages/protocol/src/playerProfile';
+import { PORTRAITS } from './profileArt';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
@@ -299,6 +301,21 @@ describe('арсенал — список', () => {
       expect(tile(grid, `data-ar-${attr}="${id}"`)).toContain(label);
       expect(arsenalDetailHtml(state({ ...detail, heroProgress: { [id]: { stars: 1 } } }))).toContain(label);
     }
+  });
+
+  it('берёт мундир и награды из профиля только для Командира', () => {
+    const commander = { ...defaultAppearance(), portrait: 10 };
+    commander.slots[9] = 'first';
+    const grid = arsenalHtml(state({ wide: false, commander }));
+    const detail = arsenalDetailHtml(state({ tab: 'heroes', hero: 'commander', commander }));
+    for (const html of [tile(grid, 'data-ar-hero="commander"'), detail]) {
+      expect(html).toContain(PORTRAITS[9]);
+      expect(html.match(/class="ps-pin"/g)).toHaveLength(1);
+    }
+    expect(detail).toContain('data-ar-medals');
+    expect(tile(grid, 'data-ar-hero="ravager"')).not.toContain('ps-stage');
+    expect(arsenalDetailHtml(state({ tab: 'heroes', hero: 'ravager', commander }))).not.toContain('data-ar-medals');
+    expect(arsenalDetailHtml(state({ tab: 'heroes', hero: 'commander' }))).toContain('hero-portrait');
   });
 
   it('различает звёзды героя и ранги навыков, в том числе нулевой и максимальный', () => {

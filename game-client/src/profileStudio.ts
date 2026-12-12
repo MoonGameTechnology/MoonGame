@@ -9,7 +9,7 @@ import {
   type PlayerProfile,
   type ProfileMedalId,
 } from '../../packages/protocol/src/playerProfile';
-import { tunicFit, profileMetricKey } from '../../decisions/playerProfile';
+import { tunicFit, profileMetricKey, wornMedals } from '../../decisions/playerProfile';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
 import {
@@ -57,14 +57,14 @@ const ATLAS_RIBBON: readonly (readonly [number, number])[] = [
 /** Both own-art medals share one drawing grid (viewBox 180 × 240). */
 const OWN_RIBBON = [0.5, 0.055] as const;
 /** A medal's emblem at one degree; also drawn by the medal reward window. */
-export function medalEmblem(id: ProfileMedalId, grade: MedalGrade): string {
+export function medalEmblem(id: ProfileMedalId, grade?: MedalGrade): string {
   const art = OWN_ART[id];
   // A graded medal with its own art still shows its degree; single-class ones have none.
   const graded = (PROFILE_MEDALS.find((m) => m.id === id)?.goals.length ?? 1) > 1;
-  if (art) return `<span class="ps-medal" style="background-image:url('${art}');background-size:100% 100%;--rx:${OWN_RIBBON[0]};--ry:${OWN_RIBBON[1]}" aria-hidden="true">${graded ? `<i>${gradeRoman(grade)}</i>` : ''}</span>`;
+  if (art) return `<span class="ps-medal" style="background-image:url('${art}');background-size:100% 100%;--rx:${OWN_RIBBON[0]};--ry:${OWN_RIBBON[1]}" aria-hidden="true">${graded && grade ? `<i>${gradeRoman(grade)}</i>` : ''}</span>`;
   const index = PROFILE_MEDALS.findIndex((m) => m.id === id);
   const [rx, ry] = ATLAS_RIBBON[index] ?? OWN_RIBBON;
-  return `<span class="ps-medal" style="background-image:url('${MEDAL_ATLAS}');background-position:${((index % 4) * 100) / 3}% ${Math.floor(index / 4) * 50}%;--rx:${rx};--ry:${ry}" aria-hidden="true"><i>${gradeRoman(grade)}</i></span>`;
+  return `<span class="ps-medal" style="background-image:url('${MEDAL_ATLAS}');background-position:${((index % 4) * 100) / 3}% ${Math.floor(index / 4) * 50}%;--rx:${rx};--ry:${ry}" aria-hidden="true">${grade ? `<i>${gradeRoman(grade)}</i>` : ''}</span>`;
 }
 const emblem = (id: ProfileMedalId, profile: PlayerProfile): string =>
   medalEmblem(id, medalGrade(id, profile.progress) ?? 3);
@@ -148,22 +148,70 @@ export interface StudioState {
   tab?: ProfileTab;
 }
 
+// Colours follow the artwork in PROFILE_MEDALS order, independent of wear order.
+const RIBBONS = [
+  '#942c34', '#196274', '#284681', '#427047', '#226270', '#6e4175', '#b16916', '#216244',
+  '#4e2639', '#164479', '#782444', '#264657', '#11536a', '#264d73', '#6b3a73',
+];
+const EDGES = ['#edc586', '#d2d7cd', '#9facbd', '#e4c47f'];
+
+function paradeRack(worn: ProfileMedalId[]): string {
+  const title = (id: ProfileMedalId) => esc(t(`profile.medal.${id}`));
+  const pins = worn.slice(0, 5).map((id) =>
+    `<span class="ps-pin" title="${title(id)}">${medalEmblem(id)}</span>`,
+  );
+  let rows = '';
+  for (let offset = 5; offset < worn.length; offset += 5) {
+    const row = worn.slice(offset, offset + 5).map((id) => {
+      const i = PROFILE_MEDALS.findIndex((m) => m.id === id);
+      const color = RIBBONS[i];
+      return `<span class="ps-ribbon" title="${title(id)}" style="--cloth:${color};--edge-thread:${EDGES[i % 4]};--stripe:${i % 3 ? '#1e2338' : color}"></span>`;
+    });
+    rows += `<span class="ps-ribbons">${row.join('')}</span>`;
+  }
+  return `<div class="ps-cloth">${rows}<span class="ps-pins">${pins.join('')}</span></div>`;
+}
+
+/** One tunic for the profile, its preview and the player's Commander. */
+export function paradePortrait(profile: ProfileAppearance, frame = ''): string {
+  const fit = tunicFit(profile.look?.portrait ? 0 : profile.portrait);
+  const title = profile.look?.portrait ? t(LOOK_NAME[profile.look.portrait]) : portraitName(profile.portrait);
+  return `<div class="ps-stage${frame}" style="${fit}"><img class="ps-portrait" src="${portraitSrc(profile)}" alt="${esc(title)}">${paradeRack(wornMedals(profile))}</div>`;
+}
+
+function orderEditor(profile: PlayerProfile, selected: number, disabled: boolean): string {
+  const worn = wornMedals(profile);
+  const id = worn[selected];
+  if (!id) return '';
+  const off = (limit = false) => (disabled || limit ? ' disabled' : '');
+  const buttons = worn.map((item, i) =>
+    `<button type="button" data-slot="${i}"${off()} aria-pressed="${selected === i}" aria-label="${esc(t('profile.slot', { n: i + 1 }) + ' · ' + medalName(item, profile))}"><small>${i + 1}</small>${emblem(item, profile)}</button>`,
+  );
+  return `<div class="ps-slots" role="group" aria-label="${esc(t('profile.slots'))}">${buttons.join('')}</div>
+    <div class="ps-order">
+      <div class="ps-zoom" aria-hidden="true">${paradePortrait(profile)}</div>
+      <div class="ps-selection" aria-live="polite">${emblem(id, profile)}<div>${t('profile.slot', { n: selected + 1 })}<b>${esc(medalName(id, profile))}</b></div></div>
+      <div class="ps-order-actions">
+        <button type="button" data-ps="earlier"${off(selected === 0)}>← ${t('profile.earlier')}</button>
+        <button type="button" data-ps="later"${off(selected === worn.length - 1)}>${t('profile.later')} →</button>
+        <button type="button" data-ps="remove"${off()}>${t('profile.remove')}</button>
+      </div>
+    </div>`;
+}
+
 /** All images come from the static import registry; metadata is escaped text.
  *  `career` is the dossier's own markup: the owner's editor gives it the Career tab,
  *  every other view prints it under the card. */
 export function profileStudioHtml(profile: PlayerProfile, state: StudioState, career = ''): string {
   const edit = state.owner && !state.preview;
   const disabled = !state.ready || state.saving;
-  const worn = profile.slots.filter((id) => id !== null);
-  const portrait = portraitSrc(profile);
-  // A season portrait has its own drawing: the medals sit on the default tunic fit.
-  const fit = profile.look?.portrait ? 0 : profile.portrait;
+  const worn = wornMedals(profile);
   // The preview toggle switches the card itself, so it lives under the card.
   const mode = state.owner
     ? `<button type="button" class="ps-mode" data-ps="mode" aria-pressed="${state.preview}">${t(state.preview ? 'profile.customize' : 'profile.preview')}</button>`
     : '';
-  const stage = `<div class="ps-card"><div class="ps-stage${lookFrameClass(profile)}${profile.premium ? ' premium-frame' : ''}"><img class="ps-portrait" src="${portrait}" alt="${esc(profile.look?.portrait ? t(LOOK_NAME[profile.look.portrait]) : portraitName(profile.portrait))}"><div class="ps-cloth" style="${tunicFit(fit)}">${profile.slots.map((id) => `<span class="ps-pin" title="${id ? esc(medalName(id, profile)) : ''}">${id ? emblem(id, profile) : ''}</span>`).join('')}</div></div><div class="ps-caption"><b>${esc(profile.login || t('auth.commander'))}</b><span>${t('profile.worn', { n: worn.length })}</span></div>${mode}</div>`;
-  const slots = `<div class="ps-slots" role="group" aria-label="${esc(t('profile.slots'))}">${profile.slots.map((id, i) => `<button data-slot="${i}" ${disabled ? 'disabled' : ''} aria-pressed="${state.selected === i}" aria-label="${esc(t('profile.slot', { n: i + 1 }) + (id ? ': ' + medalName(id, profile) : ''))}">${id ? emblem(id, profile) : '<span aria-hidden="true">+</span>'}<small>${i + 1}</small></button>`).join('')}</div>`;
+  const frame = lookFrameClass(profile) + (profile.premium ? ' premium-frame' : '');
+  const stage = `<div class="ps-card">${paradePortrait(profile, frame)}<div class="ps-caption"><b>${esc(profile.login || t('auth.commander'))}</b><span>${t('profile.worn', { n: worn.length })}</span></div>${mode}</div>`;
   const gallery = `<h3>${t('profile.portraits')}</h3><div class="ps-portraits">${PORTRAITS.map((src, i) => `<button data-portrait="${i + 1}" ${disabled ? 'disabled' : ''} aria-pressed="${profile.portrait === i + 1}" title="${esc(portraitName(i + 1))}" aria-label="${esc(portraitName(i + 1))}"><img src="${src}" loading="lazy" alt=""></button>`).join('')}</div>`;
   // Earned medals first, in catalog order; the bar under each card draws its «N / M».
   const earnedFirst = [...PROFILE_MEDALS].sort(
@@ -178,7 +226,7 @@ export function profileStudioHtml(profile: PlayerProfile, state: StudioState, ca
       const target = next ?? m.goals[m.goals.length - 1]!;
       const progress = profile.progress[m.metric] ?? 0;
       const share = Math.min(100, Math.round((progress / target) * 100));
-      return `<button data-medal="${m.id}" ${disabled || grade === null ? 'disabled' : ''} class="${grade === null ? 'locked' : ''}" style="--p:${share}%" aria-pressed="${profile.slots[state.selected] === m.id}">${emblem(m.id, profile)}<span><b>${esc(medalName(m.id, profile))}</b><small>${t(profileMetricKey(m.metric))}</small><small>${progress} / ${target} · ${t(grade === 1 ? 'profile.highest' : grade === null ? 'profile.locked' : next === undefined ? 'profile.awarded' : 'profile.next-grade')}</small></span></button>`;
+      return `<button data-medal="${m.id}" ${disabled || grade === null ? 'disabled' : ''} class="${grade === null ? 'locked' : ''}" style="--p:${share}%" aria-pressed="${worn.includes(m.id)}">${emblem(m.id, profile)}<span><b>${esc(medalName(m.id, profile))}</b><small>${t(profileMetricKey(m.metric))}</small><small>${progress} / ${target} · ${t(grade === 1 ? 'profile.highest' : grade === null ? 'profile.locked' : next === undefined ? 'profile.awarded' : 'profile.next-grade')}</small></span></button>`;
     })
     .join('')}</div>`;
   const season = seasonMedalsHtml(profile);
@@ -192,7 +240,7 @@ export function profileStudioHtml(profile: PlayerProfile, state: StudioState, ca
       panel('portrait', wardrobeHtml(profile, disabled) + gallery) +
       panel(
         'medals',
-        `<h3>${t('profile.slots')}</h3><p>${t('profile.choose-slot')}</p>${slots}<button data-ps="remove" ${disabled || !profile.slots[state.selected] ? 'disabled' : ''}>${t('profile.remove')}</button>${collection}`,
+        `<h3>${t('profile.slots')}</h3><p>${t('profile.choose-slot')}</p>${orderEditor(profile, state.selected, disabled)}${collection}`,
       ) +
       panel('career', career)
     : publicMedals;
