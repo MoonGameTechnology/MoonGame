@@ -130,9 +130,25 @@
 :is(.ar-dt-ic,.ar-goal-ic,.mi-art) > .collection-art{width:90%;border-radius:inherit;}
 .ar-skill-tiles .art-skill{width:min(34px,100%);border-radius:8px;}
 .ar-scientist-detail header .art-scientist{width:min(34%,128px);border-radius:10px;}
-.ar-council-title{grid-column:1/-1;margin:8px 0 0;font-size:var(--fs-body);}
+.ar-council-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:4px 8px;margin:8px 0 0;font-size:var(--fs-body);}
+.ar-council-title small{font-size:var(--fs-caption);font-weight:600;color:var(--sf-accent);}
+.ar-scientist-detail header > div{min-width:0;overflow-wrap:anywhere;hyphens:auto;}
+.ar-scientist-detail header .art-scientist{border:2px solid var(--rar);}
+.ar-scientist-detail .ar-sc-status{margin:14px 0;font-size:var(--fs-body);}
+[data-ar-scientist][data-access="locked"] .art-scientist{filter:grayscale(.85) brightness(.66);}
+[data-ar-scientist][data-access="owned"] .ar-sc-badge{background:var(--sf-accent);color:var(--void);}
+.ar-sc-badge{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:22px;height:22px;
+  color:var(--sf-text);background:var(--sf-inset);border:1px solid var(--sf-edge);border-radius:7px;
+  font-weight:800;font-size:16px;line-height:1;}
+.ar-sc-badge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;}
+.ar-sc-status{display:grid;grid-template-columns:minmax(0,1fr);align-content:end;gap:5px;
+  color:var(--sf-dim);font-size:var(--fs-caption);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.ar-tile .ar-sc-status{text-align:center;hyphens:auto;min-height:28px;}
+.ar-sc-status.unlocked{color:var(--grn);}
+.ar-sc-status .ar-bar{height:4px;}
+@container rating (max-width:80px){.ar-tile .ar-sc-status{font-size:12px;}}
 #scipick :is(.sp-cn,.sp-sn) .art-scientist{width:38px;border-radius:7px;}
-#scipick .sp-sn .art-scientist{margin-inline-end:8px;}
 .mr-module > .collection-art{width:80%;max-width:100px;border-radius:10px;}
 .ha-skill i .art-skill{width:36px;}
 

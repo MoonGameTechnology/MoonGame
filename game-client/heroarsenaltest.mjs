@@ -42,6 +42,34 @@ try {
       await page.goto(stand.url);
       await waitForApp(page);
       await page.locator('#cnew').click();
+      await page.locator('#hub-solo').click();
+      await page.locator('#setupcouncil button').click();
+      const council = page.locator('#scipick');
+      const geometry = () => council.evaluate(root => {
+        const slots = [...root.querySelectorAll('.sp-slot')];
+        const list = root.querySelector('.sp-scroll');
+        const roster = root.querySelector('.sp-roster');
+        return {
+          sizes: slots.map(s => [s.offsetWidth, s.offsetHeight]),
+          fits: slots.every(s => s.scrollWidth <= s.clientWidth && s.scrollHeight <= s.clientHeight)
+            && list.scrollWidth <= list.clientWidth
+            && list.getBoundingClientRect().bottom <= root.querySelector('#sp-go').getBoundingClientRect().top,
+          offset: Math.round(roster.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop),
+        };
+      });
+      const full = await geometry();
+      assert(full.fits);
+      assert(Math.abs(full.sizes[0][0] - full.sizes[1][0]) <= 1);
+      await council.locator('[data-sprm="0"]').click();
+      assert.deepEqual(await geometry(), full);
+      await council.locator('[data-sprm="0"]').click();
+      assert.deepEqual(await geometry(), full);
+      await council.locator('[data-spadd="industrial_architect"]').click();
+      assert.deepEqual(await geometry(), full);
+      await council.locator('[data-spadd="overseer"]').click();
+      assert.deepEqual(await geometry(), full);
+      await council.locator('#sp-go').click();
+      await page.locator('#setupcancel').click();
       await page.locator('[data-hub="arsenal"]').click();
       await page.locator('#hp-arsenal .ar-grid').waitFor();
       // Check the actual scroll limits. A locator click would also scroll the outer panel

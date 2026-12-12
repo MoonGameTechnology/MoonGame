@@ -131,6 +131,15 @@ describe('совет учёных — влияние кандидата', () => 
 });
 
 describe('совет учёных — разметка окна', () => {
+  it('при сбое показывает повтор загрузки и допускает только стартового учёного', () => {
+    const html = sciPickBodyHtml([], data, branchLabel, 'failed');
+    expect(html).toContain(t('arsenal.scientist.failed'));
+    expect(html).toContain('sp-retry');
+    expect(html).toContain('data-spadd="polymath" disabled');
+    expect(html).toContain('class="sp-card available" data-spadd="overseer"');
+    expect(html).not.toContain('0/400');
+  });
+
   it('пустой совет показывает два зовущих слота и гасит подтверждение', () => {
     const html = sciPickBodyHtml([], data, branchLabel);
     expect((html.match(/sp-slot empty/g) ?? []).length).toBe(COUNCIL_SIZE);
@@ -146,6 +155,15 @@ describe('совет учёных — разметка окна', () => {
     expect(html).toContain(`class="sp-available">${t('tech.state.open')}</span>`);
     expect(html).toContain(`data-spadd="${locked}" disabled`);
     expect(html.indexOf(`data-spadd="${open}"`)).toBeLessThan(html.indexOf(`data-spadd="${locked}"`));
+  });
+
+  it('не дублирует описание кандидата в выбранном слоте', () => {
+    const html = sciPickBodyHtml(['overseer'], data, branchLabel);
+    const slots = html.split('<div class="sp-warn">')[0]!;
+    expect(slots).toContain('Куратор');
+    expect(slots).toContain('art-scientist');
+    expect(slots).not.toContain('sp-inf');
+    expect(html).toContain(sciInfluenceText('overseer', data, branchLabel));
   });
 
   it('полный совет открывает подтверждение', () => {

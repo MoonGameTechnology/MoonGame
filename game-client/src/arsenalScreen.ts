@@ -2,7 +2,8 @@ import type { ProfileAppearance } from '../../packages/protocol/src/playerProfil
 import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createSkillDialog } from './arsenalSkillDialog';
 import { arsenalSkillName } from './arsenalSkills';
-import { scientistDetail } from './arsenalScientists';
+import { councilHeading, scientistDetail } from './arsenalScientists';
+import { createScientistClient, type ScientistShelf } from './scientistStock';
 import { buildModuleCopies } from '../../packages/shared-core/src/index';
 import { createHeroPresetClient } from './heroPresetClient';
 import type { HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
@@ -154,6 +155,7 @@ export interface ArsenalState {
   hull: string | undefined;
   hero?: string;
   scientist?: string;
+  scientistShelf?: ScientistShelf;
   /** The open card or material (`MetaMaterialView.id`). */
   stock?: string;
   /** The dock's section and the search line (`decisions/arsenalShelf.ts`); default «Все». */
@@ -234,7 +236,7 @@ export function arsenalHtml(s: ArsenalState): string {
   const entries = shownEntries(s);
   const tiles = entries.map((entry, i) => {
     const council = category === 'heroes' && entry.kind === 'scientist' && entries[i - 1]?.kind !== 'scientist';
-    return (council ? `<h3 class="ar-council-title">${esc(t('setup.council.label'))}</h3>` : '') + tileOf(s, entry);
+    return (council ? councilHeading(s.scientistShelf) : '') + tileOf(s, entry);
   }).join('');
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
@@ -249,6 +251,8 @@ export function arsenalHtml(s: ArsenalState): string {
     statusHtml(s.status, s.status?.error === true) +
     (moduleShelf || s.guest ? goalHtml(s) : '') +
     (category === 'skills' && s.presetFailed ? `<p class="ar-status" role="status">${esc(t('arsenal.failed'))} <button type="button" class="btn-second" data-ar-preset-retry>${esc(t('arsenal.retry'))}</button></p>` : '') +
+    (s.scientistShelf === 'failed' && (category === 'heroes' || category === 'all')
+      ? statusHtml({ text: t('arsenal.scientist.failed'), error: true }, true) : '') +
     hint +
     (tiles ? `<div class="ar-grid">${tiles}</div>` : empty) + '</div>' +
     (s.wide && s.tab !== 'skills' && category !== 'skills' ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
@@ -501,7 +505,7 @@ function hullDetailHtml(s: ArsenalState, id: string): string {
 /** The detail of the open module or ship: beside the list on PC, in the sheet on a phone. */
 export function arsenalDetailHtml(s: ArsenalState): string {
   if (s.tab === 'skills') return '';
-  if (s.tab === 'scientists') return scientistDetail(s.scientist);
+  if (s.tab === 'scientists') return scientistDetail(s.scientist, s.scientistShelf);
   if (s.tab === 'heroes') return arsenalHeroDetailHtml(s.hero ?? arsenalHeroIds()[0], s);
   if (s.tab === 'stock') return s.view && s.stock ? stockDetailHtml(s.view, s.stock) : '';
   const { hulls, modules } = catalogOf(s);
@@ -650,6 +654,19 @@ function paintArsenalPanels(host: ArsenalHost, s: ArsenalState, sheetOpen: boole
   if (sheetBody) sheetBody.scrollTop = sheetTop;
 }
 
+/** The Heroes shelf includes both collections. Refresh them on navigation and on account updates. */
+function accountCollections(host: ArsenalHost, paint: () => void) {
+  const ownerKey = () => host.heroPresetKey?.() ?? 'vd.hero-skills.guest';
+  const presetClient = createHeroPresetClient(ownerKey, () => host.authorizedBase(), paint);
+  const scientists = createScientistClient(ownerKey, () => host.authorizedBase(), paint);
+  function refreshCollections(category: ArsenalCategory, tab?: ArsenalTab): void {
+    const heroes = category === 'all' || category === 'heroes';
+    if (heroes) detach('арсенал: учёные', scientists.refresh());
+    if (heroes || category === 'skills' || tab === 'heroes') detach('арсенал: навыки', presetClient.update());
+  }
+  return { presetClient, scientists, refreshCollections };
+}
+
 /** Wire the tab up: paints, the cache, the shared economy session and the sheet. Call once
  *  at boot — it attaches the click delegates. */
 export function initArsenal(host: ArsenalHost): ArsenalController {
@@ -659,7 +676,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
   let category: ArsenalCategory = 'all';
   let query = '';
   let presetSlot: number | undefined;
-  const presetClient = createHeroPresetClient(() => host.heroPresetKey?.() ?? 'vd.hero-skills.guest', () => host.authorizedBase(), () => paint());
+  const { presetClient, scientists, refreshCollections } = accountCollections(host, paint);
   /** The player opened an item: the default (the goal, the first missing) no longer moves it. */
   let chosen = false;
   let confirm: ArsenalConfirm | null = null;
@@ -702,7 +719,8 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       selected.modules = defaultModule(modules, shown, goalRecipe(view)?.defId ?? null);
     if (!selected.hulls || !flagshipIds.includes(selected.hulls)) selected.hulls = flagshipIds[0];
     // Rule 3 of `decisions/arsenalShelf.ts`: the detail follows the section.
-    const visible = shownEntries({ items: shown, view: shownView, category, query });
+    const scientistShelf = scientists.state();
+    const visible = shownEntries({ items: shown, view: shownView, category, query, scientistShelf });
     const keep = keepOpen(visible.find((e) => detailTab(e.kind) === tab && e.id === selected[tab]), visible);
     if (keep) {
       tab = detailTab(keep.kind);
@@ -725,6 +743,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       hero: selected.heroes,
       commander: host.commander?.(),
       scientist: selected.scientists,
+      scientistShelf,
       stock: selected.stock,
       ...presetClient.state(),
       ...(presetSlot === undefined ? {} : { presetSlot }),
@@ -837,7 +856,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       category = parseCategory(d.arCat);
       sheetOpen = false;
       presetSlot = undefined;
-      if (category === 'skills' || category === 'all' || category === 'heroes') detach('арсенал: навыки', presetClient.update());
+      refreshCollections(category);
       confirm = null;
       acting = false;
       return paint();
@@ -916,7 +935,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
 
   /** Cache-first paint, then the server's view. A failed read keeps the cache. */
   async function refresh(): Promise<void> {
-    if (category === 'all' || category === 'skills' || category === 'heroes' || tab === 'heroes') detach('арсенал: навыки', presetClient.update());
+    refreshCollections(category, tab);
     items = parseArsenalItems(host.readCache());
     acting = false;
     paint();
@@ -929,6 +948,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     forget: () => {
       skillDialog.close();
       presetClient.forget();
+      scientists.forget();
       presetSlot = undefined;
       items = [];
       lastView = null;

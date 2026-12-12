@@ -1,4 +1,5 @@
 import { collectionArt } from './collectionArt';
+import { scientistProgress, type ScientistShelf } from './scientistStock';
 /**
  * Выбор совета учёных — двое научных руководителей, которых игрок посвящает перед
  * партией (GDD §5.2, REFM-18).
@@ -20,7 +21,6 @@ import { esc } from './format';
 
 /** Сколько руководителей входит в совет. Больше двух посвятить нельзя. */
 export const COUNCIL_SIZE = 2;
-export interface ScientistStock { shards: Record<string, number>; thresholds: Record<string, number> }
 
 /** Что этот кандидат открывает игроку — одной строкой. Генералист не привязан к ветке;
  *  у остальных перечисляем технологии их ветки, которые без учёного просто закрыты
@@ -61,8 +61,12 @@ export function sciPickBodyHtml(
   chosen: readonly string[],
   data: GameData,
   branchLabel: (branch: string) => string,
-  stock?: ScientistStock,
+  shelf?: ScientistShelf,
 ): string {
+  // While the account is unavailable only the guaranteed starter may be selected online.
+  const stock = typeof shelf === 'object' ? shelf : undefined;
+  const notice = shelf === 'loading' ? `<p role="status">${esc(t('seatpick.loading'))}</p>`
+    : typeof shelf === 'string' ? `<p role="status">${esc(t('arsenal.scientist.failed'))} <button type="button" class="sp-retry">${esc(t('arsenal.retry'))}</button></p>` : '';
   const influence = (id: string): string => sciInfluenceText(id, data, branchLabel);
   const slots = Array.from({ length: COUNCIL_SIZE }, (_, i) => {
     const id = chosen[i];
@@ -72,8 +76,7 @@ export function sciPickBodyHtml(
     const def = data.scientists[id];
     return (
       `<div class="sp-slot filled"><button class="sp-rm btn-x" data-sprm="${i}" title="${t('ping.remove')}">✕</button>` +
-      `<div class="sp-sn">${collectionArt('scientist', id)}${esc(tData(def?.name ?? id))}</div>` +
-      `<div class="sp-inf">${esc(influence(id))}</div></div>`
+      `<div class="sp-sn">${collectionArt('scientist', id)}<span>${esc(tData(def?.name ?? id))}</span></div></div>`
     );
   }).join('');
   const unlockedCards: string[] = [];
@@ -82,28 +85,27 @@ export function sciPickBodyHtml(
     const def = data.scientists[id]!;
     const placed = chosen.includes(id);
     // Занятый совет гасит остальных: перебрать нельзя, сначала освободи слот.
-    const cost = stock?.thresholds[id];
-    const have = stock?.shards[id] ?? 0;
-    const locked = !!stock && (cost === undefined || have < cost);
+    const progress = stock && scientistProgress(stock, id);
+    const locked = !!shelf && (stock ? !progress?.unlocked : id !== 'overseer');
     const dis = placed || chosen.length >= COUNCIL_SIZE || locked;
     const status = placed ? '<span class="sp-tick">✓</span>'
-      : stock && !dis ? `<span class="sp-available">${t('tech.state.open')}</span>` : '';
+      : shelf && !dis ? `<span class="sp-available">${t('tech.state.open')}</span>` : '';
     const cards = locked ? lockedCards : unlockedCards;
     cards.push(
-      `<button class="sp-card${stock && !dis ? ' available' : ''}${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
-      `<div class="sp-cn">${collectionArt('scientist', id)}${esc(tData(def.name))}${status}</div>` +
-      `<div class="sp-inf">${esc(influence(id))}${stock && def.branch ? ' · ' + t('collection.research') : ''}${locked && cost ? ' · ' + t('collection.shards', { n: have }) + '/' + cost : ''}</div></button>`
+      `<button class="sp-card${shelf && !dis ? ' available' : ''}${placed ? ' picked' : ''}" data-spadd="${id}"${dis ? ' disabled' : ''}>` +
+      `<div class="sp-cn">${collectionArt('scientist', id)}<span class="sp-name">${esc(tData(def.name))}</span>${status}</div>` +
+      `<div class="sp-inf">${esc(influence(id))}${shelf && def.branch ? ' · ' + t('collection.research') : ''}${locked && progress ? ' · ' + t('collection.shards', { n: progress.have }) + '/' + progress.cost : ''}</div></button>`
     );
   }
   const roster = unlockedCards.concat(lockedCards).join('');
-  const ready = chosen.length >= (stock ? 1 : COUNCIL_SIZE);
+  const ready = chosen.length >= (shelf ? 1 : COUNCIL_SIZE);
   // Полный совет гасит весь ростер — подпись говорит почему и как взять другого (UIX-15.2).
   return (
-    `<div class="sp-slots">${slots}</div>` +
-    `<div class="sp-warn">${t(stock ? 'collection.scientist.note' : 'scipick.note')}</div>` +
-    `<div class="sp-h">${t(chosen.length >= COUNCIL_SIZE ? 'scipick.full' : 'scipick.candidates')}</div>` +
-    `<div class="sp-roster">${roster}</div>` +
-    `<button class="sp-go" id="sp-go"${ready ? '' : ' disabled'}>${ready ? t('scipick.confirm') : t(stock ? 'scipick.pick' : 'scipick.need-two')}</button>`
+    `<div class="sp-scroll"><div class="sp-slots">${slots}</div>` +
+    `<div class="sp-warn">${t(shelf ? 'collection.scientist.note' : 'scipick.note')}</div>` +
+    notice + `<div class="sp-heading" data-full="${esc(t('scipick.full'))}"><div class="sp-h">${t(chosen.length >= COUNCIL_SIZE ? 'scipick.full' : 'scipick.candidates')}</div></div>` +
+    `<div class="sp-roster">${roster}</div></div>` +
+    `<button class="sp-go" id="sp-go"${ready ? '' : ' disabled'}>${ready ? t('scipick.confirm') : t(shelf ? 'scipick.pick' : 'scipick.need-two')}</button>`
   );
 }
 
@@ -139,7 +141,8 @@ export interface SciPickHost {
   /** Подпись ветки — словарь дерева технологий, общий с его экраном. */
   branchLabel(branch: string): string;
   /** Выбранный совет — им владеет сетап, его читает старт матча. */
-  stock?(): ScientistStock | undefined;
+  stock?(): ScientistShelf | undefined;
+  retry?(): void;
   chosen(): string[];
   setChosen(ids: string[]): void;
 }
@@ -147,13 +150,21 @@ export interface SciPickHost {
 /** Собрать окно. `open()` зовёт строка совета на экране настройки. */
 export function initSciPick(host: SciPickHost): { open: () => void; render: () => void } {
   const render = (): void => {
-    host.body().innerHTML = sciPickBodyHtml(host.chosen(), host.data(), host.branchLabel, host.stock?.());
+    const body = host.body();
+    const top = body.querySelector?.('.sp-scroll')?.scrollTop;
+    body.innerHTML = sciPickBodyHtml(host.chosen(), host.data(), host.branchLabel, host.stock?.());
+    if (top) body.querySelector('.sp-scroll')!.scrollTop = top;
   };
 
   host.root().addEventListener('click', (e) => {
     const tg = e.target as HTMLElement;
     // «Закрыть» возвращает на экран настройки. Раньше окно открывалось первым и эта
     // кнопка уводила из настройки целиком; теперь окно — шаг внутри экрана.
+    if (tg.closest('.sp-retry')) {
+      host.retry?.();
+      render();
+      return;
+    }
     if (tg.closest('.sp-cancel')) {
       host.root().classList.remove('show');
       return;

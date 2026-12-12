@@ -1,4 +1,5 @@
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
+import { scientistProgress } from './scientistStock';
 import { scientistTile } from './arsenalScientists';
 import { collectionRarity } from './arsenalRarity';
 /**
@@ -135,13 +136,15 @@ export function hullCard(s: ArsenalState, id: string): string {
 
 /** Everything the grid can show, with the kind that decides its section. */
 export function shelfOf(
-  s: Pick<ArsenalState, 'view'>,
+  s: Pick<ArsenalState, 'view' | 'scientistShelf'>,
   modules: readonly string[],
 ): ShelfEntry[] {
   const slot = (id: string): ShelfKind => {
     const k = data.modules[id]?.slot;
     return k === 'weapon' || k === 'defense' ? k : 'utility';
   };
+  const stock = s.scientistShelf;
+  const unlocked = (id: string) => Number(typeof stock === 'object' && !!scientistProgress(stock, id)?.unlocked);
   return [
     ...(s.view?.materials ?? []).filter((m) => m.tradable + m.soulbound > 0).map((m) => ({
       kind: (m.card ? 'card' : 'material') as ShelfKind,
@@ -151,7 +154,7 @@ export function shelfOf(
     ...arsenalSkillIds.map(id => ({ kind: 'skill' as const, id, name: arsenalSkillName(id) })),
     ...modules.map((id) => ({ kind: slot(id), id, name: moduleName(id) })),
     ...flagshipIds.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
-    ...Object.entries(data.scientists).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
+    ...Object.entries(data.scientists).sort(([a], [b]) => unlocked(b) - unlocked(a)).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
     ...arsenalHeroIds().map((id) => ({
       kind: 'hero' as const,
       id,
@@ -172,7 +175,7 @@ export const detailTab = (kind: ShelfKind): ArsenalTab =>
 
 /** What the grid shows now (the section under the search line). */
 export function shownEntries(
-  s: Pick<ArsenalState, 'items' | 'view' | 'category' | 'query'>,
+  s: Pick<ArsenalState, 'items' | 'view' | 'category' | 'query' | 'scientistShelf'>,
 ): ShelfEntry[] {
   const { modules } = catalogOf(s);
   return shelfEntries(shelfOf(s, modules), s.category ?? 'all', s.query ?? '');
@@ -180,7 +183,7 @@ export function shownEntries(
 
 export function tileOf(s: ArsenalState, e: ShelfEntry): string {
   if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
-  if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
+  if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide, s.scientistShelf);
   if (e.kind === 'hull') return hullCard(s, e.id);
   if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars, s.commander);
   if (e.kind === 'card' || e.kind === 'material') {

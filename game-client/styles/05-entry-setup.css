@@ -439,7 +439,7 @@
   background:var(--sf-card);cursor:pointer;font:inherit;text-align:left;}
 #setup .scouncil:hover{border-color:var(--sf-edge-hi);}
 #setup .scouncil .sc-h{grid-area:h;font-size:14px;color:var(--sf-dim);}
-#setup .scouncil .sc-n{grid-area:n;font-size:16px;font-weight:600;color:var(--sf-text);}
+#setup .scouncil .sc-n{grid-area:n;min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:16px;font-weight:600;color:var(--sf-text);}
 #setup .scouncil .sc-go{grid-area:go;align-self:center;font-size:14px;font-weight:600;color:var(--sf-accent);}
 /* Неполный совет должен ЧИТАТЬСЯ как незаконченный: Back закрывает окно мимо запертого
    подтверждения, и без этой пометки потеря выбора выглядит как норма. */
