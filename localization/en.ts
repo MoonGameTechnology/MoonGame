@@ -4110,7 +4110,7 @@ export const en: Record<string, string> = {
   'mail.match': 'Match reward',
   'mail.season': 'Season reward',
   'mail.ava': 'Corporation battle reward',
-  'collection.scientist.note': 'Choose one scientist for this match. Their research specialization lasts until the match ends.',
+  'collection.scientist.note': 'Choose up to two unlocked scientists. Their specializations last until the match ends.',
   'collection.research': 'Branch research time −10%',
   'data.interception-course': 'Interception Course',
   'hero.card.drop-rule': "New official matches can award one skill card with the final collection reward. {name} rolls first at 1% until IV. If it misses or is already IV, there is a 1% chance for one of the other cards. Among cards below IV, each innate card is twice as likely as each regular card.",

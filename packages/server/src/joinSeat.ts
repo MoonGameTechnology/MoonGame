@@ -196,7 +196,7 @@ export async function admitSeat(args: {
         }
       }
       const shards = scientistCollection(account);
-      if (scientists.length !== 1 || scientists.some(id => !Object.hasOwn(shards, id) || shards[id]! < scientistThresholds[id]!))
+      if (scientists.length > 2 || scientists.some(id => !Object.hasOwn(shards, id) || shards[id]! < scientistThresholds[id]!))
         return refuse('E_CLAIM_REFUSED', 'E_SCIENTIST_LOCKED');
     } catch { return refuse('E_CLAIM_REFUSED', 'E_UNAVAILABLE'); }
   }

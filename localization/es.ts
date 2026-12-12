@@ -3320,7 +3320,7 @@ export const es: Record<string, string> = {
   'mail.match': 'Premio de partida',
   'mail.season': 'Premio de temporada',
   'mail.ava': 'Premio de batalla corporativa',
-  'collection.scientist.note': 'Elige un científico para toda la partida.',
+  'collection.scientist.note': 'Elige hasta dos científicos desbloqueados. Sus especializaciones duran hasta el final de la partida.',
   'collection.research': 'Tiempo de investigación en su rama −10%',
   'data.interception-course': 'Rumbo de intercepción',
   'hero.card.drop-rule': "La recompensa final de colección en las nuevas partidas oficiales puede dar una carta de habilidad. {name} tiene primero un 1 % de probabilidad hasta IV. Si no sale o ya es IV, hay un 1 % de obtener otra carta. Entre las cartas por debajo de IV, cada carta innata tiene el doble de probabilidad que una normal.",

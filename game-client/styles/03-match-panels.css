@@ -478,7 +478,6 @@ body.mobile-ui #mobile-sheet.fork .bw-open{min-height:44px;}
   color:var(--sf-text);font-size:14px;}
 #scipick .sp-cancel:hover{border-color:var(--sf-edge-hi);color:var(--sf-hi);}
 #scipick .sp-slots{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-#scipick .sp-slot:only-child{grid-column:1/-1;}
 #scipick .sp-slot{position:relative;display:flex;flex-direction:column;gap:6px;min-height:104px;padding:14px 16px;border-radius:14px;}
 #scipick .sp-slot.empty{align-items:center;justify-content:center;text-align:center;color:var(--sf-accent);
   border:1.5px dashed color-mix(in srgb,var(--sf-accent) 55%,transparent);background:color-mix(in srgb,var(--sf-accent) 4%,transparent);}
