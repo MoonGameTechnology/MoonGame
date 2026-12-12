@@ -1,0 +1,61 @@
+name: Extended game checks
+on:
+  schedule:
+    - cron: '45 3 * * 1,4'
+  workflow_dispatch:
+    inputs:
+      sector_zero:
+        description: Include Sector Zero training, campaign and platform archive
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  extended:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm version comes from package.json "packageManager"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm run build:game
+      - run: pnpm run smoke:browser:install
+      - name: Frame performance
+        if: ${{ !cancelled() }}
+        run: pnpm run perf
+      - name: Network match
+        if: ${{ !cancelled() }}
+        run: node game-client/nettest.mjs --no-build
+      - name: Retreat
+        if: ${{ !cancelled() }}
+        run: pnpm run smoke:retreat
+      - name: Relocate
+        if: ${{ !cancelled() }}
+        run: pnpm run smoke:relocate
+      - name: Aloft
+        if: ${{ !cancelled() }}
+        run: pnpm run smoke:aloft
+      - name: Sector Zero training
+        if: ${{ !cancelled() && inputs.sector_zero }}
+        run: node game-client/trainingtest.mjs
+      - name: Platform archive
+        if: ${{ !cancelled() && inputs.sector_zero }}
+        run: node game-client/yandextest.mjs --no-build
+      - name: Sector Zero campaign
+        if: ${{ !cancelled() && inputs.sector_zero }}
+        run: pnpm run smoke:sector-zero

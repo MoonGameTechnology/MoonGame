@@ -50,10 +50,11 @@ const NICK = 'SmokeNet';
 /** Первая попытка дозвона — через секунду (`reconnectCycle.ts`); ждём втрое дольше. */
 const NO_REDIAL_MS = 3000;
 
-// Всегда свежая сборка: смоук стережёт правки `main.ts`, а старая `dist/` проверила бы
-// не их. Сборка занимает секунды.
-const built = spawnSync(process.execPath, ['game-client/build.mjs'], { stdio: 'inherit' });
-if (built.status !== 0) process.exit(built.status ?? 1);
+// Standalone runs build fresh; CI can reuse the output built in the same job.
+if (!process.argv.includes('--no-build')) {
+  const built = spawnSync(process.execPath, ['game-client/build.mjs'], { stdio: 'inherit' });
+  if (built.status !== 0) process.exit(built.status ?? 1);
+}
 
 // Поза прод-образа (`deploy/docker-compose.yml`): гейт и замок мест включены. База и
 // аккаунты — нет: у CI в окружении стоит `DATABASE_URL` для тестов хранилища, и сервер
