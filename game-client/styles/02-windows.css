@@ -634,15 +634,15 @@ body:not(.mobile-ui) #dp-search::placeholder{color:transparent;}
 .drow .v{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;}
 .dlink{background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
 .dunits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,92px),1fr));gap:6px;}
-.dunit{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px;border:1px solid var(--line);
+.dunit{position:relative;display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:3/2;overflow:hidden;min-width:0;padding:0;border:1px solid var(--line);
   border-radius:8px;background:#0c212b;color:inherit;font:inherit;text-align:left;cursor:pointer;}
 .dunit:focus-visible{outline:2px solid var(--cyan);}
-.dunit .ship-art,.dunit-icon{width:100%;height:34px;flex:none;border-radius:4px;}
-.dunits .dunit .ship-art[data-ship-art] img{width:100%;max-width:none;height:100%;object-fit:cover;mask-image:none;}
+.dunit .ship-art,.dunit-icon{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;}
+.dunits .dunit .ship-art[data-ship-art] img{width:100%;max-width:none;height:100%;object-fit:contain;object-position:center top;mask-image:none;}
 .dunit-icon{display:grid;place-items:center;}
-.dunit-t{display:flex;align-items:baseline;justify-content:space-between;gap:3px;font-size:var(--fs-caption);}
+.dunit-t{position:relative;padding:8px 4px 2px;color:#fff;background:linear-gradient(transparent,rgba(5,15,23,.95) 45%);display:flex;align-items:baseline;justify-content:space-between;gap:3px;font-size:var(--fs-caption);}
 .dunit-t span{min-width:0;overflow-wrap:anywhere;}
-.dunit .dhp{margin-top:auto;}
+.dunit .dhp{position:relative;width:100%;flex:none;}
 .dunit-t b{font-variant-numeric:tabular-nums;font-weight:600;}
 .dhp{height:4px;border-radius:2px;background:rgba(53,214,230,.15);overflow:hidden;}
 .dhp i{display:block;height:100%;background:var(--grn);}

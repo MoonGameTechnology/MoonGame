@@ -594,7 +594,7 @@ export function planetPanelHtml(p: Planet): string {
     devPoints > 0
       ? `<span class="pbadge" data-desc="fact:dev" aria-label="${esc(t('side.world.dev'))}">⬢ ${devPoints}</span>`
       : '';
-  let h = cardHeader(
+  const header = cardHeader(
     ownerColor(p.owner),
     placeName(p.id),
     // Хозяина подпись не называет: чужой мир показывает его кнопкой-ником в ряду действий,
@@ -636,8 +636,7 @@ export function planetPanelHtml(p: Planet): string {
   const status = facts.filter((f) => !inDefense(f) && !(mine && f.kind === 'output'));
   const factsRow = status.map(worldFactHtml).join('') + worldActionsHtml(p, mine);
   // Пустой строки нет: без фактов и действий шапка кончается своей чертой.
-  if (factsRow) h += `<div class="pfacts">${factsRow}</div>`;
-  if (mine) h += incomeBandHtml(s, ME, p.id);
+  const overview = (factsRow ? `<div class="pfacts">${factsRow}</div>` : '') + (mine ? incomeBandHtml(s, ME, p.id) : '');
   // ECON-1: голодный гарнизон — владелец мира в food-arrears теряет 25% на земле.
   const { ground } = garrisonByTab(p.garrison, data);
   const starving = showsStarving(mine, ground.length, s.players[ME]?.arrears)
@@ -648,21 +647,23 @@ export function planetPanelHtml(p: Planet): string {
     defenseHtml(game.radar(p), ME, cover, here, (f) => sumUnits(f.units)),
     garrisonGridHtml(p.garrison, starving),
   ]);
-  h += p.owner ? defenses : `<div class="neutral-defenses">${defenses}</div>`;
-  h += buildingsFoldHtml(p.buildings, incomeOf);
+  const defenseColumn = p.owner ? defenses : `<div class="neutral-defenses">${defenses}</div>`;
+  let facilities = buildingsFoldHtml(p.buildings, incomeOf);
   // Эскадра порта (SHU-3.1) — свёрнутым блоком, вместе с приказами звеньев: вылет — дело
   // эскадры, а не стройки мира, и окна «Построить» у него нет.
   const port = planetHangar(p, data, s);
   // Пустой порт — блока нет: показывать нечего. Перегрузка с носителем и прочие приказы —
   // в карточке самой эскадры (UIX-10.14).
   if (hasHangar(port) && counts.shuttle > 0)
-    h += foldHtml('wing', t('side.tab.wings'), counts.shuttle, () =>
+    facilities += foldHtml('wing', t('side.tab.wings'), counts.shuttle, () =>
       hangarSectionHtml(port, p.id, mine),
     );
   // ПК: вход в окно «Построить» — внизу карточки; телефон держит его в нижней полосе листа.
   if (pcUi() && mine && buildsAnything(p, data, feedsOnBiomass(s, ME, data)))
-    h += `<button class="bw-open btn-main" data-act="openbuild">▣ ${t('side.build.open')}</button>`;
-  return h;
+    facilities += `<button class="bw-open btn-main" data-act="openbuild">▣ ${t('side.build.open')}</button>`;
+  const sections = [overview, defenseColumn, facilities].filter(Boolean);
+  if (!pcUi()) return header + sections.join('');
+  return header + `<div class="world-dossier-cols">${sections.map((html) => `<div>${html}</div>`).join('')}</div>`;
 }
 
 /**

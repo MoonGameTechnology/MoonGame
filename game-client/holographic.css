@@ -419,6 +419,16 @@ body.holo-ui #holo-selection-window.has-info #side .pscroll:has(> :is(.ptabs,.ps
 body.holo-ui #holo-selection-window.has-info #side .pscroll:has(> .ptabs) .pcols{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:start;gap:0 18px;}
 body.holo-ui #holo-selection-window.has-info #side .pscroll:has(> .ptabs) .pcols > .block{min-width:0;}
+body.holo-ui #holo-selection-window.has-info:not(.has-commands):has(#side .world-dossier-cols){
+  width:min(810px,calc(var(--vpw) - 24px));}
+body.holo-ui #holo-selection-window.has-info:not(.has-commands):has(.world-dossier-cols > :last-child:nth-child(2)){
+  width:min(560px,calc(var(--vpw) - 24px));}
+body.holo-ui #holo-selection-window.has-info:not(.has-commands):has(.world-dossier-cols > :only-child){
+  width:min(440px,calc(var(--vpw) - 24px));}
+body.holo-ui #holo-selection-window.has-info #side .pscroll:has(> .world-dossier-cols){
+  columns:auto;height:auto;overflow-y:auto;overflow-x:hidden;}
+.world-dossier-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:start;gap:12px;}
+.world-dossier-cols > div{min-width:0;}
 /* Факты липнут к шапке: одна полоса «кто · что даёт · что сделать», граница — под ними. */
 body.holo-ui #holo-selection-window #side .phead:has(+ .pfacts){margin-bottom:0;border-bottom:0;padding-bottom:6px;background:none;}
 body.holo-ui #holo-selection-window #side .phead + .pfacts{padding-bottom:10px;border-bottom:1px solid var(--line-hi);}

@@ -244,7 +244,7 @@ describe('шапка известного мира', () => {
     expect(card('N')).not.toContain('data-act="openbuild"');
     env.pc = true;
     expect(pacts(card('A'))).not.toContain('data-act="openbuild"');
-    expect(card('A')).toMatch(/<button class="bw-open btn-main" data-act="openbuild">[^<]+<\/button>$/);
+    expect(card('A')).toMatch(/<button class="bw-open btn-main" data-act="openbuild">[^<]+<\/button><\/div><\/div>$/);
     expect(card('N')).not.toContain('data-act="openbuild"');
   });
 
