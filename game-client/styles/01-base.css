@@ -190,6 +190,7 @@ body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error
 #tbwallet .tw-info.tw-sovereigns{color:#ffd978;border-color:rgba(255,207,98,.8);}
 #tbwallet .tw-data{color:var(--cur-data);}
 :is(#tbwallet,#hubwallet,.ar-wallet) .tw-warrants{color:var(--cur-warrants);}
+:is(#tbwallet,#hubwallet,.ar-wallet) .tw-cur.tw-warrants,.sh-cur.war{border-radius:10px;justify-content:center;white-space:nowrap;}
 /* Суверены в кошельке — та же золотая стеклянная плашка, что фишка на карте (.dl-donate,
    заказ владельца 2026-09-24 «сделай красивой»): тёмное стекло, золотая кромка, светящийся
    самоцвет, число золотым градиентом; «+» — золотая клавиша, приставленная к плашке. */
