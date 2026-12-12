@@ -7,6 +7,17 @@ export interface HeroCollectionEntry {
 
 export const HERO_COPY_SHARDS = 100;
 
+export const scientistThresholds: Readonly<Record<string, number>> = {
+  overseer: 100,
+  bastion_marshal: 100,
+  industrial_architect: 200,
+  wing_commodore: 200,
+  void_admiral: 300,
+  ordnance_savant: 300,
+  polymath: 400,
+  viceroy: 400,
+};
+
 export function grantHeroCopies(entry: HeroCollectionEntry, copies: number): HeroCollectionEntry {
   if (!Number.isSafeInteger(copies) || copies < 0) throw new RangeError('E_COLLECTION_AMOUNT');
   if (copies === 0) return entry;

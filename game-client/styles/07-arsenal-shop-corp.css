@@ -1,8 +1,9 @@
 /* «Арсенал» хаба (ARS-5, переделан по макету 2026-10-20): правило верфи, цель мастерской,
    каталог модулей и кораблей и карточка выбранного рядом с ним, на телефоне шторкой снизу.
    Раскладку решает ширина самой вкладки (контейнер arsenal), а не окна: на ПК хаб идёт
-   колонкой под зумом. Вкладка прокручивается сама, поэтому карточка справа держится на виду. */
-#hp-arsenal{height:100%;overflow-y:auto;overscroll-behavior:contain;gap:12px;container:arsenal shelf / size;}
+   колонкой под зумом. Список и карточка листаются отдельно между шапкой и разделами. */
+#hp-arsenal{height:100%;min-height:0;gap:12px;container:arsenal shelf / size;}
+#hp-arsenal > .ar-head{flex:none;}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation){--rar:var(--sf-dim);color:var(--sf-text);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-simple{--rar:var(--rar-simple);}
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .r-unique{--rar:var(--rar-unique);}
@@ -49,10 +50,11 @@
 .ar-guest b{display:block;font-size:var(--fs-heading);color:var(--sf-hi);}
 .ar-guest p{margin:4px 0 0;color:var(--sf-dim);line-height:1.5;}
 /* Список и карточка выбранного: рядом на широкой вкладке, одной колонкой на узкой. */
-.ar-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
+.ar-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px;}
+.ar-list,.ar-detail{min-width:0;overflow-y:auto;overscroll-behavior:contain;}
+.ar-list{container:arsenal-list / inline-size;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:12px;}
 .ar-rw{color:var(--rar);}
-/* Карточка выбранного. Справа она липнет к верху вкладки и прокручивается сама. */
-.ar-detail{position:sticky;top:0;max-height:calc(100cqh - 2px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border-radius:14px;
+.ar-detail{align-self:start;max-height:100%;padding:14px;border-radius:14px;
   border:1px solid var(--sf-panel-edge);background:var(--sf-panel);box-shadow:var(--sf-shadow);}
 .ar-detail:empty{display:none;}
 @container arsenal (min-width:700px){.ar-main{grid-template-columns:minmax(0,1fr) minmax(320px,380px);}}
@@ -72,7 +74,7 @@
 .ar-sec h4 small{font-size:var(--fs-caption);font-weight:500;color:var(--sf-dim);}
 .ar-note{margin:0;font-size:var(--fs-caption);line-height:1.5;color:var(--sf-dim);}
 .ar-note.warn{color:var(--amber);}
-.ar-fits,.ar-mchips,.ar-bays{display:flex;flex-wrap:wrap;gap:8px;}
+.ar-fits,.ar-mchips{display:flex;flex-wrap:wrap;gap:8px;}
 .ar-fchip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:3px 10px 3px 3px;border-radius:9px;
   border:1px solid var(--sf-edge);background:var(--sf-inset);color:var(--sf-text);font:var(--fs-caption) var(--sf-font);cursor:pointer;}
 span.ar-fchip{cursor:default;}
@@ -86,9 +88,6 @@ span.ar-fchip{cursor:default;}
 .ar-stat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--sf-inset);}
 .ar-stat span{font-size:var(--fs-caption);color:var(--sf-dim);}
 .ar-stat b{color:var(--sf-hi);white-space:nowrap;}
-.ar-bay{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:9px;border:1px dashed var(--sf-edge-hi);}
-.ar-bay i{font-style:normal;}
-.ar-bay b{color:var(--sf-hi);}
 .ar-copies,.ar-ways,.ar-rows{display:flex;flex-direction:column;gap:6px;}
 .ar-ways{gap:8px;}
 .ar-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 12px;border-radius:10px;
@@ -113,8 +112,8 @@ span.ar-fchip{cursor:default;}
   color:var(--sf-accent);font-size:var(--fs-caption);font-weight:600;}
 .ar-confirm{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--sf-edge-hi);background:var(--sf-inset);}
 .ar-confirm p{margin:0;}
-/* Узкая вкладка (телефон): одна колонка, карточка выбранного уходит в шторку. */
-@container arsenal (max-width:699px){
+/* Верстак помещается и в узкой колонке слева от карточки. */
+@container arsenal-list (max-width:559px){
   .ar-goal{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic t" "m m" "act act";gap:8px 12px;padding:10px;}
   .ar-goal.empty{grid-template-areas:"ic t" "act act";}
   .ar-goal-ic{width:46px;height:46px;font-size:23px;}
@@ -285,7 +284,7 @@ span.ar-fchip{cursor:default;}
 #shop-sheet.open{display:block;}
 /* Один скроллер — сам аукцион, док вкладок и категорий прилипает к низу окна над навигацией
    хаба. На ПК и планшете прокручивался .hub-body, и док уезжал под край окна. */
-#hub[data-panel=auction] .hub-body{min-height:0;overflow:hidden}
+#hub:is([data-panel=auction],[data-panel=arsenal]) .hub-body{min-height:0;overflow:hidden}
 /* Телефон: магазин занимает ширину между вырезами экрана; аукцион держит поля арсенала —
    одна дизайн-система витрин (2026-11-27). */
 @media (max-width:719px), ((pointer:coarse) and (max-height:519px)){
@@ -485,7 +484,6 @@ span.ar-fchip{cursor:default;}
 .ar-skill-tiles > button { cursor:pointer; }
 .ar-skill-tiles .ar-locked,.ar-fixed-skill small { color:var(--sf-dim); }
 .ar-skill-tiles .r-legendary { color:var(--rar-legendary); }
-.ar-skill-tiles [aria-expanded=true] { border-color:var(--sf-accent); }
 .ar-skill-picker { padding:10px; background:var(--sf-inset); border-radius:10px; }
 .ar-hero-match + h4 { margin-top:14px; }
 .ar-hero-match { display:grid; gap:12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--sf-edge); }

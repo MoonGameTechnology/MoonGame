@@ -17,10 +17,7 @@
   font:var(--fs-body) var(--sf-font);}
 .ar-hint{margin:0;font-size:var(--fs-caption);line-height:1.4;color:var(--sf-dim);}
 .ar-empty{margin:24px 0;text-align:center;color:var(--sf-dim);}
-.ar-list{min-width:0;}
 .ar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;}
-
-.ar-fitting-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,90px),1fr));gap:8px;}
 
 /* Плитка. */
 :is(#hp-arsenal,#arsenal-sheet,#hp-auction,.gw-graduation) .ar-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:6px;
@@ -94,11 +91,11 @@
 .ar-cat small{font-size:var(--fs-caption);color:var(--dim);font-variant-numeric:tabular-nums;}
 .ar-cat[aria-pressed="true"]{border-color:var(--line-hi);background:var(--sf-sel);color:var(--sf-accent);}
 .ar-cat[aria-pressed="true"] small{color:var(--sf-accent);}
-/* Карточка выбранного не уходит под ряд разделов. */
-#hp-arsenal .ar-detail{max-height:calc(100cqh - 80px);}
-/* Короткий раздел не поднимает ряд разделов к середине: список занимает свободную высоту. */
-#hp-arsenal .ar-main{flex:1 0 auto;}
 
+@container arsenal-list (max-width:559px){
+  .ar-goal .ar-mats{display:none;}
+  .ar-goal{grid-template-areas:"ic t" "act act";}
+}
 @container shelf (max-width:699px){
   .ar-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
   :is(#hp-arsenal,#arsenal-sheet,#hp-auction) .ar-tile{gap:4px;padding:4px;}
@@ -108,9 +105,6 @@
   .ar-nm{-webkit-hyphens:auto;hyphens:auto;}
   .ar-face{width:54%;height:70%;margin-top:6px;}
   .ar-face.big{margin-top:0;}
-  /* Цель мастерской на телефоне — строкой: материалы видны в подробностях модуля. */
-  .ar-goal .ar-mats{display:none;}
-  .ar-goal{grid-template-areas:"ic t" "act act";}
   .ar-cats{grid-template-columns:repeat(4,minmax(0,1fr));}
   .ar-cat{flex-direction:column;gap:3px;font-size:var(--fs-caption);}
   .ar-cat span{align-items:center;text-align:center;}
@@ -143,7 +137,7 @@
 .ha-skill i .art-skill{width:36px;}
 
 #hp-arsenal .ar-skills-shelf { grid-template-columns:minmax(0,1fr); }
-#hp-arsenal .ar-cats { grid-template-columns:repeat(9,minmax(0,1fr)); }
+#hp-arsenal .ar-cats { position:static; flex:none; grid-template-columns:repeat(9,minmax(0,1fr)); }
 @container shelf (max-width:699px) {
   #hp-arsenal .ar-cats { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
@@ -154,9 +148,45 @@
 .ar-skill-dialog > .btn-x { position:absolute; inset:6px 6px auto auto; z-index:1; width:44px; height:44px; border-radius:9px; font-size:18px; }
 .ar-skill-copy { min-height:0; overflow:auto; overscroll-behavior:contain; line-height:1.45; }
 .ar-skill-copy header { display:flex; align-items:center; gap:10px; padding-right:40px; min-height:42px; }
-.ar-skill-copy header .art-skill { width:38px; }
 .ar-skill-copy h3,.ar-skill-copy p,.ar-skill-copy dl { margin:0; }
 .ar-skill-copy p,.ar-skill-copy dl { margin-top:12px; }
 .ar-skill-copy dl > div { display:grid; grid-template-columns:2em 1fr; gap:4px; padding:5px 0; border-top:1px solid var(--sf-edge); }
 .ar-skill-copy dd { margin:0; }
 .ar-skill-copy .current { color:var(--sf-accent); }
+
+/* One visual channel per property: rarity frame, star or rank meter, outer selection. */
+#hp-arsenal :is(.ar-hc,.ar-hero,[data-ar-scientist],[data-ar-skill-info]) .ar-art {
+  border:2px solid var(--rar);box-shadow:0 0 8px color-mix(in srgb,var(--rar) 16%,transparent);
+}
+#hp-arsenal .ar-hero .ar-art .hero-portrait { border-radius:0; }
+.ar-rarity { display:block;color:var(--rar);font-size:var(--fs-caption);hyphens:auto;overflow-wrap:anywhere; }
+.ar-tile .ar-rarity { margin-top:auto; }
+#hp-arsenal :is(.ar-hc,.ar-hero,[data-ar-scientist],[data-ar-skill-info]) { container:rating / inline-size; }
+.ar-progress { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 2px;
+  color:var(--sf-accent);font-size:var(--fs-caption);font-variant-numeric:tabular-nums; }
+.ar-progress > span:first-of-type { color:var(--sf-text); }
+.ar-progress b { line-height:1.25;overflow-wrap:anywhere; }
+:is(.ar-hero,.ar-hero-match) .ar-progress { color:var(--amber); }
+:is(.ar-hero,.ar-hero-match) .ar-progress b { font-size:16px; }
+.ar-hero-match .ar-progress { max-width:180px; }
+.ar-hero-match .ar-progress b { font-size:22px; }
+.ar-segments { grid-column:1/-1;display:flex;gap:3px; }
+.ar-segments i { flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--sf-edge-hi) 42%,var(--sf-inset)); }
+.ar-segments .earned { background:currentColor;box-shadow:0 0 5px color-mix(in srgb,currentColor 30%,transparent); }
+@container rating (max-width:91px){
+  .ar-rarity { margin-inline:-2px;text-align:center; }
+  .ar-progress b { font-size:12px; }
+}
+@container rating (max-width:88px){
+  .ar-progress { grid-template-columns:minmax(0,1fr); }
+  .ar-progress > span:first-of-type { display:none; }
+  .ar-hero .ar-progress b { font-size:clamp(12px,23cqi,16px); }
+}
+.ar-skill-tiles > button[data-ar-skill-info] { border:2px solid var(--rar); }
+.ar-skill-tiles > button[aria-expanded=true] { outline:2px solid var(--sf-accent);outline-offset:1px; }
+.ar-how { margin:0;color:var(--sf-text);line-height:1.45; }
+.ar-hint summary { color:var(--sf-accent);cursor:pointer; }
+.ar-skill-copy header .art-skill { width:52px;border:2px solid var(--rar);border-radius:10px; }
+.ar-skill-copy header small { display:block;color:var(--sf-dim); }
+.ar-skill-next { padding:8px 12px;border-left:3px solid var(--sf-accent);background:var(--sf-sel); }
+.ar-skill-next b { color:var(--sf-accent); }

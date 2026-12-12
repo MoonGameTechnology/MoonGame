@@ -1,5 +1,6 @@
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
 import { scientistTile } from './arsenalScientists';
+import { collectionRarity } from './arsenalRarity';
 /**
  * The arsenal's grid (macket of 2026-11-25, laid out like the auction): the module and ship
  * tiles, what each section shows and the counts under the dock. Cards, materials and heroes
@@ -122,12 +123,13 @@ export function flagshipStatus(s: ArsenalState, id: string): string {
 
 export function hullCard(s: ArsenalState, id: string): string {
   const own = hasFlagship(s, id);
+  const rarity = collectionRarity('hull', id);
   const selected = s.wide && s.tab === 'hulls' && s.hull === id;
   const art = catalogPortraitHtml('u', id, data, 'portrait') || '<span class="ar-noart"></span>';
   return (
-    `<button type="button" class="ar-tile ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" aria-pressed="${selected}">` +
+    `<button type="button" class="ar-tile ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" style="--rar:${rarity.color}" aria-pressed="${selected}">` +
     `<span class="ar-art">${art}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
-    `<span class="ar-sub">${esc(flagshipStatus(s, id))}</span></button>`
+    `${rarity.label}<span class="ar-sub">${esc(flagshipStatus(s, id))}</span></button>`
   );
 }
 
@@ -180,7 +182,7 @@ export function tileOf(s: ArsenalState, e: ShelfEntry): string {
   if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
   if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
   if (e.kind === 'hull') return hullCard(s, e.id);
-  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide);
+  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars);
   if (e.kind === 'card' || e.kind === 'material') {
     const m = s.view?.materials.find((x) => x.id === e.id);
     return m ? stockTileHtml(m, s.tab === 'stock' && s.stock === e.id, s.wide) : '';

@@ -28,6 +28,7 @@ export function registerHeroFlagship(
       return h.reject('E_NOT_OWNED');
     // The atomic hull change may retain/remove fittings, never mint another module.
     if (p.modules.some((id) => !(hero.modules ?? []).includes(id))) return h.reject('E_NOT_OWNED');
+    if (h.state.match.flagshipModules === false && p.modules.length) return h.reject('E_NOT_ALLOWED');
     const unit = p.unit;
     const def = h.ctx.data.units[unit]!;
     const slots = slotsOf(hero, unit, h.ctx.data);

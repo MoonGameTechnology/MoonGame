@@ -111,7 +111,16 @@ describe('AI-BAL-8 — подъём ростера (`hero.spawn`)', () => {
   });
 });
 
+it('не отдаёт приказ оснащения флагмана в новой партии', () => {
+  expect(only(orders(rich(game2())), 'hero.install')).toEqual([]);
+});
+
 describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
+  function legacyGame() {
+    const s = game2();
+    delete s.match.flagshipModules;
+    return s;
+  }
   /** Герой ВНЕ ПОЛЯ: ядро переоснащает только такого (`E_HERO_DEPLOYED`), и бот
    *  обязан отбирать так же — иначе он каждый тик отдавал бы отбиваемый приказ. */
   const docked = (s: GameState): GameState => {
@@ -121,14 +130,14 @@ describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
   };
 
   it('ставит модуль в свободный отсек, по одному за тик', () => {
-    const s = docked(rich(game2()));
+    const s = docked(rich(legacyGame()));
     const mods = payloads<{ heroId: string; moduleId: string }>(orders(s), 'hero.install');
     expect(mods).toHaveLength(1);
     expect(data.modules[mods[0]!.moduleId]).toBeDefined();
   });
 
   it('уже поставленный модуль не ставится повторно', () => {
-    const s = docked(rich(game2()));
+    const s = docked(rich(legacyGame()));
     const first = payloads<{ heroId: string; moduleId: string }>(orders(s), 'hero.install')[0]!;
     const staged = withHero(s, first.heroId, { modules: [first.moduleId] });
     const next = payloads<{ heroId: string; moduleId: string }>(
@@ -141,7 +150,7 @@ describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
   it('приказ всегда адресован герою ВНЕ поля — развёрнутого редьюсер отбил бы', () => {
     // В ростере есть и поднятые, и запасные (активных ядро держит не больше трёх),
     // поэтому проверяем не «приказов нет», а КОМУ они адресованы.
-    const s = rich(game2());
+    const s = rich(legacyGame());
     const mods = payloads<{ heroId: string; moduleId: string }>(orders(s), 'hero.install');
     expect(mods.length).toBeGreaterThan(0);
     for (const m of mods) {
@@ -153,7 +162,7 @@ describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
   it('героя, которого поднимает в этот же тик, не оснащает — после подъёма он уже в поле', () => {
     // Ядро применяет приказы хода по порядку: `hero.install` после `hero.spawn` того же
     // героя получил бы `E_HERO_DEPLOYED`.
-    const s = rich(game2());
+    const s = rich(legacyGame());
     const out = orders(s);
     const spawned = new Set(payloads<{ heroId: string }>(out, 'hero.spawn').map((p) => p.heroId));
     expect(spawned.size).toBeGreaterThan(0);
@@ -162,7 +171,7 @@ describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
   });
 
   it('маскировочное поле не ставит, даже когда другого модуля в арсенале нет (SM-4.3)', () => {
-    const s = docked(rich(game2()));
+    const s = docked(rich(legacyGame()));
     const arsenal = s.players.p2!.arsenal;
     s.players.p2!.arsenal = { hulls: arsenal?.hulls ?? Object.keys(data.units), modules: ['cloak_field'] };
     const mods = payloads<{ heroId: string; moduleId: string }>(orders(s), 'hero.install');
@@ -170,7 +179,7 @@ describe('AI-BAL-8 — железо корабля (`hero.install`)', () => {
   });
 
   it('слабый бот железо ставит тоже (слабый знает то же, 2026-09-28)', () => {
-    const s = atWeakTurn(docked(rich(game2())), 'full');
+    const s = atWeakTurn(docked(rich(legacyGame())), 'full');
     expect(only(orders(s, 'weak'), 'hero.install').length).toBeGreaterThan(0);
   });
 });

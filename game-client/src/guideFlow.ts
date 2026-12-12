@@ -453,7 +453,7 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   game.showHub(false);
   game.showConnect(false);
   // installMatch → maybeStartPendingTour runs the guide; the scenario adds the operation's
-  // hero refit, granted technologies and the guild's market lots.
+  // fixed cargo hold, granted technologies and the guild's market lots.
   const setup = buildSetupConfig();
   // Act X is a skirmish against the main-match bot: its seat gets the bot's turn.
   if (lesson === 'graduation') game.startMatch(graduationSetup(setup), false);

@@ -699,6 +699,9 @@ export const PATROL_ORBIT_SOLO_MIGRATION = after(PATROL_STATION_SOLO_MIGRATION, 
 
 export const PATROL_PD_SOLO_MIGRATION = after(PATROL_ORBIT_SOLO_MIGRATION, { toRules: '1cd64ee6ee9a49' });
 
+// A pre-existing campaign has no flagshipModules flag and keeps its hardware and orders.
+export const FLAGSHIP_MODULES_SOLO_MIGRATION = after(PATROL_PD_SOLO_MIGRATION, { toRules: '0afe3d49e7305c' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -792,4 +795,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PATROL_STATION_SOLO_MIGRATION,
   PATROL_ORBIT_SOLO_MIGRATION,
   PATROL_PD_SOLO_MIGRATION,
+  FLAGSHIP_MODULES_SOLO_MIGRATION,
 ];

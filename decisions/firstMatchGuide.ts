@@ -69,22 +69,18 @@ export function guideNearestBody(s: GameState, home: string): string | null {
 /* ---------------------------------------------------------------------------------------
  * The second half of the lesson: the operation against a garrisoned world.
  *
- * One chain teaches every tool it needs, in the order a real assault needs it: the hero
- * trades its engine for a cargo bay (the hero hull has no hold of its own, and both utility
- * bays start full, so the refit is a real swap), deploys, the
- * guild market is visited once each way, barracks train militia, a spaceport launches a
- * bomber, both go aboard the hero, and the hero flies to the world, strikes its garrison
- * from the hold, casts Rally and lands. Shuttles cannot reach the neighbouring worlds
+ * The lesson provides a fixed hold on the hero's ship for this transport exercise.
+ * After a trade each way on the guild market, the hero deploys. Barracks train militia
+ * and a spaceport launches a bomber. Both go aboard the flagship. The hero flies to
+ * the world, strikes its garrison from the hold, casts Rally and lands.
+ * Shuttles cannot reach the neighbouring worlds
  * from home (their strike radius is shorter than the lane), which is why the bomber rides
  * in the hold rather than striking from the spaceport.
  * ------------------------------------------------------------------------------------- */
 
 /** The garrisoned world the operation takes. */
 export const GUIDE_ASSAULT = 'world_1';
-/** What the hero's two utility bays hold at the start, which of them leaves, and what
- *  replaces it. */
-export const GUIDE_HERO_START_MODULES = ['ion_engine', 'repair_bay'] as const;
-export const GUIDE_HERO_START_MODULE = 'ion_engine';
+/** The scripted transport lesson supplies a fixed cargo hold for its troops and bomber. */
 export const GUIDE_HERO_MODULE = 'cargo_bay';
 export const GUIDE_TROOP = 'militia';
 /** Militia to train and to load. Four take the garrison even without the strike and Rally,
@@ -133,7 +129,7 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
   };
   const hero = guideHero(next, me);
   if (hero) {
-    hero.modules = [...GUIDE_HERO_START_MODULES];
+    hero.modules = [GUIDE_HERO_MODULE];
     // The hero's ship is paid at the start of its mobilization; the lesson supplies that
     // price too, so the later chapters keep the treasury they had.
     for (const [resource, amount] of Object.entries(matchUnitCost(next, data.units[heroFlagshipUnit(hero, data)]) ?? {}))
@@ -172,7 +168,7 @@ export function guideLot(s: GameState, side: 'sell' | 'buy') {
   return (s.market ?? []).find((o) => o.owner === GUIDE_GUILD && o.side === side);
 }
 
-/** The main hero — the one the lesson refits, deploys and casts with. */
+/** The main hero — the one the lesson deploys and casts with. */
 export function guideHero(s: GameState, me: string) {
   return Object.values(s.heroes ?? {}).find((h) => h.owner === me && h.grade === 'main');
 }

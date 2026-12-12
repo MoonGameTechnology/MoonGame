@@ -109,6 +109,7 @@ export function heroOrders(bot: AiTurn, pl: Player): void {
     (y.modules ?? []).some((m) => data.modules[m]?.rocketMine !== undefined),
   );
   for (const x of roster) {
+    if (state.match.flagshipModules === false) break;
     if (x.fleetId !== undefined && state.fleets[x.fleetId] !== undefined) continue;
     if (x.alive === false) continue;
     // Поднятый в этот же тик (п. 1) к установке уже развёрнут: ядро приказы применяет по
