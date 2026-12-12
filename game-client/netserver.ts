@@ -1891,6 +1891,7 @@ const server = createMultiplayerServer({
         return {
           xp: await commanderStore.xpOf(live.accountId),
           ...(live.accountId === '058c7e93-c706-41b7-ba71-75eb599a06f8' ? { soloModerator: true } : {}),
+          ...(live.accountId === 'fbcb37ab-e113-4532-a774-6c3c3ab32e7c' ? { soloPlay: true } : {}),
         };
       });
     } else registerMatchCapabilitiesApi(app, {}); // позывные: «нельзя» вместо 404, клиент спрашивает всегда

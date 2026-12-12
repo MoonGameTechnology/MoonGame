@@ -18,7 +18,7 @@ import { connectToMatch } from './matchJoin';
 import { refusalText as errText } from '../../decisions/refusalText';
 import { note } from './eventFeed';
 import { PLAYER_BUILD } from './playerBuild';
-import { soloModerator, setSoloModerator, setSoloReveal } from './soloModerator';
+import { setSoloModerator, setSoloReveal } from './soloModerator';
 import { authorizedBase } from '../../decisions/hubAuth';
 import { httpBase } from '../../decisions/matchQuery';
 import { resolveBase } from '../../decisions/serverAddress';
@@ -429,12 +429,14 @@ export async function syncProfileAppearance(): Promise<void> {
  *  per-match award still lands optimistically at checkEnd (same formula as the core's
  *  `data.rewards`, so they agree). Guest/nick mode has no account → keeps localStorage. */
 let commanderRequest = 0;
-function updateSoloAccess(enabled: boolean): void {
-  setSoloModerator(enabled);
+let soloPlayAllowed = false;
+function updateSoloAccess(enabled: boolean, moderator = false): void {
+  soloPlayAllowed = enabled || moderator;
+  setSoloModerator(moderator);
   const door = document.getElementById('hub-solo');
-  if (door) door.style.display = !PLAYER_BUILD || enabled ? '' : 'none';
+  if (door) door.style.display = !PLAYER_BUILD || soloPlayAllowed ? '' : 'none';
   const option = document.getElementById('solo-mod-option');
-  if (option) option.style.display = enabled ? '' : 'none';
+  if (option) option.style.display = moderator ? '' : 'none';
   const fog = document.getElementById('solo-mod-fog') as HTMLInputElement | null;
   if (fog) fog.checked = true;
 }
@@ -458,7 +460,7 @@ export async function syncCommanderFromServer(): Promise<void> {
     // unreadable answer leaves the local figure alone, and only a real change repaints.
     const data = await res.json().catch(() => null);
     if (request !== commanderRequest || sessionToken(srv.base) !== session) return;
-    updateSoloAccess(data?.soloModerator === true);
+    updateSoloAccess(data?.soloPlay === true, data?.soloModerator === true);
     const sync = syncCommanderXp(cur.xp, data);
     if (sync.changed) {
       saveMeta({ ...cur, xp: sync.xp });
@@ -562,7 +564,7 @@ function initHubGameDoors(): void {
   });
   // Одиночная схватка — только в тестовых сборках (`<!--dev-only-->`, заказ 2026-11-25).
   document.getElementById('hub-solo')?.addEventListener('click', () => {
-    if (PLAYER_BUILD && !soloModerator) return;
+    if (PLAYER_BUILD && !soloPlayAllowed) return;
     leaveMatch();
     showHub(false);
     openSetup('hub');
