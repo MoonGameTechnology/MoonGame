@@ -236,8 +236,10 @@ describe('итоги матча — таблица партии (макет 2026
   it('сетевой матч: колонка отметок — то, что решила панель лайков', () => {
     const html = endScreenHtml(scored(), 'p1', endOf(), {
       ...view,
+      commanderName: (seat) => seat === 'p1' ? 'Moksim' : undefined,
       likes: { hint: '<p class="es-likes-hint">hint</p>', note: 'отказ', cell: (seat) => `<i data-cell="${seat}"></i>` },
     });
+    expect(html).toContain('<b>Moksim</b>');
     expect(html).not.toContain('nolikes');
     for (const seat of ['p1', 'p2', 'p3']) expect(html).toContain(`<i data-cell="${seat}"></i>`);
     expect(html).toContain('<p class="es-likes-hint">hint</p>');
