@@ -1,0 +1,4 @@
+self-hosted-runner:
+  labels:
+    - averion-local-server-release
+    - averion-local-player-release

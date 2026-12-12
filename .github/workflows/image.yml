@@ -425,7 +425,7 @@ jobs:
           set -euo pipefail
           cd /release
           sha256sum --strict -c SHA256SUMS
-          read -r revision < revision
+          IFS= read -r revision < ./revision
           [[ $revision =~ ^[0-9a-f]{40}$ ]]
           image=ghcr.io/moongametechnology/moongame
           printf '%s' "$REGISTRY_TOKEN" | skopeo login --username "$REGISTRY_USER" --password-stdin ghcr.io

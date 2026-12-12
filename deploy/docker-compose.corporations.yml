@@ -47,7 +47,7 @@ services:
       retries: 3
 
   corporations-db:
-    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     restart: unless-stopped
     environment:
       POSTGRES_USER: corp
@@ -55,6 +55,9 @@ services:
       POSTGRES_DB: corporations
     volumes: [corp-pgdata:/var/lib/postgresql/data]
     networks: [corp-data]
+    # Same official PostgreSQL entrypoint and startup permissions as the game database.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ['no-new-privileges:true']
     mem_limit: 512m
     pids_limit: 256

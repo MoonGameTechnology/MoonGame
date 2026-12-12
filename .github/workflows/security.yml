@@ -791,6 +791,10 @@ jobs:
               --ignorefile .trivyignore-deps.yaml \
               --output "trivy-deps-sarif/trivy-deps-$i.sarif" "$ref"
             r=$?
+            # Every image must produce its own non-empty report.
+            if [ "$fail" -eq 0 ] && [ ! -s "trivy-deps-sarif/trivy-deps-$i.sarif" ]; then
+              fail=2
+            fi
             # Отличаем НАХОДКИ от СБОЯ: `--exit-code 1` даёт ровно 1, когда CVE найдены;
             # всё остальное ненулевое (не спулился образ, нет сети, сдох сканер) — это
             # «скан не состоялся». Раньше оба случая сливались в один rc, и упавший пул
@@ -806,9 +810,6 @@ jobs:
           ok=true
           [ "$fail" -eq 0 ] || ok=false
           [ "$i" -gt 0 ] || ok=false          # grep matched nothing ⇒ scanned nothing
-          # По одному SARIF на КАЖДУЮ ссылку: непустого каталога мало — при двух образах
-          # отчёт от первого маскировал бы полное отсутствие второго.
-          [ "$(ls -1 trivy-deps-sarif | wc -l)" -eq "$i" ] || ok=false
           echo "{\"key\":\"trivy-deps\",\"ok\":$ok,\"exit\":$rc,\"fail\":$fail}" > status-trivy-deps.json
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           echo "fail=$fail" >> "$GITHUB_OUTPUT"
@@ -1276,7 +1277,7 @@ jobs:
         run: |
           pnpm run dev:server > server.log 2>&1 &
           echo $! > server.pid
-          for i in $(seq 1 30); do
+          for ((attempt = 0; attempt < 30; attempt++)); do
             curl -sf http://localhost:8787/health > /dev/null 2>&1 && break
             sleep 1
           done
@@ -1330,9 +1331,7 @@ jobs:
           # trivy-deps (grep matched nothing).
           [ -s zap-wrk/zap-report.json ] || ok=false
           echo "{\"key\":\"dast-zap\",\"ok\":$ok,\"exit\":$rc,\"attempts\":$attempts}" > status-dast-zap.json
-          echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          echo "ok=$ok" >> "$GITHUB_OUTPUT"
-          echo "attempts=$attempts" >> "$GITHUB_OUTPUT"
+          printf 'rc=%s\nok=%s\nattempts=%s\n' "$rc" "$ok" "$attempts" >> "$GITHUB_OUTPUT"
       - name: stop the server
         if: always()
         run: kill "$(cat server.pid)" 2>/dev/null || true
