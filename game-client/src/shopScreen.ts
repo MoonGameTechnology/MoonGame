@@ -642,7 +642,9 @@ export function initShop(host: ShopHost): {
     const root = host.root();
     const list = root.querySelector?.('.sh-list');
     const keep = list?.scrollTop ?? 0;
+    const oddsOpen = root.querySelector?.('.shop-wheel details[open]');
     root.innerHTML = shopHtml(s);
+    if (oddsOpen) root.querySelector?.('.shop-wheel details')?.setAttribute('open', '');
     const fresh = root.querySelector?.('.sh-list');
     if (fresh) fresh.scrollTop = keep;
     // An item asked for before the account loaded waits for it instead of an empty sheet.

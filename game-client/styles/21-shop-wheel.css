@@ -1,4 +1,4 @@
-.shop-wheel{max-width:34rem;margin:auto;display:grid;gap:12px;padding:12px;color:var(--sf-text);text-align:center}
+.shop-wheel{width:min(100%,34rem);box-sizing:border-box;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;color:var(--sf-text);text-align:center}
 .wheel-kinds{display:flex;gap:6px;justify-content:center}
 .wheel-kinds button{flex:1}
 .wheel-kinds [aria-pressed=true]{border-color:#52dccc;color:#9cf4df}
@@ -18,7 +18,8 @@
 .wheel-currency.warrants{color:#c6a8ff}
 .shop-wheel table + table{margin-top:12px}
 .wheel-result small{display:block;color:#a6dace}
-.shop-wheel details{text-align:start}
+.shop-wheel details{text-align:start;min-width:0;overflow-x:auto}
+#hp-shop:has(.shop-wheel){scrollbar-gutter:stable}
 .shop-wheel summary{cursor:pointer;padding:10px 0}
 .shop-wheel table{width:100%;text-align:center;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .shop-wheel th,.shop-wheel td{padding:5px 2px;border-bottom:1px solid #314750}
