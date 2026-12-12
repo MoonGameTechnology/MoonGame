@@ -47,6 +47,8 @@ describe.skipIf(!available)('Caddy release security acceptance', () => {
     ['CVE-2026-111943', 'stdlib'],
     ['CVE-2026-114437', 'github.com/go-chi/chi/v5'],
     ['CVE-2026-116591', 'github.com/klauspost/compress'],
+    ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
+    ['CVE-2026-78661', 'golang.org/x/net'],
   ])('rejects the vulnerable Caddy dependency %s', (VulnerabilityID, PkgName) => {
     expect(acceptance(binary([{ VulnerabilityID, PkgName }]))).toBe(1);
   });
