@@ -90,6 +90,48 @@ describe('публичный профиль и устаревшие ответы
       authorizedBase: async () => ({ base: 'https://server', token: 'session' }),
     };
   }
+  it('редактор из Арсенала переставляет и снимает медали, сохраняет только по кнопке', async () => {
+    const root = fakeOverlay();
+    const seen: unknown[] = [];
+    const account = { ...publicData('Owner'), progress: { wins: 1, matches: 20, registered: 1 } };
+    account.slots[9] = 'first';
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/profiles/me')) {
+        const value = JSON.parse(String(init?.body));
+        seen.push(value);
+        return { ok: true, json: async () => ({ ...account, ...value }) };
+      }
+      return { ok: true, json: async () => url.endsWith('/profiles') ? account : { medals: [] } };
+    });
+    const api = initProfile(host(root));
+    api.open(undefined, 'medals');
+    await tick();
+    const click = (dataset: Record<string, string>) =>
+      root.fire({ closest: (s: string) => s === 'button' ? { dataset } : null });
+    expect(root.html()).toMatch(/data-pstab="medals"[^>]*aria-selected="true"/);
+    expect(root.html()).toContain('data-slot="0"');
+    click({ medal: 'service' });
+    click({ medal: 'shield' }); // Не заслужена.
+    click({ medal: 'contribution' });
+    click({ ps: 'earlier' });
+    click({ ps: 'earlier' });
+    click({ ps: 'later' });
+    click({ medal: 'first' }); // Выбор уже надетой медали.
+    expect(root.html()).toMatch(/data-slot="0" aria-pressed="true"/);
+    click({ ps: 'remove' });
+    expect(seen).toHaveLength(0);
+    click({ ps: 'save' });
+    await tick();
+    const expected = defaultAppearance();
+    expected.slots[0] = 'contribution';
+    expected.slots[1] = 'service';
+    expect(seen).toEqual([expected]);
+    click({ ps: 'remove' });
+    click({ ps: 'cancel' });
+    expect(root.html()).toContain('data-slot="1"');
+    expect(root.html()).not.toContain('data-ps="save"');
+  });
+
   it.each([
     { kind: 'none', action: '/friends/request', body: { callsign: 'Other' }, label: 'friends.profile.add', result: 'friends.sent' },
     { kind: 'incoming', action: '/friends/other-id/accept', body: {}, label: 'friends.profile.accept', result: 'friends.profile.connected' },

@@ -15,6 +15,10 @@ window.__heroArsenalTest = {
   seed: () => __heroProfile.saveSectorProgress({ ...__heroProfile.sectorProgress, research: 10000,
     heroTokens: { ...__heroProfile.sectorProgress.heroTokens, commander: 100 } }),
   read: () => __heroProfile.sectorProgress,
+  uniform: () => applyProfilePortrait({
+    portrait: 10,
+    slots: ['legend', 'map', 'shield', 'rescue', 'service', 'first', 'flawless', 'colony', ...Array(7).fill(null)],
+  }),
   openSector: (hero) => __openSectorZero({ hero }),
   back: () => stepBack(false),
   matchReward: () => {
@@ -67,6 +71,7 @@ try {
       assert((await popup.boundingBox()).width < width);
       await popup.locator('.btn-x').click();
       assert(await card.evaluate(el => el === document.activeElement));
+      await page.evaluate(() => window.__heroArsenalTest.uniform());
       await page.locator('[data-ar-cat="heroes"]').click();
       const heroes = page.locator('.ar-grid');
       if (width < 600) {
@@ -79,6 +84,19 @@ try {
         assert.equal(await page.locator('.ar-hero-detail').count(), 0);
       }
       await page.locator('[data-ar-hero="commander"]').click();
+      const uniform = page.locator('.ar-parade');
+      assert.equal(await uniform.locator('.ps-pin').count(), 5);
+      assert.equal(await uniform.locator('.ps-ribbon').count(), 3);
+      assert(await uniform.locator('img').evaluate(async img => {
+        await img.decode();
+        const face = img.getBoundingClientRect();
+        const rack = img.nextElementSibling.getBoundingClientRect();
+        return Math.abs(face.width - face.height) < 1 && rack.width > 0 &&
+          rack.left >= face.left + face.width / 2 && rack.right < face.right && rack.bottom < face.bottom;
+      }));
+      await uniform.locator('[data-ar-medals]').click();
+      await page.locator('#profile.show [data-pstab="medals"][aria-selected="true"]').waitFor();
+      await page.locator('#profile .pf-close').click();
       const skill = page.locator('.ar-hero-skill').first();
       await skill.click();
       const info = page.locator('.ar-skill-dialog[open]');

@@ -1,3 +1,6 @@
+import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
+import { wornMedals } from '../../decisions/playerProfile';
+import { paradePortrait } from './profileStudio';
 import { activeCardRank, cardDescription, cardRankLabel } from './heroCardLabels';
 import { isHeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
 import { HERO_COPY_SHARDS, mergeHeroCopies } from '../../packages/protocol/src/commanderCollection';
@@ -10,6 +13,7 @@ import { cardProgress, collectionRarity } from './arsenalRarity';
 import { esc } from './format';
 
 interface PresetView {
+  commander?: ProfileAppearance;
   presets?: HeroSkillPresets;
   heroProgress?: import('../../packages/shared-core/src/util/heroSkillPreset').GalacticHeroProgress;
   presetSlot?: number;
@@ -62,7 +66,10 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
   const cost = progress ? nextHeroStarCost(progress.stars, layout.slots) : undefined;
   const collection = progress?.copies && progress.shards !== undefined
     ? { stars: progress.stars, copies: progress.copies, shards: progress.shards } : undefined;
-  const starPanel = collection ? `<div class="ar-hero-match">${cardProgress(collection.stars, layout.slots)}<div>${t('collection.shards', { n: collection.shards })} / ${HERO_COPY_SHARDS}</div>
+  const commander = id === 'commander' ? view.commander : undefined;
+  const medalCount = commander ? wornMedals(commander).length : 0;
+  const rating = progress ? cardProgress(progress.stars, layout.slots) : '';
+  const starPanel = collection ? `<div class="ar-hero-match">${commander ? '' : rating}<div>${t('collection.shards', { n: collection.shards })} / ${HERO_COPY_SHARDS}</div>
     <p>${t('collection.copies', { n: collection.copies[1] ?? 0 })}</p>${collection.stars > 0 && collection.stars < layout.slots
       ? `<button class="btn-second" data-ar-star="${esc(id)}" data-from="${collection.stars}"${disabled || !mergeHeroCopies(collection, collection.stars, layout.slots) ? ' disabled' : ''}>${t('collection.merge', { n: collection.stars + 1 })}</button>` : ''}</div>` : progress ? `<div class="ar-hero-match"><b>★ ${progress.stars} / ${layout.slots}</b> · ${t('hero.star.tokens', { n: progress.tokens ?? 0 })}${cost === undefined ? '' : ` <button class="btn-second" data-ar-star="${esc(id)}" data-from="${progress.stars}"${disabled || (progress.tokens ?? 0) < cost ? ' disabled' : ''}>${t('hero.star.raise', { n: cost })}</button>`}</div>` : '';
   const tiles = slots.map((key, index) => index >= open
@@ -82,7 +89,15 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     picker = `<div class="ar-skill-picker">${description}<h4>${t('hero.slot.pool')}</h4><div class="ar-skill-tiles">${choices || `<p>${t('hero.abil.empty')}</p>`}</div>${remove}</div>`;
   }
   const rarity = collectionRarity('hero', id);
-  return `<article class="ar-hero-detail" style="--rar:${rarity.color}"><header>${heroPortraitHtml(id)}<div><h3 id="ar-dt-title">${esc(tData(hero.name))}</h3>${rarity.label}</div></header><p>${esc(t(hero.description ?? ''))}</p>
+  const name = `<h3 id="ar-dt-title">${esc(tData(hero.name))}</h3>${rarity.label}`;
+  const header = commander
+    ? `<header class="ar-parade-title"><div>${name}</div>${rating}</header>
+       <div class="ar-parade">${paradePortrait(commander)}
+         <div class="ar-parade-caption"><span>${t('profile.worn', { n: medalCount })}</span>
+           <button type="button" class="btn-link" data-ar-medals>${t(medalCount > 1 ? 'profile.reorder' : 'profile.collection')} →</button></div>
+       </div>`
+    : `<header>${heroPortraitHtml(id)}<div>${name}</div></header>`;
+  return `<article class="ar-hero-detail" style="--rar:${rarity.color}">${header}<p>${esc(t(hero.description ?? ''))}</p>
       ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
       ${view.presetFailed ? `<p role="status">${t('arsenal.failed')} <button class="btn-second" data-ar-preset-retry aria-label="${esc(t('arsenal.heroes.retry'))}">↻</button></p>` : ''}
       <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p></div>

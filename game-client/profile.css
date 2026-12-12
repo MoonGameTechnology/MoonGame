@@ -239,36 +239,59 @@
   background: var(--sf-panel);
   box-shadow: var(--sf-shadow);
 }
-#profile .ps-stage {
+.ps-stage {
   position: relative;
   aspect-ratio: 1;
   background: radial-gradient(ellipse at 50% 22%, #334b60 0%, #162739 53%, #0b1826 100%);
   overflow: hidden;
 }
-#profile .ps-portrait {
+.ps-stage > .ps-portrait {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-/* The rack on the tunic: the same 5 × 3 as the slots, placed and sized by `tunicFit`. */
-#profile .ps-cloth {
+/* Portrait and magnified preview share the same rectangular tunic coordinates. */
+.ps-cloth {
   position: absolute;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0 1%;
+  left: var(--rack-x);
+  top: var(--rack-y);
+  width: var(--rack-width);
+  transform: rotate(var(--rack-angle)) skewX(-1.5deg);
   transform-origin: top left;
-}
-/* A pin is taller than its medal's 3 × 4 cell: the medal is drawn 1.2× its cell, which cuts
-   the picture's empty margins, and hangs from the pin's top edge by its ribbon. Neighbours
-   almost touch, rows do not overlap. */
-#profile .ps-pin {
-  display: block;
-  aspect-ratio: 2/3;
-  min-width: 0;
+  filter: brightness(1.09) saturate(1.04);
   container-type: inline-size;
-  transform: rotate(-0.5deg);
 }
+.ps-pins,
+.ps-ribbons {
+  display: flex;
+  align-items: flex-start;
+}
+.ps-pin {
+  position: relative;
+  width: 20%;
+  aspect-ratio: 1 / 1.57;
+  filter: drop-shadow(0.32cqi 0.65cqi 0.28cqi #000e) drop-shadow(0.75cqi 1.4cqi 1cqi #010103bc);
+}
+.ps-ribbons {
+  gap: 0.45%;
+  margin-bottom: 1.3%;
+  filter: drop-shadow(0.45cqi 0.9cqi 0.4cqi #010409ed);
+}
+.ps-ribbons:has(+ .ps-pins) {
+  margin-bottom: 3.5%;
+}
+.ps-ribbon {
+  width: 19.45%;
+  aspect-ratio: 3.04;
+  background:
+    linear-gradient(#fff5, transparent 17%, #0001 68%, #0007 92%, #000a),
+    repeating-linear-gradient(90deg, transparent 0 0.58cqi, #01031448 0.68cqi 1.12cqi),
+    linear-gradient(90deg, var(--cloth) 0 9%, var(--edge-thread) 9% 15%, var(--cloth) 15% 44%,
+      var(--stripe) 44% 56%, var(--cloth) 56% 85%, var(--edge-thread) 85% 91%, var(--cloth) 91%);
+  box-shadow: inset 0 0.32cqi #b3a58177, inset 0.26cqi 0 #fce4b967, inset -0.4cqi 0 #0006;
+}
+.ps-stage .ps-medal,
 :is(#profile, #medal-rewards) .ps-medal {
   position: relative;
   display: inline-block;
@@ -296,23 +319,12 @@
   text-shadow: 0 0.5px 0.3px #18120a;
   box-shadow: 0 0.4px 0.5px #0008;
 }
-/* `--rx`/`--ry` (from `medalEmblem`): where this medal's ribbon starts in its picture. */
-#profile .ps-pin .ps-medal {
-  --k: 1.2;
-  display: block;
-  width: 100%;
-  height: auto;
-  transform-origin: 50% 0;
-  transform: translate(
-      calc((0.5 - var(--rx, 0.5)) * var(--k) * 100%),
-      calc(2% - var(--ry, 0.06) * var(--k) * 100%)
-    )
-    scale(var(--k));
-  filter: drop-shadow(0.3px 0.55px 0.25px #01050ac9) drop-shadow(0.55px 1.1px 0.65px #050b12a6);
-}
-/* The numeral is part of the drawing: it keeps the drawing's proportion at any medal size. */
-#profile .ps-pin .ps-medal i {
-  font-size: 20cqi;
+/* Hang from the ribbon hook, not the differently padded centres of the atlas cells. */
+:is(#profile, .ps-stage) .ps-pin .ps-medal {
+  position: absolute;
+  width: 115%;
+  left: calc(50% - var(--rx) * 115%);
+  top: calc(-1 * var(--ry) * 98%);
 }
 /* A narrow card drops the count under the callsign instead of breaking the callsign. */
 #profile .ps-caption {
@@ -382,7 +394,7 @@
   color: var(--sf-hi);
   box-shadow: inset 0 0 0 1px var(--sf-accent);
 }
-/* Uniform slots, 5 × 3: the chosen one glows, a medal just put in it pops. */
+/* Only occupied positions appear, in order from the clasp. */
 #profile .ps-slots {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -397,23 +409,65 @@
   display: grid;
   place-items: center;
 }
-#profile .ps-slots button > span:not(.ps-medal) {
-  font-size: 22px;
-  color: var(--sf-dim);
-}
 #profile .ps-slots small {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--sf-dim);
 }
 #profile .ps-studio .ps-slots button[aria-pressed='true'] {
   box-shadow: var(--sf-glow);
 }
-#profile .ps-studio [data-ps='remove'] {
-  margin-bottom: 6px;
-  font-weight: 600;
+#profile .ps-order {
+  padding: 10px;
+  border: 1px solid var(--sf-edge);
+  border-radius: 12px;
+  background: var(--sf-card);
+  scroll-margin-block: 70px 12px;
+}
+#profile .ps-zoom {
+  position: relative;
+  overflow: hidden;
+  max-width: 360px;
+  aspect-ratio: 1.94;
+  margin: 0 auto;
+  border: 1px solid var(--sf-edge);
+  border-radius: 9px;
+}
+#profile .ps-zoom .ps-stage {
+  position: absolute;
+  width: 275%;
+  left: calc(50% - 2.75 * (var(--rack-x) + var(--rack-width) / 2));
+  /* Centre the rack in a 1.94:1 window even on the lower-cut season tunic.
+     One pin row is 31.4% of the rack width. Each ribbon row adds about 9%. */
+  top: calc(50% - 2.75 * 1.94 * (var(--rack-y) + var(--rack-width) * var(--half-rack, 0.157)));
+}
+#profile .ps-zoom .ps-stage:has(.ps-ribbons) {
+  --half-rack: 0.206;
+}
+#profile .ps-zoom .ps-stage:has(.ps-ribbons + .ps-ribbons) {
+  --half-rack: 0.245;
+}
+#profile .ps-selection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--sf-dim);
+  font-size: 14px;
+}
+#profile .ps-selection b {
+  display: block;
+  color: var(--sf-hi);
+  font-size: 16px;
+}
+#profile .ps-order-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#profile .ps-order-actions button {
+  padding: 4px 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 /* Portraits as a grid without an inner scroll; the chosen one has a frame and a tick. */
 #profile .ps-portraits {

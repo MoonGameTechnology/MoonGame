@@ -6,6 +6,8 @@
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
  * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
+import { paradePortrait } from './profileStudio';
+import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml } from './currencyIcons';
 import type {
   MetaEconomyView,
@@ -84,13 +86,13 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
 }
 
 /** До загрузки коллекции звёзды неизвестны. Ноль означает закрытого героя. */
-export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number): string {
+export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number, commander?: ProfileAppearance): string {
   const def = data.heroes[key];
   const rarity = collectionRarity('hero', key);
   const progress = stars === undefined ? '' : cardProgress(stars, heroSkillLayout(key, data).slots);
   return (
     `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
+    `<span class="ar-art">${key === 'commander' && commander ? paradePortrait(commander) : heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
   );
 }
 

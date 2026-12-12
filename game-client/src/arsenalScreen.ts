@@ -1,3 +1,4 @@
+import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createSkillDialog } from './arsenalSkillDialog';
 import { arsenalSkillName } from './arsenalSkills';
@@ -138,6 +139,7 @@ export type ArsenalConfirm =
 
 /** Everything one paint needs. Pure input of `arsenalHtml` / `arsenalDetailHtml`. */
 export interface ArsenalState {
+  commander?: ProfileAppearance;
   upgradeResult?: import('../../packages/protocol/src/metaEconomyView').MetaCommandReceipt['moduleUpgrade'];
   /** The collection shown: the account's, or the starter preview. */
   items: readonly ArsenalItem[];
@@ -510,6 +512,8 @@ export function arsenalDetailHtml(s: ArsenalState): string {
 
 /** What the tab needs from the hub. */
 export interface ArsenalHost {
+  commander?(): ProfileAppearance | undefined;
+  editMedals?(): void;
   /** The tab's container (`#hp-arsenal`) — painted and click-delegated here. */
   root(): HTMLElement;
   /** The phone sheet (`#arsenal-sheet`), a child of the hub outside its scrolling body. */
@@ -719,6 +723,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       category,
       query,
       hero: selected.heroes,
+      commander: host.commander?.(),
       scientist: selected.scientists,
       stock: selected.stock,
       ...presetClient.state(),
@@ -733,10 +738,12 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
   }
 
   let shownWarrants = 0;
+  let shownCommander: ProfileAppearance | undefined;
 
   function paint(): void {
     const s = state();
     shownWarrants = s.warrants ?? 0;
+    shownCommander = s.commander;
     paintArsenalPanels(host, s, sheetOpen);
     skillDialog.refresh(s);
     if (s.upgradeResult?.success) detailBox()?.querySelector?.('.mi-reward')?.scrollIntoView?.({ block: 'start' });
@@ -823,6 +830,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     const el = (ev.target as HTMLElement).closest<HTMLElement>('button, [data-ar-close]');
     if (!el || (el as HTMLButtonElement).disabled) return;
     const d = el.dataset;
+    if (d.arMedals !== undefined) return host.editMedals?.();
     if (d.arSkillInfo) return skillDialog.show(el);
     if (d.arClose !== undefined) return close();
     if (d.arCat) {
@@ -934,7 +942,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       paint();
     },
     repaint: () => {
-      if ((host.warrants?.() ?? 0) !== shownWarrants) paint();
+      if ((host.warrants?.() ?? 0) !== shownWarrants || host.commander?.() !== shownCommander) paint();
     },
     isOpen: () => sheetOpen || skillDialog.isOpen(),
     closeTop: () => skillDialog.isOpen() ? skillDialog.close() : close(),

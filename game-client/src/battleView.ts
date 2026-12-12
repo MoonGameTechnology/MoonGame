@@ -12,6 +12,7 @@
  * прицел «Отступить всем» и нажатия по плиткам окна. Мир, своё место, имена мест и сторон
  * модуль получает хуками.
  */
+import { commanderFace } from './commanderPortrait';
 import { hoursToMs, type GameState } from '../../packages/shared-core/src/index';
 import { inspectBattle } from '../../packages/shared-core/src/state/battleReadout';
 import { createBattleModel } from '../../packages/client/src/index';
@@ -68,7 +69,7 @@ function sideIcon(side: Side, color: string): string {
   const hero = fleetId
     ? Object.values(s.heroes ?? {}).find((h) => h.fleetId === fleetId && h.alive !== false)
     : undefined;
-  const face = hero ? heroPortraitHtml(hero.archetype) : '';
+  const face = hero ? heroPortraitHtml(hero.archetype, hero.owner === game.me() ? commanderFace(hero.archetype) : undefined) : '';
   if (face) return face;
   let lead: string | undefined;
   let best = -Infinity;

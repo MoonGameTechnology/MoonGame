@@ -3,6 +3,7 @@
  * входа с карты. Что значит кольцо, решает `decisions/heroRing.ts`; здесь только разметка и
  * срок возвращения этого героя (с капсулой — короче).
  */
+import { commanderFace } from './commanderPortrait';
 import { heroRing, type HeroRing } from '../../decisions/heroRing';
 import { heroRespawnHours, hoursToMs, type GameState } from '../../packages/shared-core/src/index';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
@@ -34,7 +35,7 @@ export function ringedPortraitHtml(archetype: string | undefined, ring: HeroRing
       ? `<circle ${circle} stroke-dasharray="${Math.round(ring.frac * 1000) / 10} 100"/>`
       : '';
   return (
-    `<span class="hw-ring t-${ring.tone}">${heroPortraitHtml(archetype)}` +
+    `<span class="hw-ring t-${ring.tone}">${heroPortraitHtml(archetype, commanderFace(archetype))}` +
     `<svg viewBox="0 0 40 40" aria-hidden="true"><circle class="hw-track" cx="20" cy="20" r="18.5"/>${arc}</svg></span>`
   );
 }
