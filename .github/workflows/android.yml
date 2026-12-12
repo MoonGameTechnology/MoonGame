@@ -182,7 +182,7 @@ jobs:
       - name: Assert the APK is a non-debuggable release build
         run: |
           APK=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
-          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          BT=$(find -L "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
           if "$ANDROID_HOME/build-tools/$BT/aapt" dump badging "$APK" | grep -q '^application-debuggable'; then
             echo "::error::The release APK is debuggable. Refusing to ship."
             exit 1
@@ -307,7 +307,7 @@ jobs:
       - name: Assert the APK is a non-debuggable release build
         run: |
           APK=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
-          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          BT=$(find -L "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
           if "$ANDROID_HOME/build-tools/$BT/aapt" dump badging "$APK" | grep -q '^application-debuggable'; then
             echo "::error::The release APK is debuggable. Refusing to ship."
             exit 1
@@ -334,7 +334,7 @@ jobs:
           KEYSTORE_FILE=$(mktemp "$KEYSTORE_DIRECTORY/apk-release.XXXXXX.p12")
           trap 'rm -f "$KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          BT=$(find -L "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
           APKSIGNER="$ANDROID_HOME/build-tools/$BT/apksigner"
           mkdir -p release
           "$ANDROID_HOME/build-tools/$BT/zipalign" -P 16 -f 4 mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
