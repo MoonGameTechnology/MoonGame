@@ -41,7 +41,7 @@ FAILED="$STATE_DIR/failed-images"
 HISTORY="$STATE_DIR/deploy-history"
 RELEASES="$STATE_DIR/releases"
 CURRENT="$STATE_DIR/current"
-HEALTH_PORT="${PORT:-8788}"
+# shellcheck source=deploy/release-state.sh
 . "$HERE/release-state.sh"
 TLS=0
 if release_tls "$ENV_FILE"; then TLS=1; fi

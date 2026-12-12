@@ -28,7 +28,6 @@ REPO_BRANCH="${REPO_BRANCH:-main}"
 INSTALL_DIR="/opt/moongame"
 SERVICE_USER="root"
 SERVICE_NAME="moongame"
-DOCKER_COMPOSE_FILE="$INSTALL_DIR/deploy/docker-compose.yml"
 ENV_FILE="$INSTALL_DIR/deploy/server.env"
 
 # Параметры сервера. INTERNAL_IP определяется автоматически; внешние адрес/порт
@@ -143,8 +142,11 @@ fi
 # ловушка, что описана в env-keys.sh.
 if ! command -v age &> /dev/null; then
     log_info "Установка age (шифрование бэкапов)..."
-    apt-get install -y age && log_success "age установлен" \
-        || log_error "age не установился — бэкапы придётся настроить вручную (см. deploy/README.md)"
+    if apt-get install -y age; then
+        log_success "age установлен"
+    else
+        log_error "age не установился — бэкапы придётся настроить вручную (см. deploy/README.md)"
+    fi
 fi
 
 # Compose нужен как ПЛАГИН (`docker compose`) — именно его зовут и systemd-юнит, и
@@ -207,7 +209,7 @@ chown $SERVICE_USER:$SERVICE_USER "$INSTALL_DIR"
 # Клонирование репозитория
 log_info "Клонирование репозитория..."
 cd "$INSTALL_DIR"
-git clone --branch $REPO_BRANCH $REPO_URL .
+git clone --branch "$REPO_BRANCH" -- "$REPO_URL" .
 chown -R $SERVICE_USER:$SERVICE_USER "$INSTALL_DIR"
 log_success "Репозиторий клонирован"
 
@@ -430,12 +432,12 @@ systemctl start $SERVICE_NAME
 log_info "Проверка здоровья сервера..."
 
 for i in {1..180}; do
-    if curl -sf http://localhost:$INTERNAL_PORT/health &>/dev/null; then
+    if curl -sf "http://localhost:$INTERNAL_PORT/health" &>/dev/null; then
         echo ""
         log_success "Сервер готов к работе!"
         break
     fi
-    if [ $i -eq 180 ]; then
+    if [ "$i" -eq 180 ]; then
         echo ""
         log_error "Сервер не отвечает. Причина будет в логах контейнера:"
         log_error "  moongame logs"

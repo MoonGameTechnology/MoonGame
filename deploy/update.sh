@@ -35,7 +35,6 @@ LAST_GOOD="$REPO_DIR/.last-good-image"
 # от `systemctl restart`) его не видят — передаём явно, иначе POSTGRES_PASSWORD
 # схлопнется в дефолт `void`.
 ENV_FILE="$DEPLOY_DIR/server.env"
-HEALTH_PORT="${PORT:-8788}"
 HEALTH_TRIES="${HEALTH_TRIES:-30}"
 
 # АВТОДЕПЛОЙ (ZTP-1.2): на таком хосте этот файл — одна из нескольких версий `deploy/`,
@@ -52,6 +51,7 @@ fi
 # Учётка мигратора (`DB_MIGRATION_URL`, docs/security/zero-trust-rollout.md) лежит в
 # отдельном файле рядом с `server.env`, но игровому контейнеру не передаётся.
 MIGRATION_ENV="${MIGRATION_ENV:-$(dirname "$ENV_FILE")/migration.env}"
+# shellcheck source=deploy/release-state.sh
 . "$DEPLOY_DIR/release-state.sh"
 TLS=0
 DOMAIN="$(release_effective "$ENV_FILE" DOMAIN)"
@@ -204,6 +204,7 @@ if [ -n "${VOID_IMAGE:-}" ]; then
   backup_env
   ensure_env_keys "$ENV_FILE"
 
+  # shellcheck source=deploy/production-preflight.sh
   . "$DEPLOY_DIR/production-preflight.sh"
   if ! production_preflight "$ENV_FILE"; then restore_env; exit 1; fi
 
@@ -293,6 +294,7 @@ run_as_owner git -C "$REPO_DIR" merge --ff-only "origin/$BRANCH"
 backup_env
 ensure_env_keys "$ENV_FILE"
 
+# shellcheck source=deploy/production-preflight.sh
 . "$DEPLOY_DIR/production-preflight.sh"
 if ! production_preflight "$ENV_FILE"; then restore_env; exit 1; fi
 
@@ -319,11 +321,11 @@ fi
 
 # The source-build path also needs a separate migration before the runtime starts.
 if [ "$(env_value DB_AUTO_MIGRATE)" = 0 ]; then
-  [ -n "$BUILT_IMAGE" ] && migrate_db "$BUILT_IMAGE" || {
+  if [ -z "$BUILT_IMAGE" ] || ! migrate_db "$BUILT_IMAGE"; then
     restore_env
     echo '[✗] Миграция не прошла — работающий сервер не перезапущен.' >&2
     exit 1
-  }
+  fi
 fi
 
 echo "[*] Перезапускаем сервер на новом образе..."
