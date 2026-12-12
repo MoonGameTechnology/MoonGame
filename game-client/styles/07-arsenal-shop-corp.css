@@ -500,3 +500,13 @@ span.ar-fchip{cursor:default;}
 
 #shop-catalog{display:flex;flex-direction:column;gap:inherit;min-width:0;}
 .shop-inpage{display:block;width:100%;max-width:640px;aspect-ratio:16/9;height:auto;flex:none;align-self:center;border:0;}
+/* VK InPage requires 256×144 on desktop and 340×255 on mobile. */
+@container shop (width < 256px) {
+  .shop-inpage{display:none;}
+}
+@media (max-width:719px), (pointer:coarse) {
+  .shop-inpage{aspect-ratio:4/3;}
+  @container shop (width < 340px) {
+    .shop-inpage{display:none;}
+  }
+}
