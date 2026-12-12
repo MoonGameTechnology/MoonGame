@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { readFileSync } from 'node:fs';
 
 import type { Fleet, GameState } from '../../packages/shared-core/src/index';
+import { MIN_SCALE } from '../../packages/client/src/camera';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { countdownHMS } from './format';
 import { isEmplacementFleet } from '../../decisions/emplacement';
@@ -292,13 +293,17 @@ describe('REFM-234 — метки забега', () => {
   });
 
   it('marks own active and queued heroes at the ordered world until deployment clears', async () => {
-    const { marks, env, frame, home, at, patch, t } = await boot();
+    const { marks, camera, env, frame, home, at, patch, t } = await boot();
     const order = { target: 'fleet', landingNode: home.id, readyAt: env.world.time + 3_600_000 };
     patch({ heroes: {
       active: { owner: 'p1', mobilization: order },
       waiting: { owner: 'p1', mobilization: { target: home.id, queued: true } },
       enemy: { owner: 'p2', mobilization: order },
     } });
+    camera.setView({ scale: MIN_SCALE, x: 0, y: 0 });
+    marks.drawHeroMobilizations();
+    expect(frame.calls).toHaveLength(0);
+    camera.setView({ scale: MIN_SCALE + 0.01, x: 0, y: 0 });
     marks.drawHeroMobilizations();
     const labels = frame.named('fillText');
     expect(labels).toHaveLength(2);
