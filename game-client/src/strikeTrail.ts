@@ -37,6 +37,11 @@
  */
 import type { ShuttleStrike, StrikeBase, UnitStack } from '../../packages/shared-core/src/index';
 
+/** База вылета размеченным адресом — как у прицела из ангара. */
+export function strikeFrom(st: ShuttleStrike): { planetId: string } | { fleetId: string } {
+  return st.base.kind === 'planet' ? { planetId: st.base.id } : { fleetId: st.base.id };
+}
+
 /** Точка на карте (мировые координаты). */
 export interface XY {
   x: number;

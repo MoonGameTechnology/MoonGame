@@ -188,6 +188,7 @@ import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawHero
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
 import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawHeroMobilizations, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
 import { drawFlightTags } from './flightTag';
+import { strikeFrom } from './strikeTrail';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
 import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
@@ -1742,11 +1743,6 @@ function strikeSquadron(st: ShuttleStrike): Squadron {
     ...(st.cargo ? { cargo: st.cargo } : {}),
     ...(st.damage ? { damage: st.damage } : {}),
   };
-}
-
-/** База вылета размеченным адресом — как у прицела из ангара. */
-function strikeFrom(st: ShuttleStrike): { planetId: string } | { fleetId: string } {
-  return st.base.kind === 'planet' ? { planetId: st.base.id } : { fleetId: st.base.id };
 }
 
 /** Эскадра взведённого прицела удара: из ангара или в воздухе (`strikeAim.strikeId`). */
