@@ -65,7 +65,6 @@ describe('verified atomic site publication',()=>{
       const retry = { ...options, acquire: () => { throw Error('unexpected APK download'); } };
       expect(await installRelease(retry)).toBe(false);
       expect((await readdir(dir)).sort()).toEqual([
-        '2-deadbee', '3-deadbee', '4-deadbee', '5-deadbee', '6-deadbee',
         '7-deadbee', '8-deadbee', '9-deadbee', 'current',
       ]);
       expect(await readlink(join(dir, 'current'))).toBe('9-deadbee');

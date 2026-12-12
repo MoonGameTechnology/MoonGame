@@ -104,7 +104,7 @@ for pin in "$@"; do
   protected["$id"]=1
 done
 
-# Select distinct revisions, not five image IDs: a rebuild of the same revision
+# Select distinct revisions, not individual image IDs: a rebuild of the same revision
 # must not evict an extra rollback revision. Keep all images of retained revisions.
 if [ "${#records[@]}" -gt 0 ]; then
   ordered="$(printf '%s\n' "${records[@]}" | LC_ALL=C sort -k1,1nr -k2,2 -k3,3)" || fail E_IMAGE_PRUNE_INVENTORY
@@ -113,7 +113,7 @@ if [ "${#records[@]}" -gt 0 ]; then
     [ -z "${revision_seen[$key]:-}" ] || continue
     revision_seen["$key"]=1
     count="${revision_count[$repo]:-0}"
-    if [ "$count" -lt 5 ]; then
+    if [ "$count" -lt 3 ]; then
       retained["$key"]=1
       revision_count["$repo"]=$((count + 1))
     fi
