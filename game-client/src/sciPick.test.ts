@@ -137,6 +137,17 @@ describe('совет учёных — разметка окна', () => {
     expect(html).toContain('id="sp-go" disabled');
   });
 
+  it('ставит открытого учёного перед закрытыми и явно помечает доступность', () => {
+    const [locked, open] = ids();
+    const html = sciPickBodyHtml([], data, branchLabel, {
+      thresholds: { [locked!]: 100, [open!]: 100 }, shards: { [open!]: 100 },
+    });
+    expect(html).toContain(`class="sp-card available" data-spadd="${open}">`);
+    expect(html).toContain(`class="sp-available">${t('tech.state.open')}</span>`);
+    expect(html).toContain(`data-spadd="${locked}" disabled`);
+    expect(html.indexOf(`data-spadd="${open}"`)).toBeLessThan(html.indexOf(`data-spadd="${locked}"`));
+  });
+
   it('полный совет открывает подтверждение', () => {
     const html = sciPickBodyHtml(ids().slice(0, COUNCIL_SIZE), data, branchLabel);
     expect(html).not.toContain('sp-slot empty');
