@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { afterAll, describe, expect, it } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import { TUTORIAL_MEDAL } from './profileArt';
@@ -26,12 +27,12 @@ describe('medal reward window', () => {
     const one = medalRewardsHtml([first]);
     expect(one).toContain('Первый рубеж');
     expect(one).toContain('III степень');
-    expect(one).toContain('+10 ◆ · +20 ⌖ · +50 опыта');
+    expect(one).toContain(`+10 ${currencyIcon('sovereigns')} · +20 ${currencyIcon('warrants')} · +50 опыта`);
     expect(one).not.toContain('Всего');
     const two = medalRewardsHtml([first, tutorial]);
     expect(two).toContain(TUTORIAL_MEDAL);
-    expect(two).toContain('<em>+10 ◆</em>');
-    expect(two).toContain('Всего: +20 ◆ · +20 ⌖ · +50 опыта');
+    expect(two).toContain(`<em>+10 ${currencyIcon('sovereigns')}</em>`);
+    expect(two).toContain(`Всего: +20 ${currencyIcon('sovereigns')} · +20 ${currencyIcon('warrants')} · +50 опыта`);
     expect(two).toContain('data-mreward="ok"');
   });
 

@@ -15,6 +15,7 @@
  * Форма REFM: разметка и подсчёт места чистые (`endScreenHtml`, `placementOf`), уход из
  * матча — дело хоста (сеть, туры, хаб), модуль только сообщает, что выбрал игрок.
  */
+import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createMatchRewardsPanel, type MatchRewardsReader } from './metaMatchRewards';
 import { createMatchLikesPanel, httpMatchLikes, type MatchLikesClient } from './matchLikesPanel';
 import { missionLabelN } from '../../decisions/missionView';
@@ -128,9 +129,9 @@ export function endScreenHtml(
   // придёт (п. 4.5.1).
   const double =
     end.runSummary && view.double
-      ? `<button class="es-btn ad" data-es="double">${t('sector-zero.prep.double', { n: view.double.research, m: view.double.warrants })}</button>`
+      ? `<button class="es-btn ad" data-es="double">${currencyHtml(t('sector-zero.prep.double', { n: view.double.research, m: view.double.warrants }))}</button>`
       : '';
-  const note = view.note ? `<p class="es-note" role="status">${esc(view.note)}</p>` : '';
+  const note = view.note ? `<p class="es-note" role="status">${currencyHtml(view.note)}</p>` : '';
   // Формулировка «ещё раз» честна по режиму: соло перезапускает схватку, сеть — открывает
   // браузер матчей (пересадить тот же стол клиент не может). В боевой сборке одиночной
   // схватки нет (заказ 2026-11-25) — «ещё» после обучения тоже браузер матчей.
@@ -182,7 +183,7 @@ function rewardLine(end: MatchEnd): string {
   if (end.training)
     return `<div class="es-xp">${
       end.trainingReward
-        ? t('training.end.reward', { n: end.trainingReward.research, m: end.trainingReward.warrants })
+        ? currencyHtml(t('training.end.reward', { n: end.trainingReward.research, m: end.trainingReward.warrants }))
         : t(end.won ? 'training.end.reward-taken' : 'training.end.none')
     }</div>`;
   if (end.runReward !== undefined)
@@ -290,7 +291,7 @@ export function runSummaryHtml(r: RunSummary): string {
     // Уничтоженные враги платят Варрантами и при поражении (решение владельца 2026-09-25).
     // До первой волны бой не платит (PVR-6.38) — строки нет, а число уничтоженных и так
     // стоит в сетке итогов (✹).
-    ...(r.killWarrants ? [row('run kills', t('sector-zero.end.kills', { n: r.kills ?? 0 }), `+${r.killWarrants} ⌖`)] : []),
+    ...(r.killWarrants ? [row('run kills', t('sector-zero.end.kills', { n: r.kills ?? 0 }), `+${r.killWarrants} ${currencyIcon('warrants')}`)] : []),
     // PVR-4.7: убитый босс — своей строкой, его именем (ключ по архетипу: у имени свой падеж).
     ...(r.boss ? [row('run', t(`boss.${r.boss.hero}.slain`), `+${r.boss.reward}`)] : []),
   ].join('');
@@ -320,7 +321,7 @@ export function runSummaryHtml(r: RunSummary): string {
       .join('');
   return (
     `<div class="es-run"><ul>${rows}</ul>` +
-    `<div class="es-total"><span>${t('sector-zero.end.total')}</span><b>${t('sector-zero.end.reward', { n: r.total })} · +${r.warrants} ⌖</b></div>` +
+    `<div class="es-total"><span>${t('sector-zero.end.total')}</span><b>${t('sector-zero.end.reward', { n: r.total })} · +${r.warrants} ${currencyIcon('warrants')}</b></div>` +
     `${loot}${next}</div>`
   );
 }

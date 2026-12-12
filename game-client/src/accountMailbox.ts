@@ -1,3 +1,4 @@
+import { currencyHtml } from './currencyIcons';
 import { cardRewardLabel } from './heroCardLabels';
 import type { AccountMail } from '../../packages/protocol/src/accountMail';
 import { LOCALE, t, tData } from '../../localization/runtime';
@@ -73,7 +74,7 @@ export async function openMailbox(
             );
           if (grant?.hull)
             rewards.push(displayUnit(grant.hull) + ' · ' + t('collection.shards', { n: grant.hullShards ?? 0 }));
-          return `<article><time>${esc(new Date(letter.at).toLocaleDateString(LOCALE))}</time><h3>${esc(letter.subject ?? t(subjectKeys[letter.source]))}</h3><p>${rewards.map((reward) => `<strong>${esc(reward)}</strong>`).join(' ')}</p>${letter.claimedAt !== undefined ? `<small>✓ ${t('mail.credited')}</small>` : `<button class="btn-main" data-claim="${esc(letter.id)}">${t('mail.claim')}</button>`}</article>`;
+          return `<article><time>${esc(new Date(letter.at).toLocaleDateString(LOCALE))}</time><h3>${esc(letter.subject ?? t(subjectKeys[letter.source]))}</h3><p>${rewards.map((reward) => `<strong>${currencyHtml(reward)}</strong>`).join(' ')}</p>${letter.claimedAt !== undefined ? `<small>✓ ${t('mail.credited')}</small>` : `<button class="btn-main" data-claim="${esc(letter.id)}">${t('mail.claim')}</button>`}</article>`;
         })
         .join('') || t('mail.empty');
   };

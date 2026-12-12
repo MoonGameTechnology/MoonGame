@@ -158,7 +158,7 @@ span.ar-fchip{cursor:default;}
 .sh-cur{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--sf-edge);
   background:var(--sf-inset);font-weight:600;font-variant-numeric:tabular-nums;}
 .sh-cur i{display:inline-flex;width:16px;height:16px;font-style:normal;align-items:center;justify-content:center;}
-.sh-cur i svg,.sh-sv svg,.sh-sov i svg,.sh-art-sov i svg{width:100%;height:100%;}
+.sh-cur i img,.sh-sv img,.sh-sov i img{width:100%;height:100%;}
 .sh-cur.sov{color:var(--cur-sovereigns);border-color:color-mix(in srgb,var(--cur-sovereigns) 45%,transparent);}
 .sh-cur.war{color:var(--cur-warrants);}
 .sh-cur.prem{color:var(--cur-sovereigns);}
@@ -172,9 +172,6 @@ span.ar-fchip{cursor:default;}
 .sh-tab[aria-selected="true"]{background:var(--sf-sel);color:var(--sf-hi);box-shadow:inset 0 -2px 0 var(--sf-accent);}
 .sh-tab-ic{display:inline-grid;place-items:center;width:18px;font-size:15px;}
 .sh-sv{display:inline-flex;width:16px;height:16px;color:var(--cur-sovereigns);font-style:normal;}
-.sh-gem{display:inline-flex;vertical-align:-2px;width:1em;height:1em;margin:0 1px;color:var(--cur-sovereigns);font-style:normal;}
-.btn-main .sh-gem{color:inherit;}
-.sh-gem svg{width:100%;height:100%;}
 .sh-list{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .sh-hint{margin:0;color:var(--sf-dim);font-size:var(--fs-caption);line-height:1.5;}
 .sh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px;}
@@ -228,6 +225,9 @@ span.ar-fchip{cursor:default;}
   background:linear-gradient(120deg,color-mix(in srgb,var(--cur-sovereigns) 10%,transparent),transparent 65%),var(--sf-card);}
 .sh-prem-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
 .sh-prem-h b{font-size:var(--fs-heading);color:var(--sf-hi);}
+.sh-daily-reward{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--cur-sovereigns) 48%,transparent);border-radius:10px;background:linear-gradient(100deg,#443219,#18212a 82%);}
+.sh-daily-reward strong{font-size:var(--fs-heading);color:var(--cur-sovereigns);line-height:1.4;}
+.sh-daily-reward .btn-main{max-width:100%;white-space:normal;}
 .sh-prem ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 16px;}
 .sh-prem li{position:relative;padding-left:18px;line-height:1.45;}
 .sh-prem li::before{content:"✓";position:absolute;left:0;color:var(--grn);}

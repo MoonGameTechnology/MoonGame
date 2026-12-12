@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { PublicCorpBattleHistory } from './publicCorpBattleHistory';
 import { corpShowcaseHtml } from './corpFacilitiesView';
 /**
@@ -24,7 +25,6 @@ import { corpShowcaseHtml } from './corpFacilitiesView';
  */
 import { LOCALE, t, hasKey } from '../../localization/runtime';
 import { esc, kfmt, nfmt } from './format';
-import { SOV_SVG } from './icons';
 import { averagePlace, leagueKey, winRate, type MetaStats } from './meta';
 import { parseMedals, parseCorpRecord, parseMemberships, sortMembers, type CorpRecord, type CorpMembership, type CorpRole } from './corp';
 import { corpEmblem } from './corpEmblems';
@@ -203,7 +203,7 @@ export function profileHtml(v: ProfileView): string {
     `<div class="pf-who"><div class="pf-nm">${esc(nick)}</div><div class="pf-sub">${sub}</div>${premiumMark(v.premium)}</div>` +
     (v.sovereigns === null
       ? ''
-      : `<div class="pf-cur" title="${esc(t('hub.sovereigns'))}"><i>${SOV_SVG}</i><b>${kfmt(v.sovereigns)}</b><em>+</em></div>`) +
+      : `<div class="pf-cur" title="${esc(t('hub.sovereigns'))}"><i>${currencyIcon('sovereigns')}</i><b>${kfmt(v.sovereigns)}</b><em>+</em></div>`) +
     `</div>` +
     `<div class="pf-body">` +
     (v.studio ?? profileCareerHtml(v)) +

@@ -1,3 +1,4 @@
+import { currencyHtml } from './currencyIcons';
 import { contribution } from '../../decisions/sectorZeroWorkshop';
 import {
   buildModuleCopies,
@@ -38,7 +39,7 @@ export function moduleCopyControls(
 ): string {
   const chosen = buildModuleCopies(items).some((i) => i.itemId === item.itemId);
   const quotes = view.moduleUpgrades?.filter((q) => chosen && q.itemId === item.itemId) ?? [];
-  return `<div class="mi-upgrades">${moduleItemHtml(item)}<div class="ar-acts-row">${chosen ? `<span class="ar-tagline">✓ ${t('module.selected')}</span>` : `<button type="button" class="btn-second" data-ar-select="${esc(item.itemId)}"${busy ? ' disabled' : ''}>${t('module.select')}</button>`}</div>${quotes.map((q) => `<div class="mi-upgrade"><div><b>${q.next === null ? t('module.max') : q.mode === 'stars' ? t('module.star-up', { n: q.next }) : esc(t('rarity.' + q.next))}</b><span>${t('module.cost', { n: nfmt(q.warrants) })} · ${t('module.odds', { n: Math.round(q.chance * 100) })}</span>${q.mode === 'stars' && q.pity ? `<small>${t('module.pity', { n: q.misses, max: q.pity })}</small>` : ''}${q.blueprint ? `<small>${t('module.blueprint', { tier: t('rarity.' + q.blueprint), n: q.blueprintOwned ?? 0 })}</small>` : ''}${q.reason ? `<small class="ar-note">${esc(t('err.' + q.reason.slice(2).toLowerCase().replaceAll('_', '-')))}</small>` : ''}</div><button type="button" class="btn-second" data-ar-upgrade="${esc(item.itemId)}" data-ar-mode="${q.mode}"${busy || q.reason ? ' disabled' : ''}>${q.mode === 'stars' ? t('module.star-up', { n: q.grade + 1 }) : t('module.rarity-up')}</button></div>`).join('')}</div>`;
+  return `<div class="mi-upgrades">${moduleItemHtml(item)}<div class="ar-acts-row">${chosen ? `<span class="ar-tagline">✓ ${t('module.selected')}</span>` : `<button type="button" class="btn-second" data-ar-select="${esc(item.itemId)}"${busy ? ' disabled' : ''}>${t('module.select')}</button>`}</div>${quotes.map((q) => `<div class="mi-upgrade"><div><b>${q.next === null ? t('module.max') : q.mode === 'stars' ? t('module.star-up', { n: q.next }) : esc(t('rarity.' + q.next))}</b><span>${currencyHtml(t('module.cost', { n: nfmt(q.warrants) }))} · ${t('module.odds', { n: Math.round(q.chance * 100) })}</span>${q.mode === 'stars' && q.pity ? `<small>${t('module.pity', { n: q.misses, max: q.pity })}</small>` : ''}${q.blueprint ? `<small>${t('module.blueprint', { tier: t('rarity.' + q.blueprint), n: q.blueprintOwned ?? 0 })}</small>` : ''}${q.reason ? `<small class="ar-note">${esc(t('err.' + q.reason.slice(2).toLowerCase().replaceAll('_', '-')))}</small>` : ''}</div><button type="button" class="btn-second" data-ar-upgrade="${esc(item.itemId)}" data-ar-mode="${q.mode}"${busy || q.reason ? ' disabled' : ''}>${q.mode === 'stars' ? t('module.star-up', { n: q.grade + 1 }) : t('module.rarity-up')}</button></div>`).join('')}</div>`;
 }
 export function moduleUpgradeConfirm(
   q: ModuleUpgradeQuote,
@@ -53,7 +54,7 @@ export function moduleUpgradeConfirm(
       ? { grade: Number(q.next) }
       : { rarity: q.next as ArsenalItem['rarity'] }),
   };
-  return `<div class="ar-confirm mi-confirm" role="group"><h4>${t('module.confirm')}</h4><div class="mi-compare"><div>${moduleItemHtml(item)}</div><span aria-hidden="true">→</span><div>${moduleItemHtml(next)}</div></div><p>${t('module.cost', { n: nfmt(q.warrants) })} · ${t('module.odds', { n: Math.round(q.chance * 100) })}</p><p class="ar-note">${esc(
+  return `<div class="ar-confirm mi-confirm" role="group"><h4>${t('module.confirm')}</h4><div class="mi-compare"><div>${moduleItemHtml(item)}</div><span aria-hidden="true">→</span><div>${moduleItemHtml(next)}</div></div><p>${currencyHtml(t('module.cost', { n: nfmt(q.warrants) }))} · ${t('module.odds', { n: Math.round(q.chance * 100) })}</p><p class="ar-note">${esc(
     t('module.copies', {
       ids: q.ingredientIds
         .map((id) => {

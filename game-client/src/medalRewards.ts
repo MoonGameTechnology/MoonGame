@@ -1,6 +1,7 @@
 /** Medal rewards: on hub entry the account claims what its profile medals pay (Sovereigns,
  * Warrants and XP for every reached degree, once each) and a window lists the grant. The
  * server reads the progress itself; rules for the answer are in `decisions/medalRewards.ts`. */
+import { currencyHtml } from './currencyIcons';
 import { medalRewardTotals, parseMedalRewards } from '../../decisions/medalRewards';
 import type { MedalRewardGrant } from '../../packages/protocol/src/playerProfile';
 import { t } from '../../localization/runtime';
@@ -31,12 +32,12 @@ export function medalRewardsHtml(grants: readonly MedalRewardGrant[]): string {
   const rows = grants
     .map(
       (g) =>
-        `<li>${medalEmblem(g.medalId, g.grade)}<span><b>${esc(t(`profile.medal.${g.medalId}`))}</b><small>${esc(t('profile.grade', { grade: gradeRoman(g.grade) }))}</small></span><em>${esc(payLine(g))}</em></li>`,
+        `<li>${medalEmblem(g.medalId, g.grade)}<span><b>${esc(t(`profile.medal.${g.medalId}`))}</b><small>${esc(t('profile.grade', { grade: gradeRoman(g.grade) }))}</small></span><em>${currencyHtml(payLine(g))}</em></li>`,
     )
     .join('');
   const total =
     grants.length > 1
-      ? `<p class="rw-xp">${esc(t('profile.medal-rewards.total', { pay: payLine(medalRewardTotals(grants)) }))}</p>`
+      ? `<p class="rw-xp">${currencyHtml(t('profile.medal-rewards.total', { pay: payLine(medalRewardTotals(grants)) }))}</p>`
       : '';
   return `<p class="rw-eyebrow">${esc(t('profile.medals'))}</p>
     <h2 id="medal-rewards-title">${esc(t('profile.medal-rewards.title'))}</h2>

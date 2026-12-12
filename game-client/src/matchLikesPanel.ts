@@ -2,6 +2,7 @@
  *  players, the receiver sees only a count. The server decides who may be liked
  *  (`GET /matches/:id/likes`); this panel puts its answer into the standings rows and sends
  *  the press. */
+import { currencyHtml } from './currencyIcons';
 import { MATCH_LIKES, type MatchLikesView } from '../../packages/protocol/src/matchLikes';
 import { t } from '../../localization/runtime';
 import { esc } from './format';
@@ -27,7 +28,7 @@ export function likesHintHtml(view: MatchLikesView | null): string {
   if (!view || (!view.open && !view.given.length && !view.received)) return '';
   if (!view.open) return `<p class="es-likes-hint">${esc(t('end.likes.closed'))}</p>`;
   const reward = view.reward
-    ? ` · <b class="pay">${esc(t('end.likes.reward', { n: view.reward }))}</b>`
+    ? ` · <b class="pay">${currencyHtml(t('end.likes.reward', { n: view.reward }))}</b>`
     : '';
   return `<p class="es-likes-hint">${esc(t('end.likes.left', { n: view.remaining, m: MATCH_LIKES.perMatch }))}${reward}</p>`;
 }

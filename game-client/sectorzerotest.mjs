@@ -689,7 +689,7 @@ try {
     assert.deepEqual(await page.evaluate(() => window.__szTest.comicsSeen()), ['pve-1:intro', 'pve-2:intro', 'pve-2:outro']);
     assert.equal(await page.locator('#endscreen .es-run li.task').count(), 3, 'три задачи главы II');
     // Каждый уничтоженный враг — Варрант (решение владельца 2026-09-25), своей строкой.
-    assert.match(await page.locator('#endscreen .es-run li.kills').textContent(), /7.*\+7 ⌖/, 'уничтоженные — строкой итогов');
+    assert.match(await page.locator('#endscreen .es-run li.kills').textContent(), /7.*\+7\s*$/, 'уничтоженные — строкой итогов');
     // ×2 к награде за ролик — прямо на итогах (YAG-3.2, решение владельца 2026-09-24).
     // Дев-сборка симулирует рекламу: ролик «досмотрен», удвоение приходит сразу.
     const beforeDouble = await page.evaluate(() => JSON.parse(localStorage.getItem('sector-zero.progress.v1')));
@@ -744,7 +744,7 @@ try {
     assert(await page.locator('#abandon-menu').isVisible(), '⌂: есть «В меню»');
     assert.match(
       await page.locator('#abandon-reward').textContent(),
-      /^(Заберёте сейчас: \+0 данных, \+0 ⌖|You take now: \+0 data, \+0 ⌖)$/,
+      /^(Заберёте сейчас: \+0 данных, \+0\s*|You take now: \+0 data, \+0\s*)$/,
       'сдача в первую секунду — ноль',
     );
     assert.match(await page.locator('#abandon-go').textContent(), /^(Завершить экспедицию|End expedition)$/, 'нечего забирать');
@@ -759,7 +759,7 @@ try {
     assert.match(await page.locator('#abandon-text').textContent(), /удвоить за ролик|doubled for an ad/, 'дев-сборка с рекламой: ×2 названо');
     assert.match(
       await page.locator('#abandon-reward').textContent(),
-      /^(Заберёте сейчас: \+\d+ данных, \+\d+ ⌖|You take now: \+\d+ data, \+\d+ ⌖)$/,
+      /^(Заберёте сейчас: \+\d+ данных, \+\d+\s*|You take now: \+\d+ data, \+\d+\s*)$/,
       '⌂: названо, сколько заберёт «Завершить»',
     );
     await page.locator('#abandon-stay').click();

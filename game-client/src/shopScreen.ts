@@ -1,6 +1,6 @@
 /**
  * «Магазин» хаба (заказ владельца 2026-10-20, макет одобрен: «норм, реализовывай»; иконки
- * валют — имеющиеся, `SOV_SVG` и ⌖).
+ * валют — имеющиеся из кошелька хаба).
  *
  * Покупка Суверенов за деньги закрыта заглушкой; премиум, наборы модулей и материалы
  * продаются за ◆. Цены, запреты и бонусы
@@ -17,6 +17,7 @@
  * для всей корпорации, и он же применяет купленный стиль здесь или на вкладке «Корпорация».
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
+import { currencyIcon, currencyHtml } from './currencyIcons';
 import type { WheelKind, WheelWalletPrize } from '../../packages/protocol/src/cardWheel';
 import { wheelMotion, type WheelMotion } from './shopWheelMotion';
 import { motionChosen, reducedMotionAsked } from './graphicsPrefs';
@@ -46,7 +47,6 @@ import { CORP_ART_BUILDINGS, corpStyleName } from './corpArt';
 import { corpBackdropName, corpPanoramaBg, corpSprite } from './corpSprites';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { SOV_SVG } from './icons';
 import { deltaChip } from './moduleEffect';
 import { moduleIcon } from './moduleIcons';
 import { cardFace } from './inventoryCard';
@@ -67,7 +67,7 @@ const TAB_KEY: Record<ShopTab, string> = {
   styles: 'shop.tab.styles',
 };
 const TAB_ICON: Record<ShopTab, string> = {
-  sovereigns: `<i class="sh-sv">${SOV_SVG}</i>`,
+  sovereigns: `<i class="sh-sv">${currencyIcon('sovereigns')}</i>`,
   premium: '★',
   modules: '⬡',
   materials: '⬢',
@@ -104,10 +104,7 @@ const materialName = (view: MetaEconomyView, id: string): string =>
   t(view.materials.find((m) => m.id === id)?.nameKey ?? `meta.material.${id}`);
 /** Сумма в Суверенах: число и знак ◆ — та же иконка, что на плашке хаба. */
 const sov = (n: number): string =>
-  `<b class="sh-sov">${nfmt(n)}<i aria-hidden="true">${SOV_SVG}</i></b>`;
-/** Строка локали со знаком ◆: знак рисуется той же иконкой, а не текстовым ромбом. */
-const gem = (text: string): string =>
-  esc(text).replace(/◆/g, `<i class="sh-gem" aria-hidden="true">${SOV_SVG}</i>`);
+  `<b class="sh-sov">${nfmt(n)}<i aria-hidden="true">${currencyIcon('sovereigns')}</i></b>`;
 const off = (disabled: boolean): string => (disabled ? ' disabled' : '');
 
 /** Одна карточка полки: снабжение за рекламу или товар за Суверены. */
@@ -329,20 +326,21 @@ function premiumBoxHtml(s: ShopState, view: MetaEconomyView): string {
   const days = premiumDaysLeft(view.premiumUntil, s.now);
   const daily = view.premiumDaily;
   const perks = view.premiumPerks;
+  const amount = perks?.dailySovereigns ?? daily?.amount;
   const list = [
-    perks?.dailySovereigns ? t('shop.premium.perk.daily', { n: perks.dailySovereigns }) : '',
     perks?.extraDailyAds ? t('shop.premium.perk.ads', { n: perks.extraDailyAds }) : '',
     t('shop.premium.perk.chat'),
     t('shop.premium.perk.frame'),
   ].filter(Boolean);
+  const claim = daily
+    ? `<button type="button" class="btn-main" data-sh-daily${off(daily.claimed || s.busy)}>${currencyHtml(daily.claimed ? t('shop.premium.claimed') : t('shop.premium.claim', { n: daily.amount }))}</button>`
+    : '';
   return (
     `<section class="sh-prem"><div class="sh-prem-h"><b>★ ${t('shop.premium.title')}</b>` +
     `<span class="sh-pill${days ? ' on' : ''}">${days ? t('shop.premium.active', { n: days }) : t('shop.premium.off')}</span></div>` +
-    `<ul>${list.map((p) => `<li>${gem(p)}</li>`).join('')}</ul>` +
-    (daily
-      ? `<button type="button" class="btn-main" data-sh-daily${off(daily.claimed || s.busy)}>${gem(daily.claimed ? t('shop.premium.claimed') : t('shop.premium.claim', { n: daily.amount }))}</button>`
-      : '') +
+    (amount ? `<div class="sh-daily-reward"><strong>${currencyHtml(t('shop.premium.perk.daily', { n: amount }))}</strong>${claim}</div>` : '') +
     statusHtml(s.dailyNotice) +
+    `<ul>${list.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` +
     `<p class="sh-note">${t('shop.premium.note')}</p></section>`
   );
 }
@@ -375,8 +373,8 @@ export function shopHtml(s: ShopState): string {
   const balance = s.walletBalance !== undefined ? s.walletBalance : view?.sovereigns;
   const wallet =
     `<div class="sh-wallet">` +
-    `<span class="sh-cur sov" title="${esc(t('hub.sovereigns'))}"><i aria-hidden="true">${SOV_SVG}</i><b>${balance == null ? '…' : nfmt(balance)}</b></span>` +
-    `<span class="sh-cur war" title="${esc(t('hub.wallet.auction', { n: s.warrants }))}"><i aria-hidden="true">⌖</i>${nfmt(s.warrants)}</span>` +
+    `<span class="sh-cur sov" title="${esc(t('hub.sovereigns'))}"><i aria-hidden="true">${currencyIcon('sovereigns')}</i><b>${balance == null ? '…' : nfmt(balance)}</b></span>` +
+    `<span class="sh-cur war" title="${esc(t('hub.wallet.auction', { n: s.warrants }))}"><i aria-hidden="true">${currencyIcon('warrants')}</i>${nfmt(s.warrants)}</span>` +
     (days ? `<span class="sh-cur prem">★ ${t('shop.premium.badge')}</span>` : '') +
     '</div>';
   const tabs = SHOP_TABS.filter(id => id !== 'wheel' || view?.cardWheel).map(
@@ -449,7 +447,7 @@ function payHtml(s: ShopState, o: MetaStoreOfferView, title: string, lack: numbe
     );
   if (s.confirm)
     return (
-      `<div class="sh-confirm" role="group"><p>${gem(t('shop.confirm', { item: title, n: nfmt(o.price) }))}</p>` +
+      `<div class="sh-confirm" role="group"><p>${currencyHtml(t('shop.confirm', { item: title, n: nfmt(o.price) }))}</p>` +
       `<div class="sh-row2"><button type="button" class="btn-main" data-sh-buy-do="${esc(o.id)}"${off(s.busy)}>${t('shop.confirm.ok')}</button>` +
       `<button type="button" class="btn-quiet" data-sh-cancel>${t('shop.cancel')}</button></div></div>`
     );

@@ -1,3 +1,4 @@
+import { currencyHtml, currencyIcon, currencyText } from './currencyIcons';
 import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Кошелёк профиля в шапке забега Sector Zero (решение владельца 2026-09-24).
@@ -12,7 +13,6 @@ import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurcha
 import { t } from '../../localization/runtime';
 import { adRefusalKey, type AdOutcome, type AdPlacement } from '../../decisions/adPlacements';
 import { kfmt } from './format';
-import { SOV_SVG } from './icons';
 
 export interface RunWallet {
   research: number;
@@ -71,23 +71,21 @@ export function runWalletHtml(
   showGold = MATCH_PURCHASES_ENABLED,
 ): string {
   const cur = (cls: WalletCur, glyph: string, n: number, label: string): string =>
-    `<button type="button" class="tw-cur tw-${cls}" data-wallet="info" data-cur="${cls}" aria-expanded="${info?.cur === cls}" title="${label}" aria-label="${label}"><i aria-hidden="true">${glyph}</i>${kfmt(n)}</button>`;
+    `<button type="button" class="tw-cur tw-${cls}" data-wallet="info" data-cur="${cls}" aria-expanded="${info?.cur === cls}" title="${label.trim()}" aria-label="${label.trim()}"><i aria-hidden="true">${glyph}</i>${kfmt(n)}</button>`;
   // «+» только раскрывает выбор: на самой кнопке ролика сказано И что будет реклама, И что
   // придёт (требование площадки 4.5.1) — голый «+» не говорит ни того, ни другого.
   const offer = ad ? t('sector-zero.shop.ad-sovereigns', { n: ad.amount, left: ad.left }) : '';
   const plus = ad
-    ? `<button type="button" class="tw-plus" data-wallet="more" aria-expanded="${ad.open}" title="${offer}" aria-label="${offer}">+</button>` +
-      (ad.open ? `<button type="button" class="tw-ad" data-wallet="watch">${offer}</button>` : '')
+    ? `<button type="button" class="tw-plus" data-wallet="more" aria-expanded="${ad.open}" title="${currencyText(offer)}" aria-label="${currencyText(offer)}">+</button>` +
+      (ad.open ? `<button type="button" class="tw-ad" data-wallet="watch">${currencyHtml(offer)}</button>` : '')
     : '';
   const note = info
-    ? `<p class="tw-info tw-${info.cur}" role="note">${walletInfoText(info.cur, info.rules)}</p>`
+    ? `<p class="tw-info tw-${info.cur}" role="note">${currencyHtml(walletInfoText(info.cur, info.rules))}</p>`
     : '';
   return (
     cur('data', '◇', w.research, t('sector-zero.prep.research', { n: w.research })) +
-    cur('warrants', '⌖', w.warrants, t('sector-zero.forge.warrants', { n: w.warrants })) +
-    // Суверены — самоцвет основной игры (`SOV_SVG`, как фишка «500 +»), а не текстовый ◆
-    // (заказ владельца 2026-09-25: «иконку золотой валюты — как в основной игре»).
-    (showGold ? cur('sovereigns', SOV_SVG, w.sovereigns, t('sector-zero.shop.sovereigns', { n: w.sovereigns })) +
+    cur('warrants', currencyIcon('warrants'), w.warrants, t('sector-zero.forge.warrants', { n: w.warrants }).replace('⌖', '')) +
+    (showGold ? cur('sovereigns', currencyIcon('sovereigns'), w.sovereigns, t('sector-zero.shop.sovereigns', { n: w.sovereigns }).replace('◆', '')) +
       plus : '') +
     note
   );
@@ -160,7 +158,7 @@ export function initRunWallet(h: RunWalletHost): { render(): void } {
           status !== 'ok'
             ? t(adRefusalKey(status))
             : h.apply()
-              ? t('sector-zero.shop.ad-sovereigns.got', { n: offer.amount })
+              ? currencyText(t('sector-zero.shop.ad-sovereigns.got', { n: offer.amount }))
               : t('sector-zero.prep.unavailable'),
         );
         render();

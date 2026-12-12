@@ -1,3 +1,4 @@
+import { currencyHtml, currencyText } from './currencyIcons';
 import { cardTile } from './inventoryCard';
 import { t } from '../../localization/runtime';
 import { constructionPayload } from './buildProgress';
@@ -45,10 +46,10 @@ export function openProductionSpeed(
       buttons
         .map((b) =>
           b.gated
-            ? `<p>${esc(b.title)}</p>`
+            ? `<p>${currencyHtml(b.title)}</p>`
             : b.card
-              ? `<button type="button" class="match-card-tile" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" aria-label="${esc(b.label)}" title="${esc(b.title)}">${cardTile(b.card,b.card.count)}</button>`
-            : `<button type="button" class="pw-speed btn-second" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" title="${esc(b.title)}">${esc(b.label)}</button>`,
+              ? `<button type="button" class="match-card-tile" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" aria-label="${esc(b.label)}" title="${esc(currencyText(b.title))}">${cardTile(b.card,b.card.count)}</button>`
+            : `<button type="button" class="pw-speed btn-second" data-pw-speed="${esc(b.act)}" data-arg="${esc(b.arg)}" title="${esc(currencyText(b.title))}">${currencyHtml(b.label)}</button>`,
         )
         .join('') || `<p>${t('production.accelerate-empty')}</p>`;
     if (html !== previous) {

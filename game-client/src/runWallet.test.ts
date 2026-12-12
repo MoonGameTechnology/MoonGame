@@ -19,15 +19,15 @@ describe('кошелёк профиля в шапке забега (решени
   it('три валюты профиля — данные, Варранты, Суверены — с настоящими числами', () => {
     const html = runWalletHtml({ research: 12, warrants: 35, sovereigns: 7 });
     expect(html).toMatch(/tw-data[^>]*>.*◇.*12<\/button>/);
-    expect(html).toMatch(/tw-warrants[^>]*>.*⌖.*35<\/button>/);
-    expect(html).toMatch(/tw-sovereigns[^>]*><i aria-hidden="true"><svg.*<\/svg><\/i>7<\/button>/);
+    expect(html).toMatch(/tw-warrants[^>]*>.*alt="Варранты".*35<\/button>/);
+    expect(html).toMatch(/tw-sovereigns[^>]*><i aria-hidden="true"><img [^>]*alt="Суверены"[^>]*><\/i>7<\/button>/);
   });
 
   it('полное имя валюты — в подписи для мыши и скринридера', () => {
     const html = runWalletHtml({ research: 12, warrants: 35, sovereigns: 7 });
     expect(html).toContain('title="Данные экспедиций: 12"');
-    expect(html).toContain('aria-label="Варранты: 35 ⌖"');
-    expect(html).toContain('title="Суверены: 7 ◆"');
+    expect(html).toContain('aria-label="Варранты: 35"');
+    expect(html).toContain('title="Суверены: 7"');
   });
 
   it('разные числа — разная разметка: кадр увидит прибавку и перерисует', () => {
@@ -51,7 +51,7 @@ describe('Суверены за ролик прямо в забеге (реше�
       'data-wallet="watch"',
     );
     const open = runWalletHtml(w, { amount: 2, left: 3, open: true });
-    expect(open).toMatch(/data-wallet="watch"[^>]*>\+2 ◆ за рекламу · осталось 3</);
+    expect(open).toMatch(/data-wallet="watch"[^>]*>\+2 <img [^>]*alt="Суверены"[^>]*> за рекламу · осталось 3</);
   });
 });
 
@@ -115,8 +115,8 @@ describe('кошелёк: ролик только по раскрытой кно
     await Promise.resolve();
     expect(calls.ads).toEqual(['run.sovereigns']);
     expect(calls.applied).toBe(1);
-    expect(calls.notes).toEqual(['Получено: +2 ◆.']);
-    expect(root.innerHTML).toMatch(/tw-sovereigns[^>]*><i aria-hidden="true"><svg.*<\/svg><\/i>9<\/button>/);
+    expect(calls.notes).toEqual(['Получено: +2 Суверены.']);
+    expect(root.innerHTML).toMatch(/tw-sovereigns[^>]*><i aria-hidden="true"><img [^>]*alt="Суверены"[^>]*><\/i>9<\/button>/);
   });
 
   it('не досмотрел или адаптер сломан — ничего не начислено', async () => {
@@ -190,7 +190,7 @@ describe('шапка забега — проводка в кадре', () => {
     // Отдельный настоящий баланс Sector Zero по-прежнему приходит из профиля.
     expect(shell).toContain('wallet: () => (game.runOnScreen() ? sectorProgress : null),');
     expect(runWalletHtml({ research: 0, warrants: 0, sovereigns: 7 })).toMatch(
-      /tw-sovereigns[^>]*><i aria-hidden="true"><svg.*<\/svg><\/i>7<\/button>/,
+      /tw-sovereigns[^>]*><i aria-hidden="true"><img [^>]*alt="Суверены"[^>]*><\/i>7<\/button>/,
     );
   });
 });

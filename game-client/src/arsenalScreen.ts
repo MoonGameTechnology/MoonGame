@@ -1,3 +1,4 @@
+import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createSkillDialog } from './arsenalSkillDialog';
 import { arsenalSkillName } from './arsenalSkills';
 import { scientistDetail } from './arsenalScientists';
@@ -12,6 +13,8 @@ import {
   catalogOf,
   detailTab,
   dockCounts,
+  flagshipIds,
+  flagshipStatus,
   goalRecipe,
   moduleCard,
   moduleName,
@@ -57,14 +60,12 @@ import {
   fitsOf,
   FLAGSHIP_HULL,
   hullBays,
-  hullGroups,
   isLastCopy,
   modulesFor,
   owns,
   percent,
   recipeProgress,
   seasonWays,
-  type HullGroup,
 } from '../../decisions/arsenalView';
 import { moduleOfferFor } from '../../decisions/shopView';
 import { warrantsChipHtml } from './hubWallet';
@@ -72,7 +73,6 @@ import { AUCTION_OPEN } from './auctionGate';
 import { shelfHeadHtml, shelfSearchHtml } from './shelfKit';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { SOV_SVG } from './icons';
 import { unitTitle } from './dossiers';
 import { parseArsenalItems } from './arsenal';
 import { moduleCardArt, SLOT_ICON, SLOT_KEY } from './moduleIcons';
@@ -98,11 +98,6 @@ const ORIGIN_KEY: Record<ArsenalItem['origin'], string> = {
   academy: 'arsenal.origin.academy',
 };
 
-const HULL_GROUP_KEY: Record<HullGroup, string> = {
-  line: 'arsenal.group.line',
-  support: 'yard.tab.support',
-  shuttles: 'yard.tab.squads',
-};
 
 /** «откуда» — the localized origin label. Exported because the Верфь tags its cards
  *  with it too (LARS-4), and the arsenal owns that vocabulary. */
@@ -268,7 +263,7 @@ function fitsHtml(s: ArsenalState, id: string, hulls: readonly string[]): string
   const fits = fitsOf(id, hulls, data);
   const chips = fits.hulls.map(
     (h) =>
-      `<button type="button" class="ar-fchip" data-ar-hull="${esc(h)}">${catalogPortraitHtml('u', h, data, 'thumb')}${esc(unitTitle(h))}</button>`,
+      `<button type="button" class="ar-fchip" data-ar-codex="u:${esc(h)}">${catalogPortraitHtml('u', h, data, 'thumb')}${esc(unitTitle(h))}</button>`,
   );
   if (fits.flagship)
     chips.push(
@@ -362,9 +357,9 @@ function workshopWayHtml(s: ArsenalState, view: MetaEconomyView, recipe: MetaRec
   );
 }
 
-function dropWayHtml(view: MetaEconomyView, id: string, kind: 'hull' | 'module'): string {
+function dropWayHtml(view: MetaEconomyView, id: string): string {
   if (!view.drops) return '';
-  const odds = dropOdds(view.drops, id, kind);
+  const odds = dropOdds(view.drops, id, 'module');
   if (odds.share === null) return '';
   const places = odds.places
     .map((p) =>
@@ -400,28 +395,26 @@ function shopWayHtml(view: MetaEconomyView, id: string): string {
   const offer = moduleOfferFor(view.store ?? [], id);
   if (!offer) return '';
   return (
-    `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">◈</i><b>${t('arsenal.way.shop')}</b><small>${esc(t('arsenal.shop.price', { n: nfmt(offer.price) })).replace('◆', `<span class="sh-gem" aria-hidden="true">${SOV_SVG}</span>`)}</small></div>` +
+    `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">◈</i><b>${t('arsenal.way.shop')}</b><small>${currencyHtml(t('arsenal.shop.price', { n: nfmt(offer.price) }))}</small></div>` +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-store="${esc(offer.id)}">${t('arsenal.shop.open')}</button></div></div>`
   );
 }
 
-function waysHtml(s: ArsenalState, id: string, kind: 'hull' | 'module' = 'module'): string {
+function waysHtml(s: ArsenalState, id: string): string {
   if (s.guest)
     return `<div class="ar-sec"><h4>${t('arsenal.ways')}</h4><p class="ar-note">${t('arsenal.ways.guest')}</p></div>`;
   const view = s.view;
   if (!view) return '';
-  // The workshop, the season and the shop hand out modules only.
-  const forModule = kind === 'module';
-  const recipe = forModule ? recipeOf(view, id) : undefined;
+  const recipe = recipeOf(view, id);
   const ways = [
     recipe ? workshopWayHtml(s, view, recipe) : '',
-    dropWayHtml(view, id, kind),
-    forModule ? seasonWaysHtml(view, id) : '',
+    dropWayHtml(view, id),
+    seasonWaysHtml(view, id),
     AUCTION_OPEN
-      ? `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">⌖</i><b>${t('arsenal.way.auction')}</b></div>` +
+      ? `<div class="ar-way"><div class="ar-way-h"><i aria-hidden="true">${currencyIcon('warrants')}</i><b>${t('arsenal.way.auction')}</b></div>` +
         `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-auction>${t('arsenal.auction.open')}</button></div></div>`
       : '',
-    forModule ? shopWayHtml(view, id) : '',
+    shopWayHtml(view, id),
   ].join('');
   return `<div class="ar-sec"><h4>${t('arsenal.ways')}</h4><div class="ar-ways">${ways}</div></div>`;
 }
@@ -498,7 +491,6 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
 function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[]): string {
   const def = data.units[id];
   if (!def) return '';
-  const own = owns(s.items, id);
   const st = def.stats;
   const stat = (key: string, value: string): string =>
     `<div class="ar-stat"><span>${t(key)}</span><b>${esc(value)}</b></div>`;
@@ -528,11 +520,10 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
       (fitting.some((m) => !owns(s.items, m)) ? `<p class="ar-note">${t('arsenal.hull.modules.note')}</p>` : '') +
       '</div>'
     : '';
-  const group = hullGroups([id], data)[0]?.group;
   return (
     `<div class="ar-dt">${catalogPortraitHtml('u', id, data, 'portrait')}<div><h3 id="ar-dt-title">${esc(unitTitle(id))}</h3>` +
-    `<div class="ar-dt-meta">${group ? `<span>${t(HULL_GROUP_KEY[group])}</span>` : ''}<span>${t(own ? 'arsenal.owned' : 'arsenal.missing')}</span></div></div>` +
-    `<div class="ar-stats">${stats}</div>${own ? '' : waysHtml(s, id, 'hull')}` +
+    `<div class="ar-dt-meta"><span>${t('arsenal.flagship')}</span><span>${esc(flagshipStatus(s, id))}</span></div></div>` +
+    `<div class="ar-stats">${stats}</div>` +
     `<div class="ar-sec"><h4>${t('arsenal.bays')}</h4>${baysHtml}</div>${fittingHtml}` +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="u:${esc(id)}">${t('arsenal.codex')}</button></div></div>`
   );
@@ -547,7 +538,7 @@ export function arsenalDetailHtml(s: ArsenalState): string {
   const { hulls, modules } = catalogOf(s);
   if (s.tab === 'modules')
     return s.module && modules.includes(s.module) ? moduleDetailHtml(s, s.module, hulls) : '';
-  return s.hull && hulls.includes(s.hull) ? hullDetailHtml(s, s.hull, modules) : '';
+  return s.hull && flagshipIds.includes(s.hull) ? hullDetailHtml(s, s.hull, modules) : '';
 }
 
 /** What the tab needs from the hub. */
@@ -733,10 +724,10 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     // A guest is promised the starter kit: the cache belongs to a session that is gone.
     const shown = guest || !items.length ? starterPreview() : items;
     const shownView = guest ? null : view;
-    const { hulls, modules } = catalogOf({ items: shown, view: shownView });
+    const { modules } = catalogOf({ items: shown, view: shownView });
     if (!chosen || !selected.modules || !modules.includes(selected.modules))
       selected.modules = defaultModule(modules, shown, goalRecipe(view)?.defId ?? null);
-    if (!selected.hulls || !hulls.includes(selected.hulls)) selected.hulls = hulls[0];
+    if (!selected.hulls || !flagshipIds.includes(selected.hulls)) selected.hulls = flagshipIds[0];
     // Rule 3 of `decisions/arsenalShelf.ts`: the detail follows the section.
     const visible = shownEntries({ items: shown, view: shownView, category, query });
     const keep = keepOpen(visible.find((e) => detailTab(e.kind) === tab && e.id === selected[tab]), visible);

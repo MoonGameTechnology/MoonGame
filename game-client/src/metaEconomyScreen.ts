@@ -9,6 +9,7 @@
  * состоянии ячейка — `decisions/seasonTrack.ts`. Карточка сезона на главном экране хаба
  * рисуется отсюда же, из того же ответа сервера.
  */
+import { currencyIcon } from './currencyIcons';
 import type {
   MetaEconomyView,
   MetaSeasonRewardView,
@@ -65,7 +66,7 @@ const button = (attributes: string, label: string, disabled: boolean): string =>
 function rewardFace(view: MetaEconomyView, grant: MetaSeasonRewardView): { icon: string; amount: string } {
   const card = (id: string): boolean => view.materials.some((m) => m.id === id && m.card);
   const r = rewardKind(grant, card);
-  if (r.kind === 'warrants') return { icon: '<b class="ss-war">⌖</b>', amount: nfmt(r.amount ?? 0) };
+  if (r.kind === 'warrants') return { icon: `<b class="ss-war">${currencyIcon('warrants')}</b>`, amount: nfmt(r.amount ?? 0) };
   if (r.kind === 'medal') return { icon: ICON.medal, amount: MEDAL_GRADE[r.amount ?? 3] ?? '' };
   if (r.kind === 'card') {
     const material = view.materials.find((m) => m.id === r.card);
@@ -182,7 +183,7 @@ export function metaEconomyHtml(view: MetaEconomyView, busy = false, now = Date.
     ? `<span class="ss-pass on">${ICON.crown}${t('season.pass.on')}</span>`
     : offer
       ? `<button type="button" class="ss-pass" data-me-pass="${esc(offer.id)}">${ICON.crown}<span><b>${t('season.pass')}</b>` +
-        `<small>${t('season.pass.backlog', { n: backlog })}</small></span><b class="ss-price">${nfmt(offer.price)} ◆</b></button>`
+        `<small>${t('season.pass.backlog', { n: backlog })}</small></span><b class="ss-price">${nfmt(offer.price)} ${currencyIcon('sovereigns')}</b></button>`
       : '';
   const head =
     `<header class="ss-head"><div class="ss-title"><small>${esc(t('season.days-left', { n: daysLeft(season, now) }))}</small><h2>${esc(t(season.nameKey))}</h2></div>` +

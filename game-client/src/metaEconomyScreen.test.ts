@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../localization/runtime';
 import type { MetaEconomyView } from '../../packages/protocol/src/metaEconomyView';
@@ -145,7 +146,7 @@ describe('main-game supply screen', () => {
     const html = metaEconomyHtml(view, false, 1);
     expect(html).toContain('class="ss-cell free claimed"');
     expect(html).toContain('class="ss-cell premium locked"');
-    expect(html).toContain('<b class="ss-war">⌖</b></span><span class="ss-amt">50</span>');
+    expect(html).toContain(`<b class="ss-war">${currencyIcon('warrants')}</b></span><span class="ss-amt">50</span>`);
     expect(html).toContain('title="Медаль сезона III"');
     expect(html).toContain('class="ss-cell free future big"');
   });
@@ -155,7 +156,7 @@ describe('main-game supply screen', () => {
     view.store = [{ id: 'season_pass', category: 'premium', price: 690, premiumSeason: 'frontier', blocked: null } as never];
     const html = metaEconomyHtml(view, false, 1);
     expect(html).toContain('data-me-pass="season_pass"');
-    expect(html).toContain('690 ◆');
+    expect(html).toContain(`690 ${currencyIcon('sovereigns')}`);
     expect(html).toContain('откроет 1 награду сразу');
     view.seasons[0]!.premium = true;
     const bought = metaEconomyHtml(view, false, 1);

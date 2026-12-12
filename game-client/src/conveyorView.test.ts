@@ -1,3 +1,4 @@
+import { currencyIcon } from './currencyIcons';
 import { describe, it, expect } from 'vitest';
 import { conveyorHtml, type ConveyorLabels, type ConveyorView } from './conveyorView';
 
@@ -36,7 +37,7 @@ describe('конвейер — идущая стройка', () => {
     const offer = { act: 'speedbuild', arg: '7:1', label: '⏩ 1 ч · 11 ◆', title: 'ускорить' };
     const html = conveyorHtml('C1R1', 'buildings', view({ active: { ...active, offer } }), labels);
     expect(html).toContain('data-act="speedbuild" data-arg="7:1"');
-    expect(html).toContain('⏩ 1 ч · 11 ◆');
+    expect(html).toContain(`⏩ 1 ч · 11 ${currencyIcon('sovereigns')}`);
   });
 
   it('ЖИВЫЕ ЧИСЛА не входят в разметку — только якоря для покадрового патча', () => {
