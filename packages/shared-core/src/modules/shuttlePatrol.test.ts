@@ -545,6 +545,22 @@ describe('SHU-6.2 — тик патруля', () => {
     expect(shots.some((p) => p.strikeId === patrolId && p.fleetId === 'PK')).toBe(true);
   });
 
+  it.each([
+    { distance: 179, leg: 'patrol', fires: true },
+    { distance: 180, leg: 'patrol', fires: true },
+    { distance: 180.01, leg: 'patrol', fires: false },
+    { distance: 130, leg: 'out', fires: false },
+    { distance: 120, leg: 'out', fires: true },
+  ] as const)('ship PD checks $leg at distance $distance', ({ distance, leg, fires }) => {
+    let s = until(apply(world([sq('sq:b', 'bomber', 2)]), patrol('sq:b')), 1.6);
+    const st = patrolOf(s)!;
+    st.leg = leg;
+    st.at = { ...P }; // hold the airborne test target at the same coordinate
+    s = withFleet(s, 'PK', 'picket', { x: P.x, y: P.y + distance });
+    const shots = payloads(run(s, 1.61).events, 'pd.fired');
+    expect(shots.some(p => p.fleetId === 'PK' && p.strikeId === st.id)).toBe(fires);
+  });
+
   it('…и перехватчики чужой базы поднимаются на него, как на любой вылет', () => {
     let s = until(apply(world([sq('sq:b', 'bomber', 2)]), patrol('sq:b')), 1.6);
     const patrolId = patrolOf(s)!.id;

@@ -79,7 +79,8 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       const targets = strikes.filter((st) => {
         if (st.units.length === 0 || !isHostile(h, fleet.owner, st.owner)) return false;
         const p = strikePosition(st, h.state, h.ctx.now);
-        return !!p && distance(myPos, p) <= range;
+        const patrolRadius = st.leg === 'patrol' ? (st.patrol?.radius ?? 0) : 0;
+        return !!p && distance(myPos, p) <= range + patrolRadius;
       });
       const inRange = (f: Fleet): boolean => {
         const p = fleetPositionAt(h.state, f, h.ctx.now);
