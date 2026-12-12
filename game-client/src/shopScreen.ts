@@ -644,10 +644,10 @@ export function initShop(host: ShopHost): {
       spin.land(sector.index, sector.size);
     } else if (acting !== 'wheel' || !s.view || client.status().kind === 'failed') spin.reset();
     s.wheelMotion = spin.read();
+    const detailScroll = detailBox()?.scrollTop ?? 0;
     const root = host.root();
     const list = root.querySelector?.('.sh-list');
     const keep = list?.scrollTop ?? 0;
-    const detailScroll = detailBox()?.scrollTop ?? 0;
     root.innerHTML = shopHtml(s);
     const fresh = root.querySelector?.('.sh-list');
     if (fresh) fresh.scrollTop = keep;
