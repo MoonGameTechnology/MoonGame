@@ -257,12 +257,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # Hardening (SEC-12). Only the two settings that cannot break the official entrypoint:
-    # it starts as root to chown/initdb the data dir and then drops to the `postgres` user
-    # (a privilege DROP, which no-new-privileges does not block). `cap_drop: [ALL]` is
-    # deliberately NOT set here — that entrypoint needs CHOWN/DAC_OVERRIDE/FOWNER/SETUID/
-    # SETGID, and getting the add-back list wrong breaks the DB on the next restart, so it
-    # is an opt-in step to verify on a staging host first (recipe in deploy/README.md).
+    # The official entrypoint initializes PGDATA as root and then switches to postgres.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt:
       - no-new-privileges:true
     mem_limit: 1g
