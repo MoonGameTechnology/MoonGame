@@ -6,7 +6,7 @@ on: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, Security scan]
     types: [completed]
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '1,11,21,31,41,51 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -52,3 +52,53 @@ jobs:
               }' || failed=1
           done <<< "$candidates"
           exit "$failed"
+
+  recover-checks:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - name: Start missing checks on a generated queue ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Each generated commit contains the PRs ahead of it. Only dispatch on
+          # same-repository stacks, never on a fork's code in a privileged event.
+          entries=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
+            query($owner:String!, $name:String!) {
+              repository(owner:$owner,name:$name) {
+                mergeQueue(branch:"main") {
+                  entries(first:100) {
+                    pageInfo { hasNextPage }
+                    nodes { state baseCommit { oid } headCommit { oid committedDate } pullRequest { number isCrossRepository } }
+                  }
+                }
+              }
+            }' --jq '.data.repository.mergeQueue.entries
+              | select(.pageInfo.hasNextPage == false and all(.nodes[]; .pullRequest.isCrossRepository == false))
+              | .nodes[] | select(.state == "AWAITING_CHECKS" and .headCommit.oid and .baseCommit.oid)
+              | [.pullRequest.number,.baseCommit.oid,.headCommit.oid,.headCommit.committedDate] | @tsv')
+          while read -r number base sha created; do
+            [[ -n "$sha" ]] || continue
+            # Allow the normal merge_group event time to register its workflow runs.
+            age=$(( $(date +%s) - $(date -d "$created" +%s) ))
+            (( age >= 180 )) || continue
+            ref="gh-readonly-queue/main/pr-$number-$base"
+            for workflow in ci.yml security.yml; do
+              count=$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
+                -f head_sha="$sha" -F per_page=1 --jq '.total_count')
+              [[ "$count" == 0 ]] || continue
+              # A merge or dequeue can replace the temporary ref during this run.
+              current=$(gh api "repos/$REPO/git/matching-refs/heads/$ref" \
+                --jq ".[] | select(.ref == \"refs/heads/$ref\") | .object.sha")
+              [[ "$current" == "$sha" ]] || continue
+              echo "Starting $workflow for PR #$number at $sha"
+              gh workflow run "$workflow" --repo "$REPO" --ref "$ref"
+            done
+          done <<< "$entries"
