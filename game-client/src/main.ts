@@ -410,7 +410,7 @@ import {
 } from './mapPalette';
 import { cam, centerOn, clampCam, defaultView, panByScreen, easeCam, focusWorld, frameMap, initMapCamera, insets, jumpTo, jumpToPing, mapBounds, setView, world, worldDist } from './mapCamera';
 import { fleetSeen, forgetVision, initMapFog, known, memory, myIntel, refreshVision, restoreFogMemory, vision, type Vision } from './mapFog';
-import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, planetReach, selectedFleetIds, spinOrbits, strikeWorldPos } from './fleetGeometry';
+import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, planetReach, selectedFleetIds, spinOrbits, strikeScreenPos, strikeWorldPos } from './fleetGeometry';
 import { drawRadarContacts, drawRadarCoverage, drawRadarRange, drawScanSweep, IDENTIFY_REACH_FRACTION, initMapRadar, netSignatures, planetRadar, radarSweepSources, takeNetSignatures, updateRadarContacts, type RadarSources } from './mapRadar';
 import { apply, initOrderPipeline, playerOrder } from './orderPipeline';
 import {
@@ -1607,7 +1607,7 @@ function renderMap(now: number) {
   drawFleetRoutes();
   drawRallyPoint(); // RALLY-1: точка сбора выбранного мира-верфи
   drawPatrolRings(); // SHU-6.3: круг патруля и остаток висения — под значками вылетов
-  drawSeenAircraft(); // SHU-6.10, SHU-6.16: чужие патрули и эскадры в полёте в моём обзоре
+  drawSeenAircraft(now); // SHU-6.10, SHU-6.16: чужие патрули и эскадры в полёте в моём обзоре
   drawStrikeTrails(now); // остаток SHU-3.1: вылет в воздухе виден на карте
   drawTroopTransferEffects(s, ME, cx, hologramTime, mapNow()); // свои погрузки и высадки: световые капсулы
   drawOrdnance(cx, mineView(), ME, world, cam.scale);
@@ -1766,10 +1766,7 @@ function strikesUnderTap(mx: number, my: number, r: number): string[] {
   return fleetsUnderTap(
     (s.strikes ?? [])
       .filter((st) => st.owner === ME)
-      .map((st) => {
-        const at = strikeWorldPos(st.id);
-        return { id: st.id, mine: true, visible: true, anchor: at ? world(at) : null };
-      }),
+      .map((st) => ({ id: st.id, mine: true, visible: true, anchor: strikeScreenPos(st.id) })),
     mx,
     my,
     r,

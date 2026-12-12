@@ -63,6 +63,7 @@ export interface StrikeTrail {
   at: XY;
   leg: ShuttleStrike['leg'];
   arrivesAt: number;
+  patrolRadius?: number;
   /** Сколько бортов идёт — подпись значка. */
   machines: number;
   /** Own, already visibility-filtered hulls for the shared map silhouette resolver. */
@@ -130,6 +131,7 @@ export function strikeTrails(
       at: lerp(from, to, k),
       leg: st.leg,
       arrivesAt: st.arrivesAt,
+      ...(st.leg === 'patrol' && st.patrol ? { patrolRadius: st.patrol.radius } : {}),
       machines: st.units.reduce((n: number, u) => n + Math.max(0, u.count), 0),
       units: st.units,
       squadronId: st.squadronId,

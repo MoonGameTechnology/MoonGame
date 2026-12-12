@@ -295,3 +295,20 @@ it('keeps yard launches private and discloses damaged building types only at ide
   expect(redactEvent(shot, new Set()).payload).toEqual({ planetId: 'P', fleetId: 'F' });
   expect(redactEvent(shot, new Set(['P']))).toEqual(shot);
 });
+
+it.each(['shuttle.repelled', 'shuttle.intercepted', 'pd.fired'])(
+  '%s discloses a confirmed impact to the two participants only', type => {
+    const impact = { x: 41, y: 27 };
+    const event = { type, payload: { owner: 'red', targetOwner: 'blue', strikeId: 'wing',
+      baseId: 'private-port', baseKind: 'planet', patrolId: 'private-patrol', fleetId: 'private-fleet',
+      impact, damage: 5, downed: 1 } };
+    for (const [viewer, allowed] of [['red', true], ['blue', true], ['other', false]] as const) {
+      expect(eventVisibleTo(event, viewer, new Set(), new Set(), {})).toBe(allowed);
+    }
+    if (type !== 'shuttle.repelled') {
+      expect(redactEvent(event, new Set(), 'blue').payload).toEqual({
+        strikeId: 'wing', targetOwner: 'blue', impact, damage: 5, downed: 1,
+      });
+    }
+  },
+);

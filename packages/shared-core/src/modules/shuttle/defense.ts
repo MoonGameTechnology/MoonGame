@@ -112,6 +112,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
         // каналы, см. `absorbIntoStrike`.
         const downed = absorbIntoStrike(target, dealt, data, h, fleet.owner);
         h.emit('pd.fired', {
+          impact: strikePosition(target, h.state, h.ctx.now),
           fleetId: fleet.id,
           owner: fleet.owner,
           strikeId: target.id,
@@ -224,6 +225,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
         ),
       );
       h.emit('shuttle.intercepted', {
+        impact: strikePosition(target, h.state, h.ctx.now),
         baseId: base.ref.id,
         baseKind: base.ref.kind,
         owner: base.owner,

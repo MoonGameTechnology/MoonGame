@@ -41,6 +41,7 @@ import { fleetOrigin } from './fleetOrigin';
 import { data } from './gameData';
 import { selFleet, selFleets } from './interaction';
 import { world } from './mapCamera';
+import { patrolPose } from './patrolPose';
 import { known } from './mapFog';
 import { chevronAngle, orbitBloom, orbitRadius, slotAngle } from './orbitRing';
 import { ctx } from './protoKernel';
@@ -110,6 +111,17 @@ export function strikeWorldPos(strikeId: string): { x: number; y: number } | nul
   const k = strikeProgress(st, game.now());
   return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
 }
+
+/** The symbol under the pointer. Orders and sensors still use the patrol station. */
+export function strikeScreenPos(strikeId: string): { x: number; y: number } | null {
+  const st = game.world().strikes?.find((flight) => flight.id === strikeId);
+  if (st?.leg === 'patrol' && st.patrol) {
+    return patrolPose(world(st.to), st.to, st.patrol.radius, performance.now());
+  }
+  const pos = strikeWorldPos(strikeId);
+  return pos && world(pos);
+}
+
 /** Та же точка отсчёта, спроецированная НА ЭКРАН.
  *
  *  Отсюда меряют дальности способностей и отсюда выходят линии маршрутов — потому что

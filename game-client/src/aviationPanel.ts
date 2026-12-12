@@ -101,7 +101,7 @@ const GROUP_KEY: Record<AviationGroupId, string> = {
 function statusHtml(row: AviationRow, s: GameState, me: string): string {
   if (row.kind === 'parked') return parkedStatusHtml(row.squadronId, { world: s, me }) ?? '';
   const st = (s.strikes ?? []).find((x) => x.id === row.strikeId);
-  const card = st && aloftCard(st, { me, data, relocate: false, split: false });
+  const card = st && aloftCard(st, { me, data, now: s.time, relocate: false, split: false });
   return card ? `${esc(aloftOrderText(card))} · ${liveTimerHtml(card.until)}` : '';
 }
 

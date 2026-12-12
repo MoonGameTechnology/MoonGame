@@ -50,7 +50,7 @@ import {
   isHostile,
   removeIfWiped,
 } from '../../util/combat';
-import { basePosition } from '../../state/strikePosition';
+import { basePosition, strikePosition } from '../../state/strikePosition';
 import { distance } from '../../state/route';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { fleetPositionAt } from '../../state/fleetPosition';
@@ -120,19 +120,21 @@ export function repelStrike(
   h: HandlerContext,
   strike: ShuttleStrike,
   amount: number,
-  target: { kind: 'fleet' | 'planet'; id: string; owner: string | null; location: string },
+  target: { kind: 'fleet' | 'planet' | 'sortie'; id: string; owner: string | null; location: string; firingFleet?: string },
 ): void {
   if (amount <= 0) return;
+  const firingFleet = target.kind === 'fleet' ? target.id : target.firingFleet;
   const dealt = hookedDamage(h, amount, {
     phase: 'returnFire',
     location: target.location,
     attacker: target.owner ?? '',
     defender: strike.owner,
     // CORE-DMG-3: огрызается ЦЕЛЬ — флот своими орудиями, мир своим ПВО.
-    ...(target.kind === 'fleet' ? { attackerFleet: target.id } : {}),
+    ...(firingFleet ? { attackerFleet: firingFleet } : {}),
   });
   const downed = absorbIntoStrike(strike, dealt, h.ctx.data, h, target.owner);
   h.emit('shuttle.repelled', {
+    impact: strikePosition(strike, h.state, h.ctx.now),
     strikeId: strike.id,
     owner: strike.owner,
     targetId: target.id,
@@ -492,6 +494,7 @@ function landElsewhere(
   // С этой секунды у эскадры одно дело — сесть целиком, как у перелёта. Патруль, если это
   // был он, кончился: поле `patrol` есть только у вылета с целью-точкой.
   strike.target = { kind: 'base' };
+  delete strike.station;
   delete strike.patrol;
   delete strike.rejoin;
   flyTo(h, strike, dest, from);

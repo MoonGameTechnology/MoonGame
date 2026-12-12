@@ -223,6 +223,17 @@ window.__patrolTest = {
     const now = s.strikes.find((x) => x.id === st.id);
     return { id: st.id, sq, at: spot.position, target: now?.target ?? null, rejoin: now?.rejoin ?? null };
   },
+  resumeAfterHit: (id) => {
+    for (let i = 0; i < 80; i++) {
+      const st = s.strikes?.find((flight) => flight.id === id);
+      if (!st || st.leg === 'back') return null;
+      if (st.leg === 'patrol') return st.to;
+      const event = s.scheduled.filter((e) => e.payload?.strikeId === id && e.at > s.time).sort((a, b) => a.at - b.at)[0];
+      if (!event) return null;
+      apply(advance(s, event.at));
+    }
+    return null;
+  },
   // Мир доходит до посадки вылета: бросок, удар, обратная нога.
   land: (id) => {
     const trace = [];
@@ -242,6 +253,14 @@ const shotLook = process.env.PATROL_SHOTS
   ? { deviceScaleFactor: 2, ...(process.env.PATROL_LOCALE ? { locale: process.env.PATROL_LOCALE } : {}) }
   : {};
 const site = await serve(await instrumentedGame(hooks));
+// Opening a wing can show its first-use explanation over the mobile controls.
+async function patrolPage(context) {
+  const page = await context.newPage();
+  const intro = page.locator('#intro.show .in-ok');
+  await page.addLocatorHandler(intro, () => intro.click());
+  return page;
+}
+
 const browser = await launchBrowser();
 try {
   for (const viewport of [
@@ -251,7 +270,7 @@ try {
     for (const kind of ['port', 'hold']) {
       const phone = viewport.width < 600;
       const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, ...shotLook });
-      const page = await context.newPage();
+      const page = await patrolPage(context);
       page.setDefaultTimeout(15000);
       const press = (locator) => (phone ? locator.tap() : locator.click());
       // Ввод меняет состояние сразу, а прячет панель под прицел игра в своём кадре (PT-03):
@@ -399,7 +418,7 @@ try {
     // SHU-6.10: чужой висящий патруль — в обзоре виден кругом и составом, дальний — нет.
     const phone = viewport.width < 600;
     const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, ...shotLook });
-    const page = await context.newPage();
+    const page = await patrolPage(context);
     page.setDefaultTimeout(15000);
     await withDiagnostics(page, `patrol-foreign-${viewport.width}`, async () => {
       await page.goto(site.url + '/');
@@ -425,7 +444,7 @@ try {
 
     // SHU-6.18: удерживаемый патруль бросается на чужой флот в круге и после посадки помнит точку.
     const diveContext = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone, ...shotLook });
-    const divePage = await diveContext.newPage();
+    const divePage = await patrolPage(diveContext);
     divePage.setDefaultTimeout(15000);
     await withDiagnostics(divePage, `patrol-dive-${viewport.width}`, async () => {
       await divePage.goto(site.url + '/');
@@ -447,6 +466,7 @@ try {
       if (process.env.PATROL_SHOTS) {
         await divePage.screenshot({ path: `${process.env.PATROL_SHOTS}/patrol-dive-${viewport.width}.png` });
       }
+      assert.deepEqual(await divePage.evaluate((id) => window.__patrolTest.resumeAfterHit(id), dive.id), dive.at, 'вернулся к точке патруля');
       assert.equal(await divePage.evaluate((id) => window.__patrolTest.land(id), dive.id), true, 'сел');
       assert.deepEqual(
         await divePage.evaluate((q) => window.__patrolTest.homeHold(q), dive.sq),

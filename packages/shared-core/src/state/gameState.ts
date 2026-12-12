@@ -15,6 +15,7 @@ import type { FleetChain } from './chain';
 import type { HeroMobilization } from './heroDeployment';
 import type { Coalition, CoalitionClock } from './coalition';
 import type { SightRules } from './sensorView';
+import type { PatrolFlightOrder } from './patrol';
 import type { SeenSortie } from './aircraftSight';
 import type { Spy, SpyOffer } from './spy';
 import type { PlayerFaction } from './sessionFactions';
@@ -1644,7 +1645,7 @@ export interface Squadron {
   readyAt?: number;
 }
 
-export interface ShuttleStrike {
+export interface ShuttleStrike extends PatrolFlightOrder {
   id: string;
   owner: PlayerId;
   /** База вылета — она же база возврата (мир с космопортом или флот-носитель). У
@@ -1709,23 +1710,6 @@ export interface ShuttleStrike {
    *  запретил бы им сливаться вовсе. Долетевший груз сходит на землю, вылет при этом
    *  гибнет; сбитая по дороге машина уносит свою долю трюма. Undefined = обычный удар. */
   cargo?: UnitStack[];
-  /** ПАТРУЛЬ (SHU-6.2): сколько игровых часов висеть над точкой и какой круг держать.
-   *  Снимается на вылете (`squadronPatrol`, по слабому звену), а не читается заново по
-   *  прилёте: сбитая в пути машина не должна ни растягивать патруль, ни раздувать круг,
-   *  который игрок уже видел. Есть ровно у вылета с целью `point`.
-   *
-   *  `hold` — «ДЕРЖАТЬ ПАТРУЛЬ» (SHU-6.6): вернувшись, эскадра встанет снова сама
-   *  ({@link Squadron.hold}). Снимается отзывом: игрок вернул патруль домой.
-   *
-   *  `radar` — ПРАВИЛО ЦЕЛЕЙ (SHU-6.18, резолюция владельца 2026-11-17): патруль бросается
-   *  на любую метку своего радара в круге. Нет поля — только на опознанную цель (дефолт
-   *  владельца): под меткой может стоять флот, ответка которого собьёт эскадру. */
-  patrol?: { hours: number; radius: number; hold?: true; radar?: true };
-  /** ПАТРУЛЬ, КУДА ВЕРНУТЬСЯ (SHU-6.18): удерживаемый патруль бросился на флот, и цель
-   *  вылета стала флотом, а точка патруля ушла из `to`. Здесь она и правило целей; на
-   *  посадке они становятся удержанием эскадры ({@link Squadron.hold}). Снимается отзывом,
-   *  новым приказом, перелётом и снятием «Держать». Нет поля — возвращаться некуда. */
-  rejoin?: { at: { x: number; y: number }; radar?: true };
   /** ПЕРЕЛЁТ (SHU-6.4): база, с которой эскадра ушла. Новая база её не приняла (пропала,
    *  сменила хозяина, нет места) — эскадра возвращается сюда. Поле снимается, как только
    *  она повернула назад: вторая неудача ведёт уже к ближайшей своей базе. У остальных

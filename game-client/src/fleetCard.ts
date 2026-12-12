@@ -1092,6 +1092,7 @@ export function aloftPanelHtml(st: ShuttleStrike): string {
   const ME = game.me();
   const sq = strikeSquadron(st);
   const card = aloftCard(st, {
+    now: game.world().time,
     me: ME,
     data,
     relocate: squadronRelocateSpots(sq, strikeFrom(st), st).length > 0,

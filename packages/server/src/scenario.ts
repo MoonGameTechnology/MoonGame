@@ -100,7 +100,7 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '142'; // Visibility remembers a province lost with its last sensor.
+export const MODULE_MANIFEST_VERSION = '143'; // Patrol aircraft return to their station after a strike.
 // 141: Oversized fleets travel at their formation efficiency.
 // 138: Sequential production and scout passage through planetary orbits.
 // 137: Net-income treaties and private market execution history.

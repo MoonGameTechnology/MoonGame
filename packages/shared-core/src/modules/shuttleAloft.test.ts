@@ -343,7 +343,7 @@ describe('SHU-6.13 — патруль в воздухе', () => {
     expect(queued(t, 'shuttle.patrol.tick', id)).toBe(1);
   });
 
-  it('ПАТРУЛЬ, УШЕДШИЙ НА УДАР, ПЕРЕСТАЁТ БЫТЬ ПАТРУЛЁМ — и не встанет снова сам', () => {
+  it('ПАТРУЛЬ, ПОЛУЧИВШИЙ ПРИКАЗ НА УДАР, САМ ВОЗВРАЩАЕТСЯ К ТОЧКЕ', () => {
     const s0 = withFleet(
       apply(world([sq('sq:b', 'bomber', 2)]), patrolAt('sq:b', { x: 150, y: 0 }, true)),
       'F',
@@ -352,9 +352,11 @@ describe('SHU-6.13 — патруль в воздухе', () => {
     const s = until(s0, 2);
     const t = apply(s, redirect(only(s).id, { targetFleetId: 'F' }));
     expect(only(t).patrol).toBeUndefined();
-    const home = until(t, 8);
-    expect(home.strikes ?? []).toHaveLength(0);
-    expect(home.planets.A?.hangar?.[0]?.hold).toBeUndefined();
+    expect(only(t).station?.at).toEqual({ x: 150, y: 0 });
+    const resumed = only(until(t, 2.7));
+    expect(resumed.target.kind).toBe('point');
+    expect(resumed.to).toEqual({ x: 150, y: 0 });
+    expect(resumed.patrol?.hold).toBe(true);
   });
 
   it('ДЕСАНТ В ПАТРУЛЬ НЕ ВСТАЁТ — тем же отказом, что из ангара', () => {

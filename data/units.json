@@ -445,7 +445,7 @@
       "chaseRadius": 20,
       "refuelMinutes": 30,
       "patrolHours": 4,
-      "patrolRadius": 45,
+      "patrolRadius": 40,
       "siegeDamage": 1,
       "shuttleDamage": 22,
       "cargoSize": 1
@@ -480,7 +480,7 @@
       "chaseRadius": 12,
       "refuelMinutes": 30,
       "patrolHours": 3,
-      "patrolRadius": 45,
+      "patrolRadius": 40,
       "siegeDamage": 18,
       "shuttleDamage": 2,
       "cargoSize": 1
@@ -515,7 +515,7 @@
       "chaseRadius": 10,
       "refuelMinutes": 30,
       "patrolHours": 2,
-      "patrolRadius": 45,
+      "patrolRadius": 40,
       "siegeDamage": 30,
       "shuttleDamage": 3,
       "cargoSize": 2

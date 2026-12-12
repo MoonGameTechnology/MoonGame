@@ -23,7 +23,7 @@ import {
 } from '../../decisions/tapCycle';
 import { fleetsUnderTap } from '../../decisions/tapTargets';
 import { openTab, pairOfChoices, tabPick } from '../../decisions/worldFleetTabs';
-import { fleetAnchor, forkFortressAt, forkMarkAt, strikeWorldPos } from './fleetGeometry';
+import { fleetAnchor, forkFortressAt, forkMarkAt, strikeScreenPos } from './fleetGeometry';
 import { data } from './game';
 import { pcUi } from './graphicsPrefs';
 import { spyAt } from './mapSpies';
@@ -65,7 +65,7 @@ function tapDistance(
     pick.kind === 'fleet'
       ? fleetAnchor(game.world().fleets[pick.id]!)
       : pick.kind === 'strike'
-        ? ((p) => (p ? world(p) : null))(strikeWorldPos(pick.id))
+        ? strikeScreenPos(pick.id)
         : direct
           ? world(direct)
           : null;

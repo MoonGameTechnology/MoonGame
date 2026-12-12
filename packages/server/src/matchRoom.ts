@@ -2170,7 +2170,7 @@ export class MatchRoom {
           if (this.projection.inVisionBloc(this.stateValue, playerId, owners)) battles.add(id);
         const visibleEvents = events
           .filter((e) => eventVisibleTo(e, playerId, identify, battles, this.stateValue.fleets))
-          .map(e => redactEvent(e, identify));
+          .map(e => redactEvent(e, identify, playerId));
         if (
           cause &&
           playerId !== cause.actor &&

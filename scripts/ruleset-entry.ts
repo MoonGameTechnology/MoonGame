@@ -7,7 +7,7 @@ import { captureKernel } from '../packages/server/src/rulesets/captureKernel';
 declare const RULESET_SOURCE_REVISION: string;
 export const sourceRevision = RULESET_SOURCE_REVISION;
 export const formatVersion = 1;
-export const manifestVersion = '142';
+export const manifestVersion = '143';
 export const data = shippedGameData();
 export const dataHash = hashGameDataBundle(data);
 const captured = captureKernel(createKernel, GAME_MODULES);
