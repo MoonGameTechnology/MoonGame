@@ -13,7 +13,7 @@
 #   1. ТУЛЧЕЙН (17 находок stdlib). Их закрывает тулчейн сборочной стадии: тринадцать
 #      закрыл go1.26.8 (SEC-31), ещё три — go1.27.2 (2026-10-12), x509 — go1.27.3 (2026-10-24). Откатился тулчейн —
 #      находки вернутся сюда.
-#   2. МОДУЛИ (10 находок, SEC-40). x/text, x/crypto и grpc закрывает `go.mod` caddy
+#   2. МОДУЛИ (11 находок, SEC-40). x/text, x/crypto и grpc закрывает `go.mod` caddy
 #      v2.11.7 (их прежние `--with` сняты), x/net — `--with x/net/http2@v0.60.0` в
 #      `deploy/caddy/Dockerfile`; chi — `--with chi/v5@v5.4.0`. Откат версии caddy или снятый бамп вернут их сюда.
 #   3. ПАКЕТЫ БАЗЫ (5 пар «пакет → версия», SEC-40). Их закрывает `apk upgrade --no-cache`
@@ -83,6 +83,7 @@ CVE-2026-78669 stdlib
 CVE-2026-97031 stdlib
 CVE-2026-111943 stdlib
 CVE-2026-114437 github.com/go-chi/chi/v5
+CVE-2026-116591 github.com/klauspost/compress
 CVE-2026-56852 golang.org/x/text
 CVE-2026-56854 golang.org/x/crypto
 CVE-2026-56855 golang.org/x/crypto
@@ -129,4 +130,4 @@ if [ -n "$stale" ]; then
   rc=1
 fi
 [ "$rc" -eq 0 ] || exit 1
-echo "приёмка пройдена: 27 целевых находок отсутствуют в usr/bin/caddy, пакеты базы обновлены"
+echo "приёмка пройдена: 28 целевых находок отсутствуют в usr/bin/caddy, пакеты базы обновлены"
