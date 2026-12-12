@@ -75,7 +75,7 @@ export function squadronSupported(s: GameState, me: string) {
   const hero = guideHero(s, me);
   const flagship = guideHeroFleet(s, me);
   return (
-    !!hero?.modules?.includes('ion_engine') &&
+    !!hero &&
     flagship?.location === GUIDE_ASSAULT &&
     Object.values(s.fleets).some(
       (f) =>

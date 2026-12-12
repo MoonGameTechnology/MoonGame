@@ -165,6 +165,7 @@ describe('армия под ветку', () => {
   it('ракеты: минёра получает и следующий герой, а не только первый', () => {
     const miner = (sci: string): string[] => {
       const s = game2(sci);
+      delete s.match.flagshipModules; // Previously saved match.
       const first = only(orders(s), 'hero.install')[0]!.payload as { heroId: string };
       // Первый герой с минёром ушёл в поле: переоснастить его нельзя, очередь — за следующим.
       const staged: GameState = {

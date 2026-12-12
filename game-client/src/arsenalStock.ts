@@ -20,6 +20,8 @@ import { AUCTION_OPEN } from './auctionGate';
 import { esc, nfmt } from './format';
 import { cardAmount, cardRarity } from './inventoryCard';
 import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
+import { heroSkillLayout } from '../../packages/shared-core/src/util/heroSkillPreset';
+import { cardProgress, collectionRarity } from './arsenalRarity';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const CAT_ICON: Record<ArsenalCategory, string> = {
@@ -81,12 +83,14 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
   );
 }
 
-/** Плитка героя: портрет и имя. Состав героев даёт партия, поэтому числа в углу нет. */
-export function heroTileHtml(key: string, selected: boolean, wide: boolean): string {
+/** До загрузки коллекции звёзды неизвестны. Ноль означает закрытого героя. */
+export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number): string {
   const def = data.heroes[key];
+  const rarity = collectionRarity('hero', key);
+  const progress = stars === undefined ? '' : cardProgress(stars, heroSkillLayout(key, data).slots);
   return (
-    `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span></button>`
+    `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
+    `<span class="ar-art">${heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
   );
 }
 

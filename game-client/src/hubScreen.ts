@@ -647,7 +647,6 @@ export function initHubScreen(host: HubScreenHost): void {
       signIn: hubSignIn,
       openAuction: () => hubTab('auction'),
       warrants: () => metaMarket?.balance() ?? 0,
-      openHeroMatch: () => hubTab('games'),
       sell: (itemId) => {
         metaMarket?.focusSell(itemId);
         hubTab('auction');

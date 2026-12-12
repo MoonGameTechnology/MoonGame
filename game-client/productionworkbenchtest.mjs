@@ -262,12 +262,7 @@ try {
     await page.keyboard.press('Escape');
     await scan.locator('[data-hequip]').click();
     await slots.locator('[data-hunequip][data-ab="scan"]').waitFor();
-    // Оснащение раскрыто прямо в колонке корабля: отсек → модуль → снять.
-    await page.locator('#heroes .pw-hardware-slot.off').first().click();
-    await page.locator('#heroes .pw-hardware-option:not([hidden]) [data-hinstall]').first().click();
-    assert.equal(await page.locator('#heroes [data-pw-installed-hero]').count(), 1);
-    await page.locator('#heroes [data-huninstall]').click();
-    assert.equal(await page.locator('#heroes [data-pw-installed-hero]').count(), 0);
+    assert.equal(await page.locator('#heroes .pw-hero-equipment, #heroes [data-hinstall], #heroes [data-huninstall]').count(), 0);
     await page.locator('#heroes .pw-flagship-picker > summary').click();
     assert.ok(await page.locator('#heroes .pw-flagship-picker[open]').count());
     // В соло флагман только родной (HPR-1.7.2): выбор открывается, текущий отмечен,

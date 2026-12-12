@@ -16,7 +16,6 @@ import {
   flagshipIds,
   flagshipStatus,
   goalRecipe,
-  moduleCard,
   moduleName,
   RARITY_KEY,
   rarityOf,
@@ -58,10 +57,7 @@ import {
   defaultModule,
   dropOdds,
   fitsOf,
-  FLAGSHIP_HULL,
-  hullBays,
   isLastCopy,
-  modulesFor,
   owns,
   percent,
   recipeProgress,
@@ -75,7 +71,8 @@ import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { unitTitle } from './dossiers';
 import { parseArsenalItems } from './arsenal';
-import { moduleCardArt, SLOT_ICON, SLOT_KEY } from './moduleIcons';
+import { collectionRarity } from './arsenalRarity';
+import { moduleCardArt, SLOT_KEY } from './moduleIcons';
 import { effectChip } from './moduleEffect';
 import { catalogPortraitHtml } from './shipArt';
 import { detach } from './detach';
@@ -239,44 +236,33 @@ export function arsenalHtml(s: ArsenalState): string {
   }).join('');
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
-  const head =
-    shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
-    shelfSearchHtml('data-ar-search', s.query ?? '', 'arsenal.search');
   const hint = category === 'skills'
-    ? `<details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
+    ? `<p class="ar-how">${esc(t('arsenal.skills.how'))}</p><details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
     : category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
-    head +
+    shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
+    `<div class="ar-main${s.tab === 'skills' || category === 'skills' ? ' ar-skills-shelf' : ''}"><div class="ar-list" role="tabpanel">` +
+    shelfSearchHtml('data-ar-search', s.query ?? '', 'arsenal.search') +
     statusHtml(s.status, s.status?.error === true) +
     (moduleShelf || s.guest ? goalHtml(s) : '') +
     (category === 'skills' && s.presetFailed ? `<p class="ar-status" role="status">${esc(t('arsenal.failed'))} <button type="button" class="btn-second" data-ar-preset-retry>${esc(t('arsenal.retry'))}</button></p>` : '') +
     hint +
-    `<div class="ar-main${s.tab === 'skills' || category === 'skills' ? ' ar-skills-shelf' : ''}"><div class="ar-list" role="tabpanel">${tiles ? `<div class="ar-grid">${tiles}</div>` : empty}</div>` +
+    (tiles ? `<div class="ar-grid">${tiles}</div>` : empty) + '</div>' +
     (s.wide && s.tab !== 'skills' && category !== 'skills' ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
     '</div>' +
     arsenalDockHtml(category, dockCounts(s))
   );
 }
 
-function fitsHtml(s: ArsenalState, id: string, hulls: readonly string[]): string {
-  const fits = fitsOf(id, hulls, data);
+function fitsHtml(id: string, hulls: readonly string[]): string {
+  const fits = fitsOf(id, hulls.filter(h => !flagshipIds.includes(h)), data);
   const chips = fits.hulls.map(
     (h) =>
       `<button type="button" class="ar-fchip" data-ar-codex="u:${esc(h)}">${catalogPortraitHtml('u', h, data, 'thumb')}${esc(unitTitle(h))}</button>`,
   );
-  if (fits.flagship)
-    chips.push(
-      `<span class="ar-fchip">${catalogPortraitHtml('u', FLAGSHIP_HULL, data, 'thumb')}${t('arsenal.flagship')}</span>`,
-    );
-  if (!chips.length) return '';
-  return (
-    `<div class="ar-sec"><h4>${t('arsenal.fits')}</h4><div class="ar-fits">${chips.join('')}</div>` +
-    (fits.flagship && !fits.hulls.length
-      ? `<p class="ar-note">${t('arsenal.fits.flagship-only')}</p>`
-      : '') +
-    '</div>'
-  );
+  if (!chips.length) return fits.flagship ? `<p class="ar-note">${t('arsenal.fits.flagship-only')}</p>` : '';
+  return `<div class="ar-sec"><h4>${t('arsenal.fits')}</h4><div class="ar-fits">${chips.join('')}</div></div>`;
 }
 
 function copiesHtml(s: ArsenalState, id: string): string {
@@ -483,12 +469,12 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
       : '') +
     (def?.description ? `<p class="ar-note">${esc(t(def.description))}</p>` : '') +
     confirmHtml(s) +
-    (own ? fitsHtml(s, id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + (AUCTION_OPEN ? `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : '') : waysHtml(s, id) + fitsHtml(s, id, hulls)) +
+    (own ? fitsHtml(id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + (AUCTION_OPEN ? `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : '') : waysHtml(s, id) + fitsHtml(id, hulls)) +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="md:${esc(id)}">${t('arsenal.codex')}</button></div></div>`
   );
 }
 
-function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[]): string {
+function hullDetailHtml(s: ArsenalState, id: string): string {
   const def = data.units[id];
   if (!def) return '';
   const st = def.stats;
@@ -501,30 +487,11 @@ function hullDetailHtml(s: ArsenalState, id: string, modules: readonly string[])
     st.cargoCapacity ? stat('codex.row.cargo', nfmt(st.cargoCapacity)) : '',
     def.radarRange ? stat('codex.row.radar', nfmt(def.radarRange)) : '',
   ].join('');
-  const bays = hullBays(id, data);
-  const baysHtml = bays.length
-    ? `<div class="ar-bays">${bays
-        .map(
-          (b) =>
-            `<span class="ar-bay"><i aria-hidden="true">${SLOT_ICON[b.slot] ?? ''}</i>${t(SLOT_KEY[b.slot] ?? b.slot)}<b>×${b.count}</b></span>`,
-        )
-        .join('')}</div>` +
-      (bays.some((b) => b.slot === 'universal')
-        ? `<p class="ar-note">${t('arsenal.bays.universal')}</p>`
-        : '')
-    : `<p class="ar-note">${t('arsenal.bays.none')}</p>`;
-  const fitting = bays.length ? modulesFor(id, modules, data) : [];
-  const fittingHtml = fitting.length
-    ? `<div class="ar-sec"><h4>${t('arsenal.hull.modules')}<small>${t('arsenal.count', { n: fitting.filter((m) => owns(s.items, m)).length, m: fitting.length })}</small></h4>` +
-      `<div class="ar-fitting-grid">${fitting.map((m) => moduleCard(s, m)).join('')}</div>` +
-      (fitting.some((m) => !owns(s.items, m)) ? `<p class="ar-note">${t('arsenal.hull.modules.note')}</p>` : '') +
-      '</div>'
-    : '';
+  const rarity = collectionRarity('hull', id);
   return (
-    `<div class="ar-dt">${catalogPortraitHtml('u', id, data, 'portrait')}<div><h3 id="ar-dt-title">${esc(unitTitle(id))}</h3>` +
-    `<div class="ar-dt-meta"><span>${t('arsenal.flagship')}</span><span>${esc(flagshipStatus(s, id))}</span></div></div>` +
+    `<div class="ar-dt" style="--rar:${rarity.color}">${catalogPortraitHtml('u', id, data, 'portrait')}<div><h3 id="ar-dt-title">${esc(unitTitle(id))}</h3>` +
+    `<div class="ar-dt-meta"><span>${t('arsenal.flagship')}</span>${rarity.label}<span>${esc(flagshipStatus(s, id))}</span></div></div>` +
     `<div class="ar-stats">${stats}</div>` +
-    `<div class="ar-sec"><h4>${t('arsenal.bays')}</h4>${baysHtml}</div>${fittingHtml}` +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="u:${esc(id)}">${t('arsenal.codex')}</button></div></div>`
   );
 }
@@ -538,7 +505,7 @@ export function arsenalDetailHtml(s: ArsenalState): string {
   const { hulls, modules } = catalogOf(s);
   if (s.tab === 'modules')
     return s.module && modules.includes(s.module) ? moduleDetailHtml(s, s.module, hulls) : '';
-  return s.hull && flagshipIds.includes(s.hull) ? hullDetailHtml(s, s.hull, modules) : '';
+  return s.hull && flagshipIds.includes(s.hull) ? hullDetailHtml(s, s.hull) : '';
 }
 
 /** What the tab needs from the hub. */
@@ -567,7 +534,6 @@ export interface ArsenalHost {
   openAuction(): void;
   /** The auction wallet's last known balance (the home screen's number). */
   warrants?(): number;
-  openHeroMatch?(): void;
   heroPresetKey?(): string;
   /** The auction's sell form for this copy. */
   sell(itemId: string): void;
@@ -660,12 +626,15 @@ function workshopClick(
 
 function paintArsenalPanels(host: ArsenalHost, s: ArsenalState, sheetOpen: boolean): void {
   const root = host.root();
-  const detail = root.querySelector?.('.ar-detail');
-  const keep = detail?.scrollTop ?? 0;
+  const sameCategory = root.querySelector?.<HTMLElement>('.ar-cat[aria-pressed="true"]')?.dataset.arCat === s.category;
+  const listTop = sameCategory ? root.querySelector?.('.ar-list')?.scrollTop : 0;
+  const detailTop = sameCategory ? root.querySelector?.('.ar-detail')?.scrollTop : 0;
   const sheetTop = host.sheet().querySelector?.('.ar-sheet-body')?.scrollTop ?? 0;
   root.innerHTML = arsenalHtml(s);
+  const list = root.querySelector?.('.ar-list');
+  if (list) list.scrollTop = listTop ?? 0;
   const fresh = root.querySelector?.('.ar-detail');
-  if (fresh) fresh.scrollTop = keep;
+  if (fresh) fresh.scrollTop = detailTop ?? 0;
   const sheet = host.sheet();
   sheet.innerHTML = sheetOpen
     ? `<div class="ar-scrim" data-ar-close></div><div class="ar-sheet" role="dialog" aria-modal="true" aria-labelledby="ar-dt-title">` +
@@ -881,10 +850,6 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     if (d.arScientist) return open('scientists', d.arScientist, byAttr('data-ar-scientist', d.arScientist));
     if (d.arHero) return open('heroes', d.arHero, byAttr('data-ar-hero', d.arHero));
     if (d.arStock) return open('stock', d.arStock, byAttr('data-ar-stock', d.arStock));
-    if (d.arHeroMatch !== undefined) {
-      close();
-      return host.openHeroMatch?.();
-    }
     if (d.arModule) return open('modules', d.arModule, byAttr('data-ar-module', d.arModule));
     if (d.arHull) return open('hulls', d.arHull, byAttr('data-ar-hull', d.arHull));
     if (d.arPick !== undefined) {

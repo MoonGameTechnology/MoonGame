@@ -15,6 +15,24 @@ function ready() {
   return { s, hero };
 }
 describe('authoritative flagship selection', () => {
+  it('pins module-free flagships in new matches and preserves loadouts in legacy saves', () => {
+    const { s, hero } = ready();
+    const equip = installHeroModule('p1', hero.id, 'ion_engine');
+    const fresh = JSON.parse(JSON.stringify(s));
+    expect(order(fresh, equip, s.time).error).toBe('E_NOT_ALLOWED');
+    hero.modules = ['ion_engine'];
+    const switchHull = act('p1', 'hero.flagship', { heroId: hero.id, unit: 'hero_bastion', modules: hero.modules });
+    expect(order(s, switchHull, s.time).error).toBe('E_NOT_ALLOWED');
+    const remove = act('p1', 'hero.uninstall', { heroId: hero.id, moduleId: 'ion_engine' });
+    expect(order(s, remove, s.time).error).toBe('E_NOT_ALLOWED');
+    delete s.match.flagshipModules;
+    const legacy = JSON.parse(JSON.stringify(s));
+    expect(order(legacy, switchHull, s.time).state.heroes![hero.id]!.modules).toEqual(['ion_engine']);
+    const removed = order(legacy, remove, s.time);
+    expect(removed.error).toBeUndefined();
+    expect(order(removed.state, equip, s.time).error).toBeUndefined();
+  });
+
   it('keeps the archetype hull in old saves and deploys the selected hull after restore', () => {
     const { s, hero } = ready();
     expect(heroFlagshipUnit(hero, data)).toBe('hero');

@@ -81,10 +81,7 @@ export function guideNearestBody(s: GameState, home: string): string | null {
 
 /** The garrisoned world the operation takes. */
 export const GUIDE_ASSAULT = 'world_1';
-/** What the hero's two utility bays hold at the start, which of them leaves, and what
- *  replaces it. */
-export const GUIDE_HERO_START_MODULES = ['ion_engine', 'repair_bay'] as const;
-export const GUIDE_HERO_START_MODULE = 'ion_engine';
+/** The scripted transport lesson supplies a fixed cargo hold for its troops and bomber. */
 export const GUIDE_HERO_MODULE = 'cargo_bay';
 export const GUIDE_TROOP = 'militia';
 /** Militia to train and to load. Four take the garrison even without the strike and Rally,
@@ -133,7 +130,7 @@ export function guideScenario(s: GameState, me: string, data: GameData): GameSta
   };
   const hero = guideHero(next, me);
   if (hero) {
-    hero.modules = [...GUIDE_HERO_START_MODULES];
+    hero.modules = [GUIDE_HERO_MODULE];
     // The hero's ship is paid at the start of its mobilization; the lesson supplies that
     // price too, so the later chapters keep the treasury they had.
     for (const [resource, amount] of Object.entries(matchUnitCost(next, data.units[heroFlagshipUnit(hero, data)]) ?? {}))

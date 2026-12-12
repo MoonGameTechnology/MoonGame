@@ -36,6 +36,7 @@ it('закрытый герой и босс не получают доступ �
 it('каталог хаба основной игры говорит о партии и не ведёт в Sector Zero', () => {
   const result = arsenalHeroDetailHtml('commander');
   expect(result).toContain('новой партии');
+  expect(result).not.toContain('data-ar-hero-match');
   expect(result).not.toContain('data-ar-hero-sector');
   expect(result).toContain('ar-skill-tiles ar-hero-skills');
   expect(result).not.toContain('undefined');
@@ -127,4 +128,18 @@ it('shows each earned signature card in its fixed slot while leaving the base sk
       if (skill === 'vanguard_impulse') expect(skillInfoHtml(skill)).toContain('радиусе 42');
     }
   }
+});
+
+it('explains automatic upgrades and previews just the next card at the actual account rank', () => {
+  const view = (pursuitRank?: number) => skillInfoHtml('pursuit', { commander: { stars: 2, skillRanks: {}, pursuitRank } });
+  expect(view()).toContain('Следующая карточка → I</b><br>Скорость +10% · 6ч');
+  expect(view(2)).toContain('Следующая карточка → III</b><br>Скорость +16% · 16ч');
+  expect(view(2)).toContain('Каждый дубль автоматически');
+  expect(view(4)).toContain('Макс. уровень');
+  expect(view(4)).not.toContain('Следующая карточка');
+  expect(view(4)).not.toContain('Шанс за финал');
+  expect(skillInfoHtml('pursuit')).not.toContain('Следующая карточка');
+  const scan = skillInfoHtml('scan', { commander: { stars: 1, skillRanks: { scan: 1 } } });
+  expect(scan).toContain('Следующая карточка → II');
+  expect(scan).toContain('3,5ч');
 });

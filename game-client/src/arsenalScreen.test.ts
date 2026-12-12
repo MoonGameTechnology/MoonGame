@@ -149,7 +149,7 @@ function state(over: Partial<ArsenalState> = {}): ArsenalState {
 
 /** One tile's markup by its data attribute. */
 const tile = (html: string, attr: string): string =>
-  html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`))?.[0] ?? '';
+  html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`, 's'))?.[0] ?? '';
 
 describe('арсенал — имена и источники', () => {
   it('корпус читается как юнит, модуль — по своему каталогу', () => {
@@ -284,6 +284,40 @@ describe('арсенал — список', () => {
     expect(html).not.toContain('data-ar-module');
   });
 
+  it('показывает одну и ту же редкость на плитке и в подробностях независимо от сборки и звёзд', () => {
+    const grid = arsenalHtml(state({ wide: false }));
+    for (const [attr, id, label, detail] of [
+      ['hero', 'commander', 'Главный', { tab: 'heroes', hero: 'commander' }],
+      ['hero', 'ravager', 'Легендарный', { tab: 'heroes', hero: 'ravager' }],
+      ['hero', 'vanguard', 'Редкий', { tab: 'heroes', hero: 'vanguard' }],
+      ['scientist', 'overseer', 'Простой', { tab: 'scientists', scientist: 'overseer' }],
+      ['scientist', 'polymath', 'Легендарный', { tab: 'scientists', scientist: 'polymath' }],
+      ['hull', 'hero', 'Простой', { tab: 'hulls', hull: 'hero' }],
+      ['hull', 'hero_bastion', 'Мифический', { tab: 'hulls', hull: 'hero_bastion' }],
+      ['hull', 'hero_raider', 'Легендарный', { tab: 'hulls', hull: 'hero_raider' }],
+    ] as const) {
+      expect(tile(grid, `data-ar-${attr}="${id}"`)).toContain(label);
+      expect(arsenalDetailHtml(state({ ...detail, heroProgress: { [id]: { stars: 1 } } }))).toContain(label);
+    }
+  });
+
+  it('различает звёзды героя и ранги навыков, в том числе нулевой и максимальный', () => {
+    const heroProgress = { commander: { stars: 2, skillRanks: { scan: 4 }, pursuitRank: 2 }, ravager: { stars: 0 } };
+    const grid = arsenalHtml(state({ wide: false, heroProgress }));
+    expect(tile(grid, 'data-ar-hero="commander"')).toContain('★★☆☆');
+    expect(tile(grid, 'data-ar-hero="ravager"')).toContain('☆☆☆');
+    const skill = (id: string) => tile(grid, `data-ar-skill-info="${id}"`);
+    expect(skill('pursuit')).toContain('Легендарный');
+    expect(skill('pursuit')).toContain('Ранг II');
+    expect(skill('pursuit').match(/class="earned"/g)).toHaveLength(2);
+    expect(skill('scan')).toContain('Уникальный');
+    expect(skill('scan')).toContain('Макс.');
+    expect(skill('rally_beacon')).toContain('Простой');
+    expect(skill('rally_beacon')).toContain('0/4');
+    expect(arsenalHtml(state({ wide: false }))).not.toContain('ar-progress');
+    expect(arsenalHtml(state({ category: 'skills', heroProgress }))).toContain('Каждый дубль автоматически');
+  });
+
   it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, нулевые скрыты', () => {
     const html = arsenalHtml(state({ view: withCards(), category: 'cards', wide: false }));
     expect(html).not.toContain('data-ar-module');
@@ -351,13 +385,13 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Уровень 10 даёт модуль на выбор из 3. Ваш уровень: 7 из 50.');
     expect(html).toContain('data-ar-auction');
     expect(html).toContain('data-ar-codex="u:cruiser"');
-    expect(html).toContain('Флагман');
+    expect(html).not.toContain('Флагман');
     expect(html).toContain('data-ar-codex="md:targeting_array"');
   });
 
-  it('ракетная мина встаёт только на флагман', () => {
+  it('подсказка про ракетную мину относится только к старым партиям', () => {
     const html = arsenalDetailHtml(state({ module: 'rocket_mine_layer' }));
-    expect(html).toContain('Встаёт только на флагман.');
+    expect(html).toContain('Только для флагманов в ранее начатых партиях.');
     expect(html).not.toContain('data-ar-hull=');
   });
 
@@ -455,6 +489,8 @@ describe('арсенал — коллекция флагманов', () => {
     expect(html).toContain('Атака / Оборона');
     expect(html).toContain('Осколки: 280 из 300');
     expect(html).toContain('data-ar-codex="u:hero_raider"');
+    expect(html).not.toContain('Отсеки');
+    expect(html).not.toContain('data-ar-module');
     expect(html).not.toContain('data-ar-store');
   });
 

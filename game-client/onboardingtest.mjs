@@ -61,7 +61,7 @@ const shots = new Set([
   'course',
   'done',
   'market.sell',
-  'hero.remove',
+  'hero.deploy',
   'hero.world',
   'ground.militia',
   'aviation.wing-badge',

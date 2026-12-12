@@ -657,6 +657,7 @@ export function buildStateFromMap(map: MatchMap, data: GameData, options: BuildF
     version: { data: data.version, manifest: options.manifest ?? '1', dataHash: hashGameDataBundle(data) },
     time: options.time ?? map.time,
   });
+  base.match.flagshipModules = false;
   base.match.buildingScoreDivisor = data.scoring.buildingDivisor;
   if (map.mode) {
     if (!data.modes[map.mode]) throw new Error('E_UNKNOWN_MODE');

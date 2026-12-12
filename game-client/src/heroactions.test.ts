@@ -90,6 +90,7 @@ describe('hero actions — the core engine over the prototype catalogs', () => {
 
   it('hero.install fits an ordinary ship module into the hero hull (HPR-1.5.2)', () => {
     const s = newGame();
+    delete s.match.flagshipModules; // Previously saved match.
     const main = mainOf(s, 'p1');
     // Корабль главного героя в поле, в столице: заказ встаёт заявкой и вступит по сроку
     // переоснащения (HPR-1.6.1), а не сразу.

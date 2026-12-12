@@ -39,6 +39,23 @@ try {
       await waitForApp(page);
       await page.locator('#cnew').click();
       await page.locator('[data-hub="arsenal"]').click();
+      await page.locator('#hp-arsenal .ar-grid').waitFor();
+      // Check the actual scroll limits. A locator click would also scroll the outer panel
+      // and could conceal the dock covering the bottom of the module card.
+      const reachable = await page.locator('#hp-arsenal').evaluate(root => {
+        const dock = root.querySelector('.ar-cats');
+        const list = root.querySelector('.ar-list');
+        const detail = root.querySelector('.ar-detail');
+        const aboveDock = el => el.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 1;
+        if (detail) {
+          detail.scrollTop = detail.scrollHeight;
+          if (!aboveDock(detail) || !aboveDock(detail.lastElementChild)) return false;
+        }
+        list.scrollTop = list.scrollHeight;
+        return aboveDock(list.querySelector('.ar-grid').lastElementChild)
+          && dock.getBoundingClientRect().bottom <= root.getBoundingClientRect().bottom + 1;
+      });
+      assert(reachable, 'last tile and module details must be reachable above the Arsenal dock');
       await page.locator('[data-ar-cat="skills"]').click();
       const catalog = page.locator('.ar-grid [data-ar-skill-info]');
       assert.equal(await catalog.count(), 12);
