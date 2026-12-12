@@ -697,6 +697,8 @@ export const PATROL_ORBIT_SOLO_MIGRATION = after(PATROL_STATION_SOLO_MIGRATION, 
   toData: '0.1.114', toDataHash: '053e6ca3c8fe36', toRules: '0c14958e7d74db',
 });
 
+export const PATROL_PD_SOLO_MIGRATION = after(PATROL_ORBIT_SOLO_MIGRATION, { toRules: '1cd64ee6ee9a49' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -789,4 +791,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PATROL_RADIUS_SOLO_MIGRATION,
   PATROL_STATION_SOLO_MIGRATION,
   PATROL_ORBIT_SOLO_MIGRATION,
+  PATROL_PD_SOLO_MIGRATION,
 ];
