@@ -60,7 +60,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.111');
+    expect(data.version).toBe('0.1.112');
     for (const [id, hull] of Object.entries(data.units)) {
       if (hull.traits.includes('recon')) expect(hull.orbitalBombardment, id).toBe(false);
     }
@@ -145,13 +145,12 @@ describe('game data schema (docs/architecture.md §2)', () => {
     expect(data.units.interceptor?.stats.strikeRange).toBe(180); // Euclidean reach
     expect(data.units.interceptor?.stats.refuelMinutes).toBe(30); // refuel after landing
     expect(data.units.cruiser?.stats.strikeRange).toBe(0); // schema default (not a shuttle)
-    // SHU-6.2: patrol hours and circle (owner resolution 2026-10-04; the self-play run of
-    // SHU-6.9 raised the circle 60 → 90, the owner asked for a smaller one on 2026-11-01 and
-    // SHU-6.15 put it back to 60). The landing shuttle has neither, so it cannot patrol.
+    // All combat shuttles use the same local patrol circle.
     expect(data.units.interceptor?.stats.patrolHours).toBe(4);
     expect(data.units.bomber?.stats.patrolHours).toBe(3);
     expect(data.units.heavy_striker?.stats.patrolHours).toBe(2);
-    expect(data.units.interceptor?.stats.patrolRadius).toBe(60);
+    for (const id of ['interceptor', 'bomber', 'heavy_striker'])
+      expect(data.units[id]?.stats.patrolRadius).toBe(45);
     // SHU-6.15 (owner 2026-11-01, «уменьшить скорость авиации»): every shuttle flies at half
     // its former speed (92/62/44/54), so the ratios between the machines are unchanged.
     expect(data.units.interceptor?.stats.speed).toBe(46);

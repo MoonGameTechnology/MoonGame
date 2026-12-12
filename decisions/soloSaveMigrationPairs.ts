@@ -683,6 +683,11 @@ export const STAR_FORGE_SOLO_MIGRATION = after(RESOURCE_PRICES_SOLO_MIGRATION, {
   toData: '0.1.111', toDataHash: '16f274c0317540', toRules: '1901ff910dbee4',
 });
 
+// Patrols already aloft keep the radius stored in their orders.
+export const PATROL_RADIUS_SOLO_MIGRATION = after(STAR_FORGE_SOLO_MIGRATION, {
+  toData: '0.1.112', toDataHash: '15cad21e6de601', toRules: '043eebc7faba7c',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -772,4 +777,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLAGSHIP_HULLS_SOLO_MIGRATION,
   RESOURCE_PRICES_SOLO_MIGRATION,
   STAR_FORGE_SOLO_MIGRATION,
+  PATROL_RADIUS_SOLO_MIGRATION,
 ];
