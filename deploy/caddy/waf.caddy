@@ -1,0 +1,22 @@
+@waf_http {
+    not path /health /ready
+}
+route @waf_http {
+    coraza_waf {
+        load_owasp_crs
+        directives `
+            Include @coraza.conf-recommended
+            SecRuleEngine DetectionOnly
+            SecRequestBodyLimit 1048576
+            SecRequestBodyLimitAction ProcessPartial
+            SecRequestBodyInMemoryLimit 131072
+            SecRequestBodyJsonDepthLimit 32
+            SecArgumentsLimit 1000
+            SecResponseBodyAccess Off
+            SecAuditEngine Off
+            SecDebugLogLevel 0
+            Include /etc/caddy/security/crs/crs-setup.conf
+            Include /etc/caddy/security/crs/rules/*.conf
+        `
+    }
+}

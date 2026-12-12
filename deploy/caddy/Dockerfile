@@ -36,7 +36,21 @@ FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4
 # compress v1.20.2 — CVE-2026-116591.
 # xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
 # в том числе x/net/http2, поскольку в корне x/net нет пакета Go.
+# Pin the reviewed connector, Coraza engine and rules. Reuse the evaluation
+# patch so rule events contain IDs rather than matched request data.
+COPY waf-evaluation/connector.patch /tmp/waf-connector.patch
+RUN apk add --no-cache git patch curl && \
+  git clone --quiet --depth 1 --branch v2.6.2 https://github.com/corazawaf/coraza-caddy.git /tmp/coraza-caddy && \
+  test "$(git -C /tmp/coraza-caddy rev-parse HEAD)" = 82b47274c867754b5c91285b2671dfb2f6e2690f && \
+  git -C /tmp/coraza-caddy apply /tmp/waf-connector.patch && \
+  curl --proto =https --tlsv1.2 --fail --silent --show-error --max-time 60 --max-filesize 2097152 \
+    -o /tmp/crs.tar.gz https://codeload.github.com/coreruleset/coreruleset/tar.gz/e03a4f6dabc7a30ebd8c52c97d28a154f590a48f && \
+  echo 'bdd0dec65d47fcae5aaa48aa681e0f4c151a8c1d9eb3040f6f65ebb8b2273c75  /tmp/crs.tar.gz' | sha256sum -c - && \
+  mkdir /tmp/crs && tar -xzf /tmp/crs.tar.gz --strip-components=1 -C /tmp/crs
+
 RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build v2.11.9 \
+  --with github.com/corazawaf/coraza-caddy/v2@v2.6.2=/tmp/coraza-caddy \
+  --with github.com/corazawaf/coraza/v3@v3.8.1 \
   --with golang.org/x/net/http2@v0.62.0 \
   --with github.com/go-chi/chi/v5@v5.4.0 \
   --with github.com/klauspost/compress/zstd@v1.20.2
@@ -68,6 +82,9 @@ FROM caddy:2-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19
 RUN apk upgrade --no-cache
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 COPY edge.caddy /etc/caddy/security/edge.caddy
+COPY --from=builder /tmp/crs/crs-setup.conf.example /etc/caddy/security/crs/crs-setup.conf
+COPY --from=builder /tmp/crs/rules/ /etc/caddy/security/crs/rules/
+COPY waf.caddy /etc/caddy/security/waf.caddy
 COPY shop-banner.caddy /etc/caddy/shop-banner.caddy
 COPY shop-banner.html shop-vk-frame.html /usr/share/moongame/ads/
 COPY server-wait.html server-wait.json /usr/share/moongame/
