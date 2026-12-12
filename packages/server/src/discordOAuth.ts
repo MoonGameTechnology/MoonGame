@@ -98,12 +98,14 @@ interface DiscordProfile {
 /** Кандидат в позывной из Discord-ника: буквы/цифры/_/-, 3–24 символа (LOGIN_RE). */
 export function discordLoginCandidate(profile: Pick<DiscordProfile, 'id' | 'username' | 'global_name'>): string {
   const raw = (profile.global_name || profile.username || '').trim();
-  const cleaned = raw
+  const normalized = raw
     .replace(/[\s.]+/g, '-')
     .replace(/[^\p{L}\p{N}_-]/gu, '')
     .replace(/-{2,}/g, '-')
-    .replace(/^[-_]+|[-_]+$/g, '')
-    .slice(0, 24);
+    .replace(/^[-_]+/, '');
+  let end = normalized.length;
+  while (normalized[end - 1] === '-' || normalized[end - 1] === '_') end--;
+  const cleaned = normalized.slice(0, Math.min(end, 24));
   const base = cleaned.length >= 3 && !blockedPublicName(cleaned) && !reservedStaffName(cleaned)
     ? cleaned
     : `cmdr-${profile.id.slice(-6)}`;
@@ -113,7 +115,10 @@ export function discordLoginCandidate(profile: Pick<DiscordProfile, 'id' | 'user
 export function registerDiscordOAuth(app: FastifyInstance, deps: DiscordOAuthDeps): void {
   const now = deps.now ?? ((): number => Date.now());
   const fetchFn = deps.fetchFn ?? fetch;
-  const clientBase = deps.clientOrigin.replace(/\/+$/, '');
+  const origin = deps.clientOrigin;
+  let end = origin.length;
+  while (origin[end - 1] === '/') end--;
+  const clientBase = origin.slice(0, end);
 
   const setupTicket = registerDiscordCommanderSetup(app, deps, now);
   app.get('/auth/discord', async (request, reply) => {
