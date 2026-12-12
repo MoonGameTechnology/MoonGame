@@ -486,6 +486,7 @@ export const en: Record<string, string> = {
   "missile.hit": "Missile: hit, damage {damage}",
   "missile.intercepted": "Missile shot down by point defense",
   "mine.intercepted": "Rocket mine intercepted by point defense",
+  'map.flight.cruiseShort': 'CM',
   "mine.incoming": "Incoming missile",
   "mine.disarm": "Disarm",
   "mine.disarmed": "Mine disarmed",

@@ -317,6 +317,7 @@ export const es: Record<string, string> = {
   'mine.launched': 'Mina de misil: lanzamiento',
   'mine.hit': 'Mina de misil: impacto, {damage} de daño',
   'mine.intercepted': 'Mina de misil interceptada por la DAA',
+  'map.flight.cruiseShort': 'MC',
   'mine.incoming': 'Misil entrante',
   'mine.disarm': 'Desarmar',
   'mine.disarmed': 'Mina desarmada',

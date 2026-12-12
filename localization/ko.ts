@@ -436,6 +436,7 @@ export const ko: Record<string, string> = {
   'missile.hit': '미사일 명중, 피해 {damage}',
   'missile.intercepted': '미사일이 근접방어에 격추되었어요.',
   'mine.intercepted': '로켓 지뢰 미사일이 근접방어에 요격되었어요.',
+  'map.flight.cruiseShort': '순항탄',
   'mine.incoming': '접근 중인 미사일',
   'mine.disarm': '무력화',
   'mine.disarmed': '지뢰가 무력화되었어요',

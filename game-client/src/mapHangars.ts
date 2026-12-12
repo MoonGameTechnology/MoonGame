@@ -1,3 +1,4 @@
+import { reserveFlightBadge } from './flightTag';
 /** Map badges for parked aircraft and missiles on owned planets and carriers.
  * The same geometry drives drawing, tapping, card anchors and tutorial highlights. */
 import type { GameState } from '../../packages/shared-core/src/index';
@@ -162,6 +163,7 @@ function chip(cx: CanvasRenderingContext2D, badge: HangarBadge, x: number, y: nu
   cx.strokeStyle = picked ? '#ffffff' : col;
   cx.lineWidth = picked ? 1.6 : 1;
   cx.beginPath();
+  reserveFlightBadge(x, y - h / 2, w, h);
   cx.rect(x, y - h / 2, w, h);
   cx.fill();
   cx.stroke();

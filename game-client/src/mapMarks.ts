@@ -18,6 +18,7 @@ import { isMissileFleet, isRocketMineFleet } from '../../packages/shared-core/sr
 import { MIN_SCALE } from '../../packages/client/src/camera';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { drawMineShape } from '../../packages/client/src/mineShape';
+import { queueFlightTag, flightEta } from './flightTag';
 import { drawMissile } from '../../packages/client/src/ordnanceView';
 import { pingMarkerKind } from '../../decisions/pingKind';
 import { drawTacticalPingIcon } from './pingIcon';
@@ -38,7 +39,7 @@ import { capsuleAt, chainPathLegs, lastStepAtPoint, stackIndexes, type PathLeg }
 import { chainTimeline, draftFinish, stepGlyph, stepHours } from './chainPlanner';
 import type { SessionMsg } from './conversations';
 import { fleetAnchor, fleetOriginPx, fleetPos } from './fleetGeometry';
-import { countdownHMS, fmtEta } from './format';
+import { countdownHMS, displayUnit, fmtEta } from './format';
 import { HOUR, data, type ChainStep } from './game';
 import { fxBlur, glowOn, motionOn } from './graphicsPrefs';
 import { drawHolographicPing } from './holographicEffects';
@@ -60,6 +61,7 @@ export interface MapMarksHost {
   ctx(): CanvasRenderingContext2D;
   /** Часы голограммы: стоят на паузе и при отключённой анимации. */
   clock(): number;
+  now(): number;
   /** Голографический вид карты. */
   holographic(): boolean;
   /** Показывать ли свои метки (переключатель «Свои метки»). */
@@ -198,20 +200,37 @@ export function drawAllyMarks(): void {
 }
 
 /** Летящие ракеты (SM-3.7b) — отряды, но не корабли: стрелка по курсу и пунктир к точке
- *  цели в цвете владельца (`drawMissile`), без корпуса и счётчика. Видна по обычному туману
+ *  цели в цвете владельца. Ракеты одного курса видны строем с общей выноской. Видна по обычному туману
  *  (`fleetSeen`); чужую подписывает «Входящая ракета», когда карта крупна для подписи. */
 export function drawMissiles(): void {
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
+  const groups = new Map<string, { first: Fleet; count: number }>();
   for (const f of Object.values(s.fleets)) {
     if (!f.flight || !isMissileFleet(f, data) || !fleetSeen(f)) continue;
+    // Each missile is simulated separately. Only identical visible flight legs
+    // share a marker; intercepting or redirecting a missile updates the next frame.
+    const { from, to, departedAt, arrivesAt } = f.flight;
+    const key = JSON.stringify([f.owner, f.units[0]?.unit, from.x, from.y, to.x, to.y, departedAt, arrivesAt]);
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { first: f, count: 1 });
+  }
+  for (const { first: f, count } of groups.values()) {
     const at = fleetPos(f);
     if (!at) continue;
     const c = world(at);
     if (!visible(c, 120)) continue;
-    const label = f.owner !== ME && cam.scale >= 0.8 ? t('mine.incoming') : undefined;
-    drawMissile(cx, c, world(f.flight.to), ownerColor(f.owner), f.units[0]?.unit, label);
+    const flight = f.flight!;
+    const colour = ownerColor(f.owner);
+    const unit = f.units[0]!.unit;
+    drawMissile(cx, c, world(flight.to), colour, unit, undefined, count);
+    if (cam.scale >= 0.8) {
+      const ownLabel = unit === 'cruise_missile' ? t('map.flight.cruiseShort') : displayUnit(unit);
+      const label = f.owner === ME ? ownLabel : t('mine.incoming');
+      queueFlightTag({ at: c, name: label, count, colour, eta: flightEta(flight.arrivesAt - game.now()) });
+    }
   }
 }
 

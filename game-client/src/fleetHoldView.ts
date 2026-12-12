@@ -1,3 +1,4 @@
+import { reserveFlightBadge } from './flightTag';
 /** Fleet hold readouts: fixed-width bars replace per-unit map pips. */
 import { holdBadgePosition, type FleetHold } from '../../decisions/fleetHolds';
 import { t } from '../../localization/runtime';
@@ -146,5 +147,6 @@ export function drawFleetHoldBadge(
     cx.font = FLEET_COUNT_FONT;
   }
   // Где встала плашка: рядом с ней значок ангара носителя (`mapHangars.ts`).
+  reserveFlightBadge(box.x, box.y, width, height);
   return { x: box.x, y: box.y, w: width, h: height };
 }

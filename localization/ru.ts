@@ -489,6 +489,7 @@ export const ru: Record<string, string> = {
   "missile.hit": "Ракета: попадание, урон {damage}",
   "missile.intercepted": "Ракета сбита ПВО",
   "mine.intercepted": "Ракетная мина перехвачена ПВО",
+  'map.flight.cruiseShort': 'КР',
   "mine.incoming": "Входящая ракета",
   "mine.disarm": "Обезвредить",
   "mine.disarmed": "Мина обезврежена",
