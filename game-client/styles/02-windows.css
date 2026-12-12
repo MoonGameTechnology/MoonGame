@@ -900,6 +900,7 @@ button.b{border-radius:2px;padding:5px 10px;margin:3px 4px 2px 0;font-size:var(-
 @keyframes hold-fill{to{transform:scaleX(1);}}
 
 #set-delete-account[hidden],.account-password form[hidden]{display:none;}
+#set-web-ads-status:empty{display:none;}
 .account-password{box-sizing:border-box;width:min(90%,32rem);padding:16px;color:var(--ink,#edf7ff);background:var(--panel,#17202b);border:1px solid var(--line-hi);border-radius:10px;}
 .account-password form,.account-password label{display:grid;gap:8px;}
 .account-password input,.account-password button{box-sizing:border-box;width:100%;min-height:44px;}
