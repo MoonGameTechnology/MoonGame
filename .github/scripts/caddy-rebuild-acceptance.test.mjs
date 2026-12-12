@@ -45,6 +45,7 @@ describe.skipIf(!available)('Caddy release security acceptance', () => {
   });
   it.each([
     ['CVE-2026-111943', 'stdlib'],
+    ['CVE-2026-97054', 'stdlib'],
     ['CVE-2026-114437', 'github.com/go-chi/chi/v5'],
     ['CVE-2026-116591', 'github.com/klauspost/compress'],
     ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
