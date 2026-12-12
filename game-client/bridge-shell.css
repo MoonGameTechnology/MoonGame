@@ -348,6 +348,7 @@ body.holo-ui:where(.holo-h800) #setup .sspeedhint { display: none; }
 }
 
 .registration-legal { display: grid; gap: .4rem; }
+.registration-legal fieldset { min-width: 0; margin: .35rem 0 0; border: 1px solid #24434f; border-radius: 8px; }
 .registration-legal label { display: flex; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer; }
 #connect .registration-legal input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: #53d8df; }
 .registration-legal a { color: #82e2ef; display: inline-block; padding: .45rem .35rem; text-decoration: underline; }

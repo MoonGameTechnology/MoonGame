@@ -5,6 +5,7 @@ import { defaultAppearance, loginSkeletons } from '@void/protocol';
 import { randomUUID } from 'node:crypto';
 import type { PlayerId } from '@void/shared-core';
 import type { AccountStore, CommanderStore, SeatAssignment, UserRecord, UserStore } from '../types';
+import type { WebAdConsent } from '@void/protocol';
 
 /** In-memory seat map — `room → nick → side`. */
 export class MemoryAccountStore implements AccountStore {
@@ -160,6 +161,22 @@ export class MemoryUserStore implements UserStore {
   constructor(private readonly profiles?: Pick<ProfileStore, 'save'>) {}
   private readonly byLogin = new Map<string, UserRecord>();
   private readonly skeletons = new Set<string>();
+  private readonly adConsents = new Map<string, WebAdConsent>();
+
+  async webAdConsent(accountId: string): Promise<WebAdConsent | null> {
+    if (!await this.findById(accountId)) return null;
+    return this.adConsents.get(accountId) ?? null;
+  }
+
+  setWebAdConsent(account: UserRecord, consent: WebAdConsent): Promise<boolean> {
+    const user = this.byLogin.get(account.login.toLowerCase());
+    if (!user || user.userId !== account.userId || user.deletionRequestedAt ||
+        user.passHash !== account.passHash || user.sessionNonce !== account.sessionNonce) {
+      return Promise.resolve(false);
+    }
+    this.adConsents.set(account.userId, consent);
+    return Promise.resolve(true);
+  }
 
   private readonly deletionRequests = new Map<string, string>();
   deletionStatus(accountId: string, requestId: string): Promise<boolean> {
@@ -171,6 +188,7 @@ export class MemoryUserStore implements UserStore {
         rec.passHash !== user.passHash || rec.sessionNonce !== user.sessionNonce)
       return Promise.resolve(null);
     this.deletionRequests.set(user.userId, requestId);
+    this.adConsents.delete(user.userId);
     rec.deletionRequestedAt = new Date().toISOString();
     rec.sessionNonce = requestId;
     return Promise.resolve(requestId);

@@ -6,7 +6,7 @@ import type { SessionClaim, SessionTokenResult } from './auth';
 import { hashPassword, verifyPassword, decoyHash, passwordNeedsRehash, PasswordWorkBusy, type ScryptParams } from './password';
 import type { UserRecord, UserStore } from './store';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { PORTRAIT_COUNT, validLogin, validLoginPassword, passwordIssue, blockedPublicName, reservedStaffName, parseRecoveryEmail, closedInput } from '@void/protocol';
+import { PORTRAIT_COUNT, validLogin, validLoginPassword, passwordIssue, blockedPublicName, reservedStaffName, parseRecoveryEmail, closedInput, WEB_AD_CONSENT_REVISION } from '@void/protocol';
 
 /**
  * SE-1.x — login+password authentication over HTTP: `POST /auth/register` and
@@ -387,6 +387,35 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
 
   if (deps.verifySession) {
     const verify = deps.verifySession;
+    app.route({
+      method: ['GET', 'POST'],
+      url: '/auth/web-ad-consent',
+      bodyLimit: 256,
+      handler: async (request, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        const { users } = deps;
+        if (!users.webAdConsent || !users.setWebAdConsent) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
+        const write = request.method === 'POST';
+        if (write && request.headers.origin !== 'https://playaverion.com')
+          return reply.code(403).send({ error: 'E_FORBIDDEN' });
+        const header = request.headers.authorization;
+        const verified = header?.startsWith('Bearer ') ? await verify(header.slice(7).trim()) : null;
+        const account = verified?.ok ? await users.findById(verified.claim.accountId) : null;
+        if (!account || !verified?.ok || verified.claim.pwfp !== sessionFingerprint(account))
+          return reply.code(401).send({ error: 'E_AUTH' });
+        if (!write) {
+          const consent = await users.webAdConsent(account.userId);
+          return { granted: consent?.revision === WEB_AD_CONSENT_REVISION && consent.granted === true };
+        }
+        if (!closedInput(request.body, ['revision', 'granted']) ||
+            request.body.revision !== WEB_AD_CONSENT_REVISION || typeof request.body.granted !== 'boolean')
+          return reply.code(400).send({ error: 'E_BAD_REQUEST' });
+        const { granted } = request.body;
+        if (!await users.setWebAdConsent(account, { revision: WEB_AD_CONSENT_REVISION, granted, changedAt: new Date(now()).toISOString() }))
+          return reply.code(409).send({ error: 'E_SESSION_CHANGED' });
+        return { granted };
+      },
+    });
     app.post('/auth/change-password', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(
       (request, reply) => changePassword(deps, verify, rateLimited, request, reply),
     ));

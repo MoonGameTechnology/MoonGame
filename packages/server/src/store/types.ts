@@ -1,5 +1,6 @@
 import type { CorpBuildOrder, CorpEmblemId, CorpInfrastructureResult, CorpPublicFacilities, CorpShowcaseResult, NewsAnnouncement } from '@void/protocol';
 import type { ArsenalItem, CoalitionClock, GameState, PlayerId } from '@void/shared-core';
+import type { WebAdConsent } from '@void/protocol';
 
 /** A durable snapshot of a match — enough to resume it byte-for-byte after a
  *  server restart. `state` is the JSON-serializable `GameState` (the core invariant
@@ -218,6 +219,8 @@ export interface UserRecord {
 /** Accounts for login+password auth. Lookup is case-insensitive on `login` (and on
  *  `email` for recovery). */
 export interface UserStore {
+  webAdConsent?(accountId: string): Promise<WebAdConsent | null>;
+  setWebAdConsent?(account: UserRecord, consent: WebAdConsent): Promise<boolean>;
   /** Atomically disable the account and queue erasure, guarded against password/session races. */
   deletionStatus?(accountId: string, requestId: string): Promise<boolean>;
   requestDeletion?(user: UserRecord, requestId?: string): Promise<string | null>;

@@ -11,11 +11,17 @@
     }
   }
   handle @shopVkFrame {
+    @consentDocumentMissing not file {
+      root {args[1]}
+      try_files /ad-consent.txt
+    }
+    respond @consentDocumentMissing 404
     header {
-      Content-Security-Policy "default-src 'none'; script-src 'sha256-JGlGlOjUo7MnKYbCwG0O7IbFZbYxh6XKYTFA5Y48BJA=' https://ad.mail.ru https://r.mradx.net https://ads.vk.com; style-src 'unsafe-inline' https:; connect-src https://ad.mail.ru https://r.mradx.net https://ads.vk.com; img-src https: data: blob:; media-src https: blob:; frame-src https:; font-src https: data:; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors https://playaverion.com https://ads.playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
+      Content-Security-Policy "default-src 'none'; script-src 'sha256-PRfSE2voGQF5sopkjTX5H/49CbagREpZeSkNaVypS0k=' https://ad.mail.ru https://r.mradx.net https://ads.vk.com; style-src 'unsafe-inline' https:; connect-src https://ad.mail.ru https://r.mradx.net https://ads.vk.com; img-src https: data: blob:; media-src https: blob:; frame-src https:; font-src https: data:; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors https://playaverion.com https://ads.playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
       Referrer-Policy strict-origin-when-cross-origin
       X-Content-Type-Options nosniff
       Cache-Control no-store
+      Permissions-Policy "browsing-topics=(), geolocation=(), microphone=(), camera=()"
     }
     root * {args[0]}
     rewrite * /shop-vk-frame.html
@@ -27,7 +33,7 @@
 (web-privacy-policy) {
   @webPrivacyPolicy {
     host playaverion.com
-    path /privacy.txt
+    path /privacy.txt /ad-consent.txt
   }
   handle @webPrivacyPolicy {
     header {
@@ -44,7 +50,7 @@
 ads.playaverion.com {
   handle /shop {
     header {
-      Content-Security-Policy "default-src 'none'; script-src 'sha256-2QtD1Eg7EAmmsffpzJ+903k9MG1LKBEb4HQbyGeyhks='; style-src 'unsafe-inline'; frame-src https://playaverion.com/_ads/shop; frame-ancestors https://playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
+      Content-Security-Policy "default-src 'none'; script-src 'sha256-/1yQCVzQ+CCnHdBysznbL4SL8eNEuMA4vbRqHbsr4HY='; style-src 'unsafe-inline'; frame-src https://playaverion.com/_ads/shop; frame-ancestors https://playaverion.com; base-uri 'none'; object-src 'none'; form-action 'none'"
       Referrer-Policy strict-origin-when-cross-origin
       X-Content-Type-Options nosniff
       Cache-Control no-store
