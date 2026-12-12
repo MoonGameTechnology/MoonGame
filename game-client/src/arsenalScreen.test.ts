@@ -829,6 +829,30 @@ describe('арсенал — вкладка', () => {
     expect(sell.mock.calls).toEqual([['drop-b']]);
   });
 
+  it('показывает в совете реальные осколки и открывает сведения даже о закрытом учёном', async () => {
+    const { fetcher } = server();
+    const serve = fetcher.getMockImplementation()!;
+    const stock = { shards: { overseer: 100, polymath: 399 }, thresholds: { overseer: 100, polymath: 400 } };
+    fetcher.mockImplementation(async (url, init) => url.endsWith('/arsenal/scientists')
+      ? response(stock) : serve(url, init));
+    const host = hostOf({ narrow: () => true });
+    const arsenal = initArsenal(host);
+    await arsenal.refresh();
+    host.root().fire({ arCat: 'heroes' });
+    await vi.waitFor(() => expect(host.root().innerHTML).toContain('399/400'));
+    const html = host.root().innerHTML;
+    expect(html.indexOf('data-ar-scientist="overseer"')).toBeLessThan(html.indexOf('data-ar-scientist="polymath"'));
+    expect(tile(html, 'data-ar-scientist="overseer"')).toContain('Открыт');
+    expect(tile(html, 'data-ar-scientist="polymath"')).toContain('399/400');
+    host.root().fire({ arScientist: 'polymath' });
+    expect(host.sheet().innerHTML).toContain('399/400');
+    expect(host.sheet().innerHTML).toContain('Закрыт');
+    stock.shards.polymath = 400;
+    await arsenal.refresh();
+    await vi.waitFor(() => expect(host.sheet().innerHTML).toContain('Открыт'));
+    expect(host.sheet().innerHTML).not.toContain('399/400');
+  });
+
   it('в разделе героев учёный открывает своё досье на телефоне', async () => {
     server();
     const host = hostOf({ narrow: () => true });

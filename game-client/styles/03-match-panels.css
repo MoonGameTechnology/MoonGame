@@ -471,14 +471,16 @@ body.mobile-ui #mobile-sheet.fork .bw-open{min-height:44px;}
 .sd-chev{display:none;grid-column:2;grid-row:1;}
 .swarm-sync{display:none;}
 @keyframes swarm-intel-scan{to{transform:rotate(360deg);}}
-#swarm-dossier-body,#scipickbody{flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:14px 15px;}
-.sp-cancel{background:transparent;border:1px solid var(--line-hi);color:var(--dim);border-radius:6px;padding:3px 9px;cursor:pointer;font:inherit;font-size:var(--fs-caption);}
+#swarm-dossier-body,#scipick .sp-scroll{flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:14px 15px;}
+#scipickbody{display:flex;flex-direction:column;min-height:0;flex:1;}
+.sp-cancel,.sp-retry{background:transparent;border:1px solid var(--line-hi);color:var(--dim);border-radius:6px;padding:3px 9px;cursor:pointer;font:inherit;font-size:var(--fs-caption);}
 .sp-cancel:hover{border-color:var(--cyan-dim);color:var(--cyan);}
-#scipick .sp-cancel{min-height:40px;padding:0 14px;border-color:var(--sf-edge);border-radius:10px;background:var(--sf-card);
+#scipick :is(.sp-cancel,.sp-retry){min-height:40px;padding:0 14px;border-color:var(--sf-edge);border-radius:10px;background:var(--sf-card);
   color:var(--sf-text);font-size:14px;}
-#scipick .sp-cancel:hover{border-color:var(--sf-edge-hi);color:var(--sf-hi);}
-#scipick .sp-slots{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-#scipick .sp-slot{position:relative;display:flex;flex-direction:column;gap:6px;min-height:104px;padding:14px 16px;border-radius:14px;}
+#scipick :is(.sp-cancel,.sp-retry):hover{border-color:var(--sf-edge-hi);color:var(--sf-hi);}
+#scipick .sp-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+#scipick .sp-slot{position:relative;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0;
+  height:118px;padding:8px;border-radius:12px;overflow-wrap:anywhere;hyphens:auto;}
 #scipick .sp-slot.empty{align-items:center;justify-content:center;text-align:center;color:var(--sf-accent);
   border:1.5px dashed color-mix(in srgb,var(--sf-accent) 55%,transparent);background:color-mix(in srgb,var(--sf-accent) 4%,transparent);}
 #scipick .sp-slot.empty .sp-plus{font-size:22px;line-height:1;}
@@ -488,24 +490,26 @@ body.mobile-ui #mobile-sheet.fork .bw-open{min-height:44px;}
   50%{border-color:var(--sf-accent);box-shadow:0 0 18px 1px color-mix(in srgb,var(--sf-accent) 30%,transparent);
   background:color-mix(in srgb,var(--sf-accent) 8%,transparent);}}
 #scipick .sp-slot.filled{border:1px solid var(--sf-accent);background:var(--sf-primary);box-shadow:var(--sf-glow);}
-/* name reserves the ✕-corner (long names like «Командир крыла» wrapped UNDER the
-   remove button and made it look misplaced) */
-#scipick .sp-slot .sp-sn{padding-right:36px;font-size:16px;font-weight:700;color:var(--sf-hi);}
-#scipick .sp-slot .sp-inf{font-size:14px;line-height:1.45;color:var(--sf-text);}
+/* Only the portrait shares the top row with the remove button. Long names have the full width. */
+#scipick .sp-slot .sp-sn{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;
+  width:100%;height:100%;text-align:center;gap:8px;font-size:14px;line-height:1.22;font-weight:700;color:var(--sf-hi);}
 #scipick .sp-rm{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:32px;height:32px;padding:0;
   border-radius:9px;background-color:var(--sf-inset);font:inherit;font-size:14px;line-height:1;}
 #scipick .sp-warn{display:flex;gap:8px;margin-top:12px;padding:12px 14px;border:1px solid #6a4a17;border-radius:12px;
   background:rgba(255,180,58,.09);color:#f4d199;font-size:14px;line-height:1.45;}
-#scipick .sp-h{margin:16px 0 10px;font-size:14px;font-weight:600;line-height:1.4;color:var(--sf-head);}
+#scipick .sp-heading{display:grid;margin:10px 0 8px;font-size:14px;font-weight:600;line-height:1.4;color:var(--sf-head);}
+#scipick .sp-heading::before{content:attr(data-full);visibility:hidden;}
+#scipick .sp-heading::before,#scipick .sp-h{grid-area:1/1;align-self:center;}
 /* Ростер — две колонки, а в узком окне (телефон) одна: в половине телефона описание
    кандидата шло в пять строк по одному слову. */
 #scipick .sp-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(200px,calc(50% - 4px))),1fr));gap:8px;}
-#scipick .sp-card{display:flex;flex-direction:column;gap:4px;min-height:72px;padding:12px 14px;border:1px solid var(--sf-edge);
+#scipick .sp-card{min-width:0;overflow-wrap:anywhere;hyphens:auto;display:flex;flex-direction:column;gap:4px;min-height:72px;padding:12px 14px;border:1px solid var(--sf-edge);
   border-radius:12px;background:var(--sf-card);color:var(--sf-text);font:inherit;text-align:left;cursor:pointer;}
 #scipick .sp-card.available{border-color:var(--sf-accent);background:var(--sf-sel);}
-#scipick .sp-card .sp-available{margin-inline-start:auto;color:var(--sf-accent);font-size:var(--fs-caption);}
+#scipick .sp-card .sp-name{min-width:0;}
+#scipick .sp-card .sp-available{flex:none;max-width:37%;margin-inline-start:auto;color:var(--sf-accent);font-size:var(--fs-caption);}
 #scipick .sp-card:hover:not(:disabled){border-color:var(--sf-edge-hi);}
-#scipick .sp-card .sp-cn{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:1.3;}
+#scipick .sp-card .sp-cn{width:100%;min-width:0;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:1.3;}
 #scipick .sp-card .sp-tick{display:grid;place-items:center;flex:none;width:20px;height:20px;margin-left:auto;border-radius:50%;
   background:var(--sf-accent);color:var(--void);font-size:var(--fs-body);font-weight:800;}
 #scipick .sp-card .sp-inf{font-size:14px;line-height:1.45;color:var(--sf-dim);}
@@ -513,7 +517,7 @@ body.mobile-ui #mobile-sheet.fork .bw-open{min-height:44px;}
 #scipick .sp-card:disabled{cursor:not-allowed;border-style:dashed;background:var(--sf-card-off);color:var(--sf-dim);}
 #scipick .sp-card.picked{border-style:solid;border-color:var(--sf-accent);background:var(--sf-sel);color:var(--sf-hi);}
 #scipick .sp-card.picked .sp-inf{color:var(--sf-text);}
-#scipick .sp-go{width:100%;min-height:52px;margin-top:14px;padding:0 16px;border:1px solid var(--sf-accent);border-radius:12px;
+#scipick .sp-go{flex:none;min-height:52px;margin:10px 15px 14px;padding:0 16px;border:1px solid var(--sf-accent);border-radius:12px;
   background:var(--sf-primary);color:var(--sf-hi);font:inherit;font-size:16px;font-weight:700;box-shadow:var(--sf-glow);cursor:pointer;}
 #scipick .sp-go:hover:not(:disabled){background:var(--sf-primary-hi);}
 #scipick .sp-go:disabled{opacity:.45;box-shadow:none;cursor:not-allowed;}
