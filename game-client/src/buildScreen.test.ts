@@ -523,7 +523,11 @@ describe('каталог юнитов окна производства — с �
     const out = unitScreenHtml(s, 'p1', pid, ['frigate', 'cruiser', 'landing_shuttle'], probe(s), lockText);
     for (const art of ['frigate', 'cruiser', 'dropship'])
       expect(out, art).toContain(`data-ship-art="${art}"`);
-    expect(out.match(/bw-item[^"]*with-art/g)).toHaveLength(3);
+    const paintedRows = out.split('class="').slice(1).filter((attribute) => {
+      const classes = attribute.slice(0, attribute.indexOf('"')).split(' ');
+      return classes.includes('bw-item') && classes.includes('with-art');
+    });
+    expect(paintedRows).toHaveLength(3);
   });
 });
 

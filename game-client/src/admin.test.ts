@@ -104,7 +104,10 @@ describe('admin credentials are bound to the authenticated server', () => {
     el('a-match').value = 'match-1';
     el('a-server').value = 'https://other.test';
     await vi.advanceTimersByTimeAsync(5000);
-    expect(requests.filter((r) => r.url.startsWith('https://other.test') && r.authorization)).toEqual([]);
+    const authenticatedOrigins = requests
+      .filter((request) => request.authorization)
+      .map((request) => new URL(request.url, ORIGIN).origin);
+    expect(new Set(authenticatedOrigins)).toEqual(new Set([new URL(REMOTE).origin]));
     expect(el('a-panel').style.display).toBe('none');
   });
 
