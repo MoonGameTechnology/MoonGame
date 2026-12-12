@@ -16,26 +16,38 @@
       notify('shop-ad-empty');
       return;
     }
-
-    // VK's feature check expects missing storage to be undefined.
-    try {
-      void window.localStorage;
-    } catch (error) {
-      if (error.name !== 'SecurityError') return notify('shop-ad-empty');
-      Object.defineProperty(window, 'localStorage', { value: undefined });
+    window.addEventListener('message', permit);
+    function permit(event) {
+      if (event.origin !== wrapperOrigin || event.source !== parent || event.data !== 'shop-ad-permit') return;
+      window.removeEventListener('message', permit);
+      loadAd();
     }
 
-    const player = document.getElementById('adman-ads');
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://ad.mail.ru/static/vk-adman.js?slot=2141133';
-    script.onerror = () => notify('shop-ad-empty');
-    document.head.append(script);
+    function loadAd() {
+      // VK's feature check expects missing storage to be undefined.
+      try {
+        void window.localStorage;
+      } catch (error) {
+        if (error.name !== 'SecurityError') return notify('shop-ad-empty');
+        Object.defineProperty(window, 'localStorage', { value: undefined });
+      }
 
-    setTimeout(() => {
-      const hasMedia = player.querySelector('iframe, video, img') !== null;
-      notify(hasMedia ? 'shop-ad-ready' : 'shop-ad-empty');
-    }, 20000);
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://ad.mail.ru/static/vk-adman.js';
+      const noAd = () => notify('shop-ad-empty');
+      script.onerror = noAd;
+      script.onload = () => {
+        if (typeof window.AdManPlayer !== 'function') { noAd(); return; }
+        window.AdManPlayer({
+          container: '#adman-ads',
+          slot: 2141133,
+          onReady: () => notify('shop-ad-ready'),
+          onError: noAd,
+        });
+      };
+      document.head.append(script);
+    }
   })();
 </script>
 </body>

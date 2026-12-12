@@ -1,4 +1,5 @@
 export * from './cardWheel';
+export * from './webAdConsent';
 export * from './matchPurchases';
 export * from "./training";
 export * from './ava';

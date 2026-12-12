@@ -10,27 +10,38 @@
 <script>
   (() => {
     if (parent === self) return;
+    const gameOrigin = 'https://playaverion.com';
 
-    const frame = document.createElement('iframe');
-    frame.title = 'VK';
-    frame.sandbox.add('allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox');
-
-    function hide() {
-      clearTimeout(deadline);
-      window.removeEventListener('message', onFrameMessage);
-      parent.postMessage('shop-ad-empty', 'https://playaverion.com');
+    window.addEventListener('message', permit);
+    function permit(event) {
+      if (event.origin !== gameOrigin || event.source !== parent || event.data !== 'shop-ad-permit') return;
+      window.removeEventListener('message', permit);
+      loadAd();
     }
 
-    function onFrameMessage(event) {
-      if (event.origin !== 'null' || event.source !== frame.contentWindow) return;
-      if (event.data === 'shop-ad-empty') hide();
-      if (event.data === 'shop-ad-ready') clearTimeout(deadline);
-    }
+    function loadAd() {
+      const frame = document.createElement('iframe');
+      frame.title = 'VK';
+      frame.sandbox.add('allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox');
 
-    const deadline = setTimeout(hide, 25000);
-    window.addEventListener('message', onFrameMessage);
-    frame.src = 'https://playaverion.com/_ads/shop';
-    document.body.append(frame);
+      function hide() {
+        clearTimeout(deadline);
+        window.removeEventListener('message', onFrameMessage);
+        parent.postMessage('shop-ad-empty', gameOrigin);
+      }
+
+      function onFrameMessage(event) {
+        if (event.origin !== 'null' || event.source !== frame.contentWindow) return;
+        if (event.data === 'shop-ad-empty') hide();
+        if (event.data === 'shop-ad-ready') clearTimeout(deadline);
+      }
+
+      const deadline = setTimeout(hide, 25000);
+      window.addEventListener('message', onFrameMessage);
+      frame.addEventListener('load', () => frame.contentWindow.postMessage('shop-ad-permit', '*'));
+      frame.src = 'https://playaverion.com/_ads/shop';
+      document.body.append(frame);
+    }
   })();
 </script>
 </body>

@@ -20,6 +20,7 @@ import {
 import { MemoryUserStore } from './store';
 import { registerMatchApi, type MatchApiDeps } from './matchApi';
 import { hashPassword, verifyPassword, passwordWork, type ScryptParams } from './password';
+import { WEB_AD_CONSENT_REVISION } from '@void/protocol';
 
 // SE-1.x — the login+password HTTP API: registration, login, uniform failures,
 // rate limiting, and the session gate on the match API.
@@ -69,6 +70,31 @@ const post = (
     ? { ageConfirmed: true, ...body } : body as object });
 
 describe('SE-1.x · /auth/register + /auth/login', () => {
+  it('records optional advertising consent independently of registration', async () => {
+    const users = new MemoryUserStore();
+    const server = authApp({ users });
+    const registered = await post(server, '/auth/register', { login: 'OptInPilot', password: 'orbit-secret-pass' });
+    expect(registered.statusCode).toBe(201);
+    const { token } = registered.json() as { token: string };
+    const url = '/auth/web-ad-consent';
+    const headers = { authorization: `Bearer ${token}`, origin: 'https://playaverion.com' };
+    const read = () => server.inject({ method: 'GET', url, headers });
+    const change = (granted: boolean, origin = headers.origin) => server.inject({
+      method: 'POST', url, headers: { ...headers, origin }, payload: { revision: WEB_AD_CONSENT_REVISION, granted },
+    });
+
+    expect((await server.inject({ method: 'GET', url })).statusCode).toBe(401);
+    expect((await read()).json()).toEqual({ granted: false });
+    expect((await change(true, 'https://ads.playaverion.com')).statusCode).toBe(403);
+    expect((await change(true)).json()).toEqual({ granted: true });
+    expect((await read()).json()).toEqual({ granted: true });
+    const user = await users.findUser('OptInPilot');
+    expect(await users.webAdConsent(user!.userId)).toMatchObject({
+      revision: WEB_AD_CONSENT_REVISION, granted: true, changedAt: expect.any(String),
+    });
+    expect((await change(false)).json()).toEqual({ granted: false });
+    expect((await read()).json()).toEqual({ granted: false });
+  });
   it('requires an explicit age confirmation for a new password account', async () => {
     const users = new MemoryUserStore();
     const server = authApp({ users });

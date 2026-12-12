@@ -16,6 +16,11 @@ export const registrationControls = `<div class="registration-legal">
   <div><a href="#legal-terms" data-i18n="welcome.terms"></a>
   <a id="cr-privacy" hidden data-i18n="welcome.privacy"></a>
   <a href="#legal-rules" data-i18n="welcome.community-rules"></a></div>
+  <fieldset id="cr-ad-consent" hidden>
+    <legend data-i18n="shop.ads.title"></legend>
+    <label><input id="cr-allow-ads" type="checkbox" autocomplete="off"><span data-i18n="shop.ads.agree"></span></label>
+    <a href="/ad-consent.txt" target="_blank" rel="noopener" data-i18n="shop.ads.details"></a>
+  </fieldset>
 </div>`;
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

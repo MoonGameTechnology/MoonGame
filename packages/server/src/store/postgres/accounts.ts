@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { PlayerId } from '@void/shared-core';
 import type { AccountStore, CommanderStore, SeatAssignment, UserRecord, UserStore } from '../types';
+import type { WebAdConsent } from '@void/protocol';
 
 export class PostgresAccountStore implements AccountStore {
   constructor(private readonly pool: Pool) {}
@@ -230,6 +231,22 @@ export class PostgresCommanderStore implements CommanderStore {
 
 export class PostgresUserStore implements UserStore {
   constructor(private readonly pool: Pool) {}
+
+  async webAdConsent(accountId: string): Promise<WebAdConsent | null> {
+    const result = await this.pool.query<{ web_ad_consent: WebAdConsent | null }>(
+      'SELECT web_ad_consent FROM users WHERE id = $1 AND deletion_requested_at IS NULL', [accountId],
+    );
+    return result.rows[0]?.web_ad_consent ?? null;
+  }
+
+  async setWebAdConsent(account: UserRecord, consent: WebAdConsent): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE users SET web_ad_consent = $4
+       WHERE id = $1 AND pass_hash = $2 AND session_nonce = $3 AND deletion_requested_at IS NULL`,
+      [account.userId, account.passHash, account.sessionNonce ?? '', consent],
+    );
+    return result.rowCount === 1;
+  }
 
   async deletionStatus(accountId: string, requestId: string): Promise<boolean> {
     const result = await this.pool.query(

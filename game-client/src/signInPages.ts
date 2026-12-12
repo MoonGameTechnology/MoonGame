@@ -34,6 +34,7 @@ import { carryEmail, recoverAnswer, recoverStep } from './recoverForm';
 import { callsignFor, nextCallsignNumber, registerPayload, registerProblems, type RegisterField } from './registerForm';
 import { initFormFeedback } from './formFeedback';
 import { readLocal, writeLocal } from './localStore';
+import { requestWebAdConsent, webAdConsentAvailable } from './webAdConsent';
 
 /** Что страницам входа нужно от игры. Всё перечисленное живёт в `main.ts`. */
 export interface SignInPagesHost {
@@ -237,6 +238,7 @@ let crPass2Input: HTMLInputElement;
 let registerFeedback: ReturnType<typeof initFormFeedback<RegisterField>>;
 const ageCheck = () => $('cr-age') as HTMLInputElement;
 const termsCheck = () => $('cr-accept') as HTMLInputElement;
+const adCheck = () => document.getElementById('cr-allow-ads') as HTMLInputElement | null;
 const registerFields = () => ({ pass: crPassInput, pass2: crPass2Input, email: crMailInput });
 const registerDraft = () => ({
   pass: crPassInput.value,
@@ -255,6 +257,10 @@ function openRegister(vk?: typeof vkRegistration, discord?: typeof discordRegist
   vkRegistration = vk;
   termsCheck().checked = false;
   ageCheck().checked = false;
+  const ads = document.getElementById('cr-ad-consent');
+  if (ads) ads.hidden = !webAdConsentAvailable();
+  const choice = adCheck();
+  if (choice) choice.checked = false;
   showStage('register');
   initialCallsign = suggestCallsign();
   emailChallenge = null;
@@ -296,11 +302,12 @@ async function submitRegister(): Promise<void> {
     return;
   }
   if (vkRegistration && vkRegistration.base !== base) { game.status(t('auth.vk.failed')); return; }
+  const allowAds = webAdConsentAvailable() && adCheck()?.checked === true && httpBase(base) === location.origin;
   signingIn = true;
   try {
     if (discordRegistration) {
       await finishDiscordCommander(base, discordRegistration.ticket, discordRegistration.suggested,
-        {email: payload.email, emailTicket: challenge.ticket, emailCode, ageConfirmed: true});
+        {email: payload.email, emailTicket: challenge.ticket, emailCode, ageConfirmed: true, ...(allowAds && { allowAds })});
       return;
     }
     const revision = stageRevision;
@@ -316,7 +323,9 @@ async function submitRegister(): Promise<void> {
           Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
         reject: (reason, key) => { error = reason === 'wrong-password' ? 'acc.nick.taken' : key; },
       });
-      return token ? null : error;
+      if (!token) return error;
+      if (allowAds && revision === stageRevision && adCheck()?.checked) await requestWebAdConsent(token, true);
+      return null;
     });
     if (!choice || revision !== stageRevision) return;
     const nick = choice.login;
