@@ -21,32 +21,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
       - name: Enqueue checked same-repository PRs targeting main
         env:
           GH_TOKEN: ${{ github.token }}
+          QUEUE_TOKEN: ${{ secrets.MERGE_QUEUE_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # GITHUB_TOKEN can inspect PRs but its enqueue does not trigger merge_group checks.
+          # Publishers opt in with their own identity; optionally catch other ready PRs here.
+          if [[ -z "$QUEUE_TOKEN" ]]; then
+            echo "Queue opt-in is handled by the publisher (see docs/pr-merge-rule.md)."
+            exit 0
+          fi
           candidates=$(gh api graphql --paginate -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
             query($owner:String!, $name:String!, $endCursor:String) {
               repository(owner:$owner,name:$name) {
                 pullRequests(states:OPEN,baseRefName:"main",first:100,after:$endCursor) {
                   pageInfo { hasNextPage endCursor }
-                  nodes { id number isDraft isCrossRepository headRefOid mergeStateStatus mergeQueueEntry { position } }
+                  nodes { id number isDraft isCrossRepository headRefOid autoMergeRequest { enabledAt } mergeStateStatus mergeQueueEntry { position } }
                 }
               }
             }' --jq '.data.repository.pullRequests.nodes[]
-              | select(.isDraft == false and .isCrossRepository == false and .mergeQueueEntry == null)
+              | select(.isDraft == false and .isCrossRepository == false and .mergeQueueEntry == null and .autoMergeRequest == null)
               | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE")
               | [.number,.id,.headRefOid] | @tsv')
           failed=0
           while read -r number id sha; do
             [[ -n "$id" ]] || continue
             echo "Enqueue PR #$number at $sha"
-            gh api graphql -F id="$id" -F sha="$sha" -f query='
+            GH_TOKEN="$QUEUE_TOKEN" gh api graphql -F id="$id" -F sha="$sha" -f query='
               mutation($id:ID!, $sha:GitObjectID!) {
                 enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}) { mergeQueueEntry { position } }
               }' || failed=1
