@@ -186,7 +186,7 @@ import { forgetBorderLayer, initBorderLayer } from './borderLayer';
 import { drawAbilityRings, drawCombatRanges, drawSelectionBox, drawCorridors, drawFleetRoutes, drawPatrolRings, drawRallyPoint, drawSeenAircraft, drawStrikeTrails, drawSwarmNet, initMapOverlays } from './mapOverlays';
 import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawHeroDeployTargets, drawEngageTargets, drawPatrolAim, drawRelocateTargets, engageCandidates, initMapAim, relocateSpotPx, squadronRelocateSpots } from './mapAim';
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
-import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
+import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawHeroMobilizations, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
 import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
@@ -1618,8 +1618,7 @@ function renderMap(now: number) {
   drawFlak(); // H2: трассы огня ПКО, перехвата, корабельного ПВО и ударов шаттлов
 
   // 5. Миры: дальномер выбранного, засветка развёртки под метками, сами узлы.
-  // Selected sensor range follows the map projection.
-  drawRadarRange(now);
+  drawRadarRange(now); // Selected sensor range follows the map projection.
   drawSweepAfterglow(lod); // засветка узлов там, где прошёл луч развёртки
   drawWorlds(now, lod); // миры: имена своих на схеме, области, узлы, туман, подписи, крепости развилок
 
@@ -1649,6 +1648,7 @@ function renderMap(now: number) {
   drawAimPreview(lastReal);
   drawRallyAim(lastReal); // RALLY-2: путь к будущей точке сбора — как у «Курса»
   drawCastAim(); // CAST-UX: дальность каста + область действия
+  drawHeroMobilizations();
   drawHeroDeployTargets(); // HPR-1.8.3: куда выйдет герой и через сколько часов
   drawPatrolAim(); // SHU-6.3: круг патруля под указателем
   drawRelocateTargets(lastReal); // SHU-6.5: базы, куда эскадра перелетит

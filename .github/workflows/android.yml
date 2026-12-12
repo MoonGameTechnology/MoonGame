@@ -21,9 +21,6 @@ name: Android APK (Averion)
 # made Play Protect flag every install as suspicious (a well-known key, debuggable build).
 # Actions are SHA-pinned (SD-6.1 / F-16); the trailing `# vN` comments track versions.
 
-# Приватный репозиторий с лимитом минут (2026-11-26): сборка на PR снята; APK
-# собирается вместе с проверкой проекта дважды в неделю, вручную и на push в `main`
-# (слияние авто-мержем push-событий не порождает).
 on:
   workflow_dispatch:
     inputs:
@@ -37,17 +34,6 @@ on:
     # Branch candidates compile with the real SDK but cannot sign site manifests.
     # Only the protected main publication job receives the release key.
     branches: [main, claude/project-thread-asxd8m]
-    paths:
-      - 'game-client/**'
-      - 'mobile/**'
-      - 'localization/**'
-      - 'decisions/**'
-      - 'data/**'
-      - 'packages/shared-core/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - '.github/workflows/android.yml'
-
 # Builds have no release-write or OIDC permission. The protected publication job
 # below requests these permissions only on main.
 permissions:
@@ -472,9 +458,13 @@ jobs:
           } > release-notes.md
           # Refuse publication from a rerun of an older commit; same-code rebuilds
           # must preserve their APK bytes. The host publisher enforces this too.
-          # Both rolling tags already exist. Any lookup failure must stop this
-          # publication before deleting a release (including auth/network errors).
-          PREVIOUS=$(gh release view "$RELEASE_TAG" --json body --jq .body)
+          # A successful authenticated listing distinguishes a missing release from an API outage.
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.RELEASE_TAG) | .id')
+          PREVIOUS=""
+          if [[ -n "$release_id" ]]; then
+            PREVIOUS=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .body)
+          fi
           # A scheduled run may revisit a commit already delivered by auto-merge.
           # Keep the original signed assets for an exact match.
           if [[ "$PREVIOUS" == *"<!-- void:versionCode=${VOID_VC} void:sha=${VOID_SHA} -->"* ]]; then
@@ -489,9 +479,16 @@ jobs:
             process.exit(1);
           }
           JS
-          gh release delete "$RELEASE_TAG" --cleanup-tag --yes
-          gh release create "$RELEASE_TAG" "${RELEASE_ASSETS[@]}" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "$RELEASE_TITLE" \
-            --notes-file release-notes.md
+          if [[ -z "$release_id" ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+            gh release create "$RELEASE_TAG" "${RELEASE_ASSETS[@]}" \
+              --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TITLE" --notes-file release-notes.md
+          else
+            # The VPS accepts only the digest in the signed manifest. Publish that manifest last.
+            for file in "${RELEASE_ASSETS[@]}"; do
+              [[ "$file" == version.json ]] || gh release upload "$RELEASE_TAG" "$file" --clobber
+            done
+            gh release upload "$RELEASE_TAG" version.json --clobber
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" --silent
+            gh release edit "$RELEASE_TAG" --notes-file release-notes.md --title "$RELEASE_TITLE"
+          fi

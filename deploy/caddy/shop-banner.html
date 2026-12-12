@@ -1,14 +1,37 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Реклама в магазине Averion</title>
-<style>*{box-sizing:border-box}html,body,#adman-ads{margin:0;width:100%;height:100%;overflow:hidden}</style>
-</head><body>
-<div id="adman-ads"></div>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Реклама в магазине Averion</title>
+  <style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden;border:0}</style>
+</head>
+<body>
 <script>
-  function empty() { parent.postMessage('shop-ad-empty', 'https://playaverion.com'); }
-  setTimeout(() => {
-    if (!document.querySelector('#adman-ads iframe,#adman-ads video,#adman-ads img')) empty();
-  }, 20000);
+  (() => {
+    if (parent === self) return;
+
+    const frame = document.createElement('iframe');
+    frame.title = 'VK';
+    frame.sandbox.add('allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox');
+
+    function hide() {
+      clearTimeout(deadline);
+      window.removeEventListener('message', onFrameMessage);
+      parent.postMessage('shop-ad-empty', 'https://playaverion.com');
+    }
+
+    function onFrameMessage(event) {
+      if (event.origin !== 'null' || event.source !== frame.contentWindow) return;
+      if (event.data === 'shop-ad-empty') hide();
+      if (event.data === 'shop-ad-ready') clearTimeout(deadline);
+    }
+
+    const deadline = setTimeout(hide, 25000);
+    window.addEventListener('message', onFrameMessage);
+    frame.src = 'https://playaverion.com/_ads/shop';
+    document.body.append(frame);
+  })();
 </script>
-<script async src="https://ad.mail.ru/static/vk-adman.js?slot=2142933" onerror="empty()"></script>
-</body></html>
+</body>
+</html>

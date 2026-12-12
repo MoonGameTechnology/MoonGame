@@ -20,6 +20,7 @@ import { drawMineShape } from '../../packages/client/src/mineShape';
 import { drawMissile } from '../../packages/client/src/ordnanceView';
 import { pingMarkerKind } from '../../decisions/pingKind';
 import { drawTacticalPingIcon } from './pingIcon';
+import { drawMobilizationPortrait } from '../../packages/client/src/heroPortraits';
 import { t } from '../../localization/runtime';
 import { allyPanelView } from '../../decisions/allyPanel';
 import type { ChapterStep } from '../../decisions/chapterChain';
@@ -257,6 +258,41 @@ export function drawMinefields(): void {
  *  (`mapTransferTags.ts`); видны без выбора флота и на схеме. `detail` — детализация карты. */
 export function drawTroopTransferTimers(detail: number): void {
   drawTransferTags(game.world(), game.me(), game.ctx(), detail);
+}
+
+/** Show the player's paid deployment at its ordered landing site until the order clears. */
+export function drawHeroMobilizations(): void {
+  const state = game.world();
+  const me = game.me();
+  const cx = game.ctx();
+  const rows = new Map<string, number>();
+  for (const hero of Object.values(state.heroes ?? {})) {
+    const order = hero.mobilization;
+    if (hero.owner !== me || !order) continue;
+    const site = state.planets[order.landingNode ?? order.target];
+    if (!site) continue;
+    const point = world(site.position);
+    if (!visible(point, 100)) continue;
+    const row = rows.get(site.id) ?? 0;
+    rows.set(site.id, row + 1);
+    const status = order.queued ? t('build.state.waiting') : countdownHMS(Math.max(0, order.readyAt - state.time));
+    const radius = 13;
+    const y = point.y - 40 - row * 31;
+    cx.save();
+    cx.font = '600 10px system-ui, sans-serif';
+    const width = Math.ceil(cx.measureText(status).width) + 22;
+    const x = point.x - (width - radius) / 2;
+    cx.beginPath();
+    cx.roundRect(x, y - 8, width, 16, 8);
+    cx.fillStyle = '#0c1926';
+    cx.fill();
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    cx.fillStyle = '#e6d6ff';
+    cx.fillText(status, x + radius + 3, y);
+    drawMobilizationPortrait(cx, hero.archetype, x, y, radius);
+    cx.restore();
+  }
 }
 
 /** Таймер бомбардировки: под миром, где обстреливает мой флот или обстреливают мой мир, —
