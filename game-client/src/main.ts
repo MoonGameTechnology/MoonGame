@@ -2196,8 +2196,7 @@ bannerEl.addEventListener('click', (ev) => {
 });
 
 // --- end screen (match over): outcome + stats + rematch ----------------------
-// Панель живёт в `endScreen.ts` (REFM-20); здесь проводка. Уход из матча остаётся тут:
-// сеть, гайд-тур и хаб — хозяйство экрана матча, модуль лишь говорит, что выбрал игрок.
+// Панель итогов живёт в `endScreen.ts`; сеть, гайд-тур и хаб остаются в экране матча.
 const endscreenEl = $('endscreen');
 const endScreenPanel = initEndScreen({
   root: () => endscreenEl,
@@ -2208,6 +2207,7 @@ const endScreenPanel = initEndScreen({
   clearEnd: () => { endScreen = null; },
   hubVisible: () => (!!hubEl && hubEl.style.display !== 'none') || sectorZeroMenu.isOpen(),
   color: ownerColor,
+  commanderName: (seat) => (!NET && seat === ME && nickInput.value.trim()) || NAME[seat],
   net: () => NET,
   worldsFallback: () => worldsOf(ME),
   fmtStamp,

@@ -78,7 +78,7 @@ export function outcomeTitle(end: MatchEnd, winners: readonly string[] | undefin
 /** Отметки (лайки) в таблице партии: строка подсказки, ячейка каждой строки, отказ. */
 export interface EndLikes {
   hint: string;
-  cell(seat: string): string;
+  cell(seat: string, name: string): string;
   note: string;
 }
 
@@ -101,6 +101,7 @@ export function endScreenHtml(
     rewardsHtml?: string;
     /** Цвет стороны в таблице (как на карте); нет — линия панели. */
     color?: (seat: string) => string;
+    commanderName?: (seat: string) => string | undefined;
     /** Отметки после сетевого матча (`matchLikesPanel.ts`); нет — колонки нет. */
     likes?: EndLikes;
   },
@@ -199,7 +200,7 @@ function rewardLine(end: MatchEnd): string {
 function standingsHtml(
   state: GameState,
   me: string,
-  view: { color?: (seat: string) => string; likes?: EndLikes },
+  view: Pick<EndScreenHost, 'color' | 'commanderName'> & { likes?: EndLikes },
 ): string {
   const { rows, of, trimmed } = standingRows(state.match?.scores ?? {}, me);
   if (of < 2) return '';
@@ -207,15 +208,16 @@ function standingsHtml(
   const body = rows
     .map((r) => {
       const p = state.players[r.seat];
+      const name = view.commanderName?.(r.seat) ?? p?.name ?? r.seat;
       const faction = p?.faction ? tData(data.factions[p.faction]?.name ?? p.faction) : '';
       const sub = r.me ? (faction ? `${t('end.you')} · ${faction}` : t('end.you')) : faction;
       const color = view.color ? ` style="--side:${esc(view.color(r.seat))}"` : '';
       return (
         `<li class="es-tr${r.me ? ' me' : ''}"><span class="es-place">${r.place}</span>` +
-        `<span class="es-who"><i class="es-stripe"${color}></i><span class="es-nm"><b>${esc(p?.name ?? r.seat)}</b>` +
+        `<span class="es-who"><i class="es-stripe"${color}></i><span class="es-nm"><b>${esc(name)}</b>` +
         `<small class="es-fac">${esc(sub)}</small><small class="es-pts-m">${t('end.points.n', { n: r.total })} · ${t('end.provinces')}: ${r.provinces}</small></span></span>` +
         `<span class="es-pts">${nfmt(r.total)}</span><span class="es-prov">${r.provinces}</span>` +
-        (likes ? `<span class="es-lk">${likes.cell(r.seat)}</span>` : '') +
+        (likes ? `<span class="es-lk">${likes.cell(r.seat, name)}</span>` : '') +
         `</li>`
       );
     })
@@ -364,6 +366,7 @@ export interface EndScreenHost {
   likes?: MatchLikesClient;
   /** Цвет стороны в таблице — тот же, что на карте (`ownerColor`). */
   color?: (seat: string) => string;
+  commanderName?: (seat: string) => string | undefined;
 }
 
 /** Собрать панель. `render()` зовётся каждым кадром — она сама решает, показываться ли. */
@@ -408,12 +411,13 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
       note,
       rewardsHtml: rewards?.html(),
       color: host.color,
+      commanderName: host.commanderName,
       likes:
         likes && network
           ? {
               hint: likes.hint(),
               note: likes.note(),
-              cell: (seat) => likes.cell(seat, me, state.players[seat]?.name ?? seat, now),
+              cell: (seat, name) => likes.cell(seat, me, name, now),
             }
           : undefined,
     });
