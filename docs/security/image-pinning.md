@@ -211,7 +211,7 @@ OBS-0.2 добавляет четыре opt-in образа закрытого �
 
 | Образ | Дайджест | Снят | Файл |
 |-------|----------|------|------|
-| `postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | 2026-09-26 (апстрим пересобрал тег 2026-09-21) | `docker-compose.yml` |
+| `postgres:16-alpine` | `sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6` | 2026-12-12 (PostgreSQL 16.16) | `docker-compose.yml`, `docker-compose.corporations.yml` |
 | `grafana/grafana:13.4.0` | `sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` | 2026-12-12 | `docker-compose.observability.yml` |
 | `prom/prometheus:v3.17.0` | `sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c` | 2026-12-12 | `docker-compose.observability.yml`; `PROBE_IMAGE` в `observability/stack.mjs` |
 | `grafana/loki:3.7.11` | `sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e` | 2026-12-12 | `docker-compose.observability.yml` |
