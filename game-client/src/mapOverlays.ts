@@ -13,6 +13,7 @@
  */
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
+import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
 import { queueFlightTag, flightEta } from './flightTag';
 import { drawFlightFormation } from '../../packages/client/src/flightFormation';
@@ -328,6 +329,7 @@ export function drawStrikeTrails(now: number): void {
   const ME = game.me();
   const flightNow = game.now();
   const trails = strikeTrails(s.strikes, { me: ME, now: flightNow, basePos: strikeBasePos });
+  resetDrawnWings();
   if (!trails.length) return;
   cx.save();
   for (const tr of trails) {
@@ -354,6 +356,7 @@ export function drawStrikeTrails(now: number): void {
     // Тот же корпус, что в ангаре: перехватчик, бомбардировщик или десантный челнок.
     // Фильтр своих вылетов уже выполнен в strikeTrails; чужой состав сюда не попадает.
     const ang = pose?.heading ?? Math.atan2(b.y - a.y, b.x - a.x);
+    rememberDrawnWing(tr, ang, s.players[ME]?.faction);
     drawAirFormation(cx, m, ang, R_WING, tr.leg === 'back' ? 0.55 : 0.95, tr.units, tr.machines, s.players[ME]?.faction);
     if (cam.scale >= 0.9 || picked) {
       const eta = tr.leg === 'patrol' ? undefined : flightEta(tr.arrivesAt - flightNow);

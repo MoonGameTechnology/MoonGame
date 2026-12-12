@@ -1,4 +1,5 @@
 import type { DomainEvent, Fleet, GameState } from '../../packages/shared-core/src/index';
+import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
 import { fleetAnchor } from './fleetGeometry';
 import { data } from './gameData';
 import { clearGroundRounds, rememberGroundRound } from './groundRoundFeedback';
@@ -41,6 +42,7 @@ export function clearMapOutcomes(): void {
   cues.length = 0;
   seenInBattle.clear();
   clearGroundRounds();
+  clearAircraftImpacts();
 }
 
 /** The fleet card always shows the server total. Its map badge lands with the arriving silhouette. */
@@ -65,6 +67,7 @@ function add(cue: Cue): void {
 
 export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent[]): void {
   const at = performance.now();
+  receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
     if (e.type !== 'battle.resolved') continue;
@@ -164,6 +167,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
 }
 
 export function drawMapOutcomes(s: GameState, ctx: CanvasRenderingContext2D, now: number): void {
+  drawAircraftImpacts(ctx, now);
   for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i]!,
       t = Math.max(0, now - cue.at) / (cue.fx.kind === 'launch' ? LAUNCH_LIFE : 900);

@@ -15,6 +15,7 @@ import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
 import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
+import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
 import { mapHullCount, rememberFightingFleet } from './mapOutcomes';
 import type { MapLod } from '../../packages/client/src/mapLod';
@@ -335,6 +336,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     const dom = dominantUnit(f.units, data);
     const shape = (dom && unitShape(dom.def, dom.unit, s.players[f.owner]?.faction)) || 'cruiser';
     const readiness = fortressReadiness(s, f.id);
+    const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S');
     // На удалении остаётся внешний контур ТОГО ЖЕ корпуса. Внутренняя детализация,
@@ -351,6 +353,7 @@ export function drawFleets(now: number, lod: MapLod): void {
       cx.fillStyle = rgba(col, 0.28);
       cx.strokeStyle = rgba(col, 0.95);
       drawAssemblyHull(cx, shape, false, readiness);
+      if (repair) paintRepairLights(cx, repair, now + phaseOfId(f.id) * 1000, motionOn());
       cx.globalAlpha = alpha;
       atScreen();
     }
@@ -396,6 +399,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     cx.fillStyle = rgba(col, 0.24);
     cx.strokeStyle = rgba(col, 0.95);
     drawAssemblyHull(cx, shape, true, readiness);
+    if (repair) paintRepairLights(cx, repair, now + phaseOfId(f.id) * 1000, motionOn());
     atScreen();
 
     if (f.owner === ME && chainStepsOf(f.id)) {

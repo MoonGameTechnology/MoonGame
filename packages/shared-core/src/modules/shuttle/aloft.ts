@@ -354,6 +354,7 @@ function interceptFromPatrol(h: HandlerContext, strike: ShuttleStrike, targetId:
   });
   const downed = absorbIntoStrike(target, dealt, h.ctx.data, h, strike.owner);
   h.emit('shuttle.intercepted', {
+    impact: strikePosition(target, h.state, h.ctx.now),
     baseId: strike.base.id,
     baseKind: strike.base.kind,
     owner: strike.owner,

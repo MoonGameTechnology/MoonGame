@@ -5,21 +5,20 @@ import { motionOn } from './graphicsPrefs';
 vi.mock('./mapCamera', () => ({ worldDist: (radius: number) => radius }));
 vi.mock('./graphicsPrefs', () => ({ motionOn: vi.fn(() => true) }));
 
-describe('patrol figure eight', () => {
+describe('patrol orbit', () => {
   const center = { x: 120, y: 80 };
-  const at = (ms: number) => patrolPose(center, { x: 0, y: 0 }, 35, ms);
+  const at = (ms: number) => patrolPose(center, { x: 0, y: 0 }, 40, ms);
 
-  it('crosses the station twice, on different headings, and turns into both lobes', () => {
-    const start = at(0), cross = at(4100);
-    expect(start.x).toBeCloseTo(center.x);
-    expect(start.y).toBeCloseTo(center.y);
-    expect(cross.x).toBeCloseTo(center.x);
-    expect(cross.y).toBeCloseTo(center.y);
-    expect(Math.cos(start.heading)).toBeGreaterThan(0);
-    expect(Math.cos(cross.heading)).toBeLessThan(0);
-    expect(at(2050).x).toBeGreaterThan(center.x);
-    expect(at(6150).x).toBeLessThan(center.x);
-    expect(at(8200).heading).toBeCloseTo(start.heading);
+  it('maintains its radius and points along the orbit for a complete turn', () => {
+    for (let ms = 0; ms <= 8200; ms += 1025) {
+      const pose = at(ms);
+      const dx = pose.x - center.x, dy = pose.y - center.y;
+      expect(Math.hypot(dx, dy)).toBeCloseTo(26);
+      expect(dx * Math.cos(pose.heading) + dy * Math.sin(pose.heading)).toBeCloseTo(0);
+      expect(dx * Math.sin(pose.heading) - dy * Math.cos(pose.heading)).toBeGreaterThan(0);
+    }
+    expect(at(0).x).toBeCloseTo(at(8200).x);
+    expect(at(0).x).toBeGreaterThan(at(4100).x);
   });
 
   it('keeps the selection target at the station with animation disabled', () => {

@@ -910,9 +910,7 @@ export function handleEvents(events: DomainEvent[]) {
       // ВСТРЕЧНЫЙ ПЕРЕХВАТ (SHU-1.3) — база подняла дежурное звено навстречу чужому
       // вылету. На карте это ТРЕТИЙ тир огня (`flakTiers.ts`), а не зенитка: спутав их,
       // игрок решит, что его прикрывает пушка, тогда как тратится топливо порта.
-      // Концы берутся СЕЙЧАС (правило 1 `fireEffects.ts`): вылет мог быть сбит этим же
-      // подъёмом, и тогда вспышка встаёт над орбитой самой базы — молча пропавший
-      // перехват читался бы как «звено не взлетело».
+      // Современный сервер фиксирует точку попадания до удаления сбитого вылета.
       case 'shuttle.intercepted': {
         const base = { kind: p.baseKind, id: p.baseId } as StrikeBase;
         // Перехват ИЗ ПАТРУЛЯ (SHU-6.3) бьёт из круга, а не с базы: `patrolId` — вылет,
@@ -922,10 +920,10 @@ export function handleEvents(events: DomainEvent[]) {
         if (!home) break;
         const carrier = base.kind === 'fleet' ? s.fleets[base.id] : undefined;
         const node = base.kind === 'planet' ? base.id : carrier ? fleetNode(carrier) : null;
-        if (!seen(isMine([p.owner as string, p.targetOwner as string], ME), known(node))) break;
+        if (p.owner !== ME && !known(node) && !(carrier && fleetKnown(carrier))) break;
         addFlak({
           from: { ...home },
-          to: aaImpact(strikeWorldPos(p.strikeId as string), home),
+          to: aaImpact((p.impact as { x: number; y: number } | null) ?? strikeWorldPos(p.strikeId as string), home),
           at: performance.now(),
           tier: 'intercept',
         });
@@ -941,11 +939,11 @@ export function handleEvents(events: DomainEvent[]) {
         const ship = s.fleets[p.fleetId as string];
         const from = ship ? fleetPos(ship) : null;
         if (!ship || !from) break;
-        if (!seen(isMine([p.owner as string, p.targetOwner as string], ME), fleetKnown(ship)))
+        if (p.owner !== ME && !fleetKnown(ship))
           break;
         addFlak({
           from: { ...from },
-          to: aaImpact(strikeWorldPos(p.strikeId as string), from),
+          to: aaImpact((p.impact as { x: number; y: number } | null) ?? strikeWorldPos(p.strikeId as string), from),
           at: performance.now(),
           tier: 'pointDefense',
         });

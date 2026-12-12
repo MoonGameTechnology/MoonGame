@@ -335,6 +335,8 @@ describe('SHU-6.2 — приёмка кирпича', () => {
     const replies = payloads(events, 'shuttle.repelled');
     expect(hits).toHaveLength(1);
     expect(replies).toHaveLength(1);
+    expect(hits[0]!.impact).toEqual({ x: 150, y: 0 });
+    expect(replies[0]!.impact).toEqual(st.to);
     const survivingHP = 40 - Number(hits[0]!.damage);
     const reply = (survivingHP / 10) * 22 * 0.05;
     expect(replies[0]).toMatchObject({ strikeId: st.id, owner: 'p1', targetOwner: 'p2', downed: wounded ? 1 : 0 });

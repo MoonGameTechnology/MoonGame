@@ -50,7 +50,7 @@ import {
   isHostile,
   removeIfWiped,
 } from '../../util/combat';
-import { basePosition } from '../../state/strikePosition';
+import { basePosition, strikePosition } from '../../state/strikePosition';
 import { distance } from '../../state/route';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { fleetPositionAt } from '../../state/fleetPosition';
@@ -134,6 +134,7 @@ export function repelStrike(
   });
   const downed = absorbIntoStrike(strike, dealt, h.ctx.data, h, target.owner);
   h.emit('shuttle.repelled', {
+    impact: strikePosition(strike, h.state, h.ctx.now),
     strikeId: strike.id,
     owner: strike.owner,
     targetId: target.id,

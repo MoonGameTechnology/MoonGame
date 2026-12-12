@@ -101,3 +101,37 @@ it('adds launched hulls to the receiving badge on arrival and shows the total im
   visible.motion = false;
   expect(mapHullCount('f', 7, now)).toBe(7);
 });
+
+it('draws a confirmed aircraft loss after removal and drops it on switching maps', async () => {
+  const { paintWingHit } = await import('./aircraftImpactArt');
+  const at = performance.now();
+  const hit = { type: 'pd.fired', payload: { targetOwner: 'blue', strikeId: 'gone',
+    impact: { x: 55, y: 63 }, damage: 15, downed: 1 } };
+  receiveMapOutcomes(state, 'other', [hit]);
+  drawMapOutcomes(state, ctx, at + 100);
+  expect(paintWingHit).not.toHaveBeenCalled();
+  receiveMapOutcomes(state, 'blue', [hit]);
+  drawMapOutcomes(state, ctx, at + 100);
+  expect(paintWingHit).toHaveBeenCalledWith(ctx, expect.objectContaining({ downed: 1 }), null,
+    hit.payload.impact, expect.any(Number), false);
+  clearMapOutcomes();
+  drawMapOutcomes(state, ctx, at + 200);
+  expect(paintWingHit).toHaveBeenCalledTimes(1);
+});
+
+it('traces nonlethal return fire from the surviving sortie that was just intercepted', async () => {
+  const { paintWingHit } = await import('./aircraftImpactArt');
+  const p = { owner: 'blue', targetOwner: 'red', downed: 0, damage: 2 };
+  const attacker = { x: 80, y: 92 }, defender = { x: 90, y: 41 };
+  receiveMapOutcomes(state, 'blue', [
+    { type: 'shuttle.intercepted', payload: { ...p, strikeId: 'air2', impact: defender } },
+    { type: 'shuttle.repelled', payload: { ...p, strikeId: 'air1', targetId: 'air2', impact: attacker } },
+  ]);
+  drawMapOutcomes(state, ctx, performance.now() + 150);
+  expect(paintWingHit).toHaveBeenCalledWith(ctx, expect.objectContaining({ downed: 0 }), defender,
+    attacker, expect.any(Number), false);
+});
+
+vi.mock('./aircraftImpactArt', async importOriginal => ({
+  ...await importOriginal<typeof import('./aircraftImpactArt')>(), paintWingHit: vi.fn(),
+}));

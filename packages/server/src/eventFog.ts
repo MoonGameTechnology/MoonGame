@@ -117,6 +117,7 @@ export function eventVisibleTo(
   // own key (OWNER_ONLY_EVENTS).
   const ownerKey = OWNER_ONLY_EVENTS.get(event.type);
   if (ownerKey !== undefined) return p[ownerKey] === playerId;
+  if (aircraftDamageEvent(event.type) && p.targetOwner === playerId) return true;
   if (p.owner === playerId) return true;
   // Personal and bilateral events name their audience with these keys (research,
   // steward, elimination, diplomacy offers/changes, market trades) — a named
@@ -140,10 +141,19 @@ export function eventVisibleTo(
   return false;
 }
 
+function aircraftDamageEvent(type: string): boolean {
+  return type === 'shuttle.repelled' || type === 'shuttle.intercepted' || type === 'pd.fired';
+}
+
 /** Strip server-only telemetry and observations outside this peer's identified worlds. */
-export function redactEvent(event: DomainEvent, identified?: ReadonlySet<string>): DomainEvent {
+export function redactEvent(event: DomainEvent, identified?: ReadonlySet<string>, viewer?: string): DomainEvent {
   if (!event.payload || typeof event.payload !== 'object') return event;
   const raw = event.payload as Record<string, unknown>;
+  if (viewer && raw.targetOwner === viewer && raw.owner !== viewer &&
+      (event.type === 'shuttle.intercepted' || event.type === 'pd.fired')) {
+    const { strikeId, targetOwner, impact, damage, downed } = raw;
+    return { ...event, payload: { strikeId, targetOwner, impact, damage, downed } };
+  }
   const hideBuildings = event.type === 'planet.bombarded' && 'buildingsHit' in raw &&
     !(typeof raw.planetId === 'string' && identified?.has(raw.planetId));
   if (event.type !== 'unit.died' && !hideBuildings && !('unobservedBy' in raw)) return event;

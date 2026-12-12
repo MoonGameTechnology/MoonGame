@@ -60,7 +60,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
 
   it('validates the shipped data bundle', () => {
     const data = parseGameData(loadShippedBundle());
-    expect(data.version).toBe('0.1.113');
+    expect(data.version).toBe('0.1.114');
     for (const [id, hull] of Object.entries(data.units)) {
       if (hull.traits.includes('recon')) expect(hull.orbitalBombardment, id).toBe(false);
     }
@@ -150,7 +150,7 @@ describe('game data schema (docs/architecture.md §2)', () => {
     expect(data.units.bomber?.stats.patrolHours).toBe(3);
     expect(data.units.heavy_striker?.stats.patrolHours).toBe(2);
     for (const id of ['interceptor', 'bomber', 'heavy_striker'])
-      expect(data.units[id]?.stats.patrolRadius).toBe(35);
+      expect(data.units[id]?.stats.patrolRadius).toBe(40);
     // SHU-6.15 (owner 2026-11-01, «уменьшить скорость авиации»): every shuttle flies at half
     // its former speed (92/62/44/54), so the ratios between the machines are unchanged.
     expect(data.units.interceptor?.stats.speed).toBe(46);
