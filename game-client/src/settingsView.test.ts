@@ -127,6 +127,10 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     ownPings: () => true,
     setOwnPings: log('ownPings'),
     sound: {
+      musicEnabled: () => true,
+      setMusicEnabled: log('music-on'),
+      effectsEnabled: () => true,
+      setEffectsEnabled: log('effects-on'),
       enabled: () => true,
       volume: () => 0.4,
       musicVolume: () => 0.6,

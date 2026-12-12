@@ -4299,7 +4299,7 @@ export const en: Record<string, string> = {
   'solo.save.replace.cancel': 'Back',
   'hub.solo': 'Solo game',
   'hub.solo.desc': 'Against bots, time can be sped up',
-  'hub.sovereigns': 'Sovereigns — the donate currency',
+  'hub.sovereigns': 'Sovereigns',
   'hub.sovereigns.pending': 'Sovereign balance not received yet',
   'hub.status.online': 'Online',
   'hub.tile.shop': 'Store',

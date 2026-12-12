@@ -106,6 +106,20 @@ describe('initSound — настройки живут и без WebAudio (Node)'
     expect(again.musicVolume()).toBe(0.7);
   });
 
+  it('persists channel switches independently and keeps the selected levels', () => {
+    const store = fakeStore();
+    const sound = initSound(store);
+    sound.setMusicVolume(0.3);
+    sound.setVolume(0.8);
+    sound.setMusicEnabled(false);
+    expect(initSound(store).effectsEnabled()).toBe(true);
+    sound.setEffectsEnabled(false);
+    sound.setMusicEnabled(true);
+    const restored = initSound(store);
+    expect([restored.musicEnabled(), restored.effectsEnabled()]).toEqual([true, false]);
+    expect([restored.musicVolume(), restored.volume()]).toEqual([0.3, 0.8]);
+  });
+
   it('inherits both levels from the old preference and then persists them independently', () => {
     const st = fakeStore();
     st.m.set('void.sndVol', '0.35');

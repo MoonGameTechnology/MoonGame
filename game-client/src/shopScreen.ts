@@ -47,6 +47,7 @@ import { corpBackdropName, corpPanoramaBg, corpSprite } from './corpSprites';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
 import { SOV_SVG } from './icons';
+import { deltaChip } from './moduleEffect';
 import { moduleIcon } from './moduleIcons';
 import { cardFace } from './inventoryCard';
 import { detach } from './detach';
@@ -94,6 +95,10 @@ const RARITY_KEY: Record<string, string> = {
 };
 
 const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
+function moduleHint(id: string): string {
+  const stats = data.modules[id]?.effects?.stats ?? {};
+  return [moduleName(id), ...Object.entries(stats).map(([key, value]) => deltaChip(key, value))].join(' · ');
+}
 const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
 const materialName = (view: MetaEconomyView, id: string): string =>
   t(view.materials.find((m) => m.id === id)?.nameKey ?? `meta.material.${id}`);
@@ -242,7 +247,7 @@ function artHtml(view: MetaEconomyView, e: Entry, detail = false): string {
       `<span class="sh-art" aria-hidden="true">${shown
         .map(
           (m) =>
-            `<i class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleIcon(m.defId)}</i>`,
+            `<i title="${esc(moduleHint(m.defId))}" class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleIcon(m.defId)}</i>`,
         )
         .join('')}` +
       (store.modules.length > 4 ? `<small>+${store.modules.length - 4}</small>` : '') +
@@ -487,7 +492,7 @@ export function shopDetailHtml(s: ShopState): string {
       lines = o.modules
         .map(
           (m) =>
-            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleIcon(m.defId)}</i>${esc(moduleName(m.defId))}</span>` +
+            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleIcon(m.defId)}</i>${esc(moduleHint(m.defId))}</span>` +
             `<b>${m.owned ? t('shop.owned') : esc(t(RARITY_KEY[rarityOf(m.defId)] ?? 'rarity.simple'))}</b></div>`,
         )
         .join('');
@@ -639,6 +644,7 @@ export function initShop(host: ShopHost): {
       spin.land(sector.index, sector.size);
     } else if (acting !== 'wheel' || !s.view || client.status().kind === 'failed') spin.reset();
     s.wheelMotion = spin.read();
+    const detailScroll = detailBox()?.scrollTop ?? 0;
     const root = host.root();
     const list = root.querySelector?.('.sh-list');
     const keep = list?.scrollTop ?? 0;
@@ -656,6 +662,8 @@ export function initShop(host: ShopHost): {
         `<div class="ar-sheet-body">${shopDetailHtml(s)}</div></div>`
       : '';
     sheet.classList.toggle('open', sheetShown);
+    const detail = detailBox();
+    if (detail) detail.scrollTop = detailScroll;
   }
 
   const detailBox = (): Element | null | undefined =>
