@@ -27,7 +27,7 @@ const DEFAULT_ENV = join(DEPLOY, 'server.env');
 const AUTODEPLOY_ENV = '/var/lib/moongame/server.env';
 const INSTALLED_ENV = '/etc/moongame-observability/stack.env';
 export const PROBE_IMAGE =
-  'prom/prometheus:v3.13.4@sha256:87861b8cf91579109319ebc300f3f1060e6da9c05d6ae8ad15a20c879e84e32e';
+  'prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c';
 export const SERVICES = Object.freeze(['obs-grafana', 'obs-prometheus', 'obs-loki', 'obs-alloy']);
 const GiB = 1024 ** 3;
 export const BUDGETS = Object.freeze({

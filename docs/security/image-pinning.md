@@ -213,8 +213,8 @@ OBS-0.2 добавляет четыре opt-in образа закрытого �
 |-------|----------|------|------|
 | `postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | 2026-09-26 (апстрим пересобрал тег 2026-09-21) | `docker-compose.yml` |
 | `grafana/grafana:13.2.8` | `sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4` | 2026-12-12 | `docker-compose.observability.yml` |
-| `prom/prometheus:v3.13.4` | `sha256:87861b8cf91579109319ebc300f3f1060e6da9c05d6ae8ad15a20c879e84e32e` | 2026-10-18 | `docker-compose.observability.yml`; `PROBE_IMAGE` в `observability/stack.mjs` |
-| `grafana/loki:3.7.8` | `sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193` | 2026-10-18 | `docker-compose.observability.yml` |
+| `prom/prometheus:v3.17.0` | `sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c` | 2026-12-12 | `docker-compose.observability.yml`; `PROBE_IMAGE` в `observability/stack.mjs` |
+| `grafana/loki:3.7.11` | `sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e` | 2026-12-12 | `docker-compose.observability.yml` |
 | `grafana/alloy:v1.22.1` | `sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9` | 2026-12-12 | `docker-compose.observability.yml` |
 
 Перепин Grafana на 13.2.8 закрывает попадание старого `brotli-libs` из записи
