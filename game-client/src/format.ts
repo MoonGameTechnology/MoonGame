@@ -102,8 +102,12 @@ export const TECH_CUR: Record<string, string> = {
  *  draws, tinted by the same stylesheet accent (`.rc-*`). A player who learned the
  *  bar reads costs, the market book and yield rows for free — one icon, one colour,
  *  every surface. Unknown resource (modded data) → its localized-name initial. */
-export const curIc = (r: string): string =>
-  `<span class="rc-${r} ri">${RES_SVG[r] ?? esc((tData(r)[0] ?? r[0] ?? '?').toUpperCase())}</span>`;
+export function curIc(resource: string): string {
+  const icon = Object.hasOwn(RES_SVG, resource)
+    ? RES_SVG[resource]
+    : esc((tData(resource)[0] ?? resource[0] ?? '?').toUpperCase());
+  return `<span class="rc-${esc(resource)} ri">${icon}</span>`;
+}
 
 /**
  * A cost bag as HTML (icon + amount per resource) — callers feed innerHTML, don't esc().

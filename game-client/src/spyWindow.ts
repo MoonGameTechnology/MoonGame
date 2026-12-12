@@ -195,11 +195,11 @@ function faceOf(spy: number): number {
 function photoHtml(spy: number): string {
   const d = spyDossier(spyById(spy) ?? {});
   const sum = d.sum > 0 ? `<b class="sp-rk" title="${esc(t('spy.rank.sum', { n: d.sum }))}">${d.sum}</b>` : '';
-  return `<span class="sp-ph${d.allRounder ? ' sp-gold' : ''}" data-spy-info="${spy}">${spyPortraitSvg(faceOf(spy))}${sum}</span>`;
+  return `<span class="sp-ph${d.allRounder ? ' sp-gold' : ''}" data-spy-info="${esc(String(spy))}">${spyPortraitSvg(faceOf(spy))}${sum}</span>`;
 }
 /** Кнопка досье «i» (правило 5). */
 const infoHtml = (spy: number): string =>
-  `<button type="button" class="btn-quiet sp-info" data-spy-info="${spy}" aria-label="${esc(t('spy.dossier.open'))}" title="${esc(t('spy.dossier.open'))}">${INFO_ICON}</button>`;
+  `<button type="button" class="btn-quiet sp-info" data-spy-info="${esc(String(spy))}" aria-label="${esc(t('spy.dossier.open'))}" title="${esc(t('spy.dossier.open'))}">${INFO_ICON}</button>`;
 /** Имя и силуэт корабля шпиона — того же, что летит по карте (`spyShipOf`). */
 const nameHtml = (spy: number): string =>
   `<span>${esc(nameOf(spy))}</span>${spyShipSvg(spyShipOf(game.me(), spy, spyById(spy)?.gen ?? 0))}`;
@@ -228,14 +228,14 @@ function progressOf(r: RosterRow): number | null {
 function rowHtml(r: RosterRow): string {
   const btn =
     r.action === 'assign'
-      ? `<button class="b btn-main btn-cut sp-act" data-spy-assign="${r.id}">${spyTaskIconSvg('recon')}${t('spy.btn.assign')}</button>`
+      ? `<button class="b btn-main btn-cut sp-act" data-spy-assign="${esc(String(r.id))}">${spyTaskIconSvg('recon')}${t('spy.btn.assign')}</button>`
       : r.action === 'cancel' && !spyById(r.id)?.disembark
-        ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${r.id}">${t('spy.btn.cancel')}</button>`
+        ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${esc(String(r.id))}">${t('spy.btn.cancel')}</button>`
         : '';
   const place = r.status === 'recruit' ? '' : `<span class="sp-place">${placeText(r)}</span>`;
   const pct = progressOf(r);
   return (
-    `<div class="sp-row sp-st-${r.status}" data-spy-row="${r.id}">` +
+    `<div class="sp-row sp-st-${esc(r.status)}" data-spy-row="${esc(String(r.id))}">` +
     photoHtml(r.id) +
     `<b class="sp-name">${nameHtml(r.id)}${infoHtml(r.id)}</b>` +
     `<span class="sp-line"><span class="sp-doing">${esc(statusText(r))}</span>${place}</span>` +
@@ -360,7 +360,7 @@ function tasksHtml(spy: number): string {
     `<div class="sp-cards">${shownTasks(spy).map((task) => cardHtml(task, spy)).join('')}</div>` +
     tilesHtml(spy) +
     (spyById(spy)?.fleetId ? `<p>${esc(t('spy.carrier.name', { id: spyById(spy)!.fleetId! }))}</p>` : '') +
-    (spyById(spy)?.state === 'wait' ? `<button class="b btn-second" data-spy-cancel="${spy}">${t('spy.ask.cancel', { name: esc(nameOf(spy)) })}</button>` : '') +
+    (spyById(spy)?.state === 'wait' ? `<button class="b btn-second" data-spy-cancel="${esc(String(spy))}">${t('spy.ask.cancel', { name: esc(nameOf(spy)) })}</button>` : '') +
     `</div>`
   );
 }
