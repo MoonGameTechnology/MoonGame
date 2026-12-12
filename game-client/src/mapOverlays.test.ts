@@ -203,29 +203,34 @@ describe('REFM-233 — наложения на карте', () => {
 
   it('трасса вылета: линия от базы к цели, корпус и позывной с числом бортов; выбранный — в уголках', async () => {
     const { ov, pick, palette, env, frame, home, next, at, camera } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
     const { squadronCallsignOf } = await import('./squadronPanel');
     env.world = {
       ...env.world,
       strikes: [strike({ base: { kind: 'planet', id: home.id }, to: { ...next.position }, departedAt: env.now - 1000, arrivesAt: env.now + 3000 })],
     };
     ov.drawStrikeTrails(0);
+    drawFlightTags(frame.ctx);
     const a = at(home.position);
     const b = at(next.position);
     expect(frame.named('moveTo')[0]!.args).toEqual([a.x, a.y]);
     expect(frame.named('lineTo')[0]!.args).toEqual([b.x, b.y]);
     expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.R_WING, 0.55));
-    expect(frame.named('fillText').map((c) => c.args[0])).toEqual([`${squadronCallsignOf('sq:p1:1')} ·2`]);
+    expect(frame.named('fillText').map((c) => c.args[0])).toEqual([`${squadronCallsignOf('sq:p1:1')} ·2`, '00:03']);
     const brackets = () => frame.named('translate').length;
     const before = brackets();
     frame.calls.length = 0;
     pick.pickStrike('st:1');
     ov.drawStrikeTrails(0);
+    drawFlightTags(frame.ctx);
     expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.R_WING, 0.85));
     expect(brackets()).toBe(before + 1); // уголки выбранной эскадры
     // Мельче зума 0.9 позывного нет: подписи слиплись бы.
     frame.calls.length = 0;
+    pick.pickWorld(home.id);
     camera.setView({ scale: 0.8, x: 0, y: 0 });
     ov.drawStrikeTrails(0);
+    drawFlightTags(frame.ctx);
     expect(frame.named('fillText')).toHaveLength(0);
     camera.setView({ scale: 1, x: 0, y: 0 });
     // Обратная нога бледнее летящей в бой.
@@ -233,6 +238,7 @@ describe('REFM-233 — наложения на карте', () => {
     env.world = { ...env.world, strikes: [{ ...env.world.strikes![0]!, leg: 'back' }] };
     pick.pickWorld(home.id);
     ov.drawStrikeTrails(0);
+    drawFlightTags(frame.ctx);
     expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.R_WING, 0.3));
   });
 

@@ -436,6 +436,7 @@ export const zh: Record<string, string> = {
   'missile.hit': '导弹：命中，伤害 {damage}',
   'missile.intercepted': '导弹被近防炮击落',
   'mine.intercepted': '导弹地雷被近防炮拦截',
+  'map.flight.cruiseShort': '巡航弹',
   'mine.incoming': '来袭导弹',
   'mine.disarm': '拆除',
   'mine.disarmed': '地雷已拆除',

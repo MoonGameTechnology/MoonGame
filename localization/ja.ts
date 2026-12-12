@@ -436,6 +436,7 @@ export const ja: Record<string, string> = {
   'missile.hit': 'ミサイル：命中、ダメージ{damage}',
   'missile.intercepted': 'ミサイルは近接防空に撃墜されました',
   'mine.intercepted': 'ロケット機雷は近接防空に迎撃されました',
+  'map.flight.cruiseShort': '巡航弾',
   'mine.incoming': '接近中のミサイル',
   'mine.disarm': '無効化',
   'mine.disarmed': '機雷を無効化しました',

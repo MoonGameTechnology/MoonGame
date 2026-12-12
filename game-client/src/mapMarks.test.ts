@@ -158,6 +158,7 @@ async function boot() {
   });
   const marks = await import('./mapMarks');
   marks.initMapMarks({
+    now: () => env.world.time,
     world: () => env.world,
     me: () => 'p1',
     ctx: () => frame.ctx,
@@ -470,35 +471,64 @@ describe('плашки перевозки на карте', () => {
 describe('REFM-234 — ракеты и мины', () => {
   it('летящая ракета: пунктир от неё к точке цели цветом владельца; чужая подписана, пока карта крупна; без полёта и в тумане — нет', async () => {
     const { marks, palette, geo, camera, t, env, frame, home, next, at, put } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
     const flight = { from: { ...home.position }, to: { ...next.position }, departedAt: env.world.time, arrivesAt: env.world.time + 3_600_000 };
     const foe = put({ ...squad('m:p2', 'p2', home.id, 'missile'), flight } as Fleet);
     marks.drawMissiles();
+    drawFlightTags(frame.ctx);
     const from = at(geo.fleetPos(foe)!);
     expect(frame.named('moveTo')[0]!.args).toEqual([from.x, from.y]);
     expect(frame.named('lineTo')[0]!.args).toEqual([at(next.position).x, at(next.position).y]);
     expect(frame.named('stroke')[0]!.stroke).toBe(palette.ownerColor('p2'));
-    expect(frame.named('fillText').map((k) => k.args[0])).toEqual([t('mine.incoming')]);
+    expect(frame.named('fillText').map((k) => k.args[0])).toEqual([t('mine.incoming'), '1:00:00']);
     // Мелкая карта — без подписи.
     frame.calls.length = 0;
     camera.setView({ scale: 0.7, x: 0, y: 0 });
     marks.drawMissiles();
+    drawFlightTags(frame.ctx);
     expect(frame.named('fillText')).toHaveLength(0);
     camera.setView({ scale: 1, x: 0, y: 0 });
-    // Своя — без подписи; стоящая на месте ракета — не летящая.
+    // Своя — с именем и временем; стоящая на месте ракета — не летящая.
     frame.calls.length = 0;
     put({ ...foe, owner: 'p1' });
     marks.drawMissiles();
+    drawFlightTags(frame.ctx);
     expect(frame.named('stroke')[0]!.stroke).toBe(palette.ownerColor('p1'));
-    expect(frame.named('fillText')).toHaveLength(0);
+    expect(frame.named('fillText').at(-1)?.args[0]).toBe('1:00:00');
     frame.calls.length = 0;
     put({ ...foe, flight: undefined });
     marks.drawMissiles();
+    drawFlightTags(frame.ctx);
     expect(frame.calls).toHaveLength(0);
     // Чужая ракета вдали от моих глаз не видна.
     const far = Object.values(env.world.planets).find((p) => p.owner === 'p2')!;
     put({ ...foe, location: far.id, flight: { ...flight, from: { ...far.position }, to: { ...far.position } } });
     marks.drawMissiles();
+    drawFlightTags(frame.ctx);
     expect(frame.calls).toHaveLength(0);
+  });
+
+  it('groups coincident visible missiles and updates the formation when a missile leaves the salvo', async () => {
+    const { marks, env, frame, home, next, put } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
+    const flight = { from: home.position, to: next.position, departedAt: env.world.time, arrivesAt: env.world.time + 48_000 };
+    const first = put({ ...squad('rocket1', 'p1', home.id, 'missile'), flight } as Fleet);
+    const second = put({ ...first, id: 'rocket2' });
+    put({ ...first, id: 'rocket3', flight: { ...flight, arrivesAt: flight.arrivesAt + 2000 } });
+    marks.drawMissiles();
+    drawFlightTags(frame.ctx);
+    const labels = () => frame.named('fillText').map(c => String(c.args[0]));
+    expect(labels()).toHaveLength(4);
+    expect(labels()).toContain('00:48');
+    expect(labels()).toContain('00:50');
+    expect(labels().some(name => name.endsWith(' ·2'))).toBe(true);
+    expect(frame.named('scale').filter(c => c.args[0] === 0.8)).toHaveLength(2);
+    frame.calls.length = 0;
+    put({ ...second, flight: undefined });
+    marks.drawMissiles();
+    drawFlightTags(frame.ctx);
+    expect(labels().some(name => name.endsWith(' ·2'))).toBe(false);
+    expect(frame.named('scale')).toHaveLength(0);
   });
 
   it('мины: сфера у отряда мин с числом зарядов — своя бирюзой, чужая янтарём; ракетная без числа; установка — пунктиром и «◷»', async () => {

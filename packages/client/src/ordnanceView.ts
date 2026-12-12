@@ -1,4 +1,5 @@
 import type { GameState } from '@void/shared-core';
+import { drawFlightFormation } from './flightFormation';
 import { drawMineShape } from './mineShape';
 
 /** Input MUST be the server projection or visibleOrdnance, never unfiltered state. */
@@ -60,6 +61,7 @@ export function drawMissile(
   color: string,
   unit: string | undefined,
   label?: string,
+  count = 1,
 ): void {
   g.save();
   g.strokeStyle = color;
@@ -74,31 +76,33 @@ export function drawMissile(
   g.translate(at.x, at.y);
   g.rotate(Math.atan2(to.y - at.y, to.x - at.x));
   const hull = (unit && MISSILE_HULLS[unit]) || MINE_ROCKET;
-  g.beginPath();
-  g.moveTo(-6, 0);
-  g.lineTo(-14, 0);
-  g.stroke();
-  g.beginPath();
-  g.moveTo(hull.points[0]![0], hull.points[0]![1]);
-  for (let i = 1; i < hull.points.length; i++) {
-    const [x, y] = hull.points[i]!;
-    g.lineTo(x, y);
-  }
-  g.closePath();
-  g.fillStyle = '#182633';
-  g.fill();
-  g.stroke();
-  g.strokeStyle = hull.accent;
-  g.lineWidth = 2;
-  g.beginPath();
-  if (unit === 'nuclear_missile') {
-    g.moveTo(-2, -4);
-    g.lineTo(-2, 4);
-  } else {
-    g.moveTo(-3, 0);
-    g.lineTo(4, 0);
-  }
-  g.stroke();
+  drawFlightFormation(g, count, () => {
+    g.beginPath();
+    g.moveTo(-6, 0);
+    g.lineTo(-14, 0);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(hull.points[0]![0], hull.points[0]![1]);
+    for (let i = 1; i < hull.points.length; i++) {
+      const [x, y] = hull.points[i]!;
+      g.lineTo(x, y);
+    }
+    g.closePath();
+    g.fillStyle = '#182633';
+    g.fill();
+    g.stroke();
+    g.strokeStyle = hull.accent;
+    g.lineWidth = 2;
+    g.beginPath();
+    if (unit === 'nuclear_missile') {
+      g.moveTo(-2, -4);
+      g.lineTo(-2, 4);
+    } else {
+      g.moveTo(-3, 0);
+      g.lineTo(4, 0);
+    }
+    g.stroke();
+  });
   g.restore();
   if (label) {
     g.save();

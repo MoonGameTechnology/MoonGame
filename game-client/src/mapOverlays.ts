@@ -13,6 +13,8 @@
  */
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
+import { queueFlightTag, flightEta } from './flightTag';
+import { drawFlightFormation } from '../../packages/client/src/flightFormation';
 import { drawShipShape } from '../../packages/client/src/shipShapes';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { patrolMarks } from '../../decisions/patrolMarks';
@@ -34,7 +36,7 @@ import { ABILITY_RING, CORR_LIVE, CORR_ONCE, LOCK, R_AA, R_ARTY, RALLY, R_WING, 
 import { bracketStrokes } from './mapShapes';
 import { squadronCallsignOf } from './squadronPanel';
 import { strikeTrails } from './strikeTrail';
-import { dominantUnit, unitShape } from './unitGlyphs';
+import { unitShape } from './unitGlyphs';
 
 /** Эскадра взведённого прицела удара: из ангара или в воздухе. */
 export interface AimedSquadron {
@@ -284,6 +286,31 @@ export function drawRallyFlag(x: number, y: number): void {
   cx.restore();
 }
 
+function drawAirFormation(
+  cx: CanvasRenderingContext2D, at: { x: number; y: number }, heading: number, colour: string,
+  alpha: number, units: readonly { unit: string; count: number }[], machines: number, faction?: string,
+): void {
+  cx.save();
+  cx.translate(at.x, at.y);
+  cx.rotate(heading);
+  cx.fillStyle = rgba(colour, 0.24);
+  cx.strokeStyle = rgba(colour, alpha);
+  let stack = 0;
+  let end = units[0]?.count ?? 0;
+  drawFlightFormation(cx, machines, (index) => {
+    while (index >= end && stack + 1 < units.length) end += units[++stack]!.count;
+    const id = units[stack]!.unit;
+    const def = data.units[id];
+    cx.save();
+    cx.rotate(Math.PI / 2);
+    cx.scale(0.68, 0.68);
+    cx.translate(-12, -12);
+    drawShipShape(cx, (def && unitShape(def, id, faction)) || 'fighter', cam.scale >= 0.9);
+    cx.restore();
+  });
+  cx.restore();
+}
+
 /**
  * ЛЕТЯЩИЕ ВЫЛЕТЫ (остаток SHU-3.1) — трасса и значок эскадры на ней.
  *
@@ -298,14 +325,15 @@ export function drawStrikeTrails(now: number): void {
   const cx = game.ctx();
   const s = game.world();
   const ME = game.me();
-  const trails = strikeTrails(s.strikes, { me: ME, now: game.now(), basePos: strikeBasePos });
+  const flightNow = game.now();
+  const trails = strikeTrails(s.strikes, { me: ME, now: flightNow, basePos: strikeBasePos });
   if (!trails.length) return;
   cx.save();
   for (const tr of trails) {
     const a = world(tr.from);
     const b = world(tr.to);
     const m = world(tr.at);
-    if (!visible(a, 160) && !visible(b, 160)) continue;
+    if (!visible(m, 160) && !visible(a, 160) && !visible(b, 160)) continue;
     // Обратная нога БЛЕДНЕЕ: удар уже случился, и путь домой не требует внимания так,
     // как путь к цели, — иначе возвращающееся звено кричало бы громче летящего в бой.
     // Выбранная эскадра (SHU-6.14) ярче любой ноги: игрок смотрит на её курс.
@@ -323,30 +351,10 @@ export function drawStrikeTrails(now: number): void {
     // Тот же корпус, что в ангаре: перехватчик, бомбардировщик или десантный челнок.
     // Фильтр своих вылетов уже выполнен в strikeTrails; чужой состав сюда не попадает.
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    const dom = dominantUnit(tr.units, data);
-    cx.save();
-    cx.translate(m.x, m.y);
-    cx.rotate(ang + Math.PI / 2);
-    cx.scale(0.68, 0.68);
-    cx.translate(-12, -12);
-    cx.fillStyle = rgba(R_WING, 0.24);
-    cx.strokeStyle = rgba(R_WING, tr.leg === 'back' ? 0.55 : 0.95);
-    drawShipShape(
-      cx,
-      (dom && unitShape(dom.def, dom.unit, s.players[ME]?.faction)) || 'fighter',
-      cam.scale >= 0.9,
-    );
-    cx.restore();
-    // Подпись — позывной и число бортов, ТОТ ЖЕ позывной, что у карточки в порту:
-    // игрок обязан узнать в летящем значке звено, которое отправлял.
-    if (cam.scale >= 0.9) {
-      cx.setLineDash([]);
-      cx.shadowBlur = 0;
-      cx.fillStyle = rgba(R_WING, tr.leg === 'back' ? 0.5 : 0.8);
-      cx.font = '10px ui-monospace, monospace';
-      cx.textAlign = 'center';
-      cx.fillText(`${squadronCallsignOf(tr.squadronId)} ·${tr.machines}`, m.x, m.y - 9);
-      cx.textAlign = 'start';
+    drawAirFormation(cx, m, ang, R_WING, tr.leg === 'back' ? 0.55 : 0.95, tr.units, tr.machines, s.players[ME]?.faction);
+    if (cam.scale >= 0.9 || picked) {
+      const eta = tr.leg === 'patrol' ? undefined : flightEta(tr.arrivesAt - flightNow);
+      queueFlightTag({ at: m, name: squadronCallsignOf(tr.squadronId), count: tr.machines, colour: R_WING, eta });
     }
     // Рамка выбора — та же, что у выбранного флота: эскадра в воздухе выделяется как он.
     if (picked) targetBrackets(m.x, m.y, 13, now);
@@ -446,25 +454,13 @@ export function drawSeenPatrols(): void {
     if (!visible(c, r + 40)) continue;
     const tone = ownerColor(p.owner);
     drawPatrolCircle(c, r, 'live', tone);
-    const dom = dominantUnit(p.units, data);
-    cx.save();
-    cx.translate(c.x, c.y);
-    cx.scale(0.68, 0.68);
-    cx.translate(-12, -12);
-    cx.fillStyle = rgba(tone, 0.24);
-    cx.strokeStyle = rgba(tone, 0.95);
-    drawShipShape(
-      cx,
-      (dom && unitShape(dom.def, dom.unit, s.players[p.owner]?.faction)) || 'fighter',
-      cam.scale >= 0.9,
-    );
-    cx.restore();
+    const machines = p.units.reduce((n, u) => n + u.count, 0);
+    drawAirFormation(cx, c, -Math.PI / 2, tone, 0.95, p.units, machines, s.players[p.owner]?.faction);
     if (cam.scale >= 0.9) {
-      const machines = p.units.reduce((n, u) => n + u.count, 0);
       cx.fillStyle = rgba(tone, 0.8);
       cx.font = '10px ui-monospace, monospace';
       cx.textAlign = 'center';
-      cx.fillText(`·${machines}`, c.x, c.y - 9);
+      cx.fillText(`·${machines}`, c.x, c.y - (machines > 1 ? 20 : 9));
       cx.textAlign = 'start';
     }
   }
@@ -494,25 +490,12 @@ export function drawSeenSorties(): void {
     const c = world(m.at);
     if (!visible(c, 40)) continue;
     const tone = ownerColor(m.owner);
-    const dom = dominantUnit(m.units, data);
-    cx.save();
-    cx.translate(c.x, c.y);
-    cx.rotate(m.heading + Math.PI / 2);
-    cx.scale(0.68, 0.68);
-    cx.translate(-12, -12);
-    cx.fillStyle = rgba(tone, 0.24);
-    cx.strokeStyle = rgba(tone, m.leg === 'back' ? 0.55 : 0.95);
-    drawShipShape(
-      cx,
-      (dom && unitShape(dom.def, dom.unit, s.players[m.owner]?.faction)) || 'fighter',
-      cam.scale >= 0.9,
-    );
-    cx.restore();
+    drawAirFormation(cx, c, m.heading, tone, m.leg === 'back' ? 0.55 : 0.95, m.units, m.machines, s.players[m.owner]?.faction);
     if (cam.scale >= 0.9) {
       cx.fillStyle = rgba(tone, 0.8);
       cx.font = '10px ui-monospace, monospace';
       cx.textAlign = 'center';
-      cx.fillText(`·${m.machines}`, c.x, c.y - 9);
+      cx.fillText(`·${m.machines}`, c.x, c.y - (m.machines > 1 ? 20 : 9));
       cx.textAlign = 'start';
     }
   }

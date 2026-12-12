@@ -1,3 +1,4 @@
+import { reserveFlightLabelSpace } from './flightTag';
 import { strikeAim } from './interaction';
 
 // Only labels actually drawn in the current missile aim can receive a target tap.
@@ -21,6 +22,7 @@ export function haloText(cx: CanvasRenderingContext2D, text: string, x: number, 
 
 export function drawWorldLabel(cx: CanvasRenderingContext2D, id: string, text: string, x: number, y: number): void {
   haloText(cx, text, x, y);
+  reserveFlightLabelSpace(cx, text, x, y);
   if (strikeAim?.missile) aimLabels.push({ id, x, y, width: cx.measureText(text).width });
 }
 

@@ -187,6 +187,7 @@ import { drawAbilityRings, drawCombatRanges, drawSelectionBox, drawCorridors, dr
 import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawHeroDeployTargets, drawEngageTargets, drawPatrolAim, drawRelocateTargets, engageCandidates, initMapAim, relocateSpotPx, squadronRelocateSpots } from './mapAim';
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
 import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawHeroMobilizations, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
+import { drawFlightTags } from './flightTag';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
 import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
@@ -1459,6 +1460,7 @@ initMapEffects({
 // живут в `mapMarks.ts` (REFM-234). Мир, кадр, часы и вид голограммы, метки коалиции и
 // задачи забега они получают хуками.
 initMapMarks({
+  now: mapNow,
   world: () => s,
   me: () => ME,
   ctx: () => cx,
@@ -1627,6 +1629,7 @@ function renderMap(now: number) {
   drawFleets(now, lod); // флоты: корпус доминанта, счёт, трюм, рамка выбора, портреты героев
   drawMapOutcomes(s, cx, now);
   drawHangarBadges(lod, now); // «◇ N» у базы с эскадрами; свои шпионы — корабли и «🕵 N» (SPM-1)
+  drawFlightTags(cx);
   drawRadarContacts(now); // swept enemy signatures — last-known ghosts until repainted
 
   // 7. Верхний слой: рамка выделения, метки, цели, радиусы и прицелы.
