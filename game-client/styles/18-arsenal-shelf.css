@@ -160,7 +160,7 @@
 }
 #hp-arsenal .ar-hero .ar-art .hero-portrait { border-radius:0; }
 #hp-arsenal .ar-hero .ar-art .ps-stage {
-  position:absolute;top:0;left:-11.5%;width:123%;
+  position:absolute;top:min(0px, calc(61% - var(--rack-y)));left:-11.5%;width:123%;
 }
 .ar-hero-detail .ar-parade-title { justify-content:space-between;flex-wrap:wrap;margin-bottom:12px; }
 .ar-parade-title > div { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }

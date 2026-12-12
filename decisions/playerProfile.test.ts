@@ -78,6 +78,13 @@ describe('profile customization decisions', () => {
       expect(top).toBeLessThanOrEqual(61);
     }
   });
+  it('keeps the seasonal rack below the gold bars and inside the coat', () => {
+    const fit = /--rack-x:([\d.]+)%;--rack-y:([\d.]+)%;--rack-width:([\d.]+)%/.exec(tunicFit(0))!;
+    const [left, top, width] = [Number(fit[1]), Number(fit[2]), Number(fit[3])];
+    expect(top * 6.4).toBeGreaterThan(466);
+    expect(left).toBeGreaterThan(50);
+    expect(left + width).toBeLessThan(75);
+  });
   it('retains the bot marker and only public fields of completed-match history', () => {
     const match = {
       matchId: 'm-finished',

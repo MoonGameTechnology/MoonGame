@@ -200,6 +200,8 @@ export function placeProfileMedal(
 /** Left breast in portrait percentages, then the angle of the fabric. The newer tunics
  *  share a cut except for portrait 29. Centre closures need a narrower rack. */
 const FITS: Partial<Record<number, readonly [number, number, number, number]>> = {
+  // The Frontier officer's gold chest bars end at y=466 in a 640px viewBox.
+  0: [56, 74, 18, 0],
   1: [47.5, 60, 26.8, 2.4],
   2: [53, 60.5, 23, 1.4],
   3: [48, 60, 26, 2.8],

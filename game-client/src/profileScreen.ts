@@ -575,7 +575,7 @@ export function initProfile(host: ProfileHost): {
     }
   }
 
-  async function refresh(n: number): Promise<void> {
+  async function refresh(n: number, alignTab = false): Promise<void> {
     try {
       const session = await host.authorizedBase();
       if (!current(n)) return;
@@ -610,7 +610,7 @@ export function initProfile(host: ProfileHost): {
       notice = t('profile.load-error');
       ready = false;
     }
-    paint();
+    paint({ tabSwitched: alignTab });
   }
 
   async function changeFriendship(): Promise<void> {
@@ -834,7 +834,7 @@ export function initProfile(host: ProfileHost): {
       paint();
       host.root().classList.add('show');
       if (initialTab) host.root().querySelector?.('.ps-side')?.scrollIntoView?.({ block: 'start' });
-      detach('профиль: обновление с сервера', refresh(generation));
+      detach('профиль: обновление с сервера', refresh(generation, !!initialTab));
     },
     close,
   };

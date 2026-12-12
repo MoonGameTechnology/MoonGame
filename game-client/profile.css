@@ -436,13 +436,15 @@
   position: absolute;
   width: 275%;
   left: calc(50% - 2.75 * (var(--rack-x) + var(--rack-width) / 2));
-  top: -297%;
+  /* Centre the rack in a 1.94:1 window even on the lower-cut season tunic.
+     One pin row is 31.4% of the rack width. Each ribbon row adds about 9%. */
+  top: calc(50% - 2.75 * 1.94 * (var(--rack-y) + var(--rack-width) * var(--half-rack, 0.157)));
 }
 #profile .ps-zoom .ps-stage:has(.ps-ribbons) {
-  top: -302%;
+  --half-rack: 0.206;
 }
 #profile .ps-zoom .ps-stage:has(.ps-ribbons + .ps-ribbons) {
-  top: -308%;
+  --half-rack: 0.245;
 }
 #profile .ps-selection {
   display: flex;
