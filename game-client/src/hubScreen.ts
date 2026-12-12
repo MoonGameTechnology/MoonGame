@@ -604,18 +604,18 @@ function initHubFriends(): void {
     });
 }
 
+function officialShopSession(): string | null {
+  const srv = game.resolveServer();
+  if (!srv || httpBase(srv.base) !== location.origin) return null;
+  const account = sessionRecord(srv.base);
+  return account && account.login.toLowerCase() === game.nick().trim().toLowerCase() ? account.token : null;
+}
+
 export function initHubScreen(host: HubScreenHost): void {
   game = host;
   hubEl = $('hub');
   hubNote = $('hub-note');
-  if (webAdConsentAvailable()) {
-    setShopBannerOpen = mountShopBanner($('hp-shop'), () => {
-      const srv = game.resolveServer();
-      if (!srv || httpBase(srv.base) !== location.origin) return null;
-      const account = sessionRecord(srv.base);
-      return account && account.login.toLowerCase() === game.nick().trim().toLowerCase() ? account.token : null;
-    });
-  }
+  if (webAdConsentAvailable()) setShopBannerOpen = mountShopBanner($('hp-shop'), officialShopSession);
   initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
   // Доски считает сервер (`leaderboardApi.ts`): своё место — по ВСЕЙ популяции, а не по
