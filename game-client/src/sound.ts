@@ -164,6 +164,10 @@ export interface SoundApi {
   showHubMusic?(visible: boolean): void;
   setBlackHoleFocus(focus: number): void;
   play(id: SoundId): void;
+  musicEnabled(): boolean;
+  setMusicEnabled(on: boolean): void;
+  effectsEnabled(): boolean;
+  setEffectsEnabled(on: boolean): void;
   enabled(): boolean;
   setEnabled(on: boolean): void;
   /** Громкость 0..1 (поверх встроенного трима −8 дБ). */
@@ -202,6 +206,8 @@ export function initSound(
   starMedia: readonly HTMLAudioElement[] = [],
 ): SoundApi & { setStarFocus(type: string, level: number): void } {
   let on = readBool(STORE_ON, true, store); // по умолчанию ВКЛ — но тихо
+  let musicOn = readBool('void.musicOn', true, store);
+  let effectsOn = readBool('void.effectsOn', true, store);
   const previousVolume = readNum('void.sndVol', 0.7, 0, 1, store);
   let vol = readNum(EFFECTS_VOL, previousVolume, 0, 1, store);
   let musicVol = readNum(MUSIC_VOL, previousVolume, 0, 1, store);
@@ -210,11 +216,11 @@ export function initSound(
   /** Пауза площадки: живёт ТОЛЬКО в памяти — в стор не пишется (см. `setPaused`). */
   let paused = false;
   const music = typeof audio?.play === 'function'
-    ? bindHubPlaylist(audio, () => on && !paused ? musicVol * MASTER_TRIM : 0, store) : undefined;
+    ? bindHubPlaylist(audio, () => on && musicOn && !paused ? musicVol * MASTER_TRIM : 0, store) : undefined;
   const hole = typeof holeAudio?.play === 'function'
-    ? bindAudioLoop(holeAudio, () => on && !paused ? holeFocus * vol * MASTER_TRIM : 0) : undefined;
+    ? bindAudioLoop(holeAudio, () => on && effectsOn && !paused ? holeFocus * vol * MASTER_TRIM : 0) : undefined;
   const stars = new Map(starMedia.map(media => {
-    const channel = { level: 0, loop: bindAudioLoop(media, (): number => on && !paused ? channel.level * vol * MASTER_TRIM : 0) };
+    const channel = { level: 0, loop: bindAudioLoop(media, (): number => on && effectsOn && !paused ? channel.level * vol * MASTER_TRIM : 0) };
     return [media.dataset.star!, channel] as const;
   }));
   function syncAmbience(): void {
@@ -242,7 +248,7 @@ export function initSound(
     try {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = vol * MASTER_TRIM;
+      master.gain.value = effectsOn ? vol * MASTER_TRIM : 0;
       master.connect(ctx.destination);
       // «Космос»: две ленты задержки с обратной связью, каждая через тёмный
       // ловпасс — длинный неровный хвост без импульсного отклика.
@@ -400,6 +406,19 @@ export function initSound(
         /* звук — украшение: любой сбой синта молча игнорируется */
       }
     },
+    musicEnabled: () => musicOn,
+    setMusicEnabled(next) {
+      musicOn = next;
+      writeBool('void.musicOn', next, store);
+      music?.sync();
+    },
+    effectsEnabled: () => effectsOn,
+    setEffectsEnabled(next) {
+      effectsOn = next;
+      writeBool('void.effectsOn', next, store);
+      syncAmbience();
+      if (master) master.gain.value = effectsOn ? vol * MASTER_TRIM : 0;
+    },
     enabled: () => on,
     setEnabled(next) {
       on = next;
@@ -413,7 +432,7 @@ export function initSound(
       vol = Math.max(0, Math.min(1, v));
       syncAmbience();
       writeRaw(EFFECTS_VOL, String(vol), store);
-      if (master) master.gain.value = vol * MASTER_TRIM;
+      if (master) master.gain.value = effectsOn ? vol * MASTER_TRIM : 0;
     },
     musicVolume: () => musicVol,
     setMusicVolume(v) {

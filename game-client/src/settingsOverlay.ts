@@ -50,6 +50,8 @@ export interface SettingsView {
   renderCompatibilitySupported?: boolean;
   fps: boolean;
   frameRate: FrameRate;
+  musicOn: boolean;
+  effectsOn: boolean;
   soundOn: boolean;
   /** Громкость звука, 0..1. */
   volume: number;
@@ -330,7 +332,9 @@ function pushHtml(push: PushView | undefined): string {
 function soundHtml(view: SettingsView): string {
   return (
     switchRow('snd', t('settings.snd.ui'), t('settings.snd.ui.hint'), view.soundOn) +
+    switchRow('music-on', t('settings.snd.music'), '', view.musicOn) +
     rangeRow('music-vol', t('settings.snd.music'), '', view.musicVolume) +
+    switchRow('effects-on', t('settings.snd.vol'), '', view.effectsOn) +
     rangeRow('snd-vol', t('settings.snd.vol'), '', view.volume)
   );
 }
@@ -457,6 +461,8 @@ export interface SettingsHost {
   renderingReport?(): string;
   setFps(v: boolean): void;
   setFrameRate(mode: FrameRate): void;
+  setMusicEnabled(v: boolean): void;
+  setEffectsEnabled(v: boolean): void;
   setSound(v: boolean): void;
   setVolume(v: number): void;
   setMusicVolume(v: number): void;
@@ -569,6 +575,8 @@ export function initSettings(host: SettingsHost): { open: (tab?: SettingsTab) =>
         host.setPushKind?.(k, on).catch(() => undefined); // отказ сервера покажет перерисовка
       });
     }
+    toggle('music-on', host.setMusicEnabled);
+    toggle('effects-on', host.setEffectsEnabled);
     toggle('snd', host.setSound, (on) => {
       if (on) host.previewSound(); // включил — сразу слышно, ЧТО включил
     });

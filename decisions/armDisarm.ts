@@ -262,6 +262,6 @@ export function commandDisarms(cmd: string | undefined, phone: boolean): Flag[] 
     if (disarms(state, cmd)) out.push(ROW_FLAG[state]);
   out.push(...ALWAYS_DISARMED);
   if (cmd !== undefined && DROPS_MOVE.includes(cmd)) out.push('aiming');
-  if (phone && cmd !== undefined && PHONE_FOLDS_MORE.includes(cmd)) out.push('cmdMore');
+  if (cmd === 'attack' || (phone && cmd !== undefined && PHONE_FOLDS_MORE.includes(cmd))) out.push('cmdMore');
   return out;
 }

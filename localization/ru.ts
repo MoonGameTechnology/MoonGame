@@ -4307,7 +4307,7 @@ export const ru: Record<string, string> = {
   'solo.save.replace.cancel': 'Назад',
   'hub.solo': 'Одиночная игра',
   'hub.solo.desc': 'Против ботов, время можно ускорять',
-  'hub.sovereigns': 'Суверены — донат-валюта',
+  'hub.sovereigns': 'Суверены',
   'hub.sovereigns.pending': 'Баланс Суверенов ещё не получен',
   'hub.status.online': 'В сети',
   'hub.tile.shop': 'Магазин',
