@@ -30,11 +30,12 @@
 # (crypto/x509.Certificate.Verify), присутствовавшую в go1.27.2.
 FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4bae3ea949ee6984f301 AS builder
 
-# МОДУЛЬНЫЕ БАМПЫ — `x/net` и `chi`. v2.11.7 сам принёс в `go.mod` всё, что раньше поднимали
+# МОДУЛЬНЫЕ БАМПЫ — `x/net`, `chi` и `compress`. v2.11.7 сам принёс в `go.mod` всё, что раньше поднимали
 # руками: x/crypto v0.57.0, x/text v0.42.0, grpc v1.83.2 (прежние бампы SEC-40 требовали
 # 0.56.0 / 0.41.0 / 1.83.2), поэтому их аргументы сняты. Остался x/net: в `go.mod` v2.11.7
 # стоит v0.59.0, а CVE-2026-78669 в x/net закрыта в v0.60.0.
 # chi v5.4.0 закрывает CVE-2026-114437 (проверка доверенного TCP peer в ClientIPFromXFF).
+# compress v1.20.2 закрывает CVE-2026-116591 в уже используемом Caddy пакете zstd.
 #
 # Аргумент — ПОДПАКЕТ `x/net/http2`, а не корень модуля: xcaddy подставляет blank-импорт
 # КАЖДОГО `--with` в сгенерированный main.go (`environment.go`, шаблон
@@ -50,7 +51,8 @@ FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4
 # ./caddy при WORKDIR=/usr/bin — отсюда путь в COPY ниже.
 RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build \
   --with golang.org/x/net/http2@v0.60.0 \
-  --with github.com/go-chi/chi/v5@v5.4.0
+  --with github.com/go-chi/chi/v5@v5.4.0 \
+  --with github.com/klauspost/compress/zstd@v1.20.2
 
 # Рантайм — тот же апстримный образ, что стоял в compose до SEC-31: он несёт конфиг,
 # каталоги данных, entrypoint и штатный curl для пробы здоровья. Меняем в нём две вещи:

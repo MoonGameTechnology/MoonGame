@@ -46,6 +46,7 @@ describe.skipIf(!available)('Caddy release security acceptance', () => {
   it.each([
     ['CVE-2026-111943', 'stdlib'],
     ['CVE-2026-114437', 'github.com/go-chi/chi/v5'],
+    ['CVE-2026-116591', 'github.com/klauspost/compress'],
   ])('rejects the vulnerable Caddy dependency %s', (VulnerabilityID, PkgName) => {
     expect(acceptance(binary([{ VulnerabilityID, PkgName }]))).toBe(1);
   });

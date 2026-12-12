@@ -318,11 +318,17 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          # stderr НЕ выбрасывается: stdout уже занят NDJSON-отчётом, поэтому лог джобы —
-          # единственное место, где может уцелеть причина падения скана (было `2>/dev/null`).
+          # Scanner JSON can include raw credentials. Whitelist the fields used by the
+          # summary before writing an artifact. Do not log the JSON parser's stderr.
           docker run --rm -v "$PWD:/src" -w /src trufflesecurity/trufflehog@sha256:de8ef4e573653b30c002e3491bf0484d23e31b73fe5519db6b395408e6834d4f \
-            git file:///src --json --no-update > trufflehog.json
-          rc=$?
+            git file:///src --json --no-update |
+            jq -Mc -f .github/scripts/trufflehog-report.jq > trufflehog.json 2>/dev/null
+          statuses=("${PIPESTATUS[@]}")
+          rc=${statuses[0]}
+          if [ "${statuses[1]}" -ne 0 ]; then
+            echo "::error::TruffleHog report could not be sanitized"
+            rc=${statuses[1]}
+          fi
           set -e
           # ЛЮБОЙ ненулевой код — это «скан не отработал», а не «нашлись секреты: без
           # `--fail` находки на код выхода не влияют (упавший скан выходит 1). Проверки
@@ -623,7 +629,8 @@ jobs:
           # лежит внутри текста сообщения — по нему нельзя отличить CVE-2026-46600 в stdlib
           # (её пересборка закрывает) от неё же в x/net (её не закрывает).
           scan --format json --output trivy-caddy.json
-          [ $? -eq 0 ] || rc=$?
+          json_rc=$?
+          if [ "$rc" -eq 0 ]; then rc=$json_rc; fi
           ok=true
           [ "$rc" -eq 0 ] || ok=false
           [ -s trivy-caddy.sarif ] || ok=false
