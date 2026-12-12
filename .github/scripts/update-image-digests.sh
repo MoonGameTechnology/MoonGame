@@ -91,7 +91,7 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
 
   # Update the pinning date comment
   date_comment="pinned from their :latest on $(date +%Y-%m)"
-  sed -i "s/pinned from their :latest on [0-9-]*/pinned from their :latest on $(date +%Y-%m)/g" "$SECURITY_YML"
+  sed -i "s/pinned from their :latest on [0-9-]*/$date_comment/g" "$SECURITY_YML"
   echo "✓ Updated pinning date comment"
 else
   rm "$TEMP_FILE"

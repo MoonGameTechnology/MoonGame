@@ -28,12 +28,16 @@ STATE_DIR="${STATE_DIR:-/var/lib/moongame}"
 ENV_FILE="$STATE_DIR/server.env"
 LAST_GOOD="$STATE_DIR/last-good-image"
 # One checkpoint is authoritative for a TLS pair, including after reboot.
+# shellcheck source=deploy/release-state.sh
 . "$HERE/release-state.sh"
 TLS=0
 if release_tls "$ENV_FILE"; then
   TLS=1
   if [ -n "${VOID_IMAGE:-}" ] || [ -n "${VOID_CADDY_IMAGE:-}" ]; then
-    release_ref_valid "${VOID_IMAGE:-}" && release_ref_valid "${VOID_CADDY_IMAGE:-}" || { echo E_DEPLOY_RELEASE_PAIR >&2; exit 1; }
+    if ! release_ref_valid "${VOID_IMAGE:-}" || ! release_ref_valid "${VOID_CADDY_IMAGE:-}"; then
+      echo E_DEPLOY_RELEASE_PAIR >&2
+      exit 1
+    fi
   else
     release_pair_read "$STATE_DIR/last-good-release" || { echo E_DEPLOY_RELEASE_PAIR >&2; exit 1; }
     VOID_IMAGE="$RELEASE_SERVER"
@@ -81,6 +85,7 @@ compose() {
 
 case "${1:-}" in
   up|db-up)
+    # shellcheck source=deploy/production-preflight.sh
     . "$HERE/production-preflight.sh"
     production_preflight "$ENV_FILE"
     # `--pull missing`, а не `always` из оверлея: образ уже проверен и скачан тем, кто

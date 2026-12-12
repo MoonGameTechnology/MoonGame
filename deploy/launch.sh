@@ -3,6 +3,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ENV_FILE="${ENV_FILE:-$HERE/server.env}"
+# shellcheck source=deploy/production-preflight.sh
 . "$HERE/production-preflight.sh"
 if [ "${1:-}" = stop ]; then
   shift
