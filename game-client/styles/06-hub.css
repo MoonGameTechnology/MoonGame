@@ -56,6 +56,12 @@
   #hub .hub-apk-qr svg{display:block;width:132px;height:132px;margin:10px auto 8px;background:#fff;border-radius:4px;}
 }
 #hub .hub-id{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);}
+/* Премиум-подсветка затухает под позывным, до кнопок шапки. */
+#hub .hub-id:has(> .hub-av.premium-frame)::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset:0 auto auto 0;
+  width:min(52%,24rem);height:min(100%,60px);border-radius:inherit;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--cur-sovereigns) 20%,transparent),color-mix(in srgb,var(--cur-sovereigns) 9%,transparent) 48%,transparent 100%);
+}
 /* Шапка с профилем и валютами — только на «Домой» (заказ владельца 2026-11-05): на остальных
    вкладках её место отдано содержимому. У магазина и аукциона свой кошелёк, настройки — плиткой
    в «Ещё». Вкладку пишет в data-panel hubScreen.ts. */
