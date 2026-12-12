@@ -6,7 +6,7 @@ on: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, Security scan]
     types: [completed]
   schedule:
-    - cron: '1,11,21,31,41,51 * * * *'
+    - cron: '11,41 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -21,84 +21,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
       - name: Enqueue checked same-repository PRs targeting main
         env:
           GH_TOKEN: ${{ github.token }}
+          QUEUE_TOKEN: ${{ secrets.MERGE_QUEUE_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # GITHUB_TOKEN can inspect PRs but its enqueue does not trigger merge_group checks.
+          # Publishers opt in with their own identity; optionally catch other ready PRs here.
+          if [[ -z "$QUEUE_TOKEN" ]]; then
+            echo "Queue opt-in is handled by the publisher (see docs/pr-merge-rule.md)."
+            exit 0
+          fi
           candidates=$(gh api graphql --paginate -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
             query($owner:String!, $name:String!, $endCursor:String) {
               repository(owner:$owner,name:$name) {
                 pullRequests(states:OPEN,baseRefName:"main",first:100,after:$endCursor) {
                   pageInfo { hasNextPage endCursor }
-                  nodes { id number isDraft isCrossRepository headRefOid mergeStateStatus mergeQueueEntry { position } }
+                  nodes { id number isDraft isCrossRepository headRefOid autoMergeRequest { enabledAt } mergeStateStatus mergeQueueEntry { position } }
                 }
               }
             }' --jq '.data.repository.pullRequests.nodes[]
-              | select(.isDraft == false and .isCrossRepository == false and .mergeQueueEntry == null)
+              | select(.isDraft == false and .isCrossRepository == false and .mergeQueueEntry == null and .autoMergeRequest == null)
               | select(.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE")
               | [.number,.id,.headRefOid] | @tsv')
           failed=0
           while read -r number id sha; do
             [[ -n "$id" ]] || continue
             echo "Enqueue PR #$number at $sha"
-            gh api graphql -F id="$id" -F sha="$sha" -f query='
+            GH_TOKEN="$QUEUE_TOKEN" gh api graphql -F id="$id" -F sha="$sha" -f query='
               mutation($id:ID!, $sha:GitObjectID!) {
                 enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}) { mergeQueueEntry { position } }
               }' || failed=1
           done <<< "$candidates"
           exit "$failed"
-
-  recover-checks:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: write
-    steps:
-      - name: Start missing checks on a generated queue ref
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          # Each generated commit contains the PRs ahead of it. Only dispatch on
-          # same-repository stacks, never on a fork's code in a privileged event.
-          entries=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
-            query($owner:String!, $name:String!) {
-              repository(owner:$owner,name:$name) {
-                mergeQueue(branch:"main") {
-                  entries(first:100) {
-                    pageInfo { hasNextPage }
-                    nodes { state baseCommit { oid } headCommit { oid committedDate } pullRequest { number isCrossRepository } }
-                  }
-                }
-              }
-            }' --jq '.data.repository.mergeQueue.entries
-              | select(.pageInfo.hasNextPage == false and all(.nodes[]; .pullRequest.isCrossRepository == false))
-              | .nodes[] | select(.state == "AWAITING_CHECKS" and .headCommit.oid and .baseCommit.oid)
-              | [.pullRequest.number,.baseCommit.oid,.headCommit.oid,.headCommit.committedDate] | @tsv')
-          while read -r number base sha created; do
-            [[ -n "$sha" ]] || continue
-            # Allow the normal merge_group event time to register its workflow runs.
-            age=$(( $(date +%s) - $(date -d "$created" +%s) ))
-            (( age >= 180 )) || continue
-            ref="gh-readonly-queue/main/pr-$number-$base"
-            for workflow in ci.yml security.yml; do
-              count=$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
-                -f head_sha="$sha" -F per_page=1 --jq '.total_count')
-              [[ "$count" == 0 ]] || continue
-              # A merge or dequeue can replace the temporary ref during this run.
-              current=$(gh api "repos/$REPO/git/matching-refs/heads/$ref" \
-                --jq ".[] | select(.ref == \"refs/heads/$ref\") | .object.sha")
-              [[ "$current" == "$sha" ]] || continue
-              echo "Starting $workflow for PR #$number at $sha"
-              gh workflow run "$workflow" --repo "$REPO" --ref "$ref"
-            done
-          done <<< "$entries"

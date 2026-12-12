@@ -173,7 +173,7 @@ remote commit: источник истины здесь — итоговое д�
 
 ## 7. Слияние через GitHub Merge Queue
 
-Переведи проверенный PR в ready. `Auto-merge` ставит готовые PR из этого репозитория в очередь. Проверь результаты CI и Security scan на PR и на группе слияния. Для диагностики см. `docs/pr-merge-rule.md`.
+Для готового PR этого репозитория в `main` включи штатное автослияние из авторизованного клиента публикации: `gh pr merge "$pr" --auto --match-head-commit "$sha"`. Для API используй `enablePullRequestAutoMerge` при ожидающих проверках либо `enqueuePullRequest` для готового SHA. Убедись, что GitHub вернул `autoMergeRequest` или `mergeQueueEntry`, либо уже влил PR. Проверь результаты CI и Security scan на PR и на группе слияния. Для диагностики см. `docs/pr-merge-rule.md`.
 
 ## 8. Definition of done
 
@@ -181,5 +181,5 @@ remote commit: источник истины здесь — итоговое д�
 - remote branch существует;
 - GitHub показывает ожидаемый diff;
 - PR существует и ссылается на эту ветку;
-- если PR ready — он оставлен штатному `automerge.yml`;
+- если PR ready — заявка на автослияние подтверждена GitHub;
 - нет готового кода/артов, оставшихся только в локальной среде.
