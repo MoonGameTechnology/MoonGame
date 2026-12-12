@@ -55,6 +55,9 @@ services:
       POSTGRES_DB: corporations
     volumes: [corp-pgdata:/var/lib/postgresql/data]
     networks: [corp-data]
+    # Same official PostgreSQL entrypoint and startup permissions as the game database.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt: ['no-new-privileges:true']
     mem_limit: 512m
     pids_limit: 256
