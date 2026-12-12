@@ -120,16 +120,17 @@ export function repelStrike(
   h: HandlerContext,
   strike: ShuttleStrike,
   amount: number,
-  target: { kind: 'fleet' | 'planet'; id: string; owner: string | null; location: string },
+  target: { kind: 'fleet' | 'planet' | 'sortie'; id: string; owner: string | null; location: string; firingFleet?: string },
 ): void {
   if (amount <= 0) return;
+  const firingFleet = target.kind === 'fleet' ? target.id : target.firingFleet;
   const dealt = hookedDamage(h, amount, {
     phase: 'returnFire',
     location: target.location,
     attacker: target.owner ?? '',
     defender: strike.owner,
     // CORE-DMG-3: огрызается ЦЕЛЬ — флот своими орудиями, мир своим ПВО.
-    ...(target.kind === 'fleet' ? { attackerFleet: target.id } : {}),
+    ...(firingFleet ? { attackerFleet: firingFleet } : {}),
   });
   const downed = absorbIntoStrike(strike, dealt, h.ctx.data, h, target.owner);
   h.emit('shuttle.repelled', {

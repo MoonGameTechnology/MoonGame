@@ -74,7 +74,7 @@ import { isProvinceSite } from '../../state/forkSite';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
 import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
 import { identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
-import { planetPointDefense } from '../../util/pointDefense';
+import { DIRECT_AIR_RETURN_SHARE, planetPointDefense } from '../../util/pointDefense';
 import { wearStructures } from '../../util/structureDamage';
 
 /** Как часто удержание пробует поднять патруль снова, когда мешает бой корабля или
@@ -203,8 +203,8 @@ function patrolMayIntercept(h: HandlerContext, patrol: ShuttleStrike, missile: F
  *    затем выжившие летят к прежней точке до окончания исходного дежурства.
  * 6. **По вылету и ракете — залп с позиции патруля.** Догонять воздушную цель модели
  *    нечем, а бой и так в круге: залп — тем же каналом, что перехват (фаза `intercept`,
- *    событие `shuttle.intercepted` с `patrolId`); чужой вылет не отвечает, как не отвечает
- *    он перехвату (SHU-1.3). Повторный залп ждёт перезарядки.
+ *    событие `shuttle.intercepted` с `patrolId`). Уцелевшая авиация отвечает своим
+ *    огнём по воздушным целям. Повторный залп патруля ждёт перезарядки.
  *
  * Возвращает `true`, когда эскадра ушла в атаку и текущая цепочка тиков окончена.
  */
@@ -245,7 +245,13 @@ export function patrolStrike(h: HandlerContext, strike: ShuttleStrike): boolean 
   const fleet = Object.hasOwn(h.state.fleets, pick) ? h.state.fleets[pick] : undefined;
   if (fleet && !isMissileFleet(fleet, data)) return diveOn(h, strike, fleet); // правило 5
   if (fleet) hitMissile(h, strike, fleet, vsAir);
-  else interceptFromPatrol(h, strike, pick, vsAir);
+  else {
+    interceptFromPatrol(h, strike, pick, vsAir);
+    if (!strike.units.length) {
+      h.state.strikes = (h.state.strikes ?? []).filter((st) => st.id !== strike.id);
+      return true;
+    }
+  }
   patrolReload(h, strike);
   return false;
 }
@@ -360,7 +366,13 @@ function interceptFromPatrol(h: HandlerContext, strike: ShuttleStrike, targetId:
   // Сбитый целиком вылет до цели не долетит и в состоянии не остаётся.
   if (target.units.length === 0) {
     h.state.strikes = (h.state.strikes ?? []).filter((st) => st.id !== target.id);
+    return;
   }
+  // Resolve the reply once, from the surviving aircraft and their remaining hull.
+  repelStrike(h, strike, strikeAirPower(target, h.ctx.data) * DIRECT_AIR_RETURN_SHARE, {
+    kind: 'sortie', id: target.id, owner: target.owner, location: '',
+    ...(target.base.kind === 'fleet' ? { firingFleet: target.base.id } : {}),
+  });
 }
 
 /** Ракета прошла отрезок [from, to] своего полёта (SM-3.7d): шаг или последний отрезок до

@@ -313,7 +313,34 @@ describe('SHU-6.2 — приёмка кирпича', () => {
     expect(shots).toHaveLength(1);
     expect(state.strikes?.map((st) => st.id)).toEqual([patrolId]); // налёта больше нет
     expect(patrolOf(state)?.leg).toBe('patrol');
-    expect(machines(patrolOf(state)?.units)).toBe(2); // и вылет не огрызается
+    expect(machines(patrolOf(state)?.units)).toBe(2);
+    expect(payloads(events, 'shuttle.repelled')).toHaveLength(0); // уничтоженное звено уже не отвечает
+  });
+
+  it.each([false, true])('уцелевшее вооружённое звено отвечает патрулю один раз (подбитый патруль: %s)', (wounded) => {
+    const station = until(apply(world([sq('sq:i', 'interceptor', 1)]), patrol('sq:i')), 1.5);
+    const st = patrolOf(station)!;
+    if (wounded) st.damage = 9.5;
+    // An identified hostile wing is crossing the station at the next patrol tick.
+    station.strikes!.push({
+      ...st, id: 'strike:p2:crossing', squadronId: 'sq:z', owner: 'p2',
+      base: { kind: 'planet', id: 'Z' }, target: { kind: 'planet', id: 'A' },
+      at: { x: 150, y: -10 }, to: { x: 150, y: 10 },
+      leg: 'out', departedAt: 1.5 * H, arrivesAt: 2 * H, damage: 0,
+      units: [{ unit: 'interceptor', count: 4 }], patrol: undefined,
+    });
+
+    const { state, events } = run(station, 1.75);
+    const hits = payloads(events, 'shuttle.intercepted');
+    const replies = payloads(events, 'shuttle.repelled');
+    expect(hits).toHaveLength(1);
+    expect(replies).toHaveLength(1);
+    const survivingHP = 40 - Number(hits[0]!.damage);
+    const reply = (survivingHP / 10) * 22 * 0.05;
+    expect(replies[0]).toMatchObject({ strikeId: st.id, owner: 'p1', targetOwner: 'p2', downed: wounded ? 1 : 0 });
+    expect(replies[0]!.damage).toBeCloseTo(reply);
+    if (wounded) expect(until(state, 8).strikes?.some((flight) => flight.id === st.id)).toBeFalsy();
+    else expect(patrolOf(state)?.damage).toBeCloseTo(reply);
   });
 
   it('…а без патруля тот же налёт доходит до цели — сбил его именно патруль', () => {
@@ -454,9 +481,16 @@ describe('SHU-6.2 — тик патруля', () => {
     expect(struck?.leg).toBe('back');
     expect(struck?.damage).toBeCloseTo(2 * (1 - 40 / 100)); // 40 × 5%
 
-    const patrolled = (until(apply(s, patrol('sq:b')), 2).strikes ?? [])[0];
-    expect(patrolled?.leg).toBe('patrol');
-    expect(patrolled?.damage).toBeCloseTo(struck!.damage!);
+    const onStation = until(apply(s, patrol('sq:b')), 1.5);
+    const directed = apply(onStation, act('shuttle.redirect', { strikeId: patrolOf(onStation)!.id, targetFleetId: 'E1' }));
+    const firstAutomaticHit = run(onStation, 2);
+    const firstOrderedHit = run(directed, 1.7);
+    for (const result of [firstAutomaticHit, firstOrderedHit]) {
+      const replies = payloads(result.events, 'shuttle.repelled');
+      expect(replies).toHaveLength(1);
+      expect(replies[0]!.damage).toBeCloseTo(struck!.damage!);
+      expect(patrolOf(result.state)?.damage).toBeCloseTo(struck!.damage!);
+    }
   });
 
   it('БЕЗОРУЖНАЯ ПОЛОВИНА НЕ ВЫБИРАЕТ ЦЕЛЬ: охотник за машинами не ныряет под корабль ради нуля урона', () => {

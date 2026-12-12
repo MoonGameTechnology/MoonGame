@@ -27,6 +27,31 @@
  */
 import { withinRange } from './shuttle';
 
+/** Persisted station orders of an airborne squadron. */
+export interface PatrolFlightOrder {
+  /** ПАТРУЛЬ (SHU-6.2): сколько игровых часов висеть над точкой и какой круг держать.
+   *  Снимается на вылете (`squadronPatrol`, по слабому звену), а не читается заново по
+   *  прилёте: сбитая в пути машина не должна ни растягивать патруль, ни раздувать круг,
+   *  который игрок уже видел. Есть ровно у вылета с целью `point`.
+   *
+   *  `hold` — «ДЕРЖАТЬ ПАТРУЛЬ» (SHU-6.6): вернувшись, эскадра встанет снова сама
+   *  (Squadron.hold). Снимается отзывом: игрок вернул патруль домой.
+   *
+   *  `radar` — ПРАВИЛО ЦЕЛЕЙ (SHU-6.18, резолюция владельца 2026-11-17): патруль бросается
+   *  на любую метку своего радара в круге. Нет поля — только на опознанную цель (дефолт
+   *  владельца): под меткой может стоять флот, ответка которого собьёт эскадру. */
+  patrol?: { hours: number; radius: number; hold?: true; radar?: true };
+  /** ПАТРУЛЬ, КУДА ВЕРНУТЬСЯ (SHU-6.18): удерживаемый патруль бросился на флот, и цель
+   *  вылета стала флотом, а точка патруля ушла из `to`. Здесь она и правило целей; на
+   *  посадке они становятся удержанием эскадры (Squadron.hold). Снимается отзывом,
+   *  новым приказом, перелётом и снятием «Держать». Нет поля — возвращаться некуда. */
+  rejoin?: { at: { x: number; y: number }; radar?: true };
+  /** Station and remaining duty window while a patrol is attacking away from its point. */
+  station?: { at: { x: number; y: number }; until: number; radius: number; radar?: true };
+  /** Earliest next patrol shot after using the squadron's weapons. */
+  patrolReadyAt?: number;
+}
+
 /** Точка на карте. */
 export interface PatrolPoint {
   x: number;
