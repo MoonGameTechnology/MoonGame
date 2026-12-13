@@ -93,7 +93,7 @@ COPY server-wait.html server-wait.json /usr/share/moongame/
 # появлением своего Dockerfile тот же самый образ стал сканируемым, и без HEALTHCHECK
 # внутри него `trivy-fs` был прав. `curl` в базовом образе штатный (apk-пакет).
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS -o /dev/null http://127.0.0.1:2019/config/ || exit 1
+  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:2019/config/"]
 
 # `USER` тут НЕТ намеренно, и это осознанный принятый риск (Trivy DS002), а не недосмотр:
 # контейнер обязан слушать привилегированные 80/443, а под non-root это требует ambient
