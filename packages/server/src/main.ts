@@ -812,7 +812,7 @@ const server = createMultiplayerServer({
           // influence in ONE response, because the screen shows them as tabs and
           // switching a tab must not cost a round-trip.
           registerLeaderboardApi(scope, {
-            commanders: stores.commanderStore,
+            commanders: stores.commanderStore, profiles: stores.profileStore,
             users: stores.userStore,
             corps: stores.corpStore,
             identify,

@@ -540,6 +540,13 @@ const SCHEMA_SQL = `
     -- RANK-1 leaderboard order (xp desc, account_id asc): the second key is what makes
     -- equal-XP rows keep one order between refreshes, so the index carries it too.
     CREATE INDEX IF NOT EXISTS commander_xp_board_idx ON commander_xp (xp DESC, account_id ASC);
+    CREATE TABLE IF NOT EXISTS leaderboard_daily (
+      day integer NOT NULL,
+      board text NOT NULL CHECK (board IN ('players','corps')),
+      entry_id text NOT NULL,
+      place integer NOT NULL CHECK (place >= 0),
+      PRIMARY KEY(day, board, entry_id)
+    );
     CREATE TABLE IF NOT EXISTS commander_credits (
       match_id     text PRIMARY KEY,
       credited_at  timestamptz NOT NULL DEFAULT now()

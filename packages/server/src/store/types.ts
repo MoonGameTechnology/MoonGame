@@ -355,6 +355,8 @@ export type CorpMemberChange<A extends CorpAuditEntry['action'] | 'cancel'> = {
 export interface CorpStore {
   prepareBuild(corpId: string, actor: string, now: number, order: CorpBuildOrder): Promise<import('@void/protocol').CorpBuildPreparation>;
   commitBuild(ticketId: string, now: number): Promise<import('@void/protocol').CorpBuildSettlement>;
+  /** Public affiliations only. Pending applications are private. */
+  affiliationsOf(ids: readonly string[]): Promise<Array<{ accountId: string; corpId: string }>>;
   monumentsOf(corpIds: readonly string[]): Promise<string[]>;
   /** Settle elapsed construction/income, optionally order a level. Membership,
    * debit, queue and audit commit together; only the head may spend influence. A settled

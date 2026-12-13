@@ -97,6 +97,15 @@ export class PostgresCorpStore implements CorpStore {
     } catch (e) { await db.query('ROLLBACK').catch(() => undefined); throw e; } finally { db.release(); }
   }
 
+  async affiliationsOf(ids: readonly string[]) {
+    if (!Array.isArray(ids) || ids.length > 100 || ids.some(id => typeof id !== 'string')) return [];
+    const result = await this.pool.query<{ accountId: string; corpId: string }>(
+      `SELECT account_id AS "accountId",corp_id AS "corpId" FROM corp_members
+       WHERE role <> 'recruit' AND account_id=ANY($1::text[])`, [ids],
+    );
+    return result.rows;
+  }
+
   async monumentsOf(ids: readonly string[]): Promise<string[]> {
     if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => typeof id !== 'string')) return [];
     const result = await this.pool.query<{ id: string; infrastructure: CorpInfrastructureState | null }>('SELECT id,infrastructure FROM corps WHERE id=ANY($1::text[])', [ids]);
