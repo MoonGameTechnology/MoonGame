@@ -40,7 +40,7 @@ const binary = (vulnerabilities = []) => ({
 });
 
 describe.skipIf(!available)('Caddy release security acceptance', () => {
-  it('accepts a scanned binary with neither targeted vulnerability', () => {
+  it('accepts a scanned binary without targeted vulnerabilities', () => {
     expect(acceptance(binary())).toBe(0);
   });
   it.each([
@@ -48,6 +48,9 @@ describe.skipIf(!available)('Caddy release security acceptance', () => {
     ['CVE-2026-97054', 'stdlib'],
     ['CVE-2026-114437', 'github.com/go-chi/chi/v5'],
     ['CVE-2026-116591', 'github.com/klauspost/compress'],
+    ['CVE-2026-116585', 'github.com/go-jose/go-jose/v3'],
+    ['CVE-2026-116586', 'github.com/go-jose/go-jose/v3'],
+    ['CVE-2026-116587', 'github.com/go-jose/go-jose/v3'],
     ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
     ['CVE-2026-78661', 'golang.org/x/net'],
     ['CVE-2026-97044', 'golang.org/x/net'],

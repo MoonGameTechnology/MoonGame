@@ -27,9 +27,12 @@ FROM caddy:2-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d61454a
 
 # Caddy v2.11.9 включает go-jose/v4 v4.1.6 с исправлением CVE-2026-116587.
 # Версия Caddy задана явно и не зависит от CADDY_VERSION образа сборки.
+# Smallstep certificates из caddyserver/caddy#8368 переводит встроенный PKI на go-jose/v4.
+# Убрать этот пин, когда релиз Caddy сам включит переход с go-jose/v3.
 # x/net v0.64.0 закрывает CVE-2026-78661, CVE-2026-97044 и CVE-2026-97047.
 # SDK Log v1.47.0 обновляет SDK и Trace с исправлением CVE-2026-128085.
-# chi v5.4.0 закрывает CVE-2026-114437, compress v1.20.2 — CVE-2026-116591.
+# Smallstep требует chi v5.5.0, которая включает исправление CVE-2026-114437.
+# compress v1.20.2 закрывает CVE-2026-116591.
 # xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
 # в том числе x/net/http2, поскольку в корне x/net нет пакета Go.
 # Pin the reviewed connector, Coraza engine and rules. Reuse the evaluation
@@ -47,9 +50,10 @@ RUN git --version && \
 RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build v2.11.9 \
   --with github.com/corazawaf/coraza-caddy/v2@v2.6.2=/tmp/coraza-caddy \
   --with github.com/corazawaf/coraza/v3@v3.8.1 \
+  --with github.com/smallstep/certificates/authority@v0.30.3-0.20261105213751-6d5a251fbe01 \
   --with golang.org/x/net/http2@v0.64.0 \
   --with go.opentelemetry.io/otel/sdk/log@v1.47.0 \
-  --with github.com/go-chi/chi/v5@v5.4.0 \
+  --with github.com/go-chi/chi/v5@v5.5.0 \
   --with github.com/klauspost/compress/zstd@v1.20.2
 
 # Рантайм — тот же апстримный образ, что стоял в compose до SEC-31: он несёт конфиг,
