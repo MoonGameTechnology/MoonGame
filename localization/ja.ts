@@ -3436,15 +3436,19 @@ export const ja: Record<string, string> = {
   'sci.viceroy.desc': '系統を持たない管理者: 「帝国官庠」の後のノード3つ、それぞれ支配下惑星+2と軍隊維持費+10%。',
 
   // --- scipick — Совет учёных: кандидаты, фокус ветки, закрепление.
-  'scipick.candidates': '候補者 · タップでスロットに割り当て',
+  'scipick.candidates': '候補者',
   'scipick.confirm': '完了',
   'scipick.focus': '「{br}」系統のフォーカス',
-  'scipick.full': '評議会が満員です: 他の科学者を選ぶには上部の✕で外してください',
+  'scipick.full': '交代する科学者を選択',
   'scipick.generalist': '研究スロット+1（ジェネラリスト、系統フォーカスなし）',
   'scipick.need-two': '科学者を2人選択してください',
-  'scipick.note': '⚠ 評議会はマッチ終了まで固定です。推奨ペアを事前に選択済み — お好みで入れ替えられます。',
+  'scipick.note': '試合終了までメンバーは固定されます',
   'scipick.opens': '系統「{br}」を開放: {list}',
   'scipick.opens-own': '自身の系列を開放: {list}',
+  'scipick.extra-slot': '研究枠 +1',
+  'scipick.unlock': '別の科学者を解放',
+  'scipick.one': '科学者は1人でも参加できます',
+  'scipick.branch': '「{br}」分野',
   'scipick.pick': '科学者を選択',
 
   // --- soon — Заглушки «скоро» для ещё не готовых экранов.

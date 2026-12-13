@@ -32,6 +32,8 @@
 :is(#hp-arsenal,#hp-auction) .ar-art > :is(.ship-art,.ar-noart){width:100%;height:100%;margin:0;border:0;border-radius:0;
   max-height:none;background:none;}
 :is(#hp-arsenal,#hp-auction) .ar-art > .ship-art img{object-fit:cover;}
+#hp-arsenal [data-ar-hull] .ar-art{background:#050e16;}
+#hp-arsenal [data-ar-hull] .ar-art > .ship-art img{object-fit:contain;}
 #hp-arsenal .ar-hero .ar-art .hero-portrait{width:100%;height:100%;}
 .ar-n{position:absolute;top:3px;left:6px;font-size:var(--fs-caption);font-weight:700;line-height:1.2;color:var(--sf-hi);
   font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;}
@@ -40,7 +42,6 @@
   background:var(--sf-inset);color:var(--sf-accent);font-size:var(--fs-caption);font-weight:600;line-height:18px;}
 .ar-nm{min-height:2.5em;font-weight:600;color:var(--sf-hi);overflow-wrap:break-word;}
 .ar-sub,.ar-tile .ar-get{min-width:0;overflow:hidden;font-size:var(--fs-caption);white-space:nowrap;text-overflow:ellipsis;color:var(--sf-dim);}
-.ar-sub.ar-rw{color:var(--rar);}
 .ar-tile .ar-get{display:flex;flex-direction:column;gap:4px;}
 .ar-tile .ar-get .ar-bar{height:3px;}
 .ar-tile .ar-get.ready{color:var(--grn);}
@@ -136,8 +137,8 @@
 .ar-scientist-detail header > div{min-width:0;overflow-wrap:anywhere;hyphens:auto;}
 .ar-scientist-detail header .art-scientist{border:2px solid var(--rar);}
 .ar-scientist-detail .ar-sc-status{margin:14px 0;font-size:var(--fs-body);}
-[data-ar-scientist][data-access="locked"] .art-scientist{filter:grayscale(.85) brightness(.66);}
-[data-ar-scientist][data-access="owned"] .ar-sc-badge{background:var(--sf-accent);color:var(--void);}
+.ar-tile[data-access="locked"] :is(.art-scientist,.ship-art){filter:grayscale(.85) brightness(.66);}
+.ar-tile[data-access="owned"] .ar-sc-badge{background:var(--sf-accent);color:var(--void);}
 .ar-sc-badge{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:22px;height:22px;
   color:var(--sf-text);background:var(--sf-inset);border:1px solid var(--sf-edge);border-radius:7px;
   font-weight:800;font-size:16px;line-height:1;}
@@ -148,7 +149,6 @@
 .ar-sc-status.unlocked{color:var(--grn);}
 .ar-sc-status .ar-bar{height:4px;}
 @container rating (max-width:80px){.ar-tile .ar-sc-status{font-size:12px;}}
-#scipick :is(.sp-cn,.sp-sn) .art-scientist{width:38px;border-radius:7px;}
 .mr-module > .collection-art{width:80%;max-width:100px;border-radius:10px;}
 .ha-skill i .art-skill{width:36px;}
 
@@ -192,8 +192,15 @@
   background:transparent;border:0;padding:0;color:var(--sf-accent);font:inherit;
   font-weight:600;min-height:44px;cursor:pointer;
 }
-.ar-rarity { display:block;color:var(--rar);font-size:var(--fs-caption);hyphens:auto;overflow-wrap:anywhere; }
-.ar-tile .ar-rarity { margin-top:auto; }
+/* Keep the grade in the accessible name without a visible caption or extra flex gap. */
+.ar-rarity{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+.ar-tile :is(.ar-progress,.ar-sc-status,.ar-get){margin-top:auto;}
+#hp-arsenal .ar-tile[data-access]{padding:2px;gap:6px;border-color:transparent;background:none;}
+#hp-arsenal .ar-tile[data-access][aria-pressed="true"]{border-color:var(--sf-accent);background:var(--sf-sel);}
+#hp-arsenal [data-access] .ar-nm{text-align:center;min-height:0;line-height:1.2;overflow-wrap:anywhere;}
+#hp-arsenal .ar-mc .ar-art{border:2px solid var(--rar);}
+:is(#hp-arsenal,#arsenal-sheet) .mi-summary .mi-art{border:1px solid var(--rar);}
+:is(#hp-arsenal,#arsenal-sheet) .mi-summary > div > b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 #hp-arsenal :is(.ar-hc,.ar-hero,[data-ar-scientist],[data-ar-skill-info]) { container:rating / inline-size; }
 .ar-progress { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 2px;
   color:var(--sf-accent);font-size:var(--fs-caption);font-variant-numeric:tabular-nums; }
@@ -207,7 +214,7 @@
 .ar-segments i { flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--sf-edge-hi) 42%,var(--sf-inset)); }
 .ar-segments .earned { background:currentColor;box-shadow:0 0 5px color-mix(in srgb,currentColor 30%,transparent); }
 @container rating (max-width:91px){
-  .ar-rarity { margin-inline:-2px;text-align:center; }
+  #hp-arsenal [data-access] .ar-nm{font-size:12px;}
   .ar-progress b { font-size:12px; }
 }
 @container rating (max-width:88px){

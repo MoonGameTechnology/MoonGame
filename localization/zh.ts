@@ -3436,15 +3436,19 @@ export const zh: Record<string, string> = {
   'sci.viceroy.desc': '无分支的管理者：「帝国总理府」之后的三个节点，每个 +2 个受控星球，以及 +10% 军队维护费。',
 
   // --- scipick — Совет учёных: кандидаты, фокус ветки, закрепление.
-  'scipick.candidates': '候选人 · 点击即可填入栏位',
+  'scipick.candidates': '候选人',
   'scipick.confirm': '完成',
   'scipick.focus': '「{br}」分支专精',
-  'scipick.full': '委员会已满：先移除一名科学家（上方 ✕），再选择另一位',
+  'scipick.full': '选择要替换的科学家',
   'scipick.generalist': '+1 研究栏位（通才，无分支专精）',
   'scipick.need-two': '请选择两名科学家',
-  'scipick.note': '⚠ 委员会在整场对局中固定不变。已预选推荐组合——可按喜好更换。',
+  'scipick.note': '阵容确定后，本局内无法更改',
   'scipick.opens': '解锁「{br}」分支：{list}',
   'scipick.opens-own': '解锁其专属路线：{list}',
+  'scipick.extra-slot': '研究槽位 +1',
+  'scipick.unlock': '解锁另一位科学家',
+  'scipick.one': '一位科学家即可参赛',
+  'scipick.branch': '「{br}」分支',
   'scipick.pick': '选择科学家',
 
   // --- soon — Заглушки «скоро» для ещё не готовых экранов.

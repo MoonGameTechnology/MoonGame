@@ -23,7 +23,7 @@ import { esc, nfmt } from './format';
 import { cardAmount, cardRarity } from './inventoryCard';
 import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
 import { heroSkillLayout } from '../../packages/shared-core/src/util/heroSkillPreset';
-import { cardProgress, collectionRarity } from './arsenalRarity';
+import { cardProgress, collectionRarity, rarityForReader } from './arsenalRarity';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const CAT_ICON: Record<ArsenalCategory, string> = {
@@ -138,7 +138,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
     : '';
   return (
     `<div class="ar-dt"><div class="ar-dt-head">${head}<div><h3 id="ar-dt-title">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</h3>` +
-    `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? ' · ' + esc(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
+    `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? rarityForReader(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
     (previews ? `<div class="ar-card-options">${previews}</div>` : '') +
     `<div class="ar-sec"><h4>${t('arsenal.stock.have', { n: nfmt(have(m)) })}</h4><div class="ar-stats">` +
     row(t('supply.tradable'), nfmt(m.tradable)) +

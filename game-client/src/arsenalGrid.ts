@@ -1,7 +1,8 @@
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
 import { scientistProgress } from './scientistStock';
 import { scientistTile } from './arsenalScientists';
-import { collectionRarity } from './arsenalRarity';
+import { collectionBadge, collectionMeter } from './collectionDisplay';
+import { collectionRarity, rarityForReader } from './arsenalRarity';
 /**
  * The arsenal's grid (macket of 2026-11-25, laid out like the auction): the module and ship
  * tiles, what each section shows and the counts under the dock. Cards, materials and heroes
@@ -37,7 +38,7 @@ import { catalogPortraitHtml } from './shipArt';
 import { arsenalHeroIds, heroTileHtml, stockTileHtml } from './arsenalStock';
 import type { ArsenalState, ArsenalTab } from './arsenalScreen';
 
-export const RARITY_KEY: Record<string, string> = {
+const RARITY_KEY: Record<string, string> = {
   simple: 'rarity.simple',
   unique: 'rarity.unique',
   mythic: 'rarity.mythic',
@@ -46,7 +47,7 @@ export const RARITY_KEY: Record<string, string> = {
 
 export const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
 export const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
-export const rarityText = (id: string): string => t(RARITY_KEY[rarityOf(id)] ?? 'rarity.simple');
+export const moduleRarity = (tier: string): string => rarityForReader(t(RARITY_KEY[tier] ?? 'rarity.simple'));
 
 export const recipeOf = (view: MetaEconomyView | null, defId: string): MetaRecipeView | undefined =>
   view?.recipes.find((r) => r.defId === defId);
@@ -95,9 +96,7 @@ export function moduleCard(s: ArsenalState, id: string): string {
     (copy?.grade ? `<span class="ar-stars">★${copy.grade}</span>` : '') +
     (goal ? `<span class="ar-tag goal">${t('arsenal.tag.goal')}</span>` : '') +
     `</span><span class="ar-nm">${esc(moduleName(id))}</span>` +
-    (own
-      ? `<span class="ar-sub ar-rw">${t(RARITY_KEY[tier] ?? 'rarity.simple')}</span>`
-      : moduleGetHtml(s, id)) +
+    moduleRarity(tier) + (own ? '' : moduleGetHtml(s, id)) +
     '</button>'
   );
 }
@@ -125,12 +124,17 @@ export function flagshipStatus(s: ArsenalState, id: string): string {
 export function hullCard(s: ArsenalState, id: string): string {
   const own = hasFlagship(s, id);
   const rarity = collectionRarity('hull', id);
+  const cost = data.units[id]?.flagshipShards ?? 0;
+  const have = s.view?.hullShards?.[id] ?? 0;
+  const meter = own || (cost && s.view?.hullShards)
+    ? collectionMeter({ unlocked: own, have, cost: own ? 0 : cost })
+    : `<span class="ar-sc-status">${esc(flagshipStatus(s, id))}</span>`;
   const selected = s.wide && s.tab === 'hulls' && s.hull === id;
   const art = catalogPortraitHtml('u', id, data, 'portrait') || '<span class="ar-noart"></span>';
   return (
-    `<button type="button" class="ar-tile ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" style="--rar:${rarity.color}" aria-pressed="${selected}">` +
-    `<span class="ar-art">${art}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
-    `${rarity.label}<span class="ar-sub">${esc(flagshipStatus(s, id))}</span></button>`
+    `<button type="button" class="ar-tile ar-hc" data-ar-hull="${esc(id)}" data-access="${own ? 'owned' : 'locked'}" style="--rar:${rarity.color}" aria-pressed="${selected}">` +
+    `<span class="ar-art">${art}${collectionBadge(own)}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
+    `${rarity.label}${meter}</button>`
   );
 }
 
