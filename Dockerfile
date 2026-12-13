@@ -48,23 +48,8 @@ COPY packages/action-layer/package.json packages/action-layer/
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-# The base is behind on libc6. Stage Debian's fixed deb13u5 separately (SEC-39/SEC-44): apt
-# fetches the pinned version and accepts it only against Debian's signed index (this
-# digest-pinned builder's keyring); package, version and architecture are re-checked
-# before extraction; no package scripts run.
-RUN node deploy/runtime/prepare-libc.mjs /runtime-libc
-# Same for libssl3t64 deb13u2 (SEC-42): the pinned security update, same apt check.
-RUN node deploy/runtime/prepare-libssl.mjs /runtime-libssl
-# Same for zlib1g +b1 (SEC-43): the pinned deb13u1 fixes CVE-2026-76844/85091 (HIGH) and
-# CVE-2026-27171 (MEDIUM), accepted only against Debian's signed index; no package scripts run.
-RUN node deploy/runtime/prepare-zlib.mjs /runtime-zlib
-# Same for libzstd1 (SEC-45): the pinned 1.5.7+dfsg-1+deb13u1 fixes CVE-2026-124851, accepted
-# only against Debian's signed index; no package scripts run.
-RUN node deploy/runtime/prepare-zstd.mjs /runtime-zstd
-# DSA-6572-1 removes compromised roots. Rebuild the bundle from Debian's signed,
-# version-pinned archive; do not inherit the builder's extra/local trust anchors.
-RUN node deploy/runtime/prepare-ca.mjs /runtime-ca
-RUN pnpm run build:game # bake dist/void-dominion{,-player}.html (player at /, dev at /dev)
+# Bake the player and dev HTML before adding the revision to the server bundle.
+RUN pnpm run build:game
 
 # Bake the server bundle HERE instead of at container startup. Two reasons, and the
 # second one is the important one:
@@ -78,9 +63,6 @@ RUN pnpm run build:game # bake dist/void-dominion{,-player}.html (player at /, d
 # Trivy found Go CVEs inside our production image, in
 # `node_modules/.pnpm/@typescript+typescript-linux-x64/.../tsc` (blocked PR #489). The
 # vulnerability was in a compiler that has no business being in production at all.
-ARG GIT_SHA
-RUN GIT_SHA=${GIT_SHA} node game-client/bundle-netserver.mjs
-
 # Drop devDependencies from the tree that gets copied into the runtime stage: re-resolve
 # node_modules with --prod, which removes the root's toolchain (esbuild, typescript,
 # eslint, vitest, prettier, …) and keeps every workspace project's real dependencies —
@@ -97,51 +79,28 @@ RUN GIT_SHA=${GIT_SHA} node game-client/bundle-netserver.mjs
 # CI=true is load-bearing, not decoration: this purges node_modules, and pnpm 10 asks for
 # interactive confirmation first. `docker build` has no TTY, so pnpm refuses outright
 # (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY) and the build dies here. The variable is
-# scoped to this one RUN so it cannot change how any other step behaves.
+# scoped to this install command so it cannot change the other build commands.
 # SE-3.5: S3 belongs to the independent backup job, not the game runtime image.
-RUN CI=true pnpm --filter '!@void/backup-repository' install --prod --frozen-lockfile --ignore-scripts
-
-# Pre-create the dir the server writes at runtime so it exists (and, after the
-# COPY --chown below, is owned by the non-root user): playtest-logs/ (event JSONL).
-# packages/server/dist/ already exists — the bundle above lives there.
-RUN mkdir -p playtest-logs ruleset-keys report-data report-intake && chmod 0700 playtest-logs ruleset-keys report-data report-intake
+# Pre-create the runtime directories before the ownership transfer below.
+ARG GIT_SHA
+RUN GIT_SHA=${GIT_SHA} node game-client/bundle-netserver.mjs \
+  && CI=true pnpm --filter '!@void/backup-repository' install --prod --frozen-lockfile --ignore-scripts \
+  && mkdir -p playtest-logs ruleset-keys report-data report-intake \
+  && chmod 0700 playtest-logs ruleset-keys report-data report-intake
 
 # ---- Stage 2: runtime (distroless, no shell, non-root by default) ----
-# The :nonroot tag runs as uid 65532. Base is nodejs22-**debian13** (trixie): upstream
-# deprecated the nodejs*-debian12 repos (their digests carry deprecated-public-image-*
-# tags; last rebuild 2026-02), so debian12 is frozen with the libssl3/libc6 CVEs Trivy
-# flags — debian13 is the actively rebuilt line with current trixie-security packages.
-# Digest-pinned like the build stage (bump procedure in the Stage 1 comment);
-# nodejs22-debian13:nonroot digest refreshed 2026-09-08 (SEC-34) and re-checked against the
-# tag on 2026-09-13 (SEC-40) — upstream has not rebuilt, so the pin is still the newest.
-# Read from its amd64 package inventory on 2026-09-13: libssl3t64 3.5.7-1~deb13u2,
-# libc6 2.41-12+deb13u3. The former already fixes the old openssl ignore group.
-# SEC-39 overlays the complete Debian libc6 package plus its inventory (deb13u4 fixed
-# CVE-2026-5450/5928; SEC-44 moved it to deb13u5 for 13 more glibc findings, 2026-11-21),
-# keeping the runtime shell/package-manager free.
-# SEC-42 overlays the complete Debian libssl3t64 security update package too (13 fixable
-# openssl CVEs, two HIGH), verified by apt against Debian's signed index instead of a repo
-# hash. On 2026-09-30 the tag already pointed at a rebuild (sha256:5ef534d3…) with libc6
-# deb13u4 but still libssl3t64 deb13u2 — a bump alone would not have closed them.
-# SEC-43 overlays zlib1g 1:1.3.dfsg+really1.3.1-1+deb13u1 the same way: the tag's newest
-# rebuild (sha256:8ad9cc93…, checked 2026-11-07) still ships zlib1g +b1.
-# SEC-45 overlays libzstd1 1.5.7+dfsg-1+deb13u1 the same way (CVE-2026-124851, 2026-11-25):
-# the pinned base ships 1.5.7+dfsg-1.
-# On a base bump, compare actual package versions and remove each overlay once upstream
-# includes its fix; a scan with old suppressions cannot establish that a CVE was fixed.
-FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:4e4fb0ce55fd73901600796ef079a9490369d2515d7da31633a91608c82ca13b AS runtime
-COPY --from=build /runtime-libc/ /
-COPY --from=build /runtime-libssl/ /
-COPY --from=build /runtime-zlib/ /
-COPY --from=build /runtime-zstd/ /
-COPY --from=build /runtime-ca/ /
+# Refreshed 2026-12-13. Node 22.24.0 is the December security release.
+# The pinned base now supplies the security revisions of libc6, libssl3t64,
+# zlib1g, libzstd1 and ca-certificates directly on all five architectures.
+# Recheck package versions, the CA smoke and Trivy when refreshing this digest.
+FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:985b7a195968208e02e7af9713e0941b395b71a0cc861f218991076a73a28533 AS runtime
 # Bring the app (source + prod-only node_modules + baked HTML + the pre-built server
 # bundle) and hand the tree to the non-root user so the one runtime write left
 # (playtest-logs) succeeds. node_modules uses pnpm's relative symlink layout, so copying
 # all of /app keeps the links valid.
-COPY --from=build --chown=nonroot:nonroot /app /app
+COPY --from=build --chown=65532:65532 /app /app
 WORKDIR /app
-USER nonroot
+USER 65532:65532
 
 ENV HOST=0.0.0.0
 ENV PORT=8788

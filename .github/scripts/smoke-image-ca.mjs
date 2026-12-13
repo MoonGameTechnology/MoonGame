@@ -8,7 +8,13 @@ import { createServer, get } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getCACertificates } from 'node:tls';
-import { CA_CERTIFICATES, DISTRUSTED_CA_SHA256 } from '../../deploy/runtime/prepare-ca.mjs';
+
+const CA_CERTIFICATES = { package: 'ca-certificates', version: '20250419+deb13u1' };
+// emSign ECC Root CA - G3 and AAA Certificate Services, removed by Debian.
+const DISTRUSTED_CA_SHA256 = [
+  '86:A1:EC:BA:08:9C:4A:8D:3B:BE:27:34:C6:12:BA:34:1D:81:3E:04:3C:F9:E8:A8:62:CD:5C:57:A3:6B:BE:6B',
+  'D7:A7:A0:FB:5D:7E:27:31:D7:71:E9:48:4E:BC:DE:F7:1D:5F:0C:3E:0A:29:48:78:2B:C8:3E:E0:EA:69:9E:F4',
+];
 
 const insideScript = '/app/.github/scripts/smoke-image-ca.mjs';
 const fixtureMount = '/ca-smoke';
