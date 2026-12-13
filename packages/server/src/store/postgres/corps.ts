@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   type CorpAuditEntry,
+  type CorpMemberChange,
   type CorpMembership,
   type CorpRecord,
   type CorpRent,
@@ -212,6 +213,10 @@ export class PostgresCorpStore implements CorpStore {
         await client.query('ROLLBACK');
         return { ok: false, code: 'E_NAME_TAKEN' };
       }
+      await client.query(
+        `INSERT INTO corp_audit (corp_id, at, actor, action, detail) VALUES ($1,$2,$3,'create',$4)`,
+        [corpId, at, headAccountId, name],
+      );
       // CORP-1: «founded» is public news, committed with the corporation itself.
       await client.query(FEED_INSERT, feedValues(corpFoundedNews(corpId, name, at)));
       await client.query('COMMIT');
@@ -383,24 +388,41 @@ export class PostgresCorpStore implements CorpStore {
     return (r.rowCount ?? 0) > 0 ? { ok: true } : { ok: false, code: 'E_IN_CORP' };
   }
 
-  async setRole(corpId: string, accountId: string, role: CorpRole): Promise<void> {
-    await this.pool.query(
-      `UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2`,
-      [corpId, accountId, role],
+  async setRole(corpId: string, accountId: string, role: CorpRole,
+    change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean> {
+    const update = 'UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2';
+    if (!change) return (await this.pool.query(update, [corpId, accountId, role])).rowCount === 1;
+    const result = await this.pool.query(
+      `WITH changed AS (${update} AND role = $4 RETURNING corp_id, account_id)
+       INSERT INTO corp_audit (corp_id, at, actor, action, target, detail)
+       SELECT corp_id, $5, $6, $7, account_id, $8 FROM changed`,
+      [corpId, accountId, role, change.from, change.at, change.actor, change.action,
+        change.action === 'role' ? role : null],
     );
+    return result.rowCount === 1;
   }
 
-  async removeMember(corpId: string, accountId: string): Promise<void> {
+  async removeMember(corpId: string, accountId: string,
+    change?: CorpMemberChange<'kick' | 'leave' | 'decline' | 'cancel'>): Promise<boolean> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`DELETE FROM corp_members WHERE corp_id = $1 AND account_id = $2`, [
-        corpId,
-        accountId,
-      ]);
-      // Leaving the corp revokes the AvA player-ready consent (AVA-3).
-      await client.query(`DELETE FROM player_ready WHERE account_id = $1`, [accountId]);
+      const removed = await client.query(
+        `DELETE FROM corp_members WHERE corp_id = $1 AND account_id = $2 AND ($3::text IS NULL OR role = $3)`,
+        [corpId, accountId, change?.from ?? null],
+      );
+      if (removed.rowCount === 1) {
+        // Leaving the corp revokes the AvA player-ready consent (AVA-3).
+        await client.query(`DELETE FROM player_ready WHERE account_id = $1`, [accountId]);
+        if (change && change.action !== 'cancel') {
+          await client.query(
+            `INSERT INTO corp_audit (corp_id, at, actor, action, target) VALUES ($1,$2,$3,$4,$5)`,
+            [corpId, change.at, change.actor, change.action, change.action === 'leave' ? null : accountId],
+          );
+        }
+      }
       await client.query('COMMIT');
+      return removed.rowCount === 1;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw err;

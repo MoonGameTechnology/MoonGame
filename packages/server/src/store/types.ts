@@ -343,6 +343,15 @@ export const DEFAULT_FEED_LIMIT = 50;
 /** CORP-1: most announcements shown at once (the active ones are few; this bounds a mistake). */
 export const ACTIVE_ANNOUNCEMENTS_MAX = 50;
 
+/** Compare the observed role and record the transition in the same commit.
+ * Withdrawing a pending application does not create an audit event. */
+export type CorpMemberChange<A extends CorpAuditEntry['action'] | 'cancel'> = {
+  from: CorpRole;
+  actor: string;
+  at: number;
+  action: A;
+};
+
 export interface CorpStore {
   prepareBuild(corpId: string, actor: string, now: number, order: CorpBuildOrder): Promise<import('@void/protocol').CorpBuildPreparation>;
   commitBuild(ticketId: string, now: number): Promise<import('@void/protocol').CorpBuildSettlement>;
@@ -358,7 +367,7 @@ export interface CorpStore {
   ): Promise<CorpInfrastructureResult>;
   /** Create a corp with `head` as its Глава — atomic, so a duplicate name or an
    *  already-membered founder can't slip in between check and insert. The public feed's
-   *  «founded» row (CORP-1) commits with it, stamped `at` (default: now). */
+   *  «founded» row (CORP-1) and membership history commit with it, stamped `at` (default: now). */
   createCorp(
     name: string,
     headAccountId: string,
@@ -375,9 +384,9 @@ export interface CorpStore {
   getCorp(corpId: string): Promise<CorpRecord | null>;
   /** Every corp with its accepted-member count, ordered by name (case-insensitive). */
   listCorps(): Promise<CorpSummary[]>;
-  /** The one membership row for an account (any role, recruit included), or null. */
   /** Accepted membership at the authoritative end of a match, excluding applications. */
   rewardCorpAt(accountId: string, at: number): Promise<{ corpId: string; name: string } | null>;
+  /** The one membership row for an account (any role, recruit included), or null. */
   membershipOf(accountId: string): Promise<CorpMembership | null>;
   membersOf(corpId: string): Promise<CorpMembership[]>;
   /** Atomic one-corp-per-account claim — the application insert. */
@@ -387,8 +396,10 @@ export interface CorpStore {
     login: string,
     role: CorpRole,
   ): Promise<{ ok: true } | { ok: false; code: 'E_IN_CORP' }>;
-  setRole(corpId: string, accountId: string, role: CorpRole): Promise<void>;
-  removeMember(corpId: string, accountId: string): Promise<void>;
+  setRole(corpId: string, accountId: string, role: CorpRole,
+    change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean>;
+  removeMember(corpId: string, accountId: string,
+    change?: CorpMemberChange<'kick' | 'leave' | 'decline' | 'cancel'>): Promise<boolean>;
   /** Transfer headship atomically: `from` (the head) → officer, `to` → head — never
    *  a window with zero or two heads. */
   swapHead(corpId: string, fromAccountId: string, toAccountId: string): Promise<void>;

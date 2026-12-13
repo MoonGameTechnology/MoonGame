@@ -265,7 +265,7 @@ export function registerCorporateMaintenance(app: FastifyInstance, enabled: bool
   if (!enabled) return;
   app.addHook('preHandler', async (request, reply) => {
     if (
-      ['/corps', '/ava', '/ava-war', '/medals', '/corp-arsenal', '/meta-economy/corp-materials'].some(
+      ['/corps', '/ava', '/ava-war', '/medals', '/corp-arsenal', '/meta-economy/corp-materials', '/meta-economy/corp-style/emblem'].some(
         (prefix) =>
           request.url === prefix ||
           request.url.startsWith(`${prefix}/`) ||

@@ -16,6 +16,7 @@ import {
   type AvaResultStore,
   type CorpAuditEntry,
   type CorpFeedEntry,
+  type CorpMemberChange,
   type CorpMembership,
   type CorpRecord,
   type CorpRent,
@@ -151,6 +152,7 @@ export class MemoryCorpStore implements CorpStore {
       login: headLogin,
       role: 'head',
     });
+    this.audit.push({ corpId, actor: headAccountId, at, action: 'create', detail: name });
     return this.publish([corpFoundedNews(corpId, name, at)]).then(() => ({ ok: true as const, corpId }));
   }
 
@@ -237,20 +239,30 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve({ ok: true });
   }
 
-  setRole(corpId: string, accountId: string, role: CorpRole): Promise<void> {
+  async setRole(corpId: string, accountId: string, role: CorpRole,
+    change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean> {
     const row = this.members.get(accountId);
-    if (row && row.corpId === corpId) row.role = role;
-    return Promise.resolve();
+    if (!row || row.corpId !== corpId || (change && row.role !== change.from)) return false;
+    row.role = role;
+    if (change) {
+      const { actor, at, action } = change;
+      this.audit.push({ corpId, actor, at, action, target: accountId, ...(action === 'role' ? { detail: role } : {}) });
+    }
+    return true;
   }
 
-  removeMember(corpId: string, accountId: string): Promise<void> {
+  async removeMember(corpId: string, accountId: string,
+    change?: CorpMemberChange<'kick' | 'leave' | 'decline' | 'cancel'>): Promise<boolean> {
     const row = this.members.get(accountId);
-    if (row && row.corpId === corpId) {
-      this.revokeBuildMembership(accountId);
-      this.members.delete(accountId);
-      this.playerReady.delete(accountId); // leaving the corp revokes the consent (AVA-3)
+    if (!row || row.corpId !== corpId || (change && row.role !== change.from)) return false;
+    this.revokeBuildMembership(accountId);
+    this.members.delete(accountId);
+    this.playerReady.delete(accountId); // leaving the corp revokes the consent (AVA-3)
+    if (change && change.action !== 'cancel') {
+      const { actor, at, action } = change;
+      this.audit.push({ corpId, actor, at, action, ...(action === 'leave' ? {} : { target: accountId }) });
     }
-    return Promise.resolve();
+    return true;
   }
 
   swapHead(corpId: string, fromAccountId: string, toAccountId: string): Promise<void> {

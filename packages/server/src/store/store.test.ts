@@ -725,15 +725,9 @@ function corpStoreContract(name: string, make: () => CorpStore, uniq: (p: string
 
     it('removeCorp releases every member; the audit trail survives, newest first', async () => {
       const store = make();
-      const created = await store.createCorp(uniq('Doomed'), uniq('acc-x'), 'xena');
+      const created = await store.createCorp(uniq('Doomed'), uniq('acc-x'), 'xena', 1);
       if (!created.ok) throw new Error('expected ok');
       await store.addMember(created.corpId, uniq('acc-y'), 'yuri', 'member');
-      await store.appendAudit({
-        corpId: created.corpId,
-        at: 1,
-        actor: uniq('acc-x'),
-        action: 'create',
-      });
       await store.appendAudit({
         corpId: created.corpId,
         at: 2,

@@ -8,7 +8,7 @@ import type {
 } from '@void/protocol';
 import type { MetaEconomyStore } from './metaEconomyStore';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
-import type { CorpStore } from './store';
+import { PostgresCorpStore, type CorpStore } from './store';
 import type { CorpEmblemId } from '@void/protocol';
 import { CORP_BUILDINGS } from './corpConstruction';
 import { reserveMaterials } from './materialStock';
@@ -51,8 +51,8 @@ export class CorpMaterials {
       ([, def]) => def.purpose === 'corporation',
     );
   }
-  private async member(accountId: string, head = false) {
-    const m = await this.deps.corps.membershipOf(accountId);
+  private async member(accountId: string, head = false, corps = this.deps.corps) {
+    const m = await corps.membershipOf(accountId);
     if (!m || m.role === 'recruit' || (head && m.role !== 'head')) fail('E_FORBIDDEN');
     return m!;
   }
@@ -106,7 +106,12 @@ export class CorpMaterials {
       if (!CORP_BUILDINGS.some((b) => b.id === buildingId)) fail('E_CORP_BUILDING');
       if ((await this.member(accountId, true)).corpId !== corpId) fail('E_FORBIDDEN');
       return this.deps.store.transaction([key(corpId)], async (tx) => {
-        if ((await this.member(accountId, true)).corpId !== corpId) fail('E_FORBIDDEN');
+        // Recheck headship under the treasury lock without borrowing a second connection.
+        const { corps } = this.deps;
+        const authority = tx.connectionFor && corps instanceof PostgresCorpStore
+          ? corps.forReadTransaction(tx.connectionFor)
+          : corps;
+        if ((await this.member(accountId, true, authority)).corpId !== corpId) fail('E_FORBIDDEN');
         bankOf(tx.account(key(corpId))).goal = buildingId;
         return { ok: true };
       });

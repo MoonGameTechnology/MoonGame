@@ -98,7 +98,6 @@ export class CorpService {
         if (created.code === 'E_NAME_TAKEN') continue;
         return created;
       }
-      await this.audit(created.corpId, who, 'create', undefined, name);
       // CORP-19: a new corporation can make its first 2 на 2 challenge right away.
       const influence = this.startInfluence;
       if (influence > 0) {
@@ -137,7 +136,10 @@ export class CorpService {
     if (!mine || mine.corpId !== corpId || mine.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.removeMember(corpId, who.accountId);
+    const changed = await this.store.removeMember(corpId, who.accountId, {
+      actor: who.accountId, at: this.now(), action: 'cancel', from: mine.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -149,8 +151,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || row.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.setRole(corpId, target, 'member');
-    await this.audit(corpId, who, 'accept', target);
+    const changed = await this.store.setRole(corpId, target, 'member', {
+      actor: who.accountId, at: this.now(), action: 'accept', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -162,8 +166,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || row.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.removeMember(corpId, target);
-    await this.audit(corpId, who, 'decline', target);
+    const changed = await this.store.removeMember(corpId, target, {
+      actor: who.accountId, at: this.now(), action: 'decline', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -180,8 +186,10 @@ export class CorpService {
     if (actor.role === 'officer' && row.role === 'officer') {
       return { ok: false, code: 'E_FORBIDDEN' }; // officers don't outrank each other
     }
-    await this.store.removeMember(corpId, target);
-    await this.audit(corpId, who, 'kick', target);
+    const changed = await this.store.removeMember(corpId, target, {
+      actor: who.accountId, at: this.now(), action: 'kick', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -202,8 +210,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || (row.role !== 'member' && row.role !== 'officer')) {
       return { ok: false, code: 'E_NOT_MEMBER' };
     }
-    await this.store.setRole(corpId, target, role);
-    await this.audit(corpId, who, 'role', target, role);
+    const changed = await this.store.setRole(corpId, target, role, {
+      actor: who.accountId, at: this.now(), action: 'role', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -234,8 +244,10 @@ export class CorpService {
       await this.audit(corpId, who, 'disband');
       return { ok: true };
     }
-    await this.store.removeMember(corpId, who.accountId);
-    await this.audit(corpId, who, 'leave');
+    const changed = await this.store.removeMember(corpId, who.accountId, {
+      actor: who.accountId, at: this.now(), action: 'leave', from: mine.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -319,7 +331,7 @@ export class CorpService {
   private audit(
     corpId: string,
     who: CorpActor,
-    action: 'create' | 'accept' | 'decline' | 'kick' | 'role' | 'transfer' | 'leave' | 'disband',
+    action: 'transfer' | 'disband',
     target?: string,
     detail?: string,
   ): Promise<void> {

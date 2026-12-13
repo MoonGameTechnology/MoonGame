@@ -22,9 +22,8 @@ describe.skipIf(!url)('corporate database cutover', () => {
       await migrate(source);
       const corps = new PostgresCorpStore(source);
       const name = "Migration'); DROP TABLE corps;--";
-      const created = await corps.createCorp(name, 'head', 'Pilot');
+      const created = await corps.createCorp(name, 'head', 'Pilot', 10);
       if (!created.ok) throw Error('fixture');
-      await corps.appendAudit({ corpId: created.corpId, at: 10, actor: 'head', action: 'create' });
       const initial = await corps.infrastructure(created.corpId, 'head', 0);
       if (!initial.ok) throw Error('fixture');
       const prepared = await corps.prepareBuild(created.corpId, 'head', 0, { requestId: randomUUID(), buildingId: 'headquarters', expectedLevel: 0, price: initial.infrastructure.buildings[0]!.next!.price });
