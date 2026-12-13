@@ -148,6 +148,12 @@ Root/systemd rollout и ресурсная ёмкость VPS этой реал�
 
 ## Лицензии и обновления
 
+Grafana загружает поставляемый в полном образе плагин Prometheus и пропускает
+Tempo по `GF_PLUGINS_DISABLE_PLUGINS`. Вариант `-slim` убирает оба плагина.
+Скачивание плагинов на старте отключено. Smoke проверяет список доступных
+плагинов, чтение обзорного дашборда и запрос к Prometheus от имени Viewer после
+перезапуска.
+
 Upstream OSS без сторонних плагинов: Grafana/Loki — AGPLv3, Prometheus/Alloy —
 Apache-2.0, извлекаемый BusyBox — GPLv2. Исходники/лицензии:
 [Grafana](https://github.com/grafana/grafana), [Loki](https://github.com/grafana/loki),

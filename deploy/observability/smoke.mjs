@@ -160,6 +160,13 @@ try {
     stage = `spoofed-header denial ${path} status=${spoofed.status}`;
     assert.equal(spoofed.status, 401);
   }
+  stage = 'datasource plugin availability';
+  const plugins = await api('/api/plugins?type=datasource', { headers: admin });
+  assert.equal(plugins.status, 200);
+  const pluginIds = plugins.json().map((plugin) => plugin.id);
+  assert.ok(pluginIds.includes('prometheus'));
+  assert.ok(!pluginIds.includes('tempo'));
+
   stage = 'datasource provisioning and write denial';
   const ds = await api('/api/datasources', { headers: admin });
   assert.equal(ds.status, 200);
@@ -191,7 +198,7 @@ try {
     );
   }
   assert.ok(!(await api('/api/public/dashboards/unknown')).ok);
-  stage = 'Viewer role and restart persistence';
+  stage = 'Viewer role, dashboard query and restart persistence';
   const created = await api('/api/admin/users', {
     method: 'POST',
     headers: { ...admin, 'Content-Type': 'application/json' },
@@ -212,6 +219,28 @@ try {
   run([...compose, 'restart', ...services]);
   run([...compose, 'up', '--no-deps', '--wait', '--wait-timeout', '120', '-d', ...services]);
   assert.equal((await api('/api/user', { headers: viewer })).status, 200);
+  const dashboard = await api('/api/dashboards/uid/moongame-overview', { headers: viewer });
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.json().dashboard.uid, 'moongame-overview');
+  const metric = await api('/api/ds/query', {
+    method: 'POST',
+    headers: { ...viewer, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: 'now-5m',
+      to: 'now',
+      queries: [
+        {
+          refId: 'A',
+          datasource: { type: 'prometheus', uid: 'moongame-prometheus' },
+          expr: 'vector(1)',
+          instant: true,
+          range: false,
+        },
+      ],
+    }),
+  });
+  assert.equal(metric.status, 200);
+  assert.deepEqual(metric.json().results.A.frames[0].data.values[1], [1]);
   assert.equal((await api('/api/datasources', { headers: admin })).status, 200);
   console.log(
     'OBS-0.2 smoke OK: four healthy non-root containers, loopback/auth/proxy boundary, restart persistence; Game config unchanged.',
