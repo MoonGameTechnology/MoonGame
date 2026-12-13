@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import { currencyHtml } from './currencyIcons';
 import { cardRewardLabel } from './heroCardLabels';
 import type { AccountMail } from '../../packages/protocol/src/accountMail';
@@ -47,19 +48,20 @@ export async function openMailbox(
     body.innerHTML =
       letters
         .map((letter) => {
-          const rewards = [];
-          if (letter.sovereigns) rewards.push('◆ +' + letter.sovereigns.toLocaleString(LOCALE));
-          if (letter.warrants) rewards.push('⌖ +' + letter.warrants.toLocaleString(LOCALE));
+          const rewards: string[] = [];
+          const addReward = (label: string, icon = '') => rewards.push(`<strong>${icon}${currencyHtml(label)}</strong>`);
+          if (letter.sovereigns) addReward('◆ +' + letter.sovereigns.toLocaleString(LOCALE));
+          if (letter.warrants) addReward('⌖ +' + letter.warrants.toLocaleString(LOCALE));
           for (const [id, n] of Object.entries(letter.materials ?? {}))
-            rewards.push(t('meta.material.' + id) + ' ×' + n);
+            addReward(t('meta.material.' + id) + ' ×' + n, materialArt(id));
           if (letter.moduleId)
-            rewards.push(tData(data.modules[letter.moduleId]?.name ?? letter.moduleId));
+            addReward(tData(data.modules[letter.moduleId]?.name ?? letter.moduleId));
           const grant = letter.collection;
           const card = grant?.skillCard && cardRewardLabel(grant.skillCard);
-          if (card) rewards.push(card);
-          if (grant?.pursuitRank) rewards.push(tData('Interception Course') + ' · ' + grant.pursuitRank);
+          if (card) addReward(card);
+          if (grant?.pursuitRank) addReward(tData('Interception Course') + ' · ' + grant.pursuitRank);
           if (grant?.hero)
-            rewards.push(
+            addReward(
               tData(data.heroes[grant.hero]?.name ?? grant.hero) +
                 ' · ' +
                 (grant.copies
@@ -67,14 +69,14 @@ export async function openMailbox(
                   : t('collection.shards', { n: grant.shards })),
             );
           if (grant?.scientist)
-            rewards.push(
+            addReward(
               tData(data.scientists[grant.scientist]?.name ?? grant.scientist) +
                 ' · ' +
                 t('collection.shards', { n: grant.scientistShards ?? 0 }),
             );
           if (grant?.hull)
-            rewards.push(displayUnit(grant.hull) + ' · ' + t('collection.shards', { n: grant.hullShards ?? 0 }));
-          return `<article><time>${esc(new Date(letter.at).toLocaleDateString(LOCALE))}</time><h3>${esc(letter.subject ?? t(subjectKeys[letter.source]))}</h3><p>${rewards.map((reward) => `<strong>${currencyHtml(reward)}</strong>`).join(' ')}</p>${letter.claimedAt !== undefined ? `<small>✓ ${t('mail.credited')}</small>` : `<button class="btn-main" data-claim="${esc(letter.id)}">${t('mail.claim')}</button>`}</article>`;
+            addReward(displayUnit(grant.hull) + ' · ' + t('collection.shards', { n: grant.hullShards ?? 0 }));
+          return `<article><time>${esc(new Date(letter.at).toLocaleDateString(LOCALE))}</time><h3>${esc(letter.subject ?? t(subjectKeys[letter.source]))}</h3><p>${rewards.join(' ')}</p>${letter.claimedAt !== undefined ? `<small>✓ ${t('mail.credited')}</small>` : `<button class="btn-main" data-claim="${esc(letter.id)}">${t('mail.claim')}</button>`}</article>`;
         })
         .join('') || t('mail.empty');
   };

@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import type {
   CorpArsenalRecipe as Recipe,
   CorpArsenalProductionView as Recipes,
@@ -259,7 +260,7 @@ export function createCorpArmory(host: {
         const cost = Object.entries(r.materials)
           .map(
             ([id, n]) =>
-              `<small>${esc(t(CORP_MATERIAL_NAMES[id]!))} · ${nfmt(n)} · ${esc(t('corp.materials.have', { n: nfmt(catalog!.available[id] ?? 0) }))}</small>`,
+              `<small>${materialArt(id)}${esc(t(CORP_MATERIAL_NAMES[id]!))} · ${nfmt(n)} · ${esc(t('corp.materials.have', { n: nfmt(catalog!.available[id] ?? 0) }))}</small>`,
           )
           .join('');
         return `<li>${moduleCard(r.defId, cost + `<small>${esc(t('corp.armory.level', { n: r.warehouseLevel }))}</small>`)}<button class="btn-second" data-corpact="craft-item" data-corparg="${esc(r.defId)}" data-craft-quote="${esc(r.quote)}"${lock || loading || pending || !canCraft(r) ? ' disabled' : ''}>${esc(t('arsenal.craft'))}</button></li>`;

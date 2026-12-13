@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createSkillDialog } from './arsenalSkillDialog';
@@ -204,7 +205,7 @@ function goalHtml(s: ArsenalState): string {
   const chips = recipe.ingredients
     .map((i) => {
       const have = i.tradable + i.soulbound;
-      return `<span class="ar-mat${have >= i.required ? ' done' : ' short'}">${esc(materialName(view, i.materialId))} <b>${nfmt(have)}/${nfmt(i.required)}</b></span>`;
+      return `<span class="ar-mat${have >= i.required ? ' done' : ' short'}">${materialArt(i.materialId)}${esc(materialName(view, i.materialId))} <b>${nfmt(have)}/${nfmt(i.required)}</b></span>`;
     })
     .join('');
   return (
@@ -241,7 +242,7 @@ export function arsenalHtml(s: ArsenalState): string {
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const hint = category === 'skills'
     ? `<p class="ar-how">${esc(t('arsenal.skills.how'))}</p><details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
-    : category === 'heroes' || category === 'hulls' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
+    : category === 'heroes' || category === 'hulls' || category === 'materials' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
     shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
@@ -253,7 +254,7 @@ export function arsenalHtml(s: ArsenalState): string {
     (s.scientistShelf === 'failed' && (category === 'heroes' || category === 'all')
       ? statusHtml({ text: t('arsenal.scientist.failed'), error: true }, true) : '') +
     hint +
-    (tiles ? `<div class="ar-grid">${tiles}</div>` : empty) + '</div>' +
+    (tiles ? `<div class="ar-grid${category === 'materials' ? ' ar-materials' : ''}">${tiles}</div>` : empty) + '</div>' +
     (s.wide && s.tab !== 'skills' && category !== 'skills' ? `<aside class="ar-detail">${arsenalDetailHtml(s)}</aside>` : '') +
     '</div>' +
     arsenalDockHtml(category, dockCounts(s))
@@ -328,7 +329,7 @@ function workshopWayHtml(s: ArsenalState, view: MetaEconomyView, recipe: MetaRec
     .map((i) => {
       const have = i.tradable + i.soulbound;
       return (
-        `<div class="ar-mrow"><span>${esc(materialName(view, i.materialId))}</span>` +
+        `<div class="ar-mrow"><span>${materialArt(i.materialId)}${esc(materialName(view, i.materialId))}</span>` +
         `<b${have < i.required ? ' class="lack"' : ''}>${nfmt(have)}/${nfmt(i.required)}</b>${bar(percent(have, i.required), have >= i.required)}</div>`
       );
     })

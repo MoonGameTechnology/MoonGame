@@ -76,6 +76,7 @@ it('treasury contributions and building price explain stocks in both languages w
     setLocale(locale);
     const html = corpMaterialsHtml(bank(), false);
     expect(html.match(/data-corpact="contribute"/g)).toHaveLength(3);
+    expect(html.match(/art-material/g)).toHaveLength(3);
     expect(html).toContain(t('corp.materials.market'));
     expect(html).not.toContain('meta.material.');
     const paint = {
