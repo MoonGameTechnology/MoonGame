@@ -619,6 +619,7 @@ export const movementModule: GameModule = {
         fleet.resume = edge
           ? { toEdge: { from: edge.from, to: edge.to, t: edge.t }, ordered: true }
           : { to: payload.to!, ordered: true };
+        if (payload.attackApproach === true) fleet.resume.attackApproach = true;
         return null;
       }
       plan = legal.plan;
@@ -653,9 +654,7 @@ export const movementModule: GameModule = {
       const { fleetId, playerId } = args;
       const fleet = h.state.fleets[fleetId];
       if (!fleet || fleet.owner !== playerId) return 'E_NO_FLEET';
-      const target: MovePayload =
-        'toEdge' in args ? { fleetId, toEdge: args.toEdge } : { fleetId, to: args.to };
-      return setCourse(h, fleet, target, playerId, args.stopAtBorder === true);
+      return setCourse(h, fleet, args, playerId, args.stopAtBorder === true);
     });
 
     api.onAction('fleet.move', (action, h) => {

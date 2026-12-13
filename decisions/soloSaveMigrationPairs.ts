@@ -707,7 +707,7 @@ export const CORPORATE_MODULES_SOLO_MIGRATION = after(FLAGSHIP_MODULES_SOLO_MIGR
   toData: '0.1.115', toDataHash: '024a077d7ba301', toRules: '0a9196d5604088',
 });
 
-export const ATTACK_PATH_SOLO_MIGRATION = after(CORPORATE_MODULES_SOLO_MIGRATION, { toRules: '1e18451217bfe4' });
+export const ATTACK_PATH_SOLO_MIGRATION = after(CORPORATE_MODULES_SOLO_MIGRATION, { toRules: '1277718c9d3263' });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
