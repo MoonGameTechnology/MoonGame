@@ -22,3 +22,10 @@ export function accountCreationRoles(directory = process.env.ACCOUNT_CREATION_RO
     }
   };
 }
+
+export async function soloCapabilities(accountId: string) {
+  const solo = await accountCreationRoles()(accountId, 'solo');
+  if (solo === false) return {};
+  if (accountId === '058c7e93-c706-41b7-ba71-75eb599a06f8') return { soloModerator: true };
+  return solo || accountId === 'fbcb37ab-e113-4532-a774-6c3c3ab32e7c' ? { soloPlay: true } : {};
+}

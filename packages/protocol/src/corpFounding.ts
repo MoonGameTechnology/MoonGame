@@ -1,6 +1,6 @@
 export const CORP_FOUNDER_LEVEL = 10;
 
-/** Present only for an account with active premium. */
+/** Available with active premium or an explicit operator decision. */
 export interface CorpFoundingView {
   level: number;
   hasFounder: boolean;
