@@ -2787,6 +2787,7 @@ export const ru: Record<string, string> = {
   'fleet.console.load': 'Погрузка и выгрузка',
   'fleet.console.orders': 'Приказы',
   'fleet.console.shield.none': 'нет',
+  'fleet.console.no-slots': 'Без отсеков',
   'fleet.console.ships': 'кораблей: {n}',
   'fleet.console.unit': 'Подразделение',
 

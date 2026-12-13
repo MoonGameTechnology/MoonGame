@@ -11,9 +11,10 @@ export function corpFoundingHtml(
   if (!access) return '';
   const locked = !canFoundCorp(access);
   const reasons = [];
-  if (access.level < CORP_FOUNDER_LEVEL)
+  if (access.operatorDecision === false) reasons.push(t('err.forbidden'));
+  else if (access.level < CORP_FOUNDER_LEVEL)
     reasons.push(t('corp.create.level-required', { required: CORP_FOUNDER_LEVEL, current: access.level }));
-  if (!access.hasFounder) reasons.push(t('corp.create.founder-required'));
+  if (access.operatorDecision !== false && !access.hasFounder) reasons.push(t('corp.create.founder-required'));
 
   const hint = place === 'hub' ? 'cb-note' : 'chint';
   const reasonId = `corp-founding-reason-${place}`;

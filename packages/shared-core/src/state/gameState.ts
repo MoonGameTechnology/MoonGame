@@ -625,6 +625,8 @@ export interface FleetMovement {
    *  <1 means the journey stops at a point ON the lane: on arrival the fleet
    *  parks (`edge`) at this fraction instead of reaching node `to`. */
   endT?: number;
+  /** Visual route intent for a march issued with the Attack command. */
+  attackApproach?: true;
   /** Journey-wide park fraction carried across hops: when the LAST leg fires it
    *  parks at `parkT` (becomes that leg's `endT`). Absent = arrive at a node. */
   parkT?: number;
@@ -674,7 +676,7 @@ export interface FleetEdge {
 
 /** The target of an interrupted march (`Fleet.resume`, ROADS-8) — the same two shapes a
  *  `fleet.move` aims at: a node, or a point on a lane. */
-export type FleetResume = { to: PlanetId } | { toEdge: FleetEdge };
+export type FleetResume = ({ to: PlanetId } | { toEdge: FleetEdge }) & { attackApproach?: true };
 
 /** One ground lift in progress — see `Fleet.loading` (CARGO-1). A CLAIM, not custody:
  *  the units stay in the garrison until the hour is up, so nothing is ever in limbo. */

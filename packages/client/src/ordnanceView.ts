@@ -62,16 +62,20 @@ export function drawMissile(
   unit: string | undefined,
   label?: string,
   count = 1,
+  drawPath?: () => void,
 ): void {
   g.save();
   g.strokeStyle = color;
   g.fillStyle = color;
   g.lineWidth = 1.4;
-  g.setLineDash([3, 4]);
-  g.beginPath();
-  g.moveTo(at.x, at.y);
-  g.lineTo(to.x, to.y);
-  g.stroke();
+  if (drawPath) drawPath();
+  else {
+    g.setLineDash([3, 4]);
+    g.beginPath();
+    g.moveTo(at.x, at.y);
+    g.lineTo(to.x, to.y);
+    g.stroke();
+  }
   g.setLineDash([]);
   g.translate(at.x, at.y);
   g.rotate(Math.atan2(to.y - at.y, to.x - at.x));

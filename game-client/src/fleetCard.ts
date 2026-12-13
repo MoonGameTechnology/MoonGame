@@ -132,7 +132,7 @@ import { isSectorZeroRun } from './sectorRun';
 import { catalogPortraitHtml } from './shipArt';
 import { splitOne, SQUADRON_KIND_KEY, squadronCallsignOf, squadronCards } from './squadronPanel';
 import { termBody } from './termTip';
-import { estimatedRouteArrival } from './travelEta';
+import { fleetRouteArrival } from './fleetRouteTime';
 import { unitGlyphSvg } from './unitGlyphs';
 import { veteranTag } from './veteranChevrons';
 import { gatedOrder, wingOrder, wingOrdersHtml } from './wingOrders';
@@ -312,23 +312,18 @@ export function taskGroupPanelHtml(group: Fleet[]): string {
   return h;
 }
 
-/** Тайлы состава Bytro-стиля: силуэт-архетип в цвете стороны (наземные — портрет
- *  с подписью имени), счётчик, мини-бар корпуса стека и его числа
- *  «осталось/всего» (`decisions/unitTile.ts`, заказ владельца 2026-09-25). У корабля
- *  (`.ptile.ship`, заказ владельца 2026-11-17) счётчик и силуэт в одной строке, под ними —
- *  строка маленьких значков модулей и точек свободных отсеков. Тап по кораблю
- *  флота — карточка стека с отсеками и надетыми модулями (`shipCard.ts`), по наземному и
- *  по гарнизону мира — досье юнита. */
 /** Даёт ли выслуга силу в этом матче — тот же конфиг, на котором считает ядро (VET-6). */
 export function veteranPowerOn(): boolean {
   const s = game.world();
   return ctx(s.time, s).config?.veteranPower === true;
 }
+/** Один стек — одна кнопка с исходным индексом. На карте и в бою оставляем силуэт,
+ *  в консоли флота показываем портрет корабля и раскладку его отсеков. */
 export function unitTileHtml(
   u: UnitStack,
   owner: string | null,
   open: string,
-  named = false,
+  view: 'compact' | 'battle' | 'console' = 'compact',
   color = ownerColor(owner),
   bonus?: Partial<SlotCounts>,
 ): string {
@@ -340,15 +335,14 @@ export function unitTileHtml(
   const eff = effectiveStats(def, u, data);
   const hp = tileHp(stackPools(u, data).hull); // тот же зажим остатка, что в сводке (REFM-37)
   const ground = def.domain === 'ground';
-  const art = ground ? catalogPortraitHtml('u', u.unit, data, 'thumb') : '';
+  const faction = owner ? s.players[owner]?.faction : undefined;
+  const art = ground || view === 'console' ? catalogPortraitHtml('u', u.unit, data, 'thumb', faction) : '';
   const icon =
     art ||
     (ground
       ? `<span class="pt-ic">${unitIcon(u.unit, data)}</span>`
-      : `<span class="pt-ic">${unitGlyphSvg(def, { unitId: u.unit, ownerFaction: owner ? s.players[owner]?.faction : undefined, color, shield: (eff.shield ?? 0) > 0, px: 28 })}</span>`);
-  // Наземные портреты сохраняют подпись; корабль узнаётся по силуэту, имя — в подсказке.
-  // Окно флота на ПК (`named`) подписывает и корабли — так на макете владельца.
-  const caption = ground || named ? `<span class="pt-n">${esc(name)}</span>` : '';
+      : `<span class="pt-ic">${unitGlyphSvg(def, { unitId: u.unit, ownerFaction: faction, color, shield: (eff.shield ?? 0) > 0, px: 28 })}</span>`);
+  const caption = ground || view !== 'compact' ? `<span class="pt-n">${esc(name)}</span>` : '';
   // Ветеран — своя плитка (стеки разной выслуги не сливаются) с шевронами степени.
   const vet = veteranMark(u, data, veteranPowerOn());
   const vetTag = vet ? veteranTag(vet, 'pt-vet') : '';
@@ -358,16 +352,25 @@ export function unitTileHtml(
   if (ground) {
     return `<button class="ptile${art ? ' with-art' : ''}${vet ? ' vet' : ''}" ${attrs}>${icon}${vetTag}${caption}${count}${hpHtml}</button>`;
   }
+  if (view === 'console') {
+    const damage = hp.low ? ' critical' : hp.cur < hp.max ? ' damaged' : '';
+    return `<button class="ptile ship${vet ? ' vet' : ''}${damage}" ${attrs}>` +
+      `<span class="fc-portrait">${icon}${vetTag}</span><span class="fc-caption">${caption}${count}</span>` +
+      tileModulesHtml(u, bonus, true) + `<span class="fc-health">${hpHtml}</span></button>`;
+  }
   // Счётчик и шевроны — в одной строке с силуэтом, по бокам от него: своя строка под ×N
   // делала плитку на треть выше (заказ владельца 2026-11-17 «ещё компактнее»).
   return `<button class="ptile ship${vet ? ' vet' : ''}" ${attrs}><span class="pt-top">${count}${icon}${vetTag}</span>${caption}${tileModulesHtml(u, bonus)}${hpHtml}</button>`;
 }
 /** Модули корабля на плитке (RULES-2.1 / SM-0.3: два крейсера с разными модулями — разные
  *  стеки): что показать — `tileModuleRow`, рисунок — тот же, что в конструкторе, только
- *  маленький и одного цвета. Имя модуля — в подсказке, полная картина — в карточке корабля.
+ *  маленький. В консоли сохранены цвета модулей. Имя модуля — в подсказке, полная картина — в карточке корабля.
  *  Строка стоит и пустой: плитки одного ряда держат одну высоту. */
-function tileModulesHtml(u: UnitStack, bonus?: Partial<SlotCounts>): string {
+function tileModulesHtml(u: UnitStack, bonus?: Partial<SlotCounts>, showEmpty = false): string {
   const row = tileModuleRow(u, data, bonus);
+  if (showEmpty && !row.modules.length && !row.free) {
+    return `<span class="pt-mods fc-no-slots">${esc(t('fleet.console.no-slots'))}</span>`;
+  }
   const nameOf = (m: string): string => esc(tData((data.modules[m] ?? data.corporateModules?.[m])?.name ?? m));
   const marks = row.modules
     .map(
@@ -382,7 +385,7 @@ function tileModulesHtml(u: UnitStack, bonus?: Partial<SlotCounts>): string {
       : '';
   return `<span class="pt-mods">${marks}${'<span class="pt-free"></span>'.repeat(row.free)}${more}</span>`;
 }
-function fleetTilesHtml(f: Fleet, stacks: UnitStack[], named = false): string {
+function fleetTilesHtml(f: Fleet, stacks: UnitStack[], view: 'compact' | 'console' = 'compact'): string {
   const tiles = stacks
     .map((u, index) => {
       const def = data.units[u.unit];
@@ -393,7 +396,7 @@ function fleetTilesHtml(f: Fleet, stacks: UnitStack[], named = false): string {
           : `data-codex="u:${esc(u.unit)}"`;
       const bonus =
         def.domain === 'ground' ? undefined : stackBonusSlots(game.world(), f.id, u, data);
-      return unitTileHtml(u, f.owner, open, named, ownerColor(f.owner), bonus);
+      return unitTileHtml(u, f.owner, open, view, ownerColor(f.owner), bonus);
     })
     .join('');
   // Корабли встают ровной сеткой одинаковых плиток; десант с портретами держит прежний ряд.
@@ -711,7 +714,7 @@ function fleetMinesRowHtml(f: Fleet): string {
  *  когда на борту есть десант, зональное ПВО не считает пустые стопки (они остаются
  *  в составе, но стволов у них нет) и не пишется нулём, а пустая полоса не рисуется
  *  совсем — заголовок без меток выглядит поломкой, а не спокойствием. */
-function fleetEffectsHtml(f: Fleet, boosted: boolean, nTr: number): string {
+function fleetEffectsHtml(f: Fleet, boosted: boolean, nTr: number, inline = false): string {
   const s = game.world();
   const ME = game.me();
   const pd = fleetPointDefense(f, data);
@@ -736,7 +739,9 @@ function fleetEffectsHtml(f: Fleet, boosted: boolean, nTr: number): string {
   // (`decisions/bombardTimer.ts`). Слова — в подсказке, как и в шапке мира; отсчёт и
   // подсказка — живые узлы (`liveTimers.ts`), иначе карточка пересобиралась бы с часами.
   const volleyAt = fleetVolleyAt(s, f, ME);
-  let h = `<div class="sec">${t('effect.title')}</div><div class="row effects">`;
+  let h = inline
+    ? `<div class="row effects" role="group" aria-label="${esc(t('effect.title'))}">`
+    : `<div class="sec">${t('effect.title')}</div><div class="row effects">`;
   for (const tag of tags) {
     if (tag.kind === 'point-defense' && f.owner === ME && (f.pdCooldownUntil ?? 0) > s.time) {
       h += `<span class="effect-tag">${effectTagText(tag)} · ${liveTimerHtml(f.pdCooldownUntil!, 'hms')}</span>`;
@@ -814,9 +819,7 @@ function fleetRouteHtml(f: Fleet, boosted: boolean): string {
   if (f.movement) {
     const mv = f.movement;
     const dest = journeyDestination(mv);
-    const arrivesAt = mv.path?.length || dest !== mv.to
-      ? estimatedRouteArrival(s, f, mv, ctx(s.time, s), boosted)
-      : mv.arrivesAt;
+    const arrivesAt = fleetRouteArrival(s, f, mv, boosted);
     return `<div class="row">${t('side.fleet.enroute', { dest: `<b>${esc(placeName(dest))}</b>` })} <b class="pn-eta" data-fleet="${esc(f.id)}" data-arrive="${arrivesAt}"${arrivesAt > mv.arrivesAt ? ' data-estimated' : ''}>…</b>${boosted ? ' <span class="dim">⚡</span>' : ''}</div>`;
   }
   if (f.edge) {
@@ -1008,13 +1011,12 @@ function fleetConsoleHtml(f: Fleet): string {
     `<section class="fc-comp">` +
     columnTitleHtml(
       t('fleet.console.composition'),
-      `<span class="fc-info" title="${info}" aria-label="${info}">${holoIcon('info')}</span>`,
+      `<span class="fc-info" title="${info}" aria-label="${info}">${holoIcon('info')}</span>` +
+        fleetEffectsHtml(f, boosted, nTr, true),
     ) +
     statGridHtml(stats) + formationWarning(sm.formation, f) +
-    fleetEffectsHtml(f, boosted, nTr) +
     fleetMinesRowHtml(f) + fleetRadarRowHtml(f, s, ME, data) +
-    fleetTilesHtml(f, f.units, true) +
-    fleetRouteHtml(f, boosted) +
+    fleetTilesHtml(f, f.units, 'console') +
     (f.battleId ? fleetBattleRowHtml(f.battleId) : '') +
     `</section>`;
 
@@ -1024,7 +1026,10 @@ function fleetConsoleHtml(f: Fleet): string {
   const ownWorld = !!here && docked && groundSummaryShown(here.owner, ME);
   const rows: TroopRow[] = groundRowsAt(ownWorld ? here!.garrison : [], f.landing ?? []).map(
     (r) => ({
-      icon: unitIconHtml(r.unit, data, youColor, 16, s.players[ME]?.faction),
+      icon: ownWorld
+        ? ''
+        : catalogPortraitHtml('u', r.unit, data, 'thumb') ||
+          unitIconHtml(r.unit, data, youColor, 16, s.players[ME]?.faction),
       name: displayUnit(r.unit),
       planet: ownWorld ? r.planet : null,
       aboard: r.aboard,
@@ -1042,13 +1047,13 @@ function fleetConsoleHtml(f: Fleet): string {
   // Пустой трюм колонку не рисует (`fleetLandShown`): ⇅ тогда стоит в «Приказах».
   if (land && fleetLandShown(f)) body += `<section class="fc-land">${land}</section>`;
 
-  // Низ окна: герой на борту и его вклад (слева); «Подробнее о флоте» ставит ряд команд.
+  // Низ окна: маршрут, герой на борту и его вклад (слева); «Подробнее о флоте» ставит ряд команд.
   // Вклад — строка героя из разбора ядра: база ауры и пассивки рядом с ним одним числом.
   // Написанные «+5%» врали бы, стоило герою взять пассивку.
   const heroName = fleetHeroName(f);
   const heroPct = mods?.fire.sources.find((x) => x.source === 'hero')?.pct;
   body +=
-    `<div class="fc-foot">` +
+    `<div class="fc-foot">` + fleetRouteHtml(f, boosted) +
     (heroName !== null
       ? `<span class="fc-aura">${holoIcon('sun')}<b>${esc(heroName)}</b>` +
         (heroPct ? `<span>${esc(t('fleet.console.aura', { p: pctText(heroPct) }))}</span>` : '') +

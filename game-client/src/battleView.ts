@@ -156,7 +156,7 @@ export function initBattleView(host: BattleViewHost): void {
               side.ref?.kind === 'fleet' && side.mine
                 ? `data-shipcard="${esc(side.ref.fleetId)}|${index}"`
                 : `data-codex="u:${esc(u.unit)}"`;
-            return unitTileHtml(u, side.owner, open, true, color);
+            return unitTileHtml(u, side.owner, open, 'battle', color);
           })
           .join(''),
       fleetName: fleetCallsign,

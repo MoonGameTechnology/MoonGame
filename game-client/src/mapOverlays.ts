@@ -11,11 +11,13 @@
  * был бы циклом. Зовут его кадр `renderMap()` и прицелы `mapAim.ts`: круги и уголки у них
  * те же.
  */
+import { attackPathColor, strokeAttackPath } from './attackPath';
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
-import { legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
+import { getStance, journeyDestination, legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
 import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
 import { queueFlightTag, flightEta } from './flightTag';
+import { fleetRouteArrival } from './fleetRouteTime';
 import { drawFlightFormation } from '../../packages/client/src/flightFormation';
 import { drawShipShape } from '../../packages/client/src/shipShapes';
 import { rgba } from '../../packages/client/src/holoDraw';
@@ -34,7 +36,7 @@ import { fxBlur, fxBreath } from './graphicsPrefs';
 import { rallyAim, selFleet, selFleets, selPlanet, selStrike, strikeAim } from './interaction';
 import { cam, visible, world, worldDist } from './mapCamera';
 import { known, vision } from './mapFog';
-import { ABILITY_RING, CORR_LIVE, CORR_ONCE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
+import { ABILITY_RING, CORR_LIVE, CORR_ONCE, HOSTILE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
 import { bracketStrokes } from './mapShapes';
 import { squadronCallsignOf } from './squadronPanel';
 import { strikeTrails } from './strikeTrail';
@@ -187,6 +189,10 @@ export function drawFleetRoutes() {
   const cx = game.ctx();
   const s = game.world();
   const ME = game.me();
+  const now = game.now();
+  const clock = performance.now();
+  const pursuits = new Set(Object.values(s.heroes ?? {}).flatMap((h) =>
+    h.pursuit && h.pursuit.until > now ? [h.pursuit.fleetId] : []));
   for (const f of Object.values(s.fleets)) {
     // Чей маршрут виден, где он кончается и как выглядит — `fleetRoute.ts` (REFM-95);
     // здесь остаётся проекция мировых точек на экран.
@@ -194,22 +200,35 @@ export function drawFleetRoutes() {
     const start = fleetOriginPx(f);
     if (!start) continue;
     const sel = selFleet === f.id || selFleets.has(f.id);
+    if ((cam.scale >= 0.9 || sel) && visible(start, 0)) {
+      const left = fleetRouteArrival(s, f, f.movement) - now;
+      if (left > 0) queueFlightTag({ at: start, colour: ownerColor(f.owner), eta: flightEta(left) });
+    }
     // Путь впереди — по ДОРОГАМ, тем же правилом развилок, что водит флот ядро
     // (`roadAhead`, ROADS-2): линия не обещает дорогу, по которой флот не полетит.
-    const ahead = roadAhead(s, f.movement, legT(f.movement, game.now())).slice(1);
+    const ahead = roadAhead(s, f.movement, legT(f.movement, now)).slice(1);
     const pts = [{ x: start.x, y: start.y }, ...ahead.map((p) => world(p))];
     if (pts.length < 2) continue;
     const stroke = routeStroke(sel);
+    // The chain driver consumes the move as soon as the fleet departs.
+    const steps = s.orders?.[f.id]?.steps;
+    const head = steps?.[0];
+    const assault = head?.kind === 'assault' ||
+      (head?.kind === 'move' && head.to === journeyDestination(f.movement) && steps?.[1]?.kind === 'assault');
+    const attack = f.movement.attackApproach || assault || pursuits.has(f.id);
     cx.save();
-    cx.setLineDash([4, 6]);
-    cx.strokeStyle = rgba(LOCK, stroke.alpha);
-    cx.lineWidth = stroke.width;
-    cx.shadowColor = LOCK;
+    cx.strokeStyle = attack ? attackPathColor(clock) : rgba(LOCK, stroke.alpha);
+    cx.lineWidth = attack && !sel ? 1.5 : stroke.width;
+    cx.shadowColor = attack ? HOSTILE : LOCK;
     cx.shadowBlur = fxBlur(stroke.blur);
-    cx.beginPath();
-    cx.moveTo(pts[0]!.x, pts[0]!.y);
-    for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i]!.x, pts[i]!.y);
-    cx.stroke();
+    if (attack) strokeAttackPath(cx, pts, clock);
+    else {
+      cx.setLineDash([4, 6]);
+      cx.beginPath();
+      cx.moveTo(pts[0]!.x, pts[0]!.y);
+      for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i]!.x, pts[i]!.y);
+      cx.stroke();
+    }
     const d = pts[pts.length - 1]!;
     cx.setLineDash([]);
     cx.beginPath();
@@ -328,7 +347,14 @@ export function drawStrikeTrails(now: number): void {
   const s = game.world();
   const ME = game.me();
   const flightNow = game.now();
-  const trails = strikeTrails(s.strikes, { me: ME, now: flightNow, basePos: strikeBasePos });
+  const trails = strikeTrails(s.strikes, {
+    me: ME, now: flightNow, basePos: strikeBasePos,
+    hostileLanding: (id) => {
+      if (!known(id)) return false;
+      const owner = s.planets[id]?.owner;
+      return owner === null || (!!owner && owner !== ME && getStance(s, ME, owner) === 'war');
+    },
+  });
   resetDrawnWings();
   if (!trails.length) return;
   cx.save();
@@ -344,15 +370,19 @@ export function drawStrikeTrails(now: number): void {
     // Выбранная эскадра (SHU-6.14) ярче любой ноги: игрок смотрит на её курс.
     const picked = tr.id === selStrike;
     const alpha = picked ? 0.85 : tr.leg === 'back' ? 0.3 : 0.55;
-    cx.strokeStyle = rgba(R_WING, alpha);
-    cx.lineWidth = 1.1;
+    cx.lineWidth = tr.attack ? 1.6 : 1.1;
+    cx.shadowColor = tr.attack ? HOSTILE : R_WING;
+    cx.shadowBlur = fxBlur(6);
+    if (tr.attack) strokeAttackPath(cx, [m, b], now);
+    else {
+      cx.strokeStyle = rgba(R_WING, alpha);
+      cx.beginPath();
+      cx.moveTo(a.x, a.y);
+      cx.lineTo(b.x, b.y);
+      cx.stroke();
+    }
     cx.setLineDash([]);
     cx.shadowColor = R_WING;
-    cx.shadowBlur = fxBlur(6);
-    cx.beginPath();
-    cx.moveTo(a.x, a.y);
-    cx.lineTo(b.x, b.y);
-    cx.stroke();
     // Тот же корпус, что в ангаре: перехватчик, бомбардировщик или десантный челнок.
     // Фильтр своих вылетов уже выполнен в strikeTrails; чужой состав сюда не попадает.
     const ang = pose?.heading ?? Math.atan2(b.y - a.y, b.x - a.x);

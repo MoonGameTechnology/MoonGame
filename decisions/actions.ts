@@ -41,15 +41,16 @@ export const act = (playerId: string, type: string, payload: unknown): Action =>
   issuedAt: 0,
 });
 
-export const moveFleet = (playerId: string, fleetId: string, to: string) =>
-  act(playerId, 'fleet.move', { fleetId, to });
+export const moveFleet = (playerId: string, fleetId: string, to: string, attackApproach = false) =>
+  act(playerId, 'fleet.move', { fleetId, to, ...(attackApproach && { attackApproach: true }) });
 /** March to a continuous point ON a lane (Bytro-style): the army routes to the
  *  road and parks at fraction `t` along (`from`,`to`) instead of at a node. */
 export const moveFleetEdge = (
   playerId: string,
   fleetId: string,
   edge: { from: string; to: string; t: number },
-) => act(playerId, 'fleet.move', { fleetId, toEdge: edge });
+  attackApproach = false,
+) => act(playerId, 'fleet.move', { fleetId, toEdge: edge, ...(attackApproach && { attackApproach: true }) });
 export const stopFleet = (playerId: string, fleetId: string) =>
   act(playerId, 'fleet.stop', { fleetId });
 // A single orbit (GDD §7.4): the only value is 'near' — "enter orbit".

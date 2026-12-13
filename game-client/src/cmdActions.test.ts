@@ -755,8 +755,8 @@ describe('REFM-227 — бой по выбранной цели', () => {
     expect(engaged()).toEqual(
       [game.engageFleet('p1', fleet.id, enemy.id), game.engageFleet('p1', 'y', enemy.id)].map(bare),
     );
-    expect(orders()).toContainEqual(bare(game.moveFleet('p1', 'x', home.id)));
-    expect(orders()).not.toContainEqual(bare(game.moveFleet('p1', 'y', home.id)));
+    expect(orders()).toContainEqual(bare(game.moveFleet('p1', 'x', home.id, true)));
+    expect(orders()).not.toContainEqual(bare(game.moveFleet('p1', 'y', home.id, true)));
     // В войне каждый выбранный флот у цели получает собственный приказ открыть огонь.
     // Стойку ставим прямо в мир: объявление войны приказом само завязало бы бой у цели.
     env.world = {
@@ -773,7 +773,7 @@ describe('REFM-227 — бой по выбранной цели', () => {
     ca.engageTarget({ ...enemy, location: null, movement: {
       from: home.id, to, departedAt: -100, arrivesAt: 100,
     } });
-    expect(orders()).toContainEqual(bare(game.moveFleetEdge('p1', fleet.id, { from: home.id, to, t: 0.5 })));
+    expect(orders()).toContainEqual(bare(game.moveFleetEdge('p1', fleet.id, { from: home.id, to, t: 0.5 }, true)));
     // Неизвестная позиция: приказа нет.
     sent.length = 0;
     ca.engageTarget({ ...env.world.fleets[enemy.id]!, location: null });

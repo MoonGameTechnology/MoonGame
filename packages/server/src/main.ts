@@ -691,7 +691,7 @@ const server = createMultiplayerServer({
         });
         if (vk) registerVkLogin(scope, vk, stores.userStore, signSession);
         if (discordOn) mountDiscordOAuth(scope, { verifyRegistration, users: stores.userStore, signSession, onRegistered, fallbackOrigin: allowedOrigins?.[0] });
-        registerMatchApi(scope, { ...matchApi, ...(identify ? { pressEnabled: true } : {}), privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env) });
+        registerMatchApi(scope, { ...matchApi, ...(identify ? { pressEnabled: true } : {}), privateRooms: privateMatches(stores.metaEconomy, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => stores.accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env), canConfigure: matchCreationAccess(process.env, false) ?? (() => false) });
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
         if (identify) {

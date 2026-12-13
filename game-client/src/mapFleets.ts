@@ -11,6 +11,7 @@
  * `main.ts`, и импорт оттуда был бы циклом. Слои зовёт кадр `renderMap()`.
  */
 import { commanderFace } from './commanderPortrait';
+import { strokeAttackPath } from './attackPath';
 import { effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
@@ -302,14 +303,8 @@ export function drawFleets(now: number, lod: MapLod): void {
       const target = s.planets[f.location];
       if (target && isActivelyBombarding(s, f, (a, b) => getStance(s, a, b) === 'war', data)) {
         const pc = world(target.position);
-        cx.strokeStyle = rgba('#ffb15f', 0.32);
         cx.lineWidth = 1;
-        cx.setLineDash([3, 4]);
-        cx.beginPath();
-        cx.moveTo(A.x, A.y);
-        cx.lineTo(pc.x, pc.y);
-        cx.stroke();
-        cx.setLineDash([]);
+        strokeAttackPath(cx, [A, pc], now);
         if (motionOn()) {
           const clock = game.clock() + phaseOfId(f.id) * 1000;
           const radius = detail > 0 ? 11.6 * artScale(detail) : lod.markerRadius;

@@ -97,6 +97,14 @@ describe('вкладка «Корпорация»: что стоит вмест�
     expect(html).toContain('data-corpact="apply" data-corparg="c9"');
   });
 
+  it('разрешение основателя открывает создание на первом уровне без премиума', () => {
+    const html = corpHubHtml(paint({ state: 'none', me: null, corp: null,
+      founding: { level: 1, hasFounder: false, operatorDecision: true } }));
+    expect(html).toMatch(/data-corpact="create" type="button">/);
+    expect(html).toContain('data-corpdraft=');
+    expect(html).not.toContain('🔒');
+  });
+
   it.each([
     { access: null, level: false, addon: false },
     { access: { level: 9, hasFounder: true }, level: true, addon: false },

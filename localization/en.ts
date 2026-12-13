@@ -2780,6 +2780,7 @@ export const en: Record<string, string> = {
   'fleet.console.load': 'Load and unload',
   'fleet.console.orders': 'Orders',
   'fleet.console.shield.none': 'none',
+  'fleet.console.no-slots': 'No bays',
   'fleet.console.ships': 'ships: {n}',
   'fleet.console.unit': 'Unit',
 

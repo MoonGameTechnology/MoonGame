@@ -2671,6 +2671,7 @@ export const ja: Record<string, string> = {
   'fleet.console.load': '積み込みと降ろし',
   'fleet.console.orders': '命令',
   'fleet.console.shield.none': 'なし',
+  'fleet.console.no-slots': 'スロットなし',
   'fleet.console.ships': '艦数:{n}',
   'fleet.console.unit': 'ユニット',
 
