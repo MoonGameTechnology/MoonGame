@@ -206,10 +206,10 @@ export function engageTarget(target: Fleet): void {
     const accepted = playerOrder(engageFleet(ME, id, target.id));
     if (accepted && !individual) break;
   }
-  for (const id of plan.march) playerOrder(moveFleet(ME, id, target.location!));
+  for (const id of plan.march) playerOrder(moveFleet(ME, id, target.location!, true));
   if (plan.adrift) {
     const point = fleetLanePoint(target);
-    if (point) tryMoveEdgeGroup(fleets.map(f => f.id), point);
+    if (point) tryMoveEdgeGroup(fleets.map(f => f.id), point, true, true);
     else game.note(t('hint.engage-in-flight'));
   }
 }

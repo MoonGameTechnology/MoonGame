@@ -15,6 +15,7 @@ import { rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardS
  * циклом. Рисовалки зовёт кадр `renderMap()`; список целей «Атаки» и базы перелёта нужны и
  * нажатию, `main.ts` отдаёт их `mapInput.ts`.
  */
+import { attackPathColor } from './attackPath';
 import { fleetCombatOrdersEnabled } from './matchRulesCatalog';
 import type { ClosedSky, Fleet, GameState, ShuttleStrike, Squadron, StrikeBase } from '../../packages/shared-core/src/index';
 import {
@@ -436,7 +437,7 @@ export function drawAimPreview(now: number) {
   const tip = foeAim ? { x: foeAim.x, y: foeAim.y } : aimTip(target, pointer);
   const ink = foeAim ? HOSTILE : LOCK;
   cx.save();
-  cx.strokeStyle = rgba(ink, foeAim ? 0.85 : 0.6);
+  cx.strokeStyle = foeAim ? attackPathColor(now) : rgba(ink, 0.6);
   cx.lineWidth = foeAim ? 1.8 : 1.4;
   cx.setLineDash(foeAim ? [6, 5] : [3, 5]);
   cx.shadowColor = ink;

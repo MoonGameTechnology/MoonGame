@@ -625,6 +625,8 @@ export interface FleetMovement {
    *  <1 means the journey stops at a point ON the lane: on arrival the fleet
    *  parks (`edge`) at this fraction instead of reaching node `to`. */
   endT?: number;
+  /** Visual route intent for a march issued with the Attack command. */
+  attackApproach?: true;
   /** Journey-wide park fraction carried across hops: when the LAST leg fires it
    *  parks at `parkT` (becomes that leg's `endT`). Absent = arrive at a node. */
   parkT?: number;

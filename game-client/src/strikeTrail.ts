@@ -63,6 +63,7 @@ export interface StrikeTrail {
   at: XY;
   leg: ShuttleStrike['leg'];
   arrivesAt: number;
+  attack?: true;
   patrolRadius?: number;
   /** Сколько бортов идёт — подпись значка. */
   machines: number;
@@ -130,6 +131,7 @@ export function strikeTrails(
       to,
       at: lerp(from, to, k),
       leg: st.leg,
+      ...(st.leg === 'out' && (st.target.kind === 'planet' || st.target.kind === 'fleet') ? { attack: true as const } : {}),
       arrivesAt: st.arrivesAt,
       ...(st.leg === 'patrol' && st.patrol ? { patrolRadius: st.patrol.radius } : {}),
       machines: st.units.reduce((n: number, u) => n + Math.max(0, u.count), 0),

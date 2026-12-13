@@ -412,7 +412,7 @@ describe('REFM-233 — прицелы и цели на карте', () => {
     env.pointer = { x: target.x + 2, y: target.y };
     aim.drawAimPreview(0);
     const path = frame.named('stroke')[0]!;
-    expect(path.stroke).toBe(rgba(palette.HOSTILE, 0.85));
+    expect(path.stroke).toBe(rgba(palette.HOSTILE, 0.77));
     expect(path.width).toBe(1.8);
     expect(frame.named('setLineDash')[0]!.args).toEqual([[6, 5]]);
     // Путь идёт до мира цели, кружок — на самой цели.

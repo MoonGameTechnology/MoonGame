@@ -11,6 +11,7 @@
  * был бы циклом. Зовут его кадр `renderMap()` и прицелы `mapAim.ts`: круги и уголки у них
  * те же.
  */
+import { attackPathColor } from './attackPath';
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
 import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
@@ -34,7 +35,7 @@ import { fxBlur, fxBreath } from './graphicsPrefs';
 import { rallyAim, selFleet, selFleets, selPlanet, selStrike, strikeAim } from './interaction';
 import { cam, visible, world, worldDist } from './mapCamera';
 import { known, vision } from './mapFog';
-import { ABILITY_RING, CORR_LIVE, CORR_ONCE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
+import { ABILITY_RING, CORR_LIVE, CORR_ONCE, HOSTILE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
 import { bracketStrokes } from './mapShapes';
 import { squadronCallsignOf } from './squadronPanel';
 import { strikeTrails } from './strikeTrail';
@@ -202,9 +203,9 @@ export function drawFleetRoutes() {
     const stroke = routeStroke(sel);
     cx.save();
     cx.setLineDash([4, 6]);
-    cx.strokeStyle = rgba(LOCK, stroke.alpha);
+    cx.strokeStyle = f.movement.attackApproach ? attackPathColor(performance.now()) : rgba(LOCK, stroke.alpha);
     cx.lineWidth = stroke.width;
-    cx.shadowColor = LOCK;
+    cx.shadowColor = f.movement.attackApproach ? HOSTILE : LOCK;
     cx.shadowBlur = fxBlur(stroke.blur);
     cx.beginPath();
     cx.moveTo(pts[0]!.x, pts[0]!.y);
@@ -344,15 +345,17 @@ export function drawStrikeTrails(now: number): void {
     // Выбранная эскадра (SHU-6.14) ярче любой ноги: игрок смотрит на её курс.
     const picked = tr.id === selStrike;
     const alpha = picked ? 0.85 : tr.leg === 'back' ? 0.3 : 0.55;
-    cx.strokeStyle = rgba(R_WING, alpha);
-    cx.lineWidth = 1.1;
-    cx.setLineDash([]);
-    cx.shadowColor = R_WING;
+    cx.strokeStyle = tr.attack ? attackPathColor(now) : rgba(R_WING, alpha);
+    cx.lineWidth = tr.attack ? 1.6 : 1.1;
+    cx.setLineDash(tr.attack ? [6, 5] : []);
+    cx.shadowColor = tr.attack ? HOSTILE : R_WING;
     cx.shadowBlur = fxBlur(6);
     cx.beginPath();
-    cx.moveTo(a.x, a.y);
+    cx.moveTo(tr.attack ? m.x : a.x, tr.attack ? m.y : a.y);
     cx.lineTo(b.x, b.y);
     cx.stroke();
+    cx.setLineDash([]);
+    cx.shadowColor = R_WING;
     // Тот же корпус, что в ангаре: перехватчик, бомбардировщик или десантный челнок.
     // Фильтр своих вылетов уже выполнен в strikeTrails; чужой состав сюда не попадает.
     const ang = pose?.heading ?? Math.atan2(b.y - a.y, b.x - a.x);

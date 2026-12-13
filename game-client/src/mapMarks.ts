@@ -12,6 +12,7 @@
  * задачи с цепочкой главы модуль получает хуками {@link initMapMarks}: они живут в
  * `main.ts`, и импорт оттуда был бы циклом. Рисовалки зовёт кадр `renderMap()`.
  */
+import { attackPathColor } from './attackPath';
 import { commanderFace } from './commanderPortrait';
 import { legEndT, roadAhead, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
@@ -226,7 +227,7 @@ export function drawMissiles(): void {
     const flight = f.flight!;
     const colour = ownerColor(f.owner);
     const unit = f.units[0]!.unit;
-    drawMissile(cx, c, world(flight.to), colour, unit, undefined, count);
+    drawMissile(cx, c, world(flight.to), colour, unit, undefined, count, attackPathColor(game.clock()));
     if (cam.scale >= 0.8) {
       const ownLabel = unit === 'cruise_missile' ? t('map.flight.cruiseShort') : displayUnit(unit);
       const label = f.owner === ME ? ownLabel : t('mine.incoming');
