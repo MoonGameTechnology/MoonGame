@@ -55,7 +55,8 @@ describe('profile editor and public portrait', () => {
       expect(html).toContain('<span class="ar-art"><span class="ps-medal"');
       expect(html).toContain('<template><h3>');
       expect(html).toContain('class="earned" aria-current="true">II · 10');
-      expect(html).not.toMatch(/<details|<summary/);
+      expect(html).toMatch(/<details class="ps-achievements">\s*<summary>[^<]+<\/summary>\s*<details class="ps-medal-section">/);
+      expect(html.match(/<details/g)).toHaveLength(2);
     }
     expect(publicView).toContain('>II</i>');
     expect(publicView).not.toContain('>III</i>');

@@ -910,3 +910,28 @@
 #profile .ps-public-medals > .ps-season-medal {
   border-color: color-mix(in srgb, var(--cur-sovereigns) 55%, transparent);
 }
+
+#profile .ps-achievements summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--sf-edge);
+  border-radius: 10px;
+  background: var(--sf-card);
+  color: var(--sf-head);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+#profile .ps-achievements summary::-webkit-details-marker { display: none; }
+#profile .ps-achievements summary:focus-visible { outline: 2px solid var(--sf-accent); }
+#profile .ps-achievements summary::after {
+  content: ''; margin-left: auto; width: 8px; height: 8px;
+  border: solid var(--sf-accent); border-width: 0 2px 2px 0; transform: rotate(-45deg);
+}
+#profile .ps-achievements [open] > summary::after,
+#profile .ps-achievements[open] > summary::after { transform: rotate(45deg); }
+#profile .ps-medal-section, #profile .ps-medal-section .ps-public-medals { margin-top: 10px; }
+#profile .ps-medal-section summary { margin-left: 12px; }

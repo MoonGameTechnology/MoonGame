@@ -272,7 +272,13 @@ export function profileStudioHtml(profile: PlayerProfile, state: StudioState, ca
         `<h3>${t('profile.slots')}</h3><p>${t('profile.choose-slot')}</p>${orderEditor(profile, state.selected, disabled)}${collection}`,
       ) +
       panel('career', career)
-    : publicMedals;
+    : `<details class="ps-achievements">
+        <summary>${esc(t('news.filter.ach'))}</summary>
+        <details class="ps-medal-section">
+          <summary>${esc(t('profile.tab.medals'))}<span>${worn.length + (profile.seasonMedals?.length ?? 0)}</span></summary>
+          ${publicMedals}
+        </details>
+      </details>`;
   return `<section class="ps-studio"><p class="ps-notice" role="status" aria-live="polite">${esc(state.notice)}</p><div class="ps-layout">${stage}<div class="ps-side">${side}</div></div>${edit ? '' : career}</section>`;
 }
 
