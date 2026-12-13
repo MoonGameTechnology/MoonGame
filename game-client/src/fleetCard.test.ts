@@ -709,6 +709,56 @@ describe('консоль ПК', () => {
     expect(html).toContain('<div class="fc-foot">');
   });
 
+  it('у групп одного корпуса разные карточки, модули, метки повреждений и исходные индексы', async () => {
+    const { card, put } = await boot({ console: 'F3', pc: true });
+    put(fleet('F3', 'p1', 'Z', [
+      { unit: 'frigate', count: 0 },
+      { unit: 'frigate', count: 3, modules: ['cargo_bay'], battles: 12 },
+      { unit: 'frigate', count: 1, hp: 15 },
+      { unit: 'cruiser', count: 1, hp: 4 },
+      { unit: 'scout_drone', count: 2 },
+    ]));
+    const html = card('F3');
+    const ships = html.match(/<button class="ptile ship[^>]*>.*?<\/button>/g) ?? [];
+    expect(ships).toHaveLength(4);
+    expect(ships[0]).toContain('data-shipcard="F3|1"');
+    expect(ships[0]).toContain('data-ship-art="frigate"');
+    expect(ships[0]).toContain('×3');
+    expect(ships[0]).toContain('pt-vet');
+    expect(ships[0]!.match(/class="pt-free"/g)).toHaveLength(3);
+    expect(ships[1]).toContain('data-shipcard="F3|2"');
+    expect(ships[1]).toContain('damaged');
+    expect(ships[1]).toContain('15/30');
+    expect(ships[2]).toContain('critical');
+    expect(ships[2]).toContain('data-ship-art="cruiser"');
+    expect(ships[3]).toContain(t('fleet.console.no-slots'));
+    expect(ships[3]).not.toContain('pt-free');
+  });
+
+  it('портрет зависит от фракции, в бою и в компактном листе сохраняется силуэт', async () => {
+    const { env, card, m } = await boot({ console: 'F1', pc: true });
+    env.s.players.p1!.faction = 'swarm';
+    expect(card('F1')).toContain('data-ship-art="swarmHunter"');
+    const ship = { unit: 'cruiser', count: 1 };
+    for (const view of ['battle', 'compact'] as const) {
+      const tile = m.unitTileHtml(ship, 'p1', '', view);
+      expect(tile).toContain('class="pt-ic"');
+      expect(tile).not.toContain('data-ship-art=');
+    }
+  });
+
+  it('маршрут находится за пределами прокручиваемого состава, десант с портретом', async () => {
+    const { card, put, env } = await boot({ console: 'F3', pc: true });
+    const now = env.s.time;
+    put(fleet('F3', 'p1', null, [{ unit: 'frigate', count: 1, modules: ['cargo_bay'] }], {
+      landing: [{ unit: 'militia', count: 4 }],
+      movement: { from: 'A', to: 'Z', departedAt: now, arrivesAt: now + HOUR },
+    }));
+    const html = card('F3');
+    expect(html).toContain('data-ship-art="militia"');
+    expect(html.split('class="fc-foot"')[1]).toContain('class="pn-eta"');
+  });
+
   it('колонка «Десант» — только когда есть что в ней показать', async () => {
     const { env, card, put } = await boot({ pc: true, types: { N: { capturable: true } } });
     env.console = 'F3';

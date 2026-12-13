@@ -2178,6 +2178,7 @@ export const pl: Record<string, string> = {
   'fleet.console.load': 'Załadunek i wyładunek',
   'fleet.console.orders': 'Rozkazy',
   'fleet.console.shield.none': 'brak',
+  'fleet.console.no-slots': 'Brak slotów',
   'fleet.console.ships': 'okrętów: {n}',
   'fleet.console.unit': 'Pododdział',
   'speedup.buy': '⏩ {time} · {n} ◆',

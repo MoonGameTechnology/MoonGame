@@ -2671,6 +2671,7 @@ export const ko: Record<string, string> = {
   'fleet.console.load': '적재와 하역',
   'fleet.console.orders': '명령',
   'fleet.console.shield.none': '없음',
+  'fleet.console.no-slots': '슬롯 없음',
   'fleet.console.ships': '함선: {n}',
   'fleet.console.unit': '유닛',
 
