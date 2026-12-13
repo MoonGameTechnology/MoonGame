@@ -20,6 +20,17 @@ const cruiser: BuildTemplate = {
 };
 
 describe('шаблоны заказа', () => {
+  it('keeps corporate fittings in storage but applies them only with current battle stock', () => {
+    const build = { ...cruiser, modules: ['corp_barrier', 'targeting_array'] };
+    const [saved] = parseTemplates(JSON.stringify([build]), data, TABS);
+    expect(saved).toEqual(build);
+    const personal = { hulls: ['cruiser'], modules: ['targeting_array'] };
+    const seat = { ...personal, corporate: [{ defId: 'corp_barrier', battles: 3 }] };
+    expect(fitTemplate(saved!, personal.hulls, data, seat)).toEqual(build);
+    expect(fitTemplate(saved!, personal.hulls, data, personal)?.modules).toEqual(personal.modules);
+    expect(fitTemplate(saved!, personal.hulls, data)?.modules).toEqual(personal.modules);
+  });
+
   it('переживают запись и чтение', () => {
     const raw = JSON.stringify([cruiser]);
     expect(parseTemplates(raw, data, TABS)).toEqual([cruiser]);

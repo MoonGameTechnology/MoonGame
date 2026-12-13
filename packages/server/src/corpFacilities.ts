@@ -20,7 +20,10 @@ export function corpFacilities(state: CorpInfrastructureState | null, now: numbe
 
 export function publicCorpFacilities(state: CorpInfrastructureState | null, now: number, selected: readonly string[] = []): CorpPublicFacilities {
   const b = corpFacilities(state, now);
-  return { ...(b.warehouseItems ? { warehouseItems: b.warehouseItems } : {}),
+  const queued = state?.construction;
+  const engineeringLevel = queued?.buildingId === 'engineering_complex' && queued.completesAt <= now
+    ? queued.level : state?.levels.engineering_complex ?? 0;
+  return { ...(engineeringLevel ? { engineeringLevel } : {}), ...(b.warehouseItems ? { warehouseItems: b.warehouseItems } : {}),
     ...(b.showcaseSlots ? { showcaseSlots: b.showcaseSlots, showcase: selected.slice(0, b.showcaseSlots) } : {}),
     ...(b.monument ? { monument: true } : {}) };
 }

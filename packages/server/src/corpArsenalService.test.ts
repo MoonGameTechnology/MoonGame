@@ -287,3 +287,26 @@ describe('CorpArsenalService — cancelled battle (CORP-5: returns without wear)
     expect(await f.rentals.activeForMatchup('mu-0')).toHaveLength(1);
   });
 });
+
+it('distinguishes identical copies on loan, scopes shared stock and wears only the used instance once', async () => {
+  const f = await fixture();
+  const ids = ['corp-craft:5:first','corp-craft:5:second'];
+  for (const itemId of ids) await f.arsenal.grant({
+    accountId: f.corpA, itemId, kind: 'module', form: 'instance', defId: 'corp_barrier',
+    soulbound: true, durability: 5, origin: 'craft', acquiredAt: 0,
+  });
+  const [issued, shared] = ids as [string,string];
+  expect(await f.service.rentOut(HEAD,f.corpA,issued,f.matchupId,FIGHTER.accountId)).toEqual({ok:true});
+  expect(await f.service.rentOut(OFFICER,f.corpA,shared,f.matchupId,'@battle-stock')).toEqual({ok:true});
+  const read = (id: string) => f.service.rentedArsenalOf(id, f.matchupId);
+  expect((await read(FIGHTER.accountId)).corporate).toMatchObject([
+    { itemId:issued,shared:false }, { itemId:shared,shared:true },
+  ]);
+  expect((await read(ENEMY_FIGHTER.accountId)).corporate).toBeUndefined();
+  expect((await read(MEMBER.accountId)).corporate).toBeUndefined();
+  const settle = () => f.service.returnWar(f.matchupId, async () => new Set([issued]));
+  expect(await settle()).toBe(2);
+  expect(await settle()).toBe(0);
+  expect((await f.arsenal.get(issued))?.durability).toBe(4);
+  expect((await f.arsenal.get(shared))?.durability).toBe(5);
+});

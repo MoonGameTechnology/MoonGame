@@ -87,7 +87,7 @@ export function moduleContribution(
   rarity?: string,
 ): Record<string, number> {
   const mult = moduleStarMultiplier(star, data);
-  const def = data.modules[id];
+  const def = data.modules[id] ?? data.corporateModules?.[id];
   const out: Record<string, number> = {};
   for (const [key, value] of Object.entries(def?.effects.stats ?? {})) out[key] = value * statStarMultiplier(key, mult);
   if (def && rarity)
@@ -142,7 +142,7 @@ export function effectiveStats(
   if (!mods) return stationFrame(out, stack.stationScale, def.traits?.includes('immobile') ?? false);
   const stars = stack.moduleStars;
   for (const id of mods) {
-    const m = data.modules[id];
+    const m = data.modules[id] ?? data.corporateModules?.[id];
     if (!m) continue;
     const star = stars?.[id] ?? 0;
     const mult = star > 0 ? moduleStarMultiplier(star, data) : 1;
@@ -179,7 +179,7 @@ export function effectiveStat(
   if (!mods) return key === 'hp' && stack.stationScale !== undefined ? Math.max(1, value ?? 0) : value;
   const stars = stack.moduleStars;
   for (const id of mods) {
-    const m = data.modules[id];
+    const m = data.modules[id] ?? data.corporateModules?.[id];
     if (!m) continue;
     const star = stars?.[id] ?? 0;
     const mult = star > 0 ? statStarMultiplier(key, moduleStarMultiplier(star, data)) : 1;

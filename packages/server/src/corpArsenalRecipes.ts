@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CorpArsenalRecipe } from '@void/protocol';
 import rawRecipes from '../../../data/corpArsenalRecipes.json';
-import modules from '../../../data/modules.json';
+import modules from '../../../data/corporateModules.json';
 import economy from '../../../data/metaEconomy.json';
 import { CORP_BUILDINGS } from './corpConstruction';
 import { metaEconomyFingerprint } from './metaEconomyIdentity';
@@ -34,5 +34,13 @@ export const corpArsenalRecipes: readonly CorpArsenalRecipe[] = recipes
   .parse(rawRecipes)
   .map((row) => ({
     ...row,
-    quote: metaEconomyFingerprint(row),
+    quote: metaEconomyFingerprint({ ...row, battles: 3 }),
+    extended: ([5, 7] as const).map((battles) => {
+      const materials = {
+        ...row.materials,
+        construction_blocks: row.materials.construction_blocks! + 2 * (battles - 3),
+        engineering_kits: row.materials.engineering_kits! + battles - 3,
+      };
+      return { battles, materials, quote: metaEconomyFingerprint({ ...row, materials, battles }) };
+    }),
   }));

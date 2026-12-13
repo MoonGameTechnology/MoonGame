@@ -34,11 +34,13 @@ import {
   type CorpStore,
 } from './store';
 
-const recipe = corpArsenalRecipes.find((r) => r.warehouseLevel === 1)!;
-async function fund(store: MetaEconomyStore, corpId: string) {
+const recipe = corpArsenalRecipes.find((r) => r.defId === 'corp_impulse')!;
+async function fund(store: MetaEconomyStore, corpId: string, quantity = 1) {
   await store.transaction(['corp:' + corpId], async (tx) => {
     tx.account('corp:' + corpId).corpMaterials = {
-      available: { ...recipe.materials },
+      available: Object.fromEntries(
+        Object.entries(recipe.materials).map(([id, n]) => [id, n * quantity]),
+      ),
       history: [],
       pending: {
         id: 'ongoing',
@@ -227,7 +229,14 @@ describe('corporation arsenal production', () => {
       for (const actor of ['recruit', 'member', 'stranger'])
         expect((await craft(actor, order)).statusCode).toBe(403);
       expect((await craft('head', order, '/corp-arsenal/another/craft')).statusCode).toBe(403);
-      for (const extra of [{ corpId }, { accountId: 'head' }, { materials: {} }, { quantity: 3 }])
+      for (const extra of [
+        { corpId },
+        { accountId: 'head' },
+        { materials: {} },
+        { quantity: 0 },
+        { quantity: 7 },
+        { quantity: 1.5 },
+      ])
         expect((await craft('head', { ...order, ...extra })).statusCode).toBe(400);
       expect((await craft('head', { ...order, recipeId: 'made_up' })).json()).toEqual({
         error: 'E_CORP_RECIPE',
@@ -380,12 +389,12 @@ describe('corporation arsenal production', () => {
           'corpStore',
         );
         const store = new PostgresMetaEconomyStore(game);
-        await fund(store, corpId);
+        await fund(store, corpId, 2);
         const service = new CorpArsenalProduction({ store, corps: remote }),
           nonce = randomUUID();
         const [a, b] = await Promise.all(
           Array.from({ length: 2 }, () =>
-            service.craft(head, corpId, nonce, recipe.defId, recipe.quote),
+            service.craft(head, corpId, nonce, recipe.defId, recipe.quote, 2),
           ),
         );
         expect(a).toMatchObject({ ok: true });
@@ -396,8 +405,14 @@ describe('corporation arsenal production', () => {
             store: new PostgresMetaEconomyStore(fresh),
             corps: remote,
           });
-          expect(await restart.craft(head, corpId, nonce, recipe.defId, recipe.quote)).toEqual(a);
-          expect(await new PostgresArsenalStore(fresh).listOf(corpId)).toHaveLength(1);
+          expect(await restart.craft(head, corpId, nonce, recipe.defId, recipe.quote, 2)).toEqual(
+            a,
+          );
+          const copies = await new PostgresArsenalStore(fresh).listOf(corpId);
+          expect(copies).toHaveLength(2);
+          expect(new Set(copies.map((item) => item.itemId)).size).toBe(2);
+          for (const item of copies)
+            expect(item).toMatchObject({ durability: 3, defId: recipe.defId });
           expect((await store.read('corp:' + corpId)).corpMaterials?.history).toHaveLength(1);
           expect(await new PostgresArsenalStore(peer).listOf(corpId)).toEqual([]);
         } finally {
@@ -433,4 +448,50 @@ describe('corporation arsenal production', () => {
       }
     },
   );
+});
+
+it('quotes the 12 exclusive modules, checks facilities and charges the entire batch just once', async () => {
+  const { corps, store, arsenal, corpId, service } = await fixture();
+  await buildFixtureFacility(corps, corpId, 'head', 'warehouse');
+  const data = loadShippedData();
+  expect(corpArsenalRecipes).toHaveLength(12);
+  for (const r of corpArsenalRecipes) {
+    expect(data.modules[r.defId]).toBeUndefined();
+    expect(data.corporateModules?.[r.defId]).toBeDefined();
+    expect(r.extended?.map((o) => o.battles)).toEqual([5, 7]);
+    expect(new Set([r.quote, ...r.extended!.map((o) => o.quote)]).size).toBe(3);
+  }
+  const r = corpArsenalRecipes.find((r) => r.defId === 'corp_barrier')!;
+  expect([r, ...r.extended!].map((o) => Object.values(o.materials))).toEqual([
+    [12, 5, 1],
+    [16, 7, 1],
+    [20, 9, 1],
+  ]);
+  await store.transaction(['corp:' + corpId], async (tx) => {
+    tx.account('corp:' + corpId).corpMaterials = {
+      available: { construction_blocks: 32, engineering_kits: 14, command_cores: 2 },
+      history: [],
+    };
+  });
+  const craft = (n: number) =>
+    service.craft('head', corpId, 'batch-123', r.defId, r.extended![0]!.quote, n);
+  expect(await craft(2)).toEqual({ ok: false, code: 'E_CORP_WAREHOUSE_REQUIRED' });
+  const get = corps.getCorp.bind(corps);
+  vi.spyOn(corps, 'getCorp').mockImplementation(async (id) => ({
+    ...(await get(id))!,
+    engineeringLevel: 2,
+  }));
+  expect(await craft(3)).toEqual({ ok: false, code: 'E_CORP_MATERIALS' });
+  expect(await arsenal.listOf(corpId)).toEqual([]);
+  const [first, retry] = await Promise.all([craft(2), craft(2)]);
+  expect(first).toMatchObject({ ok: true });
+  expect(retry).toEqual(first);
+  expect(await craft(1)).toEqual({ ok: false, code: 'E_IDEMPOTENCY_CONFLICT' });
+  const copies = await arsenal.listOf(corpId);
+  expect(new Set(copies.map((c) => c.itemId)).size).toBe(2);
+  expect(copies.map((c) => c.durability)).toEqual([5, 5]);
+  expect((await store.read('corp:' + corpId)).corpMaterials).toMatchObject({
+    available: { construction_blocks: 0, engineering_kits: 0, command_cores: 0 },
+    history: [{ amounts: { construction_blocks: -32, engineering_kits: -14, command_cores: -2 } }],
+  });
 });

@@ -1,24 +1,17 @@
-import { materialArt } from './collectionArt';
-import type {
-  CorpArsenalRecipe as Recipe,
-  CorpArsenalProductionView as Recipes,
-} from '../../packages/protocol/src/corpInfrastructure';
+import { CORP_POOL, MAX_CORP_BATCH } from '../../packages/protocol/src/corpInfrastructure';
+import { allowance, priceFor, workshopHtml, selectWorkshop, workshopState } from './corpWorkshop';
+import type { CorpArsenalProductionView as Recipes } from '../../packages/protocol/src/corpInfrastructure';
 import { t } from '../../localization/runtime';
 import { type CorpMembership } from './corp';
-import {
-  type WarehouseView,
-  parseWarehouse,
-  warehouseHtml,
-  moduleCard,
-} from './corpFacilitiesView';
+import { type WarehouseView, parseWarehouse, warehouseHtml } from './corpFacilitiesView';
 import { CORP_MATERIAL_NAMES } from './corpMaterialsView';
-import { esc, nfmt } from './format';
+import { esc } from './format';
 import { data } from './gameData';
 import { readLocal, writeLocal } from './localStore';
 
 type Battle = { id: string; name: string };
 type Session = { base: string; token: string };
-type Pending = { recipeId: string; requestId: string; quote: string };
+type Pending = { recipeId: string; requestId: string; quote: string; quantity?: number };
 const object = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
 const validQuote = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
@@ -31,6 +24,7 @@ export function parseRecipes(value: unknown): Recipes | null {
   if (
     !object(value) ||
     !amount(value.warehouseLevel) ||
+    (value.engineeringLevel !== undefined && !amount(value.engineeringLevel)) ||
     typeof value.canCraft !== 'boolean' ||
     !amounts(value.available) ||
     !Array.isArray(value.recipes)
@@ -42,7 +36,20 @@ export function parseRecipes(value: unknown): Recipes | null {
         object(r) &&
         typeof r.defId === 'string' &&
         validQuote(r.quote) &&
-        Object.hasOwn(data.modules, r.defId) &&
+        (Object.hasOwn(data.modules, r.defId) ||
+          Object.hasOwn(data.corporateModules ?? {}, r.defId)) &&
+        (r.extended === undefined ||
+          (Array.isArray(r.extended) &&
+            r.extended.length === 2 &&
+            r.extended.every(
+              (o: unknown, i: number) =>
+                object(o) &&
+                o.battles === 5 + i * 2 &&
+                validQuote(o.quote) &&
+                amounts(o.materials) &&
+                Object.keys(o.materials).length > 0 &&
+                Object.values(o.materials).every((n) => n > 0),
+            ))) &&
         amount(r.warehouseLevel) &&
         r.warehouseLevel > 0 &&
         amounts(r.materials) &&
@@ -61,8 +68,15 @@ function pendingOrder(key: string): Pending | null {
     return object(value) &&
       typeof value.recipeId === 'string' &&
       typeof value.requestId === 'string' &&
+      (value.quantity === undefined ||
+        (amount(value.quantity) && value.quantity > 0 && value.quantity <= MAX_CORP_BATCH)) &&
       validQuote(value.quote)
-      ? { recipeId: value.recipeId, requestId: value.requestId, quote: value.quote }
+      ? {
+          recipeId: value.recipeId,
+          requestId: value.requestId,
+          quote: value.quote,
+          ...(value.quantity === undefined ? {} : { quantity: value.quantity }),
+        }
       : null;
   } catch {
     return null;
@@ -90,12 +104,14 @@ export function createCorpArmory(host: {
     loading = false,
     ordering = false;
   let pending: Pending | null = null;
+  let panel = workshopState();
   const owner = () => {
     const m = host.member();
     return m && m.role !== 'recruit' ? JSON.stringify([m.corpId, m.accountId]) : '';
   };
   function reset() {
     revision++;
+    panel = workshopState();
     match = fighter = ownerKey = loadedMember = '';
     stock = catalog = pending = null;
     loading = false;
@@ -144,15 +160,9 @@ export function createCorpArmory(host: {
     stock = parseWarehouse(items);
     catalog = parseRecipes(recipes);
     loading = false;
-    if (!stock?.fighters.some((f) => f.accountId === fighter)) fighter = '';
+    if (fighter !== CORP_POOL && !stock?.fighters.some((f) => f.accountId === fighter))
+      fighter = '';
     host.paint();
-  }
-  function canCraft(r: Recipe) {
-    return (
-      !!catalog?.canCraft &&
-      catalog.warehouseLevel >= r.warehouseLevel &&
-      Object.entries(r.materials).every(([id, n]) => (catalog?.available[id] ?? 0) >= n)
-    );
   }
   function canRetry(id: string) {
     return pending?.recipeId === id;
@@ -166,13 +176,15 @@ export function createCorpArmory(host: {
       !ownerKey ||
       (pending
         ? !canRetry(id) || pending.quote !== shownQuote
-        : !recipe || recipe.quote !== shownQuote || !canCraft(recipe))
+        : !recipe || !catalog || allowance(catalog, recipe, shownQuote, panel.quantity))
     )
       return;
     const identity = owner(),
       key = ownerKey,
       corp = host.member()?.corpId;
     if (!corp || !identity) return;
+    const quantity = pending?.quantity ?? (pending ? 1 : panel.quantity);
+    const option = recipe && priceFor(recipe, shownQuote);
     ordering = true;
     host.paint();
     try {
@@ -183,7 +195,12 @@ export function createCorpArmory(host: {
         key !== 'vd.corp-craft.' + JSON.stringify([session.base, identity])
       )
         return;
-      const order = pending ?? { recipeId: id, requestId: crypto.randomUUID(), quote: shownQuote };
+      const order = pending ?? {
+        recipeId: id,
+        requestId: crypto.randomUUID(),
+        quote: shownQuote,
+        ...(quantity > 1 ? { quantity } : {}),
+      };
       const retrying = !!pending;
       writeLocal(key, JSON.stringify(order));
       if (pendingOrder(key)?.requestId !== order.requestId) {
@@ -214,9 +231,15 @@ export function createCorpArmory(host: {
       if (resolved && pendingOrder(key)?.requestId === order.requestId) writeLocal(key, 'null');
       if (key !== ownerKey || identity !== owner()) return;
       pending = pendingOrder(key);
+      if (success && option) {
+        panel.reward = { id, quantity, battles: option.battles, at: performance.now() };
+        panel.page = 'reward';
+      }
       host.notice(
         success
-          ? t('arsenal.craft.done')
+          ? quantity > 1
+            ? t('corp.work.done', { n: quantity })
+            : t('arsenal.craft.done')
           : rejected
             ? host.error(String(value.error))
             : t('corp.armory.uncertain'),
@@ -236,8 +259,12 @@ export function createCorpArmory(host: {
     const lock = busy || ordering;
     if ((!loadedMember && busy) || (loadedMember && loadedMember !== owner()))
       return warehouseHtml(null, [], '', '', true, true);
+    const pinned =
+      panel.page === 'issue' &&
+      panel.selected &&
+      stock?.items.find((i) => i.itemId === panel.selected);
     const inventory = warehouseHtml(
-      stock,
+      pinned && stock ? { ...stock, items: [pinned] } : stock,
       host.battles(),
       match,
       fighter,
@@ -255,23 +282,28 @@ export function createCorpArmory(host: {
           ? ''
           : `<p class="cb-note">${esc(t('corp.armory.recipes-unavailable'))}</p>${stock ? `<button type="button" class="btn-second" data-corpact="refresh">${esc(t('corp.buildings.refresh'))}</button>` : ''}`)
       );
-    const rows = catalog.recipes
-      .map((r) => {
-        const cost = Object.entries(r.materials)
-          .map(
-            ([id, n]) =>
-              `<small>${materialArt(id)}${esc(t(CORP_MATERIAL_NAMES[id]!))} · ${nfmt(n)} · ${esc(t('corp.materials.have', { n: nfmt(catalog!.available[id] ?? 0) }))}</small>`,
-          )
-          .join('');
-        return `<li>${moduleCard(r.defId, cost + `<small>${esc(t('corp.armory.level', { n: r.warehouseLevel }))}</small>`)}<button class="btn-second" data-corpact="craft-item" data-corparg="${esc(r.defId)}" data-craft-quote="${esc(r.quote)}"${lock || loading || pending || !canCraft(r) ? ' disabled' : ''}>${esc(t('arsenal.craft'))}</button></li>`;
-      })
-      .join('');
-    return (
-      inventory +
-      `<section class="cf-workshop"><h4>${esc(t('corp.armory.production'))}</h4>${catalog.canCraft ? '' : `<p class="cb-note">${esc(t('corp.armory.manager'))}</p>`}${retry}<ul class="cf-stock">${rows}</ul></section>`
-    );
+    if (!stock) return inventory + retry;
+    return `<section class="cw-root" data-cw-page="${panel.page}">${retry}${workshopHtml(panel, stock, catalog, inventory, lock || loading || !!pending)}</section>`;
   }
   return {
+    navigate(action: string, value = '') {
+      if (ordering) return;
+      selectWorkshop(panel, action, value);
+      host.paint();
+    },
+    search(e: Event) {
+      const input = e.target as HTMLInputElement | null;
+      if (!input?.matches('[data-cw-search]')) return;
+      panel.search = input.value;
+      const needle = input.value.trim().toLowerCase();
+      for (const tile of Array.from(
+        input.parentElement!.querySelectorAll<HTMLElement>('[data-cw-name]'),
+      ))
+        tile.hidden = !tile.dataset.cwName?.includes(needle);
+    },
+    home() {
+      panel = workshopState();
+    },
     load,
     craft,
     html,
@@ -279,13 +311,14 @@ export function createCorpArmory(host: {
     busy: () => ordering,
     async selectMatch(id: string) {
       if (loading || ordering || (id && !host.battles().some((b) => b.id === id))) return;
+      panel.page = 'issue';
       match = id;
       fighter = '';
       stock = null;
       await load(false);
     },
     selectFighter(id: string) {
-      fighter = stock?.fighters.some((f) => f.accountId === id) ? id : '';
+      fighter = id === CORP_POOL || stock?.fighters.some((f) => f.accountId === id) ? id : '';
     },
     rent(id: string) {
       const item = stock?.items.find((i) => i.itemId === id);
@@ -297,6 +330,7 @@ export function createCorpArmory(host: {
         host.battles().some((b) => b.id === match) &&
         fighter &&
         item &&
+        (fighter !== CORP_POOL || !!item.maxBattles) &&
         !item.busy &&
         item.durability !== 0 &&
         stock.used < stock.capacity

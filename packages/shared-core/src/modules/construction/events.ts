@@ -20,6 +20,7 @@ import {
 import { addUnits } from '../../util/stacks';
 import { aircraftLoadingCarrier, basedLander, basedMachine } from '../../state/shuttle';
 import { buildingLevel } from '../../data/schemas';
+import { markBattleCopiesUsed } from '../../util/corporateFitting';
 import { completionModuleSnapshot } from '../../util/arsenalLoadout';
 import { coverPoints, worldDamageReduction } from '../../util/worldCover';
 import { hoursToMs } from '../../action/types';
@@ -225,6 +226,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
       } else {
         addUnits(planet.garrison, p.unit, p.count, p.modules, stars, rarity);
       }
+      markBattleCopiesUsed(h.state.players[p.playerId ?? '']?.arsenal, p.modules);
       h.emit('unit.built', {
         planetId: planet.id,
         unit: p.unit,

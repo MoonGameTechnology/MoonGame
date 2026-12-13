@@ -702,6 +702,11 @@ export const PATROL_PD_SOLO_MIGRATION = after(PATROL_ORBIT_SOLO_MIGRATION, { toR
 // A pre-existing campaign has no flagshipModules flag and keeps its hardware and orders.
 export const FLAGSHIP_MODULES_SOLO_MIGRATION = after(PATROL_PD_SOLO_MIGRATION, { toRules: '0afe3d49e7305c' });
 
+// Corporate stock is exclusive to AvA. Existing solo fleets and orders stay untouched.
+export const CORPORATE_MODULES_SOLO_MIGRATION = after(FLAGSHIP_MODULES_SOLO_MIGRATION, {
+  toData: '0.1.115', toDataHash: '024a077d7ba301', toRules: '0a9196d5604088',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -796,4 +801,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   PATROL_ORBIT_SOLO_MIGRATION,
   PATROL_PD_SOLO_MIGRATION,
   FLAGSHIP_MODULES_SOLO_MIGRATION,
+  CORPORATE_MODULES_SOLO_MIGRATION,
 ];

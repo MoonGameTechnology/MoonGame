@@ -33,6 +33,7 @@ import sectorKinds from './sectorKinds.json';
 import planetTypes from './planetTypes.json';
 import technologies from './technologies.json';
 import scientists from './scientists.json';
+import corporateModules from './corporateModules.json';
 import modules from './modules.json';
 import heroes from './heroes.json';
 import heroAbilities from './heroAbilities.json';
@@ -65,6 +66,7 @@ export const FRAGMENTS: Record<string, unknown> = {
   'technologies.json': technologies,
   'scientists.json': scientists,
   'modules.json': modules,
+  'corporateModules.json': corporateModules,
   'heroes.json': heroes,
   'heroAbilities.json': heroAbilities,
   'heroPassives.json': heroPassives,

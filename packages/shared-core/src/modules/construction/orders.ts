@@ -44,6 +44,7 @@ import { unitOrderRoom, MAX_WAITING_ORDERS } from '../../state/construction';
 import { mobilizationHead } from '../../state/mobilization';
 import { orderLane } from '../../state/buildLane';
 import { scheduleCompletion } from './schedule';
+import { shipyardData, shipyardModules, reserveBattleCopies } from '../../util/corporateFitting';
 import { validateLoadout, withBonusSlots } from '../../util/loadout';
 import { worksFor } from '../../util/infestation';
 
@@ -334,12 +335,13 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       if (!Array.isArray(modules) || !modules.every((m) => typeof m === 'string')) {
         return h.reject('E_BAD_PAYLOAD');
       }
-      if (arsenal && modules.some((m) => !arsenal.modules.includes(m))) {
+      const owned = arsenal && shipyardModules(arsenal);
+      if (owned && modules.some((m) => !owned.has(m))) {
         return h.reject('E_NOT_OWNED');
       }
       // Звёзды корабля этого места открывают лишние слоты (Sector Zero).
       const hull = withBonusSlots(def, arsenal?.slots?.[payload.unit]);
-      const valid = validateLoadout(payload.unit, hull, modules, h.ctx.data);
+      const valid = validateLoadout(payload.unit, hull, modules, shipyardData(h.ctx.data, arsenal));
       if (!valid.ok) return h.reject(valid.code);
     }
     const room = unitOrderRoom(h.state, planet.id, payload.unit, h.ctx.data);
@@ -364,7 +366,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       const code = enqueueOrder(h, planet, { ...order });
       if (code) return h.reject(code);
     }
-
+    if (arsenal?.corporate && modules) reserveBattleCopies(h.state, arsenal, modules);
   });
 
   // Cancel an ACTIVE (already paid, already ticking) build/upgrade/unit order:

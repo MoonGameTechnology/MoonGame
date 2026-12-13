@@ -20,6 +20,7 @@ export interface CorpBuildingLevel {
 }
 
 export interface CorpPublicFacilities {
+  engineeringLevel?: number;
   warehouseItems?: number;
   showcaseSlots?: number;
   showcase?: string[];
@@ -129,7 +130,11 @@ export interface CorpMaterialsView {
 }
 
 /** Each production order makes one corporation-owned copy of this combat module. */
+export const CORP_POOL = '@battle-stock';
+export const MAX_CORP_BATCH = 6;
 export interface CorpArsenalRecipe {
+  /** The base quote is for three battles. Longer service uses its own signed price. */
+  extended?: Array<{ battles: 5 | 7; quote: string; materials: Record<string, number> }>;
   /** Echo on craft so a stale catalogue cannot charge a revised price. */
   quote: string;
   defId: string;
@@ -138,6 +143,7 @@ export interface CorpArsenalRecipe {
 }
 
 export interface CorpArsenalProductionView {
+  engineeringLevel?: number;
   warehouseLevel: number;
   canCraft: boolean;
   available: Record<string, number>;

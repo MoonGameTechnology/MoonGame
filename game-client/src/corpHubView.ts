@@ -84,6 +84,7 @@ export const CORP_HUB_SECTION_LABEL: Readonly<Record<CorpHubSection, string>> = 
 /** Что открыто в шторке над хабом. */
 export type CorpHubSheet =
   | { kind: 'building'; id: string }
+  | { kind: 'armory' }
   | { kind: 'levels' }
   | { kind: 'report'; matchupId: string }
   | { kind: 'member'; accountId: string }
@@ -735,7 +736,7 @@ function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: Cor
     )
     .join('');
   return (
-    (armory ? `<h3 id="cb-sheet-title">${esc(t('corp.armory.title'))}</h3>${p.corp?.warehouseItems ? p.facilities?.warehouse ?? '' : `<p>${esc(t('err.corp-warehouse-required'))}</p>`}` : '') +
+    (armory ? `<h3 id="cb-sheet-title">${esc(t('corp.armory.title'))}</h3>${p.corp?.warehouseItems ? `<button type="button" class="btn-second" data-corphub="armory">${esc(t('corp.work.stock'))} →</button>` : `<p>${esc(t('err.corp-warehouse-required'))}</p>`}` : '') +
     `<div class="cb-art cb-bs-art ${st}">${corpSprite(b.id, b.level, st, style, false, true)}</div>` +
     `<div class="cb-bs-head"><h3${armory ? '' : ' id="cb-sheet-title"'}>${esc(t(b.nameKey))}</h3><span class="cb-lvtag">${esc(tag)}</span></div>` +
     `<p class="cb-bs-d">${esc(t(b.descriptionKey))}</p>` +
@@ -840,7 +841,9 @@ function styleSheetHtml(p: CorpHubPaint, view: MetaCorpStyleView): string {
 export function corpHubSheetHtml(p: CorpHubPaint, sheet: CorpHubSheet, notice: string): string {
   if (p.state !== 'corp') return '';
   let body = '';
-  if (sheet.kind === 'building') {
+  if (sheet.kind === 'armory') {
+    body = p.facilities?.warehouse ?? '';
+  } else if (sheet.kind === 'building') {
     const b = p.view?.buildings.find((x) => x.id === sheet.id);
     if (p.view && b) body = buildingSheetHtml(p, p.view, b);
   } else if (sheet.kind === 'report') {
@@ -861,7 +864,7 @@ export function corpHubSheetHtml(p: CorpHubPaint, sheet: CorpHubSheet, notice: s
   return (
     `<div class="cb-scrim" data-corp-close></div>` +
     `<div class="cb-sheet ${sheet.kind}" role="dialog" aria-modal="true" aria-labelledby="cb-sheet-title">` +
-    `<div class="cb-sheet-top"><button type="button" class="btn-x" data-corp-close aria-label="${esc(t('corp.close'))}">✕</button></div>` +
+    `<div class="cb-sheet-top">${sheet.kind === 'armory' ? `<h3 id="cb-sheet-title">${esc(t('corp.armory.title'))}</h3>` : ''}<button type="button" class="btn-x" data-corp-close aria-label="${esc(t('corp.close'))}">✕</button></div>` +
     `<div class="cb-sheet-body">${notice ? `<p class="cb-notice" role="status">${esc(notice)}</p>` : ''}${body}</div></div>`
   );
 }

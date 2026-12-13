@@ -368,7 +368,7 @@ export function unitTileHtml(
  *  Строка стоит и пустой: плитки одного ряда держат одну высоту. */
 function tileModulesHtml(u: UnitStack, bonus?: Partial<SlotCounts>): string {
   const row = tileModuleRow(u, data, bonus);
-  const nameOf = (m: string): string => esc(data.modules[m] ? tData(data.modules[m].name) : m);
+  const nameOf = (m: string): string => esc(tData((data.modules[m] ?? data.corporateModules?.[m])?.name ?? m));
   const marks = row.modules
     .map(
       (m) =>

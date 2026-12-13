@@ -61,6 +61,7 @@ import {
   type GameState,
 } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
+import { shipyardData, shipyardModules } from '../../packages/shared-core/src/util/corporateFitting';
 import { data } from './gameData';
 import { esc, displayUnit, cost as priceHtml, fmtDur, fmtEta } from './format';
 import { hoursLeft, unitLaneOrders } from './buildProgress';
@@ -242,7 +243,10 @@ export function normalizeDraft(
   hullList: string[],
 ): YardDraft {
   const owned = hullList;
-  const next = { ...draft, modules: [...draft.modules] };
+  // Another fighter may have ordered the last shared copy since the dialog opened.
+  const copies = state.players[me]?.arsenal?.corporate;
+  const modules = draft.modules.filter(id => !data.corporateModules?.[id] || copies?.some(c => c.defId === id));
+  const next = { ...draft, modules };
   if (owned.length && !owned.includes(next.hull)) {
     next.hull = owned[0]!;
     next.count = 1;
@@ -279,7 +283,8 @@ export function loadoutPaneHtml(
 ): string {
   const snap = state.players[me]?.arsenal;
   const ownedHulls = hullList;
-  const ownedModules = snap ? new Set(snap.modules) : undefined;
+  const fittingData = shipyardData(data, snap);
+  const ownedModules = snap ? shipyardModules(snap) : undefined;
   if (!ownedHulls.length) return `<div class="cn-soon">${t('yard.hull.none')}</div>`;
   const hulls = [...ownedHulls].sort((a,b) => data.units[a]!.buildTimeHours - data.units[b]!.buildTimeHours || a.localeCompare(b)).map(h => productionCatalogTile(state, me, draft.planet, h, draft.hull, draft.count)).join('');
   if (data.units[draft.hull]?.warhead)
@@ -289,7 +294,7 @@ export function loadoutPaneHtml(
   // карточек и характеристик — те, что получит построенный корабль. Слоты, купленные звёздами
   // корабля, — тоже отсеки: без них модуль под купленный слот было не поставить.
   const boosts = { moduleStars: snap?.stars, moduleRarity: snap?.rarity, bonusSlots: snap?.slots?.[draft.hull] };
-  const ed: LoadoutEditorResult = createLoadoutEditor(draft.hull, data, res, {
+  const ed: LoadoutEditorResult = createLoadoutEditor(draft.hull, fittingData, res, {
     modules: draft.modules,
     count: draft.count,
     ownedModules,
@@ -315,7 +320,7 @@ export function loadoutPaneHtml(
       // Слот, купленный звездой корабля, помечен той же золотой звездой, что плитка на арте.
       const bought = sl.bonus ? ` <span class="cn-bbuy" title="${esc(t('yard.slot.bonus'))}">★</span>` : '';
       if (sl.moduleId) {
-        const md = data.modules[sl.moduleId];
+        const md = fittingData.modules[sl.moduleId];
         const own = m.palette.find((o) => o.id === sl.moduleId)?.effect ?? md?.effects.stats ?? {};
         const eff = md
           ? Object.entries(own)
@@ -334,12 +339,14 @@ export function loadoutPaneHtml(
     })
     .join('');
   // Плитка показывает, что станет с ЭТИМ кораблём (замена в занятом отсеке — с минусами).
-  const swap = (id: string) => swapChipsHtml(data.units[m.unit]!, m.modules, m.slots[sel]?.moduleId, id, boosts, data);
+  const swap = (id: string) => swapChipsHtml(data.units[m.unit]!, m.modules, m.slots[sel]?.moduleId, id, boosts, fittingData);
   const paletteCard = (o: LoadoutModel['palette'][number]): string => {
     if (o.installable) {
+      const copy = snap?.corporate?.find(c => c.defId === o.id);
+      const price = copy ? esc(t(copy.shared ? 'corp.fit.pool' : 'corp.fit.issued', { n: copy.battles })) : priceHtml(o.cost);
       return (
         `<button class="cn-mod r-${o.rarity}${o.id === m.slots[sel]?.moduleId ? ' on' : ''}" data-cnmod="${o.id}" aria-pressed="${o.id === m.slots[sel]?.moduleId}"><span class="cn-mic">${moduleCardArt(o.id)}</span>` +
-        `<span class="cn-mn">${esc(tData(o.name))}${originTagHtml(view.arsenalItems, o.id)}</span>${moduleGradeHtml(o.rarity, o.star)}<span class="cn-me">${swap(o.id)}</span><span class="cn-mc">${priceHtml(o.cost)}</span></button>`
+        `<span class="cn-mn">${esc(tData(o.name))}${originTagHtml(view.arsenalItems, o.id)}</span>${moduleGradeHtml(o.rarity, o.star)}<span class="cn-me">${swap(o.id)}</span><span class="cn-mc">${price}</span></button>`
       );
     }
     // Причина берётся из КОДА отказа ядра, а не гадается: «нет слота» и «не для
@@ -357,7 +364,7 @@ export function loadoutPaneHtml(
   // LARS-4: the palette already reads the LIVE arsenal snapshot (a module bought
   // mid-match shows up here without a new match) and the note says so. That it works on
   // a new build only is the lock note's line under the stats (UIX-10.8: said once).
-  const liveNote = snap ? `<div class="cn-note">${t('yard.arsenal.note')}</div>` : '';
+  const liveNote = snap ? `<div class="cn-note">${t(snap.corporate ? 'corp.fit.note' : 'yard.arsenal.note')}</div>` : '';
   // Модули открытого отсека. Надетый в нём модуль на время выбора снят: так его замена
   // предлагается как годная и встаёт в тот же отсек.
   const bay = m.slots[sel];
@@ -365,7 +372,7 @@ export function loadoutPaneHtml(
   if (bay) {
     const cur = bay.moduleId;
     const pick = cur
-      ? createLoadoutEditor(draft.hull, data, res, {
+      ? createLoadoutEditor(draft.hull, fittingData, res, {
           modules: m.modules.filter((id) => id !== cur),
           count: draft.count,
           ownedModules,
@@ -383,7 +390,11 @@ export function loadoutPaneHtml(
     const fitDef = data.units[m.unit];
     // Порядок — группы по типу отсека, внутри по редкости (заказ владельца 2026-09-26,
     // `moduleGroups.ts`); типизированному отсеку — одна его группа, универсальному — все.
-    const groups = moduleGroups([...option.keys()], data, {
+    const stock = [...option.values()].filter(o => o.installable && fittingData.corporateModules?.[o.id] &&
+      (bay.type === 'universal' || bay.type === fittingData.modules[o.id]?.slot));
+    const borrowed = stock.length ? `<div class="cn-pg cw-fitting">${esc(t('corp.fit.title'))}</div>` +
+      stock.map(paletteCard).join('') : '';
+    const groups = moduleGroups([...option.keys()].filter(id => !fittingData.corporateModules?.[id]), data, {
       fits: (id) => fitDef !== undefined && moduleAllowed(m.unit, fitDef, data.modules[id]!),
     }).filter((g) => bay.type === 'universal' || g.slot === bay.type);
     const fitting = groups
@@ -406,7 +417,7 @@ export function loadoutPaneHtml(
       : '';
     panel =
       `<div class="cn-sh"><div class="cn-ph"><span aria-hidden="true">${SLOT_ICON[bay.type] ?? '＋'}</span> ${t('yard.modules.for-slot', { s: t(SLOT_KEY[bay.type] ?? bay.type) })}</div>` +
-      `</div><div class="cn-pal">${fitting || `<div class="cn-none">${t('yard.modules.none')}</div>`}</div>${fold}${liveNote}`;
+      `</div><div class="cn-pal">${borrowed}${borrowed && fitting ? `<div class="cn-pg">${esc(t('corp.fit.personal'))}</div>` : ''}${fitting || (borrowed ? '' : `<div class="cn-none">${t('yard.modules.none')}</div>`)}</div>${fold}${liveNote}`;
   }
   // stats: live preview of the fitted hull
   const maxStat = Math.max(1, ...m.preview.map((p) => p.effective));
@@ -544,10 +555,10 @@ export function orderBarHtml(
   if (!hullList.length) return '';
   const snap = state.players[me]?.arsenal;
   const res = state.players[me]?.resources ?? {};
-  const ed = createLoadoutEditor(draft.hull, data, res, {
+  const ed = createLoadoutEditor(draft.hull, shipyardData(data, snap), res, {
     modules: draft.modules,
     count: draft.count,
-    ownedModules: snap ? new Set(snap.modules) : undefined,
+    ownedModules: snap ? shipyardModules(snap) : undefined,
     bonusSlots: snap?.slots?.[draft.hull],
     pricing: state.pricing,
   });
@@ -627,7 +638,8 @@ export function templatesPaneHtml(
     .map((tpl, i) => {
       if (lane && unitLane(data.units[tpl.hull]) !== unitLane(data.units[hullsOfTab(lane)[0]!])) return '';
       const ok = fitTemplate(tpl, hullsOfTab(tpl.tab as YardTab), data, snap) !== null;
-      const mods = tpl.modules.map((m) => `<span class="cn-tpm" title="${esc(tData(data.modules[m]?.name ?? m))}">${moduleIcon(m)}</span>`).join('');
+      const mods = tpl.modules.filter((m) => !data.corporateModules?.[m] ||
+        snap?.corporate?.some((copy) => copy.defId === m && copy.battles > 0)).map((m) => `<span class="cn-tpm" title="${esc(tData((data.modules[m] ?? data.corporateModules?.[m])?.name ?? m))}">${moduleIcon(m)}</span>`).join('');
       const hull = `${esc(displayUnit(tpl.hull))} ×${tpl.count}`;
       const name = tpl.name ? `<b>${esc(tpl.name)}</b><small>${hull}</small>` : hull;
       const price = priceHtml(completedUnitSpend(state, { unit: tpl.hull, count: tpl.count, modules: tpl.modules, troop: tpl.troop }), state.players[me]?.resources);

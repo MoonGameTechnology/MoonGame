@@ -82,7 +82,9 @@ export function parseTemplates(
     if (typeof r.hull !== 'string' || !Object.hasOwn(data.units, r.hull)) continue;
     const modules = Array.isArray(r.modules)
       ? r.modules.filter(
-          (m): m is string => typeof m === 'string' && Object.hasOwn(data.modules, m),
+          (m): m is string =>
+            typeof m === 'string' &&
+            (Object.hasOwn(data.modules, m) || Object.hasOwn(data.corporateModules ?? {}, m)),
         )
       : [];
     // Missiles used to share the shuttle catalog. Keep previously saved builds usable.
@@ -125,12 +127,23 @@ export function fitTemplate(
   tpl: BuildTemplate,
   roster: readonly string[],
   data: GameData,
-  owned?: { hulls: readonly string[]; modules: readonly string[] },
+  owned?: {
+    hulls: readonly string[];
+    modules: readonly string[];
+    corporate?: readonly { defId: string; battles: number }[];
+  },
 ): BuildTemplate | null {
   const def = data.units[tpl.hull];
   if (!def || !roster.includes(tpl.hull)) return null;
   if (def.domain === 'space' && owned && !owned.hulls.includes(tpl.hull)) return null;
   const modules = tpl.modules.filter((id) => {
+    const special = data.corporateModules?.[id];
+    if (special) {
+      return (
+        !!owned?.corporate?.some((copy) => copy.defId === id && copy.battles > 0) &&
+        moduleAllowed(tpl.hull, def, special)
+      );
+    }
     const m = data.modules[id];
     return (
       m !== undefined && moduleAllowed(tpl.hull, def, m) && (!owned || owned.modules.includes(id))

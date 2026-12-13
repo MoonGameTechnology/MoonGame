@@ -429,8 +429,14 @@ export class AvaOrchestrator {
     await this.settle(session.matchupId, side, await this.reportOf(session));
   }
 
-  /** CORP-9: the breakdown of a finished battle, from its ended snapshot; none when the
-   *  host keeps no snapshot or the state is not a two-sided battle. */
+  /** Use the durable ledger so a destroyed ship still counts once for this battle. */
+  async usedBattleCopies(matchId: string): Promise<ReadonlySet<string>> {
+    const state = await this.endedState?.(matchId);
+    if (!state) throw Error('E_AVA_RESULT_PENDING');
+    return new Set(Object.values(state.players).flatMap(p =>
+      p.arsenal?.corporate?.filter(c => c.used).map(c => c.itemId) ?? []));
+  }
+
   private async reportOf(session: AvaSession): Promise<AvaBattleReport | null> {
     const state = this.endedState ? await this.endedState(session.matchId) : null;
     if (!state) return null;

@@ -1,3 +1,4 @@
+import { MAX_CORP_BATCH } from '@void/protocol';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { CorpArsenalProduction, type CorpArsenalProductionDeps } from './corpArsenalProduction';
@@ -6,6 +7,7 @@ import { slidingWindowIpLimiter } from './rateLimit';
 
 const order = z
   .object({
+    quantity: z.number().int().min(1).max(MAX_CORP_BATCH).optional(),
     quote: z.string().regex(/^[a-f0-9]{64}$/),
     requestId: z.string().regex(/^[A-Za-z0-9_-]{8,128}$/),
     recipeId: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/),
@@ -55,6 +57,7 @@ export function registerCorpArsenalProductionApi(
           body.data.requestId,
           body.data.recipeId,
           body.data.quote,
+          body.data.quantity,
         );
         if (result.ok) return result;
         const status =
