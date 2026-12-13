@@ -390,10 +390,18 @@ export class PostgresCorpStore implements CorpStore {
 
   async setRole(corpId: string, accountId: string, role: CorpRole,
     change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean> {
-    const update = 'UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2';
-    if (!change) return (await this.pool.query(update, [corpId, accountId, role])).rowCount === 1;
+    if (!change) {
+      const result = await this.pool.query(
+        'UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2',
+        [corpId, accountId, role],
+      );
+      return result.rowCount === 1;
+    }
     const result = await this.pool.query(
-      `WITH changed AS (${update} AND role = $4 RETURNING corp_id, account_id)
+      `WITH changed AS (
+         UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2 AND role = $4
+         RETURNING corp_id, account_id
+       )
        INSERT INTO corp_audit (corp_id, at, actor, action, target, detail)
        SELECT corp_id, $5, $6, $7, account_id, $8 FROM changed`,
       [corpId, accountId, role, change.from, change.at, change.actor, change.action,
