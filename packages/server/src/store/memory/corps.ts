@@ -1,6 +1,6 @@
 /** В памяти: корпорации и аренда корпоративных построек (SLIM-5). */
 import type {
-  CorpBuildOrder,
+  CorpBuildOrder, CorpRecruitment,
   CorpEmblemId,
   CorpInfrastructureResult,
   CorpInfrastructureState,
@@ -8,13 +8,15 @@ import type {
 } from '@void/protocol';
 import { corpBuildPrice, updateCorpInfrastructure } from '../../corpConstruction';
 import { corpFoundedNews, corpLevelNews } from '../../corpNews';
-import { corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
+import { emblemRequirements } from '@void/protocol';
+import { earnedCorpMedals, corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
 import { randomUUID } from 'node:crypto';
 import {
   type AvaFeedStore,
   type AvaResultStore,
   type CorpAuditEntry,
   type CorpFeedEntry,
+  type CorpMemberChange,
   type CorpMembership,
   type CorpRecord,
   type CorpRent,
@@ -157,10 +159,16 @@ export class MemoryCorpStore implements CorpStore {
       login: headLogin,
       role: 'head',
     });
+    this.audit.push({ corpId, actor: headAccountId, at, action: 'create', detail: name });
     return this.publish([corpFoundedNews(corpId, name, at)]).then(() => ({ ok: true as const, corpId }));
   }
 
-  setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+    const required = emblemRequirements(emblemId);
+    const earned = required.some(r => r.startsWith('ava_'))
+      ? earnedCorpMedals(await this.results?.statsForCorp(corpId) ?? { wins: 0, matches: 0 }) : [];
+    if (!required.every(r => r.startsWith('ava_') ? earned.includes(r) : ownedStyles?.includes(r)))
+      return { ok: false, code: 'E_FORBIDDEN' };
     const corp = this.corps.get(corpId), member = this.members.get(actor);
     if (!corp || member?.corpId !== corpId || member.role !== 'head')
       return Promise.resolve({ ok: false, code: 'E_FORBIDDEN' });
@@ -171,9 +179,19 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve({ ok: true });
   }
 
+  private readonly recruitment = new Map<string, CorpRecruitment>();
+
+  async setRecruitment(corpId: string, actor: string, value: CorpRecruitment): Promise<boolean> {
+    const member = this.members.get(actor);
+    if (!this.corps.has(corpId) || member?.corpId !== corpId || member.role !== 'head') return false;
+    this.recruitment.set(corpId, { ...value });
+    return true;
+  }
+
   getCorp(corpId: string): Promise<CorpRecord | null> {
     const corp = this.corps.get(corpId);
-    return Promise.resolve(corp ? { ...corp, ...publicCorpFacilities(this.infrastructureStates.get(corpId) ?? null, Date.now(), this.showcases.get(corpId)) } : null);
+    const recruitment = this.recruitment.get(corpId);
+    return Promise.resolve(corp ? { ...corp, ...(recruitment ? { recruitment: { ...recruitment } } : {}), ...publicCorpFacilities(this.infrastructureStates.get(corpId) ?? null, Date.now(), this.showcases.get(corpId)) } : null);
   }
 
   async setShowcase(corpId: string, actor: string, medalIds: readonly string[], at: number): Promise<CorpShowcaseResult> {
@@ -203,6 +221,19 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve(list);
   }
 
+  async rewardCorpAt(accountId: string, at: number) {
+    // Latest relevant event wins. A pending application never counts as membership.
+    let entry: CorpAuditEntry | undefined;
+    for (const e of this.audit) {
+      if (e.at > at || (entry && entry.at > e.at)) continue;
+      if (((e.action === 'create' || e.action === 'leave') && e.actor === accountId) ||
+          ((e.action === 'accept' || e.action === 'kick') && e.target === accountId)) entry = e;
+    }
+    const corp = entry && this.corps.get(entry.corpId);
+    return corp && (entry?.action === 'create' || entry?.action === 'accept')
+      ? { corpId: corp.corpId, name: corp.name } : null;
+  }
+
   membershipOf(accountId: string): Promise<CorpMembership | null> {
     const row = this.members.get(accountId);
     return Promise.resolve(row ? { ...row } : null);
@@ -225,20 +256,30 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve({ ok: true });
   }
 
-  setRole(corpId: string, accountId: string, role: CorpRole): Promise<void> {
+  async setRole(corpId: string, accountId: string, role: CorpRole,
+    change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean> {
     const row = this.members.get(accountId);
-    if (row && row.corpId === corpId) row.role = role;
-    return Promise.resolve();
+    if (!row || row.corpId !== corpId || (change && row.role !== change.from)) return false;
+    row.role = role;
+    if (change) {
+      const { actor, at, action } = change;
+      this.audit.push({ corpId, actor, at, action, target: accountId, ...(action === 'role' ? { detail: role } : {}) });
+    }
+    return true;
   }
 
-  removeMember(corpId: string, accountId: string): Promise<void> {
+  async removeMember(corpId: string, accountId: string,
+    change?: CorpMemberChange<'kick' | 'leave' | 'decline' | 'cancel'>): Promise<boolean> {
     const row = this.members.get(accountId);
-    if (row && row.corpId === corpId) {
-      this.revokeBuildMembership(accountId);
-      this.members.delete(accountId);
-      this.playerReady.delete(accountId); // leaving the corp revokes the consent (AVA-3)
+    if (!row || row.corpId !== corpId || (change && row.role !== change.from)) return false;
+    this.revokeBuildMembership(accountId);
+    this.members.delete(accountId);
+    this.playerReady.delete(accountId); // leaving the corp revokes the consent (AVA-3)
+    if (change && change.action !== 'cancel') {
+      const { actor, at, action } = change;
+      this.audit.push({ corpId, actor, at, action, ...(action === 'leave' ? {} : { target: accountId }) });
     }
-    return Promise.resolve();
+    return true;
   }
 
   swapHead(corpId: string, fromAccountId: string, toAccountId: string): Promise<void> {
@@ -266,6 +307,7 @@ export class MemoryCorpStore implements CorpStore {
     const corp = this.corps.get(corpId);
     if (corp) this.formerNames.set(corpId, corp.name);
     this.corps.delete(corpId);
+    this.recruitment.delete(corpId);
     this.infrastructureStates.delete(corpId);
     this.showcases.delete(corpId);
     this.corpReady.delete(corpId);

@@ -1,3 +1,5 @@
+import { settleCorpMaterials } from './corpMatchMaterials';
+import type { MetaEconomyCatalog } from './metaEconomyCatalog';
 import { deliverMail } from './accountMail';
 import { grantCollectionReward } from './commanderCollection';
 import { eligibleHeroCardTickets, galacticHeroGrade, galacticHeroIds, heroCardRollChance } from '@void/shared-core';
@@ -46,7 +48,8 @@ export async function settleFinalMatch(
   receipt: MetaCommandReceipt,
   facts: MatchRewardFacts,
   reward: FinalRewardFacts,
-): Promise<{ materials: Record<string, number>; eligible: boolean }> {
+  catalog: MetaEconomyCatalog,
+): Promise<{ materials: Record<string, number>; personal: Record<string, number>; eligible: boolean }> {
   const { policy } = reward;
   const eligible = reward.reason === 'active' || reward.reason === 'eliminated';
   // Integer basis points give exact positive half-up rounding at every boundary.
@@ -147,7 +150,8 @@ export async function settleFinalMatch(
       receipt.drop = { kind: 'module', defId: chosen.defId, forced: false };
     }
   }
+  const personal = settleCorpMaterials(tx, catalog, facts, receipt, materials);
   if (eligible) deliverMail(account, { id: receipt.id, source: 'match', at: facts.occurredAt, claimedAt: facts.occurredAt,
-    sovereigns, warrants: receipt.warrants, materials, ...(receipt.drop ? { moduleId: receipt.drop.defId } : {}), ...(receipt.matchReward.collectionReward ? { collection: receipt.matchReward.collectionReward } : {}) });
-  return { materials, eligible };
+    sovereigns, warrants: receipt.warrants, materials: personal, ...(receipt.drop ? { moduleId: receipt.drop.defId } : {}), ...(receipt.matchReward.collectionReward ? { collection: receipt.matchReward.collectionReward } : {}) });
+  return { materials, personal, eligible };
 }

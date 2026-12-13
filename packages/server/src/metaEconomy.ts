@@ -55,6 +55,7 @@ import type {
 import type { MetaEconomyStore, MetaEconomyTransaction } from './metaEconomyStore';
 import { parseEntitlementCommand } from './commerceTransport';
 
+import { settleCorpMaterials } from './corpMatchMaterials';
 import { DAY, premiumActive, storeTerms } from './metaStoreTerms';
 
 const MAX_VALUE = 1_000_000_000;
@@ -63,6 +64,7 @@ type OperationMetric = (typeof metricNames)[number];
 
 /** Only the authoritative committed-match adapter may create these facts. */
 export interface MatchRewardFacts {
+  treasury?: { corpId: string; name: string; login: string } | null;
   finalReward?: FinalRewardFacts;
   matchId: string;
   accountId: string;
@@ -1056,8 +1058,9 @@ export class MetaEconomy {
       async (tx, account, receipt) => {
         if (facts.finalReward) {
           if (account.operations[facts.matchId]) reject('E_MATCH_SETTLED');
-          const { materials, eligible } = await settleFinalMatch(tx, account, receipt, facts, facts.finalReward);
-          this.grantMaterials(account, materials, false, 'match', receipt.id, facts.occurredAt, receipt);
+          const { materials, personal, eligible } = await settleFinalMatch(tx, account, receipt, facts,
+            facts.finalReward, this.deps.catalog);
+          this.grantMaterials(account, personal, false, 'match', receipt.id, facts.occurredAt, receipt);
           const seasonXp = eligible ? this.deps.catalog.rewards.seasonXp : 0;
           account.operations[facts.matchId] = { materials, metrics: { ...facts.seasonFacts }, seasonXp,
             finalized: true, policyVersion: `match-final-${facts.finalReward.policy.version}` };
@@ -1087,19 +1090,13 @@ export class MetaEconomy {
           facts.kind === 'final' ? 1 + bonus / 100 : policy.stageFractions[facts.stage! - 1]!;
         const materials: Record<string, number> = {};
         for (const [materialId, total] of Object.entries(operation.budget ?? policy.materials)) {
+          if (facts.kind === 'stage' && facts.treasury !== undefined && this.deps.catalog.materials[materialId]?.purpose === 'corporation') continue;
           const target = Math.floor(total * fraction);
           materials[materialId] = Math.max(0, target - (operation.materials[materialId] ?? 0));
           operation.materials[materialId] = Math.max(target, operation.materials[materialId] ?? 0);
         }
-        this.grantMaterials(
-          account,
-          materials,
-          false,
-          'match',
-          receipt.id,
-          facts.occurredAt,
-          receipt,
-        );
+        const personal = settleCorpMaterials(tx, this.deps.catalog, facts, receipt, materials);
+        this.grantMaterials(account, personal, false, 'match', receipt.id, facts.occurredAt, receipt);
         const totalXp = Math.floor((operation.seasonXpBudget ?? policy.seasonXp) * fraction);
         const deltaXp = Math.max(0, totalXp - operation.seasonXp);
         operation.seasonXp = Math.max(totalXp, operation.seasonXp);
@@ -1168,6 +1165,7 @@ export class MetaEconomy {
         }
         await this.progressSeason(tx, facts, account, deltaXp, metrics, receipt);
       },
+      facts.treasury ? [corpEconomyKey(facts.treasury.corpId)] : [],
     );
   }
 

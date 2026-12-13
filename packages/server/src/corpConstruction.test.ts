@@ -260,7 +260,7 @@ function contract(make: () => { store: CorpStore; results: AvaResultStore }): vo
       ok: false,
       code: 'E_FORBIDDEN',
     });
-    expect(await store.auditOf(corpId)).toHaveLength(1);
+    expect((await store.auditOf(corpId)).map(e => e.action).sort()).toEqual(['building_start', 'create']);
   });
 }
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /* global AbortSignal, localStorage, document */
 /** Disposable PG + actual playable host: corporation treasury and construction in RU/EN. */
-import economy from '../data/metaEconomy.json' with { type: 'json' };
 import { grantTestFounder } from './corpFounderFixture.mjs';
 import { testRegistrationMail } from '../scripts/testRegistrationMail.mjs';
 import assert from 'node:assert/strict';
@@ -122,10 +121,11 @@ try {
   for (const [locale, width, height] of [
     ['ru', 1280, 900],
     ['ru', 320, 640],
+    ['ru', 390, 844],
     ['en', 390, 844],
   ]) {
     const tag = `${locale}-${width}`,
-      head = await account(`Material${width}`);
+      head = await account(`Mat${locale}${width}`);
     await grantTestFounder(db, head.accountId);
     const { corpId } = await request('/corps', { token: head.token, body: {} }, 201);
     // Fixtures remain confined to this disposable local database. All mutations below
@@ -166,59 +166,48 @@ try {
         await page.click(`#${dialog} ${accept}`);
         await page.locator(`#${dialog}`).waitFor({ state: 'hidden' });
       }
-      const lots = [
-        ['construction_blocks', 8],
-        ['engineering_kits', 3],
-      ].map(([materialId, quantity]) => ({
-        lotId: `fixture-${materialId}`,
-        materialId,
-        quantity,
-        soulbound: false,
-        source: 'match',
-        sourceId: 'smoke',
-        acquiredAt: Date.now(),
-      }));
-      await db.query(
-        "UPDATE meta_economy_accounts SET state=jsonb_set(state,'{materials}',$2::jsonb) WHERE account_id=$1",
-        [head.accountId, JSON.stringify(lots)],
-      );
       const openCorp = async () => {
         await page.click('[data-hub="corp"]');
         if (await page.locator('#intro .in-ok').isVisible()) await page.click('#intro .in-ok');
       };
       await openCorp();
       await page.locator('#hp-corp .cb-id h2').waitFor();
-      // Enough influence alone cannot enable a material-priced building.
-      await page.click('#hp-corp [data-corpbld="supply_center"].cb-bc');
+      // Influence alone is not enough. Mark a shared goal, then simulate an
+      // already settled match in the throw-away database (no client deposit).
+      const supply = page.locator('#hp-corp .cb-lot[data-corpbld="supply_center"]');
+      await supply.click();
       await page.locator('#corp-sheet.open').waitFor();
       assert.equal(await page.locator('#corp-sheet [data-corpact="build"]').count(), 0);
-      await page.keyboard.press('Escape');
+      const marked = page.waitForResponse(r => r.url().endsWith('/meta-economy/corp-materials/goal'));
+      await page.click('#corp-sheet [data-corpact="goal"]');
+      assert.equal((await marked).status(), 200);
+      const amounts = { construction_blocks: 8, engineering_kits: 3 };
+      const bank = {
+        available: amounts,
+        history: [{ id: 'final', at: Date.now(), kind: 'match', status: 'complete',
+          amounts, match: { id: '101', login: head.login } }],
+      };
+      const update = await db.query(
+        "UPDATE meta_economy_accounts SET state=jsonb_set(state,'{corpMaterials}',(state->'corpMaterials') || $2::jsonb) WHERE account_id=$1 AND state->'corpMaterials'->>'goal'='supply_center'",
+        [`corp:${corpId}`, JSON.stringify(bank)],
+      );
+      assert.equal(update.rowCount, 1);
+      await page.reload();
+      await waitForApp(page);
+      await page.locator('#hub').waitFor({ state: 'visible' });
+      await openCorp();
+      await page.locator('#hp-corp .cb-goal-title[data-corpbld="supply_center"]').waitFor();
       await page.click('#hp-corp [data-corpsec="treasury"]');
-      await page
-        .locator('#hp-corp input[data-corpmaterial="construction_blocks"]:enabled')
-        .waitFor();
-      assert.equal(await page.locator('#hp-corp [data-corpact="contribute"]').count(), 3);
-      for (const [id, n] of [
-        ['construction_blocks', 8],
-        ['engineering_kits', 3],
-      ]) {
-        await page.fill(`#hp-corp input[data-corpmaterial="${id}"]`, String(n));
-        const response = page.waitForResponse(
-          (r) =>
-            r.url().endsWith('/meta-economy/corp-materials/contribute') &&
-            r.request().method() === 'POST',
-        );
-        await page.click(`#hp-corp [data-corpact="contribute"][data-corparg="${id}"]`);
-        assert.equal((await response).status(), 200);
-        await page.locator(`#hp-corp input[data-corpmaterial="${id}"][max="0"]:disabled`).waitFor();
-      }
+      await page.locator('#hp-corp .cb-deposit').filter({ hasText: head.login }).waitFor();
+      assert.equal(await page.locator('#hp-corp [data-corpact="contribute"]').count(), 0);
       assert.equal(
         await page.$eval('#hp-corp', (el) => el.scrollWidth > el.clientWidth + 1),
         false,
       );
       await page.screenshot({ path: `.playwright-mcp/corp-materials-${tag}-treasury.png` });
       await page.click('#hp-corp [data-corpsec="base"]');
-      await page.click('#hp-corp [data-corpbld="supply_center"].cb-bc');
+      await supply.click();
+      await page.click('#corp-sheet .cb-check summary');
       const build = page.locator('#corp-sheet [data-corpact="build"]');
       await build.waitFor();
       assert.equal(await build.isEnabled(), true);
@@ -254,17 +243,11 @@ try {
       await openCorp();
       await page.locator('#hp-corp .cb-hud:not(.idle)').waitFor();
       await page.click('#hp-corp [data-corpsec="treasury"]');
-      await page.locator('#hp-corp .cb-materials').waitFor();
-      const market = page.locator('#hp-corp [data-corpact="materials-market"]');
-      if (economy.market.closed) {
-        assert.equal(await market.count(), 0);
-      } else {
-        await market.click();
-        await page.locator('#hp-auction').waitFor({ state: 'visible' });
-      }
+      await page.locator('#hp-corp .cb-bank').waitFor();
+      assert.equal(await page.locator('#hp-corp .cb-deposit').count(), 2);
       assert.deepEqual(errors, []);
       console.log(
-        `PASS materials ${tag}: own stock → contributions → visible tier price → paid construction → reload → auction availability, no overflow/errors`,
+        `PASS materials ${tag}: goal → match credit → visible tier price → paid construction → reload → history, no overflow/errors`,
       );
     });
     await context.close();

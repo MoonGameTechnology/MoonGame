@@ -1,6 +1,6 @@
 import { AVA_FORMATS } from './avaFormats';
 import { CORP_BUILDINGS } from './corpConstruction';
-import { CORP_EMBLEMS, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
+import { parseCorpRecruitment, CORP_EMBLEMS, emblemRequirements, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
 import { randomInt } from 'node:crypto';
 import { CORP_NAME_COUNT, generatedCorpName } from './corpNames';
 import type { CorpMembership, CorpRecord, CorpRole, CorpStore, CorpSummary } from './store';
@@ -28,6 +28,7 @@ import { influenceDetail } from './avaEconomy';
 
 export type CorpErrorCode =
   | 'E_BAD_NAME'
+  | 'E_BAD_RECRUITMENT'
   | 'E_BAD_EMBLEM'
   | 'E_BAD_ROLE'
   | 'E_BAD_TARGET'
@@ -88,7 +89,7 @@ export class CorpService {
     if (legacyName !== undefined && (typeof legacyName !== 'string' || legacyName.length > 128 ||
         !NAME_RE.test(legacyName.trim()) || blockedPublicName(legacyName)))
       return { ok: false, code: 'E_BAD_NAME' };
-    if (emblemId !== undefined && !isCorpEmblemId(emblemId)) return { ok: false, code: 'E_BAD_EMBLEM' };
+    if (emblemId !== undefined && (!isCorpEmblemId(emblemId) || emblemRequirements(emblemId).length)) return { ok: false, code: 'E_BAD_EMBLEM' };
     const emblem = emblemId ?? CORP_EMBLEMS[randomInt(CORP_EMBLEMS.length)]!;
     const start = this.nameIndex();
     for (let attempt = 0; attempt < 16; attempt++) {
@@ -98,7 +99,6 @@ export class CorpService {
         if (created.code === 'E_NAME_TAKEN') continue;
         return created;
       }
-      await this.audit(created.corpId, who, 'create', undefined, name);
       // CORP-19: a new corporation can make its first 2 на 2 challenge right away.
       const influence = this.startInfluence;
       if (influence > 0) {
@@ -114,6 +114,13 @@ export class CorpService {
       return created;
     }
     return { ok: false, code: 'E_NAME_TAKEN' };
+  }
+
+  async setRecruitment(who: CorpActor, corpId: string, raw: unknown): Promise<{ ok: true } | CorpFail> {
+    const value = parseCorpRecruitment(raw);
+    if (!value) return { ok: false, code: 'E_BAD_RECRUITMENT' };
+    return await this.store.setRecruitment(corpId, who.accountId, value)
+      ? { ok: true } : { ok: false, code: 'E_FORBIDDEN' };
   }
 
   /** The store commits the head check, emblem and audit together. */
@@ -137,7 +144,10 @@ export class CorpService {
     if (!mine || mine.corpId !== corpId || mine.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.removeMember(corpId, who.accountId);
+    const changed = await this.store.removeMember(corpId, who.accountId, {
+      actor: who.accountId, at: this.now(), action: 'cancel', from: mine.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -149,8 +159,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || row.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.setRole(corpId, target, 'member');
-    await this.audit(corpId, who, 'accept', target);
+    const changed = await this.store.setRole(corpId, target, 'member', {
+      actor: who.accountId, at: this.now(), action: 'accept', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -162,8 +174,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || row.role !== 'recruit') {
       return { ok: false, code: 'E_NOT_APPLIED' };
     }
-    await this.store.removeMember(corpId, target);
-    await this.audit(corpId, who, 'decline', target);
+    const changed = await this.store.removeMember(corpId, target, {
+      actor: who.accountId, at: this.now(), action: 'decline', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_APPLIED' };
     return { ok: true };
   }
 
@@ -180,8 +194,10 @@ export class CorpService {
     if (actor.role === 'officer' && row.role === 'officer') {
       return { ok: false, code: 'E_FORBIDDEN' }; // officers don't outrank each other
     }
-    await this.store.removeMember(corpId, target);
-    await this.audit(corpId, who, 'kick', target);
+    const changed = await this.store.removeMember(corpId, target, {
+      actor: who.accountId, at: this.now(), action: 'kick', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -202,8 +218,10 @@ export class CorpService {
     if (!row || row.corpId !== corpId || (row.role !== 'member' && row.role !== 'officer')) {
       return { ok: false, code: 'E_NOT_MEMBER' };
     }
-    await this.store.setRole(corpId, target, role);
-    await this.audit(corpId, who, 'role', target, role);
+    const changed = await this.store.setRole(corpId, target, role, {
+      actor: who.accountId, at: this.now(), action: 'role', from: row.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -234,8 +252,10 @@ export class CorpService {
       await this.audit(corpId, who, 'disband');
       return { ok: true };
     }
-    await this.store.removeMember(corpId, who.accountId);
-    await this.audit(corpId, who, 'leave');
+    const changed = await this.store.removeMember(corpId, who.accountId, {
+      actor: who.accountId, at: this.now(), action: 'leave', from: mine.role,
+    });
+    if (!changed) return { ok: false, code: 'E_NOT_MEMBER' };
     return { ok: true };
   }
 
@@ -265,6 +285,13 @@ export class CorpService {
       (a, b) => rank[a.role] - rank[b.role] || a.login.localeCompare(b.login),
     );
     return { ok: true, corp, members };
+  }
+
+  async visitor(who: CorpActor, corpId: string) {
+    const row = await this.store.membershipOf(who.accountId);
+    if (!row) return { kind: 'free' as const };
+    if (row.role === 'recruit') return { kind: 'pending' as const, corpId: row.corpId };
+    return { kind: row.corpId === corpId ? row.role : 'member' };
   }
 
   /** The caller's own membership (any role), with the corp record — or nulls. */
@@ -319,7 +346,7 @@ export class CorpService {
   private audit(
     corpId: string,
     who: CorpActor,
-    action: 'create' | 'accept' | 'decline' | 'kick' | 'role' | 'transfer' | 'leave' | 'disband',
+    action: 'transfer' | 'disband',
     target?: string,
     detail?: string,
   ): Promise<void> {

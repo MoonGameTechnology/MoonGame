@@ -193,6 +193,7 @@ const SCHEMA_SQL = `
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS influence bigint NOT NULL DEFAULT 0;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS infrastructure jsonb;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS emblem_id text;
+    ALTER TABLE corps ADD COLUMN IF NOT EXISTS recruitment jsonb;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS showcase jsonb NOT NULL DEFAULT '[]'::jsonb;
     -- CORP-19: battle rating (Elo); NULL = has not fought, reads as the catalog's start.
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS rating integer;
@@ -234,6 +235,10 @@ const SCHEMA_SQL = `
     ALTER TABLE corp_audit ADD COLUMN IF NOT EXISTS event_id text;
     CREATE UNIQUE INDEX IF NOT EXISTS corp_audit_event_idx ON corp_audit(event_id);
     CREATE INDEX IF NOT EXISTS corp_audit_corp_idx ON corp_audit (corp_id);
+    CREATE INDEX IF NOT EXISTS corp_audit_actor_time ON corp_audit (actor, at DESC, id DESC)
+      WHERE action IN ('create','leave');
+    CREATE INDEX IF NOT EXISTS corp_audit_target_time ON corp_audit (target, at DESC, id DESC)
+      WHERE action IN ('accept','kick');
 
     -- AvA readiness (AVA-3). Corp-flag: the corp is in the ready pool (head-set).
     CREATE TABLE IF NOT EXISTS corp_ready (

@@ -96,6 +96,35 @@ describe.skipIf(!url)('corporate service transactions', () => {
     } finally { await pool.end(); }
   });
 
+  it('rolls back membership if the corresponding reward history cannot be written', async () => {
+    const pool = new Pool({ connectionString: url });
+    try {
+      const store = new PostgresCorpStore(pool);
+      const service = new CorpService({ store });
+      const head = { accountId: crypto.randomUUID(), login: 'Head' };
+      const applicant = { accountId: crypto.randomUUID(), login: 'Applicant' };
+      const made = await service.create(head);
+      if (!made.ok) throw Error('fixture');
+      const { corpId } = made;
+      await service.apply(applicant, corpId);
+      await pool.query(`CREATE FUNCTION reject_membership_log() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'membership log unavailable'; END $$`);
+      await pool.query('CREATE TRIGGER reject_membership_log BEFORE INSERT ON corp_audit FOR EACH ROW EXECUTE FUNCTION reject_membership_log()');
+      try {
+        await expect(service.accept(head, corpId, applicant.accountId)).rejects.toThrow('membership log unavailable');
+        expect((await store.membershipOf(applicant.accountId))?.role).toBe('recruit');
+        await pool.query('ALTER TABLE corp_audit DISABLE TRIGGER reject_membership_log');
+        expect(await service.accept(head, corpId, applicant.accountId)).toEqual({ ok: true });
+        await pool.query('ALTER TABLE corp_audit ENABLE TRIGGER reject_membership_log');
+        await expect(service.leave(applicant, corpId)).rejects.toThrow('membership log unavailable');
+        expect((await store.membershipOf(applicant.accountId))?.role).toBe('member');
+      } finally {
+        await pool.query('DROP TRIGGER reject_membership_log ON corp_audit');
+        await pool.query('DROP FUNCTION reject_membership_log()');
+      }
+    } finally { await pool.end(); }
+  });
+
   it('rolls back an emblem when audit fails, and persists the successful choice across store instances', async () => {
     const pool = new Pool({ connectionString: url });
     try {

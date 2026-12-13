@@ -25,6 +25,22 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('already committed match rewards', () => {
+  it('separates the corporate credit, escapes its name and deduplicates replayed receipts', () => {
+    const view = granted();
+    const receipt = view.receipts[0]!;
+    receipt.treasury = { name: '<img>', amounts: { command_cores: 4 } };
+    view.receipts.push(receipt);
+    const html = matchRewardsHtml(view, false, false);
+    expect(html).toContain('В казну «&lt;img&gt;»');
+    expect(html).not.toContain('<img>');
+    expect(html.match(/Командные ядра/g)).toHaveLength(1);
+    delete receipt.treasury;
+    receipt.corpUnassigned = true;
+    const solo = matchRewardsHtml(view, false, false);
+    expect(solo).toContain('Корпоративные материалы не начислены.');
+    expect(solo).not.toContain('Командные ядра');
+  });
+
   it('explains a defeated fighter reward, half-score gold, final kill rounding and veteran bonus', () => {
     const view = granted();
     view.receipts[0]!.sovereignsGranted = 100;

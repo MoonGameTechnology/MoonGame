@@ -43,6 +43,11 @@ export class PublicCorpBattleHistory {
     private readonly token: string,
   ) {}
 
+  get played(): number | null {
+    const r = this.record;
+    return r ? r.wins + r.losses + r.draws : null;
+  }
+
   async load(paint: () => void): Promise<void> {
     if (this.loading || this.record?.next === null) return;
     this.loading = true;

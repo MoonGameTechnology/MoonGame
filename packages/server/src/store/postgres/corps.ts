@@ -1,7 +1,7 @@
 /** Postgres: корпорации и аренда корпоративных построек (SLIM-5). */
 import { scopedPool } from '../../corporateScopedPool';
 import {
-  isCorpEmblemId,
+  isCorpEmblemId, parseCorpRecruitment, type CorpRecruitment,
   type CorpEmblemId,
   type CorpBuildOrder,
   type CorpInfrastructureResult,
@@ -10,11 +10,13 @@ import {
 } from '@void/protocol';
 import { corpBuildPrice, updateCorpInfrastructure } from '../../corpConstruction';
 import { corpFoundedNews, corpLevelNews } from '../../corpNews';
-import { corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
+import { emblemRequirements } from '@void/protocol';
+import { earnedCorpMedals, corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   type CorpAuditEntry,
+  type CorpMemberChange,
   type CorpMembership,
   type CorpRecord,
   type CorpRent,
@@ -220,6 +222,10 @@ export class PostgresCorpStore implements CorpStore {
         await client.query('ROLLBACK');
         return { ok: false, code: 'E_NAME_TAKEN' };
       }
+      await client.query(
+        `INSERT INTO corp_audit (corp_id, at, actor, action, detail) VALUES ($1,$2,$3,'create',$4)`,
+        [corpId, at, headAccountId, name],
+      );
       // CORP-1: «founded» is public news, committed with the corporation itself.
       await client.query(FEED_INSERT, feedValues(corpFoundedNews(corpId, name, at)));
       await client.query('COMMIT');
@@ -245,19 +251,31 @@ export class PostgresCorpStore implements CorpStore {
     return names;
   }
 
+  async setRecruitment(corpId: string, actor: string, value: CorpRecruitment): Promise<boolean> {
+    const saved = await this.pool.query(
+      `UPDATE corps SET recruitment = $3::jsonb WHERE id = $1 AND EXISTS (
+         SELECT 1 FROM corp_members WHERE corp_id = $1 AND account_id = $2 AND role = 'head' FOR UPDATE
+       )`,
+      [corpId, actor, JSON.stringify(value)],
+    );
+    return saved.rowCount === 1;
+  }
+
   async getCorp(corpId: string): Promise<CorpRecord | null> {
-    const r = await this.pool.query<CorpFacilityRow & { id: string; name: string; influence: string; emblem_id: string | null; rating: number | null }>(
-      `SELECT id, name, influence, emblem_id, infrastructure, showcase, rating FROM corps WHERE id = $1`,
+    const r = await this.pool.query<CorpFacilityRow & { recruitment: unknown; id: string; name: string; influence: string; emblem_id: string | null; rating: number | null }>(
+      `SELECT id, name, influence, emblem_id, infrastructure, showcase, rating, recruitment FROM corps WHERE id = $1`,
       [corpId],
     );
     const row = r.rows[0];
+    const recruitment = parseCorpRecruitment(row?.recruitment);
     return row ? { corpId: row.id, name: row.name, influence: Number(row.influence),
+      ...(recruitment ? { recruitment } : {}),
       ...(row.rating === null ? {} : { rating: Number(row.rating) }),
       ...publicCorpFacilities(row.infrastructure, Date.now(), row.showcase),
       ...(isCorpEmblemId(row.emblem_id) ? { emblemId: row.emblem_id } : {}) } : null;
   }
 
-  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -265,6 +283,18 @@ export class PostgresCorpStore implements CorpStore {
         `SELECT c.emblem_id FROM corps c JOIN corp_members m ON m.corp_id=c.id
          WHERE c.id=$1 AND m.account_id=$2 AND m.role='head' FOR UPDATE OF c,m`, [corpId, actor]);
       if (!allowed.rows[0]) {
+        await client.query('ROLLBACK');
+        return { ok: false, code: 'E_FORBIDDEN' };
+      }
+      const required = emblemRequirements(emblemId);
+      let earned: string[] = [];
+      if (required.some(r => r.startsWith('ava_'))) {
+        const stats = await client.query<{ wins: string; matches: string }>(
+          `SELECT count(*) AS matches,count(*) FILTER(WHERE winner_corp=$1) AS wins FROM ava_results
+           WHERE challenger_corp=$1 OR target_corp=$1`, [corpId]);
+        earned = earnedCorpMedals({ wins: Number(stats.rows[0]!.wins), matches: Number(stats.rows[0]!.matches) });
+      }
+      if (!required.every(r => r.startsWith('ava_') ? earned.includes(r) : ownedStyles?.includes(r))) {
         await client.query('ROLLBACK');
         return { ok: false, code: 'E_FORBIDDEN' };
       }
@@ -333,6 +363,21 @@ export class PostgresCorpStore implements CorpStore {
     finally { db.release(); }
   }
 
+  async rewardCorpAt(accountId: string, at: number) {
+    // Resolve the last transition before joining corps. Never fall back to a
+    // previous employer if the final corporation has been disbanded.
+    const r = await this.pool.query<{ corpId: string; name: string }>(
+      `SELECT c.id AS "corpId", c.name FROM (
+         SELECT corp_id, action FROM corp_audit WHERE at <= $2 AND (
+           (actor = $1 AND action IN ('create','leave')) OR
+           (target = $1 AND action IN ('accept','kick')))
+         ORDER BY at DESC, id DESC LIMIT 1
+       ) e JOIN corps c ON c.id = e.corp_id WHERE e.action IN ('create','accept')`,
+      [accountId, at],
+    );
+    return r.rows[0] ?? null;
+  }
+
   async membershipOf(accountId: string): Promise<CorpMembership | null> {
     const r = await this.pool.query<CorpMemberRow>(
       `SELECT corp_id, account_id, login, role FROM corp_members WHERE account_id = $1`,
@@ -364,24 +409,49 @@ export class PostgresCorpStore implements CorpStore {
     return (r.rowCount ?? 0) > 0 ? { ok: true } : { ok: false, code: 'E_IN_CORP' };
   }
 
-  async setRole(corpId: string, accountId: string, role: CorpRole): Promise<void> {
-    await this.pool.query(
-      `UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2`,
-      [corpId, accountId, role],
+  async setRole(corpId: string, accountId: string, role: CorpRole,
+    change?: CorpMemberChange<'accept' | 'role'>): Promise<boolean> {
+    if (!change) {
+      const result = await this.pool.query(
+        'UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2',
+        [corpId, accountId, role],
+      );
+      return result.rowCount === 1;
+    }
+    const result = await this.pool.query(
+      `WITH changed AS (
+         UPDATE corp_members SET role = $3 WHERE corp_id = $1 AND account_id = $2 AND role = $4
+         RETURNING corp_id, account_id
+       )
+       INSERT INTO corp_audit (corp_id, at, actor, action, target, detail)
+       SELECT corp_id, $5, $6, $7, account_id, $8 FROM changed`,
+      [corpId, accountId, role, change.from, change.at, change.actor, change.action,
+        change.action === 'role' ? role : null],
     );
+    return result.rowCount === 1;
   }
 
-  async removeMember(corpId: string, accountId: string): Promise<void> {
+  async removeMember(corpId: string, accountId: string,
+    change?: CorpMemberChange<'kick' | 'leave' | 'decline' | 'cancel'>): Promise<boolean> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`DELETE FROM corp_members WHERE corp_id = $1 AND account_id = $2`, [
-        corpId,
-        accountId,
-      ]);
-      // Leaving the corp revokes the AvA player-ready consent (AVA-3).
-      await client.query(`DELETE FROM player_ready WHERE account_id = $1`, [accountId]);
+      const removed = await client.query(
+        `DELETE FROM corp_members WHERE corp_id = $1 AND account_id = $2 AND ($3::text IS NULL OR role = $3)`,
+        [corpId, accountId, change?.from ?? null],
+      );
+      if (removed.rowCount === 1) {
+        // Leaving the corp revokes the AvA player-ready consent (AVA-3).
+        await client.query(`DELETE FROM player_ready WHERE account_id = $1`, [accountId]);
+        if (change && change.action !== 'cancel') {
+          await client.query(
+            `INSERT INTO corp_audit (corp_id, at, actor, action, target) VALUES ($1,$2,$3,$4,$5)`,
+            [corpId, change.at, change.actor, change.action, change.action === 'leave' ? null : accountId],
+          );
+        }
+      }
       await client.query('COMMIT');
+      return removed.rowCount === 1;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw err;

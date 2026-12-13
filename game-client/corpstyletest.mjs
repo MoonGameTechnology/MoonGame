@@ -161,7 +161,7 @@ try {
         if (await page.locator('#intro .in-ok').isVisible()) await page.click('#intro .in-ok');
       };
       const appearance = page.locator('#hp-corp [data-corphub="style"]');
-      const settings = async () => page.click('#hp-corp [data-corpsec="settings"]');
+      const settings = async () => page.click('#hp-corp [data-corpjump="settings"]');
       const baseTab = async () => page.click('#hp-corp [data-corpsec="base"]');
       await corpTab();
       await settings();
@@ -215,6 +215,11 @@ try {
       await corpTab();
       await settings();
       await appearance.filter({ hasText: styleName }).waitFor();
+      await page.click('#hp-corp [data-corphub="emblem"]');
+      const mark = { imperial_gothic: 'citadel', soviet_retrofuturism: 'cosmos', imperial: 'griffin' }[styleId];
+      await page.click(`#corp-sheet [data-corpact="emblem"][data-corparg="${mark}"]`);
+      await page.locator(`#hp-corp .cb-head [data-corp-emblem="${mark}"]`).waitFor();
+      await page.keyboard.press('Escape');
       await baseTab();
       const styled = await panorama(page);
       assert.equal(styled.length, buildingCount);

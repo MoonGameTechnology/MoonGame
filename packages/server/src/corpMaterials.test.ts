@@ -22,6 +22,7 @@ import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
 import { MetaEconomy } from './metaEconomy';
 import { CorpMaterials } from './corpMaterials';
 import { registerCorpMaterialsApi } from './corpMaterialsApi';
+import { registerCorporateMaintenance } from './corporateTransport';
 import { registerCorpApi } from './corpApi';
 import { CorpService } from './corpService';
 import { CORP_BUILDINGS } from './corpConstruction';
@@ -111,13 +112,84 @@ for (const adapter of ['memory', 'postgres'] as const) {
           recruit,
           corpId,
           service,
-          reward,
+          reward, economy,
           contribute,
           fund,
           order,
           stock,
         };
       }
+      it('credits only the corporation at the finish, including when a later kick precedes delivery', async () => {
+        const { corpId, head, recruit: member, corps, stock, store, economy } = await setup();
+        let now = 100;
+        const service = new CorpService({ store: corps, now: () => now });
+        const actor = { accountId: head, login: 'Head' };
+        expect((await corps.rewardCorpAt(head, 0))?.corpId).toBe(corpId);
+        expect(await service.accept(actor, corpId, member)).toEqual({ ok: true });
+        now = 200;
+        expect(await service.kick(actor, corpId, member)).toEqual({ ok: true });
+        expect(await corps.rewardCorpAt(member, 99)).toBeNull();
+        expect(await corps.rewardCorpAt(member, 200)).toBeNull();
+        const target = await corps.rewardCorpAt(member, 150);
+        expect(target?.corpId).toBe(corpId);
+        const facts = { matchId: randomUUID(), accountId: member, kind: 'final' as const, place: 5,
+          participation: true, occurredAt: 150, treasury: { ...target!, login: 'Member' } };
+        const results = await Promise.all([economy.settle(facts), economy.settle(facts)]);
+        expect(results[0]).toMatchObject({ ok: true, receipt: { treasury: { amounts: catalog.rewards.corporationMaterials } } });
+        expect(results[1]).toEqual(results[0]);
+        expect((await stock())?.history).toMatchObject([{ kind: 'match', match: { id: facts.matchId, login: 'Member' } }]);
+        expect((await store.read(member)).materials.some(l => l.materialId in catalog.rewards.corporationMaterials)).toBe(false);
+      });
+
+      it('counts accepted membership only until the instant of leaving', async () => {
+        const { corpId, head, recruit, corps } = await setup();
+        let at = 40;
+        const service = new CorpService({ store: corps, now: () => at++ });
+        expect(await service.accept({ accountId: head, login: 'Head' }, corpId, recruit)).toEqual({ ok: true });
+        expect(await service.leave({ accountId: recruit, login: 'Player' }, corpId)).toEqual({ ok: true });
+        expect((await corps.rewardCorpAt(recruit, 40))?.corpId).toBe(corpId);
+        expect(await corps.rewardCorpAt(recruit, 41)).toBeNull();
+      });
+
+      it('blocks appearance writes during maintenance', async () => {
+        const { service, head, corpId, corps } = await setup();
+        const app = Fastify();
+        registerCorporateMaintenance(app, true);
+        registerCorpMaterialsApi(app, service, async () => ({ accountId: head, login: 'Head' }), false);
+        try {
+          const result = await app.inject({ method: 'POST', url: '/meta-economy/corp-style/emblem',
+            payload: { corpId, emblemId: 'wolf' } });
+          expect(result.statusCode).toBe(503);
+          expect(result.json()).toEqual({ error: 'E_CORPORATIONS_MAINTENANCE' });
+          expect((await corps.getCorp(corpId))?.emblemId).toBeUndefined();
+        } finally { await app.close(); }
+      });
+
+      it.skipIf(adapter !== 'postgres')('sets a goal with only one available connection', async () => {
+        const { corpId, head } = await setup();
+        const shared = new Pool({ connectionString: database, max: 1, connectionTimeoutMillis: 1000 });
+        try {
+          const service = new CorpMaterials({ store: new PostgresMetaEconomyStore(shared),
+            corps: new PostgresCorpStore(shared), catalog });
+          expect(await service.setGoal(head, corpId, 'warehouse')).toEqual({ ok: true });
+          expect((await service.view(head))?.goal).toBe('warehouse');
+        } finally { await shared.end(); }
+      });
+
+      it('checks leadership, achievements and paid ownership separately for the frame and mark', async () => {
+        const { service, corpId, store, head, officer, corps } = await setup();
+        expect(await service.setGoal(officer, corpId, 'warehouse')).toMatchObject({ ok: false });
+        expect(await service.setGoal(head, corpId, 'warehouse')).toEqual({ ok: true });
+        expect((await service.view(officer))?.goal).toBe('warehouse');
+        expect(await service.applyEmblem(head, corpId, 'sentinel.circuit')).toMatchObject({ ok: false });
+        await store.transaction(['corp:' + corpId], async tx => { tx.account('corp:' + corpId).cosmetics.push('high_tech'); });
+        expect(await service.applyEmblem(officer, corpId, 'sentinel.circuit')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.royal')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.crest')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.circuit')).toEqual({ ok: true });
+        expect((await corps.getCorp(corpId))?.emblemId).toBe('sentinel.circuit');
+      });
+
       it('earns battle materials, trades one on auction, contributes and builds once', async () => {
         const s = await setup();
         await s.reward(s.head);

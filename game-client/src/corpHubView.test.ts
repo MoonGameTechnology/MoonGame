@@ -9,10 +9,7 @@ import {
   CORP_BACKDROPS,
   CORP_DRAW_ORDER,
   CORP_LOTS,
-  CORP_LOTS_PHONE,
   CORP_PAD,
-  CORP_PANORAMA,
-  CORP_PANORAMA_PHONE,
   corpSceneBg,
 } from './corpSprites';
 
@@ -90,11 +87,12 @@ describe('вкладка «Корпорация»: что стоит вмест�
     const html = corpHubHtml(
       paint({ state: 'none', me: null, corp: null, browse: [{ corpId: 'c9', name: 'Рой', influence: 40, members: 3 }] }),
     );
-    expect(html).not.toContain('<input');
-    expect(html.match(/data-corpdraft=/g)).toHaveLength(20);
+    expect(html).not.toContain('type="text"');
+    expect(html).toContain('data-corpquery');
+    expect(html.match(/data-corpdraft=/g)).toHaveLength(27);
     expect(html).toContain(t('corp.create.generated'));
     expect(html).toContain('data-corpact="create"');
-    expect(html).toContain('data-corpact="apply" data-corparg="c9"');
+    expect(html).toContain('data-corpact="inspect" data-corparg="c9"');
   });
 
   it('разрешение основателя открывает создание на первом уровне без премиума', () => {
@@ -122,13 +120,20 @@ describe('вкладка «Корпорация»: что стоит вмест�
       expect(html.includes(t('corp.create.level-required', { required: 10, current: access.level }))).toBe(level);
     }
     expect(html.includes(t('corp.create.founder-required'))).toBe(addon);
-    expect(html).toMatch(/data-corpact="apply" data-corparg="c9">/);
+    expect(html).toMatch(/data-corpact="inspect" data-corparg="c9">/);
   });
 
-  it('заявка: ожидание с названием корпорации и отзывом', () => {
-    const html = corpHubHtml(paint({ state: 'pending', me: member('a1', 'Арго', 'recruit') }));
-    expect(html).toContain(t('corp.hub.pending.title', { name: 'Звёздный штиль' }));
-    expect(html).toContain('data-corpact="cancel"');
+  it('закрепляет заявку один раз и сохраняет поиск и просмотр остальных корпораций', () => {
+    const html = corpHubHtml(paint({ state: 'pending', me: member('a1', 'Арго', 'recruit'), browse: [
+      { corpId: 'c9', name: 'Рой', influence: 40, members: 3 },
+      { corpId: 'c1', name: 'Звёздный штиль', influence: 500, members: 1 },
+    ] }));
+    expect(html).toContain(t('corp.public.pending'));
+    expect(html).toContain('data-corpquery');
+    expect(html.match(/data-corpact="inspect" data-corparg="c\d"/g)).toEqual([
+      'data-corpact="inspect" data-corparg="c1"', 'data-corpact="inspect" data-corparg="c9"',
+    ]);
+    expect(html).not.toMatch(/data-corpact="(apply|create|cancel)"/);
   });
 
   it('приказ в пути гасит кнопки приказов', () => {
@@ -146,30 +151,30 @@ describe('вкладка «Корпорация»: база', () => {
     expect(cards).toEqual(p.view!.buildings.map((b) => b.id));
   });
 
-  it('сцена: участок одной формы на ПК и на телефоне, внутри сцены, ряды рисуются от дальнего к ближнему', () => {
-    for (const [lots, scene] of [[CORP_LOTS, CORP_PANORAMA], [CORP_LOTS_PHONE, CORP_PANORAMA_PHONE]] as const) {
-      expect(Object.keys(lots).sort()).toEqual([...CORP_DRAW_ORDER].sort());
-      const grounds = CORP_DRAW_ORDER.map((id) => lots[id]!.y + lots[id]!.h);
-      expect(grounds).toEqual([...grounds].sort((a, b) => a - b));
-      for (const id of CORP_DRAW_ORDER) {
-        const lot = lots[id]!;
-        expect(lot.x, id).toBeGreaterThanOrEqual(0);
-        expect(lot.x + lot.w, id).toBeLessThanOrEqual(scene.w);
-        expect(lot.y + lot.h, id).toBeLessThan(scene.h);
-        // Один рисунок участка годится обеим сценам, только если форма та же.
-        expect(lot.w / lot.h, id).toBeCloseTo(CORP_LOTS[id]!.w / CORP_LOTS[id]!.h, 9);
-      }
+  it('семь зданий в пределах палубы от дальнего края к ближнему, штаб в центре', () => {
+    const grounds = CORP_DRAW_ORDER.map((id) => CORP_LOTS[id]!.y);
+    expect(grounds).toEqual([...grounds].sort((a,b) => a - b));
+    expect(CORP_LOTS.headquarters?.x).toBe(50);
+    expect(CORP_DRAW_ORDER).toHaveLength(7);
+    for (const {x, y, width} of Object.values(CORP_LOTS)) {
+      expect(x - width / 2).toBeGreaterThanOrEqual(0);
+      expect(x + width / 2).toBeLessThanOrEqual(100);
+      expect(y).toBeGreaterThan(36);
+      expect(y).toBeLessThan(80);
     }
+    const selected = corpSceneBg('nebula').html;
+    expect(selected).toContain('class="cb-deck"');
+    expect(selected).toContain('data-corp-backdrop="nebula"');
   });
 
   it('табличка под зданием говорит словами: уровень, стройка, «построить» или что нужно — без легенды и прокрутки вбок', () => {
     const lot = (html: string, id: string): string =>
       new RegExp(`<button type="button" class="cb-lot [^"]*"[^>]*data-corpbld="${id}"[\\s\\S]*?</button>`).exec(html)![0];
     const html = corpHubHtml(paint());
-    expect(lot(html, 'headquarters')).toContain('class="cb-pips"');
+    expect(lot(html, 'headquarters')).toContain(t('corp.hub.level', { n: 1 }));
     expect(lot(html, 'supply_center')).toContain(`+ ${t('corp.buildings.build')}`);
     expect(lot(html, 'operations_center')).toContain(t('corp.hub.lot.from', { n: 2 }));
-    expect(lot(html, 'operations_center')).toMatch(/style="--lx:[^"]*--px:/);
+    expect(lot(html, 'operations_center')).toMatch(/style="--lx:[^"]*--ly:/);
     expect(html).not.toContain('cb-pano-scroll');
     expect(html).not.toContain('cb-key');
     // Участник не заказывает стройку: «можно построить» вместо призыва.
@@ -365,7 +370,8 @@ describe('вкладка «Корпорация»: стиль базы (CORP-14)
     expect(html).not.toContain('data-corphub="style"');
     expect(html).not.toContain('data-corphub="emblem"');
     expect([...html.matchAll(/data-corpsec="([a-z]+)"/g)].map((m) => m[1]))
-      .toEqual(['base', 'battles', 'members', 'treasury', 'settings']);
+      .toEqual(['base', 'battles', 'members', 'treasury']);
+    expect(html).toContain('data-corpjump="settings"');
     const settings = corpHubHtml(paint({ section: 'settings', style: styles(true, 'high_tech') }));
     expect(settings).toContain('data-corphub="style"');
     expect(settings).toContain('data-corphub="emblem"');

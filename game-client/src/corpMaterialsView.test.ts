@@ -1,18 +1,10 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
 import { canFundCorpBuilding, corpMaterialsHtml, parseCorpMaterials } from './corpMaterialsView';
 import { corpHubSheetHtml, type CorpHubPaint } from './corpHubView';
 import { updateCorpInfrastructure } from '../../packages/server/src/corpConstruction';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
 
-/** The auction is hidden in the data (`market.closed`); these checks pin the doors it opens
- *  again with, and the hidden ones turn the flag off per test (`auctionGate.ts`). */
-const gate = vi.hoisted(() => ({ open: true }));
-vi.mock('./auctionGate', () => ({
-  get AUCTION_OPEN() {
-    return gate.open;
-  },
-}));
 const bank = (): CorpMaterialsView => ({
   corpId: 'c1',
   pending: false,
@@ -62,7 +54,7 @@ it('reads arsenal production as a stock debit in the treasury history', () => {
   expect(html).toContain('−12');
 });
 
-it('treasury contributions and building price explain stocks in both languages without markup injection', () => {
+it('automatic deposits and building price explain stocks in both languages without markup injection', () => {
   const result = updateCorpInfrastructure(
     'c1',
     'a1',
@@ -75,9 +67,10 @@ it('treasury contributions and building price explain stocks in both languages w
   for (const locale of ['ru', 'en'] as const) {
     setLocale(locale);
     const html = corpMaterialsHtml(bank(), false);
-    expect(html.match(/data-corpact="contribute"/g)).toHaveLength(3);
+    expect(html).not.toContain('data-corpact="contribute"');
+    expect(html).toContain(t('corp.materials.hint'));
     expect(html.match(/art-material/g)).toHaveLength(3);
-    expect(html).toContain(t('corp.materials.market'));
+    expect(html).not.toContain('data-corpact="materials-market"');
     expect(html).not.toContain('meta.material.');
     const paint = {
       state: 'corp',

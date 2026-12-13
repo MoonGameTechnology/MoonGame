@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { closedInput } from '@void/protocol';
+import { closedInput, isCorpEmblemId } from '@void/protocol';
 import { slidingWindowIpLimiter } from './rateLimit';
 import type { CorpMaterials } from './corpMaterials';
 import type { Identity } from './matchApi';
@@ -26,7 +26,23 @@ export function registerCorpMaterialsApi(
       return reply.code(503).send({ error: 'E_UNAVAILABLE' });
     }
   });
-  for (const action of ['contribute', 'build'] as const) {
+  app.post('/meta-economy/corp-style/emblem', { bodyLimit: 1024 }, async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    if (limited(req.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    const who = await identify(req);
+    if (!who) return reply.code(401).send({ error: 'E_AUTH' });
+    const b = req.body;
+    if (!closedInput(b, ['corpId', 'emblemId']) || typeof b.corpId !== 'string' ||
+        b.corpId.length > 128 || !isCorpEmblemId(b.emblemId))
+      return reply.code(400).send({ error: 'E_BAD_EMBLEM' });
+    try {
+      const result = await service.applyEmblem(who.accountId, b.corpId, b.emblemId);
+      return result.ok ? result : reply.code(403).send({ error: result.code });
+    } catch {
+      return reply.code(503).send({ error: 'E_UNAVAILABLE' });
+    }
+  });
+  for (const action of ['goal', 'build'] as const) {
     app.post(`/meta-economy/corp-materials/${action}`, { bodyLimit: 2048 }, async (req, reply) => {
       reply.header('cache-control', 'no-store');
       if (limited(req.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
@@ -34,18 +50,17 @@ export function registerCorpMaterialsApi(
       if (!who) return reply.code(401).send({ error: 'E_AUTH' });
       const b = req.body;
       const fields =
-        action === 'contribute'
-          ? ['requestId', 'materialId', 'quantity']
+        action === 'goal'
+          ? ['corpId', 'buildingId']
           : ['requestId', 'buildingId', 'expectedLevel', 'price'];
       if (
         !closedInput(b, fields) ||
         Object.keys(b).length !== fields.length ||
-        typeof b.requestId !== 'string' ||
-        !/^[A-Za-z0-9_-]{8,128}$/.test(b.requestId) ||
-        (action === 'contribute'
-          ? typeof b.materialId !== 'string' || typeof b.quantity !== 'number'
-          : typeof b.buildingId !== 'string' ||
-            !/^[a-z_]{1,64}$/.test(b.buildingId) ||
+        typeof b.buildingId !== 'string' || !/^[a-z_]{1,64}$/.test(b.buildingId) ||
+        (action === 'goal'
+          ? typeof b.corpId !== 'string' || !b.corpId || b.corpId.length > 128
+          : typeof b.requestId !== 'string' ||
+            !/^[A-Za-z0-9_-]{8,128}$/.test(b.requestId) ||
             !Number.isSafeInteger(b.expectedLevel) ||
             (b.expectedLevel as number) < 0 ||
             (b.expectedLevel as number) > 100 ||
@@ -55,15 +70,10 @@ export function registerCorpMaterialsApi(
         return reply.code(400).send({ error: 'E_BAD_REQUEST' });
       try {
         const result =
-          action === 'contribute'
-            ? await service.contribute(
-                who.accountId,
-                b.requestId,
-                b.materialId as string,
-                b.quantity as number,
-              )
+          action === 'goal'
+            ? await service.setGoal(who.accountId, b.corpId as string, b.buildingId)
             : await service.build(who.accountId, {
-                requestId: b.requestId,
+                requestId: b.requestId as string,
                 buildingId: b.buildingId as string,
                 expectedLevel: b.expectedLevel as number,
                 price: b.price as string,

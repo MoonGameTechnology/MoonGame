@@ -99,7 +99,36 @@ function setup(onEvent?: MetaEconomyDeps['onEvent'], firstPack = false) {
 }
 
 describe('MetaEconomy settlement', () => {
-  it('grants tradable corporation resources once across stages and final, and sells them through the existing auction', async () => {
+  it('defers corporate rolls until the final and atomically credits one treasury on retries', async () => {
+    const f = setup();
+    const treasury = { corpId: 'guild', login: 'Alice', name: 'Star' };
+    const facts = f.final('auto-bank', { place: 5, treasury });
+    const stage = { ...facts, treasury: null, kind: 'stage' as const, stage: 1, place: undefined };
+    expect((await f.service.settle(stage)).ok).toBe(true);
+    expect((await f.store.read('corp:guild')).corpMaterials).toBeUndefined();
+    const [one, two] = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+    const amounts = f.catalog.rewards.corporationMaterials;
+    expect(one).toEqual(two);
+    expect(one).toMatchObject({ ok: true, receipt: { treasury: { name: 'Star', amounts } } });
+    expect((await f.store.read('corp:guild')).corpMaterials).toMatchObject({
+      available: amounts, history: [{ kind: 'match', match: { id: 'auto-bank', login: 'Alice' }, amounts }],
+    });
+    expect((await f.store.read('alice')).materials.some(l => l.materialId in amounts)).toBe(false);
+    expect((await f.service.settle({ ...facts, treasury: { ...treasury, corpId: 'new' } })).ok).toBe(false);
+    expect((await f.store.read('corp:new')).corpMaterials).toBeUndefined();
+  });
+
+  it('omits the corporate share outside a corporation and leaves personal materials intact', async () => {
+    const f = setup();
+    const r = await f.service.settle(f.final('solo-bank', { place: 5, treasury: null }));
+    expect(r).toMatchObject({ ok: true, receipt: { corpUnassigned: true } });
+    const lots = (await f.store.read('alice')).materials;
+    expect(lots.some(l => l.materialId in f.catalog.rewards.corporationMaterials)).toBe(false);
+    for (const [id, n] of Object.entries(f.catalog.rewards.materials))
+      expect(lots.filter(l => l.materialId === id && l.source === 'match').reduce((v,l) => v + l.quantity, 0)).toBe(n);
+  });
+
+  it('replays legacy envelopes that grant tradable corporation resources once across stages and final, and sells them through the existing auction', async () => {
     const f = setup();
     const facts = f.final('corp-materials', { place: 5 });
     const stage = { ...facts, kind: 'stage' as const, stage: 1, place: undefined };

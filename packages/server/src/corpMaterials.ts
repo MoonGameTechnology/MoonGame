@@ -8,7 +8,9 @@ import type {
 } from '@void/protocol';
 import type { MetaEconomyStore } from './metaEconomyStore';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
-import type { CorpStore } from './store';
+import { PostgresCorpStore, type CorpStore } from './store';
+import type { CorpEmblemId } from '@void/protocol';
+import { CORP_BUILDINGS } from './corpConstruction';
 import { reserveMaterials } from './materialStock';
 
 type Result = { ok: true } | { ok: false; code: string };
@@ -37,7 +39,7 @@ export class CorpMaterials {
     private readonly deps: {
       store: MetaEconomyStore;
       catalog: MetaEconomyCatalog;
-      corps: Pick<CorpStore, 'membershipOf' | 'prepareBuild' | 'commitBuild'>;
+      corps: Pick<CorpStore, 'membershipOf' | 'prepareBuild' | 'commitBuild'> & Partial<Pick<CorpStore, 'setEmblem'>>;
       now?: () => number;
     },
   ) {}
@@ -49,8 +51,8 @@ export class CorpMaterials {
       ([, def]) => def.purpose === 'corporation',
     );
   }
-  private async member(accountId: string, head = false) {
-    const m = await this.deps.corps.membershipOf(accountId);
+  private async member(accountId: string, head = false, corps = this.deps.corps) {
+    const m = await corps.membershipOf(accountId);
     if (!m || m.role === 'recruit' || (head && m.role !== 'head')) fail('E_FORBIDDEN');
     return m!;
   }
@@ -72,6 +74,8 @@ export class CorpMaterials {
     const b = bankOf(shared);
     return {
       corpId: m.corpId,
+      ...(b.daily ? { daily: b.daily.filter(r => r.day >= Math.floor(this.now() / 86_400_000) - 6) } : {}),
+      ...(b.goal ? { goal: b.goal } : {}),
       pending: !!b.pending,
       history: b.history.slice(-50).reverse(),
       materials: this.definitions().map(([id, def]) => ({
@@ -87,6 +91,31 @@ export class CorpMaterials {
         reserved: b.pending?.materials[id] ?? 0,
       })),
     };
+  }
+  /** Game owns paid style entitlements. Only the authenticated private Corp
+   * call receives these values. The store verifies medals and headship. */
+  async applyEmblem(accountId: string, corpId: string, emblemId: CorpEmblemId): Promise<Result> {
+    const member = await this.deps.corps.membershipOf(accountId);
+    if (!this.deps.corps.setEmblem || member?.corpId !== corpId || member.role !== 'head')
+      return { ok: false, code: 'E_FORBIDDEN' };
+    const owned = (await this.deps.store.read(key(corpId))).cosmetics;
+    return this.deps.corps.setEmblem(corpId, accountId, emblemId, this.now(), owned);
+  }
+  setGoal(accountId: string, corpId: string, buildingId: string): Promise<Result> {
+    return this.guard(async () => {
+      if (!CORP_BUILDINGS.some((b) => b.id === buildingId)) fail('E_CORP_BUILDING');
+      if ((await this.member(accountId, true)).corpId !== corpId) fail('E_FORBIDDEN');
+      return this.deps.store.transaction([key(corpId)], async (tx) => {
+        // Recheck headship under the treasury lock without borrowing a second connection.
+        const { corps } = this.deps;
+        const authority = tx.connectionFor && corps instanceof PostgresCorpStore
+          ? corps.forReadTransaction(tx.connectionFor)
+          : corps;
+        if ((await this.member(accountId, true, authority)).corpId !== corpId) fail('E_FORBIDDEN');
+        bankOf(tx.account(key(corpId))).goal = buildingId;
+        return { ok: true };
+      });
+    });
   }
   contribute(
     accountId: string,

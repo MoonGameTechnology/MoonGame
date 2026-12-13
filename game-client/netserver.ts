@@ -25,6 +25,7 @@ import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
 import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
 import { cardPriceBand } from '../packages/server/src/cardMarket';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
+import { matchTreasury } from '../packages/server/src/corpMatchMaterials';
 import { createMetaRewardDelivery } from '../packages/server/src/metaEconomyDelivery';
 import { registerCommerceOffersRoute } from '../packages/server/src/commerceCatalog';
 import { registerMetaCommerce } from '../packages/server/src/metaCommerce';
@@ -516,13 +517,12 @@ const securityAudit = securityAuditFromEnv(process.env);
 const AUTH = authCfg.auth !== undefined;
 const rewardDelivery = createMetaRewardDelivery({
   career: (snapshot) => profileStore.creditCareer?.(snapshot) ?? Promise.resolve(),
-  store: metaEconomyStore,
-  matches: matchStore,
+  store: metaEconomyStore, matches: matchStore,
+  rewardCorpAt: matchTreasury({ corpStore, userStore }),
   seats: (id) => AUTH ? nickSeatAccounts(accountStore, userStore, id) : async () => ({}),
   settle: (facts) => metaEconomy.settle(facts),
   activeDay: (accountId, day) => metaEconomy.settleActiveDay(accountId, day),
-  stageCount: metaCatalog.rewards.stageFractions.length,
-  participation: metaCatalog.rewards.participation,
+  stageCount: metaCatalog.rewards.stageFractions.length, participation: metaCatalog.rewards.participation,
   onError: (error) => process.stderr.write(`meta reward delivery failed: ${String(error)}\n`),
 });
 matchStore = rewardDelivery.matches;

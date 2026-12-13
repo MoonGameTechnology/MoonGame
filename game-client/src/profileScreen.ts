@@ -1,6 +1,5 @@
 import { currencyIcon } from './currencyIcons';
-import { PublicCorpBattleHistory } from './publicCorpBattleHistory';
-import { corpShowcaseHtml } from './corpFacilitiesView';
+import { loadCorporationCard, type PublicCorporationCard } from './publicCorpProfile';
 /**
  * «Профиль командира» — the career dossier (docs/main-menu.md §4.2, REFM-10).
  *
@@ -26,8 +25,7 @@ import { corpShowcaseHtml } from './corpFacilitiesView';
 import { LOCALE, t, hasKey } from '../../localization/runtime';
 import { esc, kfmt, nfmt } from './format';
 import { averagePlace, leagueKey, winRate, type MetaStats } from './meta';
-import { parseMedals, parseCorpRecord, parseMemberships, sortMembers, type CorpRecord, type CorpMembership, type CorpRole } from './corp';
-import { corpEmblem } from './corpEmblems';
+import { parseMedals } from './corp';
 import { accountLevel } from '../../decisions/playerCareer';
 import { detach } from './detach';
 import { friendApi, friendErrorText } from './friendApi';
@@ -119,28 +117,6 @@ export function pfCell(label: string, value: string | null, accent = false): str
   return (
     `<div class="pf-cell"><span class="pf-k">${esc(label)}</span>` +
     `<span class="pf-v${accent ? ' accent' : ''}">${value === null ? '—' : esc(value)}</span></div>`
-  );
-}
-
-/** The public corporation card uses the same verified record and roster as the cabinet. */
-export function profileCorporationHtml(corp: CorpRecord, members: readonly CorpMembership[], battles: PublicCorpBattleHistory): string {
-  const roster = sortMembers(members.filter((m) => m.role !== 'recruit'));
-  const roles: Record<CorpRole, string> = {
-    head: 'corp.role.head', officer: 'corp.role.officer', member: 'corp.role.member', recruit: 'corp.role.recruit',
-  };
-  return (
-    `<header class="pf-corp-head">${corpEmblem(corp.corpId, corp.emblemId, 64)}<div>` +
-    `<p class="pf-corp-kicker">${esc(t('profile.corporation'))}</p><h2>${esc(corp.name)}</h2></div></header>` +
-    `<div class="pf-grid pf-corp-stats">${pfCell(t('profile.influence'), nfmt(corp.influence), true)}` +
-    `${pfCell(t('corp.tab.members'), nfmt(roster.length))}</div>${battles.html()}${corpShowcaseHtml(corp)}` +
-    `<section class="pf-corp-roster" aria-label="${esc(t('profile.corporation.members', { n: roster.length }))}">` +
-    `<h3>${esc(t('corp.hub.tab.members'))}</h3>` +
-    (roster.length
-      ? `<ul class="pf-corp-members">` + roster.map((m) =>
-        `<li class="${m.role}"><span class="pf-corp-avatar" aria-hidden="true">${esc((Array.from(m.login.trim())[0] ?? '?').toUpperCase())}</span>` +
-        `<div><b>${esc(m.login)}</b><small>${esc(t(roles[m.role]))}</small></div></li>`,
-      ).join('') + `</ul>`
-      : `<p class="pf-hint">${esc(t('corp.empty'))}</p>`) + `</section>`
   );
 }
 
@@ -330,6 +306,7 @@ function profileFriendHtml(relation: PlayerProfile['friendship'], busy: boolean)
 /** What the dossier needs from the shell. */
 export interface ProfileHost {
   friendsChanged?(): void;
+  corporationChanged?(): void;
   /** Scope cache and pending requests to the selected server AND account. */
   identity?(): string;
   readAppearance?(): unknown;
@@ -407,24 +384,14 @@ function bindProfileTabKeys(root: HTMLElement, openTab: (tab: ProfileTab) => voi
   });
 }
 
-interface PublicCorporationCard {
-  corp: CorpRecord;
-  members: CorpMembership[];
-  battles: PublicCorpBattleHistory;
-}
-
-async function loadCorporationCard(host: ProfileHost, id: string): Promise<PublicCorporationCard> {
-  const session = await host.authorizedBase();
-  if (!session) throw new Error('E_AUTH');
-  const response = await fetch(`${session.base}/corps/${encodeURIComponent(id)}`, {
-    headers: { authorization: `Bearer ${session.token}` },
-  });
-  const body = response.ok ? await response.json() : null;
-  const corp = parseCorpRecord(body?.corp);
-  if (!corp || corp.corpId !== id || !Array.isArray(body.members)) throw new Error('E_NO_CORP');
+function ownerView(host: ProfileHost, signedIn: boolean, ready: boolean,
+  owned: string[], catalog: MedalEntry[], custom: PlayerProfile): ProfileView {
   return {
-    corp, members: parseMemberships(body.members),
-    battles: new PublicCorpBattleHistory(`${session.base}/ava/record/${encodeURIComponent(id)}`, session.token),
+    ...host.view(),
+    ...(signedIn ? { account: custom, accountReady: ready, xp: custom.xp, corp: null } : {}),
+    owned, catalog, face: portraitSrc(custom), frame: !!custom.look?.frame,
+    ...(custom.premium ? { premium: true } : {}),
+    ...(custom.look?.banner ? { banner: true } : {}),
   };
 }
 
@@ -443,12 +410,15 @@ function paintPublicCorporation(
   root: HTMLElement, corporation: PublicCardState, fromList: boolean, active: HTMLElement | null,
 ): void {
   const corporationHtml = typeof corporation === 'object'
-    ? profileCorporationHtml(corporation.corp, corporation.members, corporation.battles)
+    ? corporation.html()
     : `<p class="pf-hint" role="status">${esc(t(corporation === 'loading' ? 'profile.corporation.loading' : 'profile.corporation.error'))}</p>`;
+  const opened = ['.pf-corp-roster', '.pf-corp-record'].filter(cls => root.querySelector?.(cls + '[open]'));
   const scroll = root.querySelector?.('.pf-corp-body')?.scrollTop ?? 0;
   root.innerHTML = `<div class="pf-corp-view"><nav class="pf-corp-nav">` +
     `<button type="button" class="btn-quiet" data-profile-corp-back><span aria-hidden="true">←</span>${esc(t(fromList ? 'corp.medals.back' : 'profile.corporation.back'))}</button>` +
-    `</nav><div class="pf-body pf-corp-body"><article class="pf-corp-card">${corporationHtml}</article></div></div>`;
+    `</nav><div class="pf-body pf-corp-body"><article class="pf-corp-card">${corporationHtml}</article></div>` +
+    (typeof corporation === 'object' ? corporation.footer() : '') + '</div>';
+  for (const cls of opened) root.querySelector(cls)?.setAttribute('open', '');
   restoreProfileScroll(root, scroll);
   if (active?.hasAttribute('data-profile-battles-more')) {
     const focus = root.querySelector<HTMLElement>('[data-profile-battles-more]') ??
@@ -544,16 +514,7 @@ export function initProfile(host: ProfileHost): {
       return;
     }
     if (target === undefined) {
-      const view: ProfileView = {
-        ...host.view(),
-        ...(auth ? { account: custom, accountReady: ready, xp: custom.xp, corp: null } : {}),
-        owned,
-        catalog,
-        face: portraitSrc(custom),
-        frame: !!custom.look?.frame,
-        ...(custom.premium ? { premium: true } : {}),
-        ...(custom.look?.banner ? { banner: true } : {}),
-      };
+      const view = ownerView(host, !!auth, ready, owned, catalog, custom);
       const studio = profileStudioHtml(custom, state, profileCareerHtml(view, preview) + lessonBadgesHtml(view.nick));
       root.innerHTML = profileHtml({ ...view, studio }) + profileSaveBarHtml(state);
     } else {
@@ -735,6 +696,9 @@ export function initProfile(host: ProfileHost): {
       .then(async card => {
         if (!current(n) || request !== corporationRequest) return;
         corporation = card;
+        detach('corporation leader', card.loadPortrait(() => {
+          if (current(n) && corporation === card && !card.editing) paint();
+        }));
         await loadBattles(card);
       }, () => {
         if (!current(n) || request !== corporationRequest) return;
@@ -745,7 +709,7 @@ export function initProfile(host: ProfileHost): {
 
   function loadBattles(card: PublicCorporationCard): Promise<void> {
     const n = generation;
-    return card.battles.load(() => { if (current(n) && corporation === card) paint(); });
+    return card.battles.load(() => { if (current(n) && corporation === card && !card.editing) paint(); });
   }
 
   host.root().addEventListener('click', (ev) => {
@@ -754,6 +718,17 @@ export function initProfile(host: ProfileHost): {
     if (award) return openAward(host.root(), award);
     if (tg.closest('[data-profile-corp-back]')) {
       close();
+      return;
+    }
+    const action = tg.closest<HTMLElement>('[data-public-act]')?.dataset.publicAct;
+    if (action && corporation && typeof corporation === 'object' && current(generation)) {
+      const card = corporation, n = generation;
+      detach('corporation profile', card.act(action, host.root(),
+        () => { if (current(n) && corporation === card) paint(); },
+        () => {
+          if (current(n) && corporation === card) close();
+          host.corporationChanged?.();
+        }, id => showCorporation(id, listTrigger ?? undefined)));
       return;
     }
     if (tg.closest('[data-profile-battles-more]') && corporation && typeof corporation === 'object') {

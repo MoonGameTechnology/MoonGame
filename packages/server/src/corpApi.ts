@@ -39,6 +39,7 @@ export interface CorpApiDeps {
 
 const STATUS: Record<CorpErrorCode, number> = {
   E_BAD_NAME: 400,
+  E_BAD_RECRUITMENT: 400,
   E_BAD_EMBLEM: 400,
   E_BAD_ROLE: 400,
   E_BAD_TARGET: 400,
@@ -115,11 +116,16 @@ export function registerCorpApi(app: FastifyInstance, deps: CorpApiDeps): void {
   });
 
   app.get('/corps/:id', async (request, reply) => {
-    if (!(await identified(request, reply))) return { error: 'E_AUTH' as const };
+    reply.header('cache-control', 'no-store');
+    const who = await identified(request, reply);
+    if (!who) return { error: 'E_AUTH' as const };
     const { id } = request.params as { id: string };
     const result = await service.detail(id);
     if (!result.ok) return failed(reply, result.code);
-    return { corp: result.corp, members: result.members };
+    const viewer = await service.visitor(who, id);
+    const members = viewer.kind === 'head' || viewer.kind === 'officer'
+      ? result.members : result.members.filter(m => m.role !== 'recruit');
+    return { corp: result.corp, members, viewer };
   });
 
   app.get('/corps/:id/infrastructure', async (request, reply) => {
@@ -189,6 +195,15 @@ export function registerCorpApi(app: FastifyInstance, deps: CorpApiDeps): void {
     if (!result.ok) return failed(reply, result.code);
     void reply.code(201);
     return { corpId: result.corpId };
+  });
+
+  app.post('/corps/:id/recruitment', { bodyLimit: 2048 }, async (request, reply) => {
+    if (rateLimited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
+    const who = await identified(request, reply);
+    if (!who) return { error: 'E_AUTH' };
+    const { id } = request.params as { id: string };
+    const result = await service.setRecruitment(who, id, request.body);
+    return result.ok ? result : failed(reply, result.code);
   });
 
   app.post('/corps/:id/emblem', { bodyLimit: 1024 }, async (request, reply) => {

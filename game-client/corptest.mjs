@@ -60,11 +60,12 @@ await new Promise((resolve, reject) => {
 const browser = await launchBrowser();
 mkdirSync('.playwright-mcp', { recursive: true });
 try {
-  for (const [locale, width, height] of [['ru', 1280, 900], ['en', 390, 844]]) {
+  for (const [locale, width, height, visitor] of [['ru', 1280, 900], ['en', 390, 844], ['ru', 360, 800, true]]) {
+    const login = visitor ? 'Navigator' : `Builder${locale}`;
     const password = randomBytes(24).toString('base64url');
     const registered = await fetch(`${base}/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: `Builder${locale}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login, password }),
     });
     assert.equal(registered.status, 201);
     const { token } = await registered.json();
@@ -81,7 +82,7 @@ try {
         if (await page.locator('#hub').isVisible()) return;
         await page.locator('#cwpass').waitFor({ state: 'visible' });
         if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-        await page.fill('#cwnick', `Builder${locale}`);
+        await page.fill('#cwnick', login);
         await page.fill('#cwpass', password);
         await page.click('#cwgo');
         await page.locator('#hub').waitFor({ state: 'visible' });
@@ -101,6 +102,44 @@ try {
       };
       await openTab();
       await page.locator('#hp-corp .cb-rlist, #hp-corp .cb-card .cb-note').first().waitFor();
+      if (visitor) {
+        const rows = page.locator('#hp-corp .cb-rlist [data-corpact="inspect"]');
+        const action = id => page.locator(`#profile [data-public-act="${id}"]`);
+        assert.equal(await rows.count(), 2);
+        const first = await rows.first().getAttribute('data-corparg');
+        const query = page.locator('#hp-corp [data-corpquery]');
+        const name = await rows.first().locator('b').textContent();
+        await query.fill(name);
+        await rows.first().click();
+        await page.locator('#profile .pf-letter img').waitFor();
+        await page.waitForFunction(() => document.querySelector('#profile .pf-corp-stats .pf-cell:last-child b')?.textContent === '0');
+        assert.match(await page.locator('#profile .pf-terms').innerText(), /19–22/);
+        await page.screenshot({ path: '.playwright-mcp/corporation-visitor.png' });
+        await action('apply').click();
+        const pinned = page.locator('#hp-corp .cb-pending');
+        await pinned.waitFor();
+        assert.equal(await pinned.getAttribute('data-corparg'), first);
+        assert.equal(await query.inputValue(), name);
+        assert.equal(await rows.first().isVisible(), false);
+        await query.clear();
+        await query.blur();
+        await rows.first().waitFor();
+        assert.equal(await rows.count(), 1);
+        await page.screenshot({ path: '.playwright-mcp/corporation-pending.png' });
+        await rows.first().click();
+        await action('mine').waitFor();
+        assert.equal(await action('apply').count(), 0);
+        await action('mine').click();
+        await action('ask').click();
+        await action('back').click();
+        await action('ask').click();
+        await action('cancel').click();
+        await pinned.waitFor({ state: 'detached' });
+        assert.equal(await rows.count(), 2);
+        assert.deepEqual(errors, []);
+        console.log('PASS public profile → apply → browse another corporation → confirm withdrawal');
+        return;
+      }
       const create = page.locator('#hp-corp [data-corpact="create"]');
       assert.equal(await create.count(), 0, 'without premium the create control is absent');
       for (const offerId of ['premium_30', 'founder_30']) {
@@ -117,9 +156,9 @@ try {
           assert.ok(await page.locator('#corp-founding-reason-hub').isVisible());
         }
       }
-      await page.locator('#hp-corp [data-corpdraft="falcon"]').waitFor();
+      await page.locator('#hp-corp [data-ce-part="mark"][data-corpdraft="falcon"]').waitFor();
       assert.equal(await page.locator('#corp-hub-name').count(), 0, 'creation has no free-text name');
-      assert.equal(await page.locator('#hp-corp [data-corpdraft]').count(), 20);
+      assert.equal(await page.locator('#hp-corp [data-corpdraft]').count(), 27);
       await page.locator('#hp-corp [data-corpdraft="wolf"]').focus();
       await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-corpdraft')), 'wolf');
@@ -129,13 +168,14 @@ try {
       const corporationName = (await page.locator('#hp-corp .cb-id h2').textContent()).trim();
       assert.ok(allowedNames.has(corporationName), 'name comes from the server catalogue');
       await page.locator('#hp-corp .cb-head [data-corp-emblem="wolf"]').waitFor();
-      await page.click('#hp-corp [data-corpsec="settings"]');
+      await page.click('#hp-corp [data-corpjump="settings"]');
       await page.locator('#hp-corp .cb-settings').waitFor();
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-settings.png` });
       await page.click('#hp-corp [data-corphub="emblem"]');
       await page.locator('#corp-sheet.open').waitFor();
-      assert.equal(await page.locator('#corp-sheet [data-corpact="emblem"]').count(), 20);
-      assert.equal(await page.locator('#corp-sheet [data-corparg="wolf"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#corp-sheet [data-corpact="emblem"]').count(), 27);
+      assert.equal(await page.locator('#corp-sheet .cb-emblem-choice.locked').count(), 15);
+      assert.equal(await page.locator('#corp-sheet [data-ce-part="mark"][data-corparg="wolf"]').getAttribute('aria-pressed'), 'true');
       await page.waitForFunction(() => document.querySelector('#corp-sheet .cb-sheet')
         .getAnimations().every(animation => animation.playState !== 'running'));
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-identity-picker.png` });
@@ -153,15 +193,26 @@ try {
       await page.click('#profile [data-pstab="career"]');
       const corporation = page.locator('#profile [data-profile-corp]');
       await corporation.click();
+      await page.locator('#profile .pf-corp-roster summary').click();
       await page.locator('#profile .pf-corp-members li.head').waitFor();
+      await page.click('#profile [data-public-act="edit"]');
+      const draft = page.locator('#profile .pf-recruit');
+      await draft.locator('textarea').fill('Ищем напарника на битву 2 на 2. Поможем собрать флот и разобраться в игре.');
+      await draft.locator('[name=language]').selectOption('ru');
+      await draft.locator('[name=experience]').selectOption('new');
+      await draft.locator('[name=from]').selectOption('19');
+      await draft.locator('[name=to]').selectOption('22');
+      await page.click('#profile [data-public-act="save"]');
+      await page.locator('#profile .pf-letter img').waitFor();
       assert.equal(await page.locator('#profile .pf-close').count(), 0);
       assert.equal(await page.locator('#profile [data-profile-corp-back]').count(), 1);
-      assert.equal(await page.locator('#profile .pf-corp-stats .pf-cell').count(), 2);
+      assert.equal(await page.locator('#profile .pf-corp-stats .pf-cell').count(), 3);
       assert.equal(await page.$eval('#profile .pf-corp-card', el => el.scrollWidth > el.clientWidth + 1), false);
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-public-card.png` });
       await page.click('#profile [data-profile-corp-back]');
       await page.waitForFunction(() => document.activeElement?.hasAttribute('data-profile-corp'));
       await corporation.click();
+      await page.locator('#profile .pf-corp-roster summary').click();
       await page.locator('#profile .pf-corp-members li.head').waitFor();
       await page.keyboard.press('Escape');
       await corporation.waitFor();
@@ -178,13 +229,15 @@ try {
         assert.equal(await page.$eval('#hp-corp', el => el.scrollWidth > el.clientWidth + 1), false);
         await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-identity-restored.png` });
         assert.deepEqual(errors, []);
-        console.log(`PASS identity ${locale} ${width}x${height}: 20 emblems → generated name → head selection → reload, no overflow/errors`);
+        console.log(`PASS identity ${locale} ${width}x${height}: 24 emblems + 3 frames → generated name → head selection → reload, no overflow/errors`);
         return;
       }
       await page.click('#hp-corp [data-corpsec="base"]');
       assert.equal(await page.locator('#hp-corp .cb-bc').count(), buildingCount);
       assert.equal(await page.locator('#hp-corp .cb-lot').count(), buildingCount);
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-base.png` });
+      await page.click('#hp-corp [data-corp-list]');
+      await page.locator('#hp-corp .cb-directory[open]').waitFor();
       // A locked building's sheet explains the lock instead of offering an order.
       await page.click('#hp-corp .cb-bc[data-corpbld="supply_center"]');
       await page.locator('#corp-sheet.open').waitFor();
@@ -193,6 +246,8 @@ try {
       await page.locator('#corp-sheet.open').waitFor({ state: 'detached' });
       await page.click('#hp-corp .cb-bc[data-corpbld="headquarters"]');
       const build = page.locator('#corp-sheet [data-corpact="build"][data-corparg="headquarters"]');
+      assert.equal(await build.isVisible(), false);
+      await page.click('#corp-sheet .cb-check summary');
       await build.waitFor();
       assert.equal(await build.isEnabled(), true);
       // The phone sheet rises with a fade; capture it settled, not mid-animation.
@@ -208,8 +263,13 @@ try {
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-queue.png` });
       await page.locator('#hp-corp .cb-blds').screenshot({ path: `.playwright-mcp/corporation-${locale}-buildings.png` });
       for (const section of ['members', 'treasury', 'battles', 'settings']) {
-        await page.click(`#hp-corp [data-corpsec="${section}"]`);
-        await page.locator(`#hp-corp [data-corpsec="${section}"][aria-selected="true"]`).waitFor();
+        const selector = section === 'settings' ? '[data-corpjump="settings"]' : `[data-corpsec="${section}"]`;
+        await page.click('#hp-corp ' + selector);
+        await page.locator('#hp-corp ' + selector + (section === 'settings' ? '[aria-pressed="true"]' : '[aria-selected="true"]')).waitFor();
+        if (section === 'treasury') {
+          await page.locator('#hp-corp .cb-bank').waitFor();
+          assert.equal(await page.locator('#hp-corp [data-corpact="contribute"]').count(), 0);
+        }
         await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-${section}.png` });
       }
       await page.reload();
