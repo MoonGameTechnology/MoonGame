@@ -5,6 +5,19 @@ import { MemoryCorpStore, MemoryAvaResultStore, PostgresCorpStore, PostgresAvaRe
 import { buildFixtureFacility } from './corpFacilityFixture';
 
 function contract(make: () => { corps: CorpStore; results: AvaResultStore }) {
+  it('combines earned and owned insignia without requiring the hall or an active style', async () => {
+    const { corps, results } = make();
+    const head = randomUUID();
+    const made = await corps.createCorp(randomUUID(), head, 'Head');
+    if (!made.ok) throw Error('fixture');
+    const id = made.corpId;
+    expect(await corps.setEmblem(id, head, 'sunbird.royal', 1, ['imperial'])).toEqual({ ok: false, code: 'E_FORBIDDEN' });
+    await results.record({ matchupId: randomUUID(), challengerCorp: id, targetCorp: randomUUID(), winnerCorp: id, at: 2 });
+    expect(await corps.setEmblem(id, head, 'sunbird.royal', 3)).toEqual({ ok: false, code: 'E_FORBIDDEN' });
+    expect(await corps.setEmblem(id, head, 'sunbird.royal', 4, ['imperial'])).toEqual({ ok: true });
+    expect(await corps.getCorp(id)).toMatchObject({ emblemId: 'sunbird.royal' });
+  });
+
   it('persists one head-selected showcase, with earned medals and hall checked under the store lock', async () => {
     const { corps, results } = make();
     const head = randomUUID(), officer = randomUUID();

@@ -44,6 +44,7 @@ import {
   SHOP_TABS,
   type ShopTab,
 } from '../../decisions/shopView';
+import { styleEmblem } from './corpEmblems';
 import { CORP_ART_BUILDINGS, corpStyleName } from './corpArt';
 import { corpBackdropName, corpPanoramaBg, corpSprite } from './corpSprites';
 import { data } from './gameData';
@@ -510,7 +511,7 @@ export function shopDetailHtml(s: ShopState): string {
           `<h4 class="sh-sec">${t('shop.coverage')}</h4>` +
           cover.map((c) => line(moduleName(c.defId), `${c.percent}%`)).join('');
       note = t('shop.materials.note');
-    } else if (o.corpStyle) note = t('corp.style.note');
+    } else if (o.corpStyle) { lines = styleEmblem(o.corpStyle); note = t('corp.style.note'); }
     else if (o.corpBackdrop) note = t('corp.backdrop.note');
     action = expires ? '' : corpLook(o) ? styleHtml(s, view, o, title) : buyHtml(s, view, o, title);
   }

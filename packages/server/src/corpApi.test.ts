@@ -80,6 +80,10 @@ describe('CORP-0 · corp API', () => {
       const id = (made.json() as { corpId: string }).corpId;
       expect(await store.getCorp(id)).toMatchObject({ name: generatedCorpName(0), emblemId: 'falcon' });
       const url = `/corps/${id}/emblem`;
+      for (const emblemId of ['sunbird', 'wolf.laurel', 'sentinel.circuit']) {
+        expect((await app.inject({ method: 'POST', url, headers: as('alice'), payload: { emblemId } })).statusCode).toBe(403);
+        expect((await app.inject({ method: 'POST', url: '/corps', headers: as('carol'), payload: { emblemId } })).statusCode).toBe(400);
+      }
       for (const [login, status] of [['', 401], ['bob', 403]] as const) {
         const denied = await app.inject({ method: 'POST', url, headers: as(login), payload: { emblemId: 'wolf' } });
         expect(denied.statusCode).toBe(status);

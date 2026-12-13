@@ -10,7 +10,8 @@ import {
 } from '@void/protocol';
 import { corpBuildPrice, updateCorpInfrastructure } from '../../corpConstruction';
 import { corpFoundedNews, corpLevelNews } from '../../corpNews';
-import { corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
+import { emblemRequirements } from '@void/protocol';
+import { earnedCorpMedals, corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
@@ -248,7 +249,7 @@ export class PostgresCorpStore implements CorpStore {
       ...(isCorpEmblemId(row.emblem_id) ? { emblemId: row.emblem_id } : {}) } : null;
   }
 
-  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -256,6 +257,18 @@ export class PostgresCorpStore implements CorpStore {
         `SELECT c.emblem_id FROM corps c JOIN corp_members m ON m.corp_id=c.id
          WHERE c.id=$1 AND m.account_id=$2 AND m.role='head' FOR UPDATE OF c,m`, [corpId, actor]);
       if (!allowed.rows[0]) {
+        await client.query('ROLLBACK');
+        return { ok: false, code: 'E_FORBIDDEN' };
+      }
+      const required = emblemRequirements(emblemId);
+      let earned: string[] = [];
+      if (required.some(r => r.startsWith('ava_'))) {
+        const stats = await client.query<{ wins: string; matches: string }>(
+          `SELECT count(*) AS matches,count(*) FILTER(WHERE winner_corp=$1) AS wins FROM ava_results
+           WHERE challenger_corp=$1 OR target_corp=$1`, [corpId]);
+        earned = earnedCorpMedals({ wins: Number(stats.rows[0]!.wins), matches: Number(stats.rows[0]!.matches) });
+      }
+      if (!required.every(r => r.startsWith('ava_') ? earned.includes(r) : ownedStyles?.includes(r))) {
         await client.query('ROLLBACK');
         return { ok: false, code: 'E_FORBIDDEN' };
       }
@@ -322,6 +335,21 @@ export class PostgresCorpStore implements CorpStore {
       return { ok: true };
     } catch (error) { await db.query('ROLLBACK').catch(() => undefined); throw error; }
     finally { db.release(); }
+  }
+
+  async rewardCorpAt(accountId: string, at: number) {
+    // Resolve the last transition before joining corps. Never fall back to a
+    // previous employer if the final corporation has been disbanded.
+    const r = await this.pool.query<{ corpId: string; name: string }>(
+      `SELECT c.id AS "corpId", c.name FROM (
+         SELECT corp_id, action FROM corp_audit WHERE at <= $2 AND (
+           (actor = $1 AND action IN ('create','leave')) OR
+           (target = $1 AND action IN ('accept','kick')))
+         ORDER BY at DESC, id DESC LIMIT 1
+       ) e JOIN corps c ON c.id = e.corp_id WHERE e.action IN ('create','accept')`,
+      [accountId, at],
+    );
+    return r.rows[0] ?? null;
   }
 
   async membershipOf(accountId: string): Promise<CorpMembership | null> {

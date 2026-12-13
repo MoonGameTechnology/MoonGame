@@ -33,9 +33,11 @@ export function matchRewardsHtml(
   let calculation: NonNullable<MetaMatchRewardsView['receipts'][number]['matchReward']> | undefined;
   const finds: string[] = [];
   const seen = new Set<string>();
+  const awards: MetaMatchRewardsView['receipts'][number][] = [];
   for (const receipt of view?.receipts ?? []) {
     if (seen.has(receipt.id)) continue;
     seen.add(receipt.id);
+    if (receipt.treasury || receipt.corpUnassigned) awards.push(receipt);
     for (const material of receipt.materials ?? []) {
       const key = `${material.materialId}:${material.soulbound}`;
       const name = t(`meta.material.${material.materialId}`);
@@ -79,6 +81,10 @@ export function matchRewardsHtml(
   if (warrants > 0) rows.push(tile(t('end.rewards.warrants'), warrants));
   if (sovereigns > 0) rows.push(tile(t('end.rewards.sovereigns'), sovereigns));
   rows.push(...finds.map(name => tile(name)));
+  const treasury = awards.map(({ treasury: award, corpUnassigned }) =>
+    award ? `<h3>${esc(t('corp.auto.result', { name: award.name }))}</h3><ul class="es-reward-grid">` +
+      Object.entries(award.amounts).map(([id, n]) => tile(t('meta.material.' + id), n, id)).join('') + '</ul>'
+      : corpUnassigned ? `<p class="es-note">${esc(t('corp.auto.solo'))}</p>` : '').join('');
   const status = failed
     ? t('end.rewards.unavailable')
     : loading && !view
@@ -86,7 +92,7 @@ export function matchRewardsHtml(
       : calculation &&
           (calculation.reason === 'inactive' || calculation.reason === 'no-contribution')
         ? t(reasonKey[calculation.reason])
-        : !rows.length
+        : !rows.length && !treasury
           ? t('end.rewards.none')
           : !view?.finalReady
             ? t('end.rewards.partial')
@@ -118,7 +124,7 @@ export function matchRewardsHtml(
       : '';
   return (
     `<section class="es-run es-rewards"><h3>${rows.length ? t('end.rewards.title') : t('supply.title')}</h3>${rows.length ? `<ul class="es-reward-grid">${rows.join('')}</ul>` : ''}` +
-    breakdown +
+    treasury + breakdown +
     (status ? `<p class="es-note" role="status">${esc(status)}</p>` : '') +
     `<p class="es-note">${t('end.rewards.automatic')}</p><button type="button" class="es-btn btn-quiet" data-es="rewards-refresh"${loading ? ' disabled' : ''}>${t('end.rewards.refresh')}</button></section>`
   );

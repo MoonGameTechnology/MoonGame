@@ -41,6 +41,7 @@ import { registerMetaEconomyApi } from './metaEconomyApi';
 import { registerMatchSpeedupApi } from './matchSpeedup';
 import { MatchSovereignLedger } from './matchSovereigns';
 import { cardPriceBand } from './cardMarket';
+import { matchTreasury } from './corpMatchMaterials';
 import { createMetaRewardDelivery } from './metaEconomyDelivery';
 import { registerCommerceOffersRoute } from './commerceCatalog';
 import { registerMetaCommerce } from './metaCommerce';
@@ -180,6 +181,7 @@ const rewardDelivery = createMetaRewardDelivery({
       ? Object.fromEntries(Object.entries(session.seats).map(([account, player]) => [player, account]))
       : nickSeatAccounts(stores.accountStore, stores.userStore, matchId)();
   },
+  rewardCorpAt: matchTreasury(stores),
   settle: (facts) => metaEconomy.settle(facts),
   activeDay: (accountId, day) => metaEconomy.settleActiveDay(accountId, day),
   stageCount: metaCatalog.rewards.stageFractions.length,
@@ -187,11 +189,9 @@ const rewardDelivery = createMetaRewardDelivery({
   onError: (error) => process.stderr.write(`meta reward delivery failed: ${String(error)}\n`),
 });
 stores.store = rewardDelivery.matches;
-rewardDelivery.start();
   const corporationsEndpoint = corporateEndpoint(process.env);
-  const remoteAva = corporationsEndpoint
-    ? useRemoteCorporations(stores, corporationsEndpoint)
-    : undefined;
+  const remoteAva = corporationsEndpoint ? useRemoteCorporations(stores, corporationsEndpoint) : undefined;
+rewardDelivery.start();
 const securityAudit = securityAuditFromEnv(process.env);
 
 // The registry's match loader — the persist/observe/driver wiring lives in

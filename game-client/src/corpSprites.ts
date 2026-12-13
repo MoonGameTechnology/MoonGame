@@ -1,12 +1,9 @@
 /**
  * Здания базы корпорации на панораме и в карточках (CORP-3, рисунки CORP-13, стили CORP-14).
  *
- * Панорама — сцена базы: фон окружения и здания на палубе в два ряда (дальний и ближний). На ПК
- * это мир 1200×630, на узкой вкладке (телефон) — 600×945, и вся база видна без прокрутки вбок:
- * дальний ряд из трёх зданий и два ближних ряда по два. Участок здания (`CORP_LOTS`, низ участка
- * — земля) в обеих сценах одной формы, меняются только место и размер (`CORP_LOTS_PHONE`), поэтому
- * один рисунок участка годится обеим. Земля каждого ряда — ниже горизонта фона: здание стоит на
- * палубе, а не в небе.
+ * Орбитальная платформа одна для узкого и широкого экрана. Координаты центра
+ * основания каждого здания задаются в процентах палубы, рисунки масштабируются
+ * пропорционально в пределах отведённого места.
  *
  * Нарисованное здание (`corpArt.ts`) стоит в участке картинкой своего уровня в стиле базы.
  * Строящийся уровень — картинка следующего уровня янтарной голограммой позади нынешнего
@@ -19,71 +16,31 @@
 import type { CorpLotState } from '../../decisions/corpBase';
 import { CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD } from '../../packages/protocol/src/corpStyle';
 import { corpArt, type CorpArt } from './corpArt';
+import orbitalDeck from '../art/corp/backdrops/platform.webp';
 import orbitBackdrop from '../art/corp/backdrops/orbit.webp';
 import nebulaBackdrop from '../art/corp/backdrops/nebula.webp';
 import iceMoonBackdrop from '../art/corp/backdrops/ice_moon.webp';
 import gasGiantBackdrop from '../art/corp/backdrops/gas_giant.webp';
 
-/** Участок здания на панораме. */
-export interface CorpLot {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export const CORP_PANORAMA = { w: 1200, h: 630 };
-
-/** Сцена узкой вкладки: та же база стоймя. */
-export const CORP_PANORAMA_PHONE = { w: 600, h: 945 };
-
-/** Участок на ПК: дальний ряд стоит на земле 305, ближний — на 512; горизонт фона — около 243.
- *  Участок штаба выше рисунка его уровня: холст держит место под верхние уровни. */
-export const CORP_LOTS: Readonly<Record<string, CorpLot>> = {
-  headquarters: { x: 416, y: 17, w: 368, h: 288 },
-  operations_center: { x: 77, y: 120, w: 266, h: 185 },
-  hall_of_fame: { x: 857, y: 105, w: 266, h: 200 },
-  supply_center: { x: 68, y: 362, w: 245, h: 150 },
-  warehouse: { x: 330, y: 342, w: 250, h: 170 },
-  engineering_complex: { x: 612, y: 352, w: 265, h: 160 },
-  monument: { x: 945, y: 332, w: 170, h: 180 },
+/** Размеры холста спрайта в SVG, центр основания и ширина на палубе в процентах.
+ * Порядок от дальнего края к ближнему определяет порядок отрисовки. */
+interface CorpLot { w: number; h: number }
+export const CORP_LOTS: Readonly<Record<string, CorpLot & { x: number; y: number; width: number }>> = {
+  operations_center: { x: 17, y: 43, width: 26, w: 266, h: 185 },
+  warehouse: { x: 83, y: 43, width: 26, w: 250, h: 170 },
+  headquarters: { x: 50, y: 53, width: 43, w: 368, h: 288 },
+  supply_center: { x: 13, y: 60, width: 23, w: 245, h: 150 },
+  engineering_complex: { x: 87, y: 60, width: 23, w: 265, h: 160 },
+  monument: { x: 32, y: 75, width: 20, w: 170, h: 180 },
+  hall_of_fame: { x: 68, y: 75, width: 26, w: 266, h: 200 },
 };
+export const CORP_DRAW_ORDER = /* @__PURE__ */ Object.keys(CORP_LOTS);
 
-/** Табличка над зданием, в небе, — у соседей штаба по дальнему ряду: под ними до ближнего ряда
- *  места нет. Табличка штаба — под ним, на палубе между рядами; у ближнего ряда — под зданием. */
-export const CORP_TAG_ABOVE: ReadonlySet<string> = /* @__PURE__ */ new Set(['operations_center', 'hall_of_fame']);
-
-/** Участок на телефоне — середина, земля и масштаб участка ПК: форма та же. Горизонт — около
- *  280, ряды стоят на земле 320, 540 и 795. */
-const PHONE_PLACES: Readonly<Record<string, { cx: number; ground: number; k: number }>> = {
-  headquarters: { cx: 300, ground: 320, k: 0.83 },
-  operations_center: { cx: 108, ground: 320, k: 0.7 },
-  hall_of_fame: { cx: 492, ground: 320, k: 0.7 },
-  supply_center: { cx: 150, ground: 540, k: 1 },
-  warehouse: { cx: 450, ground: 540, k: 1 },
-  engineering_complex: { cx: 165, ground: 795, k: 1 },
-  monument: { cx: 450, ground: 795, k: 0.9 },
-};
-
-export const CORP_LOTS_PHONE: Readonly<Record<string, CorpLot>> = /* @__PURE__ */ Object.fromEntries(
-  Object.entries(PHONE_PLACES).map(([id, { cx, ground, k }]) => {
-    const lot = CORP_LOTS[id]!;
-    const w = lot.w * k;
-    const h = lot.h * k;
-    return [id, { x: cx - w / 2, y: ground - h, w, h }];
-  }),
-);
-
-/** Порядок рисования: дальние раньше ближних — в обеих сценах. */
-export const CORP_DRAW_ORDER: readonly string[] = [
-  'operations_center',
-  'headquarters',
-  'hall_of_fame',
-  'supply_center',
-  'warehouse',
-  'engineering_complex',
-  'monument',
-];
+const deckRoutes = CORP_DRAW_ORDER.filter(id => id !== 'headquarters').map(id => {
+  const {x,y} = CORP_LOTS[id]!;
+  const hq = CORP_LOTS.headquarters!;
+  return `M${x} ${y}L${hq.x} ${hq.y}`;
+}).join(' ');
 
 function bx(x: number, y: number, w: number, h: number, d: number): string {
   const k = Math.round(d * 0.6);
@@ -112,7 +69,7 @@ function wins(
 }
 
 /** Корпус здания без рисунка. */
-const PLAIN_LOT: CorpLot = { x: 0, y: 0, w: 200, h: 170 };
+const PLAIN_LOT: CorpLot = { w: 200, h: 170 };
 const PLAIN = bx(40, 90, 110, 72, 12) + wins(52, 104, 4, 2, 24, 22, 10, 8);
 
 const svg = (lot: CorpLot, body: string, view = `0 0 ${lot.w} ${lot.h}`): string =>
@@ -219,21 +176,6 @@ export function corpSprite(
     PLAIN_LOT,
     `<g class="solid">${solid}</g><g class="ghost${mode === 'build' ? ' scaf' : ''}">${ghost}</g>`,
   );
-}
-
-/** Рамка нарисованного здания в долях участка: середина основания, ширина и верх. По ней под
- *  зданием стоит площадка, табличка встаёт по его середине, а у соседей штаба — над крышей.
- *  У здания без рисунка — середина участка, половина его ширины и верх участка. */
-export function corpSpriteBox(
-  id: string,
-  level: number,
-  mode: CorpLotState,
-  style: string = CORP_STYLE_STANDARD,
-): { x: number; w: number; top: number } {
-  const placed = place(id, level, mode, style);
-  if (!placed) return { x: 0.5, w: 0.5, top: 0 };
-  const [x0, y0, x1] = placed.drawn;
-  return { x: (x0 + x1) / 2 / placed.lot.w, w: (x1 - x0) / placed.lot.w, top: y0 / placed.lot.h };
 }
 
 /** Изображение окружения без зданий. Градиенты остаются под ним на время загрузки;
@@ -398,18 +340,18 @@ export const CORP_PAD: string = /* @__PURE__ */ (() => {
   );
 })();
 
-/** Фон сцены базы в хабе. Картинка стоит на нижней кромке сцены и крупнее её: палуба занимает
- *  больше места, чем в самом рисунке, и оба ряда зданий стоят на ней (кадр задаёт CSS — на ПК и
- *  на телефоне свой). Под картинкой — градиенты неба и палубы на время загрузки; `--pad` —
- *  цвет огней площадок, металл площадок — градиенты `padDefs`. */
+/** Орбитальная платформа со сменным небом. Участки и дорожки лежат поверх палубы. */
 export function corpSceneBg(backdrop: string = CORP_BACKDROP_STANDARD): { style: string; html: string } {
   const b = backdropOf(backdrop);
+  const orbit = backdropKey(backdrop) === CORP_BACKDROP_STANDARD;
   return {
     style:
       `--sky0:${b.sky[0]};--sky1:${b.sky[1]};--sky2:${b.sky[2]};` +
       `--deck0:${b.deck[0]};--deck1:${b.deck[1]};--pad:${b.accent}`,
     html:
-      `<img class="cb-sky" data-corp-backdrop="${backdropKey(backdrop)}" src="${b.src}" alt="" aria-hidden="true" decoding="async">` +
+      `<img class="cb-sky" data-corp-backdrop="${backdropKey(backdrop)}" src="${orbit ? orbitalDeck : b.src}" alt="" aria-hidden="true" decoding="async">` +
+      (orbit ? '' : `<img class="cb-deck" src="${orbitalDeck}" alt="" aria-hidden="true" decoding="async">`) +
+      `<svg class="cb-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${deckRoutes}"/></svg>` +
       `<span class="cb-shade" aria-hidden="true"></span>` +
       padDefs(b),
   };

@@ -75,6 +75,22 @@ function fixture() {
 }
 
 describe('reward delivery from persisted match facts', () => {
+  it('pins the treasury as of match end before retries and never substitutes the new corporation', async () => {
+    const { create, settle } = fixture();
+    const old = { corpId: 'old', name: 'Old', login: 'Alice' };
+    const rewardCorpAt = vi.fn(async () => old);
+    const delivery = create(9000, { rewardCorpAt });
+    await delivery.deliver(snapshot());
+    const final = { ...ended(explored(snapshot())), endedAt: 5555 };
+    await delivery.deliver(final);
+    expect(rewardCorpAt).toHaveBeenCalledWith('account', 5555);
+    const retry = vi.fn(async () => null);
+    await create(9900, { rewardCorpAt: retry }).deliver(final);
+    expect(retry).not.toHaveBeenCalled();
+    const finals = settle.mock.calls.map(([r]) => r).filter(r => r.kind === 'final');
+    expect(finals.map(r => r.treasury)).toEqual([old, old]);
+  });
+
   it('keeps the player host’s listing and creator filter through the reward store', async () => {
     const { create } = fixture();
     const delivery = create();

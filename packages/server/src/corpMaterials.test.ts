@@ -111,13 +111,44 @@ for (const adapter of ['memory', 'postgres'] as const) {
           recruit,
           corpId,
           service,
-          reward,
+          reward, economy,
           contribute,
           fund,
           order,
           stock,
         };
       }
+      it('credits only the corporation at the finish, including when a later kick precedes delivery', async () => {
+        const { corpId, head, member, corps, stock, store, economy } = await setup();
+        await corps.appendAudit({ corpId, action: 'accept', actor: head, target: member, at: 100 });
+        await corps.appendAudit({ corpId, action: 'kick', actor: head, target: member, at: 200 });
+        expect(await corps.rewardCorpAt(member, 99)).toBeNull();
+        expect(await corps.rewardCorpAt(member, 200)).toBeNull();
+        const target = await corps.rewardCorpAt(member, 150);
+        expect(target?.corpId).toBe(corpId);
+        const facts = { matchId: randomUUID(), accountId: member, kind: 'final' as const, place: 5,
+          participation: true, occurredAt: 150, treasury: { ...target!, login: 'Member' } };
+        const results = await Promise.all([economy.settle(facts), economy.settle(facts)]);
+        expect(results[0]).toMatchObject({ ok: true, receipt: { treasury: { amounts: catalog.rewards.corporationMaterials } } });
+        expect(results[1]).toEqual(results[0]);
+        expect((await stock())?.history).toMatchObject([{ kind: 'match', match: { id: facts.matchId, login: 'Member' } }]);
+        expect((await store.read(member)).materials.some(l => l.materialId in catalog.rewards.corporationMaterials)).toBe(false);
+      });
+
+      it('checks leadership, achievements and paid ownership separately for the frame and mark', async () => {
+        const { service, corpId, store, head, officer, corps } = await setup();
+        expect(await service.setGoal(officer, corpId, 'warehouse')).toMatchObject({ ok: false });
+        expect(await service.setGoal(head, corpId, 'warehouse')).toEqual({ ok: true });
+        expect((await service.view(officer))?.goal).toBe('warehouse');
+        expect(await service.applyEmblem(head, corpId, 'sentinel.circuit')).toMatchObject({ ok: false });
+        await store.transaction(['corp:' + corpId], async tx => { tx.account('corp:' + corpId).cosmetics.push('high_tech'); });
+        expect(await service.applyEmblem(officer, corpId, 'sentinel.circuit')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.royal')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.crest')).toMatchObject({ ok: false });
+        expect(await service.applyEmblem(head, corpId, 'sentinel.circuit')).toEqual({ ok: true });
+        expect((await corps.getCorp(corpId))?.emblemId).toBe('sentinel.circuit');
+      });
+
       it('earns battle materials, trades one on auction, contributes and builds once', async () => {
         const s = await setup();
         await s.reward(s.head);

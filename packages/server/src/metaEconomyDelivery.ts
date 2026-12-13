@@ -92,6 +92,7 @@ export interface MetaRewardDeliveryDeps {
   matches: MatchStore;
   seats(matchId: string): SeatAccounts;
   settle(facts: MatchRewardFacts): Promise<{ ok: boolean; code?: string }>;
+  rewardCorpAt?(accountId: string, at: number): Promise<MatchRewardFacts['treasury']>;
   stageCount: number;
   /** Independent idempotent career projection, retried by the same bounded sweep. */
   career?(snapshot: MatchSnapshot): Promise<void>;
@@ -173,6 +174,12 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       // Settlement identity is account+match; reclaiming a seat must replay the
       // same immutable facts instead of issuing a different envelope for its key.
       const rewardScope = JSON.stringify([matchId, accountId]);
+      // Do the private Corp lookup outside the economy transaction and only
+      // for an unsealed final. A retry uses the immutable envelope below.
+      const endedAt = snapshot.endedAt ?? snapshot.clock?.wallTime ?? now();
+      const routing = !deps.rewardCorpAt || state.match.status !== 'ended' || !state.match.rewards?.[player] ||
+        await deps.store.receipt(`reward-facts:${rewardScope}:final`) ? {} :
+        { treasury: await deps.rewardCorpAt(accountId, endedAt) };
       const facts = await deps.store.transaction([accountId], async (tx) => {
         const baselineKey = `observation:${scope}`;
         const saved = await tx.receipt(baselineKey);
@@ -202,7 +209,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
           }
           const final: MatchRewardFacts = { matchId, accountId, kind: 'final', place: reward.place,
             participation: finalReward.reason === 'active' || finalReward.reason === 'eliminated',
-            seasonFacts: { ...progress }, finalReward, occurredAt: snapshot.endedAt ?? snapshot.clock?.wallTime ?? now() };
+            seasonFacts: { ...progress }, finalReward, occurredAt: endedAt, ...routing };
           await tx.saveReceipt(key, fingerprint(final), final);
           return [final];
         }
@@ -229,6 +236,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
             matchId,
             accountId,
             kind: 'stage',
+            ...(deps.rewardCorpAt ? { treasury: null } : {}),
             stage,
             participation: true,
             seasonFacts: { ...progress },
@@ -262,7 +270,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
               place: reward.place,
               participation: true,
               seasonFacts: { ...progress },
-              occurredAt: snapshot.clock?.wallTime ?? now(),
+              occurredAt: endedAt, ...routing,
             };
             await tx.saveReceipt(key, fingerprint(final), final);
             output.push(final);

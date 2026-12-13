@@ -1,6 +1,6 @@
 import { AVA_FORMATS } from './avaFormats';
 import { CORP_BUILDINGS } from './corpConstruction';
-import { CORP_EMBLEMS, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
+import { CORP_EMBLEMS, emblemRequirements, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
 import { randomInt } from 'node:crypto';
 import { CORP_NAME_COUNT, generatedCorpName } from './corpNames';
 import type { CorpMembership, CorpRecord, CorpRole, CorpStore, CorpSummary } from './store';
@@ -88,7 +88,7 @@ export class CorpService {
     if (legacyName !== undefined && (typeof legacyName !== 'string' || legacyName.length > 128 ||
         !NAME_RE.test(legacyName.trim()) || blockedPublicName(legacyName)))
       return { ok: false, code: 'E_BAD_NAME' };
-    if (emblemId !== undefined && !isCorpEmblemId(emblemId)) return { ok: false, code: 'E_BAD_EMBLEM' };
+    if (emblemId !== undefined && (!isCorpEmblemId(emblemId) || emblemRequirements(emblemId).length)) return { ok: false, code: 'E_BAD_EMBLEM' };
     const emblem = emblemId ?? CORP_EMBLEMS[randomInt(CORP_EMBLEMS.length)]!;
     const start = this.nameIndex();
     for (let attempt = 0; attempt < 16; attempt++) {

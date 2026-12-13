@@ -184,6 +184,8 @@ export interface MetaEconomyView {
 }
 
 export interface MetaCommandReceipt {
+  corpUnassigned?: boolean;
+  treasury?: { name: string; amounts: Record<string, number> };
   /** Final match calculation, including a durable zero-award eligibility decision. */
   matchReward?: {
     collectionReward?: import('./accountMail').MatchCollectionReward;

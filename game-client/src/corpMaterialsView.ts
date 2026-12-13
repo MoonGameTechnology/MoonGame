@@ -3,9 +3,8 @@ import type {
   CorpBuildingLevel,
   CorpMaterialsView,
 } from '../../packages/protocol/src/corpInfrastructure';
-import { t } from '../../localization/runtime';
+import { LOCALE, t } from '../../localization/runtime';
 import { esc, nfmt } from './format';
-import { AUCTION_OPEN } from './auctionGate';
 
 export const CORP_MATERIAL_NAMES: Record<string, string> = {
   construction_blocks: 'meta.material.construction_blocks',
@@ -13,6 +12,7 @@ export const CORP_MATERIAL_NAMES: Record<string, string> = {
   command_cores: 'meta.material.command_cores',
 };
 const KIND_KEY = {
+  match: 'corp.materials.status.complete',
   contribution: 'corp.materials.contribution',
   construction: 'corp.materials.construction',
   refund: 'corp.materials.refund',
@@ -34,6 +34,10 @@ export function parseCorpMaterials(raw: unknown): CorpMaterialsView | null {
   if (
     typeof c.corpId !== 'string' ||
     typeof c.pending !== 'boolean' ||
+    (c.goal !== undefined && typeof c.goal !== 'string') ||
+    (c.daily !== undefined && (!Array.isArray(c.daily) || c.daily.some(r =>
+      !object(r) || !amount(r.day) || typeof r.login !== 'string' || !object(r.amounts) ||
+      Object.entries(r.amounts).some(([id, n]) => !Object.hasOwn(CORP_MATERIAL_NAMES, id) || !amount(n))))) ||
     !Array.isArray(c.materials) ||
     c.materials.length !== 3 ||
     !Array.isArray(c.history) ||
@@ -60,6 +64,8 @@ export function parseCorpMaterials(raw: unknown): CorpMaterialsView | null {
       !object(r) ||
       typeof r.id !== 'string' ||
       !amount(r.at) ||
+      (r.kind === 'match' && (!object(r.match) || typeof r.match.id !== 'string' || typeof r.match.login !== 'string')) ||
+      (r.kind !== 'match' && r.match !== undefined) ||
       (typeof r.kind !== 'string' || !Object.hasOwn(KIND_KEY, r.kind)) ||
       !['pending', 'spent', 'refunded', 'complete'].includes(r.status as string) ||
       !object(r.amounts) ||
@@ -99,40 +105,30 @@ export function corpMaterialPriceHtml(
     })
     .join('');
 }
-export function corpMaterialsHtml(
-  bank: CorpMaterialsView | null | undefined,
-  busy: boolean,
-): string {
-  if (!bank)
-    return `<section class="cb-card"><h3>${t('corp.materials.title')}</h3><p class="cb-note">${t('corp.materials.unavailable')}</p></section>`;
-  return (
-    `<section class="cb-card cb-materials"><h3>${t('corp.materials.title')}</h3><p class="cb-note">${t('corp.materials.hint')}</p>` +
-    (bank.pending
-      ? `<p role="status" class="cb-note warn">${t('corp.materials.pending')}</p>`
-      : '') +
-    bank.materials
-      .map(
-        (r) =>
-          `<div class="cb-material-row"><div><b>${materialArt(r.id)}${esc(t(r.nameKey))}</b><small>${t('corp.materials.stock', { n: r.available, own: r.personal, reserved: r.reserved })}</small></div>` +
-          `<label><input aria-label="${esc(t('corp.materials.quantity', { name: t(r.nameKey) }))}" type="number" inputmode="numeric" min="1" max="${r.personal}" value="1" data-corpmaterial="${esc(r.id)}"${r.personal < 1 || busy ? ' disabled' : ''}></label>` +
-          `<button type="button" class="btn-second" data-corpact="contribute" data-corparg="${esc(r.id)}"${r.personal < 1 || busy ? ' disabled' : ''}>${t('corp.materials.contribute')}</button></div>`,
-      )
-      .join('') +
-    (AUCTION_OPEN ? `<button type="button" class="btn-second" data-corpact="materials-market">${t('corp.materials.market')}</button>` : '') +
-    `<details><summary>${t('corp.materials.history')}</summary>` +
-    bank.history
-      .map(
-        (e) =>
-          `<div class="cb-lrow"><span>${esc(t(KIND_KEY[e.kind]))} · ${esc(new Date(e.at).toLocaleDateString())}<small>${esc(t(STATUS_KEY[e.status]))}</small></span><b>` +
-          Object.entries(e.amounts)
-            .map(
-              ([id, n]) =>
-                `${materialArt(id)}${n > 0 ? '+' : '−'}${nfmt(Math.abs(n))} ${esc(t(CORP_MATERIAL_NAMES[id]!))}`,
-            )
-            .join('<br>') +
-          '</b></div>',
-      )
-      .join('') +
-    '</details></section>'
-  );
+export function bankAmounts(amounts: Record<string, number>): string {
+  return Object.entries(amounts).map(([id, n]) =>
+    `<span title="${esc(t(CORP_MATERIAL_NAMES[id]!))}" aria-label="${esc(t(CORP_MATERIAL_NAMES[id]!))} ${n}">${materialArt(id)}${n > 0 ? '+' : '−'}${nfmt(Math.abs(n))}</span>`,
+  ).join('');
+}
+
+export function corpMaterialsHtml(bank: CorpMaterialsView | null | undefined, busy: boolean): string {
+  if (!bank) return `<section class="cb-card"><p class="cb-note">${t('corp.materials.unavailable')}</p>` +
+    `<button class="btn-second" data-corpact="refresh"${busy ? ' disabled' : ''}>${t('corp.buildings.refresh')}</button></section>`;
+  const stock = bank.materials.map(r =>
+    `<div class="cb-bank-row">${materialArt(r.id)}<span>${esc(t(r.nameKey))}` +
+    (r.reserved ? `<small>${esc(t('corp.materials.status.pending'))} · ${nfmt(r.reserved)}</small>` : '') +
+    `</span><strong>${nfmt(r.available)}</strong></div>`).join('');
+  const history = bank.history.map(e => {
+    const name = e.match?.login || t(KIND_KEY[e.kind]);
+    const reason = e.match ? t('corp.auto.match', { id: e.match.id }) : t(STATUS_KEY[e.status]);
+    return `<details class="cb-deposit" data-keep="deposit-${esc(e.id)}"><summary><span><b>${esc(name)}</b><small>${esc(reason)} · ${esc(new Date(e.at).toLocaleDateString(LOCALE))}</small></span>` +
+      `<b class="cb-amounts">${bankAmounts(e.amounts)}</b></summary>` +
+      `<small>${esc(new Date(e.at).toLocaleString(LOCALE))} · ${esc(t(STATUS_KEY[e.status]))}</small>` +
+      Object.entries(e.amounts).map(([id, n]) => `<div class="cb-bank-row">${materialArt(id)}${esc(t(CORP_MATERIAL_NAMES[id]!))}<b>${n > 0 ? '+' : ''}${nfmt(n)}</b></div>`).join('') +
+      '</details>';
+  }).join('');
+  return `<div class="cb-bank"><section class="cb-card"><h3>${t('corp.materials.title')}</h3>${stock}` +
+    (bank.pending ? `<p role="status" class="cb-note warn">${t('corp.materials.pending')}</p>` : '') +
+    `<p class="cb-transfer">${esc(t('corp.materials.hint'))}</p></section>` +
+    `<section class="cb-card"><h3>${t('corp.materials.history')}</h3>${history || `<p class="cb-note">${esc(t('corp.empty'))}</p>`}</section></div>`;
 }

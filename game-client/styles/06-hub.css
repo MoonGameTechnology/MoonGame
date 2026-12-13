@@ -335,22 +335,19 @@
    вкладке 600×945: место участка — переменные --l* и --p*, кадр фона — высота картинки. Кнопка
    участка сама нажатий не ловит: ловят силуэт, площадка и табличка — участки перекрываются. */
 .cb-base{display:flex;flex-direction:column;gap:12px;}
-/* Сцена вместе с разделами над ней помещается в высоту вкладки (100cqh), если прокрутить к ним:
-   на низком окне ПК она уже и стоит посередине, а не уходит низом под нижнюю панель. Но не уже
-   780 px: на узкой сцене таблички ближнего ряда наезжают друг на друга. */
-.cb-pano-box{position:relative;width:min(100%,max(780px,calc((100cqh - 96px) * 1200 / 630)));margin-inline:auto;}
-.cb-pano{position:relative;width:100%;aspect-ratio:1200 / 630;overflow:hidden;isolation:isolate;border-radius:14px;
-  border:1px solid var(--sf-edge);background:linear-gradient(180deg,var(--sky0),var(--sky1) 30%,var(--sky2) 39%,var(--deck0) 39%,var(--deck1));}
-/* Горизонт рисунка — на 60% его высоты. Картинка выше сцены и стоит на её нижней кромке: палубы
-   больше, горизонт сцены — на 39%, и дальний ряд стоит на палубе, а не в небе. */
-.cb-sky{position:absolute;left:50%;bottom:0;height:153.6%;width:auto;max-width:none;transform:translateX(-50%);
-  filter:saturate(.75) brightness(.8);pointer-events:none;user-select:none;}
-/* Небо притушено, чтобы фон не спорил со зданиями; низ — под таблички. */
-.cb-shade{position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(2,8,14,.6),rgba(2,8,14,.2) 30%,transparent 39%,transparent 78%,rgba(2,8,14,.55)),
-    radial-gradient(130% 95% at 50% 60%,transparent 58%,rgba(2,8,14,.5));}
-.cb-lot{position:absolute;left:var(--lx);top:var(--ly);width:var(--lw);height:var(--lh);padding:0;margin:0;border:0;
-  background:none;color:inherit;cursor:pointer;pointer-events:none;border-radius:8px;}
+.cb-pano-box{width:100%;margin:auto;min-width:0;}
+.cb-pano{position:relative;aspect-ratio:1.16;isolation:isolate;overflow:hidden;border:1px solid var(--sf-edge);border-radius:14px;
+ background:linear-gradient(180deg,var(--sky0),var(--sky1) 30%,var(--sky2) 36%,var(--deck0) 36%,var(--deck1));}
+.cb-sky,.cb-deck,.cb-shade,.cb-routes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;}
+.cb-sky:not([data-corp-backdrop="orbit"]){object-fit:cover;object-position:center top;height:62%;}
+.cb-deck{mask-image:linear-gradient(transparent 33%,black 36%);}
+.cb-shade{background:linear-gradient(180deg,#00131d30,transparent 28%,#00101f33 55%,#01091c40 83%,#02121b60);}
+.cb-routes{stroke:#61efffee;stroke-width:.35;fill:none;stroke-dasharray:1.4 .3;filter:drop-shadow(0 0 3px #14edff);}
+.cb-lot{position:absolute;left:var(--lx);bottom:calc(100% - var(--ly));width:var(--lw);height:18%;transform:translateX(-50%);
+ background:none;border:0;padding:0;margin:0;color:inherit;cursor:pointer;pointer-events:auto;border-radius:8px;}
+.cb-lot[data-corpbld="headquarters"]{height:39%;}
+.cb-lot[data-corpbld="operations_center"],.cb-lot[data-corpbld="warehouse"]{height:21%;}
+.cb-lot[data-corpbld="monument"]{height:16%;}
 .cb-lot .spr{position:relative;width:100%;height:100%;pointer-events:none;}
 .cb-lot :is(.spr g,.cb-tagl,.cb-pad){pointer-events:auto;}
 .cb-lot .spr .hit{fill:transparent;stroke:none;}
@@ -358,7 +355,7 @@
 /* Площадка под зданием — основание из металла палубы фона (CORP_PAD, градиенты в разметке сцены):
    середина её верха стоит на земле участка. Огни борта горят цветом огней палубы, у стройки —
    янтарём, у закрытого здания погашены; у доступного к стройке огни и пунктир разметки дышат. */
-.cb-pad{position:absolute;left:var(--fx);bottom:0;width:calc(var(--fw) * 1.08);aspect-ratio:200 / 60;
+.cb-pad{position:absolute;left:50%;bottom:0;width:88%;aspect-ratio:200 / 60;
   transform:translate(-50%,66.67%);}
 .cb-defs{position:absolute;width:0;height:0;overflow:hidden;}
 .cb-pad svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;}
@@ -368,22 +365,15 @@
 .cb-lot.open .cb-pad .mk{display:inline;}
 .cb-lot.build .cb-pad :is(.lt,.lg){fill:var(--amber);}
 .cb-lot.locked .cb-pad .cb-pad-m{filter:brightness(.72);}
-.cb-lot.locked .cb-pad .lt{fill:#2b333b;}
 .cb-lot.locked .cb-pad .lg{display:none;}
 .cb-lot:is(.open,.build) .cb-pad .lts{will-change:opacity;}
 .cb-lot.open .cb-pad .lts{animation:cbPadPulse 2.4s ease-in-out infinite;}
 .cb-lot.build .cb-pad .lts{animation:cbPadPulse 1.2s ease-in-out infinite;}
 @keyframes cbPadPulse{50%{opacity:.3;}}
 @media (prefers-reduced-motion:reduce){.cb-pad .lts{animation:none !important;}}
-/* Табличка под площадкой: имя и состояние словами и знаком — легенда не нужна. Отступ — глубина
-   площадки ниже земли (отступ в процентах считается от ширины участка, как и --fw). У соседей
-   штаба по дальнему ряду (.above) — над крышей. */
-.cb-tagl{position:absolute;left:var(--fx);top:100%;z-index:2;transform:translateX(-50%);margin-top:calc(var(--fw) * .14);
-  display:flex;flex-direction:column;align-items:center;gap:3px;width:max-content;max-width:max(100%,150px);
-  text-align:center;padding:4px 10px 5px;border-radius:9px;
-  background:rgba(3,12,20,.86);border:1px solid var(--sf-edge-hi);box-shadow:0 4px 12px rgba(0,0,0,.45);
-  font-size:var(--fs-caption);line-height:1.25;color:var(--sf-text);}
-.cb-lot.above .cb-tagl{top:auto;bottom:calc(100% - var(--ft));margin:0 0 6px;}
+.cb-tagl{position:absolute;left:50%;top:100%;z-index:2;transform:translate(-50%,-12%);
+ display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:125%;font-size:12px;line-height:1.2;
+ padding:3px 7px;border-radius:9px;text-align:center;color:#fff;background:#03101be6;border:1px solid var(--sf-edge-hi);}
 .cb-tagl b{font-weight:600;color:var(--sf-hi);}
 .cb-tag-s{display:flex;align-items:center;gap:6px;min-height:15px;white-space:nowrap;}
 .cb-tag-s > i{font-style:normal;font-weight:600;display:inline-flex;align-items:center;gap:5px;}
@@ -674,15 +664,7 @@
   .cb-tab{flex:1;padding:0 4px;gap:5px;}
   .cb-tab-settings{flex:0 0 44px;padding:0;}
   .cb-settings-label{display:none;}
-  /* Вся база стоймя, без прокрутки вбок: горизонт — на 30%, ряды — 3, 2 и 2 здания. */
-  .cb-pano-box{width:100%;}
-  .cb-pano{aspect-ratio:600 / 945;}
-  .cb-sky{height:175.9%;}
-  .cb-shade{background:linear-gradient(180deg,rgba(2,8,14,.65),rgba(2,8,14,.25) 23%,transparent 31%,transparent 86%,rgba(2,8,14,.5)),
-    radial-gradient(140% 90% at 50% 58%,transparent 60%,rgba(2,8,14,.5));}
-  .cb-lot{left:var(--px);top:var(--py);width:var(--pw);height:var(--ph);}
-  /* Имя переносится в ширину участка: в дальнем ряду три здания на ширину телефона. */
-  .cb-tagl{padding:3px 8px 4px;max-width:115%;}
+  .cb-pano{aspect-ratio:1;border-radius:8px;}
   /* Остаток стройки на телефоне — в строке очереди; на табличке — полоса. */
   .cb-tag-job small{display:none;}
   .cb-tag-job > span{min-width:64px;}
@@ -828,3 +810,154 @@
   background: #b72742; color: #fff; font: 700 12px/1 var(--sf-font);
   pointer-events: none;
 }
+
+/* Corporate dashboard. Width follows the hub pane, including the desktop game zoom. */
+.cb{--edge:rgba(95,197,225,.26);--aqua:#46eaff;gap:12px;padding-bottom:12px;}
+.cb .cb-head{flex-wrap:nowrap;gap:12px;}
+#hp-corp .cb-head .cb-overview{padding:0;}
+#hp-corp .cb-head .cb-gear{width:44px;height:44px;padding:0;flex:none;font-size:23px;border:1px solid var(--edge);}
+.cb .cb-gear[aria-pressed=true]{color:var(--aqua);background:#143845;}
+.cb .cb-id h2{overflow-wrap:anywhere;line-height:1.15;}
+.cb .cb-tabrow{border-bottom:1px solid var(--edge);gap:8px;}
+.cb .cb-tabs{border:0;border-radius:0;background:none;padding:0;gap:0;flex:1;}
+.cb .cb-tab{flex:1;min-width:0;border-radius:0;padding:0 6px;white-space:normal;overflow-wrap:anywhere;}
+.cb .cb-tab[aria-selected=true]{background:linear-gradient(transparent,rgba(49,226,255,.1));box-shadow:inset 0 -3px var(--aqua);}
+.cb .cb-hud.idle{display:none;}
+.cb .cb-tabrow>.cb-hud:not(.idle){flex:1 1 270px;}
+.cb-orbit{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);align-items:stretch;gap:12px;}
+.cb-lot .spr{filter:drop-shadow(0 5px 5px #000b) saturate(1.35) brightness(1.14);}
+#hp-corp .cb-lot .cb-outpost{overflow:hidden;transform-origin:bottom center;transform:scale(var(--scale));}
+.cb-lot.built:has(.cb-outpost) .cb-pad{display:none;}
+.cb-lot.locked .spr{opacity:.55;filter:grayscale(1) brightness(.77);}
+.cb-lot:not(.built) .cb-outpost{filter:grayscale(1) sepia(1) saturate(5) hue-rotate(133deg);opacity:.6;}
+.cb-lot.build .cb-outpost{filter:sepia(1) saturate(3);opacity:.86;}
+.cb-lot[data-corpbld="headquarters"] .spr{filter:drop-shadow(0 6px 6px #000d) saturate(1.7) brightness(1.14);}
+.cb-lot[data-corpbld="headquarters"] .cb-pad{filter:drop-shadow(0 0 5px #00eaff);}
+.cb-lot.locked .cb-pad{filter:drop-shadow(0 0 4px #0ae2fc);}
+.cb-lot.locked .cb-pad .lt{fill:var(--cyan);}
+.cb-lot:is(:hover,:focus-visible) .spr{filter:drop-shadow(0 0 8px #44ffffc7);}
+.cb-lot .cb-tagl b{display:none;}
+.cb-lot[data-corpbld="headquarters"] .cb-tagl b{display:block;color:white;}
+.cb-lot:not([data-corpbld="headquarters"]).open .cb-tag-s>i{font-size:0;gap:0;}
+.cb-lot:not([data-corpbld="headquarters"]).open .cb-tag-s>i:before{content:"+";font-size:16px;line-height:1;}
+.cb-lot.locked .cb-tagl{top:68%;font-size:0;background:#002a41d9;border:1px solid #65efff;box-shadow:0 0 7px #02e5ff66;}
+.cb-lot.locked .cb-tagl i{gap:0;color:#9cfaff;}
+.cb-lot.locked .cb-ico{width:14px;height:16px;}
+.cb-lot .cb-tag-job>span{min-width:32px;}
+.cb-lot .cb-tag-job small{display:none;}
+.cb-lot:is(:hover,:focus-visible){z-index:3;}
+@media (hover:hover){
+ .cb-lot:not([data-corpbld="headquarters"]):is(:hover,:focus-visible) .cb-tagl{flex-direction:column;max-width:110%;font-size:12px;}
+ .cb-lot:is(:hover,:focus-visible) .cb-tagl b{display:block;}
+}
+.cb-orbit-tools{display:flex;position:absolute;inset:10px 10px auto;justify-content:space-between;pointer-events:none;z-index:4;}
+#hp-corp .cb-orbit-tools .btn-second{pointer-events:auto;padding:0 12px;backdrop-filter:blur(8px);}
+#hp-corp .cb-orbit-tools [data-corp-list]{font-size:23px;min-width:44px;padding:0;}
+.cb-goal,.cb-brief,.cb .cb-card,.cb .cb-empty{border:1px solid #204554;border-radius:14px;background:linear-gradient(140deg,#0d2533a8,#05131ed9);}
+.cb-goal{display:flex;flex-direction:column;justify-content:center;gap:12px;padding:16px;min-width:0;}
+.cb-goal h3{margin:0;color:var(--cyan);font-size:var(--fs-caption);}
+:is(#hp-corp,#corp-sheet) .cb-goal-title{display:flex;justify-content:space-between;padding:0;font-size:18px;text-align:left;color:var(--sf-hi);line-height:1.23;}
+.cb-goal-title strong{overflow-wrap:anywhere;}
+.cb-goal-title b{white-space:nowrap;color:var(--cyan);}
+.cb-goal small,.cb-deposit small,.cb-bank-row small{color:var(--sf-dim);font-size:var(--fs-caption);display:block;}
+.cb-needs{display:grid;gap:16px;}
+.cb-shortage{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;color:var(--sf-dim);font-size:var(--fs-caption);}
+.cb-shortage .cb-amounts{color:var(--amber);}
+.cb-goal .cb-needs .art-material{width:clamp(38px,13cqw,56px);height:auto;}
+.cb-lot.built:not([data-corpbld="headquarters"]):not(:hover,:focus-visible) .cb-tagl{visibility:hidden;}
+.cb-demand,.cb-bank-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 9px;align-items:center;font-size:var(--fs-body);overflow-wrap:anywhere;}
+.cb-demand .art-material,.cb-bank-row .art-material{width:36px;height:36px;grid-row:span 2;margin:0;}
+.cb-demand{color:var(--amber);}
+.cb-demand span{color:var(--sf-hi);}
+.cb-demand.met{color:var(--grn);}
+.cb-demand progress{grid-column:2/-1;height:5px;width:100%;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#183847;color:inherit;accent-color:currentColor;}
+.cb-demand progress::-webkit-progress-bar{background:#183847;}
+.cb-demand progress::-webkit-progress-value{background:currentColor;border-radius:6px;}
+.cb-transfer,#hp-corp .cb-transfer.btn-second,#corp-sheet .cb-transfer.btn-second{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;padding:12px;font-size:var(--fs-caption);border-radius:12px;line-height:1.45;flex-wrap:wrap;}
+p.cb-transfer,div.cb-transfer{color:var(--sf-text);background:var(--sf-card);border:1px solid var(--sf-edge);}
+.cb-transfer i{font-style:normal;color:var(--cyan);font-size:22px;}
+#hp-corp .cb-goal .cb-transfer,#corp-sheet .cb-goal .cb-transfer{position:relative;padding-right:25px;}
+.cb-transfer>i{position:absolute;right:9px;}
+.cb summary,.cb-check summary{cursor:pointer;min-height:44px;line-height:1.45;align-content:center;color:var(--sf-hi);font-weight:600;}
+.cb-directory>summary,.cb-side summary,.cb-finance>details>summary,.cb-check summary{background:#0b2431;border:1px solid #295566;border-radius:10px;padding:9px 14px;}
+.cb-check{width:100%;}
+.cb-check summary{text-align:center;color:var(--cyan);}
+.cb-check[open]>*:not(summary){margin-top:8px;display:block;width:100%;}
+.cb-directory[open] .cb-base-grid{margin-top:10px;}
+.cb-brief,.cb-shortcuts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px;margin:12px 0;}
+.cb-shortcuts button{flex:1;}
+.cb-query{width:100%;box-sizing:border-box;border:1px solid #305065;background:#06151e;color:var(--sf-hi);font:inherit;border-radius:10px;margin:10px 0 4px;min-height:44px;padding:8px 12px;}
+.cb [hidden]{display:none!important;}
+.cb-ready{font-size:var(--fs-caption);color:#65f3cf;margin-left:6px;}
+.cb-bank,.cb-finance{display:grid;gap:12px;min-width:0;}
+.cb-bank{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+.cb-bank>.cb-card{min-width:0;}
+.cb-finance .cb-bal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.cb-finance .cb-bal .cb-big{margin:0;font-size:22px;}
+.cb-finance .cb-incs{margin:0 0 0 auto;}
+.cb-bank-row,.cb-deposit{padding:12px 0;border-bottom:1px solid #234050;}
+.cb-bank-row>.art-material{grid-row:1;}
+.cb-bank-row:last-child,.cb-deposit:last-child{border-bottom:0;}
+.cb-deposit summary{display:flex;gap:6px;align-items:center;justify-content:space-between;overflow-wrap:anywhere;flex-wrap:wrap;}
+.cb-deposit summary small{font-weight:400;}
+.cb-amounts,.cb-amounts>span{display:flex;align-items:center;gap:4px;}
+.cb-amounts{flex-wrap:wrap;gap:8px;}
+.cb-amounts .art-material{width:24px;height:24px;margin:0;}
+.cb-duel,.cb .cb-empty-war{display:flex;padding:26px 8px;gap:8px;align-items:center;justify-content:space-evenly;border-radius:12px;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 180%,#0b182c 49%,#208fd1 50%,#65e7ff 50.6%,transparent 55%),linear-gradient(115deg,#04374c,#040e1b 50%,#482518);}
+.cb-duel>div{display:grid;justify-items:center;gap:8px;text-align:center;flex:1;min-width:0;overflow-wrap:anywhere;}
+.cb-duel>strong{font-size:23px;}
+.cb .cb-empty-war{min-height:260px;flex-direction:column;text-align:center;}
+.cb .cb-settings-options,.cb .cb-exit{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;}
+.cb .cb-setting{justify-content:space-between;min-height:54px;}
+.cb .cb-settings{max-width:650px;width:100%;align-self:center;box-sizing:border-box;}
+.cb .cb-nc-hero,.cb-empty,.cb-sheet .cb-bs-art{background:radial-gradient(ellipse at 50% 90%,#12465d,transparent 70%),#05131f;}
+.cb-sheet .cb-cmp>div{min-width:0;overflow-wrap:anywhere;}
+@container corp (max-width:890px){
+ .cb-orbit,.cb-bank{grid-template-columns:minmax(0,1fr);}
+ .cb .cb-tabrow>.cb-hud:not(.idle){flex-basis:100%;}
+}
+@container corp (max-width:699px){
+ .cb .cb-head{gap:7px;}
+ .cb .cb-infl,.cb .cb-meta>span:last-child{display:none;}
+ .cb .cb-tab{font-size:var(--fs-caption);padding:0 3px;}
+ .cb-orbit{gap:0;}
+ .cb-orbit .cb-tagl{font-size:var(--fs-caption);padding:3px 5px;max-width:114%;}
+ .cb-orbit .cb-lot.locked .cb-tagl{font-size:0;}
+ .cb-orbit .cb-tag-s{white-space:normal;}
+ .cb-orbit .cb-goal{gap:8px;padding:10px 6px;border:0;border-top:1px solid #1f8a95;border-radius:0;background:none;}
+ .cb-goal>h3{display:none;}
+ .cb-needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:10px;}
+ .cb-needs .cb-demand{display:flex;flex-direction:column;border:1px solid #295762;border-radius:10px;padding:5px;gap:2px;color:var(--sf-hi);font-size:13px;}
+ .cb-goal .cb-shortage .art-material{width:18px;height:18px;}
+ .cb-needs .cb-demand>span:not(.art-material),.cb-demand progress{display:none;}
+ .cb-goal>small{text-align:center;}
+ .cb-needs .cb-demand:not(.met){color:var(--amber);}
+ .cb-side:has(.cb-apps){order:-1;}
+ .cb-finance .cb-incs{margin:0;}
+}
+/* Vector insignia stay sharp in the profile, combat roster and mobile picker. */
+.cb-emb .ce-rim{stroke:var(--ce-hi);fill:color-mix(in srgb,var(--ce-lo) 45%,#02121b);stroke-width:1.55;stroke-linejoin:round;}
+.cb-emb .ce-inset{stroke:var(--ce-lo);stroke-width:.7;fill:#061422;}
+.cb-emb:is(.ce-royal,.ce-corona,.ce-laurel) .ce-rim{stroke:#ffd27c;fill:#905023;}
+.ce-shadow,.ce-glyph{fill:color-mix(in srgb,var(--ce-lo) 55%,#0d1623);stroke-linecap:round;stroke-linejoin:round;}
+.ce-glyph{stroke:var(--ce-hi);stroke-width:1.75;}
+.ce-shadow{fill:none;stroke:var(--ce-lo);stroke-width:3;}
+.ce-beam{stroke:white;fill:none;}
+@keyframes ce-turn{to{transform:rotate(360deg);}}
+@keyframes ce-shine{0%,100%{opacity:.3;transform:translateY(3px)}50%{opacity:1;transform:translateY(-2px);stroke:#fff;}}
+@media(prefers-reduced-motion:no-preference){
+ .ce-turn{transform-origin:20px 22px;animation:ce-turn 8s linear infinite;}
+ .ce-beam{animation:ce-shine 2.8s ease-in-out infinite;}
+}
+.ce-preview,.ce-kit,.ce-special,.ce-group{display:flex;align-items:center;gap:12px;min-width:0;}
+.ce-preview,.ce-kit{background:linear-gradient(115deg,#113348,#061520);padding:10px 16px;border:1px solid #264a59;border-radius:12px;}
+.ce-preview small,.ce-special small{display:block;color:var(--sf-dim);margin-top:5px;}
+.ce-label{margin:12px 0 4px;color:var(--sf-text);}
+.ce-special{border-top:1px solid #193342;padding:9px 0;justify-content:space-between;font-size:var(--fs-caption);overflow-wrap:anywhere;}
+.ce-group{gap:5px;flex-shrink:0;}
+.cb-emblems{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));max-width:100%;margin:7px 0;gap:6px;}
+.cb-emblem-choice{position:relative;min-width:44px;padding:4px;}
+.ce-special .cb-emblem-choice.locked{opacity:.8;}
+.cb-emblem-choice.locked>span{position:absolute;bottom:2px;right:2px;width:13px;height:12px;font-size:0;background:#261d0d;border:1px solid #ffca73;border-radius:3px;}
+.cb-emblem-choice.locked>span:before{content:"";position:absolute;top:-7px;left:2px;border-radius:6px 6px 0 0;width:5px;height:5px;border:1px solid #ffca73;}

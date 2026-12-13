@@ -581,7 +581,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `avaMapPool.ts` | `pickAvaMap` | AvA-карты |
 | `avaApi.ts` / `avaService.ts` | AvA API/service | AvA-логика |
 | `corpApi.ts` / `corpService.ts` | corp API/service | корпорации и инфраструктура; оба серверных входа |
-| `corpMaterials.ts` / `corpMaterialsApi.ts` | казна и оплата стройки | Game: взносы, устойчивый резерв, сверка; private Corp ticket/receipt в обоих сторах |
+| `corpMaterials.ts` / `corpMaterialsApi.ts` | казна и оплата стройки | Game: автозачисление в `corpMatchMaterials.ts`, цель, резерв, сверка и подтверждение в обоих сторах |
 | `corpNames.ts` | разрешённые имена корпораций | серверный подбор из `data/corpNames.json`, ограниченный повтор только при коллизии |
 | `corporationMain.ts` / `corporationServer.ts` | самостоятельный corporate entrypoint | бандл `corporation-server.mjs`, отдельная PostgreSQL; [карта](docs/corporation-service.md) |
 | `corporateTransport.ts` / `corporateRemote.ts` | signed gateway / RPC | оба игровых входа, проверка личности в Game, подпись ответов и durable nonce |

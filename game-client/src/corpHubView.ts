@@ -1,3 +1,5 @@
+import { outpostSprite } from './corpArt';
+import { deposits, searchField, sharedGoal } from './corpDashboard';
 import { materialArt } from './collectionArt';
 import { canFundCorpBuilding, corpMaterialsHtml, corpMaterialPriceHtml } from './corpMaterialsView';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
@@ -51,17 +53,11 @@ import {
   CORP_BACKDROPS,
   CORP_DRAW_ORDER,
   CORP_LOTS,
-  CORP_LOTS_PHONE,
   CORP_PAD,
-  CORP_PANORAMA,
-  CORP_PANORAMA_PHONE,
-  CORP_TAG_ABOVE,
   corpBackdropName,
   corpPanoramaBg,
   corpSceneBg,
   corpSprite,
-  corpSpriteBox,
-  type CorpLot,
 } from './corpSprites';
 import { esc, nfmt } from './format';
 import { holdConfirmHtml } from './holdButton';
@@ -84,6 +80,7 @@ export const CORP_HUB_SECTION_LABEL: Readonly<Record<CorpHubSection, string>> = 
 /** Что открыто в шторке над хабом. */
 export type CorpHubSheet =
   | { kind: 'building'; id: string }
+  | { kind: 'overview' }
   | { kind: 'armory' }
   | { kind: 'levels' }
   | { kind: 'report'; matchupId: string }
@@ -126,6 +123,8 @@ const STYLE_STATE: Readonly<Record<Exclude<CorpStyleCard, 'apply' | 'shop'>, str
 
 /** Всё, из чего рисуется вкладка. */
 export interface CorpHubPaint {
+  eligibleMedals?: readonly string[];
+  ready?: readonly string[];
   materials?: CorpMaterialsView | null;
   state: CorpHubState;
   section: CorpHubSection;
@@ -162,7 +161,6 @@ export interface CorpHubPaint {
 // --- мелочи ----------------------------------------------------------------------------
 
 const MINUS = '−';
-const pct = (v: number, of: number): string => `${((v / of) * 100).toFixed(3)}%`;
 const off = (busy: boolean): string => (busy ? ' disabled' : '');
 /** Стиль, в котором рисуются здания. */
 const styleOf = (p: CorpHubPaint): string => p.style?.active ?? CORP_STYLE_STANDARD;
@@ -253,7 +251,7 @@ function headHtml(p: CorpHubPaint, corp: CorpRecord): string {
   const count = p.members.filter((m) => m.role !== 'recruit').length;
   return (
     `<header class="cb-head">` +
-    corpEmblem(corp.corpId, corp.emblemId, 50) +
+    `<button class="btn-quiet cb-overview" type="button" aria-label="${esc(t('corp.auto.overview'))}" data-corphub="overview">${corpEmblem(corp.corpId, corp.emblemId, 44)}</button>` +
     `<div class="cb-id"><h2>${esc(corp.name)}</h2><div class="cb-meta">` +
     (p.view ? levelPill(p.view) : '') +
     (count ? `<span>${esc(t('corp.members.count', { n: count }))}</span>` : '') +
@@ -261,7 +259,7 @@ function headHtml(p: CorpHubPaint, corp: CorpRecord): string {
     `</div></div>` +
     `<div class="cb-infl"><b>${nfmt(corp.influence)} ⟡</b>` +
     (p.view ? `<small>${esc(t('corp.hub.per-day', { n: p.view.influencePerDay }))}</small>` : '') +
-    `</div></header>`
+    `</div><button class="btn-second cb-gear" type="button" data-corpjump="settings" aria-label="${esc(t('corp.tab.settings'))}" aria-pressed="${p.section === 'settings'}">⚙</button></header>`
   );
 }
 
@@ -272,13 +270,11 @@ function tabsHtml(p: CorpHubPaint): string {
   };
   return (
     `<div class="cb-tabs" role="tablist" aria-label="${esc(t('corp.hub.tabs'))}">` +
-    CORP_HUB_SECTIONS.map((s) => {
+    CORP_HUB_SECTIONS.filter(s => s !== 'settings').map((s) => {
       const n = badge[s] ?? 0;
-      const settings = s === 'settings';
       return (
-        `<button type="button" role="tab" class="cb-tab${settings ? ' cb-tab-settings' : ''}" data-corpsec="${s}" aria-selected="${s === p.section}"` +
-        (settings ? ` aria-label="${esc(t('corp.settings.title'))}" title="${esc(t('corp.settings.title'))}"` : '') + `>` +
-        (settings ? `<span class="cb-settings-icon" aria-hidden="true">⚙</span><span class="cb-settings-label">${esc(t(CORP_HUB_SECTION_LABEL[s]))}</span>` : esc(t(CORP_HUB_SECTION_LABEL[s]))) +
+        `<button type="button" role="tab" class="cb-tab" data-corpsec="${s}" aria-selected="${p.section === s}">` +
+        esc(t(CORP_HUB_SECTION_LABEL[s])) +
         `${n ? `<small>${n}</small>` : ''}</button>`
       );
     }).join('') +
@@ -307,31 +303,22 @@ function lotStatus(view: CorpInfrastructureView, b: CorpBuildingView, st: CorpLo
     return `<i>${LOCK_ICON}${esc(t('corp.hub.lot.from', { n: b.levels[0]?.headquarters ?? 1 }))}</i>`;
   const can = corpBuildingStatus(view, b).kind === 'can';
   if (st === 'open') return can ? `<i class="cb-tag-go">+ ${esc(t('corp.buildings.build'))}</i>` : `<i>${esc(t('corp.hub.key.open'))}</i>`;
+  if (b.id === CORP_HQ) return `<i>· ${esc(t('corp.hub.level', { n: b.level }))}</i>`;
   return pips(b.level, b.levels.length, false) + (can ? `<i class="cb-tag-up">${UP_ICON}</i>` : '');
 }
 
-/** Место участка в обеих сценах — переменными: какую взять, решает ширина вкладки (CSS). */
-function lotPlace(id: string): string | null {
-  const lot = CORP_LOTS[id];
-  const phone = CORP_LOTS_PHONE[id];
-  if (!lot || !phone) return null;
-  const at = (l: CorpLot, w: number, h: number, k: string): string =>
-    `--${k}x:${pct(l.x, w)};--${k}y:${pct(l.y, h)};--${k}w:${pct(l.w, w)};--${k}h:${pct(l.h, h)}`;
-  return `${at(lot, CORP_PANORAMA.w, CORP_PANORAMA.h, 'l')};${at(phone, CORP_PANORAMA_PHONE.w, CORP_PANORAMA_PHONE.h, 'p')}`;
-}
-
 function lotHtml(view: CorpInfrastructureView, b: CorpBuildingView, style: string, elapsedMs: number): string {
-  const place = lotPlace(b.id);
-  if (!place) return '';
+  const lot = CORP_LOTS[b.id];
+  if (!lot) return '';
   const st = corpLotState(view, b);
-  const box = corpSpriteBox(b.id, b.level, st, style);
-  const above = CORP_TAG_ABOVE.has(b.id) ? ' above' : '';
+  const title = b.id === CORP_HQ ? t('corp.tab.hq') : t(b.nameKey);
+  const place = `--lx:${lot.x}%;--ly:${lot.y}%;--lw:${lot.width}%`;
   return (
-    `<button type="button" class="cb-lot ${st}${above}" style="${place};--fx:${pct(box.x, 1)};--fw:${pct(box.w, 1)};--ft:${pct(box.top, 1)}" data-corpbld="${esc(b.id)}" ` +
+    `<button type="button" class="cb-lot ${st}" style="${place}" data-corpbld="${esc(b.id)}" ` +
     `aria-label="${esc(`${t(b.nameKey)}: ${lotLabel(view, b, st)}`)}">` +
     `<span class="cb-pad" aria-hidden="true">${CORP_PAD}</span>` +
-    corpSprite(b.id, b.level, st, style, true) +
-    `<span class="cb-tagl" aria-hidden="true"><b>${esc(t(b.nameKey))}</b><span class="cb-tag-s">${lotStatus(view, b, st, elapsedMs)}</span></span>` +
+    (outpostSprite(b.id, b.level, style) ?? corpSprite(b.id, b.level, st, style, true, true)) +
+    `<span class="cb-tagl" aria-hidden="true"><b>${esc(title)}</b><span class="cb-tag-s">${lotStatus(view, b, st, elapsedMs)}</span></span>` +
     `</button>`
   );
 }
@@ -446,16 +433,16 @@ function baseHtml(p: CorpHubPaint): string {
   const bg = corpSceneBg(p.style?.backdrop);
   const style = styleOf(p);
   return (
-    `<div class="cb-base">` +
-    (view.buildings.some(b => b.id === 'warehouse') ? `<button type="button" class="btn-second cf-entry" data-corphub="armory"><strong>${esc(t('corp.armory.title'))}</strong><span aria-hidden="true">→</span></button>` : '') +
-    `<div class="cb-pano-box"><div class="cb-pano" style="${bg.style}">${bg.html}` +
+    `<div class="cb-base"><div class="cb-orbit"><div class="cb-pano-box"><div class="cb-pano" style="${bg.style}">${bg.html}` +
+    `<div class="cb-orbit-tools"><button type="button" class="btn-second" aria-label="${esc(t('corp.armory.title'))}" data-corphub="armory">◇ ${esc(t('hub.nav.arsenal'))}</button>` +
+    `<button type="button" class="btn-second" data-corp-list aria-label="${esc(t('corp.hub.buildings'))}">☷</button></div>` +
     drawn.map((b) => lotHtml(view, b, style, p.elapsedMs)).join('') +
-    `</div></div>` +
-    `<div class="cb-base-grid">${levelCardHtml(view, p.elapsedMs)}` +
+    `</div></div>${sharedGoal(p)}</div>` +
+    `<details class="cb-directory" data-keep="buildings"><summary>${esc(t('corp.hub.buildings'))}</summary><div class="cb-base-grid">${levelCardHtml(view, p.elapsedMs)}` +
     `<section class="cb-blds"><div class="cb-sec-h"><h3>${esc(t('corp.hub.buildings'))}</h3>` +
     `<small>${esc(t('corp.hub.buildings.rule'))}</small></div>` +
     `<div class="cb-bgrid">${view.buildings.map((b) => buildingCardHtml(view, b, p.elapsedMs, style)).join('')}</div>` +
-    `</section></div></div>`
+    `</section></div></details></div>`
   );
 }
 
@@ -488,12 +475,12 @@ function membersHtml(p: CorpHubPaint, me: CorpMembership): string {
       const mine = m.accountId === me.accountId;
       const manage = corpMemberActions(me.role, me.accountId, m).length > 0;
       return (
-        `<div class="cb-mrow${mine ? ' me' : ''}"><span class="cb-mav" aria-hidden="true">${esc(initial(m.login))}</span>` +
+        `<div class="cb-mrow${mine ? ' me' : ''}" data-corpname="${esc(m.login)}"><span class="cb-mav" aria-hidden="true">${esc(initial(m.login))}</span>` +
         `<b>${esc(m.login)}${mine ? `<em class="cb-you">${esc(t('corp.you'))}</em>` : ''}` +
-        `<span class="cb-role ${m.role}">${esc(t(ROLE_LABEL[m.role]))}</span></b>` +
+        `<span class="cb-role ${m.role}">${esc(t(ROLE_LABEL[m.role]))}</span>${p.ready?.includes(m.accountId) ? `<small class="cb-ready">✓ ${esc(t('corp.combat.ready-on'))}</small>` : ''}</b>` +
         (manage
           ? `<button type="button" class="btn-quiet" data-corphub="member" data-corparg="${esc(m.accountId)}">${esc(t('corp.hub.manage'))}</button>`
-          : '') +
+          : `<button class="btn-quiet" type="button" data-corphub="person" data-corparg="${esc(m.accountId)}" aria-label="${esc(m.login)}">›</button>`) +
         `</div>`
       );
     })
@@ -519,9 +506,12 @@ function membersHtml(p: CorpHubPaint, me: CorpMembership): string {
     `<li class="info">${esc(t('corp.hub.roles.member'))}</li></ul></section>`;
   return (
     `<div class="cb-two"><section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.tab.members'))}</h3>` +
-    `<small>${esc(t('corp.members.count', { n: roster.length }))}</small></div><div class="cb-mlist">${rows}</div>` +
+    `<small>${esc(t('corp.members.count', { n: roster.length }))}</small></div>` +
+    (p.ready ? `<p class="cb-note">${esc(t('corp.combat.ready-players', { n: p.ready.length }))}</p>` : '') +
+    searchField('diplo.search') + `<div class="cb-mlist">${rows}</div><p hidden data-empty-search>${esc(t('corp.empty'))}</p>` +
     `</section>` +
-    `<div class="cb-side">${apps}${roles}</div></div>`
+    `<div class="cb-side"><details data-keep="apps" ${manager && recruits.length ? 'open' : ''}><summary>${esc(t('corp.hub.apps'))}${manager ? ' · ' + recruits.length : ''}</summary>${apps}</details>` +
+    `<details data-keep="roles"><summary>${esc(t('corp.hub.roles'))}</summary>${roles}</details></div></div>`
   );
 }
 
@@ -545,7 +535,9 @@ function settingsHtml(p: CorpHubPaint, corp: CorpRecord, me: CorpMembership): st
   return (
     `<section class="cb-card cb-settings"><div class="cb-card-h"><h3>${esc(t('corp.settings.title'))}</h3></div>` +
     `<p class="cb-note">${esc(t('corp.my-role'))}: ${esc(t(ROLE_LABEL[me.role]))}</p>` +
-    `<div class="cb-settings-options">${appearance}${emblem}</div>` +
+    `<div class="cb-settings-options"><button type="button" class="btn-second cb-setting" data-corpact="inspect" data-corparg="${esc(corp.corpId)}">${corpEmblem(corp.corpId, corp.emblemId, 36)}${esc(corp.name)} ›</button>` +
+    `${appearance}${emblem}<button class="btn-second cb-setting" type="button" data-corpbld="hall_of_fame">${esc(t('corp.hall.title'))} ›</button>` +
+    `<button class="btn-second cb-setting" type="button" data-corpjump="members">${esc(t('corp.tab.members'))} · ${esc(t('corp.hub.roles'))} ›</button></div>` +
     `<div class="cb-exit">${exit}</div></section>`
   );
 }
@@ -579,9 +571,7 @@ function treasuryHtml(p: CorpHubPaint, corp: CorpRecord): string {
   }
   const parts = p.view ? corpIncomeParts(p.view) : [];
   return (
-    `<div class="cb-two"><section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.hub.ledger'))}</h3>` +
-    `<small>${esc(t('corp.hub.ledger.recent'))}</small></div><div class="cb-ledger">${ledger}</div></section>` +
-    `<section class="cb-card cb-bal"><small>${esc(t('corp.hub.balance'))}</small><b class="cb-big">${nfmt(corp.influence)} ⟡</b>` +
+    `<div class="cb-finance"><section class="cb-card cb-bal"><small>${esc(t('corp.card.influence'))}</small><b class="cb-big">${nfmt(corp.influence)} ⟡</b>` +
     (p.view
       ? `<div class="cb-incs"><span>${esc(t('corp.hub.per-day', { n: p.view.influencePerDay }))}</span>` +
         (parts.length
@@ -589,8 +579,8 @@ function treasuryHtml(p: CorpHubPaint, corp: CorpRecord): string {
           : '') +
         `</div>`
       : '') +
-    `<ul class="cb-reqs"><li class="info">${esc(t('corp.hub.balance.in'))}</li><li class="info">${esc(t('corp.hub.balance.out'))}</li></ul>` +
-    `</section></div>` + corpMaterialsHtml(p.materials, p.busy)
+    `</section>` + corpMaterialsHtml(p.materials, p.busy) +
+    `<details data-keep="influence"><summary>${esc(t('corp.hub.ledger'))}</summary><div class="cb-ledger">${ledger}</div></details></div>`
   );
 }
 
@@ -600,7 +590,7 @@ function noneHtml(p: CorpHubPaint): string {
   const rows = p.browse
     .map(
       (c) =>
-        `<div class="cb-rrow">${corpEmblem(c.corpId, c.emblemId, 36)}<span><button type="button" class="pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}"><b>${esc(c.name)}</b></button>` +
+        `<div class="cb-rrow" data-corpname="${esc(c.name)}">${corpEmblem(c.corpId, c.emblemId, 36)}<span><button type="button" class="pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}"><b>${esc(c.name)}</b></button>` +
         `<small>${esc(t('corp.members.count', { n: c.members }))} · ${nfmt(c.influence)} ⟡</small></span>` +
         `<button type="button" class="btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}"${off(p.busy)}>${esc(t('corp.apply'))}</button></div>`,
     )
@@ -611,7 +601,7 @@ function noneHtml(p: CorpHubPaint): string {
     corpFoundingHtml(p.founding, p.draftEmblem ?? 'falcon', p.busy, 'hub') +
     `</div></section>` +
     `<section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.browse.title'))}</h3></div>` +
-    (rows ? `<div class="cb-rlist">${rows}</div>` : `<p class="cb-note">${esc(t('corp.browse.empty'))}</p>`) +
+    (rows ? searchField('corp.auto.search') + `<div class="cb-rlist">${rows}</div><p data-empty-search hidden>${esc(t('corp.browse.empty'))}</p>` : `<p class="cb-note">${esc(t('corp.browse.empty'))}</p>`) +
     `</section></div>`
   );
 }
@@ -721,7 +711,7 @@ function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: Cor
     const label = t(b.level > 0 ? 'corp.hub.act.upgrade' : 'corp.hub.act.build', { cost: price(next.cost) });
     action =
       status.kind === 'can' && canFundCorpBuilding(next, p.materials)
-        ? `<button type="button" class="btn-main" data-corpact="build" data-corparg="${esc(b.id)}"${off(p.busy)}>${esc(label)}</button>`
+        ? `<details class="cb-check"><summary>${esc(label)}</summary><button type="button" class="btn-main" data-corpact="build" data-corparg="${esc(b.id)}"${off(p.busy)}>${esc(t('corp.auto.confirm'))}</button></details>`
         : `<button type="button" class="btn-main" aria-disabled="true" disabled>${esc(label)}</button>` +
           `<p class="cb-note warn">${status.kind === 'can' ? esc(t(!p.materials ? 'corp.materials.unavailable' : p.materials.pending ? 'corp.materials.pending' : 'corp.materials.insufficient')) : statusHtml(view, b, p.elapsedMs).html}</p>`;
   }
@@ -753,6 +743,7 @@ function buildingSheetHtml(p: CorpHubPaint, view: CorpInfrastructureView, b: Cor
     reqs +
     (next && Object.keys(next.materials ?? {}).length ? `<div class="cb-sec"><h4>${esc(t('corp.materials.cost'))}</h4><ul class="cb-reqs">${corpMaterialPriceHtml(next.materials, p.materials)}</ul>` +
       (p.materials?.pending ? `<p role="status" class="cb-note warn">${esc(t('corp.materials.pending'))}</p>` : '') + `</div>` : '') +
+    (view.canBuild && next && !job && p.materials ? `<button type="button" class="btn-second" data-corpact="goal" data-corparg="${esc(b.id)}"${off(p.busy || p.materials.goal === b.id)}>${esc(t(p.materials.goal === b.id ? 'corp.auto.goal' : 'corp.auto.set'))}</button>` : '') +
     `<div class="cb-acts">${action}</div>` +
     `<div class="cb-sec"><h4>${esc(t('corp.hub.levels.title'))}</h4><div class="cb-lvls">${thumbs}</div></div>`
   );
@@ -797,6 +788,7 @@ function memberSheetHtml(p: CorpHubPaint, me: CorpMembership, m: CorpMembership)
   return (
     `<div class="cb-ms-h"><span class="cb-mav" aria-hidden="true">${esc(initial(m.login))}</span>` +
     `<div><h3 id="cb-sheet-title">${esc(m.login)}</h3><small>${esc(t(ROLE_LABEL[m.role]))}</small></div></div>` +
+    deposits(p, m.login) +
     (acts ? `<div class="cb-ms-acts">${acts}</div>` : `<p class="cb-note">${esc(t('corp.hub.member.none'))}</p>`)
   );
 }
@@ -841,7 +833,14 @@ function styleSheetHtml(p: CorpHubPaint, view: MetaCorpStyleView): string {
 export function corpHubSheetHtml(p: CorpHubPaint, sheet: CorpHubSheet, notice: string): string {
   if (p.state !== 'corp') return '';
   let body = '';
-  if (sheet.kind === 'armory') {
+  if (sheet.kind === 'overview') {
+    if (!p.corp) return '';
+    body = `<h3 id="cb-sheet-title">${esc(p.corp.name)}</h3><div class="cb-brief">${corpEmblem(p.corp.corpId, p.corp.emblemId, 52)}` +
+      `<b>${nfmt(p.corp.influence)} ⟡</b><span>${esc(p.rank === null ? t('corp.head.rank.none') : t('corp.head.rank', { n: p.rank }))}</span></div>` +
+      (p.view ? sharedGoal(p) + levelCardHtml(p.view, p.elapsedMs) : esc(t('corp.buildings.unavailable'))) +
+      `<div class="cb-shortcuts">${CORP_HUB_SECTIONS.filter(s => s !== 'settings').map(s =>
+        `<button type="button" class="btn-second" data-corpjump="${s}">${esc(t(CORP_HUB_SECTION_LABEL[s]))}</button>`).join('')}</div>`;
+  } else if (sheet.kind === 'armory') {
     body = p.facilities?.warehouse ?? '';
   } else if (sheet.kind === 'building') {
     const b = p.view?.buildings.find((x) => x.id === sheet.id);
@@ -855,7 +854,7 @@ export function corpHubSheetHtml(p: CorpHubPaint, sheet: CorpHubSheet, notice: s
   } else if (sheet.kind === 'emblem') {
     if (p.corp && p.me?.role === 'head')
       body = `<h3 id="cb-sheet-title">${esc(t('corp.emblem.title'))}</h3>` +
-        corpEmblemPicker(corpEmblemId(p.corp.corpId, p.corp.emblemId), p.busy);
+        corpEmblemPicker(corpEmblemId(p.corp.corpId, p.corp.emblemId), p.busy, false, [...p.eligibleMedals ?? [], ...p.style?.owned ?? []]);
   } else {
     const m = p.members.find((x) => x.accountId === sheet.accountId && x.role !== 'recruit');
     if (p.me && m) body = memberSheetHtml(p, p.me, m);

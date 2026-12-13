@@ -1,3 +1,4 @@
+import { bindDashboard, updateDashboard } from './corpDashboard';
 import { canFundCorpBuilding, corpMaterialsHtml, parseCorpMaterials } from './corpMaterialsView';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
 import { corpShowcaseHtml } from './corpFacilitiesView';
@@ -41,7 +42,7 @@ import {
  * services explicitly.
  */
 import { t } from '../../localization/runtime';
-import { corpEmblemId, isCorpEmblemId, type CorpEmblemId } from '../../packages/protocol/src/corpIdentity';
+import { corpEmblemId, emblemParts, isCorpEmblemId, type CorpEmblemId } from '../../packages/protocol/src/corpIdentity';
 import { canFoundCorp, parseCorpFounding, type CorpFoundingView } from '../../packages/protocol/src/corpFounding';
 import { corpNonePanelHtml } from './corpNoMembershipView';
 import { CORP_EMBLEM_LABEL, corpEmblem, corpEmblemPicker } from './corpEmblems';
@@ -384,10 +385,7 @@ export function initCorp(host: CorpHost): {
     detach(`корпорация: ${act}`, corpIntent(path, body));
   }
 
-  /** Full refresh of the cabinet's live state, then re-render. Cheap enough to
-   *  call after every intent (create/apply/accept/kick/…) — the server is the
-   *  only source of truth, no local optimistic membership mutation. A refresh
-   *  already in flight is joined rather than doubled. */
+  /** Reload server state after each intent and share an in-flight read. */
   function refreshCorp(): Promise<void> {
     if (!refreshing)
       refreshing = reloadCorp().finally(() => {
@@ -482,7 +480,7 @@ export function initCorp(host: CorpHost): {
       } | null;
       const rank = board?.corps?.me?.rank;
       corpRank = typeof rank === 'number' ? rank : null;
-      const earned = medalsAvailable && corpMine.corp?.showcaseSlots && corpMine.membership.role === 'head' ? await corpFetch('/medals/eligible') as { eligible?: unknown } | null : null;
+      const earned = medalsAvailable && corpMine.membership.role === 'head' ? await corpFetch('/medals/eligible') as { eligible?: unknown } | null : null;
       eligibleMedals = parseAccountIds(earned?.eligible);
       showcase = corpMine.corp?.showcase ?? [];
     } else {
@@ -580,7 +578,7 @@ export function initCorp(host: CorpHost): {
   function auditText(entry: CorpAuditEntry): string {
     if (entry.action === 'showcase') return t('corp.audit.showcase');
     if (entry.action === 'emblem') return t('corp.audit.emblem') +
-      (isCorpEmblemId(entry.detail) ? ` · ${t(CORP_EMBLEM_LABEL[entry.detail])}` : '');
+      (isCorpEmblemId(entry.detail) ? ` · ${t(CORP_EMBLEM_LABEL[emblemParts(entry.detail)[0]])}` : '');
     const moved = entry.action === 'influence' ? influenceEntry(entry.detail) : null;
     if (moved?.kind) return t(INFLUENCE_AUDIT_KEY[moved.kind], { n: `${moved.n > 0 ? '+' : ''}${moved.n}`, corp: moved.ref ? corpNameOf(moved.ref) : '' });
     if (entry.action === 'building_income') return t('corp.buildings.income-earned', { n: entry.detail ?? '0' });
@@ -672,7 +670,7 @@ export function initCorp(host: CorpHost): {
       `<div class="cline"><span>${t('corp.settings.name')}</span><em>${esc(corpMine.corp.name)}</em></div>` +
       `<div class="cline"><span>${t('corp.my-role')}</span><em>${corpRoleLabel(mine.role)}</em></div>` +
       (mine.role === 'head' ? `<h4>${esc(t('corp.emblem.title'))}</h4>` +
-        corpEmblemPicker(corpEmblemId(corpMine.corp.corpId, corpMine.corp.emblemId), intentBusy) : '') +
+        corpEmblemPicker(corpEmblemId(corpMine.corp.corpId, corpMine.corp.emblemId), intentBusy, false, [...eligibleMedals, ...corpStyle?.owned ?? []]) : '') +
       `<p class="chint">${t('corp.settings.identity.hint')}</p></section>` +
       `<section class="ccard"><h4>${t('corp.settings.soon')}</h4>` +
       `<div class="cline"><span>${t('corp.holdings.soon')}</span></div>` +
@@ -928,7 +926,7 @@ export function initCorp(host: CorpHost): {
     draftEmblem = id;
     paint();
     const scope = hubShown ? host.hub.root() : host.root();
-    scope.querySelector<HTMLElement>(`[data-corpdraft="${id}"]`)?.focus();
+    scope.querySelector<HTMLElement>(`[data-ce-part="${button.dataset.cePart}"][data-corpdraft="${id}"]`)?.focus();
     return true;
   }
 
@@ -994,17 +992,10 @@ export function initCorp(host: CorpHost): {
       case 'refresh':
         detach('corporation refresh', refreshCorp());
         break;
-      case 'materials-market':
-        host.hub.openMarket?.();
+      case 'goal':
+        if (corpMine.membership?.role === 'head' && infrastructure?.buildings.some(b => b.id === arg && b.next))
+          corpSend(act, '/meta-economy/corp-materials/goal', { corpId, buildingId: arg });
         break;
-      case 'contribute': {
-        const input = btn.closest('.cb-material-row')?.querySelector<HTMLInputElement>('input[data-corpmaterial]');
-        const quantity = Number(input?.value);
-        const personal = corpMaterials?.materials.find((r) => r.id === arg)?.personal ?? 0;
-        if (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= personal)
-          corpSend(act, '/meta-economy/corp-materials/contribute', { requestId: crypto.randomUUID(), materialId: arg, quantity });
-        break;
-      }
       case 'build': {
         const building = infrastructure?.buildings.find((b) => b.id === arg);
         if (building?.next && building.blocked === null && infrastructure?.canBuild && canFundCorpBuilding(building.next, corpMaterials)) {
@@ -1021,9 +1012,9 @@ export function initCorp(host: CorpHost): {
       }
       case 'emblem': {
         if (isCorpEmblemId(arg)) detach('корпорация: эмблема',
-          corpIntent(`/corps/${encodeURIComponent(corpId)}/emblem`, { emblemId: arg }).finally(() => {
+          corpIntent('/meta-economy/corp-style/emblem', { corpId, emblemId: arg }).finally(() => {
             const scope = hubShown ? host.hub.sheet() : host.root();
-            scope.querySelector<HTMLElement>(`[data-corpact="emblem"][data-corparg="${arg}"]`)?.focus();
+            scope.querySelector<HTMLElement>(`[data-ce-part="${btn.dataset.cePart}"][data-corpact="emblem"][data-corparg="${arg}"]`)?.focus();
           }));
         break;
       }
@@ -1094,7 +1085,7 @@ export function initCorp(host: CorpHost): {
       me,
       members,
       view: infrastructure,
-      materials: corpMaterials,
+      materials: corpMaterials, ready: battleView?.ready.players, eligibleMedals,
       style: corpStyle,
       elapsedMs: performance.now() - infrastructureAt,
       rank: corpRank,
@@ -1142,7 +1133,7 @@ export function initCorp(host: CorpHost): {
     const focused = active && root.contains(active) ? active as HTMLElement : null;
     const focusAttrs = focused ? Array.from(focused.attributes).filter((a) => a.name.startsWith('data-')).map((a) => [a.name, a.value] as const) : [];
     const p = hubPaint();
-    root.innerHTML = corpHubHtml(p);
+    updateDashboard(root, () => { root.innerHTML = corpHubHtml(p); }, JSON.stringify([p.state, p.corp?.corpId, p.me?.accountId, p.section]));
     keepTabInView(root.querySelector<HTMLElement>('.cb-battle-tabs'), tabsScroll);
     if (focusAttrs.length) Array.from(root.querySelectorAll<HTMLElement>('button')).find((el) => focusAttrs.every(([attr, value]) => el.getAttribute(attr) === value))?.focus({ preventScroll: true });
     renderHubSheet(p);
@@ -1172,6 +1163,8 @@ export function initCorp(host: CorpHost): {
 
   function openSheet(sheet: CorpHubSheet, attr: string, value: string): void {
     hubSheet = sheet;
+    const previous = host.hub.sheet().querySelector('.cb-sheet-body');
+    if (previous) previous.scrollTop = 0;
     if (sheet.kind === 'armory') {
       armory.home();
       const load = refreshing
@@ -1199,8 +1192,10 @@ export function initCorp(host: CorpHost): {
   }
 
   function pickSection(section: CorpHubSection): void {
+    if (hubSheet) closeHubSheet();
     hubSection = section;
     renderHub();
+    host.hub.root().scrollTop = 0;
     if (section === 'battles') host.onIntro('ava');
   }
 
@@ -1264,7 +1259,7 @@ export function initCorp(host: CorpHost): {
       closeHubSheet();
       return;
     }
-    const sec = tg.closest<HTMLElement>('[data-corpsec]')?.dataset.corpsec;
+    const sec = tg.closest<HTMLElement>('[data-corpsec]')?.dataset.corpsec ?? tg.closest<HTMLElement>('[data-corpjump]')?.dataset.corpjump;
     if (sec) {
       const section = CORP_HUB_SECTIONS.find((s) => s === sec);
       if (section) pickSection(section);
@@ -1279,10 +1274,11 @@ export function initCorp(host: CorpHost): {
     if (nav) {
       const what = nav.dataset.corphub;
       if (what === 'armory') openSheet(corpMine.corp?.warehouseItems ? { kind: 'armory' } : { kind: 'building', id: 'warehouse' }, 'data-corphub', 'armory');
+      else if (what === 'overview') openSheet({ kind: 'overview' }, 'data-corphub', what);
       else if (what === 'levels') openSheet({ kind: 'levels' }, 'data-corphub', 'levels');
       else if (what === 'emblem') openSheet({ kind: 'emblem' }, 'data-corphub', 'emblem');
       else if (what === 'style') openSheet({ kind: 'style' }, 'data-corphub', 'style');
-      else if (what === 'member') {
+      else if (what === 'member' || what === 'person') {
         const id = nav.dataset.corparg ?? '';
         openSheet({ kind: 'member', accountId: id }, 'data-corparg', id);
       } else if (what === 'refresh') detach('корпорация: обновление вкладки', refreshCorp());
@@ -1356,6 +1352,7 @@ export function initCorp(host: CorpHost): {
   const holdArmed = (btn: HTMLElement) => hubArmed !== null && hubArmed === btn.dataset.corpconfirm;
   const holdConfirm = (btn: HTMLElement) => ((hubArmed = btn.dataset.corpconfirm ?? null), onHubClick({ target: btn } as unknown as Event));
   for (const el of [host.hub.root(), host.hub.sheet()]) bindHoldConfirm(el, { armed: holdArmed, confirm: holdConfirm });
+  bindDashboard(host.hub.root());
   host.hub.root().addEventListener('click', onHubClick);
   host.hub.sheet().addEventListener('click', onHubClick);
   host.hub.sheet().addEventListener('input', armory.search);

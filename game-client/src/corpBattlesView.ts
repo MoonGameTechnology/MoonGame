@@ -152,7 +152,7 @@ function roster(p: CorpBattlesPaint, c: CorpBattleChallenge): string {
 function nowView(p: CorpBattlesPaint): string {
   const rows = p.view!.challenges.filter((c) => c.status === 'accepted' || c.status === 'locked');
   if (!rows.length)
-    return `<section class="cb-card">${hint('corp.combat.no-active')}<button type="button" class="btn-second" data-battletab="opponents">${esc(t('corp.combat.find-opponent'))}</button></section>`;
+    return `<section class="cb-card cb-empty-war">${corpEmblem(p.corp.corpId, p.corp.emblemId, 72)}${hint('corp.combat.no-active')}<button type="button" class="btn-main" data-battletab="ready">${esc(t('corp.combat.my-ready'))}</button><button type="button" class="btn-second" data-battletab="opponents">${esc(t('corp.combat.find-opponent'))}</button></section>`;
   return rows
     .map((c) => {
       const war = p.wars[c.id] ?? null;
@@ -160,7 +160,8 @@ function nowView(p: CorpBattlesPaint): string {
       const min = BATTLE_FORMATS.find((f) => f.format === c.format)?.minPlayers ?? c.format;
       const inRoster = p.rosters[c.id]?.mine.some((s) => s.accountId === p.me.accountId) ?? false;
       return (
-        `<article class="cb-card cb-battle-card"><header><h3>${esc(name(p, opponent(p, c)))}</h3><span class="cb-battle-tag ${phase}">${esc(t(PHASES[phase]))}</span></header>` +
+        `<article class="cb-card cb-battle-card"><div class="cb-duel"><div>${corpEmblem(p.corp.corpId, p.corp.emblemId, 66)}<b>${esc(p.corp.name)}</b></div><strong>${fmt(c.format)}</strong>` +
+        `<div>${corpEmblem(opponent(p,c), p.pool?.find(r => r.corpId === opponent(p,c))?.emblemId, 66)}<b>${esc(name(p, opponent(p,c)))}</b></div></div><header><h3>${esc(t('corp.combat.roster'))}</h3><span class="cb-battle-tag ${phase}">${esc(t(PHASES[phase]))}</span></header>` +
         `<p class="cb-battle-hint">${fmt(c.format)} · ${esc(t('corp.combat.minimum', { n: min }))}</p>` +
         (c.status === 'accepted' && c.pauseEndsAt !== undefined
           ? `<p class="cb-battle-hint">${esc(t('corp.combat.roster-until', { date: date(c.pauseEndsAt) }))}</p>`
@@ -265,14 +266,16 @@ function opponentsView(p: CorpBattlesPaint): string {
             let action: string;
             if (offer.kind === 'challenge')
               action =
+                `<details class="cb-check"><summary>${esc(t(rematch ? 'corp.combat.rematch' : 'corp.combat.challenge'))} · ${fmt(offer.format)}</summary>` +
+                `<small>${esc(r.name)} · ${esc(t('corp.combat.price', { n: offer.cost }))}</small>` +
                 button(
                   'ava-challenge',
                   r.corpId,
-                  t(rematch ? 'corp.combat.rematch' : 'corp.combat.challenge'),
+                  t('corp.auto.confirm'),
                   p.busy,
                   ` data-corpformat="${offer.format}"`,
                 ) +
-                `<small>${fmt(offer.format)} · ${esc(t('corp.combat.price', { n: offer.cost }))} · ${esc(t('corp.combat.reward', { n: winBonus(offer.cost, p.corp.rating, r.rating, pairRepeats(p.view?.results ?? [], p.corp.corpId, r.corpId, p.now)) }))}</small>`;
+                `</details><small>${fmt(offer.format)} · ${esc(t('corp.combat.price', { n: offer.cost }))} · ${esc(t('corp.combat.reward', { n: winBonus(offer.cost, p.corp.rating, r.rating, pairRepeats(p.view?.results ?? [], p.corp.corpId, r.corpId, p.now)) }))}</small>`;
             else if (offer.kind === 'answer' || offer.kind === 'active')
               action = `<button type="button" class="btn-second" data-battletab="${offer.kind === 'answer' ? 'challenges' : 'now'}">${esc(t(offer.kind === 'answer' ? 'corp.combat.answer' : 'corp.combat.to-current'))}</button>`;
             else action = hint(OFFER[offer.kind]);

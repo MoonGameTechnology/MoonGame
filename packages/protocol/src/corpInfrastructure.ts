@@ -113,16 +113,26 @@ export type CorpBuildSettlement = { state: 'unknown' } | { state: 'applied' } | 
 export interface CorpMaterialMovement {
   id: string;
   at: number;
-  kind: 'contribution' | 'construction' | 'refund' | 'arsenal';
+  match?: { id: string; login: string };
+  kind: 'match' | 'contribution' | 'construction' | 'refund' | 'arsenal';
   amounts: Record<string, number>;
   status: 'pending' | 'spent' | 'refunded' | 'complete';
 }
+export interface CorpDailyDeposit {
+  day: number;
+  login: string;
+  amounts: Record<string, number>;
+}
 export interface CorpMaterialBank {
+  daily?: CorpDailyDeposit[];
+  goal?: string;
   available: Record<string, number>;
   pending?: CorpBuildTicket;
   history: CorpMaterialMovement[];
 }
 export interface CorpMaterialsView {
+  daily?: CorpDailyDeposit[];
+  goal?: string;
   corpId: string;
   pending: boolean;
   materials: { id: string; nameKey: string; personal: number; available: number; reserved: number }[];

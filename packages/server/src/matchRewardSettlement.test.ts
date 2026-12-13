@@ -45,6 +45,24 @@ function fixture() {
 }
 
 describe('final match rewards', () => {
+  it('routes official PvP rolls without changing the saved pool or creating a personal copy', async () => {
+    for (const member of [true, false]) {
+      const f = fixture();
+      const facts = f.facts();
+      facts.finalReward!.policy.materialPool = [{ materialId: 'command_cores', weight: 1 }];
+      facts.treasury = member ? { corpId: 'c', name: 'C', login: 'Alice' } : null;
+      const result = await f.service.settle(facts);
+      expect(result).toMatchObject({ ok: true, receipt: member
+        ? { treasury: { name: 'C', amounts: { command_cores: facts.finalReward!.policy.baseMaterialCount } } }
+        : { corpUnassigned: true } });
+      const account = await f.store.read('alice');
+      expect(account.materials.some(l => l.materialId === 'command_cores')).toBe(false);
+      expect(account.mailbox?.find(letter => letter.source === 'match')?.materials).toEqual({});
+      expect(await f.service.settle(facts)).toEqual(result);
+      expect((await f.store.read('corp:c')).corpMaterials?.history.length ?? 0).toBe(member ? 1 : 0);
+    }
+  });
+
   it('pays an eliminated fighter half-score gold, base materials and base plus rounded kill currency', async () => {
     const f = fixture();
     const facts = f.facts();

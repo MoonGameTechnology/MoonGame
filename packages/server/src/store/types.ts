@@ -367,7 +367,7 @@ export interface CorpStore {
     emblemId?: CorpEmblemId,
   ): Promise<{ ok: true; corpId: string } | { ok: false; code: 'E_NAME_TAKEN' | 'E_IN_CORP' }>;
   /** Head authorization, appearance and audit commit atomically. */
-  setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }>;
+  setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }>;
   /** Head-only, with hall capacity and earned medals rechecked under the corp lock. */
   setShowcase(corpId: string, actor: string, medalIds: readonly string[], at: number): Promise<CorpShowcaseResult>;
   /** Current names, falling back to the public founding record of a disbanded rival. */
@@ -376,6 +376,8 @@ export interface CorpStore {
   /** Every corp with its accepted-member count, ordered by name (case-insensitive). */
   listCorps(): Promise<CorpSummary[]>;
   /** The one membership row for an account (any role, recruit included), or null. */
+  /** Accepted membership at the authoritative end of a match, excluding applications. */
+  rewardCorpAt(accountId: string, at: number): Promise<{ corpId: string; name: string } | null>;
   membershipOf(accountId: string): Promise<CorpMembership | null>;
   membersOf(corpId: string): Promise<CorpMembership[]>;
   /** Atomic one-corp-per-account claim — the application insert. */

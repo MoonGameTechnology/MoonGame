@@ -8,7 +8,8 @@ import type {
 } from '@void/protocol';
 import { corpBuildPrice, updateCorpInfrastructure } from '../../corpConstruction';
 import { corpFoundedNews, corpLevelNews } from '../../corpNews';
-import { corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
+import { emblemRequirements } from '@void/protocol';
+import { earnedCorpMedals, corpFacilities, publicCorpFacilities, validateShowcase } from '../../corpFacilities';
 import { randomUUID } from 'node:crypto';
 import {
   type AvaFeedStore,
@@ -153,7 +154,12 @@ export class MemoryCorpStore implements CorpStore {
     return this.publish([corpFoundedNews(corpId, name, at)]).then(() => ({ ok: true as const, corpId }));
   }
 
-  setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+  async setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }> {
+    const required = emblemRequirements(emblemId);
+    const earned = required.some(r => r.startsWith('ava_'))
+      ? earnedCorpMedals(await this.results?.statsForCorp(corpId) ?? { wins: 0, matches: 0 }) : [];
+    if (!required.every(r => r.startsWith('ava_') ? earned.includes(r) : ownedStyles?.includes(r)))
+      return { ok: false, code: 'E_FORBIDDEN' };
     const corp = this.corps.get(corpId), member = this.members.get(actor);
     if (!corp || member?.corpId !== corpId || member.role !== 'head')
       return Promise.resolve({ ok: false, code: 'E_FORBIDDEN' });
@@ -194,6 +200,19 @@ export class MemoryCorpStore implements CorpStore {
     }));
     list.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
     return Promise.resolve(list);
+  }
+
+  async rewardCorpAt(accountId: string, at: number) {
+    // Latest relevant event wins. A pending application never counts as membership.
+    let entry: CorpAuditEntry | undefined;
+    for (const e of this.audit) {
+      if (e.at > at || (entry && entry.at > e.at)) continue;
+      if (((e.action === 'create' || e.action === 'leave') && e.actor === accountId) ||
+          ((e.action === 'accept' || e.action === 'kick') && e.target === accountId)) entry = e;
+    }
+    const corp = entry && this.corps.get(entry.corpId);
+    return corp && (entry?.action === 'create' || entry?.action === 'accept')
+      ? { corpId: corp.corpId, name: corp.name } : null;
   }
 
   membershipOf(accountId: string): Promise<CorpMembership | null> {

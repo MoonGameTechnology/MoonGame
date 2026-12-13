@@ -11,6 +11,7 @@
  * магазина (`data/metaEconomy.json`, `corpStyle`). Стиль без рисунков в этой сборке
  * рисуется стандартным.
  */
+import outposts from '../art/corp/outposts.webp';
 import manifest from '../art/corp/manifest.json';
 import { CORP_STYLE_STANDARD } from '../../packages/protocol/src/corpStyle';
 import headquarters1 from '../art/corp/standard/headquarters-1.webp';
@@ -167,6 +168,20 @@ function atlasSrc(src: string): string {
 /** Ключ имени стиля; незнакомый стиль называется стандартным, как и рисуется. */
 export function corpStyleName(style: string): string {
   return styleArt(style).nameKey;
+}
+
+/** У стандартной базы на плане отдельные силуэты основных служб. Подробности
+ * и таблица улучшений по-прежнему показывают оригинальные рисунки уровней. */
+const OUTPOSTS = ['operations_center', 'warehouse', 'supply_center', 'engineering_complex', 'monument', 'hall_of_fame'];
+export function outpostSprite(id: string, level: number, style: string): string | null {
+  const idx = OUTPOSTS.indexOf(id);
+  if (style !== CORP_STYLE_STANDARD || idx < 0) return null;
+  const x = (idx % 3) * 512;
+  const y = idx < 3 ? 42 : 518;
+  const scale = id === 'monument' ? 1 : .86 + Math.max(0, Math.min(2, level - 1)) * .07;
+  return `<svg class="spr cb-outpost" viewBox="0 0 512 426" preserveAspectRatio="xMidYMax meet" aria-hidden="true" style="--scale:${scale}">` +
+    `<svg width="512" height="426" viewBox="${x} ${y} 512 426" overflow="hidden">` +
+    `<image href="${atlasSrc(outposts)}" width="1536" height="1024"/></svg></svg>`;
 }
 
 /** Рисунок здания на уровне `level`: ниже первого — первый, выше нарисованных — последний.
