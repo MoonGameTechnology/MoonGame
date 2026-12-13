@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import { currencyHtml } from './currencyIcons';
 import { cardRewardLabel } from './heroCardLabels';
 /** Read-only main-game result receipts. Opening this panel never awards value. */
@@ -25,7 +26,7 @@ export function matchRewardsHtml(
   loading: boolean,
   failed: boolean,
 ): string {
-  const materials = new Map<string, { name: string; quantity: number }>();
+  const materials = new Map<string, { id: string; name: string; quantity: number }>();
   let xp = 0;
   let warrants = 0;
   let sovereigns = 0;
@@ -39,6 +40,7 @@ export function matchRewardsHtml(
       const key = `${material.materialId}:${material.soulbound}`;
       const name = t(`meta.material.${material.materialId}`);
       const row = materials.get(key) ?? {
+        id: material.materialId,
         name: material.soulbound ? t('end.rewards.personal', { name }) : name,
         quantity: 0,
       };
@@ -68,11 +70,11 @@ export function matchRewardsHtml(
       finds.push(t('end.rewards.find', { name }));
     }
   }
-  const tile = (name: string, quantity?: number) =>
-    `<li class="es-reward-tile"><span>${currencyHtml(name)}</span>${quantity === undefined ? '' : `<b>+${esc(nfmt(quantity))}</b>`}</li>`;
+  const tile = (name: string, quantity?: number, materialId?: string) =>
+    `<li class="es-reward-tile"><span>${materialId ? materialArt(materialId) : ''}${currencyHtml(name)}</span>${quantity === undefined ? '' : `<b>+${esc(nfmt(quantity))}</b>`}</li>`;
   const rows = [...materials.values()]
     .filter((m) => m.quantity > 0)
-    .map((m) => tile(m.name, m.quantity));
+    .map((m) => tile(m.name, m.quantity, m.id));
   if (xp > 0) rows.push(tile(t('end.rewards.season-xp'), xp));
   if (warrants > 0) rows.push(tile(t('end.rewards.warrants'), warrants));
   if (sovereigns > 0) rows.push(tile(t('end.rewards.sovereigns'), sovereigns));

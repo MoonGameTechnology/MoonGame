@@ -202,14 +202,11 @@ span.ar-fchip{cursor:default;}
 .sh-mi{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;font-size:17px;font-style:normal;
   background:color-mix(in srgb,var(--rar) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rar) 60%,transparent);}
 .sh-mi.own{filter:grayscale(1);opacity:.5;}
-/* Материалы — ромбы своего цвета: в игре у них нет иконок, а цвет различает их в наборе. */
-.sh-mat{width:15px;height:15px;margin:0 4px;border-radius:3px;transform:rotate(45deg);background:var(--mc);
-  box-shadow:0 0 6px color-mix(in srgb,var(--mc) 50%,transparent);}
-.m-ferroalloys{--mc:#b9c6cf;}
-.m-technical_composites{--mc:#7fd38a;}
-.m-control_circuits{--mc:#62b6ff;}
-.m-energy_cells{--mc:#f2c14e;}
-.m-technology_archives{--mc:#c39bff;}
+.sh-art .art-material:only-child{width:48px;}
+.sh-dt .sh-art{flex-wrap:wrap;}
+.sh-dt .art-material{width:36px;}
+.sh-dt .sh-art .art-material:only-child{width:84px;}
+.sh-mat{width:15px;height:15px;margin:0 4px;border-radius:3px;transform:rotate(45deg);background:var(--sf-dim);}
 .sh-nm{font-weight:600;color:var(--sf-hi);}
 .sh-gold .sh-sov{font-size:var(--fs-heading);}
 .sh-sub{font-size:var(--fs-caption);color:var(--sf-dim);}

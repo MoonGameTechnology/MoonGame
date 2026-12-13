@@ -188,6 +188,29 @@ describe('арсенал — список', () => {
   ];
   const withCards = () => view({ materials: [...view().materials, ...cards()] });
 
+  it('каждому материалу каталога соответствует свой рисунок на полке и в подробностях', () => {
+    const catalog = JSON.parse(readFileSync(new URL('../../data/metaEconomy.json', import.meta.url), 'utf8')) as {
+      materials: Record<string, { card?: unknown; nameKey: string }>;
+    };
+    const materials = Object.entries(catalog.materials).filter(([, m]) => !m.card)
+      .map(([id, m]) => ({ id, nameKey: m.nameKey, tradable: 20, soulbound: 2 }));
+    const stockView = view({ materials: [...materials, ...cards()] });
+    const grid = arsenalHtml(state({ view: stockView, category: 'all' }));
+    const art = new Set<string>();
+    for (const { id } of materials) {
+      const item = tile(grid, `data-ar-stock="${id}"`);
+      const sprite = item.match(/<span [^>]*art-material[^>]*>/)?.[0];
+      expect(sprite, id).toBeTruthy();
+      expect(arsenalDetailHtml(state({ view: stockView, tab: 'stock', stock: id }))).toContain(sprite!);
+      art.add(sprite!);
+    }
+    expect(art.size).toBe(materials.length);
+    const unknown = { id: 'future', nameKey: 'New material', tradable: 1, soulbound: 0 };
+    const fallback = state({ category: 'materials', view: view({ materials: [unknown] }), tab: 'stock', stock: unknown.id });
+    expect(tile(arsenalHtml(fallback), 'data-ar-stock="future"')).toContain('<svg');
+    expect(arsenalDetailHtml(fallback)).not.toContain('art-material');
+    expect(tile(grid, 'data-ar-stock="card_speed_1h"')).not.toContain('art-material');
+  });
 
   it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
     const html = arsenalHtml(state({ view: withCards() }));
@@ -255,6 +278,7 @@ describe('арсенал — список', () => {
   it('цель мастерской: материалы, прогресс и сборка, погашенная без материалов', () => {
     const html = arsenalHtml(state());
     expect(html).toContain('Цель мастерской');
+    expect(html.match(/ar-mat (?:short|done)[^>]*><span [^>]*art-material/g)).toHaveLength(2);
     expect(html).toContain('Микросхемы управления <b>13/20</b>');
     expect(html).toContain('data-ar-craft="tractor" disabled');
     const none = arsenalHtml(state({ view: view({ supplyGoal: null }) }));

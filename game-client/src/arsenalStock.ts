@@ -16,7 +16,7 @@ import type {
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { t, tData } from '../../localization/runtime';
 import { ARSENAL_CATEGORIES, type ArsenalCategory } from '../../decisions/arsenalShelf';
-import { glyph } from './marketParts';
+import { glyph, materialIcon } from './marketParts';
 import { data } from './gameData';
 import { AUCTION_OPEN } from './auctionGate';
 import { esc, nfmt } from './format';
@@ -77,11 +77,12 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
     ? n > 0
       ? t(m.card.kind === 'speedup' ? 'arsenal.card.speedup.short' : m.card.resource ? 'arsenal.card.resources' : 'arsenal.card.resources.short')
       : t('arsenal.stock.zero')
-    : t('arsenal.material');
+    : '';
   return (
-    `<button type="button" class="ar-tile ar-sc${m.card ? ' card' : ''}${n > 0 ? '' : ' miss'}" data-ar-stock="${esc(m.id)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${m.card ? cardFace(m.card) : glyph('material')}${n > 0 ? `<b class="ar-n">${nfmt(n)}</b>` : ''}</span>` +
-    `<span class="ar-nm">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</span><span class="ar-sub">${esc(sub)}</span></button>`
+    `<button type="button" class="ar-tile ar-sc${m.card ? ' card' : ' ar-material'}${n > 0 ? '' : ' miss'}" data-ar-stock="${esc(m.id)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
+    `<span class="ar-art">${materialIcon(m)}${n > 0 ? `<b class="ar-n">${nfmt(n)}</b>` : ''}</span>` +
+    `<span class="ar-nm">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</span>` +
+    (sub ? `<span class="ar-sub">${esc(sub)}</span>` : '') + '</button>'
   );
 }
 
@@ -111,7 +112,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const card = m.card;
   const head = card
     ? `<span class="ar-dt-card">${cardFace(card, true)}</span>`
-    : `<span class="ar-dt-ic" aria-hidden="true">${glyph('material')}</span>`;
+    : `<span class="ar-material-portrait" aria-hidden="true">${materialIcon(m)}</span>`;
   const kind = card
     ? t(card.kind === 'speedup' ? 'arsenal.card.speedup' : 'arsenal.card.resources')
     : t('arsenal.material');

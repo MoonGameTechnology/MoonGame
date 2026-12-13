@@ -2,6 +2,7 @@
  * Общие куски разметки аукциона: значки категорий, редкость, звёзды, шторка.
  * Нужны и экрану рынка (`metaMarketScreen.ts`), и торгам (`auctionBids.ts`).
  */
+import { materialArt } from './collectionArt';
 import { data } from './gameData';
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
@@ -59,9 +60,9 @@ export const itemIcon = (item: ArsenalItem): string =>
   item.kind === 'hull'
     ? catalogPortraitHtml('u', item.defId, data, 'portrait') || '<span class="ar-noart"></span>'
     : moduleCardArt(item.defId);
-/** Рисунок материала: карточка — лицом карты, как в арсенале; сырьё — кристаллом. */
-export const materialIcon = (m: Pick<MetaMaterialView, 'card'>): string =>
-  m.card ? cardFace(m.card) : glyph('material');
+/** Рисунок материала: карточка — лицом карты, как в арсенале; сырьё — портретом из Арсенала. */
+export const materialIcon = (m: Pick<MetaMaterialView, 'id' | 'card'>): string =>
+  m.card ? cardFace(m.card) : materialArt(m.id) || glyph('material');
 export const tierOf = (item: ArsenalItem): 'simple' | 'unique' | 'mythic' | 'legendary' =>
   item.kind === 'module' ? (item.rarity ?? data.modules[item.defId]?.rarity ?? 'simple') : 'simple';
 export const matches = (search: string, name: string): boolean =>

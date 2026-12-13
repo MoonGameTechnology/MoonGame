@@ -71,6 +71,7 @@ describe('already committed match rewards', () => {
     view.receipts.push(view.receipts[0]!);
     const html = matchRewardsHtml(view, false, false);
     expect(html).toContain('Ферросплавы</span><b>+5</b>');
+    expect(html.match(/art-material/g)).toHaveLength(1);
     expect(html).toContain('<ul class="es-reward-grid">');
     expect(html.match(/class="es-reward-tile"/g)).toHaveLength(4);
     expect(html).not.toContain('Ферросплавы</span><b>+10</b>');
