@@ -68,7 +68,7 @@ function currentManifest(text,lane,publicKey) {
   return typeof value?.payload==='string' ? openSignedManifest(value,lane,publicKey,CURRENT_SIGNERS,origins).manifest : validateManifest(value,lane,CURRENT_SIGNERS,origins);
 }
 
-// Keep the active release and the seven most recent other builds in this lane.
+// Keep the active release and the two most recent other builds in this lane.
 async function pruneBuilds(dir) {
   const active = basename(await realpath(join(dir, 'current')));
   const entries = await readdir(dir, { withFileTypes: true });
@@ -76,7 +76,7 @@ async function pruneBuilds(dir) {
     .filter(entry => entry.isDirectory() && entry.name !== active && /^\d+-[a-f0-9]{7,40}$/.test(entry.name))
     .map(entry => entry.name)
     .sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
-  for (const name of previous.slice(7)) await rm(join(dir, name), { recursive: true, force: true });
+  for (const name of previous.slice(2)) await rm(join(dir, name), { recursive: true, force: true });
 }
 
 /** Commit immutable files first, then switch ONE pointer shared by JSON and APK. */

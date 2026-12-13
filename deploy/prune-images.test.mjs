@@ -88,17 +88,17 @@ describe('published image retention', () => {
       { id: 'c'.repeat(64), image: server[0].id, state: 'paused' },
     ] }).invoke(['--apply', server[0].digests[0], caddy[1].digests[0]]);
     expect(result.status).toBe(0);
-    expect(result.removed.sort()).toEqual([server[2].id, server[3].id, caddy[2].id, caddy[3].id].sort());
+    expect(result.removed.sort()).toEqual([server[2].id, server[3].id, server[4].id, server[5].id, caddy[2].id, caddy[3].id, caddy[4].id, caddy[5].id].sort());
     expect(result.calls.find(args => args[0] === 'container' && args[1] === 'ls')).toContain('--all');
     expect(result.calls.every(args => !args.includes('--force') && !args.includes('prune'))).toBe(true);
   });
 
-  it('keeps five distinct revisions per repository, including every image of a retained revision', async () => {
+  it('keeps three distinct revisions per repository, including every image of a retained revision', async () => {
     const images = Array.from({ length: 6 }, (_, n) => image(n + 1));
     const duplicates = Array.from({ length: 6 }, (_, n) => image(n + 7, repo, 6));
     const result = await sandbox([...images, ...duplicates]).invoke();
     expect(result.status).toBe(0);
-    expect(result.removed).toEqual([images[0].id]);
+    expect(result.removed).toEqual(images.slice(0, 3).map(image => image.id));
   });
 
   it('keeps unrelated images, local/dangling builds and any image with a foreign alias', async () => {
@@ -111,7 +111,7 @@ describe('published image retention', () => {
     const unrelated = image(25, 'other.example/game');
     const result = await sandbox([...own, foreignTag, foreignDigest, local, dangling, noRevision, unrelated]).invoke(['--apply', own[6].digests[0]]);
     expect(result.status).toBe(0);
-    expect(result.removed.sort()).toEqual([own[0].id, own[1].id]);
+    expect(result.removed.sort()).toEqual(own.slice(0, 4).map(image => image.id));
   });
 
   it('accepts own digest aliases in RepoTags without treating them as foreign tags', async () => {
@@ -119,7 +119,7 @@ describe('published image retention', () => {
     images[0].tags.push(images[0].digests[0]);
     const result = await sandbox(images).invoke();
     expect(result.status).toBe(0);
-    expect(result.removed).toEqual([images[0].id]);
+    expect(result.removed).toEqual(images.slice(0, 3).map(image => image.id));
   });
 
   it('keeps local images when Docker omits optional Labels, RepoDigests and RepoTags fields', async () => {
@@ -131,7 +131,7 @@ describe('published image retention', () => {
     local.missingFields = ['.Config.Labels', '.RepoDigests', '.RepoTags'];
     const result = await sandbox([...images, local]).invoke(['--apply', images[5].digests[0]]);
     expect(result.status).toBe(0);
-    expect(result.removed).toEqual([images[0].id]);
+    expect(result.removed).toEqual(images.slice(0, 3).map(image => image.id));
   });
 
   it('keeps a local image with Docker zero Created without blocking published image cleanup', async () => {
@@ -141,7 +141,7 @@ describe('published image retention', () => {
     local.revision = ''; local.digests = []; local.tags = [];
     const result = await sandbox([...images, local]).invoke(['--apply', images[5].digests[0]]);
     expect(result.status).toBe(0);
-    expect(result.removed).toEqual([images[0].id]);
+    expect(result.removed).toEqual(images.slice(0, 3).map(image => image.id));
   });
 
   it('prints a dry-run plan without deleting anything', async () => {
@@ -150,7 +150,7 @@ describe('published image retention', () => {
     expect(result.status).toBe(0);
     expect(result.removed).toEqual([]);
     expect(result.stdout).toContain(`plan ${images[0].id}`);
-    expect(result.stdout).toContain('candidates=2');
+    expect(result.stdout).toContain('candidates=4');
   });
 
   it('aborts before any deletion if a pinned checkpoint cannot be resolved', async () => {
@@ -197,7 +197,7 @@ describe('published image retention', () => {
     const result = await sandbox(images, { conflicts: [images[0].id] }).invoke();
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(`skip ${images[0].id} E_IMAGE_PRUNE_REMOVE`);
-    expect(result.stdout).toContain('removed=1 skipped=1');
+    expect(result.stdout).toContain('removed=3 skipped=1');
     expect(result.calls.filter(args => args[0] === 'image' && args[1] === 'rm').every(args => args.length === 3)).toBe(true);
   });
 
@@ -205,9 +205,9 @@ describe('published image retention', () => {
     const images = Array.from({ length: 7 }, (_, n) => image(n + 1));
     const result = await sandbox(images, { changeImage: images[0].id, changeKind }).invoke();
     expect(result.status).toBe(0);
-    expect(result.removed).toEqual([images[1].id]);
+    expect(result.removed).toEqual(images.slice(1, 4).map(image => image.id));
     expect(result.stdout).toContain(`skip ${images[0].id} E_IMAGE_PRUNE_RECHECK`);
-    expect(result.stdout).toContain('removed=1 skipped=1');
+    expect(result.stdout).toContain('removed=3 skipped=1');
   });
 
   it.each([[], ['--apply'], ['--oops'], ['--apply', '--force']].map(args => ({ args })))('requires an explicit mode and full pinned checkpoint: $args', async ({ args }) => {
