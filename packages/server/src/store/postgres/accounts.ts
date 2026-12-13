@@ -1,4 +1,5 @@
 /** Postgres: аккаунты, командиры и учётки игроков (SLIM-5). */
+import { PostgresLeaderboard } from '../../leaderboardData';
 import { createIdentity } from '../loginIdentity';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -152,7 +153,10 @@ export class PostgresAccountStore implements AccountStore {
  *  transaction; the `commander_credits` PK makes the mark the atomic idempotency
  *  gate — a re-observed match end credits nothing a second time. */
 export class PostgresCommanderStore implements CommanderStore {
-  constructor(private readonly pool: Pool) {}
+  readonly leaderboard: PostgresLeaderboard;
+  constructor(private readonly pool: Pool) {
+    this.leaderboard = new PostgresLeaderboard(pool);
+  }
 
   async hasCredit(matchId: string): Promise<boolean> {
     return !!(await this.pool.query('SELECT 1 FROM commander_credits WHERE match_id = $1', [matchId])).rowCount;

@@ -1743,7 +1743,7 @@ const server = createMultiplayerServer({
         identify: identifySession });
       push.register(app, identifySession);
       registerLeaderboardApi(app, {
-        commanders: commanderStore,
+        commanders: commanderStore, profiles: profileStore,
         users: userStore,
         corps: corpStore,
         identify: identifySession,

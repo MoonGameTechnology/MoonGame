@@ -65,6 +65,7 @@ const PERSONAL_ROWS = [
   'DELETE FROM profile_career_credits WHERE account_id=$1',
   'DELETE FROM profile_credits WHERE account_id=$1',
   'DELETE FROM registration_rewards WHERE account_id=$1',
+  "DELETE FROM leaderboard_daily WHERE board='players' AND entry_id=$1",
   'DELETE FROM commander_xp WHERE account_id=$1',
   'DELETE FROM medals WHERE account_id=$1',
   'UPDATE player_medal_news SET account_id=NULL,login=NULL WHERE account_id=$1',

@@ -168,3 +168,34 @@ describe('рейтинги — подключение вкладки к хабу
     expect(src).toContain("rank: 'hp-rank'");
   });
 });
+
+describe('пьедестал и динамика рейтинга', () => {
+  it('выводит тройку один раз, оставляет равные места и разделяет переходы', () => {
+    const html = boardHtml('players', view({ rows: [
+      { name: 'A', rank: 1, score: 400, change: 8, corpId: 'c1', corpName: 'A&B', emblemId: 'wolf' },
+      { name: 'B', rank: 1, score: 400, change: -1 },
+      { name: 'C', rank: 3, score: 300, change: 0 },
+      { name: 'D', rank: 4, score: 100 },
+    ], me: EMPTY_BOARD.me }));
+    expect(html.match(/ rk-card"/g)).toHaveLength(3);
+    expect(html.match(/data-place="1"/g)).toHaveLength(2);
+    expect(html).not.toContain('rk-podium center');
+    expect(html.match(/data-profile="A"/g)).toHaveLength(1);
+    expect(html).toContain('data-rk-corp="c1"');
+    expect(html).toContain('data-corp-emblem="wolf"');
+    expect(html).toContain('aria-label="A&amp;B"');
+    expect(html).toContain('↑8');
+    expect(html).toContain('↓1');
+    expect(html.match(/class="rk-delta/g)).toHaveLength(2);
+  });
+  it('у корпорации на пьедестале есть герб и ссылка в карточку', () => {
+    const html = boardHtml('corps', view({ rows: [
+      { name: 'Флот', rank: 1, score: 1050, members: 8, corpId: 'c1', emblemId: 'anchor' },
+    ], me: EMPTY_BOARD.me }));
+    expect(html).toContain('data-corp-emblem="anchor"');
+    expect(html).toContain('data-rk-corp="c1"');
+    expect(html).not.toContain('data-profile=');
+    expect(html).not.toContain('rk-delta');
+    expect(html).toContain('type="search"');
+  });
+});

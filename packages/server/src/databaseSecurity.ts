@@ -43,6 +43,7 @@ export const APP_TABLES = [
   'drop_claims',
   'drop_meta',
   'commander_xp',
+  'leaderboard_daily',
   'commander_credits',
   'player_profiles',
   'player_medal_news',
