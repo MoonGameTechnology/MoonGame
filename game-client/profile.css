@@ -311,7 +311,7 @@
   align-items: center;
   justify-content: center;
   font:
-    600 7px Georgia,
+    600 12px Georgia,
     serif;
   color: #e9d8ad;
   background: linear-gradient(#b6a780, #706246);
@@ -319,6 +319,8 @@
   text-shadow: 0 0.5px 0.3px #18120a;
   box-shadow: 0 0.4px 0.5px #0008;
 }
+/* The tiny numeral belongs to the original 34px badge on the tunic. */
+:is(#profile, #medal-rewards) .ps-medal i { font-size: 7px; }
 /* Hang from the ribbon hook, not the differently padded centres of the atlas cells. */
 :is(#profile, .ps-stage) .ps-pin .ps-medal {
   position: absolute;
@@ -606,7 +608,7 @@
   text-wrap: balance;
 }
 #profile .ps-award small { font-size: 13px; color: #ffda92; }
-#profile .ps-award .ps-medal i, #profile-award .ps-medal i { font-size: 11px; }
+#profile .ps-award .ps-medal i { font-size: 12px; }
 #profile-award {
   box-sizing: border-box;
   width: min(340px, calc(100vw - 28px));
