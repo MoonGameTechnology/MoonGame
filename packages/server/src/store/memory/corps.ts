@@ -1,6 +1,6 @@
 /** В памяти: корпорации и аренда корпоративных построек (SLIM-5). */
 import type {
-  CorpBuildOrder,
+  CorpBuildOrder, CorpRecruitment,
   CorpEmblemId,
   CorpInfrastructureResult,
   CorpInfrastructureState,
@@ -179,9 +179,19 @@ export class MemoryCorpStore implements CorpStore {
     return Promise.resolve({ ok: true });
   }
 
+  private readonly recruitment = new Map<string, CorpRecruitment>();
+
+  async setRecruitment(corpId: string, actor: string, value: CorpRecruitment): Promise<boolean> {
+    const member = this.members.get(actor);
+    if (!this.corps.has(corpId) || member?.corpId !== corpId || member.role !== 'head') return false;
+    this.recruitment.set(corpId, { ...value });
+    return true;
+  }
+
   getCorp(corpId: string): Promise<CorpRecord | null> {
     const corp = this.corps.get(corpId);
-    return Promise.resolve(corp ? { ...corp, ...publicCorpFacilities(this.infrastructureStates.get(corpId) ?? null, Date.now(), this.showcases.get(corpId)) } : null);
+    const recruitment = this.recruitment.get(corpId);
+    return Promise.resolve(corp ? { ...corp, ...(recruitment ? { recruitment: { ...recruitment } } : {}), ...publicCorpFacilities(this.infrastructureStates.get(corpId) ?? null, Date.now(), this.showcases.get(corpId)) } : null);
   }
 
   async setShowcase(corpId: string, actor: string, medalIds: readonly string[], at: number): Promise<CorpShowcaseResult> {
@@ -297,6 +307,7 @@ export class MemoryCorpStore implements CorpStore {
     const corp = this.corps.get(corpId);
     if (corp) this.formerNames.set(corpId, corp.name);
     this.corps.delete(corpId);
+    this.recruitment.delete(corpId);
     this.infrastructureStates.delete(corpId);
     this.showcases.delete(corpId);
     this.corpReady.delete(corpId);

@@ -8,6 +8,7 @@ export type * from './corpBattles';
 export * from './corpInfrastructure';
 export * from './corpStyle';
 export * from './corpIdentity';
+export * from './corpRecruitment';
 export * from './corpFounding';
 export * from './news';
 export type * from './metaEconomy';

@@ -1,6 +1,6 @@
 import { AVA_FORMATS } from './avaFormats';
 import { CORP_BUILDINGS } from './corpConstruction';
-import { CORP_EMBLEMS, emblemRequirements, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
+import { parseCorpRecruitment, CORP_EMBLEMS, emblemRequirements, isCorpEmblemId, blockedPublicName, type CorpBuildOrder, type CorpInfrastructureResult } from '@void/protocol';
 import { randomInt } from 'node:crypto';
 import { CORP_NAME_COUNT, generatedCorpName } from './corpNames';
 import type { CorpMembership, CorpRecord, CorpRole, CorpStore, CorpSummary } from './store';
@@ -28,6 +28,7 @@ import { influenceDetail } from './avaEconomy';
 
 export type CorpErrorCode =
   | 'E_BAD_NAME'
+  | 'E_BAD_RECRUITMENT'
   | 'E_BAD_EMBLEM'
   | 'E_BAD_ROLE'
   | 'E_BAD_TARGET'
@@ -113,6 +114,13 @@ export class CorpService {
       return created;
     }
     return { ok: false, code: 'E_NAME_TAKEN' };
+  }
+
+  async setRecruitment(who: CorpActor, corpId: string, raw: unknown): Promise<{ ok: true } | CorpFail> {
+    const value = parseCorpRecruitment(raw);
+    if (!value) return { ok: false, code: 'E_BAD_RECRUITMENT' };
+    return await this.store.setRecruitment(corpId, who.accountId, value)
+      ? { ok: true } : { ok: false, code: 'E_FORBIDDEN' };
   }
 
   /** The store commits the head check, emblem and audit together. */
@@ -277,6 +285,13 @@ export class CorpService {
       (a, b) => rank[a.role] - rank[b.role] || a.login.localeCompare(b.login),
     );
     return { ok: true, corp, members };
+  }
+
+  async visitor(who: CorpActor, corpId: string) {
+    const row = await this.store.membershipOf(who.accountId);
+    if (!row) return { kind: 'free' as const };
+    if (row.role === 'recruit') return { kind: 'pending' as const, corpId: row.corpId };
+    return { kind: row.corpId === corpId ? row.role : 'member' };
   }
 
   /** The caller's own membership (any role), with the corp record — or nulls. */

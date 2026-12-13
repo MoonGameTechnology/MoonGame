@@ -112,6 +112,7 @@ describe('CORP-0 · corp API', () => {
       { method: 'GET' as const, url: '/corps/some-id/ready-players' },
       { method: 'POST' as const, url: '/corps', payload: { name: 'Ghost Corp' } },
       { method: 'POST' as const, url: '/corps/some-id/apply' },
+      { method: 'POST' as const, url: '/corps/some-id/recruitment', payload: {} },
     ];
     for (const route of routes) {
       const res = await app.inject(route);
@@ -132,6 +133,7 @@ describe('CORP-0 · corp API', () => {
 
     const detail = await app.inject({ method: 'GET', url: `/corps/${corpId}`, headers: as('bob') });
     expect(detail.json()).toEqual({
+      viewer: { kind: 'free' },
       corp: { corpId, name: generatedCorpName(0), influence: 100, emblemId: expect.any(String) },
       members: [{ corpId, accountId: 'acc-alice', login: 'alice', role: 'head' }],
     });
@@ -144,6 +146,32 @@ describe('CORP-0 · corp API', () => {
     const nobody = await app.inject({ method: 'GET', url: '/corps/me', headers: as('bob') });
     expect(nobody.json()).toEqual({ corp: null, membership: null, founding: null, features: { ava: true, medals: true } });
     await app.close();
+  });
+
+  it('only the head publishes preferences and only managers see applications', async () => {
+    const app = appWith();
+    try {
+      const id = await createCorp(app, 'alice', 'Void Miners');
+      const other = await createCorp(app, 'nick', 'Other Corp');
+      const input = { note: 'Night shift', language: 'en', experience: 'new', from: 22, to: 2 };
+      const post = (who: string, action: string, payload: object) =>
+        app.inject({ method: 'POST', url: `/corps/${id}/${action}`, headers: as(who), payload });
+      const read = async (who: string, key = id) =>
+        (await app.inject({ method: 'GET', url: `/corps/${key}`, headers: as(who) })).json();
+      expect((await post('mallory', 'recruitment', input)).statusCode).toBe(403);
+      for (const bad of [{ actor: 'alice' }, { language: 'xx' }, { experience: 'owner' },
+        { note: 'a'.repeat(241) }, { to: 22 }, { from: 24 }, { to: null }]) {
+        expect((await post('alice', 'recruitment', { ...input, ...bad })).statusCode).toBe(400);
+      }
+      expect((await post('alice', 'recruitment', input)).statusCode).toBe(200);
+      expect((await post('bob', 'apply', {})).statusCode).toBe(200);
+      expect(await read('bob')).toMatchObject({ corp: { recruitment: input }, viewer: { kind: 'pending', corpId: id } });
+      expect((await read('bob', other)).viewer).toEqual({ kind: 'pending', corpId: id });
+      expect((await read('mallory')).members.map((m: {login: string}) => m.login)).toEqual(['alice']);
+      expect((await read('alice')).members).toHaveLength(2);
+      expect((await post('bob', 'cancel', {})).statusCode).toBe(200);
+      expect((await read('bob')).viewer).toEqual({ kind: 'free' });
+    } finally { await app.close(); }
   });
 
   it('apply → accept → role → transfer → leave: intents thread the session identity', async () => {

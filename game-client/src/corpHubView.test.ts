@@ -92,7 +92,7 @@ describe('вкладка «Корпорация»: что стоит вмест�
     expect(html.match(/data-corpdraft=/g)).toHaveLength(27);
     expect(html).toContain(t('corp.create.generated'));
     expect(html).toContain('data-corpact="create"');
-    expect(html).toContain('data-corpact="apply" data-corparg="c9"');
+    expect(html).toContain('data-corpact="inspect" data-corparg="c9"');
   });
 
   it('разрешение основателя открывает создание на первом уровне без премиума', () => {
@@ -120,13 +120,20 @@ describe('вкладка «Корпорация»: что стоит вмест�
       expect(html.includes(t('corp.create.level-required', { required: 10, current: access.level }))).toBe(level);
     }
     expect(html.includes(t('corp.create.founder-required'))).toBe(addon);
-    expect(html).toMatch(/data-corpact="apply" data-corparg="c9">/);
+    expect(html).toMatch(/data-corpact="inspect" data-corparg="c9">/);
   });
 
-  it('заявка: ожидание с названием корпорации и отзывом', () => {
-    const html = corpHubHtml(paint({ state: 'pending', me: member('a1', 'Арго', 'recruit') }));
-    expect(html).toContain(t('corp.hub.pending.title', { name: 'Звёздный штиль' }));
-    expect(html).toContain('data-corpact="cancel"');
+  it('закрепляет заявку один раз и сохраняет поиск и просмотр остальных корпораций', () => {
+    const html = corpHubHtml(paint({ state: 'pending', me: member('a1', 'Арго', 'recruit'), browse: [
+      { corpId: 'c9', name: 'Рой', influence: 40, members: 3 },
+      { corpId: 'c1', name: 'Звёздный штиль', influence: 500, members: 1 },
+    ] }));
+    expect(html).toContain(t('corp.public.pending'));
+    expect(html).toContain('data-corpquery');
+    expect(html.match(/data-corpact="inspect" data-corparg="c\d"/g)).toEqual([
+      'data-corpact="inspect" data-corparg="c1"', 'data-corpact="inspect" data-corparg="c9"',
+    ]);
+    expect(html).not.toMatch(/data-corpact="(apply|create|cancel)"/);
   });
 
   it('приказ в пути гасит кнопки приказов', () => {

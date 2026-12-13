@@ -748,6 +748,7 @@ export function initHubScreen(host: HubScreenHost): void {
   if (!__SECTOR_ZERO_ONLY__)
     profile = initProfile({
       root: () => $('profile'),
+      corporationChanged: () => corp?.refreshAfterApplication(),
       friendsChanged: () => {
         if (friends && hubEl.style.display !== 'none')
           detach('friends roster', hubEl.dataset.panel === 'friends' ? friends.refresh() : friends.pollAttention());
@@ -818,7 +819,7 @@ export function initHubScreen(host: HubScreenHost): void {
   // `authorizedBase` — та же политика, что у «Арсенала» и профиля; кэша сознательно нет.
   if (!__SECTOR_ZERO_ONLY__)
     corp = initCorp({
-      root: () => $('corp'), openCorporation,
+      root: () => $('corp'), openCorporation, identity: profileKey,
       head: () => $('corphd'),
       tabs: () => $('corptabs'),
       body: () => $('corpbody'),

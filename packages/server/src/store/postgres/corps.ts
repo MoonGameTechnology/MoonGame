@@ -1,7 +1,7 @@
 /** Postgres: корпорации и аренда корпоративных построек (SLIM-5). */
 import { scopedPool } from '../../corporateScopedPool';
 import {
-  isCorpEmblemId,
+  isCorpEmblemId, parseCorpRecruitment, type CorpRecruitment,
   type CorpEmblemId,
   type CorpBuildOrder,
   type CorpInfrastructureResult,
@@ -251,13 +251,25 @@ export class PostgresCorpStore implements CorpStore {
     return names;
   }
 
+  async setRecruitment(corpId: string, actor: string, value: CorpRecruitment): Promise<boolean> {
+    const saved = await this.pool.query(
+      `UPDATE corps SET recruitment = $3::jsonb WHERE id = $1 AND EXISTS (
+         SELECT 1 FROM corp_members WHERE corp_id = $1 AND account_id = $2 AND role = 'head' FOR UPDATE
+       )`,
+      [corpId, actor, JSON.stringify(value)],
+    );
+    return saved.rowCount === 1;
+  }
+
   async getCorp(corpId: string): Promise<CorpRecord | null> {
-    const r = await this.pool.query<CorpFacilityRow & { id: string; name: string; influence: string; emblem_id: string | null; rating: number | null }>(
-      `SELECT id, name, influence, emblem_id, infrastructure, showcase, rating FROM corps WHERE id = $1`,
+    const r = await this.pool.query<CorpFacilityRow & { recruitment: unknown; id: string; name: string; influence: string; emblem_id: string | null; rating: number | null }>(
+      `SELECT id, name, influence, emblem_id, infrastructure, showcase, rating, recruitment FROM corps WHERE id = $1`,
       [corpId],
     );
     const row = r.rows[0];
+    const recruitment = parseCorpRecruitment(row?.recruitment);
     return row ? { corpId: row.id, name: row.name, influence: Number(row.influence),
+      ...(recruitment ? { recruitment } : {}),
       ...(row.rating === null ? {} : { rating: Number(row.rating) }),
       ...publicCorpFacilities(row.infrastructure, Date.now(), row.showcase),
       ...(isCorpEmblemId(row.emblem_id) ? { emblemId: row.emblem_id } : {}) } : null;

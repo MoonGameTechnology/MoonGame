@@ -193,6 +193,7 @@ const SCHEMA_SQL = `
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS influence bigint NOT NULL DEFAULT 0;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS infrastructure jsonb;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS emblem_id text;
+    ALTER TABLE corps ADD COLUMN IF NOT EXISTS recruitment jsonb;
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS showcase jsonb NOT NULL DEFAULT '[]'::jsonb;
     -- CORP-19: battle rating (Elo); NULL = has not fought, reads as the catalog's start.
     ALTER TABLE corps ADD COLUMN IF NOT EXISTS rating integer;

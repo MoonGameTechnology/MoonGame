@@ -535,7 +535,7 @@ function settingsHtml(p: CorpHubPaint, corp: CorpRecord, me: CorpMembership): st
   return (
     `<section class="cb-card cb-settings"><div class="cb-card-h"><h3>${esc(t('corp.settings.title'))}</h3></div>` +
     `<p class="cb-note">${esc(t('corp.my-role'))}: ${esc(t(ROLE_LABEL[me.role]))}</p>` +
-    `<div class="cb-settings-options"><button type="button" class="btn-second cb-setting" data-corpact="inspect" data-corparg="${esc(corp.corpId)}">${corpEmblem(corp.corpId, corp.emblemId, 36)}${esc(corp.name)} ›</button>` +
+    `<div class="cb-settings-options"><button type="button" class="btn-second cb-setting" data-corpact="inspect" data-corparg="${esc(corp.corpId)}">${corpEmblem(corp.corpId, corp.emblemId, 36)}${esc(me.role === 'head' ? t('corp.public.edit') : corp.name)} ›</button>` +
     `${appearance}${emblem}<button class="btn-second cb-setting" type="button" data-corpbld="hall_of_fame">${esc(t('corp.hall.title'))} ›</button>` +
     `<button class="btn-second cb-setting" type="button" data-corpjump="members">${esc(t('corp.tab.members'))} · ${esc(t('corp.hub.roles'))} ›</button></div>` +
     `<div class="cb-exit">${exit}</div></section>`
@@ -587,31 +587,22 @@ function treasuryHtml(p: CorpHubPaint, corp: CorpRecord): string {
 // --- без корпорации, заявка, гость ------------------------------------------------------
 
 function noneHtml(p: CorpHubPaint): string {
-  const rows = p.browse
-    .map(
-      (c) =>
-        `<div class="cb-rrow" data-corpname="${esc(c.name)}">${corpEmblem(c.corpId, c.emblemId, 36)}<span><button type="button" class="pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}"><b>${esc(c.name)}</b></button>` +
-        `<small>${esc(t('corp.members.count', { n: c.members }))} · ${nfmt(c.influence)} ⟡</small></span>` +
-        `<button type="button" class="btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}"${off(p.busy)}>${esc(t('corp.apply'))}</button></div>`,
-    )
-    .join('');
+  const pending = p.state === 'pending' ? p.corp : null;
+  const rows = p.browse.filter(c => c.corpId !== pending?.corpId).map(c =>
+    `<button type="button" class="cb-rrow btn-quiet" data-corpname="${esc(c.name)}" data-corpact="inspect" data-corparg="${esc(c.corpId)}">` +
+    `${corpEmblem(c.corpId, c.emblemId, 42)}<span><b>${esc(c.name)}</b>` +
+    `<small>${esc(t('corp.members.count', { n: c.members }))} · ${nfmt(c.influence)} ⟡</small></span><i aria-hidden="true">›</i></button>`,
+  ).join('');
+  const pinned = pending ? `<button type="button" class="cb-rrow cb-pending btn-quiet" data-corpact="inspect" data-corparg="${esc(pending.corpId)}" aria-label="${esc(t('corp.hub.pending.title', { name: pending.name }))}">` +
+    `${corpEmblem(pending.corpId, pending.emblemId, 46)}<span><b>${esc(pending.name)}</b>` +
+    `<small>${esc(t('corp.public.pending'))}</small></span><i aria-hidden="true">›</i></button>` : '';
   return (
-    `<div class="cb-nc"><section class="cb-nc-hero"><div class="cb-art">${corpSprite(CORP_HQ, 3, 'built', undefined, false, true)}</div>` +
-    `<div class="cb-nc-b"><h2>${esc(t('corp.hub.none.title'))}</h2><p>${esc(t('corp.hub.none.text'))}</p>` +
-    corpFoundingHtml(p.founding, p.draftEmblem ?? 'falcon', p.busy, 'hub') +
-    `</div></section>` +
-    `<section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.browse.title'))}</h3></div>` +
-    (rows ? searchField('corp.auto.search') + `<div class="cb-rlist">${rows}</div><p data-empty-search hidden>${esc(t('corp.browse.empty'))}</p>` : `<p class="cb-note">${esc(t('corp.browse.empty'))}</p>`) +
-    `</section></div>`
-  );
-}
-
-function pendingHtml(p: CorpHubPaint): string {
-  const name = p.corp?.name ?? '';
-  return (
-    `<section class="cb-card cb-pending">${corpEmblem(p.corp?.corpId ?? '', p.corp?.emblemId, 50)}` +
-    `<div><h3>${esc(t('corp.hub.pending.title', { name }))}</h3><p class="cb-note">${esc(t('corp.hub.pending.text'))}</p></div>` +
-    `<button type="button" class="btn-second" data-corpact="cancel"${off(p.busy)}>${esc(t('corp.hub.pending.cancel'))}</button></section>`
+    `<div class="cb-nc"><section class="cb-card"><div class="cb-card-h"><h3>${esc(t('corp.public.list'))}</h3></div>${pinned}` +
+    (rows ? searchField('corp.auto.search') + `<div class="cb-rlist">${rows}</div><p data-empty-search hidden>${esc(t('corp.public.no-results'))}</p>`
+      : `<p class="cb-note">${esc(t('corp.browse.empty'))}</p>`) + '</section>' +
+    (pending ? '' : `<section class="cb-nc-hero"><div class="cb-art">${corpSprite(CORP_HQ, 3, 'built', undefined, false, true)}</div>` +
+      `<div class="cb-nc-b"><h2>${esc(t('corp.hub.none.title'))}</h2><p>${esc(t('corp.hub.none.text'))}</p>` +
+      corpFoundingHtml(p.founding, p.draftEmblem ?? 'falcon', p.busy, 'hub') + '</div></section>') + '</div>'
   );
 }
 
@@ -644,9 +635,8 @@ export function corpHubHtml(p: CorpHubPaint): string {
         `<button type="button" class="btn-second" data-corphub="refresh"${off(p.busy)}>${esc(t('corp.buildings.refresh'))}</button>`,
       );
     case 'none':
-      return noneHtml(p);
     case 'pending':
-      return pendingHtml(p);
+      return noneHtml(p);
     case 'corp':
       break;
   }

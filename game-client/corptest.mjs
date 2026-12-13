@@ -60,11 +60,12 @@ await new Promise((resolve, reject) => {
 const browser = await launchBrowser();
 mkdirSync('.playwright-mcp', { recursive: true });
 try {
-  for (const [locale, width, height] of [['ru', 1280, 900], ['en', 390, 844]]) {
+  for (const [locale, width, height, visitor] of [['ru', 1280, 900], ['en', 390, 844], ['ru', 360, 800, true]]) {
+    const login = visitor ? 'Navigator' : `Builder${locale}`;
     const password = randomBytes(24).toString('base64url');
     const registered = await fetch(`${base}/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: `Builder${locale}`, password }),
+      body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login, password }),
     });
     assert.equal(registered.status, 201);
     const { token } = await registered.json();
@@ -81,7 +82,7 @@ try {
         if (await page.locator('#hub').isVisible()) return;
         await page.locator('#cwpass').waitFor({ state: 'visible' });
         if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-        await page.fill('#cwnick', `Builder${locale}`);
+        await page.fill('#cwnick', login);
         await page.fill('#cwpass', password);
         await page.click('#cwgo');
         await page.locator('#hub').waitFor({ state: 'visible' });
@@ -101,6 +102,44 @@ try {
       };
       await openTab();
       await page.locator('#hp-corp .cb-rlist, #hp-corp .cb-card .cb-note').first().waitFor();
+      if (visitor) {
+        const rows = page.locator('#hp-corp .cb-rlist [data-corpact="inspect"]');
+        const action = id => page.locator(`#profile [data-public-act="${id}"]`);
+        assert.equal(await rows.count(), 2);
+        const first = await rows.first().getAttribute('data-corparg');
+        const query = page.locator('#hp-corp [data-corpquery]');
+        const name = await rows.first().locator('b').textContent();
+        await query.fill(name);
+        await rows.first().click();
+        await page.locator('#profile .pf-letter img').waitFor();
+        await page.waitForFunction(() => document.querySelector('#profile .pf-corp-stats .pf-cell:last-child b')?.textContent === '0');
+        assert.match(await page.locator('#profile .pf-terms').innerText(), /19–22/);
+        await page.screenshot({ path: '.playwright-mcp/corporation-visitor.png' });
+        await action('apply').click();
+        const pinned = page.locator('#hp-corp .cb-pending');
+        await pinned.waitFor();
+        assert.equal(await pinned.getAttribute('data-corparg'), first);
+        assert.equal(await query.inputValue(), name);
+        assert.equal(await rows.first().isVisible(), false);
+        await query.clear();
+        await query.blur();
+        await rows.first().waitFor();
+        assert.equal(await rows.count(), 1);
+        await page.screenshot({ path: '.playwright-mcp/corporation-pending.png' });
+        await rows.first().click();
+        await action('mine').waitFor();
+        assert.equal(await action('apply').count(), 0);
+        await action('mine').click();
+        await action('ask').click();
+        await action('back').click();
+        await action('ask').click();
+        await action('cancel').click();
+        await pinned.waitFor({ state: 'detached' });
+        assert.equal(await rows.count(), 2);
+        assert.deepEqual(errors, []);
+        console.log('PASS public profile → apply → browse another corporation → confirm withdrawal');
+        return;
+      }
       const create = page.locator('#hp-corp [data-corpact="create"]');
       assert.equal(await create.count(), 0, 'without premium the create control is absent');
       for (const offerId of ['premium_30', 'founder_30']) {
@@ -154,15 +193,26 @@ try {
       await page.click('#profile [data-pstab="career"]');
       const corporation = page.locator('#profile [data-profile-corp]');
       await corporation.click();
+      await page.locator('#profile .pf-corp-roster summary').click();
       await page.locator('#profile .pf-corp-members li.head').waitFor();
+      await page.click('#profile [data-public-act="edit"]');
+      const draft = page.locator('#profile .pf-recruit');
+      await draft.locator('textarea').fill('Ищем напарника на битву 2 на 2. Поможем собрать флот и разобраться в игре.');
+      await draft.locator('[name=language]').selectOption('ru');
+      await draft.locator('[name=experience]').selectOption('new');
+      await draft.locator('[name=from]').selectOption('19');
+      await draft.locator('[name=to]').selectOption('22');
+      await page.click('#profile [data-public-act="save"]');
+      await page.locator('#profile .pf-letter img').waitFor();
       assert.equal(await page.locator('#profile .pf-close').count(), 0);
       assert.equal(await page.locator('#profile [data-profile-corp-back]').count(), 1);
-      assert.equal(await page.locator('#profile .pf-corp-stats .pf-cell').count(), 2);
+      assert.equal(await page.locator('#profile .pf-corp-stats .pf-cell').count(), 3);
       assert.equal(await page.$eval('#profile .pf-corp-card', el => el.scrollWidth > el.clientWidth + 1), false);
       await page.screenshot({ path: `.playwright-mcp/corporation-${locale}-public-card.png` });
       await page.click('#profile [data-profile-corp-back]');
       await page.waitForFunction(() => document.activeElement?.hasAttribute('data-profile-corp'));
       await corporation.click();
+      await page.locator('#profile .pf-corp-roster summary').click();
       await page.locator('#profile .pf-corp-members li.head').waitFor();
       await page.keyboard.press('Escape');
       await corporation.waitFor();

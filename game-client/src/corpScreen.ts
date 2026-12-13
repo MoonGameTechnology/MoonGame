@@ -199,6 +199,7 @@ export function medalGalleryHtml(defs: readonly MedalDef[], owned: readonly stri
 
 /** What the cabinet needs from the shell. */
 export interface CorpHost {
+  identity?(): string;
   openCorporation?(id: string, trigger: HTMLElement): void;
   /** The overlay (`#corp`) — shown/hidden and click-delegated here. */
   root(): HTMLElement;
@@ -247,6 +248,7 @@ export function initCorp(host: CorpHost): {
   mine: () => { corp: CorpRecord | null; membership: CorpMembership | null };
   /** The hub tab came into view: paint, refresh, start the tick. */
   showHub: () => void;
+  refreshAfterApplication: () => void;
   /** The hub tab left view (another tab, a match): stop the tick, drop the sheet. */
   hideHub: () => void;
   /** Put the tab on a section — the news feed's doors land here. */
@@ -432,7 +434,8 @@ export function initCorp(host: CorpHost): {
       ? { corp: parseCorpRecord(mineRaw.corp), membership: parseMembership(mineRaw.membership) }
       : { corp: null, membership: null };
 
-    if (corpMine.membership) {
+    const joined = corpMine.membership && corpMine.membership.role !== 'recruit';
+    if (joined && corpMine.membership) {
       const corpId = corpMine.membership.corpId;
       const detailRaw = (await corpFetch(`/corps/${encodeURIComponent(corpId)}`)) as {
         corp?: unknown;
@@ -441,18 +444,12 @@ export function initCorp(host: CorpHost): {
       const corp = detailRaw ? parseCorpRecord(detailRaw.corp) : null;
       corpDetail = corp ? { corp, members: parseMemberships(detailRaw?.members) } : null;
       // Базу не гасим на время чтения: прежняя остаётся на экране до нового ответа.
-      if (corpMine.membership.role !== 'recruit') {
-        infrastructure = parseCorpInfrastructure(await corpFetch(`/corps/${encodeURIComponent(corpId)}/infrastructure`));
-        infrastructureAt = performance.now();
-        if (infrastructure && corpMine.corp) corpMine.corp.influence = infrastructure.influence;
-        corpStyle = parseCorpStyle(await corpFetch('/meta-economy/corp-style')) ?? null;
-        corpMaterials = parseCorpMaterials(await corpFetch('/meta-economy/corp-materials'));
-        if (corpMaterials?.corpId !== corpId) corpMaterials = null;
-      } else {
-        infrastructure = null;
-        corpMaterials = null;
-        corpStyle = null;
-      }
+      infrastructure = parseCorpInfrastructure(await corpFetch(`/corps/${encodeURIComponent(corpId)}/infrastructure`));
+      infrastructureAt = performance.now();
+      if (infrastructure && corpMine.corp) corpMine.corp.influence = infrastructure.influence;
+      corpStyle = parseCorpStyle(await corpFetch('/meta-economy/corp-style')) ?? null;
+      corpMaterials = parseCorpMaterials(await corpFetch('/meta-economy/corp-materials'));
+      if (corpMaterials?.corpId !== corpId) corpMaterials = null;
       if (canManage(corpMine.membership.role)) {
         const auditRaw = (await corpFetch(`/corps/${encodeURIComponent(corpId)}/audit`)) as {
           audit?: unknown;
@@ -474,7 +471,7 @@ export function initCorp(host: CorpHost): {
 
     // Место в общей доске и награды — только когда корпорация есть: у безкорпного
     // и то и другое пусто по смыслу, а лишний запрос стоит сети.
-    if (corpMine.membership) {
+    if (joined && corpMine.membership) {
       const board = (await corpFetch('/leaderboard')) as {
         corps?: { me?: { rank?: unknown } };
       } | null;
@@ -864,13 +861,15 @@ export function initCorp(host: CorpHost): {
       : `<div class="chrow"><span class="cemblem">⬢</span>` +
         `<div class="cident"><b>${t('corp.card.none')}</b></div>` +
         `<button id="corpclose" class="cx btn-x" title="${t('corp.close')}">✕</button></div>`;
-    host.tabs().innerHTML = CORP_TABS.map(
+    const pending = corpMine.membership?.role === 'recruit';
+    host.tabs().innerHTML = pending ? '' : CORP_TABS.map(
       (ct) =>
         `<button class="ctab${ct.id === corpTab ? ' on' : ''}" data-corptab="${ct.id}">` +
         `<i>${ct.icon}</i>${t(ct.label)}</button>`,
     ).join('');
     let body = '';
-    if (corpTab === 'hq') body = corpHqHtml();
+    if (pending) body = corpNoneHtml();
+    else if (corpTab === 'hq') body = corpHqHtml();
     else if (corpTab === 'buildings') body = corpBuildingsHtml(infrastructure, performance.now() - infrastructureAt, intentBusy || corpFetchBusy, corpMaterials);
     else if (corpTab === 'members') body = corpMembersHtml();
     else if (corpTab === 'wars') body = corpWarsHtml();
@@ -1019,12 +1018,6 @@ export function initCorp(host: CorpHost): {
         break;
       }
       case 'inspect': return host.openCorporation?.(arg, btn);
-      case 'apply':
-        corpSend(act, `/corps/${encodeURIComponent(arg)}/apply`);
-        break;
-      case 'cancel':
-        corpSend(act, `/corps/${encodeURIComponent(corpId)}/cancel`);
-        break;
       case 'accept':
         corpSend(act, `/corps/${encodeURIComponent(corpId)}/accept`, { target: arg });
         break;
@@ -1133,7 +1126,8 @@ export function initCorp(host: CorpHost): {
     const focused = active && root.contains(active) ? active as HTMLElement : null;
     const focusAttrs = focused ? Array.from(focused.attributes).filter((a) => a.name.startsWith('data-')).map((a) => [a.name, a.value] as const) : [];
     const p = hubPaint();
-    updateDashboard(root, () => { root.innerHTML = corpHubHtml(p); }, JSON.stringify([p.state, p.corp?.corpId, p.me?.accountId, p.section]));
+    const context = p.state === 'pending' || p.state === 'none' ? ['browse', host.identity?.()] : [p.state, p.corp?.corpId, p.me?.accountId, p.section];
+    updateDashboard(root, () => { root.innerHTML = corpHubHtml(p); }, JSON.stringify(context));
     keepTabInView(root.querySelector<HTMLElement>('.cb-battle-tabs'), tabsScroll);
     if (focusAttrs.length) Array.from(root.querySelectorAll<HTMLElement>('button')).find((el) => focusAttrs.every(([attr, value]) => el.getAttribute(attr) === value))?.focus({ preventScroll: true });
     renderHubSheet(p);
@@ -1372,6 +1366,10 @@ export function initCorp(host: CorpHost): {
     close: closeCorp,
     mine: () => corpMine,
     showHub,
+    refreshAfterApplication: () => detach('corporation application', (async () => {
+      if (refreshing) await refreshing;
+      await refreshCorp();
+    })()),
     hideHub,
     showSection: (section) => {
       hubSection = section;

@@ -1,4 +1,4 @@
-import type { CorpBuildOrder, CorpEmblemId, CorpInfrastructureResult, CorpPublicFacilities, CorpShowcaseResult, NewsAnnouncement } from '@void/protocol';
+import type { CorpBuildOrder, CorpRecruitment, CorpEmblemId, CorpInfrastructureResult, CorpPublicFacilities, CorpShowcaseResult, NewsAnnouncement } from '@void/protocol';
 import type { ArsenalItem, CoalitionClock, GameState, PlayerId } from '@void/shared-core';
 import type { WebAdConsent } from '@void/protocol';
 
@@ -267,6 +267,7 @@ export interface UserStore {
 export type CorpRole = 'head' | 'officer' | 'member' | 'recruit';
 
 export interface CorpRecord extends CorpPublicFacilities {
+  recruitment?: CorpRecruitment;
   corpId: string;
   name: string;
   /** Absent on legacy records; clients derive a stable default from corpId. */
@@ -377,6 +378,8 @@ export interface CorpStore {
     at?: number,
     emblemId?: CorpEmblemId,
   ): Promise<{ ok: true; corpId: string } | { ok: false; code: 'E_NAME_TAKEN' | 'E_IN_CORP' }>;
+  /** Only the current head can publish a recruitment notice. */
+  setRecruitment(corpId: string, actor: string, value: CorpRecruitment): Promise<boolean>;
   /** Head authorization, appearance and audit commit atomically. */
   setEmblem(corpId: string, actor: string, emblemId: CorpEmblemId, at: number, ownedStyles?: readonly string[]): Promise<{ ok: true } | { ok: false; code: 'E_FORBIDDEN' }>;
   /** Head-only, with hall capacity and earned medals rechecked under the corp lock. */

@@ -648,6 +648,23 @@ function corpStoreContract(name: string, make: () => CorpStore, uniq: (p: string
       expect(await store.setEmblem(id, officer, 'dragon', 7)).toEqual({ ok: true });
     });
 
+    it('recruitment follows ownership and is available on the public detail only', async () => {
+      const store = make();
+      const head = uniq('corp-founder'), other = uniq('corp-successor');
+      const made = await store.createCorp(uniq('Visitor'), head, 'Head');
+      if (!made.ok) throw Error(made.code);
+      const id = made.corpId;
+      await store.addMember(id, other, 'Next', 'officer');
+      const notice = { note: 'Welcome', language: 'en', experience: 'new', from: 13, to: 20 } as const;
+      expect(await store.setRecruitment(id, other, notice)).toBe(false);
+      expect(await store.setRecruitment(id, head, notice)).toBe(true);
+      await store.swapHead(id, head, other);
+      expect(await store.setRecruitment(id, head, { ...notice, note: 'Changed' })).toBe(false);
+      expect((await store.getCorp(id))?.recruitment).toEqual(notice);
+      expect((await store.listCorps()).find(c => c.corpId === id)?.recruitment).toBeUndefined();
+      expect(await store.setRecruitment(id, other, { ...notice, note: '' })).toBe(true);
+    });
+
     it('creates a corp with the founder as head; the name is taken case-insensitively', async () => {
       const store = make();
       const corpName = uniq('Void Miners');

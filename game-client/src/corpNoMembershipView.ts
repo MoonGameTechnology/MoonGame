@@ -37,8 +37,7 @@ export function corpNonePanelHtml(
       (c) =>
         `<div class="crow2"><button type="button" class="cnm pf-player-link" data-corpact="inspect" data-corparg="${esc(c.corpId)}">${esc(c.name)}</button>` +
         `<span class="cinf">${nfmt(c.influence)} ⟡</span>` +
-        `<span class="cpres">${t('corp.members.count', { n: String(c.members) })}</span>` +
-        `<span class="cman"><button class="cbtn2 btn-second" data-corpact="apply" data-corparg="${esc(c.corpId)}">${t('corp.apply')}</button></span></div>`,
+        `<span class="cpres">${t('corp.members.count', { n: String(c.members) })}</span></div>`,
     )
     .join('');
   return (
