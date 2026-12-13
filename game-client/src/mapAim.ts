@@ -15,7 +15,7 @@ import { rankedHeroAbility } from '../../packages/shared-core/src/util/heroCardS
  * циклом. Рисовалки зовёт кадр `renderMap()`; список целей «Атаки» и базы перелёта нужны и
  * нажатию, `main.ts` отдаёт их `mapInput.ts`.
  */
-import { attackPathColor } from './attackPath';
+import { attackPathColor, strokeAttackPath } from './attackPath';
 import { fleetCombatOrdersEnabled } from './matchRulesCatalog';
 import type { ClosedSky, Fleet, GameState, ShuttleStrike, Squadron, StrikeBase } from '../../packages/shared-core/src/index';
 import {
@@ -388,26 +388,25 @@ export function drawAimPreview(now: number) {
   const MOBILE = game.mobile();
   const pointer = MOBILE ? mobileDraftPoint() : aimPointer;
   if (!pointer) return;
+  const staged = mobileDraft?.target;
   if (MOBILE && mobileDraft && (engageAim || merging)) {
     targetBrackets(pointer.x, pointer.y, 22, now, engageAim ? HOSTILE : LOCK);
-    const staged = mobileDraft.target;
-    const foe = engageAim && staged.kind === 'fleet' ? s.fleets[staged.id] : undefined;
-    if (foe) drawEngageForecast(foe, pointer.x, pointer.y);
-    return;
+    if (merging) return;
   }
   if (!(aiming || assaultAim || engageAim)) return;
   const ids = selectedFleetIds();
   if (!ids.length) return;
   // «Атака»: путь — к флоту противника под указателем (или на мире под ним), красным
   // пунктиром; нет цели — пути нет, уголки на целях показывают, куда вести.
-  const foeAim = engageAim
-    ? engageFoeAt(
+  const foeAim = !engageAim ? null
+    : MOBILE && staged?.kind === 'fleet'
+      ? engageCandidates().find((c) => c.id === staged.id)
+      : engageFoeAt(
         engageCandidates(),
         pointer,
         tapRadius('fleet', tapByTouch),
         nearestHit(MAP, (n) => world(n), pointer.x, pointer.y, tapRadius('node', tapByTouch))?.id ?? null,
-      )
-    : null;
+      );
   if (engageAim && !foeAim) return;
   // Prefer a node target; if none is near, aim at the closest point ON a lane —
   // the army will route to that road and park there (Bytro continuous order).
@@ -416,7 +415,6 @@ export function drawAimPreview(now: number) {
   // стояла своя копия тех же чисел (30 пальцем, 24 мышью), и разъедься она с тапом —
   // превью рисовало бы путь, которого отпускание не отправит, причём молча.
   const rAim = tapRadius('node', tapByTouch);
-  const staged = mobileDraft?.target;
   const hit = foeAim
     ? (foeAim.location ? MAP.find((n) => n.id === foeAim.location) ?? null : null)
     : MOBILE
@@ -435,11 +433,12 @@ export function drawAimPreview(now: number) {
       : laneSought(targetId) ? nearestLanePoint(pointer.x, pointer.y) : null;
   if (laneTarget) target = { x: laneTarget.x, y: laneTarget.y };
   const tip = foeAim ? { x: foeAim.x, y: foeAim.y } : aimTip(target, pointer);
-  const ink = foeAim ? HOSTILE : LOCK;
+  const attack = !!foeAim || assaultAim;
+  const ink = attack ? HOSTILE : LOCK;
   cx.save();
-  cx.strokeStyle = foeAim ? attackPathColor(now) : rgba(ink, 0.6);
-  cx.lineWidth = foeAim ? 1.8 : 1.4;
-  cx.setLineDash(foeAim ? [6, 5] : [3, 5]);
+  cx.strokeStyle = attack ? attackPathColor(now) : rgba(ink, 0.6);
+  cx.lineWidth = attack ? 1.8 : 1.4;
+  if (!attack) cx.setLineDash([3, 5]);
   cx.shadowColor = ink;
   cx.shadowBlur = fxBlur(6);
   for (const id of ids) {
@@ -486,12 +485,16 @@ export function drawAimPreview(now: number) {
             .map((p) => world(p))
         : [];
     const pts = aimPath(a, hops, null, tip);
+    if (attack) {
+      strokeAttackPath(cx, pts, now);
+      continue;
+    }
     cx.beginPath();
     cx.moveTo(pts[0]!.x, pts[0]!.y);
     for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i]!.x, pts[i]!.y);
     cx.stroke();
   }
-  if (target) {
+  if (target && !(MOBILE && foeAim)) {
     cx.setLineDash([]);
     cx.beginPath();
     cx.arc(tip.x, tip.y, targetPipRadius(!!laneTarget), 0, TAU);

@@ -201,6 +201,36 @@ describe('REFM-233 — наложения на карте', () => {
     expect(frame.named('stroke')).toHaveLength(0);
   });
 
+  it('у своего флота отсчёт до прибытия, на мелкой карте только у выбранного', async () => {
+    const { ov, pick, env, frame, home, next, camera } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
+    const own = Object.values(env.world.fleets).find((f) => f.owner === 'p1' && f.location === home.id)!;
+    const movement = { from: home.id, to: next.id, departedAt: env.now, arrivesAt: env.now + 65_000 };
+    const moving = { ...own, location: null, movement };
+    const timers = () => {
+      frame.calls.length = 0;
+      ov.drawFleetRoutes();
+      drawFlightTags(frame.ctx);
+      return frame.named('fillText').map((c) => c.args[0]);
+    };
+    expect(timers()).toEqual([]);
+    env.world = { ...env.world, fleets: { [own.id]: moving } };
+    expect(timers()).toEqual(['01:05']);
+    env.world = { ...env.world, orders: { [own.id]: { steps: [{ kind: 'assault' }] } } };
+    env.now += 1000;
+    expect(timers()).toEqual(['01:04']);
+    expect(frame.named('stroke')[0]!.stroke).toMatch(/^rgba\(255,90,77,/);
+    camera.setView({ scale: 0.8, x: 0, y: 0 });
+    expect(timers()).toEqual([]);
+    pick.pickFleets([own.id], () => true);
+    expect(timers()).toEqual(['01:04']);
+    env.world = { ...env.world, fleets: { [own.id]: { ...moving, owner: 'p2' } } };
+    expect(timers()).toEqual([]);
+    env.world = { ...env.world, fleets: { [own.id]: moving } };
+    env.now = movement.arrivesAt;
+    expect(timers()).toEqual([]);
+  });
+
   it('трасса вылета: линия от базы к цели, корпус и позывной с числом бортов; выбранный — в уголках', async () => {
     const { ov, pick, palette, env, frame, home, next, at, camera } = await boot();
     const { drawFlightTags } = await import('./flightTag');

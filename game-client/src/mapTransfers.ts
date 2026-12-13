@@ -27,6 +27,7 @@ import { fleetAnchor } from './fleetGeometry';
 import { motionOn } from './graphicsPrefs';
 import { visible, world } from './mapCamera';
 import { ASSAULT_TONE, blitGlow, ownerColor, TAU } from './mapPalette';
+import { strokeAttackPath } from './attackPath';
 import { phaseOfId } from './pulseFx';
 
 /** Бюджет на видимые пути, а не на заявки мира; дальние заявки его не занимают. */
@@ -60,12 +61,17 @@ function drawStream(
   cx.strokeStyle = color;
   cx.fillStyle = color;
   // Русло: видно и между капсулами, и без движения, но тише следа капсул.
-  cx.globalAlpha = 0.22;
   cx.lineWidth = 1;
-  cx.beginPath();
-  cx.moveTo(arc.from.x, arc.from.y);
-  cx.quadraticCurveTo(arc.control.x, arc.control.y, arc.to.x, arc.to.y);
-  cx.stroke();
+  if (kind === 'assault') {
+    cx.globalAlpha = 1;
+    strokeAttackPath(cx, Array.from({ length: 9 }, (_, i) => transferPoint(arc, i / 8)), now);
+  } else {
+    cx.globalAlpha = 0.22;
+    cx.beginPath();
+    cx.moveTo(arc.from.x, arc.from.y);
+    cx.quadraticCurveTo(arc.control.x, arc.control.y, arc.to.x, arc.to.y);
+    cx.stroke();
+  }
   // Точка касания у конца дуги; без движения на ней стоит неподвижное кольцо.
   cx.globalAlpha = 0.75;
   cx.beginPath();

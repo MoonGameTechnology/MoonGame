@@ -475,7 +475,7 @@ describe('плашки перевозки на карте', () => {
 
 describe('REFM-234 — ракеты и мины', () => {
   it('летящая ракета: пунктир от неё к точке цели красным; чужая подписана, пока карта крупна; без полёта и в тумане — нет', async () => {
-    const { marks, palette, geo, camera, t, env, frame, home, next, at, put } = await boot();
+    const { marks, geo, camera, t, env, frame, home, next, at, put } = await boot();
     const { drawFlightTags } = await import('./flightTag');
     const flight = { from: { ...home.position }, to: { ...next.position }, departedAt: env.world.time, arrivesAt: env.world.time + 3_600_000 };
     const foe = put({ ...squad('m:p2', 'p2', home.id, 'missile'), flight } as Fleet);

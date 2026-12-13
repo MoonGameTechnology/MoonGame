@@ -369,11 +369,12 @@ describe('REFM-233 — прицелы и цели на карте', () => {
     expect(arcAt(frame.calls, env.pointer, targetPipRadius(false))).toBe(true);
     const hrs = estimateTravelHours(env.world, game.ctx(env.world.time), home.id, next.id, own);
     expect(frame.named('fillText').map((c) => c.args)).toEqual([[etaText(hrs!), env.pointer.x, env.pointer.y - 22]]);
-    // «Штурм» ведёт тем же путём.
+    // «Штурм» ведёт тем же путём, но помечен как атака.
     frame.calls.length = 0;
     pick.arm('assaultAim', true);
     aim.drawAimPreview(0);
-    expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.LOCK, 0.6));
+    expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.HOSTILE, 0.77));
+    expect(frame.named('setLineDash')[0]!.args).toEqual([[6, 5]]);
     expect(arcAt(frame.calls, env.pointer, targetPipRadius(false))).toBe(true);
   });
 
@@ -447,6 +448,7 @@ describe('REFM-233 — прицелы и цели на карте', () => {
     aim.drawAimPreview(0);
     expect(bracketCentres(frame.calls)).toEqual([[400, 300]]);
     expect(frame.named('stroke').slice(0, 4).every((c) => c.stroke === palette.HOSTILE)).toBe(true);
+    expect(frame.named('setLineDash').some((c) => String(c.args[0]) === '6,5')).toBe(true);
     expect(frame.named('fillText').length).toBe(2);
     // Слияние: уголки цвета захвата, прогноза нет.
     frame.calls.length = 0;

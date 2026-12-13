@@ -62,19 +62,21 @@ export function drawMissile(
   unit: string | undefined,
   label?: string,
   count = 1,
-  pathColor = color,
+  drawPath?: () => void,
 ): void {
   g.save();
-  g.strokeStyle = pathColor;
+  g.strokeStyle = color;
   g.fillStyle = color;
   g.lineWidth = 1.4;
-  g.setLineDash([3, 4]);
-  g.beginPath();
-  g.moveTo(at.x, at.y);
-  g.lineTo(to.x, to.y);
-  g.stroke();
+  if (drawPath) drawPath();
+  else {
+    g.setLineDash([3, 4]);
+    g.beginPath();
+    g.moveTo(at.x, at.y);
+    g.lineTo(to.x, to.y);
+    g.stroke();
+  }
   g.setLineDash([]);
-  g.strokeStyle = color;
   g.translate(at.x, at.y);
   g.rotate(Math.atan2(to.y - at.y, to.x - at.x));
   const hull = (unit && MISSILE_HULLS[unit]) || MINE_ROCKET;
