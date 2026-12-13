@@ -17,6 +17,17 @@ describe('карточка корабля — отсеки (заказ влад�
     expect(m.count).toBe(2);
   });
 
+  it('shows the corporate module and its bonuses on the completed ship', () => {
+    const stack = { unit: 'cruiser', count: 1, modules: ['corp_barrier'] };
+    const card = shipCardModel(stack, data)!;
+    expect(card.bays[1]).toMatchObject({
+      type: 'defense',
+      module: 'corp_barrier',
+      effect: { hp: 3, shield: 5 },
+    });
+    expect(card.stats.find((stat) => stat.stat === 'shield')?.delta).toBe(5);
+  });
+
   it('модуль в отсеке своего типа, порядок лоадаута не важен', () => {
     const a = shipCardModel({ unit: 'cruiser', count: 1, modules: ['radar_module', 'targeting_array'] }, data)!;
     expect(a.bays.map((b) => b.module)).toEqual(['targeting_array', null, 'radar_module']);

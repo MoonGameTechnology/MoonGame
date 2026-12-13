@@ -1,5 +1,10 @@
 // Explicit atlas coordinates, in row order. Reordering the game catalog must not change faces.
 const atlases = {
+  corporate: { columns: 4, rows: 3, ids: [
+    'corp_barrier', 'corp_impulse', 'corp_prism', 'corp_vector',
+    'corp_beacon', 'corp_cascade', 'corp_carapace', 'corp_orion',
+    'corp_flux', 'corp_echo', 'corp_sphere', 'corp_zenith',
+  ] },
   material: { columns: 4, rows: 2, ids: [
     'ferroalloys', 'technical_composites', 'control_circuits', 'energy_cells',
     'technology_archives', 'construction_blocks', 'engineering_kits', 'command_cores',

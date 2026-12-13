@@ -1,3 +1,4 @@
+import { shipyardData, shipyardModules } from '../../packages/shared-core/src/util/corporateFitting';
 import { data } from './gameData';
 import { selectedBay, type YardDraft, type YardHost } from './shipyard';
 import {
@@ -11,10 +12,10 @@ type FittingHost = Pick<YardHost, 'state' | 'me' | 'note' | 'errText'>;
 /** The loadout editor for the draft's hull over `modules` — the core-validated model. */
 function editorFor(host: FittingHost, draft: YardDraft, modules: readonly string[]): LoadoutEditorResult {
   const p = host.state().players[host.me()];
-  return createLoadoutEditor(draft.hull, data, p?.resources ?? {}, {
+  return createLoadoutEditor(draft.hull, shipyardData(data, p?.arsenal), p?.resources ?? {}, {
     modules: [...modules],
     count: draft.count,
-    ownedModules: p?.arsenal ? new Set(p.arsenal.modules) : undefined,
+    ownedModules: p?.arsenal ? shipyardModules(p.arsenal) : undefined,
     bonusSlots: p?.arsenal?.slots?.[draft.hull],
     pricing: host.state().pricing,
   });
@@ -30,10 +31,10 @@ export function equipModule(host: FittingHost, draft: YardDraft, moduleId: strin
   const bay = ed.slots[selectedBay(ed.slots, draft.slot)];
   const cur = bay?.moduleId;
   const swap =
-    cur !== undefined && (bay!.type === 'universal' || data.modules[moduleId]?.slot === bay!.type);
+    cur !== undefined && (bay!.type === 'universal' || (data.modules[moduleId] ?? data.corporateModules?.[moduleId])?.slot === bay!.type);
   const base = swap ? editorFor(host, draft, draft.modules.filter((id) => id !== cur)) : ed;
   if (!base.ok) return draft;
-  const r = applyLoadoutAction({ kind: 'equip', moduleId }, base, data, res);
+  const r = applyLoadoutAction({ kind: 'equip', moduleId }, base, shipyardData(data, host.state().players[host.me()]?.arsenal), res);
   if (!r.ok) {
     host.note('✖ ' + host.errText(r.code));
     return draft;
@@ -54,7 +55,7 @@ export function unequipModule(host: FittingHost, draft: YardDraft, moduleId: str
   const ed = editorFor(host, draft, draft.modules);
   if (!ed.ok) return draft;
   const type = ed.slots.find((sl) => sl.moduleId === moduleId)?.type;
-  const r = applyLoadoutAction({ kind: 'unequip', moduleId }, ed, data, res);
+  const r = applyLoadoutAction({ kind: 'unequip', moduleId }, ed, shipyardData(data, host.state().players[host.me()]?.arsenal), res);
   if (!r.ok) {
     host.note('✖ ' + host.errText(r.code));
     return draft;

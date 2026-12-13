@@ -178,6 +178,7 @@ it('requires a valid server catalog, adequate stock and role before creating an 
   ]) {
     state.catalog = { ...catalog, ...patch };
     await armory.load();
+    armory.navigate('craft', recipe.defId);
     expect(armory.html(false)).toMatch(/data-corpact="craft-item"[^>]* disabled/);
     await armory.craft(recipe.defId, recipe.quote);
   }
@@ -198,6 +199,7 @@ it('refreshes a stale quote after rejection and requires a new click at the new 
     .mockResolvedValueOnce(Response.json({ ok: true, itemId: 'new-price' }));
   vi.stubGlobal('fetch', post);
   await armory.load();
+  armory.navigate('craft', recipe.defId);
   host.refresh.mockImplementation(async () => {
     state.catalog = { ...catalog, recipes: [repriced] };
     await armory.load();
@@ -213,4 +215,47 @@ it('refreshes a stale quote after rejection and requires a new click at the new 
     recipeId: recipe.defId,
     quote: repriced.quote,
   });
+});
+
+it('retries the same timed batch and reveals it only on a server receipt', async () => {
+  const { host, armory } = fixtures();
+  const extended = ([5, 7] as const).map((battles) => ({
+    battles,
+    quote: String(battles).repeat(64),
+    materials: { engineering_kits: battles + 2 },
+  }));
+  host.get.mockImplementation(async (path) =>
+    path.endsWith('/recipes')
+      ? {
+          ...catalog,
+          engineeringLevel: 2,
+          available: { engineering_kits: 14 },
+          recipes: [{ ...recipe, defId: 'corp_barrier', extended }],
+        }
+      : common,
+  );
+  const post = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('lost', { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ok: true, itemId: 'a', itemIds: ['a', 'b'] }));
+  vi.stubGlobal('fetch', post);
+  await armory.load();
+  armory.navigate('craft', 'corp_barrier');
+  armory.navigate('count', '+');
+  armory.navigate('term', '5');
+  expect(armory.html(false)).toContain('data-craft-quote="' + extended[0]!.quote + '"');
+  await armory.craft('corp_barrier', extended[1]!.quote);
+  expect(post).not.toHaveBeenCalled();
+  await armory.craft('corp_barrier', extended[0]!.quote);
+  expect(armory.html(false)).not.toContain('cw-reactor');
+  const reopened = createCorpArmory(host);
+  await reopened.load();
+  await reopened.craft('corp_barrier', extended[0]!.quote);
+  expect(post.mock.calls[0]![1].body).toBe(post.mock.calls[1]![1].body);
+  expect(JSON.parse(post.mock.calls[1]![1].body)).toMatchObject({
+    quantity: 2,
+    quote: extended[0]!.quote,
+  });
+  expect(reopened.html(false)).toContain('cw-reactor');
+  expect(reopened.html(false)).toContain('Barrier ×2');
 });

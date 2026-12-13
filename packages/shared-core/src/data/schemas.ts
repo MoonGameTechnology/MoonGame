@@ -1601,6 +1601,7 @@ export const GameDataSchema = z.object({
   planetTypes: z.record(z.string(), PlanetTypeDefSchema).default({}),
   technologies: z.record(z.string(), TechnologyDefSchema).default({}),
   scientists: z.record(z.string(), ScientistDefSchema).default({}),
+  corporateModules: z.record(z.string(), ModuleDefSchema).optional(),
   modules: z.record(z.string(), ModuleDefSchema).default({}),
   heroes: z.record(z.string(), HeroArchetypeDefSchema).default({}),
   heroAbilities: z.record(z.string(), HeroAbilityDefSchema).default({}),

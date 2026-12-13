@@ -1456,3 +1456,21 @@ describe('производство — редкость и уровень про
     expect(loadoutPaneHtml(s, 'p1', frigate, YARD_HULLS, view)).not.toContain('data-cnmod="long_range_optics"');
   });
 });
+
+it('offers the AvA stock in the matching bay and drops a stale shared choice', () => {
+  const s = rich();
+  const d = draftOf({slot:1});
+  const pane = () => loadoutPaneHtml(s,'p1',d,['cruiser'],view);
+  expect(pane()).not.toContain('corp_barrier');
+  const copy = {itemId:'copy',defId:'corp_barrier',battles:5,shared:true};
+  s.players.p1!.arsenal={hulls:['cruiser'],modules:['shield_booster'],corporate:[copy]};
+  expect(pane()).toContain('data-cnmod="corp_barrier"');
+  expect(pane()).toContain('data-cnmod="shield_booster"');
+  expect(pane()).toContain(t('corp.fit.pool',{n:5}));
+  d.slot = 0;
+  expect(pane()).not.toContain('data-cnmod="corp_barrier"');
+  d.modules = ['corp_barrier'];
+  expect(normalizeDraft(s,'p1',d,['cruiser']).modules).toEqual(d.modules);
+  s.players.p1!.arsenal.corporate = [];
+  expect(normalizeDraft(s,'p1',d,['cruiser']).modules).toEqual([]);
+});

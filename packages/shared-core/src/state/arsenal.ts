@@ -5,6 +5,9 @@ export interface PlayerArsenal {
   hulls: string[];
   /** Installable ship modules → `data.modules` ids. */
   modules: string[];
+  /** AvA only. A reserved copy is private, a shared one is available until the
+   * first accepted build order. Use is stamped on completion, even if the ship dies. */
+  corporate?: Array<{ itemId: string; defId: string; battles: number; shared: boolean; used?: boolean }>;
   /** Звёздность модулей этого места (SZE-1.1), `id → ★` — снимок меты Sector Zero,
    *  из которого верфь штампует {@link UnitStack.moduleStars} на всё, что построит за
    *  забег. Без него стартовый флот летал бы на ★N, а построенное на верфи — на ★0:

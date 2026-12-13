@@ -106,7 +106,7 @@ export function openShipCard(fleetId: string, index: number): void {
       icon: (u) => unitIconHtml(u, data, ownerColor(f.owner), 40, faction),
       unitName: (u) => unitTitle(u),
       moduleName: (m) => {
-        const mdef = data.modules[m];
+        const mdef = data.modules[m] ?? data.corporateModules?.[m];
         return mdef ? tData(mdef.name) : m;
       },
     },

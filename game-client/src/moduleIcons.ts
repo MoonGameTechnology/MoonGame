@@ -79,6 +79,7 @@ export const MODULE_COLOR: Record<string, string> = {
 };
 
 export function moduleIcon(id: string): string {
+  if (data.corporateModules?.[id]) return collectionArt('corporate', id);
   const color = MODULE_COLOR[id] ? ` mc" style="--mc:${MODULE_COLOR[id]}` : '';
   return MODULE_PICTOGRAMS[id] ? `<span class="module-pictogram slot-${data.modules[id]?.slot ?? 'utility'}${color}">${MODULE_PICTOGRAMS[id]}${id.startsWith('void_shield_') ? `<small>${id.slice(12).toUpperCase()}</small>` : ''}</span>` : MODULE_ICON[id] ?? '▪';
 }

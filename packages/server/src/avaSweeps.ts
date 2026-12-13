@@ -24,7 +24,7 @@ export interface AvaSweepDeps {
   sessionStore: AvaSessionStore;
   resultStore: AvaResultStore;
   ava: Pick<AvaService, 'sweepExpired' | 'sweepRosters'>;
-  orchestrator: Pick<AvaOrchestrator, 'sweep' | 'sweepWar' | 'onMatchEnded'>;
+  orchestrator: Pick<AvaOrchestrator, 'sweep' | 'sweepWar' | 'onMatchEnded' | 'usedBattleCopies'>;
   corpArsenal: Pick<CorpArsenalService, 'returnWar' | 'returnCancelled'>;
   collectionStore?: import('./metaEconomyStore').MetaEconomyStore;
   maintenance: () => boolean;
@@ -55,7 +55,7 @@ export function createAvaSweeps(deps: AvaSweepDeps): AvaSweeps {
       for (const result of await deps.sessionStore.pendingResults()) {
         try {
           // Inventory returns commit locally; their remote audit remains retryable.
-          await deps.corpArsenal.returnWar(result.matchupId);
+          await deps.corpArsenal.returnWar(result.matchupId, () => deps.orchestrator.usedBattleCopies(result.matchId));
           await deps.orchestrator.onMatchEnded(result.matchId, result.winner);
           const settled = await deps.resultStore.get(result.matchupId);
           if (!settled) throw Error('E_AVA_RESULT_PENDING');

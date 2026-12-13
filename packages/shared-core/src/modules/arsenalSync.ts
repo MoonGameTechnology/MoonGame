@@ -38,6 +38,7 @@ export const arsenalSyncModule: GameModule = {
       if (!player.arsenal) return h.reject('E_NO_SNAPSHOT');
       pinLegacyModuleSnapshots(h.state, action.playerId, player.arsenal);
       player.arsenal = {
+        ...(player.arsenal.corporate ? { corporate: player.arsenal.corporate } : {}),
         hulls: [...new Set(payload.hulls)].sort(),
         modules: [...new Set(payload.modules)].sort(),
         ...(payload.stars ? { stars: { ...payload.stars } } : {}),

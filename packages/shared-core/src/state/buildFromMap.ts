@@ -810,6 +810,7 @@ export function buildStateFromMap(map: MatchMap, data: GameData, options: BuildF
             arsenal: {
               hulls: [...new Set(a.arsenal.hulls)].sort(),
               modules: [...new Set(a.arsenal.modules)].sort(),
+              ...(a.arsenal.corporate && { corporate: a.arsenal.corporate.map((copy) => ({ ...copy })) }),
               ...(a.arsenal.stars && { stars: { ...a.arsenal.stars } }),
               ...(a.arsenal.rarity && { rarity: { ...a.arsenal.rarity } }),
             },

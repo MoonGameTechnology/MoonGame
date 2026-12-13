@@ -24,6 +24,7 @@ function harness(pending: Array<{ matchId: string; matchupId: string; winner: st
       sweepRosters: async () => (calls.push('rosters'), { locked: 0, cancelled: 0 }),
     },
     orchestrator: {
+      usedBattleCopies: async () => new Set<string>(),
       sweep: async () => (calls.push('sessions'), { raised: 0, cancelled: 0 }),
       sweepWar: async () => (calls.push('war'), { declared: 0 }),
       onMatchEnded: async (matchId: string, winner: string | null) => {

@@ -507,7 +507,7 @@ export function initCorp(host: CorpHost): {
       const raw = !hubShown && avaAvailable ? await corpFetch('/ava/challenges') as { challenges?: unknown } | null : null;
       avaChallenges = parseChallenges(raw?.challenges);
     }
-    if (hubSheet?.kind === 'building' && hubSheet.id === 'warehouse') {
+    if (hubSheet?.kind === 'armory') {
       armoryReadInRefresh = true;
       await armory.load();
     }
@@ -1113,7 +1113,7 @@ export function initCorp(host: CorpHost): {
       battleReport: hubSheet?.kind === 'report' ? battleReport(hubSheet.matchupId) : '',
       facilities: {
         hall_of_fame: corpMine.corp ? corpShowcaseHtml(corpMine.corp, eligibleMedals, me?.role === 'head', intentBusy) : '',
-        warehouse: corpMine.corp?.warehouseItems && hubSheet?.kind === 'building' && hubSheet.id === 'warehouse' ? armory.html(intentBusy || corpFetchBusy) : '',
+        warehouse: corpMine.corp?.warehouseItems && hubSheet?.kind === 'armory' ? armory.html(intentBusy || corpFetchBusy) : '',
       },
       canSignIn: host.hub.canSignIn(),
       now: Date.now(),
@@ -1172,7 +1172,8 @@ export function initCorp(host: CorpHost): {
 
   function openSheet(sheet: CorpHubSheet, attr: string, value: string): void {
     hubSheet = sheet;
-    if (sheet.kind === 'building' && sheet.id === 'warehouse') {
+    if (sheet.kind === 'armory') {
+      armory.home();
       const load = refreshing
         ? refreshing.then(async () => {
             if (!armoryReadInRefresh && hubSheet === sheet) await armory.load();
@@ -1253,6 +1254,12 @@ export function initCorp(host: CorpHost): {
       return;
     }
     if (armed !== null) renderHub();
+    const workshop = tg.closest<HTMLElement>('[data-cw]');
+    if (workshop && hubSheet?.kind === 'armory') {
+      hubNotice = '';
+      armory.navigate(workshop.dataset.cw ?? '', workshop.dataset.cwId ?? '');
+      return;
+    }
     if (tg.closest('[data-corp-close]')) {
       closeHubSheet();
       return;
@@ -1271,7 +1278,7 @@ export function initCorp(host: CorpHost): {
     const nav = tg.closest<HTMLElement>('[data-corphub]');
     if (nav) {
       const what = nav.dataset.corphub;
-      if (what === 'armory') openSheet({ kind: 'building', id: 'warehouse' }, 'data-corphub', 'armory');
+      if (what === 'armory') openSheet(corpMine.corp?.warehouseItems ? { kind: 'armory' } : { kind: 'building', id: 'warehouse' }, 'data-corphub', 'armory');
       else if (what === 'levels') openSheet({ kind: 'levels' }, 'data-corphub', 'levels');
       else if (what === 'emblem') openSheet({ kind: 'emblem' }, 'data-corphub', 'emblem');
       else if (what === 'style') openSheet({ kind: 'style' }, 'data-corphub', 'style');
@@ -1351,6 +1358,7 @@ export function initCorp(host: CorpHost): {
   for (const el of [host.hub.root(), host.hub.sheet()]) bindHoldConfirm(el, { armed: holdArmed, confirm: holdConfirm });
   host.hub.root().addEventListener('click', onHubClick);
   host.hub.sheet().addEventListener('click', onHubClick);
+  host.hub.sheet().addEventListener('input', armory.search);
   host.hub.sheet().addEventListener('change', (e) => {
     const target = e.target as HTMLSelectElement | null;
     if (target?.matches('[data-warehouse-match]')) {

@@ -76,6 +76,7 @@ export function mergeArsenal(a: PlayerArsenal, b: PlayerArsenal): PlayerArsenal 
     if (picked.rarity?.[id]) rarity[id] = picked.rarity[id]!;
   }
   return { hulls: union(a.hulls, b.hulls), modules,
+    ...(b.corporate?.length ? { corporate: b.corporate } : {}),
     ...(Object.keys(stars).length ? { stars } : {}), ...(Object.keys(rarity).length ? { rarity } : {}) };
 }
 
