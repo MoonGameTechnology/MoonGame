@@ -8,6 +8,7 @@ import { publicRegistrationTerms } from '../packages/server/src/registrationTerm
 import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
+import { accountCreationRoles } from '../packages/server/src/accountCreationRoles';
 import { hostMatchSettings, spawnCandidates, withMatchRules } from '../packages/server/src/matchSettings';
 import { CorpMaterials } from '../packages/server/src/corpMaterials';
 import { registerCorpMaterialsApi } from '../packages/server/src/corpMaterialsApi';
@@ -538,6 +539,7 @@ await recoverBotPopulation({ bots: botStore, profiles: profileStore, accounts: a
 // на УЧЁТКЕ, а не общий токен: в логе видно, кто снял игрока, а смена пароля отзывает
 // доступ вместе с сессией. Пусто ⇒ админских маршрутов на хосте нет вообще.
 const ADMIN_LOGINS = adminLoginsFromEnv(process.env.ADMIN_LOGINS);
+const readCreationRole = accountCreationRoles();
 // Same guard as packages/server/src/main.ts: auth without an Origin allowlist leaves
 // the WS handshake open to cross-site hijack (CSWSH) — warn loudly, don't silently run.
 if (AUTH && !authCfg.allowedOrigins) {
@@ -1786,7 +1788,7 @@ const server = createMultiplayerServer({
       // place with the production host (NETA2-7).
       mountPressMatches(app, identifySession, { matches: matchStore, rooms: registry, accounts: accountStore, users: userStore });
       registerMatchApi(app, { pressEnabled: true,
-        privateRooms: privateMatches(metaEconomyStore, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env),
+        privateRooms: privateMatches(metaEconomyStore, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env), canConfigure: matchCreationAccess(process.env, false) ?? (() => false),
         // ADDR-1: `POST /matches` поднимает НОВУЮ партию. Раньше этот хост его намеренно
         // не выставлял и жил только пачкой сессий из `MATCHES=N` — тогда «адрес партии»
         // физически не существовал: id был номером комнаты в процессе. Открытость
@@ -1888,10 +1890,11 @@ const server = createMultiplayerServer({
           void reply.code(401);
           return { error: 'E_AUTH' as const };
         }
+        const solo = await readCreationRole(live.accountId, 'solo');
         return {
           xp: await commanderStore.xpOf(live.accountId),
-          ...(live.accountId === '058c7e93-c706-41b7-ba71-75eb599a06f8' ? { soloModerator: true } : {}),
-          ...(live.accountId === 'fbcb37ab-e113-4532-a774-6c3c3ab32e7c' ? { soloPlay: true } : {}),
+          ...(solo !== false && live.accountId === '058c7e93-c706-41b7-ba71-75eb599a06f8' ? { soloModerator: true } : {}),
+          ...((solo ?? (live.accountId === 'fbcb37ab-e113-4532-a774-6c3c3ab32e7c')) ? { soloPlay: true } : {}),
         };
       });
     } else registerMatchCapabilitiesApi(app, {}); // позывные: «нельзя» вместо 404, клиент спрашивает всегда
