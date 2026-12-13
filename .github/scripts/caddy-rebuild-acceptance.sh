@@ -16,7 +16,7 @@
 #   2. МОДУЛИ (11 находок, SEC-40). x/text, x/crypto и grpc закрывает `go.mod` caddy
 #      v2.11.9. Smallstep certificates из caddyserver/caddy#8368 убирает go-jose/v3.
 #      x/net — `--with x/net/http2@v0.64.0` в
-#      `deploy/caddy/Dockerfile`; chi — `--with chi/v5@v5.4.0`. Откат версии caddy или снятый бамп вернут их сюда.
+#      `deploy/caddy/Dockerfile`; chi — `--with chi/v5@v5.5.0`. Откат версии caddy или снятый бамп вернут их сюда.
 #   3. ПАКЕТЫ БАЗЫ (5 пар «пакет → версия», SEC-40). Их закрывает `apk upgrade --no-cache`
 #      в рантайм-стадии. Сверка идёт не по id находки, а по УСТАНОВЛЕННОЙ ВЕРСИИ: пока в
 #      отчёте есть находка на `curl 8.19.0-r0`, значит upgrade не отработал (или бранч
