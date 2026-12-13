@@ -11,6 +11,12 @@ import {
 import type { UnitStack } from '../state/gameState';
 import { canInstall, validateInstalled, type FittingSpec, type InstallFailure } from './fitting';
 
+// Existing stacks can carry corporate gear. Installation still uses only the
+// caller's scoped catalogue in shipSpec, never this read-only lookup.
+function installedModule(data: GameData, id: string): ModuleDef | undefined {
+  return data.modules[id] ?? data.corporateModules?.[id];
+}
+
 /**
  * Ship-module (loadout) helpers. Pure & deterministic — no Date/random, fixed
  * iteration order (the `modules[]` array order). The single source of truth for
@@ -87,7 +93,7 @@ export function moduleContribution(
   rarity?: string,
 ): Record<string, number> {
   const mult = moduleStarMultiplier(star, data);
-  const def = data.modules[id] ?? data.corporateModules?.[id];
+  const def = installedModule(data, id);
   const out: Record<string, number> = {};
   for (const [key, value] of Object.entries(def?.effects.stats ?? {})) out[key] = value * statStarMultiplier(key, mult);
   if (def && rarity)
@@ -142,7 +148,7 @@ export function effectiveStats(
   if (!mods) return stationFrame(out, stack.stationScale, def.traits?.includes('immobile') ?? false);
   const stars = stack.moduleStars;
   for (const id of mods) {
-    const m = data.modules[id] ?? data.corporateModules?.[id];
+    const m = installedModule(data, id);
     if (!m) continue;
     const star = stars?.[id] ?? 0;
     const mult = star > 0 ? moduleStarMultiplier(star, data) : 1;
@@ -179,7 +185,7 @@ export function effectiveStat(
   if (!mods) return key === 'hp' && stack.stationScale !== undefined ? Math.max(1, value ?? 0) : value;
   const stars = stack.moduleStars;
   for (const id of mods) {
-    const m = data.modules[id] ?? data.corporateModules?.[id];
+    const m = installedModule(data, id);
     if (!m) continue;
     const star = stars?.[id] ?? 0;
     const mult = star > 0 ? statStarMultiplier(key, moduleStarMultiplier(star, data)) : 1;
@@ -224,7 +230,7 @@ export function moduleRarityBonus(m: ModuleDef, rarity: string): Record<string, 
 export function slotUsage(modules: readonly string[], data: GameData): SlotCounts {
   const use: SlotCounts = { weapon: 0, defense: 0, utility: 0 };
   for (const id of modules) {
-    const m = data.modules[id];
+    const m = installedModule(data, id);
     if (m) use[m.slot] += 1;
   }
   return use;
@@ -297,7 +303,7 @@ export function validateLoadout(
 export function loadoutCost(modules: readonly string[], data: GameData): ResourceBag {
   const bag: ResourceBag = {};
   for (const id of modules) {
-    const m = data.modules[id];
+    const m = installedModule(data, id);
     if (!m) continue;
     for (const [res, amt] of Object.entries(m.cost)) {
       bag[res] = (bag[res] ?? 0) + amt;
@@ -330,7 +336,7 @@ export interface LoadoutBay {
 export function loadoutBays(slots: ShipSlots, modules: readonly string[], data: GameData): LoadoutBay[] {
   const byType: Record<ShipSlotType, string[]> = { weapon: [], defense: [], utility: [] };
   for (const id of modules) {
-    const m = data.modules[id];
+    const m = installedModule(data, id);
     if (m) byType[m.slot].push(id);
   }
   const bays: LoadoutBay[] = [];
@@ -343,7 +349,7 @@ export function loadoutBays(slots: ShipSlots, modules: readonly string[], data: 
   const universal = slots.universal ?? 0;
   for (let i = 0; i < universal; i++) bays.push({ type: 'universal', module: spill[i] ?? null });
   for (const id of spill.slice(universal)) {
-    bays.push({ type: data.modules[id]!.slot, module: id, extra: true });
+    bays.push({ type: installedModule(data, id)!.slot, module: id, extra: true });
   }
   return bays;
 }

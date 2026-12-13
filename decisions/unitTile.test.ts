@@ -52,6 +52,17 @@ describe('строка модулей на плитке корабля (зака
     });
   });
 
+  it('counts an installed corporate module once on a fleet tile, including older extra bays', () => {
+    const unit = 'cruiser';
+    expect(tileModuleRow({ unit, modules: ['corp_barrier'] }, data)).toEqual({
+      modules: ['corp_barrier'], free: 2, more: [],
+    });
+    const mixed = ['shield_booster', 'corp_barrier'];
+    expect(tileModuleRow({ unit, modules: mixed }, data)).toEqual({
+      modules: mixed, free: 2, more: [],
+    });
+  });
+
   it('модули — в порядке отсеков корпуса, а не лоадаута', () => {
     expect(
       tileModuleRow({ unit: 'cruiser', modules: ['radar_module', 'targeting_array'] }, data),
