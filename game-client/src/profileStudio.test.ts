@@ -50,6 +50,8 @@ describe('profile editor and public portrait', () => {
     const cloth = (html: string) => /<div class="ps-cloth".*?<\/div>/.exec(html)?.[0];
     expect(cloth(preview)).toBe(cloth(publicView));
     expect(publicView).not.toMatch(/data-portrait=|data-slot=|data-medal=|data-ps=/);
+    expect(publicView).toContain('<details><summary>');
+    expect(publicView).toContain('class="earned">II · 10');
     expect(publicView).toContain('>II</i>');
     expect(publicView).not.toContain('>III</i>');
   });
@@ -239,6 +241,7 @@ describe('season looks on the card (owner 2026-11-26)', () => {
     setLocale('ru');
     const html = profileStudioHtml(dressed, { ...state, owner: false });
     expect(html).toContain('ps-season-medal');
+    expect(html).toContain('Пограничный флот · Уровень 50 · Флотский пропуск');
     expect(html).toContain('Медаль сезона · I степень');
     expect(html).not.toContain('data-look=');
   });

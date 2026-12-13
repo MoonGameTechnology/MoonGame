@@ -1,3 +1,4 @@
+import economy from '../../data/metaEconomy.json';
 import {
   PROFILE_LOOKS,
   PROFILE_MEDALS,
@@ -79,14 +80,26 @@ export const lookFrameClass = (profile: Pick<PlayerProfile, 'look'>): string =>
   profile.look?.frame ? ' look-frame' : '';
 export const lookBannerClass = (profile: Pick<PlayerProfile, 'look'>): string =>
   profile.look?.banner ? ' look-banner' : '';
-/** Season medals beside the worn ones: one per season, its highest degree. */
+function publicMedal(id: ProfileMedalId, profile: PlayerProfile): string {
+  const medal = PROFILE_MEDALS.find(m => m.id === id)!;
+  const grade = medalGrade(id, profile.progress);
+  const goals = medal.goals.length === 1 ? '' : medal.goals.map((goal, i) =>
+    `<span${grade === 3 - i ? ' class="earned"' : ''}>${gradeRoman(3 - i)} · ${goal}</span>`,
+  ).join('');
+  return `<details><summary>${emblem(id, profile)}<span>${esc(medalName(id, profile))}</span></summary>
+    <div>${esc(t(profileMetricKey(medal.metric)))}${goals}</div></details>`;
+}
+
 const seasonMedalsHtml = (profile: PlayerProfile): string =>
-  (profile.seasonMedals ?? [])
-    .map(
-      (m) =>
-        `<div class="ps-season-medal"><span class="ps-medal" style="background-image:url('${SEASON_MEDAL}');background-size:100% 100%;--rx:.5;--ry:.055" aria-hidden="true"><i>${gradeRoman(m.grade)}</i></span><span>${esc(t('meta.reward.medal'))} · ${esc(t('profile.grade', { grade: gradeRoman(m.grade) }))}</span></div>`,
-    )
-    .join('');
+  (profile.seasonMedals ?? []).map(m => {
+    const season = economy.seasons.find(s => s.id === m.seasonId);
+    const step = season?.milestones.find(s => s.free.medal === m.grade || s.premium.medal === m.grade);
+    const terms = season && step
+      ? [t(season.nameKey), t('arsenal.way.season.level', { n: step.level }),
+        t(step.free.medal === m.grade ? 'season.free' : 'season.pass')].join(' · ')
+      : t('arsenal.get.season');
+    return `<details class="ps-season-medal"><summary><span class="ps-medal" style="background-image:url('${SEASON_MEDAL}');background-size:100% 100%;--rx:.5;--ry:.055" aria-hidden="true"><i>${gradeRoman(m.grade)}</i></span><span>${esc(t('meta.reward.medal'))} · ${esc(t('profile.grade', { grade: gradeRoman(m.grade) }))}</span></summary><div>${esc(terms)}</div></details>`;
+  }).join('');
 const LOOK_NAME: Record<ProfileLookId, string> = {
   frontier_officer_portrait: 'meta.reward.portrait',
   frontier_portrait_frame: 'meta.reward.portrait_frame',
@@ -230,7 +243,7 @@ export function profileStudioHtml(profile: PlayerProfile, state: StudioState, ca
     })
     .join('')}</div>`;
   const season = seasonMedalsHtml(profile);
-  const publicMedals = `<div class="ps-public-medals">${season}${worn.length ? worn.map((id) => `<div>${emblem(id, profile)}<span>${esc(medalName(id, profile))}</span></div>`).join('') : season ? '' : `<p>${t('profile.no-worn')}</p>`}</div>`;
+  const publicMedals = `<div class="ps-public-medals">${season}${worn.length ? worn.map(id => publicMedal(id, profile)).join('') : season ? '' : `<p>${t('profile.no-worn')}</p>`}</div>`;
   const tab = state.tab ?? 'portrait';
   const tabs = `<div class="ps-tabs" role="tablist" aria-label="${esc(t('profile.tabs'))}">${PROFILE_TABS.map((id) => `<button type="button" role="tab" id="ps-tab-${id}" data-pstab="${id}" aria-controls="ps-panel-${id}" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}">${t(TAB_KEY[id])}</button>`).join('')}</div>`;
   const panel = (id: ProfileTab, html: string): string =>
