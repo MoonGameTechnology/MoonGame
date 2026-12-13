@@ -349,7 +349,7 @@ body:not(.mobile-ui) #dp-search::placeholder{color:transparent;}
 @media (max-width:540px){
   .rk-open{gap:6px;padding:5px 3px;}
   .rk-row .rk-sc i,.rk-you{display:none;}
-  .rk-unit{display:block;text-transform:uppercase;}
+  .rk-unit{display:block;}
   .rk-card .rk-sc{white-space:normal;overflow-wrap:anywhere;}
   .rk-sc,.rk-txt b{font-size:14px;}
   .rk-search input{font-size:14px;}
