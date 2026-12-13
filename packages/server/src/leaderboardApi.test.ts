@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { MemoryProfileStore } from './profileStore';
+import { defaultAppearance } from '@void/protocol';
 import Fastify from 'fastify';
 import { rankCorps, registerLeaderboardApi, type BoardView } from './leaderboardApi';
 import { MemoryCommanderStore, MemoryCorpStore, MemoryUserStore } from './store';
@@ -82,15 +84,16 @@ describe('RANK-1 — хранилище очков командира', () => {
 });
 
 /** Wire the route over memory stores; returns the app plus a seeded identity. */
-async function wire(opts: { withCorps?: boolean } = {}) {
+async function wire(opts: { withCorps?: boolean; limit?: number } = {}) {
   const app = Fastify();
   const commanders = new MemoryCommanderStore();
+  const profiles = new MemoryProfileStore();
   const users = new MemoryUserStore();
   const corps = opts.withCorps === false ? undefined : new MemoryCorpStore();
   const made = await users.createUser('Vasya', 'x');
   const me = made.ok ? made.userId : '';
   registerLeaderboardApi(app, {
-    commanders,
+    commanders, profiles, limit: opts.limit,
     users,
     corps,
     identify: (request) =>
@@ -98,7 +101,7 @@ async function wire(opts: { withCorps?: boolean } = {}) {
         request.headers.authorization === 'Bearer ok' ? { accountId: me, login: 'Vasya' } : null,
       ),
   });
-  return { app, commanders, users, corps, me };
+  return { app, commanders, profiles, users, corps, me };
 }
 
 describe('RANK-1 — маршрут /leaderboard', () => {
@@ -126,10 +129,37 @@ describe('RANK-1 — маршрут /leaderboard', () => {
     const body = res.json() as { players: BoardView; corps: BoardView };
     expect(body.players.rows.map((r) => r.name)).toEqual(['Petya', 'Vasya']);
     expect(body.players.rows[1]!.me).toBe(true); // своя строка помечена на месте
-    expect(body.players.me).toEqual({ rank: 2, score: 50, name: 'Vasya' });
+    expect(body.players.me).toEqual({ rank: 2, score: 50, name: 'Vasya', portrait: 1, corpName: 'Флот', corpId: body.corps.rows[0]!.corpId });
     expect(body.corps.rows[0]!.name).toBe('Флот');
     expect(body.corps.rows[0]!.me).toBe(true);
     await app.close();
+  });
+
+  it('searches past the first page with global places, portraits and public affiliations only', async () => {
+    const { app, commanders, profiles, users, corps, me } = await wire({ limit: 1 });
+    try {
+      const other = await users.createUser('VasyaPlus', 'x');
+      if (!other.ok) throw Error('fixture');
+      await commanders.creditMatch('search', [{ accountId: other.userId, xp: 900 }, { accountId: me, xp: 100 }]);
+      await profiles.save(me, { ...defaultAppearance(), portrait: 9 });
+      await corps!.createCorp('Альфа', other.userId, 'VasyaPlus');
+      const created = await corps!.createCorp('Флот', me, 'Vasya', 100, 'wolf');
+      if (!created.ok) throw Error('fixture');
+      const request = (q: string) => app.inject({ method: 'GET', url: '/leaderboard?q=' + encodeURIComponent(q),
+        headers: { authorization: 'Bearer ok' } });
+      const response = (await request('vAsYa')).json();
+      expect(response.players.rows).toEqual([{ name: 'Vasya', rank: 2, score: 100, me: true,
+        portrait: 9, corpId: created.corpId, corpName: 'Флот', emblemId: 'wolf' }]);
+      expect(response.players.total).toBe(2);
+      expect((await request('ЛоТ')).json().corps.rows[0]).toMatchObject({ name: 'Флот', rank: 1, emblemId: 'wolf' });
+      await corps!.setRole(created.corpId, me, 'recruit');
+      const pending = (await request('sYa')).json();
+      expect(pending.players.me.corpId).toBeUndefined();
+      expect(pending.corps.me.name).toBeNull();
+      expect((await request('%')).json().players.rows).toEqual([]);
+      expect((await request('x'.repeat(65))).statusCode).toBe(400);
+      expect((await request('x\0')).statusCode).toBe(400);
+    } finally { await app.close(); }
   });
 
   it('без корп-хранилища доска корпораций ПУСТАЯ, а не отсутствующая', async () => {

@@ -1,3 +1,4 @@
+export * from './leaderboard';
 export * from './cardWheel';
 export * from './webAdConsent';
 export * from './matchPurchases';

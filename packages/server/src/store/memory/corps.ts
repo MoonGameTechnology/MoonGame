@@ -80,6 +80,13 @@ export class MemoryCorpStore implements CorpStore {
     this.memberNonces.delete(accountId);
   }
 
+  async affiliationsOf(ids: readonly string[]) {
+    return ids.flatMap(accountId => {
+      const m = this.members.get(accountId);
+      return m && m.role !== 'recruit' ? [{ accountId, corpId: m.corpId }] : [];
+    });
+  }
+
   monumentsOf(ids: readonly string[]): Promise<string[]> {
     if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => typeof id !== 'string')) return Promise.resolve([]);
     return Promise.resolve(ids.filter((id) => this.corps.has(id) && publicCorpFacilities(this.infrastructureStates.get(id) ?? null, Date.now()).monument));
