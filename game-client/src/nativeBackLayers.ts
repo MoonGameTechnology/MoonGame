@@ -9,6 +9,7 @@ function diplomacyDialog(): HTMLDialogElement | null {
   const dialog = document.querySelector<HTMLDialogElement>('dialog.tr-dialog[open]');
   return dialog?.open === true ? dialog : null;
 }
+const profileAward = () => document.getElementById('profile-award') as HTMLDialogElement | null;
 export const NATIVE_BACK_LAYERS: BackLayer[] = [
   heroRewardBackLayer('hero-reward'),
   heroRewardBackLayer('match-hero-reward'),
@@ -16,4 +17,5 @@ export const NATIVE_BACK_LAYERS: BackLayer[] = [
   { id: 'fortress-order', isOpen: isFortressDialogOpen, close: closeFortressDialog },
   { id: 'defector-offer', isOpen: isDefectorDialogOpen, close: closeDefectorDialog },
   { id: 'chat-diplomacy', isOpen: () => !!diplomacyDialog(), close: () => diplomacyDialog()?.close() },
+  { id: 'profile-award', isOpen: () => profileAward()?.open === true, close: () => profileAward()?.close() },
 ];

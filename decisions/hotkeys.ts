@@ -101,6 +101,7 @@ export const HOTKEY_SILENT_LAYERS: readonly string[] = [
   'fortress-order',
   'defector-offer',
   'chat-diplomacy',
+  'profile-award',
   'comic',
   'maploading',
   'intro',

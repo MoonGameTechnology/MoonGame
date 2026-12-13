@@ -459,6 +459,31 @@ function paintPublicCorporation(
     root.querySelector<HTMLElement>('[data-profile-corp-back]')?.focus({ preventScroll: true });
 }
 
+/** Keep the sheet and its scroll position intact, including when a late profile
+ * refresh replaces the original tile while the player reads the requirements. */
+function openAward(root: HTMLElement, tile: HTMLButtonElement): void {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'profile-award';
+  dialog.setAttribute('aria-label', tile.getAttribute('aria-label')!);
+  dialog.innerHTML = `<div><button type="button" class="btn-x" autofocus aria-label="${esc(t('card.close'))}">✕</button></div>`;
+  const content = dialog.querySelector('div')!;
+  content.append(
+    tile.querySelector('.ps-medal')!.cloneNode(true),
+    tile.querySelector('template')!.content.cloneNode(true),
+  );
+  const close = content.querySelector('button')!;
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || event.target === close) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    root.querySelector<HTMLElement>(`[data-award="${CSS.escape(tile.dataset.award!)}"]`)?.focus({ preventScroll: true });
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /** Wire the dossier up. Call once at boot (it attaches the overlay's click delegate);
  *  `open()` is what the hub strip and the in-match player card call. */
 export function initProfile(host: ProfileHost): {
@@ -725,6 +750,8 @@ export function initProfile(host: ProfileHost): {
 
   host.root().addEventListener('click', (ev) => {
     const tg = ev.target as HTMLElement;
+    const award = tg.closest<HTMLButtonElement>('[data-award]');
+    if (award) return openAward(host.root(), award);
     if (tg.closest('[data-profile-corp-back]')) {
       close();
       return;

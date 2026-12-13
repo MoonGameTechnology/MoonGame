@@ -86,6 +86,7 @@ export const EXTRA_LAYERS: readonly string[] = [
   'fortress-order',
   'defector-offer',
   'chat-diplomacy',
+  'profile-award',
   'chain',
   'aim',
   'rail',

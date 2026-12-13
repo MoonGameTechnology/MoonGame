@@ -50,10 +50,25 @@ describe('profile editor and public portrait', () => {
     const cloth = (html: string) => /<div class="ps-cloth".*?<\/div>/.exec(html)?.[0];
     expect(cloth(preview)).toBe(cloth(publicView));
     expect(publicView).not.toMatch(/data-portrait=|data-slot=|data-medal=|data-ps=/);
-    expect(publicView).toContain('<details><summary>');
-    expect(publicView).toContain('class="earned">II · 10');
+    for (const html of [publicView, preview]) {
+      expect(html).toContain('data-award="first" aria-haspopup="dialog"');
+      expect(html).toContain('<span class="ar-art"><span class="ps-medal"');
+      expect(html).toContain('<template><h3>');
+      expect(html).toContain('class="earned" aria-current="true">II · 10');
+      expect(html).not.toMatch(/<details|<summary/);
+    }
     expect(publicView).toContain('>II</i>');
     expect(publicView).not.toContain('>III</i>');
+  });
+  it('opens a single-class award with its own requirement and no extra thresholds', () => {
+    setLocale('ru');
+    const slots = [...profile.slots];
+    slots[0] = 'tutorial';
+    const html = profileStudioHtml({ ...profile, slots, progress: { tutorial: 1 } }, { ...state, owner: false });
+    expect(html).toContain('data-award="tutorial" aria-haspopup="dialog"');
+    expect(html).toContain('<b>Выпускник академии</b><small>III степень</small>');
+    expect(html).toContain('Обучение пройдено целиком');
+    expect(html).not.toContain('ps-goals');
   });
   it('pins the first five and folds the next ten into two ribbon rows', () => {
     const full = { ...profile, slots: PROFILE_MEDALS.map((m) => m.id) };
@@ -241,6 +256,7 @@ describe('season looks on the card (owner 2026-11-26)', () => {
     setLocale('ru');
     const html = profileStudioHtml(dressed, { ...state, owner: false });
     expect(html).toContain('ps-season-medal');
+    expect(html).toContain('data-award="season-frontier_fleet_2026" aria-haspopup="dialog"');
     expect(html).toContain('Пограничный флот · Уровень 50 · Флотский пропуск');
     expect(html).toContain('Медаль сезона · I степень');
     expect(html).not.toContain('data-look=');

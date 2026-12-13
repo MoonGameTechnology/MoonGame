@@ -292,7 +292,7 @@
   box-shadow: inset 0 0.32cqi #b3a58177, inset 0.26cqi 0 #fce4b967, inset -0.4cqi 0 #0006;
 }
 .ps-stage .ps-medal,
-:is(#profile, #medal-rewards) .ps-medal {
+:is(#profile, #medal-rewards, #profile-award) .ps-medal {
   position: relative;
   display: inline-block;
   width: 34px;
@@ -301,7 +301,7 @@
   background-repeat: no-repeat;
   flex: none;
 }
-:is(#profile, #medal-rewards) .ps-medal i {
+:is(#profile, #medal-rewards, #profile-award) .ps-medal i {
   position: absolute;
   top: 11%;
   left: 32%;
@@ -311,7 +311,7 @@
   align-items: center;
   justify-content: center;
   font:
-    600 7px Georgia,
+    600 12px Georgia,
     serif;
   color: #e9d8ad;
   background: linear-gradient(#b6a780, #706246);
@@ -319,6 +319,8 @@
   text-shadow: 0 0.5px 0.3px #18120a;
   box-shadow: 0 0.4px 0.5px #0008;
 }
+/* The tiny numeral belongs to the original 34px badge on the tunic. */
+:is(#profile, #medal-rewards) .ps-medal i { font-size: 7px; }
 /* Hang from the ribbon hook, not the differently padded centres of the atlas cells. */
 :is(#profile, .ps-stage) .ps-pin .ps-medal {
   position: absolute;
@@ -569,52 +571,95 @@
 #profile .ps-collection .locked::after {
   background: linear-gradient(90deg, var(--sf-dim) var(--p, 0%), var(--sf-edge) var(--p, 0%));
 }
+/* Public profile and owner preview share the Arsenal's square art well.
+   Equal tracks keep the art and grade aligned even with wrapped names. */
 #profile .ps-public-medals {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
-  align-items: start;
+  grid-auto-rows: 1fr;
   gap: 10px;
 }
 #profile .ps-public-medals > p { grid-column: 1 / -1; }
-#profile .ps-public-medals details {
-  border: 1px solid var(--sf-edge);
-  border-radius: 12px;
-  background: var(--sf-card);
-  font-size: 14px;
+#profile .ps-public-medals .ps-award {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 6px 9px;
   text-align: center;
+  font-size: 14px;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
-#profile .ps-public-medals summary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 6px;
-  cursor: pointer;
-  border-radius: inherit;
-  line-height: 1.3;
+#profile .ps-award .ar-art { --rar: var(--cyan-dim); }
+#profile .ps-season-medal .ar-art { --rar: var(--cur-sovereigns); }
+#profile .ps-award .ps-medal {
+  position: absolute;
+  width: 69%;
+  filter: drop-shadow(0 4px 5px #0008);
 }
-#profile .ps-public-medals summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border: solid var(--sf-dim);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+#profile .ps-award b {
+  align-self: start;
+  color: var(--sf-hi);
+  font-size: clamp(12px, 10.5cqi, 14px);
+  text-wrap: balance;
 }
-#profile .ps-public-medals details[open] summary::after { transform: rotate(225deg); }
-#profile .ps-public-medals summary::-webkit-details-marker { display: none; }
-#profile .ps-public-medals summary > span:last-child { min-height: 2.6em; }
-#profile .ps-public-medals .ps-medal { width: 44px; }
-#profile .ps-public-medals summary:focus-visible { outline: 2px solid #65e6de; }
-#profile .ps-public-medals details[open] { border-color: #65e6de; }
-#profile .ps-public-medals details > div {
-  padding: 10px;
-  border-top: 1px solid var(--sf-edge);
-  line-height: 1.4;
+#profile .ps-award small { font-size: 13px; color: #ffda92; }
+#profile .ps-award .ps-medal i { font-size: 12px; }
+#profile-award {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--sf-edge-hi);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 0%, #163848, #081822 65%);
+  color: var(--sf-text);
+  font: 15px/1.4 var(--sf-font);
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 16px 54px #000a;
 }
-#profile .ps-public-medals details > div span { display: block; margin-top: 4px; }
-#profile .ps-public-medals .earned { color: #ffda92; font-weight: bold; }
+#profile-award::backdrop { background: #010812ba; }
+#profile-award > div { padding: 16px 18px 20px; }
+#profile-award .btn-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+#profile-award .ps-medal { width: min(94px, 23dvh); }
+#profile-award h3 { margin: 4px 0 14px; color: var(--sf-hi); font-size: 18px; }
+#profile-award h3 small { display: block; margin-top: 2px; color: #ffda92; font-size: 14px; }
+#profile-award strong { color: var(--sf-accent); font-size: 14px; }
+#profile-award p { margin: 4px 0 0; }
+#profile-award .ps-goals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+#profile-award .ps-goals span {
+  padding: 7px 2px;
+  border-radius: 8px;
+  background: var(--sf-inset);
+  color: var(--sf-dim);
+}
+#profile-award .ps-goals .earned {
+  box-shadow: inset 0 0 0 1px #ffda92;
+  color: #ffda92;
+  font-weight: bold;
+}
 /* Save and Cancel: a bar under the dossier, aligned with its column. */
 #profile .ps-savebar {
   flex: 0 0 auto;
