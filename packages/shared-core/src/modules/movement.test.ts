@@ -208,13 +208,14 @@ describe('movement + economy — real-time end to end', () => {
 });
 
 describe('movement — routing along lanes (the map graph)', () => {
-  it('routes hop by hop along the shortest lane path to a distant planet', () => {
+  it.each([false, true])('preserves attack approach %s along the shortest lane path', (attack) => {
     const kernel = createKernel([movementModule]);
     const st = baseState(chainABC(), [fleet('F', 'p1', 'A', ['scout'])]);
-    const ordered = okApply(kernel.applyAction(st, move('F', 'C'), ctx(0)));
+    const ordered = okApply(kernel.applyAction(st, { ...move('F', 'C'), payload: { fleetId: 'F', to: 'C', attackApproach: attack } }, ctx(0)));
     expect(ordered.state.fleets.F?.movement?.to).toBe('B'); // first hop
 
     const atB = okAdvance(kernel.advanceTo(ordered.state, ctx(3 * HOUR)));
+    expect(!!atB.state.fleets.F?.movement?.attackApproach).toBe(attack);
     expect(atB.state.fleets.F?.movement?.to).toBe('C'); // continued to the next hop
     expect(atB.events.map((e) => e.type)).toContain('fleet.transit');
 

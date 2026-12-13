@@ -132,7 +132,7 @@ import { isSectorZeroRun } from './sectorRun';
 import { catalogPortraitHtml } from './shipArt';
 import { splitOne, SQUADRON_KIND_KEY, squadronCallsignOf, squadronCards } from './squadronPanel';
 import { termBody } from './termTip';
-import { estimatedRouteArrival } from './travelEta';
+import { fleetRouteArrival } from './fleetRouteTime';
 import { unitGlyphSvg } from './unitGlyphs';
 import { veteranTag } from './veteranChevrons';
 import { gatedOrder, wingOrder, wingOrdersHtml } from './wingOrders';
@@ -814,9 +814,7 @@ function fleetRouteHtml(f: Fleet, boosted: boolean): string {
   if (f.movement) {
     const mv = f.movement;
     const dest = journeyDestination(mv);
-    const arrivesAt = mv.path?.length || dest !== mv.to
-      ? estimatedRouteArrival(s, f, mv, ctx(s.time, s), boosted)
-      : mv.arrivesAt;
+    const arrivesAt = fleetRouteArrival(s, f, mv, boosted);
     return `<div class="row">${t('side.fleet.enroute', { dest: `<b>${esc(placeName(dest))}</b>` })} <b class="pn-eta" data-fleet="${esc(f.id)}" data-arrive="${arrivesAt}"${arrivesAt > mv.arrivesAt ? ' data-estimated' : ''}>…</b>${boosted ? ' <span class="dim">⚡</span>' : ''}</div>`;
   }
   if (f.edge) {

@@ -45,6 +45,7 @@ function cancelPursuit(h: HandlerContext, fleetId: string): void {
 
 /** A target a `fleet.move` can aim at: a node, or a continuous point on a lane. */
 interface MovePayload {
+  attackApproach?: true;
   fleetId: string;
   /** Destination node. */
   to?: string;
@@ -163,6 +164,7 @@ function beginLeg(
   hops: PlanetId[],
   startT: number,
   parkT: number,
+  attackApproach = false,
 ): boolean {
   const nextHop = hops[0];
   const origin = h.state.planets[fromId];
@@ -196,6 +198,7 @@ function beginLeg(
   const border = travel.borderT === undefined || travel.beforeBorder === undefined ? undefined
     : { t: travel.borderT, at: h.ctx.now + hoursToMs(h.ctx, travel.beforeBorder / speed) };
   fleet.movement = {
+    ...(attackApproach && { attackApproach: true }),
     from: fromId,
     to: nextHop,
     departedAt: h.ctx.now,
@@ -528,7 +531,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.16.0',
+  version: '1.17.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -616,6 +619,7 @@ export const movementModule: GameModule = {
         fleet.resume = edge
           ? { toEdge: { from: edge.from, to: edge.to, t: edge.t }, ordered: true }
           : { to: payload.to!, ordered: true };
+        if (payload.attackApproach === true) fleet.resume.attackApproach = true;
         return null;
       }
       plan = legal.plan;
@@ -627,7 +631,7 @@ export const movementModule: GameModule = {
         if (fleet.edge) h.emit('fleet.parked', { fleetId: fleet.id, edge: fleet.edge });
         return null;
       }
-      if (!beginLeg(h, fleet, plan.fromId, plan.hops, plan.startT, plan.parkT)) {
+      if (!beginLeg(h, fleet, plan.fromId, plan.hops, plan.startT, plan.parkT, payload.attackApproach === true)) {
         return 'E_FLEET_IMMOBILE';
       }
       if (!fleet.movement) return null; // discovery at departure may already cancel the order
@@ -650,9 +654,7 @@ export const movementModule: GameModule = {
       const { fleetId, playerId } = args;
       const fleet = h.state.fleets[fleetId];
       if (!fleet || fleet.owner !== playerId) return 'E_NO_FLEET';
-      const target: MovePayload =
-        'toEdge' in args ? { fleetId, toEdge: args.toEdge } : { fleetId, to: args.to };
-      return setCourse(h, fleet, target, playerId, args.stopAtBorder === true);
+      return setCourse(h, fleet, args, playerId, args.stopAtBorder === true);
     });
 
     api.onAction('fleet.move', (action, h) => {
@@ -797,7 +799,7 @@ export const movementModule: GameModule = {
         // A closed border ahead stops the fleet at the fork, as a stop ordered there would.
         if (
           haltAtBorder(h, fleet, null, next, legEndT(h.state, at, next, remaining[1], startT, parkT)) ||
-          !beginLeg(h, fleet, at, remaining, startT, parkT)
+          !beginLeg(h, fleet, at, remaining, startT, parkT, mv.attackApproach)
         ) {
           // Nothing left to fly — the journey ends AT this fork (a stop ordered there,
           // ROADS-3) — or it cannot go on (speed 0 / a node gone): stop at the fork, on the
@@ -823,7 +825,7 @@ export const movementModule: GameModule = {
         // collision starts a battle, it nulls this fleet's movement and this
         // next leg's scheduled arrival is ignored.
         h.emit('fleet.transit', { fleetId, at });
-        if (!fleet.battleId && !beginLeg(h, fleet, at, remaining, 0, parkT)) {
+        if (!fleet.battleId && !beginLeg(h, fleet, at, remaining, 0, parkT, mv.attackApproach)) {
           h.emit('fleet.stranded', { fleetId, at });
         }
       }

@@ -63,6 +63,7 @@ export interface StrikeTrail {
   at: XY;
   leg: ShuttleStrike['leg'];
   arrivesAt: number;
+  attack?: true;
   patrolRadius?: number;
   /** Сколько бортов идёт — подпись значка. */
   machines: number;
@@ -115,7 +116,7 @@ function lerp(a: XY, b: XY, k: number): XY {
 /** Трассы, которые карта имеет право показать этому игроку. */
 export function strikeTrails(
   strikes: readonly ShuttleStrike[] | undefined,
-  opts: { me: string; now: number; basePos: BasePos },
+  opts: { me: string; now: number; basePos: BasePos; hostileLanding?: (id: string) => boolean },
 ): StrikeTrail[] {
   const out: StrikeTrail[] = [];
   for (const st of strikes ?? []) {
@@ -124,12 +125,15 @@ export function strikeTrails(
     if (!home) continue; // правило 6
     const [from, to] = strikeLeg(st, home); // правила 5 и 2а
     const k = strikeProgress(st, opts.now);
+    const attack = st.leg === 'out' && (st.target.kind === 'fleet' ||
+      (st.target.kind === 'planet' && (!st.cargo?.length || opts.hostileLanding?.(st.target.id))));
     out.push({
       id: st.id,
       from,
       to,
       at: lerp(from, to, k),
       leg: st.leg,
+      ...(attack ? { attack: true as const } : {}),
       arrivesAt: st.arrivesAt,
       ...(st.leg === 'patrol' && st.patrol ? { patrolRadius: st.patrol.radius } : {}),
       machines: st.units.reduce((n: number, u) => n + Math.max(0, u.count), 0),

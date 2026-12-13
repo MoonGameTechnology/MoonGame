@@ -100,7 +100,7 @@ export const DEV_MODULES: GameModule[] = GAME_MODULES;
  *  differ from the ones it started with, and a reducer that now reads `owner` where
  *  the saved order says `seller` is exactly that (CONV-9). Refusing the load is the
  *  cheap, honest outcome; silently misreading the book is not. */
-export const MODULE_MANIFEST_VERSION = '146'; // AvA copy reservations and completion wear.
+export const MODULE_MANIFEST_VERSION = '147'; // Preserve attack route indicators across movement legs.
 // 145: Flagship module orders are disabled in new matches only.
 // 141: Oversized fleets travel at their formation efficiency.
 // 138: Sequential production and scout passage through planetary orbits.

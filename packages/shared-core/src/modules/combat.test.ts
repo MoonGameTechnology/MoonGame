@@ -969,9 +969,10 @@ it('holds a new course during battle and departs as soon as the opponent retreat
   expect(held.fleets.D2).toMatchObject({ location: 'P', movement: null, resume: { to: 'Q', ordered: true } });
   expect(held.fleets.D2?.battleId).toBe(engaged.fleets.A?.battleId);
   const edge = { from: 'P', to: 'Q', t: 0.4 };
-  const replaced = okApply(kernel.applyAction(held, { ...order, payload: { fleetId: 'D2', toEdge: edge } }, ctx(0))).state;
+  const replaced = okApply(kernel.applyAction(held, { ...order, payload: { fleetId: 'D2', toEdge: edge, attackApproach: true } }, ctx(0))).state;
   expect(kernel.applyAction(replaced, move('D2', 'missing', 'p2'), ctx(0)).ok).toBe(false);
   const leaving = okApply(kernel.applyAction(replaced, retreat('A'), ctx(0))).state;
+  expect(leaving.fleets.D2?.movement?.attackApproach).toBe(true);
   const parked = okAdvance(kernel.advanceTo(leaving, ctx(leaving.fleets.D2!.movement!.arrivesAt))).state;
   expect(parked.fleets.D2?.edge).toEqual(edge);
   const cancelled = okApply(kernel.applyAction(held, stop('D2', 'p2'), ctx(0))).state;

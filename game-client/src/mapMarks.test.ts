@@ -474,8 +474,8 @@ describe('плашки перевозки на карте', () => {
 });
 
 describe('REFM-234 — ракеты и мины', () => {
-  it('летящая ракета: пунктир от неё к точке цели цветом владельца; чужая подписана, пока карта крупна; без полёта и в тумане — нет', async () => {
-    const { marks, palette, geo, camera, t, env, frame, home, next, at, put } = await boot();
+  it('летящая ракета: пунктир от неё к точке цели красным; чужая подписана, пока карта крупна; без полёта и в тумане — нет', async () => {
+    const { marks, geo, camera, t, env, frame, home, next, at, put } = await boot();
     const { drawFlightTags } = await import('./flightTag');
     const flight = { from: { ...home.position }, to: { ...next.position }, departedAt: env.world.time, arrivesAt: env.world.time + 3_600_000 };
     const foe = put({ ...squad('m:p2', 'p2', home.id, 'missile'), flight } as Fleet);
@@ -484,7 +484,7 @@ describe('REFM-234 — ракеты и мины', () => {
     const from = at(geo.fleetPos(foe)!);
     expect(frame.named('moveTo')[0]!.args).toEqual([from.x, from.y]);
     expect(frame.named('lineTo')[0]!.args).toEqual([at(next.position).x, at(next.position).y]);
-    expect(frame.named('stroke')[0]!.stroke).toBe(palette.ownerColor('p2'));
+    expect(frame.named('stroke')[0]!.stroke).toMatch(/^rgba\(255,90,77,/);
     expect(frame.named('fillText').map((k) => k.args[0])).toEqual([t('mine.incoming'), '1:00:00']);
     // Мелкая карта — без подписи.
     frame.calls.length = 0;
@@ -498,7 +498,7 @@ describe('REFM-234 — ракеты и мины', () => {
     put({ ...foe, owner: 'p1' });
     marks.drawMissiles();
     drawFlightTags(frame.ctx);
-    expect(frame.named('stroke')[0]!.stroke).toBe(palette.ownerColor('p1'));
+    expect(frame.named('stroke')[0]!.stroke).toMatch(/^rgba\(255,90,77,/);
     expect(frame.named('fillText').at(-1)?.args[0]).toBe('1:00:00');
     frame.calls.length = 0;
     put({ ...foe, flight: undefined });
