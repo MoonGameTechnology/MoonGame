@@ -34,12 +34,15 @@ export function heroWindowLayout(
     `<details class="pw-hero-dossier"><summary aria-label="${t('production.info')}">${INFO_ICON}<span>${t('hero.person.dossier')}</span></summary>${overview}</details></article></div>`;
 }
 
-/** Hardware keeps the same tile/picker idiom as ordinary ship fittings. */
-export function productionHeroEquipment(hero: Hero, hull: string, slots: string, pool: string, caption: string, faction?: string): string {
+export function heroShipStats(hero: Hero, hull: string): string {
   const values = heroFlagshipStats(hero, hull);
   const labels = { hp: 'production.stat.hp', attack: 'production.stat.attack', defense: 'production.stat.defense-short', speed: 'production.stat.speed-short' };
-  const stats = `<div class="pw-compare pw-hardware-stats">${(['hp','attack','defense','speed'] as const).map(key => `<span data-pw-hardware-stat="${key}" data-hero="${esc(hero.id)}" data-value="${values[key] ?? 0}"><small>${t(labels[key])}</small><b>${values[key] ?? 0}</b></span>`).join('')}</div>`;
-  return `<details class="pw-hero-equipment" open data-hero="${esc(hero.id)}"><summary>${t('production.hero-equip')}</summary><div class="pw-hardware-current">${catalogPortraitHtml('u', hull, data, 'portrait', faction)}<span><b>${esc(displayUnit(hull))}</b><small>${caption}</small></span></div><button class="btn-second pw-hardware-hull" data-pw-hardware-hull>${t('production.flagship-picker')}</button>${stats}<div class="pw-hardware-stage">${catalogPortraitHtml('u', hull, data, 'portrait', faction)}<div class="hx-bays pw-hardware-bays">${slots}</div></div><section class="pw-hardware-pool" data-hero="${esc(hero.id)}" hidden><header class="pw-module-heading">${t('production.module-pool')}</header><div class="pw-hardware-options">${pool || t('hero.abil.empty')}</div></section><p class="pw-hardware-note">${t('production.hero-equipment-note')}</p></details>`;
+  return `<div class="pw-compare pw-hardware-stats">${(['hp','attack','defense','speed'] as const).map(key => `<span data-pw-hardware-stat="${key}" data-hero="${esc(hero.id)}" data-value="${values[key] ?? 0}"><small>${t(labels[key])}</small><b>${values[key] ?? 0}</b></span>`).join('')}</div>`;
+}
+
+/** Hardware keeps the same tile/picker idiom as ordinary ship fittings. */
+export function productionHeroEquipment(hero: Hero, hull: string, slots: string, pool: string, caption: string, faction?: string): string {
+  return `<details class="pw-hero-equipment" open data-hero="${esc(hero.id)}"><summary>${t('production.hero-equip')}</summary><div class="pw-hardware-current">${catalogPortraitHtml('u', hull, data, 'portrait', faction)}<span><b>${esc(displayUnit(hull))}</b><small>${caption}</small></span></div><button class="btn-second pw-hardware-hull" data-pw-hardware-hull>${t('production.flagship-picker')}</button>${heroShipStats(hero, hull)}<div class="pw-hardware-stage">${catalogPortraitHtml('u', hull, data, 'portrait', faction)}<div class="hx-bays pw-hardware-bays">${slots}</div></div><section class="pw-hardware-pool" data-hero="${esc(hero.id)}" hidden><header class="pw-module-heading">${t('production.module-pool')}</header><div class="pw-hardware-options">${pool || t('hero.abil.empty')}</div></section><p class="pw-hardware-note">${t('production.hero-equipment-note')}</p></details>`;
 }
 
 export function productionHardwareEmpty(slot: string, label: string, disabled: boolean): string {

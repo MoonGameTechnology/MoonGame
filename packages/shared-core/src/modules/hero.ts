@@ -611,7 +611,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '5.3.0', // One refit rule: reserve free, dead for resources, a living ship at the capital for resources and time (HPR-1.6.1).
+  version: '5.4.0', // New matches disable flagship modules. Older matches retain the refit rule.
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -985,9 +985,7 @@ export const heroModule: GameModule = {
     // two budgets from two sources: abilities from the grade (`skillSlots`), bays from
     // the HULL plus the grade's `moduleSlots` bonus (§0.38).
     //
-    // The set lives on the HERO, so it outlives the ship: death destroys the fleet and
-    // the stack, and `deployHero` stamps the kit back onto the hull it forms. That is
-    // the whole reason the field is not on the stack.
+    // Legacy matches keep the kit on the hero across deaths and redeployments.
     //
     // Where and at what price a change lands — reserve free, dead for resources, a living
     // ship only at the capital for resources and time — is the one refit rule of every kit
@@ -998,6 +996,7 @@ export const heroModule: GameModule = {
         return h.reject('E_BAD_PAYLOAD');
       }
       const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
+      if (h.state.match.flagshipModules === false) return h.reject('E_NOT_ALLOWED');
       const arsenal = h.state.players[action.playerId]?.arsenal;
       if (arsenal && !arsenal.modules.includes(moduleId)) return h.reject('E_NOT_OWNED');
       const unit = heroShipUnit(h, hero);
@@ -1039,6 +1038,7 @@ export const heroModule: GameModule = {
         return h.reject('E_BAD_PAYLOAD');
       }
       const { target: hero, commit } = heroForChange(h, action.playerId, heroId);
+      if (h.state.match.flagshipModules === false) return h.reject('E_NOT_ALLOWED');
       const installed = hero.modules ?? [];
       if (!installed.includes(moduleId)) return h.reject('E_NO_MODULE');
       hero.modules = installed.filter((id) => id !== moduleId);

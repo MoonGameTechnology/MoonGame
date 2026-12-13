@@ -333,7 +333,7 @@ describe('Galactic War independent training maps', () => {
       }
       case 'flagship-support': {
         const heroId = guideHero(state(), 'p1')!.id;
-        act('hero.install', { heroId, moduleId: 'ion_engine' });
+        expect(state().match.flagshipModules).toBe(false);
         act('hero.spawn', { heroId, at: home });
         until((s) => !!guideHeroFleet(s, 'p1'));
         const fleetId = guideHeroFleet(state(), 'p1')!.id;

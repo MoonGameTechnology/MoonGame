@@ -10,6 +10,7 @@
  * и вид голограммы и тип сектора модуль получает хуками {@link initMapFleets}: они живут в
  * `main.ts`, и импорт оттуда был бы циклом. Слои зовёт кадр `renderMap()`.
  */
+import { commanderFace } from './commanderPortrait';
 import { effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
@@ -443,7 +444,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     const f = s.fleets[fleetId]!;
     const anchor = fleetAnchor(f);
     if (!anchor || !visible(anchor, 120)) continue;
-    const hit = drawHeroPortrait(cx, hero, anchor, ownerColor(f.owner), heroPortraitHits);
+    const hit = drawHeroPortrait(cx, hero, anchor, ownerColor(f.owner), heroPortraitHits, commanderFace(hero.archetype));
     if (hit) heroPortraitHits.push(hit);
   }
 }

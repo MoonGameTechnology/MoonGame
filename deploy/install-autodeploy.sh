@@ -142,6 +142,8 @@ fi
 
 # Validate recovery posture and stage the signed candidate BEFORE stopping the legacy unit.
 # An unavailable registry/verifier must not interrupt the working game.
+# The child shell expands its own positional arguments.
+# shellcheck disable=SC2016
 as_service bash -c '. "$1"; production_preflight "$2"' _ "$HERE/production-preflight.sh" "$STATE_DIR/server.env" \
   || die "production-preflight не пройден; работающий стек не остановлен"
 as_service rm -f "$STATE_DIR/prepared-release" "$STATE_DIR/prepared-image"

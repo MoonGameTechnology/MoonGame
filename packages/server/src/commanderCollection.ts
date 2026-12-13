@@ -3,6 +3,7 @@ import {
   grantHeroShards,
   grantAssemblyShards,
   HERO_COPY_SHARDS,
+  scientistThresholds,
   type HeroCollectionEntry,
   type MetaEconomyAccount,
 } from '@void/protocol';
@@ -11,16 +12,7 @@ import grades from '../../../data/heroGrades.json';
 import units from '../../../data/units.json';
 import { grantHullShards, hullShardsNeeded, flagshipHullThresholds, type FlagshipUnits } from './flagshipHulls';
 
-export const scientistThresholds: Readonly<Record<string, number>> = {
-  overseer: 100,
-  bastion_marshal: 100,
-  industrial_architect: 200,
-  wing_commodore: 200,
-  void_admiral: 300,
-  ordnance_savant: 300,
-  polymath: 400,
-  viceroy: 400,
-};
+export { scientistThresholds };
 
 export function scientistCollection(account: MetaEconomyAccount): Record<string, number> {
   return Object.fromEntries(

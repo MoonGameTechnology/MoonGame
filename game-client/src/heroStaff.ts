@@ -1,6 +1,6 @@
 import { activeCardRank, cardDescription, cardRankLabel, cardStats } from './heroCardLabels';
 import { isHeroCardId, isInnatePassiveCardId } from '../../packages/shared-core/src/util/heroCardSkills';
-import { heroWindowLayout, skillInformation, moduleInformation, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
+import { heroWindowLayout, skillInformation, moduleInformation, heroShipStats, productionHeroEquipment, productionHardwareEmpty } from './productionHeroLayout';
 import { effectChip } from './moduleEffect';
 import { canInstall } from '../../packages/shared-core/src/util/fitting';
 import { collectionArt } from './collectionArt';
@@ -58,6 +58,8 @@ import {
 } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
 import { heroGradeKey, heroIdentity } from '../../decisions/heroIdentity';
+import { commanderAppearance } from './commanderPortrait';
+import { paradePortrait } from './profileStudio';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { heroRingOf, ringedPortraitHtml } from './heroRingView';
 import { worldName } from './planetName';
@@ -248,11 +250,13 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
   const shown = heroWithPendingKit(state, hero);
   const locked = mode.kind === 'blocked';
   const refit = refitLineHtml(mode, res);
-  const ship = heroFlagshipHtml(state, shown, view.flagship) + heroShipHtml(shown, state.players[hero.owner], locked);
+  const hardware = state.match.flagshipModules !== false;
+  const ship = heroFlagshipHtml(state, shown, view.flagship) +
+    (hardware ? heroShipHtml(shown, state.players[hero.owner], locked) : heroShipStats(shown, heroHullOf(shown)));
 
 
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
-  return heroWindowLayout(chips, ident + refit, deploy, heroAbilitiesHtml(shown, state.time, innate, locked), ship, heroOverviewHtml(shown, state.time, innate, fleet, locked));
+  return heroWindowLayout(chips, ident + refit, deploy, heroAbilitiesHtml(shown, state.time, innate, locked), ship, heroOverviewHtml(shown, state.time, innate, hardware, fleet, locked));
 }
 
 /** Where and at what price a kit change goes right now (HPR-1.6.1/1.6.2) — said BEFORE the
@@ -597,13 +601,14 @@ function heroShipHtml(hero: HeroInst, owner: GameState['players'][string] | unde
 
 /** The overview tab — archetype line, a stat strip (abilities / ship bays)
  *  and the hero's live passive bonuses. */
-function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, fleet?: GameState['fleets'][string], locked = false): string {
+function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, hardware: boolean, fleet?: GameState['fleets'][string], locked = false): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const abil = (hero.abilities ?? []).filter((a) => a !== null).length;
   const identity = heroIdentity(hero.archetype);
+  const appearance = hero.archetype === 'commander' ? commanderAppearance() : undefined;
   const bio = hero.grade === 'main' ? t('hero.person.main.bio') : identity ? t(identity.bio) : '';
   let html =
-    `<section class="hx-person">${heroPortraitHtml(hero.archetype)}<div>` +
+    `<section class="hx-person">${appearance ? paradePortrait(appearance) : heroPortraitHtml(hero.archetype)}<div>` +
     `<h3>${esc(t('hero.person.dossier'))}</h3><p>${esc(bio)}</p>` +
     `<dl><dt>${t('hero.person.archetype')}</dt><dd>${esc(tData(def?.name ?? hero.archetype ?? ''))}</dd>` +
     `<dt>${t('hero.person.grade')}</dt><dd>${esc(t(HERO_GRADE_KEY[heroGradeKey(hero.grade)] ?? 'hero.grade.common'))}</dd>` +
@@ -612,10 +617,10 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
     `<div class="hx-note" style="margin-bottom:10px;">${esc(t(def?.description ?? ''))}</div>` +
     `<div class="hx-ov">` +
     `<div class="hx-ovc"><b>${abil}</b><span>${t('hero.stat.abilities')}</span></div>` +
-    `<div class="hx-ovc"><b>${(hero.modules ?? []).length}/${(() => {
+    (hardware ? `<div class="hx-ovc"><b>${(hero.modules ?? []).length}/${(() => {
       const b = heroBaysOf(hero);
       return b.weapon + b.defense + b.utility;
-    })()}</b><span>${t('hero.stat.modules')}</span></div>` +
+    })()}</b><span>${t('hero.stat.modules')}</span></div>` : '') +
     `</div>`;
   const bonuses = activePassivesOf(hero)
     .map(
@@ -709,7 +714,7 @@ export function initHeroStaff(host: HeroStaffHost): {
     if (hullApply) {
       const hero = host.state().heroes?.[hullApply.dataset.hflagapply!];
       const unit = hullApply.dataset.hull;
-      if (hero && unit) host.order(selectHeroFlagship(host.me(), hero.id, unit, retainedHeroModules(hero, unit)));
+      if (hero && unit) host.order(selectHeroFlagship(host.me(), hero.id, unit, host.state().match.flagshipModules === false ? [] : retainedHeroModules(hero, unit)));
       return 'repaint';
     }
     const htab = (tg.closest('[data-htab]') as HTMLElement | null)?.dataset.htab;
@@ -768,6 +773,7 @@ export function initHeroStaff(host: HeroStaffHost): {
       );
       return 'repaint';
     }
+    if (host.state().match.flagshipModules === false) return null;
     const installBtn = tg.closest('[data-hinstall]') as HTMLElement | null;
     if (installBtn) {
       host.order(

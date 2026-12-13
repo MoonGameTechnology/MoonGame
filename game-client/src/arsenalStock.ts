@@ -6,6 +6,8 @@
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
  * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
+import { paradePortrait } from './profileStudio';
+import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml } from './currencyIcons';
 import type {
   MetaEconomyView,
@@ -14,12 +16,14 @@ import type {
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { t, tData } from '../../localization/runtime';
 import { ARSENAL_CATEGORIES, type ArsenalCategory } from '../../decisions/arsenalShelf';
-import { glyph } from './marketParts';
+import { glyph, materialIcon } from './marketParts';
 import { data } from './gameData';
 import { AUCTION_OPEN } from './auctionGate';
 import { esc, nfmt } from './format';
 import { cardAmount, cardRarity } from './inventoryCard';
 import { cardFace, cardTime, shelfDockHtml } from './shelfKit';
+import { heroSkillLayout } from '../../packages/shared-core/src/util/heroSkillPreset';
+import { cardProgress, collectionRarity, rarityForReader } from './arsenalRarity';
 
 const svg = (body: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const CAT_ICON: Record<ArsenalCategory, string> = {
@@ -73,20 +77,23 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
     ? n > 0
       ? t(m.card.kind === 'speedup' ? 'arsenal.card.speedup.short' : m.card.resource ? 'arsenal.card.resources' : 'arsenal.card.resources.short')
       : t('arsenal.stock.zero')
-    : t('arsenal.material');
+    : '';
   return (
-    `<button type="button" class="ar-tile ar-sc${m.card ? ' card' : ''}${n > 0 ? '' : ' miss'}" data-ar-stock="${esc(m.id)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${m.card ? cardFace(m.card) : glyph('material')}${n > 0 ? `<b class="ar-n">${nfmt(n)}</b>` : ''}</span>` +
-    `<span class="ar-nm">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</span><span class="ar-sub">${esc(sub)}</span></button>`
+    `<button type="button" class="ar-tile ar-sc${m.card ? ' card' : ' ar-material'}${n > 0 ? '' : ' miss'}" data-ar-stock="${esc(m.id)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
+    `<span class="ar-art">${materialIcon(m)}${n > 0 ? `<b class="ar-n">${nfmt(n)}</b>` : ''}</span>` +
+    `<span class="ar-nm">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</span>` +
+    (sub ? `<span class="ar-sub">${esc(sub)}</span>` : '') + '</button>'
   );
 }
 
-/** Плитка героя: портрет и имя. Состав героев даёт партия, поэтому числа в углу нет. */
-export function heroTileHtml(key: string, selected: boolean, wide: boolean): string {
+/** До загрузки коллекции звёзды неизвестны. Ноль означает закрытого героя. */
+export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number, commander?: ProfileAppearance): string {
   const def = data.heroes[key];
+  const rarity = collectionRarity('hero', key);
+  const progress = stars === undefined ? '' : cardProgress(stars, heroSkillLayout(key, data).slots);
   return (
-    `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span></button>`
+    `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
+    `<span class="ar-art">${key === 'commander' && commander ? paradePortrait(commander) : heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
   );
 }
 
@@ -105,7 +112,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const card = m.card;
   const head = card
     ? `<span class="ar-dt-card">${cardFace(card, true)}</span>`
-    : `<span class="ar-dt-ic" aria-hidden="true">${glyph('material')}</span>`;
+    : `<span class="ar-material-portrait" aria-hidden="true">${materialIcon(m)}</span>`;
   const kind = card
     ? t(card.kind === 'speedup' ? 'arsenal.card.speedup' : 'arsenal.card.resources')
     : t('arsenal.material');
@@ -132,7 +139,7 @@ export function stockDetailHtml(view: MetaEconomyView, id: string): string {
     : '';
   return (
     `<div class="ar-dt"><div class="ar-dt-head">${head}<div><h3 id="ar-dt-title">${esc(t(m.card?.kind === 'resources' && !m.card.resource ? 'shop.wheel.universal' : m.nameKey))}</h3>` +
-    `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? ' · ' + esc(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
+    `<div class="ar-dt-meta"><span>${esc(kind)}</span>${card ? rarityForReader(t('rarity.' + cardRarity(card.hours))) : ''}</div></div></div>${effect}` +
     (previews ? `<div class="ar-card-options">${previews}</div>` : '') +
     `<div class="ar-sec"><h4>${t('arsenal.stock.have', { n: nfmt(have(m)) })}</h4><div class="ar-stats">` +
     row(t('supply.tradable'), nfmt(m.tradable)) +

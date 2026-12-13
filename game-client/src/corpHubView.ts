@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import { canFundCorpBuilding, corpMaterialsHtml, corpMaterialPriceHtml } from './corpMaterialsView';
 import type { CorpMaterialsView } from '../../packages/protocol/src/corpInfrastructure';
 /**
@@ -762,7 +763,7 @@ function levelsSheetHtml(view: CorpInfrastructureView): string {
       (r) =>
         `<tr class="${r.current ? 'cur' : ''}"><td>${r.level}${r.current ? ` · ${esc(t('corp.hub.levels.here'))}` : ''}</td>` +
         `<td>${esc(price(r.cost))} · ${esc(duration(r.durationMs))}` +
-        `<ul class="cb-reqs">${Object.entries(view.buildings.find((b) => b.id === CORP_HQ)?.levels[r.level - 1]?.materials ?? {}).map(([id, n]) => `<li>${n} ${esc(t('meta.material.' + id))}</li>`).join('')}</ul>` +
+        `<ul class="cb-reqs">${Object.entries(view.buildings.find((b) => b.id === CORP_HQ)?.levels[r.level - 1]?.materials ?? {}).map(([id, n]) => `<li>${materialArt(id)}${n} ${esc(t('meta.material.' + id))}</li>`).join('')}</ul>` +
         (r.conditions.length
           ? `<span class="cb-lv-cond">${esc(r.conditions.map((c) => t(CONDITION_KEY[c.kind].need, { n: c.need })).join(' · '))}</span>`
           : '') +

@@ -1,3 +1,5 @@
+import { defaultAppearance } from '../../packages/protocol/src/playerProfile';
+import { PORTRAITS } from './profileArt';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale, t } from '../../localization/runtime';
@@ -149,7 +151,7 @@ function state(over: Partial<ArsenalState> = {}): ArsenalState {
 
 /** One tile's markup by its data attribute. */
 const tile = (html: string, attr: string): string =>
-  html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`))?.[0] ?? '';
+  html.match(new RegExp(`<button[^>]*class="ar-tile[^>]*${attr}[^>]*>.*?</button>`, 's'))?.[0] ?? '';
 
 describe('арсенал — имена и источники', () => {
   it('корпус читается как юнит, модуль — по своему каталогу', () => {
@@ -186,6 +188,29 @@ describe('арсенал — список', () => {
   ];
   const withCards = () => view({ materials: [...view().materials, ...cards()] });
 
+  it('каждому материалу каталога соответствует свой рисунок на полке и в подробностях', () => {
+    const catalog = JSON.parse(readFileSync(new URL('../../data/metaEconomy.json', import.meta.url), 'utf8')) as {
+      materials: Record<string, { card?: unknown; nameKey: string }>;
+    };
+    const materials = Object.entries(catalog.materials).filter(([, m]) => !m.card)
+      .map(([id, m]) => ({ id, nameKey: m.nameKey, tradable: 20, soulbound: 2 }));
+    const stockView = view({ materials: [...materials, ...cards()] });
+    const grid = arsenalHtml(state({ view: stockView, category: 'all' }));
+    const art = new Set<string>();
+    for (const { id } of materials) {
+      const item = tile(grid, `data-ar-stock="${id}"`);
+      const sprite = item.match(/<span [^>]*art-material[^>]*>/)?.[0];
+      expect(sprite, id).toBeTruthy();
+      expect(arsenalDetailHtml(state({ view: stockView, tab: 'stock', stock: id }))).toContain(sprite!);
+      art.add(sprite!);
+    }
+    expect(art.size).toBe(materials.length);
+    const unknown = { id: 'future', nameKey: 'New material', tradable: 1, soulbound: 0 };
+    const fallback = state({ category: 'materials', view: view({ materials: [unknown] }), tab: 'stock', stock: unknown.id });
+    expect(tile(arsenalHtml(fallback), 'data-ar-stock="future"')).toContain('<svg');
+    expect(arsenalDetailHtml(fallback)).not.toContain('art-material');
+    expect(tile(grid, 'data-ar-stock="card_speed_1h"')).not.toContain('art-material');
+  });
 
   it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
     const html = arsenalHtml(state({ view: withCards() }));
@@ -246,12 +271,14 @@ describe('арсенал — список', () => {
     expect(html.match(/data-ar-module="targeting_array"/g)).toHaveLength(1);
     const owned = tile(html, 'data-ar-module="targeting_array"');
     expect(owned).toContain('<b class="ar-n">2</b>');
-    expect(owned).toContain('<span class="ar-sub ar-rw">Уникальный</span>');
+    expect(owned).toContain('r-unique');
+    expect(owned).not.toContain('>Уникальный<');
   });
 
   it('цель мастерской: материалы, прогресс и сборка, погашенная без материалов', () => {
     const html = arsenalHtml(state());
     expect(html).toContain('Цель мастерской');
+    expect(html.match(/ar-mat (?:short|done)[^>]*><span [^>]*art-material/g)).toHaveLength(2);
     expect(html).toContain('Микросхемы управления <b>13/20</b>');
     expect(html).toContain('data-ar-craft="tractor" disabled');
     const none = arsenalHtml(state({ view: view({ supplyGoal: null }) }));
@@ -279,9 +306,66 @@ describe('арсенал — список', () => {
     for (const id of ['hero', 'hero_assault', 'hero_bastion', 'hero_raider'])
       expect(html).toContain(`data-ar-hull="${id}"`);
     expect(html).toContain('ship-art');
-    expect(html).toContain('Осколки: 35 из 100');
+    const assault = tile(html, 'data-ar-hull="hero_assault"');
+    expect(assault).toContain('ar-sc-badge');
+    expect(assault).toContain('data-access="locked"');
+    expect(assault).toContain('35/100');
+    expect(assault).toContain('width:35%');
     expect(html).not.toContain('data-ar-hull="cruiser"');
     expect(html).not.toContain('data-ar-module');
+  });
+
+  it('передаёт редкость цветом рамки и экранному диктору без видимой подписи', () => {
+    const grid = arsenalHtml(state({ wide: false }));
+    for (const [attr, id, label, detail] of [
+      ['hero', 'commander', 'Главный', { tab: 'heroes', hero: 'commander' }],
+      ['hero', 'ravager', 'Легендарный', { tab: 'heroes', hero: 'ravager' }],
+      ['hero', 'vanguard', 'Редкий', { tab: 'heroes', hero: 'vanguard' }],
+      ['scientist', 'overseer', 'Простой', { tab: 'scientists', scientist: 'overseer' }],
+      ['scientist', 'polymath', 'Легендарный', { tab: 'scientists', scientist: 'polymath' }],
+      ['hull', 'hero', 'Простой', { tab: 'hulls', hull: 'hero' }],
+      ['hull', 'hero_bastion', 'Мифический', { tab: 'hulls', hull: 'hero_bastion' }],
+      ['hull', 'hero_raider', 'Легендарный', { tab: 'hulls', hull: 'hero_raider' }],
+    ] as const) {
+      const card = tile(grid, `data-ar-${attr}="${id}"`);
+      for (const html of [card, arsenalDetailHtml(state({ ...detail, heroProgress: { [id]: { stars: 1 } } }))]) {
+        expect(html).toContain('--rar:');
+        expect(html).toContain(`aria-label="${label}"`);
+        expect(html).not.toContain(`>${label}<`);
+      }
+    }
+  });
+
+  it('берёт мундир и награды из профиля только для Командира', () => {
+    const commander = { ...defaultAppearance(), portrait: 10 };
+    commander.slots[9] = 'first';
+    const grid = arsenalHtml(state({ wide: false, commander }));
+    const detail = arsenalDetailHtml(state({ tab: 'heroes', hero: 'commander', commander }));
+    for (const html of [tile(grid, 'data-ar-hero="commander"'), detail]) {
+      expect(html).toContain(PORTRAITS[9]);
+      expect(html.match(/class="ps-pin"/g)).toHaveLength(1);
+    }
+    expect(detail).toContain('data-ar-medals');
+    expect(tile(grid, 'data-ar-hero="ravager"')).not.toContain('ps-stage');
+    expect(arsenalDetailHtml(state({ tab: 'heroes', hero: 'ravager', commander }))).not.toContain('data-ar-medals');
+    expect(arsenalDetailHtml(state({ tab: 'heroes', hero: 'commander' }))).toContain('hero-portrait');
+  });
+
+  it('различает звёзды героя и ранги навыков, в том числе нулевой и максимальный', () => {
+    const heroProgress = { commander: { stars: 2, skillRanks: { scan: 4 }, pursuitRank: 2 }, ravager: { stars: 0 } };
+    const grid = arsenalHtml(state({ wide: false, heroProgress }));
+    expect(tile(grid, 'data-ar-hero="commander"')).toContain('★★☆☆');
+    expect(tile(grid, 'data-ar-hero="ravager"')).toContain('☆☆☆');
+    const skill = (id: string) => tile(grid, `data-ar-skill-info="${id}"`);
+    expect(skill('pursuit')).toContain('Легендарный');
+    expect(skill('pursuit')).toContain('Ранг II');
+    expect(skill('pursuit').match(/class="earned"/g)).toHaveLength(2);
+    expect(skill('scan')).toContain('Уникальный');
+    expect(skill('scan')).toContain('Макс.');
+    expect(skill('rally_beacon')).toContain('Простой');
+    expect(skill('rally_beacon')).toContain('0/4');
+    expect(arsenalHtml(state({ wide: false }))).not.toContain('ar-progress');
+    expect(arsenalHtml(state({ category: 'skills', heroProgress }))).toContain('Каждый дубль автоматически');
   });
 
   it('карточки — своей вкладкой и во «Все»: картой со сроком, число в углу, нулевые скрыты', () => {
@@ -351,13 +435,13 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Уровень 10 даёт модуль на выбор из 3. Ваш уровень: 7 из 50.');
     expect(html).toContain('data-ar-auction');
     expect(html).toContain('data-ar-codex="u:cruiser"');
-    expect(html).toContain('Флагман');
+    expect(html).not.toContain('Флагман');
     expect(html).toContain('data-ar-codex="md:targeting_array"');
   });
 
-  it('ракетная мина встаёт только на флагман', () => {
+  it('подсказка про ракетную мину относится только к старым партиям', () => {
     const html = arsenalDetailHtml(state({ module: 'rocket_mine_layer' }));
-    expect(html).toContain('Встаёт только на флагман.');
+    expect(html).toContain('Только для флагманов в ранее начатых партиях.');
     expect(html).not.toContain('data-ar-hull=');
   });
 
@@ -455,6 +539,8 @@ describe('арсенал — коллекция флагманов', () => {
     expect(html).toContain('Атака / Оборона');
     expect(html).toContain('Осколки: 280 из 300');
     expect(html).toContain('data-ar-codex="u:hero_raider"');
+    expect(html).not.toContain('Отсеки');
+    expect(html).not.toContain('data-ar-module');
     expect(html).not.toContain('data-ar-store');
   });
 
@@ -464,9 +550,13 @@ describe('арсенал — коллекция флагманов', () => {
       view: view({ hullShards: { hero_assault: 100 } }),
     });
     const grid = arsenalHtml(s);
-    for (const id of ['hero', 'hero_bastion', 'hero_assault'])
-      expect(tile(grid, `data-ar-hull="${id}"`)).toContain(t('arsenal.owned'));
-    expect(tile(grid, 'data-ar-hull="hero_raider"')).toContain('Осколки: 0 из 300');
+    for (const id of ['hero', 'hero_bastion', 'hero_assault']) {
+      const ownedHull = tile(grid, `data-ar-hull="${id}"`);
+      expect(ownedHull).toContain('data-access="owned"');
+      expect(ownedHull).toContain('✓');
+      expect(ownedHull).toContain('width:100%');
+    }
+    expect(tile(grid, 'data-ar-hull="hero_raider"')).toContain('0/300');
     expect(grid).toContain(t('arsenal.count', { n: 3, m: 4 }));
   });
 
@@ -774,6 +864,30 @@ describe('арсенал — вкладка', () => {
     host.root().fire({ arSell: 'starter:module:cargo_bay' });
     host.root().fire({ arSell: 'drop-b' });
     expect(sell.mock.calls).toEqual([['drop-b']]);
+  });
+
+  it('показывает в совете реальные осколки и открывает сведения даже о закрытом учёном', async () => {
+    const { fetcher } = server();
+    const serve = fetcher.getMockImplementation()!;
+    const stock = { shards: { overseer: 100, polymath: 399 }, thresholds: { overseer: 100, polymath: 400 } };
+    fetcher.mockImplementation(async (url, init) => url.endsWith('/arsenal/scientists')
+      ? response(stock) : serve(url, init));
+    const host = hostOf({ narrow: () => true });
+    const arsenal = initArsenal(host);
+    await arsenal.refresh();
+    host.root().fire({ arCat: 'heroes' });
+    await vi.waitFor(() => expect(host.root().innerHTML).toContain('399/400'));
+    const html = host.root().innerHTML;
+    expect(html.indexOf('data-ar-scientist="overseer"')).toBeLessThan(html.indexOf('data-ar-scientist="polymath"'));
+    expect(tile(html, 'data-ar-scientist="overseer"')).toContain('Открыт');
+    expect(tile(html, 'data-ar-scientist="polymath"')).toContain('399/400');
+    host.root().fire({ arScientist: 'polymath' });
+    expect(host.sheet().innerHTML).toContain('399/400');
+    expect(host.sheet().innerHTML).toContain('Закрыт');
+    stock.shards.polymath = 400;
+    await arsenal.refresh();
+    await vi.waitFor(() => expect(host.sheet().innerHTML).toContain('Открыт'));
+    expect(host.sheet().innerHTML).not.toContain('399/400');
   });
 
   it('в разделе героев учёный открывает своё досье на телефоне', async () => {

@@ -27,6 +27,8 @@ export interface MatchState {
    *  currency) in this match. Absent = allowed, as before the setting existed. */
   goldActions?: boolean;
   randomSpawn?: boolean;
+  /** New Galactic War matches have fixed flagship hardware. Missing in older saves. */
+  flagshipModules?: false;
   /** Public capture targets and holders; no intelligence about the garrison is included. */
   capitalObjectives?: Record<PlayerId, { planetId: PlanetId; owner: PlayerId | null }>;
   /** Battle points accrued so far (BAL-16): +20 per battle won against a player, −4 per

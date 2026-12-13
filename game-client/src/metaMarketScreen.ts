@@ -101,8 +101,8 @@ const materialLabel = (view: MarketView, id: string): string =>
   t(view.materials?.find((m) => m.id === id)?.nameKey ?? `meta.material.${id}`);
 /** Материал по id: карточка или сырьё решает полку и значок (`materialCategory`). Лот без
  *  описи у игрока — сырьё, как и раньше. */
-const materialOf = (view: MarketView, id: string): { card?: MetaMaterialView['card'] } =>
-  view.materials?.find((m) => m.id === id) ?? {};
+const materialOf = (view: MarketView, id: string): Pick<MetaMaterialView, 'id' | 'card'> =>
+  view.materials?.find((m) => m.id === id) ?? { id };
 
 /** Что открыто на экране: вкладка, категория, поиск и раскрытая карточка
  *  (плитка «Купить» по ключу типа или предмет склада `item:`/`mat:`). */

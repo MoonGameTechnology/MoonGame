@@ -149,6 +149,12 @@ describe('main-game supply screen', () => {
     expect(html).toContain(`<b class="ss-war">${currencyIcon('warrants')}</b></span><span class="ss-amt">50</span>`);
     expect(html).toContain('title="Медаль сезона III"');
     expect(html).toContain('class="ss-cell free future big"');
+    expect(html).toContain('art-material');
+    // A mixed bundle must not show the total as if it were all one material.
+    season.milestones[0]!.premiumReward!.materials = { ferroalloys: 6, energy_cells: 3 };
+    const bundle = metaEconomyHtml(view, false, 1);
+    expect(bundle).not.toContain('art-material');
+    expect(bundle).toContain('×9');
   });
 
   it('the pass door: price and how many rewards it opens at once; gone once bought', () => {

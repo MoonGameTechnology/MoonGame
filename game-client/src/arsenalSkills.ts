@@ -2,6 +2,7 @@ import { LOCALE, t, tData } from '../../localization/runtime';
 import { heroCardDropChance, heroCardIds, isHeroCardId, isInnateHeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
 import type { GalacticHeroProgress } from '../../packages/shared-core/src/util/heroSkillPreset';
 import { pursuitLevels } from '../../packages/shared-core/src/util/pursuitSkill';
+import { cardProgress, collectionRarity } from './arsenalRarity';
 import { collectionArt } from './collectionArt';
 import { esc } from './format';
 import { data } from './gameData';
@@ -27,11 +28,12 @@ export function ownedSkillCount(progress?: GalacticHeroProgress) {
 
 export function skillTile(id: string, progress?: GalacticHeroProgress) {
   const cards = accountCards(progress);
-  const rank = cardRankLabel(rankOf(id, cards));
-  const missing = cards?.skillRanks && !rank;
-  return `<button type="button" class="ar-tile ar-sc${missing ? ' miss' : ''}" data-ar-skill-info="${esc(id)}" aria-haspopup="dialog">
-    <span class="ar-art">${collectionArt('skill', id)}${rank ? `<b class="ar-n">${rank}</b>` : ''}</span>
-    <span class="ar-nm">${esc(arsenalSkillName(id))}</span></button>`;
+  const rank = rankOf(id, cards) ?? (cards?.skillRanks ? 0 : undefined);
+  const rarity = collectionRarity('skill', id);
+  const meter = rank === undefined ? '' : cardProgress(rank, 4, cardRankLabel(rank) || '0');
+  return `<button type="button" class="ar-tile ar-sc${rank === 0 ? ' miss' : ''}" data-ar-skill-info="${esc(id)}" style="--rar:${rarity.color}" aria-haspopup="dialog">
+    <span class="ar-art">${collectionArt('skill', id)}</span>
+    <span class="ar-nm">${esc(arsenalSkillName(id))}</span>${rarity.label}${meter}</button>`;
 }
 
 export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
@@ -48,7 +50,13 @@ export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
     : isHeroCardId(id) ? [1, 2, 3, 4].map(level => cardStats(id, level)) : [];
   const chance = collectible && cards?.skillRanks && heroCardDropChance(id, cards.skillRanks, cards.pursuitRank);
   const odds = chance ? t('hero.card.final-chance', { p: new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 6 }).format(chance) }) : '';
-  return `<header>${collectionArt('skill', id)}<div><h3 id="ar-skill-title">${esc(arsenalSkillName(id))}</h3><small>${esc([innate, state].filter(Boolean).join(' · '))}</small></div></header>
+  const rarity = collectionRarity('skill', id);
+  const next = rank ?? 0;
+  const preview = (cards?.skillRanks || rank) && lines[next]
+    ? `<p class="ar-skill-next"><b>${esc(t('arsenal.skills.next'))} → ${cardRankLabel(next + 1)}</b><br>${esc(lines[next]!)}</p>` : '';
+  return `<header style="--rar:${rarity.color}">${collectionArt('skill', id)}<div><h3 id="ar-skill-title">${esc(arsenalSkillName(id))}</h3>
+    ${rarity.label}<small>${esc([innate, state, rank === 4 ? t('build.state.max') : ''].filter(Boolean).join(' · '))}</small></div></header>
+    ${preview}${collectible && rank !== 4 ? `<p>${esc(t('arsenal.skills.how'))}</p>` : ''}
     <p>${isHeroCardId(id) ? 'I · ' : ''}${esc(t(def.description ?? ''))}</p>${lines.length ? `<dl>${lines.map((line, i) =>
       `<div${i + 1 === rank ? ' class="current"' : ''}><dt>${cardRankLabel(i + 1)}</dt><dd>${esc(line)}</dd></div>`).join('')}</dl>` : ''}
     ${odds ? `<p>${esc(odds)}</p>` : ''}`;

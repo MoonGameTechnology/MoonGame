@@ -14,6 +14,8 @@ cd "$(dirname "$0")/.."  # repo root, regardless of where this is called from
 # Load optional config.
 if [ -f deploy/server.env ]; then
   set -a            # export everything sourced
+  # Local operator configuration is outside the repository.
+  # shellcheck source=/dev/null
   . deploy/server.env
   set +a
 fi
@@ -45,7 +47,10 @@ if [ -n "$GIT_TOKEN" ]; then
   branch="$(git rev-parse --abbrev-ref HEAD)"
   echo "→ pulling latest ($branch)…"
   askpass="$(mktemp)"
-  printf '#!/bin/sh\nexec printf "%%s" "$GIT_TOKEN"\n' >"$askpass"
+  cat >"$askpass" <<'ASKPASS'
+#!/bin/sh
+exec printf "%s" "$GIT_TOKEN"
+ASKPASS
   chmod +x "$askpass"
   GIT_TOKEN="$GIT_TOKEN" GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
     git pull "https://x-access-token@github.com/MoonGameTechnology/MoonGame.git" "$branch" \

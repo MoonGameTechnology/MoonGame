@@ -12,6 +12,7 @@
  * задачи с цепочкой главы модуль получает хуками {@link initMapMarks}: они живут в
  * `main.ts`, и импорт оттуда был бы циклом. Рисовалки зовёт кадр `renderMap()`.
  */
+import { commanderFace } from './commanderPortrait';
 import { legEndT, roadAhead, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { isMissileFleet, isRocketMineFleet } from '../../packages/shared-core/src/state/ordnance';
@@ -311,7 +312,7 @@ export function drawHeroMobilizations(): void {
     cx.textBaseline = 'middle';
     cx.fillStyle = '#e6d6ff';
     cx.fillText(status, x + radius + 3, y);
-    drawMobilizationPortrait(cx, hero.archetype, x, y, radius);
+    drawMobilizationPortrait(cx, hero.archetype, x, y, radius, commanderFace(hero.archetype));
     cx.restore();
   }
 }

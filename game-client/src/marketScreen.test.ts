@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { setLocale } from '../../localization/runtime';
+import { historyHtml } from './sessionMarketHistory';
 import { newGame, order, marketList, MARKET_COMMISSION } from './game';
 import type { Action, GameState } from '../../packages/shared-core/src/index';
 import {
@@ -190,6 +191,14 @@ describe('рынок — книга заявок', () => {
     expect(html).toContain('&lt;img');
     expect(html).not.toContain('<img src=x');
   });
+});
+
+it('история экранирует ключ ресурса из снимка', () => {
+  const s = booked();
+  s.marketHistory = [{
+    at: 0, buyer: 'p1', seller: 'p2', resource: 'metal "A&B"', amount: 5, price: 3, fee: 2,
+  }];
+  expect(historyHtml(s, 'p1', '', 10)).toContain('class="rc-metal &quot;A&amp;B&quot; ri"');
 });
 
 describe('рынок — окно', () => {

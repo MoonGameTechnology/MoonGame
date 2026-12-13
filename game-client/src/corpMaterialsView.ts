@@ -1,3 +1,4 @@
+import { materialArt } from './collectionArt';
 import type {
   CorpBuildingLevel,
   CorpMaterialsView,
@@ -94,7 +95,7 @@ export function corpMaterialPriceHtml(
   return Object.entries(materials ?? {})
     .map(([id, n]) => {
       const row = bank?.materials.find((r) => r.id === id);
-      return `<li class="${row && row.available >= n ? 'ok' : 'no'}">${esc(t(CORP_MATERIAL_NAMES[id] ?? 'corp.materials.title'))}: ${nfmt(n)} · ${esc(row ? t('corp.materials.have', { n: row.available }) : t('corp.materials.unavailable'))}</li>`;
+      return `<li class="${row && row.available >= n ? 'ok' : 'no'}">${materialArt(id)}${esc(t(CORP_MATERIAL_NAMES[id] ?? 'corp.materials.title'))}: ${nfmt(n)} · ${esc(row ? t('corp.materials.have', { n: row.available }) : t('corp.materials.unavailable'))}</li>`;
     })
     .join('');
 }
@@ -112,7 +113,7 @@ export function corpMaterialsHtml(
     bank.materials
       .map(
         (r) =>
-          `<div class="cb-material-row"><div><b>${esc(t(r.nameKey))}</b><small>${t('corp.materials.stock', { n: r.available, own: r.personal, reserved: r.reserved })}</small></div>` +
+          `<div class="cb-material-row"><div><b>${materialArt(r.id)}${esc(t(r.nameKey))}</b><small>${t('corp.materials.stock', { n: r.available, own: r.personal, reserved: r.reserved })}</small></div>` +
           `<label><input aria-label="${esc(t('corp.materials.quantity', { name: t(r.nameKey) }))}" type="number" inputmode="numeric" min="1" max="${r.personal}" value="1" data-corpmaterial="${esc(r.id)}"${r.personal < 1 || busy ? ' disabled' : ''}></label>` +
           `<button type="button" class="btn-second" data-corpact="contribute" data-corparg="${esc(r.id)}"${r.personal < 1 || busy ? ' disabled' : ''}>${t('corp.materials.contribute')}</button></div>`,
       )
@@ -126,7 +127,7 @@ export function corpMaterialsHtml(
           Object.entries(e.amounts)
             .map(
               ([id, n]) =>
-                `${n > 0 ? '+' : '−'}${nfmt(Math.abs(n))} ${esc(t(CORP_MATERIAL_NAMES[id]!))}`,
+                `${materialArt(id)}${n > 0 ? '+' : '−'}${nfmt(Math.abs(n))} ${esc(t(CORP_MATERIAL_NAMES[id]!))}`,
             )
             .join('<br>') +
           '</b></div>',

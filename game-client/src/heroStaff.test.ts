@@ -265,9 +265,13 @@ describe('штаб героев — разметка панели', () => {
     expect(identName(initHeroStaff(hostOf({ state: () => s })).paneHtml())).toBe('Вульфакс');
   });
 
-  it('оснащение корабля видно сразу, без вкладок; ветки «Развитие» нет', () => {
+  it('в новой партии видны выбор флагмана и навыки, без модульных отсеков', () => {
     const html = initHeroStaff(hostOf()).paneHtml();
-    expect(html).toContain('class="pw-hero-equipment"');
+    expect(html).toContain('pw-flagship-picker');
+    expect(html).toContain('hw-skills');
+    expect(html).not.toContain('pw-hero-equipment');
+    expect(html).not.toContain('data-hinstall');
+    expect(html).not.toContain(t('hero.stat.modules'));
     expect(html).not.toContain('data-htab="tree"');
     expect(html).not.toContain('data-htab="ship"');
     expect(html).not.toContain('class="hx-tabs"');
@@ -381,8 +385,9 @@ describe('штаб героев — клики', () => {
     expect(armed).toEqual([hero.id]);
   });
 
-  it('установка и снятие модуля уходят приказами в ядро', () => {
+  it('в старой партии установка и снятие модуля уходят приказами в ядро', () => {
     const s = staffed();
+    delete s.match.flagshipModules;
     const hero = ownHeroes(s, 'p1')[0]!;
     const sent: Action[] = [];
     const staff = initHeroStaff(hostOf({ state: () => s, order: (a) => sent.push(a) }));
@@ -525,6 +530,7 @@ describe('штаб героев — корабль: модули в той же 
   /** Герой ВНЕ поля — переоснащать можно только такого. */
   function dockedState(): { s: GameState; hero: NonNullable<GameState['heroes']>[string] } {
     const s = staffed();
+    delete s.match.flagshipModules;
     const hero = Object.values(s.heroes!).find((h) => h.owner === 'p1')!;
     delete hero.fleetId;
     return { s, hero };

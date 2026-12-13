@@ -4,8 +4,6 @@ import {
   GUIDE_ABILITY,
   GUIDE_ASSAULT,
   GUIDE_HERO_MODULE,
-  GUIDE_HERO_START_MODULE,
-  GUIDE_HERO_START_MODULES,
   GUIDE_HULL,
   GUIDE_QUEUE_TECH,
   GUIDE_TARGET,
@@ -73,20 +71,8 @@ describe('guided first match: every chapter is playable by real orders', () => {
     const lot = { buy: guideLot(s, 'sell')!, sell: guideLot(s, 'buy')! };
     expect(lot.buy.price).toBe(5);
     expect(lot.sell.price).toBe(5);
-    expect(guideHeroModules(s, ME)).toEqual(GUIDE_HERO_START_MODULES);
-    // Both utility bays are taken: the cargo bay goes in only after a module comes out.
-    const full = order(
-      s,
-      {
-        id: 'w:full',
-        type: 'hero.install',
-        playerId: ME,
-        payload: { heroId: guideHero(s, ME)!.id, moduleId: GUIDE_HERO_MODULE },
-        issuedAt: s.time,
-      },
-      s.time,
-    );
-    expect(full.error).toBeDefined();
+    expect(guideHeroModules(s, ME)).toEqual([GUIDE_HERO_MODULE]);
+    expect(s.match.flagshipModules).toBe(false);
     expect(guideHeroFleet(s, ME)).toBeUndefined(); // the hero waits in reserve
     expect(s.planets[GUIDE_ASSAULT]!.garrison.some((u) => u.count > 0)).toBe(true);
 
@@ -141,16 +127,10 @@ describe('guided first match: every chapter is playable by real orders', () => {
     );
     expect(s.players[ME]!.resources.metal).toBeCloseTo(before.metal! - lot.sell.amount, 6);
 
-    // Hero: the engine goes, the cargo bay goes in, the ship forms at the capital.
+    // The scenario supplies the transport, so the hero can mobilize immediately.
     expect(at()).toBe('hero.yard');
-    s = act(s, 'hero.uninstall', {
-      heroId: guideHero(s, ME)!.id,
-      moduleId: GUIDE_HERO_START_MODULE,
-    });
-    s = act(s, 'hero.install', { heroId: guideHero(s, ME)!.id, moduleId: GUIDE_HERO_MODULE });
-    expect(at()).toBe('hero.yard'); // still in reserve
     s = act(s, 'hero.spawn', { heroId: guideHero(s, ME)!.id, at: HOME });
-    expect(guideHeroModules(s, ME)).toEqual(['repair_bay', GUIDE_HERO_MODULE]);
+    expect(guideHeroModules(s, ME)).toEqual([GUIDE_HERO_MODULE]);
     expect(guideHeroFleet(s, ME)).toBeUndefined();
 
     expect(at()).toBe('hero.world');

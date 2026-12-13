@@ -17,6 +17,7 @@
  * для всей корпорации, и он же применяет купленный стиль здесь или на вкладке «Корпорация».
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
+import { materialArt } from './collectionArt';
 import { currencyIcon, currencyHtml } from './currencyIcons';
 import type { WheelKind, WheelWalletPrize } from '../../packages/protocol/src/cardWheel';
 import { wheelMotion, type WheelMotion } from './shopWheelMotion';
@@ -234,7 +235,7 @@ function artHtml(view: MetaEconomyView, e: Entry, detail = false): string {
     return `<span class="sh-art" aria-hidden="true">${Object.keys(materials)
       .map((m) => {
         const card = view.materials.find((row) => row.id === m)?.card;
-        return card ? cardFace(card, detail) : `<i class="sh-mat m-${esc(m)}"></i>`;
+        return card ? cardFace(card, detail) : materialArt(m) || `<i class="sh-mat"></i>`;
       })
       .join('')}</span>`;
   const store = e.offer as MetaStoreOfferView;

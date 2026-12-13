@@ -1,14 +1,11 @@
 /** The guided first match, part two: one operation against a garrisoned world, in the order a
  * real assault needs its tools. The market comes first (it stands alone), then the hero is
- * refitted and deployed, barracks train militia, a spaceport launches a bomber into the
+ * deployed with a cargo hold, barracks train militia, a spaceport launches a bomber into the
  * hero's hold, the troops follow, and the hero flies out, strikes, casts Rally and lands.
  * Every step waits for a live fact; the guide never issues an order for the player. */
 import {
   GUIDE_ABILITY,
   GUIDE_ASSAULT,
-  GUIDE_HERO_MODULE,
-  GUIDE_HERO_START_MODULE,
-  GUIDE_HERO_START_MODULES,
   GUIDE_TROOP,
   GUIDE_TROOPS,
   GUIDE_WING,
@@ -20,7 +17,6 @@ import {
   guideHeroArrived,
   guideHeroCourseSet,
   guideHeroFleet,
-  guideHeroModules,
   guideLot,
   guideStrikeFlying,
   guideTroopsAboard,
@@ -246,7 +242,6 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     close(stage, `${unit}-close`),
   ];
   const deployed = (preparing = false) => !!guideHeroFleet(w(), me) || (preparing && !!guideHero(w(), me)?.mobilization);
-  const refitted = () => guideHeroModules(w(), me).includes(GUIDE_HERO_MODULE);
   const trained = () =>
     guideTroopsHome(w(), home) + guideUnitsOrdered(w(), home, me, GUIDE_TROOP) >=
       militia + GUIDE_TROOPS || guideTroopsAboard(w(), me) >= GUIDE_TROOPS;
@@ -308,7 +303,6 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
     }),
     step('market', 'close', '#market .mk-close', () => !ui.visible('#market.show')),
 
-    // Both utility bays are full: the cargo bay goes in only after the engine comes out.
     // The heroes have their own window, opened from the map's top bar (HPR-1.8.3).
     step(
       'hero',
@@ -322,14 +316,6 @@ export function buildOperationSteps(d: OperationDeps): SpotlightStep[] {
       `[data-hsel="${hero}"]`,
       () => ui.visible(`.hx-chip.sel[data-hsel="${hero}"]`) || deployed(true),
     ),
-    step(
-      'hero',
-      'remove',
-      `[data-huninstall="${hero}"][data-mod="${GUIDE_HERO_START_MODULE}"]`,
-      () => guideHeroModules(w(), me).length < GUIDE_HERO_START_MODULES.length || refitted(),
-    ),
-    step('hero', 'utility-slot', '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]', () => ui.visible(`[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`) || refitted(), { copy: 'onb.guide.hero.utility-slot' }),
-    step('hero', 'install', `[data-hinstall="${hero}"][data-mod="${GUIDE_HERO_MODULE}"]`, refitted),
     // «Мобилизовать» closes the window and opens the map (HPR-1.8.3): the capital, ringed
     // with the hours, is tapped there.
     step('hero', 'deploy', `[data-hspawn="${hero}"]`, () => ui.intent('spawn') || deployed(true)),

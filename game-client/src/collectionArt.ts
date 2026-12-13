@@ -1,5 +1,9 @@
 // Explicit atlas coordinates, in row order. Reordering the game catalog must not change faces.
 const atlases = {
+  material: { columns: 4, rows: 2, ids: [
+    'ferroalloys', 'technical_composites', 'control_circuits', 'energy_cells',
+    'technology_archives', 'construction_blocks', 'engineering_kits', 'command_cores',
+  ] },
   module: { columns: 6, rows: 5, ids: [
     'cargo_bay', 'repair_bay', 'radar_module', 'compact_radar', 'long_range_optics', 'ion_engine',
     'targeting_array', 'intercept_turret', 'ablative_plating', 'shield_booster', 'point_defense_array', 'void_shield_i',
@@ -30,3 +34,6 @@ export function collectionArt(kind: keyof typeof atlases, id: string): string {
   const y = 100 * Math.floor(index / columns) / (rows - 1);
   return `<span aria-hidden="true" class="collection-art art-${kind}" style="background-size:${columns * 100}% ${rows * 100}%;background-position:${x}% ${y}%"></span>`;
 }
+
+/** Rows keep their localized names when an older client has no art for a new material. */
+export const materialArt = (id: string): string => collectionArt('material', id);

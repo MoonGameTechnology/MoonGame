@@ -71,3 +71,32 @@ done
 curl -fsS -o /dev/null "$base/" || fail ":80 не отдал HTTP"
 
 echo "smoke-caddy ok: $image — HEALTHCHECK healthy и :80 отвечает"
+
+# Exercise the rules and forwarding in the same image that will be signed.
+# The fixture uses plain HTTP on the isolated smoke port and no live endpoints.
+docker exec -i "$cid" sh -c 'cat > /tmp/averion-waf-smoke.caddy' <<'CADDY' || fail "could not stage WAF smoke config"
+:80 {
+    import /etc/caddy/security/edge.caddy
+    handle_path /downloads/* {
+        respond "download"
+    }
+    respond "game"
+}
+CADDY
+docker exec "$cid" caddy reload --adapter caddyfile --config /tmp/averion-waf-smoke.caddy ||
+  fail "WAF configuration did not load"
+docker exec "$cid" curl -fsS http://127.0.0.1:2019/config/ |
+  jq -e '[.. | objects | select(.handler? == "waf" and (.directives | contains("SecRuleEngine DetectionOnly")))] | length == 1' >/dev/null ||
+  fail "the WAF was not installed in the HTTP route"
+[ "$(curl -fsS --max-time 10 -H 'Content-Type: application/json' --data '{"displayName":"Averion pilot"}' "$base/auth/register")" = game ] ||
+  fail "normal JSON request did not reach the application handler"
+[ "$(curl -fsS --max-time 10 "$base/downloads/android/player/latest.json")" = download ] ||
+  fail "download handler did not serve its route"
+# The fixture has no TRACE implementation. This harmless method exercises the
+# CRS method-policy rule and proves detection without requiring an attack payload.
+[ "$(curl -fsS --max-time 10 -X TRACE "$base/waf-method-check")" = game ] ||
+  fail "DetectionOnly changed the response for an observed request"
+docker logs "$cid" 2>&1 | jq -R -e '
+  fromjson? | select(.msg == "waf.rule" and .rule_id == 911100)
+' >/dev/null || fail "CRS method-policy event missing"
+echo "smoke-caddy WAF ok: JSON, downloads and rule 911100 in DetectionOnly"

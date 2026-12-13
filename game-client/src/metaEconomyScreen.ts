@@ -9,6 +9,7 @@
  * состоянии ячейка — `decisions/seasonTrack.ts`. Карточка сезона на главном экране хаба
  * рисуется отсюда же, из того же ответа сервера.
  */
+import { materialArt } from './collectionArt';
 import { currencyIcon } from './currencyIcons';
 import type {
   MetaEconomyView,
@@ -74,7 +75,11 @@ function rewardFace(view: MetaEconomyView, grant: MetaSeasonRewardView): { icon:
       ? { icon: cardFace(material.card), amount: cardAmount(material.card) }
       : { icon: ICON.materials, amount: `×${r.amount ?? 1}` };
   }
-  if (r.kind === 'materials') return { icon: ICON.materials, amount: r.amount ? `×${nfmt(r.amount)}` : '' };
+  if (r.kind === 'materials') {
+    const ids = Object.keys(grant.materials ?? {});
+    const icon = ids.length === 1 ? materialArt(ids[0]!) : '';
+    return { icon: icon || ICON.materials, amount: r.amount ? `×${nfmt(r.amount)}` : '' };
+  }
   if (r.kind === 'choice') return { icon: ICON.choice, amount: `1/${r.amount ?? 1}` };
   return { icon: ICON[r.kind], amount: '' };
 }

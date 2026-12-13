@@ -336,6 +336,7 @@ import type { MetaMatchRewardsView } from '../../packages/protocol/src/metaEcono
 import { initEndScreen, type MatchEnd } from './endScreen';
 // Хаб, его вкладки, прокачка и профиль (REFM-220).
 import {
+  applyProfilePortrait,
   arsenal,
   corp,
   hubAuthorizedBase,
@@ -2718,6 +2719,7 @@ initAccountSession({
     if (push?.view().android) push.refresh().catch(() => undefined);
     refreshActivity();
     arsenal?.forget();
+    applyProfilePortrait();
   },
   status: (text) => {
     statusEl.textContent = text;

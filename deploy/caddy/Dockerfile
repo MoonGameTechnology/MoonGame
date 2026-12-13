@@ -21,24 +21,39 @@
 # GHCR; и `build:` в `deploy/docker-compose.tls.yml` — сборка на хосте для плейтеста.
 # В прод едет только образ из второй: `deploy/docker-compose.release-tls.yml`.
 
-# go1.27.3 + GOTOOLCHAIN=local + CADDY_VERSION=v2.11.7 + xcaddy v0.4.7 — всё внутри образа
-# (проверено по истории слоёв тега `2.11.7-builder-alpine` на Docker Hub, 2026-10-24; тег
-# `2-builder-alpine` указывает на тот же индекс). `GOTOOLCHAIN=local` важен: без него
-# go.mod caddy (`go 1.26.0`) мог бы утянуть другой тулчейн, и смысл пересборки бы потерялся.
-# go1.27.3 закрывает stdlib-находки CVE-2026-78667, CVE-2026-78669 и CVE-2026-97031,
-# которые нёс прежний go1.26.8. go1.27.3 также закрывает CVE-2026-111943
-# (crypto/x509.Certificate.Verify), присутствовавшую в go1.27.2.
-FROM caddy:2-builder-alpine@sha256:ef9b65adf9a224770c6d5f6d1ae1bf99bc3caaa78d8c4bae3ea949ee6984f301 AS builder
+# Builder содержит Go 1.27.5, GOTOOLCHAIN=local и xcaddy v0.4.7.
+# Go 1.27.5 включает исправления стандартной библиотеки из декабрьского патча.
+FROM caddy:2-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d61454af0bdad174f3a4eb6ae6 AS builder
 
 # Caddy v2.11.9 включает go-jose/v4 v4.1.6 с исправлением CVE-2026-116587.
-# Закрепляем версию явно: образ builder по умолчанию собирает v2.11.7.
-# x/net v0.62.0 закрывает CVE-2026-78661, chi v5.4.0 — CVE-2026-114437,
-# compress v1.20.2 — CVE-2026-116591.
+# Версия Caddy задана явно и не зависит от CADDY_VERSION образа сборки.
+# Smallstep certificates из caddyserver/caddy#8368 переводит встроенный PKI на go-jose/v4.
+# Убрать этот пин, когда релиз Caddy сам включит переход с go-jose/v3.
+# x/net v0.64.0 закрывает CVE-2026-78661, CVE-2026-97044 и CVE-2026-97047.
+# SDK Log v1.47.0 обновляет SDK и Trace с исправлением CVE-2026-128085.
+# Smallstep требует chi v5.5.0, которая включает исправление CVE-2026-114437.
+# compress v1.20.2 закрывает CVE-2026-116591.
 # xcaddy добавляет blank-импорты из --with. Передаём уже используемые пакеты,
 # в том числе x/net/http2, поскольку в корне x/net нет пакета Go.
+# Pin the reviewed connector, Coraza engine and rules. Reuse the evaluation
+# patch so rule events contain IDs rather than matched request data.
+COPY waf-evaluation/connector.patch /tmp/waf-connector.patch
+RUN git --version && \
+  git clone --quiet --depth 1 --branch v2.6.2 https://github.com/corazawaf/coraza-caddy.git /tmp/coraza-caddy && \
+  test "$(git -C /tmp/coraza-caddy rev-parse HEAD)" = 82b47274c867754b5c91285b2671dfb2f6e2690f && \
+  git -C /tmp/coraza-caddy apply /tmp/waf-connector.patch && \
+  curl --proto =https --tlsv1.2 --fail --silent --show-error --max-time 60 --max-filesize 2097152 \
+    -o /tmp/crs.tar.gz https://codeload.github.com/coreruleset/coreruleset/tar.gz/e03a4f6dabc7a30ebd8c52c97d28a154f590a48f && \
+  echo 'bdd0dec65d47fcae5aaa48aa681e0f4c151a8c1d9eb3040f6f65ebb8b2273c75  /tmp/crs.tar.gz' > /tmp/crs.sha256 && sha256sum -c /tmp/crs.sha256 && \
+  mkdir /tmp/crs && tar -xzf /tmp/crs.tar.gz --strip-components=1 -C /tmp/crs
+
 RUN GOMAXPROCS=2 GOFLAGS=-p=2 xcaddy build v2.11.9 \
-  --with golang.org/x/net/http2@v0.62.0 \
-  --with github.com/go-chi/chi/v5@v5.4.0 \
+  --with github.com/corazawaf/coraza-caddy/v2@v2.6.2=/tmp/coraza-caddy \
+  --with github.com/corazawaf/coraza/v3@v3.8.1 \
+  --with github.com/smallstep/certificates/authority@v0.30.3-0.20261105213751-6d5a251fbe01 \
+  --with golang.org/x/net/http2@v0.64.0 \
+  --with go.opentelemetry.io/otel/sdk/log@v1.47.0 \
+  --with github.com/go-chi/chi/v5@v5.5.0 \
   --with github.com/klauspost/compress/zstd@v1.20.2
 
 # Рантайм — тот же апстримный образ, что стоял в compose до SEC-31: он несёт конфиг,
@@ -68,6 +83,9 @@ FROM caddy:2-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19
 RUN apk upgrade --no-cache
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 COPY edge.caddy /etc/caddy/security/edge.caddy
+COPY --from=builder /tmp/crs/crs-setup.conf.example /etc/caddy/security/crs/crs-setup.conf
+COPY --from=builder /tmp/crs/rules/ /etc/caddy/security/crs/rules/
+COPY waf.caddy /etc/caddy/security/waf.caddy
 COPY shop-banner.caddy /etc/caddy/shop-banner.caddy
 COPY shop-banner.html shop-vk-frame.html /usr/share/moongame/ads/
 COPY server-wait.html server-wait.json /usr/share/moongame/
@@ -79,7 +97,7 @@ COPY server-wait.html server-wait.json /usr/share/moongame/
 # появлением своего Dockerfile тот же самый образ стал сканируемым, и без HEALTHCHECK
 # внутри него `trivy-fs` был прав. `curl` в базовом образе штатный (apk-пакет).
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS -o /dev/null http://127.0.0.1:2019/config/ || exit 1
+  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:2019/config/"]
 
 # `USER` тут НЕТ намеренно, и это осознанный принятый риск (Trivy DS002), а не недосмотр:
 # контейнер обязан слушать привилегированные 80/443, а под non-root это требует ambient

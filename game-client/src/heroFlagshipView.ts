@@ -73,13 +73,17 @@ export function heroFlagshipHtml(state: GameState, hero: Hero, wanted?: string):
     const delta = value - (reference[key] ?? 0);
     return `<span class="${delta > 0 ? 'pw-better' : delta < 0 ? 'pw-worse' : ''}">${value}</span>`;
   };
+  const hardware = state.match.flagshipModules !== false;
+  const slots = (id: string) => t('yard.slots.count', {
+    n: Object.values(heroModuleSlots(hero, id, data)).reduce((a, b) => a + b, 0) + (data.units[id]!.slots.universal ?? 0),
+  });
   const lost = (hero.modules?.length ?? 0) - retainedHeroModules(hero, selected).length;
-  return `<details class="pw-section pw-flagship-picker" data-hero="${esc(hero.id)}" data-current-hull="${esc(current)}"><summary><span class="pw-flagship-current">${catalogPortraitHtml('u', current, data, 'portrait', faction)}<span><b>${esc(displayUnit(current))}</b><small>${t('yard.slots.count', { n: Object.values(heroModuleSlots(hero, current, data)).reduce((a,b) => a+b, 0) + (data.units[current]!.slots.universal ?? 0) })}</small></span></span><span class="pw-flagship-picker-title">${t('production.flagship-picker')}</span></summary><p class="pw-flagship-subtitle">${t('production.flagship-stats-note')}</p><div class="pw-flagships">${choices
+  return `<details class="pw-section pw-flagship-picker" data-hero="${esc(hero.id)}" data-current-hull="${esc(current)}"><summary><span class="pw-flagship-current">${catalogPortraitHtml('u', current, data, 'portrait', faction)}<span><b>${esc(displayUnit(current))}</b>${hardware ? `<small>${slots(current)}</small>` : ''}</span></span><span class="pw-flagship-picker-title">${t('production.flagship-picker')}</span></summary>${hardware ? `<p class="pw-flagship-subtitle">${t('production.flagship-stats-note')}</p>` : ''}<div class="pw-flagships">${choices
     .map(
       (id) =>
-        `<div class="pw-hull-tile"><button class="pw-flagship ${id === selected ? 'on' : ''}" data-hflagship="${esc(id)}"${readOnly ? ' disabled' : ''}>${catalogPortraitHtml('u', id, data, 'portrait', faction)}<b>${esc(displayUnit(id))}</b><div class="pw-compare">${(['hp', 'attack', 'defense', 'speed'] as const).map((k) => `<span>${t(statKeys[k])} ${stat(id, k)}</span>`).join('')}</div><small>${t('yard.slots.count', { n: Object.values(heroModuleSlots(hero, id, data)).reduce((a, b) => a + b, 0) + (data.units[id]!.slots.universal ?? 0) })} · ${fmtDur(matchUnitHours(state, data.units[id]!.buildTimeHours))}</small><span class="pw-flagship-choice">${t(id === selected ? 'production.selected' : 'production.choose')}</span></button>${productionInfoButton('unit', id)}</div>`,
+        `<div class="pw-hull-tile"><button class="pw-flagship ${id === selected ? 'on' : ''}" data-hflagship="${esc(id)}"${readOnly ? ' disabled' : ''}>${catalogPortraitHtml('u', id, data, 'portrait', faction)}<b>${esc(displayUnit(id))}</b><div class="pw-compare">${(['hp', 'attack', 'defense', 'speed'] as const).map((k) => `<span>${t(statKeys[k])} ${stat(id, k)}</span>`).join('')}</div><small>${hardware ? slots(id) + ' · ' : ''}${fmtDur(matchUnitHours(state, data.units[id]!.buildTimeHours))}</small><span class="pw-flagship-choice">${t(id === selected ? 'production.selected' : 'production.choose')}</span></button>${productionInfoButton('unit', id)}</div>`,
     )
     .join(
       '',
-    )}</div>${lost ? `<div class="pw-order-block">${t('production.flagship-removes', { n: lost })}</div>` : ''}<footer class="pw-flagship-footer"><button class="btn-main" data-hflagapply="${esc(hero.id)}" data-hull="${esc(selected)}"${readOnly || current === selected ? ' disabled' : ''}>${t('production.flagship-apply')}</button></footer></details>`;
+    )}</div>${hardware && lost ? `<div class="pw-order-block">${t('production.flagship-removes', { n: lost })}</div>` : ''}<footer class="pw-flagship-footer"><button class="btn-main" data-hflagapply="${esc(hero.id)}" data-hull="${esc(selected)}"${readOnly || current === selected ? ' disabled' : ''}>${t('production.flagship-apply')}</button></footer></details>`;
 }

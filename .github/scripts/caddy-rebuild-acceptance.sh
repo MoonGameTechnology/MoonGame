@@ -14,8 +14,9 @@
 #      закрыл go1.26.8 (SEC-31), ещё три — go1.27.2 (2026-10-12), x509 — go1.27.3 (2026-10-24). Откатился тулчейн —
 #      находки вернутся сюда.
 #   2. МОДУЛИ (11 находок, SEC-40). x/text, x/crypto и grpc закрывает `go.mod` caddy
-#      v2.11.9, как и go-jose/v4, x/net — `--with x/net/http2@v0.62.0` в
-#      `deploy/caddy/Dockerfile`; chi — `--with chi/v5@v5.4.0`. Откат версии caddy или снятый бамп вернут их сюда.
+#      v2.11.9. Smallstep certificates из caddyserver/caddy#8368 убирает go-jose/v3.
+#      x/net — `--with x/net/http2@v0.64.0` в
+#      `deploy/caddy/Dockerfile`; chi — `--with chi/v5@v5.5.0`. Откат версии caddy или снятый бамп вернут их сюда.
 #   3. ПАКЕТЫ БАЗЫ (5 пар «пакет → версия», SEC-40). Их закрывает `apk upgrade --no-cache`
 #      в рантайм-стадии. Сверка идёт не по id находки, а по УСТАНОВЛЕННОЙ ВЕРСИИ: пока в
 #      отчёте есть находка на `curl 8.19.0-r0`, значит upgrade не отработал (или бранч
@@ -81,11 +82,26 @@ CVE-2026-56862 stdlib
 CVE-2026-78667 stdlib
 CVE-2026-78669 stdlib
 CVE-2026-97031 stdlib
+CVE-2026-97044 stdlib
+CVE-2026-97047 stdlib
+CVE-2026-97048 stdlib
+CVE-2026-97049 stdlib
+CVE-2026-97050 stdlib
+CVE-2026-97053 stdlib
+CVE-2026-97054 stdlib
 CVE-2026-111943 stdlib
 CVE-2026-114437 github.com/go-chi/chi/v5
 CVE-2026-116591 github.com/klauspost/compress
+CVE-2026-116585 github.com/go-jose/go-jose/v3
+CVE-2026-116586 github.com/go-jose/go-jose/v3
+CVE-2026-116587 github.com/go-jose/go-jose/v3
 CVE-2026-116587 github.com/go-jose/go-jose/v4
 CVE-2026-78661 golang.org/x/net
+CVE-2026-97044 golang.org/x/net
+CVE-2026-97047 golang.org/x/net
+CVE-2026-128085 go.opentelemetry.io/otel/sdk
+CVE-2026-128085 go.opentelemetry.io/otel/sdk/log
+CVE-2026-128085 go.opentelemetry.io/otel/trace
 CVE-2026-56852 golang.org/x/text
 CVE-2026-56854 golang.org/x/crypto
 CVE-2026-56855 golang.org/x/crypto
@@ -132,4 +148,4 @@ if [ -n "$stale" ]; then
   rc=1
 fi
 [ "$rc" -eq 0 ] || exit 1
-echo "приёмка пройдена: 28 целевых находок отсутствуют в usr/bin/caddy, пакеты базы обновлены"
+echo "приёмка пройдена: целевые находки отсутствуют в usr/bin/caddy, пакеты базы обновлены"

@@ -576,7 +576,7 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
     ...base,
     mapId: preset.id,
     ...(preset.junctions ? { mapGeography: { version: 1 as const, seed: preset.map!.seed, regions: preset.map!.regions } } : {}),
-    match: { ...base.match, buildingScoreDivisor: data.scoring.buildingDivisor },
+    match: { ...base.match, flagshipModules: false, buildingScoreDivisor: data.scoring.buildingDivisor },
     // Режим пишется ТОЛЬКО когда он задан: пустое поле в состоянии и отсутствие поля —
     // разные вещи для ленты браузера, которая молчание читает как «режим неизвестен».
     ...(fixedMode ? { modeId: fixedMode }

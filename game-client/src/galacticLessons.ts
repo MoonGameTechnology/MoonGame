@@ -26,7 +26,6 @@ import {
   GUIDE_ASSAULT,
   GUIDE_TARGET,
   guideBuildingOrdered,
-  guideHero,
   guideHeroFleet,
 } from '../../decisions/firstMatchGuide';
 import { type GameData, type GameState } from '../../packages/shared-core/src/index';
@@ -445,14 +444,6 @@ function lessonChain(
         'hero.yard',
         'hero.pick',
       ]),
-      {
-        ...step('gw.engine', () => !!guideHero(h.world(), h.me)?.modules?.includes('ion_engine')),
-        selector: () =>
-          visibleSelector(
-            '[data-hinstall][data-mod="ion_engine"]',
-            '.pw-hardware-slot.off[data-pw-hardware-slot="utility"]',
-          ),
-      },
       ...part(['hero.deploy', 'hero.land']),
       step('onb.guide.hero.world', () => !!ship()),
       selectFleet(),

@@ -11,6 +11,7 @@ import { patchLiveTimers } from './liveTimers';
 import { closeProductionOverlay, presentProduction, rememberProductionDetails } from './productionPresentation';
 import { activeHeroCount, heroActiveCap, type GameState } from '../../packages/shared-core/src/index';
 import { ownHeroes } from './heroStaff';
+import { commanderAppearance } from './commanderPortrait';
 import { heroRingOf, ringedPortraitHtml } from './heroRingView';
 import { data } from './gameData';
 
@@ -57,7 +58,8 @@ export function heroChip(state: GameState, me: string): { key: string; html: () 
     .map((hero) => [hero.archetype, heroRingOf(state, hero)] as const)
     .filter(([, ring]) => ring.tone === 'map' || ring.tone === 'refit' || ring.tone === 'mobilizing');
   const count = `${activeHeroCount(state, me)}/${heroActiveCap(state, me, data)}`;
-  const key = JSON.stringify([count, rings.map(([a, r]) => [a, r.tone, r.since, r.at, r.at === undefined ? r.frac : 0])]);
+  const profile = commanderAppearance();
+  const key = JSON.stringify([count, profile?.portrait, profile?.look?.portrait, rings.map(([a, r]) => [a, r.tone, r.since, r.at, r.at === undefined ? r.frac : 0])]);
   const ringsHtml = (): string => rings.map(([a, r]) => ringedPortraitHtml(a, r)).join('');
   return { key, rings: ringsHtml, html: () => `<span class="hw-chip-rings">${rings.length ? ringsHtml() : holoIcon('sparkle')}</span><b>${count}</b>` };
 }

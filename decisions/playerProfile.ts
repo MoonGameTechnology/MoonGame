@@ -176,39 +176,45 @@ export function parsePlayerProfile(raw: unknown): PlayerProfile | null {
   };
 }
 
+// Keep legacy gaps in storage until the owner edits the order. The UI always uses dense indices.
+export const wornMedals = (appearance: ProfileAppearance): ProfileMedalId[] =>
+  appearance.slots.filter((id) => id !== null);
+
 export function placeProfileMedal(
   appearance: ProfileAppearance,
   slot: number,
   id: ProfileMedalId | null,
 ): ProfileAppearance {
   if (!Number.isInteger(slot) || slot < 0 || slot >= appearance.slots.length) return appearance;
-  return {
-    ...appearance,
-    slots: appearance.slots.map((old, i) => (i === slot ? id : old === id ? null : old)),
-  };
+  const worn = wornMedals(appearance);
+  if (id === null) worn.splice(slot, 1);
+  else {
+    const old = worn.indexOf(id);
+    if (old >= 0) worn.splice(old, 1);
+    else if (worn.length >= appearance.slots.length) return appearance;
+    worn.splice(slot, 0, id);
+  }
+  return { ...appearance, slots: appearance.slots.map((_, i) => worn[i] ?? null) };
 }
 
-/** Where the medal rack sits on each portrait, shared by owner and public view: left, top
- *  and width in % of the portrait, then the artist's plane and light. The rack takes about
- *  a third of the portrait so worn medals can be told apart (owner, 2026-10-30), and it
- *  stays on the left breast: tunics that close in the middle (2, 4, 6, 9, 10, 29) start it
- *  right of the closure. Portraits 11–40 share one tunic cut, except 29. */
-const FITS: Partial<Record<number, readonly number[]>> = {
-  1: [50, 57, 33, 1, 0.047, -0.033, 0.975, 0.92],
-  2: [52.5, 58, 30.5, 0.99, 0.025, -0.018, 0.97, 0.95],
-  3: [50, 58, 33, 0.985, 0.056, -0.025, 0.965, 0.9],
-  4: [52.5, 58, 30, 1, 0.018, -0.008, 0.98, 0.95],
-  5: [50.5, 58, 33, 0.99, 0.043, -0.03, 0.97, 0.9],
-  6: [53.5, 58.5, 29.5, 0.99, -0.018, -0.12, 0.97, 0.92],
-  7: [52, 58.5, 31, 0.995, 0.029, -0.018, 0.975, 0.94],
-  8: [50, 58, 32, 1, 0.025, -0.018, 0.97, 0.94],
-  9: [52.5, 57.5, 32, 0.99, 0.039, -0.023, 0.975, 0.92],
-  10: [52.5, 58, 30, 1, 0.028, -0.055, 0.975, 0.94],
-  29: [52.5, 58, 30, 1, 0.028, -0.025, 0.975, 0.94],
+/** Left breast in portrait percentages, then the angle of the fabric. The newer tunics
+ *  share a cut except for portrait 29. Centre closures need a narrower rack. */
+const FITS: Partial<Record<number, readonly [number, number, number, number]>> = {
+  // The Frontier officer's gold chest bars end at y=466 in a 640px viewBox.
+  0: [56, 74, 18, 0],
+  1: [47.5, 60, 26.8, 2.4],
+  2: [53, 60.5, 23, 1.4],
+  3: [48, 60, 26, 2.8],
+  4: [53, 60.5, 23, 1],
+  5: [48, 60, 26, 2.4],
+  6: [53, 60.6, 22.7, -1.2],
+  7: [50, 60.5, 25, 1.6],
+  8: [48, 60, 26, 1.4],
+  9: [53, 60.5, 23, 2.1],
+  10: [53.35, 60.7, 23.1, 1.25],
+  29: [53, 60.5, 23, 1.5],
 };
 export function tunicFit(portrait: number): string {
-  const [left, top, width, a, b, c, d, light] = FITS[portrait] ?? [
-    50, 57.5, 33, 1, 0.028, -0.025, 0.975, 0.94,
-  ];
-  return `left:${left}%;top:${top}%;width:${width}%;transform:matrix(${a},${b},${c},${d},0,0);filter:brightness(${light})`;
+  const [left, top, width, angle] = FITS[portrait] ?? [47.2, 60.1, 26.1, 1.8];
+  return `--rack-x:${left}%;--rack-y:${top}%;--rack-width:${width}%;--rack-angle:${angle}deg`;
 }

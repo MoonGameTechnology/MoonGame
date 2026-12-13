@@ -242,6 +242,7 @@ describe('магазин — разметка', () => {
     expect(html).toContain('Осталось сегодня: 1 из 2');
     const detail = shopDetailHtml(state({ tab: 'materials', pick: 'materials_ferroalloys' }));
     expect(detail).toContain('Закрывает рецепт');
+    expect(detail).toContain('art-material');
     expect(detail).toMatch(/Осадная платформа[^]*75%/);
   });
 

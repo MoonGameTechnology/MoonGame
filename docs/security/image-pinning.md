@@ -33,93 +33,31 @@ _Оговорка к рантайм-базе Caddy (SEC-40)._ Пин `caddy:2-al
 `VOID_CADDY_IMAGE`, см. `deploy/docker-compose.release-tls.yml`. Проверяет оба один
 `deploy/verify-image.sh`.
 
-## Исправленная libc6 поверх текущей базы (SEC-39, SEC-44)
+## Рантайм Node.js и пакеты Debian
 
-Пока distroless не включает Debian `libc6 2.41-12+deb13u5`, `Dockerfile` готовит её в
-сборочной стадии через `deploy/runtime/prepare-libc.mjs` и копирует данные пакета в
-рантайм. С SEC-44 схема та же, что у libssl3t64 ниже: версия закреплена в самом скрипте
-(`LIBC`), `apt-get download` принимает архив только по подписанному индексу Debian, затем
-скрипт сверяет Package/Version/Architecture и распаковывает данные без maintainer scripts.
-Хеш-пин пяти архитектур (`libc6.lock.json`, SEC-39) удалён: 2026-11-21 блокирующий
-`trivy image` упал у всех PR на 13 находках glibc с фиксом в deb13u5, а снять размеры и
-SHA-256 новой ревизии в среде фикса было нельзя, хосты Debian закрыты.
+С 2026-12-13 закреплённый `nodejs22-debian13:nonroot` поставляет Node.js
+[22.24.0 LTS](https://nodejs.org/en/blog/release/v22.24.0) и все пять исправленных
+пакетов на amd64, arm64, arm/v7, ppc64le и s390x. Временные слои SEC-39, SEC-42,
+SEC-43, SEC-44, SEC-45 и DSA-6572-1 удалены из сборки.
 
-Новая ревизия: поменять версию в `LIBC` и нижнюю границу в тесте пина.
+| Пакет | Версия в закреплённой базе |
+| --- | --- |
+| libc6 | `2.41-12+deb13u6` |
+| libssl3t64 | `3.5.10-1~deb13u1` |
+| zlib1g | `1:1.3.dfsg+really1.3.1-1+deb13u1` |
+| libzstd1 | `1.5.7+dfsg-1+deb13u1` |
+| ca-certificates | `20250419+deb13u1` |
 
-При следующем обновлении distroless прочитать версию libc6 **из нового образа**. Если база
-уже включает это исправление или более новое, удалить шаг подготовки и COPY слоя вместе
-с его скриптом и тестами: старый слой нельзя накладывать поверх более новой libc6.
-Отдельно сверить остальные версии пакетов и удалить отработавшие исключения
-`.trivyignore`; отчёт с подавлениями не доказывает, что исправлений не было.
+При следующем обновлении сверить версии в `/var/lib/dpkg/status.d` самого образа,
+проверить `.trivyignore` и прогнать штатную сборку, smoke и Trivy. История временных
+слоёв и сканирования записана в [pipeline.md](pipeline.md).
 
-## Исправленная libssl3t64 поверх текущей базы (SEC-42)
-
-Пока distroless не включает Debian `libssl3t64 3.5.7-1~deb13u3`, `Dockerfile` готовит её в
-сборочной стадии через `deploy/runtime/prepare-libssl.mjs` и копирует данные пакета в
-рантайм следом за libc6. Версия закреплена в самом скрипте (`LIBSSL`); хеша в репозитории
-нет. `apt-get download` принимает архив, только если он сходится с подписанным индексом
-Debian, а ключи берутся из `debian-archive-keyring` сборочной базы `node:26-slim`, пиненной
-по дайджесту. Затем скрипт сверяет Package/Version/Architecture и распаковывает данные без
-maintainer scripts; SHA-256 принятого архива печатается в лог сборки. Почему не хеш-пин —
-запись SEC-42 в `docs/security/pipeline.md`.
-
-Новая ревизия: поменять версию в `LIBSSL` и нижнюю границу в тесте пина. Версии, которой
-нет ни в одном индексе trixie/trixie-security, сборка не соберёт.
-
-Удалять слой по тому же правилу, что и libc6: прочитать версию `libssl3t64` **из нового
-образа** distroless. Если она не ниже пина, удалить шаг подготовки и `COPY` вместе со
-скриптом и тестами.
-
-## Исправленная zlib1g поверх текущей базы (SEC-43)
-
-Схема та же, что у libssl3t64 выше: `deploy/runtime/prepare-zlib.mjs` получает
-`zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1` через подписанный индекс Debian, сверяет
-Package/Version/Architecture и распаковывает данные без maintainer scripts; `Dockerfile`
-копирует слой следом за libssl. Пин закрывает CVE-2026-76844 и CVE-2026-85091 (HIGH) и
-CVE-2026-27171 (MEDIUM), с которыми блокирующий `trivy image` упал 2026-11-07 у всех PR.
-Новейшая пересборка тега `nodejs22-debian13:nonroot` на ту дату (`sha256:8ad9cc93…`)
-по-прежнему несёт zlib1g `+b1`, поэтому бамп базы находки не закрывал. Версия закреплена
-в `ZLIB`; удалять слой по тому же правилу, что и libssl.
-
-## Исправленная libzstd1 поверх текущей базы (SEC-45)
-
-Та же схема: `deploy/runtime/prepare-zstd.mjs` получает `libzstd1=1.5.7+dfsg-1+deb13u1`
-через подписанный индекс Debian, сверяет Package/Version/Architecture и распаковывает данные
-без maintainer scripts; `Dockerfile` копирует слой следом за zlib. Пин закрывает
-CVE-2026-124851 (severity у Trivy `UNKNOWN`), с которой блокирующий `trivy image` упал
-2026-11-25 у всех PR: закреплённая база несёт `1.5.7+dfsg-1`. Тег `nodejs22-debian13:nonroot`
-к этой дате уже указывал на другую пересборку (`sha256:f991e86a…`); есть ли в ней фикс, не
-проверялось — бамп базы идёт своим порядком, с чтением версий пакетов из нового образа.
-Версия закреплена в `ZSTD`; удалять слой по тому же правилу, что и libssl.
-
-## Исправленное хранилище CA поверх текущей базы (DSA-6572-1)
-
-`deploy/runtime/prepare-ca.mjs` получает `ca-certificates=20250419+deb13u1` через
-подписанный индекс Debian, как слой libssl выше, и проверяет Package/Version/Architecture
-(`all`). Bundle собирается только из Mozilla-корней этого архива: корни сборщика и
-локальные CA не наследуются, maintainer scripts не исполняются. Пустой набор, дубликаты,
-невалидные CA и отпечатки отозванных emSign ECC Root CA - G3 / AAA Certificate Services
-останавливают сборку. В рантайм копируются bundle и заменяющий прежнюю запись инвентарь.
-
-У закреплённой distroless-базы в `/etc/ssl/certs` только `ca-certificates.crt`, без
-хешированных ссылок. Node запускается через `ENTRYPOINT` с `--use-openssl-ca` и
-`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`: встроенный набор Node тоже содержит
-отозванный корень, поэтому `--use-system-ca` или `NODE_EXTRA_CA_CERTS` проблему не решают.
-Адаптер удаления аккаунтов наследует тот же entrypoint.
-
-`.github/scripts/smoke-image-ca.mjs` входит в общий image smoke перед Trivy и публикацией.
-Он проверяет инвентарь/отпечатки и настоящие TLS-соединения с политикой самого образа:
-CA из заданного bundle принимается, посторонний отвергается, пустой bundle отвергает оба.
-Пустой результат `tls.getCACertificates('default')` сам по себе доказательством не считается:
-OpenSSL загружает хранилище лениво.
-
-При смене базы проверить её пакет, оба отпечатка и содержимое `/etc/ssl/certs`: новые
-хешированные ссылки или другое хранилище не должны возвращать отозванные корни. Когда
-база включает исправление, удалить ненужный слой подготовки/COPY и соответствующие
-тесты; одновременно перенести используемые smoke-проверкой константы из `prepare-ca.mjs`
-и обновить ожидаемую версию пакета. Политику Node и TLS-приёмку сохранить. Новую версию
-пакета проверять полной сборкой, smoke и блокирующим Trivy; триаж — в
-[pipeline.md](pipeline.md).
+Node запускается с `--use-openssl-ca` и `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`.
+Эту политику наследуют сервер и одноразовые команды. `.github/scripts/smoke-image-ca.mjs`
+проверяет пакет, отсутствие двух отозванных корней и три сценария в собранном образе
+с настоящими TLS-соединениями. CA из указанного bundle принимается, посторонний
+отвергается, пустой bundle отвергает оба. При обновлении `ca-certificates` обновить
+ожидаемую версию в smoke, сохранив проверку отпечатков.
 
 ## Как получить sha256-дайджест образа
 
@@ -211,8 +149,8 @@ OBS-0.2 добавляет четыре opt-in образа закрытого �
 
 | Образ | Дайджест | Снят | Файл |
 |-------|----------|------|------|
-| `postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | 2026-09-26 (апстрим пересобрал тег 2026-09-21) | `docker-compose.yml` |
-| `grafana/grafana:13.2.8` | `sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4` | 2026-12-12 | `docker-compose.observability.yml` |
+| `postgres:16-alpine` | `sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6` | 2026-12-12 (PostgreSQL 16.16) | `docker-compose.yml`, `docker-compose.corporations.yml` |
+| `grafana/grafana:13.4.0` | `sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2` | 2026-12-12 | `docker-compose.observability.yml` |
 | `prom/prometheus:v3.17.0` | `sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c` | 2026-12-12 | `docker-compose.observability.yml`; `PROBE_IMAGE` в `observability/stack.mjs` |
 | `grafana/loki:3.7.11` | `sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e` | 2026-12-12 | `docker-compose.observability.yml` |
 | `grafana/alloy:v1.22.1` | `sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9` | 2026-12-12 | `docker-compose.observability.yml` |

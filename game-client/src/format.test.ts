@@ -168,6 +168,11 @@ describe('format — ресурсы', () => {
     expect(curIc('unobtainium')).not.toContain('<svg');
   });
 
+  it('экранирует кавычки и амперсанд в CSS-классе ресурса', () => {
+    expect(curIc('metal "A&B"')).toContain('class="rc-metal &quot;A&amp;B&quot; ri"');
+    expect(curIc('constructor')).not.toContain('native code');
+  });
+
   it('у всех пяти сессионных ресурсов есть глиф', () => {
     for (const r of ['credits', 'food', 'metal', 'energy', 'microelectronics']) {
       expect(TECH_CUR[r], r).toBeTruthy();

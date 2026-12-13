@@ -1,5 +1,8 @@
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
+import { scientistProgress } from './scientistStock';
 import { scientistTile } from './arsenalScientists';
+import { collectionBadge, collectionMeter } from './collectionDisplay';
+import { collectionRarity, rarityForReader } from './arsenalRarity';
 /**
  * The arsenal's grid (macket of 2026-11-25, laid out like the auction): the module and ship
  * tiles, what each section shows and the counts under the dock. Cards, materials and heroes
@@ -35,7 +38,7 @@ import { catalogPortraitHtml } from './shipArt';
 import { arsenalHeroIds, heroTileHtml, stockTileHtml } from './arsenalStock';
 import type { ArsenalState, ArsenalTab } from './arsenalScreen';
 
-export const RARITY_KEY: Record<string, string> = {
+const RARITY_KEY: Record<string, string> = {
   simple: 'rarity.simple',
   unique: 'rarity.unique',
   mythic: 'rarity.mythic',
@@ -44,7 +47,7 @@ export const RARITY_KEY: Record<string, string> = {
 
 export const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
 export const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
-export const rarityText = (id: string): string => t(RARITY_KEY[rarityOf(id)] ?? 'rarity.simple');
+export const moduleRarity = (tier: string): string => rarityForReader(t(RARITY_KEY[tier] ?? 'rarity.simple'));
 
 export const recipeOf = (view: MetaEconomyView | null, defId: string): MetaRecipeView | undefined =>
   view?.recipes.find((r) => r.defId === defId);
@@ -93,9 +96,7 @@ export function moduleCard(s: ArsenalState, id: string): string {
     (copy?.grade ? `<span class="ar-stars">★${copy.grade}</span>` : '') +
     (goal ? `<span class="ar-tag goal">${t('arsenal.tag.goal')}</span>` : '') +
     `</span><span class="ar-nm">${esc(moduleName(id))}</span>` +
-    (own
-      ? `<span class="ar-sub ar-rw">${t(RARITY_KEY[tier] ?? 'rarity.simple')}</span>`
-      : moduleGetHtml(s, id)) +
+    moduleRarity(tier) + (own ? '' : moduleGetHtml(s, id)) +
     '</button>'
   );
 }
@@ -122,24 +123,32 @@ export function flagshipStatus(s: ArsenalState, id: string): string {
 
 export function hullCard(s: ArsenalState, id: string): string {
   const own = hasFlagship(s, id);
+  const rarity = collectionRarity('hull', id);
+  const cost = data.units[id]?.flagshipShards ?? 0;
+  const have = s.view?.hullShards?.[id] ?? 0;
+  const meter = own || (cost && s.view?.hullShards)
+    ? collectionMeter({ unlocked: own, have, cost: own ? 0 : cost })
+    : `<span class="ar-sc-status">${esc(flagshipStatus(s, id))}</span>`;
   const selected = s.wide && s.tab === 'hulls' && s.hull === id;
   const art = catalogPortraitHtml('u', id, data, 'portrait') || '<span class="ar-noart"></span>';
   return (
-    `<button type="button" class="ar-tile ar-hc${own ? '' : ' miss'}" data-ar-hull="${esc(id)}" aria-pressed="${selected}">` +
-    `<span class="ar-art">${art}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
-    `<span class="ar-sub">${esc(flagshipStatus(s, id))}</span></button>`
+    `<button type="button" class="ar-tile ar-hc" data-ar-hull="${esc(id)}" data-access="${own ? 'owned' : 'locked'}" style="--rar:${rarity.color}" aria-pressed="${selected}">` +
+    `<span class="ar-art">${art}${collectionBadge(own)}</span><span class="ar-nm">${esc(unitTitle(id))}</span>` +
+    `${rarity.label}${meter}</button>`
   );
 }
 
 /** Everything the grid can show, with the kind that decides its section. */
 export function shelfOf(
-  s: Pick<ArsenalState, 'view'>,
+  s: Pick<ArsenalState, 'view' | 'scientistShelf'>,
   modules: readonly string[],
 ): ShelfEntry[] {
   const slot = (id: string): ShelfKind => {
     const k = data.modules[id]?.slot;
     return k === 'weapon' || k === 'defense' ? k : 'utility';
   };
+  const stock = s.scientistShelf;
+  const unlocked = (id: string) => Number(typeof stock === 'object' && !!scientistProgress(stock, id)?.unlocked);
   return [
     ...(s.view?.materials ?? []).filter((m) => m.tradable + m.soulbound > 0).map((m) => ({
       kind: (m.card ? 'card' : 'material') as ShelfKind,
@@ -149,7 +158,7 @@ export function shelfOf(
     ...arsenalSkillIds.map(id => ({ kind: 'skill' as const, id, name: arsenalSkillName(id) })),
     ...modules.map((id) => ({ kind: slot(id), id, name: moduleName(id) })),
     ...flagshipIds.map((id) => ({ kind: 'hull' as const, id, name: unitTitle(id) })),
-    ...Object.entries(data.scientists).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
+    ...Object.entries(data.scientists).sort(([a], [b]) => unlocked(b) - unlocked(a)).map(([id, def]) => ({ kind: 'scientist' as const, id, name: tData(def.name) })),
     ...arsenalHeroIds().map((id) => ({
       kind: 'hero' as const,
       id,
@@ -170,7 +179,7 @@ export const detailTab = (kind: ShelfKind): ArsenalTab =>
 
 /** What the grid shows now (the section under the search line). */
 export function shownEntries(
-  s: Pick<ArsenalState, 'items' | 'view' | 'category' | 'query'>,
+  s: Pick<ArsenalState, 'items' | 'view' | 'category' | 'query' | 'scientistShelf'>,
 ): ShelfEntry[] {
   const { modules } = catalogOf(s);
   return shelfEntries(shelfOf(s, modules), s.category ?? 'all', s.query ?? '');
@@ -178,9 +187,9 @@ export function shownEntries(
 
 export function tileOf(s: ArsenalState, e: ShelfEntry): string {
   if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
-  if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide);
+  if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide, s.scientistShelf);
   if (e.kind === 'hull') return hullCard(s, e.id);
-  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide);
+  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars, s.commander);
   if (e.kind === 'card' || e.kind === 'material') {
     const m = s.view?.materials.find((x) => x.id === e.id);
     return m ? stockTileHtml(m, s.tab === 'stock' && s.stock === e.id, s.wide) : '';

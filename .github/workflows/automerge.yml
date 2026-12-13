@@ -37,6 +37,8 @@ jobs:
             echo "Queue opt-in is handled by the publisher (see docs/pr-merge-rule.md)."
             exit 0
           fi
+          # GraphQL expands its own variables.
+          # shellcheck disable=SC2016
           candidates=$(gh api graphql --paginate -F owner="${REPO%/*}" -F name="${REPO#*/}" -f query='
             query($owner:String!, $name:String!, $endCursor:String) {
               repository(owner:$owner,name:$name) {
@@ -53,6 +55,8 @@ jobs:
           while read -r number id sha; do
             [[ -n "$id" ]] || continue
             echo "Enqueue PR #$number at $sha"
+            # The mutation uses GraphQL variables, passed separately with -F.
+            # shellcheck disable=SC2016
             GH_TOKEN="$QUEUE_TOKEN" gh api graphql -F id="$id" -F sha="$sha" -f query='
               mutation($id:ID!, $sha:GitObjectID!) {
                 enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}) { mergeQueueEntry { position } }
