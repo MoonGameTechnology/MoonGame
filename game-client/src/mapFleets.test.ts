@@ -737,6 +737,133 @@ describe('REFM-235 — орбиты', () => {
 });
 
 describe('REFM-235 — бои', () => {
+  it('встречный курс разводит только видимые корпуса, без сигнала боя и изменения координат', async () => {
+    const { env, home, next, patchFleet, fleet, geo, hullScale } = await boot();
+    const { spaceApproaches, rememberApproach, clashBadgeSide, roadClash } = await import('./roadClash');
+    const { pairKey } = await import('../../packages/shared-core/src/index');
+    const now = env.world.time;
+    const leg = { departedAt: now - 500, arrivesAt: now + 500 };
+    patchFleet('p1-1', { location: null, movement: { ...leg, from: next.id, to: home.id } });
+    patchFleet('p2-1', { location: null, movement: { ...leg, from: home.id, to: next.id } });
+    const a = fleet('p1-1'), b = fleet('p2-1');
+    const key = pairKey(a.owner, b.owner);
+    env.world = { ...env.world, diplomacy: { [key]: 'peace' } };
+    const origin = geo.fleetOriginPx(a)!;
+    for (const f of [a, b]) rememberApproach(f.id, geo.fleetAnchor(f)!.ang);
+    const space = (seen: (f: Fleet) => boolean, t: number) =>
+      spaceApproaches(env.world, [a, b], 1, seen, geo.fleetOriginPx, () => t);
+    space(() => true, 0.499);
+    expect(geo.fleetAnchor(a)).toMatchObject(origin);
+    env.world = { ...env.world, diplomacy: { [key]: 'war' } };
+    space(f => f === a, 0.499);
+    expect(geo.fleetAnchor(a)).toMatchObject(origin);
+    space(() => true, 0.499);
+    const anchor = geo.fleetAnchor(a)!;
+    expect(Math.hypot(anchor.x - origin.x, anchor.y - origin.y)).toBeCloseTo(11.5 * hullScale(a));
+    expect(clashBadgeSide(a) * clashBadgeSide(b)).toBe(-1);
+    expect(roadClash('clash')).toBeUndefined();
+    expect(geo.fleetOriginPx(a)).toEqual(origin);
+    space(() => true, 0.501);
+    expect(geo.fleetAnchor(a)).toMatchObject(origin);
+  });
+
+  async function roadFight(moving: boolean) {
+    const b = await boot();
+    const { env, home, next, patchFleet, fleet, fleets, fog, geo, putBattle, frame, keepFleets } = b;
+    keepFleets('p1-1', 'p2-1');
+    const edge = { from: home.id, to: next.id, t: 0.3 };
+    const ids = ['p1-1', 'p2-1'];
+    const battle: Battle = {
+      id: 'clash', phase: 'orbital', location: home.id, round: 0, nextRoundAt: HOUR,
+      sides: ids.map((id, i) => ({
+        ref: { kind: 'fleet', fleetId: id }, owner: fleet(id).owner, role: i ? 'defender' : 'attacker',
+      })),
+    };
+    let heading = 0;
+    if (moving) {
+      // The first ship is approaching AGAINST the canonical direction of the pinned edge.
+      patchFleet('p1-1', { location: null, movement: {
+        from: next.id, to: home.id, departedAt: env.world.time - 690, arrivesAt: env.world.time + 310,
+      } });
+      fleets.drawBattles(50, 1);
+      fleets.drawFleets(50, LOD());
+      heading = geo.fleetAnchor(fleet('p1-1'))!.ang;
+    }
+    for (const id of ids) patchFleet(id, { location: null, movement: null, battleId: battle.id, edge });
+    putBattle(battle);
+    fog.refreshVision();
+    const center = geo.fleetOriginPx(fleet('p1-1'))!;
+    const draw = (age: number) => {
+      frame.calls.length = 0;
+      fleets.drawBattles(100 + age, 1);
+      return geo.fleetAnchor(fleet('p1-1'))!;
+    };
+    return { ...b, battle, center, heading, draw };
+  }
+
+  it('перехват: касание по курсу, один импульс, рамка и плавный переход в обычный бой', async () => {
+    const { fleet, fleets, geo, frame, center, heading, hullScale, draw, patchFleet } = await roadFight(true);
+    const { battleScreenPoint } = await import('./roadClash');
+    const distance = (a: XY) => Math.hypot(a.x - center.x, a.y - center.y);
+    const a = draw(0);
+    expect(Math.cos(a.ang - heading)).toBeCloseTo(1);
+    expect(distance(a)).toBeCloseTo(11.5 * hullScale(fleet('p1-1')));
+    const other = geo.fleetAnchor(fleet('p2-1'))!;
+    expect(Math.cos(a.ang - other.ang)).toBeCloseTo(-1);
+    expect(geo.fleetOriginPx(fleet('p2-1'))).toEqual(center);
+    expect(battleScreenPoint('clash', center)).toBeNull();
+    draw(100);
+    expect(frame.named('arc').length).toBeGreaterThan(1);
+    fleets.drawBattleTracers(200);
+    expect(frame.named('setLineDash')).toEqual([]);
+    patchFleet('p1-1', {}); // fresh snapshot
+    const half = draw(570);
+    expect(distance(half)).toBeCloseTo(distance(a) + 8);
+    expect(frame.named('strokeRect').some(c => c.stroke === '#ffae87')).toBe(true);
+    fleets.drawFleets(670, LOD());
+    const left = fleets.fleetBadgeBox('p1-1')!;
+    const right = fleets.fleetBadgeBox('p2-1')!;
+    expect(left.x + left.w <= right.x || right.x + right.w <= left.x).toBe(true);
+    draw(1100);
+    const rising = battleScreenPoint('clash', center)!;
+    expect(rising.y).toBeLessThan(center.y);
+    expect(frame.named('fillText')[0]!.alpha).toBeLessThan(1);
+    const end = draw(2000);
+    expect(distance(end)).toBeCloseTo(distance(a) + 16);
+    expect(battleScreenPoint('clash', center)!.y).toBeLessThan(rising.y);
+    expect(frame.named('strokeRect')).toEqual([]);
+    expect(frame.named('fillText')[0]!.alpha).toBe(1);
+    expect(geo.fleetOriginPx(fleet('p1-1'))).toEqual(center);
+    fleets.drawBattleTracers(2100);
+    expect(frame.named('moveTo').some(c => c.args[0] === end.x && c.args[1] === end.y)).toBe(true);
+  });
+
+  it('вход во время боя и отключённое движение сразу дают конечный строй без повтора', async () => {
+    const { draw, prefs, frame, env, fleet, geo } = await roadFight(false);
+    const { clearMapOutcomes, receiveMapOutcomes } = await import('./mapOutcomes');
+    const end = draw(0);
+    expect(frame.named('fillText')[0]!.alpha).toBe(1);
+    const start = () => {
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(500);
+      receiveMapOutcomes(env.world, 'p1', [{ type: 'battle.started', payload: { battleId: 'clash' } }]);
+      clock.mockRestore();
+    };
+    start();
+    expect(draw(100)).toEqual(end);
+    clearMapOutcomes();
+    prefs.setMotion(false);
+    start();
+    expect(draw(200)).toEqual(end);
+    prefs.setMotion(true);
+    expect(draw(300)).toEqual(end);
+    clearMapOutcomes();
+    expect(geo.fleetAnchor(fleet('p1-1'))).toMatchObject(geo.fleetOriginPx(fleet('p1-1'))!);
+    start();
+    expect(draw(400)).not.toEqual(end);
+    env.world = { ...env.world, battles: {} };
+    expect(draw(500)).toMatchObject(geo.fleetOriginPx(fleet('p1-1'))!);
+  });
+
   /** Бой у своей столицы: свой флот против чужого. */
   async function battleAtHome(extra: Partial<Battle> = {}) {
     const b = await boot();

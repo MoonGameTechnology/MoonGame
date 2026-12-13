@@ -42,6 +42,7 @@ import { data } from './gameData';
 import { selFleet, selFleets } from './interaction';
 import { world } from './mapCamera';
 import { patrolPose } from './patrolPose';
+import { approachOffset, clashAnchor } from './roadClash';
 import { known } from './mapFog';
 import { chevronAngle, orbitBloom, orbitRadius, slotAngle } from './orbitRing';
 import { ctx } from './protoKernel';
@@ -235,6 +236,10 @@ export function fleetAnchor(f: Fleet): { x: number; y: number; ang: number } | n
     const mp = fleetPos(f);
     if (!mp) return null;
     const c = world(mp);
+    if (f.battleId && f.edge && !f.movement) {
+      const slot = clashAnchor(f, c, game.lod().detail);
+      if (slot) return slot;
+    }
     let ang = -Math.PI / 2;
     const lane = f.movement ?? f.edge; // heading = along the lane it is on
     if (lane) {
@@ -249,6 +254,8 @@ export function fleetAnchor(f: Fleet): { x: number; y: number; ang: number } | n
         ang = Math.atan2(wb.y - wa.y, wb.x - wa.x);
       }
     }
+    const offset = f.movement && approachOffset(f.id);
+    if (offset) return { x: c.x - Math.cos(ang) * offset, y: c.y - Math.sin(ang) * offset, ang };
     return { x: c.x, y: c.y, ang };
   }
   const pl = s.planets[f.location];
