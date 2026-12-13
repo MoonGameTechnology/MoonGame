@@ -33,6 +33,13 @@ services:
     image: ${VOID_IMAGE:?set VOID_IMAGE to the verified digest ref, e.g. ghcr.io/moongametechnology/moongame@sha256:...}
     # Never silently fall back to a stale local copy of the same ref.
     pull_policy: always
+    environment:
+      ACCOUNT_CREATION_ROLES_DIR: /app/account-roles
+    volumes:
+      - type: bind
+        source: ${STATE_DIR:-/var/lib/moongame}/account-roles
+        target: /app/account-roles
+        read_only: true
 
   postgres:
     environment:

@@ -37,6 +37,24 @@ describe('account-scoped session creation', () => {
       expect(created).toBe(1);
     } finally { await app.close(); }
   });
+  it('separates the create role from advanced organiser options', async () => {
+    const app = Fastify();
+    registerMatchApi(app, {
+      identify: async () => ({ accountId: 'player', login: 'Player' }),
+      canCreate: () => true,
+      canConfigure: () => false,
+      pressEnabled: true,
+      createMatch: async () => ({ matchId: 'test', seats: ['p1', 'p2'] }),
+      join: async () => ({ error: 'E_NO_MATCH' }),
+    });
+    try {
+      expect((await app.inject('/matches/capabilities')).json()).toEqual({ canCreate: true });
+      const refused = await app.inject({ method: 'POST', url: '/matches', payload: { allowPress: true } });
+      expect(refused.statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: '/matches' })).statusCode).toBe(200);
+    } finally { await app.close(); }
+  });
+
   it('a restricted host cannot accidentally authorize an unidentified dev caller', async () => {
     const app = Fastify();
     registerMatchApi(app, { canCreate: () => true, createMatch: async () => { throw new Error('must not create'); }, join: async () => ({ error: 'E_NO_MATCH' }) });

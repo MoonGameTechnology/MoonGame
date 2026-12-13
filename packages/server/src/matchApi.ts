@@ -110,6 +110,8 @@ export interface MatchApiDeps {
   settings?: MatchSettingsPolicy;
   /** Optional host policy, evaluated only against a live authenticated identity. */
   canCreate?(identity: Identity): boolean | Promise<boolean>;
+  /** Advanced organiser settings can be restricted independently of creation. */
+  canConfigure?(identity: Identity): boolean | Promise<boolean>;
   /** Explicit allowlist for user-selected maps; absent = default only. */
   mapIds?: readonly string[];
   /** Explicit allowlist for user-selected game modes (`data.modes`); absent = the host
@@ -235,7 +237,9 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       const allowPress = (body as { allowPress?: unknown } | undefined)?.allowPress;
       if (allowPress !== undefined && typeof allowPress !== 'boolean') return reply.code(400).send({ error: 'E_BAD_PAYLOAD' });
       if (allowPress && !deps.pressEnabled) return reply.code(403).send({ error: 'E_FORBIDDEN' });
-      if ((allowPress || minutes !== undefined) && !(who && deps.canCreate && await deps.canCreate(who) === true))
+      const configure = deps.canConfigure ?? deps.canCreate;
+      if ((allowPress || minutes !== undefined) &&
+          !(who && configure && await configure(who) && await matchCreationPermitted(who, deps.canCreate)))
         return reply.code(403).send({ error: 'E_FORBIDDEN' });
       const rawName = (body as { name?: unknown } | undefined)?.name;
       if (rawName !== undefined && (typeof rawName !== 'string' || !validMatchName(rawName.trim())))

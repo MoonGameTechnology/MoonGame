@@ -47,6 +47,10 @@ case "${1:-}" in
       *) echo 'usage: moongame cleanup-images [--dry-run]' >&2; exit 2 ;;
     esac
     ;;
+  roles)
+    shift
+    as_service bash "$HERE/account-roles.sh" "$@"
+    ;;
   history)
     # Последние выкатки и откаты (ZTP-1.3). Полный файл — $STATE_DIR/deploy-history.
     as_service tail -n "${2:-20}" "$STATE_DIR/deploy-history"
@@ -75,6 +79,7 @@ case "${1:-}" in
     echo "  journal     — журнал юнитов сервера и автообновления"
     echo "  update      — выкатить свежую подписанную сборку сейчас, мимо окна"
     echo "  cleanup-images [--dry-run] — очистить старые образы или показать план"
+    echo "  roles       — выдача и отзыв прав на создание"
     echo "  history [N] — последние выкатки и откаты"
     echo "  security status | incidents | events — аудит и расследование (оператор)"
     echo "  version     — что сейчас запущено"
