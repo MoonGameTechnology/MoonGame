@@ -131,39 +131,43 @@ describe('совет учёных — влияние кандидата', () => 
 });
 
 describe('совет учёных — разметка окна', () => {
-  it('при сбое показывает повтор загрузки и допускает только стартового учёного', () => {
+  it('при сбое предлагает повтор и разрешает только стартового учёного', () => {
     const html = sciPickBodyHtml([], data, branchLabel, 'failed');
     expect(html).toContain(t('arsenal.scientist.failed'));
     expect(html).toContain('sp-retry');
     expect(html).toContain('data-spadd="polymath" disabled');
-    expect(html).toContain('class="sp-card available" data-spadd="overseer"');
+    expect(html).toContain('data-spadd="overseer">');
     expect(html).not.toContain('0/400');
   });
 
-  it('пустой совет показывает два зовущих слота и гасит подтверждение', () => {
+  it('пустой совет показывает два слота и гасит подтверждение', () => {
     const html = sciPickBodyHtml([], data, branchLabel);
-    expect((html.match(/sp-slot empty/g) ?? []).length).toBe(COUNCIL_SIZE);
+    expect(html.match(/sp-slot empty/g)).toHaveLength(COUNCIL_SIZE);
     expect(html).toContain('id="sp-go" disabled');
   });
 
-  it('ставит открытого учёного перед закрытыми и явно помечает доступность', () => {
-    const [locked, open] = ids();
-    const html = sciPickBodyHtml([], data, branchLabel, {
-      thresholds: { [locked!]: 100, [open!]: 100 }, shards: { [open!]: 100 },
+  it('показывает всех, сначала доступных, затем закрытых с замком и прогрессом', () => {
+    const html = sciPickBodyHtml(['overseer'], data, branchLabel, {
+      thresholds: { overseer: 100, polymath: 400, bastion_marshal: 100 },
+      shards: { overseer: 100, bastion_marshal: 100, polymath: 350 },
     });
-    expect(html).toContain(`class="sp-card available" data-spadd="${open}">`);
-    expect(html).toContain(`class="sp-available">${t('tech.state.open')}</span>`);
-    expect(html).toContain(`data-spadd="${locked}" disabled`);
-    expect(html.indexOf(`data-spadd="${open}"`)).toBeLessThan(html.indexOf(`data-spadd="${locked}"`));
+    expect(html.match(/data-spadd=/g)).toHaveLength(ids().length - 1);
+    expect(html).not.toContain('data-spadd="overseer"');
+    expect(html).toContain('data-spadd="polymath" disabled');
+    expect(html).toContain('350/400');
+    expect(html).toContain('sp-lock');
+    expect(html).toContain('data-spadd="bastion_marshal">');
+    expect(html.indexOf('data-spadd="bastion_marshal"')).toBeLessThan(html.indexOf('data-spadd="polymath"'));
+    expect(html).not.toContain('id="sp-go" disabled');
   });
 
-  it('не дублирует описание кандидата в выбранном слоте', () => {
+  it('переносит выбранного из списка в портрет с его специализацией', () => {
     const html = sciPickBodyHtml(['overseer'], data, branchLabel);
-    const slots = html.split('<div class="sp-warn">')[0]!;
+    const slots = html.split('class="sp-roster"')[0]!;
     expect(slots).toContain('Куратор');
     expect(slots).toContain('art-scientist');
-    expect(slots).not.toContain('sp-inf');
-    expect(html).toContain(sciInfluenceText('overseer', data, branchLabel));
+    expect(slots).toContain(sciInfluenceText('overseer', data, branchLabel));
+    expect(html).not.toContain('data-spadd="overseer"');
   });
 
   it('полный совет открывает подтверждение', () => {
@@ -172,18 +176,10 @@ describe('совет учёных — разметка окна', () => {
     expect(html).toMatch(/id="sp-go"(?! disabled)/);
   });
 
-  it('выбранный отмечен в ростере и его карточка погашена', () => {
-    const one = ids()[0]!;
-    const html = sciPickBodyHtml([one], data, branchLabel);
-    expect(html).toContain(`data-spadd="${one}" disabled`);
-    expect(html).toContain('sp-tick');
-  });
-
-  it('полный совет гасит ВЕСЬ ростер — сначала освободи слот', () => {
+  it('полная пара допускает замену без предварительного снятия', () => {
     const html = sciPickBodyHtml(ids().slice(0, COUNCIL_SIZE), data, branchLabel);
-    const cards = html.match(/data-spadd="[^"]+"( disabled)?/g) ?? [];
-    expect(cards.length).toBe(ids().length);
-    expect(cards.every((c) => c.endsWith('disabled'))).toBe(true);
+    expect(html.match(/data-spadd="[^"]+">/g)).toHaveLength(ids().length - COUNCIL_SIZE);
+    expect(html).toContain(t('scipick.full'));
   });
 
   it('при неполном совете свободные кандидаты доступны', () => {
@@ -201,22 +197,15 @@ describe('совет учёных — разметка окна', () => {
     for (let i = 0; i < COUNCIL_SIZE; i++) expect(html).toContain(`data-sprm="${i}"`);
   });
 
-  it('полный совет объясняет над ростером, почему кандидаты погасли (UIX-15.2)', () => {
-    const open = sciPickBodyHtml([ids()[0]!], data, branchLabel);
-    expect(open).toContain(`<div class="sp-h">${t('scipick.candidates')}</div>`);
-    const full = sciPickBodyHtml(ids().slice(0, COUNCIL_SIZE), data, branchLabel);
-    expect(full).toContain(
-      '<div class="sp-h">Совет полон: уберите учёного (✕ сверху), чтобы взять другого</div>',
-    );
-  });
 });
 
 describe('совет учёных — клики', () => {
-  function wired(initial: string[] = []) {
+  function wired(initial: string[] = [], stock?: SciPickHost['stock']) {
     const win = fakeWin();
     let chosen = [...initial];
     const api = initSciPick(
       hostOf({
+        ...(stock ? { stock } : {}),
         root: () => win.root,
         body: () => win.body,
         chosen: () => chosen,
@@ -256,11 +245,25 @@ describe('совет учёных — клики', () => {
     expect(w.chosen).toEqual([ids()[0]!]);
   });
 
-  it('сверх двоих не берут — совет ограничен', () => {
-    const w = wired(ids().slice(0, COUNCIL_SIZE));
+  it('меняет только отмеченное место, возвращает прежнего кандидата в список', () => {
+    const w = wired(['polymath', 'void_admiral']);
     w.api.open();
-    w.win.fire(click('[data-spadd]', { spadd: ids()[2] ?? ids()[0]! }));
-    expect(w.chosen.length).toBe(COUNCIL_SIZE);
+    w.win.fire(click('[data-spslot]', { spslot: '1' }));
+    expect(w.chosen).toEqual(['polymath', 'void_admiral']);
+    w.win.fire(click('[data-spadd]', { spadd: 'overseer' }));
+    expect(w.chosen).toEqual(['polymath', 'overseer']);
+    expect(w.win.html()).toContain('data-spadd="void_admiral"');
+    expect(w.win.html()).not.toContain('data-spadd="overseer"');
+  });
+
+  it('отклоняет закрытых и неизвестных даже при устаревшем событии, допускает одного в сети', () => {
+    const w = wired(['overseer'], () => ({ thresholds: { overseer: 100, polymath: 400 }, shards: { overseer: 100 } }));
+    w.api.open();
+    w.win.fire(click('[data-spadd]', { spadd: 'polymath' }));
+    w.win.fire(click('[data-spadd]', { spadd: 'no-such-id' }));
+    expect(w.chosen).toEqual(['overseer']);
+    w.win.fire(click('#none', {}, { id: 'sp-go' }));
+    expect(w.win.shown()).toBe(false);
   });
 
   it('снятие освобождает слот', () => {

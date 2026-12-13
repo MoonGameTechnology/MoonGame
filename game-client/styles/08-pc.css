@@ -69,7 +69,16 @@
   #splitdlg .sbox{width:min(440px,62.5vw);max-height:56vh;}
   #logwin .lwbox{width:53.4vw;max-height:46.5vh;}
   #tech .twbox,#steward .twbox{width:53.4vw;max-height:54.5vh;}
-  #scipick .twbox{width:53.4vw;max-height:58.5vh;}
+  /* Keep the pair beside the roster on wide screens, independent of HUD zoom. */
+  #scipick .twbox{width:min(590px,100%);max-height:calc(var(--vph) - 16px);}
+  #scipick .sp-scroll{display:grid;grid-template-columns:clamp(134px,calc((var(--vph) - 245px) / 2),162px) minmax(0,1fr);align-items:start;gap:14px;}
+  #scipick .sp-team{position:sticky;top:0;}
+  #scipick .sp-slots{grid-template-columns:minmax(0,1fr);}
+  #scipick .sp-guide{min-height:54px;font-size:13px;}
+  #scipick .sp-roster{gap:4px;}
+  #scipick .sp-card{min-height:52px;padding-block:4px;}
+  #scipick .sp-cancel{margin-left:auto;}
+  #scipick .sp-warn{margin-block:7px;}
   /* Persistent intelligence stays beside the map and never intercepts map input
      outside its own box. Its height follows the desktop HUD's actual zoom. */
   /* Приколото в ПРАВОМ столбце (заказ владельца 2026-09-23); свёрнутое — одна шапка со

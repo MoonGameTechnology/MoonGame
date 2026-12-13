@@ -3554,16 +3554,19 @@ export const en: Record<string, string> = {
     'A branchless administrator: three nodes after Imperial Chancery, each +2 planets under control and +10% army upkeep.',
 
   // --- scipick — Совет учёных: кандидаты, фокус ветки, закрепление.
-  'scipick.candidates': 'Candidates · tap to fill a slot',
+  'scipick.candidates': 'Candidates',
   'scipick.confirm': 'Done',
   'scipick.focus': '{br} branch focus',
-  'scipick.full': 'Council full: remove a scientist (✕ above) to pick another',
+  'scipick.full': 'Choose whom to replace',
   'scipick.generalist': '+1 research slot (a generalist, no branch focus)',
   'scipick.need-two': 'Pick two scientists',
-  'scipick.note':
-    '⚠ The council locks in for the whole match. A recommended pair is pre-selected — swap to taste.',
+  'scipick.note': 'The council stays fixed for the match',
   'scipick.opens': 'Opens the {br} branch: {list}',
   'scipick.opens-own': 'Opens a line of its own: {list}',
+  'scipick.extra-slot': '+1 research slot',
+  'scipick.unlock': 'Unlock another scientist',
+  'scipick.one': 'You can play with one scientist',
+  'scipick.branch': '{br} branch',
   'scipick.pick': 'Pick a scientist',
 
   // --- soon — Заглушки «скоро» для ещё не готовых экранов.

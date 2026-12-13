@@ -275,7 +275,6 @@ body.holo-ui #connect .mfmenu{max-height:calc(var(--vph) * .38);}
   body.holo-ui :is(.holo-nav,.holo-back,#holo-selection-window,#missionpanel,#controlpanel,#swarm-tab,#rescard,#pingpanel,#aviapanel,#qd-spies,
     #trader,#ally,#profile,#seatpick,#maploading,.locmenu,#key-memo){zoom:var(--pcz);}
   /* Окна, чей размер задаёт PC-блок `styles/08-pc.css` в vw/vh, — те же доли видимого окна. */
-  body.holo-ui #scipick .twbox{width:calc(var(--vpw) * .534);max-height:calc(var(--vph) * .585);}
   body.holo-ui :is(#trader .trbox,#ally .albox){width:calc(var(--vpw) * .4);max-height:calc(var(--vph) * .6);}
   body.holo-ui #sandbox .sbx-box-w{width:min(460px,calc(var(--vpw) * .44));max-height:calc(var(--vph) * .61);}
   body.holo-ui #testmode .tmbox{width:min(620px,calc(var(--vpw) * .64));max-height:calc(var(--vph) * .61);}

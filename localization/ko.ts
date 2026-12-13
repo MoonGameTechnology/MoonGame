@@ -3436,15 +3436,19 @@ export const ko: Record<string, string> = {
   'sci.viceroy.desc': '계열 없는 행정관: 제국 서기관 이후 노드 3개, 각각 관할 행성 +2와 육군 유지비 +10%.',
 
   // --- scipick — Совет учёных: кандидаты, фокус ветки, закрепление.
-  'scipick.candidates': '후보 · 탭하여 슬롯에 배치',
+  'scipick.candidates': '후보',
   'scipick.confirm': '완료',
   'scipick.focus': '{br} 계열 집중',
-  'scipick.full': '평의회가 가득 참: 위의 ✕로 과학자를 제거한 뒤 다른 인물을 선택하세요',
+  'scipick.full': '교체할 과학자를 선택하세요',
   'scipick.generalist': '연구 슬롯 +1 (제너럴리스트, 계열 집중 없음)',
   'scipick.need-two': '과학자 두 명을 선택하세요',
-  'scipick.note': '⚠ 평의회는 매치 내내 고정돼요. 추천 조합이 이미 선택되어 있으니 취향대로 바꿔도 돼요.',
+  'scipick.note': '경기 종료까지 구성이 유지됩니다',
   'scipick.opens': '{br} 계열을 엽니다: {list}',
   'scipick.opens-own': '고유 계열을 엽니다: {list}',
+  'scipick.extra-slot': '연구 슬롯 +1',
+  'scipick.unlock': '과학자를 더 해제하세요',
+  'scipick.one': '과학자 한 명으로도 플레이할 수 있습니다',
+  'scipick.branch': '{br} 분야',
   'scipick.pick': '과학자 선택',
 
   // --- soon — Заглушки «скоро» для ещё не готовых экранов.

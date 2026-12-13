@@ -7,24 +7,26 @@ import { esc } from './format';
 import { data } from './gameData';
 import { HERO_GRADES } from './heroes';
 
+export const rarityForReader = (name: string) =>
+  `<span class="ar-rarity" role="img" aria-label="${esc(name)}"></span>`;
+
 /** The roster uses the same grades as the hero staff. Assembly rarity depends only
  *  on the unlock cost, never on the number of shards already collected. */
 export function collectionRarity(kind: 'hero' | 'scientist' | 'hull' | 'skill', id: string) {
-  const label = (name: string) => `<span class="ar-rarity">${esc(name)}</span>`;
   if (kind === 'hero') {
     const grade = heroGradeKey(galacticHeroGrade(id));
-    return { color: heroGradeColor(grade), label: label(t(HERO_GRADES[grade].name)) };
+    return { color: heroGradeColor(grade), label: rarityForReader(t(HERO_GRADES[grade].name)) };
   }
   if (kind === 'skill') {
     // Match the two ticket weights in the ordinary card pool. Pursuit has its own roll.
     const tier = id === 'pursuit' ? 'legendary' : isInnateHeroCardId(id) ? 'simple' : 'unique';
-    return { color: `var(--rar-${tier})`, label: label(t('rarity.' + tier)) };
+    return { color: `var(--rar-${tier})`, label: rarityForReader(t('rarity.' + tier)) };
   }
   // The starting hull needs no shards. Scientists start at 100.
   const cost = kind === 'hull' ? data.units[id]?.flagshipShards ?? 0 : scientistThresholds[id] ?? 100;
   const level = kind === 'hull' ? cost : cost - 100;
   const tier = level >= 300 ? 'legendary' : level >= 200 ? 'mythic' : level >= 100 ? 'unique' : 'simple';
-  return { color: `var(--rar-${tier})`, label: label(t('rarity.' + tier)) };
+  return { color: `var(--rar-${tier})`, label: rarityForReader(t('rarity.' + tier)) };
 }
 
 /** Keep the rating visible below the art. The frame conveys rarity alone. */

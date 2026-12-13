@@ -19,9 +19,8 @@ import {
   flagshipStatus,
   goalRecipe,
   moduleName,
-  RARITY_KEY,
+  moduleRarity,
   rarityOf,
-  rarityText,
   recipeOf,
   shownEntries,
   STARTER,
@@ -210,7 +209,7 @@ function goalHtml(s: ArsenalState): string {
     .join('');
   return (
     `<section class="ar-goal r-${rarityOf(id)}"><span class="ar-goal-ic" aria-hidden="true">${moduleCardArt(id)}</span>` +
-    `<div class="ar-goal-t"><span class="ar-goal-k">${t('arsenal.goal.title')}</span><div class="ar-goal-n"><b>${esc(moduleName(id))}</b><span class="ar-rw">${rarityText(id)}</span></div></div>` +
+    `<div class="ar-goal-t"><span class="ar-goal-k">${t('arsenal.goal.title')}</span><div class="ar-goal-n"><b>${esc(moduleName(id))}</b>${moduleRarity(rarityOf(id))}</div></div>` +
     `<div class="ar-mats">${chips}</div>` +
     `<div class="ar-goal-act"><div class="ar-goal-p"><span>${t('arsenal.materials')}</span><b>${t('arsenal.count', { n: nfmt(p.got), m: nfmt(p.need) })}</b></div>${bar(percent(p.got, p.need), p.ready)}` +
     `<div class="ar-row2"><button type="button" class="btn-main" data-ar-craft="${esc(recipe.id)}"${off(!p.ready || s.busy)}>${t('arsenal.craft')}</button>` +
@@ -242,7 +241,7 @@ export function arsenalHtml(s: ArsenalState): string {
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const hint = category === 'skills'
     ? `<p class="ar-how">${esc(t('arsenal.skills.how'))}</p><details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
-    : category === 'heroes' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
+    : category === 'heroes' || category === 'hulls' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
     shelfHeadHtml('arsenal.hub', 'hub.nav.arsenal', warrantsChipHtml(s.warrants ?? 0, 'data-ar-auction')) +
@@ -464,7 +463,7 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
   const effects = copy ? moduleItemEffects(copy) : effectsOf(id);
   return (
     `<div class="ar-dt r-${tier}"><div class="ar-dt-head"><span class="ar-dt-ic${own ? '' : ' miss'}" aria-hidden="true">${moduleCardArt(id)}</span>` +
-    `<div><h3 id="ar-dt-title">${esc(moduleName(id))}</h3><div class="ar-dt-meta"><span class="ar-rw">${t(RARITY_KEY[tier] ?? 'rarity.simple')}${copy?.grade ? ` · ★${copy.grade}` : ''}</span>` +
+    `<div><h3 id="ar-dt-title">${esc(moduleName(id))}</h3><div class="ar-dt-meta">${moduleRarity(tier)}${copy?.grade ? `<span class="ar-rw">★${copy.grade}</span>` : ''}` +
     (def ? `<span>${t('arsenal.slot', { slot: t(SLOT_KEY[def.slot] ?? def.slot) })}</span>` : '') +
     `<span>${t(own ? 'arsenal.owned' : 'arsenal.missing')}</span></div></div></div>` +
     statusHtml(s.notice) +

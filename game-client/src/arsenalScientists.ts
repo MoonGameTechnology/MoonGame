@@ -1,3 +1,4 @@
+import { collectionBadge, collectionMeter } from './collectionDisplay';
 import { scientistProgress, type ScientistShelf } from './scientistStock';
 import { t, tData } from '../../localization/runtime';
 import { collectionArt } from './collectionArt';
@@ -19,28 +20,20 @@ export function councilHeading(shelf?: ScientistShelf): string {
   return `<h3 class="ar-council-title">${esc(t('setup.council.label'))}${count}</h3>`;
 }
 
-const lock = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>';
-
 function scientistStatus(id: string, shelf?: ScientistShelf, detail = false): string {
   const progress = progressFor(id, shelf);
   if (!progress) {
     const text = shelf === 'loading' ? t('seatpick.loading') : t('arsenal.scientist.unknown');
     return `<span class="ar-sc-status">${esc(text)}</span>`;
   }
-  const { have, cost, unlocked } = progress;
-  const status = t(unlocked ? 'arsenal.scientist.open' : 'arsenal.scientist.locked');
-  const shards = `${t('collection.shards', { n: have })}/${cost}`;
-  const label = detail ? `${status} · ${shards}` : unlocked ? status : `${have}/${cost}`;
-  const pct = Math.min(100, Math.floor(100 * have / cost));
-  return `<span class="ar-sc-status${unlocked ? ' unlocked' : ''}" role="img" aria-label="${esc(status + ' · ' + shards)}">
-    <b>${esc(label)}</b><span class="ar-bar${unlocked ? ' ok' : ''}"><i style="width:${pct}%"></i></span></span>`;
+  return collectionMeter(progress, detail);
 }
 
 export function scientistTile(id: string, selected: boolean, wide: boolean, shelf?: ScientistShelf): string {
   const name = tData(data.scientists[id]!.name);
   const rarity = collectionRarity('scientist', id);
   const progress = progressFor(id, shelf);
-  const badge = progress ? `<span aria-hidden="true" class="ar-sc-badge">${progress.unlocked ? '✓' : lock}</span>` : '';
+  const badge = progress ? collectionBadge(progress.unlocked) : '';
   const state = progress ? progress.unlocked ? 'owned' : 'locked' : 'unknown';
   return `<button type="button" class="ar-tile ar-sc" data-ar-scientist="${esc(id)}" data-access="${state}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>
     <span class="ar-art">${collectionArt('scientist', id)}${badge}</span><span class="ar-nm">${esc(name)}</span>

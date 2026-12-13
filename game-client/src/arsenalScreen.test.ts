@@ -248,7 +248,8 @@ describe('арсенал — список', () => {
     expect(html.match(/data-ar-module="targeting_array"/g)).toHaveLength(1);
     const owned = tile(html, 'data-ar-module="targeting_array"');
     expect(owned).toContain('<b class="ar-n">2</b>');
-    expect(owned).toContain('<span class="ar-sub ar-rw">Уникальный</span>');
+    expect(owned).toContain('r-unique');
+    expect(owned).not.toContain('>Уникальный<');
   });
 
   it('цель мастерской: материалы, прогресс и сборка, погашенная без материалов', () => {
@@ -281,12 +282,16 @@ describe('арсенал — список', () => {
     for (const id of ['hero', 'hero_assault', 'hero_bastion', 'hero_raider'])
       expect(html).toContain(`data-ar-hull="${id}"`);
     expect(html).toContain('ship-art');
-    expect(html).toContain('Осколки: 35 из 100');
+    const assault = tile(html, 'data-ar-hull="hero_assault"');
+    expect(assault).toContain('ar-sc-badge');
+    expect(assault).toContain('data-access="locked"');
+    expect(assault).toContain('35/100');
+    expect(assault).toContain('width:35%');
     expect(html).not.toContain('data-ar-hull="cruiser"');
     expect(html).not.toContain('data-ar-module');
   });
 
-  it('показывает одну и ту же редкость на плитке и в подробностях независимо от сборки и звёзд', () => {
+  it('передаёт редкость цветом рамки и экранному диктору без видимой подписи', () => {
     const grid = arsenalHtml(state({ wide: false }));
     for (const [attr, id, label, detail] of [
       ['hero', 'commander', 'Главный', { tab: 'heroes', hero: 'commander' }],
@@ -298,8 +303,12 @@ describe('арсенал — список', () => {
       ['hull', 'hero_bastion', 'Мифический', { tab: 'hulls', hull: 'hero_bastion' }],
       ['hull', 'hero_raider', 'Легендарный', { tab: 'hulls', hull: 'hero_raider' }],
     ] as const) {
-      expect(tile(grid, `data-ar-${attr}="${id}"`)).toContain(label);
-      expect(arsenalDetailHtml(state({ ...detail, heroProgress: { [id]: { stars: 1 } } }))).toContain(label);
+      const card = tile(grid, `data-ar-${attr}="${id}"`);
+      for (const html of [card, arsenalDetailHtml(state({ ...detail, heroProgress: { [id]: { stars: 1 } } }))]) {
+        expect(html).toContain('--rar:');
+        expect(html).toContain(`aria-label="${label}"`);
+        expect(html).not.toContain(`>${label}<`);
+      }
     }
   });
 
@@ -517,9 +526,13 @@ describe('арсенал — коллекция флагманов', () => {
       view: view({ hullShards: { hero_assault: 100 } }),
     });
     const grid = arsenalHtml(s);
-    for (const id of ['hero', 'hero_bastion', 'hero_assault'])
-      expect(tile(grid, `data-ar-hull="${id}"`)).toContain(t('arsenal.owned'));
-    expect(tile(grid, 'data-ar-hull="hero_raider"')).toContain('Осколки: 0 из 300');
+    for (const id of ['hero', 'hero_bastion', 'hero_assault']) {
+      const ownedHull = tile(grid, `data-ar-hull="${id}"`);
+      expect(ownedHull).toContain('data-access="owned"');
+      expect(ownedHull).toContain('✓');
+      expect(ownedHull).toContain('width:100%');
+    }
+    expect(tile(grid, 'data-ar-hull="hero_raider"')).toContain('0/300');
     expect(grid).toContain(t('arsenal.count', { n: 3, m: 4 }));
   });
 
