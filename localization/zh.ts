@@ -2671,6 +2671,7 @@ export const zh: Record<string, string> = {
   'fleet.console.load': '装载与卸载',
   'fleet.console.orders': '指令',
   'fleet.console.shield.none': '无',
+  'fleet.console.no-slots': '无槽位',
   'fleet.console.ships': '舰船：{n}',
   'fleet.console.unit': '单位',
 

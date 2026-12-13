@@ -2178,6 +2178,7 @@ export const es: Record<string, string> = {
   'fleet.console.load': 'Carga y descarga',
   'fleet.console.orders': 'Órdenes',
   'fleet.console.shield.none': 'ninguno',
+  'fleet.console.no-slots': 'Sin ranuras',
   'fleet.console.ships': 'naves: {n}',
   'fleet.console.unit': 'Unidad',
   'speedup.buy': '⏩ {time} · {n} ◆',
