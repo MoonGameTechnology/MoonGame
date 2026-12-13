@@ -1,4 +1,5 @@
 import { reserveFlightBadge } from './flightTag';
+import { viewWidth } from './mapCamera';
 /** Fleet hold readouts: fixed-width bars replace per-unit map pips. */
 import { holdBadgePosition, type FleetHold } from '../../decisions/fleetHolds';
 import { t } from '../../localization/runtime';
@@ -66,6 +67,7 @@ export function drawFleetHoldBadge(
   ownerColor: string,
   /** Высшая степень «Выслуги» во флоте (`fleetVeteranGrade`); >0 — у числа кораблей шеврон. */
   veteran = 0,
+  clashSide = 0,
 ): { x: number; y: number; w: number; h: number } {
   cx.font = FLEET_COUNT_FONT;
   cx.textBaseline = 'middle';
@@ -80,6 +82,14 @@ export function drawFleetHoldBadge(
   const width = countWidth + gutter + meterWidth;
   const height = Math.max(26, meters.length * 12 + 4);
   const box = holdBadgePosition(anchor, planet, width, height);
+  if (clashSide) {
+    const desired = box.x + clashSide * (width / 2 + 19);
+    box.y += Math.abs(clashSide) * (anchor.y + 10 - height / 2 - box.y);
+    // At the viewport edge let a long cargo meter drop below its own hull.
+    const vw = viewWidth();
+    box.x = anchor.x >= 0 && anchor.x <= vw ? Math.max(4, Math.min(desired, vw - width - 4)) : desired;
+    box.y += Math.min(24, Math.abs(box.x - desired));
+  }
 
   // One shared frame: fleet tally on the left, hold occupancy on the right.
   // The old nested count badge created two competing borders and made the readout

@@ -53,7 +53,8 @@ import {
 } from '../../decisions/aimTargets';
 import { linkedAlly } from '../../decisions/allyPanel';
 import { armedTap } from '../../decisions/armedTap';
-import { battleAtTap, battleBadgePoint } from '../../decisions/battleTap';
+import { battleAtTap } from '../../decisions/battleTap';
+import { battleScreenPoint } from './roadClash';
 import { captiveAtRisk } from '../../decisions/captive';
 // REFM-199: что означает ЕДУЩИЙ палец — брат `aimGesture.ts` (тот про отпускание).
 import { cameraFollows, dragIntent, marksDragged } from '../../decisions/dragIntent';
@@ -667,7 +668,7 @@ export function selectAt(mx: number, my: number) {
       const anchor = battleAnchor(b);
       return {
         id: b.id,
-        at: anchor ? battleBadgePoint(world(anchor)) : null,
+        at: anchor ? battleScreenPoint(b.id, world(anchor)) : null,
         identified: battleKnown(b),
       };
     }),
