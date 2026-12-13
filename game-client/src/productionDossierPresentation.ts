@@ -37,7 +37,7 @@ export function presentProductionDossier(root: HTMLElement, kind: string, id: st
     hero.className = 'pw-unit-card-hero';
     const copy = root.ownerDocument.createElement('p');
     const description = box.querySelector('.cx-desc')?.textContent ?? '';
-    copy.textContent = description.split(/(?<=[.!?])\s/)[0] ?? '';
+    copy.textContent = description.match(/^[\s\S]*?[.!?](?=\s)/)?.[0] ?? description;
     // A locked unit's requirement block lies over its portrait, as on the catalog card.
     const needs = box.querySelector(':scope > .pw-requirements');
     if (art && needs) {
