@@ -128,6 +128,8 @@ describe('лестница main.ts совпадает с описью', () => {
     expect(block.trimStart().startsWith('...NATIVE_BACK_LAYERS,')).toBe(true);
     expect(ladder.slice(0, 4)).toEqual(['hero-reward', 'match-hero-reward', 'match-description', 'fortress-order']);
     expect(native).toContain('isOpen: isMatchDescriptionOpen, close: closeMatchDescription');
+    expect(ladder).toContain('profile-award');
+    expect(ladder.indexOf('profile-award')).toBeLessThan(ladder.indexOf('profile'));
   });
 
   it('каждый слой описи есть в лестнице — иначе Back его не закроет', () => {

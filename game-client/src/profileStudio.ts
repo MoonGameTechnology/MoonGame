@@ -80,14 +80,29 @@ export const lookFrameClass = (profile: Pick<PlayerProfile, 'look'>): string =>
   profile.look?.frame ? ' look-frame' : '';
 export const lookBannerClass = (profile: Pick<PlayerProfile, 'look'>): string =>
   profile.look?.banner ? ' look-banner' : '';
+/** The tile stays in the grid. Only its explanation enters the dialog on demand. */
+function awardTile(
+  key: string, art: string, name: string, grade: MedalGrade | null,
+  reason: string, goals: readonly number[] = [],
+): string {
+  const degree = grade ? t('profile.grade', { grade: gradeRoman(grade) }) : '';
+  const label = esc(degree ? `${name} · ${degree}` : name);
+  const levels = goals.length > 1
+    ? `<div class="ps-goals">${goals.map((goal, i) =>
+      `<span${grade === 3 - i ? ' class="earned" aria-current="true"' : ''}>${gradeRoman(3 - i)} · ${goal}</span>`,
+    ).join('')}</div>` : '';
+  return `<button type="button" class="ps-award${key.startsWith('season-') ? ' ps-season-medal' : ''}"
+      data-award="${esc(key)}" aria-haspopup="dialog" aria-label="${label}">
+    <span class="ar-art">${art}</span><b>${esc(name)}</b><small>${esc(degree)}</small>
+    <template><h3>${esc(name)}<small>${esc(degree)}</small></h3>
+      <strong>${esc(t('arsenal.ways'))}</strong><p>${esc(reason)}</p>${levels}</template>
+  </button>`;
+}
+
 function publicMedal(id: ProfileMedalId, profile: PlayerProfile): string {
   const medal = PROFILE_MEDALS.find(m => m.id === id)!;
-  const grade = medalGrade(id, profile.progress);
-  const goals = medal.goals.length === 1 ? '' : medal.goals.map((goal, i) =>
-    `<span${grade === 3 - i ? ' class="earned"' : ''}>${gradeRoman(3 - i)} · ${goal}</span>`,
-  ).join('');
-  return `<details><summary>${emblem(id, profile)}<span>${esc(medalName(id, profile))}</span></summary>
-    <div>${esc(t(profileMetricKey(medal.metric)))}${goals}</div></details>`;
+  return awardTile(id, emblem(id, profile), t(`profile.medal.${id}`), medalGrade(id, profile.progress),
+    t(profileMetricKey(medal.metric)), medal.goals);
 }
 
 const seasonMedalsHtml = (profile: PlayerProfile): string =>
@@ -98,7 +113,8 @@ const seasonMedalsHtml = (profile: PlayerProfile): string =>
       ? [t(season.nameKey), t('arsenal.way.season.level', { n: step.level }),
         t(step.free.medal === m.grade ? 'season.free' : 'season.pass')].join(' · ')
       : t('arsenal.get.season');
-    return `<details class="ps-season-medal"><summary><span class="ps-medal" style="background-image:url('${SEASON_MEDAL}');background-size:100% 100%;--rx:.5;--ry:.055" aria-hidden="true"><i>${gradeRoman(m.grade)}</i></span><span>${esc(t('meta.reward.medal'))} · ${esc(t('profile.grade', { grade: gradeRoman(m.grade) }))}</span></summary><div>${esc(terms)}</div></details>`;
+    const art = `<span class="ps-medal" style="background-image:url('${SEASON_MEDAL}');background-size:100% 100%;--rx:.5;--ry:.055" aria-hidden="true"><i>${gradeRoman(m.grade)}</i></span>`;
+    return awardTile(`season-${m.seasonId}`, art, t('meta.reward.medal'), m.grade, terms);
   }).join('');
 const LOOK_NAME: Record<ProfileLookId, string> = {
   frontier_officer_portrait: 'meta.reward.portrait',
