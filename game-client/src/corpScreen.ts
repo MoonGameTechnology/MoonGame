@@ -50,7 +50,6 @@ import { esc, nfmt } from './format';
 import { attentionTotal, corpAttention, pollCorpAttention } from './corpAttention';
 import { detach } from './detach';
 import { bindHoldConfirm } from './holdButton';
-import { keepTabInView } from './tabScroll';
 import { tabKeyIndex } from '../../decisions/tabKeys';
 import {
   canManage,
@@ -563,7 +562,7 @@ export function initCorp(host: CorpHost): {
     try {
       if (refreshing) await refreshing;
       await corpFetch(path, { method: 'POST', body: body ?? {} });
-      if (path === '/ava/ready/corp') battleDraft = null;
+      if (path === '/ava/ready/corp' || path === '/ava/ready/corp/clear') battleDraft = null;
       // Refresh even on rejection/timeout: the server may have committed the order.
       await refreshCorp();
     } finally {
@@ -1121,14 +1120,12 @@ export function initCorp(host: CorpHost): {
     if (!hubShown) return;
     const root = host.hub.root();
     // Выбор эмблемы держит контроллер.
-    const tabsScroll = root.querySelector<HTMLElement>('.cb-battle-tabs')?.scrollLeft ?? 0; // `keepTabInView`
     const active = root.ownerDocument?.activeElement;
     const focused = active && root.contains(active) ? active as HTMLElement : null;
     const focusAttrs = focused ? Array.from(focused.attributes).filter((a) => a.name.startsWith('data-')).map((a) => [a.name, a.value] as const) : [];
     const p = hubPaint();
     const context = p.state === 'pending' || p.state === 'none' ? ['browse', host.identity?.()] : [p.state, p.corp?.corpId, p.me?.accountId, p.section];
     updateDashboard(root, () => { root.innerHTML = corpHubHtml(p); }, JSON.stringify(context));
-    keepTabInView(root.querySelector<HTMLElement>('.cb-battle-tabs'), tabsScroll);
     if (focusAttrs.length) Array.from(root.querySelectorAll<HTMLElement>('button')).find((el) => focusAttrs.every(([attr, value]) => el.getAttribute(attr) === value))?.focus({ preventScroll: true });
     renderHubSheet(p);
   }
@@ -1197,10 +1194,13 @@ export function initCorp(host: CorpHost): {
     const tg = e.target as HTMLElement | null;
     if (!tg) return;
     if (pickDraft(tg)) return;
-    const tab = tg.closest<HTMLElement>('[data-battletab]')?.dataset.battletab;
+    const shortcut = tg.closest<HTMLElement>('[data-battle-open]')?.dataset.battleOpen;
+    const tab = shortcut ?? tg.closest<HTMLElement>('[data-battletab]')?.dataset.battletab;
     if (tab && CORP_BATTLE_TABS.some((t) => t === tab)) {
+      if (shortcut === 'opponents') battleFormat = 0;
       battleTab = tab as CorpBattleTab;
       renderHub();
+      if (shortcut) host.hub.root().scrollTop = 0;
       host.hub.root().querySelector<HTMLElement>(`[data-battletab="${battleTab}"]`)?.focus({ preventScroll: true });
       return;
     }
