@@ -6,6 +6,7 @@ import type { MatchRoom } from './matchRoom';
 import type { AccountStore, MatchStore, UserStore } from './store';
 import type { RoomRegistry } from './roomRegistry';
 import { publicSeatNicks } from './publicSeatNicks';
+import type { BotRosterStore } from './botRoster';
 
 type Listing = { matchId: string; name?: string };
 interface PressAccess {
@@ -113,6 +114,7 @@ export function mountPressMatches(
     rooms: Pick<RoomRegistry, 'get' | 'resolve' | 'retain' | 'release'>;
     accounts: AccountStore;
     users: UserStore;
+    bots: BotRosterStore;
   },
 ): void {
   const { rooms } = deps;
@@ -122,6 +124,6 @@ export function mountPressMatches(
     resolve: (id) => (rooms.resolve ? rooms.resolve(id) : Promise.resolve(rooms.get(id))),
     retain: (id) => rooms.retain?.(id),
     release: (id) => rooms.release?.(id),
-    names: (id) => publicSeatNicks(deps.accounts, deps.users, id),
+    names: (id) => publicSeatNicks(deps.accounts, deps.users, id, deps.bots),
   });
 }

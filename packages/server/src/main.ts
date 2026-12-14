@@ -695,7 +695,7 @@ const server = createMultiplayerServer({
         // Corporations (CORP-0) — session-gated on every route: the acting identity
         // comes from the session, so the API only exists where sessions do.
         if (identify) {
-          mountPressMatches(scope, identify, { matches: stores.store, rooms: registry, accounts: stores.accountStore, users: stores.userStore });
+          mountPressMatches(scope, identify, { matches: stores.store, rooms: registry, accounts: stores.accountStore, users: stores.userStore, bots: stores.botRoster });
           registerPlayerActivityApi(scope, {
             store: stores.playerActivity,
             identify,

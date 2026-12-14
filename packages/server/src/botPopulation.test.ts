@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameData, GameState } from '@void/shared-core';
 import { MemoryBotRosterStore, SYSTEM_BOT_ROSTER } from './botRoster';
 import {
+  botArrivalDue,
   botFillSeats,
   botMatchLimit,
   startBotArrivals,
@@ -612,6 +613,41 @@ describe('bot results and restart recovery', () => {
 
 describe('gradual bot arrival timing', () => {
   afterEach(() => vi.useRealTimers());
+
+  it.each([[7, 12], [17, 24]])('spreads %i bots across a four-day window at ×%i', async (limit, scale) => {
+    const hour = 3_600_000 * scale;
+    const window = 96 * hour;
+    const players: GameState['players'] = {};
+    const { room } = await fixture();
+    const seats = new Set<string>();
+    const arrivals: number[] = [];
+    for (let now = hour / 6; now < window; now += hour / 6) {
+      if (!botArrivalDue(players, seats, limit, window, now)) continue;
+      const id = 'bot-' + seats.size;
+      seats.add(id);
+      players[id] = { ...room.state.players.p1!, claimedAt: now };
+      arrivals.push(now);
+    }
+    expect(arrivals).toHaveLength(limit);
+    expect(arrivals[0]).toBe(hour / 6);
+    for (const [i, at] of arrivals.entries()) {
+      expect(at).toBeGreaterThanOrEqual(i * window / limit);
+      expect(at).toBeLessThan((i + 1) * window / limit);
+    }
+  });
+
+  it('uses persisted bot claims to pace a late restart, ignoring human claims and closing on time', async () => {
+    const { room } = await fixture();
+    const players = structuredClone(room.state.players);
+    players.p1!.claimedAt = 700;
+    players.p2!.claimedAt = 790;
+    const due = (now: number) => botArrivalDue(players, new Set(['p1']), 3, 1000, now);
+    expect(due(799)).toBe(false);
+    expect(due(800)).toBe(true);
+    expect(due(1000)).toBe(false);
+    players.p1!.claimedAt = 0;
+    expect(due(200)).toBe(false);
+  });
 
   it.each([false, true])('drains an admission already in flight after stop (failure=%s)', async (failed) => {
     vi.useFakeTimers();

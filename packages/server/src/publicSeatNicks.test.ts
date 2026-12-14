@@ -3,6 +3,22 @@ import { MemoryAccountStore, MemoryUserStore } from './store';
 import { publicSeatNicks } from './publicSeatNicks';
 import { nickSeatAccounts } from './commanderCredit';
 
+it('shows a retained bot handle only on the matching assigned seat', async () => {
+  const accounts = new MemoryAccountStore();
+  const users = new MemoryUserStore();
+  await accounts.resolveSeat('test', 'AmberAcorn', ['blue']);
+  await accounts.resolveSeat('test', 'BirchBeacon', ['red']);
+  const bots = {
+    assignments: async () => [
+      { matchId: 'test', botId: 'system-bot:101', playerId: 'blue', login: 'AmberAcorn' },
+      { matchId: 'test', botId: 'system-bot:102', playerId: 'red', login: 'other' },
+    ],
+  };
+  const names = await publicSeatNicks(accounts, users, 'test', bots);
+  expect(names.get('blue')).toBe('AmberAcorn');
+  expect(names.get('red')).toBeNull();
+});
+
 it('hides a pending-deletion nick while preserving occupancy and the existing reward exclusion', async () => {
   const accounts = new MemoryAccountStore();
   const users = new MemoryUserStore();

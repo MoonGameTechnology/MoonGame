@@ -12,7 +12,7 @@ import {
   type BotMatchResult,
   type BotRosterStore,
 } from './botRoster';
-import { SYSTEM_BOT_NICKNAMES } from './botNicknames';
+import { PREVIOUS_BOT_NICKNAMES, reservedBotLogin, SYSTEM_BOT_NICKNAMES } from './botNicknames';
 
 const result = (seat: BotAssignment, extra: Partial<BotMatchResult> = {}): BotMatchResult => ({
   botId: seat.botId,
@@ -291,6 +291,17 @@ function rosterContract(label: string, create: () => BotRosterStore): void {
 
 rosterContract('MemoryBotRosterStore', () => new MemoryBotRosterStore());
 
+it('keeps new and retired handles distinct across identities, including lookalikes', () => {
+  const owners = new Map<string, number>();
+  for (const [index, login] of [...PREVIOUS_BOT_NICKNAMES.entries(), ...SYSTEM_BOT_NICKNAMES.entries()]) {
+    for (const key of loginSkeletons(login)) {
+      expect(owners.get(key) ?? index, login).toBe(index);
+      owners.set(key, index);
+    }
+  }
+  expect(reservedBotLogin('AMBERACORN')).toBe(true);
+});
+
 // The PostgreSQL adapter runs the same contract, including actual concurrent transactions.
 // An isolated random schema keeps the fixed 500 identities out of other tests' tables.
 const DB = process.env.DATABASE_URL;
@@ -416,6 +427,32 @@ describe.skipIf(!DB)('PostgresBotRosterStore', () => {
     expect((await pool.query('SELECT * FROM account_deletions')).rows).toEqual(tombstones);
     expect((await pool.query('SELECT * FROM seats')).rows).toEqual(seats);
     expect((await pool.query('SELECT count(*)::integer AS n FROM bot_roster_identities')).rows[0]?.n).toBe(BOT_ROSTER_SIZE);
+  });
+
+  it('migrates generated handles by ID and keeps the previous one on conflict', async () => {
+    const [first, second] = SYSTEM_BOT_ROSTER.slice(100, 102);
+    await pool.query(
+      `INSERT INTO bot_roster_identities (id, login, portrait, seed, xp) VALUES
+        ($1, 'AmberAcorn', 12, 123, 85), ($2, 'BirchBeacon', 13, 456, 210)`,
+      [first!.id, second!.id],
+    );
+    const store = new PostgresBotRosterStore(pool);
+    const assigned = await store.assign('previous', ['p1', 'p2'], 2, 1);
+    await pool.query(
+      `INSERT INTO seats (room,nick,player_id,ticket_hash) VALUES
+        ('previous','AmberAcorn','p1','one'), ('previous','BirchBeacon','p2','two')`,
+    );
+    await pool.query("INSERT INTO users (id,login,pass_hash) VALUES ('human',$1,'hash')", [second!.login]);
+    await store.ensureRoster();
+    await store.ensureRoster();
+    expect(await store.findByLogin('AmberAcorn')).toBeNull();
+    expect(await store.findByLogin(first!.login)).toMatchObject({ id: first!.id, xp: 85, portrait: 12, seed: 123 });
+    expect(await store.assignments('previous')).toEqual([
+      { ...assigned[0], login: first!.login }, assigned[1],
+    ]);
+    expect((await pool.query('SELECT nick, ticket_hash FROM seats ORDER BY player_id')).rows).toEqual([
+      { nick: first!.login, ticket_hash: 'one' }, { nick: 'BirchBeacon', ticket_hash: 'two' },
+    ]);
   });
 
   it('reserves different fallback names for new handles owned by humans', async () => {

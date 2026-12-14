@@ -2,6 +2,7 @@ import { isPrivateMatch } from '@void/protocol';
 import { hasFixedSides, playablePlayerIds, type GameData, type GameState } from '@void/shared-core';
 import { BOT_ROSTER_SIZE, type BotAssignment, type BotRosterStore } from './botRoster';
 import { admitSeat, seatClaim, seatConfirmAction, type ClaimRoom } from './joinSeat';
+import type { MatchRoom } from './matchRoom';
 import { matchProfileProgress } from './profileCredit';
 import { seatKickAction } from './seatKick';
 import type { ProfileStore } from './profileStore';
@@ -45,15 +46,58 @@ export function botMatchLimit(state: GameState, fillPercent: number): number {
   );
 }
 
-/** One arrival per real-time interval, including the first. Re-arm only after the
- * attempt completes: no overlap, backlog or restart burst, even after an outage. */
-export function startBotArrivals(args: {
+/** The first bot is eligible after the normal timer pause. Subsequent places
+ * open across the entry window. If admission was delayed, spread the remaining
+ * places over the time left instead of catching up on every retry. All three
+ * timestamps (including persisted claimedAt) use the match's simulation clock. */
+export function botArrivalDue(
+  players: GameState['players'],
+  seats: ReadonlySet<string>,
+  limit: number,
+  windowMs: number,
+  now: number,
+): boolean {
+  const count = seats.size;
+  if (count >= limit || !(now < windowMs)) return false;
+  if (count === 0) return true;
+  let latest = 0;
+  for (const seat of seats) latest = Math.max(latest, players[seat]?.claimedAt ?? 0);
+  const scheduled = (windowMs * count) / limit;
+  const afterLast = latest + (windowMs - latest) / (limit - count + 1);
+  return now >= Math.max(scheduled, afterLast);
+}
+
+interface ArrivalOptions {
   config: BotPopulationConfig;
   canJoin: () => boolean;
   join: () => Promise<unknown>;
   onError: (error: unknown) => void;
   random?: () => number;
-}): { stop(): void; drain(): Promise<void> } {
+}
+
+export function startMatchBotArrivals(args: ArrivalOptions & {
+  room: Pick<MatchRoom, 'state' | 'clockScale' | 'liveContext' | 'isStarted'>;
+  botSeats: ReadonlySet<string>;
+  entryWindowMs: number;
+}) {
+  const { room, botSeats } = args;
+  const limit = botMatchLimit(room.state, args.config.fillPercent);
+  if (!limit) return null;
+  const windowMs = args.entryWindowMs * room.clockScale;
+  return startBotArrivals({
+    ...args,
+    canJoin: () => botSeats.size < limit && args.canJoin(),
+    join: async () => {
+      // The persisted world clock also advances between ticks in an unwatched room.
+      if (room.isStarted && botArrivalDue(room.state.players, botSeats, limit, windowMs, room.liveContext().now))
+        await args.join();
+    },
+  });
+}
+
+/** One opportunity per real-time interval, including the first. Re-arm only after the
+ * attempt completes: no overlap, backlog or restart burst, even after an outage. */
+export function startBotArrivals(args: ArrivalOptions): { stop(): void; drain(): Promise<void> } {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<void> = Promise.resolve();

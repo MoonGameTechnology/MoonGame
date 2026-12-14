@@ -1,6 +1,6 @@
 import { BOT_PROFILE_HISTORY_LIMIT, loginSkeletons } from '@void/protocol';
 import type { Pool, PoolClient } from 'pg';
-import { SYSTEM_BOT_NICKNAMES } from './botNicknames';
+import { PREVIOUS_BOT_NICKNAMES, SYSTEM_BOT_NICKNAMES } from './botNicknames';
 
 export interface BotIdentity {
   id: string;
@@ -422,8 +422,9 @@ export class PostgresBotRosterStore implements BotRosterStore {
       for (const [index, bot] of SYSTEM_BOT_ROSTER.entries()) {
         const legacy = `~${LEGACY_CALLSIGNS[index] ?? index + 1}`;
         const existing = current.get(bot.id);
-        // Respect an already migrated/custom name, including after a restart.
-        if (existing !== undefined && existing !== legacy) continue;
+        // Only migrate a known default belonging to this exact permanent ID.
+        if (existing === bot.login) continue;
+        if (existing !== undefined && existing !== legacy && existing !== PREVIOUS_BOT_NICKNAMES[index]) continue;
         const conflict = await client.query(
           `SELECT 1 WHERE
            EXISTS (SELECT 1 FROM users WHERE lower(login)=lower($1) OR login_skeletons && $3::text[]) OR
@@ -437,18 +438,18 @@ export class PostgresBotRosterStore implements BotRosterStore {
         );
         // A pre-existing human/tombstone wins. Keep that bot's old reserved login
         // instead of blocking startup or taking another person's identity.
-        const login = conflict.rowCount ? legacy : bot.login;
+        const login = conflict.rowCount ? existing ?? legacy : bot.login;
         if (existing !== undefined) {
-          if (login === legacy) continue;
+          if (login === existing) continue;
           await client.query(
             `UPDATE seats s SET nick=$1 FROM bot_roster_assignments a
              WHERE a.bot_id=$2 AND a.match_id=s.room AND a.player_id=s.player_id AND s.nick=$3`,
-            [login, bot.id, legacy],
+            [login, bot.id, existing],
           );
           await client.query('UPDATE bot_roster_identities SET login=$1 WHERE id=$2 AND login=$3', [
             login,
             bot.id,
-            legacy,
+            existing,
           ]);
         } else {
           await client.query(

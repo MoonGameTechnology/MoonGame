@@ -83,7 +83,7 @@ import { registerPlayerActivityApi } from '../packages/server/src/playerActivity
 import { MemoryProfileStore, PostgresProfileStore, type ProfileStore, type HeroPresetStore } from '../packages/server/src/profileStore';
 import { creditProfileMatch } from '../packages/server/src/profileCredit';
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type BotAssignment, type BotIdentity } from '../packages/server/src/botRoster';
-import { botMatchLimit, startBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
+import { startMatchBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
 import { StaggeredAi } from './src/aiScheduler';
 import { serverAiHeartbeat } from './src/serverAiClock';
 import { defensiveBotOrder } from './src/botFrontier';
@@ -1171,10 +1171,9 @@ async function createHostedMatch(
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
   };
-  const botArrivals = AUTH && !ava && !isPrivateMatch(id) && botMatchLimit(room.state, BOT_POPULATION.fillPercent) > 0 ? startBotArrivals({
-    config: BOT_POPULATION,
-    canJoin: () => !aiStopped && room.state.match.status !== 'ended' && registry.entryOpen(id) &&
-      botSeats.size < botMatchLimit(room.state, BOT_POPULATION.fillPercent),
+  const botArrivals = AUTH && !ava && !isPrivateMatch(id) ? startMatchBotArrivals({
+    config: BOT_POPULATION, room, botSeats, entryWindowMs: ENTRY_WINDOW_MS,
+    canJoin: () => !aiStopped && registry.entryOpen(id),
     join: () => admitBot(),
     onError: (error) => process.stderr.write(`bot arrival deferred (${id}): ${String(error)}\n`),
   }) : null;
@@ -1605,7 +1604,7 @@ const server = createMultiplayerServer({
         // Кресло → ник: занятость и ник из одного ответа хранилища. Ник нужен клиенту в
         // дипломатии (строка игрока ведёт в его профиль); показывать его можно тем же,
         // кому этот расклад отдают вообще (ADDR-6, `registerSeatsApi`).
-        const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id);
+        const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id, botStore);
         return sessionSeatLayout(room.state, NETWORK_MODE, nickOf);
       },
       entryOpen: (id) => registry.entryOpen(id),
@@ -1785,7 +1784,7 @@ const server = createMultiplayerServer({
       // Seat + short-lived join token (SES-2.5) through the SHARED match API, so the
       // handshake — per-IP rate-limit, identity gate, error→status mapping — lives in ONE
       // place with the production host (NETA2-7).
-      mountPressMatches(app, identifySession, { matches: matchStore, rooms: registry, accounts: accountStore, users: userStore });
+      mountPressMatches(app, identifySession, { matches: matchStore, rooms: registry, accounts: accountStore, users: userStore, bots: botStore });
       registerMatchApi(app, { pressEnabled: true,
         privateRooms: privateMatches(metaEconomyStore, id => metaEconomy.hasAddon(id, 'matchHost'), (id, login) => accountStore.seatOf(id, login)), canCreate: matchCreationAccess(process.env), canConfigure: matchCreationAccess(process.env, false) ?? (() => false),
         // ADDR-1: `POST /matches` поднимает НОВУЮ партию. Раньше этот хост его намеренно
