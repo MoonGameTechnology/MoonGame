@@ -73,6 +73,68 @@ describe('corporation battle views', () => {
       }
     }
   });
+  it('separates personal consent from declaring formats and finding a rival', () => {
+    const p = paint();
+    p.view!.ready = { corp: false, formats: [], player: false, players: [] };
+    const before = corpBattlesViewHtml(p);
+    expect(before).toContain(t('corp.combat.choose-formats'));
+    expect(before).toContain('data-corpact="ready-player"');
+    expect(before).not.toContain(t('corp.combat.find-opponent'));
+    expect(before).not.toContain('cb-empty-war');
+    p.view!.ready = { ...p.view!.ready, corp: true, formats: [2] };
+    const after = corpBattlesViewHtml(p);
+    expect(after).toContain(t('corp.combat.find-opponent'));
+    expect(after).toContain('data-corpact="ready-player"');
+    const member = corpBattlesViewHtml({ ...p, me: { ...p.me, role: 'member' }, busy: true });
+    expect(member).toContain(t('corp.combat.leader-step'));
+    expect(member).not.toContain('cb-next');
+    expect(member).toMatch(/data-corpact="ready-player"[^>]+disabled/);
+  });
+  it('shows the member and ready teammates first, without recruits or private ids', () => {
+    const p = paint();
+    const others = ['Two', 'Three', 'Four', 'Five', '<img src=x>'].map((login, i) => ({
+      ...p.me, accountId: 'private-id-' + i, role: 'member' as const, login,
+    }));
+    p.members = [...p.members, ...others, { ...p.me, accountId: 'new', login: 'Recruit', role: 'recruit' }];
+    p.view!.ready.players.push('private-id-4');
+    const html = corpBattlesViewHtml(p);
+    expect(html).toContain('2 / 6');
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toMatch(/<img src=x>|private-id-|Recruit/);
+    expect(html.indexOf('&lt;img src=x&gt;')).toBeLessThan(html.indexOf('Two'));
+    expect(html).toMatch(/data-keep="combat-team".*Five/);
+    expect(html).toContain('data-corpact="ready-player-clear"');
+    const incomplete = corpBattlesViewHtml({ ...p, members: [] });
+    expect(incomplete).toContain(t('corp.combat.roster-unavailable'));
+    expect(incomplete).not.toContain('1 / 1');
+  });
+  it('prioritizes incoming challenges while valid and reserves the answer for the head', () => {
+    const p = paint();
+    const sent = {
+      id: 'm', challengerCorp: 'a', targetCorp: 'b', format: 2, cost: 100,
+      status: 'pending' as const, createdAt: 0, expiresAt: 50,
+    };
+    p.view!.challenges = [sent, { ...sent, id: 'n', challengerCorp: 'b', targetCorp: 'a', expiresAt: 20 }];
+    const incoming = corpBattlesViewHtml(p);
+    expect(incoming).toContain(t('corp.combat.answer'));
+    expect(incoming).toContain('&lt;script&gt;rival&lt;/script&gt; · 2×2');
+    const member = corpBattlesViewHtml({ ...p, me: { ...p.me, role: 'officer' } });
+    expect(member).toContain(t('corp.combat.incoming-call'));
+    expect(member).not.toContain(t('corp.combat.answer'));
+    expect(corpBattlesViewHtml({ ...p, now: 20 })).toContain(t('corp.combat.sent'));
+    expect(corpBattlesViewHtml({ ...p, now: 50 })).toContain(t('corp.combat.find-opponent'));
+  });
+  it('only offers the next step from saved formats and keeps locked choices below the actions', () => {
+    const p = paint({ tab: 'ready' });
+    const saved = corpBattlesViewHtml(p);
+    expect(saved).toContain(t('corp.combat.find-opponent'));
+    expect(saved).not.toContain('data-corpact="ava-ready-save"');
+    const draft = corpBattlesViewHtml({ ...p, draftFormats: [3] });
+    expect(draft).not.toContain(t('corp.combat.find-opponent'));
+    expect(draft).toMatch(/data-corpact="ava-ready-save".*data-keep="combat-locked"/);
+    const none = corpBattlesViewHtml({ ...p, draftFormats: [] });
+    expect(none).toMatch(/data-corpact="ava-ready-save"[^>]+disabled/);
+  });
   it('shows an error and retry instead of an empty history after a failed read', () => {
     const html = corpBattlesViewHtml(paint({ tab: 'history', view: null }));
     expect(html).toContain(t('corp.combat.unavailable'));

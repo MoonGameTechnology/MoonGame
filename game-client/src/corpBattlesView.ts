@@ -19,6 +19,8 @@ import type {
 } from '../../packages/protocol/src/corpBattles';
 import type { AvaRosterView, CorpMembership, CorpRecord, CorpSummary } from './corp';
 import { corpEmblem } from './corpEmblems';
+import commandShip from '../art/ships/flagship-command.webp';
+import escort from '../art/ships/cruiser.webp';
 import { LOCALE, t } from '../../localization/runtime';
 import { esc, nfmt } from './format';
 
@@ -48,6 +50,22 @@ const TABS: Record<CorpBattleTab, string> = {
   history: 'corp.combat.tab.history',
   ready: 'corp.combat.tab.ready',
 };
+const SHORT_TABS: Record<CorpBattleTab, string> = {
+  now: 'corp.combat.short.now',
+  challenges: 'corp.combat.short.challenges',
+  opponents: 'corp.combat.short.opponents',
+  history: 'corp.combat.short.history',
+  ready: 'corp.combat.short.ready',
+};
+const TAB_PATHS: Record<CorpBattleTab, string> = {
+  now: 'M3 3l4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M14 7l3-3 4-1-1 4-4.5 4.5M9 15l-4 4m-2 2 2-2m0-5 5 5',
+  challenges: 'M5 21V4m0 1c6-6 8 5 15 0v10c-7 5-9-6-15 0',
+  opponents: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5',
+  history: 'M3 10a9 9 0 1 1 2 8M3 5v5h5m4-3v5l4 2',
+  ready: 'M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 11l3 3 5-5',
+};
+const icon = (path: string): string =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const PHASES = {
   roster: 'corp.combat.phase.roster',
   preparing: 'corp.combat.phase.preparing',
@@ -149,10 +167,73 @@ function roster(p: CorpBattlesPaint, c: CorpBattleChallenge): string {
     `<p class="cb-battle-hint">${esc(t('corp.combat.rival-count', { n: r.counts[r.side === 'challenger' ? 'target' : 'challenger'] }))}</p></div>`
   );
 }
+/** Personal consent is separate from the corporation's formats and the eventual lineup. */
+function teamReadiness(p: CorpBattlesPaint): string {
+  const ready = p.view!.ready;
+  const ids = new Set(ready.players);
+  const mine = p.me.accountId;
+  const others = p.members.filter(m => m.role !== 'recruit' && m.accountId !== mine);
+  const players = [p.me, ...others.sort((a, b) => Number(ids.has(b.accountId)) - Number(ids.has(a.accountId)))];
+  const rows = players.map(m => {
+    const self = mine === m.accountId;
+    const on = self ? ready.player : ids.has(m.accountId);
+    const initial = Array.from(m.login.trim())[0]?.toUpperCase() ?? '?';
+    return `<li><span class="cb-mav" aria-hidden="true">${esc(initial)}</span>` +
+      `<b>${esc(m.login)}${self ? ` <small>· ${esc(t('corp.you'))}</small>` : ''}</b>` +
+      `<span class="cb-consent${on ? ' yes' : ''}">${icon(on ? 'M4 13l5 5L20 6' : 'M6 12h12')}${esc(t(on ? 'corp.combat.player-on' : 'corp.combat.player-off'))}</span></li>`;
+  });
+  const total = players.filter(m => m.accountId === mine ? ready.player : ids.has(m.accountId)).length;
+  const count = p.members.some(m => m.accountId === mine)
+    ? `<b title="${esc(total ? t('corp.combat.ready-players', { n: total }) : t('corp.combat.none-ready'))}">${total} / ${players.length}</b>`
+    : '';
+  return (
+    `<section class="cb-card cb-squad"><header><h3>${esc(t('corp.combat.team'))}</h3>${count}</header>` +
+    hint('corp.combat.my-ready-help') +
+    button(ready.player ? 'ready-player-clear' : 'ready-player', '',
+      t(ready.player ? 'corp.combat.my-ready-off' : 'corp.combat.my-ready-on'), p.busy,
+      ` aria-label="${esc(t('corp.combat.my-ready'))} · ${esc(t(ready.player ? 'corp.combat.my-ready-off' : 'corp.combat.my-ready-on'))}"`) +
+    (!count ? hint('corp.combat.roster-unavailable') : '') +
+    `<ul>${rows.slice(0, 4).join('')}</ul>` +
+    (rows.length > 4
+      ? `<details data-keep="combat-team"><summary>+ ${esc(t('corp.members.count', { n: rows.length - 4 }))}</summary><ul>${rows.slice(4).join('')}</ul></details>`
+      : '') +
+    '</section>'
+  );
+}
+
+function openTab(tab: CorpBattleTab, label: string): string {
+  return `<button type="button" class="btn-main cb-next" data-battle-open="${tab}">${esc(t(label))}${icon('M4 12h16m-6-6 6 6-6 6')}</button>`;
+}
+
+function preparation(p: CorpBattlesPaint): string {
+  const { challenges, ready } = p.view!;
+  const head = p.me.role === 'head';
+  const { incoming, outgoing } = challengeGroups(challenges, p.corp.corpId);
+  const request = incoming.find(c => c.expiresAt > p.now);
+  const pending = request ?? outgoing.find(c => c.expiresAt > p.now);
+  const title = pending ? (request ? 'corp.combat.incoming-call' : 'corp.combat.sent') : 'corp.combat.prepare';
+  const status = pending
+    ? `${esc(name(p, opponent(p, pending)))} · ${fmt(pending.format)}`
+    : ready.corp ? [esc(t('corp.combat.ready-on')), ...ready.formats.map(fmt)].join(' · ') : esc(t('corp.combat.no-active'));
+  const intro = `<header class="cb-briefing"><div><h3>${esc(t(title))}</h3><span>${status}</span></div>` +
+    `<div class="cb-wing" aria-hidden="true"><img src="${commandShip}" alt=""><img src="${escort}" alt=""><img src="${escort}" alt=""></div></header>`;
+  let action: string;
+  if (pending) {
+    action = `<p class="cb-battle-hint">${esc(t('corp.combat.expires', { date: date(pending.expiresAt) }))}</p>` +
+      openTab('challenges', request && head ? 'corp.combat.answer' : 'corp.combat.tab.challenges');
+  } else if (head) {
+    action = ready.corp
+      ? hint('corp.combat.roster-help') + openTab('opponents', 'corp.combat.find-opponent')
+      : hint('corp.combat.setup') + openTab('ready', 'corp.combat.choose-formats');
+  } else {
+    action = hint('corp.combat.leader-step') + hint('corp.combat.roster-help');
+  }
+  return `<div class="cb-prep"><section class="cb-card cb-plan">${intro}${action}</section>${teamReadiness(p)}</div>`;
+}
+
 function nowView(p: CorpBattlesPaint): string {
   const rows = p.view!.challenges.filter((c) => c.status === 'accepted' || c.status === 'locked');
-  if (!rows.length)
-    return `<section class="cb-card cb-empty-war">${corpEmblem(p.corp.corpId, p.corp.emblemId, 72)}${hint('corp.combat.no-active')}<button type="button" class="btn-main" data-battletab="ready">${esc(t('corp.combat.my-ready'))}</button><button type="button" class="btn-second" data-battletab="opponents">${esc(t('corp.combat.find-opponent'))}</button></section>`;
+  if (!rows.length) return preparation(p);
   return rows
     .map((c) => {
       const war = p.wars[c.id] ?? null;
@@ -277,7 +358,7 @@ function opponentsView(p: CorpBattlesPaint): string {
                 ) +
                 `</details><small>${fmt(offer.format)} · ${esc(t('corp.combat.price', { n: offer.cost }))} · ${esc(t('corp.combat.reward', { n: winBonus(offer.cost, p.corp.rating, r.rating, pairRepeats(p.view?.results ?? [], p.corp.corpId, r.corpId, p.now)) }))}</small>`;
             else if (offer.kind === 'answer' || offer.kind === 'active')
-              action = `<button type="button" class="btn-second" data-battletab="${offer.kind === 'answer' ? 'challenges' : 'now'}">${esc(t(offer.kind === 'answer' ? 'corp.combat.answer' : 'corp.combat.to-current'))}</button>`;
+              action = `<button type="button" class="btn-second" data-battle-open="${offer.kind === 'answer' ? 'challenges' : 'now'}">${esc(t(offer.kind === 'answer' ? 'corp.combat.answer' : 'corp.combat.to-current'))}</button>`;
             else action = hint(OFFER[offer.kind]);
             return (
               `<article class="cb-card cb-battle-card${r.monument ? ' corp-monument' : ''}"><header><div class="cb-battle-identity">${corpEmblem(r.corpId, r.emblemId, 40)}<h3>${esc(r.name)}</h3></div><b>${esc(t('corp.combat.rating', { n: battleRating(r.rating) }))}</b></header>` +
@@ -323,36 +404,30 @@ function historyView(p: CorpBattlesPaint): string {
 function readyView(p: CorpBattlesPaint): string {
   const ready = p.view!.ready;
   const head = p.me.role === 'head';
-  return (
-    `<section class="cb-card"><header class="cb-card-h"><h3>${esc(t('corp.combat.corp-ready'))}</h3><span class="cb-battle-tag">${esc(t(ready.corp ? 'corp.combat.ready-on' : 'corp.combat.ready-off'))}</span></header>` +
-    hint('corp.combat.format-help') +
-    `<div class="cb-battle-formats">` +
-    BATTLE_FORMATS.map((f) => {
-      const locked = f.format > p.maxFormat;
+  const selected = head ? p.draftFormats : ready.formats;
+  const saved = ready.corp && selected.length === ready.formats.length && selected.every(f => ready.formats.includes(f));
+  const choices = (locked: boolean) => {
+    const options = BATTLE_FORMATS.filter(f => (f.format > p.maxFormat) === locked);
+    if (!options.length) return '';
+    const grid = `<div class="cb-battle-formats">` + options.map((f) => {
       return (
-        `<button type="button" data-battle-ready-format="${f.format}" aria-pressed="${p.draftFormats.includes(f.format)}"${!head || p.busy || locked ? ' disabled' : ''}>` +
+        `<button type="button" data-battle-ready-format="${f.format}" aria-pressed="${selected.includes(f.format)}"${!head || p.busy || locked ? ' disabled' : ''}>` +
         `<b>${fmt(f.format)}</b><span>${esc(t('corp.combat.price', { n: f.cost }))}</span><span>${esc(t('corp.combat.reward-even', { n: winBonus(f.cost) }))}</span><small>${esc(t(locked ? 'corp.combat.format-locked' : 'corp.combat.minimum', { n: f.minPlayers }))}</small></button>`
       );
-    }).join('') +
-    `</div>` +
-    (head
-      ? `<div class="cb-battle-actions">${button('ava-ready-save', '', t('corp.combat.save-ready'), p.busy || !p.draftFormats.length)}${ready.corp ? button('ready-corp-clear', '', t('corp.combat.clear-ready'), p.busy) : ''}</div>`
-      : hint('corp.combat.head-only')) +
-    `</section>` +
-    `<section class="cb-card"><h3>${esc(t('corp.combat.my-ready'))}</h3>${hint('corp.combat.my-ready-help')}` +
-    button(
-      ready.player ? 'ready-player-clear' : 'ready-player',
-      '',
-      t(ready.player ? 'corp.combat.my-ready-off' : 'corp.combat.my-ready-on'),
-      p.busy,
-    ) +
-    `</section>` +
-    `<section class="cb-card cb-battle-roster"><h3>${esc(t('corp.combat.ready-players', { n: ready.players.length }))}</h3>` +
-    (ready.players.length
-      ? `<ul>${ready.players.map((id) => `<li><span>${esc(login(p, id))}</span><span class="cb-battle-tag">${esc(t('corp.combat.ready-on'))}</span></li>`).join('')}</ul>`
-      : hint('corp.combat.none-ready')) +
-    `</section>`
-  );
+    }).join('') + '</div>';
+    return locked ? `<details data-keep="combat-locked"><summary>${esc(t('corp.combat.locked-formats'))} · ${options.length}</summary>${grid}</details>` : grid;
+  };
+  const controls = head
+    ? (saved ? openTab('opponents', 'corp.combat.find-opponent')
+      : button('ava-ready-save', '', t('corp.combat.save-ready'), p.busy || !selected.length)) +
+      (ready.corp ? button('ready-corp-clear', '', t('corp.combat.clear-ready'), p.busy) : '')
+    : '';
+  const formatsCard =
+    `<section class="cb-card cb-plan"><header class="cb-card-h"><h3>${esc(t('corp.combat.corp-ready'))}</h3><span class="cb-battle-tag">${esc(t(ready.corp ? 'corp.combat.ready-on' : 'corp.combat.ready-off'))}</span></header>` +
+    hint(head ? 'corp.combat.format-help' : 'corp.combat.leader-step') +
+    choices(false) + controls + choices(true) + '</section>';
+  const team = teamReadiness(p);
+  return `<div class="cb-prep">${head ? formatsCard + team : team + formatsCard}</div>`;
 }
 
 export function corpBattlesViewHtml(p: CorpBattlesPaint): string {
@@ -360,7 +435,7 @@ export function corpBattlesViewHtml(p: CorpBattlesPaint): string {
   const counts: Record<CorpBattleTab, number> = {
     now: v?.challenges.filter((c) => c.status === 'accepted' || c.status === 'locked').length ?? 0,
     challenges:
-      v?.challenges.filter((c) => c.status === 'pending' && c.targetCorp === p.corp.corpId)
+      v?.challenges.filter((c) => c.status === 'pending' && c.targetCorp === p.corp.corpId && c.expiresAt > p.now)
         .length ?? 0,
     opponents: p.pool?.filter((c) => c.corpId !== p.corp.corpId).length ?? 0,
     history: v?.results.length ?? 0,
@@ -370,7 +445,9 @@ export function corpBattlesViewHtml(p: CorpBattlesPaint): string {
     `<div class="cb-battle-tabs" role="tablist" aria-label="${esc(t('corp.combat.tabs'))}">` +
     CORP_BATTLE_TABS.map(
       (tab) =>
-        `<button type="button" role="tab" id="cb-battle-tab-${tab}" aria-controls="cb-battle-panel" tabindex="${tab === p.tab ? 0 : -1}" data-battletab="${tab}" aria-selected="${tab === p.tab}" class="${tab === p.tab ? 'on' : ''}">${esc(t(TABS[tab]))}${counts[tab] ? `<small>${counts[tab]}</small>` : ''}${alertDot(p, tab)}</button>`,
+        `<button type="button" role="tab" id="cb-battle-tab-${tab}" aria-controls="cb-battle-panel" tabindex="${tab === p.tab ? 0 : -1}" data-battletab="${tab}" aria-selected="${tab === p.tab}" class="${tab === p.tab ? 'on' : ''}">` +
+        `<span class="cb-tab-icon">${icon(TAB_PATHS[tab])}${counts[tab] ? `<small>${counts[tab]}</small>` : ''}${alertDot(p, tab)}</span>` +
+        `<span class="cb-tab-full">${esc(t(TABS[tab]))}</span><span class="cb-tab-short" aria-hidden="true">${esc(t(SHORT_TABS[tab]))}</span></button>`,
     ).join('') +
     `</div>`;
   const views: Record<CorpBattleTab, (p: CorpBattlesPaint) => string> = {
