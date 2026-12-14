@@ -137,6 +137,7 @@ try {
     TIME_SCALE: '24',
     BOT_FILL_PERCENT: '35',
     BOT_ACTIVE_LIMIT: '7',
+    ENTRY_WINDOW_MS: '21000',
     BOT_JOIN_MIN_MS: '1000',
     BOT_JOIN_MAX_MS: '1000',
   });
@@ -186,7 +187,7 @@ try {
         : false;
     },
     'seven gradual bot arrivals',
-    12_000,
+    21_000,
   );
   assert.equal(layout.seats.length, 20);
   const botSeats = SYSTEM_BOT_ROSTER.slice(0, 7).map((identity) => {

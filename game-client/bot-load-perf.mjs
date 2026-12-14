@@ -105,7 +105,8 @@ async function runCase(activeLimit) {
     HOST: '127.0.0.1', PORT: String(port), PROD: '0', NODE_ENV: 'test',
     AUTH_JWT_SECRET: secret, ALLOWED_ORIGINS: base, GATE: '1', AUTH_RATE_MAX: '200',
     MATCHES: '1', TIME_SCALE: String(timeScale), BOT_FILL_PERCENT: '35',
-    BOT_ACTIVE_LIMIT: String(activeLimit), BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
+    BOT_ACTIVE_LIMIT: String(activeLimit), ENTRY_WINDOW_MS: String(warmupMs),
+    BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
   });
   const inbox = await testRegistrationMail();
   Object.assign(env, inbox.env);
@@ -114,7 +115,7 @@ async function runCase(activeLimit) {
   });
   let spawnError;
   let log = '';
-  let token;
+  const creators = [];
   child.once('error', (error) => { spawnError = error; });
   for (const stream of [child.stdout, child.stderr])
     stream.on('data', (chunk) => { log = (log + chunk).slice(-8000); });
@@ -129,7 +130,7 @@ async function runCase(activeLimit) {
     assert.equal(child.exitCode, null, 'Production host exited');
     assert.equal(child.signalCode, null, 'Production host was terminated');
   }
-  async function request(path, options = {}, expected = 200) {
+  async function request(path, options = {}, expected = 200, token = creators[0]) {
     alive();
     const response = await fetch(base + path, {
       ...options,
@@ -143,7 +144,8 @@ async function runCase(activeLimit) {
     assert.equal(response.status, expected, `${path}: HTTP ${response.status}`);
     return body;
   }
-  const botSeats = (layout) => layout.seats.filter((seat) => seat.taken && seat.nick?.startsWith('~'));
+  // Neither observer joins a seat. Roster names no longer have a shared prefix.
+  const botSeats = (layout) => layout.seats.filter((seat) => seat.taken && seat.nick);
   try {
     const startupDeadline = Date.now() + 15_000;
     let ready = false;
@@ -154,16 +156,20 @@ async function runCase(activeLimit) {
       await delay(100);
     }
     assert.ok(ready, 'Production host startup timeout');
-    const registered = await request('/auth/register', {
-      method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login: 'BotLoadObserver', password }),
-    }, 201);
-    token = registered.token;
-    assert.equal(typeof token, 'string');
+    assert.equal(botSeats(await request('/matches/proto/seats')).length, 0, 'Duel gained a bot');
+    // At most two live maps per creator. Prepare both accounts before starting the clocks.
+    for (const login of ['BotLoadObserver', 'BotLoadObserverB']) {
+      const registered = await request('/auth/register', {
+        method: 'POST', body: JSON.stringify({ ...await inbox.verification(base), ageConfirmed: true, login, password }),
+      }, 201, null);
+      assert.equal(typeof registered.token, 'string');
+      creators.push(registered.token);
+    }
     const ids = [];
     for (let n = 0; n < 3; n++) {
       const created = await request('/matches', {
         method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }),
-      });
+      }, 200, creators[n % creators.length]);
       ids.push(created.matchId);
     }
     const layouts = () => Promise.all(ids.map((id) => request(`/matches/${id}/seats`)));
@@ -178,7 +184,6 @@ async function runCase(activeLimit) {
     assert.equal(distribution.reduce((a, b) => a + b, 0), activeLimit, 'Population warmup timeout');
     assert.ok(distribution.every((n) => n <= 7), 'FFA20 bot cap exceeded');
     assert.ok(seats.every((layout) => layout.seats.length === 20), 'Map differs between cases');
-    assert.equal(botSeats(await request('/matches/proto/seats')).length, 0, 'Duel gained a bot');
     const owned = new Map(ids.map((id, i) => [id, new Set(botSeats(seats[i]).map((seat) => seat.playerId))]));
     const before = await request('/metrics/summary');
     const initial = await processSample(child.pid);
@@ -211,8 +216,10 @@ async function runCase(activeLimit) {
     // journal file. Active cases must still prove real orders from the journal.
     const journal = activeLimit === 0 ? { recent: [] } : await request('/metrics/recent?n=200');
     const metrics = await request('/metrics');
-    const finalDistribution = (await layouts()).map((layout) => botSeats(layout).length);
-    assert.deepEqual(finalDistribution, distribution, 'Population changed during observation');
+    // Closed layouts are private. Account for all bot claims and verify no seat changed.
+    assert.equal(before.actions.byType['seat.claim'] ?? 0, activeLimit);
+    for (const action of ['seat.claim', 'seat.release', 'seat.kick'])
+      assert.equal(after.actions.byType[action], before.actions.byType[action], 'Population changed during observation');
     const orders = journal.recent.filter((row) => row.kind === 'action' && row.ok &&
       row.t >= wallTimestamp && owned.get(row.match)?.has(row.playerId) &&
       /^(fleet\.|building\.|unit\.|technology\.)/.test(row.type));
@@ -259,7 +266,7 @@ async function runCase(activeLimit) {
     } else assert.equal(result.actions.ok, 0, 'Zero-bot baseline issued actions');
   } catch (error) {
     let safeLog = log.replaceAll(secret, '[redacted]').replaceAll(password, '[redacted]');
-    if (token) safeLog = safeLog.replaceAll(token, '[redacted]');
+    for (const token of creators) safeLog = safeLog.replaceAll(token, '[redacted]');
     process.stderr.write(`Bot load case ${activeLimit} failed: ${error.message}\n${safeLog}\n`);
     throw error;
   } finally {

@@ -34,7 +34,7 @@ Object.assign(env, {
   HOST: '127.0.0.1', PORT: String(port), PROD: '0', NODE_ENV: 'test',
   AUTH_JWT_SECRET: secret, ALLOWED_ORIGINS: base, AUTH_RATE_MAX: '200', GATE: '1',
   MATCHES: '1', TIME_SCALE: '7200', BOT_FILL_PERCENT: '35', BOT_ACTIVE_LIMIT: '11',
-  BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
+  ENTRY_WINDOW_MS: '16000', BOT_JOIN_MIN_MS: '1000', BOT_JOIN_MAX_MS: '1000',
 });
 const inbox = await testRegistrationMail();
 Object.assign(env, inbox.env);
@@ -99,17 +99,30 @@ try {
   const seeded = await request('/matches/proto/seats');
   assert.equal(botSeats(seeded).length, 0, '35% rounds down to zero on a duel');
 
+  const createdAt = Date.now();
   const first = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }) });
   assert.equal(botSeats(await request(`/matches/${first.matchId}/seats`)).length, 0,
     'no batch at map creation');
   let previousCount = 0;
+  let joined;
   const firstLayout = await until(async () => {
     const layout = await request(`/matches/${first.matchId}/seats`);
     const count = botSeats(layout).length;
     assert.ok(count <= previousCount + 1, 'bots arrive one at a time');
+    if (count > previousCount) {
+      assert.ok(Date.now() - createdAt >= previousCount * Number(env.ENTRY_WINDOW_MS) / 7,
+        'arrivals respect the full admission window');
+    }
+    // Reserve while entry is open. The socket connects after both maps have filled.
+    if (count && !joined) {
+      const occupiedBot = botSeats(layout)[0];
+      joined = await request(`/matches/${first.matchId}/join?slot=${encodeURIComponent(occupiedBot.playerId)}&nick=${encodeURIComponent(occupiedBot.nick)}`);
+      joinToken = joined.token;
+      assert.equal((await request('/metrics/summary')).joins, 0, 'HTTP reservation is not a fabricated connection');
+    }
     previousCount = count;
     return count === 7 ? layout : false;
-  }, 'seven gradual arrivals on a 20-seat map');
+  }, 'seven gradual arrivals on a 20-seat map', Number(env.ENTRY_WINDOW_MS));
   const second = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }) });
   const secondLayout = await until(async () => {
     const layout = await request(`/matches/${second.matchId}/seats`);
@@ -176,11 +189,7 @@ try {
   assert.equal((await request('/metrics')).connections, 0);
   report('zero-peer-ai', { firstOrder: orders.get(first.matchId), secondOrder: orders.get(second.matchId), joins: 0, connections: 0 });
 
-  const occupiedBot = botSeats(firstLayout)[0];
-  const joined = await request(`/matches/${first.matchId}/join?slot=${encodeURIComponent(occupiedBot.playerId)}&nick=${encodeURIComponent(occupiedBot.nick)}`);
   assert.ok(!botSeats(firstLayout).some((seat) => seat.playerId === joined.playerId), 'a human never takes a dedicated bot seat');
-  joinToken = joined.token;
-  assert.equal((await request('/metrics/summary')).joins, 0, 'HTTP reservation is not a fabricated connection');
   const welcome = await new Promise((resolve, reject) => {
     ws = new WebSocket(`${base.replace(/^http/, 'ws')}/matches/${first.matchId}?token=${encodeURIComponent(joinToken)}`, { origin: base });
     const timer = setTimeout(() => reject(new Error('Authenticated welcome timeout')), 5000);

@@ -1,5 +1,5 @@
 import type { AccountStore, UserStore } from './store';
-import { SYSTEM_BOT_NICKNAMES } from './botNicknames';
+import type { BotRosterStore } from './botRoster';
 
 /** A null nick still occupies its seat. Authentication lookups already exclude
  * pending deletion; reuse that rule before publishing account callsigns. */
@@ -7,8 +7,13 @@ export async function publicSeatNicks(
   accounts: Pick<AccountStore, 'seatedNicks'>,
   users: Pick<UserStore, 'findUser'> | undefined,
   matchId: string,
+  bots?: Pick<BotRosterStore, 'assignments'>,
 ): Promise<Map<string, string | null>> {
   const rows = await accounts.seatedNicks(matchId);
+  // A collision can leave a bot on its former handle. Check actual ownership,
+  // never infer that a missing human profile is a bot from its spelling alone.
+  const assignments = users && bots && rows.length ? await bots.assignments(matchId) : [];
+  const botLogins = new Map(assignments.map((a) => [a.playerId, a.login]));
   return new Map(
     await Promise.all(
       rows.map(
@@ -16,7 +21,7 @@ export async function publicSeatNicks(
           [
             playerId,
             !users ||
-            SYSTEM_BOT_NICKNAMES.some((name) => name.toLowerCase() === nick.toLowerCase()) ||
+            botLogins.get(playerId) === nick ||
             (await users.findUser(nick))
               ? nick
               : null,
