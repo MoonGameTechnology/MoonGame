@@ -39,6 +39,9 @@ declare const __PLAYER_BUILD__: boolean;
  *  файлом одного языка (`YAG-1.1d`), а не лежат в бандле. */
 declare const __SECTOR_ZERO_ONLY__: boolean;
 
+declare const __WEB_LOCALES__: Record<string, string> | null;
+const webLocales = typeof __WEB_LOCALES__ === 'undefined' ? null : __WEB_LOCALES__;
+
 /** Статическая разметка и подпись переключателя — на текущем языке рантайма. */
 function labelStaticDom(): void {
   localizeStaticDom();
@@ -49,7 +52,8 @@ function labelStaticDom(): void {
 /** Архив площадки: скачать тексты языка, на котором игра запустится, и подписать ими
  *  разметку. До этого текстов нет вовсе — подпись раньше показала бы игроку ключи. */
 async function loadActiveLocale(): Promise<void> {
-  registerMessages(LOCALE, await loadLocaleAsset(LOCALE));
+  const url = webLocales?.[LOCALE];
+  registerMessages(LOCALE, await loadLocaleAsset(LOCALE, url ? () => fetch(url) : undefined));
   labelStaticDom();
 }
 
@@ -68,7 +72,7 @@ if (__PLAYER_BUILD__ && !__SECTOR_ZERO_ONLY__ && location.origin === 'https://pl
     .find(isLocaleId);
   if (preferred) suggestLocale(preferred);
 }
-if (!__SECTOR_ZERO_ONLY__) labelStaticDom();
+if (!__SECTOR_ZERO_ONLY__ && !webLocales) labelStaticDom();
 
 let splashFinished = Promise.resolve();
 
@@ -120,7 +124,7 @@ function offerDevNotice(): void {
 }
 // Архиву площадки нечем подписать разметку, пока не скачан язык, — там покров снимается
 // после загрузки текстов (ниже), чтобы не показать кнопки без подписей.
-if (!__SECTOR_ZERO_ONLY__) revealBoot();
+if (!__SECTOR_ZERO_ONLY__ && !webLocales) revealBoot();
 
 /**
  * Площадка поднимается ДО игры (`YAG-1.1b`).
@@ -234,13 +238,13 @@ loaderReady()
   })
   .then(() =>
     Promise.all([
-      __SECTOR_ZERO_ONLY__ ? loadActiveLocale().then(revealBoot) : undefined,
-      __SECTOR_ZERO_ONLY__ ? undefined : waitForStartupServer(),
+      __SECTOR_ZERO_ONLY__ || webLocales ? loadActiveLocale().then(revealBoot) : undefined,
       // Удалённый конфиг баланса (`YAG-6.3`) — тоже ДО импорта игры: каталог собирается
       // один раз при импорте. Промис не отклоняется: нет флагов — числа поставки.
       getPlatform().config.flags().then(setRemoteFlags),
     ]),
   )
+  .then(() => __SECTOR_ZERO_ONLY__ ? undefined : waitForStartupServer())
   .then(() => import('./main'))
   .then(() => splashFinished)
   .then(
@@ -279,6 +283,8 @@ loaderReady()
       (document.getElementById('dev-notice') as HTMLDialogElement | null)?.close?.();
       const panel = document.getElementById('startup-error');
       if (panel) panel.hidden = false;
+      const retry = document.getElementById('startup-retry');
+      if (retry && !retry.textContent) retry.textContent = 'Retry';
       const kinds = ['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'SecurityError'];
       const kind = error instanceof Error && kinds.includes(error.name) ? error.name : 'Error';
       const sha = currentBuild()?.sha ?? '';

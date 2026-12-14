@@ -9,11 +9,16 @@ it('читает из каталога только ресурсы клиент�
   try {
     const names = [
       'fighter-DYTR3J73.webp',
+      'game-part-12345678.js',
+      'game-start-4HI7J6OJ.js',
       'imperial-march-abc123.webm',
+      'locale-ru-d9d760afb6a99dcc.json',
       'medals-AB12.svg',
       'sim-worker-0a1b2c3d4e.js',
       '.env',
       'notes.txt',
+      'game-start.js',
+      'locale-ru.json',
       'app.js',
       'sim-worker.js',
       'sim-worker-0a1b.js.map',
@@ -22,7 +27,10 @@ it('читает из каталога только ресурсы клиент�
     const assets = readAssetDir(dir);
     expect([...assets.keys()].sort()).toEqual([
       'fighter-DYTR3J73.webp',
+      'game-part-12345678.js',
+      'game-start-4HI7J6OJ.js',
       'imperial-march-abc123.webm',
+      'locale-ru-d9d760afb6a99dcc.json',
       'medals-AB12.svg',
       'sim-worker-0a1b2c3d4e.js',
     ]);

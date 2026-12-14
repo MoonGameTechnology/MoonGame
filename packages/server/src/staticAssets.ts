@@ -7,14 +7,13 @@ import { join } from 'node:path';
  * игрок перекачивал при КАЖДОМ открытии страницы. Вынесенный файл назван по хешу своего
  * содержимого: под этим именем он не изменится никогда, и браузер держит его год.
  *
- * Скрипт среди них один — поток расчёта соло-мира (`sim-worker-<хеш>.js`): политика
- * документа пускает только поток со своего origin (`securityHeaders.ts`, правило 9). Его
- * имя проверяется отдельно и строже картинок: любой другой `.js` в каталоге не отдаётся.
+ * Для модулей, словарей и потока расчёта допускаются только имена с хешами сборки.
  *
  * Отдаём только то, что прочитано здесь при старте: имя из запроса ищется в карте и
  * никогда не становится путём на диске, поэтому `..` и прочие обходы некуда подставить.
  */
 export const ASSET_TYPES: Readonly<Record<string, string>> = {
+  json: 'application/json; charset=utf-8',
   webm: 'audio/webm',
   webp: 'image/webp',
   svg: 'image/svg+xml',
@@ -22,6 +21,8 @@ export const ASSET_TYPES: Readonly<Record<string, string>> = {
 };
 
 const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*\.(webp|svg|webm)$/;
+const GAME_MODULE = /^game-(?:start|part)-[A-Z0-9]{8}\.js$/;
+const GAME_LOCALE = /^locale-[a-z]{2}-[a-f0-9]{16}\.json$/;
 const WORKER_NAME = /^sim-worker-[0-9a-f]+\.js$/;
 
 /** Поток расчёта соло-мира, который отдаёт сборка (см. шапку). */
@@ -33,7 +34,7 @@ export function isWorkerAsset(name: string): boolean {
 export function readAssetDir(dir: string): Map<string, Buffer> {
   const assets = new Map<string, Buffer>();
   for (const name of readdirSync(dir)) {
-    if (ASSET_NAME.test(name) || isWorkerAsset(name)) {
+    if (ASSET_NAME.test(name) || isWorkerAsset(name) || GAME_MODULE.test(name) || GAME_LOCALE.test(name)) {
       assets.set(name, readFileSync(join(dir, name)));
     }
   }

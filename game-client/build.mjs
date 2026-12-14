@@ -14,7 +14,8 @@ import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
+import { buildServed, localeFiles, webLocales } from './servedBuild.mjs';
+import { platformBuildOptions } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
 import { currencyImage, hubIcon, minifiedCss } from './pageAssets.mjs';
@@ -80,29 +81,8 @@ const bundleOptions = (playerBuild, workerUrl = simWorkerFile, inlineWorker = !p
 
 const bundle = async (playerBuild) => (await build(bundleOptions(playerBuild))).outputFiles[0].text;
 
-/**
- * Клиент для СЕРВЕРА (`dist/served/`): тот же бандл, но картинки — отдельными файлами в
- * `assets/` с хешем в имени, а не base64 внутри HTML. Однофайловый документ сервер отдаёт
- * с `no-store`, и игрок перекачивал 16 МБ арта при каждом открытии; файл с хешем в имени
- * браузер держит год (`/assets/:file` в `wsServer.ts`). Путь АБСОЛЮТНЫЙ: тот же документ
- * открывается и на `/game/<id>`, где относительный `assets/…` ушёл бы в `/game/assets/…`.
- * Поток расчёта лежит там же (`assets/sim-worker-…js`), исходника строкой документ не несёт.
- * Однофайловые сборки остаются как были: их открывают с диска и кладут в APK.
- */
-const bundleServed = async (playerBuild, plugins = []) => {
-  const res = await build({
-    ...bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false),
-    plugins,
-    loader: { '.webp': 'file', '.svg': 'file' },
-    assetNames: 'assets/[name]-[hash]',
-    entryNames: playerBuild ? 'player' : 'dev',
-    outdir: 'game-client/dist/served',
-    publicPath: '/',
-  });
-  const js = res.outputFiles.find((f) => f.path.endsWith('.js'));
-  const assets = res.outputFiles.filter((f) => f !== js);
-  return { js: js.text, assets };
-};
+const bundleServed = (playerBuild, plugins = []) =>
+  buildServed(bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false), playerBuild, plugins);
 
 /** Платформенная цель (`YAG-1.1b`, `YAG-1.1c`): настройки — в `platformBuild.mjs`, общие со
  *  сторожем описи архива. */
@@ -929,6 +909,8 @@ const servedDev = await bundleServed(false);
 const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedGame.assets);
+for (const { id, contents } of localeFiles)
+  writeFileSync(`game-client/dist/served${webLocales[id]}`, contents);
 writeFileSync(`game-client/dist/served/assets/${simWorkerFile}`, simWorkerSource);
 for (const asset of [...menu, hole, ...starAssets.map(([, asset]) => asset)]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
 const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedLoops)));
@@ -955,7 +937,7 @@ for (const file of platformFiles) {
   platformBytes += file.contents.byteLength;
 }
 // YAG-1.1d: тексты — по файлу на язык; игрок скачивает только свой.
-for (const locale of await platformLocaleFiles()) {
+for (const locale of localeFiles) {
   writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
   platformBytes += Buffer.byteLength(locale.contents);
 }

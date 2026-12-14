@@ -182,6 +182,7 @@ jobs:
 
       - run: pnpm run build:game
       - run: pnpm run smoke:browser:install
+      - run: node game-client/webkitStartup.mjs --install
       - name: Playable client and corporation scenarios
         env:
           AVA_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/void_test

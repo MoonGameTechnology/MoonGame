@@ -39,8 +39,8 @@ describe('BOOT-1 — покров до первого шага скрипта', 
 
   it('покров снимается на обоих путях запуска и при сбое', () => {
     // Обычная сборка — сразу, в первом синхронном шаге (подписи уже стоят).
-    expect(boot).toMatch(/if \(!__SECTOR_ZERO_ONLY__\) revealBoot\(\);/);
-    expect(boot.indexOf('if (!__SECTOR_ZERO_ONLY__) revealBoot();')).toBeLessThan(
+    expect(boot).toMatch(/if \(!__SECTOR_ZERO_ONLY__ && !webLocales\) revealBoot\(\);/);
+    expect(boot.indexOf('if (!__SECTOR_ZERO_ONLY__ && !webLocales) revealBoot();')).toBeLessThan(
       boot.indexOf('loaderReady()\n'),
     );
     // Архив площадки — после загрузки текстов, но до игры.

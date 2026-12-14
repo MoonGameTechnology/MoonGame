@@ -32,6 +32,7 @@ function hashes(html, tag) {
 /** The page's CSP: the server's policy, plus `https:` in `connect-src`. */
 export function pagePolicy(html) {
   const scripts = hashes(html, 'script');
+  if (html.includes('<script>import("/assets/game-start-')) scripts.push("'self'");
   const styles = hashes(html, 'style');
   return [
     "default-src 'none'",

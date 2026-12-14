@@ -123,12 +123,12 @@ function reEscape(word: string): string {
 
 // Компилируется один раз на модуль, а не на каждое сообщение в каждой перерисовке.
 const BADWORD_RE = CHAT_BADWORDS.map(
-  (w) => new RegExp(`(?<![\\p{L}\\p{N}])${reEscape(w)}(?![\\p{L}\\p{N}])`, 'giu'),
+  (w) => new RegExp(`(^|[^\\p{L}\\p{N}])(${reEscape(w)})(?![\\p{L}\\p{N}])`, 'giu'),
 );
 
 export function censorText(text: string): string {
   let out = text;
-  for (const re of BADWORD_RE) out = out.replace(re, (m) => '*'.repeat(m.length));
+  for (const re of BADWORD_RE) out = out.replace(re, (_, prefix: string, word: string) => prefix + '*'.repeat(word.length));
   return out;
 }
 
