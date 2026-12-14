@@ -28,7 +28,7 @@ const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
  * язык `bootstrap.ts` догружает файлом `assets/locale-<id>.json` (`platformLocaleFiles`).
  * Сторож описи (`productCut.test.ts`) держит, что `ru.ts`/`en.ts` в `app.js` не попали.
  */
-const oneLocale = {
+export const oneLocale = {
   name: 'one-locale',
   setup(b) {
     b.onResolve({ filter: /\/localization\/runtime(\.ts)?$/ }, () => ({

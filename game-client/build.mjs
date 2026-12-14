@@ -14,7 +14,7 @@ import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
+import { oneLocale, platformBuildOptions, platformLocaleFiles } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
 import { currencyImage, hubIcon, minifiedCss } from './pageAssets.mjs';
@@ -89,16 +89,41 @@ const bundle = async (playerBuild) => (await build(bundleOptions(playerBuild))).
  * Поток расчёта лежит там же (`assets/sim-worker-…js`), исходника строкой документ не несёт.
  * Однофайловые сборки остаются как были: их открывают с диска и кладут в APK.
  */
+const localeFiles = await platformLocaleFiles();
+const webLocales = Object.fromEntries(localeFiles.map(({ id, contents }) => {
+  const hash = createHash('sha256').update(contents).digest('hex').slice(0, 16);
+  return [id, `/assets/locale-${id}-${hash}.json`];
+}));
+
 const bundleServed = async (playerBuild, plugins = []) => {
+  const options = bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false);
   const res = await build({
-    ...bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false),
-    plugins,
+    ...options,
+    plugins: playerBuild ? [...plugins, oneLocale] : plugins,
+    define: { ...options.define, __WEB_LOCALES__: JSON.stringify(playerBuild ? webLocales : null) },
+    format: playerBuild ? 'esm' : 'iife',
+    splitting: playerBuild,
+    chunkNames: 'assets/game-part-[hash]',
     loader: { '.webp': 'file', '.svg': 'file' },
     assetNames: 'assets/[name]-[hash]',
-    entryNames: playerBuild ? 'player' : 'dev',
+    entryNames: playerBuild ? 'assets/game-start-[hash]' : 'dev',
     outdir: 'game-client/dist/served',
     publicPath: '/',
   });
+  if (playerBuild) {
+    const entry = res.outputFiles.find(file => basename(file.path).startsWith('game-start-'));
+    const js = `import("/assets/${basename(entry.path)}").catch(function(error) {
+      console.error("E_CLIENT_MODULE", error);
+      document.body.classList.remove("app-booting");
+      document.body.classList.add("app-startup-failed");
+      document.getElementById("startup-error").hidden = false;
+      document.getElementById("startup-code").textContent = "E_CLIENT_MODULE";
+      const retry = document.getElementById("startup-retry");
+      retry.textContent = "Retry";
+      retry.onclick = () => location.reload();
+    });`;
+    return { js, assets: res.outputFiles };
+  }
   const js = res.outputFiles.find((f) => f.path.endsWith('.js'));
   const assets = res.outputFiles.filter((f) => f !== js);
   return { js: js.text, assets };
@@ -929,6 +954,8 @@ const servedDev = await bundleServed(false);
 const servedGame = await bundleServed(true, [withoutCampaign]);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedGame.assets);
+for (const { id, contents } of localeFiles)
+  writeFileSync(`game-client/dist/served${webLocales[id]}`, contents);
 writeFileSync(`game-client/dist/served/assets/${simWorkerFile}`, simWorkerSource);
 for (const asset of [...menu, hole, ...starAssets.map(([, asset]) => asset)]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
 const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedLoops)));
@@ -955,7 +982,7 @@ for (const file of platformFiles) {
   platformBytes += file.contents.byteLength;
 }
 // YAG-1.1d: тексты — по файлу на язык; игрок скачивает только свой.
-for (const locale of await platformLocaleFiles()) {
+for (const locale of localeFiles) {
   writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
   platformBytes += Buffer.byteLength(locale.contents);
 }
