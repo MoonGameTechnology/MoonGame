@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Averion LiveOps v1",
+  "description": "Проект формата. Пределы примеров предназначены для стенда. Для публикации нужны независимая политика среды и проверка связанных значений.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "announcement"
+        },
+        "title": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ru": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            }
+          },
+          "required": [
+            "ru",
+            "en"
+          ]
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ru": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 380,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 380,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            }
+          },
+          "required": [
+            "ru",
+            "en"
+          ]
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "all_players",
+            "staff_testers"
+          ]
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "none",
+            "mailbox",
+            "matches"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startsAt",
+        "endsAt",
+        "kind",
+        "title",
+        "body",
+        "audience",
+        "pinned",
+        "action"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "compensation"
+        },
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ru": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            }
+          },
+          "required": [
+            "ru",
+            "en"
+          ]
+        },
+        "audienceRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+        },
+        "reward": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "currency": {
+              "type": "string",
+              "const": "warrants"
+            },
+            "perAccount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "maxRecipients": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "ceiling": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "currency",
+            "perAccount",
+            "maxRecipients",
+            "ceiling"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startsAt",
+        "endsAt",
+        "kind",
+        "subject",
+        "audienceRef",
+        "reward"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "event"
+        },
+        "title": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ru": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            }
+          },
+          "required": [
+            "ru",
+            "en"
+          ]
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ru": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 380,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 380,
+              "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+            }
+          },
+          "required": [
+            "ru",
+            "en"
+          ]
+        },
+        "condition": {
+          "type": "string",
+          "enum": [
+            "eligible_pvp_finish",
+            "eligible_pvp_win"
+          ]
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "all_players",
+            "staff_testers"
+          ]
+        },
+        "windowRule": {
+          "type": "string",
+          "const": "created_and_joined"
+        },
+        "settleAfterEnd": {
+          "type": "boolean",
+          "const": true
+        },
+        "oncePerAccount": {
+          "type": "boolean",
+          "const": true
+        },
+        "reward": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "currency": {
+              "type": "string",
+              "const": "warrants"
+            },
+            "perAccount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "maxRecipients": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "ceiling": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "currency",
+            "perAccount",
+            "maxRecipients",
+            "ceiling"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startsAt",
+        "endsAt",
+        "kind",
+        "title",
+        "body",
+        "condition",
+        "audience",
+        "windowRule",
+        "settleAfterEnd",
+        "oncePerAccount",
+        "reward"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "rotation"
+        },
+        "mapId": {
+          "type": "string",
+          "enum": [
+            "ffa-20",
+            "ffa-50"
+          ]
+        },
+        "speed": {
+          "type": "integer",
+          "const": 12
+        },
+        "botFillPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 35
+        },
+        "entryHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 96
+        },
+        "appliesTo": {
+          "type": "string",
+          "const": "new_matches"
+        },
+        "seriesId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startsAt",
+        "endsAt",
+        "kind",
+        "mapId",
+        "speed",
+        "botFillPercent",
+        "entryHours",
+        "appliesTo",
+        "seriesId"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "kind": {
+          "type": "string",
+          "const": "feature"
+        },
+        "key": {
+          "type": "string",
+          "enum": [
+            "hub_event_tile",
+            "hub_news_pin"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "cohortPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "all_players",
+            "staff_testers"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startsAt",
+        "endsAt",
+        "kind",
+        "key",
+        "enabled",
+        "cohortPercent",
+        "audience"
+      ]
+    }
+  ]
+}
