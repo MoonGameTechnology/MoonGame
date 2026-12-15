@@ -18,6 +18,7 @@ import { LANDING_FLASH_MS, landingBurst } from '../../decisions/troopTransferEff
 import { AA_SHOTS_MAX, capShots } from './fireEffects';
 import type { DefenseSound } from './sound';
 import { clearMapOutcomes } from './mapOutcomes';
+import { hasInterceptBurst } from './missileBursts';
 import { drawFlakShot } from './drawFlakShot';
 import { FLAK_LIFE_MS, INTERCEPT_ARRIVAL, type FlakTier } from './flakTiers';
 import { fadeOf, flashDone, flashProgress, growRadius, noticeRing, waveRadius } from './flashFx';
@@ -117,6 +118,8 @@ export function drawFlak(): void {
         shot.audioPhase = 'impact';
         game.sound('interceptorHit');
       }
+      if (shot.tier === 'missileDefense' && shot.destroyed && k >= INTERCEPT_ARRIVAL && hasInterceptBurst(shot.to))
+        continue;
       drawFlakShot(cx, shot.tier, a, b, k, fxBlur, shot.destroyed);
 
     }
