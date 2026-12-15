@@ -186,6 +186,7 @@ export function drawGauge(
   veteran: number,
   hit: Impact,
   glow: boolean,
+  pop = 0,
 ): void {
   const { lineCap, lineJoin } = g;
   g.lineCap = g.lineJoin = 'round';
@@ -196,6 +197,12 @@ export function drawGauge(
   line(g, sx, sy, x, y, rgba(col, selected ? 1 : 0.82), selected ? 1.6 : 1);
   dot(g, sx, sy, 1.8, col);
   dot(g, sx, sy, 0.81, '#efffff');
+  if (pop) {
+    g.save();
+    g.translate(x, y);
+    g.scale(1 + pop, 1 + pop);
+    g.translate(-x, -y);
+  }
   dot(g, x, y, 18.3, '#020a11');
   dot(g, x, y, 12.6, '#0b1c29');
   dot(g, x, y, 12.6, rgba(col, selected ? 0.25 : 0.1));
@@ -218,6 +225,7 @@ export function drawGauge(
   g.fillStyle = '#f3fcff';
   g.font = ships > 99 ? 'bold 12px ui-monospace,monospace' : FLEET_COUNT_FONT;
   g.fillText(String(ships), x, y + 0.7, 23);
+  if (pop) g.restore();
   if (model.cargo) hold(g, x, y, model.cargo);
   const n = Math.min(3, model.effects.length);
   for (let i = 0; i < n; i++) {

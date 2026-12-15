@@ -45,6 +45,7 @@ import { world } from './mapCamera';
 import { patrolPose } from './patrolPose';
 import { approachOffset, clashAnchor } from './roadClash';
 import { known } from './mapFog';
+import { dockingAngle } from './fleetDocking';
 import { chevronAngle, orbitBloom, orbitRadius, slotAngle } from './orbitRing';
 import { ctx } from './protoKernel';
 import { lanes } from './setupMap';
@@ -281,7 +282,7 @@ export function fleetAnchor(f: Fleet): { x: number; y: number; ang: number } | n
   // a single orbit: every stationed (non-transit, not fighting) fleet here shares the one ring
   // Крепость слота на кольце не занимает (`emplacement.ts`, правило 3).
   const { idx, peers } = seats.ring(f.id, f.location);
-  const a0 = orbitAngle(idx, peers);
+  const a0 = dockingAngle(f, orbitAngle(idx, peers));
   const r = orbitRingRadius(pl);
   // when circling, the chevron faces along its travel (tangent); static = radial as before
   const ang = chevronAngle(a0, orbitsLive());
