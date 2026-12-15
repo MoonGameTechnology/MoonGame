@@ -7,9 +7,8 @@
 > [до 2026-10-19](archive/state-2026-10-19.md), [до 2026-11-09](archive/state-2026-11-09.md).
 
 **Гейт:** `pnpm run check` (lint + typecheck + test + docs-check).
-**Последний полный локальный прогон: 16 895 тестов прошли, два превысили таймаут**
-(281 пропущен, 1412 файлов прошли, 10 пропущено, на основе `main` `dfe0d71` без PostgreSQL).
-При повторной проверке обоих файлов прошли все 27 тестов. Отдельно проверены сборка клиента и корпоративный арсенал с PostgreSQL. CI — дважды в неделю, PR — pre-push хук ([правило](pr-merge-rule.md)).
+**Локально по частям прошли 16 945 тестов** (285 пропущено, 1416 файлов прошли, 11 пропущено).
+Проверка на основе `main` `58328db0a` без PostgreSQL. [Проверки PR и публикация](pr-merge-rule.md).
 
 **Быстрый старт сессии** (только указатели, факты живут в секциях):
 
@@ -370,10 +369,11 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - `pnpm run build:game` (`game-client/build.mjs`) пишет в `game-client/dist/` дев `void-dominion.html`,
   `void-dominion-player.html`, `void-dominion-admin.html`, тестовую `sector-zero-dev.html`, `served/`,
   `yandex/`; в сборке игрока нет тест-режима, песочницы, дев-забега и Sector Zero (отложен от прода).
-- Хост `game-client/netserver.ts`: игрок на `/` и `/game/:matchId`, дев на `/dev`; из `dist/served/`
-  арт идёт файлами `/assets/<имя>`, однофайловые HTML открываются с диска и едут в APK.
-- `src/bootstrap.ts` до импорта `main.ts` поднимает площадку, язык и флаги баланса; плашка
-  «игра в разработке» — `decisions/devNotice.ts`.
+- `game-client/netserver.ts` отдаёт игру на `/` и `/game/:matchId`, тестовую сборку на `/dev`.
+  Из `dist/served/` медиа идут через `/assets/<имя>`. Однофайловый HTML работает с диска и входит в APK.
+- `src/bootstrap.ts` загружает площадку, язык и флаги баланса до импорта `main.ts`. Плашка «Игра в разработке» живёт в `decisions/devNotice.ts`.
+- `src/startupSplash.ts` показывает заставку Averion со звуком Cipher A3 один раз за сеанс вкладки.
+  Громкость зависит от настроек эффектов. Если браузер блокирует звук, его можно включить на текущем кадре.
 
 **Карта и рендер.**
 - Кадр — `frame()` в `main.ts`; карта разложена по `map*.ts` (`mapCamera`, `mapInput`, `mapFog`,

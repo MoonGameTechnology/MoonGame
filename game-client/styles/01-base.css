@@ -87,7 +87,11 @@ body.app-booting > *{visibility:hidden!important;}
   margin:0;border:0;outline:none;padding:0;background:#000;color:#fff;overflow:hidden;}
 #startup-splash[open]{display:grid;place-items:center;}
 #startup-splash::backdrop{background:#000;}
-#startup-splash img{display:block;width:min(100%,100vh,540px);height:100%;object-fit:contain;}
+#startup-splash [hidden]{display:none;}
+#startup-splash :is(img,video){display:block;width:min(100%,100vh,540px);height:100%;object-fit:contain;}
+#startup-splash button{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
+  width:44px;height:44px;padding:0;border:1px solid #71cdd688;border-radius:50%;background:#08191ed9;color:#b3f4f4;}
+#startup-splash button svg{display:block;margin:auto;}
 body.app-startup-failed > :not(#startup-error):not(#dev-badge){display:none!important;}
 body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error){visibility:hidden!important;}
 /* AUD-29: the tab that lost Sector Zero to another tab looks like a stopped start, too. */
