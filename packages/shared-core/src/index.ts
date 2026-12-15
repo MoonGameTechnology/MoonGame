@@ -1,5 +1,6 @@
 export * from './util/heroSkillPreset';
 export * from './util/heroCardSkills';
+export { terminalCasualties } from './util/terminalCasualties';
 export { playablePlayerIds } from './state/playableSeats';
 /**
  * @void/shared-core — the deterministic, data-driven simulation core.
