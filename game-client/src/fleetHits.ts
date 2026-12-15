@@ -75,6 +75,12 @@ export function noteFleetRound(
   }
 }
 
+/** Keep the cosmetic exchange quiet while the confirmed hit plays. */
+export function fleetHitAge(id: string, now: number): number {
+  const hit = hits.get(id);
+  return hit ? now - hit.at : Infinity;
+}
+
 // A split, cargo transfer or repair can change both pools without a hit.
 // Only combat.round arms a pulse. Never carry old readings across fog or sessions.
 export function beginGaugeFrame(): void {
