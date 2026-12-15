@@ -13,7 +13,7 @@ export const en: Record<string, string> = {
   "treaty.transfer-empty": "No territories are available to transfer.",
   "diplo.help.transfer": "With the recipient’s consent you can transfer one territory every 24 game hours. Capitals, fortresses and territories with battles, garrisons, aircraft or orders are excluded.",
   "err.territory-transfer-cooldown": "24 game hours have not passed since your last transfer.",
-  "err.territory-transfer-blocked": "Transfer unavailable. Check the garrison, hangar, construction and order queue.",
+  "err.territory-transfer-blocked": "Transfer blocked. Check garrison, hangar, construction and orders.",
   "browser.create.cards": "Resource and speedup cards",
   "browser.create.spawn": "Starting world",
   "browser.create.spawn.choose": "Player choice",

@@ -6,7 +6,7 @@ export const es: Record<string, string> = {
   'treaty.estimate-at-offer': "Estimación al enviar",
   'treaty.paused': "Entrega suspendida por embargo",
   'diplo.help.transfer': "Con la aprobación del destinatario puedes ceder un territorio cada 24 horas de juego. Se excluyen capitales, fortalezas y territorios con combates, guarniciones, aeronaves o encargos.",
-  'err.territory-transfer-blocked': "Cesión no disponible. Revisa la guarnición, el hangar, la construcción y la cola de pedidos.",
+  'err.territory-transfer-blocked': "Cesión bloqueada. Revisa guarnición, hangar, obras y pedidos.",
   "browser.create.cards": "Cartas de recursos y aceleración",
   "browser.create.spawn": "Mundo inicial",
   "browser.create.spawn.choose": "A elección del jugador",
