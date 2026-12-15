@@ -87,10 +87,6 @@ export function lossAtPlanet(node: string): boolean {
   return cues.some((cue) => cue.pose.planet === node);
 }
 
-export function lossPlaying(id: string): boolean {
-  return cues.some((cue) => cue.id === id);
-}
-
 export function drawFleetLosses(ctx: CanvasRenderingContext2D, now: number): void {
   if (!cues.length) return;
   if (!motionOn()) {
