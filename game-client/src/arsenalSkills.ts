@@ -52,11 +52,18 @@ export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
   const odds = chance ? t('hero.card.final-chance', { p: new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 6 }).format(chance) }) : '';
   const rarity = collectionRarity('skill', id);
   const next = rank ?? 0;
+  // The hero already has the base effect before the first signature card drops.
+  const current = rank || (innate ? 1 : 0);
+  const active = (cards?.skillRanks || rank) && current && lines[current - 1]
+    ? `<p><b>${esc(t(innate && !rank ? 'arsenal.skills.native-effect' : 'arsenal.skills.current-effect'))}</b><br>${esc(lines[current - 1]!)}</p>` : '';
+  const first = innate && next === 0 && cards?.skillRanks
+    ? t(data.heroPassives[id] ? 'arsenal.skills.first-native' : 'arsenal.skills.first-transfer') : '';
+
   const preview = (cards?.skillRanks || rank) && lines[next]
-    ? `<p class="ar-skill-next"><b>${esc(t('arsenal.skills.next'))} → ${cardRankLabel(next + 1)}</b><br>${esc(lines[next]!)}</p>` : '';
+    ? `<p class="ar-skill-next"><b>${esc(t('arsenal.skills.next'))} → ${cardRankLabel(next + 1)}</b><br>${esc(first || lines[next]!)}</p>` : '';
   return `<header style="--rar:${rarity.color}">${collectionArt('skill', id)}<div><h3 id="ar-skill-title">${esc(arsenalSkillName(id))}</h3>
     ${rarity.label}<small>${esc([innate, state, rank === 4 ? t('build.state.max') : ''].filter(Boolean).join(' · '))}</small></div></header>
-    ${preview}${collectible && rank !== 4 ? `<p>${esc(t('arsenal.skills.how'))}</p>` : ''}
+    ${active}${preview}${collectible && rank !== 4 ? `<p>${esc(t('arsenal.skills.how'))}</p>` : ''}
     <p>${isHeroCardId(id) ? 'I · ' : ''}${esc(t(def.description ?? ''))}</p>${lines.length ? `<dl>${lines.map((line, i) =>
       `<div${i + 1 === rank ? ' class="current"' : ''}><dt>${cardRankLabel(i + 1)}</dt><dd>${esc(line)}</dd></div>`).join('')}</dl>` : ''}
     ${odds ? `<p>${esc(odds)}</p>` : ''}`;

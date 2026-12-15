@@ -192,6 +192,10 @@ describe('heroEffects — recall (the first hero.effect.<type> capability provid
         abilities: [id], equipped: [id], skillRanks: { [id]: rank },
       } });
       state.planets.FAR!.position.x = distance;
+      if (id === 'annihilate') {
+        state.planets.HOME!.owner = 'p2';
+        state.capital = {};
+      }
       return kernel.applyAction(state, act('hero.ability', 'p1', {
         heroId: 'hero:p1:1', abilityId: id, target: 'HOME',
       }), context);

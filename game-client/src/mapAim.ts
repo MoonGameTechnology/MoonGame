@@ -255,9 +255,7 @@ export function drawCastAim(): void {
   const def = data.heroAbilities[heroAim.abilityId];
   if (!hero || !def) return;
   const fleet = hero.fleetId ? s.fleets[hero.fleetId] : undefined;
-  // Круг досягаемости — от ТОЧКИ ОТСЧЁТА, а не от кружащей модельки: ядро меряет
-  // `E_OUT_OF_RANGE` от позиции узла, и граница обязана совпадать с той, по которой
-  // придёт отказ (иначе прицел врёт на радиус орбитального кольца, и каждый кадр иначе).
+  // Как в ядре, берём узел на орбите и фактическую позицию на дороге.
   const origin = fleet ? fleetOriginPx(fleet) : null;
   if (!origin) return;
   const reach = abilityRange(rankedHeroAbility(heroAim.abilityId, def, hero.skillRanks));

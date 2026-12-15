@@ -1015,6 +1015,12 @@ export const en: Record<string, string> = {
   'arsenal.tab.skills': 'Skills',
   'arsenal.skills.short': 'Rank {rank}',
   'arsenal.skills.how': 'You can earn a skill card at the end of an official match. The first card grants rank I. Each duplicate automatically raises the rank by one, up to IV.',
+  'hero.refit.pending-skill': 'After refit',
+  'hero.refit.until-change': 'Until refit',
+  'arsenal.skills.native-effect': 'Base effect without a card',
+  'arsenal.skills.current-effect': 'Current effect',
+  'arsenal.skills.first-native': 'Rank I adds the card to your collection. The bonus increases at rank II.',
+  'arsenal.skills.first-transfer': 'Rank I lets another hero equip the skill in a free slot. Rank II improves its effect.',
   'arsenal.skills.next': 'Next card',
   'arsenal.skills.rank': 'Card rank {rank}',
   'arsenal.skills.uncollected': 'Card not collected yet',
@@ -3512,6 +3518,7 @@ export const en: Record<string, string> = {
   'err.no-build-slots': 'no build slots left — upgrade the fortress',
   'err.not-buildable': 'not ordered — it comes with the structure it belongs to',
   'err.no-capacity': 'the hold is full',
+  'err.hero-locked': 'this hero has not been unlocked',
   'err.no-capital': 'no capital to recall to',
   'err.no-effect': 'that effect is not implemented yet',
   'err.no-fitting': 'unknown fitting',
@@ -3700,15 +3707,15 @@ export const en: Record<string, string> = {
   "hero.person.ships": "Ships in fleet",
   "hero.person.reserve": "Flagship in reserve",
   'hero.person.ship-stats': 'Flagship stats with installed modules',
-  'hero.ability.annihilate.desc': 'Turns a planet within 500 into a dead world.',
+  'hero.ability.annihilate.desc': 'Turns an enemy planet within 500 into a dead world. Requires war. Capitals are protected. All your heroes share a 48 h cooldown.',
   'hero.ability.annihilate.name': 'Annihilate',
   'hero.ability.boarding-translocation.desc':
     'Passive. The hero deploys in a separate fleet beside yours. Your fleet must be stationary at the chosen node when mobilization starts and ends.',
   'hero.ability.bulwark.desc':
-    'A temporary shield: +15% defense to your fleets within 42 of the hero for 2 hours.',
+    'A temporary shield: +15% defense to your fleets within 42 of the hero for 2 hours. Rally and Bulwark share a cooldown.',
   'hero.ability.bulwark.name': 'Bulwark',
   'hero.ability.corridor.desc':
-    "A corridor to a world within 300: +50% speed for the hero's fleets. Only the hero's army may use it, and it closes once that army arrives.",
+    'Range 425. Only the hero fleet can use a new link. On an existing route all your fleets gain +50% speed. Ends after the hero crosses or after 6 h.',
   'hero.ability.corridor.name': 'Corridor',
   'hero.ability.decoy-signal.desc':
     'Fakes a radar contact: a node within 400 reads as occupied on rival radar, signature 8, for 4 hours. Falls apart when the enemy gets close.',
@@ -3719,15 +3726,15 @@ export const en: Record<string, string> = {
   'hero.ability.devour.desc':
     'A world under the Leviathan\'s bombardment becomes a dead world after 4 hours. A battle with its fleet or leaving orbit breaks the siege.',
   'hero.ability.rally.desc':
-    'A battle cry: +10% damage to your fleets within 42 of the hero for 2 hours.',
+    'A battle cry: +10% damage to your fleets within 42 of the hero for 2 hours. Rally and Bulwark share a cooldown.',
   'hero.ability.rally.name': 'Rally',
-  'hero.ability.recall.desc': 'Instantly recalls the hero ship to the capital.',
+  'hero.ability.recall.desc': 'Moves the entire hero fleet to your capital if you control it.',
   'hero.ability.recall.name': 'Recall',
   'hero.ability.scan.desc':
     'Clears the fog within 250 around a target up to 400 away, for 3 hours.',
   'hero.ability.scan.name': 'Scan',
   'hero.ability.warp-jump.desc':
-    'A puncture in space: the hero ship and its troops jump instantly to a node within 350, through fog too. Unavailable while the ship is in battle.',
+    'Moves the entire hero fleet and troops up to 350 units, even through fog. Passage rules apply. Unavailable in combat.',
   'hero.arch.commander': 'Commander',
   'hero.arch.destroyer': 'Destroyer',
   'hero.arch.vanguard': 'Vanguard',
@@ -3745,14 +3752,14 @@ export const en: Record<string, string> = {
   'hero.passive.vanguard-impulse.desc':
     "+10% speed for the hero's fleet.",
   'hero.unit.commander.desc':
-    'The flagship hero: a command transhuman who strengthens the fleet and opens corridors.',
+    'Boosts nearby fleets. Equip Corridor with its skill card.',
   'hero.unit.leviathan.desc':
     'Boss of the veteran Swarm: a living flagship with 900 hull and 240 chitin that regrows between battles. Arrives with the last wave; its death is final.',
   'hero.unit.ravager.desc': 'A psionic destroyer: annihilates worlds and tears open the fog.',
   'hero.unit.scientist.desc':
-    "An analyst: lifts the fog with reconnaissance. Innate — Field Lab: +10% salvage share in the hero's battles.",
+    'At ★2, choose Scan or Ballistic Model. Innate Field Lab adds 10 percentage points to your salvage share.',
   'hero.unit.vanguard.desc':
-    'A transhuman manoeuvrist: corridors and a war cry for the leading fleets.',
+    'A fast hero for the front line. Equip Corridor with its skill card.',
   'hero.unit.warden.desc': 'A psionic defender: holds the line behind a bastion shield.',
 
   // --- hero.hq / hero.tree / hero.abil / hero.fit — Штаб героев: состав, дерево навыков, способности, фиттинги.
