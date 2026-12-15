@@ -24,7 +24,8 @@ import { planetNameFade, type LabelBox } from '../../decisions/empireName';
 import { drawEmpireNames } from './mapEmpireNames';
 import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
-import { fleetAnchor } from './fleetGeometry';
+import { fleetAnchor, orbitRingRadius } from './fleetGeometry';
+import { planetInCombat } from './planetClash';
 import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
@@ -299,6 +300,17 @@ function drawCelestial(
   // the class sets its size.
   drawStar(cx, c.x, c.y, radius, starClassOf(p.terrain), hologramTime && hologramTime + phaseAt(n.x, n.y) * 400);
   return true;
+}
+
+function setLabelStyle(cx: CanvasRenderingContext2D, isWorld: boolean, owned: boolean, col: string): void {
+  const ink = calloutInk(owned);
+  if (isWorld) {
+    cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
+    cx.font = '700 12px ui-monospace,Menlo,monospace';
+  } else {
+    cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.62)';
+    cx.font = '600 11px ui-monospace,Menlo,monospace';
+  }
 }
 
 export function drawWorlds(now: number, lod: MapLod): void {
@@ -806,19 +818,17 @@ export function drawWorlds(now: number, lod: MapLod): void {
     if (callout === 0) continue;
     const g = look.garrison;
     const line = calloutLine({ detail, tier, garrison: g, buildings: look.buildings.length });
-    const ink = calloutInk(!!look.owner);
     const alpha = cx.globalAlpha;
     cx.globalAlpha = callout * dim;
     cx.shadowColor = 'rgba(0,0,0,0.85)';
     cx.shadowBlur = fxBlur(3);
-    if (isWorld) {
-      cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
-      cx.font = '700 12px ui-monospace,Menlo,monospace';
-    } else {
-      cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.62)';
-      cx.font = '600 11px ui-monospace,Menlo,monospace';
-    }
-    drawWorldLabel(cx, n.id, placeName(n.id), c.x + R + 12, c.y - 1);
+    setLabelStyle(cx, isWorld, !!look.owner, col);
+    // Keep the right-hand combat slot clear. Use the actual left edge for label hit testing.
+    const below = isWorld && !stale && planetInCombat(n.id);
+    const name = placeName(n.id);
+    const x = below ? c.x - cx.measureText(name).width / 2 : c.x + R + 12;
+    const y = below ? c.y + orbitRingRadius(p) + 25 : c.y - 1;
+    drawWorldLabel(cx, n.id, name, x, y);
     // A remembered quiet sector still says its data is old: the dimming alone is easy to miss.
     if (line.do === 'stats' || (stale && detail > 0)) {
       const icons = look.buildings.map((b) => BUILD_ICON[b.type] ?? '▪').join('');
@@ -827,7 +837,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.font = isWorld ? '11px ui-monospace,Menlo,monospace' : '10px ui-monospace,Menlo,monospace';
       const report = line.do === 'stats' ? [t('map.callout.garrison', { n: g }), icons] : [];
       const stats = [...report, stale ? t('map.fog.old') : ''].filter(Boolean).join('  ');
-      haloText(cx, stats, c.x + R + 12, c.y + (isWorld ? 12 : 11));
+      haloText(cx, stats, below ? c.x - cx.measureText(stats).width / 2 : x, y + (isWorld ? 13 : 12));
     }
     cx.globalAlpha = alpha;
     cx.shadowBlur = shadowBlur;

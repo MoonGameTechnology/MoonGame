@@ -860,8 +860,100 @@ describe('REFM-235 — бои', () => {
     expect(geo.fleetAnchor(fleet('p1-1'))).toMatchObject(geo.fleetOriginPx(fleet('p1-1'))!);
     start();
     expect(draw(400)).not.toEqual(end);
+    const { planetClash, planetInCombat } = await import('./planetClash');
+    expect(planetClash('clash')).toBeUndefined();
+    expect(planetInCombat(env.world.battles.clash!.location)).toBe(false);
     env.world = { ...env.world, battles: {} };
     expect(draw(500)).toMatchObject(geo.fleetOriginPx(fleet('p1-1'))!);
+  });
+
+  async function planetFight() {
+    const b = await boot();
+    const { env, home, next, patchFleet, fleet, fleets, fog, geo, putBattle, frame, keepFleets } = b;
+    const { receiveMapOutcomes } = await import('./mapOutcomes');
+    const { planetClash, planetInCombat } = await import('./planetClash');
+    const ids = ['p1-1', 'p2-1'];
+    keepFleets(...ids);
+    patchFleet('p1-1', { location: home.id });
+    patchFleet('p2-1', { location: null, movement: {
+      from: next.id, to: home.id, departedAt: env.world.time - 999, arrivesAt: env.world.time + 1,
+    } });
+    fog.refreshVision();
+    fleets.drawBattles(99, 1);
+    fleets.drawFleets(99, LOD());
+    const before = geo.fleetAnchor(fleet('p1-1'))!;
+    const battle: Battle = {
+      id: 'planet', phase: 'orbital', location: home.id, round: 1, nextRoundAt: HOUR,
+      sides: ids.map((id, i) => ({
+        ref: { kind: 'fleet', fleetId: id }, owner: fleet(id).owner, role: i ? 'attacker' : 'defender',
+      })),
+    };
+    for (const id of ids) patchFleet(id, { location: home.id, movement: null, battleId: battle.id });
+    putBattle(battle);
+    fog.refreshVision();
+    const event = (type = 'battle.started', at = 100) => {
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(at);
+      receiveMapOutcomes(env.world, 'p1', [{ type, payload: { battleId: battle.id } }]);
+      clock.mockRestore();
+    };
+    const draw = (age: number) => {
+      frame.calls.length = 0;
+      fleets.drawBattles(100 + age, 1);
+      return planetClash(battle.id);
+    };
+    return { ...b, event, draw, before, battle, planetInCombat };
+  }
+
+  it('импульс в центре планеты и плавный выход из прежних позиций меняют только картинку', async () => {
+    const { event, draw, before, geo, fleet, frame, home, at, planetInCombat, battle } = await planetFight();
+    const center = at(home.position);
+    const attacker = fleet('p2-1'), defender = fleet('p1-1');
+    event();
+    expect(draw(0)).toMatchObject({ spread: 0, links: 0, label: 0, rise: 0 });
+    expect(planetInCombat(home.id)).toBe(true);
+    expect(geo.fleetAnchor(attacker)).toMatchObject(center);
+    expect(geo.fleetAnchor(defender)).toEqual(before);
+    expect(draw(445)?.spread).toBeCloseTo(0.5);
+    expect(frame.named('arc').some(k => k.matrix[4] === center.x && k.matrix[5] === center.y)).toBe(true);
+    expect(geo.fleetAnchor(attacker)!.x - center.x).toBeCloseTo(geo.orbitRingRadius(home) / 2);
+    expect(geo.fleetOriginPx(attacker)).toEqual(center);
+    expect(geo.fleetOriginPx(defender)).toEqual(center);
+    expect(geo.battleAnchor(battle)).toEqual(home.position);
+    event('battle.joined', 600);
+    expect(draw(770)).toMatchObject({ spread: 1, label: 0, age: 770 });
+    const settled = geo.fleetAnchor(attacker);
+    expect(draw(1380)).toBeUndefined();
+    expect(geo.fleetAnchor(attacker)).toEqual(settled);
+    expect(frame.named('fillText')[0]!.alpha).toBe(1);
+    expect(planetInCombat(home.id)).toBe(true);
+    event('battle.started', 1600);
+    expect(draw(1500)).toBeUndefined();
+  });
+
+  it('загрузка боя, потеря видимости и отключённое движение не оставляют отложенной волны', async () => {
+    const { draw, event, prefs, env, battle, home, planetInCombat } = await planetFight();
+    const { clearMapOutcomes } = await import('./mapOutcomes');
+    const { preparePlanetClashes } = await import('./planetClash');
+    expect(draw(0)).toBeUndefined();
+    event();
+    expect(draw(10)).toBeUndefined();
+    clearMapOutcomes();
+    prefs.setMotion(false);
+    event();
+    expect(draw(20)).toBeUndefined();
+    prefs.setMotion(true);
+    expect(draw(30)).toBeUndefined();
+    clearMapOutcomes();
+    event();
+    expect(draw(40)).toBeDefined();
+    preparePlanetClashes(env.world, 150, true, () => true, f => f.owner === 'p1');
+    expect(planetInCombat(home.id)).toBe(false);
+    expect(draw(60)).toBeUndefined();
+    clearMapOutcomes();
+    event();
+    env.world = { ...env.world, battles: { [battle.id]: { ...battle, phase: 'ground' } } };
+    expect(draw(70)).toBeUndefined();
+    expect(planetInCombat(home.id)).toBe(false);
   });
 
   /** Бой у своей столицы: свой флот против чужого. */
