@@ -19,7 +19,8 @@ import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
-import { mapHullCount, rememberFightingFleet } from './mapOutcomes';
+import { mapHullCount } from './mapOutcomes';
+import { beginHitFrame, noteHitPose, reserveHitBadges, reserveHitSpace } from './fleetHits';
 import { beginFleetFrame, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
@@ -105,6 +106,7 @@ export function drawBattles(now: number, detail: number): void {
   const s = game.world();
   const cx = game.ctx();
   const hologramTime = game.clock();
+  beginHitFrame();
   const wave = (now / 900) % 1;
   prepareRoadClashes(s, game.me(), now, motionOn(), battleKnown, fleetSeen);
   preparePlanetClashes(s, now, motionOn(), battleKnown, fleetSeen);
@@ -132,6 +134,8 @@ export function drawBattles(now: number, detail: number): void {
       paintPlanetClash(cx, center, orbitRingRadius(s.planets[b.location]!), planet.age, glowOn());
     const c = battleScreenPoint(b.id, center);
     if (!c || !visible(c, 120)) continue;
+    if (b.phase === 'orbital') reserveHitSpace({ x: center.x - 28, y: center.y - 28, w: 56, h: 56 });
+    reserveHitSpace({ x: c.x - 22, y: c.y - 22, w: 44, h: 44 });
     const rising = clash && clash.rise < 1;
     if (rising) {
       cx.save();
@@ -163,6 +167,7 @@ export function drawBattles(now: number, detail: number): void {
       cx.fillStyle = b.phase === 'ground' ? '#f5cf6b' : '#ff8a7d';
       const text = `${b.phase === 'ground' ? t('map.badge.landing') : t('map.badge.orbit')} · ${timeLeft(roundAt!)}`;
       const y = c.y - (holographicMapOn() ? 51 : 28);
+      reserveHitSpace({ x: c.x - 75, y: y - 11, w: 150, h: 15 });
       if (!road && b.phase === 'orbital' && planetInCombat(b.location)) haloText(cx, text, c.x, y);
       else cx.fillText(text, c.x, y);
       cx.restore();
@@ -315,8 +320,7 @@ export function drawFleets(now: number, lod: MapLod): void {
       continue;
     const A = fleetAnchor(f);
     if (!A || !visible(A, pad)) continue;
-    if (f.battleId) rememberFightingFleet(f, A);
-    else {
+    if (!f.battleId) {
       if (f.movement) rememberApproach(f.id, A.ang);
       rememberPlanetPose(f, A.ang, detail > 0);
     }
@@ -369,6 +373,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S');
+    noteHitPose(f.id, A, shape, domK * (detail < 0.5 ? 0.8 : 1), col);
     if (dom && mobile && motionOn())
       rememberHull(f, A, shape, col, domK * (detail < 0.5 ? 0.8 : 1), detail >= 0.5);
     // На удалении остаётся внешний контур ТОГО ЖЕ корпуса. Внутренняя детализация,
@@ -469,6 +474,8 @@ export function drawFleets(now: number, lod: MapLod): void {
     cx.globalAlpha = 1; // end of the per-fleet LOD cross-fade
   }
   cx.restore();
+
+  reserveHitBadges(holdBoxes);
 
   // Draw portraits after hulls, in screen pixels; they never rotate with the ships.
   for (const [fleetId, hero] of heroesByFleet) {
