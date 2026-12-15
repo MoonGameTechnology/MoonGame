@@ -13,6 +13,7 @@
  */
 import {
   MARKET_COMMISSION,
+  TRAINING_GUILD_ID,
   matchUnitCost,
   offerKey,
   type GameData,
@@ -22,7 +23,7 @@ import {
 
 export const TRADE_MAP = 'training-trade';
 /** Торговая гильдия — вторая сторона книги заявок (как у полной операции). */
-export const TRADE_GUILD = 'npc-guild';
+export const TRADE_GUILD = TRAINING_GUILD_ID;
 export const TRADE_GUILD_NAME = 'Trade Guild';
 /** Держава Вега: война и эмбарго на продажу вам металла. */
 export const TRADE_RIVAL = 'vega';

@@ -843,6 +843,8 @@ export {
   isTradable,
   marketMinUnitPrice,
   marketMaxUnitPrice,
+  marketOwnerEligible,
+  TRAINING_GUILD_ID,
   MARKET_COMMISSION,
   type MarketEmbargoCapability,
 } from './modules/market';

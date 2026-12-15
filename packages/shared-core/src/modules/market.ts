@@ -64,6 +64,13 @@ export function marketMaxUnitPrice(data: GameData, resource: string): number | u
   return factor === undefined ? undefined : marketMinUnitPrice(data, resource) * factor;
 }
 
+/** The tutorial guild is outside the victory race from the start. Only its
+ * pre-funded orders can be filled. It still cannot list or take orders. */
+export const TRAINING_GUILD_ID = 'npc-guild';
+export function marketOwnerEligible(owner: GameState['players'][string] | undefined): boolean {
+  return owner?.status === 'active' || (owner?.id === TRAINING_GUILD_ID && owner.npc === 'neutral');
+}
+
 function findOrder(state: GameState, id: string): MarketOrder | undefined {
   return state.market?.find((o) => o.id === id);
 }
@@ -178,7 +185,7 @@ export const marketModule: GameModule = {
       const ceiling = marketMaxUnitPrice(h.ctx.data, o.resource);
       if (ceiling !== undefined && o.price > ceiling) return h.reject('E_MARKET_PRICE_TOO_HIGH');
       const taker = h.state.players[action.playerId];
-      if (taker?.status !== 'active' || h.state.players[o.owner]?.status !== 'active') {
+      if (taker?.status !== 'active' || !marketOwnerEligible(h.state.players[o.owner])) {
         return h.reject('E_FORBIDDEN');
       }
       const [seller, buyer] = o.side === 'sell' ? [o.owner, action.playerId] : [action.playerId, o.owner];

@@ -18,7 +18,7 @@ import { t } from '../../localization/runtime';
 import { esc, curIc } from './format';
 import { data } from './gameData';
 import { goodsBlocked } from '../../packages/shared-core/src/state/treaties';
-import { MARKET_COMMISSION, marketMaxUnitPrice, marketMinUnitPrice } from '../../packages/shared-core/src/index';
+import { MARKET_COMMISSION, marketMaxUnitPrice, marketMinUnitPrice, marketOwnerEligible } from '../../packages/shared-core/src/index';
 import { marketList, marketTake, marketCancel } from '../../decisions/actions';
 import { seatNick } from './seatNicks';
 import { houseDisplayName } from './setupSeats';
@@ -60,7 +60,7 @@ export function marketBoxHtml(
   // Имя дома в состоянии — английское имя ДАННЫХ (одно на всех, локаль у каждого своя),
   // поэтому переводится на месте показа; ник живого игрока проходит насквозь (AUD-14).
   const nameOf = (id: string): string => esc(seatNick(id) ?? houseDisplayName(state.players[id]?.name ?? id));
-  const lots = (state.market ?? []).filter(l => state.players[l.owner]?.status !== 'defeated');
+  const lots = (state.market ?? []).filter(l => marketOwnerEligible(state.players[l.owner]));
   const asks = lots
     .filter((l) => l.side === 'sell' && l.resource === tab)
     .sort((a, b) => a.price - b.price);
