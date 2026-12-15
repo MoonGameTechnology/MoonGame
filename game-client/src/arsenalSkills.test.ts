@@ -14,15 +14,20 @@ it('matches the four arcs on the tile, hero and dialog to the account rank', () 
       const progress = collection(id, rank);
       const html = skillInfoHtml(id, progress);
       for (const view of [skillTile(id, progress), html]) {
-        expect(view.match(/<path /g)).toHaveLength(4);
+        expect(view.match(/pathLength="1"/g)).toHaveLength(4);
+        expect(view.includes('class="ar-rank-sign"')).toBe(rank > 0 && rank < 4);
+        expect(view.includes('class="ar-wings"')).toBe(rank === 4);
         expect(view.match(/class="earned"/g) ?? []).toHaveLength(rank);
       }
       const [compact, expanded] = html.split('<details>');
+      expect(compact?.includes(t('arsenal.skills.maximum', { rank: 'IV' }))).toBe(rank === 4);
       expect(compact?.includes(t('arsenal.skills.next'))).toBe(rank < 4);
       expect(expanded?.match(/<dt>/g)).toHaveLength(4);
       expect(expanded?.includes(t('arsenal.skills.how'))).toBe(rank < 4);
     }
   }
+  const max = arsenalHeroDetailHtml('commander', { heroProgress: collection('rally_beacon', 4) });
+  expect(max).toContain('class="ar-wings"');
   const hero = arsenalHeroDetailHtml('commander', { heroProgress: collection('rally_beacon', 3) });
   expect(hero).toContain('data-skill-id="rally_beacon" data-skill-rank="3"');
 });

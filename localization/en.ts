@@ -1025,6 +1025,7 @@ export const en: Record<string, string> = {
   'arsenal.effect.impulse': 'Hero fleet speed',
   'arsenal.effect.recall': 'Recall to capital cooldown',
   'arsenal.skills.short': 'Rank {rank}',
+  'arsenal.skills.maximum': 'Rank {rank} · Max',
   'arsenal.skills.how': 'You can earn a skill card at the end of an official match. The first card grants rank I. Each duplicate automatically raises the rank by one, up to IV.',
   'hero.refit.pending-skill': 'After refit',
   'hero.refit.until-change': 'Until refit',

@@ -1029,6 +1029,7 @@ export const ru: Record<string, string> = {
   'arsenal.effect.impulse': 'Скорость флота героя',
   'arsenal.effect.recall': 'Перезарядка возврата в столицу',
   'arsenal.skills.short': 'Ранг {rank}',
+  'arsenal.skills.maximum': 'Ранг {rank} · Максимум',
   'arsenal.skills.how': 'Карточка навыка может выпасть в конце официального матча. Первая даёт ранг I. Каждый дубль автоматически повышает ранг на один, вплоть до IV.',
   'hero.refit.pending-skill': 'После установки',
   'hero.refit.until-change': 'До замены',

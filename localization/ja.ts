@@ -20,6 +20,7 @@ export const ja: Record<string, string> = {
   'arsenal.effect.impulse': '英雄の艦隊速度',
   'arsenal.effect.recall': '首都帰還のクールダウン',
   'arsenal.skills.short': 'ランク{rank}',
+  'arsenal.skills.maximum': 'ランク{rank} · 最大',
   'arsenal.skills.how': '公式対戦の終了時にスキルカードを獲得できることがあります。最初の1枚でランクIになり、同じカードを入手するたびに自動で1ランクずつ、最大IVまで上がります。',
   'hero.refit.pending-skill': '改装後',
   'hero.refit.until-change': '交換まで有効',

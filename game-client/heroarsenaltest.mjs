@@ -9,7 +9,13 @@ const hooks = `
 import { installCollectionArt as __installArt } from './installCollectionArt';
 __installArt(document.documentElement.style);
 import { presentMatchHeroRewards as __presentHeroReward } from './heroRewards';
+import { skillRing as __ring, skillRingFeedback as __ringFeedback } from './arsenalSkillRing';
+const __promotions = __ringFeedback();
 window.__heroArsenalTest = {
+  rank: (tile, rank) => {
+    tile.querySelector('.ar-orbit').outerHTML = __ring('pursuit', rank);
+    __promotions.watch('hero-arsenal-test', tile);
+  },
   uniform: () => applyProfilePortrait({
     portrait: 10,
     slots: ['legend', 'map', 'shield', 'rescue', 'service', 'first', 'flawless', 'colony', ...Array(7).fill(null)],
@@ -113,6 +119,25 @@ try {
       assert((await popup.boundingBox()).width < width);
       await popup.locator('.btn-x').click();
       assert(await card.evaluate(el => el === document.activeElement));
+      // Give the guest fixture a known account rank, then exercise the actual
+      // feedback observer and CSS on the visible tile under both motion settings.
+      await page.emulateMedia({ reducedMotion: locale === 'en' ? 'reduce' : 'no-preference' });
+      await card.evaluate(el => window.__heroArsenalTest.rank(el, 3));
+      await page.waitForFunction(() => localStorage.getItem('hero-arsenal-test.seen-rank.pursuit') === '3');
+      assert(await card.locator('.ar-rank-sign').isVisible());
+      await card.evaluate(el => {
+        el.addEventListener('animationstart', ev => {
+          if (ev.animationName === 'ar-unfold') el.dataset.unfolded = 'yes';
+        });
+        window.__heroArsenalTest.rank(el, 4);
+      });
+      await page.waitForFunction(() => localStorage.getItem('hero-arsenal-test.seen-rank.pursuit') === '4');
+      await card.locator('.ar-promoted').waitFor({ state: 'detached' });
+      assert.equal(await card.getAttribute('data-unfolded'), locale === 'en' ? null : 'yes');
+      assert.equal(await card.locator('.ar-rank-sign').count(), 0);
+      assert.equal(await card.locator('.ar-rank-arcs').evaluate(el => window.getComputedStyle(el).opacity), '0');
+      assert(await card.locator('.ar-wings').isVisible());
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.locator('[data-ar-cat="hulls"]').click();
       await page.waitForFunction(() => {
         const ships = document.querySelectorAll('.ar-grid [data-ar-hull] img');

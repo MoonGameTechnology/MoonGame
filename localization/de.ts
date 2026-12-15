@@ -20,6 +20,7 @@ export const de: Record<string, string> = {
   'arsenal.effect.impulse': 'Tempo der Heldenflotte',
   'arsenal.effect.recall': 'Abklingzeit der Rückkehr zur Hauptstadt',
   'arsenal.skills.short': 'Rang {rank}',
+  'arsenal.skills.maximum': 'Rang {rank} · Maximum',
   'arsenal.skills.how': 'Am Ende einer offiziellen Partie kannst du eine Fähigkeitskarte erhalten. Die erste Karte gibt Rang I. Jedes Duplikat erhöht den Rang automatisch um eins, bis Rang IV erreicht ist.',
   'hero.refit.pending-skill': 'Nach Umbau',
   'hero.refit.until-change': 'Bis zum Umbau',

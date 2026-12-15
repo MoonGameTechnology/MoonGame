@@ -20,6 +20,7 @@ export const es: Record<string, string> = {
   'arsenal.effect.impulse': 'Velocidad de la flota del héroe',
   'arsenal.effect.recall': 'Recarga del regreso a la capital',
   'arsenal.skills.short': 'Rango {rank}',
+  'arsenal.skills.maximum': 'Rango {rank} · Máximo',
   'arsenal.skills.how': 'Puedes ganar una carta de habilidad al terminar una partida oficial. La primera carta otorga el rango I. Cada duplicado sube automáticamente un rango, hasta el IV.',
   'hero.refit.pending-skill': 'Tras la mejora',
   'hero.refit.until-change': 'Hasta el cambio',

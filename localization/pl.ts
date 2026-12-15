@@ -20,6 +20,7 @@ export const pl: Record<string, string> = {
   'arsenal.effect.impulse': 'Prędkość floty bohatera',
   'arsenal.effect.recall': 'Czas odnowienia powrotu do stolicy',
   'arsenal.skills.short': 'Ranga {rank}',
+  'arsenal.skills.maximum': 'Ranga {rank} · Maksimum',
   'arsenal.skills.how': 'Kartę umiejętności możesz zdobyć na koniec oficjalnego meczu. Pierwsza karta daje rangę I. Każdy duplikat automatycznie podnosi rangę o jeden, aż do IV.',
   'hero.refit.pending-skill': 'Po zmianie',
   'hero.refit.until-change': 'Do zmiany',

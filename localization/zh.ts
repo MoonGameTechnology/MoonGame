@@ -20,6 +20,7 @@ export const zh: Record<string, string> = {
   'arsenal.effect.impulse': '英雄舰队速度',
   'arsenal.effect.recall': '返回首都冷却时间',
   'arsenal.skills.short': '等级 {rank}',
+  'arsenal.skills.maximum': '等级 {rank} · 已满级',
   'arsenal.skills.how': '正式对局结束时有机会获得技能卡。首张卡可获得 I 级，每张重复卡都会自动提升一级，最高为 IV 级。',
   'hero.refit.pending-skill': '改装后',
   'hero.refit.until-change': '更换前有效',

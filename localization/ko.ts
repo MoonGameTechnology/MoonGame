@@ -20,6 +20,7 @@ export const ko: Record<string, string> = {
   'arsenal.effect.impulse': '영웅 함대 속도',
   'arsenal.effect.recall': '수도 귀환 재사용 대기시간',
   'arsenal.skills.short': '등급 {rank}',
+  'arsenal.skills.maximum': '등급 {rank} · 최대',
   'arsenal.skills.how': '공식 경기 종료 시 스킬 카드를 얻을 수 있습니다. 첫 카드로 I등급을 얻고 같은 카드를 얻을 때마다 자동으로 한 등급씩 최대 IV등급까지 오릅니다.',
   'hero.refit.pending-skill': '개조 후',
   'hero.refit.until-change': '교체 전까지',

@@ -76,7 +76,8 @@ export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
   // Unranked signature skills already grant their native effect. Never infer ownership for a guest.
   const native = isInnateHeroCardId(id);
   const active = rank || (rank === 0 && native ? 1 : 0);
-  const state = rank ? t('arsenal.skills.short', { rank: cardRankLabel(rank) }) + ' / IV'
+  const state = rank === 4 ? t('arsenal.skills.maximum', { rank: cardRankLabel(rank) })
+    : rank ? t('arsenal.skills.short', { rank: cardRankLabel(rank) }) + ' / IV'
     : rank === 0 ? t(native ? 'arsenal.skills.native-effect' : 'arsenal.skills.uncollected') : '';
   const rankTitle = rank ? t('arsenal.skills.rank', { rank: cardRankLabel(rank) }) : state;
   const effect = rank === undefined ? `<b>I · ${esc(steps[0]!)}</b>`
@@ -86,7 +87,7 @@ export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
   const summary = t(rank === 4 ? 'arsenal.details' : 'arsenal.ways');
   const escort = isHeroCardId(id) && escortText(id);
   return header + `<p>${esc(effectLabel(id))}</p><div class="ar-skill-value">${effect}<span title="${esc(rankTitle)}">${esc(state)}</span></div></div></header>` +
-    (rank === 4 ? `<div class="ar-skill-next"><span>✓ ${esc(t('build.state.max'))}</span>${escort ? `<p>${esc(escort)}</p>` : ''}</div>` : nextCard(id, rank, steps)) +
+    (rank === 4 && escort ? `<div class="ar-skill-next"><p>${esc(escort)}</p></div>` : nextCard(id, rank, steps)) +
     `<details><summary>${esc(summary)}${odds ? `<span>${esc(odds)}</span>` : ''}</summary>` +
     (odds ? `<p>${esc(t('hero.card.final-chance', { p: odds }))}</p>` : '') +
     (rank !== 4 ? `<p>${esc(t('arsenal.skills.how'))}</p>` : '') +
