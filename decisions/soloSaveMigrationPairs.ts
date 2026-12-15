@@ -714,6 +714,9 @@ export const HERO_RULES_SOLO_MIGRATION = after(ATTACK_PATH_SOLO_MIGRATION, {
   toData: '0.1.116', toDataHash: '1ca3bec9ed6506', toRules: '0897bd5f694758',
 });
 
+// Diplomacy rules and removal of manual hero recall change no saved fields.
+export const TREATY_RULES_SOLO_MIGRATION = after(HERO_RULES_SOLO_MIGRATION, { toRules: '0f7c1d68f40c3a' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -811,4 +814,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   CORPORATE_MODULES_SOLO_MIGRATION,
   ATTACK_PATH_SOLO_MIGRATION,
   HERO_RULES_SOLO_MIGRATION,
+  TREATY_RULES_SOLO_MIGRATION,
 ];

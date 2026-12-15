@@ -1,15 +1,7 @@
 import { coalitionCapacity, coalitionOf, coalitionWallNow, hasFixedSides, type GameState } from '../packages/shared-core/src/index';
 
-/**
- * Дуэль: на карте ровно два игрока (места NPC не в счёт). Коалиция вместила бы обоих, и
- * воевать стало бы не с кем, поэтому коалиций в дуэли нет (аудит интерфейса 2026-11-20:
- * дуэль предлагала «Создать коалицию» с вместимостью «2 игрока», то есть всю карту).
- */
-export function isDuel(state: GameState): boolean {
-  let seats = 0;
-  for (const p of Object.values(state.players)) if (!p.npc) seats += 1;
-  return seats === 2;
-}
+import { isDuel } from '../packages/shared-core/src/state/coalition';
+export { isDuel };
 
 /** The server validates the intent again; this only controls the session button. */
 export function canCreateCoalition(state: GameState, playerId: string): boolean {

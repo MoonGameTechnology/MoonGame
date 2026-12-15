@@ -141,8 +141,8 @@ export function openTreatyDialog(
       if (editing.hidden) {
         preview.innerHTML =
           `<article class="tr-card"><header><strong>${esc(t('treaty.for', { who: name }))}</strong></header>
-          <dl><dt>${t('treaty.receive')}</dt><dd>${treatyTerms(terms.request, place)}</dd>
-          <dt>${t('treaty.give')}</dt><dd>${treatyTerms(terms.give, place)}</dd></dl></article>` +
+          <dl><dt>${t('treaty.receive')}</dt><dd>${treatyTerms(terms.request, place, undefined, { state: host.state(), from: seat, to: me })}</dd>
+          <dt>${t('treaty.give')}</dt><dd>${treatyTerms(terms.give, place, undefined, { state: host.state(), from: me, to: seat })}</dd></dl></article>` +
           button('edit', 'treaty.edit') +
           ' ' +
           button('send', 'treaty.send');

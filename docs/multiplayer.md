@@ -65,8 +65,8 @@ play the **actual game client** — the map, the HUD, the whole console — as a
 multiplayer session, use the game client dev server. It hosts the game client's _own_
 world (same `kernel` + `data` + `newGame()`), takes its seats from the map (the default
 `duel-1` has two chairs; a match created from the browser can pick any of the six maps,
-2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. Empty seats are
-driven by server AI after the reconnect grace window.
+2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. While entry is open, free seats develop and fortify their capitals
+without reserving a place or creating a bot account.
 
 ### One command to host
 
@@ -243,9 +243,18 @@ first failing step:
 The Iron Order model: a session's world clock starts when the server CREATES the
 session and never freezes — there is no lobby, no host role and no Start press.
 However you connect, you land in the live world (the match browser shows which
-game day each session is on). Empty/offline chairs are driven by server AI after
-their reconnect grace window; a claimed chair goes back to its player the moment
-they return.
+game day each session is on). Until a seat is claimed, the host places at most one order per two game hours.
+It pays normal prices, keeps at least half of each resource per order and improves five
+economic buildings up to level 2. At the capital it can research field fortifications
+and militia training, build one level 1 fort and barracks and train one militia at a time.
+The garrison target scales with local development within the strength of seven to eight
+militia. Existing ground troops and the fort's defenders count toward it. Orders use
+ordinary timers and survive handover along with the remaining balance and units.
+
+For confirmed human seats the host waits five real days from the last disconnect in
+this match. The same helper then runs until the owner reconnects. Every subsequent
+disconnect starts a fresh interval. The deadline survives restarts through the server's
+match clock and is independent of simulation speed. Corporate battles keep their own rules.
 
 ### Net mode: one rule set
 
@@ -256,8 +265,8 @@ list, `GAME_MODULES`), so a rule that works offline works on the server:
   it on arrival — a kernel rule (`captureOnArrival`), not a client shortcut.
 - **Builds:** the build queue lives in the core (`construction.queued` / `construction.started`),
   so a queued order keeps running while the player is offline.
-- **Server AI fills empty chairs** after a reconnect grace period; a live player always
-  commands their own chair unless they explicitly delegate it to the Steward.
+- **Capital defense** never moves troops, starts wars, signs treaties or spends premium items.
+  A live player commands their own seat unless they explicitly delegate it to the Steward.
 
 ## Preparing for a live multiplayer test
 
@@ -364,8 +373,7 @@ named and narrow. Set `ADMIN_LOGINS=alice,bob` (alongside `AUTH_JWT_SECRET`) and
 serves a SEPARATE admin client at `/admin`: sign in with a normal account, see who holds
 each seat (callsign, confirmed, online), and take a seat back. The kicked player's socket
 closes with an `E_KICKED` frame instead of a silent drop, their empire stays on the map
-under the substitute AI, and the freed chair is claimable again — a newcomer who takes it
-inherits the empire. Every kick is logged with the admin's login. Each listed login is
+and a newcomer can claim the freed seat while entry is open, inheriting the empire. Every kick is logged with the admin's login. Each listed login is
 bound to its account id when the server starts; a login registered later commands nothing
 until the next start. With `ADMIN_LOGINS` unset, none of those routes and no `/admin` page
 exist at all.

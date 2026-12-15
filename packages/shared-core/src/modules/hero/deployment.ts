@@ -99,30 +99,20 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     }
   });
 
-  function demobilize(h: HandlerContext, hero: Hero): boolean {
+  // Only reconcile an unavailable hero when a new owner takes the seat.
+  function demobilize(h: HandlerContext, hero: Hero): void {
     const fleet = hero.fleetId ? h.state.fleets[hero.fleetId] : undefined;
-    if (!fleet?.location) return false;
+    if (!fleet?.location) return;
     const ship = fleet.units.findIndex(s => s.count === 1 && (s.heroId === hero.id ||
       (!hero.flagship && !s.heroId && s.unit === bodies.heroShipUnit(h, hero))));
-    if (ship < 0) return false;
+    if (ship < 0) return;
     fleet.units.splice(ship, 1);
     if (!fleet.units.length) delete h.state.fleets[fleet.id];
     hero.location = fleet.location;
     delete hero.fleetId;
     delete hero.alive;
     h.emit('hero.demobilized', { owner: hero.owner, heroId: hero.id, at: hero.location });
-    return true;
   }
-
-  api.onAction('hero.demobilize', (action, h) => {
-    const { heroId } = action.payload as { heroId: string };
-    const hero = h.state.heroes?.[heroId];
-    if (!hero) return h.reject('E_NO_HERO');
-    if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
-    const fleet = hero.fleetId ? h.state.fleets[hero.fleetId] : undefined;
-    if (!fleet || !fleet.location || !canDemobilizeHero(h.state, hero)) return h.reject('E_FLEET_BUSY');
-    if (!demobilize(h, hero)) return h.reject('E_NO_HERO');
-  });
 
   api.onAction('hero.spawn', (action, h) => {
     const { heroId, at } = action.payload as { heroId?: string; at?: string };

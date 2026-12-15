@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (4 768 ключей).
 
 export const es: Record<string, string> = {
+  'treaty.extra-landing': "Compartir mapas o una alianza permite desembarcar.",
+  'treaty.estimate-at-offer': "Estimación al enviar",
+  'treaty.paused': "Entrega suspendida por embargo",
+  'diplo.help.transfer': "Con la aprobación del destinatario puedes ceder un territorio cada 24 horas de juego. Se excluyen capitales, fortalezas y territorios con combates, guarniciones, aeronaves o encargos.",
+  'err.territory-transfer-blocked': "Cesión bloqueada. Revisa guarnición, hangar, obras y pedidos.",
   "browser.create.cards": "Cartas de recursos y aceleración",
   "browser.create.spawn": "Mundo inicial",
   "browser.create.spawn.choose": "A elección del jugador",
@@ -81,7 +86,7 @@ export const es: Record<string, string> = {
   'treaty.all': "Todas las provincias del otorgante",
   'treaty.selected': "Elegir provincias",
   'treaty.landing': "Permitir desembarcos",
-  'treaty.no-landing': "Solo tránsito. Sin desembarcos.",
+  'treaty.no-landing': "El acuerdo solo concede paso.",
   'treaty.counter': "Contrapropuesta",
   'treaty.withdraw': "Retirar",
   'treaty.end': "Terminar tratado",
@@ -3059,8 +3064,6 @@ export const es: Record<string, string> = {
   'collection.copies': 'Copias ★1 · {n}',
   'collection.merge': 'Fusionar a ★{n}',
   'hero.star.tokens': 'Fichas del héroe: {n}',
-  'hero.hq.recall-requirements': 'Regresa a un planeta propio, termina las operaciones y desembarca tropas y aeronaves.',
-  'hero.hq.recall': 'Volver a la reserva',
   'hero.star.raise': 'Subir estrella por {n} fichas',
   'hero.slot.required-stars': 'Se desbloquea con {n}★',
   'hero.slot.empty': 'Espacio libre',

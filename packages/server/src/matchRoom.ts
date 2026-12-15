@@ -1306,6 +1306,8 @@ export class MatchRoom {
       ? { ok: true as const, state: this.stateValue, events: [], steps: [] }
       : this.computeAdvance(this.stateValue, serverNow);
     if (!advanced.ok) return { kind: 'advance-failed', code: advanced.code };
+    // A speculative first coalition clock belongs only to a successful departure.
+    const catchUp = advanced;
     if (
       !advanced.state.coalitionClock &&
       (action.type === 'coalition.leave' || action.type === 'coalition.kick') &&
@@ -1333,9 +1335,7 @@ export class MatchRoom {
       return {
         kind: 'rejected',
         code: result.code,
-        state: advanced.state,
-        events: advanced.events,
-        steps: advanced.steps,
+        state: catchUp.state, events: catchUp.events, steps: catchUp.steps,
       };
     }
     return {

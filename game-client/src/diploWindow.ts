@@ -67,6 +67,7 @@ import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
 import { marketGoods } from '../../packages/shared-core/src/data/marketGoods';
+import { withdrawMapOffer } from '../../decisions/actions';
 import { openChatDiplomacy } from './chatDiplomacy';
 import { openTreatyDialog } from './treatyDialog';
 import { mountChatTranslation } from './chatTranslation';
@@ -515,6 +516,7 @@ function showDiplomacy(seat: string, warOnly = false): void {
       }
     },
     maps: toggleMapShare,
+    withdrawMaps,
     withdraw: withdrawTo,
     treaty: (target, op) => openTreatyDialog(game, target, marketGoods(data), sessionName(target), op),
   }, seat, warOnly);
@@ -564,9 +566,9 @@ function mapOffersHtml(id: string): string {
       ),
     );
   }
-  if (hasMapShareOffer(s, ME, id)) {
+  if (hasMapShareOffer(s, ME, id) && !hasMapShare(s, ME, id)) {
     cards.push(
-      `<div class="dp-offer out">⏳ ${t('diplo.offer.out', { what: t('comms.mapshare') })}</div>`,
+      `<div class="dp-offer out">⏳ ${t('diplo.offer.out', { what: t('comms.mapshare') })}<button type="button" class="dp-dec" data-decline="withdraw-map" data-seat="${esc(id)}">${esc(t('diplo.offer.withdraw', { stance: t('comms.mapshare') }))}</button></div>`,
     );
   }
   return cards.join('');
@@ -588,9 +590,15 @@ function offerControlsHtml(id: string, st: DiplomaticStance, mine: boolean): str
 }
 /** COAL-1: отказ от предложения места — стойки или обмена картами. */
 function declineFrom(seat: string, kind: string | undefined): void {
+  if (kind === 'withdraw-map') return withdrawMaps(seat);
   const ME = game.me();
   if (kind === 'map') game.playerOrder(shareMap(ME, seat, false));
   else game.playerOrder(declineOffer(ME, seat));
+}
+function withdrawMaps(seat: string): void {
+  const s = game.state(), me = game.me();
+  if (hasMapShareOffer(s, me, seat) && !hasMapShare(s, me, seat))
+    game.playerOrder(withdrawMapOffer(me, seat));
 }
 function withdrawButton(seat: string, stance: DiplomaticStance | null): string {
   if (!stance || !supportsMatchAction('diplomacy.withdraw') || game.state().players[game.me()]?.status !== 'active') return '';

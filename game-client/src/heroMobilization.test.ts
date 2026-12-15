@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { newGame, networkSeats } from './matchSetup';
 import { data } from './gameData';
 import { order, advance, canOrder } from './protoKernel';
-import { spawnHero, researchTech, demobilizeHero, equipHeroAbility, unequipHeroAbility } from '../../decisions/actions';
+import { spawnHero, researchTech, equipHeroAbility, unequipHeroAbility } from '../../decisions/actions';
 import {
   activeHeroCount,
+  isValidActionPayload,
   heroActiveCap,
   matchHours,
   matchUnitHours,
@@ -253,7 +254,7 @@ describe('main-game hero mobilization', () => {
 });
 
 describe('Galactic War reserve loadout', () => {
-  it('locks skills through mobilization and away from the capital, then recalls only the flagship', () => {
+  it('locks skills through mobilization and away from the capital, and rejects manual recall even while docked', () => {
     const { state, heroes, duration } = ready();
     const hero = heroes.find(h => h.archetype === 'commander')!;
     hero.stars = 2;
@@ -270,16 +271,23 @@ describe('Galactic War reserve loadout', () => {
     away.fleets[fleet.id]!.location = Object.keys(field.planets).find((id) => id !== fleet.location)!;
     expect(canOrder(away, remove)).toBe('E_NOT_AT_CAPITAL');
     fleet.units.push({ unit: 'cruiser', count: 2 });
-    const recall = demobilizeHero('p1', hero.id);
-    fleet.loading = [{ from: 'home_1', unit: 'infantry', count: 1, startAt: duration, doneAt: duration + 1 }];
-    expect(canOrder(field, recall)).toBe('E_FLEET_BUSY');
-    delete fleet.loading;
-    expect(canOrder(field, demobilizeHero('p2', hero.id))).toBe('E_FORBIDDEN');
-    const reserve = order(field, recall, duration).state;
-    expect(reserve.fleets[fleet.id]!.units).toEqual([{ unit: 'cruiser', count: 2 }]);
-    expect(reserve.heroes![hero.id]!.fleetId).toBeUndefined();
-    expect(canOrder(reserve, unequipHeroAbility('p1', hero.id, 'rally_beacon'))).toBe('E_NO_ABILITY');
-    const refitted = order(reserve, remove, duration).state;
+    const staff = initHeroStaff({ state: () => field, me: () => 'p1', order: () => {},
+      note: () => {}, armCast: () => {}, armSpawn: () => {} });
+    expect(staff.paneHtml()).toContain('hx-dep');
+    expect(staff.paneHtml()).not.toContain('data-hrecall');
+    const recall = { id: 'legacy', type: 'hero.demobilize', playerId: 'p1',
+      issuedAt: field.time, payload: { heroId: hero.id } };
+    expect(isValidActionPayload(recall.type, recall.payload)).toBe(false);
+    const before = structuredClone(field);
+    expect(order(field, recall, field.time).error).toBe('E_UNKNOWN_ACTION');
+    expect(field).toEqual(before);
+    expect(activeHeroCount(field, 'p1')).toBe(1);
+    expect(canOrder(field, deploy)).toBe('E_HERO_ALIVE');
+    expect(canOrder(field, unequipHeroAbility('p1', hero.id, 'rally_beacon'))).toBe('E_NO_ABILITY');
+    const refit = order(field, remove, field.time).state;
+    const refitted = advance(refit, refit.fleets[fleet.id]!.refit!.doneAt).state;
+    expect(refitted.heroes![hero.id]!.fleetId).toBe(fleet.id);
+    expect(refitted.fleets[fleet.id]!.units).toEqual(fleet.units);
     expect(refitted.heroes![hero.id]!.equipped).toEqual(['rally_beacon']);
     expect(canOrder(refitted, equipHeroAbility('p1', hero.id, 'scan'))).toBeNull();
   });

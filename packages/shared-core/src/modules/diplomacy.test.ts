@@ -48,6 +48,7 @@ function baseState(): GameState {
   const s = createInitialState({ seed: 'dip', version: { data: '0.1.0', manifest: '1' } });
   s.players.p1 = player('p1');
   s.players.p2 = player('p2');
+  s.players.p3 = player('p3'); // alliances require a non-duel board
   return s;
 }
 function declare(playerId: string, target: string, stance: unknown, seq = 1): Action {

@@ -57,7 +57,6 @@ export const ACTION_TYPES = new Set([
   'hero.install',
   'hero.flagship',
   'hero.mobilization.cancel',
-  'hero.demobilize',
   'hero.spawn',
   'hero.unequip',
   'hero.uninstall',

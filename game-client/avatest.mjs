@@ -69,9 +69,6 @@ Object.assign(env, {
   TIME_SCALE: '600',
   // The war opens on the first pass after the battle was raised, not a game day later.
   AVA_PEACE_MS: '1000',
-  // No reconnect grace: in an ordinary match the stand-in AI would take a seat the moment
-  // its player is away. A battle never lets it (corporation-wars.md §7).
-  AI_GRACE_MS: '0',
 });
 // The AI's planning cycle — two game hours — in real time at this TIME_SCALE.
 const AI_CYCLE_MS = (2 * 3_600_000) / Number(env.TIME_SCALE);
@@ -340,7 +337,7 @@ try {
   report('hub-entry', { login: bravo.login, screenshot: '.playwright-mcp/ava-battle-ru.png' });
 
   // 5. The side's bot plays its seat. A member stays in for a whole AI cycle meanwhile, so
-  //    a stand-in for the members who are away (one never came) would have had its turn too.
+  //    an unclaimed place (one member never came) would normally develop its capital too.
   //    Orders only: the host also files the war declarations and a member's seat claim on
   //    entry under the seat's name.
   const ordersOf = async (seats) =>
