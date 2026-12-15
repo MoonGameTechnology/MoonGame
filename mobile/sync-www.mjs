@@ -7,6 +7,7 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { withApkSplash } from '../game-client/startupScreens.mjs';
 import { withPageCsp } from './page-csp.mjs';
 
 const profile = process.argv[2] ?? 'dev';
@@ -25,7 +26,7 @@ execSync('node game-client/build.mjs', { cwd: root, stdio: 'inherit' });
 if (profile === 'rustore') rmSync(wwwDir, { recursive: true, force: true });
 mkdirSync(wwwDir, { recursive: true });
 // WebView gives local files no headers: the page carries its CSP itself (page-csp.mjs).
-writeFileSync(dest, withPageCsp(readFileSync(src, 'utf8')));
+writeFileSync(dest, withPageCsp(withApkSplash(readFileSync(src, 'utf8'))));
 // The solo sim worker the page starts from a file next to it (game-client/build.mjs).
 const distDir = fileURLToPath(new URL('../game-client/dist/', import.meta.url));
 for (const name of readdirSync(distDir).filter((n) => /^sim-worker-[0-9a-f]+\.js$/.test(n))) {

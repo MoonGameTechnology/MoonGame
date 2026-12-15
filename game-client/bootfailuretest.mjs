@@ -20,9 +20,12 @@ const pages = {};
 for (const profile of ['alpha', 'player']) {
   const source = `game-client/dist/void-dominion${profile === 'player' ? '-player' : ''}.html`;
   const file = join(scratch, `${profile}.html`);
-  writeFileSync(file, readFileSync(source));
+  pages[`/web-${profile}`] = readFileSync(source);
+  writeFileSync(file, pages[`/web-${profile}`]);
   execFileSync(process.execPath, ['mobile/inject-build.mjs', file, '2726', '988f5f45']);
   pages[`/${profile}`] = readFileSync(file);
+  assert(pages[`/${profile}`].includes('<dialog id="startup-splash"'));
+  assert(pages[`/${profile}`].includes('data:video/webm;base64,'));
 }
 const server = createServer((req, res) => {
   if (req.url === '/auth/status') {
@@ -39,7 +42,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage'],
 });
 try {
-  for (const profile of ['alpha', 'player'])
+  for (const profile of ['alpha', 'player', 'web-player'])
     for (const locale of ['ru', 'en']) {
       const context = await browser.newContext({
         viewport: { width: 360, height: 800 },
@@ -63,11 +66,14 @@ try {
           localStorage.setItem('void.nick', 'Boot probe');
           if (!sessionStorage.getItem('boot-probe-once')) {
             sessionStorage.setItem('boot-probe-once', '1');
-            // Отказ хранилища старт теперь переживает (\`localStore.ts\`), поэтому сбой —
-            // синхронный, в самом \`main\`: меню языка входа не находит свой узел.
+            // Fail once during main initialization. Missing optional UI nodes are tolerated.
             const byId = Document.prototype.getElementById;
             Document.prototype.getElementById = function (id) {
-              return id === 'clang' ? null : byId.call(this, id);
+              if (id === 'troopswin') {
+                Document.prototype.getElementById = byId;
+                throw new Error('boot probe');
+              }
+              return byId.call(this, id);
             };
           }
         },
@@ -103,7 +109,8 @@ try {
         'retry preserves identity',
       );
       await page.locator('#cwgo').tap();
-      await page.locator('#hub-solo').waitFor({ state: 'visible' });
+      await page.locator('.hub-nav [data-hub="games"]').waitFor({ state: 'visible' });
+      if (profile === 'alpha') assert(await page.locator('#hub-solo').isVisible());
       assert.deepEqual(errors, []);
       console.log(
         'BOOT_FAILURE_PASS',
