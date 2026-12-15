@@ -279,6 +279,14 @@ describe('fog routing contract — every emitted event must be addressable', () 
 });
 
 
+it('keeps each missile burst private to its addressed participant', () => {
+  const event = { type: 'missile.burst', payload: {
+    owner: 'defender', missileId: 'm', outcome: 'impact', unit: 'cruise_missile', point: { x: 1, y: 2 },
+  } };
+  expect(eventVisibleTo(event, 'observer', new Set(['P']), new Set(), {})).toBe(false);
+  expect(eventVisibleTo(event, 'defender', new Set(), new Set(), {})).toBe(true);
+});
+
 it('withholds blind missile outcomes from the shooter while notifying the defender', () => {
   const payload = { owner: 'shooter', playerId: 'defender', missileId: 'm', unobservedBy: 'shooter' };
   const event = { type: 'rocketMine.intercepted', payload };

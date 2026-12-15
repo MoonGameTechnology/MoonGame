@@ -42,6 +42,8 @@ import { fxBlur, glowOn } from './graphicsPrefs';
 import { drawHolographicPing } from './holographicEffects';
 import { cam, visible, world } from './mapCamera';
 import { fleetSeen } from './mapFog';
+import { rememberMissileApproach, resetMissileApproaches } from './missileBursts';
+import { flightPointAt } from '../../packages/shared-core/src/state/fleetPosition';
 import { HOSTILE, LOCK, TAU, ownerColor } from './mapPalette';
 import { RING_OFFSETS, dropInAlpha, pinPulse, pingPhase, ringAlpha, ringProgress, ringRadius, ringWidth } from './pingPulse';
 import { drawTransferTags } from './mapTransferTags';
@@ -81,6 +83,7 @@ export let pingHits: Array<{ loc: string; x: number; y: number }> = [];
  *  цели в цвете владельца. Ракеты одного курса видны строем с общей выноской. Видна по обычному туману
  *  (`fleetSeen`); чужую подписывает «Входящая ракета», когда карта крупна для подписи. */
 export function drawMissiles(): void {
+  resetMissileApproaches();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -90,6 +93,7 @@ export function drawMissiles(): void {
     // Each missile is simulated separately. Only identical visible flight legs
     // share a marker; intercepting or redirecting a missile updates the next frame.
     const { from, to, departedAt, arrivesAt } = f.flight;
+    rememberMissileApproach(f.id, from, to, flightPointAt(f.flight, game.now()), ownerColor(f.owner));
     const key = JSON.stringify([f.owner, f.units[0]?.unit, from.x, from.y, to.x, to.y, departedAt, arrivesAt]);
     const group = groups.get(key);
     if (group) group.count++;
