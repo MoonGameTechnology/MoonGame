@@ -24,6 +24,8 @@ import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
 import { battleScreenPoint, clashBadgeSide, prepareRoadClashes, rememberApproach, roadClash, smooth, spaceApproaches } from './roadClash';
 import { paintRoadClash } from './paintRoadClash';
+import { paintPlanetClash } from './paintPlanetClash';
+import { badgeSpread, planetClash, planetInCombat, preparePlanetClashes, rememberPlanetPose } from './planetClash';
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { fleetAloftPlaces, fleetHolds } from '../../decisions/fleetHolds';
 import { ambushOf } from '../../decisions/forkAmbush';
@@ -39,6 +41,7 @@ import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { drawHolographicBattle } from './holographicEffects';
 import { selFleet, selFleets } from './interaction';
 import { visible, visibleOnMap, world } from './mapCamera';
+import { haloText } from './mapWorldLabels';
 import { battleKnown, fleetSeen, known } from './mapFog';
 import { drawBattlePulse, targetBrackets } from './mapOverlays';
 import { ORBIT_COLOR, TAU, ownerColor } from './mapPalette';
@@ -103,6 +106,7 @@ export function drawBattles(now: number, detail: number): void {
   const hologramTime = game.clock();
   const wave = (now / 900) % 1;
   prepareRoadClashes(s, game.me(), now, motionOn(), battleKnown, fleetSeen);
+  preparePlanetClashes(s, now, motionOn(), battleKnown, fleetSeen);
   for (const b of Object.values(s.battles)) {
     const anchor = battleAnchor(b);
     // Показывать ли бой и его таймер — `battleMark.ts` (REFM-118): под туманом отметки
@@ -119,15 +123,19 @@ export function drawBattles(now: number, detail: number): void {
     // на тап: кольцо поверх самих кораблей воровало бы у них тап, а разъехавшись с
     // целью тапа, оно отправляло бы палец мимо того, что видно.
     const center = world(anchor);
-    const clash = roadClash(b.id);
-    if (clash && visible(center, 120)) paintRoadClash(cx, center, clash.axis, clash.age);
+    const road = roadClash(b.id);
+    const planet = planetClash(b.id);
+    const clash = road ?? planet;
+    if (road && visible(center, 120)) paintRoadClash(cx, center, road.axis, road.age);
+    if (planet && visible(center, 120))
+      paintPlanetClash(cx, center, orbitRingRadius(s.planets[b.location]!), planet.age, glowOn());
     const c = battleScreenPoint(b.id, center);
     if (!c || !visible(c, 120)) continue;
     const rising = clash && clash.rise < 1;
     if (rising) {
       cx.save();
-      cx.globalAlpha = smooth((clash.age - 710) / 650);
-      const scale = 0.32 + 0.68 * clash.rise;
+      cx.globalAlpha = planet ? planet.rise : smooth((clash.age - 710) / 650);
+      const scale = planet ? 0.58 + 0.42 * planet.rise : 0.32 + 0.68 * clash.rise;
       cx.translate(c.x, c.y);
       cx.scale(scale, scale);
       cx.translate(-c.x, -c.y);
@@ -152,11 +160,10 @@ export function drawBattles(now: number, detail: number): void {
       cx.font = '700 10px ui-monospace,Menlo,monospace';
       cx.textAlign = 'center';
       cx.fillStyle = b.phase === 'ground' ? '#f5cf6b' : '#ff8a7d';
-      cx.fillText(
-        `${b.phase === 'ground' ? t('map.badge.landing') : t('map.badge.orbit')} · ${timeLeft(roundAt!)}`,
-        c.x,
-        c.y - (holographicMapOn() ? 51 : 28),
-      );
+      const text = `${b.phase === 'ground' ? t('map.badge.landing') : t('map.badge.orbit')} · ${timeLeft(roundAt!)}`;
+      const y = c.y - (holographicMapOn() ? 51 : 28);
+      if (!road && b.phase === 'orbital' && planetInCombat(b.location)) haloText(cx, text, c.x, y);
+      else cx.fillText(text, c.x, y);
       cx.restore();
     }
   }
@@ -213,7 +220,7 @@ export function drawBattleTracers(now: number): void {
   const s = game.world();
   const cx = game.ctx();
   for (const b of Object.values(s.battles)) {
-    const links = roadClash(b.id)?.links ?? 1;
+    const links = roadClash(b.id)?.links ?? planetClash(b.id)?.links ?? 1;
     if (!links) continue;
     const sides = Object.values(s.fleets)
       .filter((f) => f.battleId === b.id && !f.movement && fleetSeen(f))
@@ -307,7 +314,10 @@ export function drawFleets(now: number, lod: MapLod): void {
     const A = fleetAnchor(f);
     if (!A || !visible(A, pad)) continue;
     if (f.battleId) rememberFightingFleet(f, A);
-    else if (f.movement) rememberApproach(f.id, A.ang);
+    else {
+      if (f.movement) rememberApproach(f.id, A.ang);
+      rememberPlanetPose(f, A.ang, detail > 0);
+    }
     const col = ownerColor(f.owner);
     // ROADS-4: флот на развилке — засада (`ambushOf` спрашивает у ядра, стоит ли он РОВНО на
     // ней): пунктирный ромб цвета владельца под корпусом.
@@ -448,6 +458,7 @@ export function drawFleets(now: number, lod: MapLod): void {
       col,
       fleetVeteranGrade(f.units, data),
       clashBadgeSide(f),
+      badgeSpread(f),
     ));
 
     cx.globalAlpha = 1; // end of the per-fleet LOD cross-fade
