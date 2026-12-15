@@ -131,7 +131,7 @@ function auraBonus(h: HandlerContext, owner: string, at: PlanetId, fleetId: stri
   const heroes = h.state.heroes;
   if (heroes === undefined) return 0;
   const here = auraRecipientPosition(h.state, at, h.ctx.now, fleetId);
-  if (here === undefined) return 0;
+  if (!here) return 0;
   const now = h.ctx.now;
   let total = 0;
   // Deployed heroes with an aura only, mirroring passiveBonus (bughunt BF-24) — picked
