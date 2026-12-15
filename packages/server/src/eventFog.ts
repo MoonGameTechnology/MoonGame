@@ -146,7 +146,12 @@ function aircraftDamageEvent(type: string): boolean {
 }
 
 /** Strip server-only telemetry and observations outside this peer's identified worlds. */
-export function redactEvent(event: DomainEvent, identified?: ReadonlySet<string>, viewer?: string): DomainEvent {
+export function redactEvent(
+  event: DomainEvent,
+  identified?: ReadonlySet<string>,
+  viewer?: string,
+  priorAtLoss?: GameState['fleets'],
+): DomainEvent {
   if (!event.payload || typeof event.payload !== 'object') return event;
   const raw = event.payload as Record<string, unknown>;
   if (viewer && raw.targetOwner === viewer && raw.owner !== viewer &&
@@ -163,6 +168,11 @@ export function redactEvent(event: DomainEvent, identified?: ReadonlySet<string>
   if (event.type === 'unit.died') {
     delete payload.lossCost;
     delete payload.damageShares;
+    // Never forward the private destruction event. Mark only an already-visible
+    // casualty of a fleet present in this viewer’s previous projection.
+    delete payload.fleetLost;
+    if (typeof raw.fleetId === 'string' && typeof raw.owner === 'string' &&
+        priorAtLoss?.[raw.fleetId]?.owner === raw.owner) payload.fleetLost = true;
   }
   return { ...event, payload };
 }

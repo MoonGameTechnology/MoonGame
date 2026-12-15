@@ -26,6 +26,7 @@ import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
 import { fleetAnchor, orbitRingRadius } from './fleetGeometry';
 import { planetInCombat } from './planetClash';
+import { lossAtPlanet } from './fleetLosses';
 import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
@@ -303,6 +304,8 @@ function drawCelestial(
 }
 
 function setLabelStyle(cx: CanvasRenderingContext2D, isWorld: boolean, owned: boolean, col: string): void {
+  cx.shadowColor = 'rgba(0,0,0,0.85)';
+  cx.shadowBlur = fxBlur(3);
   const ink = calloutInk(owned);
   if (isWorld) {
     cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
@@ -820,11 +823,9 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const line = calloutLine({ detail, tier, garrison: g, buildings: look.buildings.length });
     const alpha = cx.globalAlpha;
     cx.globalAlpha = callout * dim;
-    cx.shadowColor = 'rgba(0,0,0,0.85)';
-    cx.shadowBlur = fxBlur(3);
     setLabelStyle(cx, isWorld, !!look.owner, col);
     // Keep the right-hand combat slot clear. Use the actual left edge for label hit testing.
-    const below = isWorld && !stale && planetInCombat(n.id);
+    const below = isWorld && !stale && (planetInCombat(n.id) || lossAtPlanet(n.id));
     const x = below ? c.x : c.x + R + 12;
     const y = below ? c.y + orbitRingRadius(p) + 25 : c.y - 1;
     drawWorldLabel(cx, n.id, placeName(n.id), x, y, below);
