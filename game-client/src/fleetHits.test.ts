@@ -151,6 +151,20 @@ it('routes the middle leader through the gap in a three-fleet formation', () => 
   expect(badges.every((b) => mid < b.y || mid > b.y + b.h)).toBe(true);
 });
 
+it('routes the loss leader between the round counters of three defenders', () => {
+  const pose = { x: 334, y: 164 };
+  const counters = [120, 164, 208].map((y) => ({
+    x: (y === 164 ? 392 : 385) - 21, y: y - 19, w: 42, h: 38,
+  }));
+  const ships = [137, 164, 191].map((y) => ({
+    x: (y === 164 ? 334 : 331) - 12, y: y - 12, w: 24, h: 24,
+  }));
+  const box = lossSlot(pose, 4, [...counters, ...ships], 520, 322, 1)!;
+  expect(box.x).toBeGreaterThan(413);
+  const mid = box.y + box.h / 2;
+  expect(counters.every((b) => mid < b.y || mid > b.y + b.h)).toBe(true);
+});
+
 it('keeps the counter readable when no free label fits', () => {
   expect(lossSlot({ x: 40, y: 40 }, 3, [{ x: 0, y: 0, w: 360, h: 300 }], 360, 300)).toBeUndefined();
 });
