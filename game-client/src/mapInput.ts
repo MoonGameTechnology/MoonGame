@@ -26,7 +26,7 @@ import type {
 } from '../../packages/shared-core/src/index';
 import { knownClosed } from '../../packages/shared-core/src/index';
 import { rallyPin } from './mapOverlays';
-import { isMissileFleet, isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
+import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { t } from '../../localization/runtime';
 import {
   elasticCam as camElasticCam,
@@ -34,7 +34,6 @@ import {
   pinchAt as camPinchAt,
 } from '../../packages/client/src/camera';
 import {
-  allyOrder,
   patrolShuttle,
   redirectSquadron,
   relocateAloft,
@@ -51,11 +50,9 @@ import {
   mergeAnchors,
   ownFleets,
 } from '../../decisions/aimTargets';
-import { linkedAlly } from '../../decisions/allyPanel';
 import { armedTap } from '../../decisions/armedTap';
 import { battleAtTap } from '../../decisions/battleTap';
 import { battleScreenPoint } from './roadClash';
-import { captiveAtRisk } from '../../decisions/captive';
 // REFM-199: что означает ЕДУЩИЙ палец — брат `aimGesture.ts` (тот про отпускание).
 import { cameraFollows, dragIntent, marksDragged } from '../../decisions/dragIntent';
 import { isEmplacementFleet } from '../../decisions/emplacement';
@@ -99,7 +96,6 @@ import { pcUi } from './graphicsPrefs';
 import { tryShuttleWorld, orderMerge, tryAssaultGroup, tryMoveEdgeGroup, tryMoveGroup } from './groupOrders';
 import {
   aiming,
-  allyAim,
   arm,
   assaultAim,
   deselectFleets,
@@ -240,10 +236,6 @@ export function forgetAimPointer(): void {
 /** Рамка выделения в пикселях холста; `null` — рамки нет. Снаружи только читают. */
 export let selectionBox: { x1: number; y1: number; x2: number; y2: number } | null = null;
 
-/** Убежище пленного главы V (PVR-9.5), по которому уже предупредили: удар, губящий мир,
- *  по нему проходит со второго тапа (`captiveAtRisk`). Любой другой тап прицела сбрасывает. */
-let captiveWarned: string | null = null;
-
 /**
  * Тап взведённого прицела ЭСКАДРЫ В ВОЗДУХЕ (SHU-6.14): цели те же, что у взлёта из ангара
  * (чужой видимый флот, иначе мир; точка патруля; подсвеченная база перелёта), но приказ
@@ -308,7 +300,6 @@ function currentTapOwner(): ReturnType<typeof tapOwner> {
     assaultAim,
     engageAim,
     strikeAim: !!strikeAim,
-    allyAim: !!allyAim,
     rallyAim: !!rallyAim,
     pickMode,
     aiming,
@@ -342,31 +333,6 @@ function rightClick(ev: MouseEvent): void {
   game.invalidatePanel();
 }
 
-// Tap/click selection at a screen point (drag-aware — see the pointer handlers).
-// ГЛАВА IV (PVR-7.5) — ПРИКАЗ СОЮЗНИКУ: «Охранять» ищет свой/союзный флот, «Атаковать» —
-// вражеский, потом мир; «Разведать» — мир. Цель судит ЯДРО (`ally.order`, отказ — `errText`).
-function allyOrderTap(kind: NonNullable<typeof allyAim>, mx: number, my: number, rFleet: number, rNode: number): void {
-  const s = game.world();
-  const ME = game.me();
-  const MAP = game.nodes();
-  drop('allyAim');
-  const ally = linkedAlly(s, ME);
-  // Цель — только видимый флот, как у «Атаки» и удара челноков (ревью #1411). Ракета
-  // (SM-3.7b) целью приказа не бывает (`ally.order`): тап по ней ищет мир под ней.
-  const fleets = Object.values(s.fleets).filter((f) => fleetSeen(f) && !isMissileFleet(f, data));
-  const pool =
-    kind === 'guard'
-      ? fleets.filter((f) => f.owner === ME || f.owner === ally)
-      : kind === 'attack'
-        ? hostileFleets(fleets, ME)
-        : [];
-  const hit = pool.length ? nearestHit(pool, fleetAnchor, mx, my, rFleet) : null;
-  const node = hit ? null : nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
-  if (!ally || (!hit && !node)) game.note(t('ally.pick-missed'));
-  else if (playerOrder(allyOrder(ME, ally, kind, hit ? { fleet: hit.id } : { planet: node!.id })))
-    game.note(t('ally.ordered'));
-  game.invalidatePanel();
-}
 // RALLY-1 — ТОЧКА СБОРА ВЗВЕДЕНА из панели мира: тап по другому миру ставит её (RALLY-2:
 // любой, кроме видимой закрытой территории). Закрытый мир и сам мир-верфь объясняются
 // правилом, промах снимает прицел с нотой.
@@ -497,7 +463,6 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
-  if (owner === 'ally-order' && allyAim) return allyOrderTap(allyAim, mx, my, rFleet, rNode);
   if (owner === 'rally-point' && rallyAim) return rallyTap(rallyAim, mx, my, rNode);
   if (owner === 'shuttle-strike' && strikeAim) return strikeTap(strikeAim, mx, my, rFleet, rNode);
   // «Отступить» взведено: тап по миру — точка отхода. Дорогу, право прохода и то, что флот
@@ -520,9 +485,6 @@ export function selectAt(mx: number, my: number) {
   if (owner === 'cast' && heroAim) {
     const cast = heroAim;
     const n = nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
-    // Глава V: удар, уничтожающий мир, по убежищу с пленным — сперва предупреждение, и
-    // прицел остаётся взведённым; повторный тап по тому же миру — удар («Предупреждение
-    // показывается до опасного приказа, а не после удара», `docs/covenant-of-unity.md`).
     const kind = data.heroAbilities[cast.abilityId]?.type;
     if (kind === 'pursuit') {
       const foe = engageFoeAt(game.engageCandidates(), { x: mx, y: my }, rFleet, n?.id ?? null);
@@ -533,14 +495,6 @@ export function selectAt(mx: number, my: number) {
       return;
     }
     drop('heroAim');
-    const ruins = kind === 'annihilate' || kind === 'devour';
-    if (n && ruins && captiveAtRisk(s, n.id) && captiveWarned !== n.id) {
-      captiveWarned = n.id;
-      arm('heroAim', cast);
-      game.note(t('captive.warn-destroy'));
-      return;
-    }
-    captiveWarned = null;
     if (n) playerOrder(castHeroAbility(ME, cast.heroId, cast.abilityId, n.id));
     else game.note(t('hint.cast-cancelled'));
     game.invalidatePanel();

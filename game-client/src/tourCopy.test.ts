@@ -14,14 +14,9 @@
 import { describe, expect, it } from 'vitest';
 import { ru } from '../../localization/ru';
 import { en } from '../../localization/en';
-import { trainingBaseline } from '../../decisions/trainingStages';
-import { trainingState } from '../../packages/client/src/gameData';
 import { buildFirstMatchTour } from './firstMatchTour';
 import { firstMatchFixture, operationFixture } from './firstMatchTour.fixture';
 import { HUD_ORIENTATION_TOUR } from './onboardingTour';
-import { buildTrainingTour } from './trainingTour';
-import { trainingUiFixture } from './trainingTour.fixture';
-import { data } from './gameData';
 import type { SpotlightStep } from './spotlight';
 
 /** Потолок строки шага (правило 1). */
@@ -39,21 +34,12 @@ const first = (mouse: boolean): SpotlightStep[] =>
     operation: operationFixture(!mouse),
   });
 
-const world = trainingState(data);
-const training = buildTrainingTour({
-  world: () => world,
-  me: 'p1',
-  data,
-  baseline: trainingBaseline(world, 'p1', data),
-  ui: trainingUiFixture(true),
-});
-
-const steps = [...first(true), ...first(false), ...HUD_ORIENTATION_TOUR, ...training];
+const steps = [...first(true), ...first(false), ...HUD_ORIENTATION_TOUR];
 const copies = [...new Set(steps.map((s) => s.copy))];
 const LOCALES = { ru, en } as const;
 
 describe('строка шага обучения', () => {
-  it('три обучения вместе — больше тридцати шагов: сторож не смотрит в пустоту', () => {
+  it('вводный тур и первый матч — больше тридцати шагов: сторож не смотрит в пустоту', () => {
     expect(copies.length).toBeGreaterThan(30);
   });
 

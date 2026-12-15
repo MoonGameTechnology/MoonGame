@@ -380,9 +380,9 @@ try {
       const maps = devPage.locator('#setupmaps [data-map]');
       await maps.first().waitFor({ state: 'visible' });
       assert.deepEqual(await maps.evaluateAll(chips => chips.map(chip => chip.getAttribute('data-map'))),
-        ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-20', 'ffa-50']);
+        ['duel-1', 'ffa-4', 'team-2v2', 'team-3v3', 'ffa-14', 'ffa-20', 'ffa-50']);
       await devPage.click('#setupcancel');
-      assert.equal(await devPage.locator('#hub-sector-zero').isVisible(), true);
+      assert.equal(await devPage.locator('#hub-sector-zero').count(), 0);
       const devCsp = await devPage.evaluate(() => window.__csp);
       assert.deepEqual(
         devCsp.filter((v) => v !== 'script-src eval'),

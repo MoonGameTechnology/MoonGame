@@ -1,4 +1,3 @@
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Хозяин боковой панели (REFM-225): какую карточку показать (`panelHtml`), лист с кэшем
  * разметки и дверью перерисовки, живые сроки в нём, досье по наведению и по тапу, подъём
@@ -14,19 +13,7 @@ import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurcha
  * досье, замок здания, окна и отход модуль получает хуками {@link initSidePanel}: импорт из
  * `main.ts` был бы циклом.
  */
-import {
-  effectiveStats,
-  type Fleet,
-  forkSiteId,
-  stationSiteId,
-  fleetAtStation,
-  type GameState,
-  missingHull,
-  type ShuttleStrike,
-  type Squadron,
-  squadronFerryRange,
-  squadronPatrol,
-} from '../../packages/shared-core/src/index';
+import { effectiveStats, type Fleet, forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { t, tData } from '../../localization/runtime';
 import {
@@ -43,7 +30,6 @@ import { patrolToggles } from '../../decisions/aloftCard';
 import { canBuildHere } from '../../decisions/buildGate';
 import { sheetRevealPan } from '../../decisions/sheetReveal';
 import { fleetMachinePlaces } from '../../decisions/fleetHolds';
-import { changeSectorZeroProgress, sovereignRepairCost } from '../../decisions/sectorZeroProgress';
 import {
   cargoSplit,
   normalizeSlotTake,
@@ -61,7 +47,7 @@ import { invalidateCmdBar, renderCmdBar } from './cmdBar';
 import { dossierLevel, nextHover, showsBody } from './dossierHover';
 import type { Dossier } from './dossiers';
 import { openSeatCard } from './diploWindow';
-import { aimHint, dropAimHint, note, toast } from './eventFeed';
+import { aimHint, dropAimHint, note } from './eventFeed';
 import {
   aloftPanelHtml,
   fleetPanelHtml,
@@ -73,26 +59,7 @@ import type { ConsoleStat } from './fleetConsole';
 import { fleetAnchor } from './fleetGeometry';
 import { fleetCallsign } from './fleetName';
 import { displayUnit, esc, fmtEta, hl } from './format';
-import {
-  cancelConstruction,
-  data,
-  canOrder,
-  designateCapital,
-  engageFleet,
-  HOUR,
-  instantRepairFleet,
-  layMinesFleet,
-  pulseFleetRadar,
-  loadShuttle,
-  mergeSquadron,
-  premiumRepairFleet,
-  resumeConstruction,
-  setHoldPoint,
-  setRallyPoint,
-  splitFleet,
-  splitSquadron,
-  unloadShuttle,
-} from './game';
+import { cancelConstruction, data, canOrder, designateCapital, engageFleet, HOUR, instantRepairFleet, layMinesFleet, pulseFleetRadar, loadShuttle, mergeSquadron, resumeConstruction, setHoldPoint, setRallyPoint, splitFleet, splitSquadron, unloadShuttle } from './game';
 import { pcUi } from './graphicsPrefs';
 import { fleetHangar, planetHangar, transferPick } from './hangarPanel';
 import { armMissileAim } from './missileAim';
@@ -135,9 +102,7 @@ import { openCancelBuild } from './cancelBuildDialog';
 import { afterRebuild, FORGOTTEN, keepScroll, panelChanged } from './panelCache';
 import { pickPanel } from './panelSelect';
 import { parseBuildAnchor, quickBuildOrder } from './quickBuild';
-import { saveSectorProgress, sectorProgress } from './sectorProfile';
 import { parkedSquadronHtml, squadronTransfer } from './squadronCardView';
-import { isSectorZeroRun } from './sectorRun';
 import { opensNow } from './sheetLift';
 import { splitDialogHtml, splitDialogLives, splitRows } from './splitDialog';
 import { splitOne } from './squadronPanel';
@@ -887,18 +852,6 @@ function onSideClick(ev: MouseEvent): void {
     // Платный мгновенный ремонт: цена и отказы — на сервере; панель перерисуется
     // по факту (полный бар = получилось), нотификаций-обещаний не даём.
     playerOrder(instantRepairFleet(ME, arg || selFleet!));
-  } else if (act === 'premiumrepair') {
-    // Ремонт за Суверены: сначала ядро чинит, потом профиль платит — отвергнутый ремонт
-    // (бой начался между кадром и нажатием) не должен стоить игроку валюты.
-    const f = s.fleets[arg || selFleet!];
-    if (!MATCH_PURCHASES_ENABLED || !f || !isSectorZeroRun()) return;
-    const hull = missingHull(f, data);
-    const paid = changeSectorZeroProgress(sectorProgress, { kind: 'premium-repair', hull }, data);
-    if (!paid) {
-      toast(t('side.fleet.repair.premium.short', { n: sovereignRepairCost(hull) }));
-      return;
-    }
-    if (playerOrder(premiumRepairFleet(ME, f.id))) saveSectorProgress(paid);
   } else if (act === 'fleetinfo') {
     // Осматриваемый чужой флот живёт вне selFleet — действие относится к карточке.
     const id = panelFleet();

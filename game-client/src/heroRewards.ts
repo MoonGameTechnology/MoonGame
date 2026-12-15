@@ -46,7 +46,7 @@ export function heroRewardHtml(reward: HeroReward, remaining: number, data: Game
 }
 
 /** Очередь показа, не выдачи. Хозяин передаёт изменения только своего подтверждённого профиля. */
-export function initHeroRewards(data: GameData, visible: () => boolean, id = 'hero-reward') {
+export function initHeroRewards(data: GameData, visible: () => boolean, id: string) {
   const dialog = document.createElement('dialog');
   dialog.id = id;
   dialog.classList.add('hero-reward-dialog');

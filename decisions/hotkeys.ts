@@ -95,14 +95,12 @@ export const SPEED_SLOTS = 4;
  * клавишах уронит его.
  */
 export const HOTKEY_SILENT_LAYERS: readonly string[] = [
-  'hero-reward',
   'match-hero-reward',
   'match-description',
   'fortress-order',
   'defector-offer',
   'chat-diplomacy',
   'profile-award',
-  'comic',
   'maploading',
   'intro',
   'solo-replace',
@@ -111,7 +109,6 @@ export const HOTKEY_SILENT_LAYERS: readonly string[] = [
   'emblempick',
   'swarm-dossier',
   'settings',
-  'sector-zero',
   'testmode',
   'sandbox',
   'seatpick',
@@ -125,7 +122,6 @@ export const HOTKEY_SILENT_LAYERS: readonly string[] = [
   'spywin',
   'coalwin',
   'warprompt',
-  'abandon',
   'pushask',
   'troopswin',
 ];

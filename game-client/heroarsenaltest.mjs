@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document, getComputedStyle, localStorage */
+/* global window, document, localStorage */
 /** Хаб → герой → модули, способности, звёзды → запись → перезагрузка. */
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -8,18 +8,12 @@ import { enterSkirmish, instrumentedGame, launchBrowser, serve, waitForApp, with
 const hooks = `
 import { installCollectionArt as __installArt } from './installCollectionArt';
 __installArt(document.documentElement.style);
-import * as __heroProfile from './sectorProfile';
 import { presentMatchHeroRewards as __presentHeroReward } from './heroRewards';
-import { openSectorZero as __openSectorZero } from './sectorZeroShell';
 window.__heroArsenalTest = {
-  seed: () => __heroProfile.saveSectorProgress({ ...__heroProfile.sectorProgress, research: 10000,
-    heroTokens: { ...__heroProfile.sectorProgress.heroTokens, commander: 100 } }),
-  read: () => __heroProfile.sectorProgress,
   uniform: () => applyProfilePortrait({
     portrait: 10,
     slots: ['legend', 'map', 'shield', 'rescue', 'service', 'first', 'flawless', 'colony', ...Array(7).fill(null)],
   }),
-  openSector: (hero) => __openSectorZero({ hero }),
   back: () => stepBack(false),
   matchReward: () => {
     heroWin.open();
@@ -171,38 +165,8 @@ try {
         assert.equal(await page.locator('.ar-sheet').count(), 0);
         assert(await page.locator('[data-ar-hero="commander"]').evaluate((el) => el === document.activeElement));
       }
-      await page.evaluate(() => window.__heroArsenalTest.seed());
-      await page.evaluate(() => window.__heroArsenalTest.openSector('commander'));
-      await page.locator('[data-prep="hero-tab"][data-id="ship"]').waitFor();
-      await page.locator('[data-prep="bay"][data-slot="utility"]').first().click();
-      await page.locator('[data-prep="fit-hero"][data-id="ion_engine"]').click();
-      assert((await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.ship)).includes('ion_engine'));
-      assert.equal(await page.locator('#hero-reward[open]').count(), 0);
-      await page.screenshot({ path: `.playwright-mcp/hero-ship-${locale}.png`, fullPage: true });
-      await page.locator('[data-prep="hero-tab"][data-id="stars"]').click();
-      const before = await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.level);
-      await page.locator('[data-prep="upgrade-hero"]').click();
-      await page.locator('#hero-reward[open]').waitFor();
-      assert.equal(await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.level), before + 1);
-      assert.match(await page.locator('#hero-reward .mr-grade').innerText(), new RegExp(`${before} → ${before + 1}`));
-      assert.equal(await page.locator('#hero-reward .mr-new').evaluate((el) => getComputedStyle(el).animationName), 'module-star');
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      assert.equal(await page.locator('#hero-reward .mr-new').evaluate((el) => getComputedStyle(el).animationName), 'none');
-      await page.screenshot({ path: `.playwright-mcp/hero-star-reward-${locale}.png` });
-      await page.evaluate(() => window.__heroArsenalTest.back());
-      assert(await page.locator('#sz-workshop').isVisible());
-      assert.equal(await page.locator('#hero-reward[open]').count(), 0);
-      await page.locator('[data-prep="hero"][data-id="vanguard"]').click();
-      await page.locator('[data-prep="unlock-hero"][data-id="vanguard"]').click();
-      await page.locator('#hero-reward[open]').waitFor();
-      await page.locator('[data-hero-reward="next"]').click();
-      const saved = await page.evaluate(() => window.__heroArsenalTest.read().heroes);
       await page.reload();
       await waitForApp(page);
-      await page.waitForFunction(() => window.__heroArsenalTest.read().heroes.vanguard !== undefined);
-      assert.deepEqual(await page.evaluate(() => window.__heroArsenalTest.read().heroes), saved);
-      assert.equal(await page.locator('.hero-reward-dialog[open]').count(), 0);
-      if (await page.locator('#sector-zero').isVisible()) await page.locator('#sz-back').click();
       if (await page.locator('#cnew').isVisible()) await page.locator('#cnew').click();
       await enterSkirmish(page, { fromWelcome: false });
       await page.evaluate(() => window.__heroArsenalTest.matchReward());
@@ -215,7 +179,7 @@ try {
       assert.equal(await page.locator('#match-hero-reward[open]').count(), 0);
       assert(await page.locator('#herobody').isVisible());
       assert.deepEqual(errors, []);
-      results.push({ locale, viewport: `${width}x${height}`, fit: true, star: before + 1, acquired: 'vanguard', reload: true, reducedMotion: true, platformBack: 'both dialogs' });
+      results.push({ locale, viewport: `${width}x${height}`, fit: true, skills: true, reload: true, matchRewardBack: true });
     });
     await context.close();
   }

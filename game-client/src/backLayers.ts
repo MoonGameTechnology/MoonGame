@@ -70,9 +70,6 @@ export type LayerVerdict =
  *     (рельса инструментов: `#rail.open`).
  * Заводишь такой слой — впиши сюда, иначе сторож сочтёт его лишней ступенью лестницы.
  */
-// `missions` — панель задач забега (`#missionpanel`): раскрытость у неё атрибут `hidden`, а не
-// класс, и опись CSS её не видит. Без ветки в лестнице Escape её не закрывал (нашёл прогон
-// «потыкать все кнопки», 2026-09-25).
 // `control-list` — список планет чипа «⊙ Планеты N/M» (`#controlpanel`): тот же атрибут `hidden`.
 // `phone-more` — лист «Ещё» нижней панели телефона (`#phone-more`, UIX-3.1): узел создаёт
 // `phoneNav.ts`, открытость — атрибут `hidden`, стили — в `mobile-console.css`, вне описи.
@@ -80,7 +77,6 @@ export type LayerVerdict =
 // живёт всегда, раскрытость — класс `phone-speed-open` на `body` (`phoneSpeed.ts`).
 // `match-description` — нативный dialog: открытость задаёт showModal(), а не CSS display.
 export const EXTRA_LAYERS: readonly string[] = [
-  'hero-reward',
   'match-hero-reward',
   'match-description',
   'fortress-order',
@@ -91,7 +87,6 @@ export const EXTRA_LAYERS: readonly string[] = [
   'aim',
   'rail',
   'mobile-picker',
-  'missions',
   'control-list',
   'phone-more',
   'phone-speed',
@@ -110,7 +105,6 @@ export const EXTRA_LAYERS: readonly string[] = [
  * литерал не типизировался). У `Map` такой дыры нет — ключ есть только если его положили.
  */
 export const LAYER_INVENTORY: ReadonlyMap<string, LayerVerdict> = new Map<string, LayerVerdict>([
-  ['comic', 'layer'], // z90, комикс главы: «назад» — то же, что «Пропустить»
   ['maploading', 'layer'], // z70, intentional leave while preparing the map
   // --- слои: Back закрывает, порядок задаётся z-index'ом в лестнице main.ts ---
   ['corp', 'layer'], // кабинет корпорации, z60 — перекрывает всё, включая свой скрим
@@ -119,7 +113,6 @@ export const LAYER_INVENTORY: ReadonlyMap<string, LayerVerdict> = new Map<string
   ['swarm-dossier', 'layer'], // observed Swarm composition, z60
   ['emblempick', 'layer'], // выбор эмблемы, z60
   ['settings', 'layer'], // настройки (хаб и матч), z59
-  ['sector-zero', 'layer'], // own home, z58: confirmation first, shared hub second
   ['testmode', 'layer'], // dev-оверлей сценариев, z59
   ['sandbox', 'layer'], // dev-панель практики, z59
   ['intro', 'layer'], // ONB-3 карточка механики, z61 — поверх окна, которое объясняет
@@ -134,15 +127,12 @@ export const LAYER_INVENTORY: ReadonlyMap<string, LayerVerdict> = new Map<string
   ['spypick', 'layer'], // выбор мира для задания шпиона, z60 — Back отменяет выдачу
   ['coalwin', 'layer'], // окно коалиций, z49 (COAL-1)
   ['warprompt', 'layer'], // подтверждение объявления войны, z48
-  ['abandon', 'layer'], // «Флот потерян» / «Завершить экспедицию?» (PVR-6.29), z48
   ['pushask', 'layer'], // вопрос о push-уведомлениях (UIX-4.4), z48; Back — «Не сейчас»
   ['pingmenu', 'layer'], // композер пинга провинции, z47
   ['tech', 'layer'], // дерево технологий, z47
   ['steward', 'layer'], // окно «Хранителя», z47 — тот самый ST-4, чинившийся поштучно
   ['battlewin', 'layer'], // окно боя, z47 — открывается тапом по значку боя на карте
   ['market', 'layer'], // сессионный рынок, z47
-  ['trader', 'layer'], // торговец экспедиции («живой курс»), z47
-  ['ally', 'layer'], // связь с союзником главы IV (PVR-7.5), z47
   ['constructor', 'layer'], // «Производство» — заказ и оснащение (REFM-13, ROS-3.1), z47
   ['heroes', 'layer'], // «Герои» — своё окно с карты (HPR-1.8.3), z47
   ['troopswin', 'layer'], // separate loading/unloading dialog, z47

@@ -32,8 +32,6 @@ import {
 // здесь: «возьму ли я этот мир», «сколько оставить дома» и «что известно о гарнизоне» —
 // чистые решения, которые завтра захочет показать и клиент. Своей копии у бота нет.
 import { data } from './gameData';
-import { planAllyOperation } from '../../decisions/allyOperation';
-import { allyCaptiveOrders } from '../../decisions/captive';
 import { openTurn, type AiProfile } from './aiTurn/turn';
 import { consolidateFleets, expansionMoves, retreatLosingFleets } from './aiTurn/fleets';
 import { declareWarOnLeader } from './aiTurn/war';
@@ -149,7 +147,6 @@ function decideOrders(
   profile: AiProfile,
 ): Action[] {
   const state = provincesOnly(full);
-  if (state.players[ai]?.npc === 'neutral') return allySeatOrders(state, ai, posture, profile);
   if (isPirateClan(state, ai) && !state.pve)
     return capPirateFleet(state, ai, baseAiOrders(state, ai, posture, profile, new Set()));
   if (state.pve?.npcPlayerId !== ai) return baseAiOrders(state, ai, posture, profile, new Set());
@@ -234,43 +231,6 @@ function capPirateFleet(state: GameState, ai: string, orders: Action[]): Action[
     room -= n;
     return true;
   });
-}
-
-/**
- * Житель-союзник главы IV (PVR-7.4): операция — приказ игрока или своя задача — ведётся по
- * плану `planAllyOperation` (то же решение показывает игроку карточка операции), а его
- * флоты общий бот не трогает: не сливает, не уводит и не отзывает на оборону. Остальное —
- * стройка, найм, оборона дома — прежний бот жителя («активная оборона»). Нет операции —
- * прежний бот целиком.
- *
- * Пленный главы V (PVR-9.5) важнее операции: взявший убежище союзник грузит его на флот и
- * ведёт носитель в безопасную зону (`allyCaptiveOrders`), и этот флот не трогает ни план, ни
- * общий бот.
- */
-function allySeatOrders(
-  state: GameState,
-  ai: string,
-  posture: StewardPosture | 'expand' | 'settle',
-  profile: AiProfile,
-): Action[] {
-  const captive = allyCaptiveOrders(state, ai, data);
-  const plan = planAllyOperation(state, ai, data);
-  if (plan.step === 'idle' && captive.held.length === 0)
-    return baseAiOrders(state, ai, posture, profile, new Set());
-  const touches = (a: Action, fleets: ReadonlySet<string>): boolean => {
-    const p = a.payload as { fleetId?: unknown; from?: unknown; into?: unknown } | undefined;
-    return [p?.fleetId, p?.from, p?.into].some((id) => typeof id === 'string' && fleets.has(id));
-  };
-  const carrying = new Set(captive.held);
-  const planActions = plan.step === 'idle' ? [] : plan.actions.filter((a) => !touches(a, carrying));
-  const held = new Set([...(plan.step === 'idle' ? [] : plan.group), ...carrying]);
-  // Флоты, которым план отдаёт приказ (сведение, погрузка), тоже его: общий бот их не трогает.
-  for (const a of planActions) {
-    const p = a.payload as { fleetId?: unknown; from?: unknown; into?: unknown } | undefined;
-    for (const id of [p?.fleetId, p?.from, p?.into]) if (typeof id === 'string') held.add(id);
-  }
-  const out = baseAiOrders(state, ai, posture, profile, held).filter((a) => !touches(a, held));
-  return [...out, ...planActions, ...captive.actions];
 }
 
 function baseAiOrders(

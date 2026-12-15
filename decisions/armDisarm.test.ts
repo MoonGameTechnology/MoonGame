@@ -79,7 +79,6 @@ describe('ALWAYS_DISARMED', () => {
       'heroSpawnAim',
       'strikeAim',
       'retreatAim',
-      'allyAim',
       'rallyAim',
       'squadMerge',
     ]);
@@ -106,7 +105,7 @@ describe('the table itself', () => {
 
   it('splits every flag into exactly one kind: aim or popover', () => {
     expect(new Set(FLAGS).size).toBe(FLAGS.length);
-    expect(FLAGS).toHaveLength(17);
+    expect(FLAGS).toHaveLength(16);
     for (const flag of FLAGS) expect(AIMS.includes(flag)).toBe(!POPOVERS.includes(flag));
   });
 });
@@ -127,7 +126,6 @@ retreatAim      x      x          .           .        .          .           .
 heroAim         x      x          .           .        .          .           .
 heroSpawnAim    x      x          .           .        .          .           .
 strikeAim       x      x          .           .        .          .           .
-allyAim         x      x          .           .        .          .           .
 rallyAim        x      x          .           .        .          .           .
 squadMerge      x      x          .           x        x          .           .
 cmdMore         x      .          P           P        x          .           .
@@ -183,7 +181,6 @@ describe('поводы — правила 8–14 словами', () => {
     'heroAim',
     'heroSpawnAim',
     'strikeAim',
-    'allyAim',
     'rallyAim',
   ];
 

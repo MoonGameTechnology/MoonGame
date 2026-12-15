@@ -210,8 +210,6 @@ interface Env {
   body: string;
   sees: boolean;
   refuse: boolean;
-  run: boolean;
-  paid: boolean;
   pings: boolean;
   mobileOrder: string | null;
   chain: string | null;
@@ -237,7 +235,6 @@ interface Env {
   statPops: number;
   cmdClicks: unknown[];
   cmdBar: string[];
-  saved: unknown[];
   /** Окна и выбор, которые модуль попросил у игры. */
   calls: unknown[][];
 }
@@ -297,8 +294,6 @@ async function boot({ tip = true } = {}) {
     body: '',
     sees: true,
     refuse: false,
-    run: false,
-    paid: false,
     pings: true,
     mobileOrder: null,
     chain: null,
@@ -322,7 +317,6 @@ async function boot({ tip = true } = {}) {
     statPops: 0,
     cmdClicks: [],
     cmdBar: [],
-    saved: [],
     calls: [],
   };
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => env.frames.push(fn));
@@ -392,16 +386,6 @@ async function boot({ tip = true } = {}) {
     enqueueBuild: (planetId: string, item: unknown) => env.builds.push([planetId, item]),
     timeLeft: (at: number) => `T${at}`,
   }));
-  vi.doMock('./sectorRun', () => ({ isSectorZeroRun: () => env.run }));
-  vi.doMock('./sectorProfile', () => ({
-    sectorProgress: { profile: true },
-    saveSectorProgress: (p: unknown) => env.saved.push(p),
-  }));
-  vi.doMock('../../decisions/sectorZeroProgress', () => ({
-    changeSectorZeroProgress: () => (env.paid ? { paid: true } : null),
-    sovereignRepairCost: () => 77,
-  }));
-
   // Свежая загрузка берёт и свежий рантайм локали: без языка браузера он встал бы на EN.
   const rt = await import('../../localization/runtime');
   rt.setLocale('ru');
@@ -1292,11 +1276,9 @@ describe('REFM-225 — нажатия по листу', () => {
     const { env, home, select, put, show, press } = await boot();
     put(ship('A', home.id));
     select('A');
-    env.run = true;
-    env.paid = true;
     show(button('premiumrepair'));
     press('[data-act="premiumrepair"]');
-    expect([env.sent, env.toasts, env.saved]).toEqual([[], [], []]);
+    expect([env.sent, env.toasts]).toEqual([[], []]);
   });
 
   it('сводка армии: тап открывает и закрывает, «Назад» закрывает, прокрутка — наверх', async () => {

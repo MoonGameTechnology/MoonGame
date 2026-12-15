@@ -46,7 +46,6 @@ import { oddsPct } from '../../decisions/spyOdds';
 import { spyDossier, spyGrowthNews } from '../../decisions/spyRanks';
 import { dossierBodyHtml, dossierTitle, lineName, xpText } from './spyDossier';
 import { INFO_ICON } from './infoIcon';
-import { espionageShown } from '../../decisions/sectorZeroTools';
 import { spyFlashOf } from '../../decisions/spyMarks';
 import { flashSpy } from './mapSpies';
 import { t } from '../../localization/runtime';
@@ -67,7 +66,6 @@ export interface SpyWindowHost {
   note(text: string): void;
   playerOrder(action: Action): boolean;
   myIntel(): IntelGrant[];
-  sectorZeroToolsHidden(): boolean;
   focusWorld(id: string): void;
   /** ONB-3/26: the one-time intro on first contact (`helpCenter.maybeIntro`). */
   maybeIntro?(id: string): void;
@@ -462,7 +460,6 @@ function render(): void {
 
 /** Открыть список шпионов; `planetId` — мир карточки, с которой его открыли (правило 4). */
 export function openSpyWindow(planetId: string | null = null): void {
-  if (!espionageShown(game.sectorZeroToolsHidden())) return;
   target = planetId;
   step = { kind: 'roster' };
   ask = null;
@@ -473,7 +470,6 @@ export function openSpyWindow(planetId: string | null = null): void {
 /** Тап по своему шпиону на карте (SPM-1): свободного — сразу к его заданиям, занятого — в
  *  список, где у его строки кнопка отмены. */
 export function openSpyFor(spyId: number): void {
-  if (!espionageShown(game.sectorZeroToolsHidden())) return;
   target = null;
   ask = null;
   const row = rows().find((r) => r.id === spyId);
@@ -484,7 +480,6 @@ export function openSpyFor(spyId: number): void {
 
 /** Досье шпиона `spyId` (правило 5) — из колонки быстрого доступа ПК; «‹» ведёт в список. */
 export function openSpyDossier(spyId: number): void {
-  if (!espionageShown(game.sectorZeroToolsHidden())) return;
   target = null;
   ask = null;
   step = { kind: 'dossier', spy: spyId, back: 'roster' };
@@ -528,7 +523,6 @@ export const spyWindow = {
 /** Перерисовка по таймеру (`liveWindows.ts`): пересборка только при перемене. */
 export function refreshSpyWindow(): void {
   if (step.kind === 'closed') return;
-  if (!espionageShown(game.sectorZeroToolsHidden())) return closeSpyWindow();
   render();
 }
 
@@ -707,7 +701,7 @@ export function initSpyWindow(host: SpyWindowHost): void {
 /** Короткий список колонки быстрого доступа ПК (`quickDock.ts`): те же строки, что в окне,
  *  и тот же счёт свободных — чтобы список и окно не разошлись. */
 export const spyQuick = {
-  shown: (): boolean => !!game && espionageShown(game.sectorZeroToolsHidden()),
+  shown: (): boolean => !!game,
   count: (): { free: number; total: number } => {
     const list = rows();
     return { free: list.filter((r) => r.action === 'assign').length, total: list.length };

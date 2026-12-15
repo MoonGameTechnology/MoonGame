@@ -13,7 +13,6 @@
  * вместо обманчивого «+0». Счётчики карьеры едут на той же метке — их тоже нельзя
  * фармить перезаходом.
  */
-import type { RunSummary } from '../../decisions/sectorZeroProgress';
 import { t } from '../../localization/runtime';
 import type { GameState, OperationState } from '../../packages/shared-core/src/index';
 import type { MatchEnd } from './endScreen';
@@ -166,14 +165,6 @@ export interface MatchEndHost {
   writeMarker(key: string, value: string): void;
   loadMeta(): MetaState;
   saveMeta(m: MetaState): void;
-  /** Sector Zero's independent reward; null keeps the existing PvP account path. */
-  runAward?(): number | null;
-  /** Разбивка этого засчёта для экрана итогов (PVR-5.4); зовётся после `runAward`. */
-  runSummary?(): RunSummary | null;
-  /** Идёт учебный полигон (§14): итог без карьерного опыта основной игры. */
-  training?(): boolean;
-  /** Выдать стартовый пакет полигона за победу (§14.7); `null` — уже получен раньше. */
-  trainingAward?(): { research: number; warrants: number } | null;
 }
 
 export interface MatchEndWatch {
@@ -195,23 +186,6 @@ export function initMatchEnd(host: MatchEndHost): MatchEndWatch {
     handled = true;
     const { won, draw } = outcomeOf(s.match, host.me());
     if (host.privateMatch?.()) return { won, draw, why: endReasonText(s.match.reason, s.operation), xp: 0, levelUp: null, dismissed: false };
-    const runReward = host.runAward?.();
-    if (runReward !== undefined && runReward !== null) {
-      const runSummary = host.runSummary?.() ?? undefined;
-      return {
-        won, draw, why: endReasonText(s.match.reason, s.operation), xp: 0, levelUp: null,
-        runReward, ...(runSummary ? { runSummary } : {}), dismissed: false,
-      };
-    }
-    // Полигон не платит карьерный опыт основной игры (§14.7) — это не партия, а симуляция.
-    // Победа один раз на профиль приносит стартовый пакет Sector Zero.
-    if (host.training?.()) {
-      const trainingReward = won ? (host.trainingAward?.() ?? null) : null;
-      return {
-        won, draw, why: endReasonText(s.match.reason, s.operation), xp: 0, levelUp: null, training: true,
-        ...(trainingReward ? { trainingReward } : {}), dismissed: false,
-      };
-    }
     const key = awardKeyFor(host.nick());
     const stamp = endStampOf(s.match);
     const reward = s.match.rewards?.[host.me()];

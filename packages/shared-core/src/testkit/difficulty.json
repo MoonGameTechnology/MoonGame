@@ -1,0 +1,37 @@
+{
+  "id": "test-starting-fleets",
+  "seed": "starting-fleets",
+  "time": 0,
+  "players": {
+    "p1": { "name": "A", "faction": "vanguard", "resources": {} },
+    "p3": { "name": "B", "faction": "swarm", "resources": {} }
+  },
+  "sectors": {
+    "home_a": {
+      "kind": "planet", "planetType": "terran", "position": { "x": 0, "y": 0 },
+      "owner": "p1", "garrison": [{ "unit": "militia", "count": 9 }]
+    },
+    "hive": {
+      "kind": "planet", "planetType": "volcanic", "position": { "x": 300, "y": 0 },
+      "owner": "p3"
+    },
+    "station": { "kind": "void_station", "position": { "x": 150, "y": 120 } }
+  },
+  "fleets": {
+    "p1_1": { "owner": "p1", "location": "home_a", "units": [{ "unit": "cruiser", "count": 1 }] },
+    "p1_2": { "owner": "p1", "location": "home_a", "units": [{ "unit": "cruiser", "count": 2 }] },
+    "p3_1": {
+      "owner": "p3", "location": "hive",
+      "units": [
+        { "unit": "swarm_brood_mother", "count": 1, "modules": ["swarm_brood_chamber"] },
+        { "unit": "scout_drone", "count": 1 }
+      ]
+    }
+  },
+  "difficultyStart": {
+    "weak": {
+      "garrison": { "home_a": [{ "unit": "militia", "count": 6 }] },
+      "fleets": { "p1_2": [{ "unit": "cruiser", "count": 8 }] }
+    }
+  }
+}

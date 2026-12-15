@@ -51,10 +51,10 @@
 .set-switch input:focus-visible ~ .sw-track{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(53,214,230,.35);}
 
 /* war prompt — confirm before a move declares war on a player you're at peace with */
-#warprompt,#abandon,#pushask{position:fixed;inset:0;z-index:48;display:none;align-items:center;justify-content:center;padding:18px;
+#warprompt,#pushask{position:fixed;inset:0;z-index:48;display:none;align-items:center;justify-content:center;padding:18px;
   background:rgba(20,2,1,.6);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
-#warprompt.show,#abandon.show,#pushask.show{display:flex;}
-#warprompt .wpbox,#abandon .wpbox,#pushask .wpbox{width:min(360px,92vw);background:var(--glass);border:1px solid var(--red);
+#warprompt.show,#pushask.show{display:flex;}
+#warprompt .wpbox,#pushask .wpbox{width:min(360px,92vw);background:var(--glass);border:1px solid var(--red);
   border-radius:10px;padding:16px 18px 14px;box-shadow:0 0 44px rgba(255,90,77,.22),inset 0 0 0 1px rgba(255,90,77,.06);}
 .wp-head{font-size:15px;color:var(--red);text-shadow:0 0 10px rgba(255,90,77,.5);
   padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid #5a201a;}
@@ -65,8 +65,6 @@
 .wp-no{border:1px solid var(--cyan-dim);background:rgba(53,214,230,.1);color:var(--cyan);}
 .wp-yes{border:1px solid #7a221c;background:rgba(255,90,77,.16);color:var(--red);}
 .wp-yes:active{background:rgba(255,90,77,.3);}
-/* ⌂ в экспедиции: три действия столбцом — «Завершить и забрать награду» в треть ряда не влезает */
-#abandon.exit .wp-actions{flex-direction:column;}
 /* окно погрузки — тот же слой подтверждения приказа, но не военный: спокойный циан, три действия столбцом */
 #warprompt.calm{background:rgba(1,10,14,.6);}
 #warprompt.calm .wpbox{border-color:var(--cyan-dim);box-shadow:0 0 44px rgba(53,214,230,.16);}

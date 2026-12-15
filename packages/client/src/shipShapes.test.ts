@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { shippedGameData } from '../../../data/bundle';
-import { pveState } from './gameData';
 import { dominantUnit, unitGlyphSvg, unitShape } from './shipGlyphs';
 import { drawShipShape, SHIP_SHAPES, shipPaths, UNIT_SHAPE } from './shipShapes';
 
@@ -11,12 +10,10 @@ it('gives the brood producer its Matriarch silhouette', () => {
 });
 
 describe('approved ship hulls', () => {
-  it('skins the shipped PvE enemy by its owner, even while waves use shared unit definitions', () => {
-    const state = pveState(data);
-    const fleet = state.fleets.p3_2!;
-    const dom = dominantUnit(fleet.units, data)!;
+  it('skins a cruiser by its owner even when factions share a unit definition', () => {
+    const dom = dominantUnit([{ unit: 'cruiser', count: 2 }], data)!;
     expect(dom.def.faction).toBe('vanguard');
-    expect(unitShape(dom.def, dom.unit, state.players[fleet.owner]!.faction)).toBe('swarmHunter');
+    expect(unitShape(dom.def, dom.unit, 'swarm')).toBe('swarmHunter');
     expect(unitShape(dom.def, dom.unit, 'vanguard')).toBe('cruiser');
     const svg = unitGlyphSvg(dom.def, {
       unitId: dom.unit,

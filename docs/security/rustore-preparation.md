@@ -1,7 +1,7 @@
 # Подготовка сетевой игры к RuStore
 
 Обновлено: 2026-11-22. Это подготовка существующего player-клиента Averion;
-отдельный продукт Sector Zero описан в `../../mobile/rustore-sector-zero-release-roadmap.md`.
+отдельный продукт Sector Zero описан в [rustore-sector-zero-release-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/mobile/rustore-sector-zero-release-roadmap.md).
 Оператор и адрес поддержки указаны в [карточке оператора](../legal/operator-details.md).
 Клиент показывает [соглашение и правила](../legal/README.md) и отдельную политику при регистрации.
 Сборка сверяет редакцию с публичным сервером. Для подачи предстоит подтвердить географию и сроки

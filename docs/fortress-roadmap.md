@@ -481,7 +481,7 @@ Station», концепция карт (`map-terrain-regions-concept.md` §5.5) 
 | поднимается на своей не-планете (решение 2) | настоящую крепость поверх не поставить: `E_NOT_STATIONABLE` |
 
 Посеять крепость правильно нельзя в принципе: орудия выдаёт событие конверсии, а загрузка
-карты событий не шлёт (`sector-zero-roadmap.md`, PVR-5.1).
+карты событий не шлёт ([sector-zero-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md), PVR-5.1).
 
 **Сделано.** На картах основной игры и полигонах посеянные крепости стали мёртвыми мирами
 (`dead_world`, те же 10 очков, та же среда): `duel-1`, `ffa-4`, `ffa-20`, `ffa-50`,

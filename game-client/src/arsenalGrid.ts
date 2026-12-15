@@ -117,7 +117,7 @@ export function flagshipStatus(s: ArsenalState, id: string): string {
   const cap = data.units[id]?.flagshipShards;
   if (!cap) return t('arsenal.missing');
   return s.view?.hullShards
-    ? t('sector-zero.forge.shards', { n: s.view.hullShards[id] ?? 0, cap })
+    ? t('arsenal.forge.shards', { n: s.view.hullShards[id] ?? 0, cap })
     : t('collection.shards', { n: cap });
 }
 

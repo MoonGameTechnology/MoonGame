@@ -17,9 +17,7 @@ import {
   setPlatform,
   setRemoteFlags,
   type PlatformHost,
-  type YaGamesGlobal,
 } from './platform/host';
-import { sdkLoaderPresent } from './platform/sdkWait';
 import { loadLocaleAsset } from './platform/localeAsset';
 import { measureViewport } from './viewport';
 import { preferPhonePortrait } from './phonePortrait';
@@ -37,7 +35,6 @@ import { waitForStartupServer } from './startupServer';
 declare const __PLAYER_BUILD__: boolean;
 /** Архив площадки (esbuild define, см. `main.ts`). Здесь он решает одно: тексты едут
  *  файлом одного языка (`YAG-1.1d`), а не лежат в бандле. */
-declare const __SECTOR_ZERO_ONLY__: boolean;
 
 declare const __WEB_LOCALES__: Record<string, string> | null;
 const webLocales = typeof __WEB_LOCALES__ === 'undefined' ? null : __WEB_LOCALES__;
@@ -66,13 +63,13 @@ preferPhonePortrait();
 // форм (`mnum`, друзья, удаление аккаунта) срабатывают раньше и работают как прежде.
 document.addEventListener('submit', (e) => e.preventDefault());
 installCollectionArt(document.documentElement.style);
-if (__PLAYER_BUILD__ && !__SECTOR_ZERO_ONLY__ && location.origin === 'https://playaverion.com') {
+if (__PLAYER_BUILD__ && location.origin === 'https://playaverion.com') {
   const preferred = (navigator.languages.length ? navigator.languages : [navigator.language])
     .map(language => language.toLowerCase().split('-')[0] ?? '')
     .find(isLocaleId);
   if (preferred) suggestLocale(preferred);
 }
-if (!__SECTOR_ZERO_ONLY__ && !webLocales) labelStaticDom();
+if (!webLocales) labelStaticDom();
 
 let splashFinished = Promise.resolve();
 
@@ -124,37 +121,8 @@ function offerDevNotice(): void {
 }
 // Архиву площадки нечем подписать разметку, пока не скачан язык, — там покров снимается
 // после загрузки текстов (ниже), чтобы не показать кнопки без подписей.
-if (!__SECTOR_ZERO_ONLY__ && !webLocales) revealBoot();
+if (!webLocales) revealBoot();
 
-/**
- * Площадка поднимается ДО игры (`YAG-1.1b`).
- *
- * Причина техническая, а не вкусовая: `main.ts` собирается в `iife`/es2020, где нет
- * top-level await, поэтому дождаться `YaGames.init()` внутри игры невозможно. Здесь же
- * ждать можно — игра импортируется динамически, и до её импорта площадка уже известна.
- *
- * Лоадер `<script async src="/sdk.js">` может доехать и ПОЗЖЕ этого кода, поэтому ждём
- * либо уже готовый `window.YaGames`, либо событие `ya-sdk-ready`, которое шлёт `onload`
- * тега (см. `SDK_LOADER` в `game-client/build.mjs`). Ждём недолго и с потолком: игра
- * обязана стартовать и там, где площадки нет вовсе, — тогда это обычный браузер.
- */
-const SDK_WAIT_MS = 3000;
-
-function loaderReady(): Promise<YaGamesGlobal | undefined> {
-  const at = () => (window as unknown as { YaGames?: YaGamesGlobal }).YaGames;
-  if (at()) return Promise.resolve(at());
-  // Без тега лоадера `ya-sdk-ready` не придёт никогда — не держать игру весь потолок.
-  if (!sdkLoaderPresent(document)) return Promise.resolve(undefined);
-  return new Promise((resolve) => {
-    const done = (): void => {
-      window.removeEventListener('ya-sdk-ready', done);
-      clearTimeout(timer);
-      resolve(at());
-    };
-    const timer = setTimeout(done, SDK_WAIT_MS);
-    window.addEventListener('ya-sdk-ready', done, { once: true });
-  });
-}
 
 /**
  * PTM-1.1: продуктовые события веб-адаптера уходят на игровой сервер — тот, что стоит в
@@ -163,7 +131,7 @@ function loaderReady(): Promise<YaGamesGlobal | undefined> {
  * сервис. Сток живёт до импорта игры, поэтому событие `session_started` уже доедет.
  */
 function telemetrySink(): ReturnType<typeof createBrowserTelemetrySink> | undefined {
-  if (__SECTOR_ZERO_ONLY__ || isRuStoreBuild()) return undefined;
+  if (isRuStoreBuild()) return undefined;
   const sha = currentBuild()?.sha ?? '';
   const sink = createBrowserTelemetrySink({
     target: () => {
@@ -219,18 +187,11 @@ window.addEventListener('pagehide', () => {
   telemetry?.pageHide();
 });
 
-loaderReady()
-  .then((yaGames) =>
-    createPlatform({
-      analyticsEnabled: !isRuStoreBuild(),
-      ...(telemetry ? { sink: (event, props) => telemetry.emit(event, props) } : {}),
-      simulate: !__PLAYER_BUILD__,
-      yaGames,
-      // Сбой чужого SDK — в лог разработчика, а не на экран игроку: сообщение или стек
-      // могут нести URL и данные. Игра при этом продолжает запускаться.
-      onSdkError: (where, error) => console.error('E_PLATFORM_SDK', where, error),
-    }),
-  )
+createPlatform({
+    analyticsEnabled: !isRuStoreBuild(),
+    ...(telemetry ? { sink: (event, props) => telemetry.emit(event, props) } : {}),
+    simulate: !__PLAYER_BUILD__,
+  })
   .then((platform) => {
     setPlatform(platform);
     // Язык первого запуска задаётся локализацией. Подсказки браузера и площадки его
@@ -238,13 +199,13 @@ loaderReady()
   })
   .then(() =>
     Promise.all([
-      __SECTOR_ZERO_ONLY__ || webLocales ? loadActiveLocale().then(revealBoot) : undefined,
+      webLocales ? loadActiveLocale().then(revealBoot) : undefined,
       // Удалённый конфиг баланса (`YAG-6.3`) — тоже ДО импорта игры: каталог собирается
       // один раз при импорте. Промис не отклоняется: нет флагов — числа поставки.
       getPlatform().config.flags().then(setRemoteFlags),
     ]),
   )
-  .then(() => __SECTOR_ZERO_ONLY__ ? undefined : waitForStartupServer())
+  .then(() => waitForStartupServer())
   .then(() => import('./main'))
   .then(() => splashFinished)
   .then(

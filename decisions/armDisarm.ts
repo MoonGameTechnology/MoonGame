@@ -105,7 +105,6 @@ export const ALWAYS_DISARMED = [
   'heroSpawnAim',
   'strikeAim',
   'retreatAim',
-  'allyAim',
   'rallyAim',
   'squadMerge',
 ] as const;
@@ -131,7 +130,6 @@ export type Flag =
   | 'heroAim'
   | 'heroSpawnAim'
   | 'strikeAim'
-  | 'allyAim'
   | 'rallyAim'
   | 'squadMerge'
   | 'cmdMore'
@@ -151,7 +149,6 @@ export const AIMS: readonly Flag[] = [
   'heroAim',
   'heroSpawnAim',
   'strikeAim',
-  'allyAim',
   'rallyAim',
   'squadMerge',
 ];

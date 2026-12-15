@@ -15,25 +15,20 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PLATFORM_EVENTS } from './types';
 
-const PENDING = ['iap_started', 'iap_completed'];
+const PENDING = ['iap_started', 'iap_completed', 'pve_started', 'pve_completed', 'pve_failed', 'rewarded_ad_offered', 'rewarded_ad_completed', 'meta_unlock'];
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(path.join(here, rel), 'utf8');
-/** Места эмиссии: проводка клиента, владелец профиля Sector Zero (`meta_unlock` — его запись),
- *  оболочка Sector Zero (ролики площадки), окна экспедиции (воронка подсказки пиратов), загрузчик (`client_error`, PTM-1.3), путь входа
- *  и связь (PTM-1.2) и чистые решения, которые называют событие. */
+/** Места эмиссии событий клиента, загрузчика и входа в сетевую партию. */
 const sites = [
   read('../main.ts'),
-  read('../sectorProfile.ts'),
-  read('../sectorZeroShell.ts'),
+  read('../spotlightDom.ts'),
   read('../matchLifecycle.ts'),
-  read('../expeditionWindows.ts'),
   read('../bootstrap.ts'),
   read('../signInPages.ts'),
   read('../matchBrowser.ts'),
   read('../netSession.ts'),
   read('../../../decisions/sessionAnalytics.ts'),
-  read('../../../decisions/runAnalytics.ts'),
 ].join('\n');
 
 function sources(dir: string): string[] {

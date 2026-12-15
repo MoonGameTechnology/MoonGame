@@ -562,7 +562,7 @@ EC-2.1 с другим `kind` предмета. Если написать её �
 ресурсе лестницы конкурируют за один запас, и игрок, которому неприятен гэмбл, всё равно за
 него платит — каждая единица, ушедшая на звезду, отнята у заточки и наоборот. Это ровно тот
 ложный выбор, который Sector Zero уже развёл двумя валютами (§0.1
-[`sector-zero-economy-roadmap.md`](sector-zero-economy-roadmap.md)): на одной валюте заточка
+[sector-zero-economy-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md)): на одной валюте заточка
 конкурирует с открытием контента, и игрок всегда берёт что-то одно. Разведя оси, мы делаем
 оба решения настоящими.
 
@@ -1204,7 +1204,7 @@ HPR-0.2».
 
 ### ⚠️ Академия Sector Zero ждёт не код, а дизайн
 
-**У Академии ДВЕ оси** (§0.6 `sector-zero-economy-roadmap.md`, резолюция владельца
+**У Академии ДВЕ оси** (§0.6 [sector-zero-economy-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md), резолюция владельца
 2026-09-21): звёздность НАВЫКА и звёздность ГЕРОЯ. У них разные цепи, и упираются они в
 разное.
 

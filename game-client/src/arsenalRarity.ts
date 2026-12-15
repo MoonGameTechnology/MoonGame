@@ -34,7 +34,7 @@ export function cardProgress(value: number, cap: number, rank?: string) {
   const count = Math.max(0, Math.min(cap, Math.trunc(value)));
   const segments = Array.from({ length: cap }, (_, i) => i < count ? '<i class="earned"></i>' : '<i></i>').join('');
   const stars = '★'.repeat(count) + '☆'.repeat(cap - count);
-  const title = rank === undefined ? t('sector-zero.forge.stars', { n: count, cap }) : t('arsenal.skills.rank', { rank });
+  const title = rank === undefined ? t('arsenal.forge.stars', { n: count, cap }) : t('arsenal.skills.rank', { rank });
   const label = rank === undefined ? stars : t('arsenal.skills.short', { rank });
   const amount = rank !== undefined && count === cap ? t('troops.max') : `${count}/${cap}`;
   return `<span class="ar-progress" role="img" aria-label="${esc(title)}"><b>${esc(label)}</b><span>${esc(amount)}</span>` +

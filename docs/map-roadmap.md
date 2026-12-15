@@ -827,7 +827,7 @@ capturable + без гарнизона + не оспаривается → `plan
 `clampPowerWeights` и `clipHalfPlaneTagged` сведены в `shared-core`, рендер их импортирует.
 
 **Что изменилось в контенте.** `pve-1` потерял три пустых узла (`gate_north`, `core`,
-`crossing`). После добавления пиратской базы (`PVR-1.7` в [роадмапе Sector Zero](sector-zero-roadmap.md))
+`crossing`). После добавления пиратской базы (`PVR-1.7` в [роадмапе Sector Zero](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md))
 на нём десять провинций и 15 границ, из которых местность закрыла 4; шесть провинций сидят
 ровно на своём бюджете, `cluster` и `pirate_den` — тупики с одним подходом. Транзит `M2.5` переехал
 с исчезнувшего перекрёстка на МЕСТНОСТЬ: сквозь пояс `drift` идёт один коридор со стороны

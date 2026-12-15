@@ -21,7 +21,6 @@ import {
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { t, tData } from '../../localization/runtime';
 import { canBuildHere } from '../../decisions/buildGate';
-import { victoryPointsShown } from '../../decisions/sectorZeroTools';
 import { shipCardModel, stackBonusSlots } from '../../decisions/shipCard';
 import { veteranMark } from '../../decisions/veteranMark';
 import { briefSince, marksAway, splitByAttention, worthShowing } from './awayBrief';
@@ -77,8 +76,6 @@ export interface HelpCenterHost {
   buildingLocked(planetId: string, id: string): TileLock;
   /** Имя флота для карточки корабля. */
   fleetTitle(id: string): string;
-  /** Идёт забег Sector Zero: очков и статей о них нет. */
-  sectorZeroToolsHidden(): boolean;
   /** Окно технологий на досье технологии `id` — кнопка «Исследовать» запертой карточки. */
   openTech(id: string): void;
 }
@@ -245,10 +242,7 @@ function codexItemHtml(e: CodexEntry): string {
 function renderCodexResults(query: string): void {
   const host = document.getElementById('ch-results');
   if (!host) return;
-  // В забеге Sector Zero очков нет (`victoryPointsShown`) — и статьи о них тоже.
-  const index = victoryPointsShown(game.sectorZeroToolsHidden())
-    ? CODEX_INDEX
-    : CODEX_INDEX.filter((e) => e.key !== 'm:score');
+  const index = CODEX_INDEX;
   const hits = searchCodex(index, query, (e) =>
     (codexEntryLabel(e) + ' ' + e.title + ' ' + e.tags.join(' ')).toLowerCase(),
   );

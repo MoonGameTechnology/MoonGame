@@ -58,9 +58,9 @@ describe('меню в покое — кадр (правило 9 `simClock.ts`)',
     // Сами события — `mapRest.test.ts`; здесь — что побудка заказывает кадр и ловит смену экрана.
     expect(MAIN).toContain('new MutationObserver(wakeOnInput(askFrame))');
     // Те же экраны, что отличают меню от партии в `inMatch`.
-    expect(MAIN).toContain("for (const screen of [connectEl, hubEl, setupEl, $('sector-zero')])");
+    expect(MAIN).toContain("for (const screen of [connectEl, hubEl, setupEl])");
     const inMatch = body('inMatch');
-    for (const screen of ['connectEl', 'hubEl', 'sectorZeroMenu', 'setupEl'])
+    for (const screen of ['connectEl', 'hubEl', 'setupEl'])
       expect(inMatch, screen).toContain(screen);
   });
 
@@ -69,7 +69,6 @@ describe('меню в покое — кадр (правило 9 `simClock.ts`)',
     for (const screen of [
       'connectShown()',
       "hubEl.style.display !== 'none'",
-      'sectorZeroMenu.isOpen()',
       'setupCoversMap()',
     ])
       expect(covered, screen).toContain(screen);

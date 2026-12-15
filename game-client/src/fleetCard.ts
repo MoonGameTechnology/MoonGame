@@ -1,5 +1,3 @@
-import { currencyIcon } from './currencyIcons';
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Карточка флота (REFM-224): что боковая панель показывает о выбранном флоте. Свой флот на
  * телефоне — карточка с корпусом, щитом, параметрами с надбавками, метками эффектов,
@@ -21,24 +19,7 @@ import { currentBattleLine, fleetFireStats, formationLabel, formationSlowsFleet,
 import { fleetRadarRowHtml } from './fleetRadarView';
 import { fleetPointDefense } from '../../packages/shared-core/src/util/pointDefense';
 import type { visibleOrdnance } from '../../packages/shared-core/src/state/visibility';
-import {
-  fleetHullSpeed, unitFormation,
-  effectiveStats,
-  fleetBaseSpeed,
-  journeyDestination,
-  fortressSiteOf,
-  missingHull,
-  previewBattle,
-  previewLossCount,
-  type Fleet,
-  type GameState,
-  type Planet,
-  type ShuttleStrike,
-  type SlotCounts,
-  type Squadron,
-  type StrikeBase,
-  type UnitStack,
-} from '../../packages/shared-core/src/index';
+import { fleetHullSpeed, unitFormation, effectiveStats, fleetBaseSpeed, journeyDestination, fortressSiteOf, previewBattle, previewLossCount, type Fleet, type GameState, type Planet, type ShuttleStrike, type SlotCounts, type Squadron, type StrikeBase, type UnitStack } from '../../packages/shared-core/src/index';
 import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { isMissileFleet, isRocketMineFleet } from '../../packages/shared-core/src/state/ordnance';
 import { t, tData } from '../../localization/runtime';
@@ -54,7 +35,6 @@ import { minelayerOffer } from '../../decisions/minefields';
 import { missileCard } from '../../decisions/missileCard';
 import { holdsPatrol } from '../../decisions/patrolMarks';
 import { rocketMineCard } from '../../decisions/rocketMineCard';
-import { sovereignRepairCost } from '../../decisions/sectorZeroProgress';
 import {
   fleetStatMods,
   fleetStatQueries, speedBreakdown,
@@ -128,7 +108,6 @@ import { worldName } from './planetName';
 import { isGroundUnit } from './planetSummary';
 import { canRepair } from './repairOffer';
 import { HINT_KEY, MINE_MODES, MODE_KEY } from './rocketMinesUi';
-import { isSectorZeroRun } from './sectorRun';
 import { catalogPortraitHtml } from './shipArt';
 import { splitOne, SQUADRON_KIND_KEY, squadronCallsignOf, squadronCards } from './squadronPanel';
 import { termBody } from './termTip';
@@ -678,14 +657,7 @@ function fleetRepairChipsHtml(f: Fleet): string {
   // `repairOffer.ts` (REFM-90).
   const repairCost = instantRepairCost(f, data);
   if (!canRepair(f.owner === ME, !!f.battleId, repairCost)) return '';
-  // В забеге Sector Zero платный ремонт — за Суверены со счёта профиля (заказ владельца
-  // 2026-09-24), в остальной игре — за кредиты матча, как было.
-  const expedition = isSectorZeroRun();
-  if (expedition && !MATCH_PURCHASES_ENABLED) return '';
-  const premiumCost = expedition ? sovereignRepairCost(missingHull(f, data)) : 0;
-  return premiumCost > 0
-    ? `<button class="chip-sov" data-act="premiumrepair" data-arg="${f.id}" title="${t('side.fleet.repair.premium.title')}">🔧 <i>${currencyIcon('sovereigns')}</i><b>${premiumCost}</b></button>`
-    : `<button class="chip-gold" data-act="instantrepair" data-arg="${f.id}" title="${t('side.fleet.repair.instant.title')}">🔧 ${repairCost}💰</button>`;
+    return `<button class="chip-gold" data-act="instantrepair" data-arg="${f.id}" title="${t('side.fleet.repair.instant.title')}">🔧 ${repairCost}💰</button>`;
 }
 
 /** Строка минного заградителя. SM-3.5: заградитель ставит поле там, где стоит; правило

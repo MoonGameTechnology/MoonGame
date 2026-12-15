@@ -650,7 +650,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `rewards.json` | награды по итогам сессии |
 | `medals.json` · `medalGrades.json` | медали (серверный каталог) и их степени |
 | `veteran.json` · `promotion.json` | надбавка ветерана и бросок «отмеченной» партии |
-| `sectorZeroShop.json` · `sectorZeroStars.json` | Sector Zero: витрина магазина, ступени звёзд |
+| `sectorZeroShop.json` · `sectorZeroStars.json` | совместимость старых правил и звёзды модулей Galactic War |
 | `corpBuildings.json` | постройки базы корпорации; серверный каталог вне `GameData` |
 | `corpNames.json` | белый список для случайных названий корпораций, вне `GameData` |
 | `events.json` | тёмные события |

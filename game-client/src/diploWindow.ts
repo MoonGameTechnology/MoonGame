@@ -26,7 +26,6 @@ import { selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSort
 import { diploRosterHtml, rememberRosterUi } from './diploRosterView';
 import { membershipLabel } from './coalitionOffers';
 import { coalitionInviteBlock, coalitionTreatyLocked } from '../../decisions/coalitionCreation';
-import { victoryPointsShown } from '../../decisions/sectorZeroTools';
 import { LOCALE, t, tData } from '../../localization/runtime';
 import {
   getOffer,
@@ -109,8 +108,6 @@ export interface DiploWindowHost {
   playerOrder(action: Action): boolean;
   /** Подсказка при первом открытии окна. */
   maybeIntro(id: string): void;
-  /** Забег Sector Zero прячет инструменты основной игры, шпионаж в их числе. */
-  sectorZeroToolsHidden(): boolean;
   /** Метка провинции через сервер. */
   sendProvincePing(loc: string, label: string): void;
   /** Перелететь к миру, оставив выбор игрока. */
@@ -196,13 +193,10 @@ function playerCardHtml(): string {
     row(t('card.faction'), esc(faction)) +
     row(t('card.worlds'), String(worlds)) +
     row(t('card.units'), String(units)) +
-    // В забеге Sector Zero очков нет (`victoryPointsShown`).
-    (victoryPointsShown(game.sectorZeroToolsHidden())
-      ? row(
+    row(
           t('card.score'),
           `${score} / ${SCORE_LIMIT}${need === 0 ? ' · ★ ' + t('card.score.goal') : ''}`,
-        )
-      : '') +
+    ) +
     `</div><div class="pc-sec">${t('card.combat')}</div><div class="pc-stats">` +
     row(t('card.kills'), kfmt(killStats.destroyed)) +
     row(t('card.losses'), kfmt(killStats.lost)) +

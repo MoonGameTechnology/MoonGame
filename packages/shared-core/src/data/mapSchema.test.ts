@@ -12,6 +12,10 @@ function readMap(name: string): unknown {
   return JSON.parse(readFileSync(path.join(repoRoot, 'data', 'maps', name), 'utf8'));
 }
 
+function mapWithDifficulty(): unknown {
+  return JSON.parse(readFileSync(new URL('../testkit/difficulty.json', import.meta.url), 'utf8'));
+}
+
 describe('map schema (map-roadmap.md M1.1)', () => {
   it('parses the shipped example map and applies defaults', () => {
     const map = parseMatchMap(readMap('skirmish-1.json'));
@@ -150,10 +154,8 @@ describe('shipped maps resolve against the shipped catalogue', () => {
       'white_dwarf',
       'yellow_dwarf',
     ].sort());
-    // Тестовая дуэльная карта (`duel-testbed`, заказ владельца 2026-09-25) выкладывает
-    // каталог ЦЕЛИКОМ, поэтому набор видов на шипнутых картах теперь равен каталогу.
-    // Впервые с неё пришли пять: `black_hole`, `debris_field`, `empty`, `neutral_base`,
-    // `void_station`.
+    // Only the engine fixture seeds a station. In playable maps the player builds it.
+    expect(data.sectorKinds.void_station).toBeDefined();
     expect([...kinds].sort()).toEqual([
       // Плазменное кольцо вокруг чёрной дыры «Бездны» (`ffa-50`, владелец 2026-11-10):
       // непроходимо, как разлом; на тестовых картах стоит вместо одного из разломов.
@@ -192,9 +194,6 @@ describe('shipped maps resolve against the shipped catalogue', () => {
       // её класс — местность из семьи `star`.
       'star',
       'stellar_wind',
-      // Учебный полигон (`training-1`, §14): передовой пост противника и наблюдательная
-      // станция с маяком — орбитальные станции, место, а не узел-дорога.
-      'void_station',
     ]);
     // `empty` на БОЕВЫХ картах НЕ стоит — решение владельца (22 сентября): «развилки не
     // создают отдельную провинцию, и перекрёстки тоже не обязательно должны создавать
@@ -224,18 +223,13 @@ describe('shipped maps resolve against the shipped catalogue', () => {
   });
 });
 
-/**
- * PVR-6.32 — старт главы по сложности забега (решение владельца 2026-09-26): на обычном
- * Рое у игрока в главе I гарнизон дома 6 вместо 9 и +6 крейсеров. Карта объявляет это
- * сама, блоком `difficultyStart`; `mapForDifficulty` заменяет им гарнизоны и флоты до
- * сборки мира.
- */
-describe('старт главы по сложности (PVR-6.32)', () => {
+/** Карта может заменить отдельные гарнизоны и флоты до сборки мира. */
+describe('стартовые силы по уровню сложности', () => {
   const data = loadGameData((name) => JSON.parse(readFileSync(path.join(repoRoot, 'data', name), 'utf8')));
   const count = (stacks: Array<{ count: number }>): number => stacks.reduce((n, u) => n + u.count, 0);
 
-  it('глава I на обычном Рое: гарнизон дома 6 вместо 9, во втором флоте 5 крейсеров вместо 2', () => {
-    const base = parseMatchMap(readMap('pve-1.json'));
+  it('меняются только указанные гарнизон и второй флот', () => {
+    const base = parseMatchMap(mapWithDifficulty());
     const weak = mapForDifficulty(base, 'weak');
     expect(count(base.sectors.home_a!.garrison)).toBe(9);
     expect(count(weak.sectors.home_a!.garrison)).toBe(6);
@@ -247,8 +241,8 @@ describe('старт главы по сложности (PVR-6.32)', () => {
     expect(weak.sectors.hive).toEqual(base.sectors.hive);
   });
 
-  it('матёрый Рой и забег без сложности играют базовый старт — ту же карту', () => {
-    const base = parseMatchMap(readMap('pve-1.json'));
+  it('для сложности без замены используется базовая карта', () => {
+    const base = parseMatchMap(mapWithDifficulty());
     expect(mapForDifficulty(base, 'strong')).toBe(base);
     expect(mapForDifficulty(base, undefined)).toBe(base);
     // Имя, совпавшее с полем прототипа, — не сложность: блока под него нет.
@@ -256,19 +250,19 @@ describe('старт главы по сложности (PVR-6.32)', () => {
   });
 
   it('карту на входе не мутирует', () => {
-    const base = parseMatchMap(readMap('pve-1.json'));
+    const base = parseMatchMap(mapWithDifficulty());
     const before = JSON.stringify(base);
     mapForDifficulty(base, 'weak');
     expect(JSON.stringify(base)).toBe(before);
   });
 
-  it('карта без блока получает пустой, а глава I проходит проверку целиком', () => {
+  it('карта без блока получает пустой, а корректный блок проходит проверку целиком', () => {
     expect(parseMatchMap(readMap('skirmish-1.json')).difficultyStart).toEqual({});
-    expect(validateMatchMap(parseMatchMap(readMap('pve-1.json')), data)).toEqual([]);
+    expect(validateMatchMap(parseMatchMap(mapWithDifficulty()), data)).toEqual([]);
   });
 
   it('опечатка в блоке — ошибка карты, а не молча базовый старт', () => {
-    const raw = readMap('pve-1.json') as Record<string, unknown>;
+    const raw = mapWithDifficulty() as Record<string, unknown>;
     const bad = parseMatchMap({
       ...raw,
       difficultyStart: {

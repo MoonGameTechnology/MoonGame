@@ -23,20 +23,12 @@ import { t } from '../../localization/runtime';
 import { capitalProgress, provinceShare } from '../../decisions/capitalProgress';
 import type { ControlCounterView } from '../../decisions/controlCounter';
 import { controlRoster } from '../../decisions/controlRoster';
-import { allyPanelView } from '../../decisions/allyPanel';
 import { devourSieges } from '../../decisions/devourSiege';
-import type { MissionRow } from '../../decisions/missionView';
 import { tempoOf } from '../../decisions/phoneSpeed';
-import { refugeThreats } from '../../decisions/refugeThreat';
-import { runClockText } from '../../decisions/runClock';
-import type { RunPauseEvent } from '../../decisions/runPause';
-import { RUN_SPEED_DEV } from '../../decisions/runTempo';
 import { swarmDossier } from '../../decisions/swarmDossier';
 import { swarmJournal } from '../../decisions/swarmJournal';
-import { swarmLoreKnown } from '../../decisions/swarmLore';
 import { waveReadout } from '../../decisions/waveReadout';
 import { hourBucket } from './alerts';
-import { ALLY_EMBLEM } from './allyScreen';
 import { attentionTotal, countShown, myBattleCount, railBadge } from './attentionBadges';
 import { note } from './eventFeed';
 import { countdownHMS, esc, flowPer, flowRate, kfmt } from './format';
@@ -46,7 +38,7 @@ import { LIVE_SLOT, liveTimerHtml, liveTipAttrs, patchLiveTimers } from './liveT
 import { RES_SVG } from './icons';
 import { initControlPanel, type ControlPanel } from './controlPanel';
 import { jumpTo, jumpToPing } from './mapCamera';
-import { fleetSeen, known, vision } from './mapFog';
+import { known, vision } from './mapFog';
 import { displayOf, speedbarRestartShown, speedbarShown, timeControlsShown } from './matchExits';
 import { unreadMsgs } from './messageLog';
 import { NET, netWorld } from './netSession';
@@ -62,9 +54,6 @@ import {
   flowSign,
   stockText,
 } from './resourceChip';
-import { sectorProgress } from './sectorProfile';
-import { isSectorZeroRun, sectorDevActive, sectorRunActive } from './sectorRun';
-import { runWallet } from './sectorZeroShell';
 import { saveSolo, soloSaveActive } from './soloCheckpoint';
 import { atLimit, callsign, liveStanding, standingShown, topSignature } from './standingLine';
 import { stewFmtDur } from './stewardScreen';
@@ -92,12 +81,6 @@ export interface TopBarHost {
   setSpeed(speed: number): void;
   /** Продолжить без нагона: реальное время паузы мир не отыгрывает. */
   restartRealClock(): void;
-  /** Пауза забега показана: «‖» полосы идёт через её правило. */
-  runPauseShown(): boolean;
-  /** Повод паузы забега. */
-  runPauseEvent(event: RunPauseEvent): void;
-  /** Инструменты сессии убраны: идёт забег Sector Zero. */
-  toolsHidden(): boolean;
   /** Порог очков победы этого матча. */
   scoreLimit(): number;
   /** Позывной из поля ввода. */
@@ -113,25 +96,15 @@ export interface TopBarHost {
   aiSeats(): number;
   /** Разработчик включил управление временем. */
   speedControl(): boolean;
-  /** Идёт обучение первого матча: полоса несёт его ×300 (`matchExits.ts`, правило 7). */
+  /** Идёт обучение первого матча: полоса несёт его ×300 (`matchExits.ts`, правило 6). */
   lessonSpeed(): boolean;
   /** Кнопка скорости телефона. */
   phoneSpeed(): Pick<ReturnType<typeof initPhoneSpeed>, 'sync'>;
   /** Значки «Событий» и «Ещё» телефона. */
   phoneBadges(battles: number, unread: number): void;
-  /** Чип союзника мигает. */
-  allyPulsing(): boolean;
-  /** Чип союзника мигает: союзник докладывает об угрозе. */
-  pulseAlly(): void;
-  /** Окно союзника. */
-  openAlly(): void;
-  /** Панель задач забега. */
-  toggleMissions(): void;
-  /** Открыта ли панель задач забега. */
-  missionsOpen(): boolean;
   /** Карточка ресурса. */
   openResource(key: string): void;
-  /** Перезапуск: к выбору ботов или в меню Sector Zero. */
+  /** Перезапуск одиночной партии. */
   restart(): void;
 }
 
@@ -140,7 +113,6 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
 // Кеши шапки: узел перерисовывается, только когда его разметка или текст изменились.
 let lastClockText = '';
-let lastClockHead = '';
 let lastTopText = ''; // row-1 dirty check (nick / standing / score / day / countdown)
 let lastHudHtml = '';
 let lastAlertText = '';
@@ -259,7 +231,7 @@ export function renderSwarmDossier(now = performance.now()): void {
   const html = swarmDossierHtml(
     contacts,
     swarmJournal(s.swarmJournal?.[ME]),
-    swarmLoreKnown(sectorProgress, sectorRunActive),
+    true,
     game.placeName,
   );
   if (html !== lastSwarmDossierHtml) {
@@ -275,7 +247,6 @@ export function renderSwarmDossier(now = performance.now()): void {
 }
 
 // --- status line, top-bar row 1, purse and badges -------------------------------------------
-let devlineHead: HTMLElement;
 let devlineTail: HTMLElement;
 let purse: HTMLElement;
 let tbName: HTMLElement;
@@ -325,9 +296,8 @@ function patchText(el: HTMLElement, text: string): void {
 
 /**
  * Кадр шапки: строка статуса и входы в досье Роя, ряд 1, плашки ресурсов и значки внимания.
- * `missions` — строки задач забега этого кадра: их же получают панель задач и комиксы.
  */
-export function renderTopBar(missions: MissionRow[]): void {
+export function renderTopBar(): void {
   const s = game.world();
   const ME = game.me();
   // Day + countdown live in the #daycard, victory progress in the #tbscore chip
@@ -357,12 +327,6 @@ export function renderTopBar(missions: MissionRow[]): void {
                 `<span class="dl-full">${t('hud.wave.next', { in: liveTimerHtml(wave.nextAt, 'hms') })}</span>` +
                 `<span class="dl-short">${liveTimerHtml(wave.nextAt, 'hms')}</span>`
         }</span>`;
-  // ЗАДАЧИ ЗАБЕГА (решение владельца 2026-09-22). Прогресс считается ЧИСТЫМ предикатом по
-  // текущему состоянию, поэтому живая строка не стоит ни нового поля в состоянии, ни
-  // события: тот же `missionProgress`, что платит в конце, отвечает и здесь, каждый кадр.
-  // Видимы только задачи ЭТОГО забега — запас главы минус закрытое навсегда (PVR-5.3).
-  // Чип — кнопка панели задач (заказ владельца 2026-09-24): список прятался в подсказке
-  // при наведении, и на телефоне его не было видно вовсе.
   // PVR-4.7: осада «Поглощения мира» над своим миром — и в строке статуса: на карте отсчёт
   // может заслонить флот, здесь он читается всегда. На телефоне — только знак и время.
   const siegeHtml = devourSieges(s, ME)
@@ -374,18 +338,6 @@ export function renderTopBar(missions: MissionRow[]): void {
       return `<span class="dl-siege${tip ? ' pn-tip' : ''}"${tip}>☠ <span>${esc(place)} </span>${liveTimerHtml(m.until, 'hms')}</span>`;
     })
     .join('');
-  const missionsDone = missions.filter((m) => m.complete).length;
-  const missionHtml =
-    missions.length === 0
-      ? ''
-      : `<button type="button" class="dl-missions" data-missions="1" aria-expanded="${game.missionsOpen()}" title="${t('hud.missions.title')}"><i aria-hidden="true">⚑</i><span>${t('hud.missions.label')}</span><b>${missionsDone}/${missions.length}</b></button>`;
-  // Глава IV (PVR-7.5): чип «⬡ Союзник · шаг операции» — вход в окно связи, только после
-  // встречи. После самой встречи он мигает, пока игрок его не заметит.
-  const allyView = sectorRunActive ? allyPanelView(s, ME, data) : null;
-  const allyHtml = allyView
-    ? `<button type="button" class="dl-ally${game.allyPulsing() ? ' pulse' : ''}" data-ally-open="1" title="${esc(t('ally.title'))}">` +
-      `<i aria-hidden="true">${ALLY_EMBLEM}</i><span>${esc(t('ally.label'))}</span><b>${esc(t(`ally.step.${allyView.step}`))}</b></button>`
-    : '';
   // BAL-19: планеты места и лимит управления сразу за часами. Сверх лимита чип красный, как
   // фишка «Вне управления» в окне мира; нажатие открывает список планет с правилом.
   const control = game.control();
@@ -394,21 +346,10 @@ export function renderTopBar(missions: MissionRow[]): void {
     ? `<button type="button" class="dl-control${control.over > 0 ? ' over' : ''}" data-control="1" aria-expanded="${controlPanel.isOpen()}" title="${esc(t('hud.control.title'))}">` +
       `<i aria-hidden="true">⊙</i><span>${esc(t('hud.control.label'))}</span><b>${control.planets}/${control.limit}</b></button>`
     : '';
-  // Часы есть только в забеге: там они показывают, сколько забег идёт, в тех же реальных
-  // минутах, что и все его таймеры. В партии время суток уже читается с карточки дня (день и
-  // отсчёт до следующего), и вторые часы рядом дублировали её (аудит 2026-11-20, пункт 13).
-  const clockHtml = isSectorZeroRun() ? `<span id="clock">${runClockText(s.time)}</span>` : '';
-  if (clockHtml !== lastClockHead) {
-    devlineHead.innerHTML = clockHtml;
-    lastClockHead = clockHtml;
-  }
   const statusHtml =
     controlHtml +
-    missionHtml +
-    allyHtml +
     siegeHtml +
     waveHtml +
-    (!__PLAYER_BUILD__ && sectorDevActive ? `<span>${t('sandbox.dev.active')}</span>` : '') +
     (soloResumable()
       ? `<button type="button" data-solo-play="1">${t('solo.save.play')}</button>`
       : '') +
@@ -450,7 +391,6 @@ export function renderTopBar(missions: MissionRow[]): void {
   const eta = countdownHMS(DAY - (s.time % DAY));
   // Шапка забега (решение владельца 2026-09-24): вместо эмблемы, очков и дня — кошелёк
   // профиля, живой: награда или ролик посреди забега видны сразу.
-  runWallet.render();
   const topText = topSignature(nick, myPlace, seats, score, d, eta) +
     `|${capitalCapture}|${capitals.captured}/${capitals.total}`;
   if (topText !== lastTopText) {
@@ -552,8 +492,6 @@ export function renderTopBar(missions: MissionRow[]): void {
 // fog-clean — the fogged state only ever holds fleets the player may see.
 const threatMemory = new Set<string>();
 let threatScanAt = -1;
-/** Флоты главных сил, о курсе которых к докам союзник уже доложил (глава VI, PVR-8.4). */
-const refugeReported = new Set<string>();
 export function updateThreatAlerts(): void {
   const s = game.world();
   const ME = game.me();
@@ -580,21 +518,11 @@ export function updateThreatAlerts(): void {
       a.node,
     );
   }
-  // Глава VI (PVR-8.4, §8.7): союзник докладывает наблюдаемую угрозу месту эвакуации —
-  // видимый курс главных сил к найденным докам, один раз на флот (`refugeThreat.ts`). Чип
-  // «⬡ Союзник» мигает: в окне связи ждёт его предложение охранять доки (PVR-8.5).
-  const toRefuge = refugeThreats(s, ME, fleetSeen, refugeReported);
-  for (const th of toRefuge) refugeReported.add(th.fleetId);
-  if (toRefuge.length > 0) {
-    note(t('refuge.threat'), toRefuge[0]!.at);
-    game.pulseAlly();
-  }
 }
 /** Смена матча: id миров и флотов повторяются, и старый эпизод не должен глушить новую тревогу. */
 export function resetThreatAlerts(): void {
   threatMemory.clear(); // node ids repeat across matches — a stale episode must not mute a real alert
   threatScanAt = -1;
-  refugeReported.clear(); // id флотов карты повторяются от забега к забегу
 }
 
 // --- speedbar -----------------------------------------------------------------------------
@@ -605,9 +533,7 @@ let speedbarEl: HTMLElement;
 /** Множитель «×N», на который настроена пара «играть / ускорить», — его пишет кнопка скорости
  *  телефона (UIX-3.2): у ряда нет чипа на каждый множитель настройки матча (×2, ×5, ×300). */
 let timeMult = 1;
-/** ▶▶▶ дев-забега; в игроцкой сборке кнопки нет. */
-let devFastBtn: HTMLElement | null = null;
-/** Фишка «×300» обучения первого матча (`matchExits.ts`, правило 7). */
+/** Фишка «×300» обучения первого матча (`matchExits.ts`, правило 6). */
 let lessonChip: HTMLElement | null = null;
 
 /** Подсветить кнопку полосы, темп которой идёт сейчас. */
@@ -622,12 +548,6 @@ function markSpeed(): void {
 // …), and fast-forward (▶▶) runs at 3× the chosen play. The play/fast buttons carry the
 // live values so pause→resume returns to the chosen pace, not the default.
 export const PLAY_BASE = 1 / 3600; // game-hours per real second; 1/3600 ⇒ 1 game-hour per real hour (×1 = wall-clock)
-/**
- * Настроить пару «играть / ускорить». `fastMult` отдельным параметром, потому что у
- * ЗАБЕГА своё отношение между ними: обычной партии ускорение втрое только помогает, а
- * забег на нём проскакивает нижнюю границу прохождения (PVR-2.2). По умолчанию — прежние
- * втрое, так что для всех остальных вызовов ничего не изменилось.
- */
 export function applyTimeSpeed(mult: number, fastMult: number = mult * 3): void {
   const play = PLAY_BASE * mult;
   timeMult = mult;
@@ -676,33 +596,26 @@ export function renderSpeedbar(): void {
     restartBtn.style.display = restart;
     restartSep.style.display = restart;
   }
-  // Правило 6 (`matchExits.ts`): в забеге полоса несёт только его темп — ▶ и ▶▶.
-  const run = game.toolsHidden();
-  speedbarEl.classList.toggle('spd-run', run);
-  const devHidden = !(run && sectorDevActive);
-  if (devFastBtn && devFastBtn.hidden !== devHidden) devFastBtn.hidden = devHidden;
   const lesson = game.lessonSpeed() && !netWorld;
   if (lessonChip) {
     const chip = displayOf(lesson);
     if (lessonChip.style.display !== chip) lessonChip.style.display = chip;
   }
   const showSpdCtl = displayOf(
-    timeControlsShown(pcUi(), game.speedControl(), netWorld, run, lesson),
+    timeControlsShown(pcUi(), game.speedControl(), netWorld, lesson),
   );
   if (spdCtl && spdCtl.style.display !== showSpdCtl) spdCtl.style.display = showSpdCtl;
   const showBar = displayOf(speedbarShown(pcUi(), showSpdCtl === '', restartShown));
   if (speedbarEl && speedbarEl.style.display !== showBar) speedbarEl.style.display = showBar;
   // Телефон прячет полосу за кнопкой скорости (UIX-3.2): кнопка есть, пока есть управление
-  // временем; на ней темп по скорости мира и множитель партии (в забеге множителей нет).
-  const devRate = devFastBtn && !devFastBtn.hidden ? Number(devFastBtn.dataset.speed) : undefined;
+  // временем; на ней темп по скорости мира и множитель партии.
   game.phoneSpeed().sync(
     game.mobile() && game.inMatch() && showSpdCtl === '' && showBar === '',
     tempoOf(game.speed(), {
       play: Number($('spd-play').dataset.speed),
       fast: Number($('spd-fast').dataset.speed),
-      dev: devRate,
     }),
-    run ? null : timeMult,
+    timeMult,
     soloResumable() ? resumeSolo : null,
   );
 }
@@ -773,7 +686,6 @@ export function initTopBar(host: TopBarHost): void {
   // Строка статуса рисуется двумя частями — часы и остальное (`game-client/styles/`, обе части
   // `display: contents`). Между ними стояла пауза забега (`YAG-6.2`); по решению владельца
   // 2026-09-24 она живёт в полосе скорости рядом с ▶ и ▶▶ — «там ей логичнее находиться».
-  devlineHead = $('devline-head');
   devlineTail = $('devline-status');
   $('devline').addEventListener('click', (event) => {
     if ((event.target as Element).closest('[data-solo-play]')) {
@@ -782,14 +694,6 @@ export function initTopBar(host: TopBarHost): void {
     }
     if ((event.target as Element).closest('[data-solo-save]')) {
       saveSolo(true);
-      return;
-    }
-    if ((event.target as Element).closest('[data-missions]')) {
-      game.toggleMissions();
-      return;
-    }
-    if ((event.target as Element).closest('[data-ally-open]')) {
-      game.openAlly();
       return;
     }
     if ((event.target as Element).closest('[data-control]')) {
@@ -857,12 +761,6 @@ export function initTopBar(host: TopBarHost): void {
   speedbarEl = $('speedbar');
   for (const b of Array.from(document.querySelectorAll('[data-speed]'))) {
     b.addEventListener('click', () => {
-      // Пауза забега — через его правило (`YAG-6.2`): оно помнит темп для продолжения, а уход
-      // со страницы и пауза площадки говорят с тем же правилом. «‖» на паузе продолжает.
-      if (b.id === 'spd-pause' && game.runPauseShown()) {
-        game.runPauseEvent('toggle');
-        return;
-      }
       game.setSpeed(Number((b as HTMLElement).dataset.speed));
       markSpeed();
     });
@@ -872,11 +770,7 @@ export function initTopBar(host: TopBarHost): void {
   for (const b of Array.from(document.querySelectorAll('[data-mult]'))) {
     b.addEventListener('click', () => applyTimeSpeed(Number((b as HTMLElement).dataset.mult)));
   }
-  // ▶▶▶ дев-забега (заказ владельца 2026-09-24) — свой постоянный темп: пара «играть /
-  // ускорить» его не трогает. В игроцкой сборке кнопки нет вовсе (`<!--dev-only-->`).
-  devFastBtn = document.getElementById('spd-dev');
   lessonChip = document.getElementById('spd-lesson');
-  if (devFastBtn) devFastBtn.dataset.speed = String(PLAY_BASE * RUN_SPEED_DEV);
   // Restart → back to the skirmish setup (bot selection). The speedbar button serves the
   // no-bots sandbox; the end-banner button (delegated) serves a finished bot match.
   // Player build: the button is stripped with the rest of the time controls (no skirmish).

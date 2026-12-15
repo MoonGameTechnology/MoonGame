@@ -833,14 +833,6 @@ describe('REFM-218 — сброс пароля по ссылке', () => {
     await settle();
   });
 
-  it('в архиве площадки сцены сброса нет: ссылка ничего не открывает', async () => {
-    vi.stubGlobal('__SECTOR_ZERO_ONLY__', true);
-    const { pages } = await boot();
-    pages.openReset('tok-1');
-    click('cresetgo');
-    await settle();
-    expect([stages(), href, calls]).toEqual([[], 'https://game.test/?reset=tok-1', []]);
-  });
 });
 
 describe('REFM-218 — проводка в main.ts', () => {

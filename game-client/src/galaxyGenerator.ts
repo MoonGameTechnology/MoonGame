@@ -22,9 +22,6 @@ import team3Kit from '../../data/maps/team-3v3.json';
 import ffa20Kit from '../../data/maps/ffa-20.json';
 import ffa50Kit from '../../data/maps/ffa-50.json';
 
-/** Sector Zero's archive leaves the two large FFA maps out (`mapCatalog.ts`, YAG-1.1c). */
-declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
-const LARGE_KITS = typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__;
 
 /** Boards the generator builds (`data/mapgen.json` → boards). Each reuses a published map
  *  as its kit — sides, start kit, rules and inhabitants; that map is also the fallback for
@@ -38,7 +35,8 @@ const KIT_JSON: Record<string, unknown> = {
   'ffa-4': ffaKit,
   'team-2v2': team2Kit,
   'team-3v3': team3Kit,
-  ...(LARGE_KITS ? {} : { 'ffa-20': ffa20Kit, 'ffa-50': ffa50Kit }),
+  'ffa-20': ffa20Kit,
+  'ffa-50': ffa50Kit,
 };
 const kits = new Map<string, MatchMap>();
 export function kitOf(id: string): MatchMap {

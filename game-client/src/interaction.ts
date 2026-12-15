@@ -18,7 +18,6 @@
  * окна (сколько кораблей отделить, план десанта) правится на месте: это данные окна, а не
  * то, открыто ли оно.
  */
-import type { AllyOrderKind } from '../../decisions/allyPanel';
 import {
   AIMS,
   type Flag,
@@ -54,7 +53,6 @@ export interface Armed {
      *  ангара. `from` тогда — база вылета: от неё ядро меряет радиус удара и патруля. */
     strikeId?: string;
   };
-  allyAim: AllyOrderKind;
   rallyAim: string;
   squadMerge: { from: string };
   cmdMore: true;
@@ -100,8 +98,6 @@ export let heroSpawnAim: string | null = null;
  *  свою базу, куда эскадра перелетит. Флаг один, потому что у всех трёх приказов одна
  *  база, круг дальности вокруг неё и одни правила взвода и сброса. */
 export let strikeAim: Armed['strikeAim'] | null = null;
-/** Глава IV (PVR-7.5): взведённый приказ союзнику — следующий тап по карте выбирает цель. */
-export let allyAim: AllyOrderKind | null = null;
 /** Точка сбора (RALLY-1) взведена из панели мира: держит id мира-верфи, следующий тап по
  *  своему миру ставит её цель. */
 export let rallyAim: string | null = null;
@@ -161,7 +157,6 @@ const WRITE: { [F in Flag]: (value: Armed[F] | null) => void } = {
   heroAim: (v) => void (heroAim = v),
   heroSpawnAim: (v) => void (heroSpawnAim = v),
   strikeAim: (v) => void (strikeAim = v),
-  allyAim: (v) => void (allyAim = v),
   rallyAim: (v) => void (rallyAim = v),
   squadMerge: (v) => void (squadMerge = v),
   cmdMore: (v) => void (cmdMore = v !== null),
@@ -182,7 +177,6 @@ const READ: Record<Flag, () => unknown> = {
   heroAim: () => heroAim,
   heroSpawnAim: () => heroSpawnAim,
   strikeAim: () => strikeAim,
-  allyAim: () => allyAim,
   rallyAim: () => rallyAim,
   squadMerge: () => squadMerge,
   cmdMore: () => cmdMore,

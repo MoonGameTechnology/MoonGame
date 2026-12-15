@@ -1,7 +1,8 @@
 import { currencyHtml } from './currencyIcons';
-import { contribution } from '../../decisions/sectorZeroWorkshop';
+
 import {
   buildModuleCopies,
+  moduleContribution as contribution,
   type ArsenalItem,
 } from '../../packages/shared-core/src/index';
 import type {
