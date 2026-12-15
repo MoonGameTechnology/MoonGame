@@ -103,7 +103,7 @@ export function drawFleetBadges(
     reserveFlightBadge(box.x, box.y, box.w, box.h);
   }
   reserveHitBadges(boxes);
-  if (tip && !boxes.get(tip.id)?.model.effects.length) dismissGaugeTip();
+  if (tip) refreshGaugeTip();
 }
 
 interface BadgeHit {
@@ -133,7 +133,13 @@ export function badgeHit(x: number, y: number, touch: boolean): BadgeHit | null 
   return best;
 }
 
-let tip: { id: string; index: number; node: HTMLElement; timer: number } | null = null;
+interface GaugeTip extends BadgeHit {
+  node: HTMLElement;
+  canvas: HTMLCanvasElement;
+  timer: number;
+  effects?: FleetGauge['effects'];
+}
+let tip: GaugeTip | null = null;
 export function dismissGaugeTip(): void {
   if (!tip) return;
   clearTimeout(tip.timer);
@@ -149,20 +155,33 @@ export function showGaugeTip(
   canvas: HTMLCanvasElement,
   touch: boolean,
 ): void {
-  if (tip && hit && tip.id === hit.id && tip.index === hit.index) return;
+  if (tip && hit && tip.id === hit.id && tip.index === hit.index) return refreshGaugeTip();
   dismissGaugeTip();
   if (!hit || hit.index < 0) return;
-  const box = boxes.get(hit.id);
-  if (!box) return;
-  const items = box.model.effects.slice(hit.index, hit.index === 2 ? undefined : hit.index + 1);
-  if (!items.length) return;
+  if (!boxes.get(hit.id)?.model.effects[hit.index]) return;
   const node = document.createElement('div');
   node.className = 'termtip';
   node.setAttribute('role', 'tooltip');
   node.style.pointerEvents = 'none';
   node.style.whiteSpace = 'pre-line';
-  node.textContent = items.map(effectText).join('\n');
   document.body.appendChild(node);
+  tip = { ...hit, node, canvas, timer: touch ? window.setTimeout(dismissGaugeTip, 4000) : 0 };
+  refreshGaugeTip();
+}
+
+// Refresh from the same cached reading as the icon, even with a stationary pointer.
+// Retain the original timeout on touch and skip DOM work for unchanged text.
+function refreshGaugeTip(): void {
+  if (!tip) return;
+  const { id, index, node, canvas } = tip;
+  const box = boxes.get(id);
+  if (!box?.model.effects[index]) return dismissGaugeTip();
+  if (box.model.effects === tip.effects) return;
+  tip.effects = box.model.effects;
+  const items = tip.effects.slice(index, index === 2 ? undefined : index + 1);
+  const text = items.map(effectText).join('\n');
+  if (node.textContent === text) return;
+  node.textContent = text;
   const r = canvas.getBoundingClientRect();
   const at = anchoredPopover(
     { left: r.left + box.x, top: r.top + box.y, width: box.w, height: box.h },
@@ -171,5 +190,4 @@ export function showGaugeTip(
   );
   node.style.left = at.left + 'px';
   node.style.top = at.top + 'px';
-  tip = { ...hit, node, timer: touch ? window.setTimeout(dismissGaugeTip, 4000) : 0 };
 }

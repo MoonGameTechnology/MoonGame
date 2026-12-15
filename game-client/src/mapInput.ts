@@ -739,12 +739,22 @@ const ptXY = (ev: { clientX: number; clientY: number }) =>
     game.vw(),
     game.vh(),
   );
+// A badge moves with its ship. Re-read both its hit box and the owner when a hold matures.
+function ownFleetAtPress(x: number, y: number, touch: boolean) {
+  const { fleets } = game.world();
+  const me = game.me();
+  const mine = (f: Fleet) => f.owner === me && !isOrdnanceFleet(f, data);
+  const badge = badgeHit(x, y, touch);
+  if (badge?.index === -1) {
+    const f = fleets[badge.id];
+    return f && mine(f) ? f : null;
+  }
+  return nearestHit(Object.values(fleets).filter(mine), fleetAnchor, x, y, pickRadius(touch));
+}
 function pointerDown(ev: PointerEvent): void {
   dismissGaugeTip();
   // Правая кнопка мыши — не выбор и не рамка: её жест «Курс сюда» берёт `rightClick`.
   if (ev.pointerType === 'mouse' && ev.button === 2) return;
-  const s = game.world();
-  const ME = game.me();
   const MOBILE = game.mobile();
   flushPinch();
   holdCam(); // карта под пальцем: возврат от края встаёт, жест ведёт камеру дальше
@@ -758,14 +768,7 @@ function pointerDown(ev: PointerEvent): void {
     multiTouched = false; // новый жест — пока однопальцевый
     // Кто из троих претендентов забирает этот жест — решает `pressIntent.ts`
     // (REFM-55): там же правило «Shift над своим флотом — добор, а не рамка».
-    const overBadge = badgeHit(p.x, p.y, tapByTouch);
-    const overOwnFleet = (overBadge?.index === -1 && s.fleets[overBadge.id]?.owner === ME) || !!nearestHit(
-      Object.values(s.fleets).filter((f) => f.owner === ME && !isOrdnanceFleet(f, data)),
-      fleetAnchor,
-      p.x,
-      p.y,
-      pickRadius(ev.pointerType === 'touch'),
-    );
+    const overOwnFleet = !!ownFleetAtPress(p.x, p.y, tapByTouch);
     const intent = pressIntent({
       touch: ev.pointerType === 'touch',
       shift: ev.shiftKey,
@@ -797,15 +800,7 @@ function pointerDown(ev: PointerEvent): void {
         if (!mapHold.matured) return;
         navigator.vibrate?.(25);
         // Мир и место — на момент созревания, а не нажатия: за это время мир мог смениться.
-        const mine = nearestHit(
-          Object.values(game.world().fleets).filter(
-            (f) => f.owner === game.me() && !isOrdnanceFleet(f, data),
-          ),
-          fleetAnchor,
-          p.x,
-          p.y,
-          24,
-        );
+        const mine = ownFleetAtPress(p.x, p.y, true);
         if (longPressAction(!!mine) === 'toggle-fleet') {
           game.toggleFleetInSelection(mine!.id); // add / drop from the group
         } else {

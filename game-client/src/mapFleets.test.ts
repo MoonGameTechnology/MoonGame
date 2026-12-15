@@ -369,6 +369,30 @@ describe('REFM-235 — флоты на карте', () => {
     expect(fleets.fleetBadgeBox(f.id)?.model.effects).toEqual([]);
   });
 
+  it('обновляет подсказку под неподвижной мышью и закрывает её при исчезновении эффекта', async () => {
+    const { fleets, env, patchFleet } = await boot();
+    const { showGaugeTip } = await import('./fleetBadges');
+    const id = 'p1-1';
+    env.world = { ...env.world, forcedMarch: { [id]: true } };
+    fleets.drawFleets(0, LOD());
+    const node = { textContent: '', style: {}, setAttribute() {}, remove: vi.fn(), offsetWidth: 140, offsetHeight: 40 };
+    vi.stubGlobal('document', { ...document, createElement: () => node, body: { appendChild() {} } });
+    vi.stubGlobal('innerWidth', 1600);
+    vi.stubGlobal('innerHeight', 900);
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as HTMLCanvasElement;
+    showGaugeTip({ id, index: 0 }, canvas, false);
+    const initial = node.textContent;
+    expect(initial).not.toBe('');
+    env.world = { ...env.world, forcedMarch: {} };
+    patchFleet(id, { retreatHasteUntil: env.world.time + HOUR });
+    fleets.drawFleets(1, LOD());
+    expect(node.textContent).not.toBe(initial);
+    expect(node.remove).not.toHaveBeenCalled();
+    patchFleet(id, { retreatHasteUntil: env.world.time });
+    fleets.drawFleets(2, LOD());
+    expect(node.remove).toHaveBeenCalledOnce();
+  });
+
   it('щит рисует кольцо вокруг силуэта и не у флагмана; крыло на борту в счёт кораблей не входит', async () => {
     const { fleets, frame, game, glyphs, fleet, putFleet, keepFleets, hullScale } = await boot();
     const shielded = { unit: 'cruiser', count: 2, modules: ['shield_booster'] };
