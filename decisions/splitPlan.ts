@@ -33,6 +33,8 @@
  *    перегруз, как бросить десант. Без них кнопка горела, а сервер отвечал отказом.
  */
 
+import type { GameData } from '../packages/shared-core/src/data/schemas';
+import { effectiveStats } from '../packages/shared-core/src/util/loadout';
 import { loadoutKey, moduleValueKey } from '../packages/shared-core/src/util/stacks';
 import type { UnitStack } from '../packages/shared-core/src/state/unitStack';
 
@@ -149,6 +151,14 @@ export function splitSlots(
   return out;
 }
 
+/** Пустой массив выбирает голый корпус. Без modules старые приказы выбирают любой. */
+export function splitShipTake(slot: SplitSlot, count: number) {
+  return {
+    unit: slot.unit, count, modules: [...(slot.modules ?? [])],
+    ...(slot.modules?.length ? { moduleKey: moduleValueKey(slot) } : {}),
+  };
+}
+
 /** Пересчёт отбора под живые слоты (правило 1): исчезнувший стек уходит и из отбора. */
 export function normalizeSlotTake(
   take: Readonly<Record<string, number>>,
@@ -227,6 +237,19 @@ export function cargoSplit(
     keptMachines,
     fits: takenUsed <= takenCapacity && keptUsed <= keptCapacity,
   };
+}
+
+/** Оба клиента проверяют трюм по снимку оснащения корабля, включая прокачку. */
+export function fleetSplitCargo(
+  slots: readonly SplitSlot[],
+  take: Readonly<Record<string, number>>,
+  data: GameData,
+  keptMachines: number,
+): CargoSplit {
+  return cargoSplit(slots, take, (unit, _modules, slot) => {
+    const def = data.units[unit];
+    return def ? effectiveStats(def, slot, data).cargoCapacity ?? 0 : 0;
+  }, unit => data.units[unit]?.stats.cargoSize ?? 1, keptMachines);
 }
 
 /** Можно ли подтверждать раскол: корабли делятся честно (правила 3–4) И десант влезает

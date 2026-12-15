@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { shippedGameData } from './bundle';
 import {
-  createInitialState, createKernel, GAME_MODULES, moduleValueKey, effectiveStats,
+  createInitialState, createKernel, GAME_MODULES, moduleValueKey,
   type GameState, type HandlerContext, type UnitStack,
 } from '../packages/shared-core/src/index';
 import { isValidActionPayload } from '../packages/shared-core/src/actions/payloadSchemas';
@@ -11,7 +11,8 @@ import { hookedDamage } from '../packages/shared-core/src/util/combat';
 import { shipCardModel } from '../decisions/shipCard';
 import { createLoadoutEditor } from '../packages/client/src/loadoutEditor';
 import { fleetRadarRange } from '../packages/shared-core/src/state/visibility';
-import { cargoSplit, splitSlots } from '../decisions/splitPlan';
+import { squadronHullPercent } from '../decisions/squadronHull';
+import { createSplitModel, resolveSplit } from '../packages/client/src/matchHud';
 
 const data = shippedGameData();
 const kernel = createKernel(GAME_MODULES);
@@ -111,6 +112,7 @@ describe('squadron equipment and damage', () => {
     }]);
     expect(hit(10)).toBe(0);
     expect(hullShare(strike.units, strike.damage, data)).toBeCloseTo(1 - 10 / total);
+    expect(squadronHullPercent(strike, data)).toBe(Math.round(100 * (1 - 10 / total)));
     expect(hit(total - 10)).toBe(1);
     expect(strike.units).toEqual([]);
     expect(emit).toHaveBeenCalledWith('career.casualty', expect.objectContaining({ unit: 'interceptor', count: 1 }));
@@ -120,7 +122,10 @@ describe('squadron equipment and damage', () => {
     const light = { unit: 'interceptor', count: 1 };
     const heavy = { unit: 'heavy_striker', count: 1 };
     const { hit, strike } = sortie(reverse ? [heavy, light] : [light, heavy]);
-    expect(hit(20)).toBe(1);
+    expect(hit(5)).toBe(0);
+    expect(squadronHullPercent(strike, data)).toBe(50);
+    expect(hit(15)).toBe(1);
+    expect(squadronHullPercent(strike, data)).toBe(67);
     expect(strike.units).toEqual([heavy]);
     expect(strike.damage).toBe(10);
     expect(hit(20)).toBe(1);
@@ -143,16 +148,19 @@ describe('selecting fitted ships by their actual equipment', () => {
 
   it.each([[plain, 7], [raised, 8], [rare, 10]] as const)('matches capacity for %o', (ship, places) => {
     const state = fleet([rare, plain, raised], places);
-    const { units, landing } = state.fleets.f!;
-    const slots = splitSlots(units, landing);
-    expect(slots).toHaveLength(4);
-    const selected = slots.find(slot => moduleValueKey(slot) === moduleValueKey(ship))!;
-    const take = { [selected.key]: 1, [slots[3]!.key]: places };
-    const plan = cargoSplit(slots, take, (u, _, slot) => effectiveStats(data.units[u]!, slot, data).cargoCapacity ?? 0, () => 1);
-    expect(plan).toMatchObject({ takenCapacity: places, keptCapacity: 25 - places, fits: true });
-    const result = order(state, 'fleet.split', {
-      fleetId: 'f', take: [{ ...plain, moduleKey: moduleValueKey(selected) }], takeLanding: landing,
-    });
+    const { landing } = state.fleets.f!;
+    const start = createSplitModel(state, 'f', 'p1', {}, data);
+    if (!start.ok) throw new Error(start.code);
+    expect(start.rows).toHaveLength(4);
+    const selected = start.rows.find(slot => moduleValueKey(slot) === moduleValueKey(ship))!;
+    const take = { [selected.key]: 1, [start.rows[3]!.key]: places };
+    const plan = createSplitModel(state, 'f', 'p1', take, data);
+    if (!plan.ok) throw new Error(plan.code);
+    expect(plan.cargo).toMatchObject({ takenCapacity: places, keptCapacity: 25 - places, fits: true });
+    const intent = resolveSplit(plan);
+    if (!intent.ok) throw new Error(intent.code);
+    const action = intent.steps[0]!;
+    const result = order(state, action.type, action.payload);
     if (!result.ok) throw new Error(result.code);
     const moved = Object.values(result.state.fleets).find(f => f.id !== 'f')!;
     expect(moved.units).toEqual([ship]);
