@@ -383,8 +383,10 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - Местность — общая среда в мировых координатах (`decisions/terrainEnvironment.ts`, правило —
   [map-visual-continuity-rule.md](map-visual-continuity-rule.md)); мир вне обзора — снимок
   памяти с пометкой «старые данные» (`decisions/worldLook.ts`, `scanMemory.ts`).
-- Корабль — контур по фракции (`shipGlyphs.ts`), флот — силуэт доминанта с плашкой числа
-  (`decisions/fleetTally.ts`); портреты WebP — `shipArt.ts`, `game-client/art/`.
+- Корабль — контур по фракции (`shipGlyphs.ts`), портреты WebP — `shipArt.ts`, `game-client/art/`.
+- За силуэтом флота следует круг с числом кораблей и дугами корпуса и щита. Попадания подсвечивают
+  соответствующую дугу. У своего флота видны эффекты и состав трюма по занимаемым местам
+  (`fleetBadges.ts`, `fleetHoldView.ts`).
 
 **Окна и HUD.**
 - `main.ts` — хозяин мира и проводки; интерфейс разнесён по модулям `init*(host)` с чистыми

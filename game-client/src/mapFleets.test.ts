@@ -18,7 +18,6 @@ import { rgba } from '../../packages/client/src/holoDraw';
 import { MIN_SCALE } from '../../packages/client/src/camera';
 import { mapLod, type MapLod } from '../../packages/client/src/mapLod';
 import { battleBadgePoint } from '../../decisions/battleTap';
-import { fleetAloftPlaces, fleetHolds } from '../../decisions/fleetHolds';
 import { isEmplacementFleet } from '../../decisions/emplacement';
 import { orbitSeats } from '../../decisions/orbitSeats';
 import { bracketStrokes } from './mapShapes';
@@ -290,9 +289,9 @@ const bracketsAt = (calls: Call[], c: XY, r: number) => {
   const first = bracketStrokes(r, 6)[0]!.from;
   return calls.slice(i).some((k) => k.name === 'moveTo' && near(k.args[0] as number, first.x) && near(k.args[1] as number, first.y));
 };
-/** Рамка бейджа счёта флота: `[x, y, ширина, высота]`. */
+/** Outer discs, independent of cargo and effects. */
 const badges = (calls: Call[]) =>
-  calls.filter((k) => k.name === 'fillRect' && k.fill === 'rgba(3,14,22,.88)').map((k) => k.args as number[]);
+  calls.filter(k => k.name === 'arc' && k.args[2] === 18.3).map(k => k.args as number[]);
 /** Заливка корпуса — внешний контур силуэта. */
 const hulls = (calls: Call[]) => calls.filter((k) => k.name === 'fill' && k.args[1] === 'evenodd');
 /** Портреты героев: прямоугольник кадра на экране. */
@@ -330,51 +329,68 @@ describe('REFM-235 — флоты на карте', () => {
     shapes.drawShipShape(ref.ctx, shape, true);
     expect(hull!.args[0]).toBe(ref.named('fill')[0]!.args[0]);
     // Счёт: у флота с героем бейдж висит прямо под флотом, а не от мира наружу.
-    const [badge] = badges(frame.calls);
-    const [bx, by, w, h] = badge!;
-    expect([bx, by]).toEqual([A.x - w! / 2, A.y + 18]);
-    const holds = fleetHolds(f, game.data, fleetAloftPlaces(env.world, f, game.data));
-    expect(h).toBe(Math.max(26, holds.length * 12 + 4));
-    const count = call(frame.calls, 'fillText', String(ships(f)), bx! + 20, by! + h! / 2)!;
-    expect([count.fill, count.font, count.alpha]).toEqual(['#f4f8fc', `700 16px ${MONO}`, 1]);
+    const [x,y] = badges(frame.calls)[0]!;
+    expect([x,y]).toEqual([A.x, A.y + 58]);
+    const count = call(frame.calls, 'fillText', String(ships(f)), x, y! + .7)!;
+    expect([count.fill, count.font, count.alpha]).toEqual(['#f3fcff', `700 16px ${MONO}`, 1]);
     // Портрет героя — над флотом, в экранных пикселях.
     expect(portraits(frame.calls)).toEqual([[A.x - 29, A.y - 98, 58, 58]]);
   });
 
-  it('флот без героя: бейдж отходит от мира наружу; цифры трюма — у выбранного и на крупном зуме', async () => {
-    const { fleets, frame, geo, game, env, interaction, home, at, fleet, patchFleet } = await boot();
+  it('круг движется вместе с орбитой, трюм видит только владелец, выбор доступен по кругу', async () => {
+    const { fleets, frame, geo, env, interaction, home, at, fleet, patchFleet } = await boot();
+    const { badgeHit } = await import('./fleetBadges');
     env.world = { ...env.world, heroes: {} };
     const f = fleet('p1-1');
-    const holds = fleetHolds(f, game.data, fleetAloftPlaces(env.world, f, game.data));
-    expect(holds.length).toBeGreaterThan(0);
     fleets.drawFleets(0, LOD());
     const A = geo.fleetAnchor(f)!;
     const pc = at(home.position);
-    const [bx, by, w, h] = badges(frame.calls)[0]!;
+    const [x, y] = badges(frame.calls)[0]!;
     const len = Math.hypot(A.x - pc.x, A.y - pc.y);
-    const [nx, ny] = [(A.x - pc.x) / len, (A.y - pc.y) / len];
-    const d = 18 + (Math.abs(nx) * w!) / 2 + (Math.abs(ny) * h!) / 2;
-    expect(bx).toBeCloseTo(A.x + nx * d - w! / 2);
-    expect(by).toBeCloseTo(A.y + ny * d - h! / 2);
+    expect(x).toBeCloseTo(A.x + (A.x - pc.x) / len * 58);
+    expect(y).toBeCloseTo(A.y + (A.y - pc.y) / len * 58);
     expect(portraits(frame.calls)).toEqual([]);
-    const bars = () => frame.named('fillRect').filter((c) => c.fill === 'rgba(190,219,229,.17)').length;
-    expect(bars()).toBe(holds.length);
-    const figures = holds.map((m) => `${m.used}/${m.capacity}`);
-    const shown = () => frame.named('fillText').some((c) => figures.includes(c.args[0] as string));
-    expect(shown()).toBe(false);
-    // Крупный зум раскрывает цифры трюма, выбор — тоже, и одиночный, и группой.
+    const bars = () => frame.named('fillRect').filter((c) => c.fill === '#293e4d').length;
+    expect(bars()).toBe(1);
+    expect(badgeHit(x!, y!, true)).toEqual({id:f.id, index:-1});
+    expect(badgeHit(x!, y!+24, false)?.id).toBe(f.id);
     for (const [lod, pick] of [[1.9, []], [1, ['p1-1']], [1, ['p1-1', 'p1-9']]] as const) {
       frame.calls.length = 0;
       interaction.pickFleets(pick, () => true);
       fleets.drawFleets(0, LOD({ scale: lod }));
-      expect(shown(), `${lod} ${pick.join()}`).toBe(true);
+      expect(bars()).toBe(1);
+      expect(frame.named('fillText').some(c => String(c.args[0]).includes('/'))).toBe(false);
     }
-    // Чужой флот свой трюм не раскрывает: в бейдже только счёт.
     frame.calls.length = 0;
     patchFleet('p1-1', { owner: 'p2' });
     fleets.drawFleets(0, LOD({ scale: 1.9 }));
-    expect(badges(frame.calls)[0]![3]).toBe(26);
     expect(bars()).toBe(0);
+    expect(fleets.fleetBadgeBox(f.id)?.model.cargo).toBeNull();
+    expect(fleets.fleetBadgeBox(f.id)?.model.effects).toEqual([]);
+  });
+
+  it('обновляет подсказку под неподвижной мышью и закрывает её при исчезновении эффекта', async () => {
+    const { fleets, env, patchFleet } = await boot();
+    const { showGaugeTip } = await import('./fleetBadges');
+    const id = 'p1-1';
+    env.world = { ...env.world, forcedMarch: { [id]: true } };
+    fleets.drawFleets(0, LOD());
+    const node = { textContent: '', style: {}, setAttribute() {}, remove: vi.fn(), offsetWidth: 140, offsetHeight: 40 };
+    vi.stubGlobal('document', { ...document, createElement: () => node, body: { appendChild() {} } });
+    vi.stubGlobal('innerWidth', 1600);
+    vi.stubGlobal('innerHeight', 900);
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) } as HTMLCanvasElement;
+    showGaugeTip({ id, index: 0 }, canvas, false);
+    const initial = node.textContent;
+    expect(initial).not.toBe('');
+    env.world = { ...env.world, forcedMarch: {} };
+    patchFleet(id, { retreatHasteUntil: env.world.time + HOUR });
+    fleets.drawFleets(1, LOD());
+    expect(node.textContent).not.toBe(initial);
+    expect(node.remove).not.toHaveBeenCalled();
+    patchFleet(id, { retreatHasteUntil: env.world.time });
+    fleets.drawFleets(2, LOD());
+    expect(node.remove).toHaveBeenCalledOnce();
   });
 
   it('щит рисует кольцо вокруг силуэта и не у флагмана; крыло на борту в счёт кораблей не входит', async () => {
@@ -392,8 +408,8 @@ describe('REFM-235 — флоты на карте', () => {
     keepFleets('p1-wing');
     fleets.drawFleets(0, LOD());
     expect(halo(frame.calls)).toBe(false);
-    const [bx, by, , h] = badges(frame.calls)[0]!;
-    expect(call(frame.calls, 'fillText', '2', bx! + 20, by! + h! / 2)).toBeTruthy();
+    const [bx, by] = badges(frame.calls)[0]!;
+    expect(call(frame.calls, 'fillText', '2', bx!, by! + .7)).toBeTruthy();
   });
 
   it('флот у мира за краем экрана рисуется, пока его место на кольце — в пределах запаса', async () => {
@@ -507,7 +523,8 @@ describe('REFM-235 — флоты на карте', () => {
     const beam = frame.calls.slice(ray).find((c) => c.name === 'stroke')!;
     expect(beam.stroke).toMatch(/^rgba\(255,90,77,/);
     expect(beam.width).toBe(1);
-    expect(frame.named('arc').some((c) => near(c.args[3] as number, 0) && (c.args[2] as number) < 2.5)).toBe(false);
+    const trail = [1,2,3,4].map(i => rgba(col, .33 - .055*i));
+    expect(frame.named('arc').some(c => trail.includes(String(c.fill)))).toBe(false);
   });
 
   it('повторяет огонь до отмены приказа и учитывает состав флота, видимость и настройки движения', async () => {
@@ -554,8 +571,8 @@ describe('REFM-235 — флоты на карте', () => {
     expect(hulls(frame.calls).map((c) => c.fill)).toEqual([rgba(col, 0.28)]);
     expect(frame.named('stroke').some((c) => c.width === 0.65)).toBe(false); // контур без деталировки
     const [badge] = badges(frame.calls);
-    expect(badge![3]).toBe(26); // без шкал трюма
-    expect(call(frame.calls, 'fillText', String(ships(f)), badge![0]! + 20, badge![1]! + 13)).toBeTruthy();
+    expect(frame.named('fillRect').some(c => c.fill === '#293e4d')).toBe(false);
+    expect(call(frame.calls, 'fillText', String(ships(f)), badge![0]!, badge![1]! + .7)).toBeTruthy();
     expect(portraits(frame.calls)).toEqual([]);
     expect(bracketsAt(frame.calls, A, 12)).toBe(false);
     // Выбранный — в уголках поменьше и с портретом; в группе — тоже.
@@ -676,7 +693,7 @@ describe('REFM-235 — флоты на карте', () => {
         expect(moves.length, `${detail}`).toBe(detail === 0.5 ? 2 : 1);
         expect(moves.every((k) => k.matrix.every((v, i) => near(v, [1, 0, 0, 1, A.x, A.y][i]!))), `${detail}`).toBe(true);
       }
-      const badgeCalls = frame.calls.filter((k) => k.name === 'fillRect' && k.fill === 'rgba(3,14,22,.88)');
+      const badgeCalls = frame.calls.filter((k) => k.name === 'arc' && k.args[2] === 18.3);
       expect(badgeCalls, `${detail}`).toHaveLength(3);
       expect(screen(badgeCalls), `${detail}`).toBe(true);
       expect(screen(frame.named('fillText')), `${detail}`).toBe(true);

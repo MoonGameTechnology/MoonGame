@@ -4,15 +4,20 @@ import { glowOn, motionOn } from './graphicsPrefs';
 import { fleetSeen } from './mapFog';
 import { viewWidth } from './mapCamera';
 import { reserveFlightBadge } from './flightTag';
-import { paintHit, type HitPose, type Impact } from './fleetHitArt';
+import { impactTravel, paintHit, type HitPose, type Impact } from './fleetHitArt';
 import { lossSlot, paintLossTag, type HitBox } from './fleetHitLabels';
+import type { Pool } from './fleetSummary';
 
 export interface RoundSide {
   owner: string | null;
   sourceIndex?: number;
   impact?: Impact;
 }
+type Readout = { hull: Pool; shield: Pool };
+const lastFrame = new Map<string, Readout>();
+
 interface Hit extends Impact {
+  before?: Readout;
   at: number;
   source?: string;
 }
@@ -24,6 +29,7 @@ const LIFE = 2000;
 
 export function clearFleetHits(): void {
   hits.clear();
+  lastFrame.clear();
   rounds.clear();
   beginHitFrame();
 }
@@ -58,6 +64,7 @@ export function noteFleetRound(
     const batch = old && at === old.at ? old : undefined;
     hits.set(id, {
       at,
+      before: batch?.before ?? lastFrame.get(id),
       source:
         batch?.source ?? (side.sourceIndex === undefined ? undefined : visible[side.sourceIndex]),
       shield: hit.shield || !!batch?.shield,
@@ -66,6 +73,21 @@ export function noteFleetRound(
     });
     if (hits.size > 48) hits.delete(hits.keys().next().value!);
   }
+}
+
+// A split, cargo transfer or repair can change both pools without a hit.
+// Only combat.round arms a pulse. Never carry old readings across fog or sessions.
+export function beginGaugeFrame(): void {
+  lastFrame.clear();
+}
+
+export function gaugeImpact(id: string, pools: Readout, now: number) {
+  lastFrame.set(id, pools);
+  const hit = hits.get(id);
+  const target = poses.get(id);
+  if (!hit || !target || !motionOn() || now - hit.at > 1100) return null;
+  const source = hit.source ? poses.get(hit.source) : undefined;
+  return { hit, age: now - hit.at - impactTravel(target, source, hit) };
 }
 
 // Reuse the actual poses and obstacles from this frame, including moving formations.

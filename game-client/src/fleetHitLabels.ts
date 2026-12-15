@@ -13,6 +13,7 @@ const offsets = [
   [28, 49],
   [64, 18],
   [82, 18],
+  [84, 22], // Half the 44 px pitch of adjacent round gauges in a three-fleet line.
   [45, 62],
   [68, 34],
   [84, 50],
