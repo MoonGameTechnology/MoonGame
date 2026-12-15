@@ -1,7 +1,8 @@
 import planetAnimation from '../art/startup-planet.webp';
-import { readChoice } from './prefs';
+import { prefStore, readChoice } from './prefs';
+import { MASTER_TRIM, readSoundPrefs } from './soundPrefs';
 
-// The supplied animation runs once. Animated WebP has no playback-ended event.
+// Only the original silent WebP needs a playback timer. The movie ends on its own clock.
 const PLAYBACK_MS = 5280;
 const LOAD_TIMEOUT_MS = 6000;
 
@@ -11,6 +12,7 @@ export async function showStartupSplash(): Promise<void> {
   const image = dialog.querySelector('img');
   if (
     !image ||
+    document.hidden ||
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
     readChoice('void.motion') === false
   )
@@ -24,30 +26,81 @@ export async function showStartupSplash(): Promise<void> {
     // Storage can be unavailable in an embedded or private browser.
   }
 
-  const dismiss = () => dialog.close();
-  let timer = window.setTimeout(dismiss, LOAD_TIMEOUT_MS);
-  image.onload = () => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(dismiss, PLAYBACK_MS);
+  const video = dialog.querySelector('video');
+  const unmute = dialog.querySelector('button');
+  const dismiss = () => {
+    video?.pause();
+    dialog.close();
   };
-  image.onerror = dismiss;
-  // A tap, a click or a key skips the intro: 5.3 s of animation on every cold start
-  // with no way past it read as a slow game (UI audit 2026-12-09, finding 8). Escape
-  // can also arrive as the dialog's own `cancel`, which closes it by itself.
   const onKey = (event: KeyboardEvent) => {
+    if (event.target === unmute && event.key !== 'Escape') return;
     if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') dismiss();
   };
-  dialog.addEventListener('click', dismiss);
-  document.addEventListener('keydown', onKey);
+  const onVisibility = () => {
+    if (document.hidden) dismiss();
+  };
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  dialog.addEventListener('click', dismiss, options);
+  document.addEventListener('keydown', onKey, options);
+  document.addEventListener('visibilitychange', onVisibility, options);
+  window.addEventListener('pagehide', dismiss, options);
   dialog.showModal();
   const closed = new Promise<void>((resolve) =>
     dialog.addEventListener('close', () => resolve(), { once: true }),
   );
-  image.src = planetAnimation;
+  let timer = window.setTimeout(dismiss, LOAD_TIMEOUT_MS);
+  const watchdog = (ms: number) => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(dismiss, ms);
+  };
+  const silentAnimation = () => {
+    if (!dialog.open) return;
+    if (video) {
+      video.pause();
+      video.hidden = true;
+    }
+    if (unmute) unmute.hidden = true;
+    image.hidden = false;
+    image.onload = () => watchdog(PLAYBACK_MS);
+    image.onerror = dismiss;
+    image.src = planetAnimation;
+  };
+
+  const { on, effectsOn, vol } = readSoundPrefs(prefStore());
+  if (video && unmute && video.dataset.src && on && effectsOn && vol > 0) {
+    // Cipher A3 and all 132 frames share one timeline, including after a buffering pause.
+    video.volume = vol * MASTER_TRIM;
+    video.hidden = false;
+    video.addEventListener('playing', () => watchdog(PLAYBACK_MS + 1500), { ...options, once: true });
+    video.addEventListener('ended', dismiss, options);
+    video.addEventListener('error', () => video.currentTime > 0 ? dismiss() : silentAnimation(), options);
+    video.src = video.dataset.src;
+    void video.play().catch(async (error) => {
+      if (!dialog.open || video.hidden) return;
+      if (error.name !== 'NotAllowedError') return silentAnimation();
+      // Browsers can require a gesture for sound. Join the movie at its current frame.
+      video.muted = true;
+      unmute.hidden = false;
+      unmute.addEventListener('click', (event) => {
+        event.stopPropagation();
+        video.muted = false;
+        unmute.hidden = true;
+      }, options);
+      await video.play().catch(silentAnimation);
+    });
+  } else {
+    silentAnimation();
+  }
+
   await closed;
+  events.abort();
   window.clearTimeout(timer);
-  dialog.removeEventListener('click', dismiss);
-  document.removeEventListener('keydown', onKey);
+  if (video) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
   image.onload = null;
   image.onerror = null;
   image.removeAttribute('src');
