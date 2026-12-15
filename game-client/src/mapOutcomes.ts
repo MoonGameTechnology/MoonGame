@@ -66,7 +66,8 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
-    if (e.type === 'fleet.merged') noteDocking(s, me, e, at, fleetBadgeBox);
+    if (e.type === 'fleet.merged' || e.type === 'fleet.split')
+      noteDocking(s, me, e, at, fleetBadgeBox);
     if (e.type === 'battle.started') {
       const { battleId } = e.payload as { battleId: string };
       const b = s.battles[battleId];

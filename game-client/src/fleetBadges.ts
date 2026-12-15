@@ -8,9 +8,16 @@ import { data } from './gameData';
 import { glowOn } from './graphicsPrefs';
 import { viewWidth } from './mapCamera';
 import { effectText, gaugeReading, type FleetGauge } from './fleetGauge';
-import { activeDock, clearDocking, finishDockFrame, type DockBadge } from './fleetDocking';
-import { paintDocking } from './fleetDockingArt';
-import { drawGauge, ICON_STEP, ICON_Y } from './fleetGaugeArt';
+import {
+  activeDock,
+  clearDocking,
+  finishDockFrame,
+  smoothStep,
+  undocking,
+  type DockBadge,
+} from './fleetDocking';
+import { paintDeparture, paintDocking, paintRelease } from './fleetDockingArt';
+import { drawGauge, drawGaugeTether, ICON_STEP, ICON_Y } from './fleetGaugeArt';
 
 type Point = { x: number; y: number };
 export interface GaugeRequest {
@@ -23,13 +30,13 @@ export interface GaugeRequest {
   clash: number;
   spread: number;
 }
-type Badge = HitBox & DockBadge;
+type Badge = HitBox & DockBadge & { reveal?: number; effectOpacity?: number };
 const boxes = new Map<string, Badge>();
 export function fleetBadgeBox(id: string): Badge | null {
   return boxes.get(id) ?? null;
 }
 
-function position(q: GaugeRequest, model: FleetGauge, vw: number, vh: number): Badge {
+function position(q: GaugeRequest, model: FleetGauge, vw: number, vh: number, now: number): Badge {
   const { anchor: a, planet, clash, spread } = q;
   const dx = planet ? a.x - planet.x : 0;
   const dy = planet ? a.y - planet.y : 1;
@@ -53,6 +60,8 @@ function position(q: GaugeRequest, model: FleetGauge, vw: number, vh: number): B
   }
   // Stagger close neighbours vertically. At the edge of the overlap the
   // correction starts at zero so the tether follows the orbit continuously.
+  const split = undocking(q.fleet.id);
+  const partner = split && boxes.get(split.from === q.fleet.id ? split.to : split.from);
   for (const other of boxes.values()) {
     const overlap = other.w / 2 + half + 4 - Math.abs(cx - other.cx);
     if (overlap <= 0) continue;
@@ -61,7 +70,25 @@ function position(q: GaugeRequest, model: FleetGauge, vw: number, vh: number): B
     if (cy <= top || cy >= bottom) continue;
     const above = bottom + down > vh || (cy < other.cy && top > up);
     const target = above ? top : bottom;
-    if (Math.hypot(cx - a.x, target - a.y) > 37) cy += (target - cy) * Math.min(1, overlap / 9);
+    // At a split both rings start together. Ease in the normal collision
+    // offset instead of jumping to the next free row in the very first frame.
+    const stagger =
+      split && partner === other
+        ? split.location
+          ? smoothStep((now - split.start - 315) / 200)
+          : smoothStep((now - split.start - 90) / 320)
+        : 1;
+    if (Math.hypot(cx - a.x, target - a.y) <= 37) {
+      // Fleets on the same road can share a hull position. Near the bottom
+      // edge there is no second row below it. Keep both circles selectable.
+      if (!planet && !other.planet && Math.hypot(other.ship.x - a.x, other.ship.y - a.y) < 22) {
+        const shift = other.w / 2 + half + 4;
+        const x = other.cx + (other.cx + shift + half + 3 <= vw ? shift : -shift);
+        cx += (x - cx) * stagger;
+      }
+      continue;
+    }
+    cy += (target - cy) * Math.min(1, overlap / 9) * stagger;
   }
   return {
     x: cx - half,
@@ -94,14 +121,62 @@ export function drawFleetBadges(
   for (const q of requests) {
     const f = q.fleet;
     const model = gaugeReading(s, f, me, data, detailed);
-    const box = position(q, model, vw, vh);
+    boxes.set(f.id, position(q, model, vw, vh, now));
+  }
+  finishDockFrame(boxes, detailed);
+  // Paint every tether below the counters. When two fleets share a lane
+  // the longer tether otherwise cuts straight through the nearer number.
+  const alpha = g.globalAlpha;
+  for (const q of requests) {
+    const id = q.fleet.id;
+    const box = boxes.get(id)!;
+    const split = undocking(id);
+    if (split) {
+      const age = now - split.start;
+      box.effectOpacity = 1 - smoothStep(age / 135) + smoothStep((age - 523) / 167);
+      if (id === split.to) {
+        const origin = boxes.get(split.from)!;
+        const distance = Math.hypot(box.cx - origin.cx, box.cy - origin.cy);
+        box.reveal = Math.min(
+          smoothStep((age - 177) / 205),
+          smoothStep((distance - 20) / 23) + smoothStep((age - 400) / 120),
+        );
+        g.globalAlpha = alpha * box.reveal;
+      }
+    }
+    drawGaugeTether(g, box.cx, box.cy, q.anchor, q.color, q.selected);
+    if (box.reveal !== undefined) g.globalAlpha = alpha;
+  }
+  for (const q of requests) {
+    const f = q.fleet;
+    const box = boxes.get(f.id)!;
+    const model = box.model;
     const dock = detailed && f.owner === me ? activeDock(f, now) : undefined;
-    const transition = dock && paintDocking(g, dock, box, now, glowOn());
+    let transition = dock && paintDocking(g, dock, box, now, glowOn());
+    const split = undocking(f.id);
+    if (split) {
+      const age = now - split.start;
+      if (f.id === split.from) {
+        transition = paintRelease(g, split.home, box, age, glowOn());
+      } else {
+        paintDeparture(g, boxes.get(split.from)!, box, age, glowOn());
+      }
+    }
+    const k = box.reveal ?? 1;
+    if (!k) continue;
+    if (k < 1) {
+      const size = 0.2 + 0.8 * k;
+      g.save();
+      g.globalAlpha *= 1 - (1 - k) ** 2;
+      g.translate(box.cx, box.cy);
+      g.scale(size, size);
+      g.translate(-box.cx, -box.cy);
+    }
     drawGauge(
       g,
       box.cx,
       box.cy,
-      q.anchor,
+      null,
       transition?.ships ?? q.ships,
       q.color,
       transition?.model ?? model,
@@ -110,11 +185,11 @@ export function drawFleetBadges(
       gaugeImpact(f.id, model, now),
       glowOn(),
       transition?.pop,
+      box.effectOpacity,
     );
-    boxes.set(f.id, box);
+    if (k < 1) g.restore();
     reserveFlightBadge(box.x, box.y, box.w, box.h);
   }
-  finishDockFrame(boxes, detailed);
   reserveHitBadges(boxes);
   if (tip) refreshGaugeTip();
 }
@@ -127,9 +202,10 @@ export function badgeHit(x: number, y: number, touch: boolean): BadgeHit | null 
   let best: BadgeHit | null = null;
   let distance = Infinity;
   for (const [id, b] of boxes) {
+    if ((b.reveal ?? 1) < 0.2) continue;
     const dx = x - b.cx,
       dy = y - b.cy;
-    const n = Math.min(3, b.model.effects.length);
+    const n = (b.effectOpacity ?? 1) < 0.5 ? 0 : Math.min(3, b.model.effects.length);
     if (n && Math.abs(dy + ICON_Y) <= (touch ? 12 : 9)) {
       const i = Math.round(dx / ICON_STEP + (n - 1) / 2);
       if (i >= 0 && i < n) return { id, index: i };
@@ -189,7 +265,7 @@ function refreshGaugeTip(): void {
   if (!tip) return;
   const { id, index, node, canvas } = tip;
   const box = boxes.get(id);
-  if (!box?.model.effects[index]) return dismissGaugeTip();
+  if (!box?.model.effects[index] || (box.effectOpacity ?? 1) < 0.5) return dismissGaugeTip();
   if (box.model.effects === tip.effects) return;
   tip.effects = box.model.effects;
   const items = tip.effects.slice(index, index === 2 ? undefined : index + 1);

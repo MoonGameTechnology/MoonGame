@@ -173,12 +173,29 @@ function icon(g: Canvas, x: number, y: number, e: GaugeEffect, more: number): vo
   }
 }
 
+export function drawGaugeTether(
+  g: Canvas,
+  x: number,
+  y: number,
+  anchor: { x: number; y: number },
+  col: string,
+  selected: boolean,
+): void {
+  const angle = Math.atan2(y - anchor.y, x - anchor.x);
+  const sx = anchor.x + Math.cos(angle) * 11.5;
+  const sy = anchor.y + Math.sin(angle) * 11.5;
+  line(g, sx, sy, x, y, '#03141c', 2.8);
+  line(g, sx, sy, x, y, rgba(col, selected ? 1 : 0.82), selected ? 1.6 : 1);
+  dot(g, sx, sy, 1.8, col);
+  dot(g, sx, sy, 0.81, '#efffff');
+}
+
 /** No per-fleet canvas save/restore or offscreen textures on mobile. */
 export function drawGauge(
   g: Canvas,
   x: number,
   y: number,
-  anchor: { x: number; y: number },
+  anchor: { x: number; y: number } | null,
   ships: number,
   col: string,
   model: FleetGauge,
@@ -187,16 +204,11 @@ export function drawGauge(
   hit: Impact,
   glow: boolean,
   pop = 0,
+  effectOpacity = 1,
 ): void {
   const { lineCap, lineJoin } = g;
   g.lineCap = g.lineJoin = 'round';
-  const angle = Math.atan2(y - anchor.y, x - anchor.x);
-  const sx = anchor.x + Math.cos(angle) * 11.5;
-  const sy = anchor.y + Math.sin(angle) * 11.5;
-  line(g, sx, sy, x, y, '#03141c', 2.8);
-  line(g, sx, sy, x, y, rgba(col, selected ? 1 : 0.82), selected ? 1.6 : 1);
-  dot(g, sx, sy, 1.8, col);
-  dot(g, sx, sy, 0.81, '#efffff');
+  if (anchor) drawGaugeTether(g, x, y, anchor, col, selected);
   if (pop) {
     g.save();
     g.translate(x, y);
@@ -228,6 +240,8 @@ export function drawGauge(
   if (pop) g.restore();
   if (model.cargo) hold(g, x, y, model.cargo);
   const n = Math.min(3, model.effects.length);
+  const alpha = g.globalAlpha;
+  if (n) g.globalAlpha *= effectOpacity;
   for (let i = 0; i < n; i++) {
     icon(
       g,
@@ -237,6 +251,7 @@ export function drawGauge(
       i === 2 ? model.effects.length - 2 : 0,
     );
   }
+  if (n) g.globalAlpha = alpha;
   if (veteran > 0) drawChevron(g, x, y - 9);
   g.lineCap = lineCap;
   g.lineJoin = lineJoin;

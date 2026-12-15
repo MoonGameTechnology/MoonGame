@@ -34,6 +34,7 @@ import { mapHeroes, type PortraitHit } from '../../decisions/heroIdentity';
 import { battleMark } from './battleMark';
 import { chainStepsOf } from './chainComposer';
 import { battleAnchor, fleetAnchor, fleetLanePoint, fleetOriginPx, fleetPos, orbitRingRadius } from './fleetGeometry';
+import { hullReveal, prepareUndocking } from './fleetDocking';
 import { drawFleetBadges, type GaugeRequest } from './fleetBadges';
 export { fleetBadgeBox } from './fleetBadges';
 import { emblemTally } from './fleetTally';
@@ -268,6 +269,7 @@ export function drawFleets(now: number, lod: MapLod): void {
   const cx = game.ctx();
   const ME = game.me();
   const detail = lod.detail;
+  prepareUndocking(s, ME, now, detail > 0 && lod.showFleetCounts);
   // Portraits are resolved only from our own roster, even in full-state solo games.
   const heroesByFleet = mapHeroes(s, ME);
   heroPortraitHits = [];
@@ -364,7 +366,8 @@ export function drawFleets(now: number, lod: MapLod): void {
     const readiness = fortressReadiness(s, f.id);
     const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
-    const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S');
+    const reveal = hullReveal(f.id, now);
+    const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S') * (0.55 + 0.45 * reveal);
     noteHitPose(f.id, A, shape, domK * (detail < 0.5 ? 0.8 : 1), col);
     if (dom && mobile && motionOn())
       rememberHull(f, A, shape, col, domK * (detail < 0.5 ? 0.8 : 1), detail >= 0.5);
@@ -372,7 +375,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     // карго и счёт плавно исчезают, но фрегат не превращается в общий треугольник.
     if (detail < 1) {
       const alpha = cx.globalAlpha;
-      cx.globalAlpha = chevronAlpha(detail);
+      cx.globalAlpha = chevronAlpha(detail) * reveal;
       cx.translate(A.x, A.y);
       cx.rotate(A.ang + Math.PI / 2);
       cx.shadowColor = col;
@@ -398,7 +401,7 @@ export function drawFleets(now: number, lod: MapLod): void {
       if (selFleet === f.id || selFleets.has(f.id)) targetBrackets(A.x, A.y, 12, now);
       continue;
     }
-    cx.globalAlpha = detail; // full detail fades back in toward 1.45
+    cx.globalAlpha = detail * reveal; // full detail fades back in toward 1.45
 
     // Fleet emblem (постер «Типы кораблей»): ОДИН силуэт ДОМИНАНТА — сильнейшего
     // корабля флота — вместо пирамиды треугольников; количество несёт счётчик
