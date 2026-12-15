@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LiveOps · Averion</title>
+  <link rel="stylesheet" href="/console.css" />
+  <script src="/console.js" defer></script>
+  <header>
+    <b>AVERION <span>/ LiveOps</span></b
+    ><mark>Тестовая среда</mark>
+  </header>
+  <main>
+    <section id="login">
+      <h1>Служебный вход</h1>
+      <label>Ключ тестовой роли<input id="token" autocomplete="off" type="password" /></label>
+      <button id="signin">Войти</button>
+    </section>
+    <div id="desk" hidden>
+      <nav>
+        <strong id="role"></strong><button id="refresh">Обновить</button
+        ><button id="logout">Выйти</button>
+      </nav>
+      <label
+        >Причина действия<input
+          id="why"
+          maxlength="220"
+          placeholder="Например, проверка после перезапуска"
+      /></label>
+      <label id="second" hidden
+        >Подтверждение роли<input id="confirm" type="password" autocomplete="off"
+      /></label>
+      <nav id="safety"></nav>
+      <div class="columns">
+        <section>
+          <nav>
+            <h2>Операции</h2>
+            <button id="new" hidden>+ Создать</button>
+          </nav>
+          <div id="list"></div>
+        </section>
+        <section id="detail" hidden>
+          <h2 id="heading"></h2>
+          <div id="editor" hidden>
+            <label>Шаблон<select id="kind"></select></label>
+            <div id="fields"></div>
+            <button id="save">Сохранить</button>
+          </div>
+          <div id="review"></div>
+          <nav id="actions"></nav>
+        </section>
+      </div>
+    </div>
+    <p role="status" id="status"></p>
+  </main>
+</html>
