@@ -8,6 +8,8 @@ import { data } from './gameData';
 import { glowOn } from './graphicsPrefs';
 import { viewWidth } from './mapCamera';
 import { effectText, gaugeReading, type FleetGauge } from './fleetGauge';
+import { activeDock, clearDocking, finishDockFrame, type DockBadge } from './fleetDocking';
+import { paintDocking } from './fleetDockingArt';
 import { drawGauge, ICON_STEP, ICON_Y } from './fleetGaugeArt';
 
 type Point = { x: number; y: number };
@@ -21,12 +23,7 @@ export interface GaugeRequest {
   clash: number;
   spread: number;
 }
-interface Badge extends HitBox {
-  cx: number;
-  cy: number;
-  model: FleetGauge;
-  ship: Point;
-}
+type Badge = HitBox & DockBadge;
 const boxes = new Map<string, Badge>();
 export function fleetBadgeBox(id: string): Badge | null {
   return boxes.get(id) ?? null;
@@ -66,7 +63,19 @@ function position(q: GaugeRequest, model: FleetGauge, vw: number, vh: number): B
     const target = above ? top : bottom;
     if (Math.hypot(cx - a.x, target - a.y) > 37) cy += (target - cy) * Math.min(1, overlap / 9);
   }
-  return { x: cx - half, y: cy - up, w: 2 * half, h: up + down, cx, cy, model, ship: a };
+  return {
+    x: cx - half,
+    y: cy - up,
+    w: 2 * half,
+    h: up + down,
+    cx,
+    cy,
+    model,
+    ship: a,
+    planet,
+    ships: q.ships,
+    owner: q.fleet.owner,
+  };
 }
 
 /** Paint after all poses are known. A source may follow the target in fleet order. */
@@ -86,22 +95,26 @@ export function drawFleetBadges(
     const f = q.fleet;
     const model = gaugeReading(s, f, me, data, detailed);
     const box = position(q, model, vw, vh);
+    const dock = detailed && f.owner === me ? activeDock(f, now) : undefined;
+    const transition = dock && paintDocking(g, dock, box, now, glowOn());
     drawGauge(
       g,
       box.cx,
       box.cy,
       q.anchor,
-      q.ships,
+      transition?.ships ?? q.ships,
       q.color,
-      model,
+      transition?.model ?? model,
       q.selected,
       fleetVeteranGrade(f.units, data),
       gaugeImpact(f.id, model, now),
       glowOn(),
+      transition?.pop,
     );
     boxes.set(f.id, box);
     reserveFlightBadge(box.x, box.y, box.w, box.h);
   }
+  finishDockFrame(boxes, detailed);
   reserveHitBadges(boxes);
   if (tip) refreshGaugeTip();
 }
@@ -147,6 +160,7 @@ export function dismissGaugeTip(): void {
   tip = null;
 }
 export function clearFleetBadges(): void {
+  clearDocking();
   boxes.clear();
   dismissGaugeTip();
 }
