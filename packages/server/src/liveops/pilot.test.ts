@@ -362,3 +362,23 @@ it('reports missed recipients after downtime and releases their unused reserve',
     reservedWarrants: 0,
   });
 });
+it('uses the exact window before the first tick and requires explicit resume after a global stop', () => {
+  const x = pilot();
+  const id = x.schedule(event);
+  const cards = () => feed(x.store.read(), 'pilot_02', 'ru', ['event_v1'], x.clock(), key).cards;
+  expect(cards()[0]?.status).toBe('active');
+  x.store.newMatch('early', 'series');
+  x.store.join('early', 'pilot_01');
+  x.act('pause', id, { scope: 'grants' });
+  x.store.emergencyStop();
+  expect(cards()).toEqual([]);
+  x.act('unfreeze', 'safety', { caseId });
+  expect(cards()).toEqual([]);
+  x.store.join('early', 'pilot_02');
+  x.act('resume', id);
+  x.store.join('early', 'pilot_03');
+  expect(x.store.read().plans[0]?.participants).toEqual({
+    pilot_01: ['early'],
+    pilot_03: ['early'],
+  });
+});

@@ -323,7 +323,10 @@ async function reload() {
     if (role === 'security_owner' && safety.frozen)
       button('Снять запрет', () => mutate('unfreeze', { caseId: access.caseId }), 'safety');
   }
-  const { items } = await request('/operations');
+  await loadPage();
+}
+async function loadPage(cursor, previous = []) {
+  const { items, next } = await request('/operations' + (cursor ? '?cursor=' + cursor : ''));
   byId('list').replaceChildren();
   if (!items.length) byId('list').textContent = 'Операций пока нет';
   for (const item of items) {
@@ -332,6 +335,9 @@ async function reload() {
     tag.textContent = item.id.slice(3, 11) + ' · ' + new Date(item.updatedAt).toLocaleString('ru');
     b.append(tag);
   }
+  if (previous.length)
+    button('← Назад', () => loadPage(previous.at(-1), previous.slice(0, -1)), 'list');
+  if (next) button('Далее →', () => loadPage(next, [...previous, cursor]), 'list');
 }
 byId('signin').onclick = handle(async () => {
   token = byId('token').value.trim();

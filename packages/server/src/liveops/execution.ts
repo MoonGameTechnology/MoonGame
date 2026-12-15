@@ -35,6 +35,10 @@ function deliver(w: World, p: Plan, id: string, now: number) {
   p.delivered.push(id);
   p.reserved -= c.reward.perAccount;
 }
+// The UTC window opens independently of the scheduler's five-second cadence.
+function enabled(p: Plan) {
+  return p.state === 'scheduled' || p.state === 'running';
+}
 export function runBatch(w: World, now: number, key: Buffer) {
   if (w.safety.frozen) return;
   let slots = 2;
@@ -92,7 +96,7 @@ export function enter(w: World, fact: Participation, now: number, key: Buffer) {
   for (const p of w.plans) {
     if (
       p.config.kind !== 'event' ||
-      !(p.state === 'running' || (p.pause?.scope === 'grants' && p.pause.prior !== 'settling')) ||
+      !(enabled(p) || (p.pause?.scope === 'grants' && p.pause.prior !== 'settling')) ||
       !verified(p, key) ||
       !p.targets.includes(fact.player) ||
       !inWindow(p, fact.createdAt) ||
@@ -130,7 +134,7 @@ export function rotation(w: World, series: string, now: number, key: Buffer) {
     (plan) =>
       plan.config.kind === 'rotation' &&
       plan.config.seriesId === series &&
-      plan.state === 'running' &&
+      enabled(plan) &&
       inWindow(plan, now) &&
       verified(plan, key),
   );
@@ -155,14 +159,14 @@ export function feed(
         p.config.kind === 'feature' &&
         p.config.key === feature &&
         !p.config.enabled &&
-        p.state === 'running' &&
+        enabled(p) &&
         inWindow(p, now),
     );
   const cards = [];
   for (const p of available) {
     const c = p.config;
     if (c.kind !== 'event' && c.kind !== 'announcement') continue;
-    if (p.state === 'scheduled' && inWindow(p, now)) continue;
+
     const template = c.kind + '_v1';
     if (!templates.includes(template) || p.hidden || p.state === 'cancelled') continue;
     const delivered = p.delivered.includes(player);

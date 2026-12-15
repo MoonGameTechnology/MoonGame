@@ -91,8 +91,8 @@ export function stop(w: World, now: number) {
   if (w.safety.frozen) return;
   w.safety = { version: w.safety.version + 1, frozen: true, updatedAt: iso(now) };
   for (const p of w.plans) {
-    if (!['scheduled', 'running', 'settling'].includes(p.state)) continue;
-    p.pause = { prior: p.state, scope: 'all' };
+    if (!['scheduled', 'running', 'settling', 'paused'].includes(p.state)) continue;
+    p.pause = { prior: p.pause?.prior ?? p.state, scope: 'all' };
     p.state = 'paused';
     touch(p, now);
   }
