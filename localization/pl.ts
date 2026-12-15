@@ -3070,8 +3070,6 @@ export const pl: Record<string, string> = {
   'collection.copies': 'Kopie ★1 · {n}',
   'collection.merge': 'Połącz do ★{n}',
   'hero.star.tokens': 'Żetony bohatera: {n}',
-  'hero.hq.recall-requirements': 'Wróć na własną planetę, zakończ operacje floty i wyładuj wojsko oraz lotnictwo.',
-  'hero.hq.recall': 'Powrót do rezerwy',
   'hero.star.raise': 'Dodaj gwiazdę za {n} żetonów',
   'hero.slot.required-stars': 'Odblokowanie przy {n}★',
   'hero.slot.empty': 'Gniazdo wolne',

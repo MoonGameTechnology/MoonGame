@@ -26,7 +26,7 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
-  availableHeroSkillSlots, heroSkillLayout, canDemobilizeHero, heroRefitMode, heroWithPendingKit,
+  availableHeroSkillSlots, heroSkillLayout, heroRefitMode, heroWithPendingKit,
   type HeroRefitMode,
   effectiveStats,
   activeHeroCount,
@@ -53,7 +53,6 @@ import {
   installHeroModule,
   uninstallHeroModule,
   equipHeroAbility,
-  demobilizeHero,
   unequipHeroAbility,
 } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
@@ -213,11 +212,6 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     ? hero.mobilization.queued ? t('build.state.waiting') : t('hero.hq.mobilizing', { time: liveTimerHtml(hero.mobilization.readyAt, 'hms') })
     : null;
   const deployLabel = state.techRules?.ruleset === 'main' ? t('hero.win.go') : t('hero.hq.deploy');
-  const canRecall = fleet && hero.stars !== undefined && canDemobilizeHero(state, hero);
-  const recall = fleet && hero.stars !== undefined
-    ? `<button class="hx-btn btn-second" data-hrecall="${esc(hero.id)}" ${canRecall ? '' : 'disabled'}>${t('hero.hq.recall')}</button>`
-      + (canRecall ? '' : `<small class="hx-note">${t('hero.hq.recall-requirements')}</small>`)
-    : '';
   // A hero an older save left waiting on a world's line (before HPR-1.8.2) is cancelled
   // here: the production queue no longer lists heroes.
   const unqueue = hero.mobilization?.queued
@@ -227,7 +221,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
       ? heroFallenHtml(hero.cooldowns.respawn!)
       : `<span class="hx-dead">${t('hero.hq.dead')}</span>`
     : fleet
-      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>` + recall
+      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>`
       : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
   const portrait = ringedPortraitHtml(hero.archetype, heroRingOf(state, hero));
   const gradeKey = heroGradeKey(hero.grade);
@@ -764,11 +758,6 @@ export function initHeroStaff(host: HeroStaffHost): {
     const unqueue = tg.closest<HTMLElement>('[data-hcancel]')?.dataset.hcancel;
     if (unqueue) {
       host.order(cancelHeroMobilization(host.me(), unqueue));
-      return 'repaint';
-    }
-    const recall = tg.closest<HTMLElement>('[data-hrecall]')?.dataset.hrecall;
-    if (recall) {
-      host.order(demobilizeHero(host.me(), recall));
       return 'repaint';
     }
     const equipBtn = tg.closest('[data-hequip]') as HTMLElement | null;

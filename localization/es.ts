@@ -3064,8 +3064,6 @@ export const es: Record<string, string> = {
   'collection.copies': 'Copias ★1 · {n}',
   'collection.merge': 'Fusionar a ★{n}',
   'hero.star.tokens': 'Fichas del héroe: {n}',
-  'hero.hq.recall-requirements': 'Regresa a un planeta propio, termina las operaciones y desembarca tropas y aeronaves.',
-  'hero.hq.recall': 'Volver a la reserva',
   'hero.star.raise': 'Subir estrella por {n} fichas',
   'hero.slot.required-stars': 'Se desbloquea con {n}★',
   'hero.slot.empty': 'Espacio libre',

@@ -3836,8 +3836,6 @@ export const en: Record<string, string> = {
   'collection.copies': '★1 copies · {n}',
   'collection.merge': 'Fuse to ★{n}',
   'hero.star.tokens': 'Hero tokens: {n}',
-  'hero.hq.recall-requirements': 'Dock at your planet, finish fleet operations and unload troops and aircraft.',
-  'hero.hq.recall': 'Return to reserve',
   'hero.star.raise': 'Raise star for {n} tokens',
   'hero.slot.required-stars': 'Unlocks at {n}★',
   'hero.slot.empty': 'Empty slot',

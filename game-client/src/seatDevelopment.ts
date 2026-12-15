@@ -1,7 +1,13 @@
+import { garrisonDefense, garrisonFloor } from '../../decisions/garrisonPolicy';
 import type { MatchClock } from '../../packages/server/src/store/types';
 import {
   buildingLevel,
   matchCost,
+  matchResearchCost,
+  matchUnitCost,
+  technologyLock,
+  type Planet,
+  type ResourceBag,
   type Action,
   type GameData,
   type GameState,
@@ -18,7 +24,12 @@ export class SeatDevelopment {
   private readonly online = new Set<string>();
   private readonly away = new Map<string, Absence>();
 
-  constructor(state: GameState, clock: MatchClock | undefined, now: number) {
+  constructor(
+    state: GameState,
+    clock: MatchClock | undefined,
+    now: number,
+    private readonly data: GameData,
+  ) {
     for (const p of Object.values(state.players)) {
       if (!p.seated || p.npc || p.claimedAt === undefined) continue;
       const saved = clock?.seatAbsences?.[p.id];
@@ -73,7 +84,9 @@ export class SeatDevelopment {
     if (
       !home ||
       home.owner !== id ||
-      facilities.every((type) => home.buildings.some((b) => b.type === type && b.level >= 2))
+      (facilities.every((type) => levelOf(home, type) >= 2) &&
+        levelOf(home, 'fort') > 0 &&
+        !needsGuard(home, this.data))
     )
       return null;
     return vacant ? 'vacant' : 'absent';
@@ -89,9 +102,23 @@ export class SeatDevelopment {
   }
 }
 
-// One paid civilian order per existing planning cycle. Do not backlog orders,
-// change identity/research/diplomacy, or spend the incoming player's last funds.
 const facilities = ['mine', 'power_plant', 'farm', 'refinery', 'fabricator'];
+function levelOf(home: Planet, type: string): number {
+  return home.buildings.find((b) => b.type === type && b.hp > 0)?.level ?? 0;
+}
+
+// Count existing troops and the fort's own defenders, never ships. Bound the
+// normal planet floor to the strength of seven to eight militia at the capital.
+function needsGuard(home: Planet, data: GameData): boolean {
+  const strength = data.units.militia?.stats.defense;
+  return (
+    !!strength &&
+    garrisonDefense(home.garrison, data) <
+      Math.min(8 * strength, Math.max(7 * strength, garrisonFloor(home)))
+  );
+}
+
+// One paid order per planning cycle. Never append to the owner's queues.
 export function developmentPlan(state: GameState, seat: string, data: GameData): Action[][] {
   const p = state.players[seat],
     base = state.capital?.[seat],
@@ -104,36 +131,76 @@ export function developmentPlan(state: GameState, seat: string, data: GameData):
     !home ||
     home.owner !== seat ||
     home.pausedConstruction?.length ||
-    home.buildQueue?.length
+    home.buildQueue?.length ||
+    state.scheduled.some(
+      (e) =>
+        e.type === 'construction.complete' && (e.payload as CompletePayload)?.planetId === base,
+    )
   )
     return [];
-  if (
-    state.scheduled.some((e) => {
-      const job = e.payload as CompletePayload;
-      return e.type === 'construction.complete' && job?.planetId === base && job.kind !== 'unit';
-    })
-  )
-    return [];
+
+  const canSpend = (cost: ResourceBag) =>
+    Object.entries(cost).every(([res, amount]) => (p.resources[res] ?? 0) >= amount * 2);
+  const order = (type: string, item: string, payload: Action['payload']): Action[][] => [
+    [
+      {
+        playerId: seat,
+        type,
+        payload,
+        issuedAt: state.time,
+        id: ['development', seat, state.time, type, item].join(':'),
+      },
+    ],
+  ];
+  const build = (building: string, level = 1): Action[][] | undefined => {
+    const def = data.buildings[building];
+    if (!def || def.upgrades.length + 1 < level || levelOf(home, building) !== level - 1) return;
+    if (!canSpend(matchCost(state, buildingLevel(def, level).cost, 'building'))) return;
+    return order(level === 1 ? 'building.construct' : 'building.upgrade', building, {
+      planetId: base,
+      building,
+    });
+  };
+
+  const tech = p.technologies;
+  const research = (technology: 'field_fortification' | 'militia_training') => {
+    const def = data.technologies[technology];
+    if (
+      !def ||
+      tech?.queue?.length ||
+      tech?.active?.length ||
+      technologyLock(def, state, seat, data, technology) ||
+      !canSpend(matchResearchCost(state, def.cost) ?? {})
+    )
+      return;
+    return order('technology.research', technology, { technology });
+  };
+
+  // Establish production before spending on defense. Missing research or funds
+  // must not stall the other branch. All unlocks use normal research slots.
+  const opening = build('mine') ?? build('power_plant') ?? build('farm');
+  if (opening) return opening;
+  if (!levelOf(home, 'fort')) {
+    const fort = tech?.completed.includes('field_fortification')
+      ? build('fort')
+      : research('field_fortification');
+    if (fort) return fort;
+  }
+  if (needsGuard(home, data) && !p.arrears?.length) {
+    if (!tech?.completed.includes('militia_training')) {
+      const training = research('militia_training');
+      if (training) return training;
+    } else if (!levelOf(home, 'barracks')) {
+      const barracks = build('barracks');
+      if (barracks) return barracks;
+    } else if (canSpend(matchUnitCost(state, data.units.militia!))) {
+      return order('unit.build', 'militia', { planetId: base, unit: 'militia', count: 1 });
+    }
+  }
   for (const level of [1, 2])
     for (const building of facilities) {
-      const def = data.buildings[building];
-      if (!def || def.upgrades.length + 1 < level) continue;
-      const existing = home.buildings.find((b) => b.type === building);
-      if ((existing?.level ?? 0) !== level - 1) continue;
-      const cost = matchCost(state, buildingLevel(def, level).cost, 'building');
-      if (Object.entries(cost).some(([res, amount]) => (p.resources[res] ?? 0) < amount * 2))
-        continue;
-      return [
-        [
-          {
-            playerId: seat,
-            type: existing ? 'building.upgrade' : 'building.construct',
-            payload: { planetId: home.id, building },
-            id: ['development', seat, state.time, building, level].join(':'),
-            issuedAt: state.time,
-          },
-        ],
-      ];
+      const next = build(building, level);
+      if (next) return next;
     }
   return [];
 }

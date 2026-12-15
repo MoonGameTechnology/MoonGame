@@ -65,7 +65,7 @@ play the **actual game client** — the map, the HUD, the whole console — as a
 multiplayer session, use the game client dev server. It hosts the game client's _own_
 world (same `kernel` + `data` + `newGame()`), takes its seats from the map (the default
 `duel-1` has two chairs; a match created from the browser can pick any of the six maps,
-2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. While entry is open, free seats develop their capitals
+2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. While entry is open, free seats develop and fortify their capitals
 without reserving a place or creating a bot account.
 
 ### One command to host
@@ -243,13 +243,16 @@ first failing step:
 The Iron Order model: a session's world clock starts when the server CREATES the
 session and never freezes — there is no lobby, no host role and no Start press.
 However you connect, you land in the live world (the match browser shows which
-game day each session is on). Until a seat is claimed, the host can order one civilian
-building or upgrade per planning turn at the capital. It uses normal construction time
-and costs, keeps at least half the stock of each resource it spends and stops at level 2.
-Claiming the seat preserves the balance, buildings and outstanding orders.
+game day each session is on). Until a seat is claimed, the host places at most one order per two game hours.
+It pays normal prices, keeps at least half of each resource per order and improves five
+economic buildings up to level 2. At the capital it can research field fortifications
+and militia training, build one level 1 fort and barracks and train one militia at a time.
+The garrison target scales with local development within the strength of seven to eight
+militia. Existing ground troops and the fort's defenders count toward it. Orders use
+ordinary timers and survive handover along with the remaining balance and units.
 
 For confirmed human seats the host waits five real days from the last disconnect in
-this match. The same builder then runs until the owner reconnects. Every subsequent
+this match. The same helper then runs until the owner reconnects. Every subsequent
 disconnect starts a fresh interval. The deadline survives restarts through the server's
 match clock and is independent of simulation speed. Corporate battles keep their own rules.
 
@@ -262,7 +265,7 @@ list, `GAME_MODULES`), so a rule that works offline works on the server:
   it on arrival — a kernel rule (`captureOnArrival`), not a client shortcut.
 - **Builds:** the build queue lives in the core (`construction.queued` / `construction.started`),
   so a queued order keeps running while the player is offline.
-- **Civilian development** leaves combat, diplomacy, research and premium items alone.
+- **Capital defense** never moves troops, starts wars, signs treaties or spends premium items.
   A live player commands their own seat unless they explicitly delegate it to the Steward.
 
 ## Preparing for a live multiplayer test

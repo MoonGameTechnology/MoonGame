@@ -3693,8 +3693,6 @@ export const ja: Record<string, string> = {
   'collection.copies': '★1 の複製 · {n}',
   'collection.merge': '★{n} に合成',
   'hero.star.tokens': '英雄トークン：{n}',
-  'hero.hq.recall-requirements': '自分の惑星に帰還し、艦隊の作戦を終えて部隊と航空機を降ろしてください。',
-  'hero.hq.recall': '予備役に戻す',
   'hero.star.raise': '{n}トークンで星を上げる',
   'hero.slot.required-stars': '{n}★で解放',
   'hero.slot.empty': '空きスロット',

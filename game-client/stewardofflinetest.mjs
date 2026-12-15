@@ -260,9 +260,9 @@ try {
     idleAt,
     'an ordinary unattended human seat must not get an expansion AI',
   );
-  // The other slot stays available but gets civilian development even without spectators.
-  const civilian = (row) => row.match === match && row.kind === 'action' && row.playerId === 'p2' && row.ok;
-  const vacant = await until(async () => (await journal()).find(civilian), 'vacant seat development');
+  // The other slot stays available but develops its capital even without spectators.
+  const helperOrder = (row) => row.match === match && row.kind === 'action' && row.playerId === 'p2' && row.ok;
+  const vacant = await until(async () => (await journal()).find(helperOrder), 'vacant seat development');
   assert.match(vacant.type, /^building\.(construct|upgrade)$/);
   const welcome = await connect(match);
   assert.ok(welcome.state.players.p1.technologies.completed.includes('ai_stewardship'));
@@ -281,8 +281,9 @@ try {
   );
   assert.equal((await request('/metrics')).connections, 0);
   assert.ok(issued.some((row) => !row.type.startsWith('steward.')));
-  for (const row of (await journal()).filter(civilian))
-    assert.match(row.type, /^building\.(construct|upgrade)$/, 'the vacant seat can only develop its economy');
+  for (const row of (await journal()).filter(helperOrder))
+    assert.ok(['building.construct', 'building.upgrade', 'unit.build', 'technology.research'].includes(row.type),
+      'only production and research for the capital, never sorties or diplomacy');
   console.log('Offline Steward orders OK');
 
   await connect(match);

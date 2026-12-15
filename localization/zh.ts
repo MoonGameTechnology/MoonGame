@@ -3693,8 +3693,6 @@ export const zh: Record<string, string> = {
   'collection.copies': '★1 副本 · {n}',
   'collection.merge': '合成为 ★{n}',
   'hero.star.tokens': '英雄代币：{n}',
-  'hero.hq.recall-requirements': '停靠己方行星，结束舰队行动并卸下部队和飞行器。',
-  'hero.hq.recall': '返回预备队',
   'hero.star.raise': '用 {n} 枚代币升星',
   'hero.slot.required-stars': '达到 {n}★ 时解锁',
   'hero.slot.empty': '栏位空闲',

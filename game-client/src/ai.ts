@@ -1,6 +1,6 @@
 /**
  * Server-side seat AIs (REFP-26) — which AI (if any) plays a seat this tick
- * (`seatAiDecision`, SES-2.2: Steward delegation ⊳ civilian development ⊳ none)
+ * (`seatAiDecision`, SES-2.2: Steward delegation ⊳ capital development and defense ⊳ none)
  * and the full expansion bot / delegated-posture driver (`aiOrders`). Extracted
  * from `game.ts` as a pure move. Pure builders: both hosts (solo frame loop /
  * netserver driver) apply the returned actions through the kernel. `game.ts`
@@ -51,7 +51,7 @@ import {
 } from '../../decisions/pirateReach';
 
 // A Steward follows the player's explicit delegation. Vacant and AFK seats
-// have a separate, construction-only planner. They never run expansion AI.
+// have a separate planner for the capital. They never run expansion AI.
 export type SeatAiKind = 'steward' | 'substitute' | 'none';
 
 /** Сложность бота — её смысл и границы описаны у типа (`aiTurn/turn.ts`). */

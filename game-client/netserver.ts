@@ -720,7 +720,7 @@ async function createHostedMatch(
   const avaBots = new Set(
     ava ? Object.values(initialState.players).filter((p) => p.ai && !p.npc).map((p) => p.id) : [],
   );
-  const caretaker = new SeatDevelopment(initialState, restoredSnap?.clock, Date.now());
+  const caretaker = new SeatDevelopment(initialState, restoredSnap?.clock, Date.now(), data);
   const initialReceipts = await receiptStore.loadAll(id);
 
   // ARS-4, как у боевого входа: осколки победителю каждого боя битвы корпораций по павшему
@@ -1029,7 +1029,7 @@ async function createHostedMatch(
             room.canApplyAll(room.state, group, room.state.time) === null
           ) {
             for (const action of group) {
-              // A claim or reconnect may have overtaken a civilian order in the mailbox.
+              // A claim or reconnect may have overtaken a development order in the mailbox.
               const current = policy === 'vacant' || policy === 'absent' ? () => aiPolicy(action.playerId) === policy : undefined;
               if (!(await room.submitServerAction(action.playerId, action, current)).ok) break;
             }
@@ -1949,7 +1949,7 @@ const lines = [
     ? `  time   : ×${TIME_SCALE} fast-forward (1 real min ≈ ${(TIME_SCALE / 60).toFixed(1)} game-hours) — playtest mode`
     : '  time   : ×1 real-time (set TIME_SCALE=100 to fast-forward a playtest)',
   `  matches: ${matchIds.length} session${matchIds.length === 1 ? '' : 's'} in this process (${matchIds.join(', ')}) — MATCHES=N seeds an empty store only`,
-  '  ai     : civilian construction for vacant seats and after 5 real days offline; delegated Steward runs instantly',
+  '  ai     : capital development and defense for vacant seats and after 5 real days offline; delegated Steward runs instantly',
   `  join   : a NEW player may claim a free seat for ${(ENTRY_WINDOW_MS / 86_400_000).toFixed(1)} real days from a session's creation (set ENTRY_WINDOW_MS); a seated player reconnects any time`,
   `  map    : ${DEFAULT_MAP_ID} — ${NET_SEATS.length} claimable chairs; empty chairs are AI-driven`,
   '',

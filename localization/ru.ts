@@ -3843,8 +3843,6 @@ export const ru: Record<string, string> = {
   'collection.copies': 'Копии ★1 · {n}',
   'collection.merge': 'Собрать ★{n}',
   'hero.star.tokens': 'Жетоны героя: {n}',
-  'hero.hq.recall-requirements': 'Вернитесь на свою планету, завершите операции флота и выгрузите десант и авиацию.',
-  'hero.hq.recall': 'Вернуть в резерв',
   'hero.star.raise': 'Повысить звезду за {n} жетонов',
   'hero.slot.required-stars': 'Откроется на {n}★',
   'hero.slot.empty': 'Слот свободен',

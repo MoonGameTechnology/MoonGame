@@ -3067,8 +3067,6 @@ export const de: Record<string, string> = {
   'collection.copies': '★1-Kopien · {n}',
   'collection.merge': 'Auf ★{n} fusionieren',
   'hero.star.tokens': 'Heldenmarken: {n}',
-  'hero.hq.recall-requirements': 'Am eigenen Planeten anlegen, Flotteneinsätze abschließen und Truppen und Flugzeuge entladen.',
-  'hero.hq.recall': 'In die Reserve',
   'hero.star.raise': 'Stern für {n} Marken erhöhen',
   'hero.slot.required-stars': 'Ab {n}★ verfügbar',
   'hero.slot.empty': 'Freier Platz',

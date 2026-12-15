@@ -3693,8 +3693,6 @@ export const ko: Record<string, string> = {
   'collection.copies': '★1 복제 · {n}',
   'collection.merge': '★{n} 합성',
   'hero.star.tokens': '영웅 토큰: {n}',
-  'hero.hq.recall-requirements': '내 행성에 정박하고 함대 작전을 마친 뒤 병력과 항공기를 내리세요.',
-  'hero.hq.recall': '예비대로 복귀',
   'hero.star.raise': '토큰 {n}개로 별 올리기',
   'hero.slot.required-stars': '{n}★ 달성 시 개방',
   'hero.slot.empty': '빈 슬롯',

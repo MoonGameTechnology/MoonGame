@@ -25,7 +25,6 @@ export const WIRE_PAYLOADS: Record<string, unknown> = {
   'hero.ability': { heroId: 'hero:p1', abilityId: 'scan', target: 'nexus' },
   'hero.flagship': { heroId:'hero:p1',unit:'frigate',modules:[] },
   'hero.mobilization.cancel': { heroId:'hero:p1' },
-  'hero.demobilize': { heroId:'hero:p1' },
   'hero.spawn': { heroId: 'hero:p1', at: 'home_p1' },
   'hero.equip': { heroId: 'hero:p1', abilityId: 'scan' },
   'hero.install': { heroId: 'hero:p1', moduleId: 'ion_engine' },

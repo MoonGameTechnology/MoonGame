@@ -500,8 +500,6 @@ export const spawnHero = (playerId: string, heroId: string, at: string) =>
  *  the refit rule of every kit change (`heroRefitMode`, HPR-1.6.1). */
 export const selectHeroFlagship = (playerId: string, heroId: string, unit: string, modules: string[]) =>
   act(playerId, 'hero.flagship', { heroId, unit, modules });
-export const demobilizeHero = (playerId: string, heroId: string) =>
-  act(playerId, 'hero.demobilize', { heroId });
 export const cancelHeroMobilization = (playerId: string, heroId: string) =>
   act(playerId, 'hero.mobilization.cancel', { heroId });
 
