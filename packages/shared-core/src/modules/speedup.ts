@@ -39,7 +39,7 @@ import {
   type QueueHasten,
   type QueueRef,
 } from '../util/speedup';
-import { hasTimeValue, resourceForHours } from '../util/timeValue';
+import { hasTimeValue, resourceCardHours, resourceForHours } from '../util/timeValue';
 
 /** Разобрать ссылку на очередь из полезной нагрузки; `null` — кривая нагрузка. */
 function readRef(payload: Record<string, unknown>): QueueRef | null {
@@ -140,17 +140,18 @@ function cardSpeedup(action: Action, h: HandlerContext): void {
 
 function cardResources(action: Action, h: HandlerContext): void {
   const p = (action.payload ?? {}) as Record<string, unknown>;
-  const { resource, hours } = p;
-  if (typeof resource !== 'string' || typeof hours !== 'number' || !(hours > 0) || !Number.isFinite(hours)) {
+  const { resource, hours: faceHours } = p;
+  if (typeof resource !== 'string' || typeof faceHours !== 'number' || !(faceHours > 0) || !Number.isFinite(faceHours)) {
     return h.reject('E_BAD_PAYLOAD');
   }
   const gate = cardGate(action, h);
   if (gate) return h.reject(gate);
   const def = h.ctx.data.timeValue;
   // Older recorded actions only carried hours. Replay them with their original yield.
-  const amount = p.units === undefined ? Math.floor(resourceForHours(resource, hours, def)) : p.units;
+  const amount = p.units === undefined ? Math.floor(resourceForHours(resource, faceHours, def)) : p.units;
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount) ||
       (p.units !== undefined && (amount < 100 || amount % 100 !== 0))) return h.reject('E_BAD_PAYLOAD');
+  const hours = resourceCardHours(resource, faceHours, p.units === undefined ? undefined : amount, def, true);
   if (!Object.hasOwn(def.referenceHour, resource) || amount < 1) return h.reject('E_BAD_PAYLOAD');
   if (hours > speedupLeftHours(h.state, action.playerId, def, h.ctx) + 1e-9) {
     return h.reject('E_SPEEDUP_BUDGET');
@@ -178,7 +179,7 @@ export const speedupModule: GameModule = {
   id: 'speedup',
   // 1.1.0: `resources.buy` — ресурсы за ◆ из того же бюджета K (TEC-4).
   // 1.2.0: `card.speedup`, `card.resources` — карточки из инвентаря аккаунта (TEC-6).
-  version: '1.2.0',
+  version: '1.3.0',
   setup(api) {
     api.onAction('queue.speedup', speedup);
     api.onAction('resources.buy', buyResources);

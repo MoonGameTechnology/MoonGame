@@ -112,8 +112,9 @@ describe('рынок — «к получению» под формой', () => {
     expect(netNoteText('buy', 10, 4)).toContain('40');
   });
 
-  it('дробные суммы: продавец округляется вниз, эскроу — вверх', () => {
-    // 3 × 7 = 21 → продавцу floor(17.85) = 17, а в эскроу ceil(21) = 21
+  it('объём округляется до расчёта, дробная комиссия сохраняется', () => {
+    expect(netNoteText('sell', 3.9, 5)).toContain('12.75');
+    expect(netNoteText('buy', 3.9, 5)).toContain('15');
     expect(netNoteText('sell', 3, 7)).toContain('17');
     expect(netNoteText('buy', 3, 7)).toContain('21');
   });
@@ -168,8 +169,8 @@ describe('рынок — книга заявок', () => {
 
   it('в биде видно, сколько исполнитель получит ЧИСТЫМИ', () => {
     const html = marketBoxHtml(s, 'p1', 'metal', 'sell');
-    // бид p2 на 5 @ 7 = 35 gross → исполнителю floor(29.75) = 29
-    expect(html).toContain('→ 29 ');
+    // 5 × 7 × 0.85 = 29.75
+    expect(html).toContain('→ 29.75 ');
   });
 
   it('пустая книга по товару читается как «нет заявок», а не как пустота', () => {
@@ -217,7 +218,7 @@ describe('рынок — окно', () => {
     const win = fakeWin();
     const { open } = initMarket(hostOf({ root: () => win }));
     open();
-    // значения формы по умолчанию 10 × 5 = 50 → продавцу floor(42.5) = 42
+    // 10 × 5 × 0.85 = 42.5
     expect(win.net()).toContain('42');
     win.fire(click('.mk-seg button', { mkside: 'buy' }));
     expect(win.net()).toContain('50'); // в эскроу уходит вся сумма
@@ -231,10 +232,14 @@ describe('рынок — окно', () => {
     win.fire(click('.mk-seg button', { mkside: side }));
     for (const [resource, floor] of [['metal', 5], ['food', 3]] as const) {
       win.fire(click('.mk-tab', { mtab: resource }));
-      expect(win.html()).toContain(`мин. ${floor}`);
+      expect(win.html()).toContain(`${floor}–${floor * 5}`);
       expect(win.html()).toMatch(new RegExp(`id="mk-price"[^>]+min="${floor}"[^>]+value="${floor}"`));
       const button = win.querySelector<HTMLButtonElement>('[data-mkgo]')!;
       const count = sent.length;
+      win.fillPrice(floor * 5 + 0.01);
+      expect(button.disabled).toBe(true);
+      win.fire(click('[data-mkgo]'));
+      expect(sent).toHaveLength(count);
       win.fillPrice(floor - 0.01);
       expect(button.disabled).toBe(true);
       win.fire(click('[data-mkgo]'));

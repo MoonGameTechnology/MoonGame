@@ -145,12 +145,16 @@ describe('durable combat participation outside the deterministic world', () => {
 
 describe('own orders as presence evidence', () => {
   const DAY = 86_400_000;
-  const order = (id: string) => ({ ...action, id, type: 'test.noop', playerId: 'defender' });
-  const noop: GameModule = {
-    id: 'noop-test',
+  const order = (id: string) => ({ ...action, id, type: 'unit.build', playerId: 'defender' });
+  const commands: GameModule = {
+    id: 'activity-test',
     version: '1',
     setup(api) {
       api.onAction('test.noop', () => undefined);
+      api.onAction('unit.build', (a, h) => {
+        const resources = h.state.players[a.playerId]!.resources;
+        resources.credits = (resources.credits ?? 100) - 1;
+      });
     },
   };
   const peer = { send: () => undefined };
@@ -160,10 +164,12 @@ describe('own orders as presence evidence', () => {
       id: 'match',
       initialState: state(),
       data,
-      kernel: createKernel([module, noop]),
+      kernel: createKernel([module, commands]),
       now: () => 20_741 * DAY + 5,
     });
     expect(room.submitAction('defender', order('driver')).ok).toBe(true);
+    expect(room.economyActivitySnapshot).toEqual({});
+    expect(room.submitAction('defender', { ...order('empty'), type: 'test.noop' }, peer).ok).toBe(true);
     expect(room.economyActivitySnapshot).toEqual({});
     expect(room.submitAction('defender', order('client'), peer).ok).toBe(true);
     const facts = room.economyActivitySnapshot;
@@ -177,9 +183,9 @@ describe('own orders as presence evidence', () => {
       id: 'match',
       initialState: state(),
       data,
-      kernel: createKernel([module, noop]),
+      kernel: createKernel([module, commands]),
       now: () => 20_741 * DAY + 5,
-      clientActionTypes: ['test.noop'],
+      clientActionTypes: ['unit.build'],
       persist: async (snapshot) => {
         writes.push(snapshot);
       },

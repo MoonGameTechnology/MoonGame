@@ -109,6 +109,8 @@ export interface PausedConstructionSite {
 export interface Player extends PlayerFaction {
   /** Earliest simulation time at which this player can cede another territory. */
   territoryTransferReadyAt?: number;
+  /** Last public listing in game time. Automated orders respect it even after cancellation. */
+  lastMarketListingAt?: number;
   id: PlayerId;
   name: string;
   status: 'active' | 'defeated';

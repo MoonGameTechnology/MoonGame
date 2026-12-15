@@ -294,13 +294,15 @@ describe('trust boundary privacy audit: account replacement on a seat', () => {
 });
 
 describe('trust boundary economy audit: extreme in-match numbers', () => {
-  it('finite operands overflowing their product and subnormal quantities cannot poison balances or snapshots', async () => {
+  it.each([true, false])('overflow and subnormal orders cannot poison snapshots (price cap: %s)', async (capped) => {
+    const rules = structuredClone(data);
+    if (!capped) delete rules.market.maxPriceFactor;
     const finite = (value: unknown): void => {
       if (typeof value === 'number') expect(Number.isFinite(value)).toBe(true);
       else if (value && typeof value === 'object') for (const entry of Object.values(value)) finite(entry);
     };
     let writes = 0;
-    const room = createDevMatch(data, {
+    const room = createDevMatch(rules, {
       now: () => 1000, time: 1000,
       gate: new ActionGate({ payloadValidator: isValidActionPayload }),
       persist: async (snapshot) => { finite(snapshot); writes++; },
@@ -324,10 +326,16 @@ describe('trust boundary economy audit: extreme in-match numbers', () => {
     const initialGreen = structuredClone(room.state.players.green!.resources);
     const initialRed = structuredClone(room.state.players.red!.resources);
     await send('green', 1, 'market.list', { side: 'buy', resource: 'metal', amount: 1e308, price: 1e308 });
-    expect(peers.get('green')!.codes).toContain('E_INSUFFICIENT');
+    expect(peers.get('green')!.codes).toContain(capped ? 'E_MARKET_PRICE_TOO_HIGH' : 'E_INSUFFICIENT');
     await send('green', 2, 'market.list', { side: 'sell', resource: 'metal', amount: 5e-324, price: 1 });
     expect(peers.get('green')!.codes).toContain('E_BAD_PAYLOAD');
     await send('green', 3, 'market.list', { side: 'sell', resource: 'metal', amount: 2, price: 1e308 });
+    if (capped) {
+      expect(peers.get('green')!.codes.at(-1)).toBe('E_MARKET_PRICE_TOO_HIGH');
+      expect(room.state.players.green!.resources).toEqual(initialGreen);
+      expect(room.state.market ?? []).toEqual([]);
+      return;
+    }
     expect(room.state.market).toHaveLength(1);
     const listingId = room.state.market![0]!.id;
     await send('red', 1, 'market.take', { id: listingId });

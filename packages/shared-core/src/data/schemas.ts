@@ -1529,6 +1529,7 @@ export const GameModeDefSchema = z.object({
 export const MarketDefSchema = z
   .object({
     goods: z.array(z.string()).default([]),
+    maxPriceFactor: z.number().finite().min(1).optional(),
     minUnitPrices: z.record(z.string(), z.number().finite().min(1)).optional(),
   })
   .strict();

@@ -6,9 +6,9 @@
 // не участвовала вовсе, притом что «лоты выставляются» выглядело как работающий рынок.
 //
 // Правило снятия симметрично собственным лотам и берёт цены из ТОЙ ЖЕ таблицы
-// (`TRADE_BOOK`): чужой `sell` снимается, когда товар нужен и просят не дороже своего
+// (`quote`): чужой `sell` снимается, когда товар нужен и просят не дороже своего
 // `bid`; чужой `buy` исполняется, когда товар в излишке и ЧИСТАЯ (после комиссии ядра)
-// выручка не ниже своего `ask`. Две копии оценки разъехались бы, и бот торговал бы сам
+// выручка покрывает рыночный минимум. Две копии оценки разъехались бы, и бот торговал бы сам
 // против себя — поэтому тесты ниже пиннят именно связь обеих сторон с одной таблицей.
 import { describe, expect, it } from 'vitest';
 import { newGame, aiOrders, START_CANDIDATES } from './game';
@@ -56,7 +56,7 @@ const NEUTRAL = { credits: 1000, metal: 500, food: 100, energy: 100, microelectr
 
 describe('AI-BAL-9 — бот снимает чужой `sell`, когда товар нужен', () => {
   it('снимает лот на дефицитный товар по цене не выше своей', () => {
-    // Микроэлектроники 10 при рабочем запасе 40 — нехватка; просят 2 при своём bid 5.
+    // Микроэлектроники 10 при рабочем запасе 40 — нехватка; просят 2 при своём bid 6.
     const s = book({ ...NEUTRAL, microelectronics: 10 }, [
       { id: 'lot:micro', side: 'sell', resource: 'microelectronics', price: 2, amount: 12 },
     ]);
@@ -102,7 +102,7 @@ describe('AI-BAL-9 — бот снимает чужой `sell`, когда то�
 });
 
 describe('AI-BAL-9 — бот исполняет чужой `buy`, когда товар в излишке', () => {
-  it('продаёт излишек, если ЧИСТАЯ выручка не ниже своего `ask`', () => {
+  it('продаёт излишек, если ЧИСТАЯ выручка соответствует своей цене продажи', () => {
     // Микроэлектроники 200 при запасе 40 ⇒ излишек 160; цена 6 даёт 6×0.85 = 5.1 ≥ 5.
     const s = book({ ...NEUTRAL, microelectronics: 200 }, [
       { id: 'lot:bid', side: 'buy', resource: 'microelectronics', price: 6, amount: 20 },
@@ -110,18 +110,13 @@ describe('AI-BAL-9 — бот исполняет чужой `buy`, когда т
     expect(takes(s)).toEqual([{ id: 'lot:bid', amount: 20 }]);
   });
 
-  it('считает выручку ПОСЛЕ комиссии — валовая цена систематически завышала бы выгоду', () => {
-    // Цена подобрана так, что валовая ≥ ask, а чистая уже нет: ровно та ошибка, на
-    // которой бот отдавал бы товар дешевле собственной оценки.
-    const gross = 5 / (1 - MARKET_COMMISSION); // чистая ровно = ask
-    const s = book({ ...NEUTRAL, microelectronics: 200 }, [
-      { id: 'lot:thin', side: 'buy', resource: 'microelectronics', price: gross - 0.2, amount: 20 },
+  it('считает комиссию одинаково при размещении и при исполнении', () => {
+    const gross = Math.ceil(5 / (1 - MARKET_COMMISSION));
+    const quote = (price: number) => book({ ...NEUTRAL, microelectronics: 200 }, [
+      { id: 'lot:price', side: 'buy', resource: 'microelectronics', price, amount: 20 },
     ]);
-    expect(takes(s)).toHaveLength(0);
-    const ok = book({ ...NEUTRAL, microelectronics: 200 }, [
-      { id: 'lot:fat', side: 'buy', resource: 'microelectronics', price: gross + 0.2, amount: 20 },
-    ]);
-    expect(takes(ok)).toHaveLength(1);
+    expect(takes(quote(gross - 1))).toHaveLength(0);
+    expect(takes(quote(gross))).toHaveLength(1);
   });
 
   it('рабочий запас не продаётся — отдаётся только то, что сверх него', () => {
@@ -231,16 +226,16 @@ describe('AI-BAL-9 — обе стороны книги живут от ОДНО
     expect(takes(s)).toHaveLength(1); // по своей же цене — снимает
   });
 
-  it('своя цена продажи и есть порог, ниже которого бот не отдаёт', () => {
+  it('бот исполняет встречную заявку по собственной цене продажи', () => {
     const empty = book({ ...NEUTRAL, credits: 4000, microelectronics: 200 }, []);
     const ask = payloads<{ side: string; resource: string; price: number }>(
       orders(empty),
       'market.list',
     ).find((l) => l.side === 'sell' && l.resource === 'microelectronics')!.price;
-    const below = book({ ...NEUTRAL, microelectronics: 200 }, [
+    const matching = book({ ...NEUTRAL, microelectronics: 200 }, [
       { id: 'lot:low', side: 'buy', resource: 'microelectronics', price: ask, amount: 20 },
     ]);
-    expect(takes(below)).toHaveLength(0); // валовая = ask ⇒ чистая ниже ⇒ не отдаёт
+    expect(takes(matching)).toEqual([{ id: 'lot:low', amount: 20 }]);
   });
 });
 
@@ -263,5 +258,45 @@ describe('AI-BAL-9 — инвариант #1 цел', () => {
     orders(s);
     expect(JSON.stringify(s.market)).toBe(market);
     expect(JSON.stringify(s.players.p2!.resources)).toBe(purse);
+  });
+});
+
+describe('объём книги ботов', () => {
+  const quiet = { ...NEUTRAL, energy: 200, food: 200, microelectronics: 10 };
+  const listings = (s: GameState) => only(orders(s), 'market.list');
+  it('выбирает одну заявку за ход, а при встречном предложении сразу исполняет его', () => {
+    expect(listings(book({ ...NEUTRAL, metal: 0, food: 0 }, []))).toHaveLength(1);
+    const s = book(quiet, [{ id: 'lot:a', side: 'sell', resource: 'microelectronics', price: 5 }]);
+    expect(takes(s)).toHaveLength(1);
+    expect(listings(s)).toHaveLength(0);
+  });
+  it('не дублирует заполненную сторону книги и не перезаказывает сразу после сделки', () => {
+    const rows = ['a', 'b'].map(id => ({ id, side: 'buy' as const, resource: 'microelectronics' }));
+    expect(listings(book(quiet, rows))).toHaveLength(0);
+    const s = book(quiet, []);
+    s.marketHistory = [{ at: s.time, seller: 'p1', buyer: 'p2', resource: 'microelectronics', amount: 10, price: 6, fee: 9 }];
+    expect(listings(s)).toHaveLength(0);
+    s.time += 24 * 3_600_000;
+    expect(listings(s)).toHaveLength(1);
+  });
+  it('пауза между публикациями сохраняется после отмены и не мешает встречной сделке', () => {
+    const s = book(quiet, []);
+    s.players.p2!.lastMarketListingAt = s.time;
+    s.time += 12 * 3_600_000 - 1;
+    expect(listings(s)).toHaveLength(0);
+    const sell = { id: 'offer', owner: 'p1', side: 'sell' as const, resource: 'microelectronics', price: 5, amount: 20 };
+    expect(takes({ ...s, market: [sell] })).toHaveLength(1);
+    s.time++;
+    expect(listings(s)).toHaveLength(1);
+  });
+
+  it.each(['buy', 'sell'] as const)('снимает устаревшую заявку %s, сохраняя ручные заявки человека', side => {
+    const s = book(side === 'buy' ? { ...quiet, microelectronics: 100 } : quiet, [
+      { id: 'lot:mine', owner: 'p2', side, resource: 'microelectronics' },
+    ]);
+    expect(only(orders(s), 'market.cancel')).toHaveLength(1);
+    expect(listings(s)).toHaveLength(0);
+    delete s.players.p2!.ai;
+    expect(only(orders(s), 'market.cancel')).toHaveLength(0);
   });
 });

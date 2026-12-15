@@ -963,12 +963,12 @@ describe('MetaEconomy Sovereign store', () => {
 
   it('pays the giver of a like its Sovereigns once per like (owner 2026-12-02)', async () => {
     const f = setup();
-    expect(f.catalog.likes?.giverSovereigns).toBe(50);
+    expect(f.catalog.likes?.giverSovereigns).toBe(10);
     const before = (await f.service.readModel('alice')).sovereigns ?? 0;
     expect(await f.service.claimLikeReward('alice', 'like:m1:bob')).toMatchObject({ ok: true });
     expect(await f.service.claimLikeReward('alice', 'like:m1:bob')).toMatchObject({ ok: true }); // retry
     expect(await f.service.claimLikeReward('alice', 'like:m1:carol')).toMatchObject({ ok: true });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(before + 100);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(before + 20);
   });
 
   it('premium gives daily Sovereigns once a day and one more rewarded supply, only while it runs', async () => {

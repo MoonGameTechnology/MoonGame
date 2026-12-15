@@ -265,7 +265,7 @@
     }
   },
   "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] }, "closed": true },
-  "likes": { "giverSovereigns": 50 },
+  "likes": { "giverSovereigns": 10 },
   "graduation": {
     "modules": ["targeting_array", "shield_booster", "intercept_turret"],
     "scientists": ["bastion_marshal", "wing_commodore"]

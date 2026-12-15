@@ -54,7 +54,7 @@ function snapshot(
   };
 }
 
-async function fixture() {
+async function fixture(eligible = true) {
   const app = Fastify();
   const likes = new MemoryMatchLikeStore();
   const profiles = new MemoryProfileStore();
@@ -68,6 +68,7 @@ async function fixture() {
   registerMatchLikesApi(app, {
     likes,
     profiles,
+    canRewardLike: async () => eligible,
     rewardSovereigns: 50,
     reward: async (account, key) => {
       rewards.push(`${account} ${key}`);
@@ -100,6 +101,16 @@ describe('likes after a network match (owner 2026-12-02)', () => {
       'p4',
       'p5',
     ]);
+  });
+
+  it('allows social likes without advertising or paying a reward for uncredited participation', async () => {
+    const { app, profiles, rewards, like, read } = await fixture(false);
+    try {
+      expect((await read('1', 'm1')).reward).toBeUndefined();
+      expect((await like('1', 'm1', 'p2')).statusCode).toBe(200);
+      expect((await profiles.progress('acc-2')).likes).toBe(1);
+      expect(rewards).toEqual([]);
+    } finally { await app.close(); }
   });
 
   it('up to three likes per match, each credits the receiver once; a retry credits nothing more', async () => {

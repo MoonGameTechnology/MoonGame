@@ -9,7 +9,7 @@ const validDamage = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const DAY = 86_400_000;
 /** `orders` — game days and `ordersUtc` — UTC days on which the player's own client
- *  order was applied; `eliminated` — game time the seat lost its last world. Presence
+ *  order changed gameplay; `eliminated` — game time the seat lost its last world. Presence
  *  evidence for stage/final rewards and the daily season XP (metaEconomyDelivery). */
 type ActivityRole = 'defense' | 'logistics' | 'objectives' | 'orders' | 'ordersUtc' | 'eliminated';
 
@@ -56,7 +56,7 @@ export function captureMetaEconomyActivity(
     if (ids.length < MAX_META_ACTIVITY_FACTS_PER_ROLE && !ids.includes(id)) ids.push(id);
   };
   // A match lasts at most 100 game days, so day sets stay under the per-role bound.
-  if (order && Number.isFinite(order.at) && Number.isFinite(order.wall)) {
+  if (order?.meaningful === true && Number.isFinite(order.at) && Number.isFinite(order.wall)) {
     add(order.playerId, 'orders', String(Math.floor(order.at / DAY)));
     add(order.playerId, 'ordersUtc', String(Math.floor(order.wall / DAY)));
   }

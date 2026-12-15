@@ -1,4 +1,3 @@
-import planetAnimation from '../art/startup-planet.webp';
 import { prefStore, readChoice } from './prefs';
 import { MASTER_TRIM, readSoundPrefs } from './soundPrefs';
 
@@ -64,7 +63,7 @@ export async function showStartupSplash(): Promise<void> {
     image.hidden = false;
     image.onload = () => watchdog(PLAYBACK_MS);
     image.onerror = dismiss;
-    image.src = planetAnimation;
+    image.src = image.dataset.src ?? '';
   };
 
   const { on, effectsOn, vol } = readSoundPrefs(prefStore());
