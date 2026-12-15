@@ -30,13 +30,12 @@ export function collectionRarity(kind: 'hero' | 'scientist' | 'hull' | 'skill', 
 }
 
 /** Keep the rating visible below the art. The frame conveys rarity alone. */
-export function cardProgress(value: number, cap: number, rank?: string) {
+export function cardProgress(value: number, cap: number) {
   const count = Math.max(0, Math.min(cap, Math.trunc(value)));
   const segments = Array.from({ length: cap }, (_, i) => i < count ? '<i class="earned"></i>' : '<i></i>').join('');
   const stars = '★'.repeat(count) + '☆'.repeat(cap - count);
-  const title = rank === undefined ? t('arsenal.forge.stars', { n: count, cap }) : t('arsenal.skills.rank', { rank });
-  const label = rank === undefined ? stars : t('arsenal.skills.short', { rank });
-  const amount = rank !== undefined && count === cap ? t('troops.max') : `${count}/${cap}`;
-  return `<span class="ar-progress" role="img" aria-label="${esc(title)}"><b>${esc(label)}</b><span>${esc(amount)}</span>` +
+  const title = t('arsenal.forge.stars', { n: count, cap });
+  const amount = `${count}/${cap}`;
+  return `<span class="ar-progress" role="img" aria-label="${esc(title)}"><b>${esc(stars)}</b><span>${esc(amount)}</span>` +
     `<span class="ar-segments">${segments}</span></span>`;
 }

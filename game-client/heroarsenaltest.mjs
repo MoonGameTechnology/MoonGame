@@ -102,6 +102,12 @@ try {
       const card = catalog.filter({ hasText: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
       await card.click();
       const popup = page.getByRole('dialog', { name: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
+      const ranks = popup.locator('dl');
+      assert(await ranks.isHidden(), 'the rank table must start folded');
+      assert(await popup.locator('.ar-skill-copy').evaluate(el =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), 'compact skill must fit');
+      await popup.locator('summary').click();
+      assert(await ranks.isVisible());
       assert.equal(await popup.locator('dt').allTextContents().then(r => r.join(' ')), 'I II III IV');
       assert(await popup.locator('p').first().isVisible());
       assert((await popup.boundingBox()).width < width);
