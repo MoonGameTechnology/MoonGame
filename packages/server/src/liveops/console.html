@@ -17,8 +17,9 @@
     </section>
     <div id="desk" hidden>
       <nav>
-        <strong id="role"></strong><button id="refresh">Обновить</button
-        ><button id="logout">Выйти</button>
+        <strong id="role"></strong><button id="operations" aria-pressed="true">Операции</button
+        ><button id="sales" aria-pressed="false">Монетизация</button
+        ><button id="refresh">Обновить</button><button id="logout">Выйти</button>
       </nav>
       <label
         >Причина действия<input
@@ -30,7 +31,64 @@
         >Подтверждение роли<input id="confirm" type="password" autocomplete="off"
       /></label>
       <nav id="safety"></nav>
-      <div class="columns">
+      <section id="shop" hidden>
+        <nav>
+          <h2>Монетизация</h2>
+          <mark>RuStore · имитация</mark>
+        </nav>
+        <small id="fresh"></small>
+        <div id="kpi" class="metrics"></div>
+        <nav id="create-offer"></nav>
+        <details id="driver" hidden>
+          <summary>Смоделировать покупку</summary>
+          <div class="controls">
+            <label>Игрок<select id="account"></select></label>
+            <label>Пакет<select id="product"></select></label>
+            <label
+              >Ответ RuStore<select id="outcome">
+                <option value="CONFIRMED">Подтверждён</option>
+                <option value="PAID">Холд</option>
+                <option value="CANCELLED">Отмена</option>
+                <option value="MISMATCH">Расхождение суммы</option>
+              </select></label
+            >
+            <button id="buy">Создать тестовый заказ</button>
+          </div>
+          <p id="balance"></p>
+        </details>
+        <h2>Заказы</h2>
+        <div class="controls">
+          <label
+            >Игрок, заказ или счёт<input id="search" type="search" placeholder="Например, pilot_01"
+          /></label>
+          <label
+            >Показать<select id="filter">
+              <option value="">Все заказы</option>
+              <option value="issue">Требуют внимания</option>
+              <option value="confirmed">Продажи</option>
+              <option value="refunded">Возвраты</option>
+            </select></label
+          >
+        </div>
+        <div id="transactions"></div>
+        <details>
+          <summary>Пакеты и цены</summary>
+          <div id="prices"></div>
+        </details>
+        <details>
+          <summary>Акции и результаты</summary>
+          <div id="campaigns"></div>
+        </details>
+        <details>
+          <summary>Тестовая подписка</summary>
+          <p id="subscription"></p>
+        </details>
+        <details id="trail" hidden>
+          <summary>Журнал монетизации</summary>
+          <div id="log"></div>
+        </details>
+      </section>
+      <div class="columns" id="workspace">
         <section>
           <nav>
             <h2>Операции</h2>

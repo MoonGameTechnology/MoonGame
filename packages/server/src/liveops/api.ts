@@ -1,3 +1,4 @@
+import { packs } from './fixture';
 import Fastify, { type FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { randomBytes } from 'node:crypto';
@@ -9,6 +10,7 @@ import {
   operation,
   personnel,
   players,
+  testers,
   report,
   requireThat,
   Rejection,
@@ -108,12 +110,18 @@ export function staffApi(store: PilotStore, keys: Keys, origin: string, clock = 
       );
     }
   });
+  app.get(prefix + '/monetization', async (req) => store.dashboard(session(req).role));
+  app.post(prefix + '/monetization/exercise', async (req) =>
+    store.exercise(session(req).role, z.uuid().parse(req.headers['idempotency-key']), req.body),
+  );
   app.get(prefix + '/session', async (req) => {
     const { role, csrf } = session(req);
     return { role, csrf, caseId };
   });
   app.get(prefix + '/catalog', async (req) => ({
     policyVersion: 1,
+    testers,
+    prices: Object.fromEntries(packs.map((p) => [p.productId, p.price.amountMinor])),
     templates: operation.options.map((item) => {
       const kind = item.shape.kind.value;
       return {
