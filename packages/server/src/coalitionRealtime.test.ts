@@ -139,6 +139,15 @@ describe('coalition deadlines use ordinary hours', () => {
     expect(replayed.hash).toBe(hashState(restored.state));
   });
 
+  it('does not inject an invisible coalition clock on a rejected departure', async () => {
+    const f = fixture();
+    const room = f.make();
+    const before = hashState(room.state);
+    expect((await room.submitServerAction('c', order('absent', 'coalition.leave', 'c'))).ok).toBe(false);
+    expect(hashState(room.state)).toBe(before);
+    expect(f.steps).toEqual([]);
+  });
+
   it('never commits or records a speculative clock setup when persistence fails', async () => {
     const f = fixture();
     let fail = true;

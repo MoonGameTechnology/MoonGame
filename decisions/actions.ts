@@ -322,6 +322,8 @@ export const setHoldPoint = (playerId: string, planetId: string, on: boolean) =>
 export const treatyOrder = (playerId: string, payload: TreatyCommand, transfer = false) =>
   act(playerId, transfer ? 'diplomacy.transfer' : 'diplomacy.treaty', payload);
 export const setResourceEmbargo = (playerId: string, target: string, changes: EmbargoChange[]) => act(playerId, 'diplomacy.embargo', { target, changes });
+export const withdrawMapOffer = (playerId: string, target: string) =>
+  act(playerId, 'diplomacy.mapshare', { target, on: false, withdrawOnly: true });
 export const shareMap = (playerId: string, target: string, on: boolean) =>
   act(playerId, 'diplomacy.mapshare', { target, on });
 /** COAL-1: отказаться от предложения стойки, которое сделал `target`. */

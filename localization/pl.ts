@@ -2,6 +2,11 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  'treaty.extra-landing': "Wymiana map lub sojusz pozwala na desant.",
+  'treaty.estimate-at-offer': "Szacunek w chwili wysłania",
+  'treaty.paused': "Dostawa wstrzymana przez embargo",
+  'diplo.help.transfer': "Za zgodą odbiorcy możesz przekazać jedno terytorium co 24 godziny gry. Nie dotyczy to stolic, twierdz ani terytoriów z walkami, garnizonem, lotnictwem lub zleceniami.",
+  'err.territory-transfer-blocked': "Przekazanie niedostępne. Sprawdź garnizon, hangar, budowę i kolejkę zleceń.",
   "browser.create.cards": "Karty zasobów i przyspieszeń",
   "browser.create.spawn": "Świat startowy",
   "browser.create.spawn.choose": "Wybór gracza",
@@ -81,7 +86,7 @@ export const pl: Record<string, string> = {
   'treaty.all': "Wszystkie prowincje udzielającego",
   'treaty.selected': "Wybierz prowincje",
   'treaty.landing': "Zezwól na desant",
-  'treaty.no-landing': "Tylko przelot. Desant zabroniony.",
+  'treaty.no-landing': "Umowa zezwala tylko na przelot.",
   'treaty.counter': "Zaproponuj zmiany",
   'treaty.withdraw': "Wycofaj",
   'treaty.end': "Rozwiąż traktat",

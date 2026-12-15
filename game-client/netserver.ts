@@ -85,6 +85,7 @@ import { creditProfileMatch } from '../packages/server/src/profileCredit';
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type BotAssignment, type BotIdentity } from '../packages/server/src/botRoster';
 import { startMatchBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
 import { StaggeredAi } from './src/aiScheduler';
+import { SeatDevelopment, developmentPlan } from './src/seatDevelopment';
 import { serverAiHeartbeat } from './src/serverAiClock';
 import { defensiveBotOrder } from './src/botFrontier';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
@@ -174,7 +175,6 @@ import {
   networkSeats,
   networkSeatPlan,
   parseNetworkMatchMode,
-  seatAiDecision,
   stewardActive,
   HOUR,
   economySnapshot,
@@ -252,20 +252,6 @@ function worthLogging(ev: RoomObservation): boolean {
   }
   return true;
 }
-// The «заместитель» (substitute) AI must not seize a chair the moment it looks
-// empty. `humans` is in-memory — after a restart it is empty for everyone — and a
-// player is legitimately away for hours or days in a real-time game that runs for
-// weeks. So an empty chair gets a REAL-TIME grace window (per-seat wall-clock
-// deadline) before the expansion bot takes over; the owner reclaims it the instant
-// they reconnect. SES-2.2: the default is 3 real days — being offline overnight (or
-// for a couple of days) leaves your empire holding its own (garrisons defend,
-// standing orders run, and the Steward covers your sleep if you delegated it), not
-// handed to a bot. A Steward delegation bypasses the grace entirely: turning the
-// seat over to your OWN autopilot was your call, not an abandonment (SES-2.2 keeps
-// the two AIs distinct — see `seatAiDecision`). Wall-clock, independent of
-// TIME_SCALE: the ×24 first session still measures absence in real days.
-const AI_GRACE_MS = Number(process.env.AI_GRACE_MS ?? 3 * 24 * 60 * 60 * 1000);
-
 // Entry window (SES-2.3): how long, in REAL time from a session's creation, a NEW
 // player may still claim a free seat. After it closes the session runs to its end
 // with whoever is in it — a latecomer can't parachute into a game already days deep
@@ -651,7 +637,7 @@ const avaSweeps = createAvaSweeps({
 const MAX_TIMER_MS = 60 * 60_000; // 1h cap, passed as the driver's maxDelayMs
 
 /** One hosted session: a MatchRoom plus ALL its per-match machinery — the empty-seat
- *  AI (with the BF-17 reconnect grace), the standing-order drivers, the debounced
+ *  AI (with a per-seat offline timer), the standing-order drivers, the debounced
  *  durable snapshot and the offline wakeup timer. Everything that used to be a
  *  module-level single-match global lives in this closure now, one set per match. */
 
@@ -673,18 +659,14 @@ async function createHostedMatch(
   requestedTimeScale?: number, goldActions?: boolean, official = true,
   creation?: PlayerMatchDetails,
 ): Promise<HostedMatch> {
-  let connected = 0; // live players in THIS match (gates substitutes, not delegated Stewards)
+  let connected = 0; // live players in THIS match (gates NPCs)
   // CORP-5: битва корпораций. Её мир собирает оркестратор (`raiseAvaBattle`), а не `newGame`.
   const ava = isAvaMatchId(id);
   // The shared offline scheduler (assigned after `room` below). `observe` re-arms it,
   // so it is declared here — before `observe` — and read with `?.` until it exists.
   let driver: ClockDriverHandle | null = null;
-  // Seats with a live human peer. Any seat NOT in here is "empty" and is driven by
-  // the server-side AI (mirrors single-player: empty slots are taken by the AI).
-  const humans = new Set<string>();
   const botSeats = new Set<string>();
   const botIdentities = new Map<string, BotIdentity>();
-  const aiEligibleAt = new Map<string, number>();
   const background = new Set<Promise<void>>();
   const runBackground = (what: string, work: Promise<unknown>): void => {
     const tracked = work.then(() => {}).finally(() => { background.delete(tracked); });
@@ -729,7 +711,7 @@ async function createHostedMatch(
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
   // A NET seat is not a bot: every seat here is claimable by a human, and the
-  // server-side AI merely stands in for an empty chair (`humans` is the live truth).
+  // server-side AI merely stands in for an empty chair.
   // Strip the static `ai` branding newGame took from the seat config, or two humans
   // on DEFAULT_SETUP seats could never ally (E_BOT_ALLIANCE against seat p2 forever).
   // В битве корпораций пустые места сторон — боты оркестратора (`bot:<место>`): человеку
@@ -738,6 +720,7 @@ async function createHostedMatch(
   const avaBots = new Set(
     ava ? Object.values(initialState.players).filter((p) => p.ai && !p.npc).map((p) => p.id) : [],
   );
+  const caretaker = new SeatDevelopment(initialState, restoredSnap?.clock, Date.now());
   const initialReceipts = await receiptStore.loadAll(id);
 
   // ARS-4, как у боевого входа: осколки победителю каждого боя битвы корпораций по павшему
@@ -770,12 +753,10 @@ async function createHostedMatch(
     }
     if (ev.kind === 'join') {
       connected++;
-      humans.add(ev.playerId);
-      aiEligibleAt.delete(ev.playerId); // the human is back — cancel any pending takeover
+      caretaker.join(ev.playerId);
     } else if (ev.kind === 'leave') {
       connected = Math.max(0, connected - 1);
-      humans.delete(ev.playerId);
-      aiEligibleAt.set(ev.playerId, Date.now() + AI_GRACE_MS); // reconnect window
+      caretaker.leave(ev.playerId, Date.now(), room.state.players[ev.playerId]?.claimedAt);
     } else if (ev.kind === 'action' && !ev.durable) {
       // Persist the receipt so a retried action stays deduped across a restart.
       // NETA2-3: a DURABLE action (gated committed path) already had its receipt
@@ -800,7 +781,7 @@ async function createHostedMatch(
     // the offline wakeup: an action may schedule or consume events — both move the
     // next-event time. ('lobby' kept for transport parity; auto-started sessions
     // never emit it — SES-2.1.)
-    if (ev.kind === 'action' || ev.kind === 'lobby' || ev.kind === 'end') scheduleSave();
+    if (['action', 'lobby', 'end', 'join', 'leave'].includes(ev.kind)) scheduleSave();
     // Re-arm on room events: an action may (un)schedule events, and a join/leave
     // starts/stops the live-player heartbeat (the driver reads room.peerCount).
     // `reschedule()` re-evaluates the next wake AND resets the driver's stall guard —
@@ -825,8 +806,7 @@ async function createHostedMatch(
   // No lobby (SES-2.1, Iron Order model): the session's world clock runs from the
   // moment the session is CREATED, 24/7 — a player always joins a live world (the
   // feed shows which game day it is). There is no host and no Start press to wait
-  // for; empty chairs defend themselves until claimed (and the stand-in AI takes
-  // an abandoned one after the real-days grace, SES-2.2).
+  // for. A vacant chair can build while entry is open, without reserving it.
   const room = new MatchRoom({
     id,
     initialState,
@@ -877,7 +857,7 @@ async function createHostedMatch(
     // `observe` above becomes a harmless coalesced extra for actions (still needed for
     // tick-driven advances, which are recomputable and persist after the fact).
     persist: async (snapshot, receipt) => {
-      await commitMatch(matchStore, receiptStore, snapshot, receipt);
+      await commitMatch(matchStore, receiptStore, { ...snapshot, clock: caretaker.clock(snapshot.clock, snapshot.state) }, receipt);
       if (snapshot.status === 'ended') detach('career settlement', profileStore.creditCareer?.(snapshot) ?? Promise.resolve());
     },
     timeScale: matchTimeScale, // persisted per-session wall/game rate
@@ -911,14 +891,6 @@ async function createHostedMatch(
   if (AUTH && initialState.match.status === 'ended')
     await creditProfileMatch(profileStore, nickSeatAccounts(accountStore, userStore, id), id, initialState);
 
-  // BF-17: after a (re)start `humans` is empty for EVERY seat — a restarted server
-  // must not immediately hand every human's empire to the expand-AI. Seed the same
-  // reconnect grace window for all seats; a joining human clears it, a delegated
-  // steward bypasses it, and a genuinely empty chair starts playing once it lapses.
-  for (const seat of Object.keys(room.state.players)) {
-    aiEligibleAt.set(seat, Date.now() + AI_GRACE_MS);
-  }
-
   // Snapshot the world after changes, debounced so a burst of actions is one write.
   const snapshots = createSnapshotWriter({
     async save() {
@@ -931,7 +903,7 @@ async function createHostedMatch(
         state: room.state,
         createdAt: room.createdAt,
         endedAt: room.endedAt,
-        clock: room.clockSnapshot,
+        clock: caretaker.clock(room.clockSnapshot, room.state),
         sessionFactions: room.sessionFactionsSnapshot,
         sessionProvinceOwners: room.sessionProvinceOwnersSnapshot,
         economyActivity: room.economyActivitySnapshot,
@@ -1013,13 +985,8 @@ async function createHostedMatch(
     // Жители карты (пираты, рой, нейтралы) живут, как в обычной партии (CORP-8).
     if (ava && !room.state.players[seat]?.npc) return null;
     const posture = stewardActive(room.state, seat, room.state.time);
-    // A delegated watch is autonomous even with zero sockets. Ordinary human
-    // stand-ins retain the watched-room rule; they must not inherit this exception.
-    if (connected === 0 && posture === null) return null;
-    const eligibleAt = aiEligibleAt.get(seat);
-    const graceExpired = !!room.state.players[seat]?.npc || eligibleAt === undefined || Date.now() >= eligibleAt;
-    const decision = seatAiDecision(humans.has(seat), posture, graceExpired);
-    return decision.kind === 'none' ? null : `${decision.kind}:${decision.posture}`;
+    if (room.state.players[seat]?.npc) return connected > 0 ? 'substitute:expand' : null;
+    return caretaker.policy(room.state, seat, Date.now(), !registry.has(id) || registry.entryOpen(id), posture);
   };
   async function runServerAI(): Promise<void> {
     if (aiBusy || aiStopped) return;
@@ -1039,6 +1006,7 @@ async function createHostedMatch(
           const step = aiSchedule.step(room.state.time, Object.keys(room.state.players), aiPolicy,
             (seat, policy) => {
               if (botSeats.has(seat)) return drivers.bot(room.state, seat, botIdentities.get(seat)!.seed);
+              if (policy === 'vacant' || policy === 'absent') return developmentPlan(room.state, seat, data);
               const plan = drivers.ai(room.state, seat, postureOf(policy));
               // CORP-5: бот стороны подчиняется запретам битвы, как игрок, — войну между
               // сторонами открывает оркестратор, а не план ИИ.
@@ -1046,6 +1014,7 @@ async function createHostedMatch(
             });
           if (!step.worked) return;
           const group = step.action ?? [];
+          const policy = group.length ? aiPolicy(group[0]!.playerId) : null;
           // Политику спрашиваем ОДИН раз на порцию. Перепроверка перед каждым приказом
           // рвала ровно ту пару, ради которой порция и существует: `submitServerAction`
           // ждёт мейлбокс, за это время истекает делегирование Стюарда или возвращается
@@ -1055,12 +1024,14 @@ async function createHostedMatch(
           // Plans wait between slices; earlier orders may consume capacity/resources.
           // Testing commands separately would discard a legal retreat+course pair.
           if (
-            group.length && aiPolicy(group[0]!.playerId) !== null &&
+            group.length && policy !== null &&
             (!botSeats.has(group[0]!.playerId) || group.every(action => defensiveBotOrder(room.state, action, room.liveContext().config))) &&
             room.canApplyAll(room.state, group, room.state.time) === null
           ) {
             for (const action of group) {
-              if (!(await room.submitServerAction(action.playerId, action)).ok) break;
+              // A claim or reconnect may have overtaken a civilian order in the mailbox.
+              const current = policy === 'vacant' || policy === 'absent' ? () => aiPolicy(action.playerId) === policy : undefined;
+              if (!(await room.submitServerAction(action.playerId, action, current)).ok) break;
             }
           }
         } finally {
@@ -1125,7 +1096,8 @@ async function createHostedMatch(
     heartbeatMs: HEARTBEAT_MS,
     // One room timer, paced to the existing staggered two-game-hour AI cycle.
     // It does not add sockets or affect the real online-player count.
-    backgroundHeartbeatMs: () => serverAiHeartbeat(room, aiSchedule, aiPolicy, HEARTBEAT_MS),
+    backgroundHeartbeatMs: () => serverAiHeartbeat(room, aiSchedule, aiPolicy, HEARTBEAT_MS,
+      ava ? undefined : caretaker.nextWake(room.state, Date.now())),
     maxDelayMs: MAX_TIMER_MS,
     onTick: ({ progressed }) => {
       // ECON-6: почасовой экономический срез в пайплайн наблюдений (JSONL — кривые
@@ -1977,7 +1949,7 @@ const lines = [
     ? `  time   : ×${TIME_SCALE} fast-forward (1 real min ≈ ${(TIME_SCALE / 60).toFixed(1)} game-hours) — playtest mode`
     : '  time   : ×1 real-time (set TIME_SCALE=100 to fast-forward a playtest)',
   `  matches: ${matchIds.length} session${matchIds.length === 1 ? '' : 's'} in this process (${matchIds.join(', ')}) — MATCHES=N seeds an empty store only`,
-  `  ai     : substitute bot takes an abandoned chair after ${(AI_GRACE_MS / 3_600_000).toFixed(1)}h offline (real time; set AI_GRACE_MS); a delegated Steward runs instantly`,
+  '  ai     : civilian construction for vacant seats and after 5 real days offline; delegated Steward runs instantly',
   `  join   : a NEW player may claim a free seat for ${(ENTRY_WINDOW_MS / 86_400_000).toFixed(1)} real days from a session's creation (set ENTRY_WINDOW_MS); a seated player reconnects any time`,
   `  map    : ${DEFAULT_MAP_ID} — ${NET_SEATS.length} claimable chairs; empty chairs are AI-driven`,
   '',
@@ -2008,7 +1980,7 @@ process.stdout.write(lines.join('\n'));
 
 // The per-room offline scheduler self-arms when its clock driver is created inside
 // createHostedMatch (a restored match with a due/pending event arms its first wake then;
-// a fresh, empty schedule idles until the first join re-arms it via `observe`). No burst
+// an open vacant seat wakes on its own staggered phase). No burst
 // on resume — the clock picks up at the saved time (initiallyStarted).
 
 // On Ctrl-C: print the playtest summary (counts gathered by `observe`) and where

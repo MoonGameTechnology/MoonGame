@@ -205,11 +205,11 @@ describe('seatAiDecision — Хранитель vs заместитель (SES-2
     expect(seatAiDecision(true, null, true)).toEqual({ kind: 'none', posture: null });
   });
 
-  it('an empty chair waits out the real-time grace before the substitute bot seizes it', () => {
+  it('a human chair only allows civilian development after the grace period', () => {
     // Absent, grace still running (a drop / restart blip / a day or two away) → nobody
     // drives it; the empire holds its own until the owner returns.
     expect(seatAiDecision(false, null, false)).toEqual({ kind: 'none', posture: null });
-    // Absent PAST the grace (3 real days by default) → the expansion bot takes over.
-    expect(seatAiDecision(false, null, true)).toEqual({ kind: 'substitute', posture: 'expand' });
+    // Absent for five real days → civilian development only.
+    expect(seatAiDecision(false, null, true)).toEqual({ kind: 'substitute', posture: 'develop' });
   });
 });

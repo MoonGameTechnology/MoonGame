@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (4 726 ключей).
 
 export const de: Record<string, string> = {
+  'treaty.extra-landing': "Kartentausch oder ein Bündnis erlaubt die Landung.",
+  'treaty.estimate-at-offer': "Schätzung bei Versand",
+  'treaty.paused': "Lieferung wegen Embargo ausgesetzt",
+  'diplo.help.transfer': "Mit Zustimmung des Empfängers kannst du alle 24 Spielstunden ein Gebiet übertragen. Hauptstädte, Festungen und Gebiete mit Kämpfen, Garnisonen, Flugzeugen oder Aufträgen sind ausgeschlossen.",
+  'err.territory-transfer-blocked': "Übertragung gesperrt. Prüfe Garnison, Hangar, Bau und Warteschlange.",
   "browser.create.cards": "Ressourcen- und Beschleunigungskarten",
   "browser.create.spawn": "Startwelt",
   "browser.create.spawn.choose": "Spielerwahl",
@@ -81,7 +86,7 @@ export const de: Record<string, string> = {
   'treaty.all': "Alle Provinzen des Gebers",
   'treaty.selected': "Provinzen auswählen",
   'treaty.landing': "Truppenlandungen erlauben",
-  'treaty.no-landing': "Nur Durchfahrt. Keine Landung.",
+  'treaty.no-landing': "Dieser Vertrag gewährt nur Durchflug.",
   'treaty.counter': "Gegenvorschlag",
   'treaty.withdraw': "Zurückziehen",
   'treaty.end': "Vertrag beenden",

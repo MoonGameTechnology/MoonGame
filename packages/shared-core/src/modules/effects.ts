@@ -138,10 +138,12 @@ export const effectsModule: GameModule = {
   id: 'effects',
   // 0.2.0: захват плацдармом отдаёт правилам с трейтом состав взявших мир войск.
   // 0.3.0: срабатывания по расписанию внутри одного отрезка — в порядке времени.
-  version: '0.3.0',
+  version: '0.3.1',
   setup(api) {
     api.on('planet.captured', (event, h) => {
-      const p = event.payload as { planetId?: unknown; owner?: unknown; by?: unknown };
+      const p = event.payload as { planetId?: unknown; owner?: unknown; by?: unknown; via?: unknown };
+      // Ownership still changes on a gift, but neither side fought or salvaged wrecks.
+      if (p?.via === 'transfer') return;
       if (typeof p?.planetId !== 'string' || typeof p?.owner !== 'string') return;
       const payload = { planetId: p.planetId, owner: p.owner, by: p.by };
       let stacks: UnitStack[] | null = null; // resolved lazily — most captures carry no rule traits

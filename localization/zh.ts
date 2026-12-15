@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const zh: Record<string, string> = {
+  'treaty.extra-landing': "共享地图或结盟允许登陆。",
+  'treaty.estimate-at-offer': "发送时的估算值",
+  'treaty.paused': "因禁运暂停供应",
+  'diplo.help.transfer': "经对方同意，每24个游戏小时可移交一块领土。首都、要塞以及正在交战、有驻军、飞机或订单的领土不可移交。",
+  'err.territory-transfer-blocked': "无法移交。请检查驻军、机库、建设和订单队列。",
   "browser.create.cards": "资源和加速卡",
   "browser.create.spawn": "起始星球",
   "browser.create.spawn.choose": "玩家选择",
@@ -78,7 +83,7 @@ export const zh: Record<string, string> = {
   'treaty.all': "授权方全部行省",
   'treaty.selected': "选择行省",
   'treaty.landing': "允许部队登陆",
-  'treaty.no-landing': "仅准通行，禁止登陆",
+  'treaty.no-landing': "本协议仅授予通行权。",
   'treaty.counter': "提出修改",
   'treaty.withdraw': "撤回",
   'treaty.end': "终止条约",

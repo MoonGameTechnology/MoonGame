@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ja: Record<string, string> = {
+  'treaty.extra-landing': "マップ共有または同盟によって上陸できます。",
+  'treaty.estimate-at-offer': "送信時の見積もり",
+  'treaty.paused': "禁輸により供給停止中",
+  'diplo.help.transfer': "相手の同意があれば、ゲーム内の24時間ごとに領地を1つ譲渡できます。首都、要塞、戦闘中の領地、駐屯部隊や航空機、発注がある領地は対象外です。",
+  'err.territory-transfer-blocked': "譲渡できません。駐屯部隊、格納庫、建設と発注待ちを確認してください。",
   "browser.create.cards": "資源・加速カード",
   "browser.create.spawn": "開始惑星",
   "browser.create.spawn.choose": "プレイヤーが選ぶ",
@@ -78,7 +83,7 @@ export const ja: Record<string, string> = {
   'treaty.all': "許可側の全領域",
   'treaty.selected': "領域を選択",
   'treaty.landing': "部隊の上陸を許可",
-  'treaty.no-landing': "通行のみ。上陸禁止",
+  'treaty.no-landing': "この協定では通行のみ許可されます。",
   'treaty.counter': "対案を出す",
   'treaty.withdraw': "撤回",
   'treaty.end': "条約を終了",

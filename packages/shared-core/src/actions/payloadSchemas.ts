@@ -184,7 +184,7 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
   'diplomacy.treaty': treatySchema,
   'diplomacy.transfer': treatySchema,
   'diplomacy.embargo': embargoSchema,
-  'diplomacy.mapshare': z.object({ target: id, on: z.boolean() }),
+  'diplomacy.mapshare': z.object({ target: id, on: z.boolean(), withdrawOnly: z.literal(true).optional() }),
   // Coalition founding, declined offers, membership and public presentation.
   'diplomacy.decline': z.object({ target: id }),
   'diplomacy.withdraw': z.object({ target: id, stance: z.enum(['peace', 'pact', 'alliance']) }),

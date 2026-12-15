@@ -114,7 +114,7 @@ describe('F8 · clock driver', () => {
       let clock = 1000;
       const store = new MemoryMatchStore();
       const room = createDevMatch(data, {
-        now: () => clock, time: clock, initiallyStarted: true,
+        players: ['green', 'red', 'blue'], now: () => clock, time: clock, initiallyStarted: true,
       });
       const command = (playerId: string, type: string, payload: unknown, id: string): Action =>
         ({ id, playerId, type, payload, issuedAt: clock });

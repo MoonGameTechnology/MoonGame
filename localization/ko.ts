@@ -2,6 +2,11 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ko: Record<string, string> = {
+  'treaty.extra-landing': "지도 공유 또는 동맹으로 상륙이 허용됩니다.",
+  'treaty.estimate-at-offer': "발송 당시 예상치",
+  'treaty.paused': "금수 조치로 공급 중단",
+  'diplo.help.transfer': "상대의 동의가 있으면 게임 시간으로 24시간마다 영토 하나를 양도할 수 있습니다. 수도, 요새, 전투 중이거나 주둔군, 항공기 또는 주문이 있는 영토는 제외됩니다.",
+  'err.territory-transfer-blocked': "양도할 수 없습니다. 주둔군, 격납고, 건설 및 주문 대기열을 확인하세요.",
   "browser.create.cards": "자원 및 가속 카드",
   "browser.create.spawn": "시작 행성",
   "browser.create.spawn.choose": "플레이어 선택",
@@ -78,7 +83,7 @@ export const ko: Record<string, string> = {
   'treaty.all': "허가 측의 모든 지역",
   'treaty.selected': "지역 선택",
   'treaty.landing': "병력 상륙 허용",
-  'treaty.no-landing': "통행만 가능, 상륙 금지",
+  'treaty.no-landing': "이 협정은 통행만 허용합니다.",
   'treaty.counter': "수정 제안",
   'treaty.withdraw': "철회",
   'treaty.end': "조약 종료",

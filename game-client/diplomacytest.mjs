@@ -38,6 +38,7 @@ window.diploTest = {
     Object.values(s.planets).filter(p=>!probeFork(p)).forEach((p,i)=>{p.owner=owners[i]??null;});
     refreshSeatNicks(location.origin,'probe','me',()=>renderDiplo(),true);
   },
+  canGive: (ids) => ids.every(id => s.planets[id].owner === ME),
   incoming: () => receiveMessage({ id:'roster-dm', channel:'dm', from:'p3', to:ME, text:'Hello', at:s.time }),
   open: () => openDiplo('diplo'), refresh: () => renderDiplo(),
   offerPact: () => {
@@ -51,7 +52,7 @@ window.diploTest = {
     const r = probeOrder(s,probeAction('p2','diplomacy.treaty',{op:'offer',target:ME,replaces:1,give:{passage:{provinces:[planet.id],landing:false}},request:{}}),s.time);
     if (r.error) throw new Error(r.error);
     s=r.state;
-    renderDiplo();
+    refreshThreadDiplo();
   },
   fillMarket: () => {
     const list = probeOrder(s, probeAction(ME,'market.list',{side:'sell',resource:'food',amount:40,price:5}),s.time);
@@ -164,6 +165,9 @@ try {
       const side = page.locator('.tr-dialog fieldset').first();
       await press('[data-direction="give"]');
       await side.locator('[data-scope="selected"]').click();
+      // Fog may remember our old home after a change of ownership.
+      const offered = await side.locator('[name=province]').evaluateAll(nodes=>nodes.map(n=>n.value));
+      assert.ok(offered.length && await page.evaluate(ids=>window.diploTest.canGive(ids),offered));
       await side.locator('[name=province]').first().check();
       await press('[data-treaty="preview"]');
       await press('[data-treaty="send"]');
@@ -232,6 +236,20 @@ try {
       await press('[data-confirm="offer-pact"]');
       await press('#dp-feed [data-withdraw="pact"]');
       await page.locator('#dp-feed [data-withdraw="pact"]').waitFor({ state: 'detached' });
+      // Either surface can retract the sender's pending intel proposal.
+      for (const inMenu of [true, false]) {
+        await diplomacy();
+        await press('[data-choice="offer-maps"]');
+        await press('[data-confirm="offer-maps"]');
+        const withdraw = '#dp-feed [data-decline="withdraw-map"]';
+        await page.locator(withdraw).waitFor();
+        if (inMenu) {
+          await diplomacy();
+          await press('[data-choice="withdraw-maps"]');
+        } else await press(withdraw);
+        await page.locator(withdraw).waitFor({ state: 'detached' });
+        assert.equal(await page.locator('#dp-text').inputValue(), 'draft');
+      }
       assert.equal(await relation(), peace);
       await diplomacy();
       await press('[data-choice="set-war"]');

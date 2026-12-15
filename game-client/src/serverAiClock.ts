@@ -7,6 +7,7 @@ export function serverAiHeartbeat<T>(
   schedule: StaggeredAi<T>,
   policy: (seat: string) => string | null,
   heartbeatMs: number,
+  absenceDelayMs?: number,
 ): number | null {
   if (!room.isStarted || room.state.match.status === 'ended') return null;
   const seats = Object.keys(room.state.players);
@@ -18,5 +19,9 @@ export function serverAiHeartbeat<T>(
       delay = Math.min(delay ?? Infinity, watch.until - room.state.time);
   }
   // No eligible policy means no extra timer. Pending work is paced, never a 0ms spin.
-  return delay === null ? null : Math.max(heartbeatMs, delay / room.clockScale);
+  const wallDelay = Math.min(
+    delay === null ? Infinity : delay / room.clockScale,
+    absenceDelayMs ?? Infinity,
+  );
+  return Number.isFinite(wallDelay) ? Math.max(heartbeatMs, wallDelay) : null;
 }
