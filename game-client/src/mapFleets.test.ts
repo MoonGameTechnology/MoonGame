@@ -817,6 +817,7 @@ describe('REFM-235 — бои', () => {
     const b = await boot();
     const { env, home, next, patchFleet, fleet, fleets, fog, geo, putBattle, frame, keepFleets } = b;
     keepFleets('p1-1', 'p2-1');
+    env.world.diplomacy = { 'p1|p2': 'war' };
     const edge = { from: home.id, to: next.id, t: 0.3 };
     const ids = ['p1-1', 'p2-1'];
     const battle: Battle = {
@@ -881,7 +882,7 @@ describe('REFM-235 — бои', () => {
     expect(frame.named('fillText')[0]!.alpha).toBe(1);
     expect(geo.fleetOriginPx(fleet('p1-1'))).toEqual(center);
     fleets.drawBattleTracers(2100);
-    expect(frame.named('moveTo').some(c => c.args[0] === end.x && c.args[1] === end.y)).toBe(true);
+    expect(frame.named('translate').some(c => c.args[0] === end.x && c.args[1] === end.y)).toBe(true);
   });
 
   it('вход во время боя и отключённое движение сразу дают конечный строй без повтора', async () => {
@@ -1006,9 +1007,16 @@ describe('REFM-235 — бои', () => {
   async function battleAtHome(extra: Partial<Battle> = {}) {
     const b = await boot();
     const { env, home, fleet, putFleet, patchFleet, putBattle } = b;
+    env.world.diplomacy = { 'p1|p2': 'war' };
     putFleet({ ...fleet('p2-1'), id: 'p2-9', location: home.id, battleId: 'b1' });
     patchFleet('p1-1', { battleId: 'b1' });
-    const battle = { id: 'b1', location: home.id, phase: 'orbital', sides: [], round: 0, nextRoundAt: env.world.time + 2 * HOUR, ...extra } as Battle;
+    const battle: Battle = {
+      id: 'b1', location: home.id, phase: 'orbital', round: 0, nextRoundAt: env.world.time + 2 * HOUR,
+      sides: [
+        { ref: { kind: 'fleet', fleetId: 'p1-1' }, owner: 'p1', role: 'attacker' },
+        { ref: { kind: 'fleet', fleetId: 'p2-9' }, owner: 'p2', role: 'defender' },
+      ], ...extra,
+    };
     putBattle(battle);
     const point = () => battleBadgePoint(b.at(b.geo.battleAnchor(env.world.battles.b1!)!));
     return { ...b, battle, point };
@@ -1106,50 +1114,86 @@ describe('REFM-235 — бои', () => {
     expect(frame.calls).toEqual([]);
   });
 
-  it('трассы огня: от каждого флота к ближайшему чужому, пунктир цвета стрелка бежит к цели; без движения стоит', async () => {
-    const { fleets, frame, palette, geo, prefs, fleet, putFleet, patchFleet, home, next } = await battleAtHome();
-    const A = geo.fleetAnchor(fleet('p1-1'))!;
-    const B = geo.fleetAnchor(fleet('p2-9'))!;
-    fleets.drawBattleTracers(400);
-    const lines = frame.named('moveTo').map((m) => {
-      const i = frame.calls.indexOf(m);
-      return { from: m.args, to: frame.calls[i + 1]!.args, stroke: frame.calls[i + 2]! };
-    });
-    expect(lines.map((l) => [l.from, l.to])).toEqual([
-      [[A.x, A.y], [B.x, B.y]],
-      [[B.x, B.y], [A.x, A.y]],
-    ]);
-    expect([lines[0]!.stroke.stroke, lines[0]!.stroke.width, lines[0]!.stroke.dash, lines[0]!.stroke.offset]).toEqual([
-      rgba(palette.ownerColor('p1'), 0.55), 1.4, [6, 9], -10,
-    ]);
-    expect(lines[1]!.stroke.stroke).toBe(rgba(palette.ownerColor('p2'), 0.55));
-    // Движение выключено — пунктир стоит.
-    frame.calls.length = 0;
-    prefs.setMotion(false);
-    fleets.drawBattleTracers(400);
-    expect(frame.named('stroke')[0]!.offset).toBe(0);
-    prefs.setMotion(true);
-    // Второй чужой флот — у соседнего мира: свой стреляет в ближайшего, чужие друг в друга — нет.
-    frame.calls.length = 0;
-    putFleet({ ...fleet('p2-9'), id: 'p2-10', location: next.id });
-    fleets.drawBattleTracers(400);
-    // Третий в строю — строй перестраивается: точки берём заново.
-    const [A3, B3, C3] = ['p1-1', 'p2-9', 'p2-10'].map((id) => geo.fleetAnchor(fleet(id))!);
-    expect(Math.hypot(B3!.x - A3!.x, B3!.y - A3!.y)).toBeLessThan(Math.hypot(C3!.x - A3!.x, C3!.y - A3!.y));
-    const nearest = B3!;
-    expect(frame.named('moveTo')).toHaveLength(3);
-    const own = frame.calls.findIndex((c) => c.name === 'moveTo' && near(c.args[0] as number, A3!.x) && near(c.args[1] as number, A3!.y));
-    expect(frame.calls[own + 1]!.args).toEqual([nearest.x, nearest.y]);
-    for (const foe of [B3!, C3!]) {
-      const shot = frame.calls.findIndex((c) => c.name === 'moveTo' && near(c.args[0] as number, foe.x) && near(c.args[1] as number, foe.y));
-      expect(frame.calls[shot + 1]!.args).toEqual([A3!.x, A3!.y]);
+  it('очереди идут в обе стороны по часам анимации, без урона и даже без отсчёта', async () => {
+    const { env, fleets, frame, geo, prefs, fleet, camera, home } = await battleAtHome({ nextRoundAt: undefined });
+    camera.centerOn(home.position, 6);
+    const before = JSON.stringify(env.world);
+    const a = geo.fleetAnchor(fleet('p1-1'))!, b = geo.fleetAnchor(fleet('p2-9'))!;
+    prefs.setGlowFx(false);
+    for (let t = 0; t < 3000; t += 33) {
+      env.clock = t;
+      fleets.drawBattleTracers(t);
     }
-    // Флот в пути из строя выходит.
-    frame.calls.length = 0;
-    patchFleet('p2-9', { location: null, movement: { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR } });
-    patchFleet('p2-10', { location: null, movement: { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR } });
+    expect(call(frame.calls, 'translate', a.x, a.y)).toBeDefined();
+    expect(call(frame.calls, 'translate', b.x, b.y)).toBeDefined();
+    expect(frame.named('stroke').length).toBeGreaterThan(30);
+    expect(frame.named('drawImage')).toEqual([]);
+    expect(frame.named('fillText')).toEqual([]);
+    expect(JSON.stringify(env.world)).toBe(before);
+  });
+
+  it('без движения пунктир остаётся между противниками и не меняется со временем', async () => {
+    const { env, fleets, frame, geo, fleet, prefs, palette } = await battleAtHome();
+    prefs.setMotion(false);
+    const a = geo.fleetAnchor(fleet('p1-1'))!, b = geo.fleetAnchor(fleet('p2-9'))!;
     fleets.drawBattleTracers(400);
-    expect(frame.named('moveTo')).toEqual([]);
+    expect(frame.named('moveTo').map(c => c.args)).toEqual([[a.x, a.y], [b.x, b.y]]);
+    expect(frame.named('stroke').map(c => c.stroke)).toEqual(['p1','p2'].map(id => rgba(palette.ownerColor(id), 0.55)));
+    expect(frame.named('stroke')[0]?.dash).toEqual([5,6]);
+    const frozen = frame.calls.splice(0);
+    env.clock += 3500;
+    fleets.drawBattleTracers(3900);
+    expect(frame.calls).toEqual(frozen);
+  });
+
+  it('попадание забирает акцент, а после него перестрелка возобновляется', async () => {
+    const { env, fleets, frame } = await battleAtHome();
+    const { noteFleetRound, clearFleetHits } = await import('./fleetHits');
+    try {
+      noteFleetRound(env.world,'b1',1,[
+        { owner: 'p1' }, { owner: 'p2', sourceIndex: 0, impact: { shield: true, hull: false, lost: 0 } },
+      ], undefined, 1000);
+      fleets.drawBattleTracers(1150);
+      fleets.drawBattleTracers(2200);
+      expect(frame.calls).toEqual([]);
+      for (let t=2500; t<4000; t+=50) {
+        env.clock = t;
+        fleets.drawBattleTracers(t);
+      }
+      expect(frame.named('stroke').length).toBeGreaterThan(0);
+    } finally { clearFleetHits(); }
+  });
+
+  it('только действующий космический бой и видимые участники с враждебными приказами', async () => {
+    const { env, fleets, frame, prefs, patchFleet, putBattle, battle, home, next, far } = await battleAtHome();
+    prefs.setMotion(false);
+    const draws = () => {
+      frame.calls.length = 0;
+      fleets.drawBattleTracers(400);
+      return frame.named('stroke').length;
+    };
+    expect(draws()).toBe(2);
+    env.world.diplomacy = { 'p1|p2': 'peace' };
+    expect(draws()).toBe(0);
+    env.world.diplomacy = {};
+    putBattle({ ...battle, phase: 'ground' });
+    expect(draws()).toBe(0);
+    putBattle({ ...battle, sides: battle.sides.map(side => ({...side, stance: 'defense'})) });
+    expect(draws()).toBe(0);
+    putBattle(battle);
+    patchFleet('p2-9', { location: far.id });
+    expect(draws()).toBe(0);
+    patchFleet('p2-9', { location: null, movement: { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR } });
+    expect(draws()).toBe(0);
+    patchFleet('p2-9', { location: home.id, movement: null, battleId: null });
+    expect(draws()).toBe(0);
+    const units = env.world.fleets['p2-9']!.units;
+    patchFleet('p2-9', { battleId: battle.id, units: [] });
+    expect(draws()).toBe(0);
+    patchFleet('p2-9', { units });
+    expect(draws()).toBe(2);
+    env.world.match.status = 'ended';
+    expect(draws()).toBe(0);
   });
 });
 

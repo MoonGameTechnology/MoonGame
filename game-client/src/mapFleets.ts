@@ -12,7 +12,7 @@
  */
 import { commanderFace } from './commanderPortrait';
 import { strokeAttackPath } from './attackPath';
-import { effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
+import { attacks, effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
 import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
@@ -20,7 +20,9 @@ import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
 import { mapHullCount } from './mapOutcomes';
-import { beginHitFrame, noteHitPose, reserveHitSpace } from './fleetHits';
+import { battleHostility } from '../../decisions/battleForecast';
+import { paintExchange, type CombatShip } from './fleetExchange';
+import { beginHitFrame, fleetHitAge, noteHitPose, reserveHitSpace } from './fleetHits';
 import { beginFleetFrame, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
@@ -219,47 +221,32 @@ export function drawOrbitRings(now: number, detail: number): void {
   }
 }
 
-/** Трассы огня между строями боя (заказ владельца 2026-09-23): от каждого флота к ближайшему
- *  флоту другой стороны — пунктир цвета стрелка, бегущий к цели, пока бой идёт. При
- *  выключенном движении пунктир стоит. Только видимые флоты: трасса к невидимому выдала бы
- *  его место. */
+/** Short opposing bursts follow visible formations, including contacts along a road.
+ * Only actual battle members can participate. Never infer hostility from colour. */
 export function drawBattleTracers(now: number): void {
   const s = game.world();
-  const cx = game.ctx();
+  if (s.match.status === 'ended') return;
+  const hostile = battleHostility(s);
+  const moving = motionOn();
   for (const b of Object.values(s.battles)) {
-    const links = roadClash(b.id)?.links ?? planetClash(b.id)?.links ?? 1;
-    if (!links) continue;
-    const sides = Object.values(s.fleets)
-      .filter((f) => f.battleId === b.id && !f.movement && fleetSeen(f))
-      .map((f) => ({ f, a: fleetAnchor(f) }))
-      .filter((x): x is { f: Fleet; a: { x: number; y: number; ang: number } } => !!x.a);
-    for (const { f, a } of sides) {
-      let best: { x: number; y: number } | null = null;
-      let bestD = Infinity;
-      for (const o of sides) {
-        if (o.f.owner === f.owner) continue;
-        const d = Math.hypot(o.a.x - a.x, o.a.y - a.y);
-        if (d < bestD) {
-          bestD = d;
-          best = o.a;
-        }
+    if (b.phase !== 'orbital' || !battleKnown(b)) continue;
+    let alpha = roadClash(b.id)?.links ?? planetClash(b.id)?.links ?? 1;
+    if (!alpha) continue;
+    const ships: CombatShip[] = [];
+    for (const side of b.sides) {
+      if (side.ref.kind !== 'fleet') continue;
+      const f = s.fleets[side.ref.fleetId];
+      if (!f || f.battleId !== b.id || f.movement || f.owner !== side.owner || !fleetSeen(f)) continue;
+      if (!f.units.some((stack) => stack.count > 0) || isOrdnanceFleet(f, data)) continue;
+      const at = fleetAnchor(f);
+      if (!at || !visible(at, 120)) continue;
+      if (moving) {
+        alpha = Math.min(alpha, smooth((fleetHitAge(f.id, now) - 1250) / 220));
+        if (!alpha) break;
       }
-      if (!best || !visible(a, 120)) continue;
-      const col = ownerColor(f.owner);
-      cx.save();
-      cx.globalAlpha *= links;
-      cx.strokeStyle = rgba(col, 0.55);
-      cx.lineWidth = 1.4;
-      cx.setLineDash([6, 9]);
-      cx.lineDashOffset = motionOn() ? -now / 40 : 0;
-      cx.shadowColor = col;
-      cx.shadowBlur = fxBlur(8);
-      cx.beginPath();
-      cx.moveTo(a.x, a.y);
-      cx.lineTo(best.x, best.y);
-      cx.stroke();
-      cx.restore();
+      ships.push({ x: at.x, y: at.y, owner: f.owner, attacking: attacks(side), color: ownerColor(f.owner) });
     }
+    paintExchange(game.ctx(), ships, hostile, b.id, game.clock(), moving, glowOn(), alpha);
   }
 }
 
