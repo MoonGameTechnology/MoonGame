@@ -144,6 +144,15 @@ function hull(
   }
 }
 
+/** Shared clock for the on-ship impact and the two readout arcs. */
+export const HULL_DELAY = 75;
+export function impactTravel(target: HitPose, source: HitPose | undefined, hit: Impact): number {
+  if (!source) return 0;
+  const distance = Math.hypot(target.x - source.x, target.y - source.y);
+  const scale = Math.max(0.68, Math.min(1, target.scale * 0.84));
+  return distance > (hit.shield ? 23 * scale : 9 * target.scale) + 15 ? FLIGHT : 0;
+}
+
 // Only server-confirmed impacts reach this painter. The countdown is never a trigger.
 export function paintHit(
   g: Canvas,
@@ -160,7 +169,7 @@ export function paintHit(
   const direction = distance > 1 ? Math.atan2(dy, dx) : target.ang + PI;
   const scale = Math.max(0.68, Math.min(1, target.scale * 0.84));
   const stop = hit.shield ? 23 * scale : 9 * target.scale;
-  const travel = moving && source && distance > stop + 15 ? FLIGHT : 0;
+  const travel = moving ? impactTravel(target, source, hit) : 0;
   const t = moving ? (ms - travel) / 1000 : 0.21;
   if (t > 1.1) return;
   g.save();
@@ -181,7 +190,7 @@ export function paintHit(
       shield(g, t, glow);
       g.restore();
     }
-    const age = t - (hit.shield && moving ? 0.075 : 0);
+    const age = t - (hit.shield && moving ? HULL_DELAY / 1000 : 0);
     if (hit.hull && age >= 0) {
       // Keep sparks on the incoming axis, but trace the actual rotating hull.
       hull(g, target, direction, age, hit.lost > 0, moving, glow);

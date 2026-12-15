@@ -17,6 +17,7 @@
  * пингов, окно боя, отход из боя, эскадры и слой карты модуль получает хуками
  * `initMapInput(host)`.
  */
+import { badgeHit, showGaugeTip, dismissGaugeTip } from './fleetBadges';
 import type {
   Fleet,
   GameState,
@@ -215,7 +216,10 @@ export function initMapInput(host: MapInputHost): void {
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('dblclick', () => defaultView());
   canvas.addEventListener('pointermove', hover);
-  canvas.addEventListener('pointerleave', () => canvas.classList.remove('cur-hot'));
+  canvas.addEventListener('pointerleave', ev => {
+    canvas.classList.remove('cur-hot');
+    if (ev.pointerType === 'mouse') dismissGaugeTip();
+  });
   canvas.addEventListener('contextmenu', rightClick);
 }
 
@@ -656,6 +660,13 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
+  const badge = badgeHit(mx, my, tapByTouch);
+  if (badge && s.fleets[badge.id] && fleetSeen(s.fleets[badge.id]!)) {
+    if (badge.index >= 0) showGaugeTip(badge, canvas, tapByTouch);
+    else if (additive) game.toggleFleetInSelection(badge.id);
+    else game.setFleetSelection([badge.id]);
+    return;
+  }
   plainTapSelect(game, mx, my, { rFleet, rNode, additive, touch: tapByTouch });
 }
 
@@ -729,6 +740,7 @@ const ptXY = (ev: { clientX: number; clientY: number }) =>
     game.vh(),
   );
 function pointerDown(ev: PointerEvent): void {
+  dismissGaugeTip();
   // Правая кнопка мыши — не выбор и не рамка: её жест «Курс сюда» берёт `rightClick`.
   if (ev.pointerType === 'mouse' && ev.button === 2) return;
   const s = game.world();
@@ -746,7 +758,8 @@ function pointerDown(ev: PointerEvent): void {
     multiTouched = false; // новый жест — пока однопальцевый
     // Кто из троих претендентов забирает этот жест — решает `pressIntent.ts`
     // (REFM-55): там же правило «Shift над своим флотом — добор, а не рамка».
-    const overOwnFleet = !!nearestHit(
+    const overBadge = badgeHit(p.x, p.y, tapByTouch);
+    const overOwnFleet = (overBadge?.index === -1 && s.fleets[overBadge.id]?.owner === ME) || !!nearestHit(
       Object.values(s.fleets).filter((f) => f.owner === ME && !isOrdnanceFleet(f, data)),
       fleetAnchor,
       p.x,
@@ -934,7 +947,12 @@ function hover(ev: PointerEvent): void {
   if (!game.mobile() || !mobileOrderKind()) aimPointer = ptXY(ev);
   // Курсор нагревается над миром или видимым флотом (`game-client/cursors.mjs`) — теми же
   // радиусами, что берёт клик мышью; пустота карты остаётся холодной.
-  if (ev.pointerType === 'mouse') canvas.classList.toggle('cur-hot', mapHotAt(ptXY(ev)));
+  if (ev.pointerType === 'mouse') {
+    const p = ptXY(ev);
+    const badge = !ev.buttons && currentTapOwner() === 'select' ? badgeHit(p.x, p.y, false) : null;
+    showGaugeTip(badge, canvas, false);
+    canvas.classList.toggle('cur-hot', !!badge || mapHotAt(p));
+  }
 }
 function mapHotAt(p: { x: number; y: number }): boolean {
   return (

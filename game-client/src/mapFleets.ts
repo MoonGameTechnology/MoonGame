@@ -20,7 +20,7 @@ import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
 import { mapHullCount } from './mapOutcomes';
-import { beginHitFrame, noteHitPose, reserveHitBadges, reserveHitSpace } from './fleetHits';
+import { beginHitFrame, noteHitPose, reserveHitSpace } from './fleetHits';
 import { beginFleetFrame, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
@@ -29,14 +29,13 @@ import { paintRoadClash } from './paintRoadClash';
 import { paintPlanetClash } from './paintPlanetClash';
 import { badgeSpread, planetClash, planetInCombat, preparePlanetClashes, rememberPlanetPose } from './planetClash';
 import { isEmplacementFleet } from '../../decisions/emplacement';
-import { fleetAloftPlaces, fleetHolds } from '../../decisions/fleetHolds';
 import { ambushOf } from '../../decisions/forkAmbush';
 import { mapHeroes, type PortraitHit } from '../../decisions/heroIdentity';
-import { fleetVeteranGrade } from '../../decisions/veteranMark';
 import { battleMark } from './battleMark';
 import { chainStepsOf } from './chainComposer';
 import { battleAnchor, fleetAnchor, fleetLanePoint, fleetOriginPx, fleetPos, orbitRingRadius } from './fleetGeometry';
-import { drawFleetHoldBadge } from './fleetHoldView';
+import { drawFleetBadges, type GaugeRequest } from './fleetBadges';
+export { fleetBadgeBox } from './fleetBadges';
 import { emblemTally } from './fleetTally';
 import { data, type SECTOR_TYPES } from './game';
 import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
@@ -262,13 +261,6 @@ export function drawBattleTracers(now: number): void {
   }
 }
 
-/** Плашки флотов этого кадра — где их нарисовали. Рядом с плашкой своего носителя встаёт
- *  значок его ангара (`mapHangars.ts`). */
-let holdBoxes = new Map<string, { x: number; y: number; w: number; h: number }>();
-export function fleetBadgeBox(id: string): { x: number; y: number; w: number; h: number } | null {
-  return holdBoxes.get(id) ?? null;
-}
-
 /** Флоты: светящиеся корпуса на кольце орбиты (стоящие) или вдоль дороги, и портреты героев. */
 export function drawFleets(now: number, lod: MapLod): void {
   beginFleetFrame();
@@ -279,7 +271,7 @@ export function drawFleets(now: number, lod: MapLod): void {
   // Portraits are resolved only from our own roster, even in full-state solo games.
   const heroesByFleet = mapHeroes(s, ME);
   heroPortraitHits = [];
-  holdBoxes = new Map();
+  const badges: GaugeRequest[] = [];
   // fleets — glowing chevrons on their orbit ring (stationed) or along the lane
   cx.textAlign = 'center';
   // One save for the fleet layer, none per fleet: every save leaves ~0.8 KB on the browser's
@@ -394,9 +386,14 @@ export function drawFleets(now: number, lod: MapLod): void {
       cx.globalAlpha = alpha;
       atScreen();
     }
+    if (showBadge) {
+      const dock = detail > 0 && !heroesByFleet.has(f.id) && !f.movement && f.location ? s.planets[f.location] : null;
+      badges.push({
+        fleet: f, anchor: A, planet: dock ? world(dock.position) : null, ships, color: col,
+        selected: selFleet === f.id || selFleets.has(f.id), clash: clashBadgeSide(f), spread: badgeSpread(f),
+      });
+    }
     if (detail === 0) {
-      if (showBadge)
-        holdBoxes.set(f.id, drawFleetHoldBadge(cx, A, null, ships, [], false, col, fleetVeteranGrade(f.units, data), clashBadgeSide(f)));
       // selection still reads on the schematic view; the rest of the kit is gone
       if (selFleet === f.id || selFleets.has(f.id)) targetBrackets(A.x, A.y, 12, now);
       continue;
@@ -405,10 +402,10 @@ export function drawFleets(now: number, lod: MapLod): void {
 
     // Fleet emblem (постер «Типы кораблей»): ОДИН силуэт ДОМИНАНТА — сильнейшего
     // корабля флота — вместо пирамиды треугольников; количество несёт счётчик
-    // «×N» в горизонтальном бейдже («флот на карте = доминант + счёт», полный состав — в
+    // «×N» в круговом бейдже («флот на карте = доминант + счёт», полный состав — в
     // панели выделения). Размер S/M/L по hp доминанта, гало-кольцо при щите
     // (у флагмана — всегда), нос по курсу — heading от fleetAnchor, как раньше;
-    // шкалы вместимости и счётчик остаются горизонтальными.
+    // плашки и линии к ним рисуем после всех корпусов.
     // Размер — из ЕДИНОЙ таблицы постера (`unitGlyphs.ts`, правило 1). Здесь стояла
     // своя (S 0.62 · M 0.8), и один и тот же разведчик был в панели заметно крупнее,
     // чем на карте: «размер = hp» переставал быть шкалой ровно там, где ею пользуются.
@@ -457,25 +454,10 @@ export function drawFleets(now: number, lod: MapLod): void {
     // (REFM-123). Осталась только рамка выбора.
     if (selFleet === f.id || selFleets.has(f.id)) targetBrackets(A.x, A.y, 15, now);
 
-    cx.globalAlpha = 1; // Visible counts remain readable throughout the LOD cross-fade.
-    // Own hold occupancy is read from the snapshot; foreign manifests stay private.
-    // The badge remains horizontal and outside the orbit even as heading changes.
-    const dock = !f.movement && f.location ? s.planets[f.location] : null;
-    if (showBadge) holdBoxes.set(f.id, drawFleetHoldBadge(
-      cx, A, heroesByFleet.has(f.id) ? null : dock ? world(dock.position) : null, ships,
-      f.owner === ME ? fleetHolds(f, data, fleetAloftPlaces(s, f, data)) : [],
-      selFleet === f.id || selFleets.has(f.id) || lod.scale >= 1.9,
-      col,
-      fleetVeteranGrade(f.units, data),
-      clashBadgeSide(f),
-      badgeSpread(f),
-    ));
-
     cx.globalAlpha = 1; // end of the per-fleet LOD cross-fade
   }
+  drawFleetBadges(cx, badges, s, ME, now, detail > 0);
   cx.restore();
-
-  reserveHitBadges(holdBoxes);
 
   // Draw portraits after hulls, in screen pixels; they never rotate with the ships.
   for (const [fleetId, hero] of heroesByFleet) {

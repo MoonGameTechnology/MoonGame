@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
 import { clearMapOutcomes, drawMapOutcomes, receiveMapOutcomes } from './mapOutcomes';
-import { beginHitFrame, noteHitPose, reserveHitSpace } from './fleetHits';
+import { beginGaugeFrame, gaugeImpact, beginHitFrame, noteHitPose, reserveHitSpace } from './fleetHits';
 import { paintHit } from './fleetHitArt';
 import { lossSlot, paintLossTag, type HitBox } from './fleetHitLabels';
 
@@ -13,7 +13,7 @@ vi.mock('./mapFog', () => ({
 }));
 vi.mock('./mapCamera', () => ({ viewWidth: () => 360 }));
 vi.mock('./graphicsPrefs', () => ({ motionOn: () => fog.motion, glowOn: () => false }));
-vi.mock('./fleetHitArt', () => ({ paintHit: vi.fn() }));
+vi.mock('./fleetHitArt', async (load) => ({ ...(await load<typeof import('./fleetHitArt')>()), paintHit: vi.fn() }));
 vi.mock('./fleetHitLabels', async (load) => ({
   ...(await load<typeof import('./fleetHitLabels')>()),
   paintLossTag: vi.fn(),
@@ -153,4 +153,30 @@ it('routes the middle leader through the gap in a three-fleet formation', () => 
 
 it('keeps the counter readable when no free label fits', () => {
   expect(lossSlot({ x: 40, y: 40 }, 3, [{ x: 0, y: 0, w: 360, h: 300 }], 360, 300)).toBeUndefined();
+});
+
+it('starts only the confirmed arc at impact, keeps the old pools across frames and clears them between matches', () => {
+  const s = fixture();
+  const full = { hull: { cur: 100, max: 100 }, shield: { cur: 80, max: 80 } };
+  const lower = { hull: full.hull, shield: { cur: 40, max: 80 } };
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(2000);
+  try {
+    expect(gaugeImpact('a', full, 1999)).toBeNull();
+    receiveMapOutcomes(s, 'one', [round(1, [-1, 0, 0])]);
+    frame(s);
+    beginGaugeFrame();
+    const impact = gaugeImpact('a', lower, 2150)!;
+    expect(impact.age).toBe(0);
+    expect(impact.hit).toMatchObject({ shield: true, hull: false, before: full });
+    expect(gaugeImpact('d', lower, 2150)).toBeNull();
+    beginGaugeFrame();
+    expect(gaugeImpact('a', lower, 2390)?.hit.before).toEqual(full);
+    fog.motion = false;
+    expect(gaugeImpact('a', lower, 2390)).toBeNull();
+    clearMapOutcomes();
+    fog.motion = true;
+    expect(gaugeImpact('a', lower, 2400)).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
 });

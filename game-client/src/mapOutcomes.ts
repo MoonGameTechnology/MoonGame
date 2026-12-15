@@ -14,6 +14,7 @@ import { isWingUnit } from './planetSummary';
 import { unitShape } from './unitGlyphs';
 import { clearRoadClashes, noteBattleStart } from './roadClash';
 import { clearPlanetClashes, notePlanetStart } from './planetClash';
+import { clearFleetBadges } from './fleetBadges';
 import { clearFleetHits, drawFleetHits, noteFleetRound, type RoundSide } from './fleetHits';
 
 const LAUNCH_LIFE = 1400;
@@ -28,6 +29,7 @@ const cues: Cue[] = [];
 export function clearMapOutcomes(): void {
   cues.length = 0;
   clearFleetHits();
+  clearFleetBadges();
   clearRoadClashes();
   clearPlanetClashes();
   clearGroundRounds();
