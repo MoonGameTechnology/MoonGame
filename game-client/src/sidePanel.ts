@@ -13,7 +13,7 @@
  * досье, замок здания, окна и отход модуль получает хуками {@link initSidePanel}: импорт из
  * `main.ts` был бы циклом.
  */
-import { effectiveStats, type Fleet, forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
+import { effectiveStats, moduleValueKey, type Fleet, forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { t, tData } from '../../localization/runtime';
 import {
@@ -441,12 +441,9 @@ function fleetSplitSlots(f: Fleet): SplitSlot[] {
 
 /** Hold capacity of one ship stack with its loadout installed (a cargo module is
  *  exactly why two stacks of the same hull carry different amounts). */
-function stackCargoCapacity(unit: string, modules?: readonly string[]): number {
+function stackCargoCapacity(unit: string, _modules: readonly string[] | undefined, slot: SplitSlot): number {
   const def = data.units[unit];
-  if (!def) return 0;
-  return (
-    effectiveStats(def, { ...(modules ? { modules: [...modules] } : {}) }, data).cargoCapacity ?? 0
-  );
+  return def ? effectiveStats(def, slot, data).cargoCapacity ?? 0 : 0;
 }
 
 /** The "Split fleet" modal: per ship type, +1 / +10 / All (and −1) move ships into
@@ -495,7 +492,7 @@ export function renderSplitDialog(): void {
       icon: (u) => unitIconHtml(u, data, youColor, 18, s.players[ME]?.faction),
       name: displayUnit,
       moduleName: (m) => {
-        const mdef = data.modules[m];
+        const mdef = data.modules[m] ?? data.corporateModules?.[m];
         return mdef ? tData(mdef.name) : m;
       },
     },
@@ -533,13 +530,14 @@ function onSplitClick(ev: MouseEvent): void {
     // отдельным списком (FSPLIT-1/2). Без строки в отборе стек остаётся исходному флоту.
     const f0 = s.fleets[splitState.fleetId];
     const slots = f0 ? fleetSplitSlots(f0) : [];
-    const take: Array<{ unit: string; modules?: string[]; count: number }> = [];
+    const take: Array<{ unit: string; modules?: string[]; moduleKey?: string; count: number }> = [];
     const takeLanding: Array<{ unit: string; count: number }> = [];
     for (const slot of slots) {
       const n = splitState.take[slot.key] ?? 0;
       if (n <= 0) continue;
       if (slot.kind === 'ship')
-        take.push({ unit: slot.unit, modules: slot.modules ?? [], count: n });
+        take.push({ unit: slot.unit, modules: slot.modules ?? [], count: n,
+          ...(slot.modules ? { moduleKey: moduleValueKey(slot) } : {}) });
       else takeLanding.push({ unit: slot.unit, count: n });
     }
     if (take.length) {

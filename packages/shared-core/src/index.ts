@@ -605,6 +605,7 @@ export {
   combatEfficiency,
   unitFormation,
   loadoutKey,
+  moduleValueKey,
   starsOf,
   rarityOf,
   takeFromStacks,

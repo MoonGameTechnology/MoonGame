@@ -41,12 +41,11 @@ import {
 import { dockHullRate, fleetHangarRepairRate } from '../../util/repair';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { forkSiteInBattle } from '../../state/forkSite';
-import { hangarUsed, squadronReach, stacksSize, trimHangar } from '../../state/shuttle';
+import { hangarUsed, squadronDurability, squadronReach, stacksSize, trimHangar } from '../../state/shuttle';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { indexServiceSites, serviceSitesForFleet } from '../../state/fortress';
 import { isAllied } from '../../util/combat';
 import { recordValues } from '../../util/records';
-import { sumUnitStat } from '../../util/stacks';
 import { timeScaleOf } from '../../action/types';
 
 /** Полёт: прибытие, возобновление патруля, погоня, тик патруля, ракета в круге патруля. */
@@ -342,7 +341,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
       if (rate <= 0) return;
       for (const sq of hangar) {
         if (!sq.damage) continue;
-        const left = sq.damage - rate * hours * sumUnitStat(sq.units, data, 'hp');
+        const left = sq.damage - rate * hours * squadronDurability(sq.units, data);
         if (left > 0) sq.damage = left;
         else delete sq.damage;
       }
