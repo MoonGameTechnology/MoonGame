@@ -43,5 +43,6 @@ export function readAssetDir(dir: string): Map<string, Buffer> {
 
 /** Тип содержимого по расширению; имя уже прошло `ASSET_NAME` или `WORKER_NAME`. */
 export function assetType(name: string): string {
+  if (/^startup-planet-[0-9a-f]{12}\.webm$/.test(name)) return 'video/webm';
   return ASSET_TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 }

@@ -23,7 +23,8 @@
 
 // REFM-16: правила хранения настройки (умолчание при отсутствии ключа, диапазон,
 // молчаливый провал записи) живут в одном месте — здесь только СВОИ ключи и умолчания.
-import { readBool, readNum, writeBool, writeRaw, type PrefStore } from './prefs';
+import { readNum, writeBool, writeRaw, type PrefStore } from './prefs';
+import { EFFECTS_VOL, MASTER_TRIM, MUSIC_VOL, readSoundPrefs, STORE_ON } from './soundPrefs';
 
 import { bindAudioLoop, bindHubPlaylist } from './hubMusic';
 import defenseClips from '../assets/defense-audio.json';
@@ -188,13 +189,6 @@ export interface SoundApi {
   setPaused(on: boolean): void;
 }
 
-// Префикс проекта для настроек — void.* (vd.* носит только dev-флаг).
-const STORE_ON = 'void.snd';
-const EFFECTS_VOL = 'void.sfxVol';
-const MUSIC_VOL = 'void.musicVol';
-/** Общий трим: даже на полной громкости звуки сидят под интерфейсом, не поверх. */
-const MASTER_TRIM = 0.4;
-
 type Store = PrefStore;
 
 /** Собрать синт. `store` инжектится ради тестов (в Node нет ни localStorage, ни
@@ -205,12 +199,7 @@ export function initSound(
   holeAudio: HTMLAudioElement | null = null,
   starMedia: readonly HTMLAudioElement[] = [],
 ): SoundApi & { setStarFocus(type: string, level: number): void } {
-  let on = readBool(STORE_ON, true, store); // по умолчанию ВКЛ — но тихо
-  let musicOn = readBool('void.musicOn', true, store);
-  let effectsOn = readBool('void.effectsOn', true, store);
-  const previousVolume = readNum('void.sndVol', 0.7, 0, 1, store);
-  let vol = readNum(EFFECTS_VOL, previousVolume, 0, 1, store);
-  let musicVol = readNum(MUSIC_VOL, previousVolume, 0, 1, store);
+  let { on, musicOn, effectsOn, vol, musicVol } = readSoundPrefs(store);
   let holeFocus = 0;
 
   /** Пауза площадки: живёт ТОЛЬКО в памяти — в стор не пишется (см. `setPaused`). */
