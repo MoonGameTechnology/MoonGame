@@ -480,7 +480,6 @@ span.ar-fchip{cursor:default;}
 }
 .ar-skill-tiles > button { cursor:pointer; }
 .ar-skill-tiles .ar-locked,.ar-fixed-skill small { color:var(--sf-dim); }
-.ar-skill-tiles .r-legendary { color:var(--rar-legendary); }
 .ar-skill-picker { padding:10px; background:var(--sf-inset); border-radius:10px; }
 .ar-hero-match + h4 { margin-top:14px; }
 .ar-hero-match { display:grid; gap:12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--sf-edge); }

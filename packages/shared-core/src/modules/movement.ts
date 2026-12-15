@@ -531,7 +531,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.17.0',
+  version: '1.18.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -815,16 +815,16 @@ export const movementModule: GameModule = {
       fleet.movement = null;
 
       if (remaining.length === 0) {
-        h.emit('fleet.arrived', { fleetId, at }); // final destination (a node)
+        h.emit('fleet.arrived', { fleetId, at, from: mv.from }); // final destination (a node)
       } else if (haltAtBorder(h, fleet, at, remaining[0]!, legEndT(h.state, at, remaining[0]!, remaining[1], 0, parkT))) {
         // FOG-LEAK: the road on crosses a closed border — the journey ends HERE, so this
         // world is an arrival (collisions, capture, merges), not a transit.
-        h.emit('fleet.arrived', { fleetId, at });
+        h.emit('fleet.arrived', { fleetId, at, from: mv.from });
       } else {
         // Intermediate hop: announce for collision checks, then continue. If a
         // collision starts a battle, it nulls this fleet's movement and this
         // next leg's scheduled arrival is ignored.
-        h.emit('fleet.transit', { fleetId, at });
+        h.emit('fleet.transit', { fleetId, at, from: mv.from });
         if (!fleet.battleId && !beginLeg(h, fleet, at, remaining, 0, parkT, mv.attackApproach)) {
           h.emit('fleet.stranded', { fleetId, at });
         }

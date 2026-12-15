@@ -1,14 +1,13 @@
 import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { wornMedals } from '../../decisions/playerProfile';
 import { paradePortrait } from './profileStudio';
-import { activeCardRank, cardDescription, cardRankLabel } from './heroCardLabels';
-import { isHeroCardId } from '../../packages/shared-core/src/util/heroCardSkills';
+import { activeCardRank, cardDescription } from './heroCardLabels';
+import { skillRank, skillRing } from './arsenalSkillRing';
 import { HERO_COPY_SHARDS, mergeHeroCopies } from '../../packages/protocol/src/commanderCollection';
 import { t, tData } from '../../localization/runtime';
 import { heroPortraitHtml } from '../../packages/client/src/heroPortraits';
 import { data } from './gameData';
 import { heroSkillLayout, nextHeroStarCost, type HeroSkillPresets } from '../../packages/shared-core/src/util/heroSkillPreset';
-import { collectionArt } from './collectionArt';
 import { cardProgress, collectionRarity } from './arsenalRarity';
 import { esc } from './format';
 
@@ -43,10 +42,7 @@ function skillAttrs(key: string) {
 function skillLabel(key: string, progress?: NonNullable<PresetView['heroProgress']>[string]): string {
   const passive = data.heroPassives[key];
   const def = passive ?? data.heroAbilities[key]!;
-  if (key === 'pursuit') return collectionArt('skill', key) + `<b class="r-legendary">${esc(tData(def.name))} · ${progress?.pursuitRank ?? 1}</b><small>${esc(t('rarity.legendary'))}</small>`;
-  const rank = activeCardRank(key, progress?.skillRanks);
-  if (rank && isHeroCardId(key)) return collectionArt('skill', key) + `<b>${esc(tData(def.name))} · ${cardRankLabel(rank)}</b>`;
-  return collectionArt('skill', key) + '<b>' + esc(tData(def.name)) + '</b>';
+  return skillRing(key, skillRank(key, progress)) + '<b>' + esc(tData(def.name)) + '</b>';
 }
 
 /** Подробности героя арсенала. Каталог не выдаёт героя аккаунту: в Galactic War состав

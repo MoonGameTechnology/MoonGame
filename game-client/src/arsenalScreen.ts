@@ -241,7 +241,7 @@ export function arsenalHtml(s: ArsenalState): string {
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const hint = category === 'skills'
-    ? `<p class="ar-how">${esc(t('arsenal.skills.how'))}</p><details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
+    ? `<details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p class="ar-how">${esc(t('arsenal.skills.how'))}</p><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
     : category === 'heroes' || category === 'hulls' || category === 'materials' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
@@ -783,7 +783,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       paint();
       detailBox()?.querySelector<HTMLElement>('.ar-skill-picker button')?.focus();
     },
-  });
+  }, host.heroPresetKey);
 
   function open(kind: ArsenalTab, id: string, from?: string): void {
     // A module opened from a material's chip may lie outside the section: show it. Checked
@@ -946,7 +946,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     refresh,
     items: () => (client.status().kind === 'guest' ? [] : items),
     forget: () => {
-      skillDialog.close();
+      skillDialog.forget();
       presetClient.forget();
       scientists.forget();
       presetSlot = undefined;

@@ -709,6 +709,11 @@ export const CORPORATE_MODULES_SOLO_MIGRATION = after(FLAGSHIP_MODULES_SOLO_MIGR
 
 export const ATTACK_PATH_SOLO_MIGRATION = after(CORPORATE_MODULES_SOLO_MIGRATION, { toRules: '1277718c9d3263' });
 
+// Hero fixes affect future orders. Existing fleets, gear and timers keep the same schema.
+export const HERO_RULES_SOLO_MIGRATION = after(ATTACK_PATH_SOLO_MIGRATION, {
+  toData: '0.1.116', toDataHash: '1ca3bec9ed6506', toRules: '0897bd5f694758',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -805,4 +810,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLAGSHIP_MODULES_SOLO_MIGRATION,
   CORPORATE_MODULES_SOLO_MIGRATION,
   ATTACK_PATH_SOLO_MIGRATION,
+  HERO_RULES_SOLO_MIGRATION,
 ];
