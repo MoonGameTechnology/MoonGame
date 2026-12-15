@@ -1439,11 +1439,12 @@ function renderMap(now: number) {
   // 5. Миры: дальномер выбранного, засветка развёртки под метками, сами узлы.
   drawRadarRange(now); // Selected sensor range follows the map projection.
   drawSweepAfterglow(lod); // засветка узлов там, где прошёл луч развёртки
+  const auras = drawAbilityRings(now); // под подписями миров, флотами и счётчиками
   drawWorlds(now, lod); // миры: имена своих на схеме, области, узлы, туман, подписи, крепости развилок
 
   drawOrbitRings(now, detail); // кольцо орбиты у мира со стоящим флотом
   drawBattleTracers(now); // трассы огня между строями боя
-  drawFleets(now, lod); // флоты: корпус доминанта, счёт, трюм, рамка выбора, портреты героев
+  drawFleets(now, lod, auras); // флоты: корпус доминанта, счёт, трюм, рамка выбора, портреты героев
   drawMapOutcomes(s, cx, now);
   drawHangarBadges(lod, now); // «◇ N» у базы с эскадрами; свои шпионы — корабли и «🕵 N» (SPM-1)
   drawFlightTags(cx);
@@ -1462,7 +1463,6 @@ function renderMap(now: number) {
   drawTroopTransferTimers(detail); // погрузка и высадка: плашки у мира и кольцо-часы штурма
   drawCorridors(now); // HERO-CORRIDOR: временные коридоры героев
   drawCombatRanges(); // RANGE-UX: артиллерия / эскадрилья / ПКО — до прицельных линий
-  drawAbilityRings(); // ABIL-RING: уже работающие ауры и сканы — фиолетовым пунктиром
   drawAimPreview(lastReal);
   drawRallyAim(lastReal); // RALLY-2: путь к будущей точке сбора — как у «Курса»
   drawCastAim(); // CAST-UX: дальность каста + область действия

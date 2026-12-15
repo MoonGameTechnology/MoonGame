@@ -369,6 +369,35 @@ describe('REFM-235 — флоты на карте', () => {
     expect(fleets.fleetBadgeBox(f.id)?.model.effects).toEqual([]);
   });
 
+  it('аура меряет от узла, даёт отдельный значок и перестаёт действовать при выходе из зоны', async () => {
+    const { fleets, env, home, patchFleet, frame, geo, fleet } = await boot();
+    const { badgeHit } = await import('./fleetBadges');
+    const id = 'p1-1';
+    env.world = { ...env.world, forcedMarch: { [id]: true } };
+    const effect = {
+      kind: 'aura' as const, skill: 'rally' as const, heroId: 'h1', bonus: 0.1,
+      until: env.world.time + 1000, remaining: 1000,
+    };
+    const ring = { ...home.position, radius: 1, kind: 'aura' as const };
+    const fields = [{ ring, effect }];
+    fleets.drawFleets(0, LOD(), fields);
+    const box = () => fleets.fleetBadgeBox(id)!;
+    expect(geo.fleetAnchor(fleet(id))).not.toMatchObject(home.position);
+    expect(box().model.effects.map(e => e.kind)).toEqual(['aura', 'march', 'wear']);
+    expect(frame.named('fillText').some(c => c.args[0] === '+1')).toBe(false);
+    expect(badgeHit(box().cx - 18, box().cy - 29, true)).toEqual({ id, index: 0 });
+    expect(badgeHit(box().cx, box().cy, false)).toEqual({ id, index: -1 });
+    ring.x += 2;
+    fleets.drawFleets(1, LOD(), fields);
+    expect(box().model.effects.map(e => e.kind)).toEqual(['march', 'wear']);
+    ring.x -= 2;
+    fleets.drawFleets(2, LOD(), fields);
+    expect(box().model.effects[0]).toBe(effect);
+    patchFleet(id, { owner: 'p2' });
+    fleets.drawFleets(3, LOD(), fields);
+    expect(box().model.effects).toEqual([]);
+  });
+
   it('обновляет подсказку под неподвижной мышью и закрывает её при исчезновении эффекта', async () => {
     const { fleets, env, patchFleet } = await boot();
     const { showGaugeTip } = await import('./fleetBadges');
@@ -1136,7 +1165,7 @@ describe('REFM-235 — стык флотов с main.ts', () => {
 
   it('флоты и бои живут только в модуле; кадр зовёт их над мирами и под контактами радара', () => {
     expect(MAIN).not.toMatch(/heroPortraitHits|ROUND_FLASH_MS|function roundFlash|const stationed/);
-    const order = ['drawBattles(now, detail);', 'drawFlak();', 'drawWorlds(now, lod);', 'drawOrbitRings(now, detail);', 'drawBattleTracers(now);', 'drawFleets(now, lod);', 'drawRadarContacts(now);'].map((s) => MAIN.indexOf(s));
+    const order = ['drawBattles(now, detail);', 'drawFlak();', 'drawWorlds(now, lod);', 'drawOrbitRings(now, detail);', 'drawBattleTracers(now);', 'drawFleets(now, lod, auras);', 'drawRadarContacts(now);'].map((s) => MAIN.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
