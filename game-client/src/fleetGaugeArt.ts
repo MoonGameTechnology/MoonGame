@@ -5,6 +5,7 @@ import type { FleetGauge, GaugeEffect } from './fleetGauge';
 import { HULL_DELAY } from './fleetHitArt';
 import type { gaugeImpact } from './fleetHits';
 import type { Pool } from './fleetSummary';
+import { paintAuraIcon } from './heroAuraArt';
 import { drawChevron } from './veteranChevrons';
 
 type Canvas = CanvasRenderingContext2D;
@@ -128,7 +129,8 @@ function hold(g: Canvas, x: number, y: number, c: FleetCargo): void {
 
 export const ICON_STEP = 18;
 export const ICON_Y = 29;
-function icon(g: Canvas, x: number, y: number, e: GaugeEffect, more: number): void {
+function icon(g: Canvas, x: number, y: number, e: GaugeEffect, more: number, glow: boolean): void {
+  if (e.kind === 'aura' && !more) return paintAuraIcon(g, x, y, e, glow);
   const good = e.kind === 'march' || e.kind === 'retreat' || (e.kind === 'cloak' && !e.broken);
   const c = more ? '#cae0f6' : good ? '#67f6c2' : '#ff8780';
   g.beginPath();
@@ -166,7 +168,7 @@ function icon(g: Canvas, x: number, y: number, e: GaugeEffect, more: number): vo
   } else if (e.kind === 'formation') {
     chevron(2.65, -1);
     for (const j of [-3, 0, 3]) dot(g, x + j, y - 2.5, 1.2, c);
-  } else {
+  } else if (e.kind !== 'aura') {
     g.font = 'bold 12px sans-serif';
     g.fillStyle = c;
     g.fillText({ retreat: '↶', blackout: 'ϟ', hunger: '!', cloak: '◌' }[e.kind], x, y + 0.5);
@@ -248,7 +250,8 @@ export function drawGauge(
       x + (i - (n - 1) / 2) * ICON_STEP,
       y - ICON_Y,
       model.effects[i]!,
-      i === 2 ? model.effects.length - 2 : 0,
+      i === 2 && model.effects.length > 3 ? model.effects.length - 2 : 0,
+      glow,
     );
   }
   if (n) g.globalAlpha = alpha;

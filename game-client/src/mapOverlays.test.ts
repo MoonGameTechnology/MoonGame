@@ -425,6 +425,31 @@ describe('REFM-233 — наложения на карте', () => {
     expect(frame.calls).toHaveLength(0);
   });
 
+  it('аура движется по дороге вместе с флотом и гаснет по часам карты между снимками', async () => {
+    const { ov, env, home, next, game, geo } = await boot();
+    const ship = Object.values(env.world.fleets).find(f => f.owner === 'p1' && f.location === home.id)!;
+    const moved = game.order(env.world, {
+      id: 'm1', type: 'fleet.move', playerId: 'p1',
+      payload: { fleetId: ship.id, to: next.id }, issuedAt: env.world.time,
+    } as never, env.world.time);
+    expect(moved.error).toBeUndefined();
+    const live = moved.state.fleets[ship.id]!;
+    const leg = live.movement!;
+    const until = leg.arrivesAt;
+    env.world = { ...moved.state, heroes: { h: {
+      id: 'h', owner: 'p1', location: home.id, cooldowns: {}, alive: true, fleetId: ship.id,
+      activeAuras: [{ bonus: 0.18, defensive: true, radius: 42, until }],
+    } } };
+    env.now = Math.floor((leg.departedAt + until) / 2);
+    const fields = ov.drawAbilityRings(1000);
+    expect(fields).toHaveLength(1);
+    expect(fields[0]!.ring).toMatchObject(geo.fleetPos(live)!);
+    expect(fields[0]!.ring).not.toMatchObject(home.position);
+    expect(fields[0]!.effect).toMatchObject({ skill: 'bulwark', bonus: 0.18, remaining: until - env.now });
+    env.now = until;
+    expect(ov.drawAbilityRings(1050)).toEqual([]);
+  });
+
   it('сеть Роя: разведанный центр данных — круг связи цветом Роя; без Роя в партии — ничего', async () => {
     const { ov, palette, fog, env, frame, next, at, camera, game } = await boot();
     ov.drawSwarmNet();
@@ -483,7 +508,7 @@ describe('REFM-233 — стык наложений с main.ts', () => {
       /\bfunction (targetBrackets|drawBattlePulse|drawSelectionBox|drawSwarmNet|drawFleetRoutes|drawStrikeTrails|drawPatrolRings|drawPatrolCircle|drawSeenPatrols|drawSeenSorties|drawSeenAircraft|drawCorridors|drawCombatRanges|drawAbilityCircle|drawAbilityRings)\(/,
     );
     expect(MAIN).not.toContain('const PATROL_LOOK');
-    for (const call of ['drawSelectionBox(selectionBox);', 'drawSwarmNet();', 'drawFleetRoutes();', 'drawPatrolRings();', 'drawSeenAircraft(now);', 'drawCombatRanges();', 'drawAbilityRings();'])
+    for (const call of ['drawSelectionBox(selectionBox);', 'drawSwarmNet();', 'drawFleetRoutes();', 'drawPatrolRings();', 'drawSeenAircraft(now);', 'drawCombatRanges();', 'drawAbilityRings(now);'])
       expect(MAIN, call).toContain(call);
   });
 

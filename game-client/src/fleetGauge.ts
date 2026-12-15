@@ -9,13 +9,17 @@ import {
 } from '../../packages/shared-core/src/index';
 import { cloakFacts } from '../../decisions/cloakTag';
 import { pctText } from '../../decisions/statModifiers';
-import { t } from '../../localization/runtime';
+import { t, tData } from '../../localization/runtime';
+import { countdownHMS } from './format';
+import { data } from './gameData';
+import type { AuraEffect } from './heroAura';
 import { fleetCargo, type FleetCargo } from './fleetCargo';
 import { hungerShown } from './fleetEffects';
 import { formationSlowsFleet } from './fleetFormationView';
 import { fleetPools } from './fleetSummary';
 
 export type GaugeEffect =
+  | AuraEffect
   | { kind: 'march' | 'wear' | 'retreat' | 'blackout' | 'hunger' }
   | { kind: 'formation'; pct: number; slows: boolean }
   | { kind: 'slow'; pct: number }
@@ -28,6 +32,23 @@ export interface FleetGauge extends ReturnType<typeof fleetPools> {
 
 export function effectText(e: GaugeEffect): string {
   switch (e.kind) {
+    case 'aura': {
+      const source = e.archetype && data.heroes[e.archetype]?.name;
+      const name =
+        e.skill === 'rally' ? t('hero.ability.rally.name') : t('hero.ability.bulwark.name');
+      const stat = e.skill === 'rally' ? t('tech.fx.damage') : t('div.stat.defense');
+      const left = countdownHMS(Math.ceil(e.remaining / 1000) * 1000);
+      return (
+        name +
+        (source ? ' · ' + tData(source) : '') +
+        '\n' +
+        stat +
+        ' ' +
+        pctText(e.bonus * 100) +
+        ' · ' +
+        left
+      );
+    }
     case 'march':
       return (
         t('effect.forced-march') +

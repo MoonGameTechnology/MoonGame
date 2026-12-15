@@ -7,6 +7,8 @@ import { reserveFlightBadge } from './flightTag';
 import { data } from './gameData';
 import { glowOn } from './graphicsPrefs';
 import { viewWidth } from './mapCamera';
+import type { AuraEffect } from './heroAura';
+import { ICON_DELAY, paintAuraHull } from './heroAuraArt';
 import { effectText, gaugeReading, type FleetGauge } from './fleetGauge';
 import {
   activeDock,
@@ -22,6 +24,7 @@ import { drawGauge, drawGaugeTether, ICON_STEP, ICON_Y } from './fleetGaugeArt';
 type Point = { x: number; y: number };
 export interface GaugeRequest {
   fleet: Fleet;
+  auras?: AuraEffect[];
   anchor: Point;
   planet: Point | null;
   ships: number;
@@ -118,9 +121,17 @@ export function drawFleetBadges(
   beginGaugeFrame();
   const vw = viewWidth();
   const vh = g.canvas?.clientHeight || Infinity;
+  let accents = 0;
   for (const q of requests) {
     const f = q.fleet;
-    const model = gaugeReading(s, f, me, data, detailed);
+    const base = gaugeReading(s, f, me, data, detailed);
+    // Membership can change between snapshots as the fleet crosses a moving radius.
+    const model = q.auras ? { ...base, effects: [...q.auras, ...base.effects] } : base;
+    if (q.auras) {
+      for (const aura of q.auras) {
+        if (aura.age !== undefined && accents++ < 12) paintAuraHull(g, q.anchor, aura, glowOn());
+      }
+    }
     boxes.set(f.id, position(q, model, vw, vh, now));
   }
   finishDockFrame(boxes, detailed);
@@ -208,7 +219,12 @@ export function badgeHit(x: number, y: number, touch: boolean): BadgeHit | null 
     const n = (b.effectOpacity ?? 1) < 0.5 ? 0 : Math.min(3, b.model.effects.length);
     if (n && Math.abs(dy + ICON_Y) <= (touch ? 12 : 9)) {
       const i = Math.round(dx / ICON_STEP + (n - 1) / 2);
-      if (i >= 0 && i < n) return { id, index: i };
+      if (i >= 0 && i < n) {
+        const e = b.model.effects[i]!;
+        const group = i === 2 && b.model.effects.length > 3;
+        if (group || e.kind !== 'aura' || e.age === undefined || e.age > ICON_DELAY)
+          return { id, index: i };
+      }
     }
     const d = Math.hypot(dx, dy);
     if (

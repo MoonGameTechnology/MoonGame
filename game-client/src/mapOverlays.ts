@@ -25,6 +25,8 @@ import { patrolMarks } from '../../decisions/patrolMarks';
 import { seenSortieMarks } from '../../decisions/seenSortieMarks';
 import { routeShown, routeStroke } from '../../decisions/fleetRoute';
 import { swarmNetMarks } from '../../decisions/swarmNetMarks';
+import { auraEffect, type AuraField } from './heroAura';
+import { paintAuraRing } from './heroAuraArt';
 import { abilityRings } from './abilityRings';
 import { BATTLE_RINGS, phaseLook, ringPhase, ringRadiusAt } from './battleMark';
 import { aimRing, combatRanges, ringLook, type RangeRing } from './combatRanges';
@@ -32,7 +34,7 @@ import { corridorLines } from './corridorView';
 import { fleetOriginPx, fleetPos, selectedFleetIds, strikeBasePos, strikeWorldPos } from './fleetGeometry';
 import { countdownHMS, fmtHrs } from './format';
 import { HOUR, data } from './game';
-import { fxBlur, fxBreath } from './graphicsPrefs';
+import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { rallyAim, selFleet, selFleets, selPlanet, selStrike, strikeAim } from './interaction';
 import { cam, visible, world, worldDist } from './mapCamera';
 import { known, vision } from './mapFog';
@@ -685,19 +687,29 @@ export function drawAbilityCircle(x: number, y: number, rPx: number, fill = 0): 
 /** Уже РАБОТАЮЩИЕ способности: аура следует за героем, скан прибит к своему узлу.
  *  Модель — `abilityRings.ts`; здесь только холст. Просроченный круг гаснет в тот же
  *  кадр: срок проверяется по игровому времени, а не по таймеру интерфейса. */
-export function drawAbilityRings(): void {
+export function drawAbilityRings(now = performance.now()): AuraField[] {
   const s = game.world();
   const ME = game.me();
-  const rings = abilityRings(s, ME, s.time, {
+  const clock = game.now();
+  const rings = abilityRings(s, ME, clock, {
     hero: (heroId) => {
       const hero = (s.heroes ?? {})[heroId];
       const f = hero?.fleetId ? s.fleets[hero.fleetId] : undefined;
-      return f ? fleetOriginPx(f) : null;
+      return f?.owner === ME ? fleetPos(f) : null;
     },
-    node: (planetId) => {
-      const p = s.planets[planetId]?.position;
-      return p ? world(p) : null;
-    },
+    node: (planetId) => s.planets[planetId]?.position ?? null,
   });
-  for (const r of rings) drawAbilityCircle(r.x, r.y, worldDist(r.radius));
+  const fields: AuraField[] = [];
+  for (const ring of rings) {
+    const center = world(ring);
+    const radius = worldDist(ring.radius);
+    if (!ring.aura) {
+      drawAbilityCircle(center.x, center.y, radius);
+      continue;
+    }
+    const effect = auraEffect(ring.aura, ME, clock, now, motionOn());
+    fields.push({ ring, effect });
+    if (visible(center, radius + 8)) paintAuraRing(game.ctx(), center, radius, effect, glowOn());
+  }
+  return fields;
 }

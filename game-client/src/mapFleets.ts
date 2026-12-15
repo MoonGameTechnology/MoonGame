@@ -35,6 +35,7 @@ import { battleMark } from './battleMark';
 import { chainStepsOf } from './chainComposer';
 import { battleAnchor, fleetAnchor, fleetLanePoint, fleetOriginPx, fleetPos, orbitRingRadius } from './fleetGeometry';
 import { hullReveal, prepareUndocking } from './fleetDocking';
+import { aurasAt, type AuraField } from './heroAura';
 import { drawFleetBadges, type GaugeRequest } from './fleetBadges';
 export { fleetBadgeBox } from './fleetBadges';
 import { emblemTally } from './fleetTally';
@@ -263,7 +264,7 @@ export function drawBattleTracers(now: number): void {
 }
 
 /** Флоты: светящиеся корпуса на кольце орбиты (стоящие) или вдоль дороги, и портреты героев. */
-export function drawFleets(now: number, lod: MapLod): void {
+export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[] = []): void {
   beginFleetFrame();
   const s = game.world();
   const cx = game.ctx();
@@ -392,6 +393,7 @@ export function drawFleets(now: number, lod: MapLod): void {
     if (showBadge) {
       const dock = detail > 0 && !heroesByFleet.has(f.id) && !f.movement && f.location ? s.planets[f.location] : null;
       badges.push({
+        auras: auras.length && detail > 0 && f.owner === ME ? aurasAt(auras, at) : undefined,
         fleet: f, anchor: A, planet: dock ? world(dock.position) : null, ships, color: col,
         selected: selFleet === f.id || selFleets.has(f.id), clash: clashBadgeSide(f), spread: badgeSpread(f),
       });
