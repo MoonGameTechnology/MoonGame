@@ -3,13 +3,11 @@ import { blockedPublicName, validLogin } from '../../packages/protocol/src/input
 import { reservedStaffName } from '../../packages/protocol/src/loginIdentity';
 import { PORTRAITS } from './profileArt';
 
-declare const __SECTOR_ZERO_ONLY__: boolean;
 
 export interface CommanderChoice { login: string; portrait: number }
 
 /** Shared final registration screen. The modal owns focus, including on a phone keyboard. */
 export function chooseCommander(initial: string, confirm?: (choice: CommanderChoice) => Promise<string | null>): Promise<CommanderChoice | null> {
-  if (typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__) return Promise.resolve(null);
   const dialog = document.createElement('dialog');
   dialog.className = 'commander-setup';
   dialog.setAttribute('aria-labelledby', 'commander-title');

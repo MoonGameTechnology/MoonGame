@@ -4,7 +4,7 @@
 > ускорения в ядре (TEC-3), списание ◆ на сервере (TEC-3.1), кнопки в прототипе (TEC-3.2), ресурсы за ◆
 > (TEC-4), карточки (TEC-5…TEC-9), прайс пакетов (TEC-10) и телеметрия (TEC-11). Область — **основная
 > игра** (сетевые партии и схватка). **Sector Zero не входит** (решение владельца 2026-11-19:
-> «это отдельная история, пока не рассчитываем»); его экономика — `sector-zero-economy-roadmap.md`.
+> «это отдельная история, пока не рассчитываем»); его экономика — [sector-zero-economy-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md).
 > Соседи: сессионные ресурсы — `resource-economy.md`, мета-валюты и аукцион — `economy-roadmap.md`
 > и `meta-economy.md`.
 

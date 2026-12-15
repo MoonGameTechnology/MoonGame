@@ -27,7 +27,6 @@ import { describe, expect, it } from 'vitest';
 /** Виды, которые появляются только постройкой игрока. */
 const PLAYER_BUILT = ['void_station', 'fork_station', 'station_site'];
 /** Сюжетные станции кампании и обучения — оставлены решением владельца (2026-11-02). */
-const CAMPAIGN_STATIONS = ['pve-1.json', 'pve-4.json', 'pve-5.json', 'pve-6.json', 'training-1.json'];
 
 const dir = new URL('./maps/', import.meta.url);
 const maps = readdirSync(dir)
@@ -53,23 +52,12 @@ const seeded = (kinds: { id: string; kind?: string }[]): string[] =>
 describe('крепость на карту не кладут', () => {
   it('ни одна карта основной игры и ни один полигон не сеют крепость', () => {
     const offenders = [...maps, ...frontiers]
-      .filter((m) => !CAMPAIGN_STATIONS.includes(m.file))
       .map((m) => ({ file: m.file, nodes: seeded(m.kinds) }))
       .filter((m) => m.nodes.length > 0);
     expect(offenders).toEqual([]);
   });
 
-  it('перечень кампании честный: в каждой карте списка станции действительно есть', () => {
-    // Карта, из которой станции ушли, обязана уйти и из списка — иначе он тихо разрешит
-    // вернуть их туда снова.
-    for (const file of CAMPAIGN_STATIONS) {
-      const map = maps.find((m) => m.file === file);
-      expect(map, file).toBeDefined();
-      expect(seeded(map!.kinds).length, file).toBeGreaterThan(0);
-    }
-  });
-
-  it('площадку крепости на развилке не сеет никто, включая кампанию', () => {
+  it('площадку крепости на развилке не сеет никто', () => {
     for (const m of [...maps, ...frontiers]) {
       expect(m.kinds.filter((s) => s.kind === 'fork_station').map((s) => s.id), m.file).toEqual([]);
     }

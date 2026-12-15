@@ -1,13 +1,9 @@
 /**
  * Stage the public web site that Cloudflare serves (`wrangler.jsonc` → `assets.directory`).
  *
- * Sector Zero has no page here: it is put aside from production (owner, 2026-11-25) and
- * lives only in the test build (`index.html` = `dev.html`).
- *
  * Run after `pnpm run build:game`: it picks ONLY the pages meant for players out of
  * `game-client/dist/`. The rest of that folder must not go public — the admin client
- * (`void-dominion-admin.html`), the platform archive (`yandex/`, it expects the Yandex SDK
- * at `/sdk.js`) and the screenshots the browser harnesses leave behind.
+ * (`void-dominion-admin.html`) and test screenshots are never staged.
  *
  * The pages come from the server build (`dist/served/`): the same game GitHub Pages
  * publishes (`.github/workflows/pages.yml`), but with the art as files in `assets/`. The

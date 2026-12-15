@@ -124,9 +124,9 @@ describe('лестница main.ts совпадает с описью', () => {
     expect(ladder.length).toBeGreaterThan(20);
   });
 
-  it('оба окна наград и другие нативные dialog закрываются до экранов под ними', () => {
+  it('награды матча и другие нативные dialog закрываются до экранов под ними', () => {
     expect(block.trimStart().startsWith('...NATIVE_BACK_LAYERS,')).toBe(true);
-    expect(ladder.slice(0, 4)).toEqual(['hero-reward', 'match-hero-reward', 'match-description', 'fortress-order']);
+    expect(ladder.slice(0, 3)).toEqual(['match-hero-reward', 'match-description', 'fortress-order']);
     expect(native).toContain('isOpen: isMatchDescriptionOpen, close: closeMatchDescription');
     expect(ladder).toContain('profile-award');
     expect(ladder.indexOf('profile-award')).toBeLessThan(ladder.indexOf('profile'));

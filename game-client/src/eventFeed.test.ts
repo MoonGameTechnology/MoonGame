@@ -143,7 +143,6 @@ async function boot(opts: { fog?: boolean } = {}) {
     mines: [] as Array<[string, XY | undefined]>,
     notices: [] as Array<XY | null | undefined>,
     landings: [] as Array<XY | null | undefined>,
-    pulses: 0,
     jumps: [] as string[],
   };
   vi.spyOn(Date, 'now').mockImplementation(() => env.clock);
@@ -182,7 +181,6 @@ async function boot(opts: { fog?: boolean } = {}) {
     },
     techTree: () => ({ isOpen: () => env.techOpen, repaint: () => void env.techRepaints++ }),
     battleWindow: () => ({ ended: (id, text) => void env.ended.push([id, text]) }),
-    pulseAlly: () => void env.pulses++,
   });
   const format = await import('./format');
   /** Тексты ленты. */
@@ -638,13 +636,6 @@ describe('REFM-230 — двери игры', () => {
     expect(lines()).toEqual([t('log.shuttle.mine-cleared'), t('log.pd.mine-cleared')]);
   });
 
-  it('встреча с союзником: строка и пульс чипа только своему', async () => {
-    const { feed, env, lines } = await boot();
-    feed.handleEvents([ev('ally.contact', { owner: 'p2' }), ev('ally.contact', { owner: 'p1' })]);
-    expect(lines()).toEqual([t('ally.contact.note')]);
-    expect(env.pulses).toBe(1);
-  });
-
   it('деление, которого ждали, выделяет новый флот и больше не ждёт', async () => {
     const { feed, env, lines } = await boot();
     env.splitAwait = 'F1';
@@ -765,10 +756,8 @@ describe('REFM-230 — стык с main.ts', () => {
       'endSplitAwait',
       'techTree',
       'battleWindow',
-      'pulseAlly',
     ])
       expect(body, hook).toMatch(new RegExp(`\\b${hook}\\b`));
-    expect(body).toMatch(/allyPulseUntil = performance\.now\(\) \+ 12_000;/);
     // Смена матча забывает журнал и память боёв старого.
     const install = /export function installMatch\([^)]*\): void \{([\s\S]*?)\n\}/.exec(LIFE)?.[1];
     expect(install).toContain('resetMatchReports();');

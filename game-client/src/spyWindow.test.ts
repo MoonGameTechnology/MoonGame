@@ -123,7 +123,6 @@ async function boot(spies: SpyRecordView[], opts?: { fog?: boolean }) {
     note: (text) => void env.notes.push(text),
     playerOrder: (a) => (env.orders.push(a), env.accept),
     myIntel: () => [],
-    sectorZeroToolsHidden: () => false,
     focusWorld: () => {},
   });
   return { win, env, mine, enemy };

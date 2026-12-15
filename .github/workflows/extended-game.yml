@@ -3,11 +3,6 @@ on:
   schedule:
     - cron: '45 3 * * 1,4'
   workflow_dispatch:
-    inputs:
-      sector_zero:
-        description: Include Sector Zero training, campaign and platform archive
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -50,12 +45,3 @@ jobs:
       - name: Aloft
         if: ${{ !cancelled() }}
         run: pnpm run smoke:aloft
-      - name: Sector Zero training
-        if: ${{ !cancelled() && inputs.sector_zero }}
-        run: node game-client/trainingtest.mjs
-      - name: Platform archive
-        if: ${{ !cancelled() && inputs.sector_zero }}
-        run: node game-client/yandextest.mjs --no-build
-      - name: Sector Zero campaign
-        if: ${{ !cancelled() && inputs.sector_zero }}
-        run: pnpm run smoke:sector-zero

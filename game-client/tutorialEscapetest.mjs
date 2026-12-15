@@ -16,6 +16,7 @@ try {
   await waitForApp(page);
   await page.locator('#cnew').click();
   await page.locator('#ob-start').click();
+  await page.locator('[data-lesson="first-landing"]').click();
   const tour = page.locator('#spotlight');
   const chip = page.locator('#spotlight-chip');
   const brief = 'first-landing.brief';

@@ -63,7 +63,6 @@ import { COLOR } from './sideColors';
 import type { SoundApi } from './sound';
 import { currentBuild } from './updater';
 
-declare const __SECTOR_ZERO_ONLY__: boolean;
 
 /** Канвас карты и счётчики кадра — для диагностики рендера. */
 export interface RenderProbe {
@@ -190,10 +189,10 @@ export function initSettingsView(host: SettingsViewHost): void {
     root: () => root,
     view: () => ({
       locale: LOCALE,
-      account: !__SECTOR_ZERO_ONLY__ && hasAccount(),
-      webAds: !__SECTOR_ZERO_ONLY__ && webAdConsentAvailable() && !!officialShopSession(),
-      translation: __SECTOR_ZERO_ONLY__ ? undefined : translationSettings(),
-      ...(!__SECTOR_ZERO_ONLY__ && news ? { news: news.preferences.html() } : {}),
+      account: hasAccount(),
+      webAds: webAdConsentAvailable() && !!officialShopSession(),
+      translation: translationSettings(),
+      ...(news ? { news: news.preferences.html() } : {}),
       sweepOpacity,
       ownPings: game.ownPings(),
       regionNames: regionNamesOn(),
@@ -225,8 +224,7 @@ export function initSettingsView(host: SettingsViewHost): void {
       // Нижняя панель есть там, где телефонная раскладка (UIX-3.3); настраивают её и с хаба.
       ...(game.mobile() ? { phoneBar: game.phoneBar() } : {}),
       ...(push ? { push: push.view() } : {}),
-      // В сборке одного Sector Zero скорость всегда за минуту забега — выбирать там нечего.
-      ...(__SECTOR_ZERO_ONLY__ ? {} : { rateUnit: game.rateUnit() }),
+      rateUnit: game.rateUnit(),
       // Номер сетевой партии — его копируют и отправляют друзьям (FRIENDS-2).
       ...(serverMatchId() ? { matchId: serverMatchId()! } : {}),
     }),
@@ -234,7 +232,7 @@ export function initSettingsView(host: SettingsViewHost): void {
     setTranslationMobileData,
     setLocale: (locale) => { setLocale(locale); location.reload(); },
     mountNews: (root) => news?.preferences.mount(root),
-    ...(__SECTOR_ZERO_ONLY__ ? {} : { mountAccount: () => {
+    ...({ mountAccount: () => {
       if (webAdConsentAvailable()) mountWebAdSettings(root, officialShopSession);
       mountPasswordChange(accountBase);
       const refresh = mountAccountDeletion(accountBase, () => {
@@ -285,9 +283,7 @@ export function initSettingsView(host: SettingsViewHost): void {
     setPushKind: async (kind, on) => push?.setKind(kind, on),
   });
   // Окно согласия встаёт ПОСЛЕ окна настроек: `changed` перерисовывает его.
-  push = __SECTOR_ZERO_ONLY__
-    ? null
-    : initPush({
+  push = initPush({
         authorizedBase: hubAuthorizedBase,
         askRoot: () => document.getElementById('pushask') as HTMLElement,
         changed: () => {

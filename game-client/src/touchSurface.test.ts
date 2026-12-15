@@ -58,7 +58,7 @@ describe('п. 1.10.1 — открытое меню рельса над вспл�
   it('меню выше сообщений, но ниже окон, которые оно открывает', () => {
     const open = zIndex('#rail.open');
     expect(open).toBeGreaterThan(zIndex('#toasts'));
-    for (const win of ['#missionpanel', '#logwin', '#diplo'])
+    for (const win of ['#controlpanel', '#logwin', '#diplo'])
       expect(open).toBeLessThan(zIndex(win));
   });
 });

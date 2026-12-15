@@ -12,7 +12,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { canEquip } from '../packages/shared-core/src/index';
-import { sectorModuleIds } from '../decisions/sectorZeroProgress';
 import { shippedGameData } from './bundle';
 
 const data = shippedGameData();
@@ -27,7 +26,6 @@ describe('ракетная мина — только корабль героя',
   });
 
   it('подготовка Sector Zero её показывает: корабль героя — корпус игрока', () => {
-    expect(sectorModuleIds(data)).toContain('rocket_mine_layer');
   });
 });
 

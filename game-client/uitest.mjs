@@ -220,12 +220,6 @@ globalThis.requestAnimationFrame = (cb) => {
   rafCbs.push(cb);
   return rafCbs.length;
 };
-const sectorEntry = process.argv.includes('--sector-zero');
-if (sectorEntry) globalThis.document.body.dataset.entry = 'sector-zero';
-getEl('sz-workshop').hidden = true;
-getEl('sz-confirm').hidden = true;
-getEl('sz-weak').dataset.difficulty = 'weak';
-getEl('sz-strong').dataset.difficulty = 'strong';
 const flush = async () => { for (let i = 0; i < 24; i++) await Promise.resolve(); };
 const click = async id => {
   const el = getEl(id);
@@ -236,6 +230,7 @@ const click = async id => {
 // Test-only access to selection; clicks still go through the shipped side-panel delegate.
 // Тап по карте — у ввода (`mapInput.ts`, REFM-236): мост берёт его своим импортом.
 const bridge = `
+import { matchMode } from './game';
 import { selectAt as __selectAt } from './mapInput';
 // Точка значка боя — у флотов карты (REFM-235); \`main.ts\` сам её не считает.
 import { battleAnchor as __battleAnchor } from './fleetGeometry';
@@ -245,7 +240,7 @@ import { battleBadgePoint as __battleBadgePoint } from '../../decisions/battleTa
 // Узел флота — у тумана (\`mapFog.ts\`): с REFM-224 \`main.ts\` его не импортирует.
 import { fleetNode as __fleetNode } from './mapFog';
 // Флаг слота схватки — у владельца (\`soloCheckpoint.ts\`): с REFM-245 \`main.ts\` его не читает.
-import { soloSaveActive as __soloSaveActive } from './soloCheckpoint';
+import { saveSolo, soloSaveActive as __soloSaveActive } from './soloCheckpoint';
 module.exports = {
   battleFixture: () => {
     const before = s;
@@ -291,8 +286,6 @@ module.exports = {
   state: () => JSON.stringify(s),
   back: () => closeTop(BACK_LAYERS.filter(l => l.id === 'swarm-dossier')),
   backLabel: () => t('side.summary.back'),
-  dev: () => ({ active: sectorDevActive, fog: sandboxConfig.fog, reveal: vision === null }),
-  finishDev: () => { s.match = { ...s.match, status: 'ended', winner: ME }; awardSectorRun(); tickRunSave(performance.now()); },
   solo: () => ({ active: __soloSaveActive, speed, mode: matchMode(), save: currentSoloSave() }),
   breakTeam: () => {
     const partner = Object.values(s.players).find(p => p.id !== ME && !p.npc && p.team === s.players[ME].team);
@@ -322,7 +315,6 @@ const res = await build({
   // the full dev client, same as dist/void-dominion.html.
   define: {
     __PLAYER_BUILD__: process.argv.includes('--player') ? 'true' : 'false',
-    __SECTOR_ZERO_ONLY__: 'false',
   },
 });
 
@@ -340,15 +332,8 @@ console.error = (...args) => {
 const fn = new Function('module', 'exports', 'require', res.outputFiles[0].text);
 fn(mod, mod.exports, () => ({}));
 await flush();
-if (sectorEntry) {
-  assert.equal(getEl('sector-zero').style.display, 'flex', 'direct entry opens Sector Zero home');
-  assert.equal(getEl('connect').style.display, 'none', 'no identity screen on the local entry');
-  assert.equal(getEl('sz-new').disabled, false);
-} else {
   assert.equal(getEl('connect').style.display, 'flex', 'the shared entry always starts at login');
   assert.equal(getEl('hub').style.display, 'none', 'login precedes the hub');
-  assert.notEqual(getEl('sector-zero').style.display, 'flex', 'a saved run must not hijack login');
-}
 
 // drive ~40 frames (~0.6s real → with speed 2 ≈ many game hours)
 let frames = 0;
@@ -391,20 +376,11 @@ if (soloBootCheck) {
 if (bootCheck) {
   await flush();
   assert.equal(storage.get('void.run.v1'), savedAtBoot, 'opening the page preserves the run');
-  if (sectorEntry) assert.equal(getEl('sz-continue').hidden, false, 'direct entry still offers Continue');
-  else {
+  assert.equal(storage.get('sector-zero.progress.v1'), bootFixture.progress);
     assert.equal(getEl('connect').style.display, 'flex', 'login survives asynchronous save loading');
-    assert.notEqual(getEl('sector-zero').style.display, 'flex');
     await click('cwgo'); // the existing offline callsign flow; no auth bypass in the app
     assert.equal(getEl('connect').style.display, 'none');
     assert.equal(getEl('hub').style.display, 'flex', 'sign-in leads to the main hub');
-    assert.notEqual(getEl('sector-zero').style.display, 'flex', 'sign-in does not choose a mode');
-    await click('hub-sector-zero');
-    assert.equal(getEl('sector-zero').style.display, 'flex', 'the explicit hub entry still works');
-    assert.equal(getEl('sz-continue').hidden, savedAtBoot === '{broken', 'valid runs remain available');
-    await click('sz-back');
-    assert.equal(getEl('hub').style.display, 'flex');
-  }
   assert.equal(frameErrors.length, 0);
   console.log('Boot regression OK — login, legacy preference and saved run');
   process.exit(0);
@@ -526,7 +502,6 @@ const selectMap = (id) => {
   for (const handle of (listeners.get(getEl('setupmaps')) ?? {}).click ?? [])
     handle({ target: { closest: (selector) => (selector === '[data-map]' ? chip : null) } });
 };
-if (sectorEntry) await click('sz-back');
 await click('cwgo');
 await click('hub-solo');
 // FFA на 20 мест не рисует строку на каждое место: экран спрашивает, сколько ботов позвать.
@@ -614,225 +589,18 @@ mod.exports.tutorial();
 mod.exports.saveSolo();
 assert.equal(storage.get('void.solo.v1'), beforeTutorial, 'training does not overwrite the normal game');
 
-// Sector Zero's real event handlers: preparation → new run → menu → Continue,
-// preserving the saved world's difficulty and set when next-run choices change.
-await click('hub-sector-zero');
-assert.equal(getEl('sector-zero').style.display, 'flex');
-assert.equal(getEl('hub').style.display, 'none', 'Sector Zero replaces the main hub');
-assert.equal(getEl('setup').style.display, 'none', 'the separate entry skips skirmish setup');
-await click('sz-back');
-assert.equal(getEl('sector-zero').style.display, 'none');
-assert.equal(getEl('hub').style.display, 'flex', 'Back returns to the main hub');
-await click('hub-sector-zero');
-assert.equal(getEl('sz-continue').hidden, true);
-await click('sz-prep');
-const prep = async (kind, id = '') => {
-  const target = { dataset: { prep: kind, id }, disabled: false };
-  for (const handle of (listeners.get(getEl('sz-workshop')) ?? {}).click ?? [])
-    handle({ target: { closest: () => target } });
-  await flush();
-};
-await prep('fit', 'ion_engine');
-assert.deepEqual(JSON.parse(storage.get('sector-zero.progress.v1')).loadouts.cruiser, ['ion_engine']);
-await prep('tab', 'heroes');
-// Страница героя открывает его корабль; способности — на соседней вкладке.
-assert.ok(getEl('sz-workshop').innerHTML.includes('ha-ship-grid'));
-await prep('hero-tab', 'battle');
-assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="ability"'));
-assert.ok(!getEl('sz-workshop').innerHTML.includes('data-prep="upgrade-hero"'), 'звезда — на своей вкладке');
-await prep('hero-tab', 'stars');
-assert.ok(getEl('sz-workshop').innerHTML.includes('data-prep="upgrade-hero"'));
-assert.ok(!getEl('sz-workshop').innerHTML.includes('data-id="tree"'), 'вкладки «Развитие» нет (HPR-1.7.1)');
-// Академия показывает лица, а не буквы: пять карточек ростера (четыре из общего атласа и
-// векторный черновик Учёного) и открытый герой. Закрытые — приглушены, открытый командир — нет.
-const academy = getEl('sz-workshop').innerHTML;
-assert.equal(academy.match(/class="hero-portrait"/g)?.length, 6, 'every hero shows a portrait');
-assert.equal(academy.match(/sz-face sz-face-locked/g)?.length, 4, 'locked heroes are dimmed');
-assert.ok(!academy.includes('sz-crest'), 'the letter crest is only a fallback for heroes without art');
-await prep('back');
-// Досье Роя — своё окно, как «Подготовка» (заказ владельца 2026-09-24): меню уступает ему
-// место, а «В главное меню» возвращает меню на экран.
-await click('sz-codex');
-assert.equal(getEl('sz-codex-screen').hidden, false, 'the dossier opens its own screen');
-assert.equal(getEl('sz-home').hidden, true, 'the menu steps aside, as for preparation');
-assert.ok(getEl('sz-codex-screen').innerHTML.includes('data-codex="back"'));
-assert.ok(getEl('sz-codex-screen').innerHTML.includes('sz-codex-sum'), 'the dossier content is on the screen');
-// «О Рое» (заказ владельца 2026-10-12): у нового профиля глава I не пройдена — текст расскажет
-// учёный, и раздел говорит об этом, а не стоит пустым.
-assert.ok(getEl('sz-codex-screen').innerHTML.includes('sz-codex-lore'), 'the dossier opens with the Swarm text section');
-for (const handle of (listeners.get(getEl('sz-codex-screen')) ?? {}).click ?? [])
-  handle({ target: { closest: (sel) => (sel === '[data-codex="back"]' ? {} : null) } });
-assert.equal(getEl('sz-codex-screen').hidden, true);
-assert.equal(getEl('sz-home').hidden, false, 'back returns to the menu');
-// Альбом комиксов (заказ владельца 2026-10-12) — такой же отдельный экран. Новый профиль
-// ещё ничего не видел: страницы закрыты, обложек нет.
-await click('sz-album');
-assert.equal(getEl('sz-album-screen').hidden, false, 'the album opens its own screen');
-assert.equal(getEl('sz-home').hidden, true);
-assert.ok(getEl('sz-album-screen').innerHTML.includes('sz-album-empty'), 'a fresh profile has no pages yet');
-assert.ok(!getEl('sz-album-screen').innerHTML.includes('data-album="'), 'locked pages are not buttons');
-for (const handle of (listeners.get(getEl('sz-album-screen')) ?? {}).click ?? [])
-  handle({ target: { closest: (sel) => (sel === '[data-album-back]' ? {} : null) } });
-assert.equal(getEl('sz-album-screen').hidden, true);
-assert.equal(getEl('sz-home').hidden, false, 'back returns to the menu');
-await click('sz-strong');
-await click('sz-new');
-// Первый забег главы I открывает её комикс (инструктаж); «Пропустить» ведёт в бой.
-assert.equal(getEl('comic').style.display, 'flex', 'the chapter comic plays before the first run');
-assert.equal(getEl('comic-next').hidden, true, 'buttons wait while the page is on screen');
-await click('comic-skip');
-await Promise.resolve();
-assert.equal(getEl('comic').style.display, 'none');
-assert.equal(getEl('sector-zero').style.display, 'none');
-assert.equal(getEl('setup').style.display, 'none');
-assert.equal(getEl('scipick').classList.contains('show'), false);
-for (let i = 0; i < 12 && rafCbs.length; i++) { await rafCbs.shift()(performance.now()); frames++; }
-// Досье Роя на телефоне (заказ владельца 2026-09-24): в строке статуса кнопки больше нет —
-// её обрезало; входы — пункт гамбургера и язычок у правого края, и оба открывают досье.
-const frames3 = async () => { for (let i = 0; i < 3 && rafCbs.length; i++) await rafCbs.shift()(performance.now()); };
-assert.ok(!getEl('devline-status').innerHTML.includes('data-swarm-intel'), 'no dossier button in the status row');
-assert.equal(getEl('swarm-tab').hidden, false, 'the right-edge tab offers the dossier');
-await click('swarm-tab');
-assert.equal(getEl('swarm-dossier').classList.contains('show'), true);
-assert.ok(getEl('swarm-dossier-body').innerHTML.length > 0);
-await frames3();
-assert.equal(getEl('swarm-tab').hidden, true, 'the tab steps aside while the panel is out');
-await click('swarm-dossier-close');
-assert.equal(getEl('swarm-dossier').classList.contains('show'), false);
-await frames3();
-assert.equal(getEl('swarm-tab').hidden, false, 'the tab is back once the panel closes');
-await click('rail-dossier');
-assert.equal(getEl('swarm-dossier').classList.contains('show'), true, 'the hamburger item opens the dossier too');
-await click('swarm-dossier-close');
-dossierMedia.matches = true;
-const dossierNow = performance.now();
-mod.exports.repaintDossier(dossierNow);
-assert.equal(getEl('swarm-dossier').classList.contains('pinned'), true);
-await frames3();
-assert.equal(getEl('rail-dossier').style.display, 'none', 'a docked dossier needs no hamburger entry');
-assert.equal(getEl('swarm-tab').hidden, true, 'a docked dossier needs no tab');
-assert.equal(getEl('swarm-dossier').classList.contains('show'), true, 'PC dossier opens automatically');
-assert.equal(getEl('swarm-dossier').role, 'complementary');
-assert.equal(getEl('swarm-dossier')['aria-modal'], undefined);
-const dossierBeforeBurst = getEl('swarm-dossier-body').innerHTML;
-mod.exports.dossierProbe(3);
-mod.exports.repaintDossier(dossierNow + 100);
-assert.equal(getEl('swarm-dossier-body').innerHTML, dossierBeforeBurst, 'rapid updates keep existing intel readable');
-mod.exports.dossierProbe(7);
-mod.exports.repaintDossier(dossierNow + 500);
-assert.ok(getEl('swarm-dossier-body').innerHTML.includes('×7'), 'the next refresh uses the latest update in the burst');
-assert.equal(getEl('swarm-dossier').classList.contains('updating'), true, 'fresh contact data triggers scan feedback');
-mod.exports.repaintDossier(dossierNow + 1000);
-mod.exports.repaintDossier(dossierNow + 1300);
-assert.equal(getEl('swarm-dossier').classList.contains('updating'), false, 'unchanged contacts do not restart the scanner');
-mod.exports.dossierProbe(0);
-await click('swarm-dossier-close');
-mod.exports.back();
-assert.equal(getEl('swarm-dossier').classList.contains('show'), true, 'a docked dossier does not consume Back');
-dossierMedia.matches = false;
-mod.exports.repaintDossier();
-assert.equal(getEl('swarm-dossier').classList.contains('show'), false, 'resize restores the compact modal');
-assert.equal(getEl('swarm-dossier').role, 'dialog');
-await frames3();
-assert.equal(getEl('rail-dossier').style.display, '', 'the compact dossier is back in the hamburger');
-assert.equal(getEl('swarm-tab').hidden, false, 'and at the right edge');
-await click('tomenu');
-assert.equal(getEl('sz-continue').hidden, false, 'a live run is offered after returning to menu');
-let saved = JSON.parse(storage.get('void.run.v1'));
-assert.equal(saved.difficulty, 'strong');
-assert.deepEqual(saved.shipLoadouts.cruiser, ['ion_engine']);
-assert.equal(Object.values(saved.state.heroes).filter(h => h.owner === 'p1').length, 1);
-const pausedAt = saved.state.time;
-for (let i = 0; i < 12 && rafCbs.length; i++) { await rafCbs.shift()(performance.now()); frames++; }
-await click('sz-weak'); // next attempt only
-await click('sz-new');
-assert.equal(getEl('sz-confirm').hidden, false);
-await click('sz-cancel');
-assert.equal(getEl('sz-confirm').hidden, true);
-await click('sz-prep');
-await prep('tab', 'ships');
-await prep('fit', 'ion_engine');
-await prep('fit', 'cargo_bay');
-await prep('back');
-await click('sz-continue');
-await click('tomenu');
-saved = JSON.parse(storage.get('void.run.v1'));
-assert.equal(saved.difficulty, 'strong', 'Continue keeps the saved difficulty');
-assert.equal(saved.state.time, pausedAt, 'the run does not advance while the menu is open');
-assert.deepEqual(saved.shipLoadouts.cruiser, ['ion_engine'], 'Continue keeps the saved ship set');
-await click('sz-new');
-await click('sz-replace');
-for (let i = 0; i < 4 && rafCbs.length; i++) { await rafCbs.shift()(performance.now()); frames++; }
-await click('tomenu');
-saved = JSON.parse(storage.get('void.run.v1'));
-assert.equal(saved.difficulty, 'weak');
-assert.deepEqual(saved.shipLoadouts.cruiser, ['cargo_bay']);
-assert.equal(saved.sectorZeroAttempt, 2);
-assert.equal(JSON.parse(storage.get('sector-zero.progress.v1')).research, 0, 'a menu exit awards nothing');
-// Dev attempts use real panel handlers and must not touch normal saves or meta.
-assert.equal(storage.get('void.solo.v1'), beforeTutorial, 'Sector Zero preserves the normal game');
-const normalSave = storage.get('void.run.v1');
-const normalProgress = storage.get('sector-zero.progress.v1');
-await click('sz-dev');
-assert.equal(mod.exports.dev().active, true);
-assert.equal(getEl('sandboxbtn').style.display, '');
-await click('sandboxbtn');
-assert.equal(getEl('sandbox').style.display, 'flex');
-assert.ok(getEl('sandbox').innerHTML.includes('data-sbx="compare"'));
-const sandboxAction = async (act, key = '', change = false, value = '', checked = false) => {
-  const target = { dataset: { sbx: act, k: key }, value, checked };
-  for (const handle of (listeners.get(getEl('sandbox')) ?? {})[change ? 'change' : 'click'] ?? [])
-    handle({ target: { closest: () => target } });
-  await flush();
-};
-const beforeDevTime = JSON.parse(mod.exports.state()).time;
-await sandboxAction('wave');
-let devState = JSON.parse(mod.exports.state());
-assert.equal(devState.pve.waveNumber, 1);
-assert.equal(devState.time, beforeDevTime + 1);
-assert.ok(devState.fleets['pve:wave:1']);
-await sandboxAction('wave');
-assert.equal(JSON.parse(mod.exports.state()).pve.waveNumber, 2);
-await sandboxAction('compare', 'right', true, 'frigate');
-assert.ok(getEl('sandbox').innerHTML.includes('value="frigate" selected'));
-await sandboxAction('tog', 'fog', true, '', false);
-for (let i = 0; i < 2 && rafCbs.length; i++) { await rafCbs.shift()(performance.now()); frames++; }
-assert.equal(mod.exports.dev().reveal, true);
-mod.exports.sandboxBack();
-assert.equal(getEl('sandbox').style.display, 'none');
-mod.exports.finishDev();
-await flush();
-await click('tomenu');
-assert.equal(storage.get('void.run.v1'), normalSave, 'dev does not overwrite or clear the normal attempt');
-assert.equal(storage.get('sector-zero.progress.v1'), normalProgress, 'dev does not consume attempts or grant rewards');
-assert.equal(getEl('sz-continue').hidden, false);
-await click('sz-continue');
-assert.equal(mod.exports.dev().active, false);
-const restoredBefore = mod.exports.state();
-await sandboxAction('wave'); // stale/forged click after leaving dev must do nothing
-await sandboxAction('res', 'metal');
-assert.equal(mod.exports.state(), restoredBefore);
-assert.equal(getEl('sandboxbtn').style.display, 'none');
-for (let i = 0; i < 2 && rafCbs.length; i++) { await rafCbs.shift()(performance.now()); frames++; }
-assert.equal(mod.exports.dev().reveal, false, 'normal runs regain real fog');
-await click('tomenu');
-console.log('Sector Zero dev isolation OK');
-// Reboot the real bundled entry with a real save from the flow above, not a guessed fixture.
-if (!sectorEntry) {
   for (const [run, args] of [
-    [storage.get('void.run.v1'), []],
+    [JSON.stringify({ v: 1, mode: 'pve_waves' }), []],
     ['{broken', []],
-    [storage.get('void.run.v1'), ['--sector-zero']],
   ]) {
     const reboot = spawnSync(process.execPath, ['game-client/uitest.mjs', '--boot-check', ...args], {
-      // The run seal belongs to this persisted profile; reboot the same player.
-      input: JSON.stringify({ run, progress: storage.get('sector-zero.progress.v1') }),
+      // Galactic War must leave old local campaign slots untouched.
+      input: JSON.stringify({ run, progress: '{}' }),
       encoding: 'utf8', timeout: 120_000,
     });
     assert.equal(reboot.status, 0, reboot.stderr || reboot.error?.message);
     console.log(reboot.stdout.trim());
   }
-}
 assert.equal(frameErrors.length, 0, 'the render loop must not silently recover from a broken frame');
 console.error = printError;
 console.log(

@@ -117,7 +117,6 @@ async function boot(over: Record<string, unknown> = {}) {
     unknown: [] as string[],
     march: [] as string[],
     troops: [] as string[],
-    run: false,
     panel: null as string | null,
     relocate: false,
     ...over,
@@ -139,7 +138,6 @@ async function boot(over: Record<string, unknown> = {}) {
   vi.doMock('./groupOrders', () => ({
     troopsInputFor: (id: string) => (env.troops.includes(id) ? {} : null),
   }));
-  vi.doMock('./sectorRun', () => ({ isSectorZeroRun: () => env.run }));
   vi.doMock('./heroStaff', () => ({ heroDisplayName: (h: { id: string }) => `герой ${h.id}` }));
   // Палитра держит свою связь с игрой и стойки; карточке нужен только цвет стороны.
   vi.doMock('./mapPalette', () => ({
@@ -167,7 +165,6 @@ async function boot(over: Record<string, unknown> = {}) {
     devUi: () => false,
     sectorOf: () => undefined,
     sectorType: (id) => env.types[id],
-    sectorZeroToolsHidden: () => false,
     radar: () => ({ reach: 0, identify: 0 }),
   });
   m.initFleetCard({
@@ -481,13 +478,6 @@ describe('свой флот', () => {
     expect(card('F1')).not.toContain(act('instantrepair'));
   });
 
-  it('в забеге Sector Zero скрыта покупка мгновенного ремонта', async () => {
-    const { card, put } = await boot({ run: true });
-    put(fleet('F4', 'p1', 'Z', [{ unit: 'cruiser', count: 2, hp: 100 }]));
-    const html = card('F4');
-    expect(html).not.toContain(act('premiumrepair'));
-    expect(html).not.toContain(act('instantrepair'));
-  });
 
   it('shows the active radar only to the owner and labels a snapshot during reload', async () => {
     const { env, card, put } = await boot();
@@ -818,14 +808,9 @@ describe('плитки и надбавки', () => {
     expect(m.unitTileHtml({ unit: 'nope', count: 1 }, 'p1', '')).toBe('');
   });
 
-  it('выслуга даёт силу, только когда её включил матч', async () => {
+  it('в обычной партии выслуга не меняет боевую силу', async () => {
     const { m } = await boot();
-    const game = await import('./game');
-    game.setMatchVeteranPower(false);
     expect(m.veteranPowerOn()).toBe(false);
-    game.setMatchVeteranPower(true);
-    expect(m.veteranPowerOn()).toBe(true);
-    game.setMatchVeteranPower(false);
   });
 
   it('надбавки — только своему флоту, ответ живёт, пока тот же мир', async () => {

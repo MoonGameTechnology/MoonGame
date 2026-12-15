@@ -3,17 +3,6 @@ import { shippedGameData } from '../data/bundle';
 import { UNIT_SHAPE } from '../packages/client/src/shipShapes';
 import { loadoutBays } from '../packages/shared-core/src/index';
 import { SLOT_ANCHORS, slotCallouts } from './slotCallouts';
-import {
-  freshSectorZeroProgress,
-  HERO_SHIP_STAR_SLOTS,
-  hullStarCost,
-  newSectorHero,
-  sectorHeroShipSlots,
-  sectorHeroShipUnit,
-  sectorHullIds,
-  sectorHullSlots,
-  type SectorZeroProgress,
-} from './sectorZeroProgress';
 
 const bays = (...types: string[]) => types.map((type) => ({ type }));
 
@@ -91,32 +80,6 @@ describe('slotCallouts — выноски отсеков на арте', () => {
     const bayCount = (slots: Parameters<typeof loadoutBays>[0]): number =>
       loadoutBays(slots, [], data).length;
     const anchorsOf = (unit: string): number => SLOT_ANCHORS[UNIT_SHAPE[unit] ?? '']?.length ?? 0;
-
-    it('корпус Сектора Зеро со всеми звёздами корабля', () => {
-      for (const hull of sectorHullIds(data)) {
-        let p: SectorZeroProgress = freshSectorZeroProgress(data);
-        while (hullStarCost(hull, p, data) !== null)
-          p = {
-            ...p,
-            hullStars: { ...p.hullStars, [hull]: [...(p.hullStars[hull] ?? []), 'weapon'] },
-          };
-        const need = bayCount(sectorHullSlots(hull, p, data));
-        if (need > 0)
-          expect(anchorsOf(hull), `${hull} → ${UNIT_SHAPE[hull]}`).toBeGreaterThanOrEqual(need);
-      }
-    });
-
-    it('корабль героя со всеми звёздами героя', () => {
-      const top = Math.max(...Object.keys(HERO_SHIP_STAR_SLOTS).map(Number));
-      for (const id of Object.keys(data.heroes)) {
-        const unit = sectorHeroShipUnit(id, data);
-        if (!data.units[unit] || data.units[unit].traits.includes('issued')) continue;
-        const need = bayCount(
-          sectorHeroShipSlots(id, { ...newSectorHero(id, data), level: top }, data),
-        );
-        expect(anchorsOf(unit), `${id} → ${unit}`).toBeGreaterThanOrEqual(need);
-      }
-    });
 
     it('корпус обычной партии: слоты каталога и отсек главного героя', () => {
       for (const [unit, def] of Object.entries(data.units)) {

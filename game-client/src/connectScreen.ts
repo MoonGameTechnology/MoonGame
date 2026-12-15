@@ -21,7 +21,6 @@ import { showStage, suggestCallsign } from './signInPages';
 import { initialServerField } from './startupServer';
 import { readLocal } from './localStore';
 
-declare const __SECTOR_ZERO_ONLY__: boolean;
 
 export interface ConnectScreenHost {
   /** Обозреватель — вкладка хаба; при входе в матч его оболочка закрывается. */
@@ -65,7 +64,7 @@ export function showConnect(show: boolean): void {
 
 /** Карта, HUD матча и хаб, которые экран входа закрывает собой. Перечень явный: окна,
  *  тосты и диалоги, которые открываются ПОВЕРХ входа, должны остаться живыми. */
-const BACKDROP = ['map', 'holo-back', 'top', 'holo-nav', 'hero-chip', 'devline', 'missionpanel', 'controlpanel', 'rail', 'side', 'speedbar', 'cmdbar', 'qdock', 'avia-fab', 'swarm-tab', 'pick-back', 'hub'];
+const BACKDROP = ['map', 'holo-back', 'top', 'holo-nav', 'hero-chip', 'devline', 'controlpanel', 'rail', 'side', 'speedbar', 'cmdbar', 'qdock', 'avia-fab', 'swarm-tab', 'pick-back', 'hub'];
 const madeInert = new Set<HTMLElement>();
 
 /** Без этого Tab после последней ссылки входа уходил на невидимые кнопки матча под ним,
@@ -121,7 +120,6 @@ export function resolveServer(): { base: string; nick: string } | null {
 /** Такт активности игрока: сервер из поля и сессия этого сервера. В архиве площадки
  *  сервера нет — такт не поднимается. */
 export function startActivity(): void {
-  if (__SECTOR_ZERO_ONLY__) return;
   activity = startPlayerActivity(() => {
     const step = resolveBase(srvInput.value, location.protocol === 'https:');
     const base = step.kind === 'ok' ? step.base : null;
@@ -133,9 +131,4 @@ export function startActivity(): void {
 /** Сессия сменилась — такт активности перечитает сервер и токен. */
 export function refreshActivity(): void {
   activity?.refresh();
-}
-
-/** Record an authenticated entry; analytics must never block the campaign. */
-export function recordSectorZeroEntry(): void {
-  activity?.enterSectorZero();
 }

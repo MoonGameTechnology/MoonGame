@@ -22,7 +22,6 @@ import {
   serializePhoneBar,
   type PhoneSection,
 } from './phoneNav';
-import { SECTOR_ZERO_ABSENT_TOOLS, SECTOR_ZERO_ABSENT_TWINS } from './sectorZeroTools';
 
 const MARKUP = readFileSync(new URL('../game-client/build.mjs', import.meta.url), 'utf8');
 // Строку статуса рисует верхняя полоса (`matchTopBar.ts`, REFM-222).
@@ -34,15 +33,7 @@ const missing =
   (selector: string): boolean =>
     !ids.includes(selector);
 const MATCH = missing(
-  '#rail-trader',
   '#rail-dossier',
-  '#devline [data-solo-save]',
-  '#rail-abandon',
-);
-/** Забег Sector Zero: без инструментов мультиплеера и «Производства», зато с торговцем. */
-const RUN = missing(
-  ...Object.values(SECTOR_ZERO_ABSENT_TOOLS).map((id) => `#${id}`),
-  `#${SECTOR_ZERO_ABSENT_TWINS.production}`,
   '#devline [data-solo-save]',
 );
 
@@ -57,10 +48,6 @@ describe('нижняя панель телефона (UIX-3.1)', () => {
       'События',
       'Ещё',
     ]);
-  });
-
-  it('в забеге Sector Zero «Производства» нет, остальные разделы на месте (правило 2)', () => {
-    expect(phoneTabs(DEFAULT_PHONE_BAR, RUN)).toEqual(['map', 'science', 'events', 'more']);
   });
 
   it('в «Ещё» — Настройки и Выход, которых на телефоне не было (правило 3)', () => {
@@ -89,11 +76,6 @@ describe('нижняя панель телефона (UIX-3.1)', () => {
       expect(ru[item.label], item.id).not.toMatch(/^(Дипло|Корп|Сон)$/);
   });
 
-  it('в забеге «Ещё» без инструментов мультиплеера, но с торговцем и «Завершить» (правило 3)', () => {
-    const ids = phoneMoreItems(DEFAULT_PHONE_BAR, RUN).map((item) => item.id);
-    expect(ids).toEqual(['diplomacy', 'trader', 'dossier', 'codex', 'settings', 'abandon', 'exit']);
-  });
-
   it('каждый пункт нажимает кнопку, которая есть в разметке', () => {
     // Переименуй кнопку — и пункт молча перестанет открывать окно.
     for (const { opens } of PHONE_ITEMS) {
@@ -114,7 +96,7 @@ describe('нижняя панель телефона (UIX-3.1)', () => {
 describe('своя раскладка панели (UIX-3.3)', () => {
   it('на панель ставят любое окно, кроме сохранения и выходов (правило 7)', () => {
     expect(PHONE_PINNABLE).toEqual(
-      PHONE_ITEMS.map((item) => item.id).filter((id) => !['save', 'abandon', 'exit'].includes(id)),
+      PHONE_ITEMS.map((item) => item.id).filter((id) => !['save', 'exit'].includes(id)),
     );
     expect(DEFAULT_PHONE_BAR).toHaveLength(PHONE_BAR_SLOTS);
   });
@@ -136,10 +118,6 @@ describe('своя раскладка панели (UIX-3.3)', () => {
     expect(new Set([...bar, ...more])).toEqual(new Set(PHONE_ITEMS.map((item) => item.id)));
   });
 
-  it('окно на месте без кнопки прячется, как раздел по умолчанию (правила 2 и 7)', () => {
-    expect(phoneTabs(['market', 'science', 'mail'], RUN)).toEqual(['map', 'science', 'more']);
-  });
-
   it('новое окно встаёт на место, а окно с панели меняется местами (правило 8)', () => {
     expect(placeInBar(DEFAULT_PHONE_BAR, 1, 'diplomacy')).toEqual([
       'production',
@@ -159,7 +137,7 @@ describe('своя раскладка панели (UIX-3.3)', () => {
   });
 
   it('запись раскладки читается обратно (правило 9)', () => {
-    const bar = ['trader', 'codex', 'science'] as const;
+    const bar = ['mail', 'codex', 'science'] as const;
     expect(parsePhoneBar(serializePhoneBar(bar))).toEqual(bar);
     expect(parsePhoneBar(null)).toEqual(DEFAULT_PHONE_BAR);
   });

@@ -6,8 +6,8 @@
 //   node game-client/aitrace.mjs after.json before.json   # снять и сравнить; расхождение — код 1
 //
 // Партии: «Нексус» 1×1 (сильный против слабого, «Оборона» и «Активная оборона» Хранителя),
-// `duel-1` и `ffa-4`, `frontier-50` с пиратами и нейтралами и все главы «Сектора Ноль» под
-// правилами забега. Отпечаток шага не включает id приказов: их выдаёт один сквозной счётчик,
+// `duel-1` и `ffa-4`, `frontier-50` с пиратами и нейтралами. В отпечаток шага не входят id приказов,
+// так как их выдаёт один сквозной счётчик
 // и лишний приказ в ранней партии сдвинул бы все следующие. Общий отпечаток партии их
 // включает.
 import { build } from 'esbuild';
@@ -22,9 +22,7 @@ if (!OUT) {
 
 const res = await build({
   stdin: {
-    contents:
-      "export * from './game-client/src/game.ts';\n" +
-      "export { pveState, pveModeId, PVE_MISSION_COUNT } from './packages/client/src/gameData.ts';\n",
+    contents: "export * from './game-client/src/game.ts';\n",
     resolveDir: process.cwd(),
     loader: 'ts',
   },
@@ -46,13 +44,6 @@ const {
   DAY,
   START_CANDIDATES,
   networkSeats,
-  pveState,
-  pveModeId,
-  PVE_MISSION_COUNT,
-  setMatchMode,
-  setMatchTravelSpeed,
-  setMatchVeteranPower,
-  ctx: gameCtx,
 } = mod.exports;
 
 const STEP = 2 * HOUR; // каденция бота — та же, что у сервера, соло-драйвера и selfplay
@@ -117,32 +108,12 @@ for (let i = 0; i < 2; i++) {
   CASES.push({ name: `ffa-4-${i}`, setup: onMap(i, 'ffa-4'), days: 10, seat: {} });
 }
 CASES.push({ name: 'frontier-50', setup: onMap(0, 'frontier-50'), days: 4, seat: {} });
-// Главы: место игрока p1 молчит, играют места забега (то же правило, что `decisions/runAiSeats`).
-for (let m = 0; m < PVE_MISSION_COUNT; m++)
-  CASES.push({ name: `pve-${m + 1}`, pve: m, days: 10, seat: {} });
 
 const short = (h) => h.digest('hex').slice(0, 16);
 
 function run(c) {
-  let state;
-  let ctx;
-  let seats;
-  if (c.pve !== undefined) {
-    state = pveState(data, c.pve);
-    setMatchMode(pveModeId(c.pve));
-    setMatchTravelSpeed(5);
-    setMatchVeteranPower(true);
-    ctx = (now) => gameCtx(now, state);
-    seats = Object.values(state.players)
-      .filter((p) => p.id !== 'p1' && (!p.npc || p.ai === true))
-      .map((p) => p.id);
-  } else {
-    setMatchMode(undefined);
-    setMatchTravelSpeed(1);
-    setMatchVeteranPower(false);
-    state = newGame(c.setup);
-    ctx = (now) => ({ now, data, config: victory(c.days) });
-  }
+  let state = newGame(c.setup);
+  const ctx = (now) => ({ now, data, config: victory(c.days) });
   const all = createHash('sha256');
   const steps = [];
   const types = {};
@@ -159,7 +130,7 @@ function run(c) {
     }
     if (state.match.status === 'ended') break;
     const step = createHash('sha256');
-    for (const seat of seats ?? Object.keys(state.players)) {
+    for (const seat of Object.keys(state.players)) {
       const [posture, profile] = c.seat[seat] ?? ['expand', 'strong'];
       const out = aiOrders(state, seat, posture, profile);
       all.update(`${now}|${seat}|${JSON.stringify(out)}\n`);

@@ -54,7 +54,7 @@ function mosaicOf(map: MatchMap) {
 describe('кольца вокруг тел — на каждой карте', () => {
   it('карты с телами найдены, и у каждого тела есть вид кольца', () => {
     expect(maps.map((m) => m.id).sort()).toEqual(
-      ['duel-1', 'duel-testbed', 'ffa-20', 'ffa-4', 'ffa-50', 'proving-ground', 'pve-4', 'team-2v2', 'team-3v3'],
+      ['duel-1', 'duel-testbed', 'ffa-20', 'ffa-4', 'ffa-50', 'proving-ground', 'team-2v2', 'team-3v3'],
     );
     for (const kind of Object.values(RING_OF)) expect(data.sectorKinds[kind], kind).toBeDefined();
   });

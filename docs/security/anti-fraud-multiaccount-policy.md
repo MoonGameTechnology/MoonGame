@@ -21,7 +21,7 @@
 - **Sector Zero:** отдельный PvE/профиль платформы (включая полноценных гостей);
   **не** привязываем его к серверному логину основной игры и не смешиваем кошельки.
   См. [platform-adapters.md](../platform-adapters.md) и
-  [sector-zero-economy-roadmap.md](../sector-zero-economy-roadmap.md).
+  [sector-zero-economy-roadmap.md](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md).
 - **Не цель:** доказать, что у человека ровно один аккаунт; блокировать семьи,
   общие сети, VPN, мобильные сети или пользователей одной точки доступа.
 - **Правило продукта, предлагаемое к утверждению:** один *человек-оператор* может

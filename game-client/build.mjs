@@ -4,18 +4,16 @@
 //   dist/void-dominion.html        — dev client, today's full behavior;
 //   dist/void-dominion-player.html — player client: test mode, single-player skirmish
 //     and time-acceleration controls are compiled out of the JS, and the matching
-//     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped; the
-//     Sector Zero entry (<!--campaign-only-->) is cut from the game page too.
+//     markup (fenced with <!--dev-only--> … <!--/dev-only--> below) is stripped.
 import { startupScreens } from './startupScreens.mjs';
-import { stripCampaign, stripDevMarkup, withoutCampaign } from './buildStrip.mjs';
+import { stripDevMarkup } from './buildStrip.mjs';
 import { registrationControls, legalDialogs, passwordToggle } from './registrationDocuments.mjs';
-import { build, transform } from 'esbuild';
+import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
 import { writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename } from 'node:path';
 import { buildServed, localeFiles, webLocales } from './servedBuild.mjs';
-import { platformBuildOptions } from './platformBuild.mjs';
 import { cursorCss, heatPointers } from './cursors.mjs';
 import { GAME_SHEETS, gameSheet } from './gameSheets.mjs';
 import { currencyImage, hubIcon, minifiedCss } from './pageAssets.mjs';
@@ -33,7 +31,6 @@ const productionPresentationCss = readFileSync(new URL('./production-presentatio
 const productionLanesCss = readFileSync(new URL('./production-lanes.css', import.meta.url), 'utf8');
 const shipArtCss = readFileSync(new URL('./ship-art.css', import.meta.url), 'utf8');
 const mobileStrategyCss = readFileSync(new URL('./mobile-strategy.css', import.meta.url), 'utf8');
-const sectorZeroCss = readFileSync(new URL('./sector-zero.css', import.meta.url), 'utf8');
 const corpFacilitiesCss = readFileSync(new URL('./corp-facilities.css', import.meta.url), 'utf8');
 const pressCss = readFileSync(new URL('./press.css', import.meta.url), 'utf8');
 const profileCss = readFileSync(new URL('./profile.css', import.meta.url), 'utf8');
@@ -54,7 +51,7 @@ const simWorkerSource = (
     minify: true,
     legalComments: 'none',
     write: false,
-    define: { __PLAYER_BUILD__: 'false', __SECTOR_ZERO_ONLY__: 'false' },
+    define: { __PLAYER_BUILD__: 'false' },
   })
 ).outputFiles[0].text;
 
@@ -73,7 +70,6 @@ const bundleOptions = (playerBuild, workerUrl = simWorkerFile, inlineWorker = !p
   write: false,
   define: {
     __PLAYER_BUILD__: String(playerBuild),
-    __SECTOR_ZERO_ONLY__: 'false',
     __SIM_WORKER_URL__: JSON.stringify(workerUrl),
     ...(inlineWorker ? { __SIM_WORKER_SRC__: JSON.stringify(simWorkerSource) } : {}),
   },
@@ -83,10 +79,6 @@ const bundle = async (playerBuild) => (await build(bundleOptions(playerBuild))).
 
 const bundleServed = (playerBuild, plugins = []) =>
   buildServed(bundleOptions(playerBuild, `/assets/${simWorkerFile}`, false), playerBuild, plugins);
-
-/** Платформенная цель (`YAG-1.1b`, `YAG-1.1c`): настройки — в `platformBuild.mjs`, общие со
- *  сторожем описи архива. */
-const bundlePlatform = async () => (await build(platformBuildOptions)).outputFiles;
 
 /** Пульт администратора (ADM-1) — свой вход, без `__PLAYER_BUILD__`: этой странице
  *  нечего вырезать, она и так не знает про игру ничего. */
@@ -116,25 +108,9 @@ const css = `\n${GAME_SHEETS.map(
 /** Все листы одной строкой: платформенная цель пишет их файлом, остальные — инлайном. */
 const allCss = () =>
   `${cursorCss()}\n${heatPointers(
-    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${sectorZeroCss}\n${productionPresentationCss}\n${productionLanesCss}\n${readFileSync(new URL('./pc-frame.css', import.meta.url), 'utf8')}\n${readFileSync(new URL('./hero-window.css', import.meta.url), 'utf8')}`,
+    `${css}\n${holographicCss}\n${bridgeShellCss}\n${mobileConsoleCss}\n${shipArtCss}\n${heroCardsCss}\n${mobileStrategyCss}\n${productionPresentationCss}\n${productionLanesCss}\n${readFileSync(new URL('./pc-frame.css', import.meta.url), 'utf8')}\n${readFileSync(new URL('./hero-window.css', import.meta.url), 'utf8')}`,
   )}`;
 
-/**
- * Лоадер SDK площадки — ДОСЛОВНО как в документации (требование 1.19.1).
- *
- * Путь ОТНОСИТЕЛЬНЫЙ: это вариант «архив загружен через Консоль разработчика», который
- * площадка и рекомендует; абсолютный `https://sdk.games.s3.yandex.net/sdk.js` нужен
- * только при интеграции через свой домен. Модерация смотрит версию лоадера индикатором
- * на debug-панели: `IT` — верно, `IF` — старый. Поэтому тег не «примерно такой», а
- * ровно такой, и сторож `buildTarget.test.mjs` сверяет его по готовому артефакту.
- *
- * `initSDK()` намеренно ничего не инициализирует: и `YaGames.init()`, и фолбэк, и
- * обработка отказа живут в `bootstrap.ts` (`platform/host.ts`). Тег лишь будит хост,
- * если тот уже ждёт, — `<script async>` может доехать и позже игры.
- */
-const SDK_LOADER = `<!-- Yandex Games SDK -->
-<script async src="/sdk.js" onload="initSDK()"></script>
-<script>function initSDK(){window.dispatchEvent(new Event('ya-sdk-ready'));}</script>`;
 
 /** Match categories are shared by every playable page target. */
 const matchTabs = () => `<div class="mtabs">
@@ -144,17 +120,17 @@ const matchTabs = () => `<div class="mtabs">
           <button class="mtab" type="button" data-tab="archived"><span data-i18n="welcome.browse.tab.archived"></span><i class="mcount"></i></button>
         </div>`;
 
-const page = (js, entry = 'void-dominion', external = false, loops = inlineLoops) => `<!doctype html>
+const page = (js, entry = 'void-dominion', loops = inlineLoops) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <style>html{background:#02080e}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#061318"/><rect x="9" y="9" width="14" height="14" rx="2" transform="rotate(45 16 16)" fill="none" stroke="#35d6e6" stroke-width="2.5"/></svg>')}">
-<title>${entry === 'sector-zero' ? 'Sector Zero' : 'Averion: Galactic War'}</title>${external ? `${SDK_LOADER}\n<link rel="stylesheet" href="assets/app.css">` : `<style>${minifiedCss(allCss)}</style>`}</head>
+<title>Averion: Galactic War</title><style>${minifiedCss(allCss)}</style></head>
 <body data-entry="${entry}" class="app-booting">
-${startupScreens(entry === 'sector-zero' ? '' : loops.intro)}
-${entry === 'sector-zero' ? '' : `<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
+${startupScreens(loops.intro)}
+<audio id="hub-music" preload="none">${loops.menu.map(src => `<source src="${src}" type="audio/webm">`).join('')}</audio>
 <audio id="black-hole-sound" preload="none" loop src="${loops.hole}"></audio>
-${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" preload="none" loop src="${src}"></audio>`).join('')}`}
+${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" preload="none" loop src="${src}"></audio>`).join('')}
 <div id="dev-badge" data-i18n="dev-notice.badge"></div>
 <dialog id="dev-notice" aria-labelledby="dev-notice-title" aria-describedby="dev-notice-body">
   <h2 id="dev-notice-title" data-i18n="dev-notice.title"></h2>
@@ -162,14 +138,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
   <button id="dev-notice-ack" type="button" data-i18n="dev-notice.ack"></button>
 </dialog>
 <canvas id="map" tabindex="-1"></canvas>
-<section id="comic" role="dialog" aria-modal="true" tabindex="-1" data-i18n-aria="sector-zero.comic.title">
-  <button id="comic-skip" type="button" data-i18n="sector-zero.comic.skip"></button>
-  <figure class="comic-panel">
-    <img id="comic-img" alt="" decoding="async">
-    <figcaption id="comic-caption" aria-live="polite"></figcaption>
-  </figure>
-  <div class="comic-foot"><span id="comic-count" aria-hidden="true"></span><button id="comic-next" type="button"></button></div>
-</section>
 <section id="maploading" role="dialog" aria-modal="true" aria-labelledby="maploading-title">
   <div class="ml-content">
     <h1 id="maploading-title" data-i18n="map-loading.title"></h1>
@@ -197,8 +165,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
 </header>
 <nav class="holo-nav" id="holo-nav" data-i18n-aria="hud.map"><button id="holo-tech" type="button" data-i18n="rail.tech.title"></button><button id="holo-constructor" type="button" data-i18n="rail.constructor.label"></button><button id="holo-heroes" type="button"><span class="hw-chip-rings" data-hero-rings></span><span data-i18n="hero.win.title"></span></button></nav>
 <div id="devline"><button id="hero-chip" type="button" data-i18n-aria="hero.win.title" hidden></button><span id="devline-head"></span><span id="devline-status"></span></div>
-<!-- панель задач забега: открывается чипом «Задачи» на строке статуса (missionView.ts) -->
-<div id="missionpanel" role="dialog" data-i18n-aria="hud.missions.title" hidden></div>
 <div id="controlpanel" role="dialog" data-i18n-aria="hud.control.title" hidden></div>
 <!-- slim left rail: only the wired tools (each opens its window). More icons land here as
      features get wired. -->
@@ -222,13 +188,11 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
     <button id="rail-steward" data-i18n-title="rail.steward.title">😴<span class="rlbl" data-i18n="steward.name"></span></button>
     <button id="rail-market">⇄<span class="rlbl" data-i18n="rail.market.label"></span></button>
     <!-- Торговец экспедиции («живой курс»): только в забеге с торговцем, видимость — кадр main.ts -->
-    <button id="rail-trader" type="button" data-i18n-title="rail.trader.title" style="display:none">⚖<span class="rlbl" data-i18n="rail.trader.label"></span></button>
     <button id="rail-chat" class="desk-only">🗨<span class="rlbl" data-i18n="rail.chat.label"></span></button>
     <button id="rail-log">≡<span class="rlbl" data-i18n="rail.log.label"></span><span class="badge" id="alertbadge" style="display:none">0</span></button>
     <button id="rail-help">?<span class="rlbl" data-i18n="rail.help.title"></span></button>
     <button id="rail-settings">⚙<span class="rlbl" data-i18n="rail.settings.label"></span></button>
     <!-- «Завершить экспедицию» (PVR-6.29): только пока идёт забег, видимость — кадр main.ts -->
-    <button id="rail-abandon" type="button" style="display:none">⚑<span class="rlbl" data-i18n="rail.abandon.title"></span></button>
     <button id="rail-exit" data-i18n-title="rail.exit.title">⌂<span class="rlbl" data-i18n="speed.exit"></span></button>
   </div>
   <button id="railtoggle" data-i18n-title="rail.toggle.title" type="button" aria-expanded="false"><span id="railglyph">☰</span><span class="holo-more" data-i18n="hud.tools"></span><span class="badge" id="railalert" style="display:none">0</span></button>
@@ -252,9 +216,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
 <!-- division template designer (H4, Stellaris-style) — rendered by renderDivDesign() -->
 <!-- session market — whole box rendered by renderMarket() in main.ts -->
 <div id="market"></div>
-<div id="trader"></div>
-<!-- Связь с союзником главы IV (PVR-7.5): окно открывает чип «⬡ Союзник» строки статуса -->
-<div id="ally"></div>
 <!-- constructor («Производство») — unified order screen; whole box rendered by renderConstructor(); heroes — heroWindow.ts -->
 <div id="constructor"></div><div id="heroes"></div>
 <aside id="side"></aside>
@@ -265,7 +226,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
        multipliers on PC, on the phone and in the match setup: ×1 ×10 ×100 ×3600 (data-mult =
        real wall-clock multiplier, 3600 = an hour per second for testing long timers; owner's
        call 2026-11-25). One notation «×N» everywhere, N = the real multiplier (UIX-5.2). -->
-  <span id="spd-ctl"><button id="spd-pause" data-speed="0" data-i18n-title="hud.run.pause" data-i18n-aria="hud.run.pause">‖</button><button id="spd-play" data-speed="1" class="on">▶</button><button id="spd-fast" class="spd-pc-hide" data-speed="3">▶▶</button><!--dev-only--><button id="spd-dev" type="button" data-speed="0" hidden>▶▶▶</button><!--/dev-only--><span class="spddiv"></span><button id="spd-lesson" class="spdmini" data-mult="300" data-i18n-title="speed.mult.lesson" style="display:none">×300</button><span class="spd-mult"><button class="spdmini" data-mult="1" data-i18n-title="speed.mult.real">×1</button><button class="spdmini" data-mult="10" data-i18n-title="speed.mult.ten">×10</button><button class="spdmini" data-mult="100" data-i18n-title="speed.mult.hundred">×100</button><button class="spdmini" data-mult="3600" data-i18n-title="speed.mult.hour">×3600</button></span><span class="sep"></span></span>
+  <span id="spd-ctl"><button id="spd-pause" data-speed="0" data-i18n-title="hud.run.pause" data-i18n-aria="hud.run.pause">‖</button><button id="spd-play" data-speed="1" class="on">▶</button><button id="spd-fast" class="spd-pc-hide" data-speed="3">▶▶</button><span class="spddiv"></span><button id="spd-lesson" class="spdmini" data-mult="300" data-i18n-title="speed.mult.lesson" style="display:none">×300</button><span class="spd-mult"><button class="spdmini" data-mult="1" data-i18n-title="speed.mult.real">×1</button><button class="spdmini" data-mult="10" data-i18n-title="speed.mult.ten">×10</button><button class="spdmini" data-mult="100" data-i18n-title="speed.mult.hundred">×100</button><button class="spdmini" data-mult="3600" data-i18n-title="speed.mult.hour">×3600</button></span><span class="sep"></span></span>
   <!--dev-only--><span class="sep" id="restart-sep" style="display:none"></span><button id="restart" data-i18n-title="speed.restart" style="display:none">⟳</button><span class="sep"></span><!--/dev-only--><button id="tomenu" class="spd-pc-hide" data-i18n-title="speed.exit">⌂</button>
 </div>
 <div id="cmdbar"></div>
@@ -275,26 +236,11 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
 <div id="intro"></div>
 <div id="recap"></div>
 <div id="goals"></div>
-<aside id="pirate-intro" hidden>
-  <b class="pe-title" data-i18n="pve.pirates.title"></b>
-  <button type="button" id="pirate-close" class="pe-close btn-x" data-i18n-aria="pve.pirates.hide">✕</button>
-  <p id="pirate-copy" class="pe-copy" aria-live="polite"></p>
-  <button type="button" id="pirate-action" class="pe-action"></button>
-</aside>
 <div id="playercard"></div>
 <div id="rescard"></div>
 <div id="profile"></div>
 <div id="settings"></div>
 <div id="warprompt"></div>
-<!-- «Флот потерян» / «Завершить экспедицию?» (PVR-6.29) / «Выйти из экспедиции?» (⌂): заголовок,
-     текст и подписи зависят от повода и ставятся из main.ts; правая всегда сдаёт забег, средняя
-     («В меню») видна только у ⌂ -->
-<div id="abandon" role="dialog" aria-modal="true" aria-labelledby="abandon-title"><div class="wpbox">
-  <div class="wp-head" id="abandon-title"></div>
-  <div class="wp-body" id="abandon-text"></div>
-  <div class="wp-reward" id="abandon-reward" hidden></div>
-  <div class="wp-actions"><button type="button" id="abandon-stay" class="wp-no"></button><button type="button" id="abandon-menu" class="wp-no" data-i18n="run.exit.menu" hidden></button><button type="button" id="abandon-go" class="wp-yes" data-i18n="run.abandon.go"></button></div>
-</div></div>
 <!-- Вопрос о push-уведомлениях (UIX-4.4, pushSetup.ts): после первой спокойной своей новости в сетевой партии -->
 <div id="pushask" role="dialog" aria-modal="true" aria-labelledby="pushask-title"><div class="wpbox">
   <div class="wp-head" id="pushask-title" data-i18n="push.ask.title"></div>
@@ -320,8 +266,6 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
 <div id="pingmenu"></div>
 <div id="fps"></div>
 <div id="banner"></div>
-<!-- Отсчёт объявленной контратаки учебного полигона (TRN-3, trainingScenario.ts) -->
-<div id="trnraid" role="timer" hidden></div>
 <div id="endscreen"></div>
 <div id="connect">
   <div class="cwrap">
@@ -342,7 +286,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
             <button id="cdiscord" class="csoc" type="button" style="display:none" data-i18n-title="welcome.discord" data-i18n-aria="welcome.discord"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0c-.163-.393-.406-.874-.618-1.25a.077.077 0 0 0-.078-.037 19.736 19.736 0 0 0-4.885 1.515.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.1 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.106c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.419-2.157 2.419zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.419-2.157 2.419z"/></svg></button>
           </div>
         </div>
-        ${external || entry === 'rustore' ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
+        ${entry === 'rustore' ? '' : `<a id="capk" class="capk" href="${androidDownloadUrl}" data-i18n-aria="welcome.android.download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-i18n="welcome.android.download"></span></a>`}
         <!-- No single-player entry here: the welcome card is the pre-auth screen, and
              an unauthenticated visitor must not be able to start matches from it. The
              skirmish setup lives behind the login, in the hub. -->
@@ -510,98 +454,6 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <button id="ub-later" class="ub-later" type="button" data-i18n="upd.later"></button>
   </div>
 </div>
-<!--campaign-only--><section id="sector-zero" aria-labelledby="sz-title"${entry === 'sector-zero' ? ' style="display:flex"' : ''}>
-  <div class="sz-shell">
-    <div class="sz-topline"><span class="sz-mark" data-i18n="sector-zero.title"></span><div class="sz-topactions"><button id="sz-lang" class="sz-lang" type="button"></button><button id="sz-settings" class="sz-gear" type="button"><span class="sz-gear-ic" aria-hidden="true">⚙</span><span data-i18n="hub.tile.settings"></span></button></div></div>
-    <div class="sz-main" id="sz-home">
-      <div class="sz-content">
-        <p class="sz-eyebrow" data-i18n="sector-zero.offline"></p>
-        <h1 id="sz-title" data-i18n="sector-zero.title"></h1>
-        <p class="sz-intro" data-i18n="sector-zero.intro"></p>
-        <div class="sz-run"><div id="sz-save-label" data-i18n="sector-zero.saved" hidden></div><p id="sz-summary" role="status" aria-live="polite" data-i18n="sector-zero.loading"></p></div>
-        <div id="sz-actions">
-          <div class="sz-actions">
-            <button id="sz-continue" class="sz-action sz-primary" type="button" hidden disabled data-i18n="sector-zero.continue"></button>
-            <button id="sz-new" class="sz-action sz-primary" type="button" disabled data-i18n="sector-zero.new"></button>
-            <button id="sz-training" class="sz-action" type="button" disabled data-i18n="sector-zero.training" data-i18n-title="sector-zero.training.hint"></button>
-            <!--dev-only--><button id="sz-dev" class="sz-action" type="button" disabled data-i18n="sector-zero.dev.start" data-i18n-title="sector-zero.dev.hint"></button><!--/dev-only-->
-            <button id="sz-prep" class="sz-action" type="button" disabled data-i18n="sector-zero.prep"></button>
-            <button id="sz-codex" class="sz-action" type="button" data-i18n="sector-zero.codex.open"></button>
-            <button id="sz-album" class="sz-action" type="button" data-i18n="sector-zero.album.open"></button>
-          </div>
-          <p id="sz-signin-row" class="sz-signin" hidden><button id="sz-signin" type="button" data-i18n="sector-zero.signin"></button><span data-i18n="sector-zero.signin.why"></span></p>
-          <fieldset class="sz-difficulty sz-route-box">
-            <legend data-i18n="sector-zero.mission"></legend>
-            <div id="sz-route" class="sz-route"></div>
-            <div class="sz-route-ends" aria-hidden="true"><span data-i18n="sector-zero.route.edge"></span><span data-i18n="sector-zero.route.core"></span></div>
-            <div class="sz-chapter" role="status" aria-live="polite"><b id="sz-chapter-name"></b><p id="sz-chapter-brief"></p><p id="sz-chapter-stats"></p><ul id="sz-chapter-tasks" class="sz-chapter-tasks" hidden></ul><p id="sz-chapter-hero" class="sz-chapter-hero" hidden></p></div>
-          </fieldset>
-          <fieldset class="sz-difficulty">
-            <legend data-i18n="sector-zero.difficulty"></legend>
-            <div class="sz-options">
-              <button id="sz-weak" type="button" data-difficulty="weak" aria-pressed="true" data-i18n="setup.pve.difficulty.weak"></button>
-              <button id="sz-strong" type="button" data-difficulty="strong" aria-pressed="false" data-i18n="setup.pve.difficulty.strong"></button>
-            </div>
-            <p id="sz-difficulty-about" aria-live="polite"><span id="sz-difficulty-what"></span> <span data-i18n="sector-zero.difficulty.same"></span></p>
-            <p id="sz-difficulty-hint" hidden data-i18n="sector-zero.difficulty.hint"></p>
-          </fieldset>
-        </div>
-        <div id="sz-confirm" hidden role="group" aria-labelledby="sz-confirm-title">
-          <h2 id="sz-confirm-title" data-i18n="sector-zero.confirm.title"></h2>
-          <p data-i18n="sector-zero.confirm.body"></p>
-          <button id="sz-cancel" class="sz-action" type="button" data-i18n="sector-zero.cancel"></button>
-          <button id="sz-replace" class="sz-action sz-primary" type="button" data-i18n="sector-zero.confirm"></button>
-        </div>
-        <div id="sz-cloud-choice" hidden role="group" aria-labelledby="sz-cloud-title">
-          <h2 id="sz-cloud-title" data-i18n="sector-zero.cloud.choice.title"></h2>
-          <p data-i18n="sector-zero.cloud.choice.body"></p>
-          <div class="sz-cloud-side"><b data-i18n="sector-zero.cloud.here"></b><p id="sz-cloud-here"></p><button id="sz-keep-here" class="sz-action" type="button" data-i18n="sector-zero.cloud.keep-here"></button></div>
-          <div class="sz-cloud-side"><b data-i18n="sector-zero.cloud.cloud"></b><p id="sz-cloud-cloud"></p><button id="sz-take-cloud" class="sz-action" type="button" data-i18n="sector-zero.cloud.take-cloud"></button></div>
-        </div>
-        <div id="sz-reset-confirm" hidden role="group" aria-labelledby="sz-reset-title">
-          <h2 id="sz-reset-title" data-i18n="sector-zero.reset.title"></h2>
-          <p data-i18n="sector-zero.reset.body"></p>
-          <button id="sz-reset-cancel" class="sz-action" type="button" data-i18n="sector-zero.reset.cancel"></button>
-          <button id="sz-reset-yes" class="sz-action sz-primary" type="button" data-i18n="sector-zero.reset.confirm"></button>
-        </div>
-        <div class="sz-tools"><button id="sz-back" type="button" data-i18n="sector-zero.back"></button><button id="sz-reset" type="button" data-i18n="sector-zero.reset"></button></div>
-      </div>
-      <div class="sz-projection" aria-hidden="true">
-        <svg viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <g class="sz-spin sz-spin-slow" stroke="currentColor" stroke-width=".65" opacity=".32">
-            <circle cx="250" cy="250" r="220" stroke-dasharray="2 9"/><circle cx="250" cy="250" r="190"/>
-            <path d="M250 15v64m0 342v64M15 250h64m342 0h64M94 94l37 37m238 238 37 37M94 406l37-37m238-238 37-37"/>
-            <ellipse cx="250" cy="250" rx="208" ry="75" transform="rotate(-28 250 250)"/>
-            <ellipse cx="250" cy="250" rx="170" ry="48" transform="rotate(55 250 250)"/>
-          </g>
-          <circle cx="250" cy="250" r="131" stroke="currentColor" stroke-width="1.3" opacity=".7"/>
-          <path class="sz-spin sz-spin-scan" d="M142 324a131 131 0 0 1 215-149" stroke="#bdede4" stroke-width="3"/>
-          <ellipse cx="250" cy="250" rx="65" ry="131" stroke="currentColor" opacity=".15"/>
-          <ellipse cx="250" cy="250" rx="131" ry="44" stroke="currentColor" opacity=".22"/>
-          <path class="sz-core" d="M223 196h54v108h-54z" stroke="currentColor" stroke-width="2" opacity=".8"/>
-          <path d="m223 304 54-108" stroke="currentColor" opacity=".4"/>
-          <g class="sz-spin sz-spin-back" fill="#b3e8df"><circle cx="69" cy="332" r="4"/><circle cx="391" cy="132" r="3"/></g>
-          <circle cx="332" cy="397" r="5" fill="#e6b777"/><circle class="sz-ping" cx="332" cy="397" r="12" stroke="#e6b777" opacity=".5"/>
-          <path d="M332 397h82l30 30" stroke="#e6b777" opacity=".45"/>
-        </svg>
-      </div>
-      <aside id="sz-map-panel" class="sz-map-panel" hidden aria-labelledby="sz-map-title">
-        <div class="sz-map-head"><span class="sz-map-eyebrow" data-i18n="sector-zero.map.title"></span><b id="sz-map-title"></b><button id="sz-map-close" class="sz-panel-x btn-x" type="button" data-i18n-aria="sector-zero.map.close" data-i18n-title="sector-zero.map.close"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
-        <div id="sz-map-body" class="sz-map-body"></div>
-        <div id="sz-map-task" class="sz-map-task" role="status" aria-live="polite"></div>
-        <div id="sz-map-foot" class="sz-map-foot"></div>
-      </aside>
-    </div>
-    <div id="sz-workshop" hidden></div>
-    <!-- Досье Роя — своё окно, как «Подготовка» (заказ владельца 2026-09-24): всё, что игрок
-         узнал о Рое за прошлые экспедиции (swarmCodex.ts) -->
-    <div id="sz-codex-screen" hidden></div>
-    <!-- Альбом комиксов — своё окно, как досье (заказ владельца 2026-10-12): страницы, которые
-         игрок уже видел (decisions/comicAlbum.ts) -->
-    <div id="sz-album-screen" hidden></div>
-    <div class="sz-bottomline"><span data-i18n="sector-zero.title"></span><span aria-hidden="true">00 / ∞</span></div>
-  </div>
-</section><!--/campaign-only-->
 <!-- data-panel — видимая вкладка (hubScreen.ts ставит её при каждом переходе); с неё же
      CSS прячет шапку профиля и валют вне «Домой». -->
 <div id="hub" data-panel="home">
@@ -610,7 +462,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div class="hub-who">
       <div class="hub-profile-title">
       <div class="hub-name" id="hub-name">Командир</div>
-    ${external || entry === 'rustore' ? '' : `<div class="hub-apk" id="hub-android">
+    ${entry === 'rustore' ? '' : `<div class="hub-apk" id="hub-android">
       <a id="hub-android-download" class="hub-apk-btn" href="${androidDownloadUrl}" data-i18n-aria="hub.android.download">
         <svg class="hub-apk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
         <span class="hub-apk-lbl" data-i18n="hub.android.download"></span>
@@ -622,7 +474,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
       <div class="hub-st" data-i18n="hub.status.online"></div>
     </div>
     <div class="hub-wallet-row"><div class="hub-wallet" id="hubwallet"></div>
-    ${entry === 'sector-zero' ? '' : `<button class="hub-news" id="hub-news" type="button" data-i18n-aria="news.open" data-i18n-title="news.open" aria-haspopup="dialog" aria-controls="news-sheet" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h15v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h2m0-4v15a2 2 0 0 0 2 2M8 7h9M8 11h3v4H8zM14 11h3m-3 4h3M8 18h9"/></svg><span class="news-dot" aria-hidden="true"></span></button>`}</div>
+    <button class="hub-news" id="hub-news" type="button" data-i18n-aria="news.open" data-i18n-title="news.open" aria-haspopup="dialog" aria-controls="news-sheet" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h15v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h2m0-4v15a2 2 0 0 0 2 2M8 7h9M8 11h3v4H8zM14 11h3m-3 4h3M8 18h9"/></svg><span class="news-dot" aria-hidden="true"></span></button></div>
     <button class="hub-gear" id="hub-gear" type="button" data-i18n-aria="hub.tile.settings"><span class="hg-ic" aria-hidden="true">⚙</span><span class="hg-lbl" data-i18n="hub.tile.settings"></span></button>
     <button class="hub-msg" id="hub-msg" type="button" data-i18n-aria="hub.msgs.aria">✉</button>
   </div>
@@ -641,7 +493,6 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button id="ob-skip" class="ob-later" type="button" data-i18n="hub.onboard.skip"></button>
       </div>
       <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>
-      <!--campaign-only--><button id="hub-sector-zero" class="hub-mode" type="button"><b data-i18n="sector-zero.enter"></b><span data-i18n="hub.sector-zero.desc"></span></button><!--/campaign-only-->
       <!-- M2.15: полигон основной игры — все области и весь каталог, старт песочницей -->
       <button id="hub-proving-ground" hidden style="display:none" class="hub-mode" type="button"><b data-i18n="hub.proving-ground"></b><span data-i18n="hub.proving-ground.desc"></span></button>
       <!-- ADDR-4: свои партии — главный экран, а не вкладка обозревателя. -->
@@ -671,7 +522,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button class="hub-tile" id="hub-help" type="button"><span class="ht-ic">?</span><span data-i18n="hub.tile.help"></span></button>
         <button class="hub-tile" id="hub-settings" type="button"><span class="ht-ic">⚙</span><span data-i18n="hub.tile.settings"></span></button>
         <button class="hub-tile" id="hub-upd" type="button" style="display:none"><span class="ht-ic">⟳</span><span data-i18n="hub.tile.updates"></span></button>
-        <button class="hub-tile" ${external ? 'data-more="Сообщество"' : 'id="hub-community"'} type="button"><span class="ht-ic">◍</span><span data-i18n="hub.tile.community"></span></button>
+        <button class="hub-tile" id="hub-community" type="button"><span class="ht-ic">◍</span><span data-i18n="hub.tile.community"></span></button>
         <button class="hub-tile" data-more="Поддержка" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
         <button class="hub-tile" data-more="Чат" type="button"><span class="ht-ic">▭</span><span data-i18n="hub.tile.chat"></span></button>
         <a class="hub-tile" href="#legal-terms" data-i18n="welcome.terms"></a><a class="hub-tile" href="#legal-rules" data-i18n="welcome.community-rules"></a>
@@ -681,11 +532,10 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     </div>
     <div class="hub-panel" id="hp-community" style="display:none">
       <div class="hub-sec" data-i18n="hub.tile.community"></div>
-      ${external ? '' : `
       <div class="hub-grid">
         <button class="hub-tile" id="hub-reports"><span class="ht-ic" aria-hidden="true">⚑</span><span data-i18n="report.mine"></span></button>
         <a class="hub-tile hub-discord" id="hub-discord" href="https://discord.gg/DywYCufkK" target="_blank" rel="noopener noreferrer" data-i18n-title="hub.discord.desc"><svg class="ht-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.85a13.7 13.7 0 0 0-.63 1.3 18.4 18.4 0 0 0-5.5 0 13 13 0 0 0-.64-1.3 19.7 19.7 0 0 0-4.93 1.52C.6 9.05-.25 13.6.18 18.1a19.9 19.9 0 0 0 6.04 3.05c.49-.66.92-1.36 1.3-2.1a12.9 12.9 0 0 1-2.04-.98l.5-.39a14.2 14.2 0 0 0 12.07 0l.5.39c-.65.39-1.33.71-2.05.98.38.74.81 1.44 1.3 2.1a19.8 19.8 0 0 0 6.04-3.05c.5-5.2-.86-9.71-3.52-13.73ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.95-2.42 2.16-2.42s2.18 1.1 2.16 2.42c0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.22 0 2.18 1.1 2.16 2.42 0 1.34-.94 2.42-2.16 2.42Z"/></svg><span data-i18n="hub.discord"></span></a>
-      </div>`}
+      </div>
     </div>
   </div>
   <div class="hub-note" id="hub-note" role="status" aria-live="polite"></div>
@@ -775,7 +625,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
 <!--dev-only--><div id="testmode"></div><!--/dev-only-->
 <!-- SANDBOX — floating opener + overlay (content rendered by sandbox.ts); delete to cut the markup -->
 <!--dev-only--><button id="sandboxbtn" data-i18n-title="hub.sandbox.title" style="display:none">🧪</button><div id="sandbox"></div><!--/dev-only-->
-${external ? '<script src="assets/app.js"></script>' : `<script>${js}</script>`}
+<script>${js}</script>
 </body></html>`;
 
 
@@ -871,16 +721,12 @@ const inlineLoops = { intro: intro.inline, menu: menu.map(asset => asset.inline)
 const servedLoops = { intro: intro.url, menu: menu.map(asset => asset.url), hole: hole.url, stars: starSources('url') };
 const devJs = await bundle(false);
 const devHtml = page(devJs);
-writeFileSync('game-client/dist/sector-zero-dev.html', page(devJs, 'sector-zero'));
-// Страница игры для игроков — без Sector Zero (`buildStrip.mjs`): оболочка кампании заменена
-// заглушкой, как у RuStore. Своих игроцких страниц Sector Zero нет (решение владельца
-// 2026-11-25 «физически отложить от прода»): его проверяют `sector-zero-dev.html` и архив площадки.
-const gameJs = (await build({ ...bundleOptions(true), plugins: [withoutCampaign] })).outputFiles[0].text;
-const playerHtml = stripCampaign(stripDevMarkup(page(gameJs)));
+const gameJs = await bundle(true);
+const playerHtml = stripDevMarkup(page(gameJs));
 writeFileSync('game-client/dist/void-dominion.html', devHtml);
 writeFileSync('game-client/dist/void-dominion-player.html', playerHtml);
 // Separate store artifact: never repurpose the ordinary site/player build (same game bundle).
-const rustoreHtml = stripCampaign(stripDevMarkup(page(gameJs, 'rustore')));
+const rustoreHtml = stripDevMarkup(page(gameJs, 'rustore'));
 writeFileSync('game-client/dist/void-dominion-rustore.html', rustoreHtml);
 // Файл потока — рядом с однофайловыми страницами: его забирают GitHub Pages и APK (сайт
 // Cloudflare берёт свою копию из `served/assets`). Поток прошлой сборки удаляется: страница его уже не позовёт.
@@ -908,15 +754,15 @@ const writeServedAssets = (files) => {
     writeFileSync(`game-client/dist/served/assets/${basename(file.path)}`, file.contents);
 };
 const servedDev = await bundleServed(false);
-const servedGame = await bundleServed(true, [withoutCampaign]);
+const servedGame = await bundleServed(true);
 writeServedAssets(servedDev.assets);
 writeServedAssets(servedGame.assets);
 for (const { id, contents } of localeFiles)
   writeFileSync(`game-client/dist/served${webLocales[id]}`, contents);
 writeFileSync(`game-client/dist/served/assets/${simWorkerFile}`, simWorkerSource);
 for (const asset of [intro, ...menu, hole, ...starAssets.map(([, asset]) => asset)]) writeFileSync(`game-client/dist/served/assets/${asset.file}`, asset.bytes);
-const servedPlayerHtml = stripCampaign(stripDevMarkup(page(servedGame.js, 'void-dominion', false, servedLoops)));
-writeFileSync('game-client/dist/served/dev.html', page(servedDev.js, 'void-dominion', false, servedLoops));
+const servedPlayerHtml = stripDevMarkup(page(servedGame.js, 'void-dominion', servedLoops));
+writeFileSync('game-client/dist/served/dev.html', page(servedDev.js, 'void-dominion', servedLoops));
 writeFileSync('game-client/dist/served/player.html', servedPlayerHtml);
 console.log(
   'wrote game-client/dist/served/ (player.html ' +
@@ -925,38 +771,6 @@ console.log(
     servedGame.assets.length +
     ' картинок в assets/)',
 );
-// --- Платформенная цель (`YAG-1.1b`): index.html в корне + assets/ рядом ---------
-// Платформенный архив и размер готовых файлов проверяет platform/buildTarget.test.ts.
-const platformFiles = await bundlePlatform();
-// Каталог — начисто: имена картинок несут хеш, и ассеты прошлых сборок иначе копились бы
-// рядом с новыми, раздувая архив, который уходит на площадку целиком.
-rmSync('game-client/dist/yandex', { recursive: true, force: true });
-mkdirSync('game-client/dist/yandex/assets', { recursive: true });
-let platformBytes = 0;
-for (const file of platformFiles) {
-  mkdirSync(dirname(file.path), { recursive: true });
-  writeFileSync(file.path, file.contents);
-  platformBytes += file.contents.byteLength;
-}
-// YAG-1.1d: тексты — по файлу на язык; игрок скачивает только свой.
-for (const locale of localeFiles) {
-  writeFileSync(`game-client/dist/yandex/${locale.path}`, locale.contents);
-  platformBytes += Buffer.byteLength(locale.contents);
-}
-const { code: platformCss } = await transform(allCss(), {
-  loader: 'css', minifyWhitespace: true, charset: 'utf8', legalComments: 'inline',
-});
-writeFileSync('game-client/dist/yandex/assets/app.css', platformCss);
-platformBytes += Buffer.byteLength(platformCss);
-const platformIndex = stripDevMarkup(page('', 'sector-zero', true));
-writeFileSync('game-client/dist/yandex/index.html', platformIndex);
-platformBytes += Buffer.byteLength(platformIndex);
-console.log(
-  'wrote game-client/dist/yandex/ (index.html + assets, ' +
-    (platformBytes / 1024).toFixed(0) +
-    ' KB распакованных)',
-);
-
 const adminHtml = adminPage(await bundleAdmin());
 writeFileSync('game-client/dist/void-dominion-admin.html', adminHtml);
 console.log(

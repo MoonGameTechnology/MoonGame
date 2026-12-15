@@ -27,7 +27,6 @@ const js = await build({
   bundle: true,
   write: false,
   format: 'iife',
-  define: { __SECTOR_ZERO_ONLY__: 'false' },
 });
 const closeCss =
   readFileSync('game-client/styles/02-windows.css', 'utf8')

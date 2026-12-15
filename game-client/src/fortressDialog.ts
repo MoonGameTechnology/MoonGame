@@ -102,7 +102,7 @@ export function openFortressDialog(host: FortressDialogHost, province: string, t
       (capability ? `<p class="fortress-capability"><b>${esc(tData(option!.name))}</b> · ${esc(capability)}</p>` : '') +
       `<details${showInfo ? ' open' : ''}><summary>${esc(t('production.info'))}</summary><p>${esc(t('fortress.order-note'))}</p></details></div>` +
       `<footer><div>${cost(price, resources)} · ◷ ${fmtEta(matchBuildingHours(state, data.buildings.starfort?.buildTimeHours ?? 0))}</div>` +
-      (candidate ? `<button type="button" class="btn-main" data-fort-apply>${esc(t(candidate === fitted ? 'yard.module.take-off' : 'sector-zero.prep.equip'))}</button>` :
+      (candidate ? `<button type="button" class="btn-main" data-fort-apply>${esc(t(candidate === fitted ? 'yard.module.take-off' : 'fortress.module.equip'))}</button>` :
         (block ? `<small role="status">${esc(refusalText(block))}</small>` : '') +
         `<button type="button" class="btn-main" data-fort-build${block ? ' disabled' : ''}>${esc(t('side.fortress.raise'))}</button>`) + '</footer>';
     const body = dialog.querySelector('.fortress-body');

@@ -33,7 +33,7 @@ interface Env {
 
 let env: Env;
 
-async function load(stored: Record<string, string> = {}, sectorZeroOnly = false) {
+async function load(stored: Record<string, string> = {}) {
   vi.resetModules();
   env = { els: new Map(), store: new Map(Object.entries(stored)), calls: [], target: null };
   const el = (id: string): Field => {
@@ -41,7 +41,6 @@ async function load(stored: Record<string, string> = {}, sectorZeroOnly = false)
     if (!e) env.els.set(id, (e = new Field()));
     return e;
   };
-  vi.stubGlobal('__SECTOR_ZERO_ONLY__', sectorZeroOnly);
   vi.stubGlobal('document', { getElementById: el });
   vi.stubGlobal('localStorage', { getItem: (k: string) => env.store.get(k) ?? null });
   vi.stubGlobal('location', {
@@ -194,11 +193,4 @@ describe('REFM-247 · обозреватель и такт активности'
     expect(env.calls).toEqual(['activity.refresh']);
   });
 
-  it('в архиве площадки такт не поднимается', async () => {
-    const screen = await load({}, true);
-    screen.startActivity();
-    screen.refreshActivity();
-    expect(env.target).toBeNull();
-    expect(env.calls).toEqual([]);
-  });
 });

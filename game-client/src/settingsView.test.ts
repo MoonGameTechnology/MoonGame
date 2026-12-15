@@ -29,7 +29,7 @@ interface Env {
 
 let env: Env;
 
-async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false) {
+async function load(over: Partial<SettingsViewHost> = {}) {
   vi.resetModules();
   env = {
     calls: [],
@@ -45,7 +45,6 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     classList: { contains: (c: string) => c === 'show' && env.shown },
     addEventListener: (_t: string, fn: Listener) => void env.listeners.set(id, fn),
   });
-  vi.stubGlobal('__SECTOR_ZERO_ONLY__', sectorZeroOnly);
   vi.stubGlobal('document', {
     getElementById: node,
     body: {
@@ -211,13 +210,10 @@ describe('REFM-248 · снимок окна', () => {
     expect(snap.push).toEqual(env.pushView);
   });
 
-  it('ПК без телефонной раскладки — без панели; архив площадки — без единицы дохода и push', async () => {
-    await load({ mobile: () => false }, true);
+  it('ПК без телефонной раскладки — без панели', async () => {
+    await load({ mobile: () => false });
     const snap = env.host!.view();
     expect(snap.phoneBar).toBeUndefined();
-    expect(snap.rateUnit).toBeUndefined();
-    expect(env.push).toBeNull();
-    expect(snap.push).toBeUndefined();
   });
 });
 

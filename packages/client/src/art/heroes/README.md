@@ -22,7 +22,7 @@ Names and biographies live in the RU/EN locale files, keyed by `decisions/heroId
 `scientist.svg` — a vector draft of the fifth hero, the Scientist (owner's decision
 2026-09-24), until real art replaces it. Same framing as an atlas cell: a square bust on
 a transparent background, no text. It shows no implant and no glow on the skin — that is
-a spoiler of the Sector Zero finale (`docs/sector-zero-roadmap.md` §3.1.4).
+a spoiler of the Sector Zero finale ([sector-zero-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md) §3.1.4).
 `heroPortraits.ts` maps it by archetype (`LOOSE_ART`); a hero whose identity has no atlas
 `cell` takes its portrait from there. When the final art arrives, either replace this file
 or give the hero an atlas cell and drop the entry.

@@ -173,7 +173,6 @@ async function boot() {
     note: (text) => void env.notes.push(text),
     playerOrder: (a) => (env.orders.push(a), true),
     maybeIntro: (id) => void env.intros.push(id),
-    sectorZeroToolsHidden: () => env.szHidden,
     sendProvincePing: (loc, label) => void env.pings.push([loc, label]),
     focusWorld: (id) => void env.focus.push(id),
     jumpToPing: (id) => void env.jumps.push(id),
@@ -219,12 +218,6 @@ describe('REFM-214 — окно и вкладки', () => {
     expect(el('diplo').innerHTML).not.toContain(t('spy.log.title'));
   });
 
-  it('в забеге Sector Zero окно «Шпионаж» не открывается', async () => {
-    const { env } = await boot();
-    env.szHidden = true;
-    el('rail-spy').click();
-    expect(el('spywin').classes.has('show')).toBe(false);
-  });
 
   it('кнопки полосы: «Дипломатия» — ростер и подсказка, «Сообщения» гасят значок', async () => {
     const { win, log, env } = await boot();

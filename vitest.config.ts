@@ -26,8 +26,6 @@ export default defineConfig({
       'deploy/**/*.test.mjs',
       // Отчёты по журналам плейтеста (PTM-0.1): чистые хелперы рядом со скриптом отчёта.
       'game-client/*.test.mjs',
-      // Маршруты схемы `app://` ПК-обёртки (Electron): чистая функция без Electron.
-      'desktop/*.test.mjs',
       // Правки сгенерированного Android-проекта APK (системные панели): чистые функции.
       'mobile/*.test.mjs',
     ],

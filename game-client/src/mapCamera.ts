@@ -32,7 +32,7 @@ import { isFrontier } from './mapCatalog';
 import { jumpStep, type JumpKind } from './mapJump';
 import { mapScale, screenRadius } from './mapRadius';
 import { openingView, openingZoom, pickHome } from './openingView';
-import { leftCardSlackFor, panelSlackFor, type Slack } from './panelSlack';
+import { panelSlackFor, type Slack } from './panelSlack';
 import { matchMode } from './protoKernel';
 
 /** Что камере нужно от игры. Экран, раскладка, мир и побочные действия перехода — в `main.ts`. */
@@ -179,17 +179,7 @@ export function panelSlack(): Slack {
       : null;
   const open = el && getComputedStyle(el).display !== 'none';
   // The arithmetic (which side is covered, and by how much) is `panelSlack.ts`
-  // (REFM-54); measuring the live element stays here. YAG-7.2: the first-fight hint is a
-  // left column on PC — the camera may pull the home corner out from under it too.
-  return {
-    ...panelSlackFor(open ? el.getBoundingClientRect() : null, VW, VH),
-    ...leftCardSlackFor(pirateIntroRect(), VW),
-  };
-}
-/** Прямоугольник подсказки первого боя, пока она видна (YAG-7.2), иначе `null`. */
-export function pirateIntroRect(): DOMRect | null {
-  const el = typeof document !== 'undefined' ? document.getElementById('pirate-intro') : null;
-  return el && !el.hidden ? el.getBoundingClientRect() : null;
+  return panelSlackFor(open ? el.getBoundingClientRect() : null, VW, VH);
 }
 
 export function zoomAt(fx: number, fy: number, factor: number) {

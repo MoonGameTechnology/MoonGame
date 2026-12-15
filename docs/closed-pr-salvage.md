@@ -27,8 +27,8 @@ PR не было потерей, и одновременно держит их *
 
 | Документ | Итог |
 | --- | --- |
-| «sector-zero-lore» | отменён резолюцией сюжета 17.09 ([`sector-zero-roadmap.md`](sector-zero-roadmap.md)): учёный спасён в начале, он главный герой и пациент ноль |
-| «yandex-games-capabilities-requirements» | сведён в [`yandex-games-roadmap.md`](yandex-games-roadmap.md) §1.2 (раздельные квоты `setData`/`setStats`); остальное дублировало раздел, файл к тому же оборван на полуслове |
+| «sector-zero-lore» | отменён резолюцией сюжета 17.09 ([sector-zero-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md)): учёный спасён в начале, он главный герой и пациент ноль |
+| «yandex-games-capabilities-requirements» | сведён в [yandex-games-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/yandex-games-roadmap.md) §1.2 (раздельные квоты `setData`/`setStats`); остальное дублировало раздел, файл к тому же оборван на полуслове |
 | «meta-progression-heroes-skills-modules» | половина отклонена резолюцией §0.39 ([`hero-progression-roadmap.md`](hero-progression-roadmap.md)), половина покрыта (см. ниже), остаток — здесь |
 | «reusable-strategy-platform-vision» | не поглощён нигде; содержимое — здесь |
 
@@ -44,7 +44,7 @@ PR не было потерей, и одновременно держит их *
 | Модуль корпорации как актив организации, износ и ремонт | `ARS-6` ([`arsenal-roadmap.md`](arsenal-roadmap.md)): корп-склад + аренда + `durability` за войну |
 | Аукцион как общий рынок личной и корпоративной экономики | `EC-3.*` |
 | Чертежи против экземпляров, судьба предмета при гибели | `ARS-0`, резолюции владельца 2026-07-14 |
-| `CLASSIFIED FILES`, «Рой помнит», тон тёмной научной катастрофы | [`sector-zero-roadmap.md`](sector-zero-roadmap.md) |
+| `CLASSIFIED FILES`, «Рой помнит», тон тёмной научной катастрофы | [sector-zero-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md) |
 | Слоты героя по редкости | `§0.39`: 1/2/3/4, предложенные черновиком 2/3/4/5 отклонены |
 
 ## Не покрыто — кандидаты в развилки
@@ -85,7 +85,7 @@ PR не было потерей, и одновременно держит их *
 задачу, а не безусловный бонус.
 
 **Чего сегодня нет.** `counterplay` как требование к содержимому встречается только в
-[`sector-zero-roadmap.md`](sector-zero-roadmap.md) (про Рой). Для модулей арсенала такого
+[sector-zero-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md) (про Рой). Для модулей арсенала такого
 правила нет.
 
 **Куда переедет, если принять:** [`arsenal-roadmap.md`](arsenal-roadmap.md) — как гардрейл

@@ -22,7 +22,7 @@ On `main`, the protected publication job builds and signs each profile once.
 
 ## Sector Zero on RuStore — release plan
 
-The [RuStore research and release roadmap](rustore-sector-zero-release-roadmap.md)
+The [RuStore research and release roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/mobile/rustore-sector-zero-release-roadmap.md)
 (Russian, researched 2026-09-30) covers the proposed standalone Sector Zero Android
 profile, production signing, store updates, save safety, listing requirements,
 testing, moderation, and optional monetization. It does **not** claim that a

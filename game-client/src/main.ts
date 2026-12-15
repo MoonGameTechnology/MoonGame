@@ -7,14 +7,7 @@ import { drawOrdnance } from '../../packages/client/src/ordnanceView';
 import { openReports, reportConnection } from './playerReports';
 import { rocketMinesUi } from './rocketMinesUi';
 import type { SoloSave } from '../../decisions/soloSave';
-import {
-  closeSoloReplace,
-  initSoloCheckpoint,
-  leaveSolo,
-  saveSolo,
-  suspendSolo,
-  tickSoloSave,
-} from './soloCheckpoint';
+import { closeSoloReplace, initSoloCheckpoint, leaveSolo, suspendSolo, tickSoloSave } from './soloCheckpoint';
 import {
   authMode,
   initAccountSession,
@@ -101,25 +94,7 @@ import { isAvaMap, isFrontier, mapNodesFromState, refreshNodeSectors, scoreLimit
  * input into orders. Solo matches use the local simulation; online matches
  * receive authoritative state from the game server.
  */
-import {
-  newGame,
-  advance,
-  order,
-  canOrder,
-  ctx,
-  matchMode,
-  data,
-  MAP as LEGACY_MAP,
-  SECTOR_TYPES,
-  SCORE_LIMIT as LEGACY_SCORE_LIMIT,
-  HOUR,
-  buildBuilding,
-  netIncome,
-  controlLimitOf,
-  capitalOf,
-  buySupply,
-  type AiProfile,
-} from './game';
+import { newGame, advance, order, canOrder, ctx, data, MAP as LEGACY_MAP, SECTOR_TYPES, SCORE_LIMIT as LEGACY_SCORE_LIMIT, HOUR, buildBuilding, netIncome, controlLimitOf, capitalOf, type AiProfile } from './game';
 import {
 } from './unitGlyphs';
 import { fleetCallsign, FLEET_KIND_KEY } from './fleetName';
@@ -176,7 +151,6 @@ import {
   type Squadron,
   type ShuttleStrike,
 } from '../../packages/shared-core/src/index';
-import { pveChapter } from '../../packages/client/src/gameData';
 import { fitTransform as camFitTransform } from '../../packages/client/src/camera';
 import { buildLabel, currentBuild } from './updater';
 import { initApkUpdater } from './apkUpdate';
@@ -186,7 +160,7 @@ import { forgetBorderLayer, initBorderLayer } from './borderLayer';
 import { drawAbilityRings, drawCombatRanges, drawSelectionBox, drawCorridors, drawFleetRoutes, drawPatrolRings, drawRallyPoint, drawSeenAircraft, drawStrikeTrails, drawSwarmNet, initMapOverlays } from './mapOverlays';
 import { drawAimPreview, drawRallyAim, drawAssaultTargets, drawCastAim, drawHeroDeployTargets, drawEngageTargets, drawPatrolAim, drawRelocateTargets, engageCandidates, initMapAim, relocateSpotPx, squadronRelocateSpots } from './mapAim';
 import { drawFlak, drawGoFlash, drawMineFlashes, drawNoticeFlashes, flashGo, flashProvince, initMapEffects } from './mapEffects';
-import { chainHits, drawAllyMarks, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawHeroMobilizations, drawMinefields, drawMissiles, drawMissionTargets, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
+import { chainHits, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawHeroMobilizations, drawMinefields, drawMissiles, drawPings, drawTroopTransferTimers, initMapMarks, pingHits } from './mapMarks';
 import { drawFlightTags } from './flightTag';
 import { strikeFrom } from './strikeTrail';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
@@ -222,62 +196,7 @@ import {
 import { PRODUCTION_UNITS } from './productionRoster';
 import { tileLock, type TileLock } from './catalogTile';
 import { mountPrivacyLinks } from './accountDeletion';
-import { initMissionPanel } from './missionPanel';
 import { orbitSeats, type OrbitSeats } from '../../decisions/orbitSeats';
-import { pirateEncounter } from '../../decisions/pirateEncounter';
-import { allyScreen, initExpeditionWindows, pirateIntro, runTrader, tickAlly, tickTrader, trader } from './expeditionWindows';
-import { initComicPlayer } from './comicPlayer';
-import { createComicQueue } from './comicQueue';
-import { CHAPTER_COMICS } from './comicArt';
-import type { ComicRegistry } from '../../decisions/chapterComics';
-import {
-  toolShown,
-  victoryPointsShown,
-} from '../../decisions/sectorZeroTools';
-import {
-  changeSectorProgress,
-  initSectorProfile,
-  pushCloud,
-  saveSectorProgress,
-  sectorProgress,
-} from './sectorProfile';
-import {
-  awardSectorRun,
-  fleetLabelOf,
-  forgetSavedRun,
-  initSectorRun,
-  isSectorZeroRun,
-  isTraining,
-  markGameplay,
-  runChain,
-  runInProgress,
-  runMissionRows,
-  runPauseEvent,
-  runPauseShown,
-  runShipLoadouts,
-  runWrite,
-  saveRun,
-  sectorAttempt,
-  sectorDevActive,
-  sectorMission,
-  sectorRunActive,
-  sectorZeroToolsHidden,
-  setRunActive,
-  tickGameplayMark,
-  tickRunSave,
-} from './sectorRun';
-import {
-  closeAbandon,
-  initSectorZeroShell,
-  openAbandon,
-  openSectorZero,
-  playChapterComic,
-  playTaskComic,
-  sectorZeroMenu,
-  syncSectorZeroTools,
-  tickAbandon,
-  watchAd,
-} from './sectorZeroShell';
 import {
   buildSetupConfig,
   initSetupScreen,
@@ -285,14 +204,6 @@ import {
   setupEl,
 } from './setupScreen';
 import { getPlatform, type PlatformHost } from './platform/host';
-import { doubleReward, shopCapabilities } from '../../decisions/sectorZeroShop';
-import {
-  changeSectorZeroProgress,
-  TRAINING_REWARD,
-} from '../../decisions/sectorZeroProgress';
-import { resumeStep } from '../../decisions/tourResume';
-import { initTrainingResume } from './trainingResume';
-import { RUN_SPEED_FAST, RUN_SPEED_NORMAL } from '../../decisions/runTempo';
 import { frontierOutline } from './frontierOutline';
 import { initMobileHud, type MobileChoice } from './mobileHud';
 import { initPhoneNav } from './phoneNav';
@@ -313,11 +224,7 @@ import {
   localizeStaticDom,
 } from '../../localization/runtime';
 // REFM-2: the pure presentation formatters live in `format.ts` now (no state, no DOM)
-import {
-  esc,
-  setRateUnit,
-  setRunClock,
-} from './format';
+import { esc, setRateUnit } from './format';
 import { parseRateUnit } from '../../decisions/rateUnit';
 // REFM-3: the icon vocabulary (glyph tables + menu renderers) lives in `icons.ts`
 import {
@@ -364,10 +271,7 @@ import {
   installMatch,
   leaveFromEnd,
   leaveMatch,
-  leavesToSectorZero,
   startMatch,
-  startPvEMatch,
-  startTraining,
 } from './matchLifecycle';
 import { pcUi, showFpsOn, motionOn, mapSharpOn, mapSlowSeen, markMapSlow, frameRateMode } from './graphicsPrefs';
 import { nextFrameSlot, type FrameSlot } from '../../decisions/frameRate';
@@ -380,10 +284,6 @@ import { reframePresentation } from './holographicLayout';
 // ECON-4 — session market: the model + orders live next door; the WINDOW is REFM-6.
 import { addTradeRates } from '../../packages/shared-core/src/state/tradeIncome';
 import { initMarket } from './marketScreen';
-import { linkedAlly } from '../../decisions/allyPanel';
-import { extractionCandidates } from '../../decisions/chapterChain';
-import { captiveLoad, extractionStart } from '../../decisions/actions';
-import { captiveCandidates } from '../../decisions/captive';
 // Плавающее окно чата (REFM-12) — своя геометрия, свои настройки, свой кэш.
 import { initChat } from './chatWindow';
 import { initResourceCard } from './resourceCard';
@@ -414,12 +314,6 @@ import { fleetSeen, forgetVision, initMapFog, known, memory, myIntel, refreshVis
 import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, planetReach, selectedFleetIds, spinOrbits, strikeScreenPos, strikeWorldPos } from './fleetGeometry';
 import { drawRadarContacts, drawRadarCoverage, drawRadarRange, drawScanSweep, IDENTIFY_REACH_FRACTION, initMapRadar, netSignatures, planetRadar, radarSweepSources, takeNetSignatures, updateRadarContacts, type RadarSources } from './mapRadar';
 import { apply, initOrderPipeline, playerOrder } from './orderPipeline';
-import {
-  forceIntroduced,
-  hideTrainingBoard,
-  tickTrainingScenario,
-  type TrainingScenarioHost,
-} from './trainingScenario';
 import { forwardToSim, initSimDriver, saveSimInBackground, settleSimClock, simOn, simSaved, simShownTime, stepSim, stopSim, syncSim } from './simDriver';
 import { cancelWarPrompt, confirmLoadPrompt, confirmWarPrompt, initGroupOrders, orderPromptOpen, restoreAutoAssault, soloAutoAssault } from './groupOrders';
 import {
@@ -438,20 +332,7 @@ import { activeConstruction, coreQueue, initWorldQueries, progressPct } from './
 import { flushStrayLosses, handleFeed, initEventFeed, killStats, logLines, logVersion, note, toast } from './eventFeed';
 import { eventLogHtml } from './eventLogView';
 import { tickScoutNews } from './scoutNews';
-import {
-  PLAY_BASE,
-  applyTimeSpeed,
-  closeControlList,
-  closeSwarmDossier,
-  controlListOpen,
-  forgetStatusLine,
-  initTopBar,
-  renderSpeedbar,
-  renderSwarmDossier,
-  renderTopBar,
-  swarmDossierPinned,
-  updateThreatAlerts,
-} from './matchTopBar';
+import { PLAY_BASE, applyTimeSpeed, closeControlList, closeSwarmDossier, controlListOpen, initTopBar, renderSpeedbar, renderSwarmDossier, renderTopBar, swarmDossierPinned, updateThreatAlerts } from './matchTopBar';
 // ST-2/ST-3 — «Хранитель»: the window is REFM-7; its read-only helpers are shared with
 // the threat alert (`stewFmtDur`, `matchTopBar.ts`), the side panel (`stewardTechDone`)
 // and the morning report (`stewMetrics`).
@@ -464,7 +345,6 @@ import {
 // (The player build already does: the only uses sit under `!__PLAYER_BUILD__`, so
 // esbuild tree-shakes the whole module out of that bundle.)
 import { initTestMode, openTestMode } from './testmode';
-import { pullNextDevWave } from './sectorZeroDev';
 // SANDBOX — self-contained dev-only single-player "practice tools"; remove this
 // import + the fenced hooks below (setup checkbox, frame enforce/fog, free-build
 // snapshot, initSandbox call) + the #sandbox HTML/CSS to cut it cleanly.
@@ -475,20 +355,8 @@ import {
 } from './sandbox';
 // Обучение (ONB-0/1/2/7) — у владельца `guideFlow.ts` (REFM-221): тур по HUD, флаг
 // пройденного обучения, ведомый первый матч, цели первой сессии.
-import {
-  activeTour,
-  initGuideFlow,
-  launchTour,
-  lessonRunning,
-  nextHubAct,
-  maybeStartPendingTour,
-  setPendingGuide,
-  updateGoals,
-} from './guideFlow';
+import { activeTour, initGuideFlow, lessonRunning, nextHubAct, maybeStartPendingTour, updateGoals } from './guideFlow';
 // TRN-2 — тур полигона: собирается здесь, запускается лаунчером `guideFlow.ts`.
-import { buildTrainingTour } from './trainingTour';
-import { trainingTourUi } from './trainingTourDom';
-import { trainingBaseline } from '../../decisions/trainingStages';
 // Справка (ONB-3/4/5) — у владельца `helpCenter.ts` (REFM-221): справочник и его поиск,
 // карточка корабля, вводные к механикам, сводка «пока вас не было».
 import { initHelpCenter, maybeIntro, openCodex, closeCodex, openShipCard } from './helpCenter';
@@ -599,16 +467,6 @@ initMapPalette({
 // `const` alias would fold but not propagate), and build.mjs strips their markup.
 // `false` = the full dev client, today's behavior unchanged.
 declare const __PLAYER_BUILD__: boolean;
-// Product profile (`YAG-1.1c`) — REQUIRED by every bundler, like `__PLAYER_BUILD__`.
-// `true` bakes ONLY the platform archive (dist/yandex/): Sector Zero without the rest of
-// Void Dominion. The hub screens, the live-match tools a run never shows (chat, pings,
-// corporation, market, steward — `decisions/sectorZeroTools.ts`), the link doors
-// (`?join=`, `?reset=`) and the APK updater are compiled out. Cut with a CONDITION —
-// `__SECTOR_ZERO_ONLY__ ? null : initX(…)` or `if (!__SECTOR_ZERO_ONLY__) …` — never with
-// an early `return`: esbuild drops the imports of an unreachable branch, but code after a
-// `return` still holds on to them. What must stay out is checked against the bundler's
-// own inventory in `platform/productCut.test.ts`.
-declare const __SECTOR_ZERO_ONLY__: boolean;
 // Runtime dev chrome (FPS overlay, the welcome-screen «Тесты» button): hidden from
 // players, flipped on with `?dev` in the URL or localStorage 'vd.dev'='1' (persists
 // per device). A live DESYNC still surfaces the overlay to everyone — that's a bug
@@ -644,8 +502,6 @@ let endScreen: MatchEnd | null = null;
 // `splitState`…) живут в `interaction.ts` (REFM-207, REFM-208): их меняют только функции
 // владельца — `pick*`, `arm`/`drop`, `disarm(повод)`.
 let lastHeroCardRefresh = 0;
-/** До какого момента (ms, `performance.now`) чип союзника мигает после встречи. */
-let allyPulseUntil = 0;
 
 // --- session diplomacy & comms menu state ------------------------------------
 // Лента сообщений сессии и счётчик непрочитанного живут в `messageLog.ts` (REFM-214):
@@ -667,9 +523,7 @@ initMessageLog({
 // бы загрузку целиком. Все зависимости взяты ленивo — стрелками, поэтому объявленные
 // ниже `NAME`/`VW`/`MOBILE` читаются в момент вызова, а не сейчас.
 // пользуются рейл, реестр слоёв Back/Escape и приход нового сообщения.
-const chatWin = __SECTOR_ZERO_ONLY__
-  ? null
-  : initChat(
+const chatWin = initChat(
       {
         root: () => document.getElementById('chatwin'),
         viewport: () => ({ w: VW, h: VH }),
@@ -715,7 +569,6 @@ initDiploWindow({
   note,
   playerOrder,
   maybeIntro,
-  sectorZeroToolsHidden,
   sendProvincePing,
   focusWorld,
   jumpToPing,
@@ -761,7 +614,6 @@ initNetSession({
   },
   leaveLocal: () => {
     leaveSolo();
-    setRunActive(false);
   },
   resolveServer,
   enter: (playerId, fanfare) => {
@@ -860,7 +712,7 @@ initSimDriver({
   me: () => ME,
   inMatch: () => inMatch(),
   aiPlayers: () => AI_PLAYERS,
-  comicBusy: () => comicQueue.isBusy(),
+  comicBusy: () => false,
 });
 // SANDBOX — the home world of the local player (immortal-home target), captured at
 // launch. `sandboxConfig.enabled`/toggles live in ./sandbox; this is the only host var.
@@ -1186,34 +1038,8 @@ initEventFeed({
   endSplitAwait,
   techTree: () => techTree,
   battleWindow: () => battleWindow,
-  pulseAlly: () => {
-    allyPulseUntil = performance.now() + 12_000;
-  },
 });
 
-/** Хранилище браузера не принимает записи (приватный режим, нет места): прогресс не
- *  переживёт закрытия вкладки, и игрок узнаёт об этом сразу, а не после перезагрузки
- *  (плейтест 2026-10-09, PT-07). Плашка стоит над тостами, пока запись не пройдёт снова;
- *  ✕ прячет её до следующего провала. Тост не годится: он гаснет сам за пять секунд. */
-function saveWarning(failing: boolean): void {
-  const host = document.getElementById('toasts');
-  const shown = document.getElementById('savewarn');
-  if (!failing || !host) return void shown?.remove();
-  if (shown) return;
-  const bar = document.createElement('div');
-  bar.id = 'savewarn';
-  bar.setAttribute('role', 'status');
-  const text = document.createElement('span');
-  text.textContent = t('sector-zero.save-failed');
-  const hide = document.createElement('button');
-  hide.type = 'button';
-  hide.className = 'btn-x';
-  hide.textContent = '×';
-  hide.setAttribute('aria-label', t('card.close'));
-  hide.addEventListener('click', () => bar.remove());
-  bar.append(text, hide);
-  host.prepend(bar);
-}
 
 // Туман карты — у владельца, `mapFog.ts` (REFM-231). Отсюда — то, что принадлежит игре:
 // мир, своё место, сеть, контакты радара и круги обзора из кэша кадра.
@@ -1241,7 +1067,6 @@ interface WorldDerived {
   sight: SightCircle[];
   aa: RangeRing[];
   radar: RadarSources;
-  ally: string | null;
   /** Кто где стоит у мира: кольца и строи боёв (`orbitSeats.ts`). */
   orbits: OrbitSeats<Fleet>;
 }
@@ -1404,14 +1229,6 @@ const matchEnd = initMatchEnd({
   writeMarker: (k, v) => writeLocal(k, v),
   loadMeta,
   saveMeta,
-  runAward: () => isSectorZeroRun() ? awardSectorRun() : null,
-  training: isTraining,
-  // Стартовый пакет полигона (§14.7) — один раз на профиль; dev-полигон не платит.
-  trainingAward: () =>
-    !sectorDevActive && changeSectorProgress({ kind: 'training-reward' }) ? TRAINING_REWARD : null,
-  // Dev-забег не засчитывается — его разбивки нет, и чужую (прошлого забега) не показываем.
-  runSummary: () =>
-    sectorDevActive || sectorProgress.lastRun?.attempt !== sectorAttempt ? null : sectorProgress.lastRun,
 });
 
 // --- rendering ---------------------------------------------------------------
@@ -1470,8 +1287,6 @@ initMapMarks({
   holographic: holographicMapOn,
   ownPings: () => showOwnPings,
   pings: () => pings?.drawable() ?? [],
-  missionRows: runMissionRows,
-  chain: runChain,
 });
 
 // Миры карты — искусство узлов, туман, подписи, области и крепости развилок — живут в
@@ -1640,8 +1455,6 @@ function renderMap(now: number) {
   drawChainOverlay(now); // CHAIN-UX: цепочки планов + черновик режима «Приказ»
   drawAssaultTargets();
   drawEngageTargets(lastReal);
-  drawMissionTargets();
-  drawAllyMarks(); // глава IV: цель операции союзника и носитель накопителя
   drawMineFlashes(now); // SM-3.5: вспышка срабатывания мин
   drawMinefields(); // SM-3.5: свои минные поля «💣 ×заряд» и установки
   drawDevourSieges(); // PVR-4.7: осада «Поглощения мира» над своим миром — кольцо-часы и отсчёт
@@ -1671,7 +1484,6 @@ initWorldCard({
   devUi: () => DEV_UI,
   sectorOf: (id) => SECTOR_OF[id],
   sectorType: sectorTypeOf,
-  sectorZeroToolsHidden,
   radar: (p) => { const reach = planetRadar(p); return { reach, identify: reach * IDENTIFY_REACH_FRACTION }; },
 });
 
@@ -1818,7 +1630,7 @@ const { objDossier, codexHtml } = createDossiers({
     })),
   activeConstruction,
   progressPct,
-  victoryPoints: () => victoryPointsShown(sectorZeroToolsHidden()),
+  victoryPoints: () => true,
 });
 
 /** Лента сообщений изменилась (`messageLog.ts`, снятие метки в `pingUi`): перерисовать
@@ -1880,7 +1692,6 @@ initHelpCenter({
   codexHtml,
   buildingLocked,
   fleetTitle: fleetTitleOf,
-  sectorZeroToolsHidden,
   openTech: (id) => techTree.open(id),
 });
 
@@ -2159,9 +1970,6 @@ initTopBar({
   restartRealClock: () => {
     lastReal = performance.now();
   },
-  runPauseShown,
-  runPauseEvent,
-  toolsHidden: sectorZeroToolsHidden,
   scoreLimit: () => SCORE_LIMIT,
   nick: () => nickInput.value,
   income: () => perWorld('income', () => addTradeRates(s, ME, netIncome(s, ME, worldPlanets()))),
@@ -2173,23 +1981,14 @@ initTopBar({
   lessonSpeed: lessonRunning,
   phoneSpeed: () => phoneSpeed,
   phoneBadges: (battles, unread) => phoneNav.badges(battles, unread),
-  allyPulsing: () => performance.now() < allyPulseUntil,
-  pulseAlly: () => {
-    allyPulseUntil = performance.now() + 12_000;
-  },
-  openAlly: () => allyScreen.open(),
-  toggleMissions: () => missionPanel.toggle(),
-  missionsOpen: () => missionPanel.isOpen(),
   openResource: (key) => resourceCard.open(key),
   restart: () => {
-    if (leavesToSectorZero()) openSectorZero();
-    else openSetup();
+    openSetup();
   },
 });
 bannerEl.addEventListener('click', (ev) => {
   if (!(ev.target as Element).closest('[data-restart]')) return;
-  if (leavesToSectorZero()) openSectorZero();
-  else openSetup();
+  openSetup();
 });
 
 // --- end screen (match over): outcome + stats + rematch ----------------------
@@ -2202,13 +2001,13 @@ const endScreenPanel = initEndScreen({
   end: () => endScreen,
   dismiss: () => { if (endScreen) endScreen.dismissed = true; },
   clearEnd: () => { endScreen = null; },
-  hubVisible: () => (!!hubEl && hubEl.style.display !== 'none') || sectorZeroMenu.isOpen(),
+  hubVisible: () => (!!hubEl && hubEl.style.display !== 'none'),
   color: ownerColor,
   commanderName: (seat) => (!NET && seat === ME && nickInput.value.trim()) || NAME[seat],
   net: () => NET,
   worldsFallback: () => worldsOf(ME),
   fmtStamp,
-  rewards: __SECTOR_ZERO_ONLY__ ? undefined : {
+  rewards: {
     matchId: serverMatchId,
     read: async (matchId) => {
       const auth = await hubAuthorizedBase();
@@ -2223,24 +2022,10 @@ const endScreenPanel = initEndScreen({
       return result;
     },
   },
-  // ×2 к награде забега (`run.double`) — та же дверь к ролику и то же удвоение, что на
-  // экране подготовки; удвоение одно на забег, так что две кнопки не дают двух выплат.
-  double: {
-    offer: () => {
-      if (!isSectorZeroRun()) return null;
-      const twice = doubleReward(sectorProgress, shopCapabilities(getPlatform().capabilities));
-      return twice.state === 'ready' ? { research: twice.research, warrants: twice.warrants } : null;
-    },
-    watchAd,
-    apply: () => changeSectorProgress({ kind: 'double-reward' }),
-  },
   onLeave: leaveFromEnd,
 });
 const renderEndScreen = (): void => endScreenPanel.render();
 
-// «Вернуть обучение» полигона: кнопку держит `trainingResume.ts`, тур — `startTraining`.
-let trainingResumeRun: ((from: number) => void) | null = null;
-const trainingResume = initTrainingResume((from) => trainingResumeRun?.(from));
 // Жизненный цикл матча — у владельца, `matchLifecycle.ts` (REFM-219): установка партии,
 // запуск схватки, забега, полигонов и сетевой партии, уход одной дверью и выходы ⌂,
 // «Покинуть сессию» и итогового экрана. Отсюда — то, что принадлежит игре: мир, своё
@@ -2257,7 +2042,6 @@ initMatchLifecycle({
     for (const p of Object.values(s.players)) if (p.npc && p.ai) AI_PLAYERS.set(p.id, 'weak');
   },
   resetScreen: () => {
-    pirateIntro.reset();
     solo.reset();
     worldMemo = null;
     banner = null; // clear any end-banner left by the menu-background match (else it sticks)
@@ -2275,42 +2059,6 @@ initMatchLifecycle({
   setSandboxHome: (id) => {
     sandboxHomeId = id;
   },
-  pulseAlly: () => {
-    allyPulseUntil = performance.now() + 12_000;
-  },
-  // TRN-2: двенадцать этапов §14.4 — по одной подсказке, этап засчитывает дело, а не
-  // «Далее». Отметка роста снимается, когда HUD уже живой, — от неё этапы и считаются.
-  armTrainingTour: () =>
-    setPendingGuide(() => {
-      const baseline = trainingBaseline(s, ME, data);
-      const steps = buildTrainingTour({
-        world: () => s,
-        me: ME,
-        data,
-        baseline,
-        ui: trainingTourUi({
-          world: () => s, me: () => ME, mobile: MOBILE,
-          expanded: () => mobileHud.expanded(selSquadron ? `sq:${selSquadron}` : selPlanet ? `planet:${selPlanet}` : `fleet:${selFleet}`), collapse: () => mobileHud.collapse(),
-          // Synchronize the phone selection before Show expands its sheet.
-          render: () => { invalidatePanel(); renderPanel(); updateMobileHud(); },
-        }),
-        introduced: forceIntroduced,
-      });
-      // «Пропустить обучение» оставляет кнопку «Вернуть обучение» (заказ владельца
-      // 2026-10-25): подсказки вернутся с начала этапа, на котором их закрыли.
-      const run = (from: number): void =>
-        launchTour(
-          steps,
-          (r) => {
-            if (r.skipped && isTraining() && s.match.status !== 'ended')
-              trainingResume.offer(resumeStep(steps.map((step) => step.stage), r.reachedStep));
-          },
-          from, 'sector-zero',
-        );
-      trainingResumeRun = run;
-      run(0);
-    }),
-  hideTrainingResume: () => trainingResume.hide(),
   showConnect,
   showHub: (show) => showHub(show),
   openHub: () => openHub(),
@@ -2386,9 +2134,7 @@ const stewWin = $('steward');
 let lastStewAt = 0;
 let lastBattleWinAt = 0;
 let lastIntelAt = 0; // throttle for the live intel-window timers (диплом. вкладка «Шпионаж»)
-const steward = __SECTOR_ZERO_ONLY__
-  ? null
-  : initSteward({
+const steward = initSteward({
       root: () => stewWin,
       body: () => $('stewardbody'),
       state: () => s,
@@ -2407,28 +2153,6 @@ initBattleView({
   seatName: (owner) => NAME[owner],
   placeName,
 });
-// Окна экспедиции — у владельца, `expeditionWindows.ts` (REFM-249): подсказка первого боя с
-// пиратами, торговец с кнопкой рельса и связь с союзником, их кадровые такты. Отсюда — мир, своё
-// место, имя места и связь с союзником по кэшу мира.
-initExpeditionWindows({
-  world: () => s,
-  me: () => ME,
-  placeName,
-  allyLinked: () => !!perWorld('ally', () => linkedAlly(s, ME)),
-});
-// Комиксы глав (решение владельца 2026-09-24): арт рисует владелец, реестр — `comicArt.ts`.
-// Реестр читается через держатель, чтобы робот мог подложить свой комикс.
-const comicPlayer = initComicPlayer({
-  root: $('comic'),
-  img: $('comic-img') as HTMLImageElement,
-  caption: $('comic-caption'),
-  count: $('comic-count'),
-  next: $('comic-next') as HTMLButtonElement,
-  skip: $('comic-skip') as HTMLButtonElement,
-});
-const comicArt: { registry: ComicRegistry } = { registry: CHAPTER_COMICS };
-const comicQueue = createComicQueue();
-
 
 // --- heroes: the «Герои» window opened from the map (HPR-1.8.3, `heroWindow.ts`) -------
 // Ranged casts and map landings resolve on the MAP: the pane arms `heroAim`/`heroSpawnAim`.
@@ -2452,9 +2176,7 @@ for (const id of ['holo-heroes', 'hero-chip']) document.getElementById(id)?.addE
 // The Android-Back / Escape layer stack still needs the node itself (it is a registry
 // of «layer → how to close it», see the REFM-1 note) — one handle, shared.
 const marketWin = $('market');
-const market = __SECTOR_ZERO_ONLY__
-  ? null
-  : initMarket({
+const market = initMarket({
       root: () => marketWin,
       state: () => s,
       me: () => ME,
@@ -2471,42 +2193,7 @@ const resourceCard = initResourceCard({
   me: () => ME,
   icons: RES_SVG,
   onOpenMarket: (res) => market?.open(res),
-  marketShown: () => toolShown('market', sectorZeroToolsHidden()),
-  traderGoods: () => {
-    const cfg = runTrader();
-    return cfg ? Object.keys(cfg.goods) : null;
-  },
-  onOpenTrader: (res) => trader.open(res),
-  // Пакет снабжения за Суверены (решение владельца 2026-09-24): состав и лимит — правило
-  // мира (режим), цена — магазин профиля.
-  supply: () => {
-    if (!isSectorZeroRun()) return null;
-    const cfg = data.modes[matchMode() ?? '']?.pve?.supply;
-    const { price } = data.sectorZeroShop.runSupply;
-    if (!cfg || cfg.perRun <= 0 || price <= 0) return null;
-    const bought = s.pve?.supplies?.[ME] ?? 0;
-    return {
-      pack: cfg.pack,
-      price,
-      perRun: cfg.perRun,
-      left: Math.max(0, cfg.perRun - bought),
-      affordable: sectorProgress.sovereigns >= price,
-    };
-  },
-  // Как ремонт за Суверены: сперва профиль может ли заплатить, потом ядро выдаёт пакет, и
-  // только потом списание — отказ ядра (лимит, конец забега) не стоит игроку валюты.
-  onBuySupply: () => {
-    if (!isSectorZeroRun()) return;
-    const paid = changeSectorZeroProgress(sectorProgress, { kind: 'run-supply' }, data);
-    if (!paid) {
-      toast(t('rescard.supply.poor', { price: data.sectorZeroShop.runSupply.price }));
-      return;
-    }
-    if (playerOrder(buySupply(ME))) {
-      saveSectorProgress(paid);
-      note(t('rescard.supply.done'));
-    }
-  },
+  marketShown: () => true,
 });
 
 
@@ -2527,7 +2214,6 @@ const shipyard = initShipyard({
   note: (msg) => note(msg),
   errText,
   arsenalItems: () => arsenal?.items() ?? [],
-  preparedModules: (hull) => isSectorZeroRun() ? [...(runShipLoadouts[hull] ?? [])] : undefined,
   onOpen: () => maybeIntro('constructor'),
   openTech: id => techTree.open(id),
   openInfo: (key, world) => openCodex(key, world),
@@ -2570,16 +2256,6 @@ if (!__PLAYER_BUILD__) {
     getState: () => s,
     available: () => !NET && inMatch() && sandboxConfig.enabled,
     data,
-    waveTools: () => sectorDevActive,
-    nextWave: () => {
-      if (NET || !sectorDevActive || !inMatch()) return false;
-      const next = pullNextDevWave(s);
-      if (!next) return false;
-      const out = advance(next, next.time + 1);
-      if (out.error || out.state.pve?.waveNumber === s.pve?.waveNumber) return false;
-      apply(out);
-      return true;
-    },
     me: () => ME,
     homeId: () => sandboxHomeId,
     note: (msg) => note(msg),
@@ -2665,17 +2341,13 @@ initMatchBrowser({
   mapLabel,
   leaveMatch,
 });
-// Выбор языка — кнопка со списком (`localeMenu.ts`, заказ владельца 2026-09-25): на экране
-// входа и в меню Sector Zero. Выбор сохраняется, перезагрузка перестраивает все
-// рендеры на новом языке (кнопки живут только вне партии — терять нечего).
-for (const id of ['clang', 'sz-lang'])
-  if ($(id)) mountLocaleMenu($(id), {
-    current: () => LOCALE,
-    pick: (locale) => {
-      setLocale(locale);
-      if (typeof location !== 'undefined' && location.reload) location.reload();
-    },
-  });
+if ($('clang')) mountLocaleMenu($('clang'), {
+  current: () => LOCALE,
+  pick: (locale) => {
+    setLocale(locale);
+    if (typeof location !== 'undefined' && location.reload) location.reload();
+  },
+});
 localizeStaticDom(); // static markup is canonical-Russian; translate it in place
 mountPrivacyLinks();
 for (const a of Array.from(document.querySelectorAll('.cfoot a:not([href])'))) {
@@ -2740,7 +2412,7 @@ initAccountSession({
 });
 
 // The shared entry always starts at login, including returning commanders with a
-// saved callsign or local Sector Zero run. Identity leads to the main hub; the
+// saved callsign or solo game. Identity leads to the main hub and the
 // player chooses a mode there. A save is data to continue, not a navigation request.
 //
 // Explicit deep-link overrides (checked before the ordinary login entry):
@@ -2762,13 +2434,11 @@ initAccountSession({
  *  оверлея, но оверлей теперь держится до впуска, и признак стал самостоятельным. */
 let cameFromLink = false;
 const bootParams = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
-// YAG-1.1c: в архиве площадки обе двери по ссылке закрыты — и сброс пароля, и вход в
-// партию ведут в основную игру, которой там нет. Любой адрес открывает Sector Zero.
-const bootReset = __SECTOR_ZERO_ONLY__ ? '' : (bootParams?.get('reset') ?? '').trim();
+const bootReset = (bootParams?.get('reset') ?? '').trim();
 // ADDR-3: партия адресуется ПУТЁМ (`/game/<id>`), но старый хвост (`?join=<id>`) уже
 // роздан игрокам и лежит в закладках — читаем обе формы, пишем только новую.
 const bootJoinId =
-  !__SECTOR_ZERO_ONLY__ && bootParams ? matchIdFrom(location.pathname, bootParams) : '';
+  bootParams ? matchIdFrom(location.pathname, bootParams) : '';
 // ADDR-2: что ссылка просит СВЕРХ адреса партии. Отдельный вопрос от «куда вести» —
 // решение в `decisions/matchAddress.ts` (правила: адрес несёт только id, параметры
 // захвата одноразовы, сидящему в партии они не адресованы вовсе).
@@ -2828,11 +2498,6 @@ if (bootReset) {
       fillWelcome(savedNick, 'show');
     })(),
   );
-} else if (document.body.dataset.entry === 'sector-zero') {
-  // The direct Sector Zero page enters its own home after the host is initialized.
-  // No identity or server request is needed for this local run.
-  showConnect(false);
-  showHub(false);
 } else {
   // Auth gate at boot: the welcome/login card is the boot screen, before the hub.
   // A cached `void.nick` alone once skipped straight to `openHub()` and left the player
@@ -2893,12 +2558,7 @@ initSetupScreen({
 startActivity();
 startSovereignWallet();
 
-// При прямом запуске Sector Zero без ссылки экран входа не обращается к серверу.
-startAuthProbe(
-  document.body.dataset.entry === 'sector-zero' && !bootJoinId && !bootReset
-    ? ''
-    : srvInput.value.trim(),
-);
+startAuthProbe(srvInput.value.trim());
 
 // --- loop --------------------------------------------------------------------
 
@@ -3041,16 +2701,15 @@ function inMatch(): boolean {
   return (
     connectEl.style.display === 'none' &&
     hubEl.style.display === 'none' &&
-    !sectorZeroMenu.isOpen() &&
     setupEl.style.display === 'none'
   );
 }
 
-/** Карту закрывает полноэкранный экран: вход, хаб, меню Sector Zero или настройка партии на
+/** Карту закрывает полноэкранный экран: вход, хаб или настройка партии на
  *  телефоне. Под ним карта не рисуется, а кадр идёт редко (правило 9 `simClock.ts`). Настройка
  *  на ПК — окно над картой, и карта под ней остаётся живым фоном. */
 function mapCovered(): boolean {
-  return connectShown() || hubEl.style.display !== 'none' || sectorZeroMenu.isOpen() || setupCoversMap();
+  return connectShown() || hubEl.style.display !== 'none' || setupCoversMap();
 }
 
 /** Настройка партии во весь экран: окно (`.sbox`) не меньше самого экрана настройки. */
@@ -3084,7 +2743,6 @@ const flexed = (id: string): boolean => document.getElementById(id)?.style.displ
 
 const BACK_LAYERS: BackLayer[] = [
   ...NATIVE_BACK_LAYERS,
-  { id: 'comic', isOpen: () => comicPlayer.isOpen(), close: () => comicPlayer.skip() }, // z90
   { id: 'maploading', isOpen: () => mapPreparation.active, close: leaveLoadingMap }, // z70
   { id: 'intro', isOpen: () => shown('intro'), close: () => hide('intro') }, // z61, above the cabinet it explains
   // --- модалки поверх всего (z60…z57) ---
@@ -3094,7 +2752,6 @@ const BACK_LAYERS: BackLayer[] = [
   { id: 'emblempick', isOpen: () => shown('emblempick'), close: () => hide('emblempick') }, // z60
   { id: 'swarm-dossier', isOpen: () => !swarmDossierPinned && shown('swarm-dossier'), close: closeSwarmDossier }, // z60 modal only
   { id: 'settings', isOpen: () => shown('settings') && !document.querySelector('#profile.show .pf-corp-view'), close: () => hide('settings') }, // z59
-  { id: 'sector-zero', isOpen: () => sectorZeroMenu.canGoBack(), close: () => sectorZeroMenu.back() }, // z58
   // dev-оверлеи: в плеерной сборке узлов нет, проба просто всегда false
   { id: 'testmode', isOpen: () => flexed('testmode'), close: () => hideFlex('testmode') }, // z59
   { id: 'sandbox', isOpen: () => flexed('sandbox'), close: () => hideFlex('sandbox') }, // z59
@@ -3128,7 +2785,6 @@ const BACK_LAYERS: BackLayer[] = [
   // необратимое действие на аппаратную кнопку нельзя.
   { id: 'warprompt', isOpen: orderPromptOpen, close: () => cancelWarPrompt() }, // z48
   // «Завершить экспедицию?» — та же ступень и то же правило: Back ведёт в «остаться».
-  { id: 'abandon', isOpen: () => shown('abandon'), close: () => closeAbandon() }, // z48
   { id: 'pushask', isOpen: () => push?.asking() ?? false, close: () => push?.dismiss() }, // z48
   { id: 'troopswin', isOpen: () => troopsWindow.isOpen(), close: () => troopsWindow.close() }, // z47
   { id: 'pingmenu', isOpen: () => pings?.menuOpen() ?? false, close: () => pings?.closeMenu() }, // z47
@@ -3138,8 +2794,6 @@ const BACK_LAYERS: BackLayer[] = [
   // обязан закрывать именно его, а не выделение под ним.
   { id: 'battlewin', isOpen: () => shown('battlewin'), close: () => hide('battlewin') }, // z47
   { id: 'market', isOpen: () => marketWin.classList.contains('show'), close: () => marketWin.classList.remove('show') }, // z47
-  { id: 'trader', isOpen: () => trader.isOpen(), close: () => trader.close() }, // z47 торговец экспедиции
-  { id: 'ally', isOpen: () => allyScreen.isOpen(), close: () => allyScreen.close() }, // z47 связь с союзником
   { id: 'codex', isOpen: () => shown('codex'), close: closeCodex }, // z48
   { id: 'constructor', isOpen: () => constructorWin.classList.contains('show'), close: () => shipyard.back() }, // z47 «Производство»
   { id: 'heroes', isOpen: heroWin.isOpen, close: heroWin.back }, // z47 «Герои»
@@ -3201,7 +2855,6 @@ const BACK_LAYERS: BackLayer[] = [
   // Раскрытый ряд скорости телефона (UIX-3.2): узел — полоса скорости, раскрытость — класс `body`.
   { id: 'phone-speed', isOpen: () => phoneSpeed.isOpen(), close: () => phoneSpeed.close() }, // z41
   // Панель задач забега: открыта чипом «Задачи», закрывается и Escape/Back (см. EXTRA_LAYERS).
-  { id: 'missions', isOpen: () => missionPanel.isOpen(), close: () => missionPanel.toggle(false) }, // z44
   { id: 'control-list', isOpen: controlListOpen, close: closeControlList }, // z44, список «⊙ Планеты»
   { id: 'side', isOpen: hasSelection, close: () => {
     if (mobileHud.expanded()) mobileHud.collapse();
@@ -3236,7 +2889,7 @@ function closeTopLayer(): boolean {
 /** Что остаётся, когда нижняя панель телефона ведёт к карте: выделение, экран настройки и
  *  то, что окном не является, — снять комикс, подготовку карты или обучающий тур значило
  *  бы пропустить урок или уйти из партии. */
-const MAP_KEEPS = new Set(['comic', 'maploading', 'spotlight', 'side', 'setup']);
+const MAP_KEEPS = new Set(['maploading', 'spotlight', 'side', 'setup']);
 /** Ступень «Назад» окна, которое открывает пункт нижней панели (UIX-3.3). Дипломатия и
  *  сообщения — одно окно с двумя вкладками, их различает вкладка (`phoneWindowOpen`). */
 const PHONE_WINDOW_LAYER: Record<Exclude<PhoneItemId, 'diplomacy' | 'mail'>, string> = {
@@ -3246,7 +2899,6 @@ const PHONE_WINDOW_LAYER: Record<Exclude<PhoneItemId, 'diplomacy' | 'mail'>, str
   coalitions: 'coalwin',
   pings: 'pingpanel',
   market: 'market',
-  trader: 'trader',
   steward: 'steward',
   dossier: 'swarm-dossier',
   codex: 'codexhub',
@@ -3277,7 +2929,7 @@ const pcHotkeys = initPcHotkeys({
   pc: pcUi,
   inMatch,
   silentLayer: () => BACK_LAYERS.some((layer) => SILENT_LAYERS.has(layer.id) && layer.isOpen()),
-  pauseToggles: runPauseShown,
+  pauseToggles: () => false,
   home: () => {
     const fallback = pickHome(Object.values(s.planets), ME)?.id ?? null;
     const to = homeTarget(capitalOf(s, ME), (id) => s.planets[id]?.owner, ME, fallback);
@@ -3387,7 +3039,6 @@ initSoloCheckpoint({
     lastReal = performance.now(); // never catch up the wall time spent away
   },
   show: () => {
-    sectorZeroMenu.hide();
     showConnect(false);
     showHub(false);
   },
@@ -3397,101 +3048,12 @@ initSoloCheckpoint({
   note,
 });
 
-// Забег Sector Zero — флаги, журнал, засчёт и «Продолжить» — `sectorRun.ts` (REFM-210).
-// Здесь только проводка к миру, экранам и комиксам. Хуки зовутся позже — из кадра, кнопок
-// и меню, — поэтому функции и меню, объявленные ниже, к тому времени уже есть.
-initSectorRun({
-  world: () => s,
-  adopt: (state) => {
-    s = state;
-  },
-  step: () => apply(advance(s, s.time + 1)),
-  install: installMatch,
-  halt: () => {
-    speed = 0;
-  },
-  show: () => {
-    applyTimeSpeed(RUN_SPEED_NORMAL, RUN_SPEED_FAST);
-    showConnect(false);
-    showHub(false);
-    setupEl.style.display = 'none';
-  },
-  runChanged: () => {
-    syncSectorZeroTools();
-    markGameplay();
-  },
-  me: () => ME,
-  net: () => NET,
-  cameFromLink: () => cameFromLink,
-  inMatch,
-  note,
-  trainingWon: () => {
-    trainingResume.hide();
-    playChapterComic('training-1', 'outro', () => {});
-  },
-  finalScenes: () => playTaskComic(runMissionRows(), runChain()),
-  chapterWon: () => playChapterComic(pveChapter(sectorMission).id, 'outro', () => {}),
-  playing: () => speed > 0 && !comicQueue.isBusy(),
-  speed: () => speed,
-  setSpeed: (next) => {
-    // Возобновление не нагоняет время паузы — как у соло-сохранения.
-    if (speed <= 0 && next > 0) lastReal = performance.now();
-    speed = next;
-  },
-  playSpeed: () => Number($('spd-play').dataset.speed),
-});
-
-
-// Профиль Sector Zero, его облачная копия и вкладка-хозяйка — `sectorProfile.ts` (REFM-209).
-// Здесь только проводка к забегу и экрану. Хуки зовутся позже, по событию или после
-// ожидания хранилища, — меню, объявленное ниже, к тому времени уже есть.
-initSectorProfile({
-  note,
-  runWritten: () => runWrite,
-  stopRun: () => {
-    if (runInProgress()) setRunActive(false);
-  },
-  forgetRun: forgetSavedRun,
-  shown: () => sectorZeroMenu.isOpen() || (sectorRunActive && !NET),
-  pause: () => runPauseEvent('hidden'),
-  saveFailing: saveWarning,
-});
-
-// --- панель задач забега (заказ владельца 2026-09-24) ---------------------------------
-// Разметка и клики — `missionPanel.ts`; здесь только проводка к камере и чипу.
-const missionPanel = initMissionPanel({
-  root: $('missionpanel'),
-  rows: runMissionRows,
-  training: isTraining,
-  jump: id => jumpTo(id, 'goto'),
-  onToggle: forgetStatusLine,
-  chain: () => runChain(),
-  extractors: () => extractionCandidates(s, ME).map((id) => ({ id, label: fleetLabelOf(id) })),
-  extract: (fleetId) => {
-    if (playerOrder(extractionStart(ME, fleetId))) note(t('chain.carrier-warning'));
-  },
-  captiveLoaders: () => captiveCandidates(s, ME, data).map((id) => ({ id, label: fleetLabelOf(id) })),
-  loadCaptive: (fleetId) => {
-    if (playerOrder(captiveLoad(ME, fleetId))) note(t('captive.carrier-warning'));
-  },
-});
-
-// Площадка (`YAG-1.1a`/`YAG-1.1b`). КАКАЯ именно — решает хост ДО импорта этого модуля
-// (`bootstrap.ts`): здесь площадка уже готова, и игра про её имя ничего не знает. В
-// обычном браузере это веб-адаптер: rewarded-рекламы и платежей там нет, и `capabilities`
-// честно говорят `false` — магазин по ним просто не рисует такие кнопки. В дев-сборке
-// поднимается управляемая симуляция, чтобы путь «посмотрел рекламу → товар выдан»
-// проходился целиком, а не только в юнит-тесте. Пускать симуляцию к игроку нельзя: это
-// ровно «обещать механику, которой у него не будет».
+// The platform adapter is ready before the game loads.
 const platform = getPlatform();
 
-// Начало сессии (`YAG-5.1`): точка входа — страница Sector Zero или основная игра.
 platform.analytics.emit('session_started', { entry: document.body.dataset.entry ?? 'main' });
 
-// Разметка жизненного цикла для площадки (`YAG-1.2`). Хост отдаёт её, только если под
-// нами правда площадка; в браузере методов нет, и вызывать нечего — поэтому `host?.`, а
-// не сравнение с именем площадки. Сторож в `platform/yandex.test.ts` следит, чтобы имя
-// сюда не проникло даже строкой: он поймал ровно эту фразу, когда она была примером.
+// Optional lifecycle hooks are provided by the embedding platform.
 const host = platform as Partial<PlatformHost>;
 
 // Требование площадки 1.3: при потере фокуса звук обязан замолкнуть (дают две секунды).
@@ -3499,64 +3061,6 @@ const host = platform as Partial<PlatformHost>;
 // `setPaused`, а не `setEnabled`: настройка игрока обязана пережить ролик, иначе он
 // вернётся в тишину, которую не просил и которую надо чинить руками.
 host.onPlatformPause?.((paused) => snd.setPaused(paused));
-
-// Оболочка Sector Zero — `sectorZeroShell.ts` (REFM-211): меню, подготовка, кошелёк, сутки
-// магазина, ролики, комиксы глав и вход. Здесь только проводка к миру, виджетам комиксов,
-// партиям и экранам хаба; хуки зовутся по нажатиям и событиям, а не при загрузке.
-initSectorZeroShell({
-  menuRoot: $('sector-zero'),
-  walletRoot: $('tbwallet'),
-  runOnScreen: () => sectorZeroToolsHidden(),
-  world: () => s,
-  me: () => ME,
-  comics: { player: comicPlayer, queue: comicQueue, art: comicArt },
-  startRun: () => startPvEMatch(),
-  startDev: __PLAYER_BUILD__ ? undefined : () => startPvEMatch(true),
-  startTraining: () => startTraining(),
-  leaveWorld: () => {
-    saveSolo();
-    leaveMatch();
-    cameFromLink = false; // explicit local entry after a network visit may resume its own run
-    hideMapLoading();
-  },
-  closeScreens: () => {
-    setupEl.style.display = 'none';
-    for (const layer of BACK_LAYERS) if (layer.id !== 'setup' && layer.isOpen()) layer.close();
-    showConnect(false);
-    showHub(false);
-    endscreenEl.style.display = 'none';
-  },
-  back: () => {
-    openHub();
-    document.getElementById('hub-sector-zero')?.focus({ preventScroll: true });
-  },
-  openSettings,
-  note,
-  inMatch,
-});
-
-// Часы забега (решение владельца 2026-09-24): пока забег на экране, отсчёты и сроки —
-// реальные минуты и секунды на обычном темпе, приток — в минуту (`format.ts`). Форматтеры
-// спрашивают сами, поэтому выход из забега не надо не забыть «выключить».
-setRunClock(isSectorZeroRun);
-
-/** Что сценарию полигона (TRN-3) нужно от игры. */
-const trainingScenarioHost: TrainingScenarioHost = {
-  world: () => s,
-  setWorld: (state) => apply({ state, events: [] }),
-  order: (state, action) => order(state, action, state.time).state,
-  me: () => ME,
-  tour: () => activeTour,
-  note,
-  // Табло — под верхней панелью по её настоящему низу: `--tbh` у раскладок ПК меньше, чем
-  // панель вышла на деле, и табло наезжало на её край.
-  board: () => {
-    const board = document.getElementById('trnraid');
-    const top = document.getElementById('top')?.getBoundingClientRect().bottom;
-    if (board && top !== undefined && top > 0) board.style.top = `${Math.round(top) + 8}px`;
-    return board;
-  },
-};
 
 // Кадры матча и жеста оценивают чёткость и движение, пока игрок не выбрал их вручную.
 // Режим совместимости выбирается раньше — при создании холста.
@@ -3630,7 +3134,7 @@ function frame(nowReal: number, nativeGap: number) {
   syncSim(nowReal);
   // `netWorld`, а не `NET`: на обрыве мир на экране всё ещё серверный, под туманом, и
   // локальный ход по нему выбил бы «безземельных» соперников и объявил ложную победу.
-  const simRunning = simRuns(netWorld, speed, !!banner || comicQueue.isBusy() || !!activeTour?.holdsClock, !!endScreen, inMatch());
+  const simRunning = simRuns(netWorld, speed, !!banner || !!activeTour?.holdsClock, !!endScreen, inMatch());
   if (simRunning && !stepSim(dt, speed, nowReal)) {
     // Local single-player sim. In net mode the server owns the clock, combat,
     // construction and every rival — a connected human, or the server-side AI for
@@ -3640,18 +3144,13 @@ function frame(nowReal: number, nativeGap: number) {
     // с той же быстротой, а не медленнее (правило 3).
     const target = advanceTarget(s.time, dt, speed, HOUR);
     apply(advance(s, target));
-    // Прибытие к Эхо — до исполнения следующего приказа цепочки (наземного штурма).
-    // Очередь становится busy сразу, ещё до открытия картинки в микрозадаче.
-    playTaskComic(runMissionRows(), runChain());
     // RETR-2 ПЕРВЫМ среди драйверов: смысл приказа — выйти из боя до следующего
     // раунда, а не после того, как флот отработает остальные намерения.
-    if (!comicQueue.isBusy()) {
       solo.driveAutoRetreat();
       solo.autoEngage();
       solo.checkFleetClashes();
       solo.driveChains(); // CC-1: продвинуть цепочки приказов (ждать → курс → штурм/обстрел)
       solo.runAI();
-    }
   }
   // ORD-2: отложенного ШТУРМА у клиента больше нет вовсе — он уехал в ядро цепочкой
   // «дойти → штурмовать», и её гоняют оба хоста (сервер и соло-драйвер). Поэтому
@@ -3664,8 +3163,8 @@ function frame(nowReal: number, nativeGap: number) {
   updateGoals(); // ONB-7: tick the first-session checklist off live state (no-op when idle)
   // The orbit spin only advances while the world is actually running (sim ticking, or a
   // live net match), so pausing freezes the ships on their rings instead of drifting on.
-  if (saneGap(dt) && spinRuns(netWorld, speed, !!banner || comicQueue.isBusy())) spinOrbits(dt);
-  if (saneGap(dt) && !document.hidden && motionOn() && !endScreen && spinRuns(netWorld, speed, !!banner || comicQueue.isBusy())) hologramTime += dt;
+  if (saneGap(dt) && spinRuns(netWorld, speed, !!banner)) spinOrbits(dt);
+  if (saneGap(dt) && !document.hidden && motionOn() && !endScreen && spinRuns(netWorld, speed, !!banner)) hologramTime += dt;
   // Итог матча приходит в ОБОИХ режимах (сетевые снимки несут его в `match`).
   const ended = matchEnd.check();
   if (ended) endScreen = ended;
@@ -3720,25 +3219,10 @@ function frame(nowReal: number, nativeGap: number) {
       maybeStartPendingTour();
     }
   }
-  tickRunSave(nowReal);
-  // TRN-3: сценарий полигона — силы по этапам, контратака и исход. Каждый кадр: силы входят
-  // на входе в этап, даже когда тур держит часы; отсчёт идёт по часам мира и стоит вместе с ними.
-  if (isTraining()) tickTrainingScenario(trainingScenarioHost);
-  else hideTrainingBoard(document.getElementById('trnraid'));
   tickSoloSave(nowReal);
-  tickGameplayMark();
   renderSwarmDossier(nowReal);
-  pirateIntro.update(!NET && inMatch() ? pirateEncounter(s, ME) : null);
-  tickAbandon();
-  tickTrader();
-  tickAlly();
-  // Задачи забега этого кадра: их читают чип строки статуса, панель задач и комиксы главы.
-  const missions = sectorRunActive ? runMissionRows() : [];
-  const chain = runChain();
-  if (isSectorZeroRun()) playTaskComic(missions, chain);
   // Строка статуса, шапка, плашки ресурсов и значки внимания — у владельца полосы (REFM-222).
-  renderTopBar(missions);
-  missionPanel.render(missions);
+  renderTopBar();
   renderQuickDock(); // колонка ПК, возврат к выделению телефона и список «◇ Авиация»
 
   // Служебное наложение (FPS, задержка, десинк) — `netOverlay.ts` (REFM-192): десинк
@@ -3906,8 +3390,7 @@ $('topback').addEventListener('click', () => {
   // no layers + in match → straight to the hub; на хабе/входе — системный Back. В идущей
   // экспедиции шеврон спрашивает, как ⌂ (решение владельца 2026-09-26): на ПК ⌂ спрятан,
   // и шеврон — это и есть видимый выход.
-  if (act === 'exit' && runInProgress()) openAbandon('exit', $('topback'));
-  else if (act === 'exit') $('tomenu').click();
+  if (act === 'exit') $('tomenu').click();
   else history.back();
 });
 
@@ -3947,9 +3430,7 @@ function sendProvincePing(loc: string, label: string, kind: PingMarkerKind = 'ma
 // сюда» в его ветке). Сама витрина — три окна (композер, список меток, попап маркера) —
 // живёт в `pingUi.ts` (REFM-25) поверх чистой модели прав `pingPanel.ts`; здесь только
 // её хуки. Камера, лента сессии и сетевой клиент остаются у хоста.
-const pings = __SECTOR_ZERO_ONLY__
-  ? null
-  : initPingUi({
+const pings = initPingUi({
       menuRoot: () => document.getElementById('pingmenu'),
       now: () => s.time,
       panelRoot: () => document.getElementById('pingpanel'),
@@ -4020,59 +3501,22 @@ askFrame();
 // Ввод и смена экрана будят кадр сразу (правила 9 и 10 `simClock.ts`, `mapRest.ts`): вход в
 // партию ставит заставку первым же кадром, и Back взводится к кадру после нажатия, открывшего окно.
 const screenWatch = new MutationObserver(wakeOnInput(askFrame));
-for (const screen of [connectEl, hubEl, setupEl, $('sector-zero')])
+for (const screen of [connectEl, hubEl, setupEl])
   if (screen) screenWatch.observe(screen, { attributes: true, attributeFilter: ['style'] });
 
 // --- сохранение забега (PVR-0.3) --------------------------------------------
 // Страницу закрывают чаще, чем проходит такт записи, поэтому снимок берётся ещё и на
 // уходе. `pagehide` вместо `beforeunload`: второй ненадёжен на мобильных, где вкладку
 // не «закрывают», а вытесняют из памяти.
-addEventListener('pagehide', saveRun);
 addEventListener('pagehide', suspendSolo);
 document.addEventListener('visibilitychange', () => {
   pingVisibility();
   if (document.visibilityState === 'hidden') suspendSolo();
 });
-addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveRun();
-});
-
-// --- пауза забега (YAG-6.2) ---------------------------------------------------
-// Резолюция владельца 2026-09-24: мир забега ЗАМИРАЕТ, пока игрока нет, и у игрока есть
-// кнопка паузы на любом устройстве. Правила — `decisions/runPause.ts`, память паузы и её
-// применение — у забега (`sectorRun.ts`, REFM-243); здесь только поводы: уход со страницы и
-// пауза площадки.
-addEventListener('pagehide', () => runPauseEvent('hidden'));
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') runPauseEvent('hidden');
-});
-host.onPlatformPause?.((paused) => runPauseEvent(paused ? 'platform-pause' : 'platform-resume'));
-// YAG-6.4: «назад» площадки (на телефоне — системная кнопка) идёт по той же лестнице слоёв,
-// что и браузерный; без обработчика она выкинула бы игрока из игры посреди забега. Выход
-// площадки сохраняет всё сразу — тем же путём, что уход со страницы.
-host.onHistoryBack?.(() => stepBack(false));
-host.onExit?.(() => {
-  runPauseEvent('hidden');
-  saveRun();
-  pushCloud(true);
-});
-// YAG-2.2: уходя, страница отправляет облачную копию СРАЗУ — таймер окна квоты после
-// выгрузки не сработает. Порядок важен: сначала снимок забега (он же двигает правку).
-addEventListener('pagehide', () => pushCloud(true));
-addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') pushCloud(true);
-});
-// Only the explicit standalone page opens Sector Zero at boot. The shared entry
-// must keep its login screen even when a run exists (or its stored data is invalid).
-// The hub button loads that save on demand, without losing or resuming it here.
-if (!bootJoinId && !bootReset && document.body.dataset.entry === 'sector-zero')
-  openSectorZero();
-
 // --- in-app APK auto-update -------------------------------------------------
 // Вся проводка (и оба решения под ней — что сказать про исход и когда проверять) —
 // в `apkUpdate.ts`. Вне APK вызов тихо ничего не делает.
 // «Скачать APK» в шапке хаба: не внутри самого APK и не на iPhone/iPad (`decisions/apkOffer.ts`).
 if (!apkOfferShown({ insideApk: currentBuild() !== null, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0 }))
   document.getElementById('hub-android')?.remove();
-if (!__SECTOR_ZERO_ONLY__) initApkUpdater();
-
+initApkUpdater();

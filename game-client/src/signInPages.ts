@@ -56,12 +56,6 @@ export interface SignInPagesHost {
 let game: SignInPagesHost;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
-/** Архив площадки (`YAG-1.1c`): сброса пароля там нет, ссылка открывает Sector Zero.
- *  Флаг проверяется через `typeof`, потому что модуль читают и тесты, где сборщика с его
- *  `define` нет. Условие стоит прямо в коде, без псевдонима: иначе сборщик не выкинет
- *  сцену сброса из архива (`productCut.test.ts`). */
-declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
-
 // --- welcome stage: first-launch identity screen → match browser ------------
 // The entry overlay opens on a clean welcome (new commander / sign-in / single-
 // player); "Новый командир" and "Вход" reveal the match browser (stage 2). Social
@@ -637,9 +631,7 @@ export function initSignInPages(host: SignInPagesHost): void {
   );
 
   passwordReset =
-    typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__
-      ? null
-      : initPasswordReset({
+    initPasswordReset({
           fields: () => ({ pass: cresetPassInput, pass2: cresetPass2Input }),
           status: (msg) => {
             game.status(msg);

@@ -120,9 +120,8 @@ describe('REFM-231 — рамка карты и поле игры', () => {
     expect(camera.visible({ x: 1681, y: 0 })).toBe(true);
   });
 
-  it('без страницы панель и подсказка первого боя запаса не дают', async () => {
+  it('без страницы панель не занимает места', async () => {
     const { camera } = await boot();
-    expect(camera.pirateIntroRect()).toBeNull();
     expect(camera.panelSlack()).toEqual({});
   });
 });
@@ -385,7 +384,7 @@ describe('REFM-231 — стык с main.ts', () => {
       expect(src).not.toContain('Object.assign(cam');
       expect(src).not.toMatch(/\b(MINX|MAXX|MINY|MAXY)\b/);
       expect(src).not.toMatch(
-        /\bfunction (insets|world|unworld|worldDist|visible|panelSlack|pirateIntroRect|zoomAt|clampCam|centerOn|defaultView|jumpTo|focusWorld|jumpToPing)\(/,
+        /\bfunction (insets|world|unworld|worldDist|visible|panelSlack|zoomAt|clampCam|centerOn|defaultView|jumpTo|focusWorld|jumpToPing)\(/,
       );
     }
     // Рамку ставят старт и смена карты; камеру целиком — щипок и подгонка под новое окно.

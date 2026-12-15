@@ -7,8 +7,8 @@
 > [до 2026-10-19](archive/state-2026-10-19.md), [до 2026-11-09](archive/state-2026-11-09.md).
 
 **Гейт:** `pnpm run check` (lint + typecheck + test + docs-check).
-**Локально по частям прошли 16 945 тестов** (285 пропущено, 1416 файлов прошли, 11 пропущено).
-Проверка на основе `main` `58328db0a` без PostgreSQL. [Проверки PR и публикация](pr-merge-rule.md).
+Перед публикацией ветки локальный хук повторяет проверку. Результаты CI и дополнительных
+браузерных тестов указываются в PR ([порядок проверки](pr-merge-rule.md)).
 
 **Быстрый старт сессии** (только указатели, факты живут в секциях):
 
@@ -30,19 +30,11 @@
 фракции добавляются данными и модулями, а не переписыванием логики. Код носит прежнее имя
 Void Dominion (`@void/*`); основная игра называется Averion:Galactic War.
 
-Две игры на одном ядре:
+В этом репозитории развивается **Galactic War**. Отдельная игра Sector Zero имеет собственные исходники, сборку и выпуск. Для разработки Galactic War второй репозиторий не требуется.
 
-| Игра | Что это |
-| --- | --- |
-| **Galactic War** | основная стратегия: соло с ботами и сетевые партии на 2–50 мест |
-| **Sector Zero** | PvE-кампания против Роя: 6 глав, свой прогресс, своя сборка |
-
-Карты Galactic War — `duel-1`, `ffa-4`, `team-2v2`, `team-3v3`, `ffa-20`, `ffa-50`
+Карты Galactic War — `duel-1`, `ffa-4`, `team-2v2`, `team-3v3`, `ffa-14`, `ffa-20`, `ffa-50`
 (`game-client/src/mapCatalog.ts`); у 1×1 и 2×2 режимы `capital_duel` / `capital_2v2` (захват
 вражеских столиц), у остальных очковые пороги из одной таблицы ядра (`mapVictoryRules`).
-Главы Sector Zero — `data/maps/pve-1…6.json`, режим `pve_waves` (10 волн); архив под Яндекс
-Игры собирает `game-client/platformBuild.mjs`.
-
 **Где играют игроки.** Клиент игроков — `game-client/`. Его раздают образ
 сервера (`packages/server/dist/proto-server.mjs` — это `game-client/netserver.ts`, собранный
 `game-client/bundle-netserver.mjs`), сайт на Cloudflare (`wrangler.jsonc`), GitHub Pages
@@ -56,12 +48,11 @@ Void Dominion (`@void/*`); основная игра называется Averio
 | `packages/protocol` | провод сервер↔клиент, объявленный один раз; клиент берёт из него типы |
 | `packages/server` | авторитетный сервер: `MatchRoom`, WS, Postgres, аккаунты, офлайн-часы |
 | `packages/client` | PWA-клиент (Vite): вход, обзор партий, место, HUD; догоняет игровой клиент |
-| `game-client/` | клиент игроков: сборки dev, player и Sector Zero; хост `netserver.ts` |
+| `game-client/` | клиент игроков: сборки dev, player и admin; хост `netserver.ts` |
 | `decisions/` | чистые клиентские решения с тестом рядом, общие обоим клиентам; не пакет |
 | `localization/` | тексты игрока (`ru.ts` — источник, `en`, `de`, `pl`, `es`) и рантайм `core.ts` |
 | `data/` | контент в JSON, карты в `data/maps/`, версия бандла в `data/manifest.json` |
 | `mobile/` | Capacitor-обёртка: Android APK, подготовка к RuStore |
-| `desktop/` | Electron-обёртка ПК: архив Sector Zero в окне, без Яндекс SDK |
 | `deploy/` | Compose (сервер + Postgres), Caddy/TLS, preflight, бэкапы, автодеплой, мониторинг |
 | `docs/` | дизайн, роадмапы, бэклог, этот снимок |
 
@@ -139,7 +130,7 @@ localization/          ru.ts, en.ts, de.ts, pl.ts, es.ts, ko.ts, ja.ts, zh.ts (�
 data/                  контент *.json, manifest.json (версия), bundle.ts (сборка), maps/
 scripts/               docs-check.mjs (гейт доков), server.ts (вход сервера пакета), генераторы
 deploy/                Compose, Caddy, бэкап и восстановление, обновление, проверка образа
-mobile/, desktop/      обёртки Capacitor (APK, RuStore) и Electron (архив Sector Zero на ПК)
+mobile/                оболочка Capacitor (APK, RuStore)
 testclient/            минимальный браузерный клиент для pnpm dev:server
 docs/                  дизайн, роадмапы, бэклог; ADR — docs/explanations/
 .github/workflows/     ci.yml (гейт), security.yml, image.yml, android.yml, pages.yml и др.
@@ -176,7 +167,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 | `strikes?`, `strikeSeq?`, `squadronSeq?` | удары шаттлов в полёте; счётчики ударов и эскадрилий |
 | `minefields?`, `ordnance?`, `salvage?` | минные поля; ракетные мины и ракеты; трофеи идущего боя |
 | `pve?`, `missionFacts?` | волны PvE; факты для задач забега: удержание, потери, эвакуация |
-| `extraction?`, `operation?`, `captive?`, `allyOps?` | сценарии глав Sector Zero |
+| `extraction?`, `operation?`, `captive?`, `allyOps?` | совместимые поля сценарных состояний ядра |
 | `swarmMemory?`, `swarmAdapts?`, `swarmRecipes?`, `swarmNet?` | память, рост модулей и сеть Роя |
 | `swarmIntel?`, `swarmJournal?` | что о Рое знает каждый игрок: виденные составы, журнал ответов |
 
@@ -242,7 +233,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - `capture-on-arrival` — свободная захватываемая провинция вне планеты берётся прилётом. Планета даже без гарнизона требует приказа штурма и завершения высадки; `army` — наземные войска ездят только
   грузом флота, раненые — своим стеком с долей ран, оснасткой и выслугой.
 - `forced-march` — +50% скорости, износ 5% корпуса в час; `instant-repair` — ремонт за кредиты
-  вне боя (в забеге — за ◆); `speedup` — ускорение очередей и ресурсы за ◆ и карточками в бюджете K, последние 5 мин даром (TEC-3/4/6).
+  вне боя; `speedup` — ускорение очередей и ресурсы за ◆ и карточками в бюджете K, последние 5 мин даром (TEC-3/4/6).
 - `standing-orders` — автоштурм, автоотход, цепочки приказов; `steward` — место ведёт ИИ, пока игрок офлайн.
 
 **Бой.**
@@ -291,12 +282,11 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   добавляет по 2 процентных пункта к раскрытию чужого агента и к потере агента после раскрытия. Учитывается высший ранг охраны. Старый `Spy.xp` — опыт ветки текущего задания (иначе Разведки).
 - `seatClaim` — место в идущей сетевой партии.
 
-**PvE и Sector Zero.**
+**Сценарии ядра и PvE.**
 - `pve` — волны NPC-врага; включается режимом с секцией `pve` в `data/modes.json`.
-- Рой: `fleetBrood` (десант растёт на корабле), `swarmMemory`, `swarmAdapt`, `swarmJournal`,
+- [Поведение Роя](swarm-behavior.md) описывают `fleetBrood` (десант растёт на корабле), `swarmMemory`, `swarmAdapt`, `swarmJournal`,
   `swarmNet` — что Рой узнал боем, как усиливает модули и как знание идёт по связи.
-- Главы: `rendezvous` (союзник глав IV–VI), `extraction` (архив главы IV), `operation`
-  (контракт глав V–VI), `captive` (пленный главы V), `missionFacts` (факты для задач забега).
+- Сценарные модули симуляции остаются в реестре ядра для совместимости сохранённых правил.
 - `victory` — `capital_duel` / `capital_2v2`: захват вражеских столиц или явной доли карты (дуэль 90%); прочие
   режимы — господство, выбывание, очки, таймаут (хук `victory.score`); `victory.scripted`
   (полигон) отдаёт исход сценарию хоста.
@@ -322,7 +312,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 | `sectorKinds` `sectors` `planetTypes` | виды узлов, местность, типы планет | 26·17·12 |
 | `modes` `events` `resources` | режимы, правила событий, ресурсы | 15·6·6 |
 | `scoring` | делитель очков построек `buildingDivisor: 3` для новых партий | — |
-| `sectorZeroShop` `sectorZeroStars` | Sector Zero: предложения магазина, ступени звёзд | 18·6 |
+| `sectorZeroShop` `sectorZeroStars` | поля совместимости наборов правил и действующие ступени звёзд модулей Galactic War |
 | `rewards` `medalGrades` `veteran` `promotion` `market` `timeValue` | XP за партию, ветеран, биржа; матрица времени TEC-1 / TEC-1.1 (`util/timeValue.ts`: цена ускорения, ресурсов за ◆ и номинал ресурсной карточки) | — |
 
 - **Сборка.** Список фрагментов один — `composeGameDataBundle`
@@ -338,7 +328,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - **Карты `data/maps`.** Основная игра (`techRules.ruleset: main`): `duel-1` (2/71), `ffa-4` (4/103),
   `team-2v2` (4/113), `team-3v3` (6/147), `ffa-20` (20/558), `ffa-50` (50/834, квадрат, в центре
   «Бездна»; `scripts/generate-ffa.mjs`); PvP-партия и бой корпораций (формат — `data/avaFormats.json`) играют свою раскладку
-  по зерну (рисует рабочий поток хоста, превью берёт её с сервера), опубликованная — запас ([M5](map-roadmap.md), `data/mapgen.json`). Sector Zero — `training-1`, `pve-1`…`pve-6`. Служебные — `proving-ground`, `duel-testbed`,
+  по зерну (рисует рабочий поток хоста, превью берёт её с сервера), опубликованная — запас ([M5](map-roadmap.md), `data/mapgen.json`). Служебные — `proving-ground`, `duel-testbed`,
   `skirmish-1`; `data/frontier-50|100.json` — старые партии. Старт места — 600 кредитов и 600 металла.
 - **Край карты** — `mosaicClip` ядра (проходы и оба рендера), закреплён в `GameState.mapEdge`.
   `edge: "hull"` — контур в 0.6 шага от крайних центров, без поля — рамка 5%; контур везде, кроме
@@ -352,7 +342,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   посев закрепляет его в `GameState.pricing`. Производство, UI и боты используют `matchUnitCost`, `matchCost` и
   `matchResearchCost` (исследования: цена партии × `researchCost` 0.5 — половина, TT-5.1).
   В новых основных партиях наземные юниты, включая десант челноков, стоят ×10 от прежней цены. Постройка занимает
-  вдвое больше времени, чем в каталоге. Заказы хранят срок в `durationHours`. Sector Zero и старые партии — свои цены.
+  вдвое больше времени, чем в каталоге. Заказы хранят срок в `durationHours`. У старых партий остаются закреплённые цены.
 - **Металлодобыча** — одна цепочка `mine` (12/18/27 металла в игровой час); `mine_t1/mine_t2`
   помечены `retired`: новые заказы запрещены, старые постройки работают.
 - **Очки построек.** `provinceBuildingScore` делит `scoreValue × level` планеты на закреплённый
@@ -361,14 +351,13 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 ## 7. Игровой клиент (`game-client/`)
 
-Один код на соло, сеть и Sector Zero; сборки различают `__PLAYER_BUILD__` и `__SECTOR_ZERO_ONLY__`.
-Игроцкая страница игры — сеть и обучение: соло только в тестовых сборках, вход в Sector Zero вырезан
+Один код для соло и сети. Клиент игрока выбирается флагом `__PLAYER_BUILD__`.
+В клиенте игрока доступны сеть и обучение, в тестовой сборке также есть соло
 (`buildStrip.mjs`, 2026-11-25). Правила экранов — в `decisions/` (тест рядом); здесь — кто чем владеет.
 
 **Сборка и страницы.**
 - `pnpm run build:game` (`game-client/build.mjs`) пишет в `game-client/dist/` дев `void-dominion.html`,
-  `void-dominion-player.html`, `void-dominion-admin.html`, тестовую `sector-zero-dev.html`, `served/`,
-  `yandex/`; в сборке игрока нет тест-режима, песочницы, дев-забега и Sector Zero (отложен от прода).
+  `void-dominion-player.html`, `void-dominion-rustore.html`, `void-dominion-admin.html` и `served/`.
 - `game-client/netserver.ts` отдаёт игру на `/` и `/game/:matchId`, тестовую сборку на `/dev`.
   Из `dist/served/` медиа идут через `/assets/<имя>`. Однофайловый HTML работает с диска и входит в APK.
 - `src/bootstrap.ts` загружает площадку, язык и флаги баланса до импорта `main.ts`. Плашка «Игра в разработке» живёт в `decisions/devNotice.ts`.
@@ -401,7 +390,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   `*Html`. Владельцы: экран подключения — `connectScreen.ts`, настройки — `settingsView.ts` /
   `settingsOverlay.ts`, выбор — `sidePanel.ts`, жизненный цикл матча — `matchLifecycle.ts`,
   бой — `battleScreen.ts` + `battleView.ts`, ряды и стрелки — `battleRows.ts` (MSB-12),
-  прогноз — `decisions/battleForecast.ts`, окна экспедиции — `expeditionWindows.ts`, «Технологии» (дерево плиток) — `techTree.ts`.
+  прогноз — `decisions/battleForecast.ts`, «Технологии» (дерево плиток) — `techTree.ts`.
 - От 720 px — консоль ПК и планшета (`holographicUi.ts`, окна — `floatingWindows.ts` в полях
   `WindowInsets`, каркас — `pc-frame.css`, масштаб — `decisions/pcScale.ts`); уже — телефон
   (`mobileHud.ts`, «i» — окно сведений, панель — `decisions/phoneNav.ts`). У видимой нейтральной планеты окно растёт вместе с содержимым, гарнизон показан плитками, «Пинг» расположен рядом со «Шпионами». Тап по развилке — карточка
@@ -460,8 +449,8 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   Ошибки форм обрабатывает `formFeedback.ts`. Позднее пришедший ответ не стирает новую сессию.
 
 **Обучение.** Гайд-матч (`firstMatchTour.ts`, цели `firstGoals.ts`, операция
-`firstMatchOperation.ts`, ожидание на ×3600 — `decisions/lessonPace.ts`) и полигон Sector Zero
-(`trainingTour.ts`, 12 этапов); проводка — `guideFlow.ts`, справочник — `helpCenter.ts`,
+`firstMatchOperation.ts`, ожидание на ×3600 — `decisions/lessonPace.ts`).
+Проводка — `guideFlow.ts`, справочник — `helpCenter.ts`,
 вводные первого контакта — `intros.ts` и `introTrigger.ts`, термины — `termTip.ts`; «пока тебя
 не было» — `buildRecap` (`packages/shared-core/src/util/recap.ts`). План — [onboarding-roadmap.md](onboarding-roadmap.md).
 
@@ -504,24 +493,12 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   Названия коалиций пока формируются из имени основателя, отдельного поля произвольного
   названия нет. Это словарный фильтр, не семантическая модерация; автоматических наказаний нет.
 
-**Sector Zero и прогресс между забегами.**
-- Хозяева: `sectorZeroShell.ts` (меню, подготовка, магазин, ролики), `sectorRun.ts` (забег,
-  засчёт, задачи главы), `sectorProfile.ts` (профиль, облако).
-- Профиль `sector-zero.progress.v1` с печатью (`decisions/profileSeal.ts`), правила —
-  `decisions/sectorZeroProgress.ts`; забег `void.run.v1` запечатан для сида профиля
-  (`decisions/runSeal.ts`). Неподписанный профиль в игру не принимается.
-
-**Площадки: Яндекс Игры, APK, RuStore, ПК.**
-- Контракт `GamePlatform` (`src/platform/types.ts`), адаптеры `web.ts` и `yandex.ts`; `host.ts`
-  берёт Яндекс, только если поднят лоадер SDK ([platform-adapters.md](platform-adapters.md)).
-- Архив `dist/yandex/` — только Sector Zero и один язык; реклама только rewarded
-  (`decisions/adPlacements.ts`), облако — `decisions/cloudSync.ts`.
+**Веб-клиент, APK и RuStore.**
+- Контракт `GamePlatform` (`src/platform/types.ts`) обслуживает веб-адаптер `web.ts`.
 - APK — Capacitor (`mobile/`): подписанные Ed25519 обновления с VPS с прогрессом по байтам
   ([ранбук](../deploy/apk/README.md)), кнопка скачивания — `decisions/apkOffer.ts`.
   VK Rewarded 2111707: диагностика через WebView DevTools; сетевое начисление закрыто
   до подтверждения провайдера ([README](../mobile/README.md)); RuStore закрыт до [решений оператора](security/rustore-preparation.md).
-- ПК — Electron (`desktop/`, [README](../desktop/README.md)): тот же архив Sector Zero, без
-  CI-ленты и Steam.
 
 **Локализация, пульт, телеметрия.**
 - Локали и гейт — §1 и скилл `localization`; игровой клиент берёт все языки (`runtime.ts`).
@@ -590,7 +567,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - **id модулей ядра в двух стилях:** десять в camelCase (`heroEffects`, `seatClaim`,
   `fleetBrood`, `swarm*`, `rocketMines`…), остальные — kebab-case. Переименование — это подъём
   `MODULE_MANIFEST_VERSION` и отказ поднимать сохранённые партии, поэтому стиль не выравнивают.
-- **Часть браузерных роботов пока не блокирует CI** (например, `smoke:net`, `smoke:yandex`).
+- **Часть браузерных роботов пока не блокирует CI** (например, `smoke:net`).
 - **Локали `de`, `pl`, `es` без сторожа полноты:** гейт `i18n.test.ts` сверяет только `ru` и `en`.
 - Продуктовые пробелы (push, баланс основной игры, два клиента, аналитика, эксплуатация) —
   «Главные пробелы» в [readiness.md](readiness.md).
@@ -605,7 +582,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 
 ```bash
 pnpm test               # Vitest; test:watch, test:coverage
-pnpm run build:game      # game-client/dist: dev/player HTML, Sector Zero, served/, yandex/, админка
+pnpm run build:game      # game-client/dist: dev/player/RuStore HTML, served/, админка
 pnpm run site           # сборка + stage-site.mjs → game-client/dist/site (Cloudflare, GAME_SERVER)
 pnpm run host           # прото-сервер с клиентом для теста в LAN; doctor — виден ли порт снаружи
 pnpm run dev:server     # канонический сервер; dev:proto-server — прото-сервер; stack — Compose

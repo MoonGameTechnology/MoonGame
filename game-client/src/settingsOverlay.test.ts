@@ -693,7 +693,7 @@ describe('настройки — окно и обработчики', () => {
     const bars: unknown[] = [];
     const w = wired(
       { setPhoneBar: (bar) => bars.push(bar) },
-      viewOf({ touchOnly: true, phoneBar: ['mail', 'codex', 'trader'] }),
+      viewOf({ touchOnly: true, phoneBar: ['mail', 'codex', 'science'] }),
     );
     w.api.open();
     w.win.tab('controls');

@@ -85,7 +85,6 @@ import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './ma
 import { markUnread, pushMsg, pushOffer } from './messageLog';
 import { isRepeat } from './noteLog';
 import { playerOrder, tellBuild, tellHero, tellIntro, tellSteward } from './orderPipeline';
-import { sectorRunActive } from './sectorRun';
 import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
 import { squadronCallsignOf } from './squadronPanel';
@@ -122,8 +121,6 @@ export interface EventFeedHost {
   techTree(): Repaintable;
   /** Окно боя: держит итог до закрытия. */
   battleWindow(): { ended(battleId: string, text: string): void };
-  /** Чип союзника мигает: встреча — приглашение открыть связь. */
-  pulseAlly(): void;
 }
 
 let game: EventFeedHost;
@@ -718,7 +715,7 @@ export function handleEvents(events: DomainEvent[]) {
           // Противник там один — Рой, и его объявление войны на старте штурма повторяло
           // «Экспедиция начата — Рой уже идёт» служебной строкой с именем фракции игрока.
           // Реплика в треде дипломатии выше остаётся.
-          if (!sectorRunActive) note(`${na} → ${nb}: ${stanceRu(st)}`);
+          note(`${na} → ${nb}: ${stanceRu(st)}`);
         }
         if (diploOpen && diploTab === 'diplo') renderDiplo();
         break;
@@ -1096,33 +1093,6 @@ export function handleEvents(events: DomainEvent[]) {
       case 'pve.boss.spawned':
       case 'pve.boss.slain':
         note(t(`boss.${p.hero as string}.${e.type === 'pve.boss.spawned' ? 'spawned' : 'slain'}`));
-        break;
-      // Глава IV (PVR-7.5): встреча с союзником — связь, общий обзор и приказы. Чип «⬡
-      // Союзник» мигает несколько секунд: сама встреча и есть приглашение открыть связь.
-      case 'ally.contact':
-        if (p.owner !== ME) break;
-        note(t('ally.contact.note'));
-        game.pulseAlly();
-        break;
-      // Глава VI (PVR-8.4, §8.4): доки найдены — своим зрением или зрением союзника. Живой
-      // сигнал общины; адресат — тот, кто получил сведения (`owner`).
-      case 'refuge.found':
-        if (p.owner === ME) note(t('refuge.signal'), p.at as string);
-        break;
-      case 'ally.order.done':
-      case 'ally.order.lost':
-        if (p.by !== ME) break;
-        note(t(e.type === 'ally.order.done' ? 'ally.done' : 'ally.lost'));
-        break;
-      case 'extraction.completed':
-        if (p.owner === ME) note(t('chain.carrier-warning'));
-        break;
-      // Глава V (PVR-9.5): пленный взят или потерян. Доставку объявляет страница комикса.
-      case 'captive.taken':
-        note(t(p.by === ME ? 'captive.taken.note' : 'captive.taken.ally'));
-        break;
-      case 'captive.lost':
-        note(t('captive.lost.note'));
         break;
       // PVR-4.7: осада «Поглощения мира» над СВОИМ миром — начало, срыв и гибель мира. Фраза —
       // по архетипу героя, как у появления босса; отсчёт — тем же часам, что у волн.

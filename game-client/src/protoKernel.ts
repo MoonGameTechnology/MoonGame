@@ -67,44 +67,6 @@ export function matchMode(): string | undefined {
   return matchModeId;
 }
 
-/**
- * Темп перемещения ТЕКУЩЕГО матча (PVR-2.3): множитель на все скорости карты. Лежит рядом
- * с режимом по той же причине — это правило, которое матч получает при рождении. Ставит
- * его ХОСТ забега, а не режим: онлайн-партия на том же `pve_waves` летает на ×1.
- */
-let matchTravelSpeed = 1;
-
-/** Задать темп перемещения матча (`1` — обычный). Зовётся при установке матча, до первого
- *  хода часов; каждая оценка пути на клиенте читает его через тот же `ctx`, что и ядро. */
-export function setMatchTravelSpeed(factor: number): void {
-  matchTravelSpeed = factor;
-}
-
-/**
- * Сила ветерана в ТЕКУЩЕМ матче (VET-6): пережитые бои дают урон и корпус. Та же посадка,
- * что у темпа: правило ставит ХОСТ забега, а не режим — резолюция владельца 2026-09-24
- * «в сетевой только награда, а в Sector Zero — урон, корпус и выплата». Песочница и
- * обучение идут без неё, как сетевая партия.
- */
-let matchVeteranPower = false;
-
-/** Дать ли ветерану силу в бою в этом матче. Зовётся там же, где темп забега. */
-export function setMatchVeteranPower(on: boolean): void {
-  matchVeteranPower = on;
-}
-
-/**
- * Босс штурма в ТЕКУЩЕМ матче (PVR-4.7): Левиафан приходит с последней волной. Правило
- * снова ставит ХОСТ, а не режим — резолюция владельца 2026-09-24: босс только у матёрого
- * (сильного) Роя Sector Zero, а у сетевой партии на том же `pve_waves` сложности нет вовсе.
- */
-let matchPveBoss = false;
-
-/** Звать ли босса в этот матч. Зовётся там же, где темп забега. */
-export function setMatchPveBoss(on: boolean): void {
-  matchPveBoss = on;
-}
-
 export function ctx(now: number, state?: Pick<GameState, 'mapId'>): Context {
   const pinned = networkConfig();
   if (pinned) return { now, data, config: pinned };
@@ -117,9 +79,6 @@ export function ctx(now: number, state?: Pick<GameState, 'mapId'>): Context {
         ? {}
         : victoryFor(state ?? {}),
     ...(matchModeId !== undefined ? { modeId: matchModeId } : {}),
-    ...(matchTravelSpeed !== 1 ? { travelSpeedFactor: matchTravelSpeed } : {}),
-    ...(matchVeteranPower ? { veteranPower: true } : {}),
-    ...(matchPveBoss ? { pveBoss: true } : {}),
   };
   // Единственный дом правила «режим → правила»: пресет победы режима подстилается ПОД
   // победу матча, свою копию слоения здесь не заводим. Отказать он может только на
