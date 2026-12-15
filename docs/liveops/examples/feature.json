@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "startsAt": "2027-02-05T16:00:00Z",
+  "endsAt": "2027-02-07T16:00:00Z",
+  "kind": "feature",
+  "key": "hub_event_tile",
+  "enabled": true,
+  "cohortPercent": 20,
+  "audience": "staff_testers"
+}

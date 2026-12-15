@@ -1,0 +1,20 @@
+Averion LiveOps 0.1 · Проверка артефактов от 14.12.2026
+Основа проекта — MoonGameTechnology/MoonGame, 58328db0aa52dfa313c5eb2b0c8231d22f0f29a9.
+
+Скопируйте docs/liveops в отдельный временный каталог за пределами рабочей копии.
+Из него в среде с Node.js и openapi-spec-validator выполните
+  npm install --ignore-scripts --no-save --no-package-lock ajv@8.20.0 ajv-formats@3.0.1
+  node qa/verify.mjs
+  openapi-spec-validator openapi-game.json
+  openapi-spec-validator openapi-staff.json
+
+Проверено с Node 22.22.1, Ajv 8.20.0, ajv-formats 3.0.1 и openapi-spec-validator 0.9.0.
+Обе спецификации OpenAPI 3.1 приняты валидатором. 67 проверок в qa/checks.txt.
+Проверены пять конфигураций, ответ ленты, негативные примеры, заявленные схемы доступа и заголовки.
+Период и суммарный предел проверяются дополнительно к JSON Schema в скрипте.
+22 контрольные меры. 52 уникальных номера ASVS и уровни проверены по официальному CSV версии 5.0.0.
+Сопоставление мер с требованиями служит ориентиром для ревью. Оно не подтверждает соответствие.
+Источник реестра — https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release
+
+Тесты не обращаются к игровому серверу. Выполнение запросов, параллельность, авторизация,
+сохранность наград, Android, сетевое разделение и восстановление потребуют испытаний реализации.
