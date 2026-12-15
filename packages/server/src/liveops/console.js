@@ -188,7 +188,15 @@ function handle(task) {
     try {
       await task();
     } catch (e) {
-      byId('status').textContent = e.message;
+      byId('status').textContent =
+        {
+          E_STOP: 'Выдача остановлена. Обновите сводку и проверьте спорные заказы.',
+          E_REVIEW: 'У игрока есть спорная покупка. Откройте фильтр «Требуют внимания».',
+          E_UNAVAILABLE: 'Пакет сейчас недоступен. Проверьте цены и общий запрет.',
+          E_CONFLICT: 'Данные изменились или пересекаются условия. Обновите сводку.',
+          E_SESSION: 'Сеанс завершён. Войдите заново.',
+        }[e.message] || e.message;
+      byId('status').scrollIntoView({ block: 'nearest' });
     } finally {
       buttons.forEach((el) => {
         el.disabled = false;
@@ -467,7 +475,7 @@ function renderRows() {
     if (r.spent) card.append(node('small', 'Тестовая трата · −' + shop.spendCost + ' ◆'));
     if (r.disputed)
       card.append(node('p', 'Возврат затронул награду. Новые покупки приостановлены до разбора.'));
-    if (access.role === 'editor') {
+    if (access.role === 'editor' && !shop.stale) {
       const actions = node('nav', '');
       const act = (title, scenario) => {
         const b = node('button', title);
@@ -507,10 +515,17 @@ byId('account').onchange = balance;
 async function exerciseOrder(body) {
   const headers = { 'Idempotency-Key': crypto.randomUUID() };
   const send = () => request('/monetization/exercise', 'POST', body, headers);
-  await send().catch((error) => {
-    if (error instanceof TypeError) return send();
+  try {
+    await send().catch((error) => {
+      if (error instanceof TypeError) return send();
+      throw error;
+    });
+  } catch (error) {
+    await showShop();
+    if (error instanceof TypeError)
+      throw Error('Ответ потерян. Проверьте последние заказы перед повтором.', { cause: error });
     throw error;
-  });
+  }
   byId('search').value = '';
   byId('filter').value = '';
   await showShop();
@@ -524,13 +539,24 @@ byId('buy').onclick = handle(() =>
   }),
 );
 async function showShop() {
-  shop = await request('/monetization');
+  try {
+    shop = await request('/monetization');
+  } catch (error) {
+    if (!byId('shop').hidden) {
+      byId('fresh').textContent = 'Нет связи со сводкой. Последние данные от ' + moment(shop.at);
+      byId('driver').hidden = true;
+      byId('create-offer').replaceChildren();
+      shop.stale = true;
+      renderRows();
+    }
+    throw error;
+  }
   byId('operations').setAttribute('aria-pressed', 'false');
   byId('sales').setAttribute('aria-pressed', 'true');
   byId('shop').hidden = false;
   byId('workspace').hidden = true;
-  byId('why').parentElement.hidden = true;
-  byId('second').hidden = true;
+  byId('why').parentElement.hidden = !['responder', 'security_owner'].includes(access.role);
+  byId('second').hidden = access.role !== 'security_owner';
   byId('fresh').textContent =
     (shop.frozen ? 'Выдачи остановлены · ' : '') + 'Снимок ' + moment(shop.at) + ' · до комиссий';
   byId('kpi').replaceChildren();
