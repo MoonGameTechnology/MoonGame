@@ -68,7 +68,8 @@ function setup(skills: string[]) {
     [b, 100],
     [c, 400],
   ] as const) {
-    Object.assign(s.planets[id]!, {
+    const world = Object.values(s.planets).find((planet) => planet.id === id)!;
+    Object.assign(world, {
       kind: 'planet',
       planetType: home.planetType,
       owner: 'p2',
@@ -193,7 +194,7 @@ it('uses the parked ship for range, aura, and actual presence for salvage', () =
   expect(cast(s, 'scan', c).error).toBe('E_OUT_OF_RANGE');
   expect(cast(s, 'corridor', b).error).toBe('E_FLEET_BUSY');
   const buff = ok(cast(s, 'rally'));
-  const trace = (state: GameState, location: string) =>
+  const trace = (state: GameState, location: string, attackerFleet = 'f1') =>
     kernel
       .traceHooks(
         state,
@@ -201,14 +202,22 @@ it('uses the parked ship for range, aura, and actual presence for salvage', () =
           {
             name: 'combat.damage.parallel',
             base: 0,
-            args: { attacker: 'p1', attackerFleet: 'f1', location },
+            args: { attacker: 'p1', attackerFleet, location },
           },
           { name: 'salvage.share', base: 0.05, args: { playerId: 'p1', location } },
         ],
         ctx(state.time, state),
       )!
       .map((t) => Number(t.value));
-  expect(trace(buff, a)).toEqual([0, 0.05]);
+  expect(trace(buff, a, 'other')).toEqual([0, 0.05]);
+  expect(trace(buff, a)[0]).toBeCloseTo(0.13);
+  const damage = (state: GameState) => Number(kernel.traceHooks(state, [{
+    name: 'combat.damage', base: 100,
+    args: { attacker: 'p1', attackerFleet: 'f1', location: a },
+  }], ctx(state.time, state))?.[0]?.value);
+  const control = structuredClone(buff);
+  mine(control).passives = [];
+  expect(damage(buff)).toBeCloseTo(damage(control) * 1.11);
   expect(trace(buff, b)[0]).toBeCloseTo(0.13);
 });
 
@@ -282,6 +291,18 @@ it('pending refit displays live buttons only and preserves damage on a skill cha
   const end = ok(advance(dock, 2 * HOUR));
   expect(end.fleets.f1!.units[0]!.hp).toBe(ok(advance(s, 2 * HOUR)).fleets.f1!.units[0]!.hp);
   expect(cast(end, 'rally').error).toBeUndefined();
+});
+
+it('refreshes upgraded modules with the same id in legacy refits', () => {
+  const { s, h } = setup(['scan']);
+  h.modules = ['gun'];
+  h.moduleSnapshot = { stars: { gun: 2 }, rarity: {} };
+  const ship = s.fleets.f1!.units[0]!;
+  ship.modules = ['gun'];
+  ship.moduleStars = { gun: 1 };
+  const dock = ok(act(s, 'hero.equip', { heroId: h.id, abilityId: 'rally' }));
+  const end = ok(advance(dock, 2 * HOUR));
+  expect(end.fleets.f1!.units[0]!.moduleStars).toEqual({ gun: 2 });
 });
 
 it('the collection distinguishes a native effect from a card and shows the next improvement', () => {

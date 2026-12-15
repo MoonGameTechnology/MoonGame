@@ -28,7 +28,7 @@ import type {
   ResourceBag,
 } from '../state/gameState';
 import { stacksHaveTrait } from '../data/traits';
-import { heroByFleet, heroPosition } from '../state/heroes';
+import { auraRecipientPosition, heroByFleet, heroPosition } from '../state/heroes';
 import { distance } from '../state/route';
 import { isCapturable } from '../state/sectorKind';
 import { laneIsPublic } from '../state/corridor';
@@ -221,9 +221,9 @@ function passiveApplies(
   if (args.node === undefined) return false;
   if (passive.hook === 'salvage' && hero.fleetId && state.fleets[hero.fleetId]?.location !== args.node) return false;
   const centre = heroPosition(state, hero, now);
-  const nodePlanet = state.planets[args.node];
-  if (!centre || !nodePlanet) return false;
-  return distance(centre, nodePlanet.position) <= passive.params.radius;
+  const recipient = auraRecipientPosition(state, args.node, now, args.fleetId);
+  if (!centre || !recipient) return false;
+  return distance(centre, recipient) <= passive.params.radius;
 }
 
 /** Σ of `owner`'s living heroes' passive bonuses feeding `hook`, for a fleet at a node

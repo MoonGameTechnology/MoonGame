@@ -15,7 +15,7 @@ import { castPursuit, registerPursuit } from './hero/pursuit';
 import { hoursToMs } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type { PlanetId } from '../state/gameState';
-import { heroCapital, heroPosition } from '../state/heroes';
+import { auraRecipientPosition, heroCapital, heroPosition } from '../state/heroes';
 import { trulyClosed, knownClosed } from '../state/rightOfWay';
 import { distance } from '../state/route';
 import { isAllied, isHostile, type DamageHookArgs } from '../util/combat';
@@ -127,10 +127,10 @@ const aura: HeroEffect = ({ heroId, hero, params, owner }, h) => {
  *  HERO-5 `passiveBonus` but for the time-boxed `hero.effect.aura` buffs (`until > now`,
  *  hero within the aura's `radius` of the battle node). Deterministic (insertion order,
  *  addition); expired auras and hero-less matches contribute nothing. */
-function auraBonus(h: HandlerContext, owner: string, at: PlanetId, side: 'attack' | 'defense'): number {
+function auraBonus(h: HandlerContext, owner: string, at: PlanetId, fleetId: string, side: 'attack' | 'defense'): number {
   const heroes = h.state.heroes;
   if (heroes === undefined) return 0;
-  const here = h.state.planets[at]?.position;
+  const here = auraRecipientPosition(h.state, at, h.ctx.now, fleetId);
   if (here === undefined) return 0;
   const now = h.ctx.now;
   let total = 0;
@@ -259,12 +259,12 @@ export const heroEffectsModule: GameModule = {
     api.hook<number>('combat.damage.parallel', (points, args, h) => {
       const { attacker, attackerFleet, location } = (args ?? {}) as DamageHookArgs;
       if (!attackerFleet || !attacker || !location) return points;
-      return points + auraBonus(h, attacker, location, 'attack');
+      return points + auraBonus(h, attacker, location, attackerFleet, 'attack');
     });
     api.hook<number>('combat.mitigation', (points, args, h) => {
       const { defender, defenderFleet, location } = (args ?? {}) as DamageHookArgs;
       if (!defenderFleet || !defender || !location) return points;
-      return points + auraBonus(h, defender, location, 'defense');
+      return points + auraBonus(h, defender, location, defenderFleet, 'defense');
     });
 
     // PSI-LADDER → `combat.damage`, keyed off the side TAKING the hit (`args.defender`)

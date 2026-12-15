@@ -56,3 +56,11 @@ export function heroCapital(state: GameState, hero: Hero) {
   const at = state.capital?.[hero.owner] ?? hero.home;
   return at && state.planets[at]?.owner === hero.owner ? at : undefined;
 }
+
+/** Road battles use a province node for their label, but the fleet is on the road. */
+export function auraRecipientPosition(state: GameState, at: PlanetId, now: number, fleetId?: string) {
+  const fleet = fleetId ? state.fleets[fleetId] : undefined;
+  return fleet && (fleet.edge || fleet.movement)
+    ? fleetPositionAt(state, fleet, now)
+    : state.planets[at]?.position;
+}

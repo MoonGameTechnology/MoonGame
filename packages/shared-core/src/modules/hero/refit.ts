@@ -70,11 +70,14 @@ function restampHeroShip(h: HandlerContext, hero: Hero, fleet: Fleet, oldUnit: s
   const old = fleet.units[index]!;
   // A skill edit is not a hull replacement. Preserve natural repairs during the timer.
   const unit = heroFlagshipUnit(hero, h.ctx.data);
-  if (oldUnit === unit && old.unit === unit &&
+  const sameHull = oldUnit === unit && old.unit === unit &&
       (hero.modules?.length ?? 0) === (old.modules?.length ?? 0) &&
-      (hero.modules ?? []).every((id, i) => old.modules?.[i] === id)) return;
+      (hero.modules ?? []).every((id, i) => old.modules?.[i] === id);
   const { modules: _m, moduleStars: _s, moduleRarity: _r, hp: _hp, ...rest } = old;
-  fleet.units[index] = { ...rest, ...heroShipStack(h, hero, unit) };
+  // A reinstalled module can keep its id but have new stars or rarity.
+  const updated = heroShipStack(h, hero, unit);
+  if (sameHull && old.hp !== undefined) updated.hp = old.hp;
+  fleet.units[index] = { ...rest, ...updated };
 }
 
 /** Куда и почём идёт правка снаряжения героя (п. 1–3 шапки). Отказ — стабильным кодом. */
