@@ -22,12 +22,25 @@ export interface Dock {
   incoming: { id: string; badge: DockBadge; pose: HullPose }[];
 }
 
+export interface Undocking {
+  start: number;
+  from: string;
+  to: string;
+  bearing: number;
+  home: DockBadge;
+  location: string | null;
+  lane?: { from: string; to: string; moving: boolean };
+}
+
 export const CONTACT = 424;
+export const RELEASE = 100;
+const splits = new Map<string, Undocking>();
 const LIFE = 820;
 const docks = new Map<string, Dock>();
 
 export function clearDocking(): void {
   docks.clear();
+  splits.clear();
 }
 
 export function smoothStep(t: number): number {
@@ -35,8 +48,53 @@ export function smoothStep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-// Only a confirmed merge can retire a badge. Both ships must have been drawn
-// in the previous frame. Never infer a merger from a missing fleet in a snapshot.
+function forgetSplit(id: string): void {
+  const cue = splits.get(id);
+  if (!cue) return;
+  splits.delete(cue.from);
+  splits.delete(cue.to);
+}
+
+function stillSplitting(f: Fleet | undefined, cue: Undocking): boolean {
+  if (!f || f.owner !== cue.home.owner || f.battleId || f.location !== cue.location) return false;
+  const lane = f.movement ?? f.edge;
+  if (!cue.lane) return !lane;
+  return (
+    !!lane &&
+    !!f.movement === cue.lane.moving &&
+    lane.from === cue.lane.from &&
+    lane.to === cue.lane.to
+  );
+}
+
+// Validate the pair before computing either anchor. A new order, battle or
+// snapshot may have superseded the split before the first rendered frame.
+export function prepareUndocking(s: GameState, me: string, now: number, detailed: boolean): void {
+  if (!splits.size) return;
+  if (!detailed || !motionOn()) return splits.clear();
+  for (const [id, cue] of splits) {
+    if (id !== cue.from) continue;
+    if (
+      now - cue.start >= LIFE ||
+      cue.home.owner !== me ||
+      !stillSplitting(s.fleets[id], cue) ||
+      !stillSplitting(s.fleets[cue.to], cue)
+    )
+      forgetSplit(id);
+  }
+}
+
+export function undocking(id: string): Undocking | undefined {
+  return splits.get(id);
+}
+
+export function hullReveal(id: string, now: number): number {
+  const cue = splits.get(id);
+  return cue?.to === id ? smoothStep((now - cue.start - RELEASE - 40) / 140) : 1;
+}
+
+// Only confirmed events animate. A missing fleet is not evidence of a merger,
+// and a new contact is not evidence of a split.
 export function noteDocking(
   s: GameState,
   me: string,
@@ -48,19 +106,50 @@ export function noteDocking(
     owner?: string;
     from?: string;
     into?: string;
+    to?: string;
     unobservedBy?: string;
   };
-  if (
-    event.type !== 'fleet.merged' ||
-    !p?.from ||
-    !p.into ||
-    p.owner !== me ||
-    p.unobservedBy === me ||
-    !motionOn()
-  )
+  if (!p?.from || p.owner !== me || p.unobservedBy === me || !motionOn()) return;
+  if (event.type === 'fleet.split') {
+    const source = s.fleets[p.from];
+    const home = previous(p.from);
+    const pose = lastHull(p.from);
+    if (
+      !p.to ||
+      !source ||
+      !home ||
+      home.owner !== me ||
+      !pose ||
+      previous(p.to) ||
+      splits.get(p.from)?.to === p.to
+    )
+      return;
+    const lane = source.movement ?? source.edge;
+    const cue: Undocking = {
+      start,
+      from: p.from,
+      to: p.to,
+      // A hero portrait keeps its badge below the hull, without a radial tether.
+      bearing: home.planet
+        ? Math.atan2(home.ship.y - home.planet.y, home.ship.x - home.planet.x)
+        : pose.angle - Math.PI / 2,
+      home,
+      location: source.location,
+      lane: lane ? { from: lane.from, to: lane.to, moving: !!source.movement } : undefined,
+    };
+    if (!stillSplitting(source, cue) || !stillSplitting(s.fleets[p.to], cue)) return;
+    forgetSplit(p.from);
+    docks.delete(p.from);
+    splits.set(p.from, cue);
+    splits.set(p.to, cue);
+    if (splits.size > 24) forgetSplit(splits.keys().next().value!);
     return;
+  }
+  if (event.type !== 'fleet.merged' || !p.into) return;
   const fleet = s.fleets[p.into];
   if (!fleet || fleet.owner !== me || fleet.movement || fleet.battleId || s.fleets[p.from]) return;
+  forgetSplit(p.from);
+  forgetSplit(p.into);
   const home = previous(p.into);
   const badge = previous(p.from);
   const pose = lastHull(p.from);
@@ -101,18 +190,31 @@ export function activeDock(f: Fleet, now: number): Dock | undefined {
 // its old bearing until contact and ease onto the new slot along the short arc.
 // Drawing and picking use this same anchor. The world position never changes.
 export function dockingAngle(f: Fleet, angle: number): number {
-  if (!docks.has(f.id)) return angle;
+  const split = splits.get(f.id);
+  if (!split && !docks.has(f.id)) return angle;
   const now = performance.now();
-  const dock = activeDock(f, now);
-  if (!dock?.home.planet) return angle;
-  const { planet, ship } = dock.home;
-  const delta = Math.atan2(ship.y - planet.y, ship.x - planet.x) - angle;
-  return (
-    angle +
-    Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - smoothStep((now - dock.start - 350) / 430))
-  );
+  let delta: number;
+  let progress: number;
+  if (split) {
+    // Both slots grow out of the original orbit. On a road the simulation
+    // positions are unchanged and only the badges fan out.
+    const age = now - split.start;
+    delta = split.bearing - angle;
+    progress =
+      split.from === f.id
+        ? smoothStep((age - 45) / 505)
+        : 1 - (1 - Math.min(1, Math.max(0, (age - RELEASE) / 435))) ** 1.85;
+  } else {
+    const dock = activeDock(f, now);
+    if (!dock?.home.planet) return angle;
+    const { planet, ship } = dock.home;
+    delta = Math.atan2(ship.y - planet.y, ship.x - planet.x) - angle;
+    progress = smoothStep((now - dock.start - 350) / 430);
+  }
+  return angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - progress);
 }
 
 export function finishDockFrame(visible: ReadonlyMap<string, DockBadge>, detailed: boolean): void {
+  for (const id of splits.keys()) if (!detailed || !visible.has(id)) forgetSplit(id);
   for (const id of docks.keys()) if (!detailed || !visible.has(id)) docks.delete(id);
 }
