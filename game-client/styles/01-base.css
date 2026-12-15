@@ -589,15 +589,6 @@ body.sheet-open #cmdbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .fleet-cargo thead,.fleet-cargo tr:last-child{color:var(--dim);}
 .fleet-cargo tbody tr{border-top:1px solid rgba(168,212,230,.14);}
 .fleet-cargo th i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;}
-/* One table in the real selection sheet. Keep the command row reachable on short screens. */
-@media (min-height: 540px){
-  body.mobile-ui #mobile-sheet:not(.expanded,.choosing,.more-open,.order-mode) #side:has(.pscroll > .holdmeters){display:flex!important;}
-  body.mobile-ui #mobile-sheet:not(.expanded) #side .pscroll:has(> .holdmeters){max-height:24dvh;padding:0 10px;}
-  body.mobile-ui #mobile-sheet:not(.expanded) #side .pscroll:has(> .holdmeters) > :not(.holdmeters){display:none!important;}
-  body.mobile-ui #mobile-sheet:not(.expanded) .holdmeters{margin:0;padding:4px 2px;background:none;border:0;gap:3px;}
-  body.mobile-ui #mobile-sheet:not(.expanded) .fleet-cargo :is(th,td){padding-block:1px;}
-  body.mobile-ui #mobile-sheet:not(.expanded) .holdmeter-track{margin:3px 0;}
-}
 .chip-gold{flex:0 0 auto;padding:3px 8px;font-size:var(--fs-caption);cursor:pointer;color:#ffd76a;
   background:rgba(255,215,106,.08);border:1px solid rgba(255,215,106,.45);border-radius:4px;white-space:nowrap;}
 .chip-gold:hover{background:rgba(255,215,106,.18);box-shadow:0 0 8px rgba(255,215,106,.25);}
