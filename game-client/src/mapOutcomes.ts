@@ -1,4 +1,5 @@
 import type { DomainEvent, Fleet, GameState } from '../../packages/shared-core/src/index';
+import { clearFleetLosses, drawFleetLosses, lossPlaying, receiveFleetLosses } from './fleetLosses';
 import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
 import { clearMissileBursts, drawMissileBursts, receiveMissileBursts } from './missileBursts';
 import { fleetAnchor } from './fleetGeometry';
@@ -49,6 +50,7 @@ export function clearMapOutcomes(): void {
   clearGroundRounds();
   clearAircraftImpacts();
   clearMissileBursts();
+  clearFleetLosses();
 }
 
 /** The fleet card always shows the server total. Its map badge lands with the arriving silhouette. */
@@ -74,6 +76,7 @@ function add(cue: Cue): void {
 export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent[]): void {
   const at = performance.now();
   receiveMissileBursts(events, me, at);
+  receiveFleetLosses(s, me, events, at);
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
@@ -122,7 +125,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
             ? ref.ref.fleetId
             : undefined
           : endings.get(p.battleId)?.[i];
-        if (!fleetId) continue;
+        if (!fleetId || lossPlaying(fleetId)) continue;
         const f = s.fleets[fleetId],
           seen = seenInBattle.get(fleetId);
         if (
@@ -184,6 +187,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
 export function drawMapOutcomes(s: GameState, ctx: CanvasRenderingContext2D, now: number): void {
   drawAircraftImpacts(ctx, now);
   drawMissileBursts(ctx, now);
+  drawFleetLosses(ctx, now);
   for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i]!,
       t = Math.max(0, now - cue.at) / (cue.fx.kind === 'launch' ? LAUNCH_LIFE : 900);

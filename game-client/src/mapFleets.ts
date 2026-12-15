@@ -20,6 +20,7 @@ import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
 import { mapHullCount, rememberFightingFleet } from './mapOutcomes';
+import { beginFleetFrame, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
 import { battleScreenPoint, clashBadgeSide, prepareRoadClashes, rememberApproach, roadClash, smooth, spaceApproaches } from './roadClash';
@@ -265,6 +266,7 @@ export function fleetBadgeBox(id: string): { x: number; y: number; w: number; h:
 
 /** Флоты: светящиеся корпуса на кольце орбиты (стоящие) или вдоль дороги, и портреты героев. */
 export function drawFleets(now: number, lod: MapLod): void {
+  beginFleetFrame();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -323,7 +325,8 @@ export function drawFleets(now: number, lod: MapLod): void {
     // ней): пунктирный ромб цвета владельца под корпусом.
     if (ambushOf(s, f)) drawAmbushMark(cx, A.x, A.y, rgba(col, 0.85));
     // Aircraft aboard never inflate the combat hull count.
-    const showBadge = lod.showFleetCounts && !isEmplacementFleet(f, data);
+    const mobile = !isEmplacementFleet(f, data);
+    const showBadge = lod.showFleetCounts && mobile;
     const ships = showBadge ? mapHullCount(f.id, emblemTally(f.units, [], isShuttle).ships, now) : 0;
     // Фаза от ХЭША идентификатора, а не от его длины (`pulseFx.ts`, правило 2): у
     // «p1-1» и «p2-3» длина одна, и все флоты матча заводили двигатели в такт.
@@ -366,6 +369,8 @@ export function drawFleets(now: number, lod: MapLod): void {
     const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S');
+    if (dom && mobile && motionOn())
+      rememberHull(f, A, shape, col, domK * (detail < 0.5 ? 0.8 : 1), detail >= 0.5);
     // На удалении остаётся внешний контур ТОГО ЖЕ корпуса. Внутренняя детализация,
     // карго и счёт плавно исчезают, но фрегат не превращается в общий треугольник.
     if (detail < 1) {

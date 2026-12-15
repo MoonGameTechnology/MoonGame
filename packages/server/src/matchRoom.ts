@@ -25,6 +25,7 @@ import type {
 } from '@void/shared-core';
 import {
   blocksTreatyOrder,
+  terminalCasualties,
   CLIENT_ACTION_TYPES,
   diffState,
   hashState,
@@ -2149,6 +2150,7 @@ export class MatchRoom {
     // раньше, ни сейчас, и аудиторию им дают только их же события (замечание Codex на
     // #1408 — первый залп скрытого перехвата добивал флот, и стороны не узнавали о бое).
     const flash = this.projection.flashBattles(events, this.stateValue);
+    const finalLosses = terminalCasualties(events);
     const deltaBytes: Record<PlayerId, number> = {};
     for (const [playerId, playerPeers] of this.peers) {
       // Broadcast is BEST-EFFORT and per-player isolated: computing one player's fogged
@@ -2170,7 +2172,7 @@ export class MatchRoom {
           if (this.projection.inVisionBloc(this.stateValue, playerId, owners)) battles.add(id);
         const visibleEvents = events
           .filter((e) => eventVisibleTo(e, playerId, identify, battles, this.stateValue.fleets))
-          .map(e => redactEvent(e, identify, playerId));
+          .map(e => redactEvent(e, identify, playerId, finalLosses.has(e) ? baseline.fleets : undefined));
         if (
           cause &&
           playerId !== cause.actor &&
