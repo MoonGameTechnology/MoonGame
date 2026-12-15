@@ -221,7 +221,7 @@ export const mergeFleet = (playerId: string, from: string, into: string) =>
 export const splitFleet = (
   playerId: string,
   fleetId: string,
-  take: Array<{ unit: string; modules?: string[]; count: number }>,
+  take: Array<{ unit: string; modules?: string[]; moduleKey?: string; count: number }>,
   takeLanding?: Array<{ unit: string; count: number }>,
 ) => act(playerId, 'fleet.split', { fleetId, take, ...(takeLanding ? { takeLanding } : {}) });
 export const buildBuilding = (playerId: string, planetId: string, building: string) =>
