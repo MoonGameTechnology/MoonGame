@@ -1135,6 +1135,7 @@ function project(
     delete player.arsenal; // what an enemy CAN build is strategic intel (ARS-3)
     delete player.speedup; // how much a rival has paid to hurry is owner-private (TEC-3)
     delete player.territoryTransferReadyAt; // a rival's gift cooldown is owner-private
+    delete player.lastMarketListingAt;
   }
   // Scoreboard: each player's live planet/fleet/unit totals aggregate territory
   // the viewer can't see, so an enemy's `scores` line is fog-sensitive intel

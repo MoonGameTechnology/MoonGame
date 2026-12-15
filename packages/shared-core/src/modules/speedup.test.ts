@@ -259,3 +259,16 @@ describe('карточки в партии (TEC-6)', () => {
     expect(code(kernel.applyAction(state, act('card.resources', { resource: 'credits', hours: 1 }), ctx(24 * HOUR)))).toBe('E_BAD_PAYLOAD');
   });
 });
+
+it('charges fixed cards by the amount received even when the item carries a shorter duration', () => {
+  const { state } = building(0, HOUR);
+  const c = { ...ctx(HOUR), data: { ...data, timeValue: { ...data.timeValue, resourceCardUnitsPerHour: 400 } } };
+  const use = (s: GameState, units: number, hours: number) =>
+    kernel.applyAction(s, act('card.resources', { resource: 'metal', units, hours }), c);
+  const two = ok(use(ok(use(state, 100, 5 / 60)), 100, 5 / 60));
+  const one = ok(use(state, 200, 0.5));
+  expect(two.players.p1!.speedup).toEqual(one.players.p1!.speedup);
+  expect(two.players.p1!.resources).toEqual(one.players.p1!.resources);
+  expect(code(use(two, 100, 5 / 60))).toBe('E_SPEEDUP_BUDGET');
+  expect(code(use(state, 5000, 5 / 60))).toBe('E_SPEEDUP_BUDGET');
+});

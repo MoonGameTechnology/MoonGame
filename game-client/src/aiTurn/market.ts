@@ -1,4 +1,4 @@
-/** РЫНОК В ХОДЕ БОТА (SLIM-3): свои лоты по таблице цен и одна выгодная чужая сделка. */
+/** Session market. Use a single gross price for both sides, including the seller's fee. */
 import {
   MARKET_COMMISSION,
   marketMinUnitPrice,
@@ -6,122 +6,100 @@ import {
   type MarketSide,
   type Player,
 } from '../../../packages/shared-core/src/index';
-import { marketList, marketTake } from '../../../decisions/actions';
+import { goodsBlocked } from '../../../packages/shared-core/src/state/treaties';
+import { marketCancel, marketList, marketTake } from '../../../decisions/actions';
 import { data } from '../gameData';
 import type { AiTurn } from './turn';
 
-/**
- * Что СИЛЬНЫЙ БОТ думает про каждый торгуемый товар (AI-BAL-9): сколько держит про запас
- * (`keep`), почём готов купить (`bid`) и почём отдать (`ask`).
- *
- * Одна таблица на ВСЮ торговлю — и на выставление своих лотов, и на снятие чужих.
- * Держать оценку в двух местах нельзя: бот, который выставляет лот по одной цене, а
- * чужой снимает по другой, торгует сам против себя, и первым признаком была бы не
- * ошибка, а тихо изменившийся баланс.
- *
- * Товар без `ask` бот не продаёт (металл он тратит быстрее всех и отдавать его незачем).
- * Микроэлектроника, еда и энергия торгуются в обе стороны: микроэлектроника гейтит крейсера
- * и артиллерию (`ECON-7`), а производится фабрикатором, которого у соперника может не быть;
- * еда с BAL-3 входит в цену наземных войск, энергия — кораблей, исследований и тяжёлых
- * построек, а родятся они на разных мирах. Это ровно тот случай, когда у одного излишек, а у
- * другого нехватка. Пока еду и энергию никто не покупал, их лоты на продажу умирали
- * нетронутыми. Рабочий запас еды и энергии — под очередной заказ, а не под одно содержание.
- */
-type TradeQuote = { keep: number; bid?: number; ask?: number };
-const TRADE_BOOK: Record<string, TradeQuote> = {
-  metal: { keep: 80, bid: 3 },
-  microelectronics: { keep: 40, bid: 3, ask: 2 },
-  food: { keep: 200, bid: 3, ask: 3 },
-  energy: { keep: 200, bid: 3, ask: 3 },
-};
-function quote(good: string): TradeQuote | undefined {
-  const base = TRADE_BOOK[good];
-  if (!base) return;
+const STOCK: Record<string, number> = { metal: 80, microelectronics: 40, food: 200, energy: 200 };
+const CREDIT_RESERVE = 300;
+const LISTING_PAUSE = 12 * 3_600_000;
+const MIN_LOT = 20;
+const MAX_SIMILAR = 2;
+
+function quote(good: string) {
+  const keep = Object.hasOwn(STOCK, good) ? STOCK[good] : undefined;
+  if (keep === undefined) return;
   const floor = marketMinUnitPrice(data, good);
-  return {
-    keep: base.keep,
-    bid: base.bid === undefined ? undefined : Math.max(base.bid, floor),
-    ask: base.ask === undefined ? undefined : Math.max(base.ask, floor),
-  };
+  // Never sell metal. For other goods keep at least the reference price after fees.
+  const ask = good === 'metal' ? undefined : Math.ceil(floor / (1 - MARKET_COMMISSION));
+  return { keep, ask, bid: ask ?? floor };
 }
 
-/** Столько кредитов бот НЕ тратит на рынке — казна нужна стройке и войскам. */
-const TRADE_CREDIT_FLOOR = 300;
-
-// Trade on the session market: a bot liquidates its surplus goods (food/energy/
-// microelectronics) into the credits it always needs, and — when flush — bids for the
-// goods it is short of. One open lot per resource so it doesn't
-// spam. Prices and working stocks come from ONE table (`TRADE_BOOK`).
+/** One market action per turn. Prefer a fill to adding another row to the public book. */
 export function marketOrders(bot: AiTurn, pl: Player): void {
   const { state, ai, out, skilled } = bot;
   const lots = state.market ?? [];
-  const hasLot = (side: MarketSide, resource: string): boolean =>
-    lots.some((l) => l.owner === ai && l.side === side && l.resource === resource);
   const stock = (good: string): number => pl.resources[good] ?? 0;
-  // Порядок обхода — по ключам таблицы, а не по перебору казны: раскладка объекта
-  // `resources` зависит от истории начислений, и один сид разыгрался бы по-разному.
-  const goods = Object.keys(TRADE_BOOK);
-  for (const good of goods) {
-    const book = quote(good)!;
-    const have = stock(good);
-    // NPC на слабом профиле получает прежний набор лотов: излишки на продажу и заявка на
-    // металл. Заявка на микроэлектронику — из блока AI-BAL, она у обычных мест.
-    const bid = skilled || good === 'metal' ? book.bid : undefined;
-    if (book.ask !== undefined && have >= book.keep + 40 && !hasLot('sell', good)) {
-      out.push(marketList(ai, 'sell', good, Math.floor((have - book.keep) / 2), book.ask));
-    }
-    if (
-      bid !== undefined &&
-      have < book.keep &&
-      stock('credits') > TRADE_CREDIT_FLOOR &&
-      !hasLot('buy', good)
-    ) {
-      out.push(marketList(ai, 'buy', good, 30, bid));
+  const cash = stock('credits') - CREDIT_RESERVE;
+  const own = lots.filter((lot) => lot.owner === ai);
+  // The steward may be managing a human seat. Never cancel its owner's manual orders.
+  if (pl.ai || pl.npc || bot.settling) {
+    const stale = own.find((lot) => {
+      const book = quote(lot.resource);
+      if (!book) return false;
+      const have = stock(lot.resource);
+      return lot.side === 'buy' ? have >= book.keep : have < book.keep;
+    });
+    if (stale) {
+      out.push(marketCancel(ai, stale.id));
+      return;
     }
   }
-  // ═══ СИЛЬНЫЙ БОТ (AI-BAL-9): БОТ СНИМАЕТ ЧУЖИЕ ЛОТЫ ═══
-  // Диагноз кирпича: `market.take` не звал НИКТО — за прогон ровно ноль сделок. Лоты
-  // выставлялись, книга наполнялась и умирала нетронутой, а значит межигроковая
-  // экономика (торговля, ценовое давление, эмбарго, комиссия-сток) не меряется вовсе.
-  //
-  // Правило симметрично собственным лотам и берёт цены из той же таблицы: чужой `sell`
-  // снимается, когда товар нужен и просят не дороже своего `bid`; чужой `buy`
-  // исполняется, когда товар в излишке и ЧИСТАЯ выручка не ниже своего `ask`. «Чистая»
-  // тут не педантизм: комиссия ядра (`MARKET_COMMISSION`, 15% и она СГОРАЕТ) снимается
-  // с получателя кредитов, поэтому сравнение с валовой ценой систематически завышало бы
-  // выгоду — бот отдавал бы товар дешевле, чем сам его оценивает.
-  //
-  // Эмбарго зеркалится ЗДЕСЬ, хотя судит его ядро: `market.take` от игрока, на которого
-  // владелец лота обиделся, отбивается `E_EMBARGO` — и без проверки бот сыпал бы этим
-  // отказом каждые два часа на один и тот же лот. Правило то же самое (`botEmbargoes`),
-  // взятое из общего места, а не переписанное здесь второй копией.
-  let best: { id: string; qty: number; gain: number } | null = null;
+
+  let best: { id: string; qty: number; gain: number } | undefined;
   for (const lot of skilled ? lots : []) {
-    if (lot.owner === ai || lot.amount <= 0) continue;
-    if (botEmbargoes(state, lot.owner, ai)) continue;
+    if (lot.owner === ai || state.players[lot.owner]?.status !== 'active' || lot.amount <= 0) continue;
     const book = quote(lot.resource);
-    if (!book) continue;
+    if (!book || botEmbargoes(state, lot.owner, ai)) continue;
+    const buying = lot.side === 'sell';
+    if (goodsBlocked(state, buying ? lot.owner : ai, buying ? ai : lot.owner, lot.resource)) continue;
     const have = stock(lot.resource);
     let qty: number;
     let gain: number;
-    if (lot.side === 'sell') {
-      if (book.bid === undefined || lot.price > book.bid || have >= book.keep) continue;
-      const affordable = Math.floor((stock('credits') - TRADE_CREDIT_FLOOR) / lot.price);
-      qty = Math.min(lot.amount, book.keep - have, affordable);
+    if (buying) {
+      if (lot.price > book.bid) continue;
+      qty = Math.floor(Math.min(lot.amount, book.keep - have, cash / lot.price));
       gain = (book.bid - lot.price) * qty;
     } else {
-      if (book.ask === undefined) continue;
-      const net = lot.price * (1 - MARKET_COMMISSION);
-      if (net < book.ask) continue;
-      qty = Math.min(lot.amount, have - book.keep);
-      gain = (net - book.ask) * qty;
+      if (book.ask === undefined || lot.price < book.ask) continue;
+      qty = Math.floor(Math.min(lot.amount, have - book.keep));
+      gain = (lot.price - book.ask) * (1 - MARKET_COMMISSION) * qty;
     }
     if (qty <= 0) continue;
-    // Одна сделка за тик — как одна стройка за тик. Тай-брейк по id: выгода легко
-    // совпадает у двух лотов, а порядок массива книги зависит от истории заказов.
-    if (best === null || gain > best.gain || (gain === best.gain && lot.id < best.id)) {
+    if (!best || gain > best.gain || (gain === best.gain && lot.id < best.id)) {
       best = { id: lot.id, qty, gain };
     }
   }
-  if (best !== null) out.push(marketTake(ai, best.id, best.qty));
+  if (best) {
+    out.push(marketTake(ai, best.id, best.qty));
+    return;
+  }
+  if (own.length || (pl.lastMarketListingAt !== undefined && state.time - pl.lastMarketListingAt < LISTING_PAUSE)) return;
+  // History is chronological and survives a restart. No timer or hidden bot flag is needed.
+  const history = state.marketHistory ?? [];
+  const recent = new Set<string>();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const fill = history[i]!;
+    if (state.time - fill.at >= LISTING_PAUSE) break;
+    if (fill.buyer === ai || fill.seller === ai) recent.add(fill.resource);
+  }
+
+  // Compete only for a material shortfall or surplus, never for a one-unit fluctuation.
+  // Limit duplicate public offers across seats, including when humans already offer enough.
+  let choice: { side: MarketSide; good: string; qty: number; price: number; urgency: number } | undefined;
+  for (const good of Object.keys(STOCK)) {
+    const { keep, bid, ask } = quote(good)!;
+    const excess = stock(good) - keep;
+    const side = excess < 0 ? 'buy' : 'sell';
+    if (recent.has(good)) continue;
+    const price = side === 'buy' ? (skilled || good === 'metal' ? bid : undefined) : ask;
+    if (price === undefined) continue;
+    const qty = Math.floor(side === 'buy' ? Math.min(-excess, 80, cash / price) : Math.min(excess / 2, 200));
+    if (qty < MIN_LOT) continue;
+    if (lots.filter((lot) => lot.resource === good && lot.side === side).length >= MAX_SIMILAR) continue;
+    const urgency = Math.min(qty, 40) / keep;
+    if (!choice || urgency > choice.urgency) choice = { side, good, qty, price, urgency };
+  }
+  if (choice) out.push(marketList(ai, choice.side, choice.good, choice.qty, choice.price));
 }

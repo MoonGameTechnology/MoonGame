@@ -35,7 +35,7 @@ import { canAfford, payCost } from '../util/treasury';
  *    hard-coded four goods, which made adding a tradable resource a code change and
  *    left the currency tradable-for-itself here.
  * 3. Both sides must meet the catalog minimum per unit before anything enters escrow.
- *    Catalogs predating per-good minimums use their original one-credit floor.
+ *    The optional ceiling also applies to fills. Old catalogs omit it.
  * 4. **An embargo blocks the fill, not the listing.** Asked through the
  *    `market.embargo` capability, with the base default "nobody embargoes anybody" —
  *    a host with no provider degrades gracefully (invariant #3). The copy called the
@@ -57,6 +57,11 @@ const MAX_OPEN_ORDERS = 20;
 
 export function marketMinUnitPrice(data: GameData, resource: string): number {
   return data.market.minUnitPrices?.[resource] ?? 1;
+}
+
+export function marketMaxUnitPrice(data: GameData, resource: string): number | undefined {
+  const factor = data.market.maxPriceFactor;
+  return factor === undefined ? undefined : marketMinUnitPrice(data, resource) * factor;
 }
 
 function findOrder(state: GameState, id: string): MarketOrder | undefined {
@@ -86,10 +91,27 @@ function embargoed(h: HandlerContext, a: string, b: string): boolean {
   return cap ? cap.embargoed(h.state, a, b) : false;
 }
 
+/** Both cancellation paths release only the remaining escrow. */
+function refund(h: HandlerContext, o: MarketOrder): void {
+  if (o.side === 'sell') credit(h.state, o.owner, o.resource, o.amount);
+  else credit(h.state, o.owner, MONEY, o.amount * o.price);
+  h.emit('market.cancelled', {
+    id: o.id, owner: o.owner, side: o.side, resource: o.resource, amount: o.amount,
+  });
+}
+
 export const marketModule: GameModule = {
   id: 'market',
-  version: '2.3.0',
+  version: '2.4.0',
   setup(api) {
+    api.on('player.eliminated', (event, h) => {
+      const { playerId } = event.payload as { playerId: string };
+      const closing = h.state.market?.filter(o => o.owner === playerId);
+      if (!closing?.length) return;
+      h.state.market = h.state.market!.filter(o => o.owner !== playerId);
+      for (const order of closing) refund(h, order);
+    });
+
     api.onAction('market.list', (action, h) => {
       const p = action.payload as {
         side?: unknown;
@@ -111,8 +133,10 @@ export const marketModule: GameModule = {
       if (!isTradable(h.ctx.data, p.resource)) return h.reject('E_UNKNOWN_RESOURCE'); // rule 2
       if (p.price < marketMinUnitPrice(h.ctx.data, p.resource)) return h.reject('E_MARKET_PRICE_TOO_LOW');
 
+      const ceiling = marketMaxUnitPrice(h.ctx.data, p.resource);
+      if (ceiling !== undefined && p.price > ceiling) return h.reject('E_MARKET_PRICE_TOO_HIGH');
       const owner = h.state.players[action.playerId];
-      if (!owner) return h.reject('E_FORBIDDEN');
+      if (owner?.status !== 'active') return h.reject('E_FORBIDDEN');
       const open = (h.state.market ?? []).reduce(
         (n, o) => (o.owner === action.playerId ? n + 1 : n),
         0,
@@ -121,6 +145,7 @@ export const marketModule: GameModule = {
       const escrow = escrowOf(p.side, p.resource, amount, p.price);
       if (!canAfford(owner.resources, escrow)) return h.reject('E_INSUFFICIENT');
       payCost(owner.resources, escrow);
+      owner.lastMarketListingAt = h.ctx.now;
 
       const seq = (h.state.marketSeq ?? 0) + 1;
       h.state.marketSeq = seq;
@@ -150,11 +175,15 @@ export const marketModule: GameModule = {
       const o = findOrder(h.state, p.id);
       if (!o) return h.reject('E_NO_ORDER');
       if (o.owner === action.playerId) return h.reject('E_OWN_ORDER'); // can't fill your own
+      const ceiling = marketMaxUnitPrice(h.ctx.data, o.resource);
+      if (ceiling !== undefined && o.price > ceiling) return h.reject('E_MARKET_PRICE_TOO_HIGH');
+      const taker = h.state.players[action.playerId];
+      if (taker?.status !== 'active' || h.state.players[o.owner]?.status !== 'active') {
+        return h.reject('E_FORBIDDEN');
+      }
       const [seller, buyer] = o.side === 'sell' ? [o.owner, action.playerId] : [action.playerId, o.owner];
       if (goodsBlocked(h.state, seller, buyer, o.resource)) return h.reject('E_EMBARGO');
       if (embargoed(h, o.owner, action.playerId)) return h.reject('E_EMBARGO'); // rule 4
-      const taker = h.state.players[action.playerId];
-      if (!taker || !h.state.players[o.owner]) return h.reject('E_FORBIDDEN');
       const qty = Math.min(o.amount, Math.floor(p.amount ?? o.amount));
       if (!(qty > 0)) return h.reject('E_BAD_PAYLOAD');
 
@@ -196,17 +225,8 @@ export const marketModule: GameModule = {
       if (o.owner !== action.playerId) return h.reject('E_FORBIDDEN');
       // Fail-secure: no owner row → reject, never burn the escrow silently.
       if (!h.state.players[action.playerId]) return h.reject('E_FORBIDDEN');
-      // Refund the untouched escrow, fee-free (rule 1).
-      if (o.side === 'sell') credit(h.state, o.owner, o.resource, o.amount);
-      else credit(h.state, o.owner, MONEY, o.amount * o.price);
       h.state.market = (h.state.market ?? []).filter((x) => x.id !== o.id);
-      h.emit('market.cancelled', {
-        id: o.id,
-        owner: o.owner,
-        side: o.side,
-        resource: o.resource,
-        amount: o.amount,
-      });
+      refund(h, o);
     });
   },
 };

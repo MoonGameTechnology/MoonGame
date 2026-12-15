@@ -238,8 +238,9 @@ async function pay(
   if (!room) return refuse(404, 'E_NO_MATCH');
   try {
     // The fingerprint above stays tied to the inventory item across deployments.
-    if (order.type === 'card.resources' && room.rulesCatalog && !room.rulesCatalog.view?.fixedResourceCards) {
-      order = { ...order, hours: resourceCardHours(String(order.terms.resource), order.hours, order.units, room.liveContext().data.timeValue, false) };
+    if (order.type === 'card.resources') {
+      const fixed = !room.rulesCatalog || room.rulesCatalog.view?.fixedResourceCards === true;
+      order = { ...order, hours: resourceCardHours(String(order.terms.resource), order.hours, order.units, room.liveContext().data.timeValue, fixed) };
     }
     const spent = order.card
       ? await deps.ledger.spendCard(who.accountId, {

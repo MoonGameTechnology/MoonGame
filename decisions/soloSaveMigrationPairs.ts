@@ -717,6 +717,11 @@ export const HERO_RULES_SOLO_MIGRATION = after(ATTACK_PATH_SOLO_MIGRATION, {
 // Diplomacy rules and removal of manual hero recall change no saved fields.
 export const TREATY_RULES_SOLO_MIGRATION = after(HERO_RULES_SOLO_MIGRATION, { toRules: '0f7c1d68f40c3a' });
 
+// No saved fields change. Orders keep their escrow and can still be cancelled.
+export const MARKET_BUDGET_SOLO_MIGRATION = after(TREATY_RULES_SOLO_MIGRATION, {
+  toData: '0.1.117', toDataHash: '0cdaf73463ba7e', toRules: '014347bdb720d3',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -815,4 +820,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   ATTACK_PATH_SOLO_MIGRATION,
   HERO_RULES_SOLO_MIGRATION,
   TREATY_RULES_SOLO_MIGRATION,
+  MARKET_BUDGET_SOLO_MIGRATION,
 ];

@@ -15,7 +15,11 @@ import type { SeatAccounts } from './commanderCredit';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
 import { finalRewardFacts, finalRewardReason } from './matchRewardFacts';
 import { currentSeatAccount } from './playerCareer';
-import { rewardPlayerKey } from './matchRewardProgress';
+import { rewardPlayerKey, type MatchRewardPlayer } from './matchRewardProgress';
+
+function contributionPoints(points: number, row?: MatchRewardPlayer): number {
+  return Math.max(points, row?.battles.length ?? 0, (row?.kills ?? 0) > 0 ? 1 : 0);
+}
 
 type Metrics = Record<'recon' | 'logistics' | 'defense' | 'objectives', number>;
 type Participation = MetaEconomyCatalog['rewards']['participation'];
@@ -103,26 +107,52 @@ export interface MetaRewardDeliveryDeps {
   onError(error: unknown): void;
 }
 
+// Without a catalog (tests, older wiring) presence is not required.
+const defaultThresholds: ParticipationThresholds = {
+  reconPerPoint: 3,
+  logisticsPerPoint: 2,
+  defensePerPoint: 1,
+  objectivesPerPoint: 1,
+  stagePoints: [1, 3],
+};
+
+async function canRewardLike(
+  store: MetaEconomyStore, thresholds: ParticipationThresholds,
+  snapshot: MatchSnapshot, player: string, accountId: string,
+): Promise<boolean> {
+  const { state, matchId, matchRewardProgress: ledger } = snapshot;
+  const seat = state.players[player];
+  if (!ledger || isPrivateMatch(matchId) || state.match.status !== 'ended' ||
+      !state.match.rewards?.[player] || !seat?.seated || seat.ai || seat.npc) return false;
+  const key = rewardPlayerKey(player, seat.claimedAt ?? 0);
+  const row = ledger.players[key];
+  if (!row || row.accountId !== accountId) return false;
+  // The results screen can open before the asynchronous delivery job finishes.
+  // Prefer the sealed facts, otherwise evaluate the same contribution and presence.
+  const saved = await store.receipt(`reward-facts:${JSON.stringify([matchId, accountId])}:final`);
+  if (saved) return (saved.response as MatchRewardFacts).participation === true;
+  const scope = JSON.stringify([matchId, accountId, player, seat.claimedAt ?? 0]);
+  const baseline = snapshot.economyObservations?.[key] ??
+    (await store.receipt(`observation:${scope}`))?.response as EconomyObservation | undefined;
+  const { points } = seatMetrics(snapshot, player, baseline ?? observation(state, player), thresholds);
+  const reason = finalRewardReason(ledger, row, contributionPoints(points(), row),
+    snapshot.clock?.timeScale ?? 1, state.match.endedAt ?? state.time);
+  return reason === 'active' || reason === 'eliminated';
+}
+
 /** Saved snapshots are the durable delivery source. Baselines and issued fact
  *  envelopes are persisted before settlement: a crash in between leaves retryable
  *  facts, never an already-consumed reward claim. Nothing is sent by the client. */
 export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
   matches: MatchStore;
   deliver(snapshot: MatchSnapshot): Promise<void>;
+  canRewardLike(snapshot: MatchSnapshot, player: string, accountId: string): Promise<boolean>;
   sweep(): Promise<void>;
   start(): void;
   stop(): Promise<void>;
 } {
   const now = deps.now ?? Date.now;
-  // Without a catalog (tests, older wiring) presence is not required.
-  const thresholds: Omit<Participation, 'stageDays' | 'finalPresence'> & Partial<Participation> =
-    deps.participation ?? {
-      reconPerPoint: 3,
-      logisticsPerPoint: 2,
-      defensePerPoint: 1,
-      objectivesPerPoint: 1,
-      stagePoints: [1, 3],
-    };
+  const thresholds = deps.participation ?? defaultThresholds;
   // Days already credited by this process; the command receipt is the durable guard.
   const creditedDays = new Set<string>();
   let cursor = '';
@@ -155,7 +185,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
         if (!row || row.accountId !== account || row.previousOrderAt === undefined || row.lastOrderAt === undefined) continue;
         const { points } = metrics(player, snapshot.economyObservations?.[key]);
         const scale = snapshot.clock?.timeScale ?? 1;
-        const reason = finalRewardReason(ledger, row, Math.max(points(), row.battles.length, row.kills > 0 ? 1 : 0),
+        const reason = finalRewardReason(ledger, row, contributionPoints(points(), row),
           scale, state.match.endedAt ?? state.time);
         if ((reason === 'active' || reason === 'eliminated') && row.previousOrderAt >= row.startedAt &&
           row.lastOrderAt - row.previousOrderAt <= ledger.policy.maxAbsenceMs * scale)
@@ -201,7 +231,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
           const ledger = snapshot.matchRewardProgress;
           const row = ledger.players[rewardPlayerKey(player, seat.claimedAt ?? 0)];
           const owned = row?.accountId === accountId ? row : undefined;
-          const contribution = Math.max(points(), owned?.battles.length ?? 0, (owned?.kills ?? 0) > 0 ? 1 : 0);
+          const contribution = contributionPoints(points(), owned);
           const finalReward = finalRewardFacts(ledger, owned, contribution,
             snapshot.clock?.timeScale ?? 1, state.match.endedAt ?? state.time, humans);
           if (Object.values(state.heroes ?? {}).some(hero => hero.stars !== undefined)) {
@@ -386,6 +416,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
   return {
     matches,
     deliver,
+    canRewardLike: (snapshot, player, accountId) => canRewardLike(deps.store, thresholds, snapshot, player, accountId),
     sweep,
     start: () => {
       if (timer) return;

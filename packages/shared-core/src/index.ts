@@ -842,6 +842,7 @@ export {
   marketModule,
   isTradable,
   marketMinUnitPrice,
+  marketMaxUnitPrice,
   MARKET_COMMISSION,
   type MarketEmbargoCapability,
 } from './modules/market';
