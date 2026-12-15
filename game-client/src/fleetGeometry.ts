@@ -37,6 +37,7 @@ import type { OrbitSeats } from '../../decisions/orbitSeats';
 import { nearestSegment } from '../../decisions/pointerPick';
 import { lanePieceT, lanePieces, roadHeading, type ForkMark } from '../../decisions/roadNetwork';
 import { clashPoint } from './battleMark';
+import { planetClashSlot } from './planetClash';
 import { fleetOrigin } from './fleetOrigin';
 import { data } from './gameData';
 import { selFleet, selFleets } from './interaction';
@@ -269,11 +270,11 @@ export function fleetAnchor(f: Fleet): { x: number; y: number; ang: number } | n
   if (f.battleId) {
     const slot = stanceOf(seats.fight(f.battleId, f.location)).get(f.id);
     if (slot) {
-      const r = orbitRingRadius(pl);
+      const { angle, heading, radius } = planetClashSlot(f, slot, orbitRingRadius(pl));
       return {
-        x: pc.x + Math.cos(slot.angle) * r,
-        y: pc.y + Math.sin(slot.angle) * r,
-        ang: slot.heading,
+        x: pc.x + Math.cos(angle) * radius,
+        y: pc.y + Math.sin(angle) * radius,
+        ang: heading,
       };
     }
   }

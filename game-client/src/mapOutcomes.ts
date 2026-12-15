@@ -11,6 +11,7 @@ import { LAUNCH_ARRIVAL, paintMapOutcome, type MapOutcome } from './paintMapOutc
 import { isWingUnit } from './planetSummary';
 import { unitShape } from './unitGlyphs';
 import { clearRoadClashes, noteBattleStart } from './roadClash';
+import { clearPlanetClashes, notePlanetStart } from './planetClash';
 
 type Point = { x: number; y: number };
 const LAUNCH_LIFE = 1400;
@@ -43,6 +44,7 @@ export function clearMapOutcomes(): void {
   cues.length = 0;
   seenInBattle.clear();
   clearRoadClashes();
+  clearPlanetClashes();
   clearGroundRounds();
   clearAircraftImpacts();
 }
@@ -74,7 +76,11 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   for (const e of events) {
     if (e.type === 'battle.started') {
       const { battleId } = e.payload as { battleId: string };
-      if (s.battles[battleId]?.phase === 'orbital') noteBattleStart(battleId, at);
+      const b = s.battles[battleId];
+      if (b?.phase === 'orbital') {
+        noteBattleStart(battleId, at);
+        if (s.planets[b.location]?.kind === 'planet') notePlanetStart(b, at);
+      }
     }
     if (e.type !== 'battle.resolved') continue;
     const p = e.payload as { battleId: string; fleets?: string[] };

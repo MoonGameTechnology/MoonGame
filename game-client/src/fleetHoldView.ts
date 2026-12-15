@@ -68,6 +68,7 @@ export function drawFleetHoldBadge(
   /** Высшая степень «Выслуги» во флоте (`fleetVeteranGrade`); >0 — у числа кораблей шеврон. */
   veteran = 0,
   clashSide = 0,
+  spread = 1,
 ): { x: number; y: number; w: number; h: number } {
   cx.font = FLEET_COUNT_FONT;
   cx.textBaseline = 'middle';
@@ -82,6 +83,12 @@ export function drawFleetHoldBadge(
   const width = countWidth + gutter + meterWidth;
   const height = Math.max(26, meters.length * 12 + 4);
   const box = holdBadgePosition(anchor, planet, width, height);
+  if (spread < 1 && planet) {
+    const incoming = holdBadgePosition(anchor, null, width, height);
+    // Clear the hull horizontally before lifting the readout alongside it.
+    box.x = incoming.x + (box.x - incoming.x) * Math.min(1, spread * 2);
+    box.y = incoming.y + (box.y - incoming.y) * Math.max(0, spread * 2 - 1);
+  }
   if (clashSide) {
     const desired = box.x + clashSide * (width / 2 + 19);
     box.y += Math.abs(clashSide) * (anchor.y + 10 - height / 2 - box.y);
