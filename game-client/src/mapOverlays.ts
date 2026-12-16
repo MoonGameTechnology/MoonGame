@@ -16,7 +16,9 @@ import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-c
 import { getStance, journeyDestination, legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
 import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
-import { queueFlightTag, queueScanLabel, flightEta } from './flightTag';
+import { decoyMarks } from './heroDecoy';
+import { paintDecoy } from './heroDecoyArt';
+import { abilityEta, queueDecoyLabel, queueFlightTag, queueScanLabel, flightEta } from './flightTag';
 import { fleetRouteArrival } from './fleetRouteTime';
 import { drawFlightFormation } from '../../packages/client/src/flightFormation';
 import { drawShipShape } from '../../packages/client/src/shipShapes';
@@ -721,8 +723,7 @@ export function drawAbilityRings(now = performance.now()): AuraField[] {
       if (!hero || !alpha) continue;
       const clockFace = scanProgress(ring.scan.until, hero, ctx(clock, s));
       if (!clockFace) continue;
-      const time = flightEta(clockFace.remaining);
-      const text = time.length === 5 ? '0:' + time : time;
+      const text = abilityEta(clockFace.remaining);
       const tag = { center, radius, text, colour: clockFace.colour, alpha };
       if (clockFace.fraction !== undefined) paintScanArc(game.ctx(), tag, clockFace.fraction);
       queueScanLabel(tag);
@@ -735,6 +736,13 @@ export function drawAbilityRings(now = performance.now()): AuraField[] {
     const effect = auraEffect(ring.aura, ME, clock, now, motionOn());
     fields.push({ ring, effect });
     if (visible(center, radius + 8)) paintAuraRing(game.ctx(), center, radius, effect, glowOn());
+  }
+  for (const mark of decoyMarks(s, ME, clock, now, motionOn())) {
+    const at = world(mark.point);
+    if (!visible(at, 112)) continue;
+    paintDecoy(game.ctx(), at, mark);
+    const alpha = mark.age === undefined ? 1 : smooth((mark.age - 1.1) / 0.32);
+    if (alpha) queueDecoyLabel({ at, text: abilityEta(mark.remaining), alpha });
   }
   return fields;
 }
