@@ -902,6 +902,30 @@ describe('MetaEconomy Sovereign store', () => {
     expect((await f.service.readModel('alice')).sovereigns).toBe(3125 - 180 - 153);
   });
 
+  it('declines old shelf IDs without charges and honours a new card purchase exactly once', async () => {
+    const f = setup();
+    await buyPack(f, 'fund', 'sovereigns_3125');
+    // A client may still be showing the prices from before the catalog update.
+    for (const offerId of ['cards_speed_1h_x5', 'cards_speed_8h', 'cards_resources_4h_x3']) {
+      expect(await f.service.buyOffer('alice', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    for (const offerId of ['corp_style_high_tech', 'corp_backdrop_nebula']) {
+      expect(await f.service.buyCorpStyle('alice', 'corp-1', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    expect(await f.service.sovereignBalance('alice')).toBe(3125);
+    expect((await f.service.corpStyle('corp-1')).owned).toEqual([]);
+    const command = { requestId: 'buy-resources', offerId: 'cards_resources_4h_x3_v2' };
+    const result = await f.service.buyOffer('alice', command);
+    expect(result).toMatchObject({ ok: true, receipt: { sovereignsSpent: 3000 } });
+    expect(await f.service.buyOffer('alice', command)).toEqual(result);
+    expect(await f.service.sovereignBalance('alice')).toBe(125);
+    expect((await f.store.read('alice')).materials).toEqual([
+      expect.objectContaining({ materialId: 'card_resources_4h', quantity: 3, soulbound: true }),
+    ]);
+  });
+
   it('sells personal materials and the season premium track once', async () => {
     const f = setup();
     await buyPack(f, 'pack');
@@ -1035,9 +1059,9 @@ describe('MetaEconomy Sovereign store', () => {
 
 describe('MetaEconomy corporation base styles', () => {
   const buyPack = async (f: ReturnType<typeof setup>) =>
-    f.service.applyEntitlement(f.entitlement('pack', 'sovereigns_1440'));
+    f.service.applyEntitlement(f.entitlement('pack', 'sovereigns_7800'));
   const buy = (f: ReturnType<typeof setup>, requestId: string, corpId = 'corp-1') =>
-    f.service.buyCorpStyle('alice', corpId, { requestId, offerId: 'corp_style_high_tech' });
+    f.service.buyCorpStyle('alice', corpId, { requestId, offerId: 'corp_style_high_tech_v2' });
 
   it('the head pays personal Sovereigns, the corporation owns the style', async () => {
     const f = setup();
@@ -1045,11 +1069,11 @@ describe('MetaEconomy corporation base styles', () => {
     const bought = await buy(f, 'style-1');
     expect(bought).toMatchObject({
       ok: true,
-      receipt: { sovereignsSpent: 490, corpStyle: 'high_tech' },
+      receipt: { sovereignsSpent: 2500, corpStyle: 'high_tech' },
     });
     // A retry is the same receipt and charges once; the style is not the head's own.
     expect(await buy(f, 'style-1')).toEqual(bought);
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 2500);
     expect((await f.store.read('alice')).cosmetics).toEqual([]);
     expect(await f.service.corpStyle('corp-1')).toEqual({
       active: 'standard',
@@ -1063,7 +1087,7 @@ describe('MetaEconomy corporation base styles', () => {
       owned: [],
     });
     expect(await buy(f, 'style-2')).toEqual({ ok: false, code: 'E_ALREADY_OWNED' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 2500);
     // The same request id for another corporation is a different request: refused.
     expect(await buy(f, 'style-1', 'corp-2')).toEqual({
       ok: false,
@@ -1086,20 +1110,20 @@ describe('MetaEconomy corporation base styles', () => {
       ).toEqual({ ok: false, code: 'E_META_OFFER' });
     // A style is bought for a corporation, never through the personal store.
     expect(
-      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_style_high_tech' }),
+      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_style_high_tech_v2' }),
     ).toEqual({ ok: false, code: 'E_META_OFFER' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800);
   });
 
   it('shows a style offer to everyone without deciding who can buy it', async () => {
     const f = setup();
     const offer = (await f.service.readModel('alice')).store!.find(
-      (o) => o.id === 'corp_style_imperial_gothic',
+      (o) => o.id === 'corp_style_imperial_gothic_v2',
     );
     expect(offer).toEqual({
-      id: 'corp_style_imperial_gothic',
+      id: 'corp_style_imperial_gothic_v2',
       category: 'styles',
-      price: 490,
+      price: 2500,
       corpStyle: 'imperial_gothic',
       bought: 0,
     });
@@ -1141,9 +1165,9 @@ describe('MetaEconomy corporation base styles', () => {
     expect(
       await f.service.buyCorpStyle('alice', 'corp-1', {
         requestId: 'bd-1',
-        offerId: 'corp_backdrop_nebula',
+        offerId: 'corp_backdrop_nebula_v2',
       }),
-    ).toMatchObject({ ok: true, receipt: { sovereignsSpent: 290, corpStyle: 'nebula' } });
+    ).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1500, corpStyle: 'nebula' } });
     await buy(f, 'style-1');
     expect((await apply('b1', 'nebula')).ok).toBe(true);
     expect((await apply('b2', 'high_tech')).ok).toBe(true);
@@ -1160,9 +1184,9 @@ describe('MetaEconomy corporation base styles', () => {
     });
     // A backdrop is the corporation's too, never sold through the personal store.
     expect(
-      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_backdrop_ice_moon' }),
+      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_backdrop_ice_moon_v2' }),
     ).toEqual({ ok: false, code: 'E_META_OFFER' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 290 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 1500 - 2500);
   });
 });
 
