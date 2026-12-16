@@ -593,8 +593,14 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.7.0',
+  version: '3.7.1',
   setup(api) {
+    api.on('fleet.merged', (event, h) => {
+      const { from, into } = event.payload as { from: string; into: string };
+      for (const guidance of Object.values(h.state.ordnance?.guidance ?? {})) {
+        if (guidance.fleetId === from) guidance.fleetId = into;
+      }
+    });
     api.onAction('fleet.deployRocketMine', (action, h) => {
       const p = action.payload as { fleetId?: string; mode?: string } | null;
       if (typeof p?.fleetId !== 'string' || (p.mode !== 'any' && p.mode !== 'confirmed'))

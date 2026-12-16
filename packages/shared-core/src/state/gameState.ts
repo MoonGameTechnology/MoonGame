@@ -732,6 +732,11 @@ export interface AssaultLanding {
 }
 
 export interface Fleet {
+  /** Private order. Radar source membership must never enter the player projection. */
+  follow?: { target?: FleetId; sources?: string[]; goal: FleetResume; nextAt: number };
+  /** Viewer-only indicators. Neither value grants sight or speed in the simulation. */
+  markedUntil?: number;
+  interceptUntil?: number;
   id: FleetId;
   owner: PlayerId;
   /** Current location, or null while in transit / parked on a lane. */
@@ -1428,7 +1433,7 @@ export interface MarketOrder {
  *  cooldowns. Acts from its current node (`location`); a reserve hero is raised where the
  *  player chooses with `hero.spawn` (the legacy `hero.move` is gone, AUD-18). */
 export interface Hero extends HeroCardLoadout {
-  pursuit?: { fleetId: string; target: string; until: number; goal: FleetResume };
+  pursuit?: { fleetId: string; target: string; until: number; legacy?: true };
   id: string;
   owner: PlayerId;
   /** SEAT identity of a main hero — the callsign the player signed in with, or the
