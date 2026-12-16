@@ -34,6 +34,7 @@ import { fxBlur, fxBreath, regionNamesOn } from './graphicsPrefs';
 import { hasTerrainMaterial } from './holographicSurface';
 import { BUILD_ICON, KIND_ICON } from './icons';
 import { isCurrentMap, mapPreset } from './mapCatalog';
+import { scanAge } from './heroScan';
 import { selFork, selPlanet } from './interaction';
 import { BADGE_R, badgeBob, badgeCenterY, badgeLook, badgeShown, badgeTether } from './kindBadge';
 import { maxScaleForBounds } from '../../packages/client/src/camera';
@@ -420,7 +421,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const kn = known(n.id);
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
-    if (view === 'unexplored') {
+    const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
+    if (view === 'unexplored' || (pending && n.sector !== 'empty')) {
       drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
       continue;
     }

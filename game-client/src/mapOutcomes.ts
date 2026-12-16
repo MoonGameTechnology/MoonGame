@@ -15,6 +15,7 @@ import { isWingUnit } from './planetSummary';
 import { unitShape } from './unitGlyphs';
 import { clearRoadClashes, noteBattleStart } from './roadClash';
 import { clearPlanetClashes, notePlanetStart } from './planetClash';
+import { clearScanCasts, noteScanCast } from './heroScan';
 import { clearAuraCasts, noteAuraCast } from './heroAura';
 import { noteDocking } from './fleetDocking';
 import { clearFleetBadges, fleetBadgeBox } from './fleetBadges';
@@ -34,6 +35,7 @@ export function clearMapOutcomes(): void {
   clearFleetHits();
   clearFleetBadges();
   clearAuraCasts();
+  clearScanCasts();
   clearTransits();
   clearRoadClashes();
   clearPlanetClashes();
@@ -70,6 +72,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
+    if (e.type === 'hero.revealed') noteScanCast(s, me, e, at, motionOn());
     if (e.type === 'hero.aura') noteAuraCast(s, me, e, at, motionOn());
     if (e.type === 'hero.recalled' || e.type === 'hero.jumped' || e.type === 'hero.spawned')
       noteTransit(s, me, e, at);

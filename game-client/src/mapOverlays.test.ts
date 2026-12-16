@@ -416,8 +416,11 @@ describe('REFM-233 — наложения на карте', () => {
     env.world = { ...env.world, heroes: { h1: hero as never } };
     ov.drawAbilityRings();
     expect(arcAt(frame.calls, geo.fleetOriginPx(own)!, camera.worldDist(50))).toBe(true);
-    expect(arcAt(frame.calls, at(next.position), camera.worldDist(90))).toBe(true);
-    expect(frame.named('arc')).toHaveLength(2);
+    const center = at(next.position);
+    expect(frame.named('translate').map(c => c.args)).toContainEqual([center.x, center.y]);
+    expect(arcAt(frame.calls, { x: 0, y: 0 }, camera.worldDist(90))).toBe(true);
+    expect(frame.named('setLineDash').map(c => c.args)).toContainEqual([[6, 7]]);
+    expect(frame.named('arc')).toHaveLength(6); // аура, граница скана и четыре метки
     // Чужой герой — не моя справка.
     frame.calls.length = 0;
     env.world = { ...env.world, heroes: { h1: { ...hero, owner: 'p2' } as never } };
