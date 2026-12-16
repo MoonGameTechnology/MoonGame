@@ -1,3 +1,4 @@
+import { clearTransits, noteTransit, drawTransits } from './heroRelocation';
 import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
 import { clearFleetLosses, drawFleetLosses, receiveFleetLosses } from './fleetLosses';
 import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
@@ -33,6 +34,7 @@ export function clearMapOutcomes(): void {
   clearFleetHits();
   clearFleetBadges();
   clearAuraCasts();
+  clearTransits();
   clearRoadClashes();
   clearPlanetClashes();
   clearGroundRounds();
@@ -69,6 +71,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   const endings = new Map<string, string[]>();
   for (const e of events) {
     if (e.type === 'hero.aura') noteAuraCast(s, me, e, at, motionOn());
+    if (e.type === 'hero.recalled' || e.type === 'hero.jumped') noteTransit(s, me, e, at);
     if (e.type === 'fleet.merged' || e.type === 'fleet.split')
       noteDocking(s, me, e, at, fleetBadgeBox);
     if (e.type === 'battle.started') {
@@ -155,6 +158,7 @@ export function drawMapOutcomes(s: GameState, ctx: CanvasRenderingContext2D, now
   drawAircraftImpacts(ctx, now);
   drawMissileBursts(ctx, now);
   drawFleetLosses(ctx, now);
+  drawTransits(s, ctx, now);
   drawFleetHits(s, ctx, now);
   for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i]!,
