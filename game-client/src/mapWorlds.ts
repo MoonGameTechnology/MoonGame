@@ -419,7 +419,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const p = s.planets[n.id];
     if (!p) continue;
     const c = world(n);
-    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1) : 110;
+    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1)
+      : n.sector === 'dead_world' ? Math.max(110, 101 * deadScale) : 110; // outermost shard, including its width
     if (!visible(c, pad)) continue;
     cx.globalAlpha = lit; // a remembered world before this one drew dimmed
     // Variant B: fog hides capturable systems (void cells stay as pure geometry).
