@@ -1,15 +1,11 @@
 import { drawShipShape } from '../../packages/client/src/shipShapes';
 import { rgba } from '../../packages/client/src/holoDraw';
 import type { HullPose } from './fleetLossArt';
-import { glowOn } from './graphicsPrefs';
+import { heroLight, sat, envelope } from './heroLight';
 import { smooth } from './roadClash';
 
 type Point = { x: number; y: number };
 const TAU = Math.PI * 2;
-const sat = (x: number) => Math.min(1, Math.max(0, x));
-function envelope(x: number, a: number, b: number, c: number, d: number): number {
-  return smooth((x - a) / (b - a)) * (1 - smooth((x - c) / (d - c)));
-}
 
 // Both portals use screen pixels, with independent anchors. Nothing travels along the road.
 export function paintTransit(
@@ -21,8 +17,7 @@ export function paintTransit(
   b: Point | null,
   center: Point,
 ): void {
-  const rich = glowOn(),
-    c = home ? '#42ffdb' : '#54caff',
+  const c = home ? '#42ffdb' : '#54caff',
     hi = home ? '#d1fff1' : '#d7faff';
   if (a && pose && t < 0.51) {
     const fade = 1 - smooth((t - 0.33) / 0.18),
@@ -39,42 +34,7 @@ export function paintTransit(
     drawShipShape(g, pose.shape, pose.detail);
     g.restore();
   }
-  const glow = (x: number, y: number, w: number, h: number, col: string, k: number) => {
-    if (!rich || k <= 0 || w <= 0 || h <= 0) return;
-    g.save();
-    g.translate(x, y);
-    g.scale(w, h);
-    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gr.addColorStop(0, col);
-    gr.addColorStop(0.24, col + '9c');
-    gr.addColorStop(0.6, col + '2a');
-    gr.addColorStop(1, col + '00');
-    g.globalAlpha *= sat(k);
-    g.fillStyle = gr;
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
-  };
-  const path = (col: string, k: number, w: number) => {
-    const alpha = g.globalAlpha;
-    g.globalAlpha *= sat(k);
-    g.lineWidth = w;
-    g.strokeStyle = col;
-    g.stroke();
-    g.globalAlpha = alpha;
-  };
-  const line = (x: number, y: number, X: number, Y: number, col: string, k: number, w = 1) => {
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(X, Y);
-    path(col, k, w);
-  };
-  const arc = (r: number, ang: number, len: number, col: string, k: number, w: number) => {
-    g.beginPath();
-    g.arc(0, 0, r, ang, ang + len);
-    path(col, k, w);
-  };
-  const spoke = (an: number, r: number, R: number, col: string, k: number, w: number) =>
-    line(r * Math.cos(an), r * Math.sin(an), R * Math.cos(an), R * Math.sin(an), col, k, w);
+  const { glow, line, arc, spoke } = heroLight(g);
   const origin = (x: number, y: number) => {
     g.save();
     g.translate(x, y);
