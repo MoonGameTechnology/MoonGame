@@ -43,7 +43,7 @@ export const de: Record<string, string> = {
   "account.password.failed": "Die Passwortänderung konnte nicht bestätigt werden. Prüfe deine Verbindung und versuche es erneut.",
   'meta.card.resources_1h': 'Ressourcen · 500',
   'meta.card.resources_4h': 'Ressourcen · 1.500',
-  'shop.offer.cards_resources_4h_x3.name': 'Drei Ressourcenkarten mit je 1.500 Einheiten',
+  'shop.offer.cards_resources_4h_x3_v2.name': 'Drei Ressourcenkarten mit je 1.500 Einheiten',
   'rescard.shortage': '{resource}: {n} fehlen · Karte einsetzen',
   'rescard.cards.empty': 'Für diese Ressource sind derzeit keine Karten verfügbar.',
   'rescard.cards.failed': 'Ressourcenkarten konnten nicht geladen werden.',

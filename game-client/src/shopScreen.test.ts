@@ -97,14 +97,14 @@ const STORE: MetaStoreOfferView[] = [
     bought: 0,
   },
   {
-    id: 'corp_style_imperial_gothic',
+    id: 'corp_style_imperial_gothic_v2',
     category: 'styles',
-    price: 490,
+    price: 2500,
     corpStyle: 'imperial_gothic',
     bought: 0,
   },
-  { id: 'corp_style_high_tech', category: 'styles', price: 490, corpStyle: 'high_tech', bought: 0 },
-  { id: 'corp_backdrop_nebula', category: 'styles', price: 290, corpBackdrop: 'nebula', bought: 0 },
+  { id: 'corp_style_high_tech_v2', category: 'styles', price: 2500, corpStyle: 'high_tech', bought: 0 },
+  { id: 'corp_backdrop_nebula_v2', category: 'styles', price: 1500, corpBackdrop: 'nebula', bought: 0 },
 ];
 
 function view(over: Partial<MetaEconomyView> = {}): MetaEconomyView {
@@ -255,7 +255,7 @@ describe('магазин — разметка', () => {
 
 describe('магазин — «Стили»: стили базы корпорации (CORP-14)', () => {
   const styles = (over: Partial<ShopState> = {}): ShopState =>
-    state({ tab: 'styles', view: view({ sovereigns: 600 }), corpStyle: corp(true), ...over });
+    state({ tab: 'styles', view: view({ sovereigns: 3000 }), corpStyle: corp(true), ...over });
 
   it('полка: стиль с ценой и завершённым штабом, вкладка подписана', () => {
     const html = shopHtml(styles());
@@ -264,7 +264,7 @@ describe('магазин — «Стили»: стили базы корпора�
     expect(html).toContain('Имперская готика');
     expect(html).toContain('Хайтек');
     expect(html).toContain('Стиль базы корпорации');
-    expect(html).toMatch(/data-sh-pick="corp_style_high_tech"[^]*?sh-sov">490/);
+    expect(html).toMatch(/data-sh-pick="corp_style_high_tech_v2"[^]*?sh-sov">2\s500/);
     expect(html).toContain(`href="${corpArt('headquarters', 5, 'high_tech')!.src}"`);
     expect(html).not.toContain(`<img src="${corpArt('headquarters', 5, 'high_tech')!.src}"`);
     // Чужие полки стили не показывают.
@@ -272,8 +272,8 @@ describe('магазин — «Стили»: стили базы корпора�
   });
 
   it('глава покупает за свои ◆: «Купить», а без денег — недостача', () => {
-    const detail = shopDetailHtml(styles({ pick: 'corp_style_high_tech' }));
-    expect(detail).toContain('data-sh-buy="corp_style_high_tech"');
+    const detail = shopDetailHtml(styles({ pick: 'corp_style_high_tech_v2' }));
+    expect(detail).toContain('data-sh-buy="corp_style_high_tech_v2"');
     expect(detail).toContain('Стиль принадлежит корпорации и остаётся при смене главы.');
     // В описании — все здания базы в этом стиле.
     expect(detail.match(/class="spr"/g)).toHaveLength(7);
@@ -286,26 +286,26 @@ describe('магазин — «Стили»: стили базы корпора�
         expect(detail).not.toContain(`<img src="${art.src}"`);
       }
     }
-    const poor = shopDetailHtml(styles({ view: view(), pick: 'corp_style_high_tech' }));
-    expect(poor).toMatch(/<button[^>]*disabled>Не хватает <b class="sh-sov">190/);
+    const poor = shopDetailHtml(styles({ view: view(), pick: 'corp_style_high_tech_v2' }));
+    expect(poor).toMatch(/<button[^>]*disabled>Не хватает <b class="sh-sov">2\s200/);
     expect(poor).not.toContain('data-sh-buy=');
   });
 
   it('стиль у корпорации: глава применяет, применённый — без кнопки, цены нет', () => {
-    const owned = styles({ corpStyle: corp(true, ['high_tech']), pick: 'corp_style_high_tech' });
+    const owned = styles({ corpStyle: corp(true, ['high_tech']), pick: 'corp_style_high_tech_v2' });
     expect(shopDetailHtml(owned)).toContain('data-sh-apply="high_tech"');
-    expect(shopHtml(owned)).toMatch(/data-sh-pick="corp_style_high_tech"[^]*?Есть у корпорации/);
+    expect(shopHtml(owned)).toMatch(/data-sh-pick="corp_style_high_tech_v2"[^]*?Есть у корпорации/);
     const applied = styles({
       corpStyle: corp(true, ['high_tech'], 'high_tech'),
-      pick: 'corp_style_high_tech',
+      pick: 'corp_style_high_tech_v2',
     });
     expect(shopDetailHtml(applied)).toMatch(/<button[^>]*disabled>Применён/);
-    expect(shopHtml(applied)).toMatch(/data-sh-pick="corp_style_high_tech"[^]*?Применён/);
+    expect(shopHtml(applied)).toMatch(/data-sh-pick="corp_style_high_tech_v2"[^]*?Применён/);
   });
 
   it('не глава, без корпорации, без ответа о ней: кнопка погашена и говорит почему', () => {
     const reason = (corpStyle: ShopState['corpStyle']): string =>
-      shopDetailHtml(styles({ corpStyle, pick: 'corp_style_imperial_gothic' }));
+      shopDetailHtml(styles({ corpStyle, pick: 'corp_style_imperial_gothic_v2' }));
     expect(reason(corp(false))).toMatch(/<button[^>]*disabled>Покупает глава корпорации/);
     expect(reason(corp(false, ['imperial_gothic']))).toMatch(
       /<button[^>]*disabled>Есть у корпорации/,
@@ -321,20 +321,20 @@ describe('магазин — «Стили»: стили базы корпора�
   it('вкладка «Корпорация» открывает стиль по его id, а не по id товара', () => {
     const detail = shopDetailHtml(styles({ pick: 'high_tech' }));
     expect(detail).toContain('<h3 id="sh-dt-title">Хайтек</h3>');
-    expect(detail).toContain('data-sh-buy="corp_style_high_tech"');
+    expect(detail).toContain('data-sh-buy="corp_style_high_tech_v2"');
   });
 
   it('фон базы рядом со стилями: панорама без зданий, покупка и применение тем же путём (CORP-15)', () => {
     const html = shopHtml(styles());
     expect(html).toContain('Туманность');
     expect(html).toContain('Фон базы корпорации');
-    expect(html).toMatch(/data-sh-pick="corp_backdrop_nebula"[^]*?sh-sov">290/);
+    expect(html).toMatch(/data-sh-pick="corp_backdrop_nebula_v2"[^]*?sh-sov">1\s500/);
     expect(html).toContain('<image data-corp-backdrop="nebula"');
     const detail = shopDetailHtml(styles({ pick: 'nebula' }));
-    expect(detail).toContain('data-sh-buy="corp_backdrop_nebula"');
+    expect(detail).toContain('data-sh-buy="corp_backdrop_nebula_v2"');
     expect(detail).toContain('Фон принадлежит корпорации');
     const owned = shopDetailHtml(
-      styles({ corpStyle: corp(true, ['nebula']), pick: 'corp_backdrop_nebula' }),
+      styles({ corpStyle: corp(true, ['nebula']), pick: 'corp_backdrop_nebula_v2' }),
     );
     expect(owned).toContain('data-sh-apply="nebula"');
   });
@@ -528,7 +528,7 @@ describe('магазин — вкладка', () => {
     const sent = (posts: readonly Post[], path: string): boolean =>
       posts.some((p) => p.path === path);
     const posts = server(
-      () => view({ sovereigns: 600 }),
+      () => view({ sovereigns: 3000 }),
       (done) => ({
         corp: corp(
           true,
@@ -542,10 +542,10 @@ describe('магазин — вкладка', () => {
     // Так магазин открывает вкладка «Корпорация»: по id стиля.
     shop.show('styles', 'imperial_gothic');
     await shop.refresh();
-    host.root().fire({ shBuy: 'corp_style_imperial_gothic' });
+    host.root().fire({ shBuy: 'corp_style_imperial_gothic_v2' });
     expect(posts).toEqual([]);
-    expect(host.root().innerHTML).toContain(`Списать 490 ${currencyIcon('sovereigns')} за «Имперская готика»?`);
-    host.root().fire({ shBuyDo: 'corp_style_imperial_gothic' });
+    expect(host.root().innerHTML).toContain(`Списать 2\u00a0500 ${currencyIcon('sovereigns')} за «Имперская готика»?`);
+    host.root().fire({ shBuyDo: 'corp_style_imperial_gothic_v2' });
     await vi.waitFor(() => expect(host.root().innerHTML).toContain('Стиль куплен.'));
     expect(host.root().innerHTML).toContain('data-sh-apply="imperial_gothic"');
     host.root().fire({ shApply: 'imperial_gothic' });
@@ -554,7 +554,7 @@ describe('магазин — вкладка', () => {
     expect(posts).toEqual([
       {
         path: '/meta-economy/corp-style/buy',
-        body: { offerId: 'corp_style_imperial_gothic', requestId: 'intent-1' },
+        body: { offerId: 'corp_style_imperial_gothic_v2', requestId: 'intent-1' },
       },
       {
         path: '/meta-economy/corp-style/apply',
@@ -565,15 +565,15 @@ describe('магазин — вкладка', () => {
 
   it('стиль базы: не глава не покупает и не применяет — команды не уходят', async () => {
     const posts = server(
-      () => view({ sovereigns: 600 }),
+      () => view({ sovereigns: 3000 }),
       () => ({ corp: corp(false, ['high_tech']) }),
     );
     const host = hostOf();
     const shop = initShop(host);
     shop.show('styles');
     await shop.refresh();
-    host.root().fire({ shBuy: 'corp_style_imperial_gothic' });
-    host.root().fire({ shBuyDo: 'corp_style_imperial_gothic' });
+    host.root().fire({ shBuy: 'corp_style_imperial_gothic_v2' });
+    host.root().fire({ shBuyDo: 'corp_style_imperial_gothic_v2' });
     host.root().fire({ shApply: 'high_tech' });
     await Promise.resolve();
     expect(posts).toEqual([]);

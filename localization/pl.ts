@@ -43,7 +43,7 @@ export const pl: Record<string, string> = {
   "account.password.failed": "Nie udało się potwierdzić zmiany hasła. Sprawdź połączenie i spróbuj ponownie.",
   'meta.card.resources_1h': 'Zasoby · 500',
   'meta.card.resources_4h': 'Zasoby · 1500',
-  'shop.offer.cards_resources_4h_x3.name': 'Trzy karty po 1500 jednostek zasobów',
+  'shop.offer.cards_resources_4h_x3_v2.name': 'Trzy karty po 1500 jednostek zasobów',
   'rescard.shortage': '{resource}: brakuje {n} · Użyj karty',
   'rescard.cards.empty': 'Brak dostępnych kart dla tego zasobu.',
   'rescard.cards.failed': 'Nie udało się wczytać kart zasobów.',

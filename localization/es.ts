@@ -43,7 +43,7 @@ export const es: Record<string, string> = {
   "account.password.failed": "No se pudo confirmar el cambio de contraseña. Comprueba tu conexión e inténtalo de nuevo.",
   'meta.card.resources_1h': 'Recursos · 500',
   'meta.card.resources_4h': 'Recursos · 1500',
-  'shop.offer.cards_resources_4h_x3.name': 'Tres cartas de 1500 unidades de recursos',
+  'shop.offer.cards_resources_4h_x3_v2.name': 'Tres cartas de 1500 unidades de recursos',
   'rescard.shortage': '{resource}: faltan {n} · Usar carta',
   'rescard.cards.empty': 'Ahora no hay cartas disponibles para este recurso.',
   'rescard.cards.failed': 'No se pudieron cargar las cartas de recursos.',
