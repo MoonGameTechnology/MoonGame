@@ -38,7 +38,7 @@ function trace(g: Context, pts: Pair[], end = false) {
 }
 
 /** The three plates use the same cuts in reverse order on adjoining faces.
- *  Only an active fracture needs to redraw them. Settled worlds share two sprites. */
+ *  Only an active fracture redraws the plates. Orbiting rocks pass behind and in front. */
 function drawPlates(g: Context, red: boolean, p: number, rich: boolean) {
   const [ink, hot, glow, seam, lite, dark, wire] = red ? ember : stone;
   const cuts = red ? [-0.94, 1.5, 2.86] : [-1.42, 0.51, 2.77];
@@ -197,38 +197,9 @@ function drawPlates(g: Context, red: boolean, p: number, rich: boolean) {
     g.restore();
   }
 
-  function belt(front: boolean) {
-    if (red) return;
-    g.save();
-    g.rotate(-0.43);
-    for (const j of [0, 1, 2]) {
-      const a = (front ? 0 : pi) + 0.17 + j * 0.025;
-      g.beginPath();
-      g.ellipse(0, 0, 39 + 4 * j, 10 + j * 1.4, 0, a, a + pi - 0.3);
-      stroke(wire, [0.32, 0.21, 0.36][j]!, 0.48);
-    }
-    for (let i = 0; i < 99; i++) {
-      const k = i + 1001,
-        a = k * 2.39996323;
-      if (sin(a) > 0 !== front) continue;
-      const d = 43 + 12 * (noise(k * 37) - 0.5);
-      const r = noise(k * 23);
-      chip(
-        g,
-        d * cos(a),
-        d * 0.27 * sin(a) + (noise(k * 51) - 0.5) * 3.2,
-        0.27 + 1.54 * r ** 3,
-        a + 1.52,
-        false,
-        0.57 + r * 0.39,
-      );
-    }
-    g.restore();
-  }
   g.save();
   g.globalAlpha *= step(-0.02, 0.18, p);
   if (red) aura(0, 0, 34, glow, 0.06 + 0.27 * hotness);
-  belt(false);
   g.save();
   const scl = 1 + 0.38 * (1 - open);
   g.scale(scl, scl);
@@ -239,7 +210,6 @@ function drawPlates(g: Context, red: boolean, p: number, rich: boolean) {
       const [x, y] = xy(noise(k + 628) * tau, (4 + noise(k + 265) * 21) * open);
       chip(g, x, y, 0.29 + 1.23 * noise(k + 118), k * 3, true, 0.78);
     }
-  belt(true);
   g.restore();
 }
 
@@ -289,16 +259,89 @@ function chip(
   g.restore();
 }
 
+// Keep the expensive faceted paths out of the animation loop. The very small
+// particles use a single fill, with no per-particle transform or state stack.
+const rocks = new Map<number, HTMLCanvasElement>();
+function fragment(
+  g: Context, x: number, y: number, w: number, angle: number, red: boolean, alpha: number,
+) {
+  const opacity = g.globalAlpha;
+  g.globalAlpha *= alpha;
+  if (w < 0.93) {
+    g.fillStyle = (red ? ember : stone)[6];
+    g.fillRect(x - w, y - 0.65 * w, w * 2, w * 1.3);
+  } else {
+    const radius = Math.round(w * 2) / 2;
+    const key = red ? -radius : radius;
+    let rock = rocks.get(key);
+    if (!rock) {
+      rock = document.createElement('canvas');
+      rock.width = rock.height = 40;
+      const ctx = rock.getContext('2d')!;
+      ctx.setTransform(4, 0, 0, 4, 20, 20);
+      chip(ctx, 0, 0, radius, 0, red, 1);
+      rocks.set(key, rock);
+    }
+    const half = (5 * w) / radius;
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.drawImage(rock, -half, -half, 2 * half, 2 * half);
+    g.restore();
+  }
+  g.globalAlpha = opacity;
+}
+
+const orbit = Array.from({ length: 99 }, (_, i) => {
+  const k = i + 1001;
+  const r = noise(k * 23);
+  return {
+    angle: (k * 2.39996323) % tau,
+    speed: 0.078 + 0.026 * noise(k),
+    radius: 43 + 12 * (noise(k * 37) - 0.5),
+    height: (noise(k * 51) - 0.5) * 3.2,
+    width: 0.27 + 1.54 * r ** 3,
+    alpha: 0.57 + r * 0.39,
+  };
+});
+
+function belt(g: Context, front: boolean, time: number) {
+  g.save();
+  g.rotate(-0.43);
+  const opacity = g.globalAlpha;
+  g.strokeStyle = stone[6];
+  g.lineWidth = 0.48;
+  g.setLineDash([]);
+  for (let j = 0; j < 3; j++) {
+    const a = (front ? 0 : pi) + 0.17 + j * 0.025;
+    g.beginPath();
+    g.ellipse(0, 0, 39 + 4 * j, 10 + j * 1.4, 0, a, a + pi - 0.3);
+    g.globalAlpha = opacity * [0.32, 0.21, 0.36][j]!;
+    g.stroke();
+  }
+  g.globalAlpha = opacity;
+  for (const rock of orbit) {
+    const a = rock.angle + time * rock.speed;
+    const depth = sin(a);
+    if ((depth > 0) !== front) continue;
+    fragment(g, rock.radius * cos(a), rock.radius * 0.27 * depth + rock.height,
+      rock.width, a + 1.52, false, rock.alpha);
+  }
+  g.restore();
+}
+
 const sprites = new Map<number, HTMLCanvasElement>();
-function sprite(red: boolean, rich: boolean) {
-  const key = red ? (rich ? 2 : 1) : 0;
+function sprite(red: boolean, rich: boolean, frozenBelt: boolean) {
+  const key = red ? (rich ? 2 : 1) : frozenBelt ? 3 : 0;
   let image = sprites.get(key);
   if (!image) {
     image = document.createElement('canvas');
     image.width = image.height = 324;
     const g = image.getContext('2d')!;
     g.setTransform(3, 0, 0, 3, 162, 162);
+    if (frozenBelt) belt(g, false, 0);
     drawPlates(g, red, 2, rich);
+    if (frozenBelt) belt(g, true, 0);
     sprites.set(key, image);
   }
   return image;
@@ -307,8 +350,16 @@ function sprite(red: boolean, rich: boolean) {
 type Province = readonly (readonly [number, number])[];
 type View = { k: number; tx: number; ty: number };
 
-/** Coordinates are local to the node. Scatter in the map layer's baked space,
- *  so crossing a zoom threshold does not re-roll the field. Clip before drawing. */
+// The reference field contains 60 stones and 117 dust motes. Only its orientation
+// varies by world. Size and density follow the art, never a distant polygon vertex.
+const fragments = Array.from({ length: 177 }, (_, i) => {
+  const k = i + 1;
+  return {
+    k, angle: tau * noise(17 * k + 1), radius: 67 * noise(99 * k + 12),
+    size: noise(13 * k + 1), spin: noise(39 * k + 3),
+  };
+});
+
 function scatter(
   g: Context,
   c: Point,
@@ -331,27 +382,21 @@ function scatter(
   }
   g.closePath();
   g.clip();
-  const range = Math.sqrt(reach);
-  const alpha = step(32, 95, range) * step(0, 0.27, p);
+  const alpha = step(32, 95, Math.sqrt(reach)) * step(0, 0.27, p);
   if (alpha > 0) {
-    for (let i = 0; i < 52; i++) {
-      const k = i + seed;
-      const drift = sin(0.7 * time + k * 5);
-      const spread = 1 - (1 - step(-0.07, 0.59 + noise(k * 39) * 0.42, p)) ** 2;
-      const a = tau * noise(k * 17 + 1) + 0.018 * drift;
-      const distance = range * (0.22 + 0.66 * noise(k * 99 + 12) + 0.007 * drift);
-      const [x, y] = xy(a, distance * spread);
-      if (distance < scale * (red ? 35 : 22) || (x > 30 * scale && Math.abs(y + 3) < 10)) continue;
-      const w = scale * (0.48 + (red ? 2.45 : 3.1) * noise(k * 13 + 1) ** 2);
-      chip(
-        g,
-        x,
-        y,
-        w,
-        a + 4 * noise(k * 39) + 0.23 * drift + (1 - spread) * 3,
-        red,
-        alpha * (red ? 0.78 : 0.61),
-      );
+    g.scale(scale, scale);
+    for (const { k, angle, radius, size, spin } of fragments) {
+      const drift = sin(0.7 * time + k * 5 + seed);
+      const spread = p >= 1.01 ? 1 : 1 - (1 - step(-0.07, 0.59 + spin * 0.42, p)) ** 2;
+      const a = angle + seed + 0.018 * drift;
+      const distance = ((red ? 29 : 24) + radius + drift) * spread;
+      const x = cos(a) * distance;
+      const y = sin(a) * distance;
+      // Leave room for the name and garrison on the right.
+      if (x > 40 && Math.abs(y - 4) < 14 / scale) continue;
+      const width = k > 60 ? 0.26 + size * 0.52 : 0.75 + (red ? 2.35 : 3.15) * size ** 2;
+      fragment(g, x, y, width, a + 4 * spin + 0.23 * drift + (1 - spread) * 3,
+        red, alpha * (red ? 0.9 : 0.59) * (0.55 + 0.45 * spin));
     }
   }
   g.restore();
@@ -376,15 +421,11 @@ export function paintDeadWorld(
   if (poly && poly.length > 2 && scale > 0.55) scatter(g, c, poly, view, scale, red, p, time, seed);
   g.scale(scale, scale);
   if (red && p < 1.07) drawPlates(g, true, p, rich);
-  else g.drawImage(sprite(red, rich), -54, -54, 108, 108);
-  if (!red && time > 0 && scale > 0.75) {
-    // Small travelling glints on the near side of the belt.
-    g.rotate(-0.43);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * 2.39996 + time * 0.09) % tau;
-      if (sin(a) > 0)
-        chip(g, 43 * cos(a), 11.61 * sin(a), 0.8 + (i % 3) * 0.38, a, false, 0.64 * sin(a));
-    }
+  else {
+    const moving = !red && time > 0 && scale > 0.55;
+    if (moving) belt(g, false, time);
+    g.drawImage(sprite(red, rich, !red && !moving), -54, -54, 108, 108);
+    if (moving) belt(g, true, time);
   }
   g.restore();
 }
