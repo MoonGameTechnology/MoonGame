@@ -1,5 +1,6 @@
 import { clearTransits, noteTransit, drawTransits } from './heroRelocation';
 import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
+import { clearWakes } from './fleetWake';
 import { clearFleetLosses, drawFleetLosses, receiveFleetLosses } from './fleetLosses';
 import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
 import { clearMissileBursts, drawMissileBursts, receiveMissileBursts } from './missileBursts';
@@ -49,6 +50,7 @@ export function clearMapOutcomes(): void {
   clearAircraftImpacts();
   clearMissileBursts();
   clearFleetLosses();
+  clearWakes();
 }
 
 /** The fleet card always shows the server total. Its map badge lands with the arriving silhouette. */

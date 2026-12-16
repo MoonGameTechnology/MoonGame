@@ -523,12 +523,50 @@ describe('REFM-235 — флоты на карте', () => {
     expect(arcAt(frame.calls, B, 12.5)).toBeUndefined();
   });
 
-  it('в пути: след из четырёх точек позади по курсу; бомбардировка — луч к миру', async () => {
+  it('показывает искры только у своего идущего форс-маршем флота, пока разрешено движение', async () => {
+    const { env, home, next, frame, prefs, fleets, patchFleet } = await boot();
+    const id = 'p1-1';
+    const movement = { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR };
+    env.world = { ...env.world, time: HOUR / 2, heroes: {} };
+    patchFleet(id, { location: null, movement });
+    prefs.setMotion(true);
+    const sparks = (clock: number, detail = 1) => {
+      env.clock = clock;
+      frame.calls.length = 0;
+      fleets.drawFleets(clock, LOD({ detail }));
+      return frame.calls.flatMap((c, i) =>
+        c.name === 'stroke' && (c.stroke === '#398bff' || c.stroke === '#ffc278')
+          ? [{ color: c.stroke, pos: frame.calls[i - 1]!.args }] : []);
+    };
+    expect(sparks(0)).toEqual([]);
+    env.world = { ...env.world, forcedMarch: { [id]: true } };
+    sparks(100);
+    const active = sparks(500);
+    expect(active.map(x => x.color)).toEqual(expect.arrayContaining(['#398bff', '#ffc278']));
+    expect(frame.named('save')).toHaveLength(1);
+    expect(sparks(500)).toEqual(active);
+    expect(sparks(600)).not.toEqual(active);
+    env.world = { ...env.world, forcedMarch: {} };
+    sparks(700);
+    expect(sparks(1050)).toEqual([]);
+    env.world = { ...env.world, forcedMarch: { [id]: true } };
+    expect(sparks(1100, 0)).toEqual([]);
+    prefs.setMotion(false);
+    expect(sparks(1200)).toEqual([]);
+    prefs.setMotion(true);
+    expect(sparks(1500).length).toBeGreaterThan(0);
+    patchFleet(id, { owner: 'p2' });
+    expect(sparks(1600)).toEqual([]);
+    patchFleet(id, { owner: 'p1', movement: null, location: home.id });
+    expect(sparks(1700)).toEqual([]);
+  });
+
+  it('на дальней карте — четыре точки позади по курсу; бомбардировка — луч к миру', async () => {
     const { fleets, frame, palette, geo, env, home, next, at, fleet, patchFleet, breath } = await boot();
     env.world = { ...env.world, time: HOUR / 2 };
     patchFleet('p1-1', { location: null, movement: { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR } });
     const f = fleet('p1-1');
-    fleets.drawFleets(700, LOD());
+    fleets.drawFleets(700, LOD({ detail: 0 }));
     const A = geo.fleetAnchor(f)!;
     const col = palette.ownerColor('p1');
     const engine = breath(f, 700, 120, 0.55, 0.45);
