@@ -373,10 +373,10 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - Кадр — `frame()` в `main.ts`; карта разложена по `map*.ts` (`mapCamera`, `mapInput`, `mapFog`,
   `mapWorlds`, `mapFleets`, слои `mapOverlays`/`mapAim`/`mapEffects`). Рисование провинций общее
   с `packages/client/src` (power diagram `territory.ts`, `holoDraw.ts`, LOD `mapLod.ts`).
-- Политическая карта печётся в offscreen-холст (`mapLayer.ts`, правила —
-  `decisions/mapLayerView.ts`), живые границы — готовым слоем (`borderLayer.ts`,
-  `decisions/livingBorderLayer.ts`); растры рельефа — на холстах процессора
-  (`terrainRasterCache.ts`); до первого кадра карту порциями готовит `mapLoading.ts`.
+- Слои карты и границ — `mapLayer.ts` и `borderLayer.ts` (правила в `decisions/mapLayerView.ts`
+  и `decisions/livingBorderLayer.ts`). В «Графике» игрок выбирает границы владений на устройстве
+  (`provinceBorderArt.ts`) — классические по умолчанию, сияние, соты или маяки. Нейтральные линии прежние.
+  Рельеф растеризует `terrainRasterCache.ts`, карту до первого кадра порциями готовит `mapLoading.ts`.
 - Общий план: имена миров гаснут, над территорией игрока — его имя (`decisions/empireName.ts`).
 - Слабое устройство: вердикт по медиане кадров снимает чёткость и «Движение слоёв»
   (`decisions/mapSharpness.ts`), на Android «Совместимость отрисовки» включена с первого запуска
