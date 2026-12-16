@@ -560,6 +560,36 @@ describe('REFM-235 — туман', () => {
     expect(sphereOf().args.slice(1, 3)).toEqual(frozen);
   });
 
+  it('«Раскол» сменяет сферу на обломки только после аннигиляции', async () => {
+    const { env, worlds, frame, next, asSector, patchPlanet, node, at, prefs } = await boot();
+    const { receiveMapOutcomes, clearMapOutcomes } = await import('./mapOutcomes');
+    prefs.setMotion(true);
+    prefs.setGlowFx(false);
+    const id = next.id;
+    asSector(id, 'dead_world');
+    patchPlanet(id, { kind: 'dead_world', owner: null, buildings: [], garrison: [] });
+    const center = at(node(id));
+    const event = (cause: string) => ({ type: 'planet.destroyed', payload: { planetId: id, by: 'p2', cause } });
+    const draw = (ms: number) => {
+      frame.calls.length = 0;
+      worlds.drawWorlds(ms, LOD());
+      return frame.calls.some(c => c.name === 'stroke' && c.stroke === '#ffb94b');
+    };
+    const start = performance.now();
+    receiveMapOutcomes(env.world, 'p1', [event('devour')]);
+    expect(draw(start + 450)).toBe(false);
+    receiveMapOutcomes(env.world, 'p1', [event('annihilate')]);
+    const cast = performance.now();
+    expect(draw(cast + 430)).toBe(true);
+    expect(call(frame.calls, 'translate', center.x, center.y)).toBeTruthy();
+    expect(draw(cast + 1080)).toBe(true);
+    expect(draw(cast + 2400)).toBe(false);
+    expect(frame.calls.some(c => c.name === 'drawImage' && c.args[1] === -54)).toBe(true);
+    receiveMapOutcomes(env.world, 'p1', [event('annihilate')]);
+    clearMapOutcomes();
+    expect(draw(performance.now() + 430)).toBe(false);
+  });
+
   it('помнимый тихий сектор без гарнизона пишет только «старые данные»', async () => {
     const { worlds, env, fog, frame, node, at, name, asSector, patchPlanet, t } = await boot();
     const dark = env.nodes.find((n) => !fog.known(n.id) && n.sector === 'planet')!;
@@ -568,8 +598,8 @@ describe('REFM-235 — туман', () => {
     fog.rememberScan([dark.id]);
     const c = at(node(dark.id));
     worlds.drawWorlds(0, LOD());
-    expect(call(frame.calls, 'fillText', name(dark.id), c.x + 13 + 12, c.y - 1)).toBeTruthy();
-    expect(call(frame.calls, 'fillText', t('map.fog.old'), c.x + 13 + 12, c.y + 11)?.alpha).toBeCloseTo(STALE_ALPHA);
+    expect(call(frame.calls, 'fillText', name(dark.id), c.x + 51, c.y - 1)).toBeTruthy();
+    expect(call(frame.calls, 'fillText', t('map.fog.old'), c.x + 51, c.y + 11)?.alpha).toBeCloseTo(STALE_ALPHA);
   });
 });
 
@@ -661,10 +691,8 @@ describe('REFM-235 — искусство секторов', () => {
     const r0 = 5 + 2 * Math.sin(0.7 * 3.7);
     expect(call(frame.calls, 'moveTo', c.x + Math.cos(0.7) * r0, c.y + Math.sin(0.7) * r0)).toBeTruthy();
     draw('dead_world');
-    const rim = arcAt(frame.calls, c, R * 0.8)!;
-    expect([rim.stroke, rim.dash]).toEqual([rgba(kc('dead_world'), 0.6), [4, 4]]);
-    expect(call(frame.calls, 'moveTo', c.x - R * 0.45, c.y - R * 0.45)?.stroke).toBe(rgba(kc('dead_world'), 0.45));
-    expect(arcAt(frame.calls, c, 2)?.fill).toBe(rgba(kc('dead_world'), 0.5 + 0.2 * p));
+    expect(call(frame.calls, 'translate', c.x, c.y)).toBeTruthy();
+    expect(frame.calls.some(k => k.name === 'drawImage' && k.args[1] === -54)).toBe(true);
     draw('wormhole');
     const hex = polyPoints(c.x, c.y, R * 0.7, 6, Math.PI / 6);
     // Незнакомого типа в данных нет — знак красится цветом владельца.

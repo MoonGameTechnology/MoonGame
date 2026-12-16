@@ -17,6 +17,7 @@ import { clearRoadClashes, noteBattleStart } from './roadClash';
 import { clearPlanetClashes, notePlanetStart } from './planetClash';
 import { clearDecoyCasts, noteDecoyCast } from './heroDecoy';
 import { clearScanCasts, noteScanCast } from './heroScan';
+import { clearFractures, noteFracture } from './heroAnnihilation';
 import { clearCorridors, noteCorridor } from './heroCorridor';
 import { clearAuraCasts, noteAuraCast } from './heroAura';
 import { noteDocking } from './fleetDocking';
@@ -38,6 +39,7 @@ export function clearMapOutcomes(): void {
   clearFleetBadges();
   clearAuraCasts();
   clearCorridors();
+  clearFractures();
   clearScanCasts();
   clearDecoyCasts();
   clearTransits();
@@ -76,6 +78,7 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
+    if (e.type === 'planet.destroyed') noteFracture(s, me, e, events, at, known, motionOn());
     if (e.type === 'hero.path.created' || e.type === 'hero.path.expired') noteCorridor(s, me, e, at, motionOn());
     if (e.type === 'hero.decoyed') noteDecoyCast(s, me, e, at, motionOn());
     if (e.type === 'hero.revealed') noteScanCast(s, me, e, at, motionOn());

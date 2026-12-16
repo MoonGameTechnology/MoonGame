@@ -1110,14 +1110,15 @@ function placeName(id: string): string {
 }
 
 // Конвейер приказа — у владельца, `orderPipeline.ts` (REFM-240): шаг мира, приказ игрока
-// и рассказы ленты о вахте, герое и стройке. Отсюда — то, что принадлежит игре: мир и его
-// замена шагом, своё место, разбор событий, лента, имя места, звук отказа, тур обучения,
-// вставки и окно вахты.
+// и рассказы ленты о вахте, герое и стройке.
 initOrderPipeline({
   world: () => s,
   setWorld: (state) => { s = state; market?.refresh(); },
   me: () => ME,
-  handleEvents: handleFeed,
+  handleEvents: (events) => {
+    if (events.some(e => e.type === 'planet.destroyed')) refreshNodeSectors(MAP, SECTOR_OF, s);
+    handleFeed(events);
+  },
   note,
   placeName,
   refusalSound: () => snd.play('error'),
