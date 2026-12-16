@@ -41,7 +41,7 @@ export function rememberHull(
     detail,
   });
 }
-export function lastHull(id: string): HullPose | undefined {
+export function lastHull(id: string): Seen | undefined {
   return drawn.get(id);
 }
 export function clearFleetLosses(): void {

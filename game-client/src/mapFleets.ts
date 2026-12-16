@@ -36,6 +36,7 @@ import { mapHeroes, type PortraitHit } from '../../decisions/heroIdentity';
 import { battleMark } from './battleMark';
 import { chainStepsOf } from './chainComposer';
 import { battleAnchor, fleetAnchor, fleetLanePoint, fleetOriginPx, fleetPos, orbitRingRadius } from './fleetGeometry';
+import { prepareTransits, transitReveal } from './heroRelocation';
 import { hullReveal, prepareUndocking } from './fleetDocking';
 import { aurasAt, type AuraField } from './heroAura';
 import { drawFleetBadges, type GaugeRequest } from './fleetBadges';
@@ -257,6 +258,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
   const cx = game.ctx();
   const ME = game.me();
   const detail = lod.detail;
+  prepareTransits(s, ME, now);
   prepareUndocking(s, ME, now, detail > 0 && lod.showFleetCounts);
   // Portraits are resolved only from our own roster, even in full-state solo games.
   const heroesByFleet = mapHeroes(s, ME);
@@ -306,6 +308,8 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       if (f.movement) rememberApproach(f.id, A.ang);
       rememberPlanetPose(f, A.ang, detail > 0);
     }
+    const arrival = transitReveal(f.id, now);
+    if (!arrival) continue;
     const col = ownerColor(f.owner);
     // ROADS-4: флот на развилке — засада (`ambushOf` спрашивает у ядра, стоит ли он РОВНО на
     // ней): пунктирный ромб цвета владельца под корпусом.
@@ -354,7 +358,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
     const readiness = fortressReadiness(s, f.id);
     const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
-    const reveal = hullReveal(f.id, now);
+    const reveal = hullReveal(f.id, now) * arrival;
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S') * (0.55 + 0.45 * reveal);
     noteHitPose(f.id, A, shape, domK * (detail < 0.5 ? 0.8 : 1), col);
     if (dom && mobile && motionOn())
@@ -377,7 +381,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       cx.globalAlpha = alpha;
       atScreen();
     }
-    if (showBadge) {
+    if (showBadge && arrival >= 0.5) {
       const dock = detail > 0 && !heroesByFleet.has(f.id) && !f.movement && f.location ? s.planets[f.location] : null;
       badges.push({
         auras: auras.length && detail > 0 && f.owner === ME ? aurasAt(auras, at) : undefined,
@@ -453,6 +457,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
 
   // Draw portraits after hulls, in screen pixels; they never rotate with the ships.
   for (const [fleetId, hero] of heroesByFleet) {
+    if (transitReveal(fleetId, now) < 0.5) continue;
     const selected = selFleet === fleetId || selFleets.has(fleetId);
     if (detail < 0.45 && !selected) continue;
     const f = s.fleets[fleetId]!;
