@@ -420,12 +420,47 @@ describe('REFM-233 — наложения на карте', () => {
     expect(frame.named('translate').map(c => c.args)).toContainEqual([center.x, center.y]);
     expect(arcAt(frame.calls, { x: 0, y: 0 }, camera.worldDist(90))).toBe(true);
     expect(frame.named('setLineDash').map(c => c.args)).toContainEqual([[6, 7]]);
-    expect(frame.named('arc')).toHaveLength(6); // аура, граница скана и четыре метки
+    const { drawFlightTags } = await import('./flightTag');
+    expect(arcAt(frame.calls, { x: 0, y: 0 }, camera.worldDist(90) + 6)).toBe(true);
+    drawFlightTags(frame.ctx);
+    expect(frame.named('fillText').map(c => c.args[0])).toContain('0:00:01');
+    frame.calls.length = 0;
+    env.now += 1000;
+    ov.drawAbilityRings();
+    drawFlightTags(frame.ctx);
+    expect(frame.calls).toHaveLength(0);
+    env.now -= 1000;
     // Чужой герой — не моя справка.
     frame.calls.length = 0;
     env.world = { ...env.world, heroes: { h1: { ...hero, owner: 'p2' } as never } };
     ov.drawAbilityRings();
+    drawFlightTags(frame.ctx);
     expect(frame.calls).toHaveLength(0);
+  });
+
+  it('показывает реальное время разведки с учётом скорости комнаты и не теряет последнюю секунду', async () => {
+    const { ov, env, frame, next } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
+    const { useNetworkRules } = await import('./matchRulesCatalog');
+    const until = env.now + 3 * 3600000;
+    const hero = { id: 'h1', owner: 'p1', alive: true, activeReveals: [{ center: next.id, radius: 90, until }] };
+    env.world = { ...env.world, heroes: { h1: hero as never } };
+    useNetworkRules({ config: {}, actions: [], clockScale: 24 } as never);
+    try {
+      const read = () => {
+        frame.calls.length = 0;
+        ov.drawAbilityRings();
+        drawFlightTags(frame.ctx);
+        return frame.named('fillText').map(c => c.args[0]);
+      };
+      expect(read()).toEqual(['0:07:30']);
+      env.now = until - 1;
+      expect(read()).toEqual(['0:00:01']);
+      env.now = until;
+      expect(read()).toEqual([]);
+    } finally {
+      useNetworkRules();
+    }
   });
 
   it('аура движется по дороге вместе с флотом и гаснет по часам карты между снимками', async () => {
