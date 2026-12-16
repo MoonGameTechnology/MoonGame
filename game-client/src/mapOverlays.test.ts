@@ -463,6 +463,33 @@ describe('REFM-233 — наложения на карте', () => {
     }
   });
 
+  it('показывает срок ложного сигнала только его владельцу и учитывает скорость комнаты', async () => {
+    const { ov, env, frame, next } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
+    const { useNetworkRules } = await import('./matchRulesCatalog');
+    const until = env.now + 4 * 3600000;
+    const read = (owner: string) => {
+      const hero = { id: 'h1', owner, alive: true, activeDecoys: [{ at: next.id, signature: 8, until }] };
+      env.world = { ...env.world, heroes: { h1: hero as never } };
+      frame.calls.length = 0;
+      ov.drawAbilityRings();
+      drawFlightTags(frame.ctx);
+      return frame.named('fillText').map(c => c.args[0]);
+    };
+    expect(read('p1')).toEqual(['4:00:00']);
+    expect(read('p2')).toEqual([]);
+    expect(frame.calls).toHaveLength(0);
+    useNetworkRules({ config: {}, actions: [], clockScale: 24 } as never);
+    try {
+      expect(read('p1')).toEqual(['0:10:00']);
+      env.now = until;
+      expect(read('p1')).toEqual([]);
+      expect(frame.calls).toHaveLength(0);
+    } finally {
+      useNetworkRules();
+    }
+  });
+
   it('аура движется по дороге вместе с флотом и гаснет по часам карты между снимками', async () => {
     const { ov, env, home, next, game, geo } = await boot();
     const ship = Object.values(env.world.fleets).find(f => f.owner === 'p1' && f.location === home.id)!;
