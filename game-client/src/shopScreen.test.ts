@@ -57,32 +57,32 @@ const STORE: MetaStoreOfferView[] = [
     bought: 0,
   },
   {
-    id: 'pack_defense',
+    id: 'pack_defense_v2',
     category: 'modules',
-    price: 153,
-    fullPrice: 180,
+    price: 1275,
+    fullPrice: 1500,
     modules: [
       { defId: 'shield_booster', owned: true },
-      { defId: 'repair_tender', owned: false },
+      { defId: 'intercept_turret', owned: false },
     ],
     bought: 0,
   },
   {
-    id: 'module_tractor_beam',
+    id: 'module_targeting_array_v2',
     category: 'modules',
-    price: 220,
-    modules: [{ defId: 'tractor_beam', owned: false }],
+    price: 1500,
+    modules: [{ defId: 'targeting_array', owned: false }],
     bought: 0,
   },
   {
-    id: 'module_rocket_mine_layer',
+    id: 'module_siege_platform_v2',
     category: 'modules',
-    price: 360,
-    modules: [{ defId: 'rocket_mine_layer', owned: false }],
+    price: 1500,
+    modules: [{ defId: 'siege_platform', owned: false }],
     bought: 0,
   },
   {
-    id: 'module_shield_booster',
+    id: 'module_shield_booster_v2',
     category: 'modules',
     price: 0,
     modules: [{ defId: 'shield_booster', owned: true }],
@@ -193,24 +193,25 @@ describe('магазин — разметка', () => {
 
   it('модули: цена без уже открытых, скидка, «Уже есть» вместо кнопки', () => {
     const html = shopHtml(state({ tab: 'modules' }));
+    expect(html).toContain('Набор обороны');
     expect(html).toContain('−15%');
-    expect(html).toContain('<s>180</s>');
-    const owned = shopDetailHtml(state({ tab: 'modules', pick: 'module_shield_booster' }));
+    expect(html).toContain('<s>1\u00a0500</s>');
+    const owned = shopDetailHtml(state({ tab: 'modules', pick: 'module_shield_booster_v2' }));
     expect(owned).toMatch(/<button[^>]*disabled>Уже есть/);
     expect(owned).not.toContain('data-sh-buy=');
-    const pack = shopDetailHtml(state({ tab: 'modules', pick: 'pack_defense' }));
+    const pack = shopDetailHtml(state({ tab: 'modules', pick: 'pack_defense_v2', view: view({ sovereigns: 1275 }) }));
     expect(pack).toContain('Уже открытые модули в цену не входят.');
-    expect(pack).toContain('data-sh-buy="pack_defense"');
+    expect(pack).toContain('data-sh-buy="pack_defense_v2"');
   });
 
   it('не хватает ◆: кнопка называет недостачу и ведёт к Суверенам', () => {
-    const html = shopDetailHtml(state({ tab: 'modules', pick: 'module_rocket_mine_layer' }));
+    const html = shopDetailHtml(state({ tab: 'modules', pick: 'module_siege_platform_v2', view: view({ sovereigns: 1440 }) }));
     expect(html).toMatch(/<button[^>]*disabled>Не хватает <b class="sh-sov">60/);
     expect(html).toContain('data-sh-tab="sovereigns"');
   });
 
   it('по умолчанию открыт первый товар, который можно купить', () => {
-    expect(shopDetailHtml(state({ tab: 'modules' }))).toContain('data-sh-buy="pack_defense"');
+    expect(shopDetailHtml(state({ tab: 'modules', view: view({ sovereigns: 1500 }) }))).toContain('data-sh-buy="pack_defense_v2"');
   });
 
   it('премиум: бонусы с числами из каталога, без премиума — без кнопки «Забрать»', () => {
@@ -468,38 +469,38 @@ describe('магазин — вкладка', () => {
   });
 
   it('покупка в два нажатия: подтверждение, затем команда, текст успеха и перечитка', async () => {
-    const posts = server();
+    const posts = server(() => view({ sovereigns: 1500 }));
     const changed = vi.fn(async () => {});
     const seen: Array<MetaEconomyView | null> = [];
     const host = hostOf({ changed, accountChanged: (v) => seen.push(v) });
     const shop = initShop(host);
     shop.show('modules');
     await shop.refresh();
-    expect(host.root().innerHTML).toContain('<b>300</b>');
-    expect(seen.at(-1)?.sovereigns).toBe(300);
-    host.root().fire({ shBuy: 'module_tractor_beam' });
+    expect(host.root().innerHTML).toContain('<b>1\u00a0500</b>');
+    expect(seen.at(-1)?.sovereigns).toBe(1500);
+    host.root().fire({ shBuy: 'module_targeting_array_v2' });
     expect(posts).toEqual([]);
-    expect(host.root().innerHTML).toContain(`Списать 220 ${currencyIcon('sovereigns')} за «Тяговый луч»?`);
-    host.root().fire({ shBuyDo: 'module_tractor_beam' });
+    expect(host.root().innerHTML).toContain(`Списать 1\u00a0500 ${currencyIcon('sovereigns')} за «Система наведения»?`);
+    host.root().fire({ shBuyDo: 'module_targeting_array_v2' });
     await vi.waitFor(() => expect(host.root().innerHTML).toContain('Модули в Арсенале.'));
     expect(posts).toEqual([
       {
         path: '/meta-economy/store/buy',
-        body: { offerId: 'module_tractor_beam', requestId: 'intent-1' },
+        body: { offerId: 'module_targeting_array_v2', requestId: 'intent-1' },
       },
     ]);
     expect(changed).toHaveBeenCalledOnce();
   });
 
   it('без подтверждения и без денег команда не уходит', async () => {
-    const posts = server();
+    const posts = server(() => view({ sovereigns: 1275 }));
     const host = hostOf();
     const shop = initShop(host);
     shop.show('modules');
     await shop.refresh();
-    host.root().fire({ shBuyDo: 'module_tractor_beam' });
-    host.root().fire({ shBuy: 'module_rocket_mine_layer' });
-    host.root().fire({ shBuyDo: 'module_rocket_mine_layer' });
+    host.root().fire({ shBuyDo: 'pack_defense_v2' });
+    host.root().fire({ shBuy: 'module_siege_platform_v2' });
+    host.root().fire({ shBuyDo: 'module_siege_platform_v2' });
     await Promise.resolve();
     expect(posts).toEqual([]);
   });
@@ -594,14 +595,14 @@ describe('магазин — вкладка', () => {
   });
 
   it('телефон: товар из Арсенала ждёт загрузки и открывается шторкой', async () => {
-    server();
+    server(() => view({ sovereigns: 1500 }));
     const host = hostOf({ narrow: () => true });
     const shop = initShop(host);
-    shop.show('modules', 'module_tractor_beam');
+    shop.show('modules', 'module_targeting_array_v2');
     expect(shop.isOpen()).toBe(false);
     await shop.refresh();
     expect(shop.isOpen()).toBe(true);
-    expect(host.sheet().innerHTML).toContain('data-sh-buy="module_tractor_beam"');
+    expect(host.sheet().innerHTML).toContain('data-sh-buy="module_targeting_array_v2"');
     host.sheet().fire({ shClose: '' });
     expect(shop.isOpen()).toBe(false);
     expect(host.sheet().innerHTML).toBe('');
