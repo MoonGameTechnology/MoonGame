@@ -9,6 +9,7 @@ import {
   type GameState,
   type UnitStack,
 } from '../../packages/shared-core/src/index';
+import { markUntil } from '../../packages/shared-core/src/state/pursuit';
 import { fleetAloftPlaces } from '../../decisions/fleetHolds';
 
 export const cargoColors = { missiles: '#fc85ac', aircraft: '#80c6ff', ground: '#ffd072' };
@@ -30,7 +31,11 @@ export interface FleetCargo {
 
 /** One shared hold. Returning squadrons and incoming lifts reserve space but are
  * not aboard yet. Disembarking troops remain aboard until the lift completes. */
-export function fleetCargo(s: GameState, f: Fleet, data: GameData): FleetCargo | null {
+export function fleetCargo(s: GameState, f: Fleet, data: GameData, viewer = f.owner): FleetCargo | null {
+  // A marked hold exposes its current contents only. Solo has the full state,
+  // while a network view has the viewer's expiry instead of private hull marks.
+  const own = viewer === f.owner;
+  if (!own && (f.markedUntil ?? markUntil(f, viewer, s.time)) <= s.time) return null;
   const capacity = sumUnitStat(f.units, data, 'cargoCapacity');
   const machines = hangarMachines(f);
   const rows: CargoRow[] = [];
@@ -50,8 +55,8 @@ export function fleetCargo(s: GameState, f: Fleet, data: GameData): FleetCargo |
     machines.filter((st) => !isMissileStack(st, data)),
   );
   add('ground', f.landing ?? []);
-  const reserved = stacksSize(f.loading, data) + aircraftLoadingPlaces(f);
-  const aloft = fleetAloftPlaces(s, f, data);
+  const reserved = own ? stacksSize(f.loading, data) + aircraftLoadingPlaces(f) : 0;
+  const aloft = own ? fleetAloftPlaces(s, f, data) : 0;
   const available = capacity - used - reserved - aloft;
   if (!capacity && !available) return null;
   return {
