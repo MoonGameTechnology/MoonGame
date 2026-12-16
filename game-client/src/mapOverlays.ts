@@ -11,6 +11,8 @@
  * был бы циклом. Зовут его кадр `renderMap()` и прицелы `mapAim.ts`: круги и уголки у них
  * те же.
  */
+import { markUntil, pursuitEffect } from '../../packages/shared-core/src/state/pursuit';
+import { clearOldLocks, drawInterceptionLock } from './heroPursuitArt';
 import { attackPathColor, strokeAttackPath } from './attackPath';
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { getStance, journeyDestination, legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
@@ -39,7 +41,7 @@ import { abilityRings } from './abilityRings';
 import { BATTLE_RINGS, phaseLook, ringPhase, ringRadiusAt } from './battleMark';
 import { aimRing, combatRanges, ringLook, type RangeRing } from './combatRanges';
 import { corridorLines } from './corridorView';
-import { fleetOriginPx, fleetPos, selectedFleetIds, strikeBasePos, strikeWorldPos } from './fleetGeometry';
+import { fleetAnchor, fleetOriginPx, fleetPos, selectedFleetIds, strikeBasePos, strikeWorldPos } from './fleetGeometry';
 import { countdownHMS, fmtHrs } from './format';
 import { HOUR, data } from './game';
 import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
@@ -201,11 +203,18 @@ export function drawFleetRoutes() {
   const ME = game.me();
   const now = game.now();
   const clock = performance.now();
-  const pursuits = new Set(Object.values(s.heroes ?? {}).flatMap((h) =>
-    h.pursuit && h.pursuit.until > now ? [h.pursuit.fleetId] : []));
+  clearOldLocks(clock);
   for (const f of Object.values(s.fleets)) {
     // Чей маршрут виден, где он кончается и как выглядит — `fleetRoute.ts` (REFM-95);
     // здесь остаётся проекция мировых точек на экран.
+    if (f.owner !== ME) {
+      const until = f.markedUntil ?? markUntil(f, ME, now);
+      if (until > now && fleetSeen(f)) {
+        const at = fleetAnchor(f);
+        if (at && visible(at, 52)) drawInterceptionLock(cx, f.id, at, until, clock);
+      }
+      continue;
+    }
     if (!routeShown(f.owner, ME, !!f.movement) || !f.movement) continue;
     const start = fleetOriginPx(f);
     if (!start) continue;
@@ -225,13 +234,14 @@ export function drawFleetRoutes() {
     const head = steps?.[0];
     const assault = head?.kind === 'assault' ||
       (head?.kind === 'move' && head.to === journeyDestination(f.movement) && steps?.[1]?.kind === 'assault');
-    const attack = f.movement.attackApproach || assault || pursuits.has(f.id);
+    const pursuit = (f.interceptUntil ?? pursuitEffect(s, f, now)?.until ?? 0) > now;
+    const attack = f.movement.attackApproach || assault || pursuit;
     cx.save();
-    cx.strokeStyle = attack ? attackPathColor(clock) : rgba(LOCK, stroke.alpha);
+    cx.strokeStyle = attack ? attackPathColor(clock, pursuit) : rgba(LOCK, stroke.alpha);
     cx.lineWidth = attack && !sel ? 1.5 : stroke.width;
-    cx.shadowColor = attack ? HOSTILE : LOCK;
+    cx.shadowColor = pursuit ? '#9947ff' : attack ? HOSTILE : LOCK;
     cx.shadowBlur = fxBlur(stroke.blur);
-    if (attack) strokeAttackPath(cx, pts, clock);
+    if (attack) strokeAttackPath(cx, pts, clock, pursuit);
     else {
       cx.setLineDash([4, 6]);
       cx.beginPath();

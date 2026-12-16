@@ -1,3 +1,5 @@
+import { acquire, follow, registerFollow } from './movement/follow';
+import type { RadarAddress } from '../state/radarGoal';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import type {
   Fleet,
@@ -37,14 +39,9 @@ export type FleetCourse = (
 // флот летит своим кратчайшим путём до последнего мира перед ней и встаёт там, вместо отказа.
 // Граница прямо у старта — отказ, как без флага: лететь некуда.
 
-function cancelPursuit(h: HandlerContext, fleetId: string): void {
-  for (const hero of Object.values(h.state.heroes ?? {})) {
-    if (hero.pursuit?.fleetId === fleetId) delete hero.pursuit;
-  }
-}
-
 /** A target a `fleet.move` can aim at: a node, or a continuous point on a lane. */
 interface MovePayload {
+  follow?: string | RadarAddress;
   attackApproach?: true;
   fleetId: string;
   /** Destination node. */
@@ -531,7 +528,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.18.0',
+  version: '1.19.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -557,6 +554,7 @@ export const movementModule: GameModule = {
       playerId: PlayerId,
       stopAtBorder = false,
       allowAfterBattle = false,
+      correction = false,
     ): string | null => {
       // A player can queue a course while pinned in battle. A landing does not hold the fleet (owner,
       // 2026-11-01: «отмена высадки — так же, как с погрузкой»): departure is the cancel
@@ -635,6 +633,7 @@ export const movementModule: GameModule = {
         return 'E_FLEET_IMMOBILE';
       }
       if (!fleet.movement) return null; // discovery at departure may already cancel the order
+      if (correction) return null; // Same order. Only fleet.leg needs a fresh collision window.
       h.emit('fleet.departed', {
         fleetId: fleet.id,
         from: origin,
@@ -654,8 +653,28 @@ export const movementModule: GameModule = {
       const { fleetId, playerId } = args;
       const fleet = h.state.fleets[fleetId];
       if (!fleet || fleet.owner !== playerId) return 'E_NO_FLEET';
-      return setCourse(h, fleet, args, playerId, args.stopAtBorder === true);
+      const previous = fleet.follow;
+      if (!args.attackApproach) delete fleet.follow;
+      const error = setCourse(h, fleet, args, playerId, args.stopAtBorder === true);
+      if (error && previous) fleet.follow = previous;
+      return error;
     });
+
+    registerFollow(api, (h, hunter, goal) => {
+      // Only a branching signal needs comparison. Measure reachable lane length
+      // from the hunter's current point, including any required diplomatic detour.
+      const copy = { ...hunter };
+      if (copy.movement) parkOnLeg(copy, copy.movement, h.ctx.now);
+      const aim = { fleetId: copy.id, ...goal };
+      if ('to' in goal && copy.location === goal.to) return 0;
+      const plan = planJourney(h.state, routes, copy, aim);
+      if (!plan) return Infinity;
+      if ('error' in plan) return plan.error === 'E_SAME_LOCATION' ? 0 : Infinity;
+      const legal = rightOfWayPlan(h.state, routes, copy, aim, copy.owner, plan, false, undefined, isReconFleet(copy, h.ctx.data));
+      if (typeof legal === 'string') return Infinity;
+      const { fromId, hops, startT, parkT } = legal.plan;
+      return routeTravelLength(h.state, fromId, hops, undefined, startT, parkT);
+    }, (h, f, goal) => setCourse(h, f, { fleetId: f.id, ...goal, attackApproach: true }, f.owner, false, false, true));
 
     api.onAction('fleet.move', (action, h) => {
       const payload = action.payload as Partial<MovePayload>;
@@ -668,8 +687,18 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
-      cancelPursuit(h, fleet.id);
-      const err = setCourse(h, fleet, payload as MovePayload, action.playerId, false, true);
+      delete fleet.follow;
+      delete fleet.mergeInto;
+      let aim = payload as MovePayload;
+      if (payload.follow !== undefined) {
+        if (payload.attackApproach !== true) return h.reject('E_BAD_PAYLOAD');
+        const contact = acquire(h, fleet, payload.follow);
+        if (!contact) return h.reject('E_NO_FLEET');
+        // A forged or stale waypoint cannot steer a boosted fleet elsewhere.
+        aim = { fleetId: fleet.id, ...contact.goal, attackApproach: true };
+        follow(h, fleet, contact);
+      }
+      const err = setCourse(h, fleet, aim, action.playerId, false, true);
       if (err !== null) return h.reject(err);
     });
 
@@ -684,7 +713,8 @@ export const movementModule: GameModule = {
       if (!fleet || fleet.owner !== action.playerId) {
         return h.reject('E_NO_FLEET');
       }
-      cancelPursuit(h, fleet.id);
+      delete fleet.follow;
+      delete fleet.mergeInto;
       const mv = fleet.movement;
       if (fleet.battleId && fleet.resume?.ordered) {
         delete fleet.resume;
