@@ -16,7 +16,7 @@ import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-c
 import { getStance, journeyDestination, legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
 import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
-import { queueFlightTag, flightEta } from './flightTag';
+import { queueFlightTag, queueScanLabel, flightEta } from './flightTag';
 import { fleetRouteArrival } from './fleetRouteTime';
 import { drawFlightFormation } from '../../packages/client/src/flightFormation';
 import { drawShipShape } from '../../packages/client/src/shipShapes';
@@ -28,6 +28,9 @@ import { swarmNetMarks } from '../../decisions/swarmNetMarks';
 import { auraEffect, type AuraField } from './heroAura';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { prepareScans, scanSeconds } from './heroScan';
+import { paintScanArc, scanProgress } from './heroScanTimer';
+import { ctx } from './protoKernel';
+import { smooth } from './roadClash';
 import { paintScanRing } from './heroScanArt';
 import { paintAuraRing } from './heroAuraArt';
 import { abilityRings } from './abilityRings';
@@ -710,7 +713,19 @@ export function drawAbilityRings(now = performance.now()): AuraField[] {
     const center = world(ring);
     const radius = worldDist(ring.radius);
     if (ring.scan) {
-      if (visible(center, radius + 10)) paintScanRing(game.ctx(), center, radius, scanSeconds(ring, now));
+      if (!visible(center, radius + 44)) continue;
+      const age = scanSeconds(ring, now);
+      paintScanRing(game.ctx(), center, radius, age);
+      const alpha = age === undefined ? 1 : smooth((age - 1.99) / 0.45);
+      const hero = s.heroes?.[ring.scan.heroId];
+      if (!hero || !alpha) continue;
+      const clockFace = scanProgress(ring.scan.until, hero, ctx(clock, s));
+      if (!clockFace) continue;
+      const time = flightEta(clockFace.remaining);
+      const text = time.length === 5 ? '0:' + time : time;
+      const tag = { center, radius, text, colour: clockFace.colour, alpha };
+      if (clockFace.fraction !== undefined) paintScanArc(game.ctx(), tag, clockFace.fraction);
+      queueScanLabel(tag);
       continue;
     }
     if (!ring.aura) {

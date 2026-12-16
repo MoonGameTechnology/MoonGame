@@ -137,7 +137,8 @@ describe('радиусы способностей — подключение к 
   it('у скана и ауры свои эффекты после подтверждения', () => {
     expect(aim).toContain('if (aoe > 0) drawAbilityCircle(');
     expect(overlays).toContain('drawAbilityCircle(center.x, center.y, radius)');
-    expect(overlays).toContain('paintScanRing(game.ctx(), center, radius, scanSeconds(ring, now))');
+    expect(overlays).toContain('paintScanRing(game.ctx(), center, radius, age)');
+    expect(overlays).toContain('queueScanLabel(tag)');
     expect(overlays).toContain('paintAuraRing(game.ctx(), center, radius, effect, glowOn())');
     expect(src + overlays + aim).not.toContain('CAST_AREA'); // прежний сплошной голубой круг убран целиком
   });
