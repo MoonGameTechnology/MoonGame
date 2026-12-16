@@ -15,7 +15,7 @@ import { markUntil, pursuitEffect } from '../../packages/shared-core/src/state/p
 import { clearOldLocks, drawInterceptionLock } from './heroPursuitArt';
 import { attackPathColor, strokeAttackPath } from './attackPath';
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
-import { getStance, journeyDestination, legT, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
+import { getStance, journeyDestination, laneRoad, legT, pointAlong, polylineLength, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
 import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
 import { decoyMarks } from './heroDecoy';
@@ -40,7 +40,8 @@ import { paintAuraRing } from './heroAuraArt';
 import { abilityRings } from './abilityRings';
 import { BATTLE_RINGS, phaseLook, ringPhase, ringRadiusAt } from './battleMark';
 import { aimRing, combatRanges, ringLook, type RangeRing } from './combatRanges';
-import { corridorLines } from './corridorView';
+import { corridorFrames } from './heroCorridor';
+import { paintCorridor } from './heroCorridorArt';
 import { fleetAnchor, fleetOriginPx, fleetPos, selectedFleetIds, strikeBasePos, strikeWorldPos } from './fleetGeometry';
 import { countdownHMS, fmtHrs } from './format';
 import { HOUR, data } from './game';
@@ -48,7 +49,7 @@ import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { rallyAim, selFleet, selFleets, selPlanet, selStrike, strikeAim } from './interaction';
 import { cam, visible, world, worldDist } from './mapCamera';
 import { fleetSeen, known, vision } from './mapFog';
-import { ABILITY_RING, CORR_LIVE, CORR_ONCE, HOSTILE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
+import { ABILITY_RING, CORR_LIVE, HOSTILE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
 import { bracketStrokes } from './mapShapes';
 import { squadronCallsignOf } from './squadronPanel';
 import { strikeTrails } from './strikeTrail';
@@ -559,53 +560,27 @@ export function drawSeenSorties(): void {
   cx.restore();
 }
 
-/**
- * HERO-CORRIDOR — временные коридоры героев на карте.
- *
- * До этого их не рисовали ВООБЩЕ: статический слой лейн строится из `MAP`, а коридор
- * живёт в состоянии, поэтому игрок не видел ни что коридор открыт, ни куда он ведёт.
- *
- * Что и почему различается — решает чистая модель `corridorView.ts`; здесь только
- * канва. Одноразовый мигает красным и БЕЗ таймера (он закрывается прибытием армии, а
- * не по часам — цифра «осталось» была бы враньём); временный и общий идут спокойной
- * линией с оставшимся сроком.
- */
+/** Врата на новом проходе, ускорители на изгибах существующей дороги. */
 export function drawCorridors(now: number): void {
-  const cx = game.ctx();
   const s = game.world();
-  const ME = game.me();
-  const lines = corridorLines(s, ME, s.time, known);
-  if (!lines.length) return;
-  cx.save();
-  for (const line of lines) {
-    const a = s.planets[line.from]?.position;
-    const b = s.planets[line.to]?.position;
-    if (!a || !b) continue;
-    const p1 = world(a);
-    const p2 = world(b);
-    const col = line.blink ? CORR_ONCE : CORR_LIVE;
-    // Мигание — только у одноразового: он вот-вот исчезнет, и это надо чувствовать.
-    const pulse = line.blink ? 0.35 + 0.45 * Math.abs(Math.sin(now / 320)) : 0.6;
-    cx.strokeStyle = rgba(col, line.mine ? pulse : pulse * 0.6);
-    cx.lineWidth = line.mine ? 2 : 1.4;
-    cx.setLineDash(line.blink ? [7, 6] : [10, 6]);
-    cx.shadowColor = col;
-    cx.shadowBlur = fxBlur(line.blink ? 8 : 4);
-    cx.beginPath();
-    cx.moveTo(p1.x, p1.y);
-    cx.lineTo(p2.x, p2.y);
-    cx.stroke();
-    cx.shadowBlur = 0;
-    if (line.msLeft !== null) {
-      cx.setLineDash([]);
-      cx.fillStyle = rgba(col, 0.9);
+  const cx = game.ctx();
+  for (const frame of corridorFrames(s, game.me(), known, game.now(), now, motionOn())) {
+    const { from, to, msLeft } = frame;
+    const points = laneRoad(s, from, to)?.map(world);
+    if (!points) continue;
+    const length = polylineLength(points);
+    const mid = pointAlong(points, 0.5);
+    if (length < 1 || !visible(mid, length / 2 + 52)) continue;
+    paintCorridor(cx, points, length, frame);
+    if (msLeft !== null) {
+      cx.save();
+      cx.fillStyle = CORR_LIVE;
       cx.font = '600 11px ui-monospace,monospace';
       cx.textAlign = 'center';
-      cx.fillText(fmtHrs(line.msLeft / HOUR), (p1.x + p2.x) / 2, (p1.y + p2.y) / 2 - 6);
+      cx.fillText(fmtHrs(msLeft / HOUR), mid.x, mid.y - 12);
+      cx.restore();
     }
   }
-  cx.setLineDash([]);
-  cx.restore();
 }
 
 /**

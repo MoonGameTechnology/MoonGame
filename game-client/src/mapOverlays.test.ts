@@ -332,28 +332,46 @@ describe('REFM-233 — наложения на карте', () => {
     expect(frame.named('fillText').map((k) => k.args[0])).toEqual(['·4']);
   });
 
-  it('коридоры героев: одноразовый мигает без срока, временный — со сроком; чужой в тумане не виден', async () => {
+  it('золотые врата под флотом, срок только у временного, чужого в тумане не видно', async () => {
     const { ov, palette, env, frame, home, next } = await boot();
     const { fmtHrs } = await import('./format');
     const { HOUR } = await import('./game');
     const lane = { id: 'c1', owner: 'p1', from: home.id, to: next.id, speedBonus: 0.5, expiresAt: env.now + 3 * HOUR, addedLink: true };
     env.world = { ...env.world, tempLanes: [{ ...lane, tier: 1 }] };
     ov.drawCorridors(0);
-    expect(frame.named('setLineDash')[0]!.args).toEqual([[7, 6]]);
-    expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.CORR_ONCE, 0.35));
+    expect(frame.named('ellipse').length).toBeGreaterThanOrEqual(2);
+    expect(frame.named('stroke').some((k) => k.stroke === '#ffc46a')).toBe(true);
     expect(frame.named('fillText')).toHaveLength(0);
     frame.calls.length = 0;
     env.world = { ...env.world, tempLanes: [{ ...lane, tier: 2 }] };
     ov.drawCorridors(0);
-    expect(frame.named('setLineDash')[0]!.args).toEqual([[10, 6]]);
-    expect(frame.named('stroke')[0]!.stroke).toBe(rgba(palette.CORR_LIVE, 0.6));
     expect(frame.named('fillText').map((k) => k.args[0])).toEqual([fmtHrs(3)]);
-    // Чужой коридор между мирами, которых игрок не видит, — тайна.
+    expect(frame.named('fillText')[0]!.fill).toBe(palette.CORR_LIVE);
     frame.calls.length = 0;
-    const far = Object.values(env.world.planets).filter((p) => p.owner === 'p2')[0]!;
+    const far = Object.values(env.world.planets).find((p) => p.owner === 'p2')!;
     env.world = { ...env.world, tempLanes: [{ ...lane, owner: 'p2', from: far.id, to: far.links![0]!, tier: 2 }] };
     ov.drawCorridors(0);
     expect(frame.named('stroke')).toHaveLength(0);
+  });
+
+  it('ускорение повторяет изгиб дороги и остаётся видимым без свечения и движения', async () => {
+    const { ov, env, frame, home, next, at, camera } = await boot();
+    const prefs = await import('./graphicsPrefs');
+    prefs.setMotion(false);
+    prefs.setGlowFx(false);
+    const bend = { x: (home.position.x + next.position.x) / 2, y: home.position.y - 113 };
+    home.roads = { trails: [], crossings: { [next.id]: bend } };
+    next.roads = { trails: [], crossings: { [home.id]: bend } };
+    camera.centerOn(bend, 3);
+    env.world.tempLanes = [{ id: 'c1', owner: 'p1', from: home.id, to: next.id, speedBonus: 0.5, expiresAt: env.now + 1000, addedLink: false }];
+    ov.drawCorridors(5);
+    expect(frame.named('ellipse')).toHaveLength(0);
+    expect(frame.named('createRadialGradient')).toHaveLength(0);
+    expect(frame.named('lineTo').some((c) => c.args[0] === at(bend).x && c.args[1] === at(bend).y)).toBe(true);
+    const commands = () => frame.calls.splice(0).map(({ name, args }) => [name, ...args]);
+    const before = commands();
+    ov.drawCorridors(2100);
+    expect(commands()).toEqual(before);
   });
 
   it('радиусы оружия: отметка ПКО из кэша кадра и круг взведённого прицела — от базы, у перелёта вдвое шире', async () => {
