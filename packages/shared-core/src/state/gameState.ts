@@ -520,6 +520,8 @@ export interface Planet {
    *  `planetTypes`); production/defense modifiers are applied through hooks.
    *  Undefined = generic world, no modifier. */
   planetType?: string;
+  /** Identified remains of Annihilation. Natural dead worlds and old saves omit it. */
+  annihilated?: true;
   resources: ResourceBag;
   buildings: BuildingInstance[];
   garrison: UnitStack[];
@@ -1759,6 +1761,8 @@ export interface PlanetSnapshot {
   buildings: BuildingInstance[];
   terrain?: string;
   planetType?: string;
+  /** Identified remains of Annihilation. Natural dead worlds and old saves omit it. */
+  annihilated?: true;
   /** Province type (`kind`) at snapshot time — so a remembered node renders its
    *  last-known appearance, and an unseen node never leaks its true kind. */
   kind?: string;

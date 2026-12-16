@@ -1453,6 +1453,9 @@ function projectPlanets(
     // показывать заведомо протухшее.
     delete planet.beachheads;
     const snap = memory?.[planet.id];
+    // Survey alone reveals only the sector type. Never refresh its history through fog.
+    if (snap?.annihilated) planet.annihilated = true;
+    else delete planet.annihilated;
     if (snap) {
       planet.owner = snap.owner;
       planet.garrison = snap.garrison.map((s) => ({ ...s }));
