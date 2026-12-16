@@ -3833,7 +3833,7 @@ export const en: Record<string, string> = {
   'hero.card.escort': "IV: Other friendly fleets you own within {radius} of the hero gain +{bonus}% speed.",
   'hero.card.final-chance': "Chance per final: {p}",
   'hero.card.collection': 'Account skill cards',
-  'hero.ability.pursuit.desc': 'Use Attack on the chosen fleet. Gain 10/13/16/20% speed for 6/10/16/24 game hours. At rank IV, marked ships reveal their entire fleet even in fog. Attack again to regain speed while the mark lasts.',
+  'hero.ability.pursuit.desc': 'Attack for +10/13/16/20% speed for 6/10/16/24 game hours. Attack again to regain speed before expiry. At IV, see all fleets with marked ships even in fog.',
   'collection.shards': 'Shards · {n}',
   'collection.copies': '★1 copies · {n}',
   'collection.merge': 'Fuse to ★{n}',

@@ -38,10 +38,21 @@ export function pursuitEffect(state: GameState, fleet: Fleet, now: number) {
     const cast = hero.pursuit;
     if (!cast || cast.until <= now || !hero.alive || hero.owner !== fleet.owner || hero.fleetId !== fleet.id) continue;
     const level = pursuitLevel(hero.pursuitRank);
-    if (level && (hero.pursuitRank === 4 ? markUntil(target, hero.owner, now, hero.id) : cast.target === id))
+    if (level && (hero.pursuitRank === 4 && !cast.legacy ? markUntil(target, hero.owner, now, hero.id) : cast.target === id))
       return { until: cast.until, bonus: level.speedBonus };
   }
   return undefined;
+}
+
+// Called on the viewer's copy. Derive public indicators from the authoritative state
+// before dropping private contact membership and the source of each mark.
+export function projectPursuit(state: GameState, fleet: Fleet, viewerId: string): void {
+  const marked = markUntil(fleet, viewerId, state.time);
+  if (marked) fleet.markedUntil = marked;
+  const bonus = fleet.owner === viewerId && pursuitEffect(state, fleet, state.time);
+  if (bonus) fleet.interceptUntil = bonus.until;
+  delete fleet.follow;
+  for (const stack of fleet.units) delete stack.marks;
 }
 
 /** Current observable position only. Never copy a destination or future path. */

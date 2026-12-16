@@ -1,4 +1,4 @@
-import { markUntil, pursuitEffect } from './pursuit';
+import { markUntil, projectPursuit } from './pursuit';
 import type { OnSignal } from './radarSignals';
 import { projectMarketHistory } from './marketHistory';
 import { projectTreaties } from './treaties';
@@ -1300,12 +1300,7 @@ function project(
   // всех оставшихся чужих флотов разом: опознанный, вскрытый шпионом и стоящий в моём бою
   // показывают ангар, но не планы.
   for (const fleet of Object.values(view.fleets)) {
-    const marked = markUntil(fleet, viewerId, state.time);
-    if (marked) fleet.markedUntil = marked;
-    const bonus = fleet.owner === viewerId && pursuitEffect(state, fleet, state.time);
-    if (bonus) fleet.interceptUntil = bonus.until;
-    delete fleet.follow;
-    for (const stack of fleet.units) delete stack.marks;
+    projectPursuit(state, fleet, viewerId);
     if (fleet.owner === viewerId) continue;
     for (const squad of fleet.hangar ?? []) hideSquadronPlans(squad);
     // Счётчик вылетов носителя — как у порта выше: по нему читался бы скрытый удар.

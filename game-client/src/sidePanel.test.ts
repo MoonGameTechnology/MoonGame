@@ -353,7 +353,7 @@ async function boot({ tip = true } = {}) {
     pointers: env.pointers,
   }));
   vi.doMock('./fleetGeometry', () => ({ fleetAnchor: () => env.anchor }));
-  vi.doMock('./mapPalette', () => ({ youColor: '#you' }));
+  vi.doMock('./mapPalette', () => ({ youColor: '#you', TAU: 2 * Math.PI }));
   vi.doMock('./graphicsPrefs', () => ({ pcUi: () => env.pc }));
   // Конвейер, лента, ряд команд, режим «Приказ», очередь мира и забег Сектора Ноль.
   vi.doMock('./orderPipeline', () => ({

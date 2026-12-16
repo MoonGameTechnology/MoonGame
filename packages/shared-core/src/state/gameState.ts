@@ -1433,7 +1433,7 @@ export interface MarketOrder {
  *  cooldowns. Acts from its current node (`location`); a reserve hero is raised where the
  *  player chooses with `hero.spawn` (the legacy `hero.move` is gone, AUD-18). */
 export interface Hero extends HeroCardLoadout {
-  pursuit?: { fleetId: string; target: string; until: number };
+  pursuit?: { fleetId: string; target: string; until: number; legacy?: true };
   id: string;
   owner: PlayerId;
   /** SEAT identity of a main hero — the callsign the player signed in with, or the

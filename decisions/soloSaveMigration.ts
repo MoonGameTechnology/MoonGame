@@ -1,7 +1,8 @@
 import { parseSoloSave, type SoloSave } from './soloSave';
-import type { GameState, ScheduledEvent } from '../packages/shared-core/src/state/gameState';
+import type { FleetResume, GameState, ScheduledEvent } from '../packages/shared-core/src/state/gameState';
 import { spyLineOf, spyLineXp } from '../packages/shared-core/src/state/spyLevel';
 import {
+  FLEET_FOLLOW_SOLO_MIGRATION,
   HERO_TREE_SOLO_MIGRATION,
   SOLO_MIGRATIONS,
   SPY_FOOTHOLD_SOLO_MIGRATION,
@@ -98,6 +99,41 @@ function dropHeroTree(state: GameState): GameState {
   return { ...state, heroes };
 }
 
+// The old order already moved the fleet. Its save has a last goal, but no
+// snapshot of the marked hulls. Preserve its speed without granting retroactive sight.
+function migratePursuit(state: GameState): GameState | null {
+  if (state.scheduled.some(e => !e || !Number.isFinite(e.at) || !Number.isInteger(e.seq))) return null;
+  if (!state.scheduled.some(e => e.type === 'hero.pursuit.tick')) return state;
+  const fleets = { ...state.fleets };
+  const heroes = { ...state.heroes };
+  let seq = state.scheduleSeq;
+  const scheduled: ScheduledEvent[] = [];
+  for (const event of state.scheduled) {
+    if (event.type !== 'hero.pursuit.tick') {
+      scheduled.push(event);
+      continue;
+    }
+    const { heroId, until } = (event.payload ?? {}) as { heroId?: unknown; until?: unknown };
+    if (typeof heroId !== 'string' || typeof until !== 'number' || !Number.isFinite(until) || until < event.at) return null;
+    const hero = heroes[heroId];
+    const old = hero?.pursuit;
+    if (!hero || !old || old.until !== until || old.legacy) continue;
+    const { fleetId, target } = old;
+    const fleet = fleets[fleetId];
+    const goal = (old as { goal?: FleetResume }).goal;
+    heroes[heroId] = { ...hero, pursuit: { fleetId, target, until, legacy: true } };
+    scheduled.push({ ...event, type: 'hero.pursuit.end', at: until });
+    if (!goal || !fleet?.movement || fleet.battleId || hero.fleetId !== fleetId || event.at >= until) continue;
+    const nextAt = event.at;
+    fleets[fleetId] = { ...fleet, movement: { ...fleet.movement, attackApproach: true },
+      follow: { target, goal, nextAt } };
+    scheduled.push({ id: `evt:${seq}`, seq, at: nextAt, type: 'fleet.follow.tick', payload: { fleetId, nextAt } });
+    seq++;
+  }
+  scheduled.sort((a, b) => a.at - b.at || a.seq - b.seq);
+  return { ...state, fleets, heroes, scheduled, scheduleSeq: seq };
+}
+
 /** One pair: the save's own pins must name the pair's predecessor, and only they change. */
 function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave | null {
   const version = previous.state.version;
@@ -115,6 +151,11 @@ function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave 
   let state = previous.state;
   if (migration === SPY_FOOTHOLD_SOLO_MIGRATION) state = resumeSpyWaypoints(state);
   if (migration === SPY_LINES_SOLO_MIGRATION) state = migrateSpyExperience(state);
+  if (migration === FLEET_FOLLOW_SOLO_MIGRATION) {
+    const resumed = migratePursuit(state);
+    if (!resumed) return null;
+    state = resumed;
+  }
   if (migration === HERO_TREE_SOLO_MIGRATION) state = dropHeroTree(state);
   return {
     ...previous,

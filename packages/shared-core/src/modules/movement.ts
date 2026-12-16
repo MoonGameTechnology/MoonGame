@@ -1,6 +1,6 @@
 import { acquire, follow, registerFollow } from './movement/follow';
 import type { RadarAddress } from '../state/radarGoal';
-import type { GameModule, HandlerContext } from '../kernel/module';
+import type { GameModule, HandlerContext, ModuleSetupApi } from '../kernel/module';
 import type {
   Fleet,
   FleetEdge,
@@ -510,6 +510,45 @@ export function courseBlockers(
   return [...owners];
 }
 
+function registerStop(api: ModuleSetupApi): void {
+  api.onAction('fleet.stop', (action, h) => {
+    const { fleetId } = action.payload as { fleetId?: string };
+    if (typeof fleetId !== 'string') {
+      return h.reject('E_BAD_PAYLOAD');
+    }
+    const fleet = h.state.fleets[fleetId];
+    // Absent OR not-yours → one opaque code, so a client can't enumerate ids to
+    // confirm fog-hidden enemy fleets exist (A06 — reject-code side-channel).
+    if (!fleet || fleet.owner !== action.playerId) {
+      return h.reject('E_NO_FLEET');
+    }
+    delete fleet.follow;
+    delete fleet.mergeInto;
+    const mv = fleet.movement;
+    if (fleet.battleId && fleet.resume?.ordered) {
+      delete fleet.resume;
+      return;
+    }
+    if (!mv || fleet.battleId) {
+      return h.reject('E_FLEET_BUSY'); // not under way (or in a battle) → nothing to halt
+    }
+    // HERO-CORRIDOR: остановка ПОСРЕДИ коридора запрещена тем же правилом, что и
+    // парковка цели «Курса» (targetsOf): коридор — прыжок, середины у него нет, а
+    // флот, вставший на коридорном ребре, после закрытия коридора остался бы стоять
+    // на ребре, которого в графе больше нет. Код тот же — с точки зрения игрока
+    // «здесь дороги нет»; вошёл в коридор — доезжай.
+    if (isCorridorEdge(h.state, mv.from, mv.to)) {
+      return h.reject('E_NOT_A_LANE');
+    }
+    // Park the fleet at its CURRENT continuous position on the lane — not at the
+    // next node: the shared leg interpolation, clamped to the lane interior.
+    const edge = parkOnLeg(fleet, mv, h.ctx.now);
+    // The leg's scheduled arrival is now stale; the arrival handler ignores it
+    // (its `departedAt` no longer matches this fleet's movement).
+    h.emit('fleet.parked', { fleetId, edge });
+  });
+}
+
 /**
  * Movement — a base module (docs/modulesystem.md). Turns the intent `fleet.move`
  * into a real-time journey along the lane graph: it routes with Dijkstra and
@@ -702,42 +741,7 @@ export const movementModule: GameModule = {
       if (err !== null) return h.reject(err);
     });
 
-    api.onAction('fleet.stop', (action, h) => {
-      const { fleetId } = action.payload as { fleetId?: string };
-      if (typeof fleetId !== 'string') {
-        return h.reject('E_BAD_PAYLOAD');
-      }
-      const fleet = h.state.fleets[fleetId];
-      // Absent OR not-yours → one opaque code, so a client can't enumerate ids to
-      // confirm fog-hidden enemy fleets exist (A06 — reject-code side-channel).
-      if (!fleet || fleet.owner !== action.playerId) {
-        return h.reject('E_NO_FLEET');
-      }
-      delete fleet.follow;
-      delete fleet.mergeInto;
-      const mv = fleet.movement;
-      if (fleet.battleId && fleet.resume?.ordered) {
-        delete fleet.resume;
-        return;
-      }
-      if (!mv || fleet.battleId) {
-        return h.reject('E_FLEET_BUSY'); // not under way (or in a battle) → nothing to halt
-      }
-      // HERO-CORRIDOR: остановка ПОСРЕДИ коридора запрещена тем же правилом, что и
-      // парковка цели «Курса» (targetsOf): коридор — прыжок, середины у него нет, а
-      // флот, вставший на коридорном ребре, после закрытия коридора остался бы стоять
-      // на ребре, которого в графе больше нет. Код тот же — с точки зрения игрока
-      // «здесь дороги нет»; вошёл в коридор — доезжай.
-      if (isCorridorEdge(h.state, mv.from, mv.to)) {
-        return h.reject('E_NOT_A_LANE');
-      }
-      // Park the fleet at its CURRENT continuous position on the lane — not at the
-      // next node: the shared leg interpolation, clamped to the lane interior.
-      const edge = parkOnLeg(fleet, mv, h.ctx.now);
-      // The leg's scheduled arrival is now stale; the arrival handler ignores it
-      // (its `departedAt` no longer matches this fleet's movement).
-      h.emit('fleet.parked', { fleetId, edge });
-    });
+    registerStop(api);
 
     // Split under way: each half flies the rest of its leg at its own speed.
     api.on('fleet.split', (event, h) => {
