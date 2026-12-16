@@ -71,7 +71,8 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   const endings = new Map<string, string[]>();
   for (const e of events) {
     if (e.type === 'hero.aura') noteAuraCast(s, me, e, at, motionOn());
-    if (e.type === 'hero.recalled' || e.type === 'hero.jumped') noteTransit(s, me, e, at);
+    if (e.type === 'hero.recalled' || e.type === 'hero.jumped' || e.type === 'hero.spawned')
+      noteTransit(s, me, e, at);
     if (e.type === 'fleet.merged' || e.type === 'fleet.split')
       noteDocking(s, me, e, at, fleetBadgeBox);
     if (e.type === 'battle.started') {
