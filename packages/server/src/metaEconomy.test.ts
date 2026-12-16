@@ -881,25 +881,61 @@ describe('MetaEconomy Sovereign store', () => {
     await buyPack(f, 'pack', 'sovereigns_3125');
     const shield = await f.service.buyOffer('alice', {
       requestId: 'one',
-      offerId: 'module_shield_booster',
+      offerId: 'module_shield_booster_v2',
     });
-    expect(shield).toMatchObject({ ok: true, receipt: { sovereignsSpent: 180 } });
-    const pack = (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_defense')!;
-    // Shield owned: only the repair tender is left, 180 ◆ less 15%.
-    expect(pack).toMatchObject({ price: 153, fullPrice: 180 });
+    expect(shield).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1500 } });
+    const pack = (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_defense_v2')!;
+    // Shield owned: only the intercept turret is left, 1500 ◆ less 15%.
+    expect(pack).toMatchObject({ price: 1275, fullPrice: 1500 });
     expect(pack.modules).toEqual([
       { defId: 'shield_booster', owned: true },
-      { defId: 'repair_tender', owned: false },
+      { defId: 'intercept_turret', owned: false },
     ]);
-    const bought = await f.service.buyOffer('alice', { requestId: 'two', offerId: 'pack_defense' });
-    expect(bought).toMatchObject({ ok: true, receipt: { sovereignsSpent: 153 } });
+    const command = { requestId: 'two', offerId: 'pack_defense_v2' };
+    const bought = await f.service.buyOffer('alice', command);
+    expect(await f.service.buyOffer('alice', command)).toEqual(bought);
+    expect(bought).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1275 } });
     const items = await f.arsenal.listOf('alice');
-    expect(items.map((item) => item.defId).sort()).toEqual(['repair_tender', 'shield_booster']);
+    expect(items.map((item) => item.defId).sort()).toEqual(['intercept_turret', 'shield_booster']);
     expect(items.every((item) => item.soulbound && item.form === 'blueprint')).toBe(true);
     expect(
-      await f.service.buyOffer('alice', { requestId: 'three', offerId: 'pack_defense' }),
+      await f.service.buyOffer('alice', { requestId: 'three', offerId: 'pack_defense_v2' }),
     ).toEqual({ ok: false, code: 'E_ALREADY_OWNED' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(3125 - 180 - 153);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(3125 - 1500 - 1275);
+  });
+
+  it('charges only for missing fleet modules across overlapping packs and the full set', async () => {
+    const f = setup();
+    await buyPack(f, 'pack', 'sovereigns_7800');
+    const buy = (offerId: string) => f.service.buyOffer('alice', { requestId: offerId, offerId });
+    const full = async () => (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_full_v2');
+    expect(await full()).toMatchObject({ price: 5625, fullPrice: 7500 });
+    expect(await buy('pack_defense_v2')).toMatchObject({ receipt: { sovereignsSpent: 2550 } });
+    // The turret is already in the Arsenal. Control adds just the mine layer.
+    expect(await buy('pack_control_v2')).toMatchObject({ receipt: { sovereignsSpent: 1275 } });
+    expect(await full()).toMatchObject({ price: 2250, fullPrice: 3000 });
+    expect(await buy('pack_full_v2')).toMatchObject({ receipt: { sovereignsSpent: 2250 } });
+    expect(await full()).toMatchObject({ blocked: 'owned' });
+    expect(await f.service.sovereignBalance('alice')).toBe(7800 - 2550 - 1275 - 2250);
+    expect((await f.arsenal.listOf('alice')).map((item) => item.defId).sort()).toEqual([
+      'intercept_turret', 'mine_layer', 'shield_booster', 'siege_platform', 'targeting_array',
+    ]);
+  });
+
+  it('rejects orders from the former module shelf without charging or granting items', async () => {
+    const f = setup();
+    await buyPack(f, 'pack', 'sovereigns_7800');
+    for (const offerId of [
+      'pack_defense', 'pack_assault', 'pack_control', 'pack_full',
+      'module_targeting_array', 'module_intercept_turret', 'module_shield_booster',
+      'module_mine_layer', 'module_siege_platform', 'module_tractor_beam', 'module_repair_tender',
+      'module_rocket_mine_layer', 'module_cloak_field', 'module_revival_pod',
+    ]) {
+      expect(await f.service.buyOffer('alice', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    expect(await f.service.sovereignBalance('alice')).toBe(7800);
+    expect(await f.arsenal.listOf('alice')).toEqual([]);
   });
 
   it('declines old shelf IDs without charges and honours a new card purchase exactly once', async () => {

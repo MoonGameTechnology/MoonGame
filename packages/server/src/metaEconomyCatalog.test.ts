@@ -137,11 +137,30 @@ describe('main-game meta content', () => {
     mixed.store.offers.premium_7!.materials = { ferroalloys: 1 };
     expect(() => parseMetaEconomyCatalog(mixed, data)).toThrow('E_META_STORE');
     const unpriced = loadMetaEconomyCatalog(data);
-    unpriced.store.offers.pack_full!.modules!.push('cargo_bay');
+    unpriced.store.offers.pack_full_v2!.modules!.push('cargo_bay');
     expect(() => parseMetaEconomyCatalog(unpriced, data)).toThrow('E_META_STORE');
     const adCurrency = loadMetaEconomyCatalog(data);
     adCurrency.commerce.products.rewarded_supply!.sovereigns = 10;
     expect(() => parseMetaEconomyCatalog(adCurrency, data)).toThrow('E_META_AD_PRODUCT');
+  });
+
+  it('sells only the five unique fleet modules individually and in discounted sets', () => {
+    const { modulePrices, offers } = loadMetaEconomyCatalog(data).store;
+    const fleet = ['intercept_turret', 'mine_layer', 'shield_booster', 'siege_platform', 'targeting_array'];
+    expect(Object.keys(modulePrices).sort()).toEqual(fleet);
+    for (const id of fleet) {
+      expect(data.modules[id]!.rarity).toBe('unique');
+      expect(modulePrices[id]).toBe(1500);
+      expect(offers[`module_${id}_v2`]?.modules).toEqual([id]);
+    }
+    const sets = Object.values(offers).filter((o) => o.modules && o.modules.length > 1);
+    expect(sets).toHaveLength(4);
+    for (const pack of [offers.pack_defense_v2, offers.pack_assault_v2, offers.pack_control_v2]) {
+      expect(pack?.modules).toHaveLength(2);
+      expect(pack?.discountPercent).toBe(15);
+    }
+    expect(offers.pack_full_v2?.modules?.slice().sort()).toEqual(fleet);
+    expect(offers.pack_full_v2?.discountPercent).toBe(25);
   });
 
   it('sells each corporation base style once and never the free standard one', () => {
