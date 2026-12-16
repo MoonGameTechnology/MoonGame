@@ -19,6 +19,8 @@ import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
+import { rememberScanFleet, scanAge } from './heroScan';
+import { paintScanContact } from './heroScanArt';
 import { mapHullCount } from './mapOutcomes';
 import { battleHostility } from '../../decisions/battleForecast';
 import { paintExchange, type CombatShip } from './fleetExchange';
@@ -299,6 +301,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       // swept signature (drawRadarContacts), painted by the arm — never live here.
       continue;
     }
+    if (f.owner !== ME) rememberScanFleet(f.id);
     const at = fleetPos(f);
     if (!at || at.x < near.minX || at.x > near.maxX || at.y < near.minY || at.y > near.maxY)
       continue;
@@ -308,8 +311,11 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       if (f.movement) rememberApproach(f.id, A.ang);
       rememberPlanetPose(f, A.ang, detail > 0);
     }
-    const arrival = transitReveal(f.id, now);
+    const ping = f.owner !== ME && !f.battleId && selFleet !== f.id && !selFleets.has(f.id)
+      ? scanAge('contacts', f.id, now) : undefined;
+    const arrival = transitReveal(f.id, now) * (ping === undefined ? 1 : smooth(ping / 0.135));
     if (!arrival) continue;
+    if (ping !== undefined) paintScanContact(cx, A, ping);
     const col = ownerColor(f.owner);
     // ROADS-4: флот на развилке — засада (`ambushOf` спрашивает у ядра, стоит ли он РОВНО на
     // ней): пунктирный ромб цвета владельца под корпусом.

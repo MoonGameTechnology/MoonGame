@@ -26,6 +26,9 @@ import { seenSortieMarks } from '../../decisions/seenSortieMarks';
 import { routeShown, routeStroke } from '../../decisions/fleetRoute';
 import { swarmNetMarks } from '../../decisions/swarmNetMarks';
 import { auraEffect, type AuraField } from './heroAura';
+import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
+import { prepareScans, scanSeconds } from './heroScan';
+import { paintScanRing } from './heroScanArt';
 import { paintAuraRing } from './heroAuraArt';
 import { abilityRings } from './abilityRings';
 import { BATTLE_RINGS, phaseLook, ringPhase, ringRadiusAt } from './battleMark';
@@ -37,7 +40,7 @@ import { HOUR, data } from './game';
 import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { rallyAim, selFleet, selFleets, selPlanet, selStrike, strikeAim } from './interaction';
 import { cam, visible, world, worldDist } from './mapCamera';
-import { known, vision } from './mapFog';
+import { fleetSeen, known, vision } from './mapFog';
 import { ABILITY_RING, CORR_LIVE, CORR_ONCE, HOSTILE, LOCK, R_AA, R_ARTY, RALLY, R_WING, TAU, ownerColor } from './mapPalette';
 import { bracketStrokes } from './mapShapes';
 import { squadronCallsignOf } from './squadronPanel';
@@ -699,10 +702,17 @@ export function drawAbilityRings(now = performance.now()): AuraField[] {
     },
     node: (planetId) => s.planets[planetId]?.position ?? null,
   });
+  prepareScans(s, ME, rings, now, motionOn(), vision?.identify, (f) =>
+    !isOrdnanceFleet(f, data) && fleetSeen(f) ? fleetPos(f) : null,
+  );
   const fields: AuraField[] = [];
   for (const ring of rings) {
     const center = world(ring);
     const radius = worldDist(ring.radius);
+    if (ring.scan) {
+      if (visible(center, radius + 10)) paintScanRing(game.ctx(), center, radius, scanSeconds(ring, now));
+      continue;
+    }
     if (!ring.aura) {
       drawAbilityCircle(center.x, center.y, radius);
       continue;

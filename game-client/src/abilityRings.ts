@@ -30,6 +30,7 @@ export interface AbilityRing {
   radius: number;
   kind: AbilityRingKind;
   aura?: AuraStatus;
+  scan?: { heroId: string; center: string; until: number };
 }
 
 /** Как модель узнаёт, где что стоит. Обе функции возвращают `null`, если позиции нет
@@ -71,7 +72,14 @@ export function abilityRings(
     for (const r of hero.activeReveals ?? []) {
       if (r.until <= now || r.radius <= 0) continue;
       const p = at.node(r.center);
-      if (p) out.push({ x: p.x, y: p.y, radius: r.radius, kind: 'reveal' });
+      if (p)
+        out.push({
+          x: p.x,
+          y: p.y,
+          radius: r.radius,
+          kind: 'reveal',
+          scan: { heroId, center: r.center, until: r.until },
+        });
     }
   }
   return out;
