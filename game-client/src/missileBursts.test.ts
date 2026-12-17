@@ -5,6 +5,7 @@ import {
   clearMissileBursts,
   drawMissileBursts,
   hasInterceptBurst,
+  interceptLock,
   receiveMissileBursts,
   rememberMissileApproach,
 } from './missileBursts';
@@ -72,6 +73,8 @@ it('breakup coincides with the existing trace reaching the missile, not the defe
   rememberMissileApproach('m', { x: 1, y: 17 }, point, { x: 13, y: 17 }, '#faf');
   receiveMissileBursts([make({ outcome: 'intercept', unit: 'nuclear_missile' })], 'p', 100);
   expect(hasInterceptBurst(point)).toBe(true);
+  expect(interceptLock(point, (100 + at) / 2)).toEqual({ x: 18, y: 17 });
+  expect(interceptLock(point, at + 1)).toBeUndefined();
   drawMissileBursts(ctx, (100 + at) / 2);
   expect(drawMissile).toHaveBeenCalledWith(
     ctx,

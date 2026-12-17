@@ -409,6 +409,7 @@ function missileDefenseShot(
   // Only the defender and an attacker who can identify the firing position may see the trace.
   const observed = !missile.flight?.blindLaunch && isVisibleTo(h.state, missile.owner, source, h.ctx.data);
   h.emit('missileDefense.fired', {
+    ...('fleetId' in source ? { sourceFleetId: source.fleetId } : {}),
     owner, playerId: observed ? missile.owner : owner, fromPoint: { ...from }, toPoint: { ...to }, destroyed,
   });
   if (destroyed)

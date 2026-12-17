@@ -16,7 +16,7 @@ import { clearOldLocks, drawInterceptionLock } from './heroPursuitArt';
 import { attackPathColor, strokeAttackPath } from './attackPath';
 import type { GameState, ShuttleStrike, Squadron } from '../../packages/shared-core/src/index';
 import { getStance, journeyDestination, laneRoad, legT, pointAlong, polylineLength, rallyPointOf, roadAhead } from '../../packages/shared-core/src/index';
-import { rememberDrawnWing, resetDrawnWings } from './aircraftImpacts';
+import { rememberDrawnWing, rememberSeenPatrol, resetDrawnWings, resetSeenPatrols } from './aircraftImpacts';
 import { patrolPose } from './patrolPose';
 import { decoyMarks } from './heroDecoy';
 import { paintDecoy } from './heroDecoyArt';
@@ -502,6 +502,7 @@ export function drawPatrolCircle(
 export function drawSeenPatrols(now = performance.now()): void {
   const cx = game.ctx();
   const s = game.world();
+  resetSeenPatrols();
   const seen = vision?.seenPatrols ?? [];
   if (!seen.length) return;
   cx.save();
@@ -513,6 +514,7 @@ export function drawSeenPatrols(now = performance.now()): void {
     drawPatrolCircle(c, r, 'live', tone);
     const machines = p.units.reduce((n, u) => n + u.count, 0);
     const pose = patrolPose(c, p.at, p.radius, now);
+    rememberSeenPatrol(p.owner, p.at, pose);
     drawAirFormation(cx, pose, pose.heading, tone, 0.95, p.units, machines, s.players[p.owner]?.faction);
     if (cam.scale >= 0.9) {
       cx.fillStyle = rgba(tone, 0.8);
