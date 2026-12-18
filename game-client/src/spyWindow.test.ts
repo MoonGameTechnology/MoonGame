@@ -122,7 +122,7 @@ async function boot(spies: SpyRecordView[], opts?: { fog?: boolean }) {
     placeName: (id) => `«${id}»`,
     note: (text) => void env.notes.push(text),
     playerOrder: (a) => (env.orders.push(a), env.accept),
-    myIntel: () => [],
+    myIntel: () => [...(env.s.intel?.p1 ?? [])],
     focusWorld: () => {},
   });
   return { win, env, mine, enemy };
@@ -454,4 +454,22 @@ describe('окно «Шпионаж»', () => {
     ).toContain(t('spy.task.theft.name'));
     expect(win.spyJourneyLine('espionage.home', { owner: 'p2', spyId: 1 })).toBeNull();
   });
+});
+
+it('separates the ongoing recon post from a temporary intel window', async () => {
+  const { win, env, enemy } = await boot([{ id: 1, gen: 0, state: 'work', op: 'recon', location: 'enemy' }]);
+  Object.assign(env.s.spies!.p1![0]!, { posted: true, mission: 7 });
+  const held = { kind: 'planet' as const, target: enemy, layer: 3, mission: 7, until: Number.MAX_SAFE_INTEGER };
+  env.s.intel = { p1: [held] };
+  win.openSpyWindow();
+  const shown = el('spywin').innerHTML;
+  expect(shown).not.toContain(String(held.until));
+  expect(shown).toContain(t('spy.layer.3'));
+  expect(shown.match(/data-spy-depth="3"/g)).toHaveLength(2);
+  expect(shown).toContain('3/4');
+  const until = env.s.time + 7200000;
+  env.s.intel.p1 = [{ kind: 'planet', target: enemy, until }];
+  win.refreshSpyWindow();
+  expect(el('spywin').innerHTML).toContain(String(until));
+  expect(el('spywin').innerHTML).not.toContain('data-spy-depth');
 });
