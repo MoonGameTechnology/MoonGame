@@ -249,6 +249,22 @@ describe('REFM-218 — проба режима сервера', () => {
     expect(el('cwnick').value).toBe(`${t('callsign.rhino')}-1`);
   });
 
+  it('Discord остаётся доступен для повторной проверки после сбоя', async () => {
+    const { pages, env } = await boot();
+    server['/auth/status'] = () => reply(503);
+    pages.startAuthProbe(BASE);
+    await settle();
+    expect(posted('/auth/status')).toHaveLength(1);
+    click('cdiscord');
+    await settle();
+    expect(env.status.at(-1)).toBe(t('client.auth.offline'));
+    server['/auth/status'] = () => reply(200, { enabled: true, discord: false });
+    click('cdiscord');
+    await settle();
+    expect(env.status.at(-1)).toBe(t('auth.discord.soon'));
+    expect(posted('/auth/status')).toHaveLength(3);
+  });
+
   it('набранный позывной не затирает', async () => {
     const { pages } = await boot();
     el('cwnick').value = 'Vega';
