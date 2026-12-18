@@ -45,6 +45,21 @@ function samePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
+function approachPoint(cue: Burst, now: number): Point | undefined {
+  if (!cue.approach || now >= cue.start || cue.outcome !== 'intercept') return;
+  const k = Math.min(1, (cue.start - now) / TRACE_TIME);
+  return world({
+    x: cue.point.x + (cue.approach.position.x - cue.point.x) * k,
+    y: cue.point.y + (cue.approach.position.y - cue.point.y) * k,
+  });
+}
+
+/** Only an approach seen on the last frame may move the reticle off the hit point. */
+export function interceptLock(point: Point, now: number): Point | undefined {
+  const cue = cues.find(c => c.outcome === 'intercept' && samePoint(point, c.point) && c.start > now);
+  return cue && approachPoint(cue, now);
+}
+
 /** Preserve the old fallback on servers without a typed burst. */
 export function hasInterceptBurst(point: Point): boolean {
   return cues.some((c) => c.outcome === 'intercept' && samePoint(point, c.point));
@@ -108,13 +123,9 @@ export function drawMissileBursts(g: CanvasRenderingContext2D, now: number): voi
     if (age < 0) {
       // The server already removed the hull. Finish just the last visible segment
       // until the blue trace catches it. Never invent a path for a hidden launch.
-      if (cue.approach && cue.outcome === 'intercept') {
-        const { position, heading, color } = cue.approach;
-        const k = Math.min(1, -age / TRACE_TIME);
-        const at = world({
-          x: cue.point.x + (position.x - cue.point.x) * k,
-          y: cue.point.y + (position.y - cue.point.y) * k,
-        });
+      const at = approachPoint(cue, now);
+      if (cue.approach && at) {
+        const { heading, color } = cue.approach;
         if (visible(at, 24))
           drawMissile(
             g,

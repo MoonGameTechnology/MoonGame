@@ -29,6 +29,10 @@ export const actionPayloadSchemas: Record<string, z.ZodType> = {
     .object({
       fleetId: id,
       to: id.optional(),
+      attackApproach: z.boolean().optional(),
+      follow: z.union([id, z.object({
+        location: id, position: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
+      })]).optional(),
       toEdge: z.object({ from: id, to: id, t: z.number().finite() }).optional(),
     })
     .refine((p) => p.to !== undefined || p.toEdge !== undefined, {

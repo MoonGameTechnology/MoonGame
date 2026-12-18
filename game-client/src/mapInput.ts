@@ -82,7 +82,8 @@ import type { RelocateTarget } from '../../decisions/relocateTargets';
 import { tapOwner, tapRadius } from '../../decisions/tapPriority';
 import { rightClickAct } from '../../decisions/rightClick';
 import { chainMapTap, chainMode, enterChainMode } from './chainComposer';
-import { engageTarget, mobileOrderKind, stageMobileTarget } from './cmdActions';
+import { signalAt } from './mapRadar';
+import { engageSignal, engageTarget, mobileOrderKind, stageMobileTarget } from './cmdActions';
 import { battleAnchor, fleetAnchor, nearestLanePoint, selectedFleetIds } from './fleetGeometry';
 import {
   castHeroAbility,
@@ -555,13 +556,7 @@ export function selectAt(mx: number, my: number) {
   /**
    * ATK-1. «Атака» наведена: следующий тап по ЧУЖОМУ флоту — приказ его атаковать.
    *
-   * Два случая, и оба выражаются уже существующими приказами ядра:
-   *  · цель стоит на ТОМ ЖЕ узле — `fleet.engage` немедленно (первый залп на самом
-   *    приказе, CMB-4);
-   *  · цель в другом месте — марш к её узлу. Отдельного «атаковать издалека» заводить
-   *    не нужно: ядро само сцепляет прибывший флот с враждебным на месте
-   *    (`engageFleets` на `fleet.arrived`), то есть марш И ЕСТЬ атака на расстоянии.
-   *
+   * У цели вступаем в бой. В пути отслеживаем видимый флот или засечку радара.
    * Промах (тап не по флоту) прицел СНИМАЕТ — в отличие от ШТУРМА, который промах
    * прощает: там цель это МИР, крупный и слипающийся в скоплениях, а здесь цель —
    * точка флота, и «не попал» почти всегда значит «передумал».
@@ -575,12 +570,14 @@ export function selectAt(mx: number, my: number) {
       rFleet,
       nearestHit(MAP, (n) => world(n), mx, my, rNode)?.id ?? null,
     );
+    const signal = !foe && signalAt(mx, my, rFleet);
     if (MOBILE) {
-      stageMobileTarget('engage', foe ? { kind: 'fleet', id: foe.id } : null);
+      stageMobileTarget('engage', foe ? { kind: 'fleet', id: foe.id } : signal ? { kind: 'signal', address: signal } : null);
       return;
     }
     drop('engageAim');
     game.invalidatePanel();
+    if (signal) return engageSignal(signal);
     if (!foe) {
       game.note(t('hint.engage-enemy-only'));
       return;

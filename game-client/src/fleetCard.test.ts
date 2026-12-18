@@ -681,6 +681,18 @@ describe('чужой флот', () => {
     expect(html).not.toContain('data-shipcard=');
   });
 
+  it('трюм отмеченного флота доступен в сводке до истечения метки', async () => {
+    const { env, card } = await boot({ info: 'F2' });
+    const target = env.s.fleets.F2!;
+    expect(card('F2')).not.toContain('class="fleet-cargo"');
+    target.markedUntil = env.s.time + HOUR;
+    const html = card('F2');
+    expect(html).toContain('class="fleet-cargo"');
+    expect(html).not.toContain(act('wingstrike'));
+    env.s.time = target.markedUntil;
+    expect(card('F2')).not.toContain('class="fleet-cargo"');
+  });
+
   it('сводка армии и у чужого — рядом с карточкой', async () => {
     const { card } = await boot({ info: 'F2' });
     const html = card('F2');
