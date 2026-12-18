@@ -596,8 +596,9 @@
 /* in-app APK update banner + manual check (APK only; updater.ts toggles visibility).
    GLOBAL fixed banner — floats over ANY screen (welcome / hub / match), z above the
    window overlays (47) and testmode (59): an update prompt is deliberately on top. */
-#updbar{display:none;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;
-  transform:translateX(-50%);z-index:96;width:min(440px,calc(100vw - 20px));
+#updbar::backdrop{background:rgba(1,9,16,.94);}
+#updbar{position:fixed;inset:0;margin:auto;color:var(--text);width:min(440px,calc(100vw - 28px));
+  max-height:85dvh;overflow:auto;
   padding:12px 14px;border:1px solid var(--cyan);border-radius:10px;
   background:rgba(4,20,26,.94);box-shadow:0 6px 28px rgba(0,0,0,.55),0 0 22px rgba(53,214,230,.16);}
 #updbar .ub-t{font-size:var(--fs-body);color:var(--dim);line-height:1.5;}
@@ -605,8 +606,6 @@
 #updbar .ub-go{flex:1;text-align:center;padding:11px 10px;border-radius:8px;border:1px solid var(--cyan);
   background:rgba(53,214,230,.18);color:var(--cyan);font-size:var(--fs-body);text-decoration:none;cursor:pointer;}
 #updbar .ub-go:active{background:rgba(53,214,230,.3);}
-#updbar .ub-later{flex:none;padding:11px 16px;border-radius:8px;border:1px solid var(--line-hi);
-  background:transparent;color:var(--dim);font-size:var(--fs-body);cursor:pointer;}
 #connect .cbuild{display:contents;}
 #connect .cupd{flex:none;width:100%;margin-top:10px;padding:9px 10px;border:1px dashed var(--line-hi);border-radius:8px;
   background:transparent;color:var(--dim);font-size:var(--fs-body);cursor:pointer;}

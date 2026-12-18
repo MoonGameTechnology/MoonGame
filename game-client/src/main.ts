@@ -153,7 +153,6 @@ import {
 } from '../../packages/shared-core/src/index';
 import { fitTransform as camFitTransform } from '../../packages/client/src/camera';
 import { buildLabel, currentBuild } from './updater';
-import { initApkUpdater } from './apkUpdate';
 import { measureViewport } from './viewport';
 import { hideMapLoading, initMapLoading, leaveLoadingMap, mapPreparation, needMapPreparation, prepareEnteringMap } from './mapLoading';
 import { forgetBorderLayer, initBorderLayer } from './borderLayer';
@@ -3520,4 +3519,3 @@ document.addEventListener('visibilitychange', () => {
 // «Скачать APK» в шапке хаба: не внутри самого APK и не на iPhone/iPad (`decisions/apkOffer.ts`).
 if (!apkOfferShown({ insideApk: currentBuild() !== null, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0 }))
   document.getElementById('hub-android')?.remove();
-initApkUpdater();
