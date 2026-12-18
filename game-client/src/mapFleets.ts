@@ -12,17 +12,20 @@
  */
 import { commanderFace } from './commanderPortrait';
 import { strokeAttackPath } from './attackPath';
-import { attacks, effectiveStats, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
+import { attacks, effectiveStats, fleetProvincePace, getStance, isActivelyBombarding, type Battle, type Fleet, type GameState } from '../../packages/shared-core/src/index';
 import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { drawAmbushMark } from '../../packages/client/src/forkMark';
 import { drawHeroPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { fortressRepairLights, paintRepairLights } from './fortressRepairArt';
 import { drawAssemblyHull, fortressReadiness } from './fortressAssemblyArt';
+import { rememberScanFleet, scanAge } from './heroScan';
+import { paintScanContact } from './heroScanArt';
 import { mapHullCount } from './mapOutcomes';
 import { battleHostility } from '../../decisions/battleForecast';
 import { paintExchange, type CombatShip } from './fleetExchange';
 import { beginHitFrame, fleetHitAge, noteHitPose, reserveHitSpace } from './fleetHits';
+import { beginWakeFrame, paintFleetWake } from './fleetWake';
 import { beginFleetFrame, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
@@ -36,16 +39,17 @@ import { mapHeroes, type PortraitHit } from '../../decisions/heroIdentity';
 import { battleMark } from './battleMark';
 import { chainStepsOf } from './chainComposer';
 import { battleAnchor, fleetAnchor, fleetLanePoint, fleetOriginPx, fleetPos, orbitRingRadius } from './fleetGeometry';
+import { prepareTransits, transitReveal } from './heroRelocation';
 import { hullReveal, prepareUndocking } from './fleetDocking';
 import { aurasAt, type AuraField } from './heroAura';
 import { drawFleetBadges, type GaugeRequest } from './fleetBadges';
 export { fleetBadgeBox } from './fleetBadges';
 import { emblemTally } from './fleetTally';
-import { data, type SECTOR_TYPES } from './game';
+import { ctx, data, type SECTOR_TYPES } from './game';
 import { fxBlur, fxBreath, glowOn, motionOn } from './graphicsPrefs';
 import { drawHolographicBattle } from './holographicEffects';
 import { selFleet, selFleets } from './interaction';
-import { visible, visibleOnMap, world } from './mapCamera';
+import { visible, visibleOnMap, world, worldDist } from './mapCamera';
 import { haloText } from './mapWorldLabels';
 import { battleKnown, fleetSeen, known } from './mapFog';
 import { drawBattlePulse, targetBrackets } from './mapOverlays';
@@ -253,10 +257,12 @@ export function drawBattleTracers(now: number): void {
 /** Флоты: светящиеся корпуса на кольце орбиты (стоящие) или вдоль дороги, и портреты героев. */
 export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[] = []): void {
   beginFleetFrame();
+  beginWakeFrame();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
   const detail = lod.detail;
+  prepareTransits(s, ME, now);
   prepareUndocking(s, ME, now, detail > 0 && lod.showFleetCounts);
   // Portraits are resolved only from our own roster, even in full-state solo games.
   const heroesByFleet = mapHeroes(s, ME);
@@ -287,6 +293,10 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
   // вблизи на экране треть флотов, а якорь каждого — радиус кольца и место в строю.
   const pad = 120;
   const near = visibleOnMap(pad + ORBIT_R_MAX + 1);
+  const wakes = detail > 0 && motionOn();
+  // Resolve the session rules once, and only on frames with a visible own engine.
+  let pace: ReturnType<typeof fleetProvincePace>;
+  let scale: number | undefined;
   const fleets = Object.values(s.fleets);
   spaceApproaches(s, fleets, detail, (f) => !isOrdnanceFleet(f, data) && fleetSeen(f), fleetOriginPx, (f) => fleetLanePoint(f)!.t);
   for (const f of fleets) {
@@ -297,6 +307,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       // swept signature (drawRadarContacts), painted by the arm — never live here.
       continue;
     }
+    if (f.owner !== ME) rememberScanFleet(f.id);
     const at = fleetPos(f);
     if (!at || at.x < near.minX || at.x > near.maxX || at.y < near.minY || at.y > near.maxY)
       continue;
@@ -306,6 +317,11 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       if (f.movement) rememberApproach(f.id, A.ang);
       rememberPlanetPose(f, A.ang, detail > 0);
     }
+    const ping = f.owner !== ME && !f.battleId && selFleet !== f.id && !selFleets.has(f.id)
+      ? scanAge('contacts', f.id, now) : undefined;
+    const arrival = transitReveal(f.id, now) * (ping === undefined ? 1 : smooth(ping / 0.135));
+    if (!arrival) continue;
+    if (ping !== undefined) paintScanContact(cx, A, ping);
     const col = ownerColor(f.owner);
     // ROADS-4: флот на развилке — засада (`ambushOf` спрашивает у ядра, стоит ли он РОВНО на
     // ней): пунктирный ромб цвета владельца под корпусом.
@@ -316,7 +332,8 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
     const ships = showBadge ? mapHullCount(f.id, emblemTally(f.units, [], isShuttle).ships, now) : 0;
     // Фаза от ХЭША идентификатора, а не от его длины (`pulseFx.ts`, правило 2): у
     // «p1-1» и «p2-3» длина одна, и все флоты матча заводили двигатели в такт.
-    const engine = fxBreath(now, { period: 120, base: 0.55, amp: 0.45, phase: phaseOfId(f.id) });
+    const phase = phaseOfId(f.id);
+    const engine = fxBreath(now, { period: 120, base: 0.55, amp: 0.45, phase });
 
     // The pinned catalogue and current diplomacy decide whether the order is still firing.
     if (f.bombarding && f.location && !f.movement && s.match.status === 'ongoing' && known(f.location)) {
@@ -333,8 +350,14 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       }
     }
 
-    // contact trail while moving
-    if (f.movement) {
+    // Standing orders are private, including in solo where the full world is in memory.
+    if (f.movement && wakes && f.owner === ME && mobile && !f.battleId) {
+      if (scale === undefined) {
+        scale = worldDist(1);
+        pace = fleetProvincePace(s, ME, ctx(s.time, s).config);
+      }
+      paintFleetWake(cx, s, f.id, fleetLanePoint(f)!, A, scale, pace, col, game.clock(), phase, glowOn());
+    } else if (f.movement) {
       for (let i = 1; i <= 4; i++) {
         cx.fillStyle = rgba(col, 0.33 - 0.055 * i);
         cx.beginPath();
@@ -354,7 +377,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
     const readiness = fortressReadiness(s, f.id);
     const repair = fortressRepairLights(s, f, ME, data);
     const arch = dom ? unitArchetype(dom.def) : 'combat';
-    const reveal = hullReveal(f.id, now);
+    const reveal = hullReveal(f.id, now) * arrival;
     const domK = glyphScale(dom ? unitSizeClass(dom.def.stats.hp ?? 0) : 'S') * (0.55 + 0.45 * reveal);
     noteHitPose(f.id, A, shape, domK * (detail < 0.5 ? 0.8 : 1), col);
     if (dom && mobile && motionOn())
@@ -377,7 +400,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
       cx.globalAlpha = alpha;
       atScreen();
     }
-    if (showBadge) {
+    if (showBadge && arrival >= 0.5) {
       const dock = detail > 0 && !heroesByFleet.has(f.id) && !f.movement && f.location ? s.planets[f.location] : null;
       badges.push({
         auras: auras.length && detail > 0 && f.owner === ME ? aurasAt(auras, at) : undefined,
@@ -453,6 +476,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
 
   // Draw portraits after hulls, in screen pixels; they never rotate with the ships.
   for (const [fleetId, hero] of heroesByFleet) {
+    if (transitReveal(fleetId, now) < 0.5) continue;
     const selected = selFleet === fleetId || selFleets.has(fleetId);
     if (detail < 0.45 && !selected) continue;
     const f = s.fleets[fleetId]!;

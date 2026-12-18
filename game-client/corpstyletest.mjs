@@ -151,7 +151,7 @@ try {
       await page.locator('#medal-rewards').waitFor({ state: 'hidden' });
       // The medal paid its ◆, so the account's record exists: top it up for one style.
       const topped = await db.query(
-        `UPDATE meta_economy_accounts SET state = jsonb_set(state, '{sovereigns}', '600') WHERE account_id = $1`,
+        `UPDATE meta_economy_accounts SET state = jsonb_set(state, '{sovereigns}', '3000') WHERE account_id = $1`,
         [head.accountId],
       );
       assert.equal(topped.rowCount, 1);
@@ -193,19 +193,29 @@ try {
         assert.deepEqual(layout, { left: 0, right: width, overflow: 0, clippedCards: [] },
           'both shop columns and their contents fit the full phone width');
       }
+      await page.click('#hp-shop [data-sh-tab="materials"]');
+      for (const [id, price] of [
+        ['cards_speed_1h_x5_v2', 1500],
+        ['cards_speed_8h_v2', 2400],
+        ['cards_resources_4h_x3_v2', 3000],
+      ]) {
+        const card = page.locator(`#hp-shop [data-sh-pick="${id}"]`);
+        assert.equal(await card.locator('.sh-sov').textContent(), price.toLocaleString('ru-RU'));
+        assert.doesNotMatch(await card.locator('.sh-nm').textContent(), /shop\.offer/);
+      }
       await page.click('#hp-shop [data-sh-tab="styles"]');
       const clipped = await page.$$eval('#hp-shop :is(.sh-tabs,.sh-tab)', (els) =>
         els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
       assert.deepEqual(clipped, [], 'every shop tab and its label fit');
-      await page.click(`#hp-shop [data-sh-pick="corp_style_${styleId}"]`);
+      await page.click(`#hp-shop [data-sh-pick="corp_style_${styleId}_v2"]`);
       const detail = page.locator(phone ? '#shop-sheet .ar-sheet-body' : '#hp-shop .sh-detail');
-      await detail.locator(`[data-sh-buy="corp_style_${styleId}"]`).click();
-      await detail.locator(`[data-sh-buy-do="corp_style_${styleId}"]`).click();
+      await detail.locator(`[data-sh-buy="corp_style_${styleId}_v2"]`).click();
+      await detail.locator(`[data-sh-buy-do="corp_style_${styleId}_v2"]`).click();
       await detail.locator(`[data-sh-apply="${styleId}"]`).click();
       await detail.locator('button[disabled]').filter({ hasText: locale === 'ru' ? 'Применён' : 'Applied' }).waitFor();
       await page.screenshot({ path: `.playwright-mcp/corp-style-${tag}-shop.png` });
       const me = await request('/meta-economy/me', { token: head.token });
-      assert.equal(me.sovereigns, 600 - 490);
+      assert.equal(me.sovereigns, 3000 - 2500);
       if (phone) {
         await page.click('#shop-sheet .btn-x');
         await page.locator('#shop-sheet.open').waitFor({ state: 'detached' });
@@ -230,10 +240,10 @@ try {
       await settings();
       await appearance.click();
       await page.locator('#corp-sheet [data-corpshop="high_tech"]').click();
-      // The shop opens on that style; 110 ◆ are left, so its button names the shortfall.
+      // The shop opens on that style; 500 ◆ are left, so its button names the shortfall.
       const shopDetail = page.locator(phone ? '#shop-sheet .ar-sheet-body' : '#hp-shop .sh-detail');
       await shopDetail.locator('#sh-dt-title').filter({ hasText: locale === 'ru' ? 'Хайтек' : 'High-tech' }).waitFor();
-      await shopDetail.locator('button[disabled]').filter({ hasText: '380' }).waitFor();
+      await shopDetail.locator('button[disabled]').filter({ hasText: (2500 - me.sovereigns).toLocaleString('ru-RU') }).waitFor();
       if (phone) {
         await page.click('#shop-sheet .btn-x');
         await page.locator('#shop-sheet.open').waitFor({ state: 'detached' });
@@ -266,7 +276,7 @@ try {
   const refused = (who, path, body) => request(`/meta-economy/corp-style/${path}`, {
     token: who.token, body: { requestId: randomBytes(8).toString('hex'), ...body },
   }, 409);
-  assert.equal((await refused(member, 'buy', { offerId: 'corp_style_high_tech' })).error, 'E_FORBIDDEN');
+  assert.equal((await refused(member, 'buy', { offerId: 'corp_style_high_tech_v2' })).error, 'E_FORBIDDEN');
   assert.equal((await refused(member, 'apply', { styleId: 'imperial_gothic' })).error, 'E_FORBIDDEN');
   await request(`/corps/${firstCorp}/transfer`, { token: firstHead.token, body: { target: member.accountId } });
   assert.deepEqual(await style(member), { corp: { head: true, active: 'standard', backdrop: 'orbit', owned: ['imperial_gothic'] } });
@@ -281,14 +291,14 @@ try {
   // first head gets the corporation back: their account already has a meta-economy record.
   await request(`/corps/${firstCorp}/transfer`, { token: member.token, body: { target: firstHead.accountId } });
   const topped = await db.query(
-    `UPDATE meta_economy_accounts SET state = jsonb_set(state, '{sovereigns}', '300') WHERE account_id = $1`,
+    `UPDATE meta_economy_accounts SET state = jsonb_set(state, '{sovereigns}', '1500') WHERE account_id = $1`,
     [firstHead.accountId],
   );
   assert.equal(topped.rowCount, 1);
   const send = (path, body) => request(`/meta-economy/corp-style/${path}`, {
     token: firstHead.token, body: { requestId: randomBytes(8).toString('hex'), ...body },
   });
-  await send('buy', { offerId: 'corp_backdrop_nebula' });
+  await send('buy', { offerId: 'corp_backdrop_nebula_v2' });
   await send('apply', { styleId: 'nebula' });
   assert.deepEqual(await style(firstHead), {
     corp: { head: true, active: 'imperial_gothic', backdrop: 'nebula', owned: ['imperial_gothic', 'nebula'] },

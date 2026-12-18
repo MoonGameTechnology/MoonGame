@@ -362,7 +362,7 @@
 #setup .ssub b{font-weight:600;color:var(--sf-text);}
 #setup .ssub .mid{max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* Телефон: одна лента. Колонки ПК растворяются (display:contents), и порядок задают разделы:
-   карта и старт, потом дом, совет и соперники, темп в конце. */
+   выбор карты и видимости, старт, темп, дом, совет и соперники. */
 #setup .spane{flex:1 1 auto;min-height:0;overflow:hidden auto;display:flex;flex-direction:column;gap:12px;margin-top:14px;}
 #setup .scol{display:contents;}
 #setup .smaps{order:1;}
@@ -373,9 +373,10 @@
 #setup .sfactions{order:6;}
 #setup .scouncilrow{order:7;}
 #setup .sslots{order:8;}
-#setup .sspeedsec{order:9;}
+#setup .sspeedsec{order:5;}
 #setup .snetnew{order:10;}
-#setup .sbx-check{order:11;}
+#setup .sbx-check{order:1;margin:0;min-height:44px;flex:none;}
+#solo-mod-option small{display:block;color:var(--sf-dim);font-size:var(--fs-caption);}
 /* Выбор карты — сегментами: карт две, и выбор виден целиком (.btn-second, .on — выбранная). */
 /* Карты — сеткой: четыре кнопки в ряд не вмещали «2 на 2 · Разорванный предел», длинное
    слово вылезало на соседку и раздувало ленту вбок. Две в ряд читаются и на телефоне, и в колонке ПК. */

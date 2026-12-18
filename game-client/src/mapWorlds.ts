@@ -30,16 +30,21 @@ import { lossAtPlanet } from './fleetLosses';
 import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
-import { fxBlur, fxBreath, regionNamesOn } from './graphicsPrefs';
+import { paintDeadWorld } from './deadWorldArt';
+import { paintConvergence } from './heroBeam';
+import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
+import { paintFracture } from './heroAnnihilationArt';
+import { fxBlur, fxBreath, motionOn, regionNamesOn } from './graphicsPrefs';
 import { hasTerrainMaterial } from './holographicSurface';
 import { BUILD_ICON, KIND_ICON } from './icons';
 import { isCurrentMap, mapPreset } from './mapCatalog';
+import { scanAge } from './heroScan';
 import { selFork, selPlanet } from './interaction';
 import { BADGE_R, badgeBob, badgeCenterY, badgeLook, badgeShown, badgeTether } from './kindBadge';
 import { maxScaleForBounds } from '../../packages/client/src/camera';
 import { cam, mapBounds, viewWidth, visible, world } from './mapCamera';
 import { fleetSeen, known, memory, seesDetails, surveyed } from './mapFog';
-import { roadDrawingOf } from './mapLayer';
+import { mapView, provincePolygon, roadDrawingOf } from './mapLayer';
 import { targetBrackets } from './mapOverlays';
 import { CARDINAL, TAU, blitGlow, blitSphere, ownerColor, prepareSphere } from './mapPalette';
 import { planetRadar, sweepGlow, sweepOn } from './mapRadar';
@@ -328,6 +333,10 @@ export function drawWorlds(now: number, lod: MapLod): void {
   const ns = artScale(detail); // node scale: schematic → detail (тот же закон, что у залпа)
   const celestialRadius = 20 * ns * celestialZoomScale(cam.scale, maxScaleForBounds(mapBounds()));
   const R = 13 * ns;
+  const deadScale = celestialRadius / 20;
+  pruneFractures(s, ME, now, known, motionOn());
+  drawCastBeams(s, ME, now, fleetSeen, fleetAnchor, known, world,
+    (from, to, age) => paintConvergence(cx, from, to, age));
   drawOwnWorldNames(lod);
   drawRegionLabels(lod, drawEmpireNames(cx, MAP, s, lod));
   /**
@@ -410,7 +419,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const p = s.planets[n.id];
     if (!p) continue;
     const c = world(n);
-    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1) : 110;
+    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1)
+      : n.sector === 'dead_world' ? Math.max(110, 101 * deadScale) : 110; // outermost shard, including its width
     if (!visible(c, pad)) continue;
     cx.globalAlpha = lit; // a remembered world before this one drew dimmed
     // Variant B: fog hides capturable systems (void cells stay as pure geometry).
@@ -420,7 +430,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const kn = known(n.id);
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
-    if (view === 'unexplored') {
+    const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
+    if (view === 'unexplored' || (pending && n.sector !== 'empty')) {
       drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
       continue;
     }
@@ -428,6 +439,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // the scan memory, dimmed and still (`decisions/worldLook.ts`, owner 2026-10-23).
     const look = worldLook(p, n.sector, view === 'remembered' ? mem : undefined);
     const { stale, sector } = look;
+    const fracture = !stale && sector === 'dead_world' ? fractureAt(n.id, now) : undefined;
     const dim = stale ? STALE_ALPHA : 1;
     cx.globalAlpha = lit * dim;
     const showOwner = look.owner;
@@ -755,33 +767,10 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.stroke();
       cx.restore();
     } else if (sector === 'dead_world') {
-      // Dead World: broken/dashed circle with an X through it
-      const kc = sectorTypeOf(n.id)?.color ?? col;
-      blitGlow(kc, c.x, c.y, R + 5, showOwner ? 0.16 : 0.08);
-      cx.save();
-      cx.setLineDash([4, 4]);
-      cx.strokeStyle = rgba(kc, 0.6);
-      cx.lineWidth = 1.6;
-      cx.beginPath();
-      cx.arc(c.x, c.y, R * 0.8, 0, TAU);
-      cx.stroke();
-      cx.setLineDash([]);
-      // cross through the centre (the "dead" mark)
-      const xr = R * 0.45;
-      cx.strokeStyle = rgba(kc, 0.45);
-      cx.lineWidth = 1.3;
-      cx.beginPath();
-      cx.moveTo(c.x - xr, c.y - xr);
-      cx.lineTo(c.x + xr, c.y + xr);
-      cx.moveTo(c.x + xr, c.y - xr);
-      cx.lineTo(c.x - xr, c.y + xr);
-      cx.stroke();
-      // dim core dot
-      cx.fillStyle = rgba(kc, 0.5 + 0.2 * ownerPulse);
-      cx.beginPath();
-      cx.arc(c.x, c.y, 2, 0, TAU);
-      cx.fill();
-      cx.restore();
+      const destroyed = stale ? mem?.environment?.annihilated : p.annihilated;
+      paintDeadWorld(cx, c, deadScale, !!destroyed || !!fracture, fracture?.age,
+        stale || !motionOn() ? 0 : hologramTime / 1000, provincePolygon(n.id), mapView, phaseAt(n.x, n.y));
+      if (fracture) paintFracture(cx, c, R, fracture.age);
     } else if (['void_station', 'pirate_base', 'neutral_base'].includes(sector)) {
       drawStationArt(c, col, look.buildings, R, stale ? 1 : fortressReadiness(s, fortressFleetId(p.id)));
     } else {
@@ -822,11 +811,12 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const g = look.garrison;
     const line = calloutLine({ detail, tier, garrison: g, buildings: look.buildings.length });
     const alpha = cx.globalAlpha;
-    cx.globalAlpha = callout * dim;
+    cx.globalAlpha = callout * dim * (fracture?.label ?? 1);
     setLabelStyle(cx, isWorld, !!look.owner, col);
     // Keep the right-hand combat slot clear. Use the actual left edge for label hit testing.
     const below = isWorld && !stale && (planetInCombat(n.id) || lossAtPlanet(n.id));
-    const x = below ? c.x : c.x + R + 12;
+    const labelOffset = sector === 'dead_world' ? 45 * deadScale + 6 : R + 12;
+    const x = below ? c.x : c.x + labelOffset;
     const y = below ? c.y + orbitRingRadius(p) + 25 : c.y - 1;
     drawWorldLabel(cx, n.id, placeName(n.id), x, y, below);
     // A remembered quiet sector still says its data is old: the dimming alone is easy to miss.

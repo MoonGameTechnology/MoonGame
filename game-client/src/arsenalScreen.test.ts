@@ -495,9 +495,64 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Копия одна.');
   });
 
+  it('показывает эффект звезды и редкости ещё до получения дубликатов', () => {
+    const base = {
+      itemId: crafted.itemId, grade: 0, rarity: 'unique', cap: 4, chance: 1,
+      misses: 0, pity: 0, ingredientIds: ['a'], binds: false, reason: 'E_MODULE_COPIES',
+    };
+    const html = arsenalDetailHtml(state({
+      module: crafted.defId, items: [crafted], view: view({ moduleUpgrades: [
+        { ...base, mode: 'stars', next: 1, warrants: 20 },
+        { ...base, mode: 'rarity', next: 'mythic', blueprint: 'mythic', blueprintOwned: 0, warrants: 0 },
+      ] }),
+    }));
+    expect(html).not.toContain(t('module.selected'));
+    expect(html).not.toContain('data-ar-select');
+    expect(html).toContain('щит · 7.5 → 7.58');
+    expect(html).toContain('60 мин → 59 мин 30 с');
+    expect(html).toContain('+0.5%/ч восстановление щита');
+    expect(html).toContain('★4 → ★5');
+    expect(html).toContain('Свободные дубликаты 1/3');
+    expect(html).toContain('3 дубликата и 1 чертёж следующей редкости');
+    expect(html).toContain('data-ar-mode="rarity" disabled');
+  });
+
+  it('предлагает выбор только между пригодными копиями одного модуля', () => {
+    const other = { ...crafted, itemId: 'other' };
+    const detail = (durability: number) => arsenalDetailHtml(state({
+      module: crafted.defId, items: [{ ...crafted, preferred: true }, { ...other, durability }],
+      view: view({ moduleUpgrades: [] }),
+    }));
+    expect(detail(0)).not.toContain(t('module.selected'));
+    expect(detail(0)).not.toContain('data-ar-select');
+    expect(detail(1)).toContain(t('module.selected'));
+    expect(detail(1)).toContain('data-ar-select="other"');
+  });
+
+  it('на пределе не предлагает несуществующую звезду или редкость', () => {
+    const item = { ...crafted, grade: 6, rarity: 'legendary' as const };
+    const cap = {
+      itemId: item.itemId, grade: 6, rarity: 'legendary', cap: 6, chance: 0,
+      next: null, warrants: 0, misses: 0, pity: 0, ingredientIds: [], binds: false, reason: 'E_MODULE_CAP',
+    };
+    const html = arsenalDetailHtml(state({
+      module: item.defId, items: [item], view: view({ moduleUpgrades: [
+        { ...cap, mode: 'stars' }, { ...cap, mode: 'rarity' },
+      ] }),
+    }));
+    expect(html).toContain('Звёзды 6/6');
+    expect(html).toContain('Достигнут предел');
+    expect(html).not.toContain('data-ar-upgrade');
+    expect(html).not.toContain('★7');
+    expect(html).not.toContain('Успех 0%');
+  });
+
   it('стартовый модуль не продаётся и не разбирается', () => {
     const html = arsenalDetailHtml(state({ module: 'cargo_bay' }));
     expect(html).toContain('Стартовый набор: модуль открыт навсегда');
+    expect(html).toContain(t('module.fixed-copy'));
+    expect(html).not.toContain('data-ar-upgrade');
+    expect(html).not.toContain('Чертежи редкости');
     expect(html).not.toContain('data-ar-sell');
     expect(html).not.toContain('data-ar-salvage');
   });

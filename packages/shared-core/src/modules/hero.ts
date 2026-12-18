@@ -470,7 +470,9 @@ function requireDestructible(
 /** The annihilation effect body (the `annihilate` type of `hero.ability`): flip the
  *  world to a neutral dead world and emit. Rejects unknown / undestructible targets;
  *  range/cooldown/equip gates belong to the dispatcher. */
-function castAnnihilate(h: HandlerContext, playerId: PlayerId, planetId: PlanetId): void {
+function castAnnihilate(
+  h: HandlerContext, playerId: PlayerId, planetId: PlanetId, cause: 'annihilate' | 'devour',
+): void {
   const planet = requireDestructible(h, planetId);
   // Peace and alliance hold against the hero too: another player's world falls only at war.
   if (planet.owner && planet.owner !== playerId && !isHostile(h, playerId, planet.owner)) h.reject('E_NOT_HOSTILE');
@@ -480,7 +482,9 @@ function castAnnihilate(h: HandlerContext, playerId: PlayerId, planetId: PlanetI
   planet.garrison = [];
   planet.kind = DEAD_KIND; // capturable + buildable, but worth only the flat 10
   planet.planetType = DEAD_PLANET_TYPE; // no defense edge, but rich in metal (+30%)
-  h.emit('planet.destroyed', { planetId, by: playerId, from: previousOwner });
+  if (cause === 'annihilate') planet.annihilated = true;
+  // The hero's own events are private. Viewers of the planet only need the kind of transition.
+  h.emit('planet.destroyed', { planetId, by: playerId, from: previousOwner, cause });
 }
 
 /** «Devour World» (`devour`, PVR-4.7; owner's resolution 2026-09-25: «Поглощение после
@@ -597,7 +601,7 @@ export const heroModule: GameModule = {
         fleet.bombarding === true;
       if (!holds) return breakSiege(h, hero, 'lapsed');
       delete hero.siege;
-      castAnnihilate(h, hero.owner, siege.target);
+      castAnnihilate(h, hero.owner, siege.target, 'devour');
       h.emit('hero.siege.done', {
         heroId,
         owner: hero.owner,
@@ -930,7 +934,7 @@ function registerAbilities(api: ModuleSetupApi) {
       if ((planet.kind ?? 'planet') !== 'planet' || Object.values(h.state.capital ?? {}).includes(target))
         return h.reject('E_NOT_DESTRUCTIBLE');
       if (!planet.owner || !isHostile(h, action.playerId, planet.owner)) return h.reject('E_NOT_HOSTILE');
-      castAnnihilate(h, action.playerId, target);
+      castAnnihilate(h, action.playerId, target, 'annihilate');
     } else if (def.type === 'devour') {
       castDevour(h, hero, target, def.params);
     } else {

@@ -9,9 +9,9 @@ const view = (
   backdrop = 'orbit',
 ) => ({ head, active, backdrop, owned });
 const offer = (corpStyle: string): MetaStoreOfferView => ({
-  id: `corp_style_${corpStyle}`,
+  id: `corp_style_${corpStyle}_v2`,
   category: 'styles',
-  price: 490,
+  price: 2500,
   corpStyle,
   bought: 0,
 });
@@ -54,8 +54,8 @@ describe('стиль базы корпорации (CORP-14)', () => {
       kind: 'blocked',
       reason: 'head',
     });
-    expect(styleOfferState(gothic, view(true), 100)).toEqual({ kind: 'short', lack: 390 });
-    expect(styleOfferState(gothic, view(true), 490)).toEqual({ kind: 'buy' });
+    expect(styleOfferState(gothic, view(true), 100)).toEqual({ kind: 'short', lack: 2400 });
+    expect(styleOfferState(gothic, view(true), 2500)).toEqual({ kind: 'buy' });
     const tech = offer('high_tech');
     expect(styleOfferState(tech, view(true), 0)).toEqual({ kind: 'apply' });
     expect(styleOfferState(tech, view(false), 0)).toEqual({ kind: 'blocked', reason: 'owned' });
@@ -70,13 +70,13 @@ describe('стиль базы корпорации (CORP-14)', () => {
     expect(corpStyleCard(head, 'ice_moon')).toBe('shop');
     expect(corpStyleCard(view(false), 'orbit')).toBe('applied');
     const ice: MetaStoreOfferView = {
-      id: 'corp_backdrop_ice_moon',
+      id: 'corp_backdrop_ice_moon_v2',
       category: 'styles',
-      price: 290,
+      price: 1500,
       corpBackdrop: 'ice_moon',
       bought: 0,
     };
-    expect(styleOfferState(ice, head, 100)).toEqual({ kind: 'short', lack: 190 });
+    expect(styleOfferState(ice, head, 100)).toEqual({ kind: 'short', lack: 1400 });
     expect(styleOfferState(ice, view(true, 'standard', ['ice_moon']), 0)).toEqual({
       kind: 'apply',
     });

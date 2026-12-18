@@ -457,6 +457,9 @@ span.ar-fchip{cursor:default;}
 .mi-art svg{width:32px;height:32px}.mi-summary b,.mi-stars{display:block}.mi-stars{color:var(--gold,#f2cc71);font-size:18px}
 .mi-effects{display:flex;flex-wrap:wrap;gap:6px}.mi-effects span{padding:4px 8px;border-radius:6px;background:rgba(83,170,190,.08);font-variant-numeric:tabular-nums}
 .mi-upgrade{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:10px}.mi-upgrade div{display:grid;gap:4px}.mi-upgrade span,.mi-upgrade small{color:var(--dim);font-size:var(--fs-caption)}
+.mi-upgrade>div{min-width:0;overflow-wrap:anywhere}
+.mi-upgrade .mi-gain{color:var(--sf-accent);font-size:var(--fs-caption);font-weight:600;font-variant-numeric:tabular-nums}
+.mi-upgrade .mi-need{color:var(--amber)}
 .mi-compare{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}.mi-compare>div{display:grid;gap:8px;min-width:0}
 .mi-confirm{animation:module-confirm-in .2s ease-out}@keyframes module-confirm-in{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.mi-upgrade{align-items:stretch;flex-direction:column}.mi-compare{gap:6px}.mi-art{width:36px;height:36px}.mi-summary{gap:7px}.mi-stars{font-size:15px}}

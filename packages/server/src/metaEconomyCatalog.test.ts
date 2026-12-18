@@ -30,7 +30,7 @@ describe('main-game meta content', () => {
       expect(() => parseMetaEconomyCatalog(catalog, data), path).toThrow('E_META_MATERIAL_PURPOSE');
     }
   });
-  it('cards (TEC-5): original cards sold in sets 15% below the direct ◆ price, never crafting stock', () => {
+  it('cards (TEC-5): fixed prices for guaranteed packs, never crafting stock', () => {
     const catalog = loadMetaEconomyCatalog(data);
     const cards = Object.entries(catalog.materials).filter(([, m]) => m.purpose === 'card');
     expect(cards.map(([id, m]) => [id, m.card])).toEqual(expect.arrayContaining([
@@ -40,16 +40,15 @@ describe('main-game meta content', () => {
       ['card_resources_1h', { kind: 'resources', hours: 1, units: 500 }],
       ['card_resources_4h', { kind: 'resources', hours: 4, units: 1500 }],
     ]));
-    const perHour = (JSON.parse(readFileSync('data/timeValue.json', 'utf8')) as { sovereignsPerHour: number })
-      .sovereignsPerHour;
     const sets = Object.values(catalog.store.offers).filter((o) =>
       Object.keys(o.materials ?? {}).some((id) => catalog.materials[id]?.purpose === 'card'),
     );
-    expect(sets.length).toBeGreaterThan(0);
-    for (const set of sets) {
-      const hours = Object.entries(set.materials!).reduce((h, [id, n]) => h + catalog.materials[id]!.card!.hours * n, 0);
-      expect(set.price).toBe(Math.ceil(hours * perHour * 0.85));
-    }
+    expect(sets).toHaveLength(3);
+    expect(sets).toEqual(expect.arrayContaining([
+      { category: 'materials', price: 1500, materials: { card_speed_1h: 5 } },
+      { category: 'materials', price: 2400, materials: { card_speed_8h: 1 } },
+      { category: 'materials', price: 3000, materials: { card_resources_4h: 3 } },
+    ]));
     for (const path of ['recipe', 'match']) {
       const broken = loadMetaEconomyCatalog(data);
       if (path === 'recipe') broken.recipes.siege_platform!.ingredients.card_speed_1h = 1;
@@ -138,11 +137,30 @@ describe('main-game meta content', () => {
     mixed.store.offers.premium_7!.materials = { ferroalloys: 1 };
     expect(() => parseMetaEconomyCatalog(mixed, data)).toThrow('E_META_STORE');
     const unpriced = loadMetaEconomyCatalog(data);
-    unpriced.store.offers.pack_full!.modules!.push('cargo_bay');
+    unpriced.store.offers.pack_full_v2!.modules!.push('cargo_bay');
     expect(() => parseMetaEconomyCatalog(unpriced, data)).toThrow('E_META_STORE');
     const adCurrency = loadMetaEconomyCatalog(data);
     adCurrency.commerce.products.rewarded_supply!.sovereigns = 10;
     expect(() => parseMetaEconomyCatalog(adCurrency, data)).toThrow('E_META_AD_PRODUCT');
+  });
+
+  it('sells only the five unique fleet modules individually and in discounted sets', () => {
+    const { modulePrices, offers } = loadMetaEconomyCatalog(data).store;
+    const fleet = ['intercept_turret', 'mine_layer', 'shield_booster', 'siege_platform', 'targeting_array'];
+    expect(Object.keys(modulePrices).sort()).toEqual(fleet);
+    for (const id of fleet) {
+      expect(data.modules[id]!.rarity).toBe('unique');
+      expect(modulePrices[id]).toBe(1500);
+      expect(offers[`module_${id}_v2`]?.modules).toEqual([id]);
+    }
+    const sets = Object.values(offers).filter((o) => o.modules && o.modules.length > 1);
+    expect(sets).toHaveLength(4);
+    for (const pack of [offers.pack_defense_v2, offers.pack_assault_v2, offers.pack_control_v2]) {
+      expect(pack?.modules).toHaveLength(2);
+      expect(pack?.discountPercent).toBe(15);
+    }
+    expect(offers.pack_full_v2?.modules?.slice().sort()).toEqual(fleet);
+    expect(offers.pack_full_v2?.discountPercent).toBe(25);
   });
 
   it('sells each corporation base style once and never the free standard one', () => {
@@ -155,17 +173,17 @@ describe('main-game meta content', () => {
       'imperial_gothic',
       'soviet_retrofuturism',
     ]);
-    expect(shipped.every((offer) => offer.category === 'styles' && offer.price)).toBe(true);
+    expect(shipped.every((offer) => offer.category === 'styles' && offer.price === 2500)).toBe(true);
     const free = loadMetaEconomyCatalog(data);
-    free.store.offers.corp_style_high_tech!.corpStyle = 'standard';
+    free.store.offers.corp_style_high_tech_v2!.corpStyle = 'standard';
     const twice = loadMetaEconomyCatalog(data);
-    twice.store.offers.corp_style_high_tech!.corpStyle = 'imperial_gothic';
+    twice.store.offers.corp_style_high_tech_v2!.corpStyle = 'imperial_gothic';
     const limited = loadMetaEconomyCatalog(data);
-    limited.store.offers.corp_style_high_tech!.limit = 1;
+    limited.store.offers.corp_style_high_tech_v2!.limit = 1;
     const shelved = loadMetaEconomyCatalog(data);
-    shelved.store.offers.corp_style_high_tech!.category = 'premium';
+    shelved.store.offers.corp_style_high_tech_v2!.category = 'premium';
     const unpriced = loadMetaEconomyCatalog(data);
-    delete unpriced.store.offers.corp_style_high_tech!.price;
+    delete unpriced.store.offers.corp_style_high_tech_v2!.price;
     for (const catalog of [free, twice, limited, shelved, unpriced])
       expect(() => parseMetaEconomyCatalog(catalog, data)).toThrow('E_META_STORE');
   });
@@ -179,13 +197,13 @@ describe('main-game meta content', () => {
       'ice_moon',
       'nebula',
     ]);
-    expect(shipped.every((offer) => offer.category === 'styles' && offer.price === 290)).toBe(true);
+    expect(shipped.every((offer) => offer.category === 'styles' && offer.price === 1500)).toBe(true);
     const free = loadMetaEconomyCatalog(data);
-    free.store.offers.corp_backdrop_nebula!.corpBackdrop = 'orbit';
+    free.store.offers.corp_backdrop_nebula_v2!.corpBackdrop = 'orbit';
     const asStyle = loadMetaEconomyCatalog(data);
-    asStyle.store.offers.corp_backdrop_nebula!.corpBackdrop = 'high_tech';
+    asStyle.store.offers.corp_backdrop_nebula_v2!.corpBackdrop = 'high_tech';
     const both = loadMetaEconomyCatalog(data);
-    both.store.offers.corp_backdrop_nebula!.corpStyle = 'other';
+    both.store.offers.corp_backdrop_nebula_v2!.corpStyle = 'other';
     for (const catalog of [free, asStyle, both])
       expect(() => parseMetaEconomyCatalog(catalog, data)).toThrow('E_META_STORE');
   });
