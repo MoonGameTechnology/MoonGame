@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "startsAt": "2027-02-05T16:00:00Z",
+  "endsAt": "2027-02-07T16:00:00Z",
+  "kind": "compensation",
+  "subject": {
+    "ru": "Компенсация за перебой",
+    "en": "Service interruption compensation"
+  },
+  "audienceRef": "test_incident_20",
+  "reward": {
+    "currency": "warrants",
+    "perAccount": 50,
+    "maxRecipients": 20,
+    "ceiling": 1000
+  }
+}

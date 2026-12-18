@@ -1,0 +1,68 @@
+OK  announcement / valid
+OK  announcement / reject unknown field
+OK  announcement / reject empty interval
+OK  announcement / reject invalid UTC
+OK  announcement / environment is not client input
+OK  compensation / valid
+OK  compensation / reject unknown field
+OK  compensation / reject empty interval
+OK  compensation / reject invalid UTC
+OK  compensation / environment is not client input
+OK  feature / valid
+OK  feature / reject unknown field
+OK  feature / reject empty interval
+OK  feature / reject invalid UTC
+OK  feature / environment is not client input
+OK  event / valid
+OK  event / reject unknown field
+OK  event / reject empty interval
+OK  event / reject invalid UTC
+OK  event / environment is not client input
+OK  rotation / valid
+OK  rotation / reject unknown field
+OK  rotation / reject empty interval
+OK  rotation / reject invalid UTC
+OK  rotation / environment is not client input
+OK  budget cap
+OK  currency must be allowed
+OK  reject HTML in title
+OK  action enum only
+OK  wrong map
+OK  bot cap
+OK  no change to active matches
+OK  settle after deadline
+OK  one grant per event
+OK  player feed
+OK  no audience in feed
+OK  no internal fields on card
+OK  only GET is public
+OK  separate security schemes
+OK  get /catalog / role
+OK  get /operations / role
+OK  post /operations / role
+OK  createDraft / mutation headers
+OK  get /operations/{id} / role
+OK  put /operations/{id} / role
+OK  revise / mutation headers
+OK  post /operations/{id}/preview / role
+OK  preview / mutation headers
+OK  post /operations/{id}/approve / role
+OK  approve / mutation headers
+OK  approve / proof
+OK  post /operations/{id}/pause / role
+OK  pause / mutation headers
+OK  post /operations/{id}/resume / role
+OK  resume / mutation headers
+OK  resume / proof
+OK  post /operations/{id}/cancel / role
+OK  cancel / mutation headers
+OK  cancel / proof
+OK  get /operations/{id}/report / role
+OK  get /operations/{id}/audit / role
+OK  get /safety / role
+OK  post /safety/freeze / role
+OK  freeze / mutation headers
+OK  post /safety/unfreeze / role
+OK  unfreeze / mutation headers
+OK  unfreeze / proof
+67 assertions passed. Offline artifacts only.
