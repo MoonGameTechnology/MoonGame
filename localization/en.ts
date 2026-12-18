@@ -5582,7 +5582,6 @@ export const en: Record<string, string> = {
   'upd.go': 'Download update',
   'upd.http-error': '✗ update site answered {s}',
   'upd.installing': '✓ file verified, opening the installer',
-  'upd.later': 'Later',
   'upd.no-network': "✗ can't reach the update site",
   'upd.unsupported': '✗ signature check unavailable: update Android System WebView',
   'upd.unverified': '✗ the version on the site failed the signature check',

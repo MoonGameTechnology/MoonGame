@@ -5188,7 +5188,7 @@ export const ja: Record<string, string> = {
   'upd.go': 'アップデートをダウンロード',
   'upd.http-error': '✗ サイトが {s} を返しました',
   'upd.installing': '✓ ファイル確認済み、インストーラーを開いています',
-  'upd.later': '後で',
+  'upd.required': 'プレイを続けるには更新してください',
   'upd.no-network': '✗ アップデートサイトに接続できません',
   'upd.unsupported': '✗ 署名検証が利用不可：Android System WebView を更新してください',
   'upd.unverified': '✗ サイト上のバージョンが署名検証を通過していません',

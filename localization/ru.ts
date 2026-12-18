@@ -5585,7 +5585,6 @@ export const ru: Record<string, string> = {
   'upd.go': 'Скачать обновление',
   'upd.http-error': '✗ сайт ответил {s}',
   'upd.installing': '✓ файл проверен, открываю установку',
-  'upd.later': 'Позже',
   'upd.no-network': '✗ нет связи с сайтом обновлений',
   'upd.unsupported': '✗ проверка подписи недоступна: обновите Android System WebView',
   'upd.unverified': '✗ версия на сайте не прошла проверку подписи',

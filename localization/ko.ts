@@ -5188,7 +5188,7 @@ export const ko: Record<string, string> = {
   'upd.go': '업데이트 다운로드',
   'upd.http-error': '✗ 업데이트 사이트 응답: {s}',
   'upd.installing': '✓ 파일 검증 완료, 설치 프로그램 열기',
-  'upd.later': '나중에',
+  'upd.required': '계속 플레이하려면 업데이트를 설치하세요',
   'upd.no-network': '✗ 업데이트 사이트에 연결할 수 없어요',
   'upd.unsupported': '✗ 서명 확인 불가: Android System WebView를 업데이트해 주세요',
   'upd.unverified': '✗ 사이트의 버전이 서명 확인에 통과하지 못했어요',
