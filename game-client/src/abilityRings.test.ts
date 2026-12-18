@@ -42,7 +42,13 @@ describe('радиусы способностей — что попадает н
   it('скан прибит к своему узлу, а не к герою', () => {
     const s = withHero({ activeReveals: [{ center: 'P1', radius: 250, until: 500 }] });
     expect(abilityRings(s, 'p1', 100, anchors)).toEqual([
-      { x: NODE_AT.x, y: NODE_AT.y, radius: 250, kind: 'reveal' },
+      {
+        x: NODE_AT.x,
+        y: NODE_AT.y,
+        radius: 250,
+        kind: 'reveal',
+        scan: { heroId: 'h1', center: 'P1', until: 500 },
+      },
     ]);
   });
 
@@ -118,7 +124,7 @@ describe('радиусы способностей — подключение к 
   const overlays = readFileSync(new URL('./mapOverlays.ts', import.meta.url), 'utf8');
   const aim = readFileSync(new URL('./mapAim.ts', import.meta.url), 'utf8');
 
-  it('прицел и скан сохраняют фиолетовый пунктир', () => {
+  it('прицел и обычная зона сохраняют фиолетовый пунктир', () => {
     expect(palette).toMatch(/export const ABILITY_RING = '#b78cff';/);
     expect(src + overlays + aim).not.toMatch(/const ABILITY_RING\b/);
     const at = overlays.indexOf('function drawAbilityCircle');
@@ -128,9 +134,11 @@ describe('радиусы способностей — подключение к 
     expect(body).toContain('rgba(ABILITY_RING');
   });
 
-  it('скан использует круг прицела, у боевой ауры своя отрисовка', () => {
+  it('у скана и ауры свои эффекты после подтверждения', () => {
     expect(aim).toContain('if (aoe > 0) drawAbilityCircle(');
     expect(overlays).toContain('drawAbilityCircle(center.x, center.y, radius)');
+    expect(overlays).toContain('paintScanRing(game.ctx(), center, radius, age)');
+    expect(overlays).toContain('queueScanLabel(tag)');
     expect(overlays).toContain('paintAuraRing(game.ctx(), center, radius, effect, glowOn())');
     expect(src + overlays + aim).not.toContain('CAST_AREA'); // прежний сплошной голубой круг убран целиком
   });

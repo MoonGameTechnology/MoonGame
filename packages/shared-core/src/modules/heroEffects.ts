@@ -37,7 +37,7 @@ function relocate(args: Parameters<HeroEffect>[0], h: HandlerContext, to: Planet
   }
   const fleetId = fleet.id;
   const from = fleet.location ?? fleet.movement?.from ?? fleet.edge?.from ?? null;
-  delete hero.pursuit;
+  delete fleet.follow;
   delete fleet.resume;
   delete fleet.mergeInto;
   delete fleet.bombardNextAt;
@@ -245,7 +245,7 @@ function revealZoneFactor(h: HandlerContext, taking: string, at: PlanetId): numb
 
 export const heroEffectsModule: GameModule = {
   id: 'heroEffects',
-  version: '1.6.0', // Teleports go through fleet departure and arrival.
+  version: '1.7.0', // Interception is activated separately from attack orders.
   setup(api) {
     registerPursuit(api);
     api.provideCapability<HeroEffect>('hero.effect.pursuit', castPursuit);

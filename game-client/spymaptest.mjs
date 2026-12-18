@@ -85,9 +85,23 @@ window.__spyMapTest = {
     s = structuredClone(s);
     s.players[ME].resources.credits = 50_000; // covers all insertions, the recon and upkeep
     const home = s.capital?.[ME] ?? Object.values(s.planets).find((p) => p.owner === ME).id;
+    // This test checks screen distance in both directions. A bent three-hop road
+    // can legitimately lead away from the destination before rounding a junction.
+    const distance = (i, j) => {
+      const a = s.planets[i].position;
+      const b = s.planets[j].position;
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     const far = Object.keys(s.planets)
-      .sort()
-      .find((id) => (__spyPath(s, ME, home, id)?.route.length ?? 0) === 3);
+      .map((id) => {
+        const path = __spyPath(s, ME, home, id)?.route;
+        if (path?.length !== 3) return null;
+        const [u, v] = path;
+        const road = distance(home, u) + distance(u, v) + distance(v, id);
+        return { id, straightness: distance(home, id) / road };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.straightness - a.straightness)[0].id;
     const near = s.planets[home].links.find((id) => s.planets[id].owner === null) ?? s.planets[home].links[0];
     clearSelection();
     const a = s.planets[home].position;
@@ -116,8 +130,10 @@ window.__spyMapTest = {
   },
   spot: (planetId) => {
     const c = world(s.planets[planetId].position);
-    const near = __spyMarkHits().filter((q) => q.kind === 'spot' && Math.abs(q.y - (c.y - 5)) < 2 && q.x > c.x);
-    return near.length ? [...near[0].spyIds] : null;
+    const tag = __spyMarkHits().find((q) => q.kind === 'spot' &&
+      Math.abs(q.y - c.y) <= 48 && Math.abs(q.x - c.x) <= 180 &&
+      q.spyIds.every((id) => s.spies[ME].some((spy) => spy.id === id && spy.location === planetId)));
+    return tag ? __spyAt(tag.x, tag.y, false) : null;
   },
   at: (planetId) => {
     const c = world(s.planets[planetId].position);
@@ -137,7 +153,7 @@ window.__spyMapTest = {
   },
   hitCount: () => __spyMarkHits().length,
 };
-import { spyHits as __spyMarkHits, spyFlashKinds as __spyFlashKinds } from './mapSpies';`;
+import { spyAt as __spyAt, spyHits as __spyMarkHits, spyFlashKinds as __spyFlashKinds } from './mapSpies';`;
 
 const shots = process.env.SPY_SHOTS;
 
@@ -193,7 +209,7 @@ async function live() {
     assert.deepEqual(arrived.way, [], 'путь снят по прибытии');
     await page.waitForTimeout(100);
     assert.equal(await ev(() => window.__spyMapTest.ship(1)), null, 'прибывший шпион — не корабль');
-    assert.deepEqual(await ev((a) => window.__spyMapTest.spot(a.far), ids), [1], '«🕵 1» у цели');
+    assert.deepEqual(await ev((a) => window.__spyMapTest.spot(a.far), ids), [1], 'метка одного шпиона у цели');
 
     // 2. Шпион 2 отозван с полпути: разворачивается и идёт домой по тем же дорогам.
     await ev(() => window.__spyMapTest.go(0));
@@ -228,7 +244,7 @@ async function live() {
     }
     await page.waitForFunction(() => window.__spyMapTest.spy(2).state === 'rest');
     await page.waitForTimeout(100);
-    assert.deepEqual(await ev((a) => window.__spyMapTest.spot(a.home), ids), [2, 3], 'дома «🕵 2»');
+    assert.deepEqual(await ev((a) => window.__spyMapTest.spot(a.home), ids), [2, 3], 'дома два шпиона');
 
     // 3. Разведка ничейного мира: прибытие вспыхивает, шпион на посту — значок у мира.
     await ev(() => window.__spyMapTest.go(0));
@@ -245,7 +261,7 @@ async function live() {
     assert.deepEqual(
       await ev((a) => window.__spyMapTest.spot(a.near), ids),
       [3],
-      '«🕵 1» у разведанного мира',
+      'метка разведчика у мира',
     );
 
     // 4. Чужой шпион в пути не рисуется на моей карте.
