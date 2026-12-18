@@ -481,8 +481,12 @@ async function startDiscordSignIn(): Promise<void> {
   if (step.kind !== 'ok') return;
   const base = httpBase(step.base);
   try {
-    const res = await fetch(`${base}/auth/status`, { headers: { accept: 'application/json' } });
-    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
+    const res = await fetch(authStatusUrl(step.base), {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return game.status(t('client.auth.offline'));
+    const body = (await res.json()) as { discord?: unknown };
     if (body?.discord === true) {
       const bridge = discordBridge();
       if (bridge?.startDiscord && base === 'https://playaverion.com') {
@@ -532,26 +536,10 @@ export function consumeOAuthRedirect(): void {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-/** AC-1.1: видимость кнопки Discord — по флагу /auth/status (fail-closed: любой сбой
- *  пробы прячет кнопку, а не ведёт игрока на несуществующий flow). */
-async function probeDiscordButton(base: string): Promise<void> {
-  const el = $('cdiscord');
-  if (!el) return;
-  try {
-    const res = await fetch(authStatusUrl(base));
-    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
-    el.style.display = body?.discord === true ? '' : 'none';
-  } catch {
-    el.style.display = 'none';
-  }
-}
-
 export function startAuthProbe(base: string): void {
   authProbe = (async () => {
     if (!base) return;
     await probeAuthMode(base);
-    // AC-1.1: кнопка Discord видна, только когда сервер реально сконфигурировал OAuth.
-    detach('auth: проба способов входа', probeDiscordButton(base));
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
