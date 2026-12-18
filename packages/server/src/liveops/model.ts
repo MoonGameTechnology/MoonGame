@@ -1,4 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import type { Simulation } from './monetization';
+import { commerceOffers } from '../commerceCatalog';
 import { z } from 'zod';
 import type { AccountMail } from '@void/protocol';
 
@@ -57,6 +59,11 @@ const windowFields = {
   startsAt: z.iso.datetime(),
   endsAt: z.iso.datetime(),
 };
+const sku = z.enum(
+  commerceOffers()
+    .filter((o) => o.listPrices?.length)
+    .map((o) => o.productId),
+);
 const audience = z.enum(['all_players', 'staff_testers']);
 const card = { ...windowFields, title: localized(80), body: localized(380), audience };
 const reward = z.strictObject({
@@ -67,6 +74,22 @@ const reward = z.strictObject({
 });
 export const operation = z
   .discriminatedUnion('kind', [
+    z.strictObject({
+      ...windowFields,
+      kind: z.literal('promotion'),
+      sku,
+      title: label(70),
+      segment: z.enum(['everyone', 'buyers', 'new_buyers', ...testers]),
+      extra: z.int().min(1).max(500),
+      threshold: z.int().min(1).max(20),
+    }),
+    z.strictObject({
+      ...windowFields,
+      kind: z.literal('listing'),
+      sku,
+      enabled: z.boolean(),
+      priceMinor: z.int().min(1).max(10000000),
+    }),
     z.strictObject({
       ...card,
       kind: z.literal('announcement'),
@@ -111,6 +134,7 @@ export const operation = z
   .refine(
     (c) =>
       Date.parse(c.startsAt) < Date.parse(c.endsAt) &&
+      !(c.kind === 'promotion' && c.segment === 'new_buyers' && c.threshold > 1) &&
       (!('reward' in c) || c.reward.perAccount * c.reward.maxRecipients <= c.reward.ceiling),
   );
 export type Config = z.infer<typeof operation>;
@@ -158,6 +182,7 @@ export interface TestMatch {
   results: Record<string, 'win' | 'loss' | 'inactive'>;
 }
 export interface World {
+  shop?: Simulation;
   matches: TestMatch[];
   revision: number;
   safety: { version: number; frozen: boolean; updatedAt: string };
@@ -174,6 +199,8 @@ export function initial(now: number): World {
   };
 }
 export function recipients(c: Config, id: string) {
+  if (c.kind === 'promotion')
+    return testers.filter((id) => !testers.includes(c.segment) || c.segment === id);
   const pool = 'audience' in c && c.audience === 'all_players' ? players : testers;
   if (c.kind !== 'feature') return [...pool];
   return pool.filter(
