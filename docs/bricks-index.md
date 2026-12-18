@@ -1293,6 +1293,35 @@
 | PTM-3.2 | ⏳ | srv proto | `docs/playtest-telemetry-roadmap.md` | Назначение экспериментов |
 | PTM-3.3 | 🔒 | srv ops | `docs/playtest-telemetry-roadmap.md` | Хранилище вместо файлов и дашборды |
 | PTM-3.4 | 🔒 | srv proto | `docs/playtest-telemetry-roadmap.md` | Пуш как канал возврата: замер с контролем |
+| PANEL-0.1 | ⏳ | docs ops | `docs/private-ops-panel-roadmap.md` | Каталог источников и владельцев полей |
+| PANEL-0.2 | ⏳ | docs sec | `docs/private-ops-panel-roadmap.md` | Границы доступа и сценарии потери управления |
+| PANEL-0.3 | 🔒 | cli docs | `docs/private-ops-panel-roadmap.md` | Мобильный прототип на фиктивных данных |
+| PANEL-1.1 | 🔒 | ops sec | `docs/private-ops-panel-roadmap.md` | Отдельная точка входа |
+| PANEL-1.2 | 🔒 | srv sec | `docs/private-ops-panel-roadmap.md` | Личные сессии, второй фактор и отзыв устройства |
+| PANEL-1.3 | 🔒 | srv ops | `docs/private-ops-panel-roadmap.md` | Снимки состояния и изоляция сборщиков |
+| PANEL-1.4 | 🔒 | srv sec | `docs/private-ops-panel-roadmap.md` | API сводок и журнал чтения |
+| PANEL-2.1 | 🔒 | cli ops | `docs/private-ops-panel-roadmap.md` | Обзор и состояние хоста |
+| PANEL-2.2 | 🔒 | cli ops | `docs/private-ops-panel-roadmap.md` | Активность и качество связи |
+| PANEL-2.3 | 🔒 | cli ops | `docs/private-ops-panel-roadmap.md` | История доставки сервера и APK |
+| PANEL-2.4 | 🔒 | ops sec | `docs/private-ops-panel-roadmap.md` | Резервные копии и пригодность восстановления |
+| PANEL-2.5 | 🔒 | cli ops | `docs/private-ops-panel-roadmap.md` | Инциденты и подсказки оператору |
+| PANEL-2.6 | 🔒 | cli sec | `docs/private-ops-panel-roadmap.md` | Вход с телефона и доступность интерфейса |
+| PANEL-2.7 | 🔒 | ops sec docs | `docs/private-ops-panel-roadmap.md` | Приёмка версии только для чтения |
+| PANEL-3.1 | 🔒 | cli sec | `docs/private-ops-panel-roadmap.md` | Поиск и карточка партии |
+| PANEL-3.2 | 🔒 | srv cli | `docs/private-ops-panel-roadmap.md` | Диагностика автоматического открытия карт |
+| PANEL-3.3 | 🔒 | cli sec | `docs/private-ops-panel-roadmap.md` | Переход к разбору жалоб |
+| PANEL-4.1 | 🔒 | docs sec | `docs/private-ops-panel-roadmap.md` | Каталог операций и запрет по умолчанию |
+| PANEL-4.2 | 🔒 | srv cli sec | `docs/private-ops-panel-roadmap.md` | Предпросмотр и повторное подтверждение |
+| PANEL-4.3 | 🔒 | srv sec | `docs/private-ops-panel-roadmap.md` | Журнал операций, дедупликация и сверка |
+| PANEL-4.4 | 🔒 | ops srv sec | `docs/private-ops-panel-roadmap.md` | Первая команда на тестовом стенде |
+| PANEL-5.1 | 🔒 | srv cli sec | `docs/private-ops-panel-roadmap.md` | Создание одной партии по профилю |
+| PANEL-5.2 | 🔒 | srv cli sec | `docs/private-ops-panel-roadmap.md` | Закрытие одной партии только с ботами |
+| PANEL-5.3 | 🔒 | srv sec | `docs/private-ops-panel-roadmap.md` | Временное право по заявке |
+| PANEL-5.4 | 🔒 | ops sec | `docs/private-ops-panel-roadmap.md` | Запрос штатной выкладки сервера |
+| PANEL-5.5 | 🔒 | ops sec | `docs/private-ops-panel-roadmap.md` | Проверка копии на изолированной площадке |
+| PANEL-6.1 | 🔒 | ops docs | `docs/private-ops-panel-roadmap.md` | Чистая установка и перенос без двух активных владельцев |
+| PANEL-6.2 | 🔒 | ops sec | `docs/private-ops-panel-roadmap.md` | Независимый аварийный доступ и отключение управления |
+| PANEL-6.3 | 🔒 | ops sec docs | `docs/private-ops-panel-roadmap.md` | Допуск одной операции и возврат к чтению |
 | PVE-0.1 | ✅ | core data | `docs/pve-team-modes-roadmap.md` | GameModeDef zod-схема + modes в GameData |
 | PVE-0.2 | ✅ | core srv | `docs/pve-team-modes-roadmap.md` | modeId в MatchConfig + консервация |
 | PVE-0.3 | ✅ | data | `docs/pve-team-modes-roadmap.md` | Пресет standard |
