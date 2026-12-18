@@ -178,6 +178,15 @@ try {
       const info = page.locator('.ar-skill-dialog[open]');
       assert(await info.locator('p').first().isVisible());
       assert.equal(await info.locator('dt').count(), 4);
+      await info.locator('summary').click();
+      assert(await info.evaluate(dialog => {
+        const body = dialog.querySelector('.ar-skill-copy');
+        const close = dialog.querySelector('.btn-x');
+        body.scrollTop = body.scrollHeight;
+        return close.getBoundingClientRect().bottom <= body.getBoundingClientRect().top &&
+          body.scrollWidth <= body.clientWidth && window.getComputedStyle(body).scrollbarWidth === 'none' &&
+          body.scrollTop + body.clientHeight >= body.scrollHeight - 1;
+      }));
       await page.evaluate(() => window.__heroArsenalTest.back());
       assert.equal(await info.count(), 0);
       assert(await skill.evaluate(el => el === document.activeElement));

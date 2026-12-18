@@ -422,8 +422,7 @@ function fleetSummaryHtml(f: Fleet): string {
   rows.push(
     `<div class="row">⚡ ${t('side.summary.speed')}: <b>${summarySpeed > 0 ? Math.round(summarySpeed) : '—'}</b>${mults.length ? ` <span class="dim">${mults.join(' · ')}</span>` : ''} <span class="dim">· ${t('side.summary.speed.note')}</span></div>`,
   );
-  if (f.owner === ME)
-    rows.push(fleetHoldsHtml(s, f, data, ME));
+  rows.push(fleetHoldsHtml(s, f, data, ME));
   if (sm.radar > 0)
     rows.push(`<div class="row">📡 ${t('side.summary.radar')}: <b>${sm.radar}</b></div>`);
   // UI-RES2: содержание флота — теми же чипами, что цена и выработка; суффикс «/д»

@@ -722,6 +722,9 @@ export const MARKET_BUDGET_SOLO_MIGRATION = after(TREATY_RULES_SOLO_MIGRATION, {
   toData: '0.1.117', toDataHash: '0cdaf73463ba7e', toRules: '014347bdb720d3',
 });
 
+// Split the former automated pursuit into the saved order and its original deadline.
+export const FLEET_FOLLOW_SOLO_MIGRATION = after(MARKET_BUDGET_SOLO_MIGRATION, { toRules: '1f4e798bbff20a' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -821,4 +824,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   HERO_RULES_SOLO_MIGRATION,
   TREATY_RULES_SOLO_MIGRATION,
   MARKET_BUDGET_SOLO_MIGRATION,
+  FLEET_FOLLOW_SOLO_MIGRATION,
 ];

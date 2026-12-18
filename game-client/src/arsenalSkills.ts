@@ -69,8 +69,7 @@ export function skillInfoHtml(id: string, progress?: GalacticHeroProgress) {
     : isHeroCardId(id) ? cardStatSteps(id) : [];
   const rarity = collectionRarity('skill', id);
   const description = esc(t(def.description ?? ''));
-  const name = `<h3 id="ar-skill-title">${esc(arsenalSkillName(id))}</h3>${rarity.label}`;
-  const header = `<header style="--rar:${rarity.color}">${skillRing(id, rank)}<div>${name}`;
+  const header = `<header style="--rar:${rarity.color}">${skillRing(id, rank)}<div>${rarity.label}`;
   if (!steps.length) return header + `</div></header><p>${description}</p>`;
 
   // Unranked signature skills already grant their native effect. Never infer ownership for a guest.

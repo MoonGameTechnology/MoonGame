@@ -76,8 +76,7 @@ export function effectText(e: GaugeEffect): string {
   }
 }
 
-/** Only the local player's tactical modifiers and manifest are eligible, even
- * with a complete solo snapshot. No projection, movement or combat rules here. */
+/** The mark can reveal cargo. Tactical modifiers remain owner-only. */
 export function gaugeFor(
   s: GameState,
   f: Fleet,
@@ -87,7 +86,8 @@ export function gaugeFor(
 ): FleetGauge {
   const effects: GaugeEffect[] = [];
   const pools = fleetPools(f, data);
-  if (!detailed || f.owner !== me) return { ...pools, effects, cargo: null };
+  if (!detailed) return { ...pools, effects, cargo: null };
+  if (f.owner !== me) return { ...pools, effects, cargo: fleetCargo(s, f, data, me) };
   if (s.forcedMarch?.[f.id]) effects.push({ kind: 'march' }, { kind: 'wear' });
   if ((f.retreatHasteUntil ?? 0) > s.time) effects.push({ kind: 'retreat' });
   const normal = fleetHullSpeed(f, data, true);
