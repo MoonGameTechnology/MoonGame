@@ -442,9 +442,9 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   и кнопка (`decisions/spyRoster.ts`); цена, срок и шанс задания — с рангом его ветки. «Дать задание» — 8
   карточек, невозможные на выбранном мире серые, на ПК — цифра 1–8 (`decisions/spyTasks.ts`;
   скошенные плашки и линейные значки — SPM-1b, `spyTaskIcons.ts`, `.btn-cut`); затем выбор мира на карте и вопрос «Да / Нет» с шансом и
-  временем пути. На карточке мира — одна кнопка шпиона. Под списком — окна разведки и архив
-  (`decisions/spyArchive.ts`), строки пути — `decisions/spyJourney.ts`. На карте свои шпионы
-  (SPM-1, `mapSpies.ts`, `decisions/spyMarks.ts`): корабль и пунктир — по дорогам флота (SPM-1c), «🕵 N» у мира.
+  временем пути. На карточке мира — одна кнопка шпиона. Сводки показывают уровень разведки из четырёх либо срок, под ними архив (`decisions/spyArchive.ts`, `decisions/spyJourney.ts`).
+  На карте свои шпионы летят по дорогам флота. Выноски у мира или видимого флота группируют агентов (`mapSpies.ts`, `decisions/spyMarks.ts`).
+  Эффект операции видит получатель события (`spyDisplay.ts`, `spyArt.ts`). При отключённом движении значки статичны.
 - Клавиши ПК — `decisions/hotkeys.ts`, `pcHotkeys.ts`; Back и Escape — `backLayers.ts`,
   `backGesture.ts`. Вид: размеры текста `typeScale` в `packages/client/src/theme.ts` =
   `--fs-*` в `game-client/styles/01-base.css`, палитра `--sf-*` (сторож — `surfaceTokens.test.ts`);

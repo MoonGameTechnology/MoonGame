@@ -47,10 +47,11 @@ import { spyDossier, spyGrowthNews } from '../../decisions/spyRanks';
 import { dossierBodyHtml, dossierTitle, lineName, xpText } from './spyDossier';
 import { INFO_ICON } from './infoIcon';
 import { spyFlashOf } from '../../decisions/spyMarks';
-import { flashSpy } from './mapSpies';
+import { clearSpyMarks, flashSpy } from './mapSpies';
+import { intelLayer, spyDuty, spyLayer, spySignal } from './spyDisplay';
 import { t } from '../../localization/runtime';
 import { curIc, esc, gameStamp, round1 } from './format';
-import { liveTimerHtml, patchLiveTimers, type LiveFormats } from './liveTimers';
+import { liveTimerHtml, patchLiveTimers } from './liveTimers';
 import { spyFaceIndexes, spyPortraitSvg } from './spyPortrait';
 import { spyClockSvg, spyShipSvg, spyTaskIconSvg } from '../../packages/client/src/spyTaskIcons';
 import { spyShipOf } from '../../packages/client/src/spyShipShapes';
@@ -72,10 +73,7 @@ export interface SpyWindowHost {
 }
 
 let game: SpyWindowHost;
-
-/** Таймеры окна — целые часы вверх. */
 const HOUR = 3_600_000;
-const LIVE: LiveFormats = { hceil: (ms) => t('fmt.hours', { n: Math.ceil(ms / HOUR) }) };
 
 /** Шаг окна: список, карточки заданий, досье (`back` — куда вернёт «‹»), выбор мира на карте. */
 type Step =
@@ -171,8 +169,10 @@ function blockOf(task: SpyTask, spy: number, planetId: string | null): TaskBlock
 
 function statusText(r: RosterRow): string {
   if (r.status === 'travel' && r.task) return t('spy.status.travel', { task: taskName(r.task) });
+  const spy = spyById(r.id);
+  if (spy?.disembark) return t('spy.carrier.exit');
+  if (spy?.fleetId && spy.posted) return t('spy.carrier.live');
   if (r.status === 'work' && r.task) return taskName(r.task);
-  if (spyById(r.id)?.disembark) return t('spy.carrier.exit');
   return t(`spy.status.${r.status}`);
 }
 
@@ -219,25 +219,37 @@ function progressOf(r: RosterRow): number | null {
   return Math.max(0, Math.min(100, Math.floor(done * 100)));
 }
 
+const LAYER_NAMES = ['spy.layer.1', 'spy.layer.2', 'spy.layer.3', 'spy.layer.4'] as const;
+
+function depthHtml(layer: number): string {
+  const ticks = [1, 2, 3, 4].map(n => n <= layer ? '<i class="lit"></i>' : '<i></i>').join('');
+  return `<span class="sp-depth" data-spy-depth="${layer}"><span aria-hidden="true">${ticks}</span>${layer}/4</span>`;
+}
+
 /**
  * Строка шпиона: фото, имя над строкой «занятие · место» с точкой цвета занятия, таймер и
  * одна кнопка; по низу — полоса хода пути или задания.
  */
 function rowHtml(r: RosterRow): string {
+  const agent = spyById(r.id);
+  const layer = agent?.posted ? spyLayer(agent, game.myIntel(), game.state().time) : 0;
+  const duty = agent && r.status === 'work' ? spyDuty(agent) : r.status;
+  const icon = r.task ? spyTaskIconSvg(r.task) : '';
   const btn =
     r.action === 'assign'
       ? `<button class="b btn-main btn-cut sp-act" data-spy-assign="${esc(String(r.id))}">${spyTaskIconSvg('recon')}${t('spy.btn.assign')}</button>`
-      : r.action === 'cancel' && !spyById(r.id)?.disembark
-        ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${esc(String(r.id))}">${t('spy.btn.cancel')}</button>`
+      : r.action === 'cancel' && !agent?.disembark
+        ? `<button class="b btn-second btn-cut sp-act" data-spy-cancel="${esc(String(r.id))}">${t(agent?.posted ? 'spy.btn.recall' : 'spy.btn.cancel')}</button>`
         : '';
   const place = r.status === 'recruit' ? '' : `<span class="sp-place">${placeText(r)}</span>`;
   const pct = progressOf(r);
   return (
-    `<div class="sp-row sp-st-${esc(r.status)}" data-spy-row="${esc(String(r.id))}">` +
+    `<div class="sp-row sp-st-${esc(r.status)}" data-spy-row="${esc(String(r.id))}" data-duty="${esc(duty)}">` +
     photoHtml(r.id) +
     `<b class="sp-name">${nameHtml(r.id)}${infoHtml(r.id)}</b>` +
-    `<span class="sp-line"><span class="sp-doing">${esc(statusText(r))}</span>${place}</span>` +
-    (r.until !== null ? `<span class="sp-time">${spyClockSvg()}${liveTimerHtml(r.until, 'hceil')}</span>` : '') +
+    `<span class="sp-line"><span class="sp-doing">${icon}<span>${esc(statusText(r))}</span></span>${place}</span>` +
+    (r.until !== null ? `<span class="sp-time">${spyClockSvg()}${liveTimerHtml(r.until, 'hms')}</span>` : '') +
+    (layer ? `<span class="sp-time">${depthHtml(layer)}</span>` : '') +
     btn +
     (pct !== null ? `<span class="sp-track"><i class="sp-bar" style="width:${pct}%"></i></span>` : '') +
     `</div>`
@@ -251,12 +263,16 @@ function intelHtml(spies: boolean): string {
   const windows = game
     .myIntel()
     .sort((a, b) => a.until - b.until)
-    .map(
-      (g) =>
-        `<div class="in-row" data-iw="${esc(g.target)}"><span class="in-k">🗝</span>` +
-        `<b>${esc(t('log.spy.what.world', { at: game.placeName(g.target) }))}</b>` +
-        `<span class="in-t">⏳ ${liveTimerHtml(g.until, 'hceil')}</span><span class="in-go">↪</span></div>`,
-    )
+    .map(g => {
+      const layer = intelLayer(g);
+      const label = layer ? `<span class="sp-source">${esc(t(LAYER_NAMES[layer - 1] ?? LAYER_NAMES[0]))}</span>` : '';
+      const progress = layer ? depthHtml(layer) : spyClockSvg() + liveTimerHtml(g.until, 'hms');
+      return (
+        `<button type="button" class="in-row sp-intel" data-iw="${esc(g.target)}">${spyTaskIconSvg('recon')}` +
+        `<span class="sp-data"><b>${esc(game.placeName(g.target))}</b>${label}</span>` +
+        `<span class="in-t">${progress}</span><span class="in-go" aria-hidden="true">↗</span></button>`
+      );
+    })
     .join('');
   const log = spyLog
     .map(
@@ -447,7 +463,15 @@ function render(): void {
   // Вопрос «Да / Нет» всегда в окне: во время выбора мира окно держит только его.
   const full = html + askHtml();
   win.classList.toggle('show', full !== '');
-  if (full !== drawn) win.innerHTML = drawn = full;
+  if (full !== drawn) {
+    // Assignment progress can change while the player reads the reports below the roster.
+    const top = step.kind === 'roster' ? win.querySelector?.('.sp-list')?.scrollTop : 0;
+    win.innerHTML = drawn = full;
+    if (top) {
+      const list = win.querySelector('.sp-list');
+      if (list) list.scrollTop = top;
+    }
+  }
   bar.classList.toggle('show', step.kind === 'pick' && ask === null);
   const barHtml =
     step.kind === 'pick'
@@ -455,7 +479,7 @@ function render(): void {
         `<button class="b btn-second btn-cut" data-spy-pick-cancel>${t('spy.pick.cancel')}</button>`
       : '';
   if (barHtml !== drawnBar) bar.innerHTML = drawnBar = barHtml;
-  patchLiveTimers(win, game.state().time, LIVE);
+  patchLiveTimers(win, game.state().time);
 }
 
 /** Открыть список шпионов; `planetId` — мир карточки, с которой его открыли (правило 4). */
@@ -534,7 +558,12 @@ let spyLog: SpyRecord[] = [];
 export function pushSpyLog(text: string, type = '', payload: Record<string, unknown> = {}): void {
   spyLog = pushSpyRecord(spyLog, spyRecordOf(type, payload, game.state().time, text));
   const flash = spyFlashOf(type, payload, game.me()); // SPM-1: вспышка у мира на карте
-  if (flash) flashSpy(game.state().planets[String(payload.planetId)]?.position, flash);
+  if (flash) {
+    const spy = typeof payload.spyId === 'number' ? spyById(payload.spyId) : undefined;
+    const aboard = spy && spy.state !== 'travel' && type !== 'espionage.detected' ? spy.fleetId : undefined;
+    flashSpy(game.state().planets[String(payload.planetId)]?.position, flash, spySignal(type, payload, flash),
+      aboard, payload.agentLost === true);
+  }
   refreshSpyWindow();
 }
 /** Строка ленты и журнала о пути своего шпиона (`decisions/spyJourney.ts`); `null` —
@@ -590,6 +619,7 @@ export function spyArchive(): SpyRecord[] {
 }
 /** Поставить архив: из сейва — его записи, в новой партии — пустой. */
 export function restoreSpyArchive(records: readonly SpyRecord[] = []): void {
+  clearSpyMarks();
   spyLog = [...records];
 }
 
@@ -709,5 +739,5 @@ export const spyQuick = {
   rowsHtml: (): string => rows().map(rowHtml).join(''),
   has: (id: number): boolean => rows().some((r) => r.id === id),
   name: (id: number): string => nameOf(id),
-  patch: (el: HTMLElement): void => patchLiveTimers(el, game.state().time, LIVE),
+  patch: (el: HTMLElement): void => patchLiveTimers(el, game.state().time),
 };
