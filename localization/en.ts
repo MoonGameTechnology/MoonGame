@@ -5558,6 +5558,7 @@ export const en: Record<string, string> = {
 
   // --- upd — Баннер обновления сборки (APK; в браузере не показывается).
   'upd.apk-only': 'updates are only available in the APK',
+  'upd.required': 'Install the update to continue playing',
   'upd.available': 'An update is available',
   'upd.bad-version': "✗ got a response, but couldn't parse the version",
   'upd.build': 'build {b}',
@@ -5581,7 +5582,6 @@ export const en: Record<string, string> = {
   'upd.go': 'Download update',
   'upd.http-error': '✗ update site answered {s}',
   'upd.installing': '✓ file verified, opening the installer',
-  'upd.later': 'Later',
   'upd.no-network': "✗ can't reach the update site",
   'upd.unsupported': '✗ signature check unavailable: update Android System WebView',
   'upd.unverified': '✗ the version on the site failed the signature check',

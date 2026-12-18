@@ -445,15 +445,14 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
      A GLOBAL fixed banner so it is seen from ANY screen — welcome, hub, or mid-match:
      the returning-player path lands in the hub and never visits #connect, which is
      where this used to live (and why players never saw their updates). -->
-<div id="updbar" role="region" aria-live="polite">
-  <div class="ub-t" data-i18n="upd.available"></div>
-  <p id="ub-status"></p>
+<dialog id="updbar" aria-labelledby="ub-title" aria-describedby="ub-status">
+  <div id="ub-title" class="ub-t" data-i18n="upd.required"></div>
+  <p id="ub-status" role="status"></p>
   <progress id="ub-progress" max="1" hidden aria-labelledby="ub-status"></progress>
   <div class="ub-row">
     <a id="ub-go" class="ub-go" href="#" rel="noopener" data-i18n="upd.go"></a>
-    <button id="ub-later" class="ub-later" type="button" data-i18n="upd.later"></button>
   </div>
-</div>
+</dialog>
 <!-- data-panel — видимая вкладка (hubScreen.ts ставит её при каждом переходе); с неё же
      CSS прячет шапку профиля и валют вне «Домой». -->
 <div id="hub" data-panel="home">

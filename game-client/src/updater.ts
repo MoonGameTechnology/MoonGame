@@ -1,4 +1,4 @@
-// Optional sideload updates from our HTTPS site. Never a dependency of game boot.
+// A verified newer sideload release requires installation before play.
 // RuStore builds keep their store channel; browser builds do not check APK versions.
 import distribution from '../../mobile/distribution.json';
 

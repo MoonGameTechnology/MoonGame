@@ -70,7 +70,16 @@ export async function showStartupSplash(): Promise<void> {
   if (video && unmute && video.dataset.src && on && effectsOn && vol > 0) {
     // Cipher A3 and all 132 frames share one timeline, including after a buffering pause.
     video.volume = vol * MASTER_TRIM;
+    // Android WebView can paint its media placeholder before decoding the first frame.
+    video.style.visibility = 'hidden';
     video.hidden = false;
+    const reveal = () => {
+      if (!dialog.open || video.hidden) return;
+      video.style.visibility = 'visible';
+      if (video.muted) unmute.hidden = false;
+    };
+    if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(reveal);
+    else video.addEventListener('playing', reveal, { ...options, once: true });
     video.addEventListener('playing', () => watchdog(PLAYBACK_MS + 1500), { ...options, once: true });
     video.addEventListener('ended', dismiss, options);
     video.addEventListener('error', () => video.currentTime > 0 ? dismiss() : silentAnimation(), options);
@@ -80,7 +89,7 @@ export async function showStartupSplash(): Promise<void> {
       if (error.name !== 'NotAllowedError') return silentAnimation();
       // Browsers can require a gesture for sound. Join the movie at its current frame.
       video.muted = true;
-      unmute.hidden = false;
+      if (video.style.visibility === 'visible') unmute.hidden = false;
       unmute.addEventListener('click', (event) => {
         event.stopPropagation();
         video.muted = false;
