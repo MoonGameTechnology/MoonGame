@@ -78,6 +78,8 @@ async function load(over: Partial<SettingsViewHost> = {}) {
   vi.doMock('./graphicsPrefs', () => ({
     frameRateMode: () => '90',
     setFrameRate: log('frameRate'),
+    borderStyle: () => 'beacons',
+    setBorderStyle: log('border'),
     glowOn: () => true,
     mapSharpOn: () => true,
     motionOn: () => true,
@@ -221,6 +223,8 @@ describe('REFM-248 · изменения уходят хозяевам', () => {
   it('чёткость карты пересчитывает экран, остальное — двери игры', async () => {
     await load();
     const h = env.host!;
+    expect(h.view().borderStyle).toBe('beacons');
+    h.setBorderStyle('honeycomb');
     h.setMapSharp!(false);
     h.setRateUnit!('day');
     h.setPhoneBar!(['map'] as unknown as Parameters<NonNullable<SettingsHost['setPhoneBar']>>[0]);
@@ -229,6 +233,7 @@ describe('REFM-248 · изменения уходят хозяевам', () => {
     h.setFrameRate('120');
     h.resetColors();
     expect(env.calls).toEqual([
+      'border:honeycomb',
       'mapSharp:false',
       'resize:',
       'rateUnit:day',

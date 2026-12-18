@@ -52,6 +52,26 @@ describe('fleet readout', () => {
     expect(fleetHoldsHtml(s, f, data, 'other')).toBe('');
   });
 
+  it('shows only cargo aboard to the marker and hides pending orders in both game modes', () => {
+    const { s, f } = scenario();
+    Object.assign(f, { loading: [{ unit: 'tank', count: 2, startAt: 100, doneAt: 140 }] });
+    f.units[0]!.marks = [{ owner: 'hunter', hero: 'atlas', start: 0, end: 1, until: 200 }];
+    expect(gaugeFor(s, f, 'hunter', data, true)).toMatchObject({
+      effects: [], cargo: { used: 46, capacity: 65, reserved: 0, aloft: 0 },
+    });
+    expect(fleetHoldsHtml(s, f, data, 'other')).toBe('');
+    const solo = fleetHoldsHtml(s, f, data, 'hunter');
+    expect(solo).toContain('46 / 65');
+    expect(solo).not.toContain(t('cargo.table.flying'));
+    expect(solo).not.toContain(t('cargo.table.reserved'));
+    delete f.units[0]!.marks;
+    f.markedUntil = 200;
+    expect(fleetHoldsHtml(s, f, data, 'hunter')).toBe(solo);
+    s.time = 200;
+    expect(fleetHoldsHtml(s, f, data, 'hunter')).toBe('');
+    expect(gaugeFor(s, f, 'hunter', data, true).cargo).toBeNull();
+  });
+
   it('counts units separately from places, leaves space for returning aircraft and pending boarding', () => {
     const { s, f } = scenario();
     Object.assign(f, {

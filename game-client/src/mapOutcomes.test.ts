@@ -135,3 +135,32 @@ it('traces nonlethal return fire from the surviving sortie that was just interce
 vi.mock('./aircraftImpactArt', async importOriginal => ({
   ...await importOriginal<typeof import('./aircraftImpactArt')>(), paintWingHit: vi.fn(),
 }));
+
+it('times an aircraft loss to the first tracer only when the shooter is visible', async () => {
+  const { paintWingHit } = await import('./aircraftImpactArt');
+  const { defenseContact } = await import('./aircraftImpacts');
+  visible.motion = true;
+  const event = { type: 'pd.fired', payload: { fleetId: 'f', owner: 'blue', strikeId: 'gone',
+    impact: { x: 55, y: 63 }, damage: 15, downed: 1 } };
+  receiveMapOutcomes(state, 'blue', [event]);
+  const start = defenseContact(event)!.at;
+  drawMapOutcomes(state, ctx, start + 100);
+  drawMapOutcomes(state, ctx, start + 220);
+  expect(vi.mocked(paintWingHit).mock.calls[0]?.[4]).toBeLessThan(0);
+  expect(vi.mocked(paintWingHit).mock.calls[1]?.[4]).toBeGreaterThan(0);
+});
+
+it('targets the visible aircraft on its patrol circle, not the station marker', async () => {
+  const { defenseContact, rememberSeenPatrol } = await import('./aircraftImpacts');
+  visible.motion = true;
+  const impact = { x: 25, y: 30 };
+  const event = { type: 'pd.fired', payload: { fleetId: 'f', owner: 'blue', targetOwner: 'red',
+    strikeId: 'foreign', impact, damage: 15, downed: 0 } };
+  rememberSeenPatrol('red', impact, { x: 34, y: 17, heading: 1 });
+  receiveMapOutcomes(state, 'blue', [event]);
+  expect(defenseContact(event)?.impact).toMatchObject({ x: 34, y: 17 });
+  clearMapOutcomes();
+  const next = { ...event };
+  receiveMapOutcomes(state, 'blue', [next]);
+  expect(defenseContact(next)?.impact).toEqual(impact);
+});

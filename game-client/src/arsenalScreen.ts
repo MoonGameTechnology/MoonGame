@@ -469,11 +469,14 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
     `<span>${t(own ? 'arsenal.owned' : 'arsenal.missing')}</span></div></div></div>` +
     statusHtml(s.notice) +
     moduleUpgradeResult(s.upgradeResult, s.items) +
-    (s.view?.moduleUpgrades ? `<p class="ar-note">${t('module.no-refit')}</p><p class="ar-note">${t('module.blueprint-source', { first: Math.round((s.view.moduleBlueprintOdds?.first ?? 0) * 100), other: Math.round((s.view.moduleBlueprintOdds?.other ?? 0) * 100) })}</p>` : '') +
     (effects.length
       ? `<div class="ar-dt-eff">${effects.map((e) => `<span>${esc(e)}</span>`).join('')}</div>`
       : '') +
     (def?.description ? `<p class="ar-note">${esc(t(def.description))}</p>` : '') +
+    (own && s.items.filter(i => i.defId === id).every(i => i.origin === 'starter')
+      ? `<p class="ar-note">${t('module.fixed-copy')}</p>` : '') +
+    (s.view?.moduleUpgrades && copy && s.items.some(i => i.kind === 'module' && i.defId === id && i.itemId !== copy.itemId && i.durability !== 0)
+      ? `<p class="ar-note">${t('module.no-refit')}</p>` : '') +
     confirmHtml(s) +
     (own ? fitsHtml(id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + (AUCTION_OPEN ? `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : '') : waysHtml(s, id) + fitsHtml(id, hulls)) +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="md:${esc(id)}">${t('arsenal.codex')}</button></div></div>`

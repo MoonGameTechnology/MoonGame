@@ -485,8 +485,9 @@ describe('живые таймеры «Шпионажа»', () => {
     env.intel = [{ kind: 'planet', target: 'n7', until }];
     el('rail-spy').click();
     const html = el('spywin').innerHTML;
-    expect(html).toContain(`⏳ <span class="pn-timer" data-at="${until}" data-fmt="hceil">…</span>`);
-    expect(liveRender(html, env.s.time, { hceil: (ms) => String(Math.ceil(ms / 3_600_000)) })).toContain('>3<');
+    expect(html).toContain(`<span class="pn-timer" data-at="${until}" data-fmt="hms">…</span>`);
+    expect(liveRender(html, env.s.time)).toContain('>3:00:00<');
+    expect(liveRender(html, env.s.time + 1000)).toContain('>2:59:59<');
     el('spywin').innerHTML = 'нарисовано';
     env.s = { ...env.s, time: env.s.time + 3_600_000 };
     win.refreshIntelTab();

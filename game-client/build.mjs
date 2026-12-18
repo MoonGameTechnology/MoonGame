@@ -594,12 +594,11 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button id="setup-network-create" class="snetnew btn-second solo-only" type="button" data-i18n="setup.network.create" style="display:none" disabled></button>
       </div>
       <div class="scol sside">
+        <label id="solo-mod-option" class="sbx-check solo-only" style="display:none"><input id="solo-mod-fog" type="checkbox" checked><span><b data-i18n="sandbox.tog.fog"></b><small data-i18n="sandbox.tog.fog.hint"></small></span></label>
+        <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
         <div id="setupfactions" class="sfactions"></div>
         <div id="setupcouncil" class="scouncilrow"></div>
         <div id="setupslots" class="sslots solo-only"></div>
-        <!-- SANDBOX — setup checkbox; delete this fenced block + the #sandbox markup to cut it -->
-        <label id="solo-mod-option" class="sbx-check solo-only" style="display:none"><input id="solo-mod-fog" type="checkbox" checked><span data-i18n="sandbox.tog.fog"></span></label>
-        <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
       </div>
     </div>
     <div class="sfoot">

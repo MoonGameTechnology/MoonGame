@@ -64,6 +64,30 @@
 #spywin .sp-st-travel{--st:var(--cyan);}
 #spywin .sp-st-work{--st:var(--amber);}
 #spywin .sp-st-return,#spywin .sp-st-recruit{--st:var(--sf-dim);}
+/* Метка задания и четыре ступени разведки используют цвет операции на карте. */
+:is(#spywin,#qd-spies) .sp-row[data-duty=recon]{--st:#60ece6;}
+:is(#spywin,#qd-spies) .sp-row[data-duty=counter]{--st:#81bfff;}
+:is(#spywin,#qd-spies) .sp-row[data-duty=transfer]{--st:#c69aff;}
+:is(#spywin,#qd-spies) .sp-row[data-duty=strike]{--st:#ffb35a;}
+:is(#spywin,#qd-spies) .sp-doing{display:inline-flex;align-items:center;gap:4px;min-width:0;}
+:is(#spywin,#qd-spies) .sp-doing>span{min-width:0;text-overflow:ellipsis;overflow:hidden;}
+#spywin .sp-row .sp-doing .sp-ico{width:16px;height:16px;}
+#qd-spies .sp-doing .sp-ico{display:none;}
+#spywin .sp-row .sp-time{color:var(--st);}
+#spywin .sp-row{--edge:color-mix(in srgb,var(--st) 33%,var(--sf-edge));}
+#spywin .sp-row .sp-ph{--edge:var(--st);}
+:is(#spywin,#qd-spies) .sp-depth{display:inline-flex;align-items:center;gap:7px;
+  font-variant-numeric:tabular-nums;font-weight:700;color:#60ece6;white-space:nowrap;}
+.sp-depth>span{display:flex;gap:3px;transform:skewX(-18deg);margin:0 1px;}
+.sp-depth i{display:block;width:11px;height:6px;border:1px solid #34757c;}
+.sp-depth i.lit{background:currentColor;border-color:currentColor;}
+#qd-spies .sp-depth i{width:7px;}
+#spywin .sp-intel{font:inherit;text-align:left;width:100%;min-height:48px;color:var(--cyan);gap:10px;}
+#spywin .sp-intel:is(:focus-visible,:hover){border-color:var(--cyan);outline:1px solid var(--cyan);outline-offset:1px;}
+#spywin .sp-data{min-width:0;display:grid;gap:3px;}
+#spywin .sp-source{font-size:var(--fs-caption);color:var(--sf-dim);overflow-wrap:anywhere;}
+#spywin .sp-source::first-letter{text-transform:capitalize;}
+#spywin .sp-intel .in-t{display:flex;align-items:center;gap:4px;}
 /* Залёг на дно (столицы нет): серый, заданий не берёт */
 #spywin .sp-row.sp-st-hidden{opacity:.45;filter:grayscale(1);}
 #spywin .in-sec{margin-top:8px;}
@@ -197,7 +221,10 @@
     grid-template-areas:'photo name act' 'photo line act' 'photo time act' 'photo bar act';column-gap:8px;padding:7px 8px;}
   #spywin .sp-row .sp-ph{width:44px;height:44px;}
   #spywin .sp-row .sp-name{align-self:center;}
-  #spywin .sp-line{flex-wrap:wrap;row-gap:0;}
+  #spywin .sp-line{flex-wrap:wrap;row-gap:2px;}
+  #spywin .sp-row .sp-doing{white-space:normal;overflow-wrap:anywhere;}
+  #spywin .sp-row .sp-time{margin:2px 0;}
+  #spywin .sp-intel{gap:7px;}
   #spywin .sp-place{flex-basis:100%;}
   #spywin .sp-place::before{content:'';}
   #spywin .sp-row .sp-time{justify-self:start;}
@@ -212,4 +239,13 @@
   #spypick{flex-wrap:wrap;justify-content:center;text-align:center;width:calc(100vw - 32px);}
   #spywin .sp-dossier{grid-template-columns:minmax(0,1fr);padding:8px;}
   #spywin .sp-dossier-win .sp-sub{white-space:normal;}
+}
+
+@media (max-width:374px){
+  #spywin{padding-inline:7px;}
+  #spywin .sp-row{grid-template-columns:38px minmax(0,1fr) auto;column-gap:6px;}
+  #spywin .sp-row .sp-ph{width:38px;height:38px;}
+  #spywin .sp-row .sp-act{width:84px;overflow-wrap:anywhere;}
+  #spywin .sp-name .sp-ship{display:none;}
+  #spywin .sp-intel .in-go{display:none;}
 }

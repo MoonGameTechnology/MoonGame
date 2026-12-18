@@ -38,7 +38,7 @@ export const STAT_KEY: Record<string, string> = {
 };
 
 /** Число стата без знака: доля в час — процентом («5%/ч»), прочее — до сотых. */
-const statAmount = (k: string, v: number): string | number =>
+export const statAmount = (k: string, v: number): string | number =>
   isPerHourShare(k)
     ? t('loadout.stat.share-per-hour', { n: perHourPercent(v) })
     : isPercentStat(k)

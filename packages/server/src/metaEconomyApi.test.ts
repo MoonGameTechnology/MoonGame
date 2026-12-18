@@ -231,7 +231,7 @@ describe('main economy HTTP boundary', () => {
   it('mounts the base style routes only with the corporation lookup', async () => {
     const { app } = setup();
     expect((await app.inject({ url: '/meta-economy/corp-style' })).statusCode).toBe(404);
-    const buy = { requestId: 'style-1', offerId: 'corp_style_high_tech' };
+    const buy = { requestId: 'style-1', offerId: 'corp_style_high_tech_v2' };
     expect(
       (await app.inject({ method: 'POST', url: '/meta-economy/corp-style/buy', payload: buy }))
         .statusCode,
@@ -271,7 +271,7 @@ describe('main economy HTTP boundary', () => {
   });
 
   it('lets only the head buy and apply a base style, for the session’s own corporation', async () => {
-    const buy = { requestId: 'style-1', offerId: 'corp_style_high_tech' };
+    const buy = { requestId: 'style-1', offerId: 'corp_style_high_tech_v2' };
     const apply = { requestId: 'style-2', styleId: 'high_tech' };
     for (const [corpOf, code] of [
       [async () => null, 'E_NOT_MEMBER'],

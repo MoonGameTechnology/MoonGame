@@ -1,7 +1,7 @@
 import { t } from '../../localization/runtime';
 import type { GalacticHeroProgress } from '../../packages/shared-core/src/util/heroSkillPreset';
 import { skillRingFeedback } from './arsenalSkillRing';
-import { skillInfoHtml } from './arsenalSkills';
+import { arsenalSkillName, skillInfoHtml } from './arsenalSkills';
 import { esc } from './format';
 
 interface SkillView {
@@ -73,7 +73,7 @@ export function createSkillDialog(host: DialogHost, ownerKey?: () => string) {
     dialog.className = 'ar-skill-dialog';
     dialog.setAttribute('aria-labelledby', 'ar-skill-title');
     const action = arSkillPick !== undefined ? t('hero.slot.equip') : arSkillSlot !== undefined ? t('arsenal.skills.change') : '';
-    dialog.innerHTML = `<button type="button" class="btn-x" autofocus aria-label="${esc(t('arsenal.close'))}">✕</button><div class="ar-skill-copy">${html}</div>` +
+    dialog.innerHTML = `<div class="ar-skill-top"><h3 id="ar-skill-title">${esc(arsenalSkillName(id))}</h3><button type="button" class="btn-x" autofocus aria-label="${esc(t('arsenal.close'))}">✕</button></div><div class="ar-skill-copy" tabindex="0">${html}</div>` +
       (action ? `<button type="button" class="btn-main" data-skill-action>${esc(action)}</button>` : '');
 
     // A server refresh may replace the original button while its dialog is open.
