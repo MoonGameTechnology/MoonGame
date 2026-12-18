@@ -86,7 +86,7 @@
 #spywin .sp-intel:is(:focus-visible,:hover){border-color:var(--cyan);outline:1px solid var(--cyan);outline-offset:1px;}
 #spywin .sp-data{min-width:0;display:grid;gap:3px;}
 #spywin .sp-source{font-size:var(--fs-caption);color:var(--sf-dim);overflow-wrap:anywhere;}
-#spywin .sp-source::first-letter{text-transform:uppercase;}
+#spywin .sp-source::first-letter{text-transform:capitalize;}
 #spywin .sp-intel .in-t{display:flex;align-items:center;gap:4px;}
 /* Залёг на дно (столицы нет): серый, заданий не берёт */
 #spywin .sp-row.sp-st-hidden{opacity:.45;filter:grayscale(1);}
