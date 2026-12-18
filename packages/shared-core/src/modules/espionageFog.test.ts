@@ -3,6 +3,7 @@ import { createKernel } from '../kernel/kernel';
 import { espionageModule, MISSION_HOURS, SPY_OP_COST } from './espionage';
 import { spyLevelsModule } from './spyLevels';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
+import { FORTRESS_BODY, fortressFleetId } from '../state/fortress';
 import { spyKnownOwner } from '../state/spyKnowledge';
 import { visibleState } from '../state/visibility';
 import { parseGameData, type GameData } from '../data/schemas';
@@ -127,7 +128,7 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(code(k.applyAction(back.state, order('B', 'sabotage'), ctx(END)))).toBe('E_BAD_TARGET');
   });
 
-  it('recon of an unclaimed world: no rolls, a plain look, the spy comes straight home', () => {
+  it('recon of an unclaimed world: no rolls, a plain look, the spy waits on site', () => {
     const k = kernel();
     const sent = ok(k.applyAction(stationed(k, fogged(), 'N'), order('N', 'recon'), ctx(0)));
     const done = k.advanceTo(sent.state, ctx(END));
@@ -137,7 +138,7 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
       { owner: 'p1', spyId: 1, target: null, kind: 'recon', planetId: 'N', until: END + 24 * HOUR },
     ]);
     expect(done.state.scouted?.p1?.N).toEqual({ owner: null, at: END });
-    expect(done.state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
+    expect(done.state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'N' });
     expect(done.state.spies?.p1?.[0]?.posted).toBeUndefined();
     // Known to be unclaimed: a deed there is refused as on a world in sight.
     expect(code(k.applyAction(done.state, order('N', 'theft'), ctx(END)))).toBe('E_BAD_TARGET');
@@ -211,6 +212,27 @@ describe('SPY-24 — an order does not give away the owner of a world in the fog
     expect(spyKnownOwner(s, 'p1', 'B', none)).toEqual({ owner: 'p2' });
     expect(spyKnownOwner(s, 'p1', 'N', none)).toBeUndefined();
     expect(spyKnownOwner(s, 'p1', 'H', none)).toEqual({ owner: 'p1' });
+  });
+
+  it('keeps the agent aboard a fortress after the report, until a manual recall', () => {
+    const k = kernel(unseen);
+    const s = fogged();
+    const fleetId = fortressFleetId('station');
+    s.planets.station = { ...planet('station', 'p2', 50), stationHost: 'S', fortress: { level: 1 } };
+    s.fleets[fleetId] = {
+      id: fleetId, owner: 'p2', location: 'S', movement: null, traits: [],
+      units: [{ unit: FORTRESS_BODY, count: 1 }],
+    };
+    const send = (op: string) => ({
+      ...order('S', op), payload: { planetId: 'S', spyId: 1, fleetId, op },
+    });
+    const aboard = ok(k.applyAction(s, send('relocate'), ctx())).state;
+    const watch = ok(k.applyAction(aboard, send('recon'), ctx())).state;
+    const report = ok(k.advanceTo(watch, ctx(END + HOUR))).state;
+    expect(report.spies!.p1![0]).toMatchObject({ state: 'work', posted: true, location: 'S', fleetId });
+    const recall = { ...send('recon'), type: 'espionage.cancel', payload: { spyId: 1 } };
+    const back = ok(k.applyAction(report, recall, ctx(END + HOUR))).state;
+    expect(back.spies!.p1![0]).toMatchObject({ state: 'rest', location: 'H' });
   });
 
   it('boards one identified fleet and tracks only that fleet after a separate recon order', () => {
