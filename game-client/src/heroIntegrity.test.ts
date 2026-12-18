@@ -123,7 +123,7 @@ it('cancels the refit once on a jump and ignores its stale completion', () => {
   expect(mine(ok(advance(end, 2 * HOUR))).equipped).toEqual(h.equipped);
 });
 
-it('warp ends pursuit and carries the escort', () => {
+it('warp ends the attack order and carries the escort without restarting the skill', () => {
   const { s, a, b } = setup(['pursuit', 'warp_jump']);
   s.planets[b]!.owner = 'p1';
   s.fleets.foe = {
@@ -135,9 +135,13 @@ it('warp ends pursuit and carries the escort', () => {
     units: [{ unit: 'frigate', count: 2 }],
   };
   s.fleets.f1!.units.push({ unit: 'frigate', count: 3 });
-  const chase = ok(cast(s, 'pursuit', 'foe'));
+  const marked = ok(cast(s, 'pursuit', 'foe'));
+  expect(marked.fleets.f1!.movement).toBeNull();
+  const chase = ok(act(marked, 'fleet.move', { fleetId: 'f1', to: b, follow: 'foe', attackApproach: true }));
+  expect(chase.fleets.f1!.follow?.target).toBe('foe');
   const back = ok(cast(chase, 'warp_jump', a));
-  expect(mine(back).pursuit).toBeUndefined();
+  expect(back.fleets.f1!.follow).toBeUndefined();
+  expect(mine(back).pursuit).toEqual(mine(marked).pursuit);
   expect(ok(advance(back, HOUR / 12)).fleets.f1).toMatchObject({ location: a, movement: null });
   expect(back.fleets.f1!.units[1]!.count).toBe(3);
 });

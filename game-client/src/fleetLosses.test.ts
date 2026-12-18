@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Fleet, GameState } from '../../packages/shared-core/src/index';
 import { clearMapOutcomes, drawMapOutcomes, receiveMapOutcomes } from './mapOutcomes';
-import { beginFleetFrame, lossAtPlanet, rememberHull } from './fleetLosses';
+import { lostHullPoint, beginFleetFrame, lossAtPlanet, rememberHull } from './fleetLosses';
 import { paintFleetLoss } from './fleetLossArt';
 
 const flags = vi.hoisted(() => ({ motion: true, known: true, offset: 0 }));
@@ -109,4 +109,17 @@ it('keeps the name below the planet during breakup, but never moves it for a roa
     draw(1900);
     expect(lossAtPlanet('p')).toBe(false);
   }
+});
+
+it('holds the last visible hull until the planetary railgun reaches it', () => {
+  receiveMapOutcomes(s, 'blue', [
+    { type: 'aa.fired', payload: { planetId: 'p', fleetId: 'f', tier: 'orbital' } }, last,
+  ]);
+  expect(lostHullPoint('f')).toEqual({ x: 28, y: 62 });
+  draw(260);
+  expect(vi.mocked(paintFleetLoss).mock.calls[0]?.[3]).toBe(0);
+  draw(520);
+  expect(vi.mocked(paintFleetLoss).mock.calls[1]?.[3]).toBeGreaterThan(0);
+  clearMapOutcomes();
+  expect(lostHullPoint('f')).toBeUndefined();
 });

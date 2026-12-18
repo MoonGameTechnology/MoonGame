@@ -517,6 +517,8 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   game.showConnect(false);
   setupEl.style.display = 'flex';
   $('setup-start').style.display = '';
+  // Phones scroll the whole form, desktops scroll its columns independently.
+  for (const pane of setupEl.querySelectorAll<HTMLElement>('#setup-start, .scol')) pane.scrollTop = 0;
   // SANDBOX — fenced hook. Each setup opens with the practice tools reset + unticked.
   if (!__PLAYER_BUILD__) {
     resetSandboxConfig();

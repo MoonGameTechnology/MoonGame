@@ -1,4 +1,6 @@
+import { clearTransits, noteTransit, drawTransits } from './heroRelocation';
 import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
+import { clearWakes } from './fleetWake';
 import { clearFleetLosses, drawFleetLosses, receiveFleetLosses } from './fleetLosses';
 import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
 import { clearMissileBursts, drawMissileBursts, receiveMissileBursts } from './missileBursts';
@@ -14,6 +16,10 @@ import { isWingUnit } from './planetSummary';
 import { unitShape } from './unitGlyphs';
 import { clearRoadClashes, noteBattleStart } from './roadClash';
 import { clearPlanetClashes, notePlanetStart } from './planetClash';
+import { clearDecoyCasts, noteDecoyCast } from './heroDecoy';
+import { clearScanCasts, noteScanCast } from './heroScan';
+import { clearFractures, noteFracture } from './heroAnnihilation';
+import { clearCorridors, noteCorridor } from './heroCorridor';
 import { clearAuraCasts, noteAuraCast } from './heroAura';
 import { noteDocking } from './fleetDocking';
 import { clearFleetBadges, fleetBadgeBox } from './fleetBadges';
@@ -33,12 +39,18 @@ export function clearMapOutcomes(): void {
   clearFleetHits();
   clearFleetBadges();
   clearAuraCasts();
+  clearCorridors();
+  clearFractures();
+  clearScanCasts();
+  clearDecoyCasts();
+  clearTransits();
   clearRoadClashes();
   clearPlanetClashes();
   clearGroundRounds();
   clearAircraftImpacts();
   clearMissileBursts();
   clearFleetLosses();
+  clearWakes();
 }
 
 /** The fleet card always shows the server total. Its map badge lands with the arriving silhouette. */
@@ -68,7 +80,13 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
+    if (e.type === 'planet.destroyed') noteFracture(s, me, e, events, at, known, motionOn());
+    if (e.type === 'hero.path.created' || e.type === 'hero.path.expired') noteCorridor(s, me, e, at, motionOn());
+    if (e.type === 'hero.decoyed') noteDecoyCast(s, me, e, at, motionOn());
+    if (e.type === 'hero.revealed') noteScanCast(s, me, e, at, motionOn());
     if (e.type === 'hero.aura') noteAuraCast(s, me, e, at, motionOn());
+    if (e.type === 'hero.recalled' || e.type === 'hero.jumped' || e.type === 'hero.spawned')
+      noteTransit(s, me, e, at);
     if (e.type === 'fleet.merged' || e.type === 'fleet.split')
       noteDocking(s, me, e, at, fleetBadgeBox);
     if (e.type === 'battle.started') {
@@ -155,6 +173,7 @@ export function drawMapOutcomes(s: GameState, ctx: CanvasRenderingContext2D, now
   drawAircraftImpacts(ctx, now);
   drawMissileBursts(ctx, now);
   drawFleetLosses(ctx, now);
+  drawTransits(s, ctx, now);
   drawFleetHits(s, ctx, now);
   for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i]!,

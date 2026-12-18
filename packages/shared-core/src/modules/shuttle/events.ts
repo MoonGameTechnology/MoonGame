@@ -1,4 +1,5 @@
 /** Челноки: события полёта и правила баз. Разрезан из `../shuttle.ts` (SLIM). */
+import { isVisibleTo } from '../../state/visibility';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
   type BaseView,
@@ -50,6 +51,14 @@ import { timeScaleOf } from '../../action/types';
 
 /** Полёт: прибытие, возобновление патруля, погоня, тик патруля, ракета в круге патруля. */
 export function registerFlightEvents(api: ModuleSetupApi): void {
+  api.on('fleet.merged', (event, h) => {
+    const { from, into } = event.payload as { from: string; into: string };
+    for (const strike of h.state.strikes ?? []) {
+      if (strike.leg === 'out' && strike.target.kind === 'fleet' && strike.target.id === from &&
+          isVisibleTo({ ...h.state, time: h.ctx.now }, strike.owner, { fleetId: into }, h.ctx.data))
+        strike.target.id = into;
+    }
+  });
   /**
    * Прибытие. Нога `out` — удар и разворот, нога `back` — посадка в свой порт.
    *

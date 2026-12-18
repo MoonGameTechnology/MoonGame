@@ -81,7 +81,7 @@ export const fleetOpsModule: GameModule = {
   // 1.14.1: merged fleets retain bombardment, its reload clock and auto-assault.
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
-  version: '1.16.0',
+  version: '1.16.1',
   setup(api) {
     // Scramble a planet's garrison into a mobile fleet: ships → fleet.units,
     // liftable ground troops → fleet.landing (bounded by the ships' summed

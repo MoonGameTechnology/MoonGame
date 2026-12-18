@@ -65,8 +65,8 @@ export function cargoTable(c: FleetCargo): string {
 }
 
 export function fleetHoldsHtml(s: GameState, f: Fleet, data: GameData, me: string): string {
-  if (f.owner !== me) return '';
-  const c = fleetCargo(s, f, data);
+  const c = fleetCargo(s, f, data, me);
   if (!c) return '';
-  return `<div class="holdmeters">${cargoTable(c)}${liftNotes(fleetHolds(f, data, c.aloft))}</div>`;
+  const notes = f.owner === me ? liftNotes(fleetHolds(f, data, c.aloft)) : '';
+  return `<div class="holdmeters">${cargoTable(c)}${notes}</div>`;
 }
