@@ -276,9 +276,11 @@ describe('SPY-9 — sabotage', () => {
     ).toEqual([]);
   });
 
-  it('the spy comes home after the deed, not after a 24h window', () => {
-    const { state } = run('sabotage', [sure, unseen, spared]);
-    expect(state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
+  it.each(['sabotage', 'delay', 'disrupt', 'theft'])('an unseen %s leaves the agent ready on site', (op) => {
+    const { state, events } = run(op, [sure, unseen, spared]);
+    expect(ofType(events, 'espionage.succeeded')).toHaveLength(1);
+    expect(state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'B' });
+    expect(state.spies?.p1?.[0]?.arrivesAt).toBeUndefined();
     expect(state.intel?.p1 ?? []).toEqual([]);
   });
 });
@@ -533,8 +535,15 @@ describe('SPY-10 — research theft', () => {
     expect(state.players.p1!.technologies!.completed).toEqual(['optics', 'armor']);
   });
 
-  it('the agent comes home after the theft', () => {
+  it('the agent stays after research theft', () => {
     const { state } = run('research', [sure, unseen, spared], withTech(lab([]), ['armor']));
+    expect(state.spies?.p1?.[0]).toMatchObject({ state: 'wait', location: 'B' });
+  });
+
+  it.each(['sabotage', 'theft'])('detected %s succeeds but its surviving agent escapes', (op) => {
+    const { state, events } = run(op, [sure, seen, spared]);
+    expect(ofType(events, 'espionage.succeeded')).toHaveLength(1);
+    expect(ofType(events, 'espionage.detected')).toHaveLength(1);
     expect(state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
   });
 });

@@ -444,17 +444,13 @@ describe('espionage — the agent network (SPY-6)', () => {
     });
   });
 
-  it('a detected agent that survives escapes: home after a failure, still on post after a success', () => {
+  it('a detected survivor escapes even when the first report succeeds', () => {
     const a = mission([dudShot, alwaysDetect, neverKill], rich());
     expect(a.state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
     expect(ofType(a.events, 'espionage.failed')[0]?.payload).not.toHaveProperty('agentLost');
     const b = mission([sureShot, alwaysDetect, neverKill], rich());
-    expect(b.state.spies?.p1?.[0]).toMatchObject({
-      state: 'work',
-      location: 'B',
-      op: 'recon',
-      posted: true,
-    });
+    expect(b.state.spies?.p1?.[0]).toMatchObject({ state: 'rest', location: 'H' });
+    expect(b.state.intel?.p1).toEqual([{ kind: 'planet', target: 'B', until: END + 24 * HOUR }]);
   });
 
   it('a killed agent after a SUCCESS: the window stays, the agent is lost, both sides are told', () => {
@@ -494,7 +490,7 @@ describe('espionage — the agent network (SPY-6)', () => {
     expect(errCode(applyWithStationedAgent(k, s, spy('p1', { planetId: 'B', op: 'sabotage' }), ctx(0)))).toBe(
       'E_NO_AGENT',
     );
-    // a spy back home after its mission frees a slot again
+    // a spy waiting after a mission is free for another order
     const later = k.advanceTo(s, ctx(END));
     if (!later.ok) throw new Error(later.code);
     okApply(applyWithStationedAgent(k, later.state, spy('p1', recon()), ctx(END)));
