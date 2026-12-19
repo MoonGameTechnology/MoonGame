@@ -5561,6 +5561,7 @@ export const ru: Record<string, string> = {
 
   // --- upd — Баннер обновления сборки (APK; в браузере не показывается).
   'upd.apk-only': 'обновления доступны только в APK',
+  'upd.required': 'Чтобы продолжить игру, установи обновление',
   'upd.available': 'Доступно обновление',
   'upd.bad-version': '✗ ответ получен, но версия не распознана',
   'upd.build': 'сборка {b}',
@@ -5584,7 +5585,6 @@ export const ru: Record<string, string> = {
   'upd.go': 'Скачать обновление',
   'upd.http-error': '✗ сайт ответил {s}',
   'upd.installing': '✓ файл проверен, открываю установку',
-  'upd.later': 'Позже',
   'upd.no-network': '✗ нет связи с сайтом обновлений',
   'upd.unsupported': '✗ проверка подписи недоступна: обновите Android System WebView',
   'upd.unverified': '✗ версия на сайте не прошла проверку подписи',

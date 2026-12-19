@@ -5188,7 +5188,7 @@ export const zh: Record<string, string> = {
   'upd.go': '下载更新',
   'upd.http-error': '✗ 更新站点返回{s}',
   'upd.installing': '✓ 文件已校验，正在打开安装',
-  'upd.later': '稍后',
+  'upd.required': '请安装更新以继续游戏',
   'upd.no-network': '✗ 无法连接更新站点',
   'upd.unsupported': '✗ 签名校验不可用：请更新Android System WebView',
   'upd.unverified': '✗ 站点上的版本未通过签名校验',

@@ -4330,7 +4330,7 @@ export const pl: Record<string, string> = {
   'upd.go': 'Pobierz aktualizację',
   'upd.http-error': '✗ serwer aktualizacji odpowiedział kodem {s}',
   'upd.installing': '✓ plik zweryfikowany, uruchamianie instalatora',
-  'upd.later': 'Później',
+  'upd.required': 'Zainstaluj aktualizację, aby grać dalej',
   'upd.no-network': '✗ brak połączenia z serwerem aktualizacji',
   'upd.unsupported': '✗ sprawdzanie podpisu niedostępne: zaktualizuj Android System WebView',
   'upd.unverified': '✗ wersja na serwerze nie przeszła weryfikacji podpisu',

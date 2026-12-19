@@ -4297,7 +4297,7 @@ export const de: Record<string, string> = {
   'upd.go': 'Aktualisierung herunterladen',
   'upd.http-error': '✗ Update-Server antwortete mit {s}',
   'upd.installing': '✓ Datei überprüft, Installationsprogramm wird geöffnet',
-  'upd.later': 'Später',
+  'upd.required': 'Installiere das Update, um weiterzuspielen',
   'upd.no-network': '✗ Update-Server nicht erreichbar',
   'upd.unsupported': '✗ Signaturprüfung nicht verfügbar: Android System WebView aktualisieren',
   'upd.unverified': '✗ Version auf dem Server hat die Signaturprüfung nicht bestanden',

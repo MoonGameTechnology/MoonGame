@@ -28,6 +28,7 @@ import { appLoadedProps } from '../../decisions/sessionAnalytics';
 import { anyToken } from '../../decisions/sessionStore';
 import { DEV_NOTICE_KEY, devNoticeAckValue, needsDevNotice } from '../../decisions/devNotice';
 import { readRaw, writeRaw } from './prefs';
+import { initApkUpdater } from './apkUpdate';
 import { showStartupSplash } from './startupSplash';
 import { waitForStartupServer } from './startupServer';
 
@@ -206,6 +207,7 @@ createPlatform({
     ]),
   )
   .then(() => waitForStartupServer())
+  .then(() => initApkUpdater(splashFinished))
   .then(() => import('./main'))
   .then(() => splashFinished)
   .then(

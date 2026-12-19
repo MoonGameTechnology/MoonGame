@@ -57,6 +57,9 @@ describe('measured APK download progress', () => {
 });
 
 class Node extends EventTarget {
+  open = false;
+  showModal() { this.open = true; }
+  close() { this.open = false; this.dispatchEvent(new Event("close")); }
   textContent = '';
   style: Record<string, string> = {};
   hidden = true;
@@ -93,7 +96,10 @@ it('wires actual native events to the bar, blocks duplicate downloads, and reset
       apkSha256: 'a'.repeat(64),
     },
   });
-  initApkUpdater();
+  const boot = initApkUpdater();
+  const bar = nodes.get('updbar')!;
+  await vi.waitFor(() => expect(bar.open).toBe(true));
+  expect(bar.dispatchEvent(new Event('cancel', { cancelable: true }))).toBe(false);
   const click = () => nodes.get('ub-go')!.dispatchEvent(new Event('click', { cancelable: true }));
   const report = (detail: unknown) =>
     win.dispatchEvent(new CustomEvent('void-apk-update', { detail }));
@@ -116,4 +122,9 @@ it('wires actual native events to the bar, blocks duplicate downloads, and reset
   expect(nodes.get('ub-progress')!.value).toBe(0);
   report('installing');
   expect(nodes.get('ub-progress')!.value).toBe(1);
+  expect(bar.open).toBe(true);
+  check.mockResolvedValue({ kind: 'current', local: 1, remote: 1 });
+  click();
+  await boot;
+  expect(bar.open).toBe(false);
 });

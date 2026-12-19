@@ -4310,7 +4310,7 @@ export const es: Record<string, string> = {
   'upd.go': 'Descargar actualización',
   'upd.http-error': '✗ el servidor de actualizaciones respondió con el código {s}',
   'upd.installing': '✓ archivo verificado, iniciando instalador',
-  'upd.later': 'Más tarde',
+  'upd.required': 'Instala la actualización para seguir jugando',
   'upd.no-network': '✗ sin conexión con el servidor de actualizaciones',
   'upd.unsupported': '✗ verificación de firma no disponible: actualiza Android System WebView',
   'upd.unverified': '✗ la versión en el servidor no superó la verificación de firma',
