@@ -191,8 +191,9 @@ export function openTurn(
   pinned: ReadonlySet<string>,
 ): AiTurn | null {
   if (state.match.darkFog && state.players[ai] && !state.players[ai]?.npc) {
-    // Bots use their own chart. Keep the simulation seed for deterministic AI decisions.
-    state = { ...visibleState(state, ai, data), rng: state.rng };
+    // The wire view omits fog. The planner also needs its own dated garrison reports.
+    const memory = state.fog?.[ai];
+    state = { ...visibleState(state, ai, data), rng: state.rng, ...(memory && { fog: { [ai]: memory } }) };
   }
   const out: Action[] = [];
   // Пороги бота — в ценах ПАРТИИ (резолюция владельца 2026-10-18): в основной игре всё

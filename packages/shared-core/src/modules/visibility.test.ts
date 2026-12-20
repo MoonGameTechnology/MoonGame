@@ -4,6 +4,7 @@ import { createKernel } from '../kernel/kernel';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
 import { provinceSight } from '../state/provinceSight';
 import { shareRoadNetwork } from '../state/roads';
+import { fleetPositionAt } from '../state/fleetPosition';
 import { pinChartCells } from '../state/exploration';
 import { fleetRadarReach, visibleState } from '../state/visibility';
 import type { Context } from '../action/types';
@@ -494,6 +495,38 @@ describe('optional charted space', () => {
     expect(next.planets.C?.owner).toBeNull();
     s.match.status = 'ended';
     expect(visibleState(s, 'p1', data).planets.C?.owner).toBe('p2');
+  });
+
+  it('keeps a marked fleet on its curved road without opening any exits from it', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 10, radarScale: 1 };
+    s.time = 500;
+    s.planets.B!.links = ['A', 'C', 'D'];
+    s.planets.C!.links = ['B'];
+    s.planets.C!.position.x = 300;
+    s.planets.D = planet('D', 'p2', ['B'], { position: { x: 100, y: 200 } });
+    const crossing = { x: 200, y: 40 };
+    s.planets.B!.roads = {
+      crossings: { A: { x: 50, y: 0 }, C: crossing, D: { x: 100, y: 100 } },
+      trails: [{ exits: ['C', 'D'], fork: { x: 130, y: 30 } }, { exits: ['A'], fork: null }],
+    };
+    s.planets.C!.roads = { crossings: { B: crossing }, trails: [{ exits: ['B'], fork: null }] };
+    shareRoadNetwork(s.planets);
+    s.fleets.enemy = { id: 'enemy', owner: 'p2', location: null, traits: [],
+      movement: { from: 'B', to: 'C', departedAt: 0, arrivesAt: 1000 },
+      units: [{ unit: 'cruiser', count: 1, marks: [{ owner: 'p1', hero: 'pursuit', start: 0, end: 1, until: 600 }] }] };
+    const view = visibleState(s, 'p1', data);
+    expect(fleetPositionAt(view, view.fleets.enemy!, s.time)).toEqual(fleetPositionAt(s, s.fleets.enemy, s.time));
+    expect(view.planets.B?.links).toEqual(['A']);
+    expect(view.planets.C?.links).toEqual([]);
+    expect(view.planets.D).toBeUndefined();
+    expect(view.planets.B?.roads?.crossings.D).toBeUndefined();
+    expect(view.planets.B?.roads?.trails[0]?.exits).toEqual(['C']);
+    s.time = 600;
+    const lost = visibleState(s, 'p1', data);
+    expect(lost.planets.C).toBeUndefined();
+    expect(lost.planets.B?.roads?.crossings.C).toBeUndefined();
   });
 
   it('retains a radar-only fly-by at the same tick offline and live', () => {
