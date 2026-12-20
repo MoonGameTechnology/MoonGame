@@ -213,6 +213,7 @@
 | `docs/security/colluding-attackers-2026-10-25.md` | Совместные действия внешнего и внутреннего атакующих | Проверка 25 октября 2026 года: основной сервер на 8093c358, отдельный bot stage, |
 | `docs/security/defense-in-depth-2026-07-26.md` | Defense-in-Depth — анализ защиты в глубину — 2026-07-26 | Оценка того, построена ли защита в глубину (defense-in-depth) в приложении |
 | `docs/security/image-pinning.md` | Image Pinning и обновление sha256-дайджестов | Все образы должны быть пинены по sha256-дайджесту, а не по тегу. |
+| `docs/security/overview.md` | Как защищена Averion: Galactic War | Обзор действующих мер в основной игре для браузера и Android. |
 | `docs/security/pipeline-architecture-2026-07-26.md` | Отчёт: архитектура CI/CD-пайплайна — 2026-07-26 | Оценка того, как построен пайплайн (не «что сканирует» — это |
 | `docs/security/pipeline.md` | DevSecOps-пайплайн — зачем эти сканеры и как с ними жить | Учебно-боевой слой безопасности в CI (GitHub Actions, .github/workflows/security.yml; |
 | `docs/security/privacy-policy-template.md` | Политика обработки персональных данных MoonGame | Проект 1.0-draft от 2026-10-27. НЕ ПУБЛИКОВАТЬ как действующую политику. |
