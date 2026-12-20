@@ -18,6 +18,7 @@ import {
   type GameState,
   type Planet,
   type Player,
+  type SightCircle,
   type SignatureContact,
 } from '../../packages/shared-core/src/index';
 
@@ -80,7 +81,7 @@ function base(patch: (st: GameState) => void = () => {}): GameState {
   return out;
 }
 
-async function boot(w: GameState = base()) {
+async function boot(w: GameState = base(), circles: SightCircle[] = []) {
   const env = {
     world: w,
     me: 'p1',
@@ -94,13 +95,38 @@ async function boot(w: GameState = base()) {
     me: () => env.me,
     net: () => env.net,
     contacts: () => env.contacts,
-    sight: () => [],
+    sight: () => circles,
     planets: () => env.planets ?? Object.values(env.world.planets),
   });
   return { fog, env };
 }
 
 describe('REFM-231 — зрение кадра', () => {
+  it('keeps solo missile contacts in the inner radar ring beyond optical range', async () => {
+    const { data } = await import('./gameData');
+    const { missileVisible } = await import('../../packages/shared-core/src/state/visibility');
+    const { viewSightCircles } = await import('../../packages/shared-core/src/state/sensorView');
+    const world = base();
+    world.match.darkFog = true;
+    world.sight = { world: 0, fleet: 20, radarScale: 2 };
+    const origin = world.planets.A!.position;
+    world.fleets = { eye: { ...fleet('eye', 'p1', 'A'), units: [{ unit: 'scout', count: 1 }] } };
+    const rings = viewSightCircles(world, 'p1', data);
+    const { fog } = await boot(world, rings);
+    expect(rings.find(c => c.source.id === 'eye')?.identify).toBe(20);
+    for (const distance of [60, 130]) {
+      const from = { x: origin.x + distance, y: origin.y };
+      const missile = { ...fleet('rocket', 'p2', 'B'), location: null, units: [{ unit: 'missile', count: 1 }],
+        flight: { from, to: origin, departedAt: world.time, arrivesAt: world.time + 1000 } };
+      world.fleets.rocket = missile;
+      fog.forgetVision();
+      fog.refreshVision();
+      const expected = missileVisible(world, missile, 'p1', data);
+      expect(expected).toBe(distance === 60);
+      expect(fog.fleetSeen(missile)).toBe(expected);
+    }
+  });
+
   it('opens the frozen map and travelling fleets in both solo and network views after the match ends', async () => {
     const world = base();
     world.fleets.enemy = { ...fleet('enemy', 'p2', 'D'), location: null,

@@ -549,7 +549,7 @@ export function sensorCoverageOf(
       const d2 = dx * dx + dy * dy;
       if (d2 > signature2) return;
       if (seen[i] === 0) hit.push(i);
-      if (d2 <= (planets[i]!.kind === 'blind_veil' ? direct2 : identify2)) seen[i] = 2;
+      if (d2 <= (state.match.darkFog || planets[i]!.kind === 'blind_veil' ? direct2 : identify2)) seen[i] = 2;
       else if (seen[i] === 0) seen[i] = 1;
     };
     for (const memberId of blocs[v]!) {
@@ -884,8 +884,8 @@ export function engagementOf(state: GameState, viewerId: PlayerId): Engagement {
  *
  *  Computing coverage is the expensive part — a caller checking MANY objects for
  *  one viewer should hoist `identifiedNodes(state, viewerId, data)` once and pass
- *  it as `identified` (the matchRoom event-filter pattern); stationed fleets then use a
- *  set lookup; travelling fleets still require a position check. Omitted, the coverage is computed per call. */
+ *  it as `identified` (the matchRoom event-filter pattern). Exploration may also
+ *  identify a stationed ship by position outside the optical range of its node. */
 export function isVisibleTo(
   state: GameState,
   viewerId: PlayerId,
@@ -916,7 +916,10 @@ export function isVisibleTo(
   if (fleet.location !== null) {
     if (spiedPlanets(state, viewerId).has(fleet.location)) return true;
     // Под маскировочным полем опознанный мир флот не выдаёт — только глаза по позиции.
-    if (cloak === 0) return (identified ?? identifiedNodes(state, viewerId, data)).has(fleet.location);
+    if (cloak === 0) {
+      if (!state.match.darkFog) return (identified ?? identifiedNodes(state, viewerId, data)).has(fleet.location);
+      if (identified?.has(fleet.location)) return true;
+    }
   }
   const at = fleetPositionAt(state, fleet, state.time);
   const veil = inVeil(state, fleet);

@@ -148,20 +148,24 @@ function drawRegionLabels(lod: MapLod, occupied: readonly LabelBox[]): void {
   cx.restore();
 }
 
-/** Draw a never-identified system: an unexplored marker, and the province type under it
- *  once a ship has crossed its border (`surveyed`). A fogged map draws one per node per
+/** A rim sighting can colour and label a marker before its body is known.
+ *  A fogged map draws one per node per
  *  frame, so there is no save() here: each leaves ~0.8 KB on the browser's heap that only
  *  a major GC frees. The marker puts back its alpha and text alignment; the stroke, fill,
  *  line width and font stay changed, and whatever is drawn next sets its own. */
-function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod, kind: string | undefined): void {
+function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod): void {
   const cx = game.ctx();
   if (lod.detail === 0) {
     drawSchematicNode(cx, c, lod.markerRadius);
     return;
   }
   const { globalAlpha, textAlign } = cx;
-  cx.strokeStyle = 'rgba(125,161,176,0.5)';
-  cx.lineWidth = 1;
+  const record = surveyed(id);
+  const kind = record?.borderKind ?? record?.kind;
+  const owner = record?.borderKind ? game.world().provinceOwners?.[game.me()]?.[id] : undefined;
+  const tint = owner === undefined ? undefined : ownerColor(owner);
+  cx.strokeStyle = tint ?? 'rgba(125,161,176,0.5)';
+  cx.lineWidth = tint ? 1.5 : 1;
   cx.beginPath();
   cx.arc(c.x, c.y, lod.markerRadius + (6 - lod.markerRadius) * lod.detail, 0, TAU);
   cx.stroke();
@@ -173,7 +177,7 @@ function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod, kin
   const type = kind === undefined ? undefined : SECTOR_TYPES[kind];
   if (type) {
     cx.textAlign = 'left';
-    cx.fillStyle = 'rgba(150,210,205,0.45)';
+    cx.fillStyle = tint ?? 'rgba(150,210,205,0.45)';
     drawWorldLabel(cx, id, tData(type.name), c.x + 10, c.y + 3);
   }
   cx.globalAlpha = globalAlpha;
@@ -433,7 +437,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
     const chartOnly = s.match.darkFog && view === 'unexplored' && !!surveyed(n.id)?.kind;
     if ((view === 'unexplored' && !chartOnly) || (pending && n.sector !== 'empty')) {
-      drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
+      drawFogMarker(n.id, c, lod);
       continue;
     }
     // A world scouted and then out of sight keeps the look it was scouted with: drawn from
@@ -444,7 +448,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const dim = stale || chartOnly ? STALE_ALPHA : 1;
     cx.globalAlpha = lit * dim;
     const showOwner = look.owner;
-    const col = ownerColor(look.owner);
+    const col = ownerColor(chartOnly ? s.provinceOwners?.[ME]?.[n.id] : look.owner);
     const breath = { period: 620, base: 0.64, amp: 0.36, phase: phaseAt(n.x, n.y) };
     const ownerPulse = stale ? breath.base : fxBreath(now, breath);
 

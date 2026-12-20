@@ -524,6 +524,20 @@ describe('REFM-235 — туман', () => {
     expect(frame.named('fillText').some((k) => k.args[0] === '?')).toBe(false);
   });
 
+  it('draws a border observation as a tinted question mark with a province label', async () => {
+    const { worlds, env, fog, frame, node, at, tData, game, palette } = await boot();
+    const dark = env.nodes.find(n => !fog.known(n.id) && n.sector === 'planet' && !fog.memory.has(n.id))!;
+    const c = at(node(dark.id));
+    env.world = { ...env.world, match: { ...env.world.match, darkFog: true },
+      surveyed: { p1: { [dark.id]: { borderKind: 'crystal_field' } } },
+      provinceOwners: { p1: { [dark.id]: 'p2' } } };
+    worlds.drawWorlds(0, LOD({ detail: 1 }));
+    expect(arcAt(frame.calls, c, 6)?.stroke).toBe(palette.ownerColor('p2'));
+    expect(call(frame.calls, 'fillText', '?', c.x, c.y + 3)).toBeTruthy();
+    const label = tData(game.SECTOR_TYPES.crystal_field!.name);
+    expect(call(frame.calls, 'fillText', label, c.x + 10, c.y + 3)?.fill).toBe(palette.ownerColor('p2'));
+  });
+
   it('никогда не виденный, куда залетал корабль, — тот же знак и тип провинции рядом', async () => {
     const { worlds, env, fog, frame, node, at, tData, game } = await boot();
     const dark = env.nodes.find((n) => !fog.known(n.id) && n.sector === 'planet' && !fog.memory.has(n.id))!;
