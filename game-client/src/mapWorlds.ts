@@ -41,8 +41,7 @@ import { isCurrentMap, mapPreset } from './mapCatalog';
 import { scanAge } from './heroScan';
 import { selFork, selPlanet } from './interaction';
 import { BADGE_R, badgeBob, badgeCenterY, badgeLook, badgeShown, badgeTether } from './kindBadge';
-import { maxScaleForBounds } from '../../packages/client/src/camera';
-import { cam, mapBounds, viewWidth, visible, world } from './mapCamera';
+import { mapArtSizes, viewWidth, visible, world } from './mapCamera';
 import { fleetSeen, known, memory, seesDetails, surveyed } from './mapFog';
 import { mapView, provincePolygon, roadDrawingOf } from './mapLayer';
 import { targetBrackets } from './mapOverlays';
@@ -53,7 +52,7 @@ import { calloutInk, calloutLine, calloutTier } from './nodeCallout';
 import { worldName } from './planetName';
 import { phaseAt } from './pulseFx';
 import { radarShown } from './radarSources';
-import { artScale, calloutAlpha, celestialZoomScale, sphereBloom } from './semanticZoom';
+import { calloutAlpha, sphereBloom } from './semanticZoom';
 import { VOID_COLOR } from './sideColors';
 import { sweepPaint, sweepShows } from './sweepFx';
 import { drawBlackHole } from './blackHoleArt';
@@ -291,20 +290,20 @@ function drawCelestial(
   n: MapNode,
   p: { size?: number; terrain?: string },
   c: { x: number; y: number },
-  radius: number,
+  sizes: ReturnType<typeof mapArtSizes>,
   hologramTime: number,
 ): boolean {
   if (n.sector === 'black_hole') {
     cx.save();
     // the Abyss of ffa-50 is a size-2 hole, drawn twice as big
-    drawBlackHole(cx, c.x, c.y, radius * (p.size ?? 1), hologramTime);
+    drawBlackHole(cx, c.x, c.y, sizes.celestialRadius * (p.size ?? 1), hologramTime);
     cx.restore();
     return true;
   }
   if (n.sector !== 'star') return false;
-  // A star outshines a world (the hole's radius); its class is the province's terrain, and
-  // the class sets its size.
-  drawStar(cx, c.x, c.y, radius, starClassOf(p.terrain), hologramTime && hologramTime + phaseAt(n.x, n.y) * 400);
+  const kind = starClassOf(p.terrain);
+  const radius = kind === 'white_dwarf' ? sizes.whiteDwarfRadius : sizes.celestialRadius;
+  drawStar(cx, c.x, c.y, radius, kind, hologramTime && hologramTime + phaseAt(n.x, n.y) * 400);
   return true;
 }
 
@@ -330,10 +329,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
   const hologramTime = game.clock();
   const detail = lod.detail;
   cx.textAlign = 'left';
-  const ns = artScale(detail); // node scale: schematic → detail (тот же закон, что у залпа)
-  const celestialRadius = 20 * ns * celestialZoomScale(cam.scale, maxScaleForBounds(mapBounds()));
-  const R = 13 * ns;
-  const deadScale = celestialRadius / 20;
+  const sizes = mapArtSizes(detail);
+  const { ns, nodeRadius: R, celestialRadius, deadScale } = sizes;
   pruneFractures(s, ME, now, known, motionOn());
   drawCastBeams(s, ME, now, fleetSeen, fleetAnchor, known, world,
     (from, to, age) => paintConvergence(cx, from, to, age));
@@ -426,7 +423,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // Variant B: fog hides capturable systems (void cells stay as pure geometry).
     // Какой вид у узла — `fogView.ts` (REFM-62): пустой всегда виден, неопознанный
     // показывается ПАМЯТЬЮ, никогда не виденный — знаком вопроса только вблизи.
-    if (drawCelestial(cx, n, p, c, celestialRadius, hologramTime)) continue;
+    if (drawCelestial(cx, n, p, c, sizes, hologramTime)) continue;
     const kn = known(n.id);
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });

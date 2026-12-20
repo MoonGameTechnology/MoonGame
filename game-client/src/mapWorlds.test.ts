@@ -368,6 +368,17 @@ describe('REFM-235 — мир на карте', () => {
     expect(frame.named('drawImage').find((k) => k.args.length === 9)?.args.slice(5)).toEqual([c.x - 13, c.y - 13, 26, 26]);
   });
 
+  it('на предельном зуме диаметр мира 40 px, зазор перед именем прежний', async () => {
+    const { worlds, camera, env, frame, home, node, at, name } = await boot();
+    env.holographic = true;
+    camera.centerOn(home.position, Infinity);
+    const c = at(node(home.id));
+    worlds.drawWorlds(0, LOD());
+    expect(frame.named('drawImage').filter((k) => k.args.length === 9).map((k) => k.args.slice(5)))
+      .toContainEqual([c.x - 20, c.y - 20, 40, 40]);
+    expect(call(frame.calls, 'fillText', name(home.id), c.x + 32, c.y - 1)).toBeDefined();
+  });
+
   it('звезда — своя провинция: каркас её класса; зона вспышек снова точка', async () => {
     const { worlds, env, frame, next, node, at, asSector, patchPlanet } = await boot();
     env.holographic = true;
