@@ -2,6 +2,17 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const zh: Record<string, string> = {
+  'browser.create.dark-fog': "地图",
+  'browser.create.charted': "已探明",
+  'browser.create.explore': "探索",
+  'browser.create.explore-hint': "随机起点。雷达发现天体，舰队抵达后解锁航线。",
+  'data.blind-veil': "盲幕",
+  'data.shard-crown': "碎片之冠",
+  'data.spatial-scar': "空间裂痕",
+  'data.infected-system': "感染星系",
+  'data.crystal-field': "晶体区",
+  'data.gravity-lens': "引力透镜",
+  'data.crystal-extractor': "晶体提取器",
   'treaty.extra-landing': "共享地图或结盟允许登陆。",
   'treaty.estimate-at-offer': "发送时的估算值",
   'treaty.paused': "因禁运暂停供应",

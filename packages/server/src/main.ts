@@ -1,3 +1,4 @@
+import { pinChartCells } from '@void/shared-core';
 import { hostMatchSettings, spawnCandidates, withMatchRules } from './matchSettings';
 import { privateMatches } from './privateMatches';
 import { registerMailbox } from './accountMail';
@@ -408,7 +409,8 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1,
   const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
   const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
-  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn);
+  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn, metadata?.darkFog);
+  pinChartCells(snapshot.state);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
   matchCount += 1;

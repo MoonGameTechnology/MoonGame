@@ -2,6 +2,17 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ko: Record<string, string> = {
+  'browser.create.dark-fog': "지도",
+  'browser.create.charted': "공개",
+  'browser.create.explore': "탐사",
+  'browser.create.explore-hint': "무작위 시작. 레이더로 천체를 발견하고 함대가 도착하면 항로가 열립니다.",
+  'data.blind-veil': "암흑 장막",
+  'data.shard-crown': "파편의 왕관",
+  'data.spatial-scar': "공간의 흉터",
+  'data.infected-system': "감염된 항성계",
+  'data.crystal-field': "수정 지대",
+  'data.gravity-lens': "중력 렌즈",
+  'data.crystal-extractor': "수정 추출기",
   'treaty.extra-landing': "지도 공유 또는 동맹으로 상륙이 허용됩니다.",
   'treaty.estimate-at-offer': "발송 당시 예상치",
   'treaty.paused': "금수 조치로 공급 중단",

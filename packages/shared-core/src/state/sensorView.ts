@@ -37,6 +37,7 @@ export interface SightCircle {
   source: { kind: 'world' | 'fleet' | 'reveal' | 'mine' | 'patrol' | 'shared'; id: string };
   x: number;
   y: number;
+  direct?: number;
   identify: number;
   signature: number;
 }
@@ -87,7 +88,7 @@ export function coverageInCircles(
       const distance = (p.position.x - c.x) ** 2 + (p.position.y - c.y) ** 2;
       if (distance > c.signature ** 2) continue;
       radar.add(p.id);
-      if (distance <= c.identify ** 2) {
+      if (distance <= (p.kind === 'blind_veil' ? c.direct ?? c.identify : c.identify) ** 2) {
         identify.add(p.id);
         break;
       }

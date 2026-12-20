@@ -1,5 +1,7 @@
+import { frontierOutline } from './frontierOutline';
 import {
   MAP_SCORE_LIMITS,
+  mosaicClip,
   hasFixedSides,
   mapVictoryRules,
   matchMapEdges,
@@ -254,7 +256,7 @@ export function mapNodesFromState(state: GameState): MapNode[] {
   const planets = Object.values(state.planets).filter((p) => isProvinceSite(p));
   // Current snapshots carry their own kinds. Do not materialize another full graph
   // just to restore one; the fallback is for older snapshots without kind metadata.
-  const authored = planets.some((p) => !p.kind)
+  const authored = !state.match.darkFog && planets.some((p) => !p.kind)
     ? isFrontier(state.mapId)
       ? mapPreset(state.mapId).nodes
       : MAP
@@ -265,8 +267,18 @@ export function mapNodesFromState(state: GameState): MapNode[] {
     owner: p.owner,
     x: p.position.x,
     y: p.position.y,
-    sector: p.kind ?? kinds.get(p.id) ?? 'empty',
+    sector: p.kind ?? kinds.get(p.id) ?? (state.match.darkFog ? 'unknown' : 'empty'),
     links: [...(p.links ?? [])],
     ...(p.planetType ? { type: p.planetType } : {}),
   }));
+}
+
+export function mapOutline(state: GameState, nodes: MapNode[]) {
+  // Карта, которая кончается по своему краю (`state.mapEdge`), режет провинции тем же
+  // контуром, что ядро, когда выводило её проходы; у Фронтира свой контур только для рисунка.
+  return isFrontier(state.mapId)
+    ? frontierOutline(nodes)
+    : state.mapEdge
+      ? mosaicClip(nodes, state.mapEdge).map(([x, y]) => ({ x, y }))
+      : [];
 }

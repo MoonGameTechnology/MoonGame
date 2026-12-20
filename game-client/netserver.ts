@@ -57,6 +57,8 @@ import { registerAvaApi, registerAvaFeed } from '../packages/server/src/avaApi';
 import { registerMedalApi } from '../packages/server/src/medalApi';
 import { AvaOrchestrator, avaBotOrders, avaDeniedAction, type AvaSessionSpec } from '../packages/server/src/avaOrchestrator';
 import { avaRelayout } from './src/avaLayout';
+import { pinChartCells } from '../packages/shared-core/src/state/exploration';
+import { randomUUID } from 'node:crypto';
 import { generatedLayout, prepareBoard } from './src/layoutHost';
 import { availableSessionHouses, sessionSeatLayout } from './src/sessionSeats';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
@@ -697,17 +699,20 @@ async function createHostedMatch(
   const matchTimeScale = sessionSpeed(restoredSnap?.clock, TIME_SCALE, requestedTimeScale);
   // Битва рождается только из снимка оркестратора: свежий мир под её номером был бы чужой партией.
   if (ava && !restoredSnap) throw new Error('E_NO_MATCH');
-  if (!restoredSnap) await prepareBoard(mapId, id); // M5.3: доску рисует рабочий поток
+  // The public session number must not reproduce a hidden galaxy.
+  const layoutSeed = !restoredSnap && creation?.darkFog ? randomUUID() : id;
+  if (!restoredSnap) await prepareBoard(mapId, layoutSeed); // M5.3: доску рисует рабочий поток
   let initialState =
     restoredSnap?.state ??
     newGame({
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
-      layoutSeed: id,
+      layoutSeed,
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
-  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn);
+  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn, creation?.darkFog);
+  if (!restoredSnap) pinChartCells(initialState);
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
   // A NET seat is not a bot: every seat here is claimable by a human, and the

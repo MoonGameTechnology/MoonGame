@@ -1,0 +1,113 @@
+import type { Fleet, GameState, Planet, ProvinceSurvey } from './gameState';
+import { mosaicCells } from './mosaic';
+import type { SignatureContact } from './radarSignals';
+import type { Coverage } from './sensorView';
+import { isForkSite, isProvinceSite } from './forkSite';
+import { fleetNodeAt } from './fleetPosition';
+import { peek, peekValues } from '../util/draft';
+
+// A partial Voronoi diagram would move every frontier each time an adjacent node appears.
+// Compute the real cells once, in map coordinates, before the new room starts ticking.
+export function pinChartCells(state: GameState): void {
+  if (!state.match.darkFog) return;
+  const seeds = Object.values(state.planets).filter(isProvinceSite)
+    .map(p => ({ id: p.id, ...p.position, size: p.size ?? 1 }));
+  for (const { index, poly, tags } of mosaicCells(seeds, state.mapEdge)) {
+    state.planets[seeds[index]!.id]!.chartCell = { poly, peers: tags.map(i => seeds[i]?.id ?? null) };
+  }
+}
+
+/** Stationary radar ships only. Moving into the lens doesn't grant an early pulse. */
+export function lensFactor(state: GameState, fleet: Fleet): number {
+  return fleet.location && !fleet.movement && !fleet.edge &&
+    state.planets[fleet.location]?.kind === 'gravity_lens' ? 1.5 : 1;
+}
+
+export function inVeil(state: GameState, fleet: Fleet): boolean {
+  const id = fleetNodeAt(state, fleet, state.time);
+  return id !== null && state.planets[id]?.kind === 'blind_veil';
+}
+
+/** The presence of an object is independent of its garrison and the chart of exits. */
+function observation(p: Planet, at: number, visited: boolean): ProvinceSurvey {
+  return { at, ...(visited && { visited: true }),
+    ...(p.kind && { kind: p.kind }), ...(p.terrain && { terrain: p.terrain }),
+    ...(p.planetType && { planetType: p.planetType }) };
+}
+
+export function rememberChart(state: GameState, owner: string, p: Planet, now: number, arrived: boolean): void {
+  if (isForkSite(p)) return;
+  const old = state.surveyed && peek(state.surveyed, owner)?.[p.id];
+  if (old && (!arrived || old.visited) && old.kind === p.kind &&
+      old.terrain === p.terrain && old.planetType === p.planetType) return;
+  ((state.surveyed ??= {})[owner] ??= {})[p.id] = observation(p, now, arrived || !!old?.visited);
+}
+
+/** Shared by the authoritative route planner and the projection. */
+export function chartedNodes(state: GameState, viewer: string): Set<string> {
+  const result = new Set<string>();
+  for (const [id, info] of Object.entries(state.surveyed?.[viewer] ?? {})) if (info.visited) result.add(id);
+  for (const p of peekValues(state.planets)) if (p.owner === viewer && isProvinceSite(p)) result.add(p.id);
+  return result;
+}
+
+function trimExits(p: Planet, allowed: (id: string) => boolean): void {
+  if (p.links) p.links = p.links.filter(allowed);
+  if (p.transit) p.transit = p.transit.filter(([a,b]) => allowed(a) && allowed(b));
+  if (p.roads) {
+    for (const id of Object.keys(p.roads.crossings)) if (!allowed(id)) delete p.roads.crossings[id];
+    for (const trail of p.roads.trails) trail.exits = trail.exits.filter(allowed);
+    p.roads.trails = p.roads.trails.filter(t => t.exits.length);
+  }
+}
+
+/** Operates on an already redacted copy. Never copy a live owner, order or resource here. */
+export function projectChart(state: GameState, view: GameState, viewer: string, coverage: Coverage, contacts: readonly SignatureContact[]): void {
+  if (!state.match.darkFog || state.match.status === 'ended') return;
+  const visited = chartedNodes(state, viewer);
+  const known = new Set([...visited, ...Object.keys(state.fog?.[viewer] ?? {}),
+    ...Object.keys(state.surveyed?.[viewer] ?? {}), ...coverage.identify]);
+  for (const id of coverage.radar) {
+    const p = state.planets[id];
+    if (p?.kind && p.kind !== 'empty' && isProvinceSite(p)) known.add(id);
+  }
+  for (const id of visited) for (const next of view.planets[id]?.links ?? []) known.add(next);
+  // A stationary signal needs an anchor even on an empty junction. It opens no exits.
+  for (const contact of contacts) if (!contact.position) known.add(contact.location);
+  // A tracked ship can be seen far away. Only retain the endpoints of its current leg.
+  for (const f of Object.values(view.fleets)) {
+    if (f.location) known.add(f.location);
+    const leg = f.movement ?? f.edge;
+    if (leg) { known.add(leg.from); known.add(leg.to); }
+  }
+  for (const id of Object.keys(view.planets)) {
+    const p = view.planets[id]!;
+    if (isForkSite(p)) continue;
+    if (!known.has(id)) { delete view.planets[id]; continue; }
+    const arrived = visited.has(id);
+    if (!arrived) delete p.chartCell;
+    else if (p.chartCell) p.chartCell.peers = p.chartCell.peers.map(k => k && visited.has(k) ? k : null);
+    const source = state.planets[id]!;
+    if (arrived || (coverage.radar.has(id) && source.kind !== 'empty')) {
+      const record = ((view.surveyed ??= {})[viewer] ??= {});
+      const info = observation(coverage.radar.has(id) ? source : p, record[id]?.at ?? state.time, arrived);
+      record[id] = info;
+      if (info.kind) p.kind = info.kind;
+      if (info.terrain) p.terrain = info.terrain;
+      if (info.planetType) p.planetType = info.planetType;
+    }
+    trimExits(p, target => known.has(target) && (arrived || visited.has(target)));
+    if (p.sealed) p.sealed = arrived ? p.sealed.filter(k => visited.has(k)) : [];
+  }
+  if (view.mapGeography) {
+    view.mapGeography.seed = '';
+    view.mapGeography.regions = view.mapGeography.regions.map(r => ({
+      ...r, sectors: r.sectors.filter(id => visited.has(id)),
+      ...(r.landmarks && { landmarks: r.landmarks.filter(site => visited.has(site.at)) }),
+    })).filter(r => r.sectors.length > 0);
+  }
+  if (view.match.capitalObjectives) for (const [seat, obj] of Object.entries(view.match.capitalObjectives))
+    if (!visited.has(obj.planetId)) delete view.match.capitalObjectives[seat];
+  if (view.provinceOwners?.[viewer]) for (const id of Object.keys(view.provinceOwners[viewer]))
+    if (!known.has(id)) delete view.provinceOwners[viewer][id];
+}

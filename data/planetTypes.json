@@ -1,4 +1,16 @@
 {
+  "infected_system": {
+    "name": "Infected System",
+    "baseOutput": {
+      "metal": 6,
+      "credits": 3,
+      "energy": 2,
+      "food": 1
+    },
+    "productionBonus": -0.25,
+    "defenseBonus": 0,
+    "scoreValue": 5
+  },
   "terran": {
     "name": "Terran",
     "baseOutput": { "food": 5, "credits": 6, "energy": 3, "metal": 3 },

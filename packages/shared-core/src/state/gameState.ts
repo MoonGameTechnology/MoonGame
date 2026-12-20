@@ -440,8 +440,9 @@ export interface PlayerReward {
   xp: number;
 }
 
-
 export interface Planet {
+  /** Exact outline in a partially charted board. Hidden edge neighbours are null on the wire. */
+  chartCell?: { poly: [number, number][]; peers: (string | null)[] };
   /** Destination for newly produced ground units on this world. */
   groundRally?: { fleetId: string; enabled: boolean };
   id: PlanetId;
@@ -1775,6 +1776,8 @@ export type FogMemory = Record<PlanetId, PlanetSnapshot>;
 /** The type of a province as a ship found it on crossing its border: no owner, garrison
  *  or buildings — those take a scan (`PlanetSnapshot`). */
 export interface ProvinceSurvey {
+  /** Reached the node, so the exits stay charted. */
+  visited?: true;
   kind?: string;
   terrain?: string;
   planetType?: string;

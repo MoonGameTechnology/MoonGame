@@ -239,15 +239,12 @@ function mineOrders(bot: AiTurn, home: HomeTurn): void {
   // час против 10 базовых.
   if (skilled) {
     for (const p of worldsInOrder(state, ai, 'salvage', skilled)) {
-      if (p.owner !== ai || p.kind !== 'dead_world') continue;
-      if (
-        p.buildings.some((x) => x.type === 'metal_station') ||
-        pendingBuild(p.id, 'metal_station')
-      ) {
-        continue;
-      }
-      if (!affordable('metal_station')) break;
-      out.push(buildBuilding(ai, p.id, 'metal_station'));
+      if (p.owner !== ai) continue;
+      const rig = p.kind === 'dead_world' || p.kind === 'asteroid_cluster' ? 'metal_station'
+        : p.kind === 'crystal_field' ? 'crystal_extractor' : null;
+      if (!rig || p.buildings.some(x => x.type === rig) || pendingBuild(p.id, rig)) continue;
+      if (!affordable(rig)) continue;
+      out.push(buildBuilding(ai, p.id, rig));
       break; // одна стройка за тик — как и с шахтой
     }
   }

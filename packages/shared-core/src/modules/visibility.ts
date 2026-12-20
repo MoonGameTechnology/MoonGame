@@ -8,6 +8,7 @@ import type {
   PlanetSnapshot,
   PlayerId,
 } from '../state/gameState';
+import { rememberChart } from '../state/exploration';
 import { sensorEntry, sensorExit } from '../state/sensorEntry';
 import { crossingT, laneRoad, subPolyline } from '../state/roads';
 import { fleetsSeenByPosition, seenAtNode, sightCircles } from '../state/visibility';
@@ -71,6 +72,13 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
     const memory: FogMemory = fog[playerId] ?? (fog[playerId] = {});
     const identified = coverage.get(playerId)!.identify;
     const viewer = state.players[playerId]!;
+    if (state.match.darkFog && !viewer.npc) {
+      for (const id of coverage.get(playerId)!.radar) {
+        const p = peek(state.planets, id)!;
+        if (p.owner === playerId || (p.kind && p.kind !== 'empty'))
+          rememberChart(state, playerId, p, h.ctx.now, p.owner === playerId);
+      }
+    }
     if (!viewer.npc && state.match.status !== 'ended') {
       const remember = (owner: string | null) => {
         if (!owner || owner === playerId) return;
@@ -187,6 +195,11 @@ function survey(h: HandlerContext, active: readonly PlayerId[], since: number): 
     const nodeId = fleetNodeAt(state, fleet, h.ctx.now);
     const planet = nodeId === null ? undefined : peek(state.planets, nodeId);
     if (!planet) continue;
+    if (state.match.darkFog) {
+      if (fleet.location === planet.id && !fleet.movement && !fleet.edge)
+        rememberChart(state, fleet.owner, planet, h.ctx.now, true);
+      continue;
+    }
     const known = state.surveyed && peek(state.surveyed, fleet.owner)?.[planet.id];
     if (
       known &&
@@ -250,7 +263,7 @@ export const visibilityModule: GameModule = {
   // виду, а `surveyed.at` — миг пересечения границы, а не конец отрезка: нарезка не меняет итог.
   // 2.8.0 — persist positively identified factions in each seat's private intelligence.
   // 2.9.0 — direct fleet sight of a province boundary records its political owner.
-  version: '2.9.1',
+  version: '2.10.0',
   setup(api) {
     // Continuous time advances refresh memory; captures and arrivals refresh it
     // immediately so a just-scouted world is remembered at once.
@@ -315,6 +328,9 @@ export const visibilityModule: GameModule = {
         }
       }
       return stop;
+    });
+    api.on('fleet.transit', (_event, h) => {
+      if (h.state.match.darkFog) survey(h, Object.keys(h.state.players), h.ctx.now);
     });
     api.on('fleet.leg', (_event, h) => {
       pinSight(h);

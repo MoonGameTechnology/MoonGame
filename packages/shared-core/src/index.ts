@@ -978,3 +978,5 @@ export { inspectBattle, type BattleReadout, type BattleModifier } from './state/
 // the same functions the core checks the price with (TEC-3.1).
 export { hasTimeValue, resourceCardHours, resourceForHours } from './util/timeValue';
 export { finishesFree, speedupLeftHours, speedupPrice, type QueueRef } from './util/speedup';
+
+export { pinChartCells } from './state/exploration';

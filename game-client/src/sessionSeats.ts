@@ -28,7 +28,7 @@ export function sessionSeatLayout(
   return {
     ...(state.match.randomSpawn ? { randomSpawn: true } : {}),
     mapId: state.mapId ?? 'nexus',
-    layoutSeed: state.mapGeography?.seed,
+    layoutSeed: state.match.darkFog ? undefined : state.mapGeography?.seed,
     houses: availableSessionHouses(state, mode, plan),
     ended: state.match.status === 'ended',
     seats: Object.values(state.players)

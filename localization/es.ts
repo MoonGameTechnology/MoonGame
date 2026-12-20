@@ -2,6 +2,17 @@
 // Полная 100% локализация игры (4 768 ключей).
 
 export const es: Record<string, string> = {
+  'browser.create.dark-fog': "Mapa",
+  'browser.create.charted': "Explorado",
+  'browser.create.explore': "Exploración",
+  'browser.create.explore-hint': "Inicio aleatorio. El radar detecta objetos. La flota revela rutas al llegar.",
+  'data.blind-veil': "Velo ciego",
+  'data.shard-crown': "Corona de fragmentos",
+  'data.spatial-scar': "Cicatriz espacial",
+  'data.infected-system': "Sistema infectado",
+  'data.crystal-field': "Campo de cristales",
+  'data.gravity-lens': "Lente gravitatoria",
+  'data.crystal-extractor': "Extractor de cristales",
   'treaty.extra-landing': "Compartir mapas o una alianza permite desembarcar.",
   'treaty.estimate-at-offer': "Estimación al enviar",
   'treaty.paused': "Entrega suspendida por embargo",

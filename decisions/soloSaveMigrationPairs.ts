@@ -728,6 +728,11 @@ export const FLEET_FOLLOW_SOLO_MIGRATION = after(MARKET_BUDGET_SOLO_MIGRATION, {
 // Espionage 3.5 changes future outcomes only. Existing orders and return trips keep their deadlines.
 export const SPY_STAY_SOLO_MIGRATION = after(FLEET_FOLLOW_SOLO_MIGRATION, { toRules: '0d05b09d8da7ff' });
 
+// New geography is generated once. Existing snapshots keep their exact graph and conventional fog.
+export const EXPLORATION_SOLO_MIGRATION = after(SPY_STAY_SOLO_MIGRATION, {
+  toData: '0.1.118', toDataHash: '0a86f957f652a1', toRules: '1c8fd32e8181ad',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -829,4 +834,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   MARKET_BUDGET_SOLO_MIGRATION,
   FLEET_FOLLOW_SOLO_MIGRATION,
   SPY_STAY_SOLO_MIGRATION,
+  EXPLORATION_SOLO_MIGRATION,
 ];

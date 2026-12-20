@@ -50,6 +50,7 @@ export interface VictoryConfig {
 export interface MatchConfig {
   /** Global multiplier on all real-time durations (×1 / ×2 / ×4). */
   timeScale: number;
+  darkFog?: boolean;
   /** Optional terminal-state rules (domination / score / timeout). */
   victory?: VictoryConfig;
   /** Game mode this match runs (→ `data.modes`). Pinned at creation and never

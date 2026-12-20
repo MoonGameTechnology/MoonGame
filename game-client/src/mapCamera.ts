@@ -75,11 +75,21 @@ let MAXX = -Infinity;
 let MINY = Infinity;
 let MAXY = -Infinity;
 /** Рамка карты — границы её узлов. Ставит её установка геометрии карты: старт и смена карты. */
-export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?: string): void {
+export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?: string, exploring = false, preserve = false): void {
+  const focus = preserve ? viewportFocus() : null;
+  const scale = focus ? worldDist(1) : 0;
   MINX = Math.min(...nodes.map((n) => n.x));
   MAXX = Math.max(...nodes.map((n) => n.x));
   MINY = Math.min(...nodes.map((n) => n.y));
   MAXY = Math.max(...nodes.map((n) => n.y));
+  if (exploring && nodes.length) {
+    // Even the first tiny chart needs room beyond the outermost question marks.
+    const pad = 280;
+    MINX -= pad;
+    MAXX += pad;
+    MINY -= pad;
+    MAXY += pad;
+  }
   if (stageLessonMap(mapId)) {
     // Leave room for the orbital badges and labels while all three sites are in view.
     const pad = Math.max(MAXX - MINX, MAXY - MINY) * 0.58;
@@ -88,6 +98,12 @@ export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?:
     MINY -= pad;
     MAXY += pad;
   }
+  if (focus) centerOn(focus, scale / camFitTransform(insets(), mapBounds()).scale);
+}
+
+export function viewportFocus() {
+  const box = insets();
+  return unworld({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
 }
 // The play area: the screen rectangle the map lives in, inside the HUD insets. Mobile
 // no longer reserves the left rail (it folds into the drawer) → the map claims that

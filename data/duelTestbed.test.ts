@@ -69,7 +69,9 @@ describe('тестовая дуэльная карта — полнота', () =
       Object.keys(data.sectors).filter((t) => !star(t)).sort(),
     );
     expect([...has((id) => map.sectors[id]!.terrain)].filter(star)).toHaveLength(1);
-    expect([...has((id) => map.sectors[id]!.planetType)].sort()).toEqual(Object.keys(data.planetTypes).sort());
+    // An infected system requires a Swarm hive, absent in 1v1.
+    expect([...has((id) => map.sectors[id]!.planetType)].sort()).toEqual(
+      Object.keys(data.planetTypes).filter(t => t !== 'infected_system').sort());
   });
 
   it('дуэль 1×1 на слотах — но в пул AvA тестовая карта не входит', () => {
