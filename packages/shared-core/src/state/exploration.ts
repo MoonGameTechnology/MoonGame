@@ -51,16 +51,19 @@ export function chartedNodes(state: GameState, viewer: string): Set<string> {
   return result;
 }
 
-function trimExits(p: Planet, allowed: (id: string) => boolean): void {
+function trimExits(p: Planet, allowed: (id: string) => boolean, observed?: ReadonlySet<string>): void {
   if (p.links) p.links = p.links.filter(allowed);
   if (p.transit) p.transit = p.transit.filter(([a,b]) => allowed(a) && allowed(b));
+  // Visible ships need the physical bends of their current lane, even when it is
+  // not on the viewer's navigation graph. No extra links or transit permissions.
+  const keepGeometry = (id: string) => allowed(id) || observed?.has(id);
   // shareRoadNetwork freezes the original and deepClone deliberately shares it.
   // Leave whole networks alone and build a private subset at the exploration frontier.
-  if (p.roads && Object.keys(p.roads.crossings).some(id => !allowed(id))) {
+  if (p.roads && Object.keys(p.roads.crossings).some(id => !keepGeometry(id))) {
     p.roads = {
-      crossings: Object.fromEntries(Object.entries(p.roads.crossings).filter(([id]) => allowed(id))),
+      crossings: Object.fromEntries(Object.entries(p.roads.crossings).filter(([id]) => keepGeometry(id))),
       trails: p.roads.trails.flatMap(trail => {
-        const exits = trail.exits.filter(allowed);
+        const exits = trail.exits.filter(keepGeometry);
         return exits.length ? [{ ...trail, exits }] : [];
       }),
     };
@@ -81,11 +84,18 @@ export function projectChart(state: GameState, view: GameState, viewer: string, 
   for (const id of visited) for (const next of view.planets[id]?.links ?? []) known.add(next);
   // A stationary signal needs an anchor even on an empty junction. It opens no exits.
   for (const contact of contacts) if (!contact.position) known.add(contact.location);
-  // A tracked ship can be seen far away. Only retain the endpoints of its current leg.
+  // Transient geometry belongs to this view only, never to the saved chart.
+  const observed = new Map<string, Set<string>>();
+  const retain = (from: string, to: string) => {
+    known.add(from);
+    const exits = observed.get(from);
+    if (exits) exits.add(to);
+    else observed.set(from, new Set([to]));
+  };
   for (const f of Object.values(view.fleets)) {
     if (f.location) known.add(f.location);
     const leg = f.movement ?? f.edge;
-    if (leg) { known.add(leg.from); known.add(leg.to); }
+    if (leg) { retain(leg.from, leg.to); retain(leg.to, leg.from); }
   }
   for (const id of Object.keys(view.planets)) {
     const p = view.planets[id]!;
@@ -102,7 +112,7 @@ export function projectChart(state: GameState, view: GameState, viewer: string, 
       if (info.terrain) p.terrain = info.terrain;
       if (info.planetType) p.planetType = info.planetType;
     }
-    trimExits(p, target => known.has(target) && (arrived || visited.has(target)));
+    trimExits(p, target => known.has(target) && (arrived || visited.has(target)), observed.get(id));
     if (p.sealed) p.sealed = arrived ? p.sealed.filter(k => visited.has(k)) : [];
   }
   if (view.mapGeography) {

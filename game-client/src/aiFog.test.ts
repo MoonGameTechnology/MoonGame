@@ -82,6 +82,16 @@ describe('бот видит чужой гарнизон только через 
     expect(seenBy(s, unseen)).toEqual([{ unit: 'militia', count: 1 }]);
   });
 
+  it('в режиме исследования бот сохраняет только собственную память о гарнизоне', () => {
+    const { s, unseen } = scene();
+    s.match.darkFog = true;
+    const memory = { owner: 'p1', garrison: [{ unit: 'militia', count: 2 }], buildings: [], at: s.time };
+    s.fog = { p1: {}, p2: { [unseen]: memory } };
+    const turn = openTurn(s, 'p2', 'expand', 'strong', new Set())!;
+    expect(turn.seenGarrison(turn.state.planets[unseen]!)).toEqual(memory.garrison);
+    expect(turn.state.fog?.p1).toBeUndefined();
+  });
+
   it('ничья планета без разведки — ополчение по правилу старта, а не настоящий гарнизон', () => {
     const { s, neutral } = scene();
     expect(seenBy(s, neutral)).toEqual([{ unit: 'militia', count: NEUTRAL_PLANET_MILITIA }]);
