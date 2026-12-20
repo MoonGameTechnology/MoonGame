@@ -31,7 +31,7 @@ import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { paintDeadWorld } from './deadWorldArt';
-import { drawAnomaly } from './discovery';
+import { drawInfection } from './infectedSkin';
 import { paintConvergence } from './heroBeam';
 import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
 import { paintFracture } from './heroAnnihilationArt';
@@ -634,16 +634,18 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.textBaseline = textBaseline;
     }
 
-    if (sector === 'blind_veil' || sector === 'gravity_lens' || sector === 'crystal_field') {
-      drawAnomaly(cx, sector, c, R, hologramTime);
-    } else if (holographicMapOn() && hasTerrainMaterial(sector) &&
-      sector !== 'dead_world' && sector !== 'planet' && sector !== 'void_station') {
+    if (sector === 'blind_veil' || sector === 'gravity_lens' || sector === 'crystal_field' ||
+      (holographicMapOn() && hasTerrainMaterial(sector) &&
+        sector !== 'dead_world' && sector !== 'planet' && sector !== 'void_station')) {
       // Terrain is the province's material; retain a precise selectable survey point.
       drawSurveyPoint(cx, c, col);
     } else if (sector === 'planet') {
       // A transparent rotating wire volume, with no opaque core obscuring its mesh.
       // The visual clock is independent of game speed and freezes on pause/reduced motion.
-      blitSphere(col, c.x, c.y, R, Math.max(0.65, sphereBloom(lod.scale)), detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0);
+      const spin = detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0;
+      blitSphere(col, c.x, c.y, R, Math.max(0.65, sphereBloom(lod.scale)), spin);
+      const type = stale ? mem?.environment?.planetType : chartOnly ? surveyed(n.id)?.planetType : p.planetType;
+      if (type === 'infected_system') drawInfection(cx, c, R, spin, stale ? 0 : hologramTime);
       blitGlow(col, c.x, c.y, R + 7, showOwner ? 0.08 : 0.035);
 
       // N/E/S/W crosshair ticks
@@ -806,7 +808,6 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // пустой тихий сектор молчит, чтобы не сорить «гарнизон 0» вдоль всего маршрута.
     // Сюда доходит только ОПОЗНАННЫЙ узел — неопознанный забрал `drawFogMarker` выше
     // по циклу (REFM-117.1), поэтому ветки «нет телеметрии» здесь больше нет.
-    if (p.planetType === 'infected_system') drawAnomaly(cx, 'infected_system', c, R, hologramTime);
     if (chartOnly) {
       const type = sectorTypeOf(n.id);
       if (type && detail > 0) drawWorldLabel(cx, n.id, tData(type.name), c.x + R + 5, c.y);

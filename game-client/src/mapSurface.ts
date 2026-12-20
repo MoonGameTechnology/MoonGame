@@ -23,6 +23,7 @@ import { holographicFrame, livingBorders, mapView, provinceGeometry, provincePol
 import { drawRingLights } from './ringLight';
 import { drawRingSpills } from './ringSpill';
 import { LOCK } from './mapPalette';
+import { drawRegionalTerrain } from './regionalArt';
 
 /** Что поверхности карты нужно от игры. */
 export interface MapSurfaceHost {
@@ -80,6 +81,9 @@ export function drawMapSurface(now: number, lod: MapLod): void {
   const seen = { x0: sight.x, y0: sight.y, x1: sight.x + sight.width, y1: sight.y + sight.height };
   cx.save();
   cx.setTransform(DPR * mapView.k, 0, 0, DPR * mapView.k, DPR * mapView.tx, DPR * mapView.ty);
+  if (provinceGeometry && lod.art > 0) {
+    drawRegionalTerrain(cx, provinceGeometry, sight, lod, hologramTime, holographicMapOn() && !game.exploring());
+  }
   if (holographicMapOn()) {
     // M2.11: границы провинций — живые, как рамка карты, и на тех же часах голограммы
     // (под reduced motion стоят — линия замирает видимой). Сразу над заливкой, чтобы

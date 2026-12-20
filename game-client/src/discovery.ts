@@ -93,62 +93,6 @@ export class Discoveries {
   }
 }
 
-/** Map symbols also work with the visual clock stopped. */
-export function drawAnomaly(g: CanvasRenderingContext2D, kind: string, c: Point, radius: number, time: number): void {
-  const turn = time * .00028;
-  const tau = Math.PI * 2;
-  g.save();
-  g.translate(c.x, c.y);
-  g.scale(radius / 16, radius / 16);
-  g.lineWidth = 1.25;
-  if (kind === 'crystal_field') {
-    for (let i = 0; i < 5; i++) {
-      g.save();
-      g.rotate(i * tau / 5 + turn * .35);
-      g.translate(0, -8 - Math.sin(turn + i) * 2);
-      g.beginPath();
-      g.moveTo(0,-11); g.lineTo(4,-2); g.lineTo(0,6); g.lineTo(-4,-2); g.closePath();
-      g.fillStyle = '#173654';
-      g.strokeStyle = '#7ce9ff';
-      g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(0,-11); g.lineTo(0,6); g.lineTo(-4,-2);
-      g.fillStyle = i % 2 ? '#a688ff' : '#41b6db';
-      g.fill();
-      g.restore();
-    }
-  } else if (kind === 'blind_veil') {
-    const mist = g.createRadialGradient(0,0,1,0,0,38);
-    mist.addColorStop(0, '#9b7dfa55'); mist.addColorStop(1, '#48358300');
-    g.fillStyle = mist; g.fillRect(-38,-38,76,76);
-    g.rotate(-.43);
-    for (let i=0; i<7; i++) {
-      const y = (i-3)*3, w = 22 - Math.abs(y);
-      const tide = 10 * Math.sin(turn*2 + i*.4);
-      g.strokeStyle = i % 2 ? '#e6ccffbf' : '#b090ffa6';
-      g.beginPath(); g.moveTo(-w,y);
-      g.bezierCurveTo(-w*.26,y-11+tide,w*.27,y+11-tide,w,y); g.stroke();
-    }
-  } else if (kind === 'gravity_lens') {
-    g.rotate(-.6);
-    for (let i=0; i<4; i++) {
-      const a = Math.PI*i + (i > 1 ? -turn : turn);
-      g.strokeStyle = i > 1 ? '#75bfffad' : '#b6f7ff';
-      g.beginPath(); g.ellipse(0,0,13+i*2,10+i,0,a,a+2.35); g.stroke();
-    }
-    g.fillStyle = '#eefcff'; g.fillRect(-1,-5,2,10); g.fillRect(-5,-1,10,2);
-  } else if (kind === 'infected_system') {
-    g.strokeStyle = '#a0eb5c';
-    g.fillStyle = '#c9ff80';
-    for (let i=0; i<7; i++) {
-      g.rotate(tau/7);
-      const r = 19 + 2 * Math.sin(turn*3 + i);
-      g.beginPath(); g.moveTo(0,9); g.lineTo(3,14); g.lineTo(1,r); g.stroke();
-      g.fillRect(-.5,r-1,3,3);
-    }
-  }
-  g.restore();
-}
-
 // The network roster is replaced on a chart expansion. Use a shape per roster so
 // zoom or ownership changes still reuse terrain and classified border caches.
 const chartShapes = new WeakMap<readonly MapNode[], TerritoryShape>();
