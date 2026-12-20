@@ -1,9 +1,7 @@
 # Security Policy · Политика безопасности
 
-Void Dominion (MoonGame) is a real-time, massively-multiplayer strategy game in
-active development. We take the security and integrity of the game, its servers,
-and its players seriously. Void Dominion — realtime MMO-стратегия в активной
-разработке; безопасность и целостность игры и игроков для нас первостепенны.
+Averion: Galactic War is a real-time multiplayer strategy game for browsers and
+Android. Эта политика относится к основной игре Averion: Galactic War.
 
 ## Reporting a vulnerability · Как сообщить об уязвимости
 
@@ -11,16 +9,11 @@ and its players seriously. Void Dominion — realtime MMO-стратегия в 
 vulnerability.** **Пожалуйста, НЕ создавайте публичный issue / PR / discussion
 для уязвимости** — это раскроет её раньше, чем выйдет исправление.
 
-Use GitHub's **private vulnerability reporting**:
-the repository **Security** tab → **Report a vulnerability**
-(Security → Advisories → “Report a vulnerability”). See
-<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability>.
-It opens a private advisory visible only to you and the maintainers.
+[Report a vulnerability privately · Отправить приватный отчёт](https://github.com/MoonGameTechnology/MoonGame/security/advisories/new)
 
-If private reporting is not yet enabled on the repository, please ask a
-maintainer to turn it on via any non-public channel rather than disclosing
-details publicly. Если приватные отчёты ещё не включены — попросите maintainer'а
-активировать их непубличным способом.
+В форме GitHub укажите, где заметили проблему, на что она влияет и как её
+воспроизвести. Для игровой ситуации пригодятся версия игры и номер матча.
+Не отправляйте пароли, токены и персональные данные других игроков.
 
 Please include, where possible:
 
@@ -58,22 +51,13 @@ no paid bounty program yet, but coordinated disclosure is genuinely appreciated.
 
 ## Our security posture · Наша защита
 
-Security is a first-class track in this repository, not an afterthought:
+See the [security overview](docs/security/overview.md) for the controls in place
+across player accounts, multiplayer matches, operations and software releases.
 
-- **Fail-secure core** (OWASP A10) and **server authority** — the client sends
-  intent, never state; any error becomes a typed rejection.
-- **Continuous scanning** on every push with a deliberately diverse toolset —
-  Semgrep, CodeQL, Trivy (fs + image), OSV-Scanner, Gitleaks, TruffleHog,
-  zizmor, and OpenSSF Scorecard. See
-  [`.github/workflows/security.yml`](.github/workflows/security.yml) and
-  [`docs/security/pipeline.md`](docs/security/pipeline.md).
-- **Supply-chain integrity** — GitHub Actions are SHA-pinned and scanner Docker
-  images are pinned (4 of 7 digest-pinned by `@sha256:`, 3 tag-pinned — see
-  [`docs/security/image-pinning.md`](docs/security/image-pinning.md) for the
-  current matrix and the open work to digest-pin the rest).
-- **Program & roadmaps** — [`docs/security/`](docs/security/),
-  [`docs/secure-sdlc-roadmap.md`](docs/secure-sdlc-roadmap.md),
-  [`docs/secure-environment-roadmap.md`](docs/secure-environment-roadmap.md),
-  and [`docs/game-integrity-roadmap.md`](docs/game-integrity-roadmap.md).
+[Обзор защиты Averion](docs/security/overview.md) описывает действующие меры.
+Дополнительно см. [модель угроз](docs/security-a06.md) и [проверки при сборке](docs/security/pipeline.md).
+Планы развития собраны в дорожных картах [безопасной разработки](docs/secure-sdlc-roadmap.md),
+[серверного окружения](docs/secure-environment-roadmap.md) и
+[честной игры](docs/game-integrity-roadmap.md).
 
-Thank you for helping keep Void Dominion and its players safe.
+Thank you for helping keep Averion and its players safe.
