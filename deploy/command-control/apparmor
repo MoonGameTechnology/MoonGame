@@ -1,0 +1,14 @@
+#include <tunables/global>
+profile averion-control /usr/local/libexec/averion-control {
+  #include <abstractions/base>
+  /usr/local/libexec/averion-control r,
+  /usr/bin/python3{,.[0-9]*} rix,
+  /usr/lib/python3.*/** mr,
+  /etc/{group,nsswitch.conf} r,
+  owner @{PROC}/@{pid}/attr/current r,
+  /var/lib/moongame-metrics/{host,security,containers}.prom r,
+  network unix dgram,
+  audit deny network inet,
+  audit deny network inet6,
+  audit deny capability,
+}

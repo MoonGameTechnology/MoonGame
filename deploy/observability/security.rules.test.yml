@@ -77,3 +77,22 @@ tests:
             exp_annotations:
               summary: 'Подозрительная последовательность: auth-burst'
               description: 'Это основание для расследования, не доказательство атаки. Используйте moongame security incidents/events; автоматические санкции не выполняются.'
+  - name: edge denial burst is visible without sending notifications
+    interval: 15s
+    input_series:
+      - series: 'moongame_security_detector_sample_timestamp_seconds{instance="game-1",environment="playtest"}'
+        values: '0+15x10'
+      - series: 'moongame_security_incidents_active{rule="edge-denials",instance="game-1",environment="playtest"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: MoonGameSecuritySuspiciousActivity
+        exp_alerts:
+          - exp_labels:
+              instance: game-1
+              environment: playtest
+              rule: edge-denials
+              severity: warning
+            exp_annotations:
+              summary: 'Подозрительная последовательность: edge-denials'
+              description: 'Это основание для расследования, не доказательство атаки. Используйте moongame security incidents/events; автоматические санкции не выполняются.'

@@ -36,6 +36,7 @@ export const RULES = new Set([
   'detector-capacity',
   'maintenance-stuck',
   'edge-probes',
+  'edge-denials',
   'restart-burst',
 ]);
 const METHODS = new Set([

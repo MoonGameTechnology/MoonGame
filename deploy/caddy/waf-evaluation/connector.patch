@@ -2,7 +2,7 @@ diff --git a/coraza.go b/coraza.go
 index 441be60..fd5c5ba 100644
 --- a/coraza.go
 +++ b/coraza.go
-@@ -227,16 +227,19 @@ func (m corazaModule) ServeHTTP(w http.ResponseWriter, r *http.Request, next cad
+@@ -227,16 +227,17 @@ func (m corazaModule) ServeHTTP(w http.ResponseWriter, r *http.Request, next cad
  	// ProcessRequestHeaders and ProcessRequestBody.
  	// It fails if any of these functions returns an error and it stops on interruption.
  	if it, err := processRequest(tx, r); err != nil {
@@ -19,14 +19,14 @@ index 441be60..fd5c5ba 100644
 +			Err:        errors.New("E_WAF_REQUEST"),
  		}
  	} else if it != nil {
- 		client, _ := getClientAddress(r)
+-		client, _ := getClientAddress(r)
  		m.logger.Error("WAF rule violation detected",
 -			zap.String("hostname", r.Host),
 -			zap.String("uri", r.RequestURI),
- 			zap.String("client_ip", client),
+-			zap.String("client_ip", client),
  			zap.String("unique_id", tx.ID()),
  		)
-@@ -317,25 +320,33 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
+@@ -317,25 +318,33 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
  	return m, err
  }
  
@@ -98,11 +98,19 @@ index f340bc2..e0c7929 100644
  		tx.ProcessRequestHeaders()
  		tx.ProcessLogging()
  		tx.Close()
-@@ -967,5 +970,6 @@ func TestViolationLogClientIPFromXFF(t *testing.T) {
+@@ -899,5 +902,3 @@
+ // TestViolationLogClientIPFromXFF verifies that the "WAF rule violation
+-// detected" error log carries the client IP resolved by PrepareRequest
+-// (trusted proxy + X-Forwarded-For), not r.RemoteAddr. Regression test for
+-// the client_ip fix: before it, the log field reported the proxy's address.
++// detected" event omits request metadata even behind a trusted proxy.
+ func TestViolationLogClientIPFromXFF(t *testing.T) {
+@@ -967,5 +968,5 @@ func TestViolationLogClientIPFromXFF(t *testing.T) {
  
- 	require.Equal(t, forwardedIP, entry["client_ip"],
- 		"violation log must carry the XFF-resolved client IP, not the proxy RemoteAddr")
+-	require.Equal(t, forwardedIP, entry["client_ip"],
+-		"violation log must carry the XFF-resolved client IP, not the proxy RemoteAddr")
 -	require.Equal(t, "/denyme", entry["uri"])
++	require.NotContains(t, entry, "client_ip")
 +	require.NotContains(t, entry, "uri", "request targets may contain credentials")
 +	require.NotContains(t, entry, "hostname")
  }

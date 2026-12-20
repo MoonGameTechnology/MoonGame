@@ -86,17 +86,54 @@ CADDY
 docker exec "$cid" caddy reload --adapter caddyfile --config /tmp/averion-waf-smoke.caddy ||
   fail "WAF configuration did not load"
 docker exec "$cid" curl -fsS http://127.0.0.1:2019/config/ |
-  jq -e '[.. | objects | select(.handler? == "waf" and (.directives | contains("SecRuleEngine DetectionOnly")))] | length == 1' >/dev/null ||
-  fail "the WAF was not installed in the HTTP route"
-[ "$(curl -fsS --max-time 10 -H 'Content-Type: application/json' --data '{"displayName":"Averion pilot"}' "$base/auth/register")" = game ] ||
-  fail "normal JSON request did not reach the application handler"
+  jq -e '[.. | objects | select(.handler? == "waf") | .directives] |
+    length == 1 and (.[0] | contains("SecRuleEngine On") and
+    contains("blocking_paranoia_level=1") and contains("detection_paranoia_level=2") and
+    contains("inbound_anomaly_score_threshold=5"))' >/dev/null ||
+  fail "the PL1/PL2 WAF was not installed in the HTTP route"
+
+# Use a hostname, as in production. Numeric Host itself adds PL1 anomaly points.
+check() {
+  local expected=$1 path=$2 status
+  shift 2
+  status=$(curl -sS --max-time 10 -H 'Host: play.example.test' -o /dev/null -w '%{http_code}' "$@" "$base$path") ||
+    fail "request failed on $path"
+  [ "$status" = "$expected" ] || fail "$path returned $status, expected $expected"
+}
+json='Content-Type: application/json; charset=utf-8'
+check 200 /auth/register -H "$json" -d '{"displayName":"Averion pilot"}'
+check 200 /auth/login -X OPTIONS -H 'Access-Control-Request-Method: POST'
+check 200 /auth/refresh -X POST -H 'Content-Length: 0'
+check 200 /auth/logout -X POST -H 'Content-Length: 0'
+check 200 /admin/whoami
+check 200 /telemetry -H "$json" -d '{"events":[]}'
+check 200 /telemetry -H 'Content-Type: text/plain;charset=UTF-8' -d '{"events":[]}'
+check 400 /telemetry -H 'Content-Type: text/plain;charset=UTF-8' -d '{'
+check 413 /telemetry -H "$json" --data-binary @- < <(printf '%8193s' ' ')
+check 200 /auth/status
+check 200 /health
+check 200 /ready
+check 404 /internal
+check 404 /metrics
+check 404 /admin/liveops
+check 404 /.env.example
+check 405 /auth/login
+check 405 /auth/status -X POST
+check 415 /auth/login -d 'pilot'
+check 400 /auth/login -H "$json" -d '{'
+check 413 /auth/login -H "$json" --data-binary @- < <(printf '%4097s' ' ')
+check 413 /size -H "$json" -H 'Expect:' --data-binary @- < <(printf '%1048577s' ' ')
 [ "$(curl -fsS --max-time 10 "$base/downloads/android/player/latest.json")" = download ] ||
   fail "download handler did not serve its route"
-# The fixture has no TRACE implementation. This harmless method exercises the
-# CRS method-policy rule and proves detection without requiring an attack payload.
-[ "$(curl -fsS --max-time 10 -X TRACE "$base/waf-method-check")" = game ] ||
-  fail "DetectionOnly changed the response for an observed request"
-docker logs "$cid" 2>&1 | jq -R -e '
-  fromjson? | select(.msg == "waf.rule" and .rule_id == 911100)
-' >/dev/null || fail "CRS method-policy event missing"
-echo "smoke-caddy WAF ok: JSON, downloads and rule 911100 in DetectionOnly"
+# Harmless method and legacy charset header exercise the two different levels.
+check 403 /waf-method-check -X TRACE
+check 200 /waf-pl2-check -H 'Accept-Charset: utf-8'
+docker logs "$cid" 2>&1 | jq -Rse '
+  split("\n") | map(fromjson?) |
+  any(.msg == "waf.rule" and .rule_id == 911100) and
+  any(.msg == "waf.rule" and .rule_id == 920451) and
+  any(.msg == "WAF rule violation detected") and
+  all(.[] | select(.msg == "WAF rule violation detected" or .msg == "waf.rule");
+    (has("client_ip") or has("uri") or has("request") or has("hostname")) | not)
+' >/dev/null || fail "WAF events missing or carrying request data"
+echo "smoke-caddy WAF ok: game routes, PL1 denial, PL2 observation, log privacy"
