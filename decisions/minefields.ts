@@ -3,12 +3,11 @@
  *
  * Правило постановки живёт в ядре (`modules/minefield.ts`), здесь — только что показать:
  * есть ли у флота заградитель, можно ли ставить сейчас и сколько ждать перезарядки, и
- * какие СВОИ мины стоят на карте. Мина с SM-3.6 — неподвижный отряд во `fleets`; чужую
+ * какие установки мин ещё идут. Мина с SM-3.6 — неподвижный отряд во `fleets`; чужую
  * клиент видит, только когда его флот рядом (`mineFleetVisible`).
  */
 import {
   bestFleetStat,
-  isMineFleet,
   MINE_CHARGE_STAT,
   MINE_HIT_STAT,
   type Fleet,
@@ -45,19 +44,6 @@ export function minelayerOffer(
     return { ready: false, reason: 'busy', readyAt };
   if (readyAt > state.time) return { ready: false, reason: 'cooldown', readyAt };
   return { ready: true, readyAt: 0 };
-}
-
-/** Свои мины (SM-3.6 — отряды во `fleets`): отряд и остаток зарядов, в порядке id. */
-export function ownMinefields(
-  state: GameState,
-  me: string,
-  data: GameData,
-): Array<{ fleetId: string; charge: number }> {
-  return Object.keys(state.fleets)
-    .sort()
-    .map((id) => state.fleets[id]!)
-    .filter((f) => f.owner === me && isMineFleet(f, data))
-    .map((f) => ({ fleetId: f.id, charge: f.units.reduce((n, st) => n + st.count, 0) }));
 }
 
 /**

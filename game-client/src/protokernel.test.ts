@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { SCORE_LIMIT, advance, setMatchMode, ctx } from './game';
 import { MODULES } from './protoKernel';
 import { data } from './gameData';
-import { skirmishState } from '../../packages/client/src/gameData';
+import { skirmishState } from '../../packages/client/src/skirmish.fixture';
 import { GAME_MODULES } from '../../packages/shared-core/src/index';
 import { DEV_MODULES } from '../../packages/server/src/scenario';
 

@@ -34,8 +34,6 @@ export const SHIP_HULLS: Record<string, ShipHull> = {
   carrier: { name: 'ship.hull.carrier', icon: '⬢', slots: 2, base: 'shuttle_carrier' },
 };
 
-export const SHIP_HULL_IDS: string[] = Object.keys(SHIP_HULLS);
-
 /** Module slots per hull. Unknown hull ⇒ 0 (graceful). */
 export function hullSlots(hull: string): number {
   return SHIP_HULLS[hull]?.slots ?? 0;
@@ -59,8 +57,6 @@ export const SHIP_MODULES: Record<string, ShipModule> = {
   thruster: { id: 'thruster', name: 'ship.module.thruster.name', icon: '»', desc: 'ship.module.thruster.desc', mods: { speed: 0.2 }, live: false },
   targeting: { id: 'targeting', name: 'ship.module.targeting.name', icon: '⊹', desc: 'ship.module.targeting.desc', mods: { attack: 0.15, defense: 0.15 }, live: false },
 };
-
-export const SHIP_MODULE_IDS: string[] = Object.keys(SHIP_MODULES);
 
 /** A player's loadout for one hull: an ordered list of equipped module ids (or `null`
  *  for an empty slot). Stackable — two `plating` is a valid, heavier choice. */

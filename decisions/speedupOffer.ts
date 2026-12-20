@@ -99,9 +99,8 @@ export interface CardStock {
   units?: number;
 }
 
-/** Какую карточку ускорения предложить у очереди (TEC-6): самую длинную, что не длиннее
- *  остатка (ничего не сгорит), а если все длиннее — самую короткую. Последние бесплатные
- *  минуты, партия без золота и пустой бюджет — карточки не предлагаются. */
+/** Карточки очереди (TEC-6). Сначала те, что укладываются в остаток, от длинной
+ * к короткой. Затем те, у которых часть времени сгорит, от короткой к длинной. */
 export function queueCardChoices(
   state: GameState, me: string, remainingHours: number, ctx: Context, cards: readonly CardStock[],
 ): CardStock[] {
@@ -115,16 +114,6 @@ export function queueCardChoices(
     if (aFits !== bFits) return aFits ? -1 : 1;
     return aFits ? b.hours - a.hours : a.hours - b.hours;
   });
-}
-
-export function cardOffer(
-  state: GameState,
-  me: string,
-  remainingHours: number,
-  ctx: Context,
-  cards: readonly CardStock[],
-): CardStock | null {
-  return queueCardChoices(state, me, remainingHours, ctx, cards)[0] ?? null;
 }
 
 /** Карточки ресурсов, которые можно применить сейчас: в бюджете и с ненулевой добычей. */

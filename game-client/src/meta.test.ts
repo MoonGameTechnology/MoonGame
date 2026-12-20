@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_STATS,
   metaLevel,
-  metaLevelProgress,
+  xpToNext,
   matchXp,
   parseMetaState,
   recordMatch,
@@ -22,7 +22,8 @@ describe('commander career — XP and cosmetic levels', () => {
     expect(metaLevel(100)).toBe(2); // 100
     expect(metaLevel(249)).toBe(2);
     expect(metaLevel(250)).toBe(3); // 100+150
-    expect(metaLevelProgress(120)).toEqual([20, 150]);
+    expect(metaLevel(120)).toBe(2);
+    expect(xpToNext(metaLevel(120))).toBe(150);
   });
 
   it('a match pays for showing up, the scoreboard and the win', () => {

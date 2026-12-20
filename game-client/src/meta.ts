@@ -64,17 +64,6 @@ export function metaLevel(xp: number): number {
   return level;
 }
 
-/** XP progress inside the current level: [earned, needed]. */
-export function metaLevelProgress(xp: number): [number, number] {
-  let level = 1;
-  let rest = Math.max(0, Math.floor(xp));
-  while (rest >= xpToNext(level)) {
-    rest -= xpToNext(level);
-    level++;
-  }
-  return [rest, xpToNext(level)];
-}
-
 /** Fold one FINISHED match into the career counters (see {@link MetaStats}).
  *  Pure: returns a new state, mutates nothing. The caller is responsible for
  *  calling it exactly once per match — the game client does that behind the same

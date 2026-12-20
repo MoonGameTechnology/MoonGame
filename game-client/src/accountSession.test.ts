@@ -176,11 +176,16 @@ describe('REFM-215 — вход или регистрация', () => {
     expect(env.status).toEqual([]);
   });
 
+  const signup = {
+    email: 'a@b.c', terms: 'test-edition', ageConfirmed: true, emailTicket: 'challenge', emailCode: '123456',
+  } as const;
+
   it('новый позывной: явная регистрация с почтой и «Аккаунт создан»', async () => {
     const { acc, env } = await boot();
     server = (url) =>
       url.endsWith('/auth/login') ? reply(401, {}) : reply(201, { token: 'T-new' });
-    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', { email: 'a@b.c', terms: 'test-edition', ageConfirmed: true, emailTicket: 'challenge', emailCode: '123456' })).toBe('T-new');
+    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', signup)).toBe('T-new');
+    expect(calls.map((c) => c.url)).toEqual([`${HTTP}/auth/register`]);
     expect(sent('/auth/register')).toEqual({
       login: 'Ivan',
       password: 'secret-pass',
@@ -189,6 +194,15 @@ describe('REFM-215 — вход или регистрация', () => {
     });
     expect(acc.sessionToken(BASE)).toBe('T-new');
     expect(env.notes).toEqual(['✔ ' + t('acc.created')]);
+  });
+
+  it.each(['login', 'register'] as const)('ответ %s без токена не создаёт сессию', async (action) => {
+    const { acc } = await boot();
+    server = () => reply(action === 'login' ? 200 : 201, {});
+    const registration = action === 'register' ? signup : undefined;
+    expect(await acc.ensureSession(BASE, 'Ivan', 'secret-pass', registration)).toBeNull();
+    expect(acc.sessionToken(BASE)).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([`${HTTP}/auth/${action}`]);
   });
 
   it('401 при входе — ошибка пароля, без скрытой регистрации', async () => {

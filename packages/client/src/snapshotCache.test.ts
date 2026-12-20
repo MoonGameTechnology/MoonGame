@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shippedGameData } from '../../../data/bundle';
-import { skirmishState } from './gameData';
+import { skirmishState } from './skirmish.fixture';
 import {
   isRestorable,
   rememberLatest,

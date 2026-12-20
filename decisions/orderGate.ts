@@ -33,11 +33,6 @@ export type OrderGate = null | typeof READY | OrderWhy;
 
 const why = (key: string, vars?: OrderWhy['vars']): OrderWhy => (vars ? { key, vars } : { key });
 
-/** Заблокирован ли приказ (а не скрыт и не готов). */
-export function isBlocked(gate: OrderGate): gate is OrderWhy {
-  return gate !== null && gate !== READY;
-}
-
 /** Что известно о базе эскадры на стоянке. `refuelLeft` — оставшийся срок заправки
  *  СТРОКОЙ (её форматирует вызывающий), `null` — заправлена. */
 export interface ParkedBase {

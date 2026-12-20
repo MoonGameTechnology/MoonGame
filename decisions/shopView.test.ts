@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CommerceOffer } from '../packages/protocol/src/commerce';
 import type { MetaRecipeView, MetaStoreOfferView } from '../packages/protocol/src/metaEconomyView';
 import {
-  adSupply,
+  adOffers,
   bestPack,
   buyState,
   defaultPick,
@@ -59,8 +59,9 @@ describe('shopView — Суверены', () => {
   });
   it('снабжение за рекламу — товар с источником rewarded_ad', () => {
     const ad = commerce('rewarded_supply', { materials: { ferroalloys: 2 } }, 'rewarded_ad');
-    expect(adSupply([...packs, ad])).toBe(ad);
-    expect(adSupply(packs)).toBeUndefined();
+    const speedup = commerce('rewarded_speedup', {}, 'rewarded_ad');
+    expect(adOffers([speedup, ...packs, ad])).toEqual([speedup, ad]);
+    expect(adOffers(packs)).toEqual([]);
   });
 });
 

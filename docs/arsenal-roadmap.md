@@ -328,9 +328,9 @@ grade/durability/origin по каждой вещи). Тогда он не под
 обоих хостах (медали и AvA — с CORP-5).
 
 **Реализация (проверено по коду).**
-- `game-client/src/arsenal.ts` — чистый модуль (без DOM): `filterArsenal`/
-  `gradesOf`/`ownedDefIds`/`parseArsenalItems` (fail-secure: битый элемент
-  выпадает, не роняет парсинг).
+- `game-client/src/arsenal.ts` разбирает инвентарь (`parseArsenalItems` пропускает
+  некорректные элементы) и находит происхождение предмета (`originOf`).
+  Каталог собирает `arsenalCatalog` в `decisions/arsenalView.ts`.
 - Хаб: вкладка «⚔ Арсенал» (паттерн «★ Прокачка» META-1 — hub-panel + таб
   нижней навигации), сетка карточек с фильтром kind/grade, кэш-first по
   позывному (`vd.arsenal.<nick>`, localStorage) — рендерится мгновенно из

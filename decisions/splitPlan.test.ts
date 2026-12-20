@@ -5,11 +5,8 @@ import {
   cargoSplit,
   clampTake,
   normalizeSlotTake,
-  normalizeTake,
-  shipCounts,
   shipTotals,
   splitSlots,
-  splitTotals,
   stepTake,
   takeable,
 } from './splitPlan';
@@ -17,29 +14,27 @@ import {
 describe('деление флота — состав', () => {
   it('стопки одного типа складываются', () => {
     expect(
-      shipCounts([
+      splitSlots([
         { unit: 'scout', count: 2 },
         { unit: 'scout', count: 3 },
       ]),
-    ).toEqual({
-      scout: 5,
-    });
+    ).toMatchObject([{ unit: 'scout', have: 5 }]);
   });
 
   it('разные типы считаются отдельно', () => {
     expect(
-      shipCounts([
+      splitSlots([
         { unit: 'scout', count: 1 },
         { unit: 'cruiser', count: 2 },
       ]),
-    ).toEqual({
-      scout: 1,
-      cruiser: 2,
-    });
+    ).toMatchObject([
+      { unit: 'scout', have: 1 },
+      { unit: 'cruiser', have: 2 },
+    ]);
   });
 
   it('пустой флот — пустой состав', () => {
-    expect(shipCounts([])).toEqual({});
+    expect(splitSlots([])).toEqual([]);
   });
 });
 
@@ -71,23 +66,31 @@ describe('деление флота — сколько уводим', () => {
 
 describe('деление флота — пересчёт под живой состав', () => {
   it('КОРАБЛИ ПОГИБЛИ — ВЧЕРАШНИЙ ОТБОР УЖИМАЕТСЯ, а не уезжает в отказ на сервере', () => {
-    expect(normalizeTake({ scout: 5 }, { scout: 2 })).toEqual({ scout: 2 });
+    const slots = splitSlots([{ unit: 'scout', count: 2 }]);
+    const key = slots[0]!.key;
+    expect(normalizeSlotTake({ [key]: 5 }, slots)).toEqual({ [key]: 2 });
   });
 
   it('тип исчез из состава — исчезает и из отбора', () => {
-    expect(normalizeTake({ scout: 3, cruiser: 1 }, { scout: 3 })).toEqual({ scout: 3 });
+    const before = splitSlots([{ unit: 'scout', count: 3 }, { unit: 'cruiser', count: 1 }]);
+    const key = before[0]!.key;
+    const take = { [key]: 3, [before[1]!.key]: 1 };
+    expect(normalizeSlotTake(take, before.slice(0, 1))).toEqual({ [key]: 3 });
   });
 
   it('новый тип во флоте начинается с нуля', () => {
-    expect(normalizeTake({}, { scout: 3 })).toEqual({ scout: 0 });
+    const slots = splitSlots([{ unit: 'scout', count: 3 }]);
+    expect(normalizeSlotTake({}, slots)).toEqual({ [slots[0]!.key]: 0 });
   });
 });
 
 describe('деление флота — итоги и подтверждение', () => {
-  const counts = { scout: 3, cruiser: 2 };
+  const slots = splitSlots([{ unit: 'scout', count: 3 }, { unit: 'cruiser', count: 2 }]);
+  const scout = slots[0]!.key;
+  const cruiser = slots[1]!.key;
 
   it('считает уходящих, всех и остающихся', () => {
-    expect(splitTotals(counts, { scout: 1, cruiser: 2 })).toEqual({
+    expect(shipTotals(slots, { [scout]: 1, [cruiser]: 2 })).toEqual({
       takeTotal: 3,
       total: 5,
       left: 2,
@@ -95,7 +98,7 @@ describe('деление флота — итоги и подтверждение
   });
 
   it('итоги тоже зажаты наличным — раздутый отбор их не сломает', () => {
-    expect(splitTotals(counts, { scout: 99 }).takeTotal).toBe(3);
+    expect(shipTotals(slots, { [scout]: 99 }).takeTotal).toBe(3);
   });
 
   it('НОЛЬ УВЕСТИ НЕЛЬЗЯ — это не деление', () => {

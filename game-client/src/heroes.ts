@@ -29,9 +29,6 @@ export function heroSlots(grade: HeroGrade): number {
   return HERO_GRADES[grade]?.slots ?? 1;
 }
 
-/** Heroes a player fields per session (the main hero + 3 others). */
-export const HERO_ROSTER_COUNT = 4;
-
 /** One selectable hero ability ("module"). `live` = its in-match effect already exists
  *  in the engine (the core heroModule); a non-live ability is designed but shows as
  *  "скоро" until the in-match hero phase wires its effect. */
@@ -99,9 +96,6 @@ export const HERO_ABILITIES: Record<string, HeroAbility> = {
     live: true,
   },
 };
-
-/** Ability ids the inventory walks (the pool keys, stable order). */
-export const HERO_ABILITY_IDS: string[] = Object.keys(HERO_ABILITIES);
 
 /** A hero in the roster: a name + grade (fixes the slot count) + ability slots (id or
  *  null), one entry per grade slot. The base +5% combat aura is implicit on every hero. */

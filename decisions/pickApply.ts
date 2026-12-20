@@ -46,8 +46,3 @@ export function pickEffect(pick: Picked | null): PickEffect {
   if (!pick) return { kind: 'clear-all' };
   return { kind: pick.kind, id: pick.id };
 }
-
-/** Гаснут ли незавершённые намерения (слияние, деление, десант) при этом выборе. */
-export function dropsIntents(effect: PickEffect): boolean {
-  return effect.kind === 'clear-all';
-}
