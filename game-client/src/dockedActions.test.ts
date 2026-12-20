@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attackOffered,
   docked,
   forecastShown,
   groundSummaryShown,
@@ -45,18 +44,6 @@ describe('strikeOffered — правило 2', () => {
   it('незахватываемая точка — пустое пространство проходное, брать там нечего', () => {
     expect(strikeOffered('p2', ME, false)).toBe(false);
     expect(strikeOffered(null, ME, false)).toBe(false);
-  });
-});
-
-describe('attackOffered — правило 7', () => {
-  it('чужой флот стоит здесь и свободен — предлагаем атаку', () => {
-    expect(attackOffered(true, true)).toBe(true);
-  });
-  it('нет чужого флота — нечего атаковать', () => {
-    expect(attackOffered(true, false)).toBe(false);
-  });
-  it('свой флот не пришвартован — предлагать нечего (правило 1 сильнее)', () => {
-    expect(attackOffered(false, true)).toBe(false);
   });
 });
 

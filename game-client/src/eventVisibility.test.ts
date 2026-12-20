@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isMine, seen, seenArc, seenTail } from './eventVisibility';
+import { isMine, seen, seenTail } from './eventVisibility';
 
 const Я = 'p1';
 
@@ -41,20 +41,5 @@ describe('журнал — хвост боя', () => {
 
   it('чужой бой под туманом не виден', () => {
     expect(seenTail(false, false)).toBe(false);
-  });
-});
-
-describe('журнал — выстрел по дуге', () => {
-  it('ХВАТИТ ОДНОГО ОПОЗНАННОГО КОНЦА: залп по видимой цели замечаешь, не зная стрелка', () => {
-    expect(seenArc(false, true)).toBe(true);
-    expect(seenArc(true, false)).toBe(true);
-  });
-
-  it('оба конца под туманом — выстрела не видно', () => {
-    expect(seenArc(false, false)).toBe(false);
-  });
-
-  it('оба конца опознаны — тем более видно', () => {
-    expect(seenArc(true, true)).toBe(true);
   });
 });

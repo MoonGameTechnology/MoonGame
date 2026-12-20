@@ -1,29 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
   canAssaultAim,
-  canAssaultFromOrbit,
   canMerge,
   canSplit,
   splitBlock,
-  uniformMode,
-  type AssaultSpot,
   type LoneFleet,
 } from './cmdAvailability';
 
-const ME = 'p1';
 const флот = (over: Partial<LoneFleet> = {}): LoneFleet => ({
   location: 'W1',
   ships: 4,
   ...over,
 });
-const точка = (over: Partial<AssaultSpot> = {}): AssaultSpot => ({
-  orbit: 'near',
-  location: 'W1',
-  worldOwner: 'p2',
-  capturable: true,
-  ...over,
-});
-
 describe('командная полоса — слияние', () => {
   it('группа сливается в один тап', () => {
     expect(canMerge(2, 5)).toBe(true);
@@ -63,32 +51,6 @@ describe('командная полоса — деление', () => {
   });
 });
 
-describe('командная полоса — штурм с орбиты', () => {
-  it('чужой захватываемый мир с ближней орбиты — можно', () => {
-    expect(canAssaultFromOrbit(точка(), ME)).toBe(true);
-  });
-
-  it('СВОЙ МИР ШТУРМОВАТЬ НЕЗАЧЕМ', () => {
-    expect(canAssaultFromOrbit(точка({ worldOwner: ME }), ME)).toBe(false);
-  });
-
-  it('ПУСТОЙ КОСМОС НЕ БЕРУТ', () => {
-    expect(canAssaultFromOrbit(точка({ capturable: false }), ME)).toBe(false);
-  });
-
-  it('С ДАЛЬНЕЙ ОРБИТЫ ДЕСАНТУ НЕ ДОТЯНУТЬСЯ', () => {
-    expect(canAssaultFromOrbit(точка({ orbit: 'far' }), ME)).toBe(false);
-  });
-
-  it('ничей мир захватываемым остаётся', () => {
-    expect(canAssaultFromOrbit(точка({ worldOwner: null }), ME)).toBe(true);
-  });
-
-  it('флот не в узле штурмовать не может', () => {
-    expect(canAssaultFromOrbit(точка({ location: null }), ME)).toBe(false);
-  });
-});
-
 describe('командная полоса — есть ли кем штурмовать', () => {
   it('десант хотя бы в одном флоте выделения — штурмовать есть кем', () => {
     expect(canAssaultAim([0, 3])).toBe(true);
@@ -103,24 +65,6 @@ describe('командная полоса — есть ли кем штурмо�
 
   it('пустое выделение штурмовать нечем', () => {
     expect(canAssaultAim([])).toBe(false);
-  });
-});
-
-describe('командная полоса — общий режим огня', () => {
-  it('ЕДИНОГЛАСИЕ — ПОКАЗЫВАЕМ РЕЖИМ', () => {
-    expect(uniformMode(['standard', 'standard'])).toBe('standard');
-  });
-
-  it('РАЗНОБОЙ — НЕЙТРАЛЬНАЯ ПОДПИСЬ: иначе кнопка врёт про часть флотов', () => {
-    expect(uniformMode(['standard', 'passive'])).toBeNull();
-  });
-
-  it('один флот — это тоже единогласие', () => {
-    expect(uniformMode(['aggressive'])).toBe('aggressive');
-  });
-
-  it('показывать нечего — тоже null', () => {
-    expect(uniformMode([])).toBeNull();
   });
 });
 

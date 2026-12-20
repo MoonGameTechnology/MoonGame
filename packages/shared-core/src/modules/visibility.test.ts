@@ -465,6 +465,7 @@ describe('optional charted space', () => {
       crossings: { A: { x: 50, y: 0 }, C: { x: 550, y: 0 } },
       trails: [{ exits: ['A', 'C'], fork: { x: 125, y: 0 } }],
     };
+    s.provinceOwners = { p1: { A: 'p1', C: 'p2' }, p2: { B: 'p2' } };
     shareRoadNetwork(s.planets);
     pinChartCells(s);
     const first = visibleState(s, 'p1', data);
@@ -476,6 +477,9 @@ describe('optional charted space', () => {
     expect(s.planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
     expect(visibleState(s, 'p2', data).planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
     expect(first.planets.C).toBeUndefined();
+    expect(first.provinceOwners).toEqual({ p1: { A: 'p1' } });
+    expect(Object.keys(first.surveyed!)).toEqual(['p1']);
+    expect(s.provinceOwners.p1?.C).toBe('p2');
     expect(first.mapGeography?.seed).not.toBe('private');
     expect(first.mapGeography?.regions[0]?.landmarks).toEqual([]);
     s.fleets.scout = { id: 'scout', owner: 'p1', location: 'B', movement: null,
@@ -490,6 +494,28 @@ describe('optional charted space', () => {
     expect(next.planets.C?.owner).toBeNull();
     s.match.status = 'ended';
     expect(visibleState(s, 'p1', data).planets.C?.owner).toBe('p2');
+  });
+
+  it('retains a radar-only fly-by at the same tick offline and live', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 10, radarScale: 1 };
+    s.planets.B!.kind = 'blind_veil';
+    s.planets.B!.position = { x: 500, y: 80 };
+    s.fleets.eye = { id: 'eye', owner: 'p1', location: null,
+      movement: { from: 'A', to: 'C', departedAt: 0, arrivesAt: 1000 },
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const radar = { ...data, units: { ...data.units, cruiser: { ...data.units.cruiser!, radarRange: 100 } } };
+    const kernel = createKernel([visibilityModule]);
+    const step = (state: GameState, t: number) => {
+      const result = kernel.advanceTo(state, { ...ctx(t), data: radar });
+      if (!result.ok) throw new Error(result.code);
+      return result.state;
+    };
+    const whole = step(s, 1000), split = step(step(s, 500), 1000);
+    expect(whole.surveyed?.p1?.B).toEqual({ kind: 'blind_veil', planetType: 'terran', at: 440 });
+    expect(whole.surveyed?.p1?.B).toEqual(split.surveyed?.p1?.B);
+    expect(whole.fog?.p1?.B).toBeUndefined();
   });
 
   it('charts a body without a signal or its neighbours, and hides ships in the veil', () => {

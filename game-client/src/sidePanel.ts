@@ -369,7 +369,7 @@ export function renderPanel(): void {
   if (!strikeAim) dropAimHint();
   // Phone: the bottom sheet covers ~50vh — when it OPENS, pan the camera so the
   // selected object is not the one thing the panel talks about yet hides.
-  // Момент открытия и величина подъёма — `sheetLift.ts` (REFM-83).
+  // После открытия измеряем панель перед расчётом сдвига в revealMobileSelection.
   if (opensNow(open, sheetWasOpen, MOBILE)) {
     requestAnimationFrame(revealMobileSelection);
   }

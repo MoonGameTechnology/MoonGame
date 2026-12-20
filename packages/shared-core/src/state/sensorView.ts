@@ -88,6 +88,7 @@ export function coverageInCircles(
       const distance = (p.position.x - c.x) ** 2 + (p.position.y - c.y) ** 2;
       if (distance > c.signature ** 2) continue;
       radar.add(p.id);
+      if (p.kind === 'blind_veil' && c.direct === 0) continue;
       if (distance <= (p.kind === 'blind_veil' ? c.direct ?? c.identify : c.identify) ** 2) {
         identify.add(p.id);
         break;

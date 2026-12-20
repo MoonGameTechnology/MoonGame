@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { setLocale, tData } from '../../localization/runtime';
 import { newGame, canOrder, data, order } from './game';
 import { networkSeats } from './matchSetup';
-import { buildBuilding, upgradeBuilding } from '../../decisions/actions';
+import { buildBuilding, buildUnit, upgradeBuilding } from '../../decisions/actions';
 import { cost } from './format';
 import { buildingLevel } from '../../packages/shared-core/src/index';
 import type { Action, GameState } from '../../packages/shared-core/src/index';
@@ -13,8 +13,10 @@ import {
   buildFx,
   buildRowState,
   buildScreenHtml,
-  unitScreenHtml,
 } from './buildScreen';
+import { hullsOfTab } from './shipyard';
+import { landerPayloads, payloadSelect } from './landerPayloads';
+import { productionCatalogTile } from './productionCatalog';
 
 // Локаль прибита к RU (как в format.test.ts): у Node нет языка браузера, рантайм
 // свалился бы в EN и утверждения по подписям поехали бы.
@@ -486,48 +488,36 @@ describe('окно юнитов — десантный челнок строит
     return { s, pid };
   }
 
-  it('ВМЕСТО ОДНОЙ КНОПКИ — по кнопке на бойца, которого ядро примет на этом мире', () => {
+  function choices(s: GameState, pid: string) {
+    return landerPayloads(s, 'p1', pid, 'landing_shuttle',
+      troop => canOrder(s, buildUnit('p1', pid, 'landing_shuttle', 1, troop)));
+  }
+
+  it('показывает только десантные части и позволяет выбрать бойца, которого примет ядро', () => {
     const { s, pid } = staged(true);
-    const out = unitScreenHtml(s, 'p1', pid, ['landing_shuttle'], probe(s), lockText);
-    expect(out).toContain('data-unit-troop="drop_infantry"');
-    expect(out).not.toContain('data-unit-troop="airborne_ifv"');
-    expect(out).not.toContain('data-unit-troop="militia"');
-    expect(out).not.toContain('data-unit-troop="tank"');
-    // Каждая предложенная кнопка — приказ, который ядро и правда примет.
-    for (const m of out.matchAll(/data-unit-troop="([^"]+)"/g)) {
-      const a = {
-        id: 'x',
-        type: 'unit.build',
-        playerId: 'p1',
-        issuedAt: 0,
-        payload: { planetId: pid, unit: 'landing_shuttle', count: 1, troop: m[1] },
-      };
-      expect(canOrder(s, a), m[1]).toBeNull();
-    }
+    const troops = choices(s, pid);
+    expect(troops.map(t => t.id).sort()).toEqual(['airborne_ifv', 'drop_infantry']);
+    const out = payloadSelect(troops, 'drop_infantry', 1, lockText);
+    expect(out).toContain('value="drop_infantry" selected');
+    expect(out).toContain('value="airborne_ifv" disabled');
+    expect(canOrder(s, buildUnit('p1', pid, 'landing_shuttle', 1, 'drop_infantry'))).toBeNull();
   });
 
-  it('НЕКОГО ПОСАДИТЬ — строка заперта кодом отказа ядра, кнопок нет', () => {
+  it('без казарм и завода нельзя выбрать бойца', () => {
     const { s, pid } = staged(false);
-    const out = unitScreenHtml(s, 'p1', pid, ['landing_shuttle'], probe(s), lockText);
-    expect(out).toContain('bw-st lock');
-    expect(out).not.toContain('data-unit-troop=');
+    const out = payloadSelect(choices(s, pid), undefined, 1, lockText);
+    expect(out).toContain('value="" disabled selected hidden');
+    expect(out).toContain('value="drop_infantry" disabled');
+    expect(out).toContain('value="airborne_ifv" disabled');
   });
 });
 
 describe('каталог юнитов окна производства — с портретами', () => {
-  // Портреты кораблей пропали, когда каталог переехал из боковой панели в это окно:
-  // строка осталась с текстовым значком (замечание владельца 2026-09-29).
-  it('у корабля и у десантного челнока в строке — портрет корпуса', () => {
+  it('у корабля и у десантного челнока в плитке — портрет корпуса', () => {
     const s = newGame();
-    const pid = Object.values(s.planets).find((p) => p.owner === 'p1')!.id;
-    const out = unitScreenHtml(s, 'p1', pid, ['frigate', 'cruiser', 'landing_shuttle'], probe(s), lockText);
-    for (const art of ['frigate', 'cruiser', 'dropship'])
-      expect(out, art).toContain(`data-ship-art="${art}"`);
-    const paintedRows = out.split('class="').slice(1).filter((attribute) => {
-      const classes = attribute.slice(0, attribute.indexOf('"')).split(' ');
-      return classes.includes('bw-item') && classes.includes('with-art');
-    });
-    expect(paintedRows).toHaveLength(3);
+    for (const [id, art] of Object.entries({ frigate: 'frigate', cruiser: 'cruiser', landing_shuttle: 'dropship' })) {
+      expect(productionCatalogTile(s, 'p1', home(s), id, id), id).toContain(`data-ship-art="${art}"`);
+    }
   });
 });
 
@@ -536,7 +526,9 @@ describe('каталог юнитов окна производства — с �
 // говорила безымянное «нужна технология».
 describe('заперто технологией — строка предлагает её изучить', () => {
   const mainGame = (): GameState => newGame({ mapId: 'duel-1', seats: networkSeats('ffa', 'duel-1') });
-  const ROSTER = Object.keys(data.units);
+  const tabs = ['ships', 'support', 'squads', 'missiles', 'infantry', 'vehicles'] as const;
+  const roster = tabs.flatMap(tab => hullsOfTab(tab));
+  const tile = (s: GameState, id: string) => productionCatalogTile(s, 'p1', home(s), id, id);
 
   it('здание и юнит называют технологию, кнопка «Исследовать» несёт её id', () => {
     const s = mainGame();
@@ -547,18 +539,17 @@ describe('заперто технологией — строка предлаг�
     expect(row).toContain('⚗ Исследовать');
     expect(row).toContain(`Нужна технология «${tData(data.technologies.spaceport_infrastructure!.name)}»`);
     expect(row).not.toContain('bw-st lock'); // безымянного замка больше нет
-    const units = unitScreenHtml(s, 'p1', pid, ['frigate'], probe(s), lockText);
+    const units = tile(s, 'frigate');
     expect(units).toContain('data-bw-tech="frigate_design"');
-    expect(units).toContain('st-tech');
+    expect(units).toContain('data-cnhull="frigate" disabled');
   });
 
   it('не предлагает изучить или заказать флагманы в обычном каталоге верфи', () => {
     const s = mainGame();
     const heroes = ['hero', 'hero_assault', 'hero_bastion', 'hero_raider'];
-    const out = unitScreenHtml(s, 'p1', home(s), [...heroes, 'frigate'], probe(s), lockText);
-    for (const id of heroes) expect(out).not.toContain(`data-unit-info="${id}"`);
-    expect(out).toContain('data-unit-info="frigate"');
-    expect(out).toContain('data-bw-tech="frigate_design"');
+    for (const id of heroes) expect(roster).not.toContain(id);
+    expect(roster).toContain('frigate');
+    expect(tile(s, 'frigate')).toContain('data-bw-tech="frigate_design"');
   });
 
   it('ПАРИТЕТ С ЯДРОМ: предложенная технология и правда снимает отказ', () => {
@@ -566,7 +557,7 @@ describe('заперто технологией — строка предлаг�
     const pid = home(s);
     const rows = [
       ...Object.keys(data.buildings).map((id) => ({ id, out: rowOf(html(s, pid), id) })),
-      ...ROSTER.map((id) => ({ id, out: unitScreenHtml(s, 'p1', pid, [id], probe(s), lockText) })),
+      ...roster.map((id) => ({ id, out: tile(s, id) })),
     ];
     let offers = 0;
     for (const { id, out } of rows) {
@@ -583,7 +574,7 @@ describe('заперто технологией — строка предлаг�
       const action =
         kind === 'building'
           ? buildBuilding('p1', pid, id)
-          : { id: 'x', type: 'unit.build', playerId: 'p1', issuedAt: 0, payload: { planetId: pid, unit: id, count: 1 } };
+          : buildUnit('p1', pid, id);
       expect(canOrder(s, action), id).toBe('E_TECH_LOCKED');
       expect(canOrder(learnt, action), `${id} после ${tech}`).not.toBe('E_TECH_LOCKED');
     }
@@ -592,37 +583,30 @@ describe('заперто технологией — строка предлаг�
 
   it('уже исследуется или стоит в очереди — кнопка так и говорит', () => {
     const s = mainGame();
-    const pid = home(s);
     s.players.p1!.technologies!.active = [{ technology: 'frigate_design', startedAt: 0, completesAt: 1 }];
     s.players.p1!.technologies!.queue = ['cruiser_design'];
-    const out = unitScreenHtml(s, 'p1', pid, ['frigate', 'cruiser'], probe(s), lockText);
+    const out = tile(s, 'frigate') + tile(s, 'cruiser');
     expect(out).toContain('⚗ Исследуется');
     expect(out).toContain('⏳ №1 в очереди');
   });
 
   it('десантный челнок заперт своей технологией, а открытый без бойцов — технологией бойца', () => {
-    // Мир — новый на каждый вопрос: проба ядра помнит ответ для того же объекта состояния.
-    const lander = (learnt: string[]) => {
-      const s = mainGame();
-      const pid = home(s);
-      s.planets[pid]!.buildings.push(
-        { type: 'spaceport', level: 1, hp: data.buildings.spaceport!.hp },
-        { type: 'barracks', level: 1, hp: data.buildings.barracks!.hp },
-      );
-      s.players.p1!.technologies!.completed.push(...learnt);
-      return unitScreenHtml(s, 'p1', pid, ['landing_shuttle'], probe(s), lockText);
-    };
-    expect(lander([])).toContain('data-bw-tech="landing_design"');
-    const open = lander(['landing_design']);
-    expect(open).toMatch(/data-bw-tech="(militia_training|drop_training|heavy_infantry_training|armored_warfare|special_operations)"/);
-    expect(open).not.toContain('data-unit-troop=');
+    const s = mainGame();
+    const pid = home(s);
+    expect(tile(s, 'landing_shuttle')).toContain('data-bw-tech="landing_design"');
+    s.players.p1!.technologies!.completed.push('landing_design');
+    expect(tile(s, 'landing_shuttle')).not.toContain('data-bw-tech="landing_design"');
+    const choices = landerPayloads(s, 'p1', pid, 'landing_shuttle',
+      troop => canOrder(s, buildUnit('p1', pid, 'landing_shuttle', 1, troop)));
+    expect(choices.find(c => c.id === 'drop_infantry')).toMatchObject({
+      code: 'E_TECH_LOCKED', research: { offer: 'drop_training' },
+    });
   });
 
-  it('технологии нет в этом матче — строка остаётся замком с причиной, кнопки в никуда нет', () => {
+  it('не предлагает исключённую из матча технологию', () => {
     const s = mainGame();
     s.techRules = { ...s.techRules!, exclude: ['frigate_design'] };
-    const out = unitScreenHtml(s, 'p1', home(s), ['frigate'], probe(s), lockText);
-    expect(out).not.toContain('data-bw-tech=');
-    expect(out).toContain('bw-st lock');
+    expect(tile(s, 'frigate')).not.toContain('data-bw-tech=');
+    expect(canOrder(s, buildUnit('p1', home(s), 'frigate'))).toBe('E_TECH_LOCKED');
   });
 });

@@ -154,15 +154,21 @@ describe('три стиля кнопок (UIX-11.1)', () => {
   });
 
   it('главные кнопки науки и производства — .btn-main', () => {
-    const src = ['techTree.ts', 'buildScreen.ts', 'shipyard.ts']
+    const src = ['techTree.ts', 'buildScreen.ts', 'productionPresentation.ts']
       .map((f) => read(`./${f}`))
       .join('\n');
-    const tags = [...src.matchAll(/<button class="(tt-take|tt-mbtn|bw-take|cn-build)[^"]*"/g)].map(
-      (m) => m[0],
-    );
-    // TT-5: «Исследовать» живёт только в окошке узла, плитки дерева кнопок не несут.
-    expect(tags.length).toBeGreaterThanOrEqual(8);
-    expect(tags.filter((tag) => !tag.includes('btn-main'))).toEqual([]);
+    // Проверяем каждое действие отдельно. Дубли соседнего экрана не должны
+    // компенсировать пропавшую кнопку верфи или один из статусов исследования.
+    const tags = [...src.matchAll(/<button class="(?:tt-take|tt-mbtn|bw-take|cn-build)\b[^"]*"[^>]*>/g)]
+      .map((m) => m[0]);
+    for (const action of ['data-go=', 'data-bw-go=', 'data-bw-up=', 'data-cnbuild']) {
+      expect(tags.some((tag) => tag.includes(action)), action).toBe(true);
+    }
+    const waiting = src.split('\n').filter((line) => line.includes('<button class="tt-mbtn') && line.includes('disabled'));
+    for (const state of ['slots-full', 'no-resources', 'running-clock', 'done']) {
+      expect(waiting.some((line) => line.includes(`tech.action.${state}`)), state).toBe(true);
+    }
+    expect(tags.filter((tag) => !/\bbtn-main\b/.test(tag))).toEqual([]);
     // «Исследовать» у запертой технологией строки — вторичная: это путь в другое окно, а
     // главная кнопка строки — «Строить», когда её откроет технология.
     expect([...src.matchAll(/<button class="bw-tech[^"]*"/g)].map((m) => m[0])).toEqual([

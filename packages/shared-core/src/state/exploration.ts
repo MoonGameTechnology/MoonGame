@@ -71,6 +71,7 @@ function trimExits(p: Planet, allowed: (id: string) => boolean): void {
 export function projectChart(state: GameState, view: GameState, viewer: string, coverage: Coverage, contacts: readonly SignatureContact[]): void {
   if (!state.match.darkFog || state.match.status === 'ended') return;
   const visited = chartedNodes(state, viewer);
+  const survey = new Map<string, ProvinceSurvey>(Object.entries(view.surveyed?.[viewer] ?? {}));
   const known = new Set([...visited, ...Object.keys(state.fog?.[viewer] ?? {}),
     ...Object.keys(state.surveyed?.[viewer] ?? {}), ...coverage.identify]);
   for (const id of coverage.radar) {
@@ -95,9 +96,8 @@ export function projectChart(state: GameState, view: GameState, viewer: string, 
     else if (p.chartCell) p.chartCell.peers = p.chartCell.peers.map(k => k && visited.has(k) ? k : null);
     const source = state.planets[id]!;
     if (arrived || (coverage.radar.has(id) && source.kind !== 'empty')) {
-      const record = ((view.surveyed ??= {})[viewer] ??= {});
-      const info = observation(coverage.radar.has(id) ? source : p, record[id]?.at ?? state.time, arrived);
-      record[id] = info;
+      const info = observation(coverage.radar.has(id) ? source : p, survey.get(id)?.at ?? state.time, arrived);
+      survey.set(id, info);
       if (info.kind) p.kind = info.kind;
       if (info.terrain) p.terrain = info.terrain;
       if (info.planetType) p.planetType = info.planetType;
@@ -114,6 +114,8 @@ export function projectChart(state: GameState, view: GameState, viewer: string, 
   }
   if (view.match.capitalObjectives) for (const [seat, obj] of Object.entries(view.match.capitalObjectives))
     if (!visited.has(obj.planetId)) delete view.match.capitalObjectives[seat];
-  if (view.provinceOwners?.[viewer]) for (const id of Object.keys(view.provinceOwners[viewer]))
-    if (!known.has(id)) delete view.provinceOwners[viewer][id];
+  if (survey.size) view.surveyed = { [viewer]: Object.fromEntries(survey) };
+  const owners = Object.entries(view.provinceOwners?.[viewer] ?? {}).filter(([id]) => known.has(id));
+  if (owners.length) view.provinceOwners = { [viewer]: Object.fromEntries(owners) };
+  else delete view.provinceOwners;
 }

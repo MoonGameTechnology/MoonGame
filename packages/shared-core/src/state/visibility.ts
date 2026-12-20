@@ -357,7 +357,7 @@ export function fleetsSeenByPosition(
     const at = fleetPosition(state, fleet);
     const cloak = fleetCloak(state, fleet, data);
     const veil = inVeil(state, fleet);
-    if (at && eyes.some((c) => inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)))) seen.add(fleet.id);
+    if (at && eyes.some((c) => (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)))) seen.add(fleet.id);
   }
   return seen;
 }
@@ -396,7 +396,7 @@ export function missileVisible(
   if (fleet.owner === viewerId) return !fleet.flight?.blindLaunch;
   const at = fleetPosition(state, fleet);
   const veil = inVeil(state, fleet);
-  return !!at && circles.some((c) => inRadius(at, c, veil ? c.direct ?? c.identify : c.identify));
+  return !!at && circles.some((c) => (!veil || c.direct !== 0) && inRadius(at, c, veil ? c.direct ?? c.identify : c.identify));
 }
 
 /** Чужие висящие патрули, которые видит зритель (SHU-6.10): круг и состав. Правила —
@@ -558,7 +558,7 @@ export function sensorCoverageOf(
         cy = c.y;
         signature2 = c.signature * c.signature;
         identify2 = c.identify * c.identify;
-        direct2 = c.direct === undefined ? identify2 : c.direct * c.direct;
+        direct2 = c.direct === 0 ? -1 : (c.direct ?? c.identify) ** 2;
         // Запас в единицу — против округления на краю квадрата; лишний мир отсеет `check`.
         const r = Math.sqrt(signature2) + 1;
         const x0 = Math.floor((c.x - r) / COVERAGE_CELL);
@@ -921,7 +921,7 @@ export function isVisibleTo(
   const at = fleetPositionAt(state, fleet, state.time);
   const veil = inVeil(state, fleet);
   return !!at && sightCircles(state, viewerId, data).some((c) =>
-    inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)));
+    (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)));
 }
 
 /**

@@ -812,7 +812,6 @@ export const ru: Record<string, string> = {
   'browser.finished': 'завершён',
   'browser.capitals': 'Захват столиц',
   'browser.find': 'Найти матч',
-  'browser.free': 'свободно',
   'browser.join': 'Войти',
   'browser.number.bad': 'Это не номер партии',
   'browser.number.find': 'Найти',
@@ -898,7 +897,6 @@ export const ru: Record<string, string> = {
   'browser.server-wait': 'Игра подключится сама, когда сервер ответит.',
   'browser.solo': 'Одиночный режим',
   'browser.solo.hint': 'Сервер не нужен — свободные места займут боты.',
-  'browser.taken': 'занято',
 
   // --- ai — Красный ИИ: условия конца матча.
   'ai.end.domination': 'доминированием в галактике',
@@ -1198,10 +1196,8 @@ export const ru: Record<string, string> = {
 
   // --- callsign — Позывные ботов.
   'build.action.build': 'Строить',
-  'build.action.no-res': 'Не хватает ресурсов',
   'build.action.queue': 'В очередь',
   'build.action.upgrade': 'Улучшить',
-  'build.lander.troop': 'Боец на борту',
   'build.cat.all': 'Все',
   'build.cat.defense': 'Оборона',
   'build.cat.economy': 'Экономика',
@@ -2258,10 +2254,6 @@ export const ru: Record<string, string> = {
   'corp.log': 'Журнал',
   'corp.log.private': 'Журнал виден главе и офицерам.',
   'corp.medals.back': 'Назад',
-  'corp.medals.clear': 'Убрать',
-  'corp.medals.empty': 'Каталог наград пуст.',
-  'corp.medals.locked': 'Не получена',
-  'corp.medals.title': 'Все награды',
   'corp.materials.title': 'Материалы корпорации',
   "corp.materials.hint": "Блоки, инженерные комплекты и командные ядра из наград участников автоматически поступают в казну после матча.",
   "corp.auto.result": "В казну «{name}»",
@@ -3764,7 +3756,6 @@ export const ru: Record<string, string> = {
   "hero.person.reserve": "Флагман в резерве",
   'hero.person.ship-stats': 'Характеристики флагмана с модулями',
   'hero.ability.annihilate.desc': 'Превращает вражескую планету в пределах 500 в мёртвый мир. Требуется война. Столицы защищены. Общая перезарядка всех ваших героев — 48 ч.',
-  'hero.ability.annihilate.name': 'Аннигиляция',
   'hero.ability.boarding-translocation.desc':
     'Пассивно. Герой выходит отдельным флотом рядом с вашим флотом. Для высадки флот должен стоять в выбранном узле при заказе и при завершении мобилизации.',
   'hero.ability.bulwark.desc':
@@ -3772,7 +3763,6 @@ export const ru: Record<string, string> = {
   'hero.ability.bulwark.name': 'Бастион',
   'hero.ability.corridor.desc':
     'Дальность 425. Новый путь доступен только флоту героя. На обычном пути все ваши флоты получают +50% к скорости. Действует до прохода героя или 6 ч.',
-  'hero.ability.corridor.name': 'Коридор',
   'hero.ability.decoy-signal.desc':
     'Подделывает радарный контакт: узел на дальности до 400 читается чужими радарами как занятый, сигнатура 8, на 4 часа. Рассыпается, когда противник подходит вплотную.',
   'hero.ability.diplomatic-landing.desc':
@@ -3784,10 +3774,8 @@ export const ru: Record<string, string> = {
     'Боевой клич: +10% к урону своих флотов в радиусе 42 от героя на 2 часа. У «Сбора» и «Бастиона» общая перезарядка.',
   'hero.ability.rally.name': 'Сбор',
   'hero.ability.recall.desc': 'Переносит весь флот героя в вашу столицу, если вы её контролируете.',
-  'hero.ability.recall.name': 'Отзыв',
   'hero.ability.scan.desc':
     'Раскрывает туман в радиусе 250 вокруг цели на дальности до 400, на 3 часа.',
-  'hero.ability.scan.name': 'Разведка',
   'hero.ability.warp-jump.desc':
     'Переносит весь флот героя с десантом в узел на дальности до 350, в том числе сквозь туман. Учитывает право прохода. Недоступен в бою.',
   'hero.arch.commander': 'Командир',
@@ -5173,19 +5161,6 @@ export const ru: Record<string, string> = {
   'settings.title': 'Настройки',
 
   // --- ship — Корабли: корпуса и модули (имя + описание).
-  'ship.hull.cruiser': 'Крейсер',
-  'ship.hull.carrier': 'Носитель',
-  'ship.hull.scout_drone': 'Скаут-дрон',
-  'ship.module.battery.desc': '+30% к атаке.',
-  'ship.module.battery.name': 'Батарея',
-  'ship.module.plating.desc': '+25% HP корпуса.',
-  'ship.module.plating.name': 'Броня',
-  'ship.module.shield.desc': '+30% к обороне.',
-  'ship.module.shield.name': 'Щит',
-  'ship.module.targeting.desc': '+15% к атаке и обороне.',
-  'ship.module.targeting.name': 'Наведение',
-  'ship.module.thruster.desc': '+20% к скорости.',
-  'ship.module.thruster.name': 'Двигатель',
 
   // --- side — Боковая панель матча: конвейеры, карточка флота, бой, досье мира, вкладки гарнизона.
   'side.arch.combat': 'боевые',

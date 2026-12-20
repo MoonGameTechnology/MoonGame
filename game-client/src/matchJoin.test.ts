@@ -293,7 +293,15 @@ describe('REFM-217 — выбор места', () => {
     expect(overlay().style.display).toBe('none');
     expect(calls).toEqual([
       ['openSetup', 'hub'],
-      ['enterNetSetup', 'm1', 'nexus', entryOffer(seats)],
+      ['enterNetSetup', 'm1', 'nexus', {
+        free: 2,
+        houses: ['veyr', 'azure'],
+        worlds: [
+          { slot: 'p1', planetId: 'C0R1', faction: 'veyr', taken: true },
+          { slot: 'p2', planetId: 'C1R1', faction: 'veyr', taken: false },
+          { slot: 'p3', planetId: 'C2R1', faction: 'azure', taken: false },
+        ],
+      }],
     ]);
     expect(fetched).toEqual([{ url: `${HTTP}/matches/m1/seats?nick=Orion`, auth: undefined }]);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGameData, type Fleet, type GameState } from '../packages/shared-core/src/index';
-import { fleetAloftPlaces, fleetHolds, fleetMachinePlaces, holdBadgePosition, holdProgress } from './fleetHolds';
+import { fleetAloftPlaces, fleetHolds, fleetMachinePlaces, holdProgress } from './fleetHolds';
 
 const data = parseGameData({
   version: '0.1.0',
@@ -34,29 +34,6 @@ const data = parseGameData({
   },
 });
 
-describe('hold badge placement', () => {
-  it('keeps the entire horizontal badge outside a narrow orbit in every quadrant', () => {
-    const width = 80,
-      height = 36,
-      radius = 15.5;
-    for (let i = 0; i < 24; i++) {
-      const angle = (i * Math.PI) / 12;
-      const nx = Math.cos(angle),
-        ny = Math.sin(angle);
-      const ship = { x: nx * radius, y: ny * radius };
-      const box = holdBadgePosition(ship, { x: 0, y: 0 }, width, height);
-      for (const x of [box.x, box.x + width])
-        for (const y of [box.y, box.y + height])
-          expect((x - ship.x) * nx + (y - ship.y) * ny).toBeGreaterThanOrEqual(18 - 1e-9);
-    }
-  });
-
-  it('keeps an in-flight reading below the ship and handles coincident anchors', () => {
-    const ship = { x: 40, y: 50 };
-    expect(holdBadgePosition(ship, null, 60, 30)).toEqual({ x: 10, y: 68 });
-    expect(holdBadgePosition(ship, ship, 60, 30)).toEqual({ x: 10, y: 68 });
-  });
-});
 const fleet = (over: Partial<Fleet> = {}): Fleet => ({
   id: 'f',
   owner: 'p',
