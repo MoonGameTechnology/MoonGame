@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_SELECTION, selectFleets, toggleInSelection } from './fleetSelection';
+import { selectFleets, toggleInSelection } from './fleetSelection';
 
 const своё = (id: string): boolean => id.startsWith('my');
 
@@ -33,7 +33,7 @@ describe('что значит выделить флот', () => {
   });
 
   it('пустой список — пустое выделение', () => {
-    expect(selectFleets([], своё)).toEqual(NO_SELECTION);
+    expect(selectFleets([], своё)).toEqual({ picked: [], single: null, inspect: null });
   });
 
   it('порядок выделенных сохраняется — им подписаны строки списка группы', () => {
@@ -83,7 +83,7 @@ describe('Ctrl-клик по флоту', () => {
   });
 
   it('с пустого выделения набирается первый флот', () => {
-    expect(toggleInSelection(NO_SELECTION, 'my1', своё)).toEqual(['my1']);
+    expect(toggleInSelection(selectFleets([], своё), 'my1', своё)).toEqual(['my1']);
   });
 
   it('повторов в наборе не появляется', () => {

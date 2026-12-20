@@ -44,9 +44,6 @@ export interface Selection {
   inspect: string | null;
 }
 
-/** Пустое выделение — им же гасится и выбор мира (правило 3). */
-export const NO_SELECTION: Selection = { picked: [], single: null, inspect: null };
-
 /** Выделение из списка: только своё (правило 1), «текущий» — если он один (правило 2),
  *  одинокий чужой — на осмотр (правило 6). */
 export function selectFleets(ids: readonly string[], mine: (id: string) => boolean): Selection {

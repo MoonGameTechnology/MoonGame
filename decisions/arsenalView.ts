@@ -1,6 +1,5 @@
 import {
   moduleAllowed,
-  SHIP_SLOT_TYPES,
   type ArsenalItem,
   type GameData,
 } from '../packages/shared-core/src/index';
@@ -9,7 +8,6 @@ import type {
   MetaRecipeView,
   MetaSeasonView,
 } from '../packages/protocol/src/metaEconomyView';
-import { splitSupport } from './supportShips';
 
 /**
  * «Арсенал» хаба (переделка по макету, заказ владельца 2026-10-19): что экран показывает и
@@ -63,11 +61,6 @@ export function fitsOf(
   };
 }
 
-/** Модули из `modules`, которые несёт корабль, — в порядке каталога. */
-export function modulesFor(hull: string, modules: readonly string[], data: GameData): string[] {
-  return modules.filter((m) => hullCarries(hull, m, data));
-}
-
 /** Правило 1: корабли и модули, которые перечисляет арсенал, в порядке каталога. */
 export function arsenalCatalog(input: {
   starter: readonly StarterEntry[];
@@ -88,28 +81,6 @@ export function arsenalCatalog(input: {
     (id) => listed.has(id) || carriers.some((h) => hullCarries(h, id, data)),
   );
   return { hulls, modules };
-}
-
-/** Отсеки корабля по типам, в порядке верфи; универсальные — последними. */
-export function hullBays(unit: string, data: GameData): Array<{ slot: string; count: number }> {
-  const slots = data.units[unit]?.slots;
-  if (!slots) return [];
-  return [...SHIP_SLOT_TYPES, 'universal' as const]
-    .map((slot) => ({ slot, count: slots[slot] ?? 0 }))
-    .filter((b) => b.count > 0);
-}
-
-export type HullGroup = 'line' | 'support' | 'shuttles';
-
-/** Корабли группами вкладок «Производства»: боевые, поддержка, шаттлы. */
-export function hullGroups(
-  hulls: readonly string[],
-  data: GameData,
-): Array<{ group: HullGroup; ids: string[] }> {
-  const split = splitSupport(hulls, data);
-  return (['line', 'support', 'shuttles'] as const)
-    .map((group) => ({ group, ids: split[group] }))
-    .filter((g) => g.ids.length > 0);
 }
 
 /** Копии одного предмета, самая свежая первой. */

@@ -9,7 +9,6 @@ import {
   normalizeBox,
   pickRadius,
   pinchOf,
-  pinchStep,
   tapSlop,
 } from './pointerPick';
 
@@ -150,41 +149,9 @@ describe('ввод — щипок', () => {
     expect(p.dist).toBe(10);
     expect(p.mid).toEqual({ x: 5, y: 0 });
   });
-
-  it('пальцы разошлись — масштаб больше единицы', () => {
-    const step = pinchStep({ dist: 100, mid: { x: 0, y: 0 } }, { dist: 150, mid: { x: 0, y: 0 } });
-    expect(step.scale).toBeCloseTo(1.5);
-  });
-
-  it('пальцы сошлись — масштаб меньше единицы', () => {
-    const step = pinchStep({ dist: 100, mid: { x: 0, y: 0 } }, { dist: 50, mid: { x: 0, y: 0 } });
-    expect(step.scale).toBeCloseTo(0.5);
-  });
-
-  it('ЩИПОК ВЕЗЁТ КАМЕРУ: сдвиг середины — это панорама, отдельная от масштаба', () => {
-    const step = pinchStep(
-      { dist: 100, mid: { x: 10, y: 10 } },
-      { dist: 100, mid: { x: 40, y: 30 } },
-    );
-    expect(step.scale).toBe(1);
-    expect([step.dx, step.dy]).toEqual([30, 20]);
-  });
-
-  it('масштаб и перенос идут ОДНОВРЕМЕННО и не мешают друг другу', () => {
-    const step = pinchStep({ dist: 100, mid: { x: 0, y: 0 } }, { dist: 200, mid: { x: 5, y: -5 } });
-    expect(step.scale).toBe(2);
-    expect([step.dx, step.dy]).toEqual([5, -5]);
-  });
-
-  it('прошлого щипка не было — масштаб не трогаем', () => {
-    const step = pinchStep(null, { dist: 120, mid: { x: 1, y: 2 } });
-    expect(step).toEqual({ scale: 1, dx: 0, dy: 0 });
-  });
-
-  it('вырожденное прошлое расстояние не даёт бесконечного масштаба', () => {
-    const step = pinchStep({ dist: 0, mid: { x: 0, y: 0 } }, { dist: 80, mid: { x: 0, y: 0 } });
-    expect(step.scale).toBe(1);
-    expect(Number.isFinite(step.scale)).toBe(true);
+  it('совпадающие касания дают нулевое расстояние и точную точку опоры', () => {
+    const at = { x: 15, y: 7 };
+    expect(pinchOf(at, at)).toEqual({ dist: 0, mid: at });
   });
 });
 

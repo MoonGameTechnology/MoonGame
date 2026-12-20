@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { shippedGameData } from '../data/bundle';
-import { createInitialState, type Fleet, type GameState } from '../packages/shared-core/src/index';
-import { minelayerOffer, ownInstallations, ownMinefields } from './minefields';
+import { createInitialState, isMineFleet, mineFleetVisible, type Fleet, type GameState } from '../packages/shared-core/src/index';
+import { mineCard } from './mineCard';
+import { minelayerOffer, ownInstallations } from './minefields';
 
 const data = shippedGameData();
 
@@ -54,19 +55,21 @@ describe('SM-3.5 — кнопка «Поставить мины» и свои п
     });
   });
 
-  it('на карте только свои мины-отряды с зарядами', () => {
-    const mine = (id: string, owner: string, count: number): Fleet => ({
-      id, owner, location: 'N', movement: null, traits: [], battleId: null,
-      units: [{ unit: 'mine', count, modules: ['mine_layer'] }],
+  it('свои мины видны без разведки, карточка показывает оставшиеся заряды', () => {
+    const mine = (id: string, owner: string, count: number): Fleet => fleet({
+      id, owner, units: [{ unit: 'mine', count, modules: ['mine_layer'] }],
     });
-    const s = state({
-      fleets: { 'm:b': mine('m:b', 'p1', 2), 'm:a': mine('m:a', 'p1', 1), 'm:c': mine('m:c', 'p2', 3), F: fleet() },
-    });
-    expect(ownMinefields(s, 'p1', data)).toEqual([
-      { fleetId: 'm:a', charge: 1 },
-      { fleetId: 'm:b', charge: 2 },
-    ]);
-    expect(ownMinefields(state(), 'p1', data)).toEqual([]);
+    const a = mine('m:a', 'p1', 1);
+    const b = mine('m:b', 'p1', 2);
+    const enemy = mine('m:c', 'p2', 3);
+    const s = state({ fleets: { [a.id]: a, [b.id]: b, [enemy.id]: enemy } });
+    expect(isMineFleet(fleet(), data)).toBe(false);
+    expect(isMineFleet(a, data)).toBe(true);
+    expect(mineFleetVisible(s, a, 'p1', data)).toBe(true);
+    expect(mineFleetVisible(s, enemy, 'p1', data)).toBe(false);
+    expect(mineCard(a, data).charges).toBe(1);
+    expect(mineCard(b, data).charges).toBe(2);
+    expect(data.units.mine!.signature).toBeLessThan(data.units.cruiser!.signature);
   });
 });
 

@@ -73,9 +73,6 @@ export const OPEN_SPREAD = 1.15;
 export const INHABITANT_SPREAD = 1.25;
 /** Range of the galaxy radius against the reference board. */
 export const PROVINCE_SCALE = [0.88, 1.12] as const;
-/** Province corridor of a board (`data/mapgen.json`); a layout outside is a bad roll. */
-export const provincesOf = (id: GeneratedMap): readonly [number, number] =>
-  MAPGEN.boards[id]!.provinces;
 const OPEN: Axial[] = [
   [0, 0],
   [1, 0],

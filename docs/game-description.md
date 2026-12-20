@@ -109,7 +109,7 @@
 _Сверено с кодом 2026-11-09: ресурсы — `data/resources.json`; технологии — `techRules` карт
 в `data/maps/*.json` и `data/technologies.json`; учёные — `data/scientists.json` и
 `game-client/src/sciPick.ts`; корпуса верфи — `game-client/src/productionRoster.ts`; модули —
-`data/modules.json`; герои — `data/heroes.json`, `HERO_ROSTER_COUNT`; карты, места и пороги —
+`data/modules.json`; герои — `data/heroes.json`, `DEFAULT_HEROES` в `game-client/src/heroes.ts`; карты, места и пороги —
 `game-client/src/mapCatalog.ts`; сеть — `game-client/netserver.ts` и `deploy/README.md`
 (`AI_GRACE_MS`); корпорации, аукцион, арсенал — регистрация API в `game-client/netserver.ts`;
 push — UIX-4.3/UIX-4.4 и ONB-5 в

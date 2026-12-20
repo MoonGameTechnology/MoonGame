@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildLabel, checkForUpdate, checkForUpdateDetailed, currentBuild, isNewer, isTrustedApkUrl, openSignedVersion, parseVersion, VERSION_URL, type UpdateInfo } from './updater';
+import { buildLabel, checkForUpdateDetailed, currentBuild, isNewer, isTrustedApkUrl, openSignedVersion, parseVersion, VERSION_URL, type UpdateInfo } from './updater';
 const g = globalThis as { __BUILD__?: unknown };
 const root = 'https://playaverion.com/downloads/android';
 const apkSha256 = 'a'.repeat(64);
@@ -68,12 +68,17 @@ describe('signed by CI, not trusted because of the host', () => {
 describe('optional update, never a boot dependency', () => {
   it('checks only our server and bypasses caches without cookies', async () => {
     g.__BUILD__ = { versionCode: 41, sha: 'abc1234' }; const fetcher = await fetchSigned();
-    expect((await checkForUpdate(fetcher, keys.publicKey))?.versionCode).toBe(42);
+    expect(await checkForUpdateDetailed(fetcher, keys.publicKey)).toMatchObject({
+      kind: 'update', local: 41, info: { versionCode: 42 },
+    });
     expect(fetcher).toHaveBeenCalledWith(VERSION_URL, expect.objectContaining({ cache: 'no-store', credentials: 'omit', redirect: 'error' }));
     expect(VERSION_URL).toBe(`${root}/alpha/latest.json`);
   });
   it.each([42, 43])('equal or older remote does not prompt (%s)', async (versionCode) => {
-    g.__BUILD__ = { versionCode }; expect(await checkForUpdate(await fetchSigned(), keys.publicKey)).toBeNull();
+    g.__BUILD__ = { versionCode };
+    expect(await checkForUpdateDetailed(await fetchSigned(), keys.publicKey)).toEqual({
+      kind: 'current', local: versionCode, remote: 42,
+    });
   });
   it('browser and store APK never fetch sideload updates', async () => {
     const fetcher = await fetchSigned(); expect(await checkForUpdateDetailed(fetcher)).toEqual({ kind: 'dormant' });
@@ -82,7 +87,7 @@ describe('optional update, never a boot dependency', () => {
   });
   it('network failure is harmless and diagnosable', async () => {
     g.__BUILD__ = { versionCode: 1 }; const bad = vi.fn(async () => { throw Error('offline'); });
-    expect((await checkForUpdateDetailed(bad)).kind).toBe('offline'); expect(await checkForUpdate(bad)).toBeNull();
+    expect(await checkForUpdateDetailed(bad)).toEqual({ kind: 'offline', error: 'E_UPDATE_UNAVAILABLE' });
   });
   it('keeps HTTP failure distinct from current', async () => {
     g.__BUILD__ = { versionCode: 1 };
@@ -95,7 +100,9 @@ describe('optional update, never a boot dependency', () => {
   it('aborts a hanging request instead of holding boot forever', async () => {
     vi.useFakeTimers(); g.__BUILD__ = { versionCode: 1 };
     const fetcher: typeof fetch = vi.fn((_url, init) => new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(Error('timeout')))));
-    const result = checkForUpdate(fetcher); await vi.advanceTimersByTimeAsync(5000); expect(await result).toBeNull();
+    const result = checkForUpdateDetailed(fetcher);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await result).toEqual({ kind: 'offline', error: 'E_UPDATE_UNAVAILABLE' });
   });
 });
 it('reads optional versionName and rejects invalid installed version codes', () => {

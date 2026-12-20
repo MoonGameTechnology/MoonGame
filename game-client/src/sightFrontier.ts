@@ -281,11 +281,6 @@ function nextArc(arcs: readonly EdgeArc[], onCircle: readonly number[][], i: num
   return gap(any) < LOOP_GAP ? any : -1;
 }
 
-/** Есть ли что рисовать в тире (правило 4). */
-export function frontierShown(circles: readonly ScreenCircle[]): boolean {
-  return unionArcs(circles, 0).length > 0;
-}
-
 /** Рисовать ли собственное кольцо такого экранного радиуса (правило 7). */
 export function ownRingShown(radius: number): boolean {
   return radius > 0;

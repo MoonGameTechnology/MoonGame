@@ -4,8 +4,6 @@ import {
   heroSlots,
   HERO_GRADES,
   HERO_ABILITIES,
-  HERO_ABILITY_IDS,
-  HERO_ROSTER_COUNT,
   DEFAULT_HEROES,
   type HeroGrade,
   type HeroLoadout,
@@ -50,13 +48,13 @@ describe('hero roster model — loadout = grade slots ("modules") + base aura', 
   });
 
   it('the live abilities are exactly the ones the engine implements (built-ins + heroEffects providers)', () => {
-    const live = HERO_ABILITY_IDS.filter((id) => HERO_ABILITIES[id]!.live).sort();
+    const live = Object.keys(HERO_ABILITIES).filter((id) => HERO_ABILITIES[id]!.live).sort();
     // corridor/annihilate = heroModule built-ins; rally/bulwark/recall/scan = hero.effect.* providers.
     expect(live).toEqual(['annihilate', 'bulwark', 'corridor', 'rally', 'recall', 'scan']);
   });
 
   it('the default roster is the main hero + 3 others; the corridor slot waits for the tree', () => {
-    expect(DEFAULT_HEROES).toHaveLength(HERO_ROSTER_COUNT);
+    expect(DEFAULT_HEROES).toHaveLength(4);
     expect(DEFAULT_HEROES.filter((h) => h.grade === 'main')).toHaveLength(1); // exactly one main
     for (const h of DEFAULT_HEROES) {
       expect(h.abilities).toHaveLength(heroSlots(h.grade)); // one entry per grade slot
@@ -76,7 +74,7 @@ describe('hero roster model — loadout = grade slots ("modules") + base aura', 
   });
 
   it('every ability in the pool carries complete, displayable metadata', () => {
-    for (const id of HERO_ABILITY_IDS) {
+    for (const id of Object.keys(HERO_ABILITIES)) {
       const a = HERO_ABILITIES[id]!;
       expect(a.id).toBe(id);
       expect(a.name.length).toBeGreaterThan(0);

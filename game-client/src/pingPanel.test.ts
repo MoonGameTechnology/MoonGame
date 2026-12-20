@@ -12,7 +12,6 @@ import {
   pingRecipients,
   pingRows,
   toggleHidden,
-  visiblePingLocs,
 } from './pingPanel';
 
 const ME = 'p1';
@@ -89,9 +88,11 @@ describe('PING-PANEL — сокрытие ЛОКАЛЬНОЕ', () => {
     expect(toggleHidden(after, 'B').has('B')).toBe(true); // туда-обратно
   });
 
-  it('карта рисует активные МИНУС спрятанные', () => {
-    expect(visiblePingLocs(FEED, ME, new Set())).toEqual(['A', 'B']);
-    expect(visiblePingLocs(FEED, ME, new Set(['A']))).toEqual(['B']);
+  it('локальное скрытие меняет только видимость выбранной метки', () => {
+    const visibility = (hidden: Set<string>) =>
+      pingRows(FEED, ME, hidden).map((row) => [row.loc, row.hidden]);
+    expect(visibility(new Set())).toEqual([['A', false], ['B', false]]);
+    expect(visibility(new Set(['A']))).toEqual([['A', true], ['B', false]]);
   });
 });
 

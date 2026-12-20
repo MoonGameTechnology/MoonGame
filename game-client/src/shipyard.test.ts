@@ -8,11 +8,10 @@ import { cost as priceHtml, fmtDur, fmtEta, displayUnit } from './format';
 import { act, buildShip, buildUnit } from '../../decisions/actions';
 import { data } from './gameData';
 import type { Action, ArsenalItem, GameState } from '../../packages/shared-core/src/index';
-import { matchUnitHours } from '../../packages/shared-core/src/index';
+import { matchUnitHours, unitBuildSiteBlocker } from '../../packages/shared-core/src/index';
 import {
   statBarHtml,
   originTagHtml,
-  ownedHullsOf,
   normalizeDraft,
   loadoutPaneHtml,
   orderBarHtml,
@@ -24,7 +23,6 @@ import {
   YARD_GROUND_HULLS,
   groundHullsOf,
   hullsOfTab,
-  buildSites,
   STAT_KEY,
   selectedBay,
   repeatOrderHtml,
@@ -191,20 +189,29 @@ describe('верфь — метка «откуда» (LARS-4)', () => {
 });
 
 describe('верфь — что игроку разрешено строить (ARS-5)', () => {
-  it('без снимка арсенала ограничений нет (обычный матч, боты)', () => {
-    expect(ownedHullsOf(rich(), 'p1', YARD_HULLS)).toEqual(YARD_HULLS);
+  function catalog(s: GameState) {
+    const draft = normalizeDraft(s, 'p1', draftOf(), YARD_HULLS);
+    return loadoutPaneHtml(s, 'p1', draft, YARD_HULLS, view);
+  }
+
+  it('без снимка арсенала стартовые корпуса доступны', () => {
+    const html = catalog(rich());
+    expect(html).toContain('data-cnhull="frigate">');
+    expect(html).toContain('data-cnhull="scout">');
   });
 
-  it('со снимком остаются только собственные корпуса', () => {
+  it('со снимком можно выбрать свой корпус, остальные видны с выключенной кнопкой', () => {
     const s = rich();
     s.players.p1!.arsenal = { hulls: ['scout'], modules: [] };
-    expect(ownedHullsOf(s, 'p1', YARD_HULLS)).toEqual(['scout']);
+    const html = catalog(s);
+    expect(html).toContain('data-cnhull="scout">');
+    expect(html).toContain('data-cnhull="frigate" disabled');
   });
 
-  it('ни одного своего корпуса — панель честно пустая, а не пустой конструктор', () => {
+  it('пустой арсенал не скрывает каталог', () => {
     const s = rich();
     s.players.p1!.arsenal = { hulls: [], modules: [] };
-    expect(loadoutPaneHtml(s, 'p1', draftOf(), YARD_HULLS, view)).toContain('data-cnhull="frigate"');
+    expect(catalog(s)).toContain('data-cnhull="frigate" disabled');
   });
 });
 
@@ -858,32 +865,21 @@ describe('ROS-0.2 + ROS-3.1 — «Производство»: пять типо�
     expect(hullsOfTab('squads')).toContain('landing_shuttle');
   });
 
-  it('МЕСТО ЗАКАЗА СПРАШИВАЕТСЯ У ЯДРА: без казарм пехоту заказать негде', () => {
-    // YARD-1: стартовый мир несёт ВЕРФЬ, и только её. Корабль заложить можно; челнок,
-    // пехота и техника ждут своего здания — порта, казарм, завода. Ровно так же ответит
-    // и ядро: экран не держит второй копии этих правил.
+  it.each([
+    ['cruiser', null, 'shipyard'],
+    ['interceptor', 'E_NO_PORT', 'spaceport'],
+    ['militia', 'E_NO_BARRACKS', 'barracks'],
+    ['tank', 'E_NO_FACTORY', 'factory'],
+  ] as const)('место заказа %s определяется зданием на выбранной планете', (unit, blocker, building) => {
     const s = rich();
-    expect(buildSites(s, 'p1', 'cruiser').length).toBeGreaterThan(0);
-    expect(buildSites(s, 'p1', 'interceptor')).toEqual([]);
-    expect(buildSites(s, 'p1', 'militia')).toEqual([]);
-    expect(buildSites(s, 'p1', 'tank')).toEqual([]);
-  });
-
-  it('построил космопорт — появилось место для челноков, но не для пехоты', () => {
-    const s = withBuilding(rich(), 'spaceport');
-    expect(buildSites(s, 'p1', 'interceptor').length).toBe(1);
-    expect(buildSites(s, 'p1', 'militia')).toEqual([]);
-  });
-
-  it('построил казармы — появилось место для пехоты, но не для техники', () => {
-    const s = withBuilding(rich(), 'barracks');
-    expect(buildSites(s, 'p1', 'militia').length).toBe(1);
-    expect(buildSites(s, 'p1', 'tank')).toEqual([]);
-  });
-
-  it('построил завод — появилось место для техники', () => {
-    const s = withBuilding(rich(), 'factory');
-    expect(buildSites(s, 'p1', 'tank').length).toBe(1);
+    const planet = Object.values(s.planets).find((p) => p.owner === 'p1')!;
+    expect(unitBuildSiteBlocker(planet, data.units[unit]!, data)).toBe(blocker);
+    if (blocker) {
+      withBuilding(s, building);
+      expect(unitBuildSiteBlocker(planet, data.units[unit]!, data)).toBeNull();
+      const other = unit === 'militia' ? 'tank' : 'militia';
+      expect(unitBuildSiteBlocker(planet, data.units[other]!, data)).not.toBeNull();
+    }
   });
 
   it('«нет подходящего места» показывается ИМЕННО ТАМ, где род не производится', () => {

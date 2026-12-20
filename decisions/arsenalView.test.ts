@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shippedGameData } from '../data/bundle';
-import type { ArsenalItem } from '../packages/shared-core/src/index';
+import { loadoutBays, type ArsenalItem } from '../packages/shared-core/src/index';
 import type {
   MetaDropOddsView,
   MetaRecipeView,
@@ -14,11 +14,8 @@ import {
   defaultModule,
   dropOdds,
   fitsOf,
-  hullBays,
   hullCarries,
-  hullGroups,
   isLastCopy,
-  modulesFor,
   percent,
   recipeProgress,
   seasonWays,
@@ -47,6 +44,17 @@ describe('arsenalView — каталог', () => {
 
   it('у корабля и модуля не бывает одного id: владение ищется по defId', () => {
     expect(Object.keys(data.units).filter((id) => id in data.modules)).toEqual([]);
+  });
+
+  it('две копии предмета дают одну карточку в нужной категории', () => {
+    const items = ['1', '2'].flatMap((itemId) => [
+      item({ itemId: 'h' + itemId, kind: 'hull', defId: 'cruiser' }),
+      item({ itemId: 'm' + itemId, defId: 'targeting_array' }),
+    ]);
+    const catalog = arsenalCatalog({ starter: [], items, data });
+    expect(catalog.hulls).toEqual(['cruiser']);
+    expect(catalog.modules.filter((m) => m === 'targeting_array')).toHaveLength(1);
+    expect(catalog.modules).not.toContain('cruiser');
   });
 
   it('корабли — стартовый набор аккаунта, в его порядке', () => {
@@ -80,8 +88,9 @@ describe('arsenalView — каталог', () => {
       data,
     });
     expect(withReward.hulls.at(-1)).toBe('pirate_cruiser');
-    for (const m of modulesFor('pirate_cruiser', Object.keys(data.modules), data))
-      expect(withReward.modules, m).toContain(m);
+    for (const m of Object.keys(data.modules)) {
+      if (hullCarries('pirate_cruiser', m, data)) expect(withReward.modules, m).toContain(m);
+    }
   });
 
   it('модуль в коллекции попадает в каталог, даже если ни один корабль игрока его не несёт', () => {
@@ -129,32 +138,17 @@ describe('arsenalView — совместимость', () => {
     });
   });
 
-  it('модули корабля — в порядке каталога, без чужих', () => {
-    expect(modulesFor('scout', ['cargo_bay', 'compact_radar', 'radar_module'], data)).toEqual([
-      'compact_radar',
-    ]);
-  });
-});
-
-describe('arsenalView — группы', () => {
-  it('отсеки корабля по типам, универсальные последними, пустые не показываются', () => {
-    expect(hullBays('cruiser', data)).toEqual([
-      { slot: 'weapon', count: 1 },
-      { slot: 'defense', count: 1 },
-      { slot: 'utility', count: 1 },
-    ]);
-    expect(hullBays('heavy_cruiser', data)).toEqual([{ slot: 'universal', count: 4 }]);
-    expect(hullBays('landing_shuttle', data)).toEqual([]);
-    expect(hullBays('ghost', data)).toEqual([]);
+  it('разведчик несёт компактный радар, но не большой радар или грузовой отсек', () => {
+    expect(hullCarries('scout', 'compact_radar', data)).toBe(true);
+    expect(hullCarries('scout', 'radar_module', data)).toBe(false);
   });
 
-  it('корабли по вкладкам «Производства», пустая группа не показывается', () => {
-    expect(hullGroups(['cruiser', 'scout', 'bomber'], data)).toEqual([
-      { group: 'line', ids: ['cruiser'] },
-      { group: 'support', ids: ['scout'] },
-      { group: 'shuttles', ids: ['bomber'] },
-    ]);
-    expect(hullGroups(['cruiser'], data).map((g) => g.group)).toEqual(['line']);
+  it('отсеки из каталога совпадают с раскладкой верфи', () => {
+    const bays = (id: string) => loadoutBays(data.units[id]!.slots, [], data).map((bay) => bay.type);
+    expect(bays('cruiser')).toEqual(['weapon', 'defense', 'utility']);
+    expect(bays('heavy_cruiser')).toEqual(Array(4).fill('universal'));
+    expect(bays('landing_shuttle')).toEqual([]);
+    expect(hullCarries('ghost', 'targeting_array', data)).toBe(false);
   });
 });
 

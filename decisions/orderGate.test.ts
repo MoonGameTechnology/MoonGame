@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   READY,
   aloftSquadronGates,
-  isBlocked,
   loadGate,
   parkedSquadronGates,
   readyFirst,
@@ -123,7 +122,14 @@ describe('orderGate — эскадра в воздухе', () => {
 
 describe('readyFirst', () => {
   it('готовые раньше заблокированных, порядок внутри групп сохраняется', () => {
-    const items = [READY, { key: 'a' }, READY, { key: 'b' }] as const;
-    expect(readyFirst(items, isBlocked)).toEqual([READY, READY, { key: 'a' }, { key: 'b' }]);
+    const items = [
+      { id: 'a', why: { key: 'blocked' } },
+      { id: 'b' },
+      { id: 'c', why: { key: 'busy' } },
+      { id: 'd' },
+    ];
+    expect(readyFirst(items, (item) => !!item.why).map((item) => item.id)).toEqual([
+      'b', 'd', 'a', 'c',
+    ]);
   });
 });

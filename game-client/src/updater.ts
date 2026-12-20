@@ -140,10 +140,6 @@ export async function checkForUpdateDetailed(fetchImpl: typeof fetch = fetch, pu
   } catch { return { kind: 'offline', error: 'E_UPDATE_UNAVAILABLE' }; }
   finally { clearTimeout(timer); }
 }
-export async function checkForUpdate(fetchImpl: typeof fetch = fetch, publicKey: string = distribution.manifestPublicKey): Promise<UpdateInfo | null> {
-  const result = await checkForUpdateDetailed(fetchImpl, publicKey);
-  return result.kind === 'update' ? result.info : null;
-}
 export function buildLabel(build: BuildInfo): string {
   return build.versionName || (build.sha ? `${isRuStoreBuild() ? 'rustore' : RELEASE_LANE}-${build.sha}` : String(build.versionCode));
 }

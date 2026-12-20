@@ -146,18 +146,6 @@ export const SOUND_PATCHES: Record<UiSound, SoundPatch> = {
   },
 };
 
-/** Полная длительность патча, сек (для тестов «короткое — короткое»). */
-export function patchDuration(p: SoundPatch): number {
-  let end = 0;
-  for (const v of p.voices) end = Math.max(end, (v.at ?? 0) + v.attack + v.decay);
-  return end;
-}
-
-/** Сумма пиковых громкостей голосов — грубый потолок «ненавязчивости». */
-export function patchPeakBudget(p: SoundPatch): number {
-  return p.voices.reduce((a, v) => a + v.gain, 0);
-}
-
 // ---------------------------------------------------------------------------
 
 export interface SoundApi {

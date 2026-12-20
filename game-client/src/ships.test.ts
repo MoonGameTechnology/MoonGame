@@ -4,9 +4,7 @@ import {
   shipLoadoutInfo,
   hullSlots,
   SHIP_HULLS,
-  SHIP_HULL_IDS,
   SHIP_MODULES,
-  SHIP_MODULE_IDS,
   DEFAULT_SHIP_LOADOUTS,
   type ShipLoadout,
   type ShipStat,
@@ -74,7 +72,7 @@ describe('ship loadout info', () => {
   });
 
   it('the default loadouts cover every hull, each filled to its slot count with valid ids', () => {
-    expect(DEFAULT_SHIP_LOADOUTS.map((l) => l.hull).sort()).toEqual([...SHIP_HULL_IDS].sort());
+    expect(DEFAULT_SHIP_LOADOUTS.map((l) => l.hull).sort()).toEqual(Object.keys(SHIP_HULLS).sort());
     for (const l of DEFAULT_SHIP_LOADOUTS) {
       expect(l.modules).toHaveLength(hullSlots(l.hull));
       for (const id of l.modules) if (id !== null) expect(SHIP_MODULES[id]).toBeDefined();
@@ -84,7 +82,7 @@ describe('ship loadout info', () => {
 
 describe('ship data integrity', () => {
   it('every hull derives from a named base unit and carries display metadata', () => {
-    for (const id of SHIP_HULL_IDS) {
+    for (const id of Object.keys(SHIP_HULLS)) {
       const h = SHIP_HULLS[id]!;
       expect(h.name.length).toBeGreaterThan(0);
       expect(h.icon.length).toBeGreaterThan(0);
@@ -94,7 +92,7 @@ describe('ship data integrity', () => {
   });
 
   it('every module carries complete metadata and at least one stat mod', () => {
-    for (const id of SHIP_MODULE_IDS) {
+    for (const id of Object.keys(SHIP_MODULES)) {
       const m = SHIP_MODULES[id]!;
       expect(m.id).toBe(id);
       expect(m.name.length).toBeGreaterThan(0);

@@ -3,11 +3,22 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   initSound,
-  patchDuration,
-  patchPeakBudget,
+  type SoundPatch,
   SOUND_MIN_GAP,
   SOUND_PATCHES,
 } from './sound';
+
+/** Полная длительность патча, сек (для тестов «короткое — короткое»). */
+function patchDuration(p: SoundPatch): number {
+  let end = 0;
+  for (const v of p.voices) end = Math.max(end, (v.at ?? 0) + v.attack + v.decay);
+  return end;
+}
+
+/** Сумма пиковых громкостей голосов — грубый потолок «ненавязчивости». */
+function patchPeakBudget(p: SoundPatch): number {
+  return p.voices.reduce((a, v) => a + v.gain, 0);
+}
 
 const IDS = Object.keys(SOUND_PATCHES) as (keyof typeof SOUND_PATCHES)[];
 

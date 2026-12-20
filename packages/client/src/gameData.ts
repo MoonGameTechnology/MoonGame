@@ -9,15 +9,9 @@ import { parseMatchMap, buildStateFromMap, pairKey } from '@void/shared-core';
 import type { GameData, GameState, MatchMap } from '@void/shared-core';
 
 import { FRAGMENTS, shippedGameData } from '../../../data/bundle';
-import skirmishMap from '../../../data/maps/skirmish-1.json';
 import provingGroundMap from '../../../data/maps/proving-ground.json';
 
 export { FRAGMENTS, shippedGameData };
-
-/** A ready-to-render single-player `GameState` built from the shipped skirmish map. */
-export function skirmishState(data: GameData): GameState {
-  return buildStateFromMap(parseMatchMap(skirmishMap), data);
-}
 
 /**
  * ПОЛИГОН ОСНОВНОЙ ИГРЫ (M2.15, заказ владельца 2026-09-29): шесть областей концепции, весь

@@ -81,7 +81,7 @@ describe('camera — zoom', () => {
     const mid = { x: 215, y: 390 };
     // Both finger event orders may briefly produce a different distance. Every
     // update must still be relative to the original gesture, including at the cap.
-    for (const dist of [180, 240, 400, 210]) {
+    for (const dist of [150, 50, 180, 240, 400, 210]) {
       const next = pinchAt(cam, start, { dist, mid }, VP, B);
       expect(next.scale).toBe(Math.min(6, (3 * dist) / 100));
       const projected = worldToScreen(point, next, VP, B);
@@ -89,6 +89,12 @@ describe('camera — zoom', () => {
       expect(projected.y).toBeCloseTo(mid.y, 6);
     }
     expect(pinchAt(cam, start, start, VP, B)).toEqual(cam);
+  });
+
+  it('ignores a pinch that began with coincident fingers', () => {
+    const cam = { scale: 3, x: -250, y: -400 };
+    const start = { dist: 0, mid: { x: 150, y: 320 } };
+    expect(pinchAt(cam, start, { dist: 80, mid: { x: 170, y: 310 } }, VP, B)).toEqual(cam);
   });
 
   it('keeps two-finger translation at the zoom limit at constant scale', () => {

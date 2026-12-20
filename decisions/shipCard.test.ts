@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { shippedGameData } from '../data/bundle';
-import { skirmishState } from '../packages/client/src/gameData';
+import { skirmishState } from '../packages/client/src/skirmish.fixture';
 import { effectiveStats, type GameState } from '../packages/shared-core/src/index';
 import { shipCardModel, stackBonusSlots } from './shipCard';
 

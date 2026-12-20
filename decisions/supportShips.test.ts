@@ -5,6 +5,13 @@ import { isSupportHull, splitSupport } from './supportShips';
 const data = shippedGameData();
 
 describe('supportShips — вкладка «Поддержка» по признаку из данных', () => {
+  it('разделяет три класса и оставляет пустыми группы без кораблей', () => {
+    expect(splitSupport(['cruiser', 'scout', 'bomber'], data)).toEqual({
+      line: ['cruiser'], support: ['scout'], shuttles: ['bomber'],
+    });
+    expect(splitSupport(['cruiser'], data)).toEqual({ line: ['cruiser'], support: [], shuttles: [] });
+  });
+
   it('разведчик и шаттл-носитель — поддержка; крейсер и фрегат — линия', () => {
     // Фрегат переехал в «Корабли» решением владельца 2026-09-25 («Фрегат в корабли»).
     const { line, support } = splitSupport(

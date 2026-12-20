@@ -55,11 +55,6 @@ export function stripTermRefs(text: string): string {
   return text.replace(REF, '$2');
 }
 
-/** id всех ссылок текста по порядку — для проверки локали. */
-export function termRefIds(text: string): string[] {
-  return [...text.matchAll(REF)].map((m) => m[1]!);
-}
-
 /** Сколько подсказок может стоять стопкой (правило 5). */
 export const TERM_DEPTH = 4;
 

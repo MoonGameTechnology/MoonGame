@@ -1,9 +1,6 @@
 /**
- * ARS-5 — arsenal witryna (pure logic). The account's persistent meta-inventory
- * (ARS-1..4, server-side) had no client-facing shape until now; this module is
- * the parse/ownership layer the hub tab and the constructor's ownership filter
- * both read. Pure: no DOM, no fetch — main.ts feeds it the fetched/cached items
- * and persists. What the hub tab shows is decided in `decisions/arsenalView.ts`.
+ * ARS-5 — parse the account inventory and look up item origins in the cached
+ * collection. The hub catalog is built in `decisions/arsenalView.ts`.
  *
  * `PlayerArsenal` (the coarse hulls/modules/fittings id snapshot ARS-3 seeds a
  * MATCH with) is a narrower projection of the same items — kept in shared-core
@@ -13,13 +10,6 @@
 
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 import { safeParseArsenalItem } from '../../packages/shared-core/src/index';
-
-/** The defIds this collection actually owns for one kind — what a build-catalog
- *  filter (constructor palette, hero fitting picker) narrows to. Dedup only; a
- *  blueprint and a graded instance of the same defId both just mean "owned". */
-export function ownedDefIds(items: readonly ArsenalItem[], kind: ArsenalItem['kind']): Set<string> {
-  return new Set(items.filter((i) => i.kind === kind).map((i) => i.defId));
-}
 
 /** LARS-4 — best-effort origin lookup for a build-catalog defId (the constructor's
  *  Верфь shows this on a palette/bay card, so "just bought" reads differently from

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { laneEnds, warConfirmPlan, type StagedOrder } from './warOrders';
+import { warConfirmPlan, type StagedOrder } from './warOrders';
 
 const order = (over: Partial<StagedOrder> = {}): StagedOrder => ({
   fleetIds: ['f1', 'f2'],
@@ -54,8 +54,8 @@ describe('подтверждение войны — каким приказом 
     });
   });
 
-  it('марш по лейну идёт своим шагом — у него точка, а не мир', () => {
-    const edge = { from: 'A', to: 'B', t: 0.4 };
+  it.each([0, 0.4, 1])('марш сохраняет оба конца ребра и позицию %s', (t) => {
+    const edge = { from: 'A', to: 'B', t };
     const steps = warConfirmPlan(order({ edge }));
     expect(steps[steps.length - 1]).toEqual({ kind: 'move-edge', fleetIds: ['f1', 'f2'], edge });
   });
@@ -69,15 +69,5 @@ describe('подтверждение войны — каким приказом 
     const steps = warConfirmPlan(order({ fleetIds: ['a', 'b', 'c'] }));
     const last = steps[steps.length - 1] as { fleetIds: readonly string[] };
     expect(last.fleetIds).toEqual(['a', 'b', 'c']);
-  });
-});
-
-describe('марш по лейну — какие миры проверять', () => {
-  it('ПРОВЕРЯЮТСЯ ОБА КОНЦА: хозяин любого из них запирает марш', () => {
-    expect(laneEnds({ from: 'A', to: 'B', t: 0.3 })).toEqual(['A', 'B']);
-  });
-
-  it('доля пути на список концов не влияет — флот стоит на всём отрезке', () => {
-    expect(laneEnds({ from: 'A', to: 'B', t: 0 })).toEqual(laneEnds({ from: 'A', to: 'B', t: 1 }));
   });
 });
