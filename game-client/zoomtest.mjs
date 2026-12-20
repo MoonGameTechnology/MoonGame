@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { resolveChromium } from '../scripts/chromium.mjs';
 import { LIFT_BOOT_VEIL } from './harnessKit.mjs';
-import { withoutCampaign } from './buildStrip.mjs';
 import { mapLayerBridge } from './mapLayerBridge.mjs';
 
 const require = createRequire(import.meta.url);
@@ -59,7 +58,7 @@ for (const player of [false, true]) {
       loader: 'ts',
     },
     bundle: true,
-    plugins: player ? [withoutCampaign, mapLayerBridge] : [mapLayerBridge],
+    plugins: [mapLayerBridge],
     write: false,
     format: 'iife',
     platform: 'browser',
