@@ -24,8 +24,6 @@ export const SPY_JOURNEY_EVENTS = [
   'espionage.recruited',
 ] as const;
 
-export type SpyJourneyEvent = (typeof SPY_JOURNEY_EVENTS)[number];
-
 /** Правила 1–4: ключ строки или `null`, если строки нет. */
 export function spyJourneyKey(type: string, p: Record<string, unknown>, me: string): string | null {
   if (p.owner !== me) return null;

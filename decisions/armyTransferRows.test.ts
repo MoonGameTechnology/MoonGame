@@ -12,6 +12,8 @@ const data = parseGameData({
   events: {},
   units: {
     infantry: { faction: 'x', domain: 'ground', stats },
+    tank: { faction: 'x', domain: 'ground', stats },
+    cruiser: { faction: 'x', domain: 'space', stats },
     fort: { faction: 'x', domain: 'ground', traits: ['immobile'], stats },
   },
   medals: { service: { grades: [1, 2, 3, 4] }, valour: { grades: [25, 60, 115, 225] } },
@@ -80,6 +82,38 @@ function fixture() {
   return { state, fleet };
 }
 describe('army transfer source rows', () => {
+  it('keeps the first appearance of each compatible group, then the hold, without mixing sides', () => {
+    const { state, fleet } = fixture();
+    state.planets.a!.garrison = [
+      { unit: 'tank', count: 2, armyGroup: 't1' },
+      { unit: 'infantry', count: 1, armyGroup: 'i' },
+      { unit: 'tank', count: 3, hp: 50, armyGroup: 't2' },
+    ];
+    const rows = armyTransferRows(state, fleet, true, data);
+    expect(rows.map(({ unit, garrisonAll, holdAll }) => [unit, garrisonAll, holdAll])).toEqual([
+      ['tank', 5, 0],
+      ['infantry', 1, 0],
+      ['infantry', 0, 3],
+    ]);
+  });
+  it('has no transfers for an empty hold and only fixed or non-ground units on the planet', () => {
+    const { state, fleet } = fixture();
+    fleet.landing = [];
+    state.planets.a!.garrison = [
+      { unit: 'fort', count: 1, armyGroup: 'fixed' },
+      { unit: 'cruiser', count: 2, armyGroup: 'space' },
+    ];
+    expect(armyTransferRows(state, fleet, true, data)).toEqual([]);
+  });
+  it('never counts an allied garrison, even if the hold carries the same unit', () => {
+    const { state, fleet } = fixture();
+    state.planets.a!.owner = 'ally';
+    const rows = armyTransferRows(state, fleet, false, data);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ side: 'hold', garrison: 0, garrisonAll: 0, hold: 1, holdAll: 3 });
+    fleet.landing = [];
+    expect(armyTransferRows(state, fleet, false, data)).toEqual([]);
+  });
   it('reports pooled HP with a tenth of a percent without changing stored HP', () => {
     const { state, fleet } = fixture();
     state.planets.a!.garrison = [{ unit: 'infantry', count: 6, hp: 104.8, armyGroup: 'pool' }];

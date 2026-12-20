@@ -21,7 +21,6 @@ import {
   type MarketOrder,
 } from '../packages/shared-core/src/index';
 
-export const TRADE_MAP = 'training-trade';
 /** Торговая гильдия — вторая сторона книги заявок (как у полной операции). */
 export const TRADE_GUILD = TRAINING_GUILD_ID;
 export const TRADE_GUILD_NAME = 'Trade Guild';
