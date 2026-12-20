@@ -626,6 +626,21 @@ describe('свой флот', () => {
     ).toBe(true);
   });
 
+  it('у нейтрального мира прогноз требует и десант, и гарнизон', async () => {
+    const { card, put, env } = await boot({ types: { N: { capturable: true, orbit: true } } });
+    const world = env.s.planets.N!;
+    world.owner = null;
+    const hint = t('side.strike.forecast.hint');
+    const ships = [{ unit: 'cruiser', count: 3 }];
+    put(fleet('F3', 'p1', 'N', ships, { orbit: 'near' }));
+    expect(card('F3')).not.toContain(hint);
+    put(fleet('F4', 'p1', 'N', ships, { orbit: 'near', landing: [{ unit: 'militia', count: 20 }] }));
+    expect(card('F4')).toContain(t('side.strike.forecast.attacker'));
+    expect(card('F4')).toContain(hint);
+    world.garrison = [];
+    expect(card('F4')).not.toContain(hint);
+  });
+
   // Заказ владельца 2026-11-01: бомбардировка и штурм — в ряду приказов (правило 3г
   // `cmdPresence`), а не отдельным разделом листа. Лист оставляет себе только прогноз.
   it('у чужого мира — прогноз штурма, но кнопок удара в листе нет', async () => {

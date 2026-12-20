@@ -44,6 +44,10 @@ interface OwnerCalls {
  *  (`orderPipeline.ts`). Оба владельца тянут холст и сеть, поэтому подменены целиком: лента
  *  берёт у них только эти зовы, и они записываются. */
 function mockOwners(rec: OwnerCalls): void {
+  vi.doMock('./diploWindow', async (orig) => ({
+    ...(await orig<typeof import('./diploWindow')>()),
+    pushSpyLog: (_text: string, type: string) => void rec.tells.push(['spy', type]),
+  }));
   vi.doMock('./mapEffects', () => ({
     addFlak: (shot: FlakShot) => void rec.shots.push(shot),
     flashProvince: (node: string, owner: string) => void rec.captures.push([node, owner]),
@@ -593,6 +597,20 @@ describe('REFM-230 — захват', () => {
 });
 
 describe('REFM-230 — двери игры', () => {
+  it('провал видит отправитель, обнаружение видит владелец цели', async () => {
+    const { feed, lines, env } = await boot();
+    const failure = (owner: string) => ev('espionage.failed', { owner, target: 'p2' });
+    const caught = (owner: string) => ev('espionage.detected', { owner, planetId: 'A', spy: 'p2' });
+    feed.handleEvents([failure('p3'), caught('p3')]);
+    expect(lines()).toEqual([]);
+    feed.handleEvents([failure('p1')]);
+    expect(lines()).toEqual([t('log.spy.fail', { who: 'Багровые' })]);
+    feed.handleEvents([caught('p1')]);
+    expect(lines()).toHaveLength(2);
+    expect(lines()[1]).toContain('Багровые');
+    expect(env.tells).toEqual([['spy', 'espionage.failed'], ['spy', 'espionage.detected']]);
+  });
+
   it('зенитка стреляет на карту только с опознанного мира', async () => {
     const { feed, env } = await boot();
     feed.handleEvents([

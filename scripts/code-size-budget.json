@@ -9,14 +9,13 @@
     "packages/shared-core/src/data/schemas.ts": 1729,
     "game-client/src/mapLayer.ts": 1615,
     "packages/shared-core/src/state/visibility.ts": 1516,
-    "game-client/src/corpScreen.ts": 1391,
+    "game-client/src/corpScreen.ts": 1357,
     "packages/server/src/metaEconomy.ts": 1384,
     "game-client/src/fleetCard.ts": 1290,
     "game-client/src/eventFeed.ts": 1282,
     "game-client/selfplay.mjs": 1198,
     "game-client/src/rehearsal.ts": 1024,
     "packages/server/src/wsServer.ts": 1117,
-    "packages/client/src/matchHud.ts": 1061,
     "packages/client/src/main.ts": 1025
   },
   "functions": {

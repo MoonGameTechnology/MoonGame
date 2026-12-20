@@ -393,18 +393,6 @@ span.ar-fchip{cursor:default;}
 #corp .chq-cup.on{border-style:solid;border-color:var(--amber);color:var(--ink);
   background:rgba(255,180,60,.08);}
 #corp .chq-cup.on i{opacity:1;}
-#corp .cmg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;}
-#corp .cmg-head b{color:var(--cyan);font-size:var(--fs-body);}
-#corp .cmg-list{display:flex;flex-direction:column;gap:8px;}
-#corp .cmg-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;
-  border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);cursor:pointer;
-  color:var(--ink);font:400 var(--fs-body) var(--sf-font);font-variant-numeric:tabular-nums;}
-#corp .cmg-row i{font-style:normal;font-size:20px;flex:none;}
-#corp .cmg-row span{flex:1;min-width:0;}
-#corp .cmg-row b{display:block;color:var(--ink);font-size:var(--fs-body);}
-#corp .cmg-row em{display:block;margin-top:2px;color:var(--dim);font-size:var(--fs-caption);font-style:normal;line-height:1.4;}
-#corp .cmg-row u{flex:none;color:var(--dim);font-size:var(--fs-caption);text-decoration:none;}
-#corp .cmg-row.off{opacity:.5;cursor:default;}
 /* Строка боя: исход слева заметной плашкой — победы и поражения читаются пролистыванием. */
 #corp .cbats{display:flex;flex-direction:column;gap:8px;}
 #corp .cbat{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);

@@ -113,8 +113,7 @@ export interface SetupConfig {
    *  `data.scientists`, picked BEFORE the start-point at setup (a start consecration,
    *  GDD §5.2). Absent → the command leader «overseer» by default. */
   scientists?: string[];
-  /** The player's hero roster (up to 3 loadouts), composed in the main menu. Absent →
-   *  DEFAULT_HEROES. In-match instances / capital / respawn land in a later phase. */
+  /** Starting roster for human seats. Absent → DEFAULT_HEROES. */
   heroes?: HeroLoadout[];
   heroSkillPresets?: HeroSkillPresets;
   /** The player's ship blueprints — a module loadout per hull class (the "Верфь"

@@ -1,15 +1,7 @@
-import { hashJson, type DomainEvent, type GameData, type PlayerReward } from '@void/shared-core';
-import type { ArsenalStore, DropStore } from './store';
+import type { DomainEvent, GameData } from '@void/shared-core';
 
-/**
- * ARS-4 — the F2P replenishment loop: play → earn (GDD §4.4 "catch-up: power falls
- * with matches, chance rises with place"). Everything here is SERVER-SIDE, outside
- * the reducer: the deterministic core is never touched (the metrics invariant), and
- * the roll RNG is server policy (EC-2.1). The rolls ARE deterministic per
- * (match, account) — not for gameplay determinism, but so a replayed award pass is
- * bit-identical and the exactly-once claim plus the idempotent grant compose into a
- * crash-safe pipeline; the tables themselves are DATA (`data/dropTables.json`).
- */
+// MetaEconomy.settle applies these rules in the same transaction as the
+// claim, pity counter, inventory grant and settlement receipt.
 
 /** One weighted line of the drop pool — blueprints only (instances/grades are the
  *  craft loop, EC-2). */
@@ -91,87 +83,6 @@ export function pickFromPool(pool: readonly DropPoolLine[], roll: number): DropP
     if (cursor < 0) return line;
   }
   return pool[pool.length - 1]!; // roll == 1 - ε landing on the boundary
-}
-
-/** One account's telemetry record of an end-of-match roll (the JSONL line EC-5.1
- *  will later ingest — disclosure of odds is a P2W gauge, so the roll is logged). */
-export interface DropRecord {
-  matchId: string;
-  accountId: string;
-  place: number;
-  chance: number;
-  pity: number;
-  forced: boolean;
-  dropped: { kind: 'hull' | 'module'; defId: string } | null;
-  /** ARS-7 — fingerprint of the `DropTables` edition that produced `chance`/`pity`,
-   *  so a logged roll names the odds it was rolled under. Derived from the tables in
-   *  hand rather than passed in: a supplied version could name edition X while the
-   *  roll used edition Y, which is the audit hole this closes. */
-  tablesHash: string;
-}
-
-export interface AwardDeps {
-  drops: DropStore;
-  arsenal: ArsenalStore;
-  tables: DropTables;
-  now: number;
-  /** Telemetry sink — one line per rolled account (odds disclosure, EC-5.1 input). */
-  log?: (record: DropRecord) => void;
-}
-
-/**
- * Roll the end-of-match drop for every seated account. Exactly-once per
- * (match, account) via `DropStore.claim` — a replayed match end re-claims nothing,
- * so neither the roll nor the pity bump can double. A drop grants a TRADABLE
- * blueprint (origin `drop`; deterministic item id ⇒ the grant itself is also
- * idempotent, belt-and-braces) and resets pity; a dry roll bumps pity; the
- * `pityAfter`-th consecutive dry match forces the drop instead (no black streaks).
- */
-export async function awardMatchDrops(
-  deps: AwardDeps,
-  matchId: string,
-  entries: ReadonlyArray<{ accountId: string; reward: PlayerReward }>,
-): Promise<DropRecord[]> {
-  const records: DropRecord[] = [];
-  const tablesHash = hashJson(deps.tables); // ARS-7 — one edition rolls the whole pass
-  for (const { accountId, reward } of entries) {
-    if (!(await deps.drops.claim(matchId, accountId))) continue; // replay — already rolled
-    const chance = chanceForPlace(deps.tables, reward.place);
-    const rng = rollStream(`${matchId}:${accountId}`);
-    // The roll does not depend on the streak, so it goes first and the streak is read
-    // and advanced in ONE store step: two matches of this account ending together
-    // must not both see the same streak and both be forced into a drop.
-    const hit = rng() < chance;
-    const pity = await deps.drops.stepPity(accountId, hit, deps.tables.pityAfter);
-    const forced = pity + 1 >= deps.tables.pityAfter;
-    const record: DropRecord = {
-      matchId,
-      accountId,
-      place: reward.place,
-      chance,
-      pity,
-      forced,
-      dropped: null,
-      tablesHash,
-    };
-    if (hit || forced) {
-      const line = pickFromPool(deps.tables.pool, rng());
-      await deps.arsenal.grant({
-        itemId: `drop:${matchId}:${accountId}`,
-        accountId,
-        kind: line.kind,
-        form: 'blueprint',
-        defId: line.defId,
-        soulbound: false, // drops trade — the F2P catch-up feeds the auction (ARS-0)
-        origin: 'drop',
-        acquiredAt: deps.now,
-      });
-      record.dropped = { kind: line.kind, defId: line.defId };
-    }
-    deps.log?.(record);
-    records.push(record);
-  }
-  return records;
 }
 
 /**

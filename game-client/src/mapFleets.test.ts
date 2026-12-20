@@ -561,6 +561,17 @@ describe('REFM-235 — флоты на карте', () => {
     expect(sparks(1700)).toEqual([]);
   });
 
+  it('в пути без орбиты значок располагается под флотом', async () => {
+    const { fleets, frame, geo, env, home, next, fleet, patchFleet } = await boot();
+    env.world = { ...env.world, time: HOUR / 2 };
+    patchFleet('p1-1', { location: null, movement: { from: home.id, to: next.id, departedAt: 0, arrivesAt: HOUR } });
+    fleets.drawFleets(0, LOD());
+    const anchor = geo.fleetAnchor(fleet('p1-1'))!;
+    const [x, y] = badges(frame.calls)[0]!;
+    expect(x).toBeCloseTo(anchor.x);
+    expect(y).toBeCloseTo(anchor.y + 58);
+  });
+
   it('на дальней карте — четыре точки позади по курсу; бомбардировка — луч к миру', async () => {
     const { fleets, frame, palette, geo, env, home, next, at, fleet, patchFleet, breath } = await boot();
     env.world = { ...env.world, time: HOUR / 2 };

@@ -15,8 +15,18 @@ describe('shared corporation facilities', () => {
   it('only offers eligible awards to the head and shows the actual capacity', () => {
     const html = corpShowcaseHtml({ showcaseSlots: 20, showcase: ['ava_first_victory'] }, ['ava_first_victory'], true);
     expect(html).toContain('Размещено 1 из 20');
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('data-corparg="ava_first_victory" aria-pressed="true">');
+    expect(html).toContain('Пять побед корпорации');
     expect(html).toMatch(/data-corparg="ava_champion_5"[^>]* disabled/);
+  });
+  it('hides an unbuilt hall and disables changes when the hall is full or busy', () => {
+    const awards = ['ava_first_victory', 'ava_champion_5'];
+    expect(corpShowcaseHtml({}, awards, true)).toBe('');
+    const full = { showcaseSlots: 1, showcase: ['ava_first_victory'] };
+    const html = corpShowcaseHtml(full, awards, true);
+    expect(html).toContain('data-corparg="ava_first_victory" aria-pressed="true">');
+    expect(html).toMatch(/data-corparg="ava_champion_5"[^>]* disabled/);
+    expect(corpShowcaseHtml(full, awards, true, true)).toMatch(/data-corparg="ava_first_victory"[^>]* disabled/);
   });
   it('fails closed on bad warehouse records and disables loans at the shared limit', () => {
     expect(parseWarehouse({ capacity: 200, used: 0, canLend: true, fighters: [], items: [] })).toBeNull();
