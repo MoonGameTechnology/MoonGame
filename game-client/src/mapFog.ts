@@ -22,6 +22,7 @@ import {
   engagementOf,
   fleetNodeAt,
   fleetsSeenByPosition,
+  sightCircles,
   seenAtNode,
   patrolsSeenBy,
   sortiesSeenBy,
@@ -95,6 +96,8 @@ export interface Vision {
   /** Чужие флоты в любом круге зрения блока — опознаны по позиции, даже на
    *  линии вдали от миров (`fleetsSeenByPosition`, SHU-6.7). */
   seenAt: Set<string>;
+  /** Ship and missile recognition can extend beyond the optical world rings. */
+  contactEyes: readonly SightCircle[];
   /** Чужие висящие патрули в моём обзоре — круг и состав (SHU-6.10). В сети их считает
    *  проекция сервера, в соло — то же правило ядра (`patrolsSeenBy`) по полному миру. */
   seenPatrols: SeenPatrol[];
@@ -161,13 +164,15 @@ function computeVision(): Vision {
   // Stolen `planet` windows identify their node (feeds memory too, so the scan
   // is remembered after the window closes).
   grantVision({ identify, radar }, targetsOf(myIntel(), 'planet'), (id) => !!s.planets[id]);
-  const seenAt = fleetsSeenByPosition(s, ME, data);
+  const contactEyes = sightCircles(s, ME, data, planets);
+  const seenAt = fleetsSeenByPosition(s, ME, data, contactEyes);
   return {
     identify,
     radar,
     signatures: NET ? netSignatures : radarSignatures(s, ME, data, identify, seenAt, planets),
     engaged: engagementOf(s, ME),
     seenAt,
+    contactEyes,
     seenPatrols: NET ? (s.seenPatrols ?? []) : patrolsSeenBy(s, ME, data),
     seenSorties: NET ? (s.seenSorties ?? []) : sortiesSeenBy(s, ME, data),
   };
@@ -274,7 +279,7 @@ export function fleetSeen(f: Fleet): boolean {
     return missileOnMap(s, f, ME, data, {
       net: game.net(),
       fogOff: !vision,
-      circles: () => game.sight(),
+      circles: () => vision?.contactEyes ?? game.sight(),
     });
   // Правила 5–7 «видимости под туманом» — `fogView.ts` (REFM-103), там же, где мир.
   return fleetVisible(f.owner === ME, fleetKnown(f), false);
