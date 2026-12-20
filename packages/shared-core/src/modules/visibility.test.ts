@@ -3,6 +3,7 @@ import { parseGameData, type GameData } from '../data/schemas';
 import { createKernel } from '../kernel/kernel';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
 import { provinceSight } from '../state/provinceSight';
+import { shareRoadNetwork } from '../state/roads';
 import { pinChartCells } from '../state/exploration';
 import { fleetRadarReach, visibleState } from '../state/visibility';
 import type { Context } from '../action/types';
@@ -460,11 +461,20 @@ describe('optional charted space', () => {
     s.mapGeography = { version: 1, seed: 'private', regions: [
       { id: 'alpha', sectors: ['A', 'B'], landmarks: [{ at: 'B', labelKey: 'data.shard-crown' }] },
     ] };
+    s.planets.B!.roads = {
+      crossings: { A: { x: 50, y: 0 }, C: { x: 550, y: 0 } },
+      trails: [{ exits: ['A', 'C'], fork: { x: 125, y: 0 } }],
+    };
+    shareRoadNetwork(s.planets);
     pinChartCells(s);
     const first = visibleState(s, 'p1', data);
     expect(first.planets.A?.chartCell?.poly.length).toBeGreaterThan(2);
     expect(first.planets.B?.chartCell).toBeUndefined();
     expect(first.planets.B?.links).toEqual(['A']);
+    expect(Object.keys(first.planets.B!.roads!.crossings)).toEqual(['A']);
+    expect(first.planets.B?.roads?.trails[0]?.exits).toEqual(['A']);
+    expect(s.planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
+    expect(visibleState(s, 'p2', data).planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
     expect(first.planets.C).toBeUndefined();
     expect(first.mapGeography?.seed).not.toBe('private');
     expect(first.mapGeography?.regions[0]?.landmarks).toEqual([]);

@@ -54,10 +54,16 @@ export function chartedNodes(state: GameState, viewer: string): Set<string> {
 function trimExits(p: Planet, allowed: (id: string) => boolean): void {
   if (p.links) p.links = p.links.filter(allowed);
   if (p.transit) p.transit = p.transit.filter(([a,b]) => allowed(a) && allowed(b));
-  if (p.roads) {
-    for (const id of Object.keys(p.roads.crossings)) if (!allowed(id)) delete p.roads.crossings[id];
-    for (const trail of p.roads.trails) trail.exits = trail.exits.filter(allowed);
-    p.roads.trails = p.roads.trails.filter(t => t.exits.length);
+  // shareRoadNetwork freezes the original and deepClone deliberately shares it.
+  // Leave whole networks alone and build a private subset at the exploration frontier.
+  if (p.roads && Object.keys(p.roads.crossings).some(id => !allowed(id))) {
+    p.roads = {
+      crossings: Object.fromEntries(Object.entries(p.roads.crossings).filter(([id]) => allowed(id))),
+      trails: p.roads.trails.flatMap(trail => {
+        const exits = trail.exits.filter(allowed);
+        return exits.length ? [{ ...trail, exits }] : [];
+      }),
+    };
   }
 }
 
