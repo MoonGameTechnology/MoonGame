@@ -114,6 +114,11 @@ jobs:
       - name: Gate (lint + typecheck + test, incl. Postgres adapters)
         run: pnpm run check
 
+      - name: Read-only command policy
+        run: |
+          bash -n deploy/command-control/install.sh
+          python3 -IB deploy/command-control/test_control.py
+
       - name: Security alert rules and missing-data scenarios
         run: node deploy/security/check-alerts.mjs
 

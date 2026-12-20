@@ -149,6 +149,23 @@ describe('evidence-based detection, not automatic punishment', () => {
       ).incidents,
     ).toEqual([]);
   });
+  it('reports a spike of edge denials without attributing it to a player or the WAF', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({
+      kind: 'security.edge',
+      at: now - 1000 + i,
+      route: 'other',
+      method: 'POST',
+      status: [403, 405, 413, 415][i % 4],
+    }));
+    expect(detect(rows, now).incidents).toContainEqual(
+      expect.objectContaining({ rule: 'edge-denials', count: 10 }),
+    );
+    rows[0].at = now - 65000;
+    expect(detect(rows, now).incidents).toEqual([]);
+    rows[0].at = now;
+    rows[0].status = 200;
+    expect(detect(rows, now).incidents).toEqual([]);
+  });
   it('sees probes rejected at Caddy before reaching the game', () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({
       kind: 'security.edge',

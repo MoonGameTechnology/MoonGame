@@ -47,7 +47,7 @@ groups:
           description: 'Сохраните доступные доказательства и проверьте объём/формат журналов. Повышать лимиты без проверки свободного диска нельзя.'
       - alert: MoonGameSecuritySuspiciousActivity
         expr: |
-          (moongame_security_incidents_active{rule=~"auth-burst|auth-slow|input-probes|mixed-script-probes|success-after-failures|action-boundary|server-errors|rate-limit|edge-probes|restart-burst"} > 0)
+          (moongame_security_incidents_active{rule=~"auth-burst|auth-slow|input-probes|mixed-script-probes|success-after-failures|action-boundary|server-errors|rate-limit|edge-probes|edge-denials|restart-burst"} > 0)
           and on (instance, environment) (time() - moongame_security_detector_sample_timestamp_seconds < 45)
         labels:
           severity: warning

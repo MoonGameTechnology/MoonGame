@@ -1,0 +1,103 @@
+#!/usr/bin/python3 -ISB
+"""Read-only SSH command dispatcher. Never execute, split or log a client string."""
+import grp
+import os
+import re
+import socket
+import stat
+import sys
+import time
+
+PROGRAM = '/usr/local/libexec/averion-control'
+PROFILE = 'averion-control (enforce)'
+METRICS = '/var/lib/moongame-metrics'
+ROLES = {
+    'averion-ops': frozenset(('health', 'disk')),
+    'averion-sec': frozenset(('health', 'alerts')),
+    'averion-release': frozenset(('health', 'version')),
+}
+SOURCES = {
+    'health': ('containers.prom', {
+        key: ('moongame_container_health{container="' + key + '"}', '[01]')
+        for key in ('game', 'proxy', 'postgres')
+    }),
+    'version': ('host.prom', {'version': ('moongame_build_info', '[a-f0-9]{7,40}')}),
+    'alerts': ('security.prom', {
+        'monitor': ('moongame_security_detector_up', '[01]'),
+        'edge': ('moongame_security_edge_up', '[01]'),
+        **{key: ('moongame_security_incidents_active{rule="' + key + '"}', '[0-9]{1,6}')
+           for key in ('edge-denials', 'edge-probes', 'auth-burst', 'rate-limit')},
+    }),
+}
+
+
+def allowed(groups, command):
+    return any(command in ROLES.get(group, ()) for group in groups)
+
+
+def project(command, data):
+    result = []
+    for key, (metric, pattern) in SOURCES[command][1].items():
+        if key == 'version':
+            regex = re.escape(metric) + r'\{version="(' + pattern + r')"\} 1'
+        else:
+            regex = re.escape(metric) + ' (' + pattern + ')'
+        values = re.findall('^' + regex + '$', data, re.MULTILINE)
+        if len(values) != 1:
+            raise ValueError()
+        result.append(key + '=' + values[0])
+    return ' '.join(result)
+
+
+def report(command):
+    if command == 'disk':
+        fs = os.statvfs('/')
+        return f'available_mib={fs.f_bavail * fs.f_frsize // 1048576}'
+    limit = 1048576
+    fd = os.open(METRICS + '/' + SOURCES[command][0],
+                 os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as src:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or not 0 <= time.time() - info.st_mtime <= 180:
+            raise ValueError()
+        data = src.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError()
+    return project(command, data.decode('utf-8'))
+
+
+def audit(action, result):
+    # LOG_AUTHPRIV + NOTICE. If journald cannot accept the event, return no data.
+    event = f'<85>averion-control: uid={os.getuid()} action={action} result={result}'
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sink:
+        sink.settimeout(1)
+        sink.sendto(event.encode('ascii'), '/run/systemd/journal/dev-log')
+
+
+def main():
+    command = os.environ.get('SSH_ORIGINAL_COMMAND', '')
+    action = 'unknown'
+    try:
+        with open('/proc/self/attr/current', encoding='ascii') as src:
+            confined = src.read(256).strip() == PROFILE
+        if (confined and os.getuid() != 0 and os.geteuid() == os.getuid()
+                and sys.argv[1:] in ([], ['-c', PROGRAM])):
+            groups = {grp.getgrgid(gid).gr_name for gid in os.getgroups() + [os.getgid()]}
+            if allowed(groups, command):
+                action = command
+                result = report(action)
+                audit(action, 'ok')
+                print(result)
+                return 0
+        audit(action, 'denied')
+    except (OSError, KeyError, ValueError):
+        try:
+            audit(action, 'unavailable')
+        except OSError:
+            pass
+    print('Command denied or unavailable', file=sys.stderr)
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

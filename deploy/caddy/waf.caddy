@@ -1,14 +1,42 @@
 @waf_http {
     not path /health /ready
 }
+@waf_private path /internal /internal/* /metrics /metrics/* /admin/liveops /admin/liveops/*
+@waf_files path_regexp waf_files `(?i)(^|/)(\.git|\.svn|\.hg|\.env(\.[^/]*)?)(/|$)`
+@waf_auth_write {
+    path /auth/register /auth/registration/code /auth/login /auth/recover /auth/reset /auth/change-password /auth/delete-account /auth/refresh /auth/logout
+    not method POST OPTIONS
+}
+@waf_auth_read {
+    path /auth/status /auth/registration/captcha /auth/discord /auth/discord/callback /auth/vk/callback
+    not method GET HEAD OPTIONS
+}
+@waf_auth_type {
+    path /auth/register /auth/registration/code /auth/login /auth/recover /auth/reset /auth/change-password /auth/delete-account
+    method POST
+    not header_regexp Content-Type `(?i)^application/json\s*(;\s*charset\s*=\s*(utf-8|"utf-8")\s*)?$`
+}
+@waf_auth path /auth/*
+@waf_telemetry path /telemetry
 route @waf_http {
+    respond @waf_private 404
+    respond @waf_files 404
+    respond @waf_auth_write 405
+    respond @waf_auth_read 405
+    respond @waf_auth_type 415
+    request_body @waf_auth {
+        max_size 4096
+    }
+    request_body @waf_telemetry {
+        max_size 8192
+    }
     coraza_waf {
         load_owasp_crs
         directives `
             Include @coraza.conf-recommended
-            SecRuleEngine DetectionOnly
+            SecRuleEngine On
             SecRequestBodyLimit 1048576
-            SecRequestBodyLimitAction ProcessPartial
+            SecRequestBodyLimitAction Reject
             SecRequestBodyInMemoryLimit 131072
             SecRequestBodyJsonDepthLimit 32
             SecArgumentsLimit 1000
@@ -16,7 +44,17 @@ route @waf_http {
             SecAuditEngine Off
             SecDebugLogLevel 0
             Include /etc/caddy/security/crs/crs-setup.conf
+            SecAction "id:1001001,phase:1,pass,nolog,t:none,setvar:tx.blocking_paranoia_level=1,setvar:tx.detection_paranoia_level=2,setvar:tx.inbound_anomaly_score_threshold=5"
+            # sendBeacon carries the same JSON as fetch, with text/plain on pagehide.
+            SecRule REQUEST_URI "@streq /telemetry" "id:1001004,phase:1,pass,nolog,t:none,chain"
+                SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+                SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^text/plain(?:;|$)" "t:none,ctl:requestBodyProcessor=JSON,setvar:'tx.allowed_request_content_type=|text/plain|'"
+            # The literal game route matches shell-command names. Inspect its inputs as usual.
+            SecRule REQUEST_URI "@rx ^/admin/whoami(?:[?]|$)" "id:1001003,phase:1,pass,nolog,t:none,ctl:ruleRemoveTargetById=932239;REQUEST_FILENAME,ctl:ruleRemoveTargetById=932260;REQUEST_FILENAME,ctl:ruleRemoveTargetById=932236;REQUEST_FILENAME"
             Include /etc/caddy/security/crs/rules/*.conf
+            # A scanner label alone is telemetry. Keep the upstream list, without scoring.
+            SecRuleRemoveById 913100
+            SecRule REQUEST_HEADERS:User-Agent "@pmFromFile /etc/caddy/security/crs/rules/scanners-user-agents.data" "id:1001002,phase:1,t:none,pass,log,severity:'WARNING',msg:'Scanner category'"
         `
     }
 }

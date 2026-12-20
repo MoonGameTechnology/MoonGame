@@ -63,12 +63,18 @@ it.skipIf(!process.env.CADDY_BIN)(
           authorization: 'Bearer HEADER_SECRET',
           cookie: 'COOKIE_SECRET',
           'user-agent': 'AGENT_SECRET',
-          'content-type': 'text/plain',
+          'content-type': 'application/json',
         },
-        body: 'REQUEST_BODY_SECRET',
+        body: JSON.stringify({ login: 'REQUEST_BODY_SECRET' }),
       });
       expect(response.status).toBe(401);
       await response.text();
+      const unsupported = await fetch(`http://127.0.0.1:${port}/auth/login`, {
+        method: 'POST',
+        body: 'REQUEST_BODY_SECRET',
+      });
+      expect(unsupported.status).toBe(415);
+      await unsupported.text();
       expect(
         (await fetch(`http://127.0.0.1:${port}/metrics/PRIVATE_PATH_SECRET?token=QUERY_SECRET`))
           .status,
