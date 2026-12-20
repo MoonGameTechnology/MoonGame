@@ -8,10 +8,10 @@ import type {
   PlanetSnapshot,
   PlayerId,
 } from '../state/gameState';
-import { rememberChart } from '../state/exploration';
+import { rememberBorder, rememberChart } from '../state/exploration';
 import { sensorEntry, sensorExit } from '../state/sensorEntry';
 import { crossingT, laneRoad, subPolyline } from '../state/roads';
-import { fleetsSeenByPosition, seenAtNode, sightCircles } from '../state/visibility';
+import { fleetsSeenByPosition, seenAtNode } from '../state/visibility';
 import { isForkSite } from '../state/forkSite';
 import { fleetPositionAt, legT, legTimeAt } from '../state/fleetPosition';
 import { fleetNodeAt } from '../state/fleetPosition';
@@ -19,7 +19,7 @@ import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { observedSwarm, swarmFleetIds } from '../state/swarmIntel';
 import { sensorCoverageOf, sightRulesOf } from '../state/visibility';
 import { provinceSight } from '../state/provinceSight';
-import { coverageInCircles, type SightCircle } from '../state/sensorView';
+import { coverageInCircles, worldSightCircles, type SightCircle } from '../state/sensorView';
 import { peek, peekValues } from '../util/draft';
 
 /**
@@ -115,6 +115,7 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
     if (colours) {
       const previous = state.provinceOwners && peek(state.provinceOwners, playerId);
       for (const [id, owner] of Object.entries(colours)) {
+        if (state.match.darkFog && !viewer.npc) rememberBorder(state, playerId, id);
         if (previous?.[id] !== owner)
           ((state.provinceOwners ??= {})[playerId] ??= {})[id] = owner;
       }
@@ -163,7 +164,7 @@ function lastSeen(
  *  stopped once more than it needed. */
 function stillSeen(
   h: HandlerContext,
-  circles: ReturnType<typeof sightCircles>,
+  circles: readonly SightCircle[],
   fleetId: string,
   at: { x: number; y: number },
   veil = false,
@@ -181,7 +182,7 @@ function stillSeen(
   });
 }
 
-/** Record the type of the province each ship of an active player is in, so a province
+/** In Exploration only a completed visit opens exits. In classic games a province
  *  shows its type the moment a ship crosses its border (owner 2026-10-23), before any
  *  sensor identifies it. «In» is the core's own rule (`fleetNodeAt`): the border crossing
  *  splits the lane. A mine stays where it was laid and a missile observes nothing, so
@@ -274,17 +275,17 @@ export const visibilityModule: GameModule = {
     api.hook<number>('time.stop', (value, args, h) => {
       const { from, to } = args as { from: number; to: number };
       let stop = value;
-      const eyes = new Map<string, ReturnType<typeof sightCircles>>();
+      const eyes = new Map<string, SightCircle[]>();
       for (const fleet of peekValues(h.state.fleets)) {
         const mv = fleet.movement;
         if (!mv || h.state.players[fleet.owner]?.status !== 'active') continue;
         let circles = eyes.get(fleet.owner);
         if (!circles) {
-          circles = sightCircles(h.state, fleet.owner, h.ctx.data);
+          circles = worldSightCircles(h.state, fleet.owner, h.ctx.data);
           eyes.set(fleet.owner, circles);
         }
         const eye = circles.find((c) => c.source.kind === 'fleet' && c.source.id === fleet.id);
-        if (!eye || eye.identify <= 0) continue;
+        if (!eye || (eye.identify <= 0 && (!h.state.match.darkFog || eye.signature <= 0))) continue;
         const until = Math.min(to, mv.arrivesAt, stop);
         if (until <= from) continue;
         const road = laneRoad(h.state, mv.from, mv.to);
@@ -297,7 +298,7 @@ export const visibilityModule: GameModule = {
           // as watching the flight live. After this first stop, look for direct sight.
           const survey = h.state.match.darkFog && !h.state.players[fleet.owner]?.npc &&
             !!planet.kind && planet.kind !== 'empty' && !isForkSite(planet) &&
-            !h.state.surveyed?.[fleet.owner]?.[planet.id];
+            !h.state.surveyed?.[fleet.owner]?.[planet.id]?.kind;
           if (!survey && seen && seen.owner === planet.owner) continue;
           const sight = planet.kind === 'blind_veil' ? eye.direct ?? eye.identify : eye.identify;
           const entry = sensorEntry(segment, planet.position, survey ? eye.signature : sight);

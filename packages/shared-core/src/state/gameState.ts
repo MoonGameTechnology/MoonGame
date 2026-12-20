@@ -1046,10 +1046,8 @@ export interface GameState {
    *  each seen world. Maintained by `visibilityModule`; read by `visibleState`
    *  to show greyed "last known" worlds. Internal — stripped from projections. */
   fog?: Record<PlayerId, FogMemory>;
-  /** Per-player SURVEY: the type of every province a player's ship has been inside, kept
-   *  for good. Crossing a border shows what kind of space this is, not who holds it, so a
-   *  survey carries the type only (owner 2026-10-23). Maintained by `visibilityModule`;
-   *  `visibleState` ships the viewer's own record and keeps the surveyed type on the map. */
+  /** Private chart. Exploration separates province sightings, bodies and visited nodes.
+   *  Classic games survey the type on crossing the border. */
   surveyed?: Record<PlayerId, Record<PlanetId, ProvinceSurvey>>;
   /** Last observed political colour per seat and province. A border observation contains only ownership. */
   provinceOwners?: Record<PlayerId, Record<PlanetId, PlayerId | null>>;
@@ -1773,17 +1771,19 @@ export interface PlanetSnapshot {
 /** One player's memory: last-known snapshot per world they have ever identified. */
 export type FogMemory = Record<PlanetId, PlanetSnapshot>;
 
-/** The type of a province as a ship found it on crossing its border: no owner, garrison
- *  or buildings — those take a scan (`PlanetSnapshot`). */
-export interface ProvinceSurvey {
-  /** Reached the node, so the exits stay charted. */
+/** A border label is not a scan of the central object. Only a visit charts the exits. */
+export type ProvinceSurvey = {
+  borderKind: string;
+  kind?: never; terrain?: never; planetType?: never; visited?: never; at?: never;
+} | {
+  borderKind?: never;
   visited?: true;
   kind?: string;
   terrain?: string;
   planetType?: string;
-  /** Simulation time (ms) of the last crossing. */
+  /** Simulation time (ms) of the object observation or classic crossing. */
   at: number;
-}
+};
 
 /** Правила дерева технологий матча (PVR-6.17). */
 export interface TechRules {

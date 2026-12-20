@@ -549,7 +549,7 @@ export function sensorCoverageOf(
       const d2 = dx * dx + dy * dy;
       if (d2 > signature2) return;
       if (seen[i] === 0) hit.push(i);
-      if (d2 <= (planets[i]!.kind === 'blind_veil' ? direct2 : identify2)) seen[i] = 2;
+      if (d2 <= (state.match.darkFog || planets[i]!.kind === 'blind_veil' ? direct2 : identify2)) seen[i] = 2;
       else if (seen[i] === 0) seen[i] = 1;
     };
     for (const memberId of blocs[v]!) {

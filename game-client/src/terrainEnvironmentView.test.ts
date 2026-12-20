@@ -13,6 +13,12 @@ function input(): TerrainEnvironmentInput {
 }
 
 describe('terrain knowledge boundary', () => {
+  it('keeps a border-only label out of the object art until the centre is detected', () => {
+    const live = { kind: 'crystal_field' };
+    expect(terrainKnowledge(live, false, undefined, { borderKind: live.kind })).toEqual({ known: false });
+    expect(terrainKnowledge(live, false, undefined, live)).toEqual({ known: true, kind: live.kind });
+  });
+
   it('uses current identified types and ignores obsolete memory', () => {
     expect(terrainKnowledge({ kind: 'planet', terrain: 'nebula' }, true,
       { environment: { kind: 'graveyard' } })).toEqual({ known: true, kind: 'planet', terrain: 'nebula' });

@@ -53,6 +53,28 @@ function scene(): GameState {
 }
 
 describe('resolved sensors in the network projection', () => {
+  it('uses direct sight for bodies even inside the inner half of an exploration radar', () => {
+    const state = scene();
+    state.sight = { world: 30, fleet: 20, radarScale: 1 };
+    const edge = state.planets.edge!;
+    edge.kind = 'planet';
+    edge.garrison = [{ unit: 'scout', count: 2 }];
+    // The ally's radar extends to 450 and identifies contacts within 225 in classic games.
+    expect(sensorCoverage(state, 'me', data).identify.has('edge')).toBe(true);
+    state.match.darkFog = true;
+    const view = visibleState(state, 'me', data);
+    expect(view.planets.edge).toMatchObject({ kind: 'planet', garrison: [] });
+    expect(sensorCoverage(state, 'me', data).identify.has('edge')).toBe(false);
+    expect(viewCoverage(view, 'me', data).identify.has('edge')).toBe(false);
+    expect(viewCoverage(view, 'me', data).radar.has('edge')).toBe(true);
+    for (const s of [state, view]) {
+      expect(viewSightCircles(s, 'me', data).find(c => c.owner === 'ally'))
+        .toMatchObject({ identify: 30, signature: 450 });
+    }
+    state.planets.edge = { ...edge, position: { x: 1030, y: 0 } };
+    expect(visibleState(state, 'me', data).planets.edge?.garrison).toEqual(edge.garrison);
+  });
+
   it.each([false, true])(
     'keeps allied technology and blackout geometry (blackout=%s)',
     (blackout) => {

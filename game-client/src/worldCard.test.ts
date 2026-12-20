@@ -20,6 +20,7 @@ import {
   type GameState,
   type Planet,
   type Player,
+  type ProvinceSurvey,
   type ShuttleStrike,
   type UnitStack,
 } from '../../packages/shared-core/src/index';
@@ -128,7 +129,7 @@ async function boot(over: Record<string, unknown> = {}) {
     pc: true,
     merge: null as { from: string } | null,
     memory: {} as Record<string, Snapshot>,
-    surveyed: {} as Record<string, { kind?: string; at: number }>,
+    surveyed: {} as Record<string, ProvinceSurvey>,
     intel: [] as Array<{ kind: string; target: string; until: number }>,
     stewardTech: false,
     relocate: false,
@@ -569,6 +570,25 @@ describe('мир вне зрения', () => {
     // окно заданий гасит остальное (`decisions/spyTasks.ts`).
     expect(html.match(/data-act="spyagents"/g)).toHaveLength(1);
     expect(html).not.toContain('data-act="spyplanet"');
+  });
+
+  it('distinguishes a border label from an object sighting in the province card', async () => {
+    const { env, m } = await boot();
+    const { SECTOR_TYPES } = await import('./map');
+    env.s.match.darkFog = true;
+    env.s.provinceOwners = { p1: { N: 'p2' } };
+    env.surveyed.N = { borderKind: 'planet' };
+    const border = m.unknownPlanetHtml(env.s.planets.N!);
+    expect(border).toContain(tData(SECTOR_TYPES.planet!.name));
+    expect(border).toContain(act('seat', 'p2'));
+    expect(border).toContain(t('side.chart.border'));
+    expect(border).toContain(t('side.chart.arrival'));
+    expect(border).not.toContain(t('side.notelemetry.sub'));
+    expect(border).not.toContain(t('side.dossier.garrison'));
+    env.surveyed.N = { kind: 'planet', at: 9 };
+    const radar = m.unknownPlanetHtml(env.s.planets.N!);
+    expect(radar).toContain(t('side.chart.object'));
+    expect(radar).not.toContain(t('side.chart.border'));
   });
 
   it('провинция, куда залетал корабль, называет свой тип, но не хозяина', async () => {

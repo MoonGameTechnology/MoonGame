@@ -117,10 +117,12 @@ describe('visibilityModule (fog-of-war memory, variant B)', () => {
     }
   });
 
-  it('records a fly-by between ticks with the same result on a split advance', () => {
+  it.each([false, true])('records a fly-by between ticks on a split advance (darkFog=%s)', (darkFog) => {
     const kernel = createKernel([visibilityModule]);
     const s = baseState();
+    s.match.darkFog = darkFog;
     s.sight = { world: 0, fleet: 40, radarScale: 1 };
+    s.planets.B!.kind = 'nebula';
     s.planets.A!.position = { x: 0, y: 0 };
     s.planets.B!.position = { x: 150, y: 60 };
     s.planets.C!.position = { x: 300, y: 0 };
@@ -136,6 +138,8 @@ describe('visibilityModule (fog-of-war memory, variant B)', () => {
     expect(whole.provinceOwners?.p1?.B).toBe('p2');
     expect(whole.fog?.p1?.B).toBeUndefined();
     expect(whole.provinceOwners).toEqual(split.provinceOwners);
+    expect(whole.surveyed?.p1?.B).toEqual(darkFog ? { borderKind: 'nebula' } : undefined);
+    expect(whole.surveyed?.p1?.B).toEqual(split.surveyed?.p1?.B);
   });
 
   it('reveals a rival faction to its observer and remembers it after sight is lost and the match reloads', () => {
@@ -453,6 +457,100 @@ describe('обследование: тип провинции раскрывае
 });
 
 describe('optional charted space', () => {
+  it('distinguishes touching the border, seeing the centre, and reaching the node', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 20, radarScale: 1 };
+    Object.assign(s.planets.B!, { kind: 'planet', terrain: 'dust_lane', links: ['A', 'C'] });
+    s.planets.C!.links = ['B'];
+    s.planets.C!.position.y = 200;
+    pinChartCells(s);
+    s.fleets.f = { id: 'f', owner: 'p1', movement: null, location: null, edge: { from: 'A', to: 'B', t: .299 },
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const kernel = createKernel([visibilityModule]);
+    const step = (world: GameState, t: number) => {
+      const next = kernel.advanceTo(world, ctx(t));
+      if (!next.ok) throw new Error(next.code);
+      return next.state;
+    };
+    const outside = step(s, 1);
+    expect(outside.surveyed?.p1?.B).toBeUndefined();
+    // The cruiser is at x=30. Only the rim of its sight touches the boundary at x=50.
+    outside.fleets.f!.edge!.t = .3;
+    const touching = step(outside, 2);
+    const border = visibleState(touching, 'p1', data);
+    expect(border.surveyed?.p1?.B).toEqual({ borderKind: 'planet' });
+    expect(border.provinceOwners?.p1?.B).toBe('p2');
+    expect(border.planets.B).toMatchObject({ owner: null, garrison: [], buildings: [], links: ['A'] });
+    expect(border.planets.B?.kind).toBeUndefined();
+    expect(border.planets.B?.planetType).toBeUndefined();
+    expect(border.planets.B?.terrain).toBeUndefined();
+    expect(border.planets.B?.chartCell).toBeUndefined();
+    expect(border.planets.C).toBeUndefined();
+    expect(border.signatures).toEqual([]);
+    expect(touching.fog?.p1?.B).toBeUndefined();
+    expect(visibleState(touching, 'p2', data).surveyed?.p1).toBeUndefined();
+    const saved: GameState = JSON.parse(JSON.stringify(touching));
+    saved.fleets.f!.edge!.t = 0;
+    saved.planets.B!.owner = null;
+    const gone = step(saved, 3);
+    expect(gone.surveyed?.p1?.B).toEqual({ borderKind: 'planet' });
+    expect(visibleState(gone, 'p1', data).provinceOwners?.p1?.B).toBe('p2');
+    gone.fleets.f!.edge!.t = .51;
+    const inside = step(gone, 4);
+    expect(inside.provinceOwners?.p1?.B).toBeNull();
+    expect(inside.surveyed?.p1?.B).toEqual({ borderKind: 'planet' });
+    inside.fleets.f!.edge!.t = .8;
+    const seen = step(inside, 5);
+    const close = visibleState(seen, 'p1', data);
+    expect(close.planets.B?.planetType).toBe('terran');
+    expect(close.planets.B?.garrison).toEqual(s.planets.B!.garrison);
+    expect(close.planets.B?.links).toEqual(['A']);
+    expect(close.planets.B?.chartCell).toBeUndefined();
+    seen.fleets.f!.location = 'B';
+    delete seen.fleets.f!.edge;
+    const arrived = visibleState(step(seen, 6), 'p1', data);
+    expect(arrived.planets.B?.links).toEqual(['A', 'C']);
+    expect(arrived.planets.B?.chartCell).toBeDefined();
+    expect(arrived.surveyed?.p1?.B?.visited).toBe(true);
+  });
+
+  it('keeps radar and optics independent and remembers an unconnected border', () => {
+    const radar = parseGameData({ ...data, units: { cruiser: { ...data.units.cruiser, radarRange: 120 } },
+      modules: { optics: { name: 'Optics', slot: 'utility', tag: 'horizontal', effects: { stats: { sightRange: 10 } } } } });
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 20, radarScale: 1 };
+    s.planets.B!.kind = 'planet';
+    s.planets.C!.kind = 'crystal_field';
+    s.planets.C!.position = { x: 0, y: 60 };
+    s.fleets.f = { id: 'f', owner: 'p1', location: 'A', movement: null,
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const kernel = createKernel([visibilityModule]);
+    const advance = (world: GameState, t: number, catalogue: GameData) => {
+      const next = kernel.advanceTo(world, { ...ctx(t), data: catalogue });
+      if (!next.ok) throw new Error(next.code);
+      return next.state;
+    };
+    const remote = advance(s, 1, radar);
+    expect(remote.surveyed?.p1?.B?.planetType).toBe('terran');
+    expect(remote.provinceOwners?.p1?.B).toBeUndefined();
+    expect(remote.fog?.p1?.B).toBeUndefined();
+    const optics = { ...radar, units: data.units };
+    s.fleets.f.units[0]!.modules = ['optics'];
+    const edge = advance(s, 1, optics);
+    const view = visibleState(edge, 'p1', optics);
+    expect(view.surveyed?.p1?.C).toEqual({ borderKind: 'crystal_field' });
+    expect(view.provinceOwners?.p1?.C).toBe('p2');
+    expect(view.planets.C?.links).toEqual([]);
+    expect(view.planets.C?.kind).toBeUndefined();
+    expect(view.planets.C?.chartCell).toBeUndefined();
+    expect(view.signatures).toEqual([]);
+    const upgraded = advance(edge, 2, radar);
+    expect(upgraded.surveyed?.p1?.C).toEqual({ kind: 'crystal_field', at: 2 });
+    expect(advance(upgraded, 3, optics).surveyed?.p1?.C).toEqual(upgraded.surveyed?.p1?.C);
+  });
+
   it('only arrival opens outgoing lanes, remembers them, and releases the whole map at end', () => {
     const s = baseState();
     s.match.darkFog = true;
@@ -529,12 +627,15 @@ describe('optional charted space', () => {
     expect(lost.planets.B?.roads?.crossings.C).toBeUndefined();
   });
 
-  it('retains a radar-only fly-by at the same tick offline and live', () => {
+  it.each([
+    { kind: 'blind_veil', y: 80, at: 440 },
+    { kind: 'planet', y: 35, at: 407 },
+  ])('retains a radar-only fly-by of $kind at the same tick offline and live', ({ kind, y, at }) => {
     const s = baseState();
     s.match.darkFog = true;
     s.sight = { world: 0, fleet: 10, radarScale: 1 };
-    s.planets.B!.kind = 'blind_veil';
-    s.planets.B!.position = { x: 500, y: 80 };
+    s.planets.B!.kind = kind;
+    s.planets.B!.position = { x: 500, y };
     s.fleets.eye = { id: 'eye', owner: 'p1', location: null,
       movement: { from: 'A', to: 'C', departedAt: 0, arrivesAt: 1000 },
       units: [{ unit: 'cruiser', count: 1 }], traits: [] };
@@ -546,7 +647,7 @@ describe('optional charted space', () => {
       return result.state;
     };
     const whole = step(s, 1000), split = step(step(s, 500), 1000);
-    expect(whole.surveyed?.p1?.B).toEqual({ kind: 'blind_veil', planetType: 'terran', at: 440 });
+    expect(whole.surveyed?.p1?.B).toEqual({ kind, planetType: 'terran', at });
     expect(whole.surveyed?.p1?.B).toEqual(split.surveyed?.p1?.B);
     expect(whole.fog?.p1?.B).toBeUndefined();
   });

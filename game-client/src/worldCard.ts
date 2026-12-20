@@ -381,8 +381,11 @@ export function unknownPlanetHtml(p: Planet): string {
       buildingsFoldHtml(mem.buildings)
     );
   }
-  // A province a ship has crossed into shows its type, and only that (`surveyed`).
-  const kind = surveyed(p.id)?.kind;
+  const record = surveyed(p.id);
+  const kind = record?.borderKind ?? record?.kind;
+  const partial = game.world().match.darkFog && kind && !record?.visited;
+  const status = !partial ? t('side.notelemetry.sub')
+    : record?.borderKind ? t('side.chart.border') : t('side.chart.object');
   const type = kind === undefined ? undefined : SECTOR_TYPES[kind];
   const typeRow = type
     ? `<div class="row">${KIND_ICON[kind!] ?? ''} <b>${esc(tData(type.name))}</b></div>`
@@ -401,9 +404,9 @@ export function unknownPlanetHtml(p: Planet): string {
   return (
     cardHeader(ownerColor(lastOwner ?? null), placeName(p.id), lastOwner === null ? t('side.neutral') : lastOwner ? t('side.notelemetry.title') : t('side.owner.unknown')) +
     `<div class="pscan">` +
-    `<div class="row dim">${t('side.notelemetry.sub')}</div>` +
+    `<div class="row dim">${status}</div>` +
     typeRow +
-    `<div class="hint">${t('side.notelemetry.hint')}</div>` +
+    `<div class="hint">${partial ? t('side.chart.arrival') : t('side.notelemetry.hint')}</div>` +
     actsRow +
     `</div>`
   );

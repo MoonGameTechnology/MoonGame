@@ -35,6 +35,16 @@ function observation(p: Planet, at: number, visited: boolean): ProvinceSurvey {
     ...(p.planetType && { planetType: p.planetType }) };
 }
 
+/** Only the sector label is available at the rim. A later pass must never erase a
+ * radar observation or downgrade a visited node. Like provinceOwners this records
+ * no tick timestamp, so a swept contact is independent of the advance interval. */
+export function rememberBorder(state: GameState, owner: string, id: string): void {
+  const kind = peek(state.planets, id)?.kind;
+  const old = state.surveyed && peek(state.surveyed, owner)?.[id];
+  if (!kind || (old && old.borderKind === undefined) || old?.borderKind === kind) return;
+  ((state.surveyed ??= {})[owner] ??= {})[id] = { borderKind: kind };
+}
+
 export function rememberChart(state: GameState, owner: string, p: Planet, now: number, arrived: boolean): void {
   if (isForkSite(p)) return;
   const old = state.surveyed && peek(state.surveyed, owner)?.[p.id];
