@@ -62,6 +62,7 @@
     "smoke:player-activity": "node game-client/playeractivitytest.mjs",
     "smoke:zoom": "node game-client/zoomtest.mjs",
     "smoke:frontier": "node game-client/frontiertest.mjs",
+    "smoke:fork-fortress": "node game-client/forkfortresstest.mjs",
     "smoke:retreat": "node game-client/retreattest.mjs",
     "smoke:patrol": "node game-client/patroltest.mjs",
     "smoke:hangar": "node game-client/hangartest.mjs",

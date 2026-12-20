@@ -28,7 +28,6 @@ import { GUIDE_ASSAULT } from './firstMatchGuide';
 import { confidentGroundWin } from './groundForecast';
 import { spyOdds } from './spyOdds';
 
-export const SPIES_MAP = 'training-spies';
 /** Единственный шпион игрока в акте. */
 export const SPY_ID = 1;
 /** Зерно потока бросков акта: первая разведка проваливается, шпион уходит живым с рангом 1,
@@ -87,10 +86,6 @@ const count = (units: readonly UnitStack[] | undefined): number =>
 
 /** Сколько войск в гарнизоне пиратского мира. */
 export const garrisonSize = (s: GameState): number => count(s.planets[GUIDE_ASSAULT]?.garrison);
-
-/** Сколько десанта погружено во флот `fleetId`. */
-export const troopsAboard = (s: GameState, fleetId: string): number =>
-  count(s.fleets[fleetId]?.landing);
 
 const militia = (count: number): UnitStack[] => [{ unit: 'militia', count }];
 
