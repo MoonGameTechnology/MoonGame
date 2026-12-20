@@ -73,7 +73,6 @@ import {
   type CorpRecord,
   type CorpRole,
   type CorpSummary,
-  type MedalDef,
 } from './corp';
 
 // Live corporation tabs; infrastructure is backed by the same authoritative store
@@ -169,30 +168,6 @@ export function hqTile(label: string, value: string | null): string {
   return (
     `<div class="chq-tile"><b>${value === null ? '—' : esc(value)}</b>` +
     `<span>${esc(label)}</span></div>`
-  );
-}
-
-/** The full award gallery — every medal of the catalog, earned ones tappable, the rest
- *  shown dim WITH their condition text (a locked award you can read is a goal; a hidden
- *  one is just an absence). */
-export function medalGalleryHtml(defs: readonly MedalDef[], owned: readonly string[]): string {
-  const rows = defs
-    .map((d) => {
-      const has = owned.includes(d.id);
-      return (
-        `<button class="cmg-row${has ? '' : ' off'}"${has ? ` data-corppick="${esc(d.id)}"` : ' disabled'}>` +
-        `<i>${has ? '🏆' : '🔒'}</i><span><b>${esc(d.name)}</b><em>${esc(d.description)}</em></span>` +
-        `${has ? '' : `<u>${t('corp.medals.locked')}</u>`}</button>`
-      );
-    })
-    .join('');
-  return (
-    `<div class="cmg-head"><button class="cbtn2 btn-quiet" data-corpback="1">‹ ${t('corp.medals.back')}</button>` +
-    `<b>${t('corp.medals.title')}</b>` +
-    `<button class="cbtn2 btn-second danger" data-corppick="">${t('corp.medals.clear')}</button></div>` +
-    (rows
-      ? `<div class="cmg-list">${rows}</div>`
-      : `<p class="chint">${t('corp.medals.empty')}</p>`)
   );
 }
 

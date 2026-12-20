@@ -1,3 +1,4 @@
+import { hashJson } from '@void/shared-core';
 import * as wheel from './cardWheel';
 import { describe, expect, it, vi } from 'vitest';
 import type { EntitlementCommandV1 } from '@void/protocol';
@@ -331,6 +332,37 @@ describe('MetaEconomy settlement', () => {
     expect((await f.service.settle(f.final())).ok).toBe(true);
   });
 
+  it('binds a tradable blueprint and the original odds to one receipt even after a rebalance', async () => {
+    const f = setup();
+    f.tables.byPlace = [{ maxPlace: 999, chance: 1 }];
+    const facts = f.final('award');
+    const original = hashJson(f.tables);
+    const results = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+    const first = results[0];
+    expect(results[1]).toEqual(first);
+    expect(first).toMatchObject({
+      ok: true, receipt: {
+        itemIds: ['drop:award:alice'],
+        dropOdds: { chance: 1, pity: 0, forced: false, tablesHash: original },
+      },
+    });
+    if (!first.ok || !first.receipt.drop) throw new Error('expected a drop');
+    const { kind, defId } = first.receipt.drop;
+    expect(await f.arsenal.listOf('alice')).toMatchObject([{
+      itemId: 'drop:award:alice', kind, defId, origin: 'drop', form: 'blueprint', soulbound: false,
+    }]);
+
+    f.tables.byPlace = [{ maxPlace: 999, chance: 0 }];
+    expect(await f.service.settle(facts)).toEqual(first);
+    expect(await f.arsenal.listOf('alice')).toHaveLength(1);
+    expect(await f.service.settle(f.final('after'))).toMatchObject({
+      ok: true, receipt: {
+        drop: null, dropOdds: { chance: 0, pity: 0, forced: false, tablesHash: hashJson(f.tables) },
+      },
+    });
+    expect(await f.drops.pityOf('alice')).toBe(1);
+  });
+
   it('serializes overlapping matches so pity grants exactly one fourth-match drop', async () => {
     const f = setup();
     f.tables.byPlace = [{ maxPlace: 999, chance: 0 }];
@@ -338,6 +370,8 @@ describe('MetaEconomy settlement', () => {
       [1, 2, 3, 4, 5].map((i) => f.service.settle(f.final(`concurrent_${i}`))),
     );
     expect(outcomes.every((r) => r.ok)).toBe(true);
+    const forced = outcomes.filter((r) => r.ok && r.receipt.dropOdds?.forced);
+    expect(forced).toMatchObject([{ receipt: { dropOdds: { pity: 3 }, drop: { forced: true } } }]);
     expect(await f.arsenal.listOf('alice')).toHaveLength(1);
     expect(await f.drops.pityOf('alice')).toBe(1);
   });
