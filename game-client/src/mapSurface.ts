@@ -26,6 +26,7 @@ import { LOCK } from './mapPalette';
 
 /** Что поверхности карты нужно от игры. */
 export interface MapSurfaceHost {
+  exploring(): boolean;
   /** Контекст канваса карты. */
   ctx(): CanvasRenderingContext2D;
   /** Ширина экрана в CSS-пикселях. */
@@ -86,7 +87,7 @@ export function drawMapSurface(now: number, lod: MapLod): void {
     const borders = livingBorders();
     const layered = borders !== null && blitBorderLayer(lod.provinceDetail, borders);
     cx.save();
-    clipGlassSurface(cx, holographicFrame);
+    if (!game.exploring()) clipGlassSurface(cx, holographicFrame);
     if (!layered && borders) strokeLiveBorders(lod.provinceDetail, borders);
     if (detail > 0) {
       cx.save(); cx.globalAlpha *= detail;
@@ -103,7 +104,7 @@ export function drawMapSurface(now: number, lod: MapLod): void {
       drawRingLights(cx, terrainFields, provinceGeometry, sight, mapView.k, hologramTime);
       cx.restore();
     }
-    if (!game.still()) drawGlassWave(cx, holographicFrame, VW, VH, hologramTime, glowOn(), seen);
+    if (!game.exploring() && !game.still()) drawGlassWave(cx, holographicFrame, VW, VH, hologramTime, glowOn(), seen);
   }
   if (paintedSelection !== selPlanet) {
     paintedSelection = selPlanet;
@@ -114,7 +115,7 @@ export function drawMapSurface(now: number, lod: MapLod): void {
   drawCaptureFlashes(now); // wave over a just-flipped province, over the political fill
   if (holographicMapOn()) {
     cx.restore();
-    if (!game.still()) drawGlassRim(cx, holographicFrame, hologramTime, glowOn(), seen);
+    if (!game.exploring() && !game.still()) drawGlassRim(cx, holographicFrame, hologramTime, glowOn(), seen);
   }
   cx.restore(); // back to screen space
 }

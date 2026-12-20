@@ -33,6 +33,7 @@ import {
   type TerritoryCell,
   type TerritoryPalette,
 } from '../../packages/client/src/territory';
+import { chartShape, drawFrontier } from './discovery';
 import { placePoly, TerritoryGeometryCache, type ShapePlacement, type TerritoryShape } from '../../packages/client/src/territoryGeometry';
 import { borderTolerance, fillTolerance } from '../../packages/client/src/territoryLod';
 import { t } from '../../localization/runtime';
@@ -597,7 +598,9 @@ function measureMapLayer(): MapLayerGeometry {
   // попадают десятки клеток из сотен. Владельца и тип выпечка берёт из СВЕЖИХ семян,
   // поэтому кэш не может донести чужой туман: `knownOwner` остаётся единственным
   // источником видимой принадлежности.
-  const { shape, place } = territoryGeometry.shape(seeds, clip, cam.scale, provinceWave());
+  const { shape, place } = s.match.darkFog && s.match.status !== 'ended'
+    ? { shape: chartShape(s, MAP), place: { scale: at.a, x: at.x, y: at.y } }
+    : territoryGeometry.shape(seeds, clip, cam.scale, provinceWave());
   // Рамки клеток — те же числа, что дал бы обход поставленных вершин: проекция —
   // положительный масштаб, минимум и максимум остаются на своих вершинах (`placePoly`).
   const boxes = new Float64Array(shape.boxes.length);
@@ -747,7 +750,8 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   /** Can `cells[i]`, grown by `pad`, touch `view`? */
   const meets = (i: number, pad: number): boolean => geo.boxes[i * 4 + 2]! >= view.x0 - pad &&
     geo.boxes[i * 4]! <= view.x1 + pad && geo.boxes[i * 4 + 3]! >= view.y0 - pad && geo.boxes[i * 4 + 1]! <= view.y1 + pad;
-  if (holographicMapOn()) {
+  const exploring = s.match.darkFog && s.match.status !== 'ended';
+  if (holographicMapOn() && !exploring) {
     drawGlassScreen(g, geo.frame);
     g.save();
     clipGlassSurface(g, geo.frame);
@@ -781,6 +785,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
     cells.push({ poly: cell.poly, tags: cell.tags, owner: seed.owner, kind: seed.kind, idx: cell.idx });
   });
   drawTerritory(g, geo.seeds, geo.clip, palette, cells, undefined, geo.place);
+  if (exploring) drawFrontier(g, cells, geo.place);
   if (!holographicMapOn()) {
     // A shared edge is stroked from one side only, so the classes take every cell; they come
     // from the shape's cache (an owner change alone classifies them again). A segment is placed
@@ -896,7 +901,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   }
 
   // map boundary — a faint frame so the edge of the sector reads as intentional
-  if (holographicMapOn()) g.restore();
+  if (holographicMapOn() && !exploring) g.restore();
   g.strokeStyle = 'rgba(90,151,165,0.2)';
   g.lineWidth = 0.7;
   // Край доски — прямоугольная рамка (владелец 2026-11-17: «рамка квадратная»). На карте,
@@ -923,7 +928,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   // Motion off: the hologram stands, and the glass wave and rim the frame lays over the map
   // (`mapSurface.ts`) are part of its picture. Baked over all of it, they cost a strip of the
   // bake only where they pass.
-  if (holographicMapOn() && game.still()) {
+  if (holographicMapOn() && !exploring && game.still()) {
     drawGlassWave(g, geo.frame, game.vw(), game.vh(), game.clock(), glowOn(), view);
     drawGlassRim(g, geo.frame, game.clock(), glowOn(), view);
   }

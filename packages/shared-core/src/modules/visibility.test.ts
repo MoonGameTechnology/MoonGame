@@ -3,7 +3,9 @@ import { parseGameData, type GameData } from '../data/schemas';
 import { createKernel } from '../kernel/kernel';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
 import { provinceSight } from '../state/provinceSight';
-import { visibleState } from '../state/visibility';
+import { shareRoadNetwork } from '../state/roads';
+import { pinChartCells } from '../state/exploration';
+import { fleetRadarReach, visibleState } from '../state/visibility';
 import type { Context } from '../action/types';
 import { movementModule } from './movement';
 import { visibilityModule } from './visibility';
@@ -447,4 +449,131 @@ describe('обследование: тип провинции раскрывае
     expect(view.planets.C?.kind).toBeUndefined();
     expect(visibleState(state, 'p2', data).surveyed).toEqual({ p2: { C: { kind: 'nebula', at: 1 } } });
   });
+});
+
+describe('optional charted space', () => {
+  it('only arrival opens outgoing lanes, remembers them, and releases the whole map at end', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 10, radarScale: 1 };
+    s.planets.B!.links = ['A', 'C'];
+    s.planets.C!.links = ['B'];
+    s.mapGeography = { version: 1, seed: 'private', regions: [
+      { id: 'alpha', sectors: ['A', 'B'], landmarks: [{ at: 'B', labelKey: 'data.shard-crown' }] },
+    ] };
+    s.planets.B!.roads = {
+      crossings: { A: { x: 50, y: 0 }, C: { x: 550, y: 0 } },
+      trails: [{ exits: ['A', 'C'], fork: { x: 125, y: 0 } }],
+    };
+    s.provinceOwners = { p1: { A: 'p1', C: 'p2' }, p2: { B: 'p2' } };
+    shareRoadNetwork(s.planets);
+    pinChartCells(s);
+    const first = visibleState(s, 'p1', data);
+    expect(first.planets.A?.chartCell?.poly.length).toBeGreaterThan(2);
+    expect(first.planets.B?.chartCell).toBeUndefined();
+    expect(first.planets.B?.links).toEqual(['A']);
+    expect(Object.keys(first.planets.B!.roads!.crossings)).toEqual(['A']);
+    expect(first.planets.B?.roads?.trails[0]?.exits).toEqual(['A']);
+    expect(s.planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
+    expect(visibleState(s, 'p2', data).planets.B?.roads?.trails[0]?.exits).toEqual(['A', 'C']);
+    expect(first.planets.C).toBeUndefined();
+    expect(first.provinceOwners).toEqual({ p1: { A: 'p1' } });
+    expect(Object.keys(first.surveyed!)).toEqual(['p1']);
+    expect(s.provinceOwners.p1?.C).toBe('p2');
+    expect(first.mapGeography?.seed).not.toBe('private');
+    expect(first.mapGeography?.regions[0]?.landmarks).toEqual([]);
+    s.fleets.scout = { id: 'scout', owner: 'p1', location: 'B', movement: null,
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const result = createKernel([visibilityModule]).advanceTo(s, ctx(10));
+    if (!result.ok) throw new Error(result.code);
+    const saved: GameState = JSON.parse(JSON.stringify(result.state));
+    delete saved.fleets.scout;
+    const next = visibleState(saved, 'p1', data);
+    expect(next.planets.B?.links).toEqual(['A', 'C']);
+    expect(next.mapGeography?.regions[0]?.landmarks).toHaveLength(1);
+    expect(next.planets.C?.owner).toBeNull();
+    s.match.status = 'ended';
+    expect(visibleState(s, 'p1', data).planets.C?.owner).toBe('p2');
+  });
+
+  it('retains a radar-only fly-by at the same tick offline and live', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 10, radarScale: 1 };
+    s.planets.B!.kind = 'blind_veil';
+    s.planets.B!.position = { x: 500, y: 80 };
+    s.fleets.eye = { id: 'eye', owner: 'p1', location: null,
+      movement: { from: 'A', to: 'C', departedAt: 0, arrivesAt: 1000 },
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const radar = { ...data, units: { ...data.units, cruiser: { ...data.units.cruiser!, radarRange: 100 } } };
+    const kernel = createKernel([visibilityModule]);
+    const step = (state: GameState, t: number) => {
+      const result = kernel.advanceTo(state, { ...ctx(t), data: radar });
+      if (!result.ok) throw new Error(result.code);
+      return result.state;
+    };
+    const whole = step(s, 1000), split = step(step(s, 500), 1000);
+    expect(whole.surveyed?.p1?.B).toEqual({ kind: 'blind_veil', planetType: 'terran', at: 440 });
+    expect(whole.surveyed?.p1?.B).toEqual(split.surveyed?.p1?.B);
+    expect(whole.fog?.p1?.B).toBeUndefined();
+  });
+
+  it('charts a body without a signal or its neighbours, and hides ships in the veil', () => {
+    const s = baseState();
+    s.match.darkFog = true;
+    const radar = { ...data, units: { ...data.units, cruiser: { ...data.units.cruiser!, radarRange: 300 } } };
+    s.sight = { world: 0, fleet: 20, radarScale: 1 };
+    s.planets.B!.kind = 'planet';
+    s.planets.B!.position.x = 275;
+    s.planets.B!.links = ['A','C'];
+    s.fleets.eye = { id: 'eye', owner: 'p1', location: 'A', movement: null,
+      units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+    const view = () => visibleState(s, 'p1', radar);
+    expect(view().planets.B).toMatchObject({ kind: 'planet', owner: null, links: ['A'], garrison: [] });
+    expect(view().signatures).toEqual([]);
+    s.planets.A!.kind = 'gravity_lens';
+    expect(fleetRadarReach(s, s.fleets.eye, radar)).toBe(450);
+    delete s.planets.A!.kind;
+    expect(fleetRadarReach(s, s.fleets.eye, radar)).toBe(300);
+    expect(view().planets.C).toBeUndefined();
+    s.fleets.enemy = { ...s.fleets.eye, id: 'enemy', owner: 'p2', location: 'B' };
+    s.planets.B!.position.x = 200;
+    expect(view().signatures).toEqual([{ location: 'B', size: 'S' }]);
+    s.planets.B!.kind = 'blind_veil';
+    s.planets.B!.position.x = 70;
+    expect(view().fleets.enemy).toBeUndefined();
+    expect(view().signatures).toEqual([]);
+    expect(view().planets.B?.kind).toBe('blind_veil');
+    s.fleets.enemy.units = [{ unit: 'cruiser', count: 1, marks: [{ owner: 'p1', hero: 'pursuit', start: 0, end: 1, until: 500 }] }];
+    expect(view().fleets.enemy).toBeDefined();
+    s.time = 500;
+    expect(view().fleets.enemy).toBeUndefined();
+    s.planets.B!.position.x = 10;
+    expect(view().fleets.enemy).toBeDefined();
+  });
+});
+
+it('cannot cut through an unvisited node by guessing an endpoint', () => {
+  const s = baseState();
+  s.match.darkFog = true;
+  s.planets.B!.links = ['A','C'];
+  s.planets.C!.links = ['B'];
+  s.fleets.probe = { id: 'probe', owner: 'p1', location: 'A', movement: null,
+    units: [{ unit: 'cruiser', count: 1 }], traits: [] };
+  const k = createKernel([movementModule, visibilityModule]);
+  const order = (to: string) => k.applyAction(s,
+    { id: 's:p1:1', type: 'fleet.move', playerId: 'p1', payload: { fleetId: 'probe', to }, issuedAt: 0 }, ctx(0));
+  expect(order('C').ok).toBe(false);
+  const sent = order('B');
+  if (!sent.ok) throw new Error(sent.code);
+  const end = sent.state.fleets.probe!.movement!.arrivesAt;
+  const before = k.advanceTo(sent.state, ctx(end - 1));
+  if (!before.ok) throw new Error(before.code);
+  expect(visibleState(before.state, 'p1', data).planets.B?.links).toEqual(['A']);
+  const arrival = k.advanceTo(before.state, ctx(end));
+  if (!arrival.ok) throw new Error(arrival.code);
+  expect(visibleState(arrival.state, 'p1', data).planets.B?.links).toEqual(['A', 'C']);
+  expect(k.applyAction(arrival.state,
+    { id: 's:p1:2', type: 'fleet.move', playerId: 'p1', payload: { fleetId: 'probe', to: 'C' }, issuedAt: end },
+    ctx(end)).ok).toBe(true);
 });

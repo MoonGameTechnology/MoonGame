@@ -1,3 +1,4 @@
+import { chartedNodes } from '../state/exploration';
 import { acquire, follow, registerFollow } from './movement/follow';
 import type { RadarAddress } from '../state/radarGoal';
 import type { GameModule, HandlerContext, ModuleSetupApi } from '../kernel/module';
@@ -414,7 +415,11 @@ function planJourney(
   // топологией, поэтому при живом личном коридоре кэш обходится — та же причина, по
   // которой его обходит дипломатическое вето. Нет личных коридоров → `undefined`, и
   // быстрый кэшированный путь остаётся нетронутым.
-  const edgeVeto = corridorVeto(state, fleet.id);
+  const corridor = corridorVeto(state, fleet.id);
+  const known = state.match.darkFog && !state.players[fleet.owner]?.npc ? chartedNodes(state, fleet.owner) : undefined;
+  const edgeVeto = known ? (a: string, b: string) =>
+    (!known.has(a) && !known.has(b)) || !!corridor?.(a, b) : corridor;
+  if (known && payload.toEdge && edgeVeto?.(payload.toEdge.from, payload.toEdge.to)) return null;
   // ROADS-3: a stop ordered near a fork is a stop AT it — the one point on a trail that
   // sees every road of it (`snapToFork`). Once, here, so both paths below aim the same.
   const te0 = payload.toEdge;
@@ -567,7 +572,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.19.0',
+  version: '1.20.0',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).

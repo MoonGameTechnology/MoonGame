@@ -153,6 +153,7 @@ describe('SHU-6.7 — круг висящего патруля', () => {
       source: { kind: 'patrol', id: 'strike:1' },
       x: 300,
       y: 0,
+      direct: 0,
       identify: 30,
       signature: 60,
     });
@@ -185,6 +186,23 @@ describe('SHU-6.7 — круг висящего патруля', () => {
     s.fleets.ring = cruiser('ring', { location: 'G' });
     expect(isVisibleTo(s, 'p1', { fleetId: 'ring' }, data)).toBe(false);
     expect(radarSignatures(s, 'p1', data)).toEqual([{ location: 'G', size: 'S' }]);
+  });
+
+  it('patrol radar sees a blind veil without identifying the world or its fleet', () => {
+    const s = world([patrolOf()]);
+    s.match.darkFog = true;
+    const k = s.planets.K!;
+    k.kind = 'blind_veil';
+    s.fleets.hidden = cruiser('hidden', { location: 'K' });
+    for (const y of [-20, 0]) {
+      k.position.y = y;
+      const view = visibleState(s, 'p1', data);
+      expect(view.planets.K?.kind).toBe('blind_veil');
+      expect(view.planets.K?.owner).toBeNull();
+      expect(view.fleets.hidden).toBeUndefined();
+      expect(view.signatures.some(c => c.location === 'K')).toBe(false);
+      expect(sensorCoverage(s, 'p1', data).identify.has('K')).toBe(false);
+    }
   });
 
   it('ЧУЖОЙ ФЛОТ В КРУГЕ ОПОЗНАН — даже на линии вдали от миров; вне круга — нет', () => {

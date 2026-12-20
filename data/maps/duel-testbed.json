@@ -210,7 +210,7 @@
         "x": 200,
         "y": 170
       },
-      "kind": "dead_world",
+      "kind": "crystal_field",
       "terrain": "deep_void"
     },
     "observatory": {
@@ -302,7 +302,7 @@
         "x": 641,
         "y": -720
       },
-      "kind": "nebula",
+      "kind": "blind_veil",
       "terrain": "nebula"
     },
     "veil_n": {
@@ -435,7 +435,7 @@
         "x": 1475,
         "y": 213
       },
-      "kind": "ion_storm",
+      "kind": "gravity_lens",
       "terrain": "ion_storm"
     },
     "flare_2": {

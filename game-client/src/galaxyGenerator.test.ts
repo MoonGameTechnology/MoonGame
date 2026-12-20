@@ -39,6 +39,12 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
       const state = newGame({ mapId: id, seats, layoutSeed: seed });
       const regions = state.mapGeography!.regions;
       const planets = Object.values(state.planets).filter(isProvinceSite);
+      expect(regions.flatMap(r => r.landmarks?.map(l => l.labelKey) ?? []).sort()).toEqual(
+        ['data.blind-veil', 'data.shard-crown', 'data.spatial-scar'],
+      );
+      for (const kind of ['blind_veil', 'rift', 'crystal_field', 'gravity_lens', 'asteroid_cluster'])
+        expect(planets.some(p => p.kind === kind), kind).toBe(true);
+      expect(planets.some(p => p.planetType === 'infected_system')).toBe(id.startsWith('team-'));
       const sites = planets.map((p) => ({ id: p.id, ...p.position, size: p.size ?? 1 }));
       const cells = new Map(
         Array.from(mosaicCells(sites, state.mapEdge), ({ index, poly }) => {

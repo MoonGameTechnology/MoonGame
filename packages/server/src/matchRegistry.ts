@@ -76,7 +76,7 @@ export interface MatchMeta {
  */
 export function sessionMeta(
   room: {
-    state: { mapId?: string; time: number; startedAt?: number };
+    state: { match?: { darkFog?: boolean }; mapId?: string; time: number; startedAt?: number };
     modeId?: string;
     victoryRules?: MatchConfig['victory'];
   },
@@ -86,7 +86,7 @@ export function sessionMeta(
   return {
     mapId: room.state.mapId ?? 'nexus',
     // This is the host's wall→game clock scale, not the kernel's duration scale.
-    rules: { timeScale: opts.timeScale, ...(victory !== undefined ? { victory } : {}) },
+    rules: { timeScale: opts.timeScale, ...(room.state.match?.darkFog ? { darkFog: true } : {}), ...(victory !== undefined ? { victory } : {}) },
     ...(room.modeId !== undefined ? { modeId: room.modeId } : {}),
     createdAt: opts.createdAt,
     startedAt: room.state.startedAt ?? 0,

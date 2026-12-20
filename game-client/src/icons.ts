@@ -33,6 +33,7 @@ export const BUILD_ICON: Record<string, string> = {
   spaceport: '⊞', // космопорт: ангар челноков (YARD-1) — корабли закладывает верфь
   void_hangar: '⊟', // ангар КРЕПОСТИ (FORT-5.7): её собственный причал под челноки
   void_shield: '◌', // щитовой контур КРЕПОСТИ (FORT-5.10): оболочка поля вокруг неё
+  crystal_extractor: '◇',
   metal_station: '⛏', // утилизационная станция — металл из обломков
   hospital: '✚', // полевой госпиталь: единственный источник лечения гарнизона
   factory: '⌬', // завод техники: постройка наземной техники и эскадрилий
@@ -103,6 +104,9 @@ export const KIND_ICON: Record<string, string> = {
   circumbinary_disk: '◍',
   nebula: '≋',
   dense_nebula: '❋',
+  blind_veil: '≋',
+  gravity_lens: '◎',
+  crystal_field: '◇',
   graveyard: '⊘',
   ion_storm: '⌁',
   solar_flare: '✸',

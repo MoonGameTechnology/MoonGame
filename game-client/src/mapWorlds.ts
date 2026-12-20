@@ -31,6 +31,7 @@ import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { paintDeadWorld } from './deadWorldArt';
+import { drawAnomaly } from './discovery';
 import { paintConvergence } from './heroBeam';
 import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
 import { paintFracture } from './heroAnnihilationArt';
@@ -107,7 +108,9 @@ function drawRegionLabels(lod: MapLod, occupied: readonly LabelBox[]): void {
   if (alpha <= 0) return;
   // Карты матча (2 на 2) несут области в своём пресете; полигон — в данных клиента.
   const regions = s.mapGeography?.regions ?? (isCurrentMap(s.mapId) ? (mapPreset(s.mapId).map?.regions ?? []) : mapRegions(s.mapId));
-  const labels = regionLabels(s.mapId, regions, (id) => s.planets[id]?.position);
+  const sites = s.mapGeography?.regions.flatMap(r => (r.landmarks ?? []).map(site =>
+    ({ id: site.labelKey, sectors: [site.at], labelKey: site.labelKey }))) ?? [];
+  const labels = regionLabels(s.mapId, [...sites, ...regions], (id) => s.planets[id]?.position);
   if (labels.length === 0) return;
   cx.save();
   cx.globalAlpha *= alpha;
@@ -428,7 +431,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
     const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
-    if (view === 'unexplored' || (pending && n.sector !== 'empty')) {
+    const chartOnly = s.match.darkFog && view === 'unexplored' && !!surveyed(n.id)?.kind;
+    if ((view === 'unexplored' && !chartOnly) || (pending && n.sector !== 'empty')) {
       drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
       continue;
     }
@@ -437,7 +441,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const look = worldLook(p, n.sector, view === 'remembered' ? mem : undefined);
     const { stale, sector } = look;
     const fracture = !stale && sector === 'dead_world' ? fractureAt(n.id, now) : undefined;
-    const dim = stale ? STALE_ALPHA : 1;
+    const dim = stale || chartOnly ? STALE_ALPHA : 1;
     cx.globalAlpha = lit * dim;
     const showOwner = look.owner;
     const col = ownerColor(look.owner);
@@ -630,7 +634,9 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.textBaseline = textBaseline;
     }
 
-    if (holographicMapOn() && hasTerrainMaterial(sector) &&
+    if (sector === 'blind_veil' || sector === 'gravity_lens' || sector === 'crystal_field') {
+      drawAnomaly(cx, sector, c, R, hologramTime);
+    } else if (holographicMapOn() && hasTerrainMaterial(sector) &&
       sector !== 'dead_world' && sector !== 'planet' && sector !== 'void_station') {
       // Terrain is the province's material; retain a precise selectable survey point.
       drawSurveyPoint(cx, c, col);
@@ -800,6 +806,12 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // пустой тихий сектор молчит, чтобы не сорить «гарнизон 0» вдоль всего маршрута.
     // Сюда доходит только ОПОЗНАННЫЙ узел — неопознанный забрал `drawFogMarker` выше
     // по циклу (REFM-117.1), поэтому ветки «нет телеметрии» здесь больше нет.
+    if (p.planetType === 'infected_system') drawAnomaly(cx, 'infected_system', c, R, hologramTime);
+    if (chartOnly) {
+      const type = sectorTypeOf(n.id);
+      if (type && detail > 0) drawWorldLabel(cx, n.id, tData(type.name), c.x + R + 5, c.y);
+      continue;
+    }
     const tier = calloutTier(sector);
     const isWorld = tier === 'world';
     const mineWorld = isWorld && look.owner === ME;

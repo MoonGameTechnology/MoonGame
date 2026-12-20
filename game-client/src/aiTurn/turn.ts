@@ -5,6 +5,7 @@
  * меняет: все поля ниже — чтение, кроме `out`, `saving` и `skipMove`.
  */
 import {
+  visibleState,
   isOrdnanceFleet,
   isReconFleet,
   getStance,
@@ -189,6 +190,10 @@ export function openTurn(
   profile: AiProfile,
   pinned: ReadonlySet<string>,
 ): AiTurn | null {
+  if (state.match.darkFog && state.players[ai] && !state.players[ai]?.npc) {
+    // Bots use their own chart. Keep the simulation seed for deterministic AI decisions.
+    state = { ...visibleState(state, ai, data), rng: state.rng };
+  }
   const out: Action[] = [];
   // Пороги бота — в ценах ПАРТИИ (резолюция владельца 2026-10-18): в основной игре всё
   // дороже, и «хватит на крейсер с запасом» значит больше металла, чем по каталогу. Правило

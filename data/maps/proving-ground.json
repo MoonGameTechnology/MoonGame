@@ -9,7 +9,7 @@
         "x": 49,
         "y": 10
       },
-      "kind": "dead_world",
+      "kind": "crystal_field",
       "terrain": "deep_void"
     },
     "C7R5": {
@@ -416,7 +416,7 @@
         "x": -1232,
         "y": -551
       },
-      "kind": "nebula",
+      "kind": "blind_veil",
       "terrain": "nebula"
     },
     "C5R3": {
@@ -612,7 +612,7 @@
         "x": 1320,
         "y": -223
       },
-      "kind": "ion_storm",
+      "kind": "gravity_lens",
       "terrain": "ion_storm"
     },
     "C13R7": {
@@ -850,7 +850,7 @@
       },
       "kind": "planet",
       "terrain": "deep_void",
-      "planetType": "terran",
+      "planetType": "infected_system",
       "owner": "p3",
       "buildings": [
         {

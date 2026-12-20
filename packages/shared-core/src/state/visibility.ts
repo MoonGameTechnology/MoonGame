@@ -1,3 +1,4 @@
+import { inVeil, lensFactor, projectChart } from './exploration';
 import { markUntil, projectPursuit } from './pursuit';
 import type { OnSignal } from './radarSignals';
 import { projectMarketHistory } from './marketHistory';
@@ -129,19 +130,7 @@ export type VisibleState = GameState & {
   remembered: PlanetId[];
 };
 
-/**
- * Radar reach one stack projects: the hull's OWN dish plus what its installed
- * modules add.
- *
- * The two live in different places on purpose, and that is the whole subtlety:
- * `UnitDef.radarRange` is a top-level field, while a module's delta lands in the
- * `stats` bag. `effectiveStats` seeds itself from `def.stats` — which carries no
- * `radarRange` — so what it returns for that key IS the module sum. They add up;
- * neither shadows the other.
- *
- * (Before this, radar was read straight off `def.radarRange`, so a radar module
- * was bought, priced and displayed — and changed nothing.)
- */
+/** Hull range is a top-level field. The effective stat contains only module additions. */
 export function stackRadarRange(
   def: UnitDef,
   stack: Pick<UnitStack, 'modules'>,
@@ -245,7 +234,7 @@ export function worldRadarReach(state: GameState, planet: Planet, data: GameData
 /** То же для флота: его самый «слышащий» корабль, масштаб режима, множитель владельца. */
 export function fleetRadarReach(state: GameState, fleet: Fleet, data: GameData): number {
   const scale = sightRulesOf(state).radarScale;
-  return fleetRadarRange(fleet, data) * scale * radarMultiplier(state, fleet.owner, data);
+  return fleetRadarRange(fleet, data) * lensFactor(state, fleet) * scale * radarMultiplier(state, fleet.owner, data);
 }
 
 /** Круги игроков `owners` — их собственные глаза и радары, по списку на владельца. Множитель
@@ -281,6 +270,7 @@ function circlesByOwner(
       source,
       x: at.x,
       y: at.y,
+      ...(radar * IDENTIFY_REACH_FRACTION > base && { direct: base }),
       identify: Math.max(base, radar * IDENTIFY_REACH_FRACTION),
       signature: Math.max(base, radar),
     });
@@ -304,7 +294,7 @@ function circlesByOwner(
     }
     // Ракета (SM-3.7b) не глаз и не радар: она летит к цели, а не смотрит.
     if (isMissileFleet(fleet, data)) continue;
-    if (pos) circle(ownerId, { kind: 'fleet', id: fleet.id }, pos, rules.fleet + fleetSightBonus(fleet, data), fleetRadarRange(fleet, data) * mult);
+    if (pos) circle(ownerId, { kind: 'fleet', id: fleet.id }, pos, rules.fleet + fleetSightBonus(fleet, data), fleetRadarRange(fleet, data) * lensFactor(state, fleet) * mult);
   }
   for (const [ownerId, out] of byOwner) out.push(...patrolRadarCircles(state, ownerId, IDENTIFY_REACH_FRACTION));
   // HERO-FX3 `reveal` (scan): the owner's OWN living heroes' active time-boxed reveals
@@ -366,7 +356,8 @@ export function fleetsSeenByPosition(
     if (fleet.owner === viewerId || isMineFleet(fleet, data) || isMissileFleet(fleet, data)) continue;
     const at = fleetPosition(state, fleet);
     const cloak = fleetCloak(state, fleet, data);
-    if (at && eyes.some((c) => inRadius(at, c, eyeReach(c, cloak)))) seen.add(fleet.id);
+    const veil = inVeil(state, fleet);
+    if (at && eyes.some((c) => (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)))) seen.add(fleet.id);
   }
   return seen;
 }
@@ -404,7 +395,8 @@ export function missileVisible(
 ): boolean {
   if (fleet.owner === viewerId) return !fleet.flight?.blindLaunch;
   const at = fleetPosition(state, fleet);
-  return !!at && circles.some((c) => inRadius(at, c, c.identify));
+  const veil = inVeil(state, fleet);
+  return !!at && circles.some((c) => (!veil || c.direct !== 0) && inRadius(at, c, veil ? c.direct ?? c.identify : c.identify));
 }
 
 /** Чужие висящие патрули, которые видит зритель (SHU-6.10): круг и состав. Правила —
@@ -550,13 +542,14 @@ export function sensorCoverageOf(
     let cy = 0;
     let signature2 = 0;
     let identify2 = 0;
+    let direct2 = 0;
     const check = (i: number): void => {
       const dx = xs[i]! - cx;
       const dy = ys[i]! - cy;
       const d2 = dx * dx + dy * dy;
       if (d2 > signature2) return;
       if (seen[i] === 0) hit.push(i);
-      if (d2 <= identify2) seen[i] = 2;
+      if (d2 <= (planets[i]!.kind === 'blind_veil' ? direct2 : identify2)) seen[i] = 2;
       else if (seen[i] === 0) seen[i] = 1;
     };
     for (const memberId of blocs[v]!) {
@@ -565,6 +558,7 @@ export function sensorCoverageOf(
         cy = c.y;
         signature2 = c.signature * c.signature;
         identify2 = c.identify * c.identify;
+        direct2 = c.direct === 0 ? -1 : (c.direct ?? c.identify) ** 2;
         // Запас в единицу — против округления на краю квадрата; лишний мир отсеет `check`.
         const r = Math.sqrt(signature2) + 1;
         const x0 = Math.floor((c.x - r) / COVERAGE_CELL);
@@ -684,7 +678,7 @@ export function radarSources(
       if (isMissileFleet(fleet, data)) continue;
       for (const stack of fleet.units) {
         const def = data.units[stack.unit];
-        if (def && stack.count > 0) add(at, stackRadarRange(def, stack, data), def.radarLevel);
+        if (def && stack.count > 0) add(at, stackRadarRange(def, stack, data) * lensFactor(state, fleet), def.radarLevel);
       }
     }
     sources.push(...patrolRadarSources(state, owner));
@@ -739,7 +733,7 @@ export function radarSignatures(
   let eyes: SightCircle[] | undefined;
   let provinces: PlanetId[] | undefined;
   for (const fleet of Object.values(state.fleets)) {
-    if (fleet.owner === viewerId) continue;
+    if (fleet.owner === viewerId || inVeil(state, fleet)) continue;
     // Мина (SM-3.6): видимая вблизи — полностью, иначе — слабая отметка, которую ловит
     // только близкий радар. Шпионаж, опознанный узел и чужой бой её не раскрывают.
     if (isMineFleet(fleet, data)) {
@@ -792,7 +786,7 @@ export function radarSignatures(
     if (hero.owner === viewerId || hero.alive !== true) continue;
     for (const decoy of hero.activeDecoys ?? []) {
       const at = state.planets[decoy.at]?.position;
-      if (decoy.until <= state.time || identify.has(decoy.at) || !at) continue;
+      if (decoy.until <= state.time || identify.has(decoy.at) || !at || state.planets[decoy.at]?.kind === 'blind_veil') continue;
       emitters.push({ location: decoy.at, ...at, strength: decoy.signature,
         ...(onSignal && { source: 'd:' + JSON.stringify([hero.id, decoy.at, decoy.until]) }) });
     }
@@ -806,7 +800,8 @@ export function radarSignatures(
   for (const { emitter, cloak } of cloakEmitters)
     contacts.push(...detectSignals([emitter], sources.map((r) => ({ ...r, range: cloakedReach(r.range, cloak) })), onSignal));
   // Авиация группируется только с авиацией: эскадра над флотом не прибавляет ему размера.
-  for (const contact of detectSignals(air, sources)) contacts.push({ ...contact, air: true });
+  for (const contact of detectSignals(air.filter(e => state.planets[e.location]?.kind !== 'blind_veil'), sources))
+    contacts.push({ ...contact, air: true });
   return contacts;
 }
 
@@ -924,7 +919,9 @@ export function isVisibleTo(
     if (cloak === 0) return (identified ?? identifiedNodes(state, viewerId, data)).has(fleet.location);
   }
   const at = fleetPositionAt(state, fleet, state.time);
-  return !!at && sightCircles(state, viewerId, data).some((c) => inRadius(at, c, eyeReach(c, cloak)));
+  const veil = inVeil(state, fleet);
+  return !!at && sightCircles(state, viewerId, data).some((c) =>
+    (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)));
 }
 
 /**
@@ -1015,7 +1012,7 @@ export function viewCoverage(
         ? coverageInCircles(planets, sensors.circles)
         : sensorCoverage(state, viewerId, data, planets);
     // Stars, black holes and their rings are on every map from the start (`landmarks.ts`).
-    return withLandmarks(live, planets, data);
+    return state.match.darkFog ? live : withLandmarks(live, planets, data);
   }
   return {
     identify: new Set(planets.map((p) => p.id)),
@@ -1338,17 +1335,14 @@ function project(
         depth.queues.has(String((e.payload as { planetId?: unknown } | null)?.planetId))),
   );
 
-  // Контракт операции (PVR-8.3): очаги, пороги и факты разгрома — правила главы, их видят
-  // все. Флоты соединений — только те, что зритель видит и так: учёт идёт и за частями,
-  // отделёнными в тумане, и их id рассказали бы, что враг разделился и когда.
-  // Контрудар (PVR-8.4) — замысел врага: когда и куда он двинет уцелевшее, игрок узнаёт по
-  // наблюдаемому курсу, а не из состояния.
+  // PVR-8.3/4. Orders stay secret and unobserved fleet splits must leave no trace.
   if (view.operation) {
     for (const force of Object.values(view.operation.forces))
       force.fleets = force.fleets.filter((id) => view.fleets[id] !== undefined);
     delete view.operation.counterattack;
   }
 
+  projectChart(state, view, viewerId, { ...coverage, identify }, view.signatures);
   return projectSessionFactions(view, viewerId, data, view.remembered);
 }
 

@@ -105,6 +105,7 @@ export interface MatchApiDeps {
     timeScale?: number;
     goldActions?: boolean;
     randomSpawn?: boolean;
+    darkFog?: boolean;
   }): Promise<CreatedMatch>;
   /** Настройки, которые хост умеет применить к новой партии (`matchSettings.ts`). */
   settings?: MatchSettingsPolicy;

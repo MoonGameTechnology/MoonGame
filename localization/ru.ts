@@ -7,6 +7,17 @@
 // НЕ добавляй сюда русский текст, который уже лежит в коде строкой — сначала
 // заведи ключ, потом замени строку в коде на t('ключ').
 export const ru: Record<string, string> = {
+  'browser.create.dark-fog': "Карта",
+  'browser.create.charted': "Открытая",
+  'browser.create.explore': "Исследование",
+  'browser.create.explore-hint': "Случайный старт. Радар обнаруживает объекты, прибытие флота открывает пути.",
+  'data.blind-veil': "Слепая вуаль",
+  'data.shard-crown': "Осколочная корона",
+  'data.spatial-scar': "Пространственный шрам",
+  'data.infected-system': "Заражённая система",
+  'data.crystal-field': "Кристаллическое поле",
+  'data.gravity-lens': "Гравитационная линза",
+  'data.crystal-extractor': "Кристаллический экстрактор",
   'treaty.extra-landing': "Высадка разрешена по обмену картами или союзу.",
   'treaty.estimate-at-offer': "Оценка на момент отправки",
   'treaty.paused': "Поставка приостановлена из-за эмбарго",

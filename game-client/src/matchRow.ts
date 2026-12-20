@@ -32,6 +32,7 @@ export type MatchTab = 'available' | 'active' | 'archived';
 /** Правила партии в том виде, в каком их отдаёт сервер. */
 export interface MatchRules {
   timeScale?: number;
+  darkFog?: boolean;
   victory?: Pick<VictoryConfig, 'dominationPercent' | 'scoreLimit' | 'coalitionFactor' | 'endsAt' | 'capitalCapture'>;
 }
 

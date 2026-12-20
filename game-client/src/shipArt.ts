@@ -140,7 +140,7 @@ export function portraitArt(
       : (ownerFaction ?? def.faction) === 'swarm'
         ? unitShape(def, id, 'swarm')
         : UNIT_SHAPE[id]
-    : kind === 'b' && data.buildings[id] && (id === 'metal_station' || id === 'starfort')
+    : kind === 'b' && data.buildings[id] && (id === 'crystal_extractor' || id === 'metal_station' || id === 'starfort')
       ? 'station'
       : undefined;
   const ground = def?.domain === 'ground';

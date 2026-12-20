@@ -14,6 +14,7 @@ import { RING_OF } from '../../decisions/celestialRing';
 import { data } from './gameData';
 import { regionKey } from '../../decisions/regionName';
 import { MAPGEN, biomeOf, pickField } from './mapgenCatalog';
+import { explorationRegions } from './explorationRegions';
 import { makeReshuffleCandidate } from './galaxyReshuffle';
 import duelKit from '../../data/maps/duel-1.json';
 import ffaKit from '../../data/maps/ffa-4.json';
@@ -828,7 +829,11 @@ function addRegionalJunctions(layout: FfaLayout, state: GameState): void {
  * so an unlucky match can still start. */
 export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
   // A reshuffled published map keeps the authored roads and distances by construction.
-  if (MAPGEN.boards[id]!.layout === 'reshuffle') return makeReshuffleCandidate(id, seed);
+  if (MAPGEN.boards[id]!.layout === 'reshuffle') {
+    const layout = makeReshuffleCandidate(id, seed);
+    explorationRegions(layout.map, true);
+    return layout;
+  }
   const derived = (base: string, n: number) =>
     Array.from({ length: n }, (_, i) => base + '/' + (i + 1));
   const candidates = [seed, ...derived(seed, 7), 'catalogue', ...derived('catalogue', 7)];
@@ -836,6 +841,7 @@ export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
     const layout = makeCandidate(id, candidate);
     if (!layout) continue;
     const { map } = layout;
+    explorationRegions(map, false);
     const slots = Object.fromEntries(
       Object.keys(map.slots).map((k) => [k, { playerId: k + '_pilot' }]),
     );

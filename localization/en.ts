@@ -4,6 +4,17 @@
 // untranslated string shows up in Russian rather than as a raw key. The locale
 // guard in game-client/src/i18n.test.ts fails on any key present in ru.ts but not here.
 export const en: Record<string, string> = {
+  'browser.create.dark-fog': "Map",
+  'browser.create.charted': "Charted",
+  'browser.create.explore': "Exploration",
+  'browser.create.explore-hint': "Random start. Radar reveals objects. Reach a node to chart its routes.",
+  'data.blind-veil': "Blind Veil",
+  'data.shard-crown': "Shard Crown",
+  'data.spatial-scar': "Spatial Scar",
+  'data.infected-system': "Infected System",
+  'data.crystal-field': "Crystal Field",
+  'data.gravity-lens': "Gravity Lens",
+  'data.crystal-extractor': "Crystal Extractor",
   'treaty.extra-landing': "Map sharing or an alliance allows landing.",
   'treaty.estimate-at-offer': "Estimate when sent",
   'treaty.paused': "Supply suspended by embargo",

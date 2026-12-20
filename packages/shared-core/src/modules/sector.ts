@@ -37,7 +37,7 @@ interface ProductionArgs {
  */
 export const sectorModule: GameModule = {
   id: 'sector',
-  version: '1.0.0',
+  version: '1.1.0',
   setup(api) {
     api.hook<number>('fleet.speed', (speed, args, h) => {
       const to = (args as SpeedArgs).to;
@@ -74,6 +74,13 @@ export const sectorModule: GameModule = {
         return dmg;
       }
       const planet = h.state.planets[location];
+      // Loss of the synapse or the system cuts supply only on this front.
+      if (planet && h.state.players[attacker]?.npc === 'swarm') {
+        const hives = [planet, ...(planet.links ?? []).map(id => h.state.planets[id])]
+          .filter(p => p?.planetType === 'infected_system');
+        if (hives.length && !hives.some(p => p?.owner === attacker &&
+          p.buildings.some(b => b.type === 'swarm_synapse' && (b.hp ?? 1) > 0))) dmg *= 0.8;
+      }
       if (!planet || planet.owner !== attacker) {
         return dmg;
       }

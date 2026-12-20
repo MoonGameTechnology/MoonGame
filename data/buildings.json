@@ -1,4 +1,23 @@
 {
+  "crystal_extractor": {
+    "name": "Crystal Extractor",
+    "cost": {
+      "credits": 75,
+      "metal": 140
+    },
+    "buildTimeHours": 6,
+    "produces": {
+      "microelectronics": 6
+    },
+    "upkeep": {
+      "energy": 40
+    },
+    "hp": 20,
+    "scoreValue": 5,
+    "onlyOn": [
+      "crystal_field"
+    ]
+  },
   "capitol": {
     "name": "Capitol",
     "cost": { "metal": 250, "credits": 120 },

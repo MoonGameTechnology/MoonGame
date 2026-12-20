@@ -2,6 +2,17 @@
 // Полный 100% паритет ключей (4764 ключей).
 
 export const pl: Record<string, string> = {
+  'browser.create.dark-fog': "Mapa",
+  'browser.create.charted': "Odkryta",
+  'browser.create.explore': "Eksploracja",
+  'browser.create.explore-hint': "Losowy start. Radar wykrywa obiekty, dotarcie floty odkrywa trasy.",
+  'data.blind-veil': "Ślepa zasłona",
+  'data.shard-crown': "Korona odłamków",
+  'data.spatial-scar': "Blizna przestrzeni",
+  'data.infected-system': "Zainfekowany układ",
+  'data.crystal-field': "Pole kryształów",
+  'data.gravity-lens': "Soczewka grawitacyjna",
+  'data.crystal-extractor': "Ekstraktor kryształów",
   'treaty.extra-landing': "Wymiana map lub sojusz pozwala na desant.",
   'treaty.estimate-at-offer': "Szacunek w chwili wysłania",
   'treaty.paused': "Dostawa wstrzymana przez embargo",

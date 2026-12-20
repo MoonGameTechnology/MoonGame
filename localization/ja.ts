@@ -2,6 +2,17 @@
 // Полная 100% локализация игры (5637 ключей).
 
 export const ja: Record<string, string> = {
+  'browser.create.dark-fog': "マップ",
+  'browser.create.charted': "調査済み",
+  'browser.create.explore': "探索",
+  'browser.create.explore-hint': "ランダムに開始。レーダーで天体を発見し、艦隊が到着すると航路が開示されます。",
+  'data.blind-veil': "盲目のヴェール",
+  'data.shard-crown': "破片の王冠",
+  'data.spatial-scar': "空間の傷跡",
+  'data.infected-system': "感染星系",
+  'data.crystal-field': "結晶地帯",
+  'data.gravity-lens': "重力レンズ",
+  'data.crystal-extractor': "結晶抽出機",
   'treaty.extra-landing': "マップ共有または同盟によって上陸できます。",
   'treaty.estimate-at-offer': "送信時の見積もり",
   'treaty.paused': "禁輸により供給停止中",

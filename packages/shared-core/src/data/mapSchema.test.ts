@@ -163,11 +163,13 @@ describe('shipped maps resolve against the shipped catalogue', () => {
       'asteroid',
       'asteroid_cluster',
       'black_hole',
+      'blind_veil',
       // Кольцо вокруг каждой звезды, свой вид на каждый класс (владелец 2026-11-18/19):
       // непроходимо и закрыто для авиации, как аккреционный диск. Все шесть классов стоят на
       // шипнутых картах, поэтому стоят и все шесть колец.
       'circumbinary_disk',
       'corona',
+      'crystal_field',
       'dead_world',
       'debris_field',
       'dense_nebula',
@@ -175,6 +177,7 @@ describe('shipped maps resolve against the shipped catalogue', () => {
       // Только «точки съёмки» тестовой карты — см. проверку ниже.
       'empty',
       'graveyard',
+      'gravity_lens',
       'ion_storm',
       'nebula',
       'neutral_base',

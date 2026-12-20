@@ -47,6 +47,9 @@ interface SectorTypeUi {
   color: string;
 }
 const SECTOR_TYPE_UI: Record<string, SectorTypeUi> = {
+  blind_veil: { name: 'Blind Veil', core: 'nebula', color: '#b68cff' },
+  gravity_lens: { name: 'Gravity Lens', core: 'empty_space', color: '#9fe8ff' },
+  crystal_field: { name: 'Crystal Field', core: 'asteroid_field', color: '#6bf4e6' },
   pirate_base: { name: 'Pirate Base', core: 'empty_space', color: '#f17457' },
   neutral_base: { name: 'Neutral AI Base', core: 'empty_space', color: '#b79bea' },
   black_hole: { name: 'Black Hole', core: 'empty_space', color: '#8764ce' },

@@ -41,7 +41,7 @@ export function placePoly(
   return poly.map(([x, y]): [number, number] => [x * at.scale + at.x, y * at.scale + at.y]);
 }
 
-function boxesOf(cells: readonly ShapeCell[]): Float64Array {
+export function boxesOf(cells: readonly ShapeCell[]): Float64Array {
   const boxes = new Float64Array(cells.length * 4);
   cells.forEach((cell, i) => {
     let x0 = Infinity;

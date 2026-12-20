@@ -201,11 +201,13 @@ describe.each(FFA_MAPS)(
       expect(Math.max(...share) / Math.min(...share)).toBeLessThan(2.5);
     });
 
-    it('uses the whole catalogue, and wrecks stay a rare find', () => {
+    it('uses the full authored catalogue before procedural discoveries, with rare wrecks', () => {
       const sectors = Object.values(preset.map!.sectors);
       const has = (pick: (s: (typeof sectors)[number]) => string | undefined): string[] =>
         [...new Set(sectors.map(pick).filter((v): v is string => v !== undefined))].sort();
       const kinds = Object.keys(data.sectorKinds)
+        // These deposits and sensor fields are rolled only on a newly generated board.
+        .filter(k => !['blind_veil', 'gravity_lens', 'crystal_field'].includes(k))
         // Fortresses (`void_station`, `fork_station`) are only raised by a player, see
         // data/seededFortress.test.ts; `empty` stays off combat maps but a map of star systems.
         .filter((k) => k !== 'station_site' && k !== 'fork_station' && k !== 'void_station')
@@ -220,7 +222,7 @@ describe.each(FFA_MAPS)(
         Object.keys(data.sectors).filter((t) => !star(t)).sort(),
       );
       expect(has((s) => s.terrain).filter(star).length).toBeGreaterThan(0);
-      expect(has((s) => s.planetType)).toEqual(Object.keys(data.planetTypes).sort());
+      expect(has((s) => s.planetType)).toEqual(Object.keys(data.planetTypes).filter(t => t !== 'infected_system').sort());
       expect(sectors.filter((s) => s.kind === 'graveyard')).toHaveLength(1);
       expect(sectors.filter((s) => s.kind === 'debris_field')).toHaveLength(1);
       expect(sectors.filter((s) => s.terrain === 'derelict_graveyard').length).toBeLessThanOrEqual(

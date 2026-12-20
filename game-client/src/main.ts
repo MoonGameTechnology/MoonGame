@@ -88,7 +88,7 @@ import {
 import { initMatchBrowser } from './matchBrowser';
 import { forgetMatchCreation } from './matchCreation';
 import { NATIVE_BACK_LAYERS } from './nativeBackLayers';
-import { isAvaMap, isFrontier, mapNodesFromState, refreshNodeSectors, scoreLimitFor } from './mapCatalog';
+import { isAvaMap, isFrontier, mapOutline, mapNodesFromState, refreshNodeSectors, scoreLimitFor } from './mapCatalog';
 /**
  * Browser UI for Averion:Galactic War. Renders the map and translates player
  * input into orders. Solo matches use the local simulation; online matches
@@ -144,7 +144,6 @@ import {
   typingTarget,
 } from './backGesture';
 import {
-  mosaicClip,
   viewSightCircles,
   type Planet,
   type SightCircle,
@@ -163,6 +162,7 @@ import { chainHits, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawH
 import { drawFlightTags } from './flightTag';
 import { strikeFrom } from './strikeTrail';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
+import { chartChanged, Discoveries } from './discovery';
 import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
 import { drawTroopTransferEffects } from './mapTransfers';
@@ -203,7 +203,6 @@ import {
   setupEl,
 } from './setupScreen';
 import { getPlatform, type PlatformHost } from './platform/host';
-import { frontierOutline } from './frontierOutline';
 import { initMobileHud, type MobileChoice } from './mobileHud';
 import { initPhoneNav } from './phoneNav';
 import type { PhoneItemId } from '../../decisions/phoneNav';
@@ -308,7 +307,7 @@ import {
   stanceCol,
   youColor,
 } from './mapPalette';
-import { cam, centerOn, clampCam, defaultView, panByScreen, easeCam, focusWorld, frameMap, initMapCamera, insets, jumpTo, jumpToPing, mapBounds, setView, world, worldDist } from './mapCamera';
+import { cam, centerOn, clampCam, defaultView, panByScreen, easeCam, focusWorld, frameMap, initMapCamera, insets, jumpTo, jumpToPing, mapBounds, setView, viewportFocus, world, worldDist } from './mapCamera';
 import { fleetSeen, forgetVision, initMapFog, known, memory, myIntel, refreshVision, restoreFogMemory, vision, type Vision } from './mapFog';
 import { fleetAnchor, fleetOriginPx, fleetPos, initFleetGeometry, planetReach, selectedFleetIds, spinOrbits, strikeScreenPos, strikeWorldPos } from './fleetGeometry';
 import { drawRadarContacts, drawRadarCoverage, drawRadarRange, drawScanSweep, IDENTIFY_REACH_FRACTION, initMapRadar, netSignatures, planetRadar, radarSweepSources, takeNetSignatures, updateRadarContacts, type RadarSources } from './mapRadar';
@@ -488,6 +487,7 @@ let ME = 'p1';
 
 // --- state -------------------------------------------------------------------
 
+const discoveries = new Discoveries();
 let s: GameState = newGame();
 let speed = 1 / 3600; // game-hours per real second (0 = paused); ×1 = wall-clock, overwritten at launch
 let banner: string | null = null;
@@ -644,8 +644,11 @@ initNetSession({
     const contactChanged = cardSeat && s.players[viewer]?.knownFactions?.[cardSeat] !== snap.state.players[viewer]?.knownFactions?.[cardSeat];
     const membershipChanged = cardSeat && seatMembershipStatus(s, viewer, cardSeat) !== seatMembershipStatus(snap.state, viewer, cardSeat);
     const changedMap = s.mapId !== snap.state.mapId || plan.admit;
+    discoveries.observe(s, snap.state, performance.now(), changedMap || plan.catchUp || !motionOn());
+    const expanded = !changedMap && snap.state.match.darkFog && chartChanged(s, snap.state);
     s = snap.state;
     if (changedMap) installMapGeometry(s);
+    else if (expanded) installMapGeometry(s, true);
     else refreshNodeSectors(MAP, SECTOR_OF, s); // тип, узнанный после входа (сфера разведанного мира)
     syncPlayerNames(s);
     // Radar picture (BF-18): detected-but-unidentified enemy fleets are absent
@@ -843,11 +846,13 @@ function resize() {
   // The two decisions under this — the DPR cap and what counts as a phone — live in
   // `viewport.ts` (REFM-24), where they are covered by tests.
   const v = measureViewport();
+  const focus = VW && VH && s.match.darkFog ? viewportFocus() : null;
   VW = v.w;
   VH = v.h;
   SCREEN_DPR = v.dpr;
   DPR = mapDpr(v.dpr, mapSharpOn());
   MOBILE = v.mobile;
+  if (focus) centerOn(focus, cam.scale);
   // WebView can repeat resize notifications without changing the viewport.
   // Assigning even the SAME canvas size erases its bitmap and resets the context;
   // keep the displayed frame until a real size/DPR change requires a new surface.
@@ -932,21 +937,15 @@ let SECTOR_OF: Record<string, string> = Object.fromEntries(MAP.map((n) => [n.id,
 let galaxyOutline: Array<{ x: number; y: number }> = [];
 let mapNodeSpacing = mapSpacing(MAP);
 
-function installMapGeometry(state: GameState): void {
+function installMapGeometry(state: GameState, expansion = false): void {
   forgetMapArt(); // другая карта — другая сеть дорог и местность
   MAP = mapNodesFromState(state);
   mapNodeSpacing = mapSpacing(MAP);
-  // Карта, которая кончается по своему краю (`state.mapEdge`), режет провинции тем же
-  // контуром, что ядро, когда выводило её проходы; у Фронтира свой контур только для рисунка.
-  galaxyOutline = isFrontier(state.mapId)
-    ? frontierOutline(MAP)
-    : state.mapEdge
-      ? mosaicClip(MAP, state.mapEdge).map(([x, y]) => ({ x, y }))
-      : [];
+  galaxyOutline = mapOutline(state, MAP);
   SCORE_LIMIT = scoreLimitFor(state);
   SECTOR_OF = Object.fromEntries(MAP.map((n) => [n.id, n.sector]));
-  frameMap(MAP, state.mapId);
-  needMapPreparation();
+  frameMap(MAP, state.mapId, !!state.match.darkFog, expansion);
+  if (!expansion) needMapPreparation();
   for (const p of Object.values(state.players)) if (p.npc) COLOR[p.id] = p.npc === 'pirate' ? '#f17457' : p.npc === 'swarm' ? '#8eb858' : '#b79bea';
 }
 /** Sector-type def of a node. SECTOR_OF is total for the generated MAP, but the type
@@ -1351,6 +1350,7 @@ initBorderLayer({
 // живёт в `mapSurface.ts` (REFM-235). Контекст кадра, экран, часы и вид голограммы она
 // получает хуками.
 initMapSurface({
+  exploring: () => !!s.match.darkFog && s.match.status !== 'ended',
   ctx: () => cx,
   vw: () => VW,
   vh: () => VH,
@@ -1412,6 +1412,7 @@ function renderMap(now: number) {
   blitStaticLayer(now); // sky + political map (a cached bake, moved with the camera)
   drawMapSurface(now, lod); // в пространстве выпечки: живые границы, стекло, блики, выделение провинции, волна захвата
 
+  if (s.match.darkFog && motionOn()) discoveries.draw(cx, s, world, now);
   // 2. Радар: развёртка, её контакты и покрытие.
   drawScanSweep(now); // slow radar sweep — pure console chrome
   updateRadarContacts(now); // the arm paints enemy signatures as it crosses them

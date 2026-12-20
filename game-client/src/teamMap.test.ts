@@ -117,7 +117,7 @@ describe.each(TEAM_MAPS)('$title', ({ id, mode, provinces, side, allyHops, enemy
     expect(Math.max(...lengths) / Math.min(...lengths)).toBeLessThan(1.05);
   });
 
-  it('uses the whole catalogue, and wrecks stay a rare find', () => {
+  it('uses the full authored catalogue before procedural discoveries, with rare wrecks', () => {
     const sectors = Object.values(preset.map!.sectors);
     const has = (pick: (s: (typeof sectors)[number]) => string | undefined): string[] =>
       [...new Set(sectors.map(pick).filter((v): v is string => v !== undefined))].sort();
@@ -126,6 +126,8 @@ describe.each(TEAM_MAPS)('$title', ({ id, mode, provinces, side, allyHops, enemy
     // `empty` stays off combat maps by the owner's ruling (see mapSchema.test.ts), but for the
     // open space of the 2v2's star systems; a map without a black hole between its sides has none.
     const kinds = Object.keys(data.sectorKinds)
+      // These deposits and sensor fields are rolled only on a newly generated board.
+      .filter(k => !['blind_veil', 'gravity_lens', 'crystal_field'].includes(k))
       .filter((k) => k !== 'station_site' && k !== 'fork_station' && k !== 'void_station')
       .filter((k) => (k !== 'empty' || openSpace) && (k !== 'black_hole' || hole))
       // A ring is its body's kind: the map shows the rings of the bodies on it, and the big
@@ -139,7 +141,7 @@ describe.each(TEAM_MAPS)('$title', ({ id, mode, provinces, side, allyHops, enemy
       Object.keys(data.sectors).filter((t) => !star(t)).sort(),
     );
     expect(has((s) => s.terrain).filter(star).length).toBeGreaterThan(0);
-    expect(has((s) => s.planetType)).toEqual(Object.keys(data.planetTypes).sort());
+    expect(has((s) => s.planetType)).toEqual(Object.keys(data.planetTypes).filter(t => t !== 'infected_system').sort());
     // One graveyard and one debris field beside it, nothing more (owner, 2026-10-14).
     expect(sectors.filter((s) => s.kind === 'graveyard')).toHaveLength(1);
     expect(sectors.filter((s) => s.kind === 'debris_field')).toHaveLength(1);

@@ -13,7 +13,7 @@ let chosen: MapId = MAP_IDS[0];
 const phrase = (p: Phrase): string => t(p.key, p.params);
 
 /** Сводка правил: те же режим и условия победы, с которыми хост поднимет партию. */
-export function matchSettingsHtml(mapId: MapId): string {
+export function matchSettingsHtml(mapId: MapId, darkFog = false): string {
   // Режим — как его запишет `newGame`: команды карты, иначе режим из файла карты.
   const preset = mapPreset(mapId);
   const modeId = fixedSideMode(mapId) ?? preset.map?.mode;
@@ -26,7 +26,7 @@ export function matchSettingsHtml(mapId: MapId): string {
   const item = (label: string, value: string): string =>
     `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`;
   return (
-    mapPreviewSvg(preset.nodes, preset.starts) +
+    (darkFog ? '' : mapPreviewSvg(preset.nodes, preset.starts)) +
     `<p class="mcd-info">${esc(t(`setup.map.${mapId}-info`))}</p>` +
     `<dl>` +
     item('browser.description.players', phrase(summary.players)) +
@@ -46,6 +46,7 @@ export interface MatchCreateChoice {
   timeScale?: number;
   goldActions?: boolean;
   randomSpawn?: boolean;
+  darkFog?: boolean;
 }
 
 /** Ряд кнопок-сегментов с одним выбранным. */
@@ -95,11 +96,16 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.name'))}</span>` +
     `<input data-match-name maxlength="${MATCH_NAME_MAX}" value="${esc(choice.name ?? '')}" placeholder="${esc(t(`setup.map.${choice.mapId}`))}"></label>` +
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
-    `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
+    `<div class="mcd-rules">${matchSettingsHtml(choice.mapId, choice.darkFog)}</div>` +
     (options.preparation ? `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.preparation'))}</span>` +
       `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${choice.preparationMinutes ?? 0}" aria-describedby="mcd-preparation-hint"></label>` +
       `<p class="mcd-hint" id="mcd-preparation-hint">${esc(t('browser.create.preparation-hint'))}</p>` : '') +
-    (options.randomSpawn ? segments('spawn', 'browser.create.spawn', [
+    (options.darkFog ? segments('fog', 'browser.create.dark-fog', [
+      { value: 'charted', text: t('browser.create.charted') },
+      { value: 'explore', text: t('browser.create.explore') },
+    ], choice.darkFog ? 'explore' : 'charted') : '') +
+    (choice.darkFog ? `<p class="mcd-hint">${esc(t('browser.create.explore-hint'))}</p>` : '') +
+    (options.randomSpawn && !choice.darkFog ? segments('spawn', 'browser.create.spawn', [
       { value: 'choose', text: t('browser.create.spawn.choose') },
       { value: 'random', text: t('browser.create.spawn.random') },
     ], choice.randomSpawn ? 'random' : 'choose') : '') +
@@ -163,6 +169,7 @@ export function openMatchCreateDialog(
     const d = target.dataset;
     if (d.map) chosen = choice.mapId = d.map as MapId;
     else if (d.speed) choice.timeScale = Number(d.speed);
+    else if (d.fog) choice.darkFog = d.fog === 'explore';
     else if (d.spawn) choice.randomSpawn = d.spawn === 'random';
     else if (d.gold) choice.goldActions = d.gold === 'on';
     else if (target.hasAttribute('data-mcd-cancel')) return dialog.close();

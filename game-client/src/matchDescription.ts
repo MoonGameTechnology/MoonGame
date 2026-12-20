@@ -61,12 +61,13 @@ export function matchDescriptionHtml(match: MatchRow, mapName: string, action?: 
   const progress = t('browser.day', { n: match.days }) + (match.status === 'ended' ? ` · ${t('browser.finished')}` : '');
   return (
     `<h2 id="match-description-title" tabindex="-1" autofocus>${esc(match.name || mapName)}</h2>` +
-    matchMapPreview(match.mapId) +
+    (match.rules.darkFog ? '' : matchMapPreview(match.mapId)) +
     `<dl>` +
     (match.name ? item('browser.create.map', mapName) : '') +
     (mode ? item('browser.description.mode', mode) : '') +
     item('browser.description.players', t('browser.description.seats', { s: match.players.seated, c: match.players.capacity })) +
     item('browser.description.progress', progress) +
+    (match.rules.darkFog ? item('browser.create.dark-fog', t('browser.create.explore')) : '') +
     item('browser.description.speed', `×${match.rules.timeScale ?? 1}`) +
     item('browser.description.goal', goals.join(' · ') || unknown) +
     item('browser.description.deadline', deadline) +
