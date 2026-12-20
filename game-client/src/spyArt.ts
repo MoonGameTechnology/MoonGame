@@ -99,6 +99,7 @@ export function spyTag(
   progress: number | null,
   now: number,
   showLead: boolean,
+  leadRadius = 17,
 ): void {
   const color = dutyColor[duty];
   g.save();
@@ -110,7 +111,7 @@ export function spyTag(
     const y = box.y + (box.y > origin.y ? -11 : 11);
     const a = Math.atan2(y - origin.y, x - origin.x);
     g.strokeStyle = rgba(color, 0.58);
-    path(g, [origin.x + Math.cos(a) * 17, origin.y + Math.sin(a) * 17, x, y]);
+    path(g, [origin.x + Math.cos(a) * leadRadius, origin.y + Math.sin(a) * leadRadius, x, y]);
   }
   g.translate(box.x - w / 2, box.y);
   g.fillStyle = 'rgba(2,14,24,.94)';
@@ -162,14 +163,14 @@ export function covertWake(g: Pen, px: number, color: string, now: number): void
 }
 
 /** Very quiet idle signal. Keep the world, roads and the first line of text legible. */
-export function spyWatch(g: Pen, p: Point, duty: SpyDuty, now: number, motion: boolean): void {
+export function spyWatch(g: Pen, p: Point, duty: SpyDuty, now: number, motion: boolean, radius: number): void {
   if (duty === 'wait' || duty === 'group') return;
   g.save();
   g.translate(p.x, p.y);
   const a = motion ? now / 2100 : -0.5;
   g.strokeStyle = rgba(dutyColor[duty], 0.56);
   g.lineWidth = 1.15;
-  for (let i = 0; i < 3; i++) arc(g, 19, a + (TAU / 3) * i, a + (TAU / 3) * i + 0.53);
+  for (let i = 0; i < 3; i++) arc(g, radius, a + (TAU / 3) * i, a + (TAU / 3) * i + 0.53);
   g.restore();
 }
 

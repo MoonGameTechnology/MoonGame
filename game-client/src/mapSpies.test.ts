@@ -21,6 +21,7 @@ function canvas() {
   const translate = vi.fn();
   const rotate = vi.fn();
   const fillText = vi.fn();
+  const radii: number[] = [];
   const ctx = new Proxy(
     {
       translate,
@@ -28,6 +29,7 @@ function canvas() {
       fillText,
       measureText: (s: string) => ({ width: s.length * 7 }),
       arc: (...args: number[]) => {
+        radii.push(args[2]!);
         expect(args.length).toBeGreaterThanOrEqual(5);
         expect(args.every(Number.isFinite)).toBe(true);
       },
@@ -36,10 +38,10 @@ function canvas() {
       get: (target, key) => Reflect.get(target, key) ?? (() => {}),
     },
   ) as unknown as CanvasRenderingContext2D;
-  return { ctx, translate, rotate, fillText };
+  return { ctx, translate, rotate, fillText, radii };
 }
 
-function paint(spies: Spy[], detail = 1, ms = 0) {
+function paint(spies: Spy[], detail = 1, ms = 0, nodeRadius = 13) {
   const { ctx, ...ink } = canvas();
   const state = {
     time: 500,
@@ -52,6 +54,7 @@ function paint(spies: Spy[], detail = 1, ms = 0) {
     { art: 1, detail, markerRadius: 8 } as MapLod,
     () => undefined,
     performance.now() + ms,
+    nodeRadius,
   );
   return ink;
 }
@@ -76,6 +79,12 @@ it('attaches both the tap and the pulse to a visible carrier, never its last por
   env.badge = false;
   expect(paint([scout]).translate).not.toHaveBeenCalled();
   expect(spyHits()).toHaveLength(0);
+});
+
+it('keeps the surveillance arcs outside a zoomed planet', () => {
+  const agent = { ...scout, fleetId: undefined };
+  expect(paint([agent]).radii).toContain(19);
+  expect(paint([agent], 1, 0, 20).radii).toContain(26);
 });
 
 it('switches between a timed callout and a compact group without stale taps or pulses', () => {

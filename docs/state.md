@@ -370,9 +370,9 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - В браузере игра запускается без заставки. При упаковке APK `mobile/sync-www.mjs` и `mobile/inject-build.mjs` добавляют ролик со звуком Cipher A3 и запасную анимацию через `withApkSplash`. В приложении `src/startupSplash.ts` показывает заставку один раз за сеанс с учётом настроек движения и звука. Экран ожидания сервера и повторная попытка запуска доступны в обеих версиях.
 
 **Карта и рендер.**
-- Кадр — `frame()` в `main.ts`; карта разложена по `map*.ts` (`mapCamera`, `mapInput`, `mapFog`,
-  `mapWorlds`, `mapFleets`, слои `mapOverlays`/`mapAim`/`mapEffects`). Рисование провинций общее
-  с `packages/client/src` (power diagram `territory.ts`, `holoDraw.ts`, LOD `mapLod.ts`).
+- Кадр `frame()` в `main.ts` вызывает слои `map*.ts` (включая `mapWorlds` и `mapFleets`). Провинции
+  рисует `packages/client/src` (power diagram `territory.ts`, `holoDraw.ts`, LOD `mapLod.ts`). Во второй
+  половине зума растут планеты (до 40 px в диаметре), звёзды, чёрные дыры и мёртвые миры (`semanticZoom.ts`).
 - Слои карты и границ — `mapLayer.ts` и `borderLayer.ts` (правила в `decisions/mapLayerView.ts`
   и `decisions/livingBorderLayer.ts`). В «Графике» игрок выбирает границы владений на устройстве
   (`provinceBorderArt.ts`) — классические по умолчанию, сияние, соты или маяки. Нейтральные линии прежние.

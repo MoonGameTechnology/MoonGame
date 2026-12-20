@@ -131,6 +131,7 @@ export function drawSpyMarks(
   lod: MapLod,
   chipAfter: (planetId: string) => number | undefined,
   now: number,
+  nodeRadius: number,
 ): void {
   hits = [];
   flightLabels = [];
@@ -160,6 +161,7 @@ export function drawSpyMarks(
         s.time,
         now,
         close,
+        nodeRadius,
         after,
         carrier,
       );
@@ -173,7 +175,7 @@ export function drawSpyMarks(
         tag(spot.spyIds, c);
         continue;
       }
-      const labelX = c.x + (lod.detail > 0 ? 13 * artScale(lod.detail) + 12 : lod.markerRadius + 6);
+      const labelX = c.x + (lod.detail > 0 ? nodeRadius + 12 : lod.markerRadius + 6);
       const after = chipAfter(p.id);
       cx.font = NAME_FONT;
       const named = known(p.id) || memory.has(p.id);
@@ -206,6 +208,7 @@ function drawStation(
   time: number,
   now: number,
   close: boolean,
+  nodeRadius: number,
   after: number | undefined,
   carrier: Point | undefined,
 ): void {
@@ -232,8 +235,9 @@ function drawStation(
   const x = fitX(preferred, w);
   const below = c.y < 62 || (carrier && c.y >= carrier.y && visible({ x, y: c.y + 62 }, 0));
   const y = after !== undefined ? c.y - 5 : c.y + (below ? 47 : -47);
-  if (close && !carrier) spyWatch(cx, c, duty, now, motion);
-  spyTag(cx, c, { x, y }, w, duty, label, close ? layer : 0, progress, motion ? now : 0, after === undefined);
+  const leadRadius = carrier ? 17 : Math.max(17, nodeRadius + 4);
+  if (close && !carrier) spyWatch(cx, c, duty, now, motion, leadRadius + 2);
+  spyTag(cx, c, { x, y }, w, duty, label, close ? layer : 0, progress, motion ? now : 0, after === undefined, leadRadius);
   hits.push({ kind: 'spot', x, y, halfW: w / 2, halfH: 11, spyIds: ids });
 }
 
