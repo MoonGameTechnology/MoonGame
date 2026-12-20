@@ -1,3 +1,4 @@
+import { listingFromRow, type LotRow } from './marketTx';
 import { reserveMaterials } from './materialStock';
 import { randomUUID } from 'node:crypto';
 import type { ArsenalItem } from '@void/shared-core';
@@ -493,44 +494,6 @@ export class MemoryMetaMarket implements MetaMarket {
   }
 }
 
-type LotRow = {
-  id: string;
-  seller_id: string;
-  seller_login: string;
-  item_id: string;
-  price: string;
-  created_at: string;
-  kind: ArsenalItem['kind'];
-  form: ArsenalItem['form'];
-  def_id: string;
-  grade: number | null;
-  progression: Pick<ArsenalItem, 'rarity' | 'upgrade'>;
-  soulbound: boolean;
-  durability: number | null;
-  origin: ArsenalItem['origin'];
-  acquired_at: string;
-};
-const fromRow = (r: LotRow): MetaMarketListing => ({
-  id: r.id,
-  sellerId: r.seller_id,
-  sellerLogin: r.seller_login,
-  price: Number(r.price),
-  createdAt: Number(r.created_at),
-  item: {
-    itemId: r.item_id,
-    kind: r.kind,
-    form: r.form,
-    defId: r.def_id,
-    ...(r.grade === null ? {} : { grade: r.grade }),
-    soulbound: r.soulbound,
-    ...(r.durability === null ? {} : { durability: r.durability }),
-    origin: r.origin,
-    acquiredAt: Number(r.acquired_at),
-    ...(r.progression?.rarity ? { rarity: r.progression.rarity } : {}),
-    ...(r.progression?.upgrade ? { upgrade: r.progression.upgrade } : {}),
-  },
-});
-
 type MaterialLotRow = {
   id: string;
   seller_id: string;
@@ -638,7 +601,7 @@ export class PostgresMetaMarket implements MetaMarket {
     const r = await this.pool.query<LotRow>(
       'SELECT l.*,a.kind,a.form,a.def_id,a.grade,a.soulbound,a.durability,a.origin,a.acquired_at,a.progression FROM meta_market_listings l JOIN arsenal a ON a.item_id=l.item_id WHERE l.ends_at IS NULL ORDER BY l.price,l.created_at',
     );
-    return r.rows.map(fromRow);
+    return r.rows.map(listingFromRow);
   }
   async history(accountId: string): Promise<MetaMarketLedgerEntry[]> {
     const r = await this.pool.query<{
@@ -685,7 +648,7 @@ export class PostgresMetaMarket implements MetaMarket {
         [id, accountId, login, price, at, itemId, limit],
       );
       if (!r.rows[0]) return { ok: false, code: 'E_NOT_TRADABLE' };
-      return { ok: true, listing: fromRow(r.rows[0]) };
+      return { ok: true, listing: listingFromRow(r.rows[0]) };
     });
   }
   async buy(

@@ -1,6 +1,46 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { MetaEconomyStore, MetaEconomyTransaction } from './metaEconomyStore';
+import type { ArsenalItem } from '@void/shared-core';
+import type { MetaMarketListing } from './metaMarket';
+
+export type LotRow = {
+  id: string;
+  seller_id: string;
+  seller_login: string;
+  item_id: string;
+  price: string;
+  created_at: string;
+  kind: ArsenalItem['kind'];
+  form: ArsenalItem['form'];
+  def_id: string;
+  grade: number | null;
+  progression: Pick<ArsenalItem, 'rarity' | 'upgrade'>;
+  soulbound: boolean;
+  durability: number | null;
+  origin: ArsenalItem['origin'];
+  acquired_at: string;
+};
+export const listingFromRow = (r: LotRow): MetaMarketListing => ({
+  id: r.id,
+  sellerId: r.seller_id,
+  sellerLogin: r.seller_login,
+  price: Number(r.price),
+  createdAt: Number(r.created_at),
+  item: {
+    itemId: r.item_id,
+    kind: r.kind,
+    form: r.form,
+    defId: r.def_id,
+    ...(r.grade === null ? {} : { grade: r.grade }),
+    soulbound: r.soulbound,
+    ...(r.durability === null ? {} : { durability: r.durability }),
+    origin: r.origin,
+    acquiredAt: Number(r.acquired_at),
+    ...(r.progression?.rarity ? { rarity: r.progression.rarity } : {}),
+    ...(r.progression?.upgrade ? { upgrade: r.progression.upgrade } : {}),
+  },
+});
 
 /** Origin of a moved item follows it to the new owner inside the economy transaction. */
 export function moveSource(

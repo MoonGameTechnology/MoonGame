@@ -1,6 +1,6 @@
 // Host-only pull publisher. No HTTP listener, SSH key, GitHub write token or Docker API.
-import { mkdir, readFile, writeFile, rename, symlink, unlink, readdir, realpath, rm, statfs } from 'node:fs/promises';
-import { openSync, closeSync, writeSync } from 'node:fs';
+import { lstat, readlink, mkdir, readFile, writeFile, rename, symlink, unlink, readdir, realpath, rm, statfs } from 'node:fs/promises';
+import { createReadStream, openSync, closeSync, writeSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,34 +79,88 @@ async function pruneBuilds(dir) {
   for (const name of previous.slice(2)) await rm(join(dir, name), { recursive: true, force: true });
 }
 
+// The systemd oneshot serializes runs. Recover staging even if GitHub is offline.
+async function prepareLane(root, lane) {
+  if (!Object.hasOwn(LANES, lane)) throw new Error('E_APK_CONFIG');
+  const dir = join(root, lane);
+  const names = await readdir(dir).catch(e => {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  });
+  for (const name of names) {
+    if (/^\.(?:incoming|current)-[a-f0-9]{24}$/.test(name))
+      await rm(join(dir, name), { recursive: true, force: true });
+  }
+  return dir;
+}
+
+// Check both published URLs without buffering an entire APK in the oneshot.
+async function intact(dir, lane, current) {
+  const filename = apkName(lane);
+  const file = join(dir, 'current', filename);
+  try {
+    const stat = await lstat(file);
+    if (!stat.isFile() || !stat.size || stat.size > MAX_APK) return false;
+    if (await readlink(join(dir, 'current', 'latest.apk')) !== filename) return false;
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(file)) hash.update(chunk);
+    return hash.digest('hex') === current.apkSha256;
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'EINVAL') return false;
+    throw e;
+  }
+}
+
+export async function installRelease(options) {
+  const dir = await prepareLane(options.root, options.lane);
+  return installPrepared(dir, options);
+}
+
 /** Commit immutable files first, then switch ONE pointer shared by JSON and APK. */
-export async function installRelease({ root, lane, signed, acquire, verify=verifyApk, checkSpace=true, statfsImpl=statfs, publicKey=distribution.manifestPublicKey }) {
-  // Clients verify the same signature; the host refuses to publish what they would refuse.
-  const { manifest:m, envelope }=openSignedManifest(signed,lane,publicKey); const dir=join(root,lane); await mkdir(dir,{recursive:true,mode:0o755});
-  // A killed process cannot run finally. The systemd oneshot serializes runs;
-  // remove only this publisher's random staging names before another attempt.
-  for(const name of await readdir(dir))
-    if(/^\.(?:incoming|current)-[a-f0-9]{24}$/.test(name))await rm(join(dir,name),{recursive:true,force:true});
+async function installPrepared(dir, { root, lane, signed, acquire, verify=verifyApk, checkSpace=true, statfsImpl=statfs, publicKey=distribution.manifestPublicKey }) {
+  const { manifest:m, envelope }=openSignedManifest(signed,lane,publicKey);
+  const target = `${m.versionCode}-${m.sha}`;
   let current;
-  try { current=currentManifest(await readFile(join(dir,'current','latest.json'),'utf8'),lane,publicKey); }
-  catch(e) { if(e.code!=='ENOENT')throw new Error('E_APK_CURRENT', { cause:e }); }
-  if(current && m.versionCode<=current.versionCode) {
-    if(m.versionCode===current.versionCode && m.apkSha256!==current.apkSha256)throw new Error('E_APK_VERSION_REUSE');
-    await pruneBuilds(dir);
-    return false;
+  const active = await readlink(join(dir, 'current')).catch(e => {
+    if (e.code !== 'ENOENT') throw new Error('E_APK_CURRENT', { cause: e });
+  });
+  if (active !== undefined) {
+    try {
+      current = currentManifest(await readFile(join(dir, 'current', 'latest.json'), 'utf8'), lane, publicKey);
+      if (active !== `${current.versionCode}-${current.sha}`) throw new Error('E_APK_TARGET');
+    } catch (e) { throw new Error('E_APK_CURRENT', { cause: e }); }
+  }
+  const repair = current?.versionCode === m.versionCode;
+  if (current && m.versionCode <= current.versionCode) {
+    if (repair && m.apkSha256 !== current.apkSha256) throw new Error('E_APK_VERSION_REUSE');
+    if (await intact(dir, lane, current)) {
+      await pruneBuilds(dir);
+      return false;
+    }
+    if (!repair || active !== target || m.versionName !== current.versionName ||
+        m.signerSha256 !== current.signerSha256) throw new Error('E_APK_CURRENT');
   }
   if(checkSpace) {
     const fs=await statfsImpl(root), available=fs.bavail*fs.bsize;
     if(!Number.isFinite(available) || available < DISK_RESERVE+MAX_APK+STAGING_METADATA)throw new Error('E_APK_DISK');
   }
+  await mkdir(dir, { recursive: true, mode: 0o755 });
   const stage=join(dir,`.incoming-${randomBytes(12).toString('hex')}`);await mkdir(stage,{mode:0o755});
-  const filename=apkName(lane), target=`${m.versionCode}-${m.sha}`, pointer=join(dir,`.current-${randomBytes(12).toString('hex')}`);
+  const filename=apkName(lane), pointer=join(dir,`.current-${randomBytes(12).toString('hex')}`);
   try {
     const result=await acquire(join(stage,filename));
     if(result.sha256!==m.apkSha256 || result.bytes<=0 || result.bytes>MAX_APK)throw new Error('E_APK_DIGEST');
     await verify(join(stage,filename),m);
-    await writeFile(join(stage,'latest.json'),JSON.stringify(envelope)+'\n',{flag:'wx',mode:0o644});
     await symlink(filename,join(stage,'latest.apk'));
+    if (repair) {
+      // The exact same signed bytes belong at the immutable URL. Keep current,
+      // its manifest and both rollback directories in place throughout repair.
+      await rename(join(stage, filename), join(dir, target, filename));
+      await rename(join(stage, 'latest.apk'), join(dir, target, 'latest.apk'));
+      await pruneBuilds(dir);
+      return true;
+    }
+    await writeFile(join(stage,'latest.json'),JSON.stringify(envelope)+'\n',{flag:'wx',mode:0o644});
     // Recover an immutable directory left by an interrupted switch only after
     // verification above; it was never public through the stable pointer.
     await rm(join(dir,target),{recursive:true,force:true});
@@ -117,6 +171,7 @@ export async function installRelease({ root, lane, signed, acquire, verify=verif
   } finally { await rm(stage,{recursive:true,force:true}); await unlink(pointer).catch(()=>{}); }
 }
 export async function syncLane(root,lane,{ get=download, publicKey=distribution.manifestPublicKey, verify=verifyApk, statfsImpl=statfs, token }={}) {
+  const dir = await prepareLane(root, lane);
   const request=(url,limit,options={})=>get(url,limit,{...options,token});
   const release=JSON.parse((await request(`${REPO}/releases/tags/${lane}`,65536)).body.toString('utf8'));
   if(release.tag_name!==lane || !Array.isArray(release.assets))throw new Error('E_APK_RELEASE');
@@ -130,7 +185,8 @@ export async function syncLane(root,lane,{ get=download, publicKey=distribution.
     const vc=/void:versionCode=(\d+)/.exec(release.body||'');
     const sha=/void:sha=([a-f0-9]{7,40})/.exec(release.body||'');
     if(vc && sha && Number(vc[1])===current.versionCode && sha[1]===current.sha) {
-      await pruneBuilds(join(root, lane));
+      if (!await intact(dir, lane, current)) throw new Error('E_APK_CURRENT');
+      await pruneBuilds(dir);
       return false;
     }
     throw new Error('E_APK_RELEASE');
@@ -144,7 +200,7 @@ export async function syncLane(root,lane,{ get=download, publicKey=distribution.
   };
   const metadataUrl=assetUrl(metadata,'version.json'),apkUrl=assetUrl(apk,apkName(lane));
   const signed=JSON.parse((await request(metadataUrl,32768)).body.toString('utf8'));
-  return installRelease({root,lane,signed,publicKey,verify,statfsImpl,acquire:destination=>request(apkUrl,MAX_APK,{destination})});
+  return installPrepared(dir,{root,lane,signed,publicKey,verify,statfsImpl,acquire:destination=>request(apkUrl,MAX_APK,{destination})});
 }
 /** Токен чтения релизов. Рекомендованный — fine-grained PAT (Contents:Read на один
  *  репозиторий). Принимаем и классический/OAuth токен с тем же правом чтения: на хосте
@@ -168,7 +224,7 @@ async function main() {
     catch(e) {
       failed=true;
       // Only stable codes, never network response text, paths or credentials.
-      const code=e?.message==='E_APK_DISK'?'E_APK_DISK':e?.message==='E_APK_GITHUB_CREDENTIAL'?'E_APK_GITHUB_CREDENTIAL':e?.message==='E_APK_GITHUB_AUTH'?'E_APK_GITHUB_AUTH':'E_APK_PUBLISH';
+      const code = ['E_APK_DISK','E_APK_CURRENT','E_APK_GITHUB_CREDENTIAL','E_APK_GITHUB_AUTH'].includes(e?.message) ? e.message : 'E_APK_PUBLISH';
       process.stderr.write(`${lane}: ${code}\n`);
     }
   }
