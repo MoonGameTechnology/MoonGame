@@ -28,7 +28,7 @@ export function registerMatchCapabilitiesApi(
       const settings = { ...deps.settings, ...(privateRooms ? { privateRooms, privateOnly: !organizer } : {}),
         ...(advancedSettings ? { preparation: true } : {}),
         ...(allowPress ? { allowPress: true } : {}) };
-      return { canCreate, ...(deps.pressEnabled && identity?.press ? { canObserve: true } : {}),
+      return { canCreate, ...(identity?.officiates?.length ? { canJudge: true } : {}), ...(deps.pressEnabled && identity?.press ? { canObserve: true } : {}),
         ...(canCreate && Object.keys(settings).length ? { settings } : {}) };
     } catch {
       return reply.code(503).send({ error: 'E_UNAVAILABLE' });

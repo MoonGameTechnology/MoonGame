@@ -382,12 +382,19 @@ function netClientFor(seat: string): MultiplayerClient {
         game.takeSnapshot(snap, plan);
         stopPreparation?.();
         stopPreparation = undefined;
-        if (snap.preparationRemainingMs && snap.preparationRemainingMs > 0) {
+        if (snap.pauseReason) {
+          game.setBanner(WAIT_MARK + ' ' + t('judge.pause') + ' · ' + snap.pauseReason);
+        } else if (snap.preparationRemainingMs && snap.preparationRemainingMs > 0) {
           stopPreparation = preparationCountdown(snap.preparationRemainingMs, label => {
             if (label) game.setBanner(WAIT_MARK + ' ' + label);
             else if (game.banner()?.startsWith(WAIT_MARK)) game.setBanner(null);
           });
         } else {
+          const ruling = snap.ruling;
+          if (ruling && ['warn', 'mute', 'exclude', 'restore'].includes(ruling.action)) {
+            game.setBanner(WAIT_MARK + ' ' + t(('judge.' + ruling.action) as 'judge.warn') + ' · ' + ruling.reason);
+            return;
+          }
           const wait = waitingBanner(!!snap.waiting, game.banner());
           if (wait === 'show') game.setBanner(WAIT_MARK + ' ' + t('net.waiting-host'));
           else if (wait === 'clear') game.setBanner(null);

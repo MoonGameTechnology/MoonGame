@@ -71,6 +71,7 @@ import { createCorporateServices } from '../packages/server/src/corporateTransac
 import { declareAvaWar } from '../packages/server/src/serverWiring';
 import { salvageFromEvents } from '../packages/server/src/dropRoller';
 import { DEFAULT_MAP_ID, MAP_IDS, mapPreset, victoryFor, type MapId } from './src/mapCatalog';
+import { registerReferee, tournamentAssignments } from '../packages/server/src/referee';
 import { registerPlayerReports } from '../packages/server/src/playerReportApi';
 import { registerProfileApi } from '../packages/server/src/profileApi';
 import { registerMatchLikesApi } from '../packages/server/src/matchLikes';
@@ -1541,6 +1542,7 @@ const server = createMultiplayerServer({
     // (сброс отзывает старые сессии до того, как они займут место, SE-1.x). Стоит ВЫШЕ
     // первого потребителя намеренно: `const` в TDZ, прочитанный при регистрации роутов,
     // — та же ловушка, что уже ловили на `authMode` (REFM-0).
+    const judges = tournamentAssignments(process.env.TOURNAMENT_REFEREES);
     const identifySession = async (request: {
       headers: Record<string, unknown>;
     }): Promise<Identity | null> => {
@@ -1552,7 +1554,7 @@ const server = createMultiplayerServer({
       const who = bearer ? await authCfg.verifySession!(bearer) : null;
       const identity = who?.ok ? await liveSession(who.claim, userStore) : null;
       if (identity) securityAudit?.identify(request, identity.accountId);
-      return identity;
+      return identity ? { ...identity, officiates: judges.forAccount(identity.accountId) } : null;
     };
     if (AUTH) registerPlayerActivityApi(app, {
       store: pool ? new PostgresPlayerActivityStore(pool) : new MemoryPlayerActivityStore(),
@@ -1724,7 +1726,8 @@ const server = createMultiplayerServer({
         corps: corpStore,
         identify: identifySession,
       });
-      registerPlayerReports(app,{identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
+      registerReferee(app, { identify: identifySession, rooms: registry, accounts: accountStore, store: matchStore });
+      registerPlayerReports(app,{tournaments: judges.matches, save: snapshot => matchStore.save(snapshot), identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
         room:id=>registry.resolve(id)});
       registerAdminApi(app, {
             mailbox: metaEconomyStore,

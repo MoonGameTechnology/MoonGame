@@ -54,6 +54,8 @@ export interface MultiplayerSnapshot {
   state: GameState;
   /** True while the match is paused waiting for the required players to connect. */
   waiting?: boolean;
+  pauseReason?: string;
+  ruling?: { action: string; reason: string };
   preparationRemainingMs?: number;
   /** Server's `hashState` of this view, if sent — compare to detect desync. */
   hash?: string;
@@ -151,6 +153,8 @@ interface InboundBase {
   actionId?: string;
   code?: string;
   waiting?: boolean;
+  pauseReason?: string;
+  ruling?: { action: string; reason: string };
   preparationRemainingMs?: number;
   hash?: string;
   lobby?: LobbyRoster;
@@ -455,6 +459,8 @@ export class MultiplayerClient {
         seq: message.seq,
         state: message.state,
         waiting: message.waiting,
+        pauseReason: message.pauseReason,
+        ruling: message.ruling,
         preparationRemainingMs: message.preparationRemainingMs,
         hash: message.hash,
         lobby: message.lobby,
@@ -515,6 +521,8 @@ export class MultiplayerClient {
         seq: message.seq,
         state: this.lastState,
         waiting: message.waiting,
+        pauseReason: message.pauseReason,
+        ruling: message.ruling,
         preparationRemainingMs: message.preparationRemainingMs,
         hash: message.hash,
         lobby: message.lobby,

@@ -59,6 +59,7 @@ export type JoinFailure = {
 
 /** An authenticated caller, as resolved by the `identify` hook. */
 export interface Identity {
+  officiates?: string[];
   press?: boolean;
   accountId: string;
   login: string;
@@ -356,6 +357,7 @@ function preferencesFrom(query: unknown): {
         void reply.code(401);
         return { error: 'E_AUTH' as const };
       }
+      if (who.officiates?.includes(id)) return reply.code(403).send({ error: 'E_FORBIDDEN' });
       if (isPrivateMatch(id) && !(await deps.privateRooms?.admits(id, who, (request.body as { password?: unknown } | null)?.password)))
         return reply.code(403).send({ error: 'E_ROOM_PASSWORD' });
       const result = await deps.join(id, {

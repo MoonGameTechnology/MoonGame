@@ -418,6 +418,7 @@ ${Object.entries(loops.stars).map(([type, src]) => `<audio data-star="${type}" p
             <button id="mnum-go" class="mbtn btn-second" type="submit" data-i18n="browser.number.find" disabled></button>
           </form>
           <p id="mnum-err" class="mnum-err" role="alert" hidden></p>
+          <button type="button" class="mbtn btn-second" id="judge-matches" data-i18n="judge.title" hidden></button>
           <button type="button" class="mbtn btn-second" id="press-matches" data-i18n="press.title" hidden></button>
           <div id="mlist" class="mlist"></div>
         </div>

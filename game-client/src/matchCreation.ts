@@ -7,6 +7,7 @@ type Server = { base: string; nick: string };
 interface Creator extends Server { readonly token: string | null }
 let resolveServer: () => Server | null = () => null;
 let grant: Creator | null = null;
+let judge: Creator | null = null;
 let press: Creator | null = null;
 /** What the server lets the creator configure; travels with the grant. */
 let settings: MatchCreationSettings = matchCreationSettings(null);
@@ -34,6 +35,8 @@ export function canCreateOnlineMatch(): boolean { return matchCreator() !== null
 export function matchCreationOptions(): MatchCreationSettings { return settings; }
 
 function renderControls(): void {
+  const panel = document.getElementById('judge-matches');
+  if (panel) panel.hidden = !same(judge, current());
   const watch = document.getElementById('press-matches');
   if (watch) watch.hidden = !same(press, current());
   const allowed = canCreateOnlineMatch();
@@ -47,12 +50,19 @@ function renderControls(): void {
 }
 export function forgetMatchCreation(): void {
   generation++;
+  judge = null;
   press = null;
   grant = null;
   renderControls();
 }
 export function initMatchCreation(server: () => Server | null): void {
   resolveServer = server;
+  const panel = document.getElementById('judge-matches');
+  if (panel) panel.onclick = () => {
+    const session = judge;
+    if (session?.token && same(session, current())) openPressViewer(httpBase(session.base), session.token,
+      () => same(session, current()) && same(session, judge), true);
+  };
   const watch = document.getElementById('press-matches');
   if (watch) watch.onclick = () => {
     const session = press;
@@ -67,6 +77,7 @@ export async function refreshMatchCreation(): Promise<void> {
   const request = ++generation;
   const creator = current();
   // A confirmed grant for the same session stays stable during background polling.
+  if (!same(judge, creator)) judge = null;
   if (!same(press, creator)) press = null;
   if (!same(grant, creator)) grant = null;
   renderControls();
@@ -79,6 +90,7 @@ export async function refreshMatchCreation(): Promise<void> {
     const body: unknown = await response.json().catch(() => null);
     if (request !== generation) return;
     grant = same(creator, current()) && matchCreationAllowed({ status: response.status, body }) ? creator : null;
+    judge = same(creator, current()) && response.status === 200 && (body as { canJudge?: unknown } | null)?.canJudge === true ? creator : null;
     press = same(creator, current()) && response.status === 200 && (body as { canObserve?: unknown } | null)?.canObserve === true ? creator : null;
     settings = matchCreationSettings(grant ? body : null);
     renderControls();

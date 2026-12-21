@@ -396,6 +396,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       schedule(snapshot.matchId);
     },
     ongoingMatchIds: creatorAccountId => deps.matches.ongoingMatchIds(creatorAccountId),
+    ...(deps.matches.pressMatchListings ? { pressMatchListings: (id?: string) => deps.matches.pressMatchListings!(id) } : {}),
     ...(deps.matches.ongoingMatchListings ? { ongoingMatchListings: () => deps.matches.ongoingMatchListings!() } : {}),
     ...(deps.matches.loadArchive ? { loadArchive: (id: string, since: number, maxBytes: number) =>
       deps.matches.loadArchive!(id, since, maxBytes) } : {}),

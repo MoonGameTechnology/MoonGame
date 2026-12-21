@@ -7,6 +7,7 @@ import type { WebAdConsent } from '@void/protocol';
  *  that makes JSONB storage trivial); `seq` is the room's action counter, used for
  *  optimistic concurrency (never overwrite a newer snapshot with an older one). */
 export interface MatchClock {
+  referee?: import('@void/protocol').RefereeEvent[];
   /** Server-only wall time of last disconnect, tied to this seat tenure. */
   seatAbsences?: Record<string, { since: number; claimedAt: number }>;
   wallTime: number;

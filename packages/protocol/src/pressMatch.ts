@@ -7,7 +7,22 @@ export interface PressMap {
   nodes: Array<PressPoint & { id: string; kind: string }>;
   lanes: PressPoint[][];
 }
+export type RefereeAction = 'pause' | 'resume' | 'warn' | 'mute' | 'exclude' | 'restore' | 'dismiss' | 'report';
+export interface RefereeEvent {
+  action: RefereeAction;
+  actor: string;
+  reason: string;
+  wall: number;
+  game: number;
+  seat?: string;
+  nick?: string;
+  tenure?: number;
+  request?: string;
+  incident?: number;
+}
 export interface PressFrame {
+  referee?: RefereeEvent[];
+  pauseReason?: string;
   preparationRemainingMs?: number;
   time: number;
   startedAt: number;

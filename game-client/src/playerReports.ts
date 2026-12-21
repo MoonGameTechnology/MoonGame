@@ -205,6 +205,11 @@ export function openReports(
   send.type = 'submit';
   send.className = 'btn-main btn-cut';
   form.append(send);
+  const judge = element('button', t('judge.send'));
+  judge.type = 'submit';
+  judge.className = 'btn-second';
+  detach('referee availability', get('/matches/' + encodeURIComponent(auth.match) + '/referee')
+    .then(data => { if (data.enabled && dialog.open) form.append(judge); }).catch(() => undefined));
   area.append(form);
   let stamp = '',
     request = '',
@@ -218,6 +223,7 @@ export function openReports(
       return;
     }
     const input = {
+      ...(event.submitter === judge ? { referee: true } : {}),
       seat: target.seat,
       nick: target.nick,
       reason: reason.value,
