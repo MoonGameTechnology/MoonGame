@@ -31,7 +31,10 @@ import { round1 } from './format';
 
 /** Правило 1: доли часа сохраняются, целые остаются целыми. */
 export function flowRounded(raw: number): number {
-  return Math.abs(raw) >= 1 ? Math.round(raw) : round1(raw);
+  // A transfer must round the same way on both sides, including half units.
+  const amount = Math.abs(raw);
+  const rounded = amount >= 1 ? Math.round(amount) : round1(amount);
+  return raw < 0 && rounded ? -rounded : rounded;
 }
 
 /** Правило 2: фишка тускнеет, только если ресурс и пуст, и неподвижен. */

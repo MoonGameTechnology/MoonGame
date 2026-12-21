@@ -328,6 +328,7 @@ export function initMobileHud(host: MobileHudHost) {
       sheet.classList.toggle('more-open', more);
       sheet.classList.toggle('has-commands', host.commands.classList.contains('show'));
       sheet.classList.toggle('fork', fork);
+      sheet.classList.toggle('planet-sheet', key.startsWith('planet:'));
       // Эскадра в полёте (UIX-10.5, заказ владельца «кнопки приказов тоже у авиации сделать»)
       // и на стоянке (заказ 2026-11-09 «кнопки управления как для флота»): свёрнутый лист
       // показывает ряд приказов её карточки, как ряд команд у флота. Кнопки те же, что в

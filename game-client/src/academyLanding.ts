@@ -3,6 +3,7 @@
  * наука → корпус → трюм → десант → захват → плацдарм. Звенья (`staged`) называет пузырь,
  * числа трюма берутся из данных, а выжившие первого штурма идут во второй десант.
  */
+import { t } from '../../localization/runtime';
 import { GUIDE_TARGET, guideUnitsOrdered } from '../../decisions/firstMatchGuide';
 import { LANDING_TROOPS, LESSON_RELAY } from '../../decisions/galacticLessons';
 import { staged, type LessonKit } from './academyKit';
@@ -10,8 +11,8 @@ import { worldName } from './planetName';
 import type { SpotlightStep } from './spotlight';
 
 export function landingSteps(k: LessonKit): SpotlightStep[] {
-  const { id, h, step, part, ship, selectFleet, fleetStep, flyTo, transfer, pickPlanet } = k;
-  const { briefing, survey, won, target, command, visibleSelector } = k;
+  const { id, h, step, part, ship, selectFleet, flyTo, transfer, pickPlanet } = k;
+  const { briefing, survey, won, target, visibleSelector } = k;
   const fitting = '#constructor.show.pw-fitting-open';
   // ONB-20: the hold in numbers from the game data — the frigate's own place and what the
   // Cargo Bay adds — so the player sees why the module, not just that it is asked for.
@@ -60,9 +61,10 @@ export function landingSteps(k: LessonKit): SpotlightStep[] {
             ),
         },
         {
-          ...step('onb.guide.ship-order', ordered),
+          ...step('gw.cargo-ready', ordered),
           id: id + '.order',
-          subtle: true,
+          vars: () => ({ n: hold.troops, left: hold.base + hold.bonus - hold.troops, order: t('production.add-order') }),
+          subtle: false,
           target: fitting + ' [data-cnbuild]',
         },
         ...part(['catalog-close']),
@@ -101,12 +103,8 @@ export function landingSteps(k: LessonKit): SpotlightStep[] {
     [
       'assault',
       [
-        fleetStep(
-          'gw.land',
-          () => !!ship()?.assaultLanding || !!ship()?.battleId || firstCaptured(),
-          () => command('attack'),
-        ),
-        { ...step('gw.land', firstCaptured), id: id + '.capture', watch: true },
+        k.assault(firstCaptured),
+        { ...step('gw.landing', firstCaptured), id: id + '.capture', watch: true },
       ],
     ],
     [
@@ -115,6 +113,7 @@ export function landingSteps(k: LessonKit): SpotlightStep[] {
         {
           ...step('gw.second-landing', won),
           objectiveLabel: 'gw.objective-target',
+          objectivePoint: () => h.anchor(LESSON_RELAY),
           subtle: false,
           watch: true,
           vars: () => ({ world: worldName(h.world(), LESSON_RELAY), n: survivors() }),

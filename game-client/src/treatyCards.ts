@@ -66,6 +66,13 @@ export function treatyTerms(
       .join('');
   return lines.map((line) => `<div>${esc(line)}</div>`).join('') || '—';
 }
+export function outgoingEstimate(state: GameState, me: string, side: TreatySide): Record<string, number> | undefined {
+  if (!side.shares?.length) return undefined;
+  const domestic = netIncome(state, me);
+  return Object.fromEntries(side.shares.map(({ resource, percent }) =>
+    [resource, (Math.max(0, domestic[resource] ?? 0) * percent) / 100]));
+}
+
 export function treatyCard(
   row: Treaty,
   me: string,
@@ -77,13 +84,7 @@ export function treatyCard(
   const mine = row.from === me;
   let outgoingRates = row.rates?.[mine ? 'give' : 'request'];
   if (!mine && row.status === 'pending' && row.request.shares?.length) {
-    const domestic = netIncome(state, me);
-    outgoingRates = Object.fromEntries(
-      row.request.shares.map(({ resource, percent }) => [
-        resource,
-        (Math.max(0, domestic[resource] ?? 0) * percent) / 100,
-      ]),
-    );
+    outgoingRates = outgoingEstimate(state, me, row.request);
   }
   const live = row.status === 'active' || row.status === 'pending';
   const other = mine ? row.to : row.from;

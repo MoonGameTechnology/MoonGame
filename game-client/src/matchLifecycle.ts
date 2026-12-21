@@ -185,13 +185,8 @@ export function installMatch(
   // elimination, or on domination — no "capital capture" victory exists.
   const waves = data.modes[modeId ?? '']?.pve?.waves;
   const exercise = lessonForMap(state.mapId);
-  note(
-    exercise
-      ? t('gw.brief.' + exercise)
-      : waves
-        ? t('hud.goal.pve', { n: waves })
-        : t('hud.goal', { n: game.scoreLimit() }),
-  );
+  // The exercise already opens with a briefing in the guided overlay.
+  if (!exercise) note(waves ? t('hud.goal.pve', { n: waves }) : t('hud.goal', { n: game.scoreLimit() }));
   defaultView(); // phone / flagship console: home; simple desktop: whole-map fit
   setupEl.style.display = 'none';
   // SANDBOX — fenced hook. A fresh match starts with no frozen-queue carryover and the

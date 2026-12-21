@@ -294,12 +294,15 @@ export function isAiSeat(id: string): boolean {
   // NET play the server state is the single source — a human-claimed seat is human.
   return game.state().players[id]?.ai === true || (!game.net() && game.localAi(id));
 }
+function participating(id: string): boolean {
+  return !game.net() || id === game.me() || isAiSeat(id) || !!game.seatNick(id) || !!game.state().players[id]?.seated;
+}
 export function canMessageSeat(id: string): boolean {
-  return id !== game.me() && Object.hasOwn(game.state().players, id) && !isAiSeat(id);
+  return id !== game.me() && Object.hasOwn(game.state().players, id) && participating(id) && !isAiSeat(id);
 }
 /** Seats taking part in the match, in the fixed seat order. */
 export function diploSeats(): string[] {
-  return Object.keys(game.state().players);
+  return Object.keys(game.state().players).filter(participating);
 }
 /** Message stamp. Defaults to «День N, ЧЧ:ММ» (game day + game time, `gameStamp`); the
  *  chat passes toggles to add/drop fields and append the real wall-clock. */

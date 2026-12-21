@@ -3,7 +3,7 @@ import { modeRepeatsMap } from '../../decisions/matchCard';
 import type { MatchRow } from './matchBrowser';
 import { esc, gameStamp } from './format';
 import { matchMapPreview } from './mapPreview';
-import { fmtJoinWindow, joinWindow } from './matchRow';
+import { matchTerms, fmtJoinWindow, joinWindow } from './matchRow';
 
 /** Действие владельца строки в «Описании»: «В архив» или «Восстановить» (UIX-10.4). На
  *  карточке оно было третьей кнопкой, а нужно редко. */
@@ -58,7 +58,7 @@ export function matchDescriptionHtml(match: MatchRow, mapName: string, action?: 
       );
   }
   // A running match is the normal state; only an ended one says so.
-  const progress = t('browser.day', { n: match.days }) + (match.status === 'ended' ? ` · ${t('browser.finished')}` : '');
+  const progress = t('browser.day', { n: match.days + 1 }) + (match.status === 'ended' ? ` · ${t('browser.finished')}` : '');
   return (
     `<h2 id="match-description-title" tabindex="-1" autofocus>${esc(match.name || mapName)}</h2>` +
     (match.rules.darkFog ? '' : matchMapPreview(match.mapId)) +
@@ -68,6 +68,7 @@ export function matchDescriptionHtml(match: MatchRow, mapName: string, action?: 
     item('browser.description.players', t('browser.description.seats', { s: match.players.seated, c: match.players.capacity })) +
     item('browser.description.progress', progress) +
     (match.rules.darkFog ? item('browser.create.dark-fog', t('browser.create.explore')) : '') +
+    (match.entryTerms ? item('entry.rules', matchTerms(match.entryTerms)) : '') +
     item('browser.description.speed', `×${match.rules.timeScale ?? 1}`) +
     item('browser.description.goal', goals.join(' · ') || unknown) +
     item('browser.description.deadline', deadline) +

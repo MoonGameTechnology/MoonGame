@@ -217,16 +217,17 @@ describe('REFM-218 — стадии и позывной', () => {
 });
 
 describe('REFM-218 — двери приветственной карточки', () => {
-  it('позывной кладётся как есть, пустой — подсказывается', async () => {
+  it('позывной кладётся как есть, пустой остаётся пустым для входа', async () => {
     const { pages } = await boot();
     pages.fillWelcome('Orion', 'show');
     expect(el('cwnick').value).toBe('Orion');
     pages.fillWelcome('', 'show');
-    expect(el('cwnick').value).toBe(`${t('callsign.rhino')}-1`);
+    expect(el('cwnick').value).toBe('');
   });
 
   it('строку пароля показывают без фокуса или прячут', async () => {
     const { pages } = await boot();
+    click('clogin');
     pages.fillWelcome('Orion', 'show');
     expect([el('cwpassrow').style.display, focused]).toEqual(['flex', '']);
     pages.fillWelcome('Orion', 'hide');
@@ -241,12 +242,15 @@ describe('REFM-218 — двери приветственной карточки'
 });
 
 describe('REFM-218 — проба режима сервера', () => {
-  it('новичку на сервере с аккаунтами раскрывает форму с подсказанным позывным', async () => {
+  it('новичок сам раскрывает форму с пустым позывным', async () => {
     await bootAccounts();
+    expect(el('cwlogin').style.display).toBe('none');
+    expect(el('cwpassrow').style.display).toBe('none');
+    click('clogin');
     expect(el('cwlogin').style.display).toBe('flex');
     expect(el('cwpassrow').style.display).toBe('flex');
     expect(el('cwrecover').style.display).toBe('');
-    expect(el('cwnick').value).toBe(`${t('callsign.rhino')}-1`);
+    expect(el('cwnick').value).toBe('');
   });
 
   it('Discord остаётся доступен для повторной проверки после сбоя', async () => {
@@ -267,10 +271,12 @@ describe('REFM-218 — проба режима сервера', () => {
 
   it('набранный позывной не затирает', async () => {
     const { pages } = await boot();
+    click('clogin');
     el('cwnick').value = 'Vega';
     server['/auth/status'] = () => reply(200, { enabled: true });
     pages.startAuthProbe(BASE);
     await settle();
+    pages.fillWelcome('', 'show');
     expect(el('cwnick').value).toBe('Vega');
   });
 

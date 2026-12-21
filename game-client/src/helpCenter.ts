@@ -341,15 +341,15 @@ function recapItemHtml(i: { text: string; anchor?: string; high: boolean }): str
   const jump = i.anchor ? ` data-jump="${esc(i.anchor)}"` : '';
   return `<button class="rc-item${i.high ? ' hi' : ''}"${jump}><span class="rc-dot"></span><span>${esc(i.text)}</span></button>`;
 }
-/** Render the digest of events at/after `since`. No-op when nothing happened. */
-export function openRecap(since: number): void {
+/** Render the digest of events at/after `since`. Automatic briefings stay silent when nothing happened. */
+export function openRecap(since: number, manual = false): void {
   const el = document.getElementById('recap');
   if (!el) return;
   const r = buildRecap(eventLog, since);
   // Политика показа — `awayBrief.ts` (REFM-74): пустой брифинг не нагружает, важное выше.
-  if (!worthShowing(r.count)) return;
+  if (!manual && !worthShowing(r.count)) return;
   const { hi, lo } = splitByAttention(r.items);
-  let body = '';
+  let body = r.count ? '' : `<p>${esc(t('events.quiet'))}</p>`;
   if (hi.length)
     body +=
       `<div class="rc-sec hi">${t('onb.recap.attention', { n: r.attention })}</div>` +
@@ -426,7 +426,7 @@ export function initHelpCenter(host: HelpCenterHost): void {
   });
 
   // The «🛰» button in the log window → the whole-session briefing on demand.
-  document.getElementById('lw-recap')?.addEventListener('click', () => openRecap(0));
+  document.getElementById('lw-recap')?.addEventListener('click', () => openRecap(0, true));
 
   // Auto-briefing: mark where we left when the tab hides; on return summarise what happened —
   // only for a real absence. In the network the server kept the world running; the solo sim does

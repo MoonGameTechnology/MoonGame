@@ -31,7 +31,7 @@ describe('журнал «Событий» по дням (UIX-10.9)', () => {
     expect(html).toContain('data-ping="selene"');
   });
 
-  it('пустой журнал — пустая разметка', () => {
-    expect(eventLogHtml([])).toBe('');
+  it('пустой журнал объясняет отсутствие записей', () => {
+    expect(eventLogHtml([])).toContain(t('events.quiet'));
   });
 });

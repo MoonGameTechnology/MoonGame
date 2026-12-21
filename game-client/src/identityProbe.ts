@@ -23,9 +23,7 @@
  *    косметики, оказалось входом решения о доступе. Теперь оно этого не может: «не знаю»
  *    называется своим именем, а кто как его трактует — решает вызывающий.
  *    Режим аккаунтов по-прежнему включает ровно одно: честное «да» от живого сервера.
- * 4. **На приветственной карточке форму раскрывают только НОВИЧКУ.** Запомненный
- *    позывной значит, что карточку вообще пропустили, — раскрывать на ней логин и пароль
- *    незачем: их никто не увидит, а `suggestCallsign()` затёр бы уже введённое имя.
+ * 4. Поле пароля видно только при раскрытом входе и подтверждённом режиме аккаунтов.
  */
 import { httpBase } from '../../decisions/matchQuery';
 
@@ -67,7 +65,6 @@ export async function identityMode(probe: () => Promise<ProbeResponse>): Promise
   }
 }
 
-/** Раскрывать ли логин с паролем прямо на приветственной карточке (правило 4). */
-export function revealSignup(mode: IdentityMode, rememberedNick: string): boolean {
-  return mode === 'accounts' && rememberedNick.trim() === '';
+export function showLoginPassword(mode: IdentityMode, expanded: boolean): boolean {
+  return expanded && mode === 'accounts';
 }

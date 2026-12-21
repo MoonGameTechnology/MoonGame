@@ -82,3 +82,9 @@ export function rowAction(tab: MatchTab, status?: string): RowAction {
   if (tab === 'archived') return 'restore';
   return tab === 'active' ? 'archive' : null;
 }
+
+/** The flag describes permission for press accounts, not an active broadcast. */
+export function matchTerms(terms: NonNullable<import('../../packages/protocol/src/index').MatchSummary['entryTerms']>): string {
+  return [terms.cards ? t('entry.cards.on') : t('entry.cards.off'),
+    terms.press ? t('entry.press.on') : t('entry.press.off')].join(' · ');
+}

@@ -18,8 +18,8 @@ import { worldName } from './planetName';
 import type { SpotlightStep } from './spotlight';
 
 export function empireSteps(k: LessonKit): SpotlightStep[] {
-  const { id, h, step, ship, selectFleet, fleetStep, flyTo, pickPlanet } = k;
-  const { briefing, survey, won, target, command, visibleSelector } = k;
+  const { id, h, step, selectFleet, flyTo, pickPlanet } = k;
+  const { briefing, survey, won, target, visibleSelector } = k;
   // A share in the player's own decimal mark: «12,5» in Russian, «12.5» in English.
   const pct = (n: number): string => n.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
   const share = () => worldShare(h.world(), h.me, h.data, target);
@@ -51,15 +51,11 @@ export function empireSteps(k: LessonKit): SpotlightStep[] {
         selectFleet(),
         ...flyTo('gw.fly', target),
         {
-          ...fleetStep(
-            'gw.land',
-            () => !!ship()?.assaultLanding || !!ship()?.battleId || worldTaken(h.world(), h.me),
-            () => command('attack'),
-          ),
+          ...k.assault(() => worldTaken(h.world(), h.me)),
           subtle: false,
         },
         {
-          ...step('gw.land', () => worldTaken(h.world(), h.me), target),
+          ...step('gw.landing', () => worldTaken(h.world(), h.me), target),
           id: id + '.capture',
           watch: true,
         },

@@ -584,6 +584,15 @@ describe('REFM-214 — разница дипломатии после обрыв
 });
 
 describe('REFM-214 — кто бот', () => {
+  it('пустое кресло не получает конверт и появляется в составе после входа', async () => {
+    const { win, env } = await boot();
+    env.net = true;
+    expect(win.diploSeats()).toEqual(['p1', 'p2']);
+    expect(win.canMessageSeat('p3')).toBe(false);
+    env.nicks.p3 = 'Vega';
+    expect(win.diploSeats()).toContain('p3');
+    expect(win.canMessageSeat('p3')).toBe(true);
+  });
   it('бот — по флагу состояния; местный признак — запасной только в соло', async () => {
     const { win, env } = await boot();
     env.localAi.add('p3');

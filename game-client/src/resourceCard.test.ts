@@ -35,3 +35,13 @@ describe('карточка ресурса — карточки ресурсов 
     expect(html).toContain('+500 · Универсальная карточка ×3');
   });
 });
+
+it.each([['p1', '-1.5', '-2'], ['p2', '+1.5', '+2']])('поставки учитываются в итоге у %s с округлением панели', (me, rate, total) => {
+  const snapshot = { ...state, players: { ...state.players, p2: { ...state.players.p1, id: 'p2' } },
+    treaties: { ab: [{ from: 'p1', to: 'p2', status: 'active', give: { shares: [{ resource: 'metal', percent: 10 }] },
+      request: {}, rates: { give: { metal: 1.5 } } }] } } as unknown as typeof state;
+  const html = resourceCardHtml(snapshot, me, 'metal', {});
+  expect(html.split('По договорам')[1]?.split('После поставок')[0]).toContain(rate);
+  expect(html.split('После поставок')[1]).toContain(total);
+  expect(html).not.toContain('−0</span>');
+});

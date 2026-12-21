@@ -601,7 +601,7 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
 
   it('сетевой вход открывает экран, затем ставит сетевой режим; опрос отдаёт места владельцу', () => {
     expect(body('openSeatPicker', JOIN)).toMatch(
-      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn\);/,
+      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn, body\.entryTerms\);/,
     );
     expect(body('startNetSetupPoll', JOIN)).toContain(
       'updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));',

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { MS_PER_DAY, type GameData, type MatchConfig } from '@void/shared-core';
-import { MatchRegistry } from './matchRegistry';
+import { MatchRegistry, nextPersonalEvent } from './matchRegistry';
 import { MemoryAccountStore } from './store';
 import { createDevMatch, loadShippedData } from './scenario';
 
@@ -332,4 +332,17 @@ describe('MatchRegistry — режим на строке ленты (BRW-1)', ()
     expect(row?.modeId).toBe('pve_waves');
     expect(row?.kind).toBeUndefined();
   });
+});
+
+it('uses only the seated player’s orders and does not promise a deadline during a pause', () => {
+  const match = room('arrival');
+  const state = { ...match.state, scheduled: [
+    { type: 'construction.complete', at: 2100, payload: { playerId: 'red' } },
+    { type: 'construction.complete', at: 5100, payload: { playerId: 'green' } },
+  ], fleets: { ship: { owner: 'red', movement: { arrivesAt: 1100, to: 'port' } } } } as unknown as typeof match.state;
+  const clock = { running: true, gameTime: 100, wallTime: 10000, timeScale: 10 };
+  expect(nextPersonalEvent(state, 'green', clock)).toEqual({ kind: 'order', at: 10500 });
+  expect(nextPersonalEvent(state, 'red', clock)).toEqual({ kind: 'arrival', at: 10100 });
+  expect(nextPersonalEvent(state, 'green', { ...clock, running: false })).toBeUndefined();
+  expect(nextPersonalEvent(state, 'green', undefined)).toBeUndefined();
 });

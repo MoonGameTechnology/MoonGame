@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { battleOutcome, battlePhaseKey, lossTally, type BattleLosses } from './battleLog';
+import { battleWinners, battleOutcome, battlePhaseKey, lossTally, type BattleLosses } from './battleLog';
 
 const имя = (id: string) => ({ p1: 'Лазурные', p2: 'Багровые' })[id] ?? id;
 
@@ -50,4 +50,11 @@ describe('правила 3–5 — сводка потерь', () => {
     expect(lossTally({ p1: { scout: 1 } }, имя)).toContain('−');
     expect(lossTally({ p1: { scout: 1 } }, имя).includes('-')).toBe(false);
   });
+});
+
+it('несколько флотов одного владельца, союзники, прежний формат и настоящая ничья', () => {
+  expect(battleWinners(null, ['p1', 'p1'])).toEqual(['p1']);
+  expect(battleWinners(null, ['p1', 'p2'])).toEqual(['p1', 'p2']);
+  expect(battleWinners('p1', undefined)).toEqual(['p1']);
+  expect(battleWinners(null, [])).toEqual([]);
 });

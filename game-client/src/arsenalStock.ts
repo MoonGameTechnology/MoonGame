@@ -6,6 +6,8 @@
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
  * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
+import { collectionBadge, collectionMeter } from './collectionDisplay';
+import { HERO_COPY_SHARDS } from '../../packages/protocol/src/commanderCollection';
 import { paradePortrait } from './profileStudio';
 import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml } from './currencyIcons';
@@ -87,13 +89,14 @@ export function stockTileHtml(m: MetaMaterialView, selected: boolean, wide: bool
 }
 
 /** До загрузки коллекции звёзды неизвестны. Ноль означает закрытого героя. */
-export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number, commander?: ProfileAppearance): string {
+export function heroTileHtml(key: string, selected: boolean, wide: boolean, stars?: number, commander?: ProfileAppearance, shards = 0): string {
   const def = data.heroes[key];
   const rarity = collectionRarity('hero', key);
-  const progress = stars === undefined ? '' : cardProgress(stars, heroSkillLayout(key, data).slots);
+  const progress = stars === 0 ? collectionMeter({ unlocked: false, have: shards, cost: HERO_COPY_SHARDS })
+    : stars === undefined ? '' : cardProgress(stars, heroSkillLayout(key, data).slots);
   return (
-    `<button type="button" class="ar-tile ar-hero" data-ar-hero="${esc(key)}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
-    `<span class="ar-art">${key === 'commander' && commander ? paradePortrait(commander) : heroPortraitHtml(key)}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
+    `<button type="button" class="ar-tile ar-hero" data-access="${stars === 0 ? 'locked' : stars ? 'owned' : 'unknown'}" data-ar-hero="${esc(key)}" style="--rar:${rarity.color}" ${wide ? `aria-pressed="${selected}"` : 'aria-haspopup="dialog"'}>` +
+    `<span class="ar-art">${key === 'commander' && commander ? paradePortrait(commander) : heroPortraitHtml(key)}${stars === 0 ? collectionBadge(false) : ''}</span><span class="ar-nm">${esc(tData(def?.name ?? key))}</span>${rarity.label}${progress}</button>`
   );
 }
 

@@ -1,3 +1,4 @@
+import { matchTerms } from './matchRow';
 import { isRouteJunction } from '../../packages/shared-core/src/state/forkSite';
 /**
  * Экран настройки схватки — у одного владельца (REFM-212): состояние сетапа (карта, роли
@@ -227,7 +228,8 @@ function renderSetupMap(): void {
   // Поле рамки — по ореолу, иначе крайний старт обрезан краем карты.
   const span = mapViewBox(MAP, 0);
   const unit = Math.max(span.w, span.h) / 100;
-  const r = Math.min(2.4 * unit, candidateGap(order.candidates) * 0.3);
+  const gap = candidateGap(order.candidates);
+  const r = Math.min((netSetup ? 3.2 : 2.4) * unit, gap * 0.3);
   const line = r * 0.22;
   const box = mapViewBox(MAP, Math.max(60, r * 2.4));
   setupMapEl.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
@@ -262,7 +264,8 @@ function renderSetupMap(): void {
       svg +=
         `<g class="cand taken" data-cand="${n.id}" data-taken="1" style="--c:${rival}" tabindex="0" role="button" ` +
         `aria-disabled="true" aria-label="${name}, ${esc(t('seatpick.taken'))}"><title>${name}, ${esc(t('seatpick.taken'))}</title>` +
-        `<circle class="core" ${at} r="${r * 0.8}" stroke-width="${line}"/></g>`;
+        `<circle class="core" ${at} r="${r * 0.8}" stroke-width="${line}"/>` +
+        `<path transform="translate(${n.x} ${n.y}) scale(${r / 2})" d="M-1 -1L1 1M-1 1L1 -1" stroke="white" fill="none" stroke-width=".36"/></g>`;
       continue;
     }
     if (n.id === setupStart) {
@@ -275,7 +278,7 @@ function renderSetupMap(): void {
     }
     svg +=
       `<g class="cand free" data-cand="${n.id}" tabindex="0" role="button" aria-pressed="false" aria-label="${name}">` +
-      `<title>${name}</title><circle class="halo" ${at} r="${r * 1.9}"/>` +
+      `<title>${name}</title><circle ${at} r="${Math.min(gap * 0.49, r * 2.2)}" fill="transparent"/><circle class="halo" ${at} r="${r * 1.9}"/>` +
       `<circle class="ring" ${at} r="${r}" stroke-width="${line}"/></g>`;
   }
   setupMapEl.innerHTML = svg;
@@ -582,7 +585,9 @@ export function prepareGuidedSetup(): void {
 
 /** Сетевой вход (ENTRY-2): экран уже открыт `openSetup('hub')`, карта и места пришли от
  *  сервера. Опрос мест заводит вызывающий. */
-export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string, randomSpawn = false): void {
+export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string, randomSpawn = false,
+  terms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms']): void {
+  $('setup-terms').textContent = terms ? `×${terms.speed} · ${matchTerms(terms)}` : '';
   layoutSeed = seed;
   setupMapId = mapPreset(mapId).id;
   netSetup = { matchId, offer, randomSpawn };

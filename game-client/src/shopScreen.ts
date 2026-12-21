@@ -49,8 +49,8 @@ import { CORP_ART_BUILDINGS, corpStyleName } from './corpArt';
 import { corpBackdropName, corpPanoramaBg, corpSprite } from './corpSprites';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { deltaChip } from './moduleEffect';
-import { moduleIcon } from './moduleIcons';
+import { effectChip } from './moduleEffect';
+import { moduleCardArt } from './moduleIcons';
 import { cardFace } from './inventoryCard';
 import { detach } from './detach';
 import {
@@ -99,7 +99,7 @@ const RARITY_KEY: Record<string, string> = {
 const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
 function moduleHint(id: string): string {
   const stats = data.modules[id]?.effects?.stats ?? {};
-  return [moduleName(id), ...Object.entries(stats).map(([key, value]) => deltaChip(key, value))].join(' · ');
+  return [moduleName(id), ...Object.entries(stats).map(([key, value]) => effectChip(key, value))].join(' · ');
 }
 const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
 const materialName = (view: MetaEconomyView, id: string): string =>
@@ -246,7 +246,7 @@ function artHtml(view: MetaEconomyView, e: Entry, detail = false): string {
       `<span class="sh-art" aria-hidden="true">${shown
         .map(
           (m) =>
-            `<i title="${esc(moduleHint(m.defId))}" class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleIcon(m.defId)}</i>`,
+            `<i title="${esc(moduleHint(m.defId))}" class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleCardArt(m.defId)}</i>`,
         )
         .join('')}` +
       (store.modules.length > 4 ? `<small>+${store.modules.length - 4}</small>` : '') +
@@ -492,7 +492,7 @@ export function shopDetailHtml(s: ShopState): string {
       lines = o.modules
         .map(
           (m) =>
-            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleIcon(m.defId)}</i>${esc(moduleHint(m.defId))}</span>` +
+            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleCardArt(m.defId)}</i>${esc(moduleHint(m.defId))}</span>` +
             `<b>${m.owned ? t('shop.owned') : esc(t(RARITY_KEY[rarityOf(m.defId)] ?? 'rarity.simple'))}</b></div>`,
         )
         .join('');

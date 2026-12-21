@@ -660,6 +660,7 @@ initNetSession({
     takeNetSignatures(radarContacts(snap.signatures));
     // Re-render the open roster only NOW — the new state is in place, so the
     // stance chips and offer affordances (✓ accept / ⏳ pending) paint fresh.
+    if (diploOpen) pullSeatNicks(); // refreshSeatNicks throttles requests and only repaints changed identities.
     if (diploShift && diploOpen && diploTab === 'diplo') renderDiplo();
     if (snap.playerId) ME = snap.playerId;
     market?.refresh();

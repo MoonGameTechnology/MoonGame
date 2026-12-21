@@ -38,7 +38,7 @@ describe('обе строки личности обрезаются внутри
   });
 });
 
-describe('«до след. дня» — отдельный узел, чтобы телефон мог его снять', () => {
+describe('«до след. дня» — отдельный узел, для переноса на телефоне', () => {
   it('в разметке подпись отделена от отсчёта и берёт текст из локали', () => {
     expect(build).toMatch(
       /<span id="tbeta"><\/span><span id="tbetacap" data-i18n="hud\.next-day\.cap"><\/span>/,
@@ -50,8 +50,8 @@ describe('«до след. дня» — отдельный узел, чтобы 
     expect(topBar).not.toMatch(/tbEta(\.textContent =|,) t\(/);
   });
 
-  it('узкий телефон подпись прячет', () => {
-    expect(css).toMatch(/@media \(max-width:480px\)\{\s*#tbetacap\{display:none;\}/);
+  it('узкий телефон переносит подпись', () => {
+    expect(css).toMatch(/@media \(max-width:480px\)\{\s*#tbetacap\{display:block;/);
   });
 });
 
@@ -65,8 +65,8 @@ describe('узкое правило идёт ПОСЛЕ телефонного �
     expect(phone).toBeGreaterThan(0);
   });
 
-  it('снятая подпись объявлена ниже него', () => {
-    expect(css.indexOf('#tbetacap{display:none;}')).toBeGreaterThan(phone);
+  it('перенесённая подпись объявлена ниже него', () => {
+    expect(css.indexOf('#tbetacap{display:block;')).toBeGreaterThan(phone);
   });
 });
 

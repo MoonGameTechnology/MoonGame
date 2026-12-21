@@ -84,3 +84,26 @@ body.mobile-ui #mobile-sheet.expanded:not(.order-mode):not(.choosing):has(.neutr
 .mobile-grab.has-arrival .mobile-arrives-in {
   color: #8ee8e1;
 }
+
+body.mobile-ui:has(#spotlight-chip.sl-sheet-help) #mobile-sheet.planet-sheet.expanded #side {
+  margin-bottom: 48px;
+}
+
+@media (max-width: 480px) {
+  #mobile-sheet.planet-sheet .mobile-sheet-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+  #mobile-sheet.planet-sheet .mobile-grab {
+    flex: 1 0 100%;
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+  }
+  #mobile-sheet.planet-sheet .mobile-grab span {
+    margin-top: 0;
+  }
+  #mobile-sheet.planet-sheet .mobile-close {
+    margin-left: auto;
+  }
+}

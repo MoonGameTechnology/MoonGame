@@ -523,6 +523,18 @@ describe('разведка в журнале (`scoutNews.ts`)', () => {
   });
 });
 
+describe('Итог коалиционного боя', () => {
+  it('показывает всех победителей без повторов, даже если поле winner пустое', async () => {
+    const { feed, lines } = await boot();
+    feed.handleEvents([
+      ev('battle.resolved', { battleId: 'b1', location: 'A', winner: null, winners: ['p1', 'p1', 'p2'] }),
+    ]);
+    expect(lines()).toEqual([
+      t('log.battle.end', { at: '«A»', res: t('log.battle.win', { who: 'Орион, Багровые' }) }),
+    ]);
+  });
+});
+
 describe('REFM-230 — смена матча', () => {
   it('забывает журнал, сводку, счёт войны и свои бои старого матча', async () => {
     const { feed, env, lines } = await boot();

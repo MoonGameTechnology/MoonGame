@@ -201,6 +201,7 @@ span.ar-fchip{cursor:default;}
 .sh-dt .sh-art-bd{max-width:none;border-radius:12px;}
 .sh-mi{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;font-size:17px;font-style:normal;
   background:color-mix(in srgb,var(--rar) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rar) 60%,transparent);}
+.sh-mi > .collection-art{width:100%;height:100%;border-radius:inherit;}
 .sh-mi.own{filter:grayscale(1);opacity:.5;}
 .sh-art .art-material:only-child{width:48px;}
 .sh-dt .sh-art{flex-wrap:wrap;}
