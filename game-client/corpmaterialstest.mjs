@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bundleNetserver } from './bundle-netserver.mjs';
-import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
+import { enterHubByAccount, launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 
 const require = createRequire(new URL('../packages/server/package.json', import.meta.url));
 const { Pool } = require('pg');
@@ -152,12 +152,7 @@ try {
     await withDiagnostics(page, `corp-materials-${tag}`, async () => {
       await page.goto(base);
       await waitForApp(page);
-      await page.locator('#cwpass').waitFor({ state: 'visible' });
-      if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-      await page.fill('#cwnick', head.login);
-      await page.fill('#cwpass', password);
-      await page.click('#cwgo');
-      await page.locator('#hub').waitFor({ state: 'visible' });
+      await enterHubByAccount(page, head.login, password);
       for (const [dialog, accept] of [
         ['registration-reward', '[data-reward="accept"]'],
         ['medal-rewards', '[data-mreward="ok"]'],

@@ -21,7 +21,7 @@ import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { bundleNetserver } from './bundle-netserver.mjs';
-import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
+import { enterHubByAccount, launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 
 const require = createRequire(new URL('../packages/server/package.json', import.meta.url));
 const { Pool } = require('pg');
@@ -292,12 +292,7 @@ try {
     await withDiagnostics(page, 'ava-battle', async () => {
       await page.goto(base);
       await waitForApp(page);
-      await page.locator('#cwpass').waitFor({ state: 'visible' });
-      if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-      await page.fill('#cwnick', bravo.login);
-      await page.fill('#cwpass', password);
-      await page.click('#cwgo');
-      await page.locator('#hub').waitFor({ state: 'visible' });
+      await enterHubByAccount(page, bravo.login, password);
       // New accounts acknowledge their welcome award and medal before navigating the hub.
       await page.locator('#registration-reward[open]').waitFor();
       await page.click('#registration-reward [data-reward="accept"]');

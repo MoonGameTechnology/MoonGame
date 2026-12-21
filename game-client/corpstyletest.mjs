@@ -20,7 +20,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bundleNetserver } from './bundle-netserver.mjs';
-import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
+import { enterHubByAccount, launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 
 const buildingCount = JSON.parse(readFileSync('data/corpBuildings.json', 'utf8')).buildings.length;
 
@@ -137,12 +137,7 @@ try {
     await withDiagnostics(page, `corp-style-${tag}`, async () => {
       await page.goto(base);
       await waitForApp(page);
-      await page.locator('#cwpass').waitFor({ state: 'visible' });
-      if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-      await page.fill('#cwnick', head.login);
-      await page.fill('#cwpass', password);
-      await page.click('#cwgo');
-      await page.locator('#hub').waitFor({ state: 'visible' });
+      await enterHubByAccount(page, head.login, password);
       await page.locator('#registration-reward[open]').waitFor();
       await page.click('#registration-reward [data-reward="accept"]');
       await page.locator('#registration-reward').waitFor({ state: 'hidden' });
