@@ -1,3 +1,4 @@
+import { lastDecision, eligibleReport, personalRuling } from './refereeLog';
 import { RoomPushPresence } from './roomPushPresence';
 import { SessionProvinceOwners } from './sessionProvinceOwners';
 import { SessionFactions } from './sessionFactions';
@@ -17,10 +18,8 @@ import type {
   GameData,
   GameState,
   Kernel,
-  PlayerArsenal,
   PlayerId,
   SignatureContact,
-  StateDelta,
   VictoryRules,
 } from '@void/shared-core';
 import {
@@ -73,62 +72,11 @@ export type {
   SubmitResult,
 } from './matchRoomTypes';
 
-/** The durable verdict of a committed apply (`commitApply`). `durable:false` marks a
- *  TRANSIENT failure (the store was unreachable) that the gated path must NOT cache in the
- *  ActionGate — the action stays retriable, exactly like the room's own transient rejects. */
-type CommitVerdict =
-  | { ok: true }
-  | { ok: false; code: string; durable: true }
-  | { ok: false; code: string; durable: false };
-const TRANSIENT_VERDICT: CommitVerdict = { ok: false, code: 'E_UNAVAILABLE', durable: false };
+import {
+  TRANSIENT_VERDICT, canSend, envelopeActionId, isEmptyDelta, sameArsenal,
+  type CommitVerdict, type ApplyPlan, type CommittablePlan, type FrontDecision,
+} from './roomSubmission';
 
-/**
- * Что случится, если применить это действие СЕЙЧАС (NETA2-8) — вычислено, но ещё не
- * случилось. Оркестрация подачи одна на оба пути коммита, и различаются они ровно тем,
- * что durable вставляет `await persist` между планом и его коммитом; чтобы это осталось
- * единственным различием, вычисление вынесено в чистый `planApply`, а фиксация — в
- * `commitPlan`. Раньше здесь стояли ДВЕ полные реализации, и это была структурная
- * причина дрейфа (NETA2-0a, расхождение `seq`).
- */
-type ApplyPlan =
-  /** Мир не удалось догнать: состояние не меняется вовсе, дальше — только отказ. */
-  | { kind: 'advance-failed'; code: string }
-  /** Ядро отвергло действие, но догон УЖЕ посчитан: коммитится он один (SRV-1). */
-  | { kind: 'rejected'; code: string; state: GameState; events: DomainEvent[]; steps: ReplayStep[] }
-  /** Действие принято: коммитится итоговое состояние и события догона + применения. */
-  | {
-      kind: 'applied';
-      state: GameState;
-      events: DomainEvent[];
-      at: number;
-      advanced: GameState;
-      steps: ReplayStep[];
-    };
-/** План, у которого есть что коммитить (всё, кроме несостоявшегося догона). */
-type CommittablePlan = Extract<ApplyPlan, { kind: 'rejected' | 'applied' }>;
-
-/** A delta that changes nothing. */
-function isEmptyDelta(delta: StateDelta): boolean {
-  return (
-    Object.keys(delta.changed).length === 0 &&
-    Object.keys(delta.removed).length === 0 &&
-    delta.meta === undefined &&
-    delta.removedMeta === undefined
-  );
-}
-
-/** Вердикт фронта подачи — дедупа и лимита (NETA2-8). Стоял тремя копиями: у голого
- *  sync-submit, у голого durable-submit и у серверного submit; расходились они молча
- *  (гейтованный путь имеет свой фронт — там дедуп живёт в `ActionGate`). */
-type FrontDecision =
-  /** Такой `actionId` уже применялся: отвечаем кэшем, повторно НЕ применяем. */
-  | { kind: 'cached'; receipt: ActionReceipt }
-  /** Игрок превысил лимит подач: отказ ТРАНЗИЕНТНЫЙ, квитанции нет — повтор доедет. */
-  | { kind: 'rate-limited' }
-  /** Проходи. */
-  | { kind: 'pass' };
-
-const OPEN = 1;
 /** Includes the active write; excess work gets a transient refusal, never a receipt. */
 export const MAX_PENDING_COMMITS = 64;
 
@@ -144,32 +92,6 @@ const MAX_BUFFERED_BYTES = 1_048_576;
  *  across several calls; a same-instant runaway is caught after one non-progressing
  *  chunk). Keeps the event loop responsive instead of hanging on a huge advance. */
 const MAX_CATCHUP_CHUNKS = 10;
-
-function canSend(peer: RoomPeer): boolean {
-  return peer.readyState === undefined || peer.readyState === OPEN;
-}
-
-/** Best-effort actionId from a raw envelope, for correlating a gate rejection back to the
- *  client's action. The legit client always sends a string actionId
- *  (`createActionEnvelope`), so `''` only arises for a malformed/hostile envelope — its
- *  rejection is then simply not correlated (the client's handler ignores an empty
- *  actionId) and dropped, which is harmless. There is NO clientSeq fallback. */
-function envelopeActionId(envelope: unknown): string {
-  if (envelope !== null && typeof envelope === 'object') {
-    const id = (envelope as { actionId?: unknown }).actionId;
-    if (typeof id === 'string') return id;
-  }
-  return '';
-}
-
-/** LARS-1: is a freshly-read live snapshot the same as what's already on the
- *  player? Both sides come out of `arsenalSnapshotOf` (sorted, deduped), so a
- *  plain per-array compare is exact — used to skip a no-op `arsenal.sync`. */
-function sameArsenal(a: PlayerArsenal, b: PlayerArsenal): boolean {
-  const eq = (x: string[], y: string[]): boolean =>
-    x.length === y.length && x.every((v, i) => v === y[i]);
-  return eq(a.hulls, b.hulls) && eq(a.modules, b.modules) && JSON.stringify(a.stars ?? {}) === JSON.stringify(b.stars ?? {}) && JSON.stringify(a.rarity ?? {}) === JSON.stringify(b.rarity ?? {});
-}
 
 /** Idempotency-receipt + action-rate bounds (DoS / memory; audit F-03/F-04). */
 const RECEIPTS_MAX_DEFAULT = 10_000;
@@ -217,6 +139,7 @@ export class MatchRoom {
   private readonly waitFor: ReadonlySet<PlayerId> | null;
   private clockAnchored = false;
   private clockFloor = 0;
+  private decisions: import('@void/protocol').RefereeEvent[] = [];
   private startsAt: number | undefined;
   private lobbyAccrued = 0; // game-ms accrued while running
   private lobbyRunningSince: number | null = null; // raw ms when running began, else null
@@ -384,6 +307,7 @@ export class MatchRoom {
     if (anchor) {
       const wall = this.now();
       // A wait-for-players room is paused while its peers are absent.
+      this.decisions = anchor.referee ?? [];
       this.startsAt = anchor.startsAt;
       const origin = anchor.startsAt ?? anchor.wallTime;
       const running = anchor.startsAt !== undefined || (anchor.running && !this.waitFor);
@@ -510,6 +434,7 @@ export class MatchRoom {
   /** True while the world clock is frozen: in manual-start mode until the host
    *  presses Start; in waitForPlayers mode while a required player is missing. */
   private get waiting(): boolean {
+    if (this.pauseReason) return true;
     if (this.startsAt !== undefined && this.now() < this.startsAt) return true;
     if (this.manualStart) return !this.started;
     return this.waitFor !== null && !this.lobbyRunning;
@@ -519,12 +444,79 @@ export class MatchRoom {
   private lobbyField(): LobbyField {
     const remaining = this.preparationRemainingMs;
     if (remaining > 0) return { waiting: true, preparationRemainingMs: remaining };
+    if (this.pauseReason) return { waiting: true, pauseReason: this.pauseReason };
     const out: LobbyField = {};
     if (this.waiting) out.waiting = true;
     if (this.manualStart) {
       out.lobby = { host: this.host, connected: [...this.peers.keys()], started: this.started };
     }
     return out;
+  }
+
+  get pauseReason(): string | undefined {
+    if (!this.decisions.length) return undefined;
+    const last = lastDecision(this.decisions, e => e.action === 'pause' || e.action === 'resume');
+    return last?.action === 'pause' ? last.reason : undefined;
+  }
+
+  private restricted(id: string, kind: 'mute' | 'exclude'): boolean {
+    const tenure = this.stateValue.players[id]?.claimedAt;
+    const event = lastDecision(this.decisions, e => e.seat === id && e.tenure === tenure &&
+      (e.action === kind || e.action === 'restore'));
+    return event?.action === kind && (kind === 'exclude' || event.wall + 3600000 > this.now());
+  }
+
+  private personalRuling(id: string): LobbyField {
+    return personalRuling(this.decisions, id, this.stateValue.players[id]?.claimedAt, this.now());
+  }
+
+  /** Match-only interventions, serialized with orders. Never publish an uncommitted clock. */
+  async referee(event: Omit<import('@void/protocol').RefereeEvent, 'game' | 'wall'>,
+    revision: number | undefined, save: (snapshot: MatchSnapshot) => Promise<void>): Promise<boolean> {
+    let accepted = false;
+    await this.enqueue(async () => {
+      const now = this.now();
+      if (!this.clockAnchored || this.manualStart || this.waitFor || this.stateValue.match.status === 'ended') return;
+      const { action, seat, incident } = event;
+      if (revision !== undefined && revision !== this.decisions.length) return;
+      if (seat && (!this.hasPlayer(seat) || this.stateValue.players[seat]?.claimedAt !== event.tenure)) return;
+      if (incident !== undefined) {
+        const reported = this.decisions[incident];
+        if (reported?.action !== 'report' || reported.seat !== seat || reported.tenure !== event.tenure ||
+          this.decisions.some(e => e.incident === incident)) return;
+      }
+      if (action === 'report') {
+        if (this.decisions.some(e => e.actor === event.actor && e.request === event.request)) { accepted = true; return; }
+        if (!eligibleReport(this.decisions, event.actor, now)) return;
+      }
+      if (this.decisions.length >= 500 && action !== 'resume' && action !== 'restore') return;
+      if (action === 'pause' && !this.isClockRunning) return;
+      if (action === 'resume' && !this.pauseReason) return;
+      const snapshot = this.snapshot(this.stateValue, this.seq + 1);
+      const clock = snapshot.clock!;
+      const entries = [...this.decisions, { ...event, game: clock.gameTime, wall: now }];
+      clock.referee = entries;
+      if (action === 'pause') clock.running = false;
+      if (action === 'resume') clock.startsAt = now + 5000;
+      this.committing = true;
+      try {
+        await save(snapshot);
+        this.seq = snapshot.seq;
+        this.decisions = entries;
+        if (action === 'pause' || action === 'resume') {
+          this.startsAt = clock.startsAt;
+          this.lobbyAccrued = clock.gameTime;
+          this.lobbyRunningSince = clock.startsAt ?? null;
+          this.clockFloor = clock.gameTime;
+        }
+        accepted = true;
+      } finally {
+        this.committing = false;
+        this.observe?.({ kind: 'lobby', waiting: this.waiting });
+      }
+      if (action !== 'report') this.broadcastState([]);
+    }, () => {});
+    return accepted;
   }
 
   get preparationRemainingMs(): number {
@@ -578,6 +570,7 @@ export class MatchRoom {
       wallTime,
       gameTime,
       timeScale: this.timeScale,
+      ...(this.decisions.length ? { referee: this.decisions } : {}),
       running: this.lobbyRunningSince !== null && (this.startsAt === undefined || wallTime >= this.startsAt) && state.match.status !== 'ended',
       ...(this.startsAt !== undefined && wallTime < this.startsAt ? { startsAt: this.startsAt } : {}),
       ...(coalitionTransitions.length > 0 ? { coalitionTransitions } : {}),
@@ -805,7 +798,7 @@ export class MatchRoom {
       // keeps only its hash) — the client stores it and presents it on reconnect.
       ...(welcomeExtras?.seatTicket !== undefined ? { seatTicket: welcomeExtras.seatTicket } : {}),
       ...this.hashField(view.base),
-      ...this.lobbyField(),
+      ...this.lobbyField(), ...this.personalRuling(playerId),
     });
     // The delta baseline is per PLAYER, and the welcome just reset it. The player's other
     // sockets get the same point as a full snapshot: a delta from the new baseline would
@@ -980,6 +973,10 @@ export class MatchRoom {
     }
     if (message.type === 'chat.history') return this.social.sendVisibleChat(playerId, peer, message);
     if (message.type === 'chat.send') {
+      if (this.restricted(playerId, 'mute') || this.restricted(playerId, 'exclude')) {
+        this.send(peer, { type: 'error', matchId: this.id, code: 'E_CHAT_MUTED' });
+        return;
+      }
       await this.social.handleChatSend(playerId, peer, message);
       return;
     }
@@ -1299,7 +1296,11 @@ export class MatchRoom {
    * а sync-пути — закоммитить сразу: разница между путями сжимается до одного `await`.
    */
   private planApply(action: Action, serverNow: number, fromPlayer: boolean): ApplyPlan {
-    const preparing = this.preparationRemainingMs > 0;
+    if (this.pauseReason && (fromPlayer || !['seat.confirm', 'arsenal.sync'].includes(action.type)))
+      return { kind: 'advance-failed', code: 'E_MATCH_PAUSED' };
+    if (this.decisions.length && this.restricted(action.playerId, 'exclude') && !['seat.confirm', 'arsenal.sync'].includes(action.type))
+      return { kind: 'advance-failed', code: 'E_DISQUALIFIED' };
+    const preparing = !!this.pauseReason || this.preparationRemainingMs > 0;
     if (preparing && (fromPlayer || !['seat.claim', 'seat.confirm', 'seat.release', 'seat.kick', 'arsenal.sync'].includes(action.type)))
       return { kind: 'advance-failed', code: 'E_MATCH_PREPARING' };
     let advanced = preparing
@@ -1570,7 +1571,7 @@ export class MatchRoom {
       signatures: view.signatures,
       remembered: view.remembered,
       ...this.hashField(view.base),
-      ...this.lobbyField(),
+      ...this.lobbyField(), ...this.personalRuling(playerId),
     };
   }
 
@@ -2192,7 +2193,7 @@ export class MatchRoom {
           signatures: view.signatures,
           remembered: view.remembered,
           ...(this.hashDue(playerId, wall) ? this.hashField(view.base) : {}),
-          ...lobby,
+          ...lobby, ...this.personalRuling(playerId),
         };
         this.lastVisible.set(playerId, view.base);
         if (this.observe) deltaBytes[playerId] = JSON.stringify(delta).length;

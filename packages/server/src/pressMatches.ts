@@ -19,7 +19,7 @@ interface PressAccess {
 }
 
 /** Never joins a seat or attaches a game-action socket. Only the displayed fields leave the room. */
-function frame(
+export function pressFrame(
   room: MatchRoom,
   names: Map<string, string | null> | null,
   withMap: boolean,
@@ -47,6 +47,7 @@ function frame(
     status: state.match.status,
     winner: state.match.winner,
     running: room.isClockRunning,
+    ...(room.pauseReason ? { pauseReason: room.pauseReason } : {}),
     ...(room.preparationRemainingMs > 0 ? { preparationRemainingMs: room.preparationRemainingMs } : {}),
     ...(map ? { map } : {}),
     players: Object.values(state.players).map((p) => ({
@@ -97,7 +98,7 @@ export function registerPressMatches(app: FastifyInstance, deps: PressAccess): v
         try {
           const map = request.query.map === '1';
           const names = map || request.query.names === '1' ? await deps.names(id) : null;
-          return frame(room, names, map);
+          return pressFrame(room, names, map);
         } finally {
           deps.release?.(id);
         }
