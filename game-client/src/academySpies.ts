@@ -20,8 +20,8 @@ import { staged, type LessonKit } from './academyKit';
 import type { SpotlightStep } from './spotlight';
 
 export function spiesSteps(k: LessonKit): SpotlightStep[] {
-  const { id, h, step, ship, selectFleet, fleetStep, flyTo, transfer, pickPlanet } = k;
-  const { briefing, survey, target, command, visibleSelector } = k;
+  const { id, h, step, selectFleet, flyTo, transfer, pickPlanet } = k;
+  const { briefing, survey, target, visibleSelector } = k;
   const me = () => h.me;
   const spyWindowOpen = () => !!document.querySelector('#spywin.show');
   // The spy's task is given from the world card: «Шпионы» opens the roster aimed at this
@@ -126,14 +126,10 @@ export function spiesSteps(k: LessonKit): SpotlightStep[] {
       [
         { ...selectFleet(), id: id + '.assault-select' },
         {
-          ...fleetStep(
-            'gw.land',
-            () => !!ship()?.assaultLanding || !!ship()?.battleId || k.won(),
-            () => command('attack'),
-          ),
+          ...k.assault(k.won),
           subtle: false,
         },
-        { ...step('gw.land', k.won, target), id: id + '.capture', watch: true },
+        { ...step('gw.landing', k.won, target), id: id + '.capture', watch: true },
       ],
     ],
   ]);

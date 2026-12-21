@@ -859,15 +859,7 @@ export function initHubScreen(host: HubScreenHost): void {
   else if (auctionTile) auctionTile.style.display = 'none';
   document.getElementById('hub-shop')?.addEventListener('click', () => hubTab('shop'));
   document.getElementById('hub-community')?.addEventListener('click', () => hubTab('community'));
-  for (const tile of Array.from(document.querySelectorAll('#hp-more .hub-tile[data-more]'))) {
-    tile.addEventListener('click', () => {
-      // The tile's own label span is already localized (localizeStaticDom ran at boot);
-      // read IT, not the Russian-only data-more attribute, so the toast matches the UI language.
-      const label =
-        tile.querySelector('[data-i18n]')?.textContent ?? (tile as HTMLElement).dataset.more ?? '';
-      hubNote.textContent = t('soon.generic', { what: label });
-    });
-  }
+  document.getElementById('hub-support')?.addEventListener('click', () => hubTab('community'));
   // The hub avatar now opens the account portrait and medal editor.
   const emblemPick = document.getElementById('emblempick');
   document.getElementById('hubav')?.addEventListener('click', () => profile?.open());

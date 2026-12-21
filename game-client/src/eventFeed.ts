@@ -45,7 +45,7 @@ import { refusalText as errText } from '../../decisions/refusalText';
 import { ordnanceLogKey } from '../../decisions/ordnanceLog';
 import { hitKey, seenPatrolOver, shuttleHitView } from '../../decisions/shuttleHit';
 import { splitSelectTarget } from '../../decisions/splitFollow';
-import { battleOutcome, battlePhaseKey, lossTally } from './battleLog';
+import { battleWinners, battleOutcome, battlePhaseKey, lossTally } from './battleLog';
 import {
   declineHeard,
   diploConcernsMe,
@@ -438,14 +438,15 @@ export function handleEvents(events: DomainEvent[]) {
         // Потери сводятся ПО ИГРОКУ и приписываются, только если они есть (правила
         // 3–5 в `battleLog.ts`): пустой хвост «· потери:» — строка ни о чём.
         const tally = lossTally(battleLosses.get(loc), (who) => NAME[who] ?? who);
-        const out = battleOutcome(p.winner as string | undefined);
+        const winners = battleWinners(p.winner, p.winners);
+        const out = battleOutcome(winners[0]);
         // Свой бой, учтённый, пока шёл: рапорт о врагах и корпусе, а следом — награды.
         const entry = typeof p.battleId === 'string' ? battleBook.get(p.battleId) : undefined;
         const endText =
           t('log.battle.end', {
             at: game.placeName(loc),
             res: out.named
-              ? t(out.key, { who: NAME[p.winner as string] ?? (p.winner as string) })
+              ? t(out.key, { who: winners.map((id) => NAME[id] ?? id).join(', ') })
               : t(out.key),
           }) +
           (tally ? t('log.battle.losses', { tally }) : '') +

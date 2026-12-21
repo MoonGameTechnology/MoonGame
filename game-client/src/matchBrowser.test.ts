@@ -472,7 +472,7 @@ describe('REFM-217 — лента обозревателя', () => {
     expect(a1).toContain(
       `<span class="mmode pve">${t('browser.mode.pve')}</span><span class="mmodename">${tData('pve_waves')}</span>`,
     );
-    expect(a1).toContain(t('browser.day', { n: 3 }));
+    expect(a1).toContain(t('browser.day', { n: 4 }));
     // Места точками: две занятые из восьми, число рядом, словами — в подсказке.
     expect(a1).toContain(
       `<span class="mseats" title="${t('browser.seats', { s: 2, c: 8 })}" aria-label="${t('browser.seats', { s: 2, c: 8 })}">` +
@@ -512,7 +512,7 @@ describe('REFM-217 — лента обозревателя', () => {
     const [m1, m2] = rows().map((r) => r.info);
     expect(m1).toContain(`<span class="mtag">${t('browser.capitals')}</span>`);
     expect(m1).not.toContain(tData('capital_duel'));
-    expect(m1).toContain(t('browser.day', { n: 3 }));
+    expect(m1).toContain(t('browser.day', { n: 4 }));
     expect(m1).not.toContain('mseats');
     expect(m1).not.toContain('×12');
     expect(m2).toContain('<b>8/20</b>');

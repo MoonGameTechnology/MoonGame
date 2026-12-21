@@ -542,15 +542,9 @@
   body.sheet-open #cmdbar{bottom:calc(var(--sheeth,50vh) + 8px);}
 }
 
-/* Row 1 runs out of room before the rest of the phone layout does: back chevron, crest,
-   nick + standing, ✦ chip and day card ask for ~480px, so under that the nick starts
-   losing letters and the standing gets squeezed out entirely. The one line here that
-   carries no information is «до след. дня» — the day number sits right above the
-   countdown and says what it counts to (docs/hud-inmatch.md §2 draws the phone bar as
-   «День 1 · 23:28»). Dropping it hands ~67px back to the crest, which is what makes the
-   nick and the standing readable again on a 360px phone. */
+/* Keep the day countdown labelled without squeezing the callsign. */
 @media (max-width:480px){
-  #tbetacap{display:none;}
+  #tbetacap{display:block;margin-left:0;white-space:normal;max-width:9em;line-height:1.1;}
 }
 /* Likes after a network match (owner 2026-12-02): a column of the standings (#endscreen above). */
 .es-like:focus-visible{outline:2px solid var(--cyan);outline-offset:-4px;}

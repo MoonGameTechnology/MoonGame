@@ -16,6 +16,7 @@ export interface LogEntry {
 }
 
 export function eventLogHtml(entries: readonly LogEntry[]): string {
+  if (!entries.length) return `<p class="lg-row">${esc(t('events.quiet'))}</p>`;
   const pingTitle = esc(t('win.log.ping'));
   const row = (l: LogEntry, i: number): string =>
     `<div class="lg-row"><span><time class="lg-hm">${esc(i === 0 ? gameStamp(l.time) : clockHM(l.time))}</time> ${esc(l.msg)}</span>` +

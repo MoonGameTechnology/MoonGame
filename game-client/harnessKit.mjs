@@ -147,6 +147,17 @@ export async function waitForApp(page, { timeout = 15000 } = {}) {
   if (failed !== null) throw new Error(`игра не запустилась: ${failed}`);
 }
 
+// The password field is shown only once the player opens sign-in and the account
+// server has confirmed the mode. Either event can happen first.
+export async function enterHubByAccount(page, login, password) {
+  if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
+  await page.locator('#cwpass').waitFor({ state: 'visible' });
+  await page.fill('#cwnick', login);
+  await page.fill('#cwpass', password);
+  await page.click('#cwgo');
+  await page.locator('#hub').waitFor({ state: 'visible' });
+}
+
 /** Вход по позывному на локальном сервере без аккаунтов; общая дверь UI-харнесов. */
 export async function enterHubByCallsign(page, nick, tap = false) {
   const press = (el) => el[tap ? 'tap' : 'click']();
@@ -158,7 +169,7 @@ export async function enterHubByCallsign(page, nick, tap = false) {
 
 /**
  * Хаб → сетап → запуск соло-партии, с подтверждением «Заменить сохранённую партию?».
- * `fromWelcome` — начать с карточки входа («Новый командир»). `tap` — сенсорный ввод.
+ * `fromWelcome` — начать с карточки входа («Создать аккаунт»). `tap` — сенсорный ввод.
  */
 export async function enterSkirmish(page, { tap = false, fromWelcome = true } = {}) {
   const press = (id) => (tap ? page.locator('#' + id).tap() : page.locator('#' + id).click());

@@ -962,3 +962,6 @@ p.cb-transfer,div.cb-transfer{color:var(--sf-text);background:var(--sf-card);bor
 .ce-special .cb-emblem-choice.locked{opacity:.8;}
 .cb-emblem-choice.locked>span{position:absolute;bottom:2px;right:2px;width:13px;height:12px;font-size:0;background:#261d0d;border:1px solid #ffca73;border-radius:3px;}
 .cb-emblem-choice.locked>span:before{content:"";position:absolute;top:-7px;left:2px;border-radius:6px 6px 0 0;width:5px;height:5px;border:1px solid #ffca73;}
+
+#hub #ob-start{background-size:27% 90%,100% 100%,100% 100%;background-position:94% center,center,center;background-repeat:no-repeat;}
+#hp-community p{max-width:62ch;line-height:1.55;color:var(--sf-text);}

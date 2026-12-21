@@ -355,7 +355,10 @@ describe('арсенал — список', () => {
     const heroProgress = { commander: { stars: 2, skillRanks: { scan: 4 }, pursuitRank: 2 }, ravager: { stars: 0 } };
     const grid = arsenalHtml(state({ wide: false, heroProgress }));
     expect(tile(grid, 'data-ar-hero="commander"')).toContain('★★☆☆');
-    expect(tile(grid, 'data-ar-hero="ravager"')).toContain('☆☆☆');
+    const locked = tile(grid, 'data-ar-hero="ravager"');
+    expect(locked).toContain('data-access="locked"');
+    expect(locked).toContain('0/100');
+    expect(locked).not.toContain('☆☆☆');
     const skill = (id: string) => tile(grid, `data-ar-skill-info="${id}"`);
     expect(skill('pursuit')).toContain('Легендарный');
     expect(skill('pursuit')).toContain('Ранг II');
@@ -430,7 +433,7 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Мастерская');
     expect(html).toContain('Не хватает: Микросхемы управления 12.');
     expect(html).toContain(
-      'Шанс награды: 60% за 1-е место, 35% за 2–3-е, 20% за остальные. После 3 партий подряд без награды следующая даёт её наверняка.',
+      'Шанс получить любой предмет из набора — 60% за 1-е место, 35% за 2–3-е, 20% за остальные. После 3 партий подряд без награды следующая даёт её наверняка.',
     );
     expect(html).toContain('Уровень 10 даёт модуль на выбор из 3. Ваш уровень: 7 из 50.');
     expect(html).toContain('data-ar-auction');

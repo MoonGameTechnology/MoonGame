@@ -75,6 +75,8 @@ async function playIndependentLanding(page) {
   await page.locator('.sl-reveal').click();
   await page.locator('.sl-fold').click();
   assert.ok((await page.locator('#spotlight-chip').innerText()).includes(target));
+  // The planet capture can drop the selection. Return to the transport just like a player.
+  if (await page.locator('#pick-back').isVisible()) await page.locator('#pick-back').click();
   if (!(await cmd('troops').isVisible())) await cmd('more').click();
   await cmd('troops').click();
   // Healthy and wounded survivors can appear in separate rows.
@@ -93,9 +95,20 @@ async function playIndependentLanding(page) {
   await cmd('tcancel').click();
   if (!(await cmd('attack').isVisible())) await cmd('more').click();
   await cmd('attack').click();
-  const point = await namedWorldPoint(page, target);
+  const phone = page.viewportSize().width < 500;
+  if (phone) await page.locator('#mobile-sheet.order-mode').waitFor();
+  // Read the label again after a pan. The order sheet may have covered it on the first frame.
+  const exposed = async ({ x, y }) => page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.id === 'map', { x, y },
+  );
+  let point = await namedWorldPoint(page, target);
+  const deadline = Date.now() + 5000;
+  while (!(await exposed(point)) && Date.now() < deadline) point = await namedWorldPoint(page, target);
+  if (process.argv.includes('--shots') && process.env.SHOT_DIR)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${page.viewportSize().width}-second-target.png` });
+  assert.ok(await exposed(point), 'the second planet is clear of the order sheet');
   await page.mouse.click(point.x, point.y);
-  if (page.viewportSize().width < 500) await cmd('mobile-send').click();
+  if (phone) await cmd('mobile-send').click();
 }
 
 const passed = new Set();
@@ -111,6 +124,7 @@ async function playAct(page, id, replay = false) {
   const start = Date.now();
   const inspect = id === 'first-landing' && page.viewportSize().width < 500;
   let destination;
+  let attackForecast;
   let inspected = false;
   let previous;
   let lastProgress = start;
@@ -127,6 +141,11 @@ async function playAct(page, id, replay = false) {
         await more.locator('[data-phone-close]').tap();
         await guide.waitFor();
         assert.equal(await overlay.getAttribute('data-step'), step);
+      }
+      if (step === 'space-battle.space.merge') {
+        const forecast = await overlay.locator('.sl-copy').textContent();
+        attackForecast = forecast.match(/уцелеет (\d+)/)?.[1];
+        assert.ok(attackForecast, 'the merge explains expected survivors');
       }
       previous = step;
       lastProgress = Date.now();
@@ -261,9 +280,18 @@ async function playAct(page, id, replay = false) {
       'hold-yard.intercepted',
       'hold-yard.battery',
     ]);
+  if (process.argv.includes('--shots') && process.env.SHOT_DIR)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${page.viewportSize().width}-${id}.result.png` });
+  assert.ok(await result.locator('.gw-menu').isVisible(), 'can leave the completed act for the hub');
   assert.equal(await result.locator('header small').innerText(), actName);
   assert.match(await result.locator('h2').innerText(), /Поздравляем/);
   assert.ok((await result.locator('#gw-conclusion').innerText()).trim());
+  if (id === 'space-battle') {
+    const report = await result.innerText();
+    assert.match(report, /Оборона · 13 \/ 13/);
+    assert.ok(report.includes(`Атака · ${attackForecast} / `), 'the original forecast is preserved');
+    assert.match(report, /Атака · \d+ \/ [1-9]\d*/);
+  }
   assert.deepEqual(
     await result.locator('dd').allTextContents(),
     replay ? [] : ['+300', '+300', '+60'],

@@ -9,7 +9,7 @@ import {
 } from '../../decisions/galacticLessons';
 import { ACADEMY_ACTS, isAcademyAct } from '../../packages/protocol/src/training';
 import economy from '../../data/metaEconomy.json';
-import { showAcademyResult } from './academyResult';
+import { showAcademyResult, type SpaceDebrief } from './academyResult';
 import { landingSteps } from './academyLanding';
 import { spaceSteps } from './academySpace';
 import { spiesSteps } from './academySpies';
@@ -34,6 +34,7 @@ import { readLocal, writeLocal } from './localStore';
 import type { Rect, SpotlightStep } from './spotlight';
 import {
   aiming,
+  assaultAim,
   mobileChoices,
   mobileDraft,
   selFleet,
@@ -65,6 +66,7 @@ export function chooseLesson(
   start: (id?: GalacticLesson) => void,
   finished?: GalacticLesson,
   first = false,
+  report?: SpaceDebrief,
 ): void {
   if (isAcademyAct(finished)) {
     const next = nextAct(qualifications(nick));
@@ -73,6 +75,7 @@ export function chooseLesson(
       first,
       () => chooseLesson(nick, start),
       next && { act: next, go: () => start(next) },
+      report,
     );
     return;
   }
@@ -135,6 +138,7 @@ export function chooseLesson(
 }
 
 export interface LessonHost {
+  report?: SpaceDebrief;
   world(): GameState;
   me: string;
   home: string;
@@ -344,6 +348,22 @@ function lessonChain(
         subtle: true,
       }));
   const { ship, selectFleet, fleetStep, flyTo, transfer } = fleetOrders(id, h, step, won);
+  // The assault command arms the map first. On touch the player also confirms the draft.
+  const assault = (taken: () => boolean, copy = 'gw.land'): SpotlightStep => {
+    const picked = () => mobileDraft?.order === 'assault' &&
+      mobileDraft.fleetIds.includes(ship()?.id ?? '') &&
+      mobileDraft.target.kind === 'planet' && mobileDraft.target.id === target;
+    return fleetStep(
+      copy,
+      () => !!ship()?.assaultLanding || !!ship()?.battleId || taken(),
+      () => {
+        if (picked()) return visibleSelector('[data-cmd="mobile-send"]:not(:disabled)');
+        return assaultAim ? null : command('attack');
+      },
+      () => assaultAim && !picked() ? h.anchor(target) : null,
+      () => h.show(target),
+    );
+  };
   const pickPlanet = (copy: string, at: string): SpotlightStep => {
     const chooser = () => {
       const index = mobileChoices.findIndex(
@@ -405,7 +425,7 @@ function lessonChain(
   };
   if (id === 'air-operation') return [briefing, ...aviationSteps(h)];
   const kit = {
-    ...{ id, h, step, part, ship, selectFleet, fleetStep, flyTo, transfer, pickPlanet },
+    ...{ id, h, step, part, ship, selectFleet, fleetStep, flyTo, transfer, pickPlanet, assault },
     ...{ briefing, survey, won, target, command, visibleSelector },
   };
   if (id === 'space-battle') return spaceSteps(kit);
@@ -515,12 +535,8 @@ function lessonChain(
   if (id === 'assault')
     return [
       selectFleet(),
-      fleetStep(
-        'gw.land',
-        () => !!ship()?.assaultLanding || !!ship()?.battleId || won(),
-        () => command('attack'),
-      ),
-      { ...step('gw.land', won), id: 'assault.capture' },
+      assault(won),
+      { ...step('gw.landing', won), id: 'assault.capture' },
     ];
   return [selectFleet(), transfer(true), ...flyTo('gw.fly', target), transfer(false)];
 }

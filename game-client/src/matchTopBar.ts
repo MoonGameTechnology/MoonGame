@@ -395,7 +395,7 @@ export function renderTopBar(): void {
     `|${capitalCapture}|${capitals.captured}/${capitals.total}`;
   if (topText !== lastTopText) {
     patchText(tbName, nick);
-    patchText(tbPlace, standingShown(myPlace) ? t('hud.place', { p: myPlace, n: seats }) : '');
+    patchText(tbPlace, seats > 1 && standingShown(myPlace) ? t('hud.place', { p: myPlace, n: seats }) : '');
     patchText(tbScore, capitalCapture
       ? t('hud.capital.progress', { n: capitals.captured, total: capitals.total })
       : `✦ ${score}/${SCORE_LIMIT}`);

@@ -170,6 +170,10 @@ export type MatchKind = 'pvp' | 'pve';
 
 /** One row of the match browser: a server projection (read-model), not live state. */
 export interface MatchSummary {
+  /** Nearest known personal deadline in wall-clock ms, only on the viewer's active rows. */
+  nextEvent?: { kind: 'order' | 'arrival'; at: number };
+  /** Match permissions, independent of observer presence. Older servers may omit these. */
+  entryTerms?: { cards: boolean; press: boolean; speed: number };
   name?: string;
   matchId: string;
   mapId: string;
@@ -180,7 +184,7 @@ export interface MatchSummary {
    *  absent or unknown — the browser must read that as «режим неизвестен» and leave
    *  the row unfiltered, NOT as «PvP» (the same fail-open reading `entryOpen` needs). */
   kind?: MatchKind;
-  /** In-game days elapsed (`state.time / MS_PER_DAY`, floored) — "Day N" of the match. */
+  /** In-game days elapsed (`state.time / MS_PER_DAY`, floored) — the displayed day starts at 1. */
   days: number;
   /** Occupied vs total seats, e.g. { seated: 1, capacity: 2 }. */
   players: { seated: number; capacity: number };

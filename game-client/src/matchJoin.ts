@@ -218,12 +218,13 @@ export async function openSeatPicker(matchId: string): Promise<void> {
       показать(seatView('refused'));
       return;
     }
-    const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string };
+    const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string;
+      entryTerms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms'] };
     const offer = entryOffer(body.seats ?? [], body.houses);
     if (!body.randomSpawn) await takeServerLayout(srv.base, matchId, srv.nick, body.mapId, body.layoutSeed);
     if (seatpickEl) seatpickEl.style.display = 'none';
     openSetup('hub'); // сбрасывает режим — сетевой ставим сразу после
-    enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn);
+    enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn, body.entryTerms);
     startNetSetupPoll(srv.base, matchId, srv.nick);
   } catch {
     показать(seatView('unreachable'));

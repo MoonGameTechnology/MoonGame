@@ -29,6 +29,7 @@ export interface LessonKit {
   /** Корабль урока. */
   ship(): Fleet | undefined;
   selectFleet(): SpotlightStep;
+  assault(taken: () => boolean, copy?: string): SpotlightStep;
   fleetStep(
     copy: string,
     done: () => boolean,

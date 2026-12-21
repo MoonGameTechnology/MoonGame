@@ -19,7 +19,9 @@ import {
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
 import { detach } from './detach';
-import { esc, fmtEta, flowPer, flowRate } from './format';
+import { addTradeRates } from '../../packages/shared-core/src/state/tradeIncome';
+import { flowRounded } from './resourceChip';
+import { esc, fmtEta, flowPer, flowRate, round1 } from './format';
 import { controlLimitOf, incomeBreakdown } from './economy';
 import { resourceOffer, type CardStock } from '../../decisions/speedupOffer';
 import { ctx } from './protoKernel';
@@ -139,12 +141,21 @@ export function resourceCardHtml(
   const inDeficit = (player?.arrears ?? []).includes(resource);
 
   // Все строки карточки — скорости мира: в забеге они в минуту (часы забега, `format.ts`).
-  const fmt = (perHour: number) => {
-    const v = flowRate(perHour);
-    return Math.abs(v) >= 1 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
-  };
-  const netStr = (bd.net >= 0 ? '+' : '') + fmt(bd.net);
-  const netCls = bd.net >= 0 ? 'pos' : 'neg';
+  const fmt = (perHour: number) => flowRounded(flowRate(perHour));
+  const net = addTradeRates(state, me, { [resource]: bd.net })[resource] ?? bd.net;
+  const rawTrade = flowRate(net - bd.net);
+  const trade = Math.sign(rawTrade) * round1(Math.abs(rawTrade));
+  const shown = fmt(net);
+  const netStr = (shown >= 0 ? '+' : '') + shown;
+  const netCls = shown >= 0 ? 'pos' : 'neg';
+  const costs = [
+    [t('rescard.upkeep'), fmt(bd.buildingUpkeep)],
+    [t('rescard.army'), fmt(bd.unitUpkeep)],
+    [t('rescard.spies'), fmt(bd.spySalary)],
+  ] as const;
+  const expenses = costs.filter(([, cost]) => cost > 0).map(([label, cost]) =>
+    `<div class="rc-stat"><span class="rc-k">${esc(label)}</span><span class="rc-v neg">−${cost}</span></div>`,
+  ).join('');
   // BAL-19: половина выхода планет вне лимита управления уже вычтена из «Производства
   // миров»; строка объясняет, почему доход ниже, и показывается только тому, у кого такие
   // планеты есть.
@@ -174,11 +185,9 @@ export function resourceCardHtml(
     <div class="rc-stat"><span class="rc-k">${esc(t('rescard.production'))}</span><span class="rc-v pos">+${fmt(bd.production)}</span></div>
     ${controlNote}
     ${integrationNote}
-    <div class="rc-sec">${esc(t('rescard.expense'))}</div>
-    <div class="rc-stat"><span class="rc-k">${esc(t('rescard.upkeep'))}</span><span class="rc-v neg">−${fmt(bd.buildingUpkeep)}</span></div>
-    <div class="rc-stat"><span class="rc-k">${esc(t('rescard.army'))}</span><span class="rc-v neg">−${fmt(bd.unitUpkeep)}</span></div>
-    ${bd.spySalary > 0 ? `<div class="rc-stat"><span class="rc-k">${esc(t('rescard.spies'))}</span><span class="rc-v neg">−${fmt(bd.spySalary)}</span></div>` : ''}
-    <div class="rc-sec">${esc(t('rescard.net'))}</div>
+    ${expenses ? `<div class="rc-sec">${esc(t('rescard.expense'))}</div>${expenses}` : ''}
+    ${trade ? `<div class="rc-stat"><span class="rc-k">${esc(t('rescard.trade'))}</span><span class="rc-v ${trade > 0 ? 'pos' : 'neg'}">${trade > 0 ? '+' : ''}${trade}</span></div>` : ''}
+    <div class="rc-sec">${esc(trade ? t('rescard.after-trade') : t('rescard.net'))}</div>
     <div class="rc-flow ${netCls}">${netStr}${esc(flowPer())}</div>
     ${purchase ? purchaseHtml(purchase) : ''}
     ${cards ? `<div data-rc-cards aria-live="polite">${cardsHtml(cards)}</div>` : ''}

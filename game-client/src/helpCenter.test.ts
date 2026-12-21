@@ -10,6 +10,7 @@
  * лист, выбор и очередь заказов подменены: тест подслушивает, что модуль у них спросил.
  * Каждый тест — свежая загрузка модулей.
  */
+import { t } from '../../localization/runtime';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { GameState } from '../../packages/shared-core/src/index';
@@ -303,11 +304,12 @@ describe('REFM-221 · справка — «пока вас не было»', () 
     expect(shown('recap')).toBe(false);
   });
 
-  it('пустой брифинг не показывается, а сводку по кнопке журнала можно открыть всегда', async () => {
+  it('ручная сводка доступна даже без событий', async () => {
     const s = game.newGame();
     await load(() => s);
     env.els.get('lw-recap')!.fire('click', {});
-    expect(shown('recap')).toBe(false);
+    expect(shown('recap')).toBe(true);
+    expect(env.els.get('recap')!.innerHTML).toContain(t('events.quiet'));
     env.events.push({ at: 0, text: '⚛ изучено: Ходовые школы' });
     env.els.get('lw-recap')!.fire('click', {});
     expect(shown('recap')).toBe(true);

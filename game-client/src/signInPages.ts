@@ -28,7 +28,7 @@ import { authMode, ensureSession, notifySessionChanged, pendingJoinAfterAuth, pr
 import { authStatusUrl } from './identityProbe';
 import { detach } from './detach';
 import { getPlatform } from './platform/host';
-import { revealSignup } from './identityProbe';
+import { showLoginPassword } from './identityProbe';
 import { initPasswordReset } from './passwordReset';
 import { carryEmail, recoverAnswer, recoverStep } from './recoverForm';
 import { callsignFor, nextCallsignNumber, registerPayload, registerProblems, type RegisterField } from './registerForm';
@@ -191,12 +191,11 @@ export function welcomePassword(): string {
   return wPassInput.value;
 }
 
-/** Заполнить приветственную карточку: позывной (пустой — придумать новый) и строка пароля.
- *  `show` — показать без фокуса, `hide` — спрятать (сервер без аккаунтов). */
+// A late server probe must not replace a callsign already typed into the form.
 export function fillWelcome(nick: string, password: 'show' | 'hide'): void {
-  wNickInput.value = nick || suggestCallsign();
+  if (wLoginEl.style.display === 'none' || !wNickInput.value.trim()) wNickInput.value = nick;
   welcomeFeedback.clear();
-  wPassRowEl.style.display = password === 'hide' ? 'none' : 'flex';
+  wPassRowEl.style.display = password === 'show' && wLoginEl.style.display !== 'none' ? 'flex' : 'none';
   wRecoverEl.style.display = password === 'hide' ? 'none' : '';
 }
 
@@ -543,17 +542,7 @@ export function startAuthProbe(base: string): void {
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
-    // Кому раскрывать форму — `identityProbe.ts` (REFM-154, правило 4): только новичку.
-    // Запомненный позывной значит, что карточку пропустили: форму никто не увидит, а
-    // `suggestCallsign()` затёр бы уже введённое имя. Режим передаётся как есть: прежнее
-    // `authMode ? 'accounts' : 'nicks'` осталось с тех пор, когда режим был булевым, а строка
-    // истинна всегда — и новичку на сервере без аккаунтов раскрывалось поле пароля.
-    if (!revealSignup(authMode, readLocal('void.nick') ?? '')) {
-      return;
-    }
-    if (!wNickInput.value.trim()) wNickInput.value = suggestCallsign();
-    wLoginEl.style.display = 'flex';
-    wPassRowEl.style.display = 'flex';
+    wPassRowEl.style.display = showLoginPassword(authMode, wLoginEl.style.display !== 'none') ? 'flex' : 'none';
   })();
 }
 
@@ -687,8 +676,9 @@ export function initSignInPages(host: SignInPagesHost): void {
   $('clogin').addEventListener('click', () => {
     const show = wLoginEl.style.display === 'none';
     wLoginEl.style.display = show ? 'flex' : 'none';
+    wPassRowEl.style.display = showLoginPassword(authMode, show) ? 'flex' : 'none';
     game.status('');
-    if (show) {
+    if (show && !wNickInput.value.trim()) {
       wNickInput.value = (readLocal('void.nick') ?? '').trim();
     }
   });

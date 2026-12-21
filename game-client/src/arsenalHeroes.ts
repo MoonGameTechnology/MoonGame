@@ -64,8 +64,10 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
     ? { stars: progress.stars, copies: progress.copies, shards: progress.shards } : undefined;
   const commander = id === 'commander' ? view.commander : undefined;
   const medalCount = commander ? wornMedals(commander).length : 0;
-  const rating = progress ? cardProgress(progress.stars, layout.slots) : '';
-  const starPanel = collection ? `<div class="ar-hero-match">${commander ? '' : rating}<div>${t('collection.shards', { n: collection.shards })} / ${HERO_COPY_SHARDS}</div>
+  const rating = progress?.stars ? cardProgress(progress.stars, layout.slots) : '';
+  const starPanel = progress?.stars === 0
+    ? `<div class="ar-hero-match">${t('hero.collect', { n: HERO_COPY_SHARDS })} <b>${progress.shards ?? 0}/${HERO_COPY_SHARDS}</b></div>`
+    : collection ? `<div class="ar-hero-match">${commander ? '' : rating}<div>${t('collection.shards', { n: collection.shards })} / ${HERO_COPY_SHARDS}</div>
     <p>${t('collection.copies', { n: collection.copies[1] ?? 0 })}</p>${collection.stars > 0 && collection.stars < layout.slots
       ? `<button class="btn-second" data-ar-star="${esc(id)}" data-from="${collection.stars}"${disabled || !mergeHeroCopies(collection, collection.stars, layout.slots) ? ' disabled' : ''}>${t('collection.merge', { n: collection.stars + 1 })}</button>` : ''}</div>` : progress ? `<div class="ar-hero-match"><b>★ ${progress.stars} / ${layout.slots}</b> · ${t('hero.star.tokens', { n: progress.tokens ?? 0 })}${cost === undefined ? '' : ` <button class="btn-second" data-ar-star="${esc(id)}" data-from="${progress.stars}"${disabled || (progress.tokens ?? 0) < cost ? ' disabled' : ''}>${t('hero.star.raise', { n: cost })}</button>`}</div>` : '';
   const tiles = slots.map((key, index) => index >= open
@@ -94,7 +96,7 @@ export function arsenalHeroDetailHtml(id: string | undefined, view: PresetView =
        </div>`
     : `<header>${heroPortraitHtml(id)}<div>${name}</div></header>`;
   return `<article class="ar-hero-detail" style="--rar:${rarity.color}">${header}<p>${esc(t(hero.description ?? ''))}</p>
-      ${starPanel}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
+      ${starPanel}${progress?.stars && progress.stars < layout.slots ? `<p>${t('hero.next-slot', { n: progress.stars + 1 })}</p>` : ''}<h4>${t('production.abilities')}</h4><div class="ar-skill-tiles ar-hero-skills">${fixedTile}${tiles}</div>${picker}
       ${view.presetFailed ? `<p role="status">${t('arsenal.failed')} <button class="btn-second" data-ar-preset-retry aria-label="${esc(t('arsenal.heroes.retry'))}">↻</button></p>` : ''}
       <div class="ar-hero-match"><p>${t('arsenal.heroes.match')}</p></div>
     </article>`;

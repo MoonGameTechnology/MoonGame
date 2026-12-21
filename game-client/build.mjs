@@ -489,7 +489,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
       <p id="solo-save-status" role="status"></p>
       <!-- Academy stays available until dismissed or every act is complete. -->
       <div class="hub-tutor" id="onboard-nudge" style="display:none">
-        <button id="ob-start" class="hub-door" type="button"><b data-i18n="hub.tile.tutorial"></b><span id="ob-next"></span></button>
+        <button id="ob-start" class="hub-door" type="button"><b id="ob-title" data-i18n="hub.tile.tutorial"></b><span id="ob-next"></span></button>
         <button id="ob-skip" class="ob-later" type="button" data-i18n="hub.onboard.skip"></button>
       </div>
       <button id="hub-solo" class="hub-mode" type="button"><b data-i18n="hub.solo"></b><span data-i18n="hub.solo.desc"></span></button>
@@ -523,15 +523,16 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <button class="hub-tile" id="hub-settings" type="button"><span class="ht-ic">⚙</span><span data-i18n="hub.tile.settings"></span></button>
         <button class="hub-tile" id="hub-upd" type="button" style="display:none"><span class="ht-ic">⟳</span><span data-i18n="hub.tile.updates"></span></button>
         <button class="hub-tile" id="hub-community" type="button"><span class="ht-ic">◍</span><span data-i18n="hub.tile.community"></span></button>
-        <button class="hub-tile" data-more="Поддержка" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
-        <button class="hub-tile" data-more="Чат" type="button"><span class="ht-ic">▭</span><span data-i18n="hub.tile.chat"></span></button>
+        <button class="hub-tile" id="hub-support" type="button"><span class="ht-ic">⚠</span><span data-i18n="hub.tile.support"></span></button>
         <a class="hub-tile" href="#legal-terms" data-i18n="welcome.terms"></a><a class="hub-tile" href="#legal-rules" data-i18n="welcome.community-rules"></a>
         <a class="hub-tile" id="hub-privacy" data-i18n="welcome.privacy"></a>
         <button class="hub-tile wide" id="hub-logout" type="button"><span class="ht-ic">↩</span><span data-i18n="hub.tile.logout"></span></button>
       </div>
     </div>
     <div class="hub-panel" id="hp-community" style="display:none">
-      <div class="hub-sec" data-i18n="hub.tile.community"></div>
+      <div class="hub-sec" data-i18n="hub.tile.support"></div>
+      <p data-i18n="hub.support.report"></p>
+      <p data-i18n="hub.support.technical"></p>
       <div class="hub-grid">
         <button class="hub-tile" id="hub-reports"><span class="ht-ic" aria-hidden="true">⚑</span><span data-i18n="report.mine"></span></button>
         <a class="hub-tile hub-discord" id="hub-discord" href="https://discord.gg/DywYCufkK" target="_blank" rel="noopener noreferrer" data-i18n-title="hub.discord.desc"><svg class="ht-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.85a13.7 13.7 0 0 0-.63 1.3 18.4 18.4 0 0 0-5.5 0 13 13 0 0 0-.64-1.3 19.7 19.7 0 0 0-4.93 1.52C.6 9.05-.25 13.6.18 18.1a19.9 19.9 0 0 0 6.04 3.05c.49-.66.92-1.36 1.3-2.1a12.9 12.9 0 0 1-2.04-.98l.5-.39a14.2 14.2 0 0 0 12.07 0l.5.39c-.65.39-1.33.71-2.05.98.38.74.81 1.44 1.3 2.1a19.8 19.8 0 0 0 6.04-3.05c.5-5.2-.86-9.71-3.52-13.73ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.95-2.42 2.16-2.42s2.18 1.1 2.16 2.42c0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.22 0 2.18 1.1 2.16 2.42 0 1.34-.94 2.42-2.16 2.42Z"/></svg><span data-i18n="hub.discord"></span></a>
@@ -577,7 +578,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
     <div id="setup-start" class="spane">
       <div class="scol smatch">
         <div id="setupmaps" class="smaps solo-only" role="group" data-i18n-aria="setup.map"></div>
-        <p class="smaphint sinfo solo-only" id="setup-map-info"></p>
+        <p class="smaphint sinfo" id="setup-map-info"></p>
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
         <p class="smaphint shint" id="setuphint" data-i18n="setup.map-hint"></p>
@@ -601,6 +602,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <div id="setupslots" class="sslots solo-only"></div>
       </div>
     </div>
+    <div class="net-only" id="setup-terms"></div>
     <div class="sfoot">
       <button id="setupcancel" class="scancel btn-quiet" type="button" data-i18n="setup.cancel"></button>
       <button id="setupgo" class="sgo btn-main" type="button" disabled data-i18n="setup.go"></button>

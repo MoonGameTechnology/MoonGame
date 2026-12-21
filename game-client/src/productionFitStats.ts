@@ -20,7 +20,7 @@ export function fitStripHtml(preview: readonly LoadoutStatLine[], labels: Record
       const diff = p.delta
         ? `<span class="${p.delta > 0 ? 'pw-up' : 'pw-down'}">${p.delta > 0 ? '+' : '−'}${r(Math.abs(p.delta))}</span>`
         : '';
-      return `<span class="pw-fs${p.delta ? ' changed' : ''}" data-stat="${p.stat}"><span class="pw-fs-k">${t(labels[p.stat] ?? p.stat)}</span><b>${r(p.effective)}</b>${diff}</span>`;
+      return `<span class="pw-fs${p.delta ? ' changed' : ''}" data-stat="${p.stat}"><span class="pw-fs-k">${t(p.stat === 'speed' ? 'production.stat.speed-short' : labels[p.stat] ?? p.stat)}</span><b>${r(p.effective)}</b>${diff}</span>`;
     })
     .join('');
   return `<div class="pw-fit-strip" role="group" aria-label="${t('yard.stats')}">${cells}</div>`;

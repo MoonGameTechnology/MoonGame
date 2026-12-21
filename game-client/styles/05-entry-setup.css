@@ -736,3 +736,10 @@ dialog.commander-setup{width:min(440px,calc(100vw - 24px));max-height:calc(100dv
 
 #cregister[data-provider="discord"] .password-registration { display: none; }
 #setup.random-spawn #setupmap, #setup.random-spawn #setuplegend { display: none; }
+
+#setup-terms:not(:empty){padding:8px 0 0;color:var(--sf-hi);text-align:center;font-size:var(--fs-caption);}
+
+@media (max-width:480px){
+  #setup.net .smap{height:clamp(220px,82vw,345px);}
+  #setup-terms:not(:empty){font-size:var(--fs-body);}
+}

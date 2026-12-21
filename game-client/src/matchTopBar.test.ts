@@ -500,6 +500,10 @@ describe('ряд 1 шапки', () => {
     m.renderTopBar();
     expect(el('tbname').textContent).toBe('Орион');
     expect(el('tbscore').classList.contains('win')).toBe(true);
+    env.s = { ...env.s, match: { ...env.s.match, scores: { p1: env.s.match.scores!.p1! } } } as GameState;
+    m.renderTopBar();
+    expect(el('tbplace').textContent).toBe('');
+    expect(el('tbscore').textContent).toContain('120');
     env.s = { ...env.s, match: { ...env.s.match, scores: {} } } as GameState;
     m.renderTopBar();
     expect(el('tbplace').textContent).toBe('');

@@ -16,8 +16,8 @@ import { staged, type LessonKit } from './academyKit';
 import type { SpotlightStep } from './spotlight';
 
 export function thirdSteps(k: LessonKit): SpotlightStep[] {
-  const { h, step, fleetStep, selectFleet, flyTo, briefing, survey, won, target } = k;
-  const { command, visibleSelector } = k;
+  const { h, step, selectFleet, flyTo, briefing, survey, won, target } = k;
+  const { visibleSelector } = k;
   const forecast = () => {
     const s = h.world();
     const mine = s.fleets[LESSON_FLEET]?.units ?? [];
@@ -72,7 +72,8 @@ export function thirdSteps(k: LessonKit): SpotlightStep[] {
       'land',
       [
         { ...selectFleet(), id: 'third-side.land-select' },
-        { ...fleetStep('gw.third.land', won, () => command('attack')), subtle: false },
+        { ...k.assault(won, 'gw.third.land'), subtle: false },
+        { ...step('gw.landing', won, target), id: 'third-side.capture', watch: true },
       ],
     ],
   ]);

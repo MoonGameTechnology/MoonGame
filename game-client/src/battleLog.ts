@@ -30,7 +30,14 @@ export function battlePhaseKey(
   return phase === 'ground' ? 'log.battle.phase.ground' : 'log.battle.phase.orbit';
 }
 
-/** Чем назван итог: победа кого-то или ничья (правило 2). */
+/** В одном бою могут выжить несколько флотов. Старые события несут только winner. */
+export function battleWinners(winner: unknown, winners: unknown): string[] {
+  const owners = Array.isArray(winners)
+    ? winners.filter((id): id is string => typeof id === 'string' && id.length > 0) : [];
+  return owners.length ? [...new Set(owners)] : typeof winner === 'string' && winner ? [winner] : [];
+}
+
+/** Имя победителя есть и при нескольких союзниках. */
 export function battleOutcome(winner: string | undefined | null): {
   key: 'log.battle.win' | 'log.battle.draw';
   /** Нужна ли подстановка имени победителя. */

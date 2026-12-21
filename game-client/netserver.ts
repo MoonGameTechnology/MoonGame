@@ -645,6 +645,7 @@ const MAX_TIMER_MS = 60 * 60_000; // 1h cap, passed as the driver's maxDelayMs
  *  module-level single-match global lives in this closure now, one set per match. */
 
 interface HostedMatch {
+  allowPress: boolean;
   name?: string;
   id: string;
   room: MatchRoom;
@@ -1160,6 +1161,7 @@ async function createHostedMatch(
     id,
     room,
     restored: !!restoredSnap,
+    allowPress: (restoredSnap ?? creation)?.allowPress === true,
     ...(name ? { name } : {}),
     fillClosedSeat: () => admitBot(true),
     async flush() {
@@ -1240,11 +1242,15 @@ refreshGrantedArsenal = async (accountId) => {
   if (user) await syncAccountArsenal({ accountId, login: user.login, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
 };
 /** These public lobby fields are independent of the simulation. */
-const browserMeta = ({ room, name }: HostedMatch): MatchMeta => ({
-  ...(name ? { name } : {}),
-  ...sessionMeta(room, {
-    timeScale: room.clockScale,
-    createdAt: room.createdAt,
+const entryTerms = ({ room, allowPress }: HostedMatch) => ({
+  cards: room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
+});
+const browserMeta = (host: HostedMatch): MatchMeta => ({
+  entryTerms: entryTerms(host),
+  ...(host.name ? { name: host.name } : {}),
+  ...sessionMeta(host.room, {
+    timeScale: host.room.clockScale,
+    createdAt: host.room.createdAt,
     entryWindowMs: ENTRY_WINDOW_MS,
   }),
 });
@@ -1584,7 +1590,8 @@ const server = createMultiplayerServer({
         // дипломатии (строка игрока ведёт в его профиль); показывать его можно тем же,
         // кому этот расклад отдают вообще (ADDR-6, `registerSeatsApi`).
         const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id, botStore);
-        return sessionSeatLayout(room.state, NETWORK_MODE, nickOf);
+        const host = hosted.find((h) => h.room === room);
+        return { ...sessionSeatLayout(room.state, NETWORK_MODE, nickOf), ...(host ? { entryTerms: entryTerms(host) } : {}) };
       },
       entryOpen: (id) => registry.entryOpen(id),
       seatOf: (id, login) => accountStore.seatOf(id, login),

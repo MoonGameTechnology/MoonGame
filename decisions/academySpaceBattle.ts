@@ -42,6 +42,12 @@ export const ownFleets = (s: GameState, me: string, at?: string): Fleet[] =>
       f.owner === me && (at === undefined || f.location === at) && f.units.some((u) => u.count > 0),
   );
 
+export function survivingShips(s: GameState, me: string): number {
+  return ownFleets(s, me).reduce(
+    (total, fleet) => total + fleet.units.reduce((sum, unit) => sum + unit.count, 0), 0,
+  );
+}
+
 /** Главный флот игрока — самый крупный из живых, где бы он ни был: после деления и
  *  слияния у акта нет постоянного id флота. */
 export function mainFleet(s: GameState, me: string): Fleet | undefined {

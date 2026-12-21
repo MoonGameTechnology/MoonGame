@@ -442,6 +442,7 @@ export interface SeatView {
 
 /** A match's seating, as the host knows it — independent of who is asking. */
 export interface SeatLayout {
+  entryTerms?: import('@void/protocol').MatchSummary['entryTerms'];
   randomSpawn?: boolean;
   /** Factions offered by the map, independent of occupied players' choices. */
   houses?: string[];
@@ -526,7 +527,7 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
     const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
       ? { ...seat, name: seat.nick ?? '', faction: '' }
       : seat);
-    return { seats, ...(layout.randomSpawn ? { randomSpawn: true } : {}), ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
+    return { seats, ...(layout.entryTerms ? { entryTerms: layout.entryTerms } : {}), ...(layout.randomSpawn ? { randomSpawn: true } : {}), ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
   // M5.3: the board itself, for the same callers as its seats. The layout is a pure
   // function of the map and seed the seats already name, so it tells nothing new.
