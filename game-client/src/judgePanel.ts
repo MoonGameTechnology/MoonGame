@@ -2,7 +2,17 @@ import type { PressFrame, RefereeAction } from '../../packages/protocol/src/pres
 import { t } from '../../localization/runtime';
 
 type Seat = { playerId: string; nick: string; tenure?: number };
-const label = (action: RefereeAction) => t(`judge.${action}` as const);
+const labels = {
+  pause: () => t('judge.pause'),
+  resume: () => t('judge.resume'),
+  warn: () => t('judge.warn'),
+  mute: () => t('judge.mute'),
+  exclude: () => t('judge.exclude'),
+  restore: () => t('judge.restore'),
+  dismiss: () => t('judge.dismiss'),
+  report: () => t('judge.report'),
+} satisfies Record<RefereeAction, () => string>;
+const label = (action: RefereeAction) => labels[action]();
 
 export function judgePanel(canvas: HTMLElement, url: string, token: string, current: () => boolean) {
   const form = document.createElement('form');
