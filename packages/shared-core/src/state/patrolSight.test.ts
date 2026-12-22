@@ -291,3 +291,18 @@ describe('SHU-6.7 — приёмка через ядро', () => {
     expect(visibleState(home, 'p1', data).remembered).toContain('K');
   });
 });
+
+it.each(['patrol', 'out', 'back'] as const)('blind veil blocks radar identification on %s', leg => {
+  const foe = { ...patrolOf(leg, 'p2'), id: 'strike:2', to: { x: leg === 'patrol' ? 300 : 370, y: -20 },
+    base: { kind: 'planet' as const, id: 'F' } };
+  const s = world([patrolOf(), foe]);
+  s.match.darkFog = true;
+  s.time = 5 * H;
+  Object.assign(s.planets.K!, { kind: 'blind_veil', owner: null });
+  Object.assign(s.planets.F!, { owner: 'p2', kind: 'planet', position: { x: 230, y: -20 } });
+  s.fleets = {};
+  const v = visibleState(s, 'p1', data);
+  expect(v.seenPatrols ?? []).toHaveLength(0);
+  expect(v.seenSorties ?? []).toHaveLength(0);
+  expect(v.signatures).toEqual([]);
+});

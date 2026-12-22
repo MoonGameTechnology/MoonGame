@@ -9,6 +9,7 @@ import { pinChartCells } from '../state/exploration';
 import { fleetRadarReach, visibleState } from '../state/visibility';
 import type { Context } from '../action/types';
 import { movementModule } from './movement';
+import { diplomaticOwner } from '../state/knownOwner';
 import { visibilityModule } from './visibility';
 
 const HOUR = 3_600_000;
@@ -479,6 +480,8 @@ describe('optional charted space', () => {
     outside.fleets.f!.edge!.t = .3;
     const touching = step(outside, 2);
     const border = visibleState(touching, 'p1', data);
+    expect(diplomaticOwner(touching, 'p1', 'B')).toBe('p2');
+    expect(diplomaticOwner(border, 'p1', 'B')).toBe('p2');
     expect(border.surveyed?.p1?.B).toEqual({ borderKind: 'planet' });
     expect(border.provinceOwners?.p1?.B).toBe('p2');
     expect(border.planets.B).toMatchObject({ owner: null, garrison: [], buildings: [], links: ['A'] });
@@ -498,6 +501,7 @@ describe('optional charted space', () => {
     expect(visibleState(gone, 'p1', data).provinceOwners?.p1?.B).toBe('p2');
     gone.fleets.f!.edge!.t = .51;
     const inside = step(gone, 4);
+    expect(diplomaticOwner(inside, 'p1', 'B')).toBeNull();
     expect(inside.provinceOwners?.p1?.B).toBeNull();
     expect(inside.surveyed?.p1?.B).toEqual({ borderKind: 'planet' });
     inside.fleets.f!.edge!.t = .8;
@@ -710,4 +714,19 @@ it('cannot cut through an unvisited node by guessing an endpoint', () => {
   expect(k.applyAction(arrival.state,
     { id: 's:p1:2', type: 'fleet.move', playerId: 'p1', payload: { fleetId: 'probe', to: 'C' }, issuedAt: end },
     ctx(end)).ok).toBe(true);
+});
+
+it('retains the last spy scan across expiry and reload without tracking hidden changes', () => {
+  const s = baseState();
+  s.match.darkFog = true;
+  s.intel = { p1: [{ kind: 'planet', target: 'C', until: 50 }] };
+  const k = createKernel([visibilityModule]);
+  const r = k.advanceTo(s, ctx(30));
+  if (!r.ok) throw Error(r.code);
+  r.state.planets.C!.garrison[0]!.count = 57;
+  const a = k.advanceTo(r.state, ctx(50));
+  if (!a.ok) throw Error(a.code);
+  const v = visibleState(JSON.parse(JSON.stringify(a.state)), 'p1', data);
+  expect(v.remembered).toContain('C');
+  expect(v.planets.C?.garrison[0]?.count).toBe(9);
 });

@@ -22,7 +22,7 @@
  * и плавающий чат живут в `main.ts`; модуль получает их хуками {@link initDiploWindow} —
  * импорт оттуда был бы циклом.
  */
-import { selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSortOrder, type DiploSort } from '../../decisions/diploRoster';
+import { worldCounts, selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSortOrder, type DiploSort } from '../../decisions/diploRoster';
 import { diploRosterHtml, rememberRosterUi } from './diploRosterView';
 import { membershipLabel } from './coalitionOffers';
 import { coalitionInviteBlock, coalitionTreatyLocked } from '../../decisions/coalitionCreation';
@@ -282,9 +282,7 @@ export function stanceRu(st: DiplomaticStance): string {
 }
 
 export function worldsOf(id: string): number {
-  let n = 0;
-  for (const p of Object.values(game.state().planets)) if (p.owner === id && !isForkSite(p)) n++;
-  return n;
+  return worldCounts(game.state(), game.me(), game.net(), data)[id] ?? 0;
 }
 /** A seat the AI drives. Everyone else (ME, or another human in net play) is human —
  *  this drives the roster's human/AI icon and whether a proposal is auto-decided. */
@@ -637,9 +635,7 @@ function seatDiploActionsHtml(id: string): string {
 }
 function diploRoster(): string {
   const s = game.state();
-  const worlds: Record<string, number> = {};
-  for (const p of Object.values(s.planets))
-    if (p.owner && !isForkSite(p)) worlds[p.owner] = (worlds[p.owner] ?? 0) + 1;
+  const worlds = worldCounts(s, game.me(), game.net(), data);
   const all: DiploParticipant[] = diploSeats().map((id) => ({
     id, name: sessionName(id),
     kind: isAiSeat(id) ? 'ai' : 'human', worlds: worlds[id] ?? 0,

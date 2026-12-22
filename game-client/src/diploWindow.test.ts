@@ -663,3 +663,20 @@ describe('coalition treaty and invitation controls', () => {
     expect(env.notes).toContain(t('err.coalition-leaving'));
   });
 });
+
+it('счётчик учитывает видимые границы и не реагирует на скрытый захват', async () => {
+  const { env, win } = await boot();
+  const { data } = await import('./gameData');
+  const { visibleState } = await import('../../packages/shared-core/src/state/visibility');
+  const v = visibleState(env.s, 'p1', data);
+  const id = Object.keys(v.planets).find(id => v.planets[id]!.kind === undefined &&
+    !env.s.planets[id]!.owner && env.s.planets[id]!.kind === 'planet')!;
+  const n = win.worldsOf('p2');
+  env.s.planets[id]!.owner = 'p2';
+  expect(win.worldsOf('p2')).toBe(n);
+  env.net = true;
+  env.s = v;
+  const old = win.worldsOf('p2');
+  v.provinceOwners = { p1: { [id]: 'p2' } };
+  expect(win.worldsOf('p2')).toBe(old + 1);
+});

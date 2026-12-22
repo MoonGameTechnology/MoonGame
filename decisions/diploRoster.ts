@@ -1,5 +1,9 @@
+import { diplomaticOwner } from '../packages/shared-core/src/state/knownOwner';
+import { viewCoverage } from '../packages/shared-core/src/state/visibility';
+import { isForkSite } from '../packages/shared-core/src/state/forkSite';
+import type { GameData } from '../packages/shared-core/src/data/schemas';
 import { STANCE_RANK } from '../packages/shared-core/src/state/diplomacy';
-import type { DiplomaticStance } from '../packages/shared-core/src/state/gameState';
+import type { DiplomaticStance, GameState } from '../packages/shared-core/src/state/gameState';
 
 export type DiploSort = 'name' | 'worlds' | 'stance';
 export interface DiploSortOrder {
@@ -64,4 +68,18 @@ export function selectDiploRoster(
             : (a.stance ? STANCE_RANK[a.stance] : -1) - (b.stance ? STANCE_RANK[b.stance] : -1);
       return primary * direction || byName(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     });
+}
+
+/** Net worlds are already projected. Solo worlds must be counted through the viewer's sensors and memory. */
+export function worldCounts(s: GameState, me: string, net: boolean, data: GameData): Record<string, number> {
+  const projected = net || s.match.status === 'ended';
+  const live = projected ? undefined : viewCoverage(s, me, data).identify;
+  const memory = projected || s.fog ? s : { ...s, fog: {} };
+  const worlds: Record<string, number> = Object.create(null);
+  for (const p of Object.values(s.planets)) {
+    if (isForkSite(p)) continue;
+    const owner = live?.has(p.id) || s.match.status === 'ended' ? p.owner : diplomaticOwner(memory, me, p.id);
+    if (owner) worlds[owner] = (worlds[owner] ?? 0) + 1;
+  }
+  return worlds;
 }
