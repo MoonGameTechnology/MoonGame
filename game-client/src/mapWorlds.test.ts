@@ -505,7 +505,7 @@ describe('REFM-235 — схема и области', () => {
 });
 
 describe('REFM-235 — туман', () => {
-  it.each(['terran', 'barren', 'oceanic'])('shows %s only after discovery and freezes the last identified surface', async (type) => {
+  it.each(['terran', 'barren', 'oceanic', 'volcanic'])('shows %s only after discovery and freezes the last identified surface', async (type) => {
     const { worlds, env, fog, patchPlanet, at } = await boot();
     const dark = env.nodes.find(n => n.sector === 'planet' && !fog.known(n.id) && !fog.memory.has(n.id))!;
     const c = at(dark);

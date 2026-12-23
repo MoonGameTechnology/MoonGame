@@ -3,6 +3,7 @@ import { clamp, TAU } from './regionalBrush';
 import { WIDTH, HEIGHT, planetNoise } from './planetTexture';
 import { terranRelief } from './terranArt';
 import { oceanicSky } from './oceanicArt';
+import { lavaPulse, volcanicRelief } from './volcanicArt';
 import { barrenRelief } from './barrenArt';
 
 const TILE = 80; // Max diameter of 40 CSS pixels at double density.
@@ -58,6 +59,7 @@ function prepare() {
     terran: terranRelief(noise),
     barren: barrenRelief(noise),
     oceanic: oceanicSky(noise),
+    volcanic: volcanicRelief(noise),
   };
 }
 
@@ -65,14 +67,31 @@ let surfaces: ReturnType<typeof prepare> | undefined;
 export function preparePlanetSurfaces() {
   return (surfaces ??= prepare());
 }
-type Surface = 'terran' | 'barren' | 'oceanic';
+export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic';
 export function hasPlanetSurface(type: string | undefined): type is Surface {
-  return type === 'terran' || type === 'barren' || type === 'oceanic';
+  return type === 'terran' || type === 'barren' || type === 'oceanic' || type === 'volcanic';
+}
+
+// Bilinear sampling keeps subpixel islands and fissures stable at the limb.
+function sample(
+  map: Float32Array,
+  p: ReturnType<typeof projection>[number],
+  col: number,
+  east: number,
+) {
+  const top = map[p.start + col]! * (1 - p.dx) + map[p.start + east]! * p.dx;
+  const bottom = map[p.next + col]! * (1 - p.dx) + map[p.next + east]! * p.dx;
+  return top * (1 - p.dy) + bottom * p.dy;
 }
 
 function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type: Surface): void {
   const atlas = preparePlanetSurfaces();
-  const map = type === 'oceanic' ? atlas.oceanic(frame) : atlas[type],
+  const map =
+      type === 'oceanic'
+        ? atlas.oceanic(frame)
+        : type === 'volcanic'
+          ? atlas.volcanic.rock
+          : atlas[type],
     pixels = atlas.pixels;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
@@ -80,15 +99,25 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
     blue = rgb & 255;
   for (const p of pixels) {
     const col = (p.col - frame) & (WIDTH - 1);
-    // Bilinear sampling keeps subpixel islands stable as they cross the limb.
     const east = (col + 1) & (WIDTH - 1);
-    const top = map[p.start + col]! * (1 - p.dx) + map[p.start + east]! * p.dx;
-    const bottom = map[p.next + col]! * (1 - p.dx) + map[p.next + east]! * p.dx;
-    const height = top * (1 - p.dy) + bottom * p.dy;
+    const height = sample(map, p, col, east);
     const grid = max(p.wire, clamp(1 - abs(((col + p.dx + 16) % 32) - 16) * 0.88 * p.z));
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
     const k = p.index;
+    if (type === 'volcanic') {
+      const { phase, heat, halo } = atlas.volcanic;
+      const motion = lavaPulse(phase[p.start + col]!, frame);
+      const hot = clamp(sample(heat, p, col, east) * motion * (0.77 + 0.23 * p.z));
+      const glow = sample(halo, p, col, east) * motion * (0.81 + 0.19 * p.z);
+      const rock = height * p.light;
+      // Lava emits its own light. Only the crust is shaded by the terminator.
+      rgba[k] = 6 + red * tint + shine + rock * 67 + hot * 280 + glow * 118;
+      rgba[k + 1] = 17 + green * tint + shine + rock * 117 + hot * 48 + hot * hot * 114 + glow * 17;
+      rgba[k + 2] = 26 + blue * tint + shine + rock * 115 + hot ** 4 * 72 - glow * 8;
+      rgba[k + 3] = p.alpha;
+      continue;
+    }
     if (type === 'oceanic') {
       // Deep water and white cloud cover are independent of the owner grid.
       const cloud = height * p.light;

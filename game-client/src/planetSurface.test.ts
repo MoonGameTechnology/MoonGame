@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
 import { oceanicSky } from './oceanicArt';
 import { planetNoise, WIDTH } from './planetTexture';
-import { drawPlanetSurface, planetFrame } from './planetSurface';
+import { lavaPulse, volcanicRelief } from './volcanicArt';
+import { drawPlanetSurface, planetFrame, type Surface } from './planetSurface';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,7 +30,7 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   });
   vi.stubGlobal('document', { createElement });
   const ctx = { globalAlpha: 0.4, drawImage: vi.fn() };
-  const paint = (ms: number, color = '#3ad17a', type: 'terran' | 'barren' | 'oceanic' = 'terran') =>
+  const paint = (ms: number, color = '#3ad17a', type: Surface = 'terran') =>
     drawPlanetSurface(
       ctx as unknown as CanvasRenderingContext2D,
       color,
@@ -72,6 +73,12 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   expect(ocean.some((v, i) => v !== green[i])).toBe(true);
   expect(ocean.some((v, i) => v !== cratered[i])).toBe(true);
   expect(ocean.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  paint(0, '#3ad17a', 'volcanic');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'volcanic');
+  expect(uploads).toHaveLength(8);
+  const volcanic = uploads[7]!;
+  expect(volcanic.some((v, i) => i % 4 === 0 && v > 200 && v > volcanic[i + 1]! + 50)).toBe(true);
+  expect(volcanic.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
 });
@@ -83,4 +90,15 @@ it('turns the clouds even in surface coordinates and restores them on rewind', (
   expect(next.every(Number.isFinite)).toBe(true);
   expect(next.some((v, i) => Math.abs(v - still[i]!) > 0.3)).toBe(true);
   expect(sky(0).every((v, i) => v === still[i])).toBe(true);
+});
+
+it('keeps the plates fixed while heat pulses locally over the rotation', () => {
+  const { heat, halo, rock, phase } = volcanicRelief(planetNoise());
+  for (const band of [heat, halo, rock]) expect(band.every((v) => v >= 0 && v <= 1)).toBe(true);
+  const core = heat.findIndex((v) => v > 0.9);
+  expect(core).toBeGreaterThanOrEqual(0);
+  expect(heat.some((v) => v < 0.001)).toBe(true);
+  const start = phase[core]!;
+  expect(lavaPulse(start, 0)).toEqual(lavaPulse(start, WIDTH));
+  expect(lavaPulse(start, 0)).not.toEqual(lavaPulse(start, WIDTH / 8));
 });
