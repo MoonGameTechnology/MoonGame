@@ -605,7 +605,7 @@ export function serializeServerMessage(message: ServerMessage): string {
 export {
   LOGIN_RE, NEW_PASSWORD_MIN, PASSWORD_MAX, MATCH_NAME_MAX, validMatchName, validLogin, validSeatName, validLoginPassword,
   passwordIssue, blockedPublicName, parseRecoveryEmail, closedInput, sanitizeChatText,
-  containsBlockedLanguage, censorChatText,
+  containsBlockedLanguage, censorChatText, allowsRosterBots,
 } from './inputPolicy';
 export { loginSkeleton, loginSkeletons, reservedStaffName } from './loginIdentity';
 export * from './privateMatch';

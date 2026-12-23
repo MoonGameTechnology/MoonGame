@@ -19,6 +19,7 @@ export const ja: Record<string, string> = {
   'diplo.help.transfer': "相手の同意があれば、ゲーム内の24時間ごとに領地を1つ譲渡できます。首都、要塞、戦闘中の領地、駐屯部隊や航空機、発注がある領地は対象外です。",
   'err.territory-transfer-blocked': "譲渡できません。駐屯部隊、格納庫、建設と発注待ちを確認してください。",
   "browser.create.cards": "資源・加速カード",
+  "browser.create.roster-bots": "ボットの参加を許可",
   "browser.create.spawn": "開始惑星",
   "browser.create.spawn.choose": "プレイヤーが選ぶ",
   "browser.create.spawn.random": "ランダム",

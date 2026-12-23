@@ -29,6 +29,7 @@ export const ru: Record<string, string> = {
   "err.territory-transfer-cooldown": "После предыдущей передачи ещё не прошло 24 игровых часа.",
   "err.territory-transfer-blocked": "Нельзя передать. Проверьте гарнизон, ангар, стройку и очередь заказов.",
   "browser.create.cards": "Карточки ресурсов и ускорений",
+  "browser.create.roster-bots": "Подключать ботов",
   "browser.create.spawn": "Стартовый мир",
   "browser.create.spawn.choose": "Выбирает игрок",
   "browser.create.spawn.random": "Случайный",

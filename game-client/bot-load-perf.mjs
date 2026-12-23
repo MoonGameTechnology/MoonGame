@@ -168,7 +168,7 @@ async function runCase(activeLimit) {
     const ids = [];
     for (let n = 0; n < 3; n++) {
       const created = await request('/matches', {
-        method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }),
+        method: 'POST', body: JSON.stringify({ mapId: 'ffa-20', rosterBots: true }),
       }, 200, creators[n % creators.length]);
       ids.push(created.matchId);
     }

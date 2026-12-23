@@ -97,6 +97,7 @@ import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../package
 import { botChatText } from '../scripts/botChatText';
 import type { Action, DomainEvent } from '../packages/shared-core/src/index';
 import { startFfaRotation } from './ffaRotationHost';
+import { rotationAllowsBotArrivals } from '../packages/server/src/ffaRotation';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves Averion matches over WebSocket so two browsers — or two phones
 // running the APK — can play the same session against one authoritative core.
@@ -712,6 +713,10 @@ async function createHostedMatch(
       layoutSeed,
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
+  // PostgreSQL uses durable FFA enrollment. In-memory hosts can only auto-seed at boot.
+  const rosterBotArrivalsAllowed = AUTH && !ava && !isPrivateMatch(id) &&
+    ((restoredSnap ?? creation)?.rosterBots === true ||
+      await rotationAllowsBotArrivals(pool, id, initialState.mapId, localSeededMatches.has(id)));
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
   if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn, creation?.darkFog);
   if (!restoredSnap) pinChartCells(initialState);
@@ -1145,12 +1150,12 @@ async function createHostedMatch(
 
   let admitting: Promise<void> | undefined;
   const admitBot = (closedRotation = false): Promise<void> => {
-    if (aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
     return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
   };
-  const botArrivals = AUTH && !ava && !isPrivateMatch(id) ? startMatchBotArrivals({
+  const botArrivals = rosterBotArrivalsAllowed ? startMatchBotArrivals({
     config: BOT_POPULATION, room, botSeats, entryWindowMs: ENTRY_WINDOW_MS,
     canJoin: () => !aiStopped && registry.entryOpen(id),
     join: () => admitBot(),
@@ -1260,6 +1265,7 @@ const browserMeta = (host: HostedMatch): MatchMeta => ({
 // Corporation battles use their own seat rules through hostAvaMatch below.
 const storedMatchIds = await matchStore.ongoingMatchIds();
 const roster = bootRoster({ stored: storedMatchIds.filter((id) => !isAvaMatchId(id)), seedCount: MATCHES });
+const localSeededMatches = new Set(pool ? [] : roster.seeded);
 for (const id of roster.raise) {
   const h = await skipIncompatibleMatch(() => createHostedMatch(id));
   if (!h) continue;
@@ -1784,7 +1790,7 @@ const server = createMultiplayerServer({
         // BRW-0: режимы берутся ИЗ КАТАЛОГА, а не списком здесь — иначе у хоста завёлся
         // бы второй перечень режимов, который молча разъедется с `data/modes.json`.
         modeIds: Object.keys(data.modes),
-        settings: hostMatchSettings(TIME_SCALE), createMatch: async (request) => {
+        settings: { ...hostMatchSettings(TIME_SCALE), rosterBots: BOT_POPULATION.fillPercent > 0 && BOT_POPULATION.activeLimit > 0 }, createMatch: async (request) => {
           const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, request?.reservedId, false, request);
           return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
         },

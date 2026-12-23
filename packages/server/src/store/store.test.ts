@@ -83,6 +83,17 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps roster bot consent immutable through later saves', async () => {
+      const store = make();
+      const withBots = uniq('with-bots'), withoutBots = uniq('without-bots');
+      await store.save({ ...snap(withBots, 1, state()), rosterBots: true });
+      await store.save(snap(withoutBots, 1, state()));
+      await store.save(snap(withBots, 2, state()));
+      await store.save({ ...snap(withoutBots, 2, state()), rosterBots: true });
+      expect((await store.load(withBots))?.rosterBots).toBe(true);
+      expect((await store.load(withoutBots))?.rosterBots).toBeUndefined();
+    });
+
     it('keeps tournament consent pinned at creation through saves and isolates private matches', async () => {
       const store = make();
       const cup = uniq('press-cup'), closed = uniq('press-closed');
