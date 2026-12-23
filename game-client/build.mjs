@@ -581,6 +581,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <p class="smaphint sinfo" id="setup-map-info"></p>
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
+        <button id="setup-random-home" class="btn-second solo-only" type="button" data-i18n="setup.randomHome"></button>
         <p class="smaphint shint" id="setuphint" data-i18n="setup.map-hint"></p>
         <div class="sspeedsec solo-only" data-i18n-title="setup.speed.hint">
           <div class="sspeedlabel" data-i18n="setup.speed.label"></div>
@@ -592,6 +593,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
             <button class="spdchip" type="button" data-spd="3600">×3600</button>
           </div>
         </div>
+        <div id="setup-stock" class="sspeedsec solo-only"></div>
         <button id="setup-network-create" class="snetnew btn-second solo-only" type="button" data-i18n="setup.network.create" style="display:none" disabled></button>
       </div>
       <div class="scol sside">
@@ -599,6 +601,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
         <div id="setupfactions" class="sfactions"></div>
         <div id="setupcouncil" class="scouncilrow"></div>
+        <div id="setup-difficulty" class="solo-only"></div>
         <div id="setupslots" class="sslots solo-only"></div>
       </div>
     </div>

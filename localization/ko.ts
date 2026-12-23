@@ -439,6 +439,9 @@ export const ko: Record<string, string> = {
   'setup.map.frontier-legacy-info': '구역 1675개 · 시작 지점 간 2 · 가장자리까지 3 · 해적 기지 12곳, 중립 기지 12곳 · 경로 없는 블랙홀',
   'setup.map.nexus-info': '10인용 클래식 맵',
   'setup.bots.count': 'AI 상대',
+  'setup.randomHome': '무작위 시작 위치',
+  'setup.stock': '모든 플레이어의 시작 자원',
+  'setup.difficulty': '모든 AI의 난이도',
   'data.pirate-base': '해적 기지',
   // Rocket mines
   'data.rocket-mine': '로켓 지뢰',

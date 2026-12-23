@@ -95,6 +95,7 @@ export interface SeatConfig {
   team?: string;
 }
 export interface SetupConfig {
+  startingStock?: 1 | 2 | 5 | 10;
   trainingLesson?: GalacticLesson;
   mapId?: MapId;
   /** Режим партии (`data.modes`) — «во что играем»: `standard`, `pve_waves`, `duel`,
@@ -502,6 +503,18 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
   // across teams at WAR (fight from the first hour). A team alliance is seeded state,
   // so it bypasses the `E_BOT_ALLIANCE` declare-gate — an AI teammate is a real ally
   // (legacy team setups use coalitions; the authored 2v2 below also pins the roster).
+  // Scale the priced opening stock once, before neutral inhabitants are added.
+  const multiplier = setup.startingStock ?? 1;
+  if (multiplier !== 1) {
+    for (const seat of setup.seats) {
+      const owner = players[seat.id];
+      if (!owner) continue;
+      owner.resources = Object.fromEntries(
+        Object.entries(owner.resources).map(([key, amount]) => [key, amount * multiplier]),
+      );
+    }
+  }
+
   // Inhabitants own bases, not player starts. Their fleets and resources follow
   // the same economic/combat rules as every other faction.
   for (const n of preset.nodes) {

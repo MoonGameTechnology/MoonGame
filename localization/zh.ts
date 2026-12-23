@@ -439,6 +439,9 @@ export const zh: Record<string, string> = {
   'setup.map.frontier-legacy-info': '1675 个区域 · 起点间隔 2 · 距边缘 3 · 12 处海盗基地和 12 处中立基地 · 黑洞无航线',
   'setup.map.nexus-info': '经典 10 人地图',
   'setup.bots.count': 'AI 对手数量',
+  'setup.randomHome': '随机起点',
+  'setup.stock': '全体初始资源',
+  'setup.difficulty': '所有电脑玩家的难度',
   'data.pirate-base': '海盗基地',
   // Rocket mines
   'data.rocket-mine': '导弹地雷',

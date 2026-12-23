@@ -17,6 +17,18 @@ const seats: SetupConfig['seats'] = [
   { id: 'p2', name: 'B', faction: 'crimson', start: START_CANDIDATES[1]!, ai: true },
 ];
 
+it('scales only the starting stock of occupied seats, equally for humans and bots', () => {
+  const roster = seats.map((seat, i) => ({ ...seat, ai: i !== 0 }));
+  const base = newGame({ seats: roster });
+  const rich = newGame({ seats: roster, startingStock: 5 });
+  expect(rich.players.p1!.resources.credits).toBeGreaterThan(0);
+  for (const [id, player] of Object.entries(base.players)) {
+    const factor = roster.some(seat => seat.id === id) ? 5 : 1;
+    for (const [key, amount] of Object.entries(player.resources))
+      expect(rich.players[id]!.resources[key]).toBe(amount * factor);
+  }
+});
+
 describe('BRW-0 — режим сессии в состоянии', () => {
   it('заданный режим попадает в состояние', () => {
     expect(newGame({ seats, modeId: 'pve_waves' }).modeId).toBe('pve_waves');

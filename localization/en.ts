@@ -466,6 +466,9 @@ export const en: Record<string, string> = {
   "setup.map.frontier-legacy-info": "1675 provinces · 2 between starts · 3 to the rim · 12 pirate and 12 neutral bases · isolated black hole",
   "setup.map.nexus-info": "Classic map for 10 players",
   "setup.bots.count": "AI opponents",
+  'setup.randomHome': 'Random start',
+  'setup.stock': 'Starting resources for everyone',
+  'setup.difficulty': 'All AI players',
   "data.pirate-base": "Pirate Base",
   // Rocket mines
   "data.rocket-mine": "Rocket Mine",

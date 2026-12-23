@@ -469,6 +469,9 @@ export const ru: Record<string, string> = {
   "setup.map.frontier-legacy-info": "1675 провинций · 2 между стартами · 3 до края · 12 пиратских и 12 нейтральных баз · чёрная дыра без путей",
   "setup.map.nexus-info": "Классическая карта на 10 игроков",
   "setup.bots.count": "Соперники ИИ",
+  'setup.randomHome': 'Случайный старт',
+  'setup.stock': 'Стартовые ресурсы для всех',
+  'setup.difficulty': 'Сложность всех ботов',
   "data.pirate-base": "База пиратов",
   // Rocket mines
   "data.rocket-mine": "Ракетная мина",

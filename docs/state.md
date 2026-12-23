@@ -477,7 +477,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 **Соло и ИИ.**
 - Ядро в браузере: `protoKernel.ts` на `GAME_MODULES`; ИИ мест — `ai.ts`, ход по фазам —
   `aiTurn/` (сверка правок бота — `game-client/aitrace.mjs`); карты — `mapCatalog.ts`.
-- Мир соло-схватки считает отдельный поток (`simWorker.ts`, `simLink.ts`, `simDriver.ts`,
+- В соло доступны случайный старт, общий множитель стартовых запасов и сложность всех ботов. Мир считает отдельный поток (`simWorker.ts`, `simLink.ts`, `simDriver.ts`,
   протокол `simProtocol.ts`): шаг ядра, затем `soloDrivers.ts` — ИИ и автоприказы. Забег,
   обучение, полигон и песочница считают в кадре.
 - ИИ ходит раз в 2 игровых часа со сдвигом фаз мест (`StaggeredAi`, `aiScheduler.ts`), план

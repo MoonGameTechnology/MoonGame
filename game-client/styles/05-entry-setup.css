@@ -369,6 +369,8 @@
 #setup .sinfo{order:2;}
 #setup .smap{order:3;}
 #setup .slegend{order:4;}
+#setup #setup-random-home{order:4;min-height:44px;}
+#setup #setup-difficulty{order:8;}
 #setup .shint{order:5;}
 #setup .sfactions{order:6;}
 #setup .scouncilrow{order:7;}

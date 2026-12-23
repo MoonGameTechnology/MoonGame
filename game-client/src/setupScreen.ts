@@ -107,7 +107,7 @@ const setupSeatCount = () => setupPreset().starts.length;
 const freshSetupSlots = (): SeatRole[] =>
   game.seats
     .slice(0, setupSeatCount())
-    .map((_, i) => (i === 0 ? 'human' : isCurrentMap(setupMapId) || isFrontier(setupMapId) || i === 1 ? 'ai' : 'off'));
+    .map((_, i) => (i === 0 ? 'human' : isCurrentMap(setupMapId) || isFrontier(setupMapId) || i === 1 ? botRole : 'off'));
 // Свежие места сеет `initSetupScreen`: их список — места хоста.
 export let setupSlots: SeatRole[] = [];
 // Team battle (2v2 etc.): when on, seats fight in sides — same side ALLIED (win
@@ -115,6 +115,8 @@ export let setupSlots: SeatRole[] = [];
 // is always side A; the default when enabling pairs you with seat 1 vs seats 2-3.
 // Off ⇒ classic free-for-all. See newGame's team-aware diplomacy seeding.
 let setupTeams = false;
+let stock: NonNullable<SetupConfig['startingStock']> = 1;
+let botRole: 'ai' | 'ai-strong' = 'ai';
 // «?» над местами: раскрыто ли правило соперников (UIX-8.2). Только вид, в матч не идёт.
 let setupHelp = false;
 const DEFAULT_TEAM_SIDES: ReadonlyArray<'A' | 'B'> = [
@@ -408,11 +410,25 @@ function renderSetupMaps(): void {
   ).join('');
 }
 
+function renderSoloRules(): void {
+  const group = (label: string, buttons: string) =>
+    `<div class="sspeedlabel">${esc(label)}</div><div class="sspeed" role="group" aria-label="${esc(label)}">${buttons}</div>`;
+  const chip = (value: string, label: string, on: boolean) =>
+    `<button type="button" class="spdchip${on ? ' on' : ''}" data-rule="${value}" aria-pressed="${on}">${esc(label)}</button>`;
+  $('setup-stock').innerHTML = group(t('setup.stock'),
+    [1, 2, 5, 10].map(n => chip(String(n), `×${n}`, stock === n)).join(''));
+  const bots = setupSlots.filter(role => role === 'ai' || role === 'ai-strong');
+  const selected = (role: SeatRole) => bots.length ? bots.every(r => r === role) : botRole === role;
+  $('setup-difficulty').innerHTML = group(t('setup.difficulty'),
+    chip('ai', t('setup.ai.weak'), selected('ai')) + chip('ai-strong', t('setup.ai.strong'), selected('ai-strong')));
+}
+
 function renderSetup(): void {
   // Сетевой режим прячет решения сервера и показывает шапку партии (класс `net` в
   // `game-client/styles/`).
   setupEl.classList.toggle('net', !!netSetup);
   renderSetupMaps();
+  if (!netSetup) renderSoloRules();
   $('setup-map-info').textContent = t(
     setupMapId === 'duel-1' ? 'setup.map.duel-1-info'
       : setupMapId === 'ffa-4' ? 'setup.map.ffa-4-info'
@@ -497,6 +513,8 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   // одиночную схватку — тот же довод, что у чистого выбора в `seatJoin.ts`.
   councilStock.forget();
   netSetup = null;
+  stock = 1;
+  botRole = 'ai';
   layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   // A cleared network choice must not seed a solo player without a house.
   if (!PLAYABLE_FACTIONS.includes(setupFaction)) setupFaction = 'azure';
@@ -559,6 +577,7 @@ export function buildSetupConfig(): SetupConfig {
   // Carry the player's division templates + hero roster into the match (deep-cloned).
   return {
     mapId: setupMapId,
+    ...(stock !== 1 ? { startingStock: stock } : {}),
     ...(layoutSeed ? { layoutSeed } : {}),
     seats,
     ...(setupScientists.length ? { scientists: [...setupScientists] } : {}),
@@ -575,6 +594,7 @@ export function buildSetupConfig(): SetupConfig {
 /** Гид по первому матчу (ONB-2) готовит свою партию: дуэльную карту без соперников и
  *  предсказуемый родной мир и совет, независимо от предыдущей партии. */
 export function prepareGuidedSetup(): void {
+  stock = 1;
   setupMapId = GUIDE_MAP;
   setupSlots = ['human', 'off']; // no rivals — a safe, calm sandbox
   setupStart = setupPreset().starts[0]!; // a deterministic homeworld
@@ -669,6 +689,31 @@ export function initSetupScreen(host: SetupScreenHost): void {
   });
   setupCouncilEl.addEventListener('click', openSciPick);
 
+  $('setup-random-home').addEventListener('click', () => {
+    if (netSetup) return;
+    const homes = setupCandidateIds().filter(id => id !== setupStart);
+    if (!homes.length) return;
+    setupStart = homes[crypto.getRandomValues(new Uint32Array(1))[0]! % homes.length]!;
+    renderSetup();
+  });
+  for (const id of ['setup-stock', 'setup-difficulty']) {
+    $(id).addEventListener('click', (ev) => {
+      if (netSetup) return;
+      const rule = (ev.target as Element).closest('[data-rule]')?.getAttribute('data-rule');
+      if (rule === 'ai' || rule === 'ai-strong') {
+        botRole = rule;
+        setupSlots = setupSlots.map(role => role === 'ai' || role === 'ai-strong' ? botRole : role);
+        renderSetupSlots();
+      } else {
+        const n = Number(rule);
+        if (n !== 1 && n !== 2 && n !== 5 && n !== 10) return;
+        stock = n;
+      }
+      renderSoloRules();
+      $(id).querySelector<HTMLElement>(`[data-rule="${rule}"]`)?.focus({ preventScroll: true });
+    });
+  }
+
   setupMapsEl.addEventListener('click', (ev) => {
     const id = (ev.target as Element).closest('[data-map]')?.getAttribute('data-map');
     if (!id || netSetup || !MAP_IDS.some((value) => value === id)) return;
@@ -684,7 +729,7 @@ export function initSetupScreen(host: SetupScreenHost): void {
     if (input.id !== 'setup-bot-count') return;
     const count = Math.max(0, Math.min(setupSeatCount() - 1, Math.floor(Number(input.value) || 0)));
     setupSlots = Array.from({ length: setupSeatCount() }, (_, i) =>
-      i === 0 ? 'human' : i <= count ? 'ai' : 'off',
+      i === 0 ? 'human' : i <= count ? botRole : 'off',
     );
     renderSetup();
   });

@@ -509,7 +509,22 @@ selectMap('ffa-20');
 assert.equal((getEl('setupmap').innerHTML.match(/data-cand=/g) ?? []).length, 20);
 assert.ok(getEl('setupslots').innerHTML.includes('id="setup-bot-count"'));
 assert.ok(!getEl('setupslots').innerHTML.includes('data-slot='));
+const chooseRule = (id, value) => {
+  for (const handle of listeners.get(getEl(id)).click)
+    handle({ target: { closest: () => ({ getAttribute: () => value }) } });
+};
+chooseRule('setup-difficulty', 'ai-strong');
+for (const handle of listeners.get(getEl('setupslots')).change)
+  handle({ target: { id: 'setup-bot-count', value: '6' } });
+assert.ok(getEl('setup-difficulty').innerHTML.includes('data-rule="ai-strong" aria-pressed="true"'));
+chooseRule('setup-stock', '5');
 selectMap('ffa-4');
+const home = () => getEl('setupmap').innerHTML.match(/class="cand you" data-cand="([^"]+)"/)[1];
+const original = home();
+await click('setup-random-home');
+assert.notEqual(home(), original);
+assert.equal((getEl('setupslots').innerHTML.match(/stog ai strong/g) ?? []).length, 3);
+assert.ok(getEl('setup-stock').innerHTML.includes('data-rule="5" aria-pressed="true"'));
 assert.ok(getEl('setupmaps').innerHTML.includes('data-map="ffa-4" aria-pressed="true"'));
 assert.equal((getEl('setupmap').innerHTML.match(/data-cand=/g) ?? []).length, 4);
 assert.equal((getEl('setupslots').innerHTML.match(/data-slot=/g) ?? []).length, 3);
@@ -520,6 +535,9 @@ assert.ok(!getEl('setupfactions').innerHTML.includes('data-fpick="swarm"'), 'the
 assert.ok(!getEl('setupfactions').innerHTML.includes('data-fpick="vanguard"'));
 for (const handle of (listeners.get(getEl('setupgo')) ?? {}).click ?? []) await handle({});
 assert.equal(getEl('setup').style.display, 'none');
+const launched = mod.exports.solo().save;
+assert.equal(launched.state.planets[home()].owner, 'p1');
+assert.equal(new Map(launched.ai).get('p2'), 'strong');
 for (let i = 0; i < 30 && rafCbs.length; i++) {
   await rafCbs.shift()(performance.now());
   frames++;
