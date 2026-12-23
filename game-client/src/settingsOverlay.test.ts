@@ -271,9 +271,6 @@ describe('настройки — разметка', () => {
     expect(account).toContain('id="set-change-password"');
     expect(account).toContain('id="set-delete-account" hidden');
     expect(account).not.toContain('id="set-web-ads"');
-    const officialAccount = { ...view, webAds: true };
-    expect(settingsBoxHtml(officialAccount, false, 'account')).toContain('id="set-web-ads"');
-    expect(settingsBoxHtml(officialAccount, false, 'sound')).not.toContain('id="set-web-ads"');
   });
 
   it('вкладки: Звук · Графика · Карта · Управление, первой — «Звук»', () => {

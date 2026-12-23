@@ -69,7 +69,6 @@ try {
   await run('npm', ['run', 'assets']);
   await run('node', ['patch-android.mjs']);
   await run('node', ['patch-rustore.mjs']);
-  await run('node', ['patch-vk-rewarded.mjs']);
   await run('node', ['patch-chat-translation.mjs']);
   await run('node', ['patch-vk-login.mjs']);
   await run('node', ['patch-rustore-push.mjs']);

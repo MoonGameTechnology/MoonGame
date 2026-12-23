@@ -46,10 +46,8 @@ try {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       if (profile === 'player' && width === 320) {
-        // The sideloaded Android app exposes a rewarded-ad bridge to the player bundle.
         await page.addInitScript(() => {
           globalThis.__BUILD__ = { versionCode: 1 };
-          globalThis.VoidRewardedAds = { show: () => { throw new Error('Unexpected ad in hub'); } };
         });
         await page.route('**/player/latest.json', route => route.abort());
       }
@@ -62,6 +60,7 @@ try {
       await withDiagnostics(page, `hub-nav-${profile}-${width}`, async () => {
         await page.goto(`${site.url}/${profile}.html`);
         await waitForApp(page);
+        assert.equal(await page.locator('#cr-ad-consent, #cr-allow-ads').count(), 0, 'ad consent in registration');
         await enterHubByCallsign(page, 'Navigator', mobile);
         await page.locator('#hub').waitFor({ state: 'visible' });
         for (const selector of ['.hub-body', '#hp-home'])
