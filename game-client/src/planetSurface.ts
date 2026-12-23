@@ -5,6 +5,7 @@ import { terranRelief } from './terranArt';
 import { oceanicSky } from './oceanicArt';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
 import { gasAtmospheres, gasVariant, gasWind, drawGasRings, type GasSurface } from './gasGiantArt';
+import { fortressArmour } from './fortressWorldArt';
 import { crystallineRelief } from './crystallineArt';
 import { barrenRelief } from './barrenArt';
 
@@ -66,6 +67,7 @@ function prepare() {
     volcanic: volcanicRelief(noise),
     ...gasAtmospheres(noise),
     crystalline: crystallineRelief(noise),
+    fortress_world: fortressArmour(noise),
   };
 }
 
@@ -73,7 +75,8 @@ let surfaces: ReturnType<typeof prepare> | undefined;
 export function preparePlanetSurfaces() {
   return (surfaces ??= prepare());
 }
-export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic' | 'crystalline' | GasSurface;
+export type Surface =
+  'terran' | 'barren' | 'oceanic' | 'volcanic' | 'crystalline' | 'fortress_world' | GasSurface;
 export function surfaceFor(
   type: string | undefined,
   mapId: string | undefined,
@@ -85,7 +88,8 @@ export function surfaceFor(
     type === 'barren' ||
     type === 'oceanic' ||
     type === 'volcanic' ||
-    type === 'crystalline'
+    type === 'crystalline' ||
+    type === 'fortress_world'
   )
     return type;
   return undefined;
@@ -117,6 +121,7 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
   const phase = (frame * TAU) / WIDTH;
   const sparkleAngle = type === 'crystalline' ? 0.43 + 0.38 * cos(phase) : 0;
   const sparkleGain = type === 'crystalline' ? 0.23 * (0.81 + 0.21 * sin(phase)) : 0;
+  const lampPower = type === 'fortress_world' ? 1.12 + 0.11 * cos(phase) : 0;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
     green = (rgb >> 8) & 255,
@@ -128,6 +133,19 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
     const k = p.index;
+    if ('steel' in map) {
+      // Steel follows the terminator. The recessed amber lights stay on in shadow.
+      const steel = sample(map.steel, p, col, east);
+      const bright = clamp((steel - 71) / 121);
+      const lamp = (sample(map.lamps, p, col, east) / 255) * lampPower;
+      const plate = steel * (p.atmosphereLight + 0.1 * bright);
+      shine += p.glint * 82 * (0.12 + bright);
+      rgba[k] = 4 + red * tint + shine + plate * 0.74 + lamp * 254;
+      rgba[k + 1] = 11 + green * tint + shine + plate * 0.91 + lamp * 136;
+      rgba[k + 2] = 17 + blue * tint + shine + plate + lamp * 30;
+      rgba[k + 3] = p.alpha;
+      continue;
+    }
     if ('red' in map) {
       let a = col,
         b = east,

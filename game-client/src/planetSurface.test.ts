@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
+import { fortressArmour } from './fortressWorldArt';
 import { crystallineRelief } from './crystallineArt';
 import { oceanicSky } from './oceanicArt';
 import { planetNoise, WIDTH } from './planetTexture';
@@ -90,6 +91,14 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   );
   paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'crystalline');
   expect(crystalline.some((v, i) => i % 4 === 2 && Math.abs(v - uploads[9]![i]!) > 65)).toBe(true);
+  paint(0, '#3ad17a', 'fortress_world');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'fortress_world');
+  expect(uploads).toHaveLength(11);
+  const armour = uploads[10]!;
+  expect(armour.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  expect(armour.some((v, i) => i % 4 === 0 && v > 150 && v > armour[i + 2]! + 80)).toBe(true);
+  paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'fortress_world');
+  expect(armour.some((v, i) => i % 4 === 0 && Math.abs(v - uploads[11]![i]!) > 80)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
 });
@@ -187,4 +196,16 @@ it('keeps discrete crystal outcrops on both hemispheres independent of other sur
     expect(facets.length).toBeGreaterThan(50);
     expect(facets.length).toBeLessThan(sparkle.length * 0.05);
   }
+});
+
+it('keeps fortress lighting in isolated seams and hatches on both hemispheres', () => {
+  const { steel, lamps } = fortressArmour(planetNoise());
+  expect(steel.some((v) => v > 115)).toBe(true);
+  expect(steel.some((v) => v < 25)).toBe(true);
+  for (const half of [0, 1]) {
+    const on = lamps.filter((v, i) => v > 128 && Math.floor((i % WIDTH) / (WIDTH / 2)) === half);
+    expect(on.length).toBeGreaterThan(50);
+    expect(on.length).toBeLessThan(lamps.length * 0.03);
+  }
+  expect(surfaceFor('space_fortress', 'ffa20', { id: 'node', x: 0, y: 0 })).toBeUndefined();
 });
