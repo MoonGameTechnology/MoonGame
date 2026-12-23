@@ -284,6 +284,14 @@ module.exports = {
     else delete intel['ui-intel'];
   },
   state: () => JSON.stringify(s),
+  exploreNext: () => {
+    const f = Object.values(s.fleets).find(f => f.owner === ME && f.location);
+    const to = s.planets[f.location].links[0];
+    if (!playerOrder({ id: 'explore-next', type: 'fleet.move', playerId: ME,
+      issuedAt: s.time, payload: { fleetId: f.id, to } })) throw Error('exploration order rejected');
+    apply(advance(simulationWorld(), s.fleets[f.id].movement.arrivesAt + 1));
+    return to;
+  },
   back: () => closeTop(BACK_LAYERS.filter(l => l.id === 'swarm-dossier')),
   backLabel: () => t('side.summary.back'),
   solo: () => ({ active: __soloSaveActive, speed, mode: matchMode(), save: currentSoloSave() }),
@@ -520,6 +528,7 @@ assert.ok(getEl('setup-rule-ai-strong').classList.contains('on'));
 chooseRule('setup-stock', '5');
 selectMap('ffa-4');
 const home = () => getEl('setupmap').innerHTML.match(/class="cand you" data-cand="([^"]+)"/)[1];
+assert.ok(getEl('setup-rule-charted').classList.contains('on'));
 const original = home();
 await click('setup-random-home');
 assert.notEqual(home(), original);
@@ -573,8 +582,23 @@ const beforeReplace = storage.get('void.solo.v1');
 mod.exports.soloBack();
 assert.equal(getEl('solo-replace').style.display, 'none');
 assert.equal(storage.get('void.solo.v1'), beforeReplace, 'Back cancels replacement');
+chooseRule('setup-chart', 'explore');
+assert.ok(getEl('setup').classList.contains('random-spawn'));
 await click('setupgo');
 await click('solo-replace-confirm');
+const chart = JSON.parse(mod.exports.state());
+assert.equal(chart.match.darkFog, true);
+const complete = mod.exports.solo().save.state;
+assert.ok(Object.keys(chart.planets).length < Object.keys(complete.planets).length);
+const visited = mod.exports.exploreNext();
+assert.ok(JSON.parse(mod.exports.state()).surveyed.p1[visited].visited);
+await click('tomenu');
+await click('hub-solo-continue');
+const resumed = JSON.parse(mod.exports.state());
+assert.ok(resumed.surveyed.p1[visited].visited);
+assert.ok(resumed.planets[visited].chartCell);
+assert.equal(Object.keys(mod.exports.solo().save.state.planets).length, Object.keys(complete.planets).length);
+assert.ok(Object.keys(resumed.planets).length < Object.keys(complete.planets).length);
 assert.equal(JSON.parse(storage.get('void.solo.v1')).payload.state.mapId, 'duel-1');
 // The authored team map is a normal saved skirmish too. Exercise its real start and
 // Continue callback, including restoration of the immutable-side rules in protoKernel.

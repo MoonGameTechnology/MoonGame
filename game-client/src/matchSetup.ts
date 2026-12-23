@@ -25,6 +25,7 @@ import {
   factionStart,
   NEUTRAL_PLANET_MILITIA,
   neutralSector,
+  pinChartCells,
   shareRoadNetwork,
   pairKey,
   type DiplomaticStance,
@@ -95,6 +96,7 @@ export interface SeatConfig {
   team?: string;
 }
 export interface SetupConfig {
+  darkFog?: boolean;
   startingStock?: 1 | 2 | 5 | 10;
   trainingLesson?: GalacticLesson;
   mapId?: MapId;
@@ -603,6 +605,11 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
     shipLoadouts,
     capital,
   } as GameState;
+  if (setup.darkFog) {
+    world.match.darkFog = true;
+    world.match.randomSpawn = true;
+    pinChartCells(world);
+  }
   seedCapitols(world, data);
   // «Команда = коалиция» (2026-11-21): each side of a team mode is one coalition.
   seedTeamCoalitions(world);

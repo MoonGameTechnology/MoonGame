@@ -579,6 +579,12 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
       <div class="scol smatch">
         <div id="setupmaps" class="smaps solo-only" role="group" data-i18n-aria="setup.map"></div>
         <p class="smaphint sinfo" id="setup-map-info"></p>
+        <div id="setup-chart" class="solo-only">
+          <div class="sspeed" role="group" data-i18n-aria="browser.create.dark-fog">
+            <button type="button" class="spdchip" id="setup-rule-charted" data-rule="charted" data-i18n="browser.create.charted"></button>
+            <button type="button" class="spdchip" id="setup-rule-explore" data-rule="explore" data-i18n="browser.create.explore"></button>
+          </div>
+        </div>
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
         <button id="setup-random-home" class="btn-second solo-only" type="button" data-i18n="setup.randomHome"></button>

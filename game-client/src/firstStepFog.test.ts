@@ -48,7 +48,8 @@ describe('зрение журнала на первом шаге партии (F
     const adopt = install.indexOf('game.adopt(state, aiPlayers);');
     expect(adopt).toBeGreaterThan(-1);
     expect(adopt).toBeLessThan(fresh);
-    expect(main).toMatch(/adopt: \(state, ai\) => \{\n\s+s = state;[\s\S]*?ME = 'p1';/);
+    expect(main).toMatch(/adopt: \(state, ai\) => \{\n\s+ME = 'p1';\s+showLocalWorld\(state, true\);/);
+    expect(functionBody('function showLocalWorld(', main)).toContain('s = soloChart.project(state, ME, data);');
     // ...и уже без песочницы прошлой партии: её выключенный туман не должен стать «видно
     // всё» засевающего шага (замечание Codex на #1490).
     expect(install.indexOf('sandboxConfig.enabled = false;')).toBeLessThan(fresh);
