@@ -505,6 +505,32 @@ describe('REFM-235 — схема и области', () => {
 });
 
 describe('REFM-235 — туман', () => {
+  it('uses the Terran skin only once the type is known and freezes the last identified surface', async () => {
+    const { worlds, env, fog, patchPlanet, at } = await boot();
+    const dark = env.nodes.find(n => n.sector === 'planet' && !fog.known(n.id) && !fog.memory.has(n.id))!;
+    const c = at(dark);
+    const paint = vi.spyOn(await import('./terranArt'), 'drawTerran').mockReturnValue(true);
+    const draw = () => {
+      paint.mockClear();
+      worlds.drawWorlds(0, LOD());
+      return paint.mock.calls.find(args => near(args[2], c.x) && near(args[3], c.y));
+    };
+    try {
+      patchPlanet(dark.id, { kind: 'planet', planetType: 'terran' });
+      expect(draw()).toBeUndefined();
+      env.world = { ...env.world, match: { ...env.world.match, darkFog: true },
+        surveyed: { p1: { [dark.id]: { kind: 'planet', at: 0 } } } };
+      expect(draw()).toBeUndefined();
+      env.world.surveyed!.p1![dark.id] = { kind: 'planet', at: 0, planetType: 'terran' };
+      expect(draw()).toBeDefined();
+      fog.rememberScan([dark.id]);
+      patchPlanet(dark.id, { planetType: 'barren' });
+      expect(draw()?.[5]).toBe(0);
+    } finally {
+      paint.mockRestore();
+    }
+  });
+
   it('никогда не виденный — кольцо и «?» только вблизи; на схеме — кольцо схемы', async () => {
     const { worlds, env, fog, frame, node, at } = await boot();
     const dark = env.nodes.find((n) => !fog.known(n.id) && n.sector === 'planet' && !fog.memory.has(n.id))!;
