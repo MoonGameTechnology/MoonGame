@@ -41,8 +41,15 @@ describe('bootRoster — какие партии хост поднимает н�
       expect(bootRoster({ stored: [], seedCount: 999 }).raise).toHaveLength(MAX_HOSTED_MATCHES);
     });
 
-    it('засев не бывает меньше одной партии', () => {
-      expect(bootRoster({ stored: [], seedCount: 0 }).raise).toEqual(['proto']);
+    it('ноль отключает засев, сохраняя восстановление ручных партий', () => {
+      expect(bootRoster({ stored: [], seedCount: 0 })).toEqual({ raise: [], seeded: [] });
+      expect(bootRoster({ stored: ['m-manual'], seedCount: 0 })).toEqual({
+        raise: ['m-manual'],
+        seeded: [],
+      });
+    });
+
+    it('отрицательное число оставляет прежнее значение по умолчанию', () => {
       expect(bootRoster({ stored: [], seedCount: -3 }).raise).toEqual(['proto']);
     });
 

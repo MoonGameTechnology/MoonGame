@@ -574,7 +574,10 @@ const NET_SEATS = networkSeats(NETWORK_MODE, DEFAULT_MAP_ID);
 // список приходит из стора (ADDR-1, `matchRoster.ts`). Первая засеянная сохраняет
 // исторический id `proto`, чтобы уже выданные билеты на места и durable-снапшот пережили
 // обновление; остальные получают настоящие идентификаторы, а не порядковые номера.
-const MATCHES = Math.max(1, Math.min(MAX_HOSTED_MATCHES, Number(process.env.MATCHES ?? 1) || 1));
+// MATCHES=0 pauses both automatic sources. Manual matches can still be hosted.
+const MATCHES = process.env.MATCHES === '0'
+  ? 0
+  : Math.max(1, Math.min(MAX_HOSTED_MATCHES, Number(process.env.MATCHES ?? 1) || 1));
 
 // CORP-5 — битвы корпораций на хосте игроков: те же службы и тот же фоновый обход, что у
 // боевого входа (`packages/server/src/main.ts`), а не своя копия. Вызовы, составы, итоги и
@@ -1282,7 +1285,7 @@ const archiveSweep = setInterval(() => {
     .finally(() => { archiveSweeping = false; });
 }, 60_000);
 archiveSweep.unref();
-const stopFfaRotation = await startFfaRotation(AUTH ? pool : null, registry, hosted,
+const stopFfaRotation = await startFfaRotation(AUTH && MATCHES > 0 ? pool : null, registry, hosted,
   async (id, map) => { await hostNewMatch(map, undefined, 12, undefined, id); });
 const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);
