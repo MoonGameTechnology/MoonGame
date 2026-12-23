@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { setLocale } from '../../localization/runtime';
-import { initialChoice, matchCreateDialogHtml, matchSettingsHtml } from './matchCreateDialog';
+import { initialChoice, matchCreateDialogHtml, matchSettingsHtml, preparationInMinutes } from './matchCreateDialog';
 import { MAP_IDS } from './mapCatalog';
 
 const NONE = { speeds: [], defaultSpeed: null, goldActions: false } as const;
@@ -41,6 +41,7 @@ describe('окно «Настройки матча»', () => {
   it('без настроек от сервера — только карта', () => {
     const html = matchCreateDialogHtml(initialChoice(NONE), NONE);
     expect(html).not.toContain('data-preparation');
+    expect(html).not.toContain('data-unit=');
     expect(html).not.toContain('data-speed');
     expect(html).not.toContain('data-gold');
   });
@@ -51,6 +52,19 @@ describe('окно «Настройки матча»', () => {
     expect(matchCreateDialogHtml(choice, options)).toContain('data-preparation value="0"');
     expect(matchCreateDialogHtml({ ...choice, timeScale: 4, preparationMinutes: 15 }, options))
       .toContain('data-preparation value="15"');
+  });
+
+  it('keeps the selected real-time unit independent of the match speed', () => {
+    const options = { ...ALL, preparation: true as const };
+    const choice = initialChoice(options);
+    expect(matchCreateDialogHtml(choice, options)).toContain('data-unit="minutes" aria-pressed="true"');
+    for (const [unit, minutes] of [['minutes', 2], ['hours', 120], ['days', 2880]] as const) {
+      expect(preparationInMinutes(0, unit)).toBe(0);
+      expect(preparationInMinutes(2, unit)).toBe(minutes);
+      const html = matchCreateDialogHtml({ ...choice, preparationMinutes: minutes }, options, unit);
+      expect(html).toContain(`data-unit="${unit}" aria-pressed="true"`);
+      expect(html).toContain('data-preparation value="2"');
+    }
   });
 
   it('скорость и золото — из предложения сервера, по умолчанию его скорость и «разрешены»', () => {
