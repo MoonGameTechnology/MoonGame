@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
+import { oceanicSky } from './oceanicArt';
+import { planetNoise, WIDTH } from './planetTexture';
 import { drawPlanetSurface, planetFrame } from './planetSurface';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,7 +29,7 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   });
   vi.stubGlobal('document', { createElement });
   const ctx = { globalAlpha: 0.4, drawImage: vi.fn() };
-  const paint = (ms: number, color = '#3ad17a', type: 'terran' | 'barren' = 'terran') =>
+  const paint = (ms: number, color = '#3ad17a', type: 'terran' | 'barren' | 'oceanic' = 'terran') =>
     drawPlanetSurface(
       ctx as unknown as CanvasRenderingContext2D,
       color,
@@ -63,6 +65,22 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   expect(cratered.some((v, i) => v !== uploads[4]![i])).toBe(true);
   paint(0, '#ff4444', 'barren');
   expect(cratered.some((v, i) => i % 4 === 0 && v < uploads[5]![i]!)).toBe(true);
+  paint(0, '#3ad17a', 'oceanic');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'oceanic');
+  expect(uploads).toHaveLength(7);
+  const ocean = uploads[6]!;
+  expect(ocean.some((v, i) => v !== green[i])).toBe(true);
+  expect(ocean.some((v, i) => v !== cratered[i])).toBe(true);
+  expect(ocean.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
+});
+
+it('turns the clouds even in surface coordinates and restores them on rewind', () => {
+  const sky = oceanicSky(planetNoise());
+  const still = sky(0).slice();
+  const next = sky(WIDTH / 4);
+  expect(next.every(Number.isFinite)).toBe(true);
+  expect(next.some((v, i) => Math.abs(v - still[i]!) > 0.3)).toBe(true);
+  expect(sky(0).every((v, i) => v === still[i])).toBe(true);
 });

@@ -2,6 +2,7 @@ import { SPHERE_PERIOD_MS } from '../../packages/client/src/holoSphere';
 import { clamp, TAU } from './regionalBrush';
 import { WIDTH, HEIGHT, planetNoise } from './planetTexture';
 import { terranRelief } from './terranArt';
+import { oceanicSky } from './oceanicArt';
 import { barrenRelief } from './barrenArt';
 
 const TILE = 80; // Max diameter of 40 CSS pixels at double density.
@@ -40,6 +41,7 @@ function projection() {
         start: row * WIDTH,
         next: Math.min(HEIGHT - 1, row + 1) * WIDTH,
         light,
+        glint: clamp(-0.56 * x - 0.35 * y + 0.74 * z) ** 14,
         wire: clamp(1 - abs(parallel - round(parallel)) * 20 * z),
         z,
         rim: clamp((r2 - 0.915) * 15),
@@ -51,21 +53,26 @@ function projection() {
 
 function prepare() {
   const noise = planetNoise();
-  return { pixels: projection(), terran: terranRelief(noise), barren: barrenRelief(noise) };
+  return {
+    pixels: projection(),
+    terran: terranRelief(noise),
+    barren: barrenRelief(noise),
+    oceanic: oceanicSky(noise),
+  };
 }
 
 let surfaces: ReturnType<typeof prepare> | undefined;
 export function preparePlanetSurfaces() {
   return (surfaces ??= prepare());
 }
-type Surface = 'terran' | 'barren';
+type Surface = 'terran' | 'barren' | 'oceanic';
 export function hasPlanetSurface(type: string | undefined): type is Surface {
-  return type === 'terran' || type === 'barren';
+  return type === 'terran' || type === 'barren' || type === 'oceanic';
 }
 
 function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type: Surface): void {
   const atlas = preparePlanetSurfaces();
-  const map = atlas[type],
+  const map = type === 'oceanic' ? atlas.oceanic(frame) : atlas[type],
     pixels = atlas.pixels;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
@@ -81,6 +88,18 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
     const grid = max(p.wire, clamp(1 - abs(((col + p.dx + 16) % 32) - 16) * 0.88 * p.z));
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
+    const k = p.index;
+    if (type === 'oceanic') {
+      // Deep water and white cloud cover are independent of the owner grid.
+      const cloud = height * p.light;
+      const reflection = p.glint * (24 + clamp(height * 8) * 68);
+      shine += reflection;
+      rgba[k] = 4 + red * tint + shine + cloud * 183;
+      rgba[k + 1] = 15 + green * tint + shine + p.light * 19 + cloud * 204;
+      rgba[k + 2] = 25 + blue * tint + shine + p.light * 43 + cloud * 192;
+      rgba[k + 3] = p.alpha;
+      continue;
+    }
     if (type === 'barren') {
       // The dry regolith reflects more neutral light than the land on a Terran world.
       const rock = p.light * height;
@@ -92,7 +111,6 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
       tint += p.light * (land * 0.38 + coast * 0.42);
       shine += coast * p.light * 96;
     }
-    const k = p.index;
     rgba[k] = 4 + red * tint + shine;
     rgba[k + 1] = 20 + green * tint + shine;
     rgba[k + 2] = 27 + blue * tint + shine;
