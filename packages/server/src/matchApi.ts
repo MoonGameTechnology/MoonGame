@@ -1,8 +1,7 @@
-import { isPrivateMatch } from '@void/protocol';
+import { allowsRosterBots, isPrivateMatch, validMatchName, validSeatName } from '@void/protocol';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MatchRegistry } from './matchRegistry';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { validMatchName, validSeatName } from '@void/protocol';
 import { validPreparationMinutes } from './matchClock';
 import { matchCreationPermitted, registerMatchCapabilitiesApi } from './matchCapabilitiesApi';
 import { parseMatchSettings, PLAYER_MATCH_LIMIT, type MatchSettingsPolicy } from './matchSettings';
@@ -98,6 +97,7 @@ export interface MatchApiDeps {
   createMatch?(request?: {
     reservedId?: string;
     allowPress?: true;
+    rosterBots?: true;
     preparationMinutes?: number;
     name?: string;
     creatorAccountId?: string;
@@ -233,6 +233,8 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       const parsed = parseMatchSettings(body as Record<string, unknown> | undefined, deps.settings ?? {});
       if (!parsed.ok) return reply.code(400).send({ error: parsed.code });
+      if (parsed.settings.rosterBots && (privateRoom || modeId !== undefined || !allowsRosterBots(mapId)))
+        return reply.code(400).send({ error: 'E_BAD_SETTINGS' });
       const minutes = (body as { preparationMinutes?: unknown } | undefined)?.preparationMinutes;
       if (minutes !== undefined && !validPreparationMinutes(minutes))
         return reply.code(400).send({ error: 'E_BAD_SETTINGS' });

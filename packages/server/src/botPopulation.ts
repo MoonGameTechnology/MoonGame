@@ -1,3 +1,4 @@
+import { allowsRosterBots } from '@void/protocol';
 import { isPrivateMatch } from '@void/protocol';
 import { hasFixedSides, playablePlayerIds, type GameData, type GameState } from '@void/shared-core';
 import { BOT_ROSTER_SIZE, type BotAssignment, type BotRosterStore } from './botRoster';
@@ -35,12 +36,8 @@ export function botPopulationConfig(env: Record<string, string | undefined>): Bo
   return config;
 }
 
-function mapAllowsRosterBots(mapId: string | undefined): boolean {
-  return mapId === 'ffa-20' || mapId === 'ffa-50';
-}
-
 export function botMatchLimit(state: GameState, fillPercent: number): number {
-  if (!mapAllowsRosterBots(state.mapId)) return 0;
+  if (!allowsRosterBots(state.mapId)) return 0;
   return Math.floor(
     (playablePlayerIds(state).length * Math.max(0, Math.min(35, fillPercent))) / 100,
   );
@@ -150,7 +147,7 @@ export function botFillSeats(
   )
     return [];
   const playable = playablePlayerIds(state);
-  const limit = closedRotation && mapAllowsRosterBots(state.mapId) ? playable.length : botMatchLimit(state, fillPercent);
+  const limit = closedRotation && allowsRosterBots(state.mapId) ? playable.length : botMatchLimit(state, fillPercent);
   const count = Math.max(0, limit - assigned);
   if (count <= 0) return [];
   return playable
@@ -203,7 +200,7 @@ export async function prepareBotPopulation(args: {
   if (room.state.match.status === 'ended') return assignments;
   if (assignments.length && !(await bots.activeMatchIds()).includes(matchId))
     throw new Error('E_BOT_ASSIGNMENT_INACTIVE');
-  if (!mapAllowsRosterBots(room.state.mapId)) {
+  if (!allowsRosterBots(room.state.mapId)) {
     await clearExcludedBots(matchId, room, assignments, bots, accounts);
     return [];
   }

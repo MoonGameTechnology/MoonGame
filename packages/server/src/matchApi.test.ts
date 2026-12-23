@@ -63,6 +63,38 @@ describe('SV-2.4 · match API', () => {
     await app.close();
   });
 
+  it('passes roster bot consent only when explicitly enabled for a supported public map', async () => {
+    const seen: unknown[] = [];
+    const app = appWith({
+      identify: async () => ({ accountId: 'owner', login: 'Owner' }),
+      join: denyJoin,
+      mapIds: ['ffa-4', 'ffa-20', 'ffa-50'],
+      settings: { rosterBots: true },
+      createMatch: async choice => { seen.push(choice); return { matchId: 'm', seats: [] }; },
+    });
+    try {
+      const capability = await app.inject({ method: 'GET', url: '/matches/capabilities' });
+      expect(capability.json().settings.rosterBots).toBe(true);
+      for (const [payload, statusCode] of [
+        [{ mapId: 'ffa-20' }, 200],
+        [{ mapId: 'ffa-50', rosterBots: false }, 200],
+        [{ mapId: 'ffa-4', rosterBots: true }, 400],
+        [{ mapId: 'ffa-20', rosterBots: 'true' }, 400],
+        [{ mapId: 'ffa-20', rosterBots: true }, 200],
+        [{ mapId: 'ffa-50', rosterBots: true }, 200],
+      ] as const) {
+        const res = await app.inject({ method: 'POST', url: '/matches', payload });
+        expect(res.statusCode).toBe(statusCode);
+      }
+      expect(seen).toEqual([
+        { mapId: 'ffa-20' },
+        { mapId: 'ffa-50' },
+        { mapId: 'ffa-20', rosterBots: true },
+        { mapId: 'ffa-50', rosterBots: true },
+      ]);
+    } finally { await app.close(); }
+  });
+
   it('passes only allowlisted maps to creation and rejects bad requests before seeding', async () => {
     const seen: unknown[] = [];
     const app = appWith({

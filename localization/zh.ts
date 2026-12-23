@@ -19,6 +19,7 @@ export const zh: Record<string, string> = {
   'diplo.help.transfer': "经对方同意，每24个游戏小时可移交一块领土。首都、要塞以及正在交战、有驻军、飞机或订单的领土不可移交。",
   'err.territory-transfer-blocked': "无法移交。请检查驻军、机库、建设和订单队列。",
   "browser.create.cards": "资源和加速卡",
+  "browser.create.roster-bots": "允许机器人加入",
   "browser.create.spawn": "起始星球",
   "browser.create.spawn.choose": "玩家选择",
   "browser.create.spawn.random": "随机",

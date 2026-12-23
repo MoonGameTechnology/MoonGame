@@ -344,3 +344,7 @@ export function censorChatText(raw: string, max: number): string {
   }
   return out + text.slice(pos);
 }
+
+export function allowsRosterBots(mapId: string | undefined): boolean {
+  return mapId === 'ffa-20' || mapId === 'ffa-50';
+}

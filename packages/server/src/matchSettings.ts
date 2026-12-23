@@ -14,6 +14,7 @@ export interface MatchSettingsPolicy {
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
   readonly darkFog?: boolean;
+  readonly rosterBots?: boolean;
 }
 
 export interface MatchSettings {
@@ -21,6 +22,7 @@ export interface MatchSettings {
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
   readonly darkFog?: boolean;
+  readonly rosterBots?: true;
 }
 
 export type MatchSettingsResult =
@@ -32,7 +34,7 @@ export function parseMatchSettings(
   body: Record<string, unknown> | undefined,
   policy: MatchSettingsPolicy,
 ): MatchSettingsResult {
-  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean; darkFog?: boolean } = {};
+  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean; darkFog?: boolean; rosterBots?: true } = {};
   const speed = body?.timeScale;
   if (speed !== undefined) {
     if (typeof speed !== 'number' || !policy.speeds?.includes(speed)) return { ok: false, code: 'E_BAD_SPEED' };
@@ -53,6 +55,11 @@ export function parseMatchSettings(
       settings.darkFog = true;
       settings.randomSpawn = true;
     }
+  }
+  if (body?.rosterBots !== undefined) {
+    if (typeof body.rosterBots !== 'boolean' || (body.rosterBots && !policy.rosterBots))
+      return { ok: false, code: 'E_BAD_SETTINGS' };
+    if (body.rosterBots) settings.rosterBots = true;
   }
   return { ok: true, settings };
 }

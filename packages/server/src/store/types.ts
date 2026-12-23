@@ -35,6 +35,7 @@ export interface MatchSnapshot {
   name?: string;
   creatorAccountId?: string;
   allowPress?: true;
+  rosterBots?: true;
   /** Authenticated engine/data/config pin, independent of mutable host software. */
   ruleset?: import('../rulesets/types').MatchRulesetBinding;
   matchRewardProgress?: import('../matchRewardProgress').MatchRewardProgress;
