@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
+import { crystallineRelief } from './crystallineArt';
 import { oceanicSky } from './oceanicArt';
 import { planetNoise, WIDTH } from './planetTexture';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
@@ -79,6 +80,16 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   const volcanic = uploads[7]!;
   expect(volcanic.some((v, i) => i % 4 === 0 && v > 200 && v > volcanic[i + 1]! + 50)).toBe(true);
   expect(volcanic.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  paint(0, '#3ad17a', 'crystalline');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'crystalline');
+  expect(uploads).toHaveLength(9);
+  const crystalline = uploads[8]!;
+  expect(crystalline.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  expect(crystalline.some((v, i) => i % 4 === 2 && v > 180 && v > crystalline[i - 2]! + 75)).toBe(
+    true,
+  );
+  paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'crystalline');
+  expect(crystalline.some((v, i) => i % 4 === 2 && Math.abs(v - uploads[9]![i]!) > 65)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
 });
@@ -161,4 +172,19 @@ it('caches the three giant atmospheres separately and draws the rings around the
   expect(images).toHaveLength(3);
   for (let i = 0; i < 3; i++)
     expect(images[i]!.some((v, j) => v !== images[(i + 1) % 3]![j])).toBe(true);
+});
+
+it('keeps discrete crystal outcrops on both hemispheres independent of other surface generators', () => {
+  const noise = planetNoise();
+  const { sparkle } = crystallineRelief(noise);
+  for (let i = 0; i < 100; i++) noise.rand();
+  const next = crystallineRelief(noise);
+  expect(sparkle.every((v, i) => v === next.sparkle[i])).toBe(true);
+  for (const half of [0, 1]) {
+    const facets = sparkle.filter(
+      (v, i) => v > 120 && Math.floor((i % WIDTH) / (WIDTH / 2)) === half,
+    );
+    expect(facets.length).toBeGreaterThan(50);
+    expect(facets.length).toBeLessThan(sparkle.length * 0.05);
+  }
 });

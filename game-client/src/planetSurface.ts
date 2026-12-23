@@ -5,6 +5,7 @@ import { terranRelief } from './terranArt';
 import { oceanicSky } from './oceanicArt';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
 import { gasAtmospheres, gasVariant, gasWind, drawGasRings, type GasSurface } from './gasGiantArt';
+import { crystallineRelief } from './crystallineArt';
 import { barrenRelief } from './barrenArt';
 
 const TILE = 80; // Max diameter of 40 CSS pixels at double density.
@@ -64,6 +65,7 @@ function prepare() {
     oceanic: oceanicSky(noise),
     volcanic: volcanicRelief(noise),
     ...gasAtmospheres(noise),
+    crystalline: crystallineRelief(noise),
   };
 }
 
@@ -71,14 +73,20 @@ let surfaces: ReturnType<typeof prepare> | undefined;
 export function preparePlanetSurfaces() {
   return (surfaces ??= prepare());
 }
-export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic' | GasSurface;
+export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic' | 'crystalline' | GasSurface;
 export function surfaceFor(
   type: string | undefined,
   mapId: string | undefined,
   node: { id: string; x: number; y: number },
 ): Surface | undefined {
   if (type === 'gas_giant') return gasVariant(mapId, node);
-  if (type === 'terran' || type === 'barren' || type === 'oceanic' || type === 'volcanic')
+  if (
+    type === 'terran' ||
+    type === 'barren' ||
+    type === 'oceanic' ||
+    type === 'volcanic' ||
+    type === 'crystalline'
+  )
     return type;
   return undefined;
 }
@@ -106,6 +114,9 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
           : atlas[type],
     pixels = atlas.pixels;
   const wind = 'speed' in map ? gasWind(frame) : undefined;
+  const phase = (frame * TAU) / WIDTH;
+  const sparkleAngle = type === 'crystalline' ? 0.43 + 0.38 * cos(phase) : 0;
+  const sparkleGain = type === 'crystalline' ? 0.23 * (0.81 + 0.21 * sin(phase)) : 0;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
     green = (rgb >> 8) & 255,
@@ -117,17 +128,29 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
     const k = p.index;
-    if ('speed' in map) {
-      // The storm system can drift by a fraction of a column, independently of the grid.
-      const u = col + p.dx + wind![p.start / WIDTH]! * map.speed;
-      const left = floor(u),
-        a = left & (WIDTH - 1),
-        b = (left + 1) & (WIDTH - 1),
+    if ('red' in map) {
+      let a = col,
+        b = east,
+        dx = p.dx,
+        light = p.atmosphereLight;
+      if ('speed' in map) {
+        // The storm system can drift by a fraction of a column, independently of the grid.
+        const u = col + p.dx + wind![p.start / WIDTH]! * map.speed;
+        const left = floor(u);
+        a = left & (WIDTH - 1);
+        b = (left + 1) & (WIDTH - 1);
         dx = u - left;
-      shine += p.glint * 18;
-      rgba[k] = 4 + red * tint + shine + sample(map.red, p, a, b, dx) * p.atmosphereLight;
-      rgba[k + 1] = 11 + green * tint + shine + sample(map.green, p, a, b, dx) * p.atmosphereLight;
-      rgba[k + 2] = 17 + blue * tint + shine + sample(map.blue, p, a, b, dx) * p.atmosphereLight;
+        shine += p.glint * 18;
+      } else {
+        // Crystals turn with the crust. Only the faces crossing the light flash.
+        const strength = sample(map.sparkle, p, col, east) / 255;
+        const flash = clamp(1 - abs(strength - sparkleAngle) * 4.1);
+        shine += p.glint * 87 * (0.12 + strength * (0.59 + 2.55 * flash ** 3));
+        light += sparkleGain * strength;
+      }
+      rgba[k] = 4 + red * tint + shine + sample(map.red, p, a, b, dx) * light;
+      rgba[k + 1] = 11 + green * tint + shine + sample(map.green, p, a, b, dx) * light;
+      rgba[k + 2] = 17 + blue * tint + shine + sample(map.blue, p, a, b, dx) * light;
       rgba[k + 3] = p.alpha;
       continue;
     }
