@@ -1,4 +1,4 @@
-import { inVeil, lensFactor, projectChart } from './exploration';
+import { inVeil, nearestOf, publicProvinces, lensFactor, projectChart } from './exploration';
 import { markUntil, projectPursuit } from './pursuit';
 import type { OnSignal } from './radarSignals';
 import { projectMarketHistory } from './marketHistory';
@@ -9,7 +9,7 @@ import { observedSwarm } from './swarmIntel';
 import { peekValues } from '../util/draft';
 import { effectiveStat } from '../util/loadout';
 import { recordValues } from '../util/records';
-import { isForkSite, isProvinceSite } from './forkSite';
+import { isForkSite } from './forkSite';
 import { withLandmarks } from './landmarks';
 import { spyStands, trackingFleet } from './spyKnowledge';
 import { getStance, hasMapShare, offerInvolves } from './diplomacy';
@@ -684,33 +684,6 @@ export function radarSources(
     sources.push(...patrolRadarSources(state, owner));
   }
   return sources;
-}
-
-/** Провинции карты — миры, которые проекция не прячет ни от кого (площадку крепости `fork`
- *  видит только тот, кто её уже видел), в порядке id: равные расстояния решает порядок. */
-function publicProvinces(state: GameState): PlanetId[] {
-  return Object.keys(state.planets)
-    .sort()
-    .filter((id) => isProvinceSite(state.planets[id]!));
-}
-
-/** Ближайший к точке мир из `ids`; при равенстве — первый по порядку. */
-function nearestOf(
-  ids: readonly PlanetId[],
-  state: GameState,
-  at: { x: number; y: number },
-): PlanetId | null {
-  let best: PlanetId | null = null;
-  let bestD = Infinity;
-  for (const id of ids) {
-    const p = state.planets[id]!.position;
-    const d = (p.x - at.x) ** 2 + (p.y - at.y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = id;
-    }
-  }
-  return best;
 }
 
 export function radarSignatures(

@@ -282,3 +282,15 @@ it('cedes one owned territory per game day, only upon acceptance', () => {
   const tomorrow = { ...done, time: done.players.a!.territoryTransferReadyAt! };
   expect(ok(tomorrow, 'c', action, accept).planets.Lyra!.owner).toBe('c');
 });
+
+it('accepts a passage request from border intel alone, but not from an unseen owner', () => {
+  const s = match();
+  s.match.darkFog = true;
+  s.fog = { b: {} };
+  const request = { op: 'offer', target: 'a', give: {}, request: offer().give };
+  expect(apply(s, 'b', treaty, request)).toMatchObject({ ok: false });
+  const informed = { ...s, provinceOwners: { b: { Vega: 'a' } } };
+  const pending = ok(informed, 'b', treaty, request);
+  const active = ok(pending, 'a', treaty, { ...accept, target: 'b' });
+  expect(grantsPassage(active, 'a', 'b', 'Vega', false)).toBe(true);
+});

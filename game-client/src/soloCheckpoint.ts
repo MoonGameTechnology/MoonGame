@@ -164,9 +164,13 @@ export function refreshHubDoor(): void {
   $('onboard-nudge').style.display = next ? 'flex' : 'none';
   const first = next === 'first-landing';
   $('ob-title').textContent = first ? t('gw.first-start') : t('hub.tile.tutorial');
-  $('ob-start').style.backgroundImage = first
+  const art = $('ob-start').style;
+  art.backgroundImage = first
     ? `url("${frigateArt}"), radial-gradient(circle at 93% 24%, #ff797d 0.3rem, transparent 0.5rem), radial-gradient(circle at 72% 82%, #56e8be 0.5rem, transparent 0.7rem)` : '';
-  $('ob-start').style.paddingRight = first ? '32%' : '';
+  art.backgroundSize = first ? '27% 90%, 100% 100%, 100% 100%' : '';
+  art.backgroundPosition = first ? '94% center, center, center' : '';
+  art.backgroundRepeat = first ? 'no-repeat' : '';
+  art.paddingRight = first ? '32%' : '';
   if (next) $('ob-next').textContent = first ? t('gw.first-goal') : t('gw.next-tag') + ' · ' + t('gw.lesson.' + next);
   $('solo-save-status').textContent =
     !stored.ok || soloSaveFailed
