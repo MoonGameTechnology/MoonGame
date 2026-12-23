@@ -26,6 +26,7 @@ export const en: Record<string, string> = {
   "err.territory-transfer-cooldown": "24 game hours have not passed since your last transfer.",
   "err.territory-transfer-blocked": "Transfer blocked. Check garrison, hangar, construction and orders.",
   "browser.create.cards": "Resource and speedup cards",
+  "browser.create.roster-bots": "Allow bots to join",
   "browser.create.spawn": "Starting world",
   "browser.create.spawn.choose": "Player choice",
   "browser.create.spawn.random": "Random",

@@ -19,6 +19,7 @@ export const ko: Record<string, string> = {
   'diplo.help.transfer': "상대의 동의가 있으면 게임 시간으로 24시간마다 영토 하나를 양도할 수 있습니다. 수도, 요새, 전투 중이거나 주둔군, 항공기 또는 주문이 있는 영토는 제외됩니다.",
   'err.territory-transfer-blocked': "양도할 수 없습니다. 주둔군, 격납고, 건설 및 주문 대기열을 확인하세요.",
   "browser.create.cards": "자원 및 가속 카드",
+  "browser.create.roster-bots": "봇 참가 허용",
   "browser.create.spawn": "시작 행성",
   "browser.create.spawn.choose": "플레이어 선택",
   "browser.create.spawn.random": "무작위",

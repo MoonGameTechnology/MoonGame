@@ -19,6 +19,7 @@ export const es: Record<string, string> = {
   'diplo.help.transfer': "Con la aprobación del destinatario puedes ceder un territorio cada 24 horas de juego. Se excluyen capitales, fortalezas y territorios con combates, guarniciones, aeronaves o encargos.",
   'err.territory-transfer-blocked': "Cesión bloqueada. Revisa guarnición, hangar, obras y pedidos.",
   "browser.create.cards": "Cartas de recursos y aceleración",
+  "browser.create.roster-bots": "Permitir que se unan bots",
   "browser.create.spawn": "Mundo inicial",
   "browser.create.spawn.choose": "A elección del jugador",
   "browser.create.spawn.random": "Aleatorio",

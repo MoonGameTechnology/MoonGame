@@ -1,4 +1,4 @@
-import { MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
+import { allowsRosterBots, MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
 import type { MatchCreationSettings } from '../../decisions/matchCreation';
 import { newMatchSummary, type Phrase } from '../../decisions/newMatchSettings';
 import { t, tData } from '../../localization/runtime';
@@ -42,6 +42,7 @@ export interface MatchCreateChoice {
   name?: string;
   roomPassword?: string;
   allowPress?: true;
+  rosterBots?: true;
   preparationMinutes?: number;
   timeScale?: number;
   goldActions?: boolean;
@@ -128,6 +129,9 @@ export function matchCreateDialogHtml(
     ], choice.randomSpawn ? 'random' : 'choose') : '') +
     speed +
     (gold && !options.privateOnly ? '<div data-card-setting>' + gold + '</div>' : '') + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
+    (options.rosterBots && !options.privateOnly && allowsRosterBots(choice.mapId)
+      ? `<div data-roster-bots-setting><label class="mcd-press"><input type="checkbox" data-roster-bots${choice.rosterBots ? ' checked' : ''}>${esc(t('browser.create.roster-bots'))}</label></div>`
+      : '') +
     (options.allowPress ? `<label class="mcd-press"><input type="checkbox" data-allow-press${choice.allowPress ? ' checked' : ''}>${esc(t('press.allow'))}</label>` : '') +
     `<div class="mcd-actions">` +
     `<button type="button" class="mbtn btn-quiet" data-mcd-cancel>${esc(t('browser.create.cancel'))}</button>` +
@@ -166,12 +170,15 @@ export function openMatchCreateDialog(
   const render = (): void => {
     dialog.innerHTML = matchCreateDialogHtml(choice, options, unit);
   };
-  const syncPrivateCards = (): void => {
-    const field = dialog.querySelector<HTMLElement>('[data-card-setting]');
-    if (field) field.hidden = !!dialog.querySelector<HTMLInputElement>('[data-room-password]')?.value;
+  const syncPrivateSettings = (): void => {
+    const isPrivate = !!dialog.querySelector<HTMLInputElement>('[data-room-password]')?.value;
+    for (const field of dialog.querySelectorAll<HTMLElement>('[data-card-setting], [data-roster-bots-setting]'))
+      field.hidden = isPrivate;
+    const bots = dialog.querySelector<HTMLInputElement>('[data-roster-bots]');
+    if (bots) bots.disabled = isPrivate;
   };
   render();
-  dialog.addEventListener('input', syncPrivateCards);
+  dialog.addEventListener('input', syncPrivateSettings);
   dialog.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !dialog.contains(target)) return;
@@ -179,11 +186,17 @@ export function openMatchCreateDialog(
     choice.name = name.value;
     if (options.allowPress && dialog.querySelector<HTMLInputElement>('[data-allow-press]')?.checked) choice.allowPress = true;
     else delete choice.allowPress;
+    const bots = dialog.querySelector<HTMLInputElement>('[data-roster-bots]');
+    if (bots?.checked && !bots.disabled) choice.rosterBots = true;
+    else delete choice.rosterBots;
     const preparation = dialog.querySelector<HTMLInputElement>('[data-preparation]');
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;
-    if (d.map) chosen = choice.mapId = d.map as MapId;
+    if (d.map) {
+      chosen = choice.mapId = d.map as MapId;
+      if (!allowsRosterBots(choice.mapId)) delete choice.rosterBots;
+    }
     else if (d.unit === 'minutes' || d.unit === 'hours' || d.unit === 'days') unit = d.unit;
     else if (d.speed) choice.timeScale = Number(d.speed);
     else if (d.fog) choice.darkFog = d.fog === 'explore';
@@ -213,7 +226,7 @@ export function openMatchCreateDialog(
     if (duration && preparation) duration.value = preparation.value;
     const updated = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     if (updated) updated.value = value;
-    syncPrivateCards();
+    syncPrivateSettings();
     dialog.scrollTop = scroll;
     dialog.querySelector<HTMLElement>(`[aria-pressed="true"][data-${Object.keys(d)[0]}]`)?.focus();
   });

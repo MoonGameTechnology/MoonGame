@@ -46,6 +46,17 @@ describe('окно «Настройки матча»', () => {
     expect(html).not.toContain('data-gold');
   });
 
+  it('offers opt-in roster bots only on public large FFA presets when supported', () => {
+    const options = { ...ALL, rosterBots: true as const };
+    for (const mapId of ['ffa-20', 'ffa-50'] as const) {
+      expect(matchCreateDialogHtml({ mapId }, options)).toContain('data-roster-bots>');
+      expect(matchCreateDialogHtml({ mapId, rosterBots: true }, options)).toContain('data-roster-bots checked');
+    }
+    expect(matchCreateDialogHtml({ mapId: 'ffa-4' }, options)).not.toContain('data-roster-bots');
+    expect(matchCreateDialogHtml({ mapId: 'ffa-50' }, ALL)).not.toContain('data-roster-bots');
+    expect(matchCreateDialogHtml({ mapId: 'ffa-50' }, { ...options, privateOnly: true })).not.toContain('data-roster-bots');
+  });
+
   it('показывает организатору длительность подготовки независимо от скорости', () => {
     const options = { ...ALL, preparation: true as const };
     const choice = initialChoice(options);

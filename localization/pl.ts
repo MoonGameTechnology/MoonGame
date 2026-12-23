@@ -19,6 +19,7 @@ export const pl: Record<string, string> = {
   'diplo.help.transfer': "Za zgodą odbiorcy możesz przekazać jedno terytorium co 24 godziny gry. Nie dotyczy to stolic, twierdz ani terytoriów z walkami, garnizonem, lotnictwem lub zleceniami.",
   'err.territory-transfer-blocked': "Przekazanie zablokowane. Sprawdź garnizon, hangar, budowę i zlecenia.",
   "browser.create.cards": "Karty zasobów i przyspieszeń",
+  "browser.create.roster-bots": "Zezwól botom na dołączanie",
   "browser.create.spawn": "Świat startowy",
   "browser.create.spawn.choose": "Wybór gracza",
   "browser.create.spawn.random": "Losowy",

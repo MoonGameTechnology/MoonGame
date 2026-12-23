@@ -100,7 +100,7 @@ try {
   assert.equal(botSeats(seeded).length, 0, '35% rounds down to zero on a duel');
 
   const createdAt = Date.now();
-  const first = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }) });
+  const first = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20', rosterBots: true }) });
   assert.equal(botSeats(await request(`/matches/${first.matchId}/seats`)).length, 0,
     'no batch at map creation');
   let previousCount = 0;
@@ -123,7 +123,7 @@ try {
     previousCount = count;
     return count === 7 ? layout : false;
   }, 'seven gradual arrivals on a 20-seat map', Number(env.ENTRY_WINDOW_MS));
-  const second = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20' }) });
+  const second = await request('/matches', { method: 'POST', body: JSON.stringify({ mapId: 'ffa-20', rosterBots: true }) });
   const secondLayout = await until(async () => {
     const layout = await request(`/matches/${second.matchId}/seats`);
     return botSeats(layout).length === 4 ? layout : false;
