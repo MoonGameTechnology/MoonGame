@@ -1,7 +1,7 @@
 import { t } from '../../localization/runtime';
 import type { GameState } from '../../packages/shared-core/src/index';
 import { isForkSite } from '../../packages/shared-core/src/state/forkSite';
-import { knownOwner } from '../../packages/shared-core/src/state/knownOwner';
+import { diplomaticOwner } from '../../packages/shared-core/src/state/knownOwner';
 import type { Treaty, TreatySide } from '../../packages/shared-core/src/state/treaties';
 import { activeTradeTreaties, remainingShare } from '../../packages/shared-core/src/state/tradeIncome';
 import { netIncome } from './economy';
@@ -60,7 +60,7 @@ export function treatyEditor(
           !isForkSite(p) &&
           (owner === me
             ? p.owner === me
-            : knownOwner(state, me, p.id) === owner || grant.provinces?.includes(p.id)),
+            : diplomaticOwner(state, me, p.id) === owner || grant.provinces?.includes(p.id)),
       )
       .sort((a, b) => place(a.id).localeCompare(place(b.id)));
     const selected = grant.provinces !== null;

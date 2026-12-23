@@ -17,7 +17,7 @@ import {
 } from '../../state/tradeIncome';
 import { isTradable } from '../../data/marketGoods';
 import { isForkSite } from '../../state/forkSite';
-import { knownOwner } from '../../state/knownOwner';
+import { diplomaticOwner } from '../../state/knownOwner';
 
 function seats(h: HandlerContext, from: string, to: string): void {
   if (
@@ -41,7 +41,7 @@ function terms(
       provinces.some(
         (id) =>
           isForkSite(h.state.planets[id]) ||
-          ((viewer === owner ? h.state.planets[id]?.owner : knownOwner(h.state, viewer, id)) !==
+          ((viewer === owner ? h.state.planets[id]?.owner : diplomaticOwner(h.state, viewer, id)) !==
             owner &&
             !disclosed?.includes(id)),
       ))

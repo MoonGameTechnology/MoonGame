@@ -183,3 +183,19 @@ describe('fitted ship module cycles', () => {
     expect(fittedCycleSeconds([{ ...stack, modules: [] }], 'mineCharge', data)).toBe(360 * 60);
   });
 });
+
+it('active pulse cannot locate missiles or shuttles in a blind veil', () => {
+  const s = world('radar_module', 6);
+  s.match.darkFog = true;
+  s.sight = { world: 5, fleet: 12, radarScale: 1 };
+  Object.assign(s.planets.B!, { position: { x: 140, y: 0 }, kind: 'blind_veil', owner: null });
+  s.fleets.M = {
+    ...s.fleets.F!, id: 'M', owner: 'enemy', location: null,
+    flight: { from: { x: 140, y: 0 }, to: { x: 0, y: 0 }, departedAt: 0, arrivesAt: 100000 },
+    units: [{ unit: 'missile', count: 1 }],
+  };
+  s.strikes = [flight('enemy', 140)];
+  const r = order(s, 'fleet.radarPulse', { fleetId: 'F' });
+  if (!r.ok) throw Error(r.code);
+  expect(r.state.fleets.F!.radarPulse?.contacts).toEqual([]);
+});

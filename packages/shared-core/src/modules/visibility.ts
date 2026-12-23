@@ -51,6 +51,16 @@ function snapshot(state: GameState, planetId: PlanetId, now: number): PlanetSnap
   return snap;
 }
 
+function rememberScan(state: GameState, viewer: PlayerId, memory: FogMemory, id: PlanetId, now: number): void {
+  if (!state.planets[id]) return;
+  const scan = snapshot(state, id, now);
+  memory[id] = scan;
+  // A later full scan also supersedes an older border sighting.
+  const political = state.provinceOwners && peek(state.provinceOwners, viewer);
+  if (political && Object.hasOwn(political, id) && political[id] !== scan.owner)
+    state.provinceOwners![viewer]![id] = scan.owner;
+}
+
 /** Refresh every active player's memory with what they currently identify. Sensors are
  *  read for all of them in one pass (`sensorCoverageOf`): nothing below changes what any
  *  player identifies, so the sets match a per-player `identifiedNodes` exactly. `since` is
@@ -120,15 +130,11 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
           ((state.provinceOwners ??= {})[playerId] ??= {})[id] = owner;
       }
     }
-    // A later full scan also supersedes an older border sighting.
-    const political = state.provinceOwners && peek(state.provinceOwners, playerId);
-    for (const nodeId of identified) {
-      if (!state.planets[nodeId]) continue;
-      const snap = snapshot(state, nodeId, h.ctx.now);
-      memory[nodeId] = snap;
-      if (political && Object.hasOwn(political, nodeId) && political[nodeId] !== snap.owner)
-        state.provinceOwners![playerId]![nodeId] = snap.owner;
-    }
+    for (const id of identified) rememberScan(state, playerId, memory, id, h.ctx.now);
+    // Recon grants full planet details, but no sensor radius or adjacent exploration.
+    for (const grant of state.intel?.[playerId] ?? [])
+      if (grant.until > h.ctx.now && !identified.has(grant.target))
+        rememberScan(state, playerId, memory, grant.target, h.ctx.now);
   }
   survey(h, active, since);
   // Optional movement capability: reconcile only after real sensor discovery.
@@ -370,6 +376,14 @@ export const visibilityModule: GameModule = {
         if (scan) scan.owner = owner;
       }
       refreshMemory(h);
+    });
+    api.on('intel.stolen', (event, h) => {
+      // A recon window can open and expire between two regular memory refreshes.
+      const { owner, planetId } = event.payload as { owner: string; planetId: string };
+      if (h.state.intel?.[owner]?.some(g => g.target === planetId && g.until > h.ctx.now)) {
+        const memory = ((h.state.fog ??= {})[owner] ??= {});
+        rememberScan(h.state, owner, memory, planetId, h.ctx.now);
+      }
     });
     api.on('fleet.arrived', (_event, h) => refreshMemory(h));
   },

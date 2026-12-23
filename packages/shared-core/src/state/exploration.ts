@@ -1,4 +1,4 @@
-import type { Fleet, GameState, Planet, ProvinceSurvey } from './gameState';
+import type { Fleet, GameState, Planet, PlanetId, ProvinceSurvey } from './gameState';
 import { mosaicCells } from './mosaic';
 import type { SignatureContact } from './radarSignals';
 import type { Coverage } from './sensorView';
@@ -21,6 +21,39 @@ export function pinChartCells(state: GameState): void {
 export function lensFactor(state: GameState, fleet: Fleet): number {
   return fleet.location && !fleet.movement && !fleet.edge &&
     state.planets[fleet.location]?.kind === 'gravity_lens' ? 1.5 : 1;
+}
+
+/** Провинции карты — миры, которые проекция не прячет ни от кого (площадку крепости `fork`
+ *  видит только тот, кто её уже видел), в порядке id: равные расстояния решает порядок. */
+export function publicProvinces(state: GameState): PlanetId[] {
+  return Object.keys(state.planets)
+    .sort()
+    .filter((id) => isProvinceSite(state.planets[id]!));
+}
+
+/** Ближайший к точке мир из `ids`; при равенстве — первый по порядку. */
+export function nearestOf(
+  ids: readonly PlanetId[],
+  state: GameState,
+  at: { x: number; y: number },
+): PlanetId | null {
+  let best: PlanetId | null = null;
+  let bestD = Infinity;
+  for (const id of ids) {
+    const p = state.planets[id]!.position;
+    const d = (p.x - at.x) ** 2 + (p.y - at.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** Use the same province assignment as anonymous air contacts. */
+export function pointInVeil(state: GameState, at: { x: number; y: number }): boolean {
+  const id = nearestOf(publicProvinces(state), state, at);
+  return id !== null && state.planets[id]?.kind === 'blind_veil';
 }
 
 export function inVeil(state: GameState, fleet: Fleet): boolean {

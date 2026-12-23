@@ -82,6 +82,7 @@ async function boot() {
     practice: false,
     inMatch: true,
     newcomer: false,
+    firstLanding: false,
     halts: 0,
     shown: 0,
     started: 0,
@@ -123,7 +124,7 @@ async function boot() {
     },
     show: () => void env.shown++,
     startNew: () => void env.started++,
-    nextHubAct: () => env.newcomer ? 'space-battle' : undefined,
+    nextHubAct: () => env.firstLanding ? 'first-landing' : env.newcomer ? 'space-battle' : undefined,
     mapLabel: (mapId) => `карта ${mapId}`,
     note: (text) => void env.notes.push(text),
   });
@@ -392,6 +393,20 @@ describe('REFM-213 — «Продолжить» и дверь хаба', () => {
     cell.set(SOLO_SAVE_KEY, good);
     solo.restoreSolo();
     expect(env.installed).toHaveLength(1);
+  });
+
+  it('после первого акта градиент снова занимает всю кнопку обучения', async () => {
+    const { solo, env } = await boot();
+    env.firstLanding = true;
+    solo.refreshHubDoor();
+    const art = el('ob-start').style;
+    expect(art).toMatchObject({ backgroundSize: expect.stringContaining('27%'), paddingRight: '32%' });
+    env.firstLanding = false;
+    env.newcomer = true;
+    solo.refreshHubDoor();
+    expect(art).toMatchObject({
+      backgroundImage: '', backgroundSize: '', backgroundPosition: '', backgroundRepeat: '', paddingRight: '',
+    });
   });
 
   it('дверь хаба: «Продолжить» с картой и днём, новичку обучение, битый слот — не нажать', async () => {
