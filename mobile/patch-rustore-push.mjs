@@ -34,6 +34,8 @@ if (project || appId === 'com.voiddominion.player') {
   const appMatch = readFileSync(manifest, 'utf8').match(/<application\b[^>]*>/);
   if (!appMatch || (/android:name=/.test(appMatch[0]) && !appMatch[0].includes('.AverionPushApp')))
     throw Error('E_PUSH_APPLICATION');
+  // This patch owns the tools:node marker even when no other SDK edits the manifest.
+  insert(manifest, '<manifest', '<manifest xmlns:tools="http://schemas.android.com/tools"', 'xmlns:tools=');
   insert(manifest, appMatch[0], appMatch[0].replace('<application', '<application android:name=".AverionPushApp"'),
     'android:name=".AverionPushApp"');
   insert(manifest, '</application>', `
