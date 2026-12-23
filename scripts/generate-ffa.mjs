@@ -937,10 +937,7 @@ function finish(seats, cfg, g) {
   const ringsHere = new Set(all.map(ringKindOf).filter(Boolean));
   const kinds = missing('kind', data.sectorKinds).filter(
     (k) =>
-      k !== 'empty' &&
-      k !== 'station_site' &&
-      k !== 'fork_station' &&
-      k !== 'void_station' &&
+      !['empty', 'station_site', 'fork_station', 'void_station'].includes(k) &&
       // Sensor fields and deposits are placed when a match generates its board.
       !['blind_veil', 'gravity_lens', 'crystal_field'].includes(k) &&
       (!ringKinds.has(k) || ringsHere.has(k)),
