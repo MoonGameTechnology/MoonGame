@@ -247,8 +247,8 @@ describe('REFM-240 — стык с main.ts', () => {
 
   it('хуки конвейера — мир и его замена, место, разбор, лента, звук, тур, вставки, вахта', () => {
     for (const hook of [
-      'world: () => s,',
-      's = state;',
+      'world: simulationWorld,',
+      'setWorld: (state) => { showLocalWorld(state); market?.refresh(); },',
       'me: () => ME,',
       'handleEvents: (events) => {',
       'handleFeed(events);',

@@ -117,7 +117,14 @@ export let setupSlots: SeatRole[] = [];
 let setupTeams = false;
 let explore = false;
 function randomHome(homes: readonly string[]): string {
-  return homes[crypto.getRandomValues(new Uint32Array(1))[0]! % homes.length]!;
+  if (!homes.length) throw new RangeError('No starting worlds');
+  // Give each world an equal interval and redraw the unused tail.
+  const width = Math.floor(2 ** 32 / homes.length);
+  const draw = new Uint32Array(1);
+  for (;;) {
+    const index = Math.floor(crypto.getRandomValues(draw)[0]! / width);
+    if (index < homes.length) return homes[index]!;
+  }
 }
 let stock: NonNullable<SetupConfig['startingStock']> = 1;
 let botRole: 'ai' | 'ai-strong' = 'ai';

@@ -370,8 +370,8 @@ describe('REFM-231 — стык с main.ts', () => {
     for (const hook of [
       'world: () => s,',
       'me: () => ME,',
-      'net: () => NET,',
-      'contacts: () => netSignatures,',
+      'net: () => NET || soloChart.contacts(s) !== undefined,',
+      'contacts: () => soloChart.contacts(s) ?? netSignatures,',
       "sight: () => perWorld('sight', () => viewSightCircles(s, ME, data, worldPlanets())),",
       'planets: worldPlanets,',
     ]) {

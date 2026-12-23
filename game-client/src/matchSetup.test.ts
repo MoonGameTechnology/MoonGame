@@ -73,3 +73,20 @@ describe('цены основной игры — стартовый запас',
     expect(state.players.p1?.resources).toEqual({ credits: 260, metal: 320, food: 120, energy: 90, microelectronics: 40 });
   });
 });
+
+it('keeps the complete simulation behind its own solo chart only', async () => {
+  const { SoloChart } = await import('./discovery');
+  const { data } = await import('./gameData');
+  const chart = new SoloChart();
+  const world = newGame({ seats, darkFog: true });
+  const view = chart.project(world, 'p1', data);
+  expect(Object.keys(view.planets).length).toBeLessThan(Object.keys(world.planets).length);
+  expect(chart.source(view)).toBe(world);
+  expect(chart.contacts(view)).toEqual(expect.any(Array));
+  const remote = structuredClone(view);
+  expect(chart.source(remote)).toBe(remote);
+  expect(chart.contacts(remote)).toBeUndefined();
+  const standard = newGame({ seats });
+  expect(chart.project(standard, 'p1', data)).toBe(standard);
+  expect(chart.contacts(standard)).toBeUndefined();
+});

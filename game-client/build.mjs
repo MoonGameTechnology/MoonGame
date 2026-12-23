@@ -120,6 +120,29 @@ const matchTabs = () => `<div class="mtabs">
           <button class="mtab" type="button" data-tab="archived"><span data-i18n="welcome.browse.tab.archived"></span><i class="mcount"></i></button>
         </div>`;
 
+const soloChartControls = `        <div id="setup-chart" class="solo-only">
+          <div class="sspeed" role="group" data-i18n-aria="browser.create.dark-fog">
+            <button type="button" class="spdchip" id="setup-rule-charted" data-rule="charted" data-i18n="browser.create.charted"></button>
+            <button type="button" class="spdchip" id="setup-rule-explore" data-rule="explore" data-i18n="browser.create.explore"></button>
+          </div>
+        </div>`;
+const soloStockControls = `        <div id="setup-stock" class="sspeedsec solo-only">
+          <div class="sspeedlabel" id="setup-stock-label" data-i18n="setup.stock"></div>
+          <div class="sspeed" role="group" aria-labelledby="setup-stock-label">
+            <button type="button" class="spdchip" id="setup-rule-1" data-rule="1">×1</button>
+            <button type="button" class="spdchip" id="setup-rule-2" data-rule="2">×2</button>
+            <button type="button" class="spdchip" id="setup-rule-5" data-rule="5">×5</button>
+            <button type="button" class="spdchip" id="setup-rule-10" data-rule="10">×10</button>
+          </div>
+        </div>`;
+const soloDifficultyControls = `        <div id="setup-difficulty" class="solo-only">
+          <div class="sspeedlabel" id="setup-difficulty-label" data-i18n="setup.difficulty"></div>
+          <div class="sspeed" role="group" aria-labelledby="setup-difficulty-label">
+            <button type="button" class="spdchip" id="setup-rule-ai" data-rule="ai" data-i18n="setup.ai.weak"></button>
+            <button type="button" class="spdchip" id="setup-rule-ai-strong" data-rule="ai-strong" data-i18n="setup.ai.strong"></button>
+          </div>
+        </div>`;
+
 const page = (js, entry = 'void-dominion', loops = inlineLoops) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <style>html{background:#02080e}</style>
@@ -579,12 +602,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
       <div class="scol smatch">
         <div id="setupmaps" class="smaps solo-only" role="group" data-i18n-aria="setup.map"></div>
         <p class="smaphint sinfo" id="setup-map-info"></p>
-        <div id="setup-chart" class="solo-only">
-          <div class="sspeed" role="group" data-i18n-aria="browser.create.dark-fog">
-            <button type="button" class="spdchip" id="setup-rule-charted" data-rule="charted" data-i18n="browser.create.charted"></button>
-            <button type="button" class="spdchip" id="setup-rule-explore" data-rule="explore" data-i18n="browser.create.explore"></button>
-          </div>
-        </div>
+${soloChartControls}
         <svg id="setupmap" class="smap" preserveAspectRatio="xMidYMid meet" role="group" data-i18n-aria="setup.map.aria"></svg>
         <div id="setuplegend" class="slegend"></div>
         <button id="setup-random-home" class="btn-second solo-only" type="button" data-i18n="setup.randomHome"></button>
@@ -599,15 +617,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
             <button class="spdchip" type="button" data-spd="3600">×3600</button>
           </div>
         </div>
-        <div id="setup-stock" class="sspeedsec solo-only">
-          <div class="sspeedlabel" id="setup-stock-label" data-i18n="setup.stock"></div>
-          <div class="sspeed" role="group" aria-labelledby="setup-stock-label">
-            <button type="button" class="spdchip" id="setup-rule-1" data-rule="1">×1</button>
-            <button type="button" class="spdchip" id="setup-rule-2" data-rule="2">×2</button>
-            <button type="button" class="spdchip" id="setup-rule-5" data-rule="5">×5</button>
-            <button type="button" class="spdchip" id="setup-rule-10" data-rule="10">×10</button>
-          </div>
-        </div>
+${soloStockControls}
         <button id="setup-network-create" class="snetnew btn-second solo-only" type="button" data-i18n="setup.network.create" style="display:none" disabled></button>
       </div>
       <div class="scol sside">
@@ -615,13 +625,7 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
         <div id="setupfactions" class="sfactions"></div>
         <div id="setupcouncil" class="scouncilrow"></div>
-        <div id="setup-difficulty" class="solo-only">
-          <div class="sspeedlabel" id="setup-difficulty-label" data-i18n="setup.difficulty"></div>
-          <div class="sspeed" role="group" aria-labelledby="setup-difficulty-label">
-            <button type="button" class="spdchip" id="setup-rule-ai" data-rule="ai" data-i18n="setup.ai.weak"></button>
-            <button type="button" class="spdchip" id="setup-rule-ai-strong" data-rule="ai-strong" data-i18n="setup.ai.strong"></button>
-          </div>
-        </div>
+${soloDifficultyControls}
         <div id="setupslots" class="sslots solo-only"></div>
       </div>
     </div>
