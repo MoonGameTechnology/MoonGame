@@ -31,7 +31,7 @@ import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { paintDeadWorld } from './deadWorldArt';
-import { drawPlanetSurface, hasPlanetSurface, preparePlanetSurfaces } from './planetSurface';
+import { drawPlanetSurface, surfaceFor, preparePlanetSurfaces } from './planetSurface';
 import { drawInfection } from './infectedSkin';
 import { paintConvergence } from './heroBeam';
 import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
@@ -650,7 +650,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
       const spin = detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0;
       const type = stale ? mem?.environment?.planetType : chartOnly ? surveyed(n.id)?.planetType : p.planetType;
       const opacity = Math.max(0.65, sphereBloom(lod.scale));
-      if (!hasPlanetSurface(type) || !drawPlanetSurface(cx, col, c.x, c.y, R, spin, opacity, type))
+      const surface = surfaceFor(type, s.mapId, n);
+      if (!surface || !drawPlanetSurface(cx, col, c.x, c.y, R, spin, opacity, surface))
         blitSphere(col, c.x, c.y, R, opacity, spin);
       if (type === 'infected_system') drawInfection(cx, c, R, spin, stale ? 0 : hologramTime);
       blitGlow(col, c.x, c.y, R + 7, showOwner ? 0.08 : 0.035);

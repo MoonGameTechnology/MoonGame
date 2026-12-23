@@ -3,7 +3,7 @@ import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSph
 import { oceanicSky } from './oceanicArt';
 import { planetNoise, WIDTH } from './planetTexture';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
-import { drawPlanetSurface, planetFrame, type Surface } from './planetSurface';
+import { drawPlanetSurface, planetFrame, surfaceFor, type Surface } from './planetSurface';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -101,4 +101,64 @@ it('keeps the plates fixed while heat pulses locally over the rotation', () => {
   const start = phase[core]!;
   expect(lavaPulse(start, 0)).toEqual(lavaPulse(start, WIDTH));
   expect(lavaPulse(start, 0)).not.toEqual(lavaPulse(start, WIDTH / 8));
+});
+
+it('assigns gas giants independently of camera, draw order or player and preserves them on reload', () => {
+  const nodes = Array.from({ length: 300 }, (_, i) => ({ id: 'node-' + i, x: i * 33.1, y: i * 7 }));
+  const pick = (n: (typeof nodes)[number]) => surfaceFor('gas_giant', 'ffa20', n);
+  const variants = nodes.map(pick);
+  expect([...new Set(variants)].sort()).toEqual(['gasBands', 'gasRings', 'gasVortex']);
+  expect(
+    [...nodes]
+      .reverse()
+      .map((n) => pick({ ...n }))
+      .reverse(),
+  ).toEqual(variants);
+  expect(nodes.some((n, i) => pick({ ...n, x: n.x + 32 }) !== variants[i])).toBe(true);
+  expect(nodes.some((n, i) => surfaceFor('gas_giant', 'ffa50', n) !== variants[i])).toBe(true);
+  expect(surfaceFor(undefined, 'ffa20', nodes[0]!)).toBeUndefined();
+});
+
+it('caches the three giant atmospheres separately and draws the rings around the globe only', async () => {
+  vi.resetModules();
+  const { drawPlanetSurface: drawFresh } = await import('./planetSurface');
+  const images: Uint8ClampedArray[] = [];
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => ({
+        createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+        putImageData: (image: ImageData) => images.push(image.data.slice()),
+      }),
+    }),
+  });
+  const order: string[] = [];
+  const stack: number[] = [];
+  const noop = () => {};
+  const ctx = {
+    globalAlpha: 0.75,
+    save: () => stack.push(ctx.globalAlpha),
+    restore: () => {
+      ctx.globalAlpha = stack.pop()!;
+    },
+    translate: noop,
+    rotate: noop,
+    beginPath: noop,
+    arc: noop,
+    clip: noop,
+    ellipse: noop,
+    moveTo: noop,
+    scale: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    fill: () => order.push('ring'),
+    stroke: () => expect(ctx.globalAlpha).toBeLessThanOrEqual(0.375),
+    drawImage: () => order.push('disc'),
+  };
+  for (const type of ['gasBands', 'gasVortex', 'gasRings', 'gasRings'] as const) {
+    drawFresh(ctx as unknown as CanvasRenderingContext2D, '#31da77', 24, 24, 16, 96, 0.5, type);
+    expect(ctx.globalAlpha).toBe(0.75);
+  }
+  expect(order).toEqual(['disc', 'disc', 'ring', 'disc', 'ring', 'ring', 'disc', 'ring']);
+  expect(images).toHaveLength(3);
+  for (let i = 0; i < 3; i++)
+    expect(images[i]!.some((v, j) => v !== images[(i + 1) % 3]![j])).toBe(true);
 });

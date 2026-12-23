@@ -505,7 +505,7 @@ describe('REFM-235 — схема и области', () => {
 });
 
 describe('REFM-235 — туман', () => {
-  it.each(['terran', 'barren', 'oceanic', 'volcanic'])('shows %s only after discovery and freezes the last identified surface', async (type) => {
+  it.each(['terran', 'barren', 'oceanic', 'volcanic', 'gas_giant'])('shows %s only after discovery and freezes the last identified surface', async (type) => {
     const { worlds, env, fog, patchPlanet, at } = await boot();
     const dark = env.nodes.find(n => n.sector === 'planet' && !fog.known(n.id) && !fog.memory.has(n.id))!;
     const c = at(dark);
@@ -522,12 +522,17 @@ describe('REFM-235 — туман', () => {
         surveyed: { p1: { [dark.id]: { kind: 'planet', at: 0 } } } };
       expect(draw()).toBeUndefined();
       env.world.surveyed!.p1![dark.id] = { kind: 'planet', at: 0, planetType: type };
-      expect(draw()?.[7]).toBe(type);
+      const discovered = draw()?.[7];
+      if (type === 'gas_giant') expect(['gasBands', 'gasVortex', 'gasRings']).toContain(discovered);
+      else expect(discovered).toBe(type);
+      patchPlanet(dark.id, { owner: 'p1' });
+      expect(draw()?.[7]).toBe(discovered);
+      patchPlanet(dark.id, { owner: 'p2' });
       fog.rememberScan([dark.id]);
       patchPlanet(dark.id, { planetType: type === 'barren' ? 'terran' : 'barren' });
       const remembered = draw();
       expect(remembered?.[5]).toBe(0);
-      expect(remembered?.[7]).toBe(type);
+      expect(remembered?.[7]).toBe(discovered);
     } finally {
       paint.mockRestore();
     }

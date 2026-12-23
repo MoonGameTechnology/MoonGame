@@ -4,6 +4,7 @@ import { WIDTH, HEIGHT, planetNoise } from './planetTexture';
 import { terranRelief } from './terranArt';
 import { oceanicSky } from './oceanicArt';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
+import { gasAtmospheres, gasVariant, gasWind, drawGasRings, type GasSurface } from './gasGiantArt';
 import { barrenRelief } from './barrenArt';
 
 const TILE = 80; // Max diameter of 40 CSS pixels at double density.
@@ -34,6 +35,7 @@ function projection() {
       const row = floor(v);
       const parallel = (lat * 6) / Math.PI;
       const light = (0.6 + 0.4 * clamp(0.55 * z - 0.52 * x - 0.4 * y + 0.25)) * (0.73 + 0.27 * z);
+      const dusk = clamp((x * 0.97 + y * 0.32 - z * 0.18) * 2.65 + 0.54);
       pixels.push({
         index: (j * TILE + i) * 4,
         col: floor(u),
@@ -42,6 +44,7 @@ function projection() {
         start: row * WIDTH,
         next: Math.min(HEIGHT - 1, row + 1) * WIDTH,
         light,
+        atmosphereLight: light * (1 - 0.49 * dusk * dusk * (3 - 2 * dusk)),
         glint: clamp(-0.56 * x - 0.35 * y + 0.74 * z) ** 14,
         wire: clamp(1 - abs(parallel - round(parallel)) * 20 * z),
         z,
@@ -60,6 +63,7 @@ function prepare() {
     barren: barrenRelief(noise),
     oceanic: oceanicSky(noise),
     volcanic: volcanicRelief(noise),
+    ...gasAtmospheres(noise),
   };
 }
 
@@ -67,20 +71,28 @@ let surfaces: ReturnType<typeof prepare> | undefined;
 export function preparePlanetSurfaces() {
   return (surfaces ??= prepare());
 }
-export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic';
-export function hasPlanetSurface(type: string | undefined): type is Surface {
-  return type === 'terran' || type === 'barren' || type === 'oceanic' || type === 'volcanic';
+export type Surface = 'terran' | 'barren' | 'oceanic' | 'volcanic' | GasSurface;
+export function surfaceFor(
+  type: string | undefined,
+  mapId: string | undefined,
+  node: { id: string; x: number; y: number },
+): Surface | undefined {
+  if (type === 'gas_giant') return gasVariant(mapId, node);
+  if (type === 'terran' || type === 'barren' || type === 'oceanic' || type === 'volcanic')
+    return type;
+  return undefined;
 }
 
 // Bilinear sampling keeps subpixel islands and fissures stable at the limb.
 function sample(
-  map: Float32Array,
+  map: Float32Array | Uint8ClampedArray,
   p: ReturnType<typeof projection>[number],
   col: number,
   east: number,
+  dx = p.dx,
 ) {
-  const top = map[p.start + col]! * (1 - p.dx) + map[p.start + east]! * p.dx;
-  const bottom = map[p.next + col]! * (1 - p.dx) + map[p.next + east]! * p.dx;
+  const top = map[p.start + col]! * (1 - dx) + map[p.start + east]! * dx;
+  const bottom = map[p.next + col]! * (1 - dx) + map[p.next + east]! * dx;
   return top * (1 - p.dy) + bottom * p.dy;
 }
 
@@ -93,6 +105,7 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
           ? atlas.volcanic.rock
           : atlas[type],
     pixels = atlas.pixels;
+  const wind = 'speed' in map ? gasWind(frame) : undefined;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
     green = (rgb >> 8) & 255,
@@ -100,11 +113,25 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
   for (const p of pixels) {
     const col = (p.col - frame) & (WIDTH - 1);
     const east = (col + 1) & (WIDTH - 1);
-    const height = sample(map, p, col, east);
     const grid = max(p.wire, clamp(1 - abs(((col + p.dx + 16) % 32) - 16) * 0.88 * p.z));
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
     const k = p.index;
+    if ('speed' in map) {
+      // The storm system can drift by a fraction of a column, independently of the grid.
+      const u = col + p.dx + wind![p.start / WIDTH]! * map.speed;
+      const left = floor(u),
+        a = left & (WIDTH - 1),
+        b = (left + 1) & (WIDTH - 1),
+        dx = u - left;
+      shine += p.glint * 18;
+      rgba[k] = 4 + red * tint + shine + sample(map.red, p, a, b, dx) * p.atmosphereLight;
+      rgba[k + 1] = 11 + green * tint + shine + sample(map.green, p, a, b, dx) * p.atmosphereLight;
+      rgba[k + 2] = 17 + blue * tint + shine + sample(map.blue, p, a, b, dx) * p.atmosphereLight;
+      rgba[k + 3] = p.alpha;
+      continue;
+    }
+    const height = sample(map, p, col, east);
     if (type === 'volcanic') {
       const { phase, heat, halo } = atlas.volcanic;
       const motion = lavaPulse(phase[p.start + col]!, frame);
@@ -184,7 +211,16 @@ export function drawPlanetSurface(
   }
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha *= opacity;
-  ctx.drawImage(surface.canvas, 0, 0, TILE, TILE, x - radius, y - radius, radius * 2, radius * 2);
+  if (type === 'gasRings') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.155);
+    drawGasRings(ctx, radius, frame, false);
+    ctx.drawImage(surface.canvas, 0, 0, TILE, TILE, -radius, -radius, radius * 2, radius * 2);
+    drawGasRings(ctx, radius, frame, true);
+    ctx.restore();
+  } else
+    ctx.drawImage(surface.canvas, 0, 0, TILE, TILE, x - radius, y - radius, radius * 2, radius * 2);
   ctx.globalAlpha = alpha;
   return true;
 }
