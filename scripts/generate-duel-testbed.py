@@ -96,7 +96,7 @@ region('bubble')
 # проходы. Внутри быстро и голо (`deep_void`).
 add('singularity', 150, -150, 'black_hole', 'deep_void')
 add('relic', -130, -170, 'planet', 'deep_void', 'relic_world')
-add('ring', 390, -400, 'planet', 'deep_void', 'ringworld')
+add('ring', 390, -400, 'planet', 'deep_void', 'terran')
 # Мёртвый мир, а не станция: крепость строит только игрок (fortress-roadmap §0.6).
 add('station', 200, 170, 'crystal_field', 'deep_void')
 add('observatory', 450, -50, 'neutral_base', 'deep_void', owner='neutrals')

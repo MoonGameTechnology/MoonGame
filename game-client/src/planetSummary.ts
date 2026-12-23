@@ -22,6 +22,7 @@
  */
 import { provinceScore } from '../../packages/shared-core/src/state/sectorKind';
 import {
+  planetTypeForState,
   hangarMachines,
   worldDamageReduction,
   type Fleet,
@@ -99,7 +100,7 @@ export function planetSummary(
   data: GameData,
   fleets: readonly Fleet[],
 ): PlanetSummary {
-  const pt = p.planetType ? data.planetTypes[p.planetType] : undefined;
+  const pt = planetTypeForState(data, p.planetType);
   const base = (pt?.baseOutput ?? {}) as Record<string, number>;
   const bonuses: { production?: number; defense?: number } = {};
   if (pt && pt.productionBonus !== 0) bonuses.production = pt.productionBonus;

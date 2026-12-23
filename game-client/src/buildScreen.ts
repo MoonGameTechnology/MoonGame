@@ -25,6 +25,7 @@ import { productionBuildingRow } from './productionBuildingRow';
  * клиента не несёт черт зданий). Оба — остаток в бэклоге, не ложь на экране.
  */
 import {
+  planetTypeForState,
   BASE_BUILDING_DEFENSE,
   buildingLevel,
   buildingMaxLevel,
@@ -263,7 +264,7 @@ export function buildScreenHtml(
   if (!p) return '';
   const seat = state.players[me];
   const res = (seat?.resources ?? {}) as Record<string, number>;
-  const pt = p.planetType ? data.planetTypes[p.planetType] : undefined;
+  const pt = planetTypeForState(data, p.planetType);
   // Подзаголовок мира: тип и его честные бонусы. Бонус печатается только ненулевой —
   // «+0%» это шум, а не информация.
   const sub: string[] = [];
