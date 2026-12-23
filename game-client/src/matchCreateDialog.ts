@@ -49,8 +49,15 @@ export interface MatchCreateChoice {
   darkFog?: boolean;
 }
 
+const unitMinutes = { minutes: 1, hours: 60, days: 1440 } as const;
+type PreparationUnit = keyof typeof unitMinutes;
+
+export function preparationInMinutes(amount: number, unit: PreparationUnit): number {
+  return amount * unitMinutes[unit];
+}
+
 /** Ряд кнопок-сегментов с одним выбранным. */
-function segments(group: string, label: string, items: ReadonlyArray<{ value: string; text: string }>, on: string): string {
+function segments(group: string, label: string, items: ReadonlyArray<{ value: string; text: string }>, on: string, showLabel = true): string {
   const buttons = items
     .map(
       (it) =>
@@ -59,12 +66,17 @@ function segments(group: string, label: string, items: ReadonlyArray<{ value: st
     )
     .join('');
   return (
-    `<div class="mcd-field"><span class="mcd-label">${esc(t(label))}</span>` +
+    '<div class="mcd-field">' +
+    (showLabel ? `<span class="mcd-label">${esc(t(label))}</span>` : '') +
     `<div class="mcd-segs mcd-${group}" role="group" aria-label="${esc(t(label))}">${buttons}</div></div>`
   );
 }
 
-export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchCreationSettings): string {
+export function matchCreateDialogHtml(
+  choice: MatchCreateChoice,
+  options: MatchCreationSettings,
+  unit: PreparationUnit = 'minutes',
+): string {
   const chips = MAP_IDS.map(
     (id) =>
       `<button type="button" class="mcd-chip btn-second${id === choice.mapId ? ' on' : ''}" data-map="${id}" ` +
@@ -98,7 +110,12 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
     `<div class="mcd-rules">${matchSettingsHtml(choice.mapId, choice.darkFog)}</div>` +
     (options.preparation ? `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.preparation'))}</span>` +
-      `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${choice.preparationMinutes ?? 0}" aria-describedby="mcd-preparation-hint"></label>` +
+      `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${(choice.preparationMinutes ?? 0) / unitMinutes[unit]}" max="${Math.floor((Number.MAX_SAFE_INTEGER - Date.now()) / 60_000 / unitMinutes[unit])}" aria-describedby="mcd-preparation-hint"></label>` +
+      segments('unit', 'browser.create.preparation', [
+        { value: 'minutes', text: t('browser.create.minutes') },
+        { value: 'hours', text: t('browser.create.hours') },
+        { value: 'days', text: t('browser.create.days') },
+      ], unit, false) +
       `<p class="mcd-hint" id="mcd-preparation-hint">${esc(t('browser.create.preparation-hint'))}</p>` : '') +
     (options.darkFog ? segments('fog', 'browser.create.dark-fog', [
       { value: 'charted', text: t('browser.create.charted') },
@@ -145,8 +162,9 @@ export function openMatchCreateDialog(
   const dialog = document.createElement('dialog');
   dialog.id = 'match-create-dialog';
   dialog.setAttribute('aria-labelledby', 'match-create-title');
+  let unit: PreparationUnit = 'minutes';
   const render = (): void => {
-    dialog.innerHTML = matchCreateDialogHtml(choice, options);
+    dialog.innerHTML = matchCreateDialogHtml(choice, options, unit);
   };
   const syncPrivateCards = (): void => {
     const field = dialog.querySelector<HTMLElement>('[data-card-setting]');
@@ -162,12 +180,11 @@ export function openMatchCreateDialog(
     if (options.allowPress && dialog.querySelector<HTMLInputElement>('[data-allow-press]')?.checked) choice.allowPress = true;
     else delete choice.allowPress;
     const preparation = dialog.querySelector<HTMLInputElement>('[data-preparation]');
-    if (preparation && preparation.valueAsNumber > 0) choice.preparationMinutes = preparation.valueAsNumber;
-    else delete choice.preparationMinutes;
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;
     if (d.map) chosen = choice.mapId = d.map as MapId;
+    else if (d.unit === 'minutes' || d.unit === 'hours' || d.unit === 'days') unit = d.unit;
     else if (d.speed) choice.timeScale = Number(d.speed);
     else if (d.fog) choice.darkFog = d.fog === 'explore';
     else if (d.spawn) choice.randomSpawn = d.spawn === 'random';
@@ -177,6 +194,8 @@ export function openMatchCreateDialog(
       const trimmed = name.value.trim();
       name.setCustomValidity(validMatchName(trimmed) ? '' : t('browser.create.bad-name'));
       if (!name.reportValidity() || (preparation && !preparation.reportValidity()) || (password && !password.reportValidity())) return;
+      if (preparation && preparation.valueAsNumber > 0)
+        choice.preparationMinutes = preparationInMinutes(preparation.valueAsNumber, unit);
       if (trimmed) choice.name = trimmed;
       else delete choice.name;
       if (value) {
@@ -189,6 +208,9 @@ export function openMatchCreateDialog(
     } else return;
     const scroll = dialog.scrollTop;
     render();
+    // Keep the typed quantity across changes. Only the submitted duration is in minutes.
+    const duration = dialog.querySelector<HTMLInputElement>('[data-preparation]');
+    if (duration && preparation) duration.value = preparation.value;
     const updated = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     if (updated) updated.value = value;
     syncPrivateCards();
