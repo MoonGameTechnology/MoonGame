@@ -411,16 +411,15 @@ function renderSetupMaps(): void {
 }
 
 function renderSoloRules(): void {
-  const group = (label: string, buttons: string) =>
-    `<div class="sspeedlabel">${esc(label)}</div><div class="sspeed" role="group" aria-label="${esc(label)}">${buttons}</div>`;
-  const chip = (value: string, label: string, on: boolean) =>
-    `<button type="button" class="spdchip${on ? ' on' : ''}" data-rule="${value}" aria-pressed="${on}">${esc(label)}</button>`;
-  $('setup-stock').innerHTML = group(t('setup.stock'),
-    [1, 2, 5, 10].map(n => chip(String(n), `×${n}`, stock === n)).join(''));
-  const bots = setupSlots.filter(role => role === 'ai' || role === 'ai-strong');
-  const selected = (role: SeatRole) => bots.length ? bots.every(r => r === role) : botRole === role;
-  $('setup-difficulty').innerHTML = group(t('setup.difficulty'),
-    chip('ai', t('setup.ai.weak'), selected('ai')) + chip('ai-strong', t('setup.ai.strong'), selected('ai-strong')));
+  const press = (value: string, on: boolean) => {
+    const button = $('setup-rule-' + value);
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
+  for (const n of [1, 2, 5, 10]) press(String(n), stock === n);
+  const bots = setupSlots.filter(isAiRole);
+  for (const role of ['ai', 'ai-strong'])
+    press(role, bots.length ? bots.every(r => r === role) : botRole === role);
 }
 
 function renderSetup(): void {
@@ -710,7 +709,6 @@ export function initSetupScreen(host: SetupScreenHost): void {
         stock = n;
       }
       renderSoloRules();
-      $(id).querySelector<HTMLElement>(`[data-rule="${rule}"]`)?.focus({ preventScroll: true });
     });
   }
 

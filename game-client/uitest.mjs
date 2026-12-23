@@ -516,7 +516,7 @@ const chooseRule = (id, value) => {
 chooseRule('setup-difficulty', 'ai-strong');
 for (const handle of listeners.get(getEl('setupslots')).change)
   handle({ target: { id: 'setup-bot-count', value: '6' } });
-assert.ok(getEl('setup-difficulty').innerHTML.includes('data-rule="ai-strong" aria-pressed="true"'));
+assert.ok(getEl('setup-rule-ai-strong').classList.contains('on'));
 chooseRule('setup-stock', '5');
 selectMap('ffa-4');
 const home = () => getEl('setupmap').innerHTML.match(/class="cand you" data-cand="([^"]+)"/)[1];
@@ -524,7 +524,7 @@ const original = home();
 await click('setup-random-home');
 assert.notEqual(home(), original);
 assert.equal((getEl('setupslots').innerHTML.match(/stog ai strong/g) ?? []).length, 3);
-assert.ok(getEl('setup-stock').innerHTML.includes('data-rule="5" aria-pressed="true"'));
+assert.ok(getEl('setup-rule-5').classList.contains('on'));
 assert.ok(getEl('setupmaps').innerHTML.includes('data-map="ffa-4" aria-pressed="true"'));
 assert.equal((getEl('setupmap').innerHTML.match(/data-cand=/g) ?? []).length, 4);
 assert.equal((getEl('setupslots').innerHTML.match(/data-slot=/g) ?? []).length, 3);

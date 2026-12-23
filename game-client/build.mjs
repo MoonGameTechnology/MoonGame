@@ -593,7 +593,15 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
             <button class="spdchip" type="button" data-spd="3600">×3600</button>
           </div>
         </div>
-        <div id="setup-stock" class="sspeedsec solo-only"></div>
+        <div id="setup-stock" class="sspeedsec solo-only">
+          <div class="sspeedlabel" id="setup-stock-label" data-i18n="setup.stock"></div>
+          <div class="sspeed" role="group" aria-labelledby="setup-stock-label">
+            <button type="button" class="spdchip" id="setup-rule-1" data-rule="1">×1</button>
+            <button type="button" class="spdchip" id="setup-rule-2" data-rule="2">×2</button>
+            <button type="button" class="spdchip" id="setup-rule-5" data-rule="5">×5</button>
+            <button type="button" class="spdchip" id="setup-rule-10" data-rule="10">×10</button>
+          </div>
+        </div>
         <button id="setup-network-create" class="snetnew btn-second solo-only" type="button" data-i18n="setup.network.create" style="display:none" disabled></button>
       </div>
       <div class="scol sside">
@@ -601,7 +609,13 @@ ${legalDialogs}<!-- in-app APK update (APK only; dormant in the browser — driv
         <!--dev-only--><label class="sbx-check solo-only"><input id="setupsandbox" type="checkbox"><span data-i18n="setup.sandbox"></span></label><!--/dev-only-->
         <div id="setupfactions" class="sfactions"></div>
         <div id="setupcouncil" class="scouncilrow"></div>
-        <div id="setup-difficulty" class="solo-only"></div>
+        <div id="setup-difficulty" class="solo-only">
+          <div class="sspeedlabel" id="setup-difficulty-label" data-i18n="setup.difficulty"></div>
+          <div class="sspeed" role="group" aria-labelledby="setup-difficulty-label">
+            <button type="button" class="spdchip" id="setup-rule-ai" data-rule="ai" data-i18n="setup.ai.weak"></button>
+            <button type="button" class="spdchip" id="setup-rule-ai-strong" data-rule="ai-strong" data-i18n="setup.ai.strong"></button>
+          </div>
+        </div>
         <div id="setupslots" class="sslots solo-only"></div>
       </div>
     </div>
