@@ -5,6 +5,7 @@ import { terranRelief } from './terranArt';
 import { oceanicSky } from './oceanicArt';
 import { lavaPulse, volcanicRelief } from './volcanicArt';
 import { gasAtmospheres, gasVariant, gasWind, drawGasRings, type GasSurface } from './gasGiantArt';
+import { irradiatedRelief } from './irradiatedArt';
 import { relicPulse, relicRelief } from './relicWorldArt';
 import { fortressArmour } from './fortressWorldArt';
 import { crystallineRelief } from './crystallineArt';
@@ -70,6 +71,7 @@ function prepare() {
     crystalline: crystallineRelief(noise),
     fortress_world: fortressArmour(noise),
     relic_world: relicRelief(noise),
+    irradiated: irradiatedRelief(noise),
   };
 }
 
@@ -85,6 +87,7 @@ export type Surface =
   | 'crystalline'
   | 'fortress_world'
   | 'relic_world'
+  | 'irradiated'
   | GasSurface;
 export function surfaceFor(
   type: string | undefined,
@@ -99,7 +102,8 @@ export function surfaceFor(
     type === 'volcanic' ||
     type === 'crystalline' ||
     type === 'fortress_world' ||
-    type === 'relic_world'
+    type === 'relic_world' ||
+    type === 'irradiated'
   )
     return type;
   return undefined;
@@ -133,6 +137,8 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
   const sparkleGain = type === 'crystalline' ? 0.23 * (0.81 + 0.21 * sin(phase)) : 0;
   const lampPower = type === 'fortress_world' ? 1.12 + 0.11 * cos(phase) : 0;
   const pulse = type === 'relic_world' ? relicPulse(frame) : 0;
+  const heat = type === 'irradiated' ? 0.96 + 0.06 * cos(phase) : 0;
+  const haze = type === 'irradiated' ? 0.86 - 0.11 * sin(phase) : 0;
   const rgb = parseInt(color.slice(1), 16);
   const red = rgb >> 16,
     green = (rgb >> 8) & 255,
@@ -144,6 +150,22 @@ function paintFrame(rgba: Uint8ClampedArray, color: string, frame: number, type:
     let tint = grid * 0.49 + p.rim * 0.75;
     let shine = p.rim * 48;
     const k = p.index;
+    if ('ember' in map) {
+      const rock = sample(map.rock, p, col, east),
+        light = p.atmosphereLight;
+      const dust = sample(map.fallout, p, col, east) / 255;
+      const core = sample(map.ember, p, col, east) / 255;
+      const wave =
+        dust || core ? sin(((col + p.dx) * TAU * 6 + p.start * 0.184) / WIDTH - phase * 2) : 0;
+      const glow = dust * (haze + 0.25 * wave);
+      const hot = core * (heat + 0.14 * wave) * (0.77 + 0.23 * p.z);
+      shine += p.glint * (9 + rock * 13);
+      rgba[k] = 4 + red * tint + shine + (10 + rock * 101) * light + hot * 238 + glow * 107;
+      rgba[k + 1] = 11 + green * tint + shine + (14 + rock * 102) * light + hot * 248 + glow * 142;
+      rgba[k + 2] = 17 + blue * tint + shine + (20 + rock * 101) * light + hot * 76 + glow * 13;
+      rgba[k + 3] = p.alpha;
+      continue;
+    }
     if ('bronze' in map) {
       const stone = sample(map.stone, p, col, east) * p.atmosphereLight;
       const bronze = sample(map.bronze, p, col, east) * p.atmosphereLight;

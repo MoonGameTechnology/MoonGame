@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
+import { irradiatedRelief } from './irradiatedArt';
 import { relicPulse, relicRelief } from './relicWorldArt';
 import { fortressArmour } from './fortressWorldArt';
 import { crystallineRelief } from './crystallineArt';
@@ -108,6 +109,18 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   expect(relic.some((v, i) => i % 4 === 2 && v > 220 && v > relic[i - 2]! + 100)).toBe(true);
   paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'relic_world');
   expect(relic.some((v, i) => i % 4 === 2 && Math.abs(v - uploads[13]![i]!) > 100)).toBe(true);
+  paint(0, '#3ad17a', 'irradiated');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'irradiated');
+  expect(uploads).toHaveLength(15);
+  const irradiated = uploads[14]!;
+  expect(irradiated.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  expect(
+    irradiated.some(
+      (v, i) => i % 4 === 0 && v > 150 && v > irradiated[i + 2]! + 70 && irradiated[i + 1]! >= v,
+    ),
+  ).toBe(true);
+  paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'irradiated');
+  expect(irradiated.some((v, i) => i % 4 === 0 && Math.abs(v - uploads[15]![i]!) > 90)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
 });
@@ -228,4 +241,21 @@ it('keeps gate cores inside the bronze rings and repeats their pulse after a ful
   expect(energy.filter((v) => v > 150).length).toBeLessThan(energy.length * 0.02);
   expect(relicPulse(7)).toEqual(relicPulse(WIDTH + 7));
   expect(relicPulse(7)).not.toEqual(relicPulse(WIDTH / 2 + 7));
+});
+
+it('keeps glowing crater rims local to both hemispheres regardless of other generators', () => {
+  const noise = planetNoise();
+  const { ember, fallout, rock } = irradiatedRelief(noise);
+  for (let i = 0; i < 200; i++) noise.rand();
+  const next = irradiatedRelief(noise);
+  expect(ember.every((v, i) => v === next.ember[i])).toBe(true);
+  expect(rock.every((v) => v >= 0 && v <= 1)).toBe(true);
+  for (const half of [0, 1]) {
+    const visible = (v: number, i: number) =>
+      v > 80 && Math.floor((i % WIDTH) / (WIDTH / 2)) === half;
+    const rims = ember.filter(visible).length;
+    expect(rims).toBeGreaterThan(50);
+    expect(rims).toBeLessThan(ember.length * 0.03);
+    expect(fallout.filter(visible).length).toBeGreaterThan(rims);
+  }
 });
