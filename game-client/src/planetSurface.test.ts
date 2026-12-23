@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SPHERE_PERIOD_MS, sphereFrame } from '../../packages/client/src/holoSphere';
+import { relicPulse, relicRelief } from './relicWorldArt';
 import { fortressArmour } from './fortressWorldArt';
 import { crystallineRelief } from './crystallineArt';
 import { oceanicSky } from './oceanicArt';
@@ -99,6 +100,14 @@ it('caches a stationary globe, changes owner tint and recycles its surfaces', ()
   expect(armour.some((v, i) => i % 4 === 0 && v > 150 && v > armour[i + 2]! + 80)).toBe(true);
   paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'fortress_world');
   expect(armour.some((v, i) => i % 4 === 0 && Math.abs(v - uploads[11]![i]!) > 80)).toBe(true);
+  paint(0, '#3ad17a', 'relic_world');
+  paint(SPHERE_PERIOD_MS, '#3ad17a', 'relic_world');
+  expect(uploads).toHaveLength(13);
+  const relic = uploads[12]!;
+  expect(relic.every((v, i) => i % 4 !== 3 || green[i] === v)).toBe(true);
+  expect(relic.some((v, i) => i % 4 === 2 && v > 220 && v > relic[i - 2]! + 100)).toBe(true);
+  paint(SPHERE_PERIOD_MS / 4, '#3ad17a', 'relic_world');
+  expect(relic.some((v, i) => i % 4 === 2 && Math.abs(v - uploads[13]![i]!) > 100)).toBe(true);
   for (let t = 0; t < SPHERE_PERIOD_MS; t += 96) paint(t);
   expect(createElement.mock.calls.length).toBeLessThanOrEqual(64);
 });
@@ -208,4 +217,15 @@ it('keeps fortress lighting in isolated seams and hatches on both hemispheres', 
     expect(on.length).toBeLessThan(lamps.length * 0.03);
   }
   expect(surfaceFor('space_fortress', 'ffa20', { id: 'node', x: 0, y: 0 })).toBeUndefined();
+});
+
+it('keeps gate cores inside the bronze rings and repeats their pulse after a full turn', () => {
+  const { bronze, energy } = relicRelief(planetNoise());
+  const center = Math.round((0.572 * WIDTH) / 2) * WIDTH + Math.round(0.392 * WIDTH);
+  expect(energy[center]).toBeGreaterThan(180);
+  expect(bronze[center]).toBe(0);
+  expect(bronze.slice(center + 10, center + 22).some((v) => v > 90)).toBe(true);
+  expect(energy.filter((v) => v > 150).length).toBeLessThan(energy.length * 0.02);
+  expect(relicPulse(7)).toEqual(relicPulse(WIDTH + 7));
+  expect(relicPulse(7)).not.toEqual(relicPulse(WIDTH / 2 + 7));
 });
