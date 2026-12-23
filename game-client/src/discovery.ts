@@ -1,3 +1,4 @@
+import { visibleState, type VisibleState } from '../../packages/shared-core/src/state/visibility';
 import type { MapNode } from './map';
 import { boxesOf, placePoly, type ShapeCell, type ShapePlacement, type TerritoryShape } from '../../packages/client/src/territoryGeometry';
 import type { GameState } from '../../packages/shared-core/src/state/gameState';
@@ -134,4 +135,26 @@ export function chartChanged(old: GameState, fresh: GameState): boolean {
     const before = old.planets[p.id];
     return !before || !!p.chartCell !== !!before.chartCell || p.links?.length !== before.links?.length;
   });
+}
+
+/** Only the local player's chart reaches the UI. Commands, worker startup, bots
+ * and saves still need the complete world. A network snapshot or another match
+ * has a different identity and cannot inherit an old chart's source. */
+export class SoloChart {
+  private readonly sources = new WeakMap<GameState, GameState>();
+
+  project(state: GameState, viewer: string, data: Parameters<typeof visibleState>[2]): GameState {
+    if (!state.match.darkFog) return state;
+    const view = visibleState(state, viewer, data);
+    this.sources.set(view, state);
+    return view;
+  }
+
+  source(view: GameState): GameState {
+    return this.sources.get(view) ?? view;
+  }
+
+  contacts(view: GameState) {
+    return this.sources.has(view) ? (view as VisibleState).signatures : undefined;
+  }
 }

@@ -107,7 +107,7 @@ const setupSeatCount = () => setupPreset().starts.length;
 const freshSetupSlots = (): SeatRole[] =>
   game.seats
     .slice(0, setupSeatCount())
-    .map((_, i) => (i === 0 ? 'human' : isCurrentMap(setupMapId) || isFrontier(setupMapId) || i === 1 ? 'ai' : 'off'));
+    .map((_, i) => (i === 0 ? 'human' : isCurrentMap(setupMapId) || isFrontier(setupMapId) || i === 1 ? botRole : 'off'));
 // Свежие места сеет `initSetupScreen`: их список — места хоста.
 export let setupSlots: SeatRole[] = [];
 // Team battle (2v2 etc.): when on, seats fight in sides — same side ALLIED (win
@@ -115,6 +115,19 @@ export let setupSlots: SeatRole[] = [];
 // is always side A; the default when enabling pairs you with seat 1 vs seats 2-3.
 // Off ⇒ classic free-for-all. See newGame's team-aware diplomacy seeding.
 let setupTeams = false;
+let explore = false;
+function randomHome(homes: readonly string[]): string {
+  if (!homes.length) throw new RangeError('No starting worlds');
+  // Give each world an equal interval and redraw the unused tail.
+  const width = Math.floor(2 ** 32 / homes.length);
+  const draw = new Uint32Array(1);
+  for (;;) {
+    const index = Math.floor(crypto.getRandomValues(draw)[0]! / width);
+    if (index < homes.length) return homes[index]!;
+  }
+}
+let stock: NonNullable<SetupConfig['startingStock']> = 1;
+let botRole: 'ai' | 'ai-strong' = 'ai';
 // «?» над местами: раскрыто ли правило соперников (UIX-8.2). Только вид, в матч не идёт.
 let setupHelp = false;
 const DEFAULT_TEAM_SIDES: ReadonlyArray<'A' | 'B'> = [
@@ -408,11 +421,26 @@ function renderSetupMaps(): void {
   ).join('');
 }
 
+function renderSoloRules(): void {
+  const press = (value: string, on: boolean) => {
+    const button = $('setup-rule-' + value);
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
+  for (const n of [1, 2, 5, 10]) press(String(n), stock === n);
+  press('charted', !explore);
+  press('explore', explore);
+  const bots = setupSlots.filter(isAiRole);
+  for (const role of ['ai', 'ai-strong'])
+    press(role, bots.length ? bots.every(r => r === role) : botRole === role);
+}
+
 function renderSetup(): void {
   // Сетевой режим прячет решения сервера и показывает шапку партии (класс `net` в
   // `game-client/styles/`).
   setupEl.classList.toggle('net', !!netSetup);
   renderSetupMaps();
+  if (!netSetup) renderSoloRules();
   $('setup-map-info').textContent = t(
     setupMapId === 'duel-1' ? 'setup.map.duel-1-info'
       : setupMapId === 'ffa-4' ? 'setup.map.ffa-4-info'
@@ -427,8 +455,10 @@ function renderSetup(): void {
         ? 'setup.map.frontier-info'
         : 'setup.map.nexus-info',
   );
-  setupEl.classList.toggle('random-spawn', !!netSetup?.randomSpawn);
-  if (!netSetup?.randomSpawn) renderSetupMap();
+  const hidden = netSetup ? !!netSetup.randomSpawn : explore;
+  setupEl.classList.toggle('exploring', !netSetup && explore);
+  setupEl.classList.toggle('random-spawn', hidden);
+  if (!hidden) renderSetupMap();
   renderSetupSlots();
   renderSetupCouncil();
   for (const c of Array.from(setupSpeedEl.querySelectorAll('[data-spd]')))
@@ -460,7 +490,7 @@ function renderSetup(): void {
   const rivals = rivalCount(setupSlots);
   setupGoEl.disabled = false;
   setupGoEl.textContent = rivals === 0 ? t('setup.start.solo') : t('setup.start');
-  setupHintEl.textContent = t(rivals === 0 ? 'setup.home.solo' : 'setup.home.pick', {
+  setupHintEl.textContent = explore ? t('browser.create.explore-hint') : t(rivals === 0 ? 'setup.home.solo' : 'setup.home.pick', {
     home: homeName(setupStart),
   });
 }
@@ -497,6 +527,9 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   // одиночную схватку — тот же довод, что у чистого выбора в `seatJoin.ts`.
   councilStock.forget();
   netSetup = null;
+  stock = 1;
+  explore = false;
+  botRole = 'ai';
   layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   // A cleared network choice must not seed a solo player without a house.
   if (!PLAYABLE_FACTIONS.includes(setupFaction)) setupFaction = 'azure';
@@ -559,6 +592,8 @@ export function buildSetupConfig(): SetupConfig {
   // Carry the player's division templates + hero roster into the match (deep-cloned).
   return {
     mapId: setupMapId,
+    ...(explore ? { darkFog: true } : {}),
+    ...(stock !== 1 ? { startingStock: stock } : {}),
     ...(layoutSeed ? { layoutSeed } : {}),
     seats,
     ...(setupScientists.length ? { scientists: [...setupScientists] } : {}),
@@ -575,6 +610,8 @@ export function buildSetupConfig(): SetupConfig {
 /** Гид по первому матчу (ONB-2) готовит свою партию: дуэльную карту без соперников и
  *  предсказуемый родной мир и совет, независимо от предыдущей партии. */
 export function prepareGuidedSetup(): void {
+  stock = 1;
+  explore = false;
   setupMapId = GUIDE_MAP;
   setupSlots = ['human', 'off']; // no rivals — a safe, calm sandbox
   setupStart = setupPreset().starts[0]!; // a deterministic homeworld
@@ -622,7 +659,7 @@ export function updateNetOffer(matchId: string, offer: EntryOffer): void {
 
 /** Выбрать стартовый мир тапом, щелчком или с клавиатуры. */
 function pickStart(pick: string): void {
-  if (netSetup?.randomSpawn || !setupCandidateIds().includes(pick)) return;
+  if ((netSetup ? netSetup.randomSpawn : explore) || !setupCandidateIds().includes(pick)) return;
   // Занятый мир виден, но не выбирается (`entrySetup.ts`, правило 2). Молча
   // проигнорировать тап нельзя — это выглядит как непрожатая кнопка, поэтому говорим,
   // что случилось.
@@ -669,6 +706,42 @@ export function initSetupScreen(host: SetupScreenHost): void {
   });
   setupCouncilEl.addEventListener('click', openSciPick);
 
+  $('setup-random-home').addEventListener('click', () => {
+    if (netSetup || explore) return;
+    const homes = setupCandidateIds().filter(id => id !== setupStart);
+    if (!homes.length) return;
+    setupStart = randomHome(homes);
+    renderSetup();
+  });
+  $('setup-chart').addEventListener('click', (ev) => {
+    const rule = (ev.target as Element).closest('[data-rule]')?.getAttribute('data-rule');
+    if (netSetup || (rule !== 'explore' && rule !== 'charted') || explore === (rule === 'explore')) return;
+    explore = rule === 'explore';
+    if (explore) {
+      // Draw a fresh layout so the preview cannot reveal the unexplored galaxy.
+      layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
+      setupStart = randomHome(setupPreset().starts);
+      if (!__PLAYER_BUILD__) ($('setupsandbox') as HTMLInputElement).checked = false;
+    }
+    renderSetup();
+  });
+  for (const id of ['setup-stock', 'setup-difficulty']) {
+    $(id).addEventListener('click', (ev) => {
+      if (netSetup) return;
+      const rule = (ev.target as Element).closest('[data-rule]')?.getAttribute('data-rule');
+      if (rule === 'ai' || rule === 'ai-strong') {
+        botRole = rule;
+        setupSlots = setupSlots.map(role => role === 'ai' || role === 'ai-strong' ? botRole : role);
+        renderSetupSlots();
+      } else {
+        const n = Number(rule);
+        if (n !== 1 && n !== 2 && n !== 5 && n !== 10) return;
+        stock = n;
+      }
+      renderSoloRules();
+    });
+  }
+
   setupMapsEl.addEventListener('click', (ev) => {
     const id = (ev.target as Element).closest('[data-map]')?.getAttribute('data-map');
     if (!id || netSetup || !MAP_IDS.some((value) => value === id)) return;
@@ -676,7 +749,7 @@ export function initSetupScreen(host: SetupScreenHost): void {
     setupMapId = mapPreset(id).id;
     setupSlots = freshSetupSlots();
     setupTeams = false;
-    setupStart = setupPreset().starts[0]!;
+    setupStart = explore ? randomHome(setupPreset().starts) : setupPreset().starts[0]!;
     renderSetup();
   });
   setupSlotsEl.addEventListener('change', (ev) => {
@@ -684,7 +757,7 @@ export function initSetupScreen(host: SetupScreenHost): void {
     if (input.id !== 'setup-bot-count') return;
     const count = Math.max(0, Math.min(setupSeatCount() - 1, Math.floor(Number(input.value) || 0)));
     setupSlots = Array.from({ length: setupSeatCount() }, (_, i) =>
-      i === 0 ? 'human' : i <= count ? 'ai' : 'off',
+      i === 0 ? 'human' : i <= count ? botRole : 'off',
     );
     renderSetup();
   });

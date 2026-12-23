@@ -439,6 +439,9 @@ export const ja: Record<string, string> = {
   'setup.map.frontier-legacy-info': '1675州 · スタート間2 · 縁まで3 · 海賊基地12と中立基地12 · 航路のないブラックホール',
   'setup.map.nexus-info': '10人用のクラシックマップ',
   'setup.bots.count': 'AI対戦者',
+  'setup.randomHome': '開始地点をランダムに選択',
+  'setup.stock': '全員の初期資源',
+  'setup.difficulty': '全AIの難易度',
   'data.pirate-base': '海賊基地',
   // Rocket mines
   'data.rocket-mine': 'ロケット機雷',

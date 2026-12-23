@@ -162,7 +162,7 @@ import { chainHits, drawBombardTimers, drawChainOverlay, drawDevourSieges, drawH
 import { drawFlightTags } from './flightTag';
 import { strikeFrom } from './strikeTrail';
 import { drawSweepAfterglow, drawWorlds, initMapWorlds, prepareWorldArt } from './mapWorlds';
-import { chartChanged, Discoveries } from './discovery';
+import { chartChanged, Discoveries, SoloChart } from './discovery';
 import { drawMapOutcomes } from './mapOutcomes';
 import { drawBattles, drawBattleTracers, drawFleets, drawOrbitRings, initMapFleets } from './mapFleets';
 import { drawTroopTransferEffects } from './mapTransfers';
@@ -489,6 +489,16 @@ let ME = 'p1';
 
 const discoveries = new Discoveries();
 let s: GameState = newGame();
+const soloChart = new SoloChart();
+const simulationWorld = () => soloChart.source(s);
+function showLocalWorld(state: GameState, reset = false): void {
+  const previous = s;
+  s = soloChart.project(state, ME, data);
+  if (!reset && !state.match.darkFog) return;
+  discoveries.observe(previous, s, performance.now(), reset || !motionOn());
+  if (reset || chartChanged(previous, s)) installMapGeometry(s, !reset);
+  else refreshNodeSectors(MAP, SECTOR_OF, s);
+}
 let speed = 1 / 3600; // game-hours per real second (0 = paused); ×1 = wall-clock, overwritten at launch
 let banner: string | null = null;
 // Terminal end screen (the match-over overlay): outcome + reason + XP award, filled
@@ -703,15 +713,10 @@ function mapNow(): number {
   // отъезжали бы ко времени последнего снимка и прыгали обратно на переподключении.
   return netWorld ? netShownTime : simOn() ? simShownTime() : s.time;
 }
-// Player ids the local sim drives as AI (empty seats become AI), each with the
-// DIFFICULTY chosen on the setup screen (AIDIFF-1: «слабый» = the old simple bot,
-// «сильный» = the full-heuristics one). Default solo = p2 on weak.
+// Difficulty per solo seat. The worker always starts with the complete world.
 let AI_PLAYERS = new Map<string, AiProfile>([['p2', 'weak']]);
-// Поток расчёта соло-мира — у владельца, `simDriver.ts` (REFM-245): связь с потоком, его
-// часы картинки и решение, ведёт ли он мир. Отсюда — мир, своё место, экран матча, места ИИ
-// и очередь комиксов.
 initSimDriver({
-  world: () => s,
+  world: simulationWorld,
   me: () => ME,
   inMatch: () => inMatch(),
   aiPlayers: () => AI_PLAYERS,
@@ -722,10 +727,6 @@ initSimDriver({
 let sandboxHomeId: string | null = null;
 let lastLogVersion = -1;
 let lastPendHtml = '';
-// --- fog of war (renderer projection; always on) -----------------------------
-// Client-side projection just for the renderer — NOT the real security boundary
-// (that is `visibleState` in shared-core). Зрение кадра и память разведки — `mapFog.ts`.
-
 // --- dom ---------------------------------------------------------------------
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -1045,8 +1046,8 @@ initEventFeed({
 initMapFog({
   world: () => s,
   me: () => ME,
-  net: () => NET,
-  contacts: () => netSignatures,
+  net: () => NET || soloChart.contacts(s) !== undefined,
+  contacts: () => soloChart.contacts(s) ?? netSignatures,
   sight: () => perWorld('sight', () => viewSightCircles(s, ME, data, worldPlanets())),
   planets: worldPlanets,
 });
@@ -1111,8 +1112,8 @@ function placeName(id: string): string {
 // Конвейер приказа — у владельца, `orderPipeline.ts` (REFM-240): шаг мира, приказ игрока
 // и рассказы ленты о вахте, герое и стройке.
 initOrderPipeline({
-  world: () => s,
-  setWorld: (state) => { s = state; market?.refresh(); },
+  world: simulationWorld,
+  setWorld: (state) => { showLocalWorld(state); market?.refresh(); },
   me: () => ME,
   handleEvents: (events) => {
     if (events.some(e => e.type === 'planet.destroyed')) refreshNodeSectors(MAP, SECTOR_OF, s);
@@ -1211,10 +1212,10 @@ function toggleFleetInSelection(id: string) {
 // подталкивает кадр. Здесь только хуки: состояние, два пути приказов (свой идёт через
 // `playerOrder`, чужой применяется локально) и опт-ин авто-штурма.
 const solo = initSoloDrivers({
-  state: () => s,
+  state: simulationWorld,
   me: () => ME,
   aiSeats: () => AI_PLAYERS,
-  applyLocal: (a) => apply(order(s, a, s.time)),
+  applyLocal: (a) => apply(order(simulationWorld(), a, s.time)),
   playerOrder: (a) => void playerOrder(a),
   autoAssault: (id) => soloAutoAssault.has(id),
 });
@@ -2036,12 +2037,11 @@ initMatchLifecycle({
   world: () => s,
   me: () => ME,
   adopt: (state, ai) => {
-    s = state;
-    installMapGeometry(s);
-    syncPlayerNames(s);
     ME = 'p1';
+    showLocalWorld(state, true);
+    syncPlayerNames(s);
     AI_PLAYERS = new Map(ai);
-    for (const p of Object.values(s.players)) if (p.npc && p.ai) AI_PLAYERS.set(p.id, 'weak');
+    for (const p of Object.values(state.players)) if (p.npc && p.ai) AI_PLAYERS.set(p.id, 'weak');
   },
   resetScreen: () => {
     solo.reset();
@@ -3002,7 +3002,7 @@ window.addEventListener('keydown', (e) => {
 // `soloCheckpoint.ts` (REFM-213). Здесь только снимок политик хоста и проводка к миру, темпу
 // и экранам.
 function currentSoloSave(): SoloSave {
-  return { state: simSaved(s), ...soloSaveHost() };
+  return { state: simSaved(simulationWorld()), ...soloSaveHost() };
 }
 /** Политики хоста в сохранении — всё, кроме мира. */
 function soloSaveHost(): Omit<SoloSave, 'state'> {
@@ -3145,7 +3145,7 @@ function frame(nowReal: number, nativeGap: number) {
     // Время растёт от РЕАЛЬНОГО, помноженного на скорость: при просадке FPS мир идёт
     // с той же быстротой, а не медленнее (правило 3).
     const target = advanceTarget(s.time, dt, speed, HOUR);
-    apply(advance(s, target));
+    apply(advance(simulationWorld(), target));
     // RETR-2 ПЕРВЫМ среди драйверов: смысл приказа — выйти из боя до следующего
     // раунда, а не после того, как флот отработает остальные намерения.
       solo.driveAutoRetreat();

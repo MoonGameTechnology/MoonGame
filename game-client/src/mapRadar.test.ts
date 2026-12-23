@@ -436,7 +436,7 @@ describe('REFM-239 — стык с main.ts', () => {
     expect(LIFE).toMatch(/resetFogMemory\(\);[^\n]*\n\s*forgetRadarContacts\(\);/);
     expect(MAIN).toContain('takeNetSignatures(radarContacts(snap.signatures));');
     // Туман берёт сигнатуры сервера у радара тем же хуком.
-    expect(MAIN).toContain('contacts: () => netSignatures,');
+    expect(MAIN).toContain('contacts: () => soloChart.contacts(s) ?? netSignatures,');
   });
 
   it('модуль не тянет `main.ts`', () => {

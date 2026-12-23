@@ -17,6 +17,18 @@ const seats: SetupConfig['seats'] = [
   { id: 'p2', name: 'B', faction: 'crimson', start: START_CANDIDATES[1]!, ai: true },
 ];
 
+it('scales only the starting stock of occupied seats, equally for humans and bots', () => {
+  const roster = seats.map((seat, i) => ({ ...seat, ai: i !== 0 }));
+  const base = newGame({ seats: roster });
+  const rich = newGame({ seats: roster, startingStock: 5 });
+  expect(rich.players.p1!.resources.credits).toBeGreaterThan(0);
+  for (const [id, player] of Object.entries(base.players)) {
+    const factor = roster.some(seat => seat.id === id) ? 5 : 1;
+    for (const [key, amount] of Object.entries(player.resources))
+      expect(rich.players[id]!.resources[key]).toBe(amount * factor);
+  }
+});
+
 describe('BRW-0 — режим сессии в состоянии', () => {
   it('заданный режим попадает в состояние', () => {
     expect(newGame({ seats, modeId: 'pve_waves' }).modeId).toBe('pve_waves');
@@ -60,4 +72,21 @@ describe('цены основной игры — стартовый запас',
     expect(state.pricing).toBeUndefined();
     expect(state.players.p1?.resources).toEqual({ credits: 260, metal: 320, food: 120, energy: 90, microelectronics: 40 });
   });
+});
+
+it('keeps the complete simulation behind its own solo chart only', async () => {
+  const { SoloChart } = await import('./discovery');
+  const { data } = await import('./gameData');
+  const chart = new SoloChart();
+  const world = newGame({ seats, darkFog: true });
+  const view = chart.project(world, 'p1', data);
+  expect(Object.keys(view.planets).length).toBeLessThan(Object.keys(world.planets).length);
+  expect(chart.source(view)).toBe(world);
+  expect(chart.contacts(view)).toEqual(expect.any(Array));
+  const remote = structuredClone(view);
+  expect(chart.source(remote)).toBe(remote);
+  expect(chart.contacts(remote)).toBeUndefined();
+  const standard = newGame({ seats });
+  expect(chart.project(standard, 'p1', data)).toBe(standard);
+  expect(chart.contacts(standard)).toBeUndefined();
 });

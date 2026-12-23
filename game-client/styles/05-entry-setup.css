@@ -367,8 +367,12 @@
 #setup .scol{display:contents;}
 #setup .smaps{order:1;}
 #setup .sinfo{order:2;}
+#setup #setup-chart{order:2;}
+#setup.exploring #setup-random-home,#setup.exploring .sbx-check{display:none!important;}
 #setup .smap{order:3;}
 #setup .slegend{order:4;}
+#setup #setup-random-home{order:4;min-height:44px;}
+#setup #setup-difficulty{order:8;}
 #setup .shint{order:5;}
 #setup .sfactions{order:6;}
 #setup .scouncilrow{order:7;}
