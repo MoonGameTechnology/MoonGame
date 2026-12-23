@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { rustoreAppName, validateRelease, verifyPermissions, verifyPolicyDocument, verifySigningCertificate } from './rustore-config.mjs';
 import { legalDialogs, registrationControls } from '../game-client/registrationDocuments.mjs';
-import { verifyVkRewarded } from './patch-vk-rewarded.mjs';
 const config = validateRelease(JSON.parse(readFileSync(process.env.RUSTORE_CONFIG_FILE, 'utf8')));
 const apk = process.argv[2]; if (!apk) throw Error('E_RUSTORE_APK');
 const aapt = process.env.AAPT ?? 'aapt';
@@ -23,7 +22,8 @@ const signatures = run(process.env.APKSIGNER ?? 'apksigner', ['verify', '--verbo
 verifySigningCertificate(signatures, config.certificateSha256);
 const html = run('unzip', ['-p', apk, 'assets/public/index.html']);
 if (/id=["'](?:hub-sector-zero|sector-zero|sz-[^"']*)["']/.test(html)) throw Error('E_RUSTORE_CAMPAIGN');
-verifyVkRewarded(html, run('unzip', ['-p', apk, 'assets/public/vk-rewarded-bridge.js']), manifest);
+if (/com\.my\.(?:target|tracker)\./i.test(manifest) || /vk-rewarded-bridge\.js|VkRewardedAds/i.test(html))
+  throw Error('E_RUSTORE_AD_SDK');
 if (/id=["'](?:capk|hub-android-download|hub-android-qr)["']/.test(html)) throw Error('E_RUSTORE_EXTERNAL_APK');
 if (!html.includes('"channel":"rustore"') || !html.includes('"privacyUrl":"privacy.html"')) throw Error('E_RUSTORE_CHANNEL');
 if (!html.includes(legalDialogs) || !html.includes(registrationControls)) throw Error('E_RUSTORE_TERMS_ASSET');

@@ -26,7 +26,7 @@ import { parseSession, sessionKey, tokenFor } from '../../decisions/sessionStore
 import { createSovereignWallet } from './sovereignWallet';
 import { t } from '../../localization/runtime';
 import { parseAppearance, type ProfileAppearance } from '../../packages/protocol/src/playerProfile';
-import { authMode, probeAuthMode, sessionRecord, sessionToken, signOutEverywhere } from './accountSession';
+import { authMode, probeAuthMode, sessionToken, signOutEverywhere } from './accountSession';
 import { initArsenal } from './arsenalScreen';
 import { syncCommanderXp } from './commanderSync';
 import { initCorp } from './corpScreen';
@@ -54,8 +54,6 @@ import { initModuleRewards } from './moduleRewards';
 import { initRegistrationReward } from './registrationReward';
 import { initTutorialMedal } from './tutorialMedal';
 import { openSetup } from './setupScreen';
-import { mountShopBanner } from './shopBanner';
-import { webAdConsentAvailable } from './webAdConsent';
 import { initShop } from './shopScreen';
 import { fillWelcome, showStage, suggestCallsign } from './signInPages';
 import { refreshHubDoor, restoreSolo, saveSolo, soloSaveActive } from './soloCheckpoint';
@@ -109,10 +107,8 @@ function createModuleRewards() {
   });
 }
 let registrationReward: ReturnType<typeof initRegistrationReward> | null = null;
-let setShopBannerOpen: ((open: boolean) => void) | undefined;
 
 export function showHub(show: boolean): void {
-  if (!show) setShopBannerOpen?.(false);
   if (!show) moduleRewards?.hide();
   if (!show) registrationReward?.close();
   if (!show) arsenal?.close();
@@ -171,7 +167,6 @@ function showHubPanel(tab: string): void {
   if (hubEl.style.display !== 'flex') showHub(true);
   for (const [k, pid] of Object.entries(HUB_PANELS))
     $(pid).style.display = k === tab ? 'flex' : 'none';
-  setShopBannerOpen?.(tab === 'shop');
   if (tab === 'corp') corp?.showHub();
   else corp?.hideHub();
   const navTab = HUB_UNDER_MORE.has(tab) ? 'more' : tab;
@@ -602,18 +597,10 @@ function initHubFriends(): void {
     });
 }
 
-export function officialShopSession(): string | null {
-  const srv = game.resolveServer();
-  if (!srv || httpBase(srv.base) !== location.origin) return null;
-  const account = sessionRecord(srv.base);
-  return account && account.login.toLowerCase() === game.nick().trim().toLowerCase() ? account.token : null;
-}
-
 export function initHubScreen(host: HubScreenHost): void {
   game = host;
   hubEl = $('hub');
   hubNote = $('hub-note');
-  if (webAdConsentAvailable()) setShopBannerOpen = mountShopBanner($('hp-shop'), officialShopSession);
   initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
   // Доски считает сервер (`leaderboardApi.ts`): своё место — по ВСЕЙ популяции, а не по
@@ -673,7 +660,7 @@ export function initHubScreen(host: HubScreenHost): void {
       },
     });
   shop = initShop({
-      root: () => $('shop-catalog'),
+      root: () => $('hp-shop'),
       sheet: () => $('shop-sheet'),
       narrow: () => $('hp-shop').clientWidth < SHOP_WIDE_MIN,
       authorizedBase: hubAuthorizedBase,

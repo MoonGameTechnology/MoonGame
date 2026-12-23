@@ -84,10 +84,7 @@ it('verifies a player bundle larger than the default child-process output buffer
     writeFileSync(path, '#!/usr/bin/env node\n' + source, { mode: 0o700 }); return path;
   };
   const manifest = ['debuggable', 'allowBackup', 'usesCleartextTraffic']
-    .map(n => 'android:' + n + '=(type 0x12)0x0').join('\n') +
-    '\nE: application\n  E: meta-data\n    A: android:name="com.my.target.autoInitMode"\n    A: android:value=(type 0x10)0x0\n';
-  // Keep asset bytes outside executable fixture source, just as unzip reads real APK assets.
-  writeFileSync(join(bin, 'vk-rewarded-bridge.js'), readFileSync('mobile/native/vk-rewarded-bridge.js'));
+    .map(n => 'android:' + n + '=(type 0x12)0x0').join('\n');
   writeFileSync(join(bin, 'privacy.html'), policyHtml);
   const terms = run(`import {legalDialogs,registrationControls} from './game-client/registrationDocuments.mjs';process.stdout.write(legalDialogs+registrationControls);`);
   writeFileSync(join(bin, 'terms'), terms);
@@ -95,9 +92,9 @@ it('verifies a player bundle larger than the default child-process output buffer
     "package: name='org.moongame.rustore' versionCode='2' versionName='1.0'",
     "application-label:'Averion:Galactic War'",
   ].join('\n');
-  const aapt = script('aapt', `const kind=process.argv[3]; console.log(kind==='badging' ? ${JSON.stringify(badging)} : kind==='permissions' ? "uses-permission: name='android.permission.INTERNET'" : ${JSON.stringify(manifest)});`);
+  const aapt = script('aapt', `const kind=process.argv[3]; console.log(kind==='badging' ? ${JSON.stringify(badging)} : kind==='permissions' ? "uses-permission: name='android.permission.INTERNET'" : ${JSON.stringify(manifest)} + (process.env.RUSTORE_FIXTURE_ADS ? ' android:name="com.my.target.autoInitMode"' : ''));`);
   const signer = script('apksigner', `console.log('Number of signers: 1'); console.log('Signer #1 certificate SHA-256 digest: ${cert}');`);
-  script('unzip', `const {readFileSync}=require('node:fs'); const {join}=require('node:path'); process.stdout.write(process.argv[4].endsWith('index.html') ? 'x'.repeat(20*1024*1024)+readFileSync(join(__dirname,'terms'),'utf8')+'"channel":"rustore","privacyUrl":"privacy.html"<script src="vk-rewarded-bridge.js"></script>' : process.argv[4].endsWith('vk-rewarded-bridge.js') ? readFileSync(join(__dirname,'vk-rewarded-bridge.js'),'utf8') : process.argv[4].endsWith('capacitor.config.json') ? JSON.stringify({appId:'org.moongame.rustore',webDir:'www',server:{androidScheme:process.env.RUSTORE_FIXTURE_INSECURE?'http':'https',cleartext:!!process.env.RUSTORE_FIXTURE_INSECURE}}) : readFileSync(join(__dirname,'privacy.html'),'utf8'));
+  script('unzip', `const {readFileSync}=require('node:fs'); const {join}=require('node:path'); process.stdout.write(process.argv[4].endsWith('index.html') ? 'x'.repeat(20*1024*1024)+readFileSync(join(__dirname,'terms'),'utf8')+'"channel":"rustore","privacyUrl":"privacy.html"' : process.argv[4].endsWith('capacitor.config.json') ? JSON.stringify({appId:'org.moongame.rustore',webDir:'www',server:{androidScheme:process.env.RUSTORE_FIXTURE_INSECURE?'http':'https',cleartext:!!process.env.RUSTORE_FIXTURE_INSECURE}}) : readFileSync(join(__dirname,'privacy.html'),'utf8'));
 `);
   const apk = join(dir, 'candidate.apk'); const configFile = join(dir, 'config.json');
   writeFileSync(apk, 'synthetic APK fixture'); writeFileSync(configFile, JSON.stringify(config));
@@ -110,6 +107,10 @@ it('verifies a player bundle larger than the default child-process output buffer
       ...process.env, PATH: `${bin}:${process.env.PATH}`, AAPT: aapt, APKSIGNER: signer, RUSTORE_CONFIG_FILE: configFile,
       RUSTORE_FIXTURE_INSECURE: '1',
     }, stdio: 'pipe' })).toThrow(/E_RUSTORE_WEBVIEW_CONFIG/);
+    expect(() => execFileSync(process.execPath, ['mobile/verify-rustore.mjs', apk], { env: {
+      ...process.env, PATH: `${bin}:${process.env.PATH}`, AAPT: aapt, APKSIGNER: signer, RUSTORE_CONFIG_FILE: configFile,
+      RUSTORE_FIXTURE_ADS: '1',
+    }, stdio: 'pipe' })).toThrow(/E_RUSTORE_AD_SDK/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

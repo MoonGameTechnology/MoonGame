@@ -520,8 +520,7 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
 - Контракт `GamePlatform` (`src/platform/types.ts`) обслуживает веб-адаптер `web.ts`.
 - APK — Capacitor (`mobile/`): подписанные Ed25519 обновления с VPS с прогрессом по байтам
   ([ранбук](../deploy/apk/README.md)), кнопка скачивания — `decisions/apkOffer.ts`.
-  VK Rewarded 2111707: диагностика через WebView DevTools; сетевое начисление закрыто
-  до подтверждения провайдера ([README](../mobile/README.md)); RuStore закрыт до [решений оператора](security/rustore-preparation.md).
+  RuStore закрыт до [решений оператора](security/rustore-preparation.md).
 
 **Локализация, пульт, телеметрия.**
 - Локали и гейт — §1 и скилл `localization`; игровой клиент берёт все языки (`runtime.ts`).
