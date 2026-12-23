@@ -1,0 +1,17 @@
+# Import inside playaverion.com with the directory holding the approved privacy.txt.
+(web-privacy-policy) {
+  @webPrivacyPolicy {
+    host playaverion.com
+    path /privacy.txt
+  }
+  handle @webPrivacyPolicy {
+    header {
+      Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      Content-Type "text/plain; charset=utf-8"
+      X-Content-Type-Options nosniff
+      Cache-Control "no-store"
+    }
+    root * {args[0]}
+    file_server
+  }
+}

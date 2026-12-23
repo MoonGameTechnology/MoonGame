@@ -47,9 +47,7 @@ import {
 import { sessionToken } from './accountSession';
 import { mountAccountDeletion } from './accountDeletion';
 import { mountPasswordChange } from './passwordChange';
-import { hubAuthorizedBase, news, officialShopSession } from './hubScreen';
-import { webAdConsentAvailable } from './webAdConsent';
-import { mountWebAdSettings } from './webAdSettings';
+import { hubAuthorizedBase, news } from './hubScreen';
 import { translationSettings } from './chatTranslation';
 import { setTranslationTarget, setTranslationMobileData } from './chatTranslationPrefs';
 import { LOCALE, setLocale } from '../../localization/runtime';
@@ -192,7 +190,6 @@ export function initSettingsView(host: SettingsViewHost): void {
     view: () => ({
       locale: LOCALE,
       account: hasAccount(),
-      webAds: webAdConsentAvailable() && !!officialShopSession(),
       translation: translationSettings(),
       ...(news ? { news: news.preferences.html() } : {}),
       sweepOpacity,
@@ -236,7 +233,6 @@ export function initSettingsView(host: SettingsViewHost): void {
     setLocale: (locale) => { setLocale(locale); location.reload(); },
     mountNews: (root) => news?.preferences.mount(root),
     ...({ mountAccount: () => {
-      if (webAdConsentAvailable()) mountWebAdSettings(root, officialShopSession);
       mountPasswordChange(accountBase);
       const refresh = mountAccountDeletion(accountBase, () => {
         root.classList.remove('show');

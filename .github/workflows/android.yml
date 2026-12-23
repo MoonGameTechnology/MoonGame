@@ -166,7 +166,6 @@ jobs:
           # Wire the in-app updater (MainActivity VoidNative.open bridge) and stamp
           # versionCode/versionName (VOID_VC / VOID_VN from the env above).
           node patch-updater.mjs
-          node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
           node patch-vk-login.mjs
           node patch-rustore-push.mjs
@@ -295,7 +294,6 @@ jobs:
           npx capacitor-assets generate --android
           node patch-android.mjs
           node patch-updater.mjs
-          node patch-vk-rewarded.mjs
           node patch-chat-translation.mjs
           node patch-vk-login.mjs
           node patch-rustore-push.mjs

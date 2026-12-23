@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { portraitActivity } from './portrait-activity.mjs';
 import { darkSystemBars, fullscreenPage, nightWindowBackground } from './system-bars.mjs';
 
+// Capacitor sync preserves local Gradle edits from earlier builds.
+const gradle = readFileSync(new URL('./android/app/build.gradle', import.meta.url), 'utf8');
+if (/mytarget-sdk|mytracker-sdk/i.test(gradle)) throw Error('E_REGENERATE_ANDROID_PROJECT');
+
 const manifest = fileURLToPath(new URL('./android/app/src/main/AndroidManifest.xml', import.meta.url));
 writeFileSync(manifest, portraitActivity(readFileSync(manifest, 'utf8')));
 

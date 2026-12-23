@@ -1,5 +1,4 @@
 import { registrationVerification } from './registrationVerification';
-import { registerWebAdConsent } from './webAdConsentApi';
 import { createRegisteredUser, registrationReceipt } from './registrationTerms';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -388,7 +387,6 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
 
   if (deps.verifySession) {
     const verify = deps.verifySession;
-    registerWebAdConsent(app, deps.users, verify, sessionFingerprint, now);
     app.post('/auth/change-password', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(
       (request, reply) => changePassword(deps, verify, rateLimited, request, reply),
     ));
