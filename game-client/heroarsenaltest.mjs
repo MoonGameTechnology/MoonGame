@@ -86,6 +86,15 @@ try {
       await page.locator('#setupcancel').click();
       await page.locator('[data-hub="arsenal"]').click();
       await page.locator('#hp-arsenal .ar-grid').waitFor();
+      const sections = await page.locator('#hp-arsenal [data-ar-cat]').evaluateAll(tabs => {
+        const rows = new Map();
+        for (const tab of tabs) {
+          const top = tab.offsetTop;
+          rows.set(top, (rows.get(top) ?? 0) + 1);
+        }
+        return { sizes: [...rows.values()], cards: tabs.some(tab => tab.dataset.arCat === 'cards') };
+      });
+      assert.deepEqual(sections, { sizes: width < 600 ? [4, 4] : [8], cards: false });
       // Check the actual scroll limits. A locator click would also scroll the outer panel
       // and could conceal the dock covering the bottom of the module card.
       const reachable = await page.locator('#hp-arsenal').evaluate(root => {

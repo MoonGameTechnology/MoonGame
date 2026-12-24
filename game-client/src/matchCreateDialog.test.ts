@@ -78,14 +78,15 @@ describe('окно «Настройки матча»', () => {
     }
   });
 
-  it('скорость и золото — из предложения сервера, по умолчанию его скорость и «разрешены»', () => {
+  it('сохраняет выбор скорости и старта, скрывает карточки даже со старыми настройками', () => {
     const choice = initialChoice(ALL);
-    expect(choice).toMatchObject({ timeScale: 24, goldActions: true });
+    expect(choice.timeScale).toBe(24);
+    expect(choice.goldActions).toBeUndefined();
     const html = matchCreateDialogHtml(choice, ALL);
     expect([...html.matchAll(/data-speed="(\d+)"/g)].map((m) => m[1])).toEqual(['1', '4', '24']);
     expect(html).toContain('data-speed="24" aria-pressed="true"');
-    expect(html).toContain('data-gold="on" aria-pressed="true"');
-    expect(html).toContain('Карточки ресурсов и ускорений');
+    expect(html).not.toContain('data-gold');
+    expect(html).not.toContain('Карточки ресурсов и ускорений');
     expect(html).toContain('data-spawn="choose" aria-pressed="true"');
     expect(matchCreateDialogHtml({ ...choice, randomSpawn: true, goldActions: false }, ALL)).toContain('data-spawn="random" aria-pressed="true"');
     expect(html).toContain('1 реальный час = 24 игровых часа');

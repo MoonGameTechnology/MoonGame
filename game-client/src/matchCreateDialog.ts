@@ -1,3 +1,4 @@
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { allowsRosterBots, MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
 import type { MatchCreationSettings } from '../../decisions/matchCreation';
 import { newMatchSummary, type Phrase } from '../../decisions/newMatchSettings';
@@ -93,7 +94,7 @@ export function matchCreateDialogHtml(
         ) + `<p class="mcd-hint">${esc(t('browser.create.speed-hint', { n: choice.timeScale }))}</p>`
       : '';
   const gold =
-    options.goldActions && choice.goldActions !== undefined
+    CONSUMABLE_CARDS_ENABLED && options.goldActions && choice.goldActions !== undefined
       ? segments(
           'gold',
           'browser.create.cards',
@@ -146,7 +147,7 @@ export function initialChoice(options: MatchCreationSettings): MatchCreateChoice
   return {
     mapId: chosen,
     ...(options.speeds.length > 1 && speed !== undefined ? { timeScale: speed } : {}),
-    ...(options.goldActions ? { goldActions: true } : {}),
+    ...(CONSUMABLE_CARDS_ENABLED && options.goldActions ? { goldActions: true } : {}),
   };
 }
 
@@ -213,7 +214,7 @@ export function openMatchCreateDialog(
       else delete choice.name;
       if (value) {
         choice.roomPassword = value;
-        if (options.goldActions) choice.goldActions = false;
+        if (CONSUMABLE_CARDS_ENABLED && options.goldActions) choice.goldActions = false;
       }
       dialog.close();
       const { mapId, ...settings } = choice;

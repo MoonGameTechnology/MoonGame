@@ -6,6 +6,7 @@
  * Карточки ускорения и ресурсов (TEC-5) переехали сюда из «Снабжения»: это часть коллекции
  * аккаунта. На ускорении — двойная стрелка и срок, на универсальной карте — ящик.
  */
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { collectionBadge, collectionMeter } from './collectionDisplay';
 import { HERO_COPY_SHARDS } from '../../packages/protocol/src/commanderCollection';
 import { paradePortrait } from './profileStudio';
@@ -59,7 +60,7 @@ export function arsenalDockHtml(
   counts: Partial<Record<ArsenalCategory, string>>,
 ): string {
   return shelfDockHtml(
-    ARSENAL_CATEGORIES.map((c) => ({
+    ARSENAL_CATEGORIES.filter(c => CONSUMABLE_CARDS_ENABLED || c !== 'cards').map((c) => ({
       attr: `data-ar-cat="${c}"`,
       icon: CAT_ICON[c],
       label: t(CAT_KEY[c]),
@@ -109,7 +110,7 @@ export const arsenalHeroIds = (): string[] =>
 /** Подробности карточки или материала: что даёт, сколько и какие, во что идёт, продать. */
 export function stockDetailHtml(view: MetaEconomyView, id: string): string {
   const m = view.materials.find((x) => x.id === id);
-  if (!m || have(m) <= 0) return '';
+  if (!m || (!CONSUMABLE_CARDS_ENABLED && m.card) || have(m) <= 0) return '';
   const row = (label: string, value: string): string =>
     `<div class="ar-stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
   const card = m.card;

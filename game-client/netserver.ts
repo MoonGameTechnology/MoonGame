@@ -23,6 +23,7 @@ import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packag
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
 import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
 import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
+import { CONSUMABLE_CARDS_ENABLED } from '../packages/protocol/src/matchPurchases';
 import { cardPriceBand } from '../packages/server/src/cardMarket';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
 import { matchTreasury } from '../packages/server/src/corpMatchMaterials';
@@ -1248,7 +1249,7 @@ refreshGrantedArsenal = async (accountId) => {
 };
 /** These public lobby fields are independent of the simulation. */
 const entryTerms = ({ room, allowPress }: HostedMatch) => ({
-  cards: room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
+  cards: CONSUMABLE_CARDS_ENABLED && room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
 });
 const browserMeta = (host: HostedMatch): MatchMeta => ({
   entryTerms: entryTerms(host),

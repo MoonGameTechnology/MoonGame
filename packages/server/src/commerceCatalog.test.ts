@@ -1,12 +1,12 @@
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { commerceOffers, registerCommerceOffersRoute } from './commerceCatalog';
-import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
+import { loadMetaEconomyCatalog, withoutConsumableCards } from './metaEconomyCatalog';
 import { loadShippedData } from './scenario';
 
 describe('published Commerce content contract', () => {
   it('matches the independent Meta entitlement allowlist and disclosed rewarded limit', () => {
-    const meta = loadMetaEconomyCatalog(loadShippedData());
+    const meta = withoutConsumableCards(loadMetaEconomyCatalog(loadShippedData()));
     const offers = commerceOffers();
     expect(offers.map((offer) => offer.productId).sort()).toEqual(
       Object.keys(meta.commerce.products).sort(),

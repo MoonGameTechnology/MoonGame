@@ -24,9 +24,11 @@ const match: MatchRow = {
 };
 
 describe('match description', () => {
-  it('states both permissions and the initial day before a seat is taken', () => {
+  it('keeps press permission and day while hiding the paused card rule', () => {
     const html = matchDescriptionHtml({ ...match, days: 0, entryTerms: { cards: false, press: true, speed: 4 } }, 'Map');
-    expect(html).toContain(t('entry.cards.off'));
+    expect(html).not.toContain(t('entry.cards.off'));
+    expect(matchDescriptionHtml({ ...match, entryTerms: { cards: true, press: true, speed: 4 } }, 'Map'))
+      .not.toContain(t('entry.cards.on'));
     expect(html).toContain(t('entry.press.on'));
     expect(html).toContain(t('browser.day', { n: 1 }));
     expect(matchDescriptionHtml(match, 'Map')).not.toContain(t('entry.press.off'));

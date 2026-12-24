@@ -1,6 +1,6 @@
 import { isPrivateMatch } from '../../packages/protocol/src/privateMatch';
 import { stockCardName } from './stockCardName';
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
+import { CONSUMABLE_CARDS_ENABLED, MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Платные приказы сетевой партии (TEC-3.2, TEC-4): ускорение очереди
  * (`POST /matches/:id/speedup`) и покупка ресурса (`POST /matches/:id/resources`), их повтор.
@@ -86,7 +86,7 @@ function writePending(matchId: string, p: Pending | null): void {
 let cards: CardStock[] = [];
 
 export function cardStock(): readonly CardStock[] {
-  return cards;
+  return CONSUMABLE_CARDS_ENABLED ? cards : [];
 }
 
 let inventoryRead: { match: string; result: Promise<boolean> } | undefined;
@@ -94,6 +94,7 @@ let inventoryRead: { match: string; result: Promise<boolean> } | undefined;
 /** Share the inventory read on entry and when a resource popup opens. A redemption
  * starts a fresh read so an older response cannot restore the spent card. */
 export function refreshCardStock(afterSpend = false): Promise<boolean> {
+  if (!CONSUMABLE_CARDS_ENABLED) return Promise.resolve(false);
   const match = serverMatchId();
   if (!match) return Promise.resolve(false);
   if (!afterSpend && inventoryRead?.match === match) return inventoryRead.result;
@@ -133,7 +134,7 @@ export function resumeMatchPurchases(entering = false): void {
 export function cardsAvailable(): boolean {
   resumeMatchPurchases();
   const matchId = serverMatchId();
-  return !!matchId && !isPrivateMatch(matchId);
+  return CONSUMABLE_CARDS_ENABLED && !!matchId && !isPrivateMatch(matchId);
 }
 
 export function speedupPaid(): boolean {
@@ -214,7 +215,8 @@ async function send(matchId: string): Promise<void> {
  *  дошлётся прежний. Без сессии новый запрос не заводится. */
 function request(path: Pending['path'], body: Record<string, unknown>, hours: number): void {
   const matchId = serverMatchId();
-  if ((path !== 'card' && !MATCH_PURCHASES_ENABLED) || !matchId || inFlight) return;
+  const enabled = path === 'card' ? CONSUMABLE_CARDS_ENABLED : MATCH_PURCHASES_ENABLED;
+  if (!enabled || !matchId || inFlight) return;
   detach(
     path,
     (async () => {

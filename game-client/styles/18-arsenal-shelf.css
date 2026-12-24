@@ -172,6 +172,7 @@
 
 #hp-arsenal .ar-skills-shelf { grid-template-columns:minmax(0,1fr); }
 #hp-arsenal .ar-cats { position:static; flex:none; grid-template-columns:repeat(9,minmax(0,1fr)); }
+#hp-arsenal .ar-cats:has(> :last-child:nth-child(8)) { grid-template-columns:repeat(8,minmax(0,1fr)); }
 #hp-arsenal .ar-cat span { max-width:100%; overflow-wrap:anywhere; hyphens:auto; }
 @container shelf (min-width:700px) {
   #hp-arsenal .ar-cat { gap:4px; padding-inline:2px; font-size:clamp(12px,1.22cqw,14px); }
@@ -181,6 +182,8 @@
   #hp-arsenal .ar-cats { grid-template-columns:repeat(20,minmax(0,1fr)); }
   #hp-arsenal .ar-cat { grid-column:span 4; padding-inline:1px; }
   #hp-arsenal .ar-cat:nth-child(n+6) { grid-column:span 5; }
+  #hp-arsenal .ar-cats:has(> :last-child:nth-child(8)) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #hp-arsenal .ar-cats:has(> :last-child:nth-child(8)) .ar-cat { grid-column:auto; }
 }
 .ar-skill-dialog { box-sizing:border-box; width:min(24rem,calc(100vw - 28px)); max-height:min(34rem,84dvh); padding:16px;
   margin:auto; border:1px solid var(--line-hi); border-radius:14px; background:var(--sf-panel,#10222e); color:var(--sf-hi,#ecf8ff); }

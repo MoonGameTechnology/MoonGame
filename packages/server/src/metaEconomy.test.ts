@@ -33,7 +33,7 @@ function setup(onEvent?: MetaEconomyDeps['onEvent'], firstPack = false) {
   const store = new MemoryMetaEconomyStore(arsenal, drops, market);
   market.setEconomy(store);
   const tables = loadDropTables(data);
-  const service = new MetaEconomy({ store, catalog, catalogHistory: loadMetaEconomyCatalogHistory(data), dropTables: tables, now: () => time, onEvent });
+  const service = new MetaEconomy({ store, catalog, cardsEnabled: true, catalogHistory: loadMetaEconomyCatalogHistory(data), dropTables: tables, now: () => time, onEvent });
   const final = (
     matchId = 'match_1',
     overrides: Partial<MatchRewardFacts> = {},
@@ -623,6 +623,54 @@ describe('MetaEconomy season track (2026-11-26)', () => {
     expect(view.overflow).toMatchObject({ xp: season.overflow!.xp, crates: Math.floor(progress.overflowXp! / season.overflow!.xp) });
     expect(view.milestones[0]!.freeReward).toEqual(season.milestones[0]!.free);
     expect((await f.store.read('alice')).materials).not.toEqual(before);
+  });
+});
+
+describe('consumable card pause', () => {
+  it('hides stock, packs and wheel, preserves lots and refuses stale orders before charging', async () => {
+    const f = setup();
+    const { store, catalog, tables: dropTables } = f;
+    await f.credit();
+    await store.transaction(['alice'], async tx => { tx.account('alice').sovereigns = 5000; });
+    const before = await store.read('alice');
+    const paused = new MetaEconomy({ store, catalog, dropTables });
+    const view = await paused.readModel('alice');
+    expect(view.materials.some(m => m.card)).toBe(false);
+    expect(view.materials.some(m => m.id === 'technical_composites')).toBe(true);
+    expect(view.cardWheel).toBeUndefined();
+    expect(view.store?.some(o => o.id.startsWith('cards_'))).toBe(false);
+    expect(JSON.stringify(view.seasons)).not.toContain('meta.card.');
+    const denied = { ok: false, code: 'E_META_OFFER' };
+    expect(await paused.buyOffer('alice', { requestId: 'stale-pack', offerId: 'cards_resources_4h_x3_v2' })).toEqual(denied);
+    expect(await paused.spinWheel('alice', { requestId: 'stale-wheel', kind: 'resources', price: 500 })).toEqual(denied);
+    expect(await paused.applyEntitlement(f.entitlement('stale-ad', 'rewarded_speedup', { source: 'rewarded_ad' })))
+      .toMatchObject({ ok: false, code: 'E_ENTITLEMENT' });
+    expect(await store.read('alice')).toEqual(before);
+    expect((await f.service.readModel('alice')).materials.find(m => m.id === 'card_speed_1h')?.tradable).toBe(100);
+  });
+
+  it('keeps daily XP and substitutes both tracks once without granting cards on resume', async () => {
+    const { store, catalog, tables: dropTables, service } = setup();
+    const season = catalog.seasons[0]!;
+    const day = season.startsAt / DAY + 3;
+    const paused = new MetaEconomy({ store, catalog, dropTables, now: () => day * DAY });
+    const first = await paused.settleActiveDay('alice', day);
+    expect(first.ok && first.receipt.seasonXp).toBe(season.dailyXp);
+    await store.transaction(['alice'], async tx => {
+      const progress = tx.account('alice').season[season.id]!;
+      progress.premium = true;
+      progress.xp = 4 * season.xpPerLevel;
+      progress.claimed.push('premium:2');
+    });
+    const lots = () => store.read('alice').then(a => a.materials);
+    const before = await lots();
+    await paused.settleActiveDay('alice', day + 1);
+    const rewards = (await lots()).slice(before.length);
+    expect(rewards.filter(m => m.materialId === 'technical_composites').map(m => m.quantity)).toEqual([3, 3]);
+    expect(rewards.filter(m => m.materialId === 'control_circuits').map(m => m.quantity)).toEqual([6, 6, 6]);
+    expect((await lots()).some(m => catalog.materials[m.materialId]?.card)).toBe(false);
+    await service.settleActiveDay('alice', day + 1);
+    expect(await lots()).toEqual([...before, ...rewards]);
   });
 });
 

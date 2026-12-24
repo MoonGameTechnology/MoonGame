@@ -1,3 +1,4 @@
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
 import { scientistProgress } from './scientistStock';
 import { scientistTile } from './arsenalScientists';
@@ -150,7 +151,7 @@ export function shelfOf(
   const stock = s.scientistShelf;
   const unlocked = (id: string) => Number(typeof stock === 'object' && !!scientistProgress(stock, id)?.unlocked);
   return [
-    ...(s.view?.materials ?? []).filter((m) => m.tradable + m.soulbound > 0).map((m) => ({
+    ...(s.view?.materials ?? []).filter((m) => (CONSUMABLE_CARDS_ENABLED || !m.card) && m.tradable + m.soulbound > 0).map((m) => ({
       kind: (m.card ? 'card' : 'material') as ShelfKind,
       id: m.id,
       name: t(m.nameKey),
