@@ -1,20 +1,15 @@
-import { clamp, TAU, type Brush } from './regionalBrush';
+import { clamp, TAU, worldArtSeed, type Brush } from './regionalBrush';
 import { WIDTH, HEIGHT, type PlanetNoise } from './planetTexture';
 
 const { abs, sin, cos, atan2, exp, sqrt, round, PI } = Math;
 const looks = ['gasBands', 'gasVortex', 'gasRings'] as const;
 export type GasSurface = (typeof looks)[number];
 
-// Use public world coordinates, not the camera, player or hidden map seed.
-// No draw-order dependency and no consumption of the match RNG.
 export function gasVariant(
   mapId: string | undefined,
   node: { id: string; x: number; y: number },
 ): GasSurface {
-  const key = [mapId, node.id, node.x, node.y].join(':');
-  let hash = 2166136261;
-  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
-  return looks[((hash ^ (hash >>> 16)) >>> 0) % looks.length]!;
+  return looks[worldArtSeed(mapId, node) % looks.length]!;
 }
 
 function atmosphere(speed: number) {

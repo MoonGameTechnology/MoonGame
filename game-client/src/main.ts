@@ -1352,6 +1352,7 @@ initBorderLayer({
 // живёт в `mapSurface.ts` (REFM-235). Контекст кадра, экран, часы и вид голограммы она
 // получает хуками.
 initMapSurface({
+  world: () => s,
   exploring: () => !!s.match.darkFog && s.match.status !== 'ended',
   ctx: () => cx,
   vw: () => VW,

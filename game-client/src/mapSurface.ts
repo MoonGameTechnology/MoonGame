@@ -24,9 +24,11 @@ import { drawRingLights } from './ringLight';
 import { drawRingSpills } from './ringSpill';
 import { LOCK } from './mapPalette';
 import { drawRegionalTerrain } from './regionalArt';
+import { drawEnergyFields, type EnergyWorld } from './energyNexus';
 
 /** Что поверхности карты нужно от игры. */
 export interface MapSurfaceHost {
+  world(): EnergyWorld;
   exploring(): boolean;
   /** Контекст канваса карты. */
   ctx(): CanvasRenderingContext2D;
@@ -82,7 +84,9 @@ export function drawMapSurface(now: number, lod: MapLod): void {
   cx.save();
   cx.setTransform(DPR * mapView.k, 0, 0, DPR * mapView.k, DPR * mapView.tx, DPR * mapView.ty);
   if (provinceGeometry && lod.art > 0) {
-    drawRegionalTerrain(cx, provinceGeometry, sight, lod, hologramTime, holographicMapOn() && !game.exploring());
+    const glass = holographicMapOn() && !game.exploring();
+    drawRegionalTerrain(cx, provinceGeometry, sight, lod, hologramTime, glass);
+    drawEnergyFields(cx, provinceGeometry, game.world(), sight, lod, hologramTime, glass);
   }
   if (holographicMapOn()) {
     // M2.11: границы провинций — живые, как рамка карты, и на тех же часах голограммы
