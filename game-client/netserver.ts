@@ -500,6 +500,8 @@ async function creditMatchXp(
 // dev handshakes are REFUSED (the token is the sole identity — same shape as the
 // production entry). Unset ⇒ the nick+ticket flow stays (LAN playtests, zero setup).
 // One env, both worlds; the client self-configures via GET /auth/status.
+const isolatedAuth = process.env.AUTH_MODE === 'gateway';
+if (process.env.AUTH_MODE && (!isolatedAuth || !pool)) throw Error('E_AUTH_MODE');
 const authCfg = configFromEnv(process.env);
 const securityAudit = securityAuditFromEnv(process.env);
 const AUTH = authCfg.auth !== undefined;
@@ -1611,8 +1613,8 @@ const server = createMultiplayerServer({
       membershipOf: (id) => corpStore.membershipOf(id) });
     // The public AvA feed (AVA-9) — confirmed matchups and results, read-only, no session.
     registerAvaFeed(app, { service: avaService });
-    const vk = AUTH && authCfg.signSession ? vkLoginConfig(process.env) : null;
-    app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ ...publicRegistrationTerms(), vk: !!vk, enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0]) }));
+    const vk = AUTH && vkLoginConfig(process.env);
+    app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ ...publicRegistrationTerms(), vk: !!vk, enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && (isolatedAuth ? process.env.AUTH_DISCORD_ENABLED === '1' : discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0])) }));
     if (AUTH) {
       const onRegistered = async (accountId: string) => {
         try { await registrationRewards.ensure(accountId); }

@@ -434,7 +434,7 @@ Broadcasts are entity-level deltas (changed entities per collection + removed id
 
 ### Password migration and auth process
 
-The production game host with PostgreSQL starts `auth-service.mjs` over private
+The default game host with PostgreSQL starts `auth-service.mjs` over private
 IPC and waits for readiness. The service runs registration, login, reset, session
 renewal and OAuth with its own event loop and a pool of up to four connections.
 The parent validates game sessions and join tickets and closes revoked connections.
@@ -453,3 +453,5 @@ The service runs one password derivation at a time with 16 waiting slots and a
 On a service exit the gateway fails pending requests and restarts the process
 after three seconds. Pending registration challenges and in-memory rate counters
 reset on restart. The game loop and existing sockets stay in the parent.
+
+The [isolated deployment](../deploy/auth.md) uses a separate container, mTLS, Ed25519 session signatures and a dedicated password database.

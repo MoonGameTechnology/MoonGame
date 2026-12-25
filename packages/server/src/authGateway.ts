@@ -1,3 +1,4 @@
+import { authClient } from './authTransport';
 import { fork, type ChildProcess } from 'node:child_process';
 import type { FastifyInstance } from 'fastify';
 import type { AuthApiDeps } from './authApi';
@@ -38,6 +39,8 @@ const routes = [
 ] as const;
 
 export function registerAuthGateway(app: FastifyInstance, hooks: AuthHooks, entry: URL) {
+  if (process.env.AUTH_MODE && process.env.AUTH_MODE !== 'gateway') throw Error('E_AUTH_MODE');
+  const remote = process.env.AUTH_MODE === 'gateway' ? authClient() : null;
   let child: ChildProcess | undefined;
   let closing = false;
   let sequence = 0;
@@ -73,6 +76,7 @@ export function registerAuthGateway(app: FastifyInstance, hooks: AuthHooks, entr
   }
 
   function dispatch(request: AuthRequest): Promise<AuthResponse | undefined> {
+    if (remote) return remote.send(request);
     const service = child;
     if (!service?.connected || pending.size >= 24) return Promise.resolve(undefined);
     return new Promise(resolve => {
@@ -91,6 +95,7 @@ export function registerAuthGateway(app: FastifyInstance, hooks: AuthHooks, entr
   }
 
   app.addHook('onReady', async () => {
+    if (remote) return;
     await new Promise<void>((resolve, reject) => {
       const deadline = setTimeout(() => {
         closing = true;
@@ -104,6 +109,7 @@ export function registerAuthGateway(app: FastifyInstance, hooks: AuthHooks, entr
   app.addHook('onClose', async () => {
     closing = true;
     clearTimeout(restart);
+    remote?.close();
     if (child?.connected) child.disconnect();
   });
   for (const [method, path, limit] of routes) {

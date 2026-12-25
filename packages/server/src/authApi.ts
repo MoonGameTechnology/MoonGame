@@ -45,7 +45,11 @@ export const pwFingerprint = (passHash: string): string =>
 
 /** Password + durable logout nonce; legacy accounts retain their original fingerprint.
  * Reset links deliberately use pwFingerprint alone, so logout cannot cancel recovery. */
-export function sessionFingerprint(user: Pick<UserRecord, 'passHash' | 'sessionNonce'>): string {
+export function sessionFingerprint(user: Pick<UserRecord, 'passHash' | 'sessionNonce' | 'vaulted'>): string {
+  if (user.vaulted || user.passHash.startsWith('vault:')) {
+    const stamp = user.vaulted ? pwFingerprint(user.passHash) : user.passHash.slice(6);
+    return user.sessionNonce ? pwFingerprint(stamp + ':' + user.sessionNonce) : stamp;
+  }
   return pwFingerprint(user.sessionNonce ? `${user.passHash}:${user.sessionNonce}` : user.passHash);
 }
 

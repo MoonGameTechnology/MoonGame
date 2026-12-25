@@ -63,7 +63,7 @@ export async function bundleNetserver({ plugins = [], serverOutfile = outfile } 
   await build({
     entryPoints: ['packages/server/src/databaseAdmin.ts'],
     outfile: 'packages/server/dist/database-admin.mjs',
-    bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg'],
+    bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg', 'fastify', 'nodemailer', 'ws', 'web-push'],
   });
   await build({
     entryPoints: ['scripts/account-erasure.ts'],
