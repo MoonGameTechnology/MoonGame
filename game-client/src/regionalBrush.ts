@@ -5,6 +5,18 @@ export const TAU = Math.PI * 2;
 export const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export const ink = (rgb: string, alpha: number) => 'rgba(' + rgb + ',' + clamp(alpha) + ')';
 
+// Use public world coordinates, not the camera, player or hidden map seed.
+// No draw-order dependency and no consumption of the match RNG.
+export function worldArtSeed(
+  mapId: string | undefined,
+  node: { id: string; x: number; y: number },
+): number {
+  const key = [mapId, node.id, node.x, node.y].join(':');
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
 /** Local, repeatable decoration. No simulation RNG or layout seed is needed. */
 export function noise(seed: number) {
   return (lo = 0, hi = 1) => {

@@ -334,7 +334,7 @@ function generate(seats, cfg) {
   };
   homes.forEach((home, i) => {
     const slot = `slot_${i + 1}`;
-    slots[slot] = { team: slot, spawn: 'fixed', resources: { credits: 300, metal: 300 } };
+    slots[slot] = { team: slot, spawn: 'fixed', resources: { credits: 600, metal: 600 } };
     add(`home_${i + 1}`, home, 'planet', 'empty_space', {
       planetType: 'terran',
       owner: slot,
@@ -517,7 +517,7 @@ function generate(seats, cfg) {
       [null, ['dead_world', 'planet/barren', 'asteroid'], 'empty_space'],
     ],
     hub: () => [
-      [3, ['planet/relic_world', 'dead_world', 'planet/ringworld'], 'deep_void'],
+      [3, ['planet/relic_world', 'dead_world', 'planet/terran'], 'deep_void'],
       [6, ['dead_world', 'asteroid'], 'deep_void'],
       [null, ['dead_world', 'planet/terran', 'asteroid', 'planet/barren'], 'empty_space'],
     ],
@@ -937,10 +937,9 @@ function finish(seats, cfg, g) {
   const ringsHere = new Set(all.map(ringKindOf).filter(Boolean));
   const kinds = missing('kind', data.sectorKinds).filter(
     (k) =>
-      k !== 'empty' &&
-      k !== 'station_site' &&
-      k !== 'fork_station' &&
-      k !== 'void_station' &&
+      !['empty', 'station_site', 'fork_station', 'void_station'].includes(k) &&
+      // Sensor fields and deposits are placed when a match generates its board.
+      !['blind_veil', 'gravity_lens', 'crystal_field'].includes(k) &&
       (!ringKinds.has(k) || ringsHere.has(k)),
   );
   if (kinds.length) fail.push(`kinds ${kinds}`);
@@ -949,8 +948,9 @@ function finish(seats, cfg, g) {
   const terrains = missing('terrain', data.sectors).filter((t) => !isStar(t));
   if (terrains.length) fail.push(`terrains ${terrains}`);
   if (!all.some((s) => s.kind === 'star')) fail.push('no star');
-  if (missing('planetType', data.planetTypes).length)
-    fail.push(`worlds ${missing('planetType', data.planetTypes)}`);
+  // Infected systems are assigned to Swarm hives at match creation.
+  const worlds = missing('planetType', data.planetTypes).filter((t) => t !== 'infected_system');
+  if (worlds.length) fail.push(`worlds ${worlds}`);
   for (const k of ['graveyard', 'debris_field'])
     if (all.filter((s) => s.kind === k).length !== 1) fail.push(`${k} count`);
   const minPair = Math.min(...pair);

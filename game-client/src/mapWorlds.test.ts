@@ -505,6 +505,39 @@ describe('REFM-235 — схема и области', () => {
 });
 
 describe('REFM-235 — туман', () => {
+  it.each(['terran', 'barren', 'oceanic', 'volcanic', 'gas_giant', 'crystalline', 'fortress_world', 'relic_world', 'irradiated'])('shows %s only after discovery and freezes the last identified surface', async (type) => {
+    const { worlds, env, fog, patchPlanet, at } = await boot();
+    const dark = env.nodes.find(n => n.sector === 'planet' && !fog.known(n.id) && !fog.memory.has(n.id))!;
+    const c = at(dark);
+    const paint = vi.spyOn(await import('./planetSurface'), 'drawPlanetSurface').mockReturnValue(true);
+    const draw = () => {
+      paint.mockClear();
+      worlds.drawWorlds(0, LOD());
+      return paint.mock.calls.find(args => near(args[2], c.x) && near(args[3], c.y));
+    };
+    try {
+      patchPlanet(dark.id, { kind: 'planet', planetType: type });
+      expect(draw()).toBeUndefined();
+      env.world = { ...env.world, match: { ...env.world.match, darkFog: true },
+        surveyed: { p1: { [dark.id]: { kind: 'planet', at: 0 } } } };
+      expect(draw()).toBeUndefined();
+      env.world.surveyed!.p1![dark.id] = { kind: 'planet', at: 0, planetType: type };
+      const discovered = draw()?.[7];
+      if (type === 'gas_giant') expect(['gasBands', 'gasVortex', 'gasRings']).toContain(discovered);
+      else expect(discovered).toBe(type);
+      patchPlanet(dark.id, { owner: 'p1' });
+      expect(draw()?.[7]).toBe(discovered);
+      patchPlanet(dark.id, { owner: 'p2' });
+      fog.rememberScan([dark.id]);
+      patchPlanet(dark.id, { planetType: type === 'barren' ? 'terran' : 'barren' });
+      const remembered = draw();
+      expect(remembered?.[5]).toBe(0);
+      expect(remembered?.[7]).toBe(discovered);
+    } finally {
+      paint.mockRestore();
+    }
+  });
+
   it('никогда не виденный — кольцо и «?» только вблизи; на схеме — кольцо схемы', async () => {
     const { worlds, env, fog, frame, node, at } = await boot();
     const dark = env.nodes.find((n) => !fog.known(n.id) && n.sector === 'planet' && !fog.memory.has(n.id))!;

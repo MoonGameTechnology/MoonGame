@@ -1,5 +1,21 @@
 import type { GameModule } from '../kernel/module';
-import type { ResourceBag } from '../data/schemas';
+import type { GameData, PlanetTypeDef, ResourceBag } from '../data/schemas';
+
+// Solo saves retain their original worlds when migrated to a newer catalogue.
+// Match-specific definitions take priority. New maps validate against the catalogue alone.
+const retiredRingworld: PlanetTypeDef = {
+  name: 'Ringworld',
+  baseOutput: { food: 5, credits: 8, energy: 5, metal: 5 },
+  productionBonus: 0.3,
+  productionByResource: {},
+  defenseBonus: 0.1,
+  scoreValue: 60,
+};
+
+export function planetTypeForState(data: GameData, type: string | undefined): PlanetTypeDef | undefined {
+  if (!type) return undefined;
+  return data.planetTypes[type] ?? (type === 'ringworld' ? retiredRingworld : undefined);
+}
 
 interface ProductionArgs {
   planetId?: string;
@@ -31,7 +47,7 @@ export const planetTypeModule: GameModule = {
     api.hook<ResourceBag>('economy.production', (bag, args, h) => {
       const planetId = (args as ProductionArgs).planetId;
       const type = planetId ? h.state.planets[planetId]?.planetType : undefined;
-      const def = type ? h.ctx.data.planetTypes[type] : undefined;
+      const def = planetTypeForState(h.ctx.data, type);
       if (!def) {
         return bag;
       }
@@ -66,7 +82,7 @@ export const planetTypeModule: GameModule = {
       if (!planet || planet.owner !== defender || !planet.planetType) {
         return pool;
       }
-      const def = h.ctx.data.planetTypes[planet.planetType];
+      const def = planetTypeForState(h.ctx.data, planet.planetType);
       return pool + (def?.defenseBonus ?? 0);
     });
   },

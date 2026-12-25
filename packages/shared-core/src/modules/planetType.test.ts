@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createKernel } from '../kernel/kernel';
 import { economyModule } from './economy';
 import { combatModule } from './combat';
-import { planetTypeModule } from './planetType';
+import { planetTypeForState, planetTypeModule } from './planetType';
 import { loadGameData } from '../data/loadGameData';
 import {
   createInitialState,
@@ -197,6 +197,20 @@ describe('planet-type module — ECON-7 passive base output (FND-1, real shipped
     expect(res.credits ?? 0).toBeGreaterThan(0);
     expect(res.food ?? 0).toBeGreaterThan(0);
     expect(res.energy ?? 0).toBeGreaterThan(0);
+  });
+
+  it('retires ringworlds from new maps without changing saved worlds or pinned catalogues', () => {
+    expect(shipped.planetTypes.ringworld).toBeUndefined();
+    const legacy = planetTypeForState(shipped, 'ringworld')!;
+    expect(legacy).toMatchObject({
+      baseOutput: { food: 5, credits: 8, energy: 5, metal: 5 },
+      productionBonus: 0.3, defenseBonus: 0.1, scoreValue: 60,
+    });
+    const pinned = { ...legacy, productionBonus: 0.42 };
+    expect(planetTypeForState({ ...shipped, planetTypes: { ringworld: pinned } }, 'ringworld')).toBe(pinned);
+    const kernel = createKernel([economyModule, planetTypeModule]);
+    const r = okAdvance(kernel.advanceTo(bareWorld('ringworld'), shippedCtx(HOUR)));
+    expect(r.state.players.p1!.resources.food).toBeGreaterThan(0);
   });
 
   it('every shipped planetType carries a non-empty baseOutput (no silently-dead type)', () => {

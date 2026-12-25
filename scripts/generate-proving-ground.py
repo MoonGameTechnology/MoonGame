@@ -190,7 +190,7 @@ CAPITAL = place('open_expanse', -350, 0, kind='planet', planetType='terran', own
 place('open_expanse', 250, 250, kind='dead_world')
 place('open_expanse', -100, -350, kind='empty')
 place('open_expanse', 350, -200, kind='black_hole')
-place('open_expanse', 200, -550, kind='planet', planetType='ringworld')
+place('open_expanse', 200, -550, kind='planet', planetType='terran')
 place('open_expanse', 550, 150, kind='planet', planetType='relic_world')
 # Разломы — шрамы между областями: запирают собой, трасс не несут (M2.6).
 place('open_expanse', -800, -300, kind='rift', terrain='empty_space')

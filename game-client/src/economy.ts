@@ -9,6 +9,7 @@
  * re-exports them for `main.ts` / `netserver.ts` / tests.
  */
 import {
+  planetTypeForState,
   type GameState,
   type Planet,
   type ScheduledEvent,
@@ -189,17 +190,14 @@ export function netIncome(
     if (bombarded.has(p.id)) continue;
     // BAL-19: лимит управления и освоение — доля всего выхода мира.
     const control = held(p);
-    const mult =
-      (1 + (p.planetType ? (data.planetTypes[p.planetType]?.productionBonus ?? 0) : 0)) *
-      bonusMult *
-      control;
+    const ptDef = planetTypeForState(data, p.planetType);
+    const mult = (1 + (ptDef?.productionBonus ?? 0)) * bonusMult * control;
     // Credits are settled per-planet so the civic tax + Tax Office boost mirror the
     // core's economy.production pipeline (taxModule); metal accrues straight to `out`.
     let credits = 0;
     // ECON-7: passive per-type base output, mirrored from the core's planetTypeModule
     // (scaled by the world's richness incl. productionByResource; base credits routed
     // through the tax accumulator so a Tax Office boosts them too).
-    const ptDef = p.planetType ? data.planetTypes[p.planetType] : undefined;
     const ptByRes = ptDef?.productionByResource ?? {};
     for (const res of Object.keys(ptDef?.baseOutput ?? {})) {
       const v = (ptDef!.baseOutput[res] ?? 0) * mult * (1 + (ptByRes[res] ?? 0));
@@ -381,12 +379,9 @@ export function incomeBreakdown(
   for (const p of Object.values(state.planets)) {
     if (p.owner !== playerId || isBombarded(state, p.id, data)) continue;
     const control = held(p);
-    const mult =
-      (1 + (p.planetType ? (data.planetTypes[p.planetType]?.productionBonus ?? 0) : 0)) *
-      bonusMult *
-      control;
+    const ptDef = planetTypeForState(data, p.planetType);
+    const mult = (1 + (ptDef?.productionBonus ?? 0)) * bonusMult * control;
     let credits = 0;
-    const ptDef = p.planetType ? data.planetTypes[p.planetType] : undefined;
     const ptByRes = ptDef?.productionByResource ?? {};
     for (const res of Object.keys(ptDef?.baseOutput ?? {})) {
       const v = (ptDef!.baseOutput[res] ?? 0) * mult * (1 + (ptByRes[res] ?? 0));

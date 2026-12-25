@@ -733,6 +733,11 @@ export const EXPLORATION_SOLO_MIGRATION = after(SPY_STAY_SOLO_MIGRATION, {
   toData: '0.1.118', toDataHash: '0a86f957f652a1', toRules: '1c8fd32e8181ad',
 });
 
+// New layouts replace ringworlds. Saved planets keep their type and use its old stats.
+export const RETIRE_RINGWORLD_SOLO_MIGRATION = after(EXPLORATION_SOLO_MIGRATION, {
+  toData: '0.1.119', toDataHash: '1c2c69d847c66a', toRules: '02c193c713edfe',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -835,4 +840,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLEET_FOLLOW_SOLO_MIGRATION,
   SPY_STAY_SOLO_MIGRATION,
   EXPLORATION_SOLO_MIGRATION,
+  RETIRE_RINGWORLD_SOLO_MIGRATION,
 ];

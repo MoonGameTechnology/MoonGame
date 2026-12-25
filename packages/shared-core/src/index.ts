@@ -657,7 +657,7 @@ export { orbitalModule, BOMBARD_FRACTION } from './modules/orbital';
 export { interceptModule } from './modules/intercept';
 export { captureOnArrivalModule } from './modules/captureOnArrival';
 export { sectorModule } from './modules/sector';
-export { planetTypeModule } from './modules/planetType';
+export { planetTypeForState, planetTypeModule } from './modules/planetType';
 export { pveModule } from './modules/pve';
 export { swarmMemoryModule, STRIKE_KIND } from './modules/swarmMemory';
 export { recalled } from './state/swarmRecall';

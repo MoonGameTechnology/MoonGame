@@ -244,9 +244,9 @@ pair('storm_front', 'storm_front', -700, 550, kind='planet', terrain='solar_flar
 pair('western_expanse', 'eastern_expanse', -1600, -500, kind='planet', planetType='fortress_world')
 pair('western_expanse', 'eastern_expanse', -3150, -500, kind='rift', terrain='empty_space')
 # Axis prizes, equally far from both teams: the expedition's last camp in the
-# graveyard, the ringworld and the spent mines of the depleted node.
+# graveyard, the terran world and the spent mines of the depleted node.
 place('expedition_graveyard', 0, -1600, 'edge', kind='planet', planetType='oceanic')
-place('depleted_node', 0, 1600, 'edge', kind='planet', planetType='ringworld')
+place('depleted_node', 0, 1600, 'edge', kind='planet', planetType='terran')
 spent = [s for s in REGION_SECTORS['depleted_node'] if ROLE.get(s) == 'core']
 sectors[spent[0]].update(kind='planet', planetType='barren')
 sectors[spent[1]].update(planetType='dead_world')

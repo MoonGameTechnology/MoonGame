@@ -22,6 +22,7 @@ import type {
   UnitStack,
 } from '../../packages/shared-core/src/index';
 import {
+  planetTypeForState,
   buildingLevel,
   capitalOf,
   orderLane,
@@ -552,7 +553,7 @@ export function planetPanelHtml(p: Planet): string {
     return station;
   }
   const sec = data.sectors[p.terrain ?? '']?.name ?? p.terrain;
-  const pt = p.planetType ? data.planetTypes[p.planetType] : undefined;
+  const pt = planetTypeForState(data, p.planetType);
   const ptName = pt?.name ?? p.planetType;
   // Province type (the structural kind) — shown so the map's provinces read clearly.
   const kindName = sectorTypeOf(p.id)?.name ?? game.sectorOf(p.id);

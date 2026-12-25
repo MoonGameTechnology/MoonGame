@@ -31,6 +31,7 @@ import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
 import { paintDeadWorld } from './deadWorldArt';
+import { drawPlanetSurface, surfaceFor, preparePlanetSurfaces } from './planetSurface';
 import { drawInfection } from './infectedSkin';
 import { paintConvergence } from './heroBeam';
 import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
@@ -274,6 +275,7 @@ export function prepareWorldArt(): void {
   const colors = new Set([ownerColor(null), ownerColor(game.me())]);
   for (const p of Object.values(game.world().planets)) colors.add(ownerColor(p.owner));
   for (const color of colors) prepareSphere(color);
+  preparePlanetSurfaces();
 }
 
 /**
@@ -644,11 +646,13 @@ export function drawWorlds(now: number, lod: MapLod): void {
       // Terrain is the province's material; retain a precise selectable survey point.
       drawSurveyPoint(cx, c, col);
     } else if (sector === 'planet') {
-      // A transparent rotating wire volume, with no opaque core obscuring its mesh.
       // The visual clock is independent of game speed and freezes on pause/reduced motion.
       const spin = detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0;
-      blitSphere(col, c.x, c.y, R, Math.max(0.65, sphereBloom(lod.scale)), spin);
       const type = stale ? mem?.environment?.planetType : chartOnly ? surveyed(n.id)?.planetType : p.planetType;
+      const opacity = Math.max(0.65, sphereBloom(lod.scale));
+      const surface = surfaceFor(type, s.mapId, n);
+      if (!surface || !drawPlanetSurface(cx, col, c.x, c.y, R, spin, opacity, surface))
+        blitSphere(col, c.x, c.y, R, opacity, spin);
       if (type === 'infected_system') drawInfection(cx, c, R, spin, stale ? 0 : hologramTime);
       blitGlow(col, c.x, c.y, R + 7, showOwner ? 0.08 : 0.035);
 

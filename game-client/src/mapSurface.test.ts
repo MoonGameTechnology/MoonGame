@@ -123,6 +123,7 @@ async function boot() {
   }));
   const surface = await import('./mapSurface');
   surface.initMapSurface({
+    world: () => ({ planets: {} }),
     ctx: () => frame.ctx,
     vw: () => VW,
     vh: () => VH,

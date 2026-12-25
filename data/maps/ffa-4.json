@@ -353,7 +353,7 @@
       },
       "kind": "planet",
       "terrain": "deep_void",
-      "planetType": "ringworld"
+      "planetType": "relic_world"
     },
     "spur": {
       "position": {
