@@ -1,3 +1,4 @@
+import { sessionKeys } from './sessionKeys';
 import { ActionGate } from '@void/action-layer';
 import { isValidActionPayload } from '@void/shared-core';
 import {
@@ -96,47 +97,51 @@ export function configFromEnv(env: NodeJS.ProcessEnv): ServerConfig {
         )
     : undefined;
 
-  // Session tokens: same key, DIFFERENT audience (+ a different pinned typ in auth.ts) —
+  // Session tokens: the isolated issuer uses Ed25519 and a separate audience (+ a different pinned typ in auth.ts) —
   // a session can't be replayed as a join token or vice versa.
+  const keys = sessionKeys(env);
+  const signing = keys ? keys.signing : authSecret ? hmacSecret(authSecret) : undefined;
+  const algorithm = keys ? 'EdDSA' : 'HS256';
+  const verification = {
+    ...(keys ? {} : rotation),
+    key: keys?.key ?? hmacSecret(authSecret ?? ''),
+    algorithms: [algorithm],
+  };
   const sessionAudience = env.AUTH_SESSION_AUDIENCE ?? 'session';
   const sessionTtlSec = Number(env.SESSION_TTL_SEC ?? '') || SESSION_TTL_SEC_DEFAULT;
-  const signSession = authSecret
+  const signSession = signing
     ? (accountId: string, login: string, pwfp: string, authTime?: number): Promise<string> =>
         signSessionToken(
           { accountId, login, pwfp, ...(authTime !== undefined ? { authTime } : {}) },
-          { key: hmacSecret(authSecret), algorithm: 'HS256', issuer, audience: sessionAudience },
+          { key: signing, algorithm, issuer, audience: sessionAudience },
           { ttlSeconds: sessionTtlSec },
         )
     : undefined;
   const verifySession = authSecret
     ? (token: string): Promise<SessionTokenResult> =>
         verifySessionToken(token, {
-          ...rotation,
-          key: hmacSecret(authSecret),
-          algorithms: ['HS256'],
+          ...verification,
           issuer,
           audience: sessionAudience,
         })
     : undefined;
 
-  // Reset tokens: same key again, a THIRD distinct audience (+ the reset+jwt typ) so no
+  // Reset tokens: a THIRD distinct audience (+ the reset+jwt typ) so no
   // token kind can pass for another. The recover route only mounts when RESET_BASE_URL is
   // also set (the emailed link needs an origin to point the client at).
   const resetAudience = env.AUTH_RESET_AUDIENCE ?? 'reset';
-  const signReset = authSecret
+  const signReset = signing
     ? (accountId: string, pwfp: string): Promise<string> =>
         signResetToken(
           { accountId, pwfp },
-          { key: hmacSecret(authSecret), algorithm: 'HS256', issuer, audience: resetAudience },
+          { key: signing, algorithm, issuer, audience: resetAudience },
           { ttlSeconds: RESET_TOKEN_TTL_SEC },
         )
     : undefined;
   const verifyReset = authSecret
     ? async (token: string): Promise<{ accountId: string; pwfp: string } | null> => {
         const r = await verifyResetToken(token, {
-          ...rotation,
-          key: hmacSecret(authSecret),
-          algorithms: ['HS256'],
+          ...verification,
           issuer,
           audience: resetAudience,
           maxTokenAgeSec: RESET_TOKEN_TTL_SEC,

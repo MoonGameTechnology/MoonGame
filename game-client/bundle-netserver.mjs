@@ -42,6 +42,12 @@ export async function bundleNetserver({ plugins = [], serverOutfile = outfile } 
     // остальное (@void/* TS-исходники и игра) вбандливается. Зеркалит packages/server/dev.mjs.
     external: ['nodemailer', 'ws', 'pg', 'fastify', 'web-push'],
   });
+  await build({
+    entryPoints: ['game-client/authService.ts'],
+    outfile: join(dirname(serverOutfile), 'auth-service.mjs'),
+    bundle: true, format: 'esm', platform: 'node', target: 'node22',
+    external: ['nodemailer', 'ws', 'pg', 'fastify', 'web-push'],
+  });
   // M5.3: генератор карт рисует доску в рабочем потоке; поток грузит этот файл рядом с
   // бандлом сервера (`game-client/src/layoutHost.ts`).
   await build({
@@ -57,7 +63,7 @@ export async function bundleNetserver({ plugins = [], serverOutfile = outfile } 
   await build({
     entryPoints: ['packages/server/src/databaseAdmin.ts'],
     outfile: 'packages/server/dist/database-admin.mjs',
-    bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg'],
+    bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg', 'fastify', 'nodemailer', 'ws', 'web-push'],
   });
   await build({
     entryPoints: ['scripts/account-erasure.ts'],

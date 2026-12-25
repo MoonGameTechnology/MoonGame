@@ -344,7 +344,7 @@ seats N players — each gets a homeworld (spread around the neutral `nexus`) an
 ### Accounts on the playable path (SES-2.5)
 
 With `AUTH_JWT_SECRET` set, the game client host runs the FULL account flow — the same
-SE-1.x contour as the production entry: `POST /auth/register` / `/auth/login` (scrypt
+SE-1.x contour as the production entry: `POST /auth/register` / `/auth/login` (Argon2id
 hashes, uniform 401 + decoy timing, per-IP rate limit) hand out a session JWT (days);
 `GET /matches/:id/join` (Bearer) exchanges it for a short-lived join token (15 min);
 the WS handshake then requires `?token=` and REFUSES the nick/ticket dev handshakes.
@@ -431,3 +431,27 @@ Broadcasts are entity-level deltas (changed entities per collection + removed id
 - **Action gate:** ✅ `@void/action-layer` is wired (`MatchRoom.gate`, `GATE=1`): `action.v1` envelopes pass validate → payload schema → authorize → dedup → sequence before the reducer, and bare `action` is refused on a gated room. ✅ the client sends envelopes: `MultiplayerClient` flips to `action.v1` on the `welcome.gated` handshake (strict per-session `clientSeq`, reset on reconnect).
 - **Diffs:** ✅ deltas are sent (full snapshots only on join/resync). Reconnect works via the `welcome`/`state` full snapshot.
 - **Queues:** JavaScript message handling is serialized in one process (per-room actor mailbox on the committed path). ✅ a multi-match registry hosts N isolated matches per process (`RoomRegistry`/`LazyRoomRegistry` with hibernation). ⚠️ multi-instance deployment still needs DB optimistic locking / a cross-process per-match queue.
+
+### Password migration and auth process
+
+The default game host with PostgreSQL starts `auth-service.mjs` over private
+IPC and waits for readiness. The service runs registration, login, reset, session
+renewal and OAuth with its own event loop and a pool of up to four connections.
+The parent validates game sessions and join tickets and closes revoked connections.
+Both processes share the container, database role and signing secret. The in-memory
+test host mounts the same routes in process.
+
+New passwords use Argon2id v19, 32 MiB, three iterations, one lane and a fresh
+16-byte salt. A successful legacy login upgrades scrypt with a conditional update.
+Concurrent password changes take precedence. The changed fingerprint expires old
+sessions, join tickets and reset links. Dormant accounts keep their existing hash.
+After the first Argon2id write, roll back only to a build that can verify both
+formats. Never restore an older password table to undo an application rollout.
+
+The service runs one password derivation at a time with 16 waiting slots and a
+30 ms pause between queued jobs. Overload returns HTTP 503 with Retry-After.
+On a service exit the gateway fails pending requests and restarts the process
+after three seconds. Pending registration challenges and in-memory rate counters
+reset on restart. The game loop and existing sockets stay in the parent.
+
+The [isolated deployment](../deploy/auth.md) uses a separate container, mTLS, Ed25519 session signatures and a dedicated password database.

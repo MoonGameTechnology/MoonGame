@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword, passwordNeedsRehash, PasswordWorkQueue, P
 // not the production cost (which one dedicated case below pins).
 const FAST: ScryptParams = { N: 2 ** 12, r: 8, p: 1 };
 
-describe('SE-1.x · password hashing (scrypt)', () => {
+describe('SE-1.x · password hashing', () => {
   it('round-trips: a hashed password verifies, a wrong one does not', async () => {
     const stored = await hashPassword('correct horse battery', FAST);
     expect(await verifyPassword('correct horse battery', stored)).toBe(true);
@@ -47,17 +47,21 @@ describe('SE-1.x · password hashing (scrypt)', () => {
     }
   });
 
-  it('default production cost derives successfully (maxmem headroom is sufficient)', async () => {
+  it('uses Argon2id with a fresh salt and fixed production cost', async () => {
     const stored = await hashPassword('production cost check');
-    expect(stored.startsWith('scrypt$32768$8$3$')).toBe(true);
+    expect(stored.startsWith('$argon2id$v=19$m=32768,t=3,p=1$')).toBe(true);
+    expect(await hashPassword('production cost check')).not.toBe(stored);
+    expect(passwordNeedsRehash(stored)).toBe(false);
+    expect(await verifyPassword('wrong', stored)).toBe(false);
+    expect(await verifyPassword('production cost check', stored.replace('32768', '999999'))).toBe(false);
     expect(await verifyPassword('production cost check', stored)).toBe(true);
   });
 
-  it('upgrades the legacy p=1 profile without downgrading stronger profiles', () => {
+  it('migrates every scrypt profile', () => {
     expect(passwordNeedsRehash('scrypt$32768$8$1$salt$key')).toBe(true);
-    expect(passwordNeedsRehash('scrypt$32768$8$3$salt$key')).toBe(false);
-    expect(passwordNeedsRehash('scrypt$65536$8$2$salt$key')).toBe(false);
-    expect(passwordNeedsRehash('scrypt$131072$8$1$salt$key')).toBe(false);
+    expect(passwordNeedsRehash('scrypt$32768$8$3$salt$key')).toBe(true);
+    expect(passwordNeedsRehash('scrypt$65536$8$2$salt$key')).toBe(true);
+    expect(passwordNeedsRehash('scrypt$131072$8$1$salt$key')).toBe(true);
   });
 
   it('bounds active and waiting password work and releases capacity after failures', async () => {

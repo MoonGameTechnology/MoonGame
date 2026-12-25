@@ -30,6 +30,12 @@ BEGIN
     REVOKE ALL ON public.account_deletions FROM vd_runtime;
     GRANT SELECT, INSERT ON public.account_deletions TO vd_runtime;
   END IF;
+  IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='public.users'::regclass
+             AND conname='auth_vault_refs') THEN
+    REVOKE ALL ON public.users, public.account_deletions FROM vd_runtime;
+    GRANT SELECT ON public.users, public.account_deletions TO vd_runtime;
+    GRANT UPDATE(auth_row_lock) ON public.users TO vd_runtime;
+  END IF;
   IF to_regprocedure('public.protect_match_ruleset()') IS NOT NULL THEN
     ALTER FUNCTION public.protect_match_ruleset() OWNER TO vd_schema;
   END IF;

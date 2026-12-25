@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { spawn } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
@@ -15,6 +15,26 @@ const run = promisify(execFile);
 beforeAll(async () => {
   await run(process.execPath, ['game-client/bundle-netserver.mjs']);
 }, 30_000);
+
+it('serves auth over private IPC without a public listener or a live database', async () => {
+  const auth = fork('packages/server/dist/auth-service.mjs', [], {
+    execArgv: [],
+    env: { AUTH_JWT_SECRET: randomUUID(), DATABASE_URL: 'postgresql://localhost:1/unreachable_test' },
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  const exited = once(auth, 'exit');
+  try {
+    expect((await once(auth, 'message'))[0]).toEqual({ ready: true });
+    const answer = once(auth, 'message');
+    auth.send({ id: 1, method: 'GET', url: '/auth/registration/captcha', ip: '127.0.0.1' });
+    const [response] = await answer;
+    expect(response).toMatchObject({ id: 1, status: 503 });
+    expect(JSON.parse(response.body)).toEqual({ error: 'E_REGISTRATION_MAIL_UNAVAILABLE' });
+  } finally {
+    if (auth.connected) auth.disconnect();
+    await exited;
+  }
+}, 10_000);
 
 it.each([undefined, 'unreachable'])('the actual production entry refuses incomplete configuration before touching storage: %s', async (database) => {
   const env = {
