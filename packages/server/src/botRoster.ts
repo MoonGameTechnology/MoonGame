@@ -414,7 +414,8 @@ export class PostgresBotRosterStore implements BotRosterStore {
     await this.withLock(async (client) => {
       // Registration and seat claims cannot race the cosmetic rename. Lock before
       // reading identities, and change roster + all exact owned seats atomically.
-      await client.query('LOCK TABLE users, seats IN SHARE ROW EXCLUSIVE MODE');
+      await client.query('SELECT pg_advisory_xact_lock(144731, 72)');
+      await client.query('LOCK TABLE seats IN SHARE ROW EXCLUSIVE MODE');
       const rows = await client.query<{ id: string; login: string }>(
         'SELECT id, login FROM bot_roster_identities',
       );

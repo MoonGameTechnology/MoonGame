@@ -203,7 +203,9 @@ export interface UserRecord {
   /** The login as the user typed it at registration (display form). Uniqueness is
    *  CASE-INSENSITIVE — `Vasya` and `vasya` are the same account. */
   login: string;
-  /** Password hash in the self-describing `scrypt$…` format (see password.ts). */
+  /** The issuer hydrated a credential reference from the isolated database. */
+  vaulted?: true;
+  /** Self-describing password hash or opaque game-side reference. */
   passHash: string;
   /** Durable logout-all nonce. Empty on accounts predating revocation. */
   sessionNonce?: string;

@@ -67,7 +67,7 @@ const DML = 'vd_runtime';
 /** DDL identifiers cannot be bound as $1. Ask PostgreSQL to quote %I/%L through
  * parameterized format(), then execute that statement on the SAME transaction client.
  * Templates are fixed internal literals; no caller SQL or raw value interpolation. */
-async function executeDdl(
+export async function executeDdl(
   client: PoolClient,
   template: string,
   parameters: readonly string[],
@@ -81,7 +81,7 @@ async function executeDdl(
 
 /** PostgreSQL SCRAM verifier (RFC 5802). Hex credentials are already SASLprep-safe.
  * Keep the plaintext password out of ALTER ROLE statements and database error logs. */
-function passwordVerifier(password: string): string {
+export function passwordVerifier(password: string): string {
   const salt = randomBytes(16);
   const salted = pbkdf2Sync(password, salt, 4096, 32, 'sha256');
   const clientKey = createHmac('sha256', salted).update('Client Key').digest();
@@ -123,7 +123,10 @@ export async function prepareRuntimeDatabase(pool: Pool, env: NodeJS.ProcessEnv)
       'SELECT required FROM account_erasure_guard WHERE id=1',
     );
     if (erasure.rows[0]?.required !== false) throw Error('E_ERASURE_RESTORE_REQUIRED');
-    if (env.DB_REQUIRE_LEAST_PRIVILEGE === '1') {
+    const isolated = env.AUTH_MODE === 'gateway';
+    const mode = await pool.query("SELECT EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.users'::regclass AND conname='auth_vault_refs') AS isolated");
+    if (mode.rows[0]?.isolated !== isolated) throw Error('E_AUTH_MODE');
+    if (isolated || env.DB_REQUIRE_LEAST_PRIVILEGE === '1') {
       if (env.DB_AUTO_MIGRATE !== '0') throw new Error('E_DB_RUNTIME_ROLE');
       const { rows } = await pool.query<{ unsafe: boolean }>(`
         SELECT r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
@@ -147,9 +150,10 @@ export async function prepareRuntimeDatabase(pool: Pool, env: NodeJS.ProcessEnv)
       );
       if (revision[0]?.fingerprint !== schemaFingerprint()) throw new Error('E_DB_SCHEMA_REVISION');
       for (const table of APP_TABLES) {
-        const maintenance = table === 'account_erasure_guard' || table === 'account_deletions';
+        const restricted = isolated && (table === 'users' || table === 'account_deletions');
+        const maintenance = restricted || table === 'account_erasure_guard' || table === 'account_deletions';
         const required =
-          table === 'account_erasure_guard'
+          restricted || table === 'account_erasure_guard'
             ? ['SELECT']
             : table === 'account_deletions'
               ? ['SELECT', 'INSERT']
@@ -162,7 +166,7 @@ export async function prepareRuntimeDatabase(pool: Pool, env: NodeJS.ProcessEnv)
         if (!all[0]?.ok) throw new Error('E_DB_RUNTIME_ROLE');
         if (maintenance) {
           const forbidden =
-            table === 'account_erasure_guard'
+            restricted || table === 'account_erasure_guard'
               ? 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
               : 'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER';
           const check = await pool.query<{ unsafe: boolean }>(
@@ -224,6 +228,8 @@ async function grantData(client: PoolClient): Promise<void> {
   await client.query('REVOKE ALL ON account_erasure_guard, account_deletions FROM vd_runtime');
   await client.query('GRANT SELECT ON account_erasure_guard TO vd_runtime');
   await client.query('GRANT SELECT, INSERT ON account_deletions TO vd_runtime');
+  const vault = await client.query("SELECT EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.users'::regclass AND conname='auth_vault_refs') AS enabled");
+  if (vault.rows[0]?.enabled) await restrictGameIdentity(client);
   // Only sequences owned by our tables, never sequences belonging to another application.
   const { rows } = await client.query<{ name: string }>(
     `
@@ -380,4 +386,14 @@ export async function retireDatabaseLogin(pool: Pool, value: string | undefined)
   } finally {
     client.release();
   }
+}
+
+// A column constrained to NULL allows SELECT FOR UPDATE on the account
+// without granting the game permission to change any identity field.
+export async function restrictGameIdentity(client: PoolClient) {
+  await client.query(`
+    REVOKE ALL ON users, account_deletions FROM vd_runtime;
+    GRANT SELECT ON users, account_deletions TO vd_runtime;
+    GRANT UPDATE(auth_row_lock) ON users TO vd_runtime;
+  `);
 }
