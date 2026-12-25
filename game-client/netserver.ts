@@ -3,9 +3,9 @@ import { privateMatches } from '../packages/server/src/privateMatches';
 import { registerMailbox } from '../packages/server/src/accountMail';
 import { corpFoundingReader } from '../packages/server/src/corpFounding';
 import { officialRewardPolicy } from '../packages/server/src/matchRewardPolicy';
-import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
+import { vkLoginConfig } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
-import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
+import { discordOAuthEnabled } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { soloCapabilities } from '../packages/server/src/accountCreationRoles';
@@ -38,7 +38,8 @@ import { corporateEndpoint, registerCorporateGateway, registerCorporateMaintenan
 import { corporateRemote } from '../packages/server/src/corporateRemote';
 import { securityAuditFromEnv } from '../packages/server/src/securityAudit';
 import { readAssetDir } from '../packages/server/src/staticAssets';
-import { recoveryMailer } from '../scripts/recoveryMailer';
+import { mountAuthRoutes } from './authRoutes';
+import { registerAuthGateway } from '../packages/server/src/authGateway';
 import { prepareRuntimeDatabase } from '../packages/server/src/databaseSecurity';
 import { checkProductionReadiness } from '../packages/server/src/serverConfig';
 import { registerCorpApi } from '../packages/server/src/corpApi';
@@ -145,9 +146,6 @@ import {
   PostgresReceiptStore,
   PostgresFriendStore,
   PostgresUserStore,
-  registerAuthApi,
-  mailerFromEnv,
-  authRateFromEnv,
   registerAdminApi,
   adminLoginsFromEnv,
   kickSeat,
@@ -496,7 +494,7 @@ async function creditMatchXp(
 }
 
 // Accounts on the PLAYABLE path (SES-2.5): with AUTH_JWT_SECRET set, the full account
-// contour switches on — POST /auth/register + /auth/login (scrypt, uniform-401,
+// contour switches on — POST /auth/register + /auth/login (Argon2id, uniform-401,
 // per-IP limits) hand out a session JWT; GET /matches/:id/join exchanges it for a
 // short-lived join token; the WS handshake then requires `?token=` and the nick/ticket
 // dev handshakes are REFUSED (the token is the sole identity — same shape as the
@@ -1621,45 +1619,15 @@ const server = createMultiplayerServer({
         catch { process.stderr.write(`registration reward deferred for ${accountId}\n`); }
         await grantStarterArsenal(arsenalStore, accountId, starterArsenal, Date.now());
       };
-      // Register/login (SE-1.x contour, shared with the production entry): scrypt
-      // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
-      // session JWT the join route below authenticates.
-      const authMail = mailerFromEnv();
-      const verifyRegistration = registerAuthApi(app, {
-        verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
-        securityAudit,
-        users: userStore,
-        onRegistered,
-        sendRecoveryMail: recoveryMailer(authMail),
-        registrationMail: authMail ?? null,
-        signSession: authCfg.signSession!,
-        verifySession: authCfg.verifySession!,
-        accountDeletionEnabled: !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1',
-        onSessionsRevoked: async (accountId) => {
+      const hooks = {
+        registered: onRegistered, audit: securityAudit,
+        revoked: async (accountId: string) => {
           revokeAccountConnections(registry, accountId);
           await pushStore.revokeAndroid(accountId);
         },
-        // Новый пароль закрывает открытые игровые сокеты аккаунта во всех партиях.
-        onPasswordChanged: async (accountId) => {
-          revokeAccountConnections(registry, accountId);
-          await pushStore.revokeAndroid(accountId);
-        },
-        // Плейтест на десять человек часто приходит с ОДНОГО адреса (общий Wi-Fi, NAT
-        // оператора), а первый вход стоит двух запросов — поэтому потолок задаётся
-        // окружением, а не только дефолтом (`AUTH_RATE_MAX`/`AUTH_RATE_WINDOW_MS`).
-        ...authRateFromEnv(process.env),
-        // Recovery (/auth/recover + /auth/reset) mounts only when RESET_BASE_URL points the
-        // emailed link at this deployment's origin, with verified SMTP delivery.
-        ...(authCfg.signReset && authCfg.verifyReset && authCfg.resetBaseUrl
-          ? {
-              signReset: authCfg.signReset,
-              verifyReset: authCfg.verifyReset,
-              resetBaseUrl: authCfg.resetBaseUrl,
-            }
-          : {}),
-      });
-      if (vk) registerVkLogin(app, vk, userStore, authCfg.signSession!);
-      mountDiscordOAuth(app, { verifyRegistration, users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
+      };
+      if (pool) registerAuthGateway(app, hooks, new URL('./auth-service.mjs', import.meta.url));
+      else mountAuthRoutes(app, userStore, hooks, false);
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».
