@@ -233,6 +233,38 @@ export type MetaSeasonDefinition = MetaEconomyCatalog['seasons'][number];
 export type MetaSeasonGrant = MetaSeasonDefinition['milestones'][number]['free'];
 export type MetaStoreOffer = MetaEconomyCatalog['store']['offers'][string];
 
+// A release overlay on the validated edition. Leave saved lots, claim keys and receipts intact.
+export function withoutConsumableCards(catalog: MetaEconomyCatalog): MetaEconomyCatalog {
+  const hasCards = (row: { materials?: Record<string, number> }) =>
+    Object.keys(row.materials ?? {}).some(id => catalog.materials[id]?.card);
+  const live = structuredClone(catalog);
+  for (const [id, material] of Object.entries(live.materials)) {
+    if (material.card) delete live.materials[id];
+  }
+  delete live.store.cardWheel;
+  live.rewards.activeDayCards = {};
+  for (const [id, offer] of Object.entries(live.store.offers)) {
+    if (hasCards(offer)) delete live.store.offers[id];
+  }
+  for (const [id, product] of Object.entries(live.commerce.products)) {
+    if (hasCards(product)) delete live.commerce.products[id];
+  }
+  // Mirror the normal material levels on each track. View and settlement use the same grant.
+  const substitute = (grant: MetaSeasonGrant, premium: boolean): MetaSeasonGrant =>
+    !hasCards(grant) ? grant : {
+      labelKey: 'meta.reward.materials',
+      materials: premium ? { control_circuits: 6 } : { technical_composites: 3 },
+    };
+  for (const season of live.seasons) {
+    for (const level of season.milestones) {
+      level.free = substitute(level.free, false);
+      level.premium = substitute(level.premium, true);
+    }
+    if (season.overflow) season.overflow.reward = substitute(season.overflow.reward, false);
+  }
+  return live;
+}
+
 /** Meta content is independent of the deterministic match bundle and validated at boot. */
 export function parseMetaEconomyCatalog(
   raw: unknown,

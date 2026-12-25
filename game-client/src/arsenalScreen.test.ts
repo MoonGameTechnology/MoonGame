@@ -180,7 +180,28 @@ describe('арсенал — имена и источники', () => {
   });
 });
 
+// Keep the full shelf tests for re-enabling, and exercise an old inventory during the pause.
+const release = vi.hoisted(() => ({ cards: true }));
+vi.mock('../../packages/protocol/src/matchPurchases', () => ({
+  get CONSUMABLE_CARDS_ENABLED() { return release.cards; },
+  MATCH_PURCHASES_ENABLED: false,
+}));
+
 describe('арсенал — список', () => {
+  it('на паузе скрыты раздел карточек, плитки и старые подробности', () => {
+    release.cards = false;
+    try {
+      const old = state({ view: withCards(), category: 'cards', tab: 'stock', stock: 'card_speed_1h' });
+      const html = arsenalHtml(old);
+      expect(html).not.toContain('data-ar-cat="cards"');
+      expect(html).not.toContain('data-ar-stock="card_');
+      expect(html).toContain('data-ar-cat="materials"');
+      expect(arsenalDetailHtml(old)).toBe('');
+    } finally {
+      release.cards = true;
+    }
+  });
+
   const cards = (): MetaEconomyView['materials'] => [
     { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 3, soulbound: 2, card: { kind: 'speedup', hours: 1 } },
     { id: 'card_speed_15m', nameKey: 'meta.card.speed_15m', tradable: 0, soulbound: 0, card: { kind: 'speedup', hours: 0.25 } },
@@ -215,7 +236,7 @@ describe('арсенал — список', () => {
   it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
     const html = arsenalHtml(state({ view: withCards() }));
     expect(html).toContain('<h2><small>Коллекция аккаунта</small>Арсенал</h2>');
-    expect(html).toContain('data-ar-search value="" placeholder="Модуль, корабль, герой или карточка"');
+    expect(html).toContain('data-ar-search value="" placeholder="Поиск по Арсеналу"');
     expect(html).toContain('Цифра в углу: сколько у вас.');
     const dock = html.slice(html.indexOf('<nav class="ar-cats"'));
     expect(dock.match(/data-ar-cat="([a-z]+)"/g)).toEqual(
@@ -296,7 +317,7 @@ describe('арсенал — список', () => {
       'data-ar-sign-in',
     );
     expect(arsenalHtml(state({ guest: true, view: null, category: 'cards' }))).toContain(
-      'Карточки и материалы видны после входа.',
+      'Материалы видны после входа.',
     );
   });
 

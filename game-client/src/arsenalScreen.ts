@@ -1,3 +1,4 @@
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { materialArt } from './collectionArt';
 import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml, currencyIcon } from './currencyIcons';
@@ -232,6 +233,7 @@ function statusHtml(st: { text: string; error: boolean } | null, retry = false):
 /** The whole tab, laid out like the auction: head with the wallet, the search line, the goal
  *  (or guest) card, one grid of tiles, on a wide tab the detail beside it, the dock below. */
 export function arsenalHtml(s: ArsenalState): string {
+  if (!CONSUMABLE_CARDS_ENABLED && s.category === 'cards') s = { ...s, category: 'all' };
   const category = s.category ?? 'all';
   const entries = shownEntries(s);
   const tiles = entries.map((entry, i) => {

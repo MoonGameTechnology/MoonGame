@@ -38,7 +38,7 @@ import {
   type GameState,
   type QueueRef,
 } from '@void/shared-core';
-import { MATCH_PURCHASES_ENABLED, MAX_QUEUE_SPEEDUP_HOURS, type MatchRulesCatalog } from '@void/protocol';
+import { CONSUMABLE_CARDS_ENABLED, MATCH_PURCHASES_ENABLED, MAX_QUEUE_SPEEDUP_HOURS, type MatchRulesCatalog } from '@void/protocol';
 import type { Identity } from './matchApi';
 import { metaEconomyFingerprint } from './metaEconomy';
 import type { MatchQuote, MatchReplay, MatchSovereignLedger } from './matchSovereigns';
@@ -61,6 +61,7 @@ export interface SpeedupRooms {
 
 export interface MatchSpeedupApiDeps {
   purchasesEnabled?: boolean;
+  cardsEnabled?: boolean;
   ledger: MatchSovereignLedger;
   /** A card of the meta catalog (TEC-6): what it does and for how many hours; `null` — the
    *  id is not a card. Without it the card route is not mounted. */
@@ -246,7 +247,11 @@ async function pay(
       ? await deps.ledger.spendCard(who.accountId, {
           ...request,
           cardId: order.card,
-          check: () => cardCheck(room.state, seat, order, room.liveContext()),
+          // A paid request can still reconcile through the ledger. Gate every new debit,
+          // including in rooms whose original rules allow cards.
+          check: () => (deps.cardsEnabled ?? CONSUMABLE_CARDS_ENABLED)
+            ? cardCheck(room.state, seat, order, room.liveContext())
+            : 'E_NOT_AVAILABLE',
         })
       : await deps.ledger.spend(who.accountId, {
           ...request,

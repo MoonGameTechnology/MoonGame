@@ -29,6 +29,7 @@ type Submit = SpeedupRoom['submitServerAction'];
 async function fixture(
   options: {
     purchasesEnabled?: boolean;
+    cardsEnabled?: boolean;
     fixedResourceCards?: boolean;
     sovereigns?: number;
     goldActions?: boolean;
@@ -73,6 +74,7 @@ async function fixture(
   const app = Fastify();
   apps.push(app);
   registerMatchSpeedupApi(app, {
+    get cardsEnabled() { return options.cardsEnabled ?? true; },
     get purchasesEnabled() { return options.purchasesEnabled ?? true; },
     ledger: new MatchSovereignLedger(store),
     identify: async (request) => {
@@ -356,6 +358,23 @@ describe('POST /matches/:id/resources (TEC-4)', () => {
 });
 
 describe('POST /matches/:id/card (TEC-6)', () => {
+
+  it('pauses both kinds in an existing match without spending stock or changing the room', async () => {
+    const options = { cardsEnabled: true, goldActions: true };
+    const f = await fixture(options);
+    options.cardsEnabled = false;
+    const before = structuredClone(f.room.state);
+    for (const order of [
+      useCard('card_speed_1h', { kind: 'construction', seq: f.seq }, 'paused-speed'),
+      useCard('card_resources_4h', { resource: 'metal' }, 'paused-metal'),
+    ]) {
+      await f.giveCards(order.cardId, 2);
+      const res = await f.post(order, 'Pilot', 'm1', 'card');
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'E_NOT_AVAILABLE' }]);
+      expect(await f.cards(order.cardId)).toBe(2);
+    }
+    expect(f.room.state).toEqual(before);
+  });
 
   it('a wheel card delivers only its specified resource and replays without a second spend', async () => {
     const f = await fixture({ purchasesEnabled: false });

@@ -23,6 +23,7 @@
  * а не «осталось −3ч».
  */
 
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { t } from '../../localization/runtime';
 import type { VictoryConfig } from '../../packages/shared-core/src/index';
 
@@ -85,6 +86,7 @@ export function rowAction(tab: MatchTab, status?: string): RowAction {
 
 /** The flag describes permission for press accounts, not an active broadcast. */
 export function matchTerms(terms: NonNullable<import('../../packages/protocol/src/index').MatchSummary['entryTerms']>): string {
+  if (!CONSUMABLE_CARDS_ENABLED) return t(terms.press ? 'entry.press.on' : 'entry.press.off');
   return [terms.cards ? t('entry.cards.on') : t('entry.cards.off'),
     terms.press ? t('entry.press.on') : t('entry.press.off')].join(' · ');
 }

@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import type { CommerceOffer } from '@void/protocol';
+import { CONSUMABLE_CARDS_ENABLED, type CommerceOffer } from '@void/protocol';
 
 export const COMMERCE_CATALOG_VERSION = 'meta-v0.3';
-export const COMMERCE_PRODUCTS = [
+const PRODUCTS = [
   'supply_personal',
   'module_shield_booster',
   'frontier_fleet_premium',
@@ -15,7 +15,10 @@ export const COMMERCE_PRODUCTS = [
   'sovereigns_3125',
   'sovereigns_7800',
 ] as const;
-export type CommerceProductId = (typeof COMMERCE_PRODUCTS)[number];
+export type CommerceProductId = (typeof PRODUCTS)[number];
+export const commerceProductEnabled = (id: string): boolean =>
+  CONSUMABLE_CARDS_ENABLED || id !== 'rewarded_speedup';
+export const COMMERCE_PRODUCTS = PRODUCTS.filter(commerceProductEnabled);
 
 /** Sovereign packs ◆: base amount and the gift on top (`data/metaEconomy.json` mirrors it). */
 const SOVEREIGN_PACKS: Partial<Record<CommerceProductId, [number, number]>> = {

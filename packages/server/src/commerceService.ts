@@ -5,7 +5,7 @@ import type {
   EntitlementCommandV1,
   EntitlementReceipt,
 } from '@void/protocol';
-import { commerceOffers } from './commerceCatalog';
+import { commerceProductEnabled, commerceOffers } from './commerceCatalog';
 import { hashEntitlementCommand, type CommerceEntitlementService } from './commerceTransport';
 import {
   isRevocation,
@@ -61,6 +61,7 @@ export class CommerceService {
         throw Error('E_COMMERCE_CONFIG');
       this.providers.set(provider.id, provider);
       for (const configured of provider.offers) {
+        if (!commerceProductEnabled(configured.productId)) continue;
         const offer = commerceOffers().find((row) => row.productId === configured.productId);
         if (!offer || this.products.has(configured.productId)) throw Error('E_COMMERCE_CONFIG');
         if (offer.source === 'payment') {

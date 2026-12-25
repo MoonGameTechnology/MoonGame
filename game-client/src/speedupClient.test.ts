@@ -7,7 +7,7 @@ const walletChanged = vi.fn();
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('./toastStack', () => ({ queueNotice: (msg: string) => toasts.push(msg) }));
 
-import { cardStock, refreshCardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
+import { cardsAvailable, cardStock, refreshCardStock, requestCard, requestSpeedup, setSpeedupAuth, speedupPaid } from './speedupClient';
 
 type Reply = { status: number; body: Record<string, unknown> } | 'network';
 let replies: Reply[] = [];
@@ -212,4 +212,27 @@ describe('speedup client (TEC-3.2)', () => {
 });
 
 // Exercise the retained opt-in behaviour independently of the release switch.
-vi.mock('../../packages/protocol/src/matchPurchases', () => ({ MATCH_PURCHASES_ENABLED: true }));
+const release = vi.hoisted(() => ({ cards: true }));
+vi.mock('../../packages/protocol/src/matchPurchases', () => ({
+  MATCH_PURCHASES_ENABLED: true,
+  get CONSUMABLE_CARDS_ENABLED() { return release.cards; },
+}));
+
+it('during the pause an existing match cannot fetch card stock or send new card orders', async () => {
+  release.cards = false;
+  try {
+    net.match = 'paused-match';
+    const auth = vi.fn(async () => ({ base: 'https://host', token: 'tok' }));
+    setSpeedupAuth(auth);
+    expect(cardsAvailable()).toBe(false);
+    expect(await refreshCardStock()).toBe(false);
+    expect(cardStock()).toEqual([]);
+    requestCard('card_speed_1h', { kind: 'construction', seq: 4 }, 1);
+    requestCard('card_resources_1h', { resource: 'metal' }, 1);
+    await settle();
+    expect(auth).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
+  } finally {
+    release.cards = true;
+  }
+});

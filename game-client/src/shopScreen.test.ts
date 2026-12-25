@@ -172,6 +172,19 @@ const corp = (head: boolean, owned: string[] = [], active = 'standard'): MetaCor
 });
 
 describe('магазин — разметка', () => {
+  it('при старом каталоге скрывает барабан и наборы карточек, оставляет материалы', () => {
+    const old = view({
+      cardWheel: { price: 500 } as MetaEconomyView['cardWheel'],
+      materials: [...view().materials, { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 1, soulbound: 0, card: { kind: 'speedup', hours: 1 } }],
+      store: [...STORE, { id: 'cards_speed_1h_x5_v2', category: 'materials', price: 1500, bought: 0, materials: { card_speed_1h: 5 } }],
+    });
+    const html = shopHtml(state({ tab: 'materials', view: old }));
+    expect(html).not.toContain('data-sh-tab="wheel"');
+    expect(html).not.toContain('cards_speed_1h_x5_v2');
+    expect(html).toContain('data-sh-tab="materials"');
+    expect(shopHtml(state({ tab: 'wheel', view: old }))).not.toContain('data-sh-spin');
+  });
+
   it.each([true, false])('Суверены: вместо фиатных предложений заглушка (wide=%s)', (wide) => {
     const s = state({ wide, pick: 'sovereigns_100', confirm: true,
       offers: OFFERS.map(o => ({ ...o, available: true, unavailableReason: undefined })) });

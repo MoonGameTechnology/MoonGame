@@ -189,15 +189,8 @@ try {
           'both shop columns and their contents fit the full phone width');
       }
       await page.click('#hp-shop [data-sh-tab="materials"]');
-      for (const [id, price] of [
-        ['cards_speed_1h_x5_v2', 1500],
-        ['cards_speed_8h_v2', 2400],
-        ['cards_resources_4h_x3_v2', 3000],
-      ]) {
-        const card = page.locator(`#hp-shop [data-sh-pick="${id}"]`);
-        assert.equal(await card.locator('.sh-sov').textContent(), price.toLocaleString('ru-RU'));
-        assert.doesNotMatch(await card.locator('.sh-nm').textContent(), /shop\.offer/);
-      }
+      await page.locator('#hp-shop [data-sh-pick="materials_personal"]').waitFor();
+      assert.equal(await page.locator('#hp-shop [data-sh-tab="wheel"], #hp-shop [data-sh-pick^="cards_"], #hp-shop [data-sh-pick="rewarded_speedup"]').count(), 0);
       await page.click('#hp-shop [data-sh-tab="styles"]');
       const clipped = await page.$$eval('#hp-shop :is(.sh-tabs,.sh-tab)', (els) =>
         els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));

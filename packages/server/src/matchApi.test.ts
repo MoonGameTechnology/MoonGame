@@ -194,7 +194,7 @@ describe('SV-2.4 · match API', () => {
     const caps = await app.inject({ method: 'GET', url: '/matches/capabilities' });
     expect(caps.json()).toEqual({
       canCreate: true,
-      settings: { speeds: [1, 4, 24], defaultSpeed: 24, goldActions: true },
+      settings: { speeds: [1, 4, 24], defaultSpeed: 24 },
     });
     expect(seen).toHaveLength(1);
     await app.close();
