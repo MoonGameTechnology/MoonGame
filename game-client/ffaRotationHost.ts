@@ -21,6 +21,7 @@ export async function startFfaRotation(
   registry: MatchRegistry,
   hosted: Host[],
   create: (id: string, map: RotationMap) => Promise<void>,
+  automatic: boolean,
 ) {
   let active: Promise<void> | undefined;
   let stopped = false;
@@ -87,7 +88,8 @@ export async function startFfaRotation(
     );
     for (const row of rows) api.room(row.match_id);
   }
-  const timer = pool ? setInterval(tick, 15_000).unref() : undefined;
+  // Pausing creation must preserve the real-time join deadline on restored rooms.
+  const timer = pool && automatic ? setInterval(tick, 15_000).unref() : undefined;
   return async () => {
     stopped = true;
     clearInterval(timer);
