@@ -40,7 +40,7 @@ export const LEGACY_FIRST_MATCH_ID = 'proto';
 export interface BootRosterInput {
   /** Что стор считает живым: `MatchStore.ongoingMatchIds()`. */
   stored: readonly string[];
-  /** Сколько партий завести, если стор пуст (`MATCHES=N`). */
+  /** Сколько партий завести, если стор пуст. Ноль отключает засев. */
   seedCount: number;
 }
 
@@ -57,6 +57,7 @@ export function bootRoster(input: BootRosterInput): BootRoster {
     // Правило 1 и 3: что durable — то и поднимаем, в порядке стора. Правило 4: не режем.
     return { raise: [...input.stored], seeded: [] };
   }
+  if (input.seedCount === 0) return { raise: [], seeded: [] };
   const n = Math.max(1, Math.min(MAX_HOSTED_MATCHES, Math.floor(input.seedCount) || 1));
   // Стор пуст, поэтому занятыми номерами могут быть только засеянные здесь же.
   const seeded = [LEGACY_FIRST_MATCH_ID];
