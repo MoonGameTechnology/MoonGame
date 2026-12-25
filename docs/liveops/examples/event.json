@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "startsAt": "2027-02-05T16:00:00Z",
+  "endsAt": "2027-02-07T16:00:00Z",
+  "kind": "event",
+  "title": {
+    "ru": "Сбор флота",
+    "en": "Fleet muster"
+  },
+  "body": {
+    "ru": "Вступите в новую официальную PvP-партию во время события и завершите её с активным участием. Бонус можно получить один раз.",
+    "en": "Join a new official PvP match during the event and finish as an active participant. Earn the bonus once."
+  },
+  "audience": "staff_testers",
+  "condition": "eligible_pvp_finish",
+  "windowRule": "created_and_joined",
+  "settleAfterEnd": true,
+  "oncePerAccount": true,
+  "reward": {
+    "currency": "warrants",
+    "perAccount": 10,
+    "maxRecipients": 20,
+    "ceiling": 200
+  }
+}

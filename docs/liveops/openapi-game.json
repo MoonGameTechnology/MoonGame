@@ -1,0 +1,313 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Averion • лента игрока",
+    "description": "Интерфейс проектируется. Адрес зарезервирован для документации. Примеры не выполняют сетевых запросов.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "https://game.example.invalid/liveops/v1"
+    }
+  ],
+  "paths": {
+    "/feed": {
+      "get": {
+        "operationId": "feed",
+        "summary": "Доступные карточки для текущего игрока",
+        "description": "Сервер выбирает получателя по сессии. Параметры клиента влияют только на видимость известных карточек, не на право участия. Нет шаблонов — пустой список.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ru",
+                "en"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "clientBuild",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "in": "query",
+            "name": "templates",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "announcement_v1",
+                  "event_v1"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 2,
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Личная лента без служебных полей",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                },
+                "example": {
+                  "serverTime": "2027-02-06T14:00:00Z",
+                  "revision": 2,
+                  "cards": [
+                    {
+                      "id": "pilot_event",
+                      "template": "event_v1",
+                      "title": "Сбор флота",
+                      "body": "Вступите в новую официальную PvP-партию во время события и завершите её с активным участием. Бонус можно получить один раз.",
+                      "startsAt": "2027-02-05T16:00:00Z",
+                      "endsAt": "2027-02-07T16:00:00Z",
+                      "action": "matches",
+                      "status": "active",
+                      "progress": {
+                        "current": 0,
+                        "target": 1
+                      },
+                      "warrants": 10
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка запроса или временная недоступность",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка запроса или временная недоступность",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Ошибка запроса или временная недоступность",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ошибка запроса или временная недоступность",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "E_INVALID",
+              "E_SESSION",
+              "E_FORBIDDEN",
+              "E_NOT_FOUND",
+              "E_CONFLICT",
+              "E_BUDGET",
+              "E_PREVIEW_EXPIRED",
+              "E_STALE",
+              "E_UNSUPPORTED",
+              "E_LIMIT",
+              "E_TEMPORARY"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+          }
+        },
+        "required": [
+          "code",
+          "traceId"
+        ]
+      },
+      "Feed": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+                },
+                "template": {
+                  "type": "string",
+                  "enum": [
+                    "announcement_v1",
+                    "event_v1"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+                },
+                "body": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 380,
+                  "pattern": "^[^<>\\x00-\\x1F\\x7F]+$"
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                },
+                "endsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "mailbox",
+                    "matches"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "upcoming",
+                    "active",
+                    "pending_result",
+                    "reward_sent",
+                    "paused",
+                    "ended"
+                  ]
+                },
+                "progress": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "current": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "target": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "target"
+                  ]
+                },
+                "warrants": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "id",
+                "template",
+                "title",
+                "body",
+                "startsAt",
+                "endsAt",
+                "action",
+                "status"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "serverTime",
+          "revision",
+          "cards"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "PlayerSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Только игровая сессия."
+      }
+    }
+  },
+  "security": [
+    {
+      "PlayerSession": []
+    }
+  ]
+}
