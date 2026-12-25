@@ -198,6 +198,13 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
 
   displayedStep = view?.step ?? null;
   if (!view) expandedStep = null;
+  if (view?.step.copy === 'gw.space.split') {
+    const note = document.querySelector('#splitdlg .ssub');
+    if (note) {
+      const forecast = t('gw.space.compare', view.step.vars?.());
+      if (note.textContent !== forecast) note.textContent = forecast;
+    }
+  }
   o.root.classList.toggle('sl-academy', academy);
   const compact = (auto && (view.collapsed || performance.now() >= foldAt)) ||
     (!!view?.step.subtle && !!view.target && expandedStep !== view.step && !view.collapsed);
@@ -212,6 +219,7 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
   if (!view || behindMore) {
     o.root.style.display = 'none';
     o.chip.style.display = 'none';
+    o.chip.classList.remove('sl-sheet-help');
     return;
   }
   // Свёрнутая подсказка: оверлея нет вовсе (экран свободен), остаётся кнопка
@@ -226,12 +234,20 @@ function paint(o: Overlay, view: SpotlightView | null, academy: boolean, hudTarg
   o.chip.style.display = (view.collapsed || compact) && !behindWindow ? 'block' : 'none';
   o.chip.classList.toggle('sl-objective', !!view.step.objectiveLabel);
   o.chip.textContent = view.step.objectiveLabel
-    ? t(view.step.objectiveLabel, view.step.vars?.())
+    ? '⌖ ' + t(view.step.objectiveLabel, view.step.vars?.())
     : t(view.step.subtle ? 'gw.help' : 'onb.tour.reopen');
   // A button over the target moves above it (or below), measured where the stylesheet
   // put it — on a phone that is under the top bar, elsewhere above the bottom bar.
   o.chip.style.top = '';
   o.chip.style.bottom = '';
+  const expandedPlanet = o.chip.style.display !== 'none' &&
+    document.querySelector('#mobile-sheet.planet-sheet.expanded:not(.order-mode):not([hidden])');
+  o.chip.classList.toggle('sl-sheet-help', !!expandedPlanet);
+  if (expandedPlanet) {
+    const bottom = expandedPlanet.getBoundingClientRect().bottom;
+    o.chip.style.top = 'auto';
+    o.chip.style.bottom = Math.max(0, innerHeight - bottom + 64) + 'px';
+  }
   const shift =
     view.target && o.chip.style.display !== 'none'
       ? chipShift(o.chip.getBoundingClientRect(), view.target, innerHeight)
@@ -506,6 +522,10 @@ export function startTour(
     },
     render: (view) => {
       paint(o, view, map?.academy === true, hudTarget);
+      if (view?.step.objectivePoint && document.querySelector('#mobile-sheet.order-mode:not([hidden])')) {
+        const point = view.step.objectivePoint();
+        if (point) map?.keepClear(point);
+      }
       const step = view?.step ?? null;
       const fastForward = !!step && step === expedited;
       o.hurry.hidden = !step?.watch || fastForward;
@@ -533,7 +553,12 @@ export function startTour(
   o.skip.onclick = () => tour.skip();
   o.skipStage.onclick = () => tour.skipStage();
   o.fold.onclick = () => tour.collapse();
-  o.chip.onclick = () => { expandedStep = displayedStep; foldAt = performance.now() + READ_HINT_MS; tour.reopen(); };
+  o.chip.onclick = () => {
+    if (displayedStep?.objectiveLabel) displayedStep.reveal?.();
+    expandedStep = displayedStep;
+    foldAt = performance.now() + READ_HINT_MS;
+    tour.reopen();
+  };
 
   /** Снять тур, что бы ни сломалось, и главное — УБРАТЬ оверлей с экрана (RESIL-2). */
   const abort = (err: unknown): void => {

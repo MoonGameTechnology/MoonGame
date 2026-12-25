@@ -9,8 +9,8 @@ import { productionBuildingRow } from './productionBuildingRow';
  * «улучшается» или «Макс. уровень» / ⏳ строится или в очереди / причина замка), эффект,
  * цена с пометкой нехватки и срок. Открывается кнопкой «Построить» из панели мира.
  *
- * Тот же раздел труда, что у techTree/rankScreen: разметка ЧИСТАЯ
- * (`buildScreenHtml`, `buildCategory`), хоста трогает только `initBuildScreen(host)`.
+ * Верфь (shipyard.ts) запрашивает здесь каталог зданий. Плитки юнитов
+ * собирает productionCatalog.ts, доступный десант определяет landerPayloads.ts.
  *
  * Правила НЕ копируются: состояние каждой строки — ответ ядра на настоящий приказ
  * (`probe(buildBuilding(...))`, у стоящего здания — `probe(upgradeBuilding(...))`,
@@ -29,29 +29,19 @@ import {
   buildingLevel,
   buildingMaxLevel,
   matchCost,
-  matchUnitCost,
   matchBuildingHours,
-  matchUnitHours,
 } from '../../packages/shared-core/src/index';
 import type { Action, GameState } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
-import { buildingName, cost, esc, fmtDur, resLine, displayUnit } from './format';
-import { BUILD_ICON, unitIcon } from './icons';
-import { catalogPortraitHtml } from './shipArt';
-import { buildBuilding, buildUnit, upgradeBuilding } from '../../decisions/actions';
-import {
-  isLander,
-  landerCost,
-  orderableTroop,
-  orderHours,
-} from '../../decisions/landerTroops';
+import { buildingName, cost, esc, fmtDur, resLine } from './format';
+import { BUILD_ICON } from './icons';
+import { buildBuilding, upgradeBuilding } from '../../decisions/actions';
 import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { canBuildHere } from '../../decisions/buildGate';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { worldName } from './planetName';
 import { buildingRepairHtml } from './fortressView';
-import { landerPayloads } from './landerPayloads';
 import { techNeed, type TechNeed } from '../../decisions/techNeed';
 import { techOfferLabel, techWhyHtml } from './techOffer';
 
@@ -256,8 +246,7 @@ function techLock(code: string | null, need: () => TechNeed | null): { right: st
   };
 }
 
-/** Всё тело окна для одного мира. Чистая функция — `initBuildScreen` кормит её живым
- *  состоянием; `lockText` переводит незнакомый код отказа в слова (errText хоста).
+/** Каталог зданий выбранного мира. `lockText` переводит код отказа ядра в текст.
  *  `activeCat` — какая вкладка открыта (рисуются только её строки); `null` = все. */
 export function buildScreenHtml(
   state: GameState,
@@ -385,109 +374,3 @@ export function buildScreenHtml(
 }
 
 export type UnitCatalogTab = 'ground' | 'ships' | 'shuttle';
-
-/** Buildings and units share the same list, price, duration and action hierarchy. */
-export function unitScreenHtml(
-  state: GameState,
-  me: string,
-  planetId: string,
-  ids: readonly string[],
-  probe: (a: Action) => string | null,
-  lockText: (code: string) => string,
-): string {
-  if (state.planets[planetId]?.owner !== me) return '';
-  const res = state.players[me]?.resources ?? {};
-  const rows = ids
-    .map((id) => {
-      const def = data.units[id];
-      if (!def) return '';
-      if (isLander(def))
-        return landerRowHtml(state, me, planetId, id, res, probe, lockText, unitArt(state, me, id));
-      const code = probe(buildUnit(me, planetId, id, 1));
-      if (code === 'E_FORBIDDEN' || code === 'E_NO_PLANET') return '';
-      const locked = code !== null && code !== 'E_INSUFFICIENT';
-      const tech = techLock(code, () => techNeed(state, me, data, 'unit', id));
-      const right = tech
-        ? ''
-        : locked
-        ? `<span class="bw-st lock">🔒 ${esc(lockText(code))}</span>`
-        : `<button class="bw-take btn-main" data-unit-go="${esc(id)}"${code ? ' disabled' : ''}>▷ ${t(code ? 'build.action.no-res' : 'build.action.build')}</button>`;
-      const art = unitArt(state, me, id);
-      return (
-        `<div class="bw-item st-${tech ? 'tech' : locked ? 'lock' : 'ready'}${art ? ' with-art' : ''}" data-unit-info="${esc(id)}">${art}<div class="bw-ih"><span class="bw-ic">${unitIcon(id, data)}</span><b>${esc(displayUnit(id))}</b>${right}${productionInfoButton('unit', id)}</div>` +
-        productionRequirementsHtml(state, me, planetId, 'unit', id) +
-        (!locked ? shortageOffers(state, me, matchUnitCost(state, def)) : '') +
-        `<div class="bw-fx">⚔ ${def.stats.attack} · 🛡 ${def.stats.defense} · ♥ ${def.stats.hp}</div>` +
-        `<div class="bw-foot"><span>${cost(matchUnitCost(state, def), res)}</span><span class="bw-dur">${fmtDur(matchUnitHours(state, def.buildTimeHours))}</span></div></div>`
-      );
-    })
-    .join('');
-  return (
-    `<div class="bw-top"><div class="bw-world"><b>${esc(worldName(state, planetId))}</b><span>${t('production.units')}</span></div></div>` +
-    `<div class="bw-scroll"><div class="bw-list">${rows}</div></div>`
-  );
-}
-
-/**
- * Портрет юнита в строке каталога (как в верфи и карточке корабля): пропал, когда каталог
- * переехал из боковой панели в это окно (OBJP), и корабли остались одним значком. Семья —
- * по фракции игрока, как силуэт на карте. Нет арта — пусто, строка остаётся со значком.
- */
-function unitArt(state: GameState, me: string, id: string): string {
-  return catalogPortraitHtml('u', id, data, 'thumb', state.players[me]?.faction);
-}
-
-/**
- * Строка ДЕСАНТНОГО ЧЕЛНОКА (SHU-5.2): он строится сразу с бойцом внутри, поэтому
- * вместо одной кнопки «Строить» — по кнопке на каждого бойца, которого ядро примет на
- * этом мире, с ценой «челнок + боец». Закрытые варианты показывают причину отказа.
- */
-function landerRowHtml(
-  state: GameState,
-  me: string,
-  planetId: string,
-  id: string,
-  res: Record<string, number>,
-  probe: (a: Action) => string | null,
-  lockText: (code: string) => string,
-  art: string,
-): string {
-  const def = data.units[id]!;
-  const order = (g: string): Action => buildUnit(me, planetId, id, 1, g);
-  const choices = landerPayloads(state, me, planetId, id, g => probe(order(g)));
-  const first = choices[0]?.id;
-  const code = choices.some(c => orderableTroop(c.code)) ? null : choices[0]?.code ?? 'E_NOT_BUILDABLE';
-  if (!choices.length || code === 'E_NO_PLANET') return '';
-  // Заперт сам челнок — ведём к его технологии; челнок открыт, а некого посадить — к
-  // технологии первого бойца: того самого, чьим отказом заперта строка.
-  const tech = techLock(
-    code,
-    () => techNeed(state, me, data, 'unit', id) ?? (first ? techNeed(state, me, data, 'unit', first) : null),
-  );
-  const head =
-    `<div class="bw-ih"><span class="bw-ic">${unitIcon(id, data)}</span><b>${esc(displayUnit(id))}</b>` +
-    (tech ? '' : code ? `<span class="bw-st lock">🔒 ${esc(lockText(code))}</span>` : '') +
-    `</div>` +
-    (tech?.why ?? '');
-  const fx = `<div class="bw-fx">⚔ ${def.stats.attack} · 🛡 ${def.stats.defense} · ♥ ${def.stats.hp}</div>`;
-  const pick = choices
-    .map(({ id: g, code: blocker, research }) => {
-      if (research) return `<div class="bw-foot"><span>${esc(displayUnit(g))}</span>${techWhyHtml(research)}</div>`;
-      if (blocker && !orderableTroop(blocker)) {
-        return `<div class="bw-foot"><span>${esc(displayUnit(g))}</span><span class="bw-st lock">🔒 ${esc(lockText(blocker))}</span></div>`;
-      }
-      const short = blocker !== null; // E_INSUFFICIENT: цена видна, кнопка серая
-      const hours = matchUnitHours(state, orderHours(data, id, g));
-      return (
-        `<div class="bw-foot"><button class="bw-take btn-main" data-unit-go="${esc(id)}" data-unit-troop="${esc(g)}"${short ? ' disabled' : ''}>▷ ${unitIcon(g, data)} ${esc(displayUnit(g))}</button>` +
-        `<span>${cost(landerCost(data, id, g, state), res)}</span><span class="bw-dur">${fmtDur(hours)}</span></div>` +
-        shortageOffers(state, me, landerCost(data, id, g, state))
-      );
-    })
-    .join('');
-  return (
-    `<div class="bw-item st-${tech ? 'tech' : code ? 'lock' : 'ready'}${art ? ' with-art' : ''}" data-unit-info="${esc(id)}">${art}${head}${fx}` +
-    (tech?.right ?? '') + (pick ? `<div class="bw-fx">${t('build.lander.troop')}</div>${pick}` : '') +
-    `</div>`
-  );
-}

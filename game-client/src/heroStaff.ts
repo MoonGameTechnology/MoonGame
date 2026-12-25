@@ -26,7 +26,7 @@ import { heroFlagshipUnit } from '../../packages/shared-core/src/state/heroFlags
  * pure `normalizeHeroView`; only `initHeroStaff(host)` holds anything mutable.
  */
 import {
-  availableHeroSkillSlots, heroSkillLayout, canDemobilizeHero, heroRefitMode, heroWithPendingKit,
+  availableHeroSkillSlots, heroSkillLayout, heroRefitMode, heroWithPendingKit,
   type HeroRefitMode,
   effectiveStats,
   activeHeroCount,
@@ -53,7 +53,6 @@ import {
   installHeroModule,
   uninstallHeroModule,
   equipHeroAbility,
-  demobilizeHero,
   unequipHeroAbility,
 } from '../../decisions/actions';
 import { houseDisplayName } from './setupSeats';
@@ -213,11 +212,6 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
     ? hero.mobilization.queued ? t('build.state.waiting') : t('hero.hq.mobilizing', { time: liveTimerHtml(hero.mobilization.readyAt, 'hms') })
     : null;
   const deployLabel = state.techRules?.ruleset === 'main' ? t('hero.win.go') : t('hero.hq.deploy');
-  const canRecall = fleet && hero.stars !== undefined && canDemobilizeHero(state, hero);
-  const recall = fleet && hero.stars !== undefined
-    ? `<button class="hx-btn btn-second" data-hrecall="${esc(hero.id)}" ${canRecall ? '' : 'disabled'}>${t('hero.hq.recall')}</button>`
-      + (canRecall ? '' : `<small class="hx-note">${t('hero.hq.recall-requirements')}</small>`)
-    : '';
   // A hero an older save left waiting on a world's line (before HPR-1.8.2) is cancelled
   // here: the production queue no longer lists heroes.
   const unqueue = hero.mobilization?.queued
@@ -227,7 +221,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
       ? heroFallenHtml(hero.cooldowns.respawn!)
       : `<span class="hx-dead">${t('hero.hq.dead')}</span>`
     : fleet
-      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>` + recall
+      ? `<span class="hx-dep">⚓ ${esc(typeof fleet.location === 'string' ? fleet.location : t('hero.hq.enroute'))}</span>`
       : heroDeployActions(state, me, hero, deployLabel, active >= cap, res);
   const portrait = ringedPortraitHtml(hero.archetype, heroRingOf(state, hero));
   const gradeKey = heroGradeKey(hero.grade);
@@ -256,7 +250,7 @@ function heroStaffBodyHtml(state: GameState, me: string, view: HeroView, res: Ba
 
 
   const innate = (hero.stars !== undefined || state.players[hero.owner]?.heroSkillPresets) && hero.archetype ? heroSkillLayout(hero.archetype, data).innate : undefined;
-  return heroWindowLayout(chips, ident + refit, deploy, heroAbilitiesHtml(shown, state.time, innate, locked), ship, heroOverviewHtml(shown, state.time, innate, hardware, fleet, locked));
+  return heroWindowLayout(chips, ident + refit, deploy, heroAbilitiesHtml(shown, state.time, innate, locked, hero), ship, heroOverviewHtml(shown, state.time, innate, hardware, fleet, locked, hero));
 }
 
 /** Where and at what price a kit change goes right now (HPR-1.6.1/1.6.2) — said BEFORE the
@@ -394,7 +388,7 @@ function wornOf(hero: HeroInst): string[] {
  *  · spawn-markers are perks, not slots: they ride in the pool and cost nothing to
  *    carry, because `hero.spawn` reads them from what the hero OWNS.
  */
-function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, locked = false): string {
+function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefined, locked = false, active = hero): string {
   const cardSuffix = (id: string): string => {
     if (id === 'pursuit') return ` · ${hero.pursuitRank} · ${t('rarity.legendary')}`;
     const rank = activeCardRank(id, hero.skillRanks);
@@ -407,6 +401,20 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
     ...(hero.passives ?? []).filter((p) => !!slottedPassive(p)),
   ];
   const worn = wornOf(hero).filter((a) => a === innate || !!data.heroAbilities[a] || !!slottedPassive(a));
+  const current = wornOf(active);
+  const pending = '<span class="hx-badge cd">' + t('hero.refit.pending-skill') + '</span>';
+  function castControl(ab: string) {
+    if (!current.includes(ab)) return pending;
+    const ad = data.heroAbilities[ab]!;
+    // Срок кулдауна — живой узел (`liveTimers.ts`): цифры в разметке пересобирали бы окно.
+    const cdAt = hero.cooldowns?.[heroCdKey(ad.type)] ?? 0;
+    return cdAt > now
+        ? `<span class="hx-badge cd">${t('hero.abil.cooldown', { h: liveTimerHtml(cdAt, 'hrs') })}</span>`
+        : !hero.fleetId ? `<span class="hx-badge">${t('production.after-mobilization')}</span>`
+        : HERO_CASTABLE.has(ad.type)
+          ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${ab === 'pursuit' || (ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
+          : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
+  }
   const slots = skillSlotsOf(hero);
   const free = Math.max(0, slots - worn.length);
 
@@ -426,21 +434,14 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
       bays.push(
         `<div class="hx-bay on">${collectionArt('skill', ab)}<div class="hx-grow"><span class="hx-an">${esc(tData(pd.name))}</span>` +
           `${skillInformation(tData(pd.name), t(pd.description ?? ''), collectionArt('skill', ab))}</div>` +
-          `<div class="hx-bayact"><span class="hx-badge on">${t('hero.tree.passive')}</span>` +
+          `<div class="hx-bayact">${current.includes(ab) ? '<span class="hx-badge on">' + t('hero.tree.passive') + '</span>' : pending}` +
           `<button class="pw-skill-remove btn-x" aria-label="${t('hero.slot.remove')}" data-hunequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>×</button>` +
           `</div></div>`,
       );
       continue;
     }
     const ad = data.heroAbilities[ab]!;
-    // Срок кулдауна — живой узел (`liveTimers.ts`): цифры в разметке пересобирали бы окно.
-    const cdAt = hero.cooldowns?.[heroCdKey(ad.type)] ?? 0;
-    const cast = cdAt > now
-        ? `<span class="hx-badge cd">${t('hero.abil.cooldown', { h: liveTimerHtml(cdAt, 'hrs') })}</span>`
-        : !hero.fleetId ? `<span class="hx-badge">${t('production.after-mobilization')}</span>`
-        : HERO_CASTABLE.has(ad.type)
-          ? `<button class="hx-btn btn-second" data-hcast="${hero.id}" data-ab="${ab}" ${dead ? 'disabled' : ''}>${ab === 'pursuit' || (ad.range ?? 0) > 0 ? t('hero.abil.pick-target') : t('hero.abil.activate')}</button>`
-          : `<span class="hx-badge">${t('hero.abil.soon')}</span>`;
+    const cast = castControl(ab);
     bays.push(
       `<div class="hx-bay on">${collectionArt('skill', ab)}<div class="hx-grow"><span class="hx-an">${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
         `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks), collectionArt('skill', ab))}</div>` +
@@ -486,6 +487,7 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
       continue;
     }
     const ad = data.heroAbilities[ab]!;
+    const live = current.includes(ab);
     const perk = ad.type.startsWith('spawn_');
     // Перк слот не занимает — он всегда «при герое», и кнопки надевания у него нет.
     const action = perk
@@ -494,9 +496,11 @@ function heroAbilitiesHtml(hero: HeroInst, now: number, innate: string | undefin
         ? `<button class="hx-btn btn-second" data-hequip="${hero.id}" data-ab="${ab}" ${locked ? 'disabled' : ''}>${t('hero.slot.equip')}</button>`
         : `<span class="hx-badge">${t('hero.slot.full')}</span>`);
     poolHtml +=
-      `<div class="hx-row${perk || (free > 0 && !needsHull(ab)) ? '' : ' dim'}"><div class="hx-grow">` +
+      `<div class="hx-row${live || perk || (free > 0 && !needsHull(ab)) ? '' : ' dim'}"><div class="hx-grow">` +
       `<span class="hx-an">${collectionArt('skill', ab)}${esc(tData(ad.name))}${cardSuffix(ab)}</span>` +
-      `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks), collectionArt('skill', ab))}</div>${action}</div>`;
+      `${skillInformation(tData(ad.name), cardDescription(ab, t(ad.description ?? ''), hero.skillRanks), collectionArt('skill', ab))}</div>` +
+      (live ? `<span class="hx-badge on">${t('hero.refit.until-change')}</span>${castControl(ab)}` : '') +
+      `${action}</div>`;
   }
 
   return (
@@ -601,7 +605,7 @@ function heroShipHtml(hero: HeroInst, owner: GameState['players'][string] | unde
 
 /** The overview tab — archetype line, a stat strip (abilities / ship bays)
  *  and the hero's live passive bonuses. */
-function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, hardware: boolean, fleet?: GameState['fleets'][string], locked = false): string {
+function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefined, hardware: boolean, fleet?: GameState['fleets'][string], locked = false, active = hero): string {
   const def = hero.archetype !== undefined ? data.heroes[hero.archetype] : undefined;
   const abil = (hero.abilities ?? []).filter((a) => a !== null).length;
   const identity = heroIdentity(hero.archetype);
@@ -646,7 +650,7 @@ function heroOverviewHtml(hero: HeroInst, now: number, innate: string | undefine
     html += `<div class="hx-h">${t('hero.person.ship-stats')}</div><div class="hx-ov">` +
       statsRows.map(([key, value]) => `<div class="hx-ovc"><b>${esc(value)}</b><span>${t(key)}</span></div>`).join('') + '</div>';
   }
-  html += heroAbilitiesHtml(hero, now, innate, locked);
+  html += heroAbilitiesHtml(hero, now, innate, locked, active);
   return html;
 }
 
@@ -754,11 +758,6 @@ export function initHeroStaff(host: HeroStaffHost): {
     const unqueue = tg.closest<HTMLElement>('[data-hcancel]')?.dataset.hcancel;
     if (unqueue) {
       host.order(cancelHeroMobilization(host.me(), unqueue));
-      return 'repaint';
-    }
-    const recall = tg.closest<HTMLElement>('[data-hrecall]')?.dataset.hrecall;
-    if (recall) {
-      host.order(demobilizeHero(host.me(), recall));
       return 'repaint';
     }
     const equipBtn = tg.closest('[data-hequip]') as HTMLElement | null;

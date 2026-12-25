@@ -72,6 +72,8 @@ export interface SpotlightStep {
   inDialog?: boolean;
   /** Label for a new objective. Announce it on entry and keep the named objective accessible when folded. */
   objectiveLabel?: string;
+  /** A free objective has no ring. Keep its map location clear while orders are being aimed. */
+  objectivePoint?: () => Rect | null;
   /** Allow hiding the hint while keeping progress tracking active. */
   collapsible?: boolean;
   /** Locale key (msgid) of the bubble copy — resolved through `t()` at paint. */

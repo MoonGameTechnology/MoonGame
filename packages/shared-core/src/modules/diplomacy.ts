@@ -1,4 +1,4 @@
-import { registerTreaties, closeTreaties } from './diplomacy/treaties';
+import { registerTreaties } from './diplomacy/treaties';
 import type { Action } from '../action/types';
 import type { GameModule, HandlerContext } from '../kernel/module';
 import { hasFixedSides } from '../action/matchMode';
@@ -13,7 +13,6 @@ import {
   isBotPair,
   offerInvolves,
   offerKey,
-  pairKey,
   setMapShare,
   setMapShareOffer,
   setOffer,
@@ -23,6 +22,7 @@ import {
 } from '../state/diplomacy';
 import {
   addMember,
+  isDuel,
   coalitionCapacity,
   coalitionWallNow,
   coalitionGameTime,
@@ -90,6 +90,7 @@ function coalitionPair(h: HandlerContext, a: PlayerId, b: PlayerId): boolean {
 }
 
 function canJoinCoalition(h: HandlerContext, playerId: PlayerId): void {
+  if (isDuel(h.state)) h.reject('E_FORBIDDEN');
   if ((h.state.coalitionJoinAfter?.[playerId] ?? 0) > coalitionWallNow(h.state, h.ctx.now))
     h.reject('E_COALITION_COOLDOWN');
   if (coalitionOf(h.state, playerId)?.departures?.[playerId])
@@ -146,14 +147,6 @@ function escalate(
   cause?: string,
 ): void {
   clearOffers(h.state, me, target);
-  // MAPSHARE-1: война рвёт договор об обмене картами вместе с переговорами о нём.
-  // Делиться разведкой и пускать войска к тому, кому только что объявил войну, —
-  // противоречие, и держать такой договор значило бы отдавать врагу свою карту.
-  if (stance === 'war') {
-    closeTreaties(h.state.treaties?.[pairKey(me, target)]);
-    setMapShare(h.state, me, target, false);
-    clearMapShareOffers(h.state, me, target);
-  }
   setStance(h.state, me, target, stance);
   h.emit('diplomacy.changed', { a: me, b: target, stance, from, ...(cause ? { cause } : {}) });
 }
@@ -200,7 +193,7 @@ function withdrawOffer(action: Action, h: HandlerContext): void {
 export const diplomacyModule: GameModule = {
   id: 'diplomacy',
   // 1.8.0: private province passage agreements and resource-specific embargoes.
-  version: '2.0.0',
+  version: '2.0.1',
   setup(api) {
     registerTreaties(api);
     api.provideCapability<DiplomacyCapability>('diplomacy', {
@@ -441,7 +434,7 @@ export const diplomacyModule: GameModule = {
      * нельзя, и это же делает войну чистой (война рвёт договор сама, см. эскалацию).
      */
     api.onAction('diplomacy.mapshare', (action, h) => {
-      const { target, on } = action.payload as { target?: unknown; on?: unknown };
+      const { target, on, withdrawOnly } = action.payload as { target?: unknown; on?: unknown; withdrawOnly?: unknown };
       if (typeof target !== 'string' || target === action.playerId || typeof on !== 'boolean') {
         return h.reject('E_BAD_PAYLOAD');
       }
@@ -455,6 +448,9 @@ export const diplomacyModule: GameModule = {
       }
       const me = action.playerId;
 
+      // An accepted offer must not become a cancellation if the withdrawal crossed it in transit.
+      if (withdrawOnly && (on || !hasMapShareOffer(h.state, me, target) || hasMapShare(h.state, me, target)))
+        return h.reject('E_NO_MAPSHARE');
       if (!on) {
         // Расторжение, отзыв своего предложения или отказ от чужого (COAL-1) — всегда
         // одностороннее.

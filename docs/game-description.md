@@ -18,8 +18,6 @@
 Никакой пошаговости. Время — сама механика: перелёт занимает часы, война выигрывается
 тем, кто лучше распорядился своим отсутствием.
 
-Рядом на том же ядре живёт **Sector Zero** — отдельная PvE-игра (см. ниже).
-
 ## Как это играется (петля)
 
 1. **Развивай миры.** Пять ресурсов: кредиты, металл, еда, энергия, микроэлектроника
@@ -86,14 +84,6 @@
 - **Корпорации:** создание, роли, казна, рейтинг. Войны корпораций (AvA) собраны на
   сервере, но на хосте игроков пока выключены.
 
-## Sector Zero
-
-Самостоятельная PvE-игра на том же ядре: экспедиция против Роя в пограничном секторе.
-Шесть глав на маршруте, каждая — отдельный забег около получаса: десять волн Роя,
-задачи главы, удержание сектора до конца. Между забегами — Мастерская (модули), Академия
-(герои) и Магазин. Две сложности Роя. Сборка под Яндекс Игры готова, карточка —
-[`yandex-games-card.md`](yandex-games-card.md).
-
 ## Платформы и технология
 
 - **Браузер** — ничего не устанавливается: сервер или сайт раздаёт игру по ссылке. Телефон и
@@ -119,8 +109,8 @@
 _Сверено с кодом 2026-11-09: ресурсы — `data/resources.json`; технологии — `techRules` карт
 в `data/maps/*.json` и `data/technologies.json`; учёные — `data/scientists.json` и
 `game-client/src/sciPick.ts`; корпуса верфи — `game-client/src/productionRoster.ts`; модули —
-`data/modules.json`; герои — `data/heroes.json`, `HERO_ROSTER_COUNT`; карты, места и пороги —
+`data/modules.json`; герои — `data/heroes.json`, `DEFAULT_HEROES` в `game-client/src/heroes.ts`; карты, места и пороги —
 `game-client/src/mapCatalog.ts`; сеть — `game-client/netserver.ts` и `deploy/README.md`
 (`AI_GRACE_MS`); корпорации, аукцион, арсенал — регистрация API в `game-client/netserver.ts`;
-Sector Zero — `data/maps/pve-*.json`, `decisions/chapterRoute.ts`; push — UIX-4.3/UIX-4.4 и ONB-5 в
+push — UIX-4.3/UIX-4.4 и ONB-5 в
 `docs/bricks-index.md`; магазин — `game-client/src/shopScreen.ts`; языки — `localization/index.ts`._

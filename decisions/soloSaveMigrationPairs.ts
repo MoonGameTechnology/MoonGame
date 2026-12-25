@@ -709,6 +709,30 @@ export const CORPORATE_MODULES_SOLO_MIGRATION = after(FLAGSHIP_MODULES_SOLO_MIGR
 
 export const ATTACK_PATH_SOLO_MIGRATION = after(CORPORATE_MODULES_SOLO_MIGRATION, { toRules: '1277718c9d3263' });
 
+// Hero fixes affect future orders. Existing fleets, gear and timers keep the same schema.
+export const HERO_RULES_SOLO_MIGRATION = after(ATTACK_PATH_SOLO_MIGRATION, {
+  toData: '0.1.116', toDataHash: '1ca3bec9ed6506', toRules: '0897bd5f694758',
+});
+
+// Diplomacy rules and removal of manual hero recall change no saved fields.
+export const TREATY_RULES_SOLO_MIGRATION = after(HERO_RULES_SOLO_MIGRATION, { toRules: '0f7c1d68f40c3a' });
+
+// No saved fields change. Orders keep their escrow and can still be cancelled.
+export const MARKET_BUDGET_SOLO_MIGRATION = after(TREATY_RULES_SOLO_MIGRATION, {
+  toData: '0.1.117', toDataHash: '0cdaf73463ba7e', toRules: '014347bdb720d3',
+});
+
+// Split the former automated pursuit into the saved order and its original deadline.
+export const FLEET_FOLLOW_SOLO_MIGRATION = after(MARKET_BUDGET_SOLO_MIGRATION, { toRules: '1f4e798bbff20a' });
+
+// Espionage 3.5 changes future outcomes only. Existing orders and return trips keep their deadlines.
+export const SPY_STAY_SOLO_MIGRATION = after(FLEET_FOLLOW_SOLO_MIGRATION, { toRules: '0d05b09d8da7ff' });
+
+// New geography is generated once. Existing snapshots keep their exact graph and conventional fog.
+export const EXPLORATION_SOLO_MIGRATION = after(SPY_STAY_SOLO_MIGRATION, {
+  toData: '0.1.118', toDataHash: '0a86f957f652a1', toRules: '1c8fd32e8181ad',
+});
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -805,4 +829,10 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLAGSHIP_MODULES_SOLO_MIGRATION,
   CORPORATE_MODULES_SOLO_MIGRATION,
   ATTACK_PATH_SOLO_MIGRATION,
+  HERO_RULES_SOLO_MIGRATION,
+  TREATY_RULES_SOLO_MIGRATION,
+  MARKET_BUDGET_SOLO_MIGRATION,
+  FLEET_FOLLOW_SOLO_MIGRATION,
+  SPY_STAY_SOLO_MIGRATION,
+  EXPLORATION_SOLO_MIGRATION,
 ];

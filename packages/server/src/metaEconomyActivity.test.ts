@@ -272,7 +272,7 @@ describe('presence evidence', () => {
   const DAY = 86_400_000;
   const key = (role: string) => JSON.stringify(['defender', 10, role]);
   it('records the game day and UTC day of an own order once per day', () => {
-    const order = { playerId: 'defender', at: 3 * DAY + 5, wall: 20_741 * DAY + 7 };
+    const order = { playerId: 'defender', meaningful: true, at: 3 * DAY + 5, wall: 20_741 * DAY + 7 };
     const first = captureMetaEconomyActivity(undefined, [], state(), order);
     expect(first).toEqual({ [key('orders')]: ['3'], [key('ordersUtc')]: ['20741'] });
     const again = captureMetaEconomyActivity(first, [], state(), { ...order, at: 3 * DAY + 9 });
@@ -280,16 +280,23 @@ describe('presence evidence', () => {
     const next = captureMetaEconomyActivity(again, [], state(), { ...order, at: 4 * DAY });
     expect(next[key('orders')]).toEqual(['3', '4']);
   });
+  it('does not credit a day for listing, cancellation, no-op or unclassified input', () => {
+    for (const type of ['market.list', 'market.cancel', 'fleet.move', undefined]) {
+      const order = { playerId: 'defender', at: DAY, wall: DAY, ...(type ? { type, meaningful: false } : {}) };
+      expect(captureMetaEconomyActivity(undefined, [], state(), order)).toEqual({});
+    }
+  });
   it('ignores orders for bots, NPCs, unconfirmed seats and broken clocks', () => {
     for (const change of [{ ai: true }, { npc: 'swarm' as const }, { seated: false }]) {
       const current = state();
       Object.assign(current.players.defender!, change);
-      const order = { playerId: 'defender', at: DAY, wall: DAY };
+      const order = { playerId: 'defender', meaningful: true, at: DAY, wall: DAY };
       expect(captureMetaEconomyActivity(undefined, [], current, order)).toEqual({});
     }
     expect(
       captureMetaEconomyActivity(undefined, [], state(), {
         playerId: 'defender',
+        meaningful: true,
         at: NaN,
         wall: 1,
       }),

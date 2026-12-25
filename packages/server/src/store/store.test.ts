@@ -83,6 +83,17 @@ function snap(matchId: string, seq: number, s: GameState): MatchSnapshot {
 // `uniq` decouples runs on the shared Postgres tables (ids must not collide).
 function matchStoreContract(name: string, make: () => MatchStore, uniq: (p: string) => string): void {
   describe(`MatchStore — ${name}`, () => {
+    it('keeps roster bot consent immutable through later saves', async () => {
+      const store = make();
+      const withBots = uniq('with-bots'), withoutBots = uniq('without-bots');
+      await store.save({ ...snap(withBots, 1, state()), rosterBots: true });
+      await store.save(snap(withoutBots, 1, state()));
+      await store.save(snap(withBots, 2, state()));
+      await store.save({ ...snap(withoutBots, 2, state()), rosterBots: true });
+      expect((await store.load(withBots))?.rosterBots).toBe(true);
+      expect((await store.load(withoutBots))?.rosterBots).toBeUndefined();
+    });
+
     it('keeps tournament consent pinned at creation through saves and isolates private matches', async () => {
       const store = make();
       const cup = uniq('press-cup'), closed = uniq('press-closed');
@@ -502,26 +513,6 @@ function receiptStoreContract(name: string, make: () => ReceiptStore, uniq: (p: 
 /** SE-1.x — login+password accounts, run against BOTH adapters. */
 function userStoreContract(name: string, make: () => UserStore, uniq: (p: string) => string): void {
   describe(`UserStore — ${name}`, () => {
-    it('stores the advertising decision and rejects a write after its session was revoked', async () => {
-      const store = make();
-      const login = uniq('ad_consent');
-      const created = await store.createUser(login, 'test-hash');
-      if (!created.ok || !store.setWebAdConsent || !store.webAdConsent) throw new Error('test setup failed');
-      const account = await store.findById(created.userId);
-      if (!account) throw new Error('account missing');
-      const consent = { revision: 'test-edition', granted: true, changedAt: '2026-12-12T00:00:00.000Z' };
-      expect(await store.webAdConsent(created.userId)).toBeNull();
-      expect(await store.setWebAdConsent(account, consent)).toBe(true);
-      expect(await store.webAdConsent(created.userId)).toEqual(consent);
-      const stale = { ...account };
-      await store.revokeSessions(created.userId);
-      const withdrawn = { ...consent, granted: false };
-      expect(await store.setWebAdConsent(stale, withdrawn)).toBe(false);
-      const active = await store.findById(created.userId);
-      if (!active) throw new Error('account missing after revocation');
-      expect(await store.setWebAdConsent(active, withdrawn)).toBe(true);
-      expect(await store.webAdConsent(created.userId)).toEqual(withdrawn);
-    });
     it('stores the exact registration receipt without assigning one to an older account', async () => {
       const store = make();
       const login = uniq('terms-owner');

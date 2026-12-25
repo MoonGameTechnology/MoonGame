@@ -18,6 +18,7 @@ const viewOf = (over: Partial<SettingsView> = {}): SettingsView => ({
   sweepOpacity: 1,
   ownPings: true,
   glow: true,
+  borderStyle: 'classic',
   starfield: true,
   regionNames: true,
   motion: true,
@@ -173,6 +174,7 @@ function wired(over: Partial<SettingsHost> = {}, view: SettingsView = viewOf()) 
     view: () => view,
     setSweepOpacity: (v) => calls.push(['sweep', v]),
     setOwnPings: (v) => calls.push(['ownpings', v]),
+    setBorderStyle: (v) => calls.push(['border', v]),
     setGlow: (v) => calls.push(['glow', v]),
     setStarfield: (v) => calls.push(['starfield', v]),
     setRegionNames: (v) => calls.push(['regionNames', v]),
@@ -269,9 +271,6 @@ describe('настройки — разметка', () => {
     expect(account).toContain('id="set-change-password"');
     expect(account).toContain('id="set-delete-account" hidden');
     expect(account).not.toContain('id="set-web-ads"');
-    const officialAccount = { ...view, webAds: true };
-    expect(settingsBoxHtml(officialAccount, false, 'account')).toContain('id="set-web-ads"');
-    expect(settingsBoxHtml(officialAccount, false, 'sound')).not.toContain('id="set-web-ads"');
   });
 
   it('вкладки: Звук · Графика · Карта · Управление, первой — «Звук»', () => {
@@ -693,7 +692,7 @@ describe('настройки — окно и обработчики', () => {
     const bars: unknown[] = [];
     const w = wired(
       { setPhoneBar: (bar) => bars.push(bar) },
-      viewOf({ touchOnly: true, phoneBar: ['mail', 'codex', 'trader'] }),
+      viewOf({ touchOnly: true, phoneBar: ['mail', 'codex', 'science'] }),
     );
     w.api.open();
     w.win.tab('controls');
@@ -841,4 +840,20 @@ describe('настройки — уведомления (UIX-4.4)', () => {
     await Promise.resolve();
     expect(calls).toContainEqual(['push', false]);
   });
+});
+
+it('стиль границ переключается в графике без закрытия и пересборки окна', () => {
+  const w = wired({}, viewOf({ borderStyle: 'aurora' }));
+  w.api.open();
+  w.win.tab('graphics');
+  expect(w.win.html()).toMatch(/id="set-border-aurora" aria-pressed="true"/);
+  const before = w.win.renderCount();
+  for (const style of ['classic', 'aurora', 'honeycomb', 'beacons']) {
+    w.win.fire('set-border-' + style, 'click');
+    expect(w.calls.at(-1)).toEqual(['border', style]);
+    expect(w.win.node('set-border-' + style)?.attributes['aria-pressed']).toBe('true');
+  }
+  expect(w.win.node('set-border-aurora')?.attributes['aria-pressed']).toBe('false');
+  expect(w.win.renderCount()).toBe(before);
+  expect(w.win.shown()).toBe(true);
 });

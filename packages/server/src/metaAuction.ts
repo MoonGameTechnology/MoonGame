@@ -6,7 +6,7 @@ import rawModules from '../../../data/modules.json';
 import type { ArsenalStore } from './store';
 import type { MetaEconomyTransaction } from './metaEconomyStore';
 import type { MetaMarketLedgerEntry, MetaMarketListing, MetaMarketResult } from './metaMarket';
-import { moveSource, PostgresMarketBase } from './marketTx';
+import { listingFromRow, type LotRow, moveSource, PostgresMarketBase } from './marketTx';
 
 /**
  * Торги со ставками на аукционе хаба (макет владельца 2026-11-03, вкладка «Торги»).
@@ -390,28 +390,13 @@ export class MemoryMetaAuctions implements MetaAuctions {
   }
 }
 
-type AuctionRow = {
-  id: string;
-  seller_id: string;
-  seller_login: string;
-  item_id: string;
-  price: string;
-  created_at: string;
+type AuctionRow = LotRow & {
   ends_at: string;
   buyout: string | null;
   bids: number;
   bid_account: string | null;
   bid_login: string | null;
   bid_amount: string | null;
-  kind: ArsenalItem['kind'];
-  form: ArsenalItem['form'];
-  def_id: string;
-  grade: number | null;
-  progression: Pick<ArsenalItem, 'rarity' | 'upgrade'>;
-  soulbound: boolean;
-  durability: number | null;
-  origin: ArsenalItem['origin'];
-  acquired_at: string;
 };
 const AUCTION_SELECT =
   'SELECT l.*,a.kind,a.form,a.def_id,a.grade,a.soulbound,a.durability,a.origin,a.acquired_at,a.progression FROM meta_market_listings l JOIN arsenal a ON a.item_id=l.item_id';
@@ -421,24 +406,7 @@ const AUCTION_BY_ID = AUCTION_SELECT + ' WHERE l.id=$1';
 const AUCTION_LOCK = AUCTION_SELECT + ' WHERE l.id=$1 AND l.ends_at IS NOT NULL FOR UPDATE OF l';
 
 const fromAuctionRow = (r: AuctionRow): AuctionListing => ({
-  id: r.id,
-  sellerId: r.seller_id,
-  sellerLogin: r.seller_login,
-  price: Number(r.price),
-  createdAt: Number(r.created_at),
-  item: {
-    itemId: r.item_id,
-    kind: r.kind,
-    form: r.form,
-    defId: r.def_id,
-    ...(r.grade === null ? {} : { grade: r.grade }),
-    soulbound: r.soulbound,
-    ...(r.durability === null ? {} : { durability: r.durability }),
-    origin: r.origin,
-    acquiredAt: Number(r.acquired_at),
-    ...(r.progression?.rarity ? { rarity: r.progression.rarity } : {}),
-    ...(r.progression?.upgrade ? { upgrade: r.progression.upgrade } : {}),
-  },
+  ...listingFromRow(r),
   auction: {
     endsAt: Number(r.ends_at),
     bids: r.bids,

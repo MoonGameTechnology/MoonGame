@@ -1,3 +1,4 @@
+import { hashJson } from '@void/shared-core';
 import * as wheel from './cardWheel';
 import { describe, expect, it, vi } from 'vitest';
 import type { EntitlementCommandV1 } from '@void/protocol';
@@ -32,7 +33,7 @@ function setup(onEvent?: MetaEconomyDeps['onEvent'], firstPack = false) {
   const store = new MemoryMetaEconomyStore(arsenal, drops, market);
   market.setEconomy(store);
   const tables = loadDropTables(data);
-  const service = new MetaEconomy({ store, catalog, catalogHistory: loadMetaEconomyCatalogHistory(data), dropTables: tables, now: () => time, onEvent });
+  const service = new MetaEconomy({ store, catalog, cardsEnabled: true, catalogHistory: loadMetaEconomyCatalogHistory(data), dropTables: tables, now: () => time, onEvent });
   const final = (
     matchId = 'match_1',
     overrides: Partial<MatchRewardFacts> = {},
@@ -331,6 +332,37 @@ describe('MetaEconomy settlement', () => {
     expect((await f.service.settle(f.final())).ok).toBe(true);
   });
 
+  it('binds a tradable blueprint and the original odds to one receipt even after a rebalance', async () => {
+    const f = setup();
+    f.tables.byPlace = [{ maxPlace: 999, chance: 1 }];
+    const facts = f.final('award');
+    const original = hashJson(f.tables);
+    const results = await Promise.all([f.service.settle(facts), f.service.settle(facts)]);
+    const first = results[0];
+    expect(results[1]).toEqual(first);
+    expect(first).toMatchObject({
+      ok: true, receipt: {
+        itemIds: ['drop:award:alice'],
+        dropOdds: { chance: 1, pity: 0, forced: false, tablesHash: original },
+      },
+    });
+    if (!first.ok || !first.receipt.drop) throw new Error('expected a drop');
+    const { kind, defId } = first.receipt.drop;
+    expect(await f.arsenal.listOf('alice')).toMatchObject([{
+      itemId: 'drop:award:alice', kind, defId, origin: 'drop', form: 'blueprint', soulbound: false,
+    }]);
+
+    f.tables.byPlace = [{ maxPlace: 999, chance: 0 }];
+    expect(await f.service.settle(facts)).toEqual(first);
+    expect(await f.arsenal.listOf('alice')).toHaveLength(1);
+    expect(await f.service.settle(f.final('after'))).toMatchObject({
+      ok: true, receipt: {
+        drop: null, dropOdds: { chance: 0, pity: 0, forced: false, tablesHash: hashJson(f.tables) },
+      },
+    });
+    expect(await f.drops.pityOf('alice')).toBe(1);
+  });
+
   it('serializes overlapping matches so pity grants exactly one fourth-match drop', async () => {
     const f = setup();
     f.tables.byPlace = [{ maxPlace: 999, chance: 0 }];
@@ -338,6 +370,8 @@ describe('MetaEconomy settlement', () => {
       [1, 2, 3, 4, 5].map((i) => f.service.settle(f.final(`concurrent_${i}`))),
     );
     expect(outcomes.every((r) => r.ok)).toBe(true);
+    const forced = outcomes.filter((r) => r.ok && r.receipt.dropOdds?.forced);
+    expect(forced).toMatchObject([{ receipt: { dropOdds: { pity: 3 }, drop: { forced: true } } }]);
     expect(await f.arsenal.listOf('alice')).toHaveLength(1);
     expect(await f.drops.pityOf('alice')).toBe(1);
   });
@@ -589,6 +623,54 @@ describe('MetaEconomy season track (2026-11-26)', () => {
     expect(view.overflow).toMatchObject({ xp: season.overflow!.xp, crates: Math.floor(progress.overflowXp! / season.overflow!.xp) });
     expect(view.milestones[0]!.freeReward).toEqual(season.milestones[0]!.free);
     expect((await f.store.read('alice')).materials).not.toEqual(before);
+  });
+});
+
+describe('consumable card pause', () => {
+  it('hides stock, packs and wheel, preserves lots and refuses stale orders before charging', async () => {
+    const f = setup();
+    const { store, catalog, tables: dropTables } = f;
+    await f.credit();
+    await store.transaction(['alice'], async tx => { tx.account('alice').sovereigns = 5000; });
+    const before = await store.read('alice');
+    const paused = new MetaEconomy({ store, catalog, dropTables });
+    const view = await paused.readModel('alice');
+    expect(view.materials.some(m => m.card)).toBe(false);
+    expect(view.materials.some(m => m.id === 'technical_composites')).toBe(true);
+    expect(view.cardWheel).toBeUndefined();
+    expect(view.store?.some(o => o.id.startsWith('cards_'))).toBe(false);
+    expect(JSON.stringify(view.seasons)).not.toContain('meta.card.');
+    const denied = { ok: false, code: 'E_META_OFFER' };
+    expect(await paused.buyOffer('alice', { requestId: 'stale-pack', offerId: 'cards_resources_4h_x3_v2' })).toEqual(denied);
+    expect(await paused.spinWheel('alice', { requestId: 'stale-wheel', kind: 'resources', price: 500 })).toEqual(denied);
+    expect(await paused.applyEntitlement(f.entitlement('stale-ad', 'rewarded_speedup', { source: 'rewarded_ad' })))
+      .toMatchObject({ ok: false, code: 'E_ENTITLEMENT' });
+    expect(await store.read('alice')).toEqual(before);
+    expect((await f.service.readModel('alice')).materials.find(m => m.id === 'card_speed_1h')?.tradable).toBe(100);
+  });
+
+  it('keeps daily XP and substitutes both tracks once without granting cards on resume', async () => {
+    const { store, catalog, tables: dropTables, service } = setup();
+    const season = catalog.seasons[0]!;
+    const day = season.startsAt / DAY + 3;
+    const paused = new MetaEconomy({ store, catalog, dropTables, now: () => day * DAY });
+    const first = await paused.settleActiveDay('alice', day);
+    expect(first.ok && first.receipt.seasonXp).toBe(season.dailyXp);
+    await store.transaction(['alice'], async tx => {
+      const progress = tx.account('alice').season[season.id]!;
+      progress.premium = true;
+      progress.xp = 4 * season.xpPerLevel;
+      progress.claimed.push('premium:2');
+    });
+    const lots = () => store.read('alice').then(a => a.materials);
+    const before = await lots();
+    await paused.settleActiveDay('alice', day + 1);
+    const rewards = (await lots()).slice(before.length);
+    expect(rewards.filter(m => m.materialId === 'technical_composites').map(m => m.quantity)).toEqual([3, 3]);
+    expect(rewards.filter(m => m.materialId === 'control_circuits').map(m => m.quantity)).toEqual([6, 6, 6]);
+    expect((await lots()).some(m => catalog.materials[m.materialId]?.card)).toBe(false);
+    await service.settleActiveDay('alice', day + 1);
+    expect(await lots()).toEqual([...before, ...rewards]);
   });
 });
 
@@ -881,25 +963,85 @@ describe('MetaEconomy Sovereign store', () => {
     await buyPack(f, 'pack', 'sovereigns_3125');
     const shield = await f.service.buyOffer('alice', {
       requestId: 'one',
-      offerId: 'module_shield_booster',
+      offerId: 'module_shield_booster_v2',
     });
-    expect(shield).toMatchObject({ ok: true, receipt: { sovereignsSpent: 180 } });
-    const pack = (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_defense')!;
-    // Shield owned: only the repair tender is left, 180 ◆ less 15%.
-    expect(pack).toMatchObject({ price: 153, fullPrice: 180 });
+    expect(shield).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1500 } });
+    const pack = (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_defense_v2')!;
+    // Shield owned: only the intercept turret is left, 1500 ◆ less 15%.
+    expect(pack).toMatchObject({ price: 1275, fullPrice: 1500 });
     expect(pack.modules).toEqual([
       { defId: 'shield_booster', owned: true },
-      { defId: 'repair_tender', owned: false },
+      { defId: 'intercept_turret', owned: false },
     ]);
-    const bought = await f.service.buyOffer('alice', { requestId: 'two', offerId: 'pack_defense' });
-    expect(bought).toMatchObject({ ok: true, receipt: { sovereignsSpent: 153 } });
+    const command = { requestId: 'two', offerId: 'pack_defense_v2' };
+    const bought = await f.service.buyOffer('alice', command);
+    expect(await f.service.buyOffer('alice', command)).toEqual(bought);
+    expect(bought).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1275 } });
     const items = await f.arsenal.listOf('alice');
-    expect(items.map((item) => item.defId).sort()).toEqual(['repair_tender', 'shield_booster']);
+    expect(items.map((item) => item.defId).sort()).toEqual(['intercept_turret', 'shield_booster']);
     expect(items.every((item) => item.soulbound && item.form === 'blueprint')).toBe(true);
     expect(
-      await f.service.buyOffer('alice', { requestId: 'three', offerId: 'pack_defense' }),
+      await f.service.buyOffer('alice', { requestId: 'three', offerId: 'pack_defense_v2' }),
     ).toEqual({ ok: false, code: 'E_ALREADY_OWNED' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(3125 - 180 - 153);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(3125 - 1500 - 1275);
+  });
+
+  it('charges only for missing fleet modules across overlapping packs and the full set', async () => {
+    const f = setup();
+    await buyPack(f, 'pack', 'sovereigns_7800');
+    const buy = (offerId: string) => f.service.buyOffer('alice', { requestId: offerId, offerId });
+    const full = async () => (await f.service.readModel('alice')).store!.find((o) => o.id === 'pack_full_v2');
+    expect(await full()).toMatchObject({ price: 5625, fullPrice: 7500 });
+    expect(await buy('pack_defense_v2')).toMatchObject({ receipt: { sovereignsSpent: 2550 } });
+    // The turret is already in the Arsenal. Control adds just the mine layer.
+    expect(await buy('pack_control_v2')).toMatchObject({ receipt: { sovereignsSpent: 1275 } });
+    expect(await full()).toMatchObject({ price: 2250, fullPrice: 3000 });
+    expect(await buy('pack_full_v2')).toMatchObject({ receipt: { sovereignsSpent: 2250 } });
+    expect(await full()).toMatchObject({ blocked: 'owned' });
+    expect(await f.service.sovereignBalance('alice')).toBe(7800 - 2550 - 1275 - 2250);
+    expect((await f.arsenal.listOf('alice')).map((item) => item.defId).sort()).toEqual([
+      'intercept_turret', 'mine_layer', 'shield_booster', 'siege_platform', 'targeting_array',
+    ]);
+  });
+
+  it('rejects orders from the former module shelf without charging or granting items', async () => {
+    const f = setup();
+    await buyPack(f, 'pack', 'sovereigns_7800');
+    for (const offerId of [
+      'pack_defense', 'pack_assault', 'pack_control', 'pack_full',
+      'module_targeting_array', 'module_intercept_turret', 'module_shield_booster',
+      'module_mine_layer', 'module_siege_platform', 'module_tractor_beam', 'module_repair_tender',
+      'module_rocket_mine_layer', 'module_cloak_field', 'module_revival_pod',
+    ]) {
+      expect(await f.service.buyOffer('alice', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    expect(await f.service.sovereignBalance('alice')).toBe(7800);
+    expect(await f.arsenal.listOf('alice')).toEqual([]);
+  });
+
+  it('declines old shelf IDs without charges and honours a new card purchase exactly once', async () => {
+    const f = setup();
+    await buyPack(f, 'fund', 'sovereigns_3125');
+    // A client may still be showing the prices from before the catalog update.
+    for (const offerId of ['cards_speed_1h_x5', 'cards_speed_8h', 'cards_resources_4h_x3']) {
+      expect(await f.service.buyOffer('alice', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    for (const offerId of ['corp_style_high_tech', 'corp_backdrop_nebula']) {
+      expect(await f.service.buyCorpStyle('alice', 'corp-1', { requestId: offerId, offerId }))
+        .toEqual({ ok: false, code: 'E_META_OFFER' });
+    }
+    expect(await f.service.sovereignBalance('alice')).toBe(3125);
+    expect((await f.service.corpStyle('corp-1')).owned).toEqual([]);
+    const command = { requestId: 'buy-resources', offerId: 'cards_resources_4h_x3_v2' };
+    const result = await f.service.buyOffer('alice', command);
+    expect(result).toMatchObject({ ok: true, receipt: { sovereignsSpent: 3000 } });
+    expect(await f.service.buyOffer('alice', command)).toEqual(result);
+    expect(await f.service.sovereignBalance('alice')).toBe(125);
+    expect((await f.store.read('alice')).materials).toEqual([
+      expect.objectContaining({ materialId: 'card_resources_4h', quantity: 3, soulbound: true }),
+    ]);
   });
 
   it('sells personal materials and the season premium track once', async () => {
@@ -963,12 +1105,12 @@ describe('MetaEconomy Sovereign store', () => {
 
   it('pays the giver of a like its Sovereigns once per like (owner 2026-12-02)', async () => {
     const f = setup();
-    expect(f.catalog.likes?.giverSovereigns).toBe(50);
+    expect(f.catalog.likes?.giverSovereigns).toBe(10);
     const before = (await f.service.readModel('alice')).sovereigns ?? 0;
     expect(await f.service.claimLikeReward('alice', 'like:m1:bob')).toMatchObject({ ok: true });
     expect(await f.service.claimLikeReward('alice', 'like:m1:bob')).toMatchObject({ ok: true }); // retry
     expect(await f.service.claimLikeReward('alice', 'like:m1:carol')).toMatchObject({ ok: true });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(before + 100);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(before + 20);
   });
 
   it('premium gives daily Sovereigns once a day and one more rewarded supply, only while it runs', async () => {
@@ -1035,9 +1177,9 @@ describe('MetaEconomy Sovereign store', () => {
 
 describe('MetaEconomy corporation base styles', () => {
   const buyPack = async (f: ReturnType<typeof setup>) =>
-    f.service.applyEntitlement(f.entitlement('pack', 'sovereigns_1440'));
+    f.service.applyEntitlement(f.entitlement('pack', 'sovereigns_7800'));
   const buy = (f: ReturnType<typeof setup>, requestId: string, corpId = 'corp-1') =>
-    f.service.buyCorpStyle('alice', corpId, { requestId, offerId: 'corp_style_high_tech' });
+    f.service.buyCorpStyle('alice', corpId, { requestId, offerId: 'corp_style_high_tech_v2' });
 
   it('the head pays personal Sovereigns, the corporation owns the style', async () => {
     const f = setup();
@@ -1045,11 +1187,11 @@ describe('MetaEconomy corporation base styles', () => {
     const bought = await buy(f, 'style-1');
     expect(bought).toMatchObject({
       ok: true,
-      receipt: { sovereignsSpent: 490, corpStyle: 'high_tech' },
+      receipt: { sovereignsSpent: 2500, corpStyle: 'high_tech' },
     });
     // A retry is the same receipt and charges once; the style is not the head's own.
     expect(await buy(f, 'style-1')).toEqual(bought);
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 2500);
     expect((await f.store.read('alice')).cosmetics).toEqual([]);
     expect(await f.service.corpStyle('corp-1')).toEqual({
       active: 'standard',
@@ -1063,7 +1205,7 @@ describe('MetaEconomy corporation base styles', () => {
       owned: [],
     });
     expect(await buy(f, 'style-2')).toEqual({ ok: false, code: 'E_ALREADY_OWNED' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 2500);
     // The same request id for another corporation is a different request: refused.
     expect(await buy(f, 'style-1', 'corp-2')).toEqual({
       ok: false,
@@ -1086,20 +1228,20 @@ describe('MetaEconomy corporation base styles', () => {
       ).toEqual({ ok: false, code: 'E_META_OFFER' });
     // A style is bought for a corporation, never through the personal store.
     expect(
-      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_style_high_tech' }),
+      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_style_high_tech_v2' }),
     ).toEqual({ ok: false, code: 'E_META_OFFER' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800);
   });
 
   it('shows a style offer to everyone without deciding who can buy it', async () => {
     const f = setup();
     const offer = (await f.service.readModel('alice')).store!.find(
-      (o) => o.id === 'corp_style_imperial_gothic',
+      (o) => o.id === 'corp_style_imperial_gothic_v2',
     );
     expect(offer).toEqual({
-      id: 'corp_style_imperial_gothic',
+      id: 'corp_style_imperial_gothic_v2',
       category: 'styles',
-      price: 490,
+      price: 2500,
       corpStyle: 'imperial_gothic',
       bought: 0,
     });
@@ -1141,9 +1283,9 @@ describe('MetaEconomy corporation base styles', () => {
     expect(
       await f.service.buyCorpStyle('alice', 'corp-1', {
         requestId: 'bd-1',
-        offerId: 'corp_backdrop_nebula',
+        offerId: 'corp_backdrop_nebula_v2',
       }),
-    ).toMatchObject({ ok: true, receipt: { sovereignsSpent: 290, corpStyle: 'nebula' } });
+    ).toMatchObject({ ok: true, receipt: { sovereignsSpent: 1500, corpStyle: 'nebula' } });
     await buy(f, 'style-1');
     expect((await apply('b1', 'nebula')).ok).toBe(true);
     expect((await apply('b2', 'high_tech')).ok).toBe(true);
@@ -1160,9 +1302,9 @@ describe('MetaEconomy corporation base styles', () => {
     });
     // A backdrop is the corporation's too, never sold through the personal store.
     expect(
-      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_backdrop_ice_moon' }),
+      await f.service.buyOffer('alice', { requestId: 'own', offerId: 'corp_backdrop_ice_moon_v2' }),
     ).toEqual({ ok: false, code: 'E_META_OFFER' });
-    expect((await f.service.readModel('alice')).sovereigns).toBe(1440 - 290 - 490);
+    expect((await f.service.readModel('alice')).sovereigns).toBe(7800 - 1500 - 2500);
   });
 });
 

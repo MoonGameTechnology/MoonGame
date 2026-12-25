@@ -1,7 +1,25 @@
+import { allowsRosterBots } from '@void/protocol';
 import type { Pool, PoolClient } from 'pg';
 import { freeMatchId } from './matchId';
 
 export type RotationMap = 'ffa-20' | 'ffa-50';
+
+/** Enrollment is written by the rotation before creation and survives restart. */
+export async function rotationAllowsBotArrivals(
+  pool: Pick<Pool, 'query'> | null,
+  matchId: string,
+  mapId: string | undefined,
+  locallySeeded = false,
+): Promise<boolean> {
+  if (!allowsRosterBots(mapId)) return false;
+  if (!pool) return locallySeeded;
+  const { rowCount } = await pool.query(
+    "SELECT 1 FROM ffa_rotation WHERE match_id=$1 AND map_id=$2 AND phase IN ('pending','live')",
+    [matchId, mapId],
+  );
+  return rowCount === 1;
+}
+
 type Phase = 'pending' | 'live' | 'closing' | 'purged' | 'ended';
 interface Generation {
   match_id: string;

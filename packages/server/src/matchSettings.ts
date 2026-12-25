@@ -13,12 +13,16 @@ export interface MatchSettingsPolicy {
   /** Хост принимает переключатель действий за золото. */
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
+  readonly darkFog?: boolean;
+  readonly rosterBots?: boolean;
 }
 
 export interface MatchSettings {
   readonly timeScale?: number;
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
+  readonly darkFog?: boolean;
+  readonly rosterBots?: true;
 }
 
 export type MatchSettingsResult =
@@ -30,7 +34,7 @@ export function parseMatchSettings(
   body: Record<string, unknown> | undefined,
   policy: MatchSettingsPolicy,
 ): MatchSettingsResult {
-  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean } = {};
+  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean; darkFog?: boolean; rosterBots?: true } = {};
   const speed = body?.timeScale;
   if (speed !== undefined) {
     if (typeof speed !== 'number' || !policy.speeds?.includes(speed)) return { ok: false, code: 'E_BAD_SPEED' };
@@ -44,6 +48,18 @@ export function parseMatchSettings(
   if (body?.randomSpawn !== undefined) {
     if (!policy.randomSpawn || typeof body.randomSpawn !== 'boolean') return { ok: false, code: 'E_BAD_SETTINGS' };
     settings.randomSpawn = body.randomSpawn;
+  }
+  if (body?.darkFog !== undefined) {
+    if (!policy.darkFog || typeof body.darkFog !== 'boolean') return { ok: false, code: 'E_BAD_SETTINGS' };
+    if (body.darkFog) {
+      settings.darkFog = true;
+      settings.randomSpawn = true;
+    }
+  }
+  if (body?.rosterBots !== undefined) {
+    if (typeof body.rosterBots !== 'boolean' || (body.rosterBots && !policy.rosterBots))
+      return { ok: false, code: 'E_BAD_SETTINGS' };
+    if (body.rosterBots) settings.rosterBots = true;
   }
   return { ok: true, settings };
 }
@@ -59,13 +75,13 @@ export function hostSpeeds(defaultSpeed: number): number[] {
 
 /** Что объявляет хост прототипа: скорости вокруг своей и переключатель золота. */
 export function hostMatchSettings(defaultSpeed: number): MatchSettingsPolicy {
-  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: true, randomSpawn: true };
+  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: true, randomSpawn: true, darkFog: true };
 }
 
 /** Закрепить выбор «действия за золото» в мире новой партии; не выбран — мир как есть. */
-export function withMatchRules<S extends { match: object }>(state: S, goldActions?: boolean, randomSpawn?: boolean): S {
-  if (goldActions === undefined && !randomSpawn) return state;
-  return { ...state, match: { ...state.match, ...(goldActions !== undefined ? { goldActions } : {}), ...(randomSpawn ? { randomSpawn } : {}) } };
+export function withMatchRules<S extends { match: object }>(state: S, goldActions?: boolean, randomSpawn?: boolean, darkFog?: boolean): S {
+  if (goldActions === undefined && !randomSpawn && !darkFog) return state;
+  return { ...state, match: { ...state.match, ...(goldActions !== undefined ? { goldActions } : {}), ...(darkFog ? { randomSpawn: true, darkFog } : randomSpawn ? { randomSpawn } : {}) } };
 }
 
 /** A uniform permutation lets the seat store atomically claim the first remaining free world. */

@@ -80,6 +80,15 @@ describe('COAL-1 — вместимость коалиции', () => {
 });
 
 describe('coalition.create — explicit founding', () => {
+  it('blocks both ways to form a coalition in a duel, even with NPCs', () => {
+    const s = board(2);
+    s.players.pirates = player('pirates', { npc: 'pirate' });
+    for (const order of [act('p1', 'coalition.create', {}),
+      act('p1', 'diplomacy.declare', { target: 'p2', stance: 'alliance' })]) {
+      expect(kernel.applyAction(s, order, ctx())).toMatchObject({ ok: false, code: 'E_FORBIDDEN' });
+    }
+  });
+
   it('creates a persistent singleton without changing diplomatic relations or offers', () => {
     const input = deepFreeze(board(4));
     const result = kernel.applyAction(input, act('p1', 'coalition.create', {}), ctx());

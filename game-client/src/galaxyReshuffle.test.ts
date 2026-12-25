@@ -18,6 +18,12 @@ describe.each(['ffa-20', 'ffa-50'] as const)('reshuffled %s (owner 2026-12-03)',
     expect(generateGalaxy(id, seed).map).toEqual(map); // the seed replays
     // The roads are the published map's own: the authored fairness holds as published.
     expect(lanes(map)).toEqual(lanes(kit));
+    expect(map.regions.flatMap(r => r.landmarks?.map(l => l.labelKey) ?? []).sort()).toEqual(
+      ['data.blind-veil', 'data.shard-crown', 'data.spatial-scar'],
+    );
+    for (const kind of ['blind_veil', 'rift', 'crystal_field', 'gravity_lens', 'asteroid_cluster'])
+      expect(Object.values(map.sectors).some(s => s.kind === kind), kind).toBe(true);
+    expect(Object.values(map.sectors).some(s => s.planetType === 'infected_system')).toBe(true);
     expect(Object.keys(map.sectors).sort()).toEqual(Object.keys(kit.sectors).sort());
     // Mirrored: every place moved by the same reflection.
     const k = Object.keys(kit.sectors).find((key) => kit.sectors[key]!.position.x && kit.sectors[key]!.position.y)!;

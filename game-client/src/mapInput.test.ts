@@ -543,34 +543,6 @@ describe('REFM-236 — тап по карте (`selectAt`)', () => {
     expect(inter.retreatAim).toBeNull();
   });
 
-  it('удар по убежищу с пленным сперва предупреждает, повторный тап бьёт', async () => {
-    const { mi, inter, env, game, next, empty, at } = await boot();
-    env.world = { ...env.world, captive: { hideout: next.id } as never };
-    const cast = { heroId: 'h', abilityId: 'annihilate' };
-    expect(data.heroAbilities.annihilate?.type).toBe('annihilate');
-    const p = at(next);
-    inter.arm('heroAim', cast);
-    mi.selectAt(p.x, p.y);
-    expect(env.notes).toEqual([t('captive.warn-destroy')]);
-    expect(inter.heroAim).toEqual(cast);
-    expect(sent).toEqual([]);
-    // Тап мимо убежища сбрасывает предупреждение: следующий тап по нему снова только предупредит.
-    const q = at(empty);
-    mi.selectAt(q.x, q.y);
-    inter.arm('heroAim', cast);
-    mi.selectAt(p.x, p.y);
-    inter.arm('heroAim', cast);
-    mi.selectAt(p.x, p.y);
-    expect(orders()).toEqual(
-      [
-        game.castHeroAbility('p1', 'h', 'annihilate', empty.id),
-        game.castHeroAbility('p1', 'h', 'annihilate', next.id),
-      ].map(bare),
-    );
-    // Остальные заметки — отказы ядра: героя `h` в мире нет, приказ лишь проверяется.
-    expect(env.notes.filter((n) => n === t('captive.warn-destroy'))).toHaveLength(2);
-  });
-
   it('промахи взведённых прицелов снимают их и объясняют себя', async () => {
     const { mi, inter, env, voidPt } = await boot();
     const tap = () => mi.selectAt(voidPt.x, voidPt.y);
@@ -581,16 +553,12 @@ describe('REFM-236 — тап по карте (`selectAt`)', () => {
     inter.arm('heroSpawnAim', 'h');
     tap();
     expect(inter.heroSpawnAim).toBeNull();
-    inter.arm('allyAim', 'guard');
-    tap();
-    expect(inter.allyAim).toBeNull();
     inter.arm('engageAim', true);
     tap();
     expect(inter.engageAim).toBe(false);
     expect(env.notes).toEqual([
       t('hint.cast-cancelled'),
       t('hint.deploy-cancelled'),
-      t('ally.pick-missed'),
       t('hint.engage-enemy-only'),
     ]);
     expect(sent).toEqual([]);
@@ -722,6 +690,23 @@ describe('REFM-236 — пальцы и мышь на холсте', () => {
     expect(vibrations).toEqual([25]);
     fire('pointerup', ptr(1, a, 'touch'));
     expect([env.selected.length, env.cleared]).toEqual([0, 0]);
+  });
+
+  it('удержание круга вдали от корпуса добирает флот и не открывает рамку', async () => {
+    vi.useFakeTimers();
+    const { fire, mi, env, fleet, anchor, ptr } = await boot();
+    const a = anchor(fleet.id);
+    const point = { x: a.x, y: a.y + 58 };
+    const badges = await import('./fleetBadges');
+    const hit = vi.spyOn(badges, 'badgeHit').mockReturnValue({ id: fleet.id, index: -1 });
+    fire('pointerdown', ptr(1, point, 'touch'));
+    vi.advanceTimersByTime(350);
+    expect(hit).toHaveBeenCalledTimes(2);
+    expect(mi.selectionBox).toBeNull();
+    fire('pointerup', ptr(1, point, 'touch'));
+    expect(env.toggled).toEqual([fleet.id]);
+    expect([env.selected.length, env.cleared]).toEqual([0, 0]);
+    hit.mockRestore();
   });
 
   it('удержание в пустоте открывает рамку: палец тянет её, отпускание выбирает', async () => {

@@ -6,7 +6,7 @@
 > **Связь:** вынесено из обсуждения [плана метрик](../metrics-roadmap.md) (раздел M6).
 > Действующие решения по экономике: основная игра — [economy-roadmap.md](../economy-roadmap.md)
 > и [live-arsenal-roadmap.md](../live-arsenal-roadmap.md), Sector Zero —
-> [sector-zero-economy-roadmap.md](../sector-zero-economy-roadmap.md) §0.
+> [sector-zero-economy-roadmap.md](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md) §0.
 
 Раздельный план для Sector Zero
 (PvE-кампания и повторные попытки) и основной Void Dominion / Galactic War
@@ -38,12 +38,12 @@
 Для навигации: [онбординг](../onboarding-roadmap.md),
 [сеть Роя](../swarm-behavior.md), [модули](../ship-modules-roadmap.md),
 [развитие героя](../hero-progression-roadmap.md),
-[Яндекс Игры](../yandex-games-roadmap.md), [главное меню](../main-menu.md),
+[Яндекс Игры](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/yandex-games-roadmap.md), [главное меню](../main-menu.md),
 [корпорации](../corporations.md), [метаигра](../metagame.md),
 [Хранитель](../steward-roadmap.md), [подбор матчей](../matchmaking-roadmap.md),
 [экономика](../economy-roadmap.md), [живой арсенал](../live-arsenal-roadmap.md),
-[Sector Zero](../sector-zero-roadmap.md),
-[экономика Sector Zero](../sector-zero-economy-roadmap.md).
+[Sector Zero](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md),
+[экономика Sector Zero](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md).
 Это указатели для предметной проверки, а не заявление, что всё описанное там
 уже реализовано и доступно игрокам.
 
@@ -270,7 +270,7 @@
 быть понятны до подтверждения. Для первой коммерческой версии предпочтительны
 гарантированные товары, а не покупка вероятности результата.
 Действующее решение владельца: неудача сжигает вложенное, но не снижает достигнутую
-звёздность, поэтому платной страховки нет ([экономика Sector Zero](../sector-zero-economy-roadmap.md) §0.3).
+звёздность, поэтому платной страховки нет ([экономика Sector Zero](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-economy-roadmap.md) §0.3).
 
 Проверить всю цепочку обмена «деньги → премиальная валюта → ресурс улучшения →
 случайная попытка», а не только последний экран. Сам факт получения промежуточной

@@ -28,8 +28,8 @@
        Считаем от живого зума, а не от «полутора». */
     --vph:calc(100dvh / var(--pcz));}
   #top,#devline,#toasts,#speedbar,#cmdbar,#rail,#side,#logwin,#tech,#steward,#battlewin,#swarm-dossier,#scipick,
-  #market,:is(#constructor,#heroes),#codex,#codexhub,#intro,#recap,#goals,#pirate-intro,#playercard,
-  #settings,#warprompt,#abandon,#pushask,#diplo,#coalwin,#splitdlg,#pingmenu,#banner,#endscreen,#connect,#updbar,
+  #market,:is(#constructor,#heroes),#codex,#codexhub,#intro,#recap,#goals,#playercard,
+  #settings,#warprompt,#pushask,#diplo,#coalwin,#splitdlg,#pingmenu,#banner,#endscreen,#connect,#updbar,
   #hub,#emblempick,#corp,#setup,#testmode,#sandbox{zoom:var(--pcz,1.5);}
   /* vw/vh compensations (base values ÷ 1.5 — see the note above) */
   #toasts{max-width:min(61vw,520px);}
@@ -106,8 +106,6 @@
   #swarm-dossier.pinned.updating.scan-motion .swarm-sync::before{animation:swarm-intel-scan .7s linear infinite;}
 
   #market .mkbox{width:53.4vw;max-height:54.5vh;}
-  #trader .trbox{width:40vw;max-height:60vh;}
-  #ally .albox{width:40vw;max-height:60vh;}
   :is(#constructor,#heroes) .cnbox{width:53.4vw;max-height:60vh;}
   /* Окно итогов в живых px зумленного слоя: ширина и высота — от видимого окна (--vph). */
   #endscreen .es-box{width:min(460px,calc(100vw / var(--pcz) * .94));max-height:calc(var(--vph) * .94);}
@@ -136,8 +134,6 @@
   /* speedbar on PC: exit (⌂) lives in the rail and ▶▶ is dropped; the multipliers are the
      same row as on the phone. (The whole bar's show/hide rides the dev toggle in main.ts.) */
   .spd .spd-pc-hide{display:none;}
-  /* забег (правило 6): ⌂ на ПК спрятан, и черте перед ним разделять нечего */
-  .spd.spd-run .sep{display:none;}
   /* base (portrait) bottom-sheet panel + the bars it lifts (замер --sheeth, 22.5vh —
      фолбэк: третья копия той же догадки, из-за которой дыра между рядом и листом
      вылезала «иногда» — на конкретной раскладке) */

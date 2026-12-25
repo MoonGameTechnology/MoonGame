@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document, getComputedStyle, localStorage */
+/* global window, document, localStorage */
 /** Хаб → герой → модули, способности, звёзды → запись → перезагрузка. */
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -8,18 +8,18 @@ import { enterSkirmish, instrumentedGame, launchBrowser, serve, waitForApp, with
 const hooks = `
 import { installCollectionArt as __installArt } from './installCollectionArt';
 __installArt(document.documentElement.style);
-import * as __heroProfile from './sectorProfile';
 import { presentMatchHeroRewards as __presentHeroReward } from './heroRewards';
-import { openSectorZero as __openSectorZero } from './sectorZeroShell';
+import { skillRing as __ring, skillRingFeedback as __ringFeedback } from './arsenalSkillRing';
+const __promotions = __ringFeedback();
 window.__heroArsenalTest = {
-  seed: () => __heroProfile.saveSectorProgress({ ...__heroProfile.sectorProgress, research: 10000,
-    heroTokens: { ...__heroProfile.sectorProgress.heroTokens, commander: 100 } }),
-  read: () => __heroProfile.sectorProgress,
+  rank: (tile, rank) => {
+    tile.querySelector('.ar-orbit').outerHTML = __ring('pursuit', rank);
+    __promotions.watch('hero-arsenal-test', tile);
+  },
   uniform: () => applyProfilePortrait({
     portrait: 10,
     slots: ['legend', 'map', 'shield', 'rescue', 'service', 'first', 'flawless', 'colony', ...Array(7).fill(null)],
   }),
-  openSector: (hero) => __openSectorZero({ hero }),
   back: () => stepBack(false),
   matchReward: () => {
     heroWin.open();
@@ -86,6 +86,15 @@ try {
       await page.locator('#setupcancel').click();
       await page.locator('[data-hub="arsenal"]').click();
       await page.locator('#hp-arsenal .ar-grid').waitFor();
+      const sections = await page.locator('#hp-arsenal [data-ar-cat]').evaluateAll(tabs => {
+        const rows = new Map();
+        for (const tab of tabs) {
+          const top = tab.offsetTop;
+          rows.set(top, (rows.get(top) ?? 0) + 1);
+        }
+        return { sizes: [...rows.values()], cards: tabs.some(tab => tab.dataset.arCat === 'cards') };
+      });
+      assert.deepEqual(sections, { sizes: width < 600 ? [4, 4] : [8], cards: false });
       // Check the actual scroll limits. A locator click would also scroll the outer panel
       // and could conceal the dock covering the bottom of the module card.
       const reachable = await page.locator('#hp-arsenal').evaluate(root => {
@@ -108,11 +117,36 @@ try {
       const card = catalog.filter({ hasText: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
       await card.click();
       const popup = page.getByRole('dialog', { name: locale === 'ru' ? 'Курс перехвата' : 'Interception Course' });
+      const ranks = popup.locator('dl');
+      assert(await ranks.isHidden(), 'the rank table must start folded');
+      assert(await popup.locator('.ar-skill-copy').evaluate(el =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), 'compact skill must fit');
+      await popup.locator('summary').click();
+      assert(await ranks.isVisible());
       assert.equal(await popup.locator('dt').allTextContents().then(r => r.join(' ')), 'I II III IV');
       assert(await popup.locator('p').first().isVisible());
       assert((await popup.boundingBox()).width < width);
       await popup.locator('.btn-x').click();
       assert(await card.evaluate(el => el === document.activeElement));
+      // Give the guest fixture a known account rank, then exercise the actual
+      // feedback observer and CSS on the visible tile under both motion settings.
+      await page.emulateMedia({ reducedMotion: locale === 'en' ? 'reduce' : 'no-preference' });
+      await card.evaluate(el => window.__heroArsenalTest.rank(el, 3));
+      await page.waitForFunction(() => localStorage.getItem('hero-arsenal-test.seen-rank.pursuit') === '3');
+      assert(await card.locator('.ar-rank-sign').isVisible());
+      await card.evaluate(el => {
+        el.addEventListener('animationstart', ev => {
+          if (ev.animationName === 'ar-unfold') el.dataset.unfolded = 'yes';
+        });
+        window.__heroArsenalTest.rank(el, 4);
+      });
+      await page.waitForFunction(() => localStorage.getItem('hero-arsenal-test.seen-rank.pursuit') === '4');
+      await card.locator('.ar-promoted').waitFor({ state: 'detached' });
+      assert.equal(await card.getAttribute('data-unfolded'), locale === 'en' ? null : 'yes');
+      assert.equal(await card.locator('.ar-rank-sign').count(), 0);
+      assert.equal(await card.locator('.ar-rank-arcs').evaluate(el => window.getComputedStyle(el).opacity), '0');
+      assert(await card.locator('.ar-wings').isVisible());
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.locator('[data-ar-cat="hulls"]').click();
       await page.waitForFunction(() => {
         const ships = document.querySelectorAll('.ar-grid [data-ar-hull] img');
@@ -153,6 +187,15 @@ try {
       const info = page.locator('.ar-skill-dialog[open]');
       assert(await info.locator('p').first().isVisible());
       assert.equal(await info.locator('dt').count(), 4);
+      await info.locator('summary').click();
+      assert(await info.evaluate(dialog => {
+        const body = dialog.querySelector('.ar-skill-copy');
+        const close = dialog.querySelector('.btn-x');
+        body.scrollTop = body.scrollHeight;
+        return close.getBoundingClientRect().bottom <= body.getBoundingClientRect().top &&
+          body.scrollWidth <= body.clientWidth && window.getComputedStyle(body).scrollbarWidth === 'none' &&
+          body.scrollTop + body.clientHeight >= body.scrollHeight - 1;
+      }));
       await page.evaluate(() => window.__heroArsenalTest.back());
       assert.equal(await info.count(), 0);
       assert(await skill.evaluate(el => el === document.activeElement));
@@ -171,38 +214,8 @@ try {
         assert.equal(await page.locator('.ar-sheet').count(), 0);
         assert(await page.locator('[data-ar-hero="commander"]').evaluate((el) => el === document.activeElement));
       }
-      await page.evaluate(() => window.__heroArsenalTest.seed());
-      await page.evaluate(() => window.__heroArsenalTest.openSector('commander'));
-      await page.locator('[data-prep="hero-tab"][data-id="ship"]').waitFor();
-      await page.locator('[data-prep="bay"][data-slot="utility"]').first().click();
-      await page.locator('[data-prep="fit-hero"][data-id="ion_engine"]').click();
-      assert((await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.ship)).includes('ion_engine'));
-      assert.equal(await page.locator('#hero-reward[open]').count(), 0);
-      await page.screenshot({ path: `.playwright-mcp/hero-ship-${locale}.png`, fullPage: true });
-      await page.locator('[data-prep="hero-tab"][data-id="stars"]').click();
-      const before = await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.level);
-      await page.locator('[data-prep="upgrade-hero"]').click();
-      await page.locator('#hero-reward[open]').waitFor();
-      assert.equal(await page.evaluate(() => window.__heroArsenalTest.read().heroes.commander.level), before + 1);
-      assert.match(await page.locator('#hero-reward .mr-grade').innerText(), new RegExp(`${before} → ${before + 1}`));
-      assert.equal(await page.locator('#hero-reward .mr-new').evaluate((el) => getComputedStyle(el).animationName), 'module-star');
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      assert.equal(await page.locator('#hero-reward .mr-new').evaluate((el) => getComputedStyle(el).animationName), 'none');
-      await page.screenshot({ path: `.playwright-mcp/hero-star-reward-${locale}.png` });
-      await page.evaluate(() => window.__heroArsenalTest.back());
-      assert(await page.locator('#sz-workshop').isVisible());
-      assert.equal(await page.locator('#hero-reward[open]').count(), 0);
-      await page.locator('[data-prep="hero"][data-id="vanguard"]').click();
-      await page.locator('[data-prep="unlock-hero"][data-id="vanguard"]').click();
-      await page.locator('#hero-reward[open]').waitFor();
-      await page.locator('[data-hero-reward="next"]').click();
-      const saved = await page.evaluate(() => window.__heroArsenalTest.read().heroes);
       await page.reload();
       await waitForApp(page);
-      await page.waitForFunction(() => window.__heroArsenalTest.read().heroes.vanguard !== undefined);
-      assert.deepEqual(await page.evaluate(() => window.__heroArsenalTest.read().heroes), saved);
-      assert.equal(await page.locator('.hero-reward-dialog[open]').count(), 0);
-      if (await page.locator('#sector-zero').isVisible()) await page.locator('#sz-back').click();
       if (await page.locator('#cnew').isVisible()) await page.locator('#cnew').click();
       await enterSkirmish(page, { fromWelcome: false });
       await page.evaluate(() => window.__heroArsenalTest.matchReward());
@@ -215,7 +228,7 @@ try {
       assert.equal(await page.locator('#match-hero-reward[open]').count(), 0);
       assert(await page.locator('#herobody').isVisible());
       assert.deepEqual(errors, []);
-      results.push({ locale, viewport: `${width}x${height}`, fit: true, star: before + 1, acquired: 'vanguard', reload: true, reducedMotion: true, platformBack: 'both dialogs' });
+      results.push({ locale, viewport: `${width}x${height}`, fit: true, skills: true, reload: true, matchRewardBack: true });
     });
     await context.close();
   }

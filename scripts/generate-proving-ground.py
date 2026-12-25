@@ -183,7 +183,7 @@ P[SPENT[0]].update(kind='planet', planetType='barren')
 P[SPENT[1]].update(planetType='dead_world')
 P[SPENT[2]].update(kind='asteroid')
 PLACED.update(SPENT[:3])
-HIVE = place('depleted_node', -800, 950, 'edge', kind='planet', planetType='terran', owner='p3')
+HIVE = place('depleted_node', -800, 950, 'edge', kind='planet', planetType='infected_system', owner='p3')
 # Простор: столица игрока, мёртвый мир, перекрёсток, чёрная дыра и миры-перекрёстки.
 CAPITAL = place('open_expanse', -350, 0, kind='planet', planetType='terran', owner='p1')
 # Мёртвый мир, а не станция: крепость строит только игрок (fortress-roadmap §0.6).
@@ -195,6 +195,11 @@ place('open_expanse', 550, 150, kind='planet', planetType='relic_world')
 # Разломы — шрамы между областями: запирают собой, трасс не несут (M2.6).
 place('open_expanse', -800, -300, kind='rift', terrain='empty_space')
 place('open_expanse', 700, 500, kind='rift', terrain='empty_space')
+
+# Новые виды на существующих точках полигона. Рельеф и дороги остаются прежними.
+P['C4R3'].update(kind='blind_veil')
+P['C12R4'].update(kind='gravity_lens')
+P['C8R5'].update(kind='crystal_field')
 
 # ── Песочница игрока и старты обитателей ───────────────────────────────────────────────
 # Что игрок СТРОИТ — те же ворота, что у ядра: не `issued`, не уникальное фракции

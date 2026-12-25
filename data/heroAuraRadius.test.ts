@@ -27,7 +27,6 @@ import { shippedGameData } from './bundle';
 import skirmish from './maps/skirmish-1.json';
 import avaDuel from './maps/ava-duel-1.json';
 import ava2v2 from './maps/ava-2v2-1.json';
-import pve from './maps/pve-1.json';
 
 const data = shippedGameData();
 
@@ -63,7 +62,6 @@ const maps = {
   'skirmish-1': skirmish,
   'ava-duel-1': avaDuel,
   'ava-2v2-1': ava2v2,
-  'pve-1': pve,
 };
 
 /** Сколько ПАР узлов карты попадает в круг радиуса `r`. */

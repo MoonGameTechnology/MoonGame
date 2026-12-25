@@ -165,7 +165,7 @@ import { createDevMatch, DEV_MODULES, MODULE_MANIFEST_VERSION, loadShippedData }
 // 135: same membership, hero 4.15.0 pins landings and heroEffects 1.4.0 grants fleet mitigation.
 // 138: construction 1.22.0 queues one production order per unit.
 // 146: construction 1.23.0 reserves corporate copies on ship orders.
-const PINNED_FOR_VERSION = '147';
+const PINNED_FOR_VERSION = '148';
 
 /** Граф модулей версии `PINNED_FOR_VERSION` — идентификаторы В ПОРЯДКЕ ВЫПОЛНЕНИЯ.
  *  Не алфавит и не набор: порядок здесь и есть предмет договора (инвариант #6). */

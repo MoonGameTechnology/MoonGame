@@ -40,7 +40,6 @@ import { t, tData } from '../../localization/runtime';
 import { buildsAnything } from '../../decisions/buildGate';
 import { forkFortressRaise } from '../../decisions/fortressRaise';
 import { basePatrols, patrolMarks } from '../../decisions/patrolMarks';
-import { espionageShown, toolShown, victoryPointsShown } from '../../decisions/sectorZeroTools';
 import { medalBadges } from '../../decisions/unitMedals';
 import { worldFacts, type WorldFact } from '../../decisions/worldFacts';
 import { intelLayers } from '../../decisions/intelLayers';
@@ -121,7 +120,6 @@ export interface WorldCardHost {
   /** Тип сектора узла; `undefined` — узел не на карте. */
   sectorType(id: string): SectorType | undefined;
   /** Скрыты ли мультиплеерные инструменты: идёт забег Sector Zero. */
-  sectorZeroToolsHidden(): boolean;
   /** Радар мира: дальность засечки и круг опознания (`mapRadar.ts`); 0 — радара нет. */
   radar(p: Planet): { reach: number; identify: number };
 }
@@ -141,7 +139,6 @@ const sumUnits = (stacks: ReadonlyArray<{ count: number }>): number =>
 /** Имя места — то же, что у журнала и окон (`planetName.ts`, UIX-5.2). */
 const placeName = (id: string): string => worldName(game.world(), id);
 const sectorTypeOf = (id: string): SectorType | undefined => game.sectorType(id);
-const sectorZeroToolsHidden = (): boolean => game.sectorZeroToolsHidden();
 
 /** Шапка карточки — та же обёртка над `panelKit`, что у остальных карточек панели. */
 function cardHeader(
@@ -368,12 +365,10 @@ export function unknownPlanetHtml(p: Planet): string {
     // видимый: строка статуса (ник хозяина, возраст снимка, шпионаж), гарнизон, постройки.
     // Espionage from memory: an agent goes to the WORLD itself (SPY-8), not to its
     // owner — if the world changed hands, the kernel targets whoever holds it now.
-    // В забеге Sector Zero шпионажа нет и здесь (`espionageShown`).
     const acts: string[] = [];
     if (ownerButton) acts.push(ownerButton);
-    if (toolShown('pings', sectorZeroToolsHidden()))
       acts.push(btn('ping', '', t('side.world.ping'), true));
-    if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
+    acts.push(spyButtonHtml());
     // Возраст снимка (правило 4 `decisions/planetDossier.ts`); снимок без времени — словами.
     const age = scanAgeHtml(mem.at, game.world().time);
     const neutral = lastOwner ? '' : `<span class="pfact">${esc(t('side.neutral'))}</span>`;
@@ -386,8 +381,11 @@ export function unknownPlanetHtml(p: Planet): string {
       buildingsFoldHtml(mem.buildings)
     );
   }
-  // A province a ship has crossed into shows its type, and only that (`surveyed`).
-  const kind = surveyed(p.id)?.kind;
+  const record = surveyed(p.id);
+  const kind = record?.borderKind ?? record?.kind;
+  const partial = game.world().match.darkFog && kind && !record?.visited;
+  const status = !partial ? t('side.notelemetry.sub')
+    : record?.borderKind ? t('side.chart.border') : t('side.chart.object');
   const type = kind === undefined ? undefined : SECTOR_TYPES[kind];
   const typeRow = type
     ? `<div class="row">${KIND_ICON[kind!] ?? ''} <b>${esc(tData(type.name))}</b></div>`
@@ -400,15 +398,15 @@ export function unknownPlanetHtml(p: Planet): string {
   // Обе кнопки — одной строкой действий, как у разведанного мира (аудит ПК 2026-11-24:
   // здесь они стояли столбиком, там — в ряд).
   const acts: string[] = ownerButton ? [ownerButton] : [];
-  if (toolShown('pings', sectorZeroToolsHidden())) acts.push(btn('ping', '', t('side.world.ping'), true));
-  if (espionageShown(sectorZeroToolsHidden())) acts.push(spyButtonHtml());
+  acts.push(btn('ping', '', t('side.world.ping'), true));
+  acts.push(spyButtonHtml());
   const actsRow = acts.length ? `<div class="pfacts"><div class="pacts">${acts.join('')}</div></div>` : '';
   return (
     cardHeader(ownerColor(lastOwner ?? null), placeName(p.id), lastOwner === null ? t('side.neutral') : lastOwner ? t('side.notelemetry.title') : t('side.owner.unknown')) +
     `<div class="pscan">` +
-    `<div class="row dim">${t('side.notelemetry.sub')}</div>` +
+    `<div class="row dim">${status}</div>` +
     typeRow +
-    `<div class="hint">${t('side.notelemetry.hint')}</div>` +
+    `<div class="hint">${partial ? t('side.chart.arrival') : t('side.notelemetry.hint')}</div>` +
     actsRow +
     `</div>`
   );
@@ -437,13 +435,11 @@ function worldActionsHtml(p: Planet, mine: boolean): string {
       `<button class="b btn-second" data-act="openbuild">▣ ${t('side.build.open')}</button>`,
     );
   // Tactical ping — mark this province and share it (coalition chat, or a player's DM).
-  if (toolShown('pings', sectorZeroToolsHidden()))
     out.push(btn('ping', '', t('side.world.ping'), true));
   // Шпионаж (заказ владельца 2026-11-10): вместо приказов одна кнопка с силуэтом шпиона,
   // она открывает список шпионов с этим миром целью (`spyWindow.ts`). Окно разведки,
   // которое держит свой разведчик на посту, видно здесь же (SPY-13). В забеге Sector Zero
-  // шпионажа нет (`espionageShown`).
-  if (espionageShown(sectorZeroToolsHidden())) {
+  {
     const live = myIntel().find((g) => g.kind === 'planet' && g.target === p.id);
     if (live && live.layer !== undefined) out.push(...intelRowsHtml(live));
     else if (live)
@@ -582,9 +578,8 @@ export function planetPanelHtml(p: Planet): string {
   const sm = planetSummary(p, data, here);
   // Очки победы — рядом с именем (заказ владельца 2026-09-29: «эти 50 можно в шапку»). На
   // телефоне их переносит в шапку листа `mobileHud.ts`, досье — тем же тапом, что у фишек.
-  // В забеге Sector Zero очков нет (`victoryPointsShown`).
   const vp =
-    sm.victoryPoints > 0 && victoryPointsShown(sectorZeroToolsHidden())
+    sm.victoryPoints > 0
       ? `<span class="pbadge" data-desc="fact:vp" aria-label="${esc(t('side.world.vp'))}">✦ ${sm.victoryPoints}</span>`
       : '';
   // Развитость мира — тоже рядом с именем (заказ владельца 2026-11-02): сумма по постройкам,

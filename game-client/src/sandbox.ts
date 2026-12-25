@@ -220,8 +220,6 @@ export interface SandboxHooks {
   getState: () => GameState;
   available: () => boolean;
   data: GameData;
-  waveTools: () => boolean;
-  nextWave: () => boolean;
   me: () => string;
   homeId: () => string | null;
   note: (msg: string) => void;
@@ -298,7 +296,6 @@ export function initSandbox(hooks: SandboxHooks): void {
     );
     el.innerHTML = `<div class="sbx-box-w">
       <div class="sbx-title"><span class="dia"></span><b>${t('sandbox.title')}</b><span class="sbx-dev">DEV</span></div>
-      ${hooks.waveTools() ? `<p>${t('sector-zero.dev.hint')}</p><button class="sbx-cmd" data-sbx="wave"${hooks.getState().match.status === 'ended' || !hooks.getState().scheduled.some(e => e.type === 'pve.wave') ? ' disabled' : ''}>${t('sandbox.wave')}</button>` : ''}
       ${comparison()}
       <div class="sbx-label">${t('sandbox.toggles')}</div>
       <div class="sbx-togs">${togs}${speedRow}</div>
@@ -340,10 +337,6 @@ export function initSandbox(hooks: SandboxHooks): void {
       show(false);
     } else if (!hooks.available()) {
       show(false);
-    } else if (act === 'wave') {
-      const ok = hooks.waveTools() && hooks.nextWave();
-      hooks.note(ok ? t('sandbox.wave.done', { n: hooks.getState().pve?.waveNumber ?? 0 }) : t('sandbox.wave.unavailable'));
-      render();
     } else if (act === 'res') {
       hooks.note('🧪 ' + sbAddResource(hooks.getState(), hooks.me(), tgt.dataset.k ?? ''));
     } else if (act === 'techs') {

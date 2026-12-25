@@ -228,7 +228,7 @@ describe('final match rewards', () => {
 it.each([1, 3] as const)('pays %i named tokens once to a hero with stars left to earn', async count => {
   const f = fixture();
   await f.store.transaction(['alice'], async tx => {
-    tx.account('alice').heroProgress = { commander: { stars: 4, tokens: 0 }, vanguard: { stars: 1, tokens: 10 } };
+    tx.account('alice').heroProgress = { commander: { stars: 4, tokens: 0 }, vanguard: { stars: 1, tokens: 10 }, scientist: { stars: 2, tokens: 0 } };
   });
   const facts = f.facts();
   facts.finalReward!.heroTokenCount = count;

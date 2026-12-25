@@ -9,11 +9,6 @@
       "count": 2
     }
   },
-  "game-client/src/allyScreen.ts": {
-    "no-unsanitized/property": {
-      "count": 1
-    }
-  },
   "game-client/src/arsenalScreen.ts": {
     "no-unsanitized/property": {
       "count": 2
@@ -204,7 +199,7 @@
   },
   "game-client/src/matchTopBar.ts": {
     "no-unsanitized/property": {
-      "count": 6
+      "count": 5
     }
   },
   "game-client/src/medalRewards.ts": {
@@ -218,11 +213,6 @@
     }
   },
   "game-client/src/metaMarketScreen.ts": {
-    "no-unsanitized/property": {
-      "count": 1
-    }
-  },
-  "game-client/src/missionPanel.ts": {
     "no-unsanitized/property": {
       "count": 1
     }
@@ -330,27 +320,12 @@
       "count": 1
     }
   },
-  "game-client/src/runWallet.ts": {
-    "no-unsanitized/property": {
-      "count": 1
-    }
-  },
   "game-client/src/sandbox.ts": {
     "no-unsanitized/property": {
       "count": 1
     }
   },
   "game-client/src/sciPick.ts": {
-    "no-unsanitized/property": {
-      "count": 1
-    }
-  },
-  "game-client/src/sectorZeroMenu.ts": {
-    "no-unsanitized/property": {
-      "count": 9
-    }
-  },
-  "game-client/src/sectorZeroPreparation.ts": {
     "no-unsanitized/property": {
       "count": 1
     }
@@ -406,11 +381,6 @@
     }
   },
   "game-client/src/testmode.ts": {
-    "no-unsanitized/property": {
-      "count": 1
-    }
-  },
-  "game-client/src/traderScreen.ts": {
     "no-unsanitized/property": {
       "count": 1
     }

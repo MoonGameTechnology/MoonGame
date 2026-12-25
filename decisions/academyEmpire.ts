@@ -22,7 +22,6 @@ import {
 } from '../packages/shared-core/src/index';
 import { GUIDE_ASSAULT, guideBuildingOrdered } from './firstMatchGuide';
 
-export const EMPIRE_MAP = 'training-empire';
 /** Форпост у пиратской границы — место новой столицы. */
 export const EMPIRE_OUTPOST = 'relay';
 /** Четыре колонии вокруг родного мира (вместе с ним — пять планет под управлением). */

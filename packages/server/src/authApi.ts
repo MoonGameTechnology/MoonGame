@@ -1,5 +1,4 @@
 import { registrationVerification } from './registrationVerification';
-import { registerWebAdConsent } from './webAdConsentApi';
 import { createRegisteredUser, registrationReceipt } from './registrationTerms';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -16,7 +15,7 @@ import { PORTRAIT_COUNT, validLogin, validLoginPassword, passwordIssue, blockedP
  *
  * Fail-secure by construction (invariant #4):
  *  - login failures are UNIFORM: unknown login and wrong password both return the same
- *    401 `E_AUTH`, and an unknown login still burns one scrypt derivation (decoy hash),
+ *    401 `E_AUTH`, and an unknown login still burns one password derivation (decoy hash),
  *    so failures disclose no account details in their body. During gradual KDF
  *    upgrades, legacy hashes can still have a different verification cost;
  *  - malformed input → 400 `E_BAD_CREDENTIALS` with no field-level detail;
@@ -46,7 +45,11 @@ export const pwFingerprint = (passHash: string): string =>
 
 /** Password + durable logout nonce; legacy accounts retain their original fingerprint.
  * Reset links deliberately use pwFingerprint alone, so logout cannot cancel recovery. */
-export function sessionFingerprint(user: Pick<UserRecord, 'passHash' | 'sessionNonce'>): string {
+export function sessionFingerprint(user: Pick<UserRecord, 'passHash' | 'sessionNonce' | 'vaulted'>): string {
+  if (user.vaulted || user.passHash.startsWith('vault:')) {
+    const stamp = user.vaulted ? pwFingerprint(user.passHash) : user.passHash.slice(6);
+    return user.sessionNonce ? pwFingerprint(stamp + ':' + user.sessionNonce) : stamp;
+  }
   return pwFingerprint(user.sessionNonce ? `${user.passHash}:${user.sessionNonce}` : user.passHash);
 }
 
@@ -137,7 +140,7 @@ const AUTH_BODY_LIMIT = 4096;
  * instead of the attacker: at the previous value of 10 the fifth player to register
  * from a shared address got a 429 (measured — ten browsers, 0.7 s apart, 4 got in).
  *
- * Login failures still burn a scrypt derivation and return a uniform answer.
+ * Login failures still burn a password derivation and return a uniform answer.
  * Legacy sign-ins retain the 8-character floor; new/reset passwords use the shared
  * creation policy. Deployments that terminate at a proxy for many players (or want it tighter)
  * override both numbers — see `AUTH_RATE_MAX` / `AUTH_RATE_WINDOW_MS` in the hosts.
@@ -354,7 +357,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
     // Uniform public failure: both paths verify against SOME hash and return 401.
     // Mixed legacy/current profiles need not have identical timing. The
     // decoy verification's result is deliberately discarded — it exists ONLY to
-    // cost a current-policy scrypt derivation.
+    // cost a current-policy password derivation.
     let ok = false;
     if (user) {
       ok = await verifyPassword(creds.password, user.passHash);
@@ -388,7 +391,6 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
 
   if (deps.verifySession) {
     const verify = deps.verifySession;
-    registerWebAdConsent(app, deps.users, verify, sessionFingerprint, now);
     app.post('/auth/change-password', { bodyLimit: AUTH_BODY_LIMIT }, protectedWork(
       (request, reply) => changePassword(deps, verify, rateLimited, request, reply),
     ));
@@ -573,7 +575,7 @@ export function registerAuthApi(app: FastifyInstance, deps: AuthApiDeps) {
         void reply.code(401);
         return { error: 'E_AUTH' as const };
       }
-      // Capture before scrypt yields: the memory adapter can return a live record.
+      // Capture before hashing yields: the memory adapter can return a live record.
       const snapshot = { ...user };
       const passHash = await hashPassword(password, deps.scryptParams);
       if (!(await deps.users.setPasswordIfCurrent(snapshot.userId, snapshot.passHash, passHash)))

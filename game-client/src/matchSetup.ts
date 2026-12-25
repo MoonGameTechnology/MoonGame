@@ -25,6 +25,7 @@ import {
   factionStart,
   NEUTRAL_PLANET_MILITIA,
   neutralSector,
+  pinChartCells,
   shareRoadNetwork,
   pairKey,
   type DiplomaticStance,
@@ -95,6 +96,8 @@ export interface SeatConfig {
   team?: string;
 }
 export interface SetupConfig {
+  darkFog?: boolean;
+  startingStock?: 1 | 2 | 5 | 10;
   trainingLesson?: GalacticLesson;
   mapId?: MapId;
   /** Режим партии (`data.modes`) — «во что играем»: `standard`, `pve_waves`, `duel`,
@@ -113,8 +116,7 @@ export interface SetupConfig {
    *  `data.scientists`, picked BEFORE the start-point at setup (a start consecration,
    *  GDD §5.2). Absent → the command leader «overseer» by default. */
   scientists?: string[];
-  /** The player's hero roster (up to 3 loadouts), composed in the main menu. Absent →
-   *  DEFAULT_HEROES. In-match instances / capital / respawn land in a later phase. */
+  /** Starting roster for human seats. Absent → DEFAULT_HEROES. */
   heroes?: HeroLoadout[];
   heroSkillPresets?: HeroSkillPresets;
   /** The player's ship blueprints — a module loadout per hull class (the "Верфь"
@@ -503,6 +505,18 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
   // across teams at WAR (fight from the first hour). A team alliance is seeded state,
   // so it bypasses the `E_BOT_ALLIANCE` declare-gate — an AI teammate is a real ally
   // (legacy team setups use coalitions; the authored 2v2 below also pins the roster).
+  // Scale the priced opening stock once, before neutral inhabitants are added.
+  const multiplier = setup.startingStock ?? 1;
+  if (multiplier !== 1) {
+    for (const seat of setup.seats) {
+      const owner = players[seat.id];
+      if (!owner) continue;
+      owner.resources = Object.fromEntries(
+        Object.entries(owner.resources).map(([key, amount]) => [key, amount * multiplier]),
+      );
+    }
+  }
+
   // Inhabitants own bases, not player starts. Their fleets and resources follow
   // the same economic/combat rules as every other faction.
   for (const n of preset.nodes) {
@@ -591,6 +605,11 @@ export function newGame(setup: SetupConfig = DEFAULT_SETUP): GameState {
     shipLoadouts,
     capital,
   } as GameState;
+  if (setup.darkFog) {
+    world.match.darkFog = true;
+    world.match.randomSpawn = true;
+    pinChartCells(world);
+  }
   seedCapitols(world, data);
   // «Команда = коалиция» (2026-11-21): each side of a team mode is one coalition.
   seedTeamCoalitions(world);

@@ -26,3 +26,15 @@ export function knownOwner(state: GameState, viewerId: PlayerId, planetId: Plane
   const snap = state.fog[viewerId]?.[planetId];
   return snap ? snap.owner : null;
 }
+
+/** A border is sufficient for a diplomatic request, even before a full sensor scan.
+ * Movement discovery still uses knownOwner so an order stops at a deterministic sensor event. */
+export function diplomaticOwner(state: GameState, viewerId: PlayerId, planetId: PlanetId): PlayerId | null {
+  const planet = state.planets[planetId];
+  if (!planet) return null;
+  if (planet.owner === viewerId) return viewerId;
+  // A border observation supersedes older garrison memory, including a neutral border.
+  const borders = state.provinceOwners?.[viewerId];
+  if (borders && Object.hasOwn(borders, planetId)) return borders[planetId]!;
+  return knownOwner(state, viewerId, planetId);
+}

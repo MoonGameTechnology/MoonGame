@@ -1,24 +1,22 @@
-import { isPrivateMatch } from '@void/protocol';
+import {
+  CONSUMABLE_CARDS_ENABLED, CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD, PRACTICE_LESSONS,
+  isAcademyAct, isPrivateMatch, type GalacticLesson, type ModuleUpgradeCommand, type WheelKind,
+} from '@void/protocol';
 import { deliverMail } from './accountMail';
 import { grantCollectionReward } from './commanderCollection';
 import { drawWheelCard } from './cardWheel';
-import type { WheelKind } from '@void/protocol';
 export { medalReward } from './trainingReward';
 import { tutorialRef, tutorialShare, medalReward } from './trainingReward';
 import { grantGraduationReward, graduationRefusal, graduationView, type GraduationChoice } from './graduationReward';
-import { PRACTICE_LESSONS, isAcademyAct, type GalacticLesson } from '@void/protocol';
 import { readMatchRewards } from './metaMatchRewards';
 import { finalRewardFactsSchema, type FinalRewardFacts } from './matchRewardFacts';
 import { settleFinalMatch } from './matchRewardSettlement';
 import { moduleQuotes, upgradeModule, selectModule, grantModuleBlueprint, moduleBlueprintOdds } from './moduleProgression';
-import type { ModuleUpgradeCommand } from '@void/protocol';
-import type { GameData } from '@void/shared-core';
 import { metaEconomyFingerprint, validKey } from './metaEconomyIdentity';
 export { metaEconomyFingerprint } from './metaEconomyIdentity';
 import { randomUUID } from 'node:crypto';
 import { packCredit, packRefund } from './firstPack';
-import { hashJson as gameDataHash, type ArsenalItem } from '@void/shared-core';
-import { CORP_BACKDROP_STANDARD, CORP_STYLE_STANDARD } from '@void/protocol';
+import { hashJson as gameDataHash, type ArsenalItem, type GameData } from '@void/shared-core';
 import type {
   EntitlementCommandV1,
   EntitlementReceipt,
@@ -46,11 +44,8 @@ import type {
 } from '@void/protocol';
 import { grantSeasonMedal, seasonLevel, seasonView } from './metaSeasonTrack';
 import { chanceForPlace, pickFromPool, rollStream, type DropTables } from './dropRoller';
-import type {
-  MetaEconomyCatalog,
-  MetaSeasonDefinition,
-  MetaSeasonGrant,
-  MetaStoreOffer,
+import {
+  withoutConsumableCards, type MetaEconomyCatalog, type MetaSeasonDefinition, type MetaSeasonGrant, type MetaStoreOffer,
 } from './metaEconomyCatalog';
 import type { MetaEconomyStore, MetaEconomyTransaction } from './metaEconomyStore';
 import { parseEntitlementCommand } from './commerceTransport';
@@ -82,6 +77,7 @@ export interface MetaEconomyDeps {
   moduleSeed?: () => string;
   store: MetaEconomyStore;
   catalog: MetaEconomyCatalog;
+  cardsEnabled?: boolean;
   /** Retain fulfilled-order editions while their provider deliveries/refunds remain live. */
   catalogHistory?: readonly MetaEconomyCatalog[];
   dropTables: DropTables;
@@ -154,6 +150,10 @@ function boundItem(item: ArsenalItem): boolean {
 export class MetaEconomy {
   private readonly now: () => number;
   constructor(private readonly deps: MetaEconomyDeps) {
+    if (!(deps.cardsEnabled ?? CONSUMABLE_CARDS_ENABLED)) {
+      const catalog = withoutConsumableCards(deps.catalog);
+      this.deps = { ...deps, catalog, catalogHistory: deps.catalogHistory?.map(withoutConsumableCards) };
+    }
     this.now = deps.now ?? Date.now;
   }
 

@@ -1,0 +1,2 @@
+# Dedicated read-only identities never need a run-as target.
+%averion-ops, %averion-sec, %averion-release ALL=(ALL:ALL) !ALL

@@ -1,6 +1,6 @@
 /**
  * Server-side seat AIs (REFP-26) — which AI (if any) plays a seat this tick
- * (`seatAiDecision`, SES-2.2: Steward delegation ⊳ substitute-after-grace ⊳ none)
+ * (`seatAiDecision`, SES-2.2: Steward delegation ⊳ capital development and defense ⊳ none)
  * and the full expansion bot / delegated-posture driver (`aiOrders`). Extracted
  * from `game.ts` as a pure move. Pure builders: both hosts (solo frame loop /
  * netserver driver) apply the returned actions through the kernel. `game.ts`
@@ -32,8 +32,6 @@ import {
 // здесь: «возьму ли я этот мир», «сколько оставить дома» и «что известно о гарнизоне» —
 // чистые решения, которые завтра захочет показать и клиент. Своей копии у бота нет.
 import { data } from './gameData';
-import { planAllyOperation } from '../../decisions/allyOperation';
-import { allyCaptiveOrders } from '../../decisions/captive';
 import { openTurn, type AiProfile } from './aiTurn/turn';
 import { consolidateFleets, expansionMoves, retreatLosingFleets } from './aiTurn/fleets';
 import { declareWarOnLeader } from './aiTurn/war';
@@ -52,15 +50,8 @@ import {
   pirateShipCount,
 } from '../../decisions/pirateReach';
 
-/** The two server-side AIs that can play a seat, kept explicitly DISTINCT
- *  (SES-2.2). `steward` — «Хранитель»: the player's OWN autopilot, a defensive
- *  posture they turned on to cover their sleep; it runs on their chosen posture
- *  even while they are connected-but-idle, and its live delegation OUTRANKS the
- *  abandon grace. `substitute` — «заместитель»: the full expansion bot that takes
- *  over an ABANDONED chair, only after the player has been gone past the
- *  real-time grace window, and it is reclaimed the instant they return. `none` —
- *  no AI drives the seat this tick (a present player commands it, or an absent
- *  one is still inside their reconnect grace). */
+// A Steward follows the player's explicit delegation. Vacant and AFK seats
+// have a separate planner for the capital. They never run expansion AI.
 export type SeatAiKind = 'steward' | 'substitute' | 'none';
 
 /** Сложность бота — её смысл и границы описаны у типа (`aiTurn/turn.ts`). */
@@ -69,34 +60,19 @@ export type { AiProfile };
 export { huntWeight } from './aiTurn/fleets';
 export { weakTurn } from './aiTurn/rules';
 
-/** What drives a seat this tick + the posture to hand `aiOrders`. */
-export interface SeatAiDecision {
-  kind: SeatAiKind;
-  posture: StewardPosture | 'expand' | null; // null ⇔ kind === 'none'
-}
+export type SeatAiDecision =
+  | { kind: 'steward'; posture: StewardPosture }
+  | { kind: 'substitute'; posture: 'develop' }
+  | { kind: 'none'; posture: null };
 
-/** Decide which server AI (if any) plays ONE seat this tick — SES-2.2. Pure:
- *  reads only the three facts the host tracks, no time source of its own.
- *  `hasHuman` — a live peer holds the chair; `posture` — the seat's active
- *  Steward delegation (`stewardActive`), null if none; `graceExpired` — the
- *  player has been absent PAST the real-time abandon window (wall-clock, the host
- *  compares `Date.now()`; always true for a chair that never opened a window).
- *  The precedence encodes the owner's intent: a delegation they set beats the
- *  automatic takeover, and a present human beats the idle bot. */
 export function seatAiDecision(
   hasHuman: boolean,
   posture: StewardPosture | null,
-  graceExpired: boolean,
+  mayDevelop: boolean,
 ): SeatAiDecision {
-  // A live Steward delegation is the player's OWN autopilot: it plays regardless
-  // of connection and never waits on the abandon grace (they asked for it).
   if (posture) return { kind: 'steward', posture };
-  // No delegation → a present human commands their own chair.
-  if (hasHuman) return { kind: 'none', posture: null };
-  // Empty chair: wait out the grace (a drop / restart blip / a few days away)
-  // before the substitute bot seizes it — reclaimed the moment they return.
-  if (!graceExpired) return { kind: 'none', posture: null };
-  return { kind: 'substitute', posture: 'expand' };
+  if (hasHuman || !mayDevelop) return { kind: 'none', posture: null };
+  return { kind: 'substitute', posture: 'develop' };
 }
 
 /**
@@ -149,7 +125,6 @@ function decideOrders(
   profile: AiProfile,
 ): Action[] {
   const state = provincesOnly(full);
-  if (state.players[ai]?.npc === 'neutral') return allySeatOrders(state, ai, posture, profile);
   if (isPirateClan(state, ai) && !state.pve)
     return capPirateFleet(state, ai, baseAiOrders(state, ai, posture, profile, new Set()));
   if (state.pve?.npcPlayerId !== ai) return baseAiOrders(state, ai, posture, profile, new Set());
@@ -234,43 +209,6 @@ function capPirateFleet(state: GameState, ai: string, orders: Action[]): Action[
     room -= n;
     return true;
   });
-}
-
-/**
- * Житель-союзник главы IV (PVR-7.4): операция — приказ игрока или своя задача — ведётся по
- * плану `planAllyOperation` (то же решение показывает игроку карточка операции), а его
- * флоты общий бот не трогает: не сливает, не уводит и не отзывает на оборону. Остальное —
- * стройка, найм, оборона дома — прежний бот жителя («активная оборона»). Нет операции —
- * прежний бот целиком.
- *
- * Пленный главы V (PVR-9.5) важнее операции: взявший убежище союзник грузит его на флот и
- * ведёт носитель в безопасную зону (`allyCaptiveOrders`), и этот флот не трогает ни план, ни
- * общий бот.
- */
-function allySeatOrders(
-  state: GameState,
-  ai: string,
-  posture: StewardPosture | 'expand' | 'settle',
-  profile: AiProfile,
-): Action[] {
-  const captive = allyCaptiveOrders(state, ai, data);
-  const plan = planAllyOperation(state, ai, data);
-  if (plan.step === 'idle' && captive.held.length === 0)
-    return baseAiOrders(state, ai, posture, profile, new Set());
-  const touches = (a: Action, fleets: ReadonlySet<string>): boolean => {
-    const p = a.payload as { fleetId?: unknown; from?: unknown; into?: unknown } | undefined;
-    return [p?.fleetId, p?.from, p?.into].some((id) => typeof id === 'string' && fleets.has(id));
-  };
-  const carrying = new Set(captive.held);
-  const planActions = plan.step === 'idle' ? [] : plan.actions.filter((a) => !touches(a, carrying));
-  const held = new Set([...(plan.step === 'idle' ? [] : plan.group), ...carrying]);
-  // Флоты, которым план отдаёт приказ (сведение, погрузка), тоже его: общий бот их не трогает.
-  for (const a of planActions) {
-    const p = a.payload as { fleetId?: unknown; from?: unknown; into?: unknown } | undefined;
-    for (const id of [p?.fleetId, p?.from, p?.into]) if (typeof id === 'string') held.add(id);
-  }
-  const out = baseAiOrders(state, ai, posture, profile, held).filter((a) => !touches(a, held));
-  return [...out, ...planActions, ...captive.actions];
 }
 
 function baseAiOrders(

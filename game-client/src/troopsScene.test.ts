@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { garrisonSide, planFor, troopsGate, type TroopsScene } from './troopsScene';
+import { planFor, troopsGate, type TroopsScene } from './troopsScene';
 
 const сцена = (p: Partial<TroopsScene> = {}): TroopsScene => ({
   docked: true,
@@ -86,22 +86,6 @@ describe('правила 2–3 — над чужим миром только в�
       }),
     );
     expect(спрошено).toBe(0);
-  });
-});
-
-describe('правило 4 — на чужом мире гарнизонных чисел нет', () => {
-  it('свой мир: числа проходят как есть', () => {
-    expect(garrisonSide(true, 3, 5)).toEqual({ garrison: 3, garrisonAll: 5 });
-  });
-  it('чужой мир: обнуляются оба', () => {
-    expect(garrisonSide(false, 3, 5)).toEqual({ garrison: 0, garrisonAll: 0 });
-  });
-  it('«здоровых» и «всего» — разные числа, и обнуляются вместе', () => {
-    const свой = garrisonSide(true, 2, 7);
-    expect(свой.garrison).not.toBe(свой.garrisonAll);
-    const чужой = garrisonSide(false, 2, 7);
-    expect(чужой.garrison).toBe(0);
-    expect(чужой.garrisonAll).toBe(0);
   });
 });
 

@@ -313,6 +313,8 @@ describe('REFM-226 — что ряд показывает выделению', (
     cb.renderCmdBar();
     expect(page.bar.innerHTML).toContain('data-cmd="attack" class="btn-second ctx"');
     expect(page.bar.innerHTML).toContain(t('cmd.assault.hint'));
+    // Выбор вражеского флота и штурм мира доступны раздельно.
+    expect(cmds()).toContain('engage');
     // На пустой планете штурм тоже требует десант.
     const here = env.world.planets[foe.id]!;
     env.world = {
@@ -322,9 +324,17 @@ describe('REFM-226 — что ряд показывает выделению', (
     patch(fleet.id, { landing: [] });
     cb.renderCmdBar();
     expect(cmds()).not.toContain('attack');
+    expect(cmds()).toContain('engage');
     patch(fleet.id, { landing: [{ unit: 'militia', count: 1 }] });
     cb.renderCmdBar();
     expect(cmds()).toContain('attack');
+    const { assaultHereTarget } = await import('./groupOrders');
+    expect(assaultHereTarget([fleet.id])).toBe(foe.id);
+    patch(fleet.id, { battleId: 'ongoing' });
+    expect(assaultHereTarget([fleet.id])).toBeNull();
+    patch(fleet.id, { battleId: null, movement: { from: foe.id, to: fleet.location!, departedAt: 0, arrivesAt: 100 } });
+    expect(assaultHereTarget([fleet.id])).toBeNull();
+    patch(fleet.id, { movement: null });
     const { useNetworkRules } = await import('./matchRulesCatalog');
     const rules = { id: 'a'.repeat(64), data, version: env.world.version,
       config: { timeScale: 1 }, actions: ['fleet.assault'] };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseGameData } from '../data/schemas';
 import { createInitialState, type GameState } from './gameState';
 import { diffState, applyDelta } from './delta';
-import { sensorCoverage, sightCircles, viewCoverage, visibleState } from './visibility';
+import { isVisibleTo, sensorCoverage, sightCircles, viewCoverage, visibleState } from './visibility';
 import { sharedRadarSources, viewSightCircles } from './sensorView';
 import { deepClone, deepFreeze } from '../util/clone';
 
@@ -53,6 +53,47 @@ function scene(): GameState {
 }
 
 describe('resolved sensors in the network projection', () => {
+  it('lets orders target an identified stationary fleet while the world is still radar-only', () => {
+    const state = scene();
+    state.match.darkFog = true;
+    state.sight = { world: 20, fleet: 20, radarScale: 1 };
+    const target = { fleetId: 'target' };
+    state.fleets.target = { id: 'target', owner: 'other', location: 'edge', movement: null,
+      units: [{ unit: 'scout', count: 1 }], traits: [] };
+    for (const [kind, x, visible] of [
+      ['planet', 1200, true], ['planet', 1230, false], ['blind_veil', 1200, false],
+    ] as const) {
+      state.planets.edge = { ...state.planets.edge!, kind, position: { x, y: 0 } };
+      const { identify } = sensorCoverage(state, 'me', data);
+      expect(identify.has('edge')).toBe(false);
+      expect(!!visibleState(state, 'me', data).fleets.target).toBe(visible);
+      expect(isVisibleTo(state, 'me', target, data, identify)).toBe(visible);
+      expect(isVisibleTo(state, 'me', target, data)).toBe(visible);
+    }
+  });
+
+  it('uses direct sight for bodies even inside the inner half of an exploration radar', () => {
+    const state = scene();
+    state.sight = { world: 30, fleet: 20, radarScale: 1 };
+    const edge = state.planets.edge!;
+    edge.kind = 'planet';
+    edge.garrison = [{ unit: 'scout', count: 2 }];
+    // The ally's radar extends to 450 and identifies contacts within 225 in classic games.
+    expect(sensorCoverage(state, 'me', data).identify.has('edge')).toBe(true);
+    state.match.darkFog = true;
+    const view = visibleState(state, 'me', data);
+    expect(view.planets.edge).toMatchObject({ kind: 'planet', garrison: [] });
+    expect(sensorCoverage(state, 'me', data).identify.has('edge')).toBe(false);
+    expect(viewCoverage(view, 'me', data).identify.has('edge')).toBe(false);
+    expect(viewCoverage(view, 'me', data).radar.has('edge')).toBe(true);
+    for (const s of [state, view]) {
+      expect(viewSightCircles(s, 'me', data).find(c => c.owner === 'ally'))
+        .toMatchObject({ identify: 30, signature: 450 });
+    }
+    state.planets.edge = { ...edge, position: { x: 1030, y: 0 } };
+    expect(visibleState(state, 'me', data).planets.edge?.garrison).toEqual(edge.garrison);
+  });
+
   it.each([false, true])(
     'keeps allied technology and blackout geometry (blackout=%s)',
     (blackout) => {

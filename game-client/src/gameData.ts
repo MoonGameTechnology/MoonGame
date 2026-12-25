@@ -25,7 +25,7 @@ const defaultData: GameData = applyBalanceFlags(
   parseBalanceFlags(getRemoteFlags()),
 );
 
-/** Live imports read the selected world's catalog; campaign/hub restore the local one. */
+/** Live imports read the selected world's catalog; the hub restores the local one. */
 export let data: GameData = defaultData;
 export function useMatchCatalog(rules?: MatchRulesCatalog): void {
   if (!rules) { data = defaultData; return; }

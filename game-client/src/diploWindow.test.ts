@@ -173,7 +173,6 @@ async function boot() {
     note: (text) => void env.notes.push(text),
     playerOrder: (a) => (env.orders.push(a), true),
     maybeIntro: (id) => void env.intros.push(id),
-    sectorZeroToolsHidden: () => env.szHidden,
     sendProvincePing: (loc, label) => void env.pings.push([loc, label]),
     focusWorld: (id) => void env.focus.push(id),
     jumpToPing: (id) => void env.jumps.push(id),
@@ -219,12 +218,6 @@ describe('REFM-214 — окно и вкладки', () => {
     expect(el('diplo').innerHTML).not.toContain(t('spy.log.title'));
   });
 
-  it('в забеге Sector Zero окно «Шпионаж» не открывается', async () => {
-    const { env } = await boot();
-    env.szHidden = true;
-    el('rail-spy').click();
-    expect(el('spywin').classes.has('show')).toBe(false);
-  });
 
   it('кнопки полосы: «Дипломатия» — ростер и подсказка, «Сообщения» гасят значок', async () => {
     const { win, log, env } = await boot();
@@ -492,8 +485,9 @@ describe('живые таймеры «Шпионажа»', () => {
     env.intel = [{ kind: 'planet', target: 'n7', until }];
     el('rail-spy').click();
     const html = el('spywin').innerHTML;
-    expect(html).toContain(`⏳ <span class="pn-timer" data-at="${until}" data-fmt="hceil">…</span>`);
-    expect(liveRender(html, env.s.time, { hceil: (ms) => String(Math.ceil(ms / 3_600_000)) })).toContain('>3<');
+    expect(html).toContain(`<span class="pn-timer" data-at="${until}" data-fmt="hms">…</span>`);
+    expect(liveRender(html, env.s.time)).toContain('>3:00:00<');
+    expect(liveRender(html, env.s.time + 1000)).toContain('>2:59:59<');
     el('spywin').innerHTML = 'нарисовано';
     env.s = { ...env.s, time: env.s.time + 3_600_000 };
     win.refreshIntelTab();
@@ -590,6 +584,15 @@ describe('REFM-214 — разница дипломатии после обрыв
 });
 
 describe('REFM-214 — кто бот', () => {
+  it('пустое кресло не получает конверт и появляется в составе после входа', async () => {
+    const { win, env } = await boot();
+    env.net = true;
+    expect(win.diploSeats()).toEqual(['p1', 'p2']);
+    expect(win.canMessageSeat('p3')).toBe(false);
+    env.nicks.p3 = 'Vega';
+    expect(win.diploSeats()).toContain('p3');
+    expect(win.canMessageSeat('p3')).toBe(true);
+  });
   it('бот — по флагу состояния; местный признак — запасной только в соло', async () => {
     const { win, env } = await boot();
     env.localAi.add('p3');
@@ -659,4 +662,21 @@ describe('coalition treaty and invitation controls', () => {
     expect(env.orders).toEqual([]);
     expect(env.notes).toContain(t('err.coalition-leaving'));
   });
+});
+
+it('счётчик учитывает видимые границы и не реагирует на скрытый захват', async () => {
+  const { env, win } = await boot();
+  const { data } = await import('./gameData');
+  const { visibleState } = await import('../../packages/shared-core/src/state/visibility');
+  const v = visibleState(env.s, 'p1', data);
+  const id = Object.keys(v.planets).find(id => v.planets[id]!.kind === undefined &&
+    !env.s.planets[id]!.owner && env.s.planets[id]!.kind === 'planet')!;
+  const n = win.worldsOf('p2');
+  env.s.planets[id]!.owner = 'p2';
+  expect(win.worldsOf('p2')).toBe(n);
+  env.net = true;
+  env.s = v;
+  const old = win.worldsOf('p2');
+  v.provinceOwners = { p1: { [id]: 'p2' } };
+  expect(win.worldsOf('p2')).toBe(old + 1);
 });

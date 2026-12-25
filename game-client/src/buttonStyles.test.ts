@@ -154,15 +154,21 @@ describe('три стиля кнопок (UIX-11.1)', () => {
   });
 
   it('главные кнопки науки и производства — .btn-main', () => {
-    const src = ['techTree.ts', 'buildScreen.ts', 'shipyard.ts']
+    const src = ['techTree.ts', 'buildScreen.ts', 'productionPresentation.ts']
       .map((f) => read(`./${f}`))
       .join('\n');
-    const tags = [...src.matchAll(/<button class="(tt-take|tt-mbtn|bw-take|cn-build)[^"]*"/g)].map(
-      (m) => m[0],
-    );
-    // TT-5: «Исследовать» живёт только в окошке узла, плитки дерева кнопок не несут.
-    expect(tags.length).toBeGreaterThanOrEqual(8);
-    expect(tags.filter((tag) => !tag.includes('btn-main'))).toEqual([]);
+    // Проверяем каждое действие отдельно. Дубли соседнего экрана не должны
+    // компенсировать пропавшую кнопку верфи или один из статусов исследования.
+    const tags = [...src.matchAll(/<button class="(?:tt-take|tt-mbtn|bw-take|cn-build)\b[^"]*"[^>]*>/g)]
+      .map((m) => m[0]);
+    for (const action of ['data-go=', 'data-bw-go=', 'data-bw-up=', 'data-cnbuild']) {
+      expect(tags.some((tag) => tag.includes(action)), action).toBe(true);
+    }
+    const waiting = src.split('\n').filter((line) => line.includes('<button class="tt-mbtn') && line.includes('disabled'));
+    for (const state of ['slots-full', 'no-resources', 'running-clock', 'done']) {
+      expect(waiting.some((line) => line.includes(`tech.action.${state}`)), state).toBe(true);
+    }
+    expect(tags.filter((tag) => !/\bbtn-main\b/.test(tag))).toEqual([]);
     // «Исследовать» у запертой технологией строки — вторичная: это путь в другое окно, а
     // главная кнопка строки — «Строить», когда её откроет технология.
     expect([...src.matchAll(/<button class="bw-tech[^"]*"/g)].map((m) => m[0])).toEqual([
@@ -352,22 +358,9 @@ describe('три стиля кнопок (UIX-11.1)', () => {
     expect(src).toContain('class="mk-btn btn-second danger" data-mkcancel=');
   });
 
-  it('итог партии: «Ещё раз» или повтор главы — главная, меню — вторичная, таблица — тихая', () => {
+  it('итог партии: «Ещё раз» — главная, меню — вторичная, таблица — тихая', () => {
     const end: MatchEnd = { won: true, draw: false, why: '', xp: 0, levelUp: null };
     const view = { net: false, worldsFallback: 0, fmtStamp: () => '' };
-    const run = {
-      attempt: 1,
-      chapter: 'pve-1',
-      won: true,
-      waves: 10,
-      totalWaves: 10,
-      base: 12,
-      objectives: [],
-      bonus: 0,
-      total: 12,
-      warrants: 40,
-      unlocked: 0,
-    };
     const looks = (html: string): string[] =>
       [...html.matchAll(/<button class="es-btn([^"]*)" data-es="(\w+)"/g)].map(
         (m) => `${m[2]}:${STYLES.find((c) => m[1]!.includes(c)) ?? m[1]!.trim()}`,
@@ -376,22 +369,6 @@ describe('три стиля кнопок (UIX-11.1)', () => {
     expect(looks(endScreenHtml(newGame(), 'p1', end, view))).toEqual([
       'menu:btn-second',
       'again:btn-main',
-      'board:btn-quiet',
-    ]);
-    const ran = endScreenHtml(
-      newGame(),
-      'p1',
-      { ...end, runReward: 12, runSummary: run },
-      {
-        ...view,
-        double: { research: 12, warrants: 40 },
-      },
-    );
-    expect(looks(ran)).toEqual([
-      'double:ad',
-      'replay:btn-main',
-      'menu:btn-second',
-      'again:btn-second',
       'board:btn-quiet',
     ]);
   });
@@ -464,7 +441,6 @@ describe('крестик ✕ — красная рамка классом .btn-x
   const X_SHEETS: Record<string, string> = {
     ...SHEETS,
     'profile.css': read('../profile.css'),
-    'sector-zero.css': read('../sector-zero.css'),
   };
   const sources: Record<string, string> = { 'build.mjs': BUILD };
   for (const f of readdirSync(new URL('./', import.meta.url), { recursive: true })) {
@@ -491,7 +467,7 @@ describe('крестик ✕ — красная рамка классом .btn-x
     // «Отмена» приказа и исключение из корпорации уже красные: это кнопки `.danger`.
     const bare = tags.filter(({ tag }) => !/class="[^"]*\b(btn-x|danger)\b/.test(tag));
     expect(bare).toEqual([]);
-    expect(made.length).toBeGreaterThanOrEqual(2);
+    expect(made.length).toBeGreaterThan(0);
     expect(made.filter((x) => !/\bbtn-x\b/.test(x.cls))).toEqual([]);
   });
 

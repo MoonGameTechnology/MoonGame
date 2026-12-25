@@ -6,6 +6,8 @@ import {
   COMMANDER_CAREER_SOLO_MIGRATION as career,
   MINING_SOLO_MIGRATION as migration,
   RECON_HALT_SOLO_MIGRATION as reconHalt,
+  SPY_STAY_SOLO_MIGRATION as stay,
+  EXPLORATION_SOLO_MIGRATION as exploration,
   SPY_PRICES_SOLO_MIGRATION as spyPrices,
   SPY_DELAY_SOLO_MIGRATION as spyDelay,
   RECON_LAYERS_SOLO_MIGRATION as reconLayers,
@@ -132,6 +134,10 @@ import {
   FLAGSHIP_MODULES_SOLO_MIGRATION as flagshipModules,
   CORPORATE_MODULES_SOLO_MIGRATION as corporateModules,
   ATTACK_PATH_SOLO_MIGRATION as attackPath,
+  HERO_RULES_SOLO_MIGRATION as heroRules,
+  TREATY_RULES_SOLO_MIGRATION as treatyRules,
+  MARKET_BUDGET_SOLO_MIGRATION as marketBudget,
+  FLEET_FOLLOW_SOLO_MIGRATION as fleetFollow,
   SOLO_MIGRATIONS,
   parseCompatibleSoloSave,
 } from './soloSaveMigration';
@@ -418,8 +424,45 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
     });
   });
 
+  it('preserves old scientist slots and running cooldowns across the hero update', () => {
+    const m = heroRules;
+    const save = at({ data: m.fromData, dataHash: m.fromDataHash });
+    save.state.heroes = {
+      h: { id: 'h', owner: 'p1', location: 'A', archetype: 'scientist', grade: 'common',
+        stars: 1, equipped: ['field_lab'], cooldowns: { annihilate: 123456 } },
+    };
+    const resumed = parseCompatibleSoloSave(serializeSoloSave(save, m.fromRules), m.toRules);
+    expect(resumed?.state.heroes).toEqual(save.state.heroes);
+    expect(resumed?.state.version.dataHash).toBe(m.toDataHash);
+  });
+
+  it('retains the saved pursuit order and cooldown without inventing retrospective marks', () => {
+    const m = fleetFollow;
+    const save = at({ data: m.fromData, dataHash: m.fromDataHash });
+    const until = 7200000;
+    const old = { target: 'enemy', fleetId: 'hunter', until, goal: { to: 'B' } };
+    save.state.heroes = { h: { id: 'h', owner: 'p1', location: 'A', alive: true,
+      fleetId: 'hunter', pursuit: old, pursuitRank: 4, cooldowns: { pursuit: until } } };
+    save.state.fleets.hunter = { id: 'hunter', owner: 'p1', location: null, traits: [],
+      units: [{ unit: 'hero', count: 1 }], movement: { from: 'A', to: 'B', departedAt: 0, arrivesAt: 660000 } };
+    save.state.scheduled.unshift({ id: 'evt:4', seq: 4, type: 'hero.pursuit.tick', at: 300000, payload: { heroId: 'h', until } });
+    const raw = serializeSoloSave(save, m.fromRules);
+    const resumed = parseCompatibleSoloSave(raw, m.toRules)!;
+    expect(resumed.state.fleets.hunter).toMatchObject({
+      follow: { target: 'enemy', goal: { to: 'B' }, nextAt: 300000 },
+      movement: { attackApproach: true, arrivesAt: 660000 },
+    });
+    expect(resumed.state.heroes!.h).toMatchObject({ pursuit: { legacy: true, until }, cooldowns: { pursuit: until } });
+    expect(resumed.state.scheduled.map(e => [e.type, e.at])).toEqual([
+      ['fleet.follow.tick', 300000], ['construction.complete', 3600000], ['hero.pursuit.end', until],
+    ]);
+    expect(parseCompatibleSoloSave(serializeSoloSave(resumed, m.toRules), m.toRules)).toEqual(resumed);
+    save.state.scheduled[0]!.payload = null;
+    expect(parseCompatibleSoloSave(serializeSoloSave(save, m.fromRules), m.toRules)).toBeNull();
+  });
+
   it('starts every pair where the one before it ends', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath, heroRules, treatyRules, marketBudget, fleetFollow, stay, exploration]);
     SOLO_MIGRATIONS.slice(1).forEach((pair, i) => {
       const before = SOLO_MIGRATIONS[i]!;
       expect([pair.fromRules, pair.fromData, pair.fromDataHash]).toEqual([
@@ -942,4 +985,14 @@ it('production migration preserves paid jobs, waiting order IDs and hero clocks'
   before.state.scheduleSeq = 22;
   const raw = serializeSoloSave(before, productionWorkbench.fromRules);
   expect(parseCompatibleSoloSave(raw, productionWorkbench.toRules)).toEqual(before);
+});
+
+it('keeps ongoing covert work and an already ordered return intact', () => {
+  const before = oldSave();
+  before.state.version = { data: stay.fromData, dataHash: stay.fromDataHash, manifest: '1' };
+  before.state.spies = { p1: [
+    { id: 1, gen: 1, state: 'work', op: 'theft', mission: 4, location: 'B', arrivesAt: 90000 },
+    { id: 2, gen: 1, state: 'return', from: 'B', location: 'H', departedAt: 1, arrivesAt: 80000 },
+  ] };
+  expect(parseCompatibleSoloSave(serializeSoloSave(before, stay.fromRules), stay.toRules)).toEqual(before);
 });

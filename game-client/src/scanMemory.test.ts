@@ -22,6 +22,22 @@ const worlds = (...ps: Planet[]): Record<string, Planet> =>
   Object.fromEntries(ps.map((p) => [p.id, p]));
 
 describe('память разведки — снимок', () => {
+  it('сохраняет заражение на последнем виденном мире', () => {
+    const p = world('A', { kind: 'planet', planetType: 'infected_system' });
+    const snap = snapshotOf(p);
+    delete p.planetType;
+    expect(snap.environment?.planetType).toBe('infected_system');
+  });
+
+  it('отличает аннигиляцию от природного мёртвого мира после сохранения', () => {
+    const p = world('A', { kind: 'dead_world', planetType: 'dead_world' });
+    const natural = snapshotOf(p);
+    p.annihilated = true;
+    const red = JSON.parse(JSON.stringify(snapshotOf(p)));
+    expect(natural.environment?.annihilated).toBeUndefined();
+    expect(red.environment.annihilated).toBe(true);
+  });
+
   it('запоминает владельца, численность гарнизона и постройки с уровнями', () => {
     expect(snapshotOf(world('A'))).toEqual({
       owner: 'p2',

@@ -4,7 +4,6 @@ import {
   openTermAt,
   parseTermRefs,
   stripTermRefs,
-  termRefIds,
   toggleTermAt,
 } from './terms';
 
@@ -48,19 +47,11 @@ describe('parseTermRefs — термины в тексте', () => {
   });
 });
 
-describe('stripTermRefs / termRefIds', () => {
+describe('stripTermRefs', () => {
   it('без подсказки от ссылки остаётся только слово (правило 3)', () => {
     expect(stripTermRefs('Урон принимают [[shield|щит]] и [[hull|корпус]].')).toBe(
       'Урон принимают щит и корпус.',
     );
-  });
-
-  it('id ссылок — по порядку, неизвестные тоже (их и ищет тест локали)', () => {
-    expect(termRefIds('[[shield|щит]], [[nope|что-то]], [[shield|щита]]')).toEqual([
-      'shield',
-      'nope',
-      'shield',
-    ]);
   });
 });
 

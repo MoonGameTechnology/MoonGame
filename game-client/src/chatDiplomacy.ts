@@ -23,6 +23,7 @@ interface Host {
   declare(seat: string, stance: DiplomaticStance): void;
   withdraw(seat: string, stance: DiplomaticStance): void;
   maps(seat: string): void;
+  withdrawMaps(seat: string): void;
   treaty(seat: string, op: string): void;
 }
 
@@ -101,6 +102,12 @@ function choices(host: Host, seat: string): Choice[] {
     const live = hasMapShare(s, me, seat),
       incoming = hasMapShareOffer(s, seat, me),
       sent = hasMapShareOffer(s, me, seat);
+    if (sent && !live && !incoming) items.push({
+      id: 'withdraw-maps',
+      section: 'self',
+      label: t('diplo.offer.withdraw', { stance: t('comms.mapshare') }),
+      run: () => host.withdrawMaps(seat),
+    });
     const verb = live ? 'end' : incoming ? 'accept' : 'offer';
     items.push({
       id: verb + '-maps',

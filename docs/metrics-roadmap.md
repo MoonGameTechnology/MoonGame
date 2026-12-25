@@ -576,7 +576,7 @@ Google Play рекомендует проверку покупки в довер
 
 Связанные документы: [аккаунты и приватность](accounts-roadmap.md),
 [онбординг](onboarding-roadmap.md), [экономика](economy-roadmap.md),
-[платформенные адаптеры](platform-adapters.md), [Sector Zero](sector-zero-roadmap.md).
+[платформенные адаптеры](platform-adapters.md), [Sector Zero](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/sector-zero-roadmap.md).
 Нельзя подключать сторонний SDK или покупать сервис аналитики только на основании
 этого обзора: сначала минимальный контракт, стоимость, ограничения площадки и
 оценка обработки данных.

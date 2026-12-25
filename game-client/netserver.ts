@@ -3,9 +3,9 @@ import { privateMatches } from '../packages/server/src/privateMatches';
 import { registerMailbox } from '../packages/server/src/accountMail';
 import { corpFoundingReader } from '../packages/server/src/corpFounding';
 import { officialRewardPolicy } from '../packages/server/src/matchRewardPolicy';
-import { registerVkLogin, vkLoginConfig, vkRegistrationVerifier } from '../packages/server/src/vkOAuth';
+import { vkLoginConfig } from '../packages/server/src/vkOAuth';
 import { publicRegistrationTerms } from '../packages/server/src/registrationTerms';
-import { discordOAuthEnabled, mountDiscordOAuth } from '../packages/server/src/discordOAuth';
+import { discordOAuthEnabled } from '../packages/server/src/discordOAuth';
 import { createMatchRulesets, publicRules } from '../packages/server/src/rulesets/service';
 import { matchCreationAccess } from '../packages/server/src/matchCreationAccess';
 import { soloCapabilities } from '../packages/server/src/accountCreationRoles';
@@ -23,6 +23,7 @@ import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packag
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
 import { registerMatchSpeedupApi } from '../packages/server/src/matchSpeedup';
 import { MatchSovereignLedger } from '../packages/server/src/matchSovereigns';
+import { CONSUMABLE_CARDS_ENABLED } from '../packages/protocol/src/matchPurchases';
 import { cardPriceBand } from '../packages/server/src/cardMarket';
 import { MemoryMetaEconomyStore, PostgresMetaEconomyStore, type MetaEconomyStore } from '../packages/server/src/metaEconomyStore';
 import { matchTreasury } from '../packages/server/src/corpMatchMaterials';
@@ -38,7 +39,8 @@ import { corporateEndpoint, registerCorporateGateway, registerCorporateMaintenan
 import { corporateRemote } from '../packages/server/src/corporateRemote';
 import { securityAuditFromEnv } from '../packages/server/src/securityAudit';
 import { readAssetDir } from '../packages/server/src/staticAssets';
-import { recoveryMailer } from '../scripts/recoveryMailer';
+import { mountAuthRoutes } from './authRoutes';
+import { registerAuthGateway } from '../packages/server/src/authGateway';
 import { prepareRuntimeDatabase } from '../packages/server/src/databaseSecurity';
 import { checkProductionReadiness } from '../packages/server/src/serverConfig';
 import { registerCorpApi } from '../packages/server/src/corpApi';
@@ -57,6 +59,8 @@ import { registerAvaApi, registerAvaFeed } from '../packages/server/src/avaApi';
 import { registerMedalApi } from '../packages/server/src/medalApi';
 import { AvaOrchestrator, avaBotOrders, avaDeniedAction, type AvaSessionSpec } from '../packages/server/src/avaOrchestrator';
 import { avaRelayout } from './src/avaLayout';
+import { pinChartCells } from '../packages/shared-core/src/state/exploration';
+import { randomUUID } from 'node:crypto';
 import { generatedLayout, prepareBoard } from './src/layoutHost';
 import { availableSessionHouses, sessionSeatLayout } from './src/sessionSeats';
 import { isAvaMatchId } from '../packages/protocol/src/ava';
@@ -69,6 +73,7 @@ import { createCorporateServices } from '../packages/server/src/corporateTransac
 import { declareAvaWar } from '../packages/server/src/serverWiring';
 import { salvageFromEvents } from '../packages/server/src/dropRoller';
 import { DEFAULT_MAP_ID, MAP_IDS, mapPreset, victoryFor, type MapId } from './src/mapCatalog';
+import { registerReferee, tournamentAssignments } from '../packages/server/src/referee';
 import { registerPlayerReports } from '../packages/server/src/playerReportApi';
 import { registerProfileApi } from '../packages/server/src/profileApi';
 import { registerMatchLikesApi } from '../packages/server/src/matchLikes';
@@ -85,6 +90,7 @@ import { creditProfileMatch } from '../packages/server/src/profileCredit';
 import { MemoryBotRosterStore, PostgresBotRosterStore, type BotRosterStore, type BotAssignment, type BotIdentity } from '../packages/server/src/botRoster';
 import { startMatchBotArrivals, botPopulationConfig, prepareBotPopulation, recoverBotMatch, recoverBotPopulation, settleBotMatch } from '../packages/server/src/botPopulation';
 import { StaggeredAi } from './src/aiScheduler';
+import { SeatDevelopment, developmentPlan } from './src/seatDevelopment';
 import { serverAiHeartbeat } from './src/serverAiClock';
 import { defensiveBotOrder } from './src/botFrontier';
 import { botAcceptsOffer, botStyle } from './src/botBehavior';
@@ -93,6 +99,7 @@ import { PostgresMatchChat, MemoryMatchChat, startChatPruning } from '../package
 import { botChatText } from '../scripts/botChatText';
 import type { Action, DomainEvent } from '../packages/shared-core/src/index';
 import { startFfaRotation } from './ffaRotationHost';
+import { rotationAllowsBotArrivals } from '../packages/server/src/ffaRotation';
 import { playablePlayerIds } from '../packages/shared-core/src/state/playableSeats';
 // Serves Averion matches over WebSocket so two browsers — or two phones
 // running the APK — can play the same session against one authoritative core.
@@ -140,9 +147,6 @@ import {
   PostgresReceiptStore,
   PostgresFriendStore,
   PostgresUserStore,
-  registerAuthApi,
-  mailerFromEnv,
-  authRateFromEnv,
   registerAdminApi,
   adminLoginsFromEnv,
   kickSeat,
@@ -174,7 +178,6 @@ import {
   networkSeats,
   networkSeatPlan,
   parseNetworkMatchMode,
-  seatAiDecision,
   stewardActive,
   HOUR,
   economySnapshot,
@@ -252,20 +255,6 @@ function worthLogging(ev: RoomObservation): boolean {
   }
   return true;
 }
-// The «заместитель» (substitute) AI must not seize a chair the moment it looks
-// empty. `humans` is in-memory — after a restart it is empty for everyone — and a
-// player is legitimately away for hours or days in a real-time game that runs for
-// weeks. So an empty chair gets a REAL-TIME grace window (per-seat wall-clock
-// deadline) before the expansion bot takes over; the owner reclaims it the instant
-// they reconnect. SES-2.2: the default is 3 real days — being offline overnight (or
-// for a couple of days) leaves your empire holding its own (garrisons defend,
-// standing orders run, and the Steward covers your sleep if you delegated it), not
-// handed to a bot. A Steward delegation bypasses the grace entirely: turning the
-// seat over to your OWN autopilot was your call, not an abandonment (SES-2.2 keeps
-// the two AIs distinct — see `seatAiDecision`). Wall-clock, independent of
-// TIME_SCALE: the ×24 first session still measures absence in real days.
-const AI_GRACE_MS = Number(process.env.AI_GRACE_MS ?? 3 * 24 * 60 * 60 * 1000);
-
 // Entry window (SES-2.3): how long, in REAL time from a session's creation, a NEW
 // player may still claim a free seat. After it closes the session runs to its end
 // with whoever is in it — a latecomer can't parachute into a game already days deep
@@ -506,12 +495,14 @@ async function creditMatchXp(
 }
 
 // Accounts on the PLAYABLE path (SES-2.5): with AUTH_JWT_SECRET set, the full account
-// contour switches on — POST /auth/register + /auth/login (scrypt, uniform-401,
+// contour switches on — POST /auth/register + /auth/login (Argon2id, uniform-401,
 // per-IP limits) hand out a session JWT; GET /matches/:id/join exchanges it for a
 // short-lived join token; the WS handshake then requires `?token=` and the nick/ticket
 // dev handshakes are REFUSED (the token is the sole identity — same shape as the
 // production entry). Unset ⇒ the nick+ticket flow stays (LAN playtests, zero setup).
 // One env, both worlds; the client self-configures via GET /auth/status.
+const isolatedAuth = process.env.AUTH_MODE === 'gateway';
+if (process.env.AUTH_MODE && (!isolatedAuth || !pool)) throw Error('E_AUTH_MODE');
 const authCfg = configFromEnv(process.env);
 const securityAudit = securityAuditFromEnv(process.env);
 const AUTH = authCfg.auth !== undefined;
@@ -651,11 +642,12 @@ const avaSweeps = createAvaSweeps({
 const MAX_TIMER_MS = 60 * 60_000; // 1h cap, passed as the driver's maxDelayMs
 
 /** One hosted session: a MatchRoom plus ALL its per-match machinery — the empty-seat
- *  AI (with the BF-17 reconnect grace), the standing-order drivers, the debounced
+ *  AI (with a per-seat offline timer), the standing-order drivers, the debounced
  *  durable snapshot and the offline wakeup timer. Everything that used to be a
  *  module-level single-match global lives in this closure now, one set per match. */
 
 interface HostedMatch {
+  allowPress: boolean;
   name?: string;
   id: string;
   room: MatchRoom;
@@ -673,18 +665,14 @@ async function createHostedMatch(
   requestedTimeScale?: number, goldActions?: boolean, official = true,
   creation?: PlayerMatchDetails,
 ): Promise<HostedMatch> {
-  let connected = 0; // live players in THIS match (gates substitutes, not delegated Stewards)
+  let connected = 0; // live players in THIS match (gates NPCs)
   // CORP-5: битва корпораций. Её мир собирает оркестратор (`raiseAvaBattle`), а не `newGame`.
   const ava = isAvaMatchId(id);
   // The shared offline scheduler (assigned after `room` below). `observe` re-arms it,
   // so it is declared here — before `observe` — and read with `?.` until it exists.
   let driver: ClockDriverHandle | null = null;
-  // Seats with a live human peer. Any seat NOT in here is "empty" and is driven by
-  // the server-side AI (mirrors single-player: empty slots are taken by the AI).
-  const humans = new Set<string>();
   const botSeats = new Set<string>();
   const botIdentities = new Map<string, BotIdentity>();
-  const aiEligibleAt = new Map<string, number>();
   const background = new Set<Promise<void>>();
   const runBackground = (what: string, work: Promise<unknown>): void => {
     const tracked = work.then(() => {}).finally(() => { background.delete(tracked); });
@@ -715,21 +703,28 @@ async function createHostedMatch(
   const matchTimeScale = sessionSpeed(restoredSnap?.clock, TIME_SCALE, requestedTimeScale);
   // Битва рождается только из снимка оркестратора: свежий мир под её номером был бы чужой партией.
   if (ava && !restoredSnap) throw new Error('E_NO_MATCH');
-  if (!restoredSnap) await prepareBoard(mapId, id); // M5.3: доску рисует рабочий поток
+  // The public session number must not reproduce a hidden galaxy.
+  const layoutSeed = !restoredSnap && creation?.darkFog ? randomUUID() : id;
+  if (!restoredSnap) await prepareBoard(mapId, layoutSeed); // M5.3: доску рисует рабочий поток
   let initialState =
     restoredSnap?.state ??
     newGame({
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
-      layoutSeed: id,
+      layoutSeed,
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
+  // PostgreSQL uses durable FFA enrollment. In-memory hosts can only auto-seed at boot.
+  const rosterBotArrivalsAllowed = AUTH && !ava && !isPrivateMatch(id) &&
+    ((restoredSnap ?? creation)?.rosterBots === true ||
+      await rotationAllowsBotArrivals(pool, id, initialState.mapId, localSeededMatches.has(id)));
   if (AUTH && !restoredSnap) initialState = initializeOrdinaryArsenal(initialState, data);
-  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn);
+  if (!restoredSnap) initialState = withMatchRules(initialState, goldActions, creation?.randomSpawn, creation?.darkFog);
+  if (!restoredSnap) pinChartCells(initialState);
   const ruleset = restoredSnap?.ruleset ?? matchRulesets.registry.bind(id, runtime, runtime.configFor(initialState));
   if (!restoredSnap) initialState = { ...initialState, version: { ...ruleset.version } };
   // A NET seat is not a bot: every seat here is claimable by a human, and the
-  // server-side AI merely stands in for an empty chair (`humans` is the live truth).
+  // server-side AI merely stands in for an empty chair.
   // Strip the static `ai` branding newGame took from the seat config, or two humans
   // on DEFAULT_SETUP seats could never ally (E_BOT_ALLIANCE against seat p2 forever).
   // В битве корпораций пустые места сторон — боты оркестратора (`bot:<место>`): человеку
@@ -738,6 +733,7 @@ async function createHostedMatch(
   const avaBots = new Set(
     ava ? Object.values(initialState.players).filter((p) => p.ai && !p.npc).map((p) => p.id) : [],
   );
+  const caretaker = new SeatDevelopment(initialState, restoredSnap?.clock, Date.now(), data);
   const initialReceipts = await receiptStore.loadAll(id);
 
   // ARS-4, как у боевого входа: осколки победителю каждого боя битвы корпораций по павшему
@@ -770,12 +766,10 @@ async function createHostedMatch(
     }
     if (ev.kind === 'join') {
       connected++;
-      humans.add(ev.playerId);
-      aiEligibleAt.delete(ev.playerId); // the human is back — cancel any pending takeover
+      caretaker.join(ev.playerId);
     } else if (ev.kind === 'leave') {
       connected = Math.max(0, connected - 1);
-      humans.delete(ev.playerId);
-      aiEligibleAt.set(ev.playerId, Date.now() + AI_GRACE_MS); // reconnect window
+      caretaker.leave(ev.playerId, Date.now(), room.state.players[ev.playerId]?.claimedAt);
     } else if (ev.kind === 'action' && !ev.durable) {
       // Persist the receipt so a retried action stays deduped across a restart.
       // NETA2-3: a DURABLE action (gated committed path) already had its receipt
@@ -800,7 +794,7 @@ async function createHostedMatch(
     // the offline wakeup: an action may schedule or consume events — both move the
     // next-event time. ('lobby' kept for transport parity; auto-started sessions
     // never emit it — SES-2.1.)
-    if (ev.kind === 'action' || ev.kind === 'lobby' || ev.kind === 'end') scheduleSave();
+    if (['action', 'lobby', 'end', 'join', 'leave'].includes(ev.kind)) scheduleSave();
     // Re-arm on room events: an action may (un)schedule events, and a join/leave
     // starts/stops the live-player heartbeat (the driver reads room.peerCount).
     // `reschedule()` re-evaluates the next wake AND resets the driver's stall guard —
@@ -825,8 +819,7 @@ async function createHostedMatch(
   // No lobby (SES-2.1, Iron Order model): the session's world clock runs from the
   // moment the session is CREATED, 24/7 — a player always joins a live world (the
   // feed shows which game day it is). There is no host and no Start press to wait
-  // for; empty chairs defend themselves until claimed (and the stand-in AI takes
-  // an abandoned one after the real-days grace, SES-2.2).
+  // for. A vacant chair can build while entry is open, without reserving it.
   const room = new MatchRoom({
     id,
     initialState,
@@ -877,7 +870,7 @@ async function createHostedMatch(
     // `observe` above becomes a harmless coalesced extra for actions (still needed for
     // tick-driven advances, which are recomputable and persist after the fact).
     persist: async (snapshot, receipt) => {
-      await commitMatch(matchStore, receiptStore, snapshot, receipt);
+      await commitMatch(matchStore, receiptStore, { ...snapshot, clock: caretaker.clock(snapshot.clock, snapshot.state) }, receipt);
       if (snapshot.status === 'ended') detach('career settlement', profileStore.creditCareer?.(snapshot) ?? Promise.resolve());
     },
     timeScale: matchTimeScale, // persisted per-session wall/game rate
@@ -911,14 +904,6 @@ async function createHostedMatch(
   if (AUTH && initialState.match.status === 'ended')
     await creditProfileMatch(profileStore, nickSeatAccounts(accountStore, userStore, id), id, initialState);
 
-  // BF-17: after a (re)start `humans` is empty for EVERY seat — a restarted server
-  // must not immediately hand every human's empire to the expand-AI. Seed the same
-  // reconnect grace window for all seats; a joining human clears it, a delegated
-  // steward bypasses it, and a genuinely empty chair starts playing once it lapses.
-  for (const seat of Object.keys(room.state.players)) {
-    aiEligibleAt.set(seat, Date.now() + AI_GRACE_MS);
-  }
-
   // Snapshot the world after changes, debounced so a burst of actions is one write.
   const snapshots = createSnapshotWriter({
     async save() {
@@ -931,7 +916,7 @@ async function createHostedMatch(
         state: room.state,
         createdAt: room.createdAt,
         endedAt: room.endedAt,
-        clock: room.clockSnapshot,
+        clock: caretaker.clock(room.clockSnapshot, room.state),
         sessionFactions: room.sessionFactionsSnapshot,
         sessionProvinceOwners: room.sessionProvinceOwnersSnapshot,
         economyActivity: room.economyActivitySnapshot,
@@ -1013,13 +998,8 @@ async function createHostedMatch(
     // Жители карты (пираты, рой, нейтралы) живут, как в обычной партии (CORP-8).
     if (ava && !room.state.players[seat]?.npc) return null;
     const posture = stewardActive(room.state, seat, room.state.time);
-    // A delegated watch is autonomous even with zero sockets. Ordinary human
-    // stand-ins retain the watched-room rule; they must not inherit this exception.
-    if (connected === 0 && posture === null) return null;
-    const eligibleAt = aiEligibleAt.get(seat);
-    const graceExpired = !!room.state.players[seat]?.npc || eligibleAt === undefined || Date.now() >= eligibleAt;
-    const decision = seatAiDecision(humans.has(seat), posture, graceExpired);
-    return decision.kind === 'none' ? null : `${decision.kind}:${decision.posture}`;
+    if (room.state.players[seat]?.npc) return connected > 0 ? 'substitute:expand' : null;
+    return caretaker.policy(room.state, seat, Date.now(), !registry.has(id) || registry.entryOpen(id), posture);
   };
   async function runServerAI(): Promise<void> {
     if (aiBusy || aiStopped) return;
@@ -1039,6 +1019,7 @@ async function createHostedMatch(
           const step = aiSchedule.step(room.state.time, Object.keys(room.state.players), aiPolicy,
             (seat, policy) => {
               if (botSeats.has(seat)) return drivers.bot(room.state, seat, botIdentities.get(seat)!.seed);
+              if (policy === 'vacant' || policy === 'absent') return developmentPlan(room.state, seat, data);
               const plan = drivers.ai(room.state, seat, postureOf(policy));
               // CORP-5: бот стороны подчиняется запретам битвы, как игрок, — войну между
               // сторонами открывает оркестратор, а не план ИИ.
@@ -1046,6 +1027,7 @@ async function createHostedMatch(
             });
           if (!step.worked) return;
           const group = step.action ?? [];
+          const policy = group.length ? aiPolicy(group[0]!.playerId) : null;
           // Политику спрашиваем ОДИН раз на порцию. Перепроверка перед каждым приказом
           // рвала ровно ту пару, ради которой порция и существует: `submitServerAction`
           // ждёт мейлбокс, за это время истекает делегирование Стюарда или возвращается
@@ -1055,12 +1037,14 @@ async function createHostedMatch(
           // Plans wait between slices; earlier orders may consume capacity/resources.
           // Testing commands separately would discard a legal retreat+course pair.
           if (
-            group.length && aiPolicy(group[0]!.playerId) !== null &&
+            group.length && policy !== null &&
             (!botSeats.has(group[0]!.playerId) || group.every(action => defensiveBotOrder(room.state, action, room.liveContext().config))) &&
             room.canApplyAll(room.state, group, room.state.time) === null
           ) {
             for (const action of group) {
-              if (!(await room.submitServerAction(action.playerId, action)).ok) break;
+              // A claim or reconnect may have overtaken a development order in the mailbox.
+              const current = policy === 'vacant' || policy === 'absent' ? () => aiPolicy(action.playerId) === policy : undefined;
+              if (!(await room.submitServerAction(action.playerId, action, current)).ok) break;
             }
           }
         } finally {
@@ -1125,7 +1109,8 @@ async function createHostedMatch(
     heartbeatMs: HEARTBEAT_MS,
     // One room timer, paced to the existing staggered two-game-hour AI cycle.
     // It does not add sockets or affect the real online-player count.
-    backgroundHeartbeatMs: () => serverAiHeartbeat(room, aiSchedule, aiPolicy, HEARTBEAT_MS),
+    backgroundHeartbeatMs: () => serverAiHeartbeat(room, aiSchedule, aiPolicy, HEARTBEAT_MS,
+      ava ? undefined : caretaker.nextWake(room.state, Date.now())),
     maxDelayMs: MAX_TIMER_MS,
     onTick: ({ progressed }) => {
       // ECON-6: почасовой экономический срез в пайплайн наблюдений (JSONL — кривые
@@ -1166,12 +1151,12 @@ async function createHostedMatch(
 
   let admitting: Promise<void> | undefined;
   const admitBot = (closedRotation = false): Promise<void> => {
-    if (aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
     return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
   };
-  const botArrivals = AUTH && !ava && !isPrivateMatch(id) ? startMatchBotArrivals({
+  const botArrivals = rosterBotArrivalsAllowed ? startMatchBotArrivals({
     config: BOT_POPULATION, room, botSeats, entryWindowMs: ENTRY_WINDOW_MS,
     canJoin: () => !aiStopped && registry.entryOpen(id),
     join: () => admitBot(),
@@ -1182,6 +1167,7 @@ async function createHostedMatch(
     id,
     room,
     restored: !!restoredSnap,
+    allowPress: (restoredSnap ?? creation)?.allowPress === true,
     ...(name ? { name } : {}),
     fillClosedSeat: () => admitBot(true),
     async flush() {
@@ -1262,11 +1248,15 @@ refreshGrantedArsenal = async (accountId) => {
   if (user) await syncAccountArsenal({ accountId, login: user.login, arsenal: arsenalStore, accounts: accountStore, registry, isOrdinary: (id) => !isAvaMatchId(id) });
 };
 /** These public lobby fields are independent of the simulation. */
-const browserMeta = ({ room, name }: HostedMatch): MatchMeta => ({
-  ...(name ? { name } : {}),
-  ...sessionMeta(room, {
-    timeScale: room.clockScale,
-    createdAt: room.createdAt,
+const entryTerms = ({ room, allowPress }: HostedMatch) => ({
+  cards: CONSUMABLE_CARDS_ENABLED && room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
+});
+const browserMeta = (host: HostedMatch): MatchMeta => ({
+  entryTerms: entryTerms(host),
+  ...(host.name ? { name: host.name } : {}),
+  ...sessionMeta(host.room, {
+    timeScale: host.room.clockScale,
+    createdAt: host.room.createdAt,
     entryWindowMs: ENTRY_WINDOW_MS,
   }),
 });
@@ -1276,6 +1266,7 @@ const browserMeta = ({ room, name }: HostedMatch): MatchMeta => ({
 // Corporation battles use their own seat rules through hostAvaMatch below.
 const storedMatchIds = await matchStore.ongoingMatchIds();
 const roster = bootRoster({ stored: storedMatchIds.filter((id) => !isAvaMatchId(id)), seedCount: MATCHES });
+const localSeededMatches = new Set(pool ? [] : roster.seeded);
 for (const id of roster.raise) {
   const h = await skipIncompatibleMatch(() => createHostedMatch(id));
   if (!h) continue;
@@ -1564,6 +1555,7 @@ const server = createMultiplayerServer({
     // (сброс отзывает старые сессии до того, как они займут место, SE-1.x). Стоит ВЫШЕ
     // первого потребителя намеренно: `const` в TDZ, прочитанный при регистрации роутов,
     // — та же ловушка, что уже ловили на `authMode` (REFM-0).
+    const judges = tournamentAssignments(process.env.TOURNAMENT_REFEREES);
     const identifySession = async (request: {
       headers: Record<string, unknown>;
     }): Promise<Identity | null> => {
@@ -1575,7 +1567,7 @@ const server = createMultiplayerServer({
       const who = bearer ? await authCfg.verifySession!(bearer) : null;
       const identity = who?.ok ? await liveSession(who.claim, userStore) : null;
       if (identity) securityAudit?.identify(request, identity.accountId);
-      return identity;
+      return identity ? { ...identity, officiates: judges.forAccount(identity.accountId) } : null;
     };
     if (AUTH) registerPlayerActivityApi(app, {
       store: pool ? new PostgresPlayerActivityStore(pool) : new MemoryPlayerActivityStore(),
@@ -1605,7 +1597,8 @@ const server = createMultiplayerServer({
         // дипломатии (строка игрока ведёт в его профиль); показывать его можно тем же,
         // кому этот расклад отдают вообще (ADDR-6, `registerSeatsApi`).
         const nickOf = await publicSeatNicks(accountStore, AUTH ? userStore : undefined, id, botStore);
-        return sessionSeatLayout(room.state, NETWORK_MODE, nickOf);
+        const host = hosted.find((h) => h.room === room);
+        return { ...sessionSeatLayout(room.state, NETWORK_MODE, nickOf), ...(host ? { entryTerms: entryTerms(host) } : {}) };
       },
       entryOpen: (id) => registry.entryOpen(id),
       seatOf: (id, login) => accountStore.seatOf(id, login),
@@ -1621,53 +1614,23 @@ const server = createMultiplayerServer({
       membershipOf: (id) => corpStore.membershipOf(id) });
     // The public AvA feed (AVA-9) — confirmed matchups and results, read-only, no session.
     registerAvaFeed(app, { service: avaService });
-    const vk = AUTH && authCfg.signSession ? vkLoginConfig(process.env) : null;
-    app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ ...publicRegistrationTerms(), vk: !!vk, enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0]) }));
+    const vk = AUTH && vkLoginConfig(process.env);
+    app.get('/auth/status', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ ...publicRegistrationTerms(), vk: !!vk, enabled: AUTH, accountDeletion: AUTH && !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1', discord: AUTH && (isolatedAuth ? process.env.AUTH_DISCORD_ENABLED === '1' : discordOAuthEnabled(process.env, authCfg.allowedOrigins?.[0])) }));
     if (AUTH) {
       const onRegistered = async (accountId: string) => {
         try { await registrationRewards.ensure(accountId); }
         catch { process.stderr.write(`registration reward deferred for ${accountId}\n`); }
         await grantStarterArsenal(arsenalStore, accountId, starterArsenal, Date.now());
       };
-      // Register/login (SE-1.x contour, shared with the production entry): scrypt
-      // hashes, uniform-401 + decoy timing, per-IP rate limit — hands out the
-      // session JWT the join route below authenticates.
-      const authMail = mailerFromEnv();
-      const verifyRegistration = registerAuthApi(app, {
-        verifyVkRegistration: vk ? vkRegistrationVerifier(vk) : undefined,
-        securityAudit,
-        users: userStore,
-        onRegistered,
-        sendRecoveryMail: recoveryMailer(authMail),
-        registrationMail: authMail ?? null,
-        signSession: authCfg.signSession!,
-        verifySession: authCfg.verifySession!,
-        accountDeletionEnabled: !!pool && process.env.ACCOUNT_DELETION_ENABLED === '1',
-        onSessionsRevoked: async (accountId) => {
+      const hooks = {
+        registered: onRegistered, audit: securityAudit,
+        revoked: async (accountId: string) => {
           revokeAccountConnections(registry, accountId);
           await pushStore.revokeAndroid(accountId);
         },
-        // Новый пароль закрывает открытые игровые сокеты аккаунта во всех партиях.
-        onPasswordChanged: async (accountId) => {
-          revokeAccountConnections(registry, accountId);
-          await pushStore.revokeAndroid(accountId);
-        },
-        // Плейтест на десять человек часто приходит с ОДНОГО адреса (общий Wi-Fi, NAT
-        // оператора), а первый вход стоит двух запросов — поэтому потолок задаётся
-        // окружением, а не только дефолтом (`AUTH_RATE_MAX`/`AUTH_RATE_WINDOW_MS`).
-        ...authRateFromEnv(process.env),
-        // Recovery (/auth/recover + /auth/reset) mounts only when RESET_BASE_URL points the
-        // emailed link at this deployment's origin, with verified SMTP delivery.
-        ...(authCfg.signReset && authCfg.verifyReset && authCfg.resetBaseUrl
-          ? {
-              signReset: authCfg.signReset,
-              verifyReset: authCfg.verifyReset,
-              resetBaseUrl: authCfg.resetBaseUrl,
-            }
-          : {}),
-      });
-      if (vk) registerVkLogin(app, vk, userStore, authCfg.signSession!);
-      mountDiscordOAuth(app, { verifyRegistration, users: userStore, signSession: authCfg.signSession!, onRegistered, fallbackOrigin: authCfg.allowedOrigins?.[0] });
+      };
+      if (pool) registerAuthGateway(app, hooks, new URL('./auth-service.mjs', import.meta.url));
+      else mountAuthRoutes(app, userStore, hooks, false);
       // Друзья (FRIENDS-1) — тот же слайс, что в проде: список и заявки живут на
       // аккаунте, поэтому вкладка «Друзья» работает и на плейтест-хосте. Присутствие
       // читается из ЖИВОГО реестра комнат: занятое место в идущем матче — «в матче».
@@ -1736,7 +1699,7 @@ const server = createMultiplayerServer({
         onChanged: refreshAccountArsenal, materialPriceBand: (id, n) => cardPriceBand(metaCatalog.materials[id]?.card, n, data.timeValue.warrantsPerHour),
         canTrade: async (accountId) => (await commanderStore.xpOf(accountId)) >= metaCatalog.market.minimumAccountXp,
         minimumAccountXp: metaCatalog.market.minimumAccountXp, closed: metaCatalog.market.closed === true, ...shelfByXp(metaCatalog.market.shelf, (accountId) => commanderStore.xpOf(accountId)) });
-      registerMatchLikesApi(app, { likes: pool ? new PostgresMatchLikeStore(pool) : new MemoryMatchLikeStore(), profiles: profileStore, load: (id) => matchStore.load(id), reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify: identifySession });
+      registerMatchLikesApi(app, { likes: pool ? new PostgresMatchLikeStore(pool) : new MemoryMatchLikeStore(), profiles: profileStore, load: (id) => matchStore.load(id), canRewardLike: rewardDelivery.canRewardLike, reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify: identifySession });
       registerProfileApi(app, { friends: friendStore, corporations: corpStore, registrationRewards, profiles: profileStore, bots: botStore, users: userStore, commanders: commanderStore, activePremiumUntil: (accountId) => metaEconomy.activePremiumUntil(accountId), cosmetics: (accountId) => metaEconomy.cosmetics(accountId),
         medalRewards: (accountId, lesson) => settleMedalRewards({ profiles: profileStore, commanders: commanderStore, economy: metaEconomy, table: metaCatalog.medals, news: { users: userStore, corps: corpStore } }, accountId, lesson),
         identify: identifySession });
@@ -1747,7 +1710,8 @@ const server = createMultiplayerServer({
         corps: corpStore,
         identify: identifySession,
       });
-      registerPlayerReports(app,{identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
+      registerReferee(app, { identify: identifySession, rooms: registry, accounts: accountStore, store: matchStore });
+      registerPlayerReports(app,{tournaments: judges.matches, save: snapshot => matchStore.save(snapshot), identify:identifySession,seats:accountStore,users:userStore,measures:chatStore.measures,
         room:id=>registry.resolve(id)});
       registerAdminApi(app, {
             mailbox: metaEconomyStore,
@@ -1797,7 +1761,7 @@ const server = createMultiplayerServer({
         // BRW-0: режимы берутся ИЗ КАТАЛОГА, а не списком здесь — иначе у хоста завёлся
         // бы второй перечень режимов, который молча разъедется с `data/modes.json`.
         modeIds: Object.keys(data.modes),
-        settings: hostMatchSettings(TIME_SCALE), createMatch: async (request) => {
+        settings: { ...hostMatchSettings(TIME_SCALE), rosterBots: BOT_POPULATION.fillPercent > 0 && BOT_POPULATION.activeLimit > 0 }, createMatch: async (request) => {
           const h = await hostNewMatch(mapPreset(request?.mapId ?? DEFAULT_MAP_ID).id, request?.modeId, request?.timeScale, request?.goldActions, request?.reservedId, false, request);
           return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
         },
@@ -1977,7 +1941,7 @@ const lines = [
     ? `  time   : ×${TIME_SCALE} fast-forward (1 real min ≈ ${(TIME_SCALE / 60).toFixed(1)} game-hours) — playtest mode`
     : '  time   : ×1 real-time (set TIME_SCALE=100 to fast-forward a playtest)',
   `  matches: ${matchIds.length} session${matchIds.length === 1 ? '' : 's'} in this process (${matchIds.join(', ')}) — MATCHES=N seeds an empty store only`,
-  `  ai     : substitute bot takes an abandoned chair after ${(AI_GRACE_MS / 3_600_000).toFixed(1)}h offline (real time; set AI_GRACE_MS); a delegated Steward runs instantly`,
+  '  ai     : capital development and defense for vacant seats and after 5 real days offline; delegated Steward runs instantly',
   `  join   : a NEW player may claim a free seat for ${(ENTRY_WINDOW_MS / 86_400_000).toFixed(1)} real days from a session's creation (set ENTRY_WINDOW_MS); a seated player reconnects any time`,
   `  map    : ${DEFAULT_MAP_ID} — ${NET_SEATS.length} claimable chairs; empty chairs are AI-driven`,
   '',
@@ -2008,7 +1972,7 @@ process.stdout.write(lines.join('\n'));
 
 // The per-room offline scheduler self-arms when its clock driver is created inside
 // createHostedMatch (a restored match with a due/pending event arms its first wake then;
-// a fresh, empty schedule idles until the first join re-arms it via `observe`). No burst
+// an open vacant seat wakes on its own staggered phase). No burst
 // on resume — the clock picks up at the saved time (initiallyStarted).
 
 // On Ctrl-C: print the playtest summary (counts gathered by `observe`) and where

@@ -1,8 +1,7 @@
-import { isPrivateMatch } from '@void/protocol';
+import { allowsRosterBots, isPrivateMatch, validMatchName, validSeatName } from '@void/protocol';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MatchRegistry } from './matchRegistry';
 import { slidingWindowIpLimiter } from './rateLimit';
-import { validMatchName, validSeatName } from '@void/protocol';
 import { validPreparationMinutes } from './matchClock';
 import { matchCreationPermitted, registerMatchCapabilitiesApi } from './matchCapabilitiesApi';
 import { parseMatchSettings, PLAYER_MATCH_LIMIT, type MatchSettingsPolicy } from './matchSettings';
@@ -59,6 +58,7 @@ export type JoinFailure = {
 
 /** An authenticated caller, as resolved by the `identify` hook. */
 export interface Identity {
+  officiates?: string[];
   press?: boolean;
   accountId: string;
   login: string;
@@ -97,6 +97,7 @@ export interface MatchApiDeps {
   createMatch?(request?: {
     reservedId?: string;
     allowPress?: true;
+    rosterBots?: true;
     preparationMinutes?: number;
     name?: string;
     creatorAccountId?: string;
@@ -105,6 +106,7 @@ export interface MatchApiDeps {
     timeScale?: number;
     goldActions?: boolean;
     randomSpawn?: boolean;
+    darkFog?: boolean;
   }): Promise<CreatedMatch>;
   /** Настройки, которые хост умеет применить к новой партии (`matchSettings.ts`). */
   settings?: MatchSettingsPolicy;
@@ -231,6 +233,8 @@ export function registerMatchApi(app: FastifyInstance, deps: MatchApiDeps): void
       }
       const parsed = parseMatchSettings(body as Record<string, unknown> | undefined, deps.settings ?? {});
       if (!parsed.ok) return reply.code(400).send({ error: parsed.code });
+      if (parsed.settings.rosterBots && (privateRoom || modeId !== undefined || !allowsRosterBots(mapId)))
+        return reply.code(400).send({ error: 'E_BAD_SETTINGS' });
       const minutes = (body as { preparationMinutes?: unknown } | undefined)?.preparationMinutes;
       if (minutes !== undefined && !validPreparationMinutes(minutes))
         return reply.code(400).send({ error: 'E_BAD_SETTINGS' });
@@ -355,6 +359,7 @@ function preferencesFrom(query: unknown): {
         void reply.code(401);
         return { error: 'E_AUTH' as const };
       }
+      if (who.officiates?.includes(id)) return reply.code(403).send({ error: 'E_FORBIDDEN' });
       if (isPrivateMatch(id) && !(await deps.privateRooms?.admits(id, who, (request.body as { password?: unknown } | null)?.password)))
         return reply.code(403).send({ error: 'E_ROOM_PASSWORD' });
       const result = await deps.join(id, {
@@ -439,6 +444,7 @@ export interface SeatView {
 
 /** A match's seating, as the host knows it — independent of who is asking. */
 export interface SeatLayout {
+  entryTerms?: import('@void/protocol').MatchSummary['entryTerms'];
   randomSpawn?: boolean;
   /** Factions offered by the map, independent of occupied players' choices. */
   houses?: string[];
@@ -523,7 +529,7 @@ export function registerSeatsApi(app: FastifyInstance, deps: SeatsApiDeps): void
     const seats = layout.seats.map(seat => seat.taken && seat.playerId !== ownSeat
       ? { ...seat, name: seat.nick ?? '', faction: '' }
       : seat);
-    return { seats, ...(layout.randomSpawn ? { randomSpawn: true } : {}), ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
+    return { seats, ...(layout.entryTerms ? { entryTerms: layout.entryTerms } : {}), ...(layout.randomSpawn ? { randomSpawn: true } : {}), ...(layout.layoutSeed ? { layoutSeed: layout.layoutSeed } : {}), ...(layout.houses ? { houses: layout.houses } : {}), ...(layout.mapId ? { mapId: layout.mapId } : {}) };
   });
   // M5.3: the board itself, for the same callers as its seats. The layout is a pure
   // function of the map and seed the seats already name, so it tells nothing new.

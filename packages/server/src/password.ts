@@ -1,24 +1,21 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-/**
- * Password hashing for the login+password accounts (SE-1.x) — scrypt from node:crypto,
- * so the server takes NO new dependency (no native build steps, works in the distroless
- * image). scrypt is an OWASP-accepted memory-hard KDF; the parameters are embedded in
- * every stored hash, so they can be raised later without invalidating old records —
- * verification always re-derives with the STORED parameters.
- *
- * Stored format (one line, `$`-separated):
- *   scrypt$<N>$<r>$<p>$<salt b64url>$<derived key b64url>
- */
+import { createRequire } from 'node:module';
 
-/** Cost parameters. N=2^15 · r=8 · p=3 is OWASP's 32 MiB scrypt profile. */
+// Native N-API binding stays alongside the server bundle, including on Node 22.
+const argon = createRequire(import.meta.url)('@node-rs/argon2') as typeof import('@node-rs/argon2');
+const profile = { memoryCost: 32768, timeCost: 3, parallelism: 1, outputLen: 32 } as const;
+// Accept only parameters issued here. Never allocate from arbitrary PHC metadata.
+const encoded = /^\$argon2id\$v=19\$m=32768,t=3,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/;
+
+/** Legacy profile. Explicit overrides are used only by fixtures. */
 export interface ScryptParams {
   N: number;
   r: number;
   p: number;
 }
 
-const DEFAULT_PARAMS: ScryptParams = { N: 2 ** 15, r: 8, p: 3 };
+
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 /** node's default scrypt maxmem (32 MiB) is EXACTLY the requirement of N=2^15·r=8 —
@@ -30,12 +27,12 @@ export class PasswordWorkBusy extends Error {
 }
 
 /** One process-wide budget across registration, verification, reset and rehash.
- * Two active KDFs cap memory; sixteen waiting requests bound retained work even
+ * One active KDF caps memory; sixteen waiting requests bound retained work even
  * when an attacker distributes requests across many addresses. */
 export class PasswordWorkQueue {
   private active = 0;
   private readonly waiting: Array<() => void> = [];
-  constructor(readonly concurrency = 2, readonly maxWaiting = 16) {}
+  constructor(readonly concurrency = 1, readonly maxWaiting = 16, readonly gapMs = 0) {}
 
   async run<T>(work: () => Promise<T>): Promise<T> {
     if (this.active >= this.concurrency) {
@@ -46,14 +43,16 @@ export class PasswordWorkQueue {
       return await work();
     } finally {
       const next = this.waiting.shift();
-      if (next) next(); // transfer the reserved slot before admitting another caller
+      if (next && this.gapMs) setTimeout(next, this.gapMs); // keep the slot reserved during cooldown
+      else if (next) next();
       else this.active -= 1;
     }
   }
 }
 
 /** Exported for deterministic overload tests; production always shares this instance. */
-export const passwordWork = new PasswordWorkQueue();
+// Leave CPU time for simulation ticks during sustained bursts on a shared core.
+export const passwordWork = new PasswordWorkQueue(1, 16, 30);
 
 function derive(password: string, salt: Buffer, params: ScryptParams): Promise<Buffer> {
   return passwordWork.run(() => new Promise((resolve, reject) => {
@@ -67,11 +66,12 @@ function derive(password: string, salt: Buffer, params: ScryptParams): Promise<B
   }));
 }
 
-/** Never replace a stored profile that already has at least this memory and work.
+/** All successful legacy logins migrate to Argon2id in production.
  * The target override is only the existing cheap-test parameter seam. */
-export function passwordNeedsRehash(stored: string, target: ScryptParams = DEFAULT_PARAMS): boolean {
+export function passwordNeedsRehash(stored: string, target?: ScryptParams): boolean {
   const [scheme, n, r, p] = stored.split('$');
   if (scheme !== 'scrypt') return false;
+  if (!target) return true;
   const memory = Number(n) * Number(r);
   const work = memory * Number(p);
   return memory < target.N * target.r || work < target.N * target.r * target.p;
@@ -81,9 +81,14 @@ export function passwordNeedsRehash(stored: string, target: ScryptParams = DEFAU
  *  production callers use the default cost. */
 export async function hashPassword(
   password: string,
-  params: ScryptParams = DEFAULT_PARAMS,
+  params?: ScryptParams,
 ): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
+  if (!params) {
+    return passwordWork.run(() => argon.hash(password, {
+      ...profile, algorithm: 2 /* Argon2id */, salt,
+    }));
+  }
   const key = await derive(password, salt, params);
   return [
     'scrypt',
@@ -100,6 +105,9 @@ export async function hashPassword(
  *  PasswordWorkBusy signal (never misreported as a wrong password). */
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   try {
+    if (encoded.test(stored)) {
+      return await passwordWork.run(() => argon.verify(stored, password));
+    }
     const [scheme, nS, rS, pS, saltS, keyS] = stored.split('$');
     if (scheme !== 'scrypt' || !nS || !rS || !pS || !saltS || !keyS) return false;
     const params: ScryptParams = { N: Number(nS), r: Number(rS), p: Number(pS) };
@@ -109,7 +117,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
       !Number.isInteger(params.p) ||
       params.N < 2 ||
       params.r < 1 ||
-      params.p < 1 ||
+      params.p < 1 || params.p > 10 ||
       128 * params.N * params.r > MAX_MEM // reject a stored record we can't derive safely
     ) {
       return false;
@@ -125,8 +133,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
-/** A decoy hash for timing equalization: `login` misses still burn one scrypt derivation,
- *  so "unknown login" and "wrong password" are indistinguishable by response time. */
-export function decoyHash(params: ScryptParams = DEFAULT_PARAMS): Promise<string> {
+/** Unknown logins still pay the current derivation cost. */
+export function decoyHash(params?: ScryptParams): Promise<string> {
   return hashPassword(randomBytes(9).toString('base64url'), params);
 }

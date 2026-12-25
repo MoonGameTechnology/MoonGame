@@ -1,5 +1,4 @@
 import { httpBase } from '../../decisions/matchQuery';
-import { matchIdFrom } from '../../decisions/matchAddress';
 import { defaultServerField, resolveBase } from '../../decisions/serverAddress';
 import { t } from '../../localization/runtime';
 import { readLocal, writeLocal } from './localStore';
@@ -52,10 +51,6 @@ export async function waitForStartupServer(): Promise<void> {
   // The APK/site names its server. A page actually served by the game host is
   // marked even on a first visit. Standalone file exports can still run locally.
   if (!baked && !document.querySelector('meta[name="void-game-server"]')) return;
-  if (document.body.dataset.entry === 'sector-zero') {
-    const params = new URLSearchParams(location.search);
-    if (!params.get('reset')?.trim() && !matchIdFrom(location.pathname, params)) return;
-  }
   const https = location.protocol === 'https:';
   const server = resolveBase(initialServerField(), https);
   if (server.kind !== 'ok') return; // leave editable address validation to the entry UI

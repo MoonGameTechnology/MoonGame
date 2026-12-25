@@ -4,7 +4,7 @@
  * осада «Поглощения мира» с отсчётом, таймеры бомбардировки и перевозки войск (плашки — `mapTransferTags.ts`), булавки меток коалиции и линии отправленных цепочек
  * «Приказ» с черновиком открытого режима.
  *
- * Что метить, решают чистые модели (`missionRing.ts`, `allyPanel.ts`, `devourSiege.ts`,
+ * Что метить, решают чистые модели (`devourSiege.ts`,
  * `pingPulse.ts`, `chainBadges.ts`, `chainPathLayout.ts` и соседи), режим «Приказ» и его
  * маршруты — `chainComposer.ts`; здесь только холст. Своё у модуля — экранные хитбоксы
  * булавок и ◎-бейджей планов: кадр их пересобирает, тап по карте (`mapInput.ts`) по ним
@@ -26,14 +26,9 @@ import { pingMarkerKind } from '../../decisions/pingKind';
 import { drawTacticalPingIcon } from './pingIcon';
 import { drawMobilizationPortrait } from '../../packages/client/src/heroPortraits';
 import { t } from '../../localization/runtime';
-import { allyPanelView } from '../../decisions/allyPanel';
-import type { ChapterStep } from '../../decisions/chapterChain';
 import { devourSieges } from '../../decisions/devourSiege';
 import { mineCard } from '../../decisions/mineCard';
 import { ownInstallations } from '../../decisions/minefields';
-import { missionRingFrame, missionRingPhase, RING_R, RING_W } from '../../decisions/missionRing';
-import type { MissionRow } from '../../decisions/missionView';
-import { ALLY_EMBLEM } from './allyScreen';
 import { bombardVolleys } from './bombardClock';
 import { BADGE_DY, badgeCount, badgePulse, groupByAnchor, shownOrders, type AnchoredOrder } from './chainBadges';
 import { chainAbilityHoldH, chainMenuAnchor, chainMode, chainRoute, chainStart, chainTravelH } from './chainComposer';
@@ -43,15 +38,15 @@ import type { SessionMsg } from './conversations';
 import { fleetAnchor, fleetOriginPx, fleetPos } from './fleetGeometry';
 import { countdownHMS, displayUnit, fmtEta } from './format';
 import { HOUR, data, type ChainStep } from './game';
-import { fxBlur, glowOn, motionOn } from './graphicsPrefs';
+import { fxBlur, glowOn } from './graphicsPrefs';
 import { drawHolographicPing } from './holographicEffects';
 import { cam, visible, world } from './mapCamera';
 import { fleetSeen } from './mapFog';
+import { rememberMissileApproach, resetMissileApproaches } from './missileBursts';
+import { flightPointAt } from '../../packages/shared-core/src/state/fleetPosition';
 import { HOSTILE, LOCK, TAU, ownerColor } from './mapPalette';
 import { RING_OFFSETS, dropInAlpha, pinPulse, pingPhase, ringAlpha, ringProgress, ringRadius, ringWidth } from './pingPulse';
 import { drawTransferTags } from './mapTransferTags';
-import { sectorRunActive } from './sectorRun';
-import { COLOR } from './sideColors';
 
 /** Что меткам нужно от игры. */
 export interface MapMarksHost {
@@ -70,10 +65,6 @@ export interface MapMarksHost {
   ownPings(): boolean;
   /** Метки коалиции, которые можно рисовать. */
   pings(): readonly SessionMsg[];
-  /** Задачи этого забега. */
-  missionRows(): MissionRow[];
-  /** Главная цепочка главы; в этой главе её нет — `null`. */
-  chain(): ChapterStep[] | null;
 }
 
 let game: MapMarksHost;
@@ -88,123 +79,11 @@ export let chainHits: Array<{ target: string; fleetIds: string[]; x: number; y: 
 // Screen hit-boxes for the on-map ping markers, rebuilt every frame by drawPings().
 export let pingHits: Array<{ loc: string; x: number; y: number }> = [];
 
-/** Метки целей задач на карте: дышащее мятное кольцо и флажок над миром. Выполненная
- *  задача меток не держит (`missionView.ts`, правило 3). Текущий шаг главной цепочки главы
- *  (точка встречи, архив, зона вывода) метится так же — это тоже цель. */
-export function drawMissionTargets(): void {
-  const s = game.world();
-  const cx = game.ctx();
-  if (!sectorRunActive) return;
-  const chainAt = game.chain()?.find((st) => st.active)?.target;
-  const ids = new Set([...game.missionRows().flatMap(r => r.targets), ...(chainAt ? [chainAt] : [])]);
-  if (ids.size === 0) return;
-  cx.save();
-  for (const id of ids) {
-    const p = s.planets[id];
-    if (!p) continue;
-    const c = world(p.position);
-    if (!visible(c, 60)) continue;
-    // `game.clock()` — визуальные часы карты: стоят на паузе и при отключённой анимации.
-    // Ритм кольца (пунктир уходит волнами, как сонар метки, бежит и дышит) и своя фаза
-    // цели — `decisions/missionRing.ts`.
-    const { breath, dashOffset, waves } = missionRingFrame(game.clock(), motionOn(), missionRingPhase(p.position));
-    cx.shadowColor = '#8ff5c8';
-    cx.shadowBlur = fxBlur(4);
-    for (const w of waves) {
-      cx.strokeStyle = `rgba(143,245,200,${w.alpha})`;
-      cx.lineWidth = w.width;
-      cx.setLineDash([6 * w.scale, 5 * w.scale]);
-      cx.lineDashOffset = dashOffset * w.scale;
-      cx.beginPath();
-      cx.arc(c.x, c.y, w.r, 0, TAU);
-      cx.stroke();
-    }
-    cx.strokeStyle = `rgba(143,245,200,${0.55 + 0.35 * breath})`;
-    cx.lineWidth = RING_W;
-    cx.setLineDash([6, 5]);
-    cx.lineDashOffset = dashOffset;
-    cx.shadowBlur = fxBlur(6 + 6 * breath);
-    cx.beginPath();
-    cx.arc(c.x, c.y, RING_R, 0, TAU);
-    cx.stroke();
-    cx.setLineDash([]);
-    cx.lineDashOffset = 0;
-    // флажок над миром: древко и полотнище
-    const x = c.x + 17;
-    const y = c.y - 34;
-    cx.strokeStyle = 'rgba(4,10,12,.9)';
-    cx.fillStyle = '#8ff5c8';
-    cx.lineWidth = 1.4;
-    cx.beginPath();
-    cx.moveTo(x, y + 20);
-    cx.lineTo(x, y);
-    cx.lineTo(x + 15, y + 5);
-    cx.lineTo(x, y + 10);
-    cx.closePath();
-    cx.fill();
-    cx.stroke();
-  }
-  cx.restore();
-}
-
-/** Глава IV (PVR-7.5): синяя метка цели операции союзника с его эмблемой (§6.5) и знак
- *  накопителя над флотом-носителем (§6.7). Принадлежность различается не только цветом:
- *  у союзной метки эмблема, у носителя — свой знак. */
-export function drawAllyMarks(): void {
-  const s = game.world();
-  const cx = game.ctx();
-  const ME = game.me();
-  if (!sectorRunActive) return;
-  cx.save();
-  const view = allyPanelView(s, ME, data);
-  const op = view?.op;
-  const at = op
-    ? (op.planet ?? (op.fleet ? (s.fleets[op.fleet]?.location ?? undefined) : undefined))
-    : undefined;
-  const target = at ? s.planets[at] : undefined;
-  if (target) {
-    const c = world(target.position);
-    if (visible(c, 60)) {
-      const own = op!.source === 'own';
-      cx.strokeStyle = own ? 'rgba(74,140,255,.45)' : COLOR.ally!;
-      cx.lineWidth = 2;
-      cx.setLineDash([4, 4]);
-      cx.beginPath();
-      cx.arc(c.x, c.y, RING_R + 6, 0, TAU);
-      cx.stroke();
-      cx.setLineDash([]);
-      cx.fillStyle = COLOR.ally!;
-      cx.font = '700 13px ui-monospace,monospace';
-      cx.textAlign = 'center';
-      cx.fillText(ALLY_EMBLEM, c.x - RING_R - 4, c.y - RING_R - 2);
-    }
-  }
-  // Носитель — накопителя главы IV или пленного главы V (PVR-9.5): тот же янтарный ◈.
-  const carriers = [
-    s.extraction?.deliveredAt === undefined ? s.extraction?.carrier : undefined,
-    s.captive?.deliveredAt === undefined && s.captive?.lostAt === undefined ? s.captive?.carrier : undefined,
-  ];
-  for (const id of carriers) {
-    const carrier = id ? s.fleets[id] : undefined;
-    // `fleetAnchor` — уже точка экрана (значок на кольце орбиты): второй перевод `world()`
-    // уводил знак от носителя тем дальше, чем крупнее карта.
-    const c = carrier ? fleetAnchor(carrier) : null;
-    if (!c || !visible(c, 40)) continue;
-    cx.fillStyle = '#ffb43a';
-    cx.strokeStyle = 'rgba(4,10,12,.9)';
-    cx.lineWidth = 3;
-    cx.font = '700 15px ui-monospace,monospace';
-    cx.textAlign = 'center';
-    cx.strokeText('◈', c.x, c.y - 20);
-    cx.fillText('◈', c.x, c.y - 20);
-  }
-  cx.restore();
-}
-
 /** Летящие ракеты (SM-3.7b) — отряды, но не корабли: стрелка по курсу и пунктир к точке
  *  цели в цвете владельца. Ракеты одного курса видны строем с общей выноской. Видна по обычному туману
  *  (`fleetSeen`); чужую подписывает «Входящая ракета», когда карта крупна для подписи. */
 export function drawMissiles(): void {
+  resetMissileApproaches();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -214,6 +93,7 @@ export function drawMissiles(): void {
     // Each missile is simulated separately. Only identical visible flight legs
     // share a marker; intercepting or redirecting a missile updates the next frame.
     const { from, to, departedAt, arrivesAt } = f.flight;
+    rememberMissileApproach(f.id, from, to, flightPointAt(f.flight, game.now()), ownerColor(f.owner));
     const key = JSON.stringify([f.owner, f.units[0]?.unit, from.x, from.y, to.x, to.y, departedAt, arrivesAt]);
     const group = groups.get(key);
     if (group) group.count++;

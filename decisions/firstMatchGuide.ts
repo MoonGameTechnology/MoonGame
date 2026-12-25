@@ -1,6 +1,6 @@
 /** Progress facts for the bot-free duel-1 lesson. Count hulls, not fleet records:
  * construction can join an existing fleet. Only the named destination counts. */
-import { heroCooldownKey, marketMinUnitPrice, matchResearchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
+import { heroCooldownKey, TRAINING_GUILD_ID, marketMinUnitPrice, matchResearchCost, matchUnitCost, type GameData, type GameState } from '../packages/shared-core/src/index';
 import { heroFlagshipUnit } from '../packages/shared-core/src/state/heroFlagship';
 
 export const GUIDE_TARGET = 'shale';
@@ -98,7 +98,7 @@ export const GUIDE_LESSON_TECHS = [
   'bomber_design',
 ] as const;
 /** The trade guild: the session market needs a second party, and the lesson has no rival. */
-export const GUIDE_GUILD = 'npc-guild';
+export const GUIDE_GUILD = TRAINING_GUILD_ID;
 export const GUIDE_GUILD_NAME = 'Trade Guild';
 /** One lot each way: buying from an ask and selling into a bid are both `market.take`. The
  *  bid is on metal, the tab the market opens on; the ask needs one tab switch. */

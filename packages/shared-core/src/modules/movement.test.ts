@@ -257,6 +257,10 @@ describe('movement — routing along lanes (the map graph)', () => {
     const order = move('F', 'B');
     const toEdge = { from: 'B', to: 'C', t: 0.5 };
     expect(courseBlockers(st, 'F', { toEdge }, undefined, data)).toEqual([]);
+    // A mixed fleet on the same road needs passage irrespective of the edge orientation.
+    for (const edge of [toEdge, { from: 'C', to: 'B', t: 0.5 }]) {
+      expect(courseBlockers(st, 'M', { toEdge: edge }, undefined, data)).toEqual(['p2']);
+    }
     const run = okApply(kernel.applyAction(st, { ...order, payload: { fleetId: 'F', toEdge } }, ctx(0)));
     const end = okAdvance(kernel.advanceTo(run.state, ctx(6 * HOUR)));
     expect(end.state.fleets.F!.edge).toEqual(toEdge);

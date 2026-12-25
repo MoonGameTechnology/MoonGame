@@ -8,7 +8,6 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { pveState, PVE_MISSION_COUNT } from '../packages/client/src/gameData';
 import { shippedGameData } from './bundle';
 import { buildingLevel, matchCost, matchResearchCost, matchStart, matchUnitCost, matchHours, matchBuildingHours, matchUnitHours } from '../packages/shared-core/src/index';
 import { MatchPricingSchema } from '../packages/shared-core/src/data/schemas';
@@ -104,12 +103,4 @@ describe('цены основной игры', () => {
     for (const m of maps) if (!mainMaps.includes(m)) expect(m.json.pricing, m.file).toBeUndefined();
   });
 
-  for (let mission = 0; mission < PVE_MISSION_COUNT; mission++) {
-    it(`глава ${mission + 1} платит цену каталога`, () => {
-      const state = pveState(data, mission);
-      expect(state.pricing).toBeUndefined();
-      expect(matchBuildingHours(state, data.buildings.shipyard!.buildTimeHours)).toBe(12);
-      expect(matchUnitHours(state, data.units.cruiser!.buildTimeHours)).toBe(3);
-    });
-  }
 });

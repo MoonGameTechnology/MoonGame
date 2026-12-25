@@ -203,6 +203,31 @@ describe('permanent bot strategies', () => {
     expect(defensiveBotOrder(state, { ...order, type: 'fleet.assault' })).toBe(false);
   });
 
+  it.each([['ffa-20', 7, 100, 'buy'], ['ffa-50', 17, 1000, 'sell']] as const)(
+    'limits competing public orders when the bot roster trades in the same direction on %s',
+    (mapId, count, food, side) => {
+      let state = newGame({ mapId, seats: networkSeats('ffa', mapId), seed: 'market-roster' });
+      const seats = Array.from({ length: count }, (_, i) => 'p' + (i + 2));
+      for (const seat of seats) {
+        const player = state.players[seat]!;
+        player.seated = true;
+        Object.assign(player.resources, { credits: 4000, metal: 2000, food, energy: 200, microelectronics: 40 });
+      }
+      for (const seat of seats) {
+        const actions = botBehaviorOrders(state, seat, 2).flat().filter(a => a.type.startsWith('market.'));
+        expect(actions.length).toBeLessThanOrEqual(1);
+        for (const action of actions) {
+          const result = kernel.applyAction(state, action, ctx(state.time, state));
+          if (!result.ok) throw Error(result.code);
+          state = result.state;
+        }
+      }
+      expect(state.market).toHaveLength(2);
+      expect(new Set(state.market!.map(lot => lot.owner)).size).toBe(2);
+      for (const lot of state.market!) expect(lot).toMatchObject({ side, resource: 'food' });
+    },
+  );
+
   it.each(['ffa-20', 'ffa-50'] as const)(
     'settles from a normal scout start on %s using legal orders',
     (mapId) => {

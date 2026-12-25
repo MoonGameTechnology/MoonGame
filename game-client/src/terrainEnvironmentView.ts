@@ -12,16 +12,14 @@ import type { TerrainField } from './holographicSurface';
 interface EnvironmentKnowledge { kind?: string; terrain?: string }
 export interface TerrainEnvironmentProjection { scale: number; x: number; y: number }
 
-/** The environment the viewer may know, as is rather than a copy: the live one when
- * identified, the remembered snapshot otherwise, then the type a ship found on crossing
- * the border (`surveyed`), `undefined` when there is none of them. */
+/** A boundary label alone cannot place an object or its effects on the map. */
 export function knownEnvironment(
   live: EnvironmentKnowledge | undefined,
   identified: boolean,
   remembered?: { environment?: EnvironmentKnowledge },
-  surveyed?: EnvironmentKnowledge,
+  surveyed?: EnvironmentKnowledge & { borderKind?: string },
 ): EnvironmentKnowledge | undefined {
-  return (identified ? live : remembered?.environment ?? surveyed) ?? undefined;
+  return identified ? live : remembered?.environment ?? (surveyed?.borderKind ? undefined : surveyed);
 }
 
 /** A remembered province uses its snapshot, never the now-hidden live environment.
@@ -30,7 +28,7 @@ export function terrainKnowledge(
   live: EnvironmentKnowledge | undefined,
   identified: boolean,
   remembered?: { environment?: EnvironmentKnowledge },
-  surveyed?: EnvironmentKnowledge,
+  surveyed?: EnvironmentKnowledge & { borderKind?: string },
 ): { known: boolean; kind?: string; terrain?: string } {
   const allowed = knownEnvironment(live, identified, remembered, surveyed);
   if (!allowed) return { known: false };

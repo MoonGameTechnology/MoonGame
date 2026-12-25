@@ -246,3 +246,68 @@ describe('формат токена чтения релизов', () => {
       expect(validGithubToken(bad)).toBe(false);
   });
 });
+
+describe('repair of the published version', () => {
+  it.each(['missing', 'corrupt', 'alias'])('repairs %s without losing either rollback build', async kind => {
+    const root = await mkdtemp(join(tmpdir(), 'apk-repair-'));
+    const dir = join(root, 'player');
+    const file = join(dir, 'current/void-dominion-player.apk');
+    const alias = join(dir, 'current/latest.apk');
+    const options = { root, lane: 'player', publicKey, acquire, verify, checkSpace: false };
+    try {
+      for (const vc of [1, 2, 3]) await installRelease({ ...options, signed: signed(manifest(vc)) });
+      const json = await readFile(join(dir, 'current/latest.json'));
+      if (kind === 'missing') await rm(file);
+      if (kind === 'corrupt') await writeFile(file, Buffer.alloc(bytes.length));
+      if (kind === 'alias') {
+        await rm(alias);
+        await symlink('missing.apk', alias);
+      }
+      const retry = { ...options, signed: signed(manifest(3)) };
+      const reject = async () => { throw Error('E_APK_SIGNER'); };
+      await expect(installRelease({ ...retry, verify: reject })).rejects.toThrow('E_APK_SIGNER');
+      expect(await readFile(join(dir, 'current/latest.json'))).toEqual(json);
+      if (kind === 'corrupt') expect(await readFile(file)).toEqual(Buffer.alloc(bytes.length));
+      expect(await installRelease(retry)).toBe(true);
+      expect(await readFile(alias)).toEqual(bytes);
+      expect(await readFile(join(dir, '3-deadbee/void-dominion-player.apk'))).toEqual(bytes);
+      expect(await readlink(join(dir, 'current'))).toBe('3-deadbee');
+      expect(await readFile(join(dir, 'current/latest.json'))).toEqual(json);
+      expect((await readdir(dir)).sort()).toEqual(['1-deadbee', '2-deadbee', '3-deadbee', 'current']);
+      expect(await installRelease({ ...retry, acquire: reject })).toBe(false);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it('refuses rollback, different bytes and unsigned recovery if the APK is missing', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'apk-version-'));
+    const options = { root, lane: 'player', publicKey, acquire, verify, checkSpace: false };
+    try {
+      await installRelease({ ...options, signed: signed(manifest(2)) });
+      await rm(join(root, 'player/current/void-dominion-player.apk'));
+      await expect(installRelease({ ...options, signed: signed() })).rejects.toThrow('E_APK_CURRENT');
+      const other = signed({ ...manifest(2), apkSha256: '0'.repeat(64) });
+      await expect(installRelease({ ...options, signed: other })).rejects.toThrow('E_APK_VERSION_REUSE');
+      const legacy = { tag_name: 'player', body: 'void:versionCode=2 void:sha=deadbee', assets: [] };
+      const get = async () => ({ body: Buffer.from(JSON.stringify(legacy)) });
+      await expect(syncLane(root, 'player', { get, publicKey })).rejects.toThrow('E_APK_CURRENT');
+      expect(await readlink(join(root, 'player/current'))).toBe('2-deadbee');
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it('removes only publisher staging before contacting an offline source', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'apk-offline-'));
+    const dir = join(root, 'player');
+    try {
+      await installRelease({ root, lane: 'player', signed: signed(), publicKey, acquire, verify, checkSpace: false });
+      await mkdir(join(dir, '.incoming-' + 'a'.repeat(24)));
+      await symlink('1-deadbee', join(dir, '.current-' + 'b'.repeat(24)));
+      await mkdir(join(dir, '.incoming-keep'));
+      const get = async () => {
+        expect((await readdir(dir)).sort()).toEqual(['.incoming-keep', '1-deadbee', 'current']);
+        throw Error('offline');
+      };
+      await expect(syncLane(root, 'player', { get, publicKey })).rejects.toThrow('offline');
+      expect(await readFile(join(dir, 'current/latest.apk'))).toEqual(bytes);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+});

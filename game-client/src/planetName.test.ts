@@ -82,9 +82,9 @@ describe('worldName — одно имя на подписи, журнал и о�
     for (const n of nodes) expect(mapWorldName('nexus', nodes, n.id)).toBe(worldName(s, n.id));
   });
 
-  it('у провинции главы — её имя', () => {
-    const s = { mapId: 'pve-1', planets: { home_a: {} } } as unknown as GameState;
-    expect(worldName(s, 'home_a')).toBe(t('province.pve-1.home-a'));
+  it('у провинции с заданным именем есть локализация', () => {
+    const s = { mapId: 'duel-testbed', planets: { home_a: {} } } as unknown as GameState;
+    expect(worldName(s, 'home_a')).toBe(t('province.duel-testbed.home-a'));
   });
 
   it('крепость на развилке названа по своей провинции и номер не занимает', () => {

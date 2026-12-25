@@ -38,6 +38,8 @@ export async function createIdentity(
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
+    // Share the registration gate with other writers. Bot roster renames take it exclusively.
+    await db.query('SELECT pg_advisory_xact_lock_shared(144731, 72)');
     for (const key of skeletons) {
       await db.query("SELECT pg_advisory_xact_lock(hashtext('user_login_skeleton'),hashtext($1))", [
         key,

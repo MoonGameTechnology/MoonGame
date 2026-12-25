@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hashJson, type DomainEvent } from '@void/shared-core';
+import type { DomainEvent } from '@void/shared-core';
 import {
-  awardMatchDrops,
+  rollStream,
   chanceForPlace,
   pickFromPool,
   salvageFromEvents,
@@ -9,11 +9,7 @@ import {
   type DropTables,
 } from './dropRoller';
 import { loadDropTables, loadShippedData } from './scenario';
-import { MemoryArsenalStore, MemoryDropStore } from './store';
-
-// ARS-4 — the F2P drop loop: place 1 out-earns place N in expectation, pity caps a
-// dry streak at K matches, salvage shards go to the battle winner and only them,
-// and the whole pass is exactly-once under replay. All server-side, outside the core.
+// MetaEconomy tests cover settlement, forced drops, replay and rollback.
 
 const data = loadShippedData();
 
@@ -30,20 +26,6 @@ const tables: DropTables = {
   ],
   salvage: { default: 1, perUnit: { cruiser: 2 } },
 };
-
-function deps(overrides?: Partial<DropTables>): {
-  drops: MemoryDropStore;
-  arsenal: MemoryArsenalStore;
-  tables: DropTables;
-  now: number;
-} {
-  return {
-    drops: new MemoryDropStore(),
-    arsenal: new MemoryArsenalStore(),
-    tables: { ...tables, ...overrides },
-    now: 42,
-  };
-}
 
 describe('drop tables (ARS-4)', () => {
   it('the SHIPPED tables load and validate against the shipped catalogs', () => {
@@ -82,102 +64,15 @@ describe('drop tables (ARS-4)', () => {
   });
 });
 
-describe('awardMatchDrops (ARS-4)', () => {
-  it('place 1 drops more often than a bottom place (expectation over many matches)', async () => {
-    const d = deps();
-    let first = 0;
-    let last = 0;
+it('first place wins more rolls than last place before pity applies', () => {
+  const wins = (place: number) => {
+    let count = 0;
     for (let i = 0; i < 300; i++) {
-      // Two accounts, fresh pity irrelevant: pityAfter high so only chance speaks.
-      const d2 = { ...deps({ pityAfter: 1000 }), drops: d.drops, arsenal: d.arsenal };
-      const records = await awardMatchDrops(d2, `m${i}`, [
-        { accountId: 'winner', reward: { place: 1, xp: 0 } },
-        { accountId: 'loser', reward: { place: 9, xp: 0 } },
-      ]);
-      first += records[0]?.dropped ? 1 : 0;
-      last += records[1]?.dropped ? 1 : 0;
+      if (rollStream(`m${i}:player`)() < chanceForPlace(tables, place)) count++;
     }
-    expect(first).toBeGreaterThan(last * 2); // 0.6 vs 0.1 — clear даже на 300 матчах
-  });
-
-  it('pity guarantees a drop on the K-th consecutive dry match', async () => {
-    const d = deps({ byPlace: [{ maxPlace: 999, chance: 0 }] }); // chance 0 → pity only
-    for (const [i, expectDrop] of [false, false, true, false, false, true].entries()) {
-      const [record] = await awardMatchDrops(d, `pity-m${i}`, [
-        { accountId: 'acc', reward: { place: 5, xp: 0 } },
-      ]);
-      expect(!!record?.dropped, `match ${i}`).toBe(expectDrop);
-      if (expectDrop) expect(record?.forced).toBe(true);
-    }
-    expect((await d.arsenal.listOf('acc')).length).toBe(2); // exactly the two pity drops
-  });
-
-  it('a replayed match end rolls nothing twice (exactly-once by claim)', async () => {
-    const d = deps({ byPlace: [{ maxPlace: 999, chance: 1 }] });
-    const entries = [{ accountId: 'acc', reward: { place: 1, xp: 0 } }];
-    const firstPass = await awardMatchDrops(d, 'm-replay', entries);
-    const secondPass = await awardMatchDrops(d, 'm-replay', entries);
-    expect(firstPass).toHaveLength(1);
-    expect(secondPass).toHaveLength(0); // the claim already burned
-    expect(await d.arsenal.listOf('acc')).toHaveLength(1);
-    expect(await d.drops.pityOf('acc')).toBe(0); // no double bump either
-  });
-
-  it('two matches ending together for one account: one pity counter forces one drop', async () => {
-    // chance 0 → only pity drops. Streak 2 of 3: the NEXT dry match is forced, the one
-    // after starts a new streak. Two overlapping award passes used to both read 2 and
-    // both force a drop — a second guaranteed drop nobody earned.
-    const d = deps({ byPlace: [{ maxPlace: 999, chance: 0 }] });
-    await d.drops.setPity('acc', 2);
-    const entries = [{ accountId: 'acc', reward: { place: 5, xp: 0 } }];
-    const passes = await Promise.all([
-      awardMatchDrops(d, 'together-m1', entries),
-      awardMatchDrops(d, 'together-m2', entries),
-    ]);
-    const records = passes.flat();
-    expect(records.filter((r) => r.dropped)).toHaveLength(1);
-    expect(records.map((r) => r.pity).sort()).toEqual([0, 2]); // the streaks were serial
-    expect(await d.arsenal.listOf('acc')).toHaveLength(1);
-    expect(await d.drops.pityOf('acc')).toBe(1); // the dry one started a new streak
-  });
-
-  it('a drop is a TRADABLE blueprint with origin drop; a dry roll bumps pity', async () => {
-    const d = deps({ byPlace: [{ maxPlace: 1, chance: 1 }] });
-    await awardMatchDrops(d, 'm-x', [
-      { accountId: 'lucky', reward: { place: 1, xp: 0 } },
-      { accountId: 'dry', reward: { place: 4, xp: 0 } },
-    ]);
-    const [item] = await d.arsenal.listOf('lucky');
-    expect(item).toMatchObject({ form: 'blueprint', origin: 'drop', soulbound: false });
-    expect(await d.drops.pityOf('dry')).toBe(1);
-  });
-
-  // ARS-7 — the record names the table edition that produced its odds.
-  it('the record stamps the hash of the tables that rolled it', async () => {
-    const d = deps();
-    const [record] = await awardMatchDrops(d, 'm-stamp', [
-      { accountId: 'acc', reward: { place: 1, xp: 0 } },
-    ]);
-    expect(record?.tablesHash).toBe(hashJson(d.tables));
-    expect(record?.tablesHash).not.toBe('');
-  });
-
-  it('editing the tables changes the stamp — silent odds edits cannot hide', async () => {
-    const before = await awardMatchDrops(deps(), 'm-before', [
-      { accountId: 'acc', reward: { place: 1, xp: 0 } },
-    ]);
-    // One nudged weight is the whole difference: the pool that produced the roll differs.
-    const nudged = deps({
-      pool: [
-        { kind: 'hull', defId: 'heavy_cruiser', weight: 1 },
-        { kind: 'module', defId: 'targeting_array', weight: 4 },
-      ],
-    });
-    const after = await awardMatchDrops(nudged, 'm-after', [
-      { accountId: 'acc', reward: { place: 1, xp: 0 } },
-    ]);
-    expect(after[0]?.tablesHash).not.toBe(before[0]?.tablesHash);
-  });
+    return count;
+  };
+  expect(wins(1)).toBeGreaterThan(wins(9) * 2);
 });
 
 describe('salvageFromEvents (ARS-4)', () => {

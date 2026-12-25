@@ -83,6 +83,8 @@ const matchName = (m: Pick<MatchRow, 'matchId' | 'mapId' | 'name'>): string =>
 let srvInput: HTMLInputElement;
 
 export interface MatchRow {
+  nextEvent?: import('../../packages/protocol/src/index').MatchSummary['nextEvent'];
+  entryTerms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms'];
   name?: string;
   matchId: string;
   mapId: string;
@@ -337,13 +339,19 @@ function matchCard(m: MatchRow, o: CardOptions): HTMLElement {
   if (facts.modeId) tags += `<span class="mmodename">${esc(tData(facts.modeId))}</span>`;
   if (facts.capitals) tags += `<span class="mtag">${t('browser.capitals')}</span>`;
   if (m.status === 'ended') tags += `<span class="mended">${t('browser.finished')}</span>`;
-  let meta = `<span>${t('browser.day', { n: m.days })}</span>`;
+  let meta = `<span>${t('browser.day', { n: m.days + 1 })}</span>`;
   if (facts.seats) meta += seatsHtml(m.players);
   if (facts.speed) {
     const speed = `×${m.rules.timeScale ?? 1}`;
     meta += `<span title="${esc(`${t('browser.description.speed')} ${speed}`)}">${speed}</span>`;
   }
   meta += windowHtml(m, o.source);
+  if (o.source === 'active' && m.nextEvent && m.nextEvent.at > Date.now()) {
+    const at = new Date(m.nextEvent.at).toLocaleString(undefined, {
+      month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+    meta += `<span>${esc(t(m.nextEvent.kind === 'arrival' ? 'entry.arrival' : 'entry.order', { at }))}</span>`;
+  }
   const info = document.createElement('div');
   info.className = 'minfo';
   info.innerHTML = `<div class="mname"><b>${esc(matchName(m))}</b>${tags}</div><div class="mmeta">${meta}</div>`;

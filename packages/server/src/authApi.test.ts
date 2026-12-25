@@ -20,7 +20,6 @@ import {
 import { MemoryUserStore } from './store';
 import { registerMatchApi, type MatchApiDeps } from './matchApi';
 import { hashPassword, verifyPassword, passwordWork, type ScryptParams } from './password';
-import { WEB_AD_CONSENT_REVISION } from '@void/protocol';
 
 // SE-1.x — the login+password HTTP API: registration, login, uniform failures,
 // rate limiting, and the session gate on the match API.
@@ -70,31 +69,13 @@ const post = (
     ? { ageConfirmed: true, ...body } : body as object });
 
 describe('SE-1.x · /auth/register + /auth/login', () => {
-  it('records optional advertising consent independently of registration', async () => {
-    const users = new MemoryUserStore();
-    const server = authApp({ users });
-    const registered = await post(server, '/auth/register', { login: 'OptInPilot', password: 'orbit-secret-pass' });
-    expect(registered.statusCode).toBe(201);
-    const { token } = registered.json() as { token: string };
-    const url = '/auth/web-ad-consent';
-    const headers = { authorization: `Bearer ${token}`, origin: 'https://playaverion.com' };
-    const read = () => server.inject({ method: 'GET', url, headers });
-    const change = (granted: boolean, origin = headers.origin) => server.inject({
-      method: 'POST', url, headers: { ...headers, origin }, payload: { revision: WEB_AD_CONSENT_REVISION, granted },
-    });
-
-    expect((await server.inject({ method: 'GET', url })).statusCode).toBe(401);
-    expect((await read()).json()).toEqual({ granted: false });
-    expect((await change(true, 'https://ads.playaverion.com')).statusCode).toBe(403);
-    expect((await change(true)).json()).toEqual({ granted: true });
-    expect((await read()).json()).toEqual({ granted: true });
-    const user = await users.findUser('OptInPilot');
-    expect(await users.webAdConsent(user!.userId)).toMatchObject({
-      revision: WEB_AD_CONSENT_REVISION, granted: true, changedAt: expect.any(String),
-    });
-    expect((await change(false)).json()).toEqual({ granted: false });
-    expect((await read()).json()).toEqual({ granted: false });
+  it('does not expose the retired advertising preference endpoint', async () => {
+    const server = authApp({ users: new MemoryUserStore() });
+    for (const method of ['GET', 'POST'] as const) {
+      expect((await server.inject({ method, url: '/auth/web-ad-consent' })).statusCode).toBe(404);
+    }
   });
+
   it('requires an explicit age confirmation for a new password account', async () => {
     const users = new MemoryUserStore();
     const server = authApp({ users });
@@ -168,11 +149,18 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
     const created = await users.createUser('UpgradePilot', before);
     if (!created.ok) throw new Error('fixture');
     const revoked = vi.fn(async () => {});
-    const server = authApp({ users, scryptParams: { ...FAST, p: 3 }, onPasswordChanged: revoked });
+    app = Fastify();
+    const server = app;
+    registerAuthApi(server, {
+      users, onPasswordChanged: revoked,
+      signSession: (accountId, login, pwfp) => signSessionToken({ accountId, login, pwfp }, SIGN, { ttlSeconds: 3600 }),
+    });
+    expect((await post(server, '/auth/login', { login: 'UpgradePilot', password: 'wrong-password' })).statusCode).toBe(401);
+    expect((await users.findById(created.userId))?.passHash).toBe(before);
     const response = await post(server, '/auth/login', { login: 'UpgradePilot', password: 'legacy orbit signal' });
     expect(response.statusCode).toBe(200);
     const current = await users.findById(created.userId);
-    expect(current?.passHash).toMatch(/^scrypt\$4096\$8\$3\$/);
+    expect(current?.passHash).toMatch(/^\$argon2id\$/);
     expect(await verifyPassword('legacy orbit signal', current!.passHash)).toBe(true);
     const verified = await verifySessionToken((response.json() as { token: string }).token, VERIFY);
     expect(verified.ok && verified.claim.pwfp).toBe(pwFingerprint(current!.passHash));
@@ -228,7 +216,7 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
     expect((await post(server, '/auth/login', { login: 'unknown-pilot', password: 'busy orbit signal' })).statusCode).toBe(401);
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const admitted = Array.from({ length: 18 }, () => passwordWork.run(() => held));
+    const admitted = Array.from({ length: passwordWork.concurrency + passwordWork.maxWaiting }, () => passwordWork.run(() => held));
     try {
       for (const [url, login] of [['/auth/login', 'BusyPilot'], ['/auth/login', 'unknown-pilot'], ['/auth/register', 'BrandNewPilot']]) {
         const response = await post(server, url!, { login, password: 'busy orbit signal' });
@@ -245,7 +233,7 @@ describe('SE-1.x · /auth/register + /auth/login', () => {
   it('retries a decoy whose initial warming was refused by saturation', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const admitted = Array.from({ length: 18 }, () => passwordWork.run(() => held));
+    const admitted = Array.from({ length: passwordWork.concurrency + passwordWork.maxWaiting }, () => passwordWork.run(() => held));
     const server = authApp();
     try {
       const response = await post(server, '/auth/login', { login: 'unknown-pilot', password: 'busy orbit signal' });

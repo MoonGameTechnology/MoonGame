@@ -2,6 +2,17 @@ import type { GameState, PlayerId } from './gameState';
 import { MS_PER_HOUR } from '../util/time';
 import { hasFixedSides } from '../action/matchMode';
 
+/**
+ * Дуэль: на карте ровно два игрока (места NPC не в счёт). Коалиция вместила бы обоих, и
+ * воевать стало бы не с кем, поэтому коалиций в дуэли нет (аудит интерфейса 2026-11-20:
+ * дуэль предлагала «Создать коалицию» с вместимостью «2 игрока», то есть всю карту).
+ */
+export function isDuel(state: GameState): boolean {
+  let seats = 0;
+  for (const p of Object.values(state.players)) if (!p.npc) seats += 1;
+  return seats === 2;
+}
+
 /** Membership changes use ordinary hours, independent of simulation acceleration. */
 export const COALITION_DEPARTURE_MS = 24 * MS_PER_HOUR;
 export const COALITION_JOIN_COOLDOWN_MS = 48 * MS_PER_HOUR;
@@ -87,7 +98,7 @@ const CAPACITY_DEN = 20;
 
 /**
  * Вместимость коалиции на этой карте: 15% мест (округление вниз), но не меньше двух —
- * иначе на дуэли и FFA на четверых союз был бы невозможен вовсе. Места NPC (пираты,
+ * иначе в FFA на четверых союз был бы невозможен вовсе. Места NPC (пираты,
  * нейтралы, Рой) не считаются: это не игроки карты. 20 мест → 3, 50 → 7, 8 → 2.
  */
 export function coalitionCapacity(state: GameState): number {

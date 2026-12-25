@@ -141,21 +141,3 @@ export function fleetHolds(fleet: Fleet, data: GameData, aloft = 0): FleetHold[]
     meters.push(hold('hangar', machines, fleetShuttleBay(fleet, data), boarding, fleet.aircraftLoading));
   return meters;
 }
-
-/** Screen-aligned badge outside a parked fleet's orbit. In transit it stays below
- * the ship, so turning never rotates the readings or flips them across the ship. */
-export function holdBadgePosition(
-  anchor: { x: number; y: number },
-  planet: { x: number; y: number } | null,
-  width: number,
-  height: number,
-): { x: number; y: number } {
-  const dx = planet ? anchor.x - planet.x : 0;
-  const dy = planet ? anchor.y - planet.y : 1;
-  const length = Math.hypot(dx, dy);
-  const nx = length > 0 ? dx / length : 0;
-  const ny = length > 0 ? dy / length : 1;
-  // The nearest corner stays beyond the ship, even on a narrow orbit.
-  const distance = 18 + (Math.abs(nx) * width) / 2 + (Math.abs(ny) * height) / 2;
-  return { x: anchor.x + nx * distance - width / 2, y: anchor.y + ny * distance - height / 2 };
-}

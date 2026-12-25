@@ -10,10 +10,21 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ru } from '../../localization/ru';
 import { en } from '../../localization/en';
-import { termRefIds } from '../../decisions/terms';
+import { parseTermRefs } from '../../decisions/terms';
 import { GLOSSARY } from './codexIndex';
 import { STAT_TERM } from './fleetConsole';
 import { isTerm, termBody, termHtml, termPlain, termTextHtml, termTitle } from './termTip';
+
+// Включаем и неизвестные id, чтобы заметить опечатки в обеих локалях.
+function termRefIds(text: string): string[] {
+  return parseTermRefs(text, () => true).flatMap((part) => part.kind === 'term' ? [part.id] : []);
+}
+
+it('ссылки локали сохраняют порядок, повторы и неизвестные id', () => {
+  expect(termRefIds('[[shield|щит]], [[nope|что-то]], [[shield|щита]]')).toEqual([
+    'shield', 'nope', 'shield',
+  ]);
+});
 
 const LOCALES = { ru, en } as const;
 

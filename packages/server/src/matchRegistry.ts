@@ -1,4 +1,4 @@
-import { playablePlayerIds } from '@void/shared-core';
+import { journeyDestination, playablePlayerIds, type GameState } from '@void/shared-core';
 import { MS_PER_DAY, type GameData, type MatchConfig } from '@void/shared-core';
 import type { MatchKind, MatchLists, MatchSummary } from '@void/protocol';
 import type { MatchRoom } from './matchRoom';
@@ -25,6 +25,7 @@ export const MATCH_ARCHIVE_MS = 7 * MS_PER_DAY;
 
 /** Per-match metadata the browser shows that the simulation itself doesn't carry. */
 export interface MatchMeta {
+  entryTerms?: MatchSummary['entryTerms'];
   name?: string;
   /** Label of the map/scenario the match runs (the core drops the map id at build). */
   mapId: string;
@@ -76,7 +77,7 @@ export interface MatchMeta {
  */
 export function sessionMeta(
   room: {
-    state: { mapId?: string; time: number; startedAt?: number };
+    state: { match?: { darkFog?: boolean }; mapId?: string; time: number; startedAt?: number };
     modeId?: string;
     victoryRules?: MatchConfig['victory'];
   },
@@ -86,7 +87,7 @@ export function sessionMeta(
   return {
     mapId: room.state.mapId ?? 'nexus',
     // This is the host's wall→game clock scale, not the kernel's duration scale.
-    rules: { timeScale: opts.timeScale, ...(victory !== undefined ? { victory } : {}) },
+    rules: { timeScale: opts.timeScale, ...(room.state.match?.darkFog ? { darkFog: true } : {}), ...(victory !== undefined ? { victory } : {}) },
     ...(room.modeId !== undefined ? { modeId: room.modeId } : {}),
     createdAt: opts.createdAt,
     startedAt: room.state.startedAt ?? 0,
@@ -105,6 +106,30 @@ export function matchKind(data: GameData | undefined, modeId: string | undefined
 
 /** Fail-secure result of an archive/restore intent (A10: a stable code, no detail). */
 export type ArchiveResult = { ok: true } | { ok: false; code: 'E_NO_MATCH' | 'E_FORBIDDEN' | 'E_ARCHIVE_STORE' };
+
+/** Omit unknown times, including later legs where the current movement only times a waypoint. */
+export function nextPersonalEvent(
+  state: GameState, seat: string, clock: MatchRoom['clockSnapshot'],
+): MatchSummary['nextEvent'] {
+  if (!clock?.running || !(clock.timeScale > 0)) return undefined;
+  let soonest = Infinity;
+  let kind: 'order' | 'arrival' = 'order';
+  for (const e of state.scheduled) {
+    if (e.type === 'construction.complete' && e.at > clock.gameTime && e.at < soonest &&
+        (e.payload as { playerId?: string } | null)?.playerId === seat) soonest = e.at;
+  }
+  for (const fleet of Object.values(state.fleets)) {
+    const mv = fleet.movement;
+    if (fleet.owner !== seat || !mv || mv.path?.length || journeyDestination(mv) !== mv.to) continue;
+    if (mv.arrivesAt > clock.gameTime && mv.arrivesAt < soonest) {
+      kind = 'arrival';
+      soonest = mv.arrivesAt;
+    }
+  }
+  return Number.isFinite(soonest)
+    ? { kind, at: clock.wallTime + Math.ceil((soonest - clock.gameTime) / clock.timeScale) }
+    : undefined;
+}
 
 interface Entry {
   rotationWindow?: boolean;
@@ -244,6 +269,7 @@ export class MatchRegistry {
     const kind = matchKind(this.data, entry.meta.modeId);
     return {
       matchId: entry.room.id,
+      ...(entry.meta.entryTerms ? { entryTerms: entry.meta.entryTerms } : {}),
       ...(entry.meta.name ? { name: entry.meta.name } : {}),
       mapId: entry.meta.mapId,
       rules: entry.meta.rules,
@@ -285,6 +311,8 @@ export class MatchRegistry {
       if (seat) {
         // A seated player keeps their match on Active regardless of the entry window —
         // the window only gates NEW claims, never a return to a seat you already hold.
+        const next = nextPersonalEvent(entry.room.state, seat, entry.room.clockSnapshot);
+        if (next) sum.nextEvent = next;
         out.active.push(sum);
       } else if (
         sum.status !== 'ended' &&

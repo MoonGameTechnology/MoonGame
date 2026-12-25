@@ -1,4 +1,3 @@
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Хозяин боковой панели (REFM-225): какую карточку показать (`panelHtml`), лист с кэшем
  * разметки и дверью перерисовки, живые сроки в нём, досье по наведению и по тапу, подъём
@@ -14,19 +13,7 @@ import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurcha
  * досье, замок здания, окна и отход модуль получает хуками {@link initSidePanel}: импорт из
  * `main.ts` был бы циклом.
  */
-import {
-  effectiveStats,
-  type Fleet,
-  forkSiteId,
-  stationSiteId,
-  fleetAtStation,
-  type GameState,
-  missingHull,
-  type ShuttleStrike,
-  type Squadron,
-  squadronFerryRange,
-  squadronPatrol,
-} from '../../packages/shared-core/src/index';
+import { type Fleet, forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { t, tData } from '../../localization/runtime';
 import {
@@ -43,9 +30,9 @@ import { patrolToggles } from '../../decisions/aloftCard';
 import { canBuildHere } from '../../decisions/buildGate';
 import { sheetRevealPan } from '../../decisions/sheetReveal';
 import { fleetMachinePlaces } from '../../decisions/fleetHolds';
-import { changeSectorZeroProgress, sovereignRepairCost } from '../../decisions/sectorZeroProgress';
 import {
-  cargoSplit,
+  fleetSplitCargo,
+  splitShipTake,
   normalizeSlotTake,
   type SplitSlot,
   splitSlots,
@@ -61,7 +48,7 @@ import { invalidateCmdBar, renderCmdBar } from './cmdBar';
 import { dossierLevel, nextHover, showsBody } from './dossierHover';
 import type { Dossier } from './dossiers';
 import { openSeatCard } from './diploWindow';
-import { aimHint, dropAimHint, note, toast } from './eventFeed';
+import { aimHint, dropAimHint, note } from './eventFeed';
 import {
   aloftPanelHtml,
   fleetPanelHtml,
@@ -73,26 +60,7 @@ import type { ConsoleStat } from './fleetConsole';
 import { fleetAnchor } from './fleetGeometry';
 import { fleetCallsign } from './fleetName';
 import { displayUnit, esc, fmtEta, hl } from './format';
-import {
-  cancelConstruction,
-  data,
-  canOrder,
-  designateCapital,
-  engageFleet,
-  HOUR,
-  instantRepairFleet,
-  layMinesFleet,
-  pulseFleetRadar,
-  loadShuttle,
-  mergeSquadron,
-  premiumRepairFleet,
-  resumeConstruction,
-  setHoldPoint,
-  setRallyPoint,
-  splitFleet,
-  splitSquadron,
-  unloadShuttle,
-} from './game';
+import { cancelConstruction, data, canOrder, designateCapital, engageFleet, HOUR, instantRepairFleet, layMinesFleet, pulseFleetRadar, loadShuttle, mergeSquadron, resumeConstruction, setHoldPoint, setRallyPoint, splitFleet, splitSquadron, unloadShuttle } from './game';
 import { pcUi } from './graphicsPrefs';
 import { fleetHangar, planetHangar, transferPick } from './hangarPanel';
 import { armMissileAim } from './missileAim';
@@ -135,9 +103,7 @@ import { openCancelBuild } from './cancelBuildDialog';
 import { afterRebuild, FORGOTTEN, keepScroll, panelChanged } from './panelCache';
 import { pickPanel } from './panelSelect';
 import { parseBuildAnchor, quickBuildOrder } from './quickBuild';
-import { saveSectorProgress, sectorProgress } from './sectorProfile';
 import { parkedSquadronHtml, squadronTransfer } from './squadronCardView';
-import { isSectorZeroRun } from './sectorRun';
 import { opensNow } from './sheetLift';
 import { splitDialogHtml, splitDialogLives, splitRows } from './splitDialog';
 import { splitOne } from './squadronPanel';
@@ -403,7 +369,7 @@ export function renderPanel(): void {
   if (!strikeAim) dropAimHint();
   // Phone: the bottom sheet covers ~50vh — when it OPENS, pan the camera so the
   // selected object is not the one thing the panel talks about yet hides.
-  // Момент открытия и величина подъёма — `sheetLift.ts` (REFM-83).
+  // После открытия измеряем панель перед расчётом сдвига в revealMobileSelection.
   if (opensNow(open, sheetWasOpen, MOBILE)) {
     requestAnimationFrame(revealMobileSelection);
   }
@@ -474,16 +440,6 @@ function fleetSplitSlots(f: Fleet): SplitSlot[] {
   return splitSlots(f.units, f.landing ?? [], (u) => !!data.units[u]?.traits.includes('hero'));
 }
 
-/** Hold capacity of one ship stack with its loadout installed (a cargo module is
- *  exactly why two stacks of the same hull carry different amounts). */
-function stackCargoCapacity(unit: string, modules?: readonly string[]): number {
-  const def = data.units[unit];
-  if (!def) return 0;
-  return (
-    effectiveStats(def, { ...(modules ? { modules: [...modules] } : {}) }, data).cargoCapacity ?? 0
-  );
-}
-
 /** The "Split fleet" modal: per ship type, +1 / +10 / All (and −1) move ships into
  *  a new fleet; Confirm peels them off into the same place (a sector, a point of a lane
  *  or the same leg of a journey). Closes itself if the fleet is deselected, vanishes
@@ -512,13 +468,7 @@ export function renderSplitDialog(): void {
   const slots = fleetSplitSlots(f);
   // Состав живой: отбор пересчитывается под него на каждой перерисовке (`splitPlan.ts`).
   plan.take = normalizeSlotTake(plan.take, slots);
-  const cargo = cargoSplit(
-    slots,
-    plan.take,
-    stackCargoCapacity,
-    (u) => data.units[u]?.stats.cargoSize ?? 1,
-    fleetMachinePlaces(s, f, data),
-  );
+  const cargo = fleetSplitCargo(slots, plan.take, data, fleetMachinePlaces(s, f, data));
   const html = splitDialogHtml(
     {
       fleetId: plan.fleetId,
@@ -530,7 +480,7 @@ export function renderSplitDialog(): void {
       icon: (u) => unitIconHtml(u, data, youColor, 18, s.players[ME]?.faction),
       name: displayUnit,
       moduleName: (m) => {
-        const mdef = data.modules[m];
+        const mdef = data.modules[m] ?? data.corporateModules?.[m];
         return mdef ? tData(mdef.name) : m;
       },
     },
@@ -568,13 +518,12 @@ function onSplitClick(ev: MouseEvent): void {
     // отдельным списком (FSPLIT-1/2). Без строки в отборе стек остаётся исходному флоту.
     const f0 = s.fleets[splitState.fleetId];
     const slots = f0 ? fleetSplitSlots(f0) : [];
-    const take: Array<{ unit: string; modules?: string[]; count: number }> = [];
+    const take: ReturnType<typeof splitShipTake>[] = [];
     const takeLanding: Array<{ unit: string; count: number }> = [];
     for (const slot of slots) {
       const n = splitState.take[slot.key] ?? 0;
       if (n <= 0) continue;
-      if (slot.kind === 'ship')
-        take.push({ unit: slot.unit, modules: slot.modules ?? [], count: n });
+      if (slot.kind === 'ship') take.push(splitShipTake(slot, n));
       else takeLanding.push({ unit: slot.unit, count: n });
     }
     if (take.length) {
@@ -887,18 +836,6 @@ function onSideClick(ev: MouseEvent): void {
     // Платный мгновенный ремонт: цена и отказы — на сервере; панель перерисуется
     // по факту (полный бар = получилось), нотификаций-обещаний не даём.
     playerOrder(instantRepairFleet(ME, arg || selFleet!));
-  } else if (act === 'premiumrepair') {
-    // Ремонт за Суверены: сначала ядро чинит, потом профиль платит — отвергнутый ремонт
-    // (бой начался между кадром и нажатием) не должен стоить игроку валюты.
-    const f = s.fleets[arg || selFleet!];
-    if (!MATCH_PURCHASES_ENABLED || !f || !isSectorZeroRun()) return;
-    const hull = missingHull(f, data);
-    const paid = changeSectorZeroProgress(sectorProgress, { kind: 'premium-repair', hull }, data);
-    if (!paid) {
-      toast(t('side.fleet.repair.premium.short', { n: sovereignRepairCost(hull) }));
-      return;
-    }
-    if (playerOrder(premiumRepairFleet(ME, f.id))) saveSectorProgress(paid);
   } else if (act === 'fleetinfo') {
     // Осматриваемый чужой флот живёт вне selFleet — действие относится к карточке.
     const id = panelFleet();

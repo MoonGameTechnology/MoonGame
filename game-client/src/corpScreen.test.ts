@@ -9,11 +9,10 @@ import {
   corpRoleLabel,
   hqTile,
   initCorp,
-  medalGalleryHtml,
   type CorpHost,
 } from './corpScreen';
 import type { CorpBattlesView } from '../../packages/protocol/src/corpBattles';
-import type { AvaFeedEntry, CorpRole, MedalDef } from './corp';
+import type { AvaFeedEntry, CorpRole } from './corp';
 import { updateCorpInfrastructure } from '../../packages/server/src/corpConstruction';
 
 // REFM-11: locale pinned RU (see format.test.ts — Node has no browser language, so the
@@ -203,24 +202,7 @@ describe('корпорации — история боёв из публично
   });
 });
 
-describe('корпорации — витрина наград', () => {
-  const defs: MedalDef[] = [
-    { id: 'first', name: 'Первая кровь', description: 'первая победа' },
-    { id: 'champ', name: 'Чемпион', description: 'пять побед' },
-  ];
-
-  it('в общей витрине неполученные видны, но не выбираются', () => {
-    const html = medalGalleryHtml(defs, ['first']);
-    expect(html).toContain('data-corppick="first"');
-    expect(html).not.toContain('data-corppick="champ"');
-    expect(html).toContain('Чемпион'); // видна как цель, вместе с условием
-    expect(html).toContain('пять побед');
-  });
-
-  it('пустой каталог не рисует пустой список', () => {
-    expect(medalGalleryHtml([], [])).not.toContain('cmg-list');
-  });
-
+describe('корпорации — Штаб', () => {
   it('плитка «Штаба» печатает прочерк вместо нуля, когда числа нет', () => {
     expect(hqTile('Место', null)).toContain('—');
     expect(hqTile('Место', '#17')).toContain('#17');

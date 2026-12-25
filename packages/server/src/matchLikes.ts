@@ -44,6 +44,7 @@ export interface MatchLikesDeps {
   /** Pays the giver of an accepted like (`MetaEconomy.claimLikeReward`); idempotent per key.
    *  Absent = no giver reward. */
   reward?(accountId: string, like: string): Promise<unknown>;
+  canRewardLike(snapshot: MatchSnapshot, player: string, accountId: string): Promise<boolean>;
   /** What `reward` pays per like, shown before the press; absent = not shown. */
   rewardSovereigns?: number;
   identify(request: FastifyRequest): Promise<Identity | null>;
@@ -52,7 +53,7 @@ export interface MatchLikesDeps {
 
 type Context =
   | { ok: false; code: MatchLikeError | 'E_NO_MATCH' }
-  | { ok: true; me: string; seats: Map<string, string>; until: number; open: boolean };
+  | { ok: true; me: string; seats: Map<string, string>; until: number; open: boolean; paid: boolean };
 
 const MATCH_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -70,7 +71,9 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
     const me = [...seats].find(([, account]) => account === accountId)?.[0];
     if (!me) return { ok: false, code: 'E_NOT_PARTICIPANT' };
     const until = snapshot.endedAt + MATCH_LIKES.windowMs;
-    return { ok: true, me, seats, until, open: now() <= until };
+    const open = now() <= until;
+    const paid = open && !!deps.reward && await deps.canRewardLike(snapshot, me, accountId);
+    return { ok: true, me, seats, until, open, paid };
   };
 
   const view = async (
@@ -110,7 +113,7 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
       targets,
       ...(Object.keys(cooldown).length ? { cooldown } : {}),
       received,
-      ...(deps.reward && deps.rewardSovereigns ? { reward: deps.rewardSovereigns } : {}),
+      ...(c.paid && deps.rewardSovereigns ? { reward: deps.rewardSovereigns } : {}),
     };
   };
 
@@ -171,7 +174,7 @@ export function registerMatchLikesApi(app: FastifyInstance, deps: MatchLikesDeps
       await deps.profiles.credit(`like:${matchId}:${auth.who.accountId}`, [
         { accountId: to, progress: { likes: 1 } },
       ]);
-      await deps.reward?.(auth.who.accountId, `like:${matchId}:${to}`);
+      if (c.paid) await deps.reward?.(auth.who.accountId, `like:${matchId}:${to}`);
       return view(matchId, auth.who.accountId, c);
     },
   );

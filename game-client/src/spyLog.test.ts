@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  counterLine,
-  spyAddressee,
-  spyRepaint,
-  type SpyEvent,
-} from './spyLog';
-
-describe('правило 1 — кому адресовано событие', () => {
-  it.each(['stolen', 'failed'] as SpyEvent[])('%s читает исполнитель', (k) => {
-    expect(spyAddressee(k)).toBe('actor');
-  });
-  it('замеченную операцию читает жертва', () => {
-    expect(spyAddressee('detected')).toBe('victim');
-  });
-});
+import { counterLine, spyRepaint } from './spyLog';
 
 describe('правило 4 — пойманного зовут по имени, неустановленного нет', () => {
   it('вор пойман — имя называется', () => {

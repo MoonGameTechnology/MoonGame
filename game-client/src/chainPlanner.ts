@@ -45,8 +45,6 @@ export interface ChainDraft {
   gestures: number[];
 }
 
-export const emptyDraft = (): ChainDraft => ({ steps: [], gestures: [] });
-
 /** Черновик из уже отправленного плана: весь префилл — один жест (⟲ снимает целиком). */
 export function draftFrom(steps: ChainStep[]): ChainDraft {
   return { steps: [...steps], gestures: steps.length ? [steps.length] : [] };

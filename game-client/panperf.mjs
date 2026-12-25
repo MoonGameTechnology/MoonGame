@@ -165,7 +165,7 @@ const bundle = await build({
   format: 'iife',
   platform: 'browser',
   loader: { '.webp': 'dataurl', '.svg': 'dataurl' },
-  define: { __PLAYER_BUILD__: 'false', __SECTOR_ZERO_ONLY__: 'false' },
+  define: { __PLAYER_BUILD__: 'false' },
 });
 const built = readFileSync('game-client/dist/void-dominion.html', 'utf8');
 const start = built.lastIndexOf('<script>');

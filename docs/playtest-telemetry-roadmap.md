@@ -6,7 +6,7 @@
 > [`metrics-roadmap.md`](metrics-roadmap.md) M6 (продуктовая аналитика) и категория A
 > (связь), [`operations-roadmap.md`](operations-roadmap.md) OPS-0.3 (игровая телеметрия),
 > [`onboarding-roadmap.md`](onboarding-roadmap.md) ONB-0 (серверная половина воронки),
-> [`yandex-games-roadmap.md`](yandex-games-roadmap.md) YAG-5.1 (приёмник событий
+> [yandex-games-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/yandex-games-roadmap.md) YAG-5.1 (приёмник событий
 > `PlatformAnalytics`). Продуктовые гипотезы и эксперименты, ради которых всё это меряется, —
 > [исследование вовлечения 13.10.2026](research/2026-10-13-player-engagement-research.md).
 > Доказательная база по метрикам — [исследование поведения в сети и метрик маркетологов
@@ -401,7 +401,7 @@ PTM-0.1 ─→ PTM-0.2 ─┐
 | Категория A (`metrics-roadmap.md`) | события связи и загрузки (PTM-1.2) |
 | OPS-0.3 (`operations-roadmap.md`) | первую версию: файлы вместо хранилища (PTM-3.3 — остаток) |
 | ONB-0 `[srv]` (`onboarding-roadmap.md`) | серверную половину воронки (PTM-1.1, PTM-2.1) |
-| YAG-5.1 (`yandex-games-roadmap.md`) | приёмник для веба; для Яндекса остаётся Метрика |
+| YAG-5.1 ([yandex-games-roadmap](https://github.com/MoonGameTechnology/MoonGame/blob/58328db0aa52dfa313c5eb2b0c8231d22f0f29a9/docs/yandex-games-roadmap.md)) | приёмник для веба; для Яндекса остаётся Метрика |
 | SE-8.1 (`secure-environment-roadmap.md`) | не трогаем: security-поток отдельный по назначению |
 
 ## Статистика обучения (2026-11-04)

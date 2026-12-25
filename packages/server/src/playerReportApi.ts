@@ -14,6 +14,8 @@ type Intake = (
   body: Record<string, unknown>,
 ) => Promise<StaffResult>;
 interface Deps {
+  tournaments?: Set<string>;
+  save?: (snapshot: import('./store').MatchSnapshot) => Promise<void>;
   identify(request: FastifyRequest): Promise<Identity | null>;
   seats: Pick<AccountStore, 'seatedNicks'>;
   users: Pick<UserStore, 'findUser'>;
@@ -137,6 +139,12 @@ export function registerPlayerReports(app: FastifyInstance, deps: Deps): void {
       measuresUnavailable,
     });
   });
+  app.get('/matches/:id/referee', { onRequest }, async (req, reply) => {
+    const who = await deps.identify(req);
+    const { id } = req.params as { id: string };
+    if (!who) return reply.code(401).send({ error: 'E_UNAUTHORIZED' });
+    return { enabled: !!deps.tournaments?.has(id) };
+  });
   app.post('/matches/:id/reports', { bodyLimit: 4096, onRequest }, async (req, reply) => {
     const who = await deps.identify(req);
     if (!who) return reply.code(401).send({ error: 'E_UNAUTHORIZED' });
@@ -193,6 +201,17 @@ export function registerPlayerReports(app: FastifyInstance, deps: Deps): void {
           messageId,
         );
         if (!evidence) return reply.code(400).send({ error: 'E_REPORT_EVIDENCE' });
+      }
+      if ((req.body as { referee?: boolean }).referee === true) {
+        if (!deps.tournaments?.has(match) || !deps.save) return reply.code(403).send({ error: 'E_FORBIDDEN' });
+        const room = await deps.room(match);
+        if (!room) return reply.code(404).send({ error: 'E_NO_MATCH' });
+        const accepted = await room.referee({
+          action: 'report', actor: mine.nick, seat, nick: them.nick, request,
+          tenure: room.state.players[seat]?.claimedAt,
+          reason: detail.trim() + (evidence ? ' «' + evidence.text + '»' : ''),
+        }, undefined, deps.save);
+        return accepted ? { id: request } : reply.code(409).send({ error: 'E_REPORT_CONFLICT' });
       }
       const fingerprint = createHash('sha256')
         .update(

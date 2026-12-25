@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { gameCss } from '../gameSheets.mjs';
 import {
   BANNER_FORGOTTEN,
   bannerOffersRestart,
@@ -79,76 +78,43 @@ describe('speedbarShown', () => {
 
 describe('timeControlsShown', () => {
   it('follows the dev toggle on a PC in solo', () => {
-    expect(timeControlsShown(true, true, false, false)).toBe(true);
-    expect(timeControlsShown(true, false, false, false)).toBe(false);
+    expect(timeControlsShown(true, true, false)).toBe(true);
+    expect(timeControlsShown(true, false, false)).toBe(false);
   });
 
   // Правило 5: в сети временем распоряжается сервер — ни на ПК, ни на телефоне.
   it('hides the controls in a network match everywhere, dev toggle included', () => {
-    expect(timeControlsShown(true, true, true, false)).toBe(false);
-    expect(timeControlsShown(false, false, true, false)).toBe(false);
+    expect(timeControlsShown(true, true, true)).toBe(false);
+    expect(timeControlsShown(false, false, true)).toBe(false);
   });
 
   it('keeps the controls on a phone in solo', () => {
-    expect(timeControlsShown(false, false, false, false)).toBe(true);
+    expect(timeControlsShown(false, false, false)).toBe(true);
   });
 
-  // Правило 6: ускорение забега — часть продукта, а не дев-инструмент.
-  it('shows the run tempo in a Sector Zero run on a PC without the dev toggle', () => {
+  // Правило 6: темп урока виден и без дев-выключателя.
+  it('shows the lesson tempo in the guided first match on a PC without the dev toggle', () => {
     expect(timeControlsShown(true, false, false, true)).toBe(true);
     expect(timeControlsShown(false, false, false, true)).toBe(true);
-  });
-
-  // Правило 7: ×300 урока видно и на ПК без дев-выключателя.
-  it('shows the lesson tempo in the guided first match on a PC without the dev toggle', () => {
-    expect(timeControlsShown(true, false, false, false, true)).toBe(true);
-    expect(timeControlsShown(false, false, false, false, true)).toBe(true);
-    expect(timeControlsShown(true, false, true, false, true)).toBe(false); // правило 5 сильнее
-  });
-});
-
-describe('rule 6 in the markup', () => {
-  // Что именно несёт полоса в забеге, решает CSS по классу `spd-run` (его ставит кадр).
-  const css = gameCss();
-  const hidden = /\.spd\.spd-run ([^{]+)\{display:none;\}/.exec(css)?.[1] ?? '';
-
-  it('hides the pace multipliers, but keeps the pause — it lives here now', () => {
-    for (const part of ['.spd-mult', '.spddiv']) expect(hidden).toContain(part);
-    expect(hidden).not.toContain('#spd-pause');
-  });
-
-  it('shows ▶▶ in a run even where the PC layout drops it', () => {
-    expect(css).toMatch(/\.spd\.spd-run #spd-fast\{display:inline-block;\}/);
+    expect(timeControlsShown(true, false, true, true)).toBe(false); // правило 5 сильнее
   });
 });
 
 describe('rule 6 in the frame', () => {
-  // Кадр — единственное место, где признак забега доходит до полосы: без него CSS выше не
-  // сработает, а правила получат «не забег». Кадр полосы — у её владельца (`matchTopBar.ts`,
-  // REFM-222); признак забега и тумблер разработчика он берёт хуками `main.ts`.
   const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
   const bar = readFileSync(new URL('./matchTopBar.ts', import.meta.url), 'utf8');
 
-  it('marks the bar in a run and passes the run to the time controls', () => {
-    expect(bar).toContain('const run = game.toolsHidden();');
-    expect(bar).toContain("speedbarEl.classList.toggle('spd-run', run);");
+  it('passes lesson speed to the local time controls', () => {
     expect(bar).toContain(
-      'timeControlsShown(pcUi(), game.speedControl(), netWorld, run, lesson)',
+      'timeControlsShown(pcUi(), game.speedControl(), netWorld, lesson)',
     );
     expect(bar).toContain('const lesson = game.lessonSpeed() && !netWorld;');
     expect(bar).toContain("speedbarShown(pcUi(), showSpdCtl === '', restartShown)");
-    expect(main).toContain('toolsHidden: sectorZeroToolsHidden,');
     expect(main).toContain('speedControl: () => devSpeedControl,');
     expect(main).toContain('lessonSpeed: lessonRunning,');
     expect(main).toMatch(/renderEndScreen\(\);\s*renderSpeedbar\(\);/);
   });
 
-  it('▶▶▶ — только в дев-забеге, и в игроцкой сборке её нет вовсе', () => {
-    expect(bar).toContain('const devHidden = !(run && sectorDevActive);');
-    expect(bar).toContain('devFastBtn.hidden = devHidden;');
-    const markup = readFileSync(new URL('../build.mjs', import.meta.url), 'utf8');
-    expect(markup).toMatch(/<!--dev-only--><button id="spd-dev"[^>]*hidden>▶▶▶<\/button><!--\/dev-only-->/);
-  });
 });
 
 describe('одна запись скорости (UIX-5.2)', () => {

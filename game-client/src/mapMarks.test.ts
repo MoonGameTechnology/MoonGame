@@ -19,7 +19,6 @@ import { MIN_SCALE } from '../../packages/client/src/camera';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { countdownHMS } from './format';
 import { isEmplacementFleet } from '../../decisions/emplacement';
-import { missionRingFrame, missionRingPhase, RING_R, RING_W } from '../../decisions/missionRing';
 import { orbitSeats } from '../../decisions/orbitSeats';
 import { BADGE_DY, badgePulse } from './chainBadges';
 import { capsuleAt } from './chainPathLayout';
@@ -94,22 +93,11 @@ async function boot() {
   });
   const env = {
     world,
-    run: true,
     clock: 1234,
     holographic: false,
     ownPings: true,
     pings: [] as Array<{ from: string; ping: string }>,
-    rows: [] as Array<{ targets: string[] }>,
-    chain: null as Array<{ active: boolean; target?: string }> | null,
-    ally: null as unknown,
   };
-  // Признак забега пишет забег, вид панели союзника — сценарий главы: здесь их ставит тест.
-  vi.doMock('./sectorRun', () => ({
-    get sectorRunActive() {
-      return env.run;
-    },
-  }));
-  vi.doMock('../../decisions/allyPanel', () => ({ allyPanelView: () => env.ally }));
   const frame = fakeCanvas();
   const nodes = (await import('./mapCatalog')).mapNodesFromState(world);
   const camera = await import('./mapCamera');
@@ -167,8 +155,6 @@ async function boot() {
     holographic: () => env.holographic,
     ownPings: () => env.ownPings,
     pings: () => env.pings as never,
-    missionRows: () => env.rows as never,
-    chain: () => env.chain as never,
   });
   const prefs = await import('./graphicsPrefs');
   const sides = await import('./sideColors');
@@ -206,93 +192,6 @@ const squad = (id: string, owner: string, location: string, unit: string, count 
   ({ id, owner, location, units: [{ unit, count }] }) as Fleet;
 
 describe('REFM-234 — метки забега', () => {
-  it('цели задач: мятное кольцо и флажок у каждого мира задач и шага цепочки главы — по разу; вне забега — ничего', async () => {
-    const { marks, prefs, camera, env, frame, home, next, at } = await boot();
-    env.rows = [{ targets: [next.id, 'nowhere'] }, { targets: [next.id] }];
-    env.chain = [
-      { active: false, target: next.id },
-      { active: true, target: home.id },
-    ];
-    marks.drawMissionTargets();
-    for (const p of [home, next]) {
-      const { breath, waves } = missionRingFrame(env.clock, prefs.motionOn(), missionRingPhase(p.position));
-      const ring = frame.calls.find((k) => k.name === 'arc' && arcAt([k], at(p.position), RING_R))!;
-      expect([ring.width]).toEqual([RING_W]);
-      for (const w of waves) expect(arcAt(frame.calls, at(p.position), w.r)).toBe(true);
-      expect(frame.named('stroke').some((k) => k.stroke === `rgba(143,245,200,${0.55 + 0.35 * breath})`)).toBe(true);
-      // Флажок: древко от мира вверх-вправо.
-      const c = at(p.position);
-      expect(frame.named('moveTo').some((k) => k.args[0] === c.x + 17 && k.args[1] === c.y - 34 + 20)).toBe(true);
-    }
-    expect(frame.named('fill').every((k) => k.fill === '#8ff5c8')).toBe(true);
-    expect(frame.named('fill')).toHaveLength(2);
-    // Нет задач и шага — нечего метить; вне забега — тоже.
-    frame.calls.length = 0;
-    env.rows = [];
-    env.chain = null;
-    marks.drawMissionTargets();
-    expect(frame.calls).toHaveLength(0);
-    env.rows = [{ targets: [next.id] }];
-    // Мир за экраном — метки нет.
-    camera.setView({ scale: 1, x: 1e6, y: 1e6 });
-    marks.drawMissionTargets();
-    expect(frame.named('arc')).toHaveLength(0);
-    camera.setView({ scale: 1, x: 0, y: 0 });
-    frame.calls.length = 0;
-    env.run = false;
-    marks.drawMissionTargets();
-    expect(frame.calls).toHaveLength(0);
-  });
-
-  it('союзник: пунктирное кольцо и эмблема у цели его операции, приглушённое у своей; знак ◈ над носителем, пока груз в пути', async () => {
-    const { marks, sides, geo, env, frame, own, next, at, patch } = await boot();
-    const { ALLY_EMBLEM } = await import('./allyScreen');
-    env.ally = { op: { source: 'order', planet: next.id } };
-    marks.drawAllyMarks();
-    const c = at(next.position);
-    expect(arcAt(frame.calls, c, RING_R + 6)).toBe(true);
-    expect(frame.named('stroke')[0]!.stroke).toBe(sides.COLOR.ally);
-    expect(frame.named('setLineDash')[0]!.args).toEqual([[4, 4]]);
-    expect(frame.named('fillText')[0]!.args).toEqual([ALLY_EMBLEM, c.x - RING_R - 4, c.y - RING_R - 2]);
-    // Своя операция союзника — тот же знак, приглушённым кольцом.
-    frame.calls.length = 0;
-    env.ally = { op: { source: 'own', planet: next.id } };
-    marks.drawAllyMarks();
-    expect(frame.named('stroke')[0]!.stroke).toBe('rgba(74,140,255,.45)');
-    // Цель-флот — мир, где он стоит.
-    frame.calls.length = 0;
-    env.ally = { op: { source: 'order', fleet: own.id } };
-    marks.drawAllyMarks();
-    expect(arcAt(frame.calls, at(env.world.planets[own.location!]!.position), RING_R + 6)).toBe(true);
-    // Носитель накопителя: ◈, пока груз не доставлен; пленного — пока не доставлен и не потерян.
-    env.ally = null;
-    const carrierMarks = () => frame.named('fillText').filter((k) => k.args[0] === '◈');
-    for (const [extra, shown] of [
-      [{ extraction: { carrier: own.id } }, 1],
-      [{ extraction: { carrier: own.id, deliveredAt: 1 } }, 0],
-      [{ extraction: undefined, captive: { carrier: own.id } }, 1],
-      [{ captive: { carrier: own.id, lostAt: 1 } }, 0],
-      [{ captive: { carrier: own.id, deliveredAt: 1 } }, 0],
-    ] as const) {
-      frame.calls.length = 0;
-      patch(extra);
-      marks.drawAllyMarks();
-      expect(carrierMarks(), JSON.stringify(extra)).toHaveLength(shown);
-      if (shown) {
-        // Знак — над значком носителя на кольце орбиты: `fleetAnchor` уже экранная точка.
-        const anchor = geo.fleetAnchor(own)!;
-        expect(carrierMarks()[0]!.args).toEqual(['◈', anchor.x, anchor.y - 20]);
-        expect(carrierMarks()[0]!.fill).toBe('#ffb43a');
-      }
-    }
-    // Вне забега — ничего.
-    frame.calls.length = 0;
-    env.run = false;
-    patch({ extraction: { carrier: own.id } });
-    marks.drawAllyMarks();
-    expect(frame.named('fillText')).toHaveLength(0);
-  });
-
   it('marks own active and queued heroes at the ordered world until deployment clears', async () => {
     const { marks, camera, env, frame, home, at, patch, t } = await boot();
     const order = { target: 'fleet', landingNode: home.id, readyAt: env.world.time + 3_600_000 };
@@ -689,15 +588,13 @@ describe('REFM-234 — стык меток с main.ts', () => {
       'holographic: holographicMapOn,',
       'ownPings: () => showOwnPings,',
       'pings: () => pings?.drawable() ?? [],',
-      'missionRows: runMissionRows,',
-      'chain: runChain,',
     ])
       expect(init, hook).toContain(hook);
   });
 
   it('метки живут только в модуле; кадр зовёт их, тап ищет цель по их хитбоксам', () => {
     expect(MAIN).not.toMatch(
-      /\bfunction (drawMissionTargets|drawAllyMarks|drawMissiles|drawMinefields|drawDevourSieges|drawBombardTimers|drawPings|drawChainPath|drawChainOverlay)\(/,
+      /\bfunction (drawMissiles|drawMinefields|drawDevourSieges|drawBombardTimers|drawPings|drawChainPath|drawChainOverlay)\(/,
     );
     expect(MAIN).not.toMatch(/\blet (pingHits|chainHits)\b/);
     for (const call of [
@@ -710,7 +607,7 @@ describe('REFM-234 — стык меток с main.ts', () => {
       'drawTroopTransferTimers(detail);',
     ])
       expect(MAIN, call).toContain(call);
-    expect(MAIN).toMatch(/drawMissionTargets\(\);\s*drawAllyMarks\(\);/);
+    expect(MAIN).toContain('drawHeroMobilizations();');
     const input = /initMapInput\(\{([\s\S]*?)\n\}\);/.exec(MAIN)?.[1] ?? '';
     for (const hook of ['chainHits: () => chainHits,', 'pingHits: () => pingHits,']) expect(input, hook).toContain(hook);
   });

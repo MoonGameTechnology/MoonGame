@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { houseLine, seatView, type SeatPhase } from './seatList';
+import { seatView, type SeatPhase } from './seatList';
 
 describe('что окно выбора места показывает вместо списка', () => {
   it('ОКНО ПОДНИМАЕТСЯ СРАЗУ: пока список едет, стоит «Загрузка…»', () => {
@@ -33,30 +33,5 @@ describe('что окно выбора места показывает вмес�
       expect(ждём.tone).not.toBe(беда.tone);
       expect(ждём.key).not.toBe(беда.key);
     }
-  });
-});
-
-describe('подписи строки дома', () => {
-  it('СЛОВО И СЧЁТ: «свободно» и сколько мест осталось', () => {
-    expect(houseLine({ free: 1, total: 2, full: false })).toEqual({
-      statusKey: 'browser.free',
-      count: '1/2',
-    });
-  });
-
-  it('полный дом — «занято», счёт всё равно показан', () => {
-    expect(houseLine({ free: 0, total: 2, full: true })).toEqual({
-      statusKey: 'browser.taken',
-      count: '0/2',
-    });
-  });
-
-  it('слово идёт от признака полноты, а не от нуля свободных', () => {
-    expect(houseLine({ free: 0, total: 3, full: false }).statusKey).toBe('browser.free');
-    expect(houseLine({ free: 2, total: 3, full: true }).statusKey).toBe('browser.taken');
-  });
-
-  it('счёт — это свободные из ВСЕХ, а не из занятых', () => {
-    expect(houseLine({ free: 3, total: 4, full: false }).count).toBe('3/4');
   });
 });

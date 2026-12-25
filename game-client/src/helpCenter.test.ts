@@ -10,6 +10,7 @@
  * лист, выбор и очередь заказов подменены: тест подслушивает, что модуль у них спросил.
  * Каждый тест — свежая загрузка модулей.
  */
+import { t } from '../../localization/runtime';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { GameState } from '../../packages/shared-core/src/index';
@@ -106,7 +107,6 @@ function stubBrowser(): Env {
 
 let env: Env;
 let inMatch = true;
-let sectorZero = false;
 let xp = 0;
 
 async function load(world: () => GameState) {
@@ -138,7 +138,6 @@ async function load(world: () => GameState) {
     codexHtml: (kind, id, level) => `<article>${kind}:${id}:${level}</article>`,
     buildingLocked: () => null,
     fleetTitle: (id) => id,
-    sectorZeroToolsHidden: () => sectorZero,
     openTech: (id) => env.calls.push(`tech:${id}`),
   });
   return help;
@@ -156,7 +155,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   inMatch = true;
-  sectorZero = false;
   xp = 0;
 });
 
@@ -205,16 +203,6 @@ describe('REFM-221 · справка — вводные к механикам', 
 });
 
 describe('REFM-221 · справка — справочник', () => {
-  it('поиск прячет статью об очках в забеге Sector Zero', async () => {
-    const s = game.newGame();
-    await load(() => s);
-    env.els.get('hub-help')!.fire('click', {});
-    expect(shown('codexhub')).toBe(true);
-    expect(env.els.get('ch-results')!.innerHTML).toContain('data-codex="m:score"');
-    sectorZero = true;
-    env.els.get('rail-help')!.fire('click', {});
-    expect(env.els.get('ch-results')!.innerHTML).not.toContain('data-codex="m:score"');
-  });
 
   it('статья из поиска открывает карточку; «Построить здесь» — заказ выбранному миру', async () => {
     const s = game.newGame();
@@ -316,11 +304,12 @@ describe('REFM-221 · справка — «пока вас не было»', () 
     expect(shown('recap')).toBe(false);
   });
 
-  it('пустой брифинг не показывается, а сводку по кнопке журнала можно открыть всегда', async () => {
+  it('ручная сводка доступна даже без событий', async () => {
     const s = game.newGame();
     await load(() => s);
     env.els.get('lw-recap')!.fire('click', {});
-    expect(shown('recap')).toBe(false);
+    expect(shown('recap')).toBe(true);
+    expect(env.els.get('recap')!.innerHTML).toContain(t('events.quiet'));
     env.events.push({ at: 0, text: '⚛ изучено: Ходовые школы' });
     env.els.get('lw-recap')!.fire('click', {});
     expect(shown('recap')).toBe(true);

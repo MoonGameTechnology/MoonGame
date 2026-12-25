@@ -50,6 +50,7 @@ it('поток расчёта узнаётся только по имени со
 it('тип содержимого — по расширению', () => {
   expect(assetType('a.webp')).toBe('image/webp');
   expect(assetType('menu.webm')).toBe('audio/webm');
+  expect(assetType('startup-planet-0123456789ab.webm')).toBe('video/webm');
   expect(assetType('a.svg')).toBe('image/svg+xml');
   expect(assetType('sim-worker-0a1b.js')).toBe('text/javascript; charset=utf-8');
 });

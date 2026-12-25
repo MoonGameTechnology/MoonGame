@@ -12,7 +12,7 @@ import { transferableTerritory } from '../../packages/shared-core/src/state/terr
 import { ctx } from './protoKernel';
 import { treatyEditor } from './treatyEditor';
 import { isTradeTreaty } from '../../packages/shared-core/src/state/tradeIncome';
-import { treatyButton, treatyCard, treatyTerms } from './treatyCards';
+import { outgoingEstimate, treatyButton, treatyCard, treatyTerms } from './treatyCards';
 
 interface Host {
   state(): GameState;
@@ -139,10 +139,13 @@ export function openTreatyDialog(
       editing.hidden = next === 'preview';
       preview.hidden = !editing.hidden;
       if (editing.hidden) {
+        const snapshot = host.state();
+        const estimate = outgoingEstimate(snapshot, me, terms.give);
         preview.innerHTML =
           `<article class="tr-card"><header><strong>${esc(t('treaty.for', { who: name }))}</strong></header>
-          <dl><dt>${t('treaty.receive')}</dt><dd>${treatyTerms(terms.request, place)}</dd>
-          <dt>${t('treaty.give')}</dt><dd>${treatyTerms(terms.give, place)}</dd></dl></article>` +
+          <dl><dt>${t('treaty.receive')}</dt><dd>${treatyTerms(terms.request, place, undefined, { state: host.state(), from: seat, to: me })}</dd>
+          <dt>${t('treaty.give')}</dt><dd>${treatyTerms(terms.give, place, estimate, { state: snapshot, from: me, to: seat })}</dd></dl>
+          ${isTradeTreaty(terms) ? `<p>${esc(t('treaty.variable'))}</p>` : ''}</article>` +
           button('edit', 'treaty.edit') +
           ' ' +
           button('send', 'treaty.send');

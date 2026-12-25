@@ -45,7 +45,7 @@ import { refusalText as errText } from '../../decisions/refusalText';
 import { ordnanceLogKey } from '../../decisions/ordnanceLog';
 import { hitKey, seenPatrolOver, shuttleHitView } from '../../decisions/shuttleHit';
 import { splitSelectTarget } from '../../decisions/splitFollow';
-import { battleOutcome, battlePhaseKey, lossTally } from './battleLog';
+import { battleWinners, battleOutcome, battlePhaseKey, lossTally } from './battleLog';
 import {
   declineHeard,
   diploConcernsMe,
@@ -70,6 +70,10 @@ import { syncCoalitions } from './coalitionWindow';
 import { isMine, seen, seenTail } from './eventVisibility';
 import { receiveMapOutcomes } from './mapOutcomes';
 import { aaImpact } from './fireEffects';
+import { defenseContact } from './aircraftImpacts';
+import { lostHullPoint } from './fleetLosses';
+import { fleetBadgeBox } from './fleetBadges';
+import { fleetPools } from './fleetSummary';
 import { flakTier } from './flakTiers';
 import { fleetAnchor, fleetPos, strikeBasePos, strikeWorldPos } from './fleetGeometry';
 import { destroyHeard, reorgHeard, reorgKey, tradeHeard, tradeSide } from './fleetNews';
@@ -85,7 +89,6 @@ import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './ma
 import { markUnread, pushMsg, pushOffer } from './messageLog';
 import { isRepeat } from './noteLog';
 import { playerOrder, tellBuild, tellHero, tellIntro, tellSteward } from './orderPipeline';
-import { sectorRunActive } from './sectorRun';
 import { counterLine, spyRepaint } from './spyLog';
 import { spyDeed } from '../../decisions/spyDeed';
 import { squadronCallsignOf } from './squadronPanel';
@@ -122,8 +125,6 @@ export interface EventFeedHost {
   techTree(): Repaintable;
   /** Окно боя: держит итог до закрытия. */
   battleWindow(): { ended(battleId: string, text: string): void };
-  /** Чип союзника мигает: встреча — приглашение открыть связь. */
-  pulseAlly(): void;
 }
 
 let game: EventFeedHost;
@@ -379,6 +380,7 @@ export function handleEvents(events: DomainEvent[]) {
   // счёт «сколько их было». Узлы мин: их срабатывание пишет свою строку с числом павших.
   const batchDeaths = new Map<string, Map<string, number>>();
   const mineLocs = new Set<string>();
+  const charged = new Set<string>();
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
     if (e.type === 'unit.died' && typeof p.battleId === 'string') {
@@ -436,14 +438,15 @@ export function handleEvents(events: DomainEvent[]) {
         // Потери сводятся ПО ИГРОКУ и приписываются, только если они есть (правила
         // 3–5 в `battleLog.ts`): пустой хвост «· потери:» — строка ни о чём.
         const tally = lossTally(battleLosses.get(loc), (who) => NAME[who] ?? who);
-        const out = battleOutcome(p.winner as string | undefined);
+        const winners = battleWinners(p.winner, p.winners);
+        const out = battleOutcome(winners[0]);
         // Свой бой, учтённый, пока шёл: рапорт о врагах и корпусе, а следом — награды.
         const entry = typeof p.battleId === 'string' ? battleBook.get(p.battleId) : undefined;
         const endText =
           t('log.battle.end', {
             at: game.placeName(loc),
             res: out.named
-              ? t(out.key, { who: NAME[p.winner as string] ?? (p.winner as string) })
+              ? t(out.key, { who: winners.map((id) => NAME[id] ?? id).join(', ') })
               : t(out.key),
           }) +
           (tally ? t('log.battle.losses', { tally }) : '') +
@@ -718,7 +721,7 @@ export function handleEvents(events: DomainEvent[]) {
           // Противник там один — Рой, и его объявление войны на старте штурма повторяло
           // «Экспедиция начата — Рой уже идёт» служебной строкой с именем фракции игрока.
           // Реплика в треде дипломатии выше остаётся.
-          if (!sectorRunActive) note(`${na} → ${nb}: ${stanceRu(st)}`);
+          note(`${na} → ${nb}: ${stanceRu(st)}`);
         }
         if (diploOpen && diploTab === 'diplo') renderDiplo();
         break;
@@ -895,15 +898,21 @@ export function handleEvents(events: DomainEvent[]) {
       case 'aa.fired': {
         const planet = s.planets[p.planetId as string];
         if (!planet || !known(p.planetId as string)) break; // fogged flak stays unseen
-        // Концы дуги и предел очереди — `fireEffects.ts` (REFM-178): жертва могла погибнуть
-        // ЭТИМ же залпом (ядро издаёт событие после урона), и тогда вспышка встаёт над
-        // своей орбитой — беззвучно пропавший залп читался бы как «ПКО не сработало».
-        const target = s.fleets[p.fleetId as string];
+        const id = p.fleetId as string;
+        const target = s.fleets[id];
+        const visible = target && target.location === planet.id && !target.movement && (target.owner === ME || fleetKnown(target));
+        const tier = flakTier(p.tier === 'close');
+        const sharedCharge = tier === 'orbital' && charged.has(planet.id);
+        if (tier === 'orbital') charged.add(planet.id);
+        const before = visible && fleetBadgeBox(id)?.model;
+        const after = before && fleetPools(target, data);
         addFlak({
           from: { ...planet.position },
-          to: aaImpact(target && fleetPos(target), planet.position),
+          to: aaImpact(visible ? planet.position : lostHullPoint(id), planet.position),
+          targetFleetId: visible ? id : undefined,
+          hit: before && after ? armorLoss(before, after) : undefined,
           at: performance.now(),
-          tier: flakTier(p.tier === 'close'),
+          tier, sharedCharge,
         });
         break;
       }
@@ -929,22 +938,18 @@ export function handleEvents(events: DomainEvent[]) {
         });
         break;
       }
-      // КОРАБЕЛЬНОЕ ПВО (AUD-17) — четвёртый тир огня (`flakTiers.ts`, правило 6). Ядро
-      // давно издавало `pd.fired`, но его никто не слушал: зенитка МИРА рисовалась, а
-      // эскорт стрелял невидимо, и сбитые им машины исчезали будто сами. Концы и гейт —
-      // как у перехвата: старт у корабля, удар по вылету СЕЙЧАС (правило 1
-      // `fireEffects.ts` — вылет мог погибнуть этим же залпом, и тогда вспышка встаёт над
-      // самим кораблём), видно своё и чужое на опознанном узле.
       case 'pd.fired': {
         const ship = s.fleets[p.fleetId as string];
         const from = ship ? fleetPos(ship) : null;
         if (!ship || !from) break;
         if (p.owner !== ME && !fleetKnown(ship))
           break;
+        const contact = defenseContact(e);
         addFlak({
+          sourceFleetId: ship.id,
           from: { ...from },
-          to: aaImpact((p.impact as { x: number; y: number } | null) ?? strikeWorldPos(p.strikeId as string), from),
-          at: performance.now(),
+          to: aaImpact(contact?.impact ?? (p.impact as { x: number; y: number } | null) ?? strikeWorldPos(p.strikeId as string), from),
+          at: contact?.at ?? performance.now(),
           tier: 'pointDefense',
         });
         break;
@@ -1097,33 +1102,6 @@ export function handleEvents(events: DomainEvent[]) {
       case 'pve.boss.slain':
         note(t(`boss.${p.hero as string}.${e.type === 'pve.boss.spawned' ? 'spawned' : 'slain'}`));
         break;
-      // Глава IV (PVR-7.5): встреча с союзником — связь, общий обзор и приказы. Чип «⬡
-      // Союзник» мигает несколько секунд: сама встреча и есть приглашение открыть связь.
-      case 'ally.contact':
-        if (p.owner !== ME) break;
-        note(t('ally.contact.note'));
-        game.pulseAlly();
-        break;
-      // Глава VI (PVR-8.4, §8.4): доки найдены — своим зрением или зрением союзника. Живой
-      // сигнал общины; адресат — тот, кто получил сведения (`owner`).
-      case 'refuge.found':
-        if (p.owner === ME) note(t('refuge.signal'), p.at as string);
-        break;
-      case 'ally.order.done':
-      case 'ally.order.lost':
-        if (p.by !== ME) break;
-        note(t(e.type === 'ally.order.done' ? 'ally.done' : 'ally.lost'));
-        break;
-      case 'extraction.completed':
-        if (p.owner === ME) note(t('chain.carrier-warning'));
-        break;
-      // Глава V (PVR-9.5): пленный взят или потерян. Доставку объявляет страница комикса.
-      case 'captive.taken':
-        note(t(p.by === ME ? 'captive.taken.note' : 'captive.taken.ally'));
-        break;
-      case 'captive.lost':
-        note(t('captive.lost.note'));
-        break;
       // PVR-4.7: осада «Поглощения мира» над СВОИМ миром — начало, срыв и гибель мира. Фраза —
       // по архетипу героя, как у появления босса; отсчёт — тем же часам, что у волн.
       case 'hero.siege.started':
@@ -1270,5 +1248,13 @@ function showMissileDefense(p: Record<string, unknown>, me: string): void {
   const from = p.fromPoint as { x: number; y: number } | undefined;
   const to = p.toPoint as typeof from;
   if (!from || !to || ![from.x, from.y, to.x, to.y].every(Number.isFinite)) return;
-  addFlak({ tier: 'missileDefense', from, to, destroyed: p.destroyed === true, at: performance.now() });
+  const sourceFleetId = typeof p.sourceFleetId === 'string' ? p.sourceFleetId : undefined;
+  addFlak({ tier: 'missileDefense', from, to, sourceFleetId, destroyed: p.destroyed === true, at: performance.now() });
+}
+
+// Only classify a hit when two visible gauge readings confirm the loss.
+function armorLoss(before: ReturnType<typeof fleetPools>, after: ReturnType<typeof fleetPools>) {
+  if (after.hull.cur < before.hull.cur) return 'hull';
+  if (after.shield.cur < before.shield.cur) return 'shield';
+  return undefined;
 }

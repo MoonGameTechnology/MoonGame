@@ -243,8 +243,8 @@ describe('buildStateFromMap (map-roadmap.md M1.2)', () => {
   });
 
   it('модули стартового флота доезжают из карты в стек (AUD-28)', () => {
-    // Матки Роя на `pve-1` объявлены с выводковой камерой — и в игре они с ней.
-    const map = parseMatchMap(readJson('data/maps/pve-1.json'));
+    // Матки Роя в тестовой карте объявлены с выводковой камерой — и в игре они с ней.
+    const map = parseMatchMap(readJson('packages/shared-core/src/testkit/difficulty.json'));
     const state = buildStateFromMap(map, data);
     const brood = state.fleets.p3_1!.units.find((u) => u.unit === 'swarm_brood_mother');
     expect(brood?.modules).toEqual(['swarm_brood_chamber']);

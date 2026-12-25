@@ -18,7 +18,7 @@ import { t } from '../../localization/runtime';
 import { esc, curIc } from './format';
 import { data } from './gameData';
 import { goodsBlocked } from '../../packages/shared-core/src/state/treaties';
-import { MARKET_COMMISSION, marketMinUnitPrice } from '../../packages/shared-core/src/index';
+import { MARKET_COMMISSION, marketMaxUnitPrice, marketMinUnitPrice, marketOwnerEligible } from '../../packages/shared-core/src/index';
 import { marketList, marketTake, marketCancel } from '../../decisions/actions';
 import { seatNick } from './seatNicks';
 import { houseDisplayName } from './setupSeats';
@@ -39,11 +39,11 @@ export type MarketSide = 'sell' | 'buy';
  *  will RECEIVE credits (a sell lot: you, once someone takes it; a buy bid: the
  *  escrow you post now). Pure — the wiring only feeds it the two input values. */
 export function netNoteText(side: MarketSide, amount: number, price: number): string {
-  const gross = amount * price;
+  const gross = Math.floor(amount) * price;
   const pct = Math.round(MARKET_COMMISSION * 100);
   return side === 'sell'
-    ? t('market.net-after-fee', { p: pct, n: Math.floor(gross * (1 - MARKET_COMMISSION)) })
-    : t('market.escrow-note', { n: Math.ceil(gross), p: pct });
+    ? t('market.net-after-fee', { p: pct, n: Number((gross * (1 - MARKET_COMMISSION)).toFixed(2)) })
+    : t('market.escrow-note', { n: Number(gross.toFixed(2)), p: pct });
 }
 
 /** The whole window as markup: tabs, your holdings, the compose form, then the ask
@@ -60,7 +60,7 @@ export function marketBoxHtml(
   // Имя дома в состоянии — английское имя ДАННЫХ (одно на всех, локаль у каждого своя),
   // поэтому переводится на месте показа; ник живого игрока проходит насквозь (AUD-14).
   const nameOf = (id: string): string => esc(seatNick(id) ?? houseDisplayName(state.players[id]?.name ?? id));
-  const lots = state.market ?? [];
+  const lots = (state.market ?? []).filter(l => marketOwnerEligible(state.players[l.owner]));
   const asks = lots
     .filter((l) => l.side === 'sell' && l.resource === tab)
     .sort((a, b) => a.price - b.price);
@@ -70,7 +70,7 @@ export function marketBoxHtml(
   const lotRow = (l: (typeof lots)[number], bid: boolean): string => {
     const mine = l.owner === me;
     // ECON-4: получатель кредитов получает выручку после комиссии — в биде это исполнитель.
-    const takerNet = Math.floor(l.amount * l.price * (1 - MARKET_COMMISSION));
+    const takerNet = Number((l.amount * l.price * (1 - MARKET_COMMISSION)).toFixed(2));
     // Поля лота приходят из состояния: в разметку они идут числом и экранированным id.
     const amount = Number(l.amount);
     const price = Number(l.price);
@@ -82,6 +82,8 @@ export function marketBoxHtml(
     let btn: string;
     if (mine) {
       btn = `<button class="mk-btn btn-second danger" data-mkcancel="${id}">${t('market.cancel')}</button>`;
+    } else if (l.price > (marketMaxUnitPrice(data, l.resource) ?? Infinity)) {
+      btn = `<button class="mk-btn btn-second" disabled>${t('err.market-price-too-high')}</button>`;
     } else if (goodsBlocked(state, bid ? me : l.owner, bid ? l.owner : me, l.resource)) {
       btn = `<button class="mk-btn btn-second" disabled>${t('treaty.embargo')}</button>`;
     } else {
@@ -101,10 +103,14 @@ export function marketBoxHtml(
     `<div class="mk-lbl" style="margin-bottom:8px">${t('market.in-treasury')}: ${curIc(tab)} <b style="color:var(--ink)">${Math.round(res[tab] ?? 0)}</b>` +
     ` · ${curIc('credits')} <b style="color:var(--ink)">${Math.round(res.credits ?? 0)}</b></div>`;
   const minPrice = marketMinUnitPrice(data, tab);
+  const maxPrice = marketMaxUnitPrice(data, tab);
+  const label = maxPrice === undefined ? t('market.price', { min: minPrice })
+    : t('market.price-range', { min: minPrice, max: maxPrice });
+  const upper = maxPrice === undefined ? '' : ` max="${maxPrice}"`;
   const form =
     `<div class="mk-form"><div class="mk-seg">${seg('sell', t('market.sell'))}${seg('buy', t('market.buy'))}</div>` +
     `<label class="mk-lbl" for="mk-amt">${t('market.qty')}</label><input class="mk-in" id="mk-amt" type="number" inputmode="numeric" min="1" value="10">` +
-    `<label class="mk-lbl" for="mk-price">${t('market.price', { min: minPrice })}</label><input class="mk-in" id="mk-price" type="number" inputmode="decimal" min="${minPrice}" step="any" value="${minPrice}">` +
+    `<label class="mk-lbl" for="mk-price">${label}</label><input class="mk-in" id="mk-price" type="number" inputmode="decimal" min="${minPrice}"${upper} step="any" value="${minPrice}">` +
     `<button class="mk-go btn-main" data-mkgo>${t('market.place')}</button></div>` +
     `<div class="mk-lbl" id="mk-net"></div>`;
   const askList = asks.length
@@ -175,7 +181,8 @@ export function initMarket(host: MarketHost) {
     Number.isFinite(amount) &&
     amount >= 1 &&
     Number.isFinite(price) &&
-    price >= marketMinUnitPrice(data, tab);
+    price >= marketMinUnitPrice(data, tab) &&
+    price <= (marketMaxUnitPrice(data, tab) ?? Infinity);
 
   function paint(): void {
     const root = host.root();

@@ -48,11 +48,6 @@ export function bestPack(packs: readonly CommerceOffer[]): string | undefined {
   return best?.productId;
 }
 
-/** Снабжение за рекламу — бесплатная полка «Материалов». */
-export function adSupply(offers: readonly CommerceOffer[]): CommerceOffer | undefined {
-  return offers.find((o) => o.source === 'rewarded_ad');
-}
-
 /** Все рекламные предложения витрины в порядке каталога: снабжение и карточка ускорения
  *  (TEC-8) — у каждой свой дневной предел. */
 export function adOffers(offers: readonly CommerceOffer[]): CommerceOffer[] {

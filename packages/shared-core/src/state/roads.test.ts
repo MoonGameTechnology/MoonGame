@@ -241,7 +241,7 @@ describe('ROADS-1 — сеть на каждой шипнутой карте', (
   });
 
   it('открытый космос сети не ветвит: у провинции без числа троп каждая дорога своя', () => {
-    const { roads, terrain } = networkOf('pve-2.json');
+    const { roads, terrain } = networkOf('proving-ground.json');
     for (const [id, r] of Object.entries(roads)) {
       if (data.sectors[terrain(id) ?? '']?.corridors !== undefined) continue;
       expect([id, r.trails.every((t) => t.exits.length === 1 && t.fork === null)]).toEqual([
@@ -254,7 +254,7 @@ describe('ROADS-1 — сеть на каждой шипнутой карте', (
 
 describe('ROADS-1 — сеть приезжает в состояние', () => {
   it('buildStateFromMap кладёт дороги в провинции с проходами, и только в них', () => {
-    const map = parseMatchMap(JSON.parse(readFileSync(new URL('pve-1.json', mapsDir), 'utf8')));
+    const map = parseMatchMap(JSON.parse(readFileSync(new URL('proving-ground.json', mapsDir), 'utf8')));
     const state = buildStateFromMap(map, data);
     for (const p of Object.values(state.planets)) {
       if ((p.links ?? []).length === 0) expect(p.roads).toBeUndefined();
@@ -263,7 +263,7 @@ describe('ROADS-1 — сеть приезжает в состояние', () => 
   });
 
   it('ROADS-7: сеть за партию не меняется — шаг ядра делит её, а не копирует', () => {
-    const map = parseMatchMap(JSON.parse(readFileSync(new URL('pve-1.json', mapsDir), 'utf8')));
+    const map = parseMatchMap(JSON.parse(readFileSync(new URL('proving-ground.json', mapsDir), 'utf8')));
     const state = buildStateFromMap(map, data);
     const ids = Object.keys(state.planets).filter((id) => state.planets[id]!.roads);
     expect(ids.length).toBeGreaterThan(0);
@@ -279,7 +279,7 @@ describe('ROADS-1 — сеть приезжает в состояние', () => 
   });
 
   it('развилки общей сети запоминаются — и ответы те же, что у сети из JSON', () => {
-    const map = parseMatchMap(JSON.parse(readFileSync(new URL('pve-2.json', mapsDir), 'utf8')));
+    const map = parseMatchMap(JSON.parse(readFileSync(new URL('proving-ground.json', mapsDir), 'utf8')));
     const shared = buildStateFromMap(map, data);
     // JSON снимает метку общей сети: такую сеть ищут заново на каждый вопрос, как прежде.
     const plain = JSON.parse(JSON.stringify(shared)) as GameState;
@@ -303,7 +303,7 @@ describe('ROADS-1 — сеть приезжает в состояние', () => 
   });
 
   it('та же карта — та же сеть, байт в байт', () => {
-    const raw = JSON.parse(readFileSync(new URL('pve-2.json', mapsDir), 'utf8'));
+    const raw = JSON.parse(readFileSync(new URL('proving-ground.json', mapsDir), 'utf8'));
     const one = buildStateFromMap(parseMatchMap(raw), data);
     const two = buildStateFromMap(parseMatchMap(JSON.parse(JSON.stringify(raw))), data);
     const roadsOf = (s: typeof one): string =>

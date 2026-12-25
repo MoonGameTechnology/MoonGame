@@ -6,7 +6,8 @@
  * not a hardware-dependent pass threshold. This is Chromium, not a physical WebView.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { withApkSplash } from './startupScreens.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { resolveChromium } from '../scripts/chromium.mjs';
@@ -19,6 +20,14 @@ const pages = {
   '/alpha': readFileSync('game-client/dist/void-dominion.html'),
   '/player': readFileSync('game-client/dist/void-dominion-player.html'),
 };
+for (const path of ['served/dev.html', 'served/player.html', 'void-dominion.html', 'void-dominion-player.html']) {
+  const html = readFileSync('game-client/dist/' + path, 'utf8');
+  assert.doesNotMatch(html, /<dialog id="startup-splash"|startup-planet-|data:video\/webm/, path);
+  assert.match(html, /id="startup-error"/);
+  assert.match(html, /id="server-wait"/);
+}
+assert(!readdirSync('game-client/dist/served/assets').some(name => name.startsWith('startup-planet-')));
+for (const profile of ['/alpha', '/player']) pages['/apk' + profile] = withApkSplash(pages[profile].toString());
 const server = createServer((req, res) => {
   if (req.url === '/auth/status') {
     res.setHeader('content-type', 'application/json');
@@ -31,7 +40,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch({
   headless: true,
   ...(resolveChromium() ? { executablePath: resolveChromium() } : {}),
-  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'],
 });
 const failures = [];
 const verify = (label, fn) => {
@@ -102,12 +111,29 @@ try {
           : assert.equal(result.strokes, 0, 'opaque entry screen does not paint the covered map'),
       );
     }
-    await page.goto(`http://127.0.0.1:${server.address().port}${profile}`, { waitUntil: 'domcontentloaded' });
+    // Exercise APK playback and the fallback if the WebView refuses audible autoplay.
+    if (profile === '/player') await page.addInitScript(() => {
+      const proto = window.HTMLVideoElement.prototype;
+      const play = proto.play;
+      proto.play = function () {
+        if (!this.muted) return Promise.reject(new window.DOMException('Blocked', 'NotAllowedError'));
+        return play.call(this);
+      };
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}/apk${profile}`, { waitUntil: 'domcontentloaded' });
     const splash = page.locator('#startup-splash');
     await page.waitForFunction(() => {
-      const img = document.querySelector('#startup-splash:modal img');
-      return img?.naturalWidth > 0;
-    });
+      const movie = document.querySelector('#startup-splash:modal video');
+      return movie?.videoWidth > 0 && movie.currentTime > 0 && !movie.paused;
+    }, null, { timeout: 10_000 });
+    const movie = splash.locator('video');
+    if (profile === '/player') {
+      const time = await movie.evaluate((v) => v.currentTime);
+      assert(await movie.evaluate((v) => v.muted));
+      await splash.locator('button').tap();
+      assert(await movie.evaluate((v, t) => !v.paused && v.currentTime >= t, time));
+    }
+    assert(await movie.evaluate((v) => !v.muted && v.volume > 0 && Math.abs(v.duration - 5.28) < 0.04));
     assert.equal(
       await splash.evaluate((dialog) => window.getComputedStyle(dialog).outlineStyle),
       'none',
@@ -116,6 +142,10 @@ try {
     // A tap skips the intro (UI audit 2026-12-09, finding 8).
     await page.touchscreen.tap(195, 422);
     await splash.waitFor({ state: 'hidden', timeout: 2_000 });
+    await page.waitForFunction(() => {
+      const v = document.querySelector('#startup-splash video');
+      return v.paused && !v.hasAttribute('src');
+    }, null, { timeout: 2_000 });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.locator('#cnew').waitFor({ state: 'visible' });
     await sample('welcome', false);
@@ -181,7 +211,7 @@ try {
   }
   // APK with a baked server: initial outage, automatic retry, then ordinary sign-in
   // in the same document. Authentication must not run against the unavailable host.
-  const offline = await browser.newContext({ reducedMotion: 'reduce', locale: 'ru' });
+  const offline = await browser.newContext({ locale: 'ru' });
   try {
     await offline.addInitScript(() => { window.__BUILD__ = { server: location.origin }; });
     const page = await offline.newPage();
@@ -203,6 +233,7 @@ try {
     assert.equal(await page.locator('#cnew').isVisible(), false);
     await waiting.waitFor({ state: 'hidden' });
     await page.locator('#cnew').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#startup-splash').count(), 0, 'browser goes directly to welcome');
     assert.equal(probes, 2);
     assert.equal(navigations, 1);
     assert(signInRequests > 0);

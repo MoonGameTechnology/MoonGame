@@ -20,8 +20,7 @@ import { laneOfSection, sectionForLane, type ProductionLane, type ProductionSect
  * умел заказывать только то, что летает. Теперь это ОДНО место заказа на все пять типов:
  * «Корабли» · «Челноки» · «Пехота» · «Техника» · «Герои». Новым МЕСТОМ постройки он при
  * этом не стал: место у каждого рода своё (казармы / завод / космопорт-верфь), и экран
- * лишь показывает, где заказ пройдёт, — а где своих подходящих миров нет, вместо выбора
- * планеты стоит «нет подходящего места».
+ * показывает требования к выбранному миру даже при отсутствии нужного здания.
  *
  * ГДЕ МОЖНО ЗАЛОЖИТЬ — спрашивается у ЯДРА (`unitBuildSiteBlocker`), а не считается
  * здесь второй копией правил. Своя копия разъехалась бы на первой правке, и игрок
@@ -204,36 +203,8 @@ export function originTagHtml(items: readonly ArsenalItem[], defId: string): str
   return `<span class="cn-mo">${originLabel(origin)}</span>`;
 }
 
-/** Which hulls of a family the player may actually order. ARS-5: the constructor
- *  offers only what the match's arsenal snapshot (ARS-3) says is owned — the same
- *  `Player.arsenal` the core build gate reads, so the palette can never promise a
- *  build the server would then reject. No snapshot (regular/dev match, bots) ⇒
- *  unrestricted, mirroring the core's own degradation. */
-export function ownedHullsOf(state: GameState, me: string, hullList: string[]): string[] {
-  const snap = state.players[me]?.arsenal;
-  return snap ? hullList.filter((h) => data.units[h]?.domain === 'ground' || snap.hulls.includes(h)) : hullList;
-}
-
-/**
- * Ваши миры, где ЭТОТ корпус можно заложить (ROS-3.1).
- *
- * Два условия, и оба чужие — свои правила экран не выдумывает: сектор должен быть
- * застраиваемым (`SECTOR_TYPES`), а здания на мире — открывать производство ИМЕННО
- * этого рода. Второе спрашивается у ядра (`unitBuildSiteBlocker`): космопорт для
- * челнока, верфь для корабля, казармы для пехоты, завод для техники. Пустой список
- * означает не «нет своих миров», а «нет ПОДХОДЯЩЕГО места» — разница для игрока
- * существенная, и подпись под селектором её называет.
- */
-export function buildSites(state: GameState, me: string, hull: string) {
-  const def = data.units[hull];
-  return Object.values(state.planets).filter((p) => {
-    if (p.owner !== me || !SECTOR_TYPES[p.kind ?? '']?.buildable) return false;
-    return def ? unitBuildSiteBlocker(p, def, data) === null : true;
-  });
-}
-
 /** Pull a draft back onto legal ground before it is rendered or sent: a hull outside
- *  this pane's family (a tab switch) snaps to the first owned one and drops the
+ *  this pane's family (a tab switch) snaps to the first listed one and drops the
  *  modules with it (slot types differ), and a lost/never-picked world snaps to the
  *  first buildable one. Pure — it returns the corrected draft instead of editing it. */
 export function normalizeDraft(
@@ -252,8 +223,7 @@ export function normalizeDraft(
     next.count = 1;
     next.modules = [];
   }
-  // Мир проверяется ПОД ВЫБРАННЫЙ КОРПУС: переключение вкладки меняет и требование к
-  // зданию, и годный мир вместе с ним (казармы вместо верфи — уже другой список).
+  // Сохраняем выбранный мир при смене вкладки, чтобы показать недостающие здания.
   const worlds = productionWorlds(state, me);
   if (!next.planet || !worlds.some((p) => p.id === next.planet)) next.planet = worlds[0]?.id ?? '';
   return next;

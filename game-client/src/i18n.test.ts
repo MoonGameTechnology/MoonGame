@@ -291,45 +291,10 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     built_by: 'swarmDossierHtml() — из уверенности строки журнала (PVR-4.5)',
   },
   {
-    prefix: 'setup.pve.difficulty.',
-    built_by: 'runDifficultyKey() в /decisions — из значения сложности забега (PVR-2.1)',
-  },
-  {
-    prefix: 'sector-zero.shop.grants.',
-    built_by:
-      'shop() в sectorZeroPreparation.ts — из `kind` товара (module/skill) либо из `grants` ресурса (research/warrants), SZE-3.1',
-  },
-  {
     prefix: 'medal.',
     built_by:
       'medalsOf() в ядре строит `medal.<линия>.<степень>` из данных `data/medalGrades.json`, ' +
       'medalBadges() в /decisions добавляет `medal.<линия>` для подписи (VET-3/VET-5)',
-  },
-  {
-    prefix: 'ally.kind.',
-    built_by:
-      'allyBoxHtml() в allyScreen.ts — из вида приказа союзнику (guard/attack/scout, PVR-7.5)',
-  },
-  {
-    prefix: 'ally.step.',
-    built_by:
-      'allyBoxHtml() — из шага плана операции союзника (`decisions/allyOperation.ts`, PVR-7.5)',
-  },
-  {
-    prefix: 'ally.reason.',
-    built_by: 'allyBoxHtml() — из причины плана операции союзника (`AllyOpReason`, PVR-7.5)',
-  },
-  {
-    prefix: 'chain.',
-    built_by:
-      'панель задач строит подпись шага главной цепочки главы из `ChapterStep.key` (`decisions/chapterChain.ts`, PVR-7.5)',
-  },
-  {
-    prefix: 'mission.',
-    built_by:
-      'строка задач в main.ts берёт ключ из `id` задачи, объявленной в карте ' +
-      '(`data/maps/*.json` → `objectives[].id`, PVR-5.2): идентификатор задачи И ЕСТЬ ' +
-      'ключ локализации, поэтому в коде его не встретить литералом',
   },
   {
     prefix: 'event.',
@@ -341,7 +306,7 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
     prefix: 'province.',
     built_by:
       'provinceKey() в /decisions/provinceName.ts — из id карты и узла (PVR-6.19); ' +
-      'полноту и отсутствие сирот держит decisions/provinceName.test.ts',
+      'проверка языка и запасного имени в decisions/provinceName.test.ts',
   },
   {
     prefix: 'region.',
@@ -356,18 +321,6 @@ const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
       '`boss.<архетип>.<task|spawned|slain|siege|siege-broken|devoured>` из ' +
       'архетипа босса (`data.modes[].pve.boss.hero`, PVR-4.7): у имени босса свой падеж ' +
       'в каждой фразе, подстановкой его не собрать; наличие держит `runBoss.test.ts`',
-  },
-  {
-    prefix: 'training.stage.',
-    built_by:
-      'счётчик этапов подсказки (spotlightDom.ts) — `training.stage.<этап>` из поля `stage` шага ' +
-      '(TRN-2); полноту держит game-client/src/trainingTour.test.ts',
-  },
-  {
-    prefix: 'training.guide.',
-    built_by:
-      'buildTrainingTour() — `training.guide.<этап>.<шаг>` из id шага (TRN-2); ' +
-      'полноту держит game-client/src/trainingTour.test.ts',
   },
 ];
 const isDynamic = (k: string): boolean => DYNAMIC.some((d) => k.startsWith(d.prefix));

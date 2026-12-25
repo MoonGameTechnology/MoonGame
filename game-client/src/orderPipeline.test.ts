@@ -247,10 +247,11 @@ describe('REFM-240 — стык с main.ts', () => {
 
   it('хуки конвейера — мир и его замена, место, разбор, лента, звук, тур, вставки, вахта', () => {
     for (const hook of [
-      'world: () => s,',
-      's = state;',
+      'world: simulationWorld,',
+      'setWorld: (state) => { showLocalWorld(state); market?.refresh(); },',
       'me: () => ME,',
-      'handleEvents: handleFeed,',
+      'handleEvents: (events) => {',
+      'handleFeed(events);',
       'note,',
       'placeName,',
       "refusalSound: () => snd.play('error'),",
@@ -260,6 +261,12 @@ describe('REFM-240 — стык с main.ts', () => {
     ]) {
       expect(init, hook).toContain(hook);
     }
+  });
+
+  it('тип разрушенного мира обновляется в одиночной игре до показа события', () => {
+    expect(init).toMatch(
+      /handleEvents: \(events\) => \{\s*if \(events\.some\(e => e\.type === 'planet\.destroyed'\)\) refreshNodeSectors\(MAP, SECTOR_OF, s\);\s*handleFeed\(events\);/,
+    );
   });
 
   it('конвейер живёт у владельца, `main.ts` только зовёт его', () => {

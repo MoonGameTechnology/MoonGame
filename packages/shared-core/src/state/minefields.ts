@@ -5,7 +5,6 @@ import { fleetPositionAt } from './fleetPosition';
 import { deepClone } from '../util/clone';
 import { recordValues } from '../util/records';
 
-export const MINE_SIGNATURE = 0.1;
 export const MINE_DETECTION_RANGE = 24;
 export const MINE_INSTALL_HOURS = 0.25;
 

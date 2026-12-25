@@ -83,6 +83,24 @@ function fixture(seats: Record<string, string> = { p1: 'alice' }) {
 }
 
 describe('deferred rewards for active eliminated players', () => {
+  it.each([[1, 99, false], [2, 1, false], [2, 99, true]] as const)(
+    'matches like payouts to the final ruling before and after settlement (%i orders, hour %i)',
+    async (orders, lastHour, eligible) => {
+      const f = fixture();
+      const delivery = f.delivery();
+      f.finish();
+      const row = f.snapshot.matchRewardProgress!.players[rewardPlayerKey('p1', 0)]!;
+      row.orders = orders;
+      row.lastOrderAt = lastHour * f.hour;
+      const check = () => delivery.canRewardLike(f.snapshot, 'p1', 'alice');
+      expect(await check()).toBe(eligible);
+      expect(await delivery.canRewardLike(f.snapshot, 'p1', 'bob')).toBe(false);
+      await delivery.deliver(f.snapshot);
+      expect(f.settle.mock.calls[0]![0].participation).toBe(eligible);
+      expect(await check()).toBe(eligible);
+    },
+  );
+
   it('pays nothing at intermediate stages or personal defeat, then automatically pays after the full match', async () => {
     const f = fixture();
     const delivery = f.delivery();

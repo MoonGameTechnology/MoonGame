@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { shippedGameData } from '../data/bundle';
-import { pveState } from '../packages/client/src/gameData';
+import { skirmishState } from '../packages/client/src/skirmish.fixture';
 import { effectiveStats, type GameState } from '../packages/shared-core/src/index';
 import { shipCardModel, stackBonusSlots } from './shipCard';
 
@@ -125,12 +125,12 @@ describe('карточка корабля — характеристики (пр
 });
 
 describe('карточка корабля — прибавка слотов владельца', () => {
-  const base = (): GameState => pveState(data);
-  const fleetOf = (s: GameState): string => Object.keys(s.fleets).find((id) => s.fleets[id]!.owner === 'p1')!;
+  const base = (): GameState => skirmishState(data);
+  const fleetOf = (s: GameState): string => Object.keys(s.fleets).find((id) => s.fleets[id]!.owner === 'green')!;
 
   it('купленные звёздами корабля слоты — из арсенала владельца, по корпусу', () => {
     const s = base();
-    s.players.p1!.arsenal = { hulls: [], modules: [], slots: { cruiser: { defense: 1 } } };
+    s.players.green!.arsenal = { hulls: [], modules: [], slots: { cruiser: { defense: 1 } } };
     const fleet = fleetOf(s);
     expect(stackBonusSlots(s, fleet, { unit: 'cruiser' }, data)).toEqual({ defense: 1 });
     expect(stackBonusSlots(s, fleet, { unit: 'frigate' }, data)).toBeUndefined();
@@ -141,7 +141,7 @@ describe('карточка корабля — прибавка слотов вл
     const s = base();
     const fleet = fleetOf(s);
     s.heroes = {
-      h: { id: 'h', owner: 'p1', location: 'x', cooldowns: {}, fleetId: fleet, grade: 'main', moduleSlots: { weapon: 1 } },
+      h: { id: 'h', owner: 'green', location: 'x', cooldowns: {}, fleetId: fleet, grade: 'main', moduleSlots: { weapon: 1 } },
     };
     expect(stackBonusSlots(s, fleet, { unit: 'hero' }, data)).toEqual({ weapon: 1, defense: 0, utility: 1 });
     // Другой стек того же флота — обычный корабль, прибавка героя его не касается.

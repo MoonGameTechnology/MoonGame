@@ -22,11 +22,10 @@
  * и плавающий чат живут в `main.ts`; модуль получает их хуками {@link initDiploWindow} —
  * импорт оттуда был бы циклом.
  */
-import { selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSortOrder, type DiploSort } from '../../decisions/diploRoster';
+import { worldCounts, selectDiploRoster, nextDiploSort, type DiploParticipant, type DiploSortOrder, type DiploSort } from '../../decisions/diploRoster';
 import { diploRosterHtml, rememberRosterUi } from './diploRosterView';
 import { membershipLabel } from './coalitionOffers';
 import { coalitionInviteBlock, coalitionTreatyLocked } from '../../decisions/coalitionCreation';
-import { victoryPointsShown } from '../../decisions/sectorZeroTools';
 import { LOCALE, t, tData } from '../../localization/runtime';
 import {
   getOffer,
@@ -68,6 +67,7 @@ import { seatBadgeOf, seatKind } from './seatBadge';
 import { factionBonusLine } from './setupScreen';
 import { houseDisplayName } from './setupSeats';
 import { marketGoods } from '../../packages/shared-core/src/data/marketGoods';
+import { withdrawMapOffer } from '../../decisions/actions';
 import { openChatDiplomacy } from './chatDiplomacy';
 import { openTreatyDialog } from './treatyDialog';
 import { mountChatTranslation } from './chatTranslation';
@@ -109,8 +109,6 @@ export interface DiploWindowHost {
   playerOrder(action: Action): boolean;
   /** Подсказка при первом открытии окна. */
   maybeIntro(id: string): void;
-  /** Забег Sector Zero прячет инструменты основной игры, шпионаж в их числе. */
-  sectorZeroToolsHidden(): boolean;
   /** Метка провинции через сервер. */
   sendProvincePing(loc: string, label: string): void;
   /** Перелететь к миру, оставив выбор игрока. */
@@ -196,13 +194,10 @@ function playerCardHtml(): string {
     row(t('card.faction'), esc(faction)) +
     row(t('card.worlds'), String(worlds)) +
     row(t('card.units'), String(units)) +
-    // В забеге Sector Zero очков нет (`victoryPointsShown`).
-    (victoryPointsShown(game.sectorZeroToolsHidden())
-      ? row(
+    row(
           t('card.score'),
           `${score} / ${SCORE_LIMIT}${need === 0 ? ' · ★ ' + t('card.score.goal') : ''}`,
-        )
-      : '') +
+    ) +
     `</div><div class="pc-sec">${t('card.combat')}</div><div class="pc-stats">` +
     row(t('card.kills'), kfmt(killStats.destroyed)) +
     row(t('card.losses'), kfmt(killStats.lost)) +
@@ -287,9 +282,7 @@ export function stanceRu(st: DiplomaticStance): string {
 }
 
 export function worldsOf(id: string): number {
-  let n = 0;
-  for (const p of Object.values(game.state().planets)) if (p.owner === id && !isForkSite(p)) n++;
-  return n;
+  return worldCounts(game.state(), game.me(), game.net(), data)[id] ?? 0;
 }
 /** A seat the AI drives. Everyone else (ME, or another human in net play) is human —
  *  this drives the roster's human/AI icon and whether a proposal is auto-decided. */
@@ -299,12 +292,15 @@ export function isAiSeat(id: string): boolean {
   // NET play the server state is the single source — a human-claimed seat is human.
   return game.state().players[id]?.ai === true || (!game.net() && game.localAi(id));
 }
+function participating(id: string): boolean {
+  return !game.net() || id === game.me() || isAiSeat(id) || !!game.seatNick(id) || !!game.state().players[id]?.seated;
+}
 export function canMessageSeat(id: string): boolean {
-  return id !== game.me() && Object.hasOwn(game.state().players, id) && !isAiSeat(id);
+  return id !== game.me() && Object.hasOwn(game.state().players, id) && participating(id) && !isAiSeat(id);
 }
 /** Seats taking part in the match, in the fixed seat order. */
 export function diploSeats(): string[] {
-  return Object.keys(game.state().players);
+  return Object.keys(game.state().players).filter(participating);
 }
 /** Message stamp. Defaults to «День N, ЧЧ:ММ» (game day + game time, `gameStamp`); the
  *  chat passes toggles to add/drop fields and append the real wall-clock. */
@@ -521,6 +517,7 @@ function showDiplomacy(seat: string, warOnly = false): void {
       }
     },
     maps: toggleMapShare,
+    withdrawMaps,
     withdraw: withdrawTo,
     treaty: (target, op) => openTreatyDialog(game, target, marketGoods(data), sessionName(target), op),
   }, seat, warOnly);
@@ -570,9 +567,9 @@ function mapOffersHtml(id: string): string {
       ),
     );
   }
-  if (hasMapShareOffer(s, ME, id)) {
+  if (hasMapShareOffer(s, ME, id) && !hasMapShare(s, ME, id)) {
     cards.push(
-      `<div class="dp-offer out">⏳ ${t('diplo.offer.out', { what: t('comms.mapshare') })}</div>`,
+      `<div class="dp-offer out">⏳ ${t('diplo.offer.out', { what: t('comms.mapshare') })}<button type="button" class="dp-dec" data-decline="withdraw-map" data-seat="${esc(id)}">${esc(t('diplo.offer.withdraw', { stance: t('comms.mapshare') }))}</button></div>`,
     );
   }
   return cards.join('');
@@ -594,9 +591,15 @@ function offerControlsHtml(id: string, st: DiplomaticStance, mine: boolean): str
 }
 /** COAL-1: отказ от предложения места — стойки или обмена картами. */
 function declineFrom(seat: string, kind: string | undefined): void {
+  if (kind === 'withdraw-map') return withdrawMaps(seat);
   const ME = game.me();
   if (kind === 'map') game.playerOrder(shareMap(ME, seat, false));
   else game.playerOrder(declineOffer(ME, seat));
+}
+function withdrawMaps(seat: string): void {
+  const s = game.state(), me = game.me();
+  if (hasMapShareOffer(s, me, seat) && !hasMapShare(s, me, seat))
+    game.playerOrder(withdrawMapOffer(me, seat));
 }
 function withdrawButton(seat: string, stance: DiplomaticStance | null): string {
   if (!stance || !supportsMatchAction('diplomacy.withdraw') || game.state().players[game.me()]?.status !== 'active') return '';
@@ -632,9 +635,7 @@ function seatDiploActionsHtml(id: string): string {
 }
 function diploRoster(): string {
   const s = game.state();
-  const worlds: Record<string, number> = {};
-  for (const p of Object.values(s.planets))
-    if (p.owner && !isForkSite(p)) worlds[p.owner] = (worlds[p.owner] ?? 0) + 1;
+  const worlds = worldCounts(s, game.me(), game.net(), data);
   const all: DiploParticipant[] = diploSeats().map((id) => ({
     id, name: sessionName(id),
     kind: isAiSeat(id) ? 'ai' : 'human', worlds: worlds[id] ?? 0,

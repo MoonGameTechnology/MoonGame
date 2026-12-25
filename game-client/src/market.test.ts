@@ -40,7 +40,10 @@ describe.each([
     expect(refused.error).toBe('E_MARKET_PRICE_TOO_LOW');
     expect(lots(refused.state)).toHaveLength(0);
     expect(refused.state.players.p1!.resources).toEqual(before);
-    for (const price of [floor, floor + 0.5]) {
+    const expensive = list(floor * 5 + 0.01);
+    expect(expensive.error).toBe('E_MARKET_PRICE_TOO_HIGH');
+    expect(expensive.state.players.p1!.resources).toEqual(before);
+    for (const price of [floor, floor + 0.5, floor * 5]) {
       const accepted = ok(list(price));
       expect(lots(accepted)).toMatchObject([{ resource, side, price, amount: 10 }]);
     }

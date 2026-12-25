@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SECTOR_ZERO_PROGRESS_KEY } from '../../decisions/sectorZeroProgress';
 
 /**
  * PVR-3.1 — account XP stays outside the deterministic simulation. Commander
@@ -38,17 +37,5 @@ describe('PVR-3.1 — карьера командующего остаётся �
 
   it('модуль XP и статистики не импортирует сервер или игровые эффекты', () => {
     expect(meta.match(/^import\s/m)).toBeNull();
-  });
-});
-
-describe('PVR-3.1 — Sector Zero не смешивается с карьерой командующего', () => {
-  it('дом забега Sector Zero не пересекается с домом карьеры', () => {
-    expect(SECTOR_ZERO_PROGRESS_KEY.startsWith('vd.meta.')).toBe(false);
-    expect(SECTOR_ZERO_PROGRESS_KEY).toBe('sector-zero.progress.v1');
-  });
-
-  it('прогресс забега не читает карьеру командующего', () => {
-    const progress = read('decisions/sectorZeroProgress.ts');
-    expect(progress.includes('vd.meta')).toBe(false);
   });
 });

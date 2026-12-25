@@ -1,11 +1,10 @@
 import type { Fleet, Planet } from '../state/gameState';
 import { buildingLevel, type GameData } from '../data/schemas';
-import { MODULE_CYCLE_MINUTES } from './moduleCycles';
 import { cappedUnitStat } from './stacks';
 
 /** Default PD engagement range (map units) when the unit's `pointDefenseRange` is 0. */
 export const PD_RANGE = 120;
-export const PD_COOLDOWN_MINUTES = MODULE_CYCLE_MINUTES.pointDefense;
+
 /** A legacy hull/catalogue with no separate missile rating uses its air rating. */
 export function fleetMissileDefense(fleet: Fleet, data: GameData): number {
   return cappedUnitStat(fleet.units, data, 'missileDefense');

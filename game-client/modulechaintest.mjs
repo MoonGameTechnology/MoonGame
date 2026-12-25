@@ -72,7 +72,6 @@ window.moduleChain={ready:arsenal.refresh().then(()=>market.sync()),showMarket,s
   write: false,
   loader: { '.webp': 'dataurl', '.png': 'dataurl' },
   format: 'iife',
-  define: { __SECTOR_ZERO_ONLY__: 'false' },
 });
 const css =
   readFileSync('game-client/profile.css', 'utf8') +

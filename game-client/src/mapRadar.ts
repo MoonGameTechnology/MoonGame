@@ -29,6 +29,8 @@ import {
 import { recordValues } from '../../packages/shared-core/src/util/records';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { t } from '../../localization/runtime';
+import { separation, type RadarAddress } from '../../packages/shared-core/src/state/radarGoal';
+import { fleetPursuitEnabled } from './matchRulesCatalog';
 import { contactAlpha, contactLost, paintedThisFrame } from './alerts';
 import { drawSightFrontier } from './drawSightFrontier';
 import { fleetPos, selectedFleetIds } from './fleetGeometry';
@@ -36,7 +38,7 @@ import { data } from './gameData';
 import { fxBlur, fxBreath } from './graphicsPrefs';
 import { selFleet, selPlanet } from './interaction';
 import { visible, world, worldDist } from './mapCamera';
-import { known, seesDetails, vision } from './mapFog';
+import { seesDetails, vision } from './mapFog';
 import { LOCK, TAU } from './mapPalette';
 import { readNum, writeRaw } from './prefs';
 import { netContacts } from './radarContacts';
@@ -118,6 +120,27 @@ interface RadarMark {
 const radarMemory = new Map<string, RadarMark>();
 /** Память контактов снаружи — только для чтения: сбрасывает её {@link forgetRadarContacts}. */
 export const paintedContacts: ReadonlyMap<string, RadarMark> = radarMemory;
+export function signalPoint(address: RadarAddress) {
+  const pos = address.position ?? game.world().planets[address.location]?.position;
+  return pos ? world(pos) : null;
+}
+
+/** Only actionable dots already painted on the map. A stale sweep must not
+ * turn into an order on a newly recycled list index. */
+export function signalAt(x: number, y: number, radius: number, now = performance.now()): RadarAddress | undefined {
+  if (!sweepOn || !fleetPursuitEnabled()) return;
+  let best = radius * radius, hit: RadarAddress | undefined;
+  for (const m of radarMemory.values()) {
+    if (m.air || contactLost(now - m.at, SWEEP_PERIOD)) continue;
+    const address = { location: m.node, ...(m.position && { position: { ...m.position } }) };
+    const point = signalPoint(address);
+    if (!point) continue;
+    const d = separation(point, { x, y });
+    if (d <= best) { best = d; hit = address; }
+  }
+  return hit;
+}
+
 /** Забыть контакты развёртки: они принадлежат карте СТАРОГО матча (смена матча). */
 export function forgetRadarContacts(): void {
   radarMemory.clear();
@@ -238,7 +261,7 @@ export function updateRadarContacts(now: number): void {
     const s = game.world();
     // Both modes consume the same core projection: sensitivity and grouping are
     // decided before a sweep paints the anonymous contact.
-    const contacts = netContacts(vision.signatures, known);
+    const contacts = netContacts(vision.signatures);
     let hit = false; // засекла ли рука хоть кого-то в ЭТОМ кадре
     for (const c of contacts) {
       const node = s.planets[c.node];

@@ -1,12 +1,14 @@
 import type { CorpBuildOrder, CorpRecruitment, CorpEmblemId, CorpInfrastructureResult, CorpPublicFacilities, CorpShowcaseResult, NewsAnnouncement } from '@void/protocol';
 import type { ArsenalItem, CoalitionClock, GameState, PlayerId } from '@void/shared-core';
-import type { WebAdConsent } from '@void/protocol';
 
 /** A durable snapshot of a match — enough to resume it byte-for-byte after a
  *  server restart. `state` is the JSON-serializable `GameState` (the core invariant
  *  that makes JSONB storage trivial); `seq` is the room's action counter, used for
  *  optimistic concurrency (never overwrite a newer snapshot with an older one). */
 export interface MatchClock {
+  referee?: import('@void/protocol').RefereeEvent[];
+  /** Server-only wall time of last disconnect, tied to this seat tenure. */
+  seatAbsences?: Record<string, { since: number; claimedAt: number }>;
   wallTime: number;
   gameTime: number;
   timeScale: number;
@@ -32,6 +34,7 @@ export interface MatchSnapshot {
   name?: string;
   creatorAccountId?: string;
   allowPress?: true;
+  rosterBots?: true;
   /** Authenticated engine/data/config pin, independent of mutable host software. */
   ruleset?: import('../rulesets/types').MatchRulesetBinding;
   matchRewardProgress?: import('../matchRewardProgress').MatchRewardProgress;
@@ -200,7 +203,9 @@ export interface UserRecord {
   /** The login as the user typed it at registration (display form). Uniqueness is
    *  CASE-INSENSITIVE — `Vasya` and `vasya` are the same account. */
   login: string;
-  /** Password hash in the self-describing `scrypt$…` format (see password.ts). */
+  /** The issuer hydrated a credential reference from the isolated database. */
+  vaulted?: true;
+  /** Self-describing password hash or opaque game-side reference. */
   passHash: string;
   /** Durable logout-all nonce. Empty on accounts predating revocation. */
   sessionNonce?: string;
@@ -219,8 +224,6 @@ export interface UserRecord {
 /** Accounts for login+password auth. Lookup is case-insensitive on `login` (and on
  *  `email` for recovery). */
 export interface UserStore {
-  webAdConsent?(accountId: string): Promise<WebAdConsent | null>;
-  setWebAdConsent?(account: UserRecord, consent: WebAdConsent): Promise<boolean>;
   /** Atomically disable the account and queue erasure, guarded against password/session races. */
   deletionStatus?(accountId: string, requestId: string): Promise<boolean>;
   requestDeletion?(user: UserRecord, requestId?: string): Promise<string | null>;

@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sweepFfaRotation,
+  rotationAllowsBotArrivals,
   type RotationHost,
   type RotationMap,
   type RotationRoom,
@@ -195,4 +196,21 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     expect(await accounts.seatOf(small, 'joining')).toBe('p1');
     expect((await generations('ffa-20'))[0]!.phase).toBe('live');
   });
+});
+
+
+it('in-memory mode admits roster bots only in automatically seeded large FFA', async () => {
+  for (const mapId of ['ffa-20', 'ffa-50']) {
+    expect(await rotationAllowsBotArrivals(null, 'manual', mapId)).toBe(false);
+    expect(await rotationAllowsBotArrivals(null, 'seeded', mapId, true)).toBe(true);
+  }
+  expect(await rotationAllowsBotArrivals(null, 'proto', 'duel-1', true)).toBe(false);
+});
+
+it('durable enrollment must match the match ID, map and eligible phase', async () => {
+  const query = vi.fn().mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({ rowCount: 0 });
+  expect(await rotationAllowsBotArrivals({ query }, '10000020', 'ffa-20')).toBe(true);
+  expect(await rotationAllowsBotArrivals({ query }, '10000021', 'ffa-20', true)).toBe(false);
+  expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("AND phase IN ('pending','live')"), ['10000020', 'ffa-20']);
+  expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('WHERE match_id=$1 AND map_id=$2'), ['10000021', 'ffa-20']);
 });

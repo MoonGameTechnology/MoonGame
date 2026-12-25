@@ -11,7 +11,8 @@ import { mosaicBorderSegments, mosaicCells } from '../../packages/shared-core/sr
 import { data } from './gameData';
 import { mapNodesFromState, mapPreset } from './mapCatalog';
 import { networkSeatPlan, newGame } from './matchSetup';
-import { generateGalaxy, OPEN_SPREAD, provincesOf } from './galaxyGenerator';
+import { generateGalaxy, OPEN_SPREAD } from './galaxyGenerator';
+import { MAPGEN } from './mapgenCatalog';
 
 describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('generated %s', (id) => {
   it('replays the layout seed independently of the battle seed and survives a save round-trip', () => {
@@ -38,6 +39,12 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
       const state = newGame({ mapId: id, seats, layoutSeed: seed });
       const regions = state.mapGeography!.regions;
       const planets = Object.values(state.planets).filter(isProvinceSite);
+      expect(regions.flatMap(r => r.landmarks?.map(l => l.labelKey) ?? []).sort()).toEqual(
+        ['data.blind-veil', 'data.shard-crown', 'data.spatial-scar'],
+      );
+      for (const kind of ['blind_veil', 'rift', 'crystal_field', 'gravity_lens', 'asteroid_cluster'])
+        expect(planets.some(p => p.kind === kind), kind).toBe(true);
+      expect(planets.some(p => p.planetType === 'infected_system')).toBe(id.startsWith('team-'));
       const sites = planets.map((p) => ({ id: p.id, ...p.position, size: p.size ?? 1 }));
       const cells = new Map(
         Array.from(mosaicCells(sites, state.mapEdge), ({ index, poly }) => {
@@ -153,8 +160,9 @@ describe.each(['duel-1', 'ffa-4', 'ffa-14', 'team-2v2', 'team-3v3'] as const)('g
       // A side standing close shares one star (owner 2026-12-03).
       const sides = new Set(seats.map((s) => s.team ?? s.id)).size;
       expect([seats.length, sides]).toContain(planets.filter((p) => p.kind === 'star').length);
-      expect(planets.length).toBeGreaterThanOrEqual(provincesOf(id)[0]);
-      expect(planets.length).toBeLessThanOrEqual(provincesOf(id)[1]);
+      const [min, max] = MAPGEN.boards[id]!.provinces;
+      expect(planets.length).toBeGreaterThanOrEqual(min);
+      expect(planets.length).toBeLessThanOrEqual(max);
     },
   );
 });

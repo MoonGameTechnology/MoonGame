@@ -11,10 +11,9 @@ describe('кнопка скорости телефона (UIX-3.2)', () => {
     expect(speedFace('fast', 100)).toEqual({ glyph: '▶▶', mult: '×100', paused: false });
   });
 
-  it('в забеге множителей нет — только темп, в дев-забеге ▶▶▶ (правило 1)', () => {
+  it('без множителя показывается только темп', () => {
     expect(speedFace('play', null)).toEqual({ glyph: '▶', mult: '', paused: false });
     expect(speedFace('fast', null)).toEqual({ glyph: '▶▶', mult: '', paused: false });
-    expect(speedFace('dev', null)).toEqual({ glyph: '▶▶▶', mult: '', paused: false });
   });
 
   it('на паузе — «‖» без множителя (правило 2)', () => {
@@ -36,8 +35,7 @@ describe('кнопка скорости телефона (UIX-3.2)', () => {
     expect(tempoOf(Number.NaN, rates)).toBe('pause');
     expect(tempoOf(-1, rates)).toBe('pause');
     expect(tempoOf(20, rates)).toBeNull();
-    expect(tempoOf(1500, { ...rates, dev: 1500 })).toBe('dev');
-    expect(tempoOf(1500, rates), 'без дев-забега ▶▶▶ нет').toBeNull();
+    expect(tempoOf(1500, rates)).toBeNull();
   });
 
   it('темп вне ряда читается как «▶», мусорный множитель не пишется (правило 3)', () => {
@@ -52,6 +50,5 @@ describe('кнопка скорости телефона (UIX-3.2)', () => {
     expect(speedFace('pause', null).glyph).toBe(glyph('spd-pause'));
     expect(speedFace('play', null).glyph).toBe(glyph('spd-play'));
     expect(speedFace('fast', null).glyph).toBe(glyph('spd-fast'));
-    expect(speedFace('dev', null).glyph).toBe(glyph('spd-dev'));
   });
 });

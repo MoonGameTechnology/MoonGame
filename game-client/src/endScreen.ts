@@ -15,24 +15,18 @@
  * Форма REFM: разметка и подсчёт места чистые (`endScreenHtml`, `placementOf`), уход из
  * матча — дело хоста (сеть, туры, хаб), модуль только сообщает, что выбрал игрок.
  */
-import { currencyHtml, currencyIcon } from './currencyIcons';
 import { createMatchRewardsPanel, type MatchRewardsReader } from './metaMatchRewards';
 import { createMatchLikesPanel, httpMatchLikes, type MatchLikesClient } from './matchLikesPanel';
-import { missionLabelN } from '../../decisions/missionView';
-import { chapterChain, linkedAlly, type ChapterStepId } from '../../decisions/chapterChain';
 import type { GameState } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { RUN_WIN_BONUS, type RunSummary } from '../../decisions/sectorZeroProgress';
-import { adRefusalKey, type AdOutcome, type AdPlacement } from '../../decisions/adPlacements';
 import { PLAYER_BUILD } from './playerBuild';
 import { endIcon, type EndIcon } from './endScreenIcons';
 import { rankSeats, standingRows } from '../../decisions/matchStandings';
 
 /** Что игрок выбрал на панели: сыграть ещё или уйти в меню. */
-/** `replay` — новая попытка той же главы Sector Zero, мимо меню (итоги забега). */
-export type EndAction = 'again' | 'menu' | 'replay';
+export type EndAction = 'again' | 'menu';
 
 /** Итог матча глазами клиента — его ставит `checkEnd`. */
 export interface MatchEnd {
@@ -42,15 +36,6 @@ export interface MatchEnd {
   why: string;
   xp: number;
   levelUp: number | null;
-  /** Persistent expedition data, separate from commander XP. */
-  runReward?: number;
-  /** Разбивка засчитанного забега Sector Zero (PVR-5.4). Нет — показывается одна сумма. */
-  runSummary?: RunSummary;
-  /** Итог учебного полигона (§14): без опыта, счёта и места; «ещё раз» — повтор полигона. */
-  training?: boolean;
-  /** Стартовый пакет полигона, выданный ЭТОЙ победой (§14.7). Нет — не победа или пакет
-   *  уже получен раньше. */
-  trainingReward?: { research: number; warrants: number };
   /** Игрок закрыл панель, чтобы посмотреть на замерший стол. */
   dismissed?: boolean;
 }
@@ -94,10 +79,6 @@ export function endScreenHtml(
     /** Провинции, если счёт их не несёт (старый матч без снимка). */
     worldsFallback: number;
     fmtStamp: (at: number, opts?: { day?: boolean; time?: boolean }) => string;
-    /** ×2 к награде забега за ролик: сколько придёт сверху (`EndScreenDouble.offer`). */
-    double?: { research: number; warrants: number } | null;
-    /** Итог нажатия ×2 — удвоено или почему нет. */
-    note?: string;
     /** Already committed main-game grants; never a claim action. */
     rewardsHtml?: string;
     /** Цвет стороны в таблице (как на карте); нет — линия панели. */
@@ -117,28 +98,15 @@ export function endScreenHtml(
   // Боевой счёт PvE-матча (PVR-6.20): сколько своих погибло и сколько чужих уничтожено.
   // Считает ядро (`state.pve.tally`), панель только показывает; нет записи — нули.
   const tally = state.pve ? (state.pve.tally?.[me] ?? { lost: 0, destroyed: 0 }) : null;
-  // Счёт, место и таблица — не про забег Sector Zero (решение владельца 2026-09-24): победа
-  // в нём — выстоять волны, а место среди ИИ-соседей ничего не значит. И не про полигон.
-  const scored = end.runReward === undefined && !end.training;
   const stat = (icon: EndIcon, label: string, value: number): string =>
     `<li class="es-stat">${endIcon(icon)}<span class="es-k">${label}</span><b class="es-v">${value}</b></li>`;
   const sum = (label: string, value: string, icon?: EndIcon): string =>
     `<div class="es-sum-i"><dt class="es-kick">${icon ? endIcon(icon) : ''}${label}</dt><dd>${value}</dd></div>`;
-  // ×2 (`run.double`) — сразу под наградой, которую удваивает, и только под разбивкой
-  // ЭТОГО забега: без неё удвоилась бы награда прошлого. Кнопка называет и ролик, и сколько
-  // придёт (п. 4.5.1).
-  const double =
-    end.runSummary && view.double
-      ? `<button class="es-btn ad" data-es="double">${currencyHtml(t('sector-zero.prep.double', { n: view.double.research, m: view.double.warrants }))}</button>`
-      : '';
-  const note = view.note ? `<p class="es-note" role="status">${currencyHtml(view.note)}</p>` : '';
   // Формулировка «ещё раз» честна по режиму: соло перезапускает схватку, сеть — открывает
   // браузер матчей (пересадить тот же стол клиент не может). В боевой сборке одиночной
   // схватки нет (заказ 2026-11-25) — «ещё» после обучения тоже браузер матчей.
-  const againLabel = end.training
-    ? t('training.end.again')
-    : end.runReward !== undefined ? t('sector-zero.end.prepare') : view.net || PLAYER_BUILD ? t('end.new-match') : t('end.play-again');
-  const standings = scored ? standingsHtml(state, me, view) : '';
+  const againLabel = view.net || PLAYER_BUILD ? t('end.new-match') : t('end.play-again');
+  const standings = standingsHtml(state, me, view);
   return (
     `<div class="es-box${standings ? ' wide' : ''}">` +
     `<header class="es-top">` +
@@ -147,9 +115,7 @@ export function endScreenHtml(
     `<div class="es-head ${cls}">${outcomeTitle(end, state.match?.winners)}</div>` +
     `<div class="es-why">${esc(end.why)}</div></div>` +
     `<dl class="es-sum">` +
-    (scored
-      ? sum(t('end.rank'), `${place}<small> / ${of}</small>`) + sum(t('end.points'), nfmt(total))
-      : '') +
+    sum(t('end.rank'), `${place}<small> / ${of}</small>`) + sum(t('end.points'), nfmt(total)) +
     sum(t('end.time'), dur, 'clock') +
     `</dl></header>` +
     `<div class="es-body"><div class="es-side">` +
@@ -160,34 +126,18 @@ export function endScreenHtml(
     stat('troops', t('end.units'), mine?.units ?? 0) +
     (tally ? stat('lost', t('end.lost'), tally.lost) + stat('destroyed', t('end.destroyed'), tally.destroyed) : '') +
     `</ul></section>` +
-    operationResultHtml(state, me) +
     rewardLine(end) +
     (view.rewardsHtml ?? '') +
-    double +
-    note +
     `</div>${standings}</div>` +
     `<div class="es-acts">` +
-    // Повтор главы — только у засчитанного забега Sector Zero: у dev-забега разбивки нет.
-    (end.runSummary ? `<button class="es-btn wide btn-main btn-cut" data-es="replay">${t('sector-zero.end.replay')}</button>` : '') +
     `<button class="es-btn btn-second btn-cut" data-es="menu">${t('end.to-menu')}</button>` +
-    // Главная кнопка одна: при повторе главы «подготовка» становится второстепенной.
-    `<button class="es-btn ${end.runSummary ? 'btn-second' : 'btn-main'} btn-cut" data-es="again">${againLabel}</button>` +
+    `<button class="es-btn btn-main btn-cut" data-es="again">${againLabel}</button>` +
     `<button class="es-btn wide btn-quiet" data-es="board">${t('end.board')}</button>` +
     `</div></div>`
   );
 }
 
-/** Награда под сводкой: разбивка забега, итог полигона, данные экспедиций или опыт. */
 function rewardLine(end: MatchEnd): string {
-  if (end.runSummary) return runSummaryHtml(end.runSummary);
-  if (end.training)
-    return `<div class="es-xp">${
-      end.trainingReward
-        ? currencyHtml(t('training.end.reward', { n: end.trainingReward.research, m: end.trainingReward.warrants }))
-        : t(end.won ? 'training.end.reward-taken' : 'training.end.none')
-    }</div>`;
-  if (end.runReward !== undefined)
-    return `<div class="es-xp">${t('sector-zero.end.reward', { n: end.runReward })}</div>`;
   if (end.xp <= 0) return '';
   return (
     `<div class="es-xp es-stat es-reward-tile">${endIcon('xp')}<span class="es-k">${t('end.xp.label')}</span><b class="es-v">+${end.xp}</b>` +
@@ -233,111 +183,6 @@ function standingsHtml(
   );
 }
 
-/** Результаты операции в порядке отчёта §8.9 — подписи литералами, их видит гейт локали. */
-const OPERATION_RESULTS: ReadonlyArray<readonly [ChapterStepId, string]> = [
-  ['production', 'end.op.production'],
-  ['forces', 'end.op.forces'],
-  ['evacuate', 'end.op.evacuate'],
-];
-
-/**
- * Итог операции главы VI (§8.9, PVR-8.5): три результата контракта такими, какими их застал
- * конец забега, — тем же счётом, по которому судит ядро. Победа требует всех трёх, поэтому
- * победный отчёт честен сам; при поражении видно, что сделано, а что нет, — ложного «всё
- * выполнено» нет. Реплика союзного офицера «Задача выполнена, командир» — только после
- * победы и при назначенном союзнике на связи. Мир без контракта операции — пусто.
- */
-export function operationResultHtml(state: GameState, me: string): string {
-  const chain = state.operation ? chapterChain(state, me, 0, data) : null;
-  const rows = OPERATION_RESULTS.flatMap(([id, key]) => {
-    const st = chain?.find((c) => c.id === id);
-    if (!st?.count) return [];
-    return [
-      `<li class="${st.done ? 'task done' : 'task'}"><span>${st.done ? '✓' : '✗'} ${esc(t(key))}</span>` +
-        `<b>${st.count.done}/${st.count.total}</b></li>`,
-    ];
-  }).join('');
-  if (!rows) return '';
-  const say =
-    state.operation?.completedAt !== undefined && linkedAlly(state, me)
-      ? `<p class="es-op-say">${esc(t('end.op.ally-done'))}</p>`
-      : '';
-  return `<div class="es-run es-op"><ul>${rows}</ul>${say}</div>`;
-}
-
-/**
- * Итог забега по частям (PVR-5.4): сам забег (волны, победа) — отдельной строкой от
- * надбавки за задачи; каждая задача — выполнена или нет и сколько заплатила; медали
- * сохранённых ветеранов (VET-7); внизу — сумма и что откроется к следующему заходу. Одной
- * суммой рост числа задач был бы не виден.
- */
-export function runSummaryHtml(r: RunSummary): string {
-  const row = (cls: string, label: string, value: string): string =>
-    `<li class="${cls}"><span>${label}</span><b>${value}</b></li>`;
-  const runPart = r.base - (r.won ? RUN_WIN_BONUS : 0);
-  const rows = [
-    row('run', t('sector-zero.end.waves', { n: r.waves, m: r.totalWaves }), `+${runPart}`),
-    ...(r.won ? [row('run', t('sector-zero.end.victory'), `+${RUN_WIN_BONUS}`)] : []),
-    ...r.objectives.map((o) =>
-      row(
-        o.complete ? 'task done' : 'task',
-        `${o.complete ? '✓' : '✗'} ${esc(t(o.id, { n: missionLabelN(o) }))}`,
-        o.complete ? `+${o.paid}` : '—',
-      ),
-    ),
-    // VET-7: медали сохранённых ветеранов. Строки нет, когда платить не за что, — как у
-    // победы: «+0» за пустое место игроку ничего не сообщает.
-    ...(r.veterans ? [row('run', t('sector-zero.end.veterans'), `+${r.veterans}`)] : []),
-    // Уничтоженные враги платят Варрантами и при поражении (решение владельца 2026-09-25).
-    // До первой волны бой не платит (PVR-6.38) — строки нет, а число уничтоженных и так
-    // стоит в сетке итогов (✹).
-    ...(r.killWarrants ? [row('run kills', t('sector-zero.end.kills', { n: r.kills ?? 0 }), `+${r.killWarrants} ${currencyIcon('warrants')}`)] : []),
-    // PVR-4.7: убитый босс — своей строкой, его именем (ключ по архетипу: у имени свой падеж).
-    ...(r.boss ? [row('run', t(`boss.${r.boss.hero}.slain`), `+${r.boss.reward}`)] : []),
-  ].join('');
-  const next =
-    r.unlocked > 0
-      ? `<p class="es-next">${t('sector-zero.end.unlocked', { n: r.unlocked })}</p>`
-      : '';
-  // Добыча для редкости модулей (SZE-5.3): дубли поимённо и чертежи по ступеням.
-  const copies = Object.entries(r.loot?.copies ?? {})
-    .map(([id, n]) => `${esc(tData(data.modules[id]?.name ?? id))} ×${n}`)
-    .join(', ');
-  // Жетоны героя (`heroTokens.ts`): одному герою за забег — одной строкой.
-  const tokens = Object.entries(r.loot?.heroTokens ?? {})
-    .map(
-      ([id, n]) =>
-        `<p class="es-loot es-tokens">★ ${t('sector-zero.end.tokens', { name: esc(tData(data.heroes[id]?.name ?? id)), n })}</p>`,
-    )
-    .join('');
-  const loot =
-    tokens +
-    (copies ? `<p class="es-loot">${t('sector-zero.end.copies', { list: copies })}</p>` : '') +
-    Object.entries(r.loot?.blueprints ?? {})
-      .map(
-        ([tier, n]) =>
-          `<p class="es-loot es-blueprint r-${esc(tier)}">📐 ${t('sector-zero.end.blueprint', { r: t(`rarity.${tier}`) })}${n > 1 ? ` ×${n}` : ''}</p>`,
-      )
-      .join('');
-  return (
-    `<div class="es-run"><ul>${rows}</ul>` +
-    `<div class="es-total"><span>${t('sector-zero.end.total')}</span><b>${t('sector-zero.end.reward', { n: r.total })} · +${r.warrants} ${currencyIcon('warrants')}</b></div>` +
-    `${loot}${next}</div>`
-  );
-}
-
-/**
- * ×2 к награде забега за ролик (`YAG-3.2`, место `run.double`) — то же предложение, что на
- * экране подготовки: удвоение одно на забег, поэтому две кнопки не дают двух выплат.
- */
-export interface EndScreenDouble {
-  /** Сколько придёт сверху; `null` — предложения нет (площадка без рекламы, уже удвоено). */
-  offer(): { research: number; warrants: number } | null;
-  /** Ролик площадки — дверь хоста, та же, что у экрана подготовки. */
-  watchAd(placement: AdPlacement): Promise<AdOutcome>;
-  /** Начислить удвоение; `false` — удваивать уже нечего. */
-  apply(): boolean;
-}
 
 /** Что панель берёт у экрана матча. */
 export interface EndScreenHost {
@@ -360,8 +205,6 @@ export interface EndScreenHost {
   fmtStamp(at: number, opts?: { day?: boolean; time?: boolean }): string;
   /** Уход из матча — сеть, туры и хаб принадлежат хосту. */
   onLeave(which: EndAction, wasNet: boolean): void;
-  /** ×2 к награде забега; нет — кнопки нет. */
-  double?: EndScreenDouble;
   rewards?: MatchRewardsReader;
   /** Likes after a network match; the HTTP client when omitted. */
   likes?: MatchLikesClient;
@@ -376,10 +219,6 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
   // Likes ride on the rewards reader's match id: both exist only for a network match.
   const likes = host.rewards ? createMatchLikesPanel(host.rewards.matchId, host.likes ?? httpMatchLikes, render) : null;
   let lastHtml = ''; // кадр за кадром одна и та же разметка — не трогаем DOM зря
-  /** Итог нажатия ×2 — живёт, пока панель на экране. */
-  let note = '';
-  /** Ролик ×2 идёт — второй тап второго ролика не зовёт. */
-  let watching = false;
 
   const hide = (): void => {
     rewards?.show(false);
@@ -388,7 +227,6 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
     if (root.style.display !== 'none') {
       root.style.display = 'none';
       lastHtml = '';
-      note = '';
     }
   };
 
@@ -398,7 +236,7 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
     if (host.hubVisible()) return hide();
     const end = host.end();
     if (!end || end.dismissed) return hide();
-    const network = host.net() && !end.training && end.runReward === undefined && !end.runSummary;
+    const network = host.net();
     rewards?.show(network);
     likes?.show(network);
     const state = host.state();
@@ -408,8 +246,6 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
       net: host.net(),
       worldsFallback: host.worldsFallback(),
       fmtStamp: host.fmtStamp,
-      double: host.double?.offer() ?? null,
-      note,
       rewardsHtml: rewards?.html(),
       color: host.color,
       commanderName: host.commanderName,
@@ -440,31 +276,12 @@ export function initEndScreen(host: EndScreenHost): { render: () => void } {
       host.dismiss(); // спрятать панель, оставить замерший стол
       return;
     }
-    // ×2 — не уход: итог остаётся на экране. Ролик зовётся ТОЛЬКО отсюда, по нажатию.
-    if (which === 'double') {
-      const double = host.double;
-      const offer = double?.offer();
-      if (!double || !offer || watching) return;
-      watching = true;
-      note = '';
-      const settle = (status: AdOutcome): void => {
-        watching = false;
-        note =
-          status !== 'ok'
-            ? t(adRefusalKey(status))
-            : double.apply()
-              ? t('sector-zero.prep.doubled', { n: offer.research, m: offer.warrants })
-              : t('sector-zero.prep.unavailable');
-      };
-      void double.watchAd('run.double').then(settle, () => settle('unavailable'));
-      return;
-    }
     const wasNet = host.net();
     rewards?.show(false);
     likes?.show(false);
     host.clearEnd(); // уходим из законченного матча — итог не должен всплыть над хабом
     lastHtml = '';
-    host.onLeave(which === 'again' || which === 'replay' ? which : 'menu', wasNet);
+    host.onLeave(which === 'again' ? which : 'menu', wasNet);
   });
 
   return { render };

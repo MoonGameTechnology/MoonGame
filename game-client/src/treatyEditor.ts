@@ -1,8 +1,9 @@
 import { t } from '../../localization/runtime';
 import type { GameState } from '../../packages/shared-core/src/index';
 import { isForkSite } from '../../packages/shared-core/src/state/forkSite';
-import { knownOwner } from '../../packages/shared-core/src/state/knownOwner';
+import { diplomaticOwner } from '../../packages/shared-core/src/state/knownOwner';
 import type { Treaty, TreatySide } from '../../packages/shared-core/src/state/treaties';
+import { activeTradeTreaties, remainingShare } from '../../packages/shared-core/src/state/tradeIncome';
 import { netIncome } from './economy';
 import { curIc, esc, round1 } from './format';
 
@@ -27,8 +28,15 @@ export function treatyEditor(
   );
   delete draft.give.payment;
   delete draft.request.payment;
+  // A counter-offer can preselect our former provinces. Do not send invisible checks.
+  const ownGrant = draft.give.passage;
+  if (ownGrant?.provinces)
+    ownGrant.provinces = ownGrant.provinces.filter((id) => state.planets[id]?.owner === me);
   let direction: keyof Terms = draft.give.passage ? 'give' : 'request';
   const ownIncome = trade ? netIncome(state, me) : {};
+  // A new agreement replaces this partner's share, not the other partners' shares.
+  const others = trade ? activeTradeTreaties(state).filter(r => r.from !== seat && r.to !== seat) : [];
+  const available = (leg: keyof Terms, res: string) => leg === 'give' ? remainingShare(others, me, res) : 100;
   const bilateral = !!(draft.give.passage && draft.request.passage);
   const title = (leg: keyof Terms) =>
     t(leg === 'give' ? 'treaty.supply.own' : 'treaty.supply.theirs', { who: name });
@@ -41,7 +49,7 @@ export function treatyEditor(
           `<button type="button" data-share="${esc(res)}" aria-label="${esc(t('hud.resource.' + res))}" title="${esc(t('hud.resource.' + res))}" aria-pressed="${!!selected(res)}">${curIc(res)}</button>`,
       )
       .join('');
-    return `<fieldset data-leg="${leg}"><legend>${esc(title(leg))}</legend><div class="res-filters">${buttons}</div>${shares.map((x) => `<label class="tr-share">${curIc(x.resource)} <input type="number" inputmode="numeric" min="1" max="100" step="1" required data-percent="${esc(x.resource)}" aria-label="${esc(t('treaty.percent') + ' · ' + t('hud.resource.' + x.resource))}" value="${Number.isFinite(x.percent) ? x.percent : ''}">% <output></output></label>`).join('')}</fieldset>`;
+    return `<fieldset data-leg="${leg}"><legend>${esc(title(leg))}</legend><div class="res-filters">${buttons}</div>${shares.map((x) => `<label class="tr-share">${curIc(x.resource)} <input type="number" inputmode="numeric" min="1" max="${available(leg, x.resource)}" step="1" required data-percent="${esc(x.resource)}" aria-label="${esc(t('treaty.percent') + ' · ' + t('hud.resource.' + x.resource))}" value="${Number.isFinite(x.percent) ? x.percent : ''}">% <output></output></label>`).join('')}</fieldset>`;
   }
   function passage(leg: keyof Terms): string {
     const owner = leg === 'give' ? me : seat,
@@ -50,7 +58,9 @@ export function treatyEditor(
       .filter(
         (p) =>
           !isForkSite(p) &&
-          (knownOwner(state, me, p.id) === owner || grant.provinces?.includes(p.id)),
+          (owner === me
+            ? p.owner === me
+            : diplomaticOwner(state, me, p.id) === owner || grant.provinces?.includes(p.id)),
       )
       .sort((a, b) => place(a.id).localeCompare(place(b.id)));
     const selected = grant.provinces !== null;
@@ -73,7 +83,7 @@ export function treatyEditor(
       leg === 'give' && input.validity.valid
         ? t('treaty.estimate', {
             rate: round1((base * rate) / 100),
-            left: round1((ownIncome[res] ?? 0) - (base * rate) / 100),
+            left: round1((ownIncome[res] ?? 0) - (base * (100 - available(leg, res) + rate)) / 100),
           })
         : '';
   }
@@ -109,7 +119,7 @@ export function treatyEditor(
         shares = side.shares ?? [];
       const next = shares.some((x) => x.resource === res)
         ? shares.filter((x) => x.resource !== res)
-        : [...shares, { resource: res, percent: 10 }];
+        : [...shares, { resource: res, percent: Math.min(10, available(leg, res)) }];
       if (next.length) side.shares = next;
       else delete side.shares;
     } else return;

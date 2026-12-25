@@ -12,6 +12,7 @@
 //
 //   node inject-build.mjs <htmlFile> <versionCode> <sha> [server]
 import { readFileSync, writeFileSync } from 'node:fs';
+import { withApkSplash } from '../game-client/startupScreens.mjs';
 import { withPageCsp } from './page-csp.mjs';
 
 const [file, versionCodeRaw, shaRaw, serverRaw] = process.argv.slice(2);
@@ -55,7 +56,7 @@ if (!html.includes('</head>')) {
 }
 html = html.replace('</head>', `${tag}</head>`);
 // Last edit of the inline blocks: the policy hashes the page with the build tag in it.
-writeFileSync(file, withPageCsp(html));
+writeFileSync(file, withPageCsp(withApkSplash(html)));
 console.log(
   `inject-build: baked versionCode=${versionCode} sha=${sha || '(none)'} server=${server ?? '(none)'} into ${file}`,
 );

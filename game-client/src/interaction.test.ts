@@ -25,7 +25,6 @@ const SAMPLE: { [F in Flag]: I.Armed[F] } = {
   heroAim: { heroId: 'h1', abilityId: 'a1' },
   heroSpawnAim: 'h1',
   strikeAim: { from: { planetId: 'w1' }, squadronId: 's1' },
-  allyAim: 'guard',
   rallyAim: 'w1',
   squadMerge: { from: 's1' },
   cmdMore: true,
@@ -98,7 +97,7 @@ describe('interaction — владелец флагов', () => {
 
   it('anyArmed opens a Back step only while something of the reason is armed', () => {
     expect(I.anyArmed('back-aim', false)).toBe(false);
-    armSample('allyAim'); // прицел из окна — Back снимает и его (правило 9)
+    armSample('rallyAim');
     expect(I.anyArmed('back-aim', false)).toBe(true);
     expect(I.anyArmed('back-popover', false)).toBe(false);
     armSample('cmdMore');

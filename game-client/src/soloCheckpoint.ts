@@ -12,6 +12,7 @@
  * экраны живут в `main.ts`; модуль получает их хуками {@link initSoloCheckpoint} — импорт
  * оттуда был бы циклом.
  */
+import frigateArt from '../art/ships/frigate.webp';
 import { t } from '../../localization/runtime';
 import { hashJson, type GameState } from '../../packages/shared-core/src/index';
 import { hubDoor } from '../../decisions/hubDoor';
@@ -161,7 +162,16 @@ export function refreshHubDoor(): void {
       ? t('solo.save.continue.sub', { map: game.mapLabel(door.mapId), day: gameDay(door.time) })
       : '';
   $('onboard-nudge').style.display = next ? 'flex' : 'none';
-  if (next) $('ob-next').textContent = t('gw.next-tag') + ' · ' + t('gw.lesson.' + next);
+  const first = next === 'first-landing';
+  $('ob-title').textContent = first ? t('gw.first-start') : t('hub.tile.tutorial');
+  const art = $('ob-start').style;
+  art.backgroundImage = first
+    ? `url("${frigateArt}"), radial-gradient(circle at 93% 24%, #ff797d 0.3rem, transparent 0.5rem), radial-gradient(circle at 72% 82%, #56e8be 0.5rem, transparent 0.7rem)` : '';
+  art.backgroundSize = first ? '27% 90%, 100% 100%, 100% 100%' : '';
+  art.backgroundPosition = first ? '94% center, center, center' : '';
+  art.backgroundRepeat = first ? 'no-repeat' : '';
+  art.paddingRight = first ? '32%' : '';
+  if (next) $('ob-next').textContent = first ? t('gw.first-goal') : t('gw.next-tag') + ' · ' + t('gw.lesson.' + next);
   $('solo-save-status').textContent =
     !stored.ok || soloSaveFailed
       ? t('solo.save.failed')

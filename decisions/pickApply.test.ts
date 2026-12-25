@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropsIntents, pickEffect } from './pickApply';
+import { pickEffect } from './pickApply';
 
 describe('что следует из выбора', () => {
   it('ПУСТО ПОД ТАПОМ — полный сброс: тап по пустому месту это «отменить»', () => {
@@ -17,18 +17,7 @@ describe('что следует из выбора', () => {
   it('мир — выбор мира', () => {
     expect(pickEffect({ kind: 'planet', id: 'N1' })).toEqual({ kind: 'planet', id: 'N1' });
   });
-});
-
-describe('что теряет силу', () => {
-  it('НАМЕРЕНИЯ ГАСНУТ ТОЛЬКО ПРИ ПОЛНОМ СБРОСЕ: иначе они применились бы к другому флоту', () => {
-    expect(dropsIntents({ kind: 'clear-all' })).toBe(true);
-  });
-
-  it('выбор флота намерения не гасит — их гасит само выделение', () => {
-    expect(dropsIntents({ kind: 'fleet', id: 'f1' })).toBe(false);
-  });
-
-  it('выбор мира намерения НЕ гасит — записано как есть, см. правило 3', () => {
-    expect(dropsIntents({ kind: 'planet', id: 'N1' })).toBe(false);
+  it('эскадра на стоянке сохраняет выделение при выборе', () => {
+    expect(pickEffect({ kind: 'squadron', id: 'sq1' })).toEqual({ kind: 'squadron', id: 'sq1' });
   });
 });

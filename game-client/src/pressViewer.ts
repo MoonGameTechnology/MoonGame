@@ -1,3 +1,4 @@
+import { judgePanel } from './judgePanel';
 import type { PressFrame, PressMap } from '../../packages/protocol/src/pressMatch';
 import { matchNumberText } from '../../decisions/matchNumber';
 import { LOCALE, t } from '../../localization/runtime';
@@ -58,7 +59,9 @@ function mapDrawing(
   );
 }
 
-export function openPressViewer(base: string, token: string, current: () => boolean): void {
+export function openPressViewer(base: string, token: string, current: () => boolean, judge = false): void {
+  const path = judge ? '/referee' : '/matches/press';
+  const title = judge ? t('judge.title') : t('press.title');
   if (document.querySelector('.press-view')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'press-view';
@@ -95,13 +98,13 @@ export function openPressViewer(base: string, token: string, current: () => bool
   const denied = (code: number) => [401, 403, 404].includes(code);
   const list = async (refresh = false) => {
     const n = reset();
-    heading.textContent = t('press.title');
+    heading.textContent = title;
     if (!refresh) {
       status.textContent = t('report.loading');
       body.replaceChildren();
     }
     try {
-      const res = await request('/matches/press');
+      const res = await request(path);
       if (!valid(n)) return;
       if (denied(res.status)) {
         status.textContent = t('press.closed');
@@ -139,11 +142,12 @@ export function openPressViewer(base: string, token: string, current: () => bool
     heading.textContent = label;
     status.textContent = t('report.loading');
     body.innerHTML =
-      `<nav class="press-tools"><button class="btn-second" data-back>${esc(t('press.title'))}</button>` +
+      `<nav class="press-tools"><button class="btn-second" data-back>${esc(title)}</button>` +
       `<button class="btn-second" data-zoom="-1" aria-label="${esc(t('press.zoom-out'))}">−</button>` +
       `<button class="btn-second" data-zoom="1" aria-label="${esc(t('press.zoom-in'))}">+</button></nav>` +
       `<div class="press-canvas"></div><output class="press-object"></output><ul class="press-standings"></ul><ul class="press-battles"></ul>`;
     const canvas = body.querySelector<HTMLElement>('.press-canvas')!;
+    const panel = judge ? judgePanel(canvas, base + path + '/' + encodeURIComponent(id), token, () => valid(n)) : undefined;
     zoom = 1;
     let map: PressMap | undefined;
     const names = new Map<string, string>();
@@ -153,7 +157,7 @@ export function openPressViewer(base: string, token: string, current: () => bool
       try {
         const refreshNames = Date.now() - namesAt > 30000;
         const suffix = !map ? '?map=1' : refreshNames ? '?names=1' : '';
-        const res = await request('/matches/press/' + encodeURIComponent(id) + suffix);
+        const res = await request(path + '/' + encodeURIComponent(id) + suffix);
         if (!valid(n)) return;
         stopPreparation?.();
         if (denied(res.status)) {
@@ -164,6 +168,7 @@ export function openPressViewer(base: string, token: string, current: () => bool
         if (!res.ok) throw Error();
         const f = (await res.json()) as PressFrame;
         if (!valid(n)) return;
+        panel?.(f);
         map = f.map ?? map;
         if (!map) throw Error();
         if (suffix) {
@@ -184,6 +189,7 @@ export function openPressViewer(base: string, token: string, current: () => bool
             : t(f.running ? 'press.live' : 'press.waiting')) +
           ' · ' +
           day;
+        if (f.pauseReason) status.textContent = t('judge.pause') + ' · ' + f.pauseReason;
         if (f.preparationRemainingMs) {
           stopPreparation = preparationCountdown(f.preparationRemainingMs, label => {
             status.textContent = (label ?? t('press.live')) + ' · ' + day;

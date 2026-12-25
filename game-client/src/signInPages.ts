@@ -28,13 +28,12 @@ import { authMode, ensureSession, notifySessionChanged, pendingJoinAfterAuth, pr
 import { authStatusUrl } from './identityProbe';
 import { detach } from './detach';
 import { getPlatform } from './platform/host';
-import { revealSignup } from './identityProbe';
+import { showLoginPassword } from './identityProbe';
 import { initPasswordReset } from './passwordReset';
 import { carryEmail, recoverAnswer, recoverStep } from './recoverForm';
 import { callsignFor, nextCallsignNumber, registerPayload, registerProblems, type RegisterField } from './registerForm';
 import { initFormFeedback } from './formFeedback';
 import { readLocal, writeLocal } from './localStore';
-import { requestWebAdConsent, webAdConsentAvailable } from './webAdConsent';
 
 /** Что страницам входа нужно от игры. Всё перечисленное живёт в `main.ts`. */
 export interface SignInPagesHost {
@@ -55,12 +54,6 @@ export interface SignInPagesHost {
 
 let game: SignInPagesHost;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-
-/** Архив площадки (`YAG-1.1c`): сброса пароля там нет, ссылка открывает Sector Zero.
- *  Флаг проверяется через `typeof`, потому что модуль читают и тесты, где сборщика с его
- *  `define` нет. Условие стоит прямо в коде, без псевдонима: иначе сборщик не выкинет
- *  сцену сброса из архива (`productCut.test.ts`). */
-declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
 
 // --- welcome stage: first-launch identity screen → match browser ------------
 // The entry overlay opens on a clean welcome (new commander / sign-in / single-
@@ -197,12 +190,11 @@ export function welcomePassword(): string {
   return wPassInput.value;
 }
 
-/** Заполнить приветственную карточку: позывной (пустой — придумать новый) и строка пароля.
- *  `show` — показать без фокуса, `hide` — спрятать (сервер без аккаунтов). */
+// A late server probe must not replace a callsign already typed into the form.
 export function fillWelcome(nick: string, password: 'show' | 'hide'): void {
-  wNickInput.value = nick || suggestCallsign();
+  if (wLoginEl.style.display === 'none' || !wNickInput.value.trim()) wNickInput.value = nick;
   welcomeFeedback.clear();
-  wPassRowEl.style.display = password === 'hide' ? 'none' : 'flex';
+  wPassRowEl.style.display = password === 'show' && wLoginEl.style.display !== 'none' ? 'flex' : 'none';
   wRecoverEl.style.display = password === 'hide' ? 'none' : '';
 }
 
@@ -238,7 +230,6 @@ let crPass2Input: HTMLInputElement;
 let registerFeedback: ReturnType<typeof initFormFeedback<RegisterField>>;
 const ageCheck = () => $('cr-age') as HTMLInputElement;
 const termsCheck = () => $('cr-accept') as HTMLInputElement;
-const adCheck = () => document.getElementById('cr-allow-ads') as HTMLInputElement | null;
 const registerFields = () => ({ pass: crPassInput, pass2: crPass2Input, email: crMailInput });
 const registerDraft = () => ({
   pass: crPassInput.value,
@@ -257,10 +248,6 @@ function openRegister(vk?: typeof vkRegistration, discord?: typeof discordRegist
   vkRegistration = vk;
   termsCheck().checked = false;
   ageCheck().checked = false;
-  const ads = document.getElementById('cr-ad-consent');
-  if (ads) ads.hidden = !webAdConsentAvailable();
-  const choice = adCheck();
-  if (choice) choice.checked = false;
   showStage('register');
   initialCallsign = suggestCallsign();
   emailChallenge = null;
@@ -302,12 +289,11 @@ async function submitRegister(): Promise<void> {
     return;
   }
   if (vkRegistration && vkRegistration.base !== base) { game.status(t('auth.vk.failed')); return; }
-  const allowAds = webAdConsentAvailable() && adCheck()?.checked === true && httpBase(base) === location.origin;
   signingIn = true;
   try {
     if (discordRegistration) {
       await finishDiscordCommander(base, discordRegistration.ticket, discordRegistration.suggested,
-        {email: payload.email, emailTicket: challenge.ticket, emailCode, ageConfirmed: true, ...(allowAds && { allowAds })});
+        {email: payload.email, emailTicket: challenge.ticket, emailCode, ageConfirmed: true});
       return;
     }
     const revision = stageRevision;
@@ -323,9 +309,7 @@ async function submitRegister(): Promise<void> {
           Object.entries(registerDraft()).every(([field, value]) => value === form[field as RegisterField]),
         reject: (reason, key) => { error = reason === 'wrong-password' ? 'acc.nick.taken' : key; },
       });
-      if (!token) return error;
-      if (allowAds && revision === stageRevision && adCheck()?.checked) await requestWebAdConsent(token, true);
-      return null;
+      return token ? null : error;
     });
     if (!choice || revision !== stageRevision) return;
     const nick = choice.login;
@@ -487,8 +471,12 @@ async function startDiscordSignIn(): Promise<void> {
   if (step.kind !== 'ok') return;
   const base = httpBase(step.base);
   try {
-    const res = await fetch(`${base}/auth/status`, { headers: { accept: 'application/json' } });
-    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
+    const res = await fetch(authStatusUrl(step.base), {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return game.status(t('client.auth.offline'));
+    const body = (await res.json()) as { discord?: unknown };
     if (body?.discord === true) {
       const bridge = discordBridge();
       if (bridge?.startDiscord && base === 'https://playaverion.com') {
@@ -538,40 +526,14 @@ export function consumeOAuthRedirect(): void {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-/** AC-1.1: видимость кнопки Discord — по флагу /auth/status (fail-closed: любой сбой
- *  пробы прячет кнопку, а не ведёт игрока на несуществующий flow). */
-async function probeDiscordButton(base: string): Promise<void> {
-  const el = $('cdiscord');
-  if (!el) return;
-  try {
-    const res = await fetch(authStatusUrl(base));
-    const body = res.ok ? ((await res.json()) as { discord?: unknown }) : null;
-    el.style.display = body?.discord === true ? '' : 'none';
-  } catch {
-    el.style.display = 'none';
-  }
-}
-
 export function startAuthProbe(base: string): void {
   authProbe = (async () => {
     if (!base) return;
     await probeAuthMode(base);
-    // AC-1.1: кнопка Discord видна, только когда сервер реально сконфигурировал OAuth.
-    detach('auth: проба способов входа', probeDiscordButton(base));
     // Recovery belongs beside sign-in, including a returning player's collapsed
     // login form. Nick-only servers do not have account passwords to recover.
     wRecoverEl.style.display = authMode === 'accounts' ? '' : 'none';
-    // Кому раскрывать форму — `identityProbe.ts` (REFM-154, правило 4): только новичку.
-    // Запомненный позывной значит, что карточку пропустили: форму никто не увидит, а
-    // `suggestCallsign()` затёр бы уже введённое имя. Режим передаётся как есть: прежнее
-    // `authMode ? 'accounts' : 'nicks'` осталось с тех пор, когда режим был булевым, а строка
-    // истинна всегда — и новичку на сервере без аккаунтов раскрывалось поле пароля.
-    if (!revealSignup(authMode, readLocal('void.nick') ?? '')) {
-      return;
-    }
-    if (!wNickInput.value.trim()) wNickInput.value = suggestCallsign();
-    wLoginEl.style.display = 'flex';
-    wPassRowEl.style.display = 'flex';
+    wPassRowEl.style.display = showLoginPassword(authMode, wLoginEl.style.display !== 'none') ? 'flex' : 'none';
   })();
 }
 
@@ -637,9 +599,7 @@ export function initSignInPages(host: SignInPagesHost): void {
   );
 
   passwordReset =
-    typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__
-      ? null
-      : initPasswordReset({
+    initPasswordReset({
           fields: () => ({ pass: cresetPassInput, pass2: cresetPass2Input }),
           status: (msg) => {
             game.status(msg);
@@ -707,8 +667,9 @@ export function initSignInPages(host: SignInPagesHost): void {
   $('clogin').addEventListener('click', () => {
     const show = wLoginEl.style.display === 'none';
     wLoginEl.style.display = show ? 'flex' : 'none';
+    wPassRowEl.style.display = showLoginPassword(authMode, show) ? 'flex' : 'none';
     game.status('');
-    if (show) {
+    if (show && !wNickInput.value.trim()) {
       wNickInput.value = (readLocal('void.nick') ?? '').trim();
     }
   });

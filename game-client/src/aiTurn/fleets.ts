@@ -230,6 +230,26 @@ export function expansionMoves(bot: AiTurn): void {
   for (const f of bot.expandFleets) fleetOrders(bot, f);
 }
 
+// A radar body can be visible but disconnected. Explore along known links, never
+// across a hidden gap. Regular fleets can also scout an empty, unclaimable passage.
+function scoutFrontier(bot: AiTurn, start: string, recon: boolean): Planet | null {
+  const { state, ai } = bot;
+  if (!state.match.darkFog || state.players[ai]?.npc || bot.settling) return null;
+  const seen = new Set([start]);
+  const queue = [start];
+  for (const here of queue) {
+    for (const id of state.planets[here]?.links ?? []) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const p = state.planets[id];
+      if (!p || !canTraverse(state, ai, p.owner)) continue;
+      if (p.owner === ai || state.surveyed?.[ai]?.[id]?.visited) queue.push(id);
+      else if (!p.owner && (recon || !p.kind || p.kind === 'empty' || p.kind === 'debris_field')) return p;
+    }
+  }
+  return null;
+}
+
 function fleetOrders(bot: AiTurn, f: Fleet): void {
   const { state, ai, out, raidZone, inReach, hand, skilled, militiaUnit, isShipUnit, capturable, neediestWorld, d, warFooting, base, shipCount, reconBare, neutralNeedsLanding, trailing, ownFleets, skipMove } = bot;
   if (f.owner !== ai || f.location == null || f.movement || f.battleId) return;
@@ -247,6 +267,11 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
   // Итог в батче: гарнизонный мир для бота просто НЕПРОХОДИМ — флот прилетает,
   // `captureOnArrival` пропускает защищённый мир, и флот стоит на орбите до конца
   // матча. Игровой профиль не тронут: это лаборатория.
+  if (state.match.darkFog && reconBare(f)) {
+    const target = scoutFrontier(bot, f.location, true);
+    if (target) out.push(moveFleet(ai, f.id, target.id));
+    return;
+  }
   if (skilled && base && landingOrders(bot, f, f.location, base)) return;
   // Strike groups, not dribbles (self-play M4): auto-rally pools each new ship into
   // the IDLE rally fleet at its build world — but only while one is parked there.
@@ -309,6 +334,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
     (skilled ? retakeWeight(bot, f, here.id, p) : 1);
   for (const p of Object.values(state.planets)) {
     if (p.id === here.id || p.owner === ai || !capturable(p)) continue;
+    if (state.match.darkFog && !p.links?.length) continue;
     if (!canTraverse(state, ai, p.owner)) continue; // a peace-locked target — leave it be
     if (!inReach(p) || (frontier && !frontier.has(p.id))) continue; // за угодьями клана пираты не ходят
     // Ничью планету с гарнизоном, которую этот десант наверняка не возьмёт, не
@@ -400,6 +426,7 @@ function fleetOrders(bot: AiTurn, f: Fleet): void {
     }
   }
   // Взять нечего тем, что в трюме, — домой, за десантом.
+  if (!best) best = scoutFrontier(bot, here.id, false);
   if (!best && neutralNeedsLanding && base && f.location !== base.id && skilled)
     best = base;
   // Пиратский флот за пределами угодий (застрял там до потолка, отступил) идёт к логову.

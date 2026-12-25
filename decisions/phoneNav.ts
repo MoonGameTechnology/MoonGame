@@ -46,14 +46,13 @@ export type PhoneItemId =
   | 'coalitions'
   | 'pings'
   | 'market'
-  | 'trader'
   | 'steward'
   | 'dossier'
   | 'codex'
   | 'settings';
 
 /** Пункт листа «Ещё»: любое окно, сохранение и выходы. */
-export type PhoneMoreId = PhoneItemId | 'save' | 'abandon' | 'exit';
+export type PhoneMoreId = PhoneItemId | 'save' | 'exit';
 
 /** Раздел нижней панели: Карта, окно на одном из мест или «Ещё». */
 export type PhoneSection = 'map' | PhoneItemId | 'more';
@@ -78,13 +77,11 @@ export const PHONE_ITEMS: readonly PhoneItem[] = [
   { id: 'coalitions', label: 'rail.coal.title', opens: '#rail-coal' },
   { id: 'pings', label: 'rail.pings.label', opens: '#rail-pings' },
   { id: 'market', label: 'rail.market.label', opens: '#rail-market' },
-  { id: 'trader', label: 'rail.trader.label', opens: '#rail-trader' },
   { id: 'steward', label: 'steward.name', opens: '#rail-steward' },
   { id: 'dossier', label: 'swarm.intel.title', opens: '#rail-dossier' },
   { id: 'codex', label: 'rail.help.title', opens: '#rail-help' },
   { id: 'settings', label: 'rail.settings.label', opens: '#rail-settings' },
   { id: 'save', label: 'solo.save.action', opens: '#devline [data-solo-save]' },
-  { id: 'abandon', label: 'rail.abandon.title', opens: '#rail-abandon' },
   { id: 'exit', label: 'speed.exit', opens: '#rail-exit' },
 ];
 
@@ -102,7 +99,6 @@ export const PHONE_PINNABLE: readonly PhoneItemId[] = [
   'coalitions',
   'pings',
   'market',
-  'trader',
   'steward',
   'dossier',
   'codex',
@@ -205,5 +201,5 @@ export function phoneBadges(
 
 /** Правило 6: число на плитке «Ещё» — то же, что было бы у раздела. */
 export function phoneTileBadge(counts: PhoneCounts, id: PhoneMoreId): string {
-  return id === 'save' || id === 'abandon' || id === 'exit' ? '' : badgeText(counts[id]);
+  return id === 'save' || id === 'exit' ? '' : badgeText(counts[id]);
 }

@@ -21,6 +21,9 @@ describe('flowRounded', () => {
 
   it('rounds a rate of one or more to a whole number', () => {
     expect(flowRounded(1.4)).toBe(1);
+    expect(flowRounded(-1.5)).toBe(-flowRounded(1.5));
+    expect(flowRounded(-0.25)).toBe(-flowRounded(0.25));
+    expect(flowRounded(-0.04)).toBe(0);
     expect(flowRounded(-12.6)).toBe(-13);
     expect(flowRounded(1)).toBe(1);
   });

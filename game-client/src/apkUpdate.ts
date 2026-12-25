@@ -139,7 +139,7 @@ const el = (id: string): HTMLElement | null => document.getElementById(id);
  * Повесить всю проводку обновления. Вне APK (нет вшитой сборки) — тихо ничего не
  * делает: ни кнопок, ни таймеров, ни сетевых запросов.
  */
-export function initApkUpdater(): void {
+export async function initApkUpdater(splash = Promise.resolve()): Promise<void> {
   if (isRuStoreBuild()) return;
   const myBuild = currentBuild();
   if (!myBuild) return;
@@ -167,13 +167,29 @@ export function initApkUpdater(): void {
     }
     el('ub-go')?.setAttribute('aria-disabled', String(preparingDownload || downloading));
   };
-  const showUpdate = (): void => {
+  const bar = el('updbar') as HTMLDialogElement;
+  bar.addEventListener('cancel', (event) => event.preventDefault());
+  const key = 'void.requiredUpdate.' + myBuild.versionCode;
+  let required = false;
+  try { required = localStorage.getItem(key) === '1'; } catch { /* Storage is optional. */ }
+  const applyCheck = (result: UpdateCheck) => {
+    if (result.kind === 'update' || result.kind === 'current') {
+      required = result.kind === 'update';
+      try {
+        if (required) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+      } catch { /* Keep the decision in memory. */ }
+    }
+    if (!required) {
+      if (bar.open) bar.close();
+      return;
+    }
     if (preparingDownload || downloading) return;
     status('');
     const progress = el('ub-progress');
     if (progress) progress.hidden = true;
-    const bar = el('updbar');
-    if (bar) bar.style.display = 'block'; // override the stylesheet's display:none
+    if (result.kind !== 'update') status(updateMessage(result));
+    if (!bar.open) bar.showModal();
   };
 
   let pendingCheck: Promise<UpdateCheck> | null = null;
@@ -190,7 +206,7 @@ export function initApkUpdater(): void {
       out.style.color = 'var(--amber)';
     }
     const r = await getCheck();
-    if (r.kind === 'update') showUpdate();
+    applyCheck(r);
     if (manual && out) {
       const resultText = t('upd.checking', { msg: updateMessage(r) });
       out.textContent = resultText;
@@ -218,7 +234,11 @@ export function initApkUpdater(): void {
     let started = false;
     renderProgress('preparing');
     detach('APK download', beginVerifiedUpdate({
-      check: checkForUpdateDetailed,
+      check: async () => {
+        const result = await getCheck();
+        applyCheck(result);
+        return result;
+      },
       install: (url, hash) => {
         renderProgress('downloading');
         native.installVerified!(url, hash);
@@ -236,10 +256,6 @@ export function initApkUpdater(): void {
     }));
   });
   window.addEventListener('void-apk-update', (e) => renderProgress((e as CustomEvent).detail));
-  el('ub-later')?.addEventListener('click', () => {
-    const bar = el('updbar');
-    if (bar) bar.style.display = 'none';
-  });
   cupd?.addEventListener('click', () =>
     detach('обновление APK: ручная проверка', runCheck(true, cver)),
   );
@@ -256,7 +272,9 @@ export function initApkUpdater(): void {
   // Silent re-checks: once at launch, whenever the app returns to the FOREGROUND
   // (the phone pattern — launch offline, open later on wifi), and every 4h for a
   // long-lived session. Throttled so foreground flapping can't hammer the API.
-  let lastCheckAt = 0;
+  const [initial] = await Promise.all([getCheck(), splash]);
+  applyCheck(initial);
+  let lastCheckAt = Date.now();
   const maybeCheck = (): void => {
     const now = Date.now();
     if (!shouldCheck(now, lastCheckAt, navigator.onLine !== false)) return;
@@ -267,5 +285,5 @@ export function initApkUpdater(): void {
     if (!document.hidden) maybeCheck();
   });
   window.setInterval(maybeCheck, 4 * 3_600_000);
-  maybeCheck(); // launch check (throttle-stamped so a foreground right after boot is free)
+  if (bar.open) await new Promise<void>(resolve => bar.addEventListener('close', () => resolve(), { once: true }));
 }

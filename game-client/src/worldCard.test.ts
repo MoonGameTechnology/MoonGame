@@ -20,6 +20,7 @@ import {
   type GameState,
   type Planet,
   type Player,
+  type ProvinceSurvey,
   type ShuttleStrike,
   type UnitStack,
 } from '../../packages/shared-core/src/index';
@@ -128,7 +129,7 @@ async function boot(over: Record<string, unknown> = {}) {
     pc: true,
     merge: null as { from: string } | null,
     memory: {} as Record<string, Snapshot>,
-    surveyed: {} as Record<string, { kind?: string; at: number }>,
+    surveyed: {} as Record<string, ProvinceSurvey>,
     intel: [] as Array<{ kind: string; target: string; until: number }>,
     stewardTech: false,
     relocate: false,
@@ -177,7 +178,6 @@ async function boot(over: Record<string, unknown> = {}) {
     devUi: () => env.dev,
     sectorOf: (id) => env.kinds[id],
     sectorType: (id) => env.types[id],
-    sectorZeroToolsHidden: () => env.hidden,
     radar: (p) => ({ reach: env.radar[p.id] ?? 0, identify: (env.radar[p.id] ?? 0) / 2 }),
   });
   /** Свёрнутые блоки «i» — тот же экземпляр модуля, что у карточки. */
@@ -267,11 +267,9 @@ describe('шапка известного мира', () => {
     expect(sub(card('Z'))).toMatch(new RegExp(`^${t('side.neutral')}${TIGHT_DOT}`));
   });
 
-  it('очки победы стоят у имени, в забеге Sector Zero их нет', async () => {
-    const { env, card } = await boot();
+  it('очки победы стоят у имени', async () => {
+    const { card } = await boot();
     expect(card('A')).toContain('data-desc="fact:vp"');
-    env.hidden = true;
-    expect(card('A')).not.toContain('data-desc="fact:vp"');
   });
 
   it('факты мира: своя столица отмечена, чужая — нет', async () => {
@@ -369,14 +367,6 @@ describe('действия мира', () => {
     expect(m.spyOddsFor('N', 'relocate')).toBeNull();
   });
 
-  it('в забеге Sector Zero нет ни пинга, ни разведки', async () => {
-    const { env, card } = await boot();
-    expect(card('N')).toContain(act('ping', ''));
-    env.hidden = true;
-    const html = card('N');
-    expect(html).not.toContain('data-act="ping"');
-    expect(html).not.toContain('data-act="spyagents"');
-  });
 });
 
 // Цифры отсчёта в разметке меняли её с каждым шагом часов, и лист пересобирался вместе с
@@ -580,9 +570,25 @@ describe('мир вне зрения', () => {
     // окно заданий гасит остальное (`decisions/spyTasks.ts`).
     expect(html.match(/data-act="spyagents"/g)).toHaveLength(1);
     expect(html).not.toContain('data-act="spyplanet"');
-    env.hidden = true;
-    expect(m.unknownPlanetHtml(env.s.planets.Z!)).not.toContain('data-act="ping"');
-    expect(m.unknownPlanetHtml(env.s.planets.Z!)).not.toContain('data-act="spyagents"');
+  });
+
+  it('distinguishes a border label from an object sighting in the province card', async () => {
+    const { env, m } = await boot();
+    const { SECTOR_TYPES } = await import('./map');
+    env.s.match.darkFog = true;
+    env.s.provinceOwners = { p1: { N: 'p2' } };
+    env.surveyed.N = { borderKind: 'planet' };
+    const border = m.unknownPlanetHtml(env.s.planets.N!);
+    expect(border).toContain(tData(SECTOR_TYPES.planet!.name));
+    expect(border).toContain(act('seat', 'p2'));
+    expect(border).toContain(t('side.chart.border'));
+    expect(border).toContain(t('side.chart.arrival'));
+    expect(border).not.toContain(t('side.notelemetry.sub'));
+    expect(border).not.toContain(t('side.dossier.garrison'));
+    env.surveyed.N = { kind: 'planet', at: 9 };
+    const radar = m.unknownPlanetHtml(env.s.planets.N!);
+    expect(radar).toContain(t('side.chart.object'));
+    expect(radar).not.toContain(t('side.chart.border'));
   });
 
   it('провинция, куда залетал корабль, называет свой тип, но не хозяина', async () => {
@@ -598,11 +604,6 @@ describe('мир вне зрения', () => {
     expect(html).not.toContain('data-act="seat"');
   });
 
-  it('в забеге Sector Zero память скана не предлагает разведку', async () => {
-    const { env, m } = await boot({ hidden: true });
-    env.memory.N = { owner: 'p2', garrison: 5, buildings: [] };
-    expect(m.unknownPlanetHtml(env.s.planets.N!)).not.toContain('data-act="spyplanet"');
-  });
 });
 
 describe('развилка', () => {

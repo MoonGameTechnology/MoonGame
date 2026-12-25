@@ -1,7 +1,6 @@
 import { currencyHtml } from './currencyIcons';
 import { installCardShortages, matchResourceChoices, resourceTiles } from './matchResourceCards';
 import { cardsAvailable } from './speedupClient';
-import { MATCH_PURCHASES_ENABLED } from '../../packages/protocol/src/matchPurchases';
 /**
  * Resource card (RC-1) — tap a resource chip in the top bar → a popup with the
  * resource name, stock, net flow, an income/expense breakdown, and a button that
@@ -20,7 +19,9 @@ import {
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
 import { detach } from './detach';
-import { esc, fmtEta, flowPer, flowRate, resLine } from './format';
+import { addTradeRates } from '../../packages/shared-core/src/state/tradeIncome';
+import { flowRounded } from './resourceChip';
+import { esc, fmtEta, flowPer, flowRate, round1 } from './format';
 import { controlLimitOf, incomeBreakdown } from './economy';
 import { resourceOffer, type CardStock } from '../../decisions/speedupOffer';
 import { ctx } from './protoKernel';
@@ -35,18 +36,8 @@ export interface ResourceCardHost {
   me: () => string;
   icons: Record<string, string>;
   onOpenMarket: (resource: string) => void;
-  /** Есть ли рынок у игрока сейчас; в забеге Sector Zero его нет (PVR-6.1). */
+  /** Есть ли рынок у игрока сейчас. */
   marketShown?: () => boolean;
-  /** Пакет снабжения за Суверены (решение владельца 2026-09-24); `null` — купить нельзя
-   *  вовсе (не забег, режим без снабжения), и блока нет. */
-  supply?: () => CardSupply | null;
-  /** Купить пакет: хост платит профилем и зовёт ядро — карточка только сообщает о нажатии. */
-  onBuySupply?: () => void;
-  /** Чем торгует торговец экспедиции («живой курс»); `null` — торговца нет (не забег или
-   *  режим без него), и кнопки нет. */
-  traderGoods?: () => readonly string[] | null;
-  /** Открыть торговца на этом ресурсе. */
-  onOpenTrader?: (resource: string) => void;
 }
 
 /** Покупка ресурса за ◆ в сетевой партии (TEC-4): что даст час и почём. */
@@ -55,17 +46,6 @@ export interface CardPurchase {
   price: number;
   hours: number;
   leftHours: number;
-}
-
-/** Что карточка знает о пакете снабжения. */
-export interface CardSupply {
-  pack: Record<string, number>;
-  price: number;
-  /** Покупок осталось в этом забеге. */
-  left: number;
-  perRun: number;
-  /** Хватает ли Суверенов на профиле. */
-  affordable: boolean;
 }
 
 export function initResourceCard(host: ResourceCardHost): { open: (resource: string) => void } {
@@ -85,8 +65,6 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
       resource,
       host.icons,
       host.marketShown?.() ?? true,
-      MATCH_PURCHASES_ENABLED ? host.supply?.() ?? null : null,
-      host.traderGoods?.()?.includes(resource) ?? false,
       resourceOffer(state, host.me(), resource, context, paid),
       showCards ? [] : null,
     );
@@ -115,12 +93,6 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
       host.root()?.classList.remove('show');
       return;
     }
-    const supplyBtn = tg.closest('[data-rc-supply]') as HTMLButtonElement | null;
-    if (supplyBtn) {
-      if (MATCH_PURCHASES_ENABLED && !supplyBtn.disabled) host.onBuySupply?.();
-      paint(current); // казна и остаток покупок — уже новые
-      return;
-    }
     if (tg.closest('[data-rc-retry]')) { paint(current); return; }
     const cardBtn = tg.closest<HTMLElement>('[data-rc-card]');
     if (cardBtn) {
@@ -136,12 +108,6 @@ export function initResourceCard(host: ResourceCardHost): { open: (resource: str
     if (buyBtn) {
       host.root()?.classList.remove('show');
       requestResources(current, Number(buyBtn.dataset.rcBuyres));
-      return;
-    }
-    const traderBtn = tg.closest('[data-rc-trader]') as HTMLElement | null;
-    if (traderBtn) {
-      host.root()?.classList.remove('show');
-      host.onOpenTrader?.(traderBtn.dataset.rcTrader!);
       return;
     }
     const marketBtn = tg.closest('[data-rc-market]') as HTMLElement | null;
@@ -163,8 +129,6 @@ export function resourceCardHtml(
   resource: string,
   icons: Record<string, string>,
   market = true,
-  supply: CardSupply | null = null,
-  trader = false,
   purchase: CardPurchase | null = null,
   cards: ReadonlyArray<CardStock & { amount: number }> | null = null,
 ): string {
@@ -177,12 +141,21 @@ export function resourceCardHtml(
   const inDeficit = (player?.arrears ?? []).includes(resource);
 
   // Все строки карточки — скорости мира: в забеге они в минуту (часы забега, `format.ts`).
-  const fmt = (perHour: number) => {
-    const v = flowRate(perHour);
-    return Math.abs(v) >= 1 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
-  };
-  const netStr = (bd.net >= 0 ? '+' : '') + fmt(bd.net);
-  const netCls = bd.net >= 0 ? 'pos' : 'neg';
+  const fmt = (perHour: number) => flowRounded(flowRate(perHour));
+  const net = addTradeRates(state, me, { [resource]: bd.net })[resource] ?? bd.net;
+  const rawTrade = flowRate(net - bd.net);
+  const trade = Math.sign(rawTrade) * round1(Math.abs(rawTrade));
+  const shown = fmt(net);
+  const netStr = (shown >= 0 ? '+' : '') + shown;
+  const netCls = shown >= 0 ? 'pos' : 'neg';
+  const costs = [
+    [t('rescard.upkeep'), fmt(bd.buildingUpkeep)],
+    [t('rescard.army'), fmt(bd.unitUpkeep)],
+    [t('rescard.spies'), fmt(bd.spySalary)],
+  ] as const;
+  const expenses = costs.filter(([, cost]) => cost > 0).map(([label, cost]) =>
+    `<div class="rc-stat"><span class="rc-k">${esc(label)}</span><span class="rc-v neg">−${cost}</span></div>`,
+  ).join('');
   // BAL-19: половина выхода планет вне лимита управления уже вычтена из «Производства
   // миров»; строка объясняет, почему доход ниже, и показывается только тому, у кого такие
   // планеты есть.
@@ -212,38 +185,18 @@ export function resourceCardHtml(
     <div class="rc-stat"><span class="rc-k">${esc(t('rescard.production'))}</span><span class="rc-v pos">+${fmt(bd.production)}</span></div>
     ${controlNote}
     ${integrationNote}
-    <div class="rc-sec">${esc(t('rescard.expense'))}</div>
-    <div class="rc-stat"><span class="rc-k">${esc(t('rescard.upkeep'))}</span><span class="rc-v neg">−${fmt(bd.buildingUpkeep)}</span></div>
-    <div class="rc-stat"><span class="rc-k">${esc(t('rescard.army'))}</span><span class="rc-v neg">−${fmt(bd.unitUpkeep)}</span></div>
-    ${bd.spySalary > 0 ? `<div class="rc-stat"><span class="rc-k">${esc(t('rescard.spies'))}</span><span class="rc-v neg">−${fmt(bd.spySalary)}</span></div>` : ''}
-    <div class="rc-sec">${esc(t('rescard.net'))}</div>
+    ${expenses ? `<div class="rc-sec">${esc(t('rescard.expense'))}</div>${expenses}` : ''}
+    ${trade ? `<div class="rc-stat"><span class="rc-k">${esc(t('rescard.trade'))}</span><span class="rc-v ${trade > 0 ? 'pos' : 'neg'}">${trade > 0 ? '+' : ''}${trade}</span></div>` : ''}
+    <div class="rc-sec">${esc(trade ? t('rescard.after-trade') : t('rescard.net'))}</div>
     <div class="rc-flow ${netCls}">${netStr}${esc(flowPer())}</div>
-    ${supply ? supplyHtml(supply) : ''}
     ${purchase ? purchaseHtml(purchase) : ''}
     ${cards ? `<div data-rc-cards aria-live="polite">${cardsHtml(cards)}</div>` : ''}
     ${market ? `<button class="rc-market ${canTrade ? '' : 'disabled'}" data-rc-market="${esc(resource)}">
       ${canTrade ? esc(t('rescard.market')) : esc(t('rescard.no-trade'))}
     </button>` : ''}
-    ${trader ? `<button class="rc-trader" data-rc-trader="${esc(resource)}">${esc(t('rescard.trader'))}</button>` : ''}
     <button class="rc-close">${esc(t('rescard.close'))}</button>
   </div>`;
 }
-/** Блок «Снабжение»: что в пакете, цена и сколько покупок осталось на забег. Кнопка гаснет,
- *  когда покупать нечем или больше нельзя, но цену и состав показывает всегда: игрок видит,
- *  за что копить (`EC-2.3` — стоимость видна до возможности платить). */
-function supplyHtml(supply: CardSupply): string {
-  const out = supply.left <= 0;
-  const hint = out
-    ? t('rescard.supply.none')
-    : !supply.affordable
-      ? t('rescard.supply.poor', { price: supply.price })
-      : t('rescard.supply.left', { n: supply.left, m: supply.perRun });
-  return `<div class="rc-sec">${esc(t('rescard.supply'))}</div>
-    <div class="rc-supply">${resLine(supply.pack, { sign: true })}</div>
-    <button class="rc-buy" data-rc-supply${out || !supply.affordable ? ' disabled' : ''}>${currencyHtml(t('rescard.supply.buy', { price: supply.price }))}</button>
-    <div class="rc-note">${currencyHtml(hint)}</div>`;
-}
-
 /** Блок «Купить за ◆» (TEC-4): час ресурса из того же бюджета, что ускорение очередей. */
 function purchaseHtml(p: CardPurchase): string {
   return `<div class="rc-sec">${currencyHtml(t('rescard.buy'))}</div>

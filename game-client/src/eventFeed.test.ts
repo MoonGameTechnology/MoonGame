@@ -44,6 +44,10 @@ interface OwnerCalls {
  *  (`orderPipeline.ts`). Оба владельца тянут холст и сеть, поэтому подменены целиком: лента
  *  берёт у них только эти зовы, и они записываются. */
 function mockOwners(rec: OwnerCalls): void {
+  vi.doMock('./diploWindow', async (orig) => ({
+    ...(await orig<typeof import('./diploWindow')>()),
+    pushSpyLog: (_text: string, type: string) => void rec.tells.push(['spy', type]),
+  }));
   vi.doMock('./mapEffects', () => ({
     addFlak: (shot: FlakShot) => void rec.shots.push(shot),
     flashProvince: (node: string, owner: string) => void rec.captures.push([node, owner]),
@@ -143,7 +147,6 @@ async function boot(opts: { fog?: boolean } = {}) {
     mines: [] as Array<[string, XY | undefined]>,
     notices: [] as Array<XY | null | undefined>,
     landings: [] as Array<XY | null | undefined>,
-    pulses: 0,
     jumps: [] as string[],
   };
   vi.spyOn(Date, 'now').mockImplementation(() => env.clock);
@@ -182,7 +185,6 @@ async function boot(opts: { fog?: boolean } = {}) {
     },
     techTree: () => ({ isOpen: () => env.techOpen, repaint: () => void env.techRepaints++ }),
     battleWindow: () => ({ ended: (id, text) => void env.ended.push([id, text]) }),
-    pulseAlly: () => void env.pulses++,
   });
   const format = await import('./format');
   /** Тексты ленты. */
@@ -521,6 +523,18 @@ describe('разведка в журнале (`scoutNews.ts`)', () => {
   });
 });
 
+describe('Итог коалиционного боя', () => {
+  it('показывает всех победителей без повторов, даже если поле winner пустое', async () => {
+    const { feed, lines } = await boot();
+    feed.handleEvents([
+      ev('battle.resolved', { battleId: 'b1', location: 'A', winner: null, winners: ['p1', 'p1', 'p2'] }),
+    ]);
+    expect(lines()).toEqual([
+      t('log.battle.end', { at: '«A»', res: t('log.battle.win', { who: 'Орион, Багровые' }) }),
+    ]);
+  });
+});
+
 describe('REFM-230 — смена матча', () => {
   it('забывает журнал, сводку, счёт войны и свои бои старого матча', async () => {
     const { feed, env, lines } = await boot();
@@ -595,6 +609,20 @@ describe('REFM-230 — захват', () => {
 });
 
 describe('REFM-230 — двери игры', () => {
+  it('провал видит отправитель, обнаружение видит владелец цели', async () => {
+    const { feed, lines, env } = await boot();
+    const failure = (owner: string) => ev('espionage.failed', { owner, target: 'p2' });
+    const caught = (owner: string) => ev('espionage.detected', { owner, planetId: 'A', spy: 'p2' });
+    feed.handleEvents([failure('p3'), caught('p3')]);
+    expect(lines()).toEqual([]);
+    feed.handleEvents([failure('p1')]);
+    expect(lines()).toEqual([t('log.spy.fail', { who: 'Багровые' })]);
+    feed.handleEvents([caught('p1')]);
+    expect(lines()).toHaveLength(2);
+    expect(lines()[1]).toContain('Багровые');
+    expect(env.tells).toEqual([['spy', 'espionage.failed'], ['spy', 'espionage.detected']]);
+  });
+
   it('зенитка стреляет на карту только с опознанного мира', async () => {
     const { feed, env } = await boot();
     feed.handleEvents([
@@ -605,6 +633,23 @@ describe('REFM-230 — двери игры', () => {
     const [shot] = env.shots;
     expect([shot!.from, shot!.tier]).toEqual([{ x: 60, y: 0 }, 'orbital']);
     expect(shot!.to).not.toEqual(shot!.from);
+  });
+
+  it('делит импульс одной батареи и сохраняет адресата огня ПРО', async () => {
+    const { feed, env } = await boot();
+    const battery = { planetId: 'A', tier: 'orbital' };
+    const interceptor = { owner: 'p2', sourceFleetId: 'F1', fromPoint: { x: 0, y: 0 }, toPoint: { x: 4, y: 6 } };
+    feed.handleEvents([
+      ev('aa.fired', { ...battery, fleetId: 'F1' }),
+      ev('aa.fired', { ...battery, fleetId: 'gone' }),
+      ev('missileDefense.fired', { ...interceptor, playerId: 'p1' }),
+      ev('missileDefense.fired', { ...interceptor, playerId: 'p3' }),
+    ]);
+    expect(env.shots).toMatchObject([
+      { tier: 'orbital', targetFleetId: 'F1', sharedCharge: false },
+      { tier: 'orbital', sharedCharge: true },
+      { tier: 'missileDefense', sourceFleetId: 'F1', to: interceptor.toPoint },
+    ]);
   });
 
   it('мины: жертве и хозяину поля — своя строка и вспышка, постороннему — ничего', async () => {
@@ -636,13 +681,6 @@ describe('REFM-230 — двери игры', () => {
       ev('pd.mineCleared', { owner: 'p1', playerId: 'p2' }),
     ]);
     expect(lines()).toEqual([t('log.shuttle.mine-cleared'), t('log.pd.mine-cleared')]);
-  });
-
-  it('встреча с союзником: строка и пульс чипа только своему', async () => {
-    const { feed, env, lines } = await boot();
-    feed.handleEvents([ev('ally.contact', { owner: 'p2' }), ev('ally.contact', { owner: 'p1' })]);
-    expect(lines()).toEqual([t('ally.contact.note')]);
-    expect(env.pulses).toBe(1);
   });
 
   it('деление, которого ждали, выделяет новый флот и больше не ждёт', async () => {
@@ -765,10 +803,8 @@ describe('REFM-230 — стык с main.ts', () => {
       'endSplitAwait',
       'techTree',
       'battleWindow',
-      'pulseAlly',
     ])
       expect(body, hook).toMatch(new RegExp(`\\b${hook}\\b`));
-    expect(body).toMatch(/allyPulseUntil = performance\.now\(\) \+ 12_000;/);
     // Смена матча забывает журнал и память боёв старого.
     const install = /export function installMatch\([^)]*\): void \{([\s\S]*?)\n\}/.exec(LIFE)?.[1];
     expect(install).toContain('resetMatchReports();');

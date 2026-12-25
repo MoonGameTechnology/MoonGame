@@ -104,14 +104,3 @@ export function toggleHidden(hidden: ReadonlySet<string>, loc: string): Set<stri
 export function pingRecipients(coalition: readonly string[], me: string): string[] {
   return [...new Set(coalition)].filter((id) => id !== me);
 }
-
-/** Метки, которые карта должна нарисовать: активные минус спрятанные локально. */
-export function visiblePingLocs(
-  messages: readonly SessionMsg[],
-  me: string,
-  hidden: ReadonlySet<string>,
-): string[] {
-  return pingRows(messages, me, hidden)
-    .filter((r) => !r.hidden)
-    .map((r) => r.loc);
-}

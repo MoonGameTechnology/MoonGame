@@ -17,6 +17,7 @@
  * для всей корпорации, и он же применяет купленный стиль здесь или на вкладке «Корпорация».
  * Кнопку стиля решает `decisions/corpStyle.ts` по ответу `/meta-economy/corp-style`.
  */
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { materialArt } from './collectionArt';
 import { currencyIcon, currencyHtml } from './currencyIcons';
 import type { WheelKind, WheelWalletPrize } from '../../packages/protocol/src/cardWheel';
@@ -49,8 +50,8 @@ import { CORP_ART_BUILDINGS, corpStyleName } from './corpArt';
 import { corpBackdropName, corpPanoramaBg, corpSprite } from './corpSprites';
 import { data } from './gameData';
 import { esc, nfmt } from './format';
-import { deltaChip } from './moduleEffect';
-import { moduleIcon } from './moduleIcons';
+import { effectChip } from './moduleEffect';
+import { moduleCardArt } from './moduleIcons';
 import { cardFace } from './inventoryCard';
 import { detach } from './detach';
 import {
@@ -99,7 +100,7 @@ const RARITY_KEY: Record<string, string> = {
 const moduleName = (id: string): string => tData(data.modules[id]?.name ?? id);
 function moduleHint(id: string): string {
   const stats = data.modules[id]?.effects?.stats ?? {};
-  return [moduleName(id), ...Object.entries(stats).map(([key, value]) => deltaChip(key, value))].join(' · ');
+  return [moduleName(id), ...Object.entries(stats).map(([key, value]) => effectChip(key, value))].join(' · ');
 }
 const rarityOf = (id: string): string => data.modules[id]?.rarity ?? 'simple';
 const materialName = (view: MetaEconomyView, id: string): string =>
@@ -153,7 +154,12 @@ function entries(s: ShopState): Entry[] {
   }));
   const ads = s.tab === 'materials' ? adOffers(s.offers) : [];
   list.unshift(...ads.map((ad) => ({ kind: 'ad' as const, id: ad.productId, offer: ad })));
-  return list;
+  if (CONSUMABLE_CARDS_ENABLED) return list;
+  const cards = new Set(s.view.materials.filter(m => m.card).map(m => m.id));
+  return list.filter(e => {
+    const materials = e.kind === 'ad' ? e.offer.contents.materials : e.offer.materials;
+    return !Object.keys(materials ?? {}).some(id => cards.has(id));
+  });
 }
 
 /** Открытый товар: выбранный игроком, иначе первый, который можно купить. Вкладка
@@ -246,7 +252,7 @@ function artHtml(view: MetaEconomyView, e: Entry, detail = false): string {
       `<span class="sh-art" aria-hidden="true">${shown
         .map(
           (m) =>
-            `<i title="${esc(moduleHint(m.defId))}" class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleIcon(m.defId)}</i>`,
+            `<i title="${esc(moduleHint(m.defId))}" class="sh-mi r-${rarityOf(m.defId)}${m.owned ? ' own' : ''}">${moduleCardArt(m.defId)}</i>`,
         )
         .join('')}` +
       (store.modules.length > 4 ? `<small>+${store.modules.length - 4}</small>` : '') +
@@ -379,7 +385,7 @@ export function shopHtml(s: ShopState): string {
     `<span class="sh-cur war" title="${esc(t('hub.wallet.auction', { n: s.warrants }))}"><i aria-hidden="true">${currencyIcon('warrants')}</i>${nfmt(s.warrants)}</span>` +
     (days ? `<span class="sh-cur prem">★ ${t('shop.premium.badge')}</span>` : '') +
     '</div>';
-  const tabs = SHOP_TABS.filter(id => id !== 'wheel' || view?.cardWheel).map(
+  const tabs = SHOP_TABS.filter(id => id !== 'wheel' || (CONSUMABLE_CARDS_ENABLED && view?.cardWheel)).map(
     (id) =>
       `<button type="button" class="sh-tab" role="tab" data-sh-tab="${id}" aria-selected="${s.tab === id}">` +
       `<span class="sh-tab-ic" aria-hidden="true">${TAB_ICON[id]}</span>${t(TAB_KEY[id])}</button>`,
@@ -389,7 +395,7 @@ export function shopHtml(s: ShopState): string {
     return head + statusHtml(s.status, s.status?.error === true) + (s.guest ? guestHtml(s) : '');
   const picked = pickedEntry(s)?.id;
   const fiatClosed = s.tab === 'sovereigns';
-  const wheel = s.tab === 'wheel' ? view.cardWheel : undefined;
+  const wheel = CONSUMABLE_CARDS_ENABLED && s.tab === 'wheel' ? view.cardWheel : undefined;
   const cards = entries(s)
     .map((e) => cardHtml(s, view, e, picked))
     .join('');
@@ -492,7 +498,7 @@ export function shopDetailHtml(s: ShopState): string {
       lines = o.modules
         .map(
           (m) =>
-            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleIcon(m.defId)}</i>${esc(moduleHint(m.defId))}</span>` +
+            `<div class="sh-line sh-mline r-${rarityOf(m.defId)}"><span><i class="sh-mi" aria-hidden="true">${moduleCardArt(m.defId)}</i>${esc(moduleHint(m.defId))}</span>` +
             `<b>${m.owned ? t('shop.owned') : esc(t(RARITY_KEY[rarityOf(m.defId)] ?? 'rarity.simple'))}</b></div>`,
         )
         .join('');
@@ -734,7 +740,7 @@ export function initShop(host: ShopHost): {
     }
     const view = client.view();
     if (client.busy() || !view) return;
-    if (tab === 'wheel' && view.cardWheel) {
+    if (CONSUMABLE_CARDS_ENABLED && tab === 'wheel' && view.cardWheel) {
       if (spin.read().phase === 'landing') return;
       if (d.shKind === 'speedup' || d.shKind === 'resources') {
         wheelKind = d.shKind;

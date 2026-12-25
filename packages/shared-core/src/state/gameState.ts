@@ -109,6 +109,8 @@ export interface PausedConstructionSite {
 export interface Player extends PlayerFaction {
   /** Earliest simulation time at which this player can cede another territory. */
   territoryTransferReadyAt?: number;
+  /** Last public listing in game time. Automated orders respect it even after cancellation. */
+  lastMarketListingAt?: number;
   id: PlayerId;
   name: string;
   status: 'active' | 'defeated';
@@ -438,8 +440,9 @@ export interface PlayerReward {
   xp: number;
 }
 
-
 export interface Planet {
+  /** Exact outline in a partially charted board. Hidden edge neighbours are null on the wire. */
+  chartCell?: { poly: [number, number][]; peers: (string | null)[] };
   /** Destination for newly produced ground units on this world. */
   groundRally?: { fleetId: string; enabled: boolean };
   id: PlanetId;
@@ -518,6 +521,8 @@ export interface Planet {
    *  `planetTypes`); production/defense modifiers are applied through hooks.
    *  Undefined = generic world, no modifier. */
   planetType?: string;
+  /** Identified remains of Annihilation. Natural dead worlds and old saves omit it. */
+  annihilated?: true;
   resources: ResourceBag;
   buildings: BuildingInstance[];
   garrison: UnitStack[];
@@ -730,6 +735,11 @@ export interface AssaultLanding {
 }
 
 export interface Fleet {
+  /** Private order. Radar source membership must never enter the player projection. */
+  follow?: { target?: FleetId; sources?: string[]; goal: FleetResume; nextAt: number };
+  /** Viewer-only indicators. Neither value grants sight or speed in the simulation. */
+  markedUntil?: number;
+  interceptUntil?: number;
   id: FleetId;
   owner: PlayerId;
   /** Current location, or null while in transit / parked on a lane. */
@@ -1036,10 +1046,8 @@ export interface GameState {
    *  each seen world. Maintained by `visibilityModule`; read by `visibleState`
    *  to show greyed "last known" worlds. Internal — stripped from projections. */
   fog?: Record<PlayerId, FogMemory>;
-  /** Per-player SURVEY: the type of every province a player's ship has been inside, kept
-   *  for good. Crossing a border shows what kind of space this is, not who holds it, so a
-   *  survey carries the type only (owner 2026-10-23). Maintained by `visibilityModule`;
-   *  `visibleState` ships the viewer's own record and keeps the surveyed type on the map. */
+  /** Private chart. Exploration separates province sightings, bodies and visited nodes.
+   *  Classic games survey the type on crossing the border. */
   surveyed?: Record<PlayerId, Record<PlanetId, ProvinceSurvey>>;
   /** Last observed political colour per seat and province. A border observation contains only ownership. */
   provinceOwners?: Record<PlayerId, Record<PlanetId, PlayerId | null>>;
@@ -1426,7 +1434,7 @@ export interface MarketOrder {
  *  cooldowns. Acts from its current node (`location`); a reserve hero is raised where the
  *  player chooses with `hero.spawn` (the legacy `hero.move` is gone, AUD-18). */
 export interface Hero extends HeroCardLoadout {
-  pursuit?: { fleetId: string; target: string; until: number; goal: FleetResume };
+  pursuit?: { fleetId: string; target: string; until: number; legacy?: true };
   id: string;
   owner: PlayerId;
   /** SEAT identity of a main hero — the callsign the player signed in with, or the
@@ -1752,6 +1760,8 @@ export interface PlanetSnapshot {
   buildings: BuildingInstance[];
   terrain?: string;
   planetType?: string;
+  /** Identified remains of Annihilation. Natural dead worlds and old saves omit it. */
+  annihilated?: true;
   /** Province type (`kind`) at snapshot time — so a remembered node renders its
    *  last-known appearance, and an unseen node never leaks its true kind. */
   kind?: string;
@@ -1761,15 +1771,19 @@ export interface PlanetSnapshot {
 /** One player's memory: last-known snapshot per world they have ever identified. */
 export type FogMemory = Record<PlanetId, PlanetSnapshot>;
 
-/** The type of a province as a ship found it on crossing its border: no owner, garrison
- *  or buildings — those take a scan (`PlanetSnapshot`). */
-export interface ProvinceSurvey {
+/** A border label is not a scan of the central object. Only a visit charts the exits. */
+export type ProvinceSurvey = {
+  borderKind: string;
+  kind?: never; terrain?: never; planetType?: never; visited?: never; at?: never;
+} | {
+  borderKind?: never;
+  visited?: true;
   kind?: string;
   terrain?: string;
   planetType?: string;
-  /** Simulation time (ms) of the last crossing. */
+  /** Simulation time (ms) of the object observation or classic crossing. */
   at: number;
-}
+};
 
 /** Правила дерева технологий матча (PVR-6.17). */
 export interface TechRules {

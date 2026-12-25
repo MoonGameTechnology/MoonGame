@@ -65,8 +65,8 @@ play the **actual game client** — the map, the HUD, the whole console — as a
 multiplayer session, use the game client dev server. It hosts the game client's _own_
 world (same `kernel` + `data` + `newGame()`), takes its seats from the map (the default
 `duel-1` has two chairs; a match created from the browser can pick any of the six maps,
-2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. Empty seats are
-driven by server AI after the reconnect grace window.
+2–50 chairs), and **serves the game HTML at `/`** so peers need no file at all. While entry is open, free seats develop and fortify their capitals
+without reserving a place or creating a bot account.
 
 ### One command to host
 
@@ -243,9 +243,18 @@ first failing step:
 The Iron Order model: a session's world clock starts when the server CREATES the
 session and never freezes — there is no lobby, no host role and no Start press.
 However you connect, you land in the live world (the match browser shows which
-game day each session is on). Empty/offline chairs are driven by server AI after
-their reconnect grace window; a claimed chair goes back to its player the moment
-they return.
+game day each session is on). Until a seat is claimed, the host places at most one order per two game hours.
+It pays normal prices, keeps at least half of each resource per order and improves five
+economic buildings up to level 2. At the capital it can research field fortifications
+and militia training, build one level 1 fort and barracks and train one militia at a time.
+The garrison target scales with local development within the strength of seven to eight
+militia. Existing ground troops and the fort's defenders count toward it. Orders use
+ordinary timers and survive handover along with the remaining balance and units.
+
+For confirmed human seats the host waits five real days from the last disconnect in
+this match. The same helper then runs until the owner reconnects. Every subsequent
+disconnect starts a fresh interval. The deadline survives restarts through the server's
+match clock and is independent of simulation speed. Corporate battles keep their own rules.
 
 ### Net mode: one rule set
 
@@ -256,8 +265,8 @@ list, `GAME_MODULES`), so a rule that works offline works on the server:
   it on arrival — a kernel rule (`captureOnArrival`), not a client shortcut.
 - **Builds:** the build queue lives in the core (`construction.queued` / `construction.started`),
   so a queued order keeps running while the player is offline.
-- **Server AI fills empty chairs** after a reconnect grace period; a live player always
-  commands their own chair unless they explicitly delegate it to the Steward.
+- **Capital defense** never moves troops, starts wars, signs treaties or spends premium items.
+  A live player commands their own seat unless they explicitly delegate it to the Steward.
 
 ## Preparing for a live multiplayer test
 
@@ -335,7 +344,7 @@ seats N players — each gets a homeworld (spread around the neutral `nexus`) an
 ### Accounts on the playable path (SES-2.5)
 
 With `AUTH_JWT_SECRET` set, the game client host runs the FULL account flow — the same
-SE-1.x contour as the production entry: `POST /auth/register` / `/auth/login` (scrypt
+SE-1.x contour as the production entry: `POST /auth/register` / `/auth/login` (Argon2id
 hashes, uniform 401 + decoy timing, per-IP rate limit) hand out a session JWT (days);
 `GET /matches/:id/join` (Bearer) exchanges it for a short-lived join token (15 min);
 the WS handshake then requires `?token=` and REFUSES the nick/ticket dev handshakes.
@@ -364,8 +373,7 @@ named and narrow. Set `ADMIN_LOGINS=alice,bob` (alongside `AUTH_JWT_SECRET`) and
 serves a SEPARATE admin client at `/admin`: sign in with a normal account, see who holds
 each seat (callsign, confirmed, online), and take a seat back. The kicked player's socket
 closes with an `E_KICKED` frame instead of a silent drop, their empire stays on the map
-under the substitute AI, and the freed chair is claimable again — a newcomer who takes it
-inherits the empire. Every kick is logged with the admin's login. Each listed login is
+and a newcomer can claim the freed seat while entry is open, inheriting the empire. Every kick is logged with the admin's login. Each listed login is
 bound to its account id when the server starts; a login registered later commands nothing
 until the next start. With `ADMIN_LOGINS` unset, none of those routes and no `/admin` page
 exist at all.
@@ -423,3 +431,27 @@ Broadcasts are entity-level deltas (changed entities per collection + removed id
 - **Action gate:** ✅ `@void/action-layer` is wired (`MatchRoom.gate`, `GATE=1`): `action.v1` envelopes pass validate → payload schema → authorize → dedup → sequence before the reducer, and bare `action` is refused on a gated room. ✅ the client sends envelopes: `MultiplayerClient` flips to `action.v1` on the `welcome.gated` handshake (strict per-session `clientSeq`, reset on reconnect).
 - **Diffs:** ✅ deltas are sent (full snapshots only on join/resync). Reconnect works via the `welcome`/`state` full snapshot.
 - **Queues:** JavaScript message handling is serialized in one process (per-room actor mailbox on the committed path). ✅ a multi-match registry hosts N isolated matches per process (`RoomRegistry`/`LazyRoomRegistry` with hibernation). ⚠️ multi-instance deployment still needs DB optimistic locking / a cross-process per-match queue.
+
+### Password migration and auth process
+
+The default game host with PostgreSQL starts `auth-service.mjs` over private
+IPC and waits for readiness. The service runs registration, login, reset, session
+renewal and OAuth with its own event loop and a pool of up to four connections.
+The parent validates game sessions and join tickets and closes revoked connections.
+Both processes share the container, database role and signing secret. The in-memory
+test host mounts the same routes in process.
+
+New passwords use Argon2id v19, 32 MiB, three iterations, one lane and a fresh
+16-byte salt. A successful legacy login upgrades scrypt with a conditional update.
+Concurrent password changes take precedence. The changed fingerprint expires old
+sessions, join tickets and reset links. Dormant accounts keep their existing hash.
+After the first Argon2id write, roll back only to a build that can verify both
+formats. Never restore an older password table to undo an application rollout.
+
+The service runs one password derivation at a time with 16 waiting slots and a
+30 ms pause between queued jobs. Overload returns HTTP 503 with Retry-After.
+On a service exit the gateway fails pending requests and restarts the process
+after three seconds. Pending registration challenges and in-memory rate counters
+reset on restart. The game loop and existing sockets stay in the parent.
+
+The [isolated deployment](../deploy/auth.md) uses a separate container, mTLS, Ed25519 session signatures and a dedicated password database.

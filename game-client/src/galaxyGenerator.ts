@@ -14,6 +14,7 @@ import { RING_OF } from '../../decisions/celestialRing';
 import { data } from './gameData';
 import { regionKey } from '../../decisions/regionName';
 import { MAPGEN, biomeOf, pickField } from './mapgenCatalog';
+import { explorationRegions } from './explorationRegions';
 import { makeReshuffleCandidate } from './galaxyReshuffle';
 import duelKit from '../../data/maps/duel-1.json';
 import ffaKit from '../../data/maps/ffa-4.json';
@@ -22,9 +23,6 @@ import team3Kit from '../../data/maps/team-3v3.json';
 import ffa20Kit from '../../data/maps/ffa-20.json';
 import ffa50Kit from '../../data/maps/ffa-50.json';
 
-/** Sector Zero's archive leaves the two large FFA maps out (`mapCatalog.ts`, YAG-1.1c). */
-declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
-const LARGE_KITS = typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__;
 
 /** Boards the generator builds (`data/mapgen.json` → boards). Each reuses a published map
  *  as its kit — sides, start kit, rules and inhabitants; that map is also the fallback for
@@ -38,7 +36,8 @@ const KIT_JSON: Record<string, unknown> = {
   'ffa-4': ffaKit,
   'team-2v2': team2Kit,
   'team-3v3': team3Kit,
-  ...(LARGE_KITS ? {} : { 'ffa-20': ffa20Kit, 'ffa-50': ffa50Kit }),
+  'ffa-20': ffa20Kit,
+  'ffa-50': ffa50Kit,
 };
 const kits = new Map<string, MatchMap>();
 export function kitOf(id: string): MatchMap {
@@ -75,9 +74,6 @@ export const OPEN_SPREAD = 1.15;
 export const INHABITANT_SPREAD = 1.25;
 /** Range of the galaxy radius against the reference board. */
 export const PROVINCE_SCALE = [0.88, 1.12] as const;
-/** Province corridor of a board (`data/mapgen.json`); a layout outside is a bad roll. */
-export const provincesOf = (id: GeneratedMap): readonly [number, number] =>
-  MAPGEN.boards[id]!.provinces;
 const OPEN: Axial[] = [
   [0, 0],
   [1, 0],
@@ -833,7 +829,11 @@ function addRegionalJunctions(layout: FfaLayout, state: GameState): void {
  * so an unlucky match can still start. */
 export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
   // A reshuffled published map keeps the authored roads and distances by construction.
-  if (MAPGEN.boards[id]!.layout === 'reshuffle') return makeReshuffleCandidate(id, seed);
+  if (MAPGEN.boards[id]!.layout === 'reshuffle') {
+    const layout = makeReshuffleCandidate(id, seed);
+    explorationRegions(layout.map, true);
+    return layout;
+  }
   const derived = (base: string, n: number) =>
     Array.from({ length: n }, (_, i) => base + '/' + (i + 1));
   const candidates = [seed, ...derived(seed, 7), 'catalogue', ...derived('catalogue', 7)];
@@ -841,6 +841,7 @@ export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
     const layout = makeCandidate(id, candidate);
     if (!layout) continue;
     const { map } = layout;
+    explorationRegions(map, false);
     const slots = Object.fromEntries(
       Object.keys(map.slots).map((k) => [k, { playerId: k + '_pilot' }]),
     );

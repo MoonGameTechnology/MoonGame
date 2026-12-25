@@ -19,7 +19,6 @@ const SRC = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
 // Флаги сети, сокет и дозвон — у владельца сетевого цикла (REFM-216), дверь выхода — его.
 const NETS = readFileSync(new URL('./netSession.ts', import.meta.url), 'utf8');
 // Вход в Sector Zero — у оболочки (REFM-211); выход из прежнего мира — её хук в `main.ts`.
-const SHELL = readFileSync(new URL('./sectorZeroShell.ts', import.meta.url), 'utf8');
 // Путь в соло из обозревателя — у его владельца (REFM-217); дверь выхода ему даёт `main.ts`.
 const BROWSER = readFileSync(new URL('./matchBrowser.ts', import.meta.url), 'utf8');
 // Дверь выхода, ⌂ и уход с итогового экрана — у жизненного цикла матча (REFM-219).
@@ -45,12 +44,6 @@ describe('REFM-205 — выход из партии одной дверью', ()
     );
     expect(SRC, 'итоговый экран').toContain('  onLeave: leaveFromEnd,');
     expect(body('leaveFromEnd', LIFE), 'итоговый экран').toContain('leaveMatch();');
-    const enter =
-      new RegExp(`function openSectorZero\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n\\}`).exec(SHELL)?.[1] ??
-      '';
-    expect(enter, 'вход в Sector Zero').toContain('game.leaveWorld();');
-    const leaveWorld = /leaveWorld: \(\) => \{([\s\S]*?)\n {2}\},/.exec(SRC)?.[1] ?? '';
-    expect(leaveWorld, 'вход в Sector Zero').toContain('leaveMatch();');
   });
 
   it('флаги выхода из сети пишет только дверь', () => {
@@ -79,12 +72,11 @@ describe('REFM-205 — выход из партии одной дверью', ()
     );
   });
 
-  it('выход сохраняет забег, останавливает мир, гасит гайд и первые цели', () => {
+  it('выход останавливает мир, гасит гайд и первые цели', () => {
     const exit = body('leaveMatch', LIFE);
     // Мир встаёт хуком: темп — состояние `main.ts`.
     expect(SRC).toMatch(/halt: \(\) => \{\n\s+speed = 0;\n\s+\},/);
     for (const step of [
-      'saveRun();',
       'game.halt();',
       'leaveNetwork();',
       'stopFirstGoals();',

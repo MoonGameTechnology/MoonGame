@@ -1529,6 +1529,7 @@ export const GameModeDefSchema = z.object({
 export const MarketDefSchema = z
   .object({
     goods: z.array(z.string()).default([]),
+    maxPriceFactor: z.number().finite().min(1).optional(),
     minUnitPrices: z.record(z.string(), z.number().finite().min(1)).optional(),
   })
   .strict();
@@ -1627,9 +1628,6 @@ export const GameDataSchema = z.object({
   timeValue: TimeValueDefSchema.prefault({}),
 });
 
-export type MarketDef = z.infer<typeof MarketDefSchema>;
-export type VeteranDef = z.infer<typeof VeteranDefSchema>;
-export type PromotionDef = z.infer<typeof PromotionDefSchema>;
 export type ResourceBag = z.infer<typeof ResourceBagSchema>;
 export type UnitStats = z.infer<typeof UnitStatsSchema>;
 export type UnitDef = z.infer<typeof UnitDefSchema>;

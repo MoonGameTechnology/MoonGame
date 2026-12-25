@@ -11,7 +11,7 @@ import type { GameModule } from '../kernel/module';
 import { scoutedAll } from '../testkit/spies';
 
 // SPY-23 (owner's resolution 2026-11-10): a spy flies to its world, works there, waits for
-// orders when it cannot, and always comes home to the capital.
+// orders after a covert operation, and flies home on recall or exposure.
 
 const data: GameData = parseGameData({
   version: '0.1.0',
@@ -161,7 +161,7 @@ describe('SPY-23 — to the world, the deed, and home', () => {
     ]);
   });
 
-  it('flies there, works 12 h after arrival, then flies back to the capital and rests', () => {
+  it('works on site again without a new trip, and only flies home on recall', () => {
     const k = kernel(sure, unseen);
     const sent = ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0)));
     expect(sent.state.players.p1!.resources.credits).toBe(50_000 - SPY_OP_COST.relocate); // paid up front
@@ -204,15 +204,22 @@ describe('SPY-23 — to the world, the deed, and home', () => {
 
     const done = advance(k, there.state, H_E + WORK);
     expect(ofType(done.events, 'espionage.succeeded')).toHaveLength(1);
-    // home is the same way back
-    expect(spy1(done.state)).toMatchObject({
+    expect(spy1(done.state)).toMatchObject({ state: 'wait', location: 'E' });
+    expect(spy1(done.state)?.op).toBeUndefined();
+    const next = ok(k.applyAction(done.state, order('E', 'sabotage', 1), ctx(H_E + WORK)));
+    expect(spy1(next.state)).toMatchObject({ state: 'work', location: 'E', op: 'sabotage' });
+    expect(spy1(next.state)?.mission).not.toBe(spy1(done.state)?.mission);
+    expect(next.state.players.p1!.resources.credits).toBeLessThan(done.state.players.p1!.resources.credits!);
+
+    const recall = ok(k.applyAction(done.state, act('p1', 'espionage.cancel', { spyId: 1 }), ctx(H_E + WORK)));
+    expect(spy1(recall.state)).toMatchObject({
       state: 'return',
       location: 'H',
       from: 'E',
       arrivesAt: H_E + WORK + H_E,
     });
 
-    const home = advance(k, done.state, H_E + WORK + H_E);
+    const home = advance(k, recall.state, H_E + WORK + H_E);
     expect(spy1(home.state)).toMatchObject({ state: 'rest', location: 'H' });
     expect(spy1(home.state)).not.toHaveProperty('op');
     expect(ofType(home.events, 'espionage.home')[0]!.payload).toEqual({
@@ -365,8 +372,9 @@ describe('SPY-23 — the capital moves, or falls', () => {
     const landed = advance(k, ok(k.applyAction(baseState(), order('E', 'relocate'), ctx(0))).state, H_E);
     const theft = ok(k.applyAction(landed.state, order('E', 'theft'), ctx(H_E)));
     const done = advance(k, theft.state, H_E + WORK);
+    const back = ok(k.applyAction(done.state, act('p1', 'espionage.cancel', { spyId: 1 }), ctx(H_E + WORK)));
     const moved = ok(
-      k.applyAction(done.state, act('p1', 'capital.designate', { planetId: 'G' }), ctx(H_E + WORK)),
+      k.applyAction(back.state, act('p1', 'capital.designate', { planetId: 'G' }), ctx(H_E + WORK)),
     );
     const atOld = advance(k, moved.state, H_E + WORK + H_E);
     const H_G = Math.round((640 / SPY_SPEED) * HOUR);

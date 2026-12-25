@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { originOf, ownedDefIds, parseArsenalItems } from './arsenal';
+import { originOf, parseArsenalItems } from './arsenal';
 import type { ArsenalItem } from '../../packages/shared-core/src/index';
 
 const hull: ArsenalItem = {
@@ -32,13 +32,6 @@ const module2: ArsenalItem = {
   acquiredAt: 0,
 };
 const all = [hull, module1, module2];
-
-describe('arsenal witryna — owned defIds', () => {
-  it('ownedDefIds narrows to one kind, deduped', () => {
-    expect(ownedDefIds(all, 'hull')).toEqual(new Set(['cruiser']));
-    expect(ownedDefIds(all, 'module')).toEqual(new Set(['laser', 'command']));
-  });
-});
 
 describe('arsenal witryna — origin lookup (LARS-4)', () => {
   it('finds the origin of a defId the cache has', () => {

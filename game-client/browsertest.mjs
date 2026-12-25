@@ -168,8 +168,8 @@ try {
   }
   // 2. The welcome card must render its localized controls — catches a boot chain
   //    that dies silently and leaves an empty shell (and missing i18n).
-  else if (!/New Commander|Новый командир/.test(snapshot)) {
-    failure = 'экран входа пуст: нет кнопки «Новый командир» (boot-цепочка или локализация)';
+  else if (!/Create account|Создать аккаунт/.test(snapshot) || !/Sign in|Уже играю/.test(snapshot)) {
+    failure = 'на экране входа должны быть «Создать аккаунт» и «Уже играю»';
   }
   // 3. Any console error is a finding — the host answers /auth/status, so a healthy
   //    boot prints nothing at all.

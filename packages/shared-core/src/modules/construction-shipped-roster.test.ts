@@ -78,6 +78,7 @@ function hosts(kind: string): string[] {
  * below fails — the same "no silent inheritance" the table gives province types.
  */
 const SELF_RESTRICTED = [
+  'crystal_extractor',
   'metal_station', // owner decision 3: dead worlds / asteroids / fortresses
   // The fortress CORE (owner decision 18): `onlyOn: []` — "raised nowhere" by hand. It
   // appears only with the fortress itself, placed by `station.deploy`. Without this the
@@ -110,6 +111,9 @@ const EXPECTED: Record<string, string[] | null> = {
   // density is what makes it slow and rich, not what makes it buildable differently.
   asteroid_cluster: ['metal_station'],
   nebula: [],
+  crystal_field: ['crystal_extractor'],
+  gravity_lens: [],
+  blind_veil: [],
   empty: [],
   debris_field: [],
   dead_world: ['metal_station'], // salvage rig only (AI-BAL-8)

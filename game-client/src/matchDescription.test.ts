@@ -24,6 +24,15 @@ const match: MatchRow = {
 };
 
 describe('match description', () => {
+  it('keeps press permission and day while hiding the paused card rule', () => {
+    const html = matchDescriptionHtml({ ...match, days: 0, entryTerms: { cards: false, press: true, speed: 4 } }, 'Map');
+    expect(html).not.toContain(t('entry.cards.off'));
+    expect(matchDescriptionHtml({ ...match, entryTerms: { cards: true, press: true, speed: 4 } }, 'Map'))
+      .not.toContain(t('entry.cards.on'));
+    expect(html).toContain(t('entry.press.on'));
+    expect(html).toContain(t('browser.day', { n: 1 }));
+    expect(matchDescriptionHtml(match, 'Map')).not.toContain(t('entry.press.off'));
+  });
   it.each([duel, ffa, retired])('draws the public layout of $id under the title', (map) => {
     const html = matchDescriptionHtml({ ...match, mapId: map.id }, 'Map');
     const preview = html.match(/<\/h2>(<svg .*?<\/svg>)<dl>/s)?.[1] ?? '';
@@ -65,7 +74,7 @@ describe('match description', () => {
     expect(html).not.toContain(tData('team_2v2'));
     expect(html).not.toContain(t('browser.description.mode'));
     // A running match is the normal state: only the day, no «идёт».
-    expect(html).toContain(`<dd>${t('browser.day', { n: 2 })}</dd>`);
+    expect(html).toContain(`<dd>${t('browser.day', { n: 3 })}</dd>`);
     // The label already says «entry»: the value names only its state.
     expect(html).toContain(t('browser.description.entry-left', { dur: fmtJoinWindow(2 * 3_600_000) }));
     expect(html).not.toContain(t('browser.join-window', { dur: fmtJoinWindow(2 * 3_600_000) }));
@@ -88,7 +97,7 @@ describe('match description', () => {
 
   it('an ended match says so next to its day', () => {
     const html = matchDescriptionHtml({ ...match, status: 'ended' }, 'Map');
-    expect(html).toContain(`${t('browser.day', { n: 2 })} · ${t('browser.finished')}`);
+    expect(html).toContain(`${t('browser.day', { n: 3 })} · ${t('browser.finished')}`);
   });
 
   it('the owner action sits next to Close only when given', () => {

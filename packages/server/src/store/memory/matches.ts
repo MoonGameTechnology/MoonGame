@@ -81,6 +81,7 @@ export class MemoryMatchStore implements MatchStore {
       return clone({
         ...snapshot,
         allowPress: prev ? prev.allowPress : snapshot.allowPress,
+        rosterBots: prev ? prev.rosterBots : snapshot.rosterBots,
         ...(prev?.name ? { name: prev.name } : {}),
         ...(prev?.creatorAccountId ? { creatorAccountId: prev.creatorAccountId } : {}),
         ...((snapshot.sessionProvinceOwners ?? prev?.sessionProvinceOwners)

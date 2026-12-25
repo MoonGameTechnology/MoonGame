@@ -79,7 +79,6 @@ Object.assign(env, {
   SEAT_LOCK: '1',
   TIME_SCALE: '3600',
   MATCHES: '1',
-  AI_GRACE_MS: '0',
   BOT_FILL_PERCENT: '0',
   BOT_ACTIVE_LIMIT: '0',
   ALLOWED_ORIGINS: base,
@@ -261,6 +260,10 @@ try {
     idleAt,
     'an ordinary unattended human seat must not get an expansion AI',
   );
+  // The other slot stays available but develops its capital even without spectators.
+  const helperOrder = (row) => row.match === match && row.kind === 'action' && row.playerId === 'p2' && row.ok;
+  const vacant = await until(async () => (await journal()).find(helperOrder), 'vacant seat development');
+  assert.match(vacant.type, /^building\.(construct|upgrade)$/);
   const welcome = await connect(match);
   assert.ok(welcome.state.players.p1.technologies.completed.includes('ai_stewardship'));
   await command(match, 'steward.delegate', {
@@ -278,14 +281,9 @@ try {
   );
   assert.equal((await request('/metrics')).connections, 0);
   assert.ok(issued.some((row) => !row.type.startsWith('steward.')));
-  assert.deepEqual(
-    (await journal()).filter(
-      (row) =>
-        row.match === match && row.kind === 'action' && row.playerId !== 'p1' && row.t >= offlineAt,
-    ),
-    [],
-    'the other human seat is not an autonomous bot',
-  );
+  for (const row of (await journal()).filter(helperOrder))
+    assert.ok(['building.construct', 'building.upgrade', 'unit.build', 'technology.research'].includes(row.type),
+      'only production and research for the capital, never sorties or diplomacy');
   console.log('Offline Steward orders OK');
 
   await connect(match);

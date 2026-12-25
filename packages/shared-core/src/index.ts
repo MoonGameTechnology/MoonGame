@@ -1,5 +1,6 @@
 export * from './util/heroSkillPreset';
 export * from './util/heroCardSkills';
+export { terminalCasualties } from './util/terminalCasualties';
 export { playablePlayerIds } from './state/playableSeats';
 /**
  * @void/shared-core — the deterministic, data-driven simulation core.
@@ -604,6 +605,7 @@ export {
   combatEfficiency,
   unitFormation,
   loadoutKey,
+  moduleValueKey,
   starsOf,
   rarityOf,
   takeFromStacks,
@@ -840,6 +842,9 @@ export {
   marketModule,
   isTradable,
   marketMinUnitPrice,
+  marketMaxUnitPrice,
+  marketOwnerEligible,
+  TRAINING_GUILD_ID,
   MARKET_COMMISSION,
   type MarketEmbargoCapability,
 } from './modules/market';
@@ -973,3 +978,5 @@ export { inspectBattle, type BattleReadout, type BattleModifier } from './state/
 // the same functions the core checks the price with (TEC-3.1).
 export { hasTimeValue, resourceCardHours, resourceForHours } from './util/timeValue';
 export { finishesFree, speedupLeftHours, speedupPrice, type QueueRef } from './util/speedup';
+
+export { pinChartCells } from './state/exploration';

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
+import { enterHubByAccount, launchBrowser, waitForApp, withDiagnostics } from './harnessKit.mjs';
 import { bundleNetserver } from './bundle-netserver.mjs';
 
 const names = JSON.parse(readFileSync('data/corpNames.json', 'utf8'));
@@ -80,12 +80,7 @@ try {
       await waitForApp(page);
       const signIn = async () => {
         if (await page.locator('#hub').isVisible()) return;
-        await page.locator('#cwpass').waitFor({ state: 'visible' });
-        if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
-        await page.fill('#cwnick', login);
-        await page.fill('#cwpass', password);
-        await page.click('#cwgo');
-        await page.locator('#hub').waitFor({ state: 'visible' });
+        await enterHubByAccount(page, login, password);
       };
       await signIn();
       // New accounts acknowledge their welcome award before navigating the hub.

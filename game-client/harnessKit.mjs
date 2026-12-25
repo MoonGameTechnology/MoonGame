@@ -88,7 +88,7 @@ export async function instrumentedGame(hooks, { page = 'void-dominion.html', sim
     format: 'iife',
     platform: 'browser',
     loader: { '.webp': 'dataurl', '.svg': 'dataurl' },
-    define: { __PLAYER_BUILD__: 'false', __SECTOR_ZERO_ONLY__: 'false' },
+    define: { __PLAYER_BUILD__: 'false' },
   });
   const built = builtPage(page).toString('utf8');
   // build.mjs кладёт ровно один известный инлайновый бандл в конец доверенной сборки —
@@ -100,25 +100,6 @@ export async function instrumentedGame(hooks, { page = 'void-dominion.html', sim
     '/': built.slice(0, start) + '<script src="/app.js"></script>' + built.slice(end + 9),
     '/app.js': { type: 'text/javascript', body: bundle.outputFiles[0].text },
   };
-}
-
-/**
- * Печать профиля Sector Zero (`YAG-4.4`) — ТА ЖЕ функция, что у игры
- * (`decisions/profileSeal.ts`): копия в роботе разошлась бы с игрой молча. Робот печатает
- * ею профиль, который кладёт в хранилище или облако как «честный». Модуль тянет ядро
- * импортами без расширений, и Node сам его не прочтёт — поэтому собираем esbuild'ом.
- */
-export async function profileSeal() {
-  const { build } = await import('esbuild');
-  const bundle = await build({
-    entryPoints: ['decisions/profileSeal.ts'],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'neutral',
-  });
-  const code = Buffer.from(bundle.outputFiles[0].text).toString('base64');
-  return import(`data:text/javascript;base64,${code}`);
 }
 
 /**
@@ -166,6 +147,17 @@ export async function waitForApp(page, { timeout = 15000 } = {}) {
   if (failed !== null) throw new Error(`игра не запустилась: ${failed}`);
 }
 
+// The password field is shown only once the player opens sign-in and the account
+// server has confirmed the mode. Either event can happen first.
+export async function enterHubByAccount(page, login, password) {
+  if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
+  await page.locator('#cwpass').waitFor({ state: 'visible' });
+  await page.fill('#cwnick', login);
+  await page.fill('#cwpass', password);
+  await page.click('#cwgo');
+  await page.locator('#hub').waitFor({ state: 'visible' });
+}
+
 /** Вход по позывному на локальном сервере без аккаунтов; общая дверь UI-харнесов. */
 export async function enterHubByCallsign(page, nick, tap = false) {
   const press = (el) => el[tap ? 'tap' : 'click']();
@@ -177,7 +169,7 @@ export async function enterHubByCallsign(page, nick, tap = false) {
 
 /**
  * Хаб → сетап → запуск соло-партии, с подтверждением «Заменить сохранённую партию?».
- * `fromWelcome` — начать с карточки входа («Новый командир»). `tap` — сенсорный ввод.
+ * `fromWelcome` — начать с карточки входа («Создать аккаунт»). `tap` — сенсорный ввод.
  */
 export async function enterSkirmish(page, { tap = false, fromWelcome = true } = {}) {
   const press = (id) => (tap ? page.locator('#' + id).tap() : page.locator('#' + id).click());

@@ -551,11 +551,11 @@ export function createMultiplayerServer(
     options.serviceWorker !== undefined || [...(options.assets?.keys() ?? [])].some(isWorkerAsset);
   // The single-file client changes every rebuild; never let a browser serve a stale
   // cached copy (else client fixes silently don't reach the player).
-  const serveDocument = (html: string, shopBanner = false) => {
+  const serveDocument = (html: string) => {
     // SE-7.1: политика документа — по хешам его же инлайновых блоков. Считаются ОДИН раз
     // на сборку документа: политика не может разъехаться с тем, что уходит игроку, а на
     // запрос ничего не считается.
-    const documentPolicy = { inline: inlineHashes(html), shopBanner };
+    const documentPolicy = { inline: inlineHashes(html) };
     // Encode the large self-contained document once. Writing the same Unicode
     // string concurrently makes Node flatten a fresh two-byte string per socket;
     // a login-page burst can exhaust the V8 heap before the container memory cap.
@@ -578,7 +578,7 @@ export function createMultiplayerServer(
     for (const route of doc.routes) app.get(route, serve);
   }
   if (indexHtml !== undefined) {
-    const serveIndex = serveDocument(indexHtml, true);
+    const serveIndex = serveDocument(indexHtml);
     app.get('/', serveIndex);
     app.get('/index.html', serveIndex);
     // ADDR-3: партия адресуется ПУТЁМ (`/game/<id>`), а не хвостом (`/?join=<id>`), —

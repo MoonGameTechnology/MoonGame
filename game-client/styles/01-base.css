@@ -4,7 +4,7 @@
      orange bolt / orchid chip — inherited everywhere a resource token appears */
   --rc-credits:#d9b872;--rc-metal:#bfc8dc;--rc-food:#8ccf96;--rc-energy:#f09a52;
   --rc-microelectronics:#d795cf;
-  /* Валюты Sector Zero (PVR-6.3, решение владельца 2026-09-23): несут смысл, как --rc-*.
+  /* Валюты (PVR-6.3, решение владельца 2026-09-23): несут смысл, как --rc-*.
      Суверены — донат, золото; Варранты — валюта магазина и кузни, фиолетовый; данные — cyan. */
   --cur-sovereigns:#f2c14e;--cur-warrants:#b48cff;--cur-data:#35d6e6;
   /* Редкость предмета (PVR-6.4) — лестница героев, hero-progression §0.2: простой зелёный,
@@ -50,13 +50,6 @@ body{margin:0;overflow:hidden;color:var(--ink);
 input,textarea{user-select:text;-webkit-user-select:text;}
 /* Clear optical projection: thin vector strokes stay sharp without a CRT overlay. */
 #map{position:fixed;inset:0;z-index:0;display:block;touch-action:none;}
-#sector-zero{position:fixed;inset:0;z-index:58;display:none;}
-
-/* Комикс главы (decisions/chapterComics.ts): поверх всего, кроме баннера обновления.
-   Остальные правила — в sector-zero.css. */
-#comic{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;
-  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  background:#01040a;}
 
 /* Map entry: a calm projection surface, actual work progress, original lore. */
 #maploading{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
@@ -87,19 +80,24 @@ body.app-booting > *{visibility:hidden!important;}
   margin:0;border:0;outline:none;padding:0;background:#000;color:#fff;overflow:hidden;}
 #startup-splash[open]{display:grid;place-items:center;}
 #startup-splash::backdrop{background:#000;}
-#startup-splash img{display:block;width:min(100%,100vh,540px);height:100%;object-fit:contain;}
+#startup-splash [hidden]{display:none;}
+#startup-splash :is(img,video){display:block;width:min(100%,100vh,540px);height:100%;object-fit:contain;}
+#startup-splash video::-webkit-media-controls,
+#startup-splash video::-webkit-media-controls-start-playback-button{display:none!important;}
+#startup-splash button{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
+  width:44px;height:44px;padding:0;border:1px solid #71cdd688;border-radius:50%;background:#08191ed9;color:#b3f4f4;}
+#startup-splash button svg{display:block;margin:auto;}
 body.app-startup-failed > :not(#startup-error):not(#dev-badge){display:none!important;}
 body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error){visibility:hidden!important;}
-/* AUD-29: the tab that lost Sector Zero to another tab looks like a stopped start, too. */
-#startup-error,#tab-taken,#server-wait{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;
+#startup-error,#server-wait{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:18px;padding:24px;
   padding-bottom:max(24px,env(safe-area-inset-bottom));background:#041016;
   color:var(--ink);text-align:center;overflow:auto;touch-action:pan-y;}
 #startup-error[hidden],#server-wait[hidden]{display:none;}
-#startup-error h1,#tab-taken h1,#server-wait h1{font-size:22px;line-height:1.3;margin:0;}
-#startup-error p,#tab-taken p,#server-wait p{max-width:440px;margin:0;font-size:15px;line-height:1.5;}
+#startup-error h1,#server-wait h1{font-size:22px;line-height:1.3;margin:0;}
+#startup-error p,#server-wait p{max-width:440px;margin:0;font-size:15px;line-height:1.5;}
 #startup-code{max-width:100%;overflow-wrap:anywhere;user-select:text;font-size:var(--fs-body);color:#9bb4c1;}
-#startup-retry,#tab-taken button,#server-wait button{min-width:160px;min-height:48px;padding:12px 20px;font:inherit;font-size:16px;
+#startup-retry,#server-wait button{min-width:160px;min-height:48px;padding:12px 20px;font:inherit;font-size:16px;
   color:var(--ink);background:#0c313b;border:1px solid var(--cyan);border-radius:10px;}
 #startup-retry:focus-visible,#server-wait button:focus-visible{outline:2px solid var(--ink);outline-offset:4px;}
 /* «Игра в разработке»: плашка видна на любом экране, но не ловит касания и не занимает
@@ -300,14 +298,6 @@ body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error
    Красный (--red) в этой палитре занят опасностью и с золотом не путается.
    Без пульсации: строка висит весь матч, мигающая угроза на полчаса утомляет и перестаёт
    читаться как сигнал вообще. */
-/* Задачи забега — мятный чип-кнопка панели (заказ владельца 2026-09-24). Мята, а не
-   красный волны и не золото Суверенов: задача — то, что игрок делает сам, и цвет её
-   меток на карте тот же. Стоит ПЕРЕД волной, чтобы на узком экране не уехать за край. */
-#devline .dl-missions{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:2px 10px;
-  border-radius:11px;cursor:pointer;color:#8ff5c8;font:700 var(--fs-body)/1.4 inherit;white-space:nowrap;
-  font-variant-numeric:tabular-nums;background:rgba(143,245,200,.1);border:1px solid rgba(143,245,200,.5);}
-#devline .dl-missions[aria-expanded="true"]{background:rgba(143,245,200,.22);border-color:#8ff5c8;}
-#devline .dl-missions i{font-style:normal;}
 /* BAL-19: планеты места и лимит управления — циан шапки; сверх лимита красный, как фишка
    «Вне управления» в окне мира. Стоит первым за часами: читается весь матч. */
 #devline .dl-control{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:2px 10px;
@@ -315,34 +305,27 @@ body.server-pending > :not(#server-wait):not(#startup-splash):not(#startup-error
   font-variant-numeric:tabular-nums;background:rgba(53,214,230,.08);border:1px solid rgba(53,214,230,.45);}
 #devline .dl-control.over{color:var(--red);background:rgba(255,90,77,.1);border-color:rgba(255,90,77,.55);}
 #devline .dl-control i{font-style:normal;}
-#controlpanel,
-#missionpanel{position:fixed;top:calc(var(--tbh) + 34px);right:18px;z-index:44;width:min(360px,calc(100vw - 24px));
+#controlpanel{position:fixed;top:calc(var(--tbh) + 34px);right:18px;z-index:44;width:min(360px,calc(100vw - 24px));
   max-height:min(60vh,420px);overflow:auto;padding:10px 12px;border-radius:12px;color:var(--ink);
   background:rgba(4,16,18,.98);border:1px solid rgba(143,245,200,.55);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 16px rgba(143,245,200,.12);}
-#missionpanel[hidden],#controlpanel[hidden]{display:none;}
-:is(#missionpanel,#controlpanel) .mp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#8ff5c8;
+#controlpanel[hidden]{display:none;}
+#controlpanel .mp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#8ff5c8;
   font-size:var(--fs-body);}
-:is(#missionpanel,#controlpanel) .mp-close{min-width:32px;min-height:32px;border-radius:6px;font-size:16px;}
-:is(#missionpanel,#controlpanel) .mp-hint{margin:2px 0 8px;color:var(--dim);font-size:var(--fs-caption);}
-:is(#missionpanel,#controlpanel) .mp-row{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:2px 8px;width:100%;
+#controlpanel .mp-close{min-width:32px;min-height:32px;border-radius:6px;font-size:16px;}
+#controlpanel .mp-hint{margin:2px 0 8px;color:var(--dim);font-size:var(--fs-caption);}
+#controlpanel .mp-row{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:2px 8px;width:100%;
   margin:0 0 6px;padding:8px 10px;border-radius:9px;text-align:left;font:inherit;font-size:var(--fs-body);color:var(--ink);
   background:rgba(143,245,200,.05);border:1px solid rgba(143,245,200,.22);}
-:is(#missionpanel,#controlpanel) button.mp-row{cursor:pointer;}
-:is(#missionpanel,#controlpanel) button.mp-row:hover{background:rgba(143,245,200,.12);border-color:rgba(143,245,200,.5);}
-:is(#missionpanel,#controlpanel) .mp-row.done{opacity:.7;}
-:is(#missionpanel,#controlpanel) .mp-row.failed{opacity:.6;border-color:rgba(255,90,77,.35);}
+#controlpanel button.mp-row{cursor:pointer;}
+#controlpanel button.mp-row:hover{background:rgba(143,245,200,.12);border-color:rgba(143,245,200,.5);}
 #controlpanel{max-height:min(70vh,560px);}
 #controlpanel .mp-row.out{border-color:rgba(255,90,77,.45);}
 #controlpanel .mp-go{grid-row:1;}
 #controlpanel .mp-state{grid-column:2;color:#ff8f86;font-size:var(--fs-caption);}
-:is(#missionpanel .mp-row.failed,#controlpanel .mp-row.out) :is(.mp-mark,.mp-prog){color:#ff8f86;}
-:is(#missionpanel,#controlpanel) .mp-mark{grid-row:1/3;font-style:normal;color:#8ff5c8;}
-:is(#missionpanel,#controlpanel) .mp-prog{color:#8ff5c8;font-variant-numeric:tabular-nums;}
-#missionpanel .mp-reward{grid-column:2;display:flex;gap:10px;font-size:var(--fs-caption);font-variant-numeric:tabular-nums;}
-#missionpanel .mp-reward i{font-style:normal;}
-#missionpanel .mp-reward .tw-data{color:var(--cur-data);}
-#missionpanel .mp-reward .tw-warrants{color:var(--cur-warrants);}
-:is(#missionpanel,#controlpanel) .mp-go{grid-column:3;font-size:var(--fs-caption);color:#8ff5c8;text-decoration:underline;text-underline-offset:2px;}
+#controlpanel .mp-row.out :is(.mp-mark,.mp-prog){color:#ff8f86;}
+#controlpanel .mp-mark{grid-row:1/3;font-style:normal;color:#8ff5c8;}
+#controlpanel .mp-prog{color:#8ff5c8;font-variant-numeric:tabular-nums;}
+#controlpanel .mp-go{grid-column:3;font-size:var(--fs-caption);color:#8ff5c8;text-decoration:underline;text-underline-offset:2px;}
 #devline .dl-wave .dl-short{display:none;}
 body.mobile-ui #devline .dl-wave .dl-full{display:none;}
 body.mobile-ui #devline .dl-wave .dl-short{display:inline;}
@@ -454,10 +437,6 @@ body.sheet-open #speedbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .spd .spddiv{width:1px;height:18px;background:var(--line-hi);margin:0 2px;}
 .spd .spdmini{min-width:26px;font-size:var(--fs-caption);opacity:.9;}
 .spd .sep{width:1px;height:18px;background:var(--line-hi);margin:0 4px;flex:0 0 auto;}
-/* забег Sector Zero (matchExits.ts, правило 6): только пауза и его темп — ‖ ▶ ▶▶, на ПК и
-   на телефоне (в дев-забеге ещё ▶▶▶). Множители сбили бы темп забега. */
-.spd.spd-run .spddiv,.spd.spd-run .spd-mult{display:none;}
-.spd.spd-run #spd-fast{display:inline-block;}
 /* один ряд множителей на ПК и телефоне (×1 ×10 ×100 ×3600): обёртка display:contents,
    и кнопки встают в ряд полосы скорости. */
 .spd .spd-mult{display:contents;}
@@ -606,6 +585,12 @@ body.sheet-open #cmdbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .holdmeter-note{font-size:var(--fs-caption);line-height:1.5;color:#a9bcc6;}
 .holdmeter-loading{color:var(--hold-color);}
 .holdmeter.over .holdmeter-head b,.holdmeter.over .holdmeter-note{color:#ff8b7e;}
+.fleet-cargo{width:100%;border-collapse:collapse;font-size:var(--fs-caption);font-variant-numeric:tabular-nums;line-height:1.35;}
+.fleet-cargo :is(th,td){font-weight:500;text-align:right;padding:3px 0 3px 5px;white-space:nowrap;}
+.fleet-cargo th:first-child{text-align:left;padding-left:0;white-space:normal;overflow-wrap:anywhere;}
+.fleet-cargo thead,.fleet-cargo tr:last-child{color:var(--dim);}
+.fleet-cargo tbody tr{border-top:1px solid rgba(168,212,230,.14);}
+.fleet-cargo th i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;}
 .chip-gold{flex:0 0 auto;padding:3px 8px;font-size:var(--fs-caption);cursor:pointer;color:#ffd76a;
   background:rgba(255,215,106,.08);border:1px solid rgba(255,215,106,.45);border-radius:4px;white-space:nowrap;}
 .chip-gold:hover{background:rgba(255,215,106,.18);box-shadow:0 0 8px rgba(255,215,106,.25);}
@@ -619,7 +604,15 @@ body.sheet-open #cmdbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .set-pals{flex-wrap:wrap;}
 .set-pal{padding:5px 10px;font-size:var(--fs-caption);cursor:pointer;color:var(--dim);
   background:rgba(53,214,230,.05);border:1px solid var(--line-hi);border-radius:4px;}
-.set-pal.on{color:var(--cyan);border-color:var(--cyan);background:rgba(53,214,230,.14);}
+.set-borders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.set-borders .set-pal{position:relative;font-size:var(--fs-body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-height:54px;padding:7px 3px;overflow-wrap:anywhere;line-height:1.2;}
+.set-borders svg{width:72px;max-width:95%;height:22px;color:var(--cyan);opacity:.62;}
+.set-borders [aria-pressed=true] svg{opacity:1;}
+.set-borders [aria-pressed=true]::after{content:"";position:absolute;top:6px;right:9px;
+  width:5px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.set-borders .set-pal:focus-visible{outline:2px solid var(--ink);outline-offset:1px;}
+.set-borders [aria-pressed=true],.set-pal.on{color:var(--cyan);border-color:var(--cyan);background:rgba(53,214,230,.14);}
 /* «Доход ресурсов: в час / в сутки» — выбор из двух значений, кнопки крупнее пресетов палитры. */
 .set-rate .set-pal{min-width:96px;min-height:36px;font-size:var(--fs-body);}
 .set-frame-rate{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 12px;
@@ -871,19 +864,6 @@ body.hub-open #codex{z-index:54;}
    Top-right under the top bar; z-32 above the HUD but below toasts/modals. */
 #goals{position:fixed;top:52px;right:14px;z-index:32;display:none;max-width:min(230px,60vw);}
 #goals.show{display:block;}
-#pirate-intro{position:fixed;top:calc(var(--tbh) + 78px);left:78px;z-index:32;
-  width:min(280px,80vw);padding:12px;background:rgba(4,16,22,.96);border:1px solid #a95e48;
-  border-radius:9px;color:var(--ink);font-size:var(--fs-body);line-height:1.5;}
-#pirate-intro[hidden]{display:none;}
-#pirate-intro .pe-title{color:#ffb399;display:block;padding-right:28px;}
-#pirate-intro .pe-copy{margin:8px 0 10px;}
-#pirate-intro .pe-close{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:5px;}
-#pirate-intro .pe-action{min-height:40px;width:100%;border:1px solid #a95e48;border-radius:5px;
-  background:#302128;color:var(--ink);font:inherit;cursor:pointer;}
-body.holo-ui #pirate-intro{left:84px;} /* правее колонки инструментов слева */
-@media(max-width:640px){#pirate-intro,body.holo-ui #pirate-intro{top:auto;left:auto;right:12px;
-  bottom:calc(112px + env(safe-area-inset-bottom,0px));}}
-body.aim-mode #pirate-intro,body.chain-mode #pirate-intro,body.sheet-open #pirate-intro{display:none;}
 #goals .gl-box{background:rgba(4,16,22,.94);border:1px solid var(--cyan-dim);border-radius:9px;overflow:hidden;
   box-shadow:0 4px 16px rgba(0,0,0,.45);}
 #goals .gl-head{display:flex;align-items:center;gap:7px;padding:7px 10px;background:rgba(53,214,230,.08);
@@ -945,11 +925,10 @@ body.aim-mode #pirate-intro,body.chain-mode #pirate-intro,body.sheet-open #pirat
 .rc-flow{font-size:18px;font-weight:700;text-align:center;padding:8px 0;font-variant-numeric:tabular-nums;}
 .rc-flow.pos{color:#7df0d0;}
 .rc-flow.neg{color:#ff6b6b;}
-.rc-market,.rc-trader{margin-top:12px;width:100%;padding:10px;cursor:pointer;border-radius:6px;border:1px solid var(--cyan);
+.rc-market{margin-top:12px;width:100%;padding:10px;cursor:pointer;border-radius:6px;border:1px solid var(--cyan);
   background:rgba(53,214,230,.12);color:var(--cyan);font:600 var(--fs-body) var(--sf-font);font-variant-numeric:tabular-nums;}
-.rc-market:active,.rc-trader:active{background:rgba(53,214,230,.22);}
+.rc-market:active:active{background:rgba(53,214,230,.22);}
 /* Пакет снабжения за Суверены (решение владельца 2026-09-24): золото — цвет валюты. */
-.rc-supply{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 0;font-size:var(--fs-body);}
 .rc-buy{margin-top:8px;width:100%;padding:10px;cursor:pointer;border-radius:6px;border:1px solid var(--cur-sovereigns);
   background:color-mix(in srgb,var(--cur-sovereigns) 14%,transparent);color:var(--cur-sovereigns);font:600 var(--fs-body)/1.3 system-ui,sans-serif;}
 .rc-buy:disabled{cursor:default;opacity:.45;}

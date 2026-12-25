@@ -180,7 +180,28 @@ describe('арсенал — имена и источники', () => {
   });
 });
 
+// Keep the full shelf tests for re-enabling, and exercise an old inventory during the pause.
+const release = vi.hoisted(() => ({ cards: true }));
+vi.mock('../../packages/protocol/src/matchPurchases', () => ({
+  get CONSUMABLE_CARDS_ENABLED() { return release.cards; },
+  MATCH_PURCHASES_ENABLED: false,
+}));
+
 describe('арсенал — список', () => {
+  it('на паузе скрыты раздел карточек, плитки и старые подробности', () => {
+    release.cards = false;
+    try {
+      const old = state({ view: withCards(), category: 'cards', tab: 'stock', stock: 'card_speed_1h' });
+      const html = arsenalHtml(old);
+      expect(html).not.toContain('data-ar-cat="cards"');
+      expect(html).not.toContain('data-ar-stock="card_');
+      expect(html).toContain('data-ar-cat="materials"');
+      expect(arsenalDetailHtml(old)).toBe('');
+    } finally {
+      release.cards = true;
+    }
+  });
+
   const cards = (): MetaEconomyView['materials'] => [
     { id: 'card_speed_1h', nameKey: 'meta.card.speed_1h', tradable: 3, soulbound: 2, card: { kind: 'speedup', hours: 1 } },
     { id: 'card_speed_15m', nameKey: 'meta.card.speed_15m', tradable: 0, soulbound: 0, card: { kind: 'speedup', hours: 0.25 } },
@@ -215,7 +236,7 @@ describe('арсенал — список', () => {
   it('шапка как у аукциона: поиск, подсказка и ряд разделов со счётом коллекции', () => {
     const html = arsenalHtml(state({ view: withCards() }));
     expect(html).toContain('<h2><small>Коллекция аккаунта</small>Арсенал</h2>');
-    expect(html).toContain('data-ar-search value="" placeholder="Модуль, корабль, герой или карточка"');
+    expect(html).toContain('data-ar-search value="" placeholder="Поиск по Арсеналу"');
     expect(html).toContain('Цифра в углу: сколько у вас.');
     const dock = html.slice(html.indexOf('<nav class="ar-cats"'));
     expect(dock.match(/data-ar-cat="([a-z]+)"/g)).toEqual(
@@ -296,7 +317,7 @@ describe('арсенал — список', () => {
       'data-ar-sign-in',
     );
     expect(arsenalHtml(state({ guest: true, view: null, category: 'cards' }))).toContain(
-      'Карточки и материалы видны после входа.',
+      'Материалы видны после входа.',
     );
   });
 
@@ -355,7 +376,10 @@ describe('арсенал — список', () => {
     const heroProgress = { commander: { stars: 2, skillRanks: { scan: 4 }, pursuitRank: 2 }, ravager: { stars: 0 } };
     const grid = arsenalHtml(state({ wide: false, heroProgress }));
     expect(tile(grid, 'data-ar-hero="commander"')).toContain('★★☆☆');
-    expect(tile(grid, 'data-ar-hero="ravager"')).toContain('☆☆☆');
+    const locked = tile(grid, 'data-ar-hero="ravager"');
+    expect(locked).toContain('data-access="locked"');
+    expect(locked).toContain('0/100');
+    expect(locked).not.toContain('☆☆☆');
     const skill = (id: string) => tile(grid, `data-ar-skill-info="${id}"`);
     expect(skill('pursuit')).toContain('Легендарный');
     expect(skill('pursuit')).toContain('Ранг II');
@@ -430,7 +454,7 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Мастерская');
     expect(html).toContain('Не хватает: Микросхемы управления 12.');
     expect(html).toContain(
-      'Шанс награды: 60% за 1-е место, 35% за 2–3-е, 20% за остальные. После 3 партий подряд без награды следующая даёт её наверняка.',
+      'Шанс получить любой предмет из набора — 60% за 1-е место, 35% за 2–3-е, 20% за остальные. После 3 партий подряд без награды следующая даёт её наверняка.',
     );
     expect(html).toContain('Уровень 10 даёт модуль на выбор из 3. Ваш уровень: 7 из 50.');
     expect(html).toContain('data-ar-auction');
@@ -495,9 +519,64 @@ describe('арсенал — подробности модуля', () => {
     expect(html).toContain('Копия одна.');
   });
 
+  it('показывает эффект звезды и редкости ещё до получения дубликатов', () => {
+    const base = {
+      itemId: crafted.itemId, grade: 0, rarity: 'unique', cap: 4, chance: 1,
+      misses: 0, pity: 0, ingredientIds: ['a'], binds: false, reason: 'E_MODULE_COPIES',
+    };
+    const html = arsenalDetailHtml(state({
+      module: crafted.defId, items: [crafted], view: view({ moduleUpgrades: [
+        { ...base, mode: 'stars', next: 1, warrants: 20 },
+        { ...base, mode: 'rarity', next: 'mythic', blueprint: 'mythic', blueprintOwned: 0, warrants: 0 },
+      ] }),
+    }));
+    expect(html).not.toContain(t('module.selected'));
+    expect(html).not.toContain('data-ar-select');
+    expect(html).toContain('щит · 7.5 → 7.58');
+    expect(html).toContain('60 мин → 59 мин 30 с');
+    expect(html).toContain('+0.5%/ч восстановление щита');
+    expect(html).toContain('★4 → ★5');
+    expect(html).toContain('Свободные дубликаты 1/3');
+    expect(html).toContain('3 дубликата и 1 чертёж следующей редкости');
+    expect(html).toContain('data-ar-mode="rarity" disabled');
+  });
+
+  it('предлагает выбор только между пригодными копиями одного модуля', () => {
+    const other = { ...crafted, itemId: 'other' };
+    const detail = (durability: number) => arsenalDetailHtml(state({
+      module: crafted.defId, items: [{ ...crafted, preferred: true }, { ...other, durability }],
+      view: view({ moduleUpgrades: [] }),
+    }));
+    expect(detail(0)).not.toContain(t('module.selected'));
+    expect(detail(0)).not.toContain('data-ar-select');
+    expect(detail(1)).toContain(t('module.selected'));
+    expect(detail(1)).toContain('data-ar-select="other"');
+  });
+
+  it('на пределе не предлагает несуществующую звезду или редкость', () => {
+    const item = { ...crafted, grade: 6, rarity: 'legendary' as const };
+    const cap = {
+      itemId: item.itemId, grade: 6, rarity: 'legendary', cap: 6, chance: 0,
+      next: null, warrants: 0, misses: 0, pity: 0, ingredientIds: [], binds: false, reason: 'E_MODULE_CAP',
+    };
+    const html = arsenalDetailHtml(state({
+      module: item.defId, items: [item], view: view({ moduleUpgrades: [
+        { ...cap, mode: 'stars' }, { ...cap, mode: 'rarity' },
+      ] }),
+    }));
+    expect(html).toContain('Звёзды 6/6');
+    expect(html).toContain('Достигнут предел');
+    expect(html).not.toContain('data-ar-upgrade');
+    expect(html).not.toContain('★7');
+    expect(html).not.toContain('Успех 0%');
+  });
+
   it('стартовый модуль не продаётся и не разбирается', () => {
     const html = arsenalDetailHtml(state({ module: 'cargo_bay' }));
     expect(html).toContain('Стартовый набор: модуль открыт навсегда');
+    expect(html).toContain(t('module.fixed-copy'));
+    expect(html).not.toContain('data-ar-upgrade');
+    expect(html).not.toContain('Чертежи редкости');
     expect(html).not.toContain('data-ar-sell');
     expect(html).not.toContain('data-ar-salvage');
   });

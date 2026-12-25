@@ -1,17 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  heroLoadoutInfo,
-  heroSlots,
-  HERO_GRADES,
-  HERO_ABILITIES,
-  HERO_ABILITY_IDS,
-  HERO_ROSTER_COUNT,
-  DEFAULT_HEROES,
-  type HeroGrade,
-  type HeroLoadout,
-} from './heroes';
-
-const load = (grade: HeroGrade, abilities: (string | null)[]): HeroLoadout => ({ name: 'h', grade, abilities });
+import { DEFAULT_HEROES, HERO_GRADES, heroSlots } from './heroes';
+import { data } from './gameData';
+import { DEFAULT_SETUP, newGame } from './matchSetup';
 
 describe('hero grades — module slots grow with rarity', () => {
   it('maps обычный 1 · редкий 2 · легендарный 3 · главный 4', () => {
@@ -23,66 +13,27 @@ describe('hero grades — module slots grow with rarity', () => {
   });
 });
 
-describe('hero roster model — loadout = grade slots ("modules") + base aura', () => {
-  it('resolves filled slots to abilities in order, reporting slots from the grade', () => {
-    const info = heroLoadoutInfo(load('rare', ['corridor', 'annihilate']));
-    expect(info.slots).toBe(2);
-    expect(info.count).toBe(2);
-    expect(info.abilities.map((a) => a.id)).toEqual(['corridor', 'annihilate']);
-  });
-
-  it('never counts more modules than the grade allows (over-cap slots ignored)', () => {
-    // A common hero (1 slot) carrying two ids only ever fields the first.
-    const info = heroLoadoutInfo(load('common', ['corridor', 'annihilate']));
-    expect(info.slots).toBe(1);
-    expect(info.count).toBe(1);
-    expect(info.abilities.map((a) => a.id)).toEqual(['corridor']);
-  });
-
-  it('skips empty / unknown slots (graceful)', () => {
-    expect(heroLoadoutInfo(load('rare', ['corridor', null])).count).toBe(1);
-    expect(heroLoadoutInfo(load('rare', ['nope', null])).count).toBe(0);
-  });
-
-  it('all catalog abilities are now engine-wired ⇒ nothing is flagged planned ("скоро")', () => {
-    expect(heroLoadoutInfo(load('rare', ['corridor', 'annihilate'])).planned).toBe(0);
-    expect(heroLoadoutInfo(load('rare', ['corridor', 'scan'])).planned).toBe(0); // scan → hero.effect.reveal
-  });
-
-  it('the live abilities are exactly the ones the engine implements (built-ins + heroEffects providers)', () => {
-    const live = HERO_ABILITY_IDS.filter((id) => HERO_ABILITIES[id]!.live).sort();
-    // corridor/annihilate = heroModule built-ins; rally/bulwark/recall/scan = hero.effect.* providers.
-    expect(live).toEqual(['annihilate', 'bulwark', 'corridor', 'rally', 'recall', 'scan']);
-  });
-
-  it('the default roster is the main hero + 3 others; the corridor slot waits for the tree', () => {
-    expect(DEFAULT_HEROES).toHaveLength(HERO_ROSTER_COUNT);
-    expect(DEFAULT_HEROES.filter((h) => h.grade === 'main')).toHaveLength(1); // exactly one main
-    for (const h of DEFAULT_HEROES) {
-      expect(h.abilities).toHaveLength(heroSlots(h.grade)); // one entry per grade slot
-      for (const id of h.abilities) if (id !== null) expect(HERO_ABILITIES[id]).toBeDefined();
-      expect(h.abilities).not.toContain('corridor'); // «Коридор» открывает узел дерева, не старт
-      // Слоты заполнены, КРОМЕ одного пустого у трансгуманистов: туда ляжет грант
-      // `overclocked_helm`, и бюджет слотов сойдётся ровно.
-      const empty = h.abilities.filter((a) => a === null).length;
-      expect(empty).toBeLessThanOrEqual(1);
-      expect(heroLoadoutInfo(h).count).toBe(heroSlots(h.grade) - empty);
+describe('стартовые способности героев', () => {
+  it('сверяет стартовые слоты с игровым каталогом и оставляет место для Коридора', () => {
+    expect(DEFAULT_HEROES).toHaveLength(4);
+    for (const { grade, abilities } of DEFAULT_HEROES) {
+      expect(abilities).toHaveLength(heroSlots(grade));
+      expect(abilities).not.toContain('corridor');
+      expect(abilities.filter((id) => id === null)).toHaveLength(grade === 'main' || grade === 'rare' ? 1 : 0);
+      for (const id of abilities) if (id !== null) expect(data.heroAbilities[id], id).toBeDefined();
     }
-    // Пустой слот есть ровно у тех двоих, кому дерево выдаёт коридор.
-    expect(DEFAULT_HEROES.filter((h) => h.abilities.includes(null)).map((h) => h.name)).toEqual([
-      'hero.arch.commander',
-      'hero.arch.vanguard',
-    ]);
+    expect(data.heroAbilities.corridor).toBeDefined();
   });
 
-  it('every ability in the pool carries complete, displayable metadata', () => {
-    for (const id of HERO_ABILITY_IDS) {
-      const a = HERO_ABILITIES[id]!;
-      expect(a.id).toBe(id);
-      expect(a.name.length).toBeGreaterThan(0);
-      expect(a.icon.length).toBeGreaterThan(0);
-      expect(a.desc.length).toBeGreaterThan(0);
-      expect(a.cooldownHours).toBeGreaterThan(0);
-    }
+  it('в партии пустые и неизвестные ячейки не вытесняют способности, редкость ограничивает оснащение', () => {
+    const state = newGame({
+      ...DEFAULT_SETUP,
+      heroes: [{ name: 'A', grade: 'rare', abilities: [null, 'missing', 'scan', 'rally', 'bulwark'] }],
+    });
+    const hero = state.heroes!['hero:p1:1']!;
+    expect(hero.abilities).toContain('bulwark');
+    expect(hero.abilities).not.toContain('missing');
+    // Врождённый навык авангарда занимает первый из двух слотов.
+    expect(hero.equipped).toEqual(['vanguard_impulse', 'scan']);
   });
 });

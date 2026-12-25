@@ -63,6 +63,8 @@ export function detect(events, now) {
   )) {
     if (row.at < now - WINDOW || row.at > now) continue;
     if (row.kind === 'security.edge') {
+      // Proxy and application can both return a denial. No client attribution.
+      if ([403, 405, 413, 415].includes(row.status)) add('edge-denials', 'global', row, 60000, 10);
       if (row.route === 'operator' && [401, 403, 404].includes(row.status))
         add('edge-probes', 'global', row, 60000, 5);
       continue;
@@ -368,6 +370,7 @@ export async function sample({
       'server-errors',
       'rate-limit',
       'edge-probes',
+      'edge-denials',
     ].includes(rule)
       ? 60000
       : rule === 'mixed-script-probes'

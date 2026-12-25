@@ -86,8 +86,7 @@ COPY edge.caddy /etc/caddy/security/edge.caddy
 COPY --from=builder /tmp/crs/crs-setup.conf.example /etc/caddy/security/crs/crs-setup.conf
 COPY --from=builder /tmp/crs/rules/ /etc/caddy/security/crs/rules/
 COPY waf.caddy /etc/caddy/security/waf.caddy
-COPY shop-banner.caddy /etc/caddy/shop-banner.caddy
-COPY shop-banner.html shop-vk-frame.html /usr/share/moongame/ads/
+COPY web-privacy.caddy /etc/caddy/web-privacy.caddy
 COPY server-wait.html server-wait.json /usr/share/moongame/
 
 # Проба живости (Trivy DS026). Та же, что уже стояла у сервиса в `docker-compose.tls.yml`

@@ -541,13 +541,13 @@ body.mobile-ui.phone-speed-open:not(.sheet-open, .aim-mode, .chain-mode) #speedb
 body.mobile-ui #spd-ctl {
   display: contents;
 }
-body.mobile-ui #speedbar:not(.spd-run) .spd-mult {
+body.mobile-ui #speedbar .spd-mult {
   display: flex;
   gap: 5px;
 }
 body.mobile-ui
   #speedbar
-  :is(#spd-pause, #spd-play, #spd-fast, #spd-dev, .spd-mult, .spd-mult button) {
+  :is(#spd-pause, #spd-play, #spd-fast, .spd-mult, .spd-mult button) {
   flex: 1 1 0;
 }
 body.mobile-ui #speedbar :is(.sep, .spddiv, #tomenu) {
@@ -825,9 +825,6 @@ body.mobile-ui:is(.sheet-open, :has(#mobile-sheet.choosing), .aim-mode, .chain-m
   body.mobile-ui #goals {
     bottom: calc(120px + var(--phone-navh));
   }
-  body.mobile-ui #pirate-intro {
-    bottom: calc(112px + var(--phone-navh));
-  }
 }
 /* Вводная «впервые» (UIX-8.1) — над нижней панелью: панель остаётся видна и нажимается. */
 body.mobile-ui #intro {
@@ -845,8 +842,6 @@ body.mobile-ui
     #playercard,
     #settings,
     #corp,
-    #trader,
-    #ally,
     #rescard,
     #recap,
     #pingpanel,
@@ -920,10 +915,10 @@ body.mobile-ui
 body.mobile-ui #toasts {
   top: calc(var(--tbh) + 56px + env(safe-area-inset-top));
 }
-body.mobile-ui :is(#missionpanel, #controlpanel) {
+body.mobile-ui #controlpanel {
   top: calc(var(--tbh) + 52px + env(safe-area-inset-top));
 }
-body.mobile-ui :is(#missionpanel, #controlpanel) .mp-close {
+body.mobile-ui #controlpanel .mp-close {
   min-width: 44px;
   min-height: 44px;
 }

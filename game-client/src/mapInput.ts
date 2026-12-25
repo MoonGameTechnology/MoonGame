@@ -17,6 +17,7 @@
  * пингов, окно боя, отход из боя, эскадры и слой карты модуль получает хуками
  * `initMapInput(host)`.
  */
+import { badgeHit, showGaugeTip, dismissGaugeTip } from './fleetBadges';
 import type {
   Fleet,
   GameState,
@@ -26,7 +27,7 @@ import type {
 } from '../../packages/shared-core/src/index';
 import { knownClosed } from '../../packages/shared-core/src/index';
 import { rallyPin } from './mapOverlays';
-import { isMissileFleet, isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
+import { isOrdnanceFleet } from '../../packages/shared-core/src/state/ordnance';
 import { t } from '../../localization/runtime';
 import {
   elasticCam as camElasticCam,
@@ -34,7 +35,6 @@ import {
   pinchAt as camPinchAt,
 } from '../../packages/client/src/camera';
 import {
-  allyOrder,
   patrolShuttle,
   redirectSquadron,
   relocateAloft,
@@ -51,11 +51,9 @@ import {
   mergeAnchors,
   ownFleets,
 } from '../../decisions/aimTargets';
-import { linkedAlly } from '../../decisions/allyPanel';
 import { armedTap } from '../../decisions/armedTap';
 import { battleAtTap } from '../../decisions/battleTap';
 import { battleScreenPoint } from './roadClash';
-import { captiveAtRisk } from '../../decisions/captive';
 // REFM-199: что означает ЕДУЩИЙ палец — брат `aimGesture.ts` (тот про отпускание).
 import { cameraFollows, dragIntent, marksDragged } from '../../decisions/dragIntent';
 import { isEmplacementFleet } from '../../decisions/emplacement';
@@ -84,7 +82,8 @@ import type { RelocateTarget } from '../../decisions/relocateTargets';
 import { tapOwner, tapRadius } from '../../decisions/tapPriority';
 import { rightClickAct } from '../../decisions/rightClick';
 import { chainMapTap, chainMode, enterChainMode } from './chainComposer';
-import { engageTarget, mobileOrderKind, stageMobileTarget } from './cmdActions';
+import { signalAt } from './mapRadar';
+import { engageSignal, engageTarget, mobileOrderKind, stageMobileTarget } from './cmdActions';
 import { battleAnchor, fleetAnchor, nearestLanePoint, selectedFleetIds } from './fleetGeometry';
 import {
   castHeroAbility,
@@ -99,7 +98,6 @@ import { pcUi } from './graphicsPrefs';
 import { tryShuttleWorld, orderMerge, tryAssaultGroup, tryMoveEdgeGroup, tryMoveGroup } from './groupOrders';
 import {
   aiming,
-  allyAim,
   arm,
   assaultAim,
   deselectFleets,
@@ -219,7 +217,10 @@ export function initMapInput(host: MapInputHost): void {
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('dblclick', () => defaultView());
   canvas.addEventListener('pointermove', hover);
-  canvas.addEventListener('pointerleave', () => canvas.classList.remove('cur-hot'));
+  canvas.addEventListener('pointerleave', ev => {
+    canvas.classList.remove('cur-hot');
+    if (ev.pointerType === 'mouse') dismissGaugeTip();
+  });
   canvas.addEventListener('contextmenu', rightClick);
 }
 
@@ -239,10 +240,6 @@ export function forgetAimPointer(): void {
 
 /** Рамка выделения в пикселях холста; `null` — рамки нет. Снаружи только читают. */
 export let selectionBox: { x1: number; y1: number; x2: number; y2: number } | null = null;
-
-/** Убежище пленного главы V (PVR-9.5), по которому уже предупредили: удар, губящий мир,
- *  по нему проходит со второго тапа (`captiveAtRisk`). Любой другой тап прицела сбрасывает. */
-let captiveWarned: string | null = null;
 
 /**
  * Тап взведённого прицела ЭСКАДРЫ В ВОЗДУХЕ (SHU-6.14): цели те же, что у взлёта из ангара
@@ -308,7 +305,6 @@ function currentTapOwner(): ReturnType<typeof tapOwner> {
     assaultAim,
     engageAim,
     strikeAim: !!strikeAim,
-    allyAim: !!allyAim,
     rallyAim: !!rallyAim,
     pickMode,
     aiming,
@@ -342,31 +338,6 @@ function rightClick(ev: MouseEvent): void {
   game.invalidatePanel();
 }
 
-// Tap/click selection at a screen point (drag-aware — see the pointer handlers).
-// ГЛАВА IV (PVR-7.5) — ПРИКАЗ СОЮЗНИКУ: «Охранять» ищет свой/союзный флот, «Атаковать» —
-// вражеский, потом мир; «Разведать» — мир. Цель судит ЯДРО (`ally.order`, отказ — `errText`).
-function allyOrderTap(kind: NonNullable<typeof allyAim>, mx: number, my: number, rFleet: number, rNode: number): void {
-  const s = game.world();
-  const ME = game.me();
-  const MAP = game.nodes();
-  drop('allyAim');
-  const ally = linkedAlly(s, ME);
-  // Цель — только видимый флот, как у «Атаки» и удара челноков (ревью #1411). Ракета
-  // (SM-3.7b) целью приказа не бывает (`ally.order`): тап по ней ищет мир под ней.
-  const fleets = Object.values(s.fleets).filter((f) => fleetSeen(f) && !isMissileFleet(f, data));
-  const pool =
-    kind === 'guard'
-      ? fleets.filter((f) => f.owner === ME || f.owner === ally)
-      : kind === 'attack'
-        ? hostileFleets(fleets, ME)
-        : [];
-  const hit = pool.length ? nearestHit(pool, fleetAnchor, mx, my, rFleet) : null;
-  const node = hit ? null : nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
-  if (!ally || (!hit && !node)) game.note(t('ally.pick-missed'));
-  else if (playerOrder(allyOrder(ME, ally, kind, hit ? { fleet: hit.id } : { planet: node!.id })))
-    game.note(t('ally.ordered'));
-  game.invalidatePanel();
-}
 // RALLY-1 — ТОЧКА СБОРА ВЗВЕДЕНА из панели мира: тап по другому миру ставит её (RALLY-2:
 // любой, кроме видимой закрытой территории). Закрытый мир и сам мир-верфь объясняются
 // правилом, промах снимает прицел с нотой.
@@ -497,7 +468,6 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
-  if (owner === 'ally-order' && allyAim) return allyOrderTap(allyAim, mx, my, rFleet, rNode);
   if (owner === 'rally-point' && rallyAim) return rallyTap(rallyAim, mx, my, rNode);
   if (owner === 'shuttle-strike' && strikeAim) return strikeTap(strikeAim, mx, my, rFleet, rNode);
   // «Отступить» взведено: тап по миру — точка отхода. Дорогу, право прохода и то, что флот
@@ -520,9 +490,6 @@ export function selectAt(mx: number, my: number) {
   if (owner === 'cast' && heroAim) {
     const cast = heroAim;
     const n = nearestHit(MAP, (nn) => world(nn), mx, my, rNode);
-    // Глава V: удар, уничтожающий мир, по убежищу с пленным — сперва предупреждение, и
-    // прицел остаётся взведённым; повторный тап по тому же миру — удар («Предупреждение
-    // показывается до опасного приказа, а не после удара», `docs/covenant-of-unity.md`).
     const kind = data.heroAbilities[cast.abilityId]?.type;
     if (kind === 'pursuit') {
       const foe = engageFoeAt(game.engageCandidates(), { x: mx, y: my }, rFleet, n?.id ?? null);
@@ -533,14 +500,6 @@ export function selectAt(mx: number, my: number) {
       return;
     }
     drop('heroAim');
-    const ruins = kind === 'annihilate' || kind === 'devour';
-    if (n && ruins && captiveAtRisk(s, n.id) && captiveWarned !== n.id) {
-      captiveWarned = n.id;
-      arm('heroAim', cast);
-      game.note(t('captive.warn-destroy'));
-      return;
-    }
-    captiveWarned = null;
     if (n) playerOrder(castHeroAbility(ME, cast.heroId, cast.abilityId, n.id));
     else game.note(t('hint.cast-cancelled'));
     game.invalidatePanel();
@@ -597,13 +556,7 @@ export function selectAt(mx: number, my: number) {
   /**
    * ATK-1. «Атака» наведена: следующий тап по ЧУЖОМУ флоту — приказ его атаковать.
    *
-   * Два случая, и оба выражаются уже существующими приказами ядра:
-   *  · цель стоит на ТОМ ЖЕ узле — `fleet.engage` немедленно (первый залп на самом
-   *    приказе, CMB-4);
-   *  · цель в другом месте — марш к её узлу. Отдельного «атаковать издалека» заводить
-   *    не нужно: ядро само сцепляет прибывший флот с враждебным на месте
-   *    (`engageFleets` на `fleet.arrived`), то есть марш И ЕСТЬ атака на расстоянии.
-   *
+   * У цели вступаем в бой. В пути отслеживаем видимый флот или засечку радара.
    * Промах (тап не по флоту) прицел СНИМАЕТ — в отличие от ШТУРМА, который промах
    * прощает: там цель это МИР, крупный и слипающийся в скоплениях, а здесь цель —
    * точка флота, и «не попал» почти всегда значит «передумал».
@@ -617,12 +570,14 @@ export function selectAt(mx: number, my: number) {
       rFleet,
       nearestHit(MAP, (n) => world(n), mx, my, rNode)?.id ?? null,
     );
+    const signal = !foe && signalAt(mx, my, rFleet);
     if (MOBILE) {
-      stageMobileTarget('engage', foe ? { kind: 'fleet', id: foe.id } : null);
+      stageMobileTarget('engage', foe ? { kind: 'fleet', id: foe.id } : signal ? { kind: 'signal', address: signal } : null);
       return;
     }
     drop('engageAim');
     game.invalidatePanel();
+    if (signal) return engageSignal(signal);
     if (!foe) {
       game.note(t('hint.engage-enemy-only'));
       return;
@@ -702,6 +657,13 @@ export function selectAt(mx: number, my: number) {
     game.invalidatePanel();
     return;
   }
+  const badge = badgeHit(mx, my, tapByTouch);
+  if (badge && s.fleets[badge.id] && fleetSeen(s.fleets[badge.id]!)) {
+    if (badge.index >= 0) showGaugeTip(badge, canvas, tapByTouch);
+    else if (additive) game.toggleFleetInSelection(badge.id);
+    else game.setFleetSelection([badge.id]);
+    return;
+  }
   plainTapSelect(game, mx, my, { rFleet, rNode, additive, touch: tapByTouch });
 }
 
@@ -774,11 +736,22 @@ const ptXY = (ev: { clientX: number; clientY: number }) =>
     game.vw(),
     game.vh(),
   );
+// A badge moves with its ship. Re-read both its hit box and the owner when a hold matures.
+function ownFleetAtPress(x: number, y: number, touch: boolean) {
+  const { fleets } = game.world();
+  const me = game.me();
+  const mine = (f: Fleet) => f.owner === me && !isOrdnanceFleet(f, data);
+  const badge = badgeHit(x, y, touch);
+  if (badge?.index === -1) {
+    const f = fleets[badge.id];
+    return f && mine(f) ? f : null;
+  }
+  return nearestHit(Object.values(fleets).filter(mine), fleetAnchor, x, y, pickRadius(touch));
+}
 function pointerDown(ev: PointerEvent): void {
+  dismissGaugeTip();
   // Правая кнопка мыши — не выбор и не рамка: её жест «Курс сюда» берёт `rightClick`.
   if (ev.pointerType === 'mouse' && ev.button === 2) return;
-  const s = game.world();
-  const ME = game.me();
   const MOBILE = game.mobile();
   flushPinch();
   holdCam(); // карта под пальцем: возврат от края встаёт, жест ведёт камеру дальше
@@ -792,13 +765,7 @@ function pointerDown(ev: PointerEvent): void {
     multiTouched = false; // новый жест — пока однопальцевый
     // Кто из троих претендентов забирает этот жест — решает `pressIntent.ts`
     // (REFM-55): там же правило «Shift над своим флотом — добор, а не рамка».
-    const overOwnFleet = !!nearestHit(
-      Object.values(s.fleets).filter((f) => f.owner === ME && !isOrdnanceFleet(f, data)),
-      fleetAnchor,
-      p.x,
-      p.y,
-      pickRadius(ev.pointerType === 'touch'),
-    );
+    const overOwnFleet = !!ownFleetAtPress(p.x, p.y, tapByTouch);
     const intent = pressIntent({
       touch: ev.pointerType === 'touch',
       shift: ev.shiftKey,
@@ -830,15 +797,7 @@ function pointerDown(ev: PointerEvent): void {
         if (!mapHold.matured) return;
         navigator.vibrate?.(25);
         // Мир и место — на момент созревания, а не нажатия: за это время мир мог смениться.
-        const mine = nearestHit(
-          Object.values(game.world().fleets).filter(
-            (f) => f.owner === game.me() && !isOrdnanceFleet(f, data),
-          ),
-          fleetAnchor,
-          p.x,
-          p.y,
-          24,
-        );
+        const mine = ownFleetAtPress(p.x, p.y, true);
         if (longPressAction(!!mine) === 'toggle-fleet') {
           game.toggleFleetInSelection(mine!.id); // add / drop from the group
         } else {
@@ -980,7 +939,12 @@ function hover(ev: PointerEvent): void {
   if (!game.mobile() || !mobileOrderKind()) aimPointer = ptXY(ev);
   // Курсор нагревается над миром или видимым флотом (`game-client/cursors.mjs`) — теми же
   // радиусами, что берёт клик мышью; пустота карты остаётся холодной.
-  if (ev.pointerType === 'mouse') canvas.classList.toggle('cur-hot', mapHotAt(ptXY(ev)));
+  if (ev.pointerType === 'mouse') {
+    const p = ptXY(ev);
+    const badge = !ev.buttons && currentTapOwner() === 'select' ? badgeHit(p.x, p.y, false) : null;
+    showGaugeTip(badge, canvas, false);
+    canvas.classList.toggle('cur-hot', !!badge || mapHotAt(p));
+  }
 }
 function mapHotAt(p: { x: number; y: number }): boolean {
   return (

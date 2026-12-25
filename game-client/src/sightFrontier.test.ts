@@ -3,7 +3,6 @@ import {
   SIGHT_TIERS,
   frontierLook,
   frontierOnScreen,
-  frontierShown,
   ownRingLook,
   ownRingShown,
   unionArcs,
@@ -201,15 +200,15 @@ describe('граница видимости — край объединения'
 
 describe('граница видимости — заходить ли в отрисовку', () => {
   it('БЕЗ РАДАРОВ ЭТАПА НЕТ: контур стоит оффскрин-канвы и блита каждый кадр', () => {
-    expect(frontierShown([])).toBe(false);
+    expect(unionArcs([], 0)).toEqual([]);
   });
 
   it('круги без площади — то же самое, что их отсутствие', () => {
-    expect(frontierShown([круг(0, 0, 0), круг(9, 9, -1)])).toBe(false);
+    expect(unionArcs([круг(0, 0, 0), круг(9, 9, -1)], 0)).toEqual([]);
   });
 
   it('хотя бы один живой круг — рисуем', () => {
-    expect(frontierShown([круг(0, 0, 0), круг(9, 9, 4)])).toBe(true);
+    expect(unionArcs([круг(0, 0, 0), круг(9, 9, 4)], 0)).toEqual([круг(9, 9, 4)]);
   });
 });
 

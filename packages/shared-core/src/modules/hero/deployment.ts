@@ -82,23 +82,37 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     h.emit('hero.respawned', { owner, heroId, fleetId, at });
   });
 
-  api.onAction('hero.demobilize', (action, h) => {
-    const { heroId } = action.payload as { heroId: string };
-    const hero = h.state.heroes?.[heroId];
-    if (!hero) return h.reject('E_NO_HERO');
-    if (hero.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+  // Safe at a friendly dock. A carrier in flight or carrying troops stays intact
+  // with no cast, passive, pursuit or command slot until the hero is unlocked.
+  api.on('seat.claimed', (event, h) => {
+    const { playerId } = event.payload as { playerId: string };
+    for (const hero of Object.values(h.state.heroes ?? {})) {
+      if (hero.owner !== playerId || hero.stars !== 0) continue;
+      if (hero.mobilization) {
+        const { target, paid } = hero.mobilization;
+        refund(h, hero, paid);
+        delete hero.mobilization;
+        h.emit('hero.mobilization.cancelled', { owner: hero.owner, heroId: hero.id });
+        if (h.state.planets[target]) h.emit('construction.queue.pump', { planetId: target, lane: 'mobilization' });
+      }
+      if (canDemobilizeHero(h.state, hero)) demobilize(h, hero);
+    }
+  });
+
+  // Only reconcile an unavailable hero when a new owner takes the seat.
+  function demobilize(h: HandlerContext, hero: Hero): void {
     const fleet = hero.fleetId ? h.state.fleets[hero.fleetId] : undefined;
-    if (!fleet || !fleet.location || !canDemobilizeHero(h.state, hero)) return h.reject('E_FLEET_BUSY');
+    if (!fleet?.location) return;
     const ship = fleet.units.findIndex(s => s.count === 1 && (s.heroId === hero.id ||
       (!hero.flagship && !s.heroId && s.unit === bodies.heroShipUnit(h, hero))));
-    if (ship < 0) return h.reject('E_NO_HERO');
+    if (ship < 0) return;
     fleet.units.splice(ship, 1);
     if (!fleet.units.length) delete h.state.fleets[fleet.id];
     hero.location = fleet.location;
     delete hero.fleetId;
     delete hero.alive;
-    h.emit('hero.demobilized', { owner: hero.owner, heroId, at: hero.location });
-  });
+    h.emit('hero.demobilized', { owner: hero.owner, heroId: hero.id, at: hero.location });
+  }
 
   api.onAction('hero.spawn', (action, h) => {
     const { heroId, at } = action.payload as { heroId?: string; at?: string };

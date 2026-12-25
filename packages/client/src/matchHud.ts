@@ -27,12 +27,9 @@ import {
   getStance,
   attackerOf,
   defenderOf,
-  effectiveStats,
   isForkSite,
   MAX_STEWARD_HOLD_POINTS,
   MS_PER_DAY,
-  previewBattle,
-  previewLossCount,
   stewardUnlocked,
   veteranFactor,
   veteranHull,
@@ -42,7 +39,6 @@ import type {
   BattleSide,
   BattleReadout,
   BattleId,
-  BattlePreviewSide,
   CombatantRef,
   Fleet,
   FleetId,
@@ -61,7 +57,8 @@ import { mergePlan } from '../../../decisions/mergeOrders';
 import { fleetMachinePlaces } from '../../../decisions/fleetHolds';
 import {
   canConfirmSplit,
-  cargoSplit,
+  fleetSplitCargo,
+  splitShipTake,
   normalizeSlotTake,
   shipTotals,
   splitSlots,
@@ -555,24 +552,9 @@ export function createSplitModel(
   if (!fleet || fleet.owner !== viewerId) return { ok: false, code: 'E_NO_FLEET' };
   if (fleet.movement || fleet.battleId) return { ok: false, code: 'E_FLEET_BUSY' };
 
-  const slots = splitSlots(fleet.units, fleet.landing ?? []);
+  const slots = splitSlots(fleet.units, fleet.landing ?? [], u => !!data.units[u]?.traits?.includes('hero'));
   const normalized = normalizeSlotTake(take, slots);
-  const cargo = cargoSplit(
-    slots,
-    normalized,
-    // Вместимость считается С НАЧИНКОЙ: грузовой модуль — ровно та причина, по которой
-    // два стека одного корпуса везут разное.
-    (unit, modules) => {
-      const def = data.units[unit];
-      if (!def) return 0;
-      return (
-        effectiveStats(def, { ...(modules ? { modules: [...modules] } : {}) }, data).cargoCapacity ??
-        0
-      );
-    },
-    (unit) => data.units[unit]?.stats.cargoSize ?? 1,
-    fleetMachinePlaces(state, fleet, data), // шаттлы остаются в исходном (SHU-5.1)
-  );
+  const cargo = fleetSplitCargo(slots, normalized, data, fleetMachinePlaces(state, fleet, data));
   const { takeTotal, total } = shipTotals(slots, normalized);
   return {
     ok: true,
@@ -607,14 +589,14 @@ export function resolveSplit(model: SplitModel): FleetIntent {
     // «трюм не сойдётся» — десант некуда девать.
     return { ok: false, code: model.cargo.fits ? 'E_BAD_SPLIT' : 'E_NO_CAPACITY' };
   }
-  const take: { unit: string; modules?: string[]; count: number }[] = [];
+  const take: ReturnType<typeof splitShipTake>[] = [];
   const takeLanding: { unit: string; count: number }[] = [];
   for (const row of model.rows) {
     if (row.take <= 0) continue;
     if (row.kind === 'ship') {
       // `modules` адресует КОНКРЕТНЫЙ стек (FSPLIT-1): без поля ядро возьмёт любой,
       // и «два крейсера» разъедутся с тем, что игрок отметил на экране.
-      take.push({ unit: row.unit, count: row.take, ...(row.modules ? { modules: [...row.modules] } : {}) });
+      take.push(splitShipTake(row, row.take));
     } else {
       takeLanding.push({ unit: row.unit, count: row.take });
     }
@@ -969,93 +951,4 @@ export function resolveBattleAction(action: BattleAction, model: BattleModel): B
     return { ok: false, code: 'E_CANNOT_RETREAT' };
   }
   return { ok: true, type: 'fleet.retreat', fleetId: model.retreatFleetId };
-}
-
-/* ─────────────────── Combat forecast — assault preview (G4) ──────────────────── */
-
-/** One side's forecast in the assault-preview panel — losses only (survivors are
- *  already visible via the selection/battle panels), plus the two numbers the
- *  copy thresholds on: how many units, and what hull-share is at stake. */
-export interface BattlePreviewSideView {
-  losses: SelectionStack[];
-  lossCount: number;
-  /** Share of this side's hull pool the forecast predicts lost, in [0,1]. */
-  damageFraction: number;
-}
-
-/** Render-ready «если атакую — что будет?» forecast (ONB-6/G4) for a fleet's
- *  landing force against the garrison of the world it is docked over. */
-export interface BattlePreviewModel {
-  kind: 'preview';
-  outcome: 'attacker' | 'defender' | 'stalemate';
-  roundsEst: number;
-  attacker: BattlePreviewSideView;
-  defender: BattlePreviewSideView;
-}
-
-/** Preview projection outcome: the forecast, or a stable error code. */
-export type BattlePreviewResult = ({ ok: true } & BattlePreviewModel) | { ok: false; code: string };
-
-function previewSideView(
-  side: BattlePreviewSide,
-  data: Pick<GameData, 'units'>,
-): BattlePreviewSideView {
-  return {
-    losses: toStacks(side.losses, data),
-    lossCount: previewLossCount(side),
-    damageFraction: side.damageFraction,
-  };
-}
-
-/**
- * Project the assault forecast for `fleetId`'s landing force against the garrison
- * of the world it is docked at — a thin render-ready wrapper over the core's pure
- * `previewBattle` (ONB-6). Fog-safe by construction: a stationed fleet has already
- * identified its own world, so there is nothing here fog could still be hiding.
- *
- * Fail-secure: absent fleet → `E_NO_SELECTION`; not the viewer's own → `E_FORBIDDEN`;
- * not stationed (in transit, parked mid-lane, or already fighting) → `E_NOT_DOCKED`;
- * the docked world is the viewer's own, or its sector kind isn't capturable →
- * `E_NOT_HOSTILE`; no landing force aboard, or the garrison is empty (nothing to
- * forecast) → `E_NOTHING_TO_FORECAST`.
- */
-export function createBattlePreviewModel(
-  state: GameState,
-  fleetId: FleetId,
-  viewerId: PlayerId,
-  data: GameData,
-): BattlePreviewResult {
-  const fleet = state.fleets[fleetId];
-  if (!fleet) {
-    return { ok: false, code: 'E_NO_SELECTION' };
-  }
-  if (fleet.owner !== viewerId) {
-    return { ok: false, code: 'E_FORBIDDEN' };
-  }
-  if (!fleet.location || fleet.movement || fleet.battleId) {
-    return { ok: false, code: 'E_NOT_DOCKED' };
-  }
-  const planet = state.planets[fleet.location];
-  if (!planet) {
-    return { ok: false, code: 'E_NOT_DOCKED' };
-  }
-  const capturable = planet.kind ? (data.sectorKinds[planet.kind]?.capturable ?? true) : true;
-  if (planet.owner === viewerId || !capturable) {
-    return { ok: false, code: 'E_NOT_HOSTILE' };
-  }
-  const landing = fleet.landing ?? [];
-  const garrison = planet.garrison;
-  if (!landing.some((u) => u.count > 0) || !garrison.some((u) => u.count > 0)) {
-    return { ok: false, code: 'E_NOTHING_TO_FORECAST' };
-  }
-
-  const preview = previewBattle(landing, garrison, data);
-  return {
-    ok: true,
-    kind: 'preview',
-    outcome: preview.outcome,
-    roundsEst: preview.roundsEst,
-    attacker: previewSideView(preview.attacker, data),
-    defender: previewSideView(preview.defender, data),
-  };
 }

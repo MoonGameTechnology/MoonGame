@@ -265,7 +265,7 @@
     }
   },
   "market": { "minimumAccountXp": 700, "shelf": { "base": 6, "unlockXp": [3850, 6750] }, "closed": true },
-  "likes": { "giverSovereigns": 50 },
+  "likes": { "giverSovereigns": 10 },
   "graduation": {
     "modules": ["targeting_array", "shield_booster", "intercept_turret"],
     "scientists": ["bastion_marshal", "wing_commodore"]
@@ -679,16 +679,11 @@
   "store": {
     "cardWheel": {"price": 500, "universal": true, "currencyPrizes": [{"amount": 200, "basisPoints": 70}, {"amount": 500, "basisPoints": 25}, {"amount": 1000, "basisPoints": 5}], "tiers": [{"minutes": 5, "resourceUnits": 100, "weight": 450, "quantity": 3}, {"minutes": 30, "resourceUnits": 200, "weight": 270, "quantity": 3}, {"minutes": 60, "resourceUnits": 500, "weight": 150, "quantity": 2}, {"minutes": 180, "resourceUnits": 1000, "weight": 70, "quantity": 1}, {"minutes": 360, "resourceUnits": 2000, "weight": 35, "quantity": 1}, {"minutes": 480, "resourceUnits": 3000, "weight": 20, "quantity": 1}, {"minutes": 720, "resourceUnits": 5000, "weight": 5, "quantity": 1}], "resources": ["metal", "credits", "food", "energy", "microelectronics"]},
     "modulePrices": {
-      "targeting_array": 180,
-      "intercept_turret": 180,
-      "shield_booster": 180,
-      "repair_tender": 180,
-      "mine_layer": 200,
-      "siege_platform": 220,
-      "tractor_beam": 220,
-      "rocket_mine_layer": 360,
-      "cloak_field": 360,
-      "revival_pod": 300
+      "targeting_array": 1500,
+      "intercept_turret": 1500,
+      "shield_booster": 1500,
+      "mine_layer": 1500,
+      "siege_platform": 1500
     },
     "offers": {
       "founder_30": { "category": "premium", "price": 2000, "addon": "founder", "premiumDays": 30 },
@@ -701,44 +696,31 @@
         "price": 690,
         "premiumSeason": "frontier_fleet_2026"
       },
-      "pack_defense": {
+      "pack_defense_v2": {
         "category": "modules",
-        "modules": ["shield_booster", "repair_tender"],
+        "modules": ["shield_booster", "intercept_turret"],
         "discountPercent": 15
       },
-      "pack_assault": {
+      "pack_assault_v2": {
         "category": "modules",
         "modules": ["targeting_array", "siege_platform"],
         "discountPercent": 15
       },
-      "pack_control": {
+      "pack_control_v2": {
         "category": "modules",
-        "modules": ["tractor_beam", "mine_layer"],
+        "modules": ["mine_layer", "intercept_turret"],
         "discountPercent": 15
       },
-      "pack_full": {
+      "pack_full_v2": {
         "category": "modules",
-        "modules": [
-          "targeting_array",
-          "shield_booster",
-          "repair_tender",
-          "mine_layer",
-          "siege_platform",
-          "tractor_beam",
-          "rocket_mine_layer"
-        ],
+        "modules": ["targeting_array", "intercept_turret", "shield_booster", "mine_layer", "siege_platform"],
         "discountPercent": 25
       },
-      "module_targeting_array": { "category": "modules", "modules": ["targeting_array"] },
-      "module_intercept_turret": { "category": "modules", "modules": ["intercept_turret"] },
-      "module_shield_booster": { "category": "modules", "modules": ["shield_booster"] },
-      "module_repair_tender": { "category": "modules", "modules": ["repair_tender"] },
-      "module_mine_layer": { "category": "modules", "modules": ["mine_layer"] },
-      "module_siege_platform": { "category": "modules", "modules": ["siege_platform"] },
-      "module_tractor_beam": { "category": "modules", "modules": ["tractor_beam"] },
-      "module_rocket_mine_layer": { "category": "modules", "modules": ["rocket_mine_layer"] },
-      "module_cloak_field": { "category": "modules", "modules": ["cloak_field"] },
-      "module_revival_pod": { "category": "modules", "modules": ["revival_pod"] },
+      "module_targeting_array_v2": { "category": "modules", "modules": ["targeting_array"] },
+      "module_intercept_turret_v2": { "category": "modules", "modules": ["intercept_turret"] },
+      "module_shield_booster_v2": { "category": "modules", "modules": ["shield_booster"] },
+      "module_mine_layer_v2": { "category": "modules", "modules": ["mine_layer"] },
+      "module_siege_platform_v2": { "category": "modules", "modules": ["siege_platform"] },
       "materials_personal": {
         "category": "materials",
         "price": 60,
@@ -774,36 +756,36 @@
         "price": 200,
         "materials": { "technology_archives": 1 }
       },
-      "cards_speed_1h_x5": {
+      "cards_speed_1h_x5_v2": {
         "category": "materials",
-        "price": 43,
+        "price": 1500,
         "materials": { "card_speed_1h": 5 }
       },
-      "cards_speed_8h": {
+      "cards_speed_8h_v2": {
         "category": "materials",
-        "price": 68,
+        "price": 2400,
         "materials": { "card_speed_8h": 1 }
       },
-      "cards_resources_4h_x3": {
+      "cards_resources_4h_x3_v2": {
         "category": "materials",
-        "price": 102,
+        "price": 3000,
         "materials": { "card_resources_4h": 3 }
       },
-      "corp_style_imperial_gothic": {
+      "corp_style_imperial_gothic_v2": {
         "category": "styles",
-        "price": 490,
+        "price": 2500,
         "corpStyle": "imperial_gothic"
       },
-      "corp_style_high_tech": { "category": "styles", "price": 490, "corpStyle": "high_tech" },
-      "corp_style_soviet_retrofuturism": {
+      "corp_style_high_tech_v2": { "category": "styles", "price": 2500, "corpStyle": "high_tech" },
+      "corp_style_soviet_retrofuturism_v2": {
         "category": "styles",
-        "price": 490,
+        "price": 2500,
         "corpStyle": "soviet_retrofuturism"
       },
-      "corp_style_imperial": { "category": "styles", "price": 490, "corpStyle": "imperial" },
-      "corp_backdrop_nebula": { "category": "styles", "price": 290, "corpBackdrop": "nebula" },
-      "corp_backdrop_ice_moon": { "category": "styles", "price": 290, "corpBackdrop": "ice_moon" },
-      "corp_backdrop_gas_giant": { "category": "styles", "price": 290, "corpBackdrop": "gas_giant" }
+      "corp_style_imperial_v2": { "category": "styles", "price": 2500, "corpStyle": "imperial" },
+      "corp_backdrop_nebula_v2": { "category": "styles", "price": 1500, "corpBackdrop": "nebula" },
+      "corp_backdrop_ice_moon_v2": { "category": "styles", "price": 1500, "corpBackdrop": "ice_moon" },
+      "corp_backdrop_gas_giant_v2": { "category": "styles", "price": 1500, "corpBackdrop": "gas_giant" }
     },
     "premium": { "dailySovereigns": 5, "extraDailyAds": 1 }
   },

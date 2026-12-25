@@ -1,0 +1,76 @@
+# Optional, after offline auth-cutover. See deploy/auth.md.
+services:
+  server:
+    environment:
+      AUTH_MODE: gateway
+      AUTH_KEYS_DIR: /run/auth
+      AUTH_DISCORD_ENABLED: ${AUTH_DISCORD_ENABLED:-0}
+      DB_AUTO_MIGRATE: '0'
+      DB_REQUIRE_LEAST_PRIVILEGE: '1'
+      RESET_BASE_URL: ''
+      DISCORD_CLIENT_SECRET: ''
+      SMTP_USER: ''
+      SMTP_PASSWORD: ''
+      SMTP_HOST: ''
+      SMTP_FROM: ''
+    volumes:
+      - ${AUTH_DIR:?auth keys required}/gateway:/run/auth:ro
+    networks: [default, auth-api]
+  postgres:
+    networks: [default, auth-data]
+  auth:
+    image: ${VOID_IMAGE:?verified image required}
+    command: ['packages/server/dist/auth-service.mjs']
+    user: '65532:65532'
+    restart: unless-stopped
+    read_only: true
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cpus: 0.65
+    mem_limit: 384m
+    pids_limit: 64
+    networks: [auth-api, auth-data, auth-out]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ${AUTH_DIR:?auth keys required}/issuer:/run/auth:ro
+    environment:
+      AUTH_MODE: issuer
+      AUTH_KEYS_DIR: /run/auth
+      DATABASE_URL: postgres://vd_identity:${AUTH_IDENTITY_PASSWORD:?}@postgres:5432/void
+      AUTH_DATABASE_URL: postgres://vd_credentials:${AUTH_VAULT_PASSWORD:?}@postgres:5432/averion_auth
+      AUTH_JWT_SECRET: ${AUTH_STATE_SECRET:?}
+      AUTH_RATE_MAX: ${AUTH_RATE_MAX:-}
+      AUTH_RATE_WINDOW_MS: ${AUTH_RATE_WINDOW_MS:-}
+      SESSION_TTL_SEC: ${SESSION_TTL_SEC:-}
+      ACCOUNT_DELETION_ENABLED: ${ACCOUNT_DELETION_ENABLED:-0}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      RESET_BASE_URL: ${RESET_BASE_URL:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_REDIRECT_URI: ${DISCORD_REDIRECT_URI:-}
+      DISCORD_CLIENT_ORIGIN: ${DISCORD_CLIENT_ORIGIN:-}
+      VK_ID_CLIENT_ID: ${VK_ID_CLIENT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_TLS_MODE: ${SMTP_TLS_MODE:-implicit}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_CA_FILE: ${AUTH_SMTP_CA_FILE:-}
+      SMTP_TLS_SERVERNAME: ${SMTP_TLS_SERVERNAME:-}
+    healthcheck:
+      test: ['CMD', '/nodejs/bin/node', '-e', "require('net').connect(9443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 20s
+      timeout: 4s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: '5m', max-file: '2'}
+networks:
+  auth-api:
+    internal: true
+  auth-data:
+    internal: true
+  auth-out: {}

@@ -1,3 +1,4 @@
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { arsenalSkillIds, arsenalSkillName, ownedSkillCount, skillTile } from './arsenalSkills';
 import { scientistProgress } from './scientistStock';
 import { scientistTile } from './arsenalScientists';
@@ -117,7 +118,7 @@ export function flagshipStatus(s: ArsenalState, id: string): string {
   const cap = data.units[id]?.flagshipShards;
   if (!cap) return t('arsenal.missing');
   return s.view?.hullShards
-    ? t('sector-zero.forge.shards', { n: s.view.hullShards[id] ?? 0, cap })
+    ? t('arsenal.forge.shards', { n: s.view.hullShards[id] ?? 0, cap })
     : t('collection.shards', { n: cap });
 }
 
@@ -150,7 +151,7 @@ export function shelfOf(
   const stock = s.scientistShelf;
   const unlocked = (id: string) => Number(typeof stock === 'object' && !!scientistProgress(stock, id)?.unlocked);
   return [
-    ...(s.view?.materials ?? []).filter((m) => m.tradable + m.soulbound > 0).map((m) => ({
+    ...(s.view?.materials ?? []).filter((m) => (CONSUMABLE_CARDS_ENABLED || !m.card) && m.tradable + m.soulbound > 0).map((m) => ({
       kind: (m.card ? 'card' : 'material') as ShelfKind,
       id: m.id,
       name: t(m.nameKey),
@@ -189,7 +190,7 @@ export function tileOf(s: ArsenalState, e: ShelfEntry): string {
   if (e.kind === 'skill') return skillTile(e.id, s.heroProgress);
   if (e.kind === 'scientist') return scientistTile(e.id, s.tab === 'scientists' && s.scientist === e.id, s.wide, s.scientistShelf);
   if (e.kind === 'hull') return hullCard(s, e.id);
-  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars, s.commander);
+  if (e.kind === 'hero') return heroTileHtml(e.id, s.tab === 'heroes' && s.hero === e.id, s.wide, s.heroProgress?.[e.id]?.stars, s.commander, s.heroProgress?.[e.id]?.shards);
   if (e.kind === 'card' || e.kind === 'material') {
     const m = s.view?.materials.find((x) => x.id === e.id);
     return m ? stockTileHtml(m, s.tab === 'stock' && s.stock === e.id, s.wide) : '';

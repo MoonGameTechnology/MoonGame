@@ -29,7 +29,7 @@ interface Env {
 
 let env: Env;
 
-async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false) {
+async function load(over: Partial<SettingsViewHost> = {}) {
   vi.resetModules();
   env = {
     calls: [],
@@ -45,7 +45,6 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
     classList: { contains: (c: string) => c === 'show' && env.shown },
     addEventListener: (_t: string, fn: Listener) => void env.listeners.set(id, fn),
   });
-  vi.stubGlobal('__SECTOR_ZERO_ONLY__', sectorZeroOnly);
   vi.stubGlobal('document', {
     getElementById: node,
     body: {
@@ -79,6 +78,8 @@ async function load(over: Partial<SettingsViewHost> = {}, sectorZeroOnly = false
   vi.doMock('./graphicsPrefs', () => ({
     frameRateMode: () => '90',
     setFrameRate: log('frameRate'),
+    borderStyle: () => 'beacons',
+    setBorderStyle: log('border'),
     glowOn: () => true,
     mapSharpOn: () => true,
     motionOn: () => true,
@@ -211,13 +212,10 @@ describe('REFM-248 · снимок окна', () => {
     expect(snap.push).toEqual(env.pushView);
   });
 
-  it('ПК без телефонной раскладки — без панели; архив площадки — без единицы дохода и push', async () => {
-    await load({ mobile: () => false }, true);
+  it('ПК без телефонной раскладки — без панели', async () => {
+    await load({ mobile: () => false });
     const snap = env.host!.view();
     expect(snap.phoneBar).toBeUndefined();
-    expect(snap.rateUnit).toBeUndefined();
-    expect(env.push).toBeNull();
-    expect(snap.push).toBeUndefined();
   });
 });
 
@@ -225,6 +223,8 @@ describe('REFM-248 · изменения уходят хозяевам', () => {
   it('чёткость карты пересчитывает экран, остальное — двери игры', async () => {
     await load();
     const h = env.host!;
+    expect(h.view().borderStyle).toBe('beacons');
+    h.setBorderStyle('honeycomb');
     h.setMapSharp!(false);
     h.setRateUnit!('day');
     h.setPhoneBar!(['map'] as unknown as Parameters<NonNullable<SettingsHost['setPhoneBar']>>[0]);
@@ -233,6 +233,7 @@ describe('REFM-248 · изменения уходят хозяевам', () => {
     h.setFrameRate('120');
     h.resetColors();
     expect(env.calls).toEqual([
+      'border:honeycomb',
       'mapSharp:false',
       'resize:',
       'rateUnit:day',

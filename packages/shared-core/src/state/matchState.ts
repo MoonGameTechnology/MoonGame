@@ -27,6 +27,7 @@ export interface MatchState {
    *  currency) in this match. Absent = allowed, as before the setting existed. */
   goldActions?: boolean;
   randomSpawn?: boolean;
+  darkFog?: boolean;
   /** New Galactic War matches have fixed flagship hardware. Missing in older saves. */
   flagshipModules?: false;
   /** Public capture targets and holders; no intelligence about the garrison is included. */

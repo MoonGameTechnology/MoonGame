@@ -11,7 +11,6 @@ import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { resolveChromium } from '../scripts/chromium.mjs';
 import { LIFT_BOOT_VEIL } from './harnessKit.mjs';
-import { withoutCampaign } from './buildStrip.mjs';
 import { mapLayerBridge } from './mapLayerBridge.mjs';
 
 const require = createRequire(import.meta.url);
@@ -59,12 +58,12 @@ for (const player of [false, true]) {
       loader: 'ts',
     },
     bundle: true,
-    plugins: player ? [withoutCampaign, mapLayerBridge] : [mapLayerBridge],
+    plugins: [mapLayerBridge],
     write: false,
     format: 'iife',
     platform: 'browser',
     loader: { '.webp': 'dataurl', '.svg': 'dataurl' },
-    define: { __PLAYER_BUILD__: String(player), __SECTOR_ZERO_ONLY__: 'false' },
+    define: { __PLAYER_BUILD__: String(player) },
   });
   const built = readFileSync(`game-client/dist/void-dominion${player ? '-player' : ''}.html`, 'utf8');
   const start = built.lastIndexOf('<script>');

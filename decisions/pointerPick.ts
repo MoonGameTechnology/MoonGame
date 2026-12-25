@@ -133,13 +133,6 @@ export function nearestSegment<T>(
   return best;
 }
 
-/** Шаг щипка: во сколько раз изменился масштаб и куда уехала середина между пальцами. */
-export interface PinchStep {
-  scale: number;
-  dx: number;
-  dy: number;
-}
-
 /** Расстояние и середина между двумя пальцами. */
 export function pinchOf(
   a: { x: number; y: number },
@@ -148,23 +141,6 @@ export function pinchOf(
   return {
     dist: Math.hypot(a.x - b.x, a.y - b.y),
     mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-  };
-}
-
-/**
- * Насколько щипок изменился с прошлого кадра. Прошлого расстояния не было (палец
- * только лёг) — масштаб не трогаем: `scale = 1`. Перенос середины идёт ОТДЕЛЬНО от
- * масштаба и не мешает ему: масштабирование уже удержало точку под пальцами.
- */
-export function pinchStep(
-  prev: { dist: number; mid: { x: number; y: number } } | null,
-  cur: { dist: number; mid: { x: number; y: number } },
-): PinchStep {
-  if (!prev || prev.dist <= 0) return { scale: 1, dx: 0, dy: 0 };
-  return {
-    scale: cur.dist / prev.dist,
-    dx: cur.mid.x - prev.mid.x,
-    dy: cur.mid.y - prev.mid.y,
   };
 }
 

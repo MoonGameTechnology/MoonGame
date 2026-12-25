@@ -9,7 +9,6 @@ import {
   chainTimeline,
   draftFinish,
   draftFrom,
-  emptyDraft,
   stepGlyph,
   stepHours,
   undoGesture,
@@ -42,19 +41,19 @@ describe('черновик и жесты', () => {
   });
 
   it('действие в чужой точке само дописывает перелёт к ней (одним жестом)', () => {
-    const d = applyMenuAction(emptyDraft(), 'assault', enemy, 'S')!;
+    const d = applyMenuAction(draftFrom([]), 'assault', enemy, 'S')!;
     expect(d.steps).toEqual([{ kind: 'move', to: 'B' }, { kind: 'assault' }]);
     expect(d.gestures).toEqual([2]);
     expect(undoGesture(d).steps).toEqual([]); // курс+штурм уходят одной кнопкой
   });
 
   it('«Курс» в точку-финиш бессмыслен — null (пункт серый)', () => {
-    const d = applyMenuAction(emptyDraft(), 'move', { id: 'S', kind: 'own' }, 'S');
+    const d = applyMenuAction(draftFrom([]), 'move', { id: 'S', kind: 'own' }, 'S');
     expect(d).toBeNull();
   });
 
   it('повторный ⏱ растит ПОСЛЕДНЮЮ задержку, не плодя шагов', () => {
-    let d = applyMenuAction(emptyDraft(), 'wait', own, 'A')!; // уже на месте — без move
+    let d = applyMenuAction(draftFrom([]), 'wait', own, 'A')!; // уже на месте — без move
     d = applyMenuAction(d, 'wait', own, 'A')!;
     d = applyMenuAction(d, 'wait6', own, 'A')!;
     expect(d.steps).toEqual([{ kind: 'wait', hours: 8 }]);
@@ -83,10 +82,10 @@ describe('черновик и жесты', () => {
   it('способность: дальняя несёт мир-цель, ближняя — нет', () => {
     const ranged = { id: 'scan', name: 'Скан', cdH: 0, ranged: true };
     const selfCast = { id: 'veil', name: 'Вуаль', cdH: 0, ranged: false };
-    expect(applyMenuAction(emptyDraft(), 'ability', enemy, 'S', ranged)!.steps).toEqual([
+    expect(applyMenuAction(draftFrom([]), 'ability', enemy, 'S', ranged)!.steps).toEqual([
       { kind: 'ability', abilityId: 'scan', target: 'B' },
     ]);
-    expect(applyMenuAction(emptyDraft(), 'ability', enemy, 'S', selfCast)!.steps).toEqual([
+    expect(applyMenuAction(draftFrom([]), 'ability', enemy, 'S', selfCast)!.steps).toEqual([
       { kind: 'ability', abilityId: 'veil' },
     ]);
   });
@@ -94,21 +93,21 @@ describe('черновик и жесты', () => {
 
 describe('меню точки — «в зависимости от того, что это»', () => {
   it('свой мир: курс и задержки, без штурма и огня', () => {
-    const acts = chainMenuItems(emptyDraft(), own, 'S', opts).map((i) => i.act);
+    const acts = chainMenuItems(draftFrom([]), own, 'S', opts).map((i) => i.act);
     expect(acts).toEqual(['move', 'wait', 'wait6']);
   });
 
   it('вражеский capturable-мир добавляет штурм', () => {
-    const acts = chainMenuItems(emptyDraft(), enemy, 'S', opts).map((i) => i.act);
+    const acts = chainMenuItems(draftFrom([]), enemy, 'S', opts).map((i) => i.act);
     expect(acts).toEqual(['move', 'wait', 'wait6', 'assault']);
   });
 
   it('по вражескому ФЛОТУ шагов нет — цель приказа это мир', () => {
-    expect(chainMenuItems(emptyDraft(), foe, 'S', opts)).toEqual([]);
+    expect(chainMenuItems(draftFrom([]), foe, 'S', opts)).toEqual([]);
   });
 
   it('способность на кулдауне серая, с бейджем остатка', () => {
-    const items = chainMenuItems(emptyDraft(), own, 'S', {
+    const items = chainMenuItems(draftFrom([]), own, 'S', {
       ...opts,
       abilities: [{ id: 'scan', name: 'Скан', cdH: 3, ranged: true }],
     });
@@ -119,7 +118,7 @@ describe('меню точки — «в зависимости от того, ч�
 
   // Заказ владельца 2026-09-25: долгое нажатие на навык в меню приказов — описание навыка.
   it('пункт навыка несёт ключ сводки ab: и подсказку-описание', () => {
-    const items = chainMenuItems(emptyDraft(), own, 'S', {
+    const items = chainMenuItems(draftFrom([]), own, 'S', {
       ...opts,
       abilities: [{ id: 'scan', name: 'Скан', cdH: 0, ranged: true, desc: 'Открывает туман' }],
     });
@@ -127,7 +126,7 @@ describe('меню точки — «в зависимости от того, ч�
     expect(html).toContain('data-chab="scan" data-desc="ab:scan"');
     expect(html).toContain('title="Открывает туман"');
     // Причина серости важнее описания: серый пункт объясняет, почему он серый.
-    const grey = chainMenuItems(emptyDraft(), own, 'S', {
+    const grey = chainMenuItems(draftFrom([]), own, 'S', {
       ...opts,
       abilities: [{ id: 'scan', name: 'Скан', cdH: 3, ranged: true, desc: 'Открывает туман' }],
     }).map((i) => (i.act === 'ability' ? { ...i, why: 'кулдаун' } : i));
@@ -135,7 +134,7 @@ describe('меню точки — «в зависимости от того, ч�
   });
 
   it('пункты наращивания часов помечены keep — меню не закрывается', () => {
-    const items = chainMenuItems(emptyDraft(), enemy, 'S', opts);
+    const items = chainMenuItems(draftFrom([]), enemy, 'S', opts);
     expect(items.find((i) => i.act === 'wait')!.keep).toBe(true);
     expect(items.find((i) => i.act === 'assault')!.keep).toBeUndefined();
   });
@@ -237,7 +236,7 @@ describe('разметка', () => {
   });
 
   it('меню точки: data-ch на пунктах, keep помечен data-keep', () => {
-    const html = chainMenuHtml('ПРИКАЗ', 'B · 2/8', chainMenuItems(emptyDraft(), enemy, 'S', opts));
+    const html = chainMenuHtml('ПРИКАЗ', 'B · 2/8', chainMenuItems(draftFrom([]), enemy, 'S', opts));
     expect(html).toContain('data-ch="move"');
     expect(html).toContain('data-ch="assault"');
     expect(html).toContain('data-ch="wait" data-keep="1"');

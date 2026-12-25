@@ -26,9 +26,6 @@ const PATHS: Record<PhoneSection | PhoneMoreId, string> = {
   pings:
     '<path d="M12 21s6-5.6 6-11a6 6 0 0 0-12 0c0 5.4 6 11 6 11Z"/><circle cx="12" cy="10" r="2.2"/>',
   market: '<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
-  trader:
-    '<path d="M12 4v16M8 20h8M5 7h14"/>' +
-    '<path d="M5 7 2.5 13a2.5 2.5 0 0 0 5 0L5 7ZM19 7l-2.5 6a2.5 2.5 0 0 0 5 0L19 7Z"/>',
   steward: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z"/>',
   dossier: '<path d="M6 3.5h8l4 4v13H6Z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h4"/>',
   codex:
@@ -37,7 +34,6 @@ const PATHS: Record<PhoneSection | PhoneMoreId, string> = {
   settings:
     '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   save: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
-  abandon: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>',
   exit: '<path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5M10 20v-5h4v5"/>',
   more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
 };

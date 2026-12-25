@@ -11,7 +11,7 @@ describe('скорости новой партии', () => {
 
 describe('правила хоста прототипа', () => {
   it('объявляет доступные скорости и разрешает настраивать карточки и старт', () => {
-    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: true, randomSpawn: true });
+    expect(hostMatchSettings(24)).toEqual({ speeds: [...MATCH_SPEEDS], defaultSpeed: 24, goldActions: true, randomSpawn: true, darkFog: true });
   });
   it('выбор золота ложится в мир, отсутствие выбора мир не трогает', () => {
     const state = { match: { status: 'ongoing' } };
@@ -31,4 +31,13 @@ it('validates independent match options and discards a preferred seat on random 
   expect(preferred).toBeUndefined();
   expect([...shuffled].sort()).toEqual(ids);
   expect(spawnCandidates(ids, false, 'p1')).toEqual([ids, 'p1']);
+});
+
+it('only enabled exploration pins a hidden layout and random entry', () => {
+  expect(parseMatchSettings({ darkFog: 'yes' }, hostMatchSettings(1)).ok).toBe(false);
+  expect(parseMatchSettings({ darkFog: true }, {}).ok).toBe(false);
+  expect(parseMatchSettings({ darkFog: true, randomSpawn: false }, hostMatchSettings(1))).toEqual({
+    ok: true, settings: { darkFog: true, randomSpawn: true },
+  });
+  expect(withMatchRules({ match: {} }, undefined, false, true).match).toEqual({ darkFog: true, randomSpawn: true });
 });

@@ -8,9 +8,10 @@ import type {
   PlanetSnapshot,
   PlayerId,
 } from '../state/gameState';
+import { rememberBorder, rememberChart } from '../state/exploration';
 import { sensorEntry, sensorExit } from '../state/sensorEntry';
 import { crossingT, laneRoad, subPolyline } from '../state/roads';
-import { fleetsSeenByPosition, seenAtNode, sightCircles } from '../state/visibility';
+import { fleetsSeenByPosition, seenAtNode } from '../state/visibility';
 import { isForkSite } from '../state/forkSite';
 import { fleetPositionAt, legT, legTimeAt } from '../state/fleetPosition';
 import { fleetNodeAt } from '../state/fleetPosition';
@@ -18,7 +19,7 @@ import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { observedSwarm, swarmFleetIds } from '../state/swarmIntel';
 import { sensorCoverageOf, sightRulesOf } from '../state/visibility';
 import { provinceSight } from '../state/provinceSight';
-import { coverageInCircles, type SightCircle } from '../state/sensorView';
+import { coverageInCircles, worldSightCircles, type SightCircle } from '../state/sensorView';
 import { peek, peekValues } from '../util/draft';
 
 /**
@@ -46,7 +47,18 @@ function snapshot(state: GameState, planetId: PlanetId, now: number): PlanetSnap
   if (planet.terrain !== undefined) snap.terrain = planet.terrain;
   if (planet.planetType !== undefined) snap.planetType = planet.planetType;
   if (planet.kind !== undefined) snap.kind = planet.kind;
+  if (planet.annihilated) snap.annihilated = true;
   return snap;
+}
+
+function rememberScan(state: GameState, viewer: PlayerId, memory: FogMemory, id: PlanetId, now: number): void {
+  if (!state.planets[id]) return;
+  const scan = snapshot(state, id, now);
+  memory[id] = scan;
+  // A later full scan also supersedes an older border sighting.
+  const political = state.provinceOwners && peek(state.provinceOwners, viewer);
+  if (political && Object.hasOwn(political, id) && political[id] !== scan.owner)
+    state.provinceOwners![viewer]![id] = scan.owner;
 }
 
 /** Refresh every active player's memory with what they currently identify. Sensors are
@@ -70,6 +82,13 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
     const memory: FogMemory = fog[playerId] ?? (fog[playerId] = {});
     const identified = coverage.get(playerId)!.identify;
     const viewer = state.players[playerId]!;
+    if (state.match.darkFog && !viewer.npc) {
+      for (const id of coverage.get(playerId)!.radar) {
+        const p = peek(state.planets, id)!;
+        if (p.owner === playerId || (p.kind && p.kind !== 'empty'))
+          rememberChart(state, playerId, p, h.ctx.now, p.owner === playerId);
+      }
+    }
     if (!viewer.npc && state.match.status !== 'ended') {
       const remember = (owner: string | null) => {
         if (!owner || owner === playerId) return;
@@ -106,19 +125,16 @@ function refreshMemory(h: HandlerContext, since: number = h.ctx.now): void {
     if (colours) {
       const previous = state.provinceOwners && peek(state.provinceOwners, playerId);
       for (const [id, owner] of Object.entries(colours)) {
+        if (state.match.darkFog && !viewer.npc) rememberBorder(state, playerId, id);
         if (previous?.[id] !== owner)
           ((state.provinceOwners ??= {})[playerId] ??= {})[id] = owner;
       }
     }
-    // A later full scan also supersedes an older border sighting.
-    const political = state.provinceOwners && peek(state.provinceOwners, playerId);
-    for (const nodeId of identified) {
-      if (!state.planets[nodeId]) continue;
-      const snap = snapshot(state, nodeId, h.ctx.now);
-      memory[nodeId] = snap;
-      if (political && Object.hasOwn(political, nodeId) && political[nodeId] !== snap.owner)
-        state.provinceOwners![playerId]![nodeId] = snap.owner;
-    }
+    for (const id of identified) rememberScan(state, playerId, memory, id, h.ctx.now);
+    // Recon grants full planet details, but no sensor radius or adjacent exploration.
+    for (const grant of state.intel?.[playerId] ?? [])
+      if (grant.until > h.ctx.now && !identified.has(grant.target))
+        rememberScan(state, playerId, memory, grant.target, h.ctx.now);
   }
   survey(h, active, since);
   // Optional movement capability: reconcile only after real sensor discovery.
@@ -154,9 +170,10 @@ function lastSeen(
  *  stopped once more than it needed. */
 function stillSeen(
   h: HandlerContext,
-  circles: ReturnType<typeof sightCircles>,
+  circles: readonly SightCircle[],
   fleetId: string,
   at: { x: number; y: number },
+  veil = false,
 ): boolean {
   return circles.some((c) => {
     if (c.source.id === fleetId || !(c.identify > 0)) return false;
@@ -166,11 +183,12 @@ function stillSeen(
       (c.source.kind === 'fleet' && !h.state.fleets[c.source.id]?.movement);
     const dx = c.x - at.x,
       dy = c.y - at.y;
-    return fixed && dx * dx + dy * dy < c.identify * c.identify;
+    const reach = veil ? c.direct ?? c.identify : c.identify;
+    return fixed && dx * dx + dy * dy < reach * reach;
   });
 }
 
-/** Record the type of the province each ship of an active player is in, so a province
+/** In Exploration only a completed visit opens exits. In classic games a province
  *  shows its type the moment a ship crosses its border (owner 2026-10-23), before any
  *  sensor identifies it. «In» is the core's own rule (`fleetNodeAt`): the border crossing
  *  splits the lane. A mine stays where it was laid and a missile observes nothing, so
@@ -186,6 +204,11 @@ function survey(h: HandlerContext, active: readonly PlayerId[], since: number): 
     const nodeId = fleetNodeAt(state, fleet, h.ctx.now);
     const planet = nodeId === null ? undefined : peek(state.planets, nodeId);
     if (!planet) continue;
+    if (state.match.darkFog) {
+      if (fleet.location === planet.id && !fleet.movement && !fleet.edge)
+        rememberChart(state, fleet.owner, planet, h.ctx.now, true);
+      continue;
+    }
     const known = state.surveyed && peek(state.surveyed, fleet.owner)?.[planet.id];
     if (
       known &&
@@ -249,7 +272,7 @@ export const visibilityModule: GameModule = {
   // виду, а `surveyed.at` — миг пересечения границы, а не конец отрезка: нарезка не меняет итог.
   // 2.8.0 — persist positively identified factions in each seat's private intelligence.
   // 2.9.0 — direct fleet sight of a province boundary records its political owner.
-  version: '2.9.1',
+  version: '2.10.0',
   setup(api) {
     // Continuous time advances refresh memory; captures and arrivals refresh it
     // immediately so a just-scouted world is remembered at once.
@@ -258,26 +281,33 @@ export const visibilityModule: GameModule = {
     api.hook<number>('time.stop', (value, args, h) => {
       const { from, to } = args as { from: number; to: number };
       let stop = value;
-      const eyes = new Map<string, ReturnType<typeof sightCircles>>();
+      const eyes = new Map<string, SightCircle[]>();
       for (const fleet of peekValues(h.state.fleets)) {
         const mv = fleet.movement;
         if (!mv || h.state.players[fleet.owner]?.status !== 'active') continue;
         let circles = eyes.get(fleet.owner);
         if (!circles) {
-          circles = sightCircles(h.state, fleet.owner, h.ctx.data);
+          circles = worldSightCircles(h.state, fleet.owner, h.ctx.data);
           eyes.set(fleet.owner, circles);
         }
         const eye = circles.find((c) => c.source.kind === 'fleet' && c.source.id === fleet.id);
-        if (!eye || eye.identify <= 0) continue;
+        if (!eye || (eye.identify <= 0 && (!h.state.match.darkFog || eye.signature <= 0))) continue;
         const until = Math.min(to, mv.arrivesAt, stop);
         if (until <= from) continue;
         const road = laneRoad(h.state, mv.from, mv.to);
         if (!road) continue;
         const segment = subPolyline(road, legT(mv, from), legT(mv, until));
         for (const planet of peekValues(h.state.planets)) {
+          if (planet.owner === fleet.owner) continue;
           const seen = h.state.fog?.[fleet.owner]?.[planet.id];
-          if (planet.owner === fleet.owner || (seen && seen.owner === planet.owner)) continue;
-          const entry = sensorEntry(segment, planet.position, eye.identify);
+          // A brief radar pass between two offline ticks must leave the same chart
+          // as watching the flight live. After this first stop, look for direct sight.
+          const survey = h.state.match.darkFog && !h.state.players[fleet.owner]?.npc &&
+            !!planet.kind && planet.kind !== 'empty' && !isForkSite(planet) &&
+            !h.state.surveyed?.[fleet.owner]?.[planet.id]?.kind;
+          if (!survey && seen && seen.owner === planet.owner) continue;
+          const sight = planet.kind === 'blind_veil' ? eye.direct ?? eye.identify : eye.identify;
+          const entry = sensorEntry(segment, planet.position, survey ? eye.signature : sight);
           if (entry === null) continue;
           const at = Math.max(from + 1, Math.ceil(from + entry * (until - from)));
           if (at <= until) stop = Math.min(stop, at);
@@ -305,15 +335,19 @@ export const visibilityModule: GameModule = {
           if (planet.owner === fleet.owner) continue;
           const { x, y } = planet.position;
           if (x < minX || x > maxX || y < minY || y > maxY) continue;
-          const exit = sensorExit(segment, planet.position, eye.identify);
+          const reach = planet.kind === 'blind_veil' ? eye.direct ?? eye.identify : eye.identify;
+          const exit = sensorExit(segment, planet.position, reach);
           if (exit === null) continue;
           const at = lastSeen(h, fleet, eye, planet, Math.floor(from + exit * (until - from)));
           if (at <= from || at >= until || at >= stop) continue;
-          if (stillSeen(h, circles, fleet.id, planet.position)) continue;
+          if (stillSeen(h, circles, fleet.id, planet.position, planet.kind === 'blind_veil')) continue;
           stop = at;
         }
       }
       return stop;
+    });
+    api.on('fleet.transit', (_event, h) => {
+      if (h.state.match.darkFog) survey(h, Object.keys(h.state.players), h.ctx.now);
     });
     api.on('fleet.leg', (_event, h) => {
       pinSight(h);
@@ -342,6 +376,14 @@ export const visibilityModule: GameModule = {
         if (scan) scan.owner = owner;
       }
       refreshMemory(h);
+    });
+    api.on('intel.stolen', (event, h) => {
+      // A recon window can open and expire between two regular memory refreshes.
+      const { owner, planetId } = event.payload as { owner: string; planetId: string };
+      if (h.state.intel?.[owner]?.some(g => g.target === planetId && g.until > h.ctx.now)) {
+        const memory = ((h.state.fog ??= {})[owner] ??= {});
+        rememberScan(h.state, owner, memory, planetId, h.ctx.now);
+      }
     });
     api.on('fleet.arrived', (_event, h) => refreshMemory(h));
   },

@@ -32,6 +32,7 @@ interface El {
     toggle(c: string, on?: boolean): void;
     contains(c: string): boolean;
   };
+  scrollTop: number;
   kids: El[];
   setAttribute(k: string, v: string): void;
   querySelector(sel: string): El | null;
@@ -65,6 +66,7 @@ function stub(): El {
       },
       contains: (c) => el.classes.has(c),
     },
+    scrollTop: 0,
     kids: [],
     setAttribute: () => {},
     querySelector: () => null,
@@ -599,7 +601,7 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
 
   it('сетевой вход открывает экран, затем ставит сетевой режим; опрос отдаёт места владельцу', () => {
     expect(body('openSeatPicker', JOIN)).toMatch(
-      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn\);/,
+      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn, body\.entryTerms\);/,
     );
     expect(body('startNetSetupPoll', JOIN)).toContain(
       'updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));',
@@ -615,4 +617,13 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
       'joinMatch: (id, slot, faction, scientists) => connectToMatch(id, slot, faction, scientists),',
     );
   });
+});
+
+it('при повторном открытии настройки карты снова видны на телефоне и ПК', async () => {
+  const { screen } = await boot();
+  const panes = [el('setup-start'), stub(), stub()];
+  el('setup').kids = panes;
+  for (const pane of panes) pane.scrollTop = 400;
+  screen.openSetup('hub');
+  expect(panes.map(pane => pane.scrollTop)).toEqual([0, 0, 0]);
 });

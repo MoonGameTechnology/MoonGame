@@ -1,3 +1,4 @@
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { materialArt } from './collectionArt';
 import type { ProfileAppearance } from '../../packages/protocol/src/playerProfile';
 import { currencyHtml, currencyIcon } from './currencyIcons';
@@ -232,6 +233,7 @@ function statusHtml(st: { text: string; error: boolean } | null, retry = false):
 /** The whole tab, laid out like the auction: head with the wallet, the search line, the goal
  *  (or guest) card, one grid of tiles, on a wide tab the detail beside it, the dock below. */
 export function arsenalHtml(s: ArsenalState): string {
+  if (!CONSUMABLE_CARDS_ENABLED && s.category === 'cards') s = { ...s, category: 'all' };
   const category = s.category ?? 'all';
   const entries = shownEntries(s);
   const tiles = entries.map((entry, i) => {
@@ -241,7 +243,7 @@ export function arsenalHtml(s: ArsenalState): string {
   const stockShelf = category === 'cards' || category === 'materials';
   const moduleShelf = category === 'all' || category === 'weapon' || category === 'defense' || category === 'utility';
   const hint = category === 'skills'
-    ? `<p class="ar-how">${esc(t('arsenal.skills.how'))}</p><details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
+    ? `<details class="ar-hint"><summary>${esc(t('hero.card.collection'))}</summary><p class="ar-how">${esc(t('arsenal.skills.how'))}</p><p>${esc(t('hero.card.drop-rule', { name: arsenalSkillName('pursuit') }))}</p></details>`
     : category === 'heroes' || category === 'hulls' || category === 'materials' ? '' : `<p class="ar-hint">${t(category === 'cards' ? 'arsenal.hint.cards' : 'arsenal.hint')}</p>`;
   const empty = `<p class="ar-empty">${t(stockShelf && !s.view && !s.query ? 'arsenal.stock.guest' : 'arsenal.empty')}</p>`;
   return (
@@ -469,11 +471,14 @@ function moduleDetailHtml(s: ArsenalState, id: string, hulls: readonly string[])
     `<span>${t(own ? 'arsenal.owned' : 'arsenal.missing')}</span></div></div></div>` +
     statusHtml(s.notice) +
     moduleUpgradeResult(s.upgradeResult, s.items) +
-    (s.view?.moduleUpgrades ? `<p class="ar-note">${t('module.no-refit')}</p><p class="ar-note">${t('module.blueprint-source', { first: Math.round((s.view.moduleBlueprintOdds?.first ?? 0) * 100), other: Math.round((s.view.moduleBlueprintOdds?.other ?? 0) * 100) })}</p>` : '') +
     (effects.length
       ? `<div class="ar-dt-eff">${effects.map((e) => `<span>${esc(e)}</span>`).join('')}</div>`
       : '') +
     (def?.description ? `<p class="ar-note">${esc(t(def.description))}</p>` : '') +
+    (own && s.items.filter(i => i.defId === id).every(i => i.origin === 'starter')
+      ? `<p class="ar-note">${t('module.fixed-copy')}</p>` : '') +
+    (s.view?.moduleUpgrades && copy && s.items.some(i => i.kind === 'module' && i.defId === id && i.itemId !== copy.itemId && i.durability !== 0)
+      ? `<p class="ar-note">${t('module.no-refit')}</p>` : '') +
     confirmHtml(s) +
     (own ? fitsHtml(id, hulls) + copiesHtml(s, id) + (s.view && recipeOf(s.view, id) ? workshopWayHtml(s, s.view, recipeOf(s.view, id)!) : '') + (AUCTION_OPEN ? `<button class="btn-second" data-ar-auction>${t('arsenal.way.auction')}</button>` : '') : waysHtml(s, id) + fitsHtml(id, hulls)) +
     `<div class="ar-acts-row"><button type="button" class="btn-quiet" data-ar-codex="md:${esc(id)}">${t('arsenal.codex')}</button></div></div>`
@@ -783,7 +788,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
       paint();
       detailBox()?.querySelector<HTMLElement>('.ar-skill-picker button')?.focus();
     },
-  });
+  }, host.heroPresetKey);
 
   function open(kind: ArsenalTab, id: string, from?: string): void {
     // A module opened from a material's chip may lie outside the section: show it. Checked
@@ -946,7 +951,7 @@ export function initArsenal(host: ArsenalHost): ArsenalController {
     refresh,
     items: () => (client.status().kind === 'guest' ? [] : items),
     forget: () => {
-      skillDialog.close();
+      skillDialog.forget();
       presetClient.forget();
       scientists.forget();
       presetSlot = undefined;

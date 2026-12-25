@@ -71,6 +71,7 @@ afterEach(() => {
 /** Мир теста. */
 function makeEnv() {
   return {
+    exploring: false,
     holographic: true,
     clock: 777,
     still: false,
@@ -128,6 +129,7 @@ async function boot() {
     dpr: () => DPR,
     clock: () => env.clock,
     still: () => env.still,
+    exploring: () => env.exploring,
     holographic: () => env.holographic,
   });
   const interaction = await import('./interaction');
@@ -139,6 +141,16 @@ async function boot() {
 }
 
 describe('REFM-235 — поверхность карты', () => {
+  it('не обрезает исследуемую карту рамкой пока известна лишь её часть', async () => {
+    const { surface, env, names } = await boot();
+    env.exploring = true;
+    surface.drawMapSurface(1000, LOD());
+    expect(names()).toContain('strokeLiveBorders');
+    expect(names()).not.toContain('clipGlassSurface');
+    expect(names()).not.toContain('drawGlassRim');
+    expect(names()).not.toContain('drawGlassWave');
+  });
+
   it('голографическая карта: в пространстве выпечки — границы, стекло, блики, волна, выделение, захват, обод', async () => {
     const { surface, interaction, prefs, palette, env, frame, names, find } = await boot();
     env.fields = [field(SIGHT.x + 10, SIGHT.y + 10)];

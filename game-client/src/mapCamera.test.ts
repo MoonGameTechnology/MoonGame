@@ -91,6 +91,18 @@ describe('REFM-231 — рамка карты и поле игры', () => {
     expect(camera.mapBounds()).toEqual({ minX: -40, minY: -5, maxX: 300, maxY: 900 });
   });
 
+  it('при открытии соседних узлов сохраняются точка под камерой и экранный масштаб', async () => {
+    const { camera } = await boot();
+    camera.frameMap(NODES, 'duel-1', true);
+    camera.centerOn({ x: 500, y: 250 }, 3);
+    const before = camera.viewportFocus();
+    const span = camera.worldDist(100);
+    camera.frameMap([...NODES, { x: 1650, y: 860 }], 'duel-1', true, true);
+    expect(camera.viewportFocus().x).toBeCloseTo(before.x, 8);
+    expect(camera.viewportFocus().y).toBeCloseTo(before.y, 8);
+    expect(camera.worldDist(100)).toBeCloseTo(span, 8);
+  });
+
   it('широкий экран держит полосу слева и колонку панели справа по размеру окна', async () => {
     const { camera } = await boot();
     expect(camera.insets()).toEqual({ left: 130, right: 1344, top: 130, bottom: 756 });
@@ -120,9 +132,8 @@ describe('REFM-231 — рамка карты и поле игры', () => {
     expect(camera.visible({ x: 1681, y: 0 })).toBe(true);
   });
 
-  it('без страницы панель и подсказка первого боя запаса не дают', async () => {
+  it('без страницы панель не занимает места', async () => {
     const { camera } = await boot();
-    expect(camera.pirateIntroRect()).toBeNull();
     expect(camera.panelSlack()).toEqual({});
   });
 });
@@ -385,12 +396,12 @@ describe('REFM-231 — стык с main.ts', () => {
       expect(src).not.toContain('Object.assign(cam');
       expect(src).not.toMatch(/\b(MINX|MAXX|MINY|MAXY)\b/);
       expect(src).not.toMatch(
-        /\bfunction (insets|world|unworld|worldDist|visible|panelSlack|pirateIntroRect|zoomAt|clampCam|centerOn|defaultView|jumpTo|focusWorld|jumpToPing)\(/,
+        /\bfunction (insets|world|unworld|worldDist|visible|panelSlack|zoomAt|clampCam|centerOn|defaultView|jumpTo|focusWorld|jumpToPing)\(/,
       );
     }
     // Рамку ставят старт и смена карты; камеру целиком — щипок и подгонка под новое окно.
     expect(MAIN).toContain('frameMap(MAP);');
-    expect(MAIN).toContain('frameMap(MAP, state.mapId);');
+    expect(MAIN).toContain('frameMap(MAP, state.mapId, !!state.match.darkFog, expansion);');
     expect(INPUT).toMatch(/\bsetView\(\s*camPinchAt\(/);
     expect(MAIN).toContain(
       'setView(reframePresentation(cam, previousViewport, insets(), mapBounds()));',

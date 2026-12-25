@@ -4,7 +4,6 @@ import {
   factionModule, parseMatchMap, type GameState,
 } from '../packages/shared-core/src/index';
 import { shippedGameData } from './bundle';
-import firstChapter from './maps/pve-1.json';
 import duel from './maps/duel-testbed.json';
 
 const data = shippedGameData();
@@ -48,7 +47,7 @@ describe('dedicated pirate units', () => {
   });
 
   it('authored maps actually field the dedicated pirates', () => {
-    for (const source of [firstChapter, duel]) {
+    for (const source of [duel]) {
       const map = parseMatchMap(source);
       const slots = Object.fromEntries(Object.keys(map.slots).map((id) => [id, { playerId: id }]));
       const s = buildStateFromMap(map, data, { slots });

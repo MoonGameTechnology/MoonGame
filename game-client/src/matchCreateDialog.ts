@@ -1,4 +1,5 @@
-import { MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
+import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
+import { allowsRosterBots, MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
 import type { MatchCreationSettings } from '../../decisions/matchCreation';
 import { newMatchSummary, type Phrase } from '../../decisions/newMatchSettings';
 import { t, tData } from '../../localization/runtime';
@@ -13,7 +14,7 @@ let chosen: MapId = MAP_IDS[0];
 const phrase = (p: Phrase): string => t(p.key, p.params);
 
 /** Сводка правил: те же режим и условия победы, с которыми хост поднимет партию. */
-export function matchSettingsHtml(mapId: MapId): string {
+export function matchSettingsHtml(mapId: MapId, darkFog = false): string {
   // Режим — как его запишет `newGame`: команды карты, иначе режим из файла карты.
   const preset = mapPreset(mapId);
   const modeId = fixedSideMode(mapId) ?? preset.map?.mode;
@@ -26,7 +27,7 @@ export function matchSettingsHtml(mapId: MapId): string {
   const item = (label: string, value: string): string =>
     `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`;
   return (
-    mapPreviewSvg(preset.nodes, preset.starts) +
+    (darkFog ? '' : mapPreviewSvg(preset.nodes, preset.starts)) +
     `<p class="mcd-info">${esc(t(`setup.map.${mapId}-info`))}</p>` +
     `<dl>` +
     item('browser.description.players', phrase(summary.players)) +
@@ -42,14 +43,23 @@ export interface MatchCreateChoice {
   name?: string;
   roomPassword?: string;
   allowPress?: true;
+  rosterBots?: true;
   preparationMinutes?: number;
   timeScale?: number;
   goldActions?: boolean;
   randomSpawn?: boolean;
+  darkFog?: boolean;
+}
+
+const unitMinutes = { minutes: 1, hours: 60, days: 1440 } as const;
+type PreparationUnit = keyof typeof unitMinutes;
+
+export function preparationInMinutes(amount: number, unit: PreparationUnit): number {
+  return amount * unitMinutes[unit];
 }
 
 /** Ряд кнопок-сегментов с одним выбранным. */
-function segments(group: string, label: string, items: ReadonlyArray<{ value: string; text: string }>, on: string): string {
+function segments(group: string, label: string, items: ReadonlyArray<{ value: string; text: string }>, on: string, showLabel = true): string {
   const buttons = items
     .map(
       (it) =>
@@ -58,12 +68,17 @@ function segments(group: string, label: string, items: ReadonlyArray<{ value: st
     )
     .join('');
   return (
-    `<div class="mcd-field"><span class="mcd-label">${esc(t(label))}</span>` +
+    '<div class="mcd-field">' +
+    (showLabel ? `<span class="mcd-label">${esc(t(label))}</span>` : '') +
     `<div class="mcd-segs mcd-${group}" role="group" aria-label="${esc(t(label))}">${buttons}</div></div>`
   );
 }
 
-export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchCreationSettings): string {
+export function matchCreateDialogHtml(
+  choice: MatchCreateChoice,
+  options: MatchCreationSettings,
+  unit: PreparationUnit = 'minutes',
+): string {
   const chips = MAP_IDS.map(
     (id) =>
       `<button type="button" class="mcd-chip btn-second${id === choice.mapId ? ' on' : ''}" data-map="${id}" ` +
@@ -79,7 +94,7 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
         ) + `<p class="mcd-hint">${esc(t('browser.create.speed-hint', { n: choice.timeScale }))}</p>`
       : '';
   const gold =
-    options.goldActions && choice.goldActions !== undefined
+    CONSUMABLE_CARDS_ENABLED && options.goldActions && choice.goldActions !== undefined
       ? segments(
           'gold',
           'browser.create.cards',
@@ -95,16 +110,29 @@ export function matchCreateDialogHtml(choice: MatchCreateChoice, options: MatchC
     `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.name'))}</span>` +
     `<input data-match-name maxlength="${MATCH_NAME_MAX}" value="${esc(choice.name ?? '')}" placeholder="${esc(t(`setup.map.${choice.mapId}`))}"></label>` +
     `<div class="mcd-maps" role="group" aria-label="${esc(t('browser.create.map'))}">${chips}</div>` +
-    `<div class="mcd-rules">${matchSettingsHtml(choice.mapId)}</div>` +
+    `<div class="mcd-rules">${matchSettingsHtml(choice.mapId, choice.darkFog)}</div>` +
     (options.preparation ? `<label class="mcd-field mcd-name"><span class="mcd-label">${esc(t('browser.create.preparation'))}</span>` +
-      `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${choice.preparationMinutes ?? 0}" aria-describedby="mcd-preparation-hint"></label>` +
+      `<input type="number" inputmode="numeric" min="0" step="1" data-preparation value="${(choice.preparationMinutes ?? 0) / unitMinutes[unit]}" max="${Math.floor((Number.MAX_SAFE_INTEGER - Date.now()) / 60_000 / unitMinutes[unit])}" aria-describedby="mcd-preparation-hint"></label>` +
+      segments('unit', 'browser.create.preparation', [
+        { value: 'minutes', text: t('browser.create.minutes') },
+        { value: 'hours', text: t('browser.create.hours') },
+        { value: 'days', text: t('browser.create.days') },
+      ], unit, false) +
       `<p class="mcd-hint" id="mcd-preparation-hint">${esc(t('browser.create.preparation-hint'))}</p>` : '') +
-    (options.randomSpawn ? segments('spawn', 'browser.create.spawn', [
+    (options.darkFog ? segments('fog', 'browser.create.dark-fog', [
+      { value: 'charted', text: t('browser.create.charted') },
+      { value: 'explore', text: t('browser.create.explore') },
+    ], choice.darkFog ? 'explore' : 'charted') : '') +
+    (choice.darkFog ? `<p class="mcd-hint">${esc(t('browser.create.explore-hint'))}</p>` : '') +
+    (options.randomSpawn && !choice.darkFog ? segments('spawn', 'browser.create.spawn', [
       { value: 'choose', text: t('browser.create.spawn.choose') },
       { value: 'random', text: t('browser.create.spawn.random') },
     ], choice.randomSpawn ? 'random' : 'choose') : '') +
     speed +
     (gold && !options.privateOnly ? '<div data-card-setting>' + gold + '</div>' : '') + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
+    (options.rosterBots && !options.privateOnly && allowsRosterBots(choice.mapId)
+      ? `<div data-roster-bots-setting><label class="mcd-press"><input type="checkbox" data-roster-bots${choice.rosterBots ? ' checked' : ''}>${esc(t('browser.create.roster-bots'))}</label></div>`
+      : '') +
     (options.allowPress ? `<label class="mcd-press"><input type="checkbox" data-allow-press${choice.allowPress ? ' checked' : ''}>${esc(t('press.allow'))}</label>` : '') +
     `<div class="mcd-actions">` +
     `<button type="button" class="mbtn btn-quiet" data-mcd-cancel>${esc(t('browser.create.cancel'))}</button>` +
@@ -119,7 +147,7 @@ export function initialChoice(options: MatchCreationSettings): MatchCreateChoice
   return {
     mapId: chosen,
     ...(options.speeds.length > 1 && speed !== undefined ? { timeScale: speed } : {}),
-    ...(options.goldActions ? { goldActions: true } : {}),
+    ...(CONSUMABLE_CARDS_ENABLED && options.goldActions ? { goldActions: true } : {}),
   };
 }
 
@@ -139,15 +167,19 @@ export function openMatchCreateDialog(
   const dialog = document.createElement('dialog');
   dialog.id = 'match-create-dialog';
   dialog.setAttribute('aria-labelledby', 'match-create-title');
+  let unit: PreparationUnit = 'minutes';
   const render = (): void => {
-    dialog.innerHTML = matchCreateDialogHtml(choice, options);
+    dialog.innerHTML = matchCreateDialogHtml(choice, options, unit);
   };
-  const syncPrivateCards = (): void => {
-    const field = dialog.querySelector<HTMLElement>('[data-card-setting]');
-    if (field) field.hidden = !!dialog.querySelector<HTMLInputElement>('[data-room-password]')?.value;
+  const syncPrivateSettings = (): void => {
+    const isPrivate = !!dialog.querySelector<HTMLInputElement>('[data-room-password]')?.value;
+    for (const field of dialog.querySelectorAll<HTMLElement>('[data-card-setting], [data-roster-bots-setting]'))
+      field.hidden = isPrivate;
+    const bots = dialog.querySelector<HTMLInputElement>('[data-roster-bots]');
+    if (bots) bots.disabled = isPrivate;
   };
   render();
-  dialog.addEventListener('input', syncPrivateCards);
+  dialog.addEventListener('input', syncPrivateSettings);
   dialog.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target || !dialog.contains(target)) return;
@@ -155,14 +187,20 @@ export function openMatchCreateDialog(
     choice.name = name.value;
     if (options.allowPress && dialog.querySelector<HTMLInputElement>('[data-allow-press]')?.checked) choice.allowPress = true;
     else delete choice.allowPress;
+    const bots = dialog.querySelector<HTMLInputElement>('[data-roster-bots]');
+    if (bots?.checked && !bots.disabled) choice.rosterBots = true;
+    else delete choice.rosterBots;
     const preparation = dialog.querySelector<HTMLInputElement>('[data-preparation]');
-    if (preparation && preparation.valueAsNumber > 0) choice.preparationMinutes = preparation.valueAsNumber;
-    else delete choice.preparationMinutes;
     const password = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     const value = password?.value ?? '';
     const d = target.dataset;
-    if (d.map) chosen = choice.mapId = d.map as MapId;
+    if (d.map) {
+      chosen = choice.mapId = d.map as MapId;
+      if (!allowsRosterBots(choice.mapId)) delete choice.rosterBots;
+    }
+    else if (d.unit === 'minutes' || d.unit === 'hours' || d.unit === 'days') unit = d.unit;
     else if (d.speed) choice.timeScale = Number(d.speed);
+    else if (d.fog) choice.darkFog = d.fog === 'explore';
     else if (d.spawn) choice.randomSpawn = d.spawn === 'random';
     else if (d.gold) choice.goldActions = d.gold === 'on';
     else if (target.hasAttribute('data-mcd-cancel')) return dialog.close();
@@ -170,11 +208,13 @@ export function openMatchCreateDialog(
       const trimmed = name.value.trim();
       name.setCustomValidity(validMatchName(trimmed) ? '' : t('browser.create.bad-name'));
       if (!name.reportValidity() || (preparation && !preparation.reportValidity()) || (password && !password.reportValidity())) return;
+      if (preparation && preparation.valueAsNumber > 0)
+        choice.preparationMinutes = preparationInMinutes(preparation.valueAsNumber, unit);
       if (trimmed) choice.name = trimmed;
       else delete choice.name;
       if (value) {
         choice.roomPassword = value;
-        if (options.goldActions) choice.goldActions = false;
+        if (CONSUMABLE_CARDS_ENABLED && options.goldActions) choice.goldActions = false;
       }
       dialog.close();
       const { mapId, ...settings } = choice;
@@ -182,9 +222,12 @@ export function openMatchCreateDialog(
     } else return;
     const scroll = dialog.scrollTop;
     render();
+    // Keep the typed quantity across changes. Only the submitted duration is in minutes.
+    const duration = dialog.querySelector<HTMLInputElement>('[data-preparation]');
+    if (duration && preparation) duration.value = preparation.value;
     const updated = dialog.querySelector<HTMLInputElement>('[data-room-password]');
     if (updated) updated.value = value;
-    syncPrivateCards();
+    syncPrivateSettings();
     dialog.scrollTop = scroll;
     dialog.querySelector<HTMLElement>(`[aria-pressed="true"][data-${Object.keys(d)[0]}]`)?.focus();
   });

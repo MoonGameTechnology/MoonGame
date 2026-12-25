@@ -1,6 +1,5 @@
 export * from './leaderboard';
 export * from './cardWheel';
-export * from './webAdConsent';
 export * from './matchPurchases';
 export * from "./training";
 export * from './ava';
@@ -170,6 +169,10 @@ export type MatchKind = 'pvp' | 'pve';
 
 /** One row of the match browser: a server projection (read-model), not live state. */
 export interface MatchSummary {
+  /** Nearest known personal deadline in wall-clock ms, only on the viewer's active rows. */
+  nextEvent?: { kind: 'order' | 'arrival'; at: number };
+  /** Match permissions, independent of observer presence. Older servers may omit these. */
+  entryTerms?: { cards: boolean; press: boolean; speed: number };
   name?: string;
   matchId: string;
   mapId: string;
@@ -180,7 +183,7 @@ export interface MatchSummary {
    *  absent or unknown — the browser must read that as «режим неизвестен» and leave
    *  the row unfiltered, NOT as «PvP» (the same fail-open reading `entryOpen` needs). */
   kind?: MatchKind;
-  /** In-game days elapsed (`state.time / MS_PER_DAY`, floored) — "Day N" of the match. */
+  /** In-game days elapsed (`state.time / MS_PER_DAY`, floored) — the displayed day starts at 1. */
   days: number;
   /** Occupied vs total seats, e.g. { seated: 1, capacity: 2 }. */
   players: { seated: number; capacity: number };
@@ -326,6 +329,8 @@ export interface LobbyInfo {
  *  (waiting for players, or for the host to press Start); `lobby` carries the
  *  roster + host + started flag for the manual-start lobby screen. Absent ⇒ running. */
 export interface LobbyField {
+  pauseReason?: string;
+  ruling?: { action: string; reason: string };
   /** Wall milliseconds remaining at send time. Independent of clockScale. */
   preparationRemainingMs?: number;
   waiting?: boolean;
@@ -352,7 +357,7 @@ export interface MatchRulesCatalog {
   actions: string[];
   /** Running room-clock milliseconds per wall millisecond, independent of config.timeScale. */
   clockScale?: number;
-  view?: { fixedResourceCards?: boolean; sessionTrade?: boolean; fleetCombatOrders?: boolean; scoutPassage?: boolean; planetAssaultLanding?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: import('@void/shared-core').ResourceBag };
+  view?: { fixedResourceCards?: boolean; sessionTrade?: boolean; fleetCombatOrders?: boolean; fleetPursuit?: boolean; scoutPassage?: boolean; planetAssaultLanding?: boolean; sequentialUnitOrders?: boolean; fortressDeployCost?: import('@void/shared-core').ResourceBag };
 }
 
 export interface ServerWelcomeMessage extends VisibilityFields, LobbyField, HashField {
@@ -599,7 +604,7 @@ export function serializeServerMessage(message: ServerMessage): string {
 export {
   LOGIN_RE, NEW_PASSWORD_MIN, PASSWORD_MAX, MATCH_NAME_MAX, validMatchName, validLogin, validSeatName, validLoginPassword,
   passwordIssue, blockedPublicName, parseRecoveryEmail, closedInput, sanitizeChatText,
-  containsBlockedLanguage, censorChatText,
+  containsBlockedLanguage, censorChatText, allowsRosterBots,
 } from './inputPolicy';
 export { loginSkeleton, loginSkeletons, reservedStaffName } from './loginIdentity';
 export * from './privateMatch';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authStatusUrl, identityMode, revealSignup, type ProbeResponse } from './identityProbe';
+import { authStatusUrl, identityMode, showLoginPassword, type ProbeResponse } from './identityProbe';
 
 const ответ = (ok: boolean, body: unknown): (() => Promise<ProbeResponse>) => {
   return () => Promise.resolve({ ok, json: () => Promise.resolve(body) });
@@ -58,7 +58,7 @@ describe('что означает проба /auth/status', () => {
   // по-прежнему не показывает пустое поле пароля, когда спросить не удалось. Менялся
   // ответ на вопрос «что известно», а не поведение экрана.
   it('незнание не выкатывает игроку пустое поле пароля', () => {
-    expect(revealSignup('unknown', '')).toBe(false);
+    expect(showLoginPassword('unknown', true)).toBe(false);
   });
 
   it('«почти да» не считается: строка, единица и отсутствие поля — позывные', async () => {
@@ -68,21 +68,14 @@ describe('что означает проба /auth/status', () => {
   });
 });
 
-describe('раскрывать ли форму на приветственной карточке', () => {
-  it('НОВИЧОК НА СЕРВЕРЕ С АККАУНТАМИ: раскрываем', () => {
-    expect(revealSignup('accounts', '')).toBe(true);
+describe('пароль на приветственной карточке', () => {
+  it('показывается после явного выбора входа на сервере с аккаунтами', () => {
+    expect(showLoginPassword('accounts', true)).toBe(true);
+    expect(showLoginPassword('accounts', false)).toBe(false);
   });
 
-  it('позывной запомнен — карточку пропустили, раскрывать нечего', () => {
-    expect(revealSignup('accounts', 'Гончая')).toBe(false);
-  });
-
-  it('пробелы вместо позывного — всё-таки новичок', () => {
-    expect(revealSignup('accounts', '   ')).toBe(true);
-  });
-
-  it('без аккаунтов пароль не спрашивают ни у кого', () => {
-    expect(revealSignup('nicks', '')).toBe(false);
-    expect(revealSignup('nicks', 'Гончая')).toBe(false);
+  it('на сервере без аккаунтов скрыт даже после открытия формы', () => {
+    expect(showLoginPassword('nicks', true)).toBe(false);
+    expect(showLoginPassword('nicks', false)).toBe(false);
   });
 });

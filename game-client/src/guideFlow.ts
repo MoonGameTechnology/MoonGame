@@ -73,7 +73,7 @@ import {
 } from '../../decisions/galacticLessons';
 import { airRaid } from '../../decisions/academyAviation';
 import { academyThreat } from '../../decisions/academyOperations';
-import { SPACE_MAP, spaceRaid } from '../../decisions/academySpaceBattle';
+import { SPACE_MAP, spaceRaid, survivingShips } from '../../decisions/academySpaceBattle';
 import { THIRD_MAP, rivalSortie } from '../../decisions/academyThirdSide';
 import { isAcademyAct, lessonForMap } from '../../packages/protocol/src/training';
 import { playerOrder } from './orderPipeline';
@@ -415,10 +415,12 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
         }),
       },
     });
+    const report: import('./academyResult').SpaceDebrief = {};
     launchTour(
       lesson
         ? lessonSteps(lesson, steps, {
             world: live,
+            report,
             me: me(),
             home,
             data,
@@ -439,7 +441,8 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
             const first = !qualifications(game.callsign()).includes(lesson);
             const complete = recordLesson(game.callsign(), lesson);
             game.syncLessonProgress?.();
-            chooseLesson(game.callsign(), startGuidedMatch, lesson, first);
+            if (lesson === 'space-battle') report.remainingAttack = survivingShips(live(), me());
+            chooseLesson(game.callsign(), startGuidedMatch, lesson, first, report);
             if (complete && !isAcademyAct(lesson)) {
               saveOnboard({ ...loadOnboard(), completed: true });
               game.tutorialEnded({ completed: true, assaultWon: true });
@@ -466,7 +469,7 @@ export function startGuidedMatch(lesson?: GalacticLesson): void {
   // visible while fitting the operation into a few minutes at normal lesson speed.
   const actSpeed = lesson === 'air-operation' ? 600 : 150;
   applyTimeSpeed(isAcademyAct(lesson) ? actSpeed : LESSON_SPEED);
-  note(t(isAcademyAct(lesson) ? 'gw.lesson.' + lesson : 'onb.tour.speed'));
+  if (!isAcademyAct(lesson)) note(t('onb.tour.speed'));
 }
 // Fold the finished guide into the flag (+funnel); first completion earns XP + a nudge.
 function onGuidedTourEnded(r: TourResult): void {

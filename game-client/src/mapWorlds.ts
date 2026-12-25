@@ -24,20 +24,27 @@ import { planetNameFade, type LabelBox } from '../../decisions/empireName';
 import { drawEmpireNames } from './mapEmpireNames';
 import { STALE_ALPHA, worldLook } from '../../decisions/worldLook';
 import { chipFontPx, chipGlyph, chipMetrics, chipXs, chipY, chipsShown } from './buildChips';
-import { fleetAnchor } from './fleetGeometry';
+import { fleetAnchor, orbitRingRadius } from './fleetGeometry';
+import { planetInCombat } from './planetClash';
+import { lossAtPlanet } from './fleetLosses';
 import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
-import { fxBlur, fxBreath, regionNamesOn } from './graphicsPrefs';
+import { paintDeadWorld } from './deadWorldArt';
+import { drawInfection } from './infectedSkin';
+import { paintConvergence } from './heroBeam';
+import { drawCastBeams, fractureAt, pruneFractures } from './heroAnnihilation';
+import { paintFracture } from './heroAnnihilationArt';
+import { fxBlur, fxBreath, motionOn, regionNamesOn } from './graphicsPrefs';
 import { hasTerrainMaterial } from './holographicSurface';
 import { BUILD_ICON, KIND_ICON } from './icons';
 import { isCurrentMap, mapPreset } from './mapCatalog';
+import { scanAge } from './heroScan';
 import { selFork, selPlanet } from './interaction';
 import { BADGE_R, badgeBob, badgeCenterY, badgeLook, badgeShown, badgeTether } from './kindBadge';
-import { maxScaleForBounds } from '../../packages/client/src/camera';
-import { cam, mapBounds, viewWidth, visible, world } from './mapCamera';
+import { mapArtSizes, viewWidth, visible, world } from './mapCamera';
 import { fleetSeen, known, memory, seesDetails, surveyed } from './mapFog';
-import { roadDrawingOf } from './mapLayer';
+import { mapView, provincePolygon, roadDrawingOf } from './mapLayer';
 import { targetBrackets } from './mapOverlays';
 import { CARDINAL, TAU, blitGlow, blitSphere, ownerColor, prepareSphere } from './mapPalette';
 import { planetRadar, sweepGlow, sweepOn } from './mapRadar';
@@ -46,7 +53,7 @@ import { calloutInk, calloutLine, calloutTier } from './nodeCallout';
 import { worldName } from './planetName';
 import { phaseAt } from './pulseFx';
 import { radarShown } from './radarSources';
-import { artScale, calloutAlpha, celestialZoomScale, sphereBloom } from './semanticZoom';
+import { calloutAlpha, sphereBloom } from './semanticZoom';
 import { VOID_COLOR } from './sideColors';
 import { sweepPaint, sweepShows } from './sweepFx';
 import { drawBlackHole } from './blackHoleArt';
@@ -101,7 +108,9 @@ function drawRegionLabels(lod: MapLod, occupied: readonly LabelBox[]): void {
   if (alpha <= 0) return;
   // Карты матча (2 на 2) несут области в своём пресете; полигон — в данных клиента.
   const regions = s.mapGeography?.regions ?? (isCurrentMap(s.mapId) ? (mapPreset(s.mapId).map?.regions ?? []) : mapRegions(s.mapId));
-  const labels = regionLabels(s.mapId, regions, (id) => s.planets[id]?.position);
+  const sites = s.mapGeography?.regions.flatMap(r => (r.landmarks ?? []).map(site =>
+    ({ id: site.labelKey, sectors: [site.at], labelKey: site.labelKey }))) ?? [];
+  const labels = regionLabels(s.mapId, [...sites, ...regions], (id) => s.planets[id]?.position);
   if (labels.length === 0) return;
   cx.save();
   cx.globalAlpha *= alpha;
@@ -139,20 +148,24 @@ function drawRegionLabels(lod: MapLod, occupied: readonly LabelBox[]): void {
   cx.restore();
 }
 
-/** Draw a never-identified system: an unexplored marker, and the province type under it
- *  once a ship has crossed its border (`surveyed`). A fogged map draws one per node per
+/** A rim sighting can colour and label a marker before its body is known.
+ *  A fogged map draws one per node per
  *  frame, so there is no save() here: each leaves ~0.8 KB on the browser's heap that only
  *  a major GC frees. The marker puts back its alpha and text alignment; the stroke, fill,
  *  line width and font stay changed, and whatever is drawn next sets its own. */
-function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod, kind: string | undefined): void {
+function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod): void {
   const cx = game.ctx();
   if (lod.detail === 0) {
     drawSchematicNode(cx, c, lod.markerRadius);
     return;
   }
   const { globalAlpha, textAlign } = cx;
-  cx.strokeStyle = 'rgba(125,161,176,0.5)';
-  cx.lineWidth = 1;
+  const record = surveyed(id);
+  const kind = record?.borderKind ?? record?.kind;
+  const owner = record?.borderKind ? game.world().provinceOwners?.[game.me()]?.[id] : undefined;
+  const tint = owner === undefined ? undefined : ownerColor(owner);
+  cx.strokeStyle = tint ?? 'rgba(125,161,176,0.5)';
+  cx.lineWidth = tint ? 1.5 : 1;
   cx.beginPath();
   cx.arc(c.x, c.y, lod.markerRadius + (6 - lod.markerRadius) * lod.detail, 0, TAU);
   cx.stroke();
@@ -164,7 +177,7 @@ function drawFogMarker(id: string, c: { x: number; y: number }, lod: MapLod, kin
   const type = kind === undefined ? undefined : SECTOR_TYPES[kind];
   if (type) {
     cx.textAlign = 'left';
-    cx.fillStyle = 'rgba(150,210,205,0.45)';
+    cx.fillStyle = tint ?? 'rgba(150,210,205,0.45)';
     drawWorldLabel(cx, id, tData(type.name), c.x + 10, c.y + 3);
   }
   cx.globalAlpha = globalAlpha;
@@ -284,21 +297,34 @@ function drawCelestial(
   n: MapNode,
   p: { size?: number; terrain?: string },
   c: { x: number; y: number },
-  radius: number,
+  sizes: ReturnType<typeof mapArtSizes>,
   hologramTime: number,
 ): boolean {
   if (n.sector === 'black_hole') {
     cx.save();
     // the Abyss of ffa-50 is a size-2 hole, drawn twice as big
-    drawBlackHole(cx, c.x, c.y, radius * (p.size ?? 1), hologramTime);
+    drawBlackHole(cx, c.x, c.y, sizes.celestialRadius * (p.size ?? 1), hologramTime);
     cx.restore();
     return true;
   }
   if (n.sector !== 'star') return false;
-  // A star outshines a world (the hole's radius); its class is the province's terrain, and
-  // the class sets its size.
-  drawStar(cx, c.x, c.y, radius, starClassOf(p.terrain), hologramTime && hologramTime + phaseAt(n.x, n.y) * 400);
+  const kind = starClassOf(p.terrain);
+  const radius = kind === 'white_dwarf' ? sizes.whiteDwarfRadius : sizes.celestialRadius;
+  drawStar(cx, c.x, c.y, radius, kind, hologramTime && hologramTime + phaseAt(n.x, n.y) * 400);
   return true;
+}
+
+function setLabelStyle(cx: CanvasRenderingContext2D, isWorld: boolean, owned: boolean, col: string): void {
+  cx.shadowColor = 'rgba(0,0,0,0.85)';
+  cx.shadowBlur = fxBlur(3);
+  const ink = calloutInk(owned);
+  if (isWorld) {
+    cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
+    cx.font = '700 12px ui-monospace,Menlo,monospace';
+  } else {
+    cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.62)';
+    cx.font = '600 11px ui-monospace,Menlo,monospace';
+  }
 }
 
 export function drawWorlds(now: number, lod: MapLod): void {
@@ -310,9 +336,11 @@ export function drawWorlds(now: number, lod: MapLod): void {
   const hologramTime = game.clock();
   const detail = lod.detail;
   cx.textAlign = 'left';
-  const ns = artScale(detail); // node scale: schematic → detail (тот же закон, что у залпа)
-  const celestialRadius = 20 * ns * celestialZoomScale(cam.scale, maxScaleForBounds(mapBounds()));
-  const R = 13 * ns;
+  const sizes = mapArtSizes(detail);
+  const { ns, nodeRadius: R, celestialRadius, deadScale } = sizes;
+  pruneFractures(s, ME, now, known, motionOn());
+  drawCastBeams(s, ME, now, fleetSeen, fleetAnchor, known, world,
+    (from, to, age) => paintConvergence(cx, from, to, age));
   drawOwnWorldNames(lod);
   drawRegionLabels(lod, drawEmpireNames(cx, MAP, s, lod));
   /**
@@ -395,28 +423,32 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const p = s.planets[n.id];
     if (!p) continue;
     const c = world(n);
-    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1) : 110;
+    const pad = n.sector === 'black_hole' ? Math.max(110, celestialRadius * (p.size ?? 1) * 3.2 + 1)
+      : n.sector === 'dead_world' ? Math.max(110, 101 * deadScale) : 110; // outermost shard, including its width
     if (!visible(c, pad)) continue;
     cx.globalAlpha = lit; // a remembered world before this one drew dimmed
     // Variant B: fog hides capturable systems (void cells stay as pure geometry).
     // Какой вид у узла — `fogView.ts` (REFM-62): пустой всегда виден, неопознанный
     // показывается ПАМЯТЬЮ, никогда не виденный — знаком вопроса только вблизи.
-    if (drawCelestial(cx, n, p, c, celestialRadius, hologramTime)) continue;
+    if (drawCelestial(cx, n, p, c, sizes, hologramTime)) continue;
     const kn = known(n.id);
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
-    if (view === 'unexplored') {
-      drawFogMarker(n.id, c, lod, surveyed(n.id)?.kind);
+    const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
+    const chartOnly = s.match.darkFog && view === 'unexplored' && !!surveyed(n.id)?.kind;
+    if ((view === 'unexplored' && !chartOnly) || (pending && n.sector !== 'empty')) {
+      drawFogMarker(n.id, c, lod);
       continue;
     }
     // A world scouted and then out of sight keeps the look it was scouted with: drawn from
     // the scan memory, dimmed and still (`decisions/worldLook.ts`, owner 2026-10-23).
     const look = worldLook(p, n.sector, view === 'remembered' ? mem : undefined);
     const { stale, sector } = look;
-    const dim = stale ? STALE_ALPHA : 1;
+    const fracture = !stale && sector === 'dead_world' ? fractureAt(n.id, now) : undefined;
+    const dim = stale || chartOnly ? STALE_ALPHA : 1;
     cx.globalAlpha = lit * dim;
     const showOwner = look.owner;
-    const col = ownerColor(look.owner);
+    const col = ownerColor(chartOnly ? s.provinceOwners?.[ME]?.[n.id] : look.owner);
     const breath = { period: 620, base: 0.64, amp: 0.36, phase: phaseAt(n.x, n.y) };
     const ownerPulse = stale ? breath.base : fxBreath(now, breath);
 
@@ -606,14 +638,18 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.textBaseline = textBaseline;
     }
 
-    if (holographicMapOn() && hasTerrainMaterial(sector) &&
-      sector !== 'dead_world' && sector !== 'planet' && sector !== 'void_station') {
+    if (sector === 'blind_veil' || sector === 'gravity_lens' || sector === 'crystal_field' ||
+      (holographicMapOn() && hasTerrainMaterial(sector) &&
+        sector !== 'dead_world' && sector !== 'planet' && sector !== 'void_station')) {
       // Terrain is the province's material; retain a precise selectable survey point.
       drawSurveyPoint(cx, c, col);
     } else if (sector === 'planet') {
       // A transparent rotating wire volume, with no opaque core obscuring its mesh.
       // The visual clock is independent of game speed and freezes on pause/reduced motion.
-      blitSphere(col, c.x, c.y, R, Math.max(0.65, sphereBloom(lod.scale)), detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0);
+      const spin = detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0;
+      blitSphere(col, c.x, c.y, R, Math.max(0.65, sphereBloom(lod.scale)), spin);
+      const type = stale ? mem?.environment?.planetType : chartOnly ? surveyed(n.id)?.planetType : p.planetType;
+      if (type === 'infected_system') drawInfection(cx, c, R, spin, stale ? 0 : hologramTime);
       blitGlow(col, c.x, c.y, R + 7, showOwner ? 0.08 : 0.035);
 
       // N/E/S/W crosshair ticks
@@ -740,33 +776,10 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.stroke();
       cx.restore();
     } else if (sector === 'dead_world') {
-      // Dead World: broken/dashed circle with an X through it
-      const kc = sectorTypeOf(n.id)?.color ?? col;
-      blitGlow(kc, c.x, c.y, R + 5, showOwner ? 0.16 : 0.08);
-      cx.save();
-      cx.setLineDash([4, 4]);
-      cx.strokeStyle = rgba(kc, 0.6);
-      cx.lineWidth = 1.6;
-      cx.beginPath();
-      cx.arc(c.x, c.y, R * 0.8, 0, TAU);
-      cx.stroke();
-      cx.setLineDash([]);
-      // cross through the centre (the "dead" mark)
-      const xr = R * 0.45;
-      cx.strokeStyle = rgba(kc, 0.45);
-      cx.lineWidth = 1.3;
-      cx.beginPath();
-      cx.moveTo(c.x - xr, c.y - xr);
-      cx.lineTo(c.x + xr, c.y + xr);
-      cx.moveTo(c.x + xr, c.y - xr);
-      cx.lineTo(c.x - xr, c.y + xr);
-      cx.stroke();
-      // dim core dot
-      cx.fillStyle = rgba(kc, 0.5 + 0.2 * ownerPulse);
-      cx.beginPath();
-      cx.arc(c.x, c.y, 2, 0, TAU);
-      cx.fill();
-      cx.restore();
+      const destroyed = stale ? mem?.environment?.annihilated : p.annihilated;
+      paintDeadWorld(cx, c, deadScale, !!destroyed || !!fracture, fracture?.age,
+        stale || !motionOn() ? 0 : hologramTime / 1000, provincePolygon(n.id), mapView, phaseAt(n.x, n.y));
+      if (fracture) paintFracture(cx, c, R, fracture.age);
     } else if (['void_station', 'pirate_base', 'neutral_base'].includes(sector)) {
       drawStationArt(c, col, look.buildings, R, stale ? 1 : fortressReadiness(s, fortressFleetId(p.id)));
     } else {
@@ -799,6 +812,11 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // пустой тихий сектор молчит, чтобы не сорить «гарнизон 0» вдоль всего маршрута.
     // Сюда доходит только ОПОЗНАННЫЙ узел — неопознанный забрал `drawFogMarker` выше
     // по циклу (REFM-117.1), поэтому ветки «нет телеметрии» здесь больше нет.
+    if (chartOnly) {
+      const type = sectorTypeOf(n.id);
+      if (type && detail > 0) drawWorldLabel(cx, n.id, tData(type.name), c.x + R + 5, c.y);
+      continue;
+    }
     const tier = calloutTier(sector);
     const isWorld = tier === 'world';
     const mineWorld = isWorld && look.owner === ME;
@@ -806,19 +824,15 @@ export function drawWorlds(now: number, lod: MapLod): void {
     if (callout === 0) continue;
     const g = look.garrison;
     const line = calloutLine({ detail, tier, garrison: g, buildings: look.buildings.length });
-    const ink = calloutInk(!!look.owner);
     const alpha = cx.globalAlpha;
-    cx.globalAlpha = callout * dim;
-    cx.shadowColor = 'rgba(0,0,0,0.85)';
-    cx.shadowBlur = fxBlur(3);
-    if (isWorld) {
-      cx.fillStyle = ink === 'owner' ? col : '#9fc9c4';
-      cx.font = '700 12px ui-monospace,Menlo,monospace';
-    } else {
-      cx.fillStyle = ink === 'owner' ? rgba(col, 0.72) : 'rgba(150,190,196,0.62)';
-      cx.font = '600 11px ui-monospace,Menlo,monospace';
-    }
-    drawWorldLabel(cx, n.id, placeName(n.id), c.x + R + 12, c.y - 1);
+    cx.globalAlpha = callout * dim * (fracture?.label ?? 1);
+    setLabelStyle(cx, isWorld, !!look.owner, col);
+    // Keep the right-hand combat slot clear. Use the actual left edge for label hit testing.
+    const below = isWorld && !stale && (planetInCombat(n.id) || lossAtPlanet(n.id));
+    const labelOffset = sector === 'dead_world' ? 45 * deadScale + 6 : R + 12;
+    const x = below ? c.x : c.x + labelOffset;
+    const y = below ? c.y + orbitRingRadius(p) + 25 : c.y - 1;
+    drawWorldLabel(cx, n.id, placeName(n.id), x, y, below);
     // A remembered quiet sector still says its data is old: the dimming alone is easy to miss.
     if (line.do === 'stats' || (stale && detail > 0)) {
       const icons = look.buildings.map((b) => BUILD_ICON[b.type] ?? '▪').join('');
@@ -827,7 +841,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.font = isWorld ? '11px ui-monospace,Menlo,monospace' : '10px ui-monospace,Menlo,monospace';
       const report = line.do === 'stats' ? [t('map.callout.garrison', { n: g }), icons] : [];
       const stats = [...report, stale ? t('map.fog.old') : ''].filter(Boolean).join('  ');
-      haloText(cx, stats, c.x + R + 12, c.y + (isWorld ? 12 : 11));
+      haloText(cx, stats, below ? c.x - cx.measureText(stats).width / 2 : x, y + (isWorld ? 13 : 12));
     }
     cx.globalAlpha = alpha;
     cx.shadowBlur = shadowBlur;

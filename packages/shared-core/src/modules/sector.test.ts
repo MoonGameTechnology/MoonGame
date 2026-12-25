@@ -127,12 +127,13 @@ describe('sector module — movement speed', () => {
 });
 
 describe('sector module — combat modifiers', () => {
-  function firstRound(planets: Planet[]): { toAttacker: number; toDefender: number } {
+  function firstRound(planets: Planet[], swarm = false): { toAttacker: number; toDefender: number } {
     const kernel = createKernel([combatModule, sectorModule, arrivalModule]);
     const st = baseState(planets, [
       fleet('A', 'p1', 'P', [['cruiser', 1]]),
       fleet('D', 'p2', 'P', [['cruiser', 1]]),
     ]);
+    if (swarm) st.players.p1 = { id: 'p1', name: 'Hive', faction: 'swarm', npc: 'swarm', status: 'active', resources: {} };
     const started = okApply(kernel.applyAction(st, arrive('A'), ctx(0)));
     const r = okAdvance(kernel.advanceTo(started.state, ctx(HOUR)));
     const round = r.events.find((e) => e.type === 'combat.round');
@@ -145,6 +146,20 @@ describe('sector module — combat modifiers', () => {
     const dmg = firstRound([planet('P', 'p2', 0, 0)]);
     expect(dmg.toAttacker).toBe(25 * (1 - dmg.toDefender / 40)); // D (owner) → A: 20 × 1.25
     expect(dmg.toDefender).toBe(20); // A (invader) → D: unchanged
+  });
+
+  it('a Swarm brood loses local support when its synapse is lost, without affecting players', () => {
+    const site = planet('P', null, 0, 0, undefined, ['H']);
+    const hive = planet('H', 'p1', 100, 0, undefined, ['P']);
+    hive.planetType = 'infected_system';
+    hive.buildings = [{ type: 'swarm_synapse', hp: 100, level: 1 }];
+    const supplied = firstRound([site,hive], true).toDefender;
+    expect(supplied).toBeGreaterThan(0);
+    hive.buildings = [];
+    expect(firstRound([site,hive], true).toDefender).toBeCloseTo(supplied * .8);
+    expect(firstRound([site,hive]).toDefender).toBe(supplied);
+    site.links = [];
+    expect(firstRound([site,hive], true).toDefender).toBe(supplied);
   });
 
   it('an asteroid sector toughens both sides (reduced incoming damage ≈ +HP)', () => {

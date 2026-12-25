@@ -25,6 +25,7 @@ import {
   dragCam as camDragCam,
   settleCam as camSettleCam,
   fitTransform as camFitTransform,
+  maxScaleForBounds,
   MIN_SCALE,
 } from '../../packages/client/src/camera';
 import { data } from './gameData';
@@ -32,8 +33,9 @@ import { isFrontier } from './mapCatalog';
 import { jumpStep, type JumpKind } from './mapJump';
 import { mapScale, screenRadius } from './mapRadius';
 import { openingView, openingZoom, pickHome } from './openingView';
-import { leftCardSlackFor, panelSlackFor, type Slack } from './panelSlack';
+import { panelSlackFor, type Slack } from './panelSlack';
 import { matchMode } from './protoKernel';
+import { worldArtSizes } from './semanticZoom';
 
 /** Что камере нужно от игры. Экран, раскладка, мир и побочные действия перехода — в `main.ts`. */
 export interface MapCameraHost {
@@ -73,11 +75,21 @@ let MAXX = -Infinity;
 let MINY = Infinity;
 let MAXY = -Infinity;
 /** Рамка карты — границы её узлов. Ставит её установка геометрии карты: старт и смена карты. */
-export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?: string): void {
+export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?: string, exploring = false, preserve = false): void {
+  const focus = preserve ? viewportFocus() : null;
+  const scale = focus ? worldDist(1) : 0;
   MINX = Math.min(...nodes.map((n) => n.x));
   MAXX = Math.max(...nodes.map((n) => n.x));
   MINY = Math.min(...nodes.map((n) => n.y));
   MAXY = Math.max(...nodes.map((n) => n.y));
+  if (exploring && nodes.length) {
+    // Even the first tiny chart needs room beyond the outermost question marks.
+    const pad = 280;
+    MINX -= pad;
+    MAXX += pad;
+    MINY -= pad;
+    MAXY += pad;
+  }
   if (stageLessonMap(mapId)) {
     // Leave room for the orbital badges and labels while all three sites are in view.
     const pad = Math.max(MAXX - MINX, MAXY - MINY) * 0.58;
@@ -86,6 +98,12 @@ export function frameMap(nodes: ReadonlyArray<{ x: number; y: number }>, mapId?:
     MINY -= pad;
     MAXY += pad;
   }
+  if (focus) centerOn(focus, scale / camFitTransform(insets(), mapBounds()).scale);
+}
+
+export function viewportFocus() {
+  const box = insets();
+  return unworld({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
 }
 // The play area: the screen rectangle the map lives in, inside the HUD insets. Mobile
 // no longer reserves the left rail (it folds into the drawer) → the map claims that
@@ -115,12 +133,16 @@ export function insets(): { left: number; right: number; top: number; bottom: nu
 export const mapBounds = () => ({ minX: MINX, minY: MINY, maxX: MAXX, maxY: MAXY });
 
 // Camera: pan offset + zoom over the base fit (scale range MIN_SCALE..MAX_SCALE lives in
-// the module: 1 = whole-map fit, 6 = one province + neighbours). Node/label sizes stay
-// constant in screen px; only positions transform (node-graph style zoom). On a phone the
+// the module: 1 = whole-map fit, 6 = one province + neighbours). Labels stay constant in
+// screen px. Nodes grow on the closest half of each map's zoom range. On a phone the
 // opening view zooms onto the home region; double-tap resets, pinch out to the overview.
 const camera = { scale: 1, x: 0, y: 0 };
 /** Камера для чтения: менять её можно только дверями модуля. */
 export const cam: Readonly<typeof camera> = camera;
+
+export function mapArtSizes(detail: number) {
+  return worldArtSizes(detail, cam.scale, maxScaleForBounds(mapBounds()));
+}
 
 export function world(p: { x: number; y: number }): { x: number; y: number } {
   return camWorldToScreen(p, cam, insets(), mapBounds());
@@ -179,17 +201,7 @@ export function panelSlack(): Slack {
       : null;
   const open = el && getComputedStyle(el).display !== 'none';
   // The arithmetic (which side is covered, and by how much) is `panelSlack.ts`
-  // (REFM-54); measuring the live element stays here. YAG-7.2: the first-fight hint is a
-  // left column on PC — the camera may pull the home corner out from under it too.
-  return {
-    ...panelSlackFor(open ? el.getBoundingClientRect() : null, VW, VH),
-    ...leftCardSlackFor(pirateIntroRect(), VW),
-  };
-}
-/** Прямоугольник подсказки первого боя, пока она видна (YAG-7.2), иначе `null`. */
-export function pirateIntroRect(): DOMRect | null {
-  const el = typeof document !== 'undefined' ? document.getElementById('pirate-intro') : null;
-  return el && !el.hidden ? el.getBoundingClientRect() : null;
+  return panelSlackFor(open ? el.getBoundingClientRect() : null, VW, VH);
 }
 
 export function zoomAt(fx: number, fy: number, factor: number) {

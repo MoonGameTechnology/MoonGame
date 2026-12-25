@@ -10,6 +10,7 @@ import {
   fleetsAt,
   oneOrTwo,
   ownFleets,
+  survivingShips,
   raidBeaten,
   unitsAt,
   type Outcome,
@@ -29,15 +30,28 @@ export function spaceSteps(k: LessonKit): SpotlightStep[] {
   const home = h.home;
   const verdict = (o: Outcome): string =>
     o.win ? t('gw.space.win', { n: o.left }) : t('gw.space.loss');
+  // Compare the same two choices we showed on entry, even when the player takes
+  // a while to confirm. Running the combat preview on every frame is expensive.
+  let defensePreview: { one: number; two: number } | undefined;
+  let attackPreview: { one: string; two: string } | undefined;
   const defense = () => {
+    if (defensePreview) return defensePreview;
     const raid = h.world().fleets[SPACE_RAID];
     const o = oneOrTwo(unitsAt(h.world(), h.me, home, h.data), raid?.units ?? [], false, h.data);
-    return { one: o.one.left, two: o.two.left };
+    if (h.report) h.report.predictedDefense = o.two.left;
+    defensePreview = { one: o.one.left, two: o.two.left };
+    return defensePreview;
   };
   const attack = () => {
+    if (attackPreview) return attackPreview;
     const guard = h.world().fleets[SPACE_GUARD];
     const o = oneOrTwo(unitsAt(h.world(), h.me, home, h.data), guard?.units ?? [], true, h.data);
-    return { one: verdict(o.one), two: verdict(o.two) };
+    if (h.report) {
+      h.report.remainingDefense = survivingShips(h.world(), h.me);
+      h.report.predictedAttack = o.one.left;
+    }
+    attackPreview = { one: verdict(o.one), two: verdict(o.two) };
+    return attackPreview;
   };
   const taken = () => Object.values(splitState?.take ?? {}).reduce((n, v) => n + (v ?? 0), 0);
   const split = () => fleetsAt(h.world(), h.me, home).length >= 2;
@@ -63,6 +77,7 @@ export function spaceSteps(k: LessonKit): SpotlightStep[] {
               ? visibleSelector('#splitdlg [data-sx="inc"]:not(:disabled)')
               : visibleSelector('#splitdlg [data-sx="confirm"]:not(:disabled)');
           }),
+          focus: defense,
           vars: () => ({ ...defense(), take: SPACE_SPLIT_TAKE }),
           subtle: false,
         },
@@ -94,6 +109,7 @@ export function spaceSteps(k: LessonKit): SpotlightStep[] {
             },
             () => (merging && mobileDraft?.order !== 'merge' ? otherMark() : null),
           ),
+          focus: attack,
           vars: attack,
           subtle: false,
         },

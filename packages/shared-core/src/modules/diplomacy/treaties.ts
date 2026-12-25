@@ -1,7 +1,7 @@
 import { hoursToMs } from '../../action/types';
 import { transferableTerritory } from '../../state/territoryTransfer';
 import type { ModuleSetupApi, HandlerContext, ActionHandler } from '../../kernel/module';
-import { getStance, pairKey, offerKey, pairHas, offerInvolves } from '../../state/diplomacy';
+import { closeTreaties, getStance, pairKey, offerKey, pairHas, offerInvolves } from '../../state/diplomacy';
 import {
   embargoSchema,
   goodsBlocked,
@@ -17,7 +17,7 @@ import {
 } from '../../state/tradeIncome';
 import { isTradable } from '../../data/marketGoods';
 import { isForkSite } from '../../state/forkSite';
-import { knownOwner } from '../../state/knownOwner';
+import { diplomaticOwner } from '../../state/knownOwner';
 
 function seats(h: HandlerContext, from: string, to: string): void {
   if (
@@ -41,7 +41,7 @@ function terms(
       provinces.some(
         (id) =>
           isForkSite(h.state.planets[id]) ||
-          ((viewer === owner ? h.state.planets[id]?.owner : knownOwner(h.state, viewer, id)) !==
+          ((viewer === owner ? h.state.planets[id]?.owner : diplomaticOwner(h.state, viewer, id)) !==
             owner &&
             !disclosed?.includes(id)),
       ))
@@ -100,11 +100,6 @@ function validateTransfer(h: HandlerContext, owner: string, id: string): void {
     h.reject('E_TERRITORY_TRANSFER_BLOCKED');
 }
 
-export function closeTreaties(rows: Treaty[] = []): void {
-  for (const row of rows) {
-    if (row.status === 'active' || row.status === 'pending') row.status = 'ended';
-  }
-}
 export function registerTreaties(api: ModuleSetupApi): void {
   api.on('planet.captured', (event, h) => {
     const { planetId } = event.payload as { planetId: string };

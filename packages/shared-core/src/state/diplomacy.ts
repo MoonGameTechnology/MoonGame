@@ -1,3 +1,4 @@
+import type { Treaty } from './treaties';
 import type { DiplomaticStance, GameState, PlayerId } from './gameState';
 import type { HandlerContext } from '../kernel/module';
 
@@ -158,6 +159,12 @@ export function clearOffers(state: GameState, a: PlayerId, b: PlayerId): void {
   if (Object.keys(offers).length === 0) delete state.diplomacyOffers;
 }
 
+export function closeTreaties(rows: Treaty[] = []): void {
+  for (const row of rows) {
+    if (row.status === 'active' || row.status === 'pending') row.status = 'ended';
+  }
+}
+
 /** Set the (symmetric) stance between two players, mutating the draft `state` and
  *  lazily creating the `diplomacy` map. Like `treasury.payCost`, this is a draft
  *  mutator a handler calls — it returns nothing. A no-op for `a === b` (a player
@@ -169,6 +176,13 @@ export function setStance(
   stance: DiplomaticStance,
 ): void {
   if (a === b) return;
+  // The same rupture applies to declarations, automatic wars and NPC escalation.
+  if (stance === 'war') {
+    clearOffers(state, a, b);
+    closeTreaties(state.treaties?.[pairKey(a, b)]);
+    setMapShare(state, a, b, false);
+    clearMapShareOffers(state, a, b);
+  }
   (state.diplomacy ??= {})[pairKey(a, b)] = stance;
 }
 

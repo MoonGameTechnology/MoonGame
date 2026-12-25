@@ -1,3 +1,4 @@
+import { pinChartCells } from '@void/shared-core';
 import { hostMatchSettings, spawnCandidates, withMatchRules } from './matchSettings';
 import { privateMatches } from './privateMatches';
 import { registerMailbox } from './accountMail';
@@ -408,7 +409,8 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1,
   const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
   const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
-  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn);
+  snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn, metadata?.darkFog);
+  pinChartCells(snapshot.state);
   if (auth) snapshot.state = initializeOrdinaryArsenal(snapshot.state, data);
   await stores.store.save(snapshot);
   matchCount += 1;
@@ -728,7 +730,7 @@ const server = createMultiplayerServer({
           // TEC-3.1: a queue speed-up paid in ◆ — debited under a receipt, refunded on refusal.
           registerMatchSpeedupApi(scope, { ledger: new MatchSovereignLedger(stores.metaEconomy), identify, seatOf: (id, login) => accountStore.seatOf(id, login), rooms: registry, card: (id) => metaCatalog.materials[id]?.card ?? null });
           registerCommerceOffersRoute(scope);
-          registerMatchLikesApi(scope, { likes: stores.likeStore, profiles: stores.profileStore, load: (id) => stores.store.load(id), reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify });
+          registerMatchLikesApi(scope, { likes: stores.likeStore, profiles: stores.profileStore, load: (id) => stores.store.load(id), canRewardLike: rewardDelivery.canRewardLike, reward: (id, like) => metaEconomy.claimLikeReward(id, like), rewardSovereigns: metaCatalog.likes?.giverSovereigns, identify });
             registerProfileApi(scope, {
               friends: stores.friendStore, bots: stores.botRoster,
               corporations: stores.corpStore,

@@ -54,7 +54,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * the mission (`MISSION_HOURS`); every roll happens THEN, against whoever owns the
  * planet at that moment. Operations:
  *
- *   - `recon` — intel that ACCUMULATES (SPY-13; `IntelGrant`): after a success the
+ *   - `recon` — intel that ACCUMULATES (SPY-13; `IntelGrant`): after a covert success the
  *     agent stays on the world (`posted`) until recalled (`espionage.recall` with
  *     `op: 'recon'`) or caught, and `visibleState` lets the spy (and only them) see
  *     the world as identified — its buildings, ground army and the fleets in its orbit.
@@ -62,8 +62,8 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  *     owner's treasury, 3 — the world's build queue and the owner's research, 4 — the
  *     owner's pending diplomatic offers; `intel.deepened`), and every such step
  *     re-rolls detection and death as on arrival. A detected agent is out (`intel.lost`,
- *     public exposure as below) and every layer closes with it. A killed agent's
- *     success leaves a plain 24h window of the first layer (`espionage.duration`).
+ *     public exposure as below) and every layer closes with it. Detection on the first
+ *     successful report leaves a plain 24h window of the first layer (`espionage.duration`).
  *   - `sabotage` (SPY-9) — 3–5 random buildings of the world lose 10–20% of their
  *     max HP each; one already worn down can be destroyed. The damage itself is the
  *     construction module's (`building.damage` capability) — without it nothing breaks.
@@ -106,8 +106,8 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * a mission already in flight aborts if its target is a coalition member on arrival.
  * This protection lasts through the pending departure, without bypassing its timer.
  *
- * After a sabotage, a theft or a research theft the spy flies home to the capital, as after
- * a failure; `espionage.succeeded` tells the spy what was done.
+ * After a one-off operation the agent waits on site for the next order unless detected.
+ * Exposure sends a surviving agent home even when the deed succeeded.
  *
  * Price, success chance, the time of a deed and window length are value pipelines with base
  * defaults (`espionage.cost` / `espionage.chance` / `espionage.hours` / `espionage.duration`;
@@ -145,7 +145,7 @@ export { counterIntelOf, developmentShare } from '../state/spyWorld';
  * Death on exposure (SPY-7): a DETECTED agent also rolls death (`espionage.kill`
  * pipeline; base 0.1 plus the victim's strongest `spyKillBonus`, clamped to [0,1]).
  * A killed agent is lost even after a success (the stolen window stays open). A
- * detected agent that survives escapes like an undetected one. Success, detect and
+ * detected agent that survives escapes to the capital. Success, detect and
  * kill are drawn for every resolved mission, so the RNG stream shape stays
  * independent of the outcome. Death cannot be hidden from the agent's owner
  * (`agentLost: true` on `espionage.failed` / `intel.stolen`); the victim's
@@ -557,7 +557,7 @@ function orderSpy(action: Action, h: HandlerContext): void {
 }
 
 /** SPY-24: recon of a world nobody can catch a spy on (`unguardedBy`). Nothing is rolled: the
- *  spy takes a plain look of `BASE_DURATION_HOURS`, notes whose the world is and heads home.
+ *  spy takes a plain look of `BASE_DURATION_HOURS`, notes whose the world is and waits there.
  *  It does not stay on post — there is no owner to dig into, and a post without risk would
  *  be free experience. */
 function lookUnguarded(h: HandlerContext, owner: string, spy: Spy, planetId: string): void {
@@ -566,7 +566,7 @@ function lookUnguarded(h: HandlerContext, owner: string, spy: Spy, planetId: str
   mine.push({ kind: 'planet', target: planetId, until });
   while (mine.length > MAX_GRANTS) mine.shift(); // oldest window evicted first
   noteScouted(h.state, owner, planetId, h.ctx.now);
-  goHome(h, owner, spy, arrive);
+  waitThere(spy);
   const target = h.state.planets[planetId]?.owner ?? null;
   h.emit('intel.stolen', { owner, spyId: spy.id, target, kind: 'recon', planetId, until });
 }
@@ -586,7 +586,8 @@ export const espionageModule: GameModule = {
   // 2.2.0: приказ сверяется с тем, что игрок знает о мире; разведка и ничейных миров (SPY-24).
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
-  version: '3.4.0',
+  // 3.5.0: после скрытной операции агент ждёт следующего приказа на месте.
+  version: '3.5.0',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);
@@ -732,7 +733,8 @@ export const espionageModule: GameModule = {
                 : op === 'theft'
                   ? { loot: theft(h, owner, victim, development, quality) }
                   : { tech: stealResearch(h, owner, victim) };
-        outcome(h, owner, spy, killed);
+        if (detected) outcome(h, owner, spy, killed);
+        else waitThere(spy);
         h.emit('espionage.succeeded', {
           owner,
           spyId: spy.id,
@@ -747,10 +749,9 @@ export const espionageModule: GameModule = {
         return;
       }
 
-      // SPY-13: a surviving spy stays on post and holds the first layer open until it is
-      // recalled or caught; a killed one leaves only its last look, a plain window.
+      // A compromised agent cannot hold a post. The first report still reaches the owner.
       let grant: IntelGrant;
-      if (killed) {
+      if (detected) {
         const rawHours = h.hook<number>('espionage.duration', BASE_DURATION_HOURS, {
           playerId: owner,
           spyId: spy.id,
@@ -759,7 +760,7 @@ export const espionageModule: GameModule = {
         });
         const hours = Number.isFinite(rawHours) && rawHours > 0 ? rawHours : BASE_DURATION_HOURS;
         grant = { kind: 'planet', target: planetId, until: now + hoursToMs(h.ctx, hours) };
-        loseSpy(h, owner, spy);
+        outcome(h, owner, spy, killed);
       } else {
         grant = {
           kind: 'planet',

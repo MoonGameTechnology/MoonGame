@@ -1,4 +1,45 @@
 {
+  "blind_veil": {
+    "name": "Blind Veil",
+    "scoreValue": 5,
+    "capturable": true,
+    "buildable": false,
+    "orbit": false,
+    "allowedBuildings": [],
+    "appearance": {
+      "color": "#b68cff",
+      "label": "blind veil",
+      "shape": "junction"
+    }
+  },
+  "gravity_lens": {
+    "name": "Gravity Lens",
+    "scoreValue": 5,
+    "capturable": true,
+    "buildable": false,
+    "orbit": false,
+    "allowedBuildings": [],
+    "appearance": {
+      "color": "#9fe8ff",
+      "label": "gravity lens",
+      "shape": "junction"
+    }
+  },
+  "crystal_field": {
+    "name": "Crystal Field",
+    "scoreValue": 5,
+    "capturable": true,
+    "buildable": true,
+    "orbit": false,
+    "allowedBuildings": [
+      "crystal_extractor"
+    ],
+    "appearance": {
+      "color": "#6bf4e6",
+      "label": "crystal field",
+      "shape": "junction"
+    }
+  },
   "planet": {
     "name": "Planet",
     "scoreValue": 50,

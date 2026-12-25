@@ -33,6 +33,7 @@ import {
   type TerritoryCell,
   type TerritoryPalette,
 } from '../../packages/client/src/territory';
+import { chartShape, drawFrontier } from './discovery';
 import { placePoly, TerritoryGeometryCache, type ShapePlacement, type TerritoryShape } from '../../packages/client/src/territoryGeometry';
 import { borderTolerance, fillTolerance } from '../../packages/client/src/territoryLod';
 import { t } from '../../localization/runtime';
@@ -69,11 +70,13 @@ import {
 import { forkMarks, roadStrokes, type ForkMark, type NetPoint } from '../../decisions/roadNetwork';
 import type { TerrainEnvironment } from '../../decisions/terrainEnvironment';
 import { hasOwnTerrainArt, knownEnvironment, projectTerrainTile, terrainArtCentre, terrainKnowledge, TerrainEnvironmentSceneCache } from './terrainEnvironmentView';
+import { scarAt } from './regionalPlan';
 import { gridGap, gridLines, gridOffset } from './backdropGrid';
 import { OverviewRingSprites } from './overviewRingSprites';
 import { canvasCompatibilityOptions } from './canvasCompatibility';
 import { SECTOR_TYPES, type MapNode } from './game';
 import { data } from './gameData';
+import { frontierKey, frontierPainter } from './provinceBorderArt';
 import { glowOn, starfieldOn } from './graphicsPrefs';
 import { clipGlassSurface, drawGlassRim, drawGlassScreen, drawGlassWave, glassFrame, type GlassFrame, type TerrainField } from './holographicSurface';
 import { atOverview, cam, insets, mapBounds, panBy, world } from './mapCamera';
@@ -450,6 +453,7 @@ function mapLayerSignature(): string {
     knowledge: knowledgeRevision(s, ME),
     starfield: starfieldOn(),
   }) + `|holo:${holographicMapOn()}|glow:${glowOn()}` +
+    (holographicMapOn() ? '' : frontierKey()) +
     // A standing hologram's glass is baked at the moment its clock stands at.
     `|still:${holographicMapOn() && game.still() ? game.clock() : '-'}` +
     // The roads: a hero's corridor lays new lanes mid-match. A scroll paints its strips with
@@ -522,6 +526,8 @@ interface ScreenRect {
  * `decisions/mapLayerView.ts`).
  */
 export interface MapLayerGeometry {
+  readonly landmarks: readonly { at: string; labelKey: string }[];
+  readonly routes: RoadDrawing['strokes'];
   /** The bake's space: map point `p` lies at `at.a·p + (at.x, at.y)` in it. */
   readonly at: MapProjection;
   /** One permitted world-space scene, reused by the bake and all its exposed strips. */
@@ -595,7 +601,9 @@ function measureMapLayer(): MapLayerGeometry {
   // попадают десятки клеток из сотен. Владельца и тип выпечка берёт из СВЕЖИХ семян,
   // поэтому кэш не может донести чужой туман: `knownOwner` остаётся единственным
   // источником видимой принадлежности.
-  const { shape, place } = territoryGeometry.shape(seeds, clip, cam.scale, provinceWave());
+  const { shape, place } = s.match.darkFog && s.match.status !== 'ended'
+    ? { shape: chartShape(s, MAP), place: { scale: at.a, x: at.x, y: at.y } }
+    : territoryGeometry.shape(seeds, clip, cam.scale, provinceWave());
   // Рамки клеток — те же числа, что дал бы обход поставленных вершин: проекция —
   // положительный масштаб, минимум и максимум остаются на своих вершинах (`placePoly`).
   const boxes = new Float64Array(shape.boxes.length);
@@ -606,6 +614,8 @@ function measureMapLayer(): MapLayerGeometry {
   return {
     at,
     environment: null,
+    landmarks: s.mapGeography?.regions.flatMap(r => r.landmarks ?? []) ?? [],
+    routes: roadDrawingOf(s).strokes,
     lod: currentMapLod(),
     rings: !mapCostly,
     seeds,
@@ -745,7 +755,8 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   /** Can `cells[i]`, grown by `pad`, touch `view`? */
   const meets = (i: number, pad: number): boolean => geo.boxes[i * 4 + 2]! >= view.x0 - pad &&
     geo.boxes[i * 4]! <= view.x1 + pad && geo.boxes[i * 4 + 3]! >= view.y0 - pad && geo.boxes[i * 4 + 1]! <= view.y1 + pad;
-  if (holographicMapOn()) {
+  const exploring = s.match.darkFog && s.match.status !== 'ended';
+  if (holographicMapOn() && !exploring) {
     drawGlassScreen(g, geo.frame);
     g.save();
     clipGlassSurface(g, geo.frame);
@@ -779,6 +790,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
     cells.push({ poly: cell.poly, tags: cell.tags, owner: seed.owner, kind: seed.kind, idx: cell.idx });
   });
   drawTerritory(g, geo.seeds, geo.clip, palette, cells, undefined, geo.place);
+  if (exploring) drawFrontier(g, cells, geo.place);
   if (!holographicMapOn()) {
     // A shared edge is stroked from one side only, so the classes take every cell; they come
     // from the shape's cache (an owner change alone classifies them again). A segment is placed
@@ -789,14 +801,15 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
     const y0 = view.y0 - 4;
     const x1 = view.x1 + 4;
     const y1 = view.y1 + 4;
-    strokeBorders(g, territoryGeometry.borders(geo.shape, geo.seeds), palette, (x, y) => [x * k + ox, y * k + oy],
+    const borders = territoryGeometry.borders(geo.shape, geo.seeds);
+    strokeBorders(g, borders, palette, (x, y) => [x * k + ox, y * k + oy],
       (sg) => {
         const ax = sg[0] * k + ox;
         const ay = sg[1] * k + oy;
         const bx = sg[2] * k + ox;
         const by = sg[3] * k + oy;
         return !((ax < x0 && bx < x0) || (ax > x1 && bx > x1) || (ay < y0 && by < y0) || (ay > y1 && by > y1));
-      });
+      }, frontierPainter(g, borders, palette, geo.place, view, 0));
   }
   const fields: TerrainField[] = [];
   const roads = roadDrawingOf(s);
@@ -827,7 +840,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
       if (!meets(i, reach)) continue;
       const n = geo.nodes[geo.shape.cells[i]!.idx]!;
       const visible = terrainKnowledge(s.planets[n.id], known(n.id), memory.get(n.id), surveyed(n.id));
-      if (!hasOwnTerrainArt(visible.kind)) continue;
+      if (!hasOwnTerrainArt(visible.kind) || (visible.kind === 'rift' && scarAt(geo, n.id))) continue;
       const field = terrainGeometry.project(n.id, visible.kind, sectorTypeOf(n.id)?.color ?? '#9fb6bd',
         cellPoly(geo, i), visible.known, inBake(terrainArtCentre(geo.nodes, n, visible.kind)));
       if (!field) continue;
@@ -893,7 +906,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   }
 
   // map boundary — a faint frame so the edge of the sector reads as intentional
-  if (holographicMapOn()) g.restore();
+  if (holographicMapOn() && !exploring) g.restore();
   g.strokeStyle = 'rgba(90,151,165,0.2)';
   g.lineWidth = 0.7;
   // Край доски — прямоугольная рамка (владелец 2026-11-17: «рамка квадратная»). На карте,
@@ -920,7 +933,7 @@ function paintMapLayer(g: CanvasRenderingContext2D, view: ScreenRect, zooming: b
   // Motion off: the hologram stands, and the glass wave and rim the frame lays over the map
   // (`mapSurface.ts`) are part of its picture. Baked over all of it, they cost a strip of the
   // bake only where they pass.
-  if (holographicMapOn() && game.still()) {
+  if (holographicMapOn() && !exploring && game.still()) {
     drawGlassWave(g, geo.frame, game.vw(), game.vh(), game.clock(), glowOn(), view);
     drawGlassRim(g, geo.frame, game.clock(), glowOn(), view);
   }

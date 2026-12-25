@@ -13,7 +13,7 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setImmediate } from 'node:timers';
+import { clearInterval, setImmediate, setInterval } from 'node:timers';
 import { fogBridge } from './fogBridge.mjs';
 
 const listeners = new Map(); // el -> {type: [fn]}
@@ -181,6 +181,9 @@ globalThis.window = {
   matchMedia: globalThis.matchMedia,
   setTimeout,
   clearTimeout,
+  // Browser polling must not keep the benchmark alive after the last frame.
+  setInterval: (...args) => setInterval(...args).unref(),
+  clearInterval,
 };
 globalThis.addEventListener = globalThis.window.addEventListener;
 globalThis.history = { pushState() {}, back() {} };
@@ -203,6 +206,9 @@ globalThis.requestAnimationFrame = (cb) => {
 // REFM-236): мост берёт их своим импортом.
 const bridge = `
 import { sweepArms as __sweepArms } from './mapRadar';
+import { setMotion as __setMotion } from './graphicsPrefs';
+// The synthetic clock advances on every read. Keep adaptive idle throttling out of frame samples.
+__setMotion(true);
 import { selectAt as __selectAt } from './mapInput';
 // Видимость, блики рельефа и признак развёртки читают слои карты (REFM-235); \`main.ts\` сам их не держит.
 import { visible as __visible } from './mapCamera';
@@ -296,7 +302,7 @@ const res = await build({
   // The build profile is a REQUIRED define (see main.ts) — without it the bundle
   // keeps a bare `__PLAYER_BUILD__` and dies with a ReferenceError on first read.
   // Profile the full dev client, same as uitest.mjs and dist/void-dominion.html.
-  define: { __PLAYER_BUILD__: 'false', __SECTOR_ZERO_ONLY__: 'false' },
+  define: { __PLAYER_BUILD__: 'false' },
 });
 
 const mod = { exports: {} };

@@ -26,7 +26,7 @@ import { parseSession, sessionKey, tokenFor } from '../../decisions/sessionStore
 import { createSovereignWallet } from './sovereignWallet';
 import { t } from '../../localization/runtime';
 import { parseAppearance, type ProfileAppearance } from '../../packages/protocol/src/playerProfile';
-import { authMode, probeAuthMode, sessionRecord, sessionToken, signOutEverywhere } from './accountSession';
+import { authMode, probeAuthMode, sessionToken, signOutEverywhere } from './accountSession';
 import { initArsenal } from './arsenalScreen';
 import { syncCommanderXp } from './commanderSync';
 import { initCorp } from './corpScreen';
@@ -53,16 +53,12 @@ import { initMedalRewards } from './medalRewards';
 import { initModuleRewards } from './moduleRewards';
 import { initRegistrationReward } from './registrationReward';
 import { initTutorialMedal } from './tutorialMedal';
-import { openSectorZero } from './sectorZeroShell';
 import { openSetup } from './setupScreen';
-import { mountShopBanner } from './shopBanner';
-import { webAdConsentAvailable } from './webAdConsent';
 import { initShop } from './shopScreen';
 import { fillWelcome, showStage, suggestCallsign } from './signInPages';
 import { refreshHubDoor, restoreSolo, saveSolo, soloSaveActive } from './soloCheckpoint';
 import { readLocal, writeLocal } from './localStore';
 
-declare const __SECTOR_ZERO_ONLY__: boolean;
 
 /** Что хабу нужно от игры. Поля экрана входа, темп и выход живут в `main.ts`. */
 export interface HubScreenHost {
@@ -111,10 +107,8 @@ function createModuleRewards() {
   });
 }
 let registrationReward: ReturnType<typeof initRegistrationReward> | null = null;
-let setShopBannerOpen: ((open: boolean) => void) | undefined;
 
 export function showHub(show: boolean): void {
-  if (!show) setShopBannerOpen?.(false);
   if (!show) moduleRewards?.hide();
   if (!show) registrationReward?.close();
   if (!show) arsenal?.close();
@@ -173,7 +167,6 @@ function showHubPanel(tab: string): void {
   if (hubEl.style.display !== 'flex') showHub(true);
   for (const [k, pid] of Object.entries(HUB_PANELS))
     $(pid).style.display = k === tab ? 'flex' : 'none';
-  setShopBannerOpen?.(tab === 'shop');
   if (tab === 'corp') corp?.showHub();
   else corp?.hideHub();
   const navTab = HUB_UNDER_MORE.has(tab) ? 'more' : tab;
@@ -309,12 +302,11 @@ const sovereignWallet = createSovereignWallet(() => {
 export const matchSovereigns = sovereignWallet.value;
 
 export function refreshSovereigns(): Promise<void> {
-  return __SECTOR_ZERO_ONLY__ ? Promise.resolve() : sovereignWallet.refresh();
+  return sovereignWallet.refresh();
 }
 
 /** The wallet stays live in the hub and on direct match links, including after a reconnect. */
 export function startSovereignWallet(): void {
-  if (__SECTOR_ZERO_ONLY__) return;
   const sync = (): void => {
     if (!document.hidden) detach('кошелёк Суверенов', refreshSovereigns());
   };
@@ -364,7 +356,6 @@ function readProfileAppearance(): unknown {
 }
 
 export function applyProfilePortrait(appearance?: ProfileAppearance): void {
-  if (__SECTOR_ZERO_ONLY__) return;
   const look = appearance ?? parseAppearance(readProfileAppearance());
   setCommanderAppearance(look ?? undefined);
   if (currentHubTab === 'arsenal') arsenal?.repaint();
@@ -394,7 +385,6 @@ function refreshPremiumFrame(): void {
 }
 
 export async function syncProfileAppearance(): Promise<void> {
-  if (__SECTOR_ZERO_ONLY__) return;
   const key = profileKey();
   const cachedExpiry = readRaw(premiumKey());
   const srv = game.resolveServer();
@@ -533,7 +523,7 @@ export function applyEmblem(): void {
     hubAv.textContent = g;
     hubAv.classList.remove('portrait');
   }
-  if (!__SECTOR_ZERO_ONLY__) applyProfilePortrait();
+  applyProfilePortrait();
   $('crestmark').textContent = g;
 }
 function setPlayerEmblem(g: string): void {
@@ -577,7 +567,6 @@ function initHubGameDoors(): void {
     openSetup('hub');
   });
   $('hub-solo-continue').addEventListener('click', restoreSolo);
-  $('hub-sector-zero')?.addEventListener('click', () => openSectorZero());
   $('hub-proving-ground').addEventListener('click', () => startProvingGround());
 }
 
@@ -594,8 +583,7 @@ function openCorporation(id: string, trigger: HTMLElement): void {
 }
 
 function initHubFriends(): void {
-  if (!__SECTOR_ZERO_ONLY__)
-    friends = initFriends({
+  friends = initFriends({
       root: () => $('hp-friends'),
       identity: profileKey,
       rosterVisible: () => hubEl.dataset.panel === 'friends',
@@ -609,34 +597,24 @@ function initHubFriends(): void {
     });
 }
 
-export function officialShopSession(): string | null {
-  const srv = game.resolveServer();
-  if (!srv || httpBase(srv.base) !== location.origin) return null;
-  const account = sessionRecord(srv.base);
-  return account && account.login.toLowerCase() === game.nick().trim().toLowerCase() ? account.token : null;
-}
-
 export function initHubScreen(host: HubScreenHost): void {
   game = host;
   hubEl = $('hub');
   hubNote = $('hub-note');
-  if (webAdConsentAvailable()) setShopBannerOpen = mountShopBanner($('hp-shop'), officialShopSession);
   initHubFriends();
   // --- «Рейтинги» — commander + corporation boards (hub tab, RANK-1) ----------
   // Доски считает сервер (`leaderboardApi.ts`): своё место — по ВСЕЙ популяции, а не по
   // присланной странице, поэтому клиент его вывести и не смог бы. Доступ — та же
   // политика, что у «Друзей»: переиспользуем добытую входом сессию, пароль ради
   // просмотра не спрашиваем; нет сессии — гостевое состояние с причиной.
-  if (!__SECTOR_ZERO_ONLY__)
-    rank = initRank({
+  rank = initRank({
       root: () => $('hp-rank'), openCorporation,
       authorizedBase: hubAuthorizedBase,
       canSignIn: hubCanSignIn,
       signIn: hubSignIn,
       openPlayer: (login) => profile?.open(login),
     });
-  if (!__SECTOR_ZERO_ONLY__)
-    arsenal = initArsenal({
+  arsenal = initArsenal({
       commander: commanderAppearance,
       editMedals: () => profile?.open(undefined, 'medals'),
       heroPresetKey: () => heroPresetKey(game.resolveServer()?.base, game.nick()),
@@ -669,8 +647,7 @@ export function initHubScreen(host: HubScreenHost): void {
     new ResizeObserver(() => arsenal?.relayout()).observe($('hp-arsenal'));
   // EC-3 «Аукцион»: витрина торговли мета-предметами. Лоты и кошелёк живут на сервере,
   // поэтому кэша, как у арсенала, здесь нет — экран всегда спрашивает свежее.
-  if (!__SECTOR_ZERO_ONLY__)
-    metaMarket = initMetaMarket({
+  metaMarket = initMetaMarket({
       root: () => $('hp-auction'),
       arsenal: () => arsenal?.items() ?? [],
       authorizedBase: hubAuthorizedBase,
@@ -682,9 +659,8 @@ export function initHubScreen(host: HubScreenHost): void {
         await arsenal?.refresh();
       },
     });
-  if (!__SECTOR_ZERO_ONLY__)
-    shop = initShop({
-      root: () => $('shop-catalog'),
+  shop = initShop({
+      root: () => $('hp-shop'),
       sheet: () => $('shop-sheet'),
       narrow: () => $('hp-shop').clientWidth < SHOP_WIDE_MIN,
       authorizedBase: hubAuthorizedBase,
@@ -708,11 +684,9 @@ export function initHubScreen(host: HubScreenHost): void {
     });
   if (shop && typeof ResizeObserver !== 'undefined')
     new ResizeObserver(() => shop?.relayout()).observe($('hp-shop'));
-  // На странице Sector Zero (`sector-zero.html`) двери новостей нет: лента без неё роняла запуск.
-  if (!__SECTOR_ZERO_ONLY__ && document.body.dataset.entry !== 'sector-zero') news = createHubNews();
+  news = createHubNews();
   // Main-game supply has its own server-owned state; Sector Zero remains independent.
-  if (!__SECTOR_ZERO_ONLY__)
-    metaEconomy = initMetaEconomy({
+  metaEconomy = initMetaEconomy({
       root: () => $('hp-supply'),
       homeCard: () => document.getElementById('hub-season'),
       openSeason: () => hubTab('supply'),
@@ -730,8 +704,7 @@ export function initHubScreen(host: HubScreenHost): void {
     });
   // Кошелёк главного экрана (UIX-10.2, заказ владельца 2026-10-01): Суверены — та же плашка с
   // «+», что в строке статуса партии; Варранты аукциона — плашкой, которая и есть дверь в аукцион.
-  if (!__SECTOR_ZERO_ONLY__)
-    hubWallet = initHubWallet({
+  hubWallet = initHubWallet({
       root: $('hubwallet'),
       // prettier-ignore
       wallet: () => ({ sovereigns: matchSovereigns(), warrants: metaMarket?.balance() ?? 0 }),
@@ -745,8 +718,7 @@ export function initHubScreen(host: HubScreenHost): void {
   // Само досье живёт в `profileScreen.ts` (REFM-10); здесь только его хуки. Ключ кэша
   // медалей — по позывному, рядом с остальными ключами. `authorizedBase` кодирует ту же
   // политику, что у «Арсенала»: за паролем ради ПОСМОТРЕТЬ витрину не ходим.
-  if (!__SECTOR_ZERO_ONLY__)
-    profile = initProfile({
+  profile = initProfile({
       root: () => $('profile'),
       corporationChanged: () => corp?.refreshAfterApplication(),
       friendsChanged: () => {
@@ -787,8 +759,7 @@ export function initHubScreen(host: HubScreenHost): void {
           : null;
       },
     });
-  if (!__SECTOR_ZERO_ONLY__)
-    registrationReward = initRegistrationReward({
+  registrationReward = initRegistrationReward({
       identity: profileKey,
       visible: () => hubEl.style.display !== 'none',
       authorizedBase: hubAuthorizedBase,
@@ -797,15 +768,13 @@ export function initHubScreen(host: HubScreenHost): void {
       },
     });
   // The tutorial medal: earned on this device per callsign, carried into the account profile.
-  if (!__SECTOR_ZERO_ONLY__)
-    tutorialMedal = initTutorialMedal({
+  tutorialMedal = initTutorialMedal({
       key: () => 'vd.medal.tutorial.' + (game.nick().trim() || 'guest'),
       authorizedBase: hubAuthorizedBase,
     });
   // Medal rewards (owner's order 2026-10-24): every reached degree of a profile medal pays
   // Sovereigns, Warrants and XP once; the window lists the grant, then XP and wallets re-read.
-  if (!__SECTOR_ZERO_ONLY__)
-    medalRewards = initMedalRewards({
+  medalRewards = initMedalRewards({
       identity: profileKey,
       visible: () => hubEl.style.display !== 'none',
       authorizedBase: hubAuthorizedBase,
@@ -817,8 +786,7 @@ export function initHubScreen(host: HubScreenHost): void {
   // Сам кабинет живёт в `corpScreen.ts` (REFM-11); здесь только его хуки: окно в партии
   // открывает рельса матча, а в хабе корпорация — своя вкладка (CORP-3, `hubTab('corp')`).
   // `authorizedBase` — та же политика, что у «Арсенала» и профиля; кэша сознательно нет.
-  if (!__SECTOR_ZERO_ONLY__)
-    corp = initCorp({
+  corp = initCorp({
       root: () => $('corp'), openCorporation, identity: profileKey,
       head: () => $('corphd'),
       tabs: () => $('corptabs'),
@@ -878,15 +846,7 @@ export function initHubScreen(host: HubScreenHost): void {
   else if (auctionTile) auctionTile.style.display = 'none';
   document.getElementById('hub-shop')?.addEventListener('click', () => hubTab('shop'));
   document.getElementById('hub-community')?.addEventListener('click', () => hubTab('community'));
-  for (const tile of Array.from(document.querySelectorAll('#hp-more .hub-tile[data-more]'))) {
-    tile.addEventListener('click', () => {
-      // The tile's own label span is already localized (localizeStaticDom ran at boot);
-      // read IT, not the Russian-only data-more attribute, so the toast matches the UI language.
-      const label =
-        tile.querySelector('[data-i18n]')?.textContent ?? (tile as HTMLElement).dataset.more ?? '';
-      hubNote.textContent = t('soon.generic', { what: label });
-    });
-  }
+  document.getElementById('hub-support')?.addEventListener('click', () => hubTab('community'));
   // The hub avatar now opens the account portrait and medal editor.
   const emblemPick = document.getElementById('emblempick');
   document.getElementById('hubav')?.addEventListener('click', () => profile?.open());

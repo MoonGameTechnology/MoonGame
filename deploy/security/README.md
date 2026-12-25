@@ -102,6 +102,7 @@ peak33.4MiB в настоящем systemd96MiB/15%CPU. Это не длител�
 | `input-probes` | 30 HTTP-отказов/source/min |
 | `mixed-script-probes` | 3 разных target с Latin+Cyrillic при регистрации/source/5min |
 | `action-boundary`, `rate-limit`, `server-errors` | 5 нарушений команд/source/min,10 rate-limit/source/min,5 HTTP5xx/min |
+| `edge-denials` | 10 ответов 403, 405, 413 или 415 за минуту на всех маршрутах. Учитываются отказы прокси и приложения. |
 | `edge-probes` | 5 отказов на operator routes/min; без атрибуции посетителя |
 | `restart-burst` | 4 разных run одной версии/10min; разные версии релизов разделены |
 | `audit-loss`, `audit-stale`, `correlation-missing` | Потери/семплирование; heartbeat старше 180s; нет постоянного ключа |

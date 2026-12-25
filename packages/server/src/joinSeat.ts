@@ -211,6 +211,13 @@ export async function admitSeat(args: {
   }
   // A saved cross-hero pick may refer to a card the pinned room does not support.
   const data = room.liveContext?.().data;
+  // A running room may still have the original one-slot scientist.
+  const oldScientist = Object.values(room.state.heroes ?? {}).some(hero =>
+    hero.owner === claim.playerId && hero.archetype === 'scientist' && hero.grade === 'common');
+  if (oldScientist) {
+    if (heroStars?.scientist && heroStars.scientist > 1) heroStars = { ...heroStars, scientist: 1 };
+    if (heroPresets?.scientist) heroPresets = { ...heroPresets, scientist: [] };
+  }
   if (heroPresets && data) {
     heroPresets = Object.fromEntries(Object.entries(heroPresets).map(([hero, picks]) => {
       const { basePool } = heroSkillLayout(hero, data);

@@ -88,7 +88,6 @@ export interface SecurityHeaderOptions {
   frameAncestors?: readonly string[];
   /** Хост отдаёт свой скрипт worker'а: push-уведомлений или поток расчёта — правило 9. */
   ownWorker?: boolean;
-  shopBanner?: boolean;
 }
 
 const PERMISSIONS = [
@@ -113,7 +112,6 @@ export function securityHeaders(options: SecurityHeaderOptions = {}): Record<str
   const ancestors = options.frameAncestors?.length ? options.frameAncestors.join(' ') : "'none'";
   const csp = [
     "default-src 'none'",
-    ...(options.shopBanner ? ['frame-src https://ads.playaverion.com/shop'] : []),
     `script-src ${scripts.join(' ') || "'none'"}`,
     `style-src ${styles.join(' ') || "'none'"}`,
     // Правило 8: атрибуты `style` — да, блоки `<style>` — только по хешу строкой выше.

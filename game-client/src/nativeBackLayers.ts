@@ -11,7 +11,6 @@ function diplomacyDialog(): HTMLDialogElement | null {
 }
 const profileAward = () => document.getElementById('profile-award') as HTMLDialogElement | null;
 export const NATIVE_BACK_LAYERS: BackLayer[] = [
-  heroRewardBackLayer('hero-reward'),
   heroRewardBackLayer('match-hero-reward'),
   { id: 'match-description', isOpen: isMatchDescriptionOpen, close: closeMatchDescription },
   { id: 'fortress-order', isOpen: isFortressDialogOpen, close: closeFortressDialog },

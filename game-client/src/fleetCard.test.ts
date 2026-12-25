@@ -117,7 +117,6 @@ async function boot(over: Record<string, unknown> = {}) {
     unknown: [] as string[],
     march: [] as string[],
     troops: [] as string[],
-    run: false,
     panel: null as string | null,
     relocate: false,
     ...over,
@@ -139,7 +138,6 @@ async function boot(over: Record<string, unknown> = {}) {
   vi.doMock('./groupOrders', () => ({
     troopsInputFor: (id: string) => (env.troops.includes(id) ? {} : null),
   }));
-  vi.doMock('./sectorRun', () => ({ isSectorZeroRun: () => env.run }));
   vi.doMock('./heroStaff', () => ({ heroDisplayName: (h: { id: string }) => `герой ${h.id}` }));
   // Палитра держит свою связь с игрой и стойки; карточке нужен только цвет стороны.
   vi.doMock('./mapPalette', () => ({
@@ -167,7 +165,6 @@ async function boot(over: Record<string, unknown> = {}) {
     devUi: () => false,
     sectorOf: () => undefined,
     sectorType: (id) => env.types[id],
-    sectorZeroToolsHidden: () => false,
     radar: () => ({ reach: 0, identify: 0 }),
   });
   m.initFleetCard({
@@ -481,13 +478,6 @@ describe('свой флот', () => {
     expect(card('F1')).not.toContain(act('instantrepair'));
   });
 
-  it('в забеге Sector Zero скрыта покупка мгновенного ремонта', async () => {
-    const { card, put } = await boot({ run: true });
-    put(fleet('F4', 'p1', 'Z', [{ unit: 'cruiser', count: 2, hp: 100 }]));
-    const html = card('F4');
-    expect(html).not.toContain(act('premiumrepair'));
-    expect(html).not.toContain(act('instantrepair'));
-  });
 
   it('shows the active radar only to the owner and labels a snapshot during reload', async () => {
     const { env, card, put } = await boot();
@@ -636,6 +626,21 @@ describe('свой флот', () => {
     ).toBe(true);
   });
 
+  it('у нейтрального мира прогноз требует и десант, и гарнизон', async () => {
+    const { card, put, env } = await boot({ types: { N: { capturable: true, orbit: true } } });
+    const world = env.s.planets.N!;
+    world.owner = null;
+    const hint = t('side.strike.forecast.hint');
+    const ships = [{ unit: 'cruiser', count: 3 }];
+    put(fleet('F3', 'p1', 'N', ships, { orbit: 'near' }));
+    expect(card('F3')).not.toContain(hint);
+    put(fleet('F4', 'p1', 'N', ships, { orbit: 'near', landing: [{ unit: 'militia', count: 20 }] }));
+    expect(card('F4')).toContain(t('side.strike.forecast.attacker'));
+    expect(card('F4')).toContain(hint);
+    world.garrison = [];
+    expect(card('F4')).not.toContain(hint);
+  });
+
   // Заказ владельца 2026-11-01: бомбардировка и штурм — в ряду приказов (правило 3г
   // `cmdPresence`), а не отдельным разделом листа. Лист оставляет себе только прогноз.
   it('у чужого мира — прогноз штурма, но кнопок удара в листе нет', async () => {
@@ -689,6 +694,18 @@ describe('чужой флот', () => {
     const html = card('F2');
     expect(html).toContain(t('side.fleet.signature', { n: 1 }));
     expect(html).not.toContain('data-shipcard=');
+  });
+
+  it('трюм отмеченного флота доступен в сводке до истечения метки', async () => {
+    const { env, card } = await boot({ info: 'F2' });
+    const target = env.s.fleets.F2!;
+    expect(card('F2')).not.toContain('class="fleet-cargo"');
+    target.markedUntil = env.s.time + HOUR;
+    const html = card('F2');
+    expect(html).toContain('class="fleet-cargo"');
+    expect(html).not.toContain(act('wingstrike'));
+    env.s.time = target.markedUntil;
+    expect(card('F2')).not.toContain('class="fleet-cargo"');
   });
 
   it('сводка армии и у чужого — рядом с карточкой', async () => {
@@ -818,14 +835,9 @@ describe('плитки и надбавки', () => {
     expect(m.unitTileHtml({ unit: 'nope', count: 1 }, 'p1', '')).toBe('');
   });
 
-  it('выслуга даёт силу, только когда её включил матч', async () => {
+  it('в обычной партии выслуга не меняет боевую силу', async () => {
     const { m } = await boot();
-    const game = await import('./game');
-    game.setMatchVeteranPower(false);
     expect(m.veteranPowerOn()).toBe(false);
-    game.setMatchVeteranPower(true);
-    expect(m.veteranPowerOn()).toBe(true);
-    game.setMatchVeteranPower(false);
   });
 
   it('надбавки — только своему флоту, ответ живёт, пока тот же мир', async () => {

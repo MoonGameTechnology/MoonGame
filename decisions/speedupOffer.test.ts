@@ -6,7 +6,7 @@ import {
   type GameData,
   type GameState,
 } from '../packages/shared-core/src/index';
-import { cardOffer, resourceCards, resourceOffer, speedupAnswerFinal, speedupOffer, type CardStock } from './speedupOffer';
+import { queueCardChoices, resourceCards, resourceOffer, speedupAnswerFinal, speedupOffer, type CardStock } from './speedupOffer';
 
 /** TEC-3.2: what the player is offered at a running queue. 10 ◆ per hour, +10% per hour,
  *  K = 1.5, the last 5 minutes free. */
@@ -121,19 +121,21 @@ describe('cards (TEC-6)', () => {
     { id: 'card_resources_4h', kind: 'resources', hours: 4, count: 0 },
   ];
 
-  it('the longest speed-up card that fits the queue, else the shortest', () => {
-    expect(cardOffer(world(), 'p1', 6, ctx(24 * HOUR), stock)?.id).toBe('card_speed_1h');
-    expect(cardOffer(world(), 'p1', 10, ctx(24 * HOUR), stock)?.id).toBe('card_speed_8h');
-    expect(cardOffer(world(), 'p1', 0.2, ctx(24 * HOUR), stock)?.id).toBe('card_speed_15m');
+  it('lists every usable card, longest fitting first and then shortest excess first', () => {
+    const choices = (hours: number) =>
+      queueCardChoices(world(), 'p1', hours, ctx(24 * HOUR), stock).map((card) => card.id);
+    expect(choices(6)).toEqual(['card_speed_1h', 'card_speed_15m', 'card_speed_8h']);
+    expect(choices(10)).toEqual(['card_speed_8h', 'card_speed_1h', 'card_speed_15m']);
+    expect(choices(0.2)).toEqual(['card_speed_15m', 'card_speed_1h', 'card_speed_8h']);
   });
 
   it('no card in the free minutes, without gold or budget, or without cards', () => {
-    expect(cardOffer(world(), 'p1', 4 / 60, ctx(24 * HOUR), stock)).toBeNull();
-    expect(cardOffer(world(3), 'p1', 6, ctx(6 * HOUR), stock)).toBeNull();
+    expect(queueCardChoices(world(), 'p1', 4 / 60, ctx(24 * HOUR), stock)).toEqual([]);
+    expect(queueCardChoices(world(3), 'p1', 6, ctx(6 * HOUR), stock)).toEqual([]);
     const noGold = world();
     noGold.match.goldActions = false;
-    expect(cardOffer(noGold, 'p1', 6, ctx(24 * HOUR), stock)).toBeNull();
-    expect(cardOffer(world(), 'p1', 6, ctx(24 * HOUR), [])).toBeNull();
+    expect(queueCardChoices(noGold, 'p1', 6, ctx(24 * HOUR), stock)).toEqual([]);
+    expect(queueCardChoices(world(), 'p1', 6, ctx(24 * HOUR), [])).toEqual([]);
   });
 
   it('resource cards that fit the budget, with what they give', () => {

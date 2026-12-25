@@ -1,5 +1,7 @@
+import { frontierOutline } from './frontierOutline';
 import {
   MAP_SCORE_LIMITS,
+  mosaicClip,
   hasFixedSides,
   mapVictoryRules,
   matchMapEdges,
@@ -62,25 +64,15 @@ const PRESETS = new Map<string, MapPreset>([
   ],
 ]);
 const nodeId = (i: number): string => `F${i}`;
-/** Архив площадки (`YAG-1.1c`): Sector Zero играет только на картах глав, и две большие
- *  карты фронтира (~140 КБ) туда не кладутся. Флаг проверяется через `typeof`, потому
- *  что модуль читают и тесты, где сборщика с его `define` нет. */
-declare const __SECTOR_ZERO_ONLY__: boolean | undefined;
 
-/** JSON опубликованной карты. Две большие FFA (~300 КБ вместе) в архив Sector Zero не
- *  кладутся — по той же причине и тем же условием, что фронтир ниже. */
+/** JSON опубликованной карты. */
 function authoredMap(id: string): unknown {
   if (id === 'duel-1') return duel;
   if (id === 'ffa-4') return ffa4;
   if (id === 'team-2v2') return team2v2;
   if (id === 'team-3v3') return team3v3;
-  return typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__
-    ? null
-    : id === 'ffa-20'
-      ? ffa20
-      : id === 'ffa-50'
-        ? ffa50
-        : null;
+  if (id === 'ffa-20') return ffa20;
+  return id === 'ffa-50' ? ffa50 : null;
 }
 
 /** Места на экране настройки идут строкой на каждое — пока их не больше этого. На картах
@@ -167,9 +159,7 @@ export function findMapPreset(id: string): MapPreset | undefined {
   // Условие, а не ранний `throw`: сборщик выкидывает НЕДОСТИЖИМУЮ ветку вместе с тем, что
   // в ней импортировано, а код после `throw` для него всё ещё ссылается на карты.
   const content =
-    typeof __SECTOR_ZERO_ONLY__ !== 'undefined' && __SECTOR_ZERO_ONLY__
-      ? null
-      : id === 'frontier-50'
+    id === 'frontier-50'
         ? frontier50
         : frontier100;
   if (!content) return undefined;
@@ -266,7 +256,7 @@ export function mapNodesFromState(state: GameState): MapNode[] {
   const planets = Object.values(state.planets).filter((p) => isProvinceSite(p));
   // Current snapshots carry their own kinds. Do not materialize another full graph
   // just to restore one; the fallback is for older snapshots without kind metadata.
-  const authored = planets.some((p) => !p.kind)
+  const authored = !state.match.darkFog && planets.some((p) => !p.kind)
     ? isFrontier(state.mapId)
       ? mapPreset(state.mapId).nodes
       : MAP
@@ -277,8 +267,18 @@ export function mapNodesFromState(state: GameState): MapNode[] {
     owner: p.owner,
     x: p.position.x,
     y: p.position.y,
-    sector: p.kind ?? kinds.get(p.id) ?? 'empty',
+    sector: p.kind ?? kinds.get(p.id) ?? (state.match.darkFog ? 'unknown' : 'empty'),
     links: [...(p.links ?? [])],
     ...(p.planetType ? { type: p.planetType } : {}),
   }));
+}
+
+export function mapOutline(state: GameState, nodes: MapNode[]) {
+  // Карта, которая кончается по своему краю (`state.mapEdge`), режет провинции тем же
+  // контуром, что ядро, когда выводило её проходы; у Фронтира свой контур только для рисунка.
+  return isFrontier(state.mapId)
+    ? frontierOutline(nodes)
+    : state.mapEdge
+      ? mosaicClip(nodes, state.mapEdge).map(([x, y]) => ({ x, y }))
+      : [];
 }

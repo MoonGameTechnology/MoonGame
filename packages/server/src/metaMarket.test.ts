@@ -403,3 +403,30 @@ describe.skipIf(!databaseUrl)('meta market materials — PostgreSQL', () => {
     }
   });
 });
+
+it.each([{}, { rarity: 'mythic', upgrade: { attempts: 3, misses: 1 } }])(
+  'fixed price and auction keep identical item data for progression %j',
+  async (progression) => {
+    const row = {
+      id: 'lot', seller_id: 'seller', seller_login: 'Seller', item_id: 'module',
+      price: '360', created_at: '20', kind: 'module', form: 'instance', def_id: 'ion_engine',
+      grade: 2, progression, soulbound: false, durability: 5, origin: 'drop', acquired_at: '1',
+      ends_at: '120', bids: 1, buyout: null, bid_account: 'buyer', bid_login: 'Buyer', bid_amount: '390',
+    };
+    const pool = { query: async () => ({ rows: [row] }) } as unknown as pg.Pool;
+    const market = new PostgresMetaMarket(pool);
+    const [fixed] = await market.listings();
+    const [auction] = await market.auctionHouse().lots();
+    expect(fixed).toEqual({
+      id: 'lot', sellerId: 'seller', sellerLogin: 'Seller', price: 360, createdAt: 20,
+      item: {
+        itemId: 'module', kind: 'module', form: 'instance', defId: 'ion_engine',
+        grade: 2, soulbound: false, durability: 5, origin: 'drop', acquiredAt: 1, ...progression,
+      },
+    });
+    expect(auction).toEqual({
+      ...fixed,
+      auction: { endsAt: 120, bids: 1, leader: { accountId: 'buyer', login: 'Buyer', amount: 390 } },
+    });
+  },
+);

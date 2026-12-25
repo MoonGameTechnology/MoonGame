@@ -9,7 +9,6 @@
  * а вход в хаб ставит одиночную партию на паузу. Экраны вкладок подменены:
  * тест подслушивает, что модуль у них спросил. Каждый тест — свежая загрузка модулей.
  */
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { HubScreenHost } from './hubScreen';
@@ -69,7 +68,6 @@ function stubBrowser(): void {
     b.dataset.hub = tab;
     return b;
   });
-  vi.stubGlobal('__SECTOR_ZERO_ONLY__', true); // экраны вкладок не поднимаются — как в архиве площадки
   vi.stubGlobal('document', {
     getElementById: el,
     querySelector: () => null,
@@ -87,7 +85,24 @@ async function load(menuMusic?: (visible: boolean) => void) {
   env = { els: new Map(), tabs: [], store: new Map(), calls: [], solo: false };
   stubBrowser();
   const log = (name: string) => (): void => void env.calls.push(name);
-  vi.doMock('./matchBrowser', () => ({ refreshMyMatches: async () => {} }));
+  vi.doMock('./matchBrowser', () => ({ refreshMyMatches: async () => {}, inviteTargets: () => [], joinByNumber: async () => {} }));
+  // Tab navigation is under test here. Child screens own their own DOM.
+  const panel = () => null;
+  vi.doMock('./arsenalScreen', () => ({ initArsenal: panel }));
+  vi.doMock('./corpScreen', () => ({ initCorp: panel }));
+  vi.doMock('./friendsScreen', () => ({ initFriends: panel }));
+  vi.doMock('./hubWallet', () => ({ initHubWallet: panel }));
+  vi.doMock('./metaEconomyScreen', () => ({ initMetaEconomy: panel }));
+  vi.doMock('./metaMarketScreen', () => ({ initMetaMarket: panel }));
+  vi.doMock('./newsScreen', () => ({ initNews: panel }));
+  vi.doMock('./profileScreen', () => ({ initProfile: panel }));
+  vi.doMock('./rankScreen', () => ({ initRank: panel }));
+  vi.doMock('./medalRewards', () => ({ initMedalRewards: panel }));
+  vi.doMock('./moduleRewards', () => ({ initModuleRewards: panel }));
+  vi.doMock('./registrationReward', () => ({ initRegistrationReward: panel }));
+  vi.doMock('./tutorialMedal', () => ({ initTutorialMedal: panel }));
+  vi.doMock('./shopScreen', () => ({ initShop: panel }));
+
   vi.doMock('./soloCheckpoint', () => ({
     get soloSaveActive() {
       return env.solo;
@@ -100,9 +115,8 @@ async function load(menuMusic?: (visible: boolean) => void) {
     leaveMatch: log('leaveMatch'),
     startProvingGround: log('startProvingGround'),
   }));
-  vi.doMock('./sectorZeroShell', () => ({ openSectorZero: log('openSectorZero') }));
   vi.doMock('./setupScreen', () => ({ openSetup: log('openSetup') }));
-  vi.doMock('./helpCenter', () => ({ openCodex: () => {} }));
+  vi.doMock('./helpCenter', () => ({ openCodex: () => {}, maybeIntro() {} }));
   vi.doMock('./eventFeed', () => ({ note: () => {} })); // лента рисует на канвасе
   const hub = await import('./hubScreen');
   let browsing = false;
@@ -133,7 +147,6 @@ afterEach(() => {
     './matchBrowser',
     './soloCheckpoint',
     './matchLifecycle',
-    './sectorZeroShell',
     './setupScreen',
     './helpCenter',
     './eventFeed',
@@ -235,16 +248,5 @@ describe('REFM-220 · вход в хаб', () => {
     env.els.get('hub-solo')!.fire('click', {});
     expect(env.calls).toEqual(['leaveMatch', 'openSetup']);
     expect(env.els.get('hub')?.style.display).toBe('none');
-  });
-});
-
-describe('страница Sector Zero', () => {
-  // Её собирает тот же клиент, что и игру, а разметка своя: в ней нет двери новостей, и лента,
-  // поднятая без кнопки, роняла запуск страницы целиком (нашёл `smoke:sector-zero`).
-  it('ленту новостей не поднимает: двери новостей в её разметке нет', () => {
-    const build = readFileSync(new URL('../build.mjs', import.meta.url), 'utf8');
-    const hub = readFileSync(new URL('./hubScreen.ts', import.meta.url), 'utf8');
-    expect(build).toMatch(/entry === 'sector-zero' \? '' : `<button class="hub-news" id="hub-news"/);
-    expect(hub).toMatch(/document\.body\.dataset\.entry !== 'sector-zero'\) news = createHubNews\(\)/);
   });
 });

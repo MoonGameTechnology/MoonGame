@@ -42,7 +42,7 @@ for (const player of [false, true]) {
     format: 'iife',
     platform: 'browser',
     loader: { '.webp': 'dataurl', '.svg': 'dataurl' },
-    define: { __PLAYER_BUILD__: String(player), __SECTOR_ZERO_ONLY__: 'false' },
+    define: { __PLAYER_BUILD__: String(player) },
   });
   const built = readFileSync(`game-client/dist/void-dominion${player ? '-player' : ''}.html`, 'utf8');
   const start = built.lastIndexOf('<script>');

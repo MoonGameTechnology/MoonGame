@@ -103,6 +103,19 @@ describe('reward delivery from persisted match facts', () => {
     } finally { await delivery.stop(); }
   });
 
+  it('preserves press listings and the per-match opt-in through the reward store', async () => {
+    const { create } = fixture();
+    const delivery = create();
+    try {
+      await delivery.matches.save({ ...snapshot(), name: 'Final', allowPress: true });
+      await delivery.matches.save({ ...snapshot(), matchId: 'closed' });
+      const expected = [{ matchId: 'match', name: 'Final' }];
+      expect(await delivery.matches.pressMatchListings!()).toEqual(expected);
+      expect(await delivery.matches.pressMatchListings!('match')).toEqual(expected);
+      expect(await delivery.matches.pressMatchListings!('closed')).toEqual([]);
+    } finally { await delivery.stop(); }
+  });
+
   it('preserves atomic command commits and observations through the production reward decorator', async () => {
     const { create, matches } = fixture();
     const delivery = create(); const receipts = new MemoryReceiptStore();

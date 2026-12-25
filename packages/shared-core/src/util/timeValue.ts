@@ -49,7 +49,8 @@ export function resourceForHours(resource: string, hours: number, def: TimeValue
  * for the exact face value and their original budget. Infinity means no valid quote.
  */
 export function resourceCardHours(resource: string, hours: number, units: number | undefined, def: TimeValueDef, fixed: boolean): number {
-  if (fixed || units === undefined) return hours;
+  if (units === undefined) return hours;
+  if (fixed) return def.resourceCardUnitsPerHour ? units / def.resourceCardUnitsPerHour : hours;
   const unit = unitHours(resource, def);
   const cost = units * unit;
   // Floating point multiplication/division can land just below the integer.

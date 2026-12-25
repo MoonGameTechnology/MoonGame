@@ -40,11 +40,6 @@
 | TXT-9 | 🔒 | proto | `docs/backlog.md` | (LORE-1) Лорный оборот там, где после чистки остались одни числа: |
 | LORE-1 | ⏳ | docs | `docs/backlog.md` | Документ сеттинга: опора для лорных строк. |
 | UX-SEL-1 | 🗑 | proto | `docs/backlog.md` | На ПК выделять рамкой обычным ЛКМ — снято решением |
-| AUDM-3 | ⏳ | data | `docs/backlog.md` | Дальность удара шаттлов против длины проходов. |
-| AUDM-5 | 🗑 | docs | `docs/backlog.md` | Карта механик устарела. |
-| TRN-4 | 🔶 | proto | `docs/backlog.md` | Стартовый пакет и бонусы задач (§14.7). |
-| TRN-5 | ⏳ | proto | `docs/backlog.md` | Повтор упражнения с начала этапа (§14.8). |
-| TRN-6 | ⏳ | proto docs | `docs/backlog.md` | Матрица «механика → упражнение → результат» (§14.4, §14.10). |
 | UIX-8.2 | 🔶 | proto | `docs/backlog.md` | Настройка матча и совет учёных. |
 | UIX-13.2 | ⏳ | docs | `docs/backlog.md` | Плейтест с секундомером до и после. |
 | UIX-18.1 | ✅ | proto | `docs/backlog.md` | Приказ есть, но не пройдёт — кнопка видна с причиной. |
@@ -991,11 +986,11 @@
 | CP7.1 | ⏳ | cli | `docs/cross-platform-roadmap.md` | Web Push (браузеры / Android PWA) |
 | CP7.2 | 🔒 | cli | `docs/cross-platform-roadmap.md` | iOS native push через Capacitor |
 | CP7.3 | ⏳ |  | `docs/cross-platform-roadmap.md` | Серверные триггеры пушей [→F3] |
-| DFOG-0 | 🔶 | docs | `docs/dark-fog-roadmap.md` | Развилки тёмного тумана |
-| DFOG-1 | 🔒 | core srv | `docs/dark-fog-roadmap.md` | Проекция: сервер не отдаёт неизвестную часть карты |
-| DFOG-2 | 🔒 | proto | `docs/dark-fog-roadmap.md` | Клиент на неполной карте |
-| DFOG-3 | 🔒 | proto data | `docs/dark-fog-roadmap.md` | Включатель опции |
-| DFOG-4 | 🔒 | core | `docs/dark-fog-roadmap.md` | Бот в тёмном тумане |
+| DFOG-0 | ✅ | docs | `docs/dark-fog-roadmap.md` | Правила исследования |
+| DFOG-1 | ✅ | core srv | `docs/dark-fog-roadmap.md` | Серверная проекция карты |
+| DFOG-2 | ✅ | proto | `docs/dark-fog-roadmap.md` | Клиент на неполной карте |
+| DFOG-3 | ✅ | proto data | `docs/dark-fog-roadmap.md` | Выбор режима |
+| DFOG-4 | ✅ | core proto | `docs/dark-fog-roadmap.md` | Разведка для ботов |
 | EC-0.1 | ✅ | docs | `docs/economy-roadmap.md` | Жанровое решение — решено (см. «Зафиксированные решения» выше) |
 | EC-0.2 | ✅ | docs | `docs/economy-roadmap.md` | Денежная модель на бумаге — решено (2026-07-19) |
 | EC-0.3 | ✅ | docs sec | `docs/economy-roadmap.md` | RMT/фрод threat-model — решено (2026-07-19) |
@@ -1373,120 +1368,6 @@
 | ROS-2.2 | ✅ | core data proto | `docs/roster-roadmap.md` | Челнок — сторона боя: ответный урон и зональное ПВО 2026-09-09 |
 | ROS-3.1 | ✅ | proto | `docs/roster-roadmap.md` | Экран «Производство»: пять типов, модули, количество, планета 2026-09-09 |
 | ROS-3.2 | ✅ | proto | `docs/roster-roadmap.md` | Шаттл — корабль во всём интерфейсе 2026-09-09 |
-| SZE-0.1 | ✅ | docs | `docs/sector-zero-economy-roadmap.md` | Свести §4.5 с магазином |
-| SZE-0.2 | ✅ | docs data | `docs/sector-zero-economy-roadmap.md` | Цена звезды и потолок |
-| SZE-0.3 | ✅ | docs proto | `docs/sector-zero-economy-roadmap.md` | Детерминизм заточки без сервера |
-| SZE-1.1 | ✅ | data core proto | `docs/sector-zero-economy-roadmap.md` | Звезда у модуля: поле и потолок |
-| SZE-1.2 | ✅ | proto | `docs/sector-zero-economy-roadmap.md` | Экран Мастерской |
-| SZE-1.3 | ✅ | data proto | `docs/sector-zero-economy-roadmap.md` | Осколки и pity |
-| SZE-2.1 | 🔒 | proto | `docs/sector-zero-economy-roadmap.md` | Экран Академии на движке Мастерской |
-| SZE-3.1 | ✅ | data proto | `docs/sector-zero-economy-roadmap.md` | Витрина и три способа оплаты |
-| SZE-3.2 | ✅ | data proto | `docs/sector-zero-economy-roadmap.md` | Ассортимент |
-| SZE-3.4 | ✅ | proto | `docs/sector-zero-economy-roadmap.md` | Обновление витрины за рекламу |
-| SZE-3.5 | ✅ | proto data | `docs/sector-zero-economy-roadmap.md` | Суверены за рекламу |
-| SZE-3.6 | ✅ | core proto data | `docs/sector-zero-economy-roadmap.md` | Пакет снабжения забега за Суверены |
-| SZE-3.3 | ⏳ | docs sec | `docs/sector-zero-economy-roadmap.md` | Покупки в Sector Zero и площадка |
-| SZE-4.1 | ✅ | data | `docs/sector-zero-economy-roadmap.md` | Уровень у модуля Роя |
-| SZE-4.2 | ✅ | core | `docs/sector-zero-economy-roadmap.md` | Контригра против уровня |
-| SZE-5.1 | ✅ | data core | `docs/sector-zero-economy-roadmap.md` | Редкость в данных и в бою |
-| SZE-5.2 | ✅ | proto | `docs/sector-zero-economy-roadmap.md` | Повышение редкости в профиле |
-| SZE-5.3 | ✅ | proto data | `docs/sector-zero-economy-roadmap.md` | Откуда дубли и чертежи |
-| SZE-5.4 | ✅ | proto | `docs/sector-zero-economy-roadmap.md` | Экран редкости в Мастерской |
-| PVR-0.1 | ✅ | data | `docs/sector-zero-roadmap.md` | Карта pve-1 снова строится |
-| PVR-0.2 | ✅ | proto | `docs/sector-zero-roadmap.md` | pveModule в ядре прототипа |
-| PVR-0.3 | ✅ | proto | `docs/sector-zero-roadmap.md` | Сохранение: сперва мета, потом забег |
-| PVR-0.4 | ✅ | data | `docs/sector-zero-roadmap.md` | Карта — развилки из линий |
-| PVR-1.1 | ✅ | proto core data cli | `docs/sector-zero-roadmap.md` | Соло-запуск задаёт modeId |
-| PVR-1.2 | ✅ | proto | `docs/sector-zero-roadmap.md` | HUD забега: волна N из M и время до следующей |
-| PVR-1.3 | ✅ | data | `docs/sector-zero-roadmap.md` | Состав волны перестаёт быть одним дроном |
-| PVR-1.4 | 🗑 | proto core | `docs/sector-zero-roadmap.md` | Выбор между волнами |
-| PVR-1.5 | ✅ | core | `docs/sector-zero-roadmap.md` | Волны Роя враждебны и доходят до боя |
-| PVR-1.6 | ✅ | core data | `docs/sector-zero-roadmap.md` | Забег доходит до вердикта |
-| PVR-1.7 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Пиратская база для первого боя |
-| PVR-2.1 | ✅ | proto | `docs/sector-zero-roadmap.md` | Выбор сложности на запуске забега |
-| PVR-2.2 | ✅ | proto | `docs/sector-zero-roadmap.md` | У забега свой темп и ускорение |
-| PVR-2.3 | ✅ | core proto | `docs/sector-zero-roadmap.md` | Корабли забега впятеро быстрее |
-| PVR-2.4 | ✅ | data | `docs/sector-zero-roadmap.md` | Крепкий старт игрока в главах |
-| PVR-2.5 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Победа в главе — выстоять |
-| PVR-3.1 | ✅ | docs | `docs/sector-zero-roadmap.md` | Резолюция: чем PvE-прокачка НЕ является |
-| PVR-3.2 | ✅ | proto | `docs/sector-zero-roadmap.md` | Хранилище PvE-прогресса |
-| PVR-3.3 | ✅ | proto | `docs/sector-zero-roadmap.md` | Награда за забег |
-| PVR-4.1 | ✅ | docs | `docs/sector-zero-roadmap.md` | Резолюция: что из §3 входит в первую версию |
-| PVR-4.2 | ✅ | core | `docs/sector-zero-roadmap.md` | Память Роя как состояние |
-| PVR-4.3 | ✅ | core data | `docs/sector-zero-roadmap.md` | Одна читаемая адаптация от сигнала до формы |
-| PVR-4.4 | ✅ | data | `docs/sector-zero-roadmap.md` | Структуры первого набора |
-| PVR-4.5 | ✅ | proto | `docs/sector-zero-roadmap.md` | Журнал адаптаций |
-| PVR-4.6 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Органы Роя у захватчика: не работают, гарнизон их зачищает |
-| PVR-4.7 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Левиафан — босс матёрого Роя; «Поглощение мира» после 4 ч осады |
-| PVR-5.1 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Карта второй главы и дверь к ней |
-| PVR-5.2 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Задачи на карте и награда за них |
-| PVR-5.3 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Рост числа задач по главам |
-| PVR-5.4 | ✅ | proto cli | `docs/sector-zero-roadmap.md` | Экран итогов забега |
-| PVR-5.5 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Карта третьей главы и дверь к ней |
-| PVR-5.6 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Глава I: две новые провинции, логово дальше, задача на логово |
-| PVR-6.1 | ✅ | proto | `docs/sector-zero-roadmap.md` | Инструменты мультиплеера не едут в забег |
-| PVR-6.2 | ✅ | proto | `docs/sector-zero-roadmap.md` | Список корпусов — только то, что игрок строит |
-| PVR-6.3 | ✅ | proto | `docs/sector-zero-roadmap.md` | Валюты: цвет и «фишка» |
-| PVR-6.4 | ✅ | data proto | `docs/sector-zero-roadmap.md` | Карточка предмета: рамка редкости и звёзды |
-| PVR-6.5 | ✅ | proto | `docs/sector-zero-roadmap.md` | Сравнение «до/после» |
-| PVR-6.6 | ✅ | proto | `docs/sector-zero-roadmap.md` | Академия и Мастерская для «взрослых детей» |
-| PVR-6.7 | ✅ | proto | `docs/sector-zero-roadmap.md` | Магазин-витрина |
-| PVR-6.8 | ✅ | proto | `docs/sector-zero-roadmap.md` | Живое главное меню |
-| PVR-6.9 | ✅ | proto | `docs/sector-zero-roadmap.md` | Выбор главы — маршрут от края сектора к эпицентру |
-| PVR-6.10 | ✅ | proto | `docs/sector-zero-roadmap.md` | Досье Роя — справа, сворачивается, читается вопросами |
-| PVR-6.11 | ✅ | proto | `docs/sector-zero-roadmap.md` | Портреты героев в Академии |
-| PVR-6.12 | ✅ | proto | `docs/sector-zero-roadmap.md` | Шапка забега: кошелёк профиля вместо счёта, места и дня |
-| PVR-6.13 | ✅ | proto | `docs/sector-zero-roadmap.md` | Часы забега — реальные минуты вместо игровых часов |
-| PVR-6.14 | ✅ | proto | `docs/sector-zero-roadmap.md` | Комиксы глав — основа под арт владельца |
-| PVR-6.15 | ✅ | proto | `docs/sector-zero-roadmap.md` | Карта главы — красивее, крестик ровный |
-| PVR-6.16 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Пятый герой — Учёный, награда главы I |
-| PVR-6.17 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Дерево технологий забега — без дней, «Хранителя» и совета учёных |
-| PVR-6.18 | ✅ | proto | `docs/sector-zero-roadmap.md` | Экспедиция на телефоне — слово, полоса скорости, кошелёк, досье |
-| PVR-6.19 | ✅ | proto | `docs/sector-zero-roadmap.md` | Имена провинций, кольцо радара, ▶▶ вдвое |
-| PVR-6.20 | ✅ | core proto | `docs/sector-zero-roadmap.md` | Итоги экспедиции: сколько потеряно и уничтожено |
-| PVR-6.21 | ✅ | core data | `docs/sector-zero-roadmap.md` | Обзор провинции: вокруг себя видят только колонии и крепости |
-| PVR-6.22 | ✅ | proto | `docs/sector-zero-roadmap.md` | Кольцо цели задачи живёт, как метка-пинг |
-| PVR-6.23 | ✅ | proto | `docs/sector-zero-roadmap.md` | Мастерская — внутри «Кораблей» |
-| PVR-6.24 | ✅ | core proto | `docs/sector-zero-roadmap.md` | Корабль героя: модули и слоты за звёзды |
-| PVR-6.25 | ✅ | proto | `docs/sector-zero-roadmap.md` | Академия: страница героя вкладками, навыки деревом |
-| PVR-6.26 | ✅ | proto | `docs/sector-zero-roadmap.md` | Варрант за каждого уничтоженного врага |
-| PVR-6.27 | ✅ | proto | `docs/sector-zero-roadmap.md` | Взятое логово пиратов не встаёт заново |
-| PVR-6.28 | ✅ | core data | `docs/sector-zero-roadmap.md` | Рой в экспедиции на четверть медленнее |
-| PVR-6.30 | ✅ | proto | `docs/sector-zero-roadmap.md` | Окно боя показывает итог |
-| PVR-6.29 | ✅ | core proto | `docs/sector-zero-roadmap.md` | «Флот потерян» и «Завершить экспедицию» |
-| PVR-6.31 | ✅ | proto | `docs/sector-zero-roadmap.md` | Гарнизон и наземные части — плитками с полоской и числами |
-| PVR-6.32 | ✅ | data core proto | `docs/sector-zero-roadmap.md` | Старт главы I на обычном Рое: гарнизон 6, +6 крейсеров |
-| PVR-6.33 | ✅ | data | `docs/sector-zero-roadmap.md` | Радары забега меньше: множитель ×2,5 → ×1,5 |
-| PVR-6.34 | ✅ | proto | `docs/sector-zero-roadmap.md` | Описание навыка по долгому нажатию в меню приказов |
-| PVR-6.35 | ✅ | proto | `docs/sector-zero-roadmap.md` | ⌂ в экспедиции спрашивает и называет награду |
-| PVR-6.36 | ✅ | proto | `docs/sector-zero-roadmap.md` | Вкладка «Флот» — орбита, без наземных частей |
-| PVR-6.37 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Торговец в экспедиции: живой курс |
-| PVR-6.38 | ✅ | proto | `docs/sector-zero-roadmap.md` | Награда экспедиции — за волны, а не за сам забег |
-| PVR-6.39 | ✅ | proto | `docs/sector-zero-roadmap.md` | «Корабли» подготовки — по окну производства |
-| PVR-6.40 | ✅ | proto cli core | `docs/sector-zero-roadmap.md` | Купленные слоты — на арте и в забеге |
-| PVR-6.41 | ✅ | proto | `docs/sector-zero-roadmap.md` | Очков победы в забеге нет нигде |
-| PVR-7.1 | ✅ | data | `docs/sector-zero-roadmap.md` | Карта главы IV |
-| PVR-7.2 | ✅ | core data | `docs/sector-zero-roadmap.md` | Сценарный союзник: контакт, союз, общий обзор |
-| PVR-7.3 | ✅ | core data | `docs/sector-zero-roadmap.md` | Накопитель: извлечение, носитель, победа доставкой |
-| PVR-7.4 | ✅ | core proto | `docs/sector-zero-roadmap.md` | Союзный бот: «Охранять», «Атаковать», «Разведать» |
-| PVR-7.5 | ✅ | proto | `docs/sector-zero-roadmap.md` | Панель «Связь с союзником» и интерфейс главы |
-| PVR-7.6 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Дверь главы IV: маршрут, имена, сквозной прогон |
-| PVR-7.7 | ✅ | data | `docs/sector-zero-roadmap.md` | Глава IV крупнее: старт с одной планеты, фанатики Завета, двенадцать задач |
-| PVR-8.1 | ✅ | data | `docs/sector-zero-roadmap.md` | Карта главы VI |
-| PVR-8.2 | ✅ | core data | `docs/sector-zero-roadmap.md` | Союзник с первой минуты |
-| PVR-8.3 | ✅ | core data | `docs/sector-zero-roadmap.md` | Контракт операции: производство, главные силы, эвакуация |
-| PVR-8.4 | ✅ | core proto | `docs/sector-zero-roadmap.md` | «Последний приют» и последний контрудар |
-| PVR-8.5 | ✅ | proto | `docs/sector-zero-roadmap.md` | Интерфейс главы и совместный зачёт |
-| PVR-8.6 | ✅ | proto | `docs/sector-zero-roadmap.md` | Комиксы главы VI |
-| PVR-8.7 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Дверь главы VI: маршрут, имена, сквозной прогон |
-| PVR-9.1 | ✅ | data | `docs/sector-zero-roadmap.md` | Карта главы V |
-| PVR-9.2 | ✅ | data proto | `docs/sector-zero-roadmap.md` | Союзник с первой минуты |
-| PVR-9.3 | ✅ | core proto | `docs/sector-zero-roadmap.md` | Контракт операции из одних очагов |
-| PVR-9.4 | ✅ | data | `docs/sector-zero-roadmap.md` | Общие задачи с союзником |
-| PVR-9.5 | ✅ | core data proto | `docs/sector-zero-roadmap.md` | Пленный «Голос Единения» |
-| PVR-9.6 | ✅ | core | `docs/sector-zero-roadmap.md` | Рой держит и чинит сеть |
-| PVR-9.7 | ✅ | proto | `docs/sector-zero-roadmap.md` | Цепочка главы и комиксы |
-| PVR-9.8 | ✅ | data cli | `docs/sector-zero-roadmap.md` | Дверь главы V: маршрут, имена, сквозной прогон |
 | SE-0.1 | ✅ | srv sec | `docs/secure-environment-roadmap.md` | JWT в WebSocket-рукопожатии |
 | SE-0.2 | ✅ | srv | `docs/secure-environment-roadmap.md` | Авторизация на соединении и на сообщении |
 | SE-0.3 | ⏳ | sec | `docs/secure-environment-roadmap.md` | Сервисные идентичности и scoped-токены |
@@ -1700,34 +1581,6 @@
 | VET-6 | ✅ | core data proto cli | `docs/unit-medals-roadmap.md` | Сила ветерана — правило хоста, и у неё есть корпус |
 | VET-7 | ✅ | proto | `docs/unit-medals-roadmap.md` | Выплата за медали в итог забега |
 | VET-8 | ✅ | proto | `docs/unit-medals-roadmap.md` | Песочница прототипа платит за медали |
-| YAG-0.1 | ✅ | docs | `docs/yandex-games-roadmap.md` | Сверить требования с первоисточником 2026-09-22 |
-| YAG-0.2 | ✅ | docs | `docs/yandex-games-roadmap.md` | Сверить страницы SDK с первоисточником 2026-09-22 |
-| YAG-1.1a | ✅ | proto | `docs/yandex-games-roadmap.md` | Контракты GamePlatform и WebPlatformAdapter |
-| YAG-1.1b | ✅ | proto | `docs/yandex-games-roadmap.md` | Платформенная цель сборки и раскладка архива 2026-09-22 |
-| YAG-1.1c | ✅ | proto | `docs/yandex-games-roadmap.md` | В архиве площадки — только Sector Zero 2026-09-23 |
-| YAG-1.1d | ✅ | proto | `docs/yandex-games-roadmap.md` | В архиве — тексты одного языка 2026-09-24 |
-| YAG-1.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | YandexGamesAdapter: инициализация и жизненный цикл 2026-09-22 |
-| YAG-1.2a | ✅ | proto | `docs/yandex-games-roadmap.md` | Разметка геймплея на забеге 2026-09-22 |
-| YAG-1.4 | 🔶 | proto | `docs/yandex-games-roadmap.md` | Гость и повышение до аккаунта площадки 2026-09-23 |
-| YAG-2.1 | ✅ | proto | `docs/yandex-games-roadmap.md` | PortableMetaSave: компактный дескриптор забега 2026-09-23 |
-| YAG-2.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | PlatformSave в адаптере Яндекса 2026-09-24 |
-| YAG-3.1 | ✅ | proto | `docs/yandex-games-roadmap.md` | PlatformAds в адаптере Яндекса |
-| YAG-3.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | Четыре добровольных placement'а |
-| YAG-4.1 | ⏳ | srv | `docs/yandex-games-roadmap.md` | Эндпойнт проверки подписи |
-| YAG-4.2 | 🔒 | proto | `docs/yandex-games-roadmap.md` | PlatformIAP в адаптере Яндекса |
-| YAG-4.3 | ✅ | srv proto | `docs/yandex-games-roadmap.md` | Где живёт кошелёк Суверенов — решение до покупок 2026-09-25 |
-| YAG-4.4 | ✅ | proto cli | `docs/yandex-games-roadmap.md` | Печать профиля: правка руками не приживается 2026-09-25 |
-| YAG-4.5 | ⏳ | cli | `docs/yandex-games-roadmap.md` | Журнал кошелька Суверенов |
-| YAG-4.6 | 🔒 | srv | `docs/yandex-games-roadmap.md` | Кошелёк на сервере |
-| YAG-5.1 | 🔶 | proto | `docs/yandex-games-roadmap.md` | PlatformAnalytics: словарь событий |
-| YAG-5.2 | 🔶 | docs proto | `docs/yandex-games-roadmap.md` | Карточка игры и подача в модерацию 2026-09-24 |
-| YAG-6.1 | ⏳ | proto | `docs/yandex-games-roadmap.md` | Серверное время для суток витрины и дневных лимитов |
-| YAG-6.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | Пауза площадки: что делает мир 2026-09-24 |
-| YAG-6.3 | ✅ | proto | `docs/yandex-games-roadmap.md` | Удалённый конфиг баланса 2026-09-26 |
-| YAG-6.4 | ✅ | proto | `docs/yandex-games-roadmap.md` | Кнопка «назад» и выход 2026-09-24 |
-| YAG-7.1 | ✅ | proto | `docs/yandex-games-roadmap.md` | Долгий тап, меню под сообщениями, единицы в угрозах 2026-09-25 |
-| YAG-7.2 | ✅ | proto | `docs/yandex-games-roadmap.md` | Карточка обучения закрывает стартовый флот на 1024×576 2026-09-25 |
-| YAG-7.3 | ✅ | proto | `docs/yandex-games-roadmap.md` | На старте забега — служебная строка дипломатии 2026-09-25 |
 | ZTP-1.1 | ✅ | srv | `docs/zero-touch-prod/zero-touch-prod-roadmap.md` | Версия сборки на /health |
 | ZTP-1.2 | ✅ | ops | `docs/zero-touch-prod/zero-touch-prod-roadmap.md` | Агент автообновления на хосте |
 | ZTP-1.3 | ✅ | ops | `docs/zero-touch-prod/zero-touch-prod-roadmap.md` | Журнал выкаток |

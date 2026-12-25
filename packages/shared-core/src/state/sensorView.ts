@@ -37,6 +37,7 @@ export interface SightCircle {
   source: { kind: 'world' | 'fleet' | 'reveal' | 'mine' | 'patrol' | 'shared'; id: string };
   x: number;
   y: number;
+  direct?: number;
   identify: number;
   signature: number;
 }
@@ -55,6 +56,17 @@ export interface SensorView {
   sharedRadars: RadarFootprint[];
 }
 
+/** Ship identification still uses the inner half of radar. In Exploration the
+ * world scanner, map rings and saved observations use only the optical radius.
+ * Resolve on the host so older matches keep the circles from their ruleset. */
+export function worldSightCircles(
+  state: GameState, viewerId: PlayerId, data: GameData, planets?: readonly Planet[],
+): SightCircle[] {
+  const circles = sightCircles(state, viewerId, data, planets);
+  if (!state.match.darkFog) return circles;
+  return circles.map(c => c.direct === undefined ? c : { ...c, identify: c.direct });
+}
+
 export function withProjectedSensors(
   state: GameState,
   viewerId: PlayerId,
@@ -62,7 +74,7 @@ export function withProjectedSensors(
 ): GameState {
   const sensorView: SensorView = {
     viewerId,
-    circles: sightCircles(state, viewerId, data).map((c) => ({
+    circles: worldSightCircles(state, viewerId, data).map((c) => ({
       ...c,
       source: c.owner === viewerId ? { ...c.source } : { kind: 'shared', id: '' },
     })),
@@ -87,7 +99,8 @@ export function coverageInCircles(
       const distance = (p.position.x - c.x) ** 2 + (p.position.y - c.y) ** 2;
       if (distance > c.signature ** 2) continue;
       radar.add(p.id);
-      if (distance <= c.identify ** 2) {
+      if (c.direct === 0 && (p.kind === 'blind_veil' || c.identify === 0)) continue;
+      if (distance <= (p.kind === 'blind_veil' ? c.direct ?? c.identify : c.identify) ** 2) {
         identify.add(p.id);
         break;
       }
@@ -105,7 +118,7 @@ export function viewSightCircles(
 ): SightCircle[] {
   return state.sensorView?.viewerId === viewerId
     ? state.sensorView.circles
-    : sightCircles(state, viewerId, data, planets);
+    : worldSightCircles(state, viewerId, data, planets);
 }
 
 /** Allied radar arms must paint contacts even when no own radar covers their position. */

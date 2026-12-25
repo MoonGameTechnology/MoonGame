@@ -23,7 +23,7 @@ import { isVisibleTo, visibleState } from '../state/visibility';
 import type { Action, ApplyResult, Context, DomainEvent } from '../action/types';
 import { movementModule } from './movement';
 import { interceptModule } from './intercept';
-import { isMineFleet, MINE_SIGNATURE } from '../state/minefields';
+import { isMineFleet } from '../state/minefields';
 
 const data: GameData = parseGameData({
   version: '0.1.0',
@@ -233,7 +233,8 @@ describe('SM-3.6 — мина на дороге: отряд, встреча вп
     armed.fleets.E!.edge = { from: 'N', to: 'M', t: 0.4 }; // 10 от мины
     expect(visibleState(armed, 'p2', data).fleets[mineId]?.units).toEqual(mineOf(armed)!.units);
     expect(isVisibleTo(armed, 'p2', { fleetId: mineId }, data)).toBe(true);
-    expect(MINE_SIGNATURE).toBeLessThan(data.units.ship!.signature);
+    const mineUnit = armed.fleets[mineId]!.units[0]!.unit;
+    expect(data.units[mineUnit]!.signature).toBeLessThan(data.units.ship!.signature);
   });
 });
 

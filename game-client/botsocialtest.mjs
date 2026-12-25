@@ -176,7 +176,7 @@ try {
   assert.equal(typeof sessionToken, 'string');
   const match = await request('/matches', {
     method: 'POST',
-    body: JSON.stringify({ mapId: 'ffa-20' }),
+    body: JSON.stringify({ mapId: 'ffa-20', rosterBots: true }),
   });
   const layout = await until(
     async () => {

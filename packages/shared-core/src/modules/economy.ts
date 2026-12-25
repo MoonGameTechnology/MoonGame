@@ -410,6 +410,48 @@ function incomeAt(
   return out;
 }
 
+/**
+ * Trade pays only on positive domestic net. Integration and construction can
+ * lift production above upkeep inside one offline span. Split at the first
+ * profitable millisecond so a previous deficit cannot cancel later exports.
+ * Within scheduled boundaries the production ramps are nondecreasing.
+ */
+function tradeBoundary(
+  h: HandlerContext, planetIds: string[], bills: Map<string, ResourceBag>,
+  contracts: ReturnType<typeof activeTradeTreaties>, from: number, to: number,
+): number {
+  if (!contracts.length || to - from < 2) return Infinity;
+  const paid = new Map<string, Set<string>>();
+  tradeTransfers(h.state, contracts, () => 1, (_row, _leg, owner, _to, res, amount) => {
+    if (!amount || (bills.get(owner)?.[res] ?? 0) <= 0) return;
+    if (!paid.has(owner)) paid.set(owner, new Set());
+    paid.get(owner)!.add(res);
+  });
+  if (!paid.size || (!planetIds.some(id => (h.state.planets[id]!.integration?.until ?? 0) > from) &&
+    !h.state.scheduled.some(e => e.type === 'construction.complete'))) return Infinity;
+  const initial = incomeAt(h, planetIds, from, paid);
+  for (const [owner, resources] of paid) {
+    for (const res of resources)
+      if ((initial.get(owner)?.[res] ?? 0) > bills.get(owner)![res]! / 24) resources.delete(res);
+    if (!resources.size) paid.delete(owner);
+  }
+  function surplus(at: number): boolean {
+    const rates = incomeAt(h, planetIds, at, paid);
+    for (const [owner, resources] of paid)
+      for (const res of resources)
+        if ((rates.get(owner)?.[res] ?? 0) > bills.get(owner)![res]! / 24) return true;
+    return false;
+  }
+  let lo = from, hi = to - 1;
+  if (!paid.size || !surplus(hi)) return Infinity;
+  while (hi - lo > 1) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (surplus(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
 /** PE-2.2: the first instant inside `(from, to)` at which a player's treasury runs dry of a
  *  resource it is billed in — as the whole millisecond just past it, so the settlement
  *  there finds the bill short — or at which a brownout can lift, or `Infinity`. The economy settles a span with the
@@ -451,8 +493,9 @@ function dryInstant(h: HandlerContext, from: number, to: number): number {
     }
     if (risky.length > 0) atRisk.set(playerId, risky);
   }
-  if (atRisk.size === 0) return Infinity;
   const contracts = activeTradeTreaties(h.state);
+  let dry = tradeBoundary(h, planetIds, bills, contracts, from, to);
+  if (atRisk.size === 0) return dry;
   const income = incomeAt(h, planetIds, from, contracts.length ? bills : atRisk);
   const adjustments = new Map<string, ResourceBag>();
   function adjust(owner: string, resource: string, delta: number): void {
@@ -466,7 +509,6 @@ function dryInstant(h: HandlerContext, from: number, to: number): number {
       adjust(payer, res, -amount);
       adjust(recipient, res, amount);
     });
-  let dry = Infinity;
   for (const [playerId, risky] of atRisk) {
     const have = h.state.players[playerId]!.resources;
     const rate = income.get(playerId) ?? {};
@@ -515,7 +557,7 @@ export const economyModule: GameModule = {
   // 1.5.0: хук `economy.upkeep` — счёт игрока целиком (зарплата шпионов).
   // 1.6.0: мир останавливается в миг, когда казна игрока иссякла по счёту, и блэкаут идёт
   // с этого мига, а не с конца отрезка (PE-2.2).
-  version: '1.7.0',
+  version: '1.7.1',
   setup(api) {
     api.provideCapability<DomesticIncome>('economy.domesticIncome', (h, owner) => {
       const planets = Object.keys(h.state.planets).sort();

@@ -1,6 +1,12 @@
 node_modules
 **/node_modules
 **/dist
+# Unit tests run in the source checkout. Keep fixtures and runtime scripts.
+**/*.test.ts
+**/*.test.mjs
+**/coverage
+.playwright-mcp
+.eslintcache
 .git
 mobile/android
 mobile/www
@@ -14,6 +20,10 @@ deploy/certs
 /rulesets
 # Listening drafts and offline synthesis sources are not production server assets.
 art/audio/sketches
+# Offline art sheets and Android launcher sources. The web build uses the exported
+# game-client/art/corp files and art/profile portraits, which stay in the image.
+art/corporations
+mobile/assets
 # Design docs, mockups and reviews (~50 MB) are not read by the build or the server: the
 # only runtime art they used to hold, the profile portraits, lives in art/profile.
 docs

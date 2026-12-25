@@ -206,6 +206,7 @@ export function buildingDossier(id: string, level: number): Dossier | null {
         name,
         body: t('dossier.building.power-plant', { e: out(lv.produces.energy), per }),
       };
+    case 'crystal_extractor':
     case 'fabricator':
       return {
         name,

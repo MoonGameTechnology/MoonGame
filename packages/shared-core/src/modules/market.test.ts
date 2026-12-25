@@ -259,3 +259,35 @@ describe('market — эмбарго спрашивается капабилит�
     }), ctx).ok).toBe(true);
   });
 });
+
+describe('market — elimination closes escrow', () => {
+  const eliminate: GameModule = {
+    id: 'test-elimination',
+    version: '1',
+    setup(api) {
+      api.onAction('test.eliminate', (_, h) => {
+        h.state.players.a!.status = 'defeated';
+        h.emit('player.eliminated', { playerId: 'a' });
+      });
+    },
+  };
+  const k = createKernel([marketModule, eliminate]);
+  it.each(['sell', 'buy'])('releases the unfilled part of %s just once and leaves other owners alone', (side) => {
+    const payload = { side, resource: 'metal', amount: 10, price: 5 };
+    let s = ok(k.applyAction(world(), act('market.list', 'a', payload), ctx)).state;
+    const id = firstId(s);
+    s = ok(k.applyAction(s, act('market.list', 'b', payload), ctx)).state;
+    s = ok(k.applyAction(s, act('market.take', 'b', { id, amount: 4 }, 2), ctx)).state;
+    const stale = structuredClone(s);
+    stale.players.a!.status = 'defeated';
+    expect(err(k.applyAction(stale, act('market.take', 'b', { id }, 3), ctx))).toBe('E_FORBIDDEN');
+    const other = s.market![1];
+    const end = ok(k.applyAction(s, act('test.eliminate', 'b', {}, 3), ctx));
+    expect(end.state.market).toEqual([other]);
+    expect(end.events.filter(e => e.type === 'market.cancelled')).toHaveLength(1);
+    const repeated = ok(k.applyAction(end.state, act('test.eliminate', 'b', {}, 4), ctx));
+    expect(repeated.state.players.a!.resources).toMatchObject(side === 'sell'
+      ? { credits: 1017, metal: 96 } : { credits: 980, metal: 104 });
+    expect(repeated.events.some(e => e.type === 'market.cancelled')).toBe(false);
+  });
+});

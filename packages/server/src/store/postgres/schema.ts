@@ -23,6 +23,7 @@ const SCHEMA_SQL = `
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS creator_account_id text;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS match_name text;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS allow_press boolean NOT NULL DEFAULT false;
+    ALTER TABLE matches ADD COLUMN IF NOT EXISTS roster_bots boolean NOT NULL DEFAULT false;
     CREATE INDEX IF NOT EXISTS matches_running_creator_idx ON matches (creator_account_id)
       WHERE status='ongoing' AND creator_account_id IS NOT NULL;
     ALTER TABLE matches ADD COLUMN IF NOT EXISTS clock jsonb;
@@ -104,7 +105,6 @@ const SCHEMA_SQL = `
     -- existing DBs predating recovery: add the optional recovery-email column in place
     ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_acceptance jsonb;
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS web_ad_consent jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS session_nonce text NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS login_skeletons text[];

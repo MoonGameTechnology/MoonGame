@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LiveOps · Averion</title>
+  <link rel="stylesheet" href="/console.css" />
+  <script src="/console.js" defer></script>
+  <header>
+    <b>AVERION <span>/ LiveOps</span></b
+    ><mark>Тестовая среда</mark>
+  </header>
+  <main>
+    <section id="login">
+      <h1>Служебный вход</h1>
+      <label>Ключ тестовой роли<input id="token" autocomplete="off" type="password" /></label>
+      <button id="signin">Войти</button>
+    </section>
+    <div id="desk" hidden>
+      <nav>
+        <strong id="role"></strong><button id="operations" aria-pressed="true">Операции</button
+        ><button id="sales" aria-pressed="false">Монетизация</button
+        ><button id="refresh">Обновить</button><button id="logout">Выйти</button>
+      </nav>
+      <label
+        >Причина действия<input
+          id="why"
+          maxlength="220"
+          placeholder="Например, проверка после перезапуска"
+      /></label>
+      <label id="second" hidden
+        >Подтверждение роли<input id="confirm" type="password" autocomplete="off"
+      /></label>
+      <nav id="safety"></nav>
+      <section id="shop" hidden>
+        <nav>
+          <h2>Монетизация</h2>
+          <mark>RuStore · имитация</mark>
+        </nav>
+        <small id="fresh"></small>
+        <div id="kpi" class="metrics"></div>
+        <nav id="create-offer"></nav>
+        <details id="driver" hidden>
+          <summary>Смоделировать покупку</summary>
+          <div class="controls">
+            <label>Игрок<select id="account"></select></label>
+            <label>Пакет<select id="product"></select></label>
+            <label
+              >Ответ RuStore<select id="outcome">
+                <option value="CONFIRMED">Подтверждён</option>
+                <option value="PAID">Холд</option>
+                <option value="CANCELLED">Отмена</option>
+                <option value="MISMATCH">Расхождение суммы</option>
+              </select></label
+            >
+            <button id="buy">Создать тестовый заказ</button>
+          </div>
+          <p id="balance"></p>
+        </details>
+        <h2>Заказы</h2>
+        <div class="controls">
+          <label
+            >Игрок, заказ или счёт<input id="search" type="search" placeholder="Например, pilot_01"
+          /></label>
+          <label
+            >Показать<select id="filter">
+              <option value="">Все заказы</option>
+              <option value="issue">Требуют внимания</option>
+              <option value="confirmed">Продажи</option>
+              <option value="refunded">Возвраты</option>
+            </select></label
+          >
+        </div>
+        <div id="transactions"></div>
+        <details>
+          <summary>Пакеты и цены</summary>
+          <div id="prices"></div>
+        </details>
+        <details>
+          <summary>Акции и результаты</summary>
+          <div id="campaigns"></div>
+        </details>
+        <details>
+          <summary>Тестовая подписка</summary>
+          <p id="subscription"></p>
+        </details>
+        <details id="trail" hidden>
+          <summary>Журнал монетизации</summary>
+          <div id="log"></div>
+        </details>
+      </section>
+      <div class="columns" id="workspace">
+        <section>
+          <nav>
+            <h2>Операции</h2>
+            <button id="new" hidden>+ Создать</button>
+          </nav>
+          <div id="list"></div>
+        </section>
+        <section id="detail" hidden>
+          <h2 id="heading"></h2>
+          <div id="editor" hidden>
+            <label>Шаблон<select id="kind"></select></label>
+            <div id="fields"></div>
+            <button id="save">Сохранить</button>
+          </div>
+          <div id="review"></div>
+          <nav id="actions"></nav>
+        </section>
+      </div>
+    </div>
+    <p role="status" id="status"></p>
+  </main>
+</html>

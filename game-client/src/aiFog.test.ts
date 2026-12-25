@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, START_CANDIDATES } from './game';
 import { data } from './gameData';
+import { expansionMoves } from './aiTurn/fleets';
 import { openTurn } from './aiTurn/turn';
 import { identifiedNodes } from '../../packages/shared-core/src/state/visibility';
 import { NEUTRAL_PLANET_MILITIA, type GameState } from '../../packages/shared-core/src/index';
@@ -36,6 +37,26 @@ const seenBy = (s: GameState, id: string) =>
   openTurn(s, 'p2', 'expand', 'strong', new Set())!.seenGarrison(s.planets[id]!);
 
 describe('бот видит чужой гарнизон только через разведку', () => {
+  it('explores an uncharted passage before it can order a move beyond it', () => {
+    const { s } = scene();
+    s.match.darkFog = true;
+    s.sight = { world: 0, fleet: 10, radarScale: 1 };
+    const site = (id: string, x: number, links: string[], kind: string) => ({
+      id, kind, owner: id === 'A' ? 'p2' : null, links, position: { x, y: 0 },
+      resources: {}, garrison: [], buildings: [], traits: [],
+    });
+    s.planets = { A: site('A', 0, ['B'], 'planet'), B: site('B', 1000, ['A', 'C'], 'empty'),
+      C: site('C', 2000, ['B'], 'nebula') };
+    s.fleets = { observer: { id: 'observer', owner: 'p2', location: 'A', movement: null,
+      units: [{ unit: 'cruiser', count: 4 }], traits: [] } };
+    const bot = openTurn(s, 'p2', 'expand', 'strong', new Set())!;
+    expect(bot.state.planets.C).toBeUndefined();
+    expansionMoves(bot);
+    expect(bot.out).toContainEqual(expect.objectContaining({
+      type: 'fleet.move', payload: expect.objectContaining({ fleetId: 'observer', to: 'B' }),
+    }));
+  });
+
   it('опознанный мир — живое наблюдение', () => {
     const { s, seen } = scene();
     expect(seenBy(s, seen)).toEqual([{ unit: 'heavy_infantry', count: 7 }]);
@@ -59,6 +80,16 @@ describe('бот видит чужой гарнизон только через 
       },
     };
     expect(seenBy(s, unseen)).toEqual([{ unit: 'militia', count: 1 }]);
+  });
+
+  it('в режиме исследования бот сохраняет только собственную память о гарнизоне', () => {
+    const { s, unseen } = scene();
+    s.match.darkFog = true;
+    const memory = { owner: 'p1', garrison: [{ unit: 'militia', count: 2 }], buildings: [], at: s.time };
+    s.fog = { p1: {}, p2: { [unseen]: memory } };
+    const turn = openTurn(s, 'p2', 'expand', 'strong', new Set())!;
+    expect(turn.seenGarrison(turn.state.planets[unseen]!)).toEqual(memory.garrison);
+    expect(turn.state.fog?.p1).toBeUndefined();
   });
 
   it('ничья планета без разведки — ополчение по правилу старта, а не настоящий гарнизон', () => {

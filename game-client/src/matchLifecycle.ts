@@ -9,23 +9,14 @@
  * {@link initMatchLifecycle}: импорт из `main.ts` был бы циклом.
  */
 import { lessonForMap } from '../../packages/protocol/src/training';
-import { linkedAlly } from '../../decisions/allyPanel';
 import { httpBase } from '../../decisions/matchQuery';
 import { openMatchCreateDialog, type MatchCreateChoice } from './matchCreateDialog';
 import { canCreateOnlineMatch, forgetMatchCreation, matchCreationOptions, isCurrentMatchCreator, matchCreator, refreshMatchCreation } from './matchCreation';
-import { runAiSeats } from '../../decisions/runAiSeats';
-import { RUN_SPEED_FAST, RUN_SPEED_NORMAL } from '../../decisions/runTempo';
-import { prepareSectorZeroRun } from '../../decisions/sectorZeroProgress';
-import { startFleetMerges } from '../../decisions/startFleets';
-import { trainingFlagshipMerge } from '../../decisions/trainingGuide';
+import { provingGroundSeats } from '../../decisions/provingGroundSeats';
 import { t } from '../../localization/runtime';
 import {
   PROVING_GROUND_PLAYER,
   provingGroundState,
-  pveChapter,
-  pveModeId,
-  trainingModeId,
-  trainingState,
 } from '../../packages/client/src/gameData';
 import { type GameState, shareRoadNetwork } from '../../packages/shared-core/src/index';
 import { chainMode, exitChainMode, forgetChainRoutes } from './chainComposer';
@@ -34,16 +25,7 @@ import { restoreSpyArchive } from './diploWindow';
 import type { EndAction } from './endScreen';
 import { note, resetEventFeed } from './eventFeed';
 import { resetScoutNews } from './scoutNews';
-import {
-  advance,
-  type AiProfile,
-  data,
-  mergeFleet,
-  newGame,
-  order,
-  setMatchMode,
-  type SetupConfig,
-} from './game';
+import { type AiProfile, data, newGame, setMatchMode, type SetupConfig } from './game';
 import { forgetAutoAssault } from './groupOrders';
 import { activeTour, forgetLesson, stopFirstGoals } from './guideFlow';
 import { forgetAway } from './helpCenter';
@@ -59,41 +41,11 @@ import { forgetRadarContacts } from './mapRadar';
 import { openSeatPicker } from './matchJoin';
 import { applyTimeSpeed, hideSwarmDossier, resetThreatAlerts } from './matchTopBar';
 import { leaveNetwork } from './netSession';
-import { apply } from './orderPipeline';
-import { getPlatform } from './platform/host';
-import {
-  resetSandboxConfig,
-  resetSandboxRuntime,
-  sandboxConfig,
-  setSandboxButton,
-} from './sandbox';
+import { resetSandboxRuntime, sandboxConfig, setSandboxButton } from './sandbox';
 import { clearSeatNicks } from './seatNicks';
-import { chapterWorld, sectorProgress } from './sectorProfile';
-import {
-  beginAttempt,
-  enterRun,
-  isSectorZeroRun,
-  isTraining,
-  leaveRun,
-  pveDifficulty,
-  runInProgress,
-  saveRun,
-  sectorAttempt,
-  sectorMission,
-} from './sectorRun';
-import { openAbandon, openSectorZero } from './sectorZeroShell';
-import {
-  netSetup,
-  openSetup,
-  sciWin,
-  setupEl,
-  setupMapId,
-  setupSlots,
-  setupSpeed,
-} from './setupScreen';
+import { netSetup, openSetup, setupEl, setupMapId, setupSlots, setupSpeed } from './setupScreen';
 import { seatAiProfile } from './setupSeats';
 import { enterSolo, leaveSolo } from './soloCheckpoint';
-import { resetTrainingScenario } from './trainingScenario';
 
 declare const __PLAYER_BUILD__: boolean;
 
@@ -123,12 +75,6 @@ export interface MatchLifecycleHost {
   sound(name: 'start'): void;
   /** Домашний мир для неуязвимого дома песочницы; `null` — нет. */
   setSandboxHome(id: string | null): void;
-  /** Мигнуть чипом союзника: связь с первой минуты главы. */
-  pulseAlly(): void;
-  /** Поставить в очередь тур полигона — его собирает `main.ts` над своим HUD. */
-  armTrainingTour(): void;
-  /** Спрятать кнопку «Вернуть обучение» полигона (`trainingResume.ts`). */
-  hideTrainingResume(): void;
   /** Показать или скрыть экран входа. */
   showConnect(show: boolean): void;
   /** Показать или скрыть хаб. */
@@ -142,19 +88,15 @@ export interface MatchLifecycleHost {
 }
 
 let game: MatchLifecycleHost;
-const live = (): GameState => game.world();
-const me = (): string => game.me();
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
 /**
  * Выход из партии — одна дверь (REFM-205). Её зовут ⌂ (а через него ‹, рельс и аппаратный
- * Back), итоговый экран, вход в Sector Zero, «Одиночная игра» в хабе и в обзоре партий и
+ * Back), итоговый экран, «Одиночная игра» в хабе и в обзоре партий и
  * кнопка тестов. Куда вести игрока дальше, решает вызывающий. Пока выход был копиями, они
  * разошлись: итоговый экран не гасил первые цели, три копии не закрывали сокет, и ни одна
  * не гасила дозвон (см. `leaveNetwork`).
  *
- * - Забег Sector Zero сохраняется, и «Продолжить» поднимет его с этой минуты. Вне забега и
- *   после его засчёта `saveRun` ничего не пишет.
  * - Мир под меню встаёт. В соло иначе ИИ доигрывал бы партию, и «Победа!» ложилась поверх
  *   хаба (BF-29). Сетевому миру после выхода снимков больше не будет, а локальный ход
  *   сочинял бы его сам.
@@ -163,38 +105,18 @@ const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElemen
  * - Первые цели гаснут (ONB-7): список первой сессии живёт ровно одну партию.
  */
 export function leaveMatch(): void {
-  saveRun();
   game.stopSim();
   game.halt();
   leaveNetwork();
   clearSeatNicks();
   stopFirstGoals();
   activeTour?.stop();
-  game.hideTrainingResume(); // остановка тура выше — не «Пропустить» игрока
 }
 
-/** Уход из матча ведёт в меню Sector Zero — из забега и из полигона, а не в хаб. */
-export function leavesToSectorZero(): boolean {
-  return isSectorZeroRun() || isTraining();
-}
-
-/** Выбор игрока на итоговом экране — «Ещё раз», «Повторить главу» или «В меню». Куда вести:
- *  полигон — в новый полигон или меню Sector Zero, забег — в меню Sector Zero (с подготовкой
- *  или сразу в главу), соло — в настройку схватки, сеть — в браузер матчей, иначе — в хаб. */
 export function leaveFromEnd(which: EndAction, wasNet: boolean): void {
   // Уход — через дверь `leaveMatch` (REFM-205): из сетевого матча без дозвона, гайд и
   // первые цели гаснут (матч мог закончиться посреди гайда, ONB-2).
   leaveMatch();
-  // «Повторить обучение» — сразу новый полигон; «В меню» — в меню Sector Zero.
-  if (!wasNet && isTraining()) {
-    if (which === 'again') startTraining();
-    else openSectorZero();
-    return;
-  }
-  if (!wasNet && isSectorZeroRun()) {
-    openSectorZero(which === 'again', which === 'replay');
-    return;
-  }
   if (which === 'again') {
     // Соло — сразу в настройку схватки; сеть — в браузер матчей (пересадить тот же
     // стол клиент не может, это отдельный серверный кирпич). Боевая сборка — только сеть
@@ -231,7 +153,6 @@ export function installMatch(
   forgetLesson(); // startGuidedMatch raises it again after its own install
   game.stopSim(); // поток считал мир прошлого матча
   forgetAutoAssault();
-  leaveRun();
   needMapPreparation();
   // PVR-1.1: режим вооружается ЗДЕСЬ, до первого хода часов — как у сервера, где он
   // фиксируется при рождении комнаты. Опущен = обычная партия без режима, и это же
@@ -264,15 +185,8 @@ export function installMatch(
   // elimination, or on domination — no "capital capture" victory exists.
   const waves = data.modes[modeId ?? '']?.pve?.waves;
   const exercise = lessonForMap(state.mapId);
-  note(
-    exercise
-      ? t('gw.brief.' + exercise)
-      : modeId !== undefined && modeId === trainingModeId()
-      ? t('training.goal') // полигон кончается взятием миров противника, а не очками
-      : waves
-        ? t('hud.goal.pve', { n: waves })
-        : t('hud.goal', { n: game.scoreLimit() }),
-  );
+  // The exercise already opens with a briefing in the guided overlay.
+  if (!exercise) note(waves ? t('hud.goal.pve', { n: waves }) : t('hud.goal', { n: game.scoreLimit() }));
   defaultView(); // phone / flagship console: home; simple desktop: whole-map fit
   setupEl.style.display = 'none';
   // SANDBOX — fenced hook. A fresh match starts with no frozen-queue carryover and the
@@ -318,108 +232,16 @@ export function startMatch(
   enterSolo(persist);
 }
 
-/** Запуск ЗАБЕГА: игрок против Роя, плюс неподвижный пиратский гарнизон карты. */
-export function startPvEMatch(dev = false): void {
-  const testing = !__PLAYER_BUILD__ && dev;
-  saveRun(); // preserve a paused normal attempt before replacing the in-memory world
-  beginAttempt(testing);
-  // Новая попытка (`YAG-5.1`); «Продолжить» — та же попытка, её исход придёт своим событием.
-  if (!testing)
-    getPlatform().analytics.emit('pve_started', {
-      chapter: pveChapter(sectorMission).id,
-      difficulty: pveDifficulty,
-      attempt: sectorAttempt,
-    });
-  const st = prepareSectorZeroRun(chapterWorld(sectorMission, pveDifficulty), sectorProgress, data);
-  // Гарнизон без полевого ИИ ждёт игрока; сложность управляет штурмом Роя.
-  const aiSeats = runAiSeats(st, 'p1', pveDifficulty);
-  // Режим берётся из САМОЙ КАРТЫ, а не зашит здесь: карта объявляет, подо что её играют
-  // (§0.7 sector-zero-roadmap.md). Без этого `pveModule` стоял в ядре и молчал — секции
-  // `pve` он не видел, потому что конфиг ехал без `modeId`.
-  installMatch(st, aiSeats, pveModeId(sectorMission));
-  enterRun(testing ? 'dev' : 'run');
-  if (!__PLAYER_BUILD__ && testing) {
-    resetSandboxConfig();
-    sandboxConfig.enabled = true;
-    game.setSandboxHome(
-      Object.values(live().planets).find((p) => p.owner === me() && p.kind === 'planet')?.id ??
-        null,
-    );
-    setSandboxButton(true);
-    game.devSpeedControl(true);
-  }
-  // Seed the PvE section through the kernel before the first save. A page can
-  // close before its first animation frame; that must not lose a fresh attempt.
-  apply(advance(live(), live().time + 1));
-  // Стартовые флоты главы — одним флотом вокруг корабля героя (решение владельца
-  // 2026-09-26, `decisions/startFleets.ts`). Сливает ядро, приказом: его правила в силе.
-  for (const m of startFleetMerges(live(), me())) {
-    const merged = order(live(), mergeFleet(me(), m.from, m.into), live().time);
-    if (!merged.error) apply(merged);
-  }
-  // У забега СВОЙ темп, а не дефолт песочницы: на ×10 полное прохождение занимало бы
-  // около четырнадцати часов (PVR-2.2, решение владельца §0.3).
-  applyTimeSpeed(RUN_SPEED_NORMAL, RUN_SPEED_FAST);
-  game.showConnect(false);
-  game.showHub(false);
-  setupEl.style.display = 'none';
-  sciWin.classList.remove('show');
-  saveRun();
-  note(t('setup.pve.started'));
-  // Союзник на связи с первой минуты (`contactAtStart`, главы V и VI): встречи, которая
-  // зажигает чип «⬡ Союзник» в главе IV, не будет — та же заметка и мигание со старта.
-  if (linkedAlly(live(), me())) {
-    note(t('ally.contact.note'));
-    game.pulseAlly();
-  }
-}
-
-/**
- * УЧЕБНЫЙ ПОЛИГОН «Протокол допуска» (`docs/sector-zero-map-concepts.md` §14). Не глава и не
- * забег: у мира нет секции `pve`, поэтому ни волн, ни досье Роя (§14.6), ни снимка забега,
- * ни засчёта в профиль. Темп и инструменты — забега (`setRunActive`), чтобы полигон учил
- * тому же управлению, что ждёт в главе I.
- */
-export function startTraining(): void {
-  saveRun(); // пауза обычной экспедиции переживает полигон — «Продолжить» её поднимет
-  // Учебный противник сам не ходит (§14.2: соединения вводятся по этапам) — ИИ-мест нет.
-  // Герой, арсенал и оснащение — те же, что поедут в главу I (`prepareSectorZeroRun`):
-  // полигон учит тем кораблям, с которыми игрок пойдёт дальше.
-  // TRN-2: двенадцать этапов §14.4 — тур собирает `main.ts`: он водит по его HUD.
-  game.hideTrainingResume();
-  game.armTrainingTour();
-  installMatch(
-    prepareSectorZeroRun(trainingState(data), sectorProgress, data),
-    new Map(),
-    trainingModeId(),
-  );
-  enterRun('training');
-  apply(advance(live(), live().time + 1));
-  const merge = trainingFlagshipMerge(live(), me());
-  if (merge) {
-    const prepared = order(live(), mergeFleet(me(), merge.from, merge.into), live().time);
-    if (!prepared.error) apply(prepared);
-  }
-  // TRN-3: силы противника, контратака и исход — у сценария; на входе он начинается заново.
-  resetTrainingScenario(live().time);
-  applyTimeSpeed(RUN_SPEED_NORMAL, RUN_SPEED_FAST);
-  game.showConnect(false);
-  game.showHub(false);
-  setupEl.style.display = 'none';
-  sciWin.classList.remove('show');
-  note(t('training.started'));
-}
-
 /**
  * ПОЛИГОН ОСНОВНОЙ ИГРЫ (M2.15, заказ владельца 2026-09-29): все области и весь каталог,
  * старт песочницей (`provingGroundState`). Обычная партия основной игры — без режима, волн
- * и наград; соперник и Рой ходят местами ИИ, как в главах (`runAiSeats`). В одиночное
+ * и наград; соперник и Рой ходят местами ИИ, (`provingGroundSeats`). В одиночное
  * сохранение полигон не пишется: «Продолжить» в хабе остаётся за обычной партией.
  */
 export function startProvingGround(): void {
   leaveMatch();
   const st = provingGroundState(data);
-  installMatch(st, runAiSeats(st, PROVING_GROUND_PLAYER, 'weak'));
+  installMatch(st, provingGroundSeats(st, PROVING_GROUND_PLAYER));
   applyTimeSpeed(setupSpeed);
   game.showConnect(false);
   game.showHub(false);
@@ -492,27 +314,12 @@ export function createOnlineMatch(mapId: MapId, options: Omit<MatchCreateChoice,
  *  сетевой партии. Зовётся из `main.ts` один раз, на месте прежних слушателей. */
 export function initMatchLifecycle(host: MatchLifecycleHost): void {
   game = host;
-  // Speedbar "⌂ В меню": leave the current match from anywhere in-game — through the one
-  // door `leaveMatch`; a run or the training ground leads to the Sector Zero menu, the rest
-  // to the hub.
-  $('tomenu').addEventListener('click', (ev) => {
-    // ⌂ в идущей экспедиции спрашивает (решение владельца 2026-09-26): в меню с сохранением
-    // или завершить и забрать награду. Спрашивает только живой тап — программные выходы
-    // (аппаратный Back, отмена загрузки карты, «В меню» самой карточки) уходят сразу.
-    if (ev.isTrusted && runInProgress()) {
-      openAbandon('exit', $('tomenu'));
-      return;
-    }
-    const toSectorZero = leavesToSectorZero();
+  $('tomenu').addEventListener('click', () => {
     leaveMatch();
-    if (toSectorZero) openSectorZero();
-    else game.openHub();
+    game.openHub();
   });
-  // Rail: «Покинуть сессию» — same exit as the speedbar ⌂, reachable from the rail too. На ПК ⌂
-  // в полосе скорости спрятан и выход живёт здесь, поэтому в экспедиции спрашивает и он.
-  document.getElementById('rail-exit')?.addEventListener('click', (ev) => {
-    if (runInProgress()) openAbandon('exit', ev.currentTarget as HTMLElement);
-    else $('tomenu').click();
+  document.getElementById('rail-exit')?.addEventListener('click', () => {
+    $('tomenu').click();
   });
   $('setup-network-create').addEventListener('click', () => {
     if (!netSetup && canCreateOnlineMatch()) openMatchCreateDialog(matchCreationOptions(), createOnlineMatch, setupMapId);
