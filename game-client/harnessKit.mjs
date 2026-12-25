@@ -147,10 +147,13 @@ export async function waitForApp(page, { timeout = 15000 } = {}) {
   if (failed !== null) throw new Error(`игра не запустилась: ${failed}`);
 }
 
-// The password field is shown only once the player opens sign-in and the account
-// server has confirmed the mode. Either event can happen first.
 export async function enterHubByAccount(page, login, password) {
-  if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
+  if (!(await page.locator('#cwnick').isVisible())) {
+    // The account probe reveals recovery and moves the sign-in button on the card.
+    // Wait for that layout before clicking so pointer-down and pointer-up hit the same button.
+    await page.locator('#cwrecover').waitFor({ state: 'visible' });
+    await page.click('#clogin');
+  }
   await page.locator('#cwpass').waitFor({ state: 'visible' });
   await page.fill('#cwnick', login);
   await page.fill('#cwpass', password);
