@@ -1291,8 +1291,11 @@ const archiveSweep = setInterval(() => {
     .finally(() => { archiveSweeping = false; });
 }, 60_000);
 archiveSweep.unref();
-const stopFfaRotation = await startFfaRotation(AUTH && MATCHES > 0 ? pool : null, registry, hosted,
-  async (id, map) => { await hostNewMatch(map, undefined, 12, undefined, id); });
+const stopFfaRotation = await startFfaRotation(
+  AUTH ? pool : null, registry, hosted,
+  async (id, map) => { await hostNewMatch(map, undefined, 12, undefined, id); },
+  MATCHES > 0,
+);
 const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);
 const restoredCount = hosted.filter((h) => h.restored).length;
