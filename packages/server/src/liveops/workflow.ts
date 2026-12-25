@@ -82,6 +82,8 @@ function checkBudget(w: World, p: Plan) {
       Date.parse(b.startsAt) >= Date.parse(c.endsAt)
     )
       continue;
+    if ((c.kind === 'promotion' || c.kind === 'listing') && b.kind === c.kind && c.sku === b.sku)
+      conflict(false);
     conflict(!(c.kind === 'feature' && b.kind === 'feature' && c.key === b.key));
     conflict(!(c.kind === 'rotation' && b.kind === 'rotation' && c.seriesId === b.seriesId));
   }
@@ -164,7 +166,14 @@ export function apply(w: World, cmd: Command, now: number, key: Buffer) {
         expiresAt: iso(Math.min(now + 600000, Date.parse(c.endsAt))),
         audience: { count: p.targets.length, snapshotHash: hash(p.targets) },
         maximumWarrants,
-        warnings: [],
+        warnings:
+          c.kind === 'promotion'
+            ? [
+                'Один бонус за окно на игрока. Сегмент проверяется при заказе. Множитель первого пакета действует на весь набор.',
+              ]
+            : c.kind === 'listing'
+              ? ['Предложение доступно только при совпадении цены с каталогом RuStore.']
+              : [],
       };
       p.preview.digest = digest(p);
       p.state = 'review';

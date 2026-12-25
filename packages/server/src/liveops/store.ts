@@ -1,3 +1,4 @@
+import { exercise, simulate } from './monetization';
 import { DatabaseSync } from 'node:sqlite';
 import { initial, iso, hash, uid, players, requireThat, type World } from './model';
 import { apply, lookup, roles, stop, type Command } from './workflow';
@@ -107,6 +108,49 @@ export class PilotStore {
       });
     } catch (error) {
       this.record(cmd.id, cmd.actor, cmd.action, cmd.version ?? 1, '', '', 'denied');
+      throw error;
+    }
+  }
+  async dashboard(actor: string) {
+    const world = this.read();
+    const { report } = await simulate(world, this.signingKey, this.clock());
+    this.record('monetization', actor, 'inspect', world.revision);
+    return {
+      ...report,
+      audit: actor === 'auditor' ? this.history('monetization').slice(0, 40) : undefined,
+    };
+  }
+  async exercise(actor: string, key: string, body: unknown) {
+    try {
+      requireThat(actor === 'editor', 'E_FORBIDDEN', 403);
+      const input = exercise.parse(body);
+      const fingerprint = hash(['monetization', actor, input]);
+      const previous = () => {
+        const row = this.db
+          .prepare('SELECT digest,response FROM commands WHERE actor=? AND request_key=?')
+          .get(actor, key);
+        if (!row) return;
+        requireThat(row.digest === fingerprint, 'E_CONFLICT', 409);
+        return JSON.parse(String(row.response)) as { orderId: string };
+      };
+      const prior = previous();
+      if (prior) return prior;
+      const snapshot = this.read();
+      const { shop } = await simulate(snapshot, this.signingKey, this.clock(), input);
+      return this.write((w) => {
+        const duplicate = previous();
+        if (duplicate) return duplicate;
+        requireThat(w.revision === snapshot.revision, 'E_CONFLICT', 409);
+        w.shop = shop;
+        const response = { orderId: shop.events.at(-1)!.orderId };
+        this.record('monetization', actor, input.scenario, w.revision + 1, response.orderId);
+        this.db
+          .prepare('INSERT INTO commands VALUES(?,?,?,?)')
+          .run(actor, key, fingerprint, JSON.stringify(response));
+        return response;
+      });
+    } catch (error) {
+      this.record('monetization', actor, 'exercise', 0, '', '', 'denied');
       throw error;
     }
   }
