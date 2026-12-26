@@ -172,7 +172,7 @@ export interface MatchSummary {
   /** Nearest known personal deadline in wall-clock ms, only on the viewer's active rows. */
   nextEvent?: { kind: 'order' | 'arrival'; at: number };
   /** Match permissions, independent of observer presence. Older servers may omit these. */
-  entryTerms?: { cards: boolean; press: boolean; speed: number };
+  entryTerms?: { cards: boolean; press: boolean; speed: number; startingStock?: import('@void/shared-core').StartingStock };
   name?: string;
   matchId: string;
   mapId: string;

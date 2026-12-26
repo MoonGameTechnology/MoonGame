@@ -715,6 +715,7 @@ async function createHostedMatch(
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
       layoutSeed,
+      ...(creation?.startingStock ? { startingStock: creation.startingStock } : {}),
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   // PostgreSQL uses durable FFA enrollment. In-memory hosts can only auto-seed at boot.
@@ -1252,6 +1253,7 @@ refreshGrantedArsenal = async (accountId) => {
 };
 /** These public lobby fields are independent of the simulation. */
 const entryTerms = ({ room, allowPress }: HostedMatch) => ({
+  startingStock: room.state.match.startingStock ?? 1,
   cards: CONSUMABLE_CARDS_ENABLED && room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
 });
 const browserMeta = (host: HostedMatch): MatchMeta => ({
@@ -1491,8 +1493,8 @@ const server = createMultiplayerServer({
     registerOperatorMatchApi(app, {
       token: METRICS_TOKEN,
       mapIds: MAP_IDS,
-      createMatch: async ({ mapId, timeScale, preparationMinutes }) => {
-        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale, undefined, undefined, true, preparationMinutes ? { preparationMinutes } : undefined);
+      createMatch: async ({ mapId, timeScale, ...settings }) => {
+        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale, undefined, undefined, true, settings);
         return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
       },
     });

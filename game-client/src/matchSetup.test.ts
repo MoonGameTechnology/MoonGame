@@ -9,7 +9,8 @@
 // есть «правила поменялись под матчем», которые `resolveMatchConfig` отказывается
 // допускать для неизвестного режима; допустить их через чёрный ход было бы странно.
 import { describe, expect, it } from 'vitest';
-import { networkSeats, newGame, type SetupConfig } from './matchSetup';
+import { seedStartingStock } from '../../packages/shared-core/src/index';
+import { networkSeatPlan, networkSeats, newGame, type SetupConfig } from './matchSetup';
 import { START_CANDIDATES } from './map';
 
 const seats: SetupConfig['seats'] = [
@@ -27,6 +28,21 @@ it('scales only the starting stock of occupied seats, equally for humans and bot
     for (const [key, amount] of Object.entries(player.resources))
       expect(rich.players[id]!.resources[key]).toBe(amount * factor);
   }
+});
+
+it.each([1, 2, 5, 10] as const)('seeds each network seat once with ×%i opening stock', (startingStock) => {
+  const setup = { seats: networkSeatPlan('ffa', 'ffa-4'), mapId: 'ffa-4' as const };
+  const base = newGame(setup);
+  const state = newGame({ ...setup, startingStock });
+  expect(state.match.startingStock ?? 1).toBe(startingStock);
+  expect(state.pricing).toEqual(base.pricing);
+  for (const { id } of setup.seats) {
+    for (const [resource, value] of Object.entries(base.players[id]!.resources))
+      expect(state.players[id]!.resources[resource]).toBe(value * startingStock);
+  }
+  const restored = structuredClone(state);
+  seedStartingStock(restored, Object.keys(restored.players), startingStock);
+  expect(restored.players).toEqual(state.players);
 });
 
 describe('BRW-0 — режим сессии в состоянии', () => {

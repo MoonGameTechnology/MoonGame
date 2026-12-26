@@ -275,7 +275,8 @@
 #match-create-dialog .mcd-segs{display:flex;flex-wrap:wrap;gap:8px;}
 #match-create-dialog .mcd-segs .mcd-chip{flex:1 1 0;min-width:56px;}
 #match-create-dialog .mcd-speed{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));}
-#match-create-dialog .mcd-speed .mcd-chip{min-width:0;padding:6px 4px;}
+#match-create-dialog .mcd-stock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+#match-create-dialog .mcd-speed .mcd-chip,#match-create-dialog .mcd-stock .mcd-chip{min-width:0;padding:6px 4px;}
 #match-create-dialog .mcd-hint{margin:-4px 0 12px;color:var(--sf-dim);font-size:14px;}
 #match-create-dialog .mcd-actions{display:flex;gap:10px;}
 #match-create-dialog .mcd-actions .mbtn{flex:1 1 0;min-height:48px;border-radius:12px;font:inherit;}

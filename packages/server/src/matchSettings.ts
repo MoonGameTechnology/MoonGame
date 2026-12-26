@@ -1,8 +1,9 @@
+import { isStartingStock, type StartingStock } from '@void/shared-core';
 import { randomInt } from 'node:crypto';
 
 export const PLAYER_MATCH_LIMIT = 2;
 
-/** Настройки новой партии сверх карты и режима: скорость времени и действия за золото.
+/** Настройки новой партии сверх карты и режима.
  *  Хост, который их не применяет, их и не объявляет, и тогда поле в теле — отказ, а не
  *  молча проигнорированное обещание. */
 export interface MatchSettingsPolicy {
@@ -10,6 +11,7 @@ export interface MatchSettingsPolicy {
   readonly speeds?: readonly number[];
   /** Скорость хоста по умолчанию (подсказка клиенту). */
   readonly defaultSpeed?: number;
+  readonly startingStock?: boolean;
   /** Хост принимает переключатель действий за золото. */
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
@@ -19,6 +21,7 @@ export interface MatchSettingsPolicy {
 
 export interface MatchSettings {
   readonly timeScale?: number;
+  readonly startingStock?: StartingStock;
   readonly goldActions?: boolean;
   readonly randomSpawn?: boolean;
   readonly darkFog?: boolean;
@@ -29,16 +32,20 @@ export type MatchSettingsResult =
   | { ok: true; settings: MatchSettings }
   | { ok: false; code: 'E_BAD_SPEED' | 'E_BAD_SETTINGS' };
 
-/** Разобрать `timeScale` и `goldActions` из тела `POST /matches`. */
+/** Разобрать настройки из тела `POST /matches`. */
 export function parseMatchSettings(
   body: Record<string, unknown> | undefined,
   policy: MatchSettingsPolicy,
 ): MatchSettingsResult {
-  const settings: { timeScale?: number; goldActions?: boolean; randomSpawn?: boolean; darkFog?: boolean; rosterBots?: true } = {};
+  const settings: { -readonly [K in keyof MatchSettings]: MatchSettings[K] } = {};
   const speed = body?.timeScale;
   if (speed !== undefined) {
     if (typeof speed !== 'number' || !policy.speeds?.includes(speed)) return { ok: false, code: 'E_BAD_SPEED' };
     settings.timeScale = speed;
+  }
+  if (body?.startingStock !== undefined) {
+    if (!policy.startingStock || !isStartingStock(body.startingStock)) return { ok: false, code: 'E_BAD_SETTINGS' };
+    settings.startingStock = body.startingStock;
   }
   const gold = body?.goldActions;
   if (gold !== undefined) {
@@ -73,9 +80,9 @@ export function hostSpeeds(defaultSpeed: number): number[] {
   return [...new Set([...MATCH_SPEEDS, defaultSpeed])].sort((a, b) => a - b);
 }
 
-/** Что объявляет хост прототипа: скорости вокруг своей и переключатель золота. */
+/** Настройки сетевой партии, доступные на обоих хостах. */
 export function hostMatchSettings(defaultSpeed: number): MatchSettingsPolicy {
-  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, goldActions: true, randomSpawn: true, darkFog: true };
+  return { speeds: hostSpeeds(defaultSpeed), defaultSpeed, startingStock: true, goldActions: true, randomSpawn: true, darkFog: true };
 }
 
 /** Закрепить выбор «действия за золото» в мире новой партии; не выбран — мир как есть. */

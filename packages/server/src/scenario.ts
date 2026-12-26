@@ -4,6 +4,8 @@ import {
   GAME_MODULES,
   type Action,
   createInitialState,
+  seedStartingStock,
+  type StartingStock,
   createKernel,
   hashGameDataBundle,
   loadGameData,
@@ -581,6 +583,7 @@ export const MODULE_MANIFEST_VERSION = '148'; // Market settlement and proportio
 // heroEffects/steward/espionage/effects внесены в граф.)
 
 export interface DevMatchOptions {
+  startingStock?: StartingStock;
   securityAudit?: SecurityAudit;
   /** Match/room id (default `'dev'`). Distinct ids let a registry hold many matches. */
   id?: string;
@@ -761,6 +764,7 @@ export function createDevMatch(data: GameData, options: DevMatchOptions = {}): M
     fleets,
     heroes,
   };
+  if (!options.initialState) seedStartingStock(state, ids, options.startingStock);
   return new MatchRoom({
     id: options.id ?? 'dev',
     initialState: state,

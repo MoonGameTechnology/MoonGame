@@ -86,7 +86,8 @@ export function rowAction(tab: MatchTab, status?: string): RowAction {
 
 /** The flag describes permission for press accounts, not an active broadcast. */
 export function matchTerms(terms: NonNullable<import('../../packages/protocol/src/index').MatchSummary['entryTerms']>): string {
-  if (!CONSUMABLE_CARDS_ENABLED) return t(terms.press ? 'entry.press.on' : 'entry.press.off');
-  return [terms.cards ? t('entry.cards.on') : t('entry.cards.off'),
-    terms.press ? t('entry.press.on') : t('entry.press.off')].join(' · ');
+  const parts = [t(terms.press ? 'entry.press.on' : 'entry.press.off')];
+  if (CONSUMABLE_CARDS_ENABLED) parts.unshift(t(terms.cards ? 'entry.cards.on' : 'entry.cards.off'));
+  if (terms.startingStock) parts.push(t('setup.stock') + ' ×' + terms.startingStock);
+  return parts.join(' · ');
 }
