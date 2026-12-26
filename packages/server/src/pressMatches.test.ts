@@ -18,7 +18,7 @@ it('requires the organizer grant independently of premium and the press role', a
     canCreate: (who) => who.accountId === 'organizer',
     createMatch,
     privateRooms: { entitled: async () => true, reserve: async () => 'private-cup' } as never,
-    settings: { goldActions: true },
+    settings: { goldActions: true, startingStock: true },
   });
   try {
     const cap = async (user: string) =>
@@ -27,6 +27,15 @@ it('requires the organizer grant independently of premium and the press role', a
     expect((await cap('member')).settings.allowPress).toBeUndefined();
     const create = (user: string, payload: object) =>
       app.inject({ method: 'POST', url: '/matches', headers: { user }, payload });
+    expect((await cap('organizer')).settings.startingStock).toBe(true);
+    expect((await cap('member')).settings.startingStock).toBe(true);
+    expect((await create('member', { startingStock: 5 })).statusCode).toBe(403);
+    expect((await create('member', { roomPassword: 'test1234', startingStock: 7 })).statusCode).toBe(400);
+    expect(createMatch).not.toHaveBeenCalled();
+    expect((await create('member', { roomPassword: 'test1234', startingStock: 5 })).statusCode).toBe(200);
+    expect(createMatch).toHaveBeenLastCalledWith({ reservedId: 'private-cup', goldActions: false, startingStock: 5 });
+    expect((await create('organizer', { startingStock: 10 })).statusCode).toBe(200);
+    expect(createMatch).toHaveBeenLastCalledWith({ startingStock: 10 });
     expect(
       (await create('member', { roomPassword: 'test1234', allowPress: true })).statusCode,
     ).toBe(403);

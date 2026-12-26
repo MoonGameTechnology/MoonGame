@@ -10,6 +10,7 @@ export function matchCreationAllowed(reply: { status: number; body: unknown } | 
 /** Что сервер позволяет настроить в новой партии. Пусто — только карта. */
 export interface MatchCreationSettings {
   readonly preparation?: true;
+  readonly startingStock?: true;
   readonly randomSpawn?: true;
   readonly darkFog?: true;
   readonly allowPress?: true;
@@ -29,10 +30,11 @@ export function matchCreationSettings(body: unknown): MatchCreationSettings {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return NO_SETTINGS;
   const raw = (body as { settings?: unknown }).settings;
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return NO_SETTINGS;
-  const s = raw as { darkFog?: unknown; randomSpawn?: unknown; preparation?: unknown; allowPress?: unknown; rosterBots?: unknown; privateRooms?: boolean; privateOnly?: boolean; speeds?: unknown; defaultSpeed?: unknown; goldActions?: unknown };
+  const s = raw as { startingStock?: unknown; darkFog?: unknown; randomSpawn?: unknown; preparation?: unknown; allowPress?: unknown; rosterBots?: unknown; privateRooms?: boolean; privateOnly?: boolean; speeds?: unknown; defaultSpeed?: unknown; goldActions?: unknown };
   const speed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
   const speeds = Array.isArray(s.speeds) ? [...new Set(s.speeds.filter(speed))].sort((a, b) => a - b) : [];
   return {
+    ...(s.startingStock === true ? { startingStock: true as const } : {}),
     ...(s.darkFog === true ? { darkFog: true as const } : {}),
     ...(s.randomSpawn === true ? { randomSpawn: true as const } : {}),
     ...(s.preparation === true ? { preparation: true as const } : {}),

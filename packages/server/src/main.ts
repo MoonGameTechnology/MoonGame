@@ -407,7 +407,7 @@ const createMatch = async (official = false, reservedId?: string, timeScale = 1,
   const matchId = reservedId ?? await freeMatchId(async (id) => (await stores.store.load(id)) !== null);
   const time = Date.now();
   const clock = preparationClock(metadata?.preparationMinutes, time, timeScale, time);
-  const seed = createDevMatch(data, { id: matchId, time, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
+  const seed = createDevMatch(data, { id: matchId, time, startingStock: metadata?.startingStock, ...(clock ? { initialClock: clock } : {}), ...(clock || reservedId || timeScale !== 1 ? { initiallyStarted: true, timeScale } : {}), matchRewardPolicy: officialRewardPolicy(metaCatalog.finalMatch, timeScale, official) });
   const snapshot = snapshotOf(seed, metadata);
   snapshot.state = withMatchRules(snapshot.state, metadata?.goldActions, metadata?.randomSpawn, metadata?.darkFog);
   pinChartCells(snapshot.state);

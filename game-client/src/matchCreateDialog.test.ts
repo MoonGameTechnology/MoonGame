@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { matchCreationSettings } from '../../decisions/matchCreation';
 import { setLocale } from '../../localization/runtime';
 import { initialChoice, matchCreateDialogHtml, matchSettingsHtml, preparationInMinutes } from './matchCreateDialog';
 import { MAP_IDS } from './mapCatalog';
@@ -9,6 +10,18 @@ const ALL = { speeds: [1, 4, 24], defaultSpeed: 24, goldActions: true, randomSpa
 beforeAll(() => setLocale('ru'));
 
 describe('окно «Настройки матча»', () => {
+  it.each([false, true])('выбор стартового запаса при privateOnly=%s', (privateOnly) => {
+    const options = matchCreationSettings({ settings: { ...ALL, privateOnly, privateRooms: true, startingStock: true } });
+    const choice = initialChoice(options);
+    const html = matchCreateDialogHtml(choice, options);
+    expect([...html.matchAll(/data-stock="(\d+)"/g)].map((m) => m[1])).toEqual(['1', '2', '5', '10']);
+    expect(html).toContain('data-stock="1" aria-pressed="true"');
+    const changed = matchCreateDialogHtml({ ...choice, startingStock: 5 }, options);
+    expect(changed).toContain('data-stock="5" aria-pressed="true"');
+    expect(changed).toContain('data-speed="24" aria-pressed="true"');
+    expect(matchCreateDialogHtml(choice, NONE)).not.toContain('data-stock=');
+  });
+
   it('предлагает те же карты, что настройка схватки, и выбранная отмечена', () => {
     const html = matchCreateDialogHtml({ mapId: 'ffa-4' }, NONE);
     expect([...html.matchAll(/data-map="([\w-]+)"/g)].map((m) => m[1])).toEqual([...MAP_IDS]);

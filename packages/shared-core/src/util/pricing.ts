@@ -1,4 +1,5 @@
 import type { ResourceBag, UnitDef } from '../data/schemas';
+import type { StartingStock } from '../state/matchState';
 import type { GameState, MatchPricing } from '../state/gameState';
 
 /**
@@ -133,4 +134,17 @@ export function matchStart(pricing: MatchPricing | undefined, bag: ResourceBag):
   const out: ResourceBag = {};
   for (const res of Object.keys(bag)) out[res] = Math.round((bag[res] ?? 0) * factor(table, res));
   return out;
+}
+
+/** Only seed playable seats in a fresh world. Map inhabitants retain their own stock. */
+export function seedStartingStock(state: GameState, seats: readonly string[], multiplier: StartingStock = 1): void {
+  if (multiplier === 1 || state.match.startingStock !== undefined) return;
+  state.match.startingStock = multiplier;
+  for (const id of new Set(seats)) {
+    const owner = state.players[id];
+    if (!owner || owner.npc) continue;
+    owner.resources = Object.fromEntries(
+      Object.entries(owner.resources).map(([key, amount]) => [key, amount * multiplier]),
+    );
+  }
 }
