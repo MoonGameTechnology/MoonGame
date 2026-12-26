@@ -16,7 +16,7 @@ export interface BotPopulationConfig {
   joinMaxMs: number;
 }
 
-/** Opt-in; never allocate more than 35% of a map to persistent bots. */
+/** Opt-in. FFA-14 has a five-seat quota at the maximum setting. */
 export function botPopulationConfig(env: Record<string, string | undefined>): BotPopulationConfig {
   const count = (key: string, fallback: number, min: number, max: number): number => {
     const raw = env[key];
@@ -37,10 +37,11 @@ export function botPopulationConfig(env: Record<string, string | undefined>): Bo
 }
 
 export function botMatchLimit(state: GameState, fillPercent: number): number {
-  if (!allowsRosterBots(state.mapId)) return 0;
-  return Math.floor(
-    (playablePlayerIds(state).length * Math.max(0, Math.min(35, fillPercent))) / 100,
-  );
+  if (!allowsRosterBots(state.mapId, 'rotation')) return 0;
+  const capacity = playablePlayerIds(state).length;
+  const percent = Math.max(0, Math.min(35, fillPercent));
+  if (state.mapId === 'ffa-14' && capacity === 14 && percent === 35) return 5;
+  return Math.floor((capacity * percent) / 100);
 }
 
 /** The first bot is eligible after the normal timer pause. Subsequent places
@@ -73,7 +74,7 @@ interface ArrivalOptions {
 }
 
 export function startMatchBotArrivals(args: ArrivalOptions & {
-  room: Pick<MatchRoom, 'state' | 'clockScale' | 'liveContext' | 'isStarted'>;
+  room: Pick<MatchRoom, 'state' | 'clockScale' | 'liveContext' | 'isStarted' | 'isClockRunning'>;
   botSeats: ReadonlySet<string>;
   entryWindowMs: number;
 }) {
@@ -86,7 +87,8 @@ export function startMatchBotArrivals(args: ArrivalOptions & {
     canJoin: () => botSeats.size < limit && args.canJoin(),
     join: async () => {
       // The persisted world clock also advances between ticks in an unwatched room.
-      if (room.isStarted && botArrivalDue(room.state.players, botSeats, limit, windowMs, room.liveContext().now))
+      // A referee pause keeps isStarted true. Skip this attempt but keep the timer for resume.
+      if (room.isStarted && room.isClockRunning && botArrivalDue(room.state.players, botSeats, limit, windowMs, room.liveContext().now))
         await args.join();
     },
   });
@@ -147,7 +149,9 @@ export function botFillSeats(
   )
     return [];
   const playable = playablePlayerIds(state);
-  const limit = closedRotation && allowsRosterBots(state.mapId) ? playable.length : botMatchLimit(state, fillPercent);
+  // FFA-14 keeps its quota even when entry closes. Larger rotations can fill vacancies.
+  const limit = closedRotation && state.mapId !== 'ffa-14' && allowsRosterBots(state.mapId)
+    ? playable.length : botMatchLimit(state, fillPercent);
   const count = Math.max(0, limit - assigned);
   if (count <= 0) return [];
   return playable
@@ -180,8 +184,8 @@ async function clearExcludedBots(
   }
 }
 
-/** Repairs persisted assignments, then admits at most ONE new bot per call unless
- * restored is true (startup repair only). Caller serializes arrivals. Claims and confirms
+/* Restores existing assignments without adding players. A new FFA-14 roster
+ * arrives as a batch. Other maps admit one bot per call. Claims and confirms
  * use the same durable authoritative actions as a human seat; no synthetic socket,
  * credentials, registration rewards or human leaderboard entry is created. */
 export async function prepareBotPopulation(args: {
@@ -200,7 +204,7 @@ export async function prepareBotPopulation(args: {
   if (room.state.match.status === 'ended') return assignments;
   if (assignments.length && !(await bots.activeMatchIds()).includes(matchId))
     throw new Error('E_BOT_ASSIGNMENT_INACTIVE');
-  if (!allowsRosterBots(room.state.mapId)) {
+  if (!allowsRosterBots(room.state.mapId, 'rotation')) {
     await clearExcludedBots(matchId, room, assignments, bots, accounts);
     return [];
   }
@@ -269,7 +273,7 @@ export async function prepareBotPopulation(args: {
       const existing = new Set(assignments.map((a) => a.botId));
       assignments = await bots.assign(
         matchId,
-        seats.slice(0, 1),
+        room.state.mapId === 'ffa-14' ? seats : seats.slice(0, 1),
         args.config.activeLimit,
         args.now,
       );

@@ -88,6 +88,7 @@ export interface NetSessionHost {
   /** Сглаженный FPS для сэмпла замера. */
   fps(): number;
   showConnect(show: boolean): void;
+  closeSetup(): void;
   connectShown(): boolean;
   openHub(note?: string): void;
   /** Игрок пришёл по ссылке входа. */
@@ -469,7 +470,8 @@ export function connect(): void {
     currentMatchId,
     dialIdentity(authMode === 'accounts', takeJoinToken(), nick, seatTicket),
   );
-  game.status(t('net.connecting', { nick }));
+  const connecting = t('net.connecting', { nick });
+  game.status(connecting);
   writeLocal('void.server', base);
   writeLocal('void.nick', nick); // resume this seat next visit
 
@@ -543,7 +545,11 @@ export function connect(): void {
       !socketAdmitted &&
       (game.cameFromLink() || !game.connectShown())
     ) {
-      const reason = game.statusText();
+      // Соединение может закрыться без ответа сервера. Не оставляем «Подключение…»
+      // и заблокированный выбор места поверх экрана, на который возвращаем игрока.
+      const status = game.statusText();
+      const reason = status === connecting ? t('acc.server-down') : status;
+      game.closeSetup();
       const srv = game.resolveServer();
       const landing = joinLanding({
         identity: authMode,

@@ -715,6 +715,7 @@ async function createHostedMatch(
       mapId,
       ...(modeId !== undefined ? { modeId } : {}),
       layoutSeed,
+      ...(creation?.startingStock ? { startingStock: creation.startingStock } : {}),
       seats: networkSeatPlan(NETWORK_MODE, mapId),
     });
   // PostgreSQL uses durable FFA enrollment. In-memory hosts can only auto-seed at boot.
@@ -947,8 +948,12 @@ async function createHostedMatch(
   // Население ботов-учёток — для обычных партий: места битвы корпораций раздаёт её состав.
   if (AUTH && !ava && !isPrivateMatch(id)) {
     try {
+      // A fresh automatic FFA-14 starts with its roster before the lobby lists it.
+      // Restored and manual matches only repair already assigned seats here.
+      const seedBots = rosterBotArrivalsAllowed && !restoredSnap && room.isStarted && room.isClockRunning &&
+        initialState.mapId === 'ffa-14' && ENTRY_WINDOW_MS > 0;
       await rememberBots(await prepareBotPopulation({ matchId: id, room, bots: botStore,
-        accounts: accountStore, data, config: BOT_POPULATION, restored: true, now: Date.now() }));
+        accounts: accountStore, data, config: BOT_POPULATION, restored: !seedBots, now: Date.now() }));
     } catch (error) {
       // A partially persisted claim belongs to this match and is repaired on
       // restart. Never release it on a timeout or expose a half-admitted room.
@@ -1010,7 +1015,7 @@ async function createHostedMatch(
     try {
       // Eligibility belongs to aiPolicy. With no eligible seats, step() returns
       // worked:false and this pass stops without polling or planning any orders.
-      while (!aiStopped && !aiClockStalled && room.isStarted && room.state.match.status !== 'ended') {
+      while (!aiStopped && !aiClockStalled && room.isStarted && room.isClockRunning) {
         if (driversBusy) {
           await new Promise<void>((resolve) => setTimeout(resolve, 16));
           continue;
@@ -1076,7 +1081,7 @@ async function createHostedMatch(
   // Дежурного вылета (CC-4) больше нет: «Держать патруль» (SHU-6.6) поднимает эскадру
   // событием ядра, без драйвера.
   async function runServerStanding(): Promise<void> {
-    if (!room.isStarted || room.state.match.status === 'ended') return;
+    if (!room.isStarted || !room.isClockRunning) return;
     for (const group of drivers.standing(() => room.state)) {
       for (const action of group.actions) {
         const result = await room.submitServerAction(action.playerId, action);
@@ -1154,7 +1159,7 @@ async function createHostedMatch(
 
   let admitting: Promise<void> | undefined;
   const admitBot = (closedRotation = false): Promise<void> => {
-    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || !room.isClockRunning || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
     return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });
@@ -1252,6 +1257,7 @@ refreshGrantedArsenal = async (accountId) => {
 };
 /** These public lobby fields are independent of the simulation. */
 const entryTerms = ({ room, allowPress }: HostedMatch) => ({
+  startingStock: room.state.match.startingStock ?? 1,
   cards: CONSUMABLE_CARDS_ENABLED && room.state.match.goldActions !== false, press: allowPress, speed: room.clockScale,
 });
 const browserMeta = (host: HostedMatch): MatchMeta => ({
@@ -1494,8 +1500,8 @@ const server = createMultiplayerServer({
     registerOperatorMatchApi(app, {
       token: METRICS_TOKEN,
       mapIds: MAP_IDS,
-      createMatch: async ({ mapId, timeScale, preparationMinutes }) => {
-        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale, undefined, undefined, true, preparationMinutes ? { preparationMinutes } : undefined);
+      createMatch: async ({ mapId, timeScale, ...settings }) => {
+        const h = await hostNewMatch(mapPreset(mapId).id, undefined, timeScale, undefined, undefined, true, settings);
         return { matchId: h.id, seats: playablePlayerIds(h.room.state) };
       },
     });

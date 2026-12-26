@@ -72,6 +72,8 @@ const srcFiles = (): string[] => [
   // Host-rendered bot DM templates: the server declares keys, the host owns texts.
   'packages/server/src/botSocial.ts',
   'scripts/botChatText.ts',
+  'packages/server/src/ffaInvites.ts',
+  'scripts/ffaInviteText.ts',
 ];
 
 /** Шипнутый каталог — ВТОРОЙ источник живых ключей, наравне с исходниками (CONV-12c).
@@ -196,6 +198,8 @@ function shippedNames(): Array<[string, string]> {
 const DATA_KEY_GAPS = new Set<string>([]);
 
 const DYNAMIC: Array<{ prefix: string; built_by: string }> = [
+  { prefix: 'ffa.invite.charted-', built_by: 'ffaInvites.invitation → ffaInviteText.test.ts' },
+  { prefix: 'ffa.invite.explore-', built_by: 'ffaInvites.invitation → ffaInviteText.test.ts' },
   { prefix: 'gw.lesson.', built_by: 'lessonTitle(GalacticLesson)' },
   { prefix: 'gw.brief.', built_by: 'short lesson objectives keyed by GalacticLesson' },
   { prefix: 'gw.survey.', built_by: 'inspect the objective of each academy act' },

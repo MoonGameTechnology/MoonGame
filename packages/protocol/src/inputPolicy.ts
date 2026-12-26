@@ -345,6 +345,7 @@ export function censorChatText(raw: string, max: number): string {
   return out + text.slice(pos);
 }
 
-export function allowsRosterBots(mapId: string | undefined): boolean {
-  return mapId === 'ffa-20' || mapId === 'ffa-50';
+/** Manual creators cannot opt into the automatic FFA-14 starting roster. */
+export function allowsRosterBots(mapId: string | undefined, scope: 'manual' | 'rotation' = 'manual'): boolean {
+  return mapId === 'ffa-20' || mapId === 'ffa-50' || (scope === 'rotation' && mapId === 'ffa-14');
 }

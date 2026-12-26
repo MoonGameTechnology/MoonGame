@@ -10,6 +10,11 @@ import type {
 /** Free agents per player in newly created matches. */
 export const BASE_SPY_AGENTS = 0;
 
+export const STARTING_STOCK_MULTIPLIERS = [1, 2, 5, 10] as const;
+export type StartingStock = (typeof STARTING_STOCK_MULTIPLIERS)[number];
+export const isStartingStock = (value: unknown): value is StartingStock =>
+  STARTING_STOCK_MULTIPLIERS.some((n) => n === value);
+
 export interface MatchState {
   status: MatchStatus;
   winner: PlayerId | null;
@@ -26,6 +31,8 @@ export interface MatchState {
   /** Pinned at creation: may players use actions paid in Sovereigns (account premium
    *  currency) in this match. Absent = allowed, as before the setting existed. */
   goldActions?: boolean;
+  /** Applied once to priced seat inventories. Unset means the standard opening stock. */
+  startingStock?: StartingStock;
   randomSpawn?: boolean;
   darkFog?: boolean;
   /** New Galactic War matches have fixed flagship hardware. Missing in older saves. */

@@ -1,3 +1,4 @@
+import { isStartingStock, STARTING_STOCK_MULTIPLIERS, type StartingStock } from '../../packages/shared-core/src/state/matchState';
 import { CONSUMABLE_CARDS_ENABLED } from '../../packages/protocol/src/matchPurchases';
 import { allowsRosterBots, MATCH_NAME_MAX, validMatchName } from '../../packages/protocol/src/inputPolicy';
 import type { MatchCreationSettings } from '../../decisions/matchCreation';
@@ -37,7 +38,7 @@ export function matchSettingsHtml(mapId: MapId, darkFog = false): string {
   );
 }
 
-/** Выбор в окне: карта и, если сервер их предлагает, скорость и действия за золото. */
+/** Карта и поддерживаемые хостом настройки партии. */
 export interface MatchCreateChoice {
   mapId: MapId;
   name?: string;
@@ -46,6 +47,7 @@ export interface MatchCreateChoice {
   rosterBots?: true;
   preparationMinutes?: number;
   timeScale?: number;
+  startingStock?: StartingStock;
   goldActions?: boolean;
   randomSpawn?: boolean;
   darkFog?: boolean;
@@ -129,6 +131,11 @@ export function matchCreateDialogHtml(
       { value: 'random', text: t('browser.create.spawn.random') },
     ], choice.randomSpawn ? 'random' : 'choose') : '') +
     speed +
+    (options.startingStock ? segments(
+      'stock', 'setup.stock',
+      STARTING_STOCK_MULTIPLIERS.map((n) => ({ value: String(n), text: '×' + n })),
+      String(choice.startingStock ?? 1),
+    ) : '') +
     (gold && !options.privateOnly ? '<div data-card-setting>' + gold + '</div>' : '') + (options.privateRooms ? `<label>${esc(t('collection.roomPassword'))}<input type="password" maxlength="128" minlength="4" autocomplete="new-password" data-room-password${options.privateOnly ? ' required' : ''}></label><p>${esc(t('collection.matchHost.info'))}</p>` : '') +
     (options.rosterBots && !options.privateOnly && allowsRosterBots(choice.mapId)
       ? `<div data-roster-bots-setting><label class="mcd-press"><input type="checkbox" data-roster-bots${choice.rosterBots ? ' checked' : ''}>${esc(t('browser.create.roster-bots'))}</label></div>`
@@ -200,6 +207,11 @@ export function openMatchCreateDialog(
     }
     else if (d.unit === 'minutes' || d.unit === 'hours' || d.unit === 'days') unit = d.unit;
     else if (d.speed) choice.timeScale = Number(d.speed);
+    else if (options.startingStock && d.stock) {
+      const multiplier = Number(d.stock);
+      if (!isStartingStock(multiplier)) return;
+      choice.startingStock = multiplier;
+    }
     else if (d.fog) choice.darkFog = d.fog === 'explore';
     else if (d.spawn) choice.randomSpawn = d.spawn === 'random';
     else if (d.gold) choice.goldActions = d.gold === 'on';

@@ -1,6 +1,6 @@
 import type { MatchSummary } from '@void/protocol';
 import { Pool } from 'pg';
-import { confirmInvite, invitation, nextInvite } from './ffaInvites';
+import { confirmInvite, nextInvite } from './ffaInvites';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sweepFfaRotation,
@@ -102,6 +102,29 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     await pool?.end();
   });
 
+  it('backfills legacy exploration only once without altering pending reservations', async () => {
+    await seed('ffa-20', small);
+    await pool.query('ALTER TABLE ffa_rotation DROP COLUMN explore');
+    await pool.query(
+      "UPDATE matches SET state=jsonb_set(state,'{match,darkFog}','true') WHERE id=$1",
+      [small],
+    );
+    await migrate(pool);
+    await pool.query(
+      "INSERT INTO ffa_rotation(map_id,generation,match_id,phase,speed,explore) VALUES('ffa-20',2,'10000021','pending',8,true)",
+    );
+    await pool.query(
+      "UPDATE matches SET state=jsonb_set(state,'{match,darkFog}','false') WHERE id=$1",
+      [small],
+    );
+    await migrate(pool);
+    const result = await pool.query('SELECT speed,explore FROM ffa_rotation ORDER BY generation');
+    expect(result.rows).toEqual([
+      { speed: 12, explore: true },
+      { speed: 8, explore: true },
+    ]);
+  });
+
   it('starts only when opted in, staggers the second series and never enrolls manual rooms', async () => {
     await host.create(small, 'ffa-20', { scale: 8, explore: false });
     await sweepFfaRotation(pool, host);
@@ -135,9 +158,11 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
         entryClosesInMs: 120000,
       },
     ] as MatchSummary[];
-    expect((await nextInvite(pool, available, false))?.text).toContain(
-      'FFA-20 · ×8 · Exploration on',
-    );
+    expect(await nextInvite(pool, available, false)).toMatchObject({
+      map: 'ffa-20',
+      speed: 8,
+      template: 'ffa.invite.explore',
+    });
   });
 
   it.each([
@@ -201,7 +226,7 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     expect(await nextInvite(pool, [lobby], true)).toBeNull();
     await pool.query('DELETE FROM seats WHERE room=$1', [id]);
     const preview = await nextInvite(pool, [lobby], false);
-    expect(preview?.text).toContain('https://playaverion.com/game/' + id);
+    expect(preview?.id).toBe(id);
     const attempts = await Promise.all([
       nextInvite(pool, [lobby], true),
       nextInvite(pool, [lobby], true),
@@ -326,23 +351,4 @@ it('alternates exploration and cycles speeds independently for both maps', () =>
       });
     }
   }
-});
-
-it('renders thirty different short English invitations with a separate translation', () => {
-  const firstMonth = new Set<string>();
-  for (const map_id of ['ffa-14', 'ffa-20'] as const) {
-    const hooks = new Set<string>();
-    for (let generation = 1; generation <= 30; generation++) {
-      const { scale: speed, explore } = rotationSettings(map_id, generation);
-      const post = invitation({ map_id, match_id: '12345678', speed, explore, generation });
-      hooks.add(post.text.split('\n')[0]!);
-      if (generation <= 15) firstMonth.add(post.text.split('\n')[0]!);
-      expect(post.text.length).toBeLessThanOrEqual(280);
-      expect(post.text).toContain(explore ? 'Exploration on' : 'Charted map');
-      expect(post.text).not.toMatch(/[а-я]/i);
-      expect(post.translation).toContain('Войти');
-    }
-    expect(hooks.size).toBe(30);
-  }
-  expect(firstMonth.size).toBe(30);
 });

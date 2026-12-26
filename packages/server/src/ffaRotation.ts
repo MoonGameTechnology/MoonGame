@@ -23,7 +23,7 @@ export async function rotationAllowsBotArrivals(
   mapId: string | undefined,
   locallySeeded = false,
 ): Promise<boolean> {
-  if (!allowsRosterBots(mapId)) return false;
+  if (!allowsRosterBots(mapId, 'rotation')) return false;
   if (!pool) return locallySeeded;
   const { rowCount } = await pool.query(
     "SELECT 1 FROM ffa_rotation WHERE match_id=$1 AND map_id=$2 AND phase IN ('pending','live')",

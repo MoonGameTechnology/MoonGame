@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
-import { confirmInvite, nextInvite } from './ffaInvites';
+import { confirmInvite, nextInvite } from '../packages/server/src/ffaInvites';
+import { renderInvite } from './ffaInviteText';
 
 async function run() {
   const [, , action, matchId, postId] = process.argv;
@@ -22,7 +23,8 @@ async function run() {
     if (process.env.FFA_ROTATION !== '1' || process.env.MATCHES === '0') return null;
     const { available } = JSON.parse(readFileSync(0, 'utf8'));
     if (!Array.isArray(available)) throw Error('E_INVITE_LOBBY');
-    return await nextInvite(pool, available, action === 'claim');
+    const candidate = await nextInvite(pool, available, action === 'claim');
+    return candidate && renderInvite(candidate);
   } finally {
     await pool.end();
   }

@@ -105,6 +105,7 @@ export interface MatchApiDeps {
     modeId?: string;
     timeScale?: number;
     goldActions?: boolean;
+    startingStock?: import('@void/shared-core').StartingStock;
     randomSpawn?: boolean;
     darkFog?: boolean;
   }): Promise<CreatedMatch>;

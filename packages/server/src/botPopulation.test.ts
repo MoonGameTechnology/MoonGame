@@ -1,3 +1,4 @@
+import { allowsRosterBots } from '@void/protocol';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameData, GameState } from '@void/shared-core';
 import { MemoryBotRosterStore, SYSTEM_BOT_ROSTER } from './botRoster';
@@ -6,6 +7,7 @@ import {
   botFillSeats,
   botMatchLimit,
   startBotArrivals,
+  startMatchBotArrivals,
   botPopulationConfig,
   prepareBotPopulation,
   recoverBotPopulation,
@@ -96,6 +98,31 @@ describe('persistent bot population admission', () => {
     await prepare(true);
     expect(await prepare(true)).toHaveLength(2);
     expect(await accounts.seatOf(id, 'offline-human')).toBe('p1');
+  });
+
+  it('seats five persistent bots on FFA-14 at launch and keeps the cap even after closure', async () => {
+    const { bots, accounts, id } = await fixture();
+    const room = createDevMatch(data, {
+      id, now: () => 0, players: Array.from({ length: 14 }, (_, i) => 'p' + (i + 1)), mapId: 'ffa-14',
+    });
+    const prepare = (fillPercent = 35, closedRotation = false, restored = false) => prepareBotPopulation({
+      matchId: id, bots, accounts, room, data, now: NOW, restored, closedRotation,
+      config: { ...CONFIG, fillPercent },
+    });
+    await accounts.resolveSeat(id, 'human', ['p14']);
+    expect(allowsRosterBots('ffa-14')).toBe(false);
+    expect(allowsRosterBots('ffa-14', 'rotation')).toBe(true);
+    expect(await prepare(0)).toEqual([]);
+    expect(await prepare(35, false, true)).toEqual([]);
+    expect(botMatchLimit(room.state, 20)).toBe(2);
+    const joined = await prepare();
+    expect(joined).toHaveLength(5);
+    expect(joined.every(a => room.state.players[a.playerId]?.seated)).toBe(true);
+    expect(await prepare()).toEqual(joined);
+    expect(await prepare(35, true)).toEqual(joined);
+    expect(await prepare(35, false, true)).toEqual(joined);
+    expect(await accounts.seatOf(id, 'human')).toBe('p14');
+    expect(await accounts.seatedNicks(id)).toHaveLength(6);
   });
 
   it('defaults to opt-in and validates the ratio, global cap and real-time interval', () => {
@@ -647,6 +674,32 @@ describe('gradual bot arrival timing', () => {
     expect(due(1000)).toBe(false);
     players.p1!.claimedAt = 0;
     expect(due(200)).toBe(false);
+  });
+
+  it('keeps new bot arrivals on hold through a referee pause and the resume countdown', async () => {
+    vi.useFakeTimers();
+    const room = createDevMatch(data, {
+      mapId: 'ffa-20', players: ['p1', 'p2', 'p3', 'p4'], initiallyStarted: true, timeScale: 12,
+      now: () => Date.now(),
+    });
+    const pause = { action: 'pause', actor: 'Judge', reason: 'Reconnect' } as const;
+    const save = async () => {};
+    const join = vi.fn(async () => {});
+    const loop = startMatchBotArrivals({
+      config: { ...CONFIG, joinMinMs: 1000, joinMaxMs: 1000 },
+      room, entryWindowMs: 60_000, botSeats: new Set(), canJoin: () => true,
+      join, onError: (error) => { throw error; },
+    });
+    try {
+      expect(await room.referee(pause, 0, save)).toBe(true);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(join).not.toHaveBeenCalled();
+      expect(await room.referee({ ...pause, action: 'resume' }, 1, save)).toBe(true);
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(join).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(join).toHaveBeenCalledOnce();
+    } finally { loop?.stop(); }
   });
 
   it.each([false, true])('drains an admission already in flight after stop (failure=%s)', async (failed) => {

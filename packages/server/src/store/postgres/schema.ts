@@ -72,7 +72,13 @@ const SCHEMA_SQL = `
     ALTER TABLE ffa_rotation ADD CONSTRAINT ffa_rotation_map_id_check
       CHECK (map_id IN ('ffa-14','ffa-20','ffa-50'));
     ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS speed integer NOT NULL DEFAULT 12 CHECK (speed IN (4,8,12));
-    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS explore boolean NOT NULL DEFAULT false;
+    -- Legacy seeds could already use exploration. Only backfill pre-migration rows.
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS explore boolean;
+    UPDATE ffa_rotation r SET explore=COALESCE(
+      (SELECT (m.state->'match'->>'darkFog')::boolean FROM matches m WHERE m.id=r.match_id),
+      false) WHERE r.explore IS NULL;
+    ALTER TABLE ffa_rotation ALTER COLUMN explore SET DEFAULT false;
+    ALTER TABLE ffa_rotation ALTER COLUMN explore SET NOT NULL;
     ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS opened_at timestamptz;
     ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS x_claimed_at timestamptz;
     ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS x_post_id text UNIQUE;

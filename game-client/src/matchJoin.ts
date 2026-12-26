@@ -30,7 +30,7 @@ import { primeLayout, type MapId } from './mapCatalog';
 import { serverLayout } from './serverLayout';
 import { connect, targetMatch } from './netSession';
 import { seatView, type SeatView } from './seatList';
-import { enterNetSetup, netSetup, openSetup, updateNetOffer } from './setupScreen';
+import { enterNetSetup, netSetup, openSetup, retryNetJoin, updateNetOffer } from './setupScreen';
 
 /** Что входу в партию нужно от игры. Живёт в `main.ts`. */
 export interface MatchJoinHost {
@@ -55,6 +55,7 @@ export function connectToMatch(
   faction?: string,
   scientists: readonly string[] = [],
 ): void {
+  const screen = netSetup?.joining && netSetup.matchId === id ? netSetup : null;
   targetMatch(id);
   // Развилка «пустить или послать на вход» — `joinGate.ts` (REFM-140); там же причины,
   // почему просьбу запоминают, почему пароль спрашивают только при известном сервере и
@@ -82,12 +83,23 @@ export function connectToMatch(
         askSignIn(id, slot, faction, next.password ? srv : null, scientists);
         return;
       }
-      const join = await fetchJoinToken(srv!.base, id, cached!.token, slot, faction, scientists);
+      // A late answer must belong to this exact screen, even on reopening the same match.
+      let reason: string | undefined;
+      const picker = screen ? {
+        current: () => netSetup === screen,
+        status: (text: string) => { reason = text; },
+      } : undefined;
+      const join = await fetchJoinToken(srv!.base, id, cached!.token, slot, faction, scientists, picker);
+      if (picker && !picker.current()) return;
       if (!join) {
         // Токен не выдан: сессии больше нет — вход просрочен, зовём войти заново; сессия на
         // месте — закрыт сам матч, и карточка входа тут ни при чём (правило 4).
-        if (afterTokenRefused(!!sessionRecord(srv!.base)) === 'sign-in')
+        if (afterTokenRefused(!!sessionRecord(srv!.base)) === 'sign-in') {
           askSignIn(id, slot, faction, srv, scientists);
+        } else if (picker) {
+          retryNetJoin(reason);
+          startNetSetupPoll(srv!.base, id, srv!.nick);
+        }
         return;
       }
       holdJoinToken(join.token);
@@ -115,7 +127,7 @@ let seatpickEl: HTMLElement | null = null;
 let seatpickListEl: HTMLElement | null = null;
 let seatpickRetryEl: HTMLElement | null = null;
 /** Партия, в которую сейчас входим: «Повторить» спрашивает места у неё же. */
-let seatpickMatch: string | null = null;
+let opening: { matchId: string } | null = null;
 
 /** Запрос расклада мест, назвавшись (ADDR-6).
  *
@@ -170,8 +182,11 @@ export function stopNetSetupPoll(): void {
 
 function startNetSetupPoll(base: string, matchId: string, nick: string): void {
   stopNetSetupPoll();
-  netSetupPoll = setInterval(() => {
-    if (!netSetup) return stopNetSetupPoll();
+  let busy = false;
+  const timer = setInterval(() => {
+    if (netSetup?.matchId !== matchId) return stopNetSetupPoll();
+    if (busy) return;
+    busy = true;
     detach(
       'сетевой сетап: опрос мест',
       (async () => {
@@ -179,13 +194,16 @@ function startNetSetupPoll(base: string, matchId: string, nick: string): void {
           const res = await fetchSeats(base, matchId, nick);
           if (queryOutcome(res) !== 'ok') return;
           const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string };
-          updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));
+          if (netSetupPoll === timer) updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));
         } catch {
           /* тихий опрос: связь моргнула — выбор игрока не трогаем */
+        } finally {
+          busy = false;
         }
       })(),
     );
   }, NET_SETUP_POLL_MS);
+  netSetupPoll = timer;
 }
 
 /** Открыть экран настройки под КОНКРЕТНУЮ сетевую сессию (ENTRY-2).
@@ -200,7 +218,8 @@ function startNetSetupPoll(base: string, matchId: string, nick: string): void {
 export async function openSeatPicker(matchId: string): Promise<void> {
   const srv = game.resolveServer();
   if (!srv) return;
-  seatpickMatch = matchId;
+  const request = { matchId };
+  opening = request;
   const показать = (view: SeatView): void => {
     if (!seatpickListEl || view.kind !== 'placeholder') return;
     const style = view.tone === 'dim' ? 'color:var(--dim);text-align:center' : 'color:var(--red)';
@@ -213,6 +232,7 @@ export async function openSeatPicker(matchId: string): Promise<void> {
   if (seatpickEl) seatpickEl.style.display = 'flex';
   try {
     const res = await fetchSeats(srv.base, matchId, srv.nick);
+    if (opening !== request) return;
     // Отказ и обрыв это окно показывает одинаково — см. оговорку в шапке `seatList.ts`.
     if (queryOutcome(res) !== 'ok') {
       показать(seatView('refused'));
@@ -220,20 +240,23 @@ export async function openSeatPicker(matchId: string): Promise<void> {
     }
     const body = (await res.json()) as { seats: EntrySeat[]; houses?: string[]; mapId?: MapId; randomSpawn?: boolean; layoutSeed?: string;
       entryTerms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms'] };
+    if (opening !== request) return;
     const offer = entryOffer(body.seats ?? [], body.houses);
     if (!body.randomSpawn) await takeServerLayout(srv.base, matchId, srv.nick, body.mapId, body.layoutSeed);
-    if (seatpickEl) seatpickEl.style.display = 'none';
+    if (opening !== request) return;
+    closeSeatPicker();
     openSetup('hub'); // сбрасывает режим — сетевой ставим сразу после
     enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn, body.entryTerms);
     startNetSetupPoll(srv.base, matchId, srv.nick);
   } catch {
-    показать(seatView('unreachable'));
+    if (opening === request) показать(seatView('unreachable'));
   }
 }
 
 /** Спрятать оверлей мест. Выбор переехал на экран настройки (ENTRY-2), и оверлей остался
  *  заставкой на время загрузки и на отказ: закрыть его можно, только спрятав. */
 export function closeSeatPicker(): void {
+  opening = null;
   if (seatpickEl) seatpickEl.style.display = 'none';
 }
 
@@ -265,6 +288,6 @@ export function initMatchJoin(host: MatchJoinHost): void {
   // аппаратным Back или Escape.
   document.getElementById('seatpick-cancel')?.addEventListener('click', closeSeatPicker);
   seatpickRetryEl?.addEventListener('click', () => {
-    if (seatpickMatch) detach('вход в партию: повтор', openSeatPicker(seatpickMatch));
+    if (opening) detach('вход в партию: повтор', openSeatPicker(opening.matchId));
   });
 }
