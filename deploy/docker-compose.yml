@@ -148,6 +148,8 @@ services:
       # Seed this many sessions if there are no live matches.
       # 0 also pauses FFA rotation. Restoring and creating matches manually still work.
       MATCHES: ${MATCHES:-1}
+      # Start the official FFA series instead of seeding generic rooms.
+      FFA_ROTATION: ${FFA_ROTATION:-0}
       # Persistent system profiles gradually fill ordinary PvP rooms (AUTH required).
       # Lowering these limits never evicts bots from matches already in progress.
       BOT_FILL_PERCENT: ${BOT_FILL_PERCENT:-0}

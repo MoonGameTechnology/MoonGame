@@ -1,7 +1,10 @@
+import type { MatchSummary } from '@void/protocol';
 import { Pool } from 'pg';
+import { confirmInvite, nextInvite } from './ffaInvites';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sweepFfaRotation,
+  rotationSettings,
   rotationAllowsBotArrivals,
   type RotationHost,
   type RotationMap,
@@ -18,7 +21,7 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
   function room(map: RotationMap): RotationRoom {
     return {
       mapId: map,
-      capacity: map === 'ffa-20' ? 20 : 50,
+      capacity: Number(map.slice(4)),
       scale: 12,
       entryOpen: true,
       ended: false,
@@ -34,7 +37,7 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
       VALUES ($1,'test',0,'ongoing',$2,$3) ON CONFLICT(id) DO UPDATE SET state=excluded.state`,
       [
         id,
-        JSON.stringify({ mapId: current.mapId, players }),
+        JSON.stringify({ mapId: current.mapId, players, match: { darkFog: current.explore } }),
         JSON.stringify({ timeScale: current.scale }),
       ],
     );
@@ -58,8 +61,8 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
   }
   const host: RotationHost = {
     room: (id) => rooms.get(id),
-    async create(id, map) {
-      rooms.set(id, room(map));
+    async create(id, map, settings) {
+      rooms.set(id, { ...room(map), ...settings });
       await save(id);
     },
     flush: save,
@@ -73,7 +76,7 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     },
   };
   async function seed(map: RotationMap, id: string) {
-    await host.create(id, map);
+    await host.create(id, map, { scale: 12, explore: false });
     await pool.query("INSERT INTO ffa_rotation VALUES ($1,1,$2,'live')", [map, id]);
   }
   const generations = async (map: RotationMap) =>
@@ -99,9 +102,72 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     await pool?.end();
   });
 
+  it('backfills legacy exploration only once without altering pending reservations', async () => {
+    await seed('ffa-20', small);
+    await pool.query('ALTER TABLE ffa_rotation DROP COLUMN explore');
+    await pool.query(
+      "UPDATE matches SET state=jsonb_set(state,'{match,darkFog}','true') WHERE id=$1",
+      [small],
+    );
+    await migrate(pool);
+    await pool.query(
+      "INSERT INTO ffa_rotation(map_id,generation,match_id,phase,speed,explore) VALUES('ffa-20',2,'10000021','pending',8,true)",
+    );
+    await pool.query(
+      "UPDATE matches SET state=jsonb_set(state,'{match,darkFog}','false') WHERE id=$1",
+      [small],
+    );
+    await migrate(pool);
+    const result = await pool.query('SELECT speed,explore FROM ffa_rotation ORDER BY generation');
+    expect(result.rows).toEqual([
+      { speed: 12, explore: true },
+      { speed: 8, explore: true },
+    ]);
+  });
+
+  it('starts only when opted in, staggers the second series and never enrolls manual rooms', async () => {
+    await host.create(small, 'ffa-20', { scale: 8, explore: false });
+    await sweepFfaRotation(pool, host);
+    expect(await generations('ffa-14')).toEqual([]);
+    await Promise.all([sweepFfaRotation(pool, host, true), sweepFfaRotation(pool, host, true)]);
+    const first = await generations('ffa-14');
+    expect(first).toHaveLength(1);
+    expect(rooms.get(first[0].match_id)).toMatchObject({ scale: 4, explore: false });
+    expect(await generations('ffa-20')).toEqual([]);
+    await pool.query("UPDATE ffa_rotation SET opened_at=now()-interval '48 hours'");
+    await sweepFfaRotation(pool, host, true);
+    const second = await generations('ffa-20');
+    expect(second).toHaveLength(1);
+    expect(second[0].match_id).not.toBe(small);
+    expect(rooms.get(second[0].match_id)).toMatchObject({ scale: 8, explore: true });
+    rooms.get(first[0].match_id)!.entryOpen = false;
+    await sweepFfaRotation(pool, host, true);
+    const next = await generations('ffa-14');
+    expect(next.map((row) => row.phase)).toEqual(['purged', 'live']);
+    expect(rooms.get(next[1].match_id)).toMatchObject({ scale: 8, explore: true });
+    expect(await generations('ffa-20')).toEqual(second);
+    expect(await generations('ffa-50')).toEqual([]);
+    const available = [
+      {
+        matchId: second[0].match_id,
+        mapId: 'ffa-20',
+        rules: { timeScale: 8, darkFog: true },
+        players: { seated: 0, capacity: 20 },
+        status: 'ongoing',
+        entryOpen: true,
+        entryClosesInMs: 120000,
+      },
+    ] as MatchSummary[];
+    expect(await nextInvite(pool, available, false)).toMatchObject({
+      map: 'ffa-20',
+      speed: 8,
+      template: 'ffa.invite.explore',
+    });
+  });
+
   it.each([
     ['ffa-20', small, 20],
-    ['ffa-50', large, 50],
+    ['ffa-14', large, 14],
   ] as const)(
     '%s opens exactly one successor when full, even across competing sweeps and the subsequent deadline',
     async (map, id, n) => {
@@ -116,7 +182,11 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
       await Promise.all([sweepFfaRotation(pool, host), sweepFfaRotation(pool, host)]);
       const rows = await generations(map);
       expect(rows.map((r) => r.phase)).toEqual(['live', 'live']);
-      expect(rooms.get(rows[1]!.match_id)).toMatchObject({ mapId: map, capacity: n, scale: 12 });
+      expect(rooms.get(rows[1]!.match_id)).toMatchObject({
+        mapId: map,
+        capacity: n,
+        ...rotationSettings(map, 2),
+      });
       rooms.get(id)!.entryOpen = false;
       await sweepFfaRotation(pool, host);
       expect(await generations(map)).toEqual(rows);
@@ -124,6 +194,50 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
       expect(rooms.has(id)).toBe(true);
     },
   );
+
+  it('publishes only once after both lobby and snapshot admit new players', async () => {
+    await sweepFfaRotation(pool, host, true);
+    const id = (await generations('ffa-14'))[0].match_id;
+    const lobby = {
+      matchId: id,
+      mapId: 'ffa-14',
+      rules: { timeScale: 4 },
+      players: { seated: 0, capacity: 14 },
+      status: 'ongoing',
+      entryOpen: true,
+      entryClosesInMs: 120000,
+    } as MatchSummary;
+    for (const change of [
+      { matchId: 'manual' },
+      { rules: { timeScale: 4, darkFog: true } },
+      { entryOpen: false },
+      { entryClosesInMs: 1 },
+      { players: { seated: 14, capacity: 14 } },
+      { mapId: 'ffa-50' },
+    ])
+      expect(await nextInvite(pool, [{ ...lobby, ...change }], true)).toBeNull();
+    await pool.query("UPDATE ffa_rotation SET phase='pending'");
+    expect(await nextInvite(pool, [lobby], true)).toBeNull();
+    await pool.query("UPDATE ffa_rotation SET phase='live'");
+    await pool.query(
+      "INSERT INTO seats(room,nick,player_id) SELECT $1,'name'||i,'p'||i FROM generate_series(1,14) i",
+      [id],
+    );
+    expect(await nextInvite(pool, [lobby], true)).toBeNull();
+    await pool.query('DELETE FROM seats WHERE room=$1', [id]);
+    const preview = await nextInvite(pool, [lobby], false);
+    expect(preview?.id).toBe(id);
+    const attempts = await Promise.all([
+      nextInvite(pool, [lobby], true),
+      nextInvite(pool, [lobby], true),
+    ]);
+    expect(attempts.filter(Boolean)).toEqual([preview]);
+    await sweepFfaRotation(pool, host, true);
+    expect(await nextInvite(pool, [lobby], true)).toBeNull();
+    await confirmInvite(pool, id, 'buffer123');
+    await confirmInvite(pool, id, 'buffer123');
+    await expect(confirmInvite(pool, id, 'buffer456')).rejects.toThrow('E_INVITE_CLAIM');
+  });
 
   it('fills only vacancies after expiry and preserves an offline human seat', async () => {
     await seed('ffa-50', large);
@@ -135,7 +249,7 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     await sweepFfaRotation(pool, host);
     expect(await accounts.seatOf(large, 'human')).toBe('p1');
     expect(current.claimed).toEqual(['p1', 'p2', 'p3']);
-    expect(await generations('ffa-50')).toHaveLength(2);
+    expect(await generations('ffa-50')).toHaveLength(1);
   });
 
   it('purges only proven bot-only matches, releasing bots and fencing subsequent admission', async () => {
@@ -156,14 +270,14 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
     ).toEqual([{ active: false }]);
     expect(await accounts.resolveSeat(small, 'late', ['p1'])).toBe(null);
     expect(rooms.get(large)).toBe(ambiguous);
-    expect(await generations('ffa-50')).toHaveLength(2);
+    expect(await generations('ffa-50')).toHaveLength(1);
   });
 
   it('reuses the reserved number when the first snapshot fails and completes after retry', async () => {
     await seed('ffa-20', small);
     rooms.get(small)!.entryOpen = false;
     const create = vi.fn(async (id: string, map: RotationMap) => {
-      rooms.set(id, room(map));
+      rooms.set(id, { ...room(map), ...rotationSettings('ffa-20', 2) });
       throw new Error('test failure');
     });
     await sweepFfaRotation(pool, { ...host, create });
@@ -198,7 +312,6 @@ describe.skipIf(!process.env.DATABASE_URL)('public FFA rotation in PostgreSQL', 
   });
 });
 
-
 it('in-memory mode admits roster bots only in automatically seeded large FFA', async () => {
   for (const mapId of ['ffa-20', 'ffa-50']) {
     expect(await rotationAllowsBotArrivals(null, 'manual', mapId)).toBe(false);
@@ -208,9 +321,34 @@ it('in-memory mode admits roster bots only in automatically seeded large FFA', a
 });
 
 it('durable enrollment must match the match ID, map and eligible phase', async () => {
-  const query = vi.fn().mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({ rowCount: 0 });
+  const query = vi
+    .fn()
+    .mockResolvedValueOnce({ rowCount: 1 })
+    .mockResolvedValueOnce({ rowCount: 0 });
   expect(await rotationAllowsBotArrivals({ query }, '10000020', 'ffa-20')).toBe(true);
   expect(await rotationAllowsBotArrivals({ query }, '10000021', 'ffa-20', true)).toBe(false);
-  expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("AND phase IN ('pending','live')"), ['10000020', 'ffa-20']);
-  expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('WHERE match_id=$1 AND map_id=$2'), ['10000021', 'ffa-20']);
+  expect(query).toHaveBeenNthCalledWith(
+    1,
+    expect.stringContaining("AND phase IN ('pending','live')"),
+    ['10000020', 'ffa-20'],
+  );
+  expect(query).toHaveBeenNthCalledWith(
+    2,
+    expect.stringContaining('WHERE match_id=$1 AND map_id=$2'),
+    ['10000021', 'ffa-20'],
+  );
+});
+
+it('alternates exploration and cycles speeds independently for both maps', () => {
+  for (const [map, speeds] of [
+    ['ffa-14', [4, 8, 12]],
+    ['ffa-20', [8, 12, 4]],
+  ] as const) {
+    for (let i = 0; i < 13; i++) {
+      expect(rotationSettings(map, i + 1)).toEqual({
+        scale: speeds[i % 3],
+        explore: (i % 2 === 0) === (map === 'ffa-20'),
+      });
+    }
+  }
 });

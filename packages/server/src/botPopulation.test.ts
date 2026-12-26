@@ -1,3 +1,4 @@
+import { allowsRosterBots } from '@void/protocol';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameData, GameState } from '@void/shared-core';
 import { MemoryBotRosterStore, SYSTEM_BOT_ROSTER } from './botRoster';
@@ -97,6 +98,31 @@ describe('persistent bot population admission', () => {
     await prepare(true);
     expect(await prepare(true)).toHaveLength(2);
     expect(await accounts.seatOf(id, 'offline-human')).toBe('p1');
+  });
+
+  it('seats five persistent bots on FFA-14 at launch and keeps the cap even after closure', async () => {
+    const { bots, accounts, id } = await fixture();
+    const room = createDevMatch(data, {
+      id, now: () => 0, players: Array.from({ length: 14 }, (_, i) => 'p' + (i + 1)), mapId: 'ffa-14',
+    });
+    const prepare = (fillPercent = 35, closedRotation = false, restored = false) => prepareBotPopulation({
+      matchId: id, bots, accounts, room, data, now: NOW, restored, closedRotation,
+      config: { ...CONFIG, fillPercent },
+    });
+    await accounts.resolveSeat(id, 'human', ['p14']);
+    expect(allowsRosterBots('ffa-14')).toBe(false);
+    expect(allowsRosterBots('ffa-14', 'rotation')).toBe(true);
+    expect(await prepare(0)).toEqual([]);
+    expect(await prepare(35, false, true)).toEqual([]);
+    expect(botMatchLimit(room.state, 20)).toBe(2);
+    const joined = await prepare();
+    expect(joined).toHaveLength(5);
+    expect(joined.every(a => room.state.players[a.playerId]?.seated)).toBe(true);
+    expect(await prepare()).toEqual(joined);
+    expect(await prepare(35, true)).toEqual(joined);
+    expect(await prepare(35, false, true)).toEqual(joined);
+    expect(await accounts.seatOf(id, 'human')).toBe('p14');
+    expect(await accounts.seatedNicks(id)).toHaveLength(6);
   });
 
   it('defaults to opt-in and validates the ratio, global cap and real-time interval', () => {
